@@ -1,0 +1,269 @@
+# World structures playbook
+
+**Audience:** any agent or contributor (including smaller LLMs) working on buildings,
+roads, railways, bridges, dams and landmarks. Follow these recipes; do not invent a new
+approach. If a recipe does not cover your case, stop and add the case to this file in
+the same change, with the reason.
+
+**Design (why):** [`architecture/structures.md`](architecture/structures.md) and
+[ADR-0011](adr/0011-world-structures.md). **Normandy slice (reference implementation):**
+[spec 0009](specs/0009-world-structures-normandy.md). **Europe rollout (what is next):**
+[spec 0010](specs/0010-europe-structures.md).
+
+---
+
+## 1. Mental model in one minute
+
+```
+ Geofabrik PBF ─┐                    tools/mapgen/build_structures.py
+ GHSL 1975 tiles├─ fetch_structure_ ─► era filter → classify → oriented boxes
+ era/<r>.toml  ─┘  sources.py           roads/rail/bridges (network.py)
+                                         │
+                       <bundle>/structures/manifest.json
+                       cells/c_X_Y.bin  (2 km: buildings + minor roads)
+                       blocks/b_X_Y.bin (8 km: merged prisms, towers, major roads, rail)
+                                         │
+ game: StructureStreamer ─ worker thread decode ─ main thread: HeightAt per footprint,
+       MultiMesh per roof type, baked meshes, network ribbons, bridges ─ budget 1.5 ms
+       shaders: structure.gdshader (buildings), network.gdshader (roads/bridges)
+```
+
+- **Offline does the thinking; runtime only draws.** Classification, era filtering,
+  box fitting, triangulation and bridge typing happen in Python. The game never
+  simplifies geometry or reads OSM.
+- **A building is a 32-byte record**, not a mesh: box (centre, yaw, length, width),
+  eave height, roof type + pitch, archetype, palette variant, flags, stable ID.
+- **Distance bands are separate products** (cells to 5 km, blocks to 21 km) and blend
+  per pixel with a dither in the shader.
+- **Ground height is sampled at runtime** from `ITerrainSource.HeightAt` — never trust a
+  baked elevation; the terrain is a stack of layers.
+
+## 2. File map
+
+| Concern | File |
+| --- | --- |
+| Region/theatre inputs | `theatres/<id>/structures.toml`, pins in `structures.lock.json` |
+| Era rules | `tools/mapgen/era/<region>.toml` |
+| Source download + pins | `tools/mapgen/fetch_structure_sources.py` |
+| Shared format/codec/enums | `tools/mapgen/structures_common.py` |
+| Buildings pipeline | `tools/mapgen/build_structures.py` |
+| Roads/rail/bridges pipeline | `tools/mapgen/network.py` |
+| Bundle validator | `tools/check_structures.py` |
+| Unit tests | `tests/python/test_structures.py` (`python3 -m unittest discover -s tests/python`) |
+| Decoder (C#) | `game/scripts/World/StructureCell.cs` |
+| Roof kit (C#) | `game/scripts/World/StructureKit.cs` |
+| Streaming/commit (C#) | `game/scripts/World/StructureStreamer.cs` |
+| Roads/bridges geometry (C#) | `game/scripts/World/StructureNetwork.cs` |
+| Shaders | `game/assets/shaders/structure.gdshader`, `network.gdshader` |
+| Palettes | `game/assets/structures/palettes/<palette>.json` |
+| Review snapshots | `docs/media/structures/` |
+
+## 3. Invariants — never break these
+
+1. **Coordinates:** all theatres share the UTM 30N origin (`EPSG:32630`, easting
+   691506.364, northing 5455241.9). Local metres = projected − origin. Godot
+   `X = east`, `Z = −north`. Cells are on a global grid: cell `x = floor(east / 2000)`,
+   block `x = floor(east / 8000)`. Points inside a file are relative to its cell's
+   **south-west corner**.
+2. **One owner per cell.** A cell/block file is written by exactly one region (the one
+   whose bounds contain the cell's south-west corner). Never write overlapping cells
+   from two regions.
+3. **Stable IDs:** footprint ID = OSM area id × 8 + outer ring; record ID = footprint
+   ID × 8 + part (0–2 boxes, 7 = generated church tower). Do not renumber; the server
+   destruction journal will key on these.
+4. **Format changes bump `FORMAT_VERSION`** in `structures_common.py` *and*
+   `StructureCell.cs` in the same commit, update the checker and the round-trip test.
+   Python and C# enums (`ARCHETYPES`, `ROOFS`, `LINE_KINDS`, `BRIDGES`) must match
+   index for index; append, never reorder.
+5. **Data rules live in data files.** Era rules, palettes, landmarks and per-region
+   archetype defaults are TOML/JSON. Code holds algorithms only.
+6. **Generated bundles are never committed** (ODbL derivative). Only configs, pins,
+   palettes, code, tests and review JPEGs are committed.
+7. **Main-thread budget:** streaming work ≤ 1.5 ms per frame average, no frame > 4 ms.
+   Any new per-cell work must be chunked (see `StepJob`) and GPU uploads split
+   (`MaxVerticesPerUpload`).
+8. **Simulation determinism is untouched.** Structures are render-side; the future
+   obstacle query (spec 0009 step 15) reads doubles from the bundle in engine-free code.
+9. **Licences:** OSM ODbL attribution, GHSL CC BY 4.0 attribution (already in
+   `docs/assets-and-licensing.md`). Any new source → licence check first, register in
+   the same change, `python3 tools/check_licenses.py`.
+
+## 4. Recipes
+
+### 4.1 Build and check an existing region
+
+```bash
+python3 tools/mapgen/fetch_structure_sources.py --theatre normandy-1944   # verifies pins
+python3 tools/mapgen/build_structures.py --theatre normandy-1944          # ≈3 min
+python3 tools/check_structures.py game/assets/terrain/normandy-1944/structures/manifest.json
+python3 -m unittest discover -s tests/python
+```
+
+Expected: checker `0 issue(s)`; the builder prints kept/dropped counts, archetypes,
+fits, network kinds and bridges. Copy those numbers into the region's spec row.
+
+### 4.2 Add a new region (the standard checklist)
+
+Do these in order, one commit each where marked. The spec 0010 region table tracks the
+state of every region; tick the boxes there.
+
+1. **Config** *(commit)* — create the region config (spec 0010 P2 defines the final
+   `regions/<id>/structures.toml`; until P2 lands, a theatre `structures.toml` as in
+   Normandy). Fields: `era`, `margin_m`, `cell_size_m = 2000`, `block_size_m = 8000`,
+   `[osm] provider/region(s)/licence/attribution`, `[ghsl] product/version/...`.
+   Region bounds must be multiples of 8,000 m in local metres.
+2. **Era rules** *(commit)* — copy the closest file from `tools/mapgen/era/` and edit
+   only values, using §5. Keep the key structure identical.
+3. **Palette** *(same commit as 2)* — copy the closest palette JSON; pick colours from
+   §6 for the architectural region. Keep 8 variants per archetype.
+4. **Fetch + pin** *(commit the lock file)* — `fetch_structure_sources.py --repin`.
+5. **Build + check** — numbers into the spec. Investigate if kept ratio is outside
+   55–85 % or if any archetype share looks wrong for the region (§5.4).
+6. **Landmarks** *(commit)* — `landmarks.toml` entries (spec 0009 step 13 schema).
+7. **Review in game** — §4.6 standard poses; save 3–4 JPEGs to
+   `docs/media/structures/<region>-*.jpg` *(commit)*.
+8. **Perf run** — §4.7; record numbers.
+9. **Package** — `package_terrain.py` once spec 0010 P8 lands; record compressed size.
+10. **Docs** — spec 0010 row, changelog, next step *(commit)*.
+
+### 4.3 Change classification, heights or roofs
+
+1. Write or update a unit test in `tests/python/test_structures.py` first (see
+   `ClassifyTests`, `EraRuleTests`).
+2. Change `classify()`, `heights_and_roof()` or the region's defaults (once spec 0010
+   P1 moves `DEFAULTS` into the era file, edit the TOML, not Python).
+3. Rebuild, check, and compare the archetype counts before/after in the commit message.
+
+### 4.4 Change the roof kit or shaders
+
+- New roof shape: append to `ROOFS` (Python) and `StructureCell.Roof` (C#), add the
+  mesh case in `StructureKit.Build` using `V.Roof(x, z, rise, inset)` vertices, add the
+  height rule in `StructureKit.RoofHeight`. Roof vertices: rise > 0; eave/ground
+  vertices: rise 0. Insets are in half-widths along x.
+- Shader colours are **sRGB in data and converted with `srgb_to_linear()` in the
+  shader** — the `source_color` hint is not applied to uniform arrays.
+- Do not name shader locals `E`, `PI`, `TAU` (reserved constants).
+
+### 4.5 Change the network (roads/rail/bridges)
+
+- Kind/era logic: `network.classify_way()`; bridge type: `network.bridge_type()`; both
+  have tests in `NetworkTests`. Add a test case per new rule.
+- Ribbon and bridge geometry: `StructureNetwork.cs`. All local functions copy `in`
+  parameters to locals first (C# cannot capture `in` parameters).
+- Major kinds (index < `MINOR_KIND_START`) go to blocks; adding a kind means choosing
+  which side of that boundary it belongs to.
+
+### 4.6 Visual review (standard poses)
+
+Always run the real game, not the headless build, and wait for streaming:
+
+```bash
+godot --path game scenes/Main.tscn -- --air-start --spawn-east E --spawn-north N \
+  --altitude A --chase-distance D --chase-pitch P --chase-yaw Y --no-hud \
+  --screenshot /path/out.png --screenshot-delay 3
+# straight down: add --camera top
+```
+
+Compute E/N from lat/lon with
+`rasterio.warp.transform('EPSG:4326', 'EPSG:32630', [lon], [lat])` minus the origin.
+Standard poses per region: largest city at 600 m (`--chase-distance 300`), old town at
+110 m from the **sun side** (`--chase-yaw -30`) and the **shade side** (`150`), a
+village at 200 m, each landmark at 300 m, one bridge side-on at 30 m, and the main
+station top-down at 250 m. The sun comes from the south; shade-side walls look blue
+from sky ambient — judge colours on the sun side.
+
+### 4.7 Performance review
+
+Run 60–75 s with `--telemetry` across the densest city; parse the JSONL lines:
+`structCells`, `structBlocks`, `structInstances`, `structPending`,
+`structCommitWorstMs`, `drawCalls`, `primitives`, `hitches`, `fps`. Gates: hitches 0,
+`structCommitWorstMs` ≤ 4, pending drains to 0. Note the GPU used; budgets in
+`architecture/structures.md` are for a GTX 1060.
+
+### 4.8 Debugging "missing" geometry — do these in order
+
+1. **Is it in the data?** Decode the cell with `structures_common.decode_cell_full()` and
+   count records/lines near the spot.
+2. **Is it built?** Temporarily log vertex counts in `PrepareCommit`.
+3. **Is it streamed yet?** Telemetry `structPending` must be 0; take screenshots with a
+   longer `--screenshot-delay`.
+4. **Is it buried?** Temporarily add +30 m to the ribbon lift or building base. If it
+   appears, something renders above it: check terrain layers (the far base mesh bug was
+   exactly this) before touching structures.
+5. **Is it faded?** Check the `fade` instance uniform and `VisibilityRange*`.
+Remove every debug change before committing (`grep -n DEBUG game/scripts`).
+
+## 5. Era rules guide
+
+### 5.1 Decision order (already implemented — only edit values)
+
+keep (historic/heritage/church/farm/old `start_date`) → drop (tiny, `start_date` > year,
+too many levels, modern types above area thresholds, retail/commercial landuse) → GHSL
+1975 mask, settlement radius or farmstead cluster → density cap per hectare.
+
+### 5.2 Values by region type
+
+| Setting | Dense old towns (FR, BE, NL, DE, IT) | Britain | Scandinavia / Alps | Eastern Europe / Balkans |
+| --- | --- | --- | --- | --- |
+| `max_levels` | 6 (Paris 8) | 5 | 4 | 5 (cities), 2 rural |
+| `min_area_m2` | 25 | 25 | 20 | 20 |
+| `built_fraction` | 0.15 | 0.15 | 0.10 | 0.10 |
+| settlement radii (hamlet/village/town/city) | 250/500/900/2500 | 250/500/1000/3000 (London 8000) | 200/400/800/2000 | 300/600/1000/2500 |
+| density caps (city/town/village/rural per ha) | 60/40/25/8 | 55/35/20/6 | 40/25/15/4 | 50/30/20/6 |
+
+### 5.3 Known modern things to drop everywhere
+
+Motorways and dual carriageways; supermarkets, retail parks, warehouses > 2,500 m²;
+`building=apartments` > 1,800 m² outside historic cores; tower blocks (> `max_levels`);
+high-speed rail; trams/light rail built after 1945 (check the city — Amsterdam, Lisbon,
+Vienna, Milan, Rome kept trams in 1944: set `railways.keep` to include `tram` there).
+
+### 5.4 Sanity ranges after a build (investigate outside these)
+
+Kept 55–85 % of footprints. House+farmhouse 55–80 % of archetypes in rural regions,
+townhouse+apartment ≥ 25 % in city regions. Churches roughly 1 per 300–1,500 buildings
+in Catholic/Lutheran regions. Bridges: tens per 1,000 km² in river country.
+
+## 6. Architectural reference (palettes and roofs)
+
+Use these when writing palettes and region archetype defaults. Colours are sRGB 0–1;
+pitches in degrees. "Roof mix" is the default draw order for untagged houses.
+
+| Region | Walls | Roofs | House pitch | Roof mix (house) | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Normandy (done) | Caen limestone .80/.76/.66, whitewash, colombage infill | slate, red-brown tile, thatch | 42–55 | gable, gable, hip | half-timber style 5 on farms |
+| Brittany | granite .55/.53/.50, whitewash | dark slate .22/.23/.26 | 45–55 | gable | chimneys on gable ends |
+| Paris / Île-de-France | Haussmann limestone .82/.78/.68, plaster | zinc grey .55/.57/.58, slate | 30–45 (mansard) | mansard, mansard, hip | 6–7 storeys, `max_levels` 8 |
+| Northern France, Flanders, Belgium | red brick .55/.30/.22, white paint | red/orange tile .60/.32/.20, slate | 40–50 | gable, gable, hip | mining towns: terraces |
+| Netherlands | dark red-brown brick .45/.25/.20 | orange tile .66/.36/.22, slate | 45–55 | gable (step-gable in cities) | windmills common |
+| England (south, Midlands) | red brick .58/.33/.25, render .80/.78/.72 | slate .30/.31/.34, clay tile .52/.30/.22 | 35–45 | gable, hip, gable | terraces; thatch in villages |
+| Cotswolds / stone belt | honey stone .78/.68/.48 | stone slate .45/.42/.38 | 45–55 | gable | |
+| Scotland, Wales | grey granite/whin .50/.50/.50, harling .82/.80/.75 | slate .26/.27/.30 | 40–45 | gable | |
+| North Germany, Denmark | red brick .56/.28/.20 | red tile .58/.27/.18, thatch | 45–55 | gable, half-hip | brick Gothic churches |
+| Central/south Germany, Alsace | plaster .85/.82/.74, half-timber | red/brown tile .55/.28/.20 | 50–60 | gable, half-hip | style 5 widely |
+| Alps (CH, AT, Bavaria) | plaster lower, timber upper .45/.33/.22 | grey shingle .40/.38/.35, tile | 20–30 | gable (wide) | large overhangs |
+| Italy, Provence, Corsica | ochre/sienna stucco .80/.62/.42, stone | terracotta .66/.38/.25 | 18–25 | hip, gable, flat | campanile towers |
+| Spain, Portugal | whitewash .90/.88/.84 | terracotta .66/.40/.27 | 15–25 | hip, flat | |
+| Scandinavia | painted wood: falu red .55/.20/.16, ochre, white | black/red tile, turf (rural) | 30–40 | gable | wooden churches |
+| Poland, Baltic, Belarus, Ukraine | brick towns; rural wood .45/.36/.27 | thatch, shingle, tin .55/.56/.55 | 40–55 | gable | sparse OSM → procedural fill |
+| Balkans, Greece | stone .65/.60/.52, whitewash | terracotta, stone slab | 20–30 | hip | |
+
+Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 church,
+4 industrial, 5 half-timber, 6 small farm openings.
+
+## 7. Lessons already paid for
+
+- The `source_color` hint is not applied to shader uniform **arrays** → everything
+  looked washed out. Convert in the shader.
+- `E` is a reserved constant in Godot shaders.
+- The headless dummy renderer stores no MultiMesh data — skip read-back checks there.
+- Multipolygon buildings with several outer rings share one OSM id → fold the ring
+  index into the ID (the checker caught it).
+- Simplified straight roads can be one multi-kilometre segment → `split_line`
+  subdivides inside segments.
+- The continental far base mesh covered valley floors and hid everything draped
+  (fixed with `near_cutout` in `terrain.gdshader`). If geometry vanishes in a basin,
+  suspect terrain first.
+- Uploading a block's whole road mesh in one frame cost 11 ms → split uploads.
+- `grep -v '^\s*\['` hides the `[takeoff]` result lines — grep for the verdict instead.
+- Screenshots taken 1–2 s after spawn may precede streaming; check `structPending`.

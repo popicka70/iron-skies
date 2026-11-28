@@ -2,7 +2,9 @@
 
 > **Status:** accepted design ([ADR-0011](../adr/0011-world-structures.md)); the first
 > implementation slice is [spec 0009](../specs/0009-world-structures-normandy.md)
-> (Normandy). This page is the durable concept; the spec records progress.
+> (Normandy) and [spec 0010](../specs/0010-europe-structures.md) the Europe rollout.
+> This page is the durable concept; the specs record progress; the
+> [playbook](../structures-playbook.md) holds the step-by-step recipes.
 
 ## Goal
 
