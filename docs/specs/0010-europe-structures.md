@@ -113,17 +113,18 @@ P2 [ ] **Region configs** (see Conventions). Extend `theatres/<id>/structures.to
    enforce the ownership rule in the builder: a region writes only the cells and blocks
    whose south-west corner is owned by it, and prints the skipped counts.
    **Normandy moves from ±22,000 to `bounds_m = [-24000, -24000, 24000, 24000]`**, so
-   its digest changes in this commit. Verify with `--digest-list` before/after:
-   files may change only in the 19–25 km band around the old edge — cells with
-   x or y in {−13, −12, −11, −10, 9, 10, 11, 12}, blocks with x or y in {−3, 2},
-   and `manifest.json`; every other cell file must be byte-identical. Record the new
-   digest here; it becomes the baseline for later refactors.
-   Rebuilt 2026-11-28 on this branch: `digest 27543c03d1b389962b93053adca5f7d3772f7ce3207c7f9f20aa9367bdddc570  (465 files)`;
-   band diff `BAND OK` (386 identical, 21 changed, 58 new, 0 removed). The GHSL
-   warp keeps the pre-P2 window (region bounds inset by the 2 km P2 growth) as a
-   core over an exact read-bounds warp, because GDAL's default warp approximation
-   depends on the destination window and would otherwise flip the mask inside the
-   unchanged area.
+   its digest changes in the P2 bounds commit (`7b97c53`). That commit verified with
+   `--digest-list` before/after: files could change only in the 19–25 km band around
+   the old edge — cells with x or y in {−13, −12, −11, −10, 9, 10, 11, 12}, blocks
+   with x or y in {−3, 2}, and `manifest.json`; every other cell file was
+   byte-identical. The digest below is the new baseline for later refactors.
+   Rebuilt 2026-11-28 on this branch: `digest
+   57cafa8d02f934a1302f6e61fa383087124aeab7ba963f277a0de7bb5d08ff49  (465 files)`;
+   checker 0 issues. GHSL is sampled at footprint centroids in the source raster (no
+   warp), so the era mask is independent of region extent; this changed Normandy's
+   interior slightly once (kept 192,445 → 192,289 and `ghsl` drops 12,668 → 12,824 of
+   275,767 footprints; an offline unit test samples the same points through ±8 km and
+   ±16 km regions and gets identical values).
 P3 [ ] **Multi-PBF fetch.** `fetch_structure_sources.py --theatre <id>` downloads several
    extracts, pins each, and reports total size; GHSL tiles from region bounds.
 P4 [ ] **Tiled, resumable, parallel build.** Split the region into 64 km build tiles
@@ -284,3 +285,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — `e3e38f0` — P2 bounds decided: `bounds_m` in local metres on the 8 km grid, `structures.toml` sole authority (no equality with `[geodesy]`), Normandy → ±24 km with a band-limited diff check.
 - 2026-11-28 — `36cb8e2` — P1: per-archetype defaults (`[archetypes.*]`) and global `[roof_tags]` moved to `era/normandy.toml`; Normandy digest unchanged (`e6ee8b8d…`, verified by an independent clean rebuild). Implemented by DeepSeek V4.1 Flash via OpenCode, reviewed by Claude.
 - 2026-11-28 — `82ce424` — P6: offline golden fixture (`tests/data/structures/mini.osm`, 9 end-to-end tests, injectable `build()` inputs, CI installs osmium + rasterio); Normandy digest unchanged; found the L2 notch bug. Implemented by DeepSeek V4.1 Flash via OpenCode, reviewed by Claude.
+- 2026-11-28 — on `7b97c53` — P2 follow-up: GHSL is sampled at footprint centroids in the source raster instead of warped, making the era mask extent-invariant; Normandy digest `57cafa8d…` (465 files), kept 192,445 → 192,289, `ghsl` drops 12,668 → 12,824. Implemented by DeepSeek V4.1 Flash via OpenCode.

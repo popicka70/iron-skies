@@ -273,8 +273,9 @@ class FixtureBuildTests(unittest.TestCase):
         self.assertEqual(sc.BRIDGES[movable[0].bridge], "bascule")
 
     def test_empty_ghsl_list_is_an_all_zero_mask(self):
-        grid, _w, _n, _resolution = bs.ghsl_grid(self.theatre, [])
-        self.assertFalse(grid.any())
+        fractions = bs.ghsl_fraction(self.theatre, [], [-1000.0, 0.0, 1500.0],
+                                     [-1000.0, 0.0, 1500.0])
+        self.assertFalse(fractions.any())
 
     def test_build_is_reproducible(self):
         with tempfile.TemporaryDirectory(prefix="iron-skies-fixture-") as name:

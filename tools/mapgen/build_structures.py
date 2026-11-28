@@ -521,69 +521,86 @@ def to_polygons(theatre: Theatre, items, ring_index: int, inner_index: int):
 
 
 GHSL_RESOLUTION_M = 100.0
-GHSL_CORE_INSET_M = 2000.0    # pre-P2 warp window: region bounds inset by 2 km
+GHSL_CRS = "ESRI:54009"          # GHSL Mollweide, 100 m tiles
+GHSL_NODATA = 65535
 
 
-def ghsl_grid(theatre: Theatre, paths: list[Path]) -> tuple[np.ndarray, float, float, float]:
-    """Built-up fraction (0..1) on a 100 m local grid covering the read bounds.
+def ghsl_fraction(theatre: Theatre, paths: list[Path], xs, ys) -> np.ndarray:
+    """Built-up fraction (0..1) at local points, sampled in the source raster.
 
-    GDAL's default warp approximation depends on the destination window, so
-    extending the window (P2 grew the reference bundle from ±22 km to ±24 km)
-    shifts source samples inside the unchanged area and flips the mask there.
-    The pre-P2 window — the region bounds inset by the 2 km P2 growth — is
-    therefore warped as before and pasted over an exact warp of the read
-    bounds. Only the new ring can change, and a new region is unaffected.
+    A warp's approximation depends on the destination window, so warping the
+    mask made it change with the region's extent (and differed between
+    neighbouring regions). Sampling each footprint centroid in the ESRI:54009
+    source instead keeps the value for a building identical whichever region
+    builds it.
+
+    Each tile is read once, windowed to the read bounds transformed to
+    ESRI:54009 (+2 pixels). A point's value is the max over the 3×3 source
+    pixels around its pixel (a building at a mask edge counts as inside),
+    nodata → 0, over 10,000 m² and clipped; overlapping tiles take the max.
     """
+    xs = np.asarray(xs, dtype=np.float64)
+    ys = np.asarray(ys, dtype=np.float64)
+    fractions = np.zeros(xs.shape, dtype=np.float64)
+    if not paths or xs.size == 0:
+        return fractions
+
     import zipfile
 
     import rasterio
-    from rasterio.enums import Resampling
-    from rasterio.transform import from_origin
-    from rasterio.warp import reproject
+    from rasterio.warp import transform, transform_bounds
+    from rasterio.windows import Window, from_bounds
 
-    def warp(w: float, s: float, e: float, n: float, tolerance: float) -> np.ndarray:
-        width = int(math.ceil((e - w) / GHSL_RESOLUTION_M))
-        height = int(math.ceil((n - s) / GHSL_RESOLUTION_M))
-        grid = np.zeros((height, width), dtype=np.float32)
-        transform = from_origin(theatre.origin_e + w, theatre.origin_n + n,
-                                GHSL_RESOLUTION_M, GHSL_RESOLUTION_M)
-        for path in paths:
-            name = next(x for x in zipfile.ZipFile(path).namelist()
-                        if x.endswith(".tif"))
-            with rasterio.open(f"/vsizip/{path}/{name}") as src:
-                band = np.zeros_like(grid)
-                reproject(
-                    source=rasterio.band(src, 1), destination=band,
-                    src_nodata=src.nodata, dst_nodata=0.0,
-                    dst_transform=transform, dst_crs=theatre.crs,
-                    resampling=Resampling.nearest, tolerance=tolerance)
-                np.maximum(grid, band, out=grid)
-        return grid
+    mx, my = transform(theatre.crs, GHSL_CRS,
+                       (xs + theatre.origin_e).tolist(),
+                       (ys + theatre.origin_n).tolist())
+    mx = np.asarray(mx, dtype=np.float64)
+    my = np.asarray(my, dtype=np.float64)
 
     w, s, e, n = theatre.read_bounds()
-    dst = warp(w, s, e, n, tolerance=0.0)
-    w0, s0, e0, n0 = theatre.local_bounds()
-    if e0 - w0 > 2 * GHSL_CORE_INSET_M and n0 - s0 > 2 * GHSL_CORE_INSET_M:
-        core = warp(w0 + GHSL_CORE_INSET_M, s0 + GHSL_CORE_INSET_M,
-                    e0 - GHSL_CORE_INSET_M, n0 - GHSL_CORE_INSET_M,
-                    tolerance=0.125)
-        col = int(round((w0 + GHSL_CORE_INSET_M - w) / GHSL_RESOLUTION_M))
-        row = int(round((n - (n0 - GHSL_CORE_INSET_M)) / GHSL_RESOLUTION_M))
-        dst[row:row + core.shape[0], col:col + core.shape[1]] = core
+    left, bottom, right, top = transform_bounds(
+        theatre.crs, GHSL_CRS,
+        theatre.origin_e + w, theatre.origin_n + s,
+        theatre.origin_e + e, theatre.origin_n + n)
+
+    for path in paths:
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as archive:
+                name = next(x for x in archive.namelist() if x.endswith(".tif"))
+            source = f"/vsizip/{path}/{name}"
+        else:
+            source = str(path)
+        with rasterio.open(source) as src:
+            bounds = from_bounds(left, bottom, right, top, transform=src.transform)
+            col0 = max(int(math.floor(bounds.col_off)) - 2, 0)
+            row0 = max(int(math.floor(bounds.row_off)) - 2, 0)
+            col1 = min(int(math.ceil(bounds.col_off + bounds.width)) + 2, src.width)
+            row1 = min(int(math.ceil(bounds.row_off + bounds.height)) + 2, src.height)
+            if col1 <= col0 or row1 <= row0:
+                continue
+            window = Window(col0, row0, col1 - col0, row1 - row0)
+            data = src.read(1, window=window)
+            nodata = src.nodata if src.nodata is not None else GHSL_NODATA
+            data = np.where(data == nodata, 0, data)
+
+            rows, cols = rasterio.transform.rowcol(src.transform, mx, my)
+            rows = np.asarray(rows, dtype=np.int64)
+            cols = np.asarray(cols, dtype=np.int64)
+            tile = np.zeros(xs.shape, dtype=np.int64)
+            for dr in (-1, 0, 1):
+                rr = rows + dr
+                row_ok = (rr >= row0) & (rr < row0 + data.shape[0])
+                for dc in (-1, 0, 1):
+                    cc = cols + dc
+                    valid = row_ok & (cc >= col0) & (cc < col0 + data.shape[1])
+                    if not valid.any():
+                        continue
+                    value = data[np.clip(rr - row0, 0, data.shape[0] - 1),
+                                 np.clip(cc - col0, 0, data.shape[1] - 1)]
+                    np.maximum(tile, np.where(valid, value, 0), out=tile)
+            fractions = np.maximum(fractions, tile / 10_000.0)
     # GHS-BUILT-S stores built-up m² per 100 m cell (0..10,000).
-    return np.clip(dst / 10_000.0, 0.0, 1.0), w, n, GHSL_RESOLUTION_M
-
-
-def ghsl_at(grid, x: float, y: float) -> float:
-    data, w, n, resolution = grid
-    col = int((x - w) / resolution)
-    row = int((n - y) / resolution)
-    r0, r1 = max(row - 1, 0), min(row + 2, data.shape[0])
-    c0, c1 = max(col - 1, 0), min(col + 2, data.shape[1])
-    if r0 >= r1 or c0 >= c1:
-        return 0.0
-    # 3×3 max: a building at a mask edge counts as inside.
-    return float(data[r0:r1, c0:c1].max())
+    return np.clip(fractions, 0.0, 1.0)
 
 
 def height_sampler(theatre: Theatre):
@@ -801,10 +818,10 @@ def build(theatre: Theatre, args, *, osm_file: Path | None = None,
     The keyword arguments exist so ``test_structures_fixture.py`` can run this
     real pipeline offline on a tiny hand-made OSM file; they default to today's
     pinned inputs and outputs (lock file, GHSL tiles, theatre heightmap, bundle
-    directory, ``theatres/structures-regions.toml``). ``ghsl_files=[]`` yields an
-    all-zero built-up grid (``ghsl_grid`` starts from zeros and only max-merges
-    the tiles it is given). ``registry`` is the ownership order; the builder
-    writes only cells and blocks this theatre owns.
+    directory, ``theatres/structures-regions.toml``). ``ghsl_files=[]`` yields
+    zeros for every footprint (``ghsl_fraction`` starts from zeros). ``registry``
+    is the ownership order; the builder writes only cells and blocks this
+    theatre owns.
     """
     from fetch_structure_sources import ghsl_paths, osm_path
 
@@ -840,10 +857,11 @@ def build(theatre: Theatre, args, *, osm_file: Path | None = None,
     landuse_polygons = to_polygons(theatre, landuse_raw, 1, 2)
     print(f"Projected {len(footprints)} footprints ({time.time() - t0:.0f} s)")
 
-    grid = ghsl_grid(theatre, ghsl_files)
-    for fp in footprints:
-        c = fp.polygon.centroid
-        fp.ghsl = ghsl_at(grid, c.x, c.y)
+    centroids = [fp.polygon.centroid for fp in footprints]
+    fractions = ghsl_fraction(theatre, ghsl_files,
+                              [c.x for c in centroids], [c.y for c in centroids])
+    for fp, fraction in zip(footprints, fractions):
+        fp.ghsl = float(fraction)
     assign_settlements(footprints, places, era, theatre)
     mark_landuse(footprints, landuse_raw, landuse_polygons)
     count_neighbours(footprints, era["ghsl"]["farmstead_cluster"]["radius_m"])
