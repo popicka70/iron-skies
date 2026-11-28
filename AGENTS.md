@@ -116,6 +116,15 @@ godot --headless --path game scenes/Main.tscn -- --mission-test   # landed=1
 ./tools/net_smoke_test.sh 7801                                    # server + 2 clients
 ```
 
+Visual/art changes need the in-engine check, **after** forcing a reimport (a plain game
+run serves cached GLBs from `game/.godot/imported/` and will show stale geometry):
+
+```bash
+godot --headless --path game --import
+godot --path game -- --gallery            # menu -> Aircraft Gallery
+./tools/capture_aircraft_snapshots.sh     # all aircraft x nine views, one run
+```
+
 Terrain changes additionally need the relevant generator and a range/start check:
 
 ```bash
@@ -137,6 +146,10 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
   Physics changes need a validation number, not “feels right”.
 - **No allocations in `AircraftSimulator.Step`.** Fixed timestep; never use render delta
   inside the simulation.
+- **Art review loop.** Aircraft visual claims are made from reimported in-game gallery
+  snapshots (`docs/media/aircraft/snapshots/`), never from stale game runs; the findings
+  live in a numbered spec. See `docs/adr/0009-aircraft-visual-review-loop.md` and the
+  `.opencode/skills/aircraft-visual-review` / `aircraft-geometry-pass` skills.
 - **Data, not code.** Aircraft, weather and maps are files.
 - **Every irreversible decision gets an ADR** in `docs/adr/`, dated, with alternatives
   and consequences.

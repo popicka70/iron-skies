@@ -310,3 +310,6 @@ script does this automatically. The Blender review sheets were current throughou
 
 The evidence-based difference list and the ordered fix plan built from these snapshots
 live in [`../specs/0005-aircraft-visual-differences.md`](../specs/0005-aircraft-visual-differences.md).
+The method is fixed in [`../adr/0009-aircraft-visual-review-loop.md`](../adr/0009-aircraft-visual-review-loop.md)
+and the project skills `.opencode/skills/aircraft-visual-review/` and
+`.opencode/skills/aircraft-geometry-pass/`.

@@ -111,6 +111,13 @@ decision, not an incremental drift.
 
 ## 9. Tooling
 
+- **Aircraft gallery** (`scenes/Gallery.tscn`, menu entry / `--gallery`: ship models on
+  an apron, nine preset views, right-mouse orbit, wheel zoom, `S` snapshot). Batch mode
+  `--gallery-shot-all` writes all aircraft × views in one run; the committed review set
+  is `docs/media/aircraft/snapshots/`. Workflow: ADR-0009.
+- **Reimport before any visual claim:** Godot serves `game/.godot/imported/` for a plain
+  run; run `godot --headless --path game --import` after rebuilding GLBs (the capture
+  script does this).
 - In-engine screenshot mode with fixed time-of-day/weather for A/B comparisons.
 - Reference gallery: 6 real Normandy photographs with matched camera positions.
 - Frame capture (RenderDoc) and GPU timing queries in debug builds.
