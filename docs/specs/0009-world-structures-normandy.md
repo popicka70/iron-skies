@@ -135,7 +135,13 @@ Phase C — runtime
     Abbaye aux Hommes, Abbaye aux Dames, Église Saint-Pierre, Pegasus Bridge (bascule)
     and Horsa bridge, Château de Bénouville, Château de Fontaine-Henry, Château de
     Creully, Ardenne Abbey, Ouistreham lighthouse, Colombelles works, Carpiquet
-    hangars. Authored LODs + octahedral impostors (L3, visible to 40 km).
+    hangars. Design decided 2026-11-28 (architecture doc "Landmarks"): TOML-described,
+    code-assembled `LandmarkKit` recipes per kind (no Blender GLBs), `landmarks.json` in
+    the bundle, generic records inside a landmark footprint suppressed, near/far LOD of
+    the same recipe drawn to 40 km (octahedral impostors deferred). Sub-steps:
+    13a schema + builder output + tests; 13b `LandmarkKit` castle/chateau/church/abbey;
+    13c lighthouse/works/bascule (Pegasus); 13d Normandy `landmarks.toml` (OSM ids
+    verified in the PBF) + review snapshots.
 14. [ ] Dam archetype on a synthetic test valley (no real dam in the square); first real
     dam in the next region.
 

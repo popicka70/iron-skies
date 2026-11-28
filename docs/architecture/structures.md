@@ -158,6 +158,59 @@ tiles, mountain patches, carved rivers), so the streamer samples `ITerrainSource
 at each footprint's corners during its budgeted commit — the same source `OsmDetail`
 drapes onto. The elevation field holds the offline estimate for tools only.
 
+## Landmarks (design for spec 0009 step 13)
+
+Landmarks are the few named structures that must read as themselves from the air
+(castles, abbeys, cathedrals, châteaux, lighthouses, works, movable bridges, dams). They
+are **data-described and code-assembled** from a parametric kit, like the roof kit —
+no hand-modelled GLBs, so a smaller model can add one by writing a TOML entry.
+
+**Input** — `theatres/<id>/landmarks.toml`:
+
+```toml
+[[landmark]]
+id = "caen-castle"                 # stable slug, unique per region; becomes the ID key
+name = "Château de Caen"
+kind = "castle"                    # assembly recipe, see table below
+source = "osm"                     # "osm": footprint from an OSM way/relation
+osm = "way/24019543"               #   (verify the id in the PBF; never guess)
+# source = "manual"                # for structures absent from modern OSM:
+# lat = 50.5794
+# lon = 7.2444
+# heading_deg = 112.0              # long axis, clockwise from north
+# length_m = 325.0
+# width_m = 9.0
+height_m = 18.0                    # main eave/wall height; towers derive from it
+style = "medieval"                 # kit style variant for the kind
+replace_generic = true             # suppress generic records inside the footprint
+```
+
+**Kinds and recipes** (each a function in a C# `LandmarkKit`, mirroring `StructureKit`):
+
+| kind | Assembly from footprint + params |
+| --- | --- |
+| `castle` | curtain wall along the outline (thickness 2.5 m, crenellated top band), round towers at outline vertices with turn > 35°, a square keep at the footprint's largest inscribed rectangle |
+| `chateau` | corps de logis on the main OBB (mansard or steep hip), corner pavilions with pyramid roofs, optional wings from the OBB decomposition |
+| `abbey`, `cathedral` | nave on the long axis, transept at 2/3 length if width allows, west-front twin towers (spires for `gothic`, pyramids for `romanesque`), apse half-octagon at the east end |
+| `church` | nave + single west tower with spire (better than the generic record for named churches) |
+| `lighthouse` | tapered round tower, gallery ring, lantern; `height_m` is the focal height |
+| `works` | sheds from the OBB decomposition with sawtooth roofs + N chimneys (`chimneys = 3`) |
+| `bridge_bascule` | replaces the generic bascule frame: leaf girders, counterweight, operator cabin (Pegasus Bridge) |
+| `dam` | gravity wall across the valley along the footprint/way, crest road, spillway notch (spec 0009 step 14) |
+
+**Pipeline** — the builder resolves each landmark's footprint (or manual box), writes
+`structures/landmarks.json` (id, kind, style, params, footprint ring in local metres,
+owner cell), sets `FLAG_LANDMARK` and drops generic records whose centroid falls inside
+a `replace_generic` footprint. IDs: `0xF000_0000_0000_0000 | crc32(region id + slug)`,
+so landmark IDs never collide with OSM-derived IDs and stay stable when OSM changes.
+
+**Runtime** — `StructureStreamer` loads `landmarks.json` for the whole region at start
+(tens of entries), builds each landmark mesh once on first approach (budgeted like a
+cell job) and keeps it resident; landmark meshes use `structure.gdshader` (baked mode)
+and draw to 40 km with a reduced far LOD (the same recipe at coarse settings: no
+crenellation, 8-sided towers) instead of octahedral impostors. Impostors stay a later
+optimisation if the far LOD costs more than 50 draws.
+
 ## Gameplay hooks
 
 - **Collision:** an engine-free obstacle query (cell → oriented boxes, landmark hulls)
