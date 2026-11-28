@@ -217,4 +217,4 @@ visible at 400 km/h.
 - 2026-11-28 — `78d07a5` — step 6: L2 merged block prisms per 8 km block cell.
 - 2026-11-28 — `90d16d4` — steps 7–10: code-generated roof kit, structure shader, streamer with L2 ring, Normandy palette.
 - 2026-11-28 — `318c3da` — terrain: base mesh cut out near the camera (it hid valley floors).
-- 2026-11-28 — (this commit) — steps 11–12: era-filtered roads, railways and procedural bridges (format v2).
+- 2026-11-28 — `d81dbc4` — steps 11–12: era-filtered roads, railways and procedural bridges (format v2).
