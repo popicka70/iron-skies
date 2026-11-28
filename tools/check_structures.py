@@ -12,6 +12,8 @@ Checks the manifest schema and version, decodes every cell, and enforces:
 
 Usage:
     python3 tools/check_structures.py game/assets/terrain/normandy-1944/structures/manifest.json
+    # reproducibility: aggregate SHA-256 of manifest + cells + blocks (and per-file list)
+    python3 tools/check_structures.py <manifest> --digest [--digest-list out.sha256]
 
 Exit status 0 when there are no issues.
 """
@@ -147,10 +149,37 @@ def check(manifest_path: Path, max_issues: int = 50) -> list[str]:
     return issues
 
 
+def digest(manifest_path: Path) -> tuple[str, list[str]]:
+    """Aggregate SHA-256 over "<sha256>  <relative path>" lines of every bundle file.
+
+    Covers manifest.json, cells/*.bin and blocks/*.bin in sorted path order, so two
+    builds from the same pinned inputs and library versions compare as one string.
+    """
+    import hashlib
+
+    root = manifest_path.parent
+    files = [manifest_path] + sorted(root.glob("cells/*.bin")) + sorted(root.glob("blocks/*.bin"))
+    lines = []
+    for path in sorted(files, key=lambda f: f.relative_to(root).as_posix()):
+        lines.append(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  "
+                     f"{path.relative_to(root).as_posix()}")
+    total = hashlib.sha256(("\n".join(lines) + "\n").encode()).hexdigest()
+    return total, lines
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("manifest", type=Path)
+    parser.add_argument("--digest", action="store_true",
+                        help="print the aggregate SHA-256 of the bundle files")
+    parser.add_argument("--digest-list", type=Path,
+                        help="also write the per-file sha256 list (sha256sum format)")
     args = parser.parse_args(argv)
+    if args.digest or args.digest_list:
+        total, lines = digest(args.manifest)
+        if args.digest_list:
+            args.digest_list.write_text("\n".join(lines) + "\n")
+        print(f"digest {total}  ({len(lines)} files)")
     issues = check(args.manifest)
     manifest = json.loads(args.manifest.read_text())
     counts = manifest.get("counts", {})
