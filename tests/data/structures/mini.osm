@@ -210,6 +210,12 @@
   <node id="1206" lat="49.2314936" lon="-0.3611468" version="1"></node>
   <node id="1207" lat="49.2306577" lon="-0.3639389" version="1"></node>
   <node id="1208" lat="49.2322752" lon="-0.3638527" version="1"></node>
+  <node id="1209" lat="49.2221526" lon="-0.3657651" version="1"></node>
+  <node id="1210" lat="49.2221401" lon="-0.3652164" version="1"></node>
+  <node id="1211" lat="49.222212" lon="-0.3652125" version="1"></node>
+  <node id="1212" lat="49.222222" lon="-0.3656515" version="1"></node>
+  <node id="1213" lat="49.2225095" lon="-0.3656362" version="1"></node>
+  <node id="1214" lat="49.222512" lon="-0.365746" version="1"></node>
   <way id="2000" version="1"><nd ref="1001"/><nd ref="1002"/><nd ref="1003"/><nd ref="1004"/><nd ref="1001"/><tag k="building" v="house"/></way>
   <way id="2001" version="1"><nd ref="1005"/><nd ref="1006"/><nd ref="1007"/><nd ref="1008"/><nd ref="1005"/><tag k="building" v="house"/></way>
   <way id="2002" version="1"><nd ref="1009"/><nd ref="1010"/><nd ref="1011"/><nd ref="1012"/><nd ref="1009"/><tag k="building" v="house"/></way>
@@ -269,5 +275,6 @@
   <way id="2056" version="1"><nd ref="1203"/><nd ref="1204"/><tag k="railway" v="rail"/></way>
   <way id="2057" version="1"><nd ref="1205"/><nd ref="1206"/><tag k="railway" v="tram"/></way>
   <way id="2058" version="1"><nd ref="1207"/><nd ref="1208"/><tag k="railway" v="disused"/></way>
+  <way id="2059" version="1"><nd ref="1209"/><nd ref="1210"/><nd ref="1211"/><nd ref="1212"/><nd ref="1213"/><nd ref="1214"/><nd ref="1209"/><tag k="building" v="yes"/></way>
   <relation id="3000" version="1"><member type="way" ref="2042" role="outer"/><member type="way" ref="2043" role="outer"/><tag k="building" v="yes"/><tag k="type" v="multipolygon"/></relation>
 </osm>

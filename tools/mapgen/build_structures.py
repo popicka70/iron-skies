@@ -680,12 +680,16 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
             merged = merged.buffer(-BLOCK_BUFFER_M * 0.75, join_style="mitre")
             pieces = [g for g in getattr(merged, "geoms", [merged])
                       if g.geom_type == "Polygon"]
-            centroids = [fp.polygon.centroid for fp in members]
+            # A concave footprint's centroid can lie outside it (an L whose
+            # centroid falls in the notch), which would leave its merged piece
+            # with weight 0 and drop the prism. representative_point() is
+            # always inside the polygon.
+            points = [fp.polygon.representative_point() for fp in members]
             tree = STRtree(pieces) if pieces else None
             weight = np.zeros(len(pieces))
             height = np.zeros(len(pieces))
             if tree is not None:
-                hits = tree.query(centroids, predicate="within")
+                hits = tree.query(points, predicate="within")
                 for fp_index, piece_index in zip(hits[0].tolist(), hits[1].tolist()):
                     area = members[fp_index].polygon.area
                     weight[piece_index] += area

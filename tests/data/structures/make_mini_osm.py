@@ -117,6 +117,13 @@ class Fixture:
         return "\n".join(lines) + "\n"
 
 
+# Narrow L-shaped footprint (two 40 x 8 m arms) whose centroid lies in the
+# notch. Shared with the test so the asserted area cannot drift from the
+# fixture. Local metres (east, north).
+NOTCH_L_POINTS = [(300.0, 250.0), (340.0, 250.0), (340.0, 258.0),
+                  (308.0, 258.0), (308.0, 290.0), (300.0, 290.0)]
+
+
 def build_fixture() -> Fixture:
     fixture = Fixture()
 
@@ -168,8 +175,8 @@ def build_fixture() -> Fixture:
 
     # --- L-shaped building: needs more than one oriented box. The horizontal
     # arm is wide enough that the footprint centroid stays inside the merged
-    # block-prism candidate (an L whose centroid sits in its own notch is
-    # skipped by the block builder's "centroid within piece" weighting).
+    # block-prism candidate (the control case for the "centroid within piece"
+    # block membership rule).
     l_shape = [(415.0, 190.0), (441.0, 190.0), (441.0, 200.0), (423.0, 200.0),
                (423.0, 212.0), (415.0, 212.0)]
     fixture.ring(l_shape, {"building": "yes"})
@@ -207,6 +214,16 @@ def build_fixture() -> Fixture:
     fixture.way([(510.0, 1200.0), (760.0, 1200.0)], {"railway": "rail"})
     fixture.way([(300.0, 1300.0), (600.0, 1300.0)], {"railway": "tram"})
     fixture.way([(400.0, 1200.0), (400.0, 1380.0)], {"railway": "disused"})
+
+    # --- narrow L whose centroid falls in its own notch (the L2 block bug):
+    # two 40 x 8 m arms joined at a corner, so the centroid (312.9, 262.9) is
+    # outside the polygon while representative_point() is inside. Before the
+    # fix the block builder gave the merged piece no weight and dropped its
+    # prism; the test asserts the area is covered by a block prism now.
+    # It sits inside the 500 m village radius (centroid 409 m from the centre)
+    # and >20 m from every other building, so it is kept and merged alone.
+    # Added last so existing fixture node/way ids do not shift.
+    fixture.ring(NOTCH_L_POINTS, {"building": "yes"})
 
     return fixture
 
