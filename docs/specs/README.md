@@ -91,5 +91,6 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0005 — Aircraft accuracy round 2](0005-aircraft-visual-differences.md) | **superseded by 0006** | rendering, art | Evidence-based difference list from the gallery snapshots; its primary-shape items are now handled by measured blueprint lofts. |
 | [0006 — Blueprint-driven aircraft](0006-blueprint-driven-aircraft.md) | **active** | rendering, art, tools | Primary shapes lofted from CC0/PD 3-views and scored by silhouette IoU; paint schemes authored as data and baked into one shared atlas. |
 | [0007 — Chase camera orbit](0007-chase-camera-orbit.md) | **done** | rendering, input | Rigid chase-camera orbit at a constant radius, centred on the aircraft CoG, with front views reachable. |
+| [0008 — Export aero data](0008-export-aero-data.md) | **done** | packaging, flight-model data | The aircraft `aero.csv` tables are packed verbatim in exports instead of the CSV importer dropping them. |
 
-Next number: `0008` (do not create until the work starts).
+Next number: `0009` (do not create until the work starts).

@@ -52,10 +52,19 @@ are ~11 GB each; the minimal preset is ~450 MB and a clean clone without generat
 bundles is smaller still.
 
 `export_presets.cfg` lists the plain terrain and aircraft files explicitly, because
-`.r16`, `.json`, `.bin` and `.csv` are not imported resources. The orthophoto and
+`.r16`, `.json` and `.bin` are not imported resources. The orthophoto and
 landcover are stored as raw `.jpg.bin` / `.png.bin` buffers because Godot does not ship
 imported image originals in the PCK; the runtime decodes them with `LoadJpgFromBuffer` /
 `LoadPngFromBuffer`.
+
+`.csv` is different: Godot's built-in `csv_translation` importer claims the file and the
+PCK would contain only the imported `Translation` plus the `.import` sidecar, so
+`FileAccess.GetFileAsString("res://assets/aircraft/<id>/aero.csv")` returned an empty
+string and the exported game silently flew with the default aero table (spec 0008).
+The aircraft `aero.csv.import` files therefore select Godot's **Keep File** importer
+(`importer="keep"`), which packs the raw CSV. Keep those `.import` files tracked, and
+verify an export with the takeoff test: the exported run must match the editor's
+distance (currently 832 m for the Spitfire).
 
 ### Minimal package
 
