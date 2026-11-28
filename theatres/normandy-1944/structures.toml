@@ -16,7 +16,9 @@ tier = "A"
 
 [osm]
 provider = "geofabrik"
-region = "europe/france/basse-normandie"
+# Geofabrik extracts in priority order (spec 0010 P3). Objects present in more
+# than one overlapping extract are used once, from the first extract listed.
+extracts = ["europe/france/basse-normandie"]
 licence = "ODbL 1.0"
 attribution = "© OpenStreetMap contributors"
 

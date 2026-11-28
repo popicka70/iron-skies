@@ -105,7 +105,10 @@ python3 -m unittest discover -s tests/python
 ```
 
 Expected: checker `0 issue(s)`; the builder prints kept/dropped counts, archetypes,
-fits, network kinds and bridges. Copy those numbers into the region's spec row.
+fits, network kinds and bridges. Copy those numbers into the region's spec row. The
+fetcher verifies every PBF listed in `[osm] extracts` and prints one line per extract
+plus the total MiB; the builder reads them in that order and keeps each object once
+(see spec 0010 P3).
 
 **Reproducibility check** — the build is deterministic for fixed pins and toolchain.
 Before any refactor that must not change output (e.g. spec 0010 P1), compare digests:
@@ -130,7 +133,10 @@ state of every region; tick the boxes there.
    `block_size_m = 8000`, a `[region]` table with `bounds_m = [west, south, east,
    north]` in local metres (each a multiple of 8,000 m, the block grid) and `tier =
    "A"` or `"B"`, optional `palette` (defaults to the era file's palette), `[osm]
-   provider/region(s)/licence/attribution`, `[ghsl] product/version/...`. Then add the
+   provider/extracts/licence/attribution` (`extracts` is a list of Geofabrik paths
+   in priority order, e.g. `["belgium", "netherlands"]` for R06; never the old
+   single `region` key, and it must not be empty), `[ghsl]
+   product/version/...`. Then add the
    id to `theatres/structures-regions.toml` (`regions = [...]`, priority order = the
    spec 0010 region table order): the registry lists ids only, and each region's bounds
    live in its own `structures.toml`. `structures.toml` is the only authority for

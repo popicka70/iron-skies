@@ -11,10 +11,12 @@
     ],
     "version": "V1-0"
   },
-  "osm": {
-    "bytes": 144750493,
-    "file": "basse-normandie-261127.osm.pbf",
-    "region": "europe/france/basse-normandie",
-    "sha256": "98fb87f001cc911c2048913de8936c1af5da167b2de41fc0fa317ee5f80232c5"
-  }
+  "osm": [
+    {
+      "bytes": 144750493,
+      "file": "basse-normandie-261127.osm.pbf",
+      "region": "europe/france/basse-normandie",
+      "sha256": "98fb87f001cc911c2048913de8936c1af5da167b2de41fc0fa317ee5f80232c5"
+    }
+  ]
 }
