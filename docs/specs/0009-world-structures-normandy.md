@@ -57,10 +57,18 @@ Phase A — concept and data
    separate extract: the builder bbox-filters the regional PBF (pyosmium).
 
 Phase B — offline pipeline
-4. [ ] `tools/mapgen/build_structures.py` (stage 1): read PBF, apply era rules, classify
+4. [x] `tools/mapgen/build_structures.py` (stage 1): read PBF, apply era rules, classify
    archetypes, fit oriented boxes / decompose complex footprints, assign roof and
    palette, write `structures/cells/*.bin` + `manifest.json`.
-   Print per-class counts, kept/dropped ratios and bytes; record them here.
+   Result (2026-11-28, 147 s): 254,532 footprints in the 44 km square → **177,418 kept
+   (70 %)**; dropped 61,810 tiny (<25 m²), 11,543 outside the GHSL/settlement/farmstead
+   rules, 1,514 in retail/commercial landuse, ~2,100 modern types, 110 by `start_date`,
+   54 above 6 levels. Archetypes: 77k house, 52k farmhouse, 20k shed, 18k townhouse,
+   6.8k barn, 2.9k apartment, 359 industrial, 302 churches (+302 towers), 77 château,
+   41 manor, 32 fort (Atlantic Wall bunkers), 8 castle. Fits: 136,912 single box,
+   30,797 two boxes, 6,091 three boxes, 3,618 extruded. Output **376 cells, 217,081
+   records + 3,618 meshes, 5.2 MiB**; busiest cell central Caen (0,−3): 5,087 records,
+   137 KiB; median 335 records/cell.
 5. [ ] `tools/check_structures.py`: schema/version, per-cell instance and byte caps, ID uniqueness, landmark references. Unit tests for OBB fit,
    decomposition and era rules (`tests/` Python or a `dotnet test` fixture reader).
 6. [ ] L2 blocks: union/buffer footprints per urban block, merge into prisms with
@@ -141,13 +149,16 @@ visible at 400 km/h.
 
 ## Remaining work
 
-1. Step 4: `build_structures.py` stage 1 (era filter, archetypes, OBB cells).
-2. Next regions after Normandy: Rhine/Ruhr (dams: Möhne, Eder), Paris, south England.
-3. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
+1. Step 5: `check_structures.py` and Python unit tests (OBB fit, decomposition, era rules, codec).
+2. Era tuning from in-game review: GHSL keeps 1960s–70s Caen suburbs (Hérouville);
+   settlement radii keep modern houses at village edges.
+3. Next regions after Normandy: Rhine/Ruhr (dams: Möhne, Eder), Paris, south England.
+4. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
    with sparse OSM.
 
 ## Changelog
 
 - 2026-11-28 — `7f1377f` — concept, ADR-0011 (proposed) and Normandy slice plan.
 - 2026-11-28 — `c0fb16b` — step 2: Normandy era rules, GHSL licence recorded, ADR-0011 accepted.
-- 2026-11-28 — (this commit) — step 3: pinned Geofabrik + GHSL source fetcher.
+- 2026-11-28 — `66be724` — step 3: pinned Geofabrik + GHSL source fetcher.
+- 2026-11-28 — (this commit) — step 4: structures builder, format v1 codec, Normandy counts.
