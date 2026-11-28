@@ -285,6 +285,11 @@ visible at 400 km/h.
    budget in `check_telemetry.py`. The P12 scripted flight (563 s) saw one second with
    64.4 ms of GC pause — above the 50 ms hitch threshold, yet `hitches` stayed 0, so the
    hitch counter misses GC stalls split across frames.
+9. **Geometry-instance headroom.** Step 13b split uploads into 9,600-vertex chunks to
+   bound the worst streaming frame; `structGeoms` on the Caen test flight is now 864 of
+   the 900 resident budget. Before denser regions (Paris, Low Countries), merge small
+   chunks per cell after upload (or raise chunks back once uploads are async) so the
+   count falls well below budget.
 
 ## Changelog
 
@@ -307,3 +312,4 @@ visible at 400 km/h.
   recipe (buttressed nave with the ridge at `height_m`, façade-corner twin towers with
   octagonal spires, transept, apse): Abbaye aux Hommes 64 → 608 near triangles, 90.5 m
   apex; per-part triangle counts and mesh bounds in the build log. DeepSeek V4.1 Flash.
+- 2026-11-29 — `8f0e24e`, `fd38b20` — step 13b: `LandmarkKit` (castle, chateau, church, abbey, cathedral; near + coarse LOD), landmark streaming, per-element grounding (fixed in review), Château de Caen + Abbaye aux Hommes; abbey recipe rebuilt in review (64 → 608 tris). Verified after merging main: digest `39a50cdf…` (466 files), structures flight PASS. DeepSeek, reviewed by Claude.
