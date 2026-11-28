@@ -130,7 +130,10 @@ def bake_atlas_normal(targets: Sequence[bpy.types.Object], detail: bpy.types.Obj
         return
     with _hidden(list(targets) + [detail]):
         proxy = _proxy(list(targets) + [detail], "AtlasNormalProxy")
-        bake_detail_normal(proxy, output_path, size=size)
+        # Panel tubes stand ~1-2 cm proud; a short cage keeps flaps, ailerons and
+        # fairings a few cm from the skin out of the ray (8 cm baked them in).
+        bake_detail_normal(proxy, output_path, size=size,
+                           cage_extrusion=0.03, max_ray_distance=0.05)
     bpy.data.objects.remove(proxy, do_unlink=True)
     bpy.data.objects.remove(detail, do_unlink=True)
 
