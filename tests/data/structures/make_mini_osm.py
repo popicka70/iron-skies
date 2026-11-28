@@ -264,6 +264,16 @@ def build_fixture() -> Fixture:
     for east, north in MANUAL_CHURCH_HOUSES:
         fixture.ring(rect(east, north, 10.0, 9.0), {"building": "house"})
 
+    # --- tile-edge fixture (spec 0010 P4a). A residential road crosses x = 0,
+    # and two house pairs sit 25 m either side of x = 0 (50 m apart, so each has
+    # a neighbour inside the 60 m farmstead radius across the tile edge). The
+    # pair is repeated below y = 0 so the fixture actually touches all four
+    # 64 km tiles around the origin. Appended last so existing ids do not shift.
+    fixture.way([(-250.0, 250.0), (250.0, 250.0)], {"highway": "residential"})
+    for east, north in ((-25.0, 200.0), (25.0, 200.0),
+                        (-25.0, -200.0), (25.0, -200.0)):
+        fixture.ring(rect(east, north, 10.0, 8.0), {"building": "house"})
+
     return fixture
 
 

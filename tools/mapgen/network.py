@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 import sys
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -197,53 +197,88 @@ def read_ways(theatre: Theatre, pbfs: Path | list[Path]) -> list[Way]:
     return ways
 
 
-def build_network(theatre: Theatre, era: dict, ways: list[Way], sample_height):
-    """Return ({(grid, x, y): [Line]}, stats) where grid is 'cell' or 'block'."""
+@dataclass
+class WayResult:
+    """One way's classification and region-clipped line chunks.
+
+    ``kind`` is ``None`` for a dropped way; ``kept`` is false for a way that
+    classifies but is too short to draw (the single pass counts neither).
+    ``bridge`` is the counted bridge archetype, or ``None`` when the way is not
+    a bridge. ``chunks`` are ``(grid, x, y, Line)`` in cell/block coordinates.
+    """
+
+    kind: str | None
+    reason: str = ""
+    kept: bool = False
+    bridge: str | None = None
+    chunks: list = field(default_factory=list)
+
+
+def process_way(theatre: Theatre, era: dict, way: Way, sample_height) -> WayResult:
+    """Classify, split and assign one way (shared by both build paths)."""
     from shapely.geometry import LineString
 
     w, s, e, n = theatre.local_bounds()
+    kind, flags, reason = classify_way(way.tags, era)
+    if kind is None:
+        return WayResult(None, reason)
+    points = way.points
+    if len(points) > 2:
+        simplified = LineString(points).simplify(SIMPLIFY_M, preserve_topology=False)
+        points = list(simplified.coords)
+    length = line_length(points)
+    if length < 1.0:
+        return WayResult(kind)
+    bridge = "none"
+    counted_bridge = None
+    if way.tags.get("bridge") not in (None, "no") and length >= MIN_BRIDGE_M:
+        ends = (sample_height(*points[0]) + sample_height(*points[-1])) * 0.5
+        steps = max(2, int(length / 10))
+        ground = min(sample_height(points[0][0] + (points[-1][0] - points[0][0]) * t / steps,
+                                   points[0][1] + (points[-1][1] - points[0][1]) * t / steps)
+                     for t in range(steps + 1))
+        bridge, extra = bridge_type(way.tags, kind, length, max(ends - ground, 0.0))
+        flags |= LINE_BRIDGE | extra
+        counted_bridge = bridge
+    width = WIDTH[kind]
+    lanes = way.tags.get("lanes")
+    if kind in ("primary", "secondary") and lanes and lanes.isdigit() and int(lanes) >= 3:
+        width += 2.5
+    major = LINE_KIND_ID[kind] < MINOR_KIND_START
+    grid, size = ("block", theatre.block_size) if major else ("cell", theatre.cell_size)
+    chunks = [points] if bridge != "none" else split_line(points)
+    result = WayResult(kind, kept=True, bridge=counted_bridge)
+    for chunk in chunks:
+        mid = chunk[len(chunk) // 2]
+        if not (w <= mid[0] < e and s <= mid[1] < n):
+            continue
+        key = (math.floor(mid[0] / size), math.floor(mid[1] / size))
+        ox, oy = key[0] * size, key[1] * size
+        result.chunks.append((
+            grid, key[0], key[1],
+            Line(LINE_KIND_ID[kind], flags, BRIDGE_ID[bridge], width,
+                 [(x - ox, y - oy) for x, y in chunk])))
+    return result
+
+
+def build_network(theatre: Theatre, era: dict, ways: list[Way], sample_height):
+    """Return ({(grid, x, y): [Line]}, stats) where grid is 'cell' or 'block'."""
     out: dict[tuple[str, int, int], list[Line]] = defaultdict(list)
     reasons = Counter()
     kinds = Counter()
     bridges = Counter()
     for way in ways:
-        kind, flags, reason = classify_way(way.tags, era)
-        if kind is None:
-            reasons[reason] += 1
+        result = process_way(theatre, era, way, sample_height)
+        if result.kind is None:
+            reasons[result.reason] += 1
             continue
-        points = way.points
-        if len(points) > 2:
-            simplified = LineString(points).simplify(SIMPLIFY_M, preserve_topology=False)
-            points = list(simplified.coords)
-        length = line_length(points)
-        if length < 1.0:
+        if not result.kept:
             continue
-        bridge = "none"
-        if way.tags.get("bridge") not in (None, "no") and length >= MIN_BRIDGE_M:
-            ends = (sample_height(*points[0]) + sample_height(*points[-1])) * 0.5
-            steps = max(2, int(length / 10))
-            ground = min(sample_height(points[0][0] + (points[-1][0] - points[0][0]) * t / steps,
-                                       points[0][1] + (points[-1][1] - points[0][1]) * t / steps)
-                         for t in range(steps + 1))
-            bridge, extra = bridge_type(way.tags, kind, length, max(ends - ground, 0.0))
-            flags |= LINE_BRIDGE | extra
-            bridges[bridge] += 1
-        width = WIDTH[kind]
-        lanes = way.tags.get("lanes")
-        if kind in ("primary", "secondary") and lanes and lanes.isdigit() and int(lanes) >= 3:
-            width += 2.5
-        major = LINE_KIND_ID[kind] < MINOR_KIND_START
-        grid, size = ("block", theatre.block_size) if major else ("cell", theatre.cell_size)
-        chunks = [points] if bridge != "none" else split_line(points)
-        for chunk in chunks:
-            mid = chunk[len(chunk) // 2]
-            if not (w <= mid[0] < e and s <= mid[1] < n):
-                continue
-            key = (grid, math.floor(mid[0] / size), math.floor(mid[1] / size))
-            ox, oy = key[1] * size, key[2] * size
-            out[key].append(Line(LINE_KIND_ID[kind], flags, BRIDGE_ID[bridge], width,
-                                 [(x - ox, y - oy) for x, y in chunk]))
-        kinds[kind] += 1
+        for grid, x, y, line in result.chunks:
+            out[(grid, x, y)].append(line)
+        kinds[result.kind] += 1
+        if result.bridge is not None:
+            bridges[result.bridge] += 1
     stats = {
         "ways": len(ways),
         "kept": sum(kinds.values()),

@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <osm version="0.6" generator="iron-skies make_mini_osm.py">
-  <bounds minlat="49.2200000" minlon="-0.3700000" maxlat="49.2322752" maxlon="-0.3498804"/>
+  <bounds minlat="49.2181575" minlon="-0.3733104" maxlat="49.2322752" maxlon="-0.3498804"/>
   <node id="1000" lat="49.22" lon="-0.37" version="1"><tag k="place" v="village"/><tag k="name" v="Fixtureville"/></node>
-  <node id="1069" lat="49.221808" lon="-0.3677436" version="1"></node>
-  <node id="1070" lat="49.2218929" lon="-0.3675836" version="1"></node>
-  <node id="1071" lat="49.2219558" lon="-0.3676613" version="1"></node>
-  <node id="1072" lat="49.2218709" lon="-0.3678213" version="1"></node>
   <node id="1073" lat="49.2217764" lon="-0.3669313" version="1"></node>
   <node id="1074" lat="49.2218756" lon="-0.366813" version="1"></node>
   <node id="1075" lat="49.221953" lon="-0.3669645" version="1"></node>
@@ -156,7 +152,24 @@
   <node id="1220" lat="49.2235062" lon="-0.3669293" version="1"></node>
   <node id="1221" lat="49.223587" lon="-0.366925" version="1"></node>
   <node id="1222" lat="49.2235902" lon="-0.3670622" version="1"></node>
-  <way id="2017" version="1"><nd ref="1069"/><nd ref="1070"/><nd ref="1071"/><nd ref="1072"/><nd ref="1069"/><tag k="building" v="house"/></way>
+  <node id="1223" lat="49.2223245" lon="-0.3733104" version="1"></node>
+  <node id="1224" lat="49.2221683" lon="-0.366451" version="1"></node>
+  <node id="1225" lat="49.2217706" lon="-0.370318" version="1"></node>
+  <node id="1226" lat="49.2217675" lon="-0.3701808" version="1"></node>
+  <node id="1227" lat="49.2218394" lon="-0.370177" version="1"></node>
+  <node id="1228" lat="49.2218425" lon="-0.3703142" version="1"></node>
+  <node id="1229" lat="49.221755" lon="-0.3696321" version="1"></node>
+  <node id="1230" lat="49.2217518" lon="-0.3694949" version="1"></node>
+  <node id="1231" lat="49.2218237" lon="-0.3694911" version="1"></node>
+  <node id="1232" lat="49.2218268" lon="-0.3696283" version="1"></node>
+  <node id="1233" lat="49.2181763" lon="-0.3705089" version="1"></node>
+  <node id="1234" lat="49.2181732" lon="-0.3703717" version="1"></node>
+  <node id="1235" lat="49.218245" lon="-0.3703679" version="1"></node>
+  <node id="1236" lat="49.2182482" lon="-0.370505" version="1"></node>
+  <node id="1237" lat="49.2181606" lon="-0.369823" version="1"></node>
+  <node id="1238" lat="49.2181575" lon="-0.3696858" version="1"></node>
+  <node id="1239" lat="49.2182294" lon="-0.369682" version="1"></node>
+  <node id="1240" lat="49.2182325" lon="-0.3698192" version="1"></node>
   <way id="2018" version="1"><nd ref="1073"/><nd ref="1074"/><nd ref="1075"/><nd ref="1076"/><nd ref="1073"/><tag k="building" v="house"/></way>
   <way id="2019" version="1"><nd ref="1077"/><nd ref="1078"/><nd ref="1079"/><nd ref="1080"/><nd ref="1077"/><tag k="building" v="house"/></way>
   <way id="2020" version="1"><nd ref="1081"/><nd ref="1082"/><nd ref="1083"/><nd ref="1084"/><nd ref="1081"/><tag k="building" v="house"/></way>
@@ -201,5 +214,10 @@
   <way id="2059" version="1"><nd ref="1209"/><nd ref="1210"/><nd ref="1211"/><nd ref="1212"/><nd ref="1213"/><nd ref="1214"/><nd ref="1209"/><tag k="building" v="yes"/></way>
   <way id="2060" version="1"><nd ref="1215"/><nd ref="1216"/><nd ref="1217"/><nd ref="1218"/><nd ref="1215"/><tag k="building" v="house"/></way>
   <way id="2061" version="1"><nd ref="1219"/><nd ref="1220"/><nd ref="1221"/><nd ref="1222"/><nd ref="1219"/><tag k="building" v="house"/></way>
+  <way id="2062" version="1"><nd ref="1223"/><nd ref="1224"/><tag k="highway" v="residential"/></way>
+  <way id="2063" version="1"><nd ref="1225"/><nd ref="1226"/><nd ref="1227"/><nd ref="1228"/><nd ref="1225"/><tag k="building" v="house"/></way>
+  <way id="2064" version="1"><nd ref="1229"/><nd ref="1230"/><nd ref="1231"/><nd ref="1232"/><nd ref="1229"/><tag k="building" v="house"/></way>
+  <way id="2065" version="1"><nd ref="1233"/><nd ref="1234"/><nd ref="1235"/><nd ref="1236"/><nd ref="1233"/><tag k="building" v="house"/></way>
+  <way id="2066" version="1"><nd ref="1237"/><nd ref="1238"/><nd ref="1239"/><nd ref="1240"/><nd ref="1237"/><tag k="building" v="house"/></way>
   <relation id="3000" version="1"><member type="way" ref="2042" role="outer"/><member type="way" ref="2043" role="outer"/><tag k="building" v="yes"/><tag k="type" v="multipolygon"/></relation>
 </osm>

@@ -149,6 +149,12 @@ P4 [ ] **Tiled, resumable, parallel build** — split (2026-11-28):
      tile grid, so each file has exactly one writer); a merge writes the manifest.
      **Gate:** tiled output identical to the single-pass build (Normandy spans 4 tiles;
      the fixture straddles the origin and spans 4 tiles too).
+     Measured 2026-11-28 on `feature/0010-p4a-tiles`: Normandy single pass **212 s**,
+     tiled **234 s** (read 45 s, bucket 18 s, 4 tiles 170 s, merge <1 s), peak RSS
+     ≈2.7 GiB, bucket files **270 MiB**; both digests
+     `6d8971646eb2a97dec9e9add6bab90271836585bf7a41d41e1b819fd63b865d9` (465 files),
+     checker 0 issues, `diff` of the per-file lists empty. The fixture golden test
+     builds single and tiled and requires byte-identical bundles.
    - P4b [ ] **Parallel + resumable.** `--workers N` (multiprocessing), per-tile done
      markers keyed by the tile input hash + era/config hash + generator version, one
      JSONL log line per tile, `--force` to rebuild; rerun skips finished tiles.
