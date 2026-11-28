@@ -105,6 +105,31 @@ python3 tools/check_structures.py game/assets/terrain/normandy-1944/structures/m
 python3 -m unittest discover -s tests/python
 ```
 
+For a large region build the 64 km tiles in parallel. The bundle is
+byte-identical to the single pass, so the digest gate is unchanged:
+
+```bash
+python3 tools/mapgen/build_structures.py --theatre <id> --tiled --workers 4
+python3 tools/check_structures.py game/assets/terrain/<id>/structures/manifest.json --digest
+```
+
+Resume lives in `~/.cache/iron-skies/tiles/<id>/`. The bucketing pass keys
+`buckets.done` by the pinned PBF hashes, region bounds, read margin,
+`landmarks.toml` and a hash of `build_structures.py`, `network.py`,
+`structures_common.py`, `landmarks.py` and `height_source.py`. Each tile keys
+`<x>_<y>.done` by its bucket file hash, that code hash, and the era file,
+`structures.toml`, registry and `landmarks.toml` hashes; the marker also lists
+every cell/block/partial the tile wrote with its SHA-256. A rerun skips a tile
+only while that key matches **and** every listed file still hashes as recorded;
+otherwise only that tile rebuilds. `--force` ignores all markers and rebuilds
+bucket and tiles. `--workers` is only valid with `--tiled`. Every bucket pass,
+tile and merge appends one JSON line to `build-log.jsonl` there (`status`
+`built`/`skipped`/`failed`, seconds, footprints, records, lines, bytes, peak
+RSS), so `tail` shows what a rerun did. Never delete bundle files per tile — the
+merge removes cell/block files that no current partial lists, which is what
+cleans up a shrunken region. Delete the cache directory to start completely
+from scratch.
+
 Expected: checker `0 issue(s)`; the builder prints kept/dropped counts, archetypes,
 fits, network kinds and bridges. Copy those numbers into the region's spec row. The
 fetcher verifies every PBF listed in `[osm] extracts` and prints one line per extract
@@ -207,12 +232,27 @@ from sky ambient — judge colours on the sun side.
 
 ### 4.7 Performance review
 
-Run 60–75 s with `--telemetry` across the densest city, then check the structure
-budgets:
+Fly the densest parts of the region at a fixed height above ground, not "somewhere
+near 150 m": `--air-start` lets the autopilot climb (~800 m), so the run never sees
+the intended street-level load. Generate deterministic paths from the built bundle,
+fly them kinematically, then check the structure budgets:
 
 ```bash
-python3 tools/check_telemetry.py run.log --budget structures
+python3 tools/structures_flight_paths.py --theatre <id> > paths.json
+timeout 600 godot --headless --path game scenes/Main.tscn \
+  -- --structures-test paths.json > structures.log 2>&1
+grep "structures-test" structures.log        # path … done, then complete
+python3 tools/check_telemetry.py structures.log --budget structures --agl 150
 ```
+
+The generator picks the three densest 2 km cells by manifest record count (at least
+6 km apart), emits a straight 16 km pass through each centre and one path chaining
+all centres, and records `agl_m`/`speed_ms` (defaults 150 m, 130 m/s; 120 m/s makes
+the default Normandy set 613 s, just over the gate's 600 s). `--count`, `--agl` and
+`--speed` override them. `--structures-test` flies each path in turn, level, heading
+along the path, engine running, with the normal chase camera and streaming focus;
+telemetry is forced on. It prints `[structures-test] path <name> done` per path and
+`[structures-test] complete`, then quits.
 
 It prints one `ok`/`FAIL` row per budget and `Telemetry budgets: PASS` (or the
 failing names). Fields: `structCells`, `structBlocks`, `structInstances`,
@@ -223,9 +263,12 @@ failing names). Fields: `structCells`, `structBlocks`, `structInstances`,
 work; `structWorkFrames` counts them), `drawCalls`, `primitives`, `hitches`,
 `fps`. Gates: hitches 0, `structCommitWorstMs` ≤ 4, `structCommitAvgMs` ≤ 1.8,
 pending drains to 0, `structGeoms` ≤ 900, `structTris` ≤ 6,000,000, and at least
-one sample with `structCells` > 0 (a missing bundle fails loudly). Both commit
-timings exclude runtime GC pause time: a global collection is not streamer work.
-Note the GPU used; budgets in `architecture/structures.md` are for a GTX 1060.
+one sample with `structCells` > 0 (a missing bundle fails loudly). With `--agl`
+the checker also requires ≥ 80 % of samples within ±25 m of that AGL, so a run
+that climbed away from the requested height fails instead of passing silently.
+Both commit timings exclude runtime GC pause time: a global collection is not
+streamer work. Note the GPU used; budgets in `architecture/structures.md` are for
+a GTX 1060.
 
 ### 4.8 Debugging "missing" geometry — do these in order
 

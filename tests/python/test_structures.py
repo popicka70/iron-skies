@@ -515,6 +515,71 @@ class LandmarkCheckerTests(unittest.TestCase):
             centre=[2005.0, 5.0], cell=[1, 0])]), [])
 
 
+class TileTests(unittest.TestCase):
+    """64 km build-tile index math and the bucket intersection rule (P4a)."""
+
+    def test_tile_of_point_handles_aligned_and_negative_points(self):
+        self.assertEqual(bs.tile_of_point(0.0, 0.0), (0, 0))
+        self.assertEqual(bs.tile_of_point(-1.0, -1.0), (-1, -1))
+        self.assertEqual(bs.tile_of_point(bs.TILE_SIZE_M, 0.0), (1, 0))
+        self.assertEqual(bs.tile_of_point(bs.TILE_SIZE_M - 0.001, 0.0), (0, 0))
+
+    def test_tile_bounds_are_aligned_to_multiples_of_64_km(self):
+        self.assertEqual(bs.tile_bounds((0, 0)), (0.0, 0.0, 64000.0, 64000.0))
+        self.assertEqual(bs.tile_bounds((-1, -2)),
+                         (-64000.0, -128000.0, 0.0, -64000.0))
+
+    def test_fixture_region_spans_four_tiles(self):
+        self.assertEqual(sorted(bs.region_tiles((-8000.0, -8000.0, 8000.0, 8000.0))),
+                         [(-1, -1), (-1, 0), (0, -1), (0, 0)])
+
+    def test_region_tiles_exclude_the_tile_at_an_open_east_edge(self):
+        # [0, 64000) lies in exactly one tile column/row; the tile starting at
+        # east/north is not part of the region.
+        self.assertEqual(bs.region_tiles((0.0, 0.0, 64000.0, 64000.0)), [(0, 0)])
+
+    def test_bucket_rule_includes_the_3_km_read_margin(self):
+        tiles = [(0, 0)]
+        self.assertEqual(bs.tiles_for_bbox((500.0, 500.0, 600.0, 600.0), tiles),
+                         [(0, 0)])
+        # 2.9 km west of the tile reaches it through the margin; 3.1 km does not.
+        self.assertEqual(bs.tiles_for_bbox((-2900.0, 500.0, -2800.0, 600.0), tiles),
+                         [(0, 0)])
+        self.assertEqual(bs.tiles_for_bbox((-3100.0, 500.0, -3050.0, 600.0), tiles),
+                         [])
+
+    def test_bucket_rule_splits_an_origin_straddling_object(self):
+        # The fixture's tile-edge house pair straddles x = 0 and must land in
+        # both tile columns so each side can count the other as a neighbour.
+        tiles = [(-1, 0), (0, 0)]
+        self.assertEqual(sorted(bs.tiles_for_bbox((-25.0, 200.0, 25.0, 210.0), tiles)),
+                         [(-1, 0), (0, 0)])
+
+    def test_output_cell_follows_the_simplified_centroid_at_a_tile_edge(self):
+        # A 10 x 5 m footprint with a 0.29 m zig-zag on its west edge: the
+        # unsimplified centroid is west of x = 0, the simplify(0.3) centroid
+        # east. Output ownership must use the cell key (east) and the tile must
+        # be derived from that cell, not from the old centroid (west).
+        polygon = Polygon([(-4.975, 0.0), (5.025, 0.0), (5.025, 5.0),
+                           (-4.975, 5.0), (-4.975, 4.375), (-5.265, 2.5),
+                           (-4.975, 0.625)])
+        fp = footprint(polygon, {"building": "house"})
+        original = polygon.centroid
+        simplified = bs.output_polygon(fp).centroid
+        self.assertLess(original.x, 0.0)
+        self.assertGreater(simplified.x, 0.0)
+        theatre = sc.Theatre(
+            id="fixture", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+            origin_n=sc.ORIGIN_NORTHING, bounds_m=(-8000.0, -8000.0, 8000.0, 8000.0),
+            tier="A", config={}, lock_path=Path("structures.lock.json"))
+        # The old rule (original centroid) chose the west tile.
+        self.assertEqual(bs.tile_of_point(original.x, original.y), (-1, 0))
+        # The one ownership point is the cell key from the simplified centroid.
+        cell = bs.output_cell(fp, theatre.cell_size)
+        self.assertEqual(cell, (0, 0))
+        self.assertEqual(bs.grid_tile("cell", *cell, theatre), (0, 0))
+
+
 class OwnershipTests(unittest.TestCase):
     """The first listed region owns a cell/block by its south-west corner."""
 

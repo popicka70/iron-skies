@@ -19,12 +19,14 @@ import contextlib
 import io
 import json
 import math
+import pickle
 import sys
 import tempfile
 import tomllib
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -53,13 +55,17 @@ GROUND = 10.0
 
 # --- expected manifest["counts"] -------------------------------------------
 #
-# Footprints (46) = 30 village houses + church + castle + barn + 2 farmstead
+# Footprints (51) = 30 village houses + church + castle + barn + 2 farmstead
 # houses + isolated house + supermarket + 1965 house + 4x4 shed + house in the
 # retail polygon + 2 L-shaped buildings + 2 outer rings of the multipolygon
 # + 2 houses covered by the manual landmark church (see make_mini_osm
 # MANUAL_CHURCH_HOUSES; added for spec 0009 step 13a so a landmark can suppress
-# kept generic records).
-# Kept 38 = 46 - 8 dropped:
+# kept generic records) + 4 houses straddling x = 0 (the spec 0010 P4a
+# tile-edge fixture: two 50 m-apart pairs, one above and one below y = 0, so
+# the fixture touches all four 64 km tiles) + the spec 0010 P4a follow-up
+# zigzag footprint whose unsimplified centroid is west of x = 0 and whose
+# simplify(0.3) centroid is east (TILE_EDGE_ZIGZAG_POINTS).
+# Kept 43 = 51 - 8 dropped:
 #   ghsl             the isolated house 1.5 km from the village, no neighbour
 #   modern:supermarket  building=supermarket is modern at any size
 #   start_date       start_date=1965 is after the 1944 era
@@ -74,32 +80,29 @@ GROUND = 10.0
 # No density drops: the densest 100 m cell holds 4 houses (village cap 25); the
 # narrow L shares its 100 m cell with one other house.
 #
-# Archetypes (38 + 1 generated tower): house 33 = 30 village houses + the wide
-# L + 2 relation rings + 2 manual-church houses - the 2 suppressed ones; barn 2
-# = the farmstead barn + the narrow L (576 m2 in a village, rank <= 2, so the
-# area > 500 m2 rule classifies it as barn); farmhouse 2 = the two plain houses
-# of the farmstead (rural, kept by the cluster); church and church_tower
-# (generated bell tower) 1 each. castle is absent: the only castle footprint
-# was the landmark's own generic way, suppressed by replace_generic (before
-# step 13a it was the lone castle archetype).
-# Fits: 38 kept footprints = 36 single-box + 2 L-shapes with 2 boxes, i.e.
-# "box": 36, "2box": 2 (before landmark suppression 39 boxes = 37 + the 2
-# manual-church houses; the castle and those 2 houses are gone). Everything
-# fits, so no extruded meshes: meshes 0.
-# Records 41 = 36 box records + 2x2 L parts + 1 generated church tower record
-# (was 42 before step 13a: the 3 suppressed footprints carried one record each).
-# Block prisms 4 = the previous 5 minus the castle's 1,200 m2 prism (the two
-# manual-church houses are suppressed before block generation; every other
-# kept building is too small: the largest village house is 15x14 m, whose
-# +-1 m net prism (17x16 = 272 m2) stays under the 300 m2 floor). The church
-# tower is carried into the block as a record instead of a mesh.
-# Lines 10 = 6 kept roads (primary, trunk->primary, bascule, 2 residential,
-# 20 m residential bridge) + 4 kept rail ways (3 segments of the bridged line
-# and the disused branch).
+# Archetypes (43 + 1 generated tower): house 38 = 30 village houses + the wide
+# L + 2 relation rings + 2 manual-church houses - the 2 suppressed ones + the 4
+# tile-edge houses + the zigzag ownership house; barn 2 = the farmstead barn +
+# the narrow L (576 m2 in a village, rank <= 2, so the area > 500 m2 rule
+# classifies it as barn); farmhouse 2 = the two plain houses of the farmstead
+# (rural, kept by the cluster); church and church_tower (generated bell tower)
+# 1 each. castle is absent: the only castle footprint was the landmark's own
+# generic way, suppressed by replace_generic (before step 13a it was the lone
+# castle archetype).
+# Fits: 43 kept footprints = 41 single-box + 2 L-shapes with 2 boxes, i.e.
+# "box": 41, "2box": 2. Everything fits, so no extruded meshes: meshes 0.
+# Records 46 = 41 box records + 2x2 L parts + 1 generated church tower record.
+# Block prisms 4: the castle's 1,200 m2 prism is suppressed; every other kept
+# building is too small (the tile-edge houses' +-1 m net prism is 12x10 = 120
+# m2, and the zigzag house's is 12x7 = 84 m2, under the 300 m2 floor). The
+# church tower is carried into the block as a record instead of a mesh.
+# Lines 11 = 7 kept roads (primary, trunk->primary, bascule, 3 residential
+# including the tile-edge road, 20 m residential bridge) + 4 kept rail ways
+# (3 segments of the bridged line and the disused branch).
 # Landmarks 2 = the OSM castle and the manual church (spec 0009 step 13a).
 EXPECTED = {
-    "footprints": 46,
-    "kept": 38,
+    "footprints": 51,
+    "kept": 43,
     "dropped": {
         "density": 0,
         "ghsl": 1,
@@ -110,23 +113,23 @@ EXPECTED = {
         "tiny": 1,
     },
     "archetypes": {"barn": 2, "church": 1, "church_tower": 1,
-                   "farmhouse": 2, "house": 33},
-    "fits": {"2box": 2, "box": 36},
-    "records": 41,
+                   "farmhouse": 2, "house": 38},
+    "fits": {"2box": 2, "box": 41},
+    "records": 46,
     "meshes": 0,
     "blockMeshes": 4,
-    "lines": 10,
+    "lines": 11,
     "landmarks": 2,
 }
 
-# 15 ways carry highway/railway tags: 10 roads (primary, 2x residential,
+# 16 ways carry highway/railway tags: 11 roads (primary, 3x residential,
 # motorway, trunk+oneway, trunk, footway, tunnel, 2 bridge ways) and 5 rail ways
-# (3 segments + tram + disused). Kept 10: primary, trunk, bascule, 2 residential,
-# the 20 m residential bridge (minor 3, primary 3) and the 4 rail ways.
+# (3 segments + tram + disused). Kept 11: primary, trunk, bascule, 3 residential,
+# the 20 m residential bridge (minor 4, primary 3) and the 4 rail ways.
 EXPECTED_NETWORK = {
-    "ways": 15,
-    "kept": 10,
-    "kinds": {"minor": 3, "primary": 3, "rail": 4},
+    "ways": 16,
+    "kept": 11,
+    "kinds": {"minor": 4, "primary": 3, "rail": 4},
     "bridges": {"bascule": 1, "stone_arch": 1, "truss": 1},
     "dropped": {
         "drop:motorway": 1,
@@ -137,15 +140,21 @@ EXPECTED_NETWORK = {
     },
 }
 
-# One 2 km cell and one 8 km block: the whole fixture is in the north-east
-# quadrant, well inside a single cell/block. Cell lines: 2 residential roads and
-# the 20 m residential bridge (minor kinds go to cells). Block lines: 3 primary
-# (the primary, the trunk and the bascule) + 4 rail. The block also holds the
-# church tower record and the 4 merged prisms (the castle's prism is suppressed).
+# Four 2 km cells and four 8 km blocks: the tile-edge fixture puts one house in
+# each quadrant around the origin. Cell 0,0 keeps the village, the zigzag
+# ownership house and the tile-edge road (4 minor lines: 2 old residential, the
+# 20 m bridge and the edge road). The three other cells each hold one tile-edge
+# house; their blocks hold the footprints but no prism (too small) or line.
 EXPECTED_CELLS = [
-    {"x": 0, "y": 0, "file": "cells/c_0_0.bin", "records": 41, "meshes": 0, "lines": 3},
+    {"x": -1, "y": -1, "file": "cells/c_-1_-1.bin", "records": 1, "meshes": 0, "lines": 0},
+    {"x": -1, "y": 0, "file": "cells/c_-1_0.bin", "records": 1, "meshes": 0, "lines": 0},
+    {"x": 0, "y": -1, "file": "cells/c_0_-1.bin", "records": 1, "meshes": 0, "lines": 0},
+    {"x": 0, "y": 0, "file": "cells/c_0_0.bin", "records": 43, "meshes": 0, "lines": 4},
 ]
 EXPECTED_BLOCKS = [
+    {"x": -1, "y": -1, "file": "blocks/b_-1_-1.bin", "records": 0, "meshes": 0, "lines": 0},
+    {"x": -1, "y": 0, "file": "blocks/b_-1_0.bin", "records": 0, "meshes": 0, "lines": 0},
+    {"x": 0, "y": -1, "file": "blocks/b_0_-1.bin", "records": 0, "meshes": 0, "lines": 0},
     {"x": 0, "y": 0, "file": "blocks/b_0_0.bin", "records": 1, "meshes": 4, "lines": 7},
 ]
 
@@ -177,7 +186,9 @@ def fixture_theatre(lock_dir: Path) -> sc.Theatre:
 
 
 def run_build(theatre: sc.Theatre, out_dir: Path,
-              osm_file=MINI_OSM) -> tuple[Path, str]:
+              osm_file=MINI_OSM, *, tiled: bool = False,
+              cache_dir: Path | None = None, workers: int = 1,
+              force: bool = False, era_override: dict | None = None) -> tuple[Path, str]:
     """Run the real builder on the fixture; return its manifest path and log.
 
     The landmark file is always passed: spec 0009 step 13a makes landmarks part
@@ -187,8 +198,16 @@ def run_build(theatre: sc.Theatre, out_dir: Path,
     with contextlib.redirect_stdout(buffer):
         bs.build(theatre, None, osm_file=osm_file, ghsl_files=[],
                  sample_height=lambda east, north: GROUND, out_dir=out_dir,
-                 registry=["fixture"], landmarks_file=LANDMARKS)
+                 registry=["fixture"], landmarks_file=LANDMARKS,
+                 tiled=tiled, tile_cache_dir=cache_dir, workers=workers,
+                 force=force, era_override=era_override)
     return out_dir / "manifest.json", buffer.getvalue()
+
+
+def read_build_log(cache_dir: Path) -> list[dict]:
+    """The JSONL build log of a tiled fixture run."""
+    return [json.loads(line) for line in
+            (cache_dir / "build-log.jsonl").read_text().splitlines()]
 
 
 def decode_records(manifest: dict, root: Path, product: str):
@@ -383,9 +402,9 @@ class FixtureBuildTests(unittest.TestCase):
                 lines.extend(product_lines)
         self.assertEqual(len(lines), EXPECTED["lines"])
         # 3 bridge ways: 20 m residential -> stone arch, 60 m rail -> truss,
-        # bascule -> bascule; the other 7 lines are plain road/rail.
+        # bascule -> bascule; the other 8 lines are plain road/rail.
         self.assertEqual(dict(Counter(sc.BRIDGES[line.bridge] for line in lines)),
-                         {"none": 7, "stone_arch": 1, "truss": 1, "bascule": 1})
+                         {"none": 8, "stone_arch": 1, "truss": 1, "bascule": 1})
         disused = [line for line in lines if line.flags & sc.LINE_DISUSED]
         self.assertEqual(len(disused), 1)                       # railway=disused
         self.assertEqual(sc.LINE_KINDS[disused[0].kind], "rail")
@@ -405,6 +424,63 @@ class FixtureBuildTests(unittest.TestCase):
             self.assertEqual(cs.digest(self.manifest_path)[0],
                              cs.digest(other_manifest)[0])
 
+    def test_fixture_spans_four_build_tiles(self):
+        # The ±8 km fixture region intersects exactly the four 64 km tiles
+        # around the origin, and the tile-edge elements put a building in each.
+        self.assertEqual(sorted(bs.region_tiles(BOUNDS_M)),
+                         [(-1, -1), (-1, 0), (0, -1), (0, 0)])
+        with tempfile.TemporaryDirectory(prefix="iron-skies-fixture-") as name:
+            root = Path(name)
+            _manifest, _log = run_build(self.theatre, root / "bundle",
+                                        tiled=True, cache_dir=root / "cache")
+            buckets = sorted((root / "cache").glob("*.pkl"))
+            self.assertEqual([path.name for path in buckets],
+                             ["-1_-1.pkl", "-1_0.pkl", "0_-1.pkl", "0_0.pkl"])
+            for path in buckets:
+                payload = pickle.loads(path.read_bytes())
+                with self.subTest(tile=path.stem):
+                    self.assertTrue(payload["buildings"])
+
+    def test_fixture_zigzag_footprint_uses_its_cell_key(self):
+        # Spec 0010 P4a follow-up: the fixture carries exactly one footprint
+        # whose unsimplified centroid is west of x = 0 and whose simplify(0.3)
+        # centroid is east. Only the cell key may choose the tile.
+        raw, _landuse, _places = bs.read_osm(self.theatre, MINI_OSM)
+        rings = bs.projected_rings(self.theatre, raw, 2, 3)
+        splits = []
+        for item, ring in zip(raw, rings):
+            polygon = bs.polygons_from_rings([[ring[0], *ring[1:]]])[0]
+            if polygon is None or polygon.is_empty:
+                continue
+            original = polygon.centroid
+            if not (-8000.0 <= original.x < 8000.0
+                    and -8000.0 <= original.y < 8000.0):
+                continue
+            fp = bs.Footprint(item[0], item[1], polygon)
+            if original.x < 0.0 <= bs.output_polygon(fp).centroid.x:
+                splits.append(fp)
+        self.assertEqual(len(splits), 1)
+        fp = splits[0]
+        self.assertEqual(bs.tile_of_point(fp.polygon.centroid.x,
+                                          fp.polygon.centroid.y), (-1, 0))
+        cell = bs.output_cell(fp, self.theatre.cell_size)
+        self.assertEqual(cell, (0, 0))
+        self.assertEqual(bs.grid_tile("cell", *cell, self.theatre), (0, 0))
+
+    def test_tiled_build_matches_single_pass(self):
+        # Spec 0010 P4a gate: the 64 km tile path produces the single-pass
+        # bundle byte for byte (manifest, every cell/block and landmarks.json).
+        with tempfile.TemporaryDirectory(prefix="iron-skies-fixture-") as name:
+            root = Path(name)
+            tiled_manifest, log = run_build(self.theatre, root / "bundle",
+                                            tiled=True, cache_dir=root / "cache")
+            self.assertIn("Tiled: 4 tile(s)", log)
+            self.assertEqual(cs.check(tiled_manifest), [])
+            self.assertEqual(cs.digest(tiled_manifest)[0],
+                             cs.digest(self.manifest_path)[0])
+            self.assertEqual(tiled_manifest.read_bytes(),
+                             self.manifest_path.read_bytes())
+
     def test_multi_extract_dedupe_matches_single_extract(self):
         # mini_a is a prefix and mini_b a suffix of the fixture's buildings; both
         # carry every road/rail way, the multipolygon and the village node. Read
@@ -417,6 +493,122 @@ class FixtureBuildTests(unittest.TestCase):
                 out = Path(name) / "bundle"
                 manifest_path, _log = run_build(self.theatre, out, osm_file=order)
                 self.assertEqual(cs.digest(manifest_path)[0], want)
+
+
+TILE_NAMES = ("-1_-1", "-1_0", "0_-1", "0_0")
+
+
+class TiledResumeTests(unittest.TestCase):
+    """Spec 0010 P4b: parallel tiles, done markers, resume and the build log."""
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory(prefix="iron-skies-fixture-")
+        self.addCleanup(self._temp.cleanup)
+        self.root = Path(self._temp.name)
+        self.theatre = fixture_theatre(self.root)
+        self.out = self.root / "bundle"
+        self.cache = self.root / "cache"
+
+    def build(self, **kwargs):
+        return run_build(self.theatre, self.out, tiled=True,
+                         cache_dir=self.cache, **kwargs)
+
+    def last_statuses(self, log: list[dict]) -> dict[str, str]:
+        """Status per tile of the most recent run (log ends bucket+tiles+merge)."""
+        entries = [entry for entry in log
+                   if entry["tile"] not in ("bucket", "merge")]
+        return {entry["tile"]: entry["status"] for entry in entries[-4:]}
+
+    def test_parallel_workers_match_single_pass(self):
+        single, _ = run_build(self.theatre, self.root / "single")
+        tiled, _ = self.build(workers=2)
+        self.assertEqual(cs.digest(tiled)[0], cs.digest(single)[0])
+        self.assertEqual(tiled.read_bytes(), single.read_bytes())
+        self.assertNotIn("failed",
+                         [entry["status"] for entry in read_build_log(self.cache)])
+
+    def test_rerun_skips_every_tile(self):
+        manifest, _ = self.build(workers=2)
+        before = cs.digest(manifest)[0]
+        manifest, _ = self.build(workers=2)
+        self.assertEqual(cs.digest(manifest)[0], before)
+        log = read_build_log(self.cache)
+        self.assertEqual(log[-6]["tile"], "bucket")
+        self.assertEqual(log[-6]["status"], "skipped")
+        self.assertEqual(self.last_statuses(log),
+                         {name: "skipped" for name in TILE_NAMES})
+        self.assertEqual(log[-1]["tile"], "merge")
+        self.assertEqual(log[-1]["status"], "built")
+
+    def test_deleted_marker_rebuilds_only_that_tile(self):
+        manifest, _ = self.build(workers=2)
+        before = cs.digest(manifest)[0]
+        (self.cache / "0_0.done").unlink()
+        manifest, _ = self.build(workers=2)
+        self.assertEqual(cs.digest(manifest)[0], before)
+        statuses = self.last_statuses(read_build_log(self.cache))
+        self.assertEqual(statuses.pop("0_0"), "built")
+        self.assertTrue(all(status == "skipped" for status in statuses.values()))
+
+    def test_era_hash_change_rebuilds_all_tiles(self):
+        self.build(workers=2)
+        era = sc.load_era("normandy")          # the test hook: a modified era
+        era["archetypes"]["house"]["eave_m"] = 6.5
+        manifest, _ = self.build(workers=2, era_override=era)
+        self.assertEqual(cs.check(manifest), [])
+        self.assertEqual(self.last_statuses(read_build_log(self.cache)),
+                         {name: "built" for name in TILE_NAMES})
+
+    def test_corrupt_output_rebuilds_only_its_tile(self):
+        manifest, _ = self.build(workers=2)
+        before = cs.digest(manifest)[0]
+        data = json.loads(manifest.read_text())
+        entry = next(entry for entry in data["cells"]
+                     if (entry["x"], entry["y"]) == (0, 0))
+        tile = bs.grid_tile("cell", entry["x"], entry["y"], self.theatre)
+        self.assertEqual(tile, (0, 0))
+        (self.out / entry["file"]).write_bytes(b"corrupt cell")
+        manifest, _ = self.build(workers=2)
+        self.assertEqual(cs.digest(manifest)[0], before)
+        statuses = self.last_statuses(read_build_log(self.cache))
+        self.assertEqual(statuses.pop("0_0"), "built")
+        self.assertTrue(all(status == "skipped" for status in statuses.values()))
+
+    def test_force_rebuilds_every_tile(self):
+        self.build(workers=2)
+        self.build(workers=2, force=True)
+        log = read_build_log(self.cache)
+        self.assertEqual(log[-6]["tile"], "bucket")
+        self.assertEqual(log[-6]["status"], "built")
+        self.assertEqual(self.last_statuses(log),
+                         {name: "built" for name in TILE_NAMES})
+
+    def test_merge_deletes_stale_output_files(self):
+        self.build(workers=2)
+        stale_cell = self.out / "cells/c_99_99.bin"
+        stale_block = self.out / "blocks/b_99_99.bin"
+        stale_cell.write_bytes(b"stale")
+        stale_block.write_bytes(b"stale")
+        self.build(workers=2)                 # all tiles skip, merge cleans up
+        self.assertFalse(stale_cell.exists())
+        self.assertFalse(stale_block.exists())
+
+    def test_worker_failure_reports_tile_and_traceback(self):
+        original = bs.build_tile
+
+        def failing(theatre, tile, *args, **kwargs):
+            if tuple(tile) == (0, 0):
+                raise RuntimeError("boom from tile")
+            return original(theatre, tile, *args, **kwargs)
+
+        with mock.patch.object(bs, "build_tile", failing), \
+                contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as caught:
+                self.build(workers=2)
+        self.assertIn("0_0", str(caught.exception))
+        failed = [entry for entry in read_build_log(self.cache)
+                  if entry["status"] == "failed"]
+        self.assertEqual([entry["tile"] for entry in failed], ["0_0"])
 
 
 if __name__ == "__main__":

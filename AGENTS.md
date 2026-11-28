@@ -196,14 +196,17 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
   uses the cached import.
 - Tests: 115 unit tests, 832 m Spitfire takeoff (810 m P-51D), mission lands,
   multiplayer smoke test, `--precision-test` PASS.
-- World structures (ADR-0011): Normandy 44 km square has 1944-filtered buildings
-  (177k, instanced roof kit, procedural facades), roads, railways and 425 procedural
-  bridges, streamed in 2 km cells and 8 km blocks
-  (`game/scripts/World/Structure*.cs`, `tools/mapgen/build_structures.py`,
-  `network.py`). Bundles are generated locally (`build_structures.py --theatre
-  normandy-1944`, needs `osmium` + `shapely`) and never committed. The continental
-  far base mesh is cut out near the camera (`near_cutout`) — it used to hide valley
-  floors.
+- World structures (ADR-0011): the Normandy region (`normandy-1944`, ±24 km, 434 cells)
+  has 1944-filtered buildings (192k kept of 276k, instanced roof kit, procedural
+  facades), roads, railways and procedural bridges, streamed in 2 km cells and 8 km
+  blocks (`game/scripts/World/Structure*.cs`, `tools/mapgen/build_structures.py`,
+  `network.py`, `landmarks.py`). Regions are defined by `theatres/<id>/structures.toml`
+  (`[region] bounds_m`, `[osm] extracts`) and the ownership registry
+  `theatres/structures-regions.toml`. Bundles are generated locally
+  (`build_structures.py --theatre normandy-1944`, needs `osmium` + `shapely`), never
+  committed, and are byte-reproducible (`check_structures.py --digest`; the current
+  digest is recorded in spec 0010). Structure work is largely delegated to DeepSeek via
+  OpenCode with Claude reviewing every change against the playbook.
 - Active work and next step: specs 0001–0005 are **done or superseded**. Active:
   [`0006`](docs/specs/0006-blueprint-driven-aircraft.md) (blueprint-driven aircraft,
   ADR-0010), [`0009`](docs/specs/0009-world-structures-normandy.md) (structures,

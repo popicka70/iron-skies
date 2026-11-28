@@ -49,8 +49,8 @@ file and the [playbook](../structures-playbook.md).
   bridges; bundle 8.0 MiB for 1,936 km² ≈ **4.2 KiB/km²**.
 - Limits of the current code for a continent: one theatre heightmap per bundle; the
   whole region is held in memory (fine to ~100k km², not for France); one bundle
-  directory per theatre; no procedural fill where OSM is sparse; no packaging for
-  structure bundles.
+  directory per theatre; no procedural fill where OSM is sparse; structure bundles are
+  packaged as optional downloads (P8).
 - Approach and recipes: [`docs/structures-playbook.md`](../structures-playbook.md).
 
 ## Requirements and constraints
@@ -139,25 +139,76 @@ P3 [x] **Multi-PBF fetch.** `[osm]` names `extracts`, a **list of Geofabrik path
    extracts overlap at borders; per-file iteration order is otherwise unchanged, so
    one extract reproduces the previous bundle byte for byte.
 P4 [ ] **Tiled, resumable, parallel build** — split (2026-11-28):
-   - P4a [ ] **Tiles, in process.** 64 km build tiles aligned to the block grid
+   - P4a [x] **Tiles, in process.** 64 km build tiles aligned to the block grid
      (multiples of 64,000 m). One pass over the PBF(s) buckets the geometry the reader
      already produces (building rings, landuse, places, ways) into per-tile
      intermediate files under `~/.cache/iron-skies/tiles/<id>/` (tile bounds + 3 km read
-     margin; an object may land in several tiles). Each tile then builds the footprints
-     whose centroid lies in the tile (∩ region bounds), using neighbours/places/landuse
-     from the margin, and writes the cells and blocks it contains (both align with the
-     tile grid, so each file has exactly one writer); a merge writes the manifest.
+     margin; an object may land in several tiles). Each tile then builds only the
+     footprints whose **output cell** — the 2 km cell keyed by the `simplify(0.3)`
+     centroid, the same point the single pass outputs — lies in the tile (∩ region
+     bounds), deriving the tile from that cell key and never from a different centroid;
+     neighbour, density and landmark decisions see a 200 m margin beyond the tile.
+     It writes the cells and blocks it contains (both align with the tile grid, so
+     each file has exactly one writer); a merge writes the manifest.
      **Gate:** tiled output identical to the single-pass build (Normandy spans 4 tiles;
      the fixture straddles the origin and spans 4 tiles too).
-   - P4b [ ] **Parallel + resumable.** `--workers N` (multiprocessing), per-tile done
-     markers keyed by the tile input hash + era/config hash + generator version, one
-     JSONL log line per tile, `--force` to rebuild; rerun skips finished tiles.
+     Measured 2026-11-28 on `feature/0010-p4a-tiles`: Normandy single pass **212 s**,
+     tiled **234 s** (read 45 s, bucket 18 s, 4 tiles 170 s, merge <1 s), peak RSS
+     ≈2.7 GiB, bucket files **270 MiB**; both digests
+     `6d8971646eb2a97dec9e9add6bab90271836585bf7a41d41e1b819fd63b865d9` (465 files),
+     checker 0 issues, `diff` of the per-file lists empty. The fixture golden test
+     builds single and tiled and requires byte-identical bundles.
+   - P4b [x] **Parallel + resumable.** `--tiled --workers N` (default 1) runs the
+     per-tile builds in a `ProcessPoolExecutor` (Linux `fork`); a task carries the
+     tile key and the bucket path, and each worker writes only its tile's cells,
+     blocks and partial. A worker exception is logged with the tile key and
+     traceback, the other tiles finish, then the build fails. Resume markers live in
+     `~/.cache/iron-skies/tiles/<id>/`: `buckets.done` keys the bucketing pass by
+     the pinned PBF sha256s, region `bounds_m`, read margin, `landmarks.toml` hash
+     and a code hash (the five generator sources); `<x>_<y>.done` keys a tile by its
+     bucket sha256, era/`structures.toml`/registry/`landmarks.toml` and code hashes,
+     and lists every cell/block/partial it wrote with its sha256. A tile is skipped
+     only while the key matches and every listed output still hashes; `--force`
+     ignores all markers, and a full resume skips the OSM building/way read and the
+     bucket pass. Every bucket pass, tile and merge appends one JSON line to
+     `build-log.jsonl` (`time`, `tile`, `status`, `seconds`, `footprints`,
+     `records`, `lines`, `bytes`, `peak_rss_mb`). The merge writes the manifest from
+     all partials and then deletes `cells`/`blocks` files that no partial lists (a
+     shrunken region cleans up); tile builds never delete. Buckets stay on disk for
+     resume (Normandy **270 MiB**); P4c owns the compact format and deleting them
+     after a tile succeeds.
+     Measured 2026-11-28 on `feature/0010-p4b-parallel` (Python 3.15.2, the P1
+     toolchain): from an empty bundle and cache, Normandy `--tiled --workers 4`
+     **122 s** wall (read 44 s, bucket 19 s, 4 tiles 59 s in parallel — P4a's
+     sequential tile phase was 170 s — merge < 0.01 s); main-process peak RSS
+     **2.66 GiB** (PBF read + bucket), worker peaks 0.81/0.86/1.15/1.31 GiB. Digest
+     `c8f0a21e95686ea6f3acae2dd4597031d6ec2dd4eae9ea3bff47f9a126a3c115` (465 files)
+     and checker 0 issues — identical to the single pass and P4a. Immediate rerun:
+     **0.34 s**, bucket pass and all four tiles `skipped`, same digest. Fixture tests
+     cover `--workers 2` == single digest, full-skip rerun, one-marker rebuild,
+     era-hash rebuild of all tiles, corrupt-output rebuild, `--force`, merge
+     stale-file cleanup and worker failure reporting.
    - P4c [ ] **Country scale.** Disk-backed node-location index (pyosmium
      `sparse_file_array` or osmium-tool), memory cap, measured on France
-     (time, peak RSS, intermediate size); record numbers here.
-P5 [ ] **Height source for estimates.** Replace the theatre heightmap sampler with a
-   continental one (30 m tiles → 90 m tiles → 250/500 m → 2 km base) used for elevation
-   estimates and bridge valley depth.
+     (time, peak RSS, intermediate size); record numbers here. Because of the
+     270 MiB / 2,300 km² measurement, use a compact bucket format — columnar numpy
+     arrays with float32 local coordinates, zstd or zlib — and delete buckets after
+     each tile succeeds.
+P5 [x] **Height source for estimates.** `tools/mapgen/height_source.py` replaces the
+   theatre-only sampler: `height_sampler(theatre)` returns the first installed source
+   that covers the point — the region's own terrain layer (Normandy 25 m, ±20 km, the
+   pre-P5 bilinear code unchanged), `europe-30m-tiles-1944`, `europe-90m-tiles-1944`
+   (lazy LRU of 16 decoded tiles, zlib or raw int16, the runtime's tile indexing and
+   north-to-south rows with the `tileStride` overlap), then `europe-250m-1944`,
+   `europe-500m-1944` and `europe-1944` (single files). Ocean samples, missing tiles
+   and points outside an extent fall through to the next source; with nothing installed
+   the estimate is 0 m. Used for record `elevation` and bridge valley depth. Built
+   2026-11-28 on `feature/0010-p5-height-source`: digest
+   `2ba67f5d9a84d2483c04fc73810f572a1f363f44586c3771ea9850ef886137a1` (465 files),
+   checker 0 issues. `--digest-list` before/after: only `manifest.json`, 113 cells and
+   14 blocks changed, all with x or y in {−12, −11, 10, 11} (cells) / {−3, 2} (blocks);
+   2 bridges changed type (`viaduct` 6 → 4, `stone_arch` 563 → 565). Synthetic
+   catalog/seam/row-order/fall-through tests in `tests/python/test_height_source.py`.
 P6 [x] **Golden fixture.** A hand-written `tests/data/structures/mini.osm` (≈40
    buildings, roads, a rail bridge, a church, a castle) and an end-to-end test that runs
    the builder on it and checks the counts and the checker — no network, runs in CI.
@@ -166,9 +217,12 @@ P7 [ ] **Runtime multi-bundle catalog.** `StructureStreamer` reads the region id
    `res://assets/terrain/*/structures/manifest.json`), merges catalogs by cell key
    (ownership guarantees no duplicates; warn on conflicts) and picks the palette per
    region.
-P8 [ ] **Packaging.** `package_terrain.py --structures <id>` produces
+P8 [x] **Packaging.** `package_terrain.py --structures <id>` produces
    `structures-<id>.tar.xz` with SHA-256 in the manifest; `fetch_terrain_bundle.py`
-   installs it; export presets unchanged (bundles stay optional).
+   installs it; export presets unchanged (bundles stay optional). Measured
+   `structures-normandy-1944.tar.xz`: **8.7 MiB** (99.8 % of 8.8 MiB uncompressed,
+   434 cells, 30 blocks), bundle digest
+   `c8f0a21e95686ea6f3acae2dd4597031d6ec2dd4eae9ea3bff47f9a126a3c115`.
 P9 [ ] **Procedural fill** for sparse OSM: where GHSL 1975 built-up > 0.2 and OSM
    building density < 20 % of what GHSL implies, generate village layouts along roads
    from `place=*` nodes (archetype mix from the era file, `FLAG_PROCEDURAL`,
@@ -179,9 +233,21 @@ P10 [ ] **Tier B product.** Continental pass writing only blocks: primary/second
    load only where no Tier A block exists.
 P11 [ ] **Server/obstacle at scale.** Lazy cell loading with an LRU for the obstacle
    query (mirrors the 128-tile height LRU).
-P12 [ ] **Region perf gate.** `tools/structures_flight_paths.py --theatre <id>` emits the
-   three densest-city flight paths; `--structures-test` flies them; `check_telemetry.py
-   --budget structures` gates the result.
+P12 [x] **Region perf gate.** `tools/structures_flight_paths.py --theatre <id>` reads the
+   region bundle (`structures/manifest.json`), picks the `--count 3` densest 2 km cells by
+   record count (centres ≥ 6 km apart), emits a straight 16 km pass through each centre
+   (heading through the next-densest centre) plus one path chaining all centres, and
+   records `agl_m`/`speed_ms` (defaults 150 m, 130 m/s; 120 m/s makes the default
+   Normandy set 613 s, just over the 600 s gate). `--structures-test paths.json`
+   flies each path kinematically at ground + AGL (smoothed, level, heading along the
+   path, engine running, normal chase camera and streaming focus), forces telemetry,
+   prints `[structures-test] path <name> done` per path and `[structures-test] complete`,
+   then quits. `check_telemetry.py --budget structures --agl 150` gates the result; with
+   `--agl` it also requires ≥ 80 % of samples within ±25 m of the requested height.
+   **Normandy result (2026-11-28):** `cell_0_-3`, `cell_3_3`, `cell_9_4` (16.0 km each)
+   plus the 25.6 km chain = 73.6 km, 566 s at 130 m/s. 563 samples, AGL within ±25 m
+   for 99.8 % (one 178 m sample on a steep drop), worst commit 2.8 ms, average 1.5 ms,
+   689 geometry instances, 2.17 M triangles, pending 0, hitches 0 — PASS.
 
 ### Phase 2 — Tier A regions
 
@@ -246,14 +312,14 @@ python3 -m unittest discover -s tests/python
 plus the manual in-game review (§4.6) and a telemetry run read by hand (§4.7).
 
 **Target per-region gate — valid from P12** (not runnable yet; missing pieces are
-deliverables, not regressions): `build_structures.py --workers N` (P4),
+deliverables, not regressions): `build_structures.py --tiled --workers N` (P4),
 `--structures-test` with flight paths from `tools/structures_flight_paths.py` (P12),
 structure counters and `check_telemetry.py --budget structures` (0009 step 16 + P12;
 today `check_telemetry.py` has one fixed budget tuple and no structure counters),
 `package_terrain.py --structures` (P8).
 
 ```bash
-python3 tools/mapgen/build_structures.py --theatre <id> --workers 8                    # P4
+python3 tools/mapgen/build_structures.py --theatre <id> --tiled --workers 8       # P4
 python3 tools/structures_flight_paths.py --theatre <id> > paths.json                    # P12
 godot --headless --path game scenes/Main.tscn -- --structures-test paths.json --telemetry
 python3 tools/check_telemetry.py <log> --budget structures                              # P12: PASS
@@ -282,12 +348,17 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
   overrides, deferred to the damage-state work (ADR-0003).
 - **Build cost.** France alone is ~4 GiB of PBF and tens of millions of footprints;
   without P4 a build cannot finish. P4 is the critical path.
+- **Below-sea-level land (polders).** Offline height estimates treat ≤ 0 m as sea and
+  the runtime terrain renders ≤ 0.5 m as sea, so Dutch polders (≈ −5 m) are flattened
+  to sea level. Only estimates/bridge depth are affected offline; the runtime water
+  rule is a terrain issue to solve before R06 (record it there).
 - **Package size.** Tier A everywhere would be ~40 GiB; hence tiers and optional
   per-region bundles.
 
 ## Remaining work
 
-1. P1, P2, P3, P6 done. Next: P4 (tiled, resumable build) — critical path.
+1. P1–P3, P4a, P4b, P5, P6 done. Next: P4c (country scale, compact buckets) —
+   critical path; then P7/P8 (runtime multi-bundle, packaging).
 2. Spec 0009 steps 13–16 in parallel (landmarks, dams, obstacle query, telemetry).
 3. R02 as the first rollout region using the playbook unchanged; fix the playbook where
    it was unclear.
@@ -304,3 +375,9 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — `7b97c53`, `b65325a` — P2: `[region] bounds_m` + tier, ids-only ownership registry, terrain-free regions, GHSL sampled in the source raster (extent-invariant; first attempt's legacy-window overlay rejected in review). Normandy ±24 km: 434 cells, digest `57cafa8d…` (465 files). DeepSeek, reviewed by Claude.
 - 2026-11-28 — `2a02b0b` — L2 notch fix: block membership by representative point; Normandy +222 prisms (30,516), cells unchanged, digest `46c5a005…`. DeepSeek, reviewed by Claude.
 - 2026-11-28 — `4a5d78b` — P3: `[osm] extracts` list, per-extract lock (Normandy migrated in place, no repin), first-occurrence dedupe of buildings/landuse/places/ways; split-fixture test proves dedupe. Normandy cells/blocks unchanged, digest `d8b9da33…` (manifest `sources` only). DeepSeek, reviewed by Claude.
+- 2026-11-28 — on `feature/0010-p4a-tiles` — P4a follow-up: one ownership point for output cells/blocks (the simplify(0.3) centroid that keys the cell), a 200 m decision margin for neighbour/density/landmark inputs, and a P4b/P4c note on the 270 MiB bucket size. Implemented by DeepSeek V4.1 Flash via OpenCode.
+- 2026-11-28 — `e8e88e9` — P5: `tools/mapgen/height_source.py` chain (region layer → 30 m → 90 m → 250/500 m → 2 km tiles, lazy LRU); Normandy interior unchanged, 20–24 km band now real heights (2 viaducts → stone arch); digest `c8f0a21e…` after merging 13a. DeepSeek, reviewed by Claude.
+- 2026-11-28 — `b6020b1`, `c99f12c` — P4a: 64 km tiled build (bucket → per-tile build → merge) byte-identical to the single pass incl. manifest; ownership follows the cell key (fixed in review); verified after merging P5: single = tiled = `c8f0a21e…`. DeepSeek, reviewed by Claude.
+- 2026-11-28 — `bfe3bf2` + review fix — P4b: `--tiled --workers N`, bucket/tile markers keyed by inputs + code hash (GHSL and height-source keys added in review), JSONL log, stale-file cleanup, 8 resume tests. Normandy 4 workers 2 m 3 s (single 3 m 30 s), no-op rerun 0.37 s, digest `c8f0a21e…`. DeepSeek, reviewed by Claude.
+- 2026-11-28 — `9fa03d2` — P8: `package_terrain.py --structures <id>` / `--structures-all` (deterministic `structures-<id>.tar.xz`, checker-gated, digest in the manifest), `fetch_terrain_bundle.py` installs and verifies `kind: structures`; Normandy archive 8.7 MiB (cells already zlib, xz gains ~0 %). DeepSeek, reviewed by Claude.
+- 2026-11-29 — `eb89c69` — P12 (+0009 16b): `tools/structures_flight_paths.py` (densest non-adjacent cells, 16 km passes + chain) and `--structures-test` scripted fixed-AGL flight; `check_telemetry.py --agl`. Normandy 4 paths/74 km: AGL ±25 m 99.8 %, worst streaming 2.8 ms, PASS. DeepSeek, reviewed by Claude.
