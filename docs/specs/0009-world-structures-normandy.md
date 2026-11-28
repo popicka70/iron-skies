@@ -155,7 +155,17 @@ Phase D — gameplay and verification
     - 16a [x] counters (`structGeoms`, `structTris*`, `structCommitAvgMs`,
       `structWorkFrames`) and `check_telemetry.py --budget structures` (DeepSeek, reviewed).
       The average budget is 1.8 ms over work frames (1.5 ms target + one chunk).
-    - 16b [ ] fixed-altitude scripted flight (`--structures-test`), see spec 0010 P12.
+    - 16b [x] fixed-altitude scripted flight (`--structures-test`, spec 0010 P12):
+      `tools/structures_flight_paths.py` selects the densest 2 km cells from the bundle
+      and emits 16 km passes plus a chain path; `Main.cs` flies them kinematically at
+      ground + AGL (smoothed pitch, level, heading along the path, engine running) with
+      the normal chase camera and streaming focus, forces telemetry and quits after
+      `[structures-test] complete`. `check_telemetry.py --budget structures --agl 150`
+      adds the AGL adherence gate. Higher (600/3,000 m) and coast-to-Carpiquet runs use
+      the same tool with `--agl`/`--speed` and a hand-written path. Normandy 150 m run
+      (2026-11-28): three 16.0 km passes + 25.6 km chain = 73.6 km, 563 samples, AGL
+      within ±25 m for 99.8 %, worst/avg commit 2.8/1.5 ms, 689 geometry instances,
+      2.17 M triangles, hitches 0 — PASS.
     - 16c [x] **streaming spike (fixed, two causes)**: (1) On the ±22 km bundle the
       80 s Caen run gave 1.9–2.2 ms on some runs and 7.6–12.1 ms on others; the stall
       was main-thread allocation churn. The first cell after spawn paid 13.5 ms of
@@ -247,7 +257,9 @@ visible at 400 km/h.
    (20 MB main-thread + 40 MB worker allocation per run vs ~590 MB process-wide). Needs
    its own workstream (ADR-0007 runtime: allocation audit, GC settings such as
    `TieredPGO`/`ConcurrentGarbageCollection`/`GCgen0size`, pooling) and a `gcPauseMs`
-   budget in `check_telemetry.py`.
+   budget in `check_telemetry.py`. The P12 scripted flight (563 s) saw one second with
+   64.4 ms of GC pause — above the 50 ms hitch threshold, yet `hitches` stayed 0, so the
+   hitch counter misses GC stalls split across frames.
 
 ## Changelog
 

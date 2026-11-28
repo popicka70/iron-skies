@@ -233,9 +233,21 @@ P10 [ ] **Tier B product.** Continental pass writing only blocks: primary/second
    load only where no Tier A block exists.
 P11 [ ] **Server/obstacle at scale.** Lazy cell loading with an LRU for the obstacle
    query (mirrors the 128-tile height LRU).
-P12 [ ] **Region perf gate.** `tools/structures_flight_paths.py --theatre <id>` emits the
-   three densest-city flight paths; `--structures-test` flies them; `check_telemetry.py
-   --budget structures` gates the result.
+P12 [x] **Region perf gate.** `tools/structures_flight_paths.py --theatre <id>` reads the
+   region bundle (`structures/manifest.json`), picks the `--count 3` densest 2 km cells by
+   record count (centres ≥ 6 km apart), emits a straight 16 km pass through each centre
+   (heading through the next-densest centre) plus one path chaining all centres, and
+   records `agl_m`/`speed_ms` (defaults 150 m, 130 m/s; 120 m/s makes the default
+   Normandy set 613 s, just over the 600 s gate). `--structures-test paths.json`
+   flies each path kinematically at ground + AGL (smoothed, level, heading along the
+   path, engine running, normal chase camera and streaming focus), forces telemetry,
+   prints `[structures-test] path <name> done` per path and `[structures-test] complete`,
+   then quits. `check_telemetry.py --budget structures --agl 150` gates the result; with
+   `--agl` it also requires ≥ 80 % of samples within ±25 m of the requested height.
+   **Normandy result (2026-11-28):** `cell_0_-3`, `cell_3_3`, `cell_9_4` (16.0 km each)
+   plus the 25.6 km chain = 73.6 km, 566 s at 130 m/s. 563 samples, AGL within ±25 m
+   for 99.8 % (one 178 m sample on a steep drop), worst commit 2.8 ms, average 1.5 ms,
+   689 geometry instances, 2.17 M triangles, pending 0, hitches 0 — PASS.
 
 ### Phase 2 — Tier A regions
 
@@ -368,3 +380,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — `b6020b1`, `c99f12c` — P4a: 64 km tiled build (bucket → per-tile build → merge) byte-identical to the single pass incl. manifest; ownership follows the cell key (fixed in review); verified after merging P5: single = tiled = `c8f0a21e…`. DeepSeek, reviewed by Claude.
 - 2026-11-28 — `bfe3bf2` + review fix — P4b: `--tiled --workers N`, bucket/tile markers keyed by inputs + code hash (GHSL and height-source keys added in review), JSONL log, stale-file cleanup, 8 resume tests. Normandy 4 workers 2 m 3 s (single 3 m 30 s), no-op rerun 0.37 s, digest `c8f0a21e…`. DeepSeek, reviewed by Claude.
 - 2026-11-28 — `9fa03d2` — P8: `package_terrain.py --structures <id>` / `--structures-all` (deterministic `structures-<id>.tar.xz`, checker-gated, digest in the manifest), `fetch_terrain_bundle.py` installs and verifies `kind: structures`; Normandy archive 8.7 MiB (cells already zlib, xz gains ~0 %). DeepSeek, reviewed by Claude.
+- 2026-11-29 — `eb89c69` — P12 (+0009 16b): `tools/structures_flight_paths.py` (densest non-adjacent cells, 16 km passes + chain) and `--structures-test` scripted fixed-AGL flight; `check_telemetry.py --agl`. Normandy 4 paths/74 km: AGL ±25 m 99.8 %, worst streaming 2.8 ms, PASS. DeepSeek, reviewed by Claude.

@@ -12,6 +12,7 @@ geometry instances/triangles, queue drain and streaming cost.
 
     python3 tools/check_telemetry.py /tmp/telemetry.log
     python3 tools/check_telemetry.py /tmp/structures.log --budget structures
+    python3 tools/check_telemetry.py /tmp/structures.log --budget structures --agl 150
 """
 
 from __future__ import annotations
@@ -27,6 +28,15 @@ def _print_checks(checks: list[tuple[str, float, float]], failures: list[str]) -
         status = "ok" if value <= budget else "FAIL"
         print(f"{status:4} {name:14} {value:9.1f} / {budget:9.1f}")
         if value > budget:
+            failures.append(name)
+
+
+def _print_min_checks(checks: list[tuple[str, float, float]],
+                      failures: list[str]) -> None:
+    for name, value, floor in checks:
+        status = "ok" if value >= floor else "FAIL"
+        print(f"{status:4} {name:14} {value:9.1f} / {floor:9.1f}")
+        if value < floor:
             failures.append(name)
 
 
@@ -86,6 +96,19 @@ def _check_structures(args: argparse.Namespace, samples: list[dict],
     if max_cells <= 0:
         print("FAIL no structures loaded")
         failures.append("structures")
+
+    # A scripted structures flight must actually fly at the requested height, not
+    # whatever the autopilot chose (spec 0010 P12). The tolerance covers terrain
+    # smoothing; 80 % of samples must stay inside it.
+    if args.agl is not None:
+        within = sum(
+            1 for sample in samples
+            if abs(float(sample.get("agl", float("inf"))) - args.agl)
+            <= args.agl_tolerance
+        )
+        percent = 100.0 * within / len(samples)
+        _print_min_checks(
+            [("aglWithin%", percent, 100.0 * args.agl_min_fraction)], failures)
     return failures
 
 
@@ -110,6 +133,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--max-struct-avg-ms", type=float, default=1.8)
     parser.add_argument("--max-struct-geoms", type=int, default=900)
     parser.add_argument("--max-struct-tris", type=int, default=6_000_000)
+    # Scripted fixed-altitude flight (spec 0010 P12): with --agl, the structures
+    # profile requires 80 % of samples within +/-25 m of the requested AGL.
+    parser.add_argument("--agl", type=float, default=None,
+                        help="requested AGL of a --structures-test run; enables the check")
+    parser.add_argument("--agl-tolerance", type=float, default=25.0)
+    parser.add_argument("--agl-min-fraction", type=float, default=0.8)
     args = parser.parse_args(argv)
 
     # The default takeoff budget is deliberately generous (6); structures must
