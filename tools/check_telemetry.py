@@ -7,7 +7,11 @@ regression in resident memory, hitch count or worst frame time. The budgets are
 deliberately generous so a slow CI runner does not flap; resident-memory limits
 are the hard part.
 
+The `structures` profile isolates world structures (spec 0009): resident
+geometry instances/triangles, queue drain and streaming cost.
+
     python3 tools/check_telemetry.py /tmp/telemetry.log
+    python3 tools/check_telemetry.py /tmp/structures.log --budget structures
 """
 
 from __future__ import annotations
@@ -18,11 +22,79 @@ import sys
 from pathlib import Path
 
 
+def _print_checks(checks: list[tuple[str, float, float]], failures: list[str]) -> None:
+    for name, value, budget in checks:
+        status = "ok" if value <= budget else "FAIL"
+        print(f"{status:4} {name:14} {value:9.1f} / {budget:9.1f}")
+        if value > budget:
+            failures.append(name)
+
+
+def _check_takeoff(args: argparse.Namespace, samples: list[dict]) -> list[str]:
+    max_hitches = max(int(sample.get("hitches", 0)) for sample in samples)
+    max_worst = max(float(sample.get("worstFrameMs", 0.0)) for sample in samples)
+    max_focus = max(float(sample.get("focusWorstMs", 0.0)) for sample in samples)
+    max_detail_mb = max(float(sample.get("detailMb", 0.0)) for sample in samples)
+    max_detail_tiles = max(int(sample.get("detailTiles", 0)) for sample in samples)
+    max_patches = max(int(sample.get("patches", 0)) for sample in samples)
+    max_patch_mb = max(float(sample.get("patchMb", 0.0)) for sample in samples)
+    max_osm_mb = max(float(sample.get("osmMb", 0.0)) for sample in samples)
+    max_osm_tiles = max(int(sample.get("osmTiles", 0)) for sample in samples)
+    max_total_mb = max(float(sample.get("totalMb", 0.0)) for sample in samples)
+
+    failures: list[str] = []
+    _print_checks(
+        [
+            ("hitches", max_hitches, args.max_hitches),
+            ("worstFrameMs", max_worst, args.max_worst_frame_ms),
+            ("focusWorstMs", max_focus, args.max_focus_ms),
+            ("detailTiles", max_detail_tiles, args.max_detail_tiles),
+            ("detailMb", max_detail_mb, args.max_detail_mb),
+            ("patches", max_patches, args.max_patches),
+            ("patchMb", max_patch_mb, args.max_patch_mb),
+            ("osmTiles", max_osm_tiles, args.max_osm_tiles),
+            ("osmMb", max_osm_mb, args.max_osm_mb),
+            ("totalMb", max_total_mb, args.max_total_mb),
+        ],
+        failures,
+    )
+    return failures
+
+
+def _check_structures(args: argparse.Namespace, samples: list[dict],
+                      last: dict) -> list[str]:
+    max_hitches = max(int(sample.get("hitches", 0)) for sample in samples)
+    max_worst = max(float(sample.get("structCommitWorstMs", 0.0)) for sample in samples)
+    max_geoms = max(int(sample.get("structGeoms", 0)) for sample in samples)
+    max_tris = max(int(sample.get("structTris", 0)) for sample in samples)
+    max_cells = max(int(sample.get("structCells", 0)) for sample in samples)
+    avg_ms = float(last.get("structCommitAvgMs", 0.0))
+    pending = int(last.get("structPending", 0))
+
+    failures: list[str] = []
+    _print_checks(
+        [
+            ("hitches", max_hitches, args.max_hitches),
+            ("structCommitWorstMs", max_worst, args.max_struct_worst_ms),
+            ("structCommitAvgMs", avg_ms, args.max_struct_avg_ms),
+            ("structPending", pending, 0),
+            ("structGeoms", max_geoms, args.max_struct_geoms),
+            ("structTris", max_tris, args.max_struct_tris),
+        ],
+        failures,
+    )
+    if max_cells <= 0:
+        print("FAIL no structures loaded")
+        failures.append("structures")
+    return failures
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path)
+    parser.add_argument("--budget", choices=("takeoff", "structures"), default="takeoff")
     parser.add_argument("--min-samples", type=int, default=5)
-    parser.add_argument("--max-hitches", type=int, default=6)
+    parser.add_argument("--max-hitches", type=int, default=None)
     parser.add_argument("--max-worst-frame-ms", type=float, default=350.0)
     parser.add_argument("--max-focus-ms", type=float, default=250.0)
     parser.add_argument("--max-detail-tiles", type=int, default=16)
@@ -32,7 +104,18 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--max-osm-tiles", type=int, default=9)
     parser.add_argument("--max-osm-mb", type=float, default=64.0)
     parser.add_argument("--max-total-mb", type=float, default=600.0)
+    parser.add_argument("--max-struct-worst-ms", type=float, default=4.0)
+    # Mean over frames that ran structure work: the streamer targets 1.5 ms per work
+    # frame and may overshoot by one 32-record chunk, so 1.5 itself would flap.
+    parser.add_argument("--max-struct-avg-ms", type=float, default=1.8)
+    parser.add_argument("--max-struct-geoms", type=int, default=900)
+    parser.add_argument("--max-struct-tris", type=int, default=6_000_000)
     args = parser.parse_args(argv)
+
+    # The default takeoff budget is deliberately generous (6); structures must
+    # be hitch-free. An explicit --max-hitches overrides either profile.
+    if args.max_hitches is None:
+        args.max_hitches = 6 if args.budget == "takeoff" else 0
 
     samples = []
     if args.log.exists():
@@ -50,35 +133,10 @@ def main(argv: list[str]) -> int:
         return 1
 
     last = samples[-1]
-    max_hitches = max(int(sample.get("hitches", 0)) for sample in samples)
-    max_worst = max(float(sample.get("worstFrameMs", 0.0)) for sample in samples)
-    max_focus = max(float(sample.get("focusWorstMs", 0.0)) for sample in samples)
-    max_detail_mb = max(float(sample.get("detailMb", 0.0)) for sample in samples)
-    max_detail_tiles = max(int(sample.get("detailTiles", 0)) for sample in samples)
-    max_patches = max(int(sample.get("patches", 0)) for sample in samples)
-    max_patch_mb = max(float(sample.get("patchMb", 0.0)) for sample in samples)
-    max_osm_mb = max(float(sample.get("osmMb", 0.0)) for sample in samples)
-    max_osm_tiles = max(int(sample.get("osmTiles", 0)) for sample in samples)
-    max_total_mb = max(float(sample.get("totalMb", 0.0)) for sample in samples)
-
-    failures = []
-    checks = (
-        ("hitches", max_hitches, args.max_hitches),
-        ("worstFrameMs", max_worst, args.max_worst_frame_ms),
-        ("focusWorstMs", max_focus, args.max_focus_ms),
-        ("detailTiles", max_detail_tiles, args.max_detail_tiles),
-        ("detailMb", max_detail_mb, args.max_detail_mb),
-        ("patches", max_patches, args.max_patches),
-        ("patchMb", max_patch_mb, args.max_patch_mb),
-        ("osmTiles", max_osm_tiles, args.max_osm_tiles),
-        ("osmMb", max_osm_mb, args.max_osm_mb),
-        ("totalMb", max_total_mb, args.max_total_mb),
-    )
-    for name, value, budget in checks:
-        status = "ok" if value <= budget else "FAIL"
-        print(f"{status:4} {name:14} {value:9.1f} / {budget:9.1f}")
-        if value > budget:
-            failures.append(name)
+    if args.budget == "structures":
+        failures = _check_structures(args, samples, last)
+    else:
+        failures = _check_takeoff(args, samples)
 
     print(f"Samples: {len(samples)}, last: tick={last.get('tick')} "
           f"fps={last.get('fps')} agl={last.get('agl')} m, "

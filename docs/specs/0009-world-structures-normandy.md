@@ -135,7 +135,13 @@ Phase C — runtime
     Abbaye aux Hommes, Abbaye aux Dames, Église Saint-Pierre, Pegasus Bridge (bascule)
     and Horsa bridge, Château de Bénouville, Château de Fontaine-Henry, Château de
     Creully, Ardenne Abbey, Ouistreham lighthouse, Colombelles works, Carpiquet
-    hangars. Authored LODs + octahedral impostors (L3, visible to 40 km).
+    hangars. Design decided 2026-11-28 (architecture doc "Landmarks"): TOML-described,
+    code-assembled `LandmarkKit` recipes per kind (no Blender GLBs), `landmarks.json` in
+    the bundle, generic records inside a landmark footprint suppressed, near/far LOD of
+    the same recipe drawn to 40 km (octahedral impostors deferred). Sub-steps:
+    13a schema + builder output + tests; 13b `LandmarkKit` castle/chateau/church/abbey;
+    13c lighthouse/works/bascule (Pegasus); 13d Normandy `landmarks.toml` (OSM ids
+    verified in the PBF) + review snapshots.
 14. [ ] Dam archetype on a synthetic test valley (no real dam in the square); first real
     dam in the next region.
 
@@ -145,6 +151,14 @@ Phase D — gameplay and verification
 16. [ ] `--structures-test`: scripted flights over Caen at 150 m, 600 m and 3,000 m at
     400 km/h plus a coast-to-Carpiquet run; telemetry budgets added to
     `tools/check_telemetry.py`. `tools/capture_world_snapshots.sh` for fixed review poses.
+    - 16a [x] counters (`structGeoms`, `structTris*`, `structCommitAvgMs`,
+      `structWorkFrames`) and `check_telemetry.py --budget structures` (DeepSeek, reviewed).
+      The average budget is 1.8 ms over work frames (1.5 ms target + one chunk).
+    - 16b [ ] fixed-altitude scripted flight (`--structures-test`), see spec 0010 P12.
+    - 16c [ ] **first-touch spike**: the same 80 s Caen run gives a worst streaming
+      frame of 1.9–2.2 ms on some runs and 7.6–12.1 ms on others (first instance batch
+      of a Caen cell). Fix (JIT warm-up / main-thread allocations), then require five
+      consecutive passing runs.
 17. [ ] Optional: ortho tint under dropped modern built-up areas (`build_ortho_tiles.py`).
 18. [ ] Docs: `terrain-and-maps.md`, `rendering.md`, `mapgen/README.md`, AGENTS current
     state; close the spec.
