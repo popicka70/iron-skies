@@ -54,15 +54,17 @@ GROUND = 10.0
 
 # --- expected manifest["counts"] -------------------------------------------
 #
-# Footprints (50) = 30 village houses + church + castle + barn + 2 farmstead
+# Footprints (51) = 30 village houses + church + castle + barn + 2 farmstead
 # houses + isolated house + supermarket + 1965 house + 4x4 shed + house in the
 # retail polygon + 2 L-shaped buildings + 2 outer rings of the multipolygon
 # + 2 houses covered by the manual landmark church (see make_mini_osm
 # MANUAL_CHURCH_HOUSES; added for spec 0009 step 13a so a landmark can suppress
 # kept generic records) + 4 houses straddling x = 0 (the spec 0010 P4a
 # tile-edge fixture: two 50 m-apart pairs, one above and one below y = 0, so
-# the fixture touches all four 64 km tiles).
-# Kept 42 = 50 - 8 dropped:
+# the fixture touches all four 64 km tiles) + the spec 0010 P4a follow-up
+# zigzag footprint whose unsimplified centroid is west of x = 0 and whose
+# simplify(0.3) centroid is east (TILE_EDGE_ZIGZAG_POINTS).
+# Kept 43 = 51 - 8 dropped:
 #   ghsl             the isolated house 1.5 km from the village, no neighbour
 #   modern:supermarket  building=supermarket is modern at any size
 #   start_date       start_date=1965 is after the 1944 era
@@ -77,29 +79,29 @@ GROUND = 10.0
 # No density drops: the densest 100 m cell holds 4 houses (village cap 25); the
 # narrow L shares its 100 m cell with one other house.
 #
-# Archetypes (42 + 1 generated tower): house 37 = 30 village houses + the wide
+# Archetypes (43 + 1 generated tower): house 38 = 30 village houses + the wide
 # L + 2 relation rings + 2 manual-church houses - the 2 suppressed ones + the 4
-# tile-edge houses; barn 2 = the farmstead barn + the narrow L (576 m2 in a
-# village, rank <= 2, so the area > 500 m2 rule classifies it as barn);
-# farmhouse 2 = the two plain houses of the farmstead (rural, kept by the
-# cluster); church and church_tower (generated bell tower) 1 each. castle is
-# absent: the only castle footprint was the landmark's own generic way,
-# suppressed by replace_generic (before step 13a it was the lone castle
-# archetype).
-# Fits: 42 kept footprints = 40 single-box + 2 L-shapes with 2 boxes, i.e.
-# "box": 40, "2box": 2. Everything fits, so no extruded meshes: meshes 0.
-# Records 45 = 40 box records + 2x2 L parts + 1 generated church tower record.
+# tile-edge houses + the zigzag ownership house; barn 2 = the farmstead barn +
+# the narrow L (576 m2 in a village, rank <= 2, so the area > 500 m2 rule
+# classifies it as barn); farmhouse 2 = the two plain houses of the farmstead
+# (rural, kept by the cluster); church and church_tower (generated bell tower)
+# 1 each. castle is absent: the only castle footprint was the landmark's own
+# generic way, suppressed by replace_generic (before step 13a it was the lone
+# castle archetype).
+# Fits: 43 kept footprints = 41 single-box + 2 L-shapes with 2 boxes, i.e.
+# "box": 41, "2box": 2. Everything fits, so no extruded meshes: meshes 0.
+# Records 46 = 41 box records + 2x2 L parts + 1 generated church tower record.
 # Block prisms 4: the castle's 1,200 m2 prism is suppressed; every other kept
 # building is too small (the tile-edge houses' +-1 m net prism is 12x10 = 120
-# m2, under the 300 m2 floor). The church tower is carried into the block as a
-# record instead of a mesh.
+# m2, and the zigzag house's is 12x7 = 84 m2, under the 300 m2 floor). The
+# church tower is carried into the block as a record instead of a mesh.
 # Lines 11 = 7 kept roads (primary, trunk->primary, bascule, 3 residential
 # including the tile-edge road, 20 m residential bridge) + 4 kept rail ways
 # (3 segments of the bridged line and the disused branch).
 # Landmarks 2 = the OSM castle and the manual church (spec 0009 step 13a).
 EXPECTED = {
-    "footprints": 50,
-    "kept": 42,
+    "footprints": 51,
+    "kept": 43,
     "dropped": {
         "density": 0,
         "ghsl": 1,
@@ -110,9 +112,9 @@ EXPECTED = {
         "tiny": 1,
     },
     "archetypes": {"barn": 2, "church": 1, "church_tower": 1,
-                   "farmhouse": 2, "house": 37},
-    "fits": {"2box": 2, "box": 40},
-    "records": 45,
+                   "farmhouse": 2, "house": 38},
+    "fits": {"2box": 2, "box": 41},
+    "records": 46,
     "meshes": 0,
     "blockMeshes": 4,
     "lines": 11,
@@ -138,15 +140,15 @@ EXPECTED_NETWORK = {
 }
 
 # Four 2 km cells and four 8 km blocks: the tile-edge fixture puts one house in
-# each quadrant around the origin. Cell 0,0 keeps the village plus the
-# tile-edge road (4 minor lines: 2 old residential, the 20 m bridge and the
-# edge road). The three other cells each hold one tile-edge house; their blocks
-# hold the footprints but no prism (too small) or line.
+# each quadrant around the origin. Cell 0,0 keeps the village, the zigzag
+# ownership house and the tile-edge road (4 minor lines: 2 old residential, the
+# 20 m bridge and the edge road). The three other cells each hold one tile-edge
+# house; their blocks hold the footprints but no prism (too small) or line.
 EXPECTED_CELLS = [
     {"x": -1, "y": -1, "file": "cells/c_-1_-1.bin", "records": 1, "meshes": 0, "lines": 0},
     {"x": -1, "y": 0, "file": "cells/c_-1_0.bin", "records": 1, "meshes": 0, "lines": 0},
     {"x": 0, "y": -1, "file": "cells/c_0_-1.bin", "records": 1, "meshes": 0, "lines": 0},
-    {"x": 0, "y": 0, "file": "cells/c_0_0.bin", "records": 42, "meshes": 0, "lines": 4},
+    {"x": 0, "y": 0, "file": "cells/c_0_0.bin", "records": 43, "meshes": 0, "lines": 4},
 ]
 EXPECTED_BLOCKS = [
     {"x": -1, "y": -1, "file": "blocks/b_-1_-1.bin", "records": 0, "meshes": 0, "lines": 0},
@@ -429,6 +431,32 @@ class FixtureBuildTests(unittest.TestCase):
                 payload = pickle.loads(path.read_bytes())
                 with self.subTest(tile=path.stem):
                     self.assertTrue(payload["buildings"])
+
+    def test_fixture_zigzag_footprint_uses_its_cell_key(self):
+        # Spec 0010 P4a follow-up: the fixture carries exactly one footprint
+        # whose unsimplified centroid is west of x = 0 and whose simplify(0.3)
+        # centroid is east. Only the cell key may choose the tile.
+        raw, _landuse, _places = bs.read_osm(self.theatre, MINI_OSM)
+        rings = bs.projected_rings(self.theatre, raw, 2, 3)
+        splits = []
+        for item, ring in zip(raw, rings):
+            polygon = bs.polygons_from_rings([[ring[0], *ring[1:]]])[0]
+            if polygon is None or polygon.is_empty:
+                continue
+            original = polygon.centroid
+            if not (-8000.0 <= original.x < 8000.0
+                    and -8000.0 <= original.y < 8000.0):
+                continue
+            fp = bs.Footprint(item[0], item[1], polygon)
+            if original.x < 0.0 <= bs.output_polygon(fp).centroid.x:
+                splits.append(fp)
+        self.assertEqual(len(splits), 1)
+        fp = splits[0]
+        self.assertEqual(bs.tile_of_point(fp.polygon.centroid.x,
+                                          fp.polygon.centroid.y), (-1, 0))
+        cell = bs.output_cell(fp, self.theatre.cell_size)
+        self.assertEqual(cell, (0, 0))
+        self.assertEqual(bs.grid_tile("cell", *cell, self.theatre), (0, 0))
 
     def test_tiled_build_matches_single_pass(self):
         # Spec 0010 P4a gate: the 64 km tile path produces the single-pass

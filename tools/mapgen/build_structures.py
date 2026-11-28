@@ -58,6 +58,7 @@ SETTLEMENT_RANK = {"city": 4, "town": 3, "village": 2, "hamlet": 1, "rural": 0}
 # block always lie in exactly one tile, so each output file has one writer.
 TILE_SIZE_M = 64000.0
 TILE_CACHE_ROOT = CACHE / "tiles"
+TILE_DECISION_MARGIN_M = 200.0  # margin of margin footprints that can change a decision
 
 
 def tile_of_point(x: float, y: float) -> tuple[int, int]:
@@ -320,6 +321,7 @@ class Footprint:
     id: int                  # osmium area id × 8 + outer-ring index
     tags: dict
     polygon: object          # shapely Polygon, local metres
+    output_polygon: object = None   # simplified polygon whose centroid keys the cell
     settlement: str = "rural"
     ghsl: float = 0.0
     in_modern_landuse: bool = False
@@ -767,18 +769,46 @@ def height_sampler(theatre: Theatre):
 BLOCK_BUFFER_M = 4.0          # close gaps between neighbours before merging
 BLOCK_SIMPLIFY_M = 6.0
 BLOCK_MIN_AREA_M2 = 300.0
+OUTPUT_SIMPLIFY_M = 0.3      # the single pass's cell-key / fit polygon tolerance
+
+
+def cell_of_polygon(polygon, size: float) -> tuple[int, int]:
+    """(x, y) cell index of a polygon centroid."""
+    c = polygon.centroid
+    return (math.floor(c.x / size), math.floor(c.y / size))
+
+
+def output_polygon(fp: Footprint):
+    """The one simplified polygon whose centroid keys the output cell.
+
+    The single pass simplifies a footprint once for the fit and the cell key
+    (spec 0010 P4a). The tiled build must use the same point for ownership and
+    for the block key, never the unsimplified centroid, so a footprint within
+    the simplify tolerance of a 64 km edge cannot be written by two tiles.
+    """
+    if fp.output_polygon is None:
+        fp.output_polygon = fp.polygon.simplify(OUTPUT_SIMPLIFY_M,
+                                                preserve_topology=True)
+    return fp.output_polygon
+
+
+def output_cell(fp: Footprint, size: float) -> tuple[int, int]:
+    """Cell key of ``fp``: the simplified-polygon centroid used by the output."""
+    return cell_of_polygon(output_polygon(fp), size)
 
 
 def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
                  out: Path, lines: dict | None = None,
                  regions: list[RegionBounds] | None = None,
-                 clean: bool = True, summary: bool = True) -> tuple[list[dict], int]:
+                 clean: bool = True, summary: bool = True,
+                 tile: tuple[int, int] | None = None) -> tuple[list[dict], int]:
     """L2 product: per block cell, buffered footprints merged into prisms.
 
     Each merged piece becomes an extruded mesh whose eave is the area-weighted
     mean of the member buildings; church towers are carried as records so
     spires still read at 5–20 km. Same codec as instance cells. Blocks owned by
     an earlier region in ``regions`` are skipped; returns (entries, skipped).
+    When ``tile`` is given the block key must belong to that build tile.
     """
     from shapely import STRtree
     from shapely.ops import unary_union
@@ -786,7 +816,7 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
     size = theatre.block_size
     groups: dict[tuple[int, int], list[Footprint]] = defaultdict(list)
     for fp in kept:
-        c = fp.polygon.centroid
+        c = output_polygon(fp).centroid
         groups[(math.floor(c.x / size), math.floor(c.y / size))].append(fp)
     tower_groups: dict[tuple[int, int], list[Record]] = defaultdict(list)
     for t in towers:
@@ -802,6 +832,12 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
     lines = lines or {}
     regions = regions or []
     for key in sorted(set(groups) | set(tower_groups) | set(lines)):
+        if tile is not None:
+            block_tile = grid_tile("block", key[0], key[1], theatre)
+            if block_tile != tile:
+                raise RuntimeError(
+                    f"tile {tile} tried to write block {key} owned by tile "
+                    f"{block_tile}")
         ox, oy = key[0] * size, key[1] * size
         if regions and owner_of(ox, oy, regions) != theatre.id:
             skipped += 1
@@ -1013,8 +1049,9 @@ def apply_density(kept: list[Footprint], era: dict) -> list[Footprint]:
                 f.reason = "density"
             ordered = protected + rest[:room]
         # Global kept order key: 100 m cells first appear in raw footprint order
-        # (a 100 m cell is wholly inside one 64 km tile), then the per-cell
-        # output position. The tiled merge sorts fit keys by this key.
+        # (a 100 m cell is wholly inside one 64 km tile, and the tiled build
+        # passes every member within its 200 m decision margin), then the
+        # per-cell output position. The tiled merge sorts fit keys by this key.
         for position, fp in enumerate(ordered):
             fp.order_key = (cell_first, position)
         result.extend(ordered)
@@ -1051,10 +1088,10 @@ def generate_records(theatre: Theatre, kept: list[Footprint], defaults: dict,
     for fp in kept:
         archetype = classify(fp)
         fp.archetype = archetype
-        polygon = fp.polygon.simplify(0.3, preserve_topology=True)
+        polygon = output_polygon(fp)
         boxes, score = decompose(polygon)
         c = polygon.centroid
-        key = (math.floor(c.x / size), math.floor(c.y / size))
+        key = cell_of_polygon(polygon, size)
         ox, oy = key[0] * size, key[1] * size
         flags = FLAG_DESTRUCTIBLE
         if archetype in ("castle", "chateau", "cathedral", "abbey", "manor", "lighthouse") \
@@ -1105,13 +1142,24 @@ def generate_records(theatre: Theatre, kept: list[Footprint], defaults: dict,
 
 
 def write_cells(theatre: Theatre, cells: dict, cell_lines: dict, out: Path,
-                regions: list[RegionBounds]) -> tuple[list[dict], int, int]:
-    """Encode and write this region's owned 2 km cells; return entries/bytes."""
+                regions: list[RegionBounds],
+                tile: tuple[int, int] | None = None) -> tuple[list[dict], int, int]:
+    """Encode and write this region's owned 2 km cells; return entries/bytes.
+
+    When ``tile`` is given the cell key must belong to that build tile: exactly
+    one point (the output polygon centroid) decides which tile writes a cell.
+    """
     size = theatre.cell_size
     entries = []
     total_bytes = 0
     skipped = 0
     for key in sorted(cells):
+        if tile is not None:
+            cell_tile = grid_tile("cell", key[0], key[1], theatre)
+            if cell_tile != tile:
+                raise RuntimeError(
+                    f"tile {tile} tried to write cell {key} owned by tile "
+                    f"{cell_tile}")
         if owner_of(key[0] * size, key[1] * size, regions) != theatre.id:
             skipped += 1
             continue
@@ -1387,14 +1435,44 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
     footprints = build_footprints(theatre, payload["buildings"],
                                   payload["landuse"], payload["places"],
                                   ghsl_files, era)
-    bw, bs, be, bn = tile_bounds(tile)
-    owned = []
-    for fp in footprints:
-        c = fp.polygon.centroid
-        if bw <= c.x < be and bs <= c.y < bn:
-            owned.append(fp)
+    # One ownership point: the footprint's output cell (simplified centroid).
+    # A tile outputs a footprint iff that cell lies in the tile; the tile is
+    # derived from the cell key, never from the unsimplified centroid.
+    size = theatre.cell_size
+    owned = [fp for fp in footprints
+             if grid_tile("cell", *output_cell(fp, size), theatre) == tile]
+    owned_indices = {fp.source_index for fp in owned}
 
-    kept, reasons, reason_first, suppressed = apply_era(owned, era, landmark_rings)
+    # Density groups (100 m cells keyed by the original centroid, as in the
+    # single pass) and landmark suppression need margin footprints too. The
+    # bucket already carries a 3 km read margin; 200 m is enough for a 100 m
+    # cell or a landmark ring that crosses the tile edge, and region bounds
+    # were applied by build_footprints. Decisions are computed for these
+    # margin footprints exactly as in the single pass; only owned ones output.
+    bw, bs, be, bn = tile_bounds(tile)
+    margin = TILE_DECISION_MARGIN_M
+    context = [fp for fp in footprints
+               if fp.source_index in owned_indices
+               or (bw - margin <= fp.polygon.centroid.x < be + margin
+                   and bs - margin <= fp.polygon.centroid.y < bn + margin)]
+    kept_all, _reasons, _reason_first, _suppressed = apply_era(
+        context, era, landmark_rings)
+    kept_indices = {fp.source_index for fp in kept_all}
+    kept = [fp for fp in kept_all if fp.source_index in owned_indices]
+
+    reasons = Counter()
+    reason_first: dict[str, int] = {}
+    suppressed = 0
+    for fp in owned:
+        if fp.reason.startswith("keep"):
+            if fp.source_index not in kept_indices:
+                suppressed += 1
+            continue
+        reasons[fp.reason] += 1
+        reason_first.setdefault(fp.reason, fp.source_index)
+    if suppressed:
+        reasons["landmark"] = suppressed
+
     cells, archetypes, fits, fit_first, towers = generate_records(
         theatre, kept, defaults, roof_tags, sample_height)
 
@@ -1424,9 +1502,10 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
         cells[key]   # defaultdict: cells with only roads still get a file
 
     entries, skipped_cells, total_bytes = write_cells(
-        theatre, cells, cell_lines, out, regions)
+        theatre, cells, cell_lines, out, regions, tile=tile)
     block_entries, skipped_blocks = build_blocks(
-        theatre, kept, towers, out, block_lines, regions, clean=False, summary=False)
+        theatre, kept, towers, out, block_lines, regions, clean=False,
+        summary=False, tile=tile)
 
     partial = {
         "tile": [tile[0], tile[1]],

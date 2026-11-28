@@ -242,6 +242,13 @@
   <node id="1238" lat="49.2181575" lon="-0.3696858" version="1"></node>
   <node id="1239" lat="49.2182294" lon="-0.369682" version="1"></node>
   <node id="1240" lat="49.2182325" lon="-0.3698192" version="1"></node>
+  <node id="1241" lat="49.2235959" lon="-0.3698774" version="1"></node>
+  <node id="1242" lat="49.2235927" lon="-0.3697402" version="1"></node>
+  <node id="1243" lat="49.2236377" lon="-0.3697378" version="1"></node>
+  <node id="1244" lat="49.2236408" lon="-0.369875" version="1"></node>
+  <node id="1245" lat="49.2236352" lon="-0.3698753" version="1"></node>
+  <node id="1246" lat="49.2236184" lon="-0.3698802" version="1"></node>
+  <node id="1247" lat="49.2236015" lon="-0.3698771" version="1"></node>
   <way id="2000" version="1"><nd ref="1001"/><nd ref="1002"/><nd ref="1003"/><nd ref="1004"/><nd ref="1001"/><tag k="building" v="house"/></way>
   <way id="2001" version="1"><nd ref="1005"/><nd ref="1006"/><nd ref="1007"/><nd ref="1008"/><nd ref="1005"/><tag k="building" v="house"/></way>
   <way id="2002" version="1"><nd ref="1009"/><nd ref="1010"/><nd ref="1011"/><nd ref="1012"/><nd ref="1009"/><tag k="building" v="house"/></way>
@@ -309,5 +316,6 @@
   <way id="2064" version="1"><nd ref="1229"/><nd ref="1230"/><nd ref="1231"/><nd ref="1232"/><nd ref="1229"/><tag k="building" v="house"/></way>
   <way id="2065" version="1"><nd ref="1233"/><nd ref="1234"/><nd ref="1235"/><nd ref="1236"/><nd ref="1233"/><tag k="building" v="house"/></way>
   <way id="2066" version="1"><nd ref="1237"/><nd ref="1238"/><nd ref="1239"/><nd ref="1240"/><nd ref="1237"/><tag k="building" v="house"/></way>
+  <way id="2067" version="1"><nd ref="1241"/><nd ref="1242"/><nd ref="1243"/><nd ref="1244"/><nd ref="1245"/><nd ref="1246"/><nd ref="1247"/><nd ref="1241"/><tag k="building" v="house"/></way>
   <relation id="3000" version="1"><member type="way" ref="2042" role="outer"/><member type="way" ref="2043" role="outer"/><tag k="building" v="yes"/><tag k="type" v="multipolygon"/></relation>
 </osm>

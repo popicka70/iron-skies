@@ -155,6 +155,16 @@ CASTLE_SIZE_M = (40.0, 30.0)
 MANUAL_CHURCH_CENTRE = (198.5, 401.0)
 MANUAL_CHURCH_HOUSES = ((192.0, 400.0), (205.0, 402.0))
 
+# Footprint whose original centroid is just west of x = 0 and whose
+# simplify(0.3) centroid is just east (spec 0010 P4a follow-up). The 0.29 m
+# zig-zag is below the simplify tolerance, so the simplified centroid crosses
+# the x = 0 64 km tile / 2 km cell / 8 km block edge. Ownership must follow
+# that cell key; the test asserts the split and the chosen tile.
+TILE_EDGE_ZIGZAG_POINTS = [
+    (-4.975, 400.0), (5.025, 400.0), (5.025, 405.0), (-4.975, 405.0),
+    (-4.975, 404.375), (-5.265, 402.5), (-4.975, 400.625),
+]
+
 
 def build_fixture() -> Fixture:
     fixture = Fixture()
@@ -273,6 +283,12 @@ def build_fixture() -> Fixture:
     for east, north in ((-25.0, 200.0), (25.0, 200.0),
                         (-25.0, -200.0), (25.0, -200.0)):
         fixture.ring(rect(east, north, 10.0, 8.0), {"building": "house"})
+
+    # --- output-ownership fixture (spec 0010 P4a follow-up). Its unsimplified
+    # centroid lies just west of x = 0 and its simplify(0.3) centroid just east,
+    # so only the cell key may decide the tile. It spans the x = 0 tile, cell
+    # and block edge; appended last so existing ids do not shift.
+    fixture.ring(TILE_EDGE_ZIGZAG_POINTS, {"building": "house"})
 
     return fixture
 

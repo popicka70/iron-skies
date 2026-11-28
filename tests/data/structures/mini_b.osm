@@ -2,10 +2,6 @@
 <osm version="0.6" generator="iron-skies make_mini_osm.py">
   <bounds minlat="49.2181575" minlon="-0.3733104" maxlat="49.2322752" maxlon="-0.3498804"/>
   <node id="1000" lat="49.22" lon="-0.37" version="1"><tag k="place" v="village"/><tag k="name" v="Fixtureville"/></node>
-  <node id="1073" lat="49.2217764" lon="-0.3669313" version="1"></node>
-  <node id="1074" lat="49.2218756" lon="-0.366813" version="1"></node>
-  <node id="1075" lat="49.221953" lon="-0.3669645" version="1"></node>
-  <node id="1076" lat="49.2218538" lon="-0.3670828" version="1"></node>
   <node id="1077" lat="49.2217717" lon="-0.3661565" version="1"></node>
   <node id="1078" lat="49.2218777" lon="-0.366081" version="1"></node>
   <node id="1079" lat="49.2219233" lon="-0.3662303" version="1"></node>
@@ -170,7 +166,13 @@
   <node id="1238" lat="49.2181575" lon="-0.3696858" version="1"></node>
   <node id="1239" lat="49.2182294" lon="-0.369682" version="1"></node>
   <node id="1240" lat="49.2182325" lon="-0.3698192" version="1"></node>
-  <way id="2018" version="1"><nd ref="1073"/><nd ref="1074"/><nd ref="1075"/><nd ref="1076"/><nd ref="1073"/><tag k="building" v="house"/></way>
+  <node id="1241" lat="49.2235959" lon="-0.3698774" version="1"></node>
+  <node id="1242" lat="49.2235927" lon="-0.3697402" version="1"></node>
+  <node id="1243" lat="49.2236377" lon="-0.3697378" version="1"></node>
+  <node id="1244" lat="49.2236408" lon="-0.369875" version="1"></node>
+  <node id="1245" lat="49.2236352" lon="-0.3698753" version="1"></node>
+  <node id="1246" lat="49.2236184" lon="-0.3698802" version="1"></node>
+  <node id="1247" lat="49.2236015" lon="-0.3698771" version="1"></node>
   <way id="2019" version="1"><nd ref="1077"/><nd ref="1078"/><nd ref="1079"/><nd ref="1080"/><nd ref="1077"/><tag k="building" v="house"/></way>
   <way id="2020" version="1"><nd ref="1081"/><nd ref="1082"/><nd ref="1083"/><nd ref="1084"/><nd ref="1081"/><tag k="building" v="house"/></way>
   <way id="2021" version="1"><nd ref="1085"/><nd ref="1086"/><nd ref="1087"/><nd ref="1088"/><nd ref="1085"/><tag k="building" v="house"/></way>
@@ -219,5 +221,6 @@
   <way id="2064" version="1"><nd ref="1229"/><nd ref="1230"/><nd ref="1231"/><nd ref="1232"/><nd ref="1229"/><tag k="building" v="house"/></way>
   <way id="2065" version="1"><nd ref="1233"/><nd ref="1234"/><nd ref="1235"/><nd ref="1236"/><nd ref="1233"/><tag k="building" v="house"/></way>
   <way id="2066" version="1"><nd ref="1237"/><nd ref="1238"/><nd ref="1239"/><nd ref="1240"/><nd ref="1237"/><tag k="building" v="house"/></way>
+  <way id="2067" version="1"><nd ref="1241"/><nd ref="1242"/><nd ref="1243"/><nd ref="1244"/><nd ref="1245"/><nd ref="1246"/><nd ref="1247"/><nd ref="1241"/><tag k="building" v="house"/></way>
   <relation id="3000" version="1"><member type="way" ref="2042" role="outer"/><member type="way" ref="2043" role="outer"/><tag k="building" v="yes"/><tag k="type" v="multipolygon"/></relation>
 </osm>

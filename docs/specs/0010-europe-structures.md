@@ -143,10 +143,13 @@ P4 [ ] **Tiled, resumable, parallel build** — split (2026-11-28):
      (multiples of 64,000 m). One pass over the PBF(s) buckets the geometry the reader
      already produces (building rings, landuse, places, ways) into per-tile
      intermediate files under `~/.cache/iron-skies/tiles/<id>/` (tile bounds + 3 km read
-     margin; an object may land in several tiles). Each tile then builds the footprints
-     whose centroid lies in the tile (∩ region bounds), using neighbours/places/landuse
-     from the margin, and writes the cells and blocks it contains (both align with the
-     tile grid, so each file has exactly one writer); a merge writes the manifest.
+     margin; an object may land in several tiles). Each tile then builds only the
+     footprints whose **output cell** — the 2 km cell keyed by the `simplify(0.3)`
+     centroid, the same point the single pass outputs — lies in the tile (∩ region
+     bounds), deriving the tile from that cell key and never from a different centroid;
+     neighbour, density and landmark decisions see a 200 m margin beyond the tile.
+     It writes the cells and blocks it contains (both align with the tile grid, so
+     each file has exactly one writer); a merge writes the manifest.
      **Gate:** tiled output identical to the single-pass build (Normandy spans 4 tiles;
      the fixture straddles the origin and spans 4 tiles too).
      Measured 2026-11-28 on `feature/0010-p4a-tiles`: Normandy single pass **212 s**,
@@ -158,9 +161,15 @@ P4 [ ] **Tiled, resumable, parallel build** — split (2026-11-28):
    - P4b [ ] **Parallel + resumable.** `--workers N` (multiprocessing), per-tile done
      markers keyed by the tile input hash + era/config hash + generator version, one
      JSONL log line per tile, `--force` to rebuild; rerun skips finished tiles.
+     Bucket files are **270 MiB** for Normandy (≈2,300 km²); linear extrapolation is
+     ≈60 GiB for France. A tile must delete its bucket after it succeeds, not keep
+     every bucket for the whole build.
    - P4c [ ] **Country scale.** Disk-backed node-location index (pyosmium
      `sparse_file_array` or osmium-tool), memory cap, measured on France
-     (time, peak RSS, intermediate size); record numbers here.
+     (time, peak RSS, intermediate size); record numbers here. Because of the
+     270 MiB / 2,300 km² measurement, use a compact bucket format — columnar numpy
+     arrays with float32 local coordinates, zstd or zlib — and delete buckets after
+     each tile succeeds.
 P5 [ ] **Height source for estimates.** Replace the theatre heightmap sampler with a
    continental one (30 m tiles → 90 m tiles → 250/500 m → 2 km base) used for elevation
    estimates and bridge valley depth.
@@ -310,3 +319,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — `7b97c53`, `b65325a` — P2: `[region] bounds_m` + tier, ids-only ownership registry, terrain-free regions, GHSL sampled in the source raster (extent-invariant; first attempt's legacy-window overlay rejected in review). Normandy ±24 km: 434 cells, digest `57cafa8d…` (465 files). DeepSeek, reviewed by Claude.
 - 2026-11-28 — `2a02b0b` — L2 notch fix: block membership by representative point; Normandy +222 prisms (30,516), cells unchanged, digest `46c5a005…`. DeepSeek, reviewed by Claude.
 - 2026-11-28 — `4a5d78b` — P3: `[osm] extracts` list, per-extract lock (Normandy migrated in place, no repin), first-occurrence dedupe of buildings/landuse/places/ways; split-fixture test proves dedupe. Normandy cells/blocks unchanged, digest `d8b9da33…` (manifest `sources` only). DeepSeek, reviewed by Claude.
+- 2026-11-28 — on `feature/0010-p4a-tiles` — P4a follow-up: one ownership point for output cells/blocks (the simplify(0.3) centroid that keys the cell), a 200 m decision margin for neighbour/density/landmark inputs, and a P4b/P4c note on the 270 MiB bucket size. Implemented by DeepSeek V4.1 Flash via OpenCode.

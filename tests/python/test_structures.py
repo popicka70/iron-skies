@@ -555,6 +555,30 @@ class TileTests(unittest.TestCase):
         self.assertEqual(sorted(bs.tiles_for_bbox((-25.0, 200.0, 25.0, 210.0), tiles)),
                          [(-1, 0), (0, 0)])
 
+    def test_output_cell_follows_the_simplified_centroid_at_a_tile_edge(self):
+        # A 10 x 5 m footprint with a 0.29 m zig-zag on its west edge: the
+        # unsimplified centroid is west of x = 0, the simplify(0.3) centroid
+        # east. Output ownership must use the cell key (east) and the tile must
+        # be derived from that cell, not from the old centroid (west).
+        polygon = Polygon([(-4.975, 0.0), (5.025, 0.0), (5.025, 5.0),
+                           (-4.975, 5.0), (-4.975, 4.375), (-5.265, 2.5),
+                           (-4.975, 0.625)])
+        fp = footprint(polygon, {"building": "house"})
+        original = polygon.centroid
+        simplified = bs.output_polygon(fp).centroid
+        self.assertLess(original.x, 0.0)
+        self.assertGreater(simplified.x, 0.0)
+        theatre = sc.Theatre(
+            id="fixture", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+            origin_n=sc.ORIGIN_NORTHING, bounds_m=(-8000.0, -8000.0, 8000.0, 8000.0),
+            tier="A", config={}, lock_path=Path("structures.lock.json"))
+        # The old rule (original centroid) chose the west tile.
+        self.assertEqual(bs.tile_of_point(original.x, original.y), (-1, 0))
+        # The one ownership point is the cell key from the simplified centroid.
+        cell = bs.output_cell(fp, theatre.cell_size)
+        self.assertEqual(cell, (0, 0))
+        self.assertEqual(bs.grid_tile("cell", *cell, theatre), (0, 0))
+
 
 class OwnershipTests(unittest.TestCase):
     """The first listed region owns a cell/block by its south-west corner."""
