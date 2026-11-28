@@ -14,6 +14,28 @@ everywhere else, so no part of the continent is empty from 1–3 km up. The work
 so it is split into small, independent sub-tasks that any agent can resume from this
 file and the [playbook](../structures-playbook.md).
 
+## Conventions (resolved 2026-11-28, review before P2)
+
+- **Region directory = theatre directory.** There is no `regions/` tree. A region's
+  inputs live in `theatres/<id>/structures.toml` and `theatres/<id>/structures.lock.json`
+  (as Normandy does today). A region without its own terrain has a `theatres/<id>/`
+  directory holding only these two files.
+- **Region id = theatre-style id with the year**, e.g. `normandy-1944`, `paris-1944`
+  (column *Id* in the region table). The id keys the config directory, the bundle
+  directory, the package name and the CLI flag. Era (`era = "normandy"`) and palette
+  (`palette = "normandy"`) are separate, year-less keys that several regions may share.
+  New ids must not collide with terrain theatre ids (`ls theatres/`); `normandy-1944` is
+  the one id that is both.
+- **CLI flag stays `--theatre <id>`** for fetch, build and checks. No `--region` alias.
+- **Bundle path stays `game/assets/terrain/<id>/structures/`** (manifest, `cells/`,
+  `blocks/`). There is no `structures-<id>` directory; packages are named
+  `structures-<id>.tar.xz`. `TheatreCatalog` only lists ids with a `meta.json`, so a
+  structures-only directory is harmless.
+- **Ownership of overlapping rectangles:** `theatres/structures-regions.toml` (created in
+  P2) lists region ids in priority order with their snapped bounds. A cell belongs to
+  the first region whose bounds contain its south-west corner; a build skips cells
+  owned by an earlier region. Order = the region table order (R01 first).
+
 ## Current state
 
 - Reference implementation: [spec 0009](0009-world-structures-normandy.md) — Normandy
@@ -63,13 +85,26 @@ when in progress, `[x]` when merged, and add a changelog line.
 
 P1 [ ] **Region defaults to data.** Move `DEFAULTS` (eave, roof mix, pitch per
    archetype) and `TAG_ROOFS` overrides into `[archetypes.<name>]` tables in
-   `era/<region>.toml`; Normandy values unchanged (byte-identical bundle check).
-P2 [ ] **Region configs.** `regions/<id>/structures.toml` + `structures.lock.json`
-   (bounds as lat/lon, snapped outward to the 8 km grid; list of Geofabrik extracts;
-   era; palette; tier). Ownership rule: a region writes only cells whose south-west
-   corner lies inside its snapped bounds. Normandy becomes `regions/normandy`; the
-   theatre config stays as a pointer for compatibility.
-P3 [ ] **Multi-PBF fetch.** `fetch_structure_sources.py --region <id>` downloads several
+   `era/<region>.toml`; Normandy values unchanged. **Gate: byte-identical bundle.**
+   Baseline recorded 2026-11-28 from `main` @ `ec2aa99` (two clean builds identical):
+   `python3 tools/check_structures.py game/assets/terrain/normandy-1944/structures/manifest.json --digest`
+   → `digest e6ee8b8d4cd07e0ed409bd732107960d28238c519b90175b152180e9e5088da8  (407 files)`.
+   Inputs: pins in `theatres/normandy-1944/structures.lock.json` (PBF
+   `basse-normandie-261127.osm.pbf`, GHSL R4_C18/R4_C19) and the committed
+   `normandy-1944` heightmap. Toolchain: Python 3.15.2, shapely 2.2.0 (GEOS 3.14.1),
+   osmium 4.3.2, rasterio 1.5.2 (GDAL 3.12.2, PROJ 9.8.1), numpy 2.5.5. A different
+   toolchain may change bytes: then rebuild the baseline from `ec2aa99` first, record
+   it here, and compare against that. Use `--digest-list` on both sides and `diff` to
+   locate a mismatch.
+P2 [ ] **Region configs** (see Conventions). Extend `theatres/<id>/structures.toml` with
+   `[region] bounds` (lat/lon, snapped outward to the 8 km grid), a list of Geofabrik
+   extracts, `era`, `palette`, `tier`; `load_theatre` no longer requires a terrain
+   `meta.json` (the UTM 30N origin is a shared constant). Create
+   `theatres/structures-regions.toml` (priority-ordered ids + bounds) and enforce the
+   ownership rule in the builder. Normandy keeps id `normandy-1944`; its bundle must
+   stay byte-identical (P1 digest) apart from fields P2 adds to the manifest — if the
+   manifest must change, record the new digest here in the same commit.
+P3 [ ] **Multi-PBF fetch.** `fetch_structure_sources.py --theatre <id>` downloads several
    extracts, pins each, and reports total size; GHSL tiles from region bounds.
 P4 [ ] **Tiled, resumable, parallel build.** Split the region into 64 km build tiles
    (+2 km read margin). One pass per PBF with `osmium extract --config` (osmium-tool;
@@ -83,12 +118,13 @@ P5 [ ] **Height source for estimates.** Replace the theatre heightmap sampler wi
 P6 [ ] **Golden fixture.** A hand-written `tests/data/structures/mini.osm` (≈40
    buildings, roads, a rail bridge, a church, a castle) and an end-to-end test that runs
    the builder on it and checks the counts and the checker — no network, runs in CI.
-P7 [ ] **Runtime multi-bundle catalog.** `StructureStreamer` discovers every
-   `game/assets/terrain/structures-<region>/manifest.json` (and the legacy theatre
-   path), merges catalogs by cell key (ownership guarantees no duplicates; warn on
-   conflicts) and picks the palette per region.
-P8 [ ] **Packaging.** `package_terrain.py --structures <region>` produces
-   `structures-<region>.tar.xz` with SHA-256 in the manifest; `fetch_terrain_bundle.py`
+P7 [ ] **Runtime multi-bundle catalog.** `StructureStreamer` reads the region ids from
+   a shipped copy of `structures-regions.toml` (or scans
+   `res://assets/terrain/*/structures/manifest.json`), merges catalogs by cell key
+   (ownership guarantees no duplicates; warn on conflicts) and picks the palette per
+   region.
+P8 [ ] **Packaging.** `package_terrain.py --structures <id>` produces
+   `structures-<id>.tar.xz` with SHA-256 in the manifest; `fetch_terrain_bundle.py`
    installs it; export presets unchanged (bundles stay optional).
 P9 [ ] **Procedural fill** for sparse OSM: where GHSL 1975 built-up > 0.2 and OSM
    building density < 20 % of what GHSL implies, generate village layouts along roads
@@ -100,38 +136,40 @@ P10 [ ] **Tier B product.** Continental pass writing only blocks: primary/second
    load only where no Tier A block exists.
 P11 [ ] **Server/obstacle at scale.** Lazy cell loading with an LRU for the obstacle
    query (mirrors the 128-tile height LRU).
-P12 [ ] **Region perf gate.** `tools/structures_flight_paths.py --region <id>` emits the
+P12 [ ] **Region perf gate.** `tools/structures_flight_paths.py --theatre <id>` emits the
    three densest-city flight paths; `--structures-test` flies them; `check_telemetry.py
    --budget structures` gates the result.
 
 ### Phase 2 — Tier A regions
 
-Every region runs the playbook §4.2 checklist; tick the columns in the table. Columns:
+Every region runs the playbook §4.2 checklist; tick the columns in the table. Region
+ids are fixed here (see Conventions). R01's bounds are the existing Normandy square;
+every later region excludes cells owned by earlier rows. Columns:
 **1** config + era + palette, **2** fetch + pin, **3** build + checker (numbers in Notes),
 **4** landmarks, **5** review JPEGs, **6** perf run, **7** package, **8** docs.
 
-| # | Region | Approx. bounds (lat, lon) | Geofabrik extracts | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Notes |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| R01 | Normandy (Calvados core) | 49.0–49.42, −0.68–−0.06 | france/basse-normandie | x | x | x | | x | x | | x | spec 0009; 177k bldg |
-| R02 | Normandy rest + Cotentin + Seine valley | 48.4–50.1, −2.0–1.8 | france/basse-normandie, haute-normandie | | | | | | | | | Rouen, Cherbourg, Le Havre |
-| R03 | Paris & Île-de-France | 48.1–49.25, 1.4–3.6 | france/ile-de-france | | | | | | | | | `max_levels` 8, mansard/zinc; Eiffel Tower, Notre-Dame |
-| R04 | South-east England & London | 50.7–52.0, −1.5–1.5 | great-britain/england (subset) | | | | | | | | | Channel airfields, Thames bridges, St Paul's |
-| R05 | Pas-de-Calais & Picardy | 49.6–51.1, 1.4–3.2 | france/nord-pas-de-calais, picardie | | | | | | | | | V-1 sites, brick mining towns |
-| R06 | Belgium & Netherlands | 50.6–53.5, 2.5–7.2 | belgium, netherlands | | | | | | | | | Arnhem, Nijmegen bridges; step gables |
-| R07 | Rhine–Ruhr | 50.3–52.0, 6.0–9.0 | germany/nordrhein-westfalen | | | | | | | | | Möhne, Eder, Sorpe dams (0.2); Cologne Cathedral |
-| R08 | Brittany & Loire | 46.9–48.9, −4.8–0.0 | france/bretagne, pays-de-la-loire | | | | | | | | | granite/slate palette; Saint-Nazaire, Lorient |
-| R09 | North Germany (Hamburg–Bremen–Berlin) | 52.0–54.5, 8.0–14.5 | germany/niedersachsen, bremen, hamburg, berlin, brandenburg | | | | | | | | | brick Gothic |
-| R10 | Southern Germany & Austria | 47.2–50.3, 8.0–16.5 | germany/bayern, baden-wuerttemberg, austria | | | | | | | | | Schweinfurt, Regensburg; alpine palette |
-| R11 | England rest & Wales | 50.0–54.0, −5.8–1.8 | great-britain/england, wales | | | | | | | | | East Anglia bomber bases |
-| R12 | Italy central & south | 40.5–42.5, 11.5–16.0 | italy/centro, sud | | | | | | | | | Rome, Cassino, Anzio; terracotta |
-| R13 | Italy north (Po valley) | 44.0–46.5, 7.0–13.5 | italy/nord-ovest, nord-est | | | | | | | | | keep trams in Milan |
-| R14 | Southern France (Provence) | 43.0–44.5, 4.5–7.6 | france/provence-alpes-cote-d-azur | | | | | | | | | Operation Dragoon |
-| R15 | Denmark & southern Norway | 54.5–60.5, 5.0–12.8 | denmark, norway (subset) | | | | | | | | | wooden churches |
-| R16 | Czechia, Poland west, Silesia | 49.0–54.5, 12.0–19.5 | czech-republic, poland (subset) | | | | | | | | | P9 fill likely |
-| R17 | Romania & Balkans (Ploiești) | 43.5–46.5, 20.0–27.0 | romania, serbia, bulgaria (subset) | | | | | | | | | refinery archetype; P9 fill |
-| R18 | Mediterranean islands | Sicily, Sardinia, Corsica, Malta, Crete | italy/isole, france/corse, malta, greece (subset) | | | | | | | | | |
-| R19 | Scotland & northern England | 54.0–58.7, −6.5–−1.0 | great-britain/scotland, england (subset) | | | | | | | | | |
-| R20 | Eastern Front (Belarus, Ukraine, Baltic) | 49–58, 21–35 | belarus, ukraine, baltic | | | | | | | | | mostly P9 fill + Tier B |
+| # | Id | Region | Approx. bounds (lat, lon) | Geofabrik extracts | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| R01 | `normandy-1944` | Normandy (Calvados core) | 49.0–49.42, −0.68–−0.06 | france/basse-normandie | x | x | x | | x | x | | x | spec 0009; 177k bldg |
+| R02 | `seine-cotentin-1944` | Normandy rest + Cotentin + Seine valley | 48.4–50.1, −2.0–1.8 | france/basse-normandie, haute-normandie | | | | | | | | | Rouen, Cherbourg, Le Havre |
+| R03 | `paris-1944` | Paris & Île-de-France | 48.1–49.25, 1.4–3.6 | france/ile-de-france | | | | | | | | | `max_levels` 8, mansard/zinc; Eiffel Tower, Notre-Dame |
+| R04 | `england-southeast-1944` | South-east England & London | 50.7–52.0, −1.5–1.5 | great-britain/england (subset) | | | | | | | | | Channel airfields, Thames bridges, St Paul's |
+| R05 | `pas-de-calais-1944` | Pas-de-Calais & Picardy | 49.6–51.1, 1.4–3.2 | france/nord-pas-de-calais, picardie | | | | | | | | | V-1 sites, brick mining towns |
+| R06 | `low-countries-1944` | Belgium & Netherlands | 50.6–53.5, 2.5–7.2 | belgium, netherlands | | | | | | | | | Arnhem, Nijmegen bridges; step gables |
+| R07 | `rhine-ruhr-1944` | Rhine–Ruhr | 50.3–52.0, 6.0–9.0 | germany/nordrhein-westfalen | | | | | | | | | Möhne, Eder, Sorpe dams (0.2); Cologne Cathedral |
+| R08 | `brittany-loire-1944` | Brittany & Loire | 46.9–48.9, −4.8–0.0 | france/bretagne, pays-de-la-loire | | | | | | | | | granite/slate palette; Saint-Nazaire, Lorient |
+| R09 | `germany-north-1944` | North Germany (Hamburg–Bremen–Berlin) | 52.0–54.5, 8.0–14.5 | germany/niedersachsen, bremen, hamburg, berlin, brandenburg | | | | | | | | | brick Gothic |
+| R10 | `germany-south-austria-1944` | Southern Germany & Austria | 47.2–50.3, 8.0–16.5 | germany/bayern, baden-wuerttemberg, austria | | | | | | | | | Schweinfurt, Regensburg; alpine palette |
+| R11 | `england-wales-1944` | England rest & Wales | 50.0–54.0, −5.8–1.8 | great-britain/england, wales | | | | | | | | | East Anglia bomber bases |
+| R12 | `italy-central-south-1944` | Italy central & south | 40.5–42.5, 11.5–16.0 | italy/centro, sud | | | | | | | | | Rome, Cassino, Anzio; terracotta |
+| R13 | `italy-north-1944` | Italy north (Po valley) | 44.0–46.5, 7.0–13.5 | italy/nord-ovest, nord-est | | | | | | | | | keep trams in Milan |
+| R14 | `provence-1944` | Southern France (Provence) | 43.0–44.5, 4.5–7.6 | france/provence-alpes-cote-d-azur | | | | | | | | | Operation Dragoon |
+| R15 | `denmark-norway-1944` | Denmark & southern Norway | 54.5–60.5, 5.0–12.8 | denmark, norway (subset) | | | | | | | | | wooden churches |
+| R16 | `czech-poland-west-1944` | Czechia, Poland west, Silesia | 49.0–54.5, 12.0–19.5 | czech-republic, poland (subset) | | | | | | | | | P9 fill likely |
+| R17 | `balkans-romania-1944` | Romania & Balkans (Ploiești) | 43.5–46.5, 20.0–27.0 | romania, serbia, bulgaria (subset) | | | | | | | | | refinery archetype; P9 fill |
+| R18 | `med-islands-1944` | Mediterranean islands | Sicily, Sardinia, Corsica, Malta, Crete | italy/isole, france/corse, malta, greece (subset) | | | | | | | | | |
+| R19 | `scotland-north-england-1944` | Scotland & northern England | 54.0–58.7, −6.5–−1.0 | great-britain/scotland, england (subset) | | | | | | | | | |
+| R20 | `eastern-front-1944` | Eastern Front (Belarus, Ukraine, Baltic) | 49–58, 21–35 | belarus, ukraine, baltic | | | | | | | | | mostly P9 fill + Tier B |
 
 Order is gameplay priority; R02–R07 first. A region may be split further when its
 build exceeds 4 h or its bundle exceeds 600 MiB — split along the 8 km grid and add rows.
@@ -152,15 +190,31 @@ E1 [ ] Update `architecture/structures.md`, `terrain-and-maps.md`, `building.md`
 
 ## Acceptance and verification
 
-Per sub-task, the commands in the playbook. Per region:
+**Valid today** (before P2): the playbook §4.1 recipe —
 
 ```bash
-python3 tools/mapgen/fetch_structure_sources.py --region <id>
-python3 tools/mapgen/build_structures.py --region <id> --workers 8
-python3 tools/check_structures.py game/assets/terrain/structures-<id>/manifest.json   # 0 issues
+python3 tools/mapgen/fetch_structure_sources.py --theatre <id>
+python3 tools/mapgen/build_structures.py --theatre <id>
+python3 tools/check_structures.py game/assets/terrain/<id>/structures/manifest.json   # 0 issues
+python3 tools/check_structures.py game/assets/terrain/<id>/structures/manifest.json --digest
 python3 -m unittest discover -s tests/python
-godot --headless --path game scenes/Main.tscn -- --structures-test --region <id> --telemetry
-python3 tools/check_telemetry.py <log> --budget structures                             # PASS
+```
+
+plus the manual in-game review (§4.6) and a telemetry run read by hand (§4.7).
+
+**Target per-region gate — valid from P12** (not runnable yet; missing pieces are
+deliverables, not regressions): `build_structures.py --workers N` (P4),
+`--structures-test` with flight paths from `tools/structures_flight_paths.py` (P12),
+structure counters and `check_telemetry.py --budget structures` (0009 step 16 + P12;
+today `check_telemetry.py` has one fixed budget tuple and no structure counters),
+`package_terrain.py --structures` (P8).
+
+```bash
+python3 tools/mapgen/build_structures.py --theatre <id> --workers 8                    # P4
+python3 tools/structures_flight_paths.py --theatre <id> > paths.json                    # P12
+godot --headless --path game scenes/Main.tscn -- --structures-test paths.json --telemetry
+python3 tools/check_telemetry.py <log> --budget structures                              # P12: PASS
+python3 tools/package_terrain.py --structures <id> --out build/terrain                  # P8
 ```
 
 Always green before merge: `dotnet test`, `dotnet build game/IronSkies.Game.csproj`,
@@ -200,3 +254,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 - 2026-11-28 — `20f6730` — spec created: tiers, pipeline sub-tasks P1–P12, regions
   R01–R20, Tier B C1–C4, playbook.
+- 2026-11-28 — (this commit) — review resolutions: theatres/ is the region directory, ids with year, `--theatre` flag, bundle path, ownership registry, acceptance split into today/target, P1 digest baseline (`check_structures.py --digest`).

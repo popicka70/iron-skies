@@ -65,9 +65,13 @@ the same change, with the reason.
    `X = east`, `Z = −north`. Cells are on a global grid: cell `x = floor(east / 2000)`,
    block `x = floor(east / 8000)`. Points inside a file are relative to its cell's
    **south-west corner**.
-2. **One owner per cell.** A cell/block file is written by exactly one region (the one
-   whose bounds contain the cell's south-west corner). Never write overlapping cells
-   from two regions.
+2. **One owner per cell.** A cell/block file is written by exactly one region: the first
+   region in `theatres/structures-regions.toml` (spec 0010 table order) whose bounds
+   contain the cell's south-west corner. Never write cells owned by another region.
+   **Ids and paths:** region id = theatre-style id with the year (`normandy-1944`);
+   inputs in `theatres/<id>/`; bundle in `game/assets/terrain/<id>/structures/`; CLI
+   flag `--theatre <id>`; package `structures-<id>.tar.xz`. Era and palette keys are
+   separate and year-less.
 3. **Stable IDs:** footprint ID = OSM area id × 8 + outer ring; record ID = footprint
    ID × 8 + part (0–2 boxes, 7 = generated church tower). Do not renumber; the server
    destruction journal will key on these.
@@ -102,14 +106,27 @@ python3 -m unittest discover -s tests/python
 Expected: checker `0 issue(s)`; the builder prints kept/dropped counts, archetypes,
 fits, network kinds and bridges. Copy those numbers into the region's spec row.
 
+**Reproducibility check** — the build is deterministic for fixed pins and toolchain.
+Before any refactor that must not change output (e.g. spec 0010 P1), compare digests:
+
+```bash
+python3 tools/check_structures.py <manifest> --digest --digest-list before.sha256
+# … change code, rebuild …
+python3 tools/check_structures.py <manifest> --digest --digest-list after.sha256
+diff before.sha256 after.sha256        # empty = byte-identical
+```
+
+The recorded Normandy baseline and toolchain versions are in spec 0010 P1.
+
 ### 4.2 Add a new region (the standard checklist)
 
 Do these in order, one commit each where marked. The spec 0010 region table tracks the
 state of every region; tick the boxes there.
 
-1. **Config** *(commit)* — create the region config (spec 0010 P2 defines the final
-   `regions/<id>/structures.toml`; until P2 lands, a theatre `structures.toml` as in
-   Normandy). Fields: `era`, `margin_m`, `cell_size_m = 2000`, `block_size_m = 8000`,
+1. **Config** *(commit)* — create `theatres/<id>/structures.toml` (id from the spec 0010
+   region table, e.g. `paris-1944`; there is no `regions/` tree). Until P2 lands, copy
+   Normandy's file; P2 adds `[region] bounds` and the ownership registry
+   `theatres/structures-regions.toml`. Fields: `era`, `margin_m`, `cell_size_m = 2000`, `block_size_m = 8000`,
    `[osm] provider/region(s)/licence/attribution`, `[ghsl] product/version/...`.
    Region bounds must be multiples of 8,000 m in local metres.
 2. **Era rules** *(commit)* — copy the closest file from `tools/mapgen/era/` and edit
