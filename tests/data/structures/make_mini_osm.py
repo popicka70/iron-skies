@@ -1,14 +1,17 @@
-"""Generate ``mini.osm`` — the hand-made structures golden fixture (spec 0010 P6).
+"""Generate the mini.osm-style fixtures for the structures golden test (spec 0010 P6/P3).
 
-The output is a tiny, self-contained OSM XML file: one village, ~30 houses, a
+``mini.osm`` is a tiny, self-contained OSM XML file: one village, ~30 houses, a
 church, a castle, a farmstead, every drop rule, a multipolygon building with two
-outer rings, and the road/rail/bridge cases the pipeline knows about. It is read
-by ``tests/python/test_structures_fixture.py`` through the *real* builder, so no
-network, PBF download, GHSL tile or terrain file is needed.
+outer rings, and the road/rail/bridge cases the pipeline knows about.
+``mini_a.osm`` and ``mini_b.osm`` are two overlapping extracts of the same data:
+each is complete for the objects it contains, and together they duplicate at
+least five buildings, every road/rail way and the village node (spec 0010 P3).
+It is read by ``tests/python/test_structures_fixture.py`` through the *real*
+builder, so no network, PBF download, GHSL tile or terrain file is needed.
 
 Geometry is authored in local game metres (east, north from the shared UTM 30N
-origin) and projected to lat/lon here. The committed ``mini.osm`` is what the
-test reads; rerun this script only when the fixture itself must change:
+origin) and projected to lat/lon here. The committed files are what the test
+reads; rerun this script only when the fixture itself must change:
 
     python3 tests/data/structures/make_mini_osm.py
 
@@ -91,30 +94,50 @@ class Fixture:
         self.relations.append((relation_id, [self.ring(r, {}) for r in rings], dict(tags)))
         return relation_id
 
-    def xml(self) -> str:
-        lats = [node[2] for node in self.nodes]
-        lons = [node[1] for node in self.nodes]
+    def xml(self, way_ids: set[int] | None = None,
+            relation_ids: set[int] | None = None) -> str:
+        """Serialise the fixture, optionally only the selected ways/relations.
+
+        Nodes are kept when they are tagged (the village place node) or used by a
+        selected way, so a subset stays complete for every object it contains.
+        Element order is the full fixture's order in every subset.
+        """
+        ways = [w for w in self.ways if way_ids is None or w[0] in way_ids]
+        relations = [r for r in self.relations
+                     if relation_ids is None or r[0] in relation_ids]
+        needed = {ref for _, refs, _ in ways for ref in refs}
+        nodes = [n for n in self.nodes
+                 if way_ids is None or n[0] in needed or n[3]]
+        lats = [node[2] for node in nodes]
+        lons = [node[1] for node in nodes]
         lines = [
             '<?xml version="1.0" encoding="UTF-8"?>',
             '<osm version="0.6" generator="iron-skies make_mini_osm.py">',
             f'  <bounds minlat="{min(lats):.7f}" minlon="{min(lons):.7f}" '
             f'maxlat="{max(lats):.7f}" maxlon="{max(lons):.7f}"/>',
         ]
-        for node_id, lon, lat, tags in self.nodes:
+        for node_id, lon, lat, tags in nodes:
             tag_xml = "".join(f'<tag k="{k}" v="{v}"/>' for k, v in tags.items())
             lines.append(f'  <node id="{node_id}" lat="{lat}" lon="{lon}" '
                          f'version="1">{tag_xml}</node>')
-        for way_id, refs, tags in self.ways:
+        for way_id, refs, tags in ways:
             tag_xml = "".join(f'<tag k="{k}" v="{v}"/>' for k, v in tags.items())
             nd = "".join(f'<nd ref="{ref}"/>' for ref in refs)
             lines.append(f'  <way id="{way_id}" version="1">{nd}{tag_xml}</way>')
-        for relation_id, members, tags in self.relations:
+        for relation_id, members, tags in relations:
             tag_xml = "".join(f'<tag k="{k}" v="{v}"/>' for k, v in tags.items())
             mem = "".join(f'<member type="way" ref="{ref}" role="outer"/>'
                           for ref in members)
             lines.append(f'  <relation id="{relation_id}" version="1">{mem}{tag_xml}</relation>')
         lines.append("</osm>")
         return "\n".join(lines) + "\n"
+
+
+# Narrow L-shaped footprint (two 40 x 8 m arms) whose centroid lies in the
+# notch. Shared with the test so the asserted area cannot drift from the
+# fixture. Local metres (east, north).
+NOTCH_L_POINTS = [(300.0, 250.0), (340.0, 250.0), (340.0, 258.0),
+                  (308.0, 258.0), (308.0, 290.0), (300.0, 290.0)]
 
 
 def build_fixture() -> Fixture:
@@ -168,8 +191,8 @@ def build_fixture() -> Fixture:
 
     # --- L-shaped building: needs more than one oriented box. The horizontal
     # arm is wide enough that the footprint centroid stays inside the merged
-    # block-prism candidate (an L whose centroid sits in its own notch is
-    # skipped by the block builder's "centroid within piece" weighting).
+    # block-prism candidate (the control case for the "centroid within piece"
+    # block membership rule).
     l_shape = [(415.0, 190.0), (441.0, 190.0), (441.0, 200.0), (423.0, 200.0),
                (423.0, 212.0), (415.0, 212.0)]
     fixture.ring(l_shape, {"building": "yes"})
@@ -208,17 +231,55 @@ def build_fixture() -> Fixture:
     fixture.way([(300.0, 1300.0), (600.0, 1300.0)], {"railway": "tram"})
     fixture.way([(400.0, 1200.0), (400.0, 1380.0)], {"railway": "disused"})
 
+    # --- narrow L whose centroid falls in its own notch (the L2 block bug):
+    # two 40 x 8 m arms joined at a corner, so the centroid (312.9, 262.9) is
+    # outside the polygon while representative_point() is inside. Before the
+    # fix the block builder gave the merged piece no weight and dropped its
+    # prism; the test asserts the area is covered by a block prism now.
+    # It sits inside the 500 m village radius (centroid 409 m from the centre)
+    # and >20 m from every other building, so it is kept and merged alone.
+    # Added last so existing fixture node/way ids do not shift.
+    fixture.ring(NOTCH_L_POINTS, {"building": "yes"})
+
     return fixture
+
+
+def split_fixture(fixture: Fixture) -> tuple[str, str]:
+    """Split the fixture into two overlapping extracts (spec 0010 P3).
+
+    ``mini_a.osm`` is a prefix and ``mini_b.osm`` a suffix of the building list
+    (10 of 42 buildings appear in both, more than the required 5); every way,
+    the multipolygon relation and the tagged village node appear in both, so at
+    least 2 ways and the village node overlap. Each half is complete for every
+    object it contains, and reading ``a`` then ``b`` visits objects in the full
+    fixture's order.
+    """
+    building_ids = [way_id for way_id, _refs, tags in fixture.ways
+                    if "building" in tags]
+    shared = {way_id for way_id, _refs, tags in fixture.ways
+              if "building" not in tags}
+    shared |= {ref for _relation_id, members, _tags in fixture.relations
+               for ref in members}
+    size = len(building_ids) * 5 // 8
+    start = len(building_ids) - size
+    relation_ids = {relation_id for relation_id, _members, _tags in fixture.relations}
+    return (fixture.xml(shared | set(building_ids[:size]), relation_ids),
+            fixture.xml(shared | set(building_ids[start:]), relation_ids))
 
 
 def main(argv: list[str]) -> int:
     destination = Path(argv[0]) if argv else Path(__file__).with_name("mini.osm")
     fixture = build_fixture()
     destination.write_text(fixture.xml())
+    half_a, half_b = split_fixture(fixture)
+    destination.with_name("mini_a.osm").write_text(half_a)
+    destination.with_name("mini_b.osm").write_text(half_b)
     lats = [node[2] for node in fixture.nodes]
     lons = [node[1] for node in fixture.nodes]
     print(f"{destination}: {len(fixture.nodes)} nodes, {len(fixture.ways)} ways, "
           f"{len(fixture.relations)} relations")
+    for name, text in (("mini_a.osm", half_a), ("mini_b.osm", half_b)):
+        print(f"  {name}: {text.count('<node ')} nodes, {text.count('<way ')} ways")
     print(f"  extent lat {min(lats):.4f}..{max(lats):.4f} "
           f"lon {min(lons):.4f}..{max(lons):.4f}")
     return 0

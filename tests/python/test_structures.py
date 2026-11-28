@@ -264,16 +264,22 @@ class NetworkTests(unittest.TestCase):
 class RegionConfigTests(unittest.TestCase):
     """Region configs are structures.toml only; terrain meta.json is optional."""
 
-    def write_region(self, root: Path, bounds, tier: str = "A") -> None:
+    def write_region(self, root: Path, bounds, tier: str = "A",
+                     osm: str | None = None) -> None:
         directory = root / "fixture-region-1944"
         directory.mkdir(parents=True)
+        osm = osm if osm is not None else (
+            '[osm]\n'
+            'provider = "geofabrik"\n'
+            'extracts = ["europe/france/basse-normandie"]\n')
         (directory / "structures.toml").write_text(
             'era = "normandy"\n'
             "cell_size_m = 2000\n"
             "block_size_m = 8000\n\n"
             "[region]\n"
             f"bounds_m = {list(bounds)!r}\n"
-            f"tier = {tier!r}\n")
+            f"tier = {tier!r}\n\n"
+            f"{osm}")
 
     def test_structures_only_region_needs_no_meta_json(self):
         with tempfile.TemporaryDirectory() as name:
@@ -306,6 +312,32 @@ class RegionConfigTests(unittest.TestCase):
             with self.subTest(case=label), tempfile.TemporaryDirectory() as name:
                 root = Path(name)
                 self.write_region(root, bounds, tier)
+                with mock.patch.object(sc, "THEATRES", root):
+                    with self.assertRaises(SystemExit):
+                        sc.load_theatre("fixture-region-1944")
+
+    def test_osm_extracts_replace_region(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            self.write_region(root, [-24000, -24000, 24000, 24000])
+            with mock.patch.object(sc, "THEATRES", root):
+                theatre = sc.load_theatre("fixture-region-1944")
+            self.assertEqual(theatre.config["osm"]["extracts"],
+                             ["europe/france/basse-normandie"])
+
+    def test_osm_region_and_empty_extracts_are_rejected(self):
+        cases = {
+            "old region key": (
+                '[osm]\nprovider = "geofabrik"\n'
+                'region = "europe/france/basse-normandie"\n'),
+            "empty extracts": (
+                '[osm]\nprovider = "geofabrik"\nextracts = []\n'),
+            "missing osm table": "",
+        }
+        for label, osm in cases.items():
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as name:
+                root = Path(name)
+                self.write_region(root, [-24000, -24000, 24000, 24000], osm=osm)
                 with mock.patch.object(sc, "THEATRES", root):
                     with self.assertRaises(SystemExit):
                         sc.load_theatre("fixture-region-1944")

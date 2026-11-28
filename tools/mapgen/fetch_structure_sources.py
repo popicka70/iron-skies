@@ -2,13 +2,15 @@
 
 Sources (spec 0009, ADR-0011):
 
-* the Geofabrik regional OSM PBF named in ``theatres/<id>/structures.toml``;
+* every Geofabrik OSM PBF listed in ``[osm] extracts`` in
+  ``theatres/<id>/structures.toml``, a list in priority order;
 * the GHSL GHS-BUILT-S R2023A 1975-epoch 100 m tiles covering the theatre.
 
 Files are cached under ``~/.cache/iron-skies/`` and pinned by exact file name
 and SHA-256 in ``theatres/<id>/structures.lock.json``. A normal run downloads
 missing files and verifies every hash; ``--repin`` resolves the current
-Geofabrik snapshot and the GHSL tile set and rewrites the lock.
+Geofabrik snapshots and the GHSL tile set and rewrites the lock. The lock's
+``osm`` list keeps the ``extracts`` order.
 
 Usage:
     python3 tools/mapgen/fetch_structure_sources.py --theatre normandy-1944 [--repin]
@@ -25,7 +27,9 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from structures_common import CACHE, Theatre, load_theatre, sha256_file  # noqa: E402
+from structures_common import (  # noqa: E402
+    CACHE, Theatre, load_theatre, osm_extracts, sha256_file,
+)
 
 USER_AGENT = "IronSkies/0.1 (terrain tooling)"
 GEOFABRIK = "https://download.geofabrik.de"
@@ -95,26 +99,41 @@ def ghsl_url(product: str, version: str, tile: str) -> str:
 
 
 def fetch_osm(theatre: Theatre, lock: dict, repin: bool) -> None:
-    region = theatre.config["osm"]["region"]
-    entry = lock.get("osm", {})
-    if repin or "file" not in entry:
-        entry = {"region": region, "file": resolve_geofabrik_snapshot(region)}
-    path = CACHE / "osm" / entry["file"]
-    if not path.exists():
-        url = f"{GEOFABRIK}/{region}/{entry['file']}"
-        try:
-            download(url, path)
-        except Exception as error:  # noqa: BLE001 - explain the pin problem
-            raise SystemExit(
-                f"OSM snapshot {entry['file']} unavailable ({error}); "
-                "Geofabrik keeps only recent snapshots: rerun with --repin")
-    digest = sha256_file(path)
-    if "sha256" in entry and entry["sha256"] != digest and not repin:
-        raise SystemExit(f"{path}: SHA-256 {digest} != pinned {entry['sha256']}")
-    entry["sha256"] = digest
-    entry["bytes"] = path.stat().st_size
-    lock["osm"] = entry
-    print(f"OSM  {entry['file']}  {entry['bytes'] / 1_048_576:.1f} MiB  ok")
+    extracts = osm_extracts(theatre.config.get("osm"),
+                            f"theatres/{theatre.id}/structures.toml")
+    pinned = lock.get("osm", [])
+    if isinstance(pinned, dict):        # legacy single-extract lock
+        pinned = [pinned]
+    by_region = {entry.get("region"): entry for entry in pinned
+                 if isinstance(entry, dict)}
+    entries = []
+    total = 0
+    for region in extracts:
+        entry = dict(by_region.get(region, {}))
+        if repin or "file" not in entry:
+            entry = {"region": region, "file": resolve_geofabrik_snapshot(region)}
+        entry["region"] = region
+        path = CACHE / "osm" / entry["file"]
+        if not path.exists():
+            url = f"{GEOFABRIK}/{region}/{entry['file']}"
+            try:
+                download(url, path)
+            except Exception as error:  # noqa: BLE001 - explain the pin problem
+                raise SystemExit(
+                    f"OSM snapshot {entry['file']} for {region} unavailable "
+                    f"({error}); Geofabrik keeps only recent snapshots: "
+                    "rerun with --repin")
+        digest = sha256_file(path)
+        if "sha256" in entry and entry["sha256"] != digest and not repin:
+            raise SystemExit(f"{path}: SHA-256 {digest} != pinned {entry['sha256']}")
+        entry["sha256"] = digest
+        entry["bytes"] = path.stat().st_size
+        total += entry["bytes"]
+        entries.append(entry)
+        print(f"OSM  {region}  {entry['file']}  "
+              f"{entry['bytes'] / 1_048_576:.1f} MiB  ok")
+    lock["osm"] = entries
+    print(f"OSM total: {len(entries)} extract(s), {total / 1_048_576:.1f} MiB")
 
 
 def fetch_ghsl(theatre: Theatre, lock: dict, repin: bool) -> None:
@@ -144,8 +163,12 @@ def ghsl_paths(theatre: Theatre) -> list[Path]:
             for tile in lock["ghsl"]["tiles"]]
 
 
-def osm_path(theatre: Theatre) -> Path:
-    return CACHE / "osm" / theatre.read_lock()["osm"]["file"]
+def osm_paths(theatre: Theatre) -> list[Path]:
+    """Cached PBF paths in ``[osm] extracts`` (lock) priority order."""
+    entries = theatre.read_lock().get("osm", [])
+    if isinstance(entries, dict):        # legacy single-extract lock
+        entries = [entries]
+    return [CACHE / "osm" / entry["file"] for entry in entries]
 
 
 def main(argv: list[str]) -> int:

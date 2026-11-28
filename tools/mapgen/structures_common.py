@@ -79,6 +79,34 @@ class Theatre:
         self.lock_path.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
 
 
+def osm_extracts(osm, where: str) -> list[str]:
+    """Validate ``[osm] extracts`` and return the Geofabrik paths in priority order."""
+    if not isinstance(osm, dict):
+        raise SystemExit(f"{where}: missing [osm] table (provider, extracts, licence)")
+    if "region" in osm:
+        raise SystemExit(
+            f"{where} [osm]: 'region' was replaced by 'extracts', a list in priority "
+            "order, e.g. extracts = [\"europe/france/basse-normandie\"]")
+    extracts = osm.get("extracts")
+    if not isinstance(extracts, list) or not extracts:
+        raise SystemExit(f"{where} [osm]: 'extracts' must be a non-empty list of "
+                         "Geofabrik paths in priority order")
+    for extract in extracts:
+        if not isinstance(extract, str) or not extract:
+            raise SystemExit(f"{where} [osm]: extract {extract!r} is not a "
+                             "Geofabrik path string")
+    if len(set(extracts)) != len(extracts):
+        raise SystemExit(f"{where} [osm]: duplicate path in 'extracts'")
+    return list(extracts)
+
+
+def pbf_paths(value) -> list[Path]:
+    """Normalise one PBF path or an ordered list of PBF paths."""
+    if isinstance(value, (str, Path)):
+        return [Path(value)]
+    return [Path(item) for item in value]
+
+
 def parse_bounds(values, where: str) -> tuple[float, float, float, float]:
     """Validate ``[west, south, east, north]`` local metres on the 8 km grid."""
     if not isinstance(values, list) or len(values) != 4:
@@ -106,6 +134,7 @@ def load_theatre(theatre_id: str) -> Theatre:
     if not config_path.exists():
         raise SystemExit(f"{config_path} missing: theatre has no structures config")
     config = tomllib.loads(config_path.read_text())
+    osm_extracts(config.get("osm"), str(config_path))
     region = config.get("region")
     if not isinstance(region, dict):
         raise SystemExit(f"{config_path}: missing [region] table "
