@@ -52,7 +52,10 @@ required branch/commit workflow for AI sessions. Humans should follow the same s
 - Keep changes scoped; one logical change per PR.
 - Add or update tests. Physics changes need a validation number, not just "feels right".
 - Run `dotnet test` and `dotnet build game/IronSkies.Game.csproj` before opening.
-- Describe *what* and *why*, and attach a screenshot for visual changes.
+- Describe *what* and *why*, and attach a screenshot for visual changes. Aircraft
+  visual changes must show a gallery capture taken **after**
+  `godot --headless --path game --import` — a plain run loads cached GLBs
+  (`docs/adr/0009-aircraft-visual-review-loop.md`).
 - Do not commit build output, `.godot/`, generated theatres or `world/`.
 - Sign off that you have the right to contribute the code (MIT) and assets (CC BY 4.0).
 

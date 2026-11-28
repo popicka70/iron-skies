@@ -22,6 +22,10 @@ tree, so every item can be re-checked without leaving the repo.
   (36 images, regenerated 2026-11-28).
 - References: `reference-photos/<aircraft>/` with `manifest.json` provenance; the
   photo-level notes live in `docs/art/aircraft-references.md`.
+- The loop is codified: [`../adr/0009-aircraft-visual-review-loop.md`](../adr/0009-aircraft-visual-review-loop.md)
+  and the project skills `.opencode/skills/aircraft-visual-review/` (capture + compare)
+  and `.opencode/skills/aircraft-geometry-pass/` (build + validate + reimport). Load
+  them before starting a fix; they contain the exact commands and recurring defects.
 - **Pipeline finding:** Godot caches imported GLBs under `game/.godot/imported/`. A plain
   `godot --path game` run does not reimport rebuilt sources, so until 2026-11-28 the game
   showed the *pre-hero-pass* P-51D (framed canopy, 0.42 m vertical gun barrels, boxed
@@ -139,6 +143,8 @@ wrong shape; **P2** = detail/dress-level.
 
 ## Plan
 
+0. [x] Tooling and method: gallery, batch capture with mandatory reimport, reference
+       register, difference rubric and the two project skills. *(done 2026-11-28)*
 1. [ ] Shared: rebuild the fin/rudder as one continuous airfoil (fin loft ending on the
        hinge line, rudder sharing it and thickening smoothly) in all four builders.
 2. [ ] Bf 109 + Ju 88: rounded wingtips and tailplane tips; P-51D: squared tips.

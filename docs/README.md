@@ -12,6 +12,9 @@ current.
 | [`specs/README.md`](specs/README.md) | Living-spec convention, template and index. |
 | [`specs/0001-continental-terrain.md`](specs/0001-continental-terrain.md) | **Done:** full continental height/imagery, floating origin, streamed OSM, packaging, telemetry. |
 | [`specs/0002-aircraft-art-pass.md`](specs/0002-aircraft-art-pass.md) | **Completed art workstream:** silhouettes, PBR detail, cockpits, damage, LODs, fleet expansion. |
+| [`specs/0003-hero-aircraft-pass.md`](specs/0003-hero-aircraft-pass.md) | **Done:** per-aircraft hero geometry/detail pass against reference photos. |
+| [`specs/0004-aircraft-gallery.md`](specs/0004-aircraft-gallery.md) | **Done:** in-game aircraft gallery, orbit/zoom, preset views, batch snapshots, chase-camera fixes. |
+| [`specs/0005-aircraft-visual-differences.md`](specs/0005-aircraft-visual-differences.md) | **Active:** evidence-based aircraft difference list and the ordered next geometry pass. |
 | [`ROADMAP.md`](ROADMAP.md) | Milestone backlog (M0–M5). Use for “what comes later.” |
 
 ## How the system works
@@ -22,10 +25,10 @@ current.
 | [`architecture/terrain-and-maps.md`](architecture/terrain-and-maps.md) | Height layers, ortho insets, streaming, map generation. |
 | [`architecture/ortho-sources.md`](architecture/ortho-sources.md) | Ortho source measurements, batch runner and continental coverage plan. |
 | [`architecture/flight-model.md`](architecture/flight-model.md) | 6-DOF model, determinism, validation. |
-| [`architecture/rendering.md`](architecture/rendering.md) | Rendering, LOD, lighting, post. |
+| [`architecture/rendering.md`](architecture/rendering.md) | Rendering, LOD, lighting, post, in-engine visual review. |
 | [`architecture/networking.md`](architecture/networking.md) | Authoritative server, prediction, snapshots. |
 | [`architecture/combat.md`](architecture/combat.md) | Weapons, damage, hit zones. |
-| [`adr/`](adr/) | Irreversible decisions with alternatives and consequences. |
+| [`adr/`](adr/) | Irreversible decisions with alternatives and consequences; see [`adr/0009-aircraft-visual-review-loop.md`](adr/0009-aircraft-visual-review-loop.md) for the art review loop. |
 
 ## Operating and contributing
 
@@ -38,7 +41,14 @@ current.
 | [`replay.md`](replay.md) | Replay format and determinism. |
 | [`damage.md`](damage.md) | Damage model details. |
 | [`assets-and-licensing.md`](assets-and-licensing.md) | Asset/data licences and attribution. |
-| [`art/aircraft-references.md`](art/aircraft-references.md) | Aircraft reference provenance. |
+| [`art/aircraft-references.md`](art/aircraft-references.md) | Aircraft reference provenance and the in-engine snapshot review. |
+
+## Agent skills (repeatable workflows)
+
+| Skill | Role |
+| --- | --- |
+| `.opencode/skills/aircraft-visual-review/SKILL.md` | Capture and compare snapshots against the reference photos; severity rubric and evidence rules. |
+| `.opencode/skills/aircraft-geometry-pass/SKILL.md` | Edit the Blender builders, validate/bake/LOD, reimport and verify a fix from spec 0005. |
 
 ## Archives and implementation logs
 
