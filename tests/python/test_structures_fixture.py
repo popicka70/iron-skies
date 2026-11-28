@@ -36,6 +36,8 @@ import make_mini_osm as mini  # noqa: E402
 import structures_common as sc  # noqa: E402
 
 MINI_OSM = ROOT / "tests" / "data" / "structures" / "mini.osm"
+MINI_A = ROOT / "tests" / "data" / "structures" / "mini_a.osm"
+MINI_B = ROOT / "tests" / "data" / "structures" / "mini_b.osm"
 NORMANDY_CONFIG = ROOT / "theatres" / "normandy-1944" / "structures.toml"
 
 # Shared UTM 30N origin (playbook §3.1) and the fixture region bounds on the
@@ -158,7 +160,8 @@ def fixture_theatre(lock_dir: Path) -> sc.Theatre:
     )
 
 
-def run_build(theatre: sc.Theatre, out_dir: Path) -> tuple[Path, str]:
+def run_build(theatre: sc.Theatre, out_dir: Path,
+              osm_file=MINI_OSM) -> tuple[Path, str]:
     """Run the real builder on the fixture; return its manifest path and log.
 
     The golden numbers are asserted below; the captured progress log is kept on
@@ -166,7 +169,7 @@ def run_build(theatre: sc.Theatre, out_dir: Path) -> tuple[Path, str]:
     """
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        bs.build(theatre, None, osm_file=MINI_OSM, ghsl_files=[],
+        bs.build(theatre, None, osm_file=osm_file, ghsl_files=[],
                  sample_height=lambda east, north: GROUND, out_dir=out_dir,
                  registry=["fixture"])
     return out_dir / "manifest.json", buffer.getvalue()
@@ -318,6 +321,19 @@ class FixtureBuildTests(unittest.TestCase):
             other_manifest, _log = run_build(self.theatre, other)
             self.assertEqual(cs.digest(self.manifest_path)[0],
                              cs.digest(other_manifest)[0])
+
+    def test_multi_extract_dedupe_matches_single_extract(self):
+        # mini_a is a prefix and mini_b a suffix of the fixture's buildings; both
+        # carry every road/rail way, the multipolygon and the village node. Read
+        # in either order the builder must keep the first occurrence of each
+        # object and produce the single-extract bundle byte for byte.
+        want = cs.digest(self.manifest_path)[0]
+        for order in ([MINI_A, MINI_B], [MINI_B, MINI_A]):
+            with self.subTest(order=[path.name for path in order]), \
+                    tempfile.TemporaryDirectory(prefix="iron-skies-fixture-") as name:
+                out = Path(name) / "bundle"
+                manifest_path, _log = run_build(self.theatre, out, osm_file=order)
+                self.assertEqual(cs.digest(manifest_path)[0], want)
 
 
 if __name__ == "__main__":

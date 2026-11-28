@@ -34,7 +34,7 @@ from structures_common import (  # noqa: E402
     ARCHETYPE_ID, ARCHETYPES, BRIDGES, FLAG_DESTRUCTIBLE, LINE_KINDS, FLAG_EXTRUDED, FLAG_LANDMARK,
     FLAG_MULTIPART, FORMAT_VERSION, ROOF_ID, ROOFS, TERRAIN_ROOT, Mesh, Record,
     RegionBounds, Theatre, encode_cell, load_era, load_registry, load_theatre,
-    owner_of,
+    owner_of, pbf_paths,
 )
 
 GENERATOR = "tools/mapgen/build_structures.py 1"
@@ -445,8 +445,15 @@ def project(theatre: Theatre, lons: np.ndarray, lats: np.ndarray) -> tuple[np.nd
     return (np.asarray(xs) - theatre.origin_e, np.asarray(ys) - theatre.origin_n)
 
 
-def read_osm(theatre: Theatre, pbf: Path):
-    """Collect buildings, places and relevant landuse polygons inside the bounds."""
+def read_osm(theatre: Theatre, pbfs: Path | list[Path]):
+    """Collect buildings, places and relevant landuse polygons inside the bounds.
+
+    ``pbfs`` is one extract or an ordered list (priority order). Objects present
+    in several overlapping Geofabrik extracts are kept once, from the first
+    extract that contains them: buildings by footprint id (area id × 8 + outer
+    ring), landuse by area id, places by node id. Otherwise each file is read in
+    its own iteration order, so a single extract reproduces the old output.
+    """
     import osmium
 
     west, south, east, north = theatre.wgs84_bounds()
@@ -457,37 +464,50 @@ def read_osm(theatre: Theatre, pbf: Path):
     buildings = []      # (area id, tags, [outer lon/lat], [[inner lon/lat]...])
     landuse = []        # (kind, outer, inners)
     places = []         # (kind, lon, lat, name)
-    processor = (osmium.FileProcessor(str(pbf))
-                 .with_locations()
-                 .with_areas(osmium.filter.KeyFilter("building", "landuse"))
-                 .with_filter(osmium.filter.KeyFilter(
-                     "building", "landuse", "place")))
-    for obj in processor:
-        if obj.is_node():
-            kind = obj.tags.get("place")
-            if kind in ("city", "town", "village", "hamlet") and inside(
-                    obj.location.lon, obj.location.lat):
-                places.append((kind, obj.location.lon, obj.location.lat,
-                               obj.tags.get("name", "")))
-            continue
-        if not obj.is_area():
-            continue
-        tags = dict(obj.tags)
-        is_building = "building" in tags and tags["building"] != "no"
-        kind = tags.get("landuse")
-        if not is_building and kind not in ("retail", "commercial", "farmyard"):
-            continue
-        for ring_index, outer in enumerate(obj.outer_rings()):
-            first = outer[0]
-            if not inside(first.lon, first.lat) or ring_index >= MAX_OUTER_RINGS:
-                break
-            ring = [(n.lon, n.lat) for n in outer]
-            inners = [[(n.lon, n.lat) for n in inner] for inner in obj.inner_rings(outer)]
-            if is_building:
-                # Footprint id = area id × 8 + outer ring: unique per polygon.
-                buildings.append(((obj.id << 3) | ring_index, tags, ring, inners))
-            else:
-                landuse.append((kind, ring, inners))
+    seen_buildings, seen_landuse, seen_places = set(), set(), set()
+    for pbf in pbf_paths(pbfs):
+        processor = (osmium.FileProcessor(str(pbf))
+                     .with_locations()
+                     .with_areas(osmium.filter.KeyFilter("building", "landuse"))
+                     .with_filter(osmium.filter.KeyFilter(
+                         "building", "landuse", "place")))
+        for obj in processor:
+            if obj.is_node():
+                if obj.id in seen_places:
+                    continue
+                kind = obj.tags.get("place")
+                if kind in ("city", "town", "village", "hamlet") and inside(
+                        obj.location.lon, obj.location.lat):
+                    seen_places.add(obj.id)
+                    places.append((kind, obj.location.lon, obj.location.lat,
+                                   obj.tags.get("name", "")))
+                continue
+            if not obj.is_area():
+                continue
+            tags = dict(obj.tags)
+            is_building = "building" in tags and tags["building"] != "no"
+            kind = tags.get("landuse")
+            if not is_building and kind not in ("retail", "commercial", "farmyard"):
+                continue
+            if not is_building:
+                if obj.id in seen_landuse:
+                    continue
+                seen_landuse.add(obj.id)
+            for ring_index, outer in enumerate(obj.outer_rings()):
+                first = outer[0]
+                if not inside(first.lon, first.lat) or ring_index >= MAX_OUTER_RINGS:
+                    break
+                ring = [(n.lon, n.lat) for n in outer]
+                inners = [[(n.lon, n.lat) for n in inner] for inner in obj.inner_rings(outer)]
+                if is_building:
+                    # Footprint id = area id × 8 + outer ring: unique per polygon.
+                    footprint_id = (obj.id << 3) | ring_index
+                    if footprint_id in seen_buildings:
+                        continue
+                    seen_buildings.add(footprint_id)
+                    buildings.append((footprint_id, tags, ring, inners))
+                else:
+                    landuse.append((kind, ring, inners))
     return buildings, landuse, places
 
 
@@ -814,26 +834,27 @@ def region_entries(theatre: Theatre, registry: list[str]) -> list[RegionBounds]:
             for region_id in registry]
 
 
-def build(theatre: Theatre, args, *, osm_file: Path | None = None,
+def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
           ghsl_files: list[Path] | None = None, sample_height=None,
           out_dir: Path | None = None, registry: list[str] | None = None) -> dict:
     """Build one theatre bundle.
 
-    The keyword arguments exist so ``test_structures_fixture.py`` can run this
-    real pipeline offline on a tiny hand-made OSM file; they default to today's
-    pinned inputs and outputs (lock file, GHSL tiles, theatre heightmap, bundle
-    directory, ``theatres/structures-regions.toml``). ``ghsl_files=[]`` yields
-    zeros for every footprint (``ghsl_fraction`` starts from zeros). ``registry``
-    is the ownership order; the builder writes only cells and blocks this
-    theatre owns.
+    ``osm_file`` is one PBF path or an ordered list of them (several Geofabrik
+    extracts, first occurrence wins). The other keyword arguments exist so
+    ``test_structures_fixture.py`` can run this real pipeline offline on a tiny
+    hand-made OSM file; they default to today's pinned inputs and outputs (lock
+    file, GHSL tiles, theatre heightmap, bundle directory,
+    ``theatres/structures-regions.toml``). ``ghsl_files=[]`` yields zeros for
+    every footprint (``ghsl_fraction`` starts from zeros). ``registry`` is the
+    ownership order; the builder writes only cells and blocks this theatre owns.
     """
-    from fetch_structure_sources import ghsl_paths, osm_path
+    from fetch_structure_sources import ghsl_paths, osm_paths
 
     if registry is None:
         registry = load_registry()
     regions = region_entries(theatre, registry)
     if osm_file is None:
-        osm_file = osm_path(theatre)
+        osm_file = osm_paths(theatre)
     if ghsl_files is None:
         ghsl_files = ghsl_paths(theatre)
     if sample_height is None:

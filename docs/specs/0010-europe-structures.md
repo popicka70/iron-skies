@@ -127,8 +127,17 @@ P2 [x] **Region configs** (see Conventions). Extend `theatres/<id>/structures.to
    interior slightly once (kept 192,445 → 192,289 and `ghsl` drops 12,668 → 12,824 of
    275,767 footprints; an offline unit test samples the same points through ±8 km and
    ±16 km regions and gets identical values).
-P3 [ ] **Multi-PBF fetch.** `fetch_structure_sources.py --theatre <id>` downloads several
-   extracts, pins each, and reports total size; GHSL tiles from region bounds.
+P3 [ ] **Multi-PBF fetch.** `[osm]` names `extracts`, a **list of Geofabrik paths in
+   priority order** (replacing the old single `region`); `theatres/<id>/structures.lock.json`
+   pins every extract as a list of `{region, file, sha256, bytes}` in that order.
+   `fetch_structure_sources.py --theatre <id>` downloads/verifies every extract
+   (`--repin` resolves each dated snapshot), prints one line per extract plus the
+   total MiB, and `osm_paths(theatre)` returns the cached PBFs in order. GHSL tiles
+   come from the region bounds. Builders read the PBFs in order and keep the **first
+   occurrence** of each object — buildings by footprint id (area id × 8 + ring),
+   landuse by area id, places by node id, ways by way id — because Geofabrik
+   extracts overlap at borders; per-file iteration order is otherwise unchanged, so
+   one extract reproduces the previous bundle byte for byte.
 P4 [ ] **Tiled, resumable, parallel build.** Split the region into 64 km build tiles
    (+2 km read margin). One pass per PBF with `osmium extract --config` (osmium-tool;
    pyosmium fallback) writes per-tile extracts to `~/.cache/iron-skies/tiles/`; workers
