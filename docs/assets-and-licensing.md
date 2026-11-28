@@ -28,6 +28,7 @@ it ships.
 | SRTM 1″ | public domain (NASA/USGS) | none required | optional |
 | USGS 3DEP | public domain | none required | optional (US theatres) |
 | NAIP | public domain | none required | optional (US theatres) |
+| GHSL GHS-BUILT-S R2023A (JRC), 1975 epoch, 100 m | CC BY 4.0 | "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask" | no (build-time mask only; structure bundles carry the attribution) |
 | OpenStreetMap | ODbL 1.0 | "© OpenStreetMap contributors" | yes (derived DB is ODbL) |
 
 **ODbL note:** a map bundle built from OSM is a Derivative Database. It must be

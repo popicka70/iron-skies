@@ -1,6 +1,6 @@
 # 0009 — World structures: Normandy slice
 
-**Status:** proposed
+**Status:** active
 **Updated:** 2026-11-28
 **Area:** terrain, rendering, tools, art
 
@@ -46,22 +46,40 @@ The pipeline and runtime must be region-agnostic so the next area is a data run.
 
 Phase A — concept and data
 1. [x] Concept doc, ADR-0011 (proposed) and this spec — one commit.
-2. [ ] Era rules and licences: `tools/mapgen/era/normandy.toml`; confirm GHSL licence,
-   add it to `docs/assets-and-licensing.md`; decide 1944 "pre-battle" state (Caen
-   intact). ADR-0011 → Accepted once reviewed.
-3. [ ] `tools/mapgen/fetch_osm_pbf.py`: download + SHA-256 pin of the Geofabrik
-   Normandy PBF; `osmium extract` to the theatre bounds (+2 km margin).
+2. [x] Era rules and licences: `tools/mapgen/era/normandy.toml`; GHSL R2023A confirmed
+   CC BY 4.0 and recorded in `docs/assets-and-licensing.md`; state is June 1944
+   pre-battle (Caen intact). ADR-0011 accepted. Ground elevation is sampled at runtime
+   from the composite terrain rather than baked (see architecture doc).
+3. [x] `tools/mapgen/fetch_structure_sources.py`: downloads the Geofabrik
+   `basse-normandie` snapshot (138 MiB) and the GHSL 1975 tiles R4_C18/R4_C19 into
+   `~/.cache/iron-skies/`, pinned by file name + SHA-256 in
+   `theatres/normandy-1944/structures.lock.json`; inputs in `structures.toml`. No
+   separate extract: the builder bbox-filters the regional PBF (pyosmium).
 
 Phase B — offline pipeline
-4. [ ] `tools/mapgen/build_structures.py` (stage 1): read PBF, apply era rules, classify
+4. [x] `tools/mapgen/build_structures.py` (stage 1): read PBF, apply era rules, classify
    archetypes, fit oriented boxes / decompose complex footprints, assign roof and
-   palette, bake base elevation, write `structures/cells/*.bin` + `manifest.json`.
-   Print per-class counts, kept/dropped ratios and bytes; record them here.
-5. [ ] `tools/check_structures.py`: schema/version, per-cell instance and byte caps,
-   height-source hash, ID uniqueness, landmark references. Unit tests for OBB fit,
-   decomposition and era rules (`tests/` Python or a `dotnet test` fixture reader).
-6. [ ] L2 blocks: union/buffer footprints per urban block, merge into prisms with
-   area-weighted height, write `structures/blocks/*.bin`.
+   palette, write `structures/cells/*.bin` + `manifest.json`.
+   Result (2026-11-28, 147 s): 254,532 footprints in the 44 km square → **177,418 kept
+   (70 %)**; dropped 61,810 tiny (<25 m²), 11,543 outside the GHSL/settlement/farmstead
+   rules, 1,514 in retail/commercial landuse, ~2,100 modern types, 110 by `start_date`,
+   54 above 6 levels. Archetypes: 77k house, 52k farmhouse, 20k shed, 18k townhouse,
+   6.8k barn, 2.9k apartment, 359 industrial, 302 churches (+302 towers), 77 château,
+   41 manor, 32 fort (Atlantic Wall bunkers), 8 castle. Fits: 136,912 single box,
+   30,797 two boxes, 6,091 three boxes, 3,618 extruded. Output **376 cells, 217,081
+   records + 3,618 meshes, 5.2 MiB**; busiest cell central Caen (0,−3): 5,087 records,
+   137 KiB; median 335 records/cell.
+5. [x] `tools/check_structures.py`: schema/version, per-cell record/mesh/byte caps,
+   cell bounds, enum ranges, size/height plausibility, ID uniqueness, mesh indices.
+   20 unit tests in `tests/python/test_structures.py` (OBB fit, decomposition,
+   triangulation, era rules, classification, heights, codec), run by the new CI job
+   `tools`. The checker caught duplicate IDs from multi-outer-ring buildings; IDs are
+   now area id × 64 + ring × 8 + part. Normandy: 0 issues.
+6. [x] L2 blocks: footprints buffered 4 m, unioned per 8 km block cell, shrunk 3 m,
+   simplified 6 m, pieces ≥300 m² triangulated as prisms at the area-weighted member
+   eave; church towers carried as records. Normandy: 30 block cells, 27,901 prisms,
+   1.8 MiB, ≈509k triangles for the whole square (only the 5–20 km ring is drawn).
+   Checker covers blocks.
 
 Phase C — runtime
 7. [ ] Archetype kit: `tools/blender/build_structure_kit.py` → `game/assets/structures/kit.glb`
@@ -99,9 +117,10 @@ Phase D — gameplay and verification
 ## Acceptance and verification
 
 ```bash
-python3 tools/mapgen/fetch_osm_pbf.py --theatre normandy-1944
+python3 tools/mapgen/fetch_structure_sources.py --theatre normandy-1944
 python3 tools/mapgen/build_structures.py --theatre normandy-1944
 python3 tools/check_structures.py game/assets/terrain/normandy-1944/structures/manifest.json  # 0 issues
+python3 -m unittest discover -s tests/python
 python3 tools/check_licenses.py
 dotnet test                                   # incl. obstacle-query tests
 dotnet build game/IronSkies.Game.csproj
@@ -132,18 +151,24 @@ visible at 400 km/h.
 - **Godot fade cost:** engine visibility-range fade may force transparency; the shader
   dither fade (step 8) is the planned path — measure both.
 - **Whole-cell LOD switching** can pop on large cells; 2 km cells + dither + margins.
-- **Base elevation drift** if height tiles are rebuilt: manifest hash + runtime re-sample.
+- **Runtime height sampling cost:** 4 `HeightAt` calls per instance on the main thread, inside the commit budget; measure in step 9.
 - **Real landmarks are approximated** by kit pieces; no likeness claims beyond plausible
   silhouettes.
 
 ## Remaining work
 
-1. Review this spec and ADR-0011; on approval start step 2 on
-   `feature/0009-era-rules`.
-2. Next regions after Normandy: Rhine/Ruhr (dams: Möhne, Eder), Paris, south England.
-3. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
+1. Step 7: archetype kit (Blender) and Normandy palette.
+2. Era tuning from in-game review: GHSL keeps 1960s–70s Caen suburbs (Hérouville);
+   settlement radii keep modern houses at village edges.
+3. Next regions after Normandy: Rhine/Ruhr (dams: Möhne, Eder), Paris, south England.
+4. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
    with sparse OSM.
 
 ## Changelog
 
-- 2026-11-28 — (this commit) — concept, ADR-0011 (proposed) and Normandy slice plan.
+- 2026-11-28 — `7f1377f` — concept, ADR-0011 (proposed) and Normandy slice plan.
+- 2026-11-28 — `c0fb16b` — step 2: Normandy era rules, GHSL licence recorded, ADR-0011 accepted.
+- 2026-11-28 — `66be724` — step 3: pinned Geofabrik + GHSL source fetcher.
+- 2026-11-28 — `b03bc82` — step 4: structures builder, format v1 codec, Normandy counts.
+- 2026-11-28 — `5a69497` — step 5: bundle checker, 20 Python unit tests, CI job; unique multi-ring IDs.
+- 2026-11-28 — (this commit) — step 6: L2 merged block prisms per 8 km block cell.

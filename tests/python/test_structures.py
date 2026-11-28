@@ -1,0 +1,183 @@
+"""Unit tests for the world-structures pipeline (spec 0009).
+
+Run: python3 -m unittest discover -s tests/python
+Needs numpy and shapely; no network, PBF or GHSL data.
+"""
+
+from __future__ import annotations
+
+import math
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "mapgen"))
+
+from shapely.geometry import Polygon  # noqa: E402
+
+import build_structures as bs  # noqa: E402
+import structures_common as sc  # noqa: E402
+
+ERA = sc.load_era("normandy")
+
+
+def rect(cx, cy, length, width, yaw=0.0):
+    return bs.box_polygon(bs.Box(cx, cy, length, width, yaw))
+
+
+def footprint(polygon, tags=None, **kwargs):
+    fp = bs.Footprint(id=1234, tags=tags or {"building": "yes"}, polygon=polygon)
+    for key, value in kwargs.items():
+        setattr(fp, key, value)
+    return fp
+
+
+class OrientedBoxTests(unittest.TestCase):
+    def test_rotated_rectangle_recovers_size_and_yaw(self):
+        box = bs.oriented_box(rect(10.0, -5.0, 20.0, 8.0, math.radians(30)))
+        self.assertAlmostEqual(box.length, 20.0, places=3)
+        self.assertAlmostEqual(box.width, 8.0, places=3)
+        self.assertAlmostEqual(box.yaw, math.radians(30), places=3)
+        self.assertAlmostEqual(box.cx, 10.0, places=3)
+        self.assertAlmostEqual(box.cy, -5.0, places=3)
+
+    def test_yaw_is_folded_into_half_turn(self):
+        box = bs.oriented_box(rect(0, 0, 12, 6, math.radians(200)))
+        self.assertGreaterEqual(box.yaw, 0.0)
+        self.assertLess(box.yaw, math.pi)
+        self.assertAlmostEqual(box.yaw, math.radians(20), places=3)
+
+
+class DecomposeTests(unittest.TestCase):
+    def test_rectangle_is_one_box(self):
+        boxes, score = bs.decompose(rect(0, 0, 15, 9))
+        self.assertEqual(len(boxes), 1)
+        self.assertGreater(score, 0.99)
+
+    def test_l_shape_needs_two_boxes(self):
+        l_shape = Polygon([(0, 0), (30, 0), (30, 8), (8, 8), (8, 30), (0, 30)])
+        one = bs.fill_ratio(l_shape, [bs.oriented_box(l_shape)])
+        boxes, score = bs.decompose(l_shape)
+        self.assertLess(one, bs.OBB_MIN_FILL)
+        self.assertGreaterEqual(len(boxes), 2)
+        self.assertLessEqual(len(boxes), bs.MAX_PARTS)
+        self.assertGreaterEqual(score, bs.OBB_MIN_FILL)
+
+    def test_triangulation_covers_courtyard_block(self):
+        block = Polygon([(0, 0), (40, 0), (40, 40), (0, 40)],
+                        [[(12, 12), (28, 12), (28, 28), (12, 28)]])
+        rings, triangles = bs.triangulate(block)
+        self.assertEqual(len(rings), 2)
+        area = 0.0
+        flat = [p for ring in rings for p in ring]
+        for i, j, k in triangles:
+            (x0, y0), (x1, y1), (x2, y2) = flat[i], flat[j], flat[k]
+            area += abs((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)) / 2
+        self.assertAlmostEqual(area, block.area, delta=0.5)
+
+
+class EraRuleTests(unittest.TestCase):
+    def test_tiny_is_dropped_even_if_historic(self):
+        self.assertEqual(bs.drop_reason(footprint(rect(0, 0, 4, 4),
+                                                  {"building": "yes"}), ERA), "tiny")
+
+    def test_church_outside_mask_is_kept(self):
+        fp = footprint(rect(0, 0, 30, 12), {"building": "church"}, ghsl=0.0)
+        self.assertIsNone(bs.drop_reason(fp, ERA))
+
+    def test_post_war_start_date_is_dropped(self):
+        fp = footprint(rect(0, 0, 12, 8), {"building": "house", "start_date": "1962"},
+                       ghsl=1.0)
+        self.assertEqual(bs.drop_reason(fp, ERA), "start_date")
+
+    def test_supermarket_is_dropped(self):
+        fp = footprint(rect(0, 0, 60, 40), {"building": "supermarket"}, ghsl=1.0)
+        self.assertEqual(bs.drop_reason(fp, ERA), "modern:supermarket")
+
+    def test_tower_block_is_dropped(self):
+        fp = footprint(rect(0, 0, 40, 14), {"building": "yes", "building:levels": "11"},
+                       ghsl=1.0)
+        self.assertEqual(bs.drop_reason(fp, ERA), "levels")
+
+    def test_isolated_rural_house_outside_mask_is_dropped(self):
+        fp = footprint(rect(0, 0, 12, 9), {"building": "house"}, ghsl=0.0, neighbours=0)
+        self.assertEqual(bs.drop_reason(fp, ERA), "ghsl")
+
+    def test_farmstead_cluster_outside_mask_is_kept(self):
+        fp = footprint(rect(0, 0, 12, 9), {"building": "yes"}, ghsl=0.0, neighbours=3)
+        self.assertIsNone(bs.drop_reason(fp, ERA))
+
+    def test_village_house_outside_mask_is_kept(self):
+        fp = footprint(rect(0, 0, 12, 9), {"building": "house"}, ghsl=0.0,
+                       settlement="village")
+        self.assertIsNone(bs.drop_reason(fp, ERA))
+
+
+class ClassifyTests(unittest.TestCase):
+    def test_landmarks_and_types(self):
+        cases = [
+            ({"building": "yes", "historic": "castle", "castle_type": "defensive"}, "castle"),
+            ({"building": "yes", "historic": "castle", "castle_type": "stately"}, "chateau"),
+            ({"building": "cathedral"}, "cathedral"),
+            ({"building": "yes", "amenity": "place_of_worship"}, "church"),
+            ({"building": "barn"}, "barn"),
+            ({"building": "yes", "man_made": "lighthouse"}, "lighthouse"),
+            ({"building": "hangar"}, "hangar"),
+        ]
+        for tags, expected in cases:
+            with self.subTest(tags=tags):
+                self.assertEqual(bs.classify(footprint(rect(0, 0, 30, 15), tags)), expected)
+
+    def test_settlement_drives_house_type(self):
+        town = footprint(rect(0, 0, 14, 9), {"building": "yes"}, settlement="city")
+        rural = footprint(rect(0, 0, 14, 9), {"building": "yes"}, settlement="rural")
+        self.assertEqual(bs.classify(town), "townhouse")
+        self.assertEqual(bs.classify(rural), "farmhouse")
+
+    def test_height_from_levels_and_tag(self):
+        box = bs.Box(0, 0, 14, 9, 0)
+        levels = footprint(rect(0, 0, 14, 9), {"building": "yes", "building:levels": "3"})
+        eave, _, _ = bs.heights_and_roof(levels, "townhouse", box)
+        self.assertAlmostEqual(eave, 9.6)
+        tagged = footprint(rect(0, 0, 14, 9),
+                           {"building": "yes", "height": "12 m", "roof:shape": "flat"})
+        eave, roof, pitch = bs.heights_and_roof(tagged, "townhouse", box)
+        self.assertEqual((eave, roof, pitch), (12.0, "flat", 0))
+
+    def test_church_tower_sits_at_west_end(self):
+        nave = bs.Box(100.0, 50.0, 40.0, 12.0, 0.0)   # long axis east-west
+        tower = bs.tower_box(nave, "church", 1)
+        self.assertLess(tower.cx, nave.cx)
+        self.assertAlmostEqual(tower.length, tower.width)
+
+
+class CodecTests(unittest.TestCase):
+    def test_round_trip(self):
+        records = [sc.Record(42 << 3, 123.25, 1999.5, 31.0, 1.0, 18.3, 9.1, 7.5,
+                             sc.ROOF_ID["mansard"], 48, sc.ARCHETYPE_ID["townhouse"], 5,
+                             sc.FLAG_DESTRUCTIBLE)]
+        meshes = [sc.Mesh(77 << 3, sc.ARCHETYPE_ID["apartment"], 2, sc.FLAG_EXTRUDED,
+                          sc.ROOF_ID["flat"], 12.0, 20.0,
+                          [[(0, 0), (10, 0), (10, 10), (0, 10)]], [(0, 1, 2), (0, 2, 3)])]
+        x, y, out, out_meshes = sc.decode_cell(sc.encode_cell(-3, 7, records, meshes))
+        self.assertEqual((x, y), (-3, 7))
+        r = out[0]
+        self.assertEqual(r.id, 42 << 3)
+        self.assertAlmostEqual(r.east, 123.25)
+        self.assertAlmostEqual(r.yaw, 1.0, places=4)
+        self.assertAlmostEqual(r.length, 18.3, places=5)
+        self.assertEqual((r.eave, r.pitch, r.variant), (7.5, 48, 5))
+        self.assertEqual(out_meshes[0].triangles, [(0, 1, 2), (0, 2, 3)])
+        self.assertEqual(out_meshes[0].rings[0][2], (10.0, 10.0))
+
+    def test_record_is_32_bytes(self):
+        self.assertEqual(sc.RECORD.size, 32)
+
+    def test_ids_are_deterministic(self):
+        self.assertEqual(bs.unit(99, 1), bs.unit(99, 1))
+        self.assertNotEqual(bs.unit(99, 1), bs.unit(100, 1))
+
+
+if __name__ == "__main__":
+    unittest.main()

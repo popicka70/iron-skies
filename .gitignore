@@ -112,3 +112,6 @@ game/assets/terrain/europe-30m-tiles-1944/
 
 # Downloaded reference photos (reference-only, never committed)
 reference-photos/
+
+# Generated world-structures bundles (ODbL derivative, built locally, spec 0009)
+game/assets/terrain/*/structures/

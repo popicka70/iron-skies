@@ -1,0 +1,909 @@
+"""Build the world-structures bundle for one theatre (spec 0009, ADR-0011).
+
+Reads the pinned regional OSM PBF and GHSL 1975 tiles (see
+``fetch_structure_sources.py``), applies the era rules, classifies every kept
+footprint into an archetype, fits oriented boxes (≤3 per footprint) or keeps a
+pre-triangulated extrusion for poor fits, and writes:
+
+    game/assets/terrain/<id>/structures/manifest.json
+    game/assets/terrain/<id>/structures/cells/c_<x>_<y>.bin
+
+Usage:
+    python3 tools/mapgen/build_structures.py --theatre normandy-1944
+
+Data: © OpenStreetMap contributors (ODbL 1.0); GHSL © European Union, CC BY 4.0.
+The output is an ODbL Derivative Database: keep it local, never commit it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import sys
+import time
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from structures_common import (  # noqa: E402
+    ARCHETYPE_ID, ARCHETYPES, FLAG_DESTRUCTIBLE, FLAG_EXTRUDED, FLAG_LANDMARK,
+    FLAG_MULTIPART, FORMAT_VERSION, ROOF_ID, ROOFS, TERRAIN_ROOT, Mesh, Record,
+    Theatre, encode_cell, load_era, load_theatre,
+)
+
+GENERATOR = "tools/mapgen/build_structures.py 1"
+OBB_MIN_FILL = 0.80          # footprint area / box area accepted as a box
+MAX_PARTS = 3
+MAX_OUTER_RINGS = 8          # outer rings kept per multipolygon building
+SETTLEMENT_RANK = {"city": 4, "town": 3, "village": 2, "hamlet": 1, "rural": 0}
+
+
+# --------------------------------------------------------------------------
+# Deterministic helpers
+# --------------------------------------------------------------------------
+
+def mix64(value: int) -> int:
+    """SplitMix64 finaliser: stable per-ID pseudo-randomness across runs."""
+    value = (value + 0x9E3779B97F4A7C15) & 0xFFFFFFFFFFFFFFFF
+    value = ((value ^ (value >> 30)) * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
+    value = ((value ^ (value >> 27)) * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF
+    return value ^ (value >> 31)
+
+
+def unit(seed: int, salt: int) -> float:
+    return (mix64(seed * 31 + salt) >> 11) / float(1 << 53)
+
+
+def parse_year(value: str | None) -> int | None:
+    if not value:
+        return None
+    match = re.search(r"(1[0-9]{3}|20[0-9]{2})", value)
+    return int(match.group(1)) if match else None
+
+
+def parse_metres(value: str | None) -> float | None:
+    if not value:
+        return None
+    match = re.match(r"\s*([0-9]+(?:[.,][0-9]+)?)", value)
+    if not match:
+        return None
+    return float(match.group(1).replace(",", "."))
+
+
+# --------------------------------------------------------------------------
+# Geometry
+# --------------------------------------------------------------------------
+
+@dataclass
+class Box:
+    cx: float
+    cy: float
+    length: float
+    width: float
+    yaw: float      # long axis angle from east, radians in [0, pi)
+
+
+def oriented_box(polygon) -> Box:
+    rect = polygon.minimum_rotated_rectangle
+    coords = list(rect.exterior.coords)[:4]
+    if len(coords) < 4:
+        minx, miny, maxx, maxy = polygon.bounds
+        return Box((minx + maxx) / 2, (miny + maxy) / 2,
+                   max(maxx - minx, 0.5), max(maxy - miny, 0.5), 0.0)
+    (x0, y0), (x1, y1), (x2, y2) = coords[0], coords[1], coords[2]
+    a = math.hypot(x1 - x0, y1 - y0)
+    b = math.hypot(x2 - x1, y2 - y1)
+    if a >= b:
+        length, width, yaw = a, b, math.atan2(y1 - y0, x1 - x0)
+    else:
+        length, width, yaw = b, a, math.atan2(y2 - y1, x2 - x1)
+    centre = rect.centroid
+    return Box(centre.x, centre.y, max(length, 0.5), max(width, 0.5),
+               yaw % math.pi)
+
+
+def box_polygon(box: Box):
+    from shapely.geometry import Polygon
+
+    c, s = math.cos(box.yaw), math.sin(box.yaw)
+    hl, hw = box.length / 2, box.width / 2
+    corners = []
+    for dl, dw in ((-hl, -hw), (hl, -hw), (hl, hw), (-hl, hw)):
+        corners.append((box.cx + dl * c - dw * s, box.cy + dl * s + dw * c))
+    return Polygon(corners)
+
+
+def fill_ratio(polygon, boxes: list[Box]) -> float:
+    """Intersection-over-union of the footprint and the union of its boxes."""
+    from shapely.ops import unary_union
+
+    union = unary_union([box_polygon(b) for b in boxes])
+    inter = polygon.intersection(union).area
+    total = polygon.union(union).area
+    return inter / total if total > 0 else 0.0
+
+
+def split_polygon(polygon, box: Box, t: float):
+    """Cut a footprint across its box long axis at fraction t (0..1)."""
+    from shapely.geometry import Polygon
+
+    c, s = math.cos(box.yaw), math.sin(box.yaw)
+    big = (box.length + box.width) * 2.0
+    offset = (t - 0.5) * box.length
+    px, py = box.cx + offset * c, box.cy + offset * s
+    # Half-plane "behind" the cut as a large rectangle.
+    nx, ny = -s, c
+    behind = Polygon([
+        (px + nx * big, py + ny * big),
+        (px - nx * big, py - ny * big),
+        (px - nx * big - c * big, py - ny * big - s * big),
+        (px + nx * big - c * big, py + ny * big - s * big),
+    ])
+    return polygon.intersection(behind), polygon.difference(behind)
+
+
+def largest_polygon(geometry):
+    if geometry.is_empty:
+        return None
+    if geometry.geom_type == "Polygon":
+        return geometry
+    parts = [g for g in getattr(geometry, "geoms", []) if g.geom_type == "Polygon"]
+    return max(parts, key=lambda g: g.area) if parts else None
+
+
+def decompose(polygon, max_parts: int = MAX_PARTS) -> tuple[list[Box], float]:
+    """Approximate a footprint with ≤max_parts oriented boxes.
+
+    Greedy: start with the minimum rotated rectangle; while the fit is below
+    OBB_MIN_FILL, split the worst-fitting part across its long axis at the cut
+    that maximises the overall IoU.
+    """
+    parts = [polygon]
+    boxes = [oriented_box(polygon)]
+    score = fill_ratio(polygon, boxes)
+    while score < OBB_MIN_FILL and len(boxes) < max_parts:
+        fills = [p.area / max(b.length * b.width, 1e-6) for p, b in zip(parts, boxes)]
+        worst = int(np.argmin(fills))
+        best = None
+        for t in (0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8):
+            a, b = split_polygon(parts[worst], boxes[worst], t)
+            a, b = largest_polygon(a), largest_polygon(b)
+            if a is None or b is None or a.area < 4.0 or b.area < 4.0:
+                continue
+            candidate_parts = parts[:worst] + [a, b] + parts[worst + 1:]
+            candidate_boxes = [oriented_box(p) for p in candidate_parts]
+            candidate = fill_ratio(polygon, candidate_boxes)
+            if best is None or candidate > best[0]:
+                best = (candidate, candidate_parts, candidate_boxes)
+        if best is None or best[0] <= score + 0.01:
+            break
+        score, parts, boxes = best
+    return boxes, score
+
+
+def triangulate(polygon) -> tuple[list[list[tuple[float, float]]], list[tuple[int, int, int]]]:
+    """Rings (outer first, counter-clockwise) and constrained triangles."""
+    import shapely
+    from shapely.geometry.polygon import orient
+
+    polygon = orient(polygon, 1.0)
+    rings = [list(polygon.exterior.coords)[:-1]]
+    rings += [list(r.coords)[:-1] for r in polygon.interiors]
+    index = {}
+    for ring in rings:
+        for point in ring:
+            index.setdefault((round(point[0], 3), round(point[1], 3)), len(index))
+    flat = [p for ring in rings for p in ring]
+    lookup = {}
+    for i, (x, y) in enumerate(flat):
+        lookup.setdefault((round(x, 3), round(y, 3)), i)
+    triangles = []
+    result = shapely.constrained_delaunay_triangles(polygon)
+    for tri in getattr(result, "geoms", []):
+        ids = []
+        for x, y in list(tri.exterior.coords)[:3]:
+            key = (round(x, 3), round(y, 3))
+            if key not in lookup:
+                break
+            ids.append(lookup[key])
+        if len(ids) == 3:
+            triangles.append(tuple(ids))
+    return rings, triangles
+
+
+# --------------------------------------------------------------------------
+# Era rules and classification
+# --------------------------------------------------------------------------
+
+@dataclass
+class Footprint:
+    id: int                  # osmium area id × 8 + outer-ring index
+    tags: dict
+    polygon: object          # shapely Polygon, local metres
+    settlement: str = "rural"
+    ghsl: float = 0.0
+    in_modern_landuse: bool = False
+    in_farmyard: bool = False
+    neighbours: int = 0
+    reason: str = ""
+    archetype: str = ""
+    eave: float = 0.0
+
+
+def keep_reason(tags: dict, era: dict) -> str | None:
+    keep = era["keep"]
+    for key in keep.get("tags", []):
+        if key in tags and tags[key] != "no":
+            return f"tag:{key}"
+    if tags.get("building") in keep.get("building", []):
+        return f"building:{tags['building']}"
+    if tags.get("amenity") in keep.get("amenity", []):
+        return f"amenity:{tags['amenity']}"
+    if tags.get("man_made") in keep.get("man_made", []):
+        return f"man_made:{tags['man_made']}"
+    year = parse_year(tags.get("start_date") or tags.get("building:start_date"))
+    if year is not None and year <= keep.get("max_start_date", 1944):
+        return "start_date"
+    return None
+
+
+def drop_reason(fp: Footprint, era: dict) -> str | None:
+    """Return why a footprint is dropped, or None to keep it."""
+    tags = fp.tags
+    drop = era["drop"]
+    area = fp.polygon.area
+    if area < drop.get("min_area_m2", 25):
+        return "tiny"
+    if keep_reason(tags, era):
+        return None
+    year = parse_year(tags.get("start_date") or tags.get("building:start_date"))
+    if year is not None and year >= drop.get("min_start_date", 1945):
+        return "start_date"
+    levels = parse_metres(tags.get("building:levels"))
+    if levels is not None and levels > drop.get("max_levels", 6):
+        return "levels"
+    building = tags.get("building", "yes")
+    for rule in drop.get("large_modern", []):
+        if building == rule["building"] and area >= rule["area_m2"]:
+            return f"modern:{building}"
+    if fp.in_modern_landuse:
+        return "landuse"
+    ghsl = era["ghsl"]
+    if fp.ghsl >= ghsl.get("built_fraction", 0.15):
+        return None
+    if fp.settlement != "rural":
+        return None
+    if fp.in_farmyard:
+        return None
+    cluster = ghsl.get("farmstead_cluster", {})
+    if cluster.get("min_buildings", 2) <= fp.neighbours + 1 <= cluster.get("max_buildings", 12):
+        return None
+    return "ghsl"
+
+
+def classify(fp: Footprint) -> str:
+    t = fp.tags
+    building = t.get("building", "yes")
+    historic = t.get("historic", "")
+    castle_type = t.get("castle_type", "")
+    area = fp.polygon.area
+    levels = parse_metres(t.get("building:levels"))
+    if historic == "castle" or building == "castle":
+        if castle_type in ("palace", "stately", "manor", "chateau"):
+            return "chateau"
+        if castle_type in ("fortress", "defensive", "citadel", "castrum"):
+            return "castle"
+        return "chateau" if area < 2500 and castle_type == "" and "name" in t else "castle"
+    if historic in ("manor",) or building == "manor":
+        return "manor"
+    if historic == "fort" or t.get("military") == "bunker":
+        return "fort"
+    if building == "cathedral":
+        return "cathedral"
+    if historic == "monastery" or building == "monastery" or t.get("amenity") == "monastery":
+        return "abbey"
+    if building in ("church", "chapel") or t.get("amenity") == "place_of_worship":
+        return "chapel" if building == "chapel" or area < 150 else "church"
+    man_made = t.get("man_made", "")
+    if man_made == "lighthouse":
+        return "lighthouse"
+    if man_made == "water_tower" or building == "water_tower":
+        return "water_tower"
+    if man_made == "windmill" or building == "windmill":
+        return "windmill"
+    if man_made == "chimney":
+        return "chimney"
+    if building == "hangar" or t.get("aeroway") == "hangar":
+        return "hangar"
+    if building in ("train_station", "transportation") or t.get("railway") == "station":
+        return "station"
+    if building in ("industrial", "warehouse", "factory", "manufacture"):
+        return "industrial"
+    if building in ("barn", "farm_auxiliary", "cowshed", "stable", "sty"):
+        return "barn"
+    if building in ("shed", "hut", "outbuilding"):
+        return "shed"
+    if building == "farm":
+        return "farmhouse"
+    rank = SETTLEMENT_RANK[fp.settlement]
+    if fp.settlement == "rural" or fp.in_farmyard:
+        if area > 350:
+            return "barn"
+        return "shed" if area < 45 else "farmhouse"
+    if area < 40:
+        return "shed"
+    if building == "apartments" or (levels is not None and levels >= 4):
+        return "apartment"
+    if rank >= 3 and (building in ("terrace", "residential", "yes", "house", "commercial",
+                                   "retail", "civic", "public", "office")):
+        return "townhouse" if area < 600 else "apartment" if area < 1500 else "industrial"
+    if area > 500 and rank <= 2:
+        return "barn"
+    return "house"
+
+
+# Default eave heights (m) and roof shapes per archetype for Normandy;
+# region-specific overrides come from the era file later if needed.
+DEFAULTS = {
+    "house": (5.5, ("gable", "gable", "hip"), (42, 55)),
+    "townhouse": (10.0, ("mansard", "gable", "gable", "hip"), (40, 55)),
+    "apartment": (13.0, ("mansard", "hip", "flat"), (30, 45)),
+    "farmhouse": (4.8, ("gable", "half_hip", "gable"), (45, 58)),
+    "barn": (5.0, ("gable", "gable", "half_hip"), (40, 55)),
+    "shed": (3.0, ("shed", "gable"), (20, 35)),
+    "church": (12.0, ("gable",), (50, 58)),
+    "chapel": (7.0, ("gable",), (50, 58)),
+    "church_tower": (26.0, ("spire", "pyramid"), (70, 80)),
+    "cathedral": (24.0, ("gable",), (50, 58)),
+    "abbey": (16.0, ("gable", "hip"), (45, 55)),
+    "castle": (14.0, ("flat", "hip"), (40, 55)),
+    "chateau": (12.0, ("mansard", "hip"), (45, 60)),
+    "manor": (8.0, ("hip", "mansard"), (45, 58)),
+    "fort": (6.0, ("flat",), (0, 0)),
+    "industrial": (8.0, ("sawtooth", "gable", "flat"), (20, 30)),
+    "hangar": (10.0, ("barrel", "gable"), (20, 30)),
+    "station": (8.0, ("hip", "gable"), (30, 40)),
+    "lighthouse": (30.0, ("pyramid",), (40, 50)),
+    "water_tower": (18.0, ("pyramid", "flat"), (30, 40)),
+    "windmill": (10.0, ("pyramid",), (50, 60)),
+    "chimney": (35.0, ("flat",), (0, 0)),
+}
+TAG_ROOFS = {
+    "gabled": "gable", "hipped": "hip", "half-hipped": "half_hip",
+    "mansard": "mansard", "flat": "flat", "pyramidal": "pyramid",
+    "skillion": "shed", "round": "barrel", "gambrel": "mansard",
+    "saltbox": "gable", "dome": "pyramid", "onion": "spire", "cone": "spire",
+}
+VARIANTS = 8
+
+
+def heights_and_roof(fp: Footprint, archetype: str, box: Box) -> tuple[float, str, int]:
+    eave_default, roofs, (pitch_lo, pitch_hi) = DEFAULTS[archetype]
+    t = fp.tags
+    seed = fp.id
+    roof = TAG_ROOFS.get(t.get("roof:shape", ""), "")
+    if not roof:
+        roof = roofs[int(unit(seed, 1) * len(roofs)) % len(roofs)]
+        # Large footprints cannot carry a single pitched roof plausibly.
+        if roof in ("gable", "hip", "half_hip") and box.width > 22 and archetype in (
+                "industrial", "apartment", "townhouse"):
+            roof = "flat" if archetype == "apartment" else "sawtooth"
+    pitch = int(round(pitch_lo + (pitch_hi - pitch_lo) * unit(seed, 2)))
+    if roof == "flat":
+        pitch = 0
+    height = parse_metres(t.get("height"))
+    levels = parse_metres(t.get("building:levels"))
+    if height is not None and 2.0 <= height <= 160.0:
+        roof_height = 0.0 if roof == "flat" else min(
+            box.width * 0.5 * math.tan(math.radians(pitch)), height * 0.45)
+        eave = max(2.5, height - roof_height)
+    elif levels is not None and 1 <= levels <= 30:
+        eave = levels * 3.0 + 0.6
+    else:
+        eave = eave_default * (0.85 + 0.3 * unit(seed, 3))
+    return min(eave, 127.0), roof, pitch
+
+
+def tower_box(box: Box, archetype: str, seed: int) -> Box:
+    """Bell tower at the west end of a church nave (churches face east)."""
+    side = min(box.width * (0.9 if archetype == "cathedral" else 0.75),
+               12.0 if archetype == "cathedral" else 7.5)
+    side = max(side, 3.5)
+    c, s = math.cos(box.yaw), math.sin(box.yaw)
+    # Pick the end of the long axis that lies further west.
+    sign = -1.0 if c >= 0 else 1.0
+    offset = box.length / 2 - side / 2
+    return Box(box.cx + sign * offset * c, box.cy + sign * offset * s, side, side, box.yaw)
+
+
+# --------------------------------------------------------------------------
+# Inputs
+# --------------------------------------------------------------------------
+
+def project(theatre: Theatre, lons: np.ndarray, lats: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    from rasterio.warp import transform
+
+    xs, ys = transform("EPSG:4326", theatre.crs, lons.tolist(), lats.tolist())
+    return (np.asarray(xs) - theatre.origin_e, np.asarray(ys) - theatre.origin_n)
+
+
+def read_osm(theatre: Theatre, pbf: Path):
+    """Collect buildings, places and relevant landuse polygons inside the bounds."""
+    import osmium
+
+    west, south, east, north = theatre.wgs84_bounds()
+
+    def inside(lon: float, lat: float) -> bool:
+        return west <= lon <= east and south <= lat <= north
+
+    buildings = []      # (area id, tags, [outer lon/lat], [[inner lon/lat]...])
+    landuse = []        # (kind, outer, inners)
+    places = []         # (kind, lon, lat, name)
+    processor = (osmium.FileProcessor(str(pbf))
+                 .with_locations()
+                 .with_areas(osmium.filter.KeyFilter("building", "landuse"))
+                 .with_filter(osmium.filter.KeyFilter(
+                     "building", "landuse", "place")))
+    for obj in processor:
+        if obj.is_node():
+            kind = obj.tags.get("place")
+            if kind in ("city", "town", "village", "hamlet") and inside(
+                    obj.location.lon, obj.location.lat):
+                places.append((kind, obj.location.lon, obj.location.lat,
+                               obj.tags.get("name", "")))
+            continue
+        if not obj.is_area():
+            continue
+        tags = dict(obj.tags)
+        is_building = "building" in tags and tags["building"] != "no"
+        kind = tags.get("landuse")
+        if not is_building and kind not in ("retail", "commercial", "farmyard"):
+            continue
+        for ring_index, outer in enumerate(obj.outer_rings()):
+            first = outer[0]
+            if not inside(first.lon, first.lat) or ring_index >= MAX_OUTER_RINGS:
+                break
+            ring = [(n.lon, n.lat) for n in outer]
+            inners = [[(n.lon, n.lat) for n in inner] for inner in obj.inner_rings(outer)]
+            if is_building:
+                # Footprint id = area id × 8 + outer ring: unique per polygon.
+                buildings.append(((obj.id << 3) | ring_index, tags, ring, inners))
+            else:
+                landuse.append((kind, ring, inners))
+    return buildings, landuse, places
+
+
+def to_polygons(theatre: Theatre, items, ring_index: int, inner_index: int):
+    """Project all rings in one batched call and build shapely polygons."""
+    from shapely.geometry import Polygon
+    from shapely.validation import make_valid
+
+    lons, lats, spans = [], [], []
+    for item in items:
+        rings = [item[ring_index]] + list(item[inner_index])
+        item_spans = []
+        for ring in rings:
+            start = len(lons)
+            lons.extend(p[0] for p in ring)
+            lats.extend(p[1] for p in ring)
+            item_spans.append((start, len(lons)))
+        spans.append(item_spans)
+    xs, ys = project(theatre, np.asarray(lons), np.asarray(lats))
+    polygons = []
+    for item_spans in spans:
+        rings = [list(zip(xs[a:b], ys[a:b])) for a, b in item_spans]
+        try:
+            polygon = Polygon(rings[0], [r for r in rings[1:] if len(r) >= 4])
+            if not polygon.is_valid:
+                polygon = largest_polygon(make_valid(polygon))
+        except Exception:  # noqa: BLE001 - degenerate OSM ring
+            polygon = None
+        polygons.append(polygon)
+    return polygons
+
+
+def ghsl_grid(theatre: Theatre, paths: list[Path]) -> tuple[np.ndarray, float, float, float]:
+    """Built-up fraction (0..1) on a 100 m local grid covering the bounds."""
+    import zipfile
+
+    import rasterio
+    from rasterio.enums import Resampling
+    from rasterio.transform import from_origin
+    from rasterio.warp import reproject
+
+    w, s, e, n = theatre.local_bounds()
+    resolution = 100.0
+    width = int(math.ceil((e - w) / resolution))
+    height = int(math.ceil((n - s) / resolution))
+    dst = np.zeros((height, width), dtype=np.float32)
+    dst_transform = from_origin(theatre.origin_e + w, theatre.origin_n + n,
+                                resolution, resolution)
+    for path in paths:
+        name = next(x for x in zipfile.ZipFile(path).namelist() if x.endswith(".tif"))
+        with rasterio.open(f"/vsizip/{path}/{name}") as src:
+            band = np.zeros_like(dst)
+            reproject(
+                source=rasterio.band(src, 1), destination=band,
+                src_nodata=src.nodata, dst_nodata=0.0,
+                dst_transform=dst_transform, dst_crs=theatre.crs,
+                resampling=Resampling.nearest)
+            np.maximum(dst, band, out=dst)
+    # GHS-BUILT-S stores built-up m² per 100 m cell (0..10,000).
+    return np.clip(dst / 10_000.0, 0.0, 1.0), w, n, resolution
+
+
+def ghsl_at(grid, x: float, y: float) -> float:
+    data, w, n, resolution = grid
+    col = int((x - w) / resolution)
+    row = int((n - y) / resolution)
+    r0, r1 = max(row - 1, 0), min(row + 2, data.shape[0])
+    c0, c1 = max(col - 1, 0), min(col + 2, data.shape[1])
+    if r0 >= r1 or c0 >= c1:
+        return 0.0
+    # 3×3 max: a building at a mask edge counts as inside.
+    return float(data[r0:r1, c0:c1].max())
+
+
+def height_sampler(theatre: Theatre):
+    meta = json.loads((TERRAIN_ROOT / theatre.id / "meta.json").read_text())
+    raw = np.fromfile(TERRAIN_ROOT / theatre.id / meta["heightmapFile"], dtype="<i2")
+    width, height = meta["width"], meta["height"]
+    grid = raw.reshape(height, width).astype(np.float32)   # rows south → north
+    spacing, half = meta["spacingMeters"], meta["halfExtentMeters"]
+
+    def sample(x: float, y: float) -> float:
+        fx = min(max((x + half) / spacing, 0.0), width - 1.0)
+        fy = min(max((y + half) / spacing, 0.0), height - 1.0)
+        x0, y0 = int(fx), int(fy)
+        x1, y1 = min(x0 + 1, width - 1), min(y0 + 1, height - 1)
+        tx, ty = fx - x0, fy - y0
+        bottom = grid[y0, x0] + (grid[y0, x1] - grid[y0, x0]) * tx
+        top = grid[y1, x0] + (grid[y1, x1] - grid[y1, x0]) * tx
+        return float(bottom + (top - bottom) * ty)
+
+    return sample
+
+
+# --------------------------------------------------------------------------
+# Main
+# --------------------------------------------------------------------------
+
+BLOCK_BUFFER_M = 4.0          # close gaps between neighbours before merging
+BLOCK_SIMPLIFY_M = 6.0
+BLOCK_MIN_AREA_M2 = 300.0
+
+
+def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
+                 out: Path) -> list[dict]:
+    """L2 product: per block cell, buffered footprints merged into prisms.
+
+    Each merged piece becomes an extruded mesh whose eave is the area-weighted
+    mean of the member buildings; church towers are carried as records so
+    spires still read at 5–20 km. Same codec as instance cells.
+    """
+    from shapely import STRtree
+    from shapely.ops import unary_union
+
+    size = theatre.block_size
+    groups: dict[tuple[int, int], list[Footprint]] = defaultdict(list)
+    for fp in kept:
+        c = fp.polygon.centroid
+        groups[(math.floor(c.x / size), math.floor(c.y / size))].append(fp)
+    tower_groups: dict[tuple[int, int], list[Record]] = defaultdict(list)
+    for t in towers:
+        tower_groups[(math.floor(t.east / size), math.floor(t.north / size))].append(t)
+
+    block_dir = out / "blocks"
+    block_dir.mkdir(parents=True, exist_ok=True)
+    for stale in block_dir.glob("b_*.bin"):
+        stale.unlink()
+    entries = []
+    for key in sorted(set(groups) | set(tower_groups)):
+        members = groups.get(key, [])
+        ox, oy = key[0] * size, key[1] * size
+        meshes = []
+        if members:
+            merged = unary_union([fp.polygon.buffer(BLOCK_BUFFER_M, join_style="mitre")
+                                  for fp in members])
+            merged = merged.buffer(-BLOCK_BUFFER_M * 0.75, join_style="mitre")
+            pieces = [g for g in getattr(merged, "geoms", [merged])
+                      if g.geom_type == "Polygon"]
+            centroids = [fp.polygon.centroid for fp in members]
+            tree = STRtree(pieces) if pieces else None
+            weight = np.zeros(len(pieces))
+            height = np.zeros(len(pieces))
+            if tree is not None:
+                hits = tree.query(centroids, predicate="within")
+                for fp_index, piece_index in zip(hits[0].tolist(), hits[1].tolist()):
+                    area = members[fp_index].polygon.area
+                    weight[piece_index] += area
+                    height[piece_index] += area * members[fp_index].eave
+            for index, piece in enumerate(pieces):
+                if piece.area < BLOCK_MIN_AREA_M2 or weight[index] <= 0:
+                    continue
+                piece = piece.simplify(BLOCK_SIMPLIFY_M, preserve_topology=True)
+                if piece.is_empty or piece.geom_type != "Polygon":
+                    continue
+                rings, triangles = triangulate(piece)
+                if not triangles or sum(len(r) for r in rings) > 65000:
+                    continue
+                local = [[(x - ox, y - oy) for x, y in ring] for ring in rings]
+                piece_id = (key[0] & 0xFFFF) << 48 | (key[1] & 0xFFFF) << 32 | index
+                meshes.append(Mesh(piece_id, ARCHETYPE_ID["house"], 0, FLAG_EXTRUDED,
+                                   ROOF_ID["flat"], float(height[index] / weight[index]),
+                                   0.0, local, triangles))
+        records = [Record(t.id, t.east - ox, t.north - oy, t.elevation, t.yaw, t.length,
+                          t.width, t.eave, t.roof, t.pitch, t.archetype, t.variant, t.flags)
+                   for t in sorted(tower_groups.get(key, []), key=lambda r: r.id)]
+        blob = encode_cell(key[0], key[1], records, meshes)
+        name = f"blocks/b_{key[0]}_{key[1]}.bin"
+        (out / name).write_bytes(blob)
+        entries.append({"x": key[0], "y": key[1], "file": name, "records": len(records),
+                        "meshes": len(meshes), "bytes": len(blob)})
+    print(f"Blocks: {len(entries)} block cells, "
+          f"{sum(e['meshes'] for e in entries)} merged prisms, "
+          f"{sum(e['bytes'] for e in entries) / 1_048_576:.1f} MiB")
+    return entries
+
+
+@dataclass
+class Cell:
+    records: list = field(default_factory=list)
+    meshes: list = field(default_factory=list)
+
+
+def assign_settlements(footprints: list[Footprint], places, era, theatre: Theatre) -> None:
+    if not places:
+        return
+    radii = era["ghsl"]["settlement_radius_m"]
+    lons = np.asarray([p[1] for p in places])
+    lats = np.asarray([p[2] for p in places])
+    px, py = project(theatre, lons, lats)
+    kinds = [p[0] for p in places]
+    order = sorted(range(len(places)), key=lambda i: -SETTLEMENT_RANK[kinds[i]])
+    cx = np.asarray([fp.polygon.centroid.x for fp in footprints])
+    cy = np.asarray([fp.polygon.centroid.y for fp in footprints])
+    assigned = np.zeros(len(footprints), dtype=bool)
+    for i in order:
+        radius = radii.get(kinds[i], 0)
+        if radius <= 0:
+            continue
+        d2 = (cx - px[i]) ** 2 + (cy - py[i]) ** 2
+        hit = (d2 <= radius * radius) & ~assigned
+        for index in np.nonzero(hit)[0]:
+            footprints[index].settlement = kinds[i]
+        assigned |= hit
+
+
+def mark_landuse(footprints: list[Footprint], landuse, polygons) -> None:
+    from shapely import STRtree
+
+    modern = [p for (kind, _, _), p in zip(landuse, polygons) if p is not None and kind != "farmyard"]
+    farm = [p for (kind, _, _), p in zip(landuse, polygons) if p is not None and kind == "farmyard"]
+    centroids = [fp.polygon.centroid for fp in footprints]
+    for group, attr in ((modern, "in_modern_landuse"), (farm, "in_farmyard")):
+        if not group:
+            continue
+        tree = STRtree(group)
+        pairs = tree.query(centroids, predicate="within")
+        for fp_index in set(pairs[0].tolist()):
+            setattr(footprints[fp_index], attr, True)
+
+
+def count_neighbours(footprints: list[Footprint], radius: float) -> None:
+    from shapely import STRtree
+
+    centroids = [fp.polygon.centroid for fp in footprints]
+    tree = STRtree(centroids)
+    pairs = tree.query(centroids, predicate="dwithin", distance=radius)
+    counts = np.bincount(pairs[0], minlength=len(footprints)) - 1
+    for fp, count in zip(footprints, counts.tolist()):
+        fp.neighbours = count
+
+
+def apply_density(kept: list[Footprint], era: dict) -> list[Footprint]:
+    caps = era["density"]["max_per_ha"]
+    cells = defaultdict(list)
+    for fp in kept:
+        c = fp.polygon.centroid
+        cells[(math.floor(c.x / 100.0), math.floor(c.y / 100.0))].append(fp)
+    result = []
+    for members in cells.values():
+        cap = caps.get(max(members, key=lambda f: SETTLEMENT_RANK[f.settlement]).settlement,
+                       caps.get("rural", 8))
+        if len(members) <= cap:
+            result.extend(members)
+            continue
+        protected = [f for f in members if f.reason.startswith("keep")]
+        rest = sorted((f for f in members if not f.reason.startswith("keep")),
+                      key=lambda f: -f.polygon.area)
+        room = max(cap - len(protected), 0)
+        for f in rest[room:]:
+            f.reason = "density"
+        result.extend(protected + rest[:room])
+    return result
+
+
+def build(theatre: Theatre, args) -> dict:
+    from fetch_structure_sources import ghsl_paths, osm_path
+
+    era = load_era(theatre.config.get("era", "normandy"))
+    t0 = time.time()
+    raw, landuse_raw, places = read_osm(theatre, osm_path(theatre))
+    print(f"OSM: {len(raw)} buildings, {len(landuse_raw)} landuse, "
+          f"{len(places)} places ({time.time() - t0:.0f} s)")
+
+    polygons = to_polygons(theatre, raw, 2, 3)
+    w, s, e, n = theatre.local_bounds()
+    footprints = []
+    for (area_id, tags, _, _), polygon in zip(raw, polygons):
+        if polygon is None or polygon.is_empty:
+            continue
+        c = polygon.centroid
+        if not (w <= c.x < e and s <= c.y < n):
+            continue
+        footprints.append(Footprint(area_id, tags, polygon))
+    landuse_polygons = to_polygons(theatre, landuse_raw, 1, 2)
+    print(f"Projected {len(footprints)} footprints ({time.time() - t0:.0f} s)")
+
+    grid = ghsl_grid(theatre, ghsl_paths(theatre))
+    for fp in footprints:
+        c = fp.polygon.centroid
+        fp.ghsl = ghsl_at(grid, c.x, c.y)
+    assign_settlements(footprints, places, era, theatre)
+    mark_landuse(footprints, landuse_raw, landuse_polygons)
+    count_neighbours(footprints, era["ghsl"]["farmstead_cluster"]["radius_m"])
+
+    reasons = Counter()
+    kept = []
+    for fp in footprints:
+        why = drop_reason(fp, era)
+        if why is None:
+            fp.reason = "keep:" + (keep_reason(fp.tags, era) or "rules")
+            kept.append(fp)
+        else:
+            fp.reason = why
+            reasons[why] += 1
+    kept = apply_density(kept, era)
+    reasons["density"] = sum(1 for fp in footprints if fp.reason == "density")
+    print(f"Era filter: kept {len(kept)} / {len(footprints)} "
+          f"({len(kept) / max(len(footprints), 1):.0%}); dropped {dict(reasons.most_common())}")
+
+    sample_height = height_sampler(theatre)
+    cells: dict[tuple[int, int], Cell] = defaultdict(Cell)
+    archetypes = Counter()
+    fits = Counter()
+    towers: list[Record] = []          # world-space copies for the L2 blocks
+    size = theatre.cell_size
+    for fp in kept:
+        archetype = classify(fp)
+        fp.archetype = archetype
+        polygon = fp.polygon.simplify(0.3, preserve_topology=True)
+        boxes, score = decompose(polygon)
+        c = polygon.centroid
+        key = (math.floor(c.x / size), math.floor(c.y / size))
+        ox, oy = key[0] * size, key[1] * size
+        flags = FLAG_DESTRUCTIBLE
+        if archetype in ("castle", "chateau", "cathedral", "abbey", "manor", "lighthouse") \
+                or ("name" in fp.tags and archetype in ("church", "fort", "windmill")):
+            flags |= FLAG_LANDMARK
+        variant = int(unit(fp.id, 7) * VARIANTS) % VARIANTS
+        elevation = sample_height(c.x, c.y)
+        main_box = max(boxes, key=lambda b: b.length * b.width)
+        eave, roof, pitch = heights_and_roof(fp, archetype, main_box)
+        fp.eave = eave
+        cell = cells[key]
+        if score >= OBB_MIN_FILL or archetype in ("church", "chapel", "cathedral"):
+            fits["box" if len(boxes) == 1 else f"{len(boxes)}box"] += 1
+            for part, box in enumerate(boxes):
+                part_flags = flags | (FLAG_MULTIPART if len(boxes) > 1 else 0)
+                cell.records.append(Record(
+                    (fp.id << 3) | part, box.cx - ox, box.cy - oy, elevation, box.yaw,
+                    box.length, box.width, eave, ROOF_ID[roof], pitch,
+                    ARCHETYPE_ID[archetype], variant, part_flags))
+        else:
+            fits["extruded"] += 1
+            rings, triangles = triangulate(polygon)
+            local = [[(x - ox, y - oy) for x, y in ring] for ring in rings]
+            flat_roof = "flat" if archetype in ("industrial", "apartment", "castle", "fort") \
+                else "hip"
+            cell.meshes.append(Mesh(fp.id << 3, ARCHETYPE_ID[archetype], variant,
+                                    flags | FLAG_EXTRUDED, ROOF_ID[flat_roof],
+                                    eave, elevation, local, triangles))
+        archetypes[archetype] += 1
+        if archetype in ("church", "cathedral"):
+            tower = tower_box(main_box, archetype, fp.id)
+            tower_eave = (45.0 + 20.0 * unit(fp.id, 9)) if archetype == "cathedral" \
+                else (18.0 + 12.0 * unit(fp.id, 9))
+            tower_roof = "spire" if unit(fp.id, 10) < 0.7 else "pyramid"
+            towers.append(Record(
+                (fp.id << 3) | 7, tower.cx, tower.cy, elevation, tower.yaw,
+                tower.length, tower.width, tower_eave, ROOF_ID[tower_roof],
+                75, ARCHETYPE_ID["church_tower"], variant, flags | FLAG_MULTIPART))
+            cell.records.append(Record(
+                (fp.id << 3) | 7, tower.cx - ox, tower.cy - oy, elevation, tower.yaw,
+                tower.length, tower.width, tower_eave, ROOF_ID[tower_roof],
+                75, ARCHETYPE_ID["church_tower"], variant, flags | FLAG_MULTIPART))
+            archetypes["church_tower"] += 1
+
+    out = theatre.output_dir()
+    cell_dir = out / "cells"
+    cell_dir.mkdir(parents=True, exist_ok=True)
+    for stale in cell_dir.glob("c_*.bin"):
+        stale.unlink()
+    entries = []
+    total_bytes = 0
+    for (x, y) in sorted(cells):
+        cell = cells[(x, y)]
+        cell.records.sort(key=lambda r: r.id)
+        cell.meshes.sort(key=lambda m: m.id)
+        blob = encode_cell(x, y, cell.records, cell.meshes)
+        name = f"cells/c_{x}_{y}.bin"
+        (out / name).write_bytes(blob)
+        total_bytes += len(blob)
+        entries.append({"x": x, "y": y, "file": name, "records": len(cell.records),
+                        "meshes": len(cell.meshes), "bytes": len(blob)})
+
+    block_entries = build_blocks(theatre, kept, towers, out)
+    lock = theatre.read_lock()
+    manifest = {
+        "version": FORMAT_VERSION,
+        "generator": GENERATOR,
+        "theatre": theatre.id,
+        "crs": theatre.crs,
+        "origin": {"easting": theatre.origin_e, "northing": theatre.origin_n},
+        "cellSizeMeters": size,
+        "blockSizeMeters": theatre.block_size,
+        "boundsMeters": list(theatre.local_bounds()),
+        "era": era.get("region"),
+        "year": era.get("year"),
+        "palette": era.get("palette"),
+        "archetypes": list(ARCHETYPES),
+        "roofs": list(ROOFS),
+        "counts": {
+            "footprints": len(footprints),
+            "kept": len(kept),
+            "dropped": dict(reasons),
+            "archetypes": dict(sorted(archetypes.items())),
+            "fits": dict(fits),
+            "records": sum(e["records"] for e in entries),
+            "meshes": sum(e["meshes"] for e in entries),
+            "bytes": total_bytes,
+            "blockMeshes": sum(e["meshes"] for e in block_entries),
+            "blockBytes": sum(e["bytes"] for e in block_entries),
+        },
+        "sources": lock,
+        "attribution": [
+            theatre.config["osm"]["attribution"] + " (" + theatre.config["osm"]["licence"] + ")",
+            theatre.config["ghsl"]["attribution"] + " (" + theatre.config["ghsl"]["licence"] + ")",
+        ],
+        "cells": entries,
+        "blocks": block_entries,
+    }
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
+    (out / "LICENSE-DATA.txt").write_text(
+        "World structures bundle — ODbL 1.0 Derivative Database.\n\n"
+        + "\n".join(manifest["attribution"]) + "\n")
+    print(f"Archetypes: {dict(archetypes.most_common())}")
+    print(f"Fits: {dict(fits)}")
+    print(f"Wrote {len(entries)} cells, {manifest['counts']['records']} records, "
+          f"{manifest['counts']['meshes']} meshes, {total_bytes / 1_048_576:.1f} MiB "
+          f"→ {out} ({time.time() - t0:.0f} s)")
+    return manifest
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--theatre", required=True)
+    args = parser.parse_args(argv)
+    build(load_theatre(args.theatre), args)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
