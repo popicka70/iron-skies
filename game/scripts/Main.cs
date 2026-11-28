@@ -338,7 +338,7 @@ public partial class Main : Node3D
 
         if (float.TryParse(ReadUserOption("--chase-yaw"), out float chaseYaw))
         {
-            _chaseYaw = chaseYaw;
+            _chaseYaw = Mathf.DegToRad(chaseYaw);
         }
 
         if (float.TryParse(ReadUserOption("--chase-pitch"), out float chasePitch))
@@ -2129,10 +2129,21 @@ public partial class Main : Node3D
         Vector3 up = basis.Y;
 
         float pitchRad = Mathf.DegToRad(_chasePitch);
-        Vector3 backDir = basis.Z.Rotated(Vector3.Up, _chaseYaw).Normalized();
+        // World-horizontal back direction, rotated by the chase yaw. Building the
+        // offset from a horizontal axis plus a vertical component keeps the distance
+        // from the aircraft exactly _chaseDistance regardless of the aircraft's
+        // pitch (previously the offset mixed the aircraft's tilted up vector with a
+        // world-rotated back vector and shrank as the aircraft pitched).
+        Vector3 flatBack = new(basis.Z.X, 0.0f, basis.Z.Z);
+        if (flatBack.LengthSquared() < 1e-6f)
+        {
+            flatBack = Vector3.Back;
+        }
+
+        flatBack = flatBack.Normalized().Rotated(Vector3.Up, _chaseYaw);
         Vector3 desired = position
-            + backDir * (_chaseDistance * Mathf.Cos(pitchRad))
-            + up * (_chaseDistance * Mathf.Sin(pitchRad));
+            + flatBack * (_chaseDistance * Mathf.Cos(pitchRad))
+            + Vector3.Up * (_chaseDistance * Mathf.Sin(pitchRad));
         double ground = _heightmap.HeightAt(
             _renderOrigin.AbsoluteEast(desired.X),
             _renderOrigin.AbsoluteNorth(desired.Z));
@@ -2148,6 +2159,16 @@ public partial class Main : Node3D
             _renderOrigin.AbsoluteNorth(smoothed.Z));
         smoothed.Y = Mathf.Max(smoothed.Y, (float)smoothedGround + 2.0f);
         _camera.GlobalPosition = smoothed;
-        _camera.LookAt(position + forward * 8.0f, up);
+        Vector3 lookTarget = position + forward * 8.0f;
+        Vector3 viewDir = lookTarget - smoothed;
+        Vector3 upHint = up;
+        if (viewDir.LengthSquared() > 1e-6f
+            && Mathf.Abs(up.Normalized().Dot(viewDir.Normalized())) > 0.95f)
+        {
+            // Near-vertical view: aircraft-up as the LookAt hint is degenerate.
+            upHint = Vector3.Forward;
+        }
+
+        _camera.LookAt(lookTarget, upHint);
     }
 }
