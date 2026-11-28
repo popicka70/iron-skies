@@ -7,8 +7,11 @@ description: Compare the in-game aircraft models against the reference photos an
 
 You are reviewing the four shipped airframes (Spitfire LF Mk IX, Bf 109 G-6, Ju 88 A-4,
 P-51D-25) against licence-cleared reference photos. The output is a prioritised,
-evidence-linked difference list — not opinions. Current list:
-[`docs/specs/0005-aircraft-visual-differences.md`](../../../docs/specs/0005-aircraft-visual-differences.md).
+evidence-linked difference list — not opinions. Current work:
+[`docs/specs/0006-blueprint-driven-aircraft.md`](../../../docs/specs/0006-blueprint-driven-aircraft.md)
+(older list: spec 0005). **Measure silhouettes before judging photos:**
+`python3 tools/blueprint_score.py --aircraft <id>` gives side/top IoU and an overlay
+against the CC0/PD drawing; a screenshot review cannot see 0.5 m errors reliably.
 Fix loop: `aircraft-geometry-pass` skill.
 
 ## Hard rules

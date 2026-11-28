@@ -1,6 +1,6 @@
 # 0005 — Aircraft accuracy round 2: differences against the references
 
-**Status:** active
+**Status:** superseded by [0006](0006-blueprint-driven-aircraft.md)
 **Updated:** 2026-11-28
 **Area:** rendering, art, tools
 
@@ -205,6 +205,11 @@ the other three airframes still need those shared fixes. Step 5 is complete. The
 camera fix and snapshot pipeline are complete (spec 0004).
 
 ## Changelog
+
+- 2026-11-28 — superseded by spec 0006 / ADR-0010: a CC0 3-view showed the "resolved"
+  Spitfire still scored side IoU 0.786 / top 0.621 (wing root 1.3 m aft, symmetric
+  cigar fuselage, misplaced tailplane). Primary shapes now loft from drawings and are
+  scored; the detail items above remain valid inputs for the 0006 passes.
 
 - 2026-11-28 — spec created from the first gallery snapshot review; recorded the stale
   import-cache finding and the per-aircraft difference list.

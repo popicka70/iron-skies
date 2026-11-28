@@ -146,9 +146,12 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
   Physics changes need a validation number, not “feels right”.
 - **No allocations in `AircraftSimulator.Step`.** Fixed timestep; never use render delta
   inside the simulation.
-- **Art review loop.** Aircraft visual claims are made from reimported in-game gallery
-  snapshots (`docs/media/aircraft/snapshots/`), never from stale game runs; the findings
-  live in a numbered spec. See `docs/adr/0009-aircraft-visual-review-loop.md` and the
+- **Art review loop.** Aircraft primary shapes loft from CC0/public-domain 3-view
+  drawings (`art/aircraft/<id>/blueprint.json` → `profiles.json`) and are accepted by
+  `tools/blueprint_score.py` (side/top IoU ≥ 0.93); paint is data
+  (`art/aircraft/<id>/scheme.json`). Visual claims beyond the silhouette are made from
+  reimported in-game gallery snapshots (`docs/media/aircraft/snapshots/`), never from
+  stale game runs. See ADR-0010, ADR-0009 and the
   `.opencode/skills/aircraft-visual-review` / `aircraft-geometry-pass` skills.
 - **Data, not code.** Aircraft, weather and maps are files.
 - **Every irreversible decision gets an ADR** in `docs/adr/`, dated, with alternatives
@@ -188,11 +191,12 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
   uses the cached import.
 - Tests: 115 unit tests, 832 m Spitfire takeoff (810 m P-51D), mission lands,
   multiplayer smoke test, `--precision-test` PASS.
-- Active work and next step: specs 0001–0004 are **done**. The active workstream is
-  [`docs/specs/0005-aircraft-visual-differences.md`](docs/specs/0005-aircraft-visual-differences.md):
-  the evidence-based difference list and ordered fix plan for the next aircraft geometry
-  pass. The external human art sign-off recorded in spec 0002's remaining work is the
-  only open process item.
+- Active work and next step: specs 0001–0005 are **done or superseded**. The active
+  workstream is
+  [`docs/specs/0006-blueprint-driven-aircraft.md`](docs/specs/0006-blueprint-driven-aircraft.md):
+  aircraft rebuilt from measured 3-view drawings with silhouette scoring and
+  data-authored paint (ADR-0010). The external human art sign-off recorded in spec
+  0002's remaining work is the only open process item.
 
 ## Tone for agents
 

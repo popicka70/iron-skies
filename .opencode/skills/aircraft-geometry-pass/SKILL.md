@@ -1,13 +1,44 @@
 ---
 name: aircraft-geometry-pass
-description: Fix aircraft geometry and detail in the Iron Skies Blender build scripts. Use when implementing a fix from spec 0005 (fin/rudder, wingtips, canopies, gear, spinners, exhausts, scoops), rebuilding a LOD0, rebaking textures, or validating an aircraft model. Covers builder conventions, contract nodes, validate/LOD/bake/reimport/gallery loop and budgets.
+description: Fix aircraft geometry, paint and detail in the Iron Skies Blender build scripts. Use when changing an aircraft's shape or paint scheme (spec 0006), rebuilding a LOD0, rebaking textures, or validating an aircraft model. Covers blueprint profiles and silhouette scoring, paint scheme data, builder conventions, contract nodes, the validate/LOD/bake/reimport/gallery loop and budgets.
 ---
 
 # Aircraft geometry pass
 
-Source of truth for the current fix list:
-[`docs/specs/0005-aircraft-visual-differences.md`](../../../docs/specs/0005-aircraft-visual-differences.md).
-Review method: `aircraft-visual-review` skill.
+Source of truth for the current work:
+[`docs/specs/0006-blueprint-driven-aircraft.md`](../../../docs/specs/0006-blueprint-driven-aircraft.md)
+and [ADR-0010](../../../docs/adr/0010-blueprint-driven-aircraft.md). The older detail
+list in spec 0005 is still a useful input. Review method: `aircraft-visual-review` skill.
+
+## Shapes come from drawings, not from typed numbers
+
+Primary shapes (fuselage, wing, tailplane, fin/rudder, canopy top line, spinner,
+nacelles) loft from `art/aircraft/<id>/profiles.json`, which
+`tools/blueprint_extract.py` generates from the CC0/public-domain 3-view named in
+`art/aircraft/<id>/blueprint.json`. Use `tools/blender/aircraft_blueprint.py`
+(`Blueprint.top_curve/bottom_curve/half_width_curve` with *windows* where the
+silhouette belongs to another part, `planform`, `fin_outline`, `Planform`,
+`egg_section`). Do not type new outline tables; if the drawing is wrong, fix the
+blueprint config (crop, scale, `stretch`) and say why in it. Only CC0/PD drawings may
+be traced; CC BY-SA drawings are visual cross-checks.
+
+Every shape change is accepted by numbers first:
+`python3 tools/blueprint_score.py --aircraft <id>` → side/top IoU ≥ 0.93 and an overlay
+(`build/blueprint/<id>/<id>-overlay-*.png`: red = drawing only, blue = model only)
+without systematic offsets. Screenshots come after that.
+
+Each builder fixes the model frame with two numbers: spinner-tip Y and thrust-line Z.
+Pick them so the cockpit eye point (0, +0.05, 0.72) sits under the canopy (hood top
+~0.15–0.25 m above it) and the wheels stay on the gear contacts in `aircraft.json`.
+
+## Paint is data
+
+`art/aircraft/<id>/scheme.json` holds the scheme as smooth vector shapes in four
+projections (plan upper/lower over x,y; side starboard/port over y,z; model metres).
+`tools/blender/aircraft_paint.py` packs all textured airframe meshes into **one**
+atlas (`split_detail` → `atlas_unwrap`), bakes panel-line normals and AO from joined
+proxies, and bakes the projected scheme into the albedo (`bake_paint` → `weather`).
+Never unwrap textured objects one by one: they share one image and would overlap.
 
 ## Never edit the models by hand
 
@@ -34,8 +65,14 @@ Ju 88), `AileronL/R`, `FlapL/R`, `ElevatorL/R`, `Rudder`, `GearMainL/R`, `GearTa
 ## Loop (one logical fix per commit)
 
 ```bash
-# 1. build LOD0 + rebake normal/AO (minutes per aircraft)
+# 0. (re)extract profiles when the blueprint config or drawing changes
+python3 tools/blueprint_extract.py --aircraft <id> --profiles
+
+# 1. build LOD0 + rebake normal/AO/paint (1–3 minutes per aircraft)
 blender --background --python tools/blender/build_<id>.py
+
+# 1b. silhouette score against the drawing (IoU >= 0.93)
+python3 tools/blueprint_score.py --aircraft <id>
 
 # 2. validate span/length/tris and contract nodes
 blender --background --python tools/blender/validate_aircraft.py -- \
@@ -89,9 +126,12 @@ Check these first; they account for most of spec 0005:
   visible in profile (Spitfire/Bf 109/P-51D).
 - **Scoops/baths**: boxy boxes hanging below the wing; make them flush wedges with a
   rounded intake lip (Spitfire radiator/oil cooler, P-51D belly scoop is already close).
-- **Paint/UV**: hard-edged random blotch camo and a straight bright underside band;
-  keep the atlas/pack and adjust the generated masks, not the UV layout, unless the
-  geometry needs new UV islands.
+- **Paint/UV**: edit `scheme.json` (shapes, demarcation, bands, flashes) and rebuild;
+  the bake follows any geometry change. Material colours in builders are *linear*
+  (sRGB 42/52/104 roundel blue is linear 0.023/0.034/0.138); scheme colours are sRGB.
+- **Primary shape wrong** (fuselage depth, wing position, tail length): check the
+  overlay first. Every one of these in the old builders came from typed station
+  tables, not from the drawing.
 
 ## Budgets and constraints
 
