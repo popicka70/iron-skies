@@ -139,10 +139,11 @@ Distances are 3D camera distances, so altitude naturally pushes everything outwa
   landmarks.json         theatre-wide placements (asset, transform, id)
 ```
 
-Instance record (32 bytes, little-endian): `id u32`, east/north `f32` (cell-relative),
-base elevation `f32`, yaw `u16`, length/width `u16` (dm), eave height `u8` (0.25 m),
+Instance record (32 bytes, little-endian): `id u64` (OSM area id × 64 + outer ring × 8 +
+part; part 7 = generated church tower), east/north `f32` (cell-relative),
+base elevation `f32`, yaw `u16`, length/width `u16` (dm), eave height `u8` (0.5 m),
 roof type `u8`, roof pitch `u8`, archetype `u8`, palette `u8`, flags `u8` (landmark,
-procedural, destructible, extruded-ref), 4 bytes reserved. Ground elevation is **not**
+procedural, destructible, extruded, multipart). Ground elevation is **not**
 baked: the runtime terrain is a composite (continental base, regional layers, streamed
 tiles, mountain patches, carved rivers), so the streamer samples `ITerrainSource.HeightAt`
 at each footprint's corners during its budgeted commit — the same source `OsmDetail`

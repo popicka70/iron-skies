@@ -1,0 +1,138 @@
+"""Validate a world-structures bundle (spec 0009, ADR-0011).
+
+Checks the manifest schema and version, decodes every cell, and enforces:
+
+* the cell file exists, decodes, matches its manifest entry (x, y, counts, bytes);
+* every record lies inside its cell (±150 m slack: parts of a large building stay in its centroid cell);
+* record IDs are unique across the bundle;
+* archetype/roof enums are in range; sizes and heights are plausible;
+* per-cell caps (records, meshes, compressed bytes) hold;
+* extruded meshes reference valid vertices.
+
+Usage:
+    python3 tools/check_structures.py game/assets/terrain/normandy-1944/structures/manifest.json
+
+Exit status 0 when there are no issues.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "mapgen"))
+from structures_common import ARCHETYPES, FORMAT_VERSION, ROOFS, decode_cell  # noqa: E402
+
+MAX_RECORDS_PER_CELL = 12_000
+MAX_MESHES_PER_CELL = 1_500
+MAX_CELL_BYTES = 512 * 1024
+EDGE_SLACK_M = 150.0   # multi-box parts of large buildings stay with the centroid cell
+REQUIRED = ("version", "crs", "origin", "cellSizeMeters", "archetypes", "roofs",
+            "attribution", "cells", "counts")
+
+
+def check(manifest_path: Path, max_issues: int = 50) -> list[str]:
+    issues: list[str] = []
+
+    def issue(text: str) -> None:
+        if len(issues) < max_issues:
+            issues.append(text)
+
+    manifest = json.loads(manifest_path.read_text())
+    for key in REQUIRED:
+        if key not in manifest:
+            issue(f"manifest: missing '{key}'")
+    if issues:
+        return issues
+    if manifest["version"] != FORMAT_VERSION:
+        issue(f"manifest: version {manifest['version']} != {FORMAT_VERSION}")
+    if manifest["archetypes"] != list(ARCHETYPES):
+        issue("manifest: archetype table differs from structures_common.ARCHETYPES")
+    if manifest["roofs"] != list(ROOFS):
+        issue("manifest: roof table differs from structures_common.ROOFS")
+    if not any("OpenStreetMap" in a for a in manifest["attribution"]):
+        issue("manifest: OSM attribution missing")
+
+    size = float(manifest["cellSizeMeters"])
+    root = manifest_path.parent
+    seen: set[int] = set()
+    records_total = meshes_total = 0
+    for entry in manifest["cells"]:
+        path = root / entry["file"]
+        label = f"cell {entry['x']},{entry['y']}"
+        if not path.exists():
+            issue(f"{label}: {entry['file']} missing")
+            continue
+        blob = path.read_bytes()
+        if len(blob) != entry["bytes"]:
+            issue(f"{label}: {len(blob)} bytes != manifest {entry['bytes']}")
+        if len(blob) > MAX_CELL_BYTES:
+            issue(f"{label}: {len(blob)} bytes over cap {MAX_CELL_BYTES}")
+        try:
+            x, y, records, meshes = decode_cell(blob)
+        except Exception as error:  # noqa: BLE001 - report and continue
+            issue(f"{label}: decode failed: {error}")
+            continue
+        if (x, y) != (entry["x"], entry["y"]):
+            issue(f"{label}: header says {x},{y}")
+        if len(records) != entry["records"] or len(meshes) != entry["meshes"]:
+            issue(f"{label}: counts {len(records)}/{len(meshes)} != manifest")
+        if len(records) > MAX_RECORDS_PER_CELL:
+            issue(f"{label}: {len(records)} records over cap {MAX_RECORDS_PER_CELL}")
+        if len(meshes) > MAX_MESHES_PER_CELL:
+            issue(f"{label}: {len(meshes)} meshes over cap {MAX_MESHES_PER_CELL}")
+        records_total += len(records)
+        meshes_total += len(meshes)
+        for r in records:
+            if r.id in seen:
+                issue(f"{label}: duplicate id {r.id}")
+            seen.add(r.id)
+            if not (-EDGE_SLACK_M <= r.east <= size + EDGE_SLACK_M
+                    and -EDGE_SLACK_M <= r.north <= size + EDGE_SLACK_M):
+                issue(f"{label}: record {r.id} at {r.east:.1f},{r.north:.1f} outside cell")
+            if r.archetype >= len(ARCHETYPES) or r.roof >= len(ROOFS):
+                issue(f"{label}: record {r.id} enum out of range")
+            if not (0.4 <= r.width <= r.length + 0.1 and r.length <= 400.0):
+                issue(f"{label}: record {r.id} size {r.length:.1f}×{r.width:.1f}")
+            if not (1.0 <= r.eave <= 127.5):
+                issue(f"{label}: record {r.id} eave {r.eave}")
+            if r.pitch > 85:
+                issue(f"{label}: record {r.id} pitch {r.pitch}")
+        for m in meshes:
+            if m.id in seen:
+                issue(f"{label}: duplicate id {m.id}")
+            seen.add(m.id)
+            count = sum(len(ring) for ring in m.rings)
+            if not m.rings or len(m.rings[0]) < 3:
+                issue(f"{label}: mesh {m.id} has no outer ring")
+            if not m.triangles:
+                issue(f"{label}: mesh {m.id} has no triangles")
+            if any(i >= count for tri in m.triangles for i in tri):
+                issue(f"{label}: mesh {m.id} triangle index out of range")
+    counts = manifest["counts"]
+    if counts.get("records") != records_total or counts.get("meshes") != meshes_total:
+        issue(f"manifest: totals {counts.get('records')}/{counts.get('meshes')} "
+              f"!= cells {records_total}/{meshes_total}")
+    return issues
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("manifest", type=Path)
+    args = parser.parse_args(argv)
+    issues = check(args.manifest)
+    manifest = json.loads(args.manifest.read_text())
+    counts = manifest.get("counts", {})
+    print(f"{args.manifest}: {len(manifest.get('cells', []))} cells, "
+          f"{counts.get('records')} records, {counts.get('meshes')} meshes, "
+          f"{counts.get('bytes', 0) / 1_048_576:.1f} MiB")
+    for text in issues:
+        print(f"  ISSUE {text}")
+    print(f"{len(issues)} issue(s)")
+    return 1 if issues else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

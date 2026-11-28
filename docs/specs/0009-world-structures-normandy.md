@@ -69,8 +69,12 @@ Phase B — offline pipeline
    30,797 two boxes, 6,091 three boxes, 3,618 extruded. Output **376 cells, 217,081
    records + 3,618 meshes, 5.2 MiB**; busiest cell central Caen (0,−3): 5,087 records,
    137 KiB; median 335 records/cell.
-5. [ ] `tools/check_structures.py`: schema/version, per-cell instance and byte caps, ID uniqueness, landmark references. Unit tests for OBB fit,
-   decomposition and era rules (`tests/` Python or a `dotnet test` fixture reader).
+5. [x] `tools/check_structures.py`: schema/version, per-cell record/mesh/byte caps,
+   cell bounds, enum ranges, size/height plausibility, ID uniqueness, mesh indices.
+   20 unit tests in `tests/python/test_structures.py` (OBB fit, decomposition,
+   triangulation, era rules, classification, heights, codec), run by the new CI job
+   `tools`. The checker caught duplicate IDs from multi-outer-ring buildings; IDs are
+   now area id × 64 + ring × 8 + part. Normandy: 0 issues.
 6. [ ] L2 blocks: union/buffer footprints per urban block, merge into prisms with
    area-weighted height, write `structures/blocks/*.bin`.
 
@@ -113,6 +117,7 @@ Phase D — gameplay and verification
 python3 tools/mapgen/fetch_structure_sources.py --theatre normandy-1944
 python3 tools/mapgen/build_structures.py --theatre normandy-1944
 python3 tools/check_structures.py game/assets/terrain/normandy-1944/structures/manifest.json  # 0 issues
+python3 -m unittest discover -s tests/python
 python3 tools/check_licenses.py
 dotnet test                                   # incl. obstacle-query tests
 dotnet build game/IronSkies.Game.csproj
@@ -149,7 +154,7 @@ visible at 400 km/h.
 
 ## Remaining work
 
-1. Step 5: `check_structures.py` and Python unit tests (OBB fit, decomposition, era rules, codec).
+1. Step 6: L2 merged block prisms per 8 km block cell.
 2. Era tuning from in-game review: GHSL keeps 1960s–70s Caen suburbs (Hérouville);
    settlement radii keep modern houses at village edges.
 3. Next regions after Normandy: Rhine/Ruhr (dams: Möhne, Eder), Paris, south England.
@@ -161,4 +166,5 @@ visible at 400 km/h.
 - 2026-11-28 — `7f1377f` — concept, ADR-0011 (proposed) and Normandy slice plan.
 - 2026-11-28 — `c0fb16b` — step 2: Normandy era rules, GHSL licence recorded, ADR-0011 accepted.
 - 2026-11-28 — `66be724` — step 3: pinned Geofabrik + GHSL source fetcher.
-- 2026-11-28 — (this commit) — step 4: structures builder, format v1 codec, Normandy counts.
+- 2026-11-28 — `b03bc82` — step 4: structures builder, format v1 codec, Normandy counts.
+- 2026-11-28 — (this commit) — step 5: bundle checker, 20 Python unit tests, CI job; unique multi-ring IDs.

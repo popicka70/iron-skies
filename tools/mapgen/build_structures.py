@@ -39,6 +39,7 @@ from structures_common import (  # noqa: E402
 GENERATOR = "tools/mapgen/build_structures.py 1"
 OBB_MIN_FILL = 0.80          # footprint area / box area accepted as a box
 MAX_PARTS = 3
+MAX_OUTER_RINGS = 8          # outer rings kept per multipolygon building
 SETTLEMENT_RANK = {"city": 4, "town": 3, "village": 2, "hamlet": 1, "rural": 0}
 
 
@@ -221,7 +222,7 @@ def triangulate(polygon) -> tuple[list[list[tuple[float, float]]], list[tuple[in
 
 @dataclass
 class Footprint:
-    id: int                  # osmium area id (2*way or 2*relation+1)
+    id: int                  # osmium area id × 8 + outer-ring index
     tags: dict
     polygon: object          # shapely Polygon, local metres
     settlement: str = "rural"
@@ -462,14 +463,15 @@ def read_osm(theatre: Theatre, pbf: Path):
         kind = tags.get("landuse")
         if not is_building and kind not in ("retail", "commercial", "farmyard"):
             continue
-        for outer in obj.outer_rings():
+        for ring_index, outer in enumerate(obj.outer_rings()):
             first = outer[0]
-            if not inside(first.lon, first.lat):
+            if not inside(first.lon, first.lat) or ring_index >= MAX_OUTER_RINGS:
                 break
             ring = [(n.lon, n.lat) for n in outer]
             inners = [[(n.lon, n.lat) for n in inner] for inner in obj.inner_rings(outer)]
             if is_building:
-                buildings.append((obj.id, tags, ring, inners))
+                # Footprint id = area id × 8 + outer ring: unique per polygon.
+                buildings.append(((obj.id << 3) | ring_index, tags, ring, inners))
             else:
                 landuse.append((kind, ring, inners))
     return buildings, landuse, places
