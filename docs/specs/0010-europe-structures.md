@@ -125,7 +125,7 @@ P4 [ ] **Tiled, resumable, parallel build.** Split the region into 64 km build t
 P5 [ ] **Height source for estimates.** Replace the theatre heightmap sampler with a
    continental one (30 m tiles → 90 m tiles → 250/500 m → 2 km base) used for elevation
    estimates and bridge valley depth.
-P6 [ ] **Golden fixture.** A hand-written `tests/data/structures/mini.osm` (≈40
+P6 [x] **Golden fixture.** A hand-written `tests/data/structures/mini.osm` (≈40
    buildings, roads, a rail bridge, a church, a castle) and an end-to-end test that runs
    the builder on it and checks the counts and the checker — no network, runs in CI.
 P7 [ ] **Runtime multi-bundle catalog.** `StructureStreamer` reads the region ids from
@@ -254,8 +254,14 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Remaining work
 
-1. P6 (golden fixture) — in progress; P1 done.
-2. P2–P4 (region configs, multi-PBF fetch, tiled build) — critical path.
+1. P1 and P6 done. Next: P2–P4 (region configs, multi-PBF fetch, tiled build) —
+   critical path.
+2. **L2 notch bug** (found by P6): `build_blocks` assigns members to merged pieces with
+   `STRtree.query(centroids, predicate="within")`, so a concave footprint whose centroid
+   lies outside its own polygon (an L whose centroid falls in the notch) contributes no
+   weight and its prism is dropped. Fix with `polygon.representative_point()` instead of
+   the centroid, add a fixture element, and record the new Normandy digest (bytes will
+   change in blocks only).
 3. Spec 0009 steps 13–16 in parallel (landmarks, dams, obstacle query, telemetry).
 4. R02 as the first rollout region using the playbook unchanged; fix the playbook where
    it was unclear.
@@ -267,3 +273,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — `f231975` — review resolutions: theatres/ is the region directory, ids with year, `--theatre` flag, bundle path, ownership registry, acceptance split into today/target, P1 digest baseline (`check_structures.py --digest`).
 - 2026-11-28 — `e3e38f0` — P2 bounds decided: `bounds_m` in local metres on the 8 km grid, `structures.toml` sole authority (no equality with `[geodesy]`), Normandy → ±24 km with a band-limited diff check.
 - 2026-11-28 — `36cb8e2` — P1: per-archetype defaults (`[archetypes.*]`) and global `[roof_tags]` moved to `era/normandy.toml`; Normandy digest unchanged (`e6ee8b8d…`, verified by an independent clean rebuild). Implemented by DeepSeek V4.1 Flash via OpenCode, reviewed by Claude.
+- 2026-11-28 — `82ce424` — P6: offline golden fixture (`tests/data/structures/mini.osm`, 9 end-to-end tests, injectable `build()` inputs, CI installs osmium + rasterio); Normandy digest unchanged; found the L2 notch bug. Implemented by DeepSeek V4.1 Flash via OpenCode, reviewed by Claude.
