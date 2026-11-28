@@ -200,17 +200,6 @@ Run 60–75 s with `--telemetry` across the densest city; parse the JSONL lines:
 `structCommitWorstMs` ≤ 4, pending drains to 0. Note the GPU used; budgets in
 `architecture/structures.md` are for a GTX 1060.
 
-### 4.9 Add a landmark (after spec 0009 step 13a lands)
-
-1. Find the OSM object in the pinned PBF, not on the website (ids drift): search by name
-   with pyosmium over the region bbox and note `way/<id>` or `relation/<id>`.
-2. Add a `[[landmark]]` entry to `theatres/<id>/landmarks.toml` with a `kind` from the
-   architecture doc table; set `height_m` from a cited source (Wikipedia/Mérimée) or a
-   reasoned estimate stated in a TOML comment.
-3. Structures gone since 1944 use `source = "manual"` with lat/lon, heading, size and a
-   comment naming the historical source.
-4. Rebuild, run the checker, review at 300 m from two sides (§4.6).
-
 ### 4.8 Debugging "missing" geometry — do these in order
 
 1. **Is it in the data?** Decode the cell with `structures_common.decode_cell_full()` and
@@ -223,6 +212,17 @@ Run 60–75 s with `--telemetry` across the densest city; parse the JSONL lines:
    exactly this) before touching structures.
 5. **Is it faded?** Check the `fade` instance uniform and `VisibilityRange*`.
 Remove every debug change before committing (`grep -n DEBUG game/scripts`).
+
+### 4.9 Add a landmark (after spec 0009 step 13a lands)
+
+1. Find the OSM object in the pinned PBF, not on the website (ids drift): search by name
+   with pyosmium over the region bbox and note `way/<id>` or `relation/<id>`.
+2. Add a `[[landmark]]` entry to `theatres/<id>/landmarks.toml` with a `kind` from the
+   architecture doc table; set `height_m` from a cited source (Wikipedia/Mérimée) or a
+   reasoned estimate stated in a TOML comment.
+3. Structures gone since 1944 use `source = "manual"` with lat/lon, heading, size and a
+   comment naming the historical source.
+4. Rebuild, run the checker, review at 300 m from two sides (§4.6).
 
 ## 5. Era rules guide
 
