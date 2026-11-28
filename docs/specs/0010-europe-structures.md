@@ -233,9 +233,21 @@ P10 [ ] **Tier B product.** Continental pass writing only blocks: primary/second
    load only where no Tier A block exists.
 P11 [ ] **Server/obstacle at scale.** Lazy cell loading with an LRU for the obstacle
    query (mirrors the 128-tile height LRU).
-P12 [ ] **Region perf gate.** `tools/structures_flight_paths.py --theatre <id>` emits the
-   three densest-city flight paths; `--structures-test` flies them; `check_telemetry.py
-   --budget structures` gates the result.
+P12 [ ] **Region perf gate.** `tools/structures_flight_paths.py --theatre <id>` reads the
+   region bundle (`structures/manifest.json`), picks the `--count 3` densest 2 km cells by
+   record count (centres ≥ 6 km apart), emits a straight 16 km pass through each centre
+   (heading through the next-densest centre) plus one path chaining all centres, and
+   records `agl_m`/`speed_ms` (defaults 150 m, 130 m/s; 120 m/s makes the default
+   Normandy set 613 s, just over the 600 s gate). `--structures-test paths.json`
+   flies each path kinematically at ground + AGL (smoothed, level, heading along the
+   path, engine running, normal chase camera and streaming focus), forces telemetry,
+   prints `[structures-test] path <name> done` per path and `[structures-test] complete`,
+   then quits. `check_telemetry.py --budget structures --agl 150` gates the result; with
+   `--agl` it also requires ≥ 80 % of samples within ±25 m of the requested height.
+   **Normandy result (2026-11-28):** `cell_0_-3`, `cell_3_3`, `cell_9_4` (16.0 km each)
+   plus the 25.6 km chain = 73.6 km, 566 s at 130 m/s. 563 samples, AGL within ±25 m
+   for 99.8 % (one 178 m sample on a steep drop), worst commit 2.8 ms, average 1.5 ms,
+   689 geometry instances, 2.17 M triangles, pending 0, hitches 0 — PASS.
 
 ### Phase 2 — Tier A regions
 
