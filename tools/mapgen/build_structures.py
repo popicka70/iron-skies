@@ -2052,6 +2052,11 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
             "registry": (file_hash(REGISTRY_PATH) if REGISTRY_PATH.exists()
                          else value_hash(registry)),
             "landmarks": file_hash(landmarks_file),
+            # GHSL decides the era mask and the installed height sources decide
+            # elevations and bridge types, so both invalidate tiles too.
+            "ghsl": value_hash(sorted(file_hash(Path(path)) for path in ghsl_files)),
+            "heights": value_hash(sample_height.describe()
+                                  if hasattr(sample_height, "describe") else "custom"),
         }
         return build_tiled(theatre, osm_file, ghsl_files, sample_height,
                            out_dir, registry, regions, landmark_specs, era,

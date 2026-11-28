@@ -158,7 +158,7 @@ P4 [ ] **Tiled, resumable, parallel build** — split (2026-11-28):
      `6d8971646eb2a97dec9e9add6bab90271836585bf7a41d41e1b819fd63b865d9` (465 files),
      checker 0 issues, `diff` of the per-file lists empty. The fixture golden test
      builds single and tiled and requires byte-identical bundles.
-   - P4b [ ] **Parallel + resumable.** `--tiled --workers N` (default 1) runs the
+   - P4b [x] **Parallel + resumable.** `--tiled --workers N` (default 1) runs the
      per-tile builds in a `ProcessPoolExecutor` (Linux `fork`); a task carries the
      tile key and the bucket path, and each worker writes only its tile's cells,
      blocks and partial. A worker exception is logged with the tile key and
@@ -342,8 +342,8 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Remaining work
 
-1. P1, P2, P3, P4a, P5, P6 done. Next: P4b (parallel + resumable), then P4c
-   (country scale, compact buckets) — critical path.
+1. P1–P3, P4a, P4b, P5, P6 done. Next: P4c (country scale, compact buckets) —
+   critical path; then P7/P8 (runtime multi-bundle, packaging).
 2. Spec 0009 steps 13–16 in parallel (landmarks, dams, obstacle query, telemetry).
 3. R02 as the first rollout region using the playbook unchanged; fix the playbook where
    it was unclear.
@@ -363,3 +363,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — on `feature/0010-p4a-tiles` — P4a follow-up: one ownership point for output cells/blocks (the simplify(0.3) centroid that keys the cell), a 200 m decision margin for neighbour/density/landmark inputs, and a P4b/P4c note on the 270 MiB bucket size. Implemented by DeepSeek V4.1 Flash via OpenCode.
 - 2026-11-28 — `e8e88e9` — P5: `tools/mapgen/height_source.py` chain (region layer → 30 m → 90 m → 250/500 m → 2 km tiles, lazy LRU); Normandy interior unchanged, 20–24 km band now real heights (2 viaducts → stone arch); digest `c8f0a21e…` after merging 13a. DeepSeek, reviewed by Claude.
 - 2026-11-28 — `b6020b1`, `c99f12c` — P4a: 64 km tiled build (bucket → per-tile build → merge) byte-identical to the single pass incl. manifest; ownership follows the cell key (fixed in review); verified after merging P5: single = tiled = `c8f0a21e…`. DeepSeek, reviewed by Claude.
+- 2026-11-28 — `bfe3bf2` + review fix — P4b: `--tiled --workers N`, bucket/tile markers keyed by inputs + code hash (GHSL and height-source keys added in review), JSONL log, stale-file cleanup, 8 resume tests. Normandy 4 workers 2 m 3 s (single 3 m 30 s), no-op rerun 0.37 s, digest `c8f0a21e…`. DeepSeek, reviewed by Claude.
