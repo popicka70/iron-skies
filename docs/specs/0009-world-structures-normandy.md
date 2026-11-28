@@ -50,8 +50,11 @@ Phase A — concept and data
    CC BY 4.0 and recorded in `docs/assets-and-licensing.md`; state is June 1944
    pre-battle (Caen intact). ADR-0011 accepted. Ground elevation is sampled at runtime
    from the composite terrain rather than baked (see architecture doc).
-3. [ ] `tools/mapgen/fetch_osm_pbf.py`: download + SHA-256 pin of the Geofabrik
-   Normandy PBF; `osmium extract` to the theatre bounds (+2 km margin).
+3. [x] `tools/mapgen/fetch_structure_sources.py`: downloads the Geofabrik
+   `basse-normandie` snapshot (138 MiB) and the GHSL 1975 tiles R4_C18/R4_C19 into
+   `~/.cache/iron-skies/`, pinned by file name + SHA-256 in
+   `theatres/normandy-1944/structures.lock.json`; inputs in `structures.toml`. No
+   separate extract: the builder bbox-filters the regional PBF (pyosmium).
 
 Phase B — offline pipeline
 4. [ ] `tools/mapgen/build_structures.py` (stage 1): read PBF, apply era rules, classify
@@ -99,7 +102,7 @@ Phase D — gameplay and verification
 ## Acceptance and verification
 
 ```bash
-python3 tools/mapgen/fetch_osm_pbf.py --theatre normandy-1944
+python3 tools/mapgen/fetch_structure_sources.py --theatre normandy-1944
 python3 tools/mapgen/build_structures.py --theatre normandy-1944
 python3 tools/check_structures.py game/assets/terrain/normandy-1944/structures/manifest.json  # 0 issues
 python3 tools/check_licenses.py
@@ -138,7 +141,7 @@ visible at 400 km/h.
 
 ## Remaining work
 
-1. Step 3: pinned Geofabrik PBF download and theatre extract.
+1. Step 4: `build_structures.py` stage 1 (era filter, archetypes, OBB cells).
 2. Next regions after Normandy: Rhine/Ruhr (dams: Möhne, Eder), Paris, south England.
 3. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
    with sparse OSM.
@@ -146,4 +149,5 @@ visible at 400 km/h.
 ## Changelog
 
 - 2026-11-28 — `7f1377f` — concept, ADR-0011 (proposed) and Normandy slice plan.
-- 2026-11-28 — (this commit) — step 2: Normandy era rules, GHSL licence recorded, ADR-0011 accepted.
+- 2026-11-28 — `c0fb16b` — step 2: Normandy era rules, GHSL licence recorded, ADR-0011 accepted.
+- 2026-11-28 — (this commit) — step 3: pinned Geofabrik + GHSL source fetcher.

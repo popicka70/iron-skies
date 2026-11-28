@@ -18,6 +18,19 @@ through the OSM API (a fallback while the public Overpass instances are saturate
 hedges, buildings, woods, streams + manifest, resumable, prune/dedupe). **Next:**
 broader OSM object coverage and EU-Hydro rivers.
 
+## World structures (spec 0009)
+
+Requires `osmium` (pyosmium) and `shapely` in addition to rasterio:
+`python3 -m pip install --user osmium shapely`.
+
+```bash
+# Download/verify the pinned Geofabrik PBF and GHSL 1975 tiles (cached in ~/.cache)
+python3 tools/mapgen/fetch_structure_sources.py --theatre normandy-1944 [--repin]
+```
+
+Inputs live in `theatres/<id>/structures.toml` (pins in `structures.lock.json`), era
+rules in `tools/mapgen/era/<region>.toml`. See `docs/architecture/structures.md`.
+
 ## Planned usage
 
 ```bash

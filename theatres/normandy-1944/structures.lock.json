@@ -1,0 +1,20 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C18": "c42c4b28b56d1e926586187dfaf93a8d8726159563dfe29b5f5a9417e5767aaf",
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289"
+    },
+    "tiles": [
+      "R4_C18",
+      "R4_C19"
+    ],
+    "version": "V1-0"
+  },
+  "osm": {
+    "bytes": 144750493,
+    "file": "basse-normandie-261127.osm.pbf",
+    "region": "europe/france/basse-normandie",
+    "sha256": "98fb87f001cc911c2048913de8936c1af5da167b2de41fc0fa317ee5f80232c5"
+  }
+}
