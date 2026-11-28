@@ -216,6 +216,14 @@
   <node id="1212" lat="49.222222" lon="-0.3656515" version="1"></node>
   <node id="1213" lat="49.2225095" lon="-0.3656362" version="1"></node>
   <node id="1214" lat="49.222512" lon="-0.365746" version="1"></node>
+  <node id="1215" lat="49.2234954" lon="-0.3672458" version="1"></node>
+  <node id="1216" lat="49.2234923" lon="-0.3671086" version="1"></node>
+  <node id="1217" lat="49.2235731" lon="-0.3671043" version="1"></node>
+  <node id="1218" lat="49.2235763" lon="-0.3672415" version="1"></node>
+  <node id="1219" lat="49.2235093" lon="-0.3670665" version="1"></node>
+  <node id="1220" lat="49.2235062" lon="-0.3669293" version="1"></node>
+  <node id="1221" lat="49.223587" lon="-0.366925" version="1"></node>
+  <node id="1222" lat="49.2235902" lon="-0.3670622" version="1"></node>
   <way id="2000" version="1"><nd ref="1001"/><nd ref="1002"/><nd ref="1003"/><nd ref="1004"/><nd ref="1001"/><tag k="building" v="house"/></way>
   <way id="2001" version="1"><nd ref="1005"/><nd ref="1006"/><nd ref="1007"/><nd ref="1008"/><nd ref="1005"/><tag k="building" v="house"/></way>
   <way id="2002" version="1"><nd ref="1009"/><nd ref="1010"/><nd ref="1011"/><nd ref="1012"/><nd ref="1009"/><tag k="building" v="house"/></way>
@@ -276,5 +284,7 @@
   <way id="2057" version="1"><nd ref="1205"/><nd ref="1206"/><tag k="railway" v="tram"/></way>
   <way id="2058" version="1"><nd ref="1207"/><nd ref="1208"/><tag k="railway" v="disused"/></way>
   <way id="2059" version="1"><nd ref="1209"/><nd ref="1210"/><nd ref="1211"/><nd ref="1212"/><nd ref="1213"/><nd ref="1214"/><nd ref="1209"/><tag k="building" v="yes"/></way>
+  <way id="2060" version="1"><nd ref="1215"/><nd ref="1216"/><nd ref="1217"/><nd ref="1218"/><nd ref="1215"/><tag k="building" v="house"/></way>
+  <way id="2061" version="1"><nd ref="1219"/><nd ref="1220"/><nd ref="1221"/><nd ref="1222"/><nd ref="1219"/><tag k="building" v="house"/></way>
   <relation id="3000" version="1"><member type="way" ref="2042" role="outer"/><member type="way" ref="2043" role="outer"/><tag k="building" v="yes"/><tag k="type" v="multipolygon"/></relation>
 </osm>

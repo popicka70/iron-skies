@@ -6,6 +6,7 @@ Needs numpy and shapely; no network, PBF or GHSL data.
 
 from __future__ import annotations
 
+import json
 import math
 import sys
 import tempfile
@@ -19,6 +20,8 @@ sys.path.insert(0, str(ROOT / "tools" / "mapgen"))
 from shapely.geometry import Polygon  # noqa: E402
 
 import build_structures as bs  # noqa: E402
+import check_structures as cs  # noqa: E402
+import landmarks as lm  # noqa: E402
 import network as net  # noqa: E402
 import structures_common as sc  # noqa: E402
 
@@ -341,6 +344,175 @@ class RegionConfigTests(unittest.TestCase):
                 with mock.patch.object(sc, "THEATRES", root):
                     with self.assertRaises(SystemExit):
                         sc.load_theatre("fixture-region-1944")
+
+
+class LandmarkSchemaTests(unittest.TestCase):
+    """landmarks.toml schema and footprint helpers (spec 0009 step 13a)."""
+
+    def write_toml(self, text: str) -> Path:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = Path(directory.name) / "landmarks.toml"
+        path.write_text(text)
+        return path
+
+    def theatre(self) -> sc.Theatre:
+        return sc.Theatre(
+            id="fixture", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+            origin_n=sc.ORIGIN_NORTHING,
+            bounds_m=(-8000.0, -8000.0, 8000.0, 8000.0), tier="A",
+            config={}, lock_path=Path("structures.lock.json"))
+
+    OSM_ENTRY = (
+        '[[landmark]]\n'
+        'id = "a-castle"\n'
+        'name = "A Castle"\n'
+        'kind = "castle"\n'
+        'source = "osm"\n'
+        'osm = "way/42"\n'
+        'height_m = 10.0\n')
+
+    MANUAL_ENTRY = (
+        '[[landmark]]\n'
+        'id = "a-church"\n'
+        'name = "A Church"\n'
+        'kind = "church"\n'
+        'source = "manual"\n'
+        'lat = 49.22\n'
+        'lon = -0.36\n'
+        'heading_deg = 90.0\n'
+        'length_m = 30.0\n'
+        'width_m = 12.0\n'
+        'height_m = 9.0\n')
+
+    def test_missing_file_means_no_landmarks(self):
+        self.assertEqual(lm.load_landmarks(Path("/nonexistent/landmarks.toml")), [])
+
+    def test_osm_entry_defaults(self):
+        spec = lm.load_landmarks(self.write_toml(self.OSM_ENTRY))[0]
+        self.assertEqual(spec.style, "")
+        self.assertTrue(spec.replace_generic)
+        self.assertIsNone(spec.chimneys)
+        self.assertEqual(lm.osm_area_id(spec.osm), 84)          # way 42 → 2×42
+        self.assertEqual(lm.osm_area_id("relation/42"), 85)     # relation → 2n+1
+
+    def test_key_high_nibble_and_slug_crc(self):
+        import zlib
+        key = lm.landmark_key("normandy-1944", "caen-castle")
+        self.assertEqual(key, 0xF000000000000000
+                         | zlib.crc32(b"normandy-1944:caen-castle"))
+        self.assertEqual(key >> 60, 0xF)
+
+    def test_manual_rectangle_heading_east(self):
+        spec = lm.load_landmarks(self.write_toml(self.MANUAL_ENTRY))[0]
+        theatre = self.theatre()
+        ring, centre = lm.manual_ring(theatre, spec.lat, spec.lon,
+                                      spec.heading_deg, spec.length_m, spec.width_m)
+        # Heading 90° is east: the 30 m axis runs east/west, the 12 m across.
+        xs = [e for e, _ in ring]
+        ys = [n for _, n in ring]
+        self.assertAlmostEqual(max(xs) - min(xs), 30.0, places=2)
+        self.assertAlmostEqual(max(ys) - min(ys), 12.0, places=2)
+        self.assertAlmostEqual(centre[0], (min(xs) + max(xs)) / 2.0, places=2)
+        self.assertAlmostEqual(centre[1], (min(ys) + max(ys)) / 2.0, places=2)
+        # Counter-clockwise (positive signed area) and not closed.
+        area = sum(ring[i][0] * ring[(i + 1) % len(ring)][1]
+                   - ring[(i + 1) % len(ring)][0] * ring[i][1] for i in range(4)) / 2
+        self.assertAlmostEqual(area, 360.0, places=1)
+        self.assertNotEqual(ring[0], ring[-1])
+
+    def test_invalid_entries_fail_loudly_and_name_the_entry(self):
+        cases = {
+            "unknown key": self.OSM_ENTRY + 'colour = "red"\n',
+            "missing name": self.OSM_ENTRY.replace('name = "A Castle"\n', ""),
+            "bad slug": self.OSM_ENTRY.replace('id = "a-castle"', 'id = "A Castle"'),
+            "bad kind": self.OSM_ENTRY.replace('kind = "castle"', 'kind = "tower"'),
+            "bad source": self.OSM_ENTRY.replace('source = "osm"', 'source = "web"'),
+            "osm source without osm": self.OSM_ENTRY.replace('osm = "way/42"\n', ""),
+            "osm source with manual fields": self.OSM_ENTRY + 'lat = 49.2\n',
+            "manual source without size": self.MANUAL_ENTRY.replace(
+                'width_m = 12.0\n', ""),
+            "manual source with osm": self.MANUAL_ENTRY + 'osm = "way/42"\n',
+            "non-bool replace_generic": self.OSM_ENTRY + 'replace_generic = "yes"\n',
+            "height not positive": self.OSM_ENTRY.replace('height_m = 10.0',
+                                                          'height_m = 0.0'),
+            "duplicate id": self.OSM_ENTRY + self.OSM_ENTRY,
+        }
+        for label, text in cases.items():
+            with self.subTest(case=label):
+                path = self.write_toml(text)
+                with self.assertRaises(SystemExit) as raised:
+                    lm.load_landmarks(path)
+                self.assertIn("[[landmark]]", str(raised.exception))
+                slug = "A Castle" if label == "bad slug" else (
+                    "a-church" if label.startswith("manual") else "a-castle")
+                self.assertIn(slug, str(raised.exception))
+
+
+class LandmarkCheckerTests(unittest.TestCase):
+    """check_structures.landmark_issues validates landmarks.json (step 13a)."""
+
+    def entry(self, **overrides):
+        entry = {
+            "key": 0xF000000000000001,
+            "id": "a-castle",
+            "name": "A Castle",
+            "kind": "castle",
+            "style": "",
+            "height_m": 10.0,
+            "replace_generic": True,
+            "ring": [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
+            "centre": [5.0, 5.0],
+            "cell": [0, 0],
+        }
+        entry.update(overrides)
+        return entry
+
+    def issues(self, entries, version=1):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        (root / "landmarks.json").write_text(
+            json.dumps({"version": version, "landmarks": entries}))
+        return cs.landmark_issues(root / "manifest.json", 2000.0)
+
+    def test_valid_file(self):
+        self.assertEqual(self.issues([self.entry()]), [])
+
+    def test_bad_version(self):
+        self.assertTrue(any("version" in text for text in self.issues(
+            [self.entry()], version=2)))
+
+    def test_duplicate_ids_and_keys(self):
+        self.assertTrue(any("duplicate id" in text for text in self.issues(
+            [self.entry(), self.entry(key=0xF000000000000002)])))
+        self.assertTrue(any("duplicate key" in text for text in self.issues(
+            [self.entry(), self.entry(id="another")])))
+
+    def test_key_high_nibble(self):
+        self.assertTrue(any("high nibble" in text for text in self.issues(
+            [self.entry(key=0x1000000000000001)])))
+
+    def test_unknown_kind(self):
+        self.assertTrue(any("kind" in text for text in self.issues(
+            [self.entry(kind="tower")])))
+
+    def test_rings(self):
+        self.assertTrue(any("3 points" in text for text in self.issues(
+            [self.entry(ring=[[0.0, 0.0], [10.0, 0.0]])])))
+        bowtie = [[0.0, 0.0], [10.0, 10.0], [10.0, 0.0], [0.0, 10.0]]
+        self.assertTrue(any("self-intersects" in text for text in self.issues(
+            [self.entry(ring=bowtie)])))
+
+    def test_centre_and_cell(self):
+        self.assertTrue(any("outside" in text for text in self.issues(
+            [self.entry(centre=[20.0, 5.0])])))
+        self.assertTrue(any("cell" in text for text in self.issues(
+            [self.entry(cell=[1, 0])])))
+        # A centre past 2,000 m belongs to cell 1, and the checker accepts it.
+        self.assertEqual(self.issues([self.entry(
+            ring=[[2000.0, 0.0], [2010.0, 0.0], [2010.0, 10.0], [2000.0, 10.0]],
+            centre=[2005.0, 5.0], cell=[1, 0])]), [])
 
 
 class OwnershipTests(unittest.TestCase):

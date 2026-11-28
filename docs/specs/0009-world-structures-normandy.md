@@ -139,7 +139,8 @@ Phase C — runtime
     code-assembled `LandmarkKit` recipes per kind (no Blender GLBs), `landmarks.json` in
     the bundle, generic records inside a landmark footprint suppressed, near/far LOD of
     the same recipe drawn to 40 km (octahedral impostors deferred). Sub-steps:
-    13a schema + builder output + tests; 13b `LandmarkKit` castle/chateau/church/abbey;
+    13a schema + builder output + tests [x]; 13b `LandmarkKit`
+    castle/chateau/church/abbey;
     13c lighthouse/works/bascule (Pegasus); 13d Normandy `landmarks.toml` (OSM ids
     verified in the PBF) + review snapshots.
 14. [ ] Dam archetype on a synthetic test valley (no real dam in the square); first real
@@ -263,3 +264,4 @@ visible at 400 km/h.
   global gen1 GC pause, not a streaming step; streaming worst/mean now exclude runtime
   GC pause time (budgets and output unchanged).
 - 2026-11-28 — `9c4d97f`, `a4701c6` — step 16c: worker-side buffers, no upload-copy churn, JIT warm-up, finer first checkpoints; the streaming budget now excludes runtime GC pauses (global, also without structures) — five + two runs 2.3–2.8 ms. `gcPauseMs` telemetry added; the global GC issue recorded in Remaining work. DeepSeek, reviewed by Claude.
+- 2026-11-28 — `038f2b9` — step 13a: `landmarks.toml` schema (`tools/mapgen/landmarks.py`), OSM/manual footprints, `landmarks.json`, generic suppression, checker; Normandy unchanged except `landmarks: 0` (digest `6d897164…`). DeepSeek, reviewed by Claude.
