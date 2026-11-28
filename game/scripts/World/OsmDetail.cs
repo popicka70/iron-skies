@@ -133,6 +133,12 @@ public sealed partial class OsmDetail : Node3D
 
     public bool IsStreaming => _streaming;
 
+    /// <summary>
+    /// Set when a world-structures bundle draws the buildings (spec 0009); the
+    /// legacy flat-roofed extrusions are then skipped.
+    /// </summary>
+    public bool SkipBuildings { get; set; }
+
     public void Build(ITerrainSource map, string path)
     {
         _map = map;
@@ -589,7 +595,7 @@ public sealed partial class OsmDetail : Node3D
 
     private bool StepBuildings(TileBuild build)
     {
-        if (build.Lod != Lod.Near || build.Features.Buildings is null)
+        if (build.Lod != Lod.Near || SkipBuildings || build.Features.Buildings is null)
         {
             return NextStage(build);
         }
@@ -836,7 +842,7 @@ public sealed partial class OsmDetail : Node3D
         long roadsAt = System.Diagnostics.Stopwatch.GetTimestamp();
         int hedges = lod == Lod.Near ? BuildHedges(features.Hedges, parent) : 0;
         long hedgesAt = System.Diagnostics.Stopwatch.GetTimestamp();
-        int buildings = lod == Lod.Near
+        int buildings = lod == Lod.Near && !SkipBuildings
             ? BuildBuildings(features.Buildings, parent)
             : 0;
         long buildingsAt = System.Diagnostics.Stopwatch.GetTimestamp();

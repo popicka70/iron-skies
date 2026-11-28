@@ -1,0 +1,915 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Threading;
+using Godot;
+using FileAccess = Godot.FileAccess;
+
+namespace IronSkies.Game.World;
+
+/// <summary>
+/// Streams world structures (spec 0009, ADR-0011): 2 km instance cells (L0/L1) and
+/// 8 km merged block cells (L2) around the focus. Files are read and decoded on a
+/// worker thread; the main thread samples terrain height for each footprint and
+/// fills MultiMesh buffers within a per-frame budget, then commits one node per
+/// cell. Distance bands cross-fade per pixel in <c>structure.gdshader</c>.
+/// </summary>
+public sealed partial class StructureStreamer : Node3D
+{
+    // Distance bands (metres, 3D camera distance in the shader; 2D focus distance
+    // for loading). See docs/architecture/structures.md "Level of detail".
+    private const float NearFadeStart = 4500.0f;
+    private const float NearFadeEnd = 5000.0f;
+    private const float FarFadeStart = 19000.0f;
+    private const float FarFadeEnd = 21000.0f;
+    private const double CellLoadRadius = 6200.0;
+    private const double BlockLoadRadius = 22500.0;
+    private const double UnloadHysteresis = 1500.0;
+    private const double ShadowRadius = 1700.0;
+    private const double RefocusDistance = 200.0;
+    private const double BudgetMilliseconds = 1.5;
+    private const double AirfieldMargin = 25.0;
+    private const int FloatsPerInstance = 20;   // transform 12 + colour 4 + custom 4
+    private static readonly int[] FlatRoofColours = { 0, 1, 5 };
+
+    private enum Kind
+    {
+        Cell,
+        Block,
+    }
+
+    private sealed class Manifest
+    {
+        public int Version { get; set; }
+        public double CellSizeMeters { get; set; }
+        public double BlockSizeMeters { get; set; }
+        public string Palette { get; set; } = "normandy";
+        public List<Entry> Cells { get; set; } = new();
+        public List<Entry> Blocks { get; set; } = new();
+    }
+
+    private sealed class Entry
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
+        public string File { get; set; } = "";
+        public int Records { get; set; }
+        public int Meshes { get; set; }
+        public long Bytes { get; set; }
+    }
+
+    private sealed class Palette
+    {
+        public float[][] Walls { get; set; } = Array.Empty<float[]>();
+        public float[][] Roofs { get; set; } = Array.Empty<float[]>();
+        public Dictionary<string, ArchetypePalette> Archetypes { get; set; } = new();
+        public BlockPalette Blocks { get; set; } = new();
+    }
+
+    private sealed class ArchetypePalette
+    {
+        public int[] Walls { get; set; } = { 0 };
+        public int[] Roofs { get; set; } = { 0 };
+        public int Style { get; set; }
+    }
+
+    private sealed class BlockPalette
+    {
+        public int Wall { get; set; }
+        public int Roof { get; set; }
+    }
+
+    private readonly record struct Request(Kind Kind, int X, int Y, string Path);
+
+    private sealed class Decoded
+    {
+        public required Request Request { get; init; }
+        public StructureCell.Data? Data { get; init; }
+        public int[] RoofStart { get; init; } = Array.Empty<int>();   // per roof, into Data.Records
+        public int[] RoofCount { get; init; } = Array.Empty<int>();
+        public string? Error { get; init; }
+    }
+
+    /// <summary>Main-thread finishing state for one decoded cell.</summary>
+    private sealed class Job
+    {
+        public required Decoded Decoded { get; init; }
+        public required long Key { get; init; }
+        public float[][] Buffers = Array.Empty<float[]>();
+        public int[] Filled = Array.Empty<int>();
+        public int RecordIndex;
+        public int MeshIndex;
+        public readonly List<Vector3> Vertices = new();
+        public readonly List<Vector2> Uv = new();
+        public readonly List<Vector2> Uv2 = new();
+        public readonly List<Color> Colors = new();
+    }
+
+    private sealed class Resident
+    {
+        public required Node3D Node { get; init; }
+        public required Kind Kind { get; init; }
+        public required Vector2 Centre { get; init; }   // east/north of the cell centre
+        public int Instances;
+        public long Bytes;
+        public bool Shadows;
+    }
+
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNameCaseInsensitive = true,
+    };
+
+    private readonly Dictionary<long, Entry> _cellCatalog = new();
+    private readonly Dictionary<long, Entry> _blockCatalog = new();
+    private readonly Dictionary<long, Resident> _resident = new();
+    private readonly HashSet<long> _requested = new();
+    private readonly Queue<Job> _jobs = new();
+    private readonly BlockingCollection<Request> _requests = new();
+    private readonly ConcurrentQueue<Decoded> _results = new();
+    private Thread? _worker;
+    private ITerrainSource _map = null!;
+    private string _directory = "";
+    private double _cellSize;
+    private double _blockSize;
+    private ArrayMesh[] _kit = Array.Empty<ArrayMesh>();
+    private ShaderMaterial _instancedMaterial = null!;
+    private ShaderMaterial _bakedMaterial = null!;
+    private Palette _palette = new();
+    private int[][] _wallIndex = Array.Empty<int[]>();
+    private int[][] _roofIndex = Array.Empty<int[]>();
+    private int[] _style = Array.Empty<int>();
+    private double _focusEast = double.NaN;
+    private double _focusNorth = double.NaN;
+    private bool _enabled;
+
+    public bool IsEnabled => _enabled;
+    public int ResidentCells { get; private set; }
+    public int ResidentBlocks { get; private set; }
+    public int ResidentInstances { get; private set; }
+    public int PendingCount => _requested.Count + _jobs.Count;
+    public double WorstCommitMilliseconds { get; private set; }
+
+    public double ResidentMegabytes
+    {
+        get
+        {
+            long bytes = 0;
+            foreach (Resident r in _resident.Values)
+            {
+                bytes += r.Bytes;
+            }
+
+            return bytes / (1024.0 * 1024.0);
+        }
+    }
+
+    /// <summary>
+    /// Loads <c>&lt;directory&gt;/structures/manifest.json</c>. Returns false (and
+    /// stays inert) when the theatre has no structures bundle.
+    /// </summary>
+    public bool Build(ITerrainSource map, string directory)
+    {
+        _map = map;
+        _directory = directory.TrimEnd('/') + "/structures";
+        string manifestPath = $"{_directory}/manifest.json";
+        if (!FileAccess.FileExists(manifestPath))
+        {
+            GD.Print("Structures: no bundle for this theatre");
+            return false;
+        }
+
+        Manifest? manifest;
+        try
+        {
+            manifest = JsonSerializer.Deserialize<Manifest>(
+                FileAccess.GetFileAsString(manifestPath), Options);
+        }
+        catch (JsonException error)
+        {
+            GD.PushError($"Structures manifest unreadable: {error.Message}");
+            return false;
+        }
+
+        if (manifest is null || manifest.Version != StructureCell.FormatVersion
+            || manifest.CellSizeMeters <= 0.0)
+        {
+            GD.PushError($"Structures manifest invalid or wrong version: {manifestPath}");
+            return false;
+        }
+
+        _cellSize = manifest.CellSizeMeters;
+        _blockSize = manifest.BlockSizeMeters > 0.0 ? manifest.BlockSizeMeters : 8000.0;
+        foreach (Entry entry in manifest.Cells)
+        {
+            _cellCatalog[Key(Kind.Cell, entry.X, entry.Y)] = entry;
+        }
+
+        foreach (Entry entry in manifest.Blocks)
+        {
+            _blockCatalog[Key(Kind.Block, entry.X, entry.Y)] = entry;
+        }
+
+        LoadPalette(manifest.Palette);
+        _kit = StructureKit.BuildAll();
+        var shader = GD.Load<Shader>("res://assets/shaders/structure.gdshader");
+        _instancedMaterial = NewMaterial(shader, instanced: true);
+        _bakedMaterial = NewMaterial(shader, instanced: false);
+        VerifyBufferLayout();
+
+        _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "structures-io" };
+        _worker.Start();
+        _enabled = true;
+        GD.Print($"Structures: {_cellCatalog.Count} cells @ {_cellSize:0} m, "
+                 + $"{_blockCatalog.Count} blocks @ {_blockSize:0} m, palette {manifest.Palette}");
+        return true;
+    }
+
+    public override void _ExitTree()
+    {
+        _requests.CompleteAdding();
+        _worker?.Join(500);
+    }
+
+    /// <summary>
+    /// Updates the resident set around an absolute east/north position. With
+    /// <paramref name="immediate"/> everything in range is loaded and finished
+    /// synchronously (spawn, snapshots); otherwise work streams across frames.
+    /// </summary>
+    public void SetFocus(double east, double north, bool immediate = false)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        double dx = east - _focusEast, dy = north - _focusNorth;
+        if (!immediate && dx * dx + dy * dy < RefocusDistance * RefocusDistance)
+        {
+            return;
+        }
+
+        _focusEast = east;
+        _focusNorth = north;
+        UnloadOutside();
+        var wanted = new List<(double Distance, Request Request, long Key)>();
+        Collect(Kind.Cell, _cellCatalog, _cellSize, CellLoadRadius, wanted);
+        Collect(Kind.Block, _blockCatalog, _blockSize, BlockLoadRadius, wanted);
+        wanted.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+        foreach ((_, Request request, long key) in wanted)
+        {
+            if (immediate)
+            {
+                Decoded decoded = Decode(request);
+                var job = StartJob(decoded, key);
+                if (job is not null)
+                {
+                    while (!StepJob(job, double.MaxValue))
+                    {
+                    }
+                }
+
+                continue;
+            }
+
+            _requested.Add(key);
+            _requests.Add(request);
+        }
+
+        UpdateShadows();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        while (_results.TryDequeue(out Decoded? decoded))
+        {
+            long key = Key(decoded.Request.Kind, decoded.Request.X, decoded.Request.Y);
+            if (!_requested.Remove(key))
+            {
+                continue;   // unloaded or superseded while decoding
+            }
+
+            Job? job = StartJob(decoded, key);
+            if (job is not null)
+            {
+                _jobs.Enqueue(job);
+            }
+        }
+
+        long start = Stopwatch.GetTimestamp();
+        while (_jobs.Count > 0)
+        {
+            double spent = Elapsed(start);
+            if (spent >= BudgetMilliseconds)
+            {
+                break;
+            }
+
+            Job job = _jobs.Peek();
+            if (StepJob(job, BudgetMilliseconds - spent))
+            {
+                _jobs.Dequeue();
+            }
+        }
+
+        double frame = Elapsed(start);
+        if (frame > WorstCommitMilliseconds)
+        {
+            WorstCommitMilliseconds = frame;
+        }
+    }
+
+    // ------------------------------------------------------------------ loading
+
+    private void Collect(Kind kind, Dictionary<long, Entry> catalog, double size,
+        double radius, List<(double, Request, long)> wanted)
+    {
+        int x0 = (int)Math.Floor((_focusEast - radius) / size);
+        int x1 = (int)Math.Floor((_focusEast + radius) / size);
+        int y0 = (int)Math.Floor((_focusNorth - radius) / size);
+        int y1 = (int)Math.Floor((_focusNorth + radius) / size);
+        for (int y = y0; y <= y1; y++)
+        {
+            for (int x = x0; x <= x1; x++)
+            {
+                long key = Key(kind, x, y);
+                if (!catalog.TryGetValue(key, out Entry? entry)
+                    || _resident.ContainsKey(key) || _requested.Contains(key)
+                    || JobPending(key))
+                {
+                    continue;
+                }
+
+                double distance = RectDistance(x, y, size);
+                if (distance <= radius)
+                {
+                    wanted.Add((distance, new Request(kind, x, y, $"{_directory}/{entry.File}"), key));
+                }
+            }
+        }
+    }
+
+    private bool JobPending(long key)
+    {
+        foreach (Job job in _jobs)
+        {
+            if (job.Key == key)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void UnloadOutside()
+    {
+        var drop = new List<long>();
+        foreach ((long key, Resident resident) in _resident)
+        {
+            double radius = resident.Kind == Kind.Cell ? CellLoadRadius : BlockLoadRadius;
+            double size = resident.Kind == Kind.Cell ? _cellSize : _blockSize;
+            (int x, int y) = Unkey(key);
+            if (RectDistance(x, y, size) > radius + UnloadHysteresis)
+            {
+                drop.Add(key);
+            }
+        }
+
+        foreach (long key in drop)
+        {
+            Resident resident = _resident[key];
+            resident.Node.QueueFree();
+            _resident.Remove(key);
+            if (resident.Kind == Kind.Cell)
+            {
+                ResidentCells--;
+            }
+            else
+            {
+                ResidentBlocks--;
+            }
+
+            ResidentInstances -= resident.Instances;
+        }
+
+        // Pending work for cells that left the ring is discarded when it surfaces.
+        _requested.RemoveWhere(key =>
+        {
+            (int x, int y) = Unkey(key);
+            bool isCell = (key & 1) == 0;
+            double radius = isCell ? CellLoadRadius : BlockLoadRadius;
+            return RectDistance(x, y, isCell ? _cellSize : _blockSize) > radius + UnloadHysteresis;
+        });
+    }
+
+    private void UpdateShadows()
+    {
+        foreach (Resident resident in _resident.Values)
+        {
+            if (resident.Kind != Kind.Cell)
+            {
+                continue;
+            }
+
+            (int x, int y) = ((int)Math.Floor(resident.Centre.X / _cellSize),
+                (int)Math.Floor(resident.Centre.Y / _cellSize));
+            bool shadows = RectDistance(x, y, _cellSize) <= ShadowRadius;
+            if (shadows == resident.Shadows)
+            {
+                continue;
+            }
+
+            resident.Shadows = shadows;
+            foreach (Node child in resident.Node.GetChildren())
+            {
+                if (child is GeometryInstance3D geometry)
+                {
+                    geometry.CastShadow = shadows
+                        ? GeometryInstance3D.ShadowCastingSetting.On
+                        : GeometryInstance3D.ShadowCastingSetting.Off;
+                }
+            }
+        }
+    }
+
+    private void WorkerLoop()
+    {
+        try
+        {
+            foreach (Request request in _requests.GetConsumingEnumerable())
+            {
+                _results.Enqueue(Decode(request));
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // Collection completed during shutdown.
+        }
+    }
+
+    private static Decoded Decode(Request request)
+    {
+        try
+        {
+            StructureCell.Data data = StructureCell.Decode(ReadFileBytes(request.Path));
+            // Group records by roof so each roof type fills one contiguous buffer.
+            Array.Sort(data.Records, (a, b) => a.Roof.CompareTo(b.Roof));
+            var start = new int[StructureCell.RoofCount];
+            var count = new int[StructureCell.RoofCount];
+            for (int i = 0; i < data.Records.Length; i++)
+            {
+                int roof = (int)data.Records[i].Roof;
+                if (count[roof]++ == 0)
+                {
+                    start[roof] = i;
+                }
+            }
+
+            return new Decoded { Request = request, Data = data, RoofStart = start, RoofCount = count };
+        }
+        catch (Exception error)
+        {
+            return new Decoded { Request = request, Error = error.Message };
+        }
+    }
+
+    private static byte[] ReadFileBytes(string path)
+    {
+        string global = ProjectSettings.GlobalizePath(path);
+        if (!string.IsNullOrEmpty(global)
+            && !global.StartsWith("res://", StringComparison.Ordinal)
+            && File.Exists(global))
+        {
+            return File.ReadAllBytes(global);
+        }
+
+        return FileAccess.GetFileAsBytes(path);
+    }
+
+    // ---------------------------------------------------------------- finishing
+
+    private Job? StartJob(Decoded decoded, long key)
+    {
+        if (decoded.Data is null)
+        {
+            GD.PushError($"Structures: {decoded.Request.Path}: {decoded.Error}");
+            return null;
+        }
+
+        var job = new Job { Decoded = decoded, Key = key };
+        job.Buffers = new float[StructureCell.RoofCount][];
+        job.Filled = new int[StructureCell.RoofCount];
+        for (int roof = 0; roof < StructureCell.RoofCount; roof++)
+        {
+            job.Buffers[roof] = new float[decoded.RoofCount[roof] * FloatsPerInstance];
+        }
+
+        return job;
+    }
+
+    /// <summary>Advances a job within the budget; returns true once committed.</summary>
+    private bool StepJob(Job job, double budgetMilliseconds)
+    {
+        long start = Stopwatch.GetTimestamp();
+        StructureCell.Data data = job.Decoded.Data!;
+        Request request = job.Decoded.Request;
+        double size = request.Kind == Kind.Cell ? _cellSize : _blockSize;
+        double originEast = request.X * size;
+        double originNorth = request.Y * size;
+        double centreEast = originEast + size * 0.5;
+        double centreNorth = originNorth + size * 0.5;
+
+        while (job.RecordIndex < data.Records.Length)
+        {
+            AddInstance(job, data.Records[job.RecordIndex], originEast, originNorth,
+                centreEast, centreNorth);
+            job.RecordIndex++;
+            if ((job.RecordIndex & 31) == 0 && Elapsed(start) >= budgetMilliseconds)
+            {
+                return false;
+            }
+        }
+
+        while (job.MeshIndex < data.Meshes.Length)
+        {
+            AddBakedMesh(job, data.Meshes[job.MeshIndex], request.Kind, originEast,
+                originNorth, centreEast, centreNorth);
+            job.MeshIndex++;
+            if ((job.MeshIndex & 7) == 0 && Elapsed(start) >= budgetMilliseconds)
+            {
+                return false;
+            }
+        }
+
+        Commit(job, centreEast, centreNorth);
+        return true;
+    }
+
+    private void AddInstance(Job job, StructureCell.Record record, double originEast,
+        double originNorth, double centreEast, double centreNorth)
+    {
+        int roof = (int)record.Roof;
+        int slot = job.Filled[roof];
+        float[] buffer = job.Buffers[roof];
+        double east = originEast + record.East;
+        double north = originNorth + record.North;
+        if (Airfield.IsInClearZone(east, north, AirfieldMargin))
+        {
+            // Zero-scale instance: keeps buffer layout simple, draws nothing.
+            Array.Clear(buffer, slot * FloatsPerInstance, FloatsPerInstance);
+            job.Filled[roof] = slot + 1;
+            return;
+        }
+
+        float c = MathF.Cos(record.Yaw), s = MathF.Sin(record.Yaw);
+        double hl = record.Length * 0.5, hw = record.Width * 0.5;
+        double minGround = double.MaxValue, maxGround = double.MinValue;
+        for (int k = 0; k < 4; k++)
+        {
+            double dl = (k & 1) == 0 ? -hl : hl;
+            double dw = (k & 2) == 0 ? -hw : hw;
+            double h = _map.HeightAt(east + dl * c - dw * s, north + dl * s + dw * c);
+            minGround = Math.Min(minGround, h);
+            maxGround = Math.Max(maxGround, h);
+        }
+
+        double baseY = minGround - 0.4;
+        float height = (float)(maxGround + record.Eave - baseY);
+        // Godot: X = east, Z = −north. Rotation about +Y by yaw maps the local
+        // long axis (+X) to (cos, 0, −sin), i.e. east·cos + north·sin.
+        var xAxis = new Vector3(c, 0.0f, -s) * record.Length;
+        var yAxis = new Vector3(0.0f, height, 0.0f);
+        var zAxis = new Vector3(s, 0.0f, c) * record.Width;
+        var origin = new Vector3((float)(east - centreEast), (float)baseY,
+            (float)-(north - centreNorth));
+        int o = slot * FloatsPerInstance;
+        // MultiMesh Transform3D buffer layout: 3×4 row-major (basis rows + origin).
+        buffer[o + 0] = xAxis.X; buffer[o + 1] = yAxis.X; buffer[o + 2] = zAxis.X; buffer[o + 3] = origin.X;
+        buffer[o + 4] = xAxis.Y; buffer[o + 5] = yAxis.Y; buffer[o + 6] = zAxis.Y; buffer[o + 7] = origin.Y;
+        buffer[o + 8] = xAxis.Z; buffer[o + 9] = yAxis.Z; buffer[o + 10] = zAxis.Z; buffer[o + 11] = origin.Z;
+        Color colour = PaletteColour(record.Archetype, record.Variant, record.Id);
+        buffer[o + 12] = colour.R; buffer[o + 13] = colour.G; buffer[o + 14] = colour.B; buffer[o + 15] = colour.A;
+        buffer[o + 16] = StructureKit.RoofHeight(record.Roof, record.Length, record.Width, record.Pitch);
+        buffer[o + 17] = 0.0f; buffer[o + 18] = 0.0f; buffer[o + 19] = 0.0f;
+        job.Filled[roof] = slot + 1;
+    }
+
+    private void AddBakedMesh(Job job, StructureCell.Mesh mesh, Kind kind, double originEast,
+        double originNorth, double centreEast, double centreNorth)
+    {
+        int points = mesh.Points.Length / 2;
+        if (points < 3 || mesh.Triangles.Length < 3)
+        {
+            return;
+        }
+
+        double sumE = 0.0, sumN = 0.0;
+        for (int i = 0; i < points; i++)
+        {
+            sumE += mesh.Points[i * 2];
+            sumN += mesh.Points[i * 2 + 1];
+        }
+
+        if (Airfield.IsInClearZone(originEast + sumE / points, originNorth + sumN / points,
+                AirfieldMargin))
+        {
+            return;
+        }
+
+        // Ground: min/max over the outer ring (≤ 24 samples on big L2 prisms).
+        int outer = mesh.RingSizes.Length > 0 ? mesh.RingSizes[0] : points;
+        int step = Math.Max(1, outer / 24);
+        double minGround = double.MaxValue, maxGround = double.MinValue;
+        for (int i = 0; i < outer; i += step)
+        {
+            double h = _map.HeightAt(originEast + mesh.Points[i * 2],
+                originNorth + mesh.Points[i * 2 + 1]);
+            minGround = Math.Min(minGround, h);
+            maxGround = Math.Max(maxGround, h);
+        }
+
+        float baseY = (float)(minGround - (kind == Kind.Block ? 2.0 : 0.4));
+        float bodyTop = (float)(maxGround - baseY + mesh.Eave);
+        float topY = baseY + bodyTop;
+        Color colour = kind == Kind.Block
+            ? new Color(_palette.Blocks.Wall / 15.0f, _palette.Blocks.Roof / 15.0f, 0.0f,
+                (mesh.Id & 255) / 255.0f)
+            : PaletteColour(mesh.Archetype, mesh.Variant, mesh.Id);
+        if (kind == Kind.Cell)
+        {
+            // Extruded footprints carry a flat top until hipped skeleton roofs
+            // exist; tile colours read wrong flat, so use slate, dark slate or zinc.
+            colour.G = FlatRoofColours[mesh.Variant % FlatRoofColours.Length] / 15.0f;
+        }
+
+        Vector3 Local(int index, float y) => new(
+            (float)(originEast + mesh.Points[index * 2] - centreEast), y,
+            (float)-(originNorth + mesh.Points[index * 2 + 1] - centreNorth));
+
+        // Walls: every ring edge, UV = (metres along the wall, metres above base).
+        int ringStart = 0;
+        foreach (int ringSize in mesh.RingSizes)
+        {
+            float along = 0.0f;
+            for (int i = 0; i < ringSize; i++)
+            {
+                int a = ringStart + i;
+                int b = ringStart + (i + 1) % ringSize;
+                Vector3 a0 = Local(a, baseY), b0 = Local(b, baseY);
+                Vector3 a1 = Local(a, topY), b1 = Local(b, topY);
+                float length = a0.DistanceTo(b0);
+                AddVertex(job, a0, new Vector2(along, 0.0f), bodyTop, colour);
+                AddVertex(job, b0, new Vector2(along + length, 0.0f), bodyTop, colour);
+                AddVertex(job, b1, new Vector2(along + length, bodyTop), bodyTop, colour);
+                AddVertex(job, a0, new Vector2(along, 0.0f), bodyTop, colour);
+                AddVertex(job, b1, new Vector2(along + length, bodyTop), bodyTop, colour);
+                AddVertex(job, a1, new Vector2(along, bodyTop), bodyTop, colour);
+                along += length;
+            }
+
+            ringStart += ringSize;
+        }
+
+        // Roof: the pre-computed constrained triangulation at the body top.
+        for (int t = 0; t < mesh.Triangles.Length; t++)
+        {
+            Vector3 p = Local(mesh.Triangles[t], topY);
+            AddVertex(job, p, new Vector2(p.X, bodyTop), bodyTop, colour);
+        }
+    }
+
+    private static void AddVertex(Job job, Vector3 position, Vector2 uv, float bodyTop, Color colour)
+    {
+        job.Vertices.Add(position);
+        job.Uv.Add(uv);
+        job.Uv2.Add(new Vector2(bodyTop, 0.0f));
+        job.Colors.Add(colour);
+    }
+
+    private void Commit(Job job, double centreEast, double centreNorth)
+    {
+        Request request = job.Decoded.Request;
+        bool block = request.Kind == Kind.Block;
+        var node = new Node3D
+        {
+            Name = $"{(block ? "Block" : "Cell")}_{request.X}_{request.Y}",
+            Position = new Vector3((float)centreEast, 0.0f, (float)-centreNorth),
+        };
+        Vector4 fade = block
+            ? new Vector4(NearFadeStart, NearFadeEnd, FarFadeStart, FarFadeEnd)
+            : new Vector4(-2.0f, -1.0f, NearFadeStart, NearFadeEnd);
+        float size = (float)(block ? _blockSize : _cellSize);
+        float rangeEnd = (block ? FarFadeEnd : NearFadeEnd) + size * 0.75f;
+        int instances = 0;
+        long bytes = 0;
+        for (int roof = 0; roof < StructureCell.RoofCount; roof++)
+        {
+            int count = job.Filled[roof];
+            if (count == 0)
+            {
+                continue;
+            }
+
+            var multiMesh = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseColors = true,
+                UseCustomData = true,
+                Mesh = _kit[roof],
+            };
+            multiMesh.InstanceCount = count;
+            multiMesh.Buffer = job.Buffers[roof];
+            var instance = new MultiMeshInstance3D
+            {
+                Name = $"Roof{(StructureCell.Roof)roof}",
+                Multimesh = multiMesh,
+                MaterialOverride = _instancedMaterial,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                VisibilityRangeEnd = rangeEnd,
+                VisibilityRangeEndMargin = 200.0f,
+            };
+            instance.SetInstanceShaderParameter("fade", fade);
+            node.AddChild(instance);
+            instances += count;
+            bytes += job.Buffers[roof].Length * sizeof(float);
+        }
+
+        if (job.Vertices.Count > 0)
+        {
+            var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = job.Vertices.ToArray();
+            arrays[(int)Mesh.ArrayType.TexUV] = job.Uv.ToArray();
+            arrays[(int)Mesh.ArrayType.TexUV2] = job.Uv2.ToArray();
+            arrays[(int)Mesh.ArrayType.Color] = job.Colors.ToArray();
+            var mesh = new ArrayMesh();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            var meshInstance = new MeshInstance3D
+            {
+                Name = block ? "Blocks" : "Extruded",
+                Mesh = mesh,
+                MaterialOverride = _bakedMaterial,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                VisibilityRangeBegin = block ? Math.Max(NearFadeStart - size * 0.75f, 0.0f) : 0.0f,
+                VisibilityRangeEnd = rangeEnd,
+                VisibilityRangeEndMargin = 200.0f,
+            };
+            meshInstance.SetInstanceShaderParameter("fade", fade);
+            node.AddChild(meshInstance);
+            bytes += job.Vertices.Count * 40L;
+        }
+
+        AddChild(node);
+        _resident[job.Key] = new Resident
+        {
+            Node = node,
+            Kind = request.Kind,
+            Centre = new Vector2((float)centreEast, (float)centreNorth),
+            Instances = instances,
+            Bytes = bytes,
+        };
+        if (block)
+        {
+            ResidentBlocks++;
+        }
+        else
+        {
+            ResidentCells++;
+        }
+
+        ResidentInstances += instances;
+        if (!block)
+        {
+            UpdateShadows();
+        }
+    }
+
+    // ------------------------------------------------------------------ palette
+
+    private void LoadPalette(string name)
+    {
+        string path = $"res://assets/structures/palettes/{name}.json";
+        if (!FileAccess.FileExists(path))
+        {
+            GD.PushWarning($"Structures palette {path} missing; using normandy");
+            path = "res://assets/structures/palettes/normandy.json";
+        }
+
+        _palette = JsonSerializer.Deserialize<Palette>(FileAccess.GetFileAsString(path), Options)
+            ?? new Palette();
+        int archetypes = StructureCell.Archetypes.Length;
+        _wallIndex = new int[archetypes][];
+        _roofIndex = new int[archetypes][];
+        _style = new int[archetypes];
+        for (int i = 0; i < archetypes; i++)
+        {
+            ArchetypePalette entry = _palette.Archetypes.TryGetValue(
+                StructureCell.Archetypes[i], out ArchetypePalette? found) ? found : new ArchetypePalette();
+            _wallIndex[i] = entry.Walls.Length > 0 ? entry.Walls : new[] { 0 };
+            _roofIndex[i] = entry.Roofs.Length > 0 ? entry.Roofs : new[] { 0 };
+            _style[i] = entry.Style;
+        }
+    }
+
+    private ShaderMaterial NewMaterial(Shader shader, bool instanced)
+    {
+        var material = new ShaderMaterial { Shader = shader };
+        material.SetShaderParameter("instanced", instanced);
+        material.SetShaderParameter("wall_colors", ColourTable(_palette.Walls));
+        material.SetShaderParameter("roof_colors", ColourTable(_palette.Roofs));
+        return material;
+    }
+
+    private static Vector3[] ColourTable(float[][] source)
+    {
+        var table = new Vector3[16];
+        for (int i = 0; i < table.Length; i++)
+        {
+            float[] c = i < source.Length && source[i].Length >= 3
+                ? source[i] : new[] { 0.7f, 0.7f, 0.7f };
+            table[i] = new Vector3(c[0], c[1], c[2]);
+        }
+
+        return table;
+    }
+
+    private Color PaletteColour(byte archetype, byte variant, ulong id)
+    {
+        int a = Math.Min((int)archetype, _wallIndex.Length - 1);
+        int[] walls = _wallIndex[a], roofs = _roofIndex[a];
+        int wall = walls[variant % walls.Length];
+        int roof = roofs[variant % roofs.Length];
+        // Seed from the stable ID: per-building weathering and window variation.
+        ulong mixed = (id ^ (id >> 29)) * 0xBF58476D1CE4E5B9UL;
+        float seed = ((mixed >> 40) & 255) / 255.0f;
+        return new Color(wall / 15.0f, roof / 15.0f, _style[a] / 15.0f, seed);
+    }
+
+    /// <summary>
+    /// Guards the hand-written MultiMesh buffer layout against an engine change:
+    /// writes one known transform and reads it back.
+    /// </summary>
+    private static void VerifyBufferLayout()
+    {
+        if (DisplayServer.GetName() == "headless")
+        {
+            return;   // the dummy renderer keeps no MultiMesh data to read back
+        }
+
+        var multiMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            UseCustomData = true,
+            InstanceCount = 1,
+        };
+        float[] buffer =
+        {
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+            0.1f, 0.2f, 0.3f, 0.4f, 13, 0, 0, 0,
+        };
+        multiMesh.Buffer = buffer;
+        Transform3D t = multiMesh.GetInstanceTransform(0);
+        bool ok = Mathf.IsEqualApprox(t.Basis.X.X, 1) && Mathf.IsEqualApprox(t.Basis.Y.X, 2)
+            && Mathf.IsEqualApprox(t.Basis.X.Y, 5) && Mathf.IsEqualApprox(t.Origin.X, 4)
+            && Mathf.IsEqualApprox(t.Origin.Z, 12)
+            && Mathf.IsEqualApprox(multiMesh.GetInstanceCustomData(0).R, 13);
+        if (!ok)
+        {
+            GD.PushError($"Structures: unexpected MultiMesh buffer layout ({t}); "
+                         + "buildings will render distorted");
+        }
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private double RectDistance(int x, int y, double size)
+    {
+        double minE = x * size, minN = y * size;
+        double dx = Math.Max(Math.Max(minE - _focusEast, 0.0), _focusEast - (minE + size));
+        double dy = Math.Max(Math.Max(minN - _focusNorth, 0.0), _focusNorth - (minN + size));
+        return Math.Sqrt(dx * dx + dy * dy);
+    }
+
+    // Key layout: bit 0 = kind, bits 1..32 = y, bits 33..62 = x (both offset so
+    // they stay positive for any theatre-sized index).
+    private const long KeyOffset = 0x10000000;
+
+    private static long Key(Kind kind, int x, int y) =>
+        ((x + KeyOffset) << 33) | ((y + KeyOffset) << 1) | (long)kind;
+
+    private static (int X, int Y) Unkey(long key) =>
+        ((int)((key >> 33) - KeyOffset), (int)(((key >> 1) & 0xFFFFFFFFL) - KeyOffset));
+
+    private static double Elapsed(long start) =>
+        (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
+}
