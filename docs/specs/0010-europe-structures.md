@@ -155,9 +155,21 @@ P4 [ ] **Tiled, resumable, parallel build** — split (2026-11-28):
    - P4c [ ] **Country scale.** Disk-backed node-location index (pyosmium
      `sparse_file_array` or osmium-tool), memory cap, measured on France
      (time, peak RSS, intermediate size); record numbers here.
-P5 [ ] **Height source for estimates.** Replace the theatre heightmap sampler with a
-   continental one (30 m tiles → 90 m tiles → 250/500 m → 2 km base) used for elevation
-   estimates and bridge valley depth.
+P5 [ ] **Height source for estimates.** `tools/mapgen/height_source.py` replaces the
+   theatre-only sampler: `height_sampler(theatre)` returns the first installed source
+   that covers the point — the region's own terrain layer (Normandy 25 m, ±20 km, the
+   pre-P5 bilinear code unchanged), `europe-30m-tiles-1944`, `europe-90m-tiles-1944`
+   (lazy LRU of 16 decoded tiles, zlib or raw int16, the runtime's tile indexing and
+   north-to-south rows with the `tileStride` overlap), then `europe-250m-1944`,
+   `europe-500m-1944` and `europe-1944` (single files). Ocean samples, missing tiles
+   and points outside an extent fall through to the next source; with nothing installed
+   the estimate is 0 m. Used for record `elevation` and bridge valley depth. Built
+   2026-11-28 on `feature/0010-p5-height-source`: digest
+   `2ba67f5d9a84d2483c04fc73810f572a1f363f44586c3771ea9850ef886137a1` (465 files),
+   checker 0 issues. `--digest-list` before/after: only `manifest.json`, 113 cells and
+   14 blocks changed, all with x or y in {−12, −11, 10, 11} (cells) / {−3, 2} (blocks);
+   2 bridges changed type (`viaduct` 6 → 4, `stone_arch` 563 → 565). Synthetic
+   catalog/seam/row-order/fall-through tests in `tests/python/test_height_source.py`.
 P6 [x] **Golden fixture.** A hand-written `tests/data/structures/mini.osm` (≈40
    buildings, roads, a rail bridge, a church, a castle) and an end-to-end test that runs
    the builder on it and checks the counts and the checker — no network, runs in CI.
