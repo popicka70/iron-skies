@@ -101,7 +101,6 @@ public partial class Main : Node3D
     private bool _bomberStart;
     private double _downTimer;
 
-    private bool _snapCamera = true;
     private bool _quitAfterInit;
     private bool _telemetryEnabled;
     private double _telemetryTimer;
@@ -600,7 +599,7 @@ public partial class Main : Node3D
             GD.Print($"[stream] OSM focus update {osmMilliseconds:0.0} ms");
         }
 
-        UpdateCamera(delta);
+        UpdateCamera();
 
         if (_takeoffTest)
         {
@@ -1427,7 +1426,6 @@ public partial class Main : Node3D
         // Place the world in the new origin cell before the initial enemies and
         // wingmen are created, so their first transforms are already relative.
         UpdateRenderOrigin(force: true);
-        _snapCamera = true;
 
         GD.Print($"[start] {startLocation?.Id ?? "custom"} east={east:0} north={north:0} "
                  + $"airborne={airborne} gear={_sim.GearPosition:0.00}");
@@ -1992,10 +1990,36 @@ public partial class Main : Node3D
         layer.AddChild(_message);
     }
 
+    public override void _Notification(int what)
+    {
+        // Never leave the desktop cursor captured if the window loses focus
+        // mid-orbit (e.g. alt-tab while holding the right mouse button).
+        if (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut)
+        {
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+        }
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is InputEventMouseButton button && button.Pressed)
+        if (@event is InputEventMouseButton button)
         {
+            if (button.ButtonIndex == MouseButton.Right)
+            {
+                // Capture while orbiting: relative motion is unbounded, so the
+                // camera can spin through the nose-on view on any window size.
+                Input.MouseMode = button.Pressed
+                    ? Input.MouseModeEnum.Captured
+                    : Input.MouseModeEnum.Visible;
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
+            if (!button.Pressed)
+            {
+                return;
+            }
+
             if (button.ButtonIndex == MouseButton.WheelUp)
             {
                 _chaseDistance = Mathf.Clamp(_chaseDistance - 2.0f, 8.0f, 90.0f);
@@ -2062,14 +2086,12 @@ public partial class Main : Node3D
 
     /// <summary>
     /// Rebases the render frame when the player crosses a 4 km cell. Static geometry
-    /// moves with one parent node; the terrain shader rects are re-expressed in the
-    /// new render space; the chase camera is shifted with the same delta so smoothing
-    /// stays continuous.
+    /// moves with one parent node and the terrain shader rects are re-expressed in the
+    /// new render space. The camera is placed rigidly from the sim state afterwards, so
+    /// it does not need shifting here.
     /// </summary>
     private void UpdateRenderOrigin(bool force = false)
     {
-        double oldEast = _renderOrigin.East;
-        double oldNorth = _renderOrigin.North;
         bool changed = _renderOrigin.Update(
             _sim.State.Position.X, _sim.State.Position.Y);
         if (!changed && !force)
@@ -2083,17 +2105,9 @@ public partial class Main : Node3D
         }
 
         _terrain?.SetRenderOrigin(_renderOrigin);
-
-        if (changed && _camera is not null)
-        {
-            _camera.GlobalPosition += new Vector3(
-                (float)(oldEast - _renderOrigin.East),
-                0.0f,
-                (float)(_renderOrigin.North - oldNorth));
-        }
     }
 
-    private void UpdateCamera(double delta)
+    private void UpdateCamera()
     {
         _camera.Near = _cameraMode == CameraMode.Cockpit ? 0.05f : 1.0f;
         _aircraft.SetCockpitView(_cameraMode == CameraMode.Cockpit);
@@ -2125,15 +2139,14 @@ public partial class Main : Node3D
 
         Vector3 position = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
         var basis = SimBridge.ToGodot(_sim.State.Orientation);
-        Vector3 forward = -basis.Z;
         Vector3 up = basis.Y;
 
         float pitchRad = Mathf.DegToRad(_chasePitch);
         // World-horizontal back direction, rotated by the chase yaw. Building the
         // offset from a horizontal axis plus a vertical component keeps the distance
-        // from the aircraft exactly _chaseDistance regardless of the aircraft's
-        // pitch (previously the offset mixed the aircraft's tilted up vector with a
-        // world-rotated back vector and shrank as the aircraft pitched).
+        // from the aircraft exactly _chaseDistance. The camera is placed rigidly on
+        // that sphere every step: a world-space lerp would trail the moving aircraft
+        // by speed/6 metres and make the radius depend on the orbit angle.
         Vector3 flatBack = new(basis.Z.X, 0.0f, basis.Z.Z);
         if (flatBack.LengthSquared() < 1e-6f)
         {
@@ -2144,23 +2157,15 @@ public partial class Main : Node3D
         Vector3 desired = position
             + flatBack * (_chaseDistance * Mathf.Cos(pitchRad))
             + Vector3.Up * (_chaseDistance * Mathf.Sin(pitchRad));
+        // Terrain safety only. This is the one case that may lift the camera off the
+        // wheel-set radius; do not clamp or smooth the orbit in any other way.
         double ground = _heightmap.HeightAt(
             _renderOrigin.AbsoluteEast(desired.X),
             _renderOrigin.AbsoluteNorth(desired.Z));
         desired.Y = Mathf.Max(desired.Y, (float)ground + 3.0f);
 
-        float smoothing = 1.0f - Mathf.Exp(-6.0f * (float)delta);
-        Vector3 smoothed = _snapCamera
-            ? desired
-            : _camera.GlobalPosition.Lerp(desired, smoothing);
-        _snapCamera = false;
-        double smoothedGround = _heightmap.HeightAt(
-            _renderOrigin.AbsoluteEast(smoothed.X),
-            _renderOrigin.AbsoluteNorth(smoothed.Z));
-        smoothed.Y = Mathf.Max(smoothed.Y, (float)smoothedGround + 2.0f);
-        _camera.GlobalPosition = smoothed;
-        Vector3 lookTarget = position + forward * 8.0f;
-        Vector3 viewDir = lookTarget - smoothed;
+        _camera.GlobalPosition = desired;
+        Vector3 viewDir = position - desired;
         Vector3 upHint = up;
         if (viewDir.LengthSquared() > 1e-6f
             && Mathf.Abs(up.Normalized().Dot(viewDir.Normalized())) > 0.95f)
@@ -2169,6 +2174,7 @@ public partial class Main : Node3D
             upHint = Vector3.Forward;
         }
 
-        _camera.LookAt(lookTarget, upHint);
+        // Aim at the CoG so the aircraft stays centred at every orbit angle.
+        _camera.LookAt(position, upHint);
     }
 }
