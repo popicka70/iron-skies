@@ -238,6 +238,15 @@ visible at 400 km/h.
    [playbook](../structures-playbook.md).
 7. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
    with sparse OSM.
+8. **Global GC pauses (game-wide, found by 16c).** Blocking gen0/gen1 collections stall
+   the main thread 12–30 ms several times per minute. New telemetry `gcPauseMs` (pause
+   time per 1 s sample), 76 s Caen run: with structures total 59.4 ms, worst second
+   30.5 ms, 3 seconds > 10 ms; `--no-structures` total 32.8 ms, worst 25.2 ms. Below the
+   50 ms hitch threshold, so no gate sees them. Structures roughly double the pause time
+   (20 MB main-thread + 40 MB worker allocation per run vs ~590 MB process-wide). Needs
+   its own workstream (ADR-0007 runtime: allocation audit, GC settings such as
+   `TieredPGO`/`ConcurrentGarbageCollection`/`GCgen0size`, pooling) and a `gcPauseMs`
+   budget in `check_telemetry.py`.
 
 ## Changelog
 
@@ -253,3 +262,4 @@ visible at 400 km/h.
 - 2026-11-28 — step 16c — second cause: the remaining 13.3–15.3 ms worst frame was a
   global gen1 GC pause, not a streaming step; streaming worst/mean now exclude runtime
   GC pause time (budgets and output unchanged).
+- 2026-11-28 — `9c4d97f`, `a4701c6` — step 16c: worker-side buffers, no upload-copy churn, JIT warm-up, finer first checkpoints; the streaming budget now excludes runtime GC pauses (global, also without structures) — five + two runs 2.3–2.8 ms. `gcPauseMs` telemetry added; the global GC issue recorded in Remaining work. DeepSeek, reviewed by Claude.
