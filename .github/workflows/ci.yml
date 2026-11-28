@@ -110,6 +110,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
-        run: python3 -m pip install --user numpy shapely
+        run: python3 -m pip install --user numpy shapely osmium rasterio
       - name: Structures pipeline unit tests
         run: python3 -m unittest discover -s tests/python -v

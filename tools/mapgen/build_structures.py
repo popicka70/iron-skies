@@ -732,12 +732,31 @@ def apply_density(kept: list[Footprint], era: dict) -> list[Footprint]:
     return result
 
 
-def build(theatre: Theatre, args) -> dict:
+def build(theatre: Theatre, args, *, osm_file: Path | None = None,
+          ghsl_files: list[Path] | None = None, sample_height=None,
+          out_dir: Path | None = None) -> dict:
+    """Build one theatre bundle.
+
+    The keyword arguments exist so ``test_structures_fixture.py`` can run this
+    real pipeline offline on a tiny hand-made OSM file; they default to today's
+    pinned inputs and outputs (lock file, GHSL tiles, theatre heightmap, bundle
+    directory). ``ghsl_files=[]`` yields an all-zero built-up grid (``ghsl_grid``
+    starts from zeros and only max-merges the tiles it is given).
+    """
     from fetch_structure_sources import ghsl_paths, osm_path
+
+    if osm_file is None:
+        osm_file = osm_path(theatre)
+    if ghsl_files is None:
+        ghsl_files = ghsl_paths(theatre)
+    if sample_height is None:
+        sample_height = height_sampler(theatre)
+    if out_dir is None:
+        out_dir = theatre.output_dir()
 
     era = load_era(theatre.config.get("era", "normandy"))
     t0 = time.time()
-    raw, landuse_raw, places = read_osm(theatre, osm_path(theatre))
+    raw, landuse_raw, places = read_osm(theatre, osm_file)
     print(f"OSM: {len(raw)} buildings, {len(landuse_raw)} landuse, "
           f"{len(places)} places ({time.time() - t0:.0f} s)")
 
@@ -754,7 +773,7 @@ def build(theatre: Theatre, args) -> dict:
     landuse_polygons = to_polygons(theatre, landuse_raw, 1, 2)
     print(f"Projected {len(footprints)} footprints ({time.time() - t0:.0f} s)")
 
-    grid = ghsl_grid(theatre, ghsl_paths(theatre))
+    grid = ghsl_grid(theatre, ghsl_files)
     for fp in footprints:
         c = fp.polygon.centroid
         fp.ghsl = ghsl_at(grid, c.x, c.y)
@@ -777,7 +796,6 @@ def build(theatre: Theatre, args) -> dict:
     print(f"Era filter: kept {len(kept)} / {len(footprints)} "
           f"({len(kept) / max(len(footprints), 1):.0%}); dropped {dict(reasons.most_common())}")
 
-    sample_height = height_sampler(theatre)
     cells: dict[tuple[int, int], Cell] = defaultdict(Cell)
     archetypes = Counter()
     fits = Counter()
@@ -834,19 +852,18 @@ def build(theatre: Theatre, args) -> dict:
                 75, ARCHETYPE_ID["church_tower"], variant, flags | FLAG_MULTIPART))
             archetypes["church_tower"] += 1
 
-    out = theatre.output_dir()
+    out = out_dir
     cell_dir = out / "cells"
     cell_dir.mkdir(parents=True, exist_ok=True)
     for stale in cell_dir.glob("c_*.bin"):
         stale.unlink()
     entries = []
     total_bytes = 0
-    from fetch_structure_sources import osm_path as _osm_path
     from network import build_network, read_ways
 
     t_net = time.time()
     network, network_stats = build_network(
-        theatre, era, read_ways(theatre, _osm_path(theatre)), sample_height)
+        theatre, era, read_ways(theatre, osm_file), sample_height)
     cell_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "cell"}
     block_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "block"}
     print(f"Network: {network_stats['kept']} of {network_stats['ways']} ways; "

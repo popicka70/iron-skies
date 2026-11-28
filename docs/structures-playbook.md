@@ -146,7 +146,8 @@ state of every region; tick the boxes there.
 ### 4.3 Change classification, heights or roofs
 
 1. Write or update a unit test in `tests/python/test_structures.py` first (see
-   `ClassifyTests`, `EraRuleTests`).
+   `ClassifyTests`, `EraRuleTests`). Add a fixture element and expected count in
+   `test_structures_fixture.py` for each new rule.
 2. Change `classify()`, `heights_and_roof()` or the region's defaults (once spec 0010
    P1 moves `DEFAULTS` into the era file, edit the TOML, not Python).
 3. Rebuild, check, and compare the archetype counts before/after in the commit message.
@@ -164,7 +165,8 @@ state of every region; tick the boxes there.
 ### 4.5 Change the network (roads/rail/bridges)
 
 - Kind/era logic: `network.classify_way()`; bridge type: `network.bridge_type()`; both
-  have tests in `NetworkTests`. Add a test case per new rule.
+  have tests in `NetworkTests`. Add a test case per new rule. Add a fixture element and
+  expected count in `test_structures_fixture.py` for each new rule.
 - Ribbon and bridge geometry: `StructureNetwork.cs`. All local functions copy `in`
   parameters to locals first (C# cannot capture `in` parameters).
 - Major kinds (index < `MINOR_KIND_START`) go to blocks; adding a kind means choosing
