@@ -32,8 +32,9 @@ source = "osm"
 osm = "way/155629129"
 # Wikipedia fr:Église Saint-Étienne de Caen and Structurae "Abbaye aux Hommes":
 # nave vault 20.8 m, base block 24.5 m, west towers 80 m (south) and 82 m (north)
-# with their 13th-century spires. height_m is the nave eave; the twin-tower
-# recipe scales the towers to ~3.3 × height_m (≈ 79 m).
+# with their 13th-century spires. height_m is the nave ridge above the footprint's
+# highest ground; the tower recipe takes the shaft to 2.1 × and the spire to 3.3 ×
+# that ridge (≈ 50 m shaft, ≈ 80 m apex).
 height_m = 24.0
 style = "romanesque"
 replace_generic = true

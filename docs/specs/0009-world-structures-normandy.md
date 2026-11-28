@@ -144,9 +144,30 @@ Phase C — runtime
     (Château de Caen `way/205610830`, Abbaye aux Hommes `way/155629129`), drawn
     near 0–3 km and coarse 2.5–40 km; Normandy bundle digest
     `079b488c88091ef0a0f3f262768ef896f18a5162314e60f92c8a7e34731723c5`
-    (2026-11-28, 434 cells, 2 landmarks);
+    (2026-11-28, 434 cells, 2 landmarks).
+    **13b review fixes** (2026-11-29): the first recipe compiled to only 64 near
+    triangles because the nave/transept/apse/towers were one box each — it read as a
+    shed with the towers buried in the nave. The abbey/cathedral recipe now emits the
+    nave (ridge at `height_m`), 480 buttress triangles at 6.5 m spacing, the transept
+    arms, the apse and two 10 m square west towers on the façade corners (shaft to
+    2.1 × the ridge, octagonal spire to 3.3 ×), giving **608 near / 85 coarse**
+    triangles for the Abbaye aux Hommes with a 90.5 m apex. Landmarks now ground each
+    element against the terrain (curtain walls in ≤10 m pieces following the slope,
+    towers/keeps base on their own footprint's lowest ground and rise above its
+    highest, churches base on the lowest point and measure from the highest) and the
+    build log prints per-part triangle counts;
     13c lighthouse/works/bascule (Pegasus); 13d the remaining Normandy
     `landmarks.toml` entries + review snapshots.
+
+    Review stills (2026-11-29, `godot --path game scenes/Main.tscn -- --theatre
+    normandy-1944 --air-start --no-hud --screenshot-delay 0 --camera chase ...`):
+    castle side `--spawn-east 600 --spawn-north -3960 --altitude 120
+    --chase-distance 180 --chase-pitch 15 --chase-yaw -30`; castle north
+    `--spawn-east 779 --spawn-north -3509` with `--chase-yaw 150`; abbey side
+    `--spawn-east -201.6 --spawn-north -4512.9 --altitude 100 --chase-distance 200
+    --chase-pitch 8 --chase-yaw -30`. PNG downscaled to 1280×720 q88 into
+    `docs/media/structures/landmark-*.jpg`; the two top-down stills are unchanged
+    from step 13b.
 14. [ ] Dam archetype on a synthetic test valley (no real dam in the square); first real
     dam in the next region.
 
@@ -269,3 +290,8 @@ visible at 400 km/h.
   GC pause time (budgets and output unchanged).
 - 2026-11-28 — `9c4d97f`, `a4701c6` — step 16c: worker-side buffers, no upload-copy churn, JIT warm-up, finer first checkpoints; the streaming budget now excludes runtime GC pauses (global, also without structures) — five + two runs 2.3–2.8 ms. `gcPauseMs` telemetry added; the global GC issue recorded in Remaining work. DeepSeek, reviewed by Claude.
 - 2026-11-28 — `038f2b9` — step 13a: `landmarks.toml` schema (`tools/mapgen/landmarks.py`), OSM/manual footprints, `landmarks.json`, generic suppression, checker; Normandy unchanged except `landmarks: 0` (digest `6d897164…`). DeepSeek, reviewed by Claude.
+- 2026-11-29 — step 13b follow-up — landmark grounding per element (curtain walls follow
+  the slope, towers/keeps on their own footprint's ground) and a real abbey/cathedral
+  recipe (buttressed nave with the ridge at `height_m`, façade-corner twin towers with
+  octagonal spires, transept, apse): Abbaye aux Hommes 64 → 608 near triangles, 90.5 m
+  apex; per-part triangle counts and mesh bounds in the build log. DeepSeek V4.1 Flash.

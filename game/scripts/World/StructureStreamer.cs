@@ -767,31 +767,42 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         long start = Stopwatch.GetTimestamp();
-        double minGround = double.MaxValue;
-        int step = Math.Max(1, landmark.Ring.Length / 24);
-        for (int i = 0; i < landmark.Ring.Length; i += step)
+        // Node origin: the lowest ground under the footprint (sampled at every
+        // vertex and at most every 10 m along each edge) minus the wall footing.
+        // Every element then grounds itself locally against the same sampler
+        // (spec 0009 step 13b: the castle's north wall and keep used to sit under
+        // the promontory because the whole landmark shared one base).
+        float minGround = float.MaxValue;
+        for (int i = 0; i < landmark.Ring.Length; i++)
         {
-            Vector2 point = landmark.Ring[i];
-            minGround = Math.Min(minGround, _map.HeightAt(
-                landmark.Centre.X + point.X, landmark.Centre.Y + point.Y));
+            Vector2 a = landmark.Ring[i];
+            Vector2 b = landmark.Ring[(i + 1) % landmark.Ring.Length];
+            int steps = Math.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / 10.0f));
+            for (int k = 0; k < steps; k++)
+            {
+                Vector2 point = a.Lerp(b, k / (float)steps);
+                minGround = Math.Min(minGround, (float)_map.HeightAt(
+                    landmark.Centre.X + point.X, landmark.Centre.Y + point.Y));
+            }
         }
 
-        Vector2 last = landmark.Ring[^1];
-        minGround = Math.Min(minGround, _map.HeightAt(
-            landmark.Centre.X + last.X, landmark.Centre.Y + last.Y));
-        if (minGround == double.MaxValue)
+        if (minGround == float.MaxValue)
         {
-            minGround = _map.HeightAt(landmark.Centre.X, landmark.Centre.Y);
+            minGround = (float)_map.HeightAt(landmark.Centre.X, landmark.Centre.Y);
         }
 
-        // Walls extend 1 m below the lowest ring sample, so the terrain never
-        // opens a gap under a long facade on a slope.
-        float baseY = (float)minGround - 1.0f;
+        float baseY = minGround - LandmarkKit.WallFooting;
+        Vector2 centre = landmark.Centre;
+        LandmarkKit.GroundHeight ground = (east, north) =>
+            (float)_map.HeightAt(centre.X + east, centre.Y + north) - baseY;
         Color palette = LandmarkColour(landmark);
+        var nearParts = new Dictionary<string, int>();
+        var coarseParts = new Dictionary<string, int>();
         NetMesh near = LandmarkKit.Build(landmark.Kind, landmark.Ring, landmark.Height,
-            landmark.Style, default, palette, coarse: false);
+            landmark.Style, default, palette, coarse: false, ground, nearParts);
         NetMesh coarse = LandmarkKit.Build(landmark.Kind, landmark.Ring, landmark.Height,
-            landmark.Style, default, palette, coarse: true);
+            landmark.Style, default, palette, coarse: true, ground, coarseParts);
+        (float nearBottom, float nearTop) = Bounds(near);
 
         var node = new Node3D
         {
@@ -819,7 +830,44 @@ public sealed partial class StructureStreamer : Node3D
         ResidentTrianglesBaked += landmark.Triangles;
         GD.Print($"Landmark {landmark.Id} ({landmark.Kind}/{landmark.Style}): "
                  + $"{near.Count / 3} near + {coarse.Count / 3} coarse tris in "
-                 + $"{Elapsed(start):0.00} ms");
+                 + $"{Elapsed(start):0.00} ms, {nearBottom:0.0}-{nearTop:0.0} m over the base"
+                 + $", base {baseY:0.0} m MSL");
+        GD.Print($"  parts: {Describe(nearParts)}");
+        GD.Print($"  coarse parts: {Describe(coarseParts)}");
+    }
+
+    /// <summary>Vertical extent of a built mesh (node-local metres).</summary>
+    private static (float Bottom, float Top) Bounds(NetMesh mesh)
+    {
+        if (mesh.Count == 0)
+        {
+            return (0.0f, 0.0f);
+        }
+
+        float bottom = float.MaxValue, top = float.MinValue;
+        foreach (Vector3 vertex in mesh.Vertices)
+        {
+            bottom = Math.Min(bottom, vertex.Y);
+            top = Math.Max(top, vertex.Y);
+        }
+
+        return (bottom, top);
+    }
+
+    private static string Describe(Dictionary<string, int> parts)
+    {
+        var builder = new System.Text.StringBuilder();
+        foreach (KeyValuePair<string, int> part in parts)
+        {
+            if (builder.Length > 0)
+            {
+                builder.Append(", ");
+            }
+
+            builder.Append(part.Key).Append(' ').Append(part.Value);
+        }
+
+        return builder.Length == 0 ? "none" : builder.ToString();
     }
 
     private MeshInstance3D? MakeLandmarkMesh(Node3D node, string name, NetMesh mesh,
