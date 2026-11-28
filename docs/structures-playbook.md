@@ -125,11 +125,16 @@ Do these in order, one commit each where marked. The spec 0010 region table trac
 state of every region; tick the boxes there.
 
 1. **Config** *(commit)* — create `theatres/<id>/structures.toml` (id from the spec 0010
-   region table, e.g. `paris-1944`; there is no `regions/` tree). Until P2 lands, copy
-   Normandy's file; P2 adds `[region] bounds` and the ownership registry
-   `theatres/structures-regions.toml`. Fields: `era`, `margin_m`, `cell_size_m = 2000`, `block_size_m = 8000`,
-   `[osm] provider/region(s)/licence/attribution`, `[ghsl] product/version/...`.
-   Region bounds must be multiples of 8,000 m in local metres.
+   region table, e.g. `paris-1944`; there is no `regions/` tree), starting from the
+   closest existing region's file. Fields: `era`, `cell_size_m = 2000`,
+   `block_size_m = 8000`, a `[region]` table with `bounds_m = [west, south, east,
+   north]` in local metres (each a multiple of 8,000 m, the block grid) and `tier =
+   "A"` or `"B"`, optional `palette` (defaults to the era file's palette), `[osm]
+   provider/region(s)/licence/attribution`, `[ghsl] product/version/...`. Then add the
+   id to `theatres/structures-regions.toml` (`regions = [...]`, priority order = the
+   spec 0010 region table order): the registry lists ids only, and each region's bounds
+   live in its own `structures.toml`. `structures.toml` is the only authority for
+   structure bounds; never derive them from terrain `meta.json` or `[geodesy]`.
 2. **Era rules** *(commit)* — copy the closest file from `tools/mapgen/era/` and edit
    only values, using §5. Keep the key structure identical.
 3. **Palette** *(same commit as 2)* — copy the closest palette JSON; pick colours from

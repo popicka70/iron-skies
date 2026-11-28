@@ -4,9 +4,15 @@
 # pinned in structures.lock.json next to this file (`--repin` rewrites it).
 
 era = "normandy"                      # tools/mapgen/era/<era>.toml
-margin_m = 2000                       # extra ring beyond the theatre square
 cell_size_m = 2000                    # L0/L1 instance cells
 block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped to the 8 km block grid.
+# structures.toml is the only authority for a region's structure bounds.
+bounds_m = [-24000, -24000, 24000, 24000]   # west, south, east, north
+tier = "A"
+# palette = "normandy"                # optional; defaults to the era file's palette
 
 [osm]
 provider = "geofabrik"
