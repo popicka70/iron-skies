@@ -199,6 +199,13 @@ public sealed partial class StructureStreamer : Node3D
     public long ResidentTrianglesNetwork { get; private set; }
 
     public int PendingCount => _requested.Count + _jobs.Count;
+
+    /// <summary>
+    /// Worst main-thread streaming frame from spawn, excluding runtime GC pause
+    /// time. A stop-the-world collection stalls every subsystem, so it is not
+    /// attributable to a structure step; the steps themselves stay inside the
+    /// budget (spec 0009 step 16c).
+    /// </summary>
     public double WorstCommitMilliseconds { get; private set; }
 
     /// <summary>Frames that ran structure work (jobs or commits).</summary>
@@ -206,7 +213,8 @@ public sealed partial class StructureStreamer : Node3D
 
     /// <summary>
     /// Mean main-thread streaming time over <see cref="WorkFrames"/>, from spawn;
-    /// it is never reset.
+    /// it is never reset. Runtime GC pauses are excluded, as for
+    /// <see cref="WorstCommitMilliseconds"/>.
     /// </summary>
     public double AverageCommitMilliseconds =>
         WorkFrames == 0 ? 0.0 : _workMilliseconds / WorkFrames;
@@ -440,6 +448,7 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         long start = Stopwatch.GetTimestamp();
+        TimeSpan pauseAtStart = GC.GetTotalPauseDuration();
         bool worked = _jobs.Count > 0;
         while (_jobs.Count > 0)
         {
@@ -456,7 +465,11 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
-        double frame = Elapsed(start);
+        // Runtime collections stop every thread, not just this call. Subtract the
+        // pause that happened inside this frame so the budget measures streamer
+        // work rather than a global GC hitch (spec 0009 step 16c).
+        double pause = (GC.GetTotalPauseDuration() - pauseAtStart).TotalMilliseconds;
+        double frame = Math.Max(0.0, Elapsed(start) - pause);
         if (worked)
         {
             WorkFrames++;
