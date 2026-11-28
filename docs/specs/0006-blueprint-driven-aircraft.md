@@ -29,9 +29,9 @@ and baked into a non-overlapping UV atlas. The decision record is
 | Aircraft | Drawing (licence) | Side IoU before → after | Top IoU before → after | LOD0 tris |
 | --- | --- | --- | --- | --- |
 | Spitfire LF Mk IX | Marek Cel Mk Vb 3-view (CC0), nose +0.35 m | 0.786 → 0.961 | 0.621 → 0.976 | 21,248 |
-| Bf 109 G-6 | pending | — | — | — |
-| Ju 88 A-4 | pending | — | — | — |
-| P-51D-25 | US military 3-view (PD) | — | — | — |
+| Bf 109 G-6 | B. Huber G-5 3-view (**CC BY-SA 2.0 de — owner decision pending**) | 0.849 → 0.969 | 0.637 → 0.981 | 18,134 |
+| Ju 88 A-4 | US Navy NAN 15 Aug 1943 plate (PD, low-res) | 0.699 → 0.923 | 0.433 → 0.936 | 20,474 |
+| P-51D-25 | US military 3-view (PD) | 0.835 → 0.980 | 0.633 → 0.974 | 19,234 |
 
 ## Requirements and constraints
 
@@ -51,11 +51,12 @@ and baked into a non-overlapping UV atlas. The decision record is
 1. [x] Tooling: extractor, scorer, profile module, paint/atlas module. *(4ea3ae1)*
 2. [x] Spitfire LF Mk IX pilot: rebuilt from the CC0 Mk Vb drawing with a 0.35 m Mk IX
        nose stretch, painted Day Fighter Scheme. *(e63fd1c)*
-3. [ ] P-51D-25 from the public-domain US 3-view; natural-metal scheme.
-4. [ ] Bf 109 G-6: find a PD/CC0 drawing or get an owner decision on the CC BY-SA
-       Huber 3-view; RLM 74/75/76 scheme.
-5. [ ] Ju 88 A-4 from the public-domain NAN 1943 plate (low resolution); RLM 70/71/65.
-6. [ ] Regenerate the gallery snapshots, update spec 0005 / the register / the skills.
+3. [x] P-51D-25 from the public-domain US 3-view; natural-metal scheme. *(3c2131a)*
+4. [~] Bf 109 G-6 rebuilt from the CC BY-SA Huber 3-view (no PD/CC0 3-view on
+       Commons); RLM 74/75/76 scheme. **Blocked on an owner licence decision.** *(a3a14fa)*
+5. [x] Ju 88 A-4 from the public-domain NAN 1943 plate; RLM 70/71/65. *(db428ae)*
+6. [x] AO self-occlusion fix (open skin baked to 0.45), short normal-bake cage, rebake
+       of all four, gallery snapshots regenerated. *(ebb2892, 8e4f0df)*
 7. [ ] Follow-ups (see Remaining work).
 
 ## Acceptance and verification
@@ -91,16 +92,27 @@ clean, takeoff 832 m, atlas coverage 77 % (was 9 % with overlapping islands).
 
 ## Remaining work
 
-1. Steps 3–6 above.
-2. Per-aircraft cockpit eye point and gear contacts in `aircraft.json` that match the
+1. Licence decision for the Bf 109 profiles (accept CC BY-SA for that model, find a PD
+   drawing, or re-digitise from published dimensions).
+2. Merge `tools/blueprint_clean.py` (Bf 109) and `tools/blueprint_prepare.py` (P-51D)
+   into one drawing-cleanup step, and add `close_px`/blob filtering to the extractor
+   (the Ju 88 plate needed a hand-made derived image).
+3. Visual follow-ups from the snapshots: Ju 88 dark slab on the spine behind the
+   greenhouse and specks on the wings; Bf 109 mottle reads blotchy; P-51D normal map
+   at 0.45 strength; Ju 88 wingtip dihedral vs side drawing.
+4. Per-aircraft cockpit eye point and gear contacts in `aircraft.json` that match the
    real geometry (needs a takeoff/landing validation number).
-3. Squadron codes/serials in the scheme (font rasterisation) and C1 fin flash variants.
-4. Gallery lighting reads bright (upper surfaces wash out); compare against a
+5. Squadron codes/serials in the scheme (font rasterisation) and C1 fin flash variants.
+6. Gallery lighting reads bright (upper surfaces wash out); compare against a
    neutral-exposure reference before tuning paint values.
-5. Front-view drawings: add a front-view score where the drawing has one (dihedral,
+7. Front-view drawings: add a front-view score where the drawing has one (dihedral,
    wing height, nacelle placement are currently only checked in the gallery).
 
 ## Changelog
+
+- 2026-11-28 — P-51D, Ju 88 and Bf 109 rebuilt (Bf 109 licence pending); AO and normal
+  bake fixes; all four rebaked; LOD0 total 47 MB (was ~17 MB). Tests 115/115, takeoff
+  832 m, mission landed=1.
 
 - 2026-11-28 — spec created with ADR-0010; tooling and the Spitfire pilot landed
   (4ea3ae1, e63fd1c).
