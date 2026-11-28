@@ -1,0 +1,149 @@
+# 0009 — World structures: Normandy slice
+
+**Status:** proposed
+**Updated:** 2026-11-28
+**Area:** terrain, rendering, tools, art
+
+## Goal
+
+Introduce the world-structures concept ([architecture/structures.md](../architecture/structures.md),
+[ADR-0011](../adr/0011-world-structures.md)) and prove it end to end on the
+**`normandy-1944` 40 × 40 km square** (Caen, the Orne and Caen canal, Ouistreham coast,
+Carpiquet, bocage villages). Done means: a June-1944-plausible Caen, villages and
+farmsteads with pitched roofs, railways, generated bridges and named landmarks, all
+streamed with distance LOD, holding the frame budget at 150 m AGL over central Caen.
+The pipeline and runtime must be region-agnostic so the next area is a data run.
+
+## Current state
+
+- `game/scripts/World/OsmDetail.cs`: streamed 16 km OSM tiles, near/mid/far LOD; near
+  ring extrudes flat-roofed building prisms merged per tile (`AddBuilding`), pruned by
+  `tools/mapgen/fetch_osm_tiles.py` to ≥200 m², ≤1,500/tile. No roofs, archetypes,
+  era filter, railways, bridges, dams or landmarks.
+- Overpass is the OSM source and is throttled (spec 0001 risks).
+- Async worker pattern exists in `TiledDetailTerrain.cs`; floating origin in
+  `RenderOrigin.cs` (ADR-0006); `--telemetry` + `tools/check_telemetry.py` budgets.
+- Normandy's French OSM building layer is a cadastre import: footprints are complete,
+  so no procedural fill is needed for this slice. Modern Caen (rebuilt after 1944) and
+  its suburbs are in the data and in the Sentinel-2 imagery.
+- No dam of note lies inside the 40 km square; Bayeux (cathedral) is just west of it.
+
+## Requirements and constraints
+
+- **Performance** (GTX 1060 6 GB, 1080p, "high"): structure draw calls ≤ 400, triangles
+  ≤ 1.2 M, main-thread streaming ≤ 1.5 ms/frame average, no hitch > 50 ms, structures
+  RAM ≤ 200 MB, VRAM ≤ 256 MB. Existing takeoff/mission/net smoke tests stay green.
+- **Licences:** OSM ODbL (generated bundles local, never committed); GHSL only after its
+  CC BY 4.0 terms are confirmed and recorded; kit meshes project-authored, textures CC0.
+- **Determinism:** the obstacle query lives engine-free, reads doubles from the bundle,
+  no `float`/`System.Math` transcendentals in the sim step, no allocations in `Step`.
+- **Package size:** Normandy structures bundle ≤ 30 MB compressed; record the measured
+  size here.
+- **Compatibility:** theatres without a structures bundle keep today's `OsmDetail`
+  buildings; settings `theatre`/`start_location` are not changed by commits.
+
+## Plan
+
+Phase A — concept and data
+1. [x] Concept doc, ADR-0011 (proposed) and this spec — one commit.
+2. [ ] Era rules and licences: `tools/mapgen/era/normandy.toml`; confirm GHSL licence,
+   add it to `docs/assets-and-licensing.md`; decide 1944 "pre-battle" state (Caen
+   intact). ADR-0011 → Accepted once reviewed.
+3. [ ] `tools/mapgen/fetch_osm_pbf.py`: download + SHA-256 pin of the Geofabrik
+   Normandy PBF; `osmium extract` to the theatre bounds (+2 km margin).
+
+Phase B — offline pipeline
+4. [ ] `tools/mapgen/build_structures.py` (stage 1): read PBF, apply era rules, classify
+   archetypes, fit oriented boxes / decompose complex footprints, assign roof and
+   palette, bake base elevation, write `structures/cells/*.bin` + `manifest.json`.
+   Print per-class counts, kept/dropped ratios and bytes; record them here.
+5. [ ] `tools/check_structures.py`: schema/version, per-cell instance and byte caps,
+   height-source hash, ID uniqueness, landmark references. Unit tests for OBB fit,
+   decomposition and era rules (`tests/` Python or a `dotnet test` fixture reader).
+6. [ ] L2 blocks: union/buffer footprints per urban block, merge into prisms with
+   area-weighted height, write `structures/blocks/*.bin`.
+
+Phase C — runtime
+7. [ ] Archetype kit: `tools/blender/build_structure_kit.py` → `game/assets/structures/kit.glb`
+   (house/townhouse/farm/barn/church/industrial/hangar, LOD0+LOD1, unit-sized, roof
+   vertices flagged for shader pitch). Normandy palette `art/structures/palettes/normandy.toml`
+   (Caen limestone, slate, red-brown tile, half-timber, brick).
+8. [ ] Structure shader: world-metre facade UVs, window grid per archetype, palette
+   lookup, roof pitch displacement, dithered LOD cross-fade.
+9. [ ] `StructureStreamer.cs`: manifest, 2 km L0/L1 ring, worker-thread decode and
+   `MultiMesh` buffer build, budgeted commit, origin rebasing, telemetry counters
+   (cells, instances, draws, triangles, MB). `OsmDetail` skips buildings when present.
+10. [ ] L2 block ring (8 km cells) and fade hand-off L1↔L2.
+11. [ ] Roads and railways: era-filter `OsmDetail` roads (drop motorways, trunk →
+    primary look); add railway ribbons with ballast from the PBF extract.
+12. [ ] Bridges: generate stone-arch / viaduct / truss / bascule from `bridge=yes` ways
+    by span and mode; lift road/rail ribbons onto decks.
+13. [ ] Landmark kit + `theatres/normandy-1944/landmarks.toml`: Château de Caen,
+    Abbaye aux Hommes, Abbaye aux Dames, Église Saint-Pierre, Pegasus Bridge (bascule)
+    and Horsa bridge, Château de Bénouville, Château de Fontaine-Henry, Château de
+    Creully, Ardenne Abbey, Ouistreham lighthouse, Colombelles works, Carpiquet
+    hangars. Authored LODs + octahedral impostors (L3, visible to 40 km).
+14. [ ] Dam archetype on a synthetic test valley (no real dam in the square); first real
+    dam in the next region.
+
+Phase D — gameplay and verification
+15. [ ] Engine-free obstacle query (cell → OBBs, landmark hulls) and server crash check;
+    unit tests incl. a spire and a bridge deck.
+16. [ ] `--structures-test`: scripted flights over Caen at 150 m, 600 m and 3,000 m at
+    400 km/h plus a coast-to-Carpiquet run; telemetry budgets added to
+    `tools/check_telemetry.py`. `tools/capture_world_snapshots.sh` for fixed review poses.
+17. [ ] Optional: ortho tint under dropped modern built-up areas (`build_ortho_tiles.py`).
+18. [ ] Docs: `terrain-and-maps.md`, `rendering.md`, `mapgen/README.md`, AGENTS current
+    state; close the spec.
+
+## Acceptance and verification
+
+```bash
+python3 tools/mapgen/fetch_osm_pbf.py --theatre normandy-1944
+python3 tools/mapgen/build_structures.py --theatre normandy-1944
+python3 tools/check_structures.py game/assets/terrain/normandy-1944/structures/manifest.json  # 0 issues
+python3 tools/check_licenses.py
+dotnet test                                   # incl. obstacle-query tests
+dotnet build game/IronSkies.Game.csproj
+godot --headless --path game --import
+godot --headless --path game scenes/Main.tscn -- --structures-test --telemetry
+python3 tools/check_telemetry.py <log> --budget structures   # PASS
+godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 832 m
+godot --headless --path game scenes/Main.tscn -- --mission-test   # landed=1
+./tools/net_smoke_test.sh 7801
+./tools/capture_world_snapshots.sh            # review poses below
+```
+
+Visual acceptance from reimported in-game snapshots: Caen castle and the abbeys
+recognisable at 300 m; Pegasus Bridge at 150 m; a bocage village with church and
+farmsteads at 200 m; Caen skyline from 3,000 m with spires on impostors; no visible
+supermarkets, motorways or post-war tower blocks in the review poses; no LOD pop
+visible at 400 km/h.
+
+## Risks and decisions
+
+- **Imagery is modern.** Removed suburbs still appear on the ground texture; step 17
+  mitigates, accepted for the first pass.
+- **Era rules are heuristic.** Expect false keeps/drops; landmark overrides and
+  per-region rule files are the correction path, not hand-edited bundles.
+- **GHSL earliest epoch is 1975**, not 1944: post-war 1945–75 reconstruction (much of
+  Caen) passes the mask. Inside cities the archetype/palette, not the footprint, gives
+  the period look. Accepted.
+- **Godot fade cost:** engine visibility-range fade may force transparency; the shader
+  dither fade (step 8) is the planned path — measure both.
+- **Whole-cell LOD switching** can pop on large cells; 2 km cells + dither + margins.
+- **Base elevation drift** if height tiles are rebuilt: manifest hash + runtime re-sample.
+- **Real landmarks are approximated** by kit pieces; no likeness claims beyond plausible
+  silhouettes.
+
+## Remaining work
+
+1. Review this spec and ADR-0011; on approval start step 2 on
+   `feature/0009-era-rules`.
+2. Next regions after Normandy: Rhine/Ruhr (dams: Möhne, Eder), Paris, south England.
+3. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
+   with sparse OSM.
+
+## Changelog
+
+- 2026-11-28 — (this commit) — concept, ADR-0011 (proposed) and Normandy slice plan.
