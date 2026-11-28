@@ -138,12 +138,23 @@ P3 [x] **Multi-PBF fetch.** `[osm]` names `extracts`, a **list of Geofabrik path
    landuse by area id, places by node id, ways by way id — because Geofabrik
    extracts overlap at borders; per-file iteration order is otherwise unchanged, so
    one extract reproduces the previous bundle byte for byte.
-P4 [ ] **Tiled, resumable, parallel build.** Split the region into 64 km build tiles
-   (+2 km read margin). One pass per PBF with `osmium extract --config` (osmium-tool;
-   pyosmium fallback) writes per-tile extracts to `~/.cache/iron-skies/tiles/`; workers
-   build tiles independently (`--workers N`, memory cap), write cells they own, a
-   `tiles/<x>_<y>.done` marker and a JSONL log line; a final merge writes the manifest.
-   Normandy output must stay identical.
+P4 [ ] **Tiled, resumable, parallel build** — split (2026-11-28):
+   - P4a [ ] **Tiles, in process.** 64 km build tiles aligned to the block grid
+     (multiples of 64,000 m). One pass over the PBF(s) buckets the geometry the reader
+     already produces (building rings, landuse, places, ways) into per-tile
+     intermediate files under `~/.cache/iron-skies/tiles/<id>/` (tile bounds + 3 km read
+     margin; an object may land in several tiles). Each tile then builds the footprints
+     whose centroid lies in the tile (∩ region bounds), using neighbours/places/landuse
+     from the margin, and writes the cells and blocks it contains (both align with the
+     tile grid, so each file has exactly one writer); a merge writes the manifest.
+     **Gate:** tiled output identical to the single-pass build (Normandy spans 4 tiles;
+     the fixture straddles the origin and spans 4 tiles too).
+   - P4b [ ] **Parallel + resumable.** `--workers N` (multiprocessing), per-tile done
+     markers keyed by the tile input hash + era/config hash + generator version, one
+     JSONL log line per tile, `--force` to rebuild; rerun skips finished tiles.
+   - P4c [ ] **Country scale.** Disk-backed node-location index (pyosmium
+     `sparse_file_array` or osmium-tool), memory cap, measured on France
+     (time, peak RSS, intermediate size); record numbers here.
 P5 [ ] **Height source for estimates.** Replace the theatre heightmap sampler with a
    continental one (30 m tiles → 90 m tiles → 250/500 m → 2 km base) used for elevation
    estimates and bridge valley depth.
