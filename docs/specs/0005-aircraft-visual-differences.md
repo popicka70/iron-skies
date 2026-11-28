@@ -89,17 +89,24 @@ wrong shape; **P2** = detail/dress-level.
 
 ### Supermarine Spitfire LF Mk IX
 
-1. **P0** fin/rudder slit (shared item 1).
-2. **P1** canopy is too long (~2.5 m glazed hood with a glass teardrop aft); the LF Mk IX
-   Malcolm hood is shorter, nearly frameless and ends in a solid aft fairing.
-3. **P1** spinner: bulbous, oversized; nose/cowling junction shows a step. The real
-   spinner is a slimmer pointed cone blending into the cowl.
-4. **P1** gear: remove the white leg doors; slim the legs and add the wheel/torque link.
-5. **P2** radiator bath and oil cooler are boxy and hang below the wing with flat dark
-   intake plates; should be wedge-shaped baths with rounded intake lips, flush with the
-   wing underside.
-6. **P2** extreme wingtip is cut flat; the ellipse should close continuously.
-7. **P2** tailplane sits low/thick; fin too triangular, rudder trailing edge too straight.
+Resolved in the 2026-11-28 accuracy pass; evidence is the regenerated
+`snapshots/spitfire-mk9/` set and `spitfire-mk9-silhouette.jpg`, compared with
+`PH-OUQ_05/11/14/15/16` and `Kbely_museum_spitfire_310.jpg`.
+
+1. **P0 — fixed:** fin/rudder now share two exact hinge points per station of one airfoil;
+   the slit and flat plate are gone and the upper outline is rounded.
+2. **P1 — fixed:** the 2.51 m glazed teardrop is now a 1.84 m Malcolm hood with three
+   bows, no top spine and a solid aft fairing; glass alpha is 0.28 rather than 0.55.
+3. **P1 — fixed:** slimmer pointed spinner with a cowl-matched base; propeller tips taper
+   to 0.09 m chord instead of the former broad 0.22 m.
+4. **P1 — fixed:** main-leg door plates removed; legs slimmed, separate oleos, torque
+   scissors, brake lines, detailed hubs and tailwheel forks added.
+5. **P2 — fixed:** radiator/oil-cooler baths use deeper-cornered, tapered wedge lofts;
+   maximum radiator depth is reduced by 0.065 m and the rear washes out into the wing.
+6. **P2 — fixed:** wingtip cap reduced from 0.28 m to 0.015 m at the unchanged exact
+   11.23 m span; tailplane tips close to 0.012 m.
+7. **P2 — fixed:** tailplane raised 0.06 m and thickness ratio reduced from 0.085 to
+   0.065; fin/rudder outline rounded as in item 1.
 
 ### Messerschmitt Bf 109 G-6
 
@@ -153,8 +160,10 @@ wrong shape; **P2** = detail/dress-level.
        material shared by all four (alpha + interior visibility).
 4. [ ] Landing gear: Spitfire doorless legs; Bf 109 slim legs/smaller doors; Ju 88 nacelle
        bay doors; common wheel/oleo/tailwheel detail pass.
-5. [ ] Spitfire nose: spinner profile, radiator/oil-cooler bath reshaped flush with the
-       wing.
+5. [x] Spitfire accuracy pass: continuous fin/rudder, rounded wing and tailplane tips,
+       short Malcolm hood with solid aft fairing and clearer glass, doorless detailed
+       gear, slimmer spinner, and wing-following radiator/oil-cooler baths. LOD0 is
+       16,192 triangles; span 11.23 m and length 9.47 m are exact. *(2026-11-28)*
 6. [ ] Ju 88: Bola gondola and nacelle cowl/spinner; flush dive brakes.
 7. [ ] P-51D: windscreen/fillet/rudder outline polish.
 8. [ ] Paint/weathering pass: scheme-accurate demarcation, panel-line placement, exhaust
@@ -174,6 +183,8 @@ wrong shape; **P2** = detail/dress-level.
   `python3 tools/check_licenses.py`, takeoff test ~832 m.
 - Visual check: the fin/rudder junction is a single continuous outline in side view; tips
   match the reference planform; canopy framing matches the type.
+- Spitfire pass verified 2026-11-28: validator OK (16,192 tris, no warnings), 115/115
+  tests, clean game build and licence check, 36 fresh non-blank snapshots, takeoff 832 m.
 
 ## Risks / decisions
 
@@ -181,15 +192,21 @@ wrong shape; **P2** = detail/dress-level.
   errors, not photogrammetry.
 - The import-cache trap is a workflow risk: any art change must be reimported before
   in-engine review. The capture script enforces it; a CI visual check is out of scope.
-- Rounded tips cost a few hundred triangles; the budget has room (11.5k–15.7k now).
+- Rounded tips cost a few hundred triangles; the budget has room (11.5k–16.2k after the
+  Spitfire pass).
 - Paint work is baked into the atlas; re-bakes are minutes per aircraft.
+- The Spitfire pass reduces shipped model/texture size by 0.416 MiB (6.430 → 6.014 MiB
+  across LOD0/1/2 and the normal/AO maps), despite the added gear detail.
 
 ## Remaining work
 
-Steps 1–9 above, in order. The gallery, camera fix and snapshot pipeline are complete
-(spec 0004).
+Steps 1–4 and 6–9 above, in order. The Spitfire portion of steps 1, 3 and 4 is complete;
+the other three airframes still need those shared fixes. Step 5 is complete. The gallery,
+camera fix and snapshot pipeline are complete (spec 0004).
 
 ## Changelog
 
 - 2026-11-28 — spec created from the first gallery snapshot review; recorded the stale
   import-cache finding and the per-aircraft difference list.
+- 2026-11-28 — Spitfire geometry pass completed; all seven Spitfire differences resolved,
+  with a public-domain Malcolm-hood reference, rebuilt LODs/bakes and fresh gallery shots.

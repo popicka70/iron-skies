@@ -101,6 +101,21 @@ What was measured or taken from these photos (and only this):
 - Rudder trailing edge trimmed 0.08 m forward: overall length now 9.47 m exactly.
 - Span 11.23 m and 22.5 m² wing area unchanged; height 3.32 m (prop disc, gear up).
 
+### Accuracy pass intake (2026-11-28)
+
+| File | Source | Licence | Author | Use |
+| --- | --- | --- | --- | --- |
+| `Kbely_museum_spitfire_310.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Kbely_museum_spitfire_310.jpg) | Public domain | Jan Suchý, Prague (JanSuchy) | Mk IX Malcolm hood: short blown sliding section, windscreen and rear bow, solid aft fairing |
+
+The PH-OUQ walkaround has a framed sliding hood, not a Malcolm hood; it remains the
+reference for the nose, exhausts, gear and underwing ducts. The Kbely photograph is used
+only for the Malcolm-hood variant explicitly selected in spec 0005. The museum paint,
+markings and lighting are not shape references.
+
+The resulting hood is 1.84 m long (was 2.51 m), with a windscreen foot, windscreen/hood
+bow and rear bow but no top spine; glazing stops at the rear bow and a solid fairing
+continues to y = -1.78 m. The asset metadata now selects `Malcolm hood`.
+
 ## Messerschmitt Bf 109 G-6
 
 | Source | Use | Licence | Shipped | Notes |
