@@ -104,6 +104,7 @@ public partial class Main : Node3D
 
     private bool _quitAfterInit;
     private bool _telemetryEnabled;
+    private TimeSpan _telemetryGcPause;
     private double _telemetryTimer;
     private double _throttle = 0.75;
     private double _brake;
@@ -673,6 +674,14 @@ public partial class Main : Node3D
     /// numbers the CI budget checker and nightly runs care about: frame time, hitches,
     /// resident terrain/OSM memory and the current flight state.
     /// </summary>
+    private double GcPauseSinceLastSample()
+    {
+        TimeSpan total = GC.GetTotalPauseDuration();
+        double pause = (total - _telemetryGcPause).TotalMilliseconds;
+        _telemetryGcPause = total;
+        return pause;
+    }
+
     private void EmitTelemetry(double delta)
     {
         if (!_telemetryEnabled)
@@ -722,6 +731,9 @@ public partial class Main : Node3D
             ["structCommitAvgMs"] = Math.Round(
                 _structures?.AverageCommitMilliseconds ?? 0.0, 2),
             ["structWorkFrames"] = _structures?.WorkFrames ?? 0,
+            // Runtime GC pause time during this sample (all threads stop). Global
+            // pauses of 12-25 ms exist even with --no-structures (spec 0009 16c).
+            ["gcPauseMs"] = Math.Round(GcPauseSinceLastSample(), 1),
             ["totalMb"] = Math.Round(detailMb + patchMb + osmMb, 1),
             // Renderer cost, for the aircraft LOD/perf pass (spec 0002 step 5).
             ["drawCalls"] = RenderingServer.GetRenderingInfo(

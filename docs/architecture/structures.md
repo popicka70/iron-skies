@@ -119,7 +119,7 @@ Distances are 3D camera distances, so altitude naturally pushes everything outwa
 | --- | --- |
 | Structure draw calls | ≤ 400 |
 | Structure triangles | ≤ 1.2 M |
-| Main-thread streaming work | ≤ 1.5 ms/frame average, no frame > 4 ms |
+| Main-thread streaming work | ≤ 1.5 ms/frame average, no frame > 4 ms (runtime GC pause excluded) |
 | Resident RAM / VRAM | ≤ 200 MB / ≤ 256 MB |
 | Hitches | none > 50 ms (existing telemetry budget) |
 

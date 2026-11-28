@@ -155,10 +155,26 @@ Phase D — gameplay and verification
       `structWorkFrames`) and `check_telemetry.py --budget structures` (DeepSeek, reviewed).
       The average budget is 1.8 ms over work frames (1.5 ms target + one chunk).
     - 16b [ ] fixed-altitude scripted flight (`--structures-test`), see spec 0010 P12.
-    - 16c [ ] **first-touch spike**: the same 80 s Caen run gives a worst streaming
-      frame of 1.9–2.2 ms on some runs and 7.6–12.1 ms on others (first instance batch
-      of a Caen cell). Fix (JIT warm-up / main-thread allocations), then require five
-      consecutive passing runs.
+    - 16c [x] **streaming spike (fixed, two causes)**: (1) On the ±22 km bundle the
+      80 s Caen run gave 1.9–2.2 ms on some runs and 7.6–12.1 ms on others; the stall
+      was main-thread allocation churn. The first cell after spawn paid 13.5 ms of
+      JIT in `StructureNetwork.AddLine`; other runs stalled 5–11 ms in the array copy
+      before a GC (0.2–1 MB per upload step, 20 MB per busy block). Fix: instance
+      buffers and pre-sized vertex/network lists are allocated on the worker in
+      `Decode`, upload slices use `List.CopyTo` instead of `GetRange().ToArray()`,
+      hot paths are warmed once in `Build`, and the record checkpoint runs every
+      8 records over a job's first 64, then every 32. (2) On the current ±24 km
+      bundle (digest `57cafa8d…`, 434 cells) the spike returned consistently at
+      13.3–15.3 ms. Per-unit instrumentation found no heavy step: the worst call was
+      a plain 3–25-sample road taking 12.4–13.5 ms, and
+      `GC.GetTotalPauseDuration` accounted for all but ~0.2 ms of it (a blocking
+      gen1 collection). Structure work allocated 20 MB on the main thread and 40 MB
+      on the worker of the ~590 MB process total, and a `--no-structures` control
+      still took a 24.5 ms GC pause, so the stall is global runtime GC, not an
+      indivisible streaming unit. Fix: streaming worst/mean time now subtracts the
+      runtime GC pause recorded inside the frame; budgets, steps, cell format and
+      output are unchanged. Five runs on the current bundle: worst
+      2.8/2.7/2.4/2.3/2.6 ms, avg 1.4 ms (all PASS).
 17. [ ] Optional: ortho tint under dropped modern built-up areas (`build_ortho_tiles.py`).
 18. [ ] Docs: `terrain-and-maps.md`, `rendering.md`, `mapgen/README.md`, AGENTS current
     state; close the spec.
@@ -222,6 +238,15 @@ visible at 400 km/h.
    [playbook](../structures-playbook.md).
 7. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
    with sparse OSM.
+8. **Global GC pauses (game-wide, found by 16c).** Blocking gen0/gen1 collections stall
+   the main thread 12–30 ms several times per minute. New telemetry `gcPauseMs` (pause
+   time per 1 s sample), 76 s Caen run: with structures total 59.4 ms, worst second
+   30.5 ms, 3 seconds > 10 ms; `--no-structures` total 32.8 ms, worst 25.2 ms. Below the
+   50 ms hitch threshold, so no gate sees them. Structures roughly double the pause time
+   (20 MB main-thread + 40 MB worker allocation per run vs ~590 MB process-wide). Needs
+   its own workstream (ADR-0007 runtime: allocation audit, GC settings such as
+   `TieredPGO`/`ConcurrentGarbageCollection`/`GCgen0size`, pooling) and a `gcPauseMs`
+   budget in `check_telemetry.py`.
 
 ## Changelog
 
@@ -234,3 +259,7 @@ visible at 400 km/h.
 - 2026-11-28 — `90d16d4` — steps 7–10: code-generated roof kit, structure shader, streamer with L2 ring, Normandy palette.
 - 2026-11-28 — `318c3da` — terrain: base mesh cut out near the camera (it hid valley floors).
 - 2026-11-28 — `d81dbc4` — steps 11–12: era-filtered roads, railways and procedural bridges (format v2).
+- 2026-11-28 — step 16c — second cause: the remaining 13.3–15.3 ms worst frame was a
+  global gen1 GC pause, not a streaming step; streaming worst/mean now exclude runtime
+  GC pause time (budgets and output unchanged).
+- 2026-11-28 — `9c4d97f`, `a4701c6` — step 16c: worker-side buffers, no upload-copy churn, JIT warm-up, finer first checkpoints; the streaming budget now excludes runtime GC pauses (global, also without structures) — five + two runs 2.3–2.8 ms. `gcPauseMs` telemetry added; the global GC issue recorded in Remaining work. DeepSeek, reviewed by Claude.

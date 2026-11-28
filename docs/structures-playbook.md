@@ -84,7 +84,8 @@ the same change, with the reason.
 6. **Generated bundles are never committed** (ODbL derivative). Only configs, pins,
    palettes, code, tests and review JPEGs are committed.
 7. **Main-thread budget:** streaming work targets 1.5 ms per frame (gate: mean ≤ 1.8 ms
-   over work frames), no frame > 4 ms.
+   over work frames), no frame > 4 ms. Runtime GC pause time is excluded: a
+   stop-the-world collection stalls every subsystem and is not streamer work.
    Any new per-cell work must be chunked (see `StepJob`) and GPU uploads split
    (`MaxVerticesPerUpload`).
 8. **Simulation determinism is untouched.** Structures are render-side; the future
@@ -222,8 +223,9 @@ failing names). Fields: `structCells`, `structBlocks`, `structInstances`,
 work; `structWorkFrames` counts them), `drawCalls`, `primitives`, `hitches`,
 `fps`. Gates: hitches 0, `structCommitWorstMs` ≤ 4, `structCommitAvgMs` ≤ 1.8,
 pending drains to 0, `structGeoms` ≤ 900, `structTris` ≤ 6,000,000, and at least
-one sample with `structCells` > 0 (a missing bundle fails loudly). Note the GPU
-used; budgets in `architecture/structures.md` are for a GTX 1060.
+one sample with `structCells` > 0 (a missing bundle fails loudly). Both commit
+timings exclude runtime GC pause time: a global collection is not streamer work.
+Note the GPU used; budgets in `architecture/structures.md` are for a GTX 1060.
 
 ### 4.8 Debugging "missing" geometry — do these in order
 

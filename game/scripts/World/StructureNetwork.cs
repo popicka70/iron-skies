@@ -12,6 +12,22 @@ public sealed class NetMesh
     public readonly List<Vector2> Uv2 = new();
     public readonly List<Color> Colors = new();
 
+    public NetMesh()
+    {
+    }
+
+    /// <summary>Pre-sizes the lists so worker-thread geometry does not regrow them.</summary>
+    public NetMesh(int capacity)
+    {
+        if (capacity > 0)
+        {
+            Vertices.Capacity = capacity;
+            Uv.Capacity = capacity;
+            Uv2.Capacity = capacity;
+            Colors.Capacity = capacity;
+        }
+    }
+
     public int Count => Vertices.Count;
 
     public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
@@ -67,8 +83,8 @@ public static class StructureNetwork
     private const float Rail = 0.5f;
     private const float Masonry = 0.75f;
     private const float Steel = 1.0f;
-    private const double DrapeStep = 25.0;
-    private const double DeckStep = 8.0;
+    internal const double DrapeStep = 25.0;
+    internal const double DeckStep = 8.0;
 
     private static readonly Color MasonryColour = new(0.66f, 0.62f, 0.54f, Masonry);
     private static readonly Color PierColour = new(0.58f, 0.55f, 0.49f, Masonry);
