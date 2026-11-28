@@ -75,8 +75,11 @@ Phase B — offline pipeline
    triangulation, era rules, classification, heights, codec), run by the new CI job
    `tools`. The checker caught duplicate IDs from multi-outer-ring buildings; IDs are
    now area id × 64 + ring × 8 + part. Normandy: 0 issues.
-6. [ ] L2 blocks: union/buffer footprints per urban block, merge into prisms with
-   area-weighted height, write `structures/blocks/*.bin`.
+6. [x] L2 blocks: footprints buffered 4 m, unioned per 8 km block cell, shrunk 3 m,
+   simplified 6 m, pieces ≥300 m² triangulated as prisms at the area-weighted member
+   eave; church towers carried as records. Normandy: 30 block cells, 27,901 prisms,
+   1.8 MiB, ≈509k triangles for the whole square (only the 5–20 km ring is drawn).
+   Checker covers blocks.
 
 Phase C — runtime
 7. [ ] Archetype kit: `tools/blender/build_structure_kit.py` → `game/assets/structures/kit.glb`
@@ -154,7 +157,7 @@ visible at 400 km/h.
 
 ## Remaining work
 
-1. Step 6: L2 merged block prisms per 8 km block cell.
+1. Step 7: archetype kit (Blender) and Normandy palette.
 2. Era tuning from in-game review: GHSL keeps 1960s–70s Caen suburbs (Hérouville);
    settlement radii keep modern houses at village edges.
 3. Next regions after Normandy: Rhine/Ruhr (dams: Möhne, Eder), Paris, south England.
@@ -167,4 +170,5 @@ visible at 400 km/h.
 - 2026-11-28 — `c0fb16b` — step 2: Normandy era rules, GHSL licence recorded, ADR-0011 accepted.
 - 2026-11-28 — `66be724` — step 3: pinned Geofabrik + GHSL source fetcher.
 - 2026-11-28 — `b03bc82` — step 4: structures builder, format v1 codec, Normandy counts.
-- 2026-11-28 — (this commit) — step 5: bundle checker, 20 Python unit tests, CI job; unique multi-ring IDs.
+- 2026-11-28 — `5a69497` — step 5: bundle checker, 20 Python unit tests, CI job; unique multi-ring IDs.
+- 2026-11-28 — (this commit) — step 6: L2 merged block prisms per 8 km block cell.

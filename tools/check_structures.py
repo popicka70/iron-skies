@@ -7,6 +7,7 @@ Checks the manifest schema and version, decodes every cell, and enforces:
 * record IDs are unique across the bundle;
 * archetype/roof enums are in range; sizes and heights are plausible;
 * per-cell caps (records, meshes, compressed bytes) hold;
+* the L2 block cells pass the same checks with their own caps;
 * extruded meshes reference valid vertices.
 
 Usage:
@@ -28,6 +29,8 @@ from structures_common import ARCHETYPES, FORMAT_VERSION, ROOFS, decode_cell  # 
 MAX_RECORDS_PER_CELL = 12_000
 MAX_MESHES_PER_CELL = 1_500
 MAX_CELL_BYTES = 512 * 1024
+MAX_BLOCK_MESHES = 8_000
+MAX_BLOCK_BYTES = 1024 * 1024
 EDGE_SLACK_M = 150.0   # multi-box parts of large buildings stay with the centroid cell
 REQUIRED = ("version", "crs", "origin", "cellSizeMeters", "archetypes", "roofs",
             "attribution", "cells", "counts")
@@ -57,60 +60,68 @@ def check(manifest_path: Path, max_issues: int = 50) -> list[str]:
 
     size = float(manifest["cellSizeMeters"])
     root = manifest_path.parent
-    seen: set[int] = set()
     records_total = meshes_total = 0
-    for entry in manifest["cells"]:
-        path = root / entry["file"]
-        label = f"cell {entry['x']},{entry['y']}"
-        if not path.exists():
-            issue(f"{label}: {entry['file']} missing")
-            continue
-        blob = path.read_bytes()
-        if len(blob) != entry["bytes"]:
-            issue(f"{label}: {len(blob)} bytes != manifest {entry['bytes']}")
-        if len(blob) > MAX_CELL_BYTES:
-            issue(f"{label}: {len(blob)} bytes over cap {MAX_CELL_BYTES}")
-        try:
-            x, y, records, meshes = decode_cell(blob)
-        except Exception as error:  # noqa: BLE001 - report and continue
-            issue(f"{label}: decode failed: {error}")
-            continue
-        if (x, y) != (entry["x"], entry["y"]):
-            issue(f"{label}: header says {x},{y}")
-        if len(records) != entry["records"] or len(meshes) != entry["meshes"]:
-            issue(f"{label}: counts {len(records)}/{len(meshes)} != manifest")
-        if len(records) > MAX_RECORDS_PER_CELL:
-            issue(f"{label}: {len(records)} records over cap {MAX_RECORDS_PER_CELL}")
-        if len(meshes) > MAX_MESHES_PER_CELL:
-            issue(f"{label}: {len(meshes)} meshes over cap {MAX_MESHES_PER_CELL}")
-        records_total += len(records)
-        meshes_total += len(meshes)
-        for r in records:
-            if r.id in seen:
-                issue(f"{label}: duplicate id {r.id}")
-            seen.add(r.id)
-            if not (-EDGE_SLACK_M <= r.east <= size + EDGE_SLACK_M
-                    and -EDGE_SLACK_M <= r.north <= size + EDGE_SLACK_M):
-                issue(f"{label}: record {r.id} at {r.east:.1f},{r.north:.1f} outside cell")
-            if r.archetype >= len(ARCHETYPES) or r.roof >= len(ROOFS):
-                issue(f"{label}: record {r.id} enum out of range")
-            if not (0.4 <= r.width <= r.length + 0.1 and r.length <= 400.0):
-                issue(f"{label}: record {r.id} size {r.length:.1f}×{r.width:.1f}")
-            if not (1.0 <= r.eave <= 127.5):
-                issue(f"{label}: record {r.id} eave {r.eave}")
-            if r.pitch > 85:
-                issue(f"{label}: record {r.id} pitch {r.pitch}")
-        for m in meshes:
-            if m.id in seen:
-                issue(f"{label}: duplicate id {m.id}")
-            seen.add(m.id)
-            count = sum(len(ring) for ring in m.rings)
-            if not m.rings or len(m.rings[0]) < 3:
-                issue(f"{label}: mesh {m.id} has no outer ring")
-            if not m.triangles:
-                issue(f"{label}: mesh {m.id} has no triangles")
-            if any(i >= count for tri in m.triangles for i in tri):
-                issue(f"{label}: mesh {m.id} triangle index out of range")
+    products = [("cell", manifest["cells"], size, MAX_RECORDS_PER_CELL,
+                 MAX_MESHES_PER_CELL, MAX_CELL_BYTES)]
+    if "blocks" in manifest:
+        block = float(manifest.get("blockSizeMeters", size))
+        products.append(("block", manifest["blocks"], block, MAX_RECORDS_PER_CELL,
+                         MAX_BLOCK_MESHES, MAX_BLOCK_BYTES))
+    for kind, product, size, max_records, max_meshes, max_bytes in products:
+        seen: set[int] = set()
+        for entry in product:
+            path = root / entry["file"]
+            label = f"{kind} {entry['x']},{entry['y']}"
+            if not path.exists():
+                issue(f"{label}: {entry['file']} missing")
+                continue
+            blob = path.read_bytes()
+            if len(blob) != entry["bytes"]:
+                issue(f"{label}: {len(blob)} bytes != manifest {entry['bytes']}")
+            if len(blob) > max_bytes:
+                issue(f"{label}: {len(blob)} bytes over cap {max_bytes}")
+            try:
+                x, y, records, meshes = decode_cell(blob)
+            except Exception as error:  # noqa: BLE001 - report and continue
+                issue(f"{label}: decode failed: {error}")
+                continue
+            if (x, y) != (entry["x"], entry["y"]):
+                issue(f"{label}: header says {x},{y}")
+            if len(records) != entry["records"] or len(meshes) != entry["meshes"]:
+                issue(f"{label}: counts {len(records)}/{len(meshes)} != manifest")
+            if len(records) > max_records:
+                issue(f"{label}: {len(records)} records over cap {max_records}")
+            if len(meshes) > max_meshes:
+                issue(f"{label}: {len(meshes)} meshes over cap {max_meshes}")
+            if kind == "cell":
+                records_total += len(records)
+                meshes_total += len(meshes)
+            for r in records:
+                if r.id in seen:
+                    issue(f"{label}: duplicate id {r.id}")
+                seen.add(r.id)
+                if not (-EDGE_SLACK_M <= r.east <= size + EDGE_SLACK_M
+                        and -EDGE_SLACK_M <= r.north <= size + EDGE_SLACK_M):
+                    issue(f"{label}: record {r.id} at {r.east:.1f},{r.north:.1f} outside cell")
+                if r.archetype >= len(ARCHETYPES) or r.roof >= len(ROOFS):
+                    issue(f"{label}: record {r.id} enum out of range")
+                if not (0.4 <= r.width <= r.length + 0.1 and r.length <= 400.0):
+                    issue(f"{label}: record {r.id} size {r.length:.1f}×{r.width:.1f}")
+                if not (1.0 <= r.eave <= 127.5):
+                    issue(f"{label}: record {r.id} eave {r.eave}")
+                if r.pitch > 85:
+                    issue(f"{label}: record {r.id} pitch {r.pitch}")
+            for m in meshes:
+                if m.id in seen:
+                    issue(f"{label}: duplicate id {m.id}")
+                seen.add(m.id)
+                count = sum(len(ring) for ring in m.rings)
+                if not m.rings or len(m.rings[0]) < 3:
+                    issue(f"{label}: mesh {m.id} has no outer ring")
+                if not m.triangles:
+                    issue(f"{label}: mesh {m.id} has no triangles")
+                if any(i >= count for tri in m.triangles for i in tri):
+                    issue(f"{label}: mesh {m.id} triangle index out of range")
     counts = manifest["counts"]
     if counts.get("records") != records_total or counts.get("meshes") != meshes_total:
         issue(f"manifest: totals {counts.get('records')}/{counts.get('meshes')} "

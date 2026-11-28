@@ -232,6 +232,7 @@ class Footprint:
     neighbours: int = 0
     reason: str = ""
     archetype: str = ""
+    eave: float = 0.0
 
 
 def keep_reason(tags: dict, era: dict) -> str | None:
@@ -572,6 +573,84 @@ def height_sampler(theatre: Theatre):
 # Main
 # --------------------------------------------------------------------------
 
+BLOCK_BUFFER_M = 4.0          # close gaps between neighbours before merging
+BLOCK_SIMPLIFY_M = 6.0
+BLOCK_MIN_AREA_M2 = 300.0
+
+
+def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
+                 out: Path) -> list[dict]:
+    """L2 product: per block cell, buffered footprints merged into prisms.
+
+    Each merged piece becomes an extruded mesh whose eave is the area-weighted
+    mean of the member buildings; church towers are carried as records so
+    spires still read at 5–20 km. Same codec as instance cells.
+    """
+    from shapely import STRtree
+    from shapely.ops import unary_union
+
+    size = theatre.block_size
+    groups: dict[tuple[int, int], list[Footprint]] = defaultdict(list)
+    for fp in kept:
+        c = fp.polygon.centroid
+        groups[(math.floor(c.x / size), math.floor(c.y / size))].append(fp)
+    tower_groups: dict[tuple[int, int], list[Record]] = defaultdict(list)
+    for t in towers:
+        tower_groups[(math.floor(t.east / size), math.floor(t.north / size))].append(t)
+
+    block_dir = out / "blocks"
+    block_dir.mkdir(parents=True, exist_ok=True)
+    for stale in block_dir.glob("b_*.bin"):
+        stale.unlink()
+    entries = []
+    for key in sorted(set(groups) | set(tower_groups)):
+        members = groups.get(key, [])
+        ox, oy = key[0] * size, key[1] * size
+        meshes = []
+        if members:
+            merged = unary_union([fp.polygon.buffer(BLOCK_BUFFER_M, join_style="mitre")
+                                  for fp in members])
+            merged = merged.buffer(-BLOCK_BUFFER_M * 0.75, join_style="mitre")
+            pieces = [g for g in getattr(merged, "geoms", [merged])
+                      if g.geom_type == "Polygon"]
+            centroids = [fp.polygon.centroid for fp in members]
+            tree = STRtree(pieces) if pieces else None
+            weight = np.zeros(len(pieces))
+            height = np.zeros(len(pieces))
+            if tree is not None:
+                hits = tree.query(centroids, predicate="within")
+                for fp_index, piece_index in zip(hits[0].tolist(), hits[1].tolist()):
+                    area = members[fp_index].polygon.area
+                    weight[piece_index] += area
+                    height[piece_index] += area * members[fp_index].eave
+            for index, piece in enumerate(pieces):
+                if piece.area < BLOCK_MIN_AREA_M2 or weight[index] <= 0:
+                    continue
+                piece = piece.simplify(BLOCK_SIMPLIFY_M, preserve_topology=True)
+                if piece.is_empty or piece.geom_type != "Polygon":
+                    continue
+                rings, triangles = triangulate(piece)
+                if not triangles or sum(len(r) for r in rings) > 65000:
+                    continue
+                local = [[(x - ox, y - oy) for x, y in ring] for ring in rings]
+                piece_id = (key[0] & 0xFFFF) << 48 | (key[1] & 0xFFFF) << 32 | index
+                meshes.append(Mesh(piece_id, ARCHETYPE_ID["house"], 0, FLAG_EXTRUDED,
+                                   ROOF_ID["flat"], float(height[index] / weight[index]),
+                                   0.0, local, triangles))
+        records = [Record(t.id, t.east - ox, t.north - oy, t.elevation, t.yaw, t.length,
+                          t.width, t.eave, t.roof, t.pitch, t.archetype, t.variant, t.flags)
+                   for t in sorted(tower_groups.get(key, []), key=lambda r: r.id)]
+        blob = encode_cell(key[0], key[1], records, meshes)
+        name = f"blocks/b_{key[0]}_{key[1]}.bin"
+        (out / name).write_bytes(blob)
+        entries.append({"x": key[0], "y": key[1], "file": name, "records": len(records),
+                        "meshes": len(meshes), "bytes": len(blob)})
+    print(f"Blocks: {len(entries)} block cells, "
+          f"{sum(e['meshes'] for e in entries)} merged prisms, "
+          f"{sum(e['bytes'] for e in entries) / 1_048_576:.1f} MiB")
+    return entries
+
+
 @dataclass
 class Cell:
     records: list = field(default_factory=list)
@@ -699,6 +778,7 @@ def build(theatre: Theatre, args) -> dict:
     cells: dict[tuple[int, int], Cell] = defaultdict(Cell)
     archetypes = Counter()
     fits = Counter()
+    towers: list[Record] = []          # world-space copies for the L2 blocks
     size = theatre.cell_size
     for fp in kept:
         archetype = classify(fp)
@@ -716,6 +796,7 @@ def build(theatre: Theatre, args) -> dict:
         elevation = sample_height(c.x, c.y)
         main_box = max(boxes, key=lambda b: b.length * b.width)
         eave, roof, pitch = heights_and_roof(fp, archetype, main_box)
+        fp.eave = eave
         cell = cells[key]
         if score >= OBB_MIN_FILL or archetype in ("church", "chapel", "cathedral"):
             fits["box" if len(boxes) == 1 else f"{len(boxes)}box"] += 1
@@ -740,6 +821,10 @@ def build(theatre: Theatre, args) -> dict:
             tower_eave = (45.0 + 20.0 * unit(fp.id, 9)) if archetype == "cathedral" \
                 else (18.0 + 12.0 * unit(fp.id, 9))
             tower_roof = "spire" if unit(fp.id, 10) < 0.7 else "pyramid"
+            towers.append(Record(
+                (fp.id << 3) | 7, tower.cx, tower.cy, elevation, tower.yaw,
+                tower.length, tower.width, tower_eave, ROOF_ID[tower_roof],
+                75, ARCHETYPE_ID["church_tower"], variant, flags | FLAG_MULTIPART))
             cell.records.append(Record(
                 (fp.id << 3) | 7, tower.cx - ox, tower.cy - oy, elevation, tower.yaw,
                 tower.length, tower.width, tower_eave, ROOF_ID[tower_roof],
@@ -764,6 +849,7 @@ def build(theatre: Theatre, args) -> dict:
         entries.append({"x": x, "y": y, "file": name, "records": len(cell.records),
                         "meshes": len(cell.meshes), "bytes": len(blob)})
 
+    block_entries = build_blocks(theatre, kept, towers, out)
     lock = theatre.read_lock()
     manifest = {
         "version": FORMAT_VERSION,
@@ -788,6 +874,8 @@ def build(theatre: Theatre, args) -> dict:
             "records": sum(e["records"] for e in entries),
             "meshes": sum(e["meshes"] for e in entries),
             "bytes": total_bytes,
+            "blockMeshes": sum(e["meshes"] for e in block_entries),
+            "blockBytes": sum(e["bytes"] for e in block_entries),
         },
         "sources": lock,
         "attribution": [
@@ -795,6 +883,7 @@ def build(theatre: Theatre, args) -> dict:
             theatre.config["ghsl"]["attribution"] + " (" + theatre.config["ghsl"]["licence"] + ")",
         ],
         "cells": entries,
+        "blocks": block_entries,
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
     (out / "LICENSE-DATA.txt").write_text(
