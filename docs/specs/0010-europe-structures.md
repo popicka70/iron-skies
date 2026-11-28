@@ -82,7 +82,7 @@ when in progress, `[x]` when merged, and add a changelog line.
 
 ### Phase 1 — pipeline at continental scale
 
-P1 [ ] **Region defaults to data.** Move `DEFAULTS` (eave, roof mix, pitch per
+P1 [x] **Region defaults to data.** Move `DEFAULTS` (eave, roof mix, pitch per
    archetype) into `[archetypes.<name>]` tables and `TAG_ROOFS` into a top-level
    `[roof_tags]` table (global, not per archetype) in `era/<region>.toml`; Normandy
    values unchanged. **Gate: byte-identical bundle.**
@@ -254,7 +254,7 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Remaining work
 
-1. P1 (region defaults to data) and P6 (golden fixture) — small, unblock everything.
+1. P6 (golden fixture) — in progress; P1 done.
 2. P2–P4 (region configs, multi-PBF fetch, tiled build) — critical path.
 3. Spec 0009 steps 13–16 in parallel (landmarks, dams, obstacle query, telemetry).
 4. R02 as the first rollout region using the playbook unchanged; fix the playbook where
@@ -266,3 +266,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
   R01–R20, Tier B C1–C4, playbook.
 - 2026-11-28 — `f231975` — review resolutions: theatres/ is the region directory, ids with year, `--theatre` flag, bundle path, ownership registry, acceptance split into today/target, P1 digest baseline (`check_structures.py --digest`).
 - 2026-11-28 — `e3e38f0` — P2 bounds decided: `bounds_m` in local metres on the 8 km grid, `structures.toml` sole authority (no equality with `[geodesy]`), Normandy → ±24 km with a band-limited diff check.
+- 2026-11-28 — `36cb8e2` — P1: per-archetype defaults (`[archetypes.*]`) and global `[roof_tags]` moved to `era/normandy.toml`; Normandy digest unchanged (`e6ee8b8d…`, verified by an independent clean rebuild). Implemented by DeepSeek V4.1 Flash via OpenCode, reviewed by Claude.
