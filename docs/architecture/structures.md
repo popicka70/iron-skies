@@ -1,6 +1,6 @@
 # World structures: settlements, infrastructure and landmarks
 
-> **Status:** proposed design ([ADR-0011](../adr/0011-world-structures.md)); the first
+> **Status:** accepted design ([ADR-0011](../adr/0011-world-structures.md)); the first
 > implementation slice is [spec 0009](../specs/0009-world-structures-normandy.md)
 > (Normandy). This page is the durable concept; the spec records progress.
 
@@ -34,8 +34,7 @@ low level and must stream at 600 km/h without hitches. Historical accuracy is
 | Source | Use | Licence |
 | --- | --- | --- |
 | OpenStreetMap (Geofabrik regional PBF) | footprints, `building:levels`/`height`, `roof:*`, `place=*`, `historic=*`, `heritage`, `bridge`, `man_made=dam`, `railway`, walls | ODbL 1.0 (derived bundles local, ODbL) |
-| GHSL GHS-BUILT-S, 1975 epoch (JRC) | era mask: built-up that existed by 1975 (earliest available epoch) | CC BY 4.0 — verify before adoption |
-| Existing Copernicus height tiles | base elevation of each record | Copernicus terms |
+| GHSL GHS-BUILT-S R2023A, 1975 epoch (JRC) | era mask: built-up that existed by 1975 (earliest available epoch) | CC BY 4.0, attribution + note of changes |
 | Project-authored kit (Blender scripts) + Poly Haven CC0 textures | archetype meshes, facade/roof materials | project licence / CC0 |
 
 Regional PBF + `osmium` replaces Overpass for structures: one deterministic download
@@ -143,9 +142,11 @@ Distances are 3D camera distances, so altitude naturally pushes everything outwa
 Instance record (32 bytes, little-endian): `id u32`, east/north `f32` (cell-relative),
 base elevation `f32`, yaw `u16`, length/width `u16` (dm), eave height `u8` (0.25 m),
 roof type `u8`, roof pitch `u8`, archetype `u8`, palette `u8`, flags `u8` (landmark,
-procedural, destructible, extruded-ref), 4 bytes reserved. Base elevation is baked
-against the runtime height source; the manifest hash detects a mismatch and the runtime
-then re-samples.
+procedural, destructible, extruded-ref), 4 bytes reserved. Ground elevation is **not**
+baked: the runtime terrain is a composite (continental base, regional layers, streamed
+tiles, mountain patches, carved rivers), so the streamer samples `ITerrainSource.HeightAt`
+at each footprint's corners during its budgeted commit — the same source `OsmDetail`
+drapes onto. The elevation field holds the offline estimate for tools only.
 
 ## Gameplay hooks
 

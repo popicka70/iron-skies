@@ -15,7 +15,7 @@ current.
 | [`specs/0003-hero-aircraft-pass.md`](specs/0003-hero-aircraft-pass.md) | **Done:** per-aircraft hero geometry/detail pass against reference photos. |
 | [`specs/0004-aircraft-gallery.md`](specs/0004-aircraft-gallery.md) | **Done:** in-game aircraft gallery, orbit/zoom, preset views, batch snapshots, chase-camera fixes. |
 | [`specs/0005-aircraft-visual-differences.md`](specs/0005-aircraft-visual-differences.md) | **Active:** evidence-based aircraft difference list and the ordered next geometry pass. |
-| [`specs/0009-world-structures-normandy.md`](specs/0009-world-structures-normandy.md) | **Proposed:** world structures (settlements, bridges, landmarks, LOD), Normandy slice. |
+| [`specs/0009-world-structures-normandy.md`](specs/0009-world-structures-normandy.md) | **Active:** world structures (settlements, bridges, landmarks, LOD), Normandy slice. |
 | [`ROADMAP.md`](ROADMAP.md) | Milestone backlog (M0–M5). Use for “what comes later.” |
 
 ## How the system works

@@ -1,6 +1,6 @@
 # ADR-0011: World structures from classified OSM footprints, instanced archetypes and pre-computed LOD
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-11-28)
 - **Date:** 2026-11-28
 - **Design:** [architecture/structures.md](../architecture/structures.md)
 - **First slice:** [spec 0009](../specs/0009-world-structures-normandy.md)
@@ -51,6 +51,6 @@ The world needs tens to hundreds of thousands of buildings per theatre, visible 
   bundle is present.
 - Building geometry is approximate (boxes and roof types); landmark accuracy comes from
   the kit and overrides, not footprints.
-- GHSL adds a CC BY 4.0 attribution once adopted (`docs/assets-and-licensing.md`).
+- GHSL adds a CC BY 4.0 attribution (recorded in `docs/assets-and-licensing.md`).
 - Stable record IDs make server-side collision and destruction possible without a
   second data source.

@@ -1,0 +1,70 @@
+# Era rules for Normandy, June 1944 (pre-battle: Caen intact).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+
+region = "normandy"
+year = 1944
+palette = "normandy"         # art/structures/palettes/<palette>.toml
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = ["lighthouse", "water_tower", "windmill", "chimney"]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+max_levels = 6               # Caen 1944 had no tower blocks; taller → dropped
+landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+
+[roads]
+drop = ["motorway", "motorway_link"]
+remap = { trunk = "primary", trunk_link = "primary" }
+
+[railways]
+keep = ["rail", "narrow_gauge"]
+drop_tags = { highspeed = "yes", usage = "tourism" }
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+
+[density]
+# Maximum buildings per hectare by settlement class; the smallest go first.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }

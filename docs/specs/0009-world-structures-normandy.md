@@ -1,6 +1,6 @@
 # 0009 — World structures: Normandy slice
 
-**Status:** proposed
+**Status:** active
 **Updated:** 2026-11-28
 **Area:** terrain, rendering, tools, art
 
@@ -46,19 +46,19 @@ The pipeline and runtime must be region-agnostic so the next area is a data run.
 
 Phase A — concept and data
 1. [x] Concept doc, ADR-0011 (proposed) and this spec — one commit.
-2. [ ] Era rules and licences: `tools/mapgen/era/normandy.toml`; confirm GHSL licence,
-   add it to `docs/assets-and-licensing.md`; decide 1944 "pre-battle" state (Caen
-   intact). ADR-0011 → Accepted once reviewed.
+2. [x] Era rules and licences: `tools/mapgen/era/normandy.toml`; GHSL R2023A confirmed
+   CC BY 4.0 and recorded in `docs/assets-and-licensing.md`; state is June 1944
+   pre-battle (Caen intact). ADR-0011 accepted. Ground elevation is sampled at runtime
+   from the composite terrain rather than baked (see architecture doc).
 3. [ ] `tools/mapgen/fetch_osm_pbf.py`: download + SHA-256 pin of the Geofabrik
    Normandy PBF; `osmium extract` to the theatre bounds (+2 km margin).
 
 Phase B — offline pipeline
 4. [ ] `tools/mapgen/build_structures.py` (stage 1): read PBF, apply era rules, classify
    archetypes, fit oriented boxes / decompose complex footprints, assign roof and
-   palette, bake base elevation, write `structures/cells/*.bin` + `manifest.json`.
+   palette, write `structures/cells/*.bin` + `manifest.json`.
    Print per-class counts, kept/dropped ratios and bytes; record them here.
-5. [ ] `tools/check_structures.py`: schema/version, per-cell instance and byte caps,
-   height-source hash, ID uniqueness, landmark references. Unit tests for OBB fit,
+5. [ ] `tools/check_structures.py`: schema/version, per-cell instance and byte caps, ID uniqueness, landmark references. Unit tests for OBB fit,
    decomposition and era rules (`tests/` Python or a `dotnet test` fixture reader).
 6. [ ] L2 blocks: union/buffer footprints per urban block, merge into prisms with
    area-weighted height, write `structures/blocks/*.bin`.
@@ -132,18 +132,18 @@ visible at 400 km/h.
 - **Godot fade cost:** engine visibility-range fade may force transparency; the shader
   dither fade (step 8) is the planned path — measure both.
 - **Whole-cell LOD switching** can pop on large cells; 2 km cells + dither + margins.
-- **Base elevation drift** if height tiles are rebuilt: manifest hash + runtime re-sample.
+- **Runtime height sampling cost:** 4 `HeightAt` calls per instance on the main thread, inside the commit budget; measure in step 9.
 - **Real landmarks are approximated** by kit pieces; no likeness claims beyond plausible
   silhouettes.
 
 ## Remaining work
 
-1. Review this spec and ADR-0011; on approval start step 2 on
-   `feature/0009-era-rules`.
+1. Step 3: pinned Geofabrik PBF download and theatre extract.
 2. Next regions after Normandy: Rhine/Ruhr (dams: Möhne, Eder), Paris, south England.
 3. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
    with sparse OSM.
 
 ## Changelog
 
-- 2026-11-28 — (this commit) — concept, ADR-0011 (proposed) and Normandy slice plan.
+- 2026-11-28 — `7f1377f` — concept, ADR-0011 (proposed) and Normandy slice plan.
+- 2026-11-28 — (this commit) — step 2: Normandy era rules, GHSL licence recorded, ADR-0011 accepted.
