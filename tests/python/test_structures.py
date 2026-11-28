@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import math
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "mapgen"))
@@ -257,6 +259,97 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(out[0].kind, sc.LINE_KIND_ID["rail"])
         self.assertEqual(out[0].bridge, sc.BRIDGE_ID["truss"])
         self.assertEqual(out[0].points, [(1.5, 2.5), (80.0, 2.5)])
+
+
+class RegionConfigTests(unittest.TestCase):
+    """Region configs are structures.toml only; terrain meta.json is optional."""
+
+    def write_region(self, root: Path, bounds, tier: str = "A") -> None:
+        directory = root / "fixture-region-1944"
+        directory.mkdir(parents=True)
+        (directory / "structures.toml").write_text(
+            'era = "normandy"\n'
+            "cell_size_m = 2000\n"
+            "block_size_m = 8000\n\n"
+            "[region]\n"
+            f"bounds_m = {list(bounds)!r}\n"
+            f"tier = {tier!r}\n")
+
+    def test_structures_only_region_needs_no_meta_json(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            self.write_region(root, [-24000, -24000, 24000, 24000])
+            with mock.patch.object(sc, "THEATRES", root):
+                theatre = sc.load_theatre("fixture-region-1944")
+            self.assertFalse((sc.TERRAIN_ROOT / theatre.id / "meta.json").exists())
+            self.assertEqual(theatre.bounds_m, (-24000.0, -24000.0, 24000.0, 24000.0))
+            self.assertEqual(theatre.tier, "A")
+            self.assertEqual(theatre.crs, sc.CRS)
+            self.assertEqual(theatre.origin_e, sc.ORIGIN_EASTING)
+            self.assertEqual(theatre.origin_n, sc.ORIGIN_NORTHING)
+            self.assertEqual(theatre.local_bounds(), theatre.bounds_m)
+            self.assertEqual(theatre.read_bounds(),
+                             (-27000.0, -27000.0, 27000.0, 27000.0))
+            self.assertEqual(theatre.cell_size, 2000.0)
+            self.assertEqual(theatre.block_size, 8000.0)
+
+    def test_invalid_region_bounds_are_rejected(self):
+        cases = {
+            "not a multiple of 8000": ([-24000, -23000, 24000, 24000], "A"),
+            "west not west of east": ([24000, -24000, -24000, 24000], "A"),
+            "south not south of north": ([-24000, 24000, 24000, -24000], "A"),
+            "west equals east": ([-24000, -24000, -24000, 24000], "A"),
+            "three numbers": ([-24000, -24000, 24000], "A"),
+            "unknown tier": ([-24000, -24000, 24000, 24000], "C"),
+        }
+        for label, (bounds, tier) in cases.items():
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as name:
+                root = Path(name)
+                self.write_region(root, bounds, tier)
+                with mock.patch.object(sc, "THEATRES", root):
+                    with self.assertRaises(SystemExit):
+                        sc.load_theatre("fixture-region-1944")
+
+
+class OwnershipTests(unittest.TestCase):
+    """The first listed region owns a cell/block by its south-west corner."""
+
+    @staticmethod
+    def region(region_id, bounds):
+        return sc.RegionBounds(region_id, tuple(float(v) for v in bounds))
+
+    def test_first_region_in_priority_order_wins(self):
+        a = self.region("a", (-8000, -8000, 8000, 8000))
+        b = self.region("b", (-8000, -8000, 8000, 8000))
+        self.assertEqual(sc.owner_of(0.0, 0.0, [a, b]), "a")
+        self.assertEqual(sc.owner_of(0.0, 0.0, [b, a]), "b")
+
+    def test_west_south_inclusive_east_north_exclusive(self):
+        west = self.region("west", (-8000, -8000, 0, 8000))
+        east = self.region("east", (0, -8000, 8000, 8000))
+        self.assertEqual(sc.owner_of(-8000.0, -8000.0, [west, east]), "west")
+        self.assertEqual(sc.owner_of(-0.5, 0.0, [west, east]), "west")
+        self.assertEqual(sc.owner_of(-8000.0, -0.5, [west, east]), "west")
+        self.assertEqual(sc.owner_of(0.0, 0.0, [west, east]), "east")
+        self.assertIsNone(sc.owner_of(8000.0, 0.0, [west, east]))
+        self.assertIsNone(sc.owner_of(0.0, 8000.0, [west, east]))
+
+    def test_theatre_must_be_listed_in_the_registry(self):
+        theatre = sc.Theatre(
+            id="fixture", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+            origin_n=sc.ORIGIN_NORTHING, bounds_m=(-8000.0, -8000.0, 8000.0, 8000.0),
+            tier="A", config={}, lock_path=Path("structures.lock.json"))
+        with self.assertRaises(SystemExit):
+            bs.region_entries(theatre, [])
+
+    def test_registry_resolves_this_theatre_from_its_own_bounds(self):
+        theatre = sc.Theatre(
+            id="fixture", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+            origin_n=sc.ORIGIN_NORTHING, bounds_m=(-8000.0, -8000.0, 8000.0, 8000.0),
+            tier="A", config={}, lock_path=Path("structures.lock.json"))
+        self.assertEqual(bs.region_entries(theatre, ["fixture"]),
+                         [sc.RegionBounds("fixture",
+                                          (-8000.0, -8000.0, 8000.0, 8000.0))])
 
 
 if __name__ == "__main__":

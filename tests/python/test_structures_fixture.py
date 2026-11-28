@@ -36,10 +36,12 @@ import structures_common as sc  # noqa: E402
 MINI_OSM = ROOT / "tests" / "data" / "structures" / "mini.osm"
 NORMANDY_CONFIG = ROOT / "theatres" / "normandy-1944" / "structures.toml"
 
-# Shared UTM 30N origin (playbook §3.1) and the fixture theatre square.
+# Shared UTM 30N origin (playbook §3.1) and the fixture region bounds on the
+# 8 km block grid; every fixture element lies within 1.5 km of the origin.
 ORIGIN_E = 691506.364
 ORIGIN_N = 5455241.9
-HALF_EXTENT = 2000.0
+BOUNDS_M = (-8000.0, -8000.0, 8000.0, 8000.0)
+TIER = "A"
 GROUND = 10.0
 
 # --- expected manifest["counts"] -------------------------------------------
@@ -132,16 +134,17 @@ def fixture_theatre(lock_dir: Path) -> sc.Theatre:
     config = tomllib.loads(NORMANDY_CONFIG.read_text())
     config.update({
         "era": "normandy",
-        "margin_m": 0,
         "cell_size_m": 2000,
         "block_size_m": 8000,
+        "region": {"bounds_m": list(BOUNDS_M), "tier": TIER},
     })
     return sc.Theatre(
         id="fixture",
-        crs="EPSG:32630",
+        crs=sc.CRS,
         origin_e=ORIGIN_E,
         origin_n=ORIGIN_N,
-        half_extent=HALF_EXTENT,
+        bounds_m=BOUNDS_M,
+        tier=TIER,
         config=config,
         lock_path=lock_dir / "structures.lock.json",
     )
@@ -156,7 +159,8 @@ def run_build(theatre: sc.Theatre, out_dir: Path) -> tuple[Path, str]:
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
         bs.build(theatre, None, osm_file=MINI_OSM, ghsl_files=[],
-                 sample_height=lambda east, north: GROUND, out_dir=out_dir)
+                 sample_height=lambda east, north: GROUND, out_dir=out_dir,
+                 registry=["fixture"])
     return out_dir / "manifest.json", buffer.getvalue()
 
 
@@ -195,7 +199,9 @@ class FixtureBuildTests(unittest.TestCase):
         self.assertEqual(manifest["theatre"], "fixture")
         self.assertEqual(manifest["crs"], "EPSG:32630")
         self.assertEqual(manifest["origin"], {"easting": ORIGIN_E, "northing": ORIGIN_N})
-        self.assertEqual(manifest["boundsMeters"], [-2000.0, -2000.0, 2000.0, 2000.0])
+        self.assertEqual(manifest["boundsMeters"], list(BOUNDS_M))
+        self.assertEqual(manifest["tier"], TIER)
+        self.assertEqual(manifest["registry"], ["fixture"])
         self.assertEqual(manifest["era"], "normandy")
         # No lock file for the fixture theatre: sources are empty, attribution
         # still comes from the (copied) Normandy config.
@@ -267,8 +273,9 @@ class FixtureBuildTests(unittest.TestCase):
         self.assertEqual(sc.BRIDGES[movable[0].bridge], "bascule")
 
     def test_empty_ghsl_list_is_an_all_zero_mask(self):
-        grid, _w, _n, _resolution = bs.ghsl_grid(self.theatre, [])
-        self.assertFalse(grid.any())
+        fractions = bs.ghsl_fraction(self.theatre, [], [-1000.0, 0.0, 1500.0],
+                                     [-1000.0, 0.0, 1500.0])
+        self.assertFalse(fractions.any())
 
     def test_build_is_reproducible(self):
         with tempfile.TemporaryDirectory(prefix="iron-skies-fixture-") as name:

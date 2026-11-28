@@ -12,9 +12,9 @@ test reads; rerun this script only when the fixture itself must change:
 
     python3 tests/data/structures/make_mini_osm.py
 
-Everything fits inside the ±2,000 m fixture theatre (``half_extent=2000``,
-``margin_m=0``) and within a few hundred metres of the shared origin
-(49.2200° N, −0.3700° E), i.e. well under 1.5 km.
+Everything fits inside the ±8,000 m fixture region bounds
+(``bounds_m=(-8000, -8000, 8000, 8000)``) and within a few hundred metres of the
+shared origin (49.2200° N, −0.3700° E), i.e. well under 1.5 km.
 
 Data: © OpenStreetMap contributors (ODbL 1.0) — hand-authored, not a real place.
 """
