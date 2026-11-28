@@ -105,6 +105,31 @@ python3 tools/check_structures.py game/assets/terrain/normandy-1944/structures/m
 python3 -m unittest discover -s tests/python
 ```
 
+For a large region build the 64 km tiles in parallel. The bundle is
+byte-identical to the single pass, so the digest gate is unchanged:
+
+```bash
+python3 tools/mapgen/build_structures.py --theatre <id> --tiled --workers 4
+python3 tools/check_structures.py game/assets/terrain/<id>/structures/manifest.json --digest
+```
+
+Resume lives in `~/.cache/iron-skies/tiles/<id>/`. The bucketing pass keys
+`buckets.done` by the pinned PBF hashes, region bounds, read margin,
+`landmarks.toml` and a hash of `build_structures.py`, `network.py`,
+`structures_common.py`, `landmarks.py` and `height_source.py`. Each tile keys
+`<x>_<y>.done` by its bucket file hash, that code hash, and the era file,
+`structures.toml`, registry and `landmarks.toml` hashes; the marker also lists
+every cell/block/partial the tile wrote with its SHA-256. A rerun skips a tile
+only while that key matches **and** every listed file still hashes as recorded;
+otherwise only that tile rebuilds. `--force` ignores all markers and rebuilds
+bucket and tiles. `--workers` is only valid with `--tiled`. Every bucket pass,
+tile and merge appends one JSON line to `build-log.jsonl` there (`status`
+`built`/`skipped`/`failed`, seconds, footprints, records, lines, bytes, peak
+RSS), so `tail` shows what a rerun did. Never delete bundle files per tile — the
+merge removes cell/block files that no current partial lists, which is what
+cleans up a shrunken region. Delete the cache directory to start completely
+from scratch.
+
 Expected: checker `0 issue(s)`; the builder prints kept/dropped counts, archetypes,
 fits, network kinds and bridges. Copy those numbers into the region's spec row. The
 fetcher verifies every PBF listed in `[osm] extracts` and prints one line per extract

@@ -26,6 +26,7 @@ import tomllib
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -186,7 +187,8 @@ def fixture_theatre(lock_dir: Path) -> sc.Theatre:
 
 def run_build(theatre: sc.Theatre, out_dir: Path,
               osm_file=MINI_OSM, *, tiled: bool = False,
-              cache_dir: Path | None = None) -> tuple[Path, str]:
+              cache_dir: Path | None = None, workers: int = 1,
+              force: bool = False, era_override: dict | None = None) -> tuple[Path, str]:
     """Run the real builder on the fixture; return its manifest path and log.
 
     The landmark file is always passed: spec 0009 step 13a makes landmarks part
@@ -197,8 +199,15 @@ def run_build(theatre: sc.Theatre, out_dir: Path,
         bs.build(theatre, None, osm_file=osm_file, ghsl_files=[],
                  sample_height=lambda east, north: GROUND, out_dir=out_dir,
                  registry=["fixture"], landmarks_file=LANDMARKS,
-                 tiled=tiled, tile_cache_dir=cache_dir)
+                 tiled=tiled, tile_cache_dir=cache_dir, workers=workers,
+                 force=force, era_override=era_override)
     return out_dir / "manifest.json", buffer.getvalue()
+
+
+def read_build_log(cache_dir: Path) -> list[dict]:
+    """The JSONL build log of a tiled fixture run."""
+    return [json.loads(line) for line in
+            (cache_dir / "build-log.jsonl").read_text().splitlines()]
 
 
 def decode_records(manifest: dict, root: Path, product: str):
@@ -484,6 +493,122 @@ class FixtureBuildTests(unittest.TestCase):
                 out = Path(name) / "bundle"
                 manifest_path, _log = run_build(self.theatre, out, osm_file=order)
                 self.assertEqual(cs.digest(manifest_path)[0], want)
+
+
+TILE_NAMES = ("-1_-1", "-1_0", "0_-1", "0_0")
+
+
+class TiledResumeTests(unittest.TestCase):
+    """Spec 0010 P4b: parallel tiles, done markers, resume and the build log."""
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory(prefix="iron-skies-fixture-")
+        self.addCleanup(self._temp.cleanup)
+        self.root = Path(self._temp.name)
+        self.theatre = fixture_theatre(self.root)
+        self.out = self.root / "bundle"
+        self.cache = self.root / "cache"
+
+    def build(self, **kwargs):
+        return run_build(self.theatre, self.out, tiled=True,
+                         cache_dir=self.cache, **kwargs)
+
+    def last_statuses(self, log: list[dict]) -> dict[str, str]:
+        """Status per tile of the most recent run (log ends bucket+tiles+merge)."""
+        entries = [entry for entry in log
+                   if entry["tile"] not in ("bucket", "merge")]
+        return {entry["tile"]: entry["status"] for entry in entries[-4:]}
+
+    def test_parallel_workers_match_single_pass(self):
+        single, _ = run_build(self.theatre, self.root / "single")
+        tiled, _ = self.build(workers=2)
+        self.assertEqual(cs.digest(tiled)[0], cs.digest(single)[0])
+        self.assertEqual(tiled.read_bytes(), single.read_bytes())
+        self.assertNotIn("failed",
+                         [entry["status"] for entry in read_build_log(self.cache)])
+
+    def test_rerun_skips_every_tile(self):
+        manifest, _ = self.build(workers=2)
+        before = cs.digest(manifest)[0]
+        manifest, _ = self.build(workers=2)
+        self.assertEqual(cs.digest(manifest)[0], before)
+        log = read_build_log(self.cache)
+        self.assertEqual(log[-6]["tile"], "bucket")
+        self.assertEqual(log[-6]["status"], "skipped")
+        self.assertEqual(self.last_statuses(log),
+                         {name: "skipped" for name in TILE_NAMES})
+        self.assertEqual(log[-1]["tile"], "merge")
+        self.assertEqual(log[-1]["status"], "built")
+
+    def test_deleted_marker_rebuilds_only_that_tile(self):
+        manifest, _ = self.build(workers=2)
+        before = cs.digest(manifest)[0]
+        (self.cache / "0_0.done").unlink()
+        manifest, _ = self.build(workers=2)
+        self.assertEqual(cs.digest(manifest)[0], before)
+        statuses = self.last_statuses(read_build_log(self.cache))
+        self.assertEqual(statuses.pop("0_0"), "built")
+        self.assertTrue(all(status == "skipped" for status in statuses.values()))
+
+    def test_era_hash_change_rebuilds_all_tiles(self):
+        self.build(workers=2)
+        era = sc.load_era("normandy")          # the test hook: a modified era
+        era["archetypes"]["house"]["eave_m"] = 6.5
+        manifest, _ = self.build(workers=2, era_override=era)
+        self.assertEqual(cs.check(manifest), [])
+        self.assertEqual(self.last_statuses(read_build_log(self.cache)),
+                         {name: "built" for name in TILE_NAMES})
+
+    def test_corrupt_output_rebuilds_only_its_tile(self):
+        manifest, _ = self.build(workers=2)
+        before = cs.digest(manifest)[0]
+        data = json.loads(manifest.read_text())
+        entry = next(entry for entry in data["cells"]
+                     if (entry["x"], entry["y"]) == (0, 0))
+        tile = bs.grid_tile("cell", entry["x"], entry["y"], self.theatre)
+        self.assertEqual(tile, (0, 0))
+        (self.out / entry["file"]).write_bytes(b"corrupt cell")
+        manifest, _ = self.build(workers=2)
+        self.assertEqual(cs.digest(manifest)[0], before)
+        statuses = self.last_statuses(read_build_log(self.cache))
+        self.assertEqual(statuses.pop("0_0"), "built")
+        self.assertTrue(all(status == "skipped" for status in statuses.values()))
+
+    def test_force_rebuilds_every_tile(self):
+        self.build(workers=2)
+        self.build(workers=2, force=True)
+        log = read_build_log(self.cache)
+        self.assertEqual(log[-6]["tile"], "bucket")
+        self.assertEqual(log[-6]["status"], "built")
+        self.assertEqual(self.last_statuses(log),
+                         {name: "built" for name in TILE_NAMES})
+
+    def test_merge_deletes_stale_output_files(self):
+        self.build(workers=2)
+        stale_cell = self.out / "cells/c_99_99.bin"
+        stale_block = self.out / "blocks/b_99_99.bin"
+        stale_cell.write_bytes(b"stale")
+        stale_block.write_bytes(b"stale")
+        self.build(workers=2)                 # all tiles skip, merge cleans up
+        self.assertFalse(stale_cell.exists())
+        self.assertFalse(stale_block.exists())
+
+    def test_worker_failure_reports_tile_and_traceback(self):
+        original = bs.build_tile
+
+        def failing(theatre, tile, *args, **kwargs):
+            if tuple(tile) == (0, 0):
+                raise RuntimeError("boom from tile")
+            return original(theatre, tile, *args, **kwargs)
+
+        with mock.patch.object(bs, "build_tile", failing), \
+                contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as caught:
+                self.build(workers=2)
+        self.assertIn("0_0", str(caught.exception))
+        failed = [entry for entry in read_build_log(self.cache)
+                  if entry["status"] == "failed"]
+        self.assertEqual([entry["tile"] for entry in failed], ["0_0"])
 
 
 if __name__ == "__main__":
