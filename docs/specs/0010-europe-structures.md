@@ -120,7 +120,9 @@ P2 [x] **Region configs** (see Conventions). Extend `theatres/<id>/structures.to
    byte-identical. The digest below is the new baseline for later refactors.
    Rebuilt 2026-11-28 on this branch: `digest
    57cafa8d02f934a1302f6e61fa383087124aeab7ba963f277a0de7bb5d08ff49  (465 files)`;
-   checker 0 issues. GHSL is sampled at footprint centroids in the source raster (no
+   checker 0 issues. After the L2 notch fix: digest
+   46c5a0051763547fb59a4ded3fb423c7cc7667e4901e987cb973fcf9a0305266  (465 files).
+   GHSL is sampled at footprint centroids in the source raster (no
    warp), so the era mask is independent of region extent; this changed Normandy's
    interior slightly once (kept 192,445 → 192,289 and `ghsl` drops 12,668 → 12,824 of
    275,767 footprints; an offline unit test samples the same points through ±8 km and
@@ -266,14 +268,8 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 ## Remaining work
 
 1. P1, P2, P6 done. Next: P3–P4 (multi-PBF fetch, tiled build) — critical path.
-2. **L2 notch bug** (found by P6): `build_blocks` assigns members to merged pieces with
-   `STRtree.query(centroids, predicate="within")`, so a concave footprint whose centroid
-   lies outside its own polygon (an L whose centroid falls in the notch) contributes no
-   weight and its prism is dropped. Fix with `polygon.representative_point()` instead of
-   the centroid, add a fixture element, and record the new Normandy digest (bytes will
-   change in blocks only).
-3. Spec 0009 steps 13–16 in parallel (landmarks, dams, obstacle query, telemetry).
-4. R02 as the first rollout region using the playbook unchanged; fix the playbook where
+2. Spec 0009 steps 13–16 in parallel (landmarks, dams, obstacle query, telemetry).
+3. R02 as the first rollout region using the playbook unchanged; fix the playbook where
    it was unclear.
 
 ## Changelog
@@ -286,3 +282,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — `82ce424` — P6: offline golden fixture (`tests/data/structures/mini.osm`, 9 end-to-end tests, injectable `build()` inputs, CI installs osmium + rasterio); Normandy digest unchanged; found the L2 notch bug. Implemented by DeepSeek V4.1 Flash via OpenCode, reviewed by Claude.
 - 2026-11-28 — on `7b97c53` — P2 follow-up: GHSL is sampled at footprint centroids in the source raster instead of warped, making the era mask extent-invariant; Normandy digest `57cafa8d…` (465 files), kept 192,445 → 192,289, `ghsl` drops 12,668 → 12,824. Implemented by DeepSeek V4.1 Flash via OpenCode.
 - 2026-11-28 — `7b97c53`, `b65325a` — P2: `[region] bounds_m` + tier, ids-only ownership registry, terrain-free regions, GHSL sampled in the source raster (extent-invariant; first attempt's legacy-window overlay rejected in review). Normandy ±24 km: 434 cells, digest `57cafa8d…` (465 files). DeepSeek, reviewed by Claude.
+- 2026-11-28 — `2a02b0b` — L2 notch fix: block membership by representative point; Normandy +222 prisms (30,516), cells unchanged, digest `46c5a005…`. DeepSeek, reviewed by Claude.

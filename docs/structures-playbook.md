@@ -318,7 +318,7 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
 - `grep -v '^\s*\['` hides the `[takeoff]` result lines — grep for the verdict instead.
 - Screenshots taken 1–2 s after spawn may precede streaming; check `structPending`.
 - A concave footprint's centroid can lie outside the polygon (L-shape notch): never use
-  the centroid for point-in-polygon membership; use `representative_point()` (open bug
-  in `build_blocks`, spec 0010 remaining work).
+  the centroid for point-in-polygon membership; use `representative_point()` (fixed in
+  `build_blocks`).
 - Block files deliberately repeat some cell record IDs (church towers carried for the
   far band): IDs are unique per product (cells, blocks), not across the bundle.
