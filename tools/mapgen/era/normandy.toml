@@ -72,3 +72,137 @@ farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
 [density]
 # Maximum buildings per hectare by settlement class; the smallest go first.
 max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+eave_m = 5.5
+roofs = ["gable", "gable", "hip"]
+pitch = [42, 55]
+
+[archetypes.townhouse]
+eave_m = 10.0
+roofs = ["mansard", "gable", "gable", "hip"]
+pitch = [40, 55]
+
+[archetypes.apartment]
+eave_m = 13.0
+roofs = ["mansard", "hip", "flat"]
+pitch = [30, 45]
+
+[archetypes.farmhouse]
+eave_m = 4.8
+roofs = ["gable", "half_hip", "gable"]
+pitch = [45, 58]
+
+[archetypes.barn]
+eave_m = 5.0
+roofs = ["gable", "gable", "half_hip"]
+pitch = [40, 55]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.church_tower]
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [70, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.castle]
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [40, 55]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [45, 60]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [45, 58]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+eave_m = 8.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+eave_m = 10.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+eave_m = 35.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

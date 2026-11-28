@@ -21,6 +21,7 @@ import network as net  # noqa: E402
 import structures_common as sc  # noqa: E402
 
 ERA = sc.load_era("normandy")
+DEFAULTS, ROOF_TAGS = bs.archetype_defaults(ERA)
 
 
 def rect(cx, cy, length, width, yaw=0.0):
@@ -115,6 +116,29 @@ class EraRuleTests(unittest.TestCase):
         self.assertIsNone(bs.drop_reason(fp, ERA))
 
 
+class EraDefaultsTests(unittest.TestCase):
+    def test_era_file_covers_every_archetype(self):
+        defaults, roof_tags = bs.archetype_defaults(ERA)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        for name, (eave, roofs, (pitch_lo, pitch_hi)) in defaults.items():
+            with self.subTest(archetype=name):
+                self.assertGreater(eave, 0.0)
+                self.assertTrue(roofs)
+                self.assertLessEqual(pitch_lo, pitch_hi)
+                for roof in roofs:
+                    self.assertIn(roof, sc.ROOFS)
+        self.assertTrue(roof_tags)
+        for tag, roof in roof_tags.items():
+            with self.subTest(tag=tag):
+                self.assertIn(roof, sc.ROOFS)
+
+    def test_missing_archetype_table_is_loud(self):
+        broken = {"archetypes": {k: v for k, v in ERA["archetypes"].items()
+                                 if k != "house"}}
+        with self.assertRaises(SystemExit):
+            bs.archetype_defaults(broken)
+
+
 class ClassifyTests(unittest.TestCase):
     def test_landmarks_and_types(self):
         cases = [
@@ -139,11 +163,11 @@ class ClassifyTests(unittest.TestCase):
     def test_height_from_levels_and_tag(self):
         box = bs.Box(0, 0, 14, 9, 0)
         levels = footprint(rect(0, 0, 14, 9), {"building": "yes", "building:levels": "3"})
-        eave, _, _ = bs.heights_and_roof(levels, "townhouse", box)
+        eave, _, _ = bs.heights_and_roof(levels, "townhouse", box, DEFAULTS, ROOF_TAGS)
         self.assertAlmostEqual(eave, 9.6)
         tagged = footprint(rect(0, 0, 14, 9),
                            {"building": "yes", "height": "12 m", "roof:shape": "flat"})
-        eave, roof, pitch = bs.heights_and_roof(tagged, "townhouse", box)
+        eave, roof, pitch = bs.heights_and_roof(tagged, "townhouse", box, DEFAULTS, ROOF_TAGS)
         self.assertEqual((eave, roof, pitch), (12.0, "flat", 0))
 
     def test_church_tower_sits_at_west_end(self):

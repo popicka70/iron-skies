@@ -148,8 +148,9 @@ state of every region; tick the boxes there.
 1. Write or update a unit test in `tests/python/test_structures.py` first (see
    `ClassifyTests`, `EraRuleTests`). Add a fixture element and expected count in
    `test_structures_fixture.py` for each new rule.
-2. Change `classify()`, `heights_and_roof()` or the region's defaults (once spec 0010
-   P1 moves `DEFAULTS` into the era file, edit the TOML, not Python).
+2. Change `classify()`, `heights_and_roof()` or the region's defaults — edit
+   `[archetypes.<name>]` / `[roof_tags]` in `tools/mapgen/era/<region>.toml`, not
+   Python.
 3. Rebuild, check, and compare the archetype counts before/after in the commit message.
 
 ### 4.4 Change the roof kit or shaders
