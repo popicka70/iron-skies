@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using Godot;
 using FileAccess = Godot.FileAccess;
@@ -29,11 +30,19 @@ public sealed partial class StructureStreamer : Node3D
     private const double BlockLoadRadius = 22500.0;
     private const double UnloadHysteresis = 1500.0;
     private const double ShadowRadius = 1700.0;
+    private const double LandmarkBuildRadius = 12000.0;
+    private const double LandmarkShadowRadius = 3000.0;
+    private const float LandmarkNearFadeStart = 2500.0f;
+    private const float LandmarkNearFadeEnd = 3000.0f;
+    private const float LandmarkFarFadeStart = 35000.0f;
+    private const float LandmarkFarFadeEnd = 40000.0f;
+    private const float LandmarkNearRange = 3200.0f;
+    private const float LandmarkFarRange = 42000.0f;
     private const double RefocusDistance = 200.0;
     private const double BudgetMilliseconds = 1.5;
     private const double AirfieldMargin = 25.0;
     private const int FloatsPerInstance = 20;   // transform 12 + colour 4 + custom 4
-    private const int MaxVerticesPerUpload = 24_000;   // multiple of 6 (whole quads)
+    private const int MaxVerticesPerUpload = 9_600;   // multiple of 6 (whole quads)
     private static readonly int[] FlatRoofColours = { 0, 1, 5 };
 
     private enum Kind
@@ -61,6 +70,60 @@ public sealed partial class StructureStreamer : Node3D
         public int Meshes { get; set; }
         public int Lines { get; set; }
         public long Bytes { get; set; }
+    }
+
+    /// <summary>`structures/landmarks.json` (spec 0009 steps 13a/13b).</summary>
+    private sealed class LandmarkFile
+    {
+        public int Version { get; set; }
+        public List<LandmarkEntry> Landmarks { get; set; } = new();
+    }
+
+    private sealed class LandmarkEntry
+    {
+        [JsonPropertyName("key")]
+        public ulong Key { get; set; }
+
+        [JsonPropertyName("id")]
+        public string Id { get; set; } = "";
+
+        [JsonPropertyName("name")]
+        public string Name { get; set; } = "";
+
+        [JsonPropertyName("kind")]
+        public string Kind { get; set; } = "";
+
+        [JsonPropertyName("style")]
+        public string Style { get; set; } = "";
+
+        [JsonPropertyName("height_m")]
+        public float HeightMeters { get; set; }
+
+        [JsonPropertyName("ring")]
+        public float[][] Ring { get; set; } = Array.Empty<float[]>();
+
+        [JsonPropertyName("centre")]
+        public float[] Centre { get; set; } = Array.Empty<float>();
+    }
+
+    /// <summary>One resolved landmark and its resident near/far meshes.</summary>
+    private sealed class Landmark
+    {
+        public ulong Key { get; init; }
+        public string Id { get; init; } = "";
+        public string Kind { get; init; } = "";
+        public string Style { get; init; } = "";
+        public float Height { get; init; }
+        public Vector2 Centre { get; init; }
+        public Vector2[] Ring { get; init; } = Array.Empty<Vector2>();   // relative
+        public Node3D? Node;
+        public MeshInstance3D? Near;
+        public MeshInstance3D? Coarse;
+        public bool Queued;
+        public bool Built;
+        public int GeometryInstances;
+        public long Triangles;
+        public long Bytes;
     }
 
     private sealed class Palette
@@ -151,6 +214,8 @@ public sealed partial class StructureStreamer : Node3D
     private readonly Dictionary<long, Entry> _cellCatalog = new();
     private readonly Dictionary<long, Entry> _blockCatalog = new();
     private readonly Dictionary<long, Resident> _resident = new();
+    private readonly List<Landmark> _landmarks = new();
+    private readonly Queue<Landmark> _pendingLandmarks = new();
     private readonly HashSet<long> _requested = new();
     private readonly Queue<Job> _jobs = new();
     private readonly BlockingCollection<Request> _requests = new();
@@ -172,6 +237,7 @@ public sealed partial class StructureStreamer : Node3D
     private double _focusEast = double.NaN;
     private double _focusNorth = double.NaN;
     private double _workMilliseconds;
+    private long _landmarkBytes;
     private bool _enabled;
 
     public bool IsEnabled => _enabled;
@@ -198,7 +264,7 @@ public sealed partial class StructureStreamer : Node3D
     /// <summary>Roads and bridges, vertices/3.</summary>
     public long ResidentTrianglesNetwork { get; private set; }
 
-    public int PendingCount => _requested.Count + _jobs.Count;
+    public int PendingCount => _requested.Count + _jobs.Count + _pendingLandmarks.Count;
 
     /// <summary>
     /// Worst main-thread streaming frame from spawn, excluding runtime GC pause
@@ -223,7 +289,7 @@ public sealed partial class StructureStreamer : Node3D
     {
         get
         {
-            long bytes = 0;
+            long bytes = _landmarkBytes;
             foreach (Resident r in _resident.Values)
             {
                 bytes += r.Bytes;
@@ -281,6 +347,7 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         LoadPalette(manifest.Palette);
+        LoadLandmarks();
         _kit = StructureKit.BuildAll();
         _kitTriangles = new int[_kit.Length];
         for (int i = 0; i < _kit.Length; i++)
@@ -422,6 +489,7 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         UpdateShadows();
+        RefreshLandmarks(immediate);
     }
 
     public override void _Process(double delta)
@@ -450,6 +518,25 @@ public sealed partial class StructureStreamer : Node3D
         long start = Stopwatch.GetTimestamp();
         TimeSpan pauseAtStart = GC.GetTotalPauseDuration();
         bool worked = _jobs.Count > 0;
+        // One landmark per frame at most (its near and coarse recipes), logged
+        // like a cell job so a slow landmark cannot hide behind the budget.
+        if (_pendingLandmarks.Count > 0 && Elapsed(start) < BudgetMilliseconds)
+        {
+            Landmark landmark = _pendingLandmarks.Peek();
+            if (landmark.Built || DistanceToFocus(landmark.Centre) > LandmarkBuildRadius + 2000.0)
+            {
+                _pendingLandmarks.Dequeue();
+                landmark.Queued = false;
+            }
+            else
+            {
+                _pendingLandmarks.Dequeue();
+                landmark.Queued = false;
+                BuildLandmark(landmark);
+                worked = true;
+            }
+        }
+
         while (_jobs.Count > 0)
         {
             double spent = Elapsed(start);
@@ -568,6 +655,299 @@ public sealed partial class StructureStreamer : Node3D
             double radius = isCell ? CellLoadRadius : BlockLoadRadius;
             return RectDistance(x, y, isCell ? _cellSize : _blockSize) > radius + UnloadHysteresis;
         });
+    }
+
+    // --------------------------------------------------------------- landmarks
+
+    /// <summary>
+    /// Reads the theatre-wide landmark list once (spec 0009 steps 13a/13b). The
+    /// file is written by build_structures.py next to manifest.json; a region
+    /// without landmarks simply has no file.
+    /// </summary>
+    private void LoadLandmarks()
+    {
+        string path = $"{_directory}/landmarks.json";
+        if (!FileAccess.FileExists(path))
+        {
+            return;
+        }
+
+        LandmarkFile? file;
+        try
+        {
+            file = JsonSerializer.Deserialize<LandmarkFile>(
+                FileAccess.GetFileAsString(path), Options);
+        }
+        catch (JsonException error)
+        {
+            GD.PushError($"Structures: landmark file unreadable: {error.Message}");
+            return;
+        }
+
+        if (file is null)
+        {
+            return;
+        }
+
+        foreach (LandmarkEntry entry in file.Landmarks)
+        {
+            if (entry.Ring.Length < 3 || entry.Centre.Length < 2)
+            {
+                GD.PushWarning($"Structures: landmark {entry.Id} has no usable footprint");
+                continue;
+            }
+
+            var ring = new Vector2[entry.Ring.Length];
+            bool valid = true;
+            for (int i = 0; i < ring.Length; i++)
+            {
+                if (entry.Ring[i].Length < 2)
+                {
+                    valid = false;
+                    break;
+                }
+
+                ring[i] = new Vector2(entry.Ring[i][0] - entry.Centre[0],
+                    entry.Ring[i][1] - entry.Centre[1]);
+            }
+
+            if (!valid)
+            {
+                GD.PushWarning($"Structures: landmark {entry.Id} has a malformed ring");
+                continue;
+            }
+
+            _landmarks.Add(new Landmark
+            {
+                Key = entry.Key,
+                Id = entry.Id,
+                Kind = entry.Kind,
+                Style = entry.Style,
+                Height = entry.HeightMeters,
+                Centre = new Vector2(entry.Centre[0], entry.Centre[1]),
+                Ring = ring,
+            });
+        }
+
+        GD.Print($"Structures: {_landmarks.Count} landmark(s) in landmarks.json");
+    }
+
+    /// <summary>
+    /// Queues landmarks whose centre came within 12 km (or builds them now for a
+    /// synchronous spawn/snapshot). Each landmark is built once and stays resident.
+    /// </summary>
+    private void RefreshLandmarks(bool immediate)
+    {
+        foreach (Landmark landmark in _landmarks)
+        {
+            if (landmark.Built || DistanceToFocus(landmark.Centre) > LandmarkBuildRadius)
+            {
+                continue;
+            }
+
+            if (immediate)
+            {
+                BuildLandmark(landmark);
+            }
+            else if (!landmark.Queued)
+            {
+                landmark.Queued = true;
+                _pendingLandmarks.Enqueue(landmark);
+            }
+        }
+
+        UpdateLandmarkShadows();
+    }
+
+    private void BuildLandmark(Landmark landmark)
+    {
+        if (landmark.Built)
+        {
+            return;
+        }
+
+        long start = Stopwatch.GetTimestamp();
+        // Node origin: the lowest ground under the footprint (sampled at every
+        // vertex and at most every 10 m along each edge) minus the wall footing.
+        // Every element then grounds itself locally against the same sampler
+        // (spec 0009 step 13b: the castle's north wall and keep used to sit under
+        // the promontory because the whole landmark shared one base).
+        float minGround = float.MaxValue;
+        for (int i = 0; i < landmark.Ring.Length; i++)
+        {
+            Vector2 a = landmark.Ring[i];
+            Vector2 b = landmark.Ring[(i + 1) % landmark.Ring.Length];
+            int steps = Math.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / 10.0f));
+            for (int k = 0; k < steps; k++)
+            {
+                Vector2 point = a.Lerp(b, k / (float)steps);
+                minGround = Math.Min(minGround, (float)_map.HeightAt(
+                    landmark.Centre.X + point.X, landmark.Centre.Y + point.Y));
+            }
+        }
+
+        if (minGround == float.MaxValue)
+        {
+            minGround = (float)_map.HeightAt(landmark.Centre.X, landmark.Centre.Y);
+        }
+
+        float baseY = minGround - LandmarkKit.WallFooting;
+        Vector2 centre = landmark.Centre;
+        LandmarkKit.GroundHeight ground = (east, north) =>
+            (float)_map.HeightAt(centre.X + east, centre.Y + north) - baseY;
+        Color palette = LandmarkColour(landmark);
+        var nearParts = new Dictionary<string, int>();
+        var coarseParts = new Dictionary<string, int>();
+        NetMesh near = LandmarkKit.Build(landmark.Kind, landmark.Ring, landmark.Height,
+            landmark.Style, default, palette, coarse: false, ground, nearParts);
+        NetMesh coarse = LandmarkKit.Build(landmark.Kind, landmark.Ring, landmark.Height,
+            landmark.Style, default, palette, coarse: true, ground, coarseParts);
+        (float nearBottom, float nearTop) = Bounds(near);
+
+        var node = new Node3D
+        {
+            Name = $"Landmark_{landmark.Id}",
+            Position = new Vector3(landmark.Centre.X, baseY, -landmark.Centre.Y),
+        };
+        AddChild(node);
+        landmark.Node = node;
+        bool shadows = DistanceToFocus(landmark.Centre) <= LandmarkShadowRadius;
+        landmark.Near = MakeLandmarkMesh(node, "Near", near,
+            new Vector4(-2.0f, -1.0f, LandmarkNearFadeStart, LandmarkNearFadeEnd),
+            0.0f, LandmarkNearRange, shadows);
+        landmark.Coarse = MakeLandmarkMesh(node, "Far", coarse,
+            new Vector4(LandmarkNearFadeStart, LandmarkNearFadeEnd,
+                LandmarkFarFadeStart, LandmarkFarFadeEnd),
+            2400.0f, LandmarkFarRange, false);
+
+        landmark.GeometryInstances = (landmark.Near is null ? 0 : 1)
+            + (landmark.Coarse is null ? 0 : 1);
+        landmark.Triangles = (near.Count + coarse.Count) / 3;
+        landmark.Bytes = (near.Count + coarse.Count) * 44L;
+        landmark.Built = true;
+        _landmarkBytes += landmark.Bytes;
+        ResidentGeometryInstances += landmark.GeometryInstances;
+        ResidentTrianglesBaked += landmark.Triangles;
+        GD.Print($"Landmark {landmark.Id} ({landmark.Kind}/{landmark.Style}): "
+                 + $"{near.Count / 3} near + {coarse.Count / 3} coarse tris in "
+                 + $"{Elapsed(start):0.00} ms, {nearBottom:0.0}-{nearTop:0.0} m over the base"
+                 + $", base {baseY:0.0} m MSL");
+        GD.Print($"  parts: {Describe(nearParts)}");
+        GD.Print($"  coarse parts: {Describe(coarseParts)}");
+    }
+
+    /// <summary>Vertical extent of a built mesh (node-local metres).</summary>
+    private static (float Bottom, float Top) Bounds(NetMesh mesh)
+    {
+        if (mesh.Count == 0)
+        {
+            return (0.0f, 0.0f);
+        }
+
+        float bottom = float.MaxValue, top = float.MinValue;
+        foreach (Vector3 vertex in mesh.Vertices)
+        {
+            bottom = Math.Min(bottom, vertex.Y);
+            top = Math.Max(top, vertex.Y);
+        }
+
+        return (bottom, top);
+    }
+
+    private static string Describe(Dictionary<string, int> parts)
+    {
+        var builder = new System.Text.StringBuilder();
+        foreach (KeyValuePair<string, int> part in parts)
+        {
+            if (builder.Length > 0)
+            {
+                builder.Append(", ");
+            }
+
+            builder.Append(part.Key).Append(' ').Append(part.Value);
+        }
+
+        return builder.Length == 0 ? "none" : builder.ToString();
+    }
+
+    private MeshInstance3D? MakeLandmarkMesh(Node3D node, string name, NetMesh mesh,
+        Vector4 fade, float rangeBegin, float rangeEnd, bool shadows)
+    {
+        if (mesh.Count == 0)
+        {
+            return null;
+        }
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = mesh.Vertices.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = mesh.Uv.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV2] = mesh.Uv2.ToArray();
+        arrays[(int)Mesh.ArrayType.Color] = mesh.Colors.ToArray();
+        var arrayMesh = new ArrayMesh();
+        arrayMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        var instance = new MeshInstance3D
+        {
+            Name = name,
+            Mesh = arrayMesh,
+            MaterialOverride = _bakedMaterial,
+            CastShadow = shadows
+                ? GeometryInstance3D.ShadowCastingSetting.On
+                : GeometryInstance3D.ShadowCastingSetting.Off,
+            VisibilityRangeBegin = rangeBegin,
+            VisibilityRangeEnd = rangeEnd,
+            VisibilityRangeEndMargin = 200.0f,
+        };
+        instance.SetInstanceShaderParameter("fade", fade);
+        node.AddChild(instance);
+        return instance;
+    }
+
+    private void UpdateLandmarkShadows()
+    {
+        foreach (Landmark landmark in _landmarks)
+        {
+            if (landmark.Near is null)
+            {
+                continue;
+            }
+
+            GeometryInstance3D.ShadowCastingSetting setting =
+                DistanceToFocus(landmark.Centre) <= LandmarkShadowRadius
+                    ? GeometryInstance3D.ShadowCastingSetting.On
+                    : GeometryInstance3D.ShadowCastingSetting.Off;
+            if (landmark.Near.CastShadow != setting)
+            {
+                landmark.Near.CastShadow = setting;
+            }
+        }
+    }
+
+    private Color LandmarkColour(Landmark landmark)
+    {
+        // Reuse the baked-mesh palette lookup: limestone walls and slate roofs for
+        // the stone kinds. Abbeys/cathedrals take the church facade style (tall
+        // lancet-like openings) rather than the generic abbey style, whose 3 m
+        // window grid reads as an office block on a 55 m tower.
+        string archetype = landmark.Kind is "abbey" or "cathedral" ? "church" : landmark.Kind;
+        int index = Array.IndexOf(StructureCell.Archetypes, archetype);
+        if (index < 0)
+        {
+            index = Array.IndexOf(StructureCell.Archetypes, "church");
+        }
+
+        if (index < 0)
+        {
+            index = 0;
+        }
+
+        return PaletteColour((byte)index, (byte)(landmark.Key & 7), landmark.Key);
+    }
+
+    private double DistanceToFocus(Vector2 point)
+    {
+        double dx = point.X - _focusEast, dy = point.Y - _focusNorth;
+        return Math.Sqrt(dx * dx + dy * dy);
     }
 
     private void UpdateShadows()
@@ -796,11 +1176,9 @@ public sealed partial class StructureStreamer : Node3D
             AddInstance(job, data.Records[job.RecordIndex], originEast, originNorth,
                 centreEast, centreNorth);
             job.RecordIndex++;
-            // Check eight times as often over a job's first records, so a slow
-            // first batch (new cell, cold data) cannot overrun the budget by a
-            // full 32-record chunk (spec 0009 step 16c).
-            int checkpoint = job.RecordIndex < 64 ? 7 : 31;
-            if ((job.RecordIndex & checkpoint) == 0 && Elapsed(start) >= budgetMilliseconds)
+            // Check after every 8 records: a single record is cheap, but a cold
+            // first batch must not overrun the budget by a 32-record chunk.
+            if ((job.RecordIndex & 7) == 0 && Elapsed(start) >= budgetMilliseconds)
             {
                 return false;
             }
@@ -811,7 +1189,7 @@ public sealed partial class StructureStreamer : Node3D
             AddBakedMesh(job, data.Meshes[job.MeshIndex], request.Kind, originEast,
                 originNorth, centreEast, centreNorth);
             job.MeshIndex++;
-            if ((job.MeshIndex & 7) == 0 && Elapsed(start) >= budgetMilliseconds)
+            if (Elapsed(start) >= budgetMilliseconds)
             {
                 return false;
             }
@@ -827,7 +1205,7 @@ public sealed partial class StructureStreamer : Node3D
             }
 
             job.LineIndex++;
-            if ((job.LineIndex & 3) == 0 && Elapsed(start) >= budgetMilliseconds)
+            if (Elapsed(start) >= budgetMilliseconds)
             {
                 return false;
             }
