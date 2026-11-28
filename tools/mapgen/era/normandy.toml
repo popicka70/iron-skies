@@ -50,12 +50,16 @@ max_levels = 6               # Caen 1944 had no tower blocks; taller → dropped
 landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
 
 [roads]
-drop = ["motorway", "motorway_link"]
-remap = { trunk = "primary", trunk_link = "primary" }
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # dual carriageways are post-war
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
 
 [railways]
-keep = ["rail", "narrow_gauge"]
-drop_tags = { highspeed = "yes", usage = "tourism" }
+# Disused and abandoned lines were mostly open in 1944; trams had gone from Caen
+# in 1937 and the modern tram/light rail is dropped.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved"]
+drop_tags = { highspeed = "yes" }
 
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up

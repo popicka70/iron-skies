@@ -24,13 +24,16 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "mapgen"))
-from structures_common import ARCHETYPES, FORMAT_VERSION, ROOFS, decode_cell  # noqa: E402
+from structures_common import (  # noqa: E402
+    ARCHETYPES, BRIDGES, FORMAT_VERSION, LINE_KINDS, ROOFS, decode_cell_full,
+)
 
 MAX_RECORDS_PER_CELL = 12_000
 MAX_MESHES_PER_CELL = 1_500
 MAX_CELL_BYTES = 512 * 1024
 MAX_BLOCK_MESHES = 8_000
 MAX_BLOCK_BYTES = 1024 * 1024
+LINE_SLACK_M = 650.0   # ≤600 m chunks are assigned by their midpoint
 EDGE_SLACK_M = 150.0   # multi-box parts of large buildings stay with the centroid cell
 REQUIRED = ("version", "crs", "origin", "cellSizeMeters", "archetypes", "roofs",
             "attribution", "cells", "counts")
@@ -53,6 +56,8 @@ def check(manifest_path: Path, max_issues: int = 50) -> list[str]:
         issue(f"manifest: version {manifest['version']} != {FORMAT_VERSION}")
     if manifest["archetypes"] != list(ARCHETYPES):
         issue("manifest: archetype table differs from structures_common.ARCHETYPES")
+    if manifest.get("lineKinds", list(LINE_KINDS)) != list(LINE_KINDS):
+        issue("manifest: line kind table differs from structures_common.LINE_KINDS")
     if manifest["roofs"] != list(ROOFS):
         issue("manifest: roof table differs from structures_common.ROOFS")
     if not any("OpenStreetMap" in a for a in manifest["attribution"]):
@@ -81,7 +86,7 @@ def check(manifest_path: Path, max_issues: int = 50) -> list[str]:
             if len(blob) > max_bytes:
                 issue(f"{label}: {len(blob)} bytes over cap {max_bytes}")
             try:
-                x, y, records, meshes = decode_cell(blob)
+                x, y, records, meshes, lines = decode_cell_full(blob)
             except Exception as error:  # noqa: BLE001 - report and continue
                 issue(f"{label}: decode failed: {error}")
                 continue
@@ -122,6 +127,19 @@ def check(manifest_path: Path, max_issues: int = 50) -> list[str]:
                     issue(f"{label}: mesh {m.id} has no triangles")
                 if any(i >= count for tri in m.triangles for i in tri):
                     issue(f"{label}: mesh {m.id} triangle index out of range")
+            if len(lines) != entry.get("lines", 0):
+                issue(f"{label}: {len(lines)} lines != manifest {entry.get('lines', 0)}")
+            for index, line in enumerate(lines):
+                if line.kind >= len(LINE_KINDS) or line.bridge >= len(BRIDGES):
+                    issue(f"{label}: line {index} enum out of range")
+                if len(line.points) < 2:
+                    issue(f"{label}: line {index} has {len(line.points)} points")
+                if not 1.0 <= line.width <= 20.0:
+                    issue(f"{label}: line {index} width {line.width}")
+                if any(not (-LINE_SLACK_M <= e <= size + LINE_SLACK_M
+                            and -LINE_SLACK_M <= n <= size + LINE_SLACK_M)
+                       for e, n in line.points):
+                    issue(f"{label}: line {index} leaves the cell by > {LINE_SLACK_M} m")
     counts = manifest["counts"]
     if counts.get("records") != records_total or counts.get("meshes") != meshes_total:
         issue(f"manifest: totals {counts.get('records')}/{counts.get('meshes')} "

@@ -22,6 +22,11 @@ uniform vec4 local_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
 uniform float local_enabled = 0.0;
 uniform float water_wave_strength = 0.14;
 
+// Coarse far-field base mesh only: discard within this horizontal radius of the
+// camera, where the 1 km near chunks always exist. On the continental map the base
+// grid is 20 km and its chords ride above valley floors, hiding the near terrain
+// and everything draped on it. 0 disables (near chunks).
+instance uniform float near_cutout = 0.0;
 varying vec3 world_pos;
 varying vec3 world_normal;
 
@@ -48,6 +53,9 @@ void vertex() {
 }
 
 void fragment() {
+    if (near_cutout > 0.0 && length(world_pos.xz - CAMERA_POSITION_WORLD.xz) < near_cutout) {
+        discard;
+    }
     vec2 uv = clamp((world_pos.xz - map_rect.xy) / map_rect.zw, vec2(0.0), vec2(1.0));
     vec3 albedo = texture(ortho_tex, uv).rgb;
 

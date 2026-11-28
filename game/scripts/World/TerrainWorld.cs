@@ -20,6 +20,7 @@ public sealed partial class TerrainWorld : Node3D
 {
     private const int ChunkSizeMeters = 1_000;
     private const int NearRadiusMeters = 10_000;
+    private const float NearCutoutMeters = 7_500.0f;
     private const double DetailInvalidateRadiusMeters = 20_000.0;
     private const int MinBaseStepMeters = 200;
     private const int MaxBaseQuads = 200;
@@ -96,6 +97,9 @@ public sealed partial class TerrainWorld : Node3D
             Position = new Vector3(
                 0.0f, _mapSizeMeters > 100_000 ? -50.0f : -20.0f, 0.0f),
         };
+        // Near chunks cover NearRadiusMeters around the focus; the camera stays within
+        // ~2 km of it, so cutting the base out to 7.5 km never opens a hole.
+        _baseNode.SetInstanceShaderParameter("near_cutout", NearCutoutMeters);
         AddChild(_baseNode);
 
         AddWaterPlane();

@@ -33,6 +33,7 @@ public sealed partial class StructureStreamer : Node3D
     private const double BudgetMilliseconds = 1.5;
     private const double AirfieldMargin = 25.0;
     private const int FloatsPerInstance = 20;   // transform 12 + colour 4 + custom 4
+    private const int MaxVerticesPerUpload = 24_000;   // multiple of 6 (whole quads)
     private static readonly int[] FlatRoofColours = { 0, 1, 5 };
 
     private enum Kind
@@ -58,6 +59,7 @@ public sealed partial class StructureStreamer : Node3D
         public string File { get; set; } = "";
         public int Records { get; set; }
         public int Meshes { get; set; }
+        public int Lines { get; set; }
         public long Bytes { get; set; }
     }
 
@@ -106,6 +108,14 @@ public sealed partial class StructureStreamer : Node3D
         public readonly List<Vector2> Uv = new();
         public readonly List<Vector2> Uv2 = new();
         public readonly List<Color> Colors = new();
+        public int LineIndex;
+        public readonly NetMesh Roads = new();
+        public readonly NetMesh Bridges = new();
+        public List<Action>? CommitSteps;
+        public int CommitIndex;
+        public Node3D? Node;
+        public int Instances;
+        public long Bytes;
     }
 
     private sealed class Resident
@@ -138,6 +148,7 @@ public sealed partial class StructureStreamer : Node3D
     private ArrayMesh[] _kit = Array.Empty<ArrayMesh>();
     private ShaderMaterial _instancedMaterial = null!;
     private ShaderMaterial _bakedMaterial = null!;
+    private ShaderMaterial _networkMaterial = null!;
     private Palette _palette = new();
     private int[][] _wallIndex = Array.Empty<int[]>();
     private int[][] _roofIndex = Array.Empty<int[]>();
@@ -147,6 +158,9 @@ public sealed partial class StructureStreamer : Node3D
     private bool _enabled;
 
     public bool IsEnabled => _enabled;
+
+    /// <summary>True when the bundle carries roads/railways (OsmDetail then skips roads).</summary>
+    public bool HasNetwork { get; private set; }
     public int ResidentCells { get; private set; }
     public int ResidentBlocks { get; private set; }
     public int ResidentInstances { get; private set; }
@@ -206,6 +220,7 @@ public sealed partial class StructureStreamer : Node3D
         foreach (Entry entry in manifest.Cells)
         {
             _cellCatalog[Key(Kind.Cell, entry.X, entry.Y)] = entry;
+            HasNetwork |= entry.Lines > 0;
         }
 
         foreach (Entry entry in manifest.Blocks)
@@ -218,6 +233,10 @@ public sealed partial class StructureStreamer : Node3D
         var shader = GD.Load<Shader>("res://assets/shaders/structure.gdshader");
         _instancedMaterial = NewMaterial(shader, instanced: true);
         _bakedMaterial = NewMaterial(shader, instanced: false);
+        _networkMaterial = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/network.gdshader"),
+        };
         VerifyBufferLayout();
 
         _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "structures-io" };
@@ -288,6 +307,7 @@ public sealed partial class StructureStreamer : Node3D
         {
             return;
         }
+
 
         while (_results.TryDequeue(out Decoded? decoded))
         {
@@ -431,7 +451,8 @@ public sealed partial class StructureStreamer : Node3D
             resident.Shadows = shadows;
             foreach (Node child in resident.Node.GetChildren())
             {
-                if (child is GeometryInstance3D geometry)
+                if (child is GeometryInstance3D geometry && child.Name != "Bridges"
+                    && child.Name != "Network")
                 {
                     geometry.CastShadow = shadows
                         ? GeometryInstance3D.ShadowCastingSetting.On
@@ -550,8 +571,53 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
-        Commit(job, centreEast, centreNorth);
+        var frame = new StructureNetwork.Frame(originEast, originNorth, centreEast, centreNorth);
+        while (job.LineIndex < data.Lines.Length)
+        {
+            StructureCell.Line line = data.Lines[job.LineIndex];
+            if (!LineInClearZone(line, originEast, originNorth))
+            {
+                StructureNetwork.AddLine(job.Roads, job.Bridges, line, frame, _map);
+            }
+
+            job.LineIndex++;
+            if ((job.LineIndex & 3) == 0 && Elapsed(start) >= budgetMilliseconds)
+            {
+                return false;
+            }
+        }
+
+        if (job.CommitSteps is null)
+        {
+            PrepareCommit(job, centreEast, centreNorth);
+        }
+
+        while (job.CommitIndex < job.CommitSteps!.Count)
+        {
+            job.CommitSteps[job.CommitIndex++]();
+            if (job.CommitIndex < job.CommitSteps.Count && Elapsed(start) >= budgetMilliseconds)
+            {
+                return false;
+            }
+        }
+
+        FinishCommit(job, centreEast, centreNorth);
         return true;
+    }
+
+    private static bool LineInClearZone(StructureCell.Line line, double originEast,
+        double originNorth)
+    {
+        for (int i = 0; i < line.Points.Length; i += 2)
+        {
+            if (Airfield.IsInClearZone(originEast + line.Points[i],
+                    originNorth + line.Points[i + 1]))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void AddInstance(Job job, StructureCell.Record record, double originEast,
@@ -695,7 +761,12 @@ public sealed partial class StructureStreamer : Node3D
         job.Colors.Add(colour);
     }
 
-    private void Commit(Job job, double centreEast, double centreNorth)
+    /// <summary>
+    /// Creates the cell node and queues its GPU uploads as small steps (one
+    /// MultiMesh or ≤ <see cref="MaxVerticesPerUpload"/> vertices each) so a busy
+    /// block never uploads 100k+ vertices in one frame.
+    /// </summary>
+    private void PrepareCommit(Job job, double centreEast, double centreNorth)
     {
         Request request = job.Decoded.Request;
         bool block = request.Kind == Kind.Block;
@@ -704,78 +775,113 @@ public sealed partial class StructureStreamer : Node3D
             Name = $"{(block ? "Block" : "Cell")}_{request.X}_{request.Y}",
             Position = new Vector3((float)centreEast, 0.0f, (float)-centreNorth),
         };
+        job.Node = node;
+        job.CommitSteps = new List<Action>();
         Vector4 fade = block
             ? new Vector4(NearFadeStart, NearFadeEnd, FarFadeStart, FarFadeEnd)
             : new Vector4(-2.0f, -1.0f, NearFadeStart, NearFadeEnd);
+        // Roads and railways stay visible from 0 m: minor roads (cells) to the L1
+        // band, major roads and railways (blocks) to the far band.
+        Vector4 networkFade = block
+            ? new Vector4(-2.0f, -1.0f, FarFadeStart, FarFadeEnd)
+            : new Vector4(-2.0f, -1.0f, NearFadeStart, NearFadeEnd);
         float size = (float)(block ? _blockSize : _cellSize);
         float rangeEnd = (block ? FarFadeEnd : NearFadeEnd) + size * 0.75f;
-        int instances = 0;
-        long bytes = 0;
+
         for (int roof = 0; roof < StructureCell.RoofCount; roof++)
         {
-            int count = job.Filled[roof];
+            int r = roof;
+            int count = job.Filled[r];
             if (count == 0)
             {
                 continue;
             }
 
-            var multiMesh = new MultiMesh
+            job.CommitSteps.Add(() =>
             {
-                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                UseColors = true,
-                UseCustomData = true,
-                Mesh = _kit[roof],
-            };
-            multiMesh.InstanceCount = count;
-            multiMesh.Buffer = job.Buffers[roof];
-            var instance = new MultiMeshInstance3D
-            {
-                Name = $"Roof{(StructureCell.Roof)roof}",
-                Multimesh = multiMesh,
-                MaterialOverride = _instancedMaterial,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                VisibilityRangeEnd = rangeEnd,
-                VisibilityRangeEndMargin = 200.0f,
-            };
-            instance.SetInstanceShaderParameter("fade", fade);
-            node.AddChild(instance);
-            instances += count;
-            bytes += job.Buffers[roof].Length * sizeof(float);
+                var multiMesh = new MultiMesh
+                {
+                    TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                    UseColors = true,
+                    UseCustomData = true,
+                    Mesh = _kit[r],
+                };
+                multiMesh.InstanceCount = count;
+                multiMesh.Buffer = job.Buffers[r];
+                var instance = new MultiMeshInstance3D
+                {
+                    Name = $"Roof{(StructureCell.Roof)r}",
+                    Multimesh = multiMesh,
+                    MaterialOverride = _instancedMaterial,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    VisibilityRangeEnd = rangeEnd,
+                    VisibilityRangeEndMargin = 200.0f,
+                };
+                instance.SetInstanceShaderParameter("fade", fade);
+                node.AddChild(instance);
+                job.Instances += count;
+                job.Bytes += job.Buffers[r].Length * sizeof(float);
+            });
         }
 
-        if (job.Vertices.Count > 0)
-        {
-            var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = job.Vertices.ToArray();
-            arrays[(int)Mesh.ArrayType.TexUV] = job.Uv.ToArray();
-            arrays[(int)Mesh.ArrayType.TexUV2] = job.Uv2.ToArray();
-            arrays[(int)Mesh.ArrayType.Color] = job.Colors.ToArray();
-            var mesh = new ArrayMesh();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            var meshInstance = new MeshInstance3D
-            {
-                Name = block ? "Blocks" : "Extruded",
-                Mesh = mesh,
-                MaterialOverride = _bakedMaterial,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                VisibilityRangeBegin = block ? Math.Max(NearFadeStart - size * 0.75f, 0.0f) : 0.0f,
-                VisibilityRangeEnd = rangeEnd,
-                VisibilityRangeEndMargin = 200.0f,
-            };
-            meshInstance.SetInstanceShaderParameter("fade", fade);
-            node.AddChild(meshInstance);
-            bytes += job.Vertices.Count * 40L;
-        }
-
+        QueueMeshUploads(job, job.Vertices, job.Uv, job.Uv2, job.Colors,
+            block ? "Blocks" : "Extruded", _bakedMaterial, fade, false,
+            block ? Math.Max(NearFadeStart - size * 0.75f, 0.0f) : 0.0f, rangeEnd);
+        QueueMeshUploads(job, job.Roads.Vertices, job.Roads.Uv, job.Roads.Uv2, job.Roads.Colors,
+            "Network", _networkMaterial, networkFade, false, 0.0f, rangeEnd);
+        QueueMeshUploads(job, job.Bridges.Vertices, job.Bridges.Uv, job.Bridges.Uv2,
+            job.Bridges.Colors, "Bridges", _networkMaterial, networkFade, true, 0.0f, rangeEnd);
         AddChild(node);
+    }
+
+    private void QueueMeshUploads(Job job, List<Vector3> vertices, List<Vector2> uv,
+        List<Vector2> uv2, List<Color> colors, string name, Material material, Vector4 fade,
+        bool shadows, float rangeBegin, float rangeEnd)
+    {
+        for (int start = 0; start < vertices.Count; start += MaxVerticesPerUpload)
+        {
+            int from = start;
+            int count = Math.Min(MaxVerticesPerUpload, vertices.Count - start);
+            job.CommitSteps!.Add(() =>
+            {
+                var arrays = new Godot.Collections.Array();
+                arrays.Resize((int)Mesh.ArrayType.Max);
+                arrays[(int)Mesh.ArrayType.Vertex] = vertices.GetRange(from, count).ToArray();
+                arrays[(int)Mesh.ArrayType.TexUV] = uv.GetRange(from, count).ToArray();
+                arrays[(int)Mesh.ArrayType.TexUV2] = uv2.GetRange(from, count).ToArray();
+                arrays[(int)Mesh.ArrayType.Color] = colors.GetRange(from, count).ToArray();
+                var mesh = new ArrayMesh();
+                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                var instance = new MeshInstance3D
+                {
+                    Name = name,
+                    Mesh = mesh,
+                    MaterialOverride = material,
+                    CastShadow = shadows
+                        ? GeometryInstance3D.ShadowCastingSetting.On
+                        : GeometryInstance3D.ShadowCastingSetting.Off,
+                    VisibilityRangeBegin = rangeBegin,
+                    VisibilityRangeEnd = rangeEnd,
+                    VisibilityRangeEndMargin = 200.0f,
+                };
+                instance.SetInstanceShaderParameter("fade", fade);
+                job.Node!.AddChild(instance);
+                job.Bytes += count * 44L;
+            });
+        }
+    }
+
+    private void FinishCommit(Job job, double centreEast, double centreNorth)
+    {
+        Request request = job.Decoded.Request;
+        bool block = request.Kind == Kind.Block;
         _resident[job.Key] = new Resident
         {
-            Node = node,
+            Node = job.Node!,
             Kind = request.Kind,
             Centre = new Vector2((float)centreEast, (float)centreNorth),
-            Instances = instances,
-            Bytes = bytes,
+            Instances = job.Instances,
+            Bytes = job.Bytes,
         };
         if (block)
         {
@@ -786,7 +892,7 @@ public sealed partial class StructureStreamer : Node3D
             ResidentCells++;
         }
 
-        ResidentInstances += instances;
+        ResidentInstances += job.Instances;
         if (!block)
         {
             UpdateShadows();

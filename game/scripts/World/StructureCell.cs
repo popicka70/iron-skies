@@ -6,14 +6,15 @@ using System.IO.Compression;
 namespace IronSkies.Game.World;
 
 /// <summary>
-/// Decoder for world-structures cell files, format v1 (spec 0009, ADR-0011).
+/// Decoder for world-structures cell files, format v2 (spec 0009, ADR-0011).
 /// Mirrors <c>tools/mapgen/structures_common.py</c>; keep the two in sync.
 /// Pure C#, safe to run on a worker thread.
 /// </summary>
 public static class StructureCell
 {
-    public const int FormatVersion = 1;
-    private const int HeaderSize = 24;
+    public const int FormatVersion = 2;
+    private const int HeaderSize = 32;
+    private const int LineHeaderSize = 12;
     private const int RecordSize = 32;
     private const int MeshHeaderSize = 24;
 
@@ -38,6 +39,31 @@ public static class StructureCell
     }
 
     public const int RoofCount = 10;
+
+    public enum LineKind : byte
+    {
+        Primary, Secondary, Tertiary, Rail, NarrowGauge, Minor, Lane, RailService,
+    }
+
+    public enum Bridge : byte
+    {
+        None, StoneArch, Viaduct, Truss, Girder, Bascule,
+    }
+
+    public const int LineBridge = 1;
+    public const int LineDisused = 2;
+    public const int LineMovable = 4;
+
+    public sealed class Line
+    {
+        public LineKind Kind;
+        public byte Flags;
+        public Bridge Bridge;
+        public float Width;
+        public float[] Points = Array.Empty<float>();   // east/north pairs, cell-relative
+
+        public bool IsRail => Kind is LineKind.Rail or LineKind.NarrowGauge or LineKind.RailService;
+    }
 
     public struct Record
     {
@@ -76,6 +102,7 @@ public static class StructureCell
         public int Y;
         public Record[] Records = Array.Empty<Record>();
         public Mesh[] Meshes = Array.Empty<Mesh>();
+        public Line[] Lines = Array.Empty<Line>();
     }
 
     public static Data Decode(byte[] compressed)
@@ -110,6 +137,7 @@ public static class StructureCell
         };
         int count = (int)BinaryPrimitives.ReadUInt32LittleEndian(span[16..]);
         int meshCount = (int)BinaryPrimitives.ReadUInt32LittleEndian(span[20..]);
+        int lineCount = (int)BinaryPrimitives.ReadUInt32LittleEndian(span[24..]);
         int offset = HeaderSize;
         data.Records = new Record[count];
         for (int i = 0; i < count; i++)
@@ -176,6 +204,29 @@ public static class StructureCell
             }
 
             data.Meshes[i] = mesh;
+        }
+
+        data.Lines = new Line[lineCount];
+        for (int i = 0; i < lineCount; i++)
+        {
+            ReadOnlySpan<byte> h = span.Slice(offset, LineHeaderSize);
+            var line = new Line
+            {
+                Kind = (LineKind)h[0],
+                Flags = h[1],
+                Bridge = (Bridge)Math.Min((int)h[2], (int)Bridge.Bascule),
+                Width = BinaryPrimitives.ReadSingleLittleEndian(h[4..]),
+            };
+            int points = BinaryPrimitives.ReadUInt16LittleEndian(h[8..]);
+            offset += LineHeaderSize;
+            line.Points = new float[points * 2];
+            for (int k = 0; k < points * 2; k++)
+            {
+                line.Points[k] = BinaryPrimitives.ReadSingleLittleEndian(span[offset..]);
+                offset += 4;
+            }
+
+            data.Lines[i] = line;
         }
 
         if (offset != span.Length)

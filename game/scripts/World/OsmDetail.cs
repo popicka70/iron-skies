@@ -139,6 +139,9 @@ public sealed partial class OsmDetail : Node3D
     /// </summary>
     public bool SkipBuildings { get; set; }
 
+    /// <summary>Set when the structures bundle draws era-filtered roads and railways.</summary>
+    public bool SkipRoads { get; set; }
+
     public void Build(ITerrainSource map, string path)
     {
         _map = map;
@@ -510,7 +513,7 @@ public sealed partial class OsmDetail : Node3D
     private bool StepRoads(TileBuild build)
     {
         RoadWay[]? roads = build.Features.Roads;
-        if (roads is null || roads.Length == 0)
+        if (SkipRoads || roads is null || roads.Length == 0)
         {
             return NextStage(build);
         }
@@ -871,7 +874,7 @@ public sealed partial class OsmDetail : Node3D
 
     private int BuildRoads(RoadWay[]? roads, Node3D parent, Lod lod)
     {
-        if (roads is null || roads.Length == 0)
+        if (SkipRoads || roads is null || roads.Length == 0)
         {
             return 0;
         }

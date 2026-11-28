@@ -78,13 +78,16 @@ fits poorly (IoU < 0.80) the footprint becomes a pre-built extruded mesh in the 
 
 ## Infrastructure
 
-- **Roads:** existing OSM ribbons, era-filtered (no motorways; trunk drawn as a route
-  nationale; gravel tone for minor roads).
-- **Railways:** new ribbon class with ballast; stations from `railway=station`.
-- **Bridges:** generated from `bridge=yes` ways by span and carried mode — stone arch
-  (short road), masonry viaduct (rail, multi-span), steel truss (long rail), bascule
-  (canal, landmark override). Deck + piers are terrain-aware; the road ribbon is lifted
-  onto the deck.
+- **Roads and railways** (`tools/mapgen/network.py` → lines in the cell files): era
+  rules in `era/<region>.toml` (no motorways or dual carriageways, trunk drawn as a
+  route nationale, disused lines kept, trams dropped). Major roads and railways live in
+  the 8 km blocks and draw to 21 km; minor roads live in the 2 km cells and draw to
+  5 km. `StructureNetwork` drapes mitred ribbons; `network.gdshader` paints verges,
+  ballast, sleepers and rails.
+- **Bridges:** each `bridge=*` way becomes a deck between its abutment heights with a
+  structure chosen from `bridge:structure`/`bridge:movable`, carried mode, length and
+  valley depth — stone arch, masonry viaduct, girder, Pratt steel truss or bascule.
+  Masonry piers reach the ground; arches get spandrel walls and soffits.
 - **Dams:** gravity or arch wall across the waterway from `man_made=dam|waterway=dam`,
   sized from the valley profile; reservoir surface from OSM water.
 
@@ -138,6 +141,10 @@ Distances are 3D camera distances, so altitude naturally pushes everything outwa
   blocks/b_<x>_<y>.bin   L2 merged prisms
   landmarks.json         theatre-wide placements (asset, transform, id)
 ```
+
+Cell header (32 bytes): magic `ISST`, version 2, flags, cell x/y, record, mesh and
+line counts. Line: kind `u8`, flags `u8` (bridge, disused, movable), bridge type `u8`,
+width `f32`, point count `u16`, then cell-relative east/north `f32` pairs.
 
 Instance record (32 bytes, little-endian): `id u64` (OSM area id × 64 + outer ring × 8 +
 part; part 7 = generated church tower), east/north `f32` (cell-relative),

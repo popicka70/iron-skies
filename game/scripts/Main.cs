@@ -1891,7 +1891,11 @@ public partial class Main : Node3D
         }
 
         _worldRoot.AddChild(_structures);
-        _osm = new OsmDetail { SkipBuildings = _structures.IsEnabled };
+        _osm = new OsmDetail
+        {
+            SkipBuildings = _structures.IsEnabled,
+            SkipRoads = _structures.HasNetwork,
+        };
         _osm.Build(_heightmap, osmPath);
         _worldRoot.AddChild(_osm);
         var airfield = new Airfield();
