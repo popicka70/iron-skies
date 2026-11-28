@@ -1,0 +1,13 @@
+{
+  "source": "reference-photos/ju88-a4/blueprints/Junkers_Ju_88_A_3sd_NAN15Aug1943_x4_closed.png",
+  "source_original": "reference-photos/ju88-a4/blueprints/Junkers_Ju_88_A_3sd_NAN15Aug1943.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Junkers_Ju_88_A_3sd_NAN15Aug1943.jpg",
+  "author": "U.S. Navy, Naval Aviation News 15 Aug 1943",
+  "license": "Public domain",
+  "note": "433x575 recognition plate upsampled 4x (Lanczos), thresholded and morphologically closed (9 px) before extraction so the white interior detail lines do not leak the flood fill; outlines are filled silhouettes.",
+  "threshold": 128,
+  "views": {
+    "side": {"crop": [284, 1847, 1437, 2123], "flip_x": true, "length_m": 14.36},
+    "top": {"crop": [61, 609, 1669, 1762], "rotate": -90, "flip_y": true, "length_m": 14.36, "span_m": 20.10}
+  }
+}
