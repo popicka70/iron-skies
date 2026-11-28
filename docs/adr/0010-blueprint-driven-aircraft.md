@@ -55,6 +55,9 @@ Two pipeline defects made the models look worse than their geometry:
    profiles, because the models ship as CC BY 4.0. CC BY-SA drawings and photos stay
    visual references. A builder that has to fall back to a CC BY-SA drawing marks
    `licence_flag` in its blueprint.json and needs an explicit owner decision.
+   Decided 2026-11-28: the Bf 109 G-6 is traced from B. Huber's CC BY-SA 2.0 de
+   3-view (no PD/CC0 alternative exists) and ships as CC BY-SA 4.0
+   (`game/assets/aircraft/bf109-g6/LICENSE`); the other aircraft stay CC BY 4.0.
 
 ## Alternatives considered
 

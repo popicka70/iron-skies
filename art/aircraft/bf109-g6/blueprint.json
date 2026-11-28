@@ -1,9 +1,8 @@
 {
   "source": "reference-photos/bf109-g6/blueprints/Messerschmitt_Bf_109_G-5_3-seiten_neu_clean.png",
   "source_url": "https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_G-5_3-seiten_neu.jpg",
-  "author": "Bj\u00f6rn Huber (B. Huber at de.wikipedia)",
+  "author": "Björn Huber (B. Huber at de.wikipedia)",
   "license": "CC BY-SA 2.0 de",
-  "licence_flag": "needs owner decision: no PD/CC0 Bf 109 G 3-view found on Commons (2026-11-28); outlines traced from a CC BY-SA drawing",
   "note": "G-5 drawing; externally identical to the G-6 (pressurised cockpit aside). Cleaned copy erases propeller blades, lowered gear, aerial wire and plan-view wheels (tools/blueprint_clean.py).",
   "threshold": 160,
   "clean": {
@@ -345,5 +344,6 @@
       "length_m": 9.02,
       "span_m": 9.92
     }
-  }
+  },
+  "licence_decision": "2026-11-28 owner accepted CC BY-SA for this aircraft; Bf 109 assets ship as CC BY-SA 4.0 (see game/assets/aircraft/bf109-g6/LICENSE)"
 }
