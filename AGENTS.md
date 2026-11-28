@@ -33,7 +33,12 @@ Read in this order; do not rely on older plan documents first.
 If two documents disagree, the order is **ADR > SPEC > active spec > older plan**.
 Update the authoritative document in the same change that changes the behaviour.
 
-**Start here:** [`docs/specs/0001-continental-terrain.md`](docs/specs/0001-continental-terrain.md).
+**Start here:** the active specs in [`docs/specs/README.md`](docs/specs/README.md). World
+structures (buildings, roads, railways, bridges, landmarks): spec
+[0009](docs/specs/0009-world-structures-normandy.md) (Normandy reference),
+[0010](docs/specs/0010-europe-structures.md) (Europe rollout) and the
+[structures playbook](docs/structures-playbook.md) — follow the playbook, do not
+invent new approaches.
 
 ## Specification convention
 
@@ -191,12 +196,21 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
   uses the cached import.
 - Tests: 115 unit tests, 832 m Spitfire takeoff (810 m P-51D), mission lands,
   multiplayer smoke test, `--precision-test` PASS.
-- Active work and next step: specs 0001–0005 are **done or superseded**. The active
-  workstream is
-  [`docs/specs/0006-blueprint-driven-aircraft.md`](docs/specs/0006-blueprint-driven-aircraft.md):
-  aircraft rebuilt from measured 3-view drawings with silhouette scoring and
-  data-authored paint (ADR-0010). The external human art sign-off recorded in spec
-  0002's remaining work is the only open process item.
+- World structures (ADR-0011): Normandy 44 km square has 1944-filtered buildings
+  (177k, instanced roof kit, procedural facades), roads, railways and 425 procedural
+  bridges, streamed in 2 km cells and 8 km blocks
+  (`game/scripts/World/Structure*.cs`, `tools/mapgen/build_structures.py`,
+  `network.py`). Bundles are generated locally (`build_structures.py --theatre
+  normandy-1944`, needs `osmium` + `shapely`) and never committed. The continental
+  far base mesh is cut out near the camera (`near_cutout`) — it used to hide valley
+  floors.
+- Active work and next step: specs 0001–0005 are **done or superseded**. Active:
+  [`0006`](docs/specs/0006-blueprint-driven-aircraft.md) (blueprint-driven aircraft,
+  ADR-0010), [`0009`](docs/specs/0009-world-structures-normandy.md) (structures,
+  Normandy; next step 13 landmarks) and the proposed
+  [`0010`](docs/specs/0010-europe-structures.md) (Europe rollout; first sub-tasks P1
+  and P6). The external human art sign-off recorded in spec 0002's remaining work is
+  the only open process item.
 
 ## Tone for agents
 

@@ -16,6 +16,8 @@ current.
 | [`specs/0004-aircraft-gallery.md`](specs/0004-aircraft-gallery.md) | **Done:** in-game aircraft gallery, orbit/zoom, preset views, batch snapshots, chase-camera fixes. |
 | [`specs/0005-aircraft-visual-differences.md`](specs/0005-aircraft-visual-differences.md) | **Active:** evidence-based aircraft difference list and the ordered next geometry pass. |
 | [`specs/0009-world-structures-normandy.md`](specs/0009-world-structures-normandy.md) | **Active:** world structures (settlements, bridges, landmarks, LOD), Normandy slice. |
+| [`specs/0010-europe-structures.md`](specs/0010-europe-structures.md) | **Proposed:** structures for the whole theatre — region rollout table and pipeline sub-tasks. |
+| [`structures-playbook.md`](structures-playbook.md) | **How-to for structures work:** invariants, recipes, era/palette guides, debugging, lessons. Follow it instead of inventing approaches. |
 | [`ROADMAP.md`](ROADMAP.md) | Milestone backlog (M0–M5). Use for “what comes later.” |
 
 ## How the system works
@@ -26,7 +28,7 @@ current.
 | [`architecture/terrain-and-maps.md`](architecture/terrain-and-maps.md) | Height layers, ortho insets, streaming, map generation. |
 | [`architecture/ortho-sources.md`](architecture/ortho-sources.md) | Ortho source measurements, batch runner and continental coverage plan. |
 | [`architecture/flight-model.md`](architecture/flight-model.md) | 6-DOF model, determinism, validation. |
-| [`architecture/structures.md`](architecture/structures.md) | Settlements, infrastructure, landmarks: era filter, archetypes, LOD bands (proposed, ADR-0011). |
+| [`architecture/structures.md`](architecture/structures.md) | Settlements, infrastructure, landmarks: era filter, archetypes, LOD bands (ADR-0011). Recipes: `structures-playbook.md`. |
 | [`architecture/rendering.md`](architecture/rendering.md) | Rendering, LOD, lighting, post, in-engine visual review. |
 | [`architecture/networking.md`](architecture/networking.md) | Authoritative server, prediction, snapshots. |
 | [`architecture/combat.md`](architecture/combat.md) | Weapons, damage, hit zones. |
@@ -50,6 +52,7 @@ current.
 | Skill | Role |
 | --- | --- |
 | `.opencode/skills/aircraft-visual-review/SKILL.md` | Capture and compare snapshots against the reference photos; severity rubric and evidence rules. |
+| `.opencode/skills/structures-region/SKILL.md` | Build, extend or debug world structures for a region (spec 0010) by the playbook. |
 | `.opencode/skills/aircraft-geometry-pass/SKILL.md` | Edit the Blender builders, validate/bake/LOD, reimport and verify a fix from spec 0005. |
 
 ## Archives and implementation logs

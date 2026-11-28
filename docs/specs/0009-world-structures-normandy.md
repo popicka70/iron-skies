@@ -203,7 +203,9 @@ visible at 400 km/h.
    stations/platforms, embankments; roads still end at the bundle edge (44 km square).
 5. Era tuning from in-game review: GHSL keeps 1960s–70s Caen suburbs (Hérouville);
    settlement radii keep modern houses at village edges.
-6. Next regions after Normandy: Rhine/Ruhr (dams: Möhne, Eder), Paris, south England.
+6. Next regions after Normandy: tracked in [spec 0010](0010-europe-structures.md)
+   (region table R02–R20, pipeline sub-tasks P1–P12); recipes in the
+   [playbook](../structures-playbook.md).
 7. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
    with sparse OSM.
 
