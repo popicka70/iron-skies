@@ -146,7 +146,8 @@ state of every region; tick the boxes there.
 ### 4.3 Change classification, heights or roofs
 
 1. Write or update a unit test in `tests/python/test_structures.py` first (see
-   `ClassifyTests`, `EraRuleTests`).
+   `ClassifyTests`, `EraRuleTests`). Add a fixture element and expected count in
+   `test_structures_fixture.py` for each new rule.
 2. Change `classify()`, `heights_and_roof()` or the region's defaults — edit
    `[archetypes.<name>]` / `[roof_tags]` in `tools/mapgen/era/<region>.toml`, not
    Python.
@@ -165,7 +166,8 @@ state of every region; tick the boxes there.
 ### 4.5 Change the network (roads/rail/bridges)
 
 - Kind/era logic: `network.classify_way()`; bridge type: `network.bridge_type()`; both
-  have tests in `NetworkTests`. Add a test case per new rule.
+  have tests in `NetworkTests`. Add a test case per new rule. Add a fixture element and
+  expected count in `test_structures_fixture.py` for each new rule.
 - Ribbon and bridge geometry: `StructureNetwork.cs`. All local functions copy `in`
   parameters to locals first (C# cannot capture `in` parameters).
 - Major kinds (index < `MINOR_KIND_START`) go to blocks; adding a kind means choosing
@@ -285,3 +287,8 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
 - Uploading a block's whole road mesh in one frame cost 11 ms → split uploads.
 - `grep -v '^\s*\['` hides the `[takeoff]` result lines — grep for the verdict instead.
 - Screenshots taken 1–2 s after spawn may precede streaming; check `structPending`.
+- A concave footprint's centroid can lie outside the polygon (L-shape notch): never use
+  the centroid for point-in-polygon membership; use `representative_point()` (open bug
+  in `build_blocks`, spec 0010 remaining work).
+- Block files deliberately repeat some cell record IDs (church towers carried for the
+  far band): IDs are unique per product (cells, blocks), not across the bundle.

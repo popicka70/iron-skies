@@ -1,0 +1,228 @@
+"""Generate ``mini.osm`` — the hand-made structures golden fixture (spec 0010 P6).
+
+The output is a tiny, self-contained OSM XML file: one village, ~30 houses, a
+church, a castle, a farmstead, every drop rule, a multipolygon building with two
+outer rings, and the road/rail/bridge cases the pipeline knows about. It is read
+by ``tests/python/test_structures_fixture.py`` through the *real* builder, so no
+network, PBF download, GHSL tile or terrain file is needed.
+
+Geometry is authored in local game metres (east, north from the shared UTM 30N
+origin) and projected to lat/lon here. The committed ``mini.osm`` is what the
+test reads; rerun this script only when the fixture itself must change:
+
+    python3 tests/data/structures/make_mini_osm.py
+
+Everything fits inside the ±2,000 m fixture theatre (``half_extent=2000``,
+``margin_m=0``) and within a few hundred metres of the shared origin
+(49.2200° N, −0.3700° E), i.e. well under 1.5 km.
+
+Data: © OpenStreetMap contributors (ODbL 1.0) — hand-authored, not a real place.
+"""
+
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+ORIGIN_E = 691506.364
+ORIGIN_N = 5455241.9
+CRS = "EPSG:32630"
+
+
+def project(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Local metres -> (lon, lat), rounded to 1e-7° (about 1 cm)."""
+    from rasterio.warp import transform
+
+    xs = [ORIGIN_E + e for e, _ in points]
+    ys = [ORIGIN_N + n for _, n in points]
+    lons, lats = transform(CRS, "EPSG:4326", xs, ys)
+    return [(round(lon, 7), round(lat, 7)) for lon, lat in zip(lons, lats)]
+
+
+def rect(cx: float, cy: float, length: float, width: float,
+         yaw_deg: float = 0.0) -> list[tuple[float, float]]:
+    c, s = math.cos(math.radians(yaw_deg)), math.sin(math.radians(yaw_deg))
+    hl, hw = length / 2, width / 2
+    corners = []
+    for dl, dw in ((-hl, -hw), (hl, -hw), (hl, hw), (-hl, hw)):
+        corners.append((cx + dl * c - dw * s, cy + dl * s + dw * c))
+    return corners
+
+
+class Fixture:
+    """Collects OSM elements and writes them as OSM XML."""
+
+    def __init__(self) -> None:
+        self.nodes: list[tuple[int, float, float, dict]] = []
+        self.ways: list[tuple[int, list[int], dict]] = []
+        self.relations: list[tuple[int, list[list[int]], dict]] = []
+        self.next_node = 1000
+        self.next_way = 2000
+        self.next_relation = 3000
+
+    def node(self, lon: float, lat: float, tags: dict | None = None) -> int:
+        node_id = self.next_node
+        self.next_node += 1
+        self.nodes.append((node_id, lon, lat, tags or {}))
+        return node_id
+
+    def _nodes_for(self, points) -> list[int]:
+        return [self.node(lon, lat) for lon, lat in project(points)]
+
+    def way(self, points, tags: dict) -> int:
+        way_id = self.next_way
+        self.next_way += 1
+        self.ways.append((way_id, self._nodes_for(points), dict(tags)))
+        return way_id
+
+    def ring(self, points, tags: dict) -> int:
+        """Closed way (last node repeats the first)."""
+        way_id = self.next_way
+        self.next_way += 1
+        refs = self._nodes_for(points)
+        self.ways.append((way_id, refs + [refs[0]], dict(tags)))
+        return way_id
+
+    def multipolygon(self, rings, tags: dict) -> int:
+        """One relation whose outer members are separate closed ways."""
+        relation_id = self.next_relation
+        self.next_relation += 1
+        self.relations.append((relation_id, [self.ring(r, {}) for r in rings], dict(tags)))
+        return relation_id
+
+    def xml(self) -> str:
+        lats = [node[2] for node in self.nodes]
+        lons = [node[1] for node in self.nodes]
+        lines = [
+            '<?xml version="1.0" encoding="UTF-8"?>',
+            '<osm version="0.6" generator="iron-skies make_mini_osm.py">',
+            f'  <bounds minlat="{min(lats):.7f}" minlon="{min(lons):.7f}" '
+            f'maxlat="{max(lats):.7f}" maxlon="{max(lons):.7f}"/>',
+        ]
+        for node_id, lon, lat, tags in self.nodes:
+            tag_xml = "".join(f'<tag k="{k}" v="{v}"/>' for k, v in tags.items())
+            lines.append(f'  <node id="{node_id}" lat="{lat}" lon="{lon}" '
+                         f'version="1">{tag_xml}</node>')
+        for way_id, refs, tags in self.ways:
+            tag_xml = "".join(f'<tag k="{k}" v="{v}"/>' for k, v in tags.items())
+            nd = "".join(f'<nd ref="{ref}"/>' for ref in refs)
+            lines.append(f'  <way id="{way_id}" version="1">{nd}{tag_xml}</way>')
+        for relation_id, members, tags in self.relations:
+            tag_xml = "".join(f'<tag k="{k}" v="{v}"/>' for k, v in tags.items())
+            mem = "".join(f'<member type="way" ref="{ref}" role="outer"/>'
+                          for ref in members)
+            lines.append(f'  <relation id="{relation_id}" version="1">{mem}{tag_xml}</relation>')
+        lines.append("</osm>")
+        return "\n".join(lines) + "\n"
+
+
+def build_fixture() -> Fixture:
+    fixture = Fixture()
+
+    # --- village centre (place=village: houses inside 500 m survive the GHSL rule)
+    lon, lat = project([(0.0, 0.0)])[0]
+    fixture.node(lon, lat, {"place": "village", "name": "Fixtureville"})
+
+    # --- 30 ordinary houses inside the 500 m village radius.
+    # 25 on a 5x5 lattice (55 m spacing keeps them out of each other's 4 m block
+    # merge buffer and under the 25-per-hectare density cap) ...
+    houses: list[tuple[float, float]] = []
+    for row in range(5):
+        for col in range(5):
+            houses.append((50.0 + 55.0 * col, 50.0 + 55.0 * row))
+    # ... plus 5 between the lattice rows so the village is not a perfect grid.
+    houses += [(330.0, 110.0), (350.0, 215.0), (330.0, 320.0),
+               (215.0, 345.0), (105.0, 350.0)]
+    for index, (east, north) in enumerate(houses):
+        length = 8.0 + (index * 7) % 8          # 8..15 m
+        width = 8.0 + (index * 5) % 7           # 8..14 m
+        yaw = (index * 13) % 90                 # some are not axis-aligned
+        fixture.ring(rect(east, north, length, width, yaw), {"building": "house"})
+
+    # --- church (30 x 12 m): church archetype + a generated bell tower
+    fixture.ring(rect(430.0, 120.0, 30.0, 12.0), {"building": "church"})
+
+    # --- castle: kept by the era keep-tags even outside the village
+    fixture.ring(rect(760.0, 300.0, 40.0, 30.0),
+                 {"building": "yes", "historic": "castle", "castle_type": "defensive"})
+
+    # --- farmstead 1.3 km from the village: the barn (kept by its own era tag)
+    # plus two ordinary houses within 60 m of it. These two are rural, outside
+    # the GHSL mask and inside no settlement, so the *farmstead cluster* rule is
+    # the only thing keeping them.
+    fixture.ring(rect(1300.0, 200.0, 30.0, 12.0), {"building": "barn"})
+    fixture.ring(rect(1330.0, 232.0, 10.0, 8.0), {"building": "yes"})
+    fixture.ring(rect(1268.0, 240.0, 9.0, 7.0), {"building": "yes"})
+
+    # --- isolated rural house with no neighbours: dropped by the GHSL mask
+    fixture.ring(rect(1450.0, 300.0, 12.0, 9.0), {"building": "house"})
+
+    # --- drop rules
+    fixture.ring(rect(200.0, 450.0, 40.0, 30.0), {"building": "supermarket"})
+    fixture.ring(rect(350.0, 430.0, 12.0, 9.0),
+                 {"building": "house", "start_date": "1965"})
+    fixture.ring(rect(110.0, 440.0, 4.0, 4.0), {"building": "shed"})
+    fixture.ring(rect(370.0, 300.0, 12.0, 9.0), {"building": "house"})
+    fixture.ring(rect(370.0, 300.0, 40.0, 30.0), {"landuse": "retail"})
+
+    # --- L-shaped building: needs more than one oriented box. The horizontal
+    # arm is wide enough that the footprint centroid stays inside the merged
+    # block-prism candidate (an L whose centroid sits in its own notch is
+    # skipped by the block builder's "centroid within piece" weighting).
+    l_shape = [(415.0, 190.0), (441.0, 190.0), (441.0, 200.0), (423.0, 200.0),
+               (423.0, 212.0), (415.0, 212.0)]
+    fixture.ring(l_shape, {"building": "yes"})
+
+    # --- multipolygon building with two outer rings (two wings): one area id,
+    # two footprints, ids differ by the outer-ring index.
+    fixture.multipolygon(
+        [rect(150.0, 420.0, 20.0, 10.0), rect(150.0, 455.0, 20.0, 10.0)],
+        {"building": "yes", "type": "multipolygon"})
+
+    # --- roads. Kept: primary, 2x residential, trunk (old route nationale).
+    # Dropped: motorway, trunk+oneway (dual carriageway), footway, tunnel.
+    fixture.way([(600.0, 500.0), (1000.0, 500.0)], {"highway": "primary"})
+    fixture.way([(60.0, 620.0), (400.0, 620.0)], {"highway": "residential"})
+    fixture.way([(100.0, 700.0), (380.0, 780.0)], {"highway": "residential"})
+    fixture.way([(700.0, 900.0), (1100.0, 900.0)], {"highway": "motorway"})
+    fixture.way([(700.0, 980.0), (1100.0, 980.0)],
+                {"highway": "trunk", "oneway": "yes"})
+    fixture.way([(1150.0, 400.0), (1420.0, 400.0)], {"highway": "trunk"})
+    fixture.way([(500.0, 100.0), (560.0, 100.0)], {"highway": "footway"})
+    fixture.way([(700.0, 1060.0), (1000.0, 1060.0)],
+                {"highway": "residential", "tunnel": "yes"})
+
+    # --- bridges: 20 m residential (stone arch) and a bascule over a road
+    fixture.way([(820.0, 500.0), (840.0, 500.0)],
+                {"highway": "residential", "bridge": "yes"})
+    fixture.way([(900.0, 700.0), (1000.0, 700.0)],
+                {"highway": "primary", "bridge": "movable", "bridge:movable": "bascule"})
+
+    # --- railways: a line whose middle way is a 60 m bridge (truss), a tram
+    # (dropped) and a disused branch (kept, flagged disused).
+    fixture.way([(200.0, 1200.0), (450.0, 1200.0)], {"railway": "rail"})
+    fixture.way([(450.0, 1200.0), (510.0, 1200.0)],
+                {"railway": "rail", "bridge": "yes"})
+    fixture.way([(510.0, 1200.0), (760.0, 1200.0)], {"railway": "rail"})
+    fixture.way([(300.0, 1300.0), (600.0, 1300.0)], {"railway": "tram"})
+    fixture.way([(400.0, 1200.0), (400.0, 1380.0)], {"railway": "disused"})
+
+    return fixture
+
+
+def main(argv: list[str]) -> int:
+    destination = Path(argv[0]) if argv else Path(__file__).with_name("mini.osm")
+    fixture = build_fixture()
+    destination.write_text(fixture.xml())
+    lats = [node[2] for node in fixture.nodes]
+    lons = [node[1] for node in fixture.nodes]
+    print(f"{destination}: {len(fixture.nodes)} nodes, {len(fixture.ways)} ways, "
+          f"{len(fixture.relations)} relations")
+    print(f"  extent lat {min(lats):.4f}..{max(lats):.4f} "
+          f"lon {min(lons):.4f}..{max(lons):.4f}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
