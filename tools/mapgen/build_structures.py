@@ -10,6 +10,11 @@ pre-triangulated extrusion for poor fits, and writes:
 
 Usage:
     python3 tools/mapgen/build_structures.py --theatre normandy-1944
+    python3 tools/mapgen/build_structures.py --theatre normandy-1944 --tiled
+
+``--tiled`` is the same build split into 64 km tiles (spec 0010 P4a): one
+bucketing pass, one build per tile, then a merge that must produce the
+single-pass bundle byte for byte.
 
 Data: © OpenStreetMap contributors (ODbL 1.0); GHSL © European Union, CC BY 4.0.
 The output is an ODbL Derivative Database: keep it local, never commit it.
@@ -20,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import pickle
 import re
 import sys
 import time
@@ -36,10 +42,10 @@ from landmarks import (  # noqa: E402
     resolve_landmarks,
 )
 from structures_common import (  # noqa: E402
-    ARCHETYPE_ID, ARCHETYPES, BRIDGES, FLAG_DESTRUCTIBLE, LINE_KINDS, FLAG_EXTRUDED, FLAG_LANDMARK,
-    FLAG_MULTIPART, FORMAT_VERSION, ROOF_ID, ROOFS, Mesh, Record,
-    RegionBounds, Theatre, encode_cell, load_era, load_registry, load_theatre,
-    owner_of, pbf_paths,
+    ARCHETYPE_ID, ARCHETYPES, BRIDGES, CACHE, FLAG_DESTRUCTIBLE, LINE_KINDS,
+    FLAG_EXTRUDED, FLAG_LANDMARK, FLAG_MULTIPART, FORMAT_VERSION, ROOF_ID, ROOFS,
+    TERRAIN_ROOT, Mesh, Record, RegionBounds, Theatre, encode_cell, load_era,
+    load_registry, load_theatre, owner_of, pbf_paths, read_margin_m,
 )
 
 GENERATOR = "tools/mapgen/build_structures.py 1"
@@ -47,6 +53,91 @@ OBB_MIN_FILL = 0.80          # footprint area / box area accepted as a box
 MAX_PARTS = 3
 MAX_OUTER_RINGS = 8          # outer rings kept per multipolygon building
 SETTLEMENT_RANK = {"city": 4, "town": 3, "village": 2, "hamlet": 1, "rural": 0}
+
+# Build tiles divide a region for parallel/resumable builds (spec 0010 P4).
+# 64 km squares aligned to the shared 8 km block grid: a 2 km cell and an 8 km
+# block always lie in exactly one tile, so each output file has one writer.
+TILE_SIZE_M = 64000.0
+TILE_CACHE_ROOT = CACHE / "tiles"
+TILE_DECISION_MARGIN_M = 200.0  # margin of margin footprints that can change a decision
+
+
+def tile_of_point(x: float, y: float) -> tuple[int, int]:
+    """The 64 km tile containing local point (east, north)."""
+    return (math.floor(x / TILE_SIZE_M), math.floor(y / TILE_SIZE_M))
+
+
+def tile_bounds(tile: tuple[int, int]) -> tuple[float, float, float, float]:
+    """(west, south, east, north) local metres of a tile."""
+    tx, ty = tile
+    return (tx * TILE_SIZE_M, ty * TILE_SIZE_M,
+            (tx + 1) * TILE_SIZE_M, (ty + 1) * TILE_SIZE_M)
+
+
+def region_tiles(bounds: tuple[float, float, float, float]) -> list[tuple[int, int]]:
+    """Every 64 km tile intersecting region ``bounds_m`` (east/north exclusive)."""
+    w, s, e, n = bounds
+    tx0 = math.floor(w / TILE_SIZE_M)
+    tx1 = math.ceil(e / TILE_SIZE_M) - 1
+    ty0 = math.floor(s / TILE_SIZE_M)
+    ty1 = math.ceil(n / TILE_SIZE_M) - 1
+    return [(tx, ty) for ty in range(ty0, ty1 + 1)
+            for tx in range(tx0, tx1 + 1)]
+
+
+def bbox_of_points(points) -> tuple[float, float, float, float] | None:
+    """Axis-aligned (min east, min north, max east, max north) of points."""
+    iterator = iter(points)
+    try:
+        first = next(iterator)
+    except StopIteration:
+        return None
+    minx = maxx = first[0]
+    miny = maxy = first[1]
+    for x, y in iterator:
+        if x < minx:
+            minx = x
+        elif x > maxx:
+            maxx = x
+        if y < miny:
+            miny = y
+        elif y > maxy:
+            maxy = y
+    return (minx, miny, maxx, maxy)
+
+
+def bbox_of_rings(rings) -> tuple[float, float, float, float] | None:
+    return bbox_of_points((point for ring in rings for point in ring))
+
+
+def tiles_for_bbox(bbox: tuple[float, float, float, float],
+                   tiles: list[tuple[int, int]],
+                   margin: float = read_margin_m) -> list[tuple[int, int]]:
+    """Tiles whose bounds expanded by ``margin`` intersect ``bbox``.
+
+    An object goes into every such tile so a tile can rebuild its neighbours,
+    settlements and landuse from the 3 km read margin even when the object
+    itself lies just outside the tile (spec 0010 P4a).
+    """
+    bx0, by0, bx1, by1 = bbox
+    hits = []
+    for tile in tiles:
+        x0, y0, x1, y1 = tile_bounds(tile)
+        if (bx0 <= x1 + margin and bx1 >= x0 - margin
+                and by0 <= y1 + margin and by1 >= y0 - margin):
+            hits.append(tile)
+    return hits
+
+
+def grid_tile(grid: str, x: int, y: int, theatre: Theatre) -> tuple[int, int]:
+    """Tile owning the cell/block with grid indices ``(x, y)``."""
+    size = theatre.block_size if grid == "block" else theatre.cell_size
+    per_tile = TILE_SIZE_M / size
+    if per_tile != int(per_tile):
+        raise SystemExit(f"cell/block size {size:g} m does not divide the "
+                         f"{TILE_SIZE_M:g} m build tile")
+    factor = int(per_tile)
+    return (x // factor, y // factor)
 
 
 # --------------------------------------------------------------------------
@@ -231,6 +322,7 @@ class Footprint:
     id: int                  # osmium area id × 8 + outer-ring index
     tags: dict
     polygon: object          # shapely Polygon, local metres
+    output_polygon: object = None   # simplified polygon whose centroid keys the cell
     settlement: str = "rural"
     ghsl: float = 0.0
     in_modern_landuse: bool = False
@@ -239,6 +331,8 @@ class Footprint:
     reason: str = ""
     archetype: str = ""
     eave: float = 0.0
+    source_index: int = 0            # position in the global OSM read sequence
+    order_key: tuple = (0, 0)        # (100 m cell first source index, position)
 
 
 def keep_reason(tags: dict, era: dict) -> str | None:
@@ -516,11 +610,14 @@ def read_osm(theatre: Theatre, pbfs: Path | list[Path]):
     return buildings, landuse, places
 
 
-def to_polygons(theatre: Theatre, items, ring_index: int, inner_index: int):
-    """Project all rings in one batched call and build shapely polygons."""
-    from shapely.geometry import Polygon
-    from shapely.validation import make_valid
+def projected_rings(theatre: Theatre, items, ring_index: int, inner_index: int):
+    """Project every item's rings in one batched call.
 
+    Returns one ``[outer, inner, ...]`` list per item, coordinates in local
+    metres. Projection is elementwise, so a subset of items yields exactly the
+    same coordinates as the whole list; the tiled build buckets these local
+    rings instead of re-projecting per tile (spec 0010 P4a).
+    """
     lons, lats, spans = [], [], []
     for item in items:
         rings = [item[ring_index]] + list(item[inner_index])
@@ -532,9 +629,17 @@ def to_polygons(theatre: Theatre, items, ring_index: int, inner_index: int):
             item_spans.append((start, len(lons)))
         spans.append(item_spans)
     xs, ys = project(theatre, np.asarray(lons), np.asarray(lats))
+    return [[list(zip(xs[a:b], ys[a:b])) for a, b in item_spans]
+            for item_spans in spans]
+
+
+def polygons_from_rings(ring_sets):
+    """Build shapely polygons from local-metres ``[outer, inner, ...]`` rings."""
+    from shapely.geometry import Polygon
+    from shapely.validation import make_valid
+
     polygons = []
-    for item_spans in spans:
-        rings = [list(zip(xs[a:b], ys[a:b])) for a, b in item_spans]
+    for rings in ring_sets:
         try:
             polygon = Polygon(rings[0], [r for r in rings[1:] if len(r) >= 4])
             if not polygon.is_valid:
@@ -543,6 +648,11 @@ def to_polygons(theatre: Theatre, items, ring_index: int, inner_index: int):
             polygon = None
         polygons.append(polygon)
     return polygons
+
+
+def to_polygons(theatre: Theatre, items, ring_index: int, inner_index: int):
+    """Project all rings in one batched call and build shapely polygons."""
+    return polygons_from_rings(projected_rings(theatre, items, ring_index, inner_index))
 
 
 GHSL_RESOLUTION_M = 100.0
@@ -646,17 +756,46 @@ def height_sampler(theatre: Theatre):
 BLOCK_BUFFER_M = 4.0          # close gaps between neighbours before merging
 BLOCK_SIMPLIFY_M = 6.0
 BLOCK_MIN_AREA_M2 = 300.0
+OUTPUT_SIMPLIFY_M = 0.3      # the single pass's cell-key / fit polygon tolerance
+
+
+def cell_of_polygon(polygon, size: float) -> tuple[int, int]:
+    """(x, y) cell index of a polygon centroid."""
+    c = polygon.centroid
+    return (math.floor(c.x / size), math.floor(c.y / size))
+
+
+def output_polygon(fp: Footprint):
+    """The one simplified polygon whose centroid keys the output cell.
+
+    The single pass simplifies a footprint once for the fit and the cell key
+    (spec 0010 P4a). The tiled build must use the same point for ownership and
+    for the block key, never the unsimplified centroid, so a footprint within
+    the simplify tolerance of a 64 km edge cannot be written by two tiles.
+    """
+    if fp.output_polygon is None:
+        fp.output_polygon = fp.polygon.simplify(OUTPUT_SIMPLIFY_M,
+                                                preserve_topology=True)
+    return fp.output_polygon
+
+
+def output_cell(fp: Footprint, size: float) -> tuple[int, int]:
+    """Cell key of ``fp``: the simplified-polygon centroid used by the output."""
+    return cell_of_polygon(output_polygon(fp), size)
 
 
 def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
                  out: Path, lines: dict | None = None,
-                 regions: list[RegionBounds] | None = None) -> tuple[list[dict], int]:
+                 regions: list[RegionBounds] | None = None,
+                 clean: bool = True, summary: bool = True,
+                 tile: tuple[int, int] | None = None) -> tuple[list[dict], int]:
     """L2 product: per block cell, buffered footprints merged into prisms.
 
     Each merged piece becomes an extruded mesh whose eave is the area-weighted
     mean of the member buildings; church towers are carried as records so
     spires still read at 5–20 km. Same codec as instance cells. Blocks owned by
     an earlier region in ``regions`` are skipped; returns (entries, skipped).
+    When ``tile`` is given the block key must belong to that build tile.
     """
     from shapely import STRtree
     from shapely.ops import unary_union
@@ -664,7 +803,7 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
     size = theatre.block_size
     groups: dict[tuple[int, int], list[Footprint]] = defaultdict(list)
     for fp in kept:
-        c = fp.polygon.centroid
+        c = output_polygon(fp).centroid
         groups[(math.floor(c.x / size), math.floor(c.y / size))].append(fp)
     tower_groups: dict[tuple[int, int], list[Record]] = defaultdict(list)
     for t in towers:
@@ -672,13 +811,20 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
 
     block_dir = out / "blocks"
     block_dir.mkdir(parents=True, exist_ok=True)
-    for stale in block_dir.glob("b_*.bin"):
-        stale.unlink()
+    if clean:
+        for stale in block_dir.glob("b_*.bin"):
+            stale.unlink()
     entries = []
     skipped = 0
     lines = lines or {}
     regions = regions or []
     for key in sorted(set(groups) | set(tower_groups) | set(lines)):
+        if tile is not None:
+            block_tile = grid_tile("block", key[0], key[1], theatre)
+            if block_tile != tile:
+                raise RuntimeError(
+                    f"tile {tile} tried to write block {key} owned by tile "
+                    f"{block_tile}")
         ox, oy = key[0] * size, key[1] * size
         if regions and owner_of(ox, oy, regions) != theatre.id:
             skipped += 1
@@ -729,9 +875,10 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
         entries.append({"x": key[0], "y": key[1], "file": name, "records": len(records),
                         "meshes": len(meshes), "lines": len(block_lines),
                         "bytes": len(blob)})
-    print(f"Blocks: {len(entries)} block cells, "
-          f"{sum(e['meshes'] for e in entries)} merged prisms, "
-          f"{sum(e['bytes'] for e in entries) / 1_048_576:.1f} MiB")
+    if summary:
+        print(f"Blocks: {len(entries)} block cells, "
+              f"{sum(e['meshes'] for e in entries)} merged prisms, "
+              f"{sum(e['bytes'] for e in entries) / 1_048_576:.1f} MiB")
     return entries, skipped
 
 
@@ -767,6 +914,8 @@ def assign_settlements(footprints: list[Footprint], places, era, theatre: Theatr
 def mark_landuse(footprints: list[Footprint], landuse, polygons) -> None:
     from shapely import STRtree
 
+    if not footprints:
+        return
     modern = [p for (kind, _, _), p in zip(landuse, polygons) if p is not None and kind != "farmyard"]
     farm = [p for (kind, _, _), p in zip(landuse, polygons) if p is not None and kind == "farmyard"]
     centroids = [fp.polygon.centroid for fp in footprints]
@@ -782,12 +931,87 @@ def mark_landuse(footprints: list[Footprint], landuse, polygons) -> None:
 def count_neighbours(footprints: list[Footprint], radius: float) -> None:
     from shapely import STRtree
 
+    if not footprints:
+        return
     centroids = [fp.polygon.centroid for fp in footprints]
     tree = STRtree(centroids)
     pairs = tree.query(centroids, predicate="dwithin", distance=radius)
     counts = np.bincount(pairs[0], minlength=len(footprints)) - 1
     for fp, count in zip(footprints, counts.tolist()):
         fp.neighbours = count
+
+
+def build_footprints(theatre: Theatre, building_items, landuse_items, places,
+                     ghsl_files, era: dict) -> list[Footprint]:
+    """Region-filtered footprints with GHSL, settlement, landuse and neighbours.
+
+    ``building_items`` are ``(source_index, footprint id, tags, outer, inners)``
+    with local-metres rings; ``landuse_items`` are ``(kind, outer, inners)``.
+    ``places`` stay in lon/lat (``assign_settlements`` projects them). The same
+    function serves the single pass (all items) and a build tile (its bucket),
+    so the per-footprint inputs are identical in both paths.
+    """
+    polygons = polygons_from_rings([[item[3], *item[4]] for item in building_items])
+    w, s, e, n = theatre.local_bounds()
+    footprints = []
+    for item, polygon in zip(building_items, polygons):
+        if polygon is None or polygon.is_empty:
+            continue
+        c = polygon.centroid
+        if not (w <= c.x < e and s <= c.y < n):
+            continue
+        footprint = Footprint(item[1], item[2], polygon)
+        footprint.source_index = item[0]
+        footprints.append(footprint)
+
+    centroids = [fp.polygon.centroid for fp in footprints]
+    fractions = ghsl_fraction(theatre, ghsl_files,
+                              [c.x for c in centroids], [c.y for c in centroids])
+    for fp, fraction in zip(footprints, fractions):
+        fp.ghsl = float(fraction)
+    assign_settlements(footprints, places, era, theatre)
+    landuse_polygons = polygons_from_rings(
+        [[item[1], *item[2]] for item in landuse_items])
+    mark_landuse(footprints, landuse_items, landuse_polygons)
+    count_neighbours(footprints, era["ghsl"]["farmstead_cluster"]["radius_m"])
+    return footprints
+
+
+def apply_era(footprints: list[Footprint], era: dict, landmark_rings) -> tuple:
+    """Era filter, density cap and landmark suppression for ``footprints``.
+
+    Returns ``(kept, reasons, reason_first, suppressed)``. ``reasons`` is the
+    insertion-ordered ``Counter`` the manifest writes; ``reason_first`` maps a
+    drop reason to the earliest global source index so the tiled merge can
+    reproduce that order exactly.
+    """
+    reasons = Counter()
+    reason_first: dict[str, int] = {}
+    kept = []
+    for fp in footprints:
+        why = drop_reason(fp, era)
+        if why is None:
+            fp.reason = "keep:" + (keep_reason(fp.tags, era) or "rules")
+            kept.append(fp)
+        else:
+            fp.reason = why
+            reasons[why] += 1
+            if why not in reason_first:
+                reason_first[why] = fp.source_index
+    kept = apply_density(kept, era)
+    reasons["density"] = sum(1 for fp in footprints if fp.reason == "density")
+    suppressed = 0
+    if landmark_rings and kept:
+        from shapely import STRtree
+
+        tree = STRtree(landmark_rings)
+        pairs = tree.query([fp.polygon.centroid for fp in kept], predicate="within")
+        hit = set(pairs[0].tolist())
+        suppressed = len(hit)
+        kept = [fp for index, fp in enumerate(kept) if index not in hit]
+        if suppressed:
+            reasons["landmark"] = suppressed
+    return kept, reasons, reason_first, suppressed
 
 
 def apply_density(kept: list[Footprint], era: dict) -> list[Footprint]:
@@ -798,18 +1022,26 @@ def apply_density(kept: list[Footprint], era: dict) -> list[Footprint]:
         cells[(math.floor(c.x / 100.0), math.floor(c.y / 100.0))].append(fp)
     result = []
     for members in cells.values():
+        cell_first = min(fp.source_index for fp in members)
         cap = caps.get(max(members, key=lambda f: SETTLEMENT_RANK[f.settlement]).settlement,
                        caps.get("rural", 8))
         if len(members) <= cap:
-            result.extend(members)
-            continue
-        protected = [f for f in members if f.reason.startswith("keep")]
-        rest = sorted((f for f in members if not f.reason.startswith("keep")),
-                      key=lambda f: -f.polygon.area)
-        room = max(cap - len(protected), 0)
-        for f in rest[room:]:
-            f.reason = "density"
-        result.extend(protected + rest[:room])
+            ordered = members
+        else:
+            protected = [f for f in members if f.reason.startswith("keep")]
+            rest = sorted((f for f in members if not f.reason.startswith("keep")),
+                          key=lambda f: -f.polygon.area)
+            room = max(cap - len(protected), 0)
+            for f in rest[room:]:
+                f.reason = "density"
+            ordered = protected + rest[:room]
+        # Global kept order key: 100 m cells first appear in raw footprint order
+        # (a 100 m cell is wholly inside one 64 km tile, and the tiled build
+        # passes every member within its 200 m decision margin), then the
+        # per-cell output position. The tiled merge sorts fit keys by this key.
+        for position, fp in enumerate(ordered):
+            fp.order_key = (cell_first, position)
+        result.extend(ordered)
     return result
 
 
@@ -825,120 +1057,28 @@ def region_entries(theatre: Theatre, registry: list[str]) -> list[RegionBounds]:
             for region_id in registry]
 
 
-def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
-          ghsl_files: list[Path] | None = None, sample_height=None,
-          out_dir: Path | None = None, registry: list[str] | None = None,
-          landmarks_file: Path | None = None) -> dict:
-    """Build one theatre bundle.
+def generate_records(theatre: Theatre, kept: list[Footprint], defaults: dict,
+                     roof_tags: dict, sample_height) -> tuple:
+    """Classify kept footprints and fit oriented boxes (or keep extrusions).
 
-    ``osm_file`` is one PBF path or an ordered list of them (several Geofabrik
-    extracts, first occurrence wins). The other keyword arguments exist so
-    ``test_structures_fixture.py`` can run this real pipeline offline on a tiny
-    hand-made OSM file; they default to today's pinned inputs and outputs (lock
-    file, GHSL tiles, theatre heightmap, bundle directory,
-    ``theatres/structures-regions.toml``). ``ghsl_files=[]`` yields zeros for
-    every footprint (``ghsl_fraction`` starts from zeros). ``registry`` is the
-    ownership order; the builder writes only cells and blocks this theatre owns.
-    ``landmarks_file`` defaults to ``theatres/<id>/landmarks.toml``; a missing
-    file means the region has no landmarks (spec 0009 step 13a).
+    Returns ``(cells, archetypes, fits, fit_first, towers)``. Cell record order
+    is irrelevant (records and meshes are sorted by id before encoding), but
+    ``fit_first`` records the earliest global kept-order key for each fit type
+    so the tiled merge reproduces the single pass's ``fits`` dict order.
     """
-    from fetch_structure_sources import ghsl_paths, osm_paths
-
-    if registry is None:
-        registry = load_registry()
-    regions = region_entries(theatre, registry)
-    if osm_file is None:
-        osm_file = osm_paths(theatre)
-    if ghsl_files is None:
-        ghsl_files = ghsl_paths(theatre)
-    if sample_height is None:
-        sample_height = height_sampler(theatre)
-    if out_dir is None:
-        out_dir = theatre.output_dir()
-    if landmarks_file is None:
-        landmarks_file = default_landmarks_path(theatre.id)
-
-    landmark_specs = load_landmarks(landmarks_file)
-    era = load_era(theatre.config.get("era", "normandy"))
-    defaults, roof_tags = archetype_defaults(era)
-    t0 = time.time()
-    raw, landuse_raw, places = read_osm(theatre, osm_file)
-    print(f"OSM: {len(raw)} buildings, {len(landuse_raw)} landuse, "
-          f"{len(places)} places ({time.time() - t0:.0f} s)")
-    landmarks = resolve_landmarks(theatre, landmark_specs, osm_file) if landmark_specs else []
-
-    polygons = to_polygons(theatre, raw, 2, 3)
-    w, s, e, n = theatre.local_bounds()
-    footprints = []
-    for (area_id, tags, _, _), polygon in zip(raw, polygons):
-        if polygon is None or polygon.is_empty:
-            continue
-        c = polygon.centroid
-        if not (w <= c.x < e and s <= c.y < n):
-            continue
-        footprints.append(Footprint(area_id, tags, polygon))
-    landuse_polygons = to_polygons(theatre, landuse_raw, 1, 2)
-    print(f"Projected {len(footprints)} footprints ({time.time() - t0:.0f} s)")
-
-    centroids = [fp.polygon.centroid for fp in footprints]
-    fractions = ghsl_fraction(theatre, ghsl_files,
-                              [c.x for c in centroids], [c.y for c in centroids])
-    for fp, fraction in zip(footprints, fractions):
-        fp.ghsl = float(fraction)
-    assign_settlements(footprints, places, era, theatre)
-    mark_landuse(footprints, landuse_raw, landuse_polygons)
-    count_neighbours(footprints, era["ghsl"]["farmstead_cluster"]["radius_m"])
-
-    reasons = Counter()
-    kept = []
-    for fp in footprints:
-        why = drop_reason(fp, era)
-        if why is None:
-            fp.reason = "keep:" + (keep_reason(fp.tags, era) or "rules")
-            kept.append(fp)
-        else:
-            fp.reason = why
-            reasons[why] += 1
-    kept = apply_density(kept, era)
-    reasons["density"] = sum(1 for fp in footprints if fp.reason == "density")
-    # Landmarks replace generic records before any record is generated: a
-    # footprint whose centroid lies inside a replace_generic landmark is the
-    # landmark's own generic body (a castle way) or a bystander the kit will
-    # rebuild (a house under a manual church plan), so it must not also become
-    # a box or prism.
-    suppressed = 0
-    if landmarks:
-        from shapely import STRtree
-        from shapely.geometry import Polygon
-
-        rings = [Polygon(landmark.ring) for landmark in landmarks
-                 if landmark.spec.replace_generic]
-        if rings:
-            tree = STRtree(rings)
-            pairs = tree.query([fp.polygon.centroid for fp in kept], predicate="within")
-            hit = set(pairs[0].tolist())
-            suppressed = len(hit)
-            kept = [fp for index, fp in enumerate(kept) if index not in hit]
-            if suppressed:
-                reasons["landmark"] = suppressed
-    print(f"Era filter: kept {len(kept)} / {len(footprints)} "
-          f"({len(kept) / max(len(footprints), 1):.0%}); dropped {dict(reasons.most_common())}")
-    if landmarks:
-        print(f"Landmarks: {len(landmarks)} resolved, {suppressed} generic "
-              "footprint(s) suppressed")
-
     cells: dict[tuple[int, int], Cell] = defaultdict(Cell)
     archetypes = Counter()
     fits = Counter()
+    fit_first: dict[str, tuple] = {}
     towers: list[Record] = []          # world-space copies for the L2 blocks
     size = theatre.cell_size
     for fp in kept:
         archetype = classify(fp)
         fp.archetype = archetype
-        polygon = fp.polygon.simplify(0.3, preserve_topology=True)
+        polygon = output_polygon(fp)
         boxes, score = decompose(polygon)
         c = polygon.centroid
-        key = (math.floor(c.x / size), math.floor(c.y / size))
+        key = cell_of_polygon(polygon, size)
         ox, oy = key[0] * size, key[1] * size
         flags = FLAG_DESTRUCTIBLE
         if archetype in ("castle", "chateau", "cathedral", "abbey", "manor", "lighthouse") \
@@ -951,7 +1091,9 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
         fp.eave = eave
         cell = cells[key]
         if score >= OBB_MIN_FILL or archetype in ("church", "chapel", "cathedral"):
-            fits["box" if len(boxes) == 1 else f"{len(boxes)}box"] += 1
+            fit = "box" if len(boxes) == 1 else f"{len(boxes)}box"
+            fits[fit] += 1
+            fit_first.setdefault(fit, fp.order_key)
             for part, box in enumerate(boxes):
                 part_flags = flags | (FLAG_MULTIPART if len(boxes) > 1 else 0)
                 cell.records.append(Record(
@@ -960,6 +1102,7 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
                     ARCHETYPE_ID[archetype], variant, part_flags))
         else:
             fits["extruded"] += 1
+            fit_first.setdefault("extruded", fp.order_key)
             rings, triangles = triangulate(polygon)
             local = [[(x - ox, y - oy) for x, y in ring] for ring in rings]
             flat_roof = "flat" if archetype in ("industrial", "apartment", "castle", "fort") \
@@ -982,30 +1125,30 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
                 tower.length, tower.width, tower_eave, ROOF_ID[tower_roof],
                 75, ARCHETYPE_ID["church_tower"], variant, flags | FLAG_MULTIPART))
             archetypes["church_tower"] += 1
+    return cells, archetypes, fits, fit_first, towers
 
-    out = out_dir
-    cell_dir = out / "cells"
-    cell_dir.mkdir(parents=True, exist_ok=True)
-    for stale in cell_dir.glob("c_*.bin"):
-        stale.unlink()
+
+def write_cells(theatre: Theatre, cells: dict, cell_lines: dict, out: Path,
+                regions: list[RegionBounds],
+                tile: tuple[int, int] | None = None) -> tuple[list[dict], int, int]:
+    """Encode and write this region's owned 2 km cells; return entries/bytes.
+
+    When ``tile`` is given the cell key must belong to that build tile: exactly
+    one point (the output polygon centroid) decides which tile writes a cell.
+    """
+    size = theatre.cell_size
     entries = []
     total_bytes = 0
-    from network import build_network, read_ways
-
-    t_net = time.time()
-    network, network_stats = build_network(
-        theatre, era, read_ways(theatre, osm_file), sample_height)
-    cell_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "cell"}
-    block_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "block"}
-    print(f"Network: {network_stats['kept']} of {network_stats['ways']} ways; "
-          f"kinds {network_stats['kinds']}; bridges {network_stats['bridges']}; "
-          f"dropped {network_stats['dropped']} ({time.time() - t_net:.0f} s)")
-    for key in cell_lines:
-        cells[key]   # defaultdict: cells with only roads still get a file
-    skipped_cells = 0
+    skipped = 0
     for key in sorted(cells):
+        if tile is not None:
+            cell_tile = grid_tile("cell", key[0], key[1], theatre)
+            if cell_tile != tile:
+                raise RuntimeError(
+                    f"tile {tile} tried to write cell {key} owned by tile "
+                    f"{cell_tile}")
         if owner_of(key[0] * size, key[1] * size, regions) != theatre.id:
-            skipped_cells += 1
+            skipped += 1
             continue
         x, y = key
         cell = cells[key]
@@ -1019,38 +1162,43 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
         entries.append({"x": x, "y": y, "file": name, "records": len(cell.records),
                         "meshes": len(cell.meshes), "lines": len(lines_here),
                         "bytes": len(blob)})
+    return entries, skipped, total_bytes
 
-    block_entries, skipped_blocks = build_blocks(
-        theatre, kept, towers, out, block_lines, regions)
-    print(f"Ownership: skipped {skipped_cells} cell(s) and {skipped_blocks} block(s) "
-          f"owned by an earlier region (registry {registry})")
 
-    # landmarks.json is one theatre-wide list; a landmark goes to the region
-    # that owns its centre cell (the same ownership rule as cells). Sorted by
-    # slug so the file is stable across runs.
-    landmark_entries = []
-    skipped_landmarks = 0
+def write_landmarks(theatre: Theatre, landmarks, regions: list[RegionBounds],
+                    out: Path) -> tuple[list[dict], int]:
+    """Write the theatre-wide ``landmarks.json`` (spec 0009 step 13a).
+
+    A landmark goes to the region that owns its centre cell (the same ownership
+    rule as cells), sorted by slug so the file is stable across runs.
+    """
+    size = theatre.cell_size
+    entries = []
+    skipped = 0
     for landmark in landmarks:
         cx, cy = landmark.centre
         cell_key = (math.floor(cx / size), math.floor(cy / size))
         if owner_of(cell_key[0] * size, cell_key[1] * size, regions) != theatre.id:
-            skipped_landmarks += 1
+            skipped += 1
             continue
-        landmark_entries.append(landmark_entry(theatre.id, landmark, cell_key))
-    landmark_entries.sort(key=lambda entry: entry["id"])
-    landmark_path = out / "landmarks.json"
-    if landmark_entries:
-        landmark_path.write_text(
-            json.dumps({"version": LANDMARK_VERSION, "landmarks": landmark_entries},
+        entries.append(landmark_entry(theatre.id, landmark, cell_key))
+    entries.sort(key=lambda entry: entry["id"])
+    path = out / "landmarks.json"
+    if entries:
+        path.write_text(
+            json.dumps({"version": LANDMARK_VERSION, "landmarks": entries},
                        indent=1) + "\n")
-    elif landmark_path.exists():
+    elif path.exists():
         # No landmarks: do not leave a file from an earlier build behind, so a
         # landmark-free region's bundle stays byte-identical to before step 13a.
-        landmark_path.unlink()
-    if landmarks:
-        print(f"Landmarks: {len(landmark_entries)} written, {skipped_landmarks} "
-              f"owned by an earlier region ({landmark_path.name})")
+        path.unlink()
+    return entries, skipped
 
+
+def assemble_manifest(theatre: Theatre, registry: list[str], era: dict,
+                      counts: dict, entries: list[dict],
+                      block_entries: list[dict], out: Path) -> dict:
+    """Build and write ``manifest.json`` + ``LICENSE-DATA.txt`` (fixed order)."""
     lock = theatre.read_lock()
     manifest = {
         "version": FORMAT_VERSION,
@@ -1060,7 +1208,7 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
         "registry": list(registry),
         "crs": theatre.crs,
         "origin": {"easting": theatre.origin_e, "northing": theatre.origin_n},
-        "cellSizeMeters": size,
+        "cellSizeMeters": theatre.cell_size,
         "blockSizeMeters": theatre.block_size,
         "boundsMeters": list(theatre.local_bounds()),
         "era": era.get("region"),
@@ -1070,21 +1218,7 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
         "roofs": list(ROOFS),
         "lineKinds": list(LINE_KINDS),
         "bridges": list(BRIDGES),
-        "counts": {
-            "footprints": len(footprints),
-            "kept": len(kept),
-            "dropped": dict(reasons),
-            "archetypes": dict(sorted(archetypes.items())),
-            "fits": dict(fits),
-            "records": sum(e["records"] for e in entries),
-            "meshes": sum(e["meshes"] for e in entries),
-            "bytes": total_bytes,
-            "blockMeshes": sum(e["meshes"] for e in block_entries),
-            "lines": sum(e["lines"] for e in entries) + sum(e["lines"] for e in block_entries),
-            "network": network_stats,
-            "blockBytes": sum(e["bytes"] for e in block_entries),
-            "landmarks": len(landmark_entries),
-        },
+        "counts": counts,
         "sources": lock,
         "attribution": [
             theatre.config["osm"]["attribution"] + " (" + theatre.config["osm"]["licence"] + ")",
@@ -1097,6 +1231,107 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
     (out / "LICENSE-DATA.txt").write_text(
         "World structures bundle — ODbL 1.0 Derivative Database.\n\n"
         + "\n".join(manifest["attribution"]) + "\n")
+    return manifest
+
+
+def clean_output(out: Path) -> None:
+    """Remove stale cell/block files before a build (keeps one writer per file)."""
+    cell_dir = out / "cells"
+    cell_dir.mkdir(parents=True, exist_ok=True)
+    for stale in cell_dir.glob("c_*.bin"):
+        stale.unlink()
+    block_dir = out / "blocks"
+    block_dir.mkdir(parents=True, exist_ok=True)
+    for stale in block_dir.glob("b_*.bin"):
+        stale.unlink()
+
+
+def _landmark_rings(landmarks) -> list:
+    from shapely.geometry import Polygon
+
+    return [Polygon(landmark.ring) for landmark in landmarks
+            if landmark.spec.replace_generic]
+
+
+def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
+                 out_dir: Path, registry: list[str], regions: list[RegionBounds],
+                 landmark_specs, era: dict, defaults: dict, roof_tags: dict) -> dict:
+    """The reference single pass over the whole region."""
+    t0 = time.time()
+    raw, landuse_raw, places = read_osm(theatre, osm_file)
+    print(f"OSM: {len(raw)} buildings, {len(landuse_raw)} landuse, "
+          f"{len(places)} places ({time.time() - t0:.0f} s)")
+    landmarks = resolve_landmarks(theatre, landmark_specs, osm_file) if landmark_specs else []
+
+    building_rings = projected_rings(theatre, raw, 2, 3)
+    building_items = [(index, item[0], item[1], rings[0], rings[1:])
+                      for index, (item, rings) in enumerate(zip(raw, building_rings))]
+    landuse_rings = projected_rings(theatre, landuse_raw, 1, 2)
+    landuse_items = [(item[0], rings[0], rings[1:])
+                     for item, rings in zip(landuse_raw, landuse_rings)]
+    footprints = build_footprints(theatre, building_items, landuse_items, places,
+                                  ghsl_files, era)
+    print(f"Projected {len(footprints)} footprints ({time.time() - t0:.0f} s)")
+
+    kept, reasons, _reason_first, suppressed = apply_era(
+        footprints, era, _landmark_rings(landmarks))
+    # Landmarks replace generic records before any record is generated: a
+    # footprint whose centroid lies inside a replace_generic landmark is the
+    # landmark's own generic body (a castle way) or a bystander the kit will
+    # rebuild (a house under a manual church plan), so it must not also become
+    # a box or prism.
+    print(f"Era filter: kept {len(kept)} / {len(footprints)} "
+          f"({len(kept) / max(len(footprints), 1):.0%}); dropped {dict(reasons.most_common())}")
+    if landmarks:
+        print(f"Landmarks: {len(landmarks)} resolved, {suppressed} generic "
+              "footprint(s) suppressed")
+
+    cells, archetypes, fits, _fit_first, towers = generate_records(
+        theatre, kept, defaults, roof_tags, sample_height)
+
+    out = out_dir
+    clean_output(out)
+    from network import build_network, read_ways
+
+    t_net = time.time()
+    network, network_stats = build_network(
+        theatre, era, read_ways(theatre, osm_file), sample_height)
+    cell_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "cell"}
+    block_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "block"}
+    print(f"Network: {network_stats['kept']} of {network_stats['ways']} ways; "
+          f"kinds {network_stats['kinds']}; bridges {network_stats['bridges']}; "
+          f"dropped {network_stats['dropped']} ({time.time() - t_net:.0f} s)")
+    for key in cell_lines:
+        cells[key]   # defaultdict: cells with only roads still get a file
+    entries, skipped_cells, total_bytes = write_cells(
+        theatre, cells, cell_lines, out, regions)
+    block_entries, skipped_blocks = build_blocks(
+        theatre, kept, towers, out, block_lines, regions)
+    print(f"Ownership: skipped {skipped_cells} cell(s) and {skipped_blocks} block(s) "
+          f"owned by an earlier region (registry {registry})")
+
+    landmark_entries, skipped_landmarks = write_landmarks(theatre, landmarks, regions, out)
+    if landmarks:
+        print(f"Landmarks: {len(landmark_entries)} written, {skipped_landmarks} "
+              f"owned by an earlier region (landmarks.json)")
+
+    counts = {
+        "footprints": len(footprints),
+        "kept": len(kept),
+        "dropped": dict(reasons),
+        "archetypes": dict(sorted(archetypes.items())),
+        "fits": dict(fits),
+        "records": sum(e["records"] for e in entries),
+        "meshes": sum(e["meshes"] for e in entries),
+        "bytes": total_bytes,
+        "blockMeshes": sum(e["meshes"] for e in block_entries),
+        "lines": sum(e["lines"] for e in entries) + sum(e["lines"] for e in block_entries),
+        "network": network_stats,
+        "blockBytes": sum(e["bytes"] for e in block_entries),
+        "landmarks": len(landmark_entries),
+    }
+    manifest = assemble_manifest(theatre, registry, era, counts, entries,
+                                 block_entries, out)
     print(f"Archetypes: {dict(archetypes.most_common())}")
     print(f"Fits: {dict(fits)}")
     print(f"Wrote {len(entries)} cells, {manifest['counts']['records']} records, "
@@ -1105,11 +1340,400 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
     return manifest
 
 
+def _bucket_inputs(theatre: Theatre, raw, landuse_raw, places, ways,
+                   cache_dir: Path) -> list[tuple[int, int]]:
+    """Pass 1: distribute the read objects into per-tile pickle buckets.
+
+    Buildings and landuse are projected once, in the same order as the single
+    pass, and the local-metres rings are bucketed; ways are already local.
+    An object goes into every tile whose bounds expanded by the 3 km read
+    margin intersect its bounding box (spec 0010 P4a).
+    """
+    tiles = region_tiles(theatre.local_bounds())
+    buckets = {tile: {"buildings": [], "landuse": [], "places": [], "ways": []}
+               for tile in tiles}
+
+    building_rings = projected_rings(theatre, raw, 2, 3)
+    for index, (item, rings) in enumerate(zip(raw, building_rings)):
+        outer, inners = rings[0], rings[1:]
+        bbox = bbox_of_rings([outer, *inners])
+        if bbox is None:
+            continue
+        bucket_item = (index, item[0], item[1], outer, inners)
+        for tile in tiles_for_bbox(bbox, tiles):
+            buckets[tile]["buildings"].append(bucket_item)
+
+    landuse_rings = projected_rings(theatre, landuse_raw, 1, 2)
+    for item, rings in zip(landuse_raw, landuse_rings):
+        outer, inners = rings[0], rings[1:]
+        bbox = bbox_of_rings([outer, *inners])
+        if bbox is None:
+            continue
+        bucket_item = (item[0], outer, inners)
+        for tile in tiles_for_bbox(bbox, tiles):
+            buckets[tile]["landuse"].append(bucket_item)
+
+    if places:
+        lons = np.asarray([place[1] for place in places])
+        lats = np.asarray([place[2] for place in places])
+        px, py = project(theatre, lons, lats)
+        for place, east, north in zip(places, px.tolist(), py.tolist()):
+            for tile in tiles_for_bbox((east, north, east, north), tiles):
+                buckets[tile]["places"].append(place)
+
+    tile_xs = [tile[0] for tile in tiles]
+    tile_ys = [tile[1] for tile in tiles]
+    for index, way in enumerate(ways):
+        bbox = bbox_of_points(way.points)
+        if bbox is None:
+            continue
+        bucket = tiles_for_bbox(bbox, tiles)
+        if not bucket:
+            # A way read only from the outer lon/lat envelope may still carry
+            # network statistics; give it a deterministic home tile.
+            tx, ty = tile_of_point(way.points[0][0], way.points[0][1])
+            tx = min(max(tx, min(tile_xs)), max(tile_xs))
+            ty = min(max(ty, min(tile_ys)), max(tile_ys))
+            bucket = [(tx, ty)]
+        stats_tile = min(bucket)
+        bucket_item = (index, stats_tile, way.id, way.tags, way.points)
+        for tile in bucket:
+            buckets[tile]["ways"].append(bucket_item)
+
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    for stale in cache_dir.glob("*.pkl"):
+        stale.unlink()
+    for stale in cache_dir.glob("*.json"):
+        stale.unlink()
+    for tile in tiles:
+        path = cache_dir / f"{tile[0]}_{tile[1]}.pkl"
+        with path.open("wb") as handle:
+            pickle.dump(buckets[tile], handle, protocol=5)
+    return tiles
+
+
+def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
+               *, ghsl_files, sample_height, era: dict, defaults: dict,
+               roof_tags: dict, out: Path, regions: list[RegionBounds],
+               landmark_rings, cache_dir: Path) -> dict:
+    """Pass 2: build the cells, blocks and count aggregates owned by one tile."""
+    from network import Way, process_way
+
+    footprints = build_footprints(theatre, payload["buildings"],
+                                  payload["landuse"], payload["places"],
+                                  ghsl_files, era)
+    # One ownership point: the footprint's output cell (simplified centroid).
+    # A tile outputs a footprint iff that cell lies in the tile; the tile is
+    # derived from the cell key, never from the unsimplified centroid.
+    size = theatre.cell_size
+    owned = [fp for fp in footprints
+             if grid_tile("cell", *output_cell(fp, size), theatre) == tile]
+    owned_indices = {fp.source_index for fp in owned}
+
+    # Density groups (100 m cells keyed by the original centroid, as in the
+    # single pass) and landmark suppression need margin footprints too. The
+    # bucket already carries a 3 km read margin; 200 m is enough for a 100 m
+    # cell or a landmark ring that crosses the tile edge, and region bounds
+    # were applied by build_footprints. Decisions are computed for these
+    # margin footprints exactly as in the single pass; only owned ones output.
+    bw, bs, be, bn = tile_bounds(tile)
+    margin = TILE_DECISION_MARGIN_M
+    context = [fp for fp in footprints
+               if fp.source_index in owned_indices
+               or (bw - margin <= fp.polygon.centroid.x < be + margin
+                   and bs - margin <= fp.polygon.centroid.y < bn + margin)]
+    kept_all, _reasons, _reason_first, _suppressed = apply_era(
+        context, era, landmark_rings)
+    kept_indices = {fp.source_index for fp in kept_all}
+    kept = [fp for fp in kept_all if fp.source_index in owned_indices]
+
+    reasons = Counter()
+    reason_first: dict[str, int] = {}
+    suppressed = 0
+    for fp in owned:
+        if fp.reason.startswith("keep"):
+            if fp.source_index not in kept_indices:
+                suppressed += 1
+            continue
+        reasons[fp.reason] += 1
+        reason_first.setdefault(fp.reason, fp.source_index)
+    if suppressed:
+        reasons["landmark"] = suppressed
+
+    cells, archetypes, fits, fit_first, towers = generate_records(
+        theatre, kept, defaults, roof_tags, sample_height)
+
+    cell_lines: dict[tuple[int, int], list] = defaultdict(list)
+    block_lines: dict[tuple[int, int], list] = defaultdict(list)
+    net_ways = 0
+    net_kinds: Counter = Counter()
+    net_bridges: Counter = Counter()
+    net_dropped: Counter = Counter()
+    net_first: dict[str, int] = {}
+    for index, stats_tile, way_id, tags, points in payload["ways"]:
+        result = process_way(theatre, era, Way(way_id, tags, points), sample_height)
+        for grid, x, y, line in result.chunks:
+            if grid_tile(grid, x, y, theatre) == tile:
+                target = block_lines if grid == "block" else cell_lines
+                target[(x, y)].append(line)
+        if tuple(stats_tile) == tile:
+            net_ways += 1
+            if result.kind is None:
+                net_dropped[result.reason] += 1
+                net_first.setdefault(result.reason, index)
+            elif result.kept:
+                net_kinds[result.kind] += 1
+                if result.bridge is not None:
+                    net_bridges[result.bridge] += 1
+    for key in cell_lines:
+        cells[key]   # defaultdict: cells with only roads still get a file
+
+    entries, skipped_cells, total_bytes = write_cells(
+        theatre, cells, cell_lines, out, regions, tile=tile)
+    block_entries, skipped_blocks = build_blocks(
+        theatre, kept, towers, out, block_lines, regions, clean=False,
+        summary=False, tile=tile)
+
+    partial = {
+        "tile": [tile[0], tile[1]],
+        "bounds": list(tile_bounds(tile)),
+        "footprints": len(owned),
+        "kept": len(kept),
+        "reasons": dict(reasons),
+        "reason_first": reason_first,
+        "suppressed": suppressed,
+        "archetypes": dict(archetypes),
+        "fits": dict(fits),
+        "fit_first": {key: list(value) for key, value in fit_first.items()},
+        "cells": entries,
+        "blocks": block_entries,
+        "skippedCells": skipped_cells,
+        "skippedBlocks": skipped_blocks,
+        "bytes": total_bytes,
+        "network": {
+            "ways": net_ways,
+            "kinds": dict(net_kinds),
+            "bridges": dict(net_bridges),
+            "dropped": dict(net_dropped),
+            "droppedFirst": net_first,
+        },
+    }
+    with (cache_dir / f"{tile[0]}_{tile[1]}.json").open("w") as handle:
+        json.dump(partial, handle, indent=1)
+    return partial
+
+
+def merge_partials(theatre: Theatre, registry: list[str], era: dict,
+                   partials: list[dict], landmarks, regions: list[RegionBounds],
+                   out: Path, tile_count: int, timings: dict,
+                   bucket_bytes: int) -> dict:
+    """Merge per-tile partials into the single-pass bundle manifest."""
+    merge_start = time.time()
+    footprints = sum(part["footprints"] for part in partials)
+    kept = sum(part["kept"] for part in partials)
+
+    reason_totals: Counter = Counter()
+    reason_first: dict[str, int] = {}
+    for part in partials:
+        reason_totals.update(part["reasons"])
+        for key, value in part["reason_first"].items():
+            if key not in reason_first or value < reason_first[key]:
+                reason_first[key] = value
+    dropped = {key: int(reason_totals[key])
+               for key in sorted(reason_first, key=lambda key: reason_first[key])}
+    dropped["density"] = int(reason_totals.get("density", 0))
+    if reason_totals.get("landmark", 0):
+        dropped["landmark"] = int(reason_totals["landmark"])
+
+    archetypes: Counter = Counter()
+    fit_totals: Counter = Counter()
+    fit_first: dict[str, tuple] = {}
+    for part in partials:
+        archetypes.update(part["archetypes"])
+        fit_totals.update(part["fits"])
+        for key, value in part["fit_first"].items():
+            value = tuple(value)
+            if key not in fit_first or value < fit_first[key]:
+                fit_first[key] = value
+    fits = {key: int(fit_totals[key])
+            for key in sorted(fit_totals, key=lambda key: fit_first[key])}
+
+    net_ways = 0
+    net_kinds: Counter = Counter()
+    net_bridges: Counter = Counter()
+    net_dropped: Counter = Counter()
+    net_first: dict[str, int] = {}
+    for part in partials:
+        network = part["network"]
+        net_ways += network["ways"]
+        net_kinds.update(network["kinds"])
+        net_bridges.update(network["bridges"])
+        net_dropped.update(network["dropped"])
+        for key, value in network["droppedFirst"].items():
+            if key not in net_first or value < net_first[key]:
+                net_first[key] = value
+    network_order = sorted(net_dropped,
+                           key=lambda key: (-net_dropped[key], net_first[key]))
+    network_stats = {
+        "ways": net_ways,
+        "kept": sum(net_kinds.values()),
+        "kinds": dict(sorted(net_kinds.items())),
+        "bridges": dict(sorted(net_bridges.items())),
+        "dropped": {key: int(net_dropped[key]) for key in network_order[:12]},
+    }
+
+    entries = sorted((entry for part in partials for entry in part["cells"]),
+                     key=lambda entry: (entry["x"], entry["y"]))
+    block_entries = sorted((entry for part in partials for entry in part["blocks"]),
+                           key=lambda entry: (entry["x"], entry["y"]))
+    skipped_cells = sum(part["skippedCells"] for part in partials)
+    skipped_blocks = sum(part["skippedBlocks"] for part in partials)
+
+    landmark_entries, skipped_landmarks = write_landmarks(theatre, landmarks, regions, out)
+    if landmarks:
+        print(f"Landmarks: {len(landmark_entries)} written, {skipped_landmarks} "
+              f"owned by an earlier region (landmarks.json)")
+
+    counts = {
+        "footprints": footprints,
+        "kept": kept,
+        "dropped": dropped,
+        "archetypes": dict(sorted(archetypes.items())),
+        "fits": fits,
+        "records": sum(e["records"] for e in entries),
+        "meshes": sum(e["meshes"] for e in entries),
+        "bytes": sum(e["bytes"] for e in entries),
+        "blockMeshes": sum(e["meshes"] for e in block_entries),
+        "lines": sum(e["lines"] for e in entries) + sum(e["lines"] for e in block_entries),
+        "network": network_stats,
+        "blockBytes": sum(e["bytes"] for e in block_entries),
+        "landmarks": len(landmark_entries),
+    }
+    manifest = assemble_manifest(theatre, registry, era, counts, entries,
+                                 block_entries, out)
+    timings["merge"] = time.time() - merge_start
+    timings["total"] = (timings["read"] + timings["bucket"]
+                        + timings["tiles"] + timings["merge"])
+    print(f"Ownership: skipped {skipped_cells} cell(s) and {skipped_blocks} block(s) "
+          f"owned by an earlier region (registry {registry})")
+    print(f"Tiled: {tile_count} tile(s), bucket {bucket_bytes / 1_048_576:.1f} MiB; "
+          f"read {timings['read']:.0f} s, bucket {timings['bucket']:.0f} s, "
+          f"tiles {timings['tiles']:.0f} s, merge {timings['merge']:.0f} s")
+    print(f"Archetypes: {dict(archetypes.most_common())}")
+    print(f"Fits: {fits}")
+    print(f"Wrote {len(entries)} cells, {manifest['counts']['records']} records, "
+          f"{manifest['counts']['meshes']} meshes, "
+          f"{counts['bytes'] / 1_048_576:.1f} MiB → {out} "
+          f"({timings['total']:.0f} s)")
+    return manifest
+
+
+def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
+                out_dir: Path, registry: list[str], regions: list[RegionBounds],
+                landmark_specs, era: dict, defaults: dict, roof_tags: dict,
+                cache_dir: Path | None) -> dict:
+    """Bucket once, build each 64 km tile, merge the partials (spec 0010 P4a)."""
+    from network import read_ways
+
+    t0 = time.time()
+    raw, landuse_raw, places = read_osm(theatre, osm_file)
+    print(f"OSM: {len(raw)} buildings, {len(landuse_raw)} landuse, "
+          f"{len(places)} places ({time.time() - t0:.0f} s)")
+    landmarks = resolve_landmarks(theatre, landmark_specs, osm_file) if landmark_specs else []
+    landmark_rings = _landmark_rings(landmarks)
+    ways = read_ways(theatre, osm_file)
+    t_read = time.time()
+
+    cache = cache_dir if cache_dir is not None else (TILE_CACHE_ROOT / theatre.id)
+    tiles = _bucket_inputs(theatre, raw, landuse_raw, places, ways, cache)
+    t_bucket = time.time()
+    bucket_bytes = sum(path.stat().st_size for path in cache.glob("*.pkl"))
+    print(f"Tiles: {len(tiles)} build tile(s) {sorted(tiles)}; "
+          f"ways {len(ways)}; bucket {bucket_bytes / 1_048_576:.1f} MiB "
+          f"({t_bucket - t_read:.0f} s)")
+
+    out = out_dir
+    clean_output(out)
+    partials = []
+    for tile in sorted(tiles):
+        with (cache / f"{tile[0]}_{tile[1]}.pkl").open("rb") as handle:
+            payload = pickle.load(handle)
+        partials.append(build_tile(
+            theatre, tile, payload, ghsl_files=ghsl_files,
+            sample_height=sample_height, era=era, defaults=defaults,
+            roof_tags=roof_tags, out=out, regions=regions,
+            landmark_rings=landmark_rings, cache_dir=cache))
+    t_tiles = time.time()
+
+    timings = {
+        "read": t_read - t0,
+        "bucket": t_bucket - t_read,
+        "tiles": t_tiles - t_bucket,
+        "merge": 0.0,
+        "total": 0.0,
+    }
+    return merge_partials(theatre, registry, era, partials, landmarks,
+                          regions, out, len(tiles), timings, bucket_bytes)
+
+
+def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
+          ghsl_files: list[Path] | None = None, sample_height=None,
+          out_dir: Path | None = None, registry: list[str] | None = None,
+          landmarks_file: Path | None = None, tiled: bool = False,
+          tile_cache_dir: Path | None = None) -> dict:
+    """Build one theatre bundle.
+
+    ``osm_file`` is one PBF path or an ordered list of them (several Geofabrik
+    extracts, first occurrence wins). The other keyword arguments exist so
+    ``test_structures_fixture.py`` can run this real pipeline offline on a tiny
+    hand-made OSM file; they default to today's pinned inputs and outputs (lock
+    file, GHSL tiles, theatre heightmap, bundle directory,
+    ``theatres/structures-regions.toml``). ``ghsl_files=[]`` yields zeros for
+    every footprint (``ghsl_fraction`` starts from zeros). ``registry`` is the
+    ownership order; the builder writes only cells and blocks this theatre owns.
+    ``landmarks_file`` defaults to ``theatres/<id>/landmarks.toml``; a missing
+    file means the region has no landmarks (spec 0009 step 13a).
+
+    ``tiled=True`` runs the 64 km build-tile path (spec 0010 P4a): one bucketing
+    pass over the inputs, then each tile builds its owned cells/blocks and a
+    JSON partial, then the partials merge into the same manifest. ``tile_cache_dir``
+    overrides ``~/.cache/iron-skies/tiles/<id>`` (tests use a temporary path).
+    """
+    from fetch_structure_sources import ghsl_paths, osm_paths
+
+    if registry is None:
+        registry = load_registry()
+    regions = region_entries(theatre, registry)
+    if osm_file is None:
+        osm_file = osm_paths(theatre)
+    if ghsl_files is None:
+        ghsl_files = ghsl_paths(theatre)
+    if sample_height is None:
+        sample_height = height_sampler(theatre)
+    if out_dir is None:
+        out_dir = theatre.output_dir()
+    if landmarks_file is None:
+        landmarks_file = default_landmarks_path(theatre.id)
+
+    landmark_specs = load_landmarks(landmarks_file)
+    era = load_era(theatre.config.get("era", "normandy"))
+    defaults, roof_tags = archetype_defaults(era)
+    if tiled:
+        return build_tiled(theatre, osm_file, ghsl_files, sample_height,
+                           out_dir, registry, regions, landmark_specs, era,
+                           defaults, roof_tags, tile_cache_dir)
+    return build_single(theatre, osm_file, ghsl_files, sample_height,
+                        out_dir, registry, regions, landmark_specs, era,
+                        defaults, roof_tags)
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--theatre", required=True)
+    parser.add_argument("--tiled", action="store_true",
+                        help="build 64 km tiles in process, then merge (spec 0010 P4a)")
     args = parser.parse_args(argv)
-    build(load_theatre(args.theatre), args)
+    build(load_theatre(args.theatre), args, tiled=args.tiled)
     return 0
 
 
