@@ -42,9 +42,8 @@
     "tyre"
   ],
   "images": [
-    "spitfire_camo_ao",
+    "spitfire_camo_ao-spitfire_camo_orm",
     "spitfire_camo_normal",
-    "spitfire_camo_orm",
     "spitfire_paint_albedo"
   ],
   "nodes": [
