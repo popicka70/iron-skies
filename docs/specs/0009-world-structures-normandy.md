@@ -139,10 +139,14 @@ Phase C — runtime
     code-assembled `LandmarkKit` recipes per kind (no Blender GLBs), `landmarks.json` in
     the bundle, generic records inside a landmark footprint suppressed, near/far LOD of
     the same recipe drawn to 40 km (octahedral impostors deferred). Sub-steps:
-    13a schema + builder output + tests [x]; 13b `LandmarkKit`
-    castle/chateau/church/abbey;
-    13c lighthouse/works/bascule (Pegasus); 13d Normandy `landmarks.toml` (OSM ids
-    verified in the PBF) + review snapshots.
+    13a schema + builder output + tests [x]; 13b [x] `LandmarkKit`
+    castle/chateau/church/abbey/cathedral + the first two Normandy landmarks
+    (Château de Caen `way/205610830`, Abbaye aux Hommes `way/155629129`), drawn
+    near 0–3 km and coarse 2.5–40 km; Normandy bundle digest
+    `079b488c88091ef0a0f3f262768ef896f18a5162314e60f92c8a7e34731723c5`
+    (2026-11-28, 434 cells, 2 landmarks);
+    13c lighthouse/works/bascule (Pegasus); 13d the remaining Normandy
+    `landmarks.toml` entries + review snapshots.
 14. [ ] Dam archetype on a synthetic test valley (no real dam in the square); first real
     dam in the next region.
 

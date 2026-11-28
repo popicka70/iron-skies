@@ -1,0 +1,39 @@
+# Named landmarks for normandy-1944 (spec 0009 step 13, docs/architecture/structures.md
+# "Landmarks"). The game assembles each one from its kind recipe in LandmarkKit.cs;
+# the ring in structures/landmarks.json comes from the pinned PBF (ODbL 1.0).
+#
+# Both ids below were found by name with pyosmium over the region's read bounds
+# (the same bounds build_structures.py uses) in the pinned extract
+# ~/.cache/iron-skies/osm/basse-normandie-261127.osm.pbf, not on the website.
+
+[[landmark]]
+id = "caen-castle"
+name = "Château de Caen"
+kind = "castle"
+source = "osm"
+# `historic=castle` (castle_type=fortress, heritage 2, wikidata Q2968752,
+# wikipedia fr:Château de Caen) in the PBF; the way is the castle enceinte,
+# 5.0 ha with a 1,014 m perimeter. It also carries addr:housename "Château de Caen".
+osm = "way/205610830"
+# Wikipedia fr:Château de Caen / Musée de Normandie: the restored curtain walls
+# read at 10–12 m; the 13th-century donjon was ~25–27 m on a 27 m square.
+height_m = 11.0
+style = "medieval"
+replace_generic = true
+
+[[landmark]]
+id = "abbaye-aux-hommes"
+name = "Abbaye aux Hommes / Église Saint-Étienne de Caen"
+kind = "abbey"
+source = "osm"
+# `building=church` + `amenity=place_of_worship`, name "Église Saint-Étienne",
+# wikipedia fr:Église Saint-Étienne de Caen, wikidata Q376932. This is the abbey
+# church itself (a separate footprint from the monastery complex way/155629494).
+osm = "way/155629129"
+# Wikipedia fr:Église Saint-Étienne de Caen and Structurae "Abbaye aux Hommes":
+# nave vault 20.8 m, base block 24.5 m, west towers 80 m (south) and 82 m (north)
+# with their 13th-century spires. height_m is the nave eave; the twin-tower
+# recipe scales the towers to ~3.3 × height_m (≈ 79 m).
+height_m = 24.0
+style = "romanesque"
+replace_generic = true

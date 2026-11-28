@@ -189,7 +189,7 @@ replace_generic = true             # suppress generic records inside the footpri
 
 | kind | Assembly from footprint + params |
 | --- | --- |
-| `castle` | curtain wall along the outline (thickness 2.5 m, crenellated top band), round towers at outline vertices with turn > 35°, a square keep at the footprint's largest inscribed rectangle |
+| `castle` | curtain wall along the outline (thickness 2.5 m, crenellated top band), round towers at outline vertices with turn > 35°, a square keep at the footprint centroid (1.8 × wall height, ≈18 % of the shorter OBB side) |
 | `chateau` | corps de logis on the main OBB (mansard or steep hip), corner pavilions with pyramid roofs, optional wings from the OBB decomposition |
 | `abbey`, `cathedral` | nave on the long axis, transept at 2/3 length if width allows, west-front twin towers (spires for `gothic`, pyramids for `romanesque`), apse half-octagon at the east end |
 | `church` | nave + single west tower with spire (better than the generic record for named churches) |

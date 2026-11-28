@@ -241,7 +241,7 @@ def check(manifest_path: Path, max_issues: int = 50) -> list[str]:
     if counts.get("records") != records_total or counts.get("meshes") != meshes_total:
         issue(f"manifest: totals {counts.get('records')}/{counts.get('meshes')} "
               f"!= cells {records_total}/{meshes_total}")
-    issues.extend(landmark_issues(manifest_path, size,
+    issues.extend(landmark_issues(manifest_path, float(manifest["cellSizeMeters"]),
                                   max(0, max_issues - len(issues))))
     return issues
 
@@ -285,7 +285,8 @@ def main(argv: list[str]) -> int:
     counts = manifest.get("counts", {})
     print(f"{args.manifest}: {len(manifest.get('cells', []))} cells, "
           f"{counts.get('records')} records, {counts.get('meshes')} meshes, "
-          f"{counts.get('bytes', 0) / 1_048_576:.1f} MiB")
+          f"{counts.get('bytes', 0) / 1_048_576:.1f} MiB, "
+          f"{counts.get('landmarks', 0)} landmarks")
     for text in issues:
         print(f"  ISSUE {text}")
     print(f"{len(issues)} issue(s)")
