@@ -36,6 +36,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from height_source import HeightSource  # noqa: E402
 from landmarks import (  # noqa: E402
     LANDMARK_VERSION, default_landmarks_path, landmark_entry, load_landmarks,
     resolve_landmarks,
@@ -738,28 +739,14 @@ def ghsl_fraction(theatre: Theatre, paths: list[Path], xs, ys) -> np.ndarray:
 
 
 def height_sampler(theatre: Theatre):
-    meta_path = TERRAIN_ROOT / theatre.id / "meta.json"
-    if not meta_path.exists():
-        print(f"warning: {meta_path} missing; using a constant 0 m height sampler "
-              "(spec 0010 P5 replaces this with a continental sampler)")
-        return lambda x, y: 0.0
-    meta = json.loads(meta_path.read_text())
-    raw = np.fromfile(TERRAIN_ROOT / theatre.id / meta["heightmapFile"], dtype="<i2")
-    width, height = meta["width"], meta["height"]
-    grid = raw.reshape(height, width).astype(np.float32)   # rows south → north
-    spacing, half = meta["spacingMeters"], meta["halfExtentMeters"]
+    """Best available offline ground estimate anywhere in the theatre.
 
-    def sample(x: float, y: float) -> float:
-        fx = min(max((x + half) / spacing, 0.0), width - 1.0)
-        fy = min(max((y + half) / spacing, 0.0), height - 1.0)
-        x0, y0 = int(fx), int(fy)
-        x1, y1 = min(x0 + 1, width - 1), min(y0 + 1, height - 1)
-        tx, ty = fx - x0, fy - y0
-        bottom = grid[y0, x0] + (grid[y0, x1] - grid[y0, x0]) * tx
-        top = grid[y1, x0] + (grid[y1, x1] - grid[y1, x0]) * tx
-        return float(bottom + (top - bottom) * ty)
-
-    return sample
+    Region heightmap → 30 m tiles → 90 m tiles → 250/500 m → 2 km base
+    (spec 0010 P5); prints the sources that are installed once per build.
+    """
+    sampler = HeightSource(theatre.id)
+    print(f"Height sources: {sampler.describe()}")
+    return sampler
 
 
 # --------------------------------------------------------------------------
