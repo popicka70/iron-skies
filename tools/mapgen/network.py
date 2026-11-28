@@ -154,37 +154,47 @@ def split_line(points, max_length: float = MAX_CHUNK_M) -> list[list]:
     return chunks
 
 
-def read_ways(theatre: Theatre, pbfs: Path | list[Path]) -> list[Way]:
+def read_ways(theatre: Theatre, pbfs: Path | list[Path],
+              cache_dir: Path | None = None) -> list[Way]:
     """Read highway/railway ways from one extract or an ordered list of them.
 
     A way present in several overlapping extracts is kept once, from the first
-    extract in the list; per-file iteration order is otherwise unchanged.
+    extract in the list; per-file iteration order is otherwise unchanged. Large
+    inputs use the disk-backed node index (spec 0010 P4c); the tiled build uses
+    the streaming pass instead of this list-returning reader.
     """
     import osmium
 
-    from build_structures import project
+    from build_structures import CACHE, location_storage, project
 
     west, south, east, north = theatre.wgs84_bounds()
     raw = []
     seen = set()
-    for pbf in pbf_paths(pbfs):
-        processor = (osmium.FileProcessor(str(pbf))
-                     .with_locations()
-                     .with_filter(osmium.filter.EntityFilter(osmium.osm.WAY))
-                     .with_filter(osmium.filter.KeyFilter("highway", "railway")))
-        for way in processor:
-            if way.id in seen:
-                continue
-            try:
-                coords = [(n.lon, n.lat) for n in way.nodes]
-            except osmium.InvalidLocationError:
-                continue
-            if len(coords) < 2:
-                continue
-            if not any(west <= lon <= east and south <= lat <= north for lon, lat in coords):
-                continue
-            seen.add(way.id)
-            raw.append((way.id, dict(way.tags), coords))
+    storage, index_path = location_storage(
+        cache_dir if cache_dir is not None else CACHE, pbfs)
+    try:
+        for pbf in pbf_paths(pbfs):
+            processor = (osmium.FileProcessor(str(pbf))
+                         .with_locations(storage=storage)
+                         .with_filter(osmium.filter.EntityFilter(osmium.osm.WAY))
+                         .with_filter(osmium.filter.KeyFilter("highway", "railway")))
+            for way in processor:
+                if way.id in seen:
+                    continue
+                try:
+                    coords = [(n.lon, n.lat) for n in way.nodes]
+                except osmium.InvalidLocationError:
+                    continue
+                if len(coords) < 2:
+                    continue
+                if not any(west <= lon <= east and south <= lat <= north
+                           for lon, lat in coords):
+                    continue
+                seen.add(way.id)
+                raw.append((way.id, dict(way.tags), coords))
+    finally:
+        if index_path is not None:
+            index_path.unlink(missing_ok=True)
     lons = np.asarray([c[0] for _, _, coords in raw for c in coords])
     lats = np.asarray([c[1] for _, _, coords in raw for c in coords])
     xs, ys = project(theatre, lons, lats)

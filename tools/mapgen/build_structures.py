@@ -29,14 +29,16 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import math
 import multiprocessing
-import pickle
+import os
 import re
 import sys
 import time
 import traceback
+import zipfile
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
@@ -70,6 +72,17 @@ SETTLEMENT_RANK = {"city": 4, "town": 3, "village": 2, "hamlet": 1, "rural": 0}
 TILE_SIZE_M = 64000.0
 TILE_CACHE_ROOT = CACHE / "tiles"
 TILE_DECISION_MARGIN_M = 200.0  # margin of margin footprints that can change a decision
+
+# Streaming pass 1 (spec 0010 P4c). Objects are projected and bucketed in
+# chunks so peak memory does not grow with the size of the PBF; the node
+# location index moves to disk for large inputs, and buckets hold columnar
+# numpy arrays (float64 coordinates, a tag string table) compressed chunk-wise.
+BUCKET_FORMAT_VERSION = 1
+BUCKET_CHUNK_ITEMS = 50_000        # objects per projection/bucket chunk
+BUCKET_CHUNK_POINTS = 400_000      # ring vertices per chunk (whichever comes first)
+LOCATION_INDEX_THRESHOLD_BYTES = 1 << 30   # 1 GiB: in-memory below, file above
+DEFAULT_MAX_RSS_GIB = 12.0
+TILE_PEAK_ESTIMATE_MB = 2048.0     # first-run guess when no tile has been measured
 
 
 def tile_of_point(x: float, y: float) -> tuple[int, int]:
@@ -224,9 +237,41 @@ def peak_rss_mb() -> float:
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
 
 
+def current_rss_bytes() -> int:
+    """Current resident set of this process in bytes, or the peak on non-Linux.
+
+    ``ru_maxrss`` is the high-water mark, so the streaming pass uses this
+    current value to decide when to shorten a chunk; the build log keeps the
+    per-phase peak (``peak_rss_mb``).
+    """
+    try:
+        with open("/proc/self/statm", "r", encoding="ascii") as handle:
+            pages = int(handle.read().split()[1])
+        return pages * os.sysconf("SC_PAGE_SIZE")
+    except (OSError, ValueError, IndexError):
+        return int(peak_rss_mb() * 1_048_576)
+
+
+def location_storage(cache_dir: Path, pbfs) -> tuple[str, Path | None]:
+    """pyosmium location storage for these PBFs (spec 0010 P4c).
+
+    Small inputs keep the in-memory ``flex_mem`` index (fast); a total PBF
+    size at or above ``LOCATION_INDEX_THRESHOLD_BYTES`` uses a disk-backed
+    ``sparse_file_array`` so the node locations of a country-sized extract do
+    not have to fit in RAM. The caller deletes the file afterwards.
+    """
+    total = sum(Path(pbf).stat().st_size for pbf in pbf_paths(pbfs))
+    if total < LOCATION_INDEX_THRESHOLD_BYTES:
+        return "flex_mem", None
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    index_path = cache_dir / "locations.sparse"
+    index_path.unlink(missing_ok=True)
+    return f"sparse_file_array,{index_path}", index_path
+
+
 def append_build_log(cache_dir: Path, tile: str, status: str, seconds: float,
                      *, footprints=None, records=None, lines=None,
-                     byte_count=None, peak=None) -> None:
+                     byte_count=None, peak=None, extra: dict | None = None) -> None:
     """Append one JSON line to ``<cache>/build-log.jsonl`` (spec 0010 P4b)."""
     entry = {
         "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -239,8 +284,33 @@ def append_build_log(cache_dir: Path, tile: str, status: str, seconds: float,
         "bytes": byte_count,
         "peak_rss_mb": round(peak_rss_mb() if peak is None else peak, 1),
     }
+    if extra:
+        entry.update(extra)
     with (cache_dir / "build-log.jsonl").open("a") as handle:
         handle.write(json.dumps(entry) + "\n")
+
+
+def measured_tile_peak_mb(cache_dir: Path) -> float:
+    """Largest tile-build peak RSS recorded in this cache's build log, or 0.
+
+    Spec 0010 P4c uses the measured per-tile peak to cap workers; a fresh
+    cache has no measurement and the caller falls back to an estimate.
+    """
+    path = cache_dir / "build-log.jsonl"
+    if not path.exists():
+        return 0.0
+    peak = 0.0
+    try:
+        for line in path.read_text().splitlines():
+            entry = json.loads(line)
+            if entry.get("status") != "built":
+                continue
+            if entry.get("tile") in ("bucket", "merge"):
+                continue
+            peak = max(peak, float(entry.get("peak_rss_mb") or 0.0))
+    except (OSError, ValueError):
+        return 0.0
+    return peak
 
 
 def partial_stats(partial: dict) -> dict:
@@ -659,7 +729,8 @@ def project(theatre: Theatre, lons: np.ndarray, lats: np.ndarray) -> tuple[np.nd
     return (np.asarray(xs) - theatre.origin_e, np.asarray(ys) - theatre.origin_n)
 
 
-def read_osm(theatre: Theatre, pbfs: Path | list[Path]):
+def read_osm(theatre: Theatre, pbfs: Path | list[Path],
+             cache_dir: Path | None = None):
     """Collect buildings, places and relevant landuse polygons inside the bounds.
 
     ``pbfs`` is one extract or an ordered list (priority order). Objects present
@@ -667,6 +738,9 @@ def read_osm(theatre: Theatre, pbfs: Path | list[Path]):
     extract that contains them: buildings by footprint id (area id × 8 + outer
     ring), landuse by area id, places by node id. Otherwise each file is read in
     its own iteration order, so a single extract reproduces the old output.
+
+    Large inputs use the disk-backed node index (spec 0010 P4c); the tiled
+    build uses the streaming pass instead of this list-returning reader.
     """
     import osmium
 
@@ -679,49 +753,56 @@ def read_osm(theatre: Theatre, pbfs: Path | list[Path]):
     landuse = []        # (kind, outer, inners)
     places = []         # (kind, lon, lat, name)
     seen_buildings, seen_landuse, seen_places = set(), set(), set()
-    for pbf in pbf_paths(pbfs):
-        processor = (osmium.FileProcessor(str(pbf))
-                     .with_locations()
-                     .with_areas(osmium.filter.KeyFilter("building", "landuse"))
-                     .with_filter(osmium.filter.KeyFilter(
-                         "building", "landuse", "place")))
-        for obj in processor:
-            if obj.is_node():
-                if obj.id in seen_places:
-                    continue
-                kind = obj.tags.get("place")
-                if kind in ("city", "town", "village", "hamlet") and inside(
-                        obj.location.lon, obj.location.lat):
-                    seen_places.add(obj.id)
-                    places.append((kind, obj.location.lon, obj.location.lat,
-                                   obj.tags.get("name", "")))
-                continue
-            if not obj.is_area():
-                continue
-            tags = dict(obj.tags)
-            is_building = "building" in tags and tags["building"] != "no"
-            kind = tags.get("landuse")
-            if not is_building and kind not in ("retail", "commercial", "farmyard"):
-                continue
-            if not is_building:
-                if obj.id in seen_landuse:
-                    continue
-                seen_landuse.add(obj.id)
-            for ring_index, outer in enumerate(obj.outer_rings()):
-                first = outer[0]
-                if not inside(first.lon, first.lat) or ring_index >= MAX_OUTER_RINGS:
-                    break
-                ring = [(n.lon, n.lat) for n in outer]
-                inners = [[(n.lon, n.lat) for n in inner] for inner in obj.inner_rings(outer)]
-                if is_building:
-                    # Footprint id = area id × 8 + outer ring: unique per polygon.
-                    footprint_id = (obj.id << 3) | ring_index
-                    if footprint_id in seen_buildings:
+    storage, index_path = location_storage(
+        cache_dir if cache_dir is not None else CACHE, pbfs)
+    try:
+        for pbf in pbf_paths(pbfs):
+            processor = (osmium.FileProcessor(str(pbf))
+                         .with_locations(storage=storage)
+                         .with_areas(osmium.filter.KeyFilter("building", "landuse"))
+                         .with_filter(osmium.filter.KeyFilter(
+                             "building", "landuse", "place")))
+            for obj in processor:
+                if obj.is_node():
+                    if obj.id in seen_places:
                         continue
-                    seen_buildings.add(footprint_id)
-                    buildings.append((footprint_id, tags, ring, inners))
-                else:
-                    landuse.append((kind, ring, inners))
+                    kind = obj.tags.get("place")
+                    if kind in ("city", "town", "village", "hamlet") and inside(
+                            obj.location.lon, obj.location.lat):
+                        seen_places.add(obj.id)
+                        places.append((kind, obj.location.lon, obj.location.lat,
+                                       obj.tags.get("name", "")))
+                    continue
+                if not obj.is_area():
+                    continue
+                tags = dict(obj.tags)
+                is_building = "building" in tags and tags["building"] != "no"
+                kind = tags.get("landuse")
+                if not is_building and kind not in ("retail", "commercial", "farmyard"):
+                    continue
+                if not is_building:
+                    if obj.id in seen_landuse:
+                        continue
+                    seen_landuse.add(obj.id)
+                for ring_index, outer in enumerate(obj.outer_rings()):
+                    first = outer[0]
+                    if not inside(first.lon, first.lat) or ring_index >= MAX_OUTER_RINGS:
+                        break
+                    ring = [(n.lon, n.lat) for n in outer]
+                    inners = [[(n.lon, n.lat) for n in inner]
+                              for inner in obj.inner_rings(outer)]
+                    if is_building:
+                        # Footprint id = area id × 8 + outer ring: unique per polygon.
+                        footprint_id = (obj.id << 3) | ring_index
+                        if footprint_id in seen_buildings:
+                            continue
+                        seen_buildings.add(footprint_id)
+                        buildings.append((footprint_id, tags, ring, inners))
+                    else:
+                        landuse.append((kind, ring, inners))
+    finally:
+        if index_path is not None:
+            index_path.unlink(missing_ok=True)
     return buildings, landuse, places
 
 
@@ -1455,74 +1536,402 @@ def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
     return manifest
 
 
-def _bucket_inputs(theatre: Theatre, raw, landuse_raw, places, ways,
-                   cache_dir: Path) -> list[tuple[int, int]]:
-    """Pass 1: distribute the read objects into per-tile pickle buckets.
+def _string_table(values: list[str]) -> tuple[np.ndarray, np.ndarray]:
+    """Index array + unique string table for a chunk's tag/kind strings."""
+    unique: dict[str, int] = {}
+    table: list[str] = []
+    indices = np.empty(len(values), dtype=np.int64)
+    for position, value in enumerate(values):
+        index = unique.get(value)
+        if index is None:
+            index = len(table)
+            unique[value] = index
+            table.append(value)
+        indices[position] = index
+    if table:
+        return indices, np.asarray(table, dtype=str)
+    return indices, np.zeros(0, dtype="<U1")
 
-    Buildings and landuse are projected once, in the same order as the single
-    pass, and the local-metres rings are bucketed; ways are already local.
-    An object goes into every tile whose bounds expanded by the 3 km read
-    margin intersect its bounding box (spec 0010 P4a).
+
+def _ring_arrays(items, outer_of, inners_of) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Columnar rings: object→ring offsets, ring→vertex offsets, float64 xy.
+
+    Coordinates stay float64 so a bucket round-trip is bit-identical to the
+    single pass (spec 0010 P4c).
     """
-    tiles = region_tiles(theatre.local_bounds())
-    buckets = {tile: {"buildings": [], "landuse": [], "places": [], "ways": []}
-               for tile in tiles}
+    object_offsets = [0]
+    ring_offsets = [0]
+    coordinates: list[tuple[float, float]] = []
+    for item in items:
+        rings = [outer_of(item), *inners_of(item)]
+        for ring in rings:
+            coordinates.extend((float(x), float(y)) for x, y in ring)
+            ring_offsets.append(len(coordinates))
+        object_offsets.append(len(ring_offsets) - 1)
+    return (np.asarray(object_offsets, dtype=np.int64),
+            np.asarray(ring_offsets, dtype=np.int64),
+            np.asarray(coordinates, dtype=np.float64).reshape(-1, 2))
 
-    building_rings = projected_rings(theatre, raw, 2, 3)
-    for index, (item, rings) in enumerate(zip(raw, building_rings)):
-        outer, inners = rings[0], rings[1:]
-        bbox = bbox_of_rings([outer, *inners])
-        if bbox is None:
-            continue
-        bucket_item = (index, item[0], item[1], outer, inners)
-        for tile in tiles_for_bbox(bbox, tiles):
-            buckets[tile]["buildings"].append(bucket_item)
 
-    landuse_rings = projected_rings(theatre, landuse_raw, 1, 2)
-    for item, rings in zip(landuse_raw, landuse_rings):
-        outer, inners = rings[0], rings[1:]
-        bbox = bbox_of_rings([outer, *inners])
-        if bbox is None:
-            continue
-        bucket_item = (item[0], outer, inners)
-        for tile in tiles_for_bbox(bbox, tiles):
-            buckets[tile]["landuse"].append(bucket_item)
+def _rings_from_arrays(object_offsets, ring_offsets, xy) -> list[list[list]]:
+    """Inverse of ``_ring_arrays``: one ``[outer, inner...]`` list per object."""
+    flat = xy.tolist()
+    rings: list[list[list]] = []
+    for object_index in range(len(object_offsets) - 1):
+        start = int(object_offsets[object_index])
+        stop = int(object_offsets[object_index + 1])
+        rings.append([[tuple(point) for point in flat[int(ring_offsets[r]):
+                                                      int(ring_offsets[r + 1])]]
+                      for r in range(start, stop)])
+    return rings
 
-    if places:
-        lons = np.asarray([place[1] for place in places])
-        lats = np.asarray([place[2] for place in places])
-        px, py = project(theatre, lons, lats)
-        for place, east, north in zip(places, px.tolist(), py.tolist()):
-            for tile in tiles_for_bbox((east, north, east, north), tiles):
-                buckets[tile]["places"].append(place)
+
+def _tag_key(tags: dict) -> str:
+    """Deterministic tag serialisation (order inside a dict never matters)."""
+    return json.dumps(tags, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def encode_bucket_chunk(part: dict) -> bytes:
+    """One chunk of a tile's objects as a compressed-by-the-container npz."""
+    buildings = part["buildings"]
+    landuse = part["landuse"]
+    places = part["places"]
+    ways = part["ways"]
+
+    b_src = np.asarray([item[0] for item in buildings], dtype=np.int64)
+    b_id = np.asarray([item[1] for item in buildings], dtype=np.int64)
+    b_tag, b_tags = _string_table([_tag_key(item[2]) for item in buildings])
+    b_obj, b_ring, b_xy = _ring_arrays(buildings, lambda item: item[3],
+                                       lambda item: item[4])
+
+    l_kind, l_kinds = _string_table([item[0] for item in landuse])
+    l_obj, l_ring, l_xy = _ring_arrays(landuse, lambda item: item[1],
+                                       lambda item: item[2])
+
+    p_kind, p_kinds = _string_table([item[0] for item in places])
+    p_lon = np.asarray([item[1] for item in places], dtype=np.float64)
+    p_lat = np.asarray([item[2] for item in places], dtype=np.float64)
+    p_name, p_names = _string_table([item[3] for item in places])
+
+    w_src = np.asarray([item[0] for item in ways], dtype=np.int64)
+    w_tile = np.asarray([item[1] for item in ways], dtype=np.int32).reshape(-1, 2)
+    w_id = np.asarray([item[2] for item in ways], dtype=np.int64)
+    w_tag, w_tags = _string_table([_tag_key(item[3]) for item in ways])
+    w_obj, w_ring, w_xy = _ring_arrays(ways, lambda item: item[4],
+                                       lambda item: ())
+
+    buffer = io.BytesIO()
+    np.savez(buffer,
+             b_src=b_src, b_id=b_id, b_tag=b_tag, b_tags=b_tags,
+             b_obj=b_obj, b_ring=b_ring, b_xy=b_xy,
+             l_kind=l_kind, l_kinds=l_kinds, l_obj=l_obj, l_ring=l_ring, l_xy=l_xy,
+             p_kind=p_kind, p_kinds=p_kinds, p_lon=p_lon, p_lat=p_lat,
+             p_name=p_name, p_names=p_names,
+             w_src=w_src, w_tile=w_tile, w_id=w_id, w_tag=w_tag, w_tags=w_tags,
+             w_obj=w_obj, w_ring=w_ring, w_xy=w_xy)
+    return buffer.getvalue()
+
+
+def decode_bucket_chunk(data: bytes) -> dict:
+    """Inverse of ``encode_bucket_chunk``; reproduces the payload lists."""
+    with np.load(io.BytesIO(data), allow_pickle=False) as arrays:
+        b_src, b_id, b_tag = arrays["b_src"], arrays["b_id"], arrays["b_tag"]
+        b_tags = arrays["b_tags"]
+        l_kind, l_kinds = arrays["l_kind"], arrays["l_kinds"]
+        p_kind, p_kinds = arrays["p_kind"], arrays["p_kinds"]
+        p_lon, p_lat = arrays["p_lon"], arrays["p_lat"]
+        p_name, p_names = arrays["p_name"], arrays["p_names"]
+        w_src, w_tile, w_id = arrays["w_src"], arrays["w_tile"], arrays["w_id"]
+        w_tag, w_tags = arrays["w_tag"], arrays["w_tags"]
+
+        building_rings = _rings_from_arrays(arrays["b_obj"], arrays["b_ring"],
+                                            arrays["b_xy"])
+        landuse_rings = _rings_from_arrays(arrays["l_obj"], arrays["l_ring"],
+                                          arrays["l_xy"])
+        way_rings = _rings_from_arrays(arrays["w_obj"], arrays["w_ring"],
+                                       arrays["w_xy"])
+
+        buildings = [
+            (int(src), int(identifier),
+             json.loads(str(b_tags[int(tag_index)])), rings[0], rings[1:])
+            for src, identifier, tag_index, rings in zip(
+                b_src, b_id, b_tag, building_rings)]
+        landuse = [
+            (str(l_kinds[int(kind)]), rings[0], rings[1:])
+            for kind, rings in zip(l_kind, landuse_rings)]
+        places = [
+            (str(p_kinds[int(kind)]), float(lon), float(lat),
+             str(p_names[int(name)]))
+            for kind, lon, lat, name in zip(p_kind, p_lon, p_lat, p_name)]
+        ways = [
+            (int(src), (int(tile[0]), int(tile[1])), int(way_id),
+             json.loads(str(w_tags[int(tag_index)])), rings[0])
+            for src, tile, way_id, tag_index, rings in zip(
+                w_src, w_tile, w_id, w_tag, way_rings)]
+    return {"buildings": buildings, "landuse": landuse, "places": places,
+            "ways": ways}
+
+
+class BucketWriter:
+    """A per-tile zip of compressed columnar chunks (spec 0010 P4c).
+
+    Members are written one chunk at a time so appending never holds the whole
+    tile in memory. zlib level 9 (still a single-threaded deflate) takes the
+    Normandy buckets to ≈25 % of the P4a pickles; fixed member timestamps keep
+    the file bytes reproducible for a given chunking.
+    """
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.chunks = 0
+        self._zip = zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED,
+                                    compresslevel=9)
+
+    def add(self, part: dict) -> None:
+        info = zipfile.ZipInfo(f"chunk{self.chunks:06d}",
+                               date_time=(1980, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        self._zip.writestr(info, encode_bucket_chunk(part), compresslevel=9)
+        self.chunks += 1
+
+    def close(self) -> None:
+        self._zip.close()
+
+    def __enter__(self) -> "BucketWriter":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+
+def read_bucket(path: Path) -> dict:
+    """Load a tile bucket into the payload lists the tile builder consumes."""
+    payload = {"buildings": [], "landuse": [], "places": [], "ways": []}
+    with zipfile.ZipFile(path) as archive:
+        for name in sorted(archive.namelist()):
+            chunk = decode_bucket_chunk(archive.read(name))
+            for key in payload:
+                payload[key].extend(chunk[key])
+    return payload
+
+
+def _chunk_limit(max_rss_bytes: int) -> int:
+    """Objects per stream chunk; shorter when this process nears the cap."""
+    if not max_rss_bytes:
+        return BUCKET_CHUNK_ITEMS
+    rss = current_rss_bytes()
+    if rss > max_rss_bytes * 0.90:
+        return 500
+    if rss > max_rss_bytes * 0.75:
+        return 5_000
+    return BUCKET_CHUNK_ITEMS
+
+
+def _project_points(theatre: Theatre, point_lists):
+    """Project a list of ``[(lon, lat), ...]`` in one batched call."""
+    lons, lats, spans = [], [], []
+    for points in point_lists:
+        start = len(lons)
+        lons.extend(point[0] for point in points)
+        lats.extend(point[1] for point in points)
+        spans.append((start, len(lons)))
+    xs, ys = project(theatre, np.asarray(lons), np.asarray(lats))
+    return [list(zip(xs[a:b], ys[a:b])) for a, b in spans]
+
+
+def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
+                   tiles: list[tuple[int, int]],
+                   max_rss_bytes: int) -> dict:
+    """Pass 1: stream the PBF(s) into per-tile compact bucket files.
+
+    One combined pass yields areas (building/landuse), place nodes and the
+    highway/railway ways in their per-file iteration order, so the per-category
+    source indices and object order are exactly those of the single-pass
+    readers. Objects accumulate in a chunk (``BUCKET_CHUNK_ITEMS`` objects or
+    ``BUCKET_CHUNK_POINTS`` vertices); a chunk is projected with one batched
+    transform, bucketed, written and dropped, so peak memory does not grow
+    with the number of objects beyond the node-location index. The index is
+    disk-backed for country-sized PBFs and deleted afterwards.
+    """
+    import osmium
+
+    west, south, east, north = theatre.wgs84_bounds()
+
+    def inside(lon: float, lat: float) -> bool:
+        return west <= lon <= east and south <= lat <= north
+
+    for stale in cache_dir.glob("*.bucket"):
+        stale.unlink()
+    cache_dir.mkdir(parents=True, exist_ok=True)
 
     tile_xs = [tile[0] for tile in tiles]
     tile_ys = [tile[1] for tile in tiles]
-    for index, way in enumerate(ways):
-        bbox = bbox_of_points(way.points)
-        if bbox is None:
-            continue
-        bucket = tiles_for_bbox(bbox, tiles)
-        if not bucket:
-            # A way read only from the outer lon/lat envelope may still carry
-            # network statistics; give it a deterministic home tile.
-            tx, ty = tile_of_point(way.points[0][0], way.points[0][1])
-            tx = min(max(tx, min(tile_xs)), max(tile_xs))
-            ty = min(max(ty, min(tile_ys)), max(tile_ys))
-            bucket = [(tx, ty)]
-        stats_tile = min(bucket)
-        bucket_item = (index, stats_tile, way.id, way.tags, way.points)
-        for tile in bucket:
-            buckets[tile]["ways"].append(bucket_item)
+    min_tx, max_tx, min_ty, max_ty = min(tile_xs), max(tile_xs), min(tile_ys), max(tile_ys)
 
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    for stale in cache_dir.glob("*.pkl"):
-        stale.unlink()
-    for tile in tiles:
-        path = cache_dir / f"{tile[0]}_{tile[1]}.pkl"
-        with path.open("wb") as handle:
-            pickle.dump(buckets[tile], handle, protocol=5)
-    return tiles
+    seen_buildings: set[int] = set()
+    seen_landuse: set[int] = set()
+    seen_places: set[int] = set()
+    seen_ways: set[int] = set()
+    building_index = 0
+    way_index = 0
+
+    chunk: dict = {"buildings": [], "landuse": [], "places": [], "ways": []}
+    state = {"items": 0, "points": 0, "chunks": 0, "limit": BUCKET_CHUNK_ITEMS}
+    writers = {tile: BucketWriter(cache_dir / f"{tile[0]}_{tile[1]}.bucket")
+               for tile in tiles}
+
+    def flush() -> None:
+        nonlocal building_index, way_index
+        if not any(chunk.values()):
+            return
+        per_tile = {tile: {"buildings": [], "landuse": [], "places": [], "ways": []}
+                    for tile in tiles}
+
+        rings = projected_rings(theatre, chunk["buildings"], 3, 4)
+        for item, projected in zip(chunk["buildings"], rings):
+            outer, inners = projected[0], projected[1:]
+            bbox = bbox_of_rings([outer, *inners])
+            if bbox is None:
+                continue
+            for tile in tiles_for_bbox(bbox, tiles):
+                per_tile[tile]["buildings"].append(
+                    (item[0], item[1], item[2], outer, inners))
+
+        rings = projected_rings(theatre, chunk["landuse"], 1, 2)
+        for item, projected in zip(chunk["landuse"], rings):
+            outer, inners = projected[0], projected[1:]
+            bbox = bbox_of_rings([outer, *inners])
+            if bbox is None:
+                continue
+            for tile in tiles_for_bbox(bbox, tiles):
+                per_tile[tile]["landuse"].append((item[0], outer, inners))
+
+        if chunk["places"]:
+            lons = np.asarray([place[1] for place in chunk["places"]])
+            lats = np.asarray([place[2] for place in chunk["places"]])
+            px, py = project(theatre, lons, lats)
+            for place, easting, northing in zip(chunk["places"], px.tolist(),
+                                                py.tolist()):
+                for tile in tiles_for_bbox((easting, northing, easting, northing),
+                                           tiles):
+                    per_tile[tile]["places"].append(place)
+
+        projected_ways = _project_points(
+            theatre, [item[3] for item in chunk["ways"]])
+        for way, points in zip(chunk["ways"], projected_ways):
+            bbox = bbox_of_points(points)
+            if bbox is None:
+                continue
+            bucket = tiles_for_bbox(bbox, tiles)
+            if not bucket:
+                # A way read only from the outer lon/lat envelope may still carry
+                # network statistics; give it a deterministic home tile.
+                tx, ty = tile_of_point(points[0][0], points[0][1])
+                bucket = [(min(max(tx, min_tx), max_tx),
+                           min(max(ty, min_ty), max_ty))]
+            stats_tile = min(bucket)
+            item = (way[0], stats_tile, way[1], way[2], points)
+            for tile in bucket:
+                per_tile[tile]["ways"].append(item)
+
+        for tile in tiles:
+            if any(per_tile[tile].values()):
+                writers[tile].add(per_tile[tile])
+        state["chunks"] += 1
+        state["items"] = 0
+        state["points"] = 0
+        state["limit"] = _chunk_limit(max_rss_bytes)
+        for key in chunk:
+            chunk[key] = []
+
+    storage, index_path = location_storage(cache_dir, pbfs)
+    print(f"Node locations: {storage.split(',', 1)[0]}"
+          + (f" ({index_path})" if index_path else ""))
+    try:
+        for pbf in pbf_paths(pbfs):
+            processor = (osmium.FileProcessor(str(pbf))
+                         .with_locations(storage=storage)
+                         .with_areas(osmium.filter.KeyFilter("building", "landuse"))
+                         .with_filter(osmium.filter.KeyFilter(
+                             "building", "landuse", "place", "highway", "railway")))
+            for obj in processor:
+                if obj.is_node():
+                    if obj.id in seen_places:
+                        continue
+                    kind = obj.tags.get("place")
+                    if kind in ("city", "town", "village", "hamlet") and inside(
+                            obj.location.lon, obj.location.lat):
+                        seen_places.add(obj.id)
+                        chunk["places"].append(
+                            (kind, obj.location.lon, obj.location.lat,
+                             obj.tags.get("name", "")))
+                        state["items"] += 1
+                elif obj.is_area():
+                    tags = dict(obj.tags)
+                    is_building = "building" in tags and tags["building"] != "no"
+                    kind = tags.get("landuse")
+                    if not is_building and kind not in ("retail", "commercial",
+                                                        "farmyard"):
+                        continue
+                    if not is_building:
+                        if obj.id in seen_landuse:
+                            continue
+                        seen_landuse.add(obj.id)
+                    for ring_index, outer in enumerate(obj.outer_rings()):
+                        first = outer[0]
+                        if not inside(first.lon, first.lat) \
+                                or ring_index >= MAX_OUTER_RINGS:
+                            break
+                        ring = [(node.lon, node.lat) for node in outer]
+                        inners = [[(node.lon, node.lat) for node in inner]
+                                  for inner in obj.inner_rings(outer)]
+                        points = len(ring) + sum(len(inner) for inner in inners)
+                        if is_building:
+                            # Footprint id = area id × 8 + outer ring: unique per polygon.
+                            footprint_id = (obj.id << 3) | ring_index
+                            if footprint_id in seen_buildings:
+                                continue
+                            seen_buildings.add(footprint_id)
+                            chunk["buildings"].append(
+                                (building_index, footprint_id, tags, ring, inners))
+                            building_index += 1
+                        else:
+                            chunk["landuse"].append((kind, ring, inners))
+                        state["items"] += 1
+                        state["points"] += points
+                elif obj.is_way():
+                    tags = dict(obj.tags)
+                    if "highway" not in tags and "railway" not in tags:
+                        continue
+                    if obj.id in seen_ways:
+                        continue
+                    try:
+                        coords = [(node.lon, node.lat) for node in obj.nodes]
+                    except osmium.InvalidLocationError:
+                        continue
+                    if len(coords) < 2:
+                        continue
+                    if not any(inside(lon, lat) for lon, lat in coords):
+                        continue
+                    seen_ways.add(obj.id)
+                    chunk["ways"].append((way_index, obj.id, tags, coords))
+                    way_index += 1
+                    state["items"] += 1
+                    state["points"] += len(coords)
+
+                if state["items"] >= state["limit"] \
+                        or state["points"] >= BUCKET_CHUNK_POINTS:
+                    flush()
+        flush()
+    finally:
+        for writer in writers.values():
+            writer.close()
+        if index_path is not None:
+            index_path.unlink(missing_ok=True)
+
+    return {"buildings": building_index, "ways": way_index,
+            "places": len(seen_places), "chunks": state["chunks"],
+            "chunkLimit": state["limit"]}
 
 
 def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
@@ -1660,8 +2069,7 @@ def _tile_task(task: dict) -> dict:
     tile = tuple(task["tile"])
     start = time.time()
     try:
-        with Path(task["bucket"]).open("rb") as handle:
-            payload = pickle.load(handle)
+        payload = read_bucket(Path(task["bucket"]))
         partial = build_tile(
             context["theatre"], tile, payload,
             ghsl_files=context["ghsl_files"],
@@ -1804,7 +2212,7 @@ def merge_partials(theatre: Theatre, registry: list[str], era: dict,
     print(f"Ownership: skipped {skipped_cells} cell(s) and {skipped_blocks} block(s) "
           f"owned by an earlier region (registry {registry})")
     print(f"Tiled: {tile_count} tile(s), bucket {bucket_bytes / 1_048_576:.1f} MiB; "
-          f"read {timings['read']:.0f} s, bucket {timings['bucket']:.0f} s, "
+          f"pass 1 {timings['read'] + timings['bucket']:.0f} s, "
           f"tiles {timings['tiles']:.0f} s, merge {timings['merge']:.0f} s")
     print(f"Archetypes: {dict(archetypes.most_common())}")
     print(f"Fits: {fits}")
@@ -1819,7 +2227,9 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
                 out_dir: Path, registry: list[str], regions: list[RegionBounds],
                 landmark_specs, era: dict, defaults: dict, roof_tags: dict,
                 cache_dir: Path | None, *, workers: int = 1,
-                force: bool = False, input_hashes: dict | None = None) -> dict:
+                force: bool = False, input_hashes: dict | None = None,
+                max_rss_gib: float = DEFAULT_MAX_RSS_GIB,
+                prune_buckets: bool = False) -> dict:
     """Bucket once, build each 64 km tile (optionally in parallel), merge.
 
     Resume (spec 0010 P4b): ``buckets.done`` keys the bucketing pass by the
@@ -1828,15 +2238,18 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
     code hashes and the hashes of every file it wrote. A valid marker is
     skipped without reading the PBF; ``force`` ignores all markers. Only the
     merge deletes stale bundle files.
-    """
-    from network import read_ways
 
+    Country scale (spec 0010 P4c): pass 1 streams in chunks, buckets are the
+    compact per-tile zip format, the node index is disk-backed for large PBFs,
+    ``max_rss_gib`` shortens chunks and limits workers, and
+    ``prune_buckets`` deletes a tile's bucket once that tile has succeeded.
+    """
     t0 = time.time()
     hashes = input_hashes or {}
     cache = cache_dir if cache_dir is not None else (TILE_CACHE_ROOT / theatre.id)
     cache.mkdir(parents=True, exist_ok=True)
     tiles = region_tiles(theatre.local_bounds())
-    bucket_paths = {tile: cache / f"{tile[0]}_{tile[1]}.pkl" for tile in tiles}
+    bucket_paths = {tile: cache / f"{tile[0]}_{tile[1]}.bucket" for tile in tiles}
     lock = theatre.read_lock()
     bucket_key = {
         "pbfs": [entry.get("sha256") for entry in lock.get("osm", [])],
@@ -1844,6 +2257,7 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         "readMarginM": read_margin_m,
         "landmarks": hashes.get("landmarks"),
         "code": hashes.get("code"),
+        "bucketFormat": BUCKET_FORMAT_VERSION,
     }
 
     landmarks = resolve_landmarks(theatre, landmark_specs, osm_file) if landmark_specs else []
@@ -1859,24 +2273,24 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         print(f"Buckets: reusing {len(tiles)} bucket(s) from {cache} "
               f"({bucket_bytes / 1_048_576:.1f} MiB)")
         append_build_log(cache, "bucket", "skipped", 0.0,
-                         byte_count=bucket_bytes)
+                         byte_count=bucket_bytes, extra={"phase": "bucket"})
     else:
-        raw, landuse_raw, places = read_osm(theatre, osm_file)
-        print(f"OSM: {len(raw)} buildings, {len(landuse_raw)} landuse, "
-              f"{len(places)} places ({time.time() - t0:.0f} s)")
-        ways = read_ways(theatre, osm_file)
-        t_read = time.time()
-        _bucket_inputs(theatre, raw, landuse_raw, places, ways, cache)
+        # One streaming pass over the PBF(s): areas, place nodes and ways are
+        # projected, bucketed and written chunk by chunk (spec 0010 P4c).
+        stats = _bucket_stream(theatre, osm_file, cache, tiles,
+                               int(max_rss_gib * 1_073_741_824))
+        t_read = t0                    # one streaming pass covers read + bucket
         t_bucket = time.time()
         bucket_bytes = sum(path.stat().st_size for path in bucket_paths.values())
         write_marker(marker_path, {"version": 1, "key": bucket_key,
                                    "tiles": [list(tile) for tile in tiles]})
-        append_build_log(cache, "bucket", "built", t_bucket - t_read,
-                         byte_count=bucket_bytes)
+        append_build_log(cache, "bucket", "built", t_bucket - t0,
+                         byte_count=bucket_bytes,
+                         extra={"phase": "bucket", **stats})
         print(f"Tiles: {len(tiles)} build tile(s) {sorted(tiles)}; "
-              f"ways {len(ways)}; bucket {bucket_bytes / 1_048_576:.1f} MiB "
-              f"({t_bucket - t_read:.0f} s)")
-        del raw, landuse_raw, places, ways
+              f"{stats['buildings']} buildings, {stats['ways']} ways, "
+              f"{stats['places']} places; bucket {bucket_bytes / 1_048_576:.1f} MiB "
+              f"in {stats['chunks']} chunk(s) ({t_bucket - t0:.0f} s)")
 
     out = out_dir
     # Create the product directories but never delete here: the merge removes
@@ -1890,8 +2304,16 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         "landmarks": hashes.get("landmarks"),
         "code": hashes.get("code"),
     }
-    tile_keys = {tile: {"bucket": sha256_file(bucket_paths[tile]), **tile_hashes}
-                 for tile in tiles}
+    tile_keys = {}
+    for tile in tiles:
+        path = bucket_paths[tile]
+        # --prune-buckets may have removed a bucket after an earlier success:
+        # the marker's other input hashes plus its output list still validate
+        # the tile, so a missing bucket hashes as None.
+        tile_keys[tile] = {
+            "bucket": sha256_file(path) if path.is_file() else None,
+            **tile_hashes,
+        }
 
     partials: dict[tuple[int, int], dict] = {}
     scheduled = []
@@ -1906,6 +2328,10 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
             partial = json.loads(partial_path.read_text())
             partials[tile] = partial
             append_build_log(cache, name, "skipped", 0.0, **partial_stats(partial))
+            if prune_buckets:
+                # A validated tile marker means its output is complete, so a
+                # kept bucket is not needed even though this run skipped it.
+                bucket_paths[tile].unlink(missing_ok=True)
         else:
             scheduled.append(tile)
 
@@ -1937,18 +2363,32 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         append_build_log(cache, name, "built", result["seconds"],
                          peak=result["peak_rss_mb"],
                          **partial_stats(result["partial"]))
+        if prune_buckets:
+            # The tile has succeeded and its outputs are hashed in the marker;
+            # the bucket is no longer needed for this run (resume rebuilds it).
+            bucket_paths[tile].unlink(missing_ok=True)
 
     failures: list[tuple[tuple[int, int], str]] = []
     if scheduled:
+        effective_workers = workers
+        if workers > 1:
+            measured = measured_tile_peak_mb(cache)
+            peak_mb = measured or TILE_PEAK_ESTIMATE_MB
+            fits = max(1, int(max_rss_gib * 1024.0 // peak_mb))
+            effective_workers = min(workers, fits)
+            source = "measured" if measured else "estimated"
+            print(f"Workers: {workers} requested, {effective_workers} used "
+                  f"({max_rss_gib:g} GiB cap, {peak_mb:.0f} MiB/tile {source})")
         jobs = [{"tile": list(tile), "bucket": str(bucket_paths[tile])}
                 for tile in scheduled]
         _init_tile_worker(context)
-        if workers > 1:
+        if effective_workers > 1:
             try:
                 mp_context = multiprocessing.get_context("fork")
             except ValueError:  # pragma: no cover - Windows
                 mp_context = multiprocessing.get_context()
-            with ProcessPoolExecutor(max_workers=workers, mp_context=mp_context,
+            with ProcessPoolExecutor(max_workers=effective_workers,
+                                     mp_context=mp_context,
                                      initializer=_init_tile_worker,
                                      initargs=(context,)) as pool:
                 futures = {pool.submit(_tile_task, job): tuple(job["tile"])
@@ -1996,7 +2436,9 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
           out_dir: Path | None = None, registry: list[str] | None = None,
           landmarks_file: Path | None = None, tiled: bool = False,
           tile_cache_dir: Path | None = None, workers: int = 1,
-          force: bool = False, era_override: dict | None = None) -> dict:
+          force: bool = False, era_override: dict | None = None,
+          max_rss_gib: float = DEFAULT_MAX_RSS_GIB,
+          prune_buckets: bool = False) -> dict:
     """Build one theatre bundle.
 
     ``osm_file`` is one PBF path or an ordered list of them (several Geofabrik
@@ -2061,7 +2503,9 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
         return build_tiled(theatre, osm_file, ghsl_files, sample_height,
                            out_dir, registry, regions, landmark_specs, era,
                            defaults, roof_tags, tile_cache_dir, workers=workers,
-                           force=force, input_hashes=input_hashes)
+                           force=force, input_hashes=input_hashes,
+                           max_rss_gib=max_rss_gib,
+                           prune_buckets=prune_buckets)
     return build_single(theatre, osm_file, ghsl_files, sample_height,
                         out_dir, registry, regions, landmark_specs, era,
                         defaults, roof_tags)
@@ -2076,13 +2520,21 @@ def main(argv: list[str]) -> int:
                         help="per-tile builder processes with --tiled (default 1)")
     parser.add_argument("--force", action="store_true",
                         help="ignore the bucket/tile done markers and rebuild")
+    parser.add_argument("--max-rss-gib", type=float, default=DEFAULT_MAX_RSS_GIB,
+                        help="memory cap for pass 1 chunking and tile workers "
+                             f"(default {DEFAULT_MAX_RSS_GIB:g})")
+    parser.add_argument("--prune-buckets", action="store_true",
+                        help="delete a tile's bucket once that tile has succeeded")
     args = parser.parse_args(argv)
     if args.workers < 1:
         parser.error("--workers must be at least 1")
     if args.workers > 1 and not args.tiled:
         parser.error("--workers requires --tiled")
+    if args.max_rss_gib <= 0:
+        parser.error("--max-rss-gib must be positive")
     build(load_theatre(args.theatre), args, tiled=args.tiled,
-          workers=args.workers, force=args.force)
+          workers=args.workers, force=args.force,
+          max_rss_gib=args.max_rss_gib, prune_buckets=args.prune_buckets)
     return 0
 
 

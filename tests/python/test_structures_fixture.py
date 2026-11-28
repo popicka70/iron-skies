@@ -19,7 +19,6 @@ import contextlib
 import io
 import json
 import math
-import pickle
 import sys
 import tempfile
 import tomllib
@@ -188,7 +187,9 @@ def fixture_theatre(lock_dir: Path) -> sc.Theatre:
 def run_build(theatre: sc.Theatre, out_dir: Path,
               osm_file=MINI_OSM, *, tiled: bool = False,
               cache_dir: Path | None = None, workers: int = 1,
-              force: bool = False, era_override: dict | None = None) -> tuple[Path, str]:
+              force: bool = False, era_override: dict | None = None,
+              prune_buckets: bool = False,
+              max_rss_gib: float = bs.DEFAULT_MAX_RSS_GIB) -> tuple[Path, str]:
     """Run the real builder on the fixture; return its manifest path and log.
 
     The landmark file is always passed: spec 0009 step 13a makes landmarks part
@@ -200,7 +201,8 @@ def run_build(theatre: sc.Theatre, out_dir: Path,
                  sample_height=lambda east, north: GROUND, out_dir=out_dir,
                  registry=["fixture"], landmarks_file=LANDMARKS,
                  tiled=tiled, tile_cache_dir=cache_dir, workers=workers,
-                 force=force, era_override=era_override)
+                 force=force, era_override=era_override,
+                 prune_buckets=prune_buckets, max_rss_gib=max_rss_gib)
     return out_dir / "manifest.json", buffer.getvalue()
 
 
@@ -433,12 +435,14 @@ class FixtureBuildTests(unittest.TestCase):
             root = Path(name)
             _manifest, _log = run_build(self.theatre, root / "bundle",
                                         tiled=True, cache_dir=root / "cache")
-            buckets = sorted((root / "cache").glob("*.pkl"))
+            buckets = sorted((root / "cache").glob("*.bucket"))
             self.assertEqual([path.name for path in buckets],
-                             ["-1_-1.pkl", "-1_0.pkl", "0_-1.pkl", "0_0.pkl"])
+                             ["-1_-1.bucket", "-1_0.bucket",
+                              "0_-1.bucket", "0_0.bucket"])
+            self.assertFalse(list((root / "cache").glob("*.pkl")))
             for path in buckets:
-                payload = pickle.loads(path.read_bytes())
                 with self.subTest(tile=path.stem):
+                    payload = bs.read_bucket(path)
                     self.assertTrue(payload["buildings"])
 
     def test_fixture_zigzag_footprint_uses_its_cell_key(self):
@@ -592,6 +596,33 @@ class TiledResumeTests(unittest.TestCase):
         self.build(workers=2)                 # all tiles skip, merge cleans up
         self.assertFalse(stale_cell.exists())
         self.assertFalse(stale_block.exists())
+
+    def test_prune_buckets_removes_after_success_and_rerun_matches(self):
+        # Spec 0010 P4c: buckets stay by default; --prune-buckets deletes a
+        # tile's bucket only once that tile has succeeded. A rerun rebuilds the
+        # buckets (resume cannot hash them) but reuses every tile marker and
+        # must still produce the identical bundle.
+        manifest, _ = self.build(workers=2)
+        before = cs.digest(manifest)[0]
+        self.assertTrue(list(self.cache.glob("*.bucket")))
+        manifest, _ = self.build(workers=2, prune_buckets=True)
+        self.assertEqual(cs.digest(manifest)[0], before)
+        self.assertFalse(list(self.cache.glob("*.bucket")))
+        manifest, _ = self.build(workers=2, prune_buckets=True)
+        self.assertEqual(cs.digest(manifest)[0], before)
+        statuses = self.last_statuses(read_build_log(self.cache))
+        self.assertTrue(all(status == "skipped" for status in statuses.values()))
+
+    def test_small_stream_chunks_keep_the_bundle_identical(self):
+        # The streaming pass must not depend on the chunk boundaries: many tiny
+        # chunks (one or two objects each) still reproduce the single pass.
+        single, _ = run_build(self.theatre, self.root / "single")
+        with mock.patch.object(bs, "BUCKET_CHUNK_ITEMS", 2), \
+                mock.patch.object(bs, "BUCKET_CHUNK_POINTS", 3):
+            tiled, _ = self.build()
+        self.assertEqual(cs.digest(tiled)[0], cs.digest(single)[0])
+        self.assertEqual(tiled.read_bytes(), single.read_bytes())
+        self.assertGreater(len(list(self.cache.glob("*.bucket"))), 0)
 
     def test_worker_failure_reports_tile_and_traceback(self):
         original = bs.build_tile
