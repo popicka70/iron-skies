@@ -98,7 +98,7 @@ P1 [x] **Region defaults to data.** Move `DEFAULTS` (eave, roof mix, pitch per
    toolchain may change bytes: then rebuild the baseline from `ec2aa99` first, record
    it here, and compare against that. Use `--digest-list` on both sides and `diff` to
    locate a mismatch.
-P2 [ ] **Region configs** (see Conventions). Extend `theatres/<id>/structures.toml` with
+P2 [x] **Region configs** (see Conventions). Extend `theatres/<id>/structures.toml` with
    `[region] bounds_m = [west, south, east, north]` in **local metres, multiples of
    8,000** (the block grid — two regions must never share a block file), a list of
    Geofabrik extracts, `era`, `palette`, `tier`. Lat/lon may appear only as a comment;
@@ -265,8 +265,7 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Remaining work
 
-1. P1 and P6 done. Next: P2–P4 (region configs, multi-PBF fetch, tiled build) —
-   critical path.
+1. P1, P2, P6 done. Next: P3–P4 (multi-PBF fetch, tiled build) — critical path.
 2. **L2 notch bug** (found by P6): `build_blocks` assigns members to merged pieces with
    `STRtree.query(centroids, predicate="within")`, so a concave footprint whose centroid
    lies outside its own polygon (an L whose centroid falls in the notch) contributes no
@@ -286,3 +285,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — `36cb8e2` — P1: per-archetype defaults (`[archetypes.*]`) and global `[roof_tags]` moved to `era/normandy.toml`; Normandy digest unchanged (`e6ee8b8d…`, verified by an independent clean rebuild). Implemented by DeepSeek V4.1 Flash via OpenCode, reviewed by Claude.
 - 2026-11-28 — `82ce424` — P6: offline golden fixture (`tests/data/structures/mini.osm`, 9 end-to-end tests, injectable `build()` inputs, CI installs osmium + rasterio); Normandy digest unchanged; found the L2 notch bug. Implemented by DeepSeek V4.1 Flash via OpenCode, reviewed by Claude.
 - 2026-11-28 — on `7b97c53` — P2 follow-up: GHSL is sampled at footprint centroids in the source raster instead of warped, making the era mask extent-invariant; Normandy digest `57cafa8d…` (465 files), kept 192,445 → 192,289, `ghsl` drops 12,668 → 12,824. Implemented by DeepSeek V4.1 Flash via OpenCode.
+- 2026-11-28 — `7b97c53`, `b65325a` — P2: `[region] bounds_m` + tier, ids-only ownership registry, terrain-free regions, GHSL sampled in the source raster (extent-invariant; first attempt's legacy-window overlay rejected in review). Normandy ±24 km: 434 cells, digest `57cafa8d…` (465 files). DeepSeek, reviewed by Claude.
