@@ -97,13 +97,23 @@ P1 [ ] **Region defaults to data.** Move `DEFAULTS` (eave, roof mix, pitch per
    it here, and compare against that. Use `--digest-list` on both sides and `diff` to
    locate a mismatch.
 P2 [ ] **Region configs** (see Conventions). Extend `theatres/<id>/structures.toml` with
-   `[region] bounds` (lat/lon, snapped outward to the 8 km grid), a list of Geofabrik
-   extracts, `era`, `palette`, `tier`; `load_theatre` no longer requires a terrain
-   `meta.json` (the UTM 30N origin is a shared constant). Create
-   `theatres/structures-regions.toml` (priority-ordered ids + bounds) and enforce the
-   ownership rule in the builder. Normandy keeps id `normandy-1944`; its bundle must
-   stay byte-identical (P1 digest) apart from fields P2 adds to the manifest — if the
-   manifest must change, record the new digest here in the same commit.
+   `[region] bounds_m = [west, south, east, north]` in **local metres, multiples of
+   8,000** (the block grid — two regions must never share a block file), a list of
+   Geofabrik extracts, `era`, `palette`, `tier`. Lat/lon may appear only as a comment;
+   no runtime reprojection or snapping, so PROJ versions cannot move a boundary.
+   **`structures.toml` is the only authority for structure bounds.** `theatre.toml`
+   `[geodesy] bounds` describe the terrain envelope and are a different rectangle
+   (Normandy: east −23,254…23,520, north −25,193…23,061 m vs bundle ±22,000 m); never
+   compare or assert them. `load_theatre` no longer requires a terrain `meta.json` (the
+   UTM 30N origin is a shared constant) and no longer derives bounds from
+   `halfExtentMeters` + `margin_m`. Create `theatres/structures-regions.toml`
+   (priority-ordered ids + `bounds_m`) and enforce the ownership rule in the builder.
+   **Normandy moves from ±22,000 to `bounds_m = [-24000, -24000, 24000, 24000]`**, so
+   its digest changes in this commit. Verify with `--digest-list` before/after:
+   files may change only in the 19–25 km band around the old edge — cells with
+   x or y in {−13, −12, −11, −10, 9, 10, 11, 12}, blocks with x or y in {−3, 2},
+   and `manifest.json`; every other cell file must be byte-identical. Record the new
+   digest here; it becomes the baseline for later refactors.
 P3 [ ] **Multi-PBF fetch.** `fetch_structure_sources.py --theatre <id>` downloads several
    extracts, pins each, and reports total size; GHSL tiles from region bounds.
 P4 [ ] **Tiled, resumable, parallel build.** Split the region into 64 km build tiles
@@ -255,3 +265,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — `20f6730` — spec created: tiers, pipeline sub-tasks P1–P12, regions
   R01–R20, Tier B C1–C4, playbook.
 - 2026-11-28 — `f231975` — review resolutions: theatres/ is the region directory, ids with year, `--theatre` flag, bundle path, ownership registry, acceptance split into today/target, P1 digest baseline (`check_structures.py --digest`).
+- 2026-11-28 — `e3e38f0` — P2 bounds decided: `bounds_m` in local metres on the 8 km grid, `structures.toml` sole authority (no equality with `[geodesy]`), Normandy → ±24 km with a band-limited diff check.
