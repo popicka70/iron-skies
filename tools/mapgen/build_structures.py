@@ -347,46 +347,58 @@ def classify(fp: Footprint) -> str:
     return "house"
 
 
-# Default eave heights (m) and roof shapes per archetype for Normandy;
-# region-specific overrides come from the era file later if needed.
-DEFAULTS = {
-    "house": (5.5, ("gable", "gable", "hip"), (42, 55)),
-    "townhouse": (10.0, ("mansard", "gable", "gable", "hip"), (40, 55)),
-    "apartment": (13.0, ("mansard", "hip", "flat"), (30, 45)),
-    "farmhouse": (4.8, ("gable", "half_hip", "gable"), (45, 58)),
-    "barn": (5.0, ("gable", "gable", "half_hip"), (40, 55)),
-    "shed": (3.0, ("shed", "gable"), (20, 35)),
-    "church": (12.0, ("gable",), (50, 58)),
-    "chapel": (7.0, ("gable",), (50, 58)),
-    "church_tower": (26.0, ("spire", "pyramid"), (70, 80)),
-    "cathedral": (24.0, ("gable",), (50, 58)),
-    "abbey": (16.0, ("gable", "hip"), (45, 55)),
-    "castle": (14.0, ("flat", "hip"), (40, 55)),
-    "chateau": (12.0, ("mansard", "hip"), (45, 60)),
-    "manor": (8.0, ("hip", "mansard"), (45, 58)),
-    "fort": (6.0, ("flat",), (0, 0)),
-    "industrial": (8.0, ("sawtooth", "gable", "flat"), (20, 30)),
-    "hangar": (10.0, ("barrel", "gable"), (20, 30)),
-    "station": (8.0, ("hip", "gable"), (30, 40)),
-    "lighthouse": (30.0, ("pyramid",), (40, 50)),
-    "water_tower": (18.0, ("pyramid", "flat"), (30, 40)),
-    "windmill": (10.0, ("pyramid",), (50, 60)),
-    "chimney": (35.0, ("flat",), (0, 0)),
-}
-TAG_ROOFS = {
-    "gabled": "gable", "hipped": "hip", "half-hipped": "half_hip",
-    "mansard": "mansard", "flat": "flat", "pyramidal": "pyramid",
-    "skillion": "shed", "round": "barrel", "gambrel": "mansard",
-    "saltbox": "gable", "dome": "pyramid", "onion": "spire", "cone": "spire",
-}
+# Region data (per-archetype eave/roof mix/pitch and the global roof:shape tag
+# map) lives in tools/mapgen/era/<region>.toml; only algorithm constants stay here.
 VARIANTS = 8
 
 
-def heights_and_roof(fp: Footprint, archetype: str, box: Box) -> tuple[float, str, int]:
-    eave_default, roofs, (pitch_lo, pitch_hi) = DEFAULTS[archetype]
+def archetype_defaults(era: dict) -> tuple[dict, dict]:
+    """Parse the era file's ``[archetypes.*]`` and ``[roof_tags]`` tables.
+
+    Returns ``(defaults, roof_tags)`` where ``defaults[archetype]`` is
+    ``(eave_m, roofs, (pitch_lo, pitch_hi))``. Fails loudly on a missing or
+    malformed table so a new region cannot silently build with wrong defaults.
+    """
+    tables = era.get("archetypes", {})
+    defaults = {}
+    for name in ARCHETYPES:
+        table = tables.get(name)
+        if table is None:
+            raise SystemExit(f"era rules: no [archetypes.{name}] table "
+                             f"({len(ARCHETYPES)} archetypes required)")
+        try:
+            eave = float(table["eave_m"])
+            roofs = tuple(table["roofs"])
+            pitch_lo, pitch_hi = (int(value) for value in table["pitch"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise SystemExit(f"era rules: [archetypes.{name}] is incomplete or "
+                             f"malformed ({exc})") from None
+        if not roofs:
+            raise SystemExit(f"era rules: [archetypes.{name}] roofs is empty")
+        for roof in roofs:
+            if roof not in ROOFS:
+                raise SystemExit(f"era rules: [archetypes.{name}] roof {roof!r} "
+                                 f"is not in structures_common.ROOFS")
+        if pitch_lo > pitch_hi:
+            raise SystemExit(f"era rules: [archetypes.{name}] pitch "
+                             f"{pitch_lo} > {pitch_hi}")
+        defaults[name] = (eave, roofs, (pitch_lo, pitch_hi))
+
+    roof_tags = {}
+    for tag, roof in era.get("roof_tags", {}).items():
+        if roof not in ROOFS:
+            raise SystemExit(f"era rules: [roof_tags] {tag} = {roof!r} "
+                             f"is not in structures_common.ROOFS")
+        roof_tags[tag] = roof
+    return defaults, roof_tags
+
+
+def heights_and_roof(fp: Footprint, archetype: str, box: Box,
+                     defaults: dict, roof_tags: dict) -> tuple[float, str, int]:
+    eave_default, roofs, (pitch_lo, pitch_hi) = defaults[archetype]
     t = fp.tags
     seed = fp.id
-    roof = TAG_ROOFS.get(t.get("roof:shape", ""), "")
+    roof = roof_tags.get(t.get("roof:shape", ""), "")
     if not roof:
         roof = roofs[int(unit(seed, 1) * len(roofs)) % len(roofs)]
         # Large footprints cannot carry a single pitched roof plausibly.
@@ -736,6 +748,7 @@ def build(theatre: Theatre, args) -> dict:
     from fetch_structure_sources import ghsl_paths, osm_path
 
     era = load_era(theatre.config.get("era", "normandy"))
+    defaults, roof_tags = archetype_defaults(era)
     t0 = time.time()
     raw, landuse_raw, places = read_osm(theatre, osm_path(theatre))
     print(f"OSM: {len(raw)} buildings, {len(landuse_raw)} landuse, "
@@ -798,7 +811,7 @@ def build(theatre: Theatre, args) -> dict:
         variant = int(unit(fp.id, 7) * VARIANTS) % VARIANTS
         elevation = sample_height(c.x, c.y)
         main_box = max(boxes, key=lambda b: b.length * b.width)
-        eave, roof, pitch = heights_and_roof(fp, archetype, main_box)
+        eave, roof, pitch = heights_and_roof(fp, archetype, main_box, defaults, roof_tags)
         fp.eave = eave
         cell = cells[key]
         if score >= OBB_MIN_FILL or archetype in ("church", "chapel", "cathedral"):

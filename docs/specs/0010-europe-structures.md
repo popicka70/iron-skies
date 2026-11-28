@@ -41,21 +41,20 @@ file and the [playbook](../structures-playbook.md).
 - Reference implementation: [spec 0009](0009-world-structures-normandy.md) — Normandy
   44 km square, steps 1–12 done: pipeline (`tools/mapgen/build_structures.py`,
   `network.py`, `fetch_structure_sources.py`, `structures_common.py` format v2),
-  checker, 25 unit tests, runtime (`StructureStreamer`, `StructureKit`,
+  checker, 27 unit tests, runtime (`StructureStreamer`, `StructureKit`,
   `StructureNetwork`, `structure.gdshader`, `network.gdshader`).
 - Measured density: Normandy 254k footprints → 177k kept, 30k road/rail ways, 425
   bridges; bundle 8.0 MiB for 1,936 km² ≈ **4.2 KiB/km²**.
 - Limits of the current code for a continent: one theatre heightmap per bundle; the
   whole region is held in memory (fine to ~100k km², not for France); one bundle
-  directory per theatre; per-region archetype defaults are hard-coded in
-  `build_structures.py` (`DEFAULTS`); no procedural fill where OSM is sparse; no
-  packaging for structure bundles.
+  directory per theatre; no procedural fill where OSM is sparse; no packaging for
+  structure bundles.
 - Approach and recipes: [`docs/structures-playbook.md`](../structures-playbook.md).
 
 ## Requirements and constraints
 
-- **Budgets per frame** unchanged (playbook §3.7, architecture doc): streaming ≤ 1.5 ms
-  average, ≤ 4 ms worst, 0 hitches; GTX 1060 target.
+- **Budgets per frame** unchanged (playbook §3, invariant 7; architecture doc): streaming
+  ≤ 1.5 ms average, ≤ 4 ms worst, 0 hitches; GTX 1060 target.
 - **Size:** Tier A ≤ 6 KiB/km² compressed; Tier B ≤ 0.15 KiB/km² (≈ 1.5 GiB for the
   continent, to be validated by C1). Every region is an optional download; the
   minimal client ships Normandy only. Record every size here.
@@ -84,8 +83,9 @@ when in progress, `[x]` when merged, and add a changelog line.
 ### Phase 1 — pipeline at continental scale
 
 P1 [ ] **Region defaults to data.** Move `DEFAULTS` (eave, roof mix, pitch per
-   archetype) and `TAG_ROOFS` overrides into `[archetypes.<name>]` tables in
-   `era/<region>.toml`; Normandy values unchanged. **Gate: byte-identical bundle.**
+   archetype) into `[archetypes.<name>]` tables and `TAG_ROOFS` into a top-level
+   `[roof_tags]` table (global, not per archetype) in `era/<region>.toml`; Normandy
+   values unchanged. **Gate: byte-identical bundle.**
    Baseline recorded 2026-11-28 from `main` @ `ec2aa99` (two clean builds identical):
    `python3 tools/check_structures.py game/assets/terrain/normandy-1944/structures/manifest.json --digest`
    → `digest e6ee8b8d4cd07e0ed409bd732107960d28238c519b90175b152180e9e5088da8  (407 files)`.
