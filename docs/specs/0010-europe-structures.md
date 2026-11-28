@@ -139,7 +139,7 @@ P3 [x] **Multi-PBF fetch.** `[osm]` names `extracts`, a **list of Geofabrik path
    extracts overlap at borders; per-file iteration order is otherwise unchanged, so
    one extract reproduces the previous bundle byte for byte.
 P4 [ ] **Tiled, resumable, parallel build** — split (2026-11-28):
-   - P4a [ ] **Tiles, in process.** 64 km build tiles aligned to the block grid
+   - P4a [x] **Tiles, in process.** 64 km build tiles aligned to the block grid
      (multiples of 64,000 m). One pass over the PBF(s) buckets the geometry the reader
      already produces (building rings, landuse, places, ways) into per-tile
      intermediate files under `~/.cache/iron-skies/tiles/<id>/` (tile bounds + 3 km read
@@ -318,7 +318,8 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Remaining work
 
-1. P1, P2, P3, P6 done. Next: P4 (tiled, resumable build) — critical path.
+1. P1, P2, P3, P4a, P5, P6 done. Next: P4b (parallel + resumable), then P4c
+   (country scale, compact buckets) — critical path.
 2. Spec 0009 steps 13–16 in parallel (landmarks, dams, obstacle query, telemetry).
 3. R02 as the first rollout region using the playbook unchanged; fix the playbook where
    it was unclear.
@@ -337,3 +338,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — `4a5d78b` — P3: `[osm] extracts` list, per-extract lock (Normandy migrated in place, no repin), first-occurrence dedupe of buildings/landuse/places/ways; split-fixture test proves dedupe. Normandy cells/blocks unchanged, digest `d8b9da33…` (manifest `sources` only). DeepSeek, reviewed by Claude.
 - 2026-11-28 — on `feature/0010-p4a-tiles` — P4a follow-up: one ownership point for output cells/blocks (the simplify(0.3) centroid that keys the cell), a 200 m decision margin for neighbour/density/landmark inputs, and a P4b/P4c note on the 270 MiB bucket size. Implemented by DeepSeek V4.1 Flash via OpenCode.
 - 2026-11-28 — `e8e88e9` — P5: `tools/mapgen/height_source.py` chain (region layer → 30 m → 90 m → 250/500 m → 2 km tiles, lazy LRU); Normandy interior unchanged, 20–24 km band now real heights (2 viaducts → stone arch); digest `c8f0a21e…` after merging 13a. DeepSeek, reviewed by Claude.
+- 2026-11-28 — `b6020b1`, `c99f12c` — P4a: 64 km tiled build (bucket → per-tile build → merge) byte-identical to the single pass incl. manifest; ownership follows the cell key (fixed in review); verified after merging P5: single = tiled = `c8f0a21e…`. DeepSeek, reviewed by Claude.
