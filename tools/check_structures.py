@@ -8,7 +8,8 @@ Checks the manifest schema and version, decodes every cell, and enforces:
 * archetype/roof enums are in range; sizes and heights are plausible;
 * per-cell caps (records, meshes, compressed bytes) hold;
 * the L2 block cells pass the same checks with their own caps;
-* extruded meshes reference valid vertices.
+* extruded meshes reference valid vertices;
+* ``landmarks.json`` (when present) has valid ids, keys, kinds, rings and cells.
 
 Usage:
     python3 tools/check_structures.py game/assets/terrain/normandy-1944/structures/manifest.json
@@ -22,10 +23,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "mapgen"))
+from landmarks import LANDMARK_KINDS, LANDMARK_VERSION  # noqa: E402
 from structures_common import (  # noqa: E402
     ARCHETYPES, BRIDGES, FORMAT_VERSION, LINE_KINDS, ROOFS, decode_cell_full,
 )
@@ -39,6 +42,98 @@ LINE_SLACK_M = 650.0   # ≤600 m chunks are assigned by their midpoint
 EDGE_SLACK_M = 150.0   # multi-box parts of large buildings stay with the centroid cell
 REQUIRED = ("version", "crs", "origin", "cellSizeMeters", "archetypes", "roofs",
             "attribution", "cells", "counts")
+LANDMARK_REQUIRED = ("key", "id", "name", "kind", "style", "height_m",
+                     "replace_generic", "ring", "centre", "cell")
+
+
+def landmark_issues(manifest_path: Path, size: float,
+                    max_issues: int = 50) -> list[str]:
+    """Validate ``landmarks.json`` when the bundle has one (spec 0009 step 13a)."""
+    path = manifest_path.parent / "landmarks.json"
+    if not path.exists():
+        return []
+    issues: list[str] = []
+
+    def issue(text: str) -> None:
+        if len(issues) < max_issues:
+            issues.append(f"landmarks: {text}")
+
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as error:
+        return [f"landmarks: cannot read {path.name}: {error}"]
+    if not isinstance(data, dict):
+        return [f"landmarks: {path.name} top level is not an object"]
+    if data.get("version") != LANDMARK_VERSION:
+        issue(f"version {data.get('version')!r} != {LANDMARK_VERSION}")
+    entries = data.get("landmarks")
+    if not isinstance(entries, list):
+        issue("'landmarks' is not a list")
+        return issues
+
+    from shapely.geometry import Polygon
+
+    ids: set[str] = set()
+    keys: set[int] = set()
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            issue(f"entry {index} is not an object")
+            continue
+        slug = entry.get("id")
+        label = f"landmark {slug!r}"
+        missing = [key for key in LANDMARK_REQUIRED if key not in entry]
+        if missing:
+            issue(f"{label}: missing {', '.join(missing)}")
+            continue
+        if not isinstance(slug, str) or not slug:
+            issue(f"{label}: 'id' is not a non-empty string")
+        else:
+            if slug in ids:
+                issue(f"{label}: duplicate id")
+            ids.add(slug)
+
+        key = entry["key"]
+        if isinstance(key, bool) or not isinstance(key, int) or key < 0:
+            issue(f"{label}: key {key!r} is not an unsigned 64-bit integer")
+        else:
+            if key >> 60 != 0xF:
+                issue(f"{label}: key high nibble {key >> 60:#x} != 0xF")
+            if key in keys:
+                issue(f"{label}: duplicate key {key:#x}")
+            keys.add(key)
+
+        if entry["kind"] not in LANDMARK_KINDS:
+            issue(f"{label}: kind {entry['kind']!r} is not a landmark kind")
+
+        ring = entry["ring"]
+        polygon = None
+        if not isinstance(ring, list) or len(ring) < 3:
+            issue(f"{label}: ring needs at least 3 points")
+        else:
+            try:
+                polygon = Polygon(ring)
+            except Exception as error:  # noqa: BLE001 - malformed coordinates
+                issue(f"{label}: ring is malformed ({error})")
+            if polygon is not None and not polygon.is_valid:
+                issue(f"{label}: ring self-intersects or has zero area")
+
+        centre = entry["centre"]
+        if not isinstance(centre, list) or len(centre) != 2 \
+                or any(isinstance(value, bool) or not isinstance(value, (int, float))
+                       for value in centre):
+            issue(f"{label}: centre is not an [e, n] pair")
+            continue
+        cx, cy = centre
+        if polygon is not None:
+            minx, miny, maxx, maxy = polygon.bounds
+            if not (minx <= cx <= maxx and miny <= cy <= maxy):
+                issue(f"{label}: centre {cx},{cy} outside the ring's bounds")
+        cell = entry["cell"]
+        expected_cell = [math.floor(cx / size), math.floor(cy / size)]
+        if cell != expected_cell:
+            issue(f"{label}: cell {cell} != floor(centre / {size:g}) "
+                  f"= {expected_cell}")
+    return issues
 
 
 def check(manifest_path: Path, max_issues: int = 50) -> list[str]:
@@ -146,6 +241,8 @@ def check(manifest_path: Path, max_issues: int = 50) -> list[str]:
     if counts.get("records") != records_total or counts.get("meshes") != meshes_total:
         issue(f"manifest: totals {counts.get('records')}/{counts.get('meshes')} "
               f"!= cells {records_total}/{meshes_total}")
+    issues.extend(landmark_issues(manifest_path, size,
+                                  max(0, max_issues - len(issues))))
     return issues
 
 
@@ -159,6 +256,9 @@ def digest(manifest_path: Path) -> tuple[str, list[str]]:
 
     root = manifest_path.parent
     files = [manifest_path] + sorted(root.glob("cells/*.bin")) + sorted(root.glob("blocks/*.bin"))
+    landmarks = root / "landmarks.json"
+    if landmarks.exists():
+        files.append(landmarks)
     lines = []
     for path in sorted(files, key=lambda f: f.relative_to(root).as_posix()):
         lines.append(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  "
