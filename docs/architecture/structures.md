@@ -94,17 +94,17 @@ Distances are 3D camera distances, so altitude naturally pushes everything outwa
 
 | Band | Range (initial) | Product | Draw cost | Shadows |
 | --- | --- | --- | --- | --- |
-| **L0** | 0–1.5 km | instanced archetypes with roof detail, chimneys, shader facades; extruded complex meshes | ≈ cells × archetype meshes | yes |
-| **L1** | 1.5–5 km | same instances, simplified mesh (box + roof), no chimneys | ≈ cells × archetype meshes | no |
+| **L0** | 0–1.7 km | instanced roof-kit meshes with shader facades (windows, shutters, colombage); extruded complex meshes | ≈ cells × roof types | yes |
+| **L1** | 1.7–5 km | the same instances; windows fade out by 1.6 km, shadows off | (shared with L0) | no |
 | **L2** | 5–20 km | pre-merged block prisms per 8 km block cell + church towers | 1–2 per block cell | no |
 | **L3** | 20 km+ | landmark impostors only; towns are carried by the ortho | 1 per landmark | no |
 
-- **Cells:** 2 km instance cells (L0/L1) and 8 km block cells (L2) on the theatre grid.
-  A `MultiMeshInstance3D` switches LOD as a whole, so cell size bounds both popping and
-  draw calls (≈25 cells × ~8 meshes within 5 km ≈ 200 draws).
-- **Transitions:** dithered cross-fade in the structure shader driven by a per-instance
-  uniform, with hysteresis margins — no engine alpha fade (avoids the transparent
-  pipeline). Verify against Godot's `visibility_range_fade_mode` in the slice.
+- **Cells:** 2 km instance cells (L0/L1) and 8 km block cells (L2) on the theatre grid;
+  one `MultiMeshInstance3D` per cell × roof type (≈ 7 per cell) plus one baked mesh.
+- **Transitions:** per-pixel dithered fade by camera distance in `structure.gdshader`
+  (instance uniform `fade`), so L1→L2 hands off along a sphere around the camera rather
+  than per cell; node `visibility_range_end` only culls whole cells beyond the band.
+  No engine alpha fade and no transparent pass.
 - **Landmarks** carry authored LOD0/LOD1 plus an octahedral impostor, visible to 40 km
   so spires and keeps work as navigation references.
 

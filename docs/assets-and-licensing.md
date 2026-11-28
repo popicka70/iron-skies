@@ -92,6 +92,9 @@ in [art/aircraft-references.md](art/aircraft-references.md).
 | Original models, textures, sounds | CC BY 4.0 |
 | Documentation | CC BY 4.0 |
 | Generated theatre bundles | ODbL 1.0 (due to OSM) + source attributions |
+| World-structures bundles (`<theatre>/structures/`) | ODbL 1.0 (OSM) + GHSL CC BY 4.0 attribution; generated locally, never committed |
+| Structure kit, shader and palettes (`StructureKit.cs`, `structure.gdshader`, `game/assets/structures/palettes/`) | MIT (code-generated geometry, no external assets) |
+| Structure review snapshots (`docs/media/structures/`) | CC BY 4.0; depict © OpenStreetMap contributors data and Copernicus Sentinel imagery |
 | Builds | inherit all of the above; `THIRD_PARTY_NOTICES.txt` is bundled |
 
 ## Process

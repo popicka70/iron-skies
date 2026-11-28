@@ -40,6 +40,7 @@ public partial class Main : Node3D
     private IGroundSurface _ground = null!;
     private TerrainWorld _terrain = null!;
     private OsmDetail _osm = null!;
+    private StructureStreamer _structures = null!;
     private Node3D _worldRoot = null!;
     private readonly RenderOrigin _renderOrigin = new();
     private MountainPatchManager? _patchManager;
@@ -592,6 +593,7 @@ public partial class Main : Node3D
         _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
         long osmStart = Stopwatch.GetTimestamp();
         _osm.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        _structures.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
         double osmMilliseconds =
             (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;
         if (osmMilliseconds > 16.0)
@@ -704,6 +706,12 @@ public partial class Main : Node3D
             ["patchMb"] = Math.Round(patchMb, 1),
             ["osmTiles"] = _osm?.ResidentTiles ?? 0,
             ["osmMb"] = Math.Round(osmMb, 1),
+            ["structCells"] = _structures?.ResidentCells ?? 0,
+            ["structBlocks"] = _structures?.ResidentBlocks ?? 0,
+            ["structInstances"] = _structures?.ResidentInstances ?? 0,
+            ["structPending"] = _structures?.PendingCount ?? 0,
+            ["structMb"] = Math.Round(_structures?.ResidentMegabytes ?? 0.0, 1),
+            ["structCommitWorstMs"] = Math.Round(_structures?.WorstCommitMilliseconds ?? 0.0, 2),
             ["totalMb"] = Math.Round(detailMb + patchMb + osmMb, 1),
             // Renderer cost, for the aircraft LOD/perf pass (spec 0002 step 5).
             ["drawCalls"] = RenderingServer.GetRenderingInfo(
@@ -1371,6 +1379,8 @@ public partial class Main : Node3D
             _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
             _osm.SetFocus(
                 _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+            _structures.SetFocus(
+                _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
             _combat.Bind(_sim);
             GD.Print($"[replay] {_replayData.AircraftId}, " +
                      $"{_replayData.Frames.Length} frames");
@@ -1456,6 +1466,8 @@ public partial class Main : Node3D
         _accumulator = 0.0;
         _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
         _osm.SetFocus(
+            _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+        _structures.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
         var fighters = new AircraftSimulator[
             _enemies.Count + _bombers.Count + _wingmen.Count];
@@ -1868,7 +1880,18 @@ public partial class Main : Node3D
         _terrain.SetRenderOrigin(_renderOrigin);
         _worldRoot.AddChild(_terrain);
 
-        _osm = new OsmDetail();
+        // World structures (spec 0009) live next to the OSM data they came from;
+        // when present they replace OsmDetail's flat-roofed building extrusions.
+        _structures = new StructureStreamer { Name = "Structures" };
+        if (!HasUserFlag("--no-structures"))
+        {
+            string osmDirectory = osmPath.Contains('/')
+                ? osmPath[..osmPath.LastIndexOf('/')] : directory;
+            _structures.Build(_heightmap, osmDirectory);
+        }
+
+        _worldRoot.AddChild(_structures);
+        _osm = new OsmDetail { SkipBuildings = _structures.IsEnabled };
         _osm.Build(_heightmap, osmPath);
         _worldRoot.AddChild(_osm);
         var airfield = new Airfield();

@@ -82,16 +82,33 @@ Phase B — offline pipeline
    Checker covers blocks.
 
 Phase C — runtime
-7. [ ] Archetype kit: `tools/blender/build_structure_kit.py` → `game/assets/structures/kit.glb`
-   (house/townhouse/farm/barn/church/industrial/hangar, LOD0+LOD1, unit-sized, roof
-   vertices flagged for shader pitch). Normandy palette `art/structures/palettes/normandy.toml`
-   (Caen limestone, slate, red-brown tile, half-timber, brick).
-8. [ ] Structure shader: world-metre facade UVs, window grid per archetype, palette
-   lookup, roof pitch displacement, dithered LOD cross-fade.
-9. [ ] `StructureStreamer.cs`: manifest, 2 km L0/L1 ring, worker-thread decode and
-   `MultiMesh` buffer build, budgeted commit, origin rebasing, telemetry counters
-   (cells, instances, draws, triangles, MB). `OsmDetail` skips buildings when present.
-10. [ ] L2 block ring (8 km cells) and fade hand-off L1↔L2.
+7. [x] Archetype kit: generated in code (`game/scripts/World/StructureKit.cs`), not
+   Blender — ten unit meshes (flat, gable, hip, half-hip, mansard, pyramid, spire,
+   sawtooth, shed, barrel); roof vertices carry UV2 (inset, rise) so the shader sets
+   pitch and hip insets per instance for any aspect ratio. The Blender kit is kept for
+   landmarks (step 13). Palette data `game/assets/structures/palettes/normandy.json`
+   (Caen limestone, whitewash, colombage, brick, render; slate, tile, thatch, zinc)
+   with per-archetype choices and facade styles.
+8. [x] `game/assets/shaders/structure.gdshader`: one shader for instanced and baked
+   meshes; flat normals from derivatives, two-sided; procedural windows, shutters and
+   half-timbering faded out by 1.6 km; per-pixel dithered distance fade via the
+   `fade` instance uniform (no transparent pass). Palette arrays are converted
+   sRGB→linear in the shader (the `source_color` hint did not apply to the arrays and
+   washed everything out).
+9. [x] `game/scripts/World/StructureStreamer.cs` + `StructureCell.cs`: manifest, 2 km
+   ring (6.2 km load radius), worker-thread read/decode, main-thread height sampling
+   (4 corners via `ITerrainSource.HeightAt`) into MultiMesh buffers within 1.5 ms,
+   one node per cell, shadows only within 1.7 km, airfield clear zone respected,
+   buffer-layout self-check, telemetry (`structCells/Blocks/Instances/Pending/Mb/
+   CommitWorstMs`), `--no-structures`. `OsmDetail.SkipBuildings` drops the legacy
+   extrusions when a bundle is present.
+10. [x] L2 ring: 8 km blocks loaded to 22.5 km, fading in 4.5→5 km and out 19→21 km
+    while instance cells fade out 4.5→5 km, so the hand-off is per pixel, not per cell.
+    Dev-machine run (RX 9060 XT, **not** the GTX 1060 target): 40 s cold start across
+    Caen, 0 hitches, worst streaming frame 2.6 ms, ≥142 FPS, up to 75k resident
+    instances; whole frame 900–1,800 draws, 2.1–3.4 M primitives (structures not yet
+    isolated — step 16). Takeoff 832 m, mission landed=1, net smoke pass. Review
+    snapshots: `docs/media/structures/`.
 11. [ ] Roads and railways: era-filter `OsmDetail` roads (drop motorways, trunk →
     primary look); add railway ribbons with ballast from the PBF extract.
 12. [ ] Bridges: generate stone-arch / viaduct / truss / bascule from `bridge=yes` ways
@@ -157,11 +174,16 @@ visible at 400 km/h.
 
 ## Remaining work
 
-1. Step 7: archetype kit (Blender) and Normandy palette.
-2. Era tuning from in-game review: GHSL keeps 1960s–70s Caen suburbs (Hérouville);
+1. Step 11: era-filtered roads and railway ribbons.
+2. Step 16 early: isolate structure draw calls/triangles in telemetry and add a
+   fixed-altitude flight path (air-start auto-climbs to ~800 m); measure on GTX
+   1060-class hardware.
+3. Hipped roofs for extruded footprints (straight skeleton) — currently flat slate/zinc;
+   chimneys on L0.
+4. Era tuning from in-game review: GHSL keeps 1960s–70s Caen suburbs (Hérouville);
    settlement radii keep modern houses at village edges.
-3. Next regions after Normandy: Rhine/Ruhr (dams: Möhne, Eder), Paris, south England.
-4. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
+5. Next regions after Normandy: Rhine/Ruhr (dams: Möhne, Eder), Paris, south England.
+6. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
    with sparse OSM.
 
 ## Changelog
@@ -171,4 +193,5 @@ visible at 400 km/h.
 - 2026-11-28 — `66be724` — step 3: pinned Geofabrik + GHSL source fetcher.
 - 2026-11-28 — `b03bc82` — step 4: structures builder, format v1 codec, Normandy counts.
 - 2026-11-28 — `5a69497` — step 5: bundle checker, 20 Python unit tests, CI job; unique multi-ring IDs.
-- 2026-11-28 — (this commit) — step 6: L2 merged block prisms per 8 km block cell.
+- 2026-11-28 — `78d07a5` — step 6: L2 merged block prisms per 8 km block cell.
+- 2026-11-28 — `90d16d4` — steps 7–10: code-generated roof kit, structure shader, streamer with L2 ring, Normandy palette.
