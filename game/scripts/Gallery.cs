@@ -202,7 +202,11 @@ public sealed partial class Gallery : Node3D
         {
             SkyTopColor = new Color(0.15f, 0.32f, 0.62f),
             SkyHorizonColor = new Color(0.68f, 0.76f, 0.84f),
-            GroundBottomColor = new Color(0.05f, 0.08f, 0.10f),
+            // Concrete apron bounce. A near-black ground hemisphere left every
+            // underside in sky-ambient shadow, so a wing seen edge-on from a low
+            // camera rendered as a black slab (spec 0006).
+            GroundBottomColor = new Color(0.34f, 0.34f, 0.33f),
+            GroundHorizonColor = new Color(0.50f, 0.53f, 0.56f),
             SunAngleMax = 30.0f,
             SunCurve = 0.12f,
         };
