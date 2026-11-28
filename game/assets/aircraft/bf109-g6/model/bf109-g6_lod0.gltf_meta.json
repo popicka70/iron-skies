@@ -4,29 +4,27 @@
   "bounds": {
     "min": [
       -4.96,
-      -5.07,
-      -1.4874
+      -5.4,
+      -1.4676
     ],
     "max": [
       4.96,
-      3.95,
-      1.585
+      3.596,
+      1.555
     ],
     "size": [
       9.92,
-      9.02,
-      3.0724
+      8.996,
+      3.0226
     ]
   },
   "expected_span_m": 9.92,
   "expected_length_m": 9.02,
-  "triangles": 12656,
-  "objects": 40,
-  "meshes": 34,
+  "triangles": 18134,
+  "objects": 44,
+  "meshes": 38,
   "materials": [
     "airframe",
-    "cross_black",
-    "cross_white",
     "dark",
     "gauge_face",
     "glass",
@@ -36,14 +34,12 @@
     "metal",
     "needle",
     "spinner",
-    "tyre",
-    "underside"
+    "tyre"
   ],
   "images": [
-    "bf109_camo_albedo",
-    "bf109_camo_ao",
+    "bf109_camo_ao-bf109_camo_orm",
     "bf109_camo_normal",
-    "bf109_camo_orm"
+    "bf109_paint_albedo"
   ],
   "nodes": [
     "AileronL",
@@ -60,6 +56,8 @@
     "FuselageCenter",
     "FuselageFront",
     "FuselageRear",
+    "GearAxleL",
+    "GearAxleR",
     "GearDoorL",
     "GearDoorR",
     "GearHubL",
@@ -68,9 +66,11 @@
     "GearLegR",
     "GearMainL",
     "GearMainR",
+    "GearOleoL",
+    "GearOleoR",
     "GearTail",
-    "GearTailDoorL",
-    "GearTailDoorR",
+    "GearTailFork+1",
+    "GearTailFork-1",
     "GearTailLeg",
     "GearTailWheel",
     "GearWheelL",
