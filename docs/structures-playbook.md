@@ -83,7 +83,8 @@ the same change, with the reason.
    archetype defaults are TOML/JSON. Code holds algorithms only.
 6. **Generated bundles are never committed** (ODbL derivative). Only configs, pins,
    palettes, code, tests and review JPEGs are committed.
-7. **Main-thread budget:** streaming work ≤ 1.5 ms per frame average, no frame > 4 ms.
+7. **Main-thread budget:** streaming work targets 1.5 ms per frame (gate: mean ≤ 1.8 ms
+   over work frames), no frame > 4 ms.
    Any new per-cell work must be chunked (see `StepJob`) and GPU uploads split
    (`MaxVerticesPerUpload`).
 8. **Simulation determinism is untouched.** Structures are render-side; the future
@@ -194,11 +195,24 @@ from sky ambient — judge colours on the sun side.
 
 ### 4.7 Performance review
 
-Run 60–75 s with `--telemetry` across the densest city; parse the JSONL lines:
-`structCells`, `structBlocks`, `structInstances`, `structPending`,
-`structCommitWorstMs`, `drawCalls`, `primitives`, `hitches`, `fps`. Gates: hitches 0,
-`structCommitWorstMs` ≤ 4, pending drains to 0. Note the GPU used; budgets in
-`architecture/structures.md` are for a GTX 1060.
+Run 60–75 s with `--telemetry` across the densest city, then check the structure
+budgets:
+
+```bash
+python3 tools/check_telemetry.py run.log --budget structures
+```
+
+It prints one `ok`/`FAIL` row per budget and `Telemetry budgets: PASS` (or the
+failing names). Fields: `structCells`, `structBlocks`, `structInstances`,
+`structGeoms` (resident `GeometryInstance3D` nodes, the draw-call upper bound),
+`structTris` (resident triangles, also split into `structTrisInstanced`,
+`structTrisBaked`, `structTrisNetwork`), `structPending`,
+`structCommitWorstMs`, `structCommitAvgMs` (mean over frames that ran structure
+work; `structWorkFrames` counts them), `drawCalls`, `primitives`, `hitches`,
+`fps`. Gates: hitches 0, `structCommitWorstMs` ≤ 4, `structCommitAvgMs` ≤ 1.8,
+pending drains to 0, `structGeoms` ≤ 900, `structTris` ≤ 6,000,000, and at least
+one sample with `structCells` > 0 (a missing bundle fails loudly). Note the GPU
+used; budgets in `architecture/structures.md` are for a GTX 1060.
 
 ### 4.8 Debugging "missing" geometry — do these in order
 

@@ -709,9 +709,19 @@ public partial class Main : Node3D
             ["structCells"] = _structures?.ResidentCells ?? 0,
             ["structBlocks"] = _structures?.ResidentBlocks ?? 0,
             ["structInstances"] = _structures?.ResidentInstances ?? 0,
+            ["structGeoms"] = _structures?.ResidentGeometryInstances ?? 0,
+            ["structTris"] = (_structures?.ResidentTrianglesInstanced ?? 0)
+                + (_structures?.ResidentTrianglesBaked ?? 0)
+                + (_structures?.ResidentTrianglesNetwork ?? 0),
+            ["structTrisInstanced"] = _structures?.ResidentTrianglesInstanced ?? 0,
+            ["structTrisBaked"] = _structures?.ResidentTrianglesBaked ?? 0,
+            ["structTrisNetwork"] = _structures?.ResidentTrianglesNetwork ?? 0,
             ["structPending"] = _structures?.PendingCount ?? 0,
             ["structMb"] = Math.Round(_structures?.ResidentMegabytes ?? 0.0, 1),
             ["structCommitWorstMs"] = Math.Round(_structures?.WorstCommitMilliseconds ?? 0.0, 2),
+            ["structCommitAvgMs"] = Math.Round(
+                _structures?.AverageCommitMilliseconds ?? 0.0, 2),
+            ["structWorkFrames"] = _structures?.WorkFrames ?? 0,
             ["totalMb"] = Math.Round(detailMb + patchMb + osmMb, 1),
             // Renderer cost, for the aircraft LOD/perf pass (spec 0002 step 5).
             ["drawCalls"] = RenderingServer.GetRenderingInfo(

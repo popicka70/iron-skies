@@ -151,6 +151,14 @@ Phase D — gameplay and verification
 16. [ ] `--structures-test`: scripted flights over Caen at 150 m, 600 m and 3,000 m at
     400 km/h plus a coast-to-Carpiquet run; telemetry budgets added to
     `tools/check_telemetry.py`. `tools/capture_world_snapshots.sh` for fixed review poses.
+    - 16a [x] counters (`structGeoms`, `structTris*`, `structCommitAvgMs`,
+      `structWorkFrames`) and `check_telemetry.py --budget structures` (DeepSeek, reviewed).
+      The average budget is 1.8 ms over work frames (1.5 ms target + one chunk).
+    - 16b [ ] fixed-altitude scripted flight (`--structures-test`), see spec 0010 P12.
+    - 16c [ ] **first-touch spike**: the same 80 s Caen run gives a worst streaming
+      frame of 1.9–2.2 ms on some runs and 7.6–12.1 ms on others (first instance batch
+      of a Caen cell). Fix (JIT warm-up / main-thread allocations), then require five
+      consecutive passing runs.
 17. [ ] Optional: ortho tint under dropped modern built-up areas (`build_ortho_tiles.py`).
 18. [ ] Docs: `terrain-and-maps.md`, `rendering.md`, `mapgen/README.md`, AGENTS current
     state; close the spec.
