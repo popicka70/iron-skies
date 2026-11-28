@@ -198,5 +198,5 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Changelog
 
-- 2026-11-28 — (this commit) — spec created: tiers, pipeline sub-tasks P1–P12, regions
+- 2026-11-28 — `20f6730` — spec created: tiers, pipeline sub-tasks P1–P12, regions
   R01–R20, Tier B C1–C4, playbook.
