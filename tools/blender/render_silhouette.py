@@ -44,6 +44,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--show-gear", action="store_true",
                         help="keep the landing gear (hidden by default: the "
                              "reference 3-views show the aircraft in flight)")
+    parser.add_argument("--hide-blades", action="store_true",
+                        help="hide propeller blades (3-view drawings show only "
+                             "the spinner); used by tools/blueprint_score.py")
     return parser.parse_args(argv)
 
 
@@ -61,6 +64,13 @@ def hide_gear() -> None:
             obj.hide_set(True)
     for obj in bpy.context.scene.objects:
         if obj.type == "MESH" and obj.name.startswith("Gear"):
+            obj.hide_render = True
+            obj.hide_set(True)
+
+
+def hide_blades() -> None:
+    for obj in bpy.context.scene.objects:
+        if obj.type == "MESH" and "Blades" in obj.name:
             obj.hide_render = True
             obj.hide_set(True)
 
@@ -151,6 +161,8 @@ def main(args: argparse.Namespace) -> None:
     load_scene(args)
     if not args.show_gear:
         hide_gear()
+    if args.hide_blades:
+        hide_blades()
     meshes = visible_meshes()
     if not meshes:
         raise SystemExit("no exterior meshes to render")

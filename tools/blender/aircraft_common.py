@@ -520,7 +520,7 @@ def bake_detail_normal(
     detail_material: str = "panel_line",
     invert: bool = True,
     ignore_materials: Sequence[str] = (
-        "roundel_blue", "roundel_white", "roundel_red"),
+        "roundel_blue", "roundel_white", "roundel_red", "roundel_yellow"),
 ) -> str | None:
     """Bake the detail geometry into a tangent-space normal map and remove it.
 

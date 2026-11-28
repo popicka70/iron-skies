@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Score an aircraft model's silhouettes against its blueprint masks.
+
+Renders the shipped LOD0 orthographically (gear up, propeller blades hidden),
+aligns each view with the matching blueprint mask from `blueprint_extract.py` by
+the best integer translation, and reports:
+
+  * IoU — intersection over union of the two silhouettes;
+  * outline error — mean and 95th-percentile distance (cm) between the upper and
+    lower envelopes of the two silhouettes, column by column.
+
+It also writes an overlay per view (grey = both, red = drawing only, blue = model
+only) so the difference can be read at a glance. This replaces judging shape from
+screenshots: a geometry change is accepted when the numbers improve and pass the
+thresholds in docs/specs/0006-blueprint-driven-aircraft.md.
+
+Usage:
+    python3 tools/blueprint_extract.py --aircraft spitfire-mk9
+    python3 tools/blueprint_score.py --aircraft spitfire-mk9 [--json out.json]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def render_model(aircraft: str, glb: Path, ppm: float, out: Path) -> dict:
+    subprocess.run(
+        ["blender", "--background", "--python",
+         str(ROOT / "tools" / "blender" / "render_silhouette.py"), "--",
+         "--glb", str(glb), "--out", str(out), "--prefix", f"{aircraft}-model",
+         "--ppm", str(ppm), "--views", "side,top", "--hide-blades", "--margin", "0.04"],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    return json.loads((out / f"{aircraft}-model-silhouette.json").read_text())
+
+
+def model_mask(path: Path, view: str) -> np.ndarray:
+    alpha = np.asarray(Image.open(path).convert("RGBA"))[..., 3] > 127
+    if view == "top":
+        # Rendered nose-up with +X to the right; canonical is nose-right, +X on top.
+        alpha = np.rot90(alpha, k=-1)[::-1, :]
+    rows = np.flatnonzero(alpha.any(axis=1))
+    cols = np.flatnonzero(alpha.any(axis=0))
+    return alpha[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+
+
+def rescale(mask: np.ndarray, factor: float) -> np.ndarray:
+    if abs(factor - 1.0) < 1e-6:
+        return mask
+    image = Image.fromarray((mask * 255).astype(np.uint8))
+    size = (max(1, round(mask.shape[1] * factor)), max(1, round(mask.shape[0] * factor)))
+    return np.asarray(image.resize(size, Image.Resampling.LANCZOS)) >= 128
+
+
+def place(a: np.ndarray, b: np.ndarray, dy: int, dx: int) -> tuple[np.ndarray, np.ndarray]:
+    """Put a and b on a shared canvas with b shifted by (dy, dx) from a's centre."""
+    h = max(a.shape[0], b.shape[0]) + 2 * abs(dy) + 4
+    w = max(a.shape[1], b.shape[1]) + 2 * abs(dx) + 4
+    ca = np.zeros((h, w), bool)
+    cb = np.zeros((h, w), bool)
+    ay = (h - a.shape[0]) // 2
+    ax = (w - a.shape[1]) // 2
+    by = (h - b.shape[0]) // 2 + dy
+    bx = (w - b.shape[1]) // 2 + dx
+    ca[ay:ay + a.shape[0], ax:ax + a.shape[1]] = a
+    cb[by:by + b.shape[0], bx:bx + b.shape[1]] = b
+    return ca, cb
+
+
+def iou(a: np.ndarray, b: np.ndarray) -> float:
+    union = np.logical_or(a, b).sum()
+    return float(np.logical_and(a, b).sum() / union) if union else 0.0
+
+
+def best_alignment(ref: np.ndarray, model: np.ndarray, search: int) -> tuple[int, int, float]:
+    best = (0, 0, -1.0)
+    for step in (8, 2, 1):
+        cy, cx = best[0], best[1]
+        span = search if step == 8 else step * 4
+        for dy in range(cy - span, cy + span + 1, step):
+            for dx in range(cx - span, cx + span + 1, step):
+                score = iou(*place(ref, model, dy, dx))
+                if score > best[2]:
+                    best = (dy, dx, score)
+    return best
+
+
+def envelope_error(a: np.ndarray, b: np.ndarray, ppm: float) -> tuple[float, float]:
+    errors = []
+    for col in range(a.shape[1]):
+        ra = np.flatnonzero(a[:, col])
+        rb = np.flatnonzero(b[:, col])
+        if len(ra) and len(rb):
+            errors.append(abs(int(ra[0]) - int(rb[0])))
+            errors.append(abs(int(ra[-1]) - int(rb[-1])))
+        elif len(ra) or len(rb):
+            errors.append(int(len(ra) or len(rb)) // 2)
+    if not errors:
+        return 0.0, 0.0
+    values = np.asarray(errors, float) / ppm * 100.0
+    return float(values.mean()), float(np.percentile(values, 95))
+
+
+def overlay(ref: np.ndarray, model: np.ndarray, path: Path) -> None:
+    image = np.full(ref.shape + (3,), 255, np.uint8)
+    image[ref & model] = (150, 150, 150)
+    image[ref & ~model] = (220, 40, 40)
+    image[model & ~ref] = (40, 90, 220)
+    Image.fromarray(image).save(path)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--aircraft", required=True)
+    parser.add_argument("--glb", type=Path)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--search", type=float, default=0.6,
+                        help="alignment search radius in metres")
+    parser.add_argument("--json", type=Path, help="write the scores here")
+    args = parser.parse_args()
+
+    out = args.out or ROOT / "build" / "blueprint" / args.aircraft
+    record_path = out / f"{args.aircraft}-blueprint.json"
+    if not record_path.exists():
+        raise SystemExit(f"run tools/blueprint_extract.py --aircraft {args.aircraft} first")
+    record = json.loads(record_path.read_text())
+    ppm = float(record["ppm"])
+    glb = args.glb or ROOT / "game" / "assets" / "aircraft" / args.aircraft / "model" / f"{args.aircraft}_lod0.glb"
+    rendered = render_model(args.aircraft, glb, ppm, out)
+
+    scores = {"aircraft": args.aircraft, "glb": str(glb.relative_to(ROOT) if glb.is_relative_to(ROOT) else glb), "views": {}}
+    for view, info in record["views"].items():
+        if view not in rendered["views"]:
+            continue
+        ref = np.asarray(Image.open(info["file"])) >= 128
+        model = model_mask(Path(rendered["views"][view]["file"]), view)
+        model = rescale(model, ppm / float(rendered["views"][view]["pixels_per_metre"]))
+        dy, dx, score = best_alignment(ref, model, int(args.search * ppm))
+        a, b = place(ref, model, dy, dx)
+        mean_cm, p95_cm = envelope_error(a, b, ppm)
+        overlay(a, b, out / f"{args.aircraft}-overlay-{view}.png")
+        scores["views"][view] = {
+            "iou": round(score, 4),
+            "outline_mean_cm": round(mean_cm, 1),
+            "outline_p95_cm": round(p95_cm, 1),
+            "offset_m": [round(dx / ppm, 3), round(-dy / ppm, 3)],
+            "model_size_m": [round(model.shape[1] / ppm, 3), round(model.shape[0] / ppm, 3)],
+            "drawing_size_m": [round(ref.shape[1] / ppm, 3), round(ref.shape[0] / ppm, 3)],
+        }
+        print(f"{args.aircraft} {view:5s} IoU {score:.3f}  outline mean {mean_cm:5.1f} cm"
+              f"  p95 {p95_cm:5.1f} cm  model {model.shape[1] / ppm:.2f}x{model.shape[0] / ppm:.2f} m"
+              f"  drawing {ref.shape[1] / ppm:.2f}x{ref.shape[0] / ppm:.2f} m")
+    if args.json:
+        args.json.write_text(json.dumps(scores, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()
