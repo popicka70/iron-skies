@@ -254,4 +254,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 - 2026-11-28 — `20f6730` — spec created: tiers, pipeline sub-tasks P1–P12, regions
   R01–R20, Tier B C1–C4, playbook.
-- 2026-11-28 — (this commit) — review resolutions: theatres/ is the region directory, ids with year, `--theatre` flag, bundle path, ownership registry, acceptance split into today/target, P1 digest baseline (`check_structures.py --digest`).
+- 2026-11-28 — `f231975` — review resolutions: theatres/ is the region directory, ids with year, `--theatre` flag, bundle path, ownership registry, acceptance split into today/target, P1 digest baseline (`check_structures.py --digest`).
