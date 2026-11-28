@@ -1,0 +1,165 @@
+{
+  "source": "build/blueprint-src/p51d-25/p51d-3view-clean.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:North_American_P-51D_Mustang_3-view_line_drawing_(no_specs).png",
+  "author": "U.S. Military",
+  "license": "Public domain",
+  "threshold": 160,
+  "prepare": {
+    "input": "reference-photos/p51d-25/blueprints/North_American_P-51D_Mustang_3-view_line_drawing_(no_specs).png",
+    "canvas": [
+      2489,
+      2600
+    ],
+    "erase": [
+      {
+        "seed_fill": [
+          185,
+          405
+        ],
+        "why": "side spinner interior (outline cut by blade erase)"
+      },
+      {
+        "seed_fill": [
+          1240,
+          940
+        ],
+        "why": "plan spinner interior"
+      },
+      {
+        "rect": [
+          0,
+          1190,
+          1500,
+          1905
+        ],
+        "why": "front view"
+      },
+      {
+        "line": [
+          290,
+          676.6,
+          1400,
+          443.3
+        ],
+        "width": 16,
+        "why": "ground line"
+      },
+      {
+        "line": [
+          765,
+          298.5,
+          1205,
+          216.1
+        ],
+        "width": 8,
+        "why": "aerial wire canopy-fin"
+      },
+      {
+        "rect": [
+          196,
+          220,
+          238,
+          362
+        ],
+        "why": "upper propeller blade (side)"
+      },
+      {
+        "rect": [
+          196,
+          465,
+          238,
+          605
+        ],
+        "why": "lower propeller blade (side)"
+      },
+      {
+        "rect": [
+          430,
+          505,
+          550,
+          672
+        ],
+        "why": "main wheel and leg (side)"
+      },
+      {
+        "rect": [
+          1236,
+          755,
+          1284,
+          896
+        ],
+        "why": "upper propeller blade (plan)"
+      },
+      {
+        "rect": [
+          1236,
+          984,
+          1284,
+          1130
+        ],
+        "why": "lower propeller blade (plan)"
+      },
+      {
+        "rect": [
+          1050,
+          470,
+          1160,
+          522
+        ],
+        "why": "tail wheel and doors (side)"
+      },
+      {
+        "rect": [
+          1530,
+          635,
+          1554,
+          695
+        ],
+        "why": "gun-bay outline ahead of the starboard LE (plan)"
+      },
+      {
+        "rect": [
+          1530,
+          1203,
+          1552,
+          1265
+        ],
+        "why": "gun-bay outline ahead of the port LE (plan)"
+      },
+      {
+        "move": [
+          130,
+          170,
+          1395,
+          650,
+          130,
+          2050
+        ],
+        "why": "side view below the plan view so the crops do not overlap"
+      }
+    ]
+  },
+  "views": {
+    "side": {
+      "crop": [
+        140,
+        2060,
+        1385,
+        2520
+      ],
+      "flip_x": true,
+      "length_m": 9.83
+    },
+    "top": {
+      "crop": [
+        1190,
+        235,
+        2430,
+        1630
+      ],
+      "flip_x": true,
+      "length_m": 9.83,
+      "span_m": 11.28
+    }
+  }
+}
