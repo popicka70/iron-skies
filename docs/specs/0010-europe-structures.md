@@ -32,9 +32,11 @@ file and the [playbook](../structures-playbook.md).
   `structures-<id>.tar.xz`. `TheatreCatalog` only lists ids with a `meta.json`, so a
   structures-only directory is harmless.
 - **Ownership of overlapping rectangles:** `theatres/structures-regions.toml` (created in
-  P2) lists region ids in priority order with their snapped bounds. A cell belongs to
-  the first region whose bounds contain its south-west corner; a build skips cells
-  owned by an earlier region. Order = the region table order (R01 first).
+  P2) lists region ids in priority order only; each region's snapped bounds live in its
+  own `structures.toml`. A cell or block belongs to the first region whose bounds contain
+  its south-west corner (west/south inclusive, east/north exclusive); a build skips
+  cells and blocks owned by an earlier region. Order = the region table order (R01
+  first).
 
 ## Current state
 
@@ -107,13 +109,21 @@ P2 [ ] **Region configs** (see Conventions). Extend `theatres/<id>/structures.to
    compare or assert them. `load_theatre` no longer requires a terrain `meta.json` (the
    UTM 30N origin is a shared constant) and no longer derives bounds from
    `halfExtentMeters` + `margin_m`. Create `theatres/structures-regions.toml`
-   (priority-ordered ids + `bounds_m`) and enforce the ownership rule in the builder.
+   (priority-ordered ids only; bounds stay in each region's `structures.toml`) and
+   enforce the ownership rule in the builder: a region writes only the cells and blocks
+   whose south-west corner is owned by it, and prints the skipped counts.
    **Normandy moves from ±22,000 to `bounds_m = [-24000, -24000, 24000, 24000]`**, so
    its digest changes in this commit. Verify with `--digest-list` before/after:
    files may change only in the 19–25 km band around the old edge — cells with
    x or y in {−13, −12, −11, −10, 9, 10, 11, 12}, blocks with x or y in {−3, 2},
    and `manifest.json`; every other cell file must be byte-identical. Record the new
    digest here; it becomes the baseline for later refactors.
+   Rebuilt 2026-11-28 on this branch: `digest 27543c03d1b389962b93053adca5f7d3772f7ce3207c7f9f20aa9367bdddc570  (465 files)`;
+   band diff `BAND OK` (386 identical, 21 changed, 58 new, 0 removed). The GHSL
+   warp keeps the pre-P2 window (region bounds inset by the 2 km P2 growth) as a
+   core over an exact read-bounds warp, because GDAL's default warp approximation
+   depends on the destination window and would otherwise flip the mask inside the
+   unchanged area.
 P3 [ ] **Multi-PBF fetch.** `fetch_structure_sources.py --theatre <id>` downloads several
    extracts, pins each, and reports total size; GHSL tiles from region bounds.
 P4 [ ] **Tiled, resumable, parallel build.** Split the region into 64 km build tiles

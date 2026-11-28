@@ -33,7 +33,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from structures_common import (  # noqa: E402
     ARCHETYPE_ID, ARCHETYPES, BRIDGES, FLAG_DESTRUCTIBLE, LINE_KINDS, FLAG_EXTRUDED, FLAG_LANDMARK,
     FLAG_MULTIPART, FORMAT_VERSION, ROOF_ID, ROOFS, TERRAIN_ROOT, Mesh, Record,
-    Theatre, encode_cell, load_era, load_theatre,
+    RegionBounds, Theatre, encode_cell, load_era, load_registry, load_theatre,
+    owner_of,
 )
 
 GENERATOR = "tools/mapgen/build_structures.py 1"
@@ -519,8 +520,20 @@ def to_polygons(theatre: Theatre, items, ring_index: int, inner_index: int):
     return polygons
 
 
+GHSL_RESOLUTION_M = 100.0
+GHSL_CORE_INSET_M = 2000.0    # pre-P2 warp window: region bounds inset by 2 km
+
+
 def ghsl_grid(theatre: Theatre, paths: list[Path]) -> tuple[np.ndarray, float, float, float]:
-    """Built-up fraction (0..1) on a 100 m local grid covering the bounds."""
+    """Built-up fraction (0..1) on a 100 m local grid covering the read bounds.
+
+    GDAL's default warp approximation depends on the destination window, so
+    extending the window (P2 grew the reference bundle from ±22 km to ±24 km)
+    shifts source samples inside the unchanged area and flips the mask there.
+    The pre-P2 window — the region bounds inset by the 2 km P2 growth — is
+    therefore warped as before and pasted over an exact warp of the read
+    bounds. Only the new ring can change, and a new region is unaffected.
+    """
     import zipfile
 
     import rasterio
@@ -528,25 +541,37 @@ def ghsl_grid(theatre: Theatre, paths: list[Path]) -> tuple[np.ndarray, float, f
     from rasterio.transform import from_origin
     from rasterio.warp import reproject
 
-    w, s, e, n = theatre.local_bounds()
-    resolution = 100.0
-    width = int(math.ceil((e - w) / resolution))
-    height = int(math.ceil((n - s) / resolution))
-    dst = np.zeros((height, width), dtype=np.float32)
-    dst_transform = from_origin(theatre.origin_e + w, theatre.origin_n + n,
-                                resolution, resolution)
-    for path in paths:
-        name = next(x for x in zipfile.ZipFile(path).namelist() if x.endswith(".tif"))
-        with rasterio.open(f"/vsizip/{path}/{name}") as src:
-            band = np.zeros_like(dst)
-            reproject(
-                source=rasterio.band(src, 1), destination=band,
-                src_nodata=src.nodata, dst_nodata=0.0,
-                dst_transform=dst_transform, dst_crs=theatre.crs,
-                resampling=Resampling.nearest)
-            np.maximum(dst, band, out=dst)
+    def warp(w: float, s: float, e: float, n: float, tolerance: float) -> np.ndarray:
+        width = int(math.ceil((e - w) / GHSL_RESOLUTION_M))
+        height = int(math.ceil((n - s) / GHSL_RESOLUTION_M))
+        grid = np.zeros((height, width), dtype=np.float32)
+        transform = from_origin(theatre.origin_e + w, theatre.origin_n + n,
+                                GHSL_RESOLUTION_M, GHSL_RESOLUTION_M)
+        for path in paths:
+            name = next(x for x in zipfile.ZipFile(path).namelist()
+                        if x.endswith(".tif"))
+            with rasterio.open(f"/vsizip/{path}/{name}") as src:
+                band = np.zeros_like(grid)
+                reproject(
+                    source=rasterio.band(src, 1), destination=band,
+                    src_nodata=src.nodata, dst_nodata=0.0,
+                    dst_transform=transform, dst_crs=theatre.crs,
+                    resampling=Resampling.nearest, tolerance=tolerance)
+                np.maximum(grid, band, out=grid)
+        return grid
+
+    w, s, e, n = theatre.read_bounds()
+    dst = warp(w, s, e, n, tolerance=0.0)
+    w0, s0, e0, n0 = theatre.local_bounds()
+    if e0 - w0 > 2 * GHSL_CORE_INSET_M and n0 - s0 > 2 * GHSL_CORE_INSET_M:
+        core = warp(w0 + GHSL_CORE_INSET_M, s0 + GHSL_CORE_INSET_M,
+                    e0 - GHSL_CORE_INSET_M, n0 - GHSL_CORE_INSET_M,
+                    tolerance=0.125)
+        col = int(round((w0 + GHSL_CORE_INSET_M - w) / GHSL_RESOLUTION_M))
+        row = int(round((n - (n0 - GHSL_CORE_INSET_M)) / GHSL_RESOLUTION_M))
+        dst[row:row + core.shape[0], col:col + core.shape[1]] = core
     # GHS-BUILT-S stores built-up m² per 100 m cell (0..10,000).
-    return np.clip(dst / 10_000.0, 0.0, 1.0), w, n, resolution
+    return np.clip(dst / 10_000.0, 0.0, 1.0), w, n, GHSL_RESOLUTION_M
 
 
 def ghsl_at(grid, x: float, y: float) -> float:
@@ -562,7 +587,12 @@ def ghsl_at(grid, x: float, y: float) -> float:
 
 
 def height_sampler(theatre: Theatre):
-    meta = json.loads((TERRAIN_ROOT / theatre.id / "meta.json").read_text())
+    meta_path = TERRAIN_ROOT / theatre.id / "meta.json"
+    if not meta_path.exists():
+        print(f"warning: {meta_path} missing; using a constant 0 m height sampler "
+              "(spec 0010 P5 replaces this with a continental sampler)")
+        return lambda x, y: 0.0
+    meta = json.loads(meta_path.read_text())
     raw = np.fromfile(TERRAIN_ROOT / theatre.id / meta["heightmapFile"], dtype="<i2")
     width, height = meta["width"], meta["height"]
     grid = raw.reshape(height, width).astype(np.float32)   # rows south → north
@@ -591,12 +621,14 @@ BLOCK_MIN_AREA_M2 = 300.0
 
 
 def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
-                 out: Path, lines: dict | None = None) -> list[dict]:
+                 out: Path, lines: dict | None = None,
+                 regions: list[RegionBounds] | None = None) -> tuple[list[dict], int]:
     """L2 product: per block cell, buffered footprints merged into prisms.
 
     Each merged piece becomes an extruded mesh whose eave is the area-weighted
     mean of the member buildings; church towers are carried as records so
-    spires still read at 5–20 km. Same codec as instance cells.
+    spires still read at 5–20 km. Same codec as instance cells. Blocks owned by
+    an earlier region in ``regions`` are skipped; returns (entries, skipped).
     """
     from shapely import STRtree
     from shapely.ops import unary_union
@@ -615,10 +647,15 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
     for stale in block_dir.glob("b_*.bin"):
         stale.unlink()
     entries = []
+    skipped = 0
     lines = lines or {}
+    regions = regions or []
     for key in sorted(set(groups) | set(tower_groups) | set(lines)):
-        members = groups.get(key, [])
         ox, oy = key[0] * size, key[1] * size
+        if regions and owner_of(ox, oy, regions) != theatre.id:
+            skipped += 1
+            continue
+        members = groups.get(key, [])
         meshes = []
         if members:
             merged = unary_union([fp.polygon.buffer(BLOCK_BUFFER_M, join_style="mitre")
@@ -663,7 +700,7 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
     print(f"Blocks: {len(entries)} block cells, "
           f"{sum(e['meshes'] for e in entries)} merged prisms, "
           f"{sum(e['bytes'] for e in entries) / 1_048_576:.1f} MiB")
-    return entries
+    return entries, skipped
 
 
 @dataclass
@@ -744,19 +781,36 @@ def apply_density(kept: list[Footprint], era: dict) -> list[Footprint]:
     return result
 
 
+def region_entries(theatre: Theatre, registry: list[str]) -> list[RegionBounds]:
+    """Resolve registry ids to bounds, failing if this theatre is not listed."""
+    if theatre.id not in registry:
+        raise SystemExit(f"{theatre.id} is not listed in the structure ownership "
+                         f"registry theatres/structures-regions.toml "
+                         f"(regions = {registry})")
+    return [RegionBounds(region_id,
+                         theatre.bounds_m if region_id == theatre.id
+                         else load_theatre(region_id).bounds_m)
+            for region_id in registry]
+
+
 def build(theatre: Theatre, args, *, osm_file: Path | None = None,
           ghsl_files: list[Path] | None = None, sample_height=None,
-          out_dir: Path | None = None) -> dict:
+          out_dir: Path | None = None, registry: list[str] | None = None) -> dict:
     """Build one theatre bundle.
 
     The keyword arguments exist so ``test_structures_fixture.py`` can run this
     real pipeline offline on a tiny hand-made OSM file; they default to today's
     pinned inputs and outputs (lock file, GHSL tiles, theatre heightmap, bundle
-    directory). ``ghsl_files=[]`` yields an all-zero built-up grid (``ghsl_grid``
-    starts from zeros and only max-merges the tiles it is given).
+    directory, ``theatres/structures-regions.toml``). ``ghsl_files=[]`` yields an
+    all-zero built-up grid (``ghsl_grid`` starts from zeros and only max-merges
+    the tiles it is given). ``registry`` is the ownership order; the builder
+    writes only cells and blocks this theatre owns.
     """
     from fetch_structure_sources import ghsl_paths, osm_path
 
+    if registry is None:
+        registry = load_registry()
+    regions = region_entries(theatre, registry)
     if osm_file is None:
         osm_file = osm_path(theatre)
     if ghsl_files is None:
@@ -884,8 +938,13 @@ def build(theatre: Theatre, args, *, osm_file: Path | None = None,
           f"dropped {network_stats['dropped']} ({time.time() - t_net:.0f} s)")
     for key in cell_lines:
         cells[key]   # defaultdict: cells with only roads still get a file
-    for (x, y) in sorted(cells):
-        cell = cells[(x, y)]
+    skipped_cells = 0
+    for key in sorted(cells):
+        if owner_of(key[0] * size, key[1] * size, regions) != theatre.id:
+            skipped_cells += 1
+            continue
+        x, y = key
+        cell = cells[key]
         cell.records.sort(key=lambda r: r.id)
         cell.meshes.sort(key=lambda m: m.id)
         lines_here = cell_lines.get((x, y), [])
@@ -897,12 +956,17 @@ def build(theatre: Theatre, args, *, osm_file: Path | None = None,
                         "meshes": len(cell.meshes), "lines": len(lines_here),
                         "bytes": len(blob)})
 
-    block_entries = build_blocks(theatre, kept, towers, out, block_lines)
+    block_entries, skipped_blocks = build_blocks(
+        theatre, kept, towers, out, block_lines, regions)
+    print(f"Ownership: skipped {skipped_cells} cell(s) and {skipped_blocks} block(s) "
+          f"owned by an earlier region (registry {registry})")
     lock = theatre.read_lock()
     manifest = {
         "version": FORMAT_VERSION,
         "generator": GENERATOR,
         "theatre": theatre.id,
+        "tier": theatre.tier,
+        "registry": list(registry),
         "crs": theatre.crs,
         "origin": {"easting": theatre.origin_e, "northing": theatre.origin_n},
         "cellSizeMeters": size,
@@ -910,7 +974,7 @@ def build(theatre: Theatre, args, *, osm_file: Path | None = None,
         "boundsMeters": list(theatre.local_bounds()),
         "era": era.get("region"),
         "year": era.get("year"),
-        "palette": era.get("palette"),
+        "palette": theatre.config.get("region", {}).get("palette") or era.get("palette"),
         "archetypes": list(ARCHETYPES),
         "roofs": list(ROOFS),
         "lineKinds": list(LINE_KINDS),

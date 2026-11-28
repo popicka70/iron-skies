@@ -17,6 +17,15 @@ THEATRES = ROOT / "theatres"
 TERRAIN_ROOT = ROOT / "game" / "assets" / "terrain"
 ERA_ROOT = Path(__file__).resolve().parent / "era"
 CACHE = Path.home() / ".cache" / "iron-skies"
+REGISTRY_PATH = THEATRES / "structures-regions.toml"
+
+# One frame for every region (playbook §3 invariant 1): UTM 30N, shared origin.
+CRS = "EPSG:32630"
+ORIGIN_EASTING = 691506.364
+ORIGIN_NORTHING = 5455241.9
+read_margin_m = 3000.0        # OSM/GHSL are read this far beyond the region bounds
+TIERS = ("A", "B")
+BOUNDS_STEP_M = 8000.0        # region bounds snap to the block grid
 
 
 @dataclass(frozen=True)
@@ -25,13 +34,10 @@ class Theatre:
     crs: str
     origin_e: float
     origin_n: float
-    half_extent: float
+    bounds_m: tuple[float, float, float, float]
+    tier: str
     config: dict
     lock_path: Path
-
-    @property
-    def margin(self) -> float:
-        return float(self.config.get("margin_m", 2000.0))
 
     @property
     def cell_size(self) -> float:
@@ -42,15 +48,20 @@ class Theatre:
         return float(self.config.get("block_size_m", 8000.0))
 
     def local_bounds(self) -> tuple[float, float, float, float]:
-        """(west, south, east, north) in local metres, including the margin."""
-        r = self.half_extent + self.margin
-        return -r, -r, r, r
+        """(west, south, east, north) in local metres: the region's own bounds."""
+        return self.bounds_m
+
+    def read_bounds(self) -> tuple[float, float, float, float]:
+        """Local bounds expanded by ``read_margin_m`` for OSM/GHSL input."""
+        w, s, e, n = self.bounds_m
+        return (w - read_margin_m, s - read_margin_m,
+                e + read_margin_m, n + read_margin_m)
 
     def wgs84_bounds(self) -> tuple[float, float, float, float]:
-        """(west, south, east, north) degrees enclosing the local bounds."""
+        """(west, south, east, north) degrees enclosing the read bounds."""
         from rasterio.warp import transform
 
-        w, s, e, n = self.local_bounds()
+        w, s, e, n = self.read_bounds()
         xs = [self.origin_e + x for x in (w, e, w, e, 0.0, 0.0, w, e)]
         ys = [self.origin_n + y for y in (s, s, n, n, s, n, 0.0, 0.0)]
         lons, lats = transform(self.crs, "EPSG:4326", xs, ys)
@@ -68,24 +79,98 @@ class Theatre:
         self.lock_path.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n")
 
 
+def parse_bounds(values, where: str) -> tuple[float, float, float, float]:
+    """Validate ``[west, south, east, north]`` local metres on the 8 km grid."""
+    if not isinstance(values, list) or len(values) != 4:
+        raise SystemExit(f"{where}: expected four numbers (west, south, east, north)")
+    bounds = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise SystemExit(f"{where}: {value!r} is not a number")
+        bounds.append(float(value))
+    for value in bounds:
+        if value % BOUNDS_STEP_M != 0.0:
+            raise SystemExit(f"{where}: {value:g} is not a multiple of "
+                             f"{BOUNDS_STEP_M:g} m")
+    w, s, e, n = bounds
+    if not w < e:
+        raise SystemExit(f"{where}: west {w:g} is not west of east {e:g}")
+    if not s < n:
+        raise SystemExit(f"{where}: south {s:g} is not south of north {n:g}")
+    return w, s, e, n
+
+
 def load_theatre(theatre_id: str) -> Theatre:
+    """Load a region's structures config; a terrain ``meta.json`` is optional."""
     config_path = THEATRES / theatre_id / "structures.toml"
     if not config_path.exists():
         raise SystemExit(f"{config_path} missing: theatre has no structures config")
     config = tomllib.loads(config_path.read_text())
+    region = config.get("region")
+    if not isinstance(region, dict):
+        raise SystemExit(f"{config_path}: missing [region] table "
+                         "(bounds_m and tier are required)")
+    bounds = parse_bounds(region.get("bounds_m"), f"{config_path} [region] bounds_m")
+    tier = region.get("tier")
+    if tier not in TIERS:
+        raise SystemExit(f"{config_path} [region] tier {tier!r} is not one of {TIERS}")
+    palette = region.get("palette")
+    if palette is not None and not isinstance(palette, str):
+        raise SystemExit(f"{config_path} [region] palette {palette!r} is not a string")
     meta_path = TERRAIN_ROOT / theatre_id / "meta.json"
-    if not meta_path.exists():
-        raise SystemExit(f"{meta_path} missing: build the theatre terrain first")
-    meta = json.loads(meta_path.read_text())
+    if meta_path.exists():
+        meta = json.loads(meta_path.read_text())
+        crs = meta.get("crs", CRS)
+        easting = float(meta["origin"]["easting"])
+        northing = float(meta["origin"]["northing"])
+        if crs != CRS or easting != ORIGIN_EASTING or northing != ORIGIN_NORTHING:
+            raise SystemExit(
+                f"{meta_path}: frame {crs} @ {easting},{northing} != shared "
+                f"{CRS} @ {ORIGIN_EASTING},{ORIGIN_NORTHING}")
     return Theatre(
         id=theatre_id,
-        crs=meta.get("crs", "EPSG:32630"),
-        origin_e=float(meta["origin"]["easting"]),
-        origin_n=float(meta["origin"]["northing"]),
-        half_extent=float(meta["halfExtentMeters"]),
+        crs=CRS,
+        origin_e=ORIGIN_EASTING,
+        origin_n=ORIGIN_NORTHING,
+        bounds_m=bounds,
+        tier=tier,
         config=config,
         lock_path=config_path.with_name("structures.lock.json"),
     )
+
+
+@dataclass(frozen=True)
+class RegionBounds:
+    """One registry entry: a region id and the bounds from its structures.toml."""
+    id: str
+    bounds_m: tuple[float, float, float, float]
+
+
+def load_registry(path: Path = REGISTRY_PATH) -> list[str]:
+    """Region ids in ownership priority order (spec 0010 Conventions)."""
+    if not path.exists():
+        raise SystemExit(f"{path} missing: structure ownership registry")
+    data = tomllib.loads(path.read_text())
+    regions = data.get("regions")
+    if not isinstance(regions, list) or not regions \
+            or not all(isinstance(region, str) for region in regions):
+        raise SystemExit(f"{path}: 'regions' must be a non-empty list of region ids")
+    if len(set(regions)) != len(regions):
+        raise SystemExit(f"{path}: duplicate region id in 'regions'")
+    return regions
+
+
+def owner_of(x0: float, y0: float, regions: list[RegionBounds]) -> str | None:
+    """Owner of the cell/block whose south-west corner is ``(x0, y0)``.
+
+    The first region whose bounds contain the corner owns it. West and south
+    are inclusive, east and north exclusive, so adjacent regions tile cleanly.
+    """
+    for region in regions:
+        w, s, e, n = region.bounds_m
+        if w <= x0 < e and s <= y0 < n:
+            return region.id
+    return None
 
 
 def load_era(name: str) -> dict:

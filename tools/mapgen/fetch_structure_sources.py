@@ -72,7 +72,7 @@ def resolve_geofabrik_snapshot(region: str) -> str:
 def ghsl_tiles(theatre: Theatre) -> list[str]:
     from rasterio.warp import transform
 
-    w, s, e, n = theatre.local_bounds()
+    w, s, e, n = theatre.read_bounds()
     steps = 8
     xs, ys = [], []
     for i in range(steps + 1):
