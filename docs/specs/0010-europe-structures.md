@@ -233,7 +233,7 @@ P10 [ ] **Tier B product.** Continental pass writing only blocks: primary/second
    load only where no Tier A block exists.
 P11 [ ] **Server/obstacle at scale.** Lazy cell loading with an LRU for the obstacle
    query (mirrors the 128-tile height LRU).
-P12 [ ] **Region perf gate.** `tools/structures_flight_paths.py --theatre <id>` reads the
+P12 [x] **Region perf gate.** `tools/structures_flight_paths.py --theatre <id>` reads the
    region bundle (`structures/manifest.json`), picks the `--count 3` densest 2 km cells by
    record count (centres ≥ 6 km apart), emits a straight 16 km pass through each centre
    (heading through the next-densest centre) plus one path chaining all centres, and
@@ -380,3 +380,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — `b6020b1`, `c99f12c` — P4a: 64 km tiled build (bucket → per-tile build → merge) byte-identical to the single pass incl. manifest; ownership follows the cell key (fixed in review); verified after merging P5: single = tiled = `c8f0a21e…`. DeepSeek, reviewed by Claude.
 - 2026-11-28 — `bfe3bf2` + review fix — P4b: `--tiled --workers N`, bucket/tile markers keyed by inputs + code hash (GHSL and height-source keys added in review), JSONL log, stale-file cleanup, 8 resume tests. Normandy 4 workers 2 m 3 s (single 3 m 30 s), no-op rerun 0.37 s, digest `c8f0a21e…`. DeepSeek, reviewed by Claude.
 - 2026-11-28 — `9fa03d2` — P8: `package_terrain.py --structures <id>` / `--structures-all` (deterministic `structures-<id>.tar.xz`, checker-gated, digest in the manifest), `fetch_terrain_bundle.py` installs and verifies `kind: structures`; Normandy archive 8.7 MiB (cells already zlib, xz gains ~0 %). DeepSeek, reviewed by Claude.
+- 2026-11-29 — `eb89c69` — P12 (+0009 16b): `tools/structures_flight_paths.py` (densest non-adjacent cells, 16 km passes + chain) and `--structures-test` scripted fixed-AGL flight; `check_telemetry.py --agl`. Normandy 4 paths/74 km: AGL ±25 m 99.8 %, worst streaming 2.8 ms, PASS. DeepSeek, reviewed by Claude.
