@@ -155,9 +155,21 @@ P4 [ ] **Tiled, resumable, parallel build** — split (2026-11-28):
    - P4c [ ] **Country scale.** Disk-backed node-location index (pyosmium
      `sparse_file_array` or osmium-tool), memory cap, measured on France
      (time, peak RSS, intermediate size); record numbers here.
-P5 [ ] **Height source for estimates.** Replace the theatre heightmap sampler with a
-   continental one (30 m tiles → 90 m tiles → 250/500 m → 2 km base) used for elevation
-   estimates and bridge valley depth.
+P5 [x] **Height source for estimates.** `tools/mapgen/height_source.py` replaces the
+   theatre-only sampler: `height_sampler(theatre)` returns the first installed source
+   that covers the point — the region's own terrain layer (Normandy 25 m, ±20 km, the
+   pre-P5 bilinear code unchanged), `europe-30m-tiles-1944`, `europe-90m-tiles-1944`
+   (lazy LRU of 16 decoded tiles, zlib or raw int16, the runtime's tile indexing and
+   north-to-south rows with the `tileStride` overlap), then `europe-250m-1944`,
+   `europe-500m-1944` and `europe-1944` (single files). Ocean samples, missing tiles
+   and points outside an extent fall through to the next source; with nothing installed
+   the estimate is 0 m. Used for record `elevation` and bridge valley depth. Built
+   2026-11-28 on `feature/0010-p5-height-source`: digest
+   `2ba67f5d9a84d2483c04fc73810f572a1f363f44586c3771ea9850ef886137a1` (465 files),
+   checker 0 issues. `--digest-list` before/after: only `manifest.json`, 113 cells and
+   14 blocks changed, all with x or y in {−12, −11, 10, 11} (cells) / {−3, 2} (blocks);
+   2 bridges changed type (`viaduct` 6 → 4, `stone_arch` 563 → 565). Synthetic
+   catalog/seam/row-order/fall-through tests in `tests/python/test_height_source.py`.
 P6 [x] **Golden fixture.** A hand-written `tests/data/structures/mini.osm` (≈40
    buildings, roads, a rail bridge, a church, a castle) and an end-to-end test that runs
    the builder on it and checks the counts and the checker — no network, runs in CI.
@@ -282,6 +294,10 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
   overrides, deferred to the damage-state work (ADR-0003).
 - **Build cost.** France alone is ~4 GiB of PBF and tens of millions of footprints;
   without P4 a build cannot finish. P4 is the critical path.
+- **Below-sea-level land (polders).** Offline height estimates treat ≤ 0 m as sea and
+  the runtime terrain renders ≤ 0.5 m as sea, so Dutch polders (≈ −5 m) are flattened
+  to sea level. Only estimates/bridge depth are affected offline; the runtime water
+  rule is a terrain issue to solve before R06 (record it there).
 - **Package size.** Tier A everywhere would be ~40 GiB; hence tiers and optional
   per-region bundles.
 
@@ -304,3 +320,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — `7b97c53`, `b65325a` — P2: `[region] bounds_m` + tier, ids-only ownership registry, terrain-free regions, GHSL sampled in the source raster (extent-invariant; first attempt's legacy-window overlay rejected in review). Normandy ±24 km: 434 cells, digest `57cafa8d…` (465 files). DeepSeek, reviewed by Claude.
 - 2026-11-28 — `2a02b0b` — L2 notch fix: block membership by representative point; Normandy +222 prisms (30,516), cells unchanged, digest `46c5a005…`. DeepSeek, reviewed by Claude.
 - 2026-11-28 — `4a5d78b` — P3: `[osm] extracts` list, per-extract lock (Normandy migrated in place, no repin), first-occurrence dedupe of buildings/landuse/places/ways; split-fixture test proves dedupe. Normandy cells/blocks unchanged, digest `d8b9da33…` (manifest `sources` only). DeepSeek, reviewed by Claude.
+- 2026-11-28 — `e8e88e9` — P5: `tools/mapgen/height_source.py` chain (region layer → 30 m → 90 m → 250/500 m → 2 km tiles, lazy LRU); Normandy interior unchanged, 20–24 km band now real heights (2 viaducts → stone arch); digest `c8f0a21e…` after merging 13a. DeepSeek, reviewed by Claude.
