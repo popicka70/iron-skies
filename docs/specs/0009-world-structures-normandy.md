@@ -139,7 +139,7 @@ Phase C — runtime
     code-assembled `LandmarkKit` recipes per kind (no Blender GLBs), `landmarks.json` in
     the bundle, generic records inside a landmark footprint suppressed, near/far LOD of
     the same recipe drawn to 40 km (octahedral impostors deferred). Sub-steps:
-    13a schema + builder output + tests (done, pending merge); 13b `LandmarkKit`
+    13a schema + builder output + tests [x]; 13b `LandmarkKit`
     castle/chateau/church/abbey;
     13c lighthouse/works/bascule (Pegasus); 13d Normandy `landmarks.toml` (OSM ids
     verified in the PBF) + review snapshots.
@@ -235,3 +235,4 @@ visible at 400 km/h.
 - 2026-11-28 — `90d16d4` — steps 7–10: code-generated roof kit, structure shader, streamer with L2 ring, Normandy palette.
 - 2026-11-28 — `318c3da` — terrain: base mesh cut out near the camera (it hid valley floors).
 - 2026-11-28 — `d81dbc4` — steps 11–12: era-filtered roads, railways and procedural bridges (format v2).
+- 2026-11-28 — `038f2b9` — step 13a: `landmarks.toml` schema (`tools/mapgen/landmarks.py`), OSM/manual footprints, `landmarks.json`, generic suppression, checker; Normandy unchanged except `landmarks: 0` (digest `6d897164…`). DeepSeek, reviewed by Claude.
