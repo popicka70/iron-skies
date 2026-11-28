@@ -194,4 +194,4 @@ visible at 400 km/h.
 - 2026-11-28 — `b03bc82` — step 4: structures builder, format v1 codec, Normandy counts.
 - 2026-11-28 — `5a69497` — step 5: bundle checker, 20 Python unit tests, CI job; unique multi-ring IDs.
 - 2026-11-28 — `78d07a5` — step 6: L2 merged block prisms per 8 km block cell.
-- 2026-11-28 — (this commit) — steps 7–10: code-generated roof kit, structure shader, streamer with L2 ring, Normandy palette.
+- 2026-11-28 — `90d16d4` — steps 7–10: code-generated roof kit, structure shader, streamer with L2 ring, Normandy palette.
