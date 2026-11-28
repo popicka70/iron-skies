@@ -92,6 +92,13 @@ public sealed partial class StructureStreamer : Node3D
         public StructureCell.Data? Data { get; init; }
         public int[] RoofStart { get; init; } = Array.Empty<int>();   // per roof, into Data.Records
         public int[] RoofCount { get; init; } = Array.Empty<int>();
+        public float[][] Buffers { get; init; } = Array.Empty<float[]>();
+        public List<Vector3> Vertices { get; init; } = new();
+        public List<Vector2> Uv { get; init; } = new();
+        public List<Vector2> Uv2 { get; init; } = new();
+        public List<Color> Colors { get; init; } = new();
+        public NetMesh Roads { get; init; } = new();
+        public NetMesh Bridges { get; init; } = new();
         public string? Error { get; init; }
     }
 
@@ -104,13 +111,13 @@ public sealed partial class StructureStreamer : Node3D
         public int[] Filled = Array.Empty<int>();
         public int RecordIndex;
         public int MeshIndex;
-        public readonly List<Vector3> Vertices = new();
-        public readonly List<Vector2> Uv = new();
-        public readonly List<Vector2> Uv2 = new();
-        public readonly List<Color> Colors = new();
+        public List<Vector3> Vertices = new();
+        public List<Vector2> Uv = new();
+        public List<Vector2> Uv2 = new();
+        public List<Color> Colors = new();
         public int LineIndex;
-        public readonly NetMesh Roads = new();
-        public readonly NetMesh Bridges = new();
+        public NetMesh Roads = new();
+        public NetMesh Bridges = new();
         public List<Action>? CommitSteps;
         public int CommitIndex;
         public Node3D? Node;
@@ -281,6 +288,7 @@ public sealed partial class StructureStreamer : Node3D
             Shader = GD.Load<Shader>("res://assets/shaders/network.gdshader"),
         };
         VerifyBufferLayout();
+        WarmUp();
 
         _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "structures-io" };
         _worker.Start();
@@ -288,6 +296,70 @@ public sealed partial class StructureStreamer : Node3D
         GD.Print($"Structures: {_cellCatalog.Count} cells @ {_cellSize:0} m, "
                  + $"{_blockCatalog.Count} blocks @ {_blockSize:0} m, palette {manifest.Palette}");
         return true;
+    }
+
+    /// <summary>
+    /// Runs the hot streaming paths once on throwaway data so the first cell that
+    /// enters the ring never pays for JIT mid-stream (spec 0009 step 16c). The
+    /// synthetic record and lines sit beside the airfield, outside its clear zone,
+    /// and nothing they produce is kept.
+    /// </summary>
+    private void WarmUp()
+    {
+        const double east = 1500.0, north = 5900.0;
+        _map.HeightAt(east, north);
+        _map.HeightAt(east + 4.0, north - 3.0);
+
+        var job = new Job
+        {
+            Decoded = new Decoded { Request = new Request(Kind.Cell, 0, 0, "") },
+            Key = 0,
+            Buffers = new float[StructureCell.RoofCount][],
+            Filled = new int[StructureCell.RoofCount],
+        };
+        for (int roof = 0; roof < StructureCell.RoofCount; roof++)
+        {
+            job.Buffers[roof] = new float[FloatsPerInstance];
+        }
+
+        var record = new StructureCell.Record
+        {
+            Id = 1,
+            East = (float)east,
+            North = (float)north,
+            Yaw = 0.3f,
+            Length = 9.0f,
+            Width = 7.0f,
+            Eave = 6.0f,
+            Roof = StructureCell.Roof.Gable,
+            Pitch = 45,
+            Archetype = 0,
+            Variant = 0,
+        };
+        AddInstance(job, record, 0.0, 0.0, 0.0, 0.0);
+
+        var roads = new NetMesh();
+        var bridges = new NetMesh();
+        var frame = new StructureNetwork.Frame(0.0, 0.0, 0.0, 0.0);
+        var road = new StructureCell.Line
+        {
+            Kind = StructureCell.LineKind.Tertiary,
+            Width = 6.0f,
+            Points = new[] { (float)east, (float)north, (float)east + 80.0f, (float)north },
+        };
+        StructureNetwork.AddLine(roads, bridges, road, frame, _map);
+        var bridge = new StructureCell.Line
+        {
+            Kind = StructureCell.LineKind.Secondary,
+            Flags = StructureCell.LineBridge,
+            Bridge = StructureCell.Bridge.StoneArch,
+            Width = 8.0f,
+            Points = new[]
+            {
+                (float)east, (float)north, (float)east + 60.0f, (float)north + 10.0f,
+            },
+        };
+        StructureNetwork.AddLine(roads, bridges, bridge, frame, _map);
     }
 
     public override void _ExitTree()
@@ -549,12 +621,109 @@ public sealed partial class StructureStreamer : Node3D
                 }
             }
 
-            return new Decoded { Request = request, Data = data, RoofStart = start, RoofCount = count };
+            // Instance buffers are allocated here on the worker thread; the main
+            // thread only fills them (spec 0009 step 16c).
+            var buffers = new float[StructureCell.RoofCount][];
+            for (int roof = 0; roof < StructureCell.RoofCount; roof++)
+            {
+                buffers[roof] = new float[count[roof] * FloatsPerInstance];
+            }
+
+            // Upper bound for the baked-vertex lists (walls 6 per ring edge plus
+            // the roof triangulation); pre-sizing avoids list regrowth on the
+            // main thread.
+            int baked = 0;
+            foreach (StructureCell.Mesh mesh in data.Meshes)
+            {
+                foreach (int ring in mesh.RingSizes)
+                {
+                    baked += ring * 6;
+                }
+
+                baked += mesh.Triangles.Length;
+            }
+
+            (int roadVerts, int bridgeVerts) = NetworkCapacity(data);
+            return new Decoded
+            {
+                Request = request,
+                Data = data,
+                RoofStart = start,
+                RoofCount = count,
+                Buffers = buffers,
+                Vertices = new List<Vector3>(baked),
+                Uv = new List<Vector2>(baked),
+                Uv2 = new List<Vector2>(baked),
+                Colors = new List<Color>(baked),
+                Roads = new NetMesh(roadVerts),
+                Bridges = new NetMesh(bridgeVerts),
+            };
         }
         catch (Exception error)
         {
             return new Decoded { Request = request, Error = error.Message };
         }
+    }
+
+    /// <summary>
+    /// Upper-bound vertex counts for the road and bridge accumulators, from the
+    /// same densify step and segment cap as <see cref="StructureNetwork"/>. Sizing
+    /// the lists here (worker thread) keeps large network meshes from regrowing
+    /// and copying on the main thread.
+    /// </summary>
+    private static (int Roads, int Bridges) NetworkCapacity(StructureCell.Data data)
+    {
+        int roads = 0, bridges = 0;
+        foreach (StructureCell.Line line in data.Lines)
+        {
+            if (line.Points.Length < 4)
+            {
+                continue;
+            }
+
+            bool bridge = (line.Flags & StructureCell.LineBridge) != 0
+                && line.Bridge != StructureCell.Bridge.None;
+            int samples = NetworkSamples(
+                line, bridge ? StructureNetwork.DeckStep : StructureNetwork.DrapeStep);
+            if (samples < 2)
+            {
+                continue;
+            }
+
+            if (bridge)
+            {
+                // Deck, walkway, sides and parapets are ~102 vertices per segment;
+                // piers, arches and trusses add a bounded extra per bridge.
+                bridges += (samples - 1) * 120 + 4_000;
+            }
+            else
+            {
+                roads += (samples - 1) * 6;
+            }
+        }
+
+        return (roads, bridges);
+    }
+
+    private static int NetworkSamples(StructureCell.Line line, double step)
+    {
+        int samples = 0;
+        int points = line.Points.Length / 2;
+        for (int i = 0; i < points - 1; i++)
+        {
+            double e0 = line.Points[i * 2], n0 = line.Points[i * 2 + 1];
+            double e1 = line.Points[i * 2 + 2], n1 = line.Points[i * 2 + 3];
+            double length = Math.Sqrt((e1 - e0) * (e1 - e0) + (n1 - n0) * (n1 - n0));
+            if (length < 0.05)
+            {
+                continue;
+            }
+
+            int steps = Math.Clamp((int)Math.Ceiling(length / step), 1, 200);
+            samples += samples == 0 ? steps + 1 : steps;
+        }
+
+        return samples;
     }
 
     private static byte[] ReadFileBytes(string path)
@@ -580,15 +749,21 @@ public sealed partial class StructureStreamer : Node3D
             return null;
         }
 
-        var job = new Job { Decoded = decoded, Key = key };
-        job.Buffers = new float[StructureCell.RoofCount][];
-        job.Filled = new int[StructureCell.RoofCount];
-        for (int roof = 0; roof < StructureCell.RoofCount; roof++)
+        // All buffers and vertex lists were allocated on the worker thread in
+        // Decode; this only wires them to the job (spec 0009 step 16c).
+        return new Job
         {
-            job.Buffers[roof] = new float[decoded.RoofCount[roof] * FloatsPerInstance];
-        }
-
-        return job;
+            Decoded = decoded,
+            Key = key,
+            Buffers = decoded.Buffers,
+            Filled = new int[StructureCell.RoofCount],
+            Vertices = decoded.Vertices,
+            Uv = decoded.Uv,
+            Uv2 = decoded.Uv2,
+            Colors = decoded.Colors,
+            Roads = decoded.Roads,
+            Bridges = decoded.Bridges,
+        };
     }
 
     /// <summary>Advances a job within the budget; returns true once committed.</summary>
@@ -608,7 +783,11 @@ public sealed partial class StructureStreamer : Node3D
             AddInstance(job, data.Records[job.RecordIndex], originEast, originNorth,
                 centreEast, centreNorth);
             job.RecordIndex++;
-            if ((job.RecordIndex & 31) == 0 && Elapsed(start) >= budgetMilliseconds)
+            // Check eight times as often over a job's first records, so a slow
+            // first batch (new cell, cold data) cannot overrun the budget by a
+            // full 32-record chunk (spec 0009 step 16c).
+            int checkpoint = job.RecordIndex < 64 ? 7 : 31;
+            if ((job.RecordIndex & checkpoint) == 0 && Elapsed(start) >= budgetMilliseconds)
             {
                 return false;
             }
@@ -807,6 +986,15 @@ public sealed partial class StructureStreamer : Node3D
         }
     }
 
+    /// <summary>Copies a list range into an exactly sized array without the
+    /// intermediate list that <c>GetRange().ToArray()</c> allocates.</summary>
+    private static T[] Slice<T>(List<T> list, int from, int count)
+    {
+        var array = new T[count];
+        list.CopyTo(from, array, 0, count);
+        return array;
+    }
+
     private static void AddVertex(Job job, Vector3 position, Vector2 uv, float bodyTop, Color colour)
     {
         job.Vertices.Add(position);
@@ -913,10 +1101,10 @@ public sealed partial class StructureStreamer : Node3D
             {
                 var arrays = new Godot.Collections.Array();
                 arrays.Resize((int)Mesh.ArrayType.Max);
-                arrays[(int)Mesh.ArrayType.Vertex] = vertices.GetRange(from, count).ToArray();
-                arrays[(int)Mesh.ArrayType.TexUV] = uv.GetRange(from, count).ToArray();
-                arrays[(int)Mesh.ArrayType.TexUV2] = uv2.GetRange(from, count).ToArray();
-                arrays[(int)Mesh.ArrayType.Color] = colors.GetRange(from, count).ToArray();
+                arrays[(int)Mesh.ArrayType.Vertex] = Slice(vertices, from, count);
+                arrays[(int)Mesh.ArrayType.TexUV] = Slice(uv, from, count);
+                arrays[(int)Mesh.ArrayType.TexUV2] = Slice(uv2, from, count);
+                arrays[(int)Mesh.ArrayType.Color] = Slice(colors, from, count);
                 var mesh = new ArrayMesh();
                 mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
                 var instance = new MeshInstance3D

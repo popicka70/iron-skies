@@ -155,10 +155,21 @@ Phase D — gameplay and verification
       `structWorkFrames`) and `check_telemetry.py --budget structures` (DeepSeek, reviewed).
       The average budget is 1.8 ms over work frames (1.5 ms target + one chunk).
     - 16b [ ] fixed-altitude scripted flight (`--structures-test`), see spec 0010 P12.
-    - 16c [ ] **first-touch spike**: the same 80 s Caen run gives a worst streaming
-      frame of 1.9–2.2 ms on some runs and 7.6–12.1 ms on others (first instance batch
-      of a Caen cell). Fix (JIT warm-up / main-thread allocations), then require five
-      consecutive passing runs.
+    - 16c [x] **first-touch spike (fixed)**: the same 80 s Caen run gave a worst
+      streaming frame of 1.9–2.2 ms on some runs and 7.6–12.1 ms on others. Measured
+      cause: not the instance batch itself but main-thread allocation churn. The
+      first cell entering the ring after spawn paid 13.5 ms of JIT in
+      `StructureNetwork.AddLine`; other runs stalled 5–11 ms inside a commit step,
+      always in the array copy that preceded a GC (`uv` 5.4 ms, `uv2` 10.4 ms; 0.2–1 MB
+      allocated per upload step, 20 MB per busy block). Fix: instance buffers and
+      pre-sized vertex/network lists are allocated on the worker in `Decode`, so
+      `StartJob` only wires them; upload slices use `List.CopyTo` instead of
+      `GetRange().ToArray()`; hot paths (`AddInstance`, `StructureNetwork.AddLine`
+      including a bridge, `HeightAt`) are warmed once in `Build`; the record
+      checkpoint runs every 8 records over a job's first 64, then every 32. Terrain
+      sampling is a plain `Heightmap.HeightAt` here — no layer loads lazily on the
+      main thread. Five consecutive 80 s Caen runs: worst 1.8/2.0/1.7/1.8/1.9 ms,
+      avg 1.4 ms, `structGeoms` 684 (all PASS).
 17. [ ] Optional: ortho tint under dropped modern built-up areas (`build_ortho_tiles.py`).
 18. [ ] Docs: `terrain-and-maps.md`, `rendering.md`, `mapgen/README.md`, AGENTS current
     state; close the spec.
