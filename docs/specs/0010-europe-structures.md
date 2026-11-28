@@ -127,7 +127,7 @@ P2 [x] **Region configs** (see Conventions). Extend `theatres/<id>/structures.to
    interior slightly once (kept 192,445 → 192,289 and `ghsl` drops 12,668 → 12,824 of
    275,767 footprints; an offline unit test samples the same points through ±8 km and
    ±16 km regions and gets identical values).
-P3 [ ] **Multi-PBF fetch.** `[osm]` names `extracts`, a **list of Geofabrik paths in
+P3 [x] **Multi-PBF fetch.** `[osm]` names `extracts`, a **list of Geofabrik paths in
    priority order** (replacing the old single `region`); `theatres/<id>/structures.lock.json`
    pins every extract as a list of `{region, file, sha256, bytes}` in that order.
    `fetch_structure_sources.py --theatre <id>` downloads/verifies every extract
@@ -276,7 +276,7 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Remaining work
 
-1. P1, P2, P6 done. Next: P3–P4 (multi-PBF fetch, tiled build) — critical path.
+1. P1, P2, P3, P6 done. Next: P4 (tiled, resumable build) — critical path.
 2. Spec 0009 steps 13–16 in parallel (landmarks, dams, obstacle query, telemetry).
 3. R02 as the first rollout region using the playbook unchanged; fix the playbook where
    it was unclear.
@@ -292,3 +292,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — on `7b97c53` — P2 follow-up: GHSL is sampled at footprint centroids in the source raster instead of warped, making the era mask extent-invariant; Normandy digest `57cafa8d…` (465 files), kept 192,445 → 192,289, `ghsl` drops 12,668 → 12,824. Implemented by DeepSeek V4.1 Flash via OpenCode.
 - 2026-11-28 — `7b97c53`, `b65325a` — P2: `[region] bounds_m` + tier, ids-only ownership registry, terrain-free regions, GHSL sampled in the source raster (extent-invariant; first attempt's legacy-window overlay rejected in review). Normandy ±24 km: 434 cells, digest `57cafa8d…` (465 files). DeepSeek, reviewed by Claude.
 - 2026-11-28 — `2a02b0b` — L2 notch fix: block membership by representative point; Normandy +222 prisms (30,516), cells unchanged, digest `46c5a005…`. DeepSeek, reviewed by Claude.
+- 2026-11-28 — `4a5d78b` — P3: `[osm] extracts` list, per-extract lock (Normandy migrated in place, no repin), first-occurrence dedupe of buildings/landuse/places/ways; split-fixture test proves dedupe. Normandy cells/blocks unchanged, digest `d8b9da33…` (manifest `sources` only). DeepSeek, reviewed by Claude.
