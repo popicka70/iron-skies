@@ -4,25 +4,25 @@
   "bounds": {
     "min": [
       -10.05,
-      -7.18,
-      -1.6
+      -10.35,
+      -1.5628
     ],
     "max": [
       10.05,
-      7.18,
-      2.19
+      3.9903,
+      3.16
     ],
     "size": [
       20.1,
-      14.36,
-      3.79
+      14.3403,
+      4.7228
     ]
   },
   "expected_span_m": 20.1,
   "expected_length_m": 14.36,
-  "triangles": 11500,
-  "objects": 24,
-  "meshes": 18,
+  "triangles": 20474,
+  "objects": 28,
+  "meshes": 22,
   "materials": [
     "airframe",
     "cross_black",
@@ -31,14 +31,12 @@
     "glass",
     "metal",
     "spinner",
-    "tyre",
-    "underside"
+    "tyre"
   ],
   "images": [
-    "ju88_camo_albedo",
-    "ju88_camo_ao",
+    "ju88_camo_ao-ju88_camo_orm",
     "ju88_camo_normal",
-    "ju88_camo_orm"
+    "ju88_paint_albedo"
   ],
   "nodes": [
     "AileronL",
@@ -49,10 +47,14 @@
     "ExteriorStatic",
     "FlapL",
     "FlapR",
+    "GearAxleL",
+    "GearAxleR",
     "GearHubL",
     "GearHubR",
-    "GearLegL",
-    "GearLegR",
+    "GearLegL+1",
+    "GearLegL-1",
+    "GearLegR+1",
+    "GearLegR-1",
     "GearMainL",
     "GearMainR",
     "GearTail",

@@ -520,7 +520,9 @@ def bake_detail_normal(
     detail_material: str = "panel_line",
     invert: bool = True,
     ignore_materials: Sequence[str] = (
-        "roundel_blue", "roundel_white", "roundel_red"),
+        "roundel_blue", "roundel_white", "roundel_red", "roundel_yellow"),
+    cage_extrusion: float = 0.08,
+    max_ray_distance: float = 0.2,
 ) -> str | None:
     """Bake the detail geometry into a tangent-space normal map and remove it.
 
@@ -623,8 +625,8 @@ def bake_detail_normal(
         type="NORMAL",
         normal_space="TANGENT",
         use_selected_to_active=True,
-        cage_extrusion=0.08,
-        max_ray_distance=0.2,
+        cage_extrusion=cage_extrusion,
+        max_ray_distance=max_ray_distance,
         use_clear=True,
     )
 
@@ -775,7 +777,15 @@ def bake_ao(
     scene.cycles.device = "CPU"
     scene.cycles.samples = samples
     scene.render.bake.margin = 8
-    bpy.ops.object.bake(type="AO", use_clear=True)
+    # The source must not render during the bake: its surface coincides with the
+    # work copy and occluded half of every hemisphere (open skin baked to ~0.45).
+    source_hidden = obj.hide_render
+    obj.hide_render = True
+    work.hide_render = False
+    try:
+        bpy.ops.object.bake(type="AO", use_clear=True)
+    finally:
+        obj.hide_render = source_hidden
 
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     image.filepath_raw = output_path

@@ -1,0 +1,13 @@
+{
+  "source": "reference-photos/spitfire-mk9/blueprints/Supermarine_Spitfire_Mk_Vb_3-view.svg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Supermarine_Spitfire_Mk_Vb_3-view.svg",
+  "author": "Marek Cel",
+  "license": "CC0",
+  "density": 600,
+  "threshold": 160,
+  "views": {
+    "side": {"crop": [172, 187, 2422, 775], "flip_x": true, "length_m": 9.12},
+    "top": {"crop": [172, 1103, 2426, 3758], "flip_x": true, "length_m": 9.12, "span_m": 11.23}
+  },
+  "stretch": [{"from_m": 0.65, "to_m": 1.60, "add_m": 0.35, "why": "Mk IX Merlin 61/66 nose is 0.35 m longer than the Mk Vb (9.47 m vs 9.12 m)"}]
+}

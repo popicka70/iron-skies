@@ -4,25 +4,25 @@
   "bounds": {
     "min": [
       -5.615,
-      -5.1,
-      -1.66
+      -5.07,
+      -1.5
     ],
     "max": [
       5.615,
-      4.37,
-      1.66
+      4.366,
+      1.91
     ],
     "size": [
       11.23,
-      9.47,
-      3.32
+      9.436,
+      3.41
     ]
   },
   "expected_span_m": 11.23,
   "expected_length_m": 9.47,
-  "triangles": 15732,
-  "objects": 38,
-  "meshes": 32,
+  "triangles": 21248,
+  "objects": 61,
+  "meshes": 55,
   "materials": [
     "airframe",
     "dark",
@@ -37,15 +37,14 @@
     "roundel_blue",
     "roundel_red",
     "roundel_white",
+    "roundel_yellow",
     "spinner",
-    "tyre",
-    "underside"
+    "tyre"
   ],
   "images": [
-    "spitfire_camo_albedo",
-    "spitfire_camo_ao",
+    "spitfire_camo_ao-spitfire_camo_orm",
     "spitfire_camo_normal",
-    "spitfire_camo_orm"
+    "spitfire_paint_albedo"
   ],
   "nodes": [
     "AileronL",
@@ -62,15 +61,38 @@
     "FuselageCenter",
     "FuselageFront",
     "FuselageRear",
-    "GearDoorL",
-    "GearDoorR",
+    "GearAxleL",
+    "GearAxleR",
+    "GearBrakeLineL",
+    "GearBrakeLineR",
+    "GearHubBoltL0",
+    "GearHubBoltL1",
+    "GearHubBoltL2",
+    "GearHubBoltL3",
+    "GearHubBoltL4",
+    "GearHubBoltR0",
+    "GearHubBoltR1",
+    "GearHubBoltR2",
+    "GearHubBoltR3",
+    "GearHubBoltR4",
+    "GearHubCentreL",
+    "GearHubCentreR",
     "GearHubL",
     "GearHubR",
     "GearLegL",
     "GearLegR",
     "GearMainL",
     "GearMainR",
+    "GearOleoL",
+    "GearOleoR",
+    "GearScissorLowerL",
+    "GearScissorLowerR",
+    "GearScissorUpperL",
+    "GearScissorUpperR",
     "GearTail",
+    "GearTailAxle",
+    "GearTailFork+1",
+    "GearTailFork-1",
     "GearTailLeg",
     "GearTailWheel",
     "GearWheelL",

@@ -101,6 +101,21 @@ What was measured or taken from these photos (and only this):
 - Rudder trailing edge trimmed 0.08 m forward: overall length now 9.47 m exactly.
 - Span 11.23 m and 22.5 m² wing area unchanged; height 3.32 m (prop disc, gear up).
 
+### Accuracy pass intake (2026-11-28)
+
+| File | Source | Licence | Author | Use |
+| --- | --- | --- | --- | --- |
+| `Kbely_museum_spitfire_310.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Kbely_museum_spitfire_310.jpg) | Public domain | Jan Suchý, Prague (JanSuchy) | Mk IX Malcolm hood: short blown sliding section, windscreen and rear bow, solid aft fairing |
+
+The PH-OUQ walkaround has a framed sliding hood, not a Malcolm hood; it remains the
+reference for the nose, exhausts, gear and underwing ducts. The Kbely photograph is used
+only for the Malcolm-hood variant explicitly selected in spec 0005. The museum paint,
+markings and lighting are not shape references.
+
+The resulting hood is 1.84 m long (was 2.51 m), with a windscreen foot, windscreen/hood
+bow and rear bow but no top spine; glazing stops at the rear bow and a solid fairing
+continues to y = -1.78 m. The asset metadata now selects `Malcolm hood`.
+
 ## Messerschmitt Bf 109 G-6
 
 | Source | Use | Licence | Shipped | Notes |
@@ -313,3 +328,21 @@ live in [`../specs/0005-aircraft-visual-differences.md`](../specs/0005-aircraft-
 The method is fixed in [`../adr/0009-aircraft-visual-review-loop.md`](../adr/0009-aircraft-visual-review-loop.md)
 and the project skills `.opencode/skills/aircraft-visual-review/` and
 `.opencode/skills/aircraft-geometry-pass/`.
+
+## Blueprint intake for spec 0006 (2026-11-28)
+
+Drawings are downloaded into the git-ignored `reference-photos/<id>/blueprints/` with a
+`manifest.json`. Only CC0/public-domain drawings may be traced into
+`art/aircraft/<id>/profiles.json` (ADR-0010); CC BY-SA files are visual cross-checks.
+
+| File | Aircraft | Licence | Author | Use |
+| --- | --- | --- | --- | --- |
+| `Supermarine_Spitfire_Mk_Vb_3-view.svg` | Spitfire | **CC0** | Marek Cel | traced side/top profiles (`blueprint.json`, nose +0.35 m for the Mk IX) |
+| `Spitfire_MKIX.jpg` | Spitfire | CC BY-SA 3.0 | B. Huber | visual cross-check: Mk IX nose, prop, canopy, gear stance |
+| `Spitfire_LF_IX_MK_732_LH_view.jpg`, `..._MK_733_front_view.jpg`, `..._MK_734_overhead_view.jpg` | Spitfire | CC BY-SA 3.0 | RAFMACHEM | visual cross-check |
+| `Supermarine_Spitfire_IX_miniature_profile_silhouette.jpg` | Spitfire | CC BY 3.0 | Snapper five | too small to trace (70×19 px) |
+| `North_American_P-51D_Mustang_3-view_line_drawing_(no_specs).png` | P-51D | Public domain | U.S. Military | traced side/top profiles |
+| `North_American_P-51D_EG-0068-01.svg` | P-51D | Public domain | Tom Tschida | visual cross-check |
+| `Junkers_Ju_88_A_3sd_NAN15Aug1943.jpg` | Ju 88 | Public domain | U.S. Navy (NAN, 15 Aug 1943) | traced profiles (low resolution) |
+| `Junkers_Ju_88_A-4.svg` | Ju 88 | CC BY-SA 3.0 | Kaboldy | visual cross-check only |
+| `Messerschmitt_Bf_109_G-5_3-seiten_neu.jpg` | Bf 109 | CC BY-SA 2.0 de | B. Huber | visual cross-check; tracing needs an owner decision |
