@@ -99,6 +99,39 @@ python3 tools/fetch_terrain_bundle.py \
 directory for an offline installer. The runtime prints a clear fallback when a selected
 theatre is not installed and only lists installed start locations.
 
+### Structure bundles
+
+World-structures bundles are optional downloads too (spec 0010 P8). A region's bundle
+lives in `game/assets/terrain/<id>/structures/` and is packaged as
+`structures-<id>.tar.xz`, with archive paths rooted at `<id>/structures/`:
+
+```bash
+# package one region, several regions, or every installed bundle
+python3 tools/package_terrain.py --structures normandy-1944 --out build/terrain
+python3 tools/package_terrain.py --structures normandy-1944 \
+    --structures paris-1944 --out build/terrain
+python3 tools/package_terrain.py --structures-all --out build/terrain
+
+# installer/first-run helper: list, then install
+python3 tools/fetch_terrain_bundle.py \
+    --manifest build/terrain/manifest.json --list
+python3 tools/fetch_terrain_bundle.py \
+    --manifest build/terrain/manifest.json --source-dir build/terrain \
+    --bundle structures-normandy-1944
+```
+
+The packager validates the bundle with `tools/check_structures.py` and refuses to package
+one that reports issues. Structure archives are deterministic (sorted members, fixed
+mtime/uid/gid/mode), so the same bundle bytes always produce the same archive bytes. The
+installer verifies the archive SHA-256, extracts only `<id>/structures/` (terrain files
+under `<id>/` are left untouched) and then verifies the bundle digest recorded in the
+manifest. The optional archive is independent of the region's terrain bundle: installing
+one only adds `<id>/structures/` next to the terrain files, and reinstalling with
+`--force` replaces that directory alone.
+
+Measured locally: `structures-normandy-1944.tar.xz` is **8.7 MiB** (99.8 % of 8.8 MiB
+uncompressed) for 434 cells and 30 blocks.
+
 The full presets still include every generated layer; the measured Linux full export is
 ~11 GB and boots headless. Windows keeps its sidecar `.pck` next to the `.exe`; ship both
 files and the adjacent `data_*` directory.

@@ -49,8 +49,8 @@ file and the [playbook](../structures-playbook.md).
   bridges; bundle 8.0 MiB for 1,936 km² ≈ **4.2 KiB/km²**.
 - Limits of the current code for a continent: one theatre heightmap per bundle; the
   whole region is held in memory (fine to ~100k km², not for France); one bundle
-  directory per theatre; no procedural fill where OSM is sparse; no packaging for
-  structure bundles.
+  directory per theatre; no procedural fill where OSM is sparse; structure bundles are
+  packaged as optional downloads (P8).
 - Approach and recipes: [`docs/structures-playbook.md`](../structures-playbook.md).
 
 ## Requirements and constraints
@@ -219,7 +219,10 @@ P7 [ ] **Runtime multi-bundle catalog.** `StructureStreamer` reads the region id
    region.
 P8 [ ] **Packaging.** `package_terrain.py --structures <id>` produces
    `structures-<id>.tar.xz` with SHA-256 in the manifest; `fetch_terrain_bundle.py`
-   installs it; export presets unchanged (bundles stay optional).
+   installs it; export presets unchanged (bundles stay optional). Measured
+   `structures-normandy-1944.tar.xz`: **8.7 MiB** (99.8 % of 8.8 MiB uncompressed,
+   434 cells, 30 blocks), bundle digest
+   `c8f0a21e95686ea6f3acae2dd4597031d6ec2dd4eae9ea3bff47f9a126a3c115`.
 P9 [ ] **Procedural fill** for sparse OSM: where GHSL 1975 built-up > 0.2 and OSM
    building density < 20 % of what GHSL implies, generate village layouts along roads
    from `place=*` nodes (archetype mix from the era file, `FLAG_PROCEDURAL`,

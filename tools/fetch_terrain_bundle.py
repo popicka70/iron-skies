@@ -37,6 +37,9 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DEST = ROOT / "game" / "assets" / "terrain"
 USER_AGENT = "IronSkies/0.1 (terrain installer)"
+TOOLS = Path(__file__).resolve().parent
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
 
 
 def load_manifest(path: str) -> dict:
@@ -84,22 +87,97 @@ def safe_extract(archive: Path, destination: Path) -> None:
         tar.extractall(destination)
 
 
+def entry_names(entry: dict) -> set[str]:
+    names = {entry.get("id"), entry.get("name"), entry.get("file")}
+    file = entry.get("file")
+    if file and file.endswith(".tar.xz"):
+        names.add(file[:-len(".tar.xz")])
+    names.discard(None)
+    return names
+
+
+def find_entry(manifest: dict, bundle_id: str) -> dict | None:
+    return next(
+        (item for item in manifest.get("bundles", [])
+         if bundle_id in entry_names(item)),
+        None,
+    )
+
+
+def install_structures(entry: dict, archive: Path, dest: Path, force: bool) -> int:
+    """Install ``structures-<id>.tar.xz`` next to, never over, the id's terrain."""
+    region = entry["id"]
+    target = dest / region / "structures"
+    if target.exists() and not force:
+        print(f"{region} structures already installed at {target} (use --force)")
+        return 0
+    expected_digest = entry.get("digest")
+    if not expected_digest:
+        print(f"manifest entry for {region} has no structures digest", file=sys.stderr)
+        return 1
+
+    temp = Path(tempfile.mkdtemp(prefix=f".{region}-structures-", dir=dest))
+    try:
+        print(f"extracting {archive.name} ...")
+        safe_extract(archive, temp)
+        source = temp / region / "structures"
+        if not source.is_dir():
+            print(f"archive has no {region}/structures/ directory", file=sys.stderr)
+            return 1
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            shutil.rmtree(target)
+        source.rename(target)
+
+        import check_structures
+
+        manifest_path = target / "manifest.json"
+        if not manifest_path.is_file():
+            shutil.rmtree(target, ignore_errors=True)
+            print(f"installed bundle has no {manifest_path}", file=sys.stderr)
+            return 1
+        actual_digest, _lines = check_structures.digest(manifest_path)
+        if actual_digest != expected_digest:
+            shutil.rmtree(target, ignore_errors=True)
+            print(f"bundle digest mismatch for {region}: {actual_digest}",
+                  file=sys.stderr)
+            return 1
+        (target / ".installed.json").write_text(
+            json.dumps({
+                "kind": "structures",
+                "id": region,
+                "sha256": entry["sha256"],
+                "digest": actual_digest,
+                "installed": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            }, indent=2) + "\n",
+            encoding="utf-8")
+    finally:
+        if temp.exists():
+            shutil.rmtree(temp, ignore_errors=True)
+
+    print(f"installed structures {region} -> {target} (digest verified)")
+    return 0
+
+
 def install(
     manifest: dict, bundle_id: str, source_dir: Path | None,
     dest: Path, force: bool,
 ) -> int:
-    entry = next(
-        (item for item in manifest.get("bundles", [])
-         if item.get("id") == bundle_id),
-        None,
-    )
+    entry = find_entry(manifest, bundle_id)
     if entry is None:
         print(f"bundle '{bundle_id}' not in manifest", file=sys.stderr)
         return 1
 
-    target = dest / bundle_id
-    if target.exists() and not force:
-        print(f"{bundle_id} already installed at {target} (use --force)")
+    dest.mkdir(parents=True, exist_ok=True)
+    kind = entry.get("kind", "terrain")
+    target = dest / entry["id"]
+    already = target / "structures" if kind == "structures" else target
+    if already.exists() and not force:
+        if kind == "structures":
+            print(f"{entry['id']} structures already installed at {already} "
+                  f"(use --force)")
+        else:
+            print(f"{entry['id']} already installed at {already} (use --force)")
         return 0
 
     archive_name = entry["file"]
@@ -121,8 +199,23 @@ def install(
     actual = sha256(archive)
     if actual != entry.get("sha256"):
         print(f"checksum mismatch for {archive.name}: {actual}", file=sys.stderr)
+        if source_dir is None:
+            archive.unlink(missing_ok=True)
         return 1
 
+    try:
+        if kind == "structures":
+            return install_structures(entry, archive, dest, force)
+        return install_terrain(entry, archive, dest)
+    finally:
+        if source_dir is None:
+            archive.unlink(missing_ok=True)
+
+
+def install_terrain(entry: dict, archive: Path, dest: Path) -> int:
+    bundle_id = entry["id"]
+    actual = entry["sha256"]
+    target = dest / bundle_id
     temp = Path(tempfile.mkdtemp(prefix=f".{bundle_id}-", dir=dest))
     try:
         print(f"extracting {archive.name} ...")
@@ -140,8 +233,6 @@ def install(
     finally:
         if temp.exists():
             shutil.rmtree(temp, ignore_errors=True)
-        if source_dir is None:
-            archive.unlink(missing_ok=True)
 
     print(f"installed {bundle_id} -> {target}")
     return 0
@@ -161,7 +252,9 @@ def main(argv: list[str]) -> int:
     bundles = manifest.get("bundles", [])
     if args.list:
         for entry in bundles:
-            print(f"{entry['id']:28} "
+            kind = entry.get("kind", "terrain")
+            label = entry.get("name") or entry["id"]
+            print(f"{kind:10} {label:28} "
                   f"{entry['bytes'] / 1_048_576:8.1f} MiB  "
                   f"{entry.get('url', entry['file'])}")
         return 0
