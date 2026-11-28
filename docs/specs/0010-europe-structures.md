@@ -158,12 +158,36 @@ P4 [ ] **Tiled, resumable, parallel build** — split (2026-11-28):
      `6d8971646eb2a97dec9e9add6bab90271836585bf7a41d41e1b819fd63b865d9` (465 files),
      checker 0 issues, `diff` of the per-file lists empty. The fixture golden test
      builds single and tiled and requires byte-identical bundles.
-   - P4b [ ] **Parallel + resumable.** `--workers N` (multiprocessing), per-tile done
-     markers keyed by the tile input hash + era/config hash + generator version, one
-     JSONL log line per tile, `--force` to rebuild; rerun skips finished tiles.
-     Bucket files are **270 MiB** for Normandy (≈2,300 km²); linear extrapolation is
-     ≈60 GiB for France. A tile must delete its bucket after it succeeds, not keep
-     every bucket for the whole build.
+   - P4b [ ] **Parallel + resumable.** `--tiled --workers N` (default 1) runs the
+     per-tile builds in a `ProcessPoolExecutor` (Linux `fork`); a task carries the
+     tile key and the bucket path, and each worker writes only its tile's cells,
+     blocks and partial. A worker exception is logged with the tile key and
+     traceback, the other tiles finish, then the build fails. Resume markers live in
+     `~/.cache/iron-skies/tiles/<id>/`: `buckets.done` keys the bucketing pass by
+     the pinned PBF sha256s, region `bounds_m`, read margin, `landmarks.toml` hash
+     and a code hash (the five generator sources); `<x>_<y>.done` keys a tile by its
+     bucket sha256, era/`structures.toml`/registry/`landmarks.toml` and code hashes,
+     and lists every cell/block/partial it wrote with its sha256. A tile is skipped
+     only while the key matches and every listed output still hashes; `--force`
+     ignores all markers, and a full resume skips the OSM building/way read and the
+     bucket pass. Every bucket pass, tile and merge appends one JSON line to
+     `build-log.jsonl` (`time`, `tile`, `status`, `seconds`, `footprints`,
+     `records`, `lines`, `bytes`, `peak_rss_mb`). The merge writes the manifest from
+     all partials and then deletes `cells`/`blocks` files that no partial lists (a
+     shrunken region cleans up); tile builds never delete. Buckets stay on disk for
+     resume (Normandy **270 MiB**); P4c owns the compact format and deleting them
+     after a tile succeeds.
+     Measured 2026-11-28 on `feature/0010-p4b-parallel` (Python 3.15.2, the P1
+     toolchain): from an empty bundle and cache, Normandy `--tiled --workers 4`
+     **122 s** wall (read 44 s, bucket 19 s, 4 tiles 59 s in parallel — P4a's
+     sequential tile phase was 170 s — merge < 0.01 s); main-process peak RSS
+     **2.66 GiB** (PBF read + bucket), worker peaks 0.81/0.86/1.15/1.31 GiB. Digest
+     `c8f0a21e95686ea6f3acae2dd4597031d6ec2dd4eae9ea3bff47f9a126a3c115` (465 files)
+     and checker 0 issues — identical to the single pass and P4a. Immediate rerun:
+     **0.34 s**, bucket pass and all four tiles `skipped`, same digest. Fixture tests
+     cover `--workers 2` == single digest, full-skip rerun, one-marker rebuild,
+     era-hash rebuild of all tiles, corrupt-output rebuild, `--force`, merge
+     stale-file cleanup and worker failure reporting.
    - P4c [ ] **Country scale.** Disk-backed node-location index (pyosmium
      `sparse_file_array` or osmium-tool), memory cap, measured on France
      (time, peak RSS, intermediate size); record numbers here. Because of the
@@ -273,14 +297,14 @@ python3 -m unittest discover -s tests/python
 plus the manual in-game review (§4.6) and a telemetry run read by hand (§4.7).
 
 **Target per-region gate — valid from P12** (not runnable yet; missing pieces are
-deliverables, not regressions): `build_structures.py --workers N` (P4),
+deliverables, not regressions): `build_structures.py --tiled --workers N` (P4),
 `--structures-test` with flight paths from `tools/structures_flight_paths.py` (P12),
 structure counters and `check_telemetry.py --budget structures` (0009 step 16 + P12;
 today `check_telemetry.py` has one fixed budget tuple and no structure counters),
 `package_terrain.py --structures` (P8).
 
 ```bash
-python3 tools/mapgen/build_structures.py --theatre <id> --workers 8                    # P4
+python3 tools/mapgen/build_structures.py --theatre <id> --tiled --workers 8       # P4
 python3 tools/structures_flight_paths.py --theatre <id> > paths.json                    # P12
 godot --headless --path game scenes/Main.tscn -- --structures-test paths.json --telemetry
 python3 tools/check_telemetry.py <log> --budget structures                              # P12: PASS

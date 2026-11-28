@@ -11,10 +11,15 @@ pre-triangulated extrusion for poor fits, and writes:
 Usage:
     python3 tools/mapgen/build_structures.py --theatre normandy-1944
     python3 tools/mapgen/build_structures.py --theatre normandy-1944 --tiled
+    python3 tools/mapgen/build_structures.py --theatre normandy-1944 --tiled --workers 4
 
 ``--tiled`` is the same build split into 64 km tiles (spec 0010 P4a): one
 bucketing pass, one build per tile, then a merge that must produce the
-single-pass bundle byte for byte.
+single-pass bundle byte for byte. ``--workers N`` builds tiles in parallel
+(spec 0010 P4b); ``buckets.done`` and per-tile ``<x>_<y>.done`` markers in
+``~/.cache/iron-skies/tiles/<id>/`` keyed by the input, config and code hashes
+make a rerun skip finished tiles, and ``--force`` ignores every marker. Each
+run appends one JSON line per step to ``build-log.jsonl`` in the same cache.
 
 Data: © OpenStreetMap contributors (ODbL 1.0); GHSL © European Union, CC BY 4.0.
 The output is an ODbL Derivative Database: keep it local, never commit it.
@@ -23,13 +28,17 @@ The output is an ODbL Derivative Database: keep it local, never commit it.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
+import multiprocessing
 import pickle
 import re
 import sys
 import time
+import traceback
 from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -42,10 +51,11 @@ from landmarks import (  # noqa: E402
     resolve_landmarks,
 )
 from structures_common import (  # noqa: E402
-    ARCHETYPE_ID, ARCHETYPES, BRIDGES, CACHE, FLAG_DESTRUCTIBLE, LINE_KINDS,
-    FLAG_EXTRUDED, FLAG_LANDMARK, FLAG_MULTIPART, FORMAT_VERSION, ROOF_ID, ROOFS,
-    TERRAIN_ROOT, Mesh, Record, RegionBounds, Theatre, encode_cell, load_era,
-    load_registry, load_theatre, owner_of, pbf_paths, read_margin_m,
+    ARCHETYPE_ID, ARCHETYPES, BRIDGES, CACHE, ERA_ROOT, FLAG_DESTRUCTIBLE,
+    LINE_KINDS, FLAG_EXTRUDED, FLAG_LANDMARK, FLAG_MULTIPART, FORMAT_VERSION,
+    REGISTRY_PATH, ROOF_ID, ROOFS, TERRAIN_ROOT, Mesh, Record, RegionBounds,
+    Theatre, encode_cell, load_era, load_registry, load_theatre, owner_of,
+    pbf_paths, read_margin_m, sha256_file,
 )
 
 GENERATOR = "tools/mapgen/build_structures.py 1"
@@ -138,6 +148,111 @@ def grid_tile(grid: str, x: int, y: int, theatre: Theatre) -> tuple[int, int]:
                          f"{TILE_SIZE_M:g} m build tile")
     factor = int(per_tile)
     return (x // factor, y // factor)
+
+
+# --------------------------------------------------------------------------
+# Resume markers and the build log (spec 0010 P4b)
+# --------------------------------------------------------------------------
+
+# Sources whose bytes can change a tile's output. The code hash invalidates
+# every marker after a generator edit; add a new module here when a tile
+# starts importing it.
+CODE_FILES = ("build_structures.py", "network.py", "structures_common.py",
+              "landmarks.py", "height_source.py")
+
+
+def code_hash() -> str:
+    """SHA-256 over the generator sources, in fixed name order."""
+    digest = hashlib.sha256()
+    here = Path(__file__).resolve().parent
+    for name in CODE_FILES:
+        digest.update(name.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update((here / name).read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def file_hash(path: Path | None) -> str:
+    """SHA-256 of a file's bytes; a missing file hashes the empty string."""
+    if path is None or not Path(path).exists():
+        return hashlib.sha256(b"").hexdigest()
+    return sha256_file(Path(path))
+
+
+def value_hash(value) -> str:
+    """Deterministic SHA-256 of a JSON value (sorted keys, compact)."""
+    text = json.dumps(value, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def read_marker(path: Path) -> dict | None:
+    """A done marker dict, or None when the file is absent or unreadable."""
+    try:
+        marker = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    return marker if isinstance(marker, dict) else None
+
+
+def write_marker(path: Path, marker: dict) -> None:
+    path.write_text(json.dumps(marker, indent=1) + "\n")
+
+
+def marker_outputs_valid(marker: dict, bundle_root: Path, cache_dir: Path) -> bool:
+    """True when every output a tile listed still exists with its hash."""
+    outputs = marker.get("outputs")
+    if not isinstance(outputs, list) or not outputs:
+        return False
+    try:
+        for entry in outputs:
+            base = bundle_root if entry["root"] == "bundle" else cache_dir
+            path = base / entry["file"]
+            if not path.is_file() or sha256_file(path) != entry["sha256"]:
+                return False
+    except (KeyError, TypeError, OSError):
+        return False
+    return True
+
+
+def peak_rss_mb() -> float:
+    """Peak resident set of this process in MiB (Linux reports KiB)."""
+    try:
+        import resource
+    except ImportError:  # pragma: no cover - Windows
+        return 0.0
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+
+
+def append_build_log(cache_dir: Path, tile: str, status: str, seconds: float,
+                     *, footprints=None, records=None, lines=None,
+                     byte_count=None, peak=None) -> None:
+    """Append one JSON line to ``<cache>/build-log.jsonl`` (spec 0010 P4b)."""
+    entry = {
+        "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "tile": tile,
+        "status": status,
+        "seconds": round(seconds, 3),
+        "footprints": footprints,
+        "records": records,
+        "lines": lines,
+        "bytes": byte_count,
+        "peak_rss_mb": round(peak_rss_mb() if peak is None else peak, 1),
+    }
+    with (cache_dir / "build-log.jsonl").open("a") as handle:
+        handle.write(json.dumps(entry) + "\n")
+
+
+def partial_stats(partial: dict) -> dict:
+    """Log counters of one tile partial (cells + blocks)."""
+    cells = partial.get("cells", [])
+    blocks = partial.get("blocks", [])
+    return {
+        "footprints": partial.get("footprints"),
+        "records": sum(entry["records"] for entry in cells),
+        "lines": sum(entry["lines"] for entry in cells + blocks),
+        "byte_count": sum(entry["bytes"] for entry in cells + blocks),
+    }
 
 
 # --------------------------------------------------------------------------
@@ -1403,8 +1518,6 @@ def _bucket_inputs(theatre: Theatre, raw, landuse_raw, places, ways,
     cache_dir.mkdir(parents=True, exist_ok=True)
     for stale in cache_dir.glob("*.pkl"):
         stale.unlink()
-    for stale in cache_dir.glob("*.json"):
-        stale.unlink()
     for tile in tiles:
         path = cache_dir / f"{tile[0]}_{tile[1]}.pkl"
         with path.open("wb") as handle:
@@ -1523,6 +1636,77 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
     return partial
 
 
+# The tile worker receives only a bucket path and a tile key over the task
+# queue; everything else (theatre, era rules, sampler, output paths) is handed
+# to the process once through the pool initializer. That keeps the per-tile
+# work file-based and picklable, as the spec requires (spec 0010 P4b).
+_TILE_CONTEXT: dict | None = None
+
+
+def _init_tile_worker(context: dict) -> None:
+    global _TILE_CONTEXT
+    _TILE_CONTEXT = context
+
+
+def _tile_task(task: dict) -> dict:
+    """Build one tile in a worker process; return the traceback instead of raising.
+
+    The parent logs the failure with the tile key, keeps the other tiles
+    running, and fails the build after they finish (spec 0010 P4b).
+    """
+    context = _TILE_CONTEXT
+    if context is None:  # pragma: no cover - a pool without the initializer
+        raise RuntimeError("tile worker started without a context")
+    tile = tuple(task["tile"])
+    start = time.time()
+    try:
+        with Path(task["bucket"]).open("rb") as handle:
+            payload = pickle.load(handle)
+        partial = build_tile(
+            context["theatre"], tile, payload,
+            ghsl_files=context["ghsl_files"],
+            sample_height=context["sample_height"],
+            era=context["era"], defaults=context["defaults"],
+            roof_tags=context["roof_tags"], out=context["out"],
+            regions=context["regions"],
+            landmark_rings=context["landmark_rings"],
+            cache_dir=context["cache_dir"])
+        out = context["out"]
+        outputs = [{"root": "bundle", "file": entry["file"],
+                    "sha256": sha256_file(out / entry["file"])}
+                   for entry in partial["cells"] + partial["blocks"]]
+        cache_dir = context["cache_dir"]
+        partial_name = f"{tile[0]}_{tile[1]}.json"
+        outputs.append({"root": "cache", "file": partial_name,
+                        "sha256": sha256_file(cache_dir / partial_name)})
+        return {"tile": list(tile), "status": "built",
+                "seconds": time.time() - start, "partial": partial,
+                "outputs": outputs, "peak_rss_mb": peak_rss_mb()}
+    except Exception:  # noqa: BLE001 - the parent reports tile + traceback
+        return {"tile": list(tile), "status": "failed",
+                "seconds": time.time() - start,
+                "traceback": traceback.format_exc(),
+                "peak_rss_mb": peak_rss_mb()}
+
+
+def clean_stale_outputs(out: Path, entries: list[dict],
+                        block_entries: list[dict]) -> int:
+    """Delete bundle files no current tile partial lists (region shrink).
+
+    Runs in the merge only, after the manifest is written; tile builds never
+    delete anything (spec 0010 P4b).
+    """
+    removed = 0
+    for directory, pattern, listed in (
+            ("cells", "c_*.bin", {entry["file"] for entry in entries}),
+            ("blocks", "b_*.bin", {entry["file"] for entry in block_entries})):
+        for path in sorted((out / directory).glob(pattern)):
+            if path.relative_to(out).as_posix() not in listed:
+                path.unlink()
+                removed += 1
+    return removed
+
+
 def merge_partials(theatre: Theatre, registry: list[str], era: dict,
                    partials: list[dict], landmarks, regions: list[RegionBounds],
                    out: Path, tile_count: int, timings: dict,
@@ -1611,6 +1795,9 @@ def merge_partials(theatre: Theatre, registry: list[str], era: dict,
     }
     manifest = assemble_manifest(theatre, registry, era, counts, entries,
                                  block_entries, out)
+    removed = clean_stale_outputs(out, entries, block_entries)
+    if removed:
+        print(f"Cleaned {removed} stale cell/block file(s) no partial lists")
     timings["merge"] = time.time() - merge_start
     timings["total"] = (timings["read"] + timings["bucket"]
                         + timings["tiles"] + timings["merge"])
@@ -1631,56 +1818,185 @@ def merge_partials(theatre: Theatre, registry: list[str], era: dict,
 def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
                 out_dir: Path, registry: list[str], regions: list[RegionBounds],
                 landmark_specs, era: dict, defaults: dict, roof_tags: dict,
-                cache_dir: Path | None) -> dict:
-    """Bucket once, build each 64 km tile, merge the partials (spec 0010 P4a)."""
+                cache_dir: Path | None, *, workers: int = 1,
+                force: bool = False, input_hashes: dict | None = None) -> dict:
+    """Bucket once, build each 64 km tile (optionally in parallel), merge.
+
+    Resume (spec 0010 P4b): ``buckets.done`` keys the bucketing pass by the
+    pinned PBF hashes, bounds, read margin, landmarks and code; a tile's
+    ``<x>_<y>.done`` keys it by the bucket hash, era/config/registry/landmarks/
+    code hashes and the hashes of every file it wrote. A valid marker is
+    skipped without reading the PBF; ``force`` ignores all markers. Only the
+    merge deletes stale bundle files.
+    """
     from network import read_ways
 
     t0 = time.time()
-    raw, landuse_raw, places = read_osm(theatre, osm_file)
-    print(f"OSM: {len(raw)} buildings, {len(landuse_raw)} landuse, "
-          f"{len(places)} places ({time.time() - t0:.0f} s)")
+    hashes = input_hashes or {}
+    cache = cache_dir if cache_dir is not None else (TILE_CACHE_ROOT / theatre.id)
+    cache.mkdir(parents=True, exist_ok=True)
+    tiles = region_tiles(theatre.local_bounds())
+    bucket_paths = {tile: cache / f"{tile[0]}_{tile[1]}.pkl" for tile in tiles}
+    lock = theatre.read_lock()
+    bucket_key = {
+        "pbfs": [entry.get("sha256") for entry in lock.get("osm", [])],
+        "bounds": list(theatre.local_bounds()),
+        "readMarginM": read_margin_m,
+        "landmarks": hashes.get("landmarks"),
+        "code": hashes.get("code"),
+    }
+
     landmarks = resolve_landmarks(theatre, landmark_specs, osm_file) if landmark_specs else []
     landmark_rings = _landmark_rings(landmarks)
-    ways = read_ways(theatre, osm_file)
-    t_read = time.time()
 
-    cache = cache_dir if cache_dir is not None else (TILE_CACHE_ROOT / theatre.id)
-    tiles = _bucket_inputs(theatre, raw, landuse_raw, places, ways, cache)
-    t_bucket = time.time()
-    bucket_bytes = sum(path.stat().st_size for path in cache.glob("*.pkl"))
-    print(f"Tiles: {len(tiles)} build tile(s) {sorted(tiles)}; "
-          f"ways {len(ways)}; bucket {bucket_bytes / 1_048_576:.1f} MiB "
-          f"({t_bucket - t_read:.0f} s)")
+    marker_path = cache / "buckets.done"
+    marker = None if force else read_marker(marker_path)
+    reusable = (marker is not None and marker.get("key") == bucket_key
+                and all(path.is_file() for path in bucket_paths.values()))
+    t_read = t_bucket = t0
+    if reusable:
+        bucket_bytes = sum(path.stat().st_size for path in bucket_paths.values())
+        print(f"Buckets: reusing {len(tiles)} bucket(s) from {cache} "
+              f"({bucket_bytes / 1_048_576:.1f} MiB)")
+        append_build_log(cache, "bucket", "skipped", 0.0,
+                         byte_count=bucket_bytes)
+    else:
+        raw, landuse_raw, places = read_osm(theatre, osm_file)
+        print(f"OSM: {len(raw)} buildings, {len(landuse_raw)} landuse, "
+              f"{len(places)} places ({time.time() - t0:.0f} s)")
+        ways = read_ways(theatre, osm_file)
+        t_read = time.time()
+        _bucket_inputs(theatre, raw, landuse_raw, places, ways, cache)
+        t_bucket = time.time()
+        bucket_bytes = sum(path.stat().st_size for path in bucket_paths.values())
+        write_marker(marker_path, {"version": 1, "key": bucket_key,
+                                   "tiles": [list(tile) for tile in tiles]})
+        append_build_log(cache, "bucket", "built", t_bucket - t_read,
+                         byte_count=bucket_bytes)
+        print(f"Tiles: {len(tiles)} build tile(s) {sorted(tiles)}; "
+              f"ways {len(ways)}; bucket {bucket_bytes / 1_048_576:.1f} MiB "
+              f"({t_bucket - t_read:.0f} s)")
+        del raw, landuse_raw, places, ways
 
     out = out_dir
-    clean_output(out)
-    partials = []
+    # Create the product directories but never delete here: the merge removes
+    # files no partial lists, so a resumed build keeps skipped tiles' outputs.
+    (out / "cells").mkdir(parents=True, exist_ok=True)
+    (out / "blocks").mkdir(parents=True, exist_ok=True)
+    tile_hashes = {
+        "era": hashes.get("era"),
+        "config": hashes.get("config"),
+        "registry": hashes.get("registry"),
+        "landmarks": hashes.get("landmarks"),
+        "code": hashes.get("code"),
+    }
+    tile_keys = {tile: {"bucket": sha256_file(bucket_paths[tile]), **tile_hashes}
+                 for tile in tiles}
+
+    partials: dict[tuple[int, int], dict] = {}
+    scheduled = []
+    tile_start = time.time()
     for tile in sorted(tiles):
-        with (cache / f"{tile[0]}_{tile[1]}.pkl").open("rb") as handle:
-            payload = pickle.load(handle)
-        partials.append(build_tile(
-            theatre, tile, payload, ghsl_files=ghsl_files,
-            sample_height=sample_height, era=era, defaults=defaults,
-            roof_tags=roof_tags, out=out, regions=regions,
-            landmark_rings=landmark_rings, cache_dir=cache))
+        name = f"{tile[0]}_{tile[1]}"
+        partial_path = cache / f"{name}.json"
+        marker = None if force else read_marker(cache / f"{name}.done")
+        if (marker is not None and marker.get("key") == tile_keys[tile]
+                and marker_outputs_valid(marker, out, cache)
+                and partial_path.is_file()):
+            partial = json.loads(partial_path.read_text())
+            partials[tile] = partial
+            append_build_log(cache, name, "skipped", 0.0, **partial_stats(partial))
+        else:
+            scheduled.append(tile)
+
+    context = {
+        "theatre": theatre,
+        "ghsl_files": ghsl_files,
+        "sample_height": sample_height,
+        "era": era,
+        "defaults": defaults,
+        "roof_tags": roof_tags,
+        "out": out,
+        "regions": regions,
+        "landmark_rings": landmark_rings,
+        "cache_dir": cache,
+    }
+
+    def accept(result: dict) -> None:
+        tile = tuple(result["tile"])
+        name = f"{tile[0]}_{tile[1]}"
+        if result["status"] == "failed":
+            failures.append((tile, result["traceback"]))
+            append_build_log(cache, name, "failed", result["seconds"],
+                             peak=result["peak_rss_mb"])
+            return
+        partials[tile] = result["partial"]
+        write_marker(cache / f"{name}.done",
+                     {"version": 1, "tile": list(tile),
+                      "key": tile_keys[tile], "outputs": result["outputs"]})
+        append_build_log(cache, name, "built", result["seconds"],
+                         peak=result["peak_rss_mb"],
+                         **partial_stats(result["partial"]))
+
+    failures: list[tuple[tuple[int, int], str]] = []
+    if scheduled:
+        jobs = [{"tile": list(tile), "bucket": str(bucket_paths[tile])}
+                for tile in scheduled]
+        _init_tile_worker(context)
+        if workers > 1:
+            try:
+                mp_context = multiprocessing.get_context("fork")
+            except ValueError:  # pragma: no cover - Windows
+                mp_context = multiprocessing.get_context()
+            with ProcessPoolExecutor(max_workers=workers, mp_context=mp_context,
+                                     initializer=_init_tile_worker,
+                                     initargs=(context,)) as pool:
+                futures = {pool.submit(_tile_task, job): tuple(job["tile"])
+                           for job in jobs}
+                for future in as_completed(futures):
+                    tile = futures[future]
+                    try:
+                        accept(future.result())
+                    except Exception:  # noqa: BLE001 - worker died / unpickling
+                        failures.append((tile, traceback.format_exc()))
+                        append_build_log(cache, f"{tile[0]}_{tile[1]}", "failed", 0.0)
+        else:
+            for job in jobs:
+                accept(_tile_task(job))
     t_tiles = time.time()
 
+    if failures:
+        for tile, text in failures:
+            print(f"Build tile {tile[0]}_{tile[1]} failed:\n{text}", file=sys.stderr)
+        raise SystemExit(
+            f"Tiled build failed: {len(failures)} of {len(tiles)} tile(s) failed "
+            f"({', '.join(f'{tile[0]}_{tile[1]}' for tile, _ in failures)})")
+
+    ordered = [partials[tile] for tile in sorted(tiles)]
     timings = {
         "read": t_read - t0,
         "bucket": t_bucket - t_read,
-        "tiles": t_tiles - t_bucket,
+        "tiles": t_tiles - max(t_bucket, tile_start),
         "merge": 0.0,
         "total": 0.0,
     }
-    return merge_partials(theatre, registry, era, partials, landmarks,
-                          regions, out, len(tiles), timings, bucket_bytes)
+    manifest = merge_partials(theatre, registry, era, ordered, landmarks,
+                              regions, out, len(tiles), timings, bucket_bytes)
+    append_build_log(cache, "merge", "built", timings["merge"],
+                     footprints=manifest["counts"]["footprints"],
+                     records=manifest["counts"]["records"],
+                     lines=manifest["counts"]["lines"],
+                     byte_count=(manifest["counts"]["bytes"]
+                                 + manifest["counts"]["blockBytes"]))
+    return manifest
 
 
 def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
           ghsl_files: list[Path] | None = None, sample_height=None,
           out_dir: Path | None = None, registry: list[str] | None = None,
           landmarks_file: Path | None = None, tiled: bool = False,
-          tile_cache_dir: Path | None = None) -> dict:
+          tile_cache_dir: Path | None = None, workers: int = 1,
+          force: bool = False, era_override: dict | None = None) -> dict:
     """Build one theatre bundle.
 
     ``osm_file`` is one PBF path or an ordered list of them (several Geofabrik
@@ -1698,6 +2014,9 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
     pass over the inputs, then each tile builds its owned cells/blocks and a
     JSON partial, then the partials merge into the same manifest. ``tile_cache_dir``
     overrides ``~/.cache/iron-skies/tiles/<id>`` (tests use a temporary path).
+    ``workers`` builds tiles in parallel (spec 0010 P4b), ``force`` ignores the
+    resume markers, and ``era_override`` replaces the loaded era rules (a test
+    hook: its content hash keys the tiles like the era file does).
     """
     from fetch_structure_sources import ghsl_paths, osm_paths
 
@@ -1716,12 +2035,28 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
         landmarks_file = default_landmarks_path(theatre.id)
 
     landmark_specs = load_landmarks(landmarks_file)
-    era = load_era(theatre.config.get("era", "normandy"))
+    era_name = theatre.config.get("era", "normandy")
+    if era_override is not None:
+        era = era_override
+        era_digest = value_hash(era_override)
+    else:
+        era = load_era(era_name)
+        era_digest = file_hash(ERA_ROOT / f"{era_name}.toml")
     defaults, roof_tags = archetype_defaults(era)
     if tiled:
+        config_path = theatre.lock_path.with_name("structures.toml")
+        input_hashes = {
+            "code": code_hash(),
+            "era": era_digest,
+            "config": file_hash(config_path),
+            "registry": (file_hash(REGISTRY_PATH) if REGISTRY_PATH.exists()
+                         else value_hash(registry)),
+            "landmarks": file_hash(landmarks_file),
+        }
         return build_tiled(theatre, osm_file, ghsl_files, sample_height,
                            out_dir, registry, regions, landmark_specs, era,
-                           defaults, roof_tags, tile_cache_dir)
+                           defaults, roof_tags, tile_cache_dir, workers=workers,
+                           force=force, input_hashes=input_hashes)
     return build_single(theatre, osm_file, ghsl_files, sample_height,
                         out_dir, registry, regions, landmark_specs, era,
                         defaults, roof_tags)
@@ -1731,9 +2066,18 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--theatre", required=True)
     parser.add_argument("--tiled", action="store_true",
-                        help="build 64 km tiles in process, then merge (spec 0010 P4a)")
+                        help="build 64 km tiles, then merge (spec 0010 P4a)")
+    parser.add_argument("--workers", type=int, default=1,
+                        help="per-tile builder processes with --tiled (default 1)")
+    parser.add_argument("--force", action="store_true",
+                        help="ignore the bucket/tile done markers and rebuild")
     args = parser.parse_args(argv)
-    build(load_theatre(args.theatre), args, tiled=args.tiled)
+    if args.workers < 1:
+        parser.error("--workers must be at least 1")
+    if args.workers > 1 and not args.tiled:
+        parser.error("--workers requires --tiled")
+    build(load_theatre(args.theatre), args, tiled=args.tiled,
+          workers=args.workers, force=args.force)
     return 0
 
 
