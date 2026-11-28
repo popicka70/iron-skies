@@ -105,7 +105,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--max-osm-mb", type=float, default=64.0)
     parser.add_argument("--max-total-mb", type=float, default=600.0)
     parser.add_argument("--max-struct-worst-ms", type=float, default=4.0)
-    parser.add_argument("--max-struct-avg-ms", type=float, default=1.5)
+    # Mean over frames that ran structure work: the streamer targets 1.5 ms per work
+    # frame and may overshoot by one 32-record chunk, so 1.5 itself would flap.
+    parser.add_argument("--max-struct-avg-ms", type=float, default=1.8)
     parser.add_argument("--max-struct-geoms", type=int, default=900)
     parser.add_argument("--max-struct-tris", type=int, default=6_000_000)
     args = parser.parse_args(argv)

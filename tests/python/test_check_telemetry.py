@@ -118,7 +118,7 @@ class TelemetryBudgetTests(unittest.TestCase):
 
     def test_structures_profile_fails_on_average_commit(self) -> None:
         samples = [structures_sample(i) for i in range(6)]
-        samples[-1]["structCommitAvgMs"] = 1.6
+        samples[-1]["structCommitAvgMs"] = 1.9
         self.write(samples)
         code, output = self.run_checker("--budget", "structures")
         self.assertEqual(code, 1)
@@ -160,7 +160,7 @@ class TelemetryBudgetTests(unittest.TestCase):
 
     def test_structures_overrides_apply(self) -> None:
         samples = [structures_sample(i) for i in range(6)]
-        samples[-1]["structCommitAvgMs"] = 1.6
+        samples[-1]["structCommitAvgMs"] = 1.9
         self.write(samples)
         code, output = self.run_checker(
             "--budget", "structures", "--max-struct-avg-ms", "2.0")
