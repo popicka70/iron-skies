@@ -293,3 +293,20 @@ the 9.83 m authoritative figure) and height 3.67 m with the prop disc; the hero 
 silhouette is `docs/media/aircraft/p51d-25-silhouette.jpg`; the public-domain NAA 3-view
 is registered in the review record, and its dimensioned callouts need a manual crop
 before a full side overlay can be composed.
+
+## In-engine snapshot review (2026-11-28)
+
+The four airframes are now photographed inside the game from the aircraft gallery
+(`scenes/Gallery.tscn`): nine standard views per aircraft in
+`docs/media/aircraft/snapshots/<id>/` (front, rear, port, starboard, top, front/rear
+3/4 high and low). Regenerate the set with `tools/capture_aircraft_snapshots.sh`.
+
+**Import-cache warning:** Godot serves `game/.godot/imported/*.scn` for a plain
+`godot --path game` run and does not reimport rebuilt GLBs. The hero passes rebuilt
+all four models at 10:11 while the cache was still from 06:44–07:19, so the first
+in-engine review (and the first gallery shots) showed the pre-pass geometry. Always run
+`godot --headless --path game --import` before an in-engine art check; the capture
+script does this automatically. The Blender review sheets were current throughout.
+
+The evidence-based difference list and the ordered fix plan built from these snapshots
+live in [`../specs/0005-aircraft-visual-differences.md`](../specs/0005-aircraft-visual-differences.md).

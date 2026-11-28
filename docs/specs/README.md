@@ -9,6 +9,9 @@ The 4,000 km terrain workstream is complete:
 [`0001-continental-terrain.md`](0001-continental-terrain.md) is **done**. The aircraft
 art pass in [`0002-aircraft-art-pass.md`](0002-aircraft-art-pass.md) and the hero
 aircraft pass in [`0003-hero-aircraft-pass.md`](0003-hero-aircraft-pass.md) are **done**.
+The in-game aircraft gallery
+([`0004-aircraft-gallery.md`](0004-aircraft-gallery.md)) is **done**; the follow-on
+accuracy review is [`0005-aircraft-visual-differences.md`](0005-aircraft-visual-differences.md).
 The product goal and scope are
 in [`../SPEC.md`](../SPEC.md); the milestone backlog is in
 [`../ROADMAP.md`](../ROADMAP.md). A spec is not a design document: it records what is
@@ -81,5 +84,8 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | --- | --- | --- | --- |
 | [0001 — Continental terrain detail](0001-continental-terrain.md) | **done** | terrain | Full continental 120 m/30 m imagery, async I/O, floating origin, streamed OSM, packaging, telemetry. |
 | [0002 — Aircraft art pass](0002-aircraft-art-pass.md) | **done** | rendering, art, tools | Reference-locked silhouettes, PBR detail, cockpits, damage, authored LODs and the P-51D. |
+| [0003 — Hero aircraft pass](0003-hero-aircraft-pass.md) | **done** | rendering, art | Per-aircraft geometry/detail pass against reference photos, LODs rebuilt. |
+| [0004 — Aircraft gallery](0004-aircraft-gallery.md) | **done** | rendering, tools, UI | In-game viewer for all aircraft, RMB orbit, predefined views, snapshots, chase-camera fixes. |
+| [0005 — Aircraft accuracy round 2](0005-aircraft-visual-differences.md) | **active** | rendering, art | Evidence-based difference list from the gallery snapshots and the ordered fix plan for the next geometry pass. |
 
-Next number: `0003` (do not create until the work starts).
+Next number: `0006` (do not create until the work starts).

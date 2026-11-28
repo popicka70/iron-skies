@@ -75,6 +75,12 @@ public sealed partial class Launcher : Control
             return;
         }
 
+        if (HasFlag("--gallery"))
+        {
+            GetTree().CallDeferred("change_scene_to_file", "res://scenes/Gallery.tscn");
+            return;
+        }
+
         if (!HasFlag("--host")
             && (HasFlag("--screenshot") || HasFlag("--air-start") || HasFlag("--strike")
                 || HasFlag("--hunt") || HasFlag("--bombers") || HasFlag("--duel")
@@ -197,6 +203,9 @@ public sealed partial class Launcher : Control
             LaunchConfig.Mission = "duel";
             GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
         };
+
+        MakeButton("Aircraft Gallery").Pressed +=
+            () => GetTree().ChangeSceneToFile("res://scenes/Gallery.tscn");
 
         MakeButton("Host & Play").Pressed += OnHostPressed;
 
