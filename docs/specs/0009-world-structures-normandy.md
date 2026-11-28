@@ -145,6 +145,7 @@ Phase D — gameplay and verification
 16. [ ] `--structures-test`: scripted flights over Caen at 150 m, 600 m and 3,000 m at
     400 km/h plus a coast-to-Carpiquet run; telemetry budgets added to
     `tools/check_telemetry.py`. `tools/capture_world_snapshots.sh` for fixed review poses.
+    - 16a counters and `--budget structures` profile — done (pending merge).
 17. [ ] Optional: ortho tint under dropped modern built-up areas (`build_ortho_tiles.py`).
 18. [ ] Docs: `terrain-and-maps.md`, `rendering.md`, `mapgen/README.md`, AGENTS current
     state; close the spec.

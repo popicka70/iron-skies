@@ -115,6 +115,10 @@ public sealed partial class StructureStreamer : Node3D
         public int CommitIndex;
         public Node3D? Node;
         public int Instances;
+        public int GeometryInstances;
+        public long TrianglesInstanced;
+        public long TrianglesBaked;
+        public long TrianglesNetwork;
         public long Bytes;
     }
 
@@ -124,6 +128,10 @@ public sealed partial class StructureStreamer : Node3D
         public required Kind Kind { get; init; }
         public required Vector2 Centre { get; init; }   // east/north of the cell centre
         public int Instances;
+        public int GeometryInstances;
+        public long TrianglesInstanced;
+        public long TrianglesBaked;
+        public long TrianglesNetwork;
         public long Bytes;
         public bool Shadows;
     }
@@ -146,6 +154,7 @@ public sealed partial class StructureStreamer : Node3D
     private double _cellSize;
     private double _blockSize;
     private ArrayMesh[] _kit = Array.Empty<ArrayMesh>();
+    private int[] _kitTriangles = Array.Empty<int>();
     private ShaderMaterial _instancedMaterial = null!;
     private ShaderMaterial _bakedMaterial = null!;
     private ShaderMaterial _networkMaterial = null!;
@@ -155,6 +164,7 @@ public sealed partial class StructureStreamer : Node3D
     private int[] _style = Array.Empty<int>();
     private double _focusEast = double.NaN;
     private double _focusNorth = double.NaN;
+    private double _workMilliseconds;
     private bool _enabled;
 
     public bool IsEnabled => _enabled;
@@ -164,8 +174,35 @@ public sealed partial class StructureStreamer : Node3D
     public int ResidentCells { get; private set; }
     public int ResidentBlocks { get; private set; }
     public int ResidentInstances { get; private set; }
+
+    /// <summary>
+    /// <see cref="GeometryInstance3D"/> nodes under resident cells/blocks. Each is at
+    /// least one draw call per pass when visible, so this is a resident upper bound
+    /// (not frustum-culled).
+    /// </summary>
+    public int ResidentGeometryInstances { get; private set; }
+
+    /// <summary>Σ instance count × triangle count of that roof's kit mesh.</summary>
+    public long ResidentTrianglesInstanced { get; private set; }
+
+    /// <summary>Extruded footprints and L2 block prisms, vertices/3.</summary>
+    public long ResidentTrianglesBaked { get; private set; }
+
+    /// <summary>Roads and bridges, vertices/3.</summary>
+    public long ResidentTrianglesNetwork { get; private set; }
+
     public int PendingCount => _requested.Count + _jobs.Count;
     public double WorstCommitMilliseconds { get; private set; }
+
+    /// <summary>Frames that ran structure work (jobs or commits).</summary>
+    public int WorkFrames { get; private set; }
+
+    /// <summary>
+    /// Mean main-thread streaming time over <see cref="WorkFrames"/>, from spawn;
+    /// it is never reset.
+    /// </summary>
+    public double AverageCommitMilliseconds =>
+        WorkFrames == 0 ? 0.0 : _workMilliseconds / WorkFrames;
 
     public double ResidentMegabytes
     {
@@ -230,6 +267,12 @@ public sealed partial class StructureStreamer : Node3D
 
         LoadPalette(manifest.Palette);
         _kit = StructureKit.BuildAll();
+        _kitTriangles = new int[_kit.Length];
+        for (int i = 0; i < _kit.Length; i++)
+        {
+            Godot.Collections.Array arrays = _kit[i].SurfaceGetArrays(0);
+            _kitTriangles[i] = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length / 3;
+        }
         var shader = GD.Load<Shader>("res://assets/shaders/structure.gdshader");
         _instancedMaterial = NewMaterial(shader, instanced: true);
         _bakedMaterial = NewMaterial(shader, instanced: false);
@@ -325,6 +368,7 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         long start = Stopwatch.GetTimestamp();
+        bool worked = _jobs.Count > 0;
         while (_jobs.Count > 0)
         {
             double spent = Elapsed(start);
@@ -341,6 +385,12 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         double frame = Elapsed(start);
+        if (worked)
+        {
+            WorkFrames++;
+            _workMilliseconds += frame;
+        }
+
         if (frame > WorstCommitMilliseconds)
         {
             WorstCommitMilliseconds = frame;
@@ -419,6 +469,10 @@ public sealed partial class StructureStreamer : Node3D
             }
 
             ResidentInstances -= resident.Instances;
+            ResidentGeometryInstances -= resident.GeometryInstances;
+            ResidentTrianglesInstanced -= resident.TrianglesInstanced;
+            ResidentTrianglesBaked -= resident.TrianglesBaked;
+            ResidentTrianglesNetwork -= resident.TrianglesNetwork;
         }
 
         // Pending work for cells that left the ring is discarded when it surfaces.
@@ -820,28 +874,41 @@ public sealed partial class StructureStreamer : Node3D
                 instance.SetInstanceShaderParameter("fade", fade);
                 node.AddChild(instance);
                 job.Instances += count;
+                job.GeometryInstances++;
+                job.TrianglesInstanced += (long)count * _kitTriangles[r];
                 job.Bytes += job.Buffers[r].Length * sizeof(float);
             });
         }
 
         QueueMeshUploads(job, job.Vertices, job.Uv, job.Uv2, job.Colors,
             block ? "Blocks" : "Extruded", _bakedMaterial, fade, false,
-            block ? Math.Max(NearFadeStart - size * 0.75f, 0.0f) : 0.0f, rangeEnd);
+            block ? Math.Max(NearFadeStart - size * 0.75f, 0.0f) : 0.0f, rangeEnd, false);
         QueueMeshUploads(job, job.Roads.Vertices, job.Roads.Uv, job.Roads.Uv2, job.Roads.Colors,
-            "Network", _networkMaterial, networkFade, false, 0.0f, rangeEnd);
+            "Network", _networkMaterial, networkFade, false, 0.0f, rangeEnd, true);
         QueueMeshUploads(job, job.Bridges.Vertices, job.Bridges.Uv, job.Bridges.Uv2,
-            job.Bridges.Colors, "Bridges", _networkMaterial, networkFade, true, 0.0f, rangeEnd);
+            job.Bridges.Colors, "Bridges", _networkMaterial, networkFade, true, 0.0f, rangeEnd,
+            true);
         AddChild(node);
     }
 
     private void QueueMeshUploads(Job job, List<Vector3> vertices, List<Vector2> uv,
         List<Vector2> uv2, List<Color> colors, string name, Material material, Vector4 fade,
-        bool shadows, float rangeBegin, float rangeEnd)
+        bool shadows, float rangeBegin, float rangeEnd, bool network)
     {
         for (int start = 0; start < vertices.Count; start += MaxVerticesPerUpload)
         {
             int from = start;
             int count = Math.Min(MaxVerticesPerUpload, vertices.Count - start);
+            job.GeometryInstances++;
+            if (network)
+            {
+                job.TrianglesNetwork += count / 3;
+            }
+            else
+            {
+                job.TrianglesBaked += count / 3;
+            }
+
             job.CommitSteps!.Add(() =>
             {
                 var arrays = new Godot.Collections.Array();
@@ -881,6 +948,10 @@ public sealed partial class StructureStreamer : Node3D
             Kind = request.Kind,
             Centre = new Vector2((float)centreEast, (float)centreNorth),
             Instances = job.Instances,
+            GeometryInstances = job.GeometryInstances,
+            TrianglesInstanced = job.TrianglesInstanced,
+            TrianglesBaked = job.TrianglesBaked,
+            TrianglesNetwork = job.TrianglesNetwork,
             Bytes = job.Bytes,
         };
         if (block)
@@ -893,6 +964,10 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         ResidentInstances += job.Instances;
+        ResidentGeometryInstances += job.GeometryInstances;
+        ResidentTrianglesInstanced += job.TrianglesInstanced;
+        ResidentTrianglesBaked += job.TrianglesBaked;
+        ResidentTrianglesNetwork += job.TrianglesNetwork;
         if (!block)
         {
             UpdateShadows();
