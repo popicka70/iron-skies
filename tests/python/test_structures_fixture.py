@@ -18,6 +18,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import math
 import sys
 import tempfile
 import tomllib
@@ -32,12 +33,14 @@ sys.path.insert(0, str(ROOT / "tests" / "data" / "structures"))
 
 import build_structures as bs  # noqa: E402
 import check_structures as cs  # noqa: E402
+import landmarks as lm  # noqa: E402
 import make_mini_osm as mini  # noqa: E402
 import structures_common as sc  # noqa: E402
 
 MINI_OSM = ROOT / "tests" / "data" / "structures" / "mini.osm"
 MINI_A = ROOT / "tests" / "data" / "structures" / "mini_a.osm"
 MINI_B = ROOT / "tests" / "data" / "structures" / "mini_b.osm"
+LANDMARKS = ROOT / "tests" / "data" / "structures" / "landmarks.toml"
 NORMANDY_CONFIG = ROOT / "theatres" / "normandy-1944" / "structures.toml"
 
 # Shared UTM 30N origin (playbook §3.1) and the fixture region bounds on the
@@ -50,57 +53,70 @@ GROUND = 10.0
 
 # --- expected manifest["counts"] -------------------------------------------
 #
-# Footprints (44) = 30 village houses + church + castle + barn + 2 farmstead
+# Footprints (46) = 30 village houses + church + castle + barn + 2 farmstead
 # houses + isolated house + supermarket + 1965 house + 4x4 shed + house in the
-# retail polygon + 2 L-shaped buildings + 2 outer rings of the multipolygon.
-# Kept 39 = 44 - 5 dropped:
+# retail polygon + 2 L-shaped buildings + 2 outer rings of the multipolygon
+# + 2 houses covered by the manual landmark church (see make_mini_osm
+# MANUAL_CHURCH_HOUSES; added for spec 0009 step 13a so a landmark can suppress
+# kept generic records).
+# Kept 38 = 46 - 8 dropped:
 #   ghsl             the isolated house 1.5 km from the village, no neighbour
 #   modern:supermarket  building=supermarket is modern at any size
 #   start_date       start_date=1965 is after the 1944 era
 #   tiny             the 4x4 m shed is under the 25 m2 floor
 #   landuse          the house inside landuse=retail (dropped before the mask,
 #                    i.e. it would otherwise have survived as a village house)
+#   landmark (3)     the castle way itself plus the two houses under the manual
+#                    church plan: their centroids lie inside a replace_generic
+#                    landmark ring, so they are suppressed before records.
 # The narrow L (NOTCH_L_POINTS) is 576 m2 inside the 500 m village radius, so
 # the era rules keep it.
 # No density drops: the densest 100 m cell holds 4 houses (village cap 25); the
 # narrow L shares its 100 m cell with one other house.
 #
-# Archetypes (39): house 33 = 30 village houses + the wide L + 2 relation rings;
-# barn 2 = the farmstead barn + the narrow L (576 m2 in a village, rank <= 2, so
-# the area > 500 m2 rule classifies it as barn); farmhouse 2 = the two plain
-# houses of the farmstead (rural, kept by the cluster); church, church_tower
-# (generated bell tower) and castle 1 each.
-# Fits: 37 single-box footprints + 2 L-shapes with 2 boxes = "box": 37,
-# "2box": 2. Everything fits, so no extruded meshes: meshes 0.
-# Records 42 = 37 + 2 + 2 L parts + 1 generated church tower record.
-# Block prisms 5 = the previous 4 (church 30x12 = 360 m2, castle 40x30 = 1200,
-# wide L 26x10 + 8x12 = 356, barn 30x12 = 360) + the narrow L (two 40x8 arms =
-# 576 m2; +4/-3 m merge buffer leaves 740 m2). The block builder keeps merged
-# pieces of at least 300 m2. Every other kept building is smaller: the largest
-# village house is 15x14 m, whose +-1 m net prism (17x16 = 272 m2) stays under
-# that floor. The church tower is carried into the block as a record instead of
-# a mesh.
+# Archetypes (38 + 1 generated tower): house 33 = 30 village houses + the wide
+# L + 2 relation rings + 2 manual-church houses - the 2 suppressed ones; barn 2
+# = the farmstead barn + the narrow L (576 m2 in a village, rank <= 2, so the
+# area > 500 m2 rule classifies it as barn); farmhouse 2 = the two plain houses
+# of the farmstead (rural, kept by the cluster); church and church_tower
+# (generated bell tower) 1 each. castle is absent: the only castle footprint
+# was the landmark's own generic way, suppressed by replace_generic (before
+# step 13a it was the lone castle archetype).
+# Fits: 38 kept footprints = 36 single-box + 2 L-shapes with 2 boxes, i.e.
+# "box": 36, "2box": 2 (before landmark suppression 39 boxes = 37 + the 2
+# manual-church houses; the castle and those 2 houses are gone). Everything
+# fits, so no extruded meshes: meshes 0.
+# Records 41 = 36 box records + 2x2 L parts + 1 generated church tower record
+# (was 42 before step 13a: the 3 suppressed footprints carried one record each).
+# Block prisms 4 = the previous 5 minus the castle's 1,200 m2 prism (the two
+# manual-church houses are suppressed before block generation; every other
+# kept building is too small: the largest village house is 15x14 m, whose
+# +-1 m net prism (17x16 = 272 m2) stays under the 300 m2 floor). The church
+# tower is carried into the block as a record instead of a mesh.
 # Lines 10 = 6 kept roads (primary, trunk->primary, bascule, 2 residential,
 # 20 m residential bridge) + 4 kept rail ways (3 segments of the bridged line
 # and the disused branch).
+# Landmarks 2 = the OSM castle and the manual church (spec 0009 step 13a).
 EXPECTED = {
-    "footprints": 44,
-    "kept": 39,
+    "footprints": 46,
+    "kept": 38,
     "dropped": {
         "density": 0,
         "ghsl": 1,
+        "landmark": 3,
         "landuse": 1,
         "modern:supermarket": 1,
         "start_date": 1,
         "tiny": 1,
     },
-    "archetypes": {"barn": 2, "castle": 1, "church": 1, "church_tower": 1,
+    "archetypes": {"barn": 2, "church": 1, "church_tower": 1,
                    "farmhouse": 2, "house": 33},
-    "fits": {"2box": 2, "box": 37},
-    "records": 42,
+    "fits": {"2box": 2, "box": 36},
+    "records": 41,
     "meshes": 0,
-    "blockMeshes": 5,
+    "blockMeshes": 4,
     "lines": 10,
+    "landmarks": 2,
 }
 
 # 15 ways carry highway/railway tags: 10 roads (primary, 2x residential,
@@ -125,12 +141,12 @@ EXPECTED_NETWORK = {
 # quadrant, well inside a single cell/block. Cell lines: 2 residential roads and
 # the 20 m residential bridge (minor kinds go to cells). Block lines: 3 primary
 # (the primary, the trunk and the bascule) + 4 rail. The block also holds the
-# church tower record and the 5 merged prisms.
+# church tower record and the 4 merged prisms (the castle's prism is suppressed).
 EXPECTED_CELLS = [
-    {"x": 0, "y": 0, "file": "cells/c_0_0.bin", "records": 42, "meshes": 0, "lines": 3},
+    {"x": 0, "y": 0, "file": "cells/c_0_0.bin", "records": 41, "meshes": 0, "lines": 3},
 ]
 EXPECTED_BLOCKS = [
-    {"x": 0, "y": 0, "file": "blocks/b_0_0.bin", "records": 1, "meshes": 5, "lines": 7},
+    {"x": 0, "y": 0, "file": "blocks/b_0_0.bin", "records": 1, "meshes": 4, "lines": 7},
 ]
 
 # Multipolygon building: two separate outer rings in one relation, centred at
@@ -164,14 +180,14 @@ def run_build(theatre: sc.Theatre, out_dir: Path,
               osm_file=MINI_OSM) -> tuple[Path, str]:
     """Run the real builder on the fixture; return its manifest path and log.
 
-    The golden numbers are asserted below; the captured progress log is kept on
-    the test class for debugging a failure.
+    The landmark file is always passed: spec 0009 step 13a makes landmarks part
+    of the golden bundle (they suppress three generic footprints).
     """
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
         bs.build(theatre, None, osm_file=osm_file, ghsl_files=[],
                  sample_height=lambda east, north: GROUND, out_dir=out_dir,
-                 registry=["fixture"])
+                 registry=["fixture"], landmarks_file=LANDMARKS)
     return out_dir / "manifest.json", buffer.getvalue()
 
 
@@ -263,6 +279,73 @@ class FixtureBuildTests(unittest.TestCase):
         self.assertNotEqual(first.id, second.id)
         self.assertNotEqual(first.id >> 3, second.id >> 3)   # two footprints
         self.assertEqual(first.id >> 6, second.id >> 6)      # one OSM area
+
+    def assert_ring_matches(self, ring, expected, tolerance=0.05):
+        """Same corners in any start order, within a projected-OSM tolerance."""
+        self.assertEqual(len(ring), len(expected))
+        remaining = list(ring)
+        for point in expected:
+            nearest = min(remaining, key=lambda candidate: math.hypot(
+                candidate[0] - point[0], candidate[1] - point[1]))
+            self.assertLess(math.hypot(nearest[0] - point[0],
+                                       nearest[1] - point[1]), tolerance)
+            remaining.remove(nearest)
+
+    def test_landmarks_file(self):
+        # spec 0009 step 13a: the castle comes from its OSM way, the church is a
+        # manual 30 x 12 m plan; both are counter-clockwise rings in local
+        # metres, sorted by id, keyed by CRC-32 of "fixture:<slug>".
+        data = json.loads((self.out / "landmarks.json").read_text())
+        self.assertEqual(data["version"], 1)
+        entries = data["landmarks"]
+        self.assertEqual([entry["id"] for entry in entries],
+                         ["fixture-castle", "fixture-church"])
+        for entry in entries:
+            with self.subTest(landmark=entry["id"]):
+                self.assertEqual(entry["key"],
+                                 lm.landmark_key("fixture", entry["id"]))
+                self.assertEqual(entry["key"] >> 60, 0xF)
+                self.assertEqual(entry["cell"], [0, 0])
+                ring = entry["ring"]
+                self.assertEqual(len(ring), 4)
+                self.assertNotEqual(ring[0], ring[-1])
+                area = sum(ring[i][0] * ring[(i + 1) % 4][1]
+                           - ring[(i + 1) % 4][0] * ring[i][1]
+                           for i in range(4)) / 2.0
+                self.assertGreater(area, 0.0)          # counter-clockwise
+                xs = [point[0] for point in ring]
+                ys = [point[1] for point in ring]
+                self.assertLessEqual(min(xs), entry["centre"][0])
+                self.assertLessEqual(entry["centre"][0], max(xs))
+                self.assertLessEqual(min(ys), entry["centre"][1])
+                self.assertLessEqual(entry["centre"][1], max(ys))
+                self.assertNotIn("params", entry)      # no chimneys set
+
+        castle, church = entries
+        self.assertEqual(castle["kind"], "castle")
+        self.assertEqual(castle["style"], "medieval")
+        self.assertEqual(castle["height_m"], 12.0)
+        self.assertTrue(castle["replace_generic"])
+        self.assert_ring_matches(
+            castle["ring"],
+            mini.rect(*mini.CASTLE_CENTRE, *mini.CASTLE_SIZE_M))
+        self.assertEqual(church["kind"], "church")
+        self.assertEqual(church["style"], "")
+        self.assertEqual(church["height_m"], 9.0)
+        self.assertTrue(church["replace_generic"])
+        self.assert_ring_matches(
+            church["ring"],
+            mini.rect(*mini.MANUAL_CHURCH_CENTRE, 30.0, 12.0))
+
+    def test_landmark_suppresses_generic_records(self):
+        self.assertEqual(self.manifest["counts"]["dropped"]["landmark"], 3)
+        self.assertEqual(self.manifest["counts"]["landmarks"], 2)
+        cells = decode_records(self.manifest, self.out, "cells")
+        for east, north in (mini.CASTLE_CENTRE, *mini.MANUAL_CHURCH_HOUSES):
+            with self.subTest(east=east, north=north):
+                hits = [record for record, we, wn in cells
+                        if math.hypot(we - east, wn - north) < 2.0]
+                self.assertEqual(hits, [], "generic record not suppressed")
 
     def test_notch_l_area_is_covered_by_a_block_prism(self):
         # The narrow L's centroid lies in its own notch, so the block builder

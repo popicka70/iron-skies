@@ -139,6 +139,22 @@ class Fixture:
 NOTCH_L_POINTS = [(300.0, 250.0), (340.0, 250.0), (340.0, 258.0),
                   (308.0, 258.0), (308.0, 290.0), (300.0, 290.0)]
 
+# Castle way and plan. Way ids are assigned in creation order, so this is the
+# id the *committed* mini.osm carries for the historic=castle way below.
+# tests/data/structures/landmarks.toml references it; test_structures_fixture.py
+# asserts the resolved ring against these local-metre corners.
+CASTLE_WAY_ID = 2031
+CASTLE_CENTRE = (760.0, 300.0)
+CASTLE_SIZE_M = (40.0, 30.0)
+
+# Two plain village houses under the manual landmark church in
+# tests/data/structures/landmarks.toml (spec 0009 step 13a). They are appended
+# last so existing node and way ids do not shift. The 30 x 12 m east-west church
+# plan centred at MANUAL_CHURCH_CENTRE covers both house centroids, so both
+# generic records are suppressed (reason "landmark").
+MANUAL_CHURCH_CENTRE = (198.5, 401.0)
+MANUAL_CHURCH_HOUSES = ((192.0, 400.0), (205.0, 402.0))
+
 
 def build_fixture() -> Fixture:
     fixture = Fixture()
@@ -240,6 +256,13 @@ def build_fixture() -> Fixture:
     # and >20 m from every other building, so it is kept and merged alone.
     # Added last so existing fixture node/way ids do not shift.
     fixture.ring(NOTCH_L_POINTS, {"building": "yes"})
+
+    # --- two ordinary village houses under the manual landmark church (spec
+    # 0009 step 13a). Appended after everything else so existing ids do not
+    # shift; the era rules keep both (village, no drop tag), then the landmark's
+    # replace_generic ring suppresses them before any record is generated.
+    for east, north in MANUAL_CHURCH_HOUSES:
+        fixture.ring(rect(east, north, 10.0, 9.0), {"building": "house"})
 
     return fixture
 

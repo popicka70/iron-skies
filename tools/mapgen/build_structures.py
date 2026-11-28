@@ -31,6 +31,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from height_source import HeightSource  # noqa: E402
+from landmarks import (  # noqa: E402
+    LANDMARK_VERSION, default_landmarks_path, landmark_entry, load_landmarks,
+    resolve_landmarks,
+)
 from structures_common import (  # noqa: E402
     ARCHETYPE_ID, ARCHETYPES, BRIDGES, FLAG_DESTRUCTIBLE, LINE_KINDS, FLAG_EXTRUDED, FLAG_LANDMARK,
     FLAG_MULTIPART, FORMAT_VERSION, ROOF_ID, ROOFS, Mesh, Record,
@@ -823,7 +827,8 @@ def region_entries(theatre: Theatre, registry: list[str]) -> list[RegionBounds]:
 
 def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
           ghsl_files: list[Path] | None = None, sample_height=None,
-          out_dir: Path | None = None, registry: list[str] | None = None) -> dict:
+          out_dir: Path | None = None, registry: list[str] | None = None,
+          landmarks_file: Path | None = None) -> dict:
     """Build one theatre bundle.
 
     ``osm_file`` is one PBF path or an ordered list of them (several Geofabrik
@@ -834,6 +839,8 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
     ``theatres/structures-regions.toml``). ``ghsl_files=[]`` yields zeros for
     every footprint (``ghsl_fraction`` starts from zeros). ``registry`` is the
     ownership order; the builder writes only cells and blocks this theatre owns.
+    ``landmarks_file`` defaults to ``theatres/<id>/landmarks.toml``; a missing
+    file means the region has no landmarks (spec 0009 step 13a).
     """
     from fetch_structure_sources import ghsl_paths, osm_paths
 
@@ -848,13 +855,17 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
         sample_height = height_sampler(theatre)
     if out_dir is None:
         out_dir = theatre.output_dir()
+    if landmarks_file is None:
+        landmarks_file = default_landmarks_path(theatre.id)
 
+    landmark_specs = load_landmarks(landmarks_file)
     era = load_era(theatre.config.get("era", "normandy"))
     defaults, roof_tags = archetype_defaults(era)
     t0 = time.time()
     raw, landuse_raw, places = read_osm(theatre, osm_file)
     print(f"OSM: {len(raw)} buildings, {len(landuse_raw)} landuse, "
           f"{len(places)} places ({time.time() - t0:.0f} s)")
+    landmarks = resolve_landmarks(theatre, landmark_specs, osm_file) if landmark_specs else []
 
     polygons = to_polygons(theatre, raw, 2, 3)
     w, s, e, n = theatre.local_bounds()
@@ -890,8 +901,31 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
             reasons[why] += 1
     kept = apply_density(kept, era)
     reasons["density"] = sum(1 for fp in footprints if fp.reason == "density")
+    # Landmarks replace generic records before any record is generated: a
+    # footprint whose centroid lies inside a replace_generic landmark is the
+    # landmark's own generic body (a castle way) or a bystander the kit will
+    # rebuild (a house under a manual church plan), so it must not also become
+    # a box or prism.
+    suppressed = 0
+    if landmarks:
+        from shapely import STRtree
+        from shapely.geometry import Polygon
+
+        rings = [Polygon(landmark.ring) for landmark in landmarks
+                 if landmark.spec.replace_generic]
+        if rings:
+            tree = STRtree(rings)
+            pairs = tree.query([fp.polygon.centroid for fp in kept], predicate="within")
+            hit = set(pairs[0].tolist())
+            suppressed = len(hit)
+            kept = [fp for index, fp in enumerate(kept) if index not in hit]
+            if suppressed:
+                reasons["landmark"] = suppressed
     print(f"Era filter: kept {len(kept)} / {len(footprints)} "
           f"({len(kept) / max(len(footprints), 1):.0%}); dropped {dict(reasons.most_common())}")
+    if landmarks:
+        print(f"Landmarks: {len(landmarks)} resolved, {suppressed} generic "
+              "footprint(s) suppressed")
 
     cells: dict[tuple[int, int], Cell] = defaultdict(Cell)
     archetypes = Counter()
@@ -990,6 +1024,33 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
         theatre, kept, towers, out, block_lines, regions)
     print(f"Ownership: skipped {skipped_cells} cell(s) and {skipped_blocks} block(s) "
           f"owned by an earlier region (registry {registry})")
+
+    # landmarks.json is one theatre-wide list; a landmark goes to the region
+    # that owns its centre cell (the same ownership rule as cells). Sorted by
+    # slug so the file is stable across runs.
+    landmark_entries = []
+    skipped_landmarks = 0
+    for landmark in landmarks:
+        cx, cy = landmark.centre
+        cell_key = (math.floor(cx / size), math.floor(cy / size))
+        if owner_of(cell_key[0] * size, cell_key[1] * size, regions) != theatre.id:
+            skipped_landmarks += 1
+            continue
+        landmark_entries.append(landmark_entry(theatre.id, landmark, cell_key))
+    landmark_entries.sort(key=lambda entry: entry["id"])
+    landmark_path = out / "landmarks.json"
+    if landmark_entries:
+        landmark_path.write_text(
+            json.dumps({"version": LANDMARK_VERSION, "landmarks": landmark_entries},
+                       indent=1) + "\n")
+    elif landmark_path.exists():
+        # No landmarks: do not leave a file from an earlier build behind, so a
+        # landmark-free region's bundle stays byte-identical to before step 13a.
+        landmark_path.unlink()
+    if landmarks:
+        print(f"Landmarks: {len(landmark_entries)} written, {skipped_landmarks} "
+              f"owned by an earlier region ({landmark_path.name})")
+
     lock = theatre.read_lock()
     manifest = {
         "version": FORMAT_VERSION,
@@ -1022,6 +1083,7 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
             "lines": sum(e["lines"] for e in entries) + sum(e["lines"] for e in block_entries),
             "network": network_stats,
             "blockBytes": sum(e["bytes"] for e in block_entries),
+            "landmarks": len(landmark_entries),
         },
         "sources": lock,
         "attribution": [

@@ -1,0 +1,33 @@
+# Landmarks for the hand-made structures fixture (spec 0009 step 13a).
+# Read by tests/python/test_structures_fixture.py; not a real place.
+# Data: © OpenStreetMap contributors (ODbL 1.0).
+
+[[landmark]]
+# The fixture castle way (historic=castle, castle_type=defensive). Its own
+# generic record is inside this ring, so it is dropped by replace_generic.
+id = "fixture-castle"
+name = "Fixture Castle"
+kind = "castle"
+source = "osm"
+osm = "way/2031"
+height_m = 12.0
+style = "medieval"
+replace_generic = true
+
+[[landmark]]
+# 30 x 12 m church plan over the two village houses at (192, 400) and
+# (205, 402) local metres. heading_deg = 90 is the long axis pointing east
+# (clockwise from north), so both house centroids lie inside the ring and both
+# generic records are suppressed. lat/lon are that centre (198.5, 401)
+# projected to WGS84, rounded to 1e-7°.
+id = "fixture-church"
+name = "Fixture Church"
+kind = "church"
+source = "manual"
+lat = 49.2235412
+lon = -0.3670854
+heading_deg = 90.0
+length_m = 30.0
+width_m = 12.0
+height_m = 9.0
+replace_generic = true

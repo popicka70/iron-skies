@@ -240,7 +240,7 @@ Note the GPU used; budgets in `architecture/structures.md` are for a GTX 1060.
 5. **Is it faded?** Check the `fade` instance uniform and `VisibilityRange*`.
 Remove every debug change before committing (`grep -n DEBUG game/scripts`).
 
-### 4.9 Add a landmark (after spec 0009 step 13a lands)
+### 4.9 Add a landmark
 
 1. Find the OSM object in the pinned PBF, not on the website (ids drift): search by name
    with pyosmium over the region bbox and note `way/<id>` or `relation/<id>`.
