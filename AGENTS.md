@@ -152,7 +152,7 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
 - **Package size is visible.** The full terrain set makes exports ≈10 GB each. Record
   size changes in the spec and prefer optional/compressed data over silent growth.
 
-## Current state (2026-11-27)
+## Current state (2026-11-28)
 
 - Height: 2 km base, 500 m, 250 m, streamed 90 m, streamed 30 m (zlib, 2,037 tiles),
   50 m for 17 mountain ranges, 25/50 m France/Normandy.
@@ -168,12 +168,18 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
 - Packaging: minimal/full Linux+Windows presets, optional terrain `.tar.xz` bundles with
   a SHA-256 manifest and a verified `fetch_terrain_bundle.py` installer path.
 - Telemetry: per-second JSONL (`--telemetry`) and a CI budget check on the takeoff run.
+- Art: in-game **Aircraft Gallery** (`scenes/Gallery.tscn`, menu entry and `--gallery`)
+  with orbit/zoom, nine preset views and batch snapshots; review JPEGs in
+  `docs/media/aircraft/snapshots/`. GLB edits require
+  `godot --headless --path game --import` before an in-engine check — a plain game run
+  uses the cached import.
 - Tests: 115 unit tests, 832 m Spitfire takeoff (810 m P-51D), mission lands,
   multiplayer smoke test, `--precision-test` PASS.
-- Active work and next step: specs 0001 (continental terrain), 0002 (aircraft art) and
-  0003 (hero aircraft pass) are **done**. The next product milestone is in
-  [`docs/ROADMAP.md`](docs/ROADMAP.md); the external human art sign-off recorded in
-  spec 0002's remaining work is the only open process item.
+- Active work and next step: specs 0001–0004 are **done**. The active workstream is
+  [`docs/specs/0005-aircraft-visual-differences.md`](docs/specs/0005-aircraft-visual-differences.md):
+  the evidence-based difference list and ordered fix plan for the next aircraft geometry
+  pass. The external human art sign-off recorded in spec 0002's remaining work is the
+  only open process item.
 
 ## Tone for agents
 
