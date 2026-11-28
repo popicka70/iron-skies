@@ -109,10 +109,28 @@ Phase C — runtime
     instances; whole frame 900–1,800 draws, 2.1–3.4 M primitives (structures not yet
     isolated — step 16). Takeoff 832 m, mission landed=1, net smoke pass. Review
     snapshots: `docs/media/structures/`.
-11. [ ] Roads and railways: era-filter `OsmDetail` roads (drop motorways, trunk →
-    primary look); add railway ribbons with ballast from the PBF extract.
-12. [ ] Bridges: generate stone-arch / viaduct / truss / bascule from `bridge=yes` ways
-    by span and mode; lift road/rail ribbons onto decks.
+11. [x] Roads and railways from the pinned PBF (`tools/mapgen/network.py`, format v2
+    lines section): motorways, dual-carriageway trunk, `start_date` > 1944, tunnels,
+    footways/service/paths and poor tracks dropped; trunk drawn as primary;
+    disused/abandoned lines kept (open in 1944), trams dropped. Normandy: 30,399 of
+    136,546 ways (1,347 primary, 4,367 secondary, 6,009 tertiary, 17,416 minor, 619
+    lanes, 641 rail). Long ways split into ≤600 m chunks; major roads and railways in
+    the 8 km blocks (drawn to 21 km), minor roads in the 2 km cells (to 5 km).
+    `StructureNetwork` drapes mitred ribbons at 25 m steps with per-kind lifts;
+    `network.gdshader` adds worn verges, ballast, sleepers and rails.
+    `OsmDetail.SkipRoads` retires the Overpass roads when a network is present.
+12. [x] Bridges from `bridge=*` ways: type from `bridge:structure`/`bridge:movable`,
+    carried mode, length and valley depth — 394 stone arch, 15 girder (incl. movable
+    swing spans), 12 steel truss (Orne rail crossings), 3 viaduct, 1 bascule (Pegasus
+    Bridge). Decks run between abutment heights (humped if coarse terrain pokes
+    through), with parapets/railings, masonry piers to the ground, spandrel walls and
+    arch soffits, Pratt through-trusses, or a raised bascule frame; bridges cast
+    shadows. **Found and fixed on the way:** on the continental map the 20 km
+    far-field terrain base mesh (lowered only 50 m) covered valley floors such as the
+    Orne basin, hiding roads, river and building bases; it is now cut out within
+    7.5 km of the camera (`terrain.gdshader` `near_cutout`, commit `318c3da`).
+    Commits are now split into ≤24k-vertex uploads: dev-machine flight across Caen
+    0 hitches, worst streaming frame 2.7 ms (was 11.4 ms), ≥156 FPS.
 13. [ ] Landmark kit + `theatres/normandy-1944/landmarks.toml`: Château de Caen,
     Abbaye aux Hommes, Abbaye aux Dames, Église Saint-Pierre, Pegasus Bridge (bascule)
     and Horsa bridge, Château de Bénouville, Château de Fontaine-Henry, Château de
@@ -174,16 +192,19 @@ visible at 400 km/h.
 
 ## Remaining work
 
-1. Step 11: era-filtered roads and railway ribbons.
+1. Step 13: landmark kit and `landmarks.toml` (replace the generic Pegasus bascule
+   frame with a proper model; castles, abbeys, châteaux).
 2. Step 16 early: isolate structure draw calls/triangles in telemetry and add a
    fixed-altitude flight path (air-start auto-climbs to ~800 m); measure on GTX
    1060-class hardware.
 3. Hipped roofs for extruded footprints (straight skeleton) — currently flat slate/zinc;
    chimneys on L0.
-4. Era tuning from in-game review: GHSL keeps 1960s–70s Caen suburbs (Hérouville);
+4. Network polish: junction caps at intersections, level crossings, railway
+   stations/platforms, embankments; roads still end at the bundle edge (44 km square).
+5. Era tuning from in-game review: GHSL keeps 1960s–70s Caen suburbs (Hérouville);
    settlement radii keep modern houses at village edges.
-5. Next regions after Normandy: Rhine/Ruhr (dams: Möhne, Eder), Paris, south England.
-6. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
+6. Next regions after Normandy: Rhine/Ruhr (dams: Möhne, Eder), Paris, south England.
+7. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
    with sparse OSM.
 
 ## Changelog
@@ -195,3 +216,5 @@ visible at 400 km/h.
 - 2026-11-28 — `5a69497` — step 5: bundle checker, 20 Python unit tests, CI job; unique multi-ring IDs.
 - 2026-11-28 — `78d07a5` — step 6: L2 merged block prisms per 8 km block cell.
 - 2026-11-28 — `90d16d4` — steps 7–10: code-generated roof kit, structure shader, streamer with L2 ring, Normandy palette.
+- 2026-11-28 — `318c3da` — terrain: base mesh cut out near the camera (it hid valley floors).
+- 2026-11-28 — (this commit) — steps 11–12: era-filtered roads, railways and procedural bridges (format v2).

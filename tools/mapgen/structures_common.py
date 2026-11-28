@@ -104,14 +104,14 @@ def sha256_file(path: Path) -> str:
 
 
 # --------------------------------------------------------------------------
-# Bundle format v1 (docs/architecture/structures.md "Bundle format").
+# Bundle format v2 (docs/architecture/structures.md "Bundle format").
 # Mirrored by game/scripts/World/StructureCell.cs — keep the two in sync.
 # --------------------------------------------------------------------------
 
 import struct  # noqa: E402
 import zlib  # noqa: E402
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2              # v2: adds the network (lines) section
 CELL_MAGIC = b"ISST"
 
 ARCHETYPES = (
@@ -138,11 +138,26 @@ FLAG_MULTIPART = 16
 # variant u8, flags u8 — 32 bytes.
 RECORD = struct.Struct("<QfffHHHBBBBBB")
 assert RECORD.size == 32
-# magic, version u16, flags u16, cell x i32, cell y i32, records u32, meshes u32
-HEADER = struct.Struct("<4sHHiiII")
+# magic, version u16, flags u16, cell x i32, cell y i32, records u32, meshes u32,
+# lines u32, reserved u32
+HEADER = struct.Struct("<4sHHiiIIII")
 # id u64, archetype u8, variant u8, flags u8, roof u8, eave f32, elevation f32,
 # ring count u16, triangle count u16
 MESH_HEADER = struct.Struct("<QBBBBffHH")
+# kind u8, flags u8, bridge u8, reserved u8, width f32, point count u16, reserved u16
+LINE_HEADER = struct.Struct("<BBBBfHH")
+
+# Network line kinds. Major kinds (< MINOR_KIND_START) and railways live in the
+# 8 km block cells (visible to 21 km); minor kinds live in the 2 km cells.
+LINE_KINDS = ("primary", "secondary", "tertiary", "rail", "narrow_gauge",
+              "minor", "lane", "rail_service")
+LINE_KIND_ID = {name: index for index, name in enumerate(LINE_KINDS)}
+MINOR_KIND_START = LINE_KIND_ID["minor"]
+BRIDGES = ("none", "stone_arch", "viaduct", "truss", "girder", "bascule")
+BRIDGE_ID = {name: index for index, name in enumerate(BRIDGES)}
+LINE_BRIDGE = 1
+LINE_DISUSED = 2
+LINE_MOVABLE = 4
 
 
 @dataclass
@@ -175,11 +190,22 @@ class Mesh:
     triangles: list        # list of (i, j, k) into the concatenated ring vertices
 
 
-def encode_cell(x: int, y: int, records: list[Record], meshes: list[Mesh]) -> bytes:
+@dataclass
+class Line:
+    kind: int
+    flags: int
+    bridge: int
+    width: float
+    points: list           # [(east, north), ...], cell-relative
+
+
+def encode_cell(x: int, y: int, records: list[Record], meshes: list[Mesh],
+                lines: list[Line] | None = None) -> bytes:
     import math as _math
 
+    lines = lines or []
     out = bytearray(HEADER.pack(CELL_MAGIC, FORMAT_VERSION, 0, x, y,
-                                len(records), len(meshes)))
+                                len(records), len(meshes), len(lines), 0))
     for r in records:
         yaw = int(round((r.yaw % _math.pi) / _math.pi * 65535.0)) & 0xFFFF
         out += RECORD.pack(
@@ -198,14 +224,26 @@ def encode_cell(x: int, y: int, records: list[Record], meshes: list[Mesh]) -> by
                 out += struct.pack("<ff", e, n)
         for tri in m.triangles:
             out += struct.pack("<HHH", *tri)
+    for line in lines:
+        out += LINE_HEADER.pack(line.kind, line.flags, line.bridge, 0, line.width,
+                                len(line.points), 0)
+        for e, n in line.points:
+            out += struct.pack("<ff", e, n)
     return zlib.compress(bytes(out), 9)
 
 
 def decode_cell(blob: bytes) -> tuple[int, int, list[Record], list[Mesh]]:
+    """Records and meshes only (see decode_cell_full for the network lines)."""
+    x, y, records, meshes, _ = decode_cell_full(blob)
+    return x, y, records, meshes
+
+
+def decode_cell_full(blob: bytes):
     import math as _math
 
     data = zlib.decompress(blob)
-    magic, version, _flags, x, y, count, mesh_count = HEADER.unpack_from(data, 0)
+    (magic, version, _flags, x, y, count, mesh_count, line_count,
+     _reserved) = HEADER.unpack_from(data, 0)
     if magic != CELL_MAGIC or version != FORMAT_VERSION:
         raise ValueError(f"bad cell header {magic!r} v{version}")
     offset = HEADER.size
@@ -233,6 +271,13 @@ def decode_cell(blob: bytes) -> tuple[int, int, list[Record], list[Mesh]]:
         offset += 6 * tri_count
         triangles = list(zip(flat[0::3], flat[1::3], flat[2::3]))
         meshes.append(Mesh(mid, arch, variant, flags, roof, eave, z, rings, triangles))
+    lines = []
+    for _ in range(line_count):
+        kind, flags, bridge, _r, width, count, _r2 = LINE_HEADER.unpack_from(data, offset)
+        offset += LINE_HEADER.size
+        flat = struct.unpack_from(f"<{2 * count}f", data, offset)
+        offset += 8 * count
+        lines.append(Line(kind, flags, bridge, width, list(zip(flat[0::2], flat[1::2]))))
     if offset != len(data):
         raise ValueError(f"cell {x},{y}: {len(data) - offset} trailing bytes")
-    return x, y, records, meshes
+    return x, y, records, meshes, lines

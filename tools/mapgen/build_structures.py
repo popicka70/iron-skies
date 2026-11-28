@@ -31,7 +31,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from structures_common import (  # noqa: E402
-    ARCHETYPE_ID, ARCHETYPES, FLAG_DESTRUCTIBLE, FLAG_EXTRUDED, FLAG_LANDMARK,
+    ARCHETYPE_ID, ARCHETYPES, BRIDGES, FLAG_DESTRUCTIBLE, LINE_KINDS, FLAG_EXTRUDED, FLAG_LANDMARK,
     FLAG_MULTIPART, FORMAT_VERSION, ROOF_ID, ROOFS, TERRAIN_ROOT, Mesh, Record,
     Theatre, encode_cell, load_era, load_theatre,
 )
@@ -579,7 +579,7 @@ BLOCK_MIN_AREA_M2 = 300.0
 
 
 def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
-                 out: Path) -> list[dict]:
+                 out: Path, lines: dict | None = None) -> list[dict]:
     """L2 product: per block cell, buffered footprints merged into prisms.
 
     Each merged piece becomes an extruded mesh whose eave is the area-weighted
@@ -603,7 +603,8 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
     for stale in block_dir.glob("b_*.bin"):
         stale.unlink()
     entries = []
-    for key in sorted(set(groups) | set(tower_groups)):
+    lines = lines or {}
+    for key in sorted(set(groups) | set(tower_groups) | set(lines)):
         members = groups.get(key, [])
         ox, oy = key[0] * size, key[1] * size
         meshes = []
@@ -640,11 +641,13 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
         records = [Record(t.id, t.east - ox, t.north - oy, t.elevation, t.yaw, t.length,
                           t.width, t.eave, t.roof, t.pitch, t.archetype, t.variant, t.flags)
                    for t in sorted(tower_groups.get(key, []), key=lambda r: r.id)]
-        blob = encode_cell(key[0], key[1], records, meshes)
+        block_lines = lines.get(key, [])
+        blob = encode_cell(key[0], key[1], records, meshes, block_lines)
         name = f"blocks/b_{key[0]}_{key[1]}.bin"
         (out / name).write_bytes(blob)
         entries.append({"x": key[0], "y": key[1], "file": name, "records": len(records),
-                        "meshes": len(meshes), "bytes": len(blob)})
+                        "meshes": len(meshes), "lines": len(block_lines),
+                        "bytes": len(blob)})
     print(f"Blocks: {len(entries)} block cells, "
           f"{sum(e['meshes'] for e in entries)} merged prisms, "
           f"{sum(e['bytes'] for e in entries) / 1_048_576:.1f} MiB")
@@ -838,18 +841,33 @@ def build(theatre: Theatre, args) -> dict:
         stale.unlink()
     entries = []
     total_bytes = 0
+    from fetch_structure_sources import osm_path as _osm_path
+    from network import build_network, read_ways
+
+    t_net = time.time()
+    network, network_stats = build_network(
+        theatre, era, read_ways(theatre, _osm_path(theatre)), sample_height)
+    cell_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "cell"}
+    block_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "block"}
+    print(f"Network: {network_stats['kept']} of {network_stats['ways']} ways; "
+          f"kinds {network_stats['kinds']}; bridges {network_stats['bridges']}; "
+          f"dropped {network_stats['dropped']} ({time.time() - t_net:.0f} s)")
+    for key in cell_lines:
+        cells[key]   # defaultdict: cells with only roads still get a file
     for (x, y) in sorted(cells):
         cell = cells[(x, y)]
         cell.records.sort(key=lambda r: r.id)
         cell.meshes.sort(key=lambda m: m.id)
-        blob = encode_cell(x, y, cell.records, cell.meshes)
+        lines_here = cell_lines.get((x, y), [])
+        blob = encode_cell(x, y, cell.records, cell.meshes, lines_here)
         name = f"cells/c_{x}_{y}.bin"
         (out / name).write_bytes(blob)
         total_bytes += len(blob)
         entries.append({"x": x, "y": y, "file": name, "records": len(cell.records),
-                        "meshes": len(cell.meshes), "bytes": len(blob)})
+                        "meshes": len(cell.meshes), "lines": len(lines_here),
+                        "bytes": len(blob)})
 
-    block_entries = build_blocks(theatre, kept, towers, out)
+    block_entries = build_blocks(theatre, kept, towers, out, block_lines)
     lock = theatre.read_lock()
     manifest = {
         "version": FORMAT_VERSION,
@@ -865,6 +883,8 @@ def build(theatre: Theatre, args) -> dict:
         "palette": era.get("palette"),
         "archetypes": list(ARCHETYPES),
         "roofs": list(ROOFS),
+        "lineKinds": list(LINE_KINDS),
+        "bridges": list(BRIDGES),
         "counts": {
             "footprints": len(footprints),
             "kept": len(kept),
@@ -875,6 +895,8 @@ def build(theatre: Theatre, args) -> dict:
             "meshes": sum(e["meshes"] for e in entries),
             "bytes": total_bytes,
             "blockMeshes": sum(e["meshes"] for e in block_entries),
+            "lines": sum(e["lines"] for e in entries) + sum(e["lines"] for e in block_entries),
+            "network": network_stats,
             "blockBytes": sum(e["bytes"] for e in block_entries),
         },
         "sources": lock,

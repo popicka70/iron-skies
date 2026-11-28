@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "tools" / "mapgen"))
 from shapely.geometry import Polygon  # noqa: E402
 
 import build_structures as bs  # noqa: E402
+import network as net  # noqa: E402
 import structures_common as sc  # noqa: E402
 
 ERA = sc.load_era("normandy")
@@ -177,6 +178,61 @@ class CodecTests(unittest.TestCase):
     def test_ids_are_deterministic(self):
         self.assertEqual(bs.unit(99, 1), bs.unit(99, 1))
         self.assertNotEqual(bs.unit(99, 1), bs.unit(100, 1))
+
+
+class NetworkTests(unittest.TestCase):
+    def kind(self, tags):
+        return net.classify_way(tags, ERA)[0]
+
+    def test_era_road_rules(self):
+        self.assertIsNone(self.kind({"highway": "motorway"}))
+        self.assertIsNone(self.kind({"highway": "trunk", "oneway": "yes"}))
+        self.assertEqual(self.kind({"highway": "trunk"}), "primary")
+        self.assertEqual(self.kind({"highway": "unclassified"}), "minor")
+        self.assertIsNone(self.kind({"highway": "track", "tracktype": "grade4"}))
+        self.assertEqual(self.kind({"highway": "track", "tracktype": "grade1"}), "lane")
+        self.assertIsNone(self.kind({"highway": "footway"}))
+        self.assertIsNone(self.kind({"highway": "primary", "start_date": "1972"}))
+        self.assertIsNone(self.kind({"highway": "primary", "tunnel": "yes"}))
+
+    def test_era_railway_rules(self):
+        self.assertEqual(self.kind({"railway": "rail"}), "rail")
+        self.assertEqual(self.kind({"railway": "rail", "service": "yard"}), "rail_service")
+        self.assertIsNone(self.kind({"railway": "tram"}))
+        self.assertIsNone(self.kind({"railway": "rail", "highspeed": "yes"}))
+        kind, flags, _ = net.classify_way({"railway": "disused"}, ERA)
+        self.assertEqual(kind, "rail")
+        self.assertTrue(flags & sc.LINE_DISUSED)
+
+    def test_bridge_types(self):
+        pegasus = {"bridge": "movable", "bridge:movable": "bascule"}
+        self.assertEqual(net.bridge_type(pegasus, "primary", 78, 3), ("bascule", sc.LINE_MOVABLE))
+        swing = {"bridge": "movable", "bridge:movable": "swing"}
+        self.assertEqual(net.bridge_type(swing, "primary", 60, 3), ("girder", sc.LINE_MOVABLE))
+        self.assertEqual(net.bridge_type({"bridge": "yes"}, "minor", 15, 2)[0], "stone_arch")
+        self.assertEqual(net.bridge_type({"bridge": "yes"}, "rail", 120, 25)[0], "viaduct")
+        self.assertEqual(net.bridge_type({"bridge": "yes"}, "rail", 70, 4)[0], "truss")
+        self.assertEqual(net.bridge_type({"bridge": "viaduct"}, "rail", 300, 0)[0], "viaduct")
+
+    def test_split_line_bounds_chunk_length(self):
+        line = [(0.0, 0.0), (2500.0, 0.0), (2500.0, 40.0)]
+        chunks = net.split_line(line, 600.0)
+        self.assertGreater(len(chunks), 4)
+        for chunk in chunks:
+            self.assertLessEqual(net.line_length(chunk), 600.0 + 1e-6)
+        for a, b in zip(chunks, chunks[1:]):
+            self.assertEqual(a[-1], b[0])
+        self.assertEqual(chunks[0][0], line[0])
+        self.assertEqual(chunks[-1][-1], line[-1])
+
+    def test_codec_round_trip_with_lines(self):
+        lines = [sc.Line(sc.LINE_KIND_ID["rail"], sc.LINE_BRIDGE, sc.BRIDGE_ID["truss"], 3.8,
+                         [(1.5, 2.5), (80.0, 2.5)])]
+        x, y, records, meshes, out = sc.decode_cell_full(sc.encode_cell(1, 2, [], [], lines))
+        self.assertEqual((records, meshes), ([], []))
+        self.assertEqual(out[0].kind, sc.LINE_KIND_ID["rail"])
+        self.assertEqual(out[0].bridge, sc.BRIDGE_ID["truss"])
+        self.assertEqual(out[0].points, [(1.5, 2.5), (80.0, 2.5)])
 
 
 if __name__ == "__main__":

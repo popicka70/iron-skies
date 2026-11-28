@@ -26,7 +26,7 @@ Requires `osmium` (pyosmium) and `shapely` in addition to rasterio:
 ```bash
 # Download/verify the pinned Geofabrik PBF and GHSL 1975 tiles (cached in ~/.cache)
 python3 tools/mapgen/fetch_structure_sources.py --theatre normandy-1944 [--repin]
-# Era filter + archetypes + oriented boxes → <bundle>/structures/ (≈2.5 min)
+# Era filter, archetypes, oriented boxes, roads/railways/bridges → <bundle>/structures/ (≈3 min)
 python3 tools/mapgen/build_structures.py --theatre normandy-1944
 ```
 
