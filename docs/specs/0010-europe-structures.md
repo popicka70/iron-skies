@@ -49,8 +49,8 @@ file and the [playbook](../structures-playbook.md).
   bridges; bundle 8.0 MiB for 1,936 km² ≈ **4.2 KiB/km²**.
 - Limits of the current code for a continent: one theatre heightmap per bundle; the
   whole region is held in memory (fine to ~100k km², not for France); one bundle
-  directory per theatre; no procedural fill where OSM is sparse; no packaging for
-  structure bundles.
+  directory per theatre; no procedural fill where OSM is sparse; structure bundles are
+  packaged as optional downloads (P8).
 - Approach and recipes: [`docs/structures-playbook.md`](../structures-playbook.md).
 
 ## Requirements and constraints
@@ -217,9 +217,12 @@ P7 [ ] **Runtime multi-bundle catalog.** `StructureStreamer` reads the region id
    `res://assets/terrain/*/structures/manifest.json`), merges catalogs by cell key
    (ownership guarantees no duplicates; warn on conflicts) and picks the palette per
    region.
-P8 [ ] **Packaging.** `package_terrain.py --structures <id>` produces
+P8 [x] **Packaging.** `package_terrain.py --structures <id>` produces
    `structures-<id>.tar.xz` with SHA-256 in the manifest; `fetch_terrain_bundle.py`
-   installs it; export presets unchanged (bundles stay optional).
+   installs it; export presets unchanged (bundles stay optional). Measured
+   `structures-normandy-1944.tar.xz`: **8.7 MiB** (99.8 % of 8.8 MiB uncompressed,
+   434 cells, 30 blocks), bundle digest
+   `c8f0a21e95686ea6f3acae2dd4597031d6ec2dd4eae9ea3bff47f9a126a3c115`.
 P9 [ ] **Procedural fill** for sparse OSM: where GHSL 1975 built-up > 0.2 and OSM
    building density < 20 % of what GHSL implies, generate village layouts along roads
    from `place=*` nodes (archetype mix from the era file, `FLAG_PROCEDURAL`,
@@ -364,3 +367,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — `e8e88e9` — P5: `tools/mapgen/height_source.py` chain (region layer → 30 m → 90 m → 250/500 m → 2 km tiles, lazy LRU); Normandy interior unchanged, 20–24 km band now real heights (2 viaducts → stone arch); digest `c8f0a21e…` after merging 13a. DeepSeek, reviewed by Claude.
 - 2026-11-28 — `b6020b1`, `c99f12c` — P4a: 64 km tiled build (bucket → per-tile build → merge) byte-identical to the single pass incl. manifest; ownership follows the cell key (fixed in review); verified after merging P5: single = tiled = `c8f0a21e…`. DeepSeek, reviewed by Claude.
 - 2026-11-28 — `bfe3bf2` + review fix — P4b: `--tiled --workers N`, bucket/tile markers keyed by inputs + code hash (GHSL and height-source keys added in review), JSONL log, stale-file cleanup, 8 resume tests. Normandy 4 workers 2 m 3 s (single 3 m 30 s), no-op rerun 0.37 s, digest `c8f0a21e…`. DeepSeek, reviewed by Claude.
+- 2026-11-28 — `9fa03d2` — P8: `package_terrain.py --structures <id>` / `--structures-all` (deterministic `structures-<id>.tar.xz`, checker-gated, digest in the manifest), `fetch_terrain_bundle.py` installs and verifies `kind: structures`; Normandy archive 8.7 MiB (cells already zlib, xz gains ~0 %). DeepSeek, reviewed by Claude.
