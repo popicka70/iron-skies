@@ -15,6 +15,7 @@ current.
 | [`specs/0003-hero-aircraft-pass.md`](specs/0003-hero-aircraft-pass.md) | **Done:** per-aircraft hero geometry/detail pass against reference photos. |
 | [`specs/0004-aircraft-gallery.md`](specs/0004-aircraft-gallery.md) | **Done:** in-game aircraft gallery, orbit/zoom, preset views, batch snapshots, chase-camera fixes. |
 | [`specs/0005-aircraft-visual-differences.md`](specs/0005-aircraft-visual-differences.md) | **Active:** evidence-based aircraft difference list and the ordered next geometry pass. |
+| [`specs/0009-world-structures-normandy.md`](specs/0009-world-structures-normandy.md) | **Proposed:** world structures (settlements, bridges, landmarks, LOD), Normandy slice. |
 | [`ROADMAP.md`](ROADMAP.md) | Milestone backlog (M0–M5). Use for “what comes later.” |
 
 ## How the system works
@@ -25,6 +26,7 @@ current.
 | [`architecture/terrain-and-maps.md`](architecture/terrain-and-maps.md) | Height layers, ortho insets, streaming, map generation. |
 | [`architecture/ortho-sources.md`](architecture/ortho-sources.md) | Ortho source measurements, batch runner and continental coverage plan. |
 | [`architecture/flight-model.md`](architecture/flight-model.md) | 6-DOF model, determinism, validation. |
+| [`architecture/structures.md`](architecture/structures.md) | Settlements, infrastructure, landmarks: era filter, archetypes, LOD bands (proposed, ADR-0011). |
 | [`architecture/rendering.md`](architecture/rendering.md) | Rendering, LOD, lighting, post, in-engine visual review. |
 | [`architecture/networking.md`](architecture/networking.md) | Authoritative server, prediction, snapshots. |
 | [`architecture/combat.md`](architecture/combat.md) | Weapons, damage, hit zones. |
