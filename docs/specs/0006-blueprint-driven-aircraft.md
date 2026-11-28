@@ -96,9 +96,10 @@ clean, takeoff 832 m, atlas coverage 77 % (was 9 % with overlapping islands).
 1. Merge `tools/blueprint_clean.py` (Bf 109) and `tools/blueprint_prepare.py` (P-51D)
    into one drawing-cleanup step, and add `close_px`/blob filtering to the extractor
    (the Ju 88 plate needed a hand-made derived image).
-2. Visual follow-ups from the snapshots: Ju 88 dark slab on the spine behind the
-   greenhouse and specks on the wings; Bf 109 mottle reads blotchy; P-51D normal map
-   at 0.45 strength; Ju 88 wingtip dihedral vs side drawing.
+2. Visual follow-ups from the snapshots: Ju 88 specks on the wings (normal-map
+   garbage on small parts); P-51D normal map at 0.45 strength; Ju 88 wingtip dihedral
+   vs side drawing. The in-flight skies (`Main.cs`, `MultiplayerMain.cs`) still use a
+   near-black ground hemisphere, so undersides go black from low chase angles there too.
 3. Per-aircraft cockpit eye point and gear contacts in `aircraft.json` that match the
    real geometry (needs a takeoff/landing validation number).
 4. Squadron codes/serials in the scheme (font rasterisation) and C1 fin flash variants.
@@ -108,6 +109,12 @@ clean, takeoff 832 m, atlas coverage 77 % (was 9 % with overlapping islands).
    wing height, nacelle placement are currently only checked in the gallery).
 
 ## Changelog
+
+- 2026-11-28 — Ju 88 "dark spine patch" was the near wing's RLM 65 underside seen
+  edge-on with no ground bounce (gallery ground hemisphere 0.05/0.08/0.10); the gallery
+  now uses a concrete-apron bounce. Bf 109 mottle replaced: ~85 opaque blobs became
+  procedural sprayed `mottle` regions in `gen_paint_scheme.py` (denser under the spine
+  and on the fin). Snapshots regenerated; 115/115, takeoff 832 m.
 
 - 2026-11-28 — owner accepted CC BY-SA for the Bf 109; it ships as CC BY-SA 4.0 with
   attribution to B. Huber; branch merged to main.
