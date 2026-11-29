@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -43,6 +44,10 @@ public sealed partial class StructureStreamer : Node3D
     private const double AirfieldMargin = 25.0;
     private const int FloatsPerInstance = 20;   // transform 12 + colour 4 + custom 4
     private const int MaxVerticesPerUpload = 9_600;   // multiple of 6 (whole quads)
+    // One mesh instance (and surface) per cell and category; only a category
+    // larger than this is split, so the instance count stays far below the old
+    // one-per-upload-chunk scheme (spec 0009, geometry-instance headroom).
+    private const int MaxVerticesPerSurface = 65_535;   // multiple of 3, 16-bit safe
     private static readonly int[] FlatRoofColours = { 0, 1, 5 };
 
     private enum Kind
@@ -243,6 +248,15 @@ public sealed partial class StructureStreamer : Node3D
     private ShaderMaterial _instancedMaterial = null!;
     private ShaderMaterial _bakedMaterial = null!;
     private ShaderMaterial _networkMaterial = null!;
+    // Raw surface layout shared by the baked and network meshes: positions and
+    // the interleaved colour/UV/UV2 attribute buffer. The renderer allocates the
+    // surface once; slices then patch regions in place (spec 0009 headroom).
+    private RenderingServer.ArrayFormat _surfaceFormat;
+    private int _vertexStride;
+    private int _attributeStride;
+    private int _colourOffset;
+    private int _uvOffset;
+    private int _uv2Offset;
     private Palette _palette = new();
     private int[][] _wallIndex = Array.Empty<int[]>();
     private int[][] _roofIndex = Array.Empty<int[]>();
@@ -375,6 +389,7 @@ public sealed partial class StructureStreamer : Node3D
         {
             Shader = GD.Load<Shader>("res://assets/shaders/network.gdshader"),
         };
+        InitSurfaceLayout();
         VerifyBufferLayout();
         WarmUp();
 
@@ -1059,8 +1074,16 @@ public sealed partial class StructureStreamer : Node3D
             resident.Shadows = shadows;
             foreach (Node child in resident.Node.GetChildren())
             {
-                if (child is GeometryInstance3D geometry && child.Name != "Bridges"
-                    && child.Name != "Network")
+                if (child is not GeometryInstance3D geometry)
+                {
+                    continue;
+                }
+
+                // Roads, railways and bridges never cast shadows. A large
+                // category may now span several surfaces ("Network_1", …).
+                string name = child.Name.ToString();
+                if (!name.StartsWith("Network", StringComparison.Ordinal)
+                    && !name.StartsWith("Bridges", StringComparison.Ordinal))
                 {
                     geometry.CastShadow = shadows
                         ? GeometryInstance3D.ShadowCastingSetting.On
@@ -1466,15 +1489,6 @@ public sealed partial class StructureStreamer : Node3D
         }
     }
 
-    /// <summary>Copies a list range into an exactly sized array without the
-    /// intermediate list that <c>GetRange().ToArray()</c> allocates.</summary>
-    private static T[] Slice<T>(List<T> list, int from, int count)
-    {
-        var array = new T[count];
-        list.CopyTo(from, array, 0, count);
-        return array;
-    }
-
     private static void AddVertex(Job job, Vector3 position, Vector2 uv, float bodyTop, Color colour)
     {
         job.Vertices.Add(position);
@@ -1559,14 +1573,26 @@ public sealed partial class StructureStreamer : Node3D
         AddChild(node);
     }
 
+    /// <summary>
+    /// Creates one hidden mesh surface per ≤ <see cref="MaxVerticesPerSurface"/>
+    /// vertices and patches it with ≤ <see cref="MaxVerticesPerUpload"/>-vertex
+    /// region updates over later frames, then shows the single instance. Raw
+    /// zero-filled buffers are used so positions and the interleaved colour/UV
+    /// attribute buffer stay separate and can both be written by byte offset; the
+    /// AABB is computed from the real vertices (a zero-filled surface has none).
+    /// </summary>
     private void QueueMeshUploads(Job job, List<Vector3> vertices, List<Vector2> uv,
         List<Vector2> uv2, List<Color> colors, string name, Material material, Vector4 fade,
         bool shadows, float rangeBegin, float rangeEnd, bool network)
     {
-        for (int start = 0; start < vertices.Count; start += MaxVerticesPerUpload)
+        int surfaceIndex = 0;
+        for (int surfaceStart = 0; surfaceStart < vertices.Count;
+             surfaceStart += MaxVerticesPerSurface)
         {
-            int from = start;
-            int count = Math.Min(MaxVerticesPerUpload, vertices.Count - start);
+            int from = surfaceStart;
+            int count = Math.Min(MaxVerticesPerSurface, vertices.Count - surfaceStart);
+            string surfaceName = surfaceIndex == 0 ? name : $"{name}_{surfaceIndex}";
+            surfaceIndex++;
             job.GeometryInstances++;
             if (network)
             {
@@ -1577,19 +1603,33 @@ public sealed partial class StructureStreamer : Node3D
                 job.TrianglesBaked += count / 3;
             }
 
-            job.CommitSteps!.Add(() =>
+            job.Bytes += count * 44L;
+            ArrayMesh? mesh = null;
+            MeshInstance3D? instance = null;
+            List<Action> steps = job.CommitSteps!;
+
+            // One frame allocates the surface; the zero data is never rendered
+            // because the instance stays hidden until every slice is patched.
+            steps.Add(() =>
             {
-                var arrays = new Godot.Collections.Array();
-                arrays.Resize((int)Mesh.ArrayType.Max);
-                arrays[(int)Mesh.ArrayType.Vertex] = Slice(vertices, from, count);
-                arrays[(int)Mesh.ArrayType.TexUV] = Slice(uv, from, count);
-                arrays[(int)Mesh.ArrayType.TexUV2] = Slice(uv2, from, count);
-                arrays[(int)Mesh.ArrayType.Color] = Slice(colors, from, count);
-                var mesh = new ArrayMesh();
-                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                var instance = new MeshInstance3D
+                mesh = new ArrayMesh();
+                var vertexData = new byte[count * _vertexStride];
+                var attributeData = new byte[count * _attributeStride];
+                Aabb aabb = SurfaceBounds(vertices, from, count);
+                var surface = new Godot.Collections.Dictionary
                 {
-                    Name = name,
+                    { "primitive", (long)RenderingServer.PrimitiveType.Triangles },
+                    { "format", (long)_surfaceFormat },
+                    { "vertex_data", vertexData },
+                    { "attribute_data", attributeData },
+                    { "vertex_count", count },
+                    { "aabb", aabb },
+                };
+                RenderingServer.MeshAddSurface(mesh.GetRid(), surface);
+                mesh.CustomAabb = aabb;
+                instance = new MeshInstance3D
+                {
+                    Name = surfaceName,
                     Mesh = mesh,
                     MaterialOverride = material,
                     CastShadow = shadows
@@ -1598,12 +1638,121 @@ public sealed partial class StructureStreamer : Node3D
                     VisibilityRangeBegin = rangeBegin,
                     VisibilityRangeEnd = rangeEnd,
                     VisibilityRangeEndMargin = 200.0f,
+                    Visible = false,
                 };
                 instance.SetInstanceShaderParameter("fade", fade);
                 job.Node!.AddChild(instance);
-                job.Bytes += count * 44L;
             });
+
+            for (int start = 0; start < count; start += MaxVerticesPerUpload)
+            {
+                int sliceStart = start;
+                int sliceCount = Math.Min(MaxVerticesPerUpload, count - start);
+                steps.Add(() =>
+                {
+                    byte[] vertexData = EncodeVertices(vertices, from + sliceStart, sliceCount);
+                    byte[] attributeData = EncodeAttributes(uv, uv2, colors,
+                        from + sliceStart, sliceCount);
+                    RenderingServer.MeshSurfaceUpdateVertexRegion(mesh!.GetRid(), 0,
+                        sliceStart * _vertexStride, vertexData);
+                    RenderingServer.MeshSurfaceUpdateAttributeRegion(mesh!.GetRid(), 0,
+                        sliceStart * _attributeStride, attributeData);
+                });
+            }
+
+            steps.Add(() => instance!.Visible = true);
         }
+    }
+
+    /// <summary>
+    /// Resolves the raw surface layout once: the same format the old
+    /// <c>AddSurfaceFromArrays</c> path produced (positions, RGBA8 colour,
+    /// float32 UV/UV2), plus the explicit current-version flag required by
+    /// <c>MeshAddSurface</c>.
+    /// </summary>
+    private void InitSurfaceLayout()
+    {
+        _surfaceFormat = RenderingServer.ArrayFormat.FormatVertex
+            | RenderingServer.ArrayFormat.FormatColor
+            | RenderingServer.ArrayFormat.FormatTexUV
+            | RenderingServer.ArrayFormat.FormatTexUV2
+            | RenderingServer.ArrayFormat.FlagFormatCurrentVersion;
+        _vertexStride = (int)RenderingServer.MeshSurfaceGetFormatVertexStride(_surfaceFormat, 0);
+        _attributeStride = (int)RenderingServer.MeshSurfaceGetFormatAttributeStride(
+            _surfaceFormat, 0);
+        _colourOffset = (int)RenderingServer.MeshSurfaceGetFormatOffset(
+            _surfaceFormat, 0, (int)Mesh.ArrayType.Color);
+        _uvOffset = (int)RenderingServer.MeshSurfaceGetFormatOffset(
+            _surfaceFormat, 0, (int)Mesh.ArrayType.TexUV);
+        _uv2Offset = (int)RenderingServer.MeshSurfaceGetFormatOffset(
+            _surfaceFormat, 0, (int)Mesh.ArrayType.TexUV2);
+        if (_vertexStride != 12 || _attributeStride != 20 || _colourOffset != 0
+            || _uvOffset != 4 || _uv2Offset != 12)
+        {
+            GD.PushError($"Structures: unexpected surface layout (vertex {_vertexStride}, "
+                         + $"attribute {_attributeStride}, colour {_colourOffset}, "
+                         + $"uv {_uvOffset}, uv2 {_uv2Offset}); geometry may be corrupted");
+        }
+    }
+
+    private static Aabb SurfaceBounds(List<Vector3> vertices, int from, int count)
+    {
+        Vector3 min = vertices[from], max = min;
+        for (int i = 1; i < count; i++)
+        {
+            Vector3 v = vertices[from + i];
+            min = new Vector3(MathF.Min(min.X, v.X), MathF.Min(min.Y, v.Y),
+                MathF.Min(min.Z, v.Z));
+            max = new Vector3(MathF.Max(max.X, v.X), MathF.Max(max.Y, v.Y),
+                MathF.Max(max.Z, v.Z));
+        }
+
+        return new Aabb(min, max - min);
+    }
+
+    /// <summary>Positions in the renderer's vertex buffer layout (3×float32).</summary>
+    private byte[] EncodeVertices(List<Vector3> vertices, int from, int count)
+    {
+        var bytes = new byte[count * _vertexStride];
+        Span<byte> span = bytes;
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 v = vertices[from + i];
+            int offset = i * _vertexStride;
+            BinaryPrimitives.WriteSingleLittleEndian(span[offset..], v.X);
+            BinaryPrimitives.WriteSingleLittleEndian(span[(offset + 4)..], v.Y);
+            BinaryPrimitives.WriteSingleLittleEndian(span[(offset + 8)..], v.Z);
+        }
+
+        return bytes;
+    }
+
+    /// <summary>
+    /// Colour (RGBA8, same truncation as the engine), UV and UV2 (float32) in the
+    /// renderer's interleaved attribute buffer layout.
+    /// </summary>
+    private byte[] EncodeAttributes(List<Vector2> uv, List<Vector2> uv2,
+        List<Color> colors, int from, int count)
+    {
+        var bytes = new byte[count * _attributeStride];
+        Span<byte> span = bytes;
+        for (int i = 0; i < count; i++)
+        {
+            int offset = i * _attributeStride;
+            Color colour = colors[from + i];
+            int c = offset + _colourOffset;
+            span[c + 0] = (byte)Math.Clamp(colour.R * 255.0, 0.0, 255.0);
+            span[c + 1] = (byte)Math.Clamp(colour.G * 255.0, 0.0, 255.0);
+            span[c + 2] = (byte)Math.Clamp(colour.B * 255.0, 0.0, 255.0);
+            span[c + 3] = (byte)Math.Clamp(colour.A * 255.0, 0.0, 255.0);
+            Vector2 a = uv[from + i], b = uv2[from + i];
+            BinaryPrimitives.WriteSingleLittleEndian(span[(offset + _uvOffset)..], a.X);
+            BinaryPrimitives.WriteSingleLittleEndian(span[(offset + _uvOffset + 4)..], a.Y);
+            BinaryPrimitives.WriteSingleLittleEndian(span[(offset + _uv2Offset)..], b.X);
+            BinaryPrimitives.WriteSingleLittleEndian(span[(offset + _uv2Offset + 4)..], b.Y);
+        }
+
+        return bytes;
     }
 
     private void FinishCommit(Job job, double centreEast, double centreNorth)

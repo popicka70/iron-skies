@@ -1,7 +1,7 @@
 # 0009 — World structures: Normandy slice
 
 **Status:** active
-**Updated:** 2026-11-28
+**Updated:** 2026-11-29
 **Area:** terrain, rendering, tools, art
 
 ## Goal
@@ -309,11 +309,20 @@ visible at 400 km/h.
    budget in `check_telemetry.py`. The P12 scripted flight (563 s) saw one second with
    64.4 ms of GC pause — above the 50 ms hitch threshold, yet `hitches` stayed 0, so the
    hitch counter misses GC stalls split across frames.
-9. **Geometry-instance headroom.** Step 13b split uploads into 9,600-vertex chunks to
-   bound the worst streaming frame; `structGeoms` on the Caen test flight is now 864 of
-   the 900 resident budget. Before denser regions (Paris, Low Countries), merge small
-   chunks per cell after upload (or raise chunks back once uploads are async) so the
-   count falls well below budget.
+9. **Geometry-instance headroom (done).** Step 13b split uploads into 9,600-vertex
+   chunks to bound the worst streaming frame, but each chunk was its own
+   `MeshInstance3D`, so `structGeoms` reached 883 of the 900 resident budget. The
+   streamer now allocates one raw `MeshAddSurface` surface per cell and category
+   (baked/extruded, blocks, network roads, bridges; a category larger than 65,535
+   vertices gets a few surfaces), attaches it hidden, patches it with ≤ 9,600-vertex
+   `MeshSurfaceUpdateVertexRegion` / `MeshSurfaceUpdateAttributeRegion` slices (byte
+   offsets from the surface format), sets the AABB from the real vertices and shows it
+   when complete. Same four-path Normandy flight (563 samples, 150 m AGL):
+   `structGeoms` 883 → 638, worst commit 4.1 → 3.3 ms, avg 1.4–1.5 ms, triangles and
+   output unchanged (2,181,926; mean |Δ| 0.005 / 1.08 / 0.000 on the three review
+   poses). MultiMesh roof instances and landmark meshes are untouched; those per-roof
+   instances are most of the remaining 638, so merging them is the next lever for
+   Paris/Low Countries if the budget tightens.
 
 ## Changelog
 
@@ -339,3 +348,4 @@ visible at 400 km/h.
 - 2026-11-29 — `8f0e24e`, `fd38b20` — step 13b: `LandmarkKit` (castle, chateau, church, abbey, cathedral; near + coarse LOD), landmark streaming, per-element grounding (fixed in review), Château de Caen + Abbaye aux Hommes; abbey recipe rebuilt in review (64 → 608 tris). Verified after merging main: digest `39a50cdf…` (466 files), structures flight PASS. DeepSeek, reviewed by Claude.
 - 2026-11-29 — step 13c review fix — `works` rebuilt as a seeded plot grid with a steelworks yard (3 blast furnaces, gas holder, coke battery, 2 chimneys) instead of four continuous halls; 2836 near / 1300 coarse triangles, 37.7 % building coverage, style-7 facade pilasters; landmark JIT warm-up and a per-part counter flush keep the build at 2.2–3.7 ms (full structures run worst 3.8 ms, PASS). Rebuilt Normandy bundle `33984ec3…` (466 files); side/top review stills retaken. DeepSeek V4.1 Flash.
 - 2026-11-29 — `0d6685c`, `1c41812` — step 13c: node and linear-way landmarks, generic bridge suppression, `lighthouse`, `works` (site layout, rebuilt in review), `bridge_bascule`; Pegasus Bridge, Ouistreham lighthouse, Colombelles SMN (manual, demolished 1993). Digest `33984ec3…` (466 files, 5 landmarks). DeepSeek, reviewed by Claude.
+- 2026-11-29 — geometry-instance headroom — one raw surface + hidden instance per cell and category, patched in 9,600-vertex region updates instead of one instance per chunk: `structGeoms` 883 → 638, worst commit 4.1 → 3.3 ms, triangles unchanged and review stills pixel-identical apart from clouds/AA. DeepSeek V4.1 Flash.
