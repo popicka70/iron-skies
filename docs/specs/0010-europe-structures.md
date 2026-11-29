@@ -235,7 +235,7 @@ P5 [x] **Height source for estimates.** `tools/mapgen/height_source.py` replaces
 P6 [x] **Golden fixture.** A hand-written `tests/data/structures/mini.osm` (≈40
    buildings, roads, a rail bridge, a church, a castle) and an end-to-end test that runs
    the builder on it and checks the counts and the checker — no network, runs in CI.
-P7 [ ] **Runtime multi-bundle catalog.** `StructureStreamer` reads the region ids from
+P7 [x] **Runtime multi-bundle catalog.** `StructureStreamer` reads the region ids from
    a shipped copy of `structures-regions.toml` (or scans
    `res://assets/terrain/*/structures/manifest.json`), merges catalogs by cell key
    (ownership guarantees no duplicates; warn on conflicts) and picks the palette per
@@ -399,8 +399,9 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Remaining work
 
-1. Pipeline P1–P6, P8, P12 done; R02 built. Next: P7 (runtime multi-bundle, now
-   testable with R01 + R02), then R02 columns 4–8 and R03.
+1. Pipeline P1–P8 and P12 done; R01 + R02 stream together. Next: R02 columns 4–8
+   (landmarks running), era tuning (modern industrial halls near Bayeux pass the
+   filter), then R03 Paris.
 2. Spec 0009 steps 13–16 in parallel (landmarks, dams, obstacle query, telemetry).
 3. R02 as the first rollout region using the playbook unchanged; fix the playbook where
    it was unclear.
@@ -424,3 +425,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — `9fa03d2` — P8: `package_terrain.py --structures <id>` / `--structures-all` (deterministic `structures-<id>.tar.xz`, checker-gated, digest in the manifest), `fetch_terrain_bundle.py` installs and verifies `kind: structures`; Normandy archive 8.7 MiB (cells already zlib, xz gains ~0 %). DeepSeek, reviewed by Claude.
 - 2026-11-29 — `eb89c69` — P12 (+0009 16b): `tools/structures_flight_paths.py` (densest non-adjacent cells, 16 km passes + chain) and `--structures-test` scripted fixed-AGL flight; `check_telemetry.py --agl`. Normandy 4 paths/74 km: AGL ±25 m 99.8 %, worst streaming 2.8 ms, PASS. DeepSeek, reviewed by Claude.
 - 2026-11-29 — `5811875`, `f1f927b`, `a856fd2` — P4c: streaming pass 1, disk node index, compact columnar buckets (Normandy 270 → 67 MiB), RSS cap, tower hand-off across tiles, >400 m box split; R02 `seine-cotentin-1944` on the France extract (numbers in the table). Review: registry prefix per region (later regions no longer change earlier digests or invalidate their caches), `--tile-cache`. Verified on merged code: Normandy `33984ec3…` unchanged, R02 `63602d30…`. DeepSeek, reviewed by Claude.
+- 2026-11-29 — `55f1a9f` — P7: the streamer discovers every `res://assets/terrain/*/structures/manifest.json`, orders regions by registry, merges cells/blocks/landmarks with per-region palettes; Caen → Bayeux border flight PASS (worst 2.2 ms), no seam at x = −24 km, Normandy-only images identical. DeepSeek, reviewed by Claude.
