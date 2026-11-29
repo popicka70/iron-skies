@@ -2805,6 +2805,7 @@ def merge_partials(theatre: Theatre, registry: list[str], era: dict,
     }
     if net_street:
         network_stats["street_drops"] = dict(sorted(net_street.items()))
+        print(f"Post-war streets: {network_stats['street_drops']}")
 
     entries = sorted((entry for part in partials for entry in part["cells"]),
                      key=lambda entry: (entry["x"], entry["y"]))
