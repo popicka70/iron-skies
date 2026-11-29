@@ -292,7 +292,12 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    reasoned estimate stated in a TOML comment.
 3. Structures gone since 1944 use `source = "manual"` with lat/lon, heading, size and a
    comment naming the historical source.
-4. Rebuild, run the checker, review at 300 m from two sides (§4.6).
+4. A point-only feature uses `osm = "node/<n>"` plus `heading_deg`/`length_m`/`width_m`;
+   a linear way (bridge, dam crest) uses `osm = "way/<n>"` plus `width_m` and its ring
+   is the way buffered by `width_m / 2` with flat caps. A `bridge_bascule` on a linear
+   way suppresses that way's generic bridge line; the way id appears in
+   `counts.network.landmark_bridges`.
+5. Rebuild, run the checker, review at 300 m from two sides (§4.6).
 
 ## 5. Era rules guide
 

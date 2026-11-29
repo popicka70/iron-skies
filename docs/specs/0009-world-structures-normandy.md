@@ -156,8 +156,12 @@ Phase C — runtime
     towers/keeps base on their own footprint's lowest ground and rise above its
     highest, churches base on the lowest point and measure from the highest) and the
     build log prints per-part triangle counts;
-    13c lighthouse/works/bascule (Pegasus); 13d the remaining Normandy
-    `landmarks.toml` entries + review snapshots.
+    13c [x] lighthouse/works/bascule recipes + Pegasus Bridge, Ouistreham
+    lighthouse and Colombelles SMN works; Normandy bundle digest
+    `f02d245f65c6f62503f2b9ef5b1dcdee65a738f0788b4d69f0ae8b1b7dfcbab1`
+    (2026-11-29, 434 cells, 5 landmarks; the Pegasus way's generic bridge line
+    is suppressed and recorded as `landmark_bridges [30319467]`); 13d the
+    remaining Normandy `landmarks.toml` entries + review snapshots.
 
     Review stills (2026-11-29, `godot --path game scenes/Main.tscn -- --theatre
     normandy-1944 --air-start --no-hud --screenshot-delay 0 --camera chase ...`):

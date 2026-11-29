@@ -172,8 +172,10 @@ no hand-modelled GLBs, so a smaller model can add one by writing a TOML entry.
 id = "caen-castle"                 # stable slug, unique per region; becomes the ID key
 name = "Château de Caen"
 kind = "castle"                    # assembly recipe, see table below
-source = "osm"                     # "osm": footprint from an OSM way/relation
+source = "osm"                     # "osm": footprint from an OSM node/way/relation
 osm = "way/24019543"               #   (verify the id in the PBF; never guess)
+# osm = "node/123456789"           # a point: heading_deg/length_m/width_m required
+# osm = "way/123456789"            # a linear way: width_m required, ring = buffer
 # source = "manual"                # for structures absent from modern OSM:
 # lat = 50.5794
 # lon = 7.2444
@@ -185,6 +187,11 @@ style = "medieval"                 # kit style variant for the kind
 replace_generic = true             # suppress generic records inside the footprint
 ```
 
+**Footprints** — a closed way/relation is the polygon; a node is an explicit
+`heading_deg`/`length_m`/`width_m` rectangle centred on the node; a linear way (a bridge
+deck, a dam crest) is buffered by `width_m / 2` with flat caps. Resolution fails loudly
+when an object is not found in the pinned PBF.
+
 **Kinds and recipes** (each a function in a C# `LandmarkKit`, mirroring `StructureKit`):
 
 | kind | Assembly from footprint + params |
@@ -193,9 +200,9 @@ replace_generic = true             # suppress generic records inside the footpri
 | `chateau` | corps de logis on the main OBB (mansard or steep hip), corner pavilions with pyramid roofs, optional wings from the OBB decomposition |
 | `abbey`, `cathedral` | nave on the long axis with its ridge at `height_m`, buttresses every 6.5 m, transept at 2/3 length if the OBB width allows, west-front twin towers on the façade corners (square shaft to 2.1 × `height_m`, octagonal spire to 3.3 ×; 2.6/3.9 for `gothic`), half-octagon apse at the east end |
 | `church` | nave + single west tower with spire (better than the generic record for named churches) |
-| `lighthouse` | tapered round tower, gallery ring, lantern; `height_m` is the focal height |
-| `works` | sheds from the OBB decomposition with sawtooth roofs + N chimneys (`chimneys = 3`) |
-| `bridge_bascule` | replaces the generic bascule frame: leaf girders, counterweight, operator cabin (Pegasus Bridge) |
+| `lighthouse` | tapered round tower (16 sides near, 8 coarse), white with one dark band, gallery ring at 90 % of the focal height and a dark lantern with a dome cap; `height_m` is the focal height |
+| `works` | 2–4 parallel halls from the OBB decomposition with sawtooth roofs and brick walls, `chimneys` (default 2) of 40–60 m along one long side, and a 30 m blast-furnace cylinder when `style = "steelworks"` |
+| `bridge_bascule` | deck at the abutment heights (road surface drawn with the network shader), parapet railings, lowered leaf girders, a raised 6–8 m counterweight frame at the west bank with an operator cabin, and masonry piers; suppresses the generic bridge line of the referenced linear way |
 | `dam` | gravity wall across the valley along the footprint/way, crest road, spillway notch (spec 0009 step 14) |
 
 **Pipeline** — the builder resolves each landmark's footprint (or manual box), writes
@@ -203,6 +210,9 @@ replace_generic = true             # suppress generic records inside the footpri
 owner cell), sets `FLAG_LANDMARK` and drops generic records whose centroid falls inside
 a `replace_generic` footprint. IDs: `0xF000_0000_0000_0000 | crc32(region id + slug)`,
 so landmark IDs never collide with OSM-derived IDs and stay stable when OSM changes.
+A linear way referenced by a `bridge_bascule` landmark is also removed from the network
+product (no generic deck or frame) and its OSM way id is recorded in the manifest as
+`counts.network.landmark_bridges`.
 
 **Runtime** — `StructureStreamer` loads `landmarks.json` for the whole region at start
 (tens of entries), builds each landmark mesh once on first approach (budgeted like a

@@ -104,6 +104,16 @@ public sealed partial class StructureStreamer : Node3D
 
         [JsonPropertyName("centre")]
         public float[] Centre { get; set; } = Array.Empty<float>();
+
+        [JsonPropertyName("params")]
+        public LandmarkParams? Params { get; set; }
+    }
+
+    /// <summary>Per-kind recipe parameters (spec 0009 step 13c).</summary>
+    private sealed class LandmarkParams
+    {
+        [JsonPropertyName("chimneys")]
+        public int? Chimneys { get; set; }
     }
 
     /// <summary>One resolved landmark and its resident near/far meshes.</summary>
@@ -116,9 +126,12 @@ public sealed partial class StructureStreamer : Node3D
         public float Height { get; init; }
         public Vector2 Centre { get; init; }
         public Vector2[] Ring { get; init; } = Array.Empty<Vector2>();   // relative
+        public int Chimneys { get; init; } = 2;
         public Node3D? Node;
         public MeshInstance3D? Near;
+        public MeshInstance3D? NearDeck;
         public MeshInstance3D? Coarse;
+        public MeshInstance3D? CoarseDeck;
         public bool Queued;
         public bool Built;
         public int GeometryInstances;
@@ -726,6 +739,7 @@ public sealed partial class StructureStreamer : Node3D
                 Height = entry.HeightMeters,
                 Centre = new Vector2(entry.Centre[0], entry.Centre[1]),
                 Ring = ring,
+                Chimneys = entry.Params?.Chimneys ?? 2,
             });
         }
 
@@ -796,12 +810,17 @@ public sealed partial class StructureStreamer : Node3D
         LandmarkKit.GroundHeight ground = (east, north) =>
             (float)_map.HeightAt(centre.X + east, centre.Y + north) - baseY;
         Color palette = LandmarkColour(landmark);
+        var parameters = new LandmarkKit.Params { Chimneys = landmark.Chimneys };
         var nearParts = new Dictionary<string, int>();
         var coarseParts = new Dictionary<string, int>();
+        var nearDeck = new NetMesh(1024);
+        var coarseDeck = new NetMesh(256);
         NetMesh near = LandmarkKit.Build(landmark.Kind, landmark.Ring, landmark.Height,
-            landmark.Style, default, palette, coarse: false, ground, nearParts);
+            landmark.Style, parameters, palette, coarse: false, ground, nearParts,
+            nearDeck);
         NetMesh coarse = LandmarkKit.Build(landmark.Kind, landmark.Ring, landmark.Height,
-            landmark.Style, default, palette, coarse: true, ground, coarseParts);
+            landmark.Style, parameters, palette, coarse: true, ground, coarseParts,
+            coarseDeck);
         (float nearBottom, float nearTop) = Bounds(near);
 
         var node = new Node3D
@@ -812,24 +831,39 @@ public sealed partial class StructureStreamer : Node3D
         AddChild(node);
         landmark.Node = node;
         bool shadows = DistanceToFocus(landmark.Centre) <= LandmarkShadowRadius;
-        landmark.Near = MakeLandmarkMesh(node, "Near", near,
+        landmark.Near = MakeLandmarkMesh(node, "Near", near, _bakedMaterial,
             new Vector4(-2.0f, -1.0f, LandmarkNearFadeStart, LandmarkNearFadeEnd),
             0.0f, LandmarkNearRange, shadows);
-        landmark.Coarse = MakeLandmarkMesh(node, "Far", coarse,
+        landmark.Coarse = MakeLandmarkMesh(node, "Far", coarse, _bakedMaterial,
+            new Vector4(LandmarkNearFadeStart, LandmarkNearFadeEnd,
+                LandmarkFarFadeStart, LandmarkFarFadeEnd),
+            2400.0f, LandmarkFarRange, false);
+        // Bascule decks are road surfaces: network shader, same as StructureNetwork.
+        landmark.NearDeck = MakeLandmarkMesh(node, "NearDeck", nearDeck,
+            _networkMaterial,
+            new Vector4(-2.0f, -1.0f, LandmarkNearFadeStart, LandmarkNearFadeEnd),
+            0.0f, LandmarkNearRange, shadows);
+        landmark.CoarseDeck = MakeLandmarkMesh(node, "FarDeck", coarseDeck,
+            _networkMaterial,
             new Vector4(LandmarkNearFadeStart, LandmarkNearFadeEnd,
                 LandmarkFarFadeStart, LandmarkFarFadeEnd),
             2400.0f, LandmarkFarRange, false);
 
         landmark.GeometryInstances = (landmark.Near is null ? 0 : 1)
-            + (landmark.Coarse is null ? 0 : 1);
-        landmark.Triangles = (near.Count + coarse.Count) / 3;
-        landmark.Bytes = (near.Count + coarse.Count) * 44L;
+            + (landmark.Coarse is null ? 0 : 1)
+            + (landmark.NearDeck is null ? 0 : 1)
+            + (landmark.CoarseDeck is null ? 0 : 1);
+        int nearTris = (near.Count + nearDeck.Count) / 3;
+        int coarseTris = (coarse.Count + coarseDeck.Count) / 3;
+        landmark.Triangles = nearTris + coarseTris;
+        landmark.Bytes = (near.Count + coarse.Count + nearDeck.Count
+            + coarseDeck.Count) * 44L;
         landmark.Built = true;
         _landmarkBytes += landmark.Bytes;
         ResidentGeometryInstances += landmark.GeometryInstances;
         ResidentTrianglesBaked += landmark.Triangles;
         GD.Print($"Landmark {landmark.Id} ({landmark.Kind}/{landmark.Style}): "
-                 + $"{near.Count / 3} near + {coarse.Count / 3} coarse tris in "
+                 + $"{nearTris} near + {coarseTris} coarse tris in "
                  + $"{Elapsed(start):0.00} ms, {nearBottom:0.0}-{nearTop:0.0} m over the base"
                  + $", base {baseY:0.0} m MSL");
         GD.Print($"  parts: {Describe(nearParts)}");
@@ -871,7 +905,7 @@ public sealed partial class StructureStreamer : Node3D
     }
 
     private MeshInstance3D? MakeLandmarkMesh(Node3D node, string name, NetMesh mesh,
-        Vector4 fade, float rangeBegin, float rangeEnd, bool shadows)
+        Material material, Vector4 fade, float rangeBegin, float rangeEnd, bool shadows)
     {
         if (mesh.Count == 0)
         {
@@ -890,7 +924,7 @@ public sealed partial class StructureStreamer : Node3D
         {
             Name = name,
             Mesh = arrayMesh,
-            MaterialOverride = _bakedMaterial,
+            MaterialOverride = material,
             CastShadow = shadows
                 ? GeometryInstance3D.ShadowCastingSetting.On
                 : GeometryInstance3D.ShadowCastingSetting.Off,
@@ -920,6 +954,11 @@ public sealed partial class StructureStreamer : Node3D
             {
                 landmark.Near.CastShadow = setting;
             }
+
+            if (landmark.NearDeck is not null && landmark.NearDeck.CastShadow != setting)
+            {
+                landmark.NearDeck.CastShadow = setting;
+            }
         }
     }
 
@@ -928,8 +967,14 @@ public sealed partial class StructureStreamer : Node3D
         // Reuse the baked-mesh palette lookup: limestone walls and slate roofs for
         // the stone kinds. Abbeys/cathedrals take the church facade style (tall
         // lancet-like openings) rather than the generic abbey style, whose 3 m
-        // window grid reads as an office block on a 55 m tower.
-        string archetype = landmark.Kind is "abbey" or "cathedral" ? "church" : landmark.Kind;
+        // window grid reads as an office block on a 55 m tower. Works and the
+        // bascule use the industrial palette; the lighthouse its own white row.
+        string archetype = landmark.Kind switch
+        {
+            "abbey" or "cathedral" => "church",
+            "works" or "bridge_bascule" => "industrial",
+            _ => landmark.Kind,
+        };
         int index = Array.IndexOf(StructureCell.Archetypes, archetype);
         if (index < 0)
         {
