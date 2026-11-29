@@ -10,6 +10,11 @@ are the hard part.
 The `structures` profile isolates world structures (spec 0009): resident
 geometry instances/triangles, queue drain and streaming cost.
 
+Both profiles also enforce the runtime GC pause budget: worst `gcPauseMs`
+sample and pause time per minute of flight, with a second above the hitch peg
+counted as a frame hitch. Pauses are global, not a structures regression, but
+the game-wide allocations that cause them are audited here (spec 0009 item 8).
+
     python3 tools/check_telemetry.py /tmp/telemetry.log
     python3 tools/check_telemetry.py /tmp/structures.log --budget structures
     python3 tools/check_telemetry.py /tmp/structures.log --budget structures --agl 150
@@ -40,6 +45,33 @@ def _print_min_checks(checks: list[tuple[str, float, float]],
             failures.append(name)
 
 
+def _check_gc(args: argparse.Namespace, samples: list[dict],
+              failures: list[str]) -> int:
+    """Runtime GC pause budget, shared by both profiles (spec 0009 item 8).
+
+    ``gcPauseMs`` is the pause time inside one 1 s sample, so the worst sample is
+    the worst single stall and the sum scaled to 60 s is the per-minute cost. A
+    sample above the hitch peg counts as a hitch even though the frame-level hitch
+    counter cannot see a pause split across frames.
+    """
+    pauses = [float(sample.get("gcPauseMs", 0.0) or 0.0) for sample in samples]
+    worst = max(pauses) if pauses else 0.0
+    minutes = max(len(samples), 1) / 60.0
+    per_minute = sum(pauses) / minutes
+    _print_checks(
+        [
+            ("gcPauseWorstMs", worst, args.max_gc_worst_ms),
+            ("gcPausePerMinMs", per_minute, args.max_gc_total_per_min_ms),
+        ],
+        failures,
+    )
+    gc_hitches = sum(1 for pause in pauses if pause > args.gc_hitch_ms)
+    if gc_hitches > 0:
+        print(f"note: {gc_hitches} second(s) with gcPauseMs > {args.gc_hitch_ms:g} "
+              "counted as hitches")
+    return gc_hitches
+
+
 def _check_takeoff(args: argparse.Namespace, samples: list[dict]) -> list[str]:
     max_hitches = max(int(sample.get("hitches", 0)) for sample in samples)
     max_worst = max(float(sample.get("worstFrameMs", 0.0)) for sample in samples)
@@ -53,9 +85,10 @@ def _check_takeoff(args: argparse.Namespace, samples: list[dict]) -> list[str]:
     max_total_mb = max(float(sample.get("totalMb", 0.0)) for sample in samples)
 
     failures: list[str] = []
+    gc_hitches = _check_gc(args, samples, failures)
     _print_checks(
         [
-            ("hitches", max_hitches, args.max_hitches),
+            ("hitches", max_hitches + gc_hitches, args.max_hitches),
             ("worstFrameMs", max_worst, args.max_worst_frame_ms),
             ("focusWorstMs", max_focus, args.max_focus_ms),
             ("detailTiles", max_detail_tiles, args.max_detail_tiles),
@@ -82,9 +115,10 @@ def _check_structures(args: argparse.Namespace, samples: list[dict],
     pending = int(last.get("structPending", 0))
 
     failures: list[str] = []
+    gc_hitches = _check_gc(args, samples, failures)
     _print_checks(
         [
-            ("hitches", max_hitches, args.max_hitches),
+            ("hitches", max_hitches + gc_hitches, args.max_hitches),
             ("structCommitWorstMs", max_worst, args.max_struct_worst_ms),
             ("structCommitAvgMs", avg_ms, args.max_struct_avg_ms),
             ("structPending", pending, 0),
@@ -133,6 +167,14 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--max-struct-avg-ms", type=float, default=1.8)
     parser.add_argument("--max-struct-geoms", type=int, default=900)
     parser.add_argument("--max-struct-tris", type=int, default=6_000_000)
+    # Runtime GC pauses (spec 0009 remaining work 8), checked by both profiles. The
+    # worst single second and the cost per minute of flight are separate: one long
+    # stall and many small ones are both regressions. A second above the hitch peg
+    # is added to the hitch count because frame hitches miss pauses split across
+    # frames.
+    parser.add_argument("--max-gc-worst-ms", type=float, default=8.0)
+    parser.add_argument("--max-gc-total-per-min-ms", type=float, default=20.0)
+    parser.add_argument("--gc-hitch-ms", type=float, default=50.0)
     # Scripted fixed-altitude flight (spec 0010 P12): with --agl, the structures
     # profile requires 80 % of samples within +/-25 m of the requested AGL.
     parser.add_argument("--agl", type=float, default=None,

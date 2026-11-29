@@ -189,6 +189,65 @@ class TelemetryBudgetTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("FAIL aglWithin%", output)
 
+    def test_takeoff_profile_checks_gc_pauses(self) -> None:
+        samples = [takeoff_sample(i) for i in range(6)]
+        for sample in samples:
+            sample["gcPauseMs"] = 0.2
+        self.write(samples)
+        code, output = self.run_checker()
+        self.assertEqual(code, 0)
+        self.assertIn("gcPauseWorstMs", output)
+        self.assertIn("gcPausePerMinMs", output)
+
+    def test_gc_worst_second_fails_the_budget(self) -> None:
+        samples = [takeoff_sample(i) for i in range(60)]
+        for sample in samples:
+            sample["gcPauseMs"] = 1.0
+        samples[30]["gcPauseMs"] = 9.0
+        self.write(samples)
+        code, output = self.run_checker()
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL gcPauseWorstMs", output)
+
+    def test_gc_total_per_minute_fails_the_budget(self) -> None:
+        samples = [takeoff_sample(i) for i in range(60)]
+        for sample in samples:
+            sample["gcPauseMs"] = 2.0
+        self.write(samples)
+        code, output = self.run_checker()
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL gcPausePerMinMs", output)
+
+    def test_gc_second_over_the_hitch_peg_counts_as_a_hitch(self) -> None:
+        samples = [structures_sample(i) for i in range(60)]
+        samples[10]["gcPauseMs"] = 51.0
+        self.write(samples)
+        code, output = self.run_checker("--budget", "structures")
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL hitches", output)
+        self.assertIn("counted as hitches", output)
+
+    def test_structures_profile_checks_gc_pauses(self) -> None:
+        samples = [structures_sample(i) for i in range(60)]
+        for sample in samples:
+            sample["gcPauseMs"] = 0.5
+        samples[5]["gcPauseMs"] = 8.5
+        self.write(samples)
+        code, output = self.run_checker("--budget", "structures")
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL gcPauseWorstMs", output)
+
+    def test_gc_budget_overrides_apply(self) -> None:
+        samples = [structures_sample(i) for i in range(60)]
+        for sample in samples:
+            sample["gcPauseMs"] = 9.0
+        self.write(samples)
+        code, output = self.run_checker(
+            "--budget", "structures", "--max-gc-worst-ms", "10",
+            "--max-gc-total-per-min-ms", "600")
+        self.assertEqual(code, 0)
+        self.assertIn("Telemetry budgets: PASS", output)
+
 
 if __name__ == "__main__":
     unittest.main()
