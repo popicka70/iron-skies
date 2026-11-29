@@ -107,7 +107,13 @@ void fragment() {
 			float beam = max(stud, rail);
 			colour = mix(colour, srgb_to_linear(vec3(0.24, 0.17, 0.12)), beam * near);
 		}
-		if (style > 0 && style != 5 && near > 0.0 && below_eave && y > 0.7) {
+		if (style == 7 && near > 0.0 && below_eave) {
+			// Industrial pilaster rhythm on long works walls: a darker 0.8 m band
+			// every 8 m, encoded in the facade UV instead of extra geometry.
+			float band = step(0.90, fract(facade.x / 8.0));
+			colour = mix(colour, srgb_to_linear(vec3(0.30, 0.20, 0.16)), band * near);
+		}
+		if (style > 0 && style != 5 && style != 7 && near > 0.0 && below_eave && y > 0.7) {
 			float floor_h = style == 2 ? 3.4 : 3.0;
 			float bay = style == 4 ? 4.5 : style == 3 ? 4.0 : 3.1;
 			vec2 cell = vec2(facade.x / bay, (y - 0.5) / floor_h);

@@ -2,9 +2,10 @@
 # "Landmarks"). The game assembles each one from its kind recipe in LandmarkKit.cs;
 # the ring in structures/landmarks.json comes from the pinned PBF (ODbL 1.0).
 #
-# Both ids below were found by name with pyosmium over the region's read bounds
-# (the same bounds build_structures.py uses) in the pinned extract
+# The ids below were found by name/tag with pyosmium over the region's read
+# bounds (the same bounds build_structures.py uses) in the pinned extract
 # ~/.cache/iron-skies/osm/basse-normandie-261127.osm.pbf, not on the website.
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0).
 
 [[landmark]]
 id = "caen-castle"
@@ -37,4 +38,61 @@ osm = "way/155629129"
 # that ridge (≈ 50 m shaft, ≈ 80 m apex).
 height_m = 24.0
 style = "romanesque"
+replace_generic = true
+
+[[landmark]]
+id = "pegasus-bridge"
+name = "Pegasus Bridge / Pont de Bénouville"
+kind = "bridge_bascule"
+source = "osm"
+# Found by tag with pyosmium: `bridge:movable=bascule` + `bridge:name` /
+# `seamark:name` "Pegasus Bridge" on the D 514 primary road over the Orne
+# (old_name "Pont de Bénouville", wikipedia en:Pegasus Bridge, wikidata
+# Q594779). The way is linear (2 nodes, 78 m), so the footprint is the way
+# buffered by width_m / 2 and network.py suppresses its generic bridge line.
+osm = "way/30319467"
+# Deck width: `lanes=2` plus the `sidewalk:both=separate` footways; 9 m total.
+width_m = 9.0
+# OSM `maxheight=4.70` on the bridge way (deck clearance).
+height_m = 4.7
+replace_generic = true
+
+[[landmark]]
+id = "ouistreham-lighthouse"
+name = "Phare de Ouistreham"
+kind = "lighthouse"
+source = "osm"
+# `building=yes` + `man_made=lighthouse` + name "Phare de Ouistreham" at
+# 49.27993 N, 0.24793 W (wikidata Q1821483, wikipedia fr:Phare de Ouistreham,
+# start_date 1905). A closed way: the building footprint is the ring.
+osm = "way/107457075"
+# OSM `height=38` (source:height=survey) and Wikipedia: 38 m focal height.
+height_m = 38.0
+replace_generic = true
+
+[[landmark]]
+id = "colombelles-smn"
+name = "Société Métallurgique de Normandie"
+kind = "works"
+source = "manual"
+# The works were demolished in 1993, so modern OSM has no landuse for them.
+# Wikipedia fr:Société métallurgique de Normandie: the 1938 plant covered
+# 160 hectares on the presqu'île between the canal de Caen à la mer and the
+# Orne; the preserved Grande Halle (49.19286 N, 0.30739 W) and cooling tower
+# (49.19218 N, 0.30630 W) lie inside this 160 ha rectangle (1600 × 1000 m,
+# long axis heading 28°), together with the Normandial and Effiscience sites
+# that replaced the northern half. Its southern edge follows the Effiscience
+# landuse, the eastern edge the Orne and the western edge the canal.
+lat = 49.1930
+lon = -0.3025
+heading_deg = 28.0
+length_m = 1600.0
+width_m = 1000.0
+# A steelworks is a plot grid, not one hall: the recipe builds 14–20 m
+# rolling-mill sheds, 8–10 m stores, a 20 m power house and a 120 × 15 m coke
+# battery, with 2–3 35–40 m blast furnaces, 1–2 30 m gas holders and exactly two
+# 50–60 m brick chimneys in the open yard. The plot grid is seeded from the
+# landmark key; `chimneys` is not used by the steelworks layout.
+height_m = 24.0
+style = "steelworks"
 replace_generic = true

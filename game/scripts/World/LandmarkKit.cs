@@ -67,11 +67,24 @@ public static class LandmarkKit
     public readonly struct Params
     {
         public int Chimneys { get; init; }
+
+        /// <summary>
+        /// Stable landmark key. The works recipe hashes it for its deterministic
+        /// plot grid (no runtime randomness); other recipes ignore it.
+        /// </summary>
+        public ulong Key { get; init; }
     }
 
+    /// <summary>
+    /// Builds one landmark recipe. <paramref name="road"/> is an optional
+    /// network-style mesh filled by <c>bridge_bascule</c> with the deck's road
+    /// surface (network shader colour/material rules); the rest of the bridge
+    /// goes into the returned structure mesh.
+    /// </summary>
     public static NetMesh Build(string kind, IReadOnlyList<Vector2> ring, float height,
         string style, in Params parameters, Color palette, bool coarse,
-        GroundHeight? ground = null, Dictionary<string, int>? parts = null)
+        GroundHeight? ground = null, Dictionary<string, int>? parts = null,
+        NetMesh? road = null)
     {
         if (ring.Count < 3)
         {
@@ -87,6 +100,10 @@ public static class LandmarkKit
             "church" => Church(ring, height, style, parameters, palette, coarse, ground, parts),
             "abbey" => Abbey(ring, height, style, parameters, palette, coarse, ground, parts),
             "cathedral" => Cathedral(ring, height, style, parameters, palette, coarse, ground, parts),
+            "lighthouse" => Lighthouse(ring, height, style, parameters, palette, coarse, ground, parts),
+            "works" => Works(ring, height, style, parameters, palette, coarse, ground, parts),
+            "bridge_bascule" => Bascule(ring, height, style, parameters, palette,
+                coarse, ground, parts, road),
             _ => new NetMesh(),
         };
     }
@@ -568,6 +585,679 @@ public static class LandmarkKit
         return b.Mesh;
     }
 
+    // -------------------------------------------------------------- lighthouse
+
+    /// <summary>
+    /// Tapered round tower, gallery ring and lantern (spec 0009 step 13c).
+    /// <paramref name="height"/> is the focal height above the footprint's
+    /// highest ground: the tower reaches 90 % of it and the lantern sits on top.
+    /// White with one dark band; 16 sides near, 8 coarse.
+    /// </summary>
+    public static NetMesh Lighthouse(IReadOnlyList<Vector2> ring, float height,
+        string style, in Params parameters, Color palette, bool coarse,
+        GroundHeight ground, Dictionary<string, int> parts)
+    {
+        var b = new Builder(1024, parts);
+        Obb obb = FitObb(ring);
+        Vector2 centre = PolygonCentroid(ring);
+        (float groundMin, float groundMax) = FootprintGround(ring, ground);
+        float focal = Math.Max(height, 6.0f);
+        float baseY = groundMin - ElementFooting;
+        float galleryY = groundMax + focal * 0.90f;
+        float lanternY = groundMax + focal * 0.97f;
+        float apexY = groundMax + focal;
+        float radius = Math.Clamp(Math.Min(obb.Length, obb.Width) * 0.36f, 2.2f, 7.0f);
+        float topRadius = radius * 0.62f;
+        int sides = coarse ? 8 : 16;
+
+        // Palette wall 1 is whitewash and wall 10 is the landmark black added
+        // to the region palettes (spec 0009 step 13c). Keep the roof/style/seed
+        // channels from the lighthouse palette entry.
+        Color white = new(1f / 15f, palette.G, palette.B, palette.A);
+        Color dark = new(10f / 15f, palette.G, 0.0f, palette.A);
+        float bandFrom = groundMax + focal * 0.42f;
+        float bandTo = groundMax + focal * 0.56f;
+        float RadiusAt(float y)
+        {
+            float t = Math.Clamp((y - groundMax) / Math.Max(galleryY - groundMax, 0.1f),
+                0.0f, 1.0f);
+            return Mathf.Lerp(radius, topRadius, t);
+        }
+
+        b.Begin("tower");
+        b.Frustum(centre, radius, RadiusAt(bandFrom), sides, baseY, bandFrom, white);
+        b.Frustum(centre, RadiusAt(bandFrom), RadiusAt(bandTo), sides, bandFrom,
+            bandTo, dark);
+        b.Frustum(centre, RadiusAt(bandTo), topRadius, sides, bandTo, galleryY,
+            white, cap: true);
+
+        // Gallery ring at 90 % with a shallow railing parapet.
+        b.Begin("gallery");
+        float galleryBase = galleryY - Math.Max(focal * 0.018f, 0.7f);
+        b.Frustum(centre, topRadius * 1.45f, topRadius * 1.45f, sides, galleryBase,
+            galleryY + 0.3f, dark, cap: true);
+        if (!coarse)
+        {
+            b.Frustum(centre, topRadius * 1.5f, topRadius * 1.5f, sides,
+                galleryY + 0.3f, galleryY + 1.1f, dark);
+        }
+
+        // Lantern: a dark glazed drum and a shallow dome cap.
+        b.Begin("lantern");
+        b.Frustum(centre, topRadius * 0.58f, topRadius * 0.52f, sides,
+            galleryY + 0.2f, lanternY, dark);
+        b.ConeRoof(centre, topRadius * 0.68f, lanternY,
+            Math.Max(apexY - lanternY, 0.8f), sides, palette);
+        return b.Mesh;
+    }
+
+    // ------------------------------------------------------------------- works
+
+    /// <summary>
+    /// Industrial works (spec 0009 step 13c, reviewed): a grid of separate plots
+    /// on the footprint's OBB. Each plot holds one rolling-mill shed, store,
+    /// powerhouse or coke battery; a two-by-two block of empty plots is the
+    /// steelworks yard with blast furnaces, gas holders and chimneys. Plots stay
+    /// within 220 × 60 m with 25–40 m yards between them, and the layout is
+    /// hashed from the landmark key, so it is identical on every run.
+    /// </summary>
+    public static NetMesh Works(IReadOnlyList<Vector2> ring, float height,
+        string style, in Params parameters, Color palette, bool coarse,
+        GroundHeight ground, Dictionary<string, int> parts)
+    {
+        var b = new Builder(32768, parts);
+        Obb obb = FitObb(ring);
+        bool steelworks = style == "steelworks";
+        float nominalHeight = Math.Max(height, 8.0f);
+
+        // 1600 × 1000 m SMN site: six columns by nine rows. A 253.3 × 94.4 m
+        // pitch and 214–220 × 55–60 m buildings leave 33–40 m yards each way.
+        const float marginU = 40.0f, marginV = 75.0f;
+        int cols = Math.Clamp((int)Mathf.Round((obb.Length - 2.0f * marginU) / 253.0f),
+            2, 8);
+        int rows = Math.Clamp((int)Mathf.Round((obb.Width - 2.0f * marginV) / 95.0f),
+            2, 10);
+        float pitchU = (obb.Length - 2.0f * marginU) / cols;
+        float pitchV = (obb.Width - 2.0f * marginV) / rows;
+        float halfUsableU = obb.Length * 0.5f - marginU;
+        float halfUsableV = obb.Width * 0.5f - marginV;
+
+        // Two-by-two empty block on the canal (low-U) side: the open yard that
+        // keeps every tall element clear of the sheds. Putting it at the near
+        // edge also keeps the furnaces and chimneys in front of the grid from
+        // the standard side review pose, not buried behind two rows of halls.
+        // The coke battery and power house take the plots just beyond it.
+        int yardC = 0;
+        int yardR = Math.Clamp(rows / 2 - 1, 0, Math.Max(rows - 2, 0));
+        int cokeC = Math.Min(yardC + 2, cols - 1);
+        int cokeR = Math.Clamp(yardR + 1, 0, rows - 1);
+        int powerC = Math.Min(yardC + 2, cols - 1);
+        int powerR = yardR;
+
+        Vector2 PlotCentre(int c, int r) => obb.Centre
+            + obb.U * (-halfUsableU + pitchU * (c + 0.5f))
+            + obb.V * (-halfUsableV + pitchV * (r + 0.5f));
+
+        Color brick = new(3f / 15f, palette.G, 0.0f, palette.A);
+        Color brickWindows = new(3f / 15f, palette.G, palette.B, palette.A);
+        Color brickPilaster = new(3f / 15f, palette.G, 7f / 15f, palette.A);
+        Color roof = new(3f / 15f, palette.G, 0.0f, palette.A);
+        Color roofDark = new(3f / 15f, 6f / 15f, 0.0f, palette.A);
+        Color steel = new(10f / 15f, palette.G, 0.0f, palette.A);
+        Color platform = new(6f / 15f, palette.G, 0.0f, palette.A);
+        Color glazing = new(10f / 15f, palette.G, 0.0f, palette.A);
+
+        for (int r = 0; r < rows; r++)
+        {
+            for (int c = 0; c < cols; c++)
+            {
+                if (c >= yardC && c < yardC + 2 && r >= yardR && r < yardR + 2)
+                {
+                    continue;
+                }
+
+                bool isCoke = c == cokeC && r == cokeR;
+                bool isPower = c == powerC && r == powerR;
+                Vector2 centre = PlotCentre(c, r);
+                var rng = new SiteRng(parameters.Key
+                    ^ ((ulong)(uint)c * 0x9E3779B97F4A7C15UL)
+                    ^ ((ulong)(uint)r * 0xD1B54A32D192ED03UL)
+                    ^ 0xA5A5A5A5A5A5A5A5UL);
+                float gapU = 33.5f + rng.Float() * 5.5f;
+                float gapV = 35.0f + rng.Float() * 4.5f;
+                float length = Math.Min(220.0f, Math.Max(20.0f, pitchU - gapU));
+                float width = Math.Min(60.0f, Math.Max(10.0f, pitchV - gapV));
+                Vector2 across = obb.V * (rng.Next() % 2 == 0 ? 1.0f : -1.0f);
+
+                if (isCoke)
+                {
+                    BuildCokeBattery(b, centre, obb.U, across, coarse, ground,
+                        brick, brickWindows, brickPilaster, roof, glazing);
+                    continue;
+                }
+
+                if (isPower)
+                {
+                    float powerHeight = steelworks
+                        ? 20.0f
+                        : Math.Clamp(nominalHeight, 8.0f, 24.0f);
+                    BuildPowerHouse(b, centre, obb.U, across, coarse, ground,
+                        powerHeight, brick, brickWindows, brickPilaster, roof);
+                    continue;
+                }
+
+                float roll = rng.Float();
+                bool sawtooth = roll < 0.30f;
+                bool store = roll >= 0.55f;
+                float eaveHeight;
+                if (steelworks)
+                {
+                    eaveHeight = store
+                        ? 8.0f + rng.Float() * 2.0f
+                        : sawtooth
+                            ? 16.0f + rng.Float() * 4.0f
+                            : 14.0f + rng.Float() * 4.0f;
+                }
+                else
+                {
+                    eaveHeight = nominalHeight;
+                }
+
+                float halfLength = length * 0.5f, halfWidth = width * 0.5f;
+                Vector2[] plot = BoxRing(centre, obb.U, across, halfLength, halfWidth);
+                (float gMin, float gMax) = SampleGround(plot, centre, ground);
+                float baseY = gMin - ElementFooting;
+                float eave = gMax + eaveHeight;
+                float bodyTop = eave + 0.5f;
+                string part = store ? "stores" : "sheds";
+                Color plotRoof = (rng.Next() & 3UL) == 0UL ? roofDark : roof;
+                b.Begin(part);
+
+                if (coarse)
+                {
+                    b.Body(plot, baseY, eave, bodyTop, brick, cap: false);
+                    b.Cap(plot, eave, eave - 0.1f, plotRoof);
+                    continue;
+                }
+
+                IndustrialShell(b, centre, obb.U, across, halfLength, halfWidth,
+                    baseY, eave, brickWindows, brick, brickPilaster);
+                b.Begin("roofs");
+                float rise = Math.Clamp(width * (store ? 0.045f : 0.07f), 2.0f, 5.0f);
+                if (sawtooth)
+                {
+                    int teeth = Math.Clamp((int)(width / 10.0f), 4, 8);
+                    Sawtooth(b, centre, obb.U, across, halfLength, halfWidth, eave,
+                        rise, teeth, plotRoof, glazing);
+                }
+                else
+                {
+                    b.HippedRoof(centre, obb.U, across, halfLength, halfWidth, eave,
+                        rise, plotRoof, hip: false);
+                }
+            }
+        }
+
+        if (!steelworks || cols < 2 || rows < 2)
+        {
+            return b.Mesh;
+        }
+
+        // The open yard: vertical elements stand in the middle of the empty
+        // two-by-two block, so they dominate the skyline without touching a shed.
+        Vector2 yard = PlotCentre(yardC, yardR) + obb.U * (pitchU * 0.5f)
+            + obb.V * (pitchV * 0.5f);
+        float yardHalfU = pitchU, yardHalfV = pitchV;
+        var yardRng = new SiteRng(parameters.Key ^ 0x51ED270B3B0F9A47UL);
+
+        int furnaceCount = 2 + (int)(yardRng.Next() % 2);
+        b.Begin("furnaces");
+        for (int i = 0; i < furnaceCount; i++)
+        {
+            float at = (i - (furnaceCount - 1) * 0.5f)
+                * (furnaceCount == 3 ? 0.40f : 0.30f) * yardHalfU;
+            Vector2 centre = yard + obb.U * at - obb.V * (yardHalfV * 0.10f);
+            float furnaceHeight = 35.0f + yardRng.Float() * 4.0f;
+            BlastFurnace(b, centre, -obb.V,
+                Math.Clamp(6.0f + yardRng.Float(), 6.0f, 7.0f),
+                furnaceHeight, coarse, steel, platform, glazing, ground);
+        }
+
+        int holderCount = 1 + (int)(yardRng.Next() % 2);
+        b.Begin("gasometers");
+        for (int i = 0; i < holderCount; i++)
+        {
+            float at = (holderCount == 2 ? (i == 0 ? -0.72f : 0.72f) : 0.72f)
+                * yardHalfU;
+            Vector2 centre = yard + obb.U * at + obb.V * (yardHalfV * 0.45f);
+            float radius = 15.0f + yardRng.Float() * 4.0f;
+            GasHolder(b, centre, radius, 30.0f, coarse, platform, steel, ground);
+        }
+
+        // Exactly two tall brick chimneys for the steelworks (spec 0009 13c).
+        b.Begin("chimneys");
+        for (int i = 0; i < 2; i++)
+        {
+            float at = (i == 0 ? -0.55f : 0.55f) * yardHalfU;
+            Vector2 centre = yard + obb.U * at - obb.V * (yardHalfV * 0.55f);
+            float localGround = ground(centre.X, centre.Y);
+            StackChimney(b, centre, localGround, localGround + 52.0f + i * 5.0f,
+                coarse, brick, glazing);
+        }
+
+        return b.Mesh;
+    }
+
+    /// <summary>
+    /// Brick shell of one works building: industrial windows on the lower half
+    /// of short end walls, plain upper walls, and the style-7 pilaster rhythm
+    /// every 8 m (drawn from the facade UV) on walls 120 m or longer.
+    /// </summary>
+    private static void IndustrialShell(Builder b, Vector2 centre, Vector2 u,
+        Vector2 v, float halfU, float halfV, float baseY, float eave,
+        Color windowWall, Color plainWall, Color pilasterWall)
+    {
+        float bodyTop = eave + 0.5f;
+        float mid = baseY + (eave - baseY) * 0.5f;
+        Vector2[] ring = BoxRing(centre, u, v, halfU, halfV);
+        for (int i = 0; i < ring.Length; i++)
+        {
+            Vector2 a = ring[i], c = ring[(i + 1) % ring.Length];
+            float length = a.DistanceTo(c);
+            if (length < 1e-3f)
+            {
+                continue;
+            }
+
+            bool longWall = length >= 120.0f;
+            b.Wall(a, c, baseY, mid, 0.0f, bodyTop,
+                longWall ? pilasterWall : windowWall);
+            b.Wall(a, c, mid, eave, 0.0f, bodyTop,
+                longWall ? pilasterWall : plainWall);
+        }
+    }
+
+    private static void BuildPowerHouse(Builder b, Vector2 centre, Vector2 u,
+        Vector2 v, bool coarse, GroundHeight ground, float eaveHeight,
+        Color brick, Color windowWall, Color pilasterWall, Color roof)
+    {
+        b.Begin("power");
+        float halfLength = 40.0f, halfWidth = 22.5f;
+        Vector2[] ring = BoxRing(centre, u, v, halfLength, halfWidth);
+        (float gMin, float gMax) = SampleGround(ring, centre, ground);
+        float baseY = gMin - ElementFooting;
+        float eave = gMax + eaveHeight;
+        float bodyTop = eave + 0.5f;
+        if (coarse)
+        {
+            b.Body(ring, baseY, eave, bodyTop, brick, cap: false);
+        }
+        else
+        {
+            IndustrialShell(b, centre, u, v, halfLength, halfWidth, baseY, eave,
+                windowWall, brick, pilasterWall);
+        }
+
+        b.Cap(ring, eave, eave - 0.1f, roof);
+    }
+
+    private static void BuildCokeBattery(Builder b, Vector2 centre, Vector2 u,
+        Vector2 v, bool coarse, GroundHeight ground, Color brick,
+        Color windowWall, Color pilasterWall, Color roof, Color glazing)
+    {
+        b.Begin("coke");
+        float halfLength = 60.0f, halfWidth = 7.5f;
+        Vector2[] ring = BoxRing(centre, u, v, halfLength, halfWidth);
+        (float gMin, float gMax) = SampleGround(ring, centre, ground);
+        float baseY = gMin - ElementFooting;
+        float eave = gMax + (coarse ? 9.0f : 10.0f);
+        float bodyTop = eave + 0.5f;
+        if (coarse)
+        {
+            b.Body(ring, baseY, eave, bodyTop, brick, cap: false);
+        }
+        else
+        {
+            IndustrialShell(b, centre, u, v, halfLength, halfWidth, baseY, eave,
+                windowWall, brick, pilasterWall);
+        }
+
+        b.Cap(ring, eave, eave - 0.1f, roof);
+
+        // The row of short stacks stays in both LODs: it is part of the site
+        // silhouette, not facade detail.
+        int stacks = 10;
+        int sides = coarse ? 8 : 12;
+        for (int i = 0; i < stacks; i++)
+        {
+            float at = -52.0f + 104.0f * i / (stacks - 1.0f);
+            Vector2 stack = centre + u * at;
+            b.Frustum(stack, 1.35f, 1.0f, sides, eave, eave + 7.0f, brick);
+            if (coarse)
+            {
+                b.Cap(Circle(stack, 1.0f, sides), eave + 7.0f, eave + 7.1f,
+                    glazing);
+            }
+            else
+            {
+                b.Frustum(stack, 1.15f, 1.15f, sides, eave + 7.0f, eave + 7.6f,
+                    glazing, cap: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Blast furnace: tapered brick/steel body, a wider working platform near the
+    /// top and a short stack, with a slanted charging bridge from the yard floor.
+    /// </summary>
+    private static void BlastFurnace(Builder b, Vector2 centre, Vector2 outward,
+        float radius, float height, bool coarse, Color body, Color platform,
+        Color bridge, GroundHeight ground)
+    {
+        int sides = coarse ? 8 : 16;
+        float localGround = ground(centre.X, centre.Y);
+        float baseY = localGround - ElementFooting;
+        float top = localGround + Math.Max(height, 30.0f);
+        float bodyTop = localGround + height * 0.80f;
+        float platformTop = localGround + height * 0.88f;
+
+        b.Frustum(centre, radius * 1.25f, radius * 1.15f, sides, baseY,
+            localGround + 2.5f, platform);
+        b.Frustum(centre, radius, radius * 0.72f, sides, localGround + 2.5f,
+            bodyTop, body);
+        b.Frustum(centre, radius * 1.15f, radius * 1.15f, sides, bodyTop,
+            platformTop, platform, cap: true);
+        b.Frustum(centre, radius * 0.42f, radius * 0.32f, sides, platformTop,
+            top, body, cap: true);
+
+        if (!coarse)
+        {
+            // Working-platform railing around the stack.
+            b.Frustum(centre, radius * 1.25f, radius * 1.25f, sides, platformTop,
+                platformTop + 1.2f, platform);
+        }
+
+        Vector2 foot = centre + outward * (radius + 24.0f);
+        float footGround = ground(foot.X, foot.Y);
+        b.Beam(foot, centre + outward * (radius * 0.9f), footGround + 1.0f,
+            localGround + height * 0.76f, 1.5f, 1.1f, bridge);
+    }
+
+    /// <summary>Gas holder: wide cylinder with a shallow domed cap.</summary>
+    private static void GasHolder(Builder b, Vector2 centre, float radius,
+        float height, bool coarse, Color body, Color band, GroundHeight ground)
+    {
+        int sides = coarse ? 8 : 20;
+        float localGround = ground(centre.X, centre.Y);
+        float baseY = localGround - ElementFooting;
+        float top = localGround + Math.Max(height, 12.0f);
+        b.Frustum(centre, radius * 1.04f, radius * 1.04f, sides, baseY,
+            localGround + 2.5f, band);
+        b.Frustum(centre, radius, radius * 0.96f, sides, localGround + 2.5f,
+            top - 2.0f, body);
+        b.Frustum(centre, radius * 0.96f, radius * 0.55f, sides, top - 2.0f,
+            top, band, cap: true);
+    }
+
+    private static void StackChimney(Builder b, Vector2 centre, float localGround,
+        float top, bool coarse, Color brick, Color glazing)
+    {
+        int sides = coarse ? 8 : 12;
+        b.Frustum(centre, 3.6f, 2.0f, sides, localGround - ElementFooting,
+            top - 3.0f, brick);
+        b.Frustum(centre, 2.2f, 2.0f, sides, top - 3.0f, top, glazing);
+        b.Frustum(centre, 2.6f, 2.6f, sides, top - 1.8f, top + 0.6f, brick,
+            cap: true);
+        b.Cap(Circle(centre, 2.0f, sides), top + 0.6f, top + 1.1f, glazing);
+    }
+
+    /// <summary>
+    /// Small deterministic integer PRNG (SplitMix64). The works layout must be
+    /// identical on every run and on every platform, so it never uses
+    /// <see cref="System.Random"/> or runtime clocks.
+    /// </summary>
+    private struct SiteRng
+    {
+        private ulong _state;
+
+        public SiteRng(ulong seed)
+        {
+            _state = seed | 1UL;
+        }
+
+        public ulong Next()
+        {
+            _state += 0x9E3779B97F4A7C15UL;
+            ulong z = _state;
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+            return z ^ (z >> 31);
+        }
+
+        public float Float() => (Next() >> 40) * (1.0f / 16777216.0f);
+    }
+
+    /// <summary>Sawtooth roof: repeated slopes rising across the hall's width.</summary>
+    private static void Sawtooth(Builder b, Vector2 centre, Vector2 u, Vector2 v,
+        float halfU, float halfV, float eave, float rise, int teeth, Color roof,
+        Color glazing)
+    {
+        teeth = Math.Max(teeth, 2);
+        float tooth = 2.0f * halfV / teeth;
+        float top = eave + rise;
+        float length = halfU * 2.0f;
+        for (int i = 0; i < teeth; i++)
+        {
+            float v0 = -halfV + tooth * i, v1 = v0 + tooth;
+            Vector2 a = centre - u * halfU + v * v0;
+            Vector2 c = centre + u * halfU + v * v0;
+            Vector2 d = centre + u * halfU + v * v1;
+            Vector2 e = centre - u * halfU + v * v1;
+            // Sloping roof plane (painted as roof: above the eave).
+            b.Quad(P(a, eave), P(c, eave), P(d, top), P(e, top),
+                new Vector2(0.0f, eave), new Vector2(length, eave),
+                new Vector2(length, top), new Vector2(0.0f, top), eave, roof);
+            // Vertical north-light glazing at the ridge.
+            b.Quad(P(d, top), P(e, top), P(e, eave), P(d, eave),
+                new Vector2(0.0f, top), new Vector2(length, top),
+                new Vector2(length, eave), new Vector2(0.0f, eave), top + 0.5f,
+                glazing);
+        }
+    }
+
+    // ---------------------------------------------------------- bridge bascule
+
+    /// <summary>
+    /// Bascule bridge (spec 0009 step 13c): deck between the abutment heights,
+    /// steel side girders and parapet railings, two lowered lifting leaves, the
+    /// raised counterweight frame at the west bank (Pegasus: 6–8 m triangular
+    /// girders), an operator cabin and masonry piers. The road surface goes to
+    /// <paramref name="road"/> so the streamer renders it with the network
+    /// shader; everything else is structure-shader geometry.
+    /// </summary>
+    public static NetMesh Bascule(IReadOnlyList<Vector2> ring, float height,
+        string style, in Params parameters, Color palette, bool coarse,
+        GroundHeight ground, Dictionary<string, int> parts, NetMesh? road)
+    {
+        var b = new Builder(4096, parts);
+        Obb obb = FitObb(ring);
+        Vector2 u = obb.U, v = obb.V;
+        float halfLength = obb.Length * 0.5f;
+        float halfWidth = obb.Width * 0.5f;
+        // West is the end with the lower east coordinate (Bénouville side).
+        float westSign = u.X >= 0.0f ? -1.0f : 1.0f;
+        Vector2 westEnd = obb.Centre + u * (westSign * halfLength);
+        Vector2 eastEnd = obb.Centre - u * (westSign * halfLength);
+        Vector2 dir = Normalize(eastEnd - westEnd);
+        Vector2 across = new(-dir.Y, dir.X);
+        float along = obb.Length;
+        const float roadLift = 0.55f;
+        float deckWest = ground(westEnd.X, westEnd.Y) + roadLift;
+        float deckEast = ground(eastEnd.X, eastEnd.Y) + roadLift;
+
+        // Hump the deck if the coarse terrain pokes through (as AddBridge does)
+        // instead of lifting the abutments.
+        float raise = 0.0f;
+        const int checks = 8;
+        for (int i = 0; i <= checks; i++)
+        {
+            float t = i / (float)checks;
+            Vector2 point = westEnd.Lerp(eastEnd, t);
+            raise = Math.Max(raise,
+                ground(point.X, point.Y) + 1.0f - Mathf.Lerp(deckWest, deckEast, t));
+        }
+
+        raise = Math.Max(raise, 0.0f);
+        float DeckAt(float t) => Mathf.Lerp(deckWest, deckEast, t)
+            + raise * Mathf.Sin(Mathf.Pi * t);
+
+        Color steel = new(10f / 15f, palette.G, 0.0f, palette.A);
+        Color masonry = new(0f / 15f, palette.G, 0.0f, palette.A);
+        Vector2 PointAt(float s) => westEnd + dir * s;
+        float Fraction(float s) => s / Math.Max(along, 0.01f);
+
+        // Deck: road surface on top, steel box sides and soffit below.
+        b.Begin("deck");
+        int steps = coarse ? 6 : Math.Clamp((int)(along / 4.0f), 8, 40);
+        double deckUv = 0.0;
+        for (int i = 0; i < steps; i++)
+        {
+            float t0 = i / (float)steps, t1 = (i + 1) / (float)steps;
+            Vector2 p0 = westEnd.Lerp(eastEnd, t0), p1 = westEnd.Lerp(eastEnd, t1);
+            float y0 = DeckAt(t0), y1 = DeckAt(t1);
+            Vector2 l0 = p0 + across * halfWidth, r0 = p0 - across * halfWidth;
+            Vector2 l1 = p1 + across * halfWidth, r1 = p1 - across * halfWidth;
+            double next = deckUv + along / steps;
+            if (road != null)
+            {
+                road.Quad(P(l0, y0), P(r0, y0), P(r1, y1), P(l1, y1),
+                    new Vector2(-halfWidth, (float)deckUv),
+                    new Vector2(halfWidth, (float)deckUv),
+                    new Vector2(halfWidth, (float)next),
+                    new Vector2(-halfWidth, (float)next),
+                    StructureNetwork.KindColour(StructureCell.LineKind.Primary),
+                    halfWidth);
+            }
+
+            float u0 = (float)deckUv, u1 = (float)next;
+            deckUv = next;
+            const float depth = 1.3f;
+            b.Quad(P(l0, y0), P(l1, y1), P(l1, y1 - depth), P(l0, y0 - depth),
+                new Vector2(u0, y0), new Vector2(u1, y1),
+                new Vector2(u1, y1 - depth), new Vector2(u0, y0 - depth),
+                y0 + 0.5f, steel);
+            b.Quad(P(r0, y0), P(r1, y1), P(r1, y1 - depth), P(r0, y0 - depth),
+                new Vector2(u0, y0), new Vector2(u1, y1),
+                new Vector2(u1, y1 - depth), new Vector2(u0, y0 - depth),
+                y0 + 0.5f, steel);
+            b.Quad(P(l0, y0 - depth), P(r0, y0 - depth), P(r1, y1 - depth),
+                P(l1, y1 - depth), Vector2.Zero, Vector2.Zero, Vector2.Zero,
+                Vector2.Zero, y0 + 0.5f, steel);
+        }
+
+        // Lowered leaf girders along both edges (the deck is closed).
+        b.Begin("girders");
+        float lowDeck = Math.Min(DeckAt(0.0f), DeckAt(1.0f));
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Vector2 centre = obb.Centre + across * (side * (halfWidth - 0.25f));
+            b.Body(BoxRing(centre, dir, across, halfLength, 0.3f),
+                lowDeck - 1.7f, lowDeck - 0.05f, lowDeck + 0.5f, steel,
+                cap: false);
+        }
+
+        // Parapet railings: posts and a top rail following the deck.
+        b.Begin("parapets");
+        float postSpacing = coarse ? 12.0f : 4.0f;
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float offset = side * (halfWidth - 0.2f);
+            int posts = Math.Max(2, (int)(along / postSpacing));
+            for (int i = 0; i <= posts; i++)
+            {
+                float s = along * i / posts;
+                Vector2 point = PointAt(s) + across * offset;
+                float y = DeckAt(Fraction(s));
+                b.Body(BoxRing(point, dir, across, 0.07f, 0.07f), y + 0.1f,
+                    y + 1.15f, y + 1.7f, steel, cap: false);
+            }
+
+            int railSteps = coarse ? 3 : 8;
+            for (int i = 0; i < railSteps; i++)
+            {
+                float s0 = along * i / railSteps, s1 = along * (i + 1) / railSteps;
+                Vector2 a = PointAt(s0) + across * offset;
+                Vector2 c = PointAt(s1) + across * offset;
+                b.Beam(a, c, DeckAt(Fraction(s0)) + 1.1f,
+                    DeckAt(Fraction(s1)) + 1.1f, 0.09f, 0.09f, steel);
+            }
+        }
+
+        // Raised counterweight frame at the west bank: heel, peak (6–8 m above
+        // the deck) and toe on both sides, web members and counterweight boxes.
+        b.Begin("frame");
+        float frameRise = Math.Clamp(height + 3.0f, 6.0f, 8.0f);
+        float peakAt = along * 0.18f, toeAt = along * 0.55f;
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float offset = side * (halfWidth + 0.05f);
+            Vector2 heel = PointAt(1.5f) + across * offset;
+            Vector2 peak = PointAt(peakAt) + across * offset;
+            Vector2 toe = PointAt(toeAt) + across * offset;
+            float heelY = DeckAt(Fraction(1.5f)) + 0.25f;
+            float peakY = DeckAt(Fraction(peakAt)) + frameRise;
+            float toeY = DeckAt(Fraction(toeAt)) + 0.25f;
+            b.Beam(heel, peak, heelY, peakY, 0.32f, 0.5f, steel);
+            b.Beam(peak, toe, peakY, toeY, 0.32f, 0.5f, steel);
+
+            int webs = coarse ? 3 : 6;
+            for (int i = 1; i <= webs; i++)
+            {
+                float s = 1.5f + (toeAt - 1.5f) * i / (webs + 1.0f);
+                float chord = s <= peakAt
+                    ? Mathf.Lerp(heelY, peakY, (s - 1.5f) / Math.Max(peakAt - 1.5f, 0.1f))
+                    : Mathf.Lerp(peakY, toeY, (s - peakAt) / Math.Max(toeAt - peakAt, 0.1f));
+                Vector2 at = PointAt(s) + across * offset;
+                float deckY = DeckAt(Fraction(s)) + 0.2f;
+                b.Body(BoxRing(at, dir, across, 0.18f, 0.18f), deckY, chord,
+                    chord + 0.5f, steel, cap: false);
+            }
+
+            // Counterweight box beside the heel.
+            Vector2 weight = PointAt(1.2f) + across * (offset + side * 1.2f);
+            float weightY = DeckAt(Fraction(1.2f));
+            b.Body(BoxRing(weight, dir, across, 1.2f, 1.4f), weightY - 2.6f,
+                weightY + 1.4f, weightY + 1.9f, steel, cap: false);
+        }
+
+        // Operator cabin on the west bank beside the frame.
+        b.Begin("cabin");
+        Vector2 cabin = PointAt(along * 0.10f) + across * (halfWidth + 3.0f);
+        float cabinGround = ground(cabin.X, cabin.Y);
+        float cabinBase = Math.Min(cabinGround - ElementFooting,
+            DeckAt(Fraction(along * 0.10f)) - 1.0f);
+        float cabinTop = Math.Max(cabinGround, deckWest) + 3.2f;
+        Vector2[] cabinRing = BoxRing(cabin, dir, across, 2.2f, 1.9f);
+        b.Body(cabinRing, cabinBase, cabinTop, cabinTop + 0.5f, palette,
+            cap: false);
+        b.HippedRoof(cabin, dir, across, 2.5f, 2.2f, cabinTop, 1.1f, palette,
+            hip: true);
+
+        // Masonry piers at both banks down to their local ground.
+        b.Begin("piers");
+        for (int end = 0; end <= 1; end++)
+        {
+            Vector2 at = end == 0 ? westEnd : eastEnd;
+            float localGround = ground(at.X, at.Y);
+            float deckY = end == 0 ? DeckAt(0.0f) : DeckAt(1.0f);
+            Vector2[] pier = BoxRing(at, dir, across, 2.6f, halfWidth + 0.7f);
+            b.Body(pier, localGround - 2.0f, deckY - 1.3f, deckY + 0.5f,
+                masonry, cap: false);
+        }
+
+        return b.Mesh;
+    }
+
     // ----------------------------------------------------------------- helpers
 
     private static Vector3 P(Vector2 point, float y) => new(point.X, y, -point.Y);
@@ -756,18 +1446,44 @@ public static class LandmarkKit
     /// </summary>
     private sealed class Builder
     {
-        public NetMesh Mesh { get; }
-
+        private readonly NetMesh _mesh;
         private readonly Dictionary<string, int> _parts;
         private string _part = "misc";
+        private int _partTriangles;
+
+        /// <summary>Flushes the open part's counter, then returns the mesh.</summary>
+        public NetMesh Mesh
+        {
+            get
+            {
+                FlushPart();
+                return _mesh;
+            }
+        }
 
         public Builder(int capacity, Dictionary<string, int> parts)
         {
-            Mesh = new NetMesh(capacity);
+            _mesh = new NetMesh(capacity);
             _parts = parts;
         }
 
-        public void Begin(string part) => _part = part;
+        public void Begin(string part)
+        {
+            FlushPart();
+            _part = part;
+        }
+
+        private void FlushPart()
+        {
+            if (_partTriangles == 0)
+            {
+                return;
+            }
+
+            _parts.TryGetValue(_part, out int count);
+            _parts[_part] = count + _partTriangles;
+            _partTriangles = 0;
+        }
 
         public static Vector3 P(Vector2 point, float y) => new(point.X, y, -point.Y);
 
@@ -777,8 +1493,7 @@ public static class LandmarkKit
             Add(a, ua, bodyTop, colour);
             Add(b, ub, bodyTop, colour);
             Add(c, uc, bodyTop, colour);
-            _parts.TryGetValue(_part, out int count);
-            _parts[_part] = count + 1;
+            _partTriangles++;
         }
 
         public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
@@ -790,10 +1505,10 @@ public static class LandmarkKit
 
         private void Add(Vector3 position, Vector2 uv, float bodyTop, Color colour)
         {
-            Mesh.Vertices.Add(position);
-            Mesh.Uv.Add(uv);
-            Mesh.Uv2.Add(new Vector2(bodyTop, 0.0f));
-            Mesh.Colors.Add(colour);
+            _mesh.Vertices.Add(position);
+            _mesh.Uv.Add(uv);
+            _mesh.Uv2.Add(new Vector2(bodyTop, 0.0f));
+            _mesh.Colors.Add(colour);
         }
 
         /// <summary>Vertical wall quad from a to b with facade UVs.</summary>
@@ -988,6 +1703,71 @@ public static class LandmarkKit
             float bodyTop, Color colour, bool cap)
         {
             Body(Circle(centre, radius, sides), y0, y1, bodyTop, colour, cap);
+        }
+
+        /// <summary>Tapered round tower (radius0 at y0, radius1 at y1).</summary>
+        public void Frustum(Vector2 centre, float radius0, float radius1, int sides,
+            float y0, float y1, Color colour, bool cap = false)
+        {
+            sides = Math.Max(sides, 4);
+            Vector2[] ring0 = Circle(centre, radius0, sides);
+            Vector2[] ring1 = Circle(centre, radius1, sides);
+            float bodyTop = Math.Max(y0, y1) + 0.5f;
+            float along = 0.0f;
+            for (int i = 0; i < sides; i++)
+            {
+                int next = (i + 1) % sides;
+                Vector2 a = ring0[i], b = ring0[next];
+                Vector2 c = ring1[next], d = ring1[i];
+                float length = a.DistanceTo(b);
+                Quad(P(a, y0), P(b, y0), P(c, y1), P(d, y1),
+                    new Vector2(along, y0), new Vector2(along + length, y0),
+                    new Vector2(along + length, y1), new Vector2(along, y1),
+                    bodyTop, colour);
+                along += length;
+            }
+
+            if (cap)
+            {
+                Cap(ring1, y1, bodyTop, colour);
+            }
+        }
+
+        /// <summary>Rectangular member from a to b with vertical sides.</summary>
+        public void Beam(Vector2 a, Vector2 b, float ya, float yb, float halfWidth,
+            float halfDepth, Color colour)
+        {
+            Vector2 direction = Normalize(b - a);
+            if (direction == Vector2.Zero)
+            {
+                return;
+            }
+
+            Vector2 across = new(-direction.Y, direction.X);
+            Vector2 a0 = a - across * halfWidth, a1 = a + across * halfWidth;
+            Vector2 b0 = b - across * halfWidth, b1 = b + across * halfWidth;
+            float at = ya + halfDepth, ab = ya - halfDepth;
+            float bt = yb + halfDepth, bb = yb - halfDepth;
+            float top = Math.Max(at, bt) + 0.5f;
+            float length = a.DistanceTo(b);
+            Quad(P(a0, ab), P(b0, bb), P(b1, bb), P(a1, ab),
+                new Vector2(0, ab), new Vector2(length, bb), new Vector2(length, bb),
+                new Vector2(0, ab), top, colour);
+            Quad(P(a1, ab), P(b1, bb), P(b1, bt), P(a1, at),
+                new Vector2(0, ab), new Vector2(length, bb), new Vector2(length, bt),
+                new Vector2(0, at), top, colour);
+            Quad(P(a1, at), P(b1, bt), P(b0, bt), P(a0, at),
+                new Vector2(0, at), new Vector2(length, bt), new Vector2(length, bt),
+                new Vector2(0, at), top, colour);
+            Quad(P(a0, at), P(b0, bt), P(b0, bb), P(a0, ab),
+                new Vector2(0, at), new Vector2(length, bt), new Vector2(length, bb),
+                new Vector2(0, ab), top, colour);
+            Quad(P(a0, ab), P(a1, ab), P(a1, at), P(a0, at),
+                new Vector2(0, ab), new Vector2(halfWidth * 2.0f, ab),
+                new Vector2(halfWidth * 2.0f, at), new Vector2(0, at), top, colour);
+            Quad(P(b1, bb), P(b0, bb), P(b0, bt), P(b1, bt),
+                new Vector2(0, bb), new Vector2(halfWidth * 2.0f, bb),
+                new Vector2(halfWidth * 2.0f, bt), new Vector2(0, bt), top, colour);
         }
     }
 }

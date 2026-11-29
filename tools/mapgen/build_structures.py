@@ -47,8 +47,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from height_source import HeightSource  # noqa: E402
 from landmarks import (  # noqa: E402
-    LANDMARK_VERSION, default_landmarks_path, landmark_entry, load_landmarks,
-    resolve_landmarks,
+    LANDMARK_VERSION, default_landmarks_path, landmark_bridge_ways,
+    landmark_entry, load_landmarks, resolve_landmarks,
 )
 from structures_common import (  # noqa: E402
     ARCHETYPE_ID, ARCHETYPES, BRIDGES, CACHE, ERA_ROOT, FLAG_DESTRUCTIBLE,
@@ -1409,12 +1409,15 @@ def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
     from network import build_network, read_ways
 
     t_net = time.time()
+    landmark_bridges = set(landmark_bridge_ways(landmarks))
     network, network_stats = build_network(
-        theatre, era, read_ways(theatre, osm_file), sample_height)
+        theatre, era, read_ways(theatre, osm_file), sample_height,
+        landmark_bridges)
     cell_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "cell"}
     block_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "block"}
     print(f"Network: {network_stats['kept']} of {network_stats['ways']} ways; "
           f"kinds {network_stats['kinds']}; bridges {network_stats['bridges']}; "
+          f"landmark bridges {network_stats['landmark_bridges']}; "
           f"dropped {network_stats['dropped']} ({time.time() - t_net:.0f} s)")
     for key in cell_lines:
         cells[key]   # defaultdict: cells with only roads still get a file
@@ -1528,7 +1531,8 @@ def _bucket_inputs(theatre: Theatre, raw, landuse_raw, places, ways,
 def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
                *, ghsl_files, sample_height, era: dict, defaults: dict,
                roof_tags: dict, out: Path, regions: list[RegionBounds],
-               landmark_rings, cache_dir: Path) -> dict:
+               landmark_rings, cache_dir: Path,
+               landmark_bridge_ids: set[int] | frozenset[int] = frozenset()) -> dict:
     """Pass 2: build the cells, blocks and count aggregates owned by one tile."""
     from network import Way, process_way
 
@@ -1583,15 +1587,19 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
     net_bridges: Counter = Counter()
     net_dropped: Counter = Counter()
     net_first: dict[str, int] = {}
+    net_landmark_bridges: set[int] = set()
     for index, stats_tile, way_id, tags, points in payload["ways"]:
-        result = process_way(theatre, era, Way(way_id, tags, points), sample_height)
+        result = process_way(theatre, era, Way(way_id, tags, points), sample_height,
+                             landmark_bridge_ids)
         for grid, x, y, line in result.chunks:
             if grid_tile(grid, x, y, theatre) == tile:
                 target = block_lines if grid == "block" else cell_lines
                 target[(x, y)].append(line)
         if tuple(stats_tile) == tile:
             net_ways += 1
-            if result.kind is None:
+            if result.landmark_bridge is not None:
+                net_landmark_bridges.add(result.landmark_bridge)
+            elif result.kind is None:
                 net_dropped[result.reason] += 1
                 net_first.setdefault(result.reason, index)
             elif result.kept:
@@ -1627,6 +1635,7 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
             "ways": net_ways,
             "kinds": dict(net_kinds),
             "bridges": dict(net_bridges),
+            "landmarkBridges": sorted(net_landmark_bridges),
             "dropped": dict(net_dropped),
             "droppedFirst": net_first,
         },
@@ -1670,7 +1679,8 @@ def _tile_task(task: dict) -> dict:
             roof_tags=context["roof_tags"], out=context["out"],
             regions=context["regions"],
             landmark_rings=context["landmark_rings"],
-            cache_dir=context["cache_dir"])
+            cache_dir=context["cache_dir"],
+            landmark_bridge_ids=context.get("landmark_bridge_ids", frozenset()))
         out = context["out"]
         outputs = [{"root": "bundle", "file": entry["file"],
                     "sha256": sha256_file(out / entry["file"])}
@@ -1745,6 +1755,7 @@ def merge_partials(theatre: Theatre, registry: list[str], era: dict,
     net_ways = 0
     net_kinds: Counter = Counter()
     net_bridges: Counter = Counter()
+    net_landmark_bridges: set[int] = set()
     net_dropped: Counter = Counter()
     net_first: dict[str, int] = {}
     for part in partials:
@@ -1752,6 +1763,7 @@ def merge_partials(theatre: Theatre, registry: list[str], era: dict,
         net_ways += network["ways"]
         net_kinds.update(network["kinds"])
         net_bridges.update(network["bridges"])
+        net_landmark_bridges.update(network.get("landmarkBridges", []))
         net_dropped.update(network["dropped"])
         for key, value in network["droppedFirst"].items():
             if key not in net_first or value < net_first[key]:
@@ -1763,6 +1775,7 @@ def merge_partials(theatre: Theatre, registry: list[str], era: dict,
         "kept": sum(net_kinds.values()),
         "kinds": dict(sorted(net_kinds.items())),
         "bridges": dict(sorted(net_bridges.items())),
+        "landmark_bridges": sorted(net_landmark_bridges),
         "dropped": {key: int(net_dropped[key]) for key in network_order[:12]},
     }
 
@@ -1919,6 +1932,7 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         "out": out,
         "regions": regions,
         "landmark_rings": landmark_rings,
+        "landmark_bridge_ids": frozenset(landmark_bridge_ways(landmarks)),
         "cache_dir": cache,
     }
 
