@@ -77,6 +77,18 @@ public static class LandmarkKit
         public int Chimneys { get; init; }
 
         /// <summary>
+        /// Castle keep apex above the keep's own highest ground, or null to
+        /// derive it from the curtain-wall height (spec 0010 R04).
+        /// </summary>
+        public float? KeepMeters { get; init; }
+
+        /// <summary>
+        /// Works chimney apex above each chimney's ground; null keeps the
+        /// steelworks' derived 50–60 m stacks (spec 0010 R04).
+        /// </summary>
+        public float? ChimneyMeters { get; init; }
+
+        /// <summary>
         /// West-façade tower apex above the footprint's highest ground, or null
         /// to derive it from the nave ridge; 0 skips the towers (spec 0009 13e).
         /// </summary>
@@ -331,7 +343,9 @@ public static class LandmarkKit
         b.Begin("keep");
         Obb obb = FitObb(ring);
         float keepSide = Math.Max(0.18f * Math.Min(obb.Length, obb.Width), 5.0f);
-        float keepHeight = wallHeight * 1.8f;
+        float keepHeight = parameters.KeepMeters is float keepMeters
+            ? Math.Max(keepMeters, wallHeight + 1.0f)
+            : wallHeight * 1.8f;
         Vector2 keepCentre = PolygonCentroid(ring);
         Vector2[] keep = BoxRing(keepCentre, obb.U, obb.V, keepSide * 0.5f, keepSide * 0.5f);
         (float keepGroundMin, float keepGroundMax) = SampleGround(keep, keepCentre, ground);
@@ -1059,6 +1073,7 @@ public static class LandmarkKit
         var b = new Builder(32768, parts);
         Obb obb = FitObb(ring);
         bool steelworks = style == "steelworks";
+        bool powerStation = style == "power_station";
         float nominalHeight = Math.Max(height, 8.0f);
 
         // 1600 × 1000 m SMN site: six columns by nine rows. A 253.3 × 94.4 m
@@ -1097,6 +1112,54 @@ public static class LandmarkKit
         Color steel = new(10f / 15f, palette.G, 0.0f, palette.A);
         Color platform = new(6f / 15f, palette.G, 0.0f, palette.A);
         Color glazing = new(10f / 15f, palette.G, 0.0f, palette.A);
+
+        if (powerStation)
+        {
+            // One great brick hall on the OBB (Battersea, spec 0010 R04). The
+            // seeded plot grid is for multi-building works sites; a power
+            // station is a single turbine hall with the stacks at its corners.
+            b.Begin("hall");
+            float halfL = obb.Length * 0.5f, halfW = obb.Width * 0.5f;
+            Vector2[] hall = BoxRing(obb.Centre, obb.U, obb.V, halfL, halfW);
+            (float hallMin, float hallMax) = SampleGround(hall, obb.Centre, ground);
+            float baseY = hallMin - ElementFooting;
+            float eave = hallMax + nominalHeight;
+            float bodyTop = eave + 0.5f;
+            if (coarse)
+            {
+                b.Body(hall, baseY, eave, bodyTop, brick, cap: false);
+            }
+            else
+            {
+                IndustrialShell(b, obb.Centre, obb.U, obb.V, halfL, halfW,
+                    baseY, eave, brickWindows, brick, brickPilaster);
+            }
+
+            b.Cap(hall, eave, eave - 0.1f, roof);
+
+            if (parameters.ChimneyMeters is float chimneyMeters)
+            {
+                b.Begin("chimneys");
+                int count = Math.Clamp(parameters.Chimneys, 1, 4);
+                (float sx, float sy)[] spots =
+                {
+                    (-0.32f, -0.22f), (0.32f, 0.22f),
+                    (0.32f, -0.22f), (-0.32f, 0.22f),
+                };
+                for (int i = 0; i < count; i++)
+                {
+                    Vector2 centre = obb.Centre
+                        + obb.U * (spots[i].sx * obb.Length)
+                        + obb.V * (spots[i].sy * obb.Width);
+                    float localGround = ground(centre.X, centre.Y);
+                    StackChimney(b, centre, localGround,
+                        localGround + Math.Max(chimneyMeters, nominalHeight + 5.0f),
+                        coarse, brick, glazing);
+                }
+            }
+
+            return b.Mesh;
+        }
 
         for (int r = 0; r < rows; r++)
         {
@@ -1189,7 +1252,36 @@ public static class LandmarkKit
             }
         }
 
-        if (!steelworks || cols < 2 || rows < 2)
+        if (!steelworks)
+        {
+            // A non-steelworks works (Battersea Power Station, spec 0010 R04):
+            // `chimney_m` asks for the tall brick stacks the steelworks layout
+            // hard-codes, so a power station reads without a special recipe.
+            if (parameters.ChimneyMeters is float chimneyMeters)
+            {
+                b.Begin("chimneys");
+                int count = Math.Clamp(parameters.Chimneys, 1, 4);
+                (float sx, float sy)[] spots =
+                {
+                    (-0.32f, -0.22f), (0.32f, 0.22f),
+                    (0.32f, -0.22f), (-0.32f, 0.22f),
+                };
+                for (int i = 0; i < count; i++)
+                {
+                    Vector2 centre = obb.Centre
+                        + obb.U * (spots[i].sx * obb.Length)
+                        + obb.V * (spots[i].sy * obb.Width);
+                    float localGround = ground(centre.X, centre.Y);
+                    StackChimney(b, centre, localGround,
+                        localGround + Math.Max(chimneyMeters, nominalHeight + 5.0f),
+                        coarse, brick, glazing);
+                }
+            }
+
+            return b.Mesh;
+        }
+
+        if (cols < 2 || rows < 2)
         {
             return b.Mesh;
         }
@@ -1586,7 +1678,11 @@ public static class LandmarkKit
 
         // Raised counterweight frame at the west bank: heel, peak (6–8 m above
         // the deck) and toe on both sides, web members and counterweight boxes.
-        b.Begin("frame");
+        // A `tower_bridge` landmark (Tower Bridge, spec 0010 R04) has its lifting
+        // machinery inside two masonry towers instead, so the frame is skipped.
+        if (style != "tower_bridge")
+        {
+            b.Begin("frame");
         float frameRise = Math.Clamp(height + 3.0f, 6.0f, 8.0f);
         float peakAt = along * 0.18f, toeAt = along * 0.55f;
         for (int side = -1; side <= 1; side += 2)
@@ -1633,6 +1729,51 @@ public static class LandmarkKit
             cap: false);
         b.HippedRoof(cabin, dir, across, 2.5f, 2.2f, cabinTop, 1.1f, palette,
             hip: true);
+        }
+
+        // Two masonry towers and the high-level walkways (Tower Bridge, spec
+        // 0010 R04). `height` is the tower apex; the deck stays at its ground
+        // line. The towers sit either side of the central bascule span, and a
+        // pair of box walkways links them above the deck.
+        if (style == "tower_bridge")
+        {
+            b.Begin("towers");
+            float apex = Math.Max(height, 24.0f);
+            float shaftTop = apex * 0.82f;
+            float towerSide = Math.Clamp(halfWidth * 1.15f, 9.0f, 18.0f);
+            float separation = Math.Min(30.0f, along * 0.22f);
+            float walkY = ground(obb.Centre.X, obb.Centre.Y) + apex * 0.86f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector2 centre = obb.Centre + dir * (side * separation);
+                float localGround = ground(centre.X, centre.Y);
+                Vector2[] tower = BoxRing(centre, dir, across,
+                    towerSide * 0.5f, towerSide * 0.5f);
+                b.Body(tower, localGround - ElementFooting,
+                    localGround + shaftTop, localGround + shaftTop + 0.5f,
+                    palette, cap: false);
+                // Cornice and a low pyramidal cap: the Gothic crown reads at
+                // range without a separate pinnacle model.
+                Vector2[] cornice = BoxRing(centre, dir, across,
+                    towerSide * 0.55f, towerSide * 0.55f);
+                b.Body(cornice, localGround + shaftTop - 2.0f,
+                    localGround + shaftTop, localGround + shaftTop + 0.5f,
+                    palette, cap: true);
+                b.ConeRoof(centre, towerSide * 0.58f,
+                    localGround + shaftTop, Math.Max(apex - shaftTop, 3.0f),
+                    4, palette);
+            }
+
+            b.Begin("walkways");
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector2 a = obb.Centre - dir * separation
+                    + across * (side * (halfWidth - 1.2f));
+                Vector2 c = obb.Centre + dir * separation
+                    + across * (side * (halfWidth - 1.2f));
+                b.Beam(a, c, walkY, walkY, 2.4f, 1.8f, steel);
+            }
+        }
 
         // Masonry piers at both banks down to their local ground.
         b.Begin("piers");

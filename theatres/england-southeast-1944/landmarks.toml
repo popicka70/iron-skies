@@ -1,0 +1,202 @@
+# Named landmarks for england-southeast-1944 (spec 0010 R04 column 4, spec
+# 0009 step 13 schema). The game assembles each one from its kind recipe in
+# LandmarkKit.cs; the ring in structures/landmarks.json comes from the pinned
+# England PBF (ODbL 1.0).
+#
+# The ids below were found by name/wikidata with pyosmium over the pinned
+# England extract ~/.cache/iron-skies/osm/england-261128.osm.pbf, not on the
+# website. OSM objects: © OpenStreetMap contributors (ODbL 1.0).
+#
+# Heights are metres above the landmark's ground. Nave/roof ridges follow the
+# schema (`height_m`); tower/keep/chimney overrides are the 1944 apices. Sources
+# are quoted per entry because the 1944 silhouette, not today's, is what matters.
+
+[[landmark]]
+id = "st-pauls-cathedral"
+name = "St Paul's Cathedral"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral` + `amenity=place_of_worship`, name "St Paul's Cathedral",
+# wikidata Q173882, wikipedia en:St Paul's Cathedral, start_date 1711. The way
+# is the cathedral footprint (250 nodes), 158 × 65 m across the transepts.
+osm = "way/369161987"
+# Wikipedia en:St Paul's Cathedral: the dome and lantern reach 111 m above the
+# cathedral floor; the west towers are 68 m and have flat, balustraded tops
+# (Wren's baroque towers, not spires). `crossing_dome = true` builds the drum,
+# ogival dome and lantern; the nave ridge is a reasoned 30 m (the nave vault is
+# 27.6 m, the roof a few metres above).
+height_m = 30.0
+west_towers_m = 68.0
+west_spire = false
+crossing_m = 111.0
+crossing_dome = true
+style = "classical"
+replace_generic = true
+
+[[landmark]]
+id = "palace-of-westminster"
+name = "Palace of Westminster"
+kind = "cathedral"
+source = "osm"
+# `building=government` + `historic=castle` + `castle_type=palace` multipolygon
+# relation, name "Palace of Westminster", wikidata Q62408, wikipedia
+# en:Palace of Westminster. The relation is the palace ranges, 280 m along the
+# river by 140 m.
+osm = "relation/1567699"
+# Wikipedia en:Palace of Westminster: the Victoria Tower is 98.5 m and the
+# Elizabeth (Clock) Tower 96 m; both are flat-topped Gothic towers. The
+# `cathedral` recipe is the closest existing massing: a long aisled body with a
+# twin west front. It puts both towers on one façade, so it reads as a Gothic
+# palace with two tall towers rather than the real opposite-end pair; a bespoke
+# `palace` recipe (Victoria Tower at one end, Big Ben at the other) is recorded
+# as a follow-up rather than invented here. height_m is the roof ridge above
+# the palace floor (four storeys plus roofs).
+height_m = 28.0
+west_towers_m = 98.0
+west_spire = false
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "westminster-abbey"
+name = "Westminster Abbey"
+kind = "abbey"
+source = "osm"
+# `building=yes` + `amenity=place_of_worship` + `historic=yes`, name
+# "Westminster Abbey", wikidata Q5933, wikipedia en:Westminster Abbey. The way
+# is the abbey church, 160 × 60 m across the transepts.
+osm = "way/364313092"
+# Wikipedia en:Westminster Abbey: the nave vault is 31 m and the west towers
+# are 69 m, flat-topped Perpendicular towers (not spires).
+height_m = 31.0
+west_towers_m = 69.0
+west_spire = false
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "tower-of-london"
+name = "Tower of London"
+kind = "castle"
+source = "osm"
+# `historic=castle` + `castle_type=defensive`, name "Tower of London",
+# wikidata Q62378, wikipedia en:Tower of London. The way is the castle
+# enceinte (132 nodes); the White Tower is a separate way inside it and is
+# suppressed by `replace_generic`.
+osm = "way/370870741"
+# Historic England / Wikipedia en:White Tower (Tower of London): the keep is
+# 27 m to the battlements; the curtain walls read at 12 m. `keep_m` sets the
+# keep apex directly, so the wall height stays a plausible 12 m.
+height_m = 12.0
+keep_m = 27.0
+style = "medieval"
+replace_generic = true
+
+[[landmark]]
+id = "tower-bridge"
+name = "Tower Bridge"
+kind = "bridge_bascule"
+source = "osm"
+# `man_made=bridge` area, name "Tower Bridge", wikidata Q83125, wikipedia
+# en:Tower Bridge, start_date 1894. The closed area is the whole bridge; its
+# two bascule deck ways inside the ring are suppressed by the network
+# (`landmark_ring_bridge_ways`), so the landmark replaces the generic line.
+osm = "way/378541210"
+# Wikipedia en:Tower Bridge: the two towers are 65 m above the river. The
+# `tower_bridge` style builds them with the high-level walkways and skips the
+# bascule counterweight frame, which is inside the towers.
+height_m = 65.0
+style = "tower_bridge"
+replace_generic = true
+
+[[landmark]]
+id = "battersea-power-station"
+name = "Battersea Power Station"
+kind = "works"
+source = "osm"
+# `building=industrial` + name "Battersea Power Station", wikidata Q810953,
+# wikipedia en:Battersea Power Station, OSM height=30. The way is the whole
+# station building, 180 × 180 m.
+osm = "way/4965216"
+# Wikipedia en:Battersea Power Station: the four chimneys were 103 m; in 1944
+# only the two A-station chimneys stood (the B-station pair is post-war). The
+# works recipe's plot grid reads as the brick hall; `chimney_m` adds the two
+# stacks at their 1944 height.
+height_m = 30.0
+chimneys = 2
+chimney_m = 103.0
+style = "power_station"
+replace_generic = true
+
+[[landmark]]
+id = "canterbury-cathedral"
+name = "Canterbury Cathedral"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral` + `historic=cathedral`, name "Canterbury Cathedral",
+# wikidata Q29265, wikipedia en:Canterbury Cathedral. The way is the cathedral
+# footprint, 167 nodes.
+osm = "way/28021345"
+# Wikipedia en:Canterbury Cathedral: the crossing tower Bell Harry is 72 m and
+# flat-topped (a lantern, not a spire); the nave is 24 m. The west towers are
+# 130 ft ≈ 40 m (Withers, The Cathedral Church of Canterbury), flat-topped with
+# battlements. `crossing_spire = false` gives the real lantern.
+height_m = 24.0
+west_towers_m = 40.0
+west_spire = false
+crossing_m = 72.0
+crossing_spire = false
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "rochester-castle"
+name = "Rochester Castle"
+kind = "castle"
+source = "osm"
+# `historic=castle` + `castle_type=defensive` multipolygon relation, name
+# "Rochester Castle", start_date 1127, wikidata Q1125527, wikipedia
+# en:Rochester Castle.
+osm = "relation/3174519"
+# Wikipedia en:Rochester Castle: the keep is 34 m (113 ft) high; the curtain
+# walls and the surviving bailey walls read at ~11 m. The ruin is kept, so the
+# recipe's full ring reads as the standing enceinte.
+height_m = 11.0
+keep_m = 34.0
+style = "medieval"
+replace_generic = true
+
+[[landmark]]
+id = "windsor-castle"
+name = "Windsor Castle"
+kind = "castle"
+source = "osm"
+# `historic=castle`, name "Windsor Castle", wikidata Q42646, wikipedia
+# en:Windsor Castle (the royal residence, not the Kensington pub of the same
+# name). The way is the castle enceinte (240 nodes).
+osm = "way/23580556"
+# Wikipedia en:Windsor Castle: the Round Tower stands on its motte and is ~30 m
+# high; the curtain walls read at ~10 m. The castle recipe builds a square keep
+# at the ring centroid rather than the real round tower; the mound is part of
+# the terrain and is not modelled, so only the height and position are
+# approximate.
+height_m = 10.0
+keep_m = 30.0
+style = "medieval"
+replace_generic = true
+
+[[landmark]]
+id = "dover-castle"
+name = "Dover Castle"
+kind = "castle"
+source = "osm"
+# `historic=castle` + `castle_type=defensive`, name "Dover Castle", wikidata
+# Q950970, wikipedia en:Dover Castle. The way is the castle enceinte (45
+# nodes); the Great Tower is inside it.
+osm = "way/26658038"
+# English Heritage / Castellogy: Henry II's Great Tower is 25.3 m high; the
+# inner-bailey curtain wall is 10–12 m.
+height_m = 11.0
+keep_m = 25.0
+style = "medieval"
+replace_generic = true
