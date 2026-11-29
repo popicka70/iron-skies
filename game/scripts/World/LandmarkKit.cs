@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
@@ -84,6 +85,12 @@ public static class LandmarkKit
         public bool CrossingSpire { get; init; }
 
         /// <summary>
+        /// Compass bearing the dam reservoir lies in (0 = north, 90 = east), or
+        /// null to let the recipe choose the lower side (spec 0009 step 14).
+        /// </summary>
+        public float? UpstreamDegrees { get; init; }
+
+        /// <summary>
         /// Stable landmark key. The works recipe hashes it for its deterministic
         /// plot grid (no runtime randomness); other recipes ignore it.
         /// </summary>
@@ -119,6 +126,8 @@ public static class LandmarkKit
             "works" => Works(ring, height, style, parameters, palette, coarse, ground, parts),
             "bridge_bascule" => Bascule(ring, height, style, parameters, palette,
                 coarse, ground, parts, road),
+            "dam" => Dam(ring, height, style, parameters, palette, coarse, ground,
+                parts),
             _ => new NetMesh(),
         };
     }
@@ -1352,6 +1361,183 @@ public static class LandmarkKit
         }
 
         return b.Mesh;
+    }
+
+    // --------------------------------------------------------------------- dam
+
+    /// <summary>
+    /// Dam (spec 0009 step 14): gravity or arch wall along the crest footprint,
+    /// crest road and parapets, a spillway notch with a stepped chute and a valve
+    /// house. The plan (segment bases, common crest level, upstream side) comes
+    /// from <see cref="DamGeometry"/>, which the obstacle hulls share.
+    /// </summary>
+    public static NetMesh Dam(IReadOnlyList<Vector2> ring, float height, string style,
+        in Params parameters, Color palette, bool coarse, GroundHeight ground,
+        Dictionary<string, int> parts)
+    {
+        var b = new Builder(coarse ? 2048 : 16384, parts);
+        var ringEastNorth = new double[ring.Count * 2];
+        for (int i = 0; i < ring.Count; i++)
+        {
+            ringEastNorth[i * 2] = ring[i].X;
+            ringEastNorth[i * 2 + 1] = ring[i].Y;
+        }
+
+        DamGeometry.Plan plan = DamGeometry.Compute(ringEastNorth,
+            (east, north) => ground((float)east, (float)north), height,
+            style == "arch", parameters.UpstreamDegrees);
+        if (plan.Segments.Count == 0)
+        {
+            return b.Mesh;
+        }
+
+        // Wall prisms only for the far LOD; every detail below is near-only.
+        Color road = new(6f / 15f, palette.G, 0f, palette.A);
+        b.Begin("wall");
+        foreach (DamGeometry.Segment segment in plan.Segments)
+        {
+            var a = new Vector2((float)segment.StartEast, (float)segment.StartNorth);
+            var c = new Vector2((float)segment.EndEast, (float)segment.EndNorth);
+            var up = new Vector2((float)segment.UpstreamEast, (float)segment.UpstreamNorth);
+            float crestHalf = (float)segment.CrestHalfWidth;
+            float baseHalf = (float)segment.BaseHalfWidth;
+            float baseY = (float)segment.BaseY;
+            float topY = (float)segment.TopY;
+            float bodyTop = topY + 0.5f;
+            float along = a.DistanceTo(c);
+            Vector2 aUp = a + up * crestHalf;
+            Vector2 aTop = a - up * crestHalf;
+            Vector2 aBase = a - up * baseHalf;
+            Vector2 cUp = c + up * crestHalf;
+            Vector2 cTop = c - up * crestHalf;
+            Vector2 cBase = c - up * baseHalf;
+
+            // Upstream face is vertical; the downstream face carries the batter
+            // (or is vertical for the arch, whose thickness is in the section).
+            b.Wall(aUp, cUp, baseY, topY, 0.0f, bodyTop, palette);
+            b.Quad(P(aTop, topY), P(cTop, topY), P(cBase, baseY), P(aBase, baseY),
+                new Vector2(0.0f, topY), new Vector2(along, topY),
+                new Vector2(along, baseY), new Vector2(0.0f, baseY), bodyTop, palette);
+            b.Quad(P(aTop, topY), P(cTop, topY), P(cUp, topY), P(aUp, topY),
+                new Vector2(0.0f, topY), new Vector2(along, topY),
+                new Vector2(along, topY), new Vector2(0.0f, topY), bodyTop, palette);
+            b.Quad(P(aUp, baseY), P(aBase, baseY), P(aTop, topY), P(aUp, topY),
+                new Vector2(0.0f, baseY), new Vector2(baseHalf * 2.0f, baseY),
+                new Vector2(crestHalf * 2.0f, topY), new Vector2(0.0f, topY),
+                bodyTop, palette);
+            b.Quad(P(cUp, baseY), P(cBase, baseY), P(cTop, topY), P(cUp, topY),
+                new Vector2(0.0f, baseY), new Vector2(baseHalf * 2.0f, baseY),
+                new Vector2(crestHalf * 2.0f, topY), new Vector2(0.0f, topY),
+                bodyTop, palette);
+        }
+
+        if (!coarse)
+        {
+            b.Begin("crest");
+            foreach (DamGeometry.Segment segment in plan.Segments)
+            {
+                if (segment.Notched)
+                {
+                    continue;
+                }
+
+                var a = new Vector2((float)segment.StartEast, (float)segment.StartNorth);
+                var c = new Vector2((float)segment.EndEast, (float)segment.EndNorth);
+                var up = new Vector2((float)segment.UpstreamEast,
+                    (float)segment.UpstreamNorth);
+                var dir = new Vector2((float)segment.DirectionEast,
+                    (float)segment.DirectionNorth);
+                float crestHalf = (float)segment.CrestHalfWidth;
+                float topY = (float)segment.TopY;
+                float along = a.DistanceTo(c);
+                float roadHalf = Math.Max(crestHalf - 0.8f, 0.35f);
+                b.Quad(P(a + up * roadHalf, topY + 0.03f),
+                    P(c + up * roadHalf, topY + 0.03f),
+                    P(c - up * roadHalf, topY + 0.03f),
+                    P(a - up * roadHalf, topY + 0.03f),
+                    new Vector2(0.0f, topY), new Vector2(along, topY),
+                    new Vector2(along, topY), new Vector2(0.0f, topY), topY + 0.5f, road);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Vector2 centre = (a + c) * 0.5f + up * (side * (crestHalf - 0.25f));
+                    b.Body(BoxRing(centre, dir, up, along * 0.5f, 0.22f), topY,
+                        topY + 0.9f, topY + 1.4f, palette, cap: true);
+                }
+            }
+        }
+
+        if (!coarse)
+        {
+            SpillwayChute(b, plan, palette);
+            ValveHouse(b, plan, palette);
+        }
+
+        return b.Mesh;
+    }
+
+    /// <summary>Stepped chute down the downstream face under the spillway notch.</summary>
+    private static void SpillwayChute(Builder b, DamGeometry.Plan plan, Color palette)
+    {
+        if (plan.DeepestIndex < 0 || plan.NotchWidth <= 0.0)
+        {
+            return;
+        }
+
+        DamGeometry.Segment deepest = plan.Segments[plan.DeepestIndex];
+        float topY = (float)(plan.CrestY - DamGeometry.NotchDepth);
+        float baseY = (float)deepest.BaseY;
+        if (!(topY > baseY))
+        {
+            return;
+        }
+
+        var centre = new Vector2((float)plan.NotchCentreEast, (float)plan.NotchCentreNorth);
+        var dir = new Vector2((float)plan.NotchDirectionEast, (float)plan.NotchDirectionNorth);
+        var up = new Vector2((float)plan.NotchUpstreamEast, (float)plan.NotchUpstreamNorth);
+        float notchHalf = (float)(plan.NotchWidth * 0.5);
+        int steps = 14;
+        b.Begin("spillway");
+        for (int i = 0; i < steps; i++)
+        {
+            float y = topY - (topY - baseY) * i / (steps - 1.0f);
+            float offset = plan.Segments[0].Arch
+                ? (float)plan.NotchBaseHalfWidth
+                : (float)(plan.NotchCrestHalfWidth
+                    + DamGeometry.DownstreamBatter * (plan.CrestY - y));
+            Vector2 at = centre - up * (offset + 0.9f);
+            b.Body(BoxRing(at, dir, up, notchHalf, 0.9f), y - 0.35f, y,
+                y + 0.5f, palette, cap: true);
+        }
+    }
+
+    /// <summary>Small valve house on the crest at one end of the wall.</summary>
+    private static void ValveHouse(Builder b, DamGeometry.Plan plan, Color palette)
+    {
+        DamGeometry.Segment? chosen = null;
+        foreach (DamGeometry.Segment segment in plan.Segments)
+        {
+            if (!segment.Notched)
+            {
+                chosen = segment;
+                break;
+            }
+        }
+
+        if (chosen is not DamGeometry.Segment house)
+        {
+            return;
+        }
+
+        var a = new Vector2((float)house.StartEast, (float)house.StartNorth);
+        var c = new Vector2((float)house.EndEast, (float)house.EndNorth);
+        var dir = new Vector2((float)house.DirectionEast, (float)house.DirectionNorth);
+        var up = new Vector2((float)house.UpstreamEast, (float)house.UpstreamNorth);
+        float crestHalf = (float)house.CrestHalfWidth;
+        float topY = (float)house.TopY;
+        Vector2 centre = (a + c) * 0.5f - up * (crestHalf * 0.25f);
+        b.Begin("valve-house");
+        b.Body(BoxRing(centre, dir, up, 2.25f, 1.5f), topY, topY + 4.0f,
+            topY + 4.5f, palette, cap: true);
     }
 
     // ----------------------------------------------------------------- helpers

@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
 
-namespace IronSkies.Game.World;
+namespace IronSkies.FlightModel.World;
 
 /// <summary>
 /// Decoder for world-structures cell files, format v2 (spec 0009, ADR-0011).
@@ -154,7 +154,7 @@ public static class StructureCell
                 Length = BinaryPrimitives.ReadUInt16LittleEndian(r[22..]) / 10.0f,
                 Width = BinaryPrimitives.ReadUInt16LittleEndian(r[24..]) / 10.0f,
                 Eave = r[26] / 2.0f,
-                Roof = (Roof)Math.Min((int)r[27], RoofCount - 1),
+                Roof = (Roof)System.Math.Min((int)r[27], RoofCount - 1),
                 Pitch = r[28],
                 Archetype = r[29],
                 Variant = r[30],
@@ -173,7 +173,7 @@ public static class StructureCell
                 Archetype = h[8],
                 Variant = h[9],
                 Flags = h[10],
-                Roof = (Roof)Math.Min((int)h[11], RoofCount - 1),
+                Roof = (Roof)System.Math.Min((int)h[11], RoofCount - 1),
                 Eave = BinaryPrimitives.ReadSingleLittleEndian(h[12..]),
                 Elevation = BinaryPrimitives.ReadSingleLittleEndian(h[16..]),
             };
@@ -214,7 +214,7 @@ public static class StructureCell
             {
                 Kind = (LineKind)h[0],
                 Flags = h[1],
-                Bridge = (Bridge)Math.Min((int)h[2], (int)Bridge.Bascule),
+                Bridge = (Bridge)System.Math.Min((int)h[2], (int)Bridge.Bascule),
                 Width = BinaryPrimitives.ReadSingleLittleEndian(h[4..]),
             };
             int points = BinaryPrimitives.ReadUInt16LittleEndian(h[8..]);

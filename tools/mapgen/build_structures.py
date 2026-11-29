@@ -2765,11 +2765,15 @@ def landmarks_only(theatre: Theatre, *, out_dir: Path | None = None,
         raise SystemExit(f"{manifest_path}: no bundle manifest; run a full build "
                          "before --landmarks-only")
 
-    # Footprints and replace_generic feed generic-record suppression inside the
-    # cells, so a landmarks-only rewrite is valid only when they are unchanged.
-    def footprint_keys(entries):
-        return sorted((e["id"], json.dumps(e.get("ring")), e.get("replace_generic"))
-                      for e in entries)
+    # replace_generic footprints suppress generic records inside the cells and a
+    # bridge_bascule suppresses its way's generic bridge line, so a landmarks-only
+    # rewrite is valid while that set is unchanged. A new replace_generic = false
+    # landmark of another kind (a dam, say) touches only landmarks.json and is
+    # safe here; adding or removing suppression is not.
+    def suppression_keys(entries):
+        return sorted((e["id"], e.get("kind"), json.dumps(e.get("ring")))
+                      for e in entries
+                      if e.get("replace_generic") or e.get("kind") == "bridge_bascule")
 
     old_path = out_dir / "landmarks.json"
     old_bytes = old_path.read_bytes() if old_path.is_file() else None
@@ -2779,14 +2783,13 @@ def landmarks_only(theatre: Theatre, *, out_dir: Path | None = None,
     landmarks = (resolve_landmarks(theatre, landmark_specs, osm_paths(theatre))
                  if landmark_specs else [])
     entries, skipped = write_landmarks(theatre, landmarks, regions, out_dir)
-    if footprint_keys(entries) != footprint_keys(old_entries):
+    if suppression_keys(entries) != suppression_keys(old_entries):
         if old_bytes is not None:
             old_path.write_bytes(old_bytes)
         elif old_path.exists():
             old_path.unlink()
-        raise SystemExit("--landmarks-only: landmark ids, footprints or replace_generic "
-                         "changed, which affects generic suppression in the cells; "
-                         "run a full build")
+        raise SystemExit("--landmarks-only: replace_generic footprints changed, which "
+                         "affects generic suppression in the cells; run a full build")
 
     manifest = json.loads(manifest_path.read_text())
     counts = manifest.setdefault("counts", {})

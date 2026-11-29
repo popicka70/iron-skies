@@ -3,6 +3,7 @@ using IronSkies.FlightModel.Aero;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Propulsion;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.FlightModel.Aircraft;
 
@@ -27,6 +28,7 @@ public sealed class AircraftSimulator
     private const double MinSpeedForAero = 0.5;
 
     private readonly IGroundSurface _ground;
+    private readonly IObstacleField _obstacles;
     private readonly EngineModel _engine;
     private readonly WeaponSystem _weapons;
     private double _flapPosition;
@@ -64,19 +66,29 @@ public sealed class AircraftSimulator
     public DamageModel Damage { get; } = new();
 
     public bool Destroyed => Health <= 0.0;
+
+    /// <summary>
+    /// True after an airframe point hit a world structure (spec 0009 step 15).
+    /// The crash uses the same terminal state as a destroyed aircraft: health zero,
+    /// velocity and rotation stopped, so the game's down/respawn paths fire.
+    /// </summary>
+    public bool Crashed { get; private set; }
+
     public void AddTarget(DamageTarget target) => _weapons.AddTarget(target);
 
     public AircraftSimulator(
         AircraftDefinition definition,
         AircraftState? initialState = null,
         IGroundSurface? ground = null,
-        ulong randomSeed = 0x1F2E3D4C5B6A7988UL)
+        ulong randomSeed = 0x1F2E3D4C5B6A7988UL,
+        IObstacleField? obstacles = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         definition.Validate();
         Definition = definition;
         State = initialState ?? AircraftState.CreateAirborne(definition);
         _ground = ground ?? FlatGround.Instance;
+        _obstacles = obstacles ?? NoObstacles.Instance;
         _engine = new EngineModel(definition);
         _weapons = new WeaponSystem(definition, randomSeed);
         Health = definition.StructuralHealth;
@@ -123,6 +135,7 @@ public sealed class AircraftSimulator
             -1.0, 1.0);
 
         Quat q = State.Orientation;
+        Vec3 previousPosition = State.Position;
         Vec3 vBody = q.InverseRotate(State.VelocityEnu);
         double speed = vBody.Length;
         AtmosphereSample atm = Isa.Sample(State.AltitudeMeters);
@@ -195,6 +208,7 @@ public sealed class AircraftSimulator
             (momentBody.Z - gyroscopic.Z) / d.IzzKgM2 * dt);
         State.AngularVelocityBody = omega;
         State.Orientation = Quat.Integrate(q, omega, dt);
+        CheckObstacles(previousPosition, q, State.Orientation);
 
         BurnFuel(dt);
         PreventTunnel();
@@ -204,6 +218,57 @@ public sealed class AircraftSimulator
         double loadFactor = State.MassKg > 0.0 ? lift / (State.MassKg * Isa.Gravity) : 0.0;
         Telemetry = new FlightTelemetry(
             alpha, beta, mach, loadFactor, thrust, qbar, speed, atm.DensityKgM3, onGround);
+    }
+
+    /// <summary>
+    /// Sweeps the airframe's extremities (nose, tail, wingtips and gear contact
+    /// points) from the previous to the current pose. The swept test cannot tunnel
+    /// through a thin spire at 150 m/s; a hit stops the aircraft at the impact.
+    /// </summary>
+    private void CheckObstacles(Vec3 previousPosition, Quat previousOrientation,
+        Quat orientation)
+    {
+        if (Crashed)
+        {
+            return;
+        }
+
+        int points = 4 + Definition.GearLegs.Length;
+        Span<Vec3> airframe = stackalloc Vec3[points];
+        double length = Definition.FuselageLengthM > 0.0
+            ? Definition.FuselageLengthM
+            : Definition.MeanChordM * 4.5;
+        airframe[0] = new Vec3(length * 0.38, 0.0, -0.1);     // nose
+        airframe[1] = new Vec3(-length * 0.62, 0.0, 0.1);     // tail
+        airframe[2] = new Vec3(0.0, Definition.WingSpanM * 0.5, 0.0);
+        airframe[3] = new Vec3(0.0, -Definition.WingSpanM * 0.5, 0.0);
+        for (int i = 0; i < Definition.GearLegs.Length; i++)
+        {
+            airframe[4 + i] = Definition.GearLegs[i].ContactBody;
+        }
+
+        for (int i = 0; i < airframe.Length; i++)
+        {
+            Vec3 local = airframe[i];
+            Vec3 from = previousPosition + previousOrientation.Rotate(local);
+            Vec3 to = State.Position + orientation.Rotate(local);
+            if (!_obstacles.SegmentHits(from, to, out double t))
+            {
+                continue;
+            }
+
+            MarkCrashed(from + (to - from) * t);
+            return;
+        }
+    }
+
+    private void MarkCrashed(Vec3 position)
+    {
+        Crashed = true;
+        Health = 0.0;
+        State.Position = position;
+        State.VelocityEnu = Vec3.Zero;
+        State.AngularVelocityBody = Vec3.Zero;
     }
 
     private void BurnFuel(double dt)

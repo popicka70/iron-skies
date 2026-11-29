@@ -149,6 +149,10 @@ Distances are 3D camera distances, so altitude naturally pushes everything outwa
   landmarks.json         theatre-wide placements (asset, transform, id)
 ```
 
+The v2 decoder lives engine-free in
+`src/IronSkies.FlightModel/World/StructureCell.cs` and is shared by the game streamer
+and the obstacle field; `tools/mapgen/structures_common.py` is the reference codec.
+
 Cell header (32 bytes): magic `ISST`, version 2, flags, cell x/y, record, mesh and
 line counts. Line: kind `u8`, flags `u8` (bridge, disused, movable), bridge type `u8`,
 width `f32`, point count `u16`, then cell-relative east/north `f32` pairs.
@@ -213,7 +217,7 @@ when an object is not found in the pinned PBF.
 | `lighthouse` | tapered round tower (16 sides near, 8 coarse), white with one dark band, gallery ring at 90 % of the focal height and a dark lantern with a dome cap; `height_m` is the focal height |
 | `works` | seeded grid of separate plots on the OBB (≤220 × 60 m, 25–40 m yards, 35–50 % building coverage): 14–20 m rolling-mill sheds (sawtooth/pitched), 8–10 m pitched stores, a 20 m flat-roof brick power house and a 120 × 15 m coke battery with a row of short stacks. `style = "steelworks"` keeps a two-by-two empty yard with 2–3 35–40 m blast furnaces (top platform and slanted charging bridge), 1–2 30 m gas holders and exactly two 50–60 m brick chimneys. Walls 120 m or longer use pilaster bands instead of a window grid; the coarse LOD is the same layout with plain boxes and 8-sided vertical elements |
 | `bridge_bascule` | deck at the abutment heights (road surface drawn with the network shader), parapet railings, lowered leaf girders, a raised 6–8 m counterweight frame at the west bank with an operator cabin, and masonry piers; suppresses the generic bridge line of the referenced linear way |
-| `dam` | gravity wall across the valley along the footprint/way, crest road, spillway notch (spec 0009 step 14) |
+| `dam` | wall across the valley along the crest footprint/way in ≤8 m segments; each base is the lowest ground under the segment minus 1.5 m and the crest is level, `height_m` above the lowest ground along the whole axis (segments whose ground has reached the crest are skipped, so the wall ends in the hillside). `style = "gravity"` (default): trapezoid, crest width from the footprint's short OBB side (the buffered `width_m` for a straight crest way; min 4 m), upstream face vertical, downstream batter 0.75 : 1. `style = "arch"`: constant-thickness wall bowed upstream on a circular arc through the two abutment ends (rise 15 % of the chord, thickness = crest + 0.12 × local height). Upstream is the side named by optional `upstream_deg` (compass bearing the reservoir lies in) or, when absent, the side whose ground 60 m away is lower. Near LOD adds a crest road and parapets, a spillway notch (12 % of the crest length, 1.5 m deep) with a stepped chute and a valve house; far LOD is the wall prisms only. `LandmarkObstacles` emits one conservative box per wall segment to the crest (`spec 0009 step 14`) |
 
 **Tower and crossing overrides** (spec 0009 step 13e) — the `abbey`, `cathedral` and
 `church` recipes accept three optional, per-landmark fields, all metres above the
@@ -260,9 +264,46 @@ that silently loses a part is visible in the console.
 
 ## Gameplay hooks
 
-- **Collision:** an engine-free obstacle query (cell → oriented boxes, landmark hulls)
-  for crash detection on the authoritative server; deterministic doubles from the file,
-  no Godot physics.
+- **Collision:** `src/IronSkies.FlightModel/World/` holds the shared v2 decoder
+  (`StructureCell`), `StructureObstacles` (cell → oriented boxes and landmark hulls)
+  and `StructureObstacleField` (bundle discovery, lazy cell LRU). The query is
+  deterministic doubles from the file, with no Godot physics; `AircraftSimulator`
+  sweeps nose/tail/wingtips/gear points each tick and treats a hit as destroyed.
+  `Main` and the server build the field from the installed bundles. See "Obstacle
+  query" below.
 - **Destruction (later):** stable record IDs feed the delta journal of ADR-0003; a
   destroyed instance swaps to a ruin archetype.
 - **Missions:** landmarks and bridges are addressable targets by ID.
+
+### Obstacle query (spec 0009 step 15)
+
+- **Model.** One oriented box per record part: centre, yaw, half length/width, base
+  (lowest sampled ground − 0.4 m) and top (`highest ground + eave + RoofHeight`, so
+  the ridge/apex, not the eave). Extruded footprints use the minimum-area rectangle
+  of their 2D hull × flat height. Bridge lines follow `StructureNetwork`'s 8 m
+  densification, abutment lift and hump, one box per deck segment with at least
+  1.5 m thickness, plus the piers the renderer actually draws. Landmarks mirror
+  `LandmarkKit`'s recipes: curtain-wall pieces, keep and round towers, château logis
+  and pavilions, church nave/transept/apse to the ridge, west and crossing towers as
+  a shaft box plus a tapered stack of spire boxes to the exact apex, lighthouse,
+  works plot grid/furnaces/gas holders/chimneys, and the bascule deck/frame/cabin/
+  piers. Boxes may over-cover slightly; a visible spire is never under-covered.
+- **Query.** `IObstacleField.Intersects(Vec3)` and `SegmentHits(Vec3, Vec3, out t)`
+  (slab test in the box frame, so a 150 m/s aircraft cannot tunnel a 1 m spire in
+  one tick). `ObstacleIndex` is a uniform grid per 2 km cell; the field's landmark
+  index uses a coarser grid. After load the queries allocate nothing.
+  `NoObstacles` is the default (tests, training, theatres without bundles).
+- **Loading.** `StructureObstacleField.Discover` reads every
+  `<terrain>/<id>/structures/manifest.json`, validates v2, orders regions by their
+  registry lists and gives a cell to the first region that claims it (renderer P7
+  ownership). Cells decode lazily into a 48-cell LRU; `landmarks.json` hulls load
+  once per region. `--no-structures` disables the field. The game and server log one
+  line with the regions and the lazily indexed cell count.
+- **Crash.** A hit sets `AircraftSimulator.Crashed`, health 0 and zero velocity and
+  rotation at the impact point — the same destroyed state the down/respawn paths
+  already consume (the simulation had no separate terrain-impact crash path).
+  The airfield clear zone is excluded from the field so runway contact is unchanged.
+- **Limits (P11 scales).** L2 block prisms and truss members above a deck are not
+  obstacles. A lazy cell load happens inside the first query that needs it (the game
+  and server prewarm a 3 km ring each frame to keep ticks I/O-free). Discovery uses
+  the filesystem, so bundles inside an exported PCK need a pack-aware path later.

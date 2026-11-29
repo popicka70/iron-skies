@@ -27,6 +27,8 @@ public static class DeterministicMath
 
     public static double Min(double a, double b) => a < b ? a : b;
 
+    public static double Max(double a, double b) => a > b ? a : b;
+
     public static double Sign(double value) => value > 0.0 ? 1.0 : value < 0.0 ? -1.0 : 0.0;
 
     public static double Sin(double radians)
