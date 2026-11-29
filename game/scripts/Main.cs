@@ -10,6 +10,7 @@ using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Replay;
+using IronSkies.FlightModel.World;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -38,6 +39,8 @@ public partial class Main : Node3D
     private AircraftDefinition _aiDefinition = null!;
     private ITerrainSource _heightmap = null!;
     private IGroundSurface _ground = null!;
+    private IObstacleField _obstacles = NoObstacles.Instance;
+    private bool _structureCrashLogged;
     private TerrainWorld _terrain = null!;
     private OsmDetail _osm = null!;
     private StructureStreamer _structures = null!;
@@ -528,6 +531,11 @@ public partial class Main : Node3D
                 Mixture: 0.9);
         }
 
+        if (_obstacles is StructureObstacleField obstacleField)
+        {
+            obstacleField.Prewarm(_sim.State.Position.X, _sim.State.Position.Y, 1000.0);
+        }
+
         _accumulator += delta;
         int steps = 0;
         while (_accumulator >= PhysicsDt && steps < 8)
@@ -686,6 +694,17 @@ public partial class Main : Node3D
                 || wingman.Sim.State.Position.Z > _heightmap.HeightAt(
                     wingman.Sim.State.Position.X, wingman.Sim.State.Position.Y) + 2.0;
         }
+        if (_sim.Crashed && !_structureCrashLogged)
+        {
+            _structureCrashLogged = true;
+            double ground = _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y);
+            GD.Print($"[crash] structure impact east={_sim.State.Position.X:F1} "
+                     + $"north={_sim.State.Position.Y:F1} "
+                     + $"altitude={_sim.State.Position.Z:F1} "
+                     + $"agl={_sim.State.Position.Z - ground:F1} "
+                     + $"speed={_sim.Telemetry.SpeedMs:F1}");
+        }
+
         _audio.UpdateFrom(_sim, _throttle);
         _hud.Visible = _hudVisible;
         _crosshair.Visible = _hudVisible;
@@ -1685,10 +1704,12 @@ public partial class Main : Node3D
 
     private void ResetFlight()
     {
+        _structureCrashLogged = false;
         if (_replaying && _replayData is not null)
         {
             _sim = new AircraftSimulator(
-                _definition, _replayData.InitialState.Clone(), _ground);
+                _definition, _replayData.InitialState.Clone(), _ground,
+                obstacles: _obstacles);
             _sim.Health = _replayData.InitialHealth;
             _cockpitPanel.Bind(_sim);
             _mission = null;
@@ -1764,7 +1785,7 @@ public partial class Main : Node3D
                 eastMeters: east, northMeters: north)
             : AircraftState.CreateOnGround(
                 _definition, ground, eastMeters: east, northMeters: north);
-        _sim = new AircraftSimulator(_definition, state, _ground);
+        _sim = new AircraftSimulator(_definition, state, _ground, obstacles: _obstacles);
         if (airborne)
         {
             _sim.SetGearAndFlaps(0.0, 0.0);
@@ -1868,7 +1889,7 @@ public partial class Main : Node3D
                 System.Math.PI, east, north);
             var sim = new AircraftSimulator(
                 _bomberDefinition, state, _ground,
-                0xB0B0C0DE12345678UL + (ulong)i * 0x9E3779B9UL);
+                0xB0B0C0DE12345678UL + (ulong)i * 0x9E3779B9UL, _obstacles);
             var target = new DamageTarget
             {
                 Position = state.Position,
@@ -1949,7 +1970,7 @@ public partial class Main : Node3D
 
             var sim = new AircraftSimulator(
                 _definition, state, _ground,
-                0x7E11C0DE12345678UL + (ulong)i * 0x9E3779B9UL);
+                0x7E11C0DE12345678UL + (ulong)i * 0x9E3779B9UL, _obstacles);
             foreach (Enemy enemy in _enemies)
             {
                 sim.AddTarget(enemy.Target);
@@ -2078,7 +2099,7 @@ public partial class Main : Node3D
                 _aiDefinition, altitude, 130.0, System.Math.PI, east, north);
             var sim = new AircraftSimulator(
                 _aiDefinition, state, _ground,
-                0x51A7C0DE12345678UL + (ulong)i * 0x9E3779B9UL);
+                0x51A7C0DE12345678UL + (ulong)i * 0x9E3779B9UL, _obstacles);
             var target = new DamageTarget
             {
                 Position = state.Position,
@@ -2234,10 +2255,13 @@ public partial class Main : Node3D
         // bundle (spec 0010 P7); when present they replace OsmDetail's flat-roofed
         // building extrusions.
         _structures = new StructureStreamer { Name = "Structures" };
-        if (!HasUserFlag("--no-structures"))
+        bool structuresEnabled = !HasUserFlag("--no-structures");
+        if (structuresEnabled)
         {
             _structures.Build(_heightmap);
         }
+
+        _obstacles = StructureObstacleBootstrap.Build(_heightmap, structuresEnabled);
 
         _worldRoot.AddChild(_structures);
         _osm = new OsmDetail

@@ -5,6 +5,7 @@ using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.World;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game.Net;
@@ -56,6 +57,7 @@ public sealed partial class NetworkServer : Node
     private readonly Dictionary<long, double> _disconnectAt = new();
     private byte[]? _passwordHash;
     private IGroundSurface _map = null!;
+    private IObstacleField _obstacles = NoObstacles.Instance;
     private AircraftDefinition[] _definitions = null!;
     private SceneMultiplayer _multiplayer = null!;
     private double _accumulator;
@@ -74,9 +76,10 @@ public sealed partial class NetworkServer : Node
     public void Start(
         int port, IGroundSurface map, AircraftDefinition[] definitions, bool hosted = false,
         string name = "Iron Skies Server", int discoveryPort = DiscoveryProtocol.DefaultPort,
-        string? password = null)
+        string? password = null, IObstacleField? obstacles = null)
     {
         _map = map;
+        _obstacles = obstacles ?? NoObstacles.Instance;
         _definitions = definitions.Length > 0 ? definitions : throw new ArgumentException(
             "At least one aircraft definition is required.", nameof(definitions));
         _hosted = hosted;
@@ -259,7 +262,8 @@ public sealed partial class NetworkServer : Node
         AircraftDefinition definition = _definitions[aircraftType];
         AircraftState spawn = SpawnState(playerId, definition);
         var sim = new AircraftSimulator(
-            definition, spawn, _map, (ulong)(0x9E3779B9u ^ (uint)playerId * 7919u));
+            definition, spawn, _map, (ulong)(0x9E3779B9u ^ (uint)playerId * 7919u),
+            _obstacles);
         var player = new ServerPlayer
         {
             Id = playerId,
@@ -439,6 +443,15 @@ public sealed partial class NetworkServer : Node
             victim.Sim.Damage.SetComponents(engine, control, fuel);
         }
 
+        if (_obstacles is StructureObstacleField obstacleField)
+        {
+            foreach (ServerPlayer player in _players.Values)
+            {
+                obstacleField.Prewarm(player.Sim.State.Position.X,
+                    player.Sim.State.Position.Y, 1000.0);
+            }
+        }
+
         for (int step = 0; step < SimStepsPerTick; step++)
         {
             long index = _simStep;
@@ -519,7 +532,8 @@ public sealed partial class NetworkServer : Node
     {
         AircraftState spawn = SpawnState(player.Id, player.Definition);
         var newSim = new AircraftSimulator(
-            player.Definition, spawn, _map, (ulong)(0xA5A5A5A5u ^ (uint)player.Id * 7919u));
+            player.Definition, spawn, _map, (ulong)(0xA5A5A5A5u ^ (uint)player.Id * 7919u),
+            _obstacles);
         // Keep this player's damage against other aircraft; only the respawned
         // aircraft's own hitbox is reset below.
         foreach (DamageTarget target in player.Targets.Values)

@@ -1,0 +1,561 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.World;
+
+/// <summary>
+/// Engine-free obstacle field over the installed world-structure bundles
+/// (spec 0009 step 15). Discovery and ownership order follow the renderer
+/// (spec 0010 P7): every <c>&lt;terrain&gt;/&lt;id&gt;/structures/manifest.json</c> with a
+/// valid v2 manifest is ordered by the registry lists, and the first region that
+/// claims a cell owns it. Cells are decoded lazily around query points into a small
+/// LRU; landmark hulls are loaded once per region.
+/// </summary>
+public sealed class StructureObstacleField : IObstacleField
+{
+    private const int MaxCells = 48;
+
+    private readonly Dictionary<long, CellEntry> _catalog;
+    private readonly Dictionary<string, Region> _regions;
+    private readonly Dictionary<long, ObstacleIndex> _loaded = new();
+    private readonly LinkedList<long> _lru = new();
+    private readonly Dictionary<long, LinkedListNode<long>> _lruNodes = new();
+    private readonly IGroundSurface _ground;
+    private readonly Func<double, double, bool>? _excluded;
+    private readonly ObstacleIndex _landmarks;
+    private readonly List<string> _regionOrder;
+    private readonly int _landmarkCount;
+
+    private sealed class Region
+    {
+        public required string Id { get; init; }
+        public required string Directory { get; init; }
+        public required Manifest Manifest { get; init; }
+    }
+
+    private readonly record struct CellEntry(int X, int Y, string File);
+
+    private sealed class Manifest
+    {
+        [JsonPropertyName("version")]
+        public int Version { get; set; }
+
+        [JsonPropertyName("cellSizeMeters")]
+        public double CellSizeMeters { get; set; }
+
+        [JsonPropertyName("registry")]
+        public List<string> Registry { get; set; } = new();
+
+        [JsonPropertyName("cells")]
+        public List<ManifestCell> Cells { get; set; } = new();
+    }
+
+    private sealed class ManifestCell
+    {
+        [JsonPropertyName("x")]
+        public int X { get; set; }
+
+        [JsonPropertyName("y")]
+        public int Y { get; set; }
+
+        [JsonPropertyName("file")]
+        public string File { get; set; } = "";
+    }
+
+    private sealed class LandmarkFile
+    {
+        [JsonPropertyName("version")]
+        public int Version { get; set; }
+
+        [JsonPropertyName("landmarks")]
+        public List<LandmarkEntry> Landmarks { get; set; } = new();
+    }
+
+    private sealed class LandmarkEntry
+    {
+        [JsonPropertyName("key")]
+        public ulong Key { get; set; }
+
+        [JsonPropertyName("id")]
+        public string Id { get; set; } = "";
+
+        [JsonPropertyName("kind")]
+        public string Kind { get; set; } = "";
+
+        [JsonPropertyName("style")]
+        public string Style { get; set; } = "";
+
+        [JsonPropertyName("height_m")]
+        public double HeightMeters { get; set; }
+
+        [JsonPropertyName("west_towers_m")]
+        public double? WestTowersMeters { get; set; }
+
+        [JsonPropertyName("crossing_m")]
+        public double? CrossingMeters { get; set; }
+
+        [JsonPropertyName("crossing_spire")]
+        public bool? CrossingSpire { get; set; }
+
+        [JsonPropertyName("ring")]
+        public List<double[]> Ring { get; set; } = new();
+
+        [JsonPropertyName("centre")]
+        public List<double> Centre { get; set; } = new();
+    }
+
+    private StructureObstacleField(Dictionary<string, Region> regions, List<string> order,
+        Dictionary<long, CellEntry> catalog, IGroundSurface ground,
+        Func<double, double, bool>? excluded)
+    {
+        _regions = regions;
+        _regionOrder = order;
+        _catalog = catalog;
+        _ground = ground;
+        _excluded = excluded;
+        CellSize = 2000.0;
+        if (order.Count > 0)
+        {
+            CellSize = regions[order[0]].Manifest.CellSizeMeters;
+        }
+
+        var landmarkBoxes = new List<ObstacleBox>();
+        var seen = new HashSet<ulong>();
+        foreach (string id in order)
+        {
+            foreach (LandmarkDefinition landmark in LoadLandmarks(regions[id]))
+            {
+                if (!seen.Add(landmark.Key))
+                {
+                    continue;
+                }
+
+                landmarkBoxes.AddRange(LandmarkObstacles.Build(landmark, ground));
+                _landmarkCount++;
+            }
+        }
+
+        _landmarks = new ObstacleIndex(landmarkBoxes, 256.0);
+    }
+
+    public double CellSize { get; }
+
+    public int RegionCount => _regionOrder.Count;
+
+    public IReadOnlyList<string> Regions => _regionOrder;
+
+    public int CatalogCells => _catalog.Count;
+
+    public int LoadedCells => _loaded.Count;
+
+    public int LandmarkCount => _landmarkCount;
+
+    /// <summary>
+    /// Discovers the structure bundles under <paramref name="terrainRoot"/> (the
+    /// directory holding one folder per theatre). Returns null when none is
+    /// installed, so callers fall back to <see cref="NoObstacles"/>.
+    /// </summary>
+    public static StructureObstacleField? Discover(string terrainRoot, IGroundSurface ground,
+        Func<double, double, bool>? excluded = null)
+    {
+        if (!Directory.Exists(terrainRoot))
+        {
+            return null;
+        }
+
+        var discovered = new List<Region>();
+        string[] directories;
+        try
+        {
+            directories = Directory.GetDirectories(terrainRoot);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        Array.Sort(directories, StringComparer.Ordinal);
+        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        foreach (string directory in directories)
+        {
+            string bundle = Path.Combine(directory, "structures");
+            string manifestPath = Path.Combine(bundle, "manifest.json");
+            if (!File.Exists(manifestPath))
+            {
+                continue;
+            }
+
+            Manifest? manifest;
+            try
+            {
+                manifest = JsonSerializer.Deserialize<Manifest>(
+                    File.ReadAllText(manifestPath), options);
+            }
+            catch (JsonException)
+            {
+                continue;
+            }
+            catch (IOException)
+            {
+                continue;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            if (manifest is null || manifest.Version != StructureCell.FormatVersion
+                || manifest.CellSizeMeters <= 0.0)
+            {
+                continue;
+            }
+
+            string id = Path.GetFileName(directory);
+            discovered.Add(new Region { Id = id, Directory = bundle, Manifest = manifest });
+        }
+
+        if (discovered.Count == 0)
+        {
+            return null;
+        }
+
+        List<Region> ordered = OrderRegions(discovered);
+        var byId = new Dictionary<string, Region>(StringComparer.Ordinal);
+        foreach (Region region in ordered)
+        {
+            byId[region.Id] = region;
+        }
+
+        var catalog = new Dictionary<long, CellEntry>();
+        foreach (Region region in ordered)
+        {
+            foreach (ManifestCell cell in region.Manifest.Cells)
+            {
+                long key = Key(cell.X, cell.Y);
+                if (catalog.ContainsKey(key))
+                {
+                    continue;   // an earlier registry region owns the cell
+                }
+
+                catalog[key] = new CellEntry(cell.X, cell.Y,
+                    Path.Combine(region.Directory, cell.File));
+            }
+        }
+
+        var order = new List<string>(ordered.Count);
+        foreach (Region region in ordered)
+        {
+            order.Add(region.Id);
+        }
+
+        return new StructureObstacleField(byId, order, catalog, ground, excluded);
+    }
+
+    /// <summary>Loads the cells within <paramref name="radius"/> metres so the tick does no I/O.</summary>
+    public void Prewarm(double east, double north, double radius)
+    {
+        int minX = CellX(east - radius), maxX = CellX(east + radius);
+        int minY = CellY(north - radius), maxY = CellY(north + radius);
+        for (int y = minY; y <= maxY; y++)
+        {
+            for (int x = minX; x <= maxX; x++)
+            {
+                long key = Key(x, y);
+                if (_catalog.ContainsKey(key))
+                {
+                    _ = Cell(key);
+                }
+            }
+        }
+    }
+
+    public bool Intersects(Vec3 point)
+    {
+        if (_landmarks.Intersects(point))
+        {
+            return true;
+        }
+
+        int x = CellX(point.X), y = CellY(point.Y);
+        long key = Key(x, y);
+        if (!_catalog.ContainsKey(key))
+        {
+            return false;
+        }
+
+        return Cell(key).Intersects(point);
+    }
+
+    public bool SegmentHits(Vec3 from, Vec3 to, out double t)
+    {
+        bool hit = _landmarks.SegmentHits(from, to, out double best);
+
+        int minX = CellX(DeterministicMath.Min(from.X, to.X));
+        int maxX = CellX(DeterministicMath.Max(from.X, to.X));
+        int minY = CellY(DeterministicMath.Min(from.Y, to.Y));
+        int maxY = CellY(DeterministicMath.Max(from.Y, to.Y));
+        for (int y = minY; y <= maxY; y++)
+        {
+            for (int x = minX; x <= maxX; x++)
+            {
+                long key = Key(x, y);
+                if (!_catalog.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                if (Cell(key).SegmentHits(from, to, out double candidate)
+                    && (!hit || candidate < best))
+                {
+                    best = candidate;
+                    hit = true;
+                }
+            }
+        }
+
+        t = hit ? best : 0.0;
+        return hit;
+    }
+
+    /// <summary>One line for the game/server log.</summary>
+    public string Describe() =>
+        $"Obstacles: {RegionCount} region(s) [{string.Join(", ", _regionOrder)}], "
+        + $"{CatalogCells} cells indexed lazily, {_landmarkCount} landmark(s)";
+
+    private ObstacleIndex Cell(long key)
+    {
+        if (_loaded.TryGetValue(key, out ObstacleIndex? index))
+        {
+            if (_lruNodes.TryGetValue(key, out LinkedListNode<long>? node))
+            {
+                _lru.Remove(node);
+                _lru.AddLast(node);
+            }
+
+            return index;
+        }
+
+        if (!_catalog.TryGetValue(key, out CellEntry entry))
+        {
+            return new ObstacleIndex(Array.Empty<ObstacleBox>());
+        }
+
+        StructureCell.Data data;
+        try
+        {
+            data = StructureCell.Decode(File.ReadAllBytes(entry.File));
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException
+            or UnauthorizedAccessException)
+        {
+            var empty = new ObstacleIndex(Array.Empty<ObstacleBox>());
+            Remember(key, empty);
+            return empty;
+        }
+
+        double originEast = entry.X * CellSize;
+        double originNorth = entry.Y * CellSize;
+        ObstacleBox[] boxes = StructureObstacles.FromCell(data, originEast, originNorth,
+            _ground, _excluded);
+        var built = new ObstacleIndex(boxes, 32.0);
+        Remember(key, built);
+        return built;
+    }
+
+    private void Remember(long key, ObstacleIndex index)
+    {
+        _loaded[key] = index;
+        LinkedListNode<long> node = _lru.AddLast(key);
+        _lruNodes[key] = node;
+        while (_lru.Count > MaxCells)
+        {
+            LinkedListNode<long>? first = _lru.First;
+            if (first is null)
+            {
+                break;
+            }
+
+            _lru.RemoveFirst();
+            _lruNodes.Remove(first.Value);
+            _loaded.Remove(first.Value);
+        }
+    }
+
+    private int CellX(double east) => (int)System.Math.Floor(east / CellSize);
+
+    private int CellY(double north) => (int)System.Math.Floor(north / CellSize);
+
+    private static long Key(int x, int y) => ((long)x << 32) ^ (uint)y;
+
+    private static List<LandmarkDefinition> LoadLandmarks(Region region)
+    {
+        string path = Path.Combine(region.Directory, "landmarks.json");
+        var list = new List<LandmarkDefinition>();
+        if (!File.Exists(path))
+        {
+            return list;
+        }
+
+        LandmarkFile? file;
+        try
+        {
+            file = JsonSerializer.Deserialize<LandmarkFile>(File.ReadAllText(path),
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        }
+        catch (JsonException)
+        {
+            return list;
+        }
+        catch (IOException)
+        {
+            return list;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return list;
+        }
+
+        if (file is null)
+        {
+            return list;
+        }
+
+        foreach (LandmarkEntry entry in file.Landmarks)
+        {
+            if (entry.Ring.Count < 3 || entry.Centre.Count < 2)
+            {
+                continue;
+            }
+
+            var ring = new double[entry.Ring.Count * 2];
+            bool valid = true;
+            for (int i = 0; i < entry.Ring.Count; i++)
+            {
+                if (entry.Ring[i].Length < 2)
+                {
+                    valid = false;
+                    break;
+                }
+
+                ring[i * 2] = entry.Ring[i][0];
+                ring[i * 2 + 1] = entry.Ring[i][1];
+            }
+
+            if (!valid)
+            {
+                continue;
+            }
+
+            list.Add(new LandmarkDefinition
+            {
+                Key = entry.Key,
+                Id = entry.Id,
+                Kind = entry.Kind,
+                Style = entry.Style,
+                HeightMeters = entry.HeightMeters,
+                WestTowersMeters = entry.WestTowersMeters,
+                CrossingMeters = entry.CrossingMeters,
+                CrossingSpire = entry.CrossingSpire ?? true,
+                CentreEast = entry.Centre[0],
+                CentreNorth = entry.Centre[1],
+                Ring = ring,
+            });
+        }
+
+        return list;
+    }
+
+    /// <summary>Registry ordering: every registry entry precedes the regions after it.</summary>
+    private static List<Region> OrderRegions(List<Region> regions)
+    {
+        var byId = new Dictionary<string, Region>(StringComparer.Ordinal);
+        foreach (Region region in regions)
+        {
+            byId[region.Id] = region;
+        }
+
+        var predecessors = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (Region region in regions)
+        {
+            predecessors[region.Id] = new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        foreach (Region region in regions)
+        {
+            List<string> registry = region.Manifest.Registry;
+            for (int i = 0; i < registry.Count; i++)
+            {
+                if (!byId.ContainsKey(registry[i]))
+                {
+                    continue;
+                }
+
+                for (int j = i + 1; j < registry.Count; j++)
+                {
+                    if (byId.ContainsKey(registry[j]))
+                    {
+                        predecessors[registry[j]].Add(registry[i]);
+                    }
+                }
+            }
+        }
+
+        var ready = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (Region region in regions)
+        {
+            if (predecessors[region.Id].Count == 0)
+            {
+                ready.Add(region.Id);
+            }
+        }
+
+        var ordered = new List<Region>(regions.Count);
+        var done = new HashSet<string>(StringComparer.Ordinal);
+        while (done.Count < regions.Count)
+        {
+            if (ready.Count == 0)
+            {
+                var remaining = new SortedSet<string>(StringComparer.Ordinal);
+                foreach (Region region in regions)
+                {
+                    if (!done.Contains(region.Id))
+                    {
+                        remaining.Add(region.Id);
+                    }
+                }
+
+                foreach (string id in remaining)
+                {
+                    done.Add(id);
+                    ordered.Add(byId[id]);
+                }
+
+                break;
+            }
+
+            string next = ready.Min!;
+            ready.Remove(next);
+            done.Add(next);
+            ordered.Add(byId[next]);
+            foreach (Region region in regions)
+            {
+                if (!done.Contains(region.Id) && predecessors[region.Id].Remove(next)
+                    && predecessors[region.Id].Count == 0)
+                {
+                    ready.Add(region.Id);
+                }
+            }
+        }
+
+        return ordered;
+    }
+}
