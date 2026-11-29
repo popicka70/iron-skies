@@ -41,8 +41,9 @@ namespace IronSkies.Game.World;
 /// <c>height</c>, buttresses, transept at 2/3 length when the OBB width allows,
 /// west-front twin towers on the façade corners (square shaft, octagonal spire —
 /// taller for gothic) and a half-octagon apse at the east end.</item>
-/// <item><c>tower</c>: four splayed legs, three platforms, a square shaft and an
-/// antenna mast; a minimal lattice silhouette (spec 0010 R03).</item>
+/// <item><c>tower</c>: four tapered legs on an exponential plan curve, three
+/// platforms, a tapering shaft, lantern and antenna mast; a minimal lattice
+/// silhouette with a decorative arch per face (spec 0010 R03).</item>
 /// </list>
 ///
 /// The <c>coarse</c> flag is the same recipe at far-LOD settings: no crenellation,
@@ -69,6 +70,10 @@ public static class LandmarkKit
     /// <summary>Optional per-kind parameters carried by <c>landmarks.json</c>.</summary>
     public readonly struct Params
     {
+        public Params()
+        {
+        }
+
         public int Chimneys { get; init; }
 
         /// <summary>
@@ -85,6 +90,24 @@ public static class LandmarkKit
 
         /// <summary>Octagonal crossing spire; false is a flat-topped lantern.</summary>
         public bool CrossingSpire { get; init; }
+
+        /// <summary>
+        /// Flat-topped west tower(s) with a 1.5 m parapet; true (the default) is
+        /// the recipe's spire (spec 0010 R03).
+        /// </summary>
+        public bool WestSpire { get; init; } = true;
+
+        /// <summary>
+        /// "both" (the default), "south" or "north": which tower of a twin west
+        /// front to build (spec 0010 R03). Ignored by the single-tower church.
+        /// </summary>
+        public string WestTowerSide { get; init; } = "both";
+
+        /// <summary>
+        /// Crossing dome (drum + dome + lantern) instead of a crossing tower,
+        /// with the lantern apex at <see cref="CrossingMeters"/> (spec 0010 R03).
+        /// </summary>
+        public bool CrossingDome { get; init; }
 
         /// <summary>
         /// Compass bearing the dam reservoir lies in (0 = north, 90 = east), or
@@ -453,26 +476,42 @@ public static class LandmarkKit
             roofRise, palette, hip: true);
 
         // West tower on the axis, grounded with the nave. `west_towers_m` sets
-        // the spire apex and 0 removes the tower (spec 0009 step 13e).
+        // the apex and 0 removes the tower; `west_spire = false` gives a flat
+        // top with a 1.5 m parapet band (spec 0009 step 13e, spec 0010 R03).
         float? west = parameters.WestTowersMeters;
         if (west is null || west.Value > 0.0f)
         {
             b.Begin("towers");
-            float towerTop = groundMax + Math.Max(height, 5.0f) * 1.7f;
-            float spireRise = Math.Clamp(towerSide * 2.6f, 8.0f, 40.0f);
-            if (west is float apexMeters)
-            {
-                float apex = groundMax + apexMeters;
-                towerTop = Math.Min(towerTop, apex - 1.0f);
-                spireRise = Math.Max(apex - towerTop, 1.0f);
-            }
-
             Vector2 towerCentre = westEnd + obb.U * (westSign * towerSide * 0.45f);
             Vector2[] tower = BoxRing(towerCentre, obb.U, obb.V, towerSide * 0.5f,
                 towerSide * 0.5f);
-            b.Body(tower, baseY, towerTop, towerTop + 0.5f, palette, cap: false);
-            b.ConeRoof(towerCentre, towerSide * 0.55f, towerTop, spireRise,
-                coarse ? 4 : 8, palette);
+            if (parameters.WestSpire)
+            {
+                float towerTop = groundMax + Math.Max(height, 5.0f) * 1.7f;
+                float spireRise = Math.Clamp(towerSide * 2.6f, 8.0f, 40.0f);
+                if (west is float apexMeters)
+                {
+                    float apex = groundMax + apexMeters;
+                    towerTop = Math.Min(towerTop, apex - 1.0f);
+                    spireRise = Math.Max(apex - towerTop, 1.0f);
+                }
+
+                b.Body(tower, baseY, towerTop, towerTop + 0.5f, palette, cap: false);
+                b.ConeRoof(towerCentre, towerSide * 0.55f, towerTop, spireRise,
+                    coarse ? 4 : 8, palette);
+            }
+            else
+            {
+                float apex = groundMax + (west is float meters
+                    ? meters
+                    : Math.Max(height, 5.0f) * 1.7f);
+                const float parapet = 1.5f;
+                float top = Math.Max(apex - parapet, baseY + 3.0f);
+                b.Body(tower, baseY, top, top + 0.5f, palette, cap: false);
+                Vector2[] band = BoxRing(towerCentre, obb.U, obb.V,
+                    towerSide * 0.5f + 0.18f, towerSide * 0.5f + 0.18f);
+                b.Body(band, top, apex, apex + 0.5f, palette, cap: true);
+            }
         }
 
         return b.Mesh;
@@ -594,7 +633,9 @@ public static class LandmarkKit
         // walls, a square shaft to ~2.1 × the ridge and an octagonal spire to
         // ~3.3 × the ridge (Saint-Étienne's 80 m spires). `west_towers_m`
         // overrides the apex with the same shaft-to-apex proportion and 0
-        // removes the towers (spec 0009 step 13e).
+        // removes the towers (spec 0009 step 13e). `west_spire = false` gives a
+        // flat top with a 1.5 m parapet and `west_tower_side` keeps one façade
+        // corner (spec 0010 R03).
         float? west = parameters.WestTowersMeters;
         if (west is null || west.Value > 0.0f)
         {
@@ -617,39 +658,113 @@ public static class LandmarkKit
             float across = naveHalf - towerSide * 0.5f;
             for (int side = -1; side <= 1; side += 2)
             {
+                if (!TowerOnSide(parameters.WestTowerSide, obb.V, side))
+                {
+                    continue;
+                }
+
                 Vector2 centre = westEnd + obb.V * (across * side);
                 Vector2[] tower = BoxRing(centre, obb.U, obb.V, towerSide * 0.5f, towerSide * 0.5f);
-                b.Body(tower, baseY, shaft, shaft + 0.5f, palette, cap: false);
-
-                // Belfry cornice: a shallow projecting band under the spire.
-                Vector2[] cornice = BoxRing(centre, obb.U, obb.V,
-                    towerSide * 0.5f + 0.45f, towerSide * 0.5f + 0.45f);
-                b.Body(cornice, shaft - 1.4f, shaft, shaft + 0.5f, palette, cap: true);
-
-                b.ConeRoof(centre, towerSide * 0.55f, shaft, spireRise,
-                    coarse ? 4 : 8, palette);
-
-                if (!coarse)
+                if (parameters.WestSpire)
                 {
-                    for (int corner = -1; corner <= 1; corner += 2)
+                    b.Body(tower, baseY, shaft, shaft + 0.5f, palette, cap: false);
+
+                    // Belfry cornice: a shallow projecting band under the spire.
+                    Vector2[] cornice = BoxRing(centre, obb.U, obb.V,
+                        towerSide * 0.5f + 0.45f, towerSide * 0.5f + 0.45f);
+                    b.Body(cornice, shaft - 1.4f, shaft, shaft + 0.5f, palette, cap: true);
+
+                    b.ConeRoof(centre, towerSide * 0.55f, shaft, spireRise,
+                        coarse ? 4 : 8, palette);
+
+                    if (!coarse)
                     {
-                        for (int second = -1; second <= 1; second += 2)
+                        for (int corner = -1; corner <= 1; corner += 2)
                         {
-                            Vector2 pinnacle = centre
-                                + obb.U * (corner * (towerSide * 0.5f - 0.3f))
-                                + obb.V * (second * (towerSide * 0.5f - 0.3f));
-                            b.ConeRoof(pinnacle, 0.85f, shaft, spireRise * 0.16f, 4, palette);
+                            for (int second = -1; second <= 1; second += 2)
+                            {
+                                Vector2 pinnacle = centre
+                                    + obb.U * (corner * (towerSide * 0.5f - 0.3f))
+                                    + obb.V * (second * (towerSide * 0.5f - 0.3f));
+                                b.ConeRoof(pinnacle, 0.85f, shaft, spireRise * 0.16f, 4, palette);
+                            }
                         }
                     }
+                }
+                else
+                {
+                    // Flat top: the body rises to just under the apex and a 1.5 m
+                    // parapet band closes the last metres (no pinnacles/cornice).
+                    const float parapet = 1.5f;
+                    float top = Math.Max(total - parapet, baseY + 3.0f);
+                    b.Body(tower, baseY, top, top + 0.5f, palette, cap: false);
+                    Vector2[] band = BoxRing(centre, obb.U, obb.V,
+                        towerSide * 0.5f + 0.18f, towerSide * 0.5f + 0.18f);
+                    b.Body(band, top, total, total + 0.5f, palette, cap: true);
                 }
             }
         }
 
+        // Crossing dome (spec 0010 R03): a cylindrical drum on the crossing roof,
+        // an ogival dome and a lantern to `crossing_m`. Sacré-Cœur and the
+        // Invalides Dôme are domes, not square lantern towers. A romanesque dome
+        // is stone (white travertine); other styles use the palette roof
+        // (lead/grey), because one landmark mesh has one vertex colour.
+        if (parameters.CrossingDome && parameters.CrossingMeters is float domeMeters
+            && domeMeters > 0.0f)
+        {
+            b.Begin("dome");
+            float apex = groundMax + domeMeters;
+            Vector2 centre = East(length * 0.60f);
+            float radius = Math.Clamp(width * 0.5f, 4.0f, 16.0f);
+            int sides = coarse ? 8 : 16;
+            float drumBase = eave;
+            float drumHeight = Math.Clamp(domeMeters * 0.40f, 4.0f,
+                Math.Max(domeMeters * 0.55f, 4.0f));
+            float drumTop = Math.Min(drumBase + drumHeight,
+                apex - (apex - drumBase) * 0.35f);
+            drumTop = Math.Max(drumTop, drumBase + 2.0f);
+            float lantern = Math.Clamp(domeMeters * 0.09f, 3.0f, 12.0f);
+            float domeTop = Math.Max(apex - lantern, drumTop + 1.0f);
+            float domeRise = domeTop - drumTop;
+            bool stone = style == "romanesque" || style == "byzantine";
+            float domeBodyTop = stone ? apex + 0.5f : drumBase;
+
+            b.Frustum(centre, radius, radius, sides, drumBase, drumTop, palette);
+            // Cornice between the drum and the dome: a slight projecting band so
+            // the two read as separate volumes rather than one white silo.
+            b.Frustum(centre, radius * 1.08f, radius * 1.06f, sides,
+                drumTop - 1.4f, drumTop + 0.4f, palette);
+            int rings = coarse ? 4 : 5;
+            float lanternRadius = Math.Max(radius * 0.20f, 1.2f);
+            Vector2[] previousRing = Circle(centre, radius, sides);
+            float previousY = drumTop;
+            for (int step = 1; step <= rings; step++)
+            {
+                float t = step / (float)rings;
+                float angle = t * Mathf.Pi * 0.5f;
+                float ringRadius = step == rings
+                    ? lanternRadius
+                    : Math.Max(radius * Mathf.Pow(Mathf.Cos(angle), 0.75f),
+                        lanternRadius);
+                float y = step == rings ? domeTop : drumTop + domeRise * Mathf.Sin(angle);
+                Vector2[] nextRing = Circle(centre, ringRadius, sides);
+                b.Loft(previousRing, previousY, nextRing, y, domeBodyTop, palette);
+                previousRing = nextRing;
+                previousY = y;
+            }
+
+            // Lantern: a short open drum and a cap to the exact apex.
+            b.Frustum(centre, lanternRadius, lanternRadius * 0.72f,
+                coarse ? 4 : 8, domeTop, apex - 1.2f, palette);
+            b.ConeRoof(centre, lanternRadius * 0.92f, apex - 1.2f, 1.2f,
+                coarse ? 4 : 8, palette);
+        }
         // Crossing tower at ~60 % of the length from the west end: a square
         // shaft (0.9 × nave width, clamped) to ~55 % of the apex and an
         // octagonal spire to the apex. `crossing_spire = false` is a flat-topped
         // lantern tower (Saint-Ouen). Near/far LOD matches the west towers.
-        if (parameters.CrossingMeters is float crossing && crossing > 0.0f)
+        else if (parameters.CrossingMeters is float crossing && crossing > 0.0f)
         {
             b.Begin("crossing");
             float apex = groundMax + crossing;
@@ -763,14 +878,20 @@ public static class LandmarkKit
     // ------------------------------------------------------------------- tower
 
     /// <summary>
-    /// Minimal lattice-tower recipe (spec 0010 R03, the 1944 Eiffel Tower).
-    /// <paramref name="height"/> is the total apex above the footprint's highest
-    /// ground, including the antenna mast. Four splayed legs run from the
-    /// footprint corners to the third platform, with the three platforms of the
-    /// real tower at 18.5 %, 37 % and 88.5 % of the 312 m structure; a square
-    /// shaft and a thin mast close the remaining 5.5 %. It is deliberately a
-    /// silhouette, not a lattice: no cross-bracing, no arches, and the coarse
-    /// LOD is the same members with half the segments.
+    /// Lattice-tower recipe (spec 0010 R03, the 1944 Eiffel Tower), scaled by
+    /// <c>height / 330</c> so it is reusable. <paramref name="height"/> is the
+    /// total apex above the footprint's highest ground, including the antenna
+    /// mast: the structure top is 300 m at a 330 m apex (90.9 %) and the mast
+    /// closes the rest. Real plan: 125 m across the leg outer corners at the
+    /// ground, the first platform at 57 m (≈70 m side), the second at 116 m
+    /// (≈40 m), the legs merging into one shaft just above it, the third at
+    /// 276 m (≈17 m) and the structure top at 300 m. Each leg is a tapered
+    /// square member (~15 m at the base, ~8 m at the second platform) following
+    /// an exponential plan curve in six or more segments, with a thin decorative
+    /// arch on each face below the first platform. Shaft, lantern and mast close
+    /// the silhouette. It is deliberately not a lattice: no cross-bracing.
+    /// Far LOD cuts the legs to three segments, leaves the arches out and keeps
+    /// only the platforms and lantern.
     /// </summary>
     public static NetMesh Tower(IReadOnlyList<Vector2> ring, float height,
         string style, in Params parameters, Color palette, bool coarse,
@@ -781,52 +902,74 @@ public static class LandmarkKit
         Vector2 centre = PolygonCentroid(ring);
         (float groundMin, float groundMax) = FootprintGround(ring, ground);
         float total = Math.Max(height, 30.0f);
-        float structure = total * 0.945f;           // 312 m of the 330 m apex
+        float scale = total / 330.0f;
+        float structure = total * (300.0f / 330.0f);
         float mastTop = total;
-        float halfL = Math.Max(obb.Length * 0.5f, 4.0f);
-        float halfW = Math.Max(obb.Width * 0.5f, 4.0f);
-        float legBase = Math.Clamp(Math.Min(halfL, halfW) * 0.16f, 1.5f, 12.0f);
-        float waist = Math.Clamp(Math.Min(halfL, halfW) * 0.055f, 1.0f, 4.5f);
-        float level1 = structure * 0.185f;
-        float level2 = structure * 0.370f;
-        float level3 = structure * 0.885f;
-        int stages = coarse ? 2 : 4;
 
-        // Leg nodes: the base corners, then the four platform/waist rings. A
-        // real leg is a curved truss; two straight stages per platform read as
-        // the same splayed silhouette from the air.
-        Vector2 PointAt(float signU, float signV, float fraction)
+        float baseHalf = 62.5f * scale;             // 125 m between outer corners
+        float level1 = 57.0f * scale;               // first platform
+        float level2 = 116.0f * scale;              // second platform (legs merge)
+        float level3 = 276.0f * scale;              // third platform
+        float platform1Half = 35.0f * scale;        // ≈70 m side
+        float platform2Half = 20.0f * scale;        // ≈40 m side
+        float platform3Half = 8.5f * scale;         // ≈17 m side
+        float legBaseWidth = 15.0f * scale;
+        float legTopWidth = 8.0f * scale;
+        // Exponential plan curve through (0, 62.5) and (116, 20): the real tower
+        // narrows continuously, not in straight-sided stages.
+        float curveK = Mathf.Log(platform2Half / baseHalf) / level2;
+        float Corner(float y) => baseHalf * Mathf.Exp(curveK * Mathf.Min(y, level2));
+        float LegWidth(float y) => Mathf.Lerp(legBaseWidth, legTopWidth,
+            Math.Clamp(y / level2, 0.0f, 1.0f));
+        Vector2 LegCentre(int su, int sv, float y)
         {
-            // The plan shrinks from the base to the third platform.
-            float t = Math.Clamp(fraction, 0.0f, 1.0f);
-            float spread = Mathf.Lerp(1.0f, waist / Math.Max(halfL, 1.0f), t);
-            float spreadV = Mathf.Lerp(1.0f, waist / Math.Max(halfW, 1.0f), t);
-            return new Vector2(signU * (halfL - legBase) * spread,
-                signV * (halfW - legBase) * spreadV);
+            float half = LegWidth(y) * 0.5f;
+            float at = Corner(y) - half;
+            return centre + obb.U * (su * at) + obb.V * (sv * at);
         }
 
-        var heights = new[] { 0.0f, level1, level2, level3 };
+        // Legs: a tapered square section per stage, its outer corner on the curve.
         b.Begin("legs");
+        int legStages = coarse ? 3 : 6;
         for (int su = -1; su <= 1; su += 2)
         {
             for (int sv = -1; sv <= 1; sv += 2)
             {
-                for (int stage = 0; stage < heights.Length - 1; stage++)
+                for (int stage = 0; stage < legStages; stage++)
                 {
-                    float y0 = heights[stage], y1 = heights[stage + 1];
-                    Vector2 a = PointAt(su, sv, y0 / structure);
-                    Vector2 c = PointAt(su, sv, y1 / structure);
-                    // Split each stage again so the taper is visible in the near LOD.
-                    for (int piece = 0; piece < stages; piece++)
-                    {
-                        float t0 = piece / (float)stages, t1 = (piece + 1) / (float)stages;
-                        Vector2 p0 = a.Lerp(c, t0), p1 = a.Lerp(c, t1);
-                        float width = Mathf.Lerp(legBase, waist, y0 / structure
-                            + (y1 - y0) / structure * t0);
-                        b.Beam(p0, p1, groundMax + y0, groundMax + y1,
-                            Math.Max(width, 0.7f), Math.Max(width, 0.7f), palette);
-                    }
+                    float y0 = level2 * stage / legStages;
+                    float y1 = level2 * (stage + 1) / legStages;
+                    b.TaperedBox(LegCentre(su, sv, y0), obb.U, obb.V,
+                        LegWidth(y0) * 0.5f, groundMax + y0,
+                        LegCentre(su, sv, y1), LegWidth(y1) * 0.5f,
+                        groundMax + y1, palette);
                 }
+            }
+        }
+
+        // The large open arch on each face below the first platform: a thin
+        // curved prism springing from the leg inner faces to an apex just under
+        // the first platform. One per side is enough to read as the Eiffel arch;
+        // the space itself stays open to the sky.
+        if (!coarse)
+        {
+            b.Begin("arches");
+            float ySpring = 8.0f * scale;
+            float span = Corner(ySpring) - LegWidth(ySpring) * 0.5f;
+            float faceOffset = Math.Max(platform1Half - 1.0f * scale,
+                platform1Half * 0.5f);
+            float yApex = level1 - 4.0f * scale;
+            for (int face = 0; face < 4; face++)
+            {
+                Vector2 normal = face < 2 ? obb.U : obb.V;
+                if ((face & 1) != 0)
+                {
+                    normal = -normal;
+                }
+
+                b.ArchBand(centre + normal * faceOffset, new Vector2(-normal.Y, normal.X),
+                    normal, span, 1.2f * scale, groundMax + ySpring,
+                    groundMax + yApex, 2.5f * scale, 8, palette);
             }
         }
 
@@ -834,22 +977,19 @@ public static class LandmarkKit
         // legs, with a low parapet (near LOD) that reads as the gallery.
         b.Begin("platforms");
         float[] platformHeights = { level1, level2, level3 };
+        float[] platformHalves = { platform1Half, platform2Half, platform3Half };
         for (int index = 0; index < platformHeights.Length; index++)
         {
             float y = platformHeights[index];
-            float fraction = y / structure;
-            float spread = Mathf.Lerp(1.0f, waist / Math.Max(halfL, 1.0f), fraction);
-            float spreadV = Mathf.Lerp(1.0f, waist / Math.Max(halfW, 1.0f), fraction);
-            float hx = Math.Max((halfL - legBase) * spread + legBase, 3.0f);
-            float hy = Math.Max((halfW - legBase) * spreadV + legBase, 3.0f);
-            Vector2[] slab = BoxRing(centre, obb.U, obb.V, hx, hy);
-            b.Body(slab, groundMax + y - 1.0f, groundMax + y + 0.4f,
+            float half = platformHalves[index];
+            Vector2[] slab = BoxRing(centre, obb.U, obb.V, half, half);
+            b.Body(slab, groundMax + y - 1.2f, groundMax + y + 0.4f,
                 groundMax + y + 0.5f, palette, cap: false);
             b.Cap(slab, groundMax + y + 0.4f, groundMax + y + 0.5f, palette);
             if (!coarse)
             {
                 Vector2[] rail = BoxRing(centre, obb.U, obb.V,
-                    hx * 0.94f, hy * 0.94f);
+                    half * 0.94f, half * 0.94f);
                 for (int i = 0; i < rail.Length; i++)
                 {
                     b.Wall(rail[i], rail[(i + 1) % rail.Length],
@@ -859,16 +999,33 @@ public static class LandmarkKit
             }
         }
 
-        // Square shaft from the third platform to the structure top, then the
-        // antenna mast to the apex. A 4-sided frustum's radius is its corner
-        // distance; divide by sqrt(2) for the half-width.
+        // Square shaft from just above the second platform to the third: four
+        // tapered stages so the continuous narrowing carries on past the merge.
         b.Begin("shaft");
-        float shaftHalf = Math.Max(waist * 2.2f, 3.0f);
-        float topHalf = Math.Max(shaftHalf * 0.32f, 1.2f);
-        b.Frustum(centre, shaftHalf * Mathf.Sqrt(2.0f), topHalf * Mathf.Sqrt(2.0f),
-            4, groundMax + level3, groundMax + structure, palette, cap: true);
+        int shaftStages = coarse ? 2 : 5;
+        for (int stage = 0; stage < shaftStages; stage++)
+        {
+            float y0 = level2 + (level3 - level2) * stage / shaftStages;
+            float y1 = level2 + (level3 - level2) * (stage + 1) / shaftStages;
+            float half0 = Mathf.Lerp(platform2Half, platform3Half,
+                (y0 - level2) / Math.Max(level3 - level2, 0.01f));
+            float half1 = Mathf.Lerp(platform2Half, platform3Half,
+                (y1 - level2) / Math.Max(level3 - level2, 0.01f));
+            b.TaperedBox(centre, obb.U, obb.V, half0, groundMax + y0,
+                centre, half1, groundMax + y1, palette);
+        }
+
+        // Thin lantern above the third platform to the structure top, then the
+        // antenna mast to the apex.
+        b.Begin("lantern");
+        float lanternHalf = Math.Max(platform3Half * 0.42f, 1.2f * scale);
+        b.TaperedBox(centre, obb.U, obb.V, platform3Half, groundMax + level3,
+            centre, lanternHalf, groundMax + structure - 4.0f * scale, palette);
+        b.Frustum(centre, lanternHalf * Mathf.Sqrt(2.0f), lanternHalf * 0.7f,
+            coarse ? 4 : 8, groundMax + structure - 4.0f * scale,
+            groundMax + structure, palette, cap: true);
         b.Begin("mast");
-        b.Frustum(centre, Math.Max(topHalf * 0.55f, 0.8f), 0.35f, 8,
+        b.Frustum(centre, Math.Max(lanternHalf * 0.55f, 0.7f), 0.35f, 8,
             groundMax + structure, groundMax + mastTop, palette, cap: true);
         if (!coarse)
         {
@@ -876,7 +1033,7 @@ public static class LandmarkKit
             for (int i = 0; i < 3; i++)
             {
                 float y = structure + (mastTop - structure) * (0.30f + i * 0.22f);
-                float half = Math.Max(topHalf * 0.9f, 1.5f) * (1.0f - i * 0.22f);
+                float half = Math.Max(lanternHalf * 0.9f, 1.5f) * (1.0f - i * 0.22f);
                 b.Beam(centre - obb.V * half, centre + obb.V * half, groundMax + y,
                     groundMax + y, 0.3f, 0.3f, palette);
             }
@@ -1687,6 +1844,23 @@ public static class LandmarkKit
 
     private static Vector2 Tangent(Vector2 outward) => new(-outward.Y, outward.X);
 
+    /// <summary>
+    /// True when the tower at <paramref name="side"/> of the west front should be
+    /// built. A tower centre is <c>westEnd + lateral * (across * side)</c>, so the
+    /// world-north component of <c>lateral * side</c> says which corner is south.
+    /// "both" (or an east-west façade where the choice is meaningless) keeps both.
+    /// </summary>
+    private static bool TowerOnSide(string want, Vector2 lateral, int side)
+    {
+        if (string.IsNullOrEmpty(want) || want == "both" || Mathf.Abs(lateral.Y) < 1e-4f)
+        {
+            return true;
+        }
+
+        int southSide = lateral.Y < 0.0f ? 1 : -1;
+        return want == "south" ? side == southSide : side != southSide;
+    }
+
     private static Vector2[] BoxRing(Vector2 centre, Vector2 u, Vector2 v, float halfU,
         float halfV) => new[]
     {
@@ -1963,6 +2137,99 @@ public static class LandmarkKit
                     bodyTop, colour);
                 along += length;
             }
+        }
+
+        /// <summary>
+        /// Lofts between two same-sized rings (a tapered or curved surface such as
+        /// the crossing dome) with facade UVs: metres along the ring, metres above
+        /// the base.
+        /// </summary>
+        public void Loft(IReadOnlyList<Vector2> lower, float y0,
+            IReadOnlyList<Vector2> upper, float y1, float bodyTop, Color colour)
+        {
+            int count = Math.Min(lower.Count, upper.Count);
+            float along = 0.0f;
+            for (int i = 0; i < count; i++)
+            {
+                int next = (i + 1) % count;
+                Vector2 a = lower[i], b = lower[next];
+                Vector2 c = upper[next], d = upper[i];
+                float length = a.DistanceTo(b);
+                Quad(P(a, y0), P(b, y0), P(c, y1), P(d, y1),
+                    new Vector2(along, y0), new Vector2(along + length, y0),
+                    new Vector2(along + length, y1), new Vector2(along, y1),
+                    bodyTop, colour);
+                along += length;
+            }
+        }
+
+        /// <summary>
+        /// Square tapered column between two centres (the tower legs and shaft):
+        /// 4 side quads, no caps, so the next stage continues exactly.
+        /// </summary>
+        public void TaperedBox(Vector2 centre0, Vector2 u, Vector2 v, float half0,
+            float y0, Vector2 centre1, float half1, float y1, Color colour)
+        {
+            Vector2[] lower = BoxRing(centre0, u, v, half0, half0);
+            Vector2[] upper = BoxRing(centre1, u, v, half1, half1);
+            Loft(lower, y0, upper, y1, Math.Max(y0, y1) + 0.5f, colour);
+        }
+
+        /// <summary>
+        /// One thin curved prism following a decorative arch in a vertical face:
+        /// the arch curve rises from <paramref name="ySpring"/> at ±halfSpan to
+        /// <paramref name="yApex"/> at the centre. Built as front/back ribbons,
+        /// top/bottom bands and two end caps, <paramref name="depth"/> deep.
+        /// </summary>
+        public void ArchBand(Vector2 centre, Vector2 across, Vector2 normal,
+            float halfSpan, float depth, float ySpring, float yApex,
+            float thickness, int segments, Color colour)
+        {
+            segments = Math.Max(segments, 2);
+            float halfDepth = depth * 0.5f;
+            float span = halfSpan * 2.0f;
+            float bodyTop = yApex + thickness + 0.5f;
+            Vector2 previous = centre - across * halfSpan;
+            float previousY = ySpring;
+            Vector2 first = previous;
+            for (int i = 1; i <= segments; i++)
+            {
+                float t = i / (float)segments;
+                Vector2 point = centre + across * (-halfSpan + span * t);
+                float y = ySpring + (yApex - ySpring) * Mathf.Sin(Mathf.Pi * t);
+                Vector2 n = normal * halfDepth;
+                Vector3 f0 = P(previous + n, previousY), f1 = P(point + n, y);
+                Vector3 b0 = P(previous - n, previousY), b1 = P(point - n, y);
+                Vector2 lowerA = new(0.0f, previousY), lowerB = new(span * t, y);
+                Quad(f0, f1, P(point + n, y + thickness), P(previous + n, previousY + thickness),
+                    lowerA, lowerB, new Vector2(lowerB.X, y + thickness),
+                    new Vector2(lowerA.X, previousY + thickness), bodyTop, colour);
+                Quad(b1, b0, P(previous - n, previousY + thickness), P(point - n, y + thickness),
+                    lowerB, lowerA, new Vector2(lowerA.X, previousY + thickness),
+                    new Vector2(lowerB.X, y + thickness), bodyTop, colour);
+                Quad(P(previous + n, previousY + thickness),
+                    P(point + n, y + thickness), b1, P(previous - n, previousY + thickness),
+                    lowerA, lowerB, lowerB, lowerA, bodyTop, colour);
+                Quad(b0, P(point - n, y), f1, f0,
+                    lowerA, lowerB, lowerB, lowerA, bodyTop, colour);
+                previous = point;
+                previousY = y;
+            }
+
+            // Close the two ends where the band meets the legs.
+            Vector2 start = first, end = centre + across * halfSpan;
+            Vector2 dn = normal * halfDepth;
+            Quad(P(start + dn, ySpring), P(start - dn, ySpring),
+                P(start - dn, ySpring + thickness), P(start + dn, ySpring + thickness),
+                new Vector2(0.0f, ySpring), new Vector2(depth, ySpring),
+                new Vector2(depth, ySpring + thickness),
+                new Vector2(0.0f, ySpring + thickness), bodyTop, colour);
+            float endY = ySpring + (yApex - ySpring) * Mathf.Sin(Mathf.Pi);
+            Quad(P(end - dn, endY), P(end + dn, endY),
+                P(end + dn, endY + thickness), P(end - dn, endY + thickness),
+                new Vector2(0.0f, endY), new Vector2(depth, endY),
+                new Vector2(depth, endY + thickness),
+                new Vector2(0.0f, endY + thickness), bodyTop, colour);
         }
 
         /// <summary>Gable or hip roof over an oriented rectangle.</summary>

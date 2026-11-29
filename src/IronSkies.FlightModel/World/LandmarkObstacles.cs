@@ -20,6 +20,9 @@ public sealed class LandmarkDefinition
     public double? WestTowersMeters { get; init; }
     public double? CrossingMeters { get; init; }
     public bool CrossingSpire { get; init; } = true;
+    public bool WestSpire { get; init; } = true;
+    public string WestTowerSide { get; init; } = "both";
+    public bool CrossingDome { get; init; }
 
     /// <summary>Compass bearing the dam reservoir lies in, or null (spec 0009 14).</summary>
     public double? UpstreamDegrees { get; init; }
@@ -90,7 +93,7 @@ public static class LandmarkObstacles
                 Dam(boxes, landmark, ground, ring);
                 break;
             case "tower":
-                Tower(boxes, landmark, ground, obb, groundMin, groundMax);
+                Tower(boxes, ring, landmark, ground, obb, groundMin, groundMax);
                 break;
             default:
                 // Unknown recipe: fall back to the footprint prism at height_m.
@@ -272,10 +275,22 @@ public static class LandmarkObstacles
             }
 
             Vector2D towerCentre = westEnd + obb.U * (westSign * towerSide * 0.45);
-            AddBox(boxes, towerCentre, obb.U, towerSide * 0.5, towerSide * 0.5, baseY,
-                towerTop);
-            AddSpire(boxes, towerCentre, obb.U, towerSide * 0.55, towerTop,
-                towerTop + spireRise);
+            if (landmark.WestSpire)
+            {
+                AddBox(boxes, towerCentre, obb.U, towerSide * 0.5, towerSide * 0.5, baseY,
+                    towerTop);
+                AddSpire(boxes, towerCentre, obb.U, towerSide * 0.55, towerTop,
+                    towerTop + spireRise);
+            }
+            else
+            {
+                // Flat top with a 1.5 m parapet: one box to the full apex.
+                AddBox(boxes, towerCentre, obb.U, towerSide * 0.5 + 0.18,
+                    towerSide * 0.5 + 0.18, baseY,
+                    groundMax + (west is double flatMeters
+                        ? flatMeters
+                        : System.Math.Max(landmark.HeightMeters, 5.0) * 1.7));
+            }
         }
     }
 
@@ -334,6 +349,11 @@ public static class LandmarkObstacles
             double across = naveHalf - towerSide * 0.5;
             for (int side = -1; side <= 1; side += 2)
             {
+                if (!TowerOnSide(landmark.WestTowerSide, obb.V, side))
+                {
+                    continue;
+                }
+
                 Vector2D centre = westEnd + obb.V * (across * side);
                 AddBox(boxes, centre, obb.U, towerSide * 0.5, towerSide * 0.5, baseY,
                     total);
@@ -342,9 +362,20 @@ public static class LandmarkObstacles
 
         if (landmark.CrossingMeters is double crossing && crossing > 0.0)
         {
-            double side = System.Math.Clamp(width * 0.9, 6.0, 16.0);
-            AddBox(boxes, East(length * 0.60), obb.U, side * 0.5, side * 0.5, baseY,
-                groundMax + crossing);
+            Vector2D centre = East(length * 0.60);
+            if (landmark.CrossingDome)
+            {
+                // Cylinder bound (a box is conservative) for drum, dome and
+                // lantern to the apex (spec 0010 R03).
+                double radius = System.Math.Clamp(width * 0.5, 4.0, 16.0);
+                AddBox(boxes, centre, obb.U, radius, radius, baseY, groundMax + crossing);
+            }
+            else
+            {
+                double side = System.Math.Clamp(width * 0.9, 6.0, 16.0);
+                AddBox(boxes, centre, obb.U, side * 0.5, side * 0.5, baseY,
+                    groundMax + crossing);
+            }
         }
     }
 
@@ -526,69 +557,78 @@ public static class LandmarkObstacles
     // ------------------------------------------------------------------- tower
 
     /// <summary>
-    /// Conservative hulls for the lattice-tower recipe: one box per splayed leg
-    /// over its full plan path (base corner to the third platform) and one box
-    /// for the shaft and mast. The open space under the arches stays empty, as
+    /// Conservative hulls for the lattice-tower recipe (spec 0010 R03): one box
+    /// per leg stage following the exponential plan curve, one per shaft slice,
+    /// and the lantern and mast. The open space under the arches stays empty, as
     /// in the kit, so a pilot can still fly between the legs.
     /// </summary>
-    private static void Tower(List<ObstacleBox> boxes, LandmarkDefinition landmark,
-        IGroundSurface ground, Obb obb, double groundMin, double groundMax)
+    private static void Tower(List<ObstacleBox> boxes, Vector2D[] ring,
+        LandmarkDefinition landmark, IGroundSurface ground, Obb obb, double groundMin,
+        double groundMax)
     {
         double total = System.Math.Max(landmark.HeightMeters, 30.0);
-        double structure = total * 0.945;
-        double halfL = System.Math.Max(obb.Length * 0.5, 4.0);
-        double halfW = System.Math.Max(obb.Width * 0.5, 4.0);
-        double legBase = System.Math.Clamp(System.Math.Min(halfL, halfW) * 0.16, 1.5, 12.0);
-        double waist = System.Math.Clamp(System.Math.Min(halfL, halfW) * 0.055, 1.0, 4.5);
-        double level1 = structure * 0.185;
-        double level2 = structure * 0.370;
-        double level3 = structure * 0.885;
+        double scale = total / 330.0;
+        double structure = total * (300.0 / 330.0);
+        Vector2D centre = PolygonCentroid(ring);
+        double baseHalf = 62.5 * scale;
+        double level2 = 116.0 * scale;
+        double level3 = 276.0 * scale;
+        double platform2Half = 20.0 * scale;
+        double platform3Half = 8.5 * scale;
+        double legBaseWidth = 15.0 * scale;
+        double legTopWidth = 8.0 * scale;
+        double curveK = System.Math.Log(platform2Half / baseHalf) / level2;
+        double Corner(double y) => baseHalf
+            * System.Math.Exp(curveK * System.Math.Min(y, level2));
+        double LegWidth(double y) => legBaseWidth
+            + (legTopWidth - legBaseWidth) * System.Math.Clamp(y / level2, 0.0, 1.0);
         double baseZ = groundMin - ElementFooting;
 
-        Vector2D PointAt(int su, int sv, double y)
+        Vector2D LegCentre(int su, int sv, double y)
         {
-            double t = System.Math.Clamp(y / structure, 0.0, 1.0);
-            double spread = 1.0 + (waist / System.Math.Max(halfL, 1.0) - 1.0) * t;
-            double spreadV = 1.0 + (waist / System.Math.Max(halfW, 1.0) - 1.0) * t;
-            return new Vector2D(su * (halfL - legBase) * spread,
-                sv * (halfW - legBase) * spreadV);
+            double at = Corner(y) - LegWidth(y) * 0.5;
+            return centre + obb.U * (su * at) + obb.V * (sv * at);
         }
 
-        double[] heights = { 0.0, level1, level2, level3 };
+        const int legStages = 6;
         for (int su = -1; su <= 1; su += 2)
         {
             for (int sv = -1; sv <= 1; sv += 2)
             {
-                for (int stage = 0; stage < heights.Length - 1; stage++)
+                for (int stage = 0; stage < legStages; stage++)
                 {
-                    double y0 = heights[stage], y1 = heights[stage + 1];
-                    var from = PointAt(su, sv, y0);
-                    var to = PointAt(su, sv, y1);
-                    // Split each stage so the hull follows the leg instead of
-                    // filling the arch with one diagonal box.
-                    const int pieces = 2;
-                    for (int piece = 0; piece < pieces; piece++)
-                    {
-                        double t0 = piece / (double)pieces;
-                        double t1 = (piece + 1) / (double)pieces;
-                        var a = from + (to - from) * t0;
-                        var b = from + (to - from) * t1;
-                        var centre = (a + b) * 0.5;
-                        var direction = Normalize(b - a);
-                        double across = legBase + (waist - legBase)
-                            * System.Math.Clamp((y0 + (y1 - y0) * t0) / structure,
-                                0.0, 1.0);
-                        double halfPath = Distance(a, b) * 0.5 + across;
-                        AddBox(boxes, centre, direction, halfPath, across, baseZ,
-                            groundMax + y1 + 1.5);
-                    }
+                    double y0 = level2 * stage / legStages;
+                    double y1 = level2 * (stage + 1) / legStages;
+                    Vector2D a = LegCentre(su, sv, y0);
+                    Vector2D b = LegCentre(su, sv, y1);
+                    double half = System.Math.Max(LegWidth(y0), LegWidth(y1)) * 0.5
+                        + Distance(a, b) * 0.5;
+                    AddBox(boxes, (a + b) * 0.5, obb.U, half, half, baseZ,
+                        groundMax + y1 + 1.5);
                 }
             }
         }
 
-        double shaftHalf = System.Math.Max(waist * 2.2, 3.0);
-        AddBox(boxes, obb.Centre, obb.U, shaftHalf, shaftHalf,
-            groundMax + structure * 0.37, groundMax + total + 1.5);
+        const int shaftStages = 4;
+        for (int stage = 0; stage < shaftStages; stage++)
+        {
+            double y0 = level2 + (level3 - level2) * stage / shaftStages;
+            double y1 = level2 + (level3 - level2) * (stage + 1) / shaftStages;
+            double half0 = platform2Half + (platform3Half - platform2Half)
+                * (y0 - level2) / System.Math.Max(level3 - level2, 0.01);
+            double half1 = platform2Half + (platform3Half - platform2Half)
+                * (y1 - level2) / System.Math.Max(level3 - level2, 0.01);
+            AddBox(boxes, centre, obb.U, System.Math.Max(half0, half1) + 0.05,
+                System.Math.Max(half0, half1) + 0.05, groundMax + y0 - 1.0,
+                groundMax + y1 + 1.5);
+        }
+
+        // Lantern to the structure top, then the thin mast to the apex.
+        AddBox(boxes, centre, obb.U, platform3Half, platform3Half,
+            groundMax + level3 - 1.0, groundMax + structure);
+        AddBox(boxes, centre, obb.U, System.Math.Max(platform3Half * 0.42, 0.7) + 0.8,
+            System.Math.Max(platform3Half * 0.42, 0.7) + 0.8,
+            groundMax + structure - 0.5, groundMax + total + 1.5);
     }
 
     // --------------------------------------------------------------------- dam
@@ -714,6 +754,23 @@ public static class LandmarkObstacles
     }
 
     // ----------------------------------------------------------------- helpers
+
+    /// <summary>
+    /// True when the tower at <paramref name="side"/> of the west front should be
+    /// built: "both" keeps both, otherwise the world-north component of the
+    /// lateral axis picks the south or north corner (spec 0010 R03).
+    /// </summary>
+    private static bool TowerOnSide(string want, Vector2D lateral, int side)
+    {
+        if (string.IsNullOrEmpty(want) || want == "both"
+            || DeterministicMath.Abs(lateral.Y) < 1e-4)
+        {
+            return true;
+        }
+
+        int southSide = lateral.Y < 0.0 ? 1 : -1;
+        return want == "south" ? side == southSide : side != southSide;
+    }
 
     internal readonly struct Vector2D
     {

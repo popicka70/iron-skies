@@ -102,6 +102,15 @@ public sealed class StructureObstacleField : IObstacleField
         [JsonPropertyName("crossing_spire")]
         public bool? CrossingSpire { get; set; }
 
+        [JsonPropertyName("west_spire")]
+        public bool? WestSpire { get; set; }
+
+        [JsonPropertyName("west_tower_side")]
+        public string? WestTowerSide { get; set; }
+
+        [JsonPropertyName("crossing_dome")]
+        public bool? CrossingDome { get; set; }
+
         [JsonPropertyName("ring")]
         public List<double[]> Ring { get; set; } = new();
 
@@ -474,6 +483,9 @@ public sealed class StructureObstacleField : IObstacleField
                 WestTowersMeters = entry.WestTowersMeters,
                 CrossingMeters = entry.CrossingMeters,
                 CrossingSpire = entry.CrossingSpire ?? true,
+                WestSpire = entry.WestSpire ?? true,
+                WestTowerSide = entry.WestTowerSide ?? "both",
+                CrossingDome = entry.CrossingDome ?? false,
                 UpstreamDegrees = entry.Params?.UpstreamDeg,
                 CentreEast = entry.Centre[0],
                 CentreNorth = entry.Centre[1],

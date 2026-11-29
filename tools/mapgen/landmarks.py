@@ -37,10 +37,13 @@ _SLUG = re.compile(r"[a-z0-9-]+\Z")
 _OSM_REF = re.compile(r"(node|way|relation)/([0-9]+)\Z")
 _FIELDS = {"id", "name", "kind", "source", "osm", "lat", "lon", "heading_deg",
            "length_m", "width_m", "height_m", "west_towers_m", "crossing_m",
-           "crossing_spire", "style", "replace_generic", "chimneys",
-           "upstream_deg"}
+           "crossing_spire", "west_spire", "west_tower_side", "crossing_dome",
+           "style", "replace_generic", "chimneys", "upstream_deg"}
 # Optional tower fields only describe the assembly recipes that have towers.
 _TOWER_KINDS = ("abbey", "cathedral", "church")
+# Only the twin-front recipes have two west-façade towers to choose between.
+_TWIN_KINDS = ("abbey", "cathedral")
+_WEST_TOWER_SIDES = ("both", "south", "north")
 # Per-kind recipe parameters that the schema limits to one landmark kind.
 _UPSTREAM_KIND = "dam"
 
@@ -67,6 +70,9 @@ class LandmarkSpec:
     west_towers_m: float | None = None
     crossing_m: float | None = None
     crossing_spire: bool | None = None
+    west_spire: bool | None = None
+    west_tower_side: str | None = None
+    crossing_dome: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -188,10 +194,11 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
     if crossing is not None and crossing < 0.0:
         raise SystemExit(f"{where}: 'crossing_m' must be >= 0, got {crossing!r}")
     if (west_towers is not None or crossing is not None
-            or "crossing_spire" in entry) and kind not in _TOWER_KINDS:
-        raise SystemExit(f"{where}: 'west_towers_m', 'crossing_m' and "
-                         f"'crossing_spire' only apply to kind "
-                         f"{', '.join(_TOWER_KINDS)} (got {kind!r})")
+            or "crossing_spire" in entry or "west_spire" in entry
+            or "crossing_dome" in entry) and kind not in _TOWER_KINDS:
+        raise SystemExit(f"{where}: 'west_towers_m', 'crossing_m', "
+                         f"'crossing_spire', 'west_spire' and 'crossing_dome' "
+                         f"only apply to kind {', '.join(_TOWER_KINDS)} (got {kind!r})")
     # A non-zero apex must rise above the nave ridge it is measured with.
     if west_towers is not None and west_towers != 0.0 and west_towers <= height:
         raise SystemExit(f"{where}: 'west_towers_m' {west_towers:g} must exceed "
@@ -203,6 +210,33 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
     if crossing_spire is not None and not isinstance(crossing_spire, bool):
         raise SystemExit(f"{where}: 'crossing_spire' must be true or false, "
                          f"got {crossing_spire!r}")
+
+    # West-tower silhouette (spec 0010 R03): `west_spire = false` is a flat top
+    # with a 1.5 m parapet, and `west_tower_side` keeps one tower of a twin front.
+    west_spire = entry.get("west_spire")
+    if west_spire is not None and not isinstance(west_spire, bool):
+        raise SystemExit(f"{where}: 'west_spire' must be true or false, "
+                         f"got {west_spire!r}")
+    west_tower_side = entry.get("west_tower_side")
+    if west_tower_side is not None:
+        if kind not in _TWIN_KINDS:
+            raise SystemExit(f"{where}: 'west_tower_side' only applies to the "
+                             f"twin-front kinds {', '.join(_TWIN_KINDS)} "
+                             f"(got {kind!r})")
+        if west_tower_side not in _WEST_TOWER_SIDES:
+            raise SystemExit(f"{where}: 'west_tower_side' must be one of "
+                             f"{', '.join(repr(s) for s in _WEST_TOWER_SIDES)}, "
+                             f"got {west_tower_side!r}")
+
+    # Crossing dome (spec 0010 R03): the dome replaces the crossing tower/spire,
+    # and `crossing_m` is the lantern apex it must reach.
+    crossing_dome = entry.get("crossing_dome")
+    if crossing_dome is not None and not isinstance(crossing_dome, bool):
+        raise SystemExit(f"{where}: 'crossing_dome' must be true or false, "
+                         f"got {crossing_dome!r}")
+    if crossing_dome is True and (crossing is None or crossing == 0.0):
+        raise SystemExit(f"{where}: 'crossing_dome = true' needs a non-zero "
+                         "'crossing_m' for the lantern apex")
 
     # Reservoir bearing for the dam recipe (spec 0009 step 14). Only a dam has an
     # upstream side; 0–360 degrees, clockwise from north (360 = 0).
@@ -260,7 +294,9 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
         lat=lat, lon=lon, heading_deg=heading, length_m=length, width_m=width,
         height_m=height, style=style, replace_generic=replace_generic,
         chimneys=chimneys, upstream_deg=upstream, west_towers_m=west_towers,
-        crossing_m=crossing, crossing_spire=crossing_spire)
+        crossing_m=crossing, crossing_spire=crossing_spire,
+        west_spire=west_spire, west_tower_side=west_tower_side,
+        crossing_dome=crossing_dome)
 
 
 def load_landmarks(path: Path) -> list[LandmarkSpec]:
@@ -598,6 +634,12 @@ def landmark_entry(region_id: str, landmark: Landmark, cell: tuple[int, int]) ->
         entry["crossing_m"] = round(spec.crossing_m, 3)
     if spec.crossing_spire is not None:
         entry["crossing_spire"] = spec.crossing_spire
+    if spec.west_spire is not None:
+        entry["west_spire"] = spec.west_spire
+    if spec.west_tower_side is not None:
+        entry["west_tower_side"] = spec.west_tower_side
+    if spec.crossing_dome is not None:
+        entry["crossing_dome"] = spec.crossing_dome
     params = {}
     if spec.chimneys is not None:
         params["chimneys"] = spec.chimneys
