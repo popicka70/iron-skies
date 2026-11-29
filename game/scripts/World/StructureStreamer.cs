@@ -907,7 +907,6 @@ public sealed partial class StructureStreamer : Node3D
         {
             WorstCommitMilliseconds = frame;
         }
-
     }
 
     // ------------------------------------------------------------------ loading

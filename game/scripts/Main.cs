@@ -791,7 +791,6 @@ public partial class Main : Node3D
             GD.PushError("Simulation diverged; resetting.");
             ResetFlight();
         }
-
     }
 
     /// <summary>
