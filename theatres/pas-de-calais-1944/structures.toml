@@ -19,8 +19,11 @@ block_size_m = 8000                   # L2 block cells
 # Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
 # grid. Covers lat 49.6–51.1, lon 1.4–3.2 E: the projected extent before
 # snapping is east 116,512…256,365 m, north 48,220…224,007 m. structures.toml is
-# the only authority for a region's bounds.
-bounds_m = [112000, 48000, 264000, 232000]   # west, south, east, north
+# the only authority for a region's bounds. The south edge is extended from
+# 48,000 to 24,000 m (R03's north edge) so the Beauvais–Compiègne band
+# (lat 49.25–49.6, east of R02) is not left without structures; R02/R03 own
+# any overlap.
+bounds_m = [112000, 24000, 264000, 232000]   # west, south, east, north
 tier = "A"
 palette = "nord"                      # game/assets/structures/palettes/nord.json
 
