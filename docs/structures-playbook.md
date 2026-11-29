@@ -297,14 +297,23 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
 2. Add a `[[landmark]]` entry to `theatres/<id>/landmarks.toml` with a `kind` from the
    architecture doc table; set `height_m` from a cited source (Wikipedia/Mérimée) or a
    reasoned estimate stated in a TOML comment.
-3. Structures gone since 1944 use `source = "manual"` with lat/lon, heading, size and a
+3. Abbeys, cathedrals and churches accept the optional tower overrides from spec 0009
+   step 13e: `west_towers_m` (apex incl. spire; `0` = no west towers), `crossing_m`
+   (apex of a crossing tower at ~60 % of the length; absent or `0` = none) and
+   `crossing_spire` (default `true`; `false` = flat-topped lantern). All are metres
+   above the landmark's ground, must exceed `height_m` when non-zero, and are only
+   valid on those three kinds. Cite each number in a comment; omit the key when the
+   recipe's derived value is right, so the bundle stays byte-identical.
+4. Structures gone since 1944 use `source = "manual"` with lat/lon, heading, size and a
    comment naming the historical source.
-4. A point-only feature uses `osm = "node/<n>"` plus `heading_deg`/`length_m`/`width_m`;
+5. A point-only feature uses `osm = "node/<n>"` plus `heading_deg`/`length_m`/`width_m`;
    a linear way (bridge, dam crest) uses `osm = "way/<n>"` plus `width_m` and its ring
    is the way buffered by `width_m / 2` with flat caps. A `bridge_bascule` on a linear
    way suppresses that way's generic bridge line; the way id appears in
    `counts.network.landmark_bridges`.
-5. Rebuild, run the checker, review at 300 m from two sides (§4.6).
+6. Rebuild, run the checker, review at 300 m from two sides (§4.6). If only landmarks
+   changed, `--landmarks-only` rewrites `landmarks.json` and `counts.landmarks` in the
+   existing bundle and is byte-identical to a full build's landmark output.
 
 ## 5. Era rules guide
 

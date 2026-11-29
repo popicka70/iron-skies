@@ -23,12 +23,17 @@ source = "osm"
 # Footprint 105 × 57 m (3,725 m²); the cathedral is 102 m long.
 osm = "way/132132649"
 # Hauteur sous voûte 23.3 m (monumentshistoriques.free.fr, "Chronologie" of
-# Notre-Dame de Bayeux); the west towers stand 76.6 m
-# (aroundus.com, "environ 76,6 mètres"). height_m is the nave ridge, so the
-# gothic recipe derives the twin west towers at 3.9 × the ridge ≈ 91 m — taller
-# than the real 76.6 m. Same recipe limitation as the R01 abbeys; recorded, not
-# worked around in data.
+# Notre-Dame de Bayeux); the west towers stand 76.6 m (Wikipedia fr
+# "Cathédrale Notre-Dame de Bayeux": "Hauteur des flèches de la façade
+# occidentale 76,60 m"; the cathedral's own history gives 73 and 75 m). The
+# crossing lantern was rebuilt in 1866 with an octagonal stage, copper dome and
+# short spire (Wikipedia fr, citing Pouchain 1984); franceeternelle.fr
+# "Cathédrale Notre-Dame de Bayeux" puts the tour-lanterne at 75 m. The 1944
+# building still had this 19th-century dome-spire, hence crossing_spire = true.
 height_m = 23.3
+west_towers_m = 76.6
+crossing_m = 75.0
+crossing_spire = true
 style = "gothic"
 replace_generic = true
 
@@ -43,13 +48,13 @@ source = "osm"
 osm = "way/63420359"
 # Hauteur de la nef 28 m, tour-lanterne 51 m (cathedrale-rouen.net, "Le plan");
 # the cast-iron spire on the crossing lantern reaches 151 m
-# (cathedrale-rouen.net and the DRAC Normandie note). The kit has no crossing
-# spire parameter: it puts octagonal spires on the two west-façade towers at
-# 3.9 × the ridge ≈ 109 m, which is neither the 151 m crossing spire nor the
-# 75–77 m west towers. Expressing the crossing spire needs a LandmarkKit
-# parameter (tower vs crossing) — noted for later in spec 0010 R02; height_m
-# stays the nave ridge per the schema.
+# (cathedrale-rouen.net: "Hauteur totale de la flèche 151,00 m"). The west
+# towers are 82 m (Tour Saint-Romain) and 75 m (Tour de Beurre)
+# (cathedrale-rouen.net); one west_towers_m value serves both, so use the
+# taller. height_m stays the nave ridge per the schema.
 height_m = 28.0
+crossing_m = 151.0
+west_towers_m = 82.0
 style = "gothic"
 replace_generic = true
 
@@ -62,12 +67,19 @@ source = "osm"
 # wikidata Q1589963, wikipedia fr:Abbaye Saint-Ouen de Rouen. Footprint
 # 142 × 59 m (5,183 m²); the abbey church is 137 m long.
 osm = "way/64451463"
-# 33 m under the vaults and a 80 m crossing tower (rouen.fr "Restaurons
-# Saint-Ouen"; visiterouen.com gives 137 m × 33 m, tower 80 m). height_m is the
-# nave ridge; the gothic recipe derives the west-tower spires at 3.9 × 33 ≈
-# 129 m, well above the real 80 m crossing tower. Note for the same recipe
-# parameter as Rouen cathedral (crossing tower vs west towers).
+# 33 m under the vaults. The central "tour couronnée" on the crossing is 82 m
+# (Wikipedia fr "Abbaye Saint-Ouen de Rouen": "Elle mesure 82 mètres"; rouen.fr
+# "Restaurons Saint-Ouen" gives 80 m) and is not a lantern: crossing_spire =
+# false, a flat-topped tower. The west façade was completed in neo-Gothic style
+# in 1845–1852 (Wikipedia fr), so its twin spires stood in 1944; Adolphe
+# Joanne, "La Normandie" (Hachette) gives "deux tours hautes de 76 met. 50
+# cent.", and cosmovisions.com quotes the same 19th-century description
+# ("flèches ... atteignent une hauteur de 76 m"). The brief's ~85 m is higher
+# than both sources, so the source value 76.5 m is used.
 height_m = 33.0
+crossing_m = 82.0
+crossing_spire = false
+west_towers_m = 76.5
 style = "gothic"
 replace_generic = true
 
@@ -120,14 +132,18 @@ source = "osm"
 # 64 × 42 m (1,566 m²); the nave is 70 m long. The island village stays
 # generic; only the abbey church is replaced.
 osm = "way/322437078"
-# The Romanesque nave walls are 17 m high and the vault is 25 m
-# (foyers-ardents.org, "Le Mont-Saint-Michel au fil de sa construction": 70 m
-# long, 17 m walls, 25 m under the vault); the abbey platform sits 80 m above
-# the sea (abbaye-mont-saint-michel.fr). height_m is the nave ridge; the gothic
-# recipe derives west-façade towers at 3.9 × 25 ≈ 98 m — the abbey church has
-# no west towers (classical façade of 1780) and the summit is 80 m. Same recipe
-# limitation as Rouen/Saint-Ouen; flagged for later.
+# The Romanesque nave is 70 m long with 17 m walls and a 25 m vault
+# (foyers-ardents.org, "Le Mont-Saint-Michel au fil de sa construction").
+# The abbey church has no west towers (classical façade of 1780), so
+# west_towers_m = 0. Wikipedia fr "Abbaye du Mont-Saint-Michel" gives the
+# church floor at 78.60 m altitude; the crossing tower top is 34.70 m above
+# that floor and the neo-Gothic spire 39.80 m (ermakvagus.com, from the same
+# survey), i.e. 74.5 m to the spire apex, and the 4 m statue reaches 157.10 m
+# above the shore. The brief's 45 m is lower than the source, so the source
+# value 74.5 m is used for the crossing apex.
 height_m = 25.0
+west_towers_m = 0.0
+crossing_m = 74.5
 style = "gothic"
 replace_generic = true
 

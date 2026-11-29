@@ -188,6 +188,11 @@ osm = "way/24019543"               #   (verify the id in the PBF; never guess)
 # length_m = 325.0
 # width_m = 9.0
 height_m = 18.0                    # wall height; the nave ridge for abbey/church
+# Optional per-landmark tower overrides (spec 0009 step 13e), metres above the
+# landmark's ground. Absent = the recipe's derived value.
+# west_towers_m = 46.0             # west-façade tower apex incl. spire; 0 = none
+# crossing_m = 151.0               # crossing-tower apex; absent or 0 = none
+# crossing_spire = true            # false = flat-topped lantern, no spire
 style = "medieval"                 # kit style variant for the kind
 replace_generic = true             # suppress generic records inside the footprint
 ```
@@ -203,12 +208,27 @@ when an object is not found in the pinned PBF.
 | --- | --- |
 | `castle` | curtain wall along the outline (thickness 2.5 m, crenellated top band), round towers at outline vertices with turn > 35°, a square keep at the footprint centroid (1.8 × wall height, ≈18 % of the shorter OBB side) |
 | `chateau` | corps de logis on the main OBB (mansard or steep hip), corner pavilions with pyramid roofs, optional wings from the OBB decomposition |
-| `abbey`, `cathedral` | nave on the long axis with its ridge at `height_m`, buttresses every 6.5 m, transept at 2/3 length if the OBB width allows, west-front twin towers on the façade corners (square shaft to 2.1 × `height_m`, octagonal spire to 3.3 ×; 2.6/3.9 for `gothic`), half-octagon apse at the east end |
-| `church` | nave + single west tower with spire (better than the generic record for named churches) |
+| `abbey`, `cathedral` | nave on the long axis with its ridge at `height_m`, buttresses every 6.5 m, transept at 2/3 length if the OBB width allows, west-front twin towers on the façade corners (square shaft to 2.1 × `height_m`, octagonal spire to 3.3 ×; 2.6/3.9 for `gothic`), half-octagon apse at the east end. `west_towers_m` replaces the derived apex with the same shaft proportion (0 removes the towers); `crossing_m` adds a square crossing tower at 60 % of the length (side ≈ 0.9 × nave width, shaft to 55 % of the apex) with an octagonal spire, or a flat-topped lantern when `crossing_spire = false` |
+| `church` | nave + single west tower with spire (better than the generic record for named churches); `west_towers_m` sets the tower apex (0 removes it) |
 | `lighthouse` | tapered round tower (16 sides near, 8 coarse), white with one dark band, gallery ring at 90 % of the focal height and a dark lantern with a dome cap; `height_m` is the focal height |
 | `works` | seeded grid of separate plots on the OBB (≤220 × 60 m, 25–40 m yards, 35–50 % building coverage): 14–20 m rolling-mill sheds (sawtooth/pitched), 8–10 m pitched stores, a 20 m flat-roof brick power house and a 120 × 15 m coke battery with a row of short stacks. `style = "steelworks"` keeps a two-by-two empty yard with 2–3 35–40 m blast furnaces (top platform and slanted charging bridge), 1–2 30 m gas holders and exactly two 50–60 m brick chimneys. Walls 120 m or longer use pilaster bands instead of a window grid; the coarse LOD is the same layout with plain boxes and 8-sided vertical elements |
 | `bridge_bascule` | deck at the abutment heights (road surface drawn with the network shader), parapet railings, lowered leaf girders, a raised 6–8 m counterweight frame at the west bank with an operator cabin, and masonry piers; suppresses the generic bridge line of the referenced linear way |
 | `dam` | gravity wall across the valley along the footprint/way, crest road, spillway notch (spec 0009 step 14) |
+
+**Tower and crossing overrides** (spec 0009 step 13e) — the `abbey`, `cathedral` and
+`church` recipes accept three optional, per-landmark fields, all metres above the
+landmark's ground like `height_m`:
+
+- `west_towers_m` — apex of the west-façade tower(s) including the spire. `0` removes
+  them; an absent key keeps the recipe's derived apex (so old bundles are unchanged).
+- `crossing_m` — apex of a crossing tower at ~60 % of the length from the west end.
+  Absent or `0` means no crossing tower. Only valid on the three tower kinds.
+- `crossing_spire` — boolean, default `true`: an octagonal spire on the crossing tower;
+  `false` gives a flat-topped lantern (Saint-Ouen).
+
+The validator rejects negative values, a non-zero apex that does not exceed
+`height_m`, and the fields on any other kind. `landmarks.json` emits each key only when
+it is present in the TOML, so a landmark without them has byte-identical output.
 
 **Pipeline** — the builder resolves each landmark's footprint (or manual box), writes
 `structures/landmarks.json` (id, kind, style, params, footprint ring in local metres,

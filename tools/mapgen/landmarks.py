@@ -36,8 +36,10 @@ LANDMARK_KEY_BASE = 0xF000000000000000
 _SLUG = re.compile(r"[a-z0-9-]+\Z")
 _OSM_REF = re.compile(r"(node|way|relation)/([0-9]+)\Z")
 _FIELDS = {"id", "name", "kind", "source", "osm", "lat", "lon", "heading_deg",
-           "length_m", "width_m", "height_m", "style", "replace_generic",
-           "chimneys"}
+           "length_m", "width_m", "height_m", "west_towers_m", "crossing_m",
+           "crossing_spire", "style", "replace_generic", "chimneys"}
+# Optional tower fields only describe the assembly recipes that have towers.
+_TOWER_KINDS = ("abbey", "cathedral", "church")
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,9 @@ class LandmarkSpec:
     style: str
     replace_generic: bool
     chimneys: int | None
+    west_towers_m: float | None = None
+    crossing_m: float | None = None
+    crossing_spire: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -170,6 +175,31 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
                              f"number, got {chimneys!r}")
         chimneys = int(chimneys)
 
+    # Per-landmark tower and crossing heights (spec 0009 step 13e). Absent keys
+    # keep the recipe's derived values, so old bundles stay byte-identical.
+    west_towers = _number(entry, "west_towers_m", where, required=False)
+    crossing = _number(entry, "crossing_m", where, required=False)
+    if west_towers is not None and west_towers < 0.0:
+        raise SystemExit(f"{where}: 'west_towers_m' must be >= 0, got {west_towers!r}")
+    if crossing is not None and crossing < 0.0:
+        raise SystemExit(f"{where}: 'crossing_m' must be >= 0, got {crossing!r}")
+    if (west_towers is not None or crossing is not None
+            or "crossing_spire" in entry) and kind not in _TOWER_KINDS:
+        raise SystemExit(f"{where}: 'west_towers_m', 'crossing_m' and "
+                         f"'crossing_spire' only apply to kind "
+                         f"{', '.join(_TOWER_KINDS)} (got {kind!r})")
+    # A non-zero apex must rise above the nave ridge it is measured with.
+    if west_towers is not None and west_towers != 0.0 and west_towers <= height:
+        raise SystemExit(f"{where}: 'west_towers_m' {west_towers:g} must exceed "
+                         f"'height_m' {height:g} when non-zero")
+    if crossing is not None and crossing != 0.0 and crossing <= height:
+        raise SystemExit(f"{where}: 'crossing_m' {crossing:g} must exceed "
+                         f"'height_m' {height:g} when non-zero")
+    crossing_spire = entry.get("crossing_spire")
+    if crossing_spire is not None and not isinstance(crossing_spire, bool):
+        raise SystemExit(f"{where}: 'crossing_spire' must be true or false, "
+                         f"got {crossing_spire!r}")
+
     osm = None
     lat = lon = heading = length = width = None
     if source == "osm":
@@ -214,7 +244,8 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
         id=slug, name=name, kind=kind, source=source, osm=osm,
         lat=lat, lon=lon, heading_deg=heading, length_m=length, width_m=width,
         height_m=height, style=style, replace_generic=replace_generic,
-        chimneys=chimneys)
+        chimneys=chimneys, west_towers_m=west_towers, crossing_m=crossing,
+        crossing_spire=crossing_spire)
 
 
 def load_landmarks(path: Path) -> list[LandmarkSpec]:
@@ -544,6 +575,14 @@ def landmark_entry(region_id: str, landmark: Landmark, cell: tuple[int, int]) ->
         "centre": [round(landmark.centre[0], 3), round(landmark.centre[1], 3)],
         "cell": [int(cell[0]), int(cell[1])],
     }
+    # Optional per-landmark tower heights (spec 0009 step 13e). Only present
+    # keys are emitted, so landmarks without them keep their old bytes.
+    if spec.west_towers_m is not None:
+        entry["west_towers_m"] = round(spec.west_towers_m, 3)
+    if spec.crossing_m is not None:
+        entry["crossing_m"] = round(spec.crossing_m, 3)
+    if spec.crossing_spire is not None:
+        entry["crossing_spire"] = spec.crossing_spire
     if spec.chimneys is not None:
         entry["params"] = {"chimneys": spec.chimneys}
     return entry

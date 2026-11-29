@@ -141,6 +141,15 @@ public sealed partial class StructureStreamer : Node3D
         [JsonPropertyName("height_m")]
         public float HeightMeters { get; set; }
 
+        [JsonPropertyName("west_towers_m")]
+        public float? WestTowersMeters { get; set; }
+
+        [JsonPropertyName("crossing_m")]
+        public float? CrossingMeters { get; set; }
+
+        [JsonPropertyName("crossing_spire")]
+        public bool? CrossingSpire { get; set; }
+
         [JsonPropertyName("ring")]
         public float[][] Ring { get; set; } = Array.Empty<float[]>();
 
@@ -166,6 +175,9 @@ public sealed partial class StructureStreamer : Node3D
         public string Kind { get; init; } = "";
         public string Style { get; init; } = "";
         public float Height { get; init; }
+        public float? WestTowersMeters { get; init; }
+        public float? CrossingMeters { get; init; }
+        public bool CrossingSpire { get; init; } = true;
         public Vector2 Centre { get; init; }
         public Vector2[] Ring { get; init; } = Array.Empty<Vector2>();   // relative
         public int Chimneys { get; init; } = 2;
@@ -1045,6 +1057,9 @@ public sealed partial class StructureStreamer : Node3D
                 Kind = entry.Kind,
                 Style = entry.Style,
                 Height = entry.HeightMeters,
+                WestTowersMeters = entry.WestTowersMeters,
+                CrossingMeters = entry.CrossingMeters,
+                CrossingSpire = entry.CrossingSpire ?? true,
                 Centre = new Vector2(entry.Centre[0], entry.Centre[1]),
                 Ring = ring,
                 Chimneys = entry.Params?.Chimneys ?? 2,
@@ -1122,6 +1137,9 @@ public sealed partial class StructureStreamer : Node3D
         var parameters = new LandmarkKit.Params
         {
             Chimneys = landmark.Chimneys,
+            WestTowersMeters = landmark.WestTowersMeters,
+            CrossingMeters = landmark.CrossingMeters,
+            CrossingSpire = landmark.CrossingSpire,
             Key = landmark.Key,
         };
         var nearParts = new Dictionary<string, int>();

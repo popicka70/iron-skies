@@ -2546,6 +2546,47 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
     return manifest
 
 
+def landmarks_only(theatre: Theatre, *, out_dir: Path | None = None,
+                   registry: list[str] | None = None,
+                   landmarks_file: Path | None = None) -> dict:
+    """Rewrite only ``landmarks.json`` and the manifest fields it feeds.
+
+    This is the merge step's landmark half without rebuilding cells or blocks
+    (spec 0009 step 13e). It resolves the footprints from the pinned PBF(s),
+    rewrites ``landmarks.json`` byte-for-byte as a full build would, and updates
+    ``counts.landmarks`` in the existing manifest. No cell, block, source or
+    attribution file is touched.
+    """
+    from fetch_structure_sources import osm_paths
+
+    if registry is None:
+        registry = load_registry()
+    if theatre.id in registry:
+        registry = list(registry[:registry.index(theatre.id) + 1])
+    regions = region_entries(theatre, registry)
+    if out_dir is None:
+        out_dir = theatre.output_dir()
+    if landmarks_file is None:
+        landmarks_file = default_landmarks_path(theatre.id)
+    manifest_path = out_dir / "manifest.json"
+    if not manifest_path.is_file():
+        raise SystemExit(f"{manifest_path}: no bundle manifest; run a full build "
+                         "before --landmarks-only")
+
+    landmark_specs = load_landmarks(landmarks_file)
+    landmarks = (resolve_landmarks(theatre, landmark_specs, osm_paths(theatre))
+                 if landmark_specs else [])
+    entries, skipped = write_landmarks(theatre, landmarks, regions, out_dir)
+
+    manifest = json.loads(manifest_path.read_text())
+    counts = manifest.setdefault("counts", {})
+    counts["landmarks"] = len(entries)
+    manifest_path.write_text(json.dumps(manifest, indent=1) + "\n")
+    print(f"Landmarks: {len(entries)} written, {skipped} owned by an earlier "
+          f"region (landmarks.json); manifest counts.landmarks = {len(entries)}")
+    return manifest
+
+
 def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
           ghsl_files: list[Path] | None = None, sample_height=None,
           out_dir: Path | None = None, registry: list[str] | None = None,
@@ -2645,6 +2686,9 @@ def main(argv: list[str]) -> int:
                              f"(default {DEFAULT_MAX_RSS_GIB:g})")
     parser.add_argument("--prune-buckets", action="store_true",
                         help="delete a tile's bucket once that tile has succeeded")
+    parser.add_argument("--landmarks-only", action="store_true",
+                        help="rewrite only landmarks.json and counts.landmarks "
+                             "in the existing bundle (spec 0009 step 13e)")
     parser.add_argument("--tile-cache", type=Path, default=None,
                         help="bucket/marker directory (default ~/.cache/iron-skies/"
                              "tiles/<id>); use separate ones for parallel worktrees")
@@ -2655,6 +2699,12 @@ def main(argv: list[str]) -> int:
         parser.error("--workers requires --tiled")
     if args.max_rss_gib <= 0:
         parser.error("--max-rss-gib must be positive")
+    if args.landmarks_only:
+        if args.tiled or args.force or args.prune_buckets:
+            parser.error("--landmarks-only cannot be combined with --tiled, "
+                         "--force or --prune-buckets")
+        landmarks_only(load_theatre(args.theatre))
+        return 0
     build(load_theatre(args.theatre), args, tiled=args.tiled,
           workers=args.workers, force=args.force,
           max_rss_gib=args.max_rss_gib, prune_buckets=args.prune_buckets,
