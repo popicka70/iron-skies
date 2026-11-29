@@ -317,11 +317,12 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    White Tower over 12 m walls is one entry) and `chimney_m` on `works` with
    `chimneys` (the stack apex for a non-`steelworks` layout; Battersea's two 1944
    103 m chimneys). Both must exceed `height_m`; absent = the recipe's derived value.
-   A `bridge_bascule` can name a closed `man_made=bridge` area instead of one deck way:
-   every bridge way whose midpoint lies inside the ring is suppressed, so the landmark
-   replaces the generic deck (Tower Bridge). Its `style = "tower_bridge"` builds the
-   two masonry towers at `height_m` and the high-level walkways instead of the small
-   Pegasus counterweight frame.
+   `style = "power_station"` builds one great hall on the works OBB instead of the
+   seeded plot grid. A `bridge_bascule` can name a closed `man_made=bridge` area
+   instead of one deck way: every bridge way whose midpoint lies inside the ring is
+   suppressed, so the landmark replaces the generic deck (Tower Bridge). Its
+   `style = "tower_bridge"` builds the two masonry towers at `height_m` and the
+   high-level walkways instead of the small Pegasus counterweight frame.
 
 4. Structures gone since 1944 use `source = "manual"` with lat/lon, heading, size and a
    comment naming the historical source.
