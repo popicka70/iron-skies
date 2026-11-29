@@ -20,6 +20,10 @@ public sealed class LandmarkDefinition
     public double? WestTowersMeters { get; init; }
     public double? CrossingMeters { get; init; }
     public bool CrossingSpire { get; init; } = true;
+
+    /// <summary>Compass bearing the dam reservoir lies in, or null (spec 0009 14).</summary>
+    public double? UpstreamDegrees { get; init; }
+
     public double CentreEast { get; init; }
     public double CentreNorth { get; init; }
 
@@ -81,6 +85,9 @@ public static class LandmarkObstacles
                 break;
             case "bridge_bascule":
                 Bascule(boxes, landmark.HeightMeters, ground, obb);
+                break;
+            case "dam":
+                Dam(boxes, landmark, ground, ring);
                 break;
             default:
                 // Unknown recipe: fall back to the footprint prism at height_m.
@@ -511,6 +518,52 @@ public static class LandmarkObstacles
         }
 
         public double Float() => (Next() >> 40) * (1.0 / 16777216.0);
+    }
+
+    // --------------------------------------------------------------------- dam
+
+    private static void Dam(List<ObstacleBox> boxes, LandmarkDefinition landmark,
+        IGroundSurface ground, Vector2D[] ring)
+    {
+        var ringEastNorth = new double[ring.Length * 2];
+        for (int i = 0; i < ring.Length; i++)
+        {
+            ringEastNorth[i * 2] = ring[i].X;
+            ringEastNorth[i * 2 + 1] = ring[i].Y;
+        }
+
+        DamGeometry.Plan plan = DamGeometry.Compute(ringEastNorth, ground.HeightAt,
+            landmark.HeightMeters, landmark.Style == "arch",
+            landmark.UpstreamDegrees);
+
+        // One conservative box per wall segment, wide enough for the base of the
+        // batter and tall enough to the (possibly notched) crest.
+        foreach (DamGeometry.Segment segment in plan.Segments)
+        {
+            AddBox(boxes, new Vector2D(segment.CentreEast, segment.CentreNorth),
+                new Vector2D(segment.DirectionEast, segment.DirectionNorth),
+                segment.HalfLength + 0.05, segment.BaseHalfWidth + 0.05,
+                segment.BaseY, segment.TopY);
+        }
+
+        // The valve house sits on the crest above the wall boxes.
+        foreach (DamGeometry.Segment segment in plan.Segments)
+        {
+            if (segment.Notched)
+            {
+                continue;
+            }
+
+            var up = new Vector2D(segment.UpstreamEast, segment.UpstreamNorth);
+            var centre = new Vector2D(
+                (segment.StartEast + segment.EndEast) * 0.5 - up.X
+                    * segment.CrestHalfWidth * 0.25,
+                (segment.StartNorth + segment.EndNorth) * 0.5 - up.Y
+                    * segment.CrestHalfWidth * 0.25);
+            AddBox(boxes, centre, new Vector2D(segment.DirectionEast,
+                segment.DirectionNorth), 2.3, 1.6, segment.TopY, segment.TopY + 4.5);
+            break;   // one house at one end, as the renderer builds it
+        }
     }
 
     // ---------------------------------------------------------- bridge bascule

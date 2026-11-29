@@ -107,6 +107,15 @@ public sealed class StructureObstacleField : IObstacleField
 
         [JsonPropertyName("centre")]
         public List<double> Centre { get; set; } = new();
+
+        [JsonPropertyName("params")]
+        public LandmarkParams? Params { get; set; }
+    }
+
+    private sealed class LandmarkParams
+    {
+        [JsonPropertyName("upstream_deg")]
+        public double? UpstreamDeg { get; set; }
     }
 
     private StructureObstacleField(Dictionary<string, Region> regions, List<string> order,
@@ -465,6 +474,7 @@ public sealed class StructureObstacleField : IObstacleField
                 WestTowersMeters = entry.WestTowersMeters,
                 CrossingMeters = entry.CrossingMeters,
                 CrossingSpire = entry.CrossingSpire ?? true,
+                UpstreamDegrees = entry.Params?.UpstreamDeg,
                 CentreEast = entry.Centre[0],
                 CentreNorth = entry.Centre[1],
                 Ring = ring,

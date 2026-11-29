@@ -259,6 +259,56 @@ Phase C — runtime
 14. [ ] Dam archetype on a synthetic test valley (no real dam in the square); first real
     dam in the next region.
 
+    **Result (2026-11-29, `feature/0009-dam`).** The recipe is shared by the renderer
+    and the obstacle hulls through the engine-free `DamGeometry` helper
+    (`src/IronSkies.FlightModel/World/DamGeometry.cs`), so the visible wall and the
+    crash boxes cannot drift. Footprint = crest way/area; axis = OBB long axis; wall
+    in ≤8 m segments, each base = lowest ground under it − 1.5 m, **one level crest**
+    = `height_m` above the lowest ground along the whole axis; segments whose ground
+    has reached the crest are skipped (the wall ends in the hillside). `style =
+    "gravity"` (default) is a trapezoid with the upstream face vertical and a
+    0.75 : 1 downstream batter; `style = "arch"` is a constant-thickness wall bowed
+    upstream on a circular arc through the abutment ends (rise 15 % of the chord,
+    thickness = `crest + 0.12 × local height`). Upstream is `upstream_deg` (0–360,
+    reservoir bearing) or the side whose ground 60 m out is lower on average; the
+    heuristic is documented in `DamGeometry` and the architecture table. Near LOD
+    adds the crest road + parapets, a 12 %-of-crest / 1.5 m spillway notch with a
+    14-step chute and a valve house; far LOD is the wall prisms only. Concrete is the
+    new palette wall row 11 (`.70/.69/.66`, weathered). `LandmarkObstacles` emits one
+    conservative box per wall segment to the crest (plus the valve house).
+    **Tests:** 5 xUnit `DamGeometryTests` on a synthetic V valley (level crest, wall
+    at the valley floor = `height_m` + footing, abutment cut-off, arch bow direction,
+    obstacle boxes covering the wall top) and Python `upstream_deg` parse/validation
+    (0–360, dam-only, emitted under `params` only when present). `dotnet test` 130
+    passed, 164 Python tests passed.
+    **First real dams (R02 `seine-cotentin-1944`)** — `--landmarks-only`, no full
+    region rebuild. `Barrage de Vezins` is manual: OSM `way/220894583` is the
+    demolished dam + power-plant **area** (`demolished:waterway=dam`,
+    `demolished:building=yes`, 259 × 79.5 m OBB), not the crest; the manual crest
+    follows its long axis (heading 84°) from CFBR (278 m long, 36 m high, crest 61 m,
+    built 1929–32) and Mon Eau/Wikidata coordinates, crest width 5.0 m (estimate),
+    `style = "arch"`, `upstream_deg = 180`. `Barrage de la Roche-qui-Boit` uses OSM
+    `way/130057698` (`razed:waterway=dam`, two-node 127.1 m crest), CFBR 15.4 m high /
+    125 m long, `style = "arch"`, `upstream_deg = 146.5` (razed reservoir centroid),
+    crest width 5.0 m. Both `replace_generic = false`; a decode of the R02 cells found
+    **0 generic records inside either crest buffer**, so the landmarks-only rewrite is
+    valid. The `--landmarks-only` guard now compares only `replace_generic`
+    footprints, so a new non-suppressing landmark is safe while adding/removing
+    suppression still refuses. R02 digest
+    **`4cdb47f96e1609efaaba9624847d49a4437d82ffcc6d119b1057a3a6cbe74dec`** (10,442
+    files, 9 landmarks, 0 checker issues). Landmark triangles: Vezins **1382 near /
+    370 coarse** (wall 370, crest 832, spillway 168, valve house 12), Roche **714 /
+    170** (wall 170, crest 364, spillway 168, valve house 12); base 43.3 m MSL and
+    18.8 m MSL. Review still `docs/media/structures/landmark-barrage-de-vezins-side.jpg`
+    (1280×720 q82) from downstream, ~300 m out, 120 m altitude, `--chase-distance 180
+    --chase-pitch 12 --chase-yaw 180` at spawn east −61222.6 / north −72978.1: the
+    downstream face is in shade (blue-grey concrete), the arch bows upstream away from
+    the camera, the level crest road/parapets, the lowered spillway notch and the
+    valve house read clearly; the modern terrain has no reservoir, so the upstream side
+    is dry (the dam was demolished 2019–20). Not ticked: the dam recipe and the two
+    R02 landmarks are done, but the step stays open until a gravity dam (R06/R07) is
+    reviewed in the same way.
+
 Phase D — gameplay and verification
 15. [x] Engine-free obstacle query (cell → OBBs, landmark hulls) and server crash check;
     unit tests incl. a spire and a bridge deck.

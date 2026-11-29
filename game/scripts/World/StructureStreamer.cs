@@ -166,6 +166,9 @@ public sealed partial class StructureStreamer : Node3D
     {
         [JsonPropertyName("chimneys")]
         public int? Chimneys { get; set; }
+
+        [JsonPropertyName("upstream_deg")]
+        public float? UpstreamDeg { get; set; }
     }
 
     /// <summary>One resolved landmark and its resident near/far meshes.</summary>
@@ -179,6 +182,7 @@ public sealed partial class StructureStreamer : Node3D
         public float? WestTowersMeters { get; init; }
         public float? CrossingMeters { get; init; }
         public bool CrossingSpire { get; init; } = true;
+        public float? UpstreamDegrees { get; init; }
         public Vector2 Centre { get; init; }
         public Vector2[] Ring { get; init; } = Array.Empty<Vector2>();   // relative
         public int Chimneys { get; init; } = 2;
@@ -744,7 +748,7 @@ public sealed partial class StructureStreamer : Node3D
         string[] kinds =
         {
             "castle", "chateau", "church", "abbey", "cathedral", "lighthouse",
-            "works", "bridge_bascule",
+            "works", "bridge_bascule", "dam",
         };
         foreach (string kind in kinds)
         {
@@ -753,6 +757,7 @@ public sealed partial class StructureStreamer : Node3D
                 "works" => "steelworks",
                 "abbey" => "romanesque",
                 "cathedral" => "gothic",
+                "dam" => "arch",
                 _ => "",
             };
             LandmarkKit.Build(kind, ring, 20.0f, style, parameters, palette,
@@ -1061,6 +1066,7 @@ public sealed partial class StructureStreamer : Node3D
                 WestTowersMeters = entry.WestTowersMeters,
                 CrossingMeters = entry.CrossingMeters,
                 CrossingSpire = entry.CrossingSpire ?? true,
+                UpstreamDegrees = entry.Params?.UpstreamDeg,
                 Centre = new Vector2(entry.Centre[0], entry.Centre[1]),
                 Ring = ring,
                 Chimneys = entry.Params?.Chimneys ?? 2,
@@ -1141,6 +1147,7 @@ public sealed partial class StructureStreamer : Node3D
             WestTowersMeters = landmark.WestTowersMeters,
             CrossingMeters = landmark.CrossingMeters,
             CrossingSpire = landmark.CrossingSpire,
+            UpstreamDegrees = landmark.UpstreamDegrees,
             Key = landmark.Key,
         };
         var nearParts = new Dictionary<string, int>();
@@ -1296,6 +1303,17 @@ public sealed partial class StructureStreamer : Node3D
 
     private Color LandmarkColour(Landmark landmark)
     {
+        // Dams are concrete: use the palette's appended concrete row (index 11 in
+        // normandy.json) with no facade windows (style 0). The seed keeps the
+        // per-landmark weathering the shader applies to walls (spec 0009 14).
+        if (landmark.Kind == "dam")
+        {
+            int wall = Math.Min(11, landmark.Palette.Data.Walls.Length - 1);
+            ulong mixed = (landmark.Key ^ (landmark.Key >> 29)) * 0xBF58476D1CE4E5B9UL;
+            float seed = ((mixed >> 40) & 255) / 255.0f;
+            return new Color(wall / 15.0f, 0.0f, 0.0f, seed);
+        }
+
         // Reuse the baked-mesh palette lookup: limestone walls and slate roofs for
         // the stone kinds. Abbeys/cathedrals take the church facade style (tall
         // lancet-like openings) rather than the generic abbey style, whose 3 m

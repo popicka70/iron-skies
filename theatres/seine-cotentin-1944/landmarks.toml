@@ -163,3 +163,55 @@ osm = "way/4409582"
 height_m = 10.0
 style = "fort"
 replace_generic = true
+
+[[landmark]]
+id = "barrage-de-vezins"
+name = "Barrage de Vezins"
+kind = "dam"
+source = "manual"
+# OSM way/220894583 is the demolished dam + power-plant *area*
+# (`demolished:waterway=dam`, `demolished:building=yes`, name "Barrage de
+# Vezins"), a 259 × 79.5 m OBB, not the crest line; using it as the dam area
+# would make an 80 m thick wall. The manual crest follows its long axis
+# (264.1° from the OSM ring's minimum-area rectangle, i.e. heading 84°).
+# Coordinates: CFBR "Vezins" 48.5786 N, 1.2336 W; Mon Eau ROE8509
+# 48.578826, -1.233580; Wikidata Q32827330 48°34'43"N 1°14'0"W.
+lat = 48.578826
+lon = -1.233580
+heading_deg = 84.0
+# CFBR "Vezins": 278 m long, 36 m high, multiple-arch (multi-voûtes) concrete
+# dam, crest altitude 61 m, 19 hm³ reservoir, built 1929–1932, demolished
+# 2019–2020.
+length_m = 278.0
+# No published crest width; 5 m is a reasoned estimate for a multiple-arch
+# crown road and keeps the recipe above its 4 m minimum.
+width_m = 5.0
+height_m = 36.0
+style = "arch"
+# The reservoir lay south of the crest; the Sélune flows north to the bay.
+upstream_deg = 180.0
+# The crest is over water/valley floor: no generic buildings to suppress, and
+# leaving replace_generic false keeps the existing cells valid for a
+# landmarks-only rewrite.
+replace_generic = false
+
+[[landmark]]
+id = "barrage-de-la-roche-qui-boit"
+name = "Barrage de la Roche-qui-Boit"
+kind = "dam"
+source = "osm"
+# OSM way/130057698: `razed:waterway=dam`, name "Barrage de la Roche qui
+# Boit", start_date 1919, wikidata Q114230785. A two-node linear way (127.1 m,
+# heading 303.3°, i.e. roughly perpendicular to the Sélune there) mapped as the
+# crest; the razed "Lac de la Roche Qui Boit" polygon is separate.
+osm = "way/130057698"
+# No published crest width; same 5 m reasoned estimate as Vezins.
+width_m = 5.0
+# CFBR "Roche Qui Boit": 15.4 m high, 125 m long, crest altitude 29.22 m,
+# multiple-arch (multi-voûtes) concrete dam, built 1916–1919, demolished 2023.
+height_m = 15.4
+style = "arch"
+# The razed reservoir polygon's centroid lies at bearing 146.5° from the crest
+# midpoint (the Sélune runs southwest past the dam), so that is upstream.
+upstream_deg = 146.5
+replace_generic = false
