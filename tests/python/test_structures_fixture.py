@@ -189,7 +189,8 @@ def run_build(theatre: sc.Theatre, out_dir: Path,
               cache_dir: Path | None = None, workers: int = 1,
               force: bool = False, era_override: dict | None = None,
               prune_buckets: bool = False,
-              max_rss_gib: float = bs.DEFAULT_MAX_RSS_GIB) -> tuple[Path, str]:
+              max_rss_gib: float = bs.DEFAULT_MAX_RSS_GIB,
+              registry: list[str] | None = None) -> tuple[Path, str]:
     """Run the real builder on the fixture; return its manifest path and log.
 
     The landmark file is always passed: spec 0009 step 13a makes landmarks part
@@ -199,7 +200,7 @@ def run_build(theatre: sc.Theatre, out_dir: Path,
     with contextlib.redirect_stdout(buffer):
         bs.build(theatre, None, osm_file=osm_file, ghsl_files=[],
                  sample_height=lambda east, north: GROUND, out_dir=out_dir,
-                 registry=["fixture"], landmarks_file=LANDMARKS,
+                 registry=registry or ["fixture"], landmarks_file=LANDMARKS,
                  tiled=tiled, tile_cache_dir=cache_dir, workers=workers,
                  force=force, era_override=era_override,
                  prune_buckets=prune_buckets, max_rss_gib=max_rss_gib)
@@ -500,6 +501,21 @@ class FixtureBuildTests(unittest.TestCase):
 
 
 TILE_NAMES = ("-1_-1", "-1_0", "0_-1", "0_0")
+
+
+class RegistryPrefixTests(unittest.TestCase):
+    """A region's bundle depends only on itself and the regions listed before it."""
+
+    def test_later_registry_entries_do_not_change_the_bundle(self):
+        with tempfile.TemporaryDirectory() as temp:
+            temp = Path(temp)
+            theatre = fixture_theatre(temp)
+            alone, _ = run_build(theatre, temp / "alone")
+            # "later-region" has no config: it must never even be loaded.
+            followed, _ = run_build(theatre, temp / "followed",
+                                    registry=["fixture", "later-region"])
+            self.assertEqual(json.loads(followed.read_text())["registry"], ["fixture"])
+            self.assertEqual(cs.digest(alone)[0], cs.digest(followed)[0])
 
 
 class TiledResumeTests(unittest.TestCase):

@@ -2579,6 +2579,11 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
 
     if registry is None:
         registry = load_registry()
+    # Only this region and the regions before it can own its cells, so the
+    # manifest and the tile keys use that prefix: appending a later region to
+    # the registry must not change (or invalidate) an earlier region's bundle.
+    if theatre.id in registry:
+        registry = list(registry[:registry.index(theatre.id) + 1])
     regions = region_entries(theatre, registry)
     if osm_file is None:
         osm_file = osm_paths(theatre)
@@ -2606,8 +2611,8 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
             "code": code_hash(),
             "era": era_digest,
             "config": file_hash(config_path),
-            "registry": (file_hash(REGISTRY_PATH) if REGISTRY_PATH.exists()
-                         else value_hash(registry)),
+            "registry": value_hash([(region.id, list(region.bounds_m))
+                                    for region in regions]),
             "landmarks": file_hash(landmarks_file),
             # GHSL decides the era mask and the installed height sources decide
             # elevations and bridge types, so both invalidate tiles too.
@@ -2640,6 +2645,9 @@ def main(argv: list[str]) -> int:
                              f"(default {DEFAULT_MAX_RSS_GIB:g})")
     parser.add_argument("--prune-buckets", action="store_true",
                         help="delete a tile's bucket once that tile has succeeded")
+    parser.add_argument("--tile-cache", type=Path, default=None,
+                        help="bucket/marker directory (default ~/.cache/iron-skies/"
+                             "tiles/<id>); use separate ones for parallel worktrees")
     args = parser.parse_args(argv)
     if args.workers < 1:
         parser.error("--workers must be at least 1")
@@ -2649,7 +2657,8 @@ def main(argv: list[str]) -> int:
         parser.error("--max-rss-gib must be positive")
     build(load_theatre(args.theatre), args, tiled=args.tiled,
           workers=args.workers, force=args.force,
-          max_rss_gib=args.max_rss_gib, prune_buckets=args.prune_buckets)
+          max_rss_gib=args.max_rss_gib, prune_buckets=args.prune_buckets,
+          tile_cache_dir=args.tile_cache)
     return 0
 
 
