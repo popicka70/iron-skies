@@ -66,6 +66,9 @@ public sealed partial class StructureStreamer : Node3D
         public double CellSizeMeters { get; set; }
         public double BlockSizeMeters { get; set; }
         public string Palette { get; set; } = "normandy";
+
+        /// <summary>Region ids before (and including) this one, priority order.</summary>
+        public List<string> Registry { get; set; } = new();
         public List<Entry> Cells { get; set; } = new();
         public List<Entry> Blocks { get; set; } = new();
     }
@@ -79,7 +82,37 @@ public sealed partial class StructureStreamer : Node3D
         public int Meshes { get; set; }
         public int Lines { get; set; }
         public long Bytes { get; set; }
+
+        /// <summary>Bundle that owns this cell/block (spec 0010 P7).</summary>
+        [JsonIgnore]
+        public Region Region { get; set; } = null!;
     }
+
+    /// <summary>A bundle directory with a valid manifest and its resolved palette.</summary>
+    private sealed class Region
+    {
+        public required string Id { get; init; }
+        public required string Directory { get; init; }
+        public required Manifest Manifest { get; init; }
+        public required PaletteSet Palette { get; init; }
+        public int Cells;
+        public int Blocks;
+    }
+
+    /// <summary>One palette's data, lookup tables and shared materials.</summary>
+    private sealed class PaletteSet
+    {
+        public required string Name { get; init; }
+        public Palette Data { get; set; } = new();
+        public int[][] WallIndex { get; set; } = Array.Empty<int[]>();
+        public int[][] RoofIndex { get; set; } = Array.Empty<int[]>();
+        public int[] Style { get; set; } = Array.Empty<int>();
+        public ShaderMaterial InstancedMaterial { get; set; } = null!;
+        public ShaderMaterial BakedMaterial { get; set; } = null!;
+    }
+
+    /// <summary>Manifest data read before the palette and region objects exist.</summary>
+    private readonly record struct Bundle(string Id, string Directory, Manifest Manifest);
 
     /// <summary>`structures/landmarks.json` (spec 0009 steps 13a/13b).</summary>
     private sealed class LandmarkFile
@@ -136,6 +169,7 @@ public sealed partial class StructureStreamer : Node3D
         public Vector2 Centre { get; init; }
         public Vector2[] Ring { get; init; } = Array.Empty<Vector2>();   // relative
         public int Chimneys { get; init; } = 2;
+        public PaletteSet Palette { get; init; } = null!;
         public Node3D? Node;
         public MeshInstance3D? Near;
         public MeshInstance3D? NearDeck;
@@ -169,7 +203,8 @@ public sealed partial class StructureStreamer : Node3D
         public int Roof { get; set; }
     }
 
-    private readonly record struct Request(Kind Kind, int X, int Y, string Path);
+    private readonly record struct Request(Kind Kind, int X, int Y, string Path,
+        PaletteSet? Palette = null);
 
     private sealed class Decoded
     {
@@ -237,20 +272,19 @@ public sealed partial class StructureStreamer : Node3D
     private readonly Dictionary<long, Entry> _blockCatalog = new();
     private readonly Dictionary<long, Resident> _resident = new();
     private readonly List<Landmark> _landmarks = new();
+    private readonly HashSet<ulong> _landmarkKeys = new();
     private readonly Queue<Landmark> _pendingLandmarks = new();
     private readonly HashSet<long> _requested = new();
     private readonly Queue<Job> _jobs = new();
     private readonly BlockingCollection<Request> _requests = new();
     private readonly ConcurrentQueue<Decoded> _results = new();
+    private readonly Dictionary<string, PaletteSet> _palettes = new(StringComparer.Ordinal);
     private Thread? _worker;
     private ITerrainSource _map = null!;
-    private string _directory = "";
     private double _cellSize;
     private double _blockSize;
     private ArrayMesh[] _kit = Array.Empty<ArrayMesh>();
     private int[] _kitTriangles = Array.Empty<int>();
-    private ShaderMaterial _instancedMaterial = null!;
-    private ShaderMaterial _bakedMaterial = null!;
     private ShaderMaterial _networkMaterial = null!;
     // Raw surface layout shared by the baked and network meshes: positions and
     // the interleaved colour/UV/UV2 attribute buffer. The renderer allocates the
@@ -261,10 +295,7 @@ public sealed partial class StructureStreamer : Node3D
     private int _colourOffset;
     private int _uvOffset;
     private int _uv2Offset;
-    private Palette _palette = new();
-    private int[][] _wallIndex = Array.Empty<int[]>();
-    private int[][] _roofIndex = Array.Empty<int[]>();
-    private int[] _style = Array.Empty<int>();
+    private PaletteSet _defaultPalette = null!;
     private double _focusEast = double.NaN;
     private double _focusNorth = double.NaN;
     private double _workMilliseconds;
@@ -331,54 +362,108 @@ public sealed partial class StructureStreamer : Node3D
     }
 
     /// <summary>
-    /// Loads <c>&lt;directory&gt;/structures/manifest.json</c>. Returns false (and
-    /// stays inert) when the theatre has no structures bundle.
+    /// Discovers every <c>res://assets/terrain/*/structures/manifest.json</c> with a
+    /// valid v2 manifest, orders the regions by their registry lists and merges the
+    /// catalogs (spec 0010 P7). Returns false (and stays inert) when no bundle is
+    /// installed.
     /// </summary>
-    public bool Build(ITerrainSource map, string directory)
+    public bool Build(ITerrainSource map)
     {
         _map = map;
-        _directory = directory.TrimEnd('/') + "/structures";
-        string manifestPath = $"{_directory}/manifest.json";
-        if (!FileAccess.FileExists(manifestPath))
+        List<Bundle> bundles = OrderBundles(DiscoverBundles());
+        if (bundles.Count == 0)
         {
             GD.Print("Structures: no bundle for this theatre");
             return false;
         }
 
-        Manifest? manifest;
-        try
+        _cellSize = bundles[0].Manifest.CellSizeMeters;
+        _blockSize = bundles[0].Manifest.BlockSizeMeters > 0.0
+            ? bundles[0].Manifest.BlockSizeMeters : 8000.0;
+        foreach (Bundle bundle in bundles)
         {
-            manifest = JsonSerializer.Deserialize<Manifest>(
-                FileAccess.GetFileAsString(manifestPath), Options);
-        }
-        catch (JsonException error)
-        {
-            GD.PushError($"Structures manifest unreadable: {error.Message}");
-            return false;
-        }
-
-        if (manifest is null || manifest.Version != StructureCell.FormatVersion
-            || manifest.CellSizeMeters <= 0.0)
-        {
-            GD.PushError($"Structures manifest invalid or wrong version: {manifestPath}");
-            return false;
+            if (bundle.Manifest.CellSizeMeters != _cellSize
+                || (bundle.Manifest.BlockSizeMeters > 0.0
+                    && bundle.Manifest.BlockSizeMeters != _blockSize))
+            {
+                GD.PushWarning($"Structures: region {bundle.Id} uses a different cell grid "
+                               + $"({bundle.Manifest.CellSizeMeters:0}/"
+                               + $"{bundle.Manifest.BlockSizeMeters:0} m); using "
+                               + $"{_cellSize:0}/{_blockSize:0} m");
+            }
         }
 
-        _cellSize = manifest.CellSizeMeters;
-        _blockSize = manifest.BlockSizeMeters > 0.0 ? manifest.BlockSizeMeters : 8000.0;
-        foreach (Entry entry in manifest.Cells)
+        var shader = GD.Load<Shader>("res://assets/shaders/structure.gdshader");
+        _networkMaterial = new ShaderMaterial
         {
-            _cellCatalog[Key(Kind.Cell, entry.X, entry.Y)] = entry;
-            HasNetwork |= entry.Lines > 0;
+            Shader = GD.Load<Shader>("res://assets/shaders/network.gdshader"),
+        };
+
+        // One material pair per palette name, shared by every region that uses it.
+        var regions = new List<Region>(bundles.Count);
+        foreach (Bundle bundle in bundles)
+        {
+            string paletteName = string.IsNullOrEmpty(bundle.Manifest.Palette)
+                ? "normandy" : bundle.Manifest.Palette;
+            if (!_palettes.TryGetValue(paletteName, out PaletteSet? palette))
+            {
+                palette = LoadPaletteSet(paletteName);
+                palette.InstancedMaterial = NewMaterial(shader, palette, instanced: true);
+                palette.BakedMaterial = NewMaterial(shader, palette, instanced: false);
+                _palettes.Add(paletteName, palette);
+            }
+
+            regions.Add(new Region
+            {
+                Id = bundle.Id,
+                Directory = bundle.Directory,
+                Manifest = bundle.Manifest,
+                Palette = palette,
+            });
         }
 
-        foreach (Entry entry in manifest.Blocks)
+        _defaultPalette = regions[0].Palette;
+
+        // Merge catalogs keyed as before; ownership guarantees unique keys, so a
+        // conflict means two bundles disagree and the earlier registry region wins.
+        foreach (Region region in regions)
         {
-            _blockCatalog[Key(Kind.Block, entry.X, entry.Y)] = entry;
+            foreach (Entry entry in region.Manifest.Cells)
+            {
+                long key = Key(Kind.Cell, entry.X, entry.Y);
+                if (_cellCatalog.TryGetValue(key, out Entry? existing))
+                {
+                    WarnConflict(region, existing, "cell");
+                    continue;
+                }
+
+                entry.Region = region;
+                _cellCatalog.Add(key, entry);
+                region.Cells++;
+                HasNetwork |= entry.Lines > 0;
+            }
+
+            foreach (Entry entry in region.Manifest.Blocks)
+            {
+                long key = Key(Kind.Block, entry.X, entry.Y);
+                if (_blockCatalog.TryGetValue(key, out Entry? existing))
+                {
+                    WarnConflict(region, existing, "block");
+                    continue;
+                }
+
+                entry.Region = region;
+                _blockCatalog.Add(key, entry);
+                region.Blocks++;
+                HasNetwork |= entry.Lines > 0;
+            }
         }
 
-        LoadPalette(manifest.Palette);
-        LoadLandmarks();
+        foreach (Region region in regions)
+        {
+            LoadLandmarks(region);
+        }
+
         _kit = StructureKit.BuildAll();
         _kitTriangles = new int[_kit.Length];
         for (int i = 0; i < _kit.Length; i++)
@@ -386,13 +471,7 @@ public sealed partial class StructureStreamer : Node3D
             Godot.Collections.Array arrays = _kit[i].SurfaceGetArrays(0);
             _kitTriangles[i] = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length / 3;
         }
-        var shader = GD.Load<Shader>("res://assets/shaders/structure.gdshader");
-        _instancedMaterial = NewMaterial(shader, instanced: true);
-        _bakedMaterial = NewMaterial(shader, instanced: false);
-        _networkMaterial = new ShaderMaterial
-        {
-            Shader = GD.Load<Shader>("res://assets/shaders/network.gdshader"),
-        };
+
         InitSurfaceLayout();
         VerifyBufferLayout();
         WarmUp();
@@ -400,9 +479,170 @@ public sealed partial class StructureStreamer : Node3D
         _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "structures-io" };
         _worker.Start();
         _enabled = true;
-        GD.Print($"Structures: {_cellCatalog.Count} cells @ {_cellSize:0} m, "
-                 + $"{_blockCatalog.Count} blocks @ {_blockSize:0} m, palette {manifest.Palette}");
+        var summary = new System.Text.StringBuilder("Structures:");
+        foreach (Region region in regions)
+        {
+            if (summary.Length > "Structures:".Length)
+            {
+                summary.Append(',');
+            }
+
+            summary.Append(' ').Append(region.Id)
+                .Append(" (").Append(region.Cells).Append(" cells, ")
+                .Append(region.Blocks).Append(" blocks)");
+        }
+
+        summary.Append("; ").Append(_cellCatalog.Count).Append(" cells @ ")
+            .Append(_cellSize.ToString("0")).Append(" m, ")
+            .Append(_blockCatalog.Count).Append(" blocks @ ")
+            .Append(_blockSize.ToString("0")).Append(" m; palettes ")
+            .Append(string.Join(", ", _palettes.Keys));
+        GD.Print(summary.ToString());
         return true;
+    }
+
+    private static List<Bundle> DiscoverBundles()
+    {
+        var bundles = new List<Bundle>();
+        string[] directories;
+        try
+        {
+            directories = DirAccess.GetDirectoriesAt("res://assets/terrain");
+        }
+        catch (Exception error)
+        {
+            GD.PushError($"Structures: cannot list terrain bundles: {error.Message}");
+            return bundles;
+        }
+
+        foreach (string id in directories)
+        {
+            string directory = $"res://assets/terrain/{id}/structures";
+            string manifestPath = $"{directory}/manifest.json";
+            if (!FileAccess.FileExists(manifestPath))
+            {
+                continue;
+            }
+
+            Manifest? manifest;
+            try
+            {
+                manifest = JsonSerializer.Deserialize<Manifest>(
+                    FileAccess.GetFileAsString(manifestPath), Options);
+            }
+            catch (JsonException error)
+            {
+                GD.PushError($"Structures manifest unreadable: {manifestPath}: {error.Message}");
+                continue;
+            }
+
+            if (manifest is null || manifest.Version != StructureCell.FormatVersion
+                || manifest.CellSizeMeters <= 0.0)
+            {
+                GD.PushError($"Structures manifest invalid or wrong version: {manifestPath}");
+                continue;
+            }
+
+            bundles.Add(new Bundle(id, directory, manifest));
+        }
+
+        return bundles;
+    }
+
+    /// <summary>
+    /// Orders region bundles by the registry lists in their manifests: every entry
+    /// precedes the regions after it, and ids break ties (spec 0010 P7).
+    /// </summary>
+    private static List<Bundle> OrderBundles(List<Bundle> bundles)
+    {
+        var byId = new Dictionary<string, Bundle>(StringComparer.Ordinal);
+        foreach (Bundle bundle in bundles)
+        {
+            byId[bundle.Id] = bundle;
+        }
+
+        var predecessors = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (Bundle bundle in bundles)
+        {
+            predecessors[bundle.Id] = new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        foreach (Bundle bundle in bundles)
+        {
+            List<string> registry = bundle.Manifest.Registry;
+            for (int i = 0; i < registry.Count; i++)
+            {
+                if (!byId.ContainsKey(registry[i]))
+                {
+                    continue;
+                }
+
+                for (int j = i + 1; j < registry.Count; j++)
+                {
+                    if (byId.ContainsKey(registry[j]))
+                    {
+                        predecessors[registry[j]].Add(registry[i]);
+                    }
+                }
+            }
+        }
+
+        var ready = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (Bundle bundle in bundles)
+        {
+            if (predecessors[bundle.Id].Count == 0)
+            {
+                ready.Add(bundle.Id);
+            }
+        }
+
+        var ordered = new List<Bundle>(bundles.Count);
+        var done = new HashSet<string>(StringComparer.Ordinal);
+        while (done.Count < bundles.Count)
+        {
+            if (ready.Count == 0)
+            {
+                GD.PushWarning("Structures: region registry order is cyclic; using id order");
+                var remaining = new SortedSet<string>(StringComparer.Ordinal);
+                foreach (Bundle bundle in bundles)
+                {
+                    if (!done.Contains(bundle.Id))
+                    {
+                        remaining.Add(bundle.Id);
+                    }
+                }
+
+                foreach (string id in remaining)
+                {
+                    done.Add(id);
+                    ordered.Add(byId[id]);
+                }
+
+                break;
+            }
+
+            string next = ready.Min!;
+            ready.Remove(next);
+            done.Add(next);
+            ordered.Add(byId[next]);
+            foreach (Bundle bundle in bundles)
+            {
+                if (!done.Contains(bundle.Id) && predecessors[bundle.Id].Remove(next)
+                    && predecessors[bundle.Id].Count == 0)
+                {
+                    ready.Add(bundle.Id);
+                }
+            }
+        }
+
+        return ordered;
+    }
+
+    private static void WarnConflict(Region region, Entry existing, string kind)
+    {
+        GD.PushWarning($"Structures: region {region.Id} also claims {kind} "
+                       + $"({existing.X}, {existing.Y}) owned by {existing.Region.Id}; "
+                       + "keeping the earlier region");
     }
 
     /// <summary>
@@ -665,7 +905,8 @@ public sealed partial class StructureStreamer : Node3D
                 double distance = RectDistance(x, y, size);
                 if (distance <= radius)
                 {
-                    wanted.Add((distance, new Request(kind, x, y, $"{_directory}/{entry.File}"), key));
+                    wanted.Add((distance, new Request(kind, x, y,
+                        $"{entry.Region.Directory}/{entry.File}", entry.Region.Palette), key));
                 }
             }
         }
@@ -732,13 +973,13 @@ public sealed partial class StructureStreamer : Node3D
     // --------------------------------------------------------------- landmarks
 
     /// <summary>
-    /// Reads the theatre-wide landmark list once (spec 0009 steps 13a/13b). The
-    /// file is written by build_structures.py next to manifest.json; a region
-    /// without landmarks simply has no file.
+    /// Reads one region's landmark list (spec 0009 steps 13a/13b, union in spec
+    /// 0010 P7). The file is written by build_structures.py next to manifest.json;
+    /// a region without landmarks simply has no file.
     /// </summary>
-    private void LoadLandmarks()
+    private void LoadLandmarks(Region region)
     {
-        string path = $"{_directory}/landmarks.json";
+        string path = $"{region.Directory}/landmarks.json";
         if (!FileAccess.FileExists(path))
         {
             return;
@@ -769,6 +1010,13 @@ public sealed partial class StructureStreamer : Node3D
                 continue;
             }
 
+            if (!_landmarkKeys.Add(entry.Key))
+            {
+                GD.PushWarning($"Structures: landmark {entry.Id} is also in an earlier "
+                               + "region; keeping the earlier one");
+                continue;
+            }
+
             var ring = new Vector2[entry.Ring.Length];
             bool valid = true;
             for (int i = 0; i < ring.Length; i++)
@@ -785,6 +1033,7 @@ public sealed partial class StructureStreamer : Node3D
 
             if (!valid)
             {
+                _landmarkKeys.Remove(entry.Key);
                 GD.PushWarning($"Structures: landmark {entry.Id} has a malformed ring");
                 continue;
             }
@@ -799,10 +1048,11 @@ public sealed partial class StructureStreamer : Node3D
                 Centre = new Vector2(entry.Centre[0], entry.Centre[1]),
                 Ring = ring,
                 Chimneys = entry.Params?.Chimneys ?? 2,
+                Palette = region.Palette,
             });
         }
 
-        GD.Print($"Structures: {_landmarks.Count} landmark(s) in landmarks.json");
+        GD.Print($"Structures: {file.Landmarks.Count} landmark(s) from {region.Id}");
     }
 
     /// <summary>
@@ -894,10 +1144,10 @@ public sealed partial class StructureStreamer : Node3D
         AddChild(node);
         landmark.Node = node;
         bool shadows = DistanceToFocus(landmark.Centre) <= LandmarkShadowRadius;
-        landmark.Near = MakeLandmarkMesh(node, "Near", near, _bakedMaterial,
+        landmark.Near = MakeLandmarkMesh(node, "Near", near, landmark.Palette.BakedMaterial,
             new Vector4(-2.0f, -1.0f, LandmarkNearFadeStart, LandmarkNearFadeEnd),
             0.0f, LandmarkNearRange, shadows);
-        landmark.Coarse = MakeLandmarkMesh(node, "Far", coarse, _bakedMaterial,
+        landmark.Coarse = MakeLandmarkMesh(node, "Far", coarse, landmark.Palette.BakedMaterial,
             new Vector4(LandmarkNearFadeStart, LandmarkNearFadeEnd,
                 LandmarkFarFadeStart, LandmarkFarFadeEnd),
             2400.0f, LandmarkFarRange, false);
@@ -1049,7 +1299,8 @@ public sealed partial class StructureStreamer : Node3D
             index = 0;
         }
 
-        return PaletteColour((byte)index, (byte)(landmark.Key & 7), landmark.Key);
+        return PaletteColour(landmark.Palette, (byte)index, (byte)(landmark.Key & 7),
+            landmark.Key);
     }
 
     private double DistanceToFocus(Vector2 point)
@@ -1402,7 +1653,8 @@ public sealed partial class StructureStreamer : Node3D
         buffer[o + 0] = xAxis.X; buffer[o + 1] = yAxis.X; buffer[o + 2] = zAxis.X; buffer[o + 3] = origin.X;
         buffer[o + 4] = xAxis.Y; buffer[o + 5] = yAxis.Y; buffer[o + 6] = zAxis.Y; buffer[o + 7] = origin.Y;
         buffer[o + 8] = xAxis.Z; buffer[o + 9] = yAxis.Z; buffer[o + 10] = zAxis.Z; buffer[o + 11] = origin.Z;
-        Color colour = PaletteColour(record.Archetype, record.Variant, record.Id);
+        Color colour = PaletteColour(PaletteOf(job.Decoded.Request), record.Archetype,
+            record.Variant, record.Id);
         buffer[o + 12] = colour.R; buffer[o + 13] = colour.G; buffer[o + 14] = colour.B; buffer[o + 15] = colour.A;
         buffer[o + 16] = StructureKit.RoofHeight(record.Roof, record.Length, record.Width, record.Pitch);
         buffer[o + 17] = 0.0f; buffer[o + 18] = 0.0f; buffer[o + 19] = 0.0f;
@@ -1446,10 +1698,12 @@ public sealed partial class StructureStreamer : Node3D
         float baseY = (float)(minGround - (kind == Kind.Block ? 2.0 : 0.4));
         float bodyTop = (float)(maxGround - baseY + mesh.Eave);
         float topY = baseY + bodyTop;
+        PaletteSet palette = PaletteOf(job.Decoded.Request);
         Color colour = kind == Kind.Block
-            ? new Color(_palette.Blocks.Wall / 15.0f, _palette.Blocks.Roof / 15.0f, 0.0f,
+            ? new Color(palette.Data.Blocks.Wall / 15.0f,
+                palette.Data.Blocks.Roof / 15.0f, 0.0f,
                 (mesh.Id & 255) / 255.0f)
-            : PaletteColour(mesh.Archetype, mesh.Variant, mesh.Id);
+            : PaletteColour(palette, mesh.Archetype, mesh.Variant, mesh.Id);
         if (kind == Kind.Cell)
         {
             // Extruded footprints carry a flat top until hipped skeleton roofs
@@ -1509,6 +1763,7 @@ public sealed partial class StructureStreamer : Node3D
     private void PrepareCommit(Job job, double centreEast, double centreNorth)
     {
         Request request = job.Decoded.Request;
+        PaletteSet palette = PaletteOf(request);
         bool block = request.Kind == Kind.Block;
         var node = new Node3D
         {
@@ -1552,7 +1807,7 @@ public sealed partial class StructureStreamer : Node3D
                 {
                     Name = $"Roof{(StructureCell.Roof)r}",
                     Multimesh = multiMesh,
-                    MaterialOverride = _instancedMaterial,
+                    MaterialOverride = palette.InstancedMaterial,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                     VisibilityRangeEnd = rangeEnd,
                     VisibilityRangeEndMargin = 200.0f,
@@ -1567,7 +1822,7 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         QueueMeshUploads(job, job.Vertices, job.Uv, job.Uv2, job.Colors,
-            block ? "Blocks" : "Extruded", _bakedMaterial, fade, false,
+            block ? "Blocks" : "Extruded", palette.BakedMaterial, fade, false,
             block ? Math.Max(NearFadeStart - size * 0.75f, 0.0f) : 0.0f, rangeEnd, false);
         QueueMeshUploads(job, job.Roads.Vertices, job.Roads.Uv, job.Roads.Uv2, job.Roads.Colors,
             "Network", _networkMaterial, networkFade, false, 0.0f, rangeEnd, true);
@@ -1803,7 +2058,7 @@ public sealed partial class StructureStreamer : Node3D
 
     // ------------------------------------------------------------------ palette
 
-    private void LoadPalette(string name)
+    private PaletteSet LoadPaletteSet(string name)
     {
         string path = $"res://assets/structures/palettes/{name}.json";
         if (!FileAccess.FileExists(path))
@@ -1812,28 +2067,33 @@ public sealed partial class StructureStreamer : Node3D
             path = "res://assets/structures/palettes/normandy.json";
         }
 
-        _palette = JsonSerializer.Deserialize<Palette>(FileAccess.GetFileAsString(path), Options)
-            ?? new Palette();
+        var palette = new PaletteSet { Name = name };
+        palette.Data = JsonSerializer.Deserialize<Palette>(
+            FileAccess.GetFileAsString(path), Options) ?? new Palette();
         int archetypes = StructureCell.Archetypes.Length;
-        _wallIndex = new int[archetypes][];
-        _roofIndex = new int[archetypes][];
-        _style = new int[archetypes];
+        palette.WallIndex = new int[archetypes][];
+        palette.RoofIndex = new int[archetypes][];
+        palette.Style = new int[archetypes];
         for (int i = 0; i < archetypes; i++)
         {
-            ArchetypePalette entry = _palette.Archetypes.TryGetValue(
-                StructureCell.Archetypes[i], out ArchetypePalette? found) ? found : new ArchetypePalette();
-            _wallIndex[i] = entry.Walls.Length > 0 ? entry.Walls : new[] { 0 };
-            _roofIndex[i] = entry.Roofs.Length > 0 ? entry.Roofs : new[] { 0 };
-            _style[i] = entry.Style;
+            ArchetypePalette entry = palette.Data.Archetypes.TryGetValue(
+                StructureCell.Archetypes[i], out ArchetypePalette? found)
+                ? found : new ArchetypePalette();
+            palette.WallIndex[i] = entry.Walls.Length > 0 ? entry.Walls : new[] { 0 };
+            palette.RoofIndex[i] = entry.Roofs.Length > 0 ? entry.Roofs : new[] { 0 };
+            palette.Style[i] = entry.Style;
         }
+
+        return palette;
     }
 
-    private ShaderMaterial NewMaterial(Shader shader, bool instanced)
+    private static ShaderMaterial NewMaterial(Shader shader, PaletteSet palette,
+        bool instanced)
     {
         var material = new ShaderMaterial { Shader = shader };
         material.SetShaderParameter("instanced", instanced);
-        material.SetShaderParameter("wall_colors", ColourTable(_palette.Walls));
-        material.SetShaderParameter("roof_colors", ColourTable(_palette.Roofs));
+        material.SetShaderParameter("wall_colors", ColourTable(palette.Data.Walls));
+        material.SetShaderParameter("roof_colors", ColourTable(palette.Data.Roofs));
         return material;
     }
 
@@ -1850,17 +2110,20 @@ public sealed partial class StructureStreamer : Node3D
         return table;
     }
 
-    private Color PaletteColour(byte archetype, byte variant, ulong id)
+    private static Color PaletteColour(PaletteSet palette, byte archetype, byte variant,
+        ulong id)
     {
-        int a = Math.Min((int)archetype, _wallIndex.Length - 1);
-        int[] walls = _wallIndex[a], roofs = _roofIndex[a];
+        int a = Math.Min((int)archetype, palette.WallIndex.Length - 1);
+        int[] walls = palette.WallIndex[a], roofs = palette.RoofIndex[a];
         int wall = walls[variant % walls.Length];
         int roof = roofs[variant % roofs.Length];
         // Seed from the stable ID: per-building weathering and window variation.
         ulong mixed = (id ^ (id >> 29)) * 0xBF58476D1CE4E5B9UL;
         float seed = ((mixed >> 40) & 255) / 255.0f;
-        return new Color(wall / 15.0f, roof / 15.0f, _style[a] / 15.0f, seed);
+        return new Color(wall / 15.0f, roof / 15.0f, palette.Style[a] / 15.0f, seed);
     }
+
+    private PaletteSet PaletteOf(Request request) => request.Palette ?? _defaultPalette;
 
     /// <summary>
     /// Guards the hand-written MultiMesh buffer layout against an engine change:
