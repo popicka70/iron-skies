@@ -86,8 +86,15 @@ the same change, with the reason.
 7. **Main-thread budget:** streaming work targets 1.5 ms per frame (gate: mean ≤ 1.8 ms
    over work frames), no frame > 4 ms. Runtime GC pause time is excluded: a
    stop-the-world collection stalls every subsystem and is not streamer work.
-   Any new per-cell work must be chunked (see `StepJob`) and GPU uploads split
-   (`MaxVerticesPerUpload`).
+   Any new per-cell work must be chunked (see `StepJob`). Baked and network geometry
+   is **one surface per cell and category**, capped at 48,000 vertices: allocate it
+   hidden in its own frame (raw `MeshAddSurface` buffers), compute the AABB in a
+   separate step, patch it with `MaxVerticesPerUpload`-vertex
+   `MeshSurfaceUpdateVertexRegion`/`…AttributeRegion` slices, then show it. The cap
+   matters: a 65,535-vertex surface spent 0.9–1.2 ms on the AABB scan plus 0.7–1.1 ms
+   copying its 2.9 MB zero buffers through `MeshAddSurface` in one step, while 48,000
+   costs 0.8–0.9 ms for each part. Never go back to one `MeshInstance3D` per upload
+   chunk (`structGeoms` is the draw bound; the cap leaves it at 648 of 650).
 8. **Simulation determinism is untouched.** Structures are render-side; the future
    obstacle query (spec 0009 step 15) reads doubles from the bundle in engine-free code.
 9. **Licences:** OSM ODbL attribution, GHSL CC BY 4.0 attribution (already in
