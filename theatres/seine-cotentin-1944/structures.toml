@@ -1,0 +1,33 @@
+# World structures inputs for seine-cotentin-1944 (spec 0010 region R02).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R02 covers the rest of Normandy (Cotentin, Rouen, Le Havre) around R01. The
+# country-scale pipeline reads the whole France extract; ownership in
+# theatres/structures-regions.toml keeps the R01 square out of this bundle.
+
+era = "normandy"                      # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped to the 8 km block grid.
+# structures.toml is the only authority for a region's structure bounds.
+bounds_m = [-120000, -96000, 168000, 112000]   # west, south, east, north
+tier = "A"
+# palette = "normandy"                # optional; defaults to the era file's palette
+
+[osm]
+provider = "geofabrik"
+# Geofabrik extracts in priority order (spec 0010 P3). R02 is small compared to
+# the country, so it reads the whole France snapshot (P4c country-scale pass).
+extracts = ["europe/france"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

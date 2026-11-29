@@ -188,12 +188,35 @@ P4 [ ] **Tiled, resumable, parallel build** — split (2026-11-28):
      cover `--workers 2` == single digest, full-skip rerun, one-marker rebuild,
      era-hash rebuild of all tiles, corrupt-output rebuild, `--force`, merge
      stale-file cleanup and worker failure reporting.
-   - P4c [ ] **Country scale.** Disk-backed node-location index (pyosmium
-     `sparse_file_array` or osmium-tool), memory cap, measured on France
-     (time, peak RSS, intermediate size); record numbers here. Because of the
-     270 MiB / 2,300 km² measurement, use a compact bucket format — columnar numpy
-     arrays with float32 local coordinates, zstd or zlib — and delete buckets after
-     each tile succeeds.
+   - P4c [x] **Country scale.** Pass 1 streams the PBF(s) in chunks (areas,
+     place nodes and highway/railway ways in one combined pyosmium pass) and
+     projects/buckets each chunk before dropping it, so peak memory does not
+     grow with the object count; dedupe keeps the seen-id sets and per-category
+     source order, so the single pass is unaffected. The node-location index is
+     disk-backed (`sparse_file_array`) for inputs ≥1 GiB, in-memory below that,
+     and is deleted afterwards. Buckets are columnar numpy (float64
+     coordinates + ring/object offsets, tag string table) written chunk-wise
+     into a deflated zip; `--max-rss-gib` (default 12) shortens chunks near the
+     cap and limits workers by the measured per-tile peak, peak RSS is logged
+     per phase, and `--prune-buckets` deletes a tile's bucket only after that
+     tile succeeds (default keeps them for resume).
+     Measured 2026-11-29 on `feature/0010-p4c-country-scale` building R02 from
+     the France extract (5,124,374,929 B = 4,887.0 MiB; GHSL 35.9 MiB; P1
+     toolchain): pass 1 **2,053 s** (510 chunks, disk index), 20 tiles **465 s**
+     wall with 6 workers (2,272 s CPU, 8 requested), main peak RSS **9,304 MB**,
+     worst worker **3,441 MB**, buckets **609.2 MiB**; bundle **113.25 MiB** for
+     59,904 km² = **1.94 KiB/km²** (land share 69.8 % → 2.77). Normandy buckets
+     are **67.1 MiB** vs 270 MiB of P4a pickles (24.8 %), and Normandy single
+     == tiled == `c8f0a21e…` (465 files) with only R01 in the registry; adding
+     R02 changes the manifest's `registry` list, so the same build reports
+     `81cf6c9e…` (the cell/block bytes are unchanged). R02 checker 0 issues,
+     digest `46dd93f9…` (10,441 files).
+     Two country-scale findings fixed here: a generated church tower can fall
+     in the neighbouring tile's block, so the block owner regenerates the same
+     tower from its 3 km read margin (exactly one writer per block file); and a
+     footprint whose ≤3-box fit is still longer than the checker's 400 m cap is
+     split into shorter boxes or, when impossible, written as its extrusion
+     (the 913 m Maintenon aqueduct).
 P5 [x] **Height source for estimates.** `tools/mapgen/height_source.py` replaces the
    theatre-only sampler: `height_sampler(theatre)` returns the first installed source
    that covers the point — the region's own terrain layer (Normandy 25 m, ±20 km, the
@@ -260,7 +283,7 @@ every later region excludes cells owned by earlier rows. Columns:
 | # | Id | Region | Approx. bounds (lat, lon) | Geofabrik extracts | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | R01 | `normandy-1944` | Normandy (Calvados core) | 49.0–49.42, −0.68–−0.06 | france/basse-normandie | x | x | x | | x | x | | x | spec 0009; 177k bldg |
-| R02 | `seine-cotentin-1944` | Normandy rest + Cotentin + Seine valley | 48.4–50.1, −2.0–1.8 | france/basse-normandie, haute-normandie | | | | | | | | | Rouen, Cherbourg, Le Havre |
+| R02 | `seine-cotentin-1944` | Normandy rest + Cotentin + Seine valley | 48.4–50.1, −2.0–1.8 | europe/france | x | x | x | | | | | | France extract; 2.82M kept of 4.06M (69.6 %), 3.13M records, 9,792 cells, 9,519 bridges, 113 MiB, 1.94 KiB/km² (2.77 on land); pass 1 34 min, tiles 12 min, peak 9.5 GB; digest `63602d30…` |
 | R03 | `paris-1944` | Paris & Île-de-France | 48.1–49.25, 1.4–3.6 | france/ile-de-france | | | | | | | | | `max_levels` 8, mansard/zinc; Eiffel Tower, Notre-Dame |
 | R04 | `england-southeast-1944` | South-east England & London | 50.7–52.0, −1.5–1.5 | great-britain/england (subset) | | | | | | | | | Channel airfields, Thames bridges, St Paul's |
 | R05 | `pas-de-calais-1944` | Pas-de-Calais & Picardy | 49.6–51.1, 1.4–3.2 | france/nord-pas-de-calais, picardie | | | | | | | | | V-1 sites, brick mining towns |
@@ -357,8 +380,8 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Remaining work
 
-1. P1–P3, P4a, P4b, P5, P6 done. Next: P4c (country scale, compact buckets) —
-   critical path; then P7/P8 (runtime multi-bundle, packaging).
+1. Pipeline P1–P6, P8, P12 done; R02 built. Next: P7 (runtime multi-bundle, now
+   testable with R01 + R02), then R02 columns 4–8 and R03.
 2. Spec 0009 steps 13–16 in parallel (landmarks, dams, obstacle query, telemetry).
 3. R02 as the first rollout region using the playbook unchanged; fix the playbook where
    it was unclear.
@@ -381,3 +404,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-28 — `bfe3bf2` + review fix — P4b: `--tiled --workers N`, bucket/tile markers keyed by inputs + code hash (GHSL and height-source keys added in review), JSONL log, stale-file cleanup, 8 resume tests. Normandy 4 workers 2 m 3 s (single 3 m 30 s), no-op rerun 0.37 s, digest `c8f0a21e…`. DeepSeek, reviewed by Claude.
 - 2026-11-28 — `9fa03d2` — P8: `package_terrain.py --structures <id>` / `--structures-all` (deterministic `structures-<id>.tar.xz`, checker-gated, digest in the manifest), `fetch_terrain_bundle.py` installs and verifies `kind: structures`; Normandy archive 8.7 MiB (cells already zlib, xz gains ~0 %). DeepSeek, reviewed by Claude.
 - 2026-11-29 — `eb89c69` — P12 (+0009 16b): `tools/structures_flight_paths.py` (densest non-adjacent cells, 16 km passes + chain) and `--structures-test` scripted fixed-AGL flight; `check_telemetry.py --agl`. Normandy 4 paths/74 km: AGL ±25 m 99.8 %, worst streaming 2.8 ms, PASS. DeepSeek, reviewed by Claude.
+- 2026-11-29 — `5811875`, `f1f927b`, `a856fd2` — P4c: streaming pass 1, disk node index, compact columnar buckets (Normandy 270 → 67 MiB), RSS cap, tower hand-off across tiles, >400 m box split; R02 `seine-cotentin-1944` on the France extract (numbers in the table). Review: registry prefix per region (later regions no longer change earlier digests or invalidate their caches), `--tile-cache`. Verified on merged code: Normandy `33984ec3…` unchanged, R02 `63602d30…`. DeepSeek, reviewed by Claude.
