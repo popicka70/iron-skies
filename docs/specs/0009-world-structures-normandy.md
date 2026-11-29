@@ -355,8 +355,76 @@ visible at 400 km/h.
    chimneys on L0.
 4. Network polish: junction caps at intersections, level crossings, railway
    stations/platforms, embankments; roads still end at the bundle edge (44 km square).
-5. Era tuning from in-game review: GHSL keeps 1960s–70s Caen suburbs (Hérouville);
-   settlement radii keep modern houses at village edges.
+5. [ ] Era tuning from in-game review (2026-11-29). **Diagnosis** (throwaway script
+   over the pinned PBF, 2 km boxes; 2,423 footprints in the Hérouville box, 1,244 in
+   the Bayeux ZA-east box; controls 5,002 Caen centre and 4,920 Bayeux centre):
+   - **Hérouville-Saint-Clair** (2,973, −1,621): 1,765 kept (73 %). 187 are
+     `building=apartments`; **33 long bars (60–105 × 9–64 m), 29 of them with no
+     `building:levels` tag**; 88 kept footprints have OBB ≥ 60 m and 25 records in
+     the box are ≥ 60 m. The Caen control contains the same tags and lengths (1,035
+     apartments, 30 ≥ 60 m), so geometry alone is not a separator: it takes
+     length + apartment tag + distance from the **city** core. OSM's `place=town`
+     node for Hérouville is the modern commune centre inside the ZUP (slabs sit
+     0.16–0.98 km from it), so the 900 m town settlement radius would protect the
+     suburb; a 300 m radius keeps only the old village centre and drops 31 of the
+     37 slab candidates.
+   - **Bayeux ZA-east** (−22,742, 4,819): 898 kept (72 %). **148 kept footprints
+     lie in `landuse=industrial`, all `building=yes`, none with levels or a
+     `start_date`**; the OSM reader only read retail/commercial landuse, so no
+     existing drop rule ever saw them. The 12 footprints ≥ 2,500 m² hold 50 % of
+     the zone's built area (19,679 m² FRIAL; Factem 4,086 m² with `man_made=works`
+     and no date). Caen's control box has no industrial-landuse building; Bayeux's
+     1944 industrial fabric is heritage/railway-tagged or `building=train_station`
+     (Gare de Bayeux), and one railway workshop (`building=industrial` +
+     `aeroway=hangar`, in `landuse=railway`) was previously lost to the 6,000 m²
+     industrial threshold and is now kept.
+   - **Settlement radii** outside the GHSL mask keep 55,596 footprints (32,473
+     village, 22,292 hamlet). 95 % are `building=yes`, none carries a start_date,
+     median 98 m² — identical to pre-war houses. No clean tag/geometry separator
+     exists, so **no rule was added for this item** (reported for the next pass).
+
+   **Rules** (data in `tools/mapgen/era/normandy.toml`; an absent table = rule off):
+   `[drop.modern_slabs]` drops `building=apartments|residential|yes` outside the
+   nearest city/town core when OBB ≥ 60 m and levels ≥ 5, OBB ≥ 90 m regardless of
+   levels, or `building=apartments` and OBB ≥ 60 m (missing levels; 29/33 Hérouville
+   bars); `core_radius_m = { city = 2500, town = 300 }`; industrial/railway/port
+   zones are left to the hall rule. `[drop.modern_halls]` drops ≥ 2,500 m² in
+   `landuse=industrial|commercial|retail` or tagged
+   `building=industrial|warehouse|commercial|retail`, keeping any `railway` tag,
+   `landuse=railway|port|harbour`, `man_made=works` with a pre-1945 start_date, and
+   names containing Moulin/Gare/Usine. `[drop] landuse` is now applied from data and
+   the reader carries industrial/railway/port/harbour polygons. Tests: 15
+   `EraModernRuleTests` cases, a core-distance test, two fixture footprints and
+   absent-key cases; playbook §5.3 documents the keys and the Hérouville town-node
+   trap.
+
+   **Normandy after** (2026-11-29, `--tiled --workers 4 --force`, 2 m 23 s):
+   **191,361 kept / 275,767 (69.4 %, was 191,903 / 69.6 %)**; dropped `slab` 326 and
+   `halls` 332. Of the 658 new drops, 118 were already dropped as
+   landuse/GHSL/landmark, so kept falls by 542. The `large_modern` exemption rescued
+   the railway workshop above; landmark suppression fell 386 → 376 because those
+   would-be generics were already dropped by the new rules. Archetypes:
+   apartment 2,964 → 2,890, barn 7,509 → 7,090, industrial 360 → 312, hangar
+   56 → 57; 434 cells, **234,047 records** (was 234,707), 3,726 meshes, 6.3 MiB,
+   checker 0 issues, digest
+   **`f51a34067236375848edd25c16b7674aa5ded02192d0c018d8733049b8c9db21`** (466
+   files). Box before → after (footprints): Hérouville 1,765 → 1,732 (−1.9 %;
+   31 slab + 5 halls, 3 of them already `landuse`), Bayeux ZA 898 → 886 (−1.3 %;
+   13 halls, 1 already `landuse`), **Caen control 3,504 → 3,504 (0.00 %)**,
+   **Bayeux control 3,644 → 3,631 (−0.36 %)** — both controls < 2 %.
+   The Caen port-side box (2,200, −2,600) goes 2,093 → 2,052 (modern long apartments,
+   not the 1944 port; the old Bassin Saint-Pierre is inside the 2.5 km city core).
+   **R02 `seine-cotentin-1944` after** (2026-11-29, `--tiled --workers 6`, 2,267 s
+   bucket + 486 s tiles/merge): **2,817,469 kept / 4,061,426 (69.4 %, was 2,824,586 /
+   69.6 %)**; `slab` 4,602, `halls` 3,546; 9,792 cells, **3,122,166 records** (was
+   3,130,528), 35,998 meshes, 110.8 MiB cells+blocks, 7 landmarks, 9,519 bridges,
+   checker 0 issues, digest
+   **`6b6fa24250deeab8044e2b7d98c7f28183981d28f88e7dbab467ed130ac3f816`** (10,442
+   files).
+   Screenshots (300 m, same chase): `docs/media/structures/era-herouville-{before,
+   after}.jpg` and `era-bayeux-za-{before,after}.jpg`; the after stills lose the
+   60–105 m apartment bars and the big flat-roofed business-park boxes, while pitched
+   farm/period roofs stay.
 6. Next regions after Normandy: tracked in [spec 0010](0010-europe-structures.md)
    (region table R02–R20, pipeline sub-tasks P1–P12); recipes in the
    [playbook](../structures-playbook.md).
@@ -423,3 +491,4 @@ visible at 400 km/h.
 - 2026-11-29 — geometry headroom follow-up — the 65,535-vertex surface allocation was the worst-frame regression (0.9–1.2 ms AABB scan + 0.7–1.1 ms `MeshAddSurface` copy in one step); surfaces are capped at 48,000 vertices and the AABB scan is its own step. Four-path: `structGeoms` 638 → 648, worst 3.3 → 3.1 ms; three one-path runs 3.5 / 3.4 / 3.4 ms, geoms 634; fixed-fps review captures mean |Δ| 0.0000. DeepSeek V4.1 Flash.
 - 2026-11-29 — `35e74ed` — step 13d: Abbaye aux Dames, Saint-Pierre, Bénouville, Fontaine-Henry, Creully, Ardenne (Horsa bridge skipped: fixed beam; Carpiquet hangars generic). Digest `23b8a927…` (466 files, 11 landmarks), reproduced by a clean rebuild in review. Step 13 done; tower/crossing override for abbeys/cathedrals is a LandmarkKit follow-up. DeepSeek, reviewed by Claude.
 - 2026-11-29 — `ab89365` — 13e: optional `west_towers_m`, `crossing_m`, `crossing_spire` for abbey/cathedral/church (Rouen 151 m crossing spire, Saint-Ouen lantern, towerless Mont-Saint-Michel and Ardenne); `--landmarks-only` rewrite, guarded in review against footprint changes. Normandy digest `2427c419…` (reproduced by a clean rebuild), R02 `1c694b73…`. DeepSeek, reviewed by Claude.
+- 2026-11-29 — `632822a` — era tuning (remaining work 5): opt-in `[drop.modern_slabs]` (long bars/towers outside city/town cores) and `[drop.modern_halls]` (≥ 2,500 m² in industrial/commercial zones, railway/port/mill exempt); Normandy −660 records, digest `f51a3406…` (reproduced in review); settlement-edge houses left (no clean signature). DeepSeek, reviewed by Claude.
