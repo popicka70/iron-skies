@@ -1,0 +1,26 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C18": "928f53bc29414638ecf809daa17fbfa95a3ff4dee66b11bb721bcd49f5770fae",
+      "R3_C19": "927bbf40ce1535b21fed7617fbf65213ec120ff57326d7321104c66b1897d70c",
+      "R4_C18": "c42c4b28b56d1e926586187dfaf93a8d8726159563dfe29b5f5a9417e5767aaf",
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289"
+    },
+    "tiles": [
+      "R3_C18",
+      "R3_C19",
+      "R4_C18",
+      "R4_C19"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 1720002215,
+      "file": "england-261128.osm.pbf",
+      "region": "europe/united-kingdom/england",
+      "sha256": "4954c17fa5bee4ff493906542b7d5c1916e7d9b817d844337485fa9122e9e621"
+    }
+  ]
+}
