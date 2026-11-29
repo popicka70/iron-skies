@@ -532,6 +532,9 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
 
 ## 7. Lessons already paid for
 
+- Repo TOML must be **TOML 1.0**: CI's Python rejects multi-line inline tables
+  (`key = {` + newline) that a newer local Python accepts. Keep inline tables on one
+  line or use a `[table]`; `tests/python/test_toml_compat.py` enforces it.
 - The `source_color` hint is not applied to shader uniform **arrays** → everything
   looked washed out. Convert in the shader.
 - `E` is a reserved constant in Godot shaders.
