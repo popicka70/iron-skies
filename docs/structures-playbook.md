@@ -463,8 +463,9 @@ circle mechanism and the same opt-in rule, but narrower: it drops only footprint
 so they are never listed (Biggin Hill, Kenley, Northolt, Hornchurch, Southend, Stansted,
 Luton, Manston, Tangmere, Westhampnett, …); the villages inside an airport circle
 (Longford, Harmondsworth, Sipson at Heathrow) carry no `aeroway` tag and stay.
-`keep_name_contains` protects a genuine pre-war building (Gatwick's 1936 Beehive
-terminal). Absent table = off.
+`keep_name_contains` protects a genuine pre-war building by name (Gatwick's 1936
+Beehive terminal is already kept by its `heritage` tag and has no `aeroway` tag;
+the name rule is a second line of defence). Absent table = off.
 
 **`[drop.levels_core]` — a higher storey cap in one city's core (R04).** `max_levels`
 is regional. Britain is 5 (playbook §5.2), but inner London's period stock is 6-8

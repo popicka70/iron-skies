@@ -238,8 +238,9 @@ keep_core_m = 400
 # must survive (Biggin Hill, Kenley, Northolt, Hornchurch, Southend, Stansted,
 # Luton, Manston, Tangmere, Westhampnett are *not* listed). The villages
 # around Heathrow (Longford, Harmondsworth, Sipson) are not aeroway-tagged and
-# stay. `keep_name_contains` protects Gatwick's 1936 Beehive terminal, the one
-# genuine airport building in the region.
+# stay. Gatwick's 1936 Beehive terminal is the one genuine airport building in
+# the region: it carries heritage=yes (kept by [keep]) and no aeroway tag, so
+# `keep_name_contains` is only a second line of defence if that ever changes.
 aeroway = ["terminal", "hangar"]
 
 [[drop.post_war_airports.site]]
