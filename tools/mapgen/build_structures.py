@@ -62,6 +62,7 @@ from structures_common import (  # noqa: E402
 
 GENERATOR = "tools/mapgen/build_structures.py 1"
 OBB_MIN_FILL = 0.80          # footprint area / box area accepted as a box
+MAX_OBB_LENGTH_M = 400.0     # longer boxes are split (checker's plausibility cap)
 MAX_PARTS = 3
 MAX_OUTER_RINGS = 8          # outer rings kept per multipolygon building
 SETTLEMENT_RANK = {"city": 4, "town": 3, "village": 2, "hamlet": 1, "rural": 0}
@@ -443,15 +444,26 @@ def decompose(polygon, max_parts: int = MAX_PARTS) -> tuple[list[Box], float]:
 
     Greedy: start with the minimum rotated rectangle; while the fit is below
     OBB_MIN_FILL, split the worst-fitting part across its long axis at the cut
-    that maximises the overall IoU.
+    that maximises the overall IoU. A box longer than MAX_OBB_LENGTH_M is split
+    even when the fit is already good, because the runtime/checker treats a
+    single >400 m building record as implausible (spec 0010 P4c: a 913 m OSM
+    footprint must become several records); balanced cuts are preferred then.
     """
     parts = [polygon]
     boxes = [oriented_box(polygon)]
     score = fill_ratio(polygon, boxes)
-    while score < OBB_MIN_FILL and len(boxes) < max_parts:
-        fills = [p.area / max(b.length * b.width, 1e-6) for p, b in zip(parts, boxes)]
-        worst = int(np.argmin(fills))
-        best = None
+    while len(boxes) < max_parts:
+        oversized = [index for index, box in enumerate(boxes)
+                     if box.length > MAX_OBB_LENGTH_M]
+        if not oversized and score >= OBB_MIN_FILL:
+            break
+        if oversized:
+            worst = max(oversized, key=lambda index: boxes[index].length)
+        else:
+            fills = [p.area / max(b.length * b.width, 1e-6)
+                     for p, b in zip(parts, boxes)]
+            worst = int(np.argmin(fills))
+        candidates = []
         for t in (0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8):
             a, b = split_polygon(parts[worst], boxes[worst], t)
             a, b = largest_polygon(a), largest_polygon(b)
@@ -460,11 +472,18 @@ def decompose(polygon, max_parts: int = MAX_PARTS) -> tuple[list[Box], float]:
             candidate_parts = parts[:worst] + [a, b] + parts[worst + 1:]
             candidate_boxes = [oriented_box(p) for p in candidate_parts]
             candidate = fill_ratio(polygon, candidate_boxes)
-            if best is None or candidate > best[0]:
-                best = (candidate, candidate_parts, candidate_boxes)
-        if best is None or best[0] <= score + 0.01:
+            candidates.append((candidate, candidate_parts, candidate_boxes,
+                               max(box.length for box in candidate_boxes)))
+        if not candidates:
             break
-        score, parts, boxes = best
+        if oversized:
+            # Balance the parts: the shortest longest-box first, then the fit.
+            best = min(candidates, key=lambda item: (item[3], -item[0]))
+        else:
+            best = max(candidates, key=lambda item: item[0])
+            if best[0] <= score + 0.01:
+                break
+        score, parts, boxes = best[0], best[1], best[2]
     return boxes, score
 
 
@@ -1018,9 +1037,15 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
         if tile is not None:
             block_tile = grid_tile("block", key[0], key[1], theatre)
             if block_tile != tile:
-                raise RuntimeError(
-                    f"tile {tile} tried to write block {key} owned by tile "
-                    f"{block_tile}")
+                if key in groups or key in lines:
+                    raise RuntimeError(
+                        f"tile {tile} tried to write block {key} owned by tile "
+                        f"{block_tile}")
+                # A generated tower sits at the nave's west end and may fall in
+                # the neighbouring tile's block. That tile has the footprint in
+                # its read margin and generates the same tower itself (spec
+                # 0010 P4c), so only the block owner writes it.
+                continue
         ox, oy = key[0] * size, key[1] * size
         if regions and owner_of(ox, oy, regions) != theatre.id:
             skipped += 1
@@ -1253,6 +1278,79 @@ def region_entries(theatre: Theatre, registry: list[str]) -> list[RegionBounds]:
             for region_id in registry]
 
 
+def landmark_flags(fp: Footprint, archetype: str) -> int:
+    """Record flags shared by the generic record and its generated tower."""
+    flags = FLAG_DESTRUCTIBLE
+    if archetype in ("castle", "chateau", "cathedral", "abbey", "manor", "lighthouse") \
+            or ("name" in fp.tags and archetype in ("church", "fort", "windmill")):
+        flags |= FLAG_LANDMARK
+    return flags
+
+
+def tower_record(fp: Footprint, archetype: str, main_box: Box, elevation: float,
+                 variant: int, flags: int) -> Record:
+    """The generated bell tower as a world-space record (L2 block carry)."""
+    tower = tower_box(main_box, archetype, fp.id)
+    tower_eave = (45.0 + 20.0 * unit(fp.id, 9)) if archetype == "cathedral" \
+        else (18.0 + 12.0 * unit(fp.id, 9))
+    tower_roof = "spire" if unit(fp.id, 10) < 0.7 else "pyramid"
+    return Record(
+        (fp.id << 3) | 7, tower.cx, tower.cy, elevation, tower.yaw,
+        tower.length, tower.width, tower_eave, ROOF_ID[tower_roof],
+        75, ARCHETYPE_ID["church_tower"], variant, flags | FLAG_MULTIPART)
+
+
+def generate_margin_towers(theatre: Theatre, footprints: list[Footprint],
+                           era: dict, landmark_rings, sample_height) -> list[Record]:
+    """Towers for church footprints in a tile's read margin (spec 0010 P4c).
+
+    A tower sits at the west end of the nave, up to half a building length from
+    the footprint centroid, so near a 64 km tile edge it can fall in a block
+    owned by the neighbouring tile. That neighbour has the footprint in its
+    bucket's 3 km read margin; generating the identical tower there lets
+    exactly the tile that owns the tower's block write it, which keeps the
+    single-pass output (one writer per block file).
+
+    The conditions mirror ``drop_reason``/``apply_era``: a church is kept by
+    its tags unless it is tiny, and suppressed only when its centroid lies in a
+    ``replace_generic`` landmark ring.
+    """
+    if not footprints:
+        return []
+    from shapely import STRtree
+
+    minimum = era["drop"].get("min_area_m2", 25)
+    candidates = []
+    centroids = []
+    for fp in footprints:
+        archetype = classify(fp)
+        if archetype not in ("church", "cathedral"):
+            continue
+        if fp.polygon.area < minimum:
+            continue
+        candidates.append((fp, archetype))
+        centroids.append(fp.polygon.centroid)
+    if landmark_rings and candidates:
+        tree = STRtree(landmark_rings)
+        pairs = tree.query(centroids, predicate="within")
+        suppressed = set(pairs[0].tolist())
+        candidates = [candidate for index, candidate in enumerate(candidates)
+                      if index not in suppressed]
+    towers = []
+    for fp, archetype in candidates:
+        polygon = output_polygon(fp)
+        boxes, _score = decompose(polygon)
+        if not boxes:
+            continue
+        main_box = max(boxes, key=lambda b: b.length * b.width)
+        centre = polygon.centroid
+        elevation = sample_height(centre.x, centre.y)
+        variant = int(unit(fp.id, 7) * VARIANTS) % VARIANTS
+        towers.append(tower_record(fp, archetype, main_box, elevation, variant,
+                                   landmark_flags(fp, archetype)))
+    return towers
+
+
 def generate_records(theatre: Theatre, kept: list[Footprint], defaults: dict,
                      roof_tags: dict, sample_height) -> tuple:
     """Classify kept footprints and fit oriented boxes (or keep extrusions).
@@ -1276,17 +1374,19 @@ def generate_records(theatre: Theatre, kept: list[Footprint], defaults: dict,
         c = polygon.centroid
         key = cell_of_polygon(polygon, size)
         ox, oy = key[0] * size, key[1] * size
-        flags = FLAG_DESTRUCTIBLE
-        if archetype in ("castle", "chateau", "cathedral", "abbey", "manor", "lighthouse") \
-                or ("name" in fp.tags and archetype in ("church", "fort", "windmill")):
-            flags |= FLAG_LANDMARK
+        flags = landmark_flags(fp, archetype)
         variant = int(unit(fp.id, 7) * VARIANTS) % VARIANTS
         elevation = sample_height(c.x, c.y)
         main_box = max(boxes, key=lambda b: b.length * b.width)
         eave, roof, pitch = heights_and_roof(fp, archetype, main_box, defaults, roof_tags)
         fp.eave = eave
         cell = cells[key]
-        if score >= OBB_MIN_FILL or archetype in ("church", "chapel", "cathedral"):
+        # A footprint that no ≤3-box decomposition fits within the checker's
+        # 400 m plausibility cap is carried as its pre-triangulated extrusion
+        # instead of an impossibly long box (e.g. the 913 m Maintenon aqueduct).
+        boxes_plausible = max(box.length for box in boxes) <= MAX_OBB_LENGTH_M
+        if boxes_plausible and (score >= OBB_MIN_FILL
+                                or archetype in ("church", "chapel", "cathedral")):
             fit = "box" if len(boxes) == 1 else f"{len(boxes)}box"
             fits[fit] += 1
             fit_first.setdefault(fit, fp.order_key)
@@ -1308,18 +1408,12 @@ def generate_records(theatre: Theatre, kept: list[Footprint], defaults: dict,
                                     eave, elevation, local, triangles))
         archetypes[archetype] += 1
         if archetype in ("church", "cathedral"):
-            tower = tower_box(main_box, archetype, fp.id)
-            tower_eave = (45.0 + 20.0 * unit(fp.id, 9)) if archetype == "cathedral" \
-                else (18.0 + 12.0 * unit(fp.id, 9))
-            tower_roof = "spire" if unit(fp.id, 10) < 0.7 else "pyramid"
-            towers.append(Record(
-                (fp.id << 3) | 7, tower.cx, tower.cy, elevation, tower.yaw,
-                tower.length, tower.width, tower_eave, ROOF_ID[tower_roof],
-                75, ARCHETYPE_ID["church_tower"], variant, flags | FLAG_MULTIPART))
+            tower = tower_record(fp, archetype, main_box, elevation, variant, flags)
+            towers.append(tower)
             cell.records.append(Record(
-                (fp.id << 3) | 7, tower.cx - ox, tower.cy - oy, elevation, tower.yaw,
-                tower.length, tower.width, tower_eave, ROOF_ID[tower_roof],
-                75, ARCHETYPE_ID["church_tower"], variant, flags | FLAG_MULTIPART))
+                tower.id, tower.east - ox, tower.north - oy, tower.elevation,
+                tower.yaw, tower.length, tower.width, tower.eave, tower.roof,
+                tower.pitch, tower.archetype, tower.variant, tower.flags))
             archetypes["church_tower"] += 1
     return cells, archetypes, fits, fit_first, towers
 
@@ -1984,6 +2078,13 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
 
     cells, archetypes, fits, fit_first, towers = generate_records(
         theatre, kept, defaults, roof_tags, sample_height)
+    # A footprint in the read margin may own a tower whose block belongs to
+    # this tile (spec 0010 P4c). Generate those towers here so exactly the
+    # block owner writes them; owned footprints already produced theirs.
+    towers += generate_margin_towers(
+        theatre,
+        [fp for fp in footprints if fp.source_index not in owned_indices],
+        era, landmark_rings, sample_height)
 
     cell_lines: dict[tuple[int, int], list] = defaultdict(list)
     block_lines: dict[tuple[int, int], list] = defaultdict(list)
