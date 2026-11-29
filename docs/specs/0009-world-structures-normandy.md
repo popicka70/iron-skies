@@ -131,7 +131,7 @@ Phase C — runtime
     7.5 km of the camera (`terrain.gdshader` `near_cutout`, commit `318c3da`).
     Commits are now split into ≤24k-vertex uploads: dev-machine flight across Caen
     0 hitches, worst streaming frame 2.7 ms (was 11.4 ms), ≥156 FPS.
-13. [ ] Landmark kit + `theatres/normandy-1944/landmarks.toml`: Château de Caen,
+13. [x] Landmark kit + `theatres/normandy-1944/landmarks.toml`: Château de Caen,
     Abbaye aux Hommes, Abbaye aux Dames, Église Saint-Pierre, Pegasus Bridge (bascule)
     and Horsa bridge, Château de Bénouville, Château de Fontaine-Henry, Château de
     Creully, Ardenne Abbey, Ouistreham lighthouse, Colombelles works, Carpiquet
@@ -192,6 +192,70 @@ Phase C — runtime
     --spawn-north -2827.9 --altitude 600`. PNG downscaled to 1280×720 q88 into
     `docs/media/structures/landmark-*.jpg`; the castle/abbey top-down stills are
     unchanged from step 13b.
+
+    **13d** (2026-11-29): the remaining Normandy entries — Abbaye aux Dames /
+    Église abbatiale de la Trinité `way/155702894` (abbey, romanesque, nave ridge
+    18 m), Église Saint-Pierre de Caen `way/154620108` (church, gothic, the 1944
+    spire was 72 m), Château de Bénouville `way/109429798` (chateau, eave 11 m),
+    Château de Fontaine-Henry `way/266230187` (chateau, eave 16 m), Château de
+    Creully `way/285779748` (castle, curtain wall 11 m) and Abbaye d'Ardenne /
+    ancienne église abbatiale `way/264101081` (abbey, romanesque, 17 m standing
+    walls after the June 1944 bombardment). **Horsa Bridge is skipped**:
+    `way/958458204` ("Pont de Ranville", alt_name "Horsa bridge") carries
+    `bridge:structure=beam` and no `bridge:movable`, so it is not a
+    `bridge_bascule` and the schema has no fixed-bridge kind. **The Carpiquet
+    hangars stay generic**: nineteen `aeroway=hangar` buildings are mapped at
+    the airfield (e.g. `way/125981946`, `way/126112378`), which is clearly
+    enough to model, but the brief leaves them as ordinary hangar records.
+    Normandy bundle digest
+    `23b8a92749f9f74ee24ef68a192fa35dc9fb867b54f7ead47138bdf1f5dd7359`
+    (2026-11-29, 434 cells, 234,707 records, 11 landmarks, 0 checker issues);
+    side views at ~250 m in `docs/media/structures/landmark-*-side.jpg`
+    (1280×720 q82). The abbey/cathedral tower rule (3.3 × ridge romanesque,
+    3.9 × gothic) overshoots where the real building has no tall west towers
+    (Abbaye aux Dames 46 m → ≈ 59 m here; Abbaye d'Ardenne is a flat-façade
+    ruin). Recorded here and in spec 0010 R02; a per-landmark tower/crossing
+    override is the follow-up, not a data fix.
+    **13e** (2026-11-29): per-landmark tower and crossing heights. **Schema**
+    (`tools/mapgen/landmarks.py`): optional `west_towers_m` (apex incl. spire;
+    0 = none, absent = the derived value), `crossing_m` (crossing-tower apex;
+    absent or 0 = none) and `crossing_spire` (default true; false =
+    flat-topped lantern), all metres above the landmark ground and only for
+    `abbey`/`cathedral`/`church`. Validation rejects negative values, a
+    non-zero apex that does not exceed `height_m`, and the fields on other
+    kinds; `landmarks.json` emits each key only when present, so entries
+    without them stay byte-identical. **LandmarkKit**: west towers use the
+    given apex with the derived shaft-to-apex proportion (2.1/3.3 romanesque,
+    2.6/3.9 gothic; 0 skips them) and the church west tower uses the same
+    apex. A crossing tower is a square shaft (0.9 × nave width, clamped 6–16
+    m) at 60 % of the length from the west, shaft to 55 % of the apex and an
+    octagonal spire to the apex (8 sides near, 4 coarse), or a flat cap when
+    `crossing_spire = false`. **Data**: Abbaye aux Dames `west_towers_m = 46`
+    (abbayes-normandie.com); Ardenne `west_towers_m = 0` (flat ruin façade,
+    Persée); Bayeux `west_towers_m = 76.6`, `crossing_m = 75`,
+    `crossing_spire = true` (Wikipedia fr west spires 76.60 m;
+    franceeternelle.fr tour-lanterne 75 m); Rouen Cathedral
+    `west_towers_m = 82`, `crossing_m = 151` (cathedrale-rouen.net: Tour
+    Saint-Romain 82 m, Tour de Beurre 75 m, spire 151 m); Saint-Ouen
+    `west_towers_m = 76.5`, `crossing_m = 82`, `crossing_spire = false`
+    (Wikipedia fr tour centrale 82 m, "ne fait pas lanterne"; Adolphe Joanne,
+    "La Normandie" 76.50 m west towers, which corrects the brief's ~85 m);
+    Mont-Saint-Michel `west_towers_m = 0`, `crossing_m = 74.5` (Wikipedia fr
+    34.70 m tower + 39.80 m spire above the abbey floor; the brief's 45 m is
+    lower than the source). **Bundles**: Normandy digest `2427c419…` (466
+    files, 434 cells, 234,707 records, 11 landmarks, 0 issues); R02
+    `1c694b73…` (10,442 files, 9,792 cells, 3,130,528 records, 7 landmarks,
+    0 issues), rewritten with the new `build_structures.py
+    --landmarks-only`, which touches only `landmarks.json` and
+    `counts.landmarks`; a full `--force` build and a landmarks-only rewrite
+    of the previous landmark file differ by 0 bytes. Side views retaken at
+    the 13d poses: `landmark-abbaye-aux-dames-side.jpg`,
+    `landmark-abbaye-d-ardenne-side.jpg`, `landmark-bayeux-cathedral-side.jpg`,
+    `landmark-rouen-cathedral-side.jpg`, `landmark-rouen-saint-ouen-side.jpg`
+    and `landmark-mont-saint-michel-abbey-side.jpg` (1280×720 q82). The five
+    unchanged landmarks keep the same part triangle counts and height ranges;
+    their stills differ from the 13c/13d stills only in the cloud field and
+    the animated sea surface (reported in the 13e review).
 14. [ ] Dam archetype on a synthetic test valley (no real dam in the square); first real
     dam in the next region.
 
@@ -291,8 +355,76 @@ visible at 400 km/h.
    chimneys on L0.
 4. Network polish: junction caps at intersections, level crossings, railway
    stations/platforms, embankments; roads still end at the bundle edge (44 km square).
-5. Era tuning from in-game review: GHSL keeps 1960s–70s Caen suburbs (Hérouville);
-   settlement radii keep modern houses at village edges.
+5. [ ] Era tuning from in-game review (2026-11-29). **Diagnosis** (throwaway script
+   over the pinned PBF, 2 km boxes; 2,423 footprints in the Hérouville box, 1,244 in
+   the Bayeux ZA-east box; controls 5,002 Caen centre and 4,920 Bayeux centre):
+   - **Hérouville-Saint-Clair** (2,973, −1,621): 1,765 kept (73 %). 187 are
+     `building=apartments`; **33 long bars (60–105 × 9–64 m), 29 of them with no
+     `building:levels` tag**; 88 kept footprints have OBB ≥ 60 m and 25 records in
+     the box are ≥ 60 m. The Caen control contains the same tags and lengths (1,035
+     apartments, 30 ≥ 60 m), so geometry alone is not a separator: it takes
+     length + apartment tag + distance from the **city** core. OSM's `place=town`
+     node for Hérouville is the modern commune centre inside the ZUP (slabs sit
+     0.16–0.98 km from it), so the 900 m town settlement radius would protect the
+     suburb; a 300 m radius keeps only the old village centre and drops 31 of the
+     37 slab candidates.
+   - **Bayeux ZA-east** (−22,742, 4,819): 898 kept (72 %). **148 kept footprints
+     lie in `landuse=industrial`, all `building=yes`, none with levels or a
+     `start_date`**; the OSM reader only read retail/commercial landuse, so no
+     existing drop rule ever saw them. The 12 footprints ≥ 2,500 m² hold 50 % of
+     the zone's built area (19,679 m² FRIAL; Factem 4,086 m² with `man_made=works`
+     and no date). Caen's control box has no industrial-landuse building; Bayeux's
+     1944 industrial fabric is heritage/railway-tagged or `building=train_station`
+     (Gare de Bayeux), and one railway workshop (`building=industrial` +
+     `aeroway=hangar`, in `landuse=railway`) was previously lost to the 6,000 m²
+     industrial threshold and is now kept.
+   - **Settlement radii** outside the GHSL mask keep 55,596 footprints (32,473
+     village, 22,292 hamlet). 95 % are `building=yes`, none carries a start_date,
+     median 98 m² — identical to pre-war houses. No clean tag/geometry separator
+     exists, so **no rule was added for this item** (reported for the next pass).
+
+   **Rules** (data in `tools/mapgen/era/normandy.toml`; an absent table = rule off):
+   `[drop.modern_slabs]` drops `building=apartments|residential|yes` outside the
+   nearest city/town core when OBB ≥ 60 m and levels ≥ 5, OBB ≥ 90 m regardless of
+   levels, or `building=apartments` and OBB ≥ 60 m (missing levels; 29/33 Hérouville
+   bars); `core_radius_m = { city = 2500, town = 300 }`; industrial/railway/port
+   zones are left to the hall rule. `[drop.modern_halls]` drops ≥ 2,500 m² in
+   `landuse=industrial|commercial|retail` or tagged
+   `building=industrial|warehouse|commercial|retail`, keeping any `railway` tag,
+   `landuse=railway|port|harbour`, `man_made=works` with a pre-1945 start_date, and
+   names containing Moulin/Gare/Usine. `[drop] landuse` is now applied from data and
+   the reader carries industrial/railway/port/harbour polygons. Tests: 15
+   `EraModernRuleTests` cases, a core-distance test, two fixture footprints and
+   absent-key cases; playbook §5.3 documents the keys and the Hérouville town-node
+   trap.
+
+   **Normandy after** (2026-11-29, `--tiled --workers 4 --force`, 2 m 23 s):
+   **191,361 kept / 275,767 (69.4 %, was 191,903 / 69.6 %)**; dropped `slab` 326 and
+   `halls` 332. Of the 658 new drops, 118 were already dropped as
+   landuse/GHSL/landmark, so kept falls by 542. The `large_modern` exemption rescued
+   the railway workshop above; landmark suppression fell 386 → 376 because those
+   would-be generics were already dropped by the new rules. Archetypes:
+   apartment 2,964 → 2,890, barn 7,509 → 7,090, industrial 360 → 312, hangar
+   56 → 57; 434 cells, **234,047 records** (was 234,707), 3,726 meshes, 6.3 MiB,
+   checker 0 issues, digest
+   **`f51a34067236375848edd25c16b7674aa5ded02192d0c018d8733049b8c9db21`** (466
+   files). Box before → after (footprints): Hérouville 1,765 → 1,732 (−1.9 %;
+   31 slab + 5 halls, 3 of them already `landuse`), Bayeux ZA 898 → 886 (−1.3 %;
+   13 halls, 1 already `landuse`), **Caen control 3,504 → 3,504 (0.00 %)**,
+   **Bayeux control 3,644 → 3,631 (−0.36 %)** — both controls < 2 %.
+   The Caen port-side box (2,200, −2,600) goes 2,093 → 2,052 (modern long apartments,
+   not the 1944 port; the old Bassin Saint-Pierre is inside the 2.5 km city core).
+   **R02 `seine-cotentin-1944` after** (2026-11-29, `--tiled --workers 6`, 2,267 s
+   bucket + 486 s tiles/merge): **2,817,469 kept / 4,061,426 (69.4 %, was 2,824,586 /
+   69.6 %)**; `slab` 4,602, `halls` 3,546; 9,792 cells, **3,122,166 records** (was
+   3,130,528), 35,998 meshes, 110.8 MiB cells+blocks, 7 landmarks, 9,519 bridges,
+   checker 0 issues, digest
+   **`6b6fa24250deeab8044e2b7d98c7f28183981d28f88e7dbab467ed130ac3f816`** (10,442
+   files).
+   Screenshots (300 m, same chase): `docs/media/structures/era-herouville-{before,
+   after}.jpg` and `era-bayeux-za-{before,after}.jpg`; the after stills lose the
+   60–105 m apartment bars and the big flat-roofed business-park boxes, while pitched
+   farm/period roofs stay.
 6. Next regions after Normandy: tracked in [spec 0010](0010-europe-structures.md)
    (region table R02–R20, pipeline sub-tasks P1–P12); recipes in the
    [playbook](../structures-playbook.md).
@@ -357,3 +489,6 @@ visible at 400 km/h.
 - 2026-11-29 — `0d6685c`, `1c41812` — step 13c: node and linear-way landmarks, generic bridge suppression, `lighthouse`, `works` (site layout, rebuilt in review), `bridge_bascule`; Pegasus Bridge, Ouistreham lighthouse, Colombelles SMN (manual, demolished 1993). Digest `33984ec3…` (466 files, 5 landmarks). DeepSeek, reviewed by Claude.
 - 2026-11-29 — geometry-instance headroom — one raw surface + hidden instance per cell and category, patched in 9,600-vertex region updates instead of one instance per chunk: `structGeoms` 883 → 638, worst commit 4.1 → 3.3 ms, triangles unchanged and review stills pixel-identical apart from clouds/AA. DeepSeek V4.1 Flash.
 - 2026-11-29 — geometry headroom follow-up — the 65,535-vertex surface allocation was the worst-frame regression (0.9–1.2 ms AABB scan + 0.7–1.1 ms `MeshAddSurface` copy in one step); surfaces are capped at 48,000 vertices and the AABB scan is its own step. Four-path: `structGeoms` 638 → 648, worst 3.3 → 3.1 ms; three one-path runs 3.5 / 3.4 / 3.4 ms, geoms 634; fixed-fps review captures mean |Δ| 0.0000. DeepSeek V4.1 Flash.
+- 2026-11-29 — `35e74ed` — step 13d: Abbaye aux Dames, Saint-Pierre, Bénouville, Fontaine-Henry, Creully, Ardenne (Horsa bridge skipped: fixed beam; Carpiquet hangars generic). Digest `23b8a927…` (466 files, 11 landmarks), reproduced by a clean rebuild in review. Step 13 done; tower/crossing override for abbeys/cathedrals is a LandmarkKit follow-up. DeepSeek, reviewed by Claude.
+- 2026-11-29 — `ab89365` — 13e: optional `west_towers_m`, `crossing_m`, `crossing_spire` for abbey/cathedral/church (Rouen 151 m crossing spire, Saint-Ouen lantern, towerless Mont-Saint-Michel and Ardenne); `--landmarks-only` rewrite, guarded in review against footprint changes. Normandy digest `2427c419…` (reproduced by a clean rebuild), R02 `1c694b73…`. DeepSeek, reviewed by Claude.
+- 2026-11-29 — `632822a` — era tuning (remaining work 5): opt-in `[drop.modern_slabs]` (long bars/towers outside city/town cores) and `[drop.modern_halls]` (≥ 2,500 m² in industrial/commercial zones, railway/port/mill exempt); Normandy −660 records, digest `f51a3406…` (reproduced in review); settlement-edge houses left (no clean signature). DeepSeek, reviewed by Claude.

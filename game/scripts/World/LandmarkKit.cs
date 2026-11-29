@@ -69,6 +69,21 @@ public static class LandmarkKit
         public int Chimneys { get; init; }
 
         /// <summary>
+        /// West-façade tower apex above the footprint's highest ground, or null
+        /// to derive it from the nave ridge; 0 skips the towers (spec 0009 13e).
+        /// </summary>
+        public float? WestTowersMeters { get; init; }
+
+        /// <summary>
+        /// Crossing-tower apex above the footprint's highest ground; null or 0
+        /// means no crossing tower (spec 0009 13e).
+        /// </summary>
+        public float? CrossingMeters { get; init; }
+
+        /// <summary>Octagonal crossing spire; false is a flat-topped lantern.</summary>
+        public bool CrossingSpire { get; init; }
+
+        /// <summary>
         /// Stable landmark key. The works recipe hashes it for its deterministic
         /// plot grid (no runtime randomness); other recipes ignore it.
         /// </summary>
@@ -424,15 +439,28 @@ public static class LandmarkKit
         b.HippedRoof(naveCentre, obb.U, obb.V, naveLength * 0.5f, width * 0.5f, eave,
             roofRise, palette, hip: true);
 
-        // West tower on the axis, grounded with the nave.
-        b.Begin("towers");
-        float towerTop = groundMax + Math.Max(height, 5.0f) * 1.7f;
-        Vector2 towerCentre = westEnd + obb.U * (westSign * towerSide * 0.45f);
-        Vector2[] tower = BoxRing(towerCentre, obb.U, obb.V, towerSide * 0.5f, towerSide * 0.5f);
-        b.Body(tower, baseY, towerTop, towerTop + 0.5f, palette, cap: false);
-        float spireRise = Math.Clamp(towerSide * 2.6f, 8.0f, 40.0f);
-        b.ConeRoof(towerCentre, towerSide * 0.55f, towerTop, spireRise,
-            coarse ? 4 : 8, palette);
+        // West tower on the axis, grounded with the nave. `west_towers_m` sets
+        // the spire apex and 0 removes the tower (spec 0009 step 13e).
+        float? west = parameters.WestTowersMeters;
+        if (west is null || west.Value > 0.0f)
+        {
+            b.Begin("towers");
+            float towerTop = groundMax + Math.Max(height, 5.0f) * 1.7f;
+            float spireRise = Math.Clamp(towerSide * 2.6f, 8.0f, 40.0f);
+            if (west is float apexMeters)
+            {
+                float apex = groundMax + apexMeters;
+                towerTop = Math.Min(towerTop, apex - 1.0f);
+                spireRise = Math.Max(apex - towerTop, 1.0f);
+            }
+
+            Vector2 towerCentre = westEnd + obb.U * (westSign * towerSide * 0.45f);
+            Vector2[] tower = BoxRing(towerCentre, obb.U, obb.V, towerSide * 0.5f,
+                towerSide * 0.5f);
+            b.Body(tower, baseY, towerTop, towerTop + 0.5f, palette, cap: false);
+            b.ConeRoof(towerCentre, towerSide * 0.55f, towerTop, spireRise,
+                coarse ? 4 : 8, palette);
+        }
 
         return b.Mesh;
     }
@@ -442,22 +470,26 @@ public static class LandmarkKit
     public static NetMesh Abbey(IReadOnlyList<Vector2> ring, float height, string style,
         in Params parameters, Color palette, bool coarse, GroundHeight ground,
         Dictionary<string, int> parts) =>
-        ConventualChurch(ring, height, style, palette, coarse, cathedral: false, ground, parts);
+        ConventualChurch(ring, height, style, parameters, palette, coarse,
+            cathedral: false, ground, parts);
 
     public static NetMesh Cathedral(IReadOnlyList<Vector2> ring, float height, string style,
         in Params parameters, Color palette, bool coarse, GroundHeight ground,
         Dictionary<string, int> parts) =>
-        ConventualChurch(ring, height, style, palette, coarse, cathedral: true, ground, parts);
+        ConventualChurch(ring, height, style, parameters, palette, coarse,
+            cathedral: true, ground, parts);
 
     /// <summary>
     /// Conventual church recipe: aisled nave, buttresses, crossing at 2/3 length,
     /// half-octagon apse and the west twin towers. <paramref name="height"/> is the
     /// nave ridge above the footprint's highest ground (what reads in silhouette);
-    /// the towers derive their shaft and spire from it.
+    /// the towers derive their shaft and spire from it unless the optional
+    /// <see cref="Params.WestTowersMeters"/> / <see cref="Params.CrossingMeters"/>
+    /// overrides are set (spec 0009 step 13e).
     /// </summary>
     private static NetMesh ConventualChurch(IReadOnlyList<Vector2> ring, float height,
-        string style, Color palette, bool coarse, bool cathedral, GroundHeight ground,
-        Dictionary<string, int> parts)
+        string style, in Params parameters, Color palette, bool coarse, bool cathedral,
+        GroundHeight ground, Dictionary<string, int> parts)
     {
         var b = new Builder(8192, parts);
         Obb obb = FitObb(ring);
@@ -547,36 +579,100 @@ public static class LandmarkKit
 
         // West-front twin towers on the façade corners: flush with the nave side
         // walls, a square shaft to ~2.1 × the ridge and an octagonal spire to
-        // ~3.3 × the ridge (Saint-Étienne's 80 m spires).
-        b.Begin("towers");
-        float total = groundMax + ridge * (gothic ? 3.9f : 3.3f);
-        float shaft = groundMax + ridge * (gothic ? 2.6f : 2.1f);
-        float spireRise = total - shaft;
-        float across = naveHalf - towerSide * 0.5f;
-        for (int side = -1; side <= 1; side += 2)
+        // ~3.3 × the ridge (Saint-Étienne's 80 m spires). `west_towers_m`
+        // overrides the apex with the same shaft-to-apex proportion and 0
+        // removes the towers (spec 0009 step 13e).
+        float? west = parameters.WestTowersMeters;
+        if (west is null || west.Value > 0.0f)
         {
-            Vector2 centre = westEnd + obb.V * (across * side);
-            Vector2[] tower = BoxRing(centre, obb.U, obb.V, towerSide * 0.5f, towerSide * 0.5f);
-            b.Body(tower, baseY, shaft, shaft + 0.5f, palette, cap: false);
-
-            // Belfry cornice: a shallow projecting band under the spire.
-            Vector2[] cornice = BoxRing(centre, obb.U, obb.V,
-                towerSide * 0.5f + 0.45f, towerSide * 0.5f + 0.45f);
-            b.Body(cornice, shaft - 1.4f, shaft, shaft + 0.5f, palette, cap: true);
-
-            b.ConeRoof(centre, towerSide * 0.55f, shaft, spireRise,
-                coarse ? 4 : 8, palette);
-
-            if (!coarse)
+            b.Begin("towers");
+            float total;
+            float shaft;
+            if (west is float westMeters)
             {
-                for (int corner = -1; corner <= 1; corner += 2)
+                total = groundMax + westMeters;
+                float shaftRatio = gothic ? 2.6f / 3.9f : 2.1f / 3.3f;
+                shaft = groundMax + westMeters * shaftRatio;
+            }
+            else
+            {
+                total = groundMax + ridge * (gothic ? 3.9f : 3.3f);
+                shaft = groundMax + ridge * (gothic ? 2.6f : 2.1f);
+            }
+
+            float spireRise = total - shaft;
+            float across = naveHalf - towerSide * 0.5f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector2 centre = westEnd + obb.V * (across * side);
+                Vector2[] tower = BoxRing(centre, obb.U, obb.V, towerSide * 0.5f, towerSide * 0.5f);
+                b.Body(tower, baseY, shaft, shaft + 0.5f, palette, cap: false);
+
+                // Belfry cornice: a shallow projecting band under the spire.
+                Vector2[] cornice = BoxRing(centre, obb.U, obb.V,
+                    towerSide * 0.5f + 0.45f, towerSide * 0.5f + 0.45f);
+                b.Body(cornice, shaft - 1.4f, shaft, shaft + 0.5f, palette, cap: true);
+
+                b.ConeRoof(centre, towerSide * 0.55f, shaft, spireRise,
+                    coarse ? 4 : 8, palette);
+
+                if (!coarse)
                 {
-                    for (int second = -1; second <= 1; second += 2)
+                    for (int corner = -1; corner <= 1; corner += 2)
                     {
-                        Vector2 pinnacle = centre
-                            + obb.U * (corner * (towerSide * 0.5f - 0.3f))
-                            + obb.V * (second * (towerSide * 0.5f - 0.3f));
-                        b.ConeRoof(pinnacle, 0.85f, shaft, spireRise * 0.16f, 4, palette);
+                        for (int second = -1; second <= 1; second += 2)
+                        {
+                            Vector2 pinnacle = centre
+                                + obb.U * (corner * (towerSide * 0.5f - 0.3f))
+                                + obb.V * (second * (towerSide * 0.5f - 0.3f));
+                            b.ConeRoof(pinnacle, 0.85f, shaft, spireRise * 0.16f, 4, palette);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Crossing tower at ~60 % of the length from the west end: a square
+        // shaft (0.9 × nave width, clamped) to ~55 % of the apex and an
+        // octagonal spire to the apex. `crossing_spire = false` is a flat-topped
+        // lantern tower (Saint-Ouen). Near/far LOD matches the west towers.
+        if (parameters.CrossingMeters is float crossing && crossing > 0.0f)
+        {
+            b.Begin("crossing");
+            float apex = groundMax + crossing;
+            float side = Math.Clamp(width * 0.9f, 6.0f, 16.0f);
+            float half = side * 0.5f;
+            Vector2 centre = East(length * 0.60f);
+            Vector2[] shaftRing = BoxRing(centre, obb.U, obb.V, half, half);
+            float shaftTop = parameters.CrossingSpire
+                ? groundMax + crossing * 0.55f
+                : apex;
+            float spireRise = apex - shaftTop;
+            b.Body(shaftRing, baseY, shaftTop, shaftTop + 0.5f, palette,
+                cap: !parameters.CrossingSpire);
+
+            if (parameters.CrossingSpire)
+            {
+                // Belfry cornice: a shallow projecting band under the spire.
+                Vector2[] cornice = BoxRing(centre, obb.U, obb.V,
+                    half + 0.45f, half + 0.45f);
+                b.Body(cornice, shaftTop - 1.4f, shaftTop, shaftTop + 0.5f,
+                    palette, cap: true);
+                b.ConeRoof(centre, side * 0.55f, shaftTop, spireRise,
+                    coarse ? 4 : 8, palette);
+
+                if (!coarse)
+                {
+                    for (int corner = -1; corner <= 1; corner += 2)
+                    {
+                        for (int second = -1; second <= 1; second += 2)
+                        {
+                            Vector2 pinnacle = centre
+                                + obb.U * (corner * (half - 0.3f))
+                                + obb.V * (second * (half - 0.3f));
+                            b.ConeRoof(pinnacle, 0.85f, shaftTop,
+                                spireRise * 0.16f, 4, palette);
+                        }
                     }
                 }
             }

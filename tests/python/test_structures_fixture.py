@@ -54,7 +54,7 @@ GROUND = 10.0
 
 # --- expected manifest["counts"] -------------------------------------------
 #
-# Footprints (51) = 30 village houses + church + castle + barn + 2 farmstead
+# Footprints (53) = 30 village houses + church + castle + barn + 2 farmstead
 # houses + isolated house + supermarket + 1965 house + 4x4 shed + house in the
 # retail polygon + 2 L-shaped buildings + 2 outer rings of the multipolygon
 # + 2 houses covered by the manual landmark church (see make_mini_osm
@@ -63,14 +63,18 @@ GROUND = 10.0
 # tile-edge fixture: two 50 m-apart pairs, one above and one below y = 0, so
 # the fixture touches all four 64 km tiles) + the spec 0010 P4a follow-up
 # zigzag footprint whose unsimplified centroid is west of x = 0 and whose
-# simplify(0.3) centroid is east (TILE_EDGE_ZIGZAG_POINTS).
-# Kept 43 = 51 - 8 dropped:
+# simplify(0.3) centroid is east (TILE_EDGE_ZIGZAG_POINTS) + the two modern-era
+# fixtures (a 70 x 12 m apartment bar dropped by `modern_slabs`, and a
+# 2,750 m2 building=yes hall in landuse=industrial dropped by `modern_halls`).
+# Kept 43 = 53 - 10 dropped:
 #   ghsl             the isolated house 1.5 km from the village, no neighbour
 #   modern:supermarket  building=supermarket is modern at any size
 #   start_date       start_date=1965 is after the 1944 era
 #   tiny             the 4x4 m shed is under the 25 m2 floor
 #   landuse          the house inside landuse=retail (dropped before the mask,
 #                    i.e. it would otherwise have survived as a village house)
+#   slab             the 70 x 12 m apartment bar (no city/town core in the fixture)
+#   halls            the 2,750 m2 hall in landuse=industrial
 #   landmark (3)     the castle way itself plus the two houses under the manual
 #                    church plan: their centroids lie inside a replace_generic
 #                    landmark ring, so they are suppressed before records.
@@ -87,7 +91,8 @@ GROUND = 10.0
 # (rural, kept by the cluster); church and church_tower (generated bell tower)
 # 1 each. castle is absent: the only castle footprint was the landmark's own
 # generic way, suppressed by replace_generic (before step 13a it was the lone
-# castle archetype).
+# castle archetype). The slab and hall are dropped before classification, so
+# they add nothing here.
 # Fits: 43 kept footprints = 41 single-box + 2 L-shapes with 2 boxes, i.e.
 # "box": 41, "2box": 2. Everything fits, so no extruded meshes: meshes 0.
 # Records 46 = 41 box records + 2x2 L parts + 1 generated church tower record.
@@ -100,14 +105,16 @@ GROUND = 10.0
 # (3 segments of the bridged line and the disused branch).
 # Landmarks 2 = the OSM castle and the manual church (spec 0009 step 13a).
 EXPECTED = {
-    "footprints": 51,
+    "footprints": 53,
     "kept": 43,
     "dropped": {
         "density": 0,
         "ghsl": 1,
+        "halls": 1,
         "landmark": 3,
         "landuse": 1,
         "modern:supermarket": 1,
+        "slab": 1,
         "start_date": 1,
         "tiny": 1,
     },

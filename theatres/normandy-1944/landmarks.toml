@@ -41,6 +41,119 @@ style = "romanesque"
 replace_generic = true
 
 [[landmark]]
+id = "abbaye-aux-dames"
+name = "Abbaye aux Dames / Église abbatiale de la Trinité"
+kind = "abbey"
+source = "osm"
+# `building=church` + `amenity=place_of_worship`, name "Église abbatiale de la
+# Trinité", start_date C12 (the abbey church itself, a separate footprint from
+# the 18th-century convent buildings way/50073918, wikidata Q1754399).
+# Found by name in the pinned PBF; the footprint measures 82 × 33 m (1,595 m²),
+# matching Wikipedia's "80 m long, 19 m nave, 32 m between the transept arms".
+osm = "way/155702894"
+# Wikipedia fr:Abbaye aux Dames de Caen gives the plan dimensions only; the
+# nave is described as lower than Saint-Étienne's 20.8 m vault, so the ridge is
+# ≈ 18 m. The 19th-century twin west towers are 46 m
+# (abbayes-normandie.com guide: "culminent à 46 mètres"). west_towers_m sets
+# the tower apex directly (spec 0009 step 13e); without it the romanesque
+# recipe would derive ≈ 59 m from 3.3 × the ridge.
+height_m = 18.0
+west_towers_m = 46.0
+style = "romanesque"
+replace_generic = true
+
+[[landmark]]
+id = "eglise-saint-pierre-caen"
+name = "Église Saint-Pierre de Caen"
+kind = "church"
+source = "osm"
+# `building=church` + `amenity=place_of_worship`, name "Église Saint-Pierre",
+# heritage 2 (PA00111139), wikidata Q2080602, wikipedia fr:Église Saint-Pierre
+# de Caen. Footprint 66 × 31 m (1,676 m²).
+osm = "way/154620108"
+# The tower spire stood at 72 m in 1944 and collapsed onto the nave vaults in
+# July 1944 (sites.google.com/site/saintpierrecaen "la flèche du clocher qui
+# culminait à 72 mètres s'abat"); the rebuilt spire is 75–76 m. height_m is
+# the nave ridge (≈ 25 m, reasoned estimate for this high Gothic nave): the
+# church recipe takes the west tower to 1.7 × ridge and adds a 2.6 × 10 m
+# spire, ≈ 69 m, a little under the 72 m pre-war spire.
+height_m = 25.0
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "chateau-de-benouville"
+name = "Château de Bénouville"
+kind = "chateau"
+source = "osm"
+# `building=yes` + `historic=castle`, name "Château de Bénouville", heritage 2
+# (PA00111079), wikidata Q2968726, wikipedia fr:Château de Bénouville. The way
+# is Ledoux's whole U-plan (main block and two wings), 103 × 74 m OBB over a
+# 2,402 m² footprint; the chateau recipe builds on that OBB, so the logis is
+# wider than the real 45 m corps de logis and the court is filled. Noted as a
+# recipe limitation, not adjusted with a manual box (the building is mapped).
+osm = "way/109429798"
+# No published dimension: reasoned estimate for a two-storey neoclassical
+# corps de logis over a rusticated basement — eave ≈ 11 m, mansard ridge ≈ 18 m.
+height_m = 11.0
+style = "neoclassical"
+replace_generic = true
+
+[[landmark]]
+id = "chateau-de-fontaine-henry"
+name = "Château de Fontaine-Henry"
+kind = "chateau"
+source = "osm"
+# `building=yes` + `historic=castle` + `castle_type=manor`, name "Château de
+# Fontaine-Henry", heritage 2 (PA00111341), wikidata Q2969236, wikipedia
+# fr:Château de Fontaine-Henry. Footprint 50 × 24 m (652 m²).
+osm = "way/266230187"
+# The château is famous for the exceptional height of its roofs (C13 core with
+# a Renaissance corps de logis). No published ridge height: reasoned estimate
+# of ≈ 16 m to the eave and ≈ 23 m to the ridge; the chateau recipe adds its
+# steep hip from the OBB width, which lands at ≈ 23 m here.
+height_m = 16.0
+style = "renaissance"
+replace_generic = true
+
+[[landmark]]
+id = "chateau-de-creully"
+name = "Château de Creully"
+kind = "castle"
+source = "osm"
+# `building=yes` + `historic=castle` + `castle_type=defensive`, name "Château
+# de Creully", heritage 2 (PA00111260), wikidata Q2969088, wikipedia
+# fr:Château de Creully; building:levels 3. The way is the castle enceinte,
+# 59 × 32 m OBB over a 1,027 m² footprint (the curtain wall and courtyard).
+osm = "way/285779748"
+# Wikipedia fr:Château de Creully: the square donjon (rebuilt by Henry V's
+# works) is 13 × 18 m, three levels, crowned with machicolations; the curtain
+# walls read at 10–12 m. height_m is the curtain wall (11 m); the castle recipe
+# raises the centroid keep to 1.8 × that (≈ 20 m).
+height_m = 11.0
+style = "medieval"
+replace_generic = true
+
+[[landmark]]
+id = "abbaye-d-ardenne"
+name = "Abbaye d'Ardenne / Ancienne église abbatiale"
+kind = "abbey"
+source = "osm"
+# `building=church`, name "Ancienne église abbatiale d'Ardenne", heritage 2
+# (PA00111675), wikidata Q60387277; the surviving abbey church, now the IMEC
+# library. Footprint 42 × 19 m (748 m²).
+osm = "way/264101081"
+# Persée, "Saint-Germain-la-Blanche-Herbe (Calvados). Abbaye d'Ardenne" (2002):
+# the south-west façade is 36 m long and 17 m high; the church was bombed in
+# June 1944 and is semi-ruined, so height_m is the standing wall height (17 m).
+# The ruin has a flat west façade, no towers: `west_towers_m = 0` skips the
+# recipe's derived twin towers (spec 0009 step 13e).
+height_m = 17.0
+west_towers_m = 0.0
+style = "romanesque"
+replace_generic = true
+
+[[landmark]]
 id = "pegasus-bridge"
 name = "Pegasus Bridge / Pont de Bénouville"
 kind = "bridge_bascule"

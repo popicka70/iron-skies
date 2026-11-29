@@ -66,6 +66,11 @@ MAX_OBB_LENGTH_M = 400.0     # longer boxes are split (checker's plausibility ca
 MAX_PARTS = 3
 MAX_OUTER_RINGS = 8          # outer rings kept per multipolygon building
 SETTLEMENT_RANK = {"city": 4, "town": 3, "village": 2, "hamlet": 1, "rural": 0}
+# Landuse kinds read from OSM. Retail/commercial are dropped outright by
+# [drop] landuse; industrial/railway/port/harbour are carried so the modern-hall
+# rule can tell a 1944 works from a business park (spec 0009 era tuning).
+LANDUSE_KINDS = ("retail", "commercial", "industrial", "railway", "port",
+                 "harbour", "farmyard")
 
 # Build tiles divide a region for parallel/resumable builds (spec 0010 P4).
 # 64 km squares aligned to the shared 8 km block grid: a 2 km cell and an 8 km
@@ -529,8 +534,10 @@ class Footprint:
     output_polygon: object = None   # simplified polygon whose centroid keys the cell
     settlement: str = "rural"
     ghsl: float = 0.0
-    in_modern_landuse: bool = False
+    landuse_kinds: tuple = ()   # landuse polygons containing the centroid
     in_farmyard: bool = False
+    core_distance: float = float("inf")   # metres to the nearest city/town node
+    core_kind: str = ""                   # "city"/"town" of that node
     neighbours: int = 0
     reason: str = ""
     archetype: str = ""
@@ -556,6 +563,95 @@ def keep_reason(tags: dict, era: dict) -> str | None:
     return None
 
 
+def _outside_core(fp: Footprint, slabs: dict) -> bool:
+    """True when the footprint lies outside the nearest city/town historic core."""
+    radius = float(slabs.get("core_radius_m", {}).get(fp.core_kind, 0.0))
+    return fp.core_distance > radius
+
+
+def is_modern_slab(fp: Footprint, era: dict) -> bool:
+    """A post-war slab/tower block outside the historic core (spec 0009 item 5).
+
+    ``[drop.modern_slabs]`` is opt-in: without the table every region keeps the
+    old output byte for byte. Length/levels come from the footprint's oriented
+    box, so the test is on the real bar/tower plan, not its area. Industrial,
+    railway and port zones belong to ``modern_halls`` instead: a 100 m goods
+    shed is not a slab.
+    """
+    slabs = era["drop"].get("modern_slabs")
+    if not slabs:
+        return False
+    tags = fp.tags
+    building = tags.get("building", "yes")
+    if building not in slabs.get("building", []):
+        return False
+    if set(fp.landuse_kinds) & {"industrial", "railway", "port", "harbour"}:
+        return False
+    if not _outside_core(fp, slabs):
+        return False
+    min_length = float(slabs.get("min_length_m", 60))
+    any_length = float(slabs.get("length_any_levels_m", 90))
+    # Cheap prefilter: an OBB is never longer than the bounding-box diagonal.
+    bounds = fp.polygon.bounds
+    diagonal = math.hypot(bounds[2] - bounds[0], bounds[3] - bounds[1])
+    lengths = [v for v in (min_length, any_length) if v > 0]
+    if not lengths:
+        return False
+    shortest = min(lengths)
+    if diagonal < shortest:
+        return False
+    length = oriented_box(fp.polygon).length
+    if any_length > 0 and length >= any_length:
+        return True
+    if min_length <= 0 or length < min_length:
+        return False
+    levels = parse_metres(tags.get("building:levels"))
+    if levels is not None and levels >= float(slabs.get("min_levels", 5)):
+        return True
+    return building in slabs.get("level_implied", [])
+
+
+def _hall_kept(fp: Footprint, era: dict, halls: dict) -> bool:
+    """Period/port/railway/mill escapes for the modern-hall rule."""
+    tags = fp.tags
+    for key in halls.get("keep_tags", []):
+        if key in tags and tags[key] != "no":
+            return True
+    if set(halls.get("keep_landuse", [])) & set(fp.landuse_kinds):
+        return True
+    if tags.get("man_made") in halls.get("keep_man_made", []):
+        year = parse_year(tags.get("start_date") or tags.get("building:start_date"))
+        if year is not None and year <= era.get("year", 1944):
+            return True
+    name = tags.get("name", "").lower()
+    if any(word.lower() in name for word in halls.get("keep_name_contains", [])):
+        return True
+    return False
+
+
+def hall_candidate(fp: Footprint, halls: dict) -> bool:
+    """A footprint large enough and in a modern employment zone or tag class."""
+    if fp.polygon.area < float(halls.get("min_area_m2", 2500)):
+        return False
+    tags = fp.tags
+    zone = bool(set(halls.get("landuse", [])) & set(fp.landuse_kinds))
+    tagged = tags.get("building", "yes") in halls.get("building", [])
+    return zone or tagged
+
+
+def is_modern_hall(fp: Footprint, era: dict) -> bool:
+    """A large modern industrial/commercial hall (spec 0009 item 5).
+
+    ``[drop.modern_halls]`` is opt-in. The zone test uses the landuse polygons
+    read from OSM (industrial/railway/port/harbour as well as retail/commercial)
+    and the tag test catches tagged halls outside a mapped zone.
+    """
+    halls = era["drop"].get("modern_halls")
+    if not halls or not hall_candidate(fp, halls):
+        return False
+    return not _hall_kept(fp, era, halls)
+
+
 def drop_reason(fp: Footprint, era: dict) -> str | None:
     """Return why a footprint is dropped, or None to keep it."""
     tags = fp.tags
@@ -572,10 +668,22 @@ def drop_reason(fp: Footprint, era: dict) -> str | None:
     if levels is not None and levels > drop.get("max_levels", 6):
         return "levels"
     building = tags.get("building", "yes")
-    for rule in drop.get("large_modern", []):
-        if building == rule["building"] and area >= rule["area_m2"]:
-            return f"modern:{building}"
-    if fp.in_modern_landuse:
+    halls = drop.get("modern_halls")
+    # A period railway/port/mill building that happens to be a large modern-tag
+    # candidate (e.g. a 3,000 m2 building=warehouse goods shed) is exempt from
+    # both the modern-type area thresholds and the hall rule, but still goes
+    # through landuse/GHSL/settlement below (spec 0009 era tuning).
+    exempt_hall = bool(halls) and hall_candidate(fp, halls) and _hall_kept(fp, era, halls)
+    if not exempt_hall:
+        for rule in drop.get("large_modern", []):
+            if building == rule["building"] and area >= rule["area_m2"]:
+                return f"modern:{building}"
+    if is_modern_slab(fp, era):
+        return "slab"
+    if halls and not exempt_hall and hall_candidate(fp, halls):
+        return "halls"
+    landuse = set(drop.get("landuse", ["retail", "commercial"]))
+    if landuse & set(fp.landuse_kinds):
         return "landuse"
     ghsl = era["ghsl"]
     if fp.ghsl >= ghsl.get("built_fraction", 0.15):
@@ -797,7 +905,7 @@ def read_osm(theatre: Theatre, pbfs: Path | list[Path],
                 tags = dict(obj.tags)
                 is_building = "building" in tags and tags["building"] != "no"
                 kind = tags.get("landuse")
-                if not is_building and kind not in ("retail", "commercial", "farmyard"):
+                if not is_building and kind not in LANDUSE_KINDS:
                     continue
                 if not is_building:
                     if obj.id in seen_landuse:
@@ -1176,21 +1284,54 @@ def assign_settlements(footprints: list[Footprint], places, era, theatre: Theatr
         assigned |= hit
 
 
+def assign_core_distance(footprints: list[Footprint], places, theatre: Theatre) -> None:
+    """Metres to the nearest ``place=city|town`` node (spec 0009 era tuning).
+
+    The historic-core test needs the *nearest city/town*, not the settlement the
+    footprint was assigned to: a 1970s ZUP can sit inside its own modern commune
+    radius but far from the pre-war city core. Called from ``build_footprints``,
+    so the single pass and a build tile see identical values.
+    """
+    if not footprints or not places:
+        return
+    core = [(kind, lon, lat) for kind, lon, lat, _name in places
+            if kind in ("city", "town")]
+    if not core:
+        return
+    from shapely import STRtree
+    from shapely.geometry import Point
+
+    px, py = project(theatre, np.asarray([p[1] for p in core]),
+                     np.asarray([p[2] for p in core]))
+    tree = STRtree([Point(float(x), float(y)) for x, y in zip(px, py)])
+    nearest = np.atleast_1d(tree.nearest([fp.polygon.centroid for fp in footprints]))
+    for fp, index in zip(footprints, nearest.tolist()):
+        kind, _, _ = core[int(index)]
+        centre = fp.polygon.centroid
+        fp.core_kind = kind
+        fp.core_distance = math.hypot(centre.x - float(px[index]),
+                                      centre.y - float(py[index]))
+
+
 def mark_landuse(footprints: list[Footprint], landuse, polygons) -> None:
     from shapely import STRtree
 
     if not footprints:
         return
-    modern = [p for (kind, _, _), p in zip(landuse, polygons) if p is not None and kind != "farmyard"]
-    farm = [p for (kind, _, _), p in zip(landuse, polygons) if p is not None and kind == "farmyard"]
+    groups = [(kind, polygon) for (kind, _, _), polygon in zip(landuse, polygons)
+              if polygon is not None]
+    if not groups:
+        return
+    kinds = [kind for kind, _ in groups]
+    tree = STRtree([polygon for _, polygon in groups])
     centroids = [fp.polygon.centroid for fp in footprints]
-    for group, attr in ((modern, "in_modern_landuse"), (farm, "in_farmyard")):
-        if not group:
-            continue
-        tree = STRtree(group)
-        pairs = tree.query(centroids, predicate="within")
-        for fp_index in set(pairs[0].tolist()):
-            setattr(footprints[fp_index], attr, True)
+    pairs = tree.query(centroids, predicate="within")
+    hits: dict[int, set] = {}
+    for fp_index, polygon_index in zip(pairs[0].tolist(), pairs[1].tolist()):
+        hits.setdefault(fp_index, set()).add(kinds[polygon_index])
+    for fp_index, found in hits.items():
+        footprints[fp_index].landuse_kinds = tuple(sorted(found))
+        footprints[fp_index].in_farmyard = "farmyard" in found
 
 
 def count_neighbours(footprints: list[Footprint], radius: float) -> None:
@@ -1235,6 +1376,7 @@ def build_footprints(theatre: Theatre, building_items, landuse_items, places,
     for fp, fraction in zip(footprints, fractions):
         fp.ghsl = float(fraction)
     assign_settlements(footprints, places, era, theatre)
+    assign_core_distance(footprints, places, theatre)
     landuse_polygons = polygons_from_rings(
         [[item[1], *item[2]] for item in landuse_items])
     mark_landuse(footprints, landuse_items, landuse_polygons)
@@ -1953,8 +2095,15 @@ def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
             px, py = project(theatre, lons, lats)
             for place, easting, northing in zip(chunk["places"], px.tolist(),
                                                 py.tolist()):
-                for tile in tiles_for_bbox((easting, northing, easting, northing),
-                                           tiles):
+                # Every tile needs every city/town node: `assign_core_distance`
+                # tests the historic core of the *nearest* city/town, which may
+                # be many kilometres away (spec 0009 era tuning). Cities/towns
+                # are few, so duplicating them to the whole region is cheap and
+                # keeps tiled output identical to the single pass.
+                place_tiles = (tiles if place[0] in ("city", "town")
+                               else tiles_for_bbox((easting, northing, easting,
+                                                    northing), tiles))
+                for tile in place_tiles:
                     per_tile[tile]["places"].append(place)
 
         projected_ways = _project_points(
@@ -2011,8 +2160,7 @@ def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
                     tags = dict(obj.tags)
                     is_building = "building" in tags and tags["building"] != "no"
                     kind = tags.get("landuse")
-                    if not is_building and kind not in ("retail", "commercial",
-                                                        "farmyard"):
+                    if not is_building and kind not in LANDUSE_KINDS:
                         continue
                     if not is_building:
                         if obj.id in seen_landuse:
@@ -2590,6 +2738,65 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
     return manifest
 
 
+def landmarks_only(theatre: Theatre, *, out_dir: Path | None = None,
+                   registry: list[str] | None = None,
+                   landmarks_file: Path | None = None) -> dict:
+    """Rewrite only ``landmarks.json`` and the manifest fields it feeds.
+
+    This is the merge step's landmark half without rebuilding cells or blocks
+    (spec 0009 step 13e). It resolves the footprints from the pinned PBF(s),
+    rewrites ``landmarks.json`` byte-for-byte as a full build would, and updates
+    ``counts.landmarks`` in the existing manifest. No cell, block, source or
+    attribution file is touched.
+    """
+    from fetch_structure_sources import osm_paths
+
+    if registry is None:
+        registry = load_registry()
+    if theatre.id in registry:
+        registry = list(registry[:registry.index(theatre.id) + 1])
+    regions = region_entries(theatre, registry)
+    if out_dir is None:
+        out_dir = theatre.output_dir()
+    if landmarks_file is None:
+        landmarks_file = default_landmarks_path(theatre.id)
+    manifest_path = out_dir / "manifest.json"
+    if not manifest_path.is_file():
+        raise SystemExit(f"{manifest_path}: no bundle manifest; run a full build "
+                         "before --landmarks-only")
+
+    # Footprints and replace_generic feed generic-record suppression inside the
+    # cells, so a landmarks-only rewrite is valid only when they are unchanged.
+    def footprint_keys(entries):
+        return sorted((e["id"], json.dumps(e.get("ring")), e.get("replace_generic"))
+                      for e in entries)
+
+    old_path = out_dir / "landmarks.json"
+    old_bytes = old_path.read_bytes() if old_path.is_file() else None
+    old_entries = json.loads(old_bytes)["landmarks"] if old_bytes else []
+
+    landmark_specs = load_landmarks(landmarks_file)
+    landmarks = (resolve_landmarks(theatre, landmark_specs, osm_paths(theatre))
+                 if landmark_specs else [])
+    entries, skipped = write_landmarks(theatre, landmarks, regions, out_dir)
+    if footprint_keys(entries) != footprint_keys(old_entries):
+        if old_bytes is not None:
+            old_path.write_bytes(old_bytes)
+        elif old_path.exists():
+            old_path.unlink()
+        raise SystemExit("--landmarks-only: landmark ids, footprints or replace_generic "
+                         "changed, which affects generic suppression in the cells; "
+                         "run a full build")
+
+    manifest = json.loads(manifest_path.read_text())
+    counts = manifest.setdefault("counts", {})
+    counts["landmarks"] = len(entries)
+    manifest_path.write_text(json.dumps(manifest, indent=1) + "\n")
+    print(f"Landmarks: {len(entries)} written, {skipped} owned by an earlier "
+          f"region (landmarks.json); manifest counts.landmarks = {len(entries)}")
+    return manifest
+
+
 def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
           ghsl_files: list[Path] | None = None, sample_height=None,
           out_dir: Path | None = None, registry: list[str] | None = None,
@@ -2689,6 +2896,9 @@ def main(argv: list[str]) -> int:
                              f"(default {DEFAULT_MAX_RSS_GIB:g})")
     parser.add_argument("--prune-buckets", action="store_true",
                         help="delete a tile's bucket once that tile has succeeded")
+    parser.add_argument("--landmarks-only", action="store_true",
+                        help="rewrite only landmarks.json and counts.landmarks "
+                             "in the existing bundle (spec 0009 step 13e)")
     parser.add_argument("--tile-cache", type=Path, default=None,
                         help="bucket/marker directory (default ~/.cache/iron-skies/"
                              "tiles/<id>); use separate ones for parallel worktrees")
@@ -2699,6 +2909,12 @@ def main(argv: list[str]) -> int:
         parser.error("--workers requires --tiled")
     if args.max_rss_gib <= 0:
         parser.error("--max-rss-gib must be positive")
+    if args.landmarks_only:
+        if args.tiled or args.force or args.prune_buckets:
+            parser.error("--landmarks-only cannot be combined with --tiled, "
+                         "--force or --prune-buckets")
+        landmarks_only(load_theatre(args.theatre))
+        return 0
     build(load_theatre(args.theatre), args, tiled=args.tiled,
           workers=args.workers, force=args.force,
           max_rss_gib=args.max_rss_gib, prune_buckets=args.prune_buckets,

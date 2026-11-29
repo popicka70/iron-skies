@@ -1,0 +1,165 @@
+# Named landmarks for seine-cotentin-1944 (spec 0010 R02, spec 0009 step 13 schema).
+# The game assembles each one from its kind recipe in LandmarkKit.cs; the ring in
+# structures/landmarks.json comes from the pinned PBF (ODbL 1.0).
+#
+# The ids below were found by name with pyosmium over the pinned country extract
+# ~/.cache/iron-skies/osm/france-261127.osm.pbf (Geofabrik europe/france), not on
+# the website; the geometry was resolved with the same reader the builder uses.
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0).
+#
+# Le Havre is deliberately out of scope: the city was destroyed in September 1944,
+# after the theatre date, so its pre-war churches would be correct, but adding Le
+# Havre landmarks is left to a later region step (spec 0010 R02 notes).
+
+[[landmark]]
+id = "bayeux-cathedral"
+name = "Cathédrale Notre-Dame de Bayeux"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral` + `amenity=place_of_worship`, name "Cathédrale
+# Notre-Dame-de-l'Assomption" (the name carries no "Bayeux", which is why the
+# id was found by the cathedral class, not by place name), wikidata Q1636244,
+# wikipedia fr:Cathédrale Notre-Dame de Bayeux; OSM `height=76.5` is the tower.
+# Footprint 105 × 57 m (3,725 m²); the cathedral is 102 m long.
+osm = "way/132132649"
+# Hauteur sous voûte 23.3 m (monumentshistoriques.free.fr, "Chronologie" of
+# Notre-Dame de Bayeux); the west towers stand 76.6 m (Wikipedia fr
+# "Cathédrale Notre-Dame de Bayeux": "Hauteur des flèches de la façade
+# occidentale 76,60 m"; the cathedral's own history gives 73 and 75 m). The
+# crossing lantern was rebuilt in 1866 with an octagonal stage, copper dome and
+# short spire (Wikipedia fr, citing Pouchain 1984); franceeternelle.fr
+# "Cathédrale Notre-Dame de Bayeux" puts the tour-lanterne at 75 m. The 1944
+# building still had this 19th-century dome-spire, hence crossing_spire = true.
+height_m = 23.3
+west_towers_m = 76.6
+crossing_m = 75.0
+crossing_spire = true
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "rouen-cathedral"
+name = "Cathédrale primatiale Notre-Dame de Rouen"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral` + `amenity=place_of_worship`, name "Cathédrale
+# Notre-Dame", wikidata Q476516, wikipedia fr:Cathédrale Notre-Dame de Rouen.
+# Footprint 146 × 63 m (5,607 m²); the cathedral is 144 m long.
+osm = "way/63420359"
+# Hauteur de la nef 28 m, tour-lanterne 51 m (cathedrale-rouen.net, "Le plan");
+# the cast-iron spire on the crossing lantern reaches 151 m
+# (cathedrale-rouen.net: "Hauteur totale de la flèche 151,00 m"). The west
+# towers are 82 m (Tour Saint-Romain) and 75 m (Tour de Beurre)
+# (cathedrale-rouen.net); one west_towers_m value serves both, so use the
+# taller. height_m stays the nave ridge per the schema.
+height_m = 28.0
+crossing_m = 151.0
+west_towers_m = 82.0
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "rouen-saint-ouen"
+name = "Abbatiale Saint-Ouen de Rouen"
+kind = "abbey"
+source = "osm"
+# `building=church` + `amenity=place_of_worship`, name "Abbatiale Saint-Ouen",
+# wikidata Q1589963, wikipedia fr:Abbaye Saint-Ouen de Rouen. Footprint
+# 142 × 59 m (5,183 m²); the abbey church is 137 m long.
+osm = "way/64451463"
+# 33 m under the vaults. The central "tour couronnée" on the crossing is 82 m
+# (Wikipedia fr "Abbaye Saint-Ouen de Rouen": "Elle mesure 82 mètres"; rouen.fr
+# "Restaurons Saint-Ouen" gives 80 m) and is not a lantern: crossing_spire =
+# false, a flat-topped tower. The west façade was completed in neo-Gothic style
+# in 1845–1852 (Wikipedia fr), so its twin spires stood in 1944; Adolphe
+# Joanne, "La Normandie" (Hachette) gives "deux tours hautes de 76 met. 50
+# cent.", and cosmovisions.com quotes the same 19th-century description
+# ("flèches ... atteignent une hauteur de 76 m"). The brief's ~85 m is higher
+# than both sources, so the source value 76.5 m is used.
+height_m = 33.0
+crossing_m = 82.0
+crossing_spire = false
+west_towers_m = 76.5
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "chateau-gaillard"
+name = "Château Gaillard"
+kind = "castle"
+source = "osm"
+# `historic=castle` + `castle_type=defensive` + `ruins=yes` on the relation
+# (OSM `height=10`), name "Château Gaillard", wikidata Q1090492, wikipedia
+# fr:Château-Gaillard (Les Andelys), start_date 1198. The relation is the
+# ruined inner ward, 77 × 37 m (1,835 m²), on the chalk spur 90 m above the
+# Seine. Ruined in 1944 as today: the castle recipe's curtain wall, towers and
+# keep read as the surviving masonry silhouette, not a intact fortress.
+osm = "relation/6762783"
+# OSM `height=10` on the castle relation; the surviving curtain walls stand
+# 8–12 m above the ditch floors (Wikipedia fr describes the enceinte and the
+# collapsed keep). height_m is the curtain wall.
+height_m = 10.0
+style = "medieval"
+replace_generic = true
+
+[[landmark]]
+id = "chateau-de-falaise"
+name = "Château de Falaise / Château Guillaume-le-Conquérant"
+kind = "castle"
+source = "osm"
+# `historic=castle` + `castle_type=fortress`, name "Château de Guillaume le
+# Conquérant", wikidata Q1011692, wikipedia fr:Château de Falaise. The way is
+# the castle enclosure, 216 × 118 m OBB over 1.66 ha (the walled castle, two
+# keeps and the courtyards).
+osm = "way/45487091"
+# Wikipedia fr:Château de Falaise: the grand donjon is 26.6 × 22.8 m, 22 m high
+# with 3.15–3.5 m walls; the enceinte walls read at 10–12 m. height_m is the
+# curtain wall (12 m); the castle recipe raises the centroid keep to 1.8 ×
+# that (≈ 21.6 m), matching the 22 m donjon.
+height_m = 12.0
+style = "medieval"
+replace_generic = true
+
+[[landmark]]
+id = "mont-saint-michel-abbey"
+name = "Abbaye du Mont-Saint-Michel"
+kind = "abbey"
+source = "osm"
+# `building=church` + `amenity=place_of_worship`, name "Église abbatiale",
+# wikidata Q651388, wikipedia fr:Abbaye du Mont-Saint-Michel (the abbey church
+# footprint inside the abbey complex way/322436985). OSM `height=78.5` is the
+# altitude of the building on the rock, not its height above ground. Footprint
+# 64 × 42 m (1,566 m²); the nave is 70 m long. The island village stays
+# generic; only the abbey church is replaced.
+osm = "way/322437078"
+# The Romanesque nave is 70 m long with 17 m walls and a 25 m vault
+# (foyers-ardents.org, "Le Mont-Saint-Michel au fil de sa construction").
+# The abbey church has no west towers (classical façade of 1780), so
+# west_towers_m = 0. Wikipedia fr "Abbaye du Mont-Saint-Michel" gives the
+# church floor at 78.60 m altitude; the crossing tower top is 34.70 m above
+# that floor and the neo-Gothic spire 39.80 m (ermakvagus.com, from the same
+# survey), i.e. 74.5 m to the spire apex, and the 4 m statue reaches 157.10 m
+# above the shore. The brief's 45 m is lower than the source, so the source
+# value 74.5 m is used for the crossing apex.
+height_m = 25.0
+west_towers_m = 0.0
+crossing_m = 74.5
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "cherbourg-fort-du-roule"
+name = "Fort du Roule"
+kind = "castle"
+source = "osm"
+# `historic=fort`, name "Fort du Roule", wikidata Q20724645, wikipedia
+# fr:Fort du Roule, heritage 2. The way is the 19th-century fort on the summit
+# of the Mont du Roule, 66 × 42 m OBB over 2,003 m², 117 m above the harbour.
+osm = "way/4409582"
+# The present fort was built 1853–1857 under Napoleon III and completed with
+# the Atlantic Wall battery in 1944 (cherbourg.info, dday-overlord.com); the
+# casemated walls read at ≈ 10 m above their terraces. Reasoned estimate;
+# height_m is the curtain wall, the keep becomes the keep-like casemate mass.
+height_m = 10.0
+style = "fort"
+replace_generic = true

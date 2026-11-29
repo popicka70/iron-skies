@@ -297,14 +297,23 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
 2. Add a `[[landmark]]` entry to `theatres/<id>/landmarks.toml` with a `kind` from the
    architecture doc table; set `height_m` from a cited source (Wikipedia/Mérimée) or a
    reasoned estimate stated in a TOML comment.
-3. Structures gone since 1944 use `source = "manual"` with lat/lon, heading, size and a
+3. Abbeys, cathedrals and churches accept the optional tower overrides from spec 0009
+   step 13e: `west_towers_m` (apex incl. spire; `0` = no west towers), `crossing_m`
+   (apex of a crossing tower at ~60 % of the length; absent or `0` = none) and
+   `crossing_spire` (default `true`; `false` = flat-topped lantern). All are metres
+   above the landmark's ground, must exceed `height_m` when non-zero, and are only
+   valid on those three kinds. Cite each number in a comment; omit the key when the
+   recipe's derived value is right, so the bundle stays byte-identical.
+4. Structures gone since 1944 use `source = "manual"` with lat/lon, heading, size and a
    comment naming the historical source.
-4. A point-only feature uses `osm = "node/<n>"` plus `heading_deg`/`length_m`/`width_m`;
+5. A point-only feature uses `osm = "node/<n>"` plus `heading_deg`/`length_m`/`width_m`;
    a linear way (bridge, dam crest) uses `osm = "way/<n>"` plus `width_m` and its ring
    is the way buffered by `width_m / 2` with flat caps. A `bridge_bascule` on a linear
    way suppresses that way's generic bridge line; the way id appears in
    `counts.network.landmark_bridges`.
-5. Rebuild, run the checker, review at 300 m from two sides (§4.6).
+6. Rebuild, run the checker, review at 300 m from two sides (§4.6). If only landmarks
+   changed, `--landmarks-only` rewrites `landmarks.json` and `counts.landmarks` in the
+   existing bundle and is byte-identical to a full build's landmark output.
 
 ## 5. Era rules guide
 
@@ -330,6 +339,45 @@ Motorways and dual carriageways; supermarkets, retail parks, warehouses > 2,500 
 `building=apartments` > 1,800 m² outside historic cores; tower blocks (> `max_levels`);
 high-speed rail; trams/light rail built after 1945 (check the city — Amsterdam, Lisbon,
 Vienna, Milan, Rome kept trams in 1944: set `railways.keep` to include `tram` there).
+
+Two data-driven rules cover the post-war suburbs and business parks that the GHSL 1975
+mask cannot see (spec 0009 item 5). **Both are opt-in: without the table a region keeps
+the previous output byte for byte.** The OSM reader always carries
+`landuse=industrial|railway|port|harbour` now; `[drop] landuse` stays the list of zones
+whose buildings are dropped outright (`retail`, `commercial`).
+
+**`[drop.modern_slabs]` — post-war apartment bars and towers.** A footprint in
+`building = [...]` is dropped when it lies outside the historic core of the nearest
+`place=city|town` node and either
+
+- is at least `min_length_m` long (60 m) and has `building:levels >= min_levels` (5), or
+- is at least `length_any_levels_m` long (90 m) whatever its (often missing) levels, or
+- carries a tag in `level_implied` (`apartments`): a 60 m apartment bar is a slab even
+  without levels. This matters: 29 of 33 long Hérouville bars have no levels tag.
+
+`core_radius_m` is keyed by the nearest node's `place` rank. Normandy uses
+`city = 2500` (the settlement radius, which keeps Caen's 1948–62 reconstruction) and
+`town = 300`. Do **not** copy the 900 m town settlement radius blindly: OSM's
+`place=town` node for a 1960s commune (Hérouville) sits in the middle of the ZUP, so a
+900 m radius protects the suburb the rule exists to remove; 300 m keeps only the old
+village core. Industrial/railway/port zones are excluded from this rule — a long goods
+shed is a hall, not a slab. Set `min_levels = 0` or a zero length to disable a branch.
+When adding a region, run the diagnosis first (§4.3) and cite the sample in a TOML
+comment; do not force the rule where apartment bars and period blocks cannot be
+separated by tag + length + distance from the core.
+
+**`[drop.modern_halls]` — large single-storey business-park boxes.** A footprint at or
+above `min_area_m2` (2,500 m², playbook §5.3) is dropped when its centroid lies in one of
+`landuse = [...]` (`industrial`, `commercial`, `retail`) **or** its `building` tag is in
+`building = [...]` (`industrial`, `warehouse`, `commercial`, `retail`). Escape hatches,
+in this order: any key in `keep_tags` (`railway`, so goods sheds/stations survive),
+`keep_landuse` (`railway`, `port`, `harbour`), `man_made` in `keep_man_made` (`works`)
+with a `start_date` at or before the era year, and `keep_name_contains` (`Moulin`,
+`Gare`, `Usine`). `historic`, `heritage` and old `start_date` are already kept by
+`[keep]`. A hall that qualifies for an escape is also exempt from the overlapping
+`large_modern` area thresholds, but still goes through the GHSL/settlement rules.
+Other regions copy the table and choose their own threshold/escape names; a region
+whose ports or works are mapped differently adds the tags there rather than in code.
 
 ### 5.4 Sanity ranges after a build (investigate outside these)
 

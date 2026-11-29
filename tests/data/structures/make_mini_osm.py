@@ -290,6 +290,17 @@ def build_fixture() -> Fixture:
     # and block edge; appended last so existing ids do not shift.
     fixture.ring(TILE_EDGE_ZIGZAG_POINTS, {"building": "house"})
 
+    # --- modern-era drop fixtures (spec 0009 remaining work 5). Appended last
+    # so existing node/way ids do not shift.
+    # A 70 x 12 m apartment bar inside the village radius: there is no city/town
+    # node in the fixture, so the slab rule (no historic core) drops it. Without
+    # the rule a village would keep it.
+    fixture.ring(rect(200.0, -100.0, 70.0, 12.0), {"building": "apartments"})
+    # A 55 x 50 m (2,750 m2) building=yes hall inside landuse=industrial: the
+    # modern-hall rule drops it. The 80 x 80 m zone contains no other fixture.
+    fixture.ring(rect(350.0, -150.0, 80.0, 80.0), {"landuse": "industrial"})
+    fixture.ring(rect(350.0, -150.0, 55.0, 50.0), {"building": "yes"})
+
     return fixture
 
 
