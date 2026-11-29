@@ -128,20 +128,26 @@ EXPECTED = {
     "landmarks": 2,
 }
 
-# 16 ways carry highway/railway tags: 11 roads (primary, 3x residential,
-# motorway, trunk+oneway, trunk, footway, tunnel, 2 bridge ways) and 5 rail ways
-# (3 segments + tram + disused). Kept 11: primary, trunk, bascule, 3 residential,
-# the 20 m residential bridge (minor 4, primary 3) and the 4 rail ways.
+# 18 ways carry highway/railway tags: 13 roads (primary, 3x residential,
+# motorway, trunk+oneway, trunk, footway, tunnel, 2 bridge ways plus the
+# post-war bridge deck whose date comes from its enclosing man_made=bridge
+# area and the cable-stayed deck that inherits its modern structure from the
+# area) and 5 rail ways (3 segments + tram + disused). Kept 11: primary, trunk,
+# bascule, 3 residential, the 20 m residential bridge (minor 4, primary 3) and
+# the 4 rail ways; the two post-war decks are dropped as start_date and
+# bridge:cable-stayed.
 EXPECTED_NETWORK = {
-    "ways": 16,
+    "ways": 18,
     "kept": 11,
     "kinds": {"minor": 4, "primary": 3, "rail": 4},
     "bridges": {"bascule": 1, "stone_arch": 1, "truss": 1},
     "dropped": {
+        "bridge:cable-stayed": 1,
         "drop:motorway": 1,
         "dual_carriageway": 1,
         "highway:footway": 1,
         "railway:tram": 1,
+        "start_date": 1,
         "tunnel": 1,
     },
 }

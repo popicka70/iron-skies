@@ -184,6 +184,39 @@ public class StructureObstacleTests
     }
 
     [Fact]
+    public void LandmarkTower_EiffelLike330m_CoversLegsAndApex_LeavesTheArchOpen()
+    {
+        var landmark = new LandmarkDefinition
+        {
+            Key = 0xF000000000000002UL,
+            Id = "test-tower",
+            Kind = "tower",
+            Style = "",
+            HeightMeters = 330.0,
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = new[]
+            {
+                -62.5, -62.5,
+                62.5, -62.5,
+                62.5, 62.5,
+                -62.5, 62.5,
+            },
+        };
+
+        ObstacleBox[] boxes = LandmarkObstacles.Build(landmark, FlatGround.Instance);
+        var index = new ObstacleIndex(boxes, 64.0);
+
+        // A leg at a footprint corner is solid; the apex is solid; the open
+        // arch between the legs at ground level is not.
+        Assert.True(index.Intersects(new Vec3(56.0, 56.0, 10.0)));
+        Assert.True(index.Intersects(new Vec3(0.0, 0.0, 329.0)));
+        // The hull over-covers by 1.5 m so the visible spire is never exposed.
+        Assert.False(index.Intersects(new Vec3(0.0, 0.0, 333.0)));
+        Assert.False(index.Intersects(new Vec3(0.0, 0.0, 20.0)));
+    }
+
+    [Fact]
     public void SameInputs_ProduceIdenticalObstacleBits()
     {
         var record = new StructureCell.Record

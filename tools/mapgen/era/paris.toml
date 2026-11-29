@@ -48,9 +48,58 @@ large_modern = [
 ]
 min_area_m2 = 25             # sheds and kiosks below this are noise from the air
 # Playbook §5.2: dense old towns keep up to 6 levels, but Paris Haussmann blocks
-# are 6–7 storeys plus a mansard, so the 1944 ceiling is 8 here (§6).
+# are 6–7 storeys plus a mansard, so the 1944 ceiling is 8 here (§6). A tower
+# with `building:levels=30` is already dropped here; the few La Défense/Créteil
+# towers that carry only `height` (Tour Aurore 110 m) are handled by
+# `modern_slabs.min_height_m` below.
 max_levels = 8
 landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+# Industrial landuse is deliberately *not* dropped here: 1944 works, port and
+# railway buildings sit in it. Modern halls there are handled by `modern_halls`.
+
+[drop.modern_slabs]
+# Post-war slabs, bars and towers (spec 0009 remaining work 5, Paris diagnosis of
+# the 2 km boxes: La Défense 192369,-26553; Sarcelles 201999,-14938; Créteil
+# 209161,-37875; Paris Nord 2 211869,-14227; controls Cité/Marais, Opéra,
+# Montmartre and Versailles). The 1944 built-up Paris is protected by the city
+# core, not by a wide town radius: 6,500 m covers the 20 arrondissements from
+# the Paris place=city node (the outer boulevards are 6.0–6.4 km from
+# Notre-Dame). Town = 600 m keeps the pre-war village centre of the petite
+# couronne and drops the 1960s estates, whose Sarcelles bars lie 660–880 m from
+# the town node (the Normandy 300 m figure was tuned for a ZUP around a modern
+# commune node; 600 m is the Paris compromise). Diagnosed kept footprints before
+# -> after: La Défense 2,028 -> 1,952 (slab 71, incl. the 110 m Tour Aurore);
+# Sarcelles 2,886 -> 2,830 (slab 42); Créteil 1,189 -> 1,098 (slab 88); Paris
+# Nord 2 160 -> 130 (halls 28); controls 0.0 % (Cité), -0.2 % (Opéra), -1.0 %
+# (Montmartre), -1.6 % (Versailles), all < 2 %.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # 60 m bar with levels >= 5 is a slab
+min_levels = 5
+level_implied = ["apartments"]   # 60 m apartment bar without levels: Hérouville case
+# A 60 m building=yes/residential bar outside the core is a slab whatever its
+# (often missing) levels. The Sarcelles 1970s bars are 60–95 m and most carry no
+# `building:levels`; the Normandy 90 m figure would leave 31 of them standing (11 vs 42).
+length_any_levels_m = 60
+# A mapped height of 30 m outside the core is a post-war tower. This is the only
+# branch that catches Tour Aurore (La Défense, `building=tower`, height 110, no
+# levels, OBB 42 × 24 m); the 1944 skyline outside the city core had no 30 m
+# building that is not already kept by [keep] (church/cathedral towers).
+min_height_m = 30
+core_radius_m = { city = 6500, town = 600 }
+
+[drop.modern_halls]
+# Large single-storey business-park boxes (spec 0009 remaining work 5). Paris
+# Nord 2 (211869,-14227) kept 160 footprints; 28 are ≥ 2,500 m² halls in
+# landuse=industrial (the Otis European Parts Center 4,854 m², 79 × 77 m) and
+# hold most of the zone's built area. The same 2,500 m² playbook §5.3 threshold
+# as Normandy; railway/port buildings and named Moulin/Gare/Usine works stay.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = ["Moulin", "Gare", "Usine"]
 
 [roads]
 # Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
@@ -64,6 +113,13 @@ track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
 # out of `keep` (playbook §5.3).
 keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved"]
 drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The Brotonne deck (primary, no start_date) inherits cable-stayed from its
+# man_made=bridge area and is dropped; the A15/A86 viaducts are already
+# motorway/dual-carriageway drops.
+drop_structures = ["cable-stayed", "extradosed"]
 
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
@@ -91,9 +147,12 @@ max_per_ha = { city = 70, town = 40, village = 25, rural = 8 }
 
 [archetypes.house]
 eave_m = 5.5                 # suburban pavilion; playbook §6 gives no house eave
-# Playbook §6 Paris house mix and pitch: mansard, mansard, hip at 30–45°.
-roofs = ["mansard", "mansard", "hip"]
-pitch = [30, 45]
+# Village and hamlet houses in Beauce, Brie and the Vexin are gable (or hipped)
+# with red/brown tile or slate, not Paris mansards. The mansard/zinc mix belongs
+# to townhouse/apartment below: `classify()` only picks those in a town or city,
+# so scoping the mansard to them keeps it inside the built-up city radius.
+roofs = ["gable", "gable", "hip"]
+pitch = [38, 52]
 
 [archetypes.townhouse]
 # Playbook §6: 6–7 storeys plus a mansard; 17 m is the lower end of the

@@ -1,0 +1,144 @@
+# Named landmarks for paris-1944 (spec 0010 R03, spec 0009 step 13 schema).
+# The game assembles each one from its kind recipe in LandmarkKit.cs; the ring in
+# structures/landmarks.json comes from the pinned PBF (ODbL 1.0).
+#
+# The ids below were found by name/wikidata with pyosmium over the pinned France
+# extract ~/.cache/iron-skies/osm/france-261127.osm.pbf, not on the website.
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0).
+#
+# Heights are metres above the landmark's ground. Nave ridges follow the schema
+# (`height_m`); the tower/dome overrides are the 1944 apices. Sources are quoted
+# per entry because the 1944 silhouette, not today's, is what matters.
+
+[[landmark]]
+id = "notre-dame-de-paris"
+name = "Cathédrale Notre-Dame de Paris"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral` + `amenity=place_of_worship`, name "Cathédrale Notre-Dame
+# de Paris", wikidata Q2981, wikipedia fr:Cathédrale Notre-Dame de Paris,
+# start_date 1345. OSM `height=10.5` is a section height, not the monument.
+# The way is the whole cathedral footprint, 128 × 40 m.
+osm = "way/201611261"
+# Wikipedia fr:Cathédrale Notre-Dame de Paris: voûte 33 m, toit (ridge) 43 m;
+# the west towers are 69 m, and the Viollet-le-Duc flèche over the crossing was
+# 96 m in 1944 (the 19th-century spire survived until 15 April 2019). The spire
+# sat at the crossing, 60 % of the length from the west, where the recipe puts
+# `crossing_m`.
+height_m = 43.0
+west_towers_m = 69.0
+crossing_m = 96.0
+crossing_spire = true
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "sacre-coeur"
+name = "Basilique du Sacré-Cœur de Montmartre"
+kind = "cathedral"
+source = "osm"
+# `building=church` + `amenity=place_of_worship`, name "Basilique du Sacré-Cœur",
+# wikidata Q28785, wikipedia fr:Basilique du Sacré-Cœur de Montmartre. OSM
+# `height=84` is the campanile; the basilica way is the domed church 100 × 50 m.
+osm = "way/23762981"
+# Wikipedia fr:Basilique du Sacré-Cœur de Montmartre: the dome rises 83 m above
+# the basilica floor (the free-standing campanile is 84 m). There is no dome
+# recipe, so the crossing tower is a flat-topped lantern (`crossing_spire =
+# false`) at 83 m: from the air it reads as a tall square drum over the crossing
+# where the real building has its round travertine dome. The nave ridge is a
+# reasoned 30 m (the basilica roof is lower than the dome by design); the
+# recipe's `west_towers_m = 0` removes the twin west towers it would otherwise
+# add, because the basilica has none — the separate campanile is not modelled.
+height_m = 30.0
+west_towers_m = 0.0
+crossing_m = 83.0
+crossing_spire = false
+style = "romanesque"
+replace_generic = true
+
+[[landmark]]
+id = "les-invalides"
+name = "Dôme des Invalides / Hôtel des Invalides"
+kind = "cathedral"
+source = "manual"
+# The Dôme is not a separate building in the pinned extract: the whole Hôtel des
+# Invalides is one multipolygon building relation (relation/1463538,
+# `building=yes` + `historic=building`, name "Hôtel des Invalides", wikidata
+# Q188977) whose outer ring encloses the dome, the cathedral and every courtyard.
+# Using that relation as the recipe footprint would build one 500 m church over
+# the whole complex, so the dome gets an explicit 60 × 60 m plan. Coordinates:
+# the Dôme des Invalides, 48.85505 N, 2.31245 E (Wikipedia fr:Dôme des Invalides,
+# 48°51′18″N 2°18′48″E), north-aligned square plan.
+lat = 48.85505
+lon = 2.31245
+heading_deg = 0.0
+length_m = 60.0
+width_m = 60.0
+# Wikipedia fr:Dôme des Invalides: the dome reaches 107 m above the ground.
+# The cathedral-recipe crossing tower is a flat-topped square lantern at that
+# apex (`crossing_spire = false`), not a dome: it gives the right 107 m
+# silhouette over the esplanade but the drum is square, not round. The nave
+# ridge is a reasoned 30 m (the cathedral vault is 33 m and the Invalides church
+# is lower); `west_towers_m = 0` because the Dôme has no west towers.
+height_m = 30.0
+west_towers_m = 0.0
+crossing_m = 107.0
+crossing_spire = false
+style = "classical"
+# The generic records of the surrounding Hôtel des Invalides relation do not lie
+# inside this 60 m square, so suppressing nothing else is safe.
+replace_generic = true
+
+[[landmark]]
+id = "tour-eiffel"
+name = "Tour Eiffel"
+kind = "tower"
+source = "osm"
+# `building=tower` + `man_made=tower`, name "Tour Eiffel", wikidata Q243,
+# wikipedia fr:Tour Eiffel, start_date 1889. The way is the 125 m square base.
+osm = "way/5013364"
+# 330 m including the 1944 military antenna: the wrought-iron structure is
+# 312 m to the top of the third platform/mast base, and the antenna reached
+# 330 m (Wikipedia fr:Tour Eiffel, "hauteur 330 m depuis 1944"; the structure
+# alone is 312 m). The minimal `tower` recipe uses 94.5 % of `height_m` as the
+# structure and the rest as the mast, so 330 m gives a 312 m structure.
+height_m = 330.0
+replace_generic = true
+
+[[landmark]]
+id = "basilique-saint-denis"
+name = "Basilique Saint-Denis"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral` + `amenity=place_of_worship`, name "Basilique
+# Saint-Denis", wikidata Q184407, wikipedia fr:Basilique Saint-Denis. The way is
+# the basilica, 90 × 40 m.
+osm = "way/63986573"
+# Wikipedia fr:Basilique Saint-Denis: the nave vault is 29 m and the roof ridge
+# ≈ 39 m; the south tower of the west façade is 58 m. The north tower was
+# dismantled in 1846 after storm damage and only rebuilt in 2019–2024, so in
+# 1944 the façade had one tower. The recipe builds symmetric twin towers, so
+# `west_towers_m = 58` renders both; that is a known recipe limitation (a
+# single-tower option is a follow-up, like Rouen's unequal towers).
+height_m = 39.0
+west_towers_m = 58.0
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "chateau-de-versailles"
+name = "Château de Versailles"
+kind = "chateau"
+source = "osm"
+# `building=palace` multipolygon, name "Château de Versailles", wikidata Q2946,
+# wikipedia fr:Château de Versailles. The relation is the palace ranges around
+# the courtyards (the gardens are separate), so the OBB is the whole U-plan.
+osm = "relation/1149002"
+# OSM `building:levels=3`; a reasoned 12 m to the cornice (three storeys over a
+# high ground floor, the central block is higher than the wings). The chateau
+# recipe builds a corps de logis on the OBB with a mansard and corner pavilions,
+# so it reads as a palace massing rather than Louis Le Vau's garden façade; the
+# real building is mapped as one relation, not as separate ranges.
+height_m = 12.0
+style = "classical"
+replace_generic = true

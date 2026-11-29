@@ -34,11 +34,13 @@ import json
 import math
 import multiprocessing
 import os
+import pickle
 import re
 import sys
 import time
 import traceback
 import zipfile
+import zlib
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
@@ -216,6 +218,26 @@ def read_marker(path: Path) -> dict | None:
 
 def write_marker(path: Path, marker: dict) -> None:
     path.write_text(json.dumps(marker, indent=1) + "\n")
+
+
+def write_bridge_metadata(path: Path, areas, relation_tags) -> None:
+    """Write the bridge-area rings and relation tags for a resumed tile build.
+
+    Deck ways routinely have no date; the enclosing area/relation is the only
+    source (spec 0010 R03 follow-up). Pass 1 sees them, but a resumed build
+    skips pass 1, so the sidecar is part of the bucket marker key.
+    """
+    payload = pickle.dumps({"areas": areas, "relations": relation_tags},
+                           protocol=4)
+    path.write_bytes(zlib.compress(payload, 9))
+
+
+def read_bridge_metadata(path: Path) -> tuple[list, dict]:
+    """Inverse of ``write_bridge_metadata``; missing means no bridge metadata."""
+    if not path.is_file():
+        return [], {}
+    data = pickle.loads(zlib.decompress(path.read_bytes()))
+    return data.get("areas", []), data.get("relations", {})
 
 
 def marker_outputs_valid(marker: dict, bundle_root: Path, cache_dir: Path) -> bool:
@@ -591,6 +613,14 @@ def is_modern_slab(fp: Footprint, era: dict) -> bool:
         return False
     min_length = float(slabs.get("min_length_m", 60))
     any_length = float(slabs.get("length_any_levels_m", 90))
+    # A mapped height above the period ceiling is a tower whatever its plan.
+    # Paris needs this branch for the few La Défense/Créteil towers that carry
+    # no `building:levels`; it is off unless a region sets `min_height_m`.
+    min_height = float(slabs.get("min_height_m", 0.0))
+    if min_height > 0.0:
+        height = parse_metres(tags.get("height"))
+        if height is not None and height >= min_height:
+            return True
     # Cheap prefilter: an OBB is never longer than the bounding-box diagonal.
     bounds = fp.polygon.bounds
     diagonal = math.hypot(bounds[2] - bounds[0], bounds[3] - bounds[1])
@@ -1772,7 +1802,7 @@ def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
     t_net = time.time()
     landmark_bridges = set(landmark_bridge_ways(landmarks))
     network, network_stats = build_network(
-        theatre, era, read_ways(theatre, osm_file), sample_height,
+        theatre, era, read_ways(theatre, osm_file, era=era), sample_height,
         landmark_bridges)
     cell_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "cell"}
     block_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "block"}
@@ -2055,6 +2085,10 @@ def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
     seen_landuse: set[int] = set()
     seen_places: set[int] = set()
     seen_ways: set[int] = set()
+    bridge_area_raw: list = []
+    bridge_relations: list = []
+    seen_bridge_areas: set[int] = set()
+    seen_relations: set[int] = set()
     building_index = 0
     way_index = 0
 
@@ -2143,7 +2177,8 @@ def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
                          .with_locations(storage=storage)
                          .with_areas(osmium.filter.KeyFilter("building", "landuse"))
                          .with_filter(osmium.filter.KeyFilter(
-                             "building", "landuse", "place", "highway", "railway")))
+                             "building", "landuse", "place", "highway", "railway",
+                             "man_made", "type")))
             for obj in processor:
                 if obj.is_node():
                     if obj.id in seen_places:
@@ -2188,9 +2223,22 @@ def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
                             chunk["landuse"].append((kind, ring, inners))
                         state["items"] += 1
                         state["points"] += points
+                elif obj.is_relation():
+                    # A type=bridge relation lists the deck ways and may carry
+                    # the name/start_date the deck ways lack (spec 0010 R03
+                    # follow-up). It is not an area; keep it as metadata.
+                    if obj.tags.get("type") == "bridge" \
+                            and obj.id not in seen_relations:
+                        seen_relations.add(obj.id)
+                        bridge_relations.append((
+                            obj.id, dict(obj.tags),
+                            [(member.type, member.ref, member.role)
+                             for member in obj.members]))
                 elif obj.is_way():
                     tags = dict(obj.tags)
-                    if "highway" not in tags and "railway" not in tags:
+                    is_bridge_area = tags.get("man_made") == "bridge"
+                    if "highway" not in tags and "railway" not in tags \
+                            and not is_bridge_area:
                         continue
                     if obj.id in seen_ways:
                         continue
@@ -2203,6 +2251,11 @@ def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
                     if not any(inside(lon, lat) for lon, lat in coords):
                         continue
                     seen_ways.add(obj.id)
+                    if is_bridge_area and len(coords) >= 4 \
+                            and coords[0] == coords[-1]:
+                        bridge_area_raw.append((tags, coords))
+                    if "highway" not in tags and "railway" not in tags:
+                        continue
                     chunk["ways"].append((way_index, obj.id, tags, coords))
                     way_index += 1
                     state["items"] += 1
@@ -2218,18 +2271,30 @@ def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
         if index_path is not None:
             index_path.unlink(missing_ok=True)
 
+    bridge_areas = []
+    if bridge_area_raw:
+        points = _project_points(theatre, [item[1] for item in bridge_area_raw])
+        bridge_areas = [(ring, tags) for (tags, _), ring in
+                        zip(bridge_area_raw, points)]
+    from network import relation_bridge_tags
+    print(f"Bridge metadata: {len(bridge_areas)} man_made=bridge area(s), "
+          f"{len(bridge_relations)} type=bridge relation(s)")
+
     return {"buildings": building_index, "ways": way_index,
             "places": len(seen_places), "chunks": state["chunks"],
-            "chunkLimit": state["limit"]}
+            "chunkLimit": state["limit"],
+            "bridge_areas": bridge_areas,
+            "bridge_way_dates": relation_bridge_tags(bridge_relations)}
 
 
 def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
                *, ghsl_files, sample_height, era: dict, defaults: dict,
                roof_tags: dict, out: Path, regions: list[RegionBounds],
                landmark_rings, cache_dir: Path,
-               landmark_bridge_ids: set[int] | frozenset[int] = frozenset()) -> dict:
+               landmark_bridge_ids: set[int] | frozenset[int] = frozenset(),
+               bridge_areas=None, bridge_way_dates=None) -> dict:
     """Pass 2: build the cells, blocks and count aggregates owned by one tile."""
-    from network import Way, process_way
+    from network import Way, inherit_bridge_dates, process_way
 
     footprints = build_footprints(theatre, payload["buildings"],
                                   payload["landuse"], payload["places"],
@@ -2290,8 +2355,17 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
     net_dropped: Counter = Counter()
     net_first: dict[str, int] = {}
     net_landmark_bridges: set[int] = set()
-    for index, stats_tile, way_id, tags, points in payload["ways"]:
-        result = process_way(theatre, era, Way(way_id, tags, points), sample_height,
+    tile_ways = [Way(way_id, tags, points)
+                 for _index, _stats_tile, way_id, tags, points in payload["ways"]]
+    inherited = inherit_bridge_dates(tile_ways, bridge_areas or [],
+                                     bridge_way_dates or {},
+                                     era.get("bridges", {}).get("drop_structures", ()))
+    if inherited:
+        print(f"Tile {tile[0]}_{tile[1]}: {inherited} deck way(s) inherited "
+              "bridge date/structure", flush=True)
+    for (index, stats_tile, way_id, tags, points), way in zip(payload["ways"],
+                                                              tile_ways):
+        result = process_way(theatre, era, way, sample_height,
                              landmark_bridge_ids)
         for grid, x, y, line in result.chunks:
             if grid_tile(grid, x, y, theatre) == tile:
@@ -2381,7 +2455,9 @@ def _tile_task(task: dict) -> dict:
             regions=context["regions"],
             landmark_rings=context["landmark_rings"],
             cache_dir=context["cache_dir"],
-            landmark_bridge_ids=context.get("landmark_bridge_ids", frozenset()))
+            landmark_bridge_ids=context.get("landmark_bridge_ids", frozenset()),
+            bridge_areas=context.get("bridge_areas", []),
+            bridge_way_dates=context.get("bridge_way_dates", {}))
         out = context["out"]
         outputs = [{"root": "bundle", "file": entry["file"],
                     "sha256": sha256_file(out / entry["file"])}
@@ -2556,6 +2632,7 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
     cache.mkdir(parents=True, exist_ok=True)
     tiles = region_tiles(theatre.local_bounds())
     bucket_paths = {tile: cache / f"{tile[0]}_{tile[1]}.bucket" for tile in tiles}
+    bridge_path = cache / "bridge-metadata.bin"
     lock = theatre.read_lock()
     bucket_key = {
         "pbfs": [entry.get("sha256") for entry in lock.get("osm", [])],
@@ -2564,6 +2641,7 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         "landmarks": hashes.get("landmarks"),
         "code": hashes.get("code"),
         "bucketFormat": BUCKET_FORMAT_VERSION,
+        "bridges": sha256_file(bridge_path) if bridge_path.is_file() else None,
     }
 
     landmarks = resolve_landmarks(theatre, landmark_specs, osm_file) if landmark_specs else []
@@ -2585,6 +2663,11 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         # projected, bucketed and written chunk by chunk (spec 0010 P4c).
         stats = _bucket_stream(theatre, osm_file, cache, tiles,
                                int(max_rss_gib * 1_073_741_824))
+        # Bridge areas and relation tags are needed by every tile; a sidecar
+        # keeps them available to a resumed build without another PBF pass.
+        write_bridge_metadata(bridge_path, stats.pop("bridge_areas", []),
+                              stats.pop("bridge_way_dates", {}))
+        bucket_key["bridges"] = sha256_file(bridge_path)
         t_read = t0                    # one streaming pass covers read + bucket
         t_bucket = time.time()
         bucket_bytes = sum(path.stat().st_size for path in bucket_paths.values())
@@ -2597,6 +2680,8 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
               f"{stats['buildings']} buildings, {stats['ways']} ways, "
               f"{stats['places']} places; bucket {bucket_bytes / 1_048_576:.1f} MiB "
               f"in {stats['chunks']} chunk(s) ({t_bucket - t0:.0f} s)")
+
+    bridge_areas, bridge_way_dates = read_bridge_metadata(bridge_path)
 
     out = out_dir
     # Create the product directories but never delete here: the merge removes
@@ -2652,6 +2737,8 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         "regions": regions,
         "landmark_rings": landmark_rings,
         "landmark_bridge_ids": frozenset(landmark_bridge_ways(landmarks)),
+        "bridge_areas": bridge_areas,
+        "bridge_way_dates": bridge_way_dates,
         "cache_dir": cache,
     }
 

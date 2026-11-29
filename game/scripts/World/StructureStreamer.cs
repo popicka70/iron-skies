@@ -759,7 +759,7 @@ public sealed partial class StructureStreamer : Node3D
         string[] kinds =
         {
             "castle", "chateau", "church", "abbey", "cathedral", "lighthouse",
-            "works", "bridge_bascule", "dam",
+            "works", "bridge_bascule", "dam", "tower",
         };
         foreach (string kind in kinds)
         {
@@ -1357,7 +1357,7 @@ public sealed partial class StructureStreamer : Node3D
         string archetype = landmark.Kind switch
         {
             "abbey" or "cathedral" => "church",
-            "works" or "bridge_bascule" => "industrial",
+            "works" or "bridge_bascule" or "tower" => "industrial",
             _ => landmark.Kind,
         };
         int index = Array.IndexOf(StructureCell.Archetypes, archetype);

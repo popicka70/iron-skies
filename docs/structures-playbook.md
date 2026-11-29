@@ -323,6 +323,14 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    the side whose ground 60 m away is lower. A removed/historic dam uses the manual
    lat/lon rectangle like any other entry (and `replace_generic = false`: its generic
    records are unlikely and must not change the cells when rewriting landmarks only).
+8. **A lattice tower** uses `kind = "tower"` on the closed footprint (the 1944 Eiffel
+   Tower, spec 0010 R03). `height_m` is the total apex including the antenna (330 m in
+   1944); the recipe takes 94.5 % as the 312 m structure — four splayed legs, platforms
+   at 18.5/37/88.5 % and a square shaft — and the rest as the mast. It is a silhouette,
+   not a lattice: no cross-bracing or arches, so do not use it for a small ornamental
+   tower where the truss pattern reads. `LandmarkObstacles` covers the legs and the
+   shaft but leaves the space between the legs open at ground level. The palette uses
+   the `industrial` wall row; the Eiffel Tower's 1944 paint was a reddish brown.
 
 ## 5. Era rules guide
 
@@ -374,6 +382,39 @@ shed is a hall, not a slab. Set `min_levels = 0` or a zero length to disable a b
 When adding a region, run the diagnosis first (§4.3) and cite the sample in a TOML
 comment; do not force the rule where apartment bars and period blocks cannot be
 separated by tag + length + distance from the core.
+
+**`min_height_m` — the tower branch (Paris, spec 0010 R03).** A few post-war towers carry
+a mapped `height` but no `building:levels`, so the levels cap misses them (La Défense's
+Tour Aurore: `building=tower`, `height=110`, no levels, 42 × 24 m plan) and their plan is
+too short for the length branches. Setting `min_height_m = 30` makes any listed
+`building` with a mapped height at or above 30 m outside the historic core a slab. It is
+opt-in (`0`/absent = off) and only runs after the building/landuse/core tests, so period
+churches and works keep their `[keep]` protection. Add the tag classes that carry the
+towers (`tower`, `office`) to the table's `building` list, and check the control boxes:
+Paris Cité 0 %, Opéra −0.2 %, Montmartre −1.0 %, Versailles −1.6 % (all < 2 %).
+
+**Paris core radii.** The city radius must cover the 20 arrondissements (6,500 m from
+the Paris `place=city` node; the outer boulevards are 6.0–6.4 km from Notre-Dame), and
+the town radius must be narrower than the Normandy settlement radius or the 1960s
+estates survive: Sarcelles' bars lie 660–880 m from the town node, so `town = 600`
+keeps the old village core and drops 42 slabs, while `town = 900` drops 11. With this
+pair the diagnosed 2 km boxes go La Défense 2,028 → 1,952 kept, Sarcelles 2,886 →
+2,830, Créteil 1,189 → 1,098, Paris Nord 2 160 → 130; controls < 2 %. The nearest
+city/town node rule means a Paris neighbourhood closer to a suburban town node than to
+the Paris node is judged against that town's 600 m core (Montmartre loses 1.0 % of long
+bars); that is the accepted trade-off, not a reason to widen the town radius.
+
+**Bridge era rules (`[bridges]`, spec 0010 R03).** Modern bridges often have no date
+on the deck way: the date sits on an enclosing `man_made=bridge` area or a `type=bridge`
+relation, and OSM sometimes omits the date altogether. The network reader therefore
+copies `start_date`/`opening_date` from an intersecting bridge area (intersection, not
+midpoint: a deck may be mapped in sections, as at Brotonne) or from a bridge relation
+that lists the way, before `classify_way` applies the era year; this drops Tancarville
+(1959) and the Normandie decks (1995, already motorway/dual-carriageway drops). For a
+modern bridge with no date anywhere, `[bridges] drop_structures = ["cable-stayed",
+"extradosed"]` drops the deck and it inherits that structure from its area when the way
+lacks one: Brotonne (1977) is primary with no date, so only the structure identifies
+it. Do not add `suspension` — it is a period technology.
 
 **`[drop.modern_halls]` — large single-storey business-park boxes.** A footprint at or
 above `min_area_m2` (2,500 m², playbook §5.3) is dropped when its centroid lies in one of

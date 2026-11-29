@@ -89,7 +89,13 @@ fits poorly (IoU < 0.80) the footprint becomes a pre-built extruded mesh in the 
 - **Bridges:** each `bridge=*` way becomes a deck between its abutment heights with a
   structure chosen from `bridge:structure`/`bridge:movable`, carried mode, length and
   valley depth — stone arch, masonry viaduct, girder, Pratt steel truss or bascule.
-  Masonry piers reach the ground; arches get spandrel walls and soffits.
+  Masonry piers reach the ground; arches get spandrel walls and soffits. The era filter
+  runs on the **deck way's date**, so the reader copies `start_date`/`opening_date`
+  from an intersecting `man_made=bridge` area or a `type=bridge` relation before
+  classification (spec 0010 R03); `[bridges] drop_structures` names technologies with
+  no 1944 precedent (cable-stayed, extradosed), and a deck inherits that structure
+  from its area when OSM omits it. Suspension bridges are period and are dated, not
+  dropped by structure.
 - **Dams:** gravity or arch wall across the waterway from `man_made=dam|waterway=dam`,
   sized from the valley profile; reservoir surface from OSM water.
 
@@ -218,6 +224,7 @@ when an object is not found in the pinned PBF.
 | `works` | seeded grid of separate plots on the OBB (≤220 × 60 m, 25–40 m yards, 35–50 % building coverage): 14–20 m rolling-mill sheds (sawtooth/pitched), 8–10 m pitched stores, a 20 m flat-roof brick power house and a 120 × 15 m coke battery with a row of short stacks. `style = "steelworks"` keeps a two-by-two empty yard with 2–3 35–40 m blast furnaces (top platform and slanted charging bridge), 1–2 30 m gas holders and exactly two 50–60 m brick chimneys. Walls 120 m or longer use pilaster bands instead of a window grid; the coarse LOD is the same layout with plain boxes and 8-sided vertical elements |
 | `bridge_bascule` | deck at the abutment heights (road surface drawn with the network shader), parapet railings, lowered leaf girders, a raised 6–8 m counterweight frame at the west bank with an operator cabin, and masonry piers; suppresses the generic bridge line of the referenced linear way |
 | `dam` | wall across the valley along the crest footprint/way in ≤8 m segments; each base is the lowest ground under the segment minus 1.5 m and the crest is level, `height_m` above the lowest ground along the whole axis (segments whose ground has reached the crest are skipped, so the wall ends in the hillside). `style = "gravity"` (default): trapezoid, crest width from the footprint's short OBB side (the buffered `width_m` for a straight crest way; min 4 m), upstream face vertical, downstream batter 0.75 : 1. `style = "arch"`: constant-thickness wall bowed upstream on a circular arc through the two abutment ends (rise 15 % of the chord, thickness = crest + 0.12 × local height). Upstream is the side named by optional `upstream_deg` (compass bearing the reservoir lies in) or, when absent, the side whose ground 60 m away is lower. Near LOD adds a crest road and parapets, a spillway notch (12 % of the crest length, 1.5 m deep) with a stepped chute and a valve house; far LOD is the wall prisms only. `LandmarkObstacles` emits one conservative box per wall segment to the crest (`spec 0009 step 14`) |
+| `tower` | minimal lattice tower for the 1944 Eiffel Tower (spec 0010 R03): four splayed legs on the footprint corners tapering to the third platform (18.5/37/88.5 % of the 312 m structure are the three platforms), a square shaft and a thin antenna mast to `height_m` (330 m in 1944). No cross-bracing or arches: it is a silhouette. Far LOD halves the leg segments and drops the platform railings and mast crossbars. `LandmarkObstacles` emits three stepped boxes per leg plus the shaft, leaving the space between the legs open below the second platform |
 
 **Tower and crossing overrides** (spec 0009 step 13e) — the `abbey`, `cathedral` and
 `church` recipes accept three optional, per-landmark fields, all metres above the

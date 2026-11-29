@@ -109,6 +109,16 @@ track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
 keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved"]
 drop_tags = { highspeed = "yes" }
 
+[bridges]
+# Bridge technologies with no 1944 precedent (spec 0010 R03 follow-up). Deck
+# ways sometimes have no start_date while the enclosing man_made=bridge area
+# carries bridge:structure; the reader copies a modern structure onto the deck
+# so classify_way drops it. Suspension bridges existed (Tancarville 1959 is
+# dropped by its inherited start_date instead); cable-stayed road bridges begin
+# in 1955, so Brotonne (1977) and Normandie (1995) are post-war regardless of
+# the date OSM does or does not carry.
+drop_structures = ["cable-stayed", "extradosed"]
+
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
 # mask is kept only inside a settlement radius or a farmstead cluster.
