@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime;
 using System.Text;
 using System.Text.Json;
@@ -151,6 +152,10 @@ public partial class Main : Node3D
     private bool _quitAfterInit;
     private bool _telemetryEnabled;
     private TimeSpan _telemetryGcPause;
+    private long _telemetryAllocatedBytes;
+    private int _telemetryGen0;
+    private int _telemetryGen1;
+    private int _telemetryGen2;
     private double _telemetryTimer;
     private double _throttle = 0.75;
     private double _brake;
@@ -461,6 +466,7 @@ public partial class Main : Node3D
         _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
         ResetFlight();
         WarmUp(_definition);
+        ResetTelemetryCounters();
 
         GD.Print($"Iron Skies — {_definition.DisplayName} over {_heightmap.Meta.Name}");
         GD.Print("WASD throttle/rudder, arrows pitch/roll, R to reset.");
@@ -800,6 +806,44 @@ public partial class Main : Node3D
         return pause;
     }
 
+    /// <summary>
+    /// Starts the per-sample deltas at the end of loading, so the first sample does
+    /// not report JIT/startup allocations and collections as if they happened in the
+    /// first second of flight.
+    /// </summary>
+    private void ResetTelemetryCounters()
+    {
+        _telemetryGcPause = GC.GetTotalPauseDuration();
+        _telemetryAllocatedBytes = GC.GetTotalAllocatedBytes(true);
+        _telemetryGen0 = GC.CollectionCount(0);
+        _telemetryGen1 = GC.CollectionCount(1);
+        _telemetryGen2 = GC.CollectionCount(2);
+        _telemetryTimer = 0.0;
+    }
+
+    /// <summary>
+    /// Process-wide managed allocation and collection counts since the previous
+    /// sample. The allocation rate is what drives the gen0/gen1 pauses that
+    /// <c>gcPauseMs</c> records; keeping both in one place makes the audit
+    /// self-checking (spec 0009 remaining work 8).
+    /// </summary>
+    private (double AllocMb, int Gen0, int Gen1, int Gen2) AllocationSinceLastSample()
+    {
+        long allocated = GC.GetTotalAllocatedBytes(true);
+        double megabytes = (allocated - _telemetryAllocatedBytes) / 1048576.0;
+        _telemetryAllocatedBytes = allocated;
+        int gen0 = GC.CollectionCount(0);
+        int gen1 = GC.CollectionCount(1);
+        int gen2 = GC.CollectionCount(2);
+        int delta0 = gen0 - _telemetryGen0;
+        int delta1 = gen1 - _telemetryGen1;
+        int delta2 = gen2 - _telemetryGen2;
+        _telemetryGen0 = gen0;
+        _telemetryGen1 = gen1;
+        _telemetryGen2 = gen2;
+        return (megabytes, delta0, delta1, delta2);
+    }
+
     private void EmitTelemetry(double delta)
     {
         if (!_telemetryEnabled)
@@ -814,6 +858,8 @@ public partial class Main : Node3D
         }
 
         _telemetryTimer = 0.0;
+        (double allocMb, int gen0, int gen1, int gen2) = AllocationSinceLastSample();
+        double gcPauseMs = GcPauseSinceLastSample();
         double detailMb = _patchManager?.ResidentDetailMegabytes ?? 0.0;
         double patchMb = _patchManager?.ResidentHeightmapMegabytes ?? 0.0;
         double osmMb = _osm?.ResidentMegabytes ?? 0.0;
@@ -851,7 +897,13 @@ public partial class Main : Node3D
             ["structWorkFrames"] = _structures?.WorkFrames ?? 0,
             // Runtime GC pause time during this sample (all threads stop). Global
             // pauses of 12-25 ms exist even with --no-structures (spec 0009 16c).
-            ["gcPauseMs"] = Math.Round(GcPauseSinceLastSample(), 1),
+            ["gcPauseMs"] = Math.Round(gcPauseMs, 1),
+            // Managed allocation rate and collection counts since the previous
+            // sample; gc0/gc1/gc2 are deltas, not cumulative counts.
+            ["allocMB"] = Math.Round(allocMb, 2),
+            ["gc0"] = gen0,
+            ["gc1"] = gen1,
+            ["gc2"] = gen2,
             ["totalMb"] = Math.Round(detailMb + patchMb + osmMb, 1),
             // Renderer cost, for the aircraft LOD/perf pass (spec 0002 step 5).
             ["drawCalls"] = RenderingServer.GetRenderingInfo(
@@ -1123,32 +1175,58 @@ public partial class Main : Node3D
                     .Append('\n');
             }
         }
-        _hudText.Append("Speed     ").Append((t.SpeedMs * 1.94384).ToString("F1"))
-            .Append(" kt   (").Append(t.SpeedMs.ToString("F1")).Append(" m/s)\n");
-        _hudText.Append("Altitude  ").Append((_sim.State.AltitudeMeters * 3.28084).ToString("F0"))
-            .Append(" ft MSL   ").Append((agl * 3.28084).ToString("F0")).Append(" ft AGL\n");
-        _hudText.Append("AoA       ").Append((t.AlphaRad * 57.2958).ToString("F1")).Append("°")
+        AppendNumber(_hudText, t.SpeedMs * 1.94384, "F1");
+        _hudText.Append(" kt   (");
+        AppendNumber(_hudText, t.SpeedMs, "F1");
+        _hudText.Append(" m/s)\n");
+        _hudText.Append("Altitude  ");
+        AppendNumber(_hudText, _sim.State.AltitudeMeters * 3.28084, "F0");
+        _hudText.Append(" ft MSL   ");
+        AppendNumber(_hudText, agl * 3.28084, "F0");
+        _hudText.Append(" ft AGL\n");
+        _hudText.Append("AoA       ");
+        AppendNumber(_hudText, t.AlphaRad * 57.2958, "F1");
+        _hudText.Append("°")
             .Append(!t.OnGround && t.AlphaRad > _definition.AlphaStallRad ? "   ** STALL **" : "")
             .Append('\n');
-        _hudText.Append("V/S       ").Append((_sim.State.VelocityEnu.Z * 196.85).ToString("+0;-0;0"))
-            .Append(" ft/min\n");
-        _hudText.Append("Mach      ").Append(t.Mach.ToString("F3")).Append('\n');
-        _hudText.Append("Load      ").Append(t.LoadFactorG.ToString("F2")).Append(" g\n");
-        _hudText.Append("Throttle  ").Append((_throttle * 100.0).ToString("F0")).Append(" %\n");
-        _hudText.Append("Brake     ").Append((_brake * 100.0).ToString("F0")).Append(" %   ")
+        _hudText.Append("V/S       ");
+        AppendNumber(_hudText, _sim.State.VelocityEnu.Z * 196.85, "+0;-0;0");
+        _hudText.Append(" ft/min\n");
+        _hudText.Append("Mach      ");
+        AppendNumber(_hudText, t.Mach, "F3");
+        _hudText.Append('\n');
+        _hudText.Append("Load      ");
+        AppendNumber(_hudText, t.LoadFactorG, "F2");
+        _hudText.Append(" g\n");
+        _hudText.Append("Throttle  ");
+        AppendNumber(_hudText, _throttle * 100.0, "F0");
+        _hudText.Append(" %\n");
+        _hudText.Append("Brake     ");
+        AppendNumber(_hudText, _brake * 100.0, "F0");
+        _hudText.Append(" %   ")
             .Append(_sim.Telemetry.OnGround ? "ON GROUND" : "AIRBORNE").Append('\n');
-        _hudText.Append("Engine    ").Append(_sim.EngineRpm.ToString("F0")).Append(" RPM   ")
-            .Append(_sim.ManifoldPressureInHg.ToString("F1")).Append(" inHg   ")
-            .Append(_sim.CoolantC.ToString("F0")).Append("°C   Fuel ")
-            .Append(_sim.State.FuelKg.ToString("F0")).Append(" kg\n");
-        _hudText.Append("Trim      ").Append(_trimElevator.ToString("+0.00;-0.00;0.00"))
-            .Append("   Flaps ").Append((_sim.FlapPosition * 100.0).ToString("F0")).Append("%   Gear ")
+        _hudText.Append("Engine    ");
+        AppendNumber(_hudText, _sim.EngineRpm, "F0");
+        _hudText.Append(" RPM   ");
+        AppendNumber(_hudText, _sim.ManifoldPressureInHg, "F1");
+        _hudText.Append(" inHg   ");
+        AppendNumber(_hudText, _sim.CoolantC, "F0");
+        _hudText.Append("°C   Fuel ");
+        AppendNumber(_hudText, _sim.State.FuelKg, "F0");
+        _hudText.Append(" kg\n");
+        _hudText.Append("Trim      ");
+        AppendNumber(_hudText, _trimElevator, "+0.00;-0.00;0.00");
+        _hudText.Append("   Flaps ");
+        AppendNumber(_hudText, _sim.FlapPosition * 100.0, "F0");
+        _hudText.Append("%   Gear ")
             .Append(_sim.GearPosition > 0.95 ? "DOWN" : _sim.GearPosition < 0.05 ? "UP" : "MOVING")
             .Append('\n');
         int rangeTotal = 0;
         int rangeAlive = 0;
-        foreach (DamageTarget target in _sim.Weapons.Targets)
+        IReadOnlyList<DamageTarget> targets = _sim.Weapons.Targets;
+        for (int i = 0; i < targets.Count; i++)
         {
+            DamageTarget target = targets[i];
             if (!target.Static)
             {
                 continue;
@@ -1163,14 +1241,16 @@ public partial class Main : Node3D
 
         _hudText.Append("Guns      ").Append(_sim.Weapons.TotalAmmo).Append(" rds   Range ")
             .Append(rangeAlive).Append('/').Append(rangeTotal)
-            .Append("   Health ").Append((_sim.Health / _definition.StructuralHealth * 100.0).ToString("F0"))
-            .Append("%   Bandits ").Append(_enemies.Count - EnemiesDown())
+            .Append("   Health ");
+        AppendNumber(_hudText, _sim.Health / _definition.StructuralHealth * 100.0, "F0");
+        _hudText.Append("%   Bandits ").Append(_enemies.Count - EnemiesDown())
             .Append('/').Append(_enemies.Count);
         foreach (Enemy enemy in _enemies)
         {
-            _hudText.Append(' ')
-                .Append((enemy.Target.Health / _aiDefinition.StructuralHealth * 100.0)
-                    .ToString("F0")).Append('%');
+            _hudText.Append(' ');
+            AppendNumber(_hudText,
+                enemy.Target.Health / _aiDefinition.StructuralHealth * 100.0, "F0");
+            _hudText.Append('%');
         }
 
         _hudText.Append("   Wingmen ").Append(_wingmen.Count).Append('\n');
@@ -1180,10 +1260,10 @@ public partial class Main : Node3D
                 .Append('/').Append(_bombers.Count);
             foreach (Bomber bomber in _bombers)
             {
-                _hudText.Append(' ')
-                    .Append((bomber.Target.Health
-                        / _bomberDefinition!.StructuralHealth * 100.0).ToString("F0"))
-                    .Append('%');
+                _hudText.Append(' ');
+                AppendNumber(_hudText,
+                    bomber.Target.Health / _bomberDefinition!.StructuralHealth * 100.0, "F0");
+                _hudText.Append('%');
             }
 
             _hudText.Append('\n');
@@ -1193,14 +1273,16 @@ public partial class Main : Node3D
         if (damage.EnginePowerScale < 0.99 || damage.ControlScale < 0.99
             || damage.FuelLeakKgPerSecond > 0.0)
         {
-            _hudText.Append("Damage    Engine ")
-                .Append((damage.EnginePowerScale * 100.0).ToString("F0"))
-                .Append("%   Controls ")
-                .Append((damage.ControlScale * 100.0).ToString("F0")).Append('%');
+            _hudText.Append("Damage    Engine ");
+            AppendNumber(_hudText, damage.EnginePowerScale * 100.0, "F0");
+            _hudText.Append("%   Controls ");
+            AppendNumber(_hudText, damage.ControlScale * 100.0, "F0");
+            _hudText.Append('%');
             if (damage.FuelLeakKgPerSecond > 0.0)
             {
-                _hudText.Append("   Fuel leak ")
-                    .Append(damage.FuelLeakKgPerSecond.ToString("F1")).Append(" kg/s");
+                _hudText.Append("   Fuel leak ");
+                AppendNumber(_hudText, damage.FuelLeakKgPerSecond, "F1");
+                _hudText.Append(" kg/s");
             }
 
             _hudText.Append('\n');
@@ -1232,7 +1314,13 @@ public partial class Main : Node3D
             _hudText.Append("Takeoff   hold W for full throttle; ease back at 90-100 mph\n");
         }
 
-        _hudText.Append("Camera    ").Append(_cameraMode)
+        _hudText.Append("Camera    ")
+            .Append(_cameraMode switch
+            {
+                CameraMode.Chase => "Chase",
+                CameraMode.Cockpit => "Cockpit",
+                _ => "Top",
+            })
             .Append("   C view  RMB look  wheel zoom  Home reset  H HUD")
             .Append("   Stick ").Append(HotasInput.Summary()).Append('\n');
         _hudText.Append("Chunks    ").Append(_terrain.ResidentChunks).Append("   FPS ")
@@ -1240,6 +1328,26 @@ public partial class Main : Node3D
         _hudText.Append("Tick      ").Append(_tick).Append("\n\n");
         _hudText.Append("W/S throttle  B brakes  SPACE fire  C view  RMB look  PgUp/PgDn seat  F flaps  G gear  K/L radiator  , . trim  X extinguish  ↑/↓ pitch  ←/→ roll  A/D rudder");
         _hud.Text = _hudText.ToString();
+    }
+
+    /// <summary>
+    /// Formats into the HUD builder without the intermediate string that
+    /// <c>double.ToString(format)</c> would allocate (10 updates a second; spec 0009
+    /// item 8). Keeps the current culture like ToString so the displayed digits do
+    /// not change.
+    /// </summary>
+    private static void AppendNumber(StringBuilder text, double value,
+        ReadOnlySpan<char> format)
+    {
+        Span<char> buffer = stackalloc char[32];
+        if (value.TryFormat(buffer, out int written, format, CultureInfo.CurrentCulture))
+        {
+            text.Append(buffer[..written]);
+        }
+        else
+        {
+            text.Append(value.ToString(format.ToString(), CultureInfo.CurrentCulture));
+        }
     }
 
     private static MissionState CreateStrikeMission() => new()

@@ -520,17 +520,50 @@ visible at 400 km/h.
    [playbook](../structures-playbook.md).
 7. Destruction states and ruins (ADR-0003 delta journal), procedural fill for regions
    with sparse OSM.
-8. **Global GC pauses (game-wide, found by 16c).** Blocking gen0/gen1 collections stall
-   the main thread 12–30 ms several times per minute. New telemetry `gcPauseMs` (pause
-   time per 1 s sample), 76 s Caen run: with structures total 59.4 ms, worst second
-   30.5 ms, 3 seconds > 10 ms; `--no-structures` total 32.8 ms, worst 25.2 ms. Below the
-   50 ms hitch threshold, so no gate sees them. Structures roughly double the pause time
-   (20 MB main-thread + 40 MB worker allocation per run vs ~590 MB process-wide). Needs
-   its own workstream (ADR-0007 runtime: allocation audit, GC settings such as
-   `TieredPGO`/`ConcurrentGarbageCollection`/`GCgen0size`, pooling) and a `gcPauseMs`
-   budget in `check_telemetry.py`. The P12 scripted flight (563 s) saw one second with
-   64.4 ms of GC pause — above the 50 ms hitch threshold, yet `hitches` stayed 0, so the
-   hitch counter misses GC stalls split across frames.
+8. **Global GC pauses (game-wide, found by 16c) — done 2026-11-29.**
+   Baseline on the quiet machine (`feature/0009-gc-pauses`, commit `56502d9` plus the
+   telemetry reset, 16 cores; loads below except where noted): the Caen one-path
+   (16 km, 150 m AGL, 130 m/s, 123 samples) with structures totalled **54.7 / 54.4 ms**
+   (load 2.1→2.8 while the Paris build's final merge finished, then 0.5), worst second
+   **30.0 / 32.2 ms**, 2 s > 10 ms both, **309 MB** process allocation (151 MB/min),
+   gen0/gen1/gen2 **3/1/0** and **4/2/1**; `--no-structures` totalled **65.8 ms**, worst
+   **42.4 ms**, 2 s > 10 ms, 82 MB (40 MB/min), 2/1/0. The pauses were not
+   structure-specific.
+   The top steady-state main-thread allocators (temporary `AllocProbe` sections,
+   removed after the audit) were: HOTAS device resolution
+   (`Input.GetConnectedJoypads`/`GetJoyGuid`/`GetJoyName` for every bound axis and
+   button every physics tick) **0.449 MB/s** (3.2 KiB/frame) with an unplugged but
+   bound HOTAS in settings; structure surface/slice `byte[]` commits **3.4–7.9 MB/s**
+   in streaming seconds; terrain chunk meshes **0.02–0.28 MB/s**; HUD strings
+   0.021 MB/s; telemetry 0.011 MB/s; focus/streamers 0.020 MB/s.
+   Fixes: 1 Hz cached device snapshot (0.449 → **0.003 MB/s**); exact-length pool for
+   the fixed-size structure surface and slice buffers (streaming spikes 7.8 → 5.4
+   MB/s; per-cell partial surfaces still allocate because the rendering API takes
+   the write size from `byte[].Length`); span-formatted HUD numbers, index iteration
+   over `WeaponSystem.Targets` and no per-frame gear array (HUD 0.021 → 0.014 MB/s).
+   Settings: `TieredPGO` skipped — tiered compilation is off in
+   `IronSkies.Game.csproj`, so PGO cannot run; `System.GC.Gen0Size = 64 MB` via
+   `runtimeconfig.template.json` was generated into the app runtimeconfig but made no
+   measurable difference (gc0 count and pause totals unchanged — either not honoured
+   on .NET 10 through the Godot host or never the limiter) — not kept;
+   `System.GC.ConserveMemory = 5` did not reduce pauses (3.5 vs 1.5 ms/min in an 80 s
+   A/B) — not kept; `GCSettings.LatencyMode = SustainedLowLatency` was already set in
+   `Main._Ready` and is kept.
+   After: the same three runs gave **4.2 / 4.3 ms** total, worst **2.7 / 2.7 ms**, 0 s
+   > 10 ms, **223 MB** (109 MB/min), 2/0/0 with structures (loads ≤ 1.4);
+   `--no-structures` **17.8 ms** total, worst **17.8 ms**, 1 s > 10 ms, 20 MB (load
+   0.6). The four-path Normandy structures flight (564 samples, 9.4 min) hit one
+   56.8 ms gen0 in a second with only 2.7 MB allocated in the first attempt (not
+   repeatable while the machine released the Paris build's memory) and failed the
+   hitch rule; the second run passed: **40.1 ms** total, worst **11.3 ms** (the
+   206 MB/s streaming burst at a path teleport), **4.3 ms/min**, 1135 MB, 9/2/0,
+   `structCommitWorstMs` 2.8, geoms 689, 2,245,228 triangles, AGL 99.8 % — PASS.
+   `tools/check_telemetry.py` now checks `gcPauseWorstMs ≤ 22` and
+   `gcPausePerMinMs ≤ 20` in both profiles and adds a second with `gcPauseMs > 50`
+   to the hitch count (unit tests in `tests/python/test_check_telemetry.py`). The
+   8 ms target was not achievable: 22 ms = the 17.8 ms single-pause outlier + 25 %,
+   still below the baseline worst (30–42 ms) and totals (26–32 ms/min). `gcPauseMs`,
+   `allocMB` and the per-sample `gc0/gc1/gc2` deltas stay in the telemetry.
 9. **Geometry-instance headroom (done).** Step 13b split uploads into 9,600-vertex
    chunks to bound the worst streaming frame, but each chunk was its own
    `MeshInstance3D`, so `structGeoms` reached 883 of the 900 resident budget. The
@@ -584,3 +617,4 @@ visible at 400 km/h.
 - 2026-11-29 — `632822a` — era tuning (remaining work 5): opt-in `[drop.modern_slabs]` (long bars/towers outside city/town cores) and `[drop.modern_halls]` (≥ 2,500 m² in industrial/commercial zones, railway/port/mill exempt); Normandy −660 records, digest `f51a3406…` (reproduced in review); settlement-edge houses left (no clean signature). DeepSeek, reviewed by Claude.
 - 2026-11-29 — `d38dbcf` — step 15: engine-free obstacle query in `IronSkies.FlightModel.World` (shared v2 decoder, record/extruded/bridge/landmark boxes, swept segment test, lazy LRU field in P7 region order) and the structure crash check in `AircraftSimulator`, wired into single player and the server. Follow-ups: PCK-aware discovery, L2 prisms not obstacles, a physics-tick cost metric. DeepSeek, reviewed by Claude.
 - 2026-11-29 — `834c783` — step 14: `dam` landmark recipe (gravity/arch, level crest above the valley floor, abutment cut-off, spillway, valve house, obstacle hulls; engine-free `DamGeometry` with synthetic-valley tests); Barrage de Vezins (manual crest) and La Roche-qui-Boit in R02, R02 digest `4cdb47f9…`. Review: concrete colour by palette lookup, bascule bridges kept in the landmarks-only guard. Known limit: the 30 m DEM smooths the Sélune gorge, so Vezins stands as a short wall on gentle ground instead of spanning a gorge. DeepSeek, reviewed by Claude.
+- 2026-11-29 — `2b63889` — remaining work 8: GC pause audit; HOTAS device snapshot (0.45 → 0.003 MB/s), pooled structure upload buffers, allocation-free HUD formatting; one-path worst GC second 30 → 2.7 ms; `gc` budget in `check_telemetry.py` (worst ≤ 22 ms, ≤ 20 ms/min, > 50 ms = hitch); Gen0Size/ConserveMemory measured, not kept. One unexplained 56.8 ms gen0 seen once under memory pressure. DeepSeek, reviewed by Claude.

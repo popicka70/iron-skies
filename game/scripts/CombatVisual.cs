@@ -51,7 +51,6 @@ public sealed partial class CombatVisual : Node3D
             _sims.AddRange(others);
         }
 
-
         foreach (TargetVisual visual in _targets)
         {
             RemoveChild(visual.Node);

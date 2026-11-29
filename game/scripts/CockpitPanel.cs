@@ -43,6 +43,7 @@ public sealed partial class CockpitPanel : Control
         {
             QueueRedraw();
         }
+
     }
 
     public override void _Draw()
