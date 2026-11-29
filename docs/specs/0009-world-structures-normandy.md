@@ -131,7 +131,7 @@ Phase C — runtime
     7.5 km of the camera (`terrain.gdshader` `near_cutout`, commit `318c3da`).
     Commits are now split into ≤24k-vertex uploads: dev-machine flight across Caen
     0 hitches, worst streaming frame 2.7 ms (was 11.4 ms), ≥156 FPS.
-13. [ ] Landmark kit + `theatres/normandy-1944/landmarks.toml`: Château de Caen,
+13. [x] Landmark kit + `theatres/normandy-1944/landmarks.toml`: Château de Caen,
     Abbaye aux Hommes, Abbaye aux Dames, Église Saint-Pierre, Pegasus Bridge (bascule)
     and Horsa bridge, Château de Bénouville, Château de Fontaine-Henry, Château de
     Creully, Ardenne Abbey, Ouistreham lighthouse, Colombelles works, Carpiquet
@@ -192,6 +192,30 @@ Phase C — runtime
     --spawn-north -2827.9 --altitude 600`. PNG downscaled to 1280×720 q88 into
     `docs/media/structures/landmark-*.jpg`; the castle/abbey top-down stills are
     unchanged from step 13b.
+
+    **13d** (2026-11-29): the remaining Normandy entries — Abbaye aux Dames /
+    Église abbatiale de la Trinité `way/155702894` (abbey, romanesque, nave ridge
+    18 m), Église Saint-Pierre de Caen `way/154620108` (church, gothic, the 1944
+    spire was 72 m), Château de Bénouville `way/109429798` (chateau, eave 11 m),
+    Château de Fontaine-Henry `way/266230187` (chateau, eave 16 m), Château de
+    Creully `way/285779748` (castle, curtain wall 11 m) and Abbaye d'Ardenne /
+    ancienne église abbatiale `way/264101081` (abbey, romanesque, 17 m standing
+    walls after the June 1944 bombardment). **Horsa Bridge is skipped**:
+    `way/958458204` ("Pont de Ranville", alt_name "Horsa bridge") carries
+    `bridge:structure=beam` and no `bridge:movable`, so it is not a
+    `bridge_bascule` and the schema has no fixed-bridge kind. **The Carpiquet
+    hangars stay generic**: nineteen `aeroway=hangar` buildings are mapped at
+    the airfield (e.g. `way/125981946`, `way/126112378`), which is clearly
+    enough to model, but the brief leaves them as ordinary hangar records.
+    Normandy bundle digest
+    `23b8a92749f9f74ee24ef68a192fa35dc9fb867b54f7ead47138bdf1f5dd7359`
+    (2026-11-29, 434 cells, 234,707 records, 11 landmarks, 0 checker issues);
+    side views at ~250 m in `docs/media/structures/landmark-*-side.jpg`
+    (1280×720 q82). The abbey/cathedral tower rule (3.3 × ridge romanesque,
+    3.9 × gothic) overshoots where the real building has no tall west towers
+    (Abbaye aux Dames 46 m → ≈ 59 m here; Abbaye d'Ardenne is a flat-façade
+    ruin). Recorded here and in spec 0010 R02; a per-landmark tower/crossing
+    override is the follow-up, not a data fix.
 14. [ ] Dam archetype on a synthetic test valley (no real dam in the square); first real
     dam in the next region.
 
@@ -357,3 +381,4 @@ visible at 400 km/h.
 - 2026-11-29 — `0d6685c`, `1c41812` — step 13c: node and linear-way landmarks, generic bridge suppression, `lighthouse`, `works` (site layout, rebuilt in review), `bridge_bascule`; Pegasus Bridge, Ouistreham lighthouse, Colombelles SMN (manual, demolished 1993). Digest `33984ec3…` (466 files, 5 landmarks). DeepSeek, reviewed by Claude.
 - 2026-11-29 — geometry-instance headroom — one raw surface + hidden instance per cell and category, patched in 9,600-vertex region updates instead of one instance per chunk: `structGeoms` 883 → 638, worst commit 4.1 → 3.3 ms, triangles unchanged and review stills pixel-identical apart from clouds/AA. DeepSeek V4.1 Flash.
 - 2026-11-29 — geometry headroom follow-up — the 65,535-vertex surface allocation was the worst-frame regression (0.9–1.2 ms AABB scan + 0.7–1.1 ms `MeshAddSurface` copy in one step); surfaces are capped at 48,000 vertices and the AABB scan is its own step. Four-path: `structGeoms` 638 → 648, worst 3.3 → 3.1 ms; three one-path runs 3.5 / 3.4 / 3.4 ms, geoms 634; fixed-fps review captures mean |Δ| 0.0000. DeepSeek V4.1 Flash.
+- 2026-11-29 — `35e74ed` — step 13d: Abbaye aux Dames, Saint-Pierre, Bénouville, Fontaine-Henry, Creully, Ardenne (Horsa bridge skipped: fixed beam; Carpiquet hangars generic). Digest `23b8a927…` (466 files, 11 landmarks), reproduced by a clean rebuild in review. Step 13 done; tower/crossing override for abbeys/cathedrals is a LandmarkKit follow-up. DeepSeek, reviewed by Claude.
