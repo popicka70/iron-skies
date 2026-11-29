@@ -303,7 +303,7 @@ every later region excludes cells owned by earlier rows. Columns:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | R01 | `normandy-1944` | Normandy (Calvados core) | 49.0–49.42, −0.68–−0.06 | france/basse-normandie | x | x | x | | x | x | | x | spec 0009; 177k bldg |
 | R02 | `seine-cotentin-1944` | Normandy rest + Cotentin + Seine valley | 48.4–50.1, −2.0–1.8 | europe/france | x | x | x | | | | | | France extract; 2.82M kept of 4.06M (69.6 %), 3.13M records, 9,792 cells, 9,519 bridges, 113 MiB, 1.94 KiB/km² (2.77 on land); pass 1 34 min, tiles 12 min, peak 9.5 GB; digest `63602d30…` |
-| R03 | `paris-1944` | Paris & Île-de-France | 48.1–49.25, 1.4–3.6 | france/ile-de-france | | | | | | | | | `max_levels` 8, mansard/zinc; Eiffel Tower, Notre-Dame |
+| R03 | `paris-1944` | Paris & Île-de-France | 48.1–49.25, 1.4–3.6 | europe/france | | | | | | | | | France extract (R02 pin); 2.87M kept of 4.32M (66.6 %), 3.07M records, 5,031 cells, 321 blocks, 15,068 bridges, 116.6 MiB, 4.71 KiB/km²; pass 1 37 min, tiles 23 min (total 61 min), peak 10.7 GB; digest `e958b649…`; L2 blocks 25,-7 / 26,-5 / 26,-4 thinned to 8,000 prisms; `max_levels` 8, mansard/zinc |
 | R04 | `england-southeast-1944` | South-east England & London | 50.7–52.0, −1.5–1.5 | great-britain/england (subset) | | | | | | | | | Channel airfields, Thames bridges, St Paul's |
 | R05 | `pas-de-calais-1944` | Pas-de-Calais & Picardy | 49.6–51.1, 1.4–3.2 | france/nord-pas-de-calais, picardie | | | | | | | | | V-1 sites, brick mining towns |
 | R06 | `low-countries-1944` | Belgium & Netherlands | 50.6–53.5, 2.5–7.2 | belgium, netherlands | | | | | | | | | Arnhem, Nijmegen bridges; step gables |

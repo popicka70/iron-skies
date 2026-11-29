@@ -1,0 +1,36 @@
+# World structures inputs for paris-1944 (spec 0010 region R03).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R03 covers Paris and Île-de-France. It reuses the pinned France extract from
+# R02 (same file and SHA-256, never repinned here); ownership in
+# theatres/structures-regions.toml keeps the R02 rectangles out of this bundle
+# and R02 keeps the cells where the two rectangles overlap.
+
+era = "paris"                         # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped to the 8 km block grid.
+# Covers lat 48.1–49.25, lon 1.4–3.6 (Paris, Île-de-France, Beauvais, Reims
+# approaches). structures.toml is the only authority for a region's bounds.
+bounds_m = [128000, -120000, 304000, 24000]   # west, south, east, north
+tier = "A"
+palette = "paris"                    # game/assets/structures/palettes/paris.json
+
+[osm]
+provider = "geofabrik"
+# Geofabrik extracts in priority order (spec 0010 P3). Paris sits inside the
+# France extract; R03 reuses R02's pinned France snapshot rather than the
+# smaller ile-de-france extract so both regions read exactly the same objects.
+extracts = ["europe/france"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

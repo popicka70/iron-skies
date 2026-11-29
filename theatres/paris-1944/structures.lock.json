@@ -1,0 +1,20 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289"
+    },
+    "tiles": [
+      "R4_C19"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 5124374929,
+      "file": "france-261127.osm.pbf",
+      "region": "europe/france",
+      "sha256": "b735ad95e130f835eaa35d98d04d57c7e5e9308255d442e3004bcd51c65c9adf"
+    }
+  ]
+}

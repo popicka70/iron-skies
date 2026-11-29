@@ -24,6 +24,12 @@ from structures_common import (  # noqa: E402
 )
 
 MAX_CHUNK_M = 600.0
+# Bridges are kept as one deck per way so the runtime can span the gap between
+# abutments. An OSM way can still be tagged bridge=* along a multi-kilometre
+# section (a long rail viaduct, or a way whose whole length carries the tag);
+# splitting at 1,200 m keeps every rendered piece within the checker's 650 m
+# midpoint slack while leaving ordinary bridges (<600 m) as a single deck.
+BRIDGE_CHUNK_M = 1200.0
 SIMPLIFY_M = 0.8
 MIN_BRIDGE_M = 6.0           # shorter "bridges" are culverts: drawn as plain road
 WIDTH = {
@@ -268,7 +274,8 @@ def process_way(theatre: Theatre, era: dict, way: Way, sample_height,
         width += 2.5
     major = LINE_KIND_ID[kind] < MINOR_KIND_START
     grid, size = ("block", theatre.block_size) if major else ("cell", theatre.cell_size)
-    chunks = [points] if bridge != "none" else split_line(points)
+    chunks = split_line(points, BRIDGE_CHUNK_M) if bridge != "none" \
+        else split_line(points)
     result = WayResult(kind, kept=True, bridge=counted_bridge)
     for chunk in chunks:
         mid = chunk[len(chunk) // 2]
