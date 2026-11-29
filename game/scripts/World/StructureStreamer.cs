@@ -162,6 +162,15 @@ public sealed partial class StructureStreamer : Node3D
         [JsonPropertyName("crossing_spire")]
         public bool? CrossingSpire { get; set; }
 
+        [JsonPropertyName("west_spire")]
+        public bool? WestSpire { get; set; }
+
+        [JsonPropertyName("west_tower_side")]
+        public string? WestTowerSide { get; set; }
+
+        [JsonPropertyName("crossing_dome")]
+        public bool? CrossingDome { get; set; }
+
         [JsonPropertyName("ring")]
         public float[][] Ring { get; set; } = Array.Empty<float[]>();
 
@@ -193,6 +202,9 @@ public sealed partial class StructureStreamer : Node3D
         public float? WestTowersMeters { get; init; }
         public float? CrossingMeters { get; init; }
         public bool CrossingSpire { get; init; } = true;
+        public bool WestSpire { get; init; } = true;
+        public string WestTowerSide { get; init; } = "both";
+        public bool CrossingDome { get; init; }
         public float? UpstreamDegrees { get; init; }
         public Vector2 Centre { get; init; }
         public Vector2[] Ring { get; init; } = Array.Empty<Vector2>();   // relative
@@ -1076,6 +1088,9 @@ public sealed partial class StructureStreamer : Node3D
                 WestTowersMeters = entry.WestTowersMeters,
                 CrossingMeters = entry.CrossingMeters,
                 CrossingSpire = entry.CrossingSpire ?? true,
+                WestSpire = entry.WestSpire ?? true,
+                WestTowerSide = entry.WestTowerSide ?? "both",
+                CrossingDome = entry.CrossingDome ?? false,
                 UpstreamDegrees = entry.Params?.UpstreamDeg,
                 Centre = new Vector2(entry.Centre[0], entry.Centre[1]),
                 Ring = ring,
@@ -1157,6 +1172,9 @@ public sealed partial class StructureStreamer : Node3D
             WestTowersMeters = landmark.WestTowersMeters,
             CrossingMeters = landmark.CrossingMeters,
             CrossingSpire = landmark.CrossingSpire,
+            WestSpire = landmark.WestSpire,
+            WestTowerSide = landmark.WestTowerSide,
+            CrossingDome = landmark.CrossingDome,
             UpstreamDegrees = landmark.UpstreamDegrees,
             Key = landmark.Key,
         };

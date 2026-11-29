@@ -16,6 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tools" / "mapgen"))
 
 from shapely.geometry import Polygon  # noqa: E402
@@ -933,6 +934,19 @@ class LandmarkSchemaTests(unittest.TestCase):
         'width_m = 8.0\n'
         'height_m = 38.0\n')
 
+    CATHEDRAL_ENTRY = (
+        '[[landmark]]\n'
+        'id = "a-cathedral"\n'
+        'name = "A Cathedral"\n'
+        'kind = "cathedral"\n'
+        'source = "manual"\n'
+        'lat = 49.22\n'
+        'lon = -0.36\n'
+        'heading_deg = 90.0\n'
+        'length_m = 120.0\n'
+        'width_m = 40.0\n'
+        'height_m = 30.0\n')
+
     LINEAR_ENTRY = (
         '[[landmark]]\n'
         'id = "a-bridge"\n'
@@ -964,6 +978,9 @@ class LandmarkSchemaTests(unittest.TestCase):
         self.assertIsNone(spec.west_towers_m)
         self.assertIsNone(spec.crossing_m)
         self.assertIsNone(spec.crossing_spire)
+        self.assertIsNone(spec.west_spire)
+        self.assertIsNone(spec.west_tower_side)
+        self.assertIsNone(spec.crossing_dome)
         self.assertEqual(lm.osm_area_id(spec.osm), 84)          # way 42 → 2×42
         self.assertEqual(lm.osm_area_id("relation/42"), 85)     # relation → 2n+1
 
@@ -1020,6 +1037,54 @@ class LandmarkSchemaTests(unittest.TestCase):
         self.assertEqual(entry["west_towers_m"], 46.0)
         self.assertEqual(entry["crossing_m"], 70.0)
         self.assertIs(entry["crossing_spire"], False)
+
+    def test_west_tower_silhouette_and_dome_parsed(self):
+        text = (self.CATHEDRAL_ENTRY + 'west_towers_m = 58.0\n'
+                'west_spire = false\nwest_tower_side = "south"\n'
+                'crossing_m = 90.0\ncrossing_dome = true\n')
+        spec = lm.load_landmarks(self.write_toml(text))[0]
+        self.assertIs(spec.west_spire, False)
+        self.assertEqual(spec.west_tower_side, "south")
+        self.assertIs(spec.crossing_dome, True)
+
+    def test_west_tower_side_default_is_absent(self):
+        spec = lm.load_landmarks(self.write_toml(self.CATHEDRAL_ENTRY))[0]
+        self.assertIsNone(spec.west_spire)
+        self.assertIsNone(spec.west_tower_side)
+        self.assertIsNone(spec.crossing_dome)
+
+    def test_west_tower_silhouette_and_dome_validation(self):
+        cases = {
+            "west_spire on castle": self.OSM_ENTRY + 'west_spire = false\n',
+            "west_spire not bool": self.MANUAL_ENTRY + 'west_spire = "no"\n',
+            "side on church": self.MANUAL_ENTRY + 'west_tower_side = "south"\n',
+            "side value": self.CATHEDRAL_ENTRY + 'west_tower_side = "east"\n',
+            "dome on castle": self.OSM_ENTRY + 'crossing_dome = true\n',
+            "dome not bool": self.MANUAL_ENTRY + 'crossing_dome = 1\n',
+            "dome without crossing": self.MANUAL_ENTRY + 'crossing_dome = true\n',
+        }
+        for label, text in cases.items():
+            with self.subTest(case=label):
+                with self.assertRaises(SystemExit) as raised:
+                    lm.load_landmarks(self.write_toml(text))
+                self.assertIn("[[landmark]]", str(raised.exception))
+
+    def test_west_tower_silhouette_and_dome_emitted_only_when_present(self):
+        ring = ((0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0))
+        plain = lm.load_landmarks(self.write_toml(self.CATHEDRAL_ENTRY))[0]
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(plain, ring, (5.0, 5.0)), (0, 0))
+        for key in ("west_spire", "west_tower_side", "crossing_dome"):
+            self.assertNotIn(key, entry)
+        text = (self.CATHEDRAL_ENTRY + 'west_towers_m = 58.0\n'
+                'west_spire = false\nwest_tower_side = "south"\n'
+                'crossing_m = 90.0\ncrossing_dome = true\n')
+        spec = lm.load_landmarks(self.write_toml(text))[0]
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(spec, ring, (5.0, 5.0)), (0, 0))
+        self.assertIs(entry["west_spire"], False)
+        self.assertEqual(entry["west_tower_side"], "south")
+        self.assertIs(entry["crossing_dome"], True)
 
     def test_dam_upstream_bearing_parsed_and_emitted(self):
         spec = lm.load_landmarks(self.write_toml(self.DAM_ENTRY + 'upstream_deg = 90\n'))[0]

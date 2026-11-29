@@ -298,12 +298,19 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    architecture doc table; set `height_m` from a cited source (Wikipedia/Mérimée) or a
    reasoned estimate stated in a TOML comment.
 3. Abbeys, cathedrals and churches accept the optional tower overrides from spec 0009
-   step 13e: `west_towers_m` (apex incl. spire; `0` = no west towers), `crossing_m`
-   (apex of a crossing tower at ~60 % of the length; absent or `0` = none) and
-   `crossing_spire` (default `true`; `false` = flat-topped lantern). All are metres
-   above the landmark's ground, must exceed `height_m` when non-zero, and are only
-   valid on those three kinds. Cite each number in a comment; omit the key when the
-   recipe's derived value is right, so the bundle stays byte-identical.
+   step 13e and spec 0010 R03: `west_towers_m` (apex incl. spire; `0` = no west
+   towers), `west_spire` (default `true`; `false` = flat top with a 1.5 m parapet),
+   `west_tower_side` (`"both"` default, `"south"`, `"north"`; twin-front
+   `abbey`/`cathedral` only, the other tower is omitted and the façade stays),
+   `crossing_m` (apex of a crossing tower at ~60 % of the length; absent or `0` =
+   none), `crossing_spire` (default `true`; `false` = flat-topped lantern) and
+   `crossing_dome` (default `false`; drum + ogival dome + lantern to `crossing_m`
+   instead of the crossing tower, which needs a non-zero `crossing_m`). All are
+   metres above the landmark's ground, must exceed `height_m` when non-zero, and are
+   only valid on those three kinds (`west_tower_side` on the two twin-front kinds).
+   Cite each number in a comment; omit the key when the recipe's derived value is
+   right, so the bundle stays byte-identical. A romanesque dome is white stone; other
+   styles use the palette roof (lead/grey).
 4. Structures gone since 1944 use `source = "manual"` with lat/lon, heading, size and a
    comment naming the historical source.
 5. A point-only feature uses `osm = "node/<n>"` plus `heading_deg`/`length_m`/`width_m`;
@@ -325,12 +332,16 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    records are unlikely and must not change the cells when rewriting landmarks only).
 8. **A lattice tower** uses `kind = "tower"` on the closed footprint (the 1944 Eiffel
    Tower, spec 0010 R03). `height_m` is the total apex including the antenna (330 m in
-   1944); the recipe takes 94.5 % as the 312 m structure — four splayed legs, platforms
-   at 18.5/37/88.5 % and a square shaft — and the rest as the mast. It is a silhouette,
-   not a lattice: no cross-bracing or arches, so do not use it for a small ornamental
-   tower where the truss pattern reads. `LandmarkObstacles` covers the legs and the
-   shaft but leaves the space between the legs open at ground level. The palette uses
-   the `industrial` wall row; the Eiffel Tower's 1944 paint was a reddish brown.
+   1944). The recipe scales the real plan by `height_m / 330`: a 125 m square between
+   the leg outer corners, platforms at 57 m (≈70 m side), 116 m (≈40 m) and 276 m
+   (≈17 m), legs merging into one shaft just above the second platform, a 300 m
+   structure top and the mast closing the rest. Each leg is a tapered square member
+   (≈15 m to ≈8 m) on an exponential curve in six stages, with a thin decorative arch
+   per face below the first platform. It is a silhouette, not a lattice: no
+   cross-bracing, so do not use it for a small ornamental tower where the truss pattern
+   reads. `LandmarkObstacles` follows the curve, one box per leg stage and shaft slice,
+   and leaves the space between the legs open. The palette uses the `industrial` wall
+   row; the Eiffel Tower's 1944 paint was a reddish brown.
 
 ## 5. Era rules guide
 

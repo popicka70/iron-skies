@@ -21,14 +21,16 @@ source = "osm"
 # The way is the whole cathedral footprint, 128 × 40 m.
 osm = "way/201611261"
 # Wikipedia fr:Cathédrale Notre-Dame de Paris: voûte 33 m, toit (ridge) 43 m;
-# the west towers are 69 m, and the Viollet-le-Duc flèche over the crossing was
-# 96 m in 1944 (the 19th-century spire survived until 15 April 2019). The spire
-# sat at the crossing, 60 % of the length from the west, where the recipe puts
-# `crossing_m`.
+# the west towers are 69 m and flat-topped (the 19th-century Viollet-le-Duc
+# flèche over the crossing was 96 m in 1944 and survived until 15 April 2019).
+# The spire sat at the crossing, 60 % of the length from the west, where the
+# recipe puts `crossing_m`. `west_spire = false` gives the real flat tops with a
+# parapet instead of the recipe's default spires.
 height_m = 43.0
 west_towers_m = 69.0
 crossing_m = 96.0
 crossing_spire = true
+west_spire = false
 style = "gothic"
 replace_generic = true
 
@@ -42,17 +44,17 @@ source = "osm"
 # `height=84` is the campanile; the basilica way is the domed church 100 × 50 m.
 osm = "way/23762981"
 # Wikipedia fr:Basilique du Sacré-Cœur de Montmartre: the dome rises 83 m above
-# the basilica floor (the free-standing campanile is 84 m). There is no dome
-# recipe, so the crossing tower is a flat-topped lantern (`crossing_spire =
-# false`) at 83 m: from the air it reads as a tall square drum over the crossing
-# where the real building has its round travertine dome. The nave ridge is a
-# reasoned 30 m (the basilica roof is lower than the dome by design); the
-# recipe's `west_towers_m = 0` removes the twin west towers it would otherwise
-# add, because the basilica has none — the separate campanile is not modelled.
+# the basilica floor (the free-standing campanile is 84 m). `crossing_dome =
+# true` builds the real round dome: a drum on the crossing, an ogival dome and a
+# lantern to 83 m, replacing the square flat lantern tower of the crossing
+# recipe. The nave ridge is a reasoned 30 m (the basilica roof is lower than the
+# dome by design); `west_towers_m = 0` removes the twin west towers it would
+# otherwise add, because the basilica has none — the separate campanile is not
+# modelled. `style = "romanesque"` paints the dome as white stone.
 height_m = 30.0
 west_towers_m = 0.0
 crossing_m = 83.0
-crossing_spire = false
+crossing_dome = true
 style = "romanesque"
 replace_generic = true
 
@@ -75,15 +77,15 @@ heading_deg = 0.0
 length_m = 60.0
 width_m = 60.0
 # Wikipedia fr:Dôme des Invalides: the dome reaches 107 m above the ground.
-# The cathedral-recipe crossing tower is a flat-topped square lantern at that
-# apex (`crossing_spire = false`), not a dome: it gives the right 107 m
-# silhouette over the esplanade but the drum is square, not round. The nave
-# ridge is a reasoned 30 m (the cathedral vault is 33 m and the Invalides church
-# is lower); `west_towers_m = 0` because the Dôme has no west towers.
+# `crossing_dome = true` builds the drum, ogival dome and lantern to that apex;
+# without a gilded colour override the palette roof gives the lead/grey dome
+# the brief allows. The nave ridge is a reasoned 30 m (the cathedral vault is
+# 33 m and the Invalides church is lower); `west_towers_m = 0` because the Dôme
+# has no west towers.
 height_m = 30.0
 west_towers_m = 0.0
 crossing_m = 107.0
-crossing_spire = false
+crossing_dome = true
 style = "classical"
 # The generic records of the surrounding Hôtel des Invalides relation do not lie
 # inside this 60 m square, so suppressing nothing else is safe.
@@ -98,10 +100,11 @@ source = "osm"
 # wikipedia fr:Tour Eiffel, start_date 1889. The way is the 125 m square base.
 osm = "way/5013364"
 # 330 m including the 1944 military antenna: the wrought-iron structure is
-# 312 m to the top of the third platform/mast base, and the antenna reached
-# 330 m (Wikipedia fr:Tour Eiffel, "hauteur 330 m depuis 1944"; the structure
-# alone is 312 m). The minimal `tower` recipe uses 94.5 % of `height_m` as the
-# structure and the rest as the mast, so 330 m gives a 312 m structure.
+# 300 m to the top of the third platform/lantern, and the antenna reached 330 m
+# (Wikipedia fr:Tour Eiffel, "hauteur 330 m depuis 1944"; the structure alone is
+# 312 m to the tip of the 1929 beacon, but the shape that reads is the 300 m
+# top). The `tower` recipe scales the real plan (125 m base corners, platforms
+# at 57/116/276 m) by height_m/330 and uses the remaining 30 m as the mast.
 height_m = 330.0
 replace_generic = true
 
@@ -115,13 +118,14 @@ source = "osm"
 # the basilica, 90 × 40 m.
 osm = "way/63986573"
 # Wikipedia fr:Basilique Saint-Denis: the nave vault is 29 m and the roof ridge
-# ≈ 39 m; the south tower of the west façade is 58 m. The north tower was
-# dismantled in 1846 after storm damage and only rebuilt in 2019–2024, so in
-# 1944 the façade had one tower. The recipe builds symmetric twin towers, so
-# `west_towers_m = 58` renders both; that is a known recipe limitation (a
-# single-tower option is a follow-up, like Rouen's unequal towers).
+# ≈ 39 m; the south tower of the west façade is 58 m, flat-topped. The north
+# tower was dismantled in 1846 after storm damage and only rebuilt in 2019–2024,
+# so in 1944 the façade had one tower: `west_tower_side = "south"` keeps the
+# façade and the south tower only, and `west_spire = false` makes it flat.
 height_m = 39.0
 west_towers_m = 58.0
+west_spire = false
+west_tower_side = "south"
 style = "gothic"
 replace_generic = true
 

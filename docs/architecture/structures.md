@@ -201,8 +201,11 @@ height_m = 18.0                    # wall height; the nave ridge for abbey/churc
 # Optional per-landmark tower overrides (spec 0009 step 13e), metres above the
 # landmark's ground. Absent = the recipe's derived value.
 # west_towers_m = 46.0             # west-façade tower apex incl. spire; 0 = none
+# west_spire = true                # false = flat top with a 1.5 m parapet
+# west_tower_side = "both"         # "south"/"north" keeps one of a twin front
 # crossing_m = 151.0               # crossing-tower apex; absent or 0 = none
 # crossing_spire = true            # false = flat-topped lantern, no spire
+# crossing_dome = false            # true = drum + dome + lantern to crossing_m
 style = "medieval"                 # kit style variant for the kind
 replace_generic = true             # suppress generic records inside the footprint
 ```
@@ -218,28 +221,44 @@ when an object is not found in the pinned PBF.
 | --- | --- |
 | `castle` | curtain wall along the outline (thickness 2.5 m, crenellated top band), round towers at outline vertices with turn > 35°, a square keep at the footprint centroid (1.8 × wall height, ≈18 % of the shorter OBB side) |
 | `chateau` | corps de logis on the main OBB (mansard or steep hip), corner pavilions with pyramid roofs, optional wings from the OBB decomposition |
-| `abbey`, `cathedral` | nave on the long axis with its ridge at `height_m`, buttresses every 6.5 m, transept at 2/3 length if the OBB width allows, west-front twin towers on the façade corners (square shaft to 2.1 × `height_m`, octagonal spire to 3.3 ×; 2.6/3.9 for `gothic`), half-octagon apse at the east end. `west_towers_m` replaces the derived apex with the same shaft proportion (0 removes the towers); `crossing_m` adds a square crossing tower at 60 % of the length (side ≈ 0.9 × nave width, shaft to 55 % of the apex) with an octagonal spire, or a flat-topped lantern when `crossing_spire = false` |
-| `church` | nave + single west tower with spire (better than the generic record for named churches); `west_towers_m` sets the tower apex (0 removes it) |
+| `abbey`, `cathedral` | nave on the long axis with its ridge at `height_m`, buttresses every 6.5 m, transept at 2/3 length if the OBB width allows, west-front twin towers on the façade corners (square shaft to 2.1 × `height_m`, octagonal spire to 3.3 ×; 2.6/3.9 for `gothic`), half-octagon apse at the east end. `west_towers_m` replaces the derived apex with the same shaft proportion (0 removes the towers); `west_spire = false` makes them flat-topped with a 1.5 m parapet; `west_tower_side = "south"`/`"north"` builds one tower and leaves the façade (spec 0010 R03). `crossing_m` adds a square crossing tower at 60 % of the length (side ≈ 0.9 × nave width, shaft to 55 % of the apex) with an octagonal spire, or a flat-topped lantern when `crossing_spire = false`; `crossing_dome = true` replaces it with a cylindrical drum (diameter = nave width, height ≈ 40 % of `crossing_m`), an ogival 16-segment/5-ring dome and a lantern to `crossing_m` |
+| `church` | nave + single west tower with spire (better than the generic record for named churches); `west_towers_m` sets the tower apex (0 removes it), `west_spire = false` makes it flat-topped with a 1.5 m parapet (spec 0010 R03) |
 | `lighthouse` | tapered round tower (16 sides near, 8 coarse), white with one dark band, gallery ring at 90 % of the focal height and a dark lantern with a dome cap; `height_m` is the focal height |
 | `works` | seeded grid of separate plots on the OBB (≤220 × 60 m, 25–40 m yards, 35–50 % building coverage): 14–20 m rolling-mill sheds (sawtooth/pitched), 8–10 m pitched stores, a 20 m flat-roof brick power house and a 120 × 15 m coke battery with a row of short stacks. `style = "steelworks"` keeps a two-by-two empty yard with 2–3 35–40 m blast furnaces (top platform and slanted charging bridge), 1–2 30 m gas holders and exactly two 50–60 m brick chimneys. Walls 120 m or longer use pilaster bands instead of a window grid; the coarse LOD is the same layout with plain boxes and 8-sided vertical elements |
 | `bridge_bascule` | deck at the abutment heights (road surface drawn with the network shader), parapet railings, lowered leaf girders, a raised 6–8 m counterweight frame at the west bank with an operator cabin, and masonry piers; suppresses the generic bridge line of the referenced linear way |
 | `dam` | wall across the valley along the crest footprint/way in ≤8 m segments; each base is the lowest ground under the segment minus 1.5 m and the crest is level, `height_m` above the lowest ground along the whole axis (segments whose ground has reached the crest are skipped, so the wall ends in the hillside). `style = "gravity"` (default): trapezoid, crest width from the footprint's short OBB side (the buffered `width_m` for a straight crest way; min 4 m), upstream face vertical, downstream batter 0.75 : 1. `style = "arch"`: constant-thickness wall bowed upstream on a circular arc through the two abutment ends (rise 15 % of the chord, thickness = crest + 0.12 × local height). Upstream is the side named by optional `upstream_deg` (compass bearing the reservoir lies in) or, when absent, the side whose ground 60 m away is lower. Near LOD adds a crest road and parapets, a spillway notch (12 % of the crest length, 1.5 m deep) with a stepped chute and a valve house; far LOD is the wall prisms only. `LandmarkObstacles` emits one conservative box per wall segment to the crest (`spec 0009 step 14`) |
-| `tower` | minimal lattice tower for the 1944 Eiffel Tower (spec 0010 R03): four splayed legs on the footprint corners tapering to the third platform (18.5/37/88.5 % of the 312 m structure are the three platforms), a square shaft and a thin antenna mast to `height_m` (330 m in 1944). No cross-bracing or arches: it is a silhouette. Far LOD halves the leg segments and drops the platform railings and mast crossbars. `LandmarkObstacles` emits three stepped boxes per leg plus the shaft, leaving the space between the legs open below the second platform |
+| `tower` | minimal lattice tower for the 1944 Eiffel Tower (spec 0010 R03), scaled by `height_m / 330`: the real 125 m base between the leg outer corners, first platform at 57 m (≈70 m side), second at 116 m (≈40 m), legs merging into one shaft just above it, third at 276 m (≈17 m), structure top at 300 m and the antenna mast to `height_m`. The four legs are tapered square members (≈15 m at the base to ≈8 m at the second platform) following an exponential plan curve in six segments; each face has a thin decorative arch below the first platform. Shaft (four tapered stages), lantern and mast close the silhouette. No cross-bracing: it is a silhouette. Far LOD cuts the legs to three segments and leaves the arches out. `LandmarkObstacles` follows the same curve, one box per leg stage and shaft slice, and leaves the space between the legs open |
 
-**Tower and crossing overrides** (spec 0009 step 13e) — the `abbey`, `cathedral` and
-`church` recipes accept three optional, per-landmark fields, all metres above the
-landmark's ground like `height_m`:
+**Tower and crossing overrides** (spec 0009 step 13e, spec 0010 R03) — the
+`abbey`, `cathedral` and `church` recipes accept optional, per-landmark fields, all
+metres above the landmark's ground like `height_m`:
 
 - `west_towers_m` — apex of the west-façade tower(s) including the spire. `0` removes
   them; an absent key keeps the recipe's derived apex (so old bundles are unchanged).
+- `west_spire` — boolean, default `true`. `false` gives flat-topped west towers: the
+  body rises to the apex minus a 1.5 m parapet band (no crenellation, no pinnacles).
+  Notre-Dame and the 1944 Saint-Denis south tower use this.
+- `west_tower_side` — `"both"` (default), `"south"` or `"north"`; twin-front kinds
+  (`abbey`, `cathedral`) only. The other tower is omitted and the façade stays. A
+  south tower is the façade corner with the lower world-north coordinate. Saint-Denis
+  had only its south tower in 1944 (the north one was dismantled in 1846).
 - `crossing_m` — apex of a crossing tower at ~60 % of the length from the west end.
   Absent or `0` means no crossing tower. Only valid on the three tower kinds.
 - `crossing_spire` — boolean, default `true`: an octagonal spire on the crossing tower;
   `false` gives a flat-topped lantern (Saint-Ouen).
+- `crossing_dome` — boolean, default `false`; the three tower kinds only. It replaces
+  the crossing tower with a cylindrical drum on the crossing roof (diameter = nave
+  width, height ≈ 40 % of `crossing_m`), an ogival dome (16 segments and 5 rings near,
+  8/4 far) and a lantern to `crossing_m`; it needs a non-zero `crossing_m`. A
+  `romanesque`/`byzantine` style paints the dome as stone (white); other styles use
+  the palette roof (lead/grey), because one landmark mesh has one vertex colour. The
+  obstacle is the drum's cylinder bound (a box) to the lantern apex.
 
 The validator rejects negative values, a non-zero apex that does not exceed
-`height_m`, and the fields on any other kind. `landmarks.json` emits each key only when
-it is present in the TOML, so a landmark without them has byte-identical output.
+`height_m`, `crossing_dome` without a non-zero `crossing_m`, `west_tower_side` on any
+kind but `abbey`/`cathedral`, and all of these fields on any other kind.
+`landmarks.json` emits each key only when it is present in the TOML, so a landmark
+without them has byte-identical output.
 
 **Pipeline** — the builder resolves each landmark's footprint (or manual box), writes
 `structures/landmarks.json` (id, kind, style, params, footprint ring in local metres,
