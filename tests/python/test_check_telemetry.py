@@ -203,7 +203,7 @@ class TelemetryBudgetTests(unittest.TestCase):
         samples = [takeoff_sample(i) for i in range(60)]
         for sample in samples:
             sample["gcPauseMs"] = 1.0
-        samples[30]["gcPauseMs"] = 9.0
+        samples[30]["gcPauseMs"] = 23.0
         self.write(samples)
         code, output = self.run_checker()
         self.assertEqual(code, 1)
@@ -231,7 +231,7 @@ class TelemetryBudgetTests(unittest.TestCase):
         samples = [structures_sample(i) for i in range(60)]
         for sample in samples:
             sample["gcPauseMs"] = 0.5
-        samples[5]["gcPauseMs"] = 8.5
+        samples[5]["gcPauseMs"] = 23.0
         self.write(samples)
         code, output = self.run_checker("--budget", "structures")
         self.assertEqual(code, 1)
@@ -240,11 +240,11 @@ class TelemetryBudgetTests(unittest.TestCase):
     def test_gc_budget_overrides_apply(self) -> None:
         samples = [structures_sample(i) for i in range(60)]
         for sample in samples:
-            sample["gcPauseMs"] = 9.0
+            sample["gcPauseMs"] = 23.0
         self.write(samples)
         code, output = self.run_checker(
-            "--budget", "structures", "--max-gc-worst-ms", "10",
-            "--max-gc-total-per-min-ms", "600")
+            "--budget", "structures", "--max-gc-worst-ms", "24",
+            "--max-gc-total-per-min-ms", "1500")
         self.assertEqual(code, 0)
         self.assertIn("Telemetry budgets: PASS", output)
 
