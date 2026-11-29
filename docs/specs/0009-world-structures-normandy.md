@@ -260,8 +260,48 @@ Phase C — runtime
     dam in the next region.
 
 Phase D — gameplay and verification
-15. [ ] Engine-free obstacle query (cell → OBBs, landmark hulls) and server crash check;
+15. [x] Engine-free obstacle query (cell → OBBs, landmark hulls) and server crash check;
     unit tests incl. a spire and a bridge deck.
+
+    **Result (2026-11-29, `feature/0009-obstacle-query`).** The v2 decoder moved to
+    `src/IronSkies.FlightModel/World/StructureCell.cs` (the game uses it from there;
+    no Godot types, `Data` shape unchanged). `StructureObstacles` builds one oriented
+    box per record part with the renderer's numbers (base = lowest ground corner −
+    0.4 m; top = highest ground + eave + the pitch/roof apex rule copied from
+    `StructureKit.RoofHeight`), the min-area rectangle of each extruded footprint's
+    2D hull, bridge decks along `StructureNetwork`'s 8 m samples with the abutment
+    lift and hump (≥ 1.5 m thick) plus the drawn piers, and conservative landmark
+    hulls per recipe element: curtain-wall pieces/towers/keep, château logis and
+    pavilions, church nave to the ridge and west tower, abbey/cathedral nave,
+    transept and apse to the ridge, west/crossing shaft boxes with tapered spire
+    stacks to the exact `west_towers_m`/`crossing_m` apex, lighthouse, works plot
+    grid/furnaces/gas holders/chimneys, bascule deck/frame/cabin/piers.
+    `ObstacleIndex` is a uniform-grid index per cell (256 m for the landmark index);
+    `IObstacleField.Intersects(Vec3)` and the swept `SegmentHits(Vec3, Vec3, out t)`
+    (slab test in the box frame) allocate nothing after load, and `NoObstacles` is
+    the default. `StructureObstacleField.Discover` reads `*/structures/manifest.json`
+    in the renderer's registry order, gives a cell to the first claiming region
+    (P7 ownership), decodes cells lazily into a 48-cell LRU and loads
+    `landmarks.json` hulls once per region. `AircraftSimulator` takes an optional
+    field, sweeps nose/tail/wingtips/gear contacts each tick and marks a hit
+    `Crashed` with health 0 and zero velocity/rotation at the impact (the existing
+    down/respawn state; the sim had no separate terrain-impact crash path). `Main`
+    and the server/client pass a field built from `assets/terrain`; `--no-structures`
+    disables it; one log line reports regions and lazily indexed cells. The airfield
+    clear zone is excluded so runway contact is unchanged. **Verified:** 125 .NET
+    tests (10 new: rotated point, 150 m/s swept 1 m spire, 3 m over a church roof,
+    bridge side/above/below, Rouen-like 151 m crossing spire at 148/155 m, bit
+    determinism, Python-codec fixture, simulator crash/overfly, runway roll), 162
+    Python tests, takeoff 832 m, mission landed=1, net smoke pass, and the 150 m
+    Normandy pass `check_telemetry.py --budget structures --agl 150` PASS (133
+    samples, hitches 0, worst commit 3.9 ms). The bare
+    `--air-start --spawn-east 300 --spawn-north -4900 --altitude 40` run climbs away
+    under its 0.75 neutral throttle and reaches Caen at ≈125 m, so the crash evidence
+    is a scripted AGL 20 m pass along the same corridor (spawn 300,−4900 → 300,−3000);
+    its log line is `[crash] structure impact east=300.0 north=-4271.0
+    altitude=29.7 agl=20.6 speed=120.0`. Not covered: L2 block prisms, truss
+    members above a deck, and PCK-packed bundles (filesystem discovery); P11 scales
+    the lazy loading.
 16. [ ] `--structures-test`: scripted flights over Caen at 150 m, 600 m and 3,000 m at
     400 km/h plus a coast-to-Carpiquet run; telemetry budgets added to
     `tools/check_telemetry.py`. `tools/capture_world_snapshots.sh` for fixed review poses.
@@ -492,3 +532,4 @@ visible at 400 km/h.
 - 2026-11-29 — `35e74ed` — step 13d: Abbaye aux Dames, Saint-Pierre, Bénouville, Fontaine-Henry, Creully, Ardenne (Horsa bridge skipped: fixed beam; Carpiquet hangars generic). Digest `23b8a927…` (466 files, 11 landmarks), reproduced by a clean rebuild in review. Step 13 done; tower/crossing override for abbeys/cathedrals is a LandmarkKit follow-up. DeepSeek, reviewed by Claude.
 - 2026-11-29 — `ab89365` — 13e: optional `west_towers_m`, `crossing_m`, `crossing_spire` for abbey/cathedral/church (Rouen 151 m crossing spire, Saint-Ouen lantern, towerless Mont-Saint-Michel and Ardenne); `--landmarks-only` rewrite, guarded in review against footprint changes. Normandy digest `2427c419…` (reproduced by a clean rebuild), R02 `1c694b73…`. DeepSeek, reviewed by Claude.
 - 2026-11-29 — `632822a` — era tuning (remaining work 5): opt-in `[drop.modern_slabs]` (long bars/towers outside city/town cores) and `[drop.modern_halls]` (≥ 2,500 m² in industrial/commercial zones, railway/port/mill exempt); Normandy −660 records, digest `f51a3406…` (reproduced in review); settlement-edge houses left (no clean signature). DeepSeek, reviewed by Claude.
+- 2026-11-29 — `d38dbcf` — step 15: engine-free obstacle query in `IronSkies.FlightModel.World` (shared v2 decoder, record/extruded/bridge/landmark boxes, swept segment test, lazy LRU field in P7 region order) and the structure crash check in `AircraftSimulator`, wired into single player and the server. Follow-ups: PCK-aware discovery, L2 prisms not obstacles, a physics-tick cost metric. DeepSeek, reviewed by Claude.

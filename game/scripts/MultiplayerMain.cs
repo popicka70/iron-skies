@@ -6,6 +6,7 @@ using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.World;
 using IronSkies.Game.Net;
 using IronSkies.Game.World;
 
@@ -33,6 +34,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private ITerrainSource _map = null!;
     private IGroundSurface _ground = null!;
+    private IObstacleField _obstacles = NoObstacles.Instance;
     private AircraftDefinition[] _definitions = null!;
     private AircraftDefinition _definition = null!;
     private byte _localType;
@@ -171,6 +173,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         GD.Print($"Theatre: {theatreId}");
         _ground = new AirfieldSurface(_map);
+        _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"));
         _definitions = new[] { LoadAircraft("spitfire-mk9"), LoadAircraft("bf109-g6") };
         string requestedAircraft = ReadOption("--aircraft") ?? GameSettings.PlayerAircraft;
         _localType = requestedAircraft is "bf109" or "bf109-g6" ? (byte)1 : (byte)0;
@@ -181,7 +184,8 @@ public sealed partial class MultiplayerMain : Node3D
             _server = new NetworkServer();
             AddChild(_server);
             _server.Start(
-                _port, _ground, _definitions, hosted, serverName, discoveryPort, password);
+                _port, _ground, _definitions, hosted, serverName, discoveryPort, password,
+                _obstacles);
             return;
         }
 
@@ -211,6 +215,12 @@ public sealed partial class MultiplayerMain : Node3D
         if (_localSim is null)
         {
             return;
+        }
+
+        if (_obstacles is StructureObstacleField obstacleField)
+        {
+            obstacleField.Prewarm(_localSim.State.Position.X, _localSim.State.Position.Y,
+                1000.0);
         }
 
         if (_headlessClient)
@@ -344,7 +354,8 @@ public sealed partial class MultiplayerMain : Node3D
             FuelKg = _definition.FuelMassKg,
         };
 
-        _localSim = new AircraftSimulator(_definition, localState, _ground, 0xC0FFEE1234UL);
+        _localSim = new AircraftSimulator(_definition, localState, _ground,
+            0xC0FFEE1234UL, _obstacles);
         _localSim.Health = state.Health;
         _localSim.Damage.SetComponents(
             state.EngineDamage / 255.0,

@@ -28,4 +28,10 @@
     <ProjectReference Include="..\..\src\IronSkies.FlightModel\IronSkies.FlightModel.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\data\structures\obstacle-fixture.bin"
+             Link="structures\obstacle-fixture.bin"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

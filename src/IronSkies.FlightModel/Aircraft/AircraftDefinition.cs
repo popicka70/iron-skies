@@ -21,6 +21,9 @@ public sealed class AircraftDefinition
     public double WingSpanM { get; init; } = 11.2;
     public double MeanChordM { get; init; } = 2.0;
 
+    /// <summary>Overall length for airframe crash sweeps; 0 = derive from MeanChordM.</summary>
+    public double FuselageLengthM { get; init; }
+
     // Lift
     public double Cl0 { get; init; } = 0.15;
     public double ClAlphaPerRad { get; init; } = 5.0;

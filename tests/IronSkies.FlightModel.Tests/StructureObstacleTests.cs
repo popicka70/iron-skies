@@ -1,0 +1,337 @@
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
+
+namespace IronSkies.FlightModel.Tests;
+
+/// <summary>
+/// Engine-free obstacle query and structure crash check (spec 0009 step 15):
+/// oriented-box geometry, swept tests (no tunnelling), cell/landmark decoding,
+/// deterministic bits and the simulator's terminal crash state.
+/// </summary>
+public class StructureObstacleTests
+{
+    private const double Dt = 1.0 / 240.0;
+
+    private sealed class TestGround : IGroundSurface
+    {
+        private readonly Func<double, double, double> _height;
+
+        public TestGround(Func<double, double, double> height)
+        {
+            _height = height;
+        }
+
+        public double HeightAt(double eastMeters, double northMeters) =>
+            _height(eastMeters, northMeters);
+    }
+
+    private static ObstacleIndex Index(params ObstacleBox[] boxes) =>
+        new(boxes, 32.0);
+
+    private static StructureCell.Data Cell(StructureCell.Record[]? records = null,
+        StructureCell.Mesh[]? meshes = null, StructureCell.Line[]? lines = null) => new()
+    {
+        X = 0,
+        Y = 0,
+        Records = records ?? Array.Empty<StructureCell.Record>(),
+        Meshes = meshes ?? Array.Empty<StructureCell.Mesh>(),
+        Lines = lines ?? Array.Empty<StructureCell.Line>(),
+    };
+
+    // ----------------------------------------------------------------- geometry
+
+    [Fact]
+    public void Point_InsideAndOutsideRotatedBox()
+    {
+        var index = Index(new ObstacleBox(0.0, 0.0, DeterministicMath.Pi * 0.25,
+            10.0, 5.0, 0.0, 20.0));
+
+        // Local (5, 2) rotated 45°.
+        double c = DeterministicMath.Cos(DeterministicMath.Pi * 0.25);
+        double s = DeterministicMath.Sin(DeterministicMath.Pi * 0.25);
+        var inside = new Vec3(5.0 * c - 2.0 * s, 5.0 * s + 2.0 * c, 10.0);
+        var outsideSide = new Vec3(11.0 * c - 2.0 * s, 11.0 * s + 2.0 * c, 10.0);
+        var outsideHeight = new Vec3(inside.X, inside.Y, 25.0);
+
+        Assert.True(index.Intersects(inside));
+        Assert.False(index.Intersects(outsideSide));
+        Assert.False(index.Intersects(outsideHeight));
+    }
+
+    [Fact]
+    public void SweptSegment_ThroughOneMetreSpire_At150Ms_DoesNotTunnel()
+    {
+        // A 1 m square spire at east 100. One 1/60 s tick at 150 m/s covers 2.5 m,
+        // far more than the spire's width; only a swept test can hit it.
+        var index = Index(new ObstacleBox(100.0, 0.0, 0.0, 0.5, 0.5, 0.0, 60.0));
+        double tickDistance = 150.0 / 60.0;
+        bool hit = false;
+        double firstT = 0.0;
+        for (int tick = 0; tick < 4; tick++)
+        {
+            var from = new Vec3(98.0 + tick * tickDistance, 0.0, 30.0);
+            var to = new Vec3(98.0 + (tick + 1) * tickDistance, 0.0, 30.0);
+            if (index.SegmentHits(from, to, out double t))
+            {
+                hit = true;
+                firstT = t;
+                break;
+            }
+        }
+
+        Assert.True(hit);
+        Assert.InRange(firstT, 0.0, 1.0);
+    }
+
+    [Fact]
+    public void SegmentThreeMetersOverChurchRoof_Misses()
+    {
+        var record = new StructureCell.Record
+        {
+            Id = 1,
+            East = 0.0f,
+            North = 0.0f,
+            Elevation = 0.0f,
+            Yaw = 0.0f,
+            Length = 30.0f,
+            Width = 10.0f,
+            Eave = 9.0f,
+            Roof = StructureCell.Roof.Gable,
+            Pitch = 45,
+            Archetype = 6,   // church
+            Variant = 0,
+            Flags = StructureCell.FlagLandmark,
+        };
+        ObstacleBox[] boxes = StructureObstacles.FromCell(
+            Cell(new[] { record }), 0.0, 0.0, FlatGround.Instance);
+        var index = Index(boxes);
+
+        // Gable ridge = eave + min(width/2·tan45, width·0.9, 14) = 9 + 5 = 14 m.
+        var over = new Vec3(-20.0, 0.0, 17.0);
+        var overTo = new Vec3(20.0, 0.0, 17.0);
+        var through = new Vec3(-20.0, 0.0, 10.0);
+        var throughTo = new Vec3(20.0, 0.0, 10.0);
+
+        Assert.False(index.SegmentHits(over, overTo, out _));
+        Assert.True(index.SegmentHits(through, throughTo, out _));
+    }
+
+    [Fact]
+    public void BridgeDeck_HitFromSide_MissAboveAndBelow()
+    {
+        var line = new StructureCell.Line
+        {
+            Kind = StructureCell.LineKind.Secondary,
+            Flags = StructureCell.LineBridge,
+            Bridge = StructureCell.Bridge.StoneArch,
+            Width = 8.0f,
+            Points = new[] { 0.0f, 0.0f, 100.0f, 0.0f },
+        };
+        var ground = new TestGround((east, north) => east > 20.0 && east < 80.0 ? -5.0 : 0.0);
+        ObstacleBox[] boxes = StructureObstacles.FromCell(
+            Cell(lines: new[] { line }), 0.0, 0.0, ground);
+        var index = Index(boxes);
+
+        // Deck top ≈ 0.52 m on this flat span (the river does not hump it).
+        var side = new Vec3(50.0, -10.0, 0.0);
+        var sideTo = new Vec3(50.0, 10.0, 0.0);
+        var above = new Vec3(50.0, -10.0, 3.0);
+        var aboveTo = new Vec3(50.0, 10.0, 3.0);
+        var below = new Vec3(50.0, -10.0, -4.0);
+        var belowTo = new Vec3(50.0, 10.0, -4.0);
+
+        Assert.True(index.SegmentHits(side, sideTo, out _));
+        Assert.False(index.SegmentHits(above, aboveTo, out _));
+        Assert.False(index.SegmentHits(below, belowTo, out _));
+    }
+
+    [Fact]
+    public void LandmarkCrossingSpire_RouenLike151m_HitsAt148_MissesAt155()
+    {
+        // A Rouen-like cathedral footprint: 120 × 40 m, crossing apex 151 m.
+        var landmark = new LandmarkDefinition
+        {
+            Key = 0xF000000000000001UL,
+            Id = "test-cathedral",
+            Kind = "cathedral",
+            Style = "gothic",
+            HeightMeters = 30.0,
+            WestTowersMeters = 0.0,
+            CrossingMeters = 151.0,
+            CrossingSpire = true,
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = new[]
+            {
+                -60.0, -20.0,
+                60.0, -20.0,
+                60.0, 20.0,
+                -60.0, 20.0,
+            },
+        };
+
+        ObstacleBox[] boxes = LandmarkObstacles.Build(landmark, FlatGround.Instance);
+        var index = new ObstacleIndex(boxes, 64.0);
+
+        // Crossing tower centre: East(0.6·length) with westEnd at −60 and
+        // length = 0.94·120, i.e. −60 + 0.6·112.8 = 7.68.
+        var hit = new Vec3(7.68, 0.0, 148.0);
+        var miss = new Vec3(7.68, 0.0, 155.0);
+
+        Assert.True(index.Intersects(hit));
+        Assert.False(index.Intersects(miss));
+    }
+
+    [Fact]
+    public void SameInputs_ProduceIdenticalObstacleBits()
+    {
+        var record = new StructureCell.Record
+        {
+            Id = 7,
+            East = 120.0f,
+            North = -30.0f,
+            Elevation = 0.0f,
+            Yaw = 0.7f,
+            Length = 18.0f,
+            Width = 9.0f,
+            Eave = 7.0f,
+            Roof = StructureCell.Roof.Hip,
+            Pitch = 35,
+            Archetype = 0,
+            Variant = 1,
+            Flags = 0,
+        };
+        ObstacleBox[] first = StructureObstacles.FromCell(
+            Cell(new[] { record }), 0.0, 0.0, FlatGround.Instance);
+        ObstacleBox[] second = StructureObstacles.FromCell(
+            Cell(new[] { record }), 0.0, 0.0, FlatGround.Instance);
+
+        Assert.Equal(first.Length, second.Length);
+        for (int i = 0; i < first.Length; i++)
+        {
+            Assert.Equal(BitConverter.DoubleToInt64Bits(first[i].CentreEast),
+                BitConverter.DoubleToInt64Bits(second[i].CentreEast));
+            Assert.Equal(BitConverter.DoubleToInt64Bits(first[i].CentreNorth),
+                BitConverter.DoubleToInt64Bits(second[i].CentreNorth));
+            Assert.Equal(BitConverter.DoubleToInt64Bits(first[i].TopZ),
+                BitConverter.DoubleToInt64Bits(second[i].TopZ));
+        }
+
+        var indexA = Index(first);
+        var indexB = Index(second);
+        var from = new Vec3(-40.0, -40.0, 30.0);
+        var to = new Vec3(40.0, 40.0, 2.0);
+        Assert.Equal(indexA.SegmentHits(from, to, out double tA), 
+            indexB.SegmentHits(from, to, out double tB));
+        Assert.Equal(BitConverter.DoubleToInt64Bits(tA), BitConverter.DoubleToInt64Bits(tB));
+    }
+
+    // ------------------------------------------------------------------ decoder
+
+    [Fact]
+    public void Decoder_MatchesPythonCodec()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "structures",
+            "obstacle-fixture.bin");
+        StructureCell.Data data = StructureCell.Decode(File.ReadAllBytes(path));
+
+        Assert.Equal(3, data.X);
+        Assert.Equal(-4, data.Y);
+        Assert.Single(data.Records);
+        StructureCell.Record record = data.Records[0];
+        Assert.Equal(42UL, record.Id);
+        Assert.Equal(100.0f, record.East);
+        Assert.Equal(200.0f, record.North);
+        Assert.Equal(30.0f, record.Elevation);
+        Assert.Equal(0.5, record.Yaw, 4);
+        Assert.Equal(20.0f, record.Length);
+        Assert.Equal(10.0f, record.Width);
+        Assert.Equal(8.0f, record.Eave);
+        Assert.Equal(StructureCell.Roof.Gable, record.Roof);
+        Assert.Equal(40, record.Pitch);
+        Assert.Equal(6, record.Archetype);
+        Assert.Equal(3, record.Variant);
+        Assert.Equal(StructureCell.FlagLandmark, record.Flags);
+
+        Assert.Single(data.Meshes);
+        StructureCell.Mesh mesh = data.Meshes[0];
+        Assert.Equal(43UL, mesh.Id);
+        Assert.Equal(StructureCell.FlagExtruded, mesh.Flags);
+        Assert.Equal(6.0f, mesh.Eave);
+        Assert.Equal(30.0, (double)mesh.Points[4], 4);   // third point east
+        Assert.Equal(10.0, (double)mesh.Points[5], 4);   // third point north
+
+        Assert.Single(data.Lines);
+        StructureCell.Line line = data.Lines[0];
+        Assert.Equal(StructureCell.LineKind.Tertiary, line.Kind);
+        Assert.Equal(StructureCell.LineBridge, line.Flags & StructureCell.LineBridge);
+        Assert.Equal(StructureCell.Bridge.StoneArch, line.Bridge);
+        Assert.Equal(6.0f, line.Width);
+        Assert.Equal(3, line.Points.Length / 2);
+    }
+
+    // ---------------------------------------------------------------- simulator
+
+    [Fact]
+    public void Aircraft_FlownIntoBox_Crashes()
+    {
+        AircraftDefinition d = AircraftDefinition.TrainingAircraft;
+        var field = Index(new ObstacleBox(0.0, 100.0, 0.0, 30.0, 10.0, 0.0, 200.0));
+        var sim = new AircraftSimulator(d,
+            AircraftState.CreateAirborne(d, 60.0, 120.0, 0.0, 0.0, -250.0),
+            FlatGround.Instance, obstacles: field);
+
+        bool crashed = false;
+        for (int i = 0; i < 6 * 240; i++)
+        {
+            sim.Step(new Controls(Throttle: 0.8, GearDown: 0.0), Dt);
+            if (sim.Crashed)
+            {
+                crashed = true;
+                break;
+            }
+        }
+
+        Assert.True(crashed);
+        Assert.True(sim.Destroyed);
+        Assert.Equal(0.0, sim.State.VelocityEnu.Length);
+    }
+
+    [Fact]
+    public void Aircraft_FlownFiveMetersOverBox_DoesNotCrash()
+    {
+        AircraftDefinition d = AircraftDefinition.TrainingAircraft;
+        var field = Index(new ObstacleBox(0.0, 100.0, 0.0, 30.0, 10.0, 0.0, 55.0));
+        var sim = new AircraftSimulator(d,
+            AircraftState.CreateAirborne(d, 60.0, 120.0, 0.0, 0.0, -250.0),
+            FlatGround.Instance, obstacles: field);
+
+        for (int i = 0; i < 4 * 240; i++)
+        {
+            sim.Step(new Controls(Throttle: 0.8, GearDown: 0.0), Dt);
+        }
+
+        Assert.False(sim.Crashed);
+        Assert.False(sim.Destroyed);
+        Assert.True(sim.State.Position.Y > 110.0);
+    }
+
+    [Fact]
+    public void LandingRoll_WithNoStructures_IsUnchanged()
+    {
+        AircraftDefinition d = AircraftDefinition.TrainingAircraft;
+        var sim = new AircraftSimulator(d, AircraftState.CreateOnGround(d, 0.0),
+            FlatGround.Instance, obstacles: NoObstacles.Instance);
+
+        for (int i = 0; i < 8 * 240; i++)
+        {
+            sim.Step(new Controls(Throttle: 1.0), Dt);
+        }
+
+        Assert.False(sim.Crashed);
+        Assert.False(sim.Destroyed);
+        Assert.True(sim.Telemetry.OnGround);
+        Assert.True(sim.State.VelocityEnu.Length > 15.0);
+    }
+}
