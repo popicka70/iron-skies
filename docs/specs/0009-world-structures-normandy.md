@@ -139,10 +139,59 @@ Phase C — runtime
     code-assembled `LandmarkKit` recipes per kind (no Blender GLBs), `landmarks.json` in
     the bundle, generic records inside a landmark footprint suppressed, near/far LOD of
     the same recipe drawn to 40 km (octahedral impostors deferred). Sub-steps:
-    13a schema + builder output + tests [x]; 13b `LandmarkKit`
-    castle/chateau/church/abbey;
-    13c lighthouse/works/bascule (Pegasus); 13d Normandy `landmarks.toml` (OSM ids
-    verified in the PBF) + review snapshots.
+    13a schema + builder output + tests [x]; 13b [x] `LandmarkKit`
+    castle/chateau/church/abbey/cathedral + the first two Normandy landmarks
+    (Château de Caen `way/205610830`, Abbaye aux Hommes `way/155629129`), drawn
+    near 0–3 km and coarse 2.5–40 km; Normandy bundle digest
+    `079b488c88091ef0a0f3f262768ef896f18a5162314e60f92c8a7e34731723c5`
+    (2026-11-28, 434 cells, 2 landmarks).
+    **13b review fixes** (2026-11-29): the first recipe compiled to only 64 near
+    triangles because the nave/transept/apse/towers were one box each — it read as a
+    shed with the towers buried in the nave. The abbey/cathedral recipe now emits the
+    nave (ridge at `height_m`), 480 buttress triangles at 6.5 m spacing, the transept
+    arms, the apse and two 10 m square west towers on the façade corners (shaft to
+    2.1 × the ridge, octagonal spire to 3.3 ×), giving **608 near / 85 coarse**
+    triangles for the Abbaye aux Hommes with a 90.5 m apex. Landmarks now ground each
+    element against the terrain (curtain walls in ≤10 m pieces following the slope,
+    towers/keeps base on their own footprint's lowest ground and rise above its
+    highest, churches base on the lowest point and measure from the highest) and the
+    build log prints per-part triangle counts;
+    13c [x] lighthouse/works/bascule recipes + Pegasus Bridge, Ouistreham
+    lighthouse and Colombelles SMN works; Normandy bundle digest
+    `33984ec352a25172859081885864246f50414da0c14c501691afa39568b0b4e6`
+    after the review fix (2026-11-29, 434 cells, 5 landmarks; the Pegasus way's
+    generic bridge line is suppressed and recorded as `landmark_bridges
+    [30319467]`); 13d the remaining Normandy `landmarks.toml` entries + review
+    snapshots.
+    **13c review fix** (2026-11-29): the first `works` recipe filled the 160 ha
+    Colombelles rectangle with four continuous 1.5 km sawtooth halls and hid the
+    blast furnace and chimneys behind them. The recipe is now a seeded six-by-nine
+    plot grid on the OBB (plots ≤220 × 60 m, 33–40 m yards, **37.7 % building
+    coverage**), with per-plot shed/store/power/coke types and varied sawtooth or
+    pitched roofs. A two-by-two empty yard on the canal side holds 3 blast furnaces
+    (35–39 m, top platform + charging bridge), 1–2 gas holders (one for this key),
+    2 brick chimneys (52/57 m) and the 120 × 15 m coke battery. Long walls use
+    facade-style-7 pilaster bands (0.8 m dark every 8 m, no extra geometry) and
+    windows only on the lower half of short end walls. The Colombelles landmark
+    is **2836 near / 1300 coarse triangles** (near parts: sheds 368, roofs 484,
+    stores 400, power 20, coke 620, furnaces 612, gasometers 140, chimneys 192);
+    `structGeoms` stays 2 for the landmark. Landmark recipes are JIT-warmed at
+    load and the per-part counter flushes once per part instead of touching a
+    dictionary per triangle, so the works build is 2.2–3.7 ms instead of 8 ms;
+    the full four-path structures run now passes worst 3.8 ms / mean 1.4 ms.
+
+    Review stills (2026-11-29, `godot --path game scenes/Main.tscn -- --theatre
+    normandy-1944 --air-start --no-hud --screenshot-delay 0 --camera chase ...`):
+    castle side `--spawn-east 600 --spawn-north -3960 --altitude 120
+    --chase-distance 180 --chase-pitch 15 --chase-yaw -30`; castle north
+    `--spawn-east 779 --spawn-north -3509` with `--chase-yaw 150`; abbey side
+    `--spawn-east -201.6 --spawn-north -4512.9 --altitude 100 --chase-distance 200
+    --chase-pitch 8 --chase-yaw -30`; works side `--spawn-east 4576
+    --spawn-north -3666 --altitude 100 --chase-distance 180 --chase-pitch 12
+    --chase-yaw -30`; works top `--camera top --spawn-east 5021.6
+    --spawn-north -2827.9 --altitude 600`. PNG downscaled to 1280×720 q88 into
+    `docs/media/structures/landmark-*.jpg`; the castle/abbey top-down stills are
+    unchanged from step 13b.
 14. [ ] Dam archetype on a synthetic test valley (no real dam in the square); first real
     dam in the next region.
 
@@ -155,7 +204,17 @@ Phase D — gameplay and verification
     - 16a [x] counters (`structGeoms`, `structTris*`, `structCommitAvgMs`,
       `structWorkFrames`) and `check_telemetry.py --budget structures` (DeepSeek, reviewed).
       The average budget is 1.8 ms over work frames (1.5 ms target + one chunk).
-    - 16b [ ] fixed-altitude scripted flight (`--structures-test`), see spec 0010 P12.
+    - 16b [x] fixed-altitude scripted flight (`--structures-test`, spec 0010 P12):
+      `tools/structures_flight_paths.py` selects the densest 2 km cells from the bundle
+      and emits 16 km passes plus a chain path; `Main.cs` flies them kinematically at
+      ground + AGL (smoothed pitch, level, heading along the path, engine running) with
+      the normal chase camera and streaming focus, forces telemetry and quits after
+      `[structures-test] complete`. `check_telemetry.py --budget structures --agl 150`
+      adds the AGL adherence gate. Higher (600/3,000 m) and coast-to-Carpiquet runs use
+      the same tool with `--agl`/`--speed` and a hand-written path. Normandy 150 m run
+      (2026-11-28): three 16.0 km passes + 25.6 km chain = 73.6 km, 563 samples, AGL
+      within ±25 m for 99.8 %, worst/avg commit 2.8/1.5 ms, 689 geometry instances,
+      2.17 M triangles, hitches 0 — PASS.
     - 16c [x] **streaming spike (fixed, two causes)**: (1) On the ±22 km bundle the
       80 s Caen run gave 1.9–2.2 ms on some runs and 7.6–12.1 ms on others; the stall
       was main-thread allocation churn. The first cell after spawn paid 13.5 ms of
@@ -247,7 +306,14 @@ visible at 400 km/h.
    (20 MB main-thread + 40 MB worker allocation per run vs ~590 MB process-wide). Needs
    its own workstream (ADR-0007 runtime: allocation audit, GC settings such as
    `TieredPGO`/`ConcurrentGarbageCollection`/`GCgen0size`, pooling) and a `gcPauseMs`
-   budget in `check_telemetry.py`.
+   budget in `check_telemetry.py`. The P12 scripted flight (563 s) saw one second with
+   64.4 ms of GC pause — above the 50 ms hitch threshold, yet `hitches` stayed 0, so the
+   hitch counter misses GC stalls split across frames.
+9. **Geometry-instance headroom.** Step 13b split uploads into 9,600-vertex chunks to
+   bound the worst streaming frame; `structGeoms` on the Caen test flight is now 864 of
+   the 900 resident budget. Before denser regions (Paris, Low Countries), merge small
+   chunks per cell after upload (or raise chunks back once uploads are async) so the
+   count falls well below budget.
 
 ## Changelog
 
@@ -265,3 +331,11 @@ visible at 400 km/h.
   GC pause time (budgets and output unchanged).
 - 2026-11-28 — `9c4d97f`, `a4701c6` — step 16c: worker-side buffers, no upload-copy churn, JIT warm-up, finer first checkpoints; the streaming budget now excludes runtime GC pauses (global, also without structures) — five + two runs 2.3–2.8 ms. `gcPauseMs` telemetry added; the global GC issue recorded in Remaining work. DeepSeek, reviewed by Claude.
 - 2026-11-28 — `038f2b9` — step 13a: `landmarks.toml` schema (`tools/mapgen/landmarks.py`), OSM/manual footprints, `landmarks.json`, generic suppression, checker; Normandy unchanged except `landmarks: 0` (digest `6d897164…`). DeepSeek, reviewed by Claude.
+- 2026-11-29 — step 13b follow-up — landmark grounding per element (curtain walls follow
+  the slope, towers/keeps on their own footprint's ground) and a real abbey/cathedral
+  recipe (buttressed nave with the ridge at `height_m`, façade-corner twin towers with
+  octagonal spires, transept, apse): Abbaye aux Hommes 64 → 608 near triangles, 90.5 m
+  apex; per-part triangle counts and mesh bounds in the build log. DeepSeek V4.1 Flash.
+- 2026-11-29 — `8f0e24e`, `fd38b20` — step 13b: `LandmarkKit` (castle, chateau, church, abbey, cathedral; near + coarse LOD), landmark streaming, per-element grounding (fixed in review), Château de Caen + Abbaye aux Hommes; abbey recipe rebuilt in review (64 → 608 tris). Verified after merging main: digest `39a50cdf…` (466 files), structures flight PASS. DeepSeek, reviewed by Claude.
+- 2026-11-29 — step 13c review fix — `works` rebuilt as a seeded plot grid with a steelworks yard (3 blast furnaces, gas holder, coke battery, 2 chimneys) instead of four continuous halls; 2836 near / 1300 coarse triangles, 37.7 % building coverage, style-7 facade pilasters; landmark JIT warm-up and a per-part counter flush keep the build at 2.2–3.7 ms (full structures run worst 3.8 ms, PASS). Rebuilt Normandy bundle `33984ec3…` (466 files); side/top review stills retaken. DeepSeek V4.1 Flash.
+- 2026-11-29 — `0d6685c`, `1c41812` — step 13c: node and linear-way landmarks, generic bridge suppression, `lighthouse`, `works` (site layout, rebuilt in review), `bridge_bascule`; Pegasus Bridge, Ouistreham lighthouse, Colombelles SMN (manual, demolished 1993). Digest `33984ec3…` (466 files, 5 landmarks). DeepSeek, reviewed by Claude.

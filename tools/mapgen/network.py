@@ -221,11 +221,19 @@ class WayResult:
     reason: str = ""
     kept: bool = False
     bridge: str | None = None
+    landmark_bridge: int | None = None
     chunks: list = field(default_factory=list)
 
 
-def process_way(theatre: Theatre, era: dict, way: Way, sample_height) -> WayResult:
-    """Classify, split and assign one way (shared by both build paths)."""
+def process_way(theatre: Theatre, era: dict, way: Way, sample_height,
+                landmark_bridge_ids: frozenset[int] | set[int] = frozenset()
+                ) -> WayResult:
+    """Classify, split and assign one way (shared by both build paths).
+
+    A way whose bridge is drawn by a ``bridge_bascule`` landmark is suppressed:
+    emitting the generic deck and frame as well would double the bridge. It is
+    reported in ``landmark_bridge`` so the manifest records the way id.
+    """
     from shapely.geometry import LineString
 
     w, s, e, n = theatre.local_bounds()
@@ -241,6 +249,10 @@ def process_way(theatre: Theatre, era: dict, way: Way, sample_height) -> WayResu
         return WayResult(kind)
     bridge = "none"
     counted_bridge = None
+    if (way.id in landmark_bridge_ids
+            and way.tags.get("bridge") not in (None, "no")
+            and length >= MIN_BRIDGE_M):
+        return WayResult(kind, kept=False, landmark_bridge=way.id)
     if way.tags.get("bridge") not in (None, "no") and length >= MIN_BRIDGE_M:
         ends = (sample_height(*points[0]) + sample_height(*points[-1])) * 0.5
         steps = max(2, int(length / 10))
@@ -271,16 +283,22 @@ def process_way(theatre: Theatre, era: dict, way: Way, sample_height) -> WayResu
     return result
 
 
-def build_network(theatre: Theatre, era: dict, ways: list[Way], sample_height):
+def build_network(theatre: Theatre, era: dict, ways: list[Way], sample_height,
+                  landmark_bridge_ids: set[int] | frozenset[int] = frozenset()):
     """Return ({(grid, x, y): [Line]}, stats) where grid is 'cell' or 'block'."""
     out: dict[tuple[str, int, int], list[Line]] = defaultdict(list)
     reasons = Counter()
     kinds = Counter()
     bridges = Counter()
+    landmark_bridges: set[int] = set()
     for way in ways:
-        result = process_way(theatre, era, way, sample_height)
+        result = process_way(theatre, era, way, sample_height,
+                             landmark_bridge_ids)
         if result.kind is None:
             reasons[result.reason] += 1
+            continue
+        if result.landmark_bridge is not None:
+            landmark_bridges.add(result.landmark_bridge)
             continue
         if not result.kept:
             continue
@@ -294,6 +312,7 @@ def build_network(theatre: Theatre, era: dict, ways: list[Way], sample_height):
         "kept": sum(kinds.values()),
         "kinds": dict(sorted(kinds.items())),
         "bridges": dict(sorted(bridges.items())),
+        "landmark_bridges": sorted(landmark_bridges),
         "dropped": dict(reasons.most_common(12)),
     }
     return out, stats

@@ -34,11 +34,10 @@ LANDMARK_KINDS = ("castle", "chateau", "abbey", "cathedral", "church",
 LANDMARK_KEY_BASE = 0xF000000000000000
 
 _SLUG = re.compile(r"[a-z0-9-]+\Z")
-_OSM_REF = re.compile(r"(way|relation)/([0-9]+)\Z")
+_OSM_REF = re.compile(r"(node|way|relation)/([0-9]+)\Z")
 _FIELDS = {"id", "name", "kind", "source", "osm", "lat", "lon", "heading_deg",
            "length_m", "width_m", "height_m", "style", "replace_generic",
            "chimneys"}
-_MANUAL_FIELDS = ("lat", "lon", "heading_deg", "length_m", "width_m")
 
 
 @dataclass(frozen=True)
@@ -68,6 +67,9 @@ class Landmark:
     spec: LandmarkSpec
     ring: tuple[tuple[float, float], ...]      # counter-clockwise, not closed
     centre: tuple[float, float] = (0.0, 0.0)
+    osm_kind: str | None = None                # node, way or relation
+    osm_id: int | None = None
+    linear: bool = False                       # linear way buffered to a ring
 
 
 def default_landmarks_path(theatre_id: str) -> Path:
@@ -79,13 +81,22 @@ def landmark_key(region_id: str, slug: str) -> int:
     return LANDMARK_KEY_BASE | zlib.crc32(f"{region_id}:{slug}".encode("utf-8"))
 
 
-def osm_area_id(osm: str) -> int:
-    """osmium area id: way n → 2n, relation n → 2n + 1."""
+def osm_object_ref(osm: str) -> tuple[str, int]:
+    """Split an ``osm`` reference into (kind, id); node/way/relation only."""
     match = _OSM_REF.match(osm)
     if match is None:
-        raise SystemExit(f"invalid OSM reference {osm!r} (expected way/<n> or relation/<n>)")
+        raise SystemExit(f"invalid OSM reference {osm!r} "
+                         "(expected node/<n>, way/<n> or relation/<n>)")
     kind, number = match.groups()
-    return (int(number) << 1) | (1 if kind == "relation" else 0)
+    return kind, int(number)
+
+
+def osm_area_id(osm: str) -> int:
+    """osmium area id: way n → 2n, relation n → 2n + 1."""
+    kind, number = osm_object_ref(osm)
+    if kind == "node":
+        raise SystemExit(f"OSM node {osm!r} has no area id (nodes are points)")
+    return (number << 1) | (1 if kind == "relation" else 0)
 
 
 # --------------------------------------------------------------------------
@@ -165,12 +176,27 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
         osm = entry.get("osm")
         if not isinstance(osm, str) or _OSM_REF.match(osm) is None:
             raise SystemExit(f"{where}: source \"osm\" needs 'osm' = "
-                             f"\"way/<n>\" or \"relation/<n>\", got {osm!r}")
-        extra = [key for key in _MANUAL_FIELDS if key in entry]
+                             f"\"node/<n>\", \"way/<n>\" or \"relation/<n>\", "
+                             f"got {osm!r}")
+        extra = [key for key in ("lat", "lon") if key in entry]
         if extra:
             raise SystemExit(f"{where}: source \"osm\" must not set manual "
                              f"field(s) {', '.join(repr(k) for k in extra)} "
                              "(use 'osm' or 'manual', not both)")
+        ref_kind, _ = osm_object_ref(osm)
+        heading = _number(entry, "heading_deg", where, required=False)
+        length = _number(entry, "length_m", where, required=False, positive=True)
+        width = _number(entry, "width_m", where, required=False, positive=True)
+        if ref_kind == "node":
+            # A node is a point: the footprint is an explicit rectangle, exactly
+            # like a manual entry (spec 0009 step 13c).
+            heading = _number(entry, "heading_deg", where)
+            length = _number(entry, "length_m", where, positive=True)
+            width = _number(entry, "width_m", where, positive=True)
+        elif heading is not None or length is not None:
+            raise SystemExit(f"{where}: 'heading_deg' and 'length_m' only apply "
+                             f"to source \"osm\" = \"node/<n>\" (a way's geometry "
+                             f"supplies both)")
     else:
         if "osm" in entry:
             raise SystemExit(f"{where}: source \"manual\" must not set 'osm'")
@@ -232,41 +258,59 @@ def _project(theatre: Theatre, lons, lats):
     return (np.asarray(xs) - theatre.origin_e, np.asarray(ys) - theatre.origin_n)
 
 
-def read_landmark_areas(pbfs, wanted: set[int]) -> dict[int, list]:
-    """Read the wanted areas from the PBF list in one pass.
+def read_landmark_shapes(pbfs, node_ids: set[int], way_ids: set[int],
+                         relation_ids: set[int]) -> tuple[dict, dict, dict]:
+    """Read landmark nodes, raw way geometries and relation areas in one pass.
 
-    Returns ``area id → [(outer lon/lat ring, [inner lon/lat rings]), ...]``.
-    Objects present in several overlapping extracts are taken from the first
-    extract, matching ``build_structures.read_osm``. Area ids follow the
-    osmium rule (way n → 2n, relation n → 2n + 1).
+    Returns ``(nodes, ways, relations)``: node id → (lon, lat), way id →
+    [(lon, lat), ...] (in OSM node order, so a closed way repeats its first
+    point) and relation area id → the same ring structure the old area reader
+    returned. Objects present in several overlapping extracts are taken from the
+    first extract, matching ``build_structures.read_osm``.
     """
-    if not wanted:
-        return {}
+    if not node_ids and not way_ids and not relation_ids:
+        return {}, {}, {}
     import osmium
     from osmium.filter import IdFilter
 
-    found: dict[int, list] = {}
-    for pbf in pbf_paths(pbfs):
-        if len(found) == len(wanted):
-            break
+    nodes: dict[int, tuple[float, float]] = {}
+    ways: dict[int, list] = {}
+    relations: dict[int, list] = {}
+    wanted = set(node_ids) | set(way_ids)
+    if relation_ids:
         # The area assembler filters relation candidates by their OSM id, so
-        # accept both object ids and area ids in the first pass; the output
-        # filter then keeps exactly the assembled areas we asked for.
-        object_ids = wanted | {area_id >> 1 for area_id in wanted}
-        processor = (osmium.FileProcessor(str(pbf))
-                     .with_locations()
-                     .with_areas(IdFilter(object_ids))
-                     .with_filter(IdFilter(wanted)))
+        # accept both object ids and area ids; the output filter keeps the
+        # assembled area.
+        wanted |= relation_ids | {area_id >> 1 for area_id in relation_ids}
+    for pbf in pbf_paths(pbfs):
+        if (len(nodes) == len(node_ids) and len(ways) == len(way_ids)
+                and len(relations) == len(relation_ids)):
+            break
+        processor = osmium.FileProcessor(str(pbf)).with_locations()
+        if relation_ids:
+            processor = processor.with_areas(
+                IdFilter(relation_ids | {area_id >> 1 for area_id in relation_ids}))
+        processor = processor.with_filter(IdFilter(wanted))
         for obj in processor:
-            if not obj.is_area() or obj.id in found:
-                continue
-            rings = []
-            for outer in obj.outer_rings():
-                rings.append(([(node.lon, node.lat) for node in outer],
-                              [[(node.lon, node.lat) for node in inner]
-                               for inner in obj.inner_rings(outer)]))
-            found[obj.id] = rings
-    return found
+            if obj.is_node():
+                if obj.id in node_ids and obj.id not in nodes:
+                    nodes[obj.id] = (obj.location.lon, obj.location.lat)
+            elif obj.is_way():
+                if obj.id in way_ids and obj.id not in ways:
+                    try:
+                        ways[obj.id] = [(node.lon, node.lat) for node in obj.nodes]
+                    except osmium.InvalidLocationError:
+                        continue
+            elif obj.is_area():
+                if obj.id not in relation_ids or obj.id in relations:
+                    continue
+                rings = []
+                for outer in obj.outer_rings():
+                    rings.append(([(node.lon, node.lat) for node in outer],
+                                  [[(node.lon, node.lat) for node in inner]
+                                   for inner in obj.inner_rings(outer)]))
+                relations[obj.id] = rings
+    return nodes, ways, relations
 
 
 def _polygon(rings, theatre: Theatre):
@@ -333,36 +377,156 @@ def manual_ring(theatre: Theatre, lat: float, lon: float, heading_deg: float,
     return tuple(ring), (cx, cy)
 
 
+def _projected_polygon(points, theatre: Theatre):
+    """Largest valid local-metres polygon from one lon/lat ring, or None."""
+    from shapely.geometry import Polygon
+    from shapely.validation import make_valid
+
+    xs, ys = _project(theatre, [point[0] for point in points],
+                      [point[1] for point in points])
+    ring = [(float(x), float(y)) for x, y in zip(xs, ys)]
+    if len(ring) > 1 and ring[0] == ring[-1]:
+        ring = ring[:-1]
+    if len(ring) < 3:
+        return None
+    polygon = Polygon(ring)
+    if not polygon.is_valid:
+        polygon = make_valid(polygon)
+    pieces = [polygon] if polygon.geom_type == "Polygon" else [
+        piece for piece in getattr(polygon, "geoms", [])
+        if piece.geom_type == "Polygon"]
+    pieces = [piece for piece in pieces if piece.area > 0]
+    return max(pieces, key=lambda piece: piece.area) if pieces else None
+
+
+def shape_ring(theatre: Theatre, spec: LandmarkSpec, points, *, closed: bool
+               ) -> tuple[tuple[tuple[float, float], ...],
+                          tuple[float, float], bool]:
+    """Footprint ring and centre of one OSM node/way reference.
+
+    A closed way is a polygon. A linear way (for example a bridge deck) is the
+    way buffered by ``width_m / 2`` with flat caps, so the landmark still
+    produces a valid area for suppression, placement and the kit. ``points``
+    are ``(lon, lat)`` pairs; a node contributes its single coordinate and is
+    handled by the caller with the explicit heading/length/width rectangle.
+    """
+    from shapely.geometry import LineString
+    from shapely.geometry.polygon import orient
+
+    if closed:
+        unused = [key for key in ("width_m", "heading_deg", "length_m")
+                  if getattr(spec, key) is not None]
+        if unused:
+            raise SystemExit(
+                f"landmark {spec.id!r}: {spec.osm} is a closed way; "
+                f"{', '.join(unused)} only apply to nodes or linear ways")
+        polygon = _projected_polygon(points, theatre)
+        if polygon is None:
+            raise SystemExit(f"landmark {spec.id!r}: {spec.osm} has no usable "
+                             "polygon ring")
+        linear = False
+    else:
+        if spec.width_m is None:
+            raise SystemExit(
+                f"landmark {spec.id!r}: {spec.osm} is a linear way; "
+                "'width_m' is required (the ring is the way buffered by "
+                "width_m / 2)")
+        xs, ys = _project(theatre, [point[0] for point in points],
+                          [point[1] for point in points])
+        line = LineString([(float(x), float(y)) for x, y in zip(xs, ys)])
+        if line.length < 1.0:
+            raise SystemExit(f"landmark {spec.id!r}: {spec.osm} is shorter "
+                             "than 1 m")
+        polygon = line.buffer(spec.width_m / 2.0, cap_style="flat",
+                              join_style="mitre")
+        if not polygon.is_valid:
+            from shapely.validation import make_valid
+            polygon = make_valid(polygon)
+        if polygon.geom_type != "Polygon":
+            raise SystemExit(f"landmark {spec.id!r}: {spec.osm} buffer is not "
+                             "a single polygon")
+        linear = True
+    polygon = orient(polygon, 1.0)
+    centre = (float(polygon.centroid.x), float(polygon.centroid.y))
+    return _ccw_ring(polygon), centre, linear
+
+
 def resolve_landmarks(theatre: Theatre, specs: list[LandmarkSpec],
                       pbfs) -> list[Landmark]:
-    """Resolve every spec's footprint; fail loudly when an OSM area is absent."""
-    wanted = {osm_area_id(spec.osm) for spec in specs if spec.source == "osm"}
-    areas = read_landmark_areas(pbfs, wanted) if wanted else {}
+    """Resolve every spec's footprint; fail loudly when an OSM object is absent."""
+    node_ids: set[int] = set()
+    way_ids: set[int] = set()
+    relation_ids: set[int] = set()
+    for spec in specs:
+        if spec.source != "osm":
+            continue
+        ref_kind, ref_id = osm_object_ref(spec.osm)
+        if ref_kind == "node":
+            node_ids.add(ref_id)
+        elif ref_kind == "way":
+            way_ids.add(ref_id)
+        else:
+            relation_ids.add(osm_area_id(spec.osm))
+    nodes, ways, relations = read_landmark_shapes(
+        pbfs, node_ids, way_ids, relation_ids)
+
     resolved = []
     for spec in specs:
+        osm_kind = osm_id = None
+        linear = False
         if spec.source == "manual":
             ring, centre = manual_ring(theatre, spec.lat, spec.lon,
                                        spec.heading_deg, spec.length_m, spec.width_m)
         else:
-            area_id = osm_area_id(spec.osm)
-            rings = areas.get(area_id)
-            if not rings:
-                raise SystemExit(
-                    f"landmark {spec.id!r}: {spec.osm} (area {area_id}) not found in "
-                    f"{[str(path) for path in pbf_paths(pbfs)]} — verify the id in the "
-                    "pinned PBF; never guess")
-            polygon = _polygon(rings, theatre)
-            if polygon is None:
-                raise SystemExit(f"landmark {spec.id!r}: {spec.osm} has no usable "
-                                 "polygon ring")
-            ring = _ccw_ring(polygon)
-            centroid = polygon.centroid
-            centre = (float(centroid.x), float(centroid.y))
+            osm_kind, osm_id = osm_object_ref(spec.osm)
+            if osm_kind == "node":
+                location = nodes.get(osm_id)
+                if location is None:
+                    raise SystemExit(
+                        f"landmark {spec.id!r}: {spec.osm} not found in "
+                        f"{[str(path) for path in pbf_paths(pbfs)]} — verify the "
+                        "id in the pinned PBF; never guess")
+                ring, centre = manual_ring(
+                    theatre, location[1], location[0], spec.heading_deg,
+                    spec.length_m, spec.width_m)
+            elif osm_kind == "way":
+                points = ways.get(osm_id)
+                if not points:
+                    raise SystemExit(
+                        f"landmark {spec.id!r}: {spec.osm} not found in "
+                        f"{[str(path) for path in pbf_paths(pbfs)]} — verify the "
+                        "id in the pinned PBF; never guess")
+                closed = len(points) >= 4 and points[0] == points[-1]
+                ring, centre, linear = shape_ring(theatre, spec, points,
+                                                  closed=closed)
+            else:
+                area_id = osm_area_id(spec.osm)
+                rings = relations.get(area_id)
+                if not rings:
+                    raise SystemExit(
+                        f"landmark {spec.id!r}: {spec.osm} (area {area_id}) not "
+                        f"found in {[str(path) for path in pbf_paths(pbfs)]} — "
+                        "verify the id in the pinned PBF; never guess")
+                polygon = _polygon(rings, theatre)
+                if polygon is None:
+                    raise SystemExit(f"landmark {spec.id!r}: {spec.osm} has no "
+                                     "usable polygon ring")
+                ring = _ccw_ring(polygon)
+                centroid = polygon.centroid
+                centre = (float(centroid.x), float(centroid.y))
         if len(ring) < 3:
             raise SystemExit(f"landmark {spec.id!r}: footprint has only "
                              f"{len(ring)} point(s)")
-        resolved.append(Landmark(spec, ring, centre))
+        resolved.append(Landmark(spec, ring, centre, osm_kind, osm_id, linear))
     return resolved
+
+
+def landmark_bridge_ways(landmarks: list[Landmark]) -> list[int]:
+    """OSM way ids of linear bascule landmarks (their bridge line is suppressed)."""
+    return sorted({landmark.osm_id for landmark in landmarks
+                   if landmark.spec.kind == "bridge_bascule"
+                   and landmark.linear and landmark.osm_kind == "way"
+                   and landmark.osm_id is not None})
 
 
 def landmark_entry(region_id: str, landmark: Landmark, cell: tuple[int, int]) -> dict:

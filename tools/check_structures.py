@@ -136,6 +136,32 @@ def landmark_issues(manifest_path: Path, size: float,
     return issues
 
 
+def network_issues(manifest: dict) -> list[str]:
+    """Validate the network stats, including landmark-suppressed bridge ways."""
+    issues: list[str] = []
+    network = manifest.get("counts", {}).get("network")
+    if network is None:
+        return issues
+    if not isinstance(network, dict):
+        return ["network: counts.network is not an object"]
+    bridges = network.get("landmark_bridges")
+    if bridges is None:
+        return issues
+    if not isinstance(bridges, list):
+        return ["network: landmark_bridges is not a list"]
+    seen: set[int] = set()
+    for way_id in bridges:
+        if isinstance(way_id, bool) or not isinstance(way_id, int) or way_id <= 0:
+            issues.append(f"network: landmark_bridges has invalid way id {way_id!r}")
+        elif way_id in seen:
+            issues.append(f"network: landmark_bridges repeats way {way_id}")
+        else:
+            seen.add(way_id)
+    if bridges != sorted(bridges):
+        issues.append("network: landmark_bridges is not sorted")
+    return issues
+
+
 def check(manifest_path: Path, max_issues: int = 50) -> list[str]:
     issues: list[str] = []
 
@@ -241,7 +267,8 @@ def check(manifest_path: Path, max_issues: int = 50) -> list[str]:
     if counts.get("records") != records_total or counts.get("meshes") != meshes_total:
         issue(f"manifest: totals {counts.get('records')}/{counts.get('meshes')} "
               f"!= cells {records_total}/{meshes_total}")
-    issues.extend(landmark_issues(manifest_path, size,
+    issues.extend(network_issues(manifest))
+    issues.extend(landmark_issues(manifest_path, float(manifest["cellSizeMeters"]),
                                   max(0, max_issues - len(issues))))
     return issues
 
@@ -285,7 +312,8 @@ def main(argv: list[str]) -> int:
     counts = manifest.get("counts", {})
     print(f"{args.manifest}: {len(manifest.get('cells', []))} cells, "
           f"{counts.get('records')} records, {counts.get('meshes')} meshes, "
-          f"{counts.get('bytes', 0) / 1_048_576:.1f} MiB")
+          f"{counts.get('bytes', 0) / 1_048_576:.1f} MiB, "
+          f"{counts.get('landmarks', 0)} landmarks")
     for text in issues:
         print(f"  ISSUE {text}")
     print(f"{len(issues)} issue(s)")

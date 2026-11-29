@@ -240,6 +240,46 @@ class NetworkTests(unittest.TestCase):
     def kind(self, tags):
         return net.classify_way(tags, ERA)[0]
 
+    def theatre(self):
+        return sc.Theatre(
+            id="fixture", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+            origin_n=sc.ORIGIN_NORTHING,
+            bounds_m=(-8000.0, -8000.0, 8000.0, 8000.0), tier="A",
+            config={}, lock_path=Path("structures.lock.json"))
+
+    def test_landmark_bridge_way_is_suppressed(self):
+        # Pegasus Bridge: a primary-way bascule whose deck the landmark draws.
+        tags = {"highway": "primary", "bridge": "movable",
+                "bridge:movable": "bascule"}
+        way = net.Way(30319467, tags, [(-60.0, 0.0), (0.0, 0.0)])
+        result = net.process_way(self.theatre(), ERA, way, lambda e, n: 0.0,
+                                 {30319467})
+        self.assertEqual(result.kind, "primary")
+        self.assertFalse(result.kept)
+        self.assertEqual(result.landmark_bridge, 30319467)
+        self.assertEqual(result.chunks, [])
+
+        # The same way without the landmark becomes an ordinary bridge line.
+        result = net.process_way(self.theatre(), ERA, way, lambda e, n: 0.0)
+        self.assertTrue(result.kept)
+        self.assertEqual(result.bridge, "bascule")
+        self.assertTrue(result.chunks)
+
+    def test_build_network_records_landmark_bridges(self):
+        ways = [net.Way(30319467,
+                        {"highway": "primary", "bridge": "movable",
+                         "bridge:movable": "bascule"},
+                        [(-60.0, 0.0), (0.0, 0.0)]),
+                net.Way(1, {"highway": "primary"}, [(-60.0, 20.0), (0.0, 20.0)])]
+        network, stats = net.build_network(self.theatre(), ERA, ways,
+                                           lambda e, n: 0.0, {30319467})
+        self.assertEqual(stats["landmark_bridges"], [30319467])
+        self.assertEqual(stats["bridges"], {})
+        self.assertEqual(stats["kinds"], {"primary": 1})
+        lines = [line for chunks in network.values() for line in chunks]
+        self.assertEqual(len(lines), 1)
+        self.assertFalse(lines[0].flags & sc.LINE_BRIDGE)
+
     def test_era_road_rules(self):
         self.assertIsNone(self.kind({"highway": "motorway"}))
         self.assertIsNone(self.kind({"highway": "trunk", "oneway": "yes"}))
@@ -412,6 +452,28 @@ class LandmarkSchemaTests(unittest.TestCase):
         'width_m = 12.0\n'
         'height_m = 9.0\n')
 
+    NODE_ENTRY = (
+        '[[landmark]]\n'
+        'id = "a-light"\n'
+        'name = "A Light"\n'
+        'kind = "lighthouse"\n'
+        'source = "osm"\n'
+        'osm = "node/42"\n'
+        'heading_deg = 0.0\n'
+        'length_m = 8.0\n'
+        'width_m = 8.0\n'
+        'height_m = 38.0\n')
+
+    LINEAR_ENTRY = (
+        '[[landmark]]\n'
+        'id = "a-bridge"\n'
+        'name = "A Bridge"\n'
+        'kind = "bridge_bascule"\n'
+        'source = "osm"\n'
+        'osm = "way/42"\n'
+        'width_m = 9.0\n'
+        'height_m = 3.0\n')
+
     def test_missing_file_means_no_landmarks(self):
         self.assertEqual(lm.load_landmarks(Path("/nonexistent/landmarks.toml")), [])
 
@@ -422,6 +484,49 @@ class LandmarkSchemaTests(unittest.TestCase):
         self.assertIsNone(spec.chimneys)
         self.assertEqual(lm.osm_area_id(spec.osm), 84)          # way 42 → 2×42
         self.assertEqual(lm.osm_area_id("relation/42"), 85)     # relation → 2n+1
+
+    def test_node_entry_supplies_rectangle(self):
+        spec = lm.load_landmarks(self.write_toml(self.NODE_ENTRY))[0]
+        self.assertEqual(lm.osm_object_ref(spec.osm), ("node", 42))
+        self.assertEqual((spec.heading_deg, spec.length_m, spec.width_m),
+                         (0.0, 8.0, 8.0))
+        with self.assertRaises(SystemExit):
+            lm.osm_area_id(spec.osm)
+
+    def test_linear_way_is_buffered_to_the_ring(self):
+        spec = lm.load_landmarks(self.write_toml(self.LINEAR_ENTRY))[0]
+        theatre = self.theatre()
+        # ~110 m of easting at this latitude; 9 m wide, flat caps.
+        points = [(-0.36, 49.22), (-0.3585, 49.22)]
+        ring, centre, linear = lm.shape_ring(theatre, spec, points, closed=False)
+        self.assertTrue(linear)
+        polygon = Polygon(ring)
+        self.assertTrue(polygon.is_valid)
+        corners = list(polygon.minimum_rotated_rectangle.exterior.coords)
+        edges = [math.dist(corners[i], corners[i + 1]) for i in range(4)]
+        self.assertAlmostEqual(min(edges), 9.0, delta=0.1)
+        xs, ys = lm._project(theatre, [p[0] for p in points],
+                             [p[1] for p in points])
+        self.assertAlmostEqual(max(edges), math.dist((xs[0], ys[0]),
+                                                     (xs[1], ys[1])), delta=1.0)
+        from shapely.geometry import Point
+        self.assertTrue(polygon.contains(Point(centre)))
+
+    def test_linear_way_without_width_fails(self):
+        spec = lm.load_landmarks(
+            self.write_toml(self.LINEAR_ENTRY.replace('width_m = 9.0\n', '')))[0]
+        with self.assertRaises(SystemExit) as raised:
+            lm.shape_ring(self.theatre(), spec,
+                          [(-0.36, 49.22), (-0.3585, 49.22)], closed=False)
+        self.assertIn("width_m", str(raised.exception))
+
+    def test_closed_way_rejects_linear_fields(self):
+        spec = lm.load_landmarks(self.write_toml(self.LINEAR_ENTRY))[0]
+        with self.assertRaises(SystemExit) as raised:
+            lm.shape_ring(self.theatre(), spec,
+                          [(-0.36, 49.22), (-0.35, 49.22), (-0.35, 49.21),
+                           (-0.36, 49.22)], closed=True)
+        self.assertIn("closed way", str(raised.exception))
 
     def test_key_high_nibble_and_slug_crc(self):
         import zlib
@@ -457,6 +562,10 @@ class LandmarkSchemaTests(unittest.TestCase):
             "bad source": self.OSM_ENTRY.replace('source = "osm"', 'source = "web"'),
             "osm source without osm": self.OSM_ENTRY.replace('osm = "way/42"\n', ""),
             "osm source with manual fields": self.OSM_ENTRY + 'lat = 49.2\n',
+            "node missing size": self.NODE_ENTRY.replace('width_m = 8.0\n', ""),
+            "node with lat": self.NODE_ENTRY + 'lat = 49.2\n',
+            "way with heading": self.LINEAR_ENTRY + 'heading_deg = 12.0\n',
+            "bad osm reference": self.OSM_ENTRY.replace('way/42', 'area/42'),
             "manual source without size": self.MANUAL_ENTRY.replace(
                 'width_m = 12.0\n', ""),
             "manual source with osm": self.MANUAL_ENTRY + 'osm = "way/42"\n',
@@ -471,8 +580,11 @@ class LandmarkSchemaTests(unittest.TestCase):
                 with self.assertRaises(SystemExit) as raised:
                     lm.load_landmarks(path)
                 self.assertIn("[[landmark]]", str(raised.exception))
-                slug = "A Castle" if label == "bad slug" else (
-                    "a-church" if label.startswith("manual") else "a-castle")
+                slug = ("A Castle" if label == "bad slug"
+                        else "a-light" if label.startswith("node")
+                        else "a-bridge" if label.startswith("way")
+                        else "a-church" if label.startswith("manual")
+                        else "a-castle")
                 self.assertIn(slug, str(raised.exception))
 
 
@@ -540,6 +652,24 @@ class LandmarkCheckerTests(unittest.TestCase):
         self.assertEqual(self.issues([self.entry(
             ring=[[2000.0, 0.0], [2010.0, 0.0], [2010.0, 10.0], [2000.0, 10.0]],
             centre=[2005.0, 5.0], cell=[1, 0])]), [])
+
+
+class NetworkStatsCheckerTests(unittest.TestCase):
+    """check_structures.network_issues validates landmark-suppressed bridges."""
+
+    def manifest(self, bridges):
+        return {"counts": {"network": {"landmark_bridges": bridges}}}
+
+    def test_valid_and_missing(self):
+        self.assertEqual(cs.network_issues(self.manifest([30319467])), [])
+        self.assertEqual(cs.network_issues(self.manifest([])), [])
+        self.assertEqual(cs.network_issues({"counts": {}}), [])
+
+    def test_invalid_ids(self):
+        for bridges in ([0], ["30319467"], [True], [30319467, 30319467],
+                        [5, 1]):
+            with self.subTest(bridges=bridges):
+                self.assertTrue(cs.network_issues(self.manifest(bridges)))
 
 
 class TileTests(unittest.TestCase):

@@ -167,6 +167,28 @@ class TelemetryBudgetTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("Telemetry budgets: PASS", output)
 
+    def test_structures_agl_check_is_skipped_without_the_target(self) -> None:
+        self.write([structures_sample(i) for i in range(6)])
+        code, output = self.run_checker("--budget", "structures")
+        self.assertEqual(code, 0)
+        self.assertNotIn("aglWithin", output)
+
+    def test_structures_agl_check_passes_at_the_requested_height(self) -> None:
+        self.write([structures_sample(i) for i in range(6)])
+        code, output = self.run_checker("--budget", "structures", "--agl", "150")
+        self.assertEqual(code, 0)
+        self.assertIn("aglWithin%", output)
+        self.assertIn("100.0 /", output)
+
+    def test_structures_agl_check_fails_when_the_flight_climbs(self) -> None:
+        samples = [structures_sample(i) for i in range(10)]
+        for sample in samples[:3]:
+            sample["agl"] = 800.0
+        self.write(samples)
+        code, output = self.run_checker("--budget", "structures", "--agl", "150")
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL aglWithin%", output)
+
 
 if __name__ == "__main__":
     unittest.main()

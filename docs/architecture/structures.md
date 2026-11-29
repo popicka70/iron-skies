@@ -172,30 +172,37 @@ no hand-modelled GLBs, so a smaller model can add one by writing a TOML entry.
 id = "caen-castle"                 # stable slug, unique per region; becomes the ID key
 name = "Château de Caen"
 kind = "castle"                    # assembly recipe, see table below
-source = "osm"                     # "osm": footprint from an OSM way/relation
+source = "osm"                     # "osm": footprint from an OSM node/way/relation
 osm = "way/24019543"               #   (verify the id in the PBF; never guess)
+# osm = "node/123456789"           # a point: heading_deg/length_m/width_m required
+# osm = "way/123456789"            # a linear way: width_m required, ring = buffer
 # source = "manual"                # for structures absent from modern OSM:
 # lat = 50.5794
 # lon = 7.2444
 # heading_deg = 112.0              # long axis, clockwise from north
 # length_m = 325.0
 # width_m = 9.0
-height_m = 18.0                    # main eave/wall height; towers derive from it
+height_m = 18.0                    # wall height; the nave ridge for abbey/church
 style = "medieval"                 # kit style variant for the kind
 replace_generic = true             # suppress generic records inside the footprint
 ```
+
+**Footprints** — a closed way/relation is the polygon; a node is an explicit
+`heading_deg`/`length_m`/`width_m` rectangle centred on the node; a linear way (a bridge
+deck, a dam crest) is buffered by `width_m / 2` with flat caps. Resolution fails loudly
+when an object is not found in the pinned PBF.
 
 **Kinds and recipes** (each a function in a C# `LandmarkKit`, mirroring `StructureKit`):
 
 | kind | Assembly from footprint + params |
 | --- | --- |
-| `castle` | curtain wall along the outline (thickness 2.5 m, crenellated top band), round towers at outline vertices with turn > 35°, a square keep at the footprint's largest inscribed rectangle |
+| `castle` | curtain wall along the outline (thickness 2.5 m, crenellated top band), round towers at outline vertices with turn > 35°, a square keep at the footprint centroid (1.8 × wall height, ≈18 % of the shorter OBB side) |
 | `chateau` | corps de logis on the main OBB (mansard or steep hip), corner pavilions with pyramid roofs, optional wings from the OBB decomposition |
-| `abbey`, `cathedral` | nave on the long axis, transept at 2/3 length if width allows, west-front twin towers (spires for `gothic`, pyramids for `romanesque`), apse half-octagon at the east end |
+| `abbey`, `cathedral` | nave on the long axis with its ridge at `height_m`, buttresses every 6.5 m, transept at 2/3 length if the OBB width allows, west-front twin towers on the façade corners (square shaft to 2.1 × `height_m`, octagonal spire to 3.3 ×; 2.6/3.9 for `gothic`), half-octagon apse at the east end |
 | `church` | nave + single west tower with spire (better than the generic record for named churches) |
-| `lighthouse` | tapered round tower, gallery ring, lantern; `height_m` is the focal height |
-| `works` | sheds from the OBB decomposition with sawtooth roofs + N chimneys (`chimneys = 3`) |
-| `bridge_bascule` | replaces the generic bascule frame: leaf girders, counterweight, operator cabin (Pegasus Bridge) |
+| `lighthouse` | tapered round tower (16 sides near, 8 coarse), white with one dark band, gallery ring at 90 % of the focal height and a dark lantern with a dome cap; `height_m` is the focal height |
+| `works` | seeded grid of separate plots on the OBB (≤220 × 60 m, 25–40 m yards, 35–50 % building coverage): 14–20 m rolling-mill sheds (sawtooth/pitched), 8–10 m pitched stores, a 20 m flat-roof brick power house and a 120 × 15 m coke battery with a row of short stacks. `style = "steelworks"` keeps a two-by-two empty yard with 2–3 35–40 m blast furnaces (top platform and slanted charging bridge), 1–2 30 m gas holders and exactly two 50–60 m brick chimneys. Walls 120 m or longer use pilaster bands instead of a window grid; the coarse LOD is the same layout with plain boxes and 8-sided vertical elements |
+| `bridge_bascule` | deck at the abutment heights (road surface drawn with the network shader), parapet railings, lowered leaf girders, a raised 6–8 m counterweight frame at the west bank with an operator cabin, and masonry piers; suppresses the generic bridge line of the referenced linear way |
 | `dam` | gravity wall across the valley along the footprint/way, crest road, spillway notch (spec 0009 step 14) |
 
 **Pipeline** — the builder resolves each landmark's footprint (or manual box), writes
@@ -203,13 +210,28 @@ replace_generic = true             # suppress generic records inside the footpri
 owner cell), sets `FLAG_LANDMARK` and drops generic records whose centroid falls inside
 a `replace_generic` footprint. IDs: `0xF000_0000_0000_0000 | crc32(region id + slug)`,
 so landmark IDs never collide with OSM-derived IDs and stay stable when OSM changes.
+A linear way referenced by a `bridge_bascule` landmark is also removed from the network
+product (no generic deck or frame) and its OSM way id is recorded in the manifest as
+`counts.network.landmark_bridges`.
 
 **Runtime** — `StructureStreamer` loads `landmarks.json` for the whole region at start
 (tens of entries), builds each landmark mesh once on first approach (budgeted like a
 cell job) and keeps it resident; landmark meshes use `structure.gdshader` (baked mode)
 and draw to 40 km with a reduced far LOD (the same recipe at coarse settings: no
-crenellation, 8-sided towers) instead of octahedral impostors. Impostors stay a later
-optimisation if the far LOD costs more than 50 draws.
+crenellation, no buttresses, 8-sided towers) instead of octahedral impostors. Impostors
+stay a later optimisation if the far LOD costs more than 50 draws.
+
+**Grounding** — landmarks are built against the composited terrain, not on one base:
+the node origin is the lowest footprint point minus 1.5 m, and `LandmarkKit` receives a
+`GroundHeight` sampler in that local frame. Curtain walls are emitted in ≤10 m pieces
+whose base sits 1.5 m under the local ground and whose walkway is `height_m` above it,
+with the crenellation on the local top and a riser quad closing each step — so the
+Caen castle's wall follows the promontory instead of one wall standing in the air and
+the next under the grass. Towers and keeps take the ground range under their own
+footprint (base 1 m under its lowest point, top above its highest); churches, abbeys and
+châteaux base on the lowest footprint point and measure `height_m` from the highest.
+The build log prints per-part triangle counts and the mesh height range so a recipe
+that silently loses a part is visible in the console.
 
 ## Gameplay hooks
 

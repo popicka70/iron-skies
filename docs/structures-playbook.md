@@ -232,12 +232,27 @@ from sky ambient — judge colours on the sun side.
 
 ### 4.7 Performance review
 
-Run 60–75 s with `--telemetry` across the densest city, then check the structure
-budgets:
+Fly the densest parts of the region at a fixed height above ground, not "somewhere
+near 150 m": `--air-start` lets the autopilot climb (~800 m), so the run never sees
+the intended street-level load. Generate deterministic paths from the built bundle,
+fly them kinematically, then check the structure budgets:
 
 ```bash
-python3 tools/check_telemetry.py run.log --budget structures
+python3 tools/structures_flight_paths.py --theatre <id> > paths.json
+timeout 600 godot --headless --path game scenes/Main.tscn \
+  -- --structures-test paths.json > structures.log 2>&1
+grep "structures-test" structures.log        # path … done, then complete
+python3 tools/check_telemetry.py structures.log --budget structures --agl 150
 ```
+
+The generator picks the three densest 2 km cells by manifest record count (at least
+6 km apart), emits a straight 16 km pass through each centre and one path chaining
+all centres, and records `agl_m`/`speed_ms` (defaults 150 m, 130 m/s; 120 m/s makes
+the default Normandy set 613 s, just over the gate's 600 s). `--count`, `--agl` and
+`--speed` override them. `--structures-test` flies each path in turn, level, heading
+along the path, engine running, with the normal chase camera and streaming focus;
+telemetry is forced on. It prints `[structures-test] path <name> done` per path and
+`[structures-test] complete`, then quits.
 
 It prints one `ok`/`FAIL` row per budget and `Telemetry budgets: PASS` (or the
 failing names). Fields: `structCells`, `structBlocks`, `structInstances`,
@@ -248,9 +263,12 @@ failing names). Fields: `structCells`, `structBlocks`, `structInstances`,
 work; `structWorkFrames` counts them), `drawCalls`, `primitives`, `hitches`,
 `fps`. Gates: hitches 0, `structCommitWorstMs` ≤ 4, `structCommitAvgMs` ≤ 1.8,
 pending drains to 0, `structGeoms` ≤ 900, `structTris` ≤ 6,000,000, and at least
-one sample with `structCells` > 0 (a missing bundle fails loudly). Both commit
-timings exclude runtime GC pause time: a global collection is not streamer work.
-Note the GPU used; budgets in `architecture/structures.md` are for a GTX 1060.
+one sample with `structCells` > 0 (a missing bundle fails loudly). With `--agl`
+the checker also requires ≥ 80 % of samples within ±25 m of that AGL, so a run
+that climbed away from the requested height fails instead of passing silently.
+Both commit timings exclude runtime GC pause time: a global collection is not
+streamer work. Note the GPU used; budgets in `architecture/structures.md` are for
+a GTX 1060.
 
 ### 4.8 Debugging "missing" geometry — do these in order
 
@@ -274,7 +292,12 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    reasoned estimate stated in a TOML comment.
 3. Structures gone since 1944 use `source = "manual"` with lat/lon, heading, size and a
    comment naming the historical source.
-4. Rebuild, run the checker, review at 300 m from two sides (§4.6).
+4. A point-only feature uses `osm = "node/<n>"` plus `heading_deg`/`length_m`/`width_m`;
+   a linear way (bridge, dam crest) uses `osm = "way/<n>"` plus `width_m` and its ring
+   is the way buffered by `width_m / 2` with flat caps. A `bridge_bascule` on a linear
+   way suppresses that way's generic bridge line; the way id appears in
+   `counts.network.landmark_bridges`.
+5. Rebuild, run the checker, review at 300 m from two sides (§4.6).
 
 ## 5. Era rules guide
 
