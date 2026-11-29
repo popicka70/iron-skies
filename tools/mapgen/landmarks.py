@@ -38,6 +38,7 @@ _OSM_REF = re.compile(r"(node|way|relation)/([0-9]+)\Z")
 _FIELDS = {"id", "name", "kind", "source", "osm", "lat", "lon", "heading_deg",
            "length_m", "width_m", "height_m", "west_towers_m", "crossing_m",
            "crossing_spire", "west_spire", "west_tower_side", "crossing_dome",
+           "keep_m", "chimney_m",
            "style", "replace_generic", "chimneys", "upstream_deg"}
 # Optional tower fields only describe the assembly recipes that have towers.
 _TOWER_KINDS = ("abbey", "cathedral", "church")
@@ -73,6 +74,8 @@ class LandmarkSpec:
     west_spire: bool | None = None
     west_tower_side: str | None = None
     crossing_dome: bool | None = None
+    keep_m: float | None = None
+    chimney_m: float | None = None
 
 
 @dataclass(frozen=True)
@@ -238,6 +241,28 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
         raise SystemExit(f"{where}: 'crossing_dome = true' needs a non-zero "
                          "'crossing_m' for the lantern apex")
 
+    # Castle keep and works chimney apices (spec 0010 R04). The castle recipe's
+    # derived keep is 1.8 × the curtain-wall height and the works recipe had no
+    # chimneys outside `steelworks`; London needs both heights independently.
+    keep = _number(entry, "keep_m", where, required=False)
+    chimney = _number(entry, "chimney_m", where, required=False)
+    if keep is not None:
+        if kind != "castle":
+            raise SystemExit(f"{where}: 'keep_m' only applies to kind 'castle' "
+                             f"(got {kind!r})")
+        if keep <= height:
+            raise SystemExit(f"{where}: 'keep_m' {keep:g} must exceed "
+                             f"'height_m' {height:g}")
+    if chimney is not None:
+        if kind != "works":
+            raise SystemExit(f"{where}: 'chimney_m' only applies to kind 'works' "
+                             f"(got {kind!r})")
+        if chimneys is None or chimneys <= 0:
+            raise SystemExit(f"{where}: 'chimney_m' needs 'chimneys' > 0")
+        if chimney <= height:
+            raise SystemExit(f"{where}: 'chimney_m' {chimney:g} must exceed "
+                             f"'height_m' {height:g}")
+
     # Reservoir bearing for the dam recipe (spec 0009 step 14). Only a dam has an
     # upstream side; 0–360 degrees, clockwise from north (360 = 0).
     upstream = _number(entry, "upstream_deg", where, required=False)
@@ -296,7 +321,7 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
         chimneys=chimneys, upstream_deg=upstream, west_towers_m=west_towers,
         crossing_m=crossing, crossing_spire=crossing_spire,
         west_spire=west_spire, west_tower_side=west_tower_side,
-        crossing_dome=crossing_dome)
+        crossing_dome=crossing_dome, keep_m=keep, chimney_m=chimney)
 
 
 def load_landmarks(path: Path) -> list[LandmarkSpec]:
@@ -640,6 +665,10 @@ def landmark_entry(region_id: str, landmark: Landmark, cell: tuple[int, int]) ->
         entry["west_tower_side"] = spec.west_tower_side
     if spec.crossing_dome is not None:
         entry["crossing_dome"] = spec.crossing_dome
+    if spec.keep_m is not None:
+        entry["keep_m"] = round(spec.keep_m, 3)
+    if spec.chimney_m is not None:
+        entry["chimney_m"] = round(spec.chimney_m, 3)
     params = {}
     if spec.chimneys is not None:
         params["chimneys"] = spec.chimneys

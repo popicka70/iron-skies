@@ -392,6 +392,32 @@ class EraSiteRuleTests(unittest.TestCase):
         bs.assign_settlements([fp], places, era, theatre)
         self.assertEqual(fp.settlement, "city")
 
+    def test_built_density_promotes_outer_london_and_leaves_rural(self):
+        era = copy.deepcopy(ERA)
+        era["ghsl"]["built_density"] = {"radius_m": 400, "step_m": 400,
+                                        "town_fraction": 0.30,
+                                        "city_fraction": 0.50}
+        rural_a = footprint(rect(0.0, 0.0, 10.0, 10.0))
+        rural_b = footprint(rect(100.0, 0.0, 10.0, 10.0))
+        urban = footprint(rect(200.0, 0.0, 10.0, 10.0))
+        city = footprint(rect(300.0, 0.0, 10.0, 10.0))
+        village = footprint(rect(400.0, 0.0, 10.0, 10.0), settlement="village")
+        bs.assign_built_density(
+            [rural_a, rural_b, urban, city, village], era,
+            [0.05, 0.29, 0.35, 0.60, 0.05])
+        self.assertEqual(rural_a.settlement, "rural")
+        self.assertEqual(rural_b.settlement, "rural")
+        self.assertEqual(urban.settlement, "town")
+        self.assertEqual(city.settlement, "city")
+        self.assertEqual(village.settlement, "village")
+
+    def test_built_density_absent_is_off(self):
+        fp = footprint(rect(0.0, 0.0, 10.0, 10.0))
+        era = copy.deepcopy(ERA)
+        era["ghsl"].pop("built_density", None)
+        bs.assign_built_density([fp], era, [0.99])
+        self.assertEqual(fp.settlement, "rural")
+
     def test_post_war_airport_drops_terminals_and_hangars(self):
         era = self.era_with(post_war_airports={
             "aeroway": ["terminal", "hangar"], "site": [self.site()]})
@@ -801,6 +827,82 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(out[0].points, [(1.5, 2.5), (80.0, 2.5)])
 
 
+class PostWarStreetTests(unittest.TestCase):
+    """Spec 0010 R04 follow-up: new-town/estate street grids are not 1944."""
+
+    def theatre(self):
+        return sc.Theatre(
+            id="fixture", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+            origin_n=sc.ORIGIN_NORTHING,
+            bounds_m=(-8000.0, -8000.0, 8000.0, 8000.0), tier="A",
+            config={}, lock_path=Path("structures.lock.json"))
+
+    def era(self, **tables):
+        era = copy.deepcopy(ERA)
+        for key in ("new_towns", "post_war_estates"):
+            era["drop"].pop(key, None)
+        era["drop"].update(tables)
+        return era
+
+    @staticmethod
+    def site(**kwargs):
+        entry = {"name": "Test", "east_m": 0.0, "north_m": 0.0, "radius_m": 2000.0,
+                 "keep_core_m": 300.0}
+        entry.update(kwargs)
+        return entry
+
+    @staticmethod
+    def street(tags=None, points=None):
+        return (points or [(-100.0, 500.0), (100.0, 500.0)],
+                tags or {"highway": "residential"})
+
+    def test_new_town_drops_the_residential_lane_grid(self):
+        era = self.era(new_towns={"site": [self.site()]})
+        points, tags = self.street()
+        self.assertEqual(net.post_war_street_reason(tags, points, era),
+                         ("new_town_street", "Test"))
+
+    def test_midpoint_outside_the_site_or_inside_the_core_is_kept(self):
+        era = self.era(new_towns={"site": [self.site()]})
+        outside = [(-3000.0, 0.0), (-2500.0, 0.0)]
+        self.assertIsNone(net.post_war_street_reason(
+            {"highway": "residential"}, outside, era))
+        core = [(-100.0, 0.0), (100.0, 0.0)]
+        self.assertIsNone(net.post_war_street_reason(
+            {"highway": "residential"}, core, era))
+
+    def test_major_roads_and_dated_pre_war_streets_survive(self):
+        era = self.era(new_towns={"site": [self.site()]})
+        points, _ = self.street()
+        for highway in ("primary", "secondary", "tertiary", "trunk"):
+            self.assertIsNone(net.post_war_street_reason(
+                {"highway": highway}, points, era))
+        self.assertIsNone(net.post_war_street_reason(
+            {"highway": "residential", "start_date": "1935"}, points, era))
+
+    def test_absent_tables_are_off(self):
+        points, tags = self.street()
+        self.assertIsNone(net.post_war_street_reason(tags, points, ERA))
+        way = net.Way(1, tags, points)
+        result = net.process_way(self.theatre(), ERA, way, lambda e, n: 0.0)
+        self.assertEqual(result.kind, "minor")
+        self.assertTrue(result.kept)
+        self.assertIsNone(result.street_site)
+
+    def test_build_network_reports_drops_per_zone(self):
+        era = self.era(new_towns={"site": [self.site()]})
+        ways = [net.Way(1, {"highway": "residential"},
+                        [(-100.0, 1000.0), (100.0, 1000.0)]),
+                net.Way(2, {"highway": "primary"},
+                        [(-100.0, 100.0), (100.0, 100.0)])]
+        network, stats = net.build_network(self.theatre(), era, ways,
+                                           lambda e, n: 0.0)
+        self.assertEqual(stats["street_drops"], {"Test": 1})
+        self.assertEqual(stats["kinds"], {"primary": 1})
+        lines = [line for chunks in network.values() for line in chunks]
+        self.assertEqual(len(lines), 1)
+
+
 class RegionConfigTests(unittest.TestCase):
     """Region configs are structures.toml only; terrain meta.json is optional."""
 
@@ -967,6 +1069,15 @@ class LandmarkSchemaTests(unittest.TestCase):
         'width_m = 9.0\n'
         'height_m = 30.0\n')
 
+    WORKS_ENTRY = (
+        '[[landmark]]\n'
+        'id = "a-works"\n'
+        'name = "A Works"\n'
+        'kind = "works"\n'
+        'source = "osm"\n'
+        'osm = "way/42"\n'
+        'height_m = 30.0\n')
+
     def test_missing_file_means_no_landmarks(self):
         self.assertEqual(lm.load_landmarks(Path("/nonexistent/landmarks.toml")), [])
 
@@ -1037,6 +1148,36 @@ class LandmarkSchemaTests(unittest.TestCase):
         self.assertEqual(entry["west_towers_m"], 46.0)
         self.assertEqual(entry["crossing_m"], 70.0)
         self.assertIs(entry["crossing_spire"], False)
+
+    def test_keep_and_chimney_overrides_parsed_and_emitted(self):
+        ring = ((0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0))
+        castle = lm.load_landmarks(self.write_toml(
+            self.OSM_ENTRY + 'keep_m = 27.0\n'))[0]
+        self.assertEqual(castle.keep_m, 27.0)
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(castle, ring, (5.0, 5.0)), (0, 0))
+        self.assertEqual(entry["keep_m"], 27.0)
+        works = lm.load_landmarks(self.write_toml(
+            self.WORKS_ENTRY + 'chimneys = 2\nchimney_m = 103.0\n'))[0]
+        self.assertEqual(works.chimney_m, 103.0)
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(works, ring, (5.0, 5.0)), (0, 0))
+        self.assertEqual(entry["chimney_m"], 103.0)
+        self.assertEqual(entry["params"], {"chimneys": 2})
+
+    def test_keep_and_chimney_overrides_validation(self):
+        cases = {
+            "keep on church": self.MANUAL_ENTRY + 'keep_m = 40.0\n',
+            "keep below walls": self.OSM_ENTRY + 'keep_m = 9.0\n',
+            "chimney on castle": self.OSM_ENTRY + 'chimney_m = 100.0\n',
+            "chimney without count": self.WORKS_ENTRY + 'chimney_m = 100.0\n',
+            "chimney below works": self.WORKS_ENTRY
+            + 'chimneys = 2\nchimney_m = 20.0\n',
+        }
+        for label, text in cases.items():
+            with self.subTest(case=label):
+                with self.assertRaises(SystemExit):
+                    lm.load_landmarks(self.write_toml(text))
 
     def test_west_tower_silhouette_and_dome_parsed(self):
         text = (self.CATHEDRAL_ENTRY + 'west_towers_m = 58.0\n'

@@ -1119,14 +1119,15 @@ GHSL_CRS = "ESRI:54009"          # GHSL Mollweide, 100 m tiles
 GHSL_NODATA = 65535
 
 
-def ghsl_fraction(theatre: Theatre, paths: list[Path], xs, ys) -> np.ndarray:
-    """Built-up fraction (0..1) at local points, sampled in the source raster.
+def _ghsl_samples(theatre: Theatre, paths: list[Path], xs, ys,
+                  offsets=((0.0, 0.0),)) -> np.ndarray:
+    """Built-up fractions sampled at ``xs, ys`` plus every metre offset.
 
-    A warp's approximation depends on the destination window, so warping the
-    mask made it change with the region's extent (and differed between
-    neighbouring regions). Sampling each footprint centroid in the ESRI:54009
-    source instead keeps the value for a building identical whichever region
-    builds it.
+    Returns an array shaped ``(len(offsets), len(xs))``. A warp's approximation
+    depends on the destination window, so warping the mask made it change with
+    the region's extent (and differed between neighbouring regions). Sampling
+    each point in the ESRI:54009 source instead keeps the value for a building
+    identical whichever region builds it.
 
     Each tile is read once, windowed to the read bounds transformed to
     ESRI:54009 (+2 pixels). A point's value is the max over the 3×3 source
@@ -1135,21 +1136,15 @@ def ghsl_fraction(theatre: Theatre, paths: list[Path], xs, ys) -> np.ndarray:
     """
     xs = np.asarray(xs, dtype=np.float64)
     ys = np.asarray(ys, dtype=np.float64)
-    fractions = np.zeros(xs.shape, dtype=np.float64)
+    result = np.zeros((len(offsets), xs.size), dtype=np.float64)
     if not paths or xs.size == 0:
-        return fractions
+        return result
 
     import zipfile
 
     import rasterio
     from rasterio.warp import transform, transform_bounds
     from rasterio.windows import Window, from_bounds
-
-    mx, my = transform(theatre.crs, GHSL_CRS,
-                       (xs + theatre.origin_e).tolist(),
-                       (ys + theatre.origin_n).tolist())
-    mx = np.asarray(mx, dtype=np.float64)
-    my = np.asarray(my, dtype=np.float64)
 
     w, s, e, n = theatre.read_bounds()
     left, bottom, right, top = transform_bounds(
@@ -1177,24 +1172,55 @@ def ghsl_fraction(theatre: Theatre, paths: list[Path], xs, ys) -> np.ndarray:
             nodata = src.nodata if src.nodata is not None else GHSL_NODATA
             data = np.where(data == nodata, 0, data)
 
-            rows, cols = rasterio.transform.rowcol(src.transform, mx, my)
-            rows = np.asarray(rows, dtype=np.int64)
-            cols = np.asarray(cols, dtype=np.int64)
-            tile = np.zeros(xs.shape, dtype=np.int64)
-            for dr in (-1, 0, 1):
-                rr = rows + dr
-                row_ok = (rr >= row0) & (rr < row0 + data.shape[0])
-                for dc in (-1, 0, 1):
-                    cc = cols + dc
-                    valid = row_ok & (cc >= col0) & (cc < col0 + data.shape[1])
-                    if not valid.any():
-                        continue
-                    value = data[np.clip(rr - row0, 0, data.shape[0] - 1),
-                                 np.clip(cc - col0, 0, data.shape[1] - 1)]
-                    np.maximum(tile, np.where(valid, value, 0), out=tile)
-            fractions = np.maximum(fractions, tile / 10_000.0)
+            for index, (dx, dy) in enumerate(offsets):
+                mx, my = transform(theatre.crs, GHSL_CRS,
+                                   (xs + dx + theatre.origin_e).tolist(),
+                                   (ys + dy + theatre.origin_n).tolist())
+                rows, cols = rasterio.transform.rowcol(
+                    src.transform, np.asarray(mx, dtype=np.float64),
+                    np.asarray(my, dtype=np.float64))
+                rows = np.asarray(rows, dtype=np.int64)
+                cols = np.asarray(cols, dtype=np.int64)
+                tile = np.zeros(xs.shape, dtype=np.int64)
+                for dr in (-1, 0, 1):
+                    rr = rows + dr
+                    row_ok = (rr >= row0) & (rr < row0 + data.shape[0])
+                    for dc in (-1, 0, 1):
+                        cc = cols + dc
+                        valid = row_ok & (cc >= col0) & (cc < col0 + data.shape[1])
+                        if not valid.any():
+                            continue
+                        value = data[np.clip(rr - row0, 0, data.shape[0] - 1),
+                                     np.clip(cc - col0, 0, data.shape[1] - 1)]
+                        np.maximum(tile, np.where(valid, value, 0), out=tile)
+                result[index] = np.maximum(result[index], tile / 10_000.0)
     # GHS-BUILT-S stores built-up m² per 100 m cell (0..10,000).
-    return np.clip(fractions, 0.0, 1.0)
+    return np.clip(result, 0.0, 1.0)
+
+
+def ghsl_fraction(theatre: Theatre, paths: list[Path], xs, ys) -> np.ndarray:
+    """Built-up fraction (0..1) at local points, sampled in the source raster."""
+    return _ghsl_samples(theatre, paths, xs, ys)[0]
+
+
+def ghsl_neighbourhood_density(theatre: Theatre, paths: list[Path], xs, ys,
+                               radius_m: float, step_m: float) -> np.ndarray:
+    """Mean 1975 built-up fraction in a square neighbourhood around each point.
+
+    ``radius_m`` is the half-width and ``step_m`` the sample spacing, so a
+    400 m radius at a 400 m step is a 3×3 grid. The mean smooths the edges of
+    the 100 m GHS cells: a single dense cell in a village does not make the
+    village urban, while continuous outer-London fabric reads at 0.4–0.5. The
+    offsets are fixed and sample the source raster directly, so the value for a
+    footprint is identical in the single pass and a build tile.
+    """
+    radius = max(float(radius_m), 0.0)
+    step = max(float(step_m), 1.0)
+    count = int(round(radius / step))
+    offsets = tuple((i * step, j * step)
+                    for i in range(-count, count + 1)
+                    for j in range(-count, count + 1))
+    return _ghsl_samples(theatre, paths, xs, ys, offsets).mean(axis=0)
 
 
 def height_sampler(theatre: Theatre):
@@ -1426,6 +1452,30 @@ def assign_settlements(footprints: list[Footprint], places, era, theatre: Theatr
         assigned |= hit
 
 
+def assign_built_density(footprints: list[Footprint], era: dict, values) -> None:
+    """Promote footprints in continuous built-up fabric to a town/city class.
+
+    ``[ghsl.built_density]`` is opt-in (absent = off). The settlement radius is
+    keyed to a ``place`` node, so the 1944 London conurbation beyond the 8 km
+    override classified as rural even where the 1975 GHSL mask shows continuous
+    built-up fabric: Edgware, Kingston and Bromley rendered as farmhouses. The
+    mean built-up fraction in a neighbourhood (``ghsl_neighbourhood_density``)
+    separates that fabric (0.37–0.53 in the R04 diagnosis) from every rural
+    control (0.02–0.09), so a footprint at or above ``town_fraction`` becomes a
+    town and at or above ``city_fraction`` a city. The class is only raised,
+    never lowered, and the tables are absent in other regions.
+    """
+    table = era.get("ghsl", {}).get("built_density")
+    if not table or not footprints:
+        return
+    town = float(table.get("town_fraction", 0.30))
+    city = float(table.get("city_fraction", 0.50))
+    for fp, value in zip(footprints, values):
+        target = "city" if value >= city else "town" if value >= town else None
+        if target is not None and SETTLEMENT_RANK[target] > SETTLEMENT_RANK[fp.settlement]:
+            fp.settlement = target
+
+
 def assign_core_distance(footprints: list[Footprint], places, theatre: Theatre) -> None:
     """Metres to the nearest ``place=city|town`` node (spec 0009 era tuning).
 
@@ -1519,6 +1569,12 @@ def build_footprints(theatre: Theatre, building_items, landuse_items, places,
     for fp, fraction in zip(footprints, fractions):
         fp.ghsl = float(fraction)
     assign_settlements(footprints, places, era, theatre)
+    built = era.get("ghsl", {}).get("built_density")
+    if built and footprints:
+        density = ghsl_neighbourhood_density(
+            theatre, ghsl_files, [c.x for c in centroids], [c.y for c in centroids],
+            built.get("radius_m", 400.0), built.get("step_m", 400.0))
+        assign_built_density(footprints, era, density)
     assign_core_distance(footprints, places, theatre)
     landuse_polygons = polygons_from_rings(
         [[item[1], *item[2]] for item in landuse_items])
@@ -1904,6 +1960,40 @@ def _landmark_rings(landmarks) -> list:
             if landmark.spec.replace_generic]
 
 
+def _bascule_rings(landmarks) -> list:
+    """Footprints of bascule landmarks, whose generic deck lines are suppressed.
+
+    A linear bascule (Pegasus) is suppressed by way id; a closed bridge area
+    (Tower Bridge) contains its deck ways instead, so the network drops any
+    bridge way whose midpoint lies inside the landmark footprint.
+    """
+    from shapely.geometry import Polygon
+
+    return [Polygon(landmark.ring) for landmark in landmarks
+            if landmark.spec.kind == "bridge_bascule"]
+
+
+def landmark_ring_bridge_ways(ways, rings) -> set[int]:
+    """Way ids of bridge decks whose midpoint lies inside a bascule footprint."""
+    if not rings:
+        return set()
+    from shapely.geometry import Point
+
+    from network import MIN_BRIDGE_M, line_length, line_midpoint
+
+    found = set()
+    for way in ways:
+        if way.tags.get("bridge") in (None, "no"):
+            continue
+        if line_length(way.points) < MIN_BRIDGE_M:
+            continue
+        mx, my = line_midpoint(way.points)
+        point = Point(mx, my)
+        if any(ring.contains(point) for ring in rings):
+            found.add(way.id)
+    return found
+
+
 def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
                  out_dir: Path, registry: list[str], regions: list[RegionBounds],
                  landmark_specs, era: dict, defaults: dict, roof_tags: dict) -> dict:
@@ -1946,15 +2036,18 @@ def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
 
     t_net = time.time()
     landmark_bridges = set(landmark_bridge_ways(landmarks))
+    bascule_rings = _bascule_rings(landmarks)
     network, network_stats = build_network(
         theatre, era, read_ways(theatre, osm_file, era=era), sample_height,
-        landmark_bridges)
+        landmark_bridges, bascule_rings)
     cell_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "cell"}
     block_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "block"}
     print(f"Network: {network_stats['kept']} of {network_stats['ways']} ways; "
           f"kinds {network_stats['kinds']}; bridges {network_stats['bridges']}; "
           f"landmark bridges {network_stats['landmark_bridges']}; "
           f"dropped {network_stats['dropped']} ({time.time() - t_net:.0f} s)")
+    if network_stats.get("street_drops"):
+        print(f"Post-war streets: {network_stats['street_drops']}")
     for key in cell_lines:
         cells[key]   # defaultdict: cells with only roads still get a file
     entries, skipped_cells, total_bytes = write_cells(
@@ -2437,6 +2530,7 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
                roof_tags: dict, out: Path, regions: list[RegionBounds],
                landmark_rings, cache_dir: Path,
                landmark_bridge_ids: set[int] | frozenset[int] = frozenset(),
+               landmark_bascule_rings=(),
                bridge_areas=None, bridge_way_dates=None) -> dict:
     """Pass 2: build the cells, blocks and count aggregates owned by one tile."""
     from network import Way, inherit_bridge_dates, process_way
@@ -2497,6 +2591,7 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
     net_ways = 0
     net_kinds: Counter = Counter()
     net_bridges: Counter = Counter()
+    net_street: Counter = Counter()
     net_dropped: Counter = Counter()
     net_first: dict[str, int] = {}
     net_landmark_bridges: set[int] = set()
@@ -2508,16 +2603,19 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
     if inherited:
         print(f"Tile {tile[0]}_{tile[1]}: {inherited} deck way(s) inherited "
               "bridge date/structure", flush=True)
+    suppressed_bridges = set(landmark_bridge_ids) | landmark_ring_bridge_ways(
+        tile_ways, landmark_bascule_rings)
     for (index, stats_tile, way_id, tags, points), way in zip(payload["ways"],
                                                               tile_ways):
-        result = process_way(theatre, era, way, sample_height,
-                             landmark_bridge_ids)
+        result = process_way(theatre, era, way, sample_height, suppressed_bridges)
         for grid, x, y, line in result.chunks:
             if grid_tile(grid, x, y, theatre) == tile:
                 target = block_lines if grid == "block" else cell_lines
                 target[(x, y)].append(line)
         if tuple(stats_tile) == tile:
             net_ways += 1
+            if result.street_site is not None:
+                net_street[result.street_site] += 1
             if result.landmark_bridge is not None:
                 net_landmark_bridges.add(result.landmark_bridge)
             elif result.kind is None:
@@ -2559,6 +2657,8 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
             "landmarkBridges": sorted(net_landmark_bridges),
             "dropped": dict(net_dropped),
             "droppedFirst": net_first,
+            **({"streetDrops": dict(sorted(net_street.items()))}
+               if net_street else {}),
         },
     }
     with (cache_dir / f"{tile[0]}_{tile[1]}.json").open("w") as handle:
@@ -2601,6 +2701,7 @@ def _tile_task(task: dict) -> dict:
             landmark_rings=context["landmark_rings"],
             cache_dir=context["cache_dir"],
             landmark_bridge_ids=context.get("landmark_bridge_ids", frozenset()),
+            landmark_bascule_rings=context.get("landmark_bascule_rings", ()),
             bridge_areas=context.get("bridge_areas", []),
             bridge_way_dates=context.get("bridge_way_dates", {}))
         out = context["out"]
@@ -2677,6 +2778,7 @@ def merge_partials(theatre: Theatre, registry: list[str], era: dict,
     net_ways = 0
     net_kinds: Counter = Counter()
     net_bridges: Counter = Counter()
+    net_street: Counter = Counter()
     net_landmark_bridges: set[int] = set()
     net_dropped: Counter = Counter()
     net_first: dict[str, int] = {}
@@ -2685,6 +2787,7 @@ def merge_partials(theatre: Theatre, registry: list[str], era: dict,
         net_ways += network["ways"]
         net_kinds.update(network["kinds"])
         net_bridges.update(network["bridges"])
+        net_street.update(network.get("streetDrops", {}))
         net_landmark_bridges.update(network.get("landmarkBridges", []))
         net_dropped.update(network["dropped"])
         for key, value in network["droppedFirst"].items():
@@ -2700,6 +2803,8 @@ def merge_partials(theatre: Theatre, registry: list[str], era: dict,
         "landmark_bridges": sorted(net_landmark_bridges),
         "dropped": {key: int(net_dropped[key]) for key in network_order[:12]},
     }
+    if net_street:
+        network_stats["street_drops"] = dict(sorted(net_street.items()))
 
     entries = sorted((entry for part in partials for entry in part["cells"]),
                      key=lambda entry: (entry["x"], entry["y"]))
@@ -2881,6 +2986,7 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         "out": out,
         "regions": regions,
         "landmark_rings": landmark_rings,
+        "landmark_bascule_rings": _bascule_rings(landmarks),
         "landmark_bridge_ids": frozenset(landmark_bridge_ways(landmarks)),
         "bridge_areas": bridge_areas,
         "bridge_way_dates": bridge_way_dates,
