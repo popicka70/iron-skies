@@ -196,29 +196,7 @@ settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
 # move (they were already inside the 1975 mask); this fixes classification, not
 # the era filter. Only place=town|city nodes are listed: extending a village
 # node would still classify its houses as village houses.
-settlement_radius_names = {
-  Lille = 6000,
-  Roubaix = 4000,
-  Tourcoing = 4000,
-  Wattrelos = 3000,
-  Croix = 2500,
-  Mouvaux = 2500,
-  Wasquehal = 2500,
-  "Liévin" = 2500,
-  Avion = 2500,
-  Sallaumines = 2500,
-  "Méricourt" = 2500,
-  Harnes = 2500,
-  "Nœux-les-Mines" = 2500,
-  "Montigny-en-Gohelle" = 2500,
-  "Hénin-Beaumont" = 2500,
-  "Courrières" = 2500,
-  Oignies = 2500,
-  "Bully-les-Mines" = 2500,
-  "Bruay-la-Buissière" = 2500,
-  Auchel = 2500,
-  "Vendin-le-Vieil" = 2500,
-}
+settlement_radius_names = { Lille = 6000, Roubaix = 4000, Tourcoing = 4000, Wattrelos = 3000, Croix = 2500, Mouvaux = 2500, Wasquehal = 2500, "Liévin" = 2500, Avion = 2500, Sallaumines = 2500, "Méricourt" = 2500, Harnes = 2500, "Nœux-les-Mines" = 2500, "Montigny-en-Gohelle" = 2500, "Hénin-Beaumont" = 2500, "Courrières" = 2500, Oignies = 2500, "Bully-les-Mines" = 2500, "Bruay-la-Buissière" = 2500, Auchel = 2500, "Vendin-le-Vieil" = 2500 }
 farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
 
 [density]
