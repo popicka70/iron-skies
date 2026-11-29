@@ -1,0 +1,38 @@
+# World structures inputs for england-southeast-1944 (spec 0010 region R04).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R04 covers south-east England and London: the Channel coast, Kent, Surrey,
+# Sussex, Hampshire and the Thames valley. Landmarks (St Paul's, Tower Bridge,
+# the Thames bridges) are a follow-up, spec 0010 R04.4.
+
+era = "england"                       # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped to the 8 km block grid.
+# Covers lat 50.7–52.0, lon 1.5 W–1.5 E. The projected extent before snapping
+# is east −88,533…126,224 m, north 162,296…315,362 m. structures.toml is the
+# only authority for a region's bounds; these do not overlap R01–R03 (their
+# north edges are 24,000/112,000/24,000 m).
+bounds_m = [-96000, 160000, 128000, 320000]   # west, south, east, north
+tier = "A"
+palette = "england"                   # game/assets/structures/palettes/england.json
+
+[osm]
+provider = "geofabrik"
+# Geofabrik extracts in priority order (spec 0010 P3). One extract covers the
+# whole region. Geofabrik renamed the sub-region path in 2026:
+# `great-britain/england` now lives at `europe/united-kingdom/england`; the
+# old path returns 404, so this is the current canonical name.
+extracts = ["europe/united-kingdom/england"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
