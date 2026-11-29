@@ -2573,10 +2573,28 @@ def landmarks_only(theatre: Theatre, *, out_dir: Path | None = None,
         raise SystemExit(f"{manifest_path}: no bundle manifest; run a full build "
                          "before --landmarks-only")
 
+    # Footprints and replace_generic feed generic-record suppression inside the
+    # cells, so a landmarks-only rewrite is valid only when they are unchanged.
+    def footprint_keys(entries):
+        return sorted((e["id"], json.dumps(e.get("ring")), e.get("replace_generic"))
+                      for e in entries)
+
+    old_path = out_dir / "landmarks.json"
+    old_bytes = old_path.read_bytes() if old_path.is_file() else None
+    old_entries = json.loads(old_bytes)["landmarks"] if old_bytes else []
+
     landmark_specs = load_landmarks(landmarks_file)
     landmarks = (resolve_landmarks(theatre, landmark_specs, osm_paths(theatre))
                  if landmark_specs else [])
     entries, skipped = write_landmarks(theatre, landmarks, regions, out_dir)
+    if footprint_keys(entries) != footprint_keys(old_entries):
+        if old_bytes is not None:
+            old_path.write_bytes(old_bytes)
+        elif old_path.exists():
+            old_path.unlink()
+        raise SystemExit("--landmarks-only: landmark ids, footprints or replace_generic "
+                         "changed, which affects generic suppression in the cells; "
+                         "run a full build")
 
     manifest = json.loads(manifest_path.read_text())
     counts = manifest.setdefault("counts", {})
