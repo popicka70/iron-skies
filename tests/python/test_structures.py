@@ -62,6 +62,33 @@ class DecomposeTests(unittest.TestCase):
         self.assertEqual(len(boxes), 1)
         self.assertGreater(score, 0.99)
 
+    def test_box_over_the_plausibility_cap_is_split(self):
+        # A 504 x 85 m works building becomes two boxes, each under 400 m
+        # (spec 0010 P4c: the R02 checker caps a record length at 400 m).
+        boxes, score = bs.decompose(rect(0, 0, 504, 85))
+        self.assertEqual(len(boxes), 2)
+        self.assertLessEqual(max(box.length for box in boxes),
+                             bs.MAX_OBB_LENGTH_M)
+        self.assertGreater(score, bs.OBB_MIN_FILL)
+
+    def test_three_boxes_may_still_be_too_long_so_records_extrude(self):
+        # 913 m cannot fit three <=400 m boxes; generate_records must emit the
+        # pre-triangulated extrusion instead of a >400 m record.
+        polygon = rect(0, 0, 913, 11)
+        boxes, _score = bs.decompose(polygon)
+        self.assertGreater(max(b.length for b in boxes), bs.MAX_OBB_LENGTH_M)
+        theatre = sc.Theatre(
+            id="fixture", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+            origin_n=sc.ORIGIN_NORTHING, bounds_m=(-8000.0, -8000.0, 8000.0, 8000.0),
+            tier="A", config={}, lock_path=Path("structures.lock.json"))
+        fp = footprint(polygon, {"building": "barn"})
+        cells, _archetypes, fits, _first, _towers = bs.generate_records(
+            theatre, [fp], DEFAULTS, ROOF_TAGS, lambda east, north: 10.0)
+        cell = cells[(0, 0)]
+        self.assertEqual(cell.records, [])
+        self.assertEqual(len(cell.meshes), 1)
+        self.assertEqual(fits["extruded"], 1)
+
     def test_l_shape_needs_two_boxes(self):
         l_shape = Polygon([(0, 0), (30, 0), (30, 8), (8, 8), (8, 30), (0, 30)])
         one = bs.fill_ratio(l_shape, [bs.oriented_box(l_shape)])
@@ -685,8 +712,7 @@ class TileTests(unittest.TestCase):
         self.assertEqual(sorted(bs.tiles_for_bbox((-25.0, 200.0, 25.0, 210.0), tiles)),
                          [(-1, 0), (0, 0)])
 
-    def test_output_cell_follows_the_simplified_centroid_at_a_tile_edge(self):
-        # A 10 x 5 m footprint with a 0.29 m zig-zag on its west edge: the
+    def test_output_cell_follows_the_simplified_centroid_at_a_tile_edge(self):        # A 10 x 5 m footprint with a 0.29 m zig-zag on its west edge: the
         # unsimplified centroid is west of x = 0, the simplify(0.3) centroid
         # east. Output ownership must use the cell key (east) and the tile must
         # be derived from that cell, not from the old centroid (west).
@@ -708,6 +734,50 @@ class TileTests(unittest.TestCase):
         cell = bs.output_cell(fp, theatre.cell_size)
         self.assertEqual(cell, (0, 0))
         self.assertEqual(bs.grid_tile("cell", *cell, theatre), (0, 0))
+
+    def test_generated_tower_can_fall_in_the_neighbouring_block_tile(self):
+        # A 400 m nave whose centroid is just east of the 64 km edge puts its
+        # west-end tower in block (7, 0), which tile (0, 0) owns (spec 0010 P4c).
+        polygon = Polygon([(63900.0, -100.0), (64300.0, -100.0),
+                           (64300.0, 100.0), (63900.0, 100.0)])
+        fp = footprint(polygon, {"building": "church"})
+        theatre = sc.Theatre(
+            id="fixture", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+            origin_n=sc.ORIGIN_NORTHING, bounds_m=(-8000.0, -8000.0, 8000.0, 8000.0),
+            tier="A", config={}, lock_path=Path("structures.lock.json"))
+        self.assertEqual(bs.grid_tile("cell", *bs.output_cell(fp, 2000.0), theatre),
+                         (1, 0))
+        towers = bs.generate_margin_towers(
+            theatre, [fp], ERA, [], lambda east, north: 10.0)
+        self.assertEqual(len(towers), 1)
+        tower = towers[0]
+        self.assertLess(tower.east, bs.TILE_SIZE_M)
+        block = (math.floor(tower.east / 8000.0), math.floor(tower.north / 8000.0))
+        self.assertEqual(block, (7, 0))
+        self.assertEqual(bs.grid_tile("block", *block, theatre), (0, 0))
+
+    def test_build_blocks_skips_a_tower_block_owned_by_another_tile(self):
+        # That tower is written by the block owner, not by the footprint's tile.
+        tower = bs.Record(1, 63900.0, 1000.0, 10.0, 0.0,
+                          6.0, 6.0, 20.0, sc.ROOF_ID["spire"], 75,
+                          sc.ARCHETYPE_ID["church_tower"], 0,
+                          sc.FLAG_DESTRUCTIBLE | sc.FLAG_MULTIPART)
+        theatre = sc.Theatre(
+            id="fixture", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+            origin_n=sc.ORIGIN_NORTHING, bounds_m=(-8000.0, -8000.0, 128000.0, 8000.0),
+            tier="A", config={}, lock_path=Path("structures.lock.json"))
+        with tempfile.TemporaryDirectory() as name:
+            out = Path(name)
+            entries, _skipped = bs.build_blocks(
+                theatre, [], [tower], out, {}, [], clean=False, summary=False,
+                tile=(1, 0))
+            self.assertEqual(entries, [])
+            self.assertFalse((out / "blocks/b_7_0.bin").exists())
+            entries, _skipped = bs.build_blocks(
+                theatre, [], [tower], out, {}, [], clean=False, summary=False,
+                tile=(0, 0))
+            self.assertEqual([entry["file"] for entry in entries],
+                             ["blocks/b_7_0.bin"])
 
 
 class OwnershipTests(unittest.TestCase):
