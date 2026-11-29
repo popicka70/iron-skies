@@ -301,6 +301,25 @@ def build_fixture() -> Fixture:
     fixture.ring(rect(350.0, -150.0, 80.0, 80.0), {"landuse": "industrial"})
     fixture.ring(rect(350.0, -150.0, 55.0, 50.0), {"building": "yes"})
 
+    # --- post-war bridge area (spec 0010 R03 follow-up). The deck way carries
+    # only bridge=yes; the enclosing man_made=bridge area carries start_date
+    # 1962. Without date inheritance the deck survives as a residential bridge
+    # line (12 lines); with it the era rule drops the crossing and the expected
+    # line count stays at 11. Appended last so existing ids do not shift.
+    fixture.ring(rect(1500.0, 1400.0, 80.0, 30.0),
+                 {"man_made": "bridge", "start_date": "1962"})
+    fixture.way([(1470.0, 1400.0), (1530.0, 1400.0)],
+                {"highway": "residential", "bridge": "yes"})
+
+    # --- post-war bridge structure (spec 0010 R03 follow-up). The area has no
+    # start_date; the deck has no bridge:structure. The reader copies the
+    # modern structure from the area and the era rule drops the deck, so the
+    # expected line count is unchanged. Appended last.
+    fixture.ring(rect(1800.0, 1600.0, 80.0, 30.0),
+                 {"man_made": "bridge", "bridge:structure": "cable-stayed"})
+    fixture.way([(1770.0, 1600.0), (1830.0, 1600.0)],
+                {"highway": "primary", "bridge": "yes"})
+
     return fixture
 
 

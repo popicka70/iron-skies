@@ -168,6 +168,24 @@ class EraModernRuleTests(unittest.TestCase):
                          tags or {"building": "yes"}, ghsl=1.0,
                          landuse_kinds=landuse, **kwargs)
 
+    def test_mapped_height_catches_a_tower_without_levels(self):
+        # Paris La Défense/Créteil: a few post-war towers carry a height but no
+        # building:levels. The optional min_height_m branch drops them.
+        import copy
+        era = copy.deepcopy(ERA)
+        era["drop"]["modern_slabs"]["min_height_m"] = 30
+        tower = self.slab({"building": "apartments", "height": "100"},
+                          length=42.0, width=24.0)
+        self.assertEqual(bs.drop_reason(tower, era), "slab")
+        low = self.slab({"building": "apartments", "height": "20"},
+                        length=42.0, width=24.0)
+        self.assertIsNone(bs.drop_reason(low, era))
+        inside = self.slab({"building": "apartments", "height": "100"},
+                           length=42.0, width=24.0, distance=500.0)
+        self.assertIsNone(bs.drop_reason(inside, era))
+        # Without the key, the height alone is not a slab.
+        self.assertIsNone(bs.drop_reason(tower, ERA))
+
     def test_long_apartment_bar_outside_core_is_a_slab(self):
         self.assertEqual(bs.drop_reason(self.slab(), ERA), "slab")
 
@@ -438,6 +456,82 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(net.bridge_type({"bridge": "yes"}, "rail", 120, 25)[0], "viaduct")
         self.assertEqual(net.bridge_type({"bridge": "yes"}, "rail", 70, 4)[0], "truss")
         self.assertEqual(net.bridge_type({"bridge": "viaduct"}, "rail", 300, 0)[0], "viaduct")
+
+    def test_cable_stayed_bridge_is_dropped(self):
+        # Brotonne 1977 has no start_date in OSM; the structure alone dates it.
+        self.assertIsNone(self.kind({"highway": "primary", "bridge": "yes",
+                                     "bridge:structure": "cable-stayed"}))
+        self.assertEqual(self.kind({"highway": "primary", "bridge": "yes",
+                                    "bridge:structure": "suspension"}), "primary")
+
+    def test_modern_structure_inherited_from_area(self):
+        # The area carries cable-stayed; an untagged deck inherits it and drops.
+        area = net.Way(1, {"man_made": "bridge",
+                           "bridge:structure": "cable-stayed"},
+                       [(-60.0, -20.0), (60.0, -20.0), (60.0, 20.0),
+                        (-60.0, 20.0), (-60.0, -20.0)])
+        deck = net.Way(2, {"highway": "primary", "bridge": "yes"},
+                       [(-50.0, 0.0), (50.0, 0.0)])
+        self.assertEqual(net.inherit_bridge_dates(
+            [deck], net.bridge_area_ways([area]), {},
+            ERA["bridges"]["drop_structures"]), 1)
+        self.assertEqual(deck.tags["bridge:structure"], "cable-stayed")
+        self.assertIsNone(net.classify_way(deck.tags, ERA)[0])
+        # A period structure is not copied, so ordinary bridge typing is stable.
+        arch = net.Way(3, {"man_made": "bridge", "bridge:structure": "arch"},
+                       [(-60.0, -20.0), (60.0, -20.0), (60.0, 20.0),
+                        (-60.0, 20.0), (-60.0, -20.0)])
+        plain = net.Way(4, {"highway": "primary", "bridge": "yes"},
+                        [(-50.0, 0.0), (50.0, 0.0)])
+        self.assertEqual(net.inherit_bridge_dates(
+            [plain], net.bridge_area_ways([arch]), {},
+            ERA["bridges"]["drop_structures"]), 0)
+        self.assertNotIn("bridge:structure", plain.tags)
+
+    def test_bridge_date_inherited_from_area(self):
+        # A modern deck way often carries no date of its own; the enclosing
+        # man_made=bridge area does (Pont de Brotonne, 1977).
+        area = net.Way(1, {"man_made": "bridge", "start_date": "1977"},
+                       [(-60.0, -20.0), (60.0, -20.0), (60.0, 20.0),
+                        (-60.0, 20.0), (-60.0, -20.0)])
+        deck = net.Way(2, {"highway": "primary", "bridge": "yes"},
+                       [(-50.0, 0.0), (50.0, 0.0)])
+        self.assertEqual(net.inherit_bridge_dates(
+            [deck], net.bridge_area_ways([area]), {}), 1)
+        self.assertEqual(deck.tags["start_date"], "1977")
+        self.assertIsNone(net.classify_way(deck.tags, ERA)[0])
+
+    def test_bridge_date_inherited_from_relation(self):
+        relation = (500, {"type": "bridge", "opening_date": "1995"},
+                    [("w", 2, ""), ("n", 3, "")])
+        tags = net.relation_bridge_tags([relation])
+        self.assertEqual(tags[2]["opening_date"], "1995")
+        self.assertNotIn(3, tags)  # non-way members are not way ids
+        deck = net.Way(2, {"highway": "primary", "bridge": "yes"},
+                       [(-40.0, 0.0), (40.0, 0.0)])
+        self.assertEqual(net.inherit_bridge_dates([deck], [], tags), 1)
+        self.assertEqual(deck.tags["opening_date"], "1995")
+        self.assertIsNone(net.classify_way(deck.tags, ERA)[0])
+
+    def test_bridge_date_does_not_override_or_touch_other_ways(self):
+        area = net.Way(1, {"man_made": "bridge", "start_date": "1977"},
+                       [(-60.0, -20.0), (60.0, -20.0), (60.0, 20.0),
+                        (-60.0, 20.0), (-60.0, -20.0)])
+        dated = net.Way(2, {"highway": "primary", "bridge": "yes",
+                            "start_date": "1935"}, [(-50.0, 0.0), (50.0, 0.0)])
+        road = net.Way(3, {"highway": "primary"}, [(-50.0, 5.0), (50.0, 5.0)])
+        self.assertEqual(net.inherit_bridge_dates(
+            [dated, road], net.bridge_area_ways([area]), {}), 0)
+        self.assertEqual(dated.tags["start_date"], "1935")
+        self.assertNotIn("start_date", road.tags)
+
+    def test_post_war_motorway_bridge_is_dropped(self):
+        # A motorway deck is dropped as a road whether or not it is a bridge;
+        # the post-war crossing then never becomes a bridge line.
+        for highway in ("motorway", "motorway_link"):
+            with self.subTest(highway=highway):
+                tags = {"highway": highway, "bridge": "yes"}
+                self.assertIsNone(self.kind(tags))
 
     def test_split_line_bounds_chunk_length(self):
         line = [(0.0, 0.0), (2500.0, 0.0), (2500.0, 40.0)]
@@ -808,7 +902,7 @@ class LandmarkSchemaTests(unittest.TestCase):
             "unknown key": self.OSM_ENTRY + 'colour = "red"\n',
             "missing name": self.OSM_ENTRY.replace('name = "A Castle"\n', ""),
             "bad slug": self.OSM_ENTRY.replace('id = "a-castle"', 'id = "A Castle"'),
-            "bad kind": self.OSM_ENTRY.replace('kind = "castle"', 'kind = "tower"'),
+            "bad kind": self.OSM_ENTRY.replace('kind = "castle"', 'kind = "obelisk"'),
             "bad source": self.OSM_ENTRY.replace('source = "osm"', 'source = "web"'),
             "osm source without osm": self.OSM_ENTRY.replace('osm = "way/42"\n', ""),
             "osm source with manual fields": self.OSM_ENTRY + 'lat = 49.2\n',
@@ -884,7 +978,7 @@ class LandmarkCheckerTests(unittest.TestCase):
 
     def test_unknown_kind(self):
         self.assertTrue(any("kind" in text for text in self.issues(
-            [self.entry(kind="tower")])))
+            [self.entry(kind="obelisk")])))
 
     def test_rings(self):
         self.assertTrue(any("3 points" in text for text in self.issues(

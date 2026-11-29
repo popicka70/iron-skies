@@ -89,6 +89,9 @@ public static class LandmarkObstacles
             case "dam":
                 Dam(boxes, landmark, ground, ring);
                 break;
+            case "tower":
+                Tower(boxes, landmark, ground, obb, groundMin, groundMax);
+                break;
             default:
                 // Unknown recipe: fall back to the footprint prism at height_m.
                 AddBox(boxes, obb.Centre, obb.U, obb.Length * 0.5, obb.Width * 0.5,
@@ -518,6 +521,74 @@ public static class LandmarkObstacles
         }
 
         public double Float() => (Next() >> 40) * (1.0 / 16777216.0);
+    }
+
+    // ------------------------------------------------------------------- tower
+
+    /// <summary>
+    /// Conservative hulls for the lattice-tower recipe: one box per splayed leg
+    /// over its full plan path (base corner to the third platform) and one box
+    /// for the shaft and mast. The open space under the arches stays empty, as
+    /// in the kit, so a pilot can still fly between the legs.
+    /// </summary>
+    private static void Tower(List<ObstacleBox> boxes, LandmarkDefinition landmark,
+        IGroundSurface ground, Obb obb, double groundMin, double groundMax)
+    {
+        double total = System.Math.Max(landmark.HeightMeters, 30.0);
+        double structure = total * 0.945;
+        double halfL = System.Math.Max(obb.Length * 0.5, 4.0);
+        double halfW = System.Math.Max(obb.Width * 0.5, 4.0);
+        double legBase = System.Math.Clamp(System.Math.Min(halfL, halfW) * 0.16, 1.5, 12.0);
+        double waist = System.Math.Clamp(System.Math.Min(halfL, halfW) * 0.055, 1.0, 4.5);
+        double level1 = structure * 0.185;
+        double level2 = structure * 0.370;
+        double level3 = structure * 0.885;
+        double baseZ = groundMin - ElementFooting;
+
+        Vector2D PointAt(int su, int sv, double y)
+        {
+            double t = System.Math.Clamp(y / structure, 0.0, 1.0);
+            double spread = 1.0 + (waist / System.Math.Max(halfL, 1.0) - 1.0) * t;
+            double spreadV = 1.0 + (waist / System.Math.Max(halfW, 1.0) - 1.0) * t;
+            return new Vector2D(su * (halfL - legBase) * spread,
+                sv * (halfW - legBase) * spreadV);
+        }
+
+        double[] heights = { 0.0, level1, level2, level3 };
+        for (int su = -1; su <= 1; su += 2)
+        {
+            for (int sv = -1; sv <= 1; sv += 2)
+            {
+                for (int stage = 0; stage < heights.Length - 1; stage++)
+                {
+                    double y0 = heights[stage], y1 = heights[stage + 1];
+                    var from = PointAt(su, sv, y0);
+                    var to = PointAt(su, sv, y1);
+                    // Split each stage so the hull follows the leg instead of
+                    // filling the arch with one diagonal box.
+                    const int pieces = 2;
+                    for (int piece = 0; piece < pieces; piece++)
+                    {
+                        double t0 = piece / (double)pieces;
+                        double t1 = (piece + 1) / (double)pieces;
+                        var a = from + (to - from) * t0;
+                        var b = from + (to - from) * t1;
+                        var centre = (a + b) * 0.5;
+                        var direction = Normalize(b - a);
+                        double across = legBase + (waist - legBase)
+                            * System.Math.Clamp((y0 + (y1 - y0) * t0) / structure,
+                                0.0, 1.0);
+                        double halfPath = Distance(a, b) * 0.5 + across;
+                        AddBox(boxes, centre, direction, halfPath, across, baseZ,
+                            groundMax + y1 + 1.5);
+                    }
+                }
+            }
+        }
+
+        double shaftHalf = System.Math.Max(waist * 2.2, 3.0);
+        AddBox(boxes, obb.Centre, obb.U, shaftHalf, shaftHalf,
+            groundMax + structure * 0.37, groundMax + total + 1.5);
     }
 
     // --------------------------------------------------------------------- dam

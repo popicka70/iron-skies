@@ -23,6 +23,7 @@ from structures_common import (  # noqa: E402
     Line, Theatre, pbf_paths,
 )
 
+BRIDGE_DATE_KEYS = ("start_date", "opening_date")
 MAX_CHUNK_M = 600.0
 # Bridges are kept as one deck per way so the runtime can span the gap between
 # abutments. An OSM way can still be tagged bridge=* along a multi-kilometre
@@ -59,6 +60,148 @@ def parse_year(value: str | None) -> int | None:
     return _parse(value)
 
 
+def bridge_date(tags: dict) -> tuple[str, str] | None:
+    """The first usable opening date key/value on a bridge object."""
+    for key in BRIDGE_DATE_KEYS:
+        value = tags.get(key)
+        if value and parse_year(value) is not None:
+            return key, value
+    return None
+
+
+def bridge_area_ways(ways: list["Way"]) -> list[tuple[list, dict]]:
+    """Closed ``man_made=bridge`` ways as ``(ring, tags)`` polygon sources.
+
+    OSM maps most modern road and rail bridges twice: the deck ways carry
+    ``bridge=yes`` (usually without ``start_date``) and a separate closed
+    ``man_made=bridge`` area carries the name and often the date. The deck way
+    is the one the network product needs, so the area is a metadata source, not
+    a polygon to draw.
+    """
+    areas = []
+    for way in ways:
+        if way.tags.get("man_made") != "bridge":
+            continue
+        if len(way.points) < 4 or way.points[0] != way.points[-1]:
+            continue
+        areas.append((way.points, way.tags))
+    return areas
+
+
+def relation_bridge_tags(relations) -> dict[int, dict]:
+    """Merge ``type=bridge`` relation tags onto their member way ids.
+
+    ``relations`` yields ``(relation_id, tags, members)`` where members are
+    ``(type, ref, role)`` triples. Only way members are recorded. A way in
+    several relations keeps the merge of their keys; that is what
+    ``inherit_bridge_dates`` reads.
+    """
+    merged: dict[int, dict] = {}
+    for _relation_id, tags, members in relations:
+        for member_type, ref, _role in members:
+            if member_type == "w":
+                merged.setdefault(int(ref), {}).update(tags)
+    return merged
+
+
+def inherit_bridge_dates(ways: list["Way"], areas, relation_tags: dict[int, dict],
+                         drop_structures=()) -> int:
+    """Copy a post-war date (or modern structure) from an enclosing bridge area
+    or bridge relation.
+
+    Generic bridge-deck ways routinely have no ``start_date`` of their own even
+    when the bridge is modern; the date sits on the ``man_made=bridge`` area
+    that surrounds them or on a ``type=bridge`` relation that lists them. This
+    fills the gap *before* ``classify_way`` applies the era year, so a 1959,
+    1977 or 1995 bridge is dropped by the same rule as a dated way. It never
+    overwrites a date the way already carries, and it only annotates ways that
+    are themselves tagged as a bridge, so an approach road inside the area is
+    untouched.
+
+    ``drop_structures`` are the era's post-war bridge technologies (a
+    cable-stayed deck is the one OSM sometimes maps without any date). A deck
+    without ``bridge:structure`` inherits the enclosing area's modern structure,
+    which then drops it; period structures are not copied, so ordinary bridges
+    keep their existing typing.
+
+    Returns the number of ways that inherited a date or structure.
+    """
+    if not ways:
+        return 0
+    from shapely import STRtree
+    from shapely.geometry import LineString, Polygon
+    from shapely.validation import make_valid
+
+    modern = set(drop_structures)
+    polygons = []
+    area_tags = []
+    for ring, tags in areas:
+        if bridge_date(tags) is None and tags.get("bridge:structure") not in modern:
+            continue
+        polygon = Polygon(ring)
+        if not polygon.is_valid:
+            polygon = make_valid(polygon)
+            pieces = [piece for piece in getattr(polygon, "geoms", [])
+                      if piece.geom_type == "Polygon"]
+            if not pieces:
+                continue
+            polygon = max(pieces, key=lambda piece: piece.area)
+        polygons.append(polygon)
+        area_tags.append(tags)
+
+    def modern_structure(tags: dict) -> str | None:
+        structure = tags.get("bridge:structure")
+        return structure if structure in modern else None
+
+    def apply(way: "Way", tags: dict) -> bool:
+        changed = False
+        date = bridge_date(tags)
+        if date is not None and bridge_date(way.tags) is None:
+            key, value = date
+            way.tags[key] = value
+            changed = True
+        structure = modern_structure(tags)
+        if structure is not None and not way.tags.get("bridge:structure"):
+            way.tags["bridge:structure"] = structure
+            changed = True
+        return changed
+
+    candidates = []
+    lines = []
+    changed = 0
+    for way in ways:
+        if way.tags.get("bridge") in (None, "no"):
+            continue
+        relation = relation_tags.get(way.id)
+        if relation is not None and apply(way, relation):
+            changed += 1
+            continue
+        if not polygons:
+            continue
+        candidates.append(way)
+        lines.append(LineString(way.points))
+
+    if not candidates:
+        return changed
+    tree = STRtree(polygons)
+    hits = tree.query(lines, predicate="intersects")
+    by_way: dict[int, list[int]] = {}
+    for way_index, polygon_index in zip(hits[0].tolist(), hits[1].tolist()):
+        by_way.setdefault(way_index, []).append(polygon_index)
+    for way_index, polygon_indices in by_way.items():
+        # Prefer an area that carries a date; otherwise the smallest intersecting
+        # area (the bridge's own section rather than a neighbouring junction).
+        with_date = [index for index in polygon_indices
+                     if bridge_date(area_tags[index]) is not None]
+        chosen = (min(with_date, key=lambda index: polygons[index].area)
+                  if with_date else
+                  min(polygon_indices, key=lambda index: polygons[index].area))
+        if apply(candidates[way_index], area_tags[chosen]):
+            changed += 1
+    return changed
+
+
+
 def classify_way(tags: dict, era: dict) -> tuple[str | None, int, str]:
     """Return (line kind or None, flags, reason) for one OSM way."""
     roads = era.get("roads", {})
@@ -68,6 +211,13 @@ def classify_way(tags: dict, era: dict) -> tuple[str | None, int, str]:
     year = parse_year(tags.get("start_date") or tags.get("opening_date"))
     if year is not None and year > era.get("year", 1944):
         return None, 0, "start_date"
+    # Bridge technologies with no 1944 precedent. Data-driven so a region can
+    # add its own; the deck may inherit the structure from its enclosing
+    # man_made=bridge area when OSM does not tag it on the way.
+    structure = tags.get("bridge:structure")
+    if tags.get("bridge") not in (None, "no") \
+            and structure in era.get("bridges", {}).get("drop_structures", ()):
+        return None, 0, f"bridge:{structure}"
     highway = tags.get("highway")
     if highway:
         if highway in roads.get("drop", []):
@@ -161,13 +311,19 @@ def split_line(points, max_length: float = MAX_CHUNK_M) -> list[list]:
 
 
 def read_ways(theatre: Theatre, pbfs: Path | list[Path],
-              cache_dir: Path | None = None) -> list[Way]:
+              cache_dir: Path | None = None, era: dict | None = None) -> list[Way]:
     """Read highway/railway ways from one extract or an ordered list of them.
 
     A way present in several overlapping extracts is kept once, from the first
     extract in the list; per-file iteration order is otherwise unchanged. Large
     inputs use the disk-backed node index (spec 0010 P4c); the tiled build uses
     the streaming pass instead of this list-returning reader.
+
+    Also reads the two OSM structures that carry a bridge's date when the deck
+    way does not: closed ``man_made=bridge`` areas and ``type=bridge``
+    relations. The dates are copied onto the member deck ways before era
+    classification (``inherit_bridge_dates``), so post-war crossings are dropped
+    by the same ``start_date`` rule as a dated way.
     """
     import osmium
 
@@ -175,20 +331,39 @@ def read_ways(theatre: Theatre, pbfs: Path | list[Path],
 
     west, south, east, north = theatre.wgs84_bounds()
     raw = []
+    bridge_area_raw = []
+    relations = []
     seen = set()
+    seen_relations = set()
     storage, index_path = location_storage(
         cache_dir if cache_dir is not None else CACHE, pbfs)
     try:
         for pbf in pbf_paths(pbfs):
             processor = (osmium.FileProcessor(str(pbf))
                          .with_locations(storage=storage)
-                         .with_filter(osmium.filter.EntityFilter(osmium.osm.WAY))
-                         .with_filter(osmium.filter.KeyFilter("highway", "railway")))
-            for way in processor:
-                if way.id in seen:
+                         .with_filter(osmium.filter.EntityFilter(
+                             osmium.osm.WAY | osmium.osm.RELATION))
+                         .with_filter(osmium.filter.KeyFilter(
+                             "highway", "railway", "man_made", "type")))
+            for obj in processor:
+                if obj.is_relation():
+                    if obj.tags.get("type") == "bridge" \
+                            and obj.id not in seen_relations:
+                        seen_relations.add(obj.id)
+                        relations.append((
+                            obj.id, dict(obj.tags),
+                            [(member.type, member.ref, member.role)
+                             for member in obj.members]))
+                    continue
+                tags = dict(obj.tags)
+                if obj.id in seen:
+                    continue
+                is_bridge_area = tags.get("man_made") == "bridge"
+                if "highway" not in tags and "railway" not in tags \
+                        and not is_bridge_area:
                     continue
                 try:
-                    coords = [(n.lon, n.lat) for n in way.nodes]
+                    coords = [(node.lon, node.lat) for node in obj.nodes]
                 except osmium.InvalidLocationError:
                     continue
                 if len(coords) < 2:
@@ -196,13 +371,20 @@ def read_ways(theatre: Theatre, pbfs: Path | list[Path],
                 if not any(west <= lon <= east and south <= lat <= north
                            for lon, lat in coords):
                     continue
-                seen.add(way.id)
-                raw.append((way.id, dict(way.tags), coords))
+                seen.add(obj.id)
+                if is_bridge_area and len(coords) >= 4 and coords[0] == coords[-1]:
+                    bridge_area_raw.append((tags, coords))
+                if "highway" in tags or "railway" in tags:
+                    raw.append((obj.id, tags, coords))
     finally:
         if index_path is not None:
             index_path.unlink(missing_ok=True)
-    lons = np.asarray([c[0] for _, _, coords in raw for c in coords])
-    lats = np.asarray([c[1] for _, _, coords in raw for c in coords])
+    lons = np.asarray([c[0] for _, _, coords in raw
+                       for c in coords]
+                      + [c[0] for _, coords in bridge_area_raw for c in coords])
+    lats = np.asarray([c[1] for _, _, coords in raw
+                       for c in coords]
+                      + [c[1] for _, coords in bridge_area_raw for c in coords])
     xs, ys = project(theatre, lons, lats)
     ways, offset = [], 0
     for way_id, tags, coords in raw:
@@ -210,6 +392,14 @@ def read_ways(theatre: Theatre, pbfs: Path | list[Path],
         ways.append(Way(way_id, tags, list(zip(xs[offset:offset + n].tolist(),
                                                ys[offset:offset + n].tolist()))))
         offset += n
+    areas = []
+    for tags, coords in bridge_area_raw:
+        n = len(coords)
+        areas.append((list(zip(xs[offset:offset + n].tolist(),
+                               ys[offset:offset + n].tolist())), tags))
+        offset += n
+    inherit_bridge_dates(ways, areas, relation_bridge_tags(relations),
+                         (era or {}).get("bridges", {}).get("drop_structures", ()))
     return ways
 
 

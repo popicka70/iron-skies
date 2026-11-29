@@ -29,7 +29,7 @@ from structures_common import THEATRES, Theatre, pbf_paths  # noqa: E402
 LANDMARK_VERSION = 1
 # Assembly recipes in docs/architecture/structures.md "Landmarks".
 LANDMARK_KINDS = ("castle", "chateau", "abbey", "cathedral", "church",
-                  "lighthouse", "works", "bridge_bascule", "dam")
+                  "lighthouse", "works", "bridge_bascule", "dam", "tower")
 # Landmark keys never collide with OSM-derived ids (area id × 64 + part).
 LANDMARK_KEY_BASE = 0xF000000000000000
 

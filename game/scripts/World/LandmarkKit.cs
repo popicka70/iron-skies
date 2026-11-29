@@ -41,6 +41,8 @@ namespace IronSkies.Game.World;
 /// <c>height</c>, buttresses, transept at 2/3 length when the OBB width allows,
 /// west-front twin towers on the façade corners (square shaft, octagonal spire —
 /// taller for gothic) and a half-octagon apse at the east end.</item>
+/// <item><c>tower</c>: four splayed legs, three platforms, a square shaft and an
+/// antenna mast; a minimal lattice silhouette (spec 0010 R03).</item>
 /// </list>
 ///
 /// The <c>coarse</c> flag is the same recipe at far-LOD settings: no crenellation,
@@ -128,6 +130,8 @@ public static class LandmarkKit
                 coarse, ground, parts, road),
             "dam" => Dam(ring, height, style, parameters, palette, coarse, ground,
                 parts),
+            "tower" => Tower(ring, height, style, parameters, palette, coarse,
+                ground, parts),
             _ => new NetMesh(),
         };
     }
@@ -753,6 +757,131 @@ public static class LandmarkKit
             galleryY + 0.2f, lanternY, dark);
         b.ConeRoof(centre, topRadius * 0.68f, lanternY,
             Math.Max(apexY - lanternY, 0.8f), sides, palette);
+        return b.Mesh;
+    }
+
+    // ------------------------------------------------------------------- tower
+
+    /// <summary>
+    /// Minimal lattice-tower recipe (spec 0010 R03, the 1944 Eiffel Tower).
+    /// <paramref name="height"/> is the total apex above the footprint's highest
+    /// ground, including the antenna mast. Four splayed legs run from the
+    /// footprint corners to the third platform, with the three platforms of the
+    /// real tower at 18.5 %, 37 % and 88.5 % of the 312 m structure; a square
+    /// shaft and a thin mast close the remaining 5.5 %. It is deliberately a
+    /// silhouette, not a lattice: no cross-bracing, no arches, and the coarse
+    /// LOD is the same members with half the segments.
+    /// </summary>
+    public static NetMesh Tower(IReadOnlyList<Vector2> ring, float height,
+        string style, in Params parameters, Color palette, bool coarse,
+        GroundHeight ground, Dictionary<string, int> parts)
+    {
+        var b = new Builder(4096, parts);
+        Obb obb = FitObb(ring);
+        Vector2 centre = PolygonCentroid(ring);
+        (float groundMin, float groundMax) = FootprintGround(ring, ground);
+        float total = Math.Max(height, 30.0f);
+        float structure = total * 0.945f;           // 312 m of the 330 m apex
+        float mastTop = total;
+        float halfL = Math.Max(obb.Length * 0.5f, 4.0f);
+        float halfW = Math.Max(obb.Width * 0.5f, 4.0f);
+        float legBase = Math.Clamp(Math.Min(halfL, halfW) * 0.16f, 1.5f, 12.0f);
+        float waist = Math.Clamp(Math.Min(halfL, halfW) * 0.055f, 1.0f, 4.5f);
+        float level1 = structure * 0.185f;
+        float level2 = structure * 0.370f;
+        float level3 = structure * 0.885f;
+        int stages = coarse ? 2 : 4;
+
+        // Leg nodes: the base corners, then the four platform/waist rings. A
+        // real leg is a curved truss; two straight stages per platform read as
+        // the same splayed silhouette from the air.
+        Vector2 PointAt(float signU, float signV, float fraction)
+        {
+            // The plan shrinks from the base to the third platform.
+            float t = Math.Clamp(fraction, 0.0f, 1.0f);
+            float spread = Mathf.Lerp(1.0f, waist / Math.Max(halfL, 1.0f), t);
+            float spreadV = Mathf.Lerp(1.0f, waist / Math.Max(halfW, 1.0f), t);
+            return new Vector2(signU * (halfL - legBase) * spread,
+                signV * (halfW - legBase) * spreadV);
+        }
+
+        var heights = new[] { 0.0f, level1, level2, level3 };
+        b.Begin("legs");
+        for (int su = -1; su <= 1; su += 2)
+        {
+            for (int sv = -1; sv <= 1; sv += 2)
+            {
+                for (int stage = 0; stage < heights.Length - 1; stage++)
+                {
+                    float y0 = heights[stage], y1 = heights[stage + 1];
+                    Vector2 a = PointAt(su, sv, y0 / structure);
+                    Vector2 c = PointAt(su, sv, y1 / structure);
+                    // Split each stage again so the taper is visible in the near LOD.
+                    for (int piece = 0; piece < stages; piece++)
+                    {
+                        float t0 = piece / (float)stages, t1 = (piece + 1) / (float)stages;
+                        Vector2 p0 = a.Lerp(c, t0), p1 = a.Lerp(c, t1);
+                        float width = Mathf.Lerp(legBase, waist, y0 / structure
+                            + (y1 - y0) / structure * t0);
+                        b.Beam(p0, p1, groundMax + y0, groundMax + y1,
+                            Math.Max(width, 0.7f), Math.Max(width, 0.7f), palette);
+                    }
+                }
+            }
+        }
+
+        // Platforms at the first, second and third floors: a slab spanning the
+        // legs, with a low parapet (near LOD) that reads as the gallery.
+        b.Begin("platforms");
+        float[] platformHeights = { level1, level2, level3 };
+        for (int index = 0; index < platformHeights.Length; index++)
+        {
+            float y = platformHeights[index];
+            float fraction = y / structure;
+            float spread = Mathf.Lerp(1.0f, waist / Math.Max(halfL, 1.0f), fraction);
+            float spreadV = Mathf.Lerp(1.0f, waist / Math.Max(halfW, 1.0f), fraction);
+            float hx = Math.Max((halfL - legBase) * spread + legBase, 3.0f);
+            float hy = Math.Max((halfW - legBase) * spreadV + legBase, 3.0f);
+            Vector2[] slab = BoxRing(centre, obb.U, obb.V, hx, hy);
+            b.Body(slab, groundMax + y - 1.0f, groundMax + y + 0.4f,
+                groundMax + y + 0.5f, palette, cap: false);
+            b.Cap(slab, groundMax + y + 0.4f, groundMax + y + 0.5f, palette);
+            if (!coarse)
+            {
+                Vector2[] rail = BoxRing(centre, obb.U, obb.V,
+                    hx * 0.94f, hy * 0.94f);
+                for (int i = 0; i < rail.Length; i++)
+                {
+                    b.Wall(rail[i], rail[(i + 1) % rail.Length],
+                        groundMax + y + 0.4f, groundMax + y + 1.6f,
+                        0.0f, groundMax + y + 1.7f, palette);
+                }
+            }
+        }
+
+        // Square shaft from the third platform to the structure top, then the
+        // antenna mast to the apex. A 4-sided frustum's radius is its corner
+        // distance; divide by sqrt(2) for the half-width.
+        b.Begin("shaft");
+        float shaftHalf = Math.Max(waist * 2.2f, 3.0f);
+        float topHalf = Math.Max(shaftHalf * 0.32f, 1.2f);
+        b.Frustum(centre, shaftHalf * Mathf.Sqrt(2.0f), topHalf * Mathf.Sqrt(2.0f),
+            4, groundMax + level3, groundMax + structure, palette, cap: true);
+        b.Begin("mast");
+        b.Frustum(centre, Math.Max(topHalf * 0.55f, 0.8f), 0.35f, 8,
+            groundMax + structure, groundMax + mastTop, palette, cap: true);
+        if (!coarse)
+        {
+            // Three short crossbars make the antenna read at 300 m.
+            for (int i = 0; i < 3; i++)
+            {
+                float y = structure + (mastTop - structure) * (0.30f + i * 0.22f);
+                float half = Math.Max(topHalf * 0.9f, 1.5f) * (1.0f - i * 0.22f);
+                b.Beam(centre - obb.V * half, centre + obb.V * half, groundMax + y,
+                    groundMax + y, 0.3f, 0.3f, palette);
+            }
+        }
+
         return b.Mesh;
     }
 
