@@ -2721,13 +2721,15 @@ def landmarks_only(theatre: Theatre, *, out_dir: Path | None = None,
         raise SystemExit(f"{manifest_path}: no bundle manifest; run a full build "
                          "before --landmarks-only")
 
-    # Only replace_generic footprints suppress generic records inside the cells, so
-    # a landmarks-only rewrite is valid while that set is unchanged. A new
-    # replace_generic = false landmark (a dam over water, say) touches only
-    # landmarks.json and is safe here; adding or removing suppression is not.
+    # replace_generic footprints suppress generic records inside the cells and a
+    # bridge_bascule suppresses its way's generic bridge line, so a landmarks-only
+    # rewrite is valid while that set is unchanged. A new replace_generic = false
+    # landmark of another kind (a dam, say) touches only landmarks.json and is
+    # safe here; adding or removing suppression is not.
     def suppression_keys(entries):
-        return sorted((e["id"], json.dumps(e.get("ring")))
-                      for e in entries if e.get("replace_generic"))
+        return sorted((e["id"], e.get("kind"), json.dumps(e.get("ring")))
+                      for e in entries
+                      if e.get("replace_generic") or e.get("kind") == "bridge_bascule")
 
     old_path = out_dir / "landmarks.json"
     old_bytes = old_path.read_bytes() if old_path.is_file() else None

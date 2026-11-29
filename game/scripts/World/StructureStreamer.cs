@@ -1301,14 +1301,39 @@ public sealed partial class StructureStreamer : Node3D
         }
     }
 
+    private static int ClosestWall(float[][] walls, float r, float g, float b)
+    {
+        int best = 0;
+        float bestDistance = float.MaxValue;
+        for (int i = 0; i < walls.Length && i < 16; i++)
+        {
+            float[] c = walls[i];
+            if (c.Length < 3)
+            {
+                continue;
+            }
+
+            float d = (c[0] - r) * (c[0] - r) + (c[1] - g) * (c[1] - g) + (c[2] - b) * (c[2] - b);
+            if (d < bestDistance)
+            {
+                bestDistance = d;
+                best = i;
+            }
+        }
+
+        return best;
+    }
+
     private Color LandmarkColour(Landmark landmark)
     {
-        // Dams are concrete: use the palette's appended concrete row (index 11 in
-        // normandy.json) with no facade windows (style 0). The seed keeps the
-        // per-landmark weathering the shader applies to walls (spec 0009 14).
+        // Dams are concrete: the palette wall closest to weathered concrete
+        // (.70/.69/.66), with no facade windows (style 0). Looked up by colour, not
+        // index, so palettes without a concrete row still get a light grey wall.
+        // The seed keeps the per-landmark weathering the shader applies to walls
+        // (spec 0009 14).
         if (landmark.Kind == "dam")
         {
-            int wall = Math.Min(11, landmark.Palette.Data.Walls.Length - 1);
+            int wall = ClosestWall(landmark.Palette.Data.Walls, 0.70f, 0.69f, 0.66f);
             ulong mixed = (landmark.Key ^ (landmark.Key >> 29)) * 0xBF58476D1CE4E5B9UL;
             float seed = ((mixed >> 40) & 255) / 255.0f;
             return new Color(wall / 15.0f, 0.0f, 0.0f, seed);
