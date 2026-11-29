@@ -6,6 +6,7 @@ Needs numpy and shapely; no network, PBF or GHSL data.
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 import sys
@@ -290,9 +291,164 @@ class CoreDistanceTests(unittest.TestCase):
         far = footprint(rect(2000.0, 0.0, 10.0, 10.0))
         bs.assign_core_distance([near, far], places, theatre)
         self.assertEqual(near.core_kind, "town")
+        self.assertEqual(near.core_name, "T")
         self.assertAlmostEqual(near.core_distance, 100.0, places=1)
         self.assertEqual(far.core_kind, "city")
+        self.assertEqual(far.core_name, "C")
         self.assertAlmostEqual(far.core_distance, 1000.0, places=1)
+
+
+class EraSiteRuleTests(unittest.TestCase):
+    """Spec 0010 R04: new towns, post-war airports and the London levels core."""
+
+    def era_with(self, **tables):
+        import copy
+        era = copy.deepcopy(ERA)
+        for key in ("new_towns", "post_war_airports", "levels_core"):
+            era["drop"].pop(key, None)
+        era["drop"].update(tables)
+        return era
+
+    @staticmethod
+    def site(**kwargs):
+        entry = {"name": "Test", "east_m": 0.0, "north_m": 0.0, "radius_m": 2000.0,
+                 "keep_core_m": 300.0}
+        entry.update(kwargs)
+        return entry
+
+    def house(self, x=1000.0, y=0.0, tags=None, **kwargs):
+        return footprint(rect(x, y, 12.0, 9.0), tags or {"building": "house"},
+                         ghsl=1.0, **kwargs)
+
+    def test_new_town_drops_the_undated_post_war_street(self):
+        era = self.era_with(new_towns={"site": [self.site()]})
+        self.assertEqual(bs.drop_reason(self.house(), era), "new_town")
+
+    def test_new_town_keeps_the_old_core(self):
+        era = self.era_with(new_towns={"site": [self.site()]})
+        self.assertIsNone(bs.drop_reason(self.house(x=100.0), era))
+
+    def test_new_town_keeps_buildings_outside_the_site(self):
+        era = self.era_with(new_towns={"site": [self.site()]})
+        self.assertIsNone(bs.drop_reason(self.house(x=2500.0), era))
+
+    def test_new_town_core_protects_inside_an_overlapping_wider_site(self):
+        # Basildon's wide circle overlaps Pitsea's old core; the narrow entry's
+        # keep core must win wherever it is in the list.
+        wide = self.site(name="Wide", radius_m=5000.0, keep_core_m=300.0)
+        narrow = self.site(name="Narrow", east_m=1000.0, radius_m=1500.0,
+                           keep_core_m=400.0)
+        for sites in ([wide, narrow], [narrow, wide]):
+            with self.subTest(order=[s["name"] for s in sites]):
+                era = self.era_with(new_towns={"site": sites})
+                self.assertIsNone(bs.drop_reason(self.house(x=1000.0), era))
+
+    def test_new_town_keeps_period_buildings_before_the_rule(self):
+        era = self.era_with(new_towns={"site": [self.site()]})
+        self.assertIsNone(bs.drop_reason(
+            self.house(tags={"building": "church"}), era))
+        self.assertIsNone(bs.drop_reason(
+            self.house(tags={"building": "house", "start_date": "1935"}), era))
+        self.assertEqual(bs.drop_reason(
+            self.house(tags={"building": "house", "start_date": "1962"}), era),
+            "start_date")
+
+    def test_new_town_rule_absent_is_off(self):
+        self.assertIsNone(bs.drop_reason(self.house(), self.era_with()))
+
+    def test_post_war_estate_drops_houses_and_keeps_core_entries(self):
+        era = self.era_with(post_war_estates={"site": [
+            self.site(name="Estate", radius_m=3000.0, keep_core_m=0.0),
+            self.site(name="Old village", east_m=1000.0, radius_m=400.0,
+                      keep_core_m=400.0)]})
+        self.assertEqual(bs.drop_reason(self.house(x=-2000.0), era), "estate")
+        self.assertIsNone(bs.drop_reason(self.house(x=1000.0), era))
+
+    def test_post_war_estate_rule_absent_is_off(self):
+        self.assertIsNone(bs.drop_reason(self.house(), self.era_with()))
+
+    def test_settlement_radius_names_override_one_place(self):
+        # The London place=city node gets 8,000 m; a village node keeps its
+        # rank radius. Absent the table, the city keeps 3,000 m.
+        from rasterio.warp import transform
+
+        def place(kind, east, north, name):
+            lons, lats = transform(sc.CRS, "EPSG:4326",
+                                   [sc.ORIGIN_EASTING + east],
+                                   [sc.ORIGIN_NORTHING + north])
+            return (kind, lons[0], lats[0], name)
+
+        theatre = sc.Theatre("t", sc.CRS, sc.ORIGIN_EASTING, sc.ORIGIN_NORTHING,
+                             (-1000.0, -1000.0, 9000.0, 1000.0), "A", {},
+                             Path("/tmp/does-not-exist.lock"))
+        places = [place("city", 0.0, 0.0, "London"),
+                  place("village", 6000.0, 0.0, "V")]
+        fp = footprint(rect(5000.0, 0.0, 10.0, 10.0))
+        era = copy.deepcopy(ERA)
+        bs.assign_settlements([fp], places, era, theatre)
+        self.assertEqual(fp.settlement, "rural")
+        era["ghsl"]["settlement_radius_names"] = {"London": 8000}
+        bs.assign_settlements([fp], places, era, theatre)
+        self.assertEqual(fp.settlement, "city")
+
+    def test_post_war_airport_drops_terminals_and_hangars(self):
+        era = self.era_with(post_war_airports={
+            "aeroway": ["terminal", "hangar"], "site": [self.site()]})
+        self.assertEqual(bs.drop_reason(
+            self.house(tags={"building": "yes", "aeroway": "terminal"}), era),
+            "airport")
+        self.assertEqual(bs.drop_reason(
+            self.house(tags={"building": "hangar"}), era), "airport")
+
+    def test_post_war_airport_keeps_other_buildings_and_named_pre_war(self):
+        era = self.era_with(post_war_airports={
+            "aeroway": ["terminal", "hangar"],
+            "site": [self.site(keep_name_contains=["Beehive"])]})
+        # The village around Heathrow is not aeroway-tagged.
+        self.assertIsNone(bs.drop_reason(self.house(tags={"building": "yes"}), era))
+        # Gatwick's 1936 Beehive terminal survives by name.
+        self.assertIsNone(bs.drop_reason(
+            self.house(tags={"building": "yes", "aeroway": "terminal",
+                             "name": "The Beehive"}), era))
+
+    def test_post_war_airport_rule_absent_is_off(self):
+        self.assertIsNone(bs.drop_reason(
+            self.house(tags={"building": "yes", "aeroway": "terminal"}),
+            self.era_with()))
+
+    def test_levels_core_raises_the_cap_inside_the_named_city(self):
+        era = self.era_with(levels_core={"max_levels": 8, "radius_m": 3000,
+                                         "names": ["London"]})
+        mansion = self.house(tags={"building": "apartments", "building:levels": "7"},
+                             core_name="London", core_distance=1000.0)
+        self.assertIsNone(bs.drop_reason(mansion, era))
+        far = self.house(tags={"building": "apartments", "building:levels": "7"},
+                         core_name="London", core_distance=4000.0)
+        self.assertEqual(bs.drop_reason(far, era), "levels")
+        other = self.house(tags={"building": "apartments", "building:levels": "7"},
+                           core_name="Canterbury", core_distance=500.0)
+        self.assertEqual(bs.drop_reason(other, era), "levels")
+
+    def test_levels_core_absent_keeps_the_flat_cap(self):
+        mansion = self.house(tags={"building": "apartments", "building:levels": "7"},
+                             core_name="London", core_distance=500.0)
+        self.assertEqual(bs.drop_reason(mansion, self.era_with()), "levels")
+
+    def test_prepare_era_sites_projects_lat_lon_once(self):
+        era = self.era_with(new_towns={"site": [{
+            "name": "Test", "lat": 51.5, "lon": -0.1,
+            "radius_m": 2000.0, "keep_core_m": 300.0}]})
+        theatre = sc.Theatre("t", sc.CRS, sc.ORIGIN_EASTING, sc.ORIGIN_NORTHING,
+                             (-96000.0, 160000.0, 128000.0, 320000.0), "A", {},
+                             Path("/tmp/does-not-exist.lock"))
+        bs.prepare_era_sites(era, theatre)
+        site = era["drop"]["new_towns"]["site"][0]
+        self.assertLess(abs(site["east_m"]), 30000.0)
+        self.assertGreater(site["north_m"], 240000.0)
+        # A footprint at the projected centre is inside the site and outside
+        # its 300 m core, so the rule applies.
+        inside = self.house(x=site["east_m"] + 1000.0, y=site["north_m"])
+        self.assertEqual(bs.drop_reason(inside, era), "new_town")
 
 
 class EraDefaultsTests(unittest.TestCase):
@@ -316,6 +472,37 @@ class EraDefaultsTests(unittest.TestCase):
                                  if k != "house"}}
         with self.assertRaises(SystemExit):
             bs.archetype_defaults(broken)
+
+    def test_england_era_file_is_complete_and_has_the_r04_tables(self):
+        era = sc.load_era("england")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "england")
+        self.assertEqual(era["drop"]["max_levels"], 5)
+        self.assertIn("London", era["drop"]["levels_core"]["names"])
+        self.assertTrue(era["drop"]["new_towns"]["site"])
+        self.assertIn("terminal", era["drop"]["post_war_airports"]["aeroway"])
+        for site in era["drop"]["new_towns"]["site"]:
+            with self.subTest(site=site["name"]):
+                self.assertGreater(site["radius_m"], 0)
+                # radius_m == keep_core_m is a core-only entry (protects an
+                # old village inside another site's circle, drops nothing).
+                self.assertGreaterEqual(site["radius_m"], site["keep_core_m"])
+
+    def test_england_palette_covers_every_archetype(self):
+        palette_path = ROOT / "game/assets/structures/palettes/england.json"
+        palette = json.loads(palette_path.read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        for name, entry in palette["archetypes"].items():
+            with self.subTest(archetype=name):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
 
 
 class ClassifyTests(unittest.TestCase):

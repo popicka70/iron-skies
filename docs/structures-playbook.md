@@ -361,7 +361,9 @@ Two data-driven rules cover the post-war suburbs and business parks that the GHS
 mask cannot see (spec 0009 item 5). **Both are opt-in: without the table a region keeps
 the previous output byte for byte.** The OSM reader always carries
 `landuse=industrial|railway|port|harbour` now; `[drop] landuse` stays the list of zones
-whose buildings are dropped outright (`retail`, `commercial`).
+whose buildings are dropped outright (`retail`, `commercial`; R04 drops `retail` only,
+because the City of London is mapped `commercial` and the zone rule would erase half of
+it — period offices are kept, modern ones fall to the area/levels/slab rules).
 
 **`[drop.modern_slabs]` — post-war apartment bars and towers.** A footprint in
 `building = [...]` is dropped when it lies outside the historic core of the nearest
@@ -428,6 +430,60 @@ with a `start_date` at or before the era year, and `keep_name_contains` (`Moulin
 `large_modern` area thresholds, but still goes through the GHSL/settlement rules.
 Other regions copy the table and choose their own threshold/escape names; a region
 whose ports or works are mapped differently adds the tags there rather than in code.
+
+**`[drop.new_towns]` — post-war new towns (R04).** The Mark I/II new towns are the one
+mass that the other rules cannot separate: they are low-rise, inside the 1975 GHSL mask,
+and OSM almost never dates their houses (R04 diagnosis: 2 km boxes at Crawley, Harlow,
+Stevenage, Basildon and Bracknell have `start_date` on well under 5 % of footprints, and
+the housing is `building=house`/`yes`, exactly like the 1930s suburb that must stay).
+The rule is data-driven. Each entry is the **old** settlement (`lat`/`lon`) around which
+the new town was built, with `radius_m` (covers the post-war development) and
+`keep_core_m` (the pre-war high street/village that survives): a footprint inside
+`radius_m` is dropped unless it is inside a `keep_core_m` of **any** entry. `[keep]`
+still protects churches, heritage and dated pre-war buildings. Entries are WGS84
+lat/lon, projected once per build like the OSM geometry (`prepare_era_sites`).
+Absent table = rule off. Give one entry per old settlement core a new town absorbed
+(Basildon absorbed Laindon and Pitsea; Crawley absorbed Ifield and Three Bridges — a
+**core-only** entry, `radius_m == keep_core_m`, protects such a core inside a wider
+circle while dropping nothing of its own). Never list a garden city whose fabric is
+pre-war (Welwyn Garden City, designated 1948 but built from 1920; Letchworth 1903).
+
+**`[drop.post_war_estates]` — post-war overspill estates (R04).** The same circles and
+the same rule as new towns, for council/overspill estates with **no** old settlement
+inside them: Thamesmead (1967) was Erith marshes in 1944, and the generic rules kept
+3,350 low-rise 1970s houses in its 2 km box, 2,489 of them classified as farmhouses.
+Set `keep_core_m = 0` for the estate itself and add a core-only entry for each nearby
+pre-war village (Abbey Wood). Estate blocks that are long bars are already `slab`;
+this table is for the low-rise house fabric. Absent table = off.
+
+**`[drop.post_war_airports]` — airports that did not exist in 1944 (R04).** The same
+circle mechanism and the same opt-in rule, but narrower: it drops only footprints whose
+`aeroway` tag is in the table's `aeroway` list (default `terminal`, `hangar`) or whose
+`building` is `hangar`. The wartime RAF stations are the game's bases and must survive,
+so they are never listed (Biggin Hill, Kenley, Northolt, Hornchurch, Southend, Stansted,
+Luton, Manston, Tangmere, Westhampnett, …); the villages inside an airport circle
+(Longford, Harmondsworth, Sipson at Heathrow) carry no `aeroway` tag and stay.
+`keep_name_contains` protects a genuine pre-war building (Gatwick's 1936 Beehive
+terminal). Absent table = off.
+
+**`[drop.levels_core]` — a higher storey cap in one city's core (R04).** `max_levels`
+is regional. Britain is 5 (playbook §5.2), but inner London's period stock is 6-8
+storeys, while the region's other cathedral cities (Canterbury, Chichester, Winchester,
+Oxford) must keep 5 or a 1920s bank's `building:levels=7` rebuild survives. The table
+raises the cap to its `max_levels` only for footprints whose nearest `place=city|town`
+node **name** is in `names` and lies within `radius_m`; the flat `max_levels` applies
+everywhere else. Keyed by name rather than rank so it cannot leak to other
+`place=city` nodes. Absent table = off.
+
+**`[ghsl] settlement_radius_names` — one place node's radius by name (R04).** The
+settlement radius is keyed by rank, so a region with one metropolis and many small
+cathedral cities cannot give the metropolis its playbook radius without swallowing the
+villages around the others. The table overrides the radius of the place node whose OSM
+name matches, e.g. `{ London = 8000 }`: 8,000 m reaches Clapham, Camberwell and the Isle
+of Dogs, so the inner suburbs classify as a city (terraces, mansion blocks, the city
+density cap) instead of rural (`farmhouse`/`barn`). The 1975 mask already keeps the
+built-up area either way — this is about `settlement`, which drives `classify()` and
+the density cap. Absent table = rank radii only.
 
 ### 5.4 Sanity ranges after a build (investigate outside these)
 

@@ -560,6 +560,7 @@ class Footprint:
     in_farmyard: bool = False
     core_distance: float = float("inf")   # metres to the nearest city/town node
     core_kind: str = ""                   # "city"/"town" of that node
+    core_name: str = ""                   # OSM name of that node (levels_core)
     neighbours: int = 0
     reason: str = ""
     archetype: str = ""
@@ -589,6 +590,107 @@ def _outside_core(fp: Footprint, slabs: dict) -> bool:
     """True when the footprint lies outside the nearest city/town historic core."""
     radius = float(slabs.get("core_radius_m", {}).get(fp.core_kind, 0.0))
     return fp.core_distance > radius
+
+
+def prepare_era_sites(era: dict, theatre: Theatre) -> None:
+    """Project the era file's site circles once per build (spec 0010 R04).
+
+    ``[drop.new_towns]`` and ``[drop.post_war_airports]`` hold WGS84 lat/lon
+    (human-checkable, like the region comment) and radii in metres. The era
+    rules test footprints in local metres, so each site is projected with the
+    same CRS as the OSM geometry and gains ``east_m``/``north_m``. Absent
+    tables are untouched, so regions without them are unaffected.
+    """
+    for table in (era.get("drop", {}).get("new_towns"),
+                  era.get("drop", {}).get("post_war_estates"),
+                  era.get("drop", {}).get("post_war_airports")):
+        if not table:
+            continue
+        for site in table.get("site", []):
+            xs, ys = project(theatre, np.asarray([site["lon"]], dtype=np.float64),
+                             np.asarray([site["lat"]], dtype=np.float64))
+            site["east_m"] = float(xs[0])
+            site["north_m"] = float(ys[0])
+
+
+def _site_at(fp: Footprint, sites) -> dict | None:
+    """The first site circle containing the footprint centroid.
+
+    A ``keep_core_m`` circle protects the footprint outright, even when another
+    site's wider circle also contains it (Basildon's 5.2 km circle overlaps
+    Pitsea's old core; the core must survive).
+    """
+    centre = fp.polygon.centroid
+    hit = None
+    for site in sites:
+        dx = centre.x - float(site["east_m"])
+        dy = centre.y - float(site["north_m"])
+        distance2 = dx * dx + dy * dy
+        if distance2 > float(site["radius_m"]) ** 2:
+            continue
+        core = float(site.get("keep_core_m", 0.0))
+        if core > 0.0 and distance2 <= core * core:
+            return None          # the pre-war village/town core survives
+        if hit is None:
+            hit = site
+    return hit
+
+
+def post_war_site_reason(fp: Footprint, era: dict) -> str | None:
+    """Why a footprint belongs to a post-war new town or airport (spec 0010 R04).
+
+    Both tables are opt-in: without them every region keeps the previous output
+    byte for byte. The rules run after the ``start_date``/``levels`` drops, so
+    an explicitly dated post-war building is already gone and a pre-war dated
+    building was kept by ``[keep]``; this rule only handles the undated mass
+    that OSM rarely dates (a 1950s Crawley semi has no ``start_date``).
+
+    * ``[drop.new_towns]`` drops every footprint inside a site circle outside
+      the site's ``keep_core_m`` (the old settlement around the given point).
+    * ``[drop.post_war_estates]`` does the same for post-war overspill estates
+      with no old core inside them (``keep_core_m = 0``).
+    * ``[drop.post_war_airports]`` drops only footprints whose ``aeroway`` tag
+      is in the site's list (a terminal or hangar), so the wartime airfields
+      that are the game's bases survive. ``keep_name_contains`` protects a
+      genuine pre-war building such as Gatwick's Beehive terminal.
+    """
+    drop = era["drop"]
+    for table, reason in (("new_towns", "new_town"),
+                          ("post_war_estates", "estate")):
+        sites = drop.get(table)
+        if sites and _site_at(fp, sites.get("site", [])):
+            return reason
+    airports = drop.get("post_war_airports")
+    if airports:
+        site = _site_at(fp, airports.get("site", []))
+        if site is not None:
+            aeroway = fp.tags.get("aeroway", "")
+            kinds = site.get("aeroway", airports.get("aeroway", []))
+            if kinds and aeroway not in kinds and fp.tags.get("building") != "hangar":
+                return None
+            keep = site.get("keep_name_contains",
+                            airports.get("keep_name_contains", []))
+            name = fp.tags.get("name", "").lower()
+            if any(word.lower() in name for word in keep):
+                return None
+            return "airport"
+    return None
+
+
+def levels_cap(fp: Footprint, drop: dict) -> float:
+    """Storey cap: ``max_levels``, or ``levels_core.max_levels`` in the core.
+
+    ``[drop.levels_core]`` is opt-in. It raises the cap only for footprints
+    whose nearest city/town node is named in ``names`` and lies within
+    ``radius_m``, so inner London's period 6-8 storey blocks survive without
+    letting 1970s town-centre blocks through in Canterbury or Oxford.
+    """
+    cap = float(drop.get("max_levels", 6))
+    core = drop.get("levels_core")
+    if core and fp.core_name in core.get("names", []) \
+            and fp.core_distance <= float(core.get("radius_m", 0.0)):
+        return float(core.get("max_levels", cap))
+    return cap
 
 
 def is_modern_slab(fp: Footprint, era: dict) -> bool:
@@ -695,7 +797,7 @@ def drop_reason(fp: Footprint, era: dict) -> str | None:
     if year is not None and year >= drop.get("min_start_date", 1945):
         return "start_date"
     levels = parse_metres(tags.get("building:levels"))
-    if levels is not None and levels > drop.get("max_levels", 6):
+    if levels is not None and levels > levels_cap(fp, drop):
         return "levels"
     building = tags.get("building", "yes")
     halls = drop.get("modern_halls")
@@ -715,6 +817,9 @@ def drop_reason(fp: Footprint, era: dict) -> str | None:
     landuse = set(drop.get("landuse", ["retail", "commercial"]))
     if landuse & set(fp.landuse_kinds):
         return "landuse"
+    site_reason = post_war_site_reason(fp, era)
+    if site_reason:
+        return site_reason
     ghsl = era["ghsl"]
     if fp.ghsl >= ghsl.get("built_fraction", 0.15):
         return None
@@ -1295,6 +1400,12 @@ def assign_settlements(footprints: list[Footprint], places, era, theatre: Theatr
     if not places:
         return
     radii = era["ghsl"]["settlement_radius_m"]
+    # Optional per-node override keyed by the OSM place name (spec 0010 R04):
+    # the London place=city node needs the playbook's 8,000 m radius so the
+    # inner suburbs classify as a city, but applying 8,000 m to every
+    # place=city node would swallow the Kent/Sussex villages around Canterbury
+    # and Chichester. Absent table = the rank radii only.
+    named = era["ghsl"].get("settlement_radius_names", {})
     lons = np.asarray([p[1] for p in places])
     lats = np.asarray([p[2] for p in places])
     px, py = project(theatre, lons, lats)
@@ -1304,7 +1415,7 @@ def assign_settlements(footprints: list[Footprint], places, era, theatre: Theatr
     cy = np.asarray([fp.polygon.centroid.y for fp in footprints])
     assigned = np.zeros(len(footprints), dtype=bool)
     for i in order:
-        radius = radii.get(kinds[i], 0)
+        radius = named.get(places[i][3], radii.get(kinds[i], 0))
         if radius <= 0:
             continue
         d2 = (cx - px[i]) ** 2 + (cy - py[i]) ** 2
@@ -1324,7 +1435,7 @@ def assign_core_distance(footprints: list[Footprint], places, theatre: Theatre) 
     """
     if not footprints or not places:
         return
-    core = [(kind, lon, lat) for kind, lon, lat, _name in places
+    core = [(kind, lon, lat, name) for kind, lon, lat, name in places
             if kind in ("city", "town")]
     if not core:
         return
@@ -1336,9 +1447,10 @@ def assign_core_distance(footprints: list[Footprint], places, theatre: Theatre) 
     tree = STRtree([Point(float(x), float(y)) for x, y in zip(px, py)])
     nearest = np.atleast_1d(tree.nearest([fp.polygon.centroid for fp in footprints]))
     for fp, index in zip(footprints, nearest.tolist()):
-        kind, _, _ = core[int(index)]
+        kind, _, _, name = core[int(index)]
         centre = fp.polygon.centroid
         fp.core_kind = kind
+        fp.core_name = name
         fp.core_distance = math.hypot(centre.x - float(px[index]),
                                       centre.y - float(py[index]))
 
@@ -2945,6 +3057,7 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
     else:
         era = load_era(era_name)
         era_digest = file_hash(ERA_ROOT / f"{era_name}.toml")
+    prepare_era_sites(era, theatre)
     defaults, roof_tags = archetype_defaults(era)
     if tiled:
         config_path = theatre.lock_path.with_name("structures.toml")
