@@ -130,10 +130,11 @@ Distances are 3D camera distances, so altitude naturally pushes everything outwa
   the theatre landmark list.
 - Decode and `MultiMesh` buffer assembly run on a worker thread (same pattern as
   `TiledDetailTerrain`); the main thread only commits buffers within its budget.
-- Baked and network geometry is one raw surface per cell and category, allocated once
-  and patched in ≤ 9,600-vertex region updates; the instance stays hidden until the
-  surface is complete. The frame cost is bounded without one draw node per upload
-  chunk.
+- Baked and network geometry is one raw surface per cell and category, capped at
+  48,000 vertices, allocated once and patched in ≤ 9,600-vertex region updates; the
+  AABB scan is a separate step and the instance stays hidden until the surface is
+  complete. The frame cost is bounded without one draw node per upload chunk, and the
+  cap keeps the `MeshAddSurface` zero-buffer copy below ~0.9 ms per step.
 - Cell origins are rebased with `RenderOrigin`/`WorldRoot` (ADR-0006); per-instance
   positions are float32 relative to the cell, so precision is millimetric.
 - When a structures bundle exists, `OsmDetail` skips its building stage.

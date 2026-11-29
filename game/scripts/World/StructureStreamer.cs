@@ -46,8 +46,12 @@ public sealed partial class StructureStreamer : Node3D
     private const int MaxVerticesPerUpload = 9_600;   // multiple of 6 (whole quads)
     // One mesh instance (and surface) per cell and category; only a category
     // larger than this is split, so the instance count stays far below the old
-    // one-per-upload-chunk scheme (spec 0009, geometry-instance headroom).
-    private const int MaxVerticesPerSurface = 65_535;   // multiple of 3, 16-bit safe
+    // one-per-upload-chunk scheme (spec 0009, geometry-instance headroom). The
+    // cap bounds the zero-filled surface one frame hands to MeshAddSurface:
+    // 65,535 vertices cost 1.8-2.3 ms in one step (AABB scan plus copy), 48,000
+    // 0.8-0.9 ms for the copy with the scan in its own step, while the extra
+    // surfaces keep structGeoms under 650.
+    private const int MaxVerticesPerSurface = 48_000;   // multiple of 6 (whole quads)
     private static readonly int[] FlatRoofColours = { 0, 1, 5 };
 
     private enum Kind
@@ -1579,7 +1583,8 @@ public sealed partial class StructureStreamer : Node3D
     /// region updates over later frames, then shows the single instance. Raw
     /// zero-filled buffers are used so positions and the interleaved colour/UV
     /// attribute buffer stay separate and can both be written by byte offset; the
-    /// AABB is computed from the real vertices (a zero-filled surface has none).
+    /// AABB is computed from the real vertices (a zero-filled surface has none)
+    /// in a step of its own, before the allocation.
     /// </summary>
     private void QueueMeshUploads(Job job, List<Vector3> vertices, List<Vector2> uv,
         List<Vector2> uv2, List<Color> colors, string name, Material material, Vector4 fade,
@@ -1606,7 +1611,13 @@ public sealed partial class StructureStreamer : Node3D
             job.Bytes += count * 44L;
             ArrayMesh? mesh = null;
             MeshInstance3D? instance = null;
+            Aabb aabb = default;
             List<Action> steps = job.CommitSteps!;
+
+            // The bounds scan is its own step: it is the second most expensive
+            // part of the old allocation step, and the budget check after it
+            // lets the allocation own a fresh frame when the scan overruns.
+            steps.Add(() => aabb = SurfaceBounds(vertices, from, count));
 
             // One frame allocates the surface; the zero data is never rendered
             // because the instance stays hidden until every slice is patched.
@@ -1615,7 +1626,6 @@ public sealed partial class StructureStreamer : Node3D
                 mesh = new ArrayMesh();
                 var vertexData = new byte[count * _vertexStride];
                 var attributeData = new byte[count * _attributeStride];
-                Aabb aabb = SurfaceBounds(vertices, from, count);
                 var surface = new Godot.Collections.Dictionary
                 {
                     { "primitive", (long)RenderingServer.PrimitiveType.Triangles },
