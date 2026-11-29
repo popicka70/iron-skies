@@ -256,7 +256,7 @@ Phase C — runtime
     unchanged landmarks keep the same part triangle counts and height ranges;
     their stills differ from the 13c/13d stills only in the cloud field and
     the animated sea surface (reported in the 13e review).
-14. [ ] Dam archetype on a synthetic test valley (no real dam in the square); first real
+14. [x] Dam archetype on a synthetic test valley (no real dam in the square); first real
     dam in the next region.
 
     **Result (2026-11-29, `feature/0009-dam`).** The recipe is shared by the renderer
@@ -583,3 +583,4 @@ visible at 400 km/h.
 - 2026-11-29 — `ab89365` — 13e: optional `west_towers_m`, `crossing_m`, `crossing_spire` for abbey/cathedral/church (Rouen 151 m crossing spire, Saint-Ouen lantern, towerless Mont-Saint-Michel and Ardenne); `--landmarks-only` rewrite, guarded in review against footprint changes. Normandy digest `2427c419…` (reproduced by a clean rebuild), R02 `1c694b73…`. DeepSeek, reviewed by Claude.
 - 2026-11-29 — `632822a` — era tuning (remaining work 5): opt-in `[drop.modern_slabs]` (long bars/towers outside city/town cores) and `[drop.modern_halls]` (≥ 2,500 m² in industrial/commercial zones, railway/port/mill exempt); Normandy −660 records, digest `f51a3406…` (reproduced in review); settlement-edge houses left (no clean signature). DeepSeek, reviewed by Claude.
 - 2026-11-29 — `d38dbcf` — step 15: engine-free obstacle query in `IronSkies.FlightModel.World` (shared v2 decoder, record/extruded/bridge/landmark boxes, swept segment test, lazy LRU field in P7 region order) and the structure crash check in `AircraftSimulator`, wired into single player and the server. Follow-ups: PCK-aware discovery, L2 prisms not obstacles, a physics-tick cost metric. DeepSeek, reviewed by Claude.
+- 2026-11-29 — `834c783` — step 14: `dam` landmark recipe (gravity/arch, level crest above the valley floor, abutment cut-off, spillway, valve house, obstacle hulls; engine-free `DamGeometry` with synthetic-valley tests); Barrage de Vezins (manual crest) and La Roche-qui-Boit in R02, R02 digest `4cdb47f9…`. Review: concrete colour by palette lookup, bascule bridges kept in the landmarks-only guard. Known limit: the 30 m DEM smooths the Sélune gorge, so Vezins stands as a short wall on gentle ground instead of spanning a gorge. DeepSeek, reviewed by Claude.
