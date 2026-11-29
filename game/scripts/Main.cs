@@ -467,6 +467,7 @@ public partial class Main : Node3D
         _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
         ResetFlight();
         WarmUp(_definition);
+        ResetTelemetryCounters();
 
         GD.Print($"Iron Skies — {_definition.DisplayName} over {_heightmap.Meta.Name}");
         GD.Print("WASD throttle/rudder, arrows pitch/roll, R to reset.");
@@ -824,6 +825,21 @@ public partial class Main : Node3D
         double pause = (total - _telemetryGcPause).TotalMilliseconds;
         _telemetryGcPause = total;
         return pause;
+    }
+
+    /// <summary>
+    /// Starts the per-sample deltas at the end of loading, so the first sample does
+    /// not report JIT/startup allocations and collections as if they happened in the
+    /// first second of flight.
+    /// </summary>
+    private void ResetTelemetryCounters()
+    {
+        _telemetryGcPause = GC.GetTotalPauseDuration();
+        _telemetryAllocatedBytes = GC.GetTotalAllocatedBytes(true);
+        _telemetryGen0 = GC.CollectionCount(0);
+        _telemetryGen1 = GC.CollectionCount(1);
+        _telemetryGen2 = GC.CollectionCount(2);
+        _telemetryTimer = 0.0;
     }
 
     /// <summary>
