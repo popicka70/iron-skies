@@ -174,6 +174,8 @@ public partial class Main : Node3D
     private int _structuresPathIndex;
     private double _structuresPathDistance;
     private double _structuresAltitude;
+    private bool _structuresFinished;
+    private double _structuresDrainSeconds;
     private readonly List<StructuresPath> _structuresPaths = new();
     private bool _spawnSet;
     private double _spawnEast;
@@ -1598,6 +1600,23 @@ public partial class Main : Node3D
             return;
         }
 
+        // After the last path, hold the final focus until streaming has drained,
+        // long enough for a telemetry sample to record pending 0 (spec 0009 16c
+        // requires the budget sample to drain; a path can end on a live prefetch).
+        if (_structuresFinished)
+        {
+            _structuresDrainSeconds += dt;
+            if ((_structures.PendingCount == 0 && _structuresDrainSeconds >= 1.25)
+                || _structuresDrainSeconds >= 5.0)
+            {
+                GD.Print("[structures-test] complete");
+                _quitAfterInit = true;
+                GetTree().Quit();
+            }
+
+            return;
+        }
+
         StructuresPath path = _structuresPaths[_structuresPathIndex];
         _sim.Step(new Controls(
             Throttle: 1.0,
@@ -1638,9 +1657,8 @@ public partial class Main : Node3D
         _structuresPathIndex++;
         if (_structuresPathIndex >= _structuresPaths.Count)
         {
-            GD.Print("[structures-test] complete");
-            _quitAfterInit = true;
-            GetTree().Quit();
+            _structuresFinished = true;
+            _structuresDrainSeconds = 0.0;
             return;
         }
 
@@ -1654,6 +1672,8 @@ public partial class Main : Node3D
         (double east, double north, double heading) = path.Sample(0.0);
         _structuresPathIndex = index;
         _structuresPathDistance = 0.0;
+        _structuresFinished = false;
+        _structuresDrainSeconds = 0.0;
         _structuresAltitude = _ground.HeightAt(east, north) + _structuresAgl;
         Quat orientation = Quat.FromHeading(heading);
         _sim.State.Position = new Vec3(east, north, _structuresAltitude);
@@ -2210,14 +2230,13 @@ public partial class Main : Node3D
         _terrain.SetRenderOrigin(_renderOrigin);
         _worldRoot.AddChild(_terrain);
 
-        // World structures (spec 0009) live next to the OSM data they came from;
-        // when present they replace OsmDetail's flat-roofed building extrusions.
+        // World structures (spec 0009) are discovered from every installed region
+        // bundle (spec 0010 P7); when present they replace OsmDetail's flat-roofed
+        // building extrusions.
         _structures = new StructureStreamer { Name = "Structures" };
         if (!HasUserFlag("--no-structures"))
         {
-            string osmDirectory = osmPath.Contains('/')
-                ? osmPath[..osmPath.LastIndexOf('/')] : directory;
-            _structures.Build(_heightmap, osmDirectory);
+            _structures.Build(_heightmap);
         }
 
         _worldRoot.AddChild(_structures);

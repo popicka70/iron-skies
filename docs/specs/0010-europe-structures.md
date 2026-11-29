@@ -240,6 +240,25 @@ P7 [ ] **Runtime multi-bundle catalog.** `StructureStreamer` reads the region id
    `res://assets/terrain/*/structures/manifest.json`), merges catalogs by cell key
    (ownership guarantees no duplicates; warn on conflicts) and picks the palette per
    region.
+   Implemented 2026-11-29 on `feature/0010-p7-multi-bundle` (not merged): discovery
+   lists `res://assets/terrain/*/structures/manifest.json` with `DirAccess`
+   (exported-`.pck` safe), orders regions by the `registry` arrays (topological sort,
+   id as tie-break), merges cells/blocks into the existing keyed catalogs (earlier
+   region wins, one warning per conflict), unions `landmarks.json` (dedup by key),
+   sets `HasNetwork` from any region's lines and caches one instanced/baked material
+   pair per palette name. `Main` now calls `Build(_heightmap)`; `--no-structures` is
+   unchanged. With R01+R02 installed the summary is
+   `normandy-1944 (434 cells, 30 blocks), seine-cotentin-1944 (9792 cells, 648 blocks);
+   10226 cells @ 2000 m, 678 blocks @ 8000 m; palettes normandy`.
+   Border flight Caen (92, −4126) → Bayeux cathedral (−24,466, 5,501) at 150 m AGL,
+   130 m/s: 201 samples, AGL within ±25 m 100 %, worst commit 2.2 ms, average 1.4 ms,
+   pending 0, 666 geometry instances, 2.25 M triangles, 0 hitches — PASS. The scripted
+   test now holds the last path's focus until the streamer drains (≤5 s, at least one
+   telemetry sample with pending 0) instead of quitting on the same frame. Review
+   JPEGs: `r02-bayeux-600m.jpg`, `r01-r02-border-top.jpg`. Identity: with only R01
+   visible the Caen sun-side pose differs from pre-change `main` by mean |Δ| 1.4e-6
+   (max 2 on 3 of 1.44 M pixels) — unchanged.
+
 P8 [x] **Packaging.** `package_terrain.py --structures <id>` produces
    `structures-<id>.tar.xz` with SHA-256 in the manifest; `fetch_terrain_bundle.py`
    installs it; export presets unchanged (bundles stay optional). Measured
