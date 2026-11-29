@@ -216,6 +216,46 @@ Phase C — runtime
     (Abbaye aux Dames 46 m → ≈ 59 m here; Abbaye d'Ardenne is a flat-façade
     ruin). Recorded here and in spec 0010 R02; a per-landmark tower/crossing
     override is the follow-up, not a data fix.
+    **13e** (2026-11-29): per-landmark tower and crossing heights. **Schema**
+    (`tools/mapgen/landmarks.py`): optional `west_towers_m` (apex incl. spire;
+    0 = none, absent = the derived value), `crossing_m` (crossing-tower apex;
+    absent or 0 = none) and `crossing_spire` (default true; false =
+    flat-topped lantern), all metres above the landmark ground and only for
+    `abbey`/`cathedral`/`church`. Validation rejects negative values, a
+    non-zero apex that does not exceed `height_m`, and the fields on other
+    kinds; `landmarks.json` emits each key only when present, so entries
+    without them stay byte-identical. **LandmarkKit**: west towers use the
+    given apex with the derived shaft-to-apex proportion (2.1/3.3 romanesque,
+    2.6/3.9 gothic; 0 skips them) and the church west tower uses the same
+    apex. A crossing tower is a square shaft (0.9 × nave width, clamped 6–16
+    m) at 60 % of the length from the west, shaft to 55 % of the apex and an
+    octagonal spire to the apex (8 sides near, 4 coarse), or a flat cap when
+    `crossing_spire = false`. **Data**: Abbaye aux Dames `west_towers_m = 46`
+    (abbayes-normandie.com); Ardenne `west_towers_m = 0` (flat ruin façade,
+    Persée); Bayeux `west_towers_m = 76.6`, `crossing_m = 75`,
+    `crossing_spire = true` (Wikipedia fr west spires 76.60 m;
+    franceeternelle.fr tour-lanterne 75 m); Rouen Cathedral
+    `west_towers_m = 82`, `crossing_m = 151` (cathedrale-rouen.net: Tour
+    Saint-Romain 82 m, Tour de Beurre 75 m, spire 151 m); Saint-Ouen
+    `west_towers_m = 76.5`, `crossing_m = 82`, `crossing_spire = false`
+    (Wikipedia fr tour centrale 82 m, "ne fait pas lanterne"; Adolphe Joanne,
+    "La Normandie" 76.50 m west towers, which corrects the brief's ~85 m);
+    Mont-Saint-Michel `west_towers_m = 0`, `crossing_m = 74.5` (Wikipedia fr
+    34.70 m tower + 39.80 m spire above the abbey floor; the brief's 45 m is
+    lower than the source). **Bundles**: Normandy digest `2427c419…` (466
+    files, 434 cells, 234,707 records, 11 landmarks, 0 issues); R02
+    `1c694b73…` (10,442 files, 9,792 cells, 3,130,528 records, 7 landmarks,
+    0 issues), rewritten with the new `build_structures.py
+    --landmarks-only`, which touches only `landmarks.json` and
+    `counts.landmarks`; a full `--force` build and a landmarks-only rewrite
+    of the previous landmark file differ by 0 bytes. Side views retaken at
+    the 13d poses: `landmark-abbaye-aux-dames-side.jpg`,
+    `landmark-abbaye-d-ardenne-side.jpg`, `landmark-bayeux-cathedral-side.jpg`,
+    `landmark-rouen-cathedral-side.jpg`, `landmark-rouen-saint-ouen-side.jpg`
+    and `landmark-mont-saint-michel-abbey-side.jpg` (1280×720 q82). The five
+    unchanged landmarks keep the same part triangle counts and height ranges;
+    their stills differ from the 13c/13d stills only in the cloud field and
+    the animated sea surface (reported in the 13e review).
 14. [ ] Dam archetype on a synthetic test valley (no real dam in the square); first real
     dam in the next region.
 
@@ -382,3 +422,4 @@ visible at 400 km/h.
 - 2026-11-29 — geometry-instance headroom — one raw surface + hidden instance per cell and category, patched in 9,600-vertex region updates instead of one instance per chunk: `structGeoms` 883 → 638, worst commit 4.1 → 3.3 ms, triangles unchanged and review stills pixel-identical apart from clouds/AA. DeepSeek V4.1 Flash.
 - 2026-11-29 — geometry headroom follow-up — the 65,535-vertex surface allocation was the worst-frame regression (0.9–1.2 ms AABB scan + 0.7–1.1 ms `MeshAddSurface` copy in one step); surfaces are capped at 48,000 vertices and the AABB scan is its own step. Four-path: `structGeoms` 638 → 648, worst 3.3 → 3.1 ms; three one-path runs 3.5 / 3.4 / 3.4 ms, geoms 634; fixed-fps review captures mean |Δ| 0.0000. DeepSeek V4.1 Flash.
 - 2026-11-29 — `35e74ed` — step 13d: Abbaye aux Dames, Saint-Pierre, Bénouville, Fontaine-Henry, Creully, Ardenne (Horsa bridge skipped: fixed beam; Carpiquet hangars generic). Digest `23b8a927…` (466 files, 11 landmarks), reproduced by a clean rebuild in review. Step 13 done; tower/crossing override for abbeys/cathedrals is a LandmarkKit follow-up. DeepSeek, reviewed by Claude.
+- 2026-11-29 — `ab89365` — 13e: optional `west_towers_m`, `crossing_m`, `crossing_spire` for abbey/cathedral/church (Rouen 151 m crossing spire, Saint-Ouen lantern, towerless Mont-Saint-Michel and Ardenne); `--landmarks-only` rewrite, guarded in review against footprint changes. Normandy digest `2427c419…` (reproduced by a clean rebuild), R02 `1c694b73…`. DeepSeek, reviewed by Claude.

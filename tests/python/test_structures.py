@@ -482,8 +482,65 @@ class LandmarkSchemaTests(unittest.TestCase):
         self.assertEqual(spec.style, "")
         self.assertTrue(spec.replace_generic)
         self.assertIsNone(spec.chimneys)
+        self.assertIsNone(spec.west_towers_m)
+        self.assertIsNone(spec.crossing_m)
+        self.assertIsNone(spec.crossing_spire)
         self.assertEqual(lm.osm_area_id(spec.osm), 84)          # way 42 → 2×42
         self.assertEqual(lm.osm_area_id("relation/42"), 85)     # relation → 2n+1
+
+    def test_tower_fields_parsed(self):
+        text = (
+            self.MANUAL_ENTRY +
+            'west_towers_m = 46.0\n'
+            'crossing_m = 70.0\n'
+            'crossing_spire = false\n')
+        spec = lm.load_landmarks(self.write_toml(text))[0]
+        self.assertEqual(spec.west_towers_m, 46.0)
+        self.assertEqual(spec.crossing_m, 70.0)
+        self.assertIs(spec.crossing_spire, False)
+
+    def test_zero_tower_fields_are_present(self):
+        text = self.MANUAL_ENTRY + 'west_towers_m = 0\ncrossing_m = 0\n'
+        spec = lm.load_landmarks(self.write_toml(text))[0]
+        self.assertEqual(spec.west_towers_m, 0.0)
+        self.assertEqual(spec.crossing_m, 0.0)
+        self.assertIsNone(spec.crossing_spire)
+
+    def test_tower_fields_validation(self):
+        cases = {
+            "west negative": self.MANUAL_ENTRY + 'west_towers_m = -1.0\n',
+            "crossing negative": self.MANUAL_ENTRY + 'crossing_m = -1.0\n',
+            "west below ridge": self.MANUAL_ENTRY + 'west_towers_m = 9.0\n',
+            "crossing below ridge": self.MANUAL_ENTRY + 'crossing_m = 9.0\n',
+            "west on castle": self.OSM_ENTRY + 'west_towers_m = 40.0\n',
+            "crossing on castle": self.OSM_ENTRY + 'crossing_m = 40.0\n',
+            "spire flag on castle": self.OSM_ENTRY + 'crossing_spire = true\n',
+            "spire flag not bool": self.MANUAL_ENTRY + 'crossing_spire = "yes"\n',
+        }
+        for label, text in cases.items():
+            with self.subTest(case=label):
+                path = self.write_toml(text)
+                with self.assertRaises(SystemExit) as raised:
+                    lm.load_landmarks(path)
+                self.assertIn("[[landmark]]", str(raised.exception))
+                self.assertIn("a-church" if "castle" not in label else "a-castle",
+                              str(raised.exception))
+
+    def test_landmark_entry_emits_only_present_tower_fields(self):
+        ring = ((0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0))
+        plain = lm.load_landmarks(self.write_toml(self.MANUAL_ENTRY))[0]
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(plain, ring, (5.0, 5.0)), (0, 0))
+        for key in ("west_towers_m", "crossing_m", "crossing_spire"):
+            self.assertNotIn(key, entry)
+        text = (self.MANUAL_ENTRY + 'west_towers_m = 46.0\n'
+                'crossing_m = 70.0\ncrossing_spire = false\n')
+        spec = lm.load_landmarks(self.write_toml(text))[0]
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(spec, ring, (5.0, 5.0)), (0, 0))
+        self.assertEqual(entry["west_towers_m"], 46.0)
+        self.assertEqual(entry["crossing_m"], 70.0)
+        self.assertIs(entry["crossing_spire"], False)
 
     def test_node_entry_supplies_rectangle(self):
         spec = lm.load_landmarks(self.write_toml(self.NODE_ENTRY))[0]

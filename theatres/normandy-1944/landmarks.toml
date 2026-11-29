@@ -54,11 +54,11 @@ osm = "way/155702894"
 # Wikipedia fr:Abbaye aux Dames de Caen gives the plan dimensions only; the
 # nave is described as lower than Saint-Étienne's 20.8 m vault, so the ridge is
 # ≈ 18 m. The 19th-century twin west towers are 46 m
-# (abbayes-normandie.com guide: "culminent à 46 mètres"). The romanesque abbey
-# recipe derives the tower apex from 3.3 × the ridge, i.e. ≈ 59 m here: the
-# towers therefore read taller than the real 19th-century towers. Data only;
-# a per-landmark tower-height override is a recipe item, not a data fix.
+# (abbayes-normandie.com guide: "culminent à 46 mètres"). west_towers_m sets
+# the tower apex directly (spec 0009 step 13e); without it the romanesque
+# recipe would derive ≈ 59 m from 3.3 × the ridge.
 height_m = 18.0
+west_towers_m = 46.0
 style = "romanesque"
 replace_generic = true
 
@@ -146,10 +146,10 @@ osm = "way/264101081"
 # Persée, "Saint-Germain-la-Blanche-Herbe (Calvados). Abbaye d'Ardenne" (2002):
 # the south-west façade is 36 m long and 17 m high; the church was bombed in
 # June 1944 and is semi-ruined, so height_m is the standing wall height (17 m).
-# The ruin has a flat west façade, no towers; the abbey recipe's twin west
-# towers derive to 3.3 × ridge (≈ 56 m) and are an artefact here. Flagged for a
-# `ruined` style variant in LandmarkKit rather than worked around in data.
+# The ruin has a flat west façade, no towers: `west_towers_m = 0` skips the
+# recipe's derived twin towers (spec 0009 step 13e).
 height_m = 17.0
+west_towers_m = 0.0
 style = "romanesque"
 replace_generic = true
 
