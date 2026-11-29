@@ -151,6 +151,10 @@ public partial class Main : Node3D
     private bool _quitAfterInit;
     private bool _telemetryEnabled;
     private TimeSpan _telemetryGcPause;
+    private long _telemetryAllocatedBytes;
+    private int _telemetryGen0;
+    private int _telemetryGen1;
+    private int _telemetryGen2;
     private double _telemetryTimer;
     private double _throttle = 0.75;
     private double _brake;
@@ -269,6 +273,7 @@ public partial class Main : Node3D
 
         _airStart = HasUserFlag("--air-start");
         _telemetryEnabled = HasUserFlag("--telemetry");
+        AllocProbe.Enabled = HasUserFlag("--alloc-profile");
         _missionTest = HasUserFlag("--mission-test") || HasUserFlag("--hunt-test");
         _damageTest = HasUserFlag("--damage-test");
         _takeoffTest = HasUserFlag("--takeoff-test");
@@ -468,6 +473,7 @@ public partial class Main : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        long probe = AllocProbe.Mark();
         if (_quitAfterInit)
         {
             return;
@@ -487,6 +493,9 @@ public partial class Main : Node3D
         {
             ReadControls();
         }
+
+        AllocProbe.Add(AllocProbe.Input, probe);
+        probe = AllocProbe.Mark();
 
         var playerControls = new Controls(
             Elevator: _elevator,
@@ -646,6 +655,8 @@ public partial class Main : Node3D
         }
 
         UpdateRenderOrigin();
+        AllocProbe.Add(AllocProbe.Sim, probe);
+        probe = AllocProbe.Mark();
         _aircraft.GlobalTransform = SimBridge.ToGodot(
             _sim.State.Orientation, _sim.State.Position, _renderOrigin);
         _aircraft.UpdateFrom(_sim, delta);
@@ -704,8 +715,12 @@ public partial class Main : Node3D
                      + $"agl={_sim.State.Position.Z - ground:F1} "
                      + $"speed={_sim.Telemetry.SpeedMs:F1}");
         }
+        AllocProbe.Add(AllocProbe.Visuals, probe);
+        probe = AllocProbe.Mark();
 
         _audio.UpdateFrom(_sim, _throttle);
+        AllocProbe.Add(AllocProbe.Audio, probe);
+        probe = AllocProbe.Mark();
         _hud.Visible = _hudVisible;
         _crosshair.Visible = _hudVisible;
         _cockpitPanel.Visible = _hudVisible && _cameraMode == CameraMode.Cockpit;
@@ -720,7 +735,11 @@ public partial class Main : Node3D
             GD.Print($"[stream] OSM focus update {osmMilliseconds:0.0} ms");
         }
 
+        AllocProbe.Add(AllocProbe.Streamers, probe);
+        probe = AllocProbe.Mark();
         UpdateCamera();
+        AllocProbe.Add(AllocProbe.Camera, probe);
+        probe = AllocProbe.Mark();
 
         if (_takeoffTest)
         {
@@ -765,6 +784,9 @@ public partial class Main : Node3D
             UpdateMission(delta);
         }
 
+        AllocProbe.Add(AllocProbe.Mission, probe);
+        probe = AllocProbe.Mark();
+
         if (_missionTest)
         {
             RunMissionTest();
@@ -776,6 +798,7 @@ public partial class Main : Node3D
             if (_downTimer > 5.0 && _mission is null)
             {
                 ResetFlight();
+                AllocProbe.Add(AllocProbe.PhysicsOther, probe);
                 return;
             }
         }
@@ -785,6 +808,8 @@ public partial class Main : Node3D
             GD.PushError("Simulation diverged; resetting.");
             ResetFlight();
         }
+
+        AllocProbe.Add(AllocProbe.PhysicsOther, probe);
     }
 
     /// <summary>
@@ -798,6 +823,29 @@ public partial class Main : Node3D
         double pause = (total - _telemetryGcPause).TotalMilliseconds;
         _telemetryGcPause = total;
         return pause;
+    }
+
+    /// <summary>
+    /// Process-wide managed allocation and collection counts since the previous
+    /// sample. The allocation rate is what drives the gen0/gen1 pauses that
+    /// <c>gcPauseMs</c> records; keeping both in one place makes the audit
+    /// self-checking (spec 0009 remaining work 8).
+    /// </summary>
+    private (double AllocMb, int Gen0, int Gen1, int Gen2) AllocationSinceLastSample()
+    {
+        long allocated = GC.GetTotalAllocatedBytes(true);
+        double megabytes = (allocated - _telemetryAllocatedBytes) / 1048576.0;
+        _telemetryAllocatedBytes = allocated;
+        int gen0 = GC.CollectionCount(0);
+        int gen1 = GC.CollectionCount(1);
+        int gen2 = GC.CollectionCount(2);
+        int delta0 = gen0 - _telemetryGen0;
+        int delta1 = gen1 - _telemetryGen1;
+        int delta2 = gen2 - _telemetryGen2;
+        _telemetryGen0 = gen0;
+        _telemetryGen1 = gen1;
+        _telemetryGen2 = gen2;
+        return (megabytes, delta0, delta1, delta2);
     }
 
     private void EmitTelemetry(double delta)
@@ -814,6 +862,8 @@ public partial class Main : Node3D
         }
 
         _telemetryTimer = 0.0;
+        (double allocMb, int gen0, int gen1, int gen2) = AllocationSinceLastSample();
+        double gcPauseMs = GcPauseSinceLastSample();
         double detailMb = _patchManager?.ResidentDetailMegabytes ?? 0.0;
         double patchMb = _patchManager?.ResidentHeightmapMegabytes ?? 0.0;
         double osmMb = _osm?.ResidentMegabytes ?? 0.0;
@@ -851,7 +901,13 @@ public partial class Main : Node3D
             ["structWorkFrames"] = _structures?.WorkFrames ?? 0,
             // Runtime GC pause time during this sample (all threads stop). Global
             // pauses of 12-25 ms exist even with --no-structures (spec 0009 16c).
-            ["gcPauseMs"] = Math.Round(GcPauseSinceLastSample(), 1),
+            ["gcPauseMs"] = Math.Round(gcPauseMs, 1),
+            // Managed allocation rate and collection counts since the previous
+            // sample; gc0/gc1/gc2 are deltas, not cumulative counts.
+            ["allocMB"] = Math.Round(allocMb, 2),
+            ["gc0"] = gen0,
+            ["gc1"] = gen1,
+            ["gc2"] = gen2,
             ["totalMb"] = Math.Round(detailMb + patchMb + osmMb, 1),
             // Renderer cost, for the aircraft LOD/perf pass (spec 0002 step 5).
             ["drawCalls"] = RenderingServer.GetRenderingInfo(
@@ -873,16 +929,21 @@ public partial class Main : Node3D
             ["speedMs"] = Math.Round(_sim.Telemetry.SpeedMs, 1),
         };
         GD.Print("[telemetry] " + JsonSerializer.Serialize(sample));
+        AllocProbe.Sample();
     }
 
     public override void _Process(double delta)
     {
+        AllocProbe.Frame();
+        long probe = AllocProbe.Mark();
         if (_quitAfterInit)
         {
             return;
         }
 
         EmitTelemetry(delta);
+        AllocProbe.Add(AllocProbe.Telemetry, probe);
+        probe = AllocProbe.Mark();
 
         // The HUD is not a hot path: update it at 10 Hz and reuse one builder.
         _hudTimer += delta;
@@ -933,6 +994,7 @@ public partial class Main : Node3D
         }
 
         UpdateHud();
+        AllocProbe.Add(AllocProbe.Hud, probe);
 
         if (_screenshotPath is not null && !_screenshotStarted && _tick >= _screenshotTicks)
         {

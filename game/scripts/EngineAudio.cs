@@ -52,8 +52,10 @@ public sealed partial class EngineAudio : AudioStreamPlayer
 
     public override void _Process(double delta)
     {
+        long probe = AllocProbe.Mark();
         if (_playback is null)
         {
+            AllocProbe.Add(AllocProbe.EngineAudio, probe);
             return;
         }
 
@@ -95,6 +97,8 @@ public sealed partial class EngineAudio : AudioStreamPlayer
 
             _playback.PushFrame(new Vector2((float)sample, (float)sample));
         }
+
+        AllocProbe.Add(AllocProbe.EngineAudio, probe);
     }
 
     public override void _ExitTree()

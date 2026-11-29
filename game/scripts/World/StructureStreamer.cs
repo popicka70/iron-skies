@@ -824,8 +824,10 @@ public sealed partial class StructureStreamer : Node3D
 
     public override void _Process(double delta)
     {
+        long probe = AllocProbe.Mark();
         if (!_enabled)
         {
+            AllocProbe.Add(AllocProbe.Structures, probe);
             return;
         }
 
@@ -897,6 +899,8 @@ public sealed partial class StructureStreamer : Node3D
         {
             WorstCommitMilliseconds = frame;
         }
+
+        AllocProbe.Add(AllocProbe.Structures, probe);
     }
 
     // ------------------------------------------------------------------ loading

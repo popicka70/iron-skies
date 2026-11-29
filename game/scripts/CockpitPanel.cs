@@ -32,6 +32,7 @@ public sealed partial class CockpitPanel : Control
 
     public override void _Process(double delta)
     {
+        long probe = AllocProbe.Mark();
         Vector2 viewport = GetViewportRect().Size;
         if (Size != viewport)
         {
@@ -43,6 +44,8 @@ public sealed partial class CockpitPanel : Control
         {
             QueueRedraw();
         }
+
+        AllocProbe.Add(AllocProbe.Cockpit, probe);
     }
 
     public override void _Draw()
