@@ -450,6 +450,34 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(chunks[0][0], line[0])
         self.assertEqual(chunks[-1][-1], line[-1])
 
+    def test_long_bridge_is_split_within_midpoint_slack(self):
+        # Paris R03 found a rail way tagged bridge=yes over 7.9 km. It must be
+        # chunked, or its midpoint assignment leaves the block by kilometres.
+        way = net.Way(77, {"railway": "rail", "bridge": "yes"},
+                      [(0.0, 0.0), (0.0, 7900.0)])
+        result = net.process_way(self.theatre(), ERA, way, lambda e, n: 0.0)
+        self.assertTrue(result.kept)
+        self.assertEqual(result.bridge, "truss")
+        self.assertGreater(len(result.chunks), 1)
+        for _grid, _x, _y, line in result.chunks:
+            self.assertTrue(line.flags & sc.LINE_BRIDGE)
+            self.assertLessEqual(net.line_length(line.points),
+                                 net.BRIDGE_CHUNK_M + 1e-6)
+
+    def test_block_over_cap_drops_smallest_prisms(self):
+        meshes, areas = [], []
+        ring = [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)]
+        triangles = [(0, 1, 2), (0, 2, 3)]
+        for index in range(bs.BLOCK_MAX_MESHES + 10):
+            meshes.append(sc.Mesh(index, 0, 0, 0, 0, 3.0, 0.0, [ring], triangles))
+            areas.append(float(index))
+        blob, dropped, kept = bs.encode_block_within_caps(
+            1, 2, [], meshes, areas, [])
+        _x, _y, _records, out, _lines = sc.decode_cell_full(blob)
+        self.assertEqual((dropped, kept, len(out)),
+                         (10, bs.BLOCK_MAX_MESHES, bs.BLOCK_MAX_MESHES))
+        self.assertEqual(min(mesh.id for mesh in out), 10)
+
     def test_codec_round_trip_with_lines(self):
         lines = [sc.Line(sc.LINE_KIND_ID["rail"], sc.LINE_BRIDGE, sc.BRIDGE_ID["truss"], 3.8,
                          [(1.5, 2.5), (80.0, 2.5)])]

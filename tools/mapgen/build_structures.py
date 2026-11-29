@@ -1079,6 +1079,14 @@ def height_sampler(theatre: Theatre):
 BLOCK_BUFFER_M = 4.0          # close gaps between neighbours before merging
 BLOCK_SIMPLIFY_M = 6.0
 BLOCK_MIN_AREA_M2 = 300.0
+# Per-block L2 caps, kept in sync with tools/check_structures.py. Central Paris
+# exceeds them (9,517 prisms / 1.09 MiB in one 8 km block). Rather than fail the
+# bundle, drop the smallest merged prisms until both caps hold: at 5–20 km a
+# sub-500 m² piece is under a pixel, and the L2 product is town massing, not a
+# cadastral copy. Only blocks over a cap are touched, so other regions keep
+# their byte-identical output.
+BLOCK_MAX_MESHES = 8_000
+BLOCK_MAX_BYTES = 1024 * 1024
 OUTPUT_SIMPLIFY_M = 0.3      # the single pass's cell-key / fit polygon tolerance
 
 
@@ -1107,6 +1115,34 @@ def output_cell(fp: Footprint, size: float) -> tuple[int, int]:
     return cell_of_polygon(output_polygon(fp), size)
 
 
+def encode_block_within_caps(x: int, y: int, records, meshes, mesh_areas,
+                             block_lines) -> tuple[bytes, int, int]:
+    """Encode a block, dropping its smallest prisms until the L2 caps hold.
+
+    Returns ``(blob, dropped, kept)``. Sorting by ``(area, id)`` is deterministic,
+    and the surviving meshes keep their original piece order, so a rebuild from
+    the same inputs writes the same bytes.
+    """
+    thinned = 0
+    if len(meshes) > BLOCK_MAX_MESHES:
+        drop = len(meshes) - BLOCK_MAX_MESHES
+        order = sorted(range(len(meshes)), key=lambda i: (mesh_areas[i], meshes[i].id))
+        dropped = set(order[:drop])
+        meshes = [mesh for i, mesh in enumerate(meshes) if i not in dropped]
+        mesh_areas = [area for i, area in enumerate(mesh_areas) if i not in dropped]
+        thinned += drop
+    blob = encode_cell(x, y, records, meshes, block_lines)
+    while len(blob) > BLOCK_MAX_BYTES and meshes:
+        drop = max(1, len(meshes) // 50)
+        order = sorted(range(len(meshes)), key=lambda i: (mesh_areas[i], meshes[i].id))
+        dropped = set(order[:drop])
+        meshes = [mesh for i, mesh in enumerate(meshes) if i not in dropped]
+        mesh_areas = [area for i, area in enumerate(mesh_areas) if i not in dropped]
+        thinned += drop
+        blob = encode_cell(x, y, records, meshes, block_lines)
+    return blob, thinned, len(meshes)
+
+
 def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
                  out: Path, lines: dict | None = None,
                  regions: list[RegionBounds] | None = None,
@@ -1116,7 +1152,9 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
 
     Each merged piece becomes an extruded mesh whose eave is the area-weighted
     mean of the member buildings; church towers are carried as records so
-    spires still read at 5–20 km. Same codec as instance cells. Blocks owned by
+    spires still read at 5–20 km. A block over the L2 mesh/byte caps drops its
+    smallest prisms (deterministically) until both hold, so a very dense city
+    block cannot fail the bundle. Same codec as instance cells. Blocks owned by
     an earlier region in ``regions`` are skipped; returns (entries, skipped).
     When ``tile`` is given the block key must belong to that build tile.
     """
@@ -1160,6 +1198,7 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
             continue
         members = groups.get(key, [])
         meshes = []
+        mesh_areas: list[float] = []
         if members:
             merged = unary_union([fp.polygon.buffer(BLOCK_BUFFER_M, join_style="mitre")
                                   for fp in members])
@@ -1194,15 +1233,20 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
                 meshes.append(Mesh(piece_id, ARCHETYPE_ID["house"], 0, FLAG_EXTRUDED,
                                    ROOF_ID["flat"], float(height[index] / weight[index]),
                                    0.0, local, triangles))
+                mesh_areas.append(piece.area)
         records = [Record(t.id, t.east - ox, t.north - oy, t.elevation, t.yaw, t.length,
                           t.width, t.eave, t.roof, t.pitch, t.archetype, t.variant, t.flags)
                    for t in sorted(tower_groups.get(key, []), key=lambda r: r.id)]
         block_lines = lines.get(key, [])
-        blob = encode_cell(key[0], key[1], records, meshes, block_lines)
+        blob, thinned, kept_meshes = encode_block_within_caps(
+            key[0], key[1], records, meshes, mesh_areas, block_lines)
+        if thinned:
+            print(f"Block {key[0]},{key[1]}: dropped {thinned} smallest prism(s) "
+                  f"for the L2 cap ({kept_meshes} left, {len(blob)} bytes)")
         name = f"blocks/b_{key[0]}_{key[1]}.bin"
         (out / name).write_bytes(blob)
         entries.append({"x": key[0], "y": key[1], "file": name, "records": len(records),
-                        "meshes": len(meshes), "lines": len(block_lines),
+                        "meshes": kept_meshes, "lines": len(block_lines),
                         "bytes": len(blob)})
     if summary:
         print(f"Blocks: {len(entries)} block cells, "

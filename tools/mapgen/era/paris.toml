@@ -1,0 +1,226 @@
+# Era rules for Paris and Île-de-France, June 1944 (city intact).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Copied from era/normandy.toml; only the values commented below differ.
+
+region = "paris"             # era key (year-less), spec 0010 region id is paris-1944
+year = 1944
+palette = "paris"            # game/assets/structures/palettes/paris.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = ["lighthouse", "water_tower", "windmill", "chimney"]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2: dense old towns keep up to 6 levels, but Paris Haussmann blocks
+# are 6–7 storeys plus a mansard, so the 1944 ceiling is 8 here (§6).
+max_levels = 8
+landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # French dual carriageways are post-war
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Paris trams were
+# abolished in 1937 and the modern tram/light rail is dropped, so `tram` stays
+# out of `keep` (playbook §5.3).
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved"]
+drop_tags = { highspeed = "yes" }
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii (250/500/900) except the city radius, which
+# must reach the whole Paris built-up area (9,000 m) or the 1975 mask would drop
+# the pre-war inner suburbs.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 9000 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+
+[density]
+# Maximum buildings per hectare by settlement class; the smallest go first.
+# Playbook §5.2 dense-old-town caps except the city cap: 70/ha keeps the dense
+# Haussmann street wall (60 was tuned for Caen/Rouen) while still thinning
+# courtyards and modern infill.
+max_per_ha = { city = 70, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+eave_m = 5.5                 # suburban pavilion; playbook §6 gives no house eave
+# Playbook §6 Paris house mix and pitch: mansard, mansard, hip at 30–45°.
+roofs = ["mansard", "mansard", "hip"]
+pitch = [30, 45]
+
+[archetypes.townhouse]
+# Playbook §6: 6–7 storeys plus a mansard; 17 m is the lower end of the
+# 17–20 m eave band (about five storeys above the ground floor).
+eave_m = 17.0
+# Playbook §6: repeated mansard dominates the Paris roofscape, with hip corner
+# pavilions; 30–45° is the mansard/mansard-hip pitch range.
+roofs = ["mansard", "mansard", "hip"]
+pitch = [30, 45]
+
+[archetypes.apartment]
+# Playbook §6: the larger Haussmann/early-20th-century block reaches the upper
+# end of the 17–20 m eave band (six storeys above the ground floor).
+eave_m = 20.0
+# Playbook §6: same mansard-dominant Paris roof mix.
+roofs = ["mansard", "mansard", "hip"]
+pitch = [30, 45]
+
+[archetypes.farmhouse]
+eave_m = 4.8
+roofs = ["gable", "half_hip", "gable"]
+pitch = [45, 58]
+
+[archetypes.barn]
+eave_m = 5.0
+roofs = ["gable", "gable", "half_hip"]
+pitch = [40, 55]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.church_tower]
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [70, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.castle]
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [40, 55]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [45, 60]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [45, 58]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+eave_m = 8.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+eave_m = 10.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+eave_m = 35.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"
