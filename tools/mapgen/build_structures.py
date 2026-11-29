@@ -65,6 +65,7 @@ from structures_common import (  # noqa: E402
 GENERATOR = "tools/mapgen/build_structures.py 1"
 OBB_MIN_FILL = 0.80          # footprint area / box area accepted as a box
 MAX_OBB_LENGTH_M = 400.0     # longer boxes are split (checker's plausibility cap)
+MAX_CELL_RECORDS = 12_000    # mirrors tools/check_structures.py's per-cell cap
 MAX_PARTS = 3
 MAX_OUTER_RINGS = 8          # outer rings kept per multipolygon building
 SETTLEMENT_RANK = {"city": 4, "town": 3, "village": 2, "hamlet": 1, "rural": 0}
@@ -1743,7 +1744,39 @@ def generate_records(theatre: Theatre, kept: list[Footprint], defaults: dict,
                 tower.yaw, tower.length, tower.width, tower.eave, tower.roof,
                 tower.pitch, tower.archetype, tower.variant, tower.flags))
             archetypes["church_tower"] += 1
+    cap_cell_records(cells)
     return cells, archetypes, fits, fit_first, towers
+
+
+def cap_cell_records(cells: dict) -> int:
+    """Thin 2 km cells over the checker's 12,000-record cap (spec 0010 R04).
+
+    Central London's densest cells (Westminster/Soho and the City) reach 12,218
+    and 13,688 records, about 3,400 records/km², while
+    ``tools/check_structures.py`` caps a cell at 12,000. Landmark and generated
+    church-tower records are protected; the smallest remaining boxes go first,
+    the same trade-off as the L2 block prism cap. A cell under the cap is left
+    untouched, so every other region stays byte-identical.
+    """
+    dropped = 0
+    for key in sorted(cells):
+        cell = cells[key]
+        if len(cell.records) <= MAX_CELL_RECORDS:
+            continue
+        protected = [r for r in cell.records
+                     if r.flags & FLAG_LANDMARK
+                     or r.archetype == ARCHETYPE_ID["church_tower"]]
+        protected_ids = {r.id for r in protected}
+        ordered = sorted((r for r in cell.records if r.id not in protected_ids),
+                         key=lambda r: (-(r.length * r.width), r.id))
+        room = max(MAX_CELL_RECORDS - len(protected), 0)
+        keep = protected + ordered[:room]
+        lost = len(cell.records) - len(keep)
+        cell.records = keep
+        dropped += lost
+        print(f"Cell {key[0]},{key[1]}: dropped {lost} smallest record(s) "
+              f"for the 2 km cap ({len(keep)} left)")
+    return dropped
 
 
 def write_cells(theatre: Theatre, cells: dict, cell_lines: dict, out: Path,

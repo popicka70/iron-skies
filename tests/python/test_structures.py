@@ -505,6 +505,37 @@ class EraDefaultsTests(unittest.TestCase):
                 self.assertIn(entry["style"], range(8))
 
 
+class CellCapTests(unittest.TestCase):
+    """Spec 0010 R04: the 2 km cell record cap mirrors the checker."""
+
+    def record(self, rid, length, archetype="house", flags=sc.FLAG_DESTRUCTIBLE):
+        return bs.Record(rid, 0.0, 0.0, 0.0, 0.0, length, 10.0, 5.0, 1, 40,
+                         sc.ARCHETYPE_ID[archetype], 0, flags)
+
+    def test_over_cap_cell_drops_smallest_and_keeps_towers_and_landmarks(self):
+        cell = bs.Cell()
+        tower = self.record(1, 7.0, "church_tower", sc.FLAG_MULTIPART)
+        landmark = self.record(2, 8.0, "castle", sc.FLAG_LANDMARK)
+        cell.records = [tower, landmark]
+        for i in range(bs.MAX_CELL_RECORDS + 5):
+            cell.records.append(self.record(100 + i, 10.0 + i * 0.01))
+        dropped = bs.cap_cell_records({(-2, 3): cell})
+        self.assertEqual(dropped, 7)
+        self.assertEqual(len(cell.records), bs.MAX_CELL_RECORDS)
+        ids = {r.id for r in cell.records}
+        self.assertIn(tower.id, ids)
+        self.assertIn(landmark.id, ids)
+        self.assertNotIn(100, ids)      # the smallest house went first
+        self.assertIn(100 + bs.MAX_CELL_RECORDS + 4, ids)
+
+    def test_cell_under_the_cap_is_untouched(self):
+        cell = bs.Cell()
+        cell.records = [self.record(1, 10.0), self.record(2, 12.0)]
+        before = list(cell.records)
+        self.assertEqual(bs.cap_cell_records({(0, 0): cell}), 0)
+        self.assertEqual(cell.records, before)
+
+
 class ClassifyTests(unittest.TestCase):
     def test_landmarks_and_types(self):
         cases = [
