@@ -26,7 +26,15 @@ public static class AllocProbe
     public const int Cockpit = 13;
     public const int EngineAudio = 14;
     public const int PhysicsOther = 15;
-    public const int Count = 16;
+    public const int StructuresDeque = 16;
+    public const int StructuresPrepare = 17;
+    public const int StructuresSteps = 18;
+    public const int StructuresLandmark = 19;
+    public const int StructuresSliceEncode = 20;
+    public const int StructuresRegionUpload = 21;
+    public const int StructuresSurface = 22;
+    public const int StructuresMultiMesh = 23;
+    public const int Count = 24;
 
     private static readonly string[] Names =
     {
@@ -34,7 +42,9 @@ public static class AllocProbe
         "focus/streamers", "camera", "mission", "telemetry",
         "hud", "structures._Process", "terrain._Process", "osm._Process",
         "combat._Process", "cockpit._Process", "engine audio._Process",
-        "physics other",
+        "physics other", "struct dequeue", "struct prepare", "struct steps",
+        "struct landmark", "slice encode", "region upload", "surface add",
+        "multimesh add",
     };
 
     private static readonly long[] Bytes = new long[Count];

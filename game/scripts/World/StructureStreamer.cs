@@ -53,6 +53,17 @@ public sealed partial class StructureStreamer : Node3D
     // 0.8-0.9 ms for the copy with the scan in its own step, while the extra
     // surfaces keep structGeoms under 650.
     private const int MaxVerticesPerSurface = 48_000;   // multiple of 6 (whole quads)
+    // Reused encode/zero-fill buffers. The surface and region API takes byte[]
+    // and copies it synchronously, so the arrays can be recycled instead of
+    // allocating 0.5-1.5 MB of large-object-heap garbage per commit (the main
+    // driver of structure-time GC pauses, spec 0009 item 8). Small remainder
+    // slices are left to the normal allocator; the pool is capped in bytes and
+    // per size so a long flight cannot grow it without bound.
+    private const int PooledBufferBytes = 8 * 1024 * 1024;
+    private const int MinPooledBufferBytes = 4 * 1024;
+    private const int MaxPooledPerSize = 4;
+    private readonly Dictionary<int, Stack<byte[]>> _bufferPool = new();
+    private long _pooledBufferBytes;
     private static readonly int[] FlatRoofColours = { 0, 1, 5 };
 
     private enum Kind
@@ -847,6 +858,8 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
+        AllocProbe.Add(AllocProbe.StructuresDeque, probe);
+        probe = AllocProbe.Mark();
         long start = Stopwatch.GetTimestamp();
         TimeSpan pauseAtStart = GC.GetTotalPauseDuration();
         bool worked = _jobs.Count > 0;
@@ -869,6 +882,8 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
+        AllocProbe.Add(AllocProbe.StructuresLandmark, probe);
+        probe = AllocProbe.Mark();
         while (_jobs.Count > 0)
         {
             double spent = Elapsed(start);
@@ -1644,20 +1659,25 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
+        long probe = AllocProbe.Mark();
         if (job.CommitSteps is null)
         {
             PrepareCommit(job, centreEast, centreNorth);
         }
 
+        AllocProbe.Add(AllocProbe.StructuresPrepare, probe);
+        probe = AllocProbe.Mark();
         while (job.CommitIndex < job.CommitSteps!.Count)
         {
             job.CommitSteps[job.CommitIndex++]();
             if (job.CommitIndex < job.CommitSteps.Count && Elapsed(start) >= budgetMilliseconds)
             {
+                AllocProbe.Add(AllocProbe.StructuresSteps, probe);
                 return false;
             }
         }
 
+        AllocProbe.Add(AllocProbe.StructuresSteps, probe);
         FinishCommit(job, centreEast, centreNorth);
         return true;
     }
@@ -1860,6 +1880,7 @@ public sealed partial class StructureStreamer : Node3D
 
             job.CommitSteps.Add(() =>
             {
+                long probe = AllocProbe.Mark();
                 var multiMesh = new MultiMesh
                 {
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -1884,6 +1905,7 @@ public sealed partial class StructureStreamer : Node3D
                 job.GeometryInstances++;
                 job.TrianglesInstanced += (long)count * _kitTriangles[r];
                 job.Bytes += job.Buffers[r].Length * sizeof(float);
+                AllocProbe.Add(AllocProbe.StructuresMultiMesh, probe);
             });
         }
 
@@ -1944,9 +1966,12 @@ public sealed partial class StructureStreamer : Node3D
             // because the instance stays hidden until every slice is patched.
             steps.Add(() =>
             {
+                long probe = AllocProbe.Mark();
                 mesh = new ArrayMesh();
-                var vertexData = new byte[count * _vertexStride];
-                var attributeData = new byte[count * _attributeStride];
+                byte[] vertexData = RentBuffer(count * _vertexStride);
+                byte[] attributeData = RentBuffer(count * _attributeStride);
+                Array.Clear(vertexData);
+                Array.Clear(attributeData);
                 var surface = new Godot.Collections.Dictionary
                 {
                     { "primitive", (long)RenderingServer.PrimitiveType.Triangles },
@@ -1958,6 +1983,9 @@ public sealed partial class StructureStreamer : Node3D
                 };
                 RenderingServer.MeshAddSurface(mesh.GetRid(), surface);
                 mesh.CustomAabb = aabb;
+                ReturnBuffer(vertexData);
+                ReturnBuffer(attributeData);
+                AllocProbe.Add(AllocProbe.StructuresSurface, probe);
                 instance = new MeshInstance3D
                 {
                     Name = surfaceName,
@@ -1981,13 +2009,20 @@ public sealed partial class StructureStreamer : Node3D
                 int sliceCount = Math.Min(MaxVerticesPerUpload, count - start);
                 steps.Add(() =>
                 {
-                    byte[] vertexData = EncodeVertices(vertices, from + sliceStart, sliceCount);
-                    byte[] attributeData = EncodeAttributes(uv, uv2, colors,
-                        from + sliceStart, sliceCount);
+                    long encodeMark = AllocProbe.Mark();
+                    byte[] vertexData = RentBuffer(sliceCount * _vertexStride);
+                    byte[] attributeData = RentBuffer(sliceCount * _attributeStride);
+                    EncodeVertices(vertices, from + sliceStart, sliceCount, vertexData);
+                    EncodeAttributes(uv, uv2, colors, from + sliceStart, sliceCount, attributeData);
+                    AllocProbe.Add(AllocProbe.StructuresSliceEncode, encodeMark);
+                    long uploadMark = AllocProbe.Mark();
                     RenderingServer.MeshSurfaceUpdateVertexRegion(mesh!.GetRid(), 0,
                         sliceStart * _vertexStride, vertexData);
                     RenderingServer.MeshSurfaceUpdateAttributeRegion(mesh!.GetRid(), 0,
                         sliceStart * _attributeStride, attributeData);
+                    AllocProbe.Add(AllocProbe.StructuresRegionUpload, uploadMark);
+                    ReturnBuffer(vertexData);
+                    ReturnBuffer(attributeData);
                 });
             }
 
@@ -2042,9 +2077,8 @@ public sealed partial class StructureStreamer : Node3D
     }
 
     /// <summary>Positions in the renderer's vertex buffer layout (3×float32).</summary>
-    private byte[] EncodeVertices(List<Vector3> vertices, int from, int count)
+    private void EncodeVertices(List<Vector3> vertices, int from, int count, byte[] bytes)
     {
-        var bytes = new byte[count * _vertexStride];
         Span<byte> span = bytes;
         for (int i = 0; i < count; i++)
         {
@@ -2054,18 +2088,15 @@ public sealed partial class StructureStreamer : Node3D
             BinaryPrimitives.WriteSingleLittleEndian(span[(offset + 4)..], v.Y);
             BinaryPrimitives.WriteSingleLittleEndian(span[(offset + 8)..], v.Z);
         }
-
-        return bytes;
     }
 
     /// <summary>
     /// Colour (RGBA8, same truncation as the engine), UV and UV2 (float32) in the
     /// renderer's interleaved attribute buffer layout.
     /// </summary>
-    private byte[] EncodeAttributes(List<Vector2> uv, List<Vector2> uv2,
-        List<Color> colors, int from, int count)
+    private void EncodeAttributes(List<Vector2> uv, List<Vector2> uv2,
+        List<Color> colors, int from, int count, byte[] bytes)
     {
-        var bytes = new byte[count * _attributeStride];
         Span<byte> span = bytes;
         for (int i = 0; i < count; i++)
         {
@@ -2082,8 +2113,50 @@ public sealed partial class StructureStreamer : Node3D
             BinaryPrimitives.WriteSingleLittleEndian(span[(offset + _uv2Offset)..], b.X);
             BinaryPrimitives.WriteSingleLittleEndian(span[(offset + _uv2Offset + 4)..], b.Y);
         }
+    }
 
-        return bytes;
+    /// <summary>
+    /// Exact-length buffer from the recycling pool. Length must match because the
+    /// rendering API infers the write size from <c>byte[].Length</c>.
+    /// </summary>
+    private byte[] RentBuffer(int length)
+    {
+        if (_bufferPool.TryGetValue(length, out Stack<byte[]>? free) && free.Count > 0)
+        {
+            byte[] buffer = free.Pop();
+            _pooledBufferBytes -= buffer.Length;
+            return buffer;
+        }
+
+        return new byte[length];
+    }
+
+    private void ReturnBuffer(byte[] buffer)
+    {
+        if (buffer.Length < MinPooledBufferBytes)
+        {
+            return;
+        }
+
+        if (!_bufferPool.TryGetValue(buffer.Length, out Stack<byte[]>? free))
+        {
+            if (_pooledBufferBytes + buffer.Length > PooledBufferBytes)
+            {
+                return;
+            }
+
+            free = new Stack<byte[]>(2);
+            _bufferPool[buffer.Length] = free;
+        }
+
+        if (free.Count >= MaxPooledPerSize
+            || _pooledBufferBytes + buffer.Length > PooledBufferBytes)
+        {
+            return;
+        }
+
+        free.Push(buffer);
+        _pooledBufferBytes += buffer.Length;
     }
 
     private void FinishCommit(Job job, double centreEast, double centreNorth)

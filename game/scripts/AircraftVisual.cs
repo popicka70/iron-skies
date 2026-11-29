@@ -426,15 +426,20 @@ public sealed partial class AircraftVisual : Node3D
 
         bool gearDown = gearPosition > 0.04;
         float gearScale = (float)Math.Max(0.05, gearPosition);
-        foreach (Node3D? leg in new[] { _gearMainLeft, _gearMainRight, _gearTail })
+        SetGearLeg(_gearMainLeft, gearDown, gearScale);
+        SetGearLeg(_gearMainRight, gearDown, gearScale);
+        SetGearLeg(_gearTail, gearDown, gearScale);
+    }
+
+    private static void SetGearLeg(Node3D? leg, bool down, float scale)
+    {
+        if (leg is null)
         {
-            if (leg is null)
-            {
-                continue;
-            }
-            leg.Visible = gearDown;
-            leg.Scale = new Vector3(1.0f, gearScale, 1.0f);
+            return;
         }
+
+        leg.Visible = down;
+        leg.Scale = new Vector3(1.0f, scale, 1.0f);
     }
 
     public void SetExternalTransform(FlightModel.Math.Vec3 position, FlightModel.Math.Quat orientation) =>
