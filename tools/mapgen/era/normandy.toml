@@ -48,6 +48,54 @@ large_modern = [
 min_area_m2 = 25             # sheds and kiosks below this are noise from the air
 max_levels = 6               # Caen 1944 had no tower blocks; taller → dropped
 landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+# Industrial landuse is deliberately *not* in this list: 1944 works, port and
+# railway buildings sit in it. Modern halls there are handled by `modern_halls`,
+# which keeps dated works, railway/port buildings and named mills.
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5). Diagnosis of the
+# Hérouville-Saint-Clair 2 km box (2,973, -1,621): 37 long footprints survive the
+# current rules; 33 are `building=apartments` bars 60-105 x 9-64 m, all but four
+# with no `building:levels` at all, and 187 of the box's 1,765 kept buildings are
+# `building=apartments`. The Caen and Bayeux control boxes contain the same tags
+# and lengths (Caen 30 apartments >= 60 m), so geometry alone is not a separator:
+# the rule is length + the modern-use/apartment tag + distance from the historic
+# core. `building=yes`/`residential` need a mapped height (levels >= 5) before a
+# 60 m block is called a slab; `building=apartments` implies it, because only
+# post-war bars carry that tag at this length without levels.
+building = ["apartments", "residential", "yes"]
+min_length_m = 60            # shortest 1970s bar in the Hérouville sample (60.0 m)
+min_levels = 5               # 5 storeys: the lowest Hérouville slab/tower mapped
+level_implied = ["apartments"]   # 29 of 33 long Hérouville bars carry no levels
+length_any_levels_m = 90     # 90 m bar is a slab whatever the (often missing) levels
+# Historic cores keep long blocks that stood in for the destroyed pre-war town.
+# city 2500 m = the settlement radius and covers Caen's 1948-62 reconstruction
+# (the 2 km Caen control box loses 0 buildings). town 300 m: OSM's place=town
+# node for Hérouville is the *modern* commune centre in the middle of the ZUP, so
+# the 900 m settlement radius would keep the whole suburb; 300 m keeps the old
+# Saint-Clair village core and drops 31 of the 37 slab candidates. Bayeux's long
+# buildings are heritage-tagged (kept earlier), so its core needs no wide radius.
+core_radius_m = { city = 2500, town = 300 }
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (spec 0009 remaining work 5).
+# Diagnosis of the Bayeux ZA-east box (-22,742, 4,819): 148 kept footprints lie
+# in landuse=industrial, all `building=yes`, no levels or start_date; the 12 at
+# or above 2,500 m² hold 50 % of the zone's built area and include the 19,679 m²
+# FRIAL site. The 1944-filtered OSM reader only reads retail/commercial landuse,
+# so these untagged boxes never reached any drop rule. Threshold 2,500 m² is the
+# playbook §5.3 warehouse figure; smaller units still read as sheds.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+# Period uses that must survive: railway buildings (goods sheds, stations), port
+# and harbour buildings, works with a pre-war start_date (Colombelles) and named
+# mills/stations/factories. `historic`/`heritage`/old `start_date` are already
+# kept by [keep] before this rule runs.
+keep_tags = ["railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]        # only when start_date is at or before the era year
+keep_name_contains = ["Moulin", "Gare", "Usine"]
 
 [roads]
 # Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).

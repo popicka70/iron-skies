@@ -340,6 +340,45 @@ Motorways and dual carriageways; supermarkets, retail parks, warehouses > 2,500 
 high-speed rail; trams/light rail built after 1945 (check the city — Amsterdam, Lisbon,
 Vienna, Milan, Rome kept trams in 1944: set `railways.keep` to include `tram` there).
 
+Two data-driven rules cover the post-war suburbs and business parks that the GHSL 1975
+mask cannot see (spec 0009 item 5). **Both are opt-in: without the table a region keeps
+the previous output byte for byte.** The OSM reader always carries
+`landuse=industrial|railway|port|harbour` now; `[drop] landuse` stays the list of zones
+whose buildings are dropped outright (`retail`, `commercial`).
+
+**`[drop.modern_slabs]` — post-war apartment bars and towers.** A footprint in
+`building = [...]` is dropped when it lies outside the historic core of the nearest
+`place=city|town` node and either
+
+- is at least `min_length_m` long (60 m) and has `building:levels >= min_levels` (5), or
+- is at least `length_any_levels_m` long (90 m) whatever its (often missing) levels, or
+- carries a tag in `level_implied` (`apartments`): a 60 m apartment bar is a slab even
+  without levels. This matters: 29 of 33 long Hérouville bars have no levels tag.
+
+`core_radius_m` is keyed by the nearest node's `place` rank. Normandy uses
+`city = 2500` (the settlement radius, which keeps Caen's 1948–62 reconstruction) and
+`town = 300`. Do **not** copy the 900 m town settlement radius blindly: OSM's
+`place=town` node for a 1960s commune (Hérouville) sits in the middle of the ZUP, so a
+900 m radius protects the suburb the rule exists to remove; 300 m keeps only the old
+village core. Industrial/railway/port zones are excluded from this rule — a long goods
+shed is a hall, not a slab. Set `min_levels = 0` or a zero length to disable a branch.
+When adding a region, run the diagnosis first (§4.3) and cite the sample in a TOML
+comment; do not force the rule where apartment bars and period blocks cannot be
+separated by tag + length + distance from the core.
+
+**`[drop.modern_halls]` — large single-storey business-park boxes.** A footprint at or
+above `min_area_m2` (2,500 m², playbook §5.3) is dropped when its centroid lies in one of
+`landuse = [...]` (`industrial`, `commercial`, `retail`) **or** its `building` tag is in
+`building = [...]` (`industrial`, `warehouse`, `commercial`, `retail`). Escape hatches,
+in this order: any key in `keep_tags` (`railway`, so goods sheds/stations survive),
+`keep_landuse` (`railway`, `port`, `harbour`), `man_made` in `keep_man_made` (`works`)
+with a `start_date` at or before the era year, and `keep_name_contains` (`Moulin`,
+`Gare`, `Usine`). `historic`, `heritage` and old `start_date` are already kept by
+`[keep]`. A hall that qualifies for an escape is also exempt from the overlapping
+`large_modern` area thresholds, but still goes through the GHSL/settlement rules.
+Other regions copy the table and choose their own threshold/escape names; a region
+whose ports or works are mapped differently adds the tags there rather than in code.
+
 ### 5.4 Sanity ranges after a build (investigate outside these)
 
 Kept 55–85 % of footprints. House+farmhouse 55–80 % of archetypes in rural regions,

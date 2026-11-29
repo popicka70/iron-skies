@@ -148,6 +148,135 @@ class EraRuleTests(unittest.TestCase):
         self.assertIsNone(bs.drop_reason(fp, ERA))
 
 
+class EraModernRuleTests(unittest.TestCase):
+    """Spec 0009 item 5: post-war slabs and modern halls (data-driven, opt-in)."""
+
+    def era_without(self, key):
+        import copy
+        era = copy.deepcopy(ERA)
+        era["drop"].pop(key, None)
+        return era
+
+    def slab(self, tags=None, length=70.0, width=12.0, core="city",
+             distance=5000.0, **kwargs):
+        return footprint(rect(0, 0, length, width), tags or {"building": "apartments"},
+                         ghsl=1.0, core_kind=core, core_distance=distance, **kwargs)
+
+    def hall(self, tags=None, length=55.0, width=50.0, landuse=("industrial",),
+             **kwargs):
+        return footprint(rect(0, 0, length, width),
+                         tags or {"building": "yes"}, ghsl=1.0,
+                         landuse_kinds=landuse, **kwargs)
+
+    def test_long_apartment_bar_outside_core_is_a_slab(self):
+        self.assertEqual(bs.drop_reason(self.slab(), ERA), "slab")
+
+    def test_long_apartment_bar_inside_core_is_kept(self):
+        self.assertIsNone(bs.drop_reason(self.slab(distance=500.0), ERA))
+
+    def test_long_residential_house_needs_levels(self):
+        # 60-90 m only counts with building:levels >= min_levels ...
+        self.assertIsNone(bs.drop_reason(
+            self.slab({"building": "yes"}, length=70.0, width=14.0), ERA))
+        self.assertEqual(bs.drop_reason(
+            self.slab({"building": "yes", "building:levels": "5"},
+                      length=70.0, width=14.0), ERA), "slab")
+        self.assertIsNone(bs.drop_reason(
+            self.slab({"building": "yes", "building:levels": "4"},
+                      length=70.0, width=14.0), ERA))
+
+    def test_very_long_block_is_a_slab_without_levels(self):
+        self.assertEqual(bs.drop_reason(
+            self.slab({"building": "yes"}, length=100.0, width=14.0), ERA), "slab")
+
+    def test_heritage_apartment_is_kept_before_the_slab_rule(self):
+        self.assertIsNone(bs.drop_reason(
+            self.slab({"building": "apartments", "heritage": "3"}), ERA))
+
+    def test_slab_rule_absent_is_off(self):
+        self.assertIsNone(bs.drop_reason(self.slab(), self.era_without("modern_slabs")))
+
+    def test_large_hall_in_industrial_landuse_is_dropped(self):
+        self.assertEqual(bs.drop_reason(self.hall(), ERA), "halls")
+
+    def test_hall_below_area_threshold_is_kept(self):
+        self.assertIsNone(bs.drop_reason(self.hall(width=40.0), ERA))  # 2,200 m2
+
+    def test_tagged_hall_outside_a_zone_is_dropped(self):
+        self.assertEqual(bs.drop_reason(
+            self.hall({"building": "industrial"}, landuse=(), length=60.0), ERA),
+            "halls")
+
+    def test_railway_and_port_buildings_are_kept(self):
+        self.assertIsNone(bs.drop_reason(
+            self.hall({"building": "warehouse", "railway": "goods_shed"}), ERA))
+        self.assertIsNone(bs.drop_reason(
+            self.hall({"building": "warehouse"}, landuse=("port",)), ERA))
+        self.assertIsNone(bs.drop_reason(
+            self.hall({"building": "warehouse"}, landuse=("railway",)), ERA))
+
+    def test_named_mill_or_station_is_kept(self):
+        for name in ("Moulin de Clopée", "Ancienne Gare", "Usine des Aciers"):
+            with self.subTest(name=name):
+                self.assertIsNone(bs.drop_reason(
+                    self.hall({"building": "warehouse", "name": name}), ERA))
+
+    def test_modern_works_without_a_start_date_is_dropped(self):
+        # Factem (Bayeux ZA, 4,086 m2) is building=yes + man_made=works with no
+        # start_date; a 1944 works is already kept by [keep] max_start_date.
+        self.assertEqual(bs.drop_reason(
+            self.hall({"building": "yes", "man_made": "works", "name": "Factem"}),
+            ERA), "halls")
+
+    def test_old_works_start_date_is_kept_by_keep_rules(self):
+        self.assertIsNone(bs.drop_reason(
+            self.hall({"building": "yes", "man_made": "works",
+                       "start_date": "1913"}), ERA))
+
+    def test_hall_rule_absent_is_off(self):
+        self.assertIsNone(bs.drop_reason(self.hall(), self.era_without("modern_halls")))
+
+    def test_landuse_drop_list_is_data_driven(self):
+        # Retail/commercial polygons still drop every building (the pre-existing
+        # rule); industrial landuse no longer drops small period buildings.
+        retail = self.hall({"building": "yes"}, length=12.0, width=9.0,
+                           landuse=("retail",))
+        self.assertEqual(bs.drop_reason(retail, ERA), "landuse")
+        small = self.hall({"building": "yes"}, length=12.0, width=9.0,
+                          landuse=("industrial",))
+        self.assertIsNone(bs.drop_reason(small, ERA))
+
+
+class CoreDistanceTests(unittest.TestCase):
+    """The historic-core test uses the nearest city/town node (spec 0009 item 5)."""
+
+    def test_nearest_city_or_town_is_measured(self):
+        from rasterio.warp import transform
+
+        def lonlat(east, north):
+            return transform(sc.CRS, "EPSG:4326",
+                             [sc.ORIGIN_EASTING + east],
+                             [sc.ORIGIN_NORTHING + north])
+
+        def place(kind, east, north, name):
+            lons, lats = lonlat(east, north)
+            return (kind, lons[0], lats[0], name)
+
+        theatre = sc.Theatre("t", sc.CRS, sc.ORIGIN_EASTING, sc.ORIGIN_NORTHING,
+                             (-1000.0, -1000.0, 5000.0, 1000.0), "A", {},
+                             Path("/tmp/does-not-exist.lock"))
+        places = [place("village", 50.0, 0.0, "V"),
+                  place("town", 100.0, 0.0, "T"),
+                  place("city", 3000.0, 0.0, "C")]
+        near = footprint(rect(0.0, 0.0, 10.0, 10.0))
+        far = footprint(rect(2000.0, 0.0, 10.0, 10.0))
+        bs.assign_core_distance([near, far], places, theatre)
+        self.assertEqual(near.core_kind, "town")
+        self.assertAlmostEqual(near.core_distance, 100.0, places=1)
+        self.assertEqual(far.core_kind, "city")
+        self.assertAlmostEqual(far.core_distance, 1000.0, places=1)
+
+
 class EraDefaultsTests(unittest.TestCase):
     def test_era_file_covers_every_archetype(self):
         defaults, roof_tags = bs.archetype_defaults(ERA)
