@@ -260,7 +260,7 @@ Phase C — runtime
     dam in the next region.
 
 Phase D — gameplay and verification
-15. [ ] Engine-free obstacle query (cell → OBBs, landmark hulls) and server crash check;
+15. [x] Engine-free obstacle query (cell → OBBs, landmark hulls) and server crash check;
     unit tests incl. a spire and a bridge deck.
 
     **Result (2026-11-29, `feature/0009-obstacle-query`).** The v2 decoder moved to
@@ -532,3 +532,4 @@ visible at 400 km/h.
 - 2026-11-29 — `35e74ed` — step 13d: Abbaye aux Dames, Saint-Pierre, Bénouville, Fontaine-Henry, Creully, Ardenne (Horsa bridge skipped: fixed beam; Carpiquet hangars generic). Digest `23b8a927…` (466 files, 11 landmarks), reproduced by a clean rebuild in review. Step 13 done; tower/crossing override for abbeys/cathedrals is a LandmarkKit follow-up. DeepSeek, reviewed by Claude.
 - 2026-11-29 — `ab89365` — 13e: optional `west_towers_m`, `crossing_m`, `crossing_spire` for abbey/cathedral/church (Rouen 151 m crossing spire, Saint-Ouen lantern, towerless Mont-Saint-Michel and Ardenne); `--landmarks-only` rewrite, guarded in review against footprint changes. Normandy digest `2427c419…` (reproduced by a clean rebuild), R02 `1c694b73…`. DeepSeek, reviewed by Claude.
 - 2026-11-29 — `632822a` — era tuning (remaining work 5): opt-in `[drop.modern_slabs]` (long bars/towers outside city/town cores) and `[drop.modern_halls]` (≥ 2,500 m² in industrial/commercial zones, railway/port/mill exempt); Normandy −660 records, digest `f51a3406…` (reproduced in review); settlement-edge houses left (no clean signature). DeepSeek, reviewed by Claude.
+- 2026-11-29 — `d38dbcf` — step 15: engine-free obstacle query in `IronSkies.FlightModel.World` (shared v2 decoder, record/extruded/bridge/landmark boxes, swept segment test, lazy LRU field in P7 region order) and the structure crash check in `AircraftSimulator`, wired into single player and the server. Follow-ups: PCK-aware discovery, L2 prisms not obstacles, a physics-tick cost metric. DeepSeek, reviewed by Claude.
