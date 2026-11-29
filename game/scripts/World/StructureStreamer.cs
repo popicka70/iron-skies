@@ -835,13 +835,10 @@ public sealed partial class StructureStreamer : Node3D
 
     public override void _Process(double delta)
     {
-        long probe = AllocProbe.Mark();
         if (!_enabled)
         {
-            AllocProbe.Add(AllocProbe.Structures, probe);
             return;
         }
-
 
         while (_results.TryDequeue(out Decoded? decoded))
         {
@@ -858,8 +855,6 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
-        AllocProbe.Add(AllocProbe.StructuresDeque, probe);
-        probe = AllocProbe.Mark();
         long start = Stopwatch.GetTimestamp();
         TimeSpan pauseAtStart = GC.GetTotalPauseDuration();
         bool worked = _jobs.Count > 0;
@@ -882,8 +877,6 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
-        AllocProbe.Add(AllocProbe.StructuresLandmark, probe);
-        probe = AllocProbe.Mark();
         while (_jobs.Count > 0)
         {
             double spent = Elapsed(start);
@@ -915,7 +908,6 @@ public sealed partial class StructureStreamer : Node3D
             WorstCommitMilliseconds = frame;
         }
 
-        AllocProbe.Add(AllocProbe.Structures, probe);
     }
 
     // ------------------------------------------------------------------ loading
@@ -1659,25 +1651,20 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
-        long probe = AllocProbe.Mark();
         if (job.CommitSteps is null)
         {
             PrepareCommit(job, centreEast, centreNorth);
         }
 
-        AllocProbe.Add(AllocProbe.StructuresPrepare, probe);
-        probe = AllocProbe.Mark();
         while (job.CommitIndex < job.CommitSteps!.Count)
         {
             job.CommitSteps[job.CommitIndex++]();
             if (job.CommitIndex < job.CommitSteps.Count && Elapsed(start) >= budgetMilliseconds)
             {
-                AllocProbe.Add(AllocProbe.StructuresSteps, probe);
                 return false;
             }
         }
 
-        AllocProbe.Add(AllocProbe.StructuresSteps, probe);
         FinishCommit(job, centreEast, centreNorth);
         return true;
     }
@@ -1880,7 +1867,6 @@ public sealed partial class StructureStreamer : Node3D
 
             job.CommitSteps.Add(() =>
             {
-                long probe = AllocProbe.Mark();
                 var multiMesh = new MultiMesh
                 {
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -1905,7 +1891,6 @@ public sealed partial class StructureStreamer : Node3D
                 job.GeometryInstances++;
                 job.TrianglesInstanced += (long)count * _kitTriangles[r];
                 job.Bytes += job.Buffers[r].Length * sizeof(float);
-                AllocProbe.Add(AllocProbe.StructuresMultiMesh, probe);
             });
         }
 
@@ -1966,7 +1951,6 @@ public sealed partial class StructureStreamer : Node3D
             // because the instance stays hidden until every slice is patched.
             steps.Add(() =>
             {
-                long probe = AllocProbe.Mark();
                 mesh = new ArrayMesh();
                 byte[] vertexData = RentBuffer(count * _vertexStride);
                 byte[] attributeData = RentBuffer(count * _attributeStride);
@@ -1985,7 +1969,6 @@ public sealed partial class StructureStreamer : Node3D
                 mesh.CustomAabb = aabb;
                 ReturnBuffer(vertexData);
                 ReturnBuffer(attributeData);
-                AllocProbe.Add(AllocProbe.StructuresSurface, probe);
                 instance = new MeshInstance3D
                 {
                     Name = surfaceName,
@@ -2009,18 +1992,14 @@ public sealed partial class StructureStreamer : Node3D
                 int sliceCount = Math.Min(MaxVerticesPerUpload, count - start);
                 steps.Add(() =>
                 {
-                    long encodeMark = AllocProbe.Mark();
                     byte[] vertexData = RentBuffer(sliceCount * _vertexStride);
                     byte[] attributeData = RentBuffer(sliceCount * _attributeStride);
                     EncodeVertices(vertices, from + sliceStart, sliceCount, vertexData);
                     EncodeAttributes(uv, uv2, colors, from + sliceStart, sliceCount, attributeData);
-                    AllocProbe.Add(AllocProbe.StructuresSliceEncode, encodeMark);
-                    long uploadMark = AllocProbe.Mark();
                     RenderingServer.MeshSurfaceUpdateVertexRegion(mesh!.GetRid(), 0,
                         sliceStart * _vertexStride, vertexData);
                     RenderingServer.MeshSurfaceUpdateAttributeRegion(mesh!.GetRid(), 0,
                         sliceStart * _attributeStride, attributeData);
-                    AllocProbe.Add(AllocProbe.StructuresRegionUpload, uploadMark);
                     ReturnBuffer(vertexData);
                     ReturnBuffer(attributeData);
                 });

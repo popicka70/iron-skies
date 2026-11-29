@@ -304,10 +304,8 @@ public sealed partial class TerrainWorld : Node3D
 
     public override void _Process(double delta)
     {
-        long probe = AllocProbe.Mark();
         if (!_ready)
         {
-            AllocProbe.Add(AllocProbe.Terrain, probe);
             return;
         }
 
@@ -327,13 +325,11 @@ public sealed partial class TerrainWorld : Node3D
         _updateTimer += delta;
         if (_updateTimer < 0.75)
         {
-            AllocProbe.Add(AllocProbe.Terrain, probe);
             return;
         }
 
         _updateTimer = 0.0;
         UpdateChunks();
-        AllocProbe.Add(AllocProbe.Terrain, probe);
     }
 
     private void UpdateChunks()

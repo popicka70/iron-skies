@@ -274,7 +274,6 @@ public partial class Main : Node3D
 
         _airStart = HasUserFlag("--air-start");
         _telemetryEnabled = HasUserFlag("--telemetry");
-        AllocProbe.Enabled = HasUserFlag("--alloc-profile");
         _missionTest = HasUserFlag("--mission-test") || HasUserFlag("--hunt-test");
         _damageTest = HasUserFlag("--damage-test");
         _takeoffTest = HasUserFlag("--takeoff-test");
@@ -475,7 +474,6 @@ public partial class Main : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        long probe = AllocProbe.Mark();
         if (_quitAfterInit)
         {
             return;
@@ -495,9 +493,6 @@ public partial class Main : Node3D
         {
             ReadControls();
         }
-
-        AllocProbe.Add(AllocProbe.Input, probe);
-        probe = AllocProbe.Mark();
 
         var playerControls = new Controls(
             Elevator: _elevator,
@@ -657,8 +652,6 @@ public partial class Main : Node3D
         }
 
         UpdateRenderOrigin();
-        AllocProbe.Add(AllocProbe.Sim, probe);
-        probe = AllocProbe.Mark();
         _aircraft.GlobalTransform = SimBridge.ToGodot(
             _sim.State.Orientation, _sim.State.Position, _renderOrigin);
         _aircraft.UpdateFrom(_sim, delta);
@@ -717,12 +710,8 @@ public partial class Main : Node3D
                      + $"agl={_sim.State.Position.Z - ground:F1} "
                      + $"speed={_sim.Telemetry.SpeedMs:F1}");
         }
-        AllocProbe.Add(AllocProbe.Visuals, probe);
-        probe = AllocProbe.Mark();
 
         _audio.UpdateFrom(_sim, _throttle);
-        AllocProbe.Add(AllocProbe.Audio, probe);
-        probe = AllocProbe.Mark();
         _hud.Visible = _hudVisible;
         _crosshair.Visible = _hudVisible;
         _cockpitPanel.Visible = _hudVisible && _cameraMode == CameraMode.Cockpit;
@@ -737,11 +726,7 @@ public partial class Main : Node3D
             GD.Print($"[stream] OSM focus update {osmMilliseconds:0.0} ms");
         }
 
-        AllocProbe.Add(AllocProbe.Streamers, probe);
-        probe = AllocProbe.Mark();
         UpdateCamera();
-        AllocProbe.Add(AllocProbe.Camera, probe);
-        probe = AllocProbe.Mark();
 
         if (_takeoffTest)
         {
@@ -786,9 +771,6 @@ public partial class Main : Node3D
             UpdateMission(delta);
         }
 
-        AllocProbe.Add(AllocProbe.Mission, probe);
-        probe = AllocProbe.Mark();
-
         if (_missionTest)
         {
             RunMissionTest();
@@ -800,7 +782,6 @@ public partial class Main : Node3D
             if (_downTimer > 5.0 && _mission is null)
             {
                 ResetFlight();
-                AllocProbe.Add(AllocProbe.PhysicsOther, probe);
                 return;
             }
         }
@@ -811,7 +792,6 @@ public partial class Main : Node3D
             ResetFlight();
         }
 
-        AllocProbe.Add(AllocProbe.PhysicsOther, probe);
     }
 
     /// <summary>
@@ -946,21 +926,16 @@ public partial class Main : Node3D
             ["speedMs"] = Math.Round(_sim.Telemetry.SpeedMs, 1),
         };
         GD.Print("[telemetry] " + JsonSerializer.Serialize(sample));
-        AllocProbe.Sample();
     }
 
     public override void _Process(double delta)
     {
-        AllocProbe.Frame();
-        long probe = AllocProbe.Mark();
         if (_quitAfterInit)
         {
             return;
         }
 
         EmitTelemetry(delta);
-        AllocProbe.Add(AllocProbe.Telemetry, probe);
-        probe = AllocProbe.Mark();
 
         // The HUD is not a hot path: update it at 10 Hz and reuse one builder.
         _hudTimer += delta;
@@ -1011,7 +986,6 @@ public partial class Main : Node3D
         }
 
         UpdateHud();
-        AllocProbe.Add(AllocProbe.Hud, probe);
 
         if (_screenshotPath is not null && !_screenshotStarted && _tick >= _screenshotTicks)
         {

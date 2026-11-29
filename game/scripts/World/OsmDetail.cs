@@ -425,10 +425,8 @@ public sealed partial class OsmDetail : Node3D
 
     public override void _Process(double delta)
     {
-        long probe = AllocProbe.Mark();
         if (!_streaming)
         {
-            AllocProbe.Add(AllocProbe.Osm, probe);
             return;
         }
 
@@ -484,7 +482,6 @@ public sealed partial class OsmDetail : Node3D
             }
         }
 
-        AllocProbe.Add(AllocProbe.Osm, probe);
     }
 
     private bool StepBuild(TileBuild build)

@@ -51,7 +51,6 @@ public sealed partial class CombatVisual : Node3D
             _sims.AddRange(others);
         }
 
-
         foreach (TargetVisual visual in _targets)
         {
             RemoveChild(visual.Node);
@@ -87,10 +86,8 @@ public sealed partial class CombatVisual : Node3D
 
     public override void _Process(double delta)
     {
-        long probe = AllocProbe.Mark();
         UpdateTracers();
         UpdateTargets();
-        AllocProbe.Add(AllocProbe.Combat, probe);
     }
 
     private void UpdateTracers()
