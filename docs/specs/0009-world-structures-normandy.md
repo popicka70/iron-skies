@@ -192,6 +192,30 @@ Phase C — runtime
     --spawn-north -2827.9 --altitude 600`. PNG downscaled to 1280×720 q88 into
     `docs/media/structures/landmark-*.jpg`; the castle/abbey top-down stills are
     unchanged from step 13b.
+
+    **13d** (2026-11-29): the remaining Normandy entries — Abbaye aux Dames /
+    Église abbatiale de la Trinité `way/155702894` (abbey, romanesque, nave ridge
+    18 m), Église Saint-Pierre de Caen `way/154620108` (church, gothic, the 1944
+    spire was 72 m), Château de Bénouville `way/109429798` (chateau, eave 11 m),
+    Château de Fontaine-Henry `way/266230187` (chateau, eave 16 m), Château de
+    Creully `way/285779748` (castle, curtain wall 11 m) and Abbaye d'Ardenne /
+    ancienne église abbatiale `way/264101081` (abbey, romanesque, 17 m standing
+    walls after the June 1944 bombardment). **Horsa Bridge is skipped**:
+    `way/958458204` ("Pont de Ranville", alt_name "Horsa bridge") carries
+    `bridge:structure=beam` and no `bridge:movable`, so it is not a
+    `bridge_bascule` and the schema has no fixed-bridge kind. **The Carpiquet
+    hangars stay generic**: nineteen `aeroway=hangar` buildings are mapped at
+    the airfield (e.g. `way/125981946`, `way/126112378`), which is clearly
+    enough to model, but the brief leaves them as ordinary hangar records.
+    Normandy bundle digest
+    `23b8a92749f9f74ee24ef68a192fa35dc9fb867b54f7ead47138bdf1f5dd7359`
+    (2026-11-29, 434 cells, 234,707 records, 11 landmarks, 0 checker issues);
+    side views at ~250 m in `docs/media/structures/landmark-*-side.jpg`
+    (1280×720 q82). The abbey/cathedral tower rule (3.3 × ridge romanesque,
+    3.9 × gothic) overshoots where the real building has no tall west towers
+    (Abbaye aux Dames 46 m → ≈ 59 m here; Abbaye d'Ardenne is a flat-façade
+    ruin). Recorded here and in spec 0010 R02; a per-landmark tower/crossing
+    override is the follow-up, not a data fix.
 14. [ ] Dam archetype on a synthetic test valley (no real dam in the square); first real
     dam in the next region.
 
