@@ -431,3 +431,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-29 — `d38dbcf` — 0.3: spec 0009 step 15 obstacle query merged (prerequisite for P11).
 - 2026-11-29 — `834c783` — 0.2: dam recipe merged (gravity + arch); narrow gorges need finer terrain than the 30 m DEM to read well (check Möhne/Eder in R07).
 - 2026-11-29 — `64d1a94` — R03 Paris: columns 1–3 (config, build, checker 0 issues); independent rebuild reproduces digest `e958b649…` (5,353 files). Era slab/hall rules not yet enabled for Paris (follow-up). DeepSeek, reviewed by Claude.
+- 2026-11-29 — installed bundles on `a4cbbde`: R02 rebuilt on the merged R03 code (bridge chunking > 1,200 m changes blocks b_7_3, b_9_4 only) + dam landmarks via `--landmarks-only` → digest `8d95b2d5…` (10,442 files); R03 `e958b649…` (5,353 files); R01 unchanged `f51a3406…`.
