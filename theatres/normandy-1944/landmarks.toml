@@ -88,9 +88,11 @@ lon = -0.3025
 heading_deg = 28.0
 length_m = 1600.0
 width_m = 1000.0
-# Large rolling-mill halls; the recipe adds 40–60 m chimneys and a 30 m
-# blast-furnace tower for style = "steelworks".
+# A steelworks is a plot grid, not one hall: the recipe builds 14–20 m
+# rolling-mill sheds, 8–10 m stores, a 20 m power house and a 120 × 15 m coke
+# battery, with 2–3 35–40 m blast furnaces, 1–2 30 m gas holders and exactly two
+# 50–60 m brick chimneys in the open yard. The plot grid is seeded from the
+# landmark key; `chimneys` is not used by the steelworks layout.
 height_m = 24.0
 style = "steelworks"
-chimneys = 3
 replace_generic = true

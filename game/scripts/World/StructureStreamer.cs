@@ -448,6 +448,46 @@ public sealed partial class StructureStreamer : Node3D
             },
         };
         StructureNetwork.AddLine(roads, bridges, bridge, frame, _map);
+        WarmLandmarks();
+    }
+
+    /// <summary>
+    /// Compiles every landmark recipe before the first one streams in. The works
+    /// recipe in particular is a few thousand triangles and several helpers; a
+    /// cold JIT on first approach would otherwise show up as a streaming spike
+    /// (spec 0009 step 13c review).
+    /// </summary>
+    private static void WarmLandmarks()
+    {
+        var ring = new[]
+        {
+            new Vector2(-20.0f, -15.0f), new Vector2(20.0f, -15.0f),
+            new Vector2(20.0f, 15.0f), new Vector2(-20.0f, 15.0f),
+        };
+        Color palette = new(3.0f / 15.0f, 5.0f / 15.0f, 4.0f / 15.0f, 0.5f);
+        var parameters = new LandmarkKit.Params { Chimneys = 2, Key = 1UL };
+        var parts = new Dictionary<string, int>();
+        var road = new NetMesh(64);
+        LandmarkKit.GroundHeight flat = (_, _) => 0.0f;
+        string[] kinds =
+        {
+            "castle", "chateau", "church", "abbey", "cathedral", "lighthouse",
+            "works", "bridge_bascule",
+        };
+        foreach (string kind in kinds)
+        {
+            string style = kind switch
+            {
+                "works" => "steelworks",
+                "abbey" => "romanesque",
+                "cathedral" => "gothic",
+                _ => "",
+            };
+            LandmarkKit.Build(kind, ring, 20.0f, style, parameters, palette,
+                coarse: false, flat, parts, road);
+            LandmarkKit.Build(kind, ring, 20.0f, style, parameters, palette,
+                coarse: true, flat, parts, road);
+        }
     }
 
     public override void _ExitTree()
@@ -810,7 +850,11 @@ public sealed partial class StructureStreamer : Node3D
         LandmarkKit.GroundHeight ground = (east, north) =>
             (float)_map.HeightAt(centre.X + east, centre.Y + north) - baseY;
         Color palette = LandmarkColour(landmark);
-        var parameters = new LandmarkKit.Params { Chimneys = landmark.Chimneys };
+        var parameters = new LandmarkKit.Params
+        {
+            Chimneys = landmark.Chimneys,
+            Key = landmark.Key,
+        };
         var nearParts = new Dictionary<string, int>();
         var coarseParts = new Dictionary<string, int>();
         var nearDeck = new NetMesh(1024);

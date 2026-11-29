@@ -1,5 +1,5 @@
 {
-  "_comment": "Normandy 1944 building palette (spec 0009). Colours are sRGB 0..1. walls/roofs: up to 16 entries each. Per archetype: candidate wall and roof indices (picked by the record's variant) and a facade window style: 0 none, 1 house with shutters, 2 town (tall windows), 3 church (tall narrow), 4 industrial (large panes), 5 half-timber (colombage), 6 small openings (farm).",
+  "_comment": "Normandy 1944 building palette (spec 0009). Colours are sRGB 0..1. walls/roofs: up to 16 entries each. Per archetype: candidate wall and roof indices (picked by the record's variant) and a facade window style: 0 none, 1 house with shutters, 2 town (tall windows), 3 church (tall narrow), 4 industrial (large panes), 5 half-timber (colombage), 6 small openings (farm), 7 industrial pilasters (dark 0.8 m band every 8 m on long works walls).",
   "walls": [
     [0.80, 0.76, 0.66],
     [0.86, 0.84, 0.78],

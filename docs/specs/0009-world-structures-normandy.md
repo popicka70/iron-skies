@@ -158,10 +158,27 @@ Phase C — runtime
     build log prints per-part triangle counts;
     13c [x] lighthouse/works/bascule recipes + Pegasus Bridge, Ouistreham
     lighthouse and Colombelles SMN works; Normandy bundle digest
-    `f02d245f65c6f62503f2b9ef5b1dcdee65a738f0788b4d69f0ae8b1b7dfcbab1`
-    (2026-11-29, 434 cells, 5 landmarks; the Pegasus way's generic bridge line
-    is suppressed and recorded as `landmark_bridges [30319467]`); 13d the
-    remaining Normandy `landmarks.toml` entries + review snapshots.
+    `33984ec352a25172859081885864246f50414da0c14c501691afa39568b0b4e6`
+    after the review fix (2026-11-29, 434 cells, 5 landmarks; the Pegasus way's
+    generic bridge line is suppressed and recorded as `landmark_bridges
+    [30319467]`); 13d the remaining Normandy `landmarks.toml` entries + review
+    snapshots.
+    **13c review fix** (2026-11-29): the first `works` recipe filled the 160 ha
+    Colombelles rectangle with four continuous 1.5 km sawtooth halls and hid the
+    blast furnace and chimneys behind them. The recipe is now a seeded six-by-nine
+    plot grid on the OBB (plots ≤220 × 60 m, 33–40 m yards, **37.7 % building
+    coverage**), with per-plot shed/store/power/coke types and varied sawtooth or
+    pitched roofs. A two-by-two empty yard on the canal side holds 3 blast furnaces
+    (35–39 m, top platform + charging bridge), 1–2 gas holders (one for this key),
+    2 brick chimneys (52/57 m) and the 120 × 15 m coke battery. Long walls use
+    facade-style-7 pilaster bands (0.8 m dark every 8 m, no extra geometry) and
+    windows only on the lower half of short end walls. The Colombelles landmark
+    is **2836 near / 1300 coarse triangles** (near parts: sheds 368, roofs 484,
+    stores 400, power 20, coke 620, furnaces 612, gasometers 140, chimneys 192);
+    `structGeoms` stays 2 for the landmark. Landmark recipes are JIT-warmed at
+    load and the per-part counter flushes once per part instead of touching a
+    dictionary per triangle, so the works build is 2.2–3.7 ms instead of 8 ms;
+    the full four-path structures run now passes worst 3.8 ms / mean 1.4 ms.
 
     Review stills (2026-11-29, `godot --path game scenes/Main.tscn -- --theatre
     normandy-1944 --air-start --no-hud --screenshot-delay 0 --camera chase ...`):
@@ -169,9 +186,12 @@ Phase C — runtime
     --chase-distance 180 --chase-pitch 15 --chase-yaw -30`; castle north
     `--spawn-east 779 --spawn-north -3509` with `--chase-yaw 150`; abbey side
     `--spawn-east -201.6 --spawn-north -4512.9 --altitude 100 --chase-distance 200
-    --chase-pitch 8 --chase-yaw -30`. PNG downscaled to 1280×720 q88 into
-    `docs/media/structures/landmark-*.jpg`; the two top-down stills are unchanged
-    from step 13b.
+    --chase-pitch 8 --chase-yaw -30`; works side `--spawn-east 4576
+    --spawn-north -3666 --altitude 100 --chase-distance 180 --chase-pitch 12
+    --chase-yaw -30`; works top `--camera top --spawn-east 5021.6
+    --spawn-north -2827.9 --altitude 600`. PNG downscaled to 1280×720 q88 into
+    `docs/media/structures/landmark-*.jpg`; the castle/abbey top-down stills are
+    unchanged from step 13b.
 14. [ ] Dam archetype on a synthetic test valley (no real dam in the square); first real
     dam in the next region.
 
@@ -317,3 +337,4 @@ visible at 400 km/h.
   octagonal spires, transept, apse): Abbaye aux Hommes 64 → 608 near triangles, 90.5 m
   apex; per-part triangle counts and mesh bounds in the build log. DeepSeek V4.1 Flash.
 - 2026-11-29 — `8f0e24e`, `fd38b20` — step 13b: `LandmarkKit` (castle, chateau, church, abbey, cathedral; near + coarse LOD), landmark streaming, per-element grounding (fixed in review), Château de Caen + Abbaye aux Hommes; abbey recipe rebuilt in review (64 → 608 tris). Verified after merging main: digest `39a50cdf…` (466 files), structures flight PASS. DeepSeek, reviewed by Claude.
+- 2026-11-29 — step 13c review fix — `works` rebuilt as a seeded plot grid with a steelworks yard (3 blast furnaces, gas holder, coke battery, 2 chimneys) instead of four continuous halls; 2836 near / 1300 coarse triangles, 37.7 % building coverage, style-7 facade pilasters; landmark JIT warm-up and a per-part counter flush keep the build at 2.2–3.7 ms (full structures run worst 3.8 ms, PASS). Rebuilt Normandy bundle `33984ec3…` (466 files); side/top review stills retaken. DeepSeek V4.1 Flash.
