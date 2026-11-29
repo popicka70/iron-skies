@@ -214,6 +214,84 @@ public class StructureObstacleTests
         // The hull over-covers by 1.5 m so the visible spire is never exposed.
         Assert.False(index.Intersects(new Vec3(0.0, 0.0, 333.0)));
         Assert.False(index.Intersects(new Vec3(0.0, 0.0, 20.0)));
+        // The legs follow the real taper: by the first platform (57 m) their
+        // outer corner has moved in to ~35 m, so the base corner is empty there.
+        Assert.False(index.Intersects(new Vec3(60.0, 60.0, 57.0)));
+        Assert.True(index.Intersects(new Vec3(32.0, 32.0, 57.0)));
+    }
+
+    [Fact]
+    public void LandmarkCathedral_FlatWestTowerAndSouthOnly_HonoursBothKeys()
+    {
+        // A Rouen-like twin front: flat-topped 69 m towers, only the south one
+        // (spec 0010 R03, the 1944 Saint-Denis façade).
+        var landmark = new LandmarkDefinition
+        {
+            Key = 0xF000000000000003UL,
+            Id = "test-flat-front",
+            Kind = "cathedral",
+            Style = "gothic",
+            HeightMeters = 30.0,
+            WestTowersMeters = 69.0,
+            WestSpire = false,
+            WestTowerSide = "south",
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = new[]
+            {
+                -60.0, -20.0,
+                60.0, -20.0,
+                60.0, 20.0,
+                -60.0, 20.0,
+            },
+        };
+
+        ObstacleBox[] boxes = LandmarkObstacles.Build(landmark, FlatGround.Instance);
+        var index = new ObstacleIndex(boxes, 64.0);
+
+        // West front at east −60, towers at north ±6.96 m; the south corner is
+        // the lower-north one.
+        Assert.True(index.Intersects(new Vec3(-60.0, -6.96, 67.0)));
+        Assert.False(index.Intersects(new Vec3(-60.0, 6.96, 67.0)));
+        // Flat: nothing above the 69 m apex (the spired hull's box also stops at
+        // the apex, so check the north corner is gone rather than a spire).
+        Assert.False(index.Intersects(new Vec3(-60.0, -6.96, 72.0)));
+    }
+
+    [Fact]
+    public void LandmarkCathedral_CrossingDome_CoversTheDrumRadiusAndStopsAtLantern()
+    {
+        // Sacré-Cœur-like: 83 m dome over the crossing, drum diameter from the
+        // 30 m nave width → 15 m radius (spec 0010 R03).
+        var landmark = new LandmarkDefinition
+        {
+            Key = 0xF000000000000004UL,
+            Id = "test-dome",
+            Kind = "cathedral",
+            Style = "romanesque",
+            HeightMeters = 30.0,
+            WestTowersMeters = 0.0,
+            CrossingMeters = 83.0,
+            CrossingDome = true,
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = new[]
+            {
+                -50.0, -25.0,
+                50.0, -25.0,
+                50.0, 25.0,
+                -50.0, 25.0,
+            },
+        };
+
+        ObstacleBox[] boxes = LandmarkObstacles.Build(landmark, FlatGround.Instance);
+        var index = new ObstacleIndex(boxes, 64.0);
+
+        // Crossing centre is at east 6.4 m (0.6 × 0.94 × 100 from the west end).
+        Assert.True(index.Intersects(new Vec3(6.4, 0.0, 80.0)));
+        Assert.True(index.Intersects(new Vec3(6.4, 14.0, 70.0)));
+        Assert.False(index.Intersects(new Vec3(6.4, 16.0, 70.0)));
+        Assert.False(index.Intersects(new Vec3(6.4, 0.0, 90.0)));
     }
 
     [Fact]
