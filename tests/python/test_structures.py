@@ -603,6 +603,16 @@ class LandmarkSchemaTests(unittest.TestCase):
         'width_m = 9.0\n'
         'height_m = 3.0\n')
 
+    DAM_ENTRY = (
+        '[[landmark]]\n'
+        'id = "a-dam"\n'
+        'name = "A Dam"\n'
+        'kind = "dam"\n'
+        'source = "osm"\n'
+        'osm = "way/42"\n'
+        'width_m = 9.0\n'
+        'height_m = 30.0\n')
+
     def test_missing_file_means_no_landmarks(self):
         self.assertEqual(lm.load_landmarks(Path("/nonexistent/landmarks.toml")), [])
 
@@ -670,6 +680,32 @@ class LandmarkSchemaTests(unittest.TestCase):
         self.assertEqual(entry["west_towers_m"], 46.0)
         self.assertEqual(entry["crossing_m"], 70.0)
         self.assertIs(entry["crossing_spire"], False)
+
+    def test_dam_upstream_bearing_parsed_and_emitted(self):
+        spec = lm.load_landmarks(self.write_toml(self.DAM_ENTRY + 'upstream_deg = 90\n'))[0]
+        self.assertEqual(spec.upstream_deg, 90.0)
+        ring = ((0.0, 0.0), (100.0, 0.0), (100.0, 9.0), (0.0, 9.0))
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(spec, ring, (50.0, 4.5)), (0, 0))
+        self.assertEqual(entry["params"], {"upstream_deg": 90.0})
+        # Absent key → no params object, so existing landmarks stay byte-identical.
+        plain = lm.load_landmarks(self.write_toml(self.DAM_ENTRY))[0]
+        self.assertIsNone(plain.upstream_deg)
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(plain, ring, (50.0, 4.5)), (0, 0))
+        self.assertNotIn("params", entry)
+
+    def test_dam_upstream_bearing_validation(self):
+        cases = {
+            "negative": self.DAM_ENTRY + 'upstream_deg = -1\n',
+            "above 360": self.DAM_ENTRY + 'upstream_deg = 361\n',
+            "on a castle": self.OSM_ENTRY + 'upstream_deg = 90\n',
+        }
+        for label, text in cases.items():
+            with self.subTest(case=label):
+                with self.assertRaises(SystemExit) as raised:
+                    lm.load_landmarks(self.write_toml(text))
+                self.assertIn("upstream_deg", str(raised.exception))
 
     def test_node_entry_supplies_rectangle(self):
         spec = lm.load_landmarks(self.write_toml(self.NODE_ENTRY))[0]

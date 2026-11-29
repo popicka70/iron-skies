@@ -313,7 +313,16 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    `counts.network.landmark_bridges`.
 6. Rebuild, run the checker, review at 300 m from two sides (§4.6). If only landmarks
    changed, `--landmarks-only` rewrites `landmarks.json` and `counts.landmarks` in the
-   existing bundle and is byte-identical to a full build's landmark output.
+   existing bundle and is byte-identical to a full build's landmark output. It refuses
+   when a `replace_generic` footprint is added, removed or moved (that suppression lives
+   in the cells); a new `replace_generic = false` landmark is safe.
+7. **A dam** uses `kind = "dam"` on the crest way (`width_m` = crest width) or a
+   `man_made=dam` area; `height_m` is the crest above the valley floor. The style is
+   `"gravity"` (default) or `"arch"`, and the optional `upstream_deg` (0–360, compass
+   bearing the reservoir lies in) is valid only for a dam — without it the recipe picks
+   the side whose ground 60 m away is lower. A removed/historic dam uses the manual
+   lat/lon rectangle like any other entry (and `replace_generic = false`: its generic
+   records are unlikely and must not change the cells when rewriting landmarks only).
 
 ## 5. Era rules guide
 

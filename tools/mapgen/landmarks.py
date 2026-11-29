@@ -37,9 +37,12 @@ _SLUG = re.compile(r"[a-z0-9-]+\Z")
 _OSM_REF = re.compile(r"(node|way|relation)/([0-9]+)\Z")
 _FIELDS = {"id", "name", "kind", "source", "osm", "lat", "lon", "heading_deg",
            "length_m", "width_m", "height_m", "west_towers_m", "crossing_m",
-           "crossing_spire", "style", "replace_generic", "chimneys"}
+           "crossing_spire", "style", "replace_generic", "chimneys",
+           "upstream_deg"}
 # Optional tower fields only describe the assembly recipes that have towers.
 _TOWER_KINDS = ("abbey", "cathedral", "church")
+# Per-kind recipe parameters that the schema limits to one landmark kind.
+_UPSTREAM_KIND = "dam"
 
 
 @dataclass(frozen=True)
@@ -60,6 +63,7 @@ class LandmarkSpec:
     style: str
     replace_generic: bool
     chimneys: int | None
+    upstream_deg: float | None = None
     west_towers_m: float | None = None
     crossing_m: float | None = None
     crossing_spire: bool | None = None
@@ -200,6 +204,17 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
         raise SystemExit(f"{where}: 'crossing_spire' must be true or false, "
                          f"got {crossing_spire!r}")
 
+    # Reservoir bearing for the dam recipe (spec 0009 step 14). Only a dam has an
+    # upstream side; 0–360 degrees, clockwise from north (360 = 0).
+    upstream = _number(entry, "upstream_deg", where, required=False)
+    if upstream is not None:
+        if kind != _UPSTREAM_KIND:
+            raise SystemExit(f"{where}: 'upstream_deg' only applies to kind "
+                             f"{_UPSTREAM_KIND!r} (got {kind!r})")
+        if not 0.0 <= upstream <= 360.0:
+            raise SystemExit(f"{where}: 'upstream_deg' must be within 0–360, "
+                             f"got {upstream!r}")
+
     osm = None
     lat = lon = heading = length = width = None
     if source == "osm":
@@ -244,8 +259,8 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
         id=slug, name=name, kind=kind, source=source, osm=osm,
         lat=lat, lon=lon, heading_deg=heading, length_m=length, width_m=width,
         height_m=height, style=style, replace_generic=replace_generic,
-        chimneys=chimneys, west_towers_m=west_towers, crossing_m=crossing,
-        crossing_spire=crossing_spire)
+        chimneys=chimneys, upstream_deg=upstream, west_towers_m=west_towers,
+        crossing_m=crossing, crossing_spire=crossing_spire)
 
 
 def load_landmarks(path: Path) -> list[LandmarkSpec]:
@@ -583,6 +598,11 @@ def landmark_entry(region_id: str, landmark: Landmark, cell: tuple[int, int]) ->
         entry["crossing_m"] = round(spec.crossing_m, 3)
     if spec.crossing_spire is not None:
         entry["crossing_spire"] = spec.crossing_spire
+    params = {}
     if spec.chimneys is not None:
-        entry["params"] = {"chimneys": spec.chimneys}
+        params["chimneys"] = spec.chimneys
+    if spec.upstream_deg is not None:
+        params["upstream_deg"] = round(spec.upstream_deg, 3)
+    if params:
+        entry["params"] = params
     return entry

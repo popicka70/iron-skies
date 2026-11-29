@@ -77,7 +77,7 @@ when in progress, `[x]` when merged, and add a changelog line.
 ### Phase 0 — finish the reference (tracked in spec 0009)
 
 0.1 [ ] 0009 step 13 landmarks (`landmarks.toml` schema + kit) — required by R*.6.
-0.2 [ ] 0009 step 14 dam archetype — required by R06.
+0.2 [x] 0009 step 14 dam archetype — required by R06.
 0.3 [x] 0009 step 15 obstacle query — required before multiplayer uses structures.
 0.4 [ ] 0009 step 16 isolated structure telemetry + fixed-altitude test path — required
        by every R*.8.
@@ -429,3 +429,4 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-11-29 — `35e74ed` — R02 column 4: `theatres/seine-cotentin-1944/landmarks.toml` (Bayeux and Rouen cathedrals, Saint-Ouen, Château Gaillard, Falaise, Mont-Saint-Michel abbey, Fort du Roule); digest `f11121d1…` (10,442 files). Recipe follow-up: crossing towers/spires (Rouen 151 m) and per-landmark tower heights. DeepSeek, reviewed by Claude.
 - 2026-11-29 — `632822a` — R02 rebuilt with the Normandy era tuning: 3,122,166 records (slab 4,602, halls 3,546 dropped), digest `6b6fa242…`; R02 build peak RSS rose to 15.5 GB (landuse polygons now read for industrial/railway/port; concurrent R03 build) — watch on R04+. DeepSeek, reviewed by Claude.
 - 2026-11-29 — `d38dbcf` — 0.3: spec 0009 step 15 obstacle query merged (prerequisite for P11).
+- 2026-11-29 — `834c783` — 0.2: dam recipe merged (gravity + arch); narrow gorges need finer terrain than the 30 m DEM to read well (check Möhne/Eder in R07).
