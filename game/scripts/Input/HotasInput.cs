@@ -77,7 +77,24 @@ public static class HotasInput
     private static readonly Dictionary<HotasButton, bool> PreviousStates = new();
     private static readonly Dictionary<HotasButton, bool> JustPressedStates = new();
 
-    static HotasInput() => ResetAll();
+    // Connected-device snapshot, refreshed about once a second. Calling
+    // Input.GetConnectedJoypads()/GetJoyGuid()/GetJoyName() per binding per frame
+    // allocates a Godot Array plus strings; with an unplugged HOTAS bound in the
+    // settings that was the largest per-frame allocator in the game (spec 0009
+    // remaining work 8). Resolution is a loop over at most a handful of pads.
+    private static int[] _padIndices = Array.Empty<int>();
+    private static string[] _padGuids = Array.Empty<string>();
+    private static string[] _padNames = Array.Empty<string>();
+    private static int _padCount;
+    private const int DeviceRefreshFrames = 60;   // ~1 s at the 60 Hz physics tick
+    private static int _refreshFrames = 1;
+    private static string? _summary;
+
+    static HotasInput()
+    {
+        ResetAll();
+        RefreshDevices();
+    }
 
     public static IReadOnlyDictionary<HotasAxis, HotasAxisBinding> AxisBindings => Axes;
     public static IReadOnlyDictionary<HotasButton, HotasButtonBinding> ButtonBindings => Buttons;
@@ -130,6 +147,7 @@ public static class HotasInput
 
     public static void ResetAll()
     {
+        _summary = null;
         Axes.Clear();
         Buttons.Clear();
         Values.Clear();
@@ -232,6 +250,12 @@ public static class HotasInput
 
     public static void Update()
     {
+        if (--_refreshFrames <= 0)
+        {
+            _refreshFrames = DeviceRefreshFrames;
+            RefreshDevices();
+        }
+
         foreach ((HotasAxis action, HotasAxisBinding binding) in Axes)
         {
             if (!binding.Bound)
@@ -241,7 +265,11 @@ public static class HotasInput
             }
 
             int device = Resolve(binding.DeviceGuid, binding.DeviceName, binding.DeviceIndex);
-            binding.DeviceIndex = device;
+            if (device >= 0)
+            {
+                binding.DeviceIndex = device;
+            }
+
             Values[action] = device >= 0
                 ? AxisMapper.Map(
                     Input.GetJoyAxis(device, (JoyAxis)binding.AxisIndex),
@@ -256,7 +284,11 @@ public static class HotasInput
             if (binding.Bound)
             {
                 int device = Resolve(binding.DeviceGuid, binding.DeviceName, binding.DeviceIndex);
-                binding.DeviceIndex = device;
+                if (device >= 0)
+                {
+                    binding.DeviceIndex = device;
+                }
+
                 pressed = device >= 0
                     && Input.IsJoyButtonPressed(device, (JoyButton)binding.ButtonIndex);
             }
@@ -285,6 +317,7 @@ public static class HotasInput
 
     public static bool BindAxis(HotasAxis action, int device, JoyAxis axis)
     {
+        _summary = null;
         HotasAxisBinding binding = Axes[action];
         binding.Bound = true;
         binding.DeviceIndex = device;
@@ -300,6 +333,7 @@ public static class HotasInput
 
     public static void BindButton(HotasButton action, int device, JoyButton button)
     {
+        _summary = null;
         HotasButtonBinding binding = Buttons[action];
         binding.Bound = true;
         binding.DeviceIndex = device;
@@ -310,6 +344,7 @@ public static class HotasInput
 
     public static void ClearAxis(HotasAxis action)
     {
+        _summary = null;
         HotasAxisBinding binding = Axes[action];
         binding.Bound = false;
         binding.DeviceGuid = "";
@@ -320,6 +355,7 @@ public static class HotasInput
 
     public static void ClearButton(HotasButton action)
     {
+        _summary = null;
         HotasButtonBinding binding = Buttons[action];
         binding.Bound = false;
         binding.DeviceGuid = "";
@@ -382,6 +418,7 @@ public static class HotasInput
 
     public static IReadOnlyList<HotasDevice> Devices()
     {
+        RefreshDevices();
         var devices = new List<HotasDevice>();
         foreach (int device in Input.GetConnectedJoypads())
         {
@@ -394,6 +431,11 @@ public static class HotasInput
 
     public static string Summary()
     {
+        if (_summary is not null)
+        {
+            return _summary;
+        }
+
         var names = new List<string>();
         foreach (HotasAxisBinding binding in Axes.Values)
         {
@@ -413,34 +455,65 @@ public static class HotasInput
             }
         }
 
-        return names.Count == 0 ? "keyboard" : string.Join(", ", names);
+        _summary = names.Count == 0 ? "keyboard" : string.Join(", ", names);
+        return _summary;
+    }
+
+    private static void RefreshDevices()
+    {
+        Godot.Collections.Array<int> pads = Input.GetConnectedJoypads();
+        if (pads.Count > _padIndices.Length)
+        {
+            int capacity = Math.Max(4, pads.Count);
+            _padIndices = new int[capacity];
+            _padGuids = new string[capacity];
+            _padNames = new string[capacity];
+        }
+
+        int i = 0;
+        foreach (int device in pads)
+        {
+            _padIndices[i] = device;
+            _padGuids[i] = Input.GetJoyGuid(device);
+            _padNames[i] = Input.GetJoyName(device);
+            i++;
+        }
+
+        _padCount = i;
     }
 
     private static int Resolve(string guid, string name, int index)
     {
-        Godot.Collections.Array<int> pads = Input.GetConnectedJoypads();
         if (!string.IsNullOrEmpty(guid))
         {
-            foreach (int device in pads)
+            for (int i = 0; i < _padCount; i++)
             {
-                if (Input.GetJoyGuid(device) == guid)
+                if (_padGuids[i] == guid)
                 {
-                    return device;
+                    return _padIndices[i];
                 }
             }
         }
 
         if (!string.IsNullOrEmpty(name))
         {
-            foreach (int device in pads)
+            for (int i = 0; i < _padCount; i++)
             {
-                if (Input.GetJoyName(device) == name)
+                if (_padNames[i] == name)
                 {
-                    return device;
+                    return _padIndices[i];
                 }
             }
         }
 
-        return pads.Contains(index) ? index : -1;
+        for (int i = 0; i < _padCount; i++)
+        {
+            if (_padIndices[i] == index)
+            {
+                return index;
+            }
+        }
+
+        return -1;
     }
 }
