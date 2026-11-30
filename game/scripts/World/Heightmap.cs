@@ -27,6 +27,7 @@ public sealed class TerrainMeta
     public string Crs { get; set; } = "";
     public string OrthoFile { get; set; } = "";
     public string LandcoverFile { get; set; } = "";
+    public string WaterMaskFile { get; set; } = "";
     public int OrthoSize { get; set; }
     public int LandcoverSize { get; set; }
 }

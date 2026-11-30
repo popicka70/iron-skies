@@ -5,6 +5,11 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D ortho_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D landcover_tex : filter_linear_mipmap, repeat_disable;
+// Sea/water correction mask (spec 0010): R = land below sea level,
+// G = 1944 water override. Nearest filtering keeps classes from blending.
+uniform sampler2D mask_tex : filter_nearest_mipmap, repeat_disable;
+uniform vec4 mask_rect = vec4(-100000.0, -600000.0, 1.0, 1.0);
+uniform float mask_enabled = 0.0;
 // x, z origin then width, height (Godot world space).
 uniform vec4 map_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
 // Optional insets layered over the base: a 400 km regional field and the
@@ -98,8 +103,23 @@ void fragment() {
     float fine_detail = value_noise(world_pos.xz * 1.7);
     albedo *= 0.93 + 0.10 * macro_detail + 0.04 * fine_detail;
 
+    // The height-derived landcover marks a -5 m polder as water. The mask
+    // restores dry land and forces the 1944 IJsselmeer back to water.
+    float mask_land = 0.0;
+    float mask_water = 0.0;
+    if (mask_enabled > 0.5) {
+        vec2 mask_uv = (world_pos.xz - mask_rect.xy) / mask_rect.zw;
+        float mask_inside = step(0.0, mask_uv.x) * step(mask_uv.x, 1.0)
+            * step(0.0, mask_uv.y) * step(mask_uv.y, 1.0);
+        vec3 mask = texture(mask_tex, clamp(mask_uv, vec2(0.0), vec2(1.0))).rgb
+            * mask_inside;
+        mask_land = step(0.5, mask.r);
+        mask_water = step(0.5, mask.g);
+    }
+
     // Inland water and sea: cool tint, animated normal, low roughness.
     float water = smoothstep(0.20, 0.75, landcover.r);
+    water = max(water * (1.0 - mask_land), mask_water);
     albedo = mix(albedo, albedo * vec3(0.30, 0.55, 0.75), water * 0.75);
     if (water > 0.01) {
         vec2 p = world_pos.xz;
