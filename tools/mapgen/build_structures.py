@@ -609,6 +609,7 @@ def prepare_era_sites(era: dict, theatre: Theatre) -> None:
     for table in (era.get("drop", {}).get("new_towns"),
                   era.get("drop", {}).get("post_war_estates"),
                   era.get("drop", {}).get("post_war_airports"),
+                  era.get("drop", {}).get("post_war_heritage"),
                   era.get("drop", {}).get("reclaimed_land")):
         if not table:
             continue
@@ -763,6 +764,45 @@ def post_war_site_reason(fp: Footprint, era: dict) -> str | None:
     return None
 
 
+def post_war_heritage_reason(fp: Footprint, era: dict) -> str | None:
+    """Why a modern heritage-listed building is still post-war (opt-in).
+
+    ``[drop.post_war_heritage]`` exists for the few post-war buildings that
+    carry ``heritage``/``historic`` and therefore survive every other rule
+    through ``[keep]`` (Bonn's 1969 Langer Eugen, a 115 m government high-rise
+    listed as a monument). It runs before ``[keep]``, like the water rule, but
+    only inside the listed circles and only for footprints whose levels or
+    mapped height reach the table's thresholds, so the Gronau villas and the
+    1949 provisional parliament in the same quarter stay. Absent table = off.
+    """
+    table = era["drop"].get("post_war_heritage")
+    if not table:
+        return None
+    tags = fp.tags
+    if "heritage" not in tags and "historic" not in tags:
+        return None
+    building = tags.get("building", "yes")
+    if building in table.get("keep_building", []):
+        return None
+    kinds = table.get("building", [])
+    if kinds and building not in kinds:
+        return None
+    levels = parse_metres(tags.get("building:levels"))
+    height = parse_metres(tags.get("height"))
+    min_levels = float(table.get("min_levels", 5))
+    min_height = float(table.get("min_height_m", 30))
+    if not ((levels is not None and levels >= min_levels)
+            or (height is not None and height >= min_height)):
+        return None
+    centre = fp.polygon.centroid
+    for site in table.get("site", []):
+        dx = centre.x - float(site["east_m"])
+        dy = centre.y - float(site["north_m"])
+        if dx * dx + dy * dy <= float(site["radius_m"]) ** 2:
+            return "post_war_heritage"
+    return None
+
+
 def levels_cap(fp: Footprint, drop: dict) -> float:
     """Storey cap: ``max_levels``, or ``levels_core.max_levels`` in the core.
 
@@ -881,6 +921,11 @@ def drop_reason(fp: Footprint, era: dict) -> str | None:
     # `building=farm` must not survive through the farm protection.
     if fp.water_reason:
         return fp.water_reason
+    # A modern heritage-listed tower also runs before [keep] (opt-in, R07):
+    # without this, `heritage` protects Bonn's 1969 Langer Eugen forever.
+    heritage = post_war_heritage_reason(fp, era)
+    if heritage:
+        return heritage
     if keep_reason(tags, era):
         return None
     year = parse_year(tags.get("start_date") or tags.get("building:start_date"))

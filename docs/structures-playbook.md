@@ -539,6 +539,19 @@ with a `start_date` at or before the era year, and `keep_name_contains` (`Moulin
 Other regions copy the table and choose their own threshold/escape names; a region
 whose ports or works are mapped differently adds the tags there rather than in code.
 
+**`[drop.post_war_heritage]` — modern listed buildings (R07).** A post-war
+building that carries `heritage`/`historic` is protected by `[keep]` before any
+modern rule, so a 1970s government tower survives forever: Bonn's 1969 Langer
+Eugen (115 m, 30 storeys, `building=government` + `heritage`) is the diagnosed
+case. This opt-in table runs **before** `[keep]`, like the water rule, but only
+inside its circles and only for footprints whose `building:levels` reaches
+`min_levels` (5) or whose mapped `height` reaches `min_height_m` (30 m) and
+whose `building` is in the table's list; `keep_building` protects a listed
+church/farm inside the circle. It drops the high-rise without touching the
+2–3 storey Gronau villas or the 1949 provisional parliament. Absent table =
+off (R01–R06 byte-identical). Cite the diagnosis circle in a TOML comment and
+do not use it for a whole city core.
+
 **`[drop.new_towns]` — post-war new towns (R04).** The Mark I/II new towns are the one
 mass that the other rules cannot separate: they are low-rise, inside the 1975 GHSL mask,
 and OSM almost never dates their houses (R04 diagnosis: 2 km boxes at Crawley, Harlow,
