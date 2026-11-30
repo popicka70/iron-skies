@@ -531,6 +531,125 @@ class EraDefaultsTests(unittest.TestCase):
                                     for i in entry["roofs"]))
                 self.assertIn(entry["style"], range(8))
 
+    def test_nord_era_file_is_complete_and_has_the_r05_tables(self):
+        era = sc.load_era("nord")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "nord")
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertIn("modern_slabs", era["drop"])
+        self.assertIn("modern_halls", era["drop"])
+        self.assertIn("cable-stayed", era["bridges"]["drop_structures"])
+        sites = era["drop"]["new_towns"]["site"]
+        names = {site["name"] for site in sites}
+        self.assertIn("Villeneuve-d'Ascq", names)
+        self.assertIn("Villeneuve-d'Ascq (Annappes)", names)
+        self.assertIn("Villeneuve-d'Ascq (Ascq)", names)
+        self.assertIn("Villeneuve-d'Ascq (Flers-Bourg)", names)
+        self.assertIn("Grande-Synthe", names)
+        for site in sites:
+            with self.subTest(site=site["name"]):
+                self.assertGreater(site["radius_m"], 0)
+                # radius_m == keep_core_m is a core-only entry.
+                self.assertGreaterEqual(site["radius_m"], site["keep_core_m"])
+        estates = era["drop"]["post_war_estates"]["site"]
+        self.assertIn("Euralille (Grand Palais)",
+                      {site["name"] for site in estates})
+        # The textile belt and the mining basin are keyed by name because the
+        # 900 m rank radius classifies their terraces as rural farmhouses.
+        for name in ("Roubaix", "Tourcoing", "Liévin", "Hénin-Beaumont"):
+            with self.subTest(name=name):
+                self.assertGreaterEqual(
+                    era["ghsl"]["settlement_radius_names"][name], 2500)
+
+    def test_nord_palette_covers_every_archetype(self):
+        palette_path = ROOT / "game/assets/structures/palettes/nord.json"
+        palette = json.loads(palette_path.read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        for name, entry in palette["archetypes"].items():
+            with self.subTest(archetype=name):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_nord_sites_drop_the_new_town_and_keep_the_old_cores(self):
+        # The R05 tables are data, but the coordinates must actually project to
+        # the right local metres: a house 1 km from the modern Villeneuve centre
+        # is a new_town drop, while the Annappes core and Fort-Mardyck survive.
+        era = copy.deepcopy(sc.load_era("nord"))
+        theatre = sc.Theatre("nord-test", sc.CRS, sc.ORIGIN_EASTING,
+                             sc.ORIGIN_NORTHING,
+                             (112000.0, 48000.0, 264000.0, 232000.0), "A", {},
+                             Path("/tmp/does-not-exist.lock"))
+        bs.prepare_era_sites(era, theatre)
+        sites = {site["name"]: site
+                 for site in era["drop"]["new_towns"]["site"]}
+
+        def house(site, offset=0.0):
+            return footprint(rect(site["east_m"] + offset, site["north_m"],
+                                  12.0, 9.0), {"building": "house"}, ghsl=1.0)
+
+        self.assertEqual(bs.drop_reason(house(sites["Villeneuve-d'Ascq"]),
+                                        era), "new_town")
+        self.assertIsNone(bs.drop_reason(
+            house(sites["Villeneuve-d'Ascq (Annappes)"]), era))
+        self.assertIsNone(bs.drop_reason(house(sites["Fort-Mardyck"]), era))
+        self.assertEqual(bs.drop_reason(house(sites["Grande-Synthe"], 800.0),
+                                        era), "new_town")
+        estates = {site["name"]: site
+                   for site in era["drop"]["post_war_estates"]["site"]}
+        self.assertEqual(bs.drop_reason(house(estates["Euralille (Grand Palais)"]),
+                                        era), "estate")
+        # Absent key = off (other regions and a table-less R05 are unchanged).
+        no_sites = copy.deepcopy(era)
+        no_sites["drop"].pop("new_towns", None)
+        self.assertIsNone(bs.drop_reason(
+            house(sites["Villeneuve-d'Ascq"]), no_sites))
+        no_estates = copy.deepcopy(era)
+        no_estates["drop"].pop("post_war_estates", None)
+        self.assertIsNone(bs.drop_reason(
+            house(estates["Euralille (Grand Palais)"]), no_estates))
+
+    def test_nord_town_radius_names_classify_textile_and_mining_terraces(self):
+        # assign_settlements keys the radius by the place node's name. Liévin
+        # (town) at 2 km and Roubaix at 3 km are townhouse fabric with the R05
+        # overrides, rural with the rank radii alone.
+        from rasterio.warp import transform
+
+        def place(kind, east, north, name):
+            lons, lats = transform(sc.CRS, "EPSG:4326",
+                                   [sc.ORIGIN_EASTING + east],
+                                   [sc.ORIGIN_NORTHING + north])
+            return (kind, lons[0], lats[0], name)
+
+        theatre = sc.Theatre("nord-test", sc.CRS, sc.ORIGIN_EASTING,
+                             sc.ORIGIN_NORTHING,
+                             (112000.0, 48000.0, 264000.0, 232000.0), "A", {},
+                             Path("/tmp/does-not-exist.lock"))
+        era = copy.deepcopy(sc.load_era("nord"))
+        places = [place("town", 0.0, 0.0, "Liévin"),
+                  place("town", 20000.0, 0.0, "Roubaix")]
+
+        def pair():
+            return (footprint(rect(2000.0, 0.0, 10.0, 10.0)),
+                    footprint(rect(23000.0, 0.0, 10.0, 10.0)))
+
+        lievin, roubaix = pair()
+        bs.assign_settlements([lievin, roubaix], places, era, theatre)
+        self.assertEqual(lievin.settlement, "town")
+        self.assertEqual(roubaix.settlement, "town")
+        no_names = copy.deepcopy(era)
+        no_names["ghsl"].pop("settlement_radius_names", None)
+        lievin, roubaix = pair()
+        bs.assign_settlements([lievin, roubaix], places, no_names, theatre)
+        self.assertEqual(lievin.settlement, "rural")
+        self.assertEqual(roubaix.settlement, "rural")
+
 
 class CellCapTests(unittest.TestCase):
     """Spec 0010 R04: the 2 km cell record cap mirrors the checker."""

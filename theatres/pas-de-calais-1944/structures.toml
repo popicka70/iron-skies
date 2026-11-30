@@ -1,0 +1,44 @@
+# World structures inputs for pas-de-calais-1944 (spec 0010 region R05).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R05 covers Pas-de-Calais, Picardy and French Flanders (Lille, Arras, Amiens,
+# Calais, Boulogne, Dunkirk). It sits south of the Channel and west of Belgium.
+# It reuses the pinned France extract from R02 (same file and SHA-256, never
+# repinned here); ownership in theatres/structures-regions.toml keeps R02's
+# south-west rectangle out of this bundle and R02 keeps the cells where the two
+# rectangles overlap. R03's north edge (24,000 m) and R05's south edge (48,000 m)
+# leave a 24 km band for a later Tier B fill.
+
+era = "nord"                          # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Covers lat 49.6–51.1, lon 1.4–3.2 E: the projected extent before
+# snapping is east 116,512…256,365 m, north 48,220…224,007 m. structures.toml is
+# the only authority for a region's bounds. The south edge is extended from
+# 48,000 to 24,000 m (R03's north edge) so the Beauvais–Compiègne band
+# (lat 49.25–49.6, east of R02) is not left without structures; R02/R03 own
+# any overlap.
+bounds_m = [112000, 24000, 264000, 232000]   # west, south, east, north
+tier = "A"
+palette = "nord"                      # game/assets/structures/palettes/nord.json
+
+[osm]
+provider = "geofabrik"
+# Geofabrik extracts in priority order (spec 0010 P3). R05 reuses R02's pinned
+# France snapshot rather than the smaller nord-pas-de-calais/picardie extracts
+# so every region reads exactly the same objects and the tile pipeline can share
+# the country-scale pass.
+extracts = ["europe/france"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
