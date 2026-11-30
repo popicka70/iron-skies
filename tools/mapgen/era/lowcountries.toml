@@ -1,0 +1,473 @@
+# Era rules for Belgium and the Netherlands, June 1944.
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Copied from era/nord.toml; only the values commented below differ. The key
+# structure is identical (TOML 1.0: inline tables stay on one line).
+#
+# Playbook §6 Low Countries: dark red-brown brick (Netherlands .45/.25/.20) and
+# red/brown brick (Flanders .55/.30–.32/.22), white-painted plinths and trim,
+# Dutch orange-red and black-glazed roof tiles, slate in the Belgian towns.
+# Roofs are steep (45–55°) and gable-dominant. In the old cities the townhouse
+# is the narrow canal/terrace house of 3–4 storeys; the rural archetype is the
+# long-gable farmhouse/hall-house of the polders and the Flemish plain.
+
+region = "lowcountries"      # era key (year-less), spec 0010 region id is low-countries-1944
+year = 1944
+palette = "lowcountries"     # game/assets/structures/palettes/lowcountries.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = ["lighthouse", "water_tower", "windmill", "chimney"]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (NL/BE): 6 storeys. The canal houses of
+# Amsterdam, the Ghent/Maastricht townhouses and the 1930s Antwerp/Brussels
+# apartment blocks are 3-6 storeys; post-war flats and office towers go.
+max_levels = 6
+landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+# Industrial landuse is deliberately *not* in this list: the 1944 harbour,
+# textile, brewing and railway buildings sit in it. Modern halls there are
+# handled by `modern_halls`.
+
+[drop.water_1944]
+# Land that was water in June 1944 (playbook §5.3, spec 0010 R06). Opt-in:
+# absent = off, so every earlier region is byte-identical. A footprint or a
+# non-bridge way whose representative point lies on class-2 water in the shared
+# polder mask game/assets/water/polder-mask.json is dropped; where the mask is
+# unknown the height rule applies (≤ fallback_height_m is water). The mask's two
+# era overrides make Eastern/Southern Flevoland and the Markerwaard 1944 water
+# even though the modern WBM calls them land, so Almere, Lelystad and Dronten
+# go. Class-2 modern water (sea, lakes, rivers) is also dropped: a building on
+# it is a modern houseboat or a mapping error.
+#
+# Bridges are exempt: the Moerdijk, Arnhem and Nijmegen bridges are ways across
+# 1944 water and must survive. A road or railway that is not a bridge and whose
+# midpoint is on 1944 water is a polder road that did not exist (Flevoland).
+fallback_height_m = 0.5
+# Period structures on the water: the Afsluitdijk (1932) is a causeway across
+# the IJsselmeer whose 125 m WBM cells read water/unknown; its highway is the
+# pre-war Zuiderzee road and must stay. Any way/footprint with a pre-1945
+# start_date is exempt as well (the Afsluitdijk is also dated).
+keep_name_contains = ["Afsluitdijk"]
+
+[drop.reclaimed_land]
+# Modern reclaimed land inside the region that the Copernicus WBM correctly
+# maps as *land* (class 1), so the water rule cannot see it. Circles are WGS84
+# lat/lon projected once per build, like `new_towns`. Every entry is a post-war
+# reclamation with no 1944 land above water:
+# * Maasvlakte/Europoort (51.95 N, 4.05 E): the Maasvlakte was open North Sea
+#   until 1964-73; Europoort followed in the 1960s. A 4.5 km circle covers the
+#   new port peninsulas but not the pre-war Rotterdam docks (east of 4.25 E).
+# * Neeltje Jans / Delta works (51.63 N, 3.70 E): the sandbank was enlarged into
+#   a work island for the Oosterscheldekering in the 1970s-80s. The 3.5 km circle
+#   covers the island and the artificial working harbour; the pre-war Walcheren
+#   and Noord-Beveland coasts stay outside.
+# A footprint or way whose midpoint is inside a circle is dropped with reason
+# `reclaimed_land`. Unlike water_1944, bridges are not exempt: no bridge stood
+# on this land in 1944. Absent table = off.
+[[drop.reclaimed_land.site]]
+name = "Maasvlakte / Europoort"
+lat = 51.9500
+lon = 4.0500
+radius_m = 4500
+
+[[drop.reclaimed_land.site]]
+name = "Neeltje Jans / Delta works"
+lat = 51.6300
+lon = 3.7000
+radius_m = 3500
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R06 2 km boxes: the Bijlmermeer bars, the Brussels EU-quarter
+# office slabs, the Antwerp Left Bank port blocks and the 1960s Randstad flats
+# are 60-120 m `building=apartments`/`office`/`yes` with few `building:levels`.
+# Canal-house rows are long but 3-4 storeys and tagged `house`/`terrace`, so the
+# level-implied branch must not catch them; the 90 m `building=yes` branch is
+# kept high for the same reason.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+core_radius_m = { city = 2500, town = 300 }
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the Rotterdam/Antwerp port sheds, Schiphol cargo halls and
+# the Randstad business parks are 3,000-30,000 m² `building=industrial`/
+# `warehouse` in landuse industrial; period harbour warehouses carry
+# `man_made=works` or a pre-war date and railway/port goods sheds are protected.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = ["Molen", "Fabriek", "Usine", "Gare", "Station", "Silo", "Pakhuis", "Magazijn"]
+
+[drop.new_towns]
+# The post-war new towns and growth centres that the 1975 GHSL mask and the
+# storey cap cannot see: low-rise, inside the 1975 built-up mask, almost never
+# dated (the same mechanism as R04/R05). Each entry is the old settlement
+# around which the new town was built; a footprint inside `radius_m` is dropped
+# unless it is inside `keep_core_m` of *any* entry. The 1944 villages keep their
+# cores; the 1960s-70s grid goes. Absent table = off.
+[[drop.new_towns.site]]
+name = "Zoetermeer"
+lat = 52.0575
+lon = 4.4930               # old Dorpsstraat; the 1960s growth town surrounds it
+radius_m = 3600
+keep_core_m = 400
+
+[[drop.new_towns.site]]
+name = "Nieuwegein"
+lat = 52.0290
+lon = 5.0800               # Jutphaas/Vreeswijk, absorbed by the 1971 new town
+radius_m = 3200
+keep_core_m = 400
+
+[[drop.new_towns.site]]
+name = "Nieuwegein (Jutphaas)"
+lat = 52.0360
+lon = 5.0950               # pre-war village core
+radius_m = 400
+keep_core_m = 400
+
+[[drop.new_towns.site]]
+name = "Nieuwegein (Vreeswijk)"
+lat = 52.0060
+lon = 5.0990               # pre-war village core on the Lek
+radius_m = 400
+keep_core_m = 400
+
+[[drop.new_towns.site]]
+name = "Houten"
+lat = 52.0340
+lon = 5.1680               # old village; the 1966 new town surrounds it
+radius_m = 2800
+keep_core_m = 400
+
+[[drop.new_towns.site]]
+name = "Capelle aan den IJssel"
+lat = 51.9300
+lon = 4.5800               # old village on the Hollandsche IJssel
+radius_m = 2600
+keep_core_m = 350
+
+[drop.post_war_estates]
+# Post-war development with no old settlement inside it (same circles, no core).
+# * Louvain-la-Neuve (50.67 N, 4.61 E): the 1970s university town was built on
+#   the farmland of Ottignies; there is no pre-war core in its centre.
+# * Amsterdam Bijlmermeer (52.31 N, 4.97 E): 1960s-70s high-rise estate on the
+#   Bijlmer polder; the long bars are also `slab`, this catches the low fabric.
+# * Brussels EU quarter (50.842 N, 4.383 E): the Schuman/Berlaymont blocks
+#   replaced the 19th-century Leopold quarter after 1958. A tight 450 m circle
+#   covers the institutions only; the Leopold quarter fabric west and south
+#   (Rue de la Loi's 19th-century frontage, Place du Luxembourg) stays.
+# * Antwerp port extension (51.30 N, 4.30 E): the post-war Left Bank/Europa
+#   terminal and the Scheldt polders, not the pre-war city docks.
+[[drop.post_war_estates.site]]
+name = "Louvain-la-Neuve"
+lat = 50.6690
+lon = 4.6120
+radius_m = 2200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Amsterdam Bijlmermeer"
+lat = 52.3120
+lon = 4.9700
+radius_m = 2600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Brussels EU quarter"
+lat = 50.8425
+lon = 4.3835
+radius_m = 450
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Antwerp port extension"
+lat = 51.3000
+lon = 4.3000
+radius_m = 4200
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose modern terminal/hangar fabric did not exist in 1944. The rule
+# drops only `aeroway=terminal|hangar` footprints (or `building=hangar`) inside
+# the site; the villages around the airfields carry no aeroway tag and stay.
+# * Schiphol: the 1944 Luftwaffe field was a small grass/ paved strip; the
+#   terminals and cargo halls are post-war.
+# * Brussels Zaventem: the modern airport opened in 1958; Melsbroek, the wartime
+#   airfield, is protected by name because its 1940s hangars are period fabric.
+# * Eindhoven: the wartime Luftwaffe base (Market Garden, September 1944) was
+#   small; the modern terminal and hangars are post-war.
+aeroway = ["terminal", "hangar"]
+
+[[drop.post_war_airports.site]]
+name = "Schiphol"
+lat = 52.3100
+lon = 4.7600
+radius_m = 4200
+
+[[drop.post_war_airports.site]]
+name = "Brussels Zaventem"
+lat = 50.9010
+lon = 4.4840
+radius_m = 2000
+keep_name_contains = ["Melsbroek"]
+
+[[drop.post_war_airports.site]]
+name = "Eindhoven"
+lat = 51.4500
+lon = 5.3740
+radius_m = 2400
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Amsterdam, Rotterdam,
+# The Hague, Utrecht, Brussels, Antwerp, Ghent and Liège still ran trams in
+# 1944 (playbook §5.3); modern metros are `subway` and stay out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The Zeelandbrug (1965) and the Haringvlietdam/bridges are dated, so the
+# inherited-date rule drops them.
+drop_structures = ["cable-stayed", "extradosed"]
+# Same-site pre-war bridges whose modern OSM way is dated as a rebuild, or is
+# mapped with a post-war road class. The ids are OSM way ids from the pinned
+# 2026-11-29 extracts; `classify_way` ignores the date/structure drops and draws
+# a period road (primary for a former motorway, minor for a pedestrianised town
+# bridge). Absent list = off. Never add a crossing whose site was not bridged in
+# 1944 (the Zeelandbrug and Haringvliet stay out).
+keep = [
+  6879707,    # Arnhem John Frostbrug: 1948 rebuild of the 1935 Rijnbrug on the
+              # same piers; the main road deck (primary, OSM name Nijmeegseweg).
+              # The 1948 relation also lists cycleway decks; those are modern
+              # additions and stay dropped.
+  7344501,    # Moerdijkbrug (1936 road bridge, destroyed 1944 and rebuilt):
+  7344502,    # the A16 motorway deck ways over the Hollands Diep. The modern
+              # motorway class would otherwise drop the period crossing.
+  42251057,   # Sint Servaasbrug, Maastricht (1298; the oldest crossing in the
+  632157914,  # region). OSM now maps the bridge as a cycleway/footway; keep it
+  692789406,  # as a minor road bridge, including the small movable east span.
+]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. The rank radii are the playbook values;
+# the Randstad and the Belgian cities get their 19th-century belts by name
+# because the 2,500 m city radius is measured from a node that often sits in
+# the old centre, while the belt is 3-6 km out.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Amsterdam = 6000, Rotterdam = 5500, "The Hague" = 5000, "Den Haag" = 5000, Utrecht = 4000, Antwerp = 5000, Antwerpen = 5000, Brussels = 6000, Brussel = 6000, Bruxelles = 6000, Ghent = 3500, Gent = 3500, Bruges = 2500, Brugge = 2500, Eindhoven = 3000, Tilburg = 3000, Breda = 3000, Nijmegen = 3000, Arnhem = 3000, Maastricht = 2500, Haarlem = 2500, Leiden = 2500, Delft = 2500 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). The Randstad is continuous urban fabric beyond every
+# `place=city` radius; without this the outer suburbs classify as rural and
+# render as farmhouse/barn even though the 1975 mask keeps them. The threshold
+# is R04's clean separation (0.30 town / 0.50 city); the diagnosis boxes are in
+# the spec 0010 R06 Notes. Only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# Playbook §6 Netherlands/Flanders: brick, steep gable-dominant 45-55°. 5.5 m
+# eave = the two-storey brick house of the villages and the mining towns.
+eave_m = 5.5
+roofs = ["gable", "gable", "gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.townhouse]
+# The narrow canal/terrace house of Amsterdam, Bruges, Ghent, Antwerp, Delft,
+# Leiden, Haarlem, Utrecht and Maastricht: 3-4 storeys, 10-12 m to the eaves,
+# steep gable (step gables in the cities are the roof kit's gable silhouette).
+eave_m = 10.5
+roofs = ["gable", "gable", "gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.apartment]
+# 1930s Belgian apartment block / inter-war urban block: 4-5 storeys.
+eave_m = 13.0
+roofs = ["mansard", "hip", "gable"]
+pitch = [35, 50]
+
+[archetypes.farmhouse]
+# The long-gable farmhouse/hall-house of the polders and Flanders: low eave,
+# steep tile roof, often with a barn under the same ridge.
+eave_m = 4.8
+roofs = ["gable", "gable", "half_hip"]
+pitch = [45, 55]
+
+[archetypes.barn]
+eave_m = 5.0
+roofs = ["gable", "gable", "half_hip"]
+pitch = [40, 52]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# Brick Gothic and Dutch classical parish churches; steep slate/tile nave roof.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.church_tower]
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [70, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.castle]
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [40, 55]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [45, 60]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [45, 58]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# Harbour warehouses, textile mills and gasworks: long brick sheds, sawtooth or
+# gable. The port sheds are protected by `modern_halls` escapes, not by height.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+# Windmills are the Low Countries' skyline; many polder drainage mills survive.
+eave_m = 11.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+eave_m = 35.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

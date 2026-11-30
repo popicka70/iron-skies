@@ -515,6 +515,40 @@ Luton, Manston, Tangmere, Westhampnett, …); the villages inside an airport cir
 Beehive terminal is already kept by its `heritage` tag and has no `aeroway` tag;
 the name rule is a second line of defence). Absent table = off.
 
+**`[drop.water_1944]` — land that was water in June 1944 (R06).** Opt-in; without the
+table a region is byte-identical. A footprint's `representative_point()` or a non-bridge
+way's midpoint is tested against the shared polder/water mask
+`game/assets/water/polder-mask.json` (the same file the runtime and `HeightSource` use):
+class 2 is 1944 water, class 1 is land (including negative polder heights), and an
+unknown cell falls back to `height <= fallback_height_m` (0.5 m). The mask's two era
+overrides make Eastern/Southern Flevoland and the Markerwaard water in 1944, so Almere,
+Lelystad and Dronten are dropped even though the modern WBM calls them land; class-2
+modern water (sea, lakes, rivers) also drops houseboats and mapping errors. The rule runs
+before `[keep]`, so a Flevoland `building=farm` cannot survive through the farm
+protection. Bridges are exempt (the Moerdijk, Arnhem and Nijmegen decks cross 1944 water),
+as are pre-1945 dated structures and `keep_name_contains` names — the Afsluitdijk (1932)
+is a causeway whose 125 m WBM cells read water. In R06 the same rule also drops the
+post-war polder road/rail grid (a non-bridge way whose midpoint is on 1944 water). Report
+`water_1944` in the dropped counts and the before/after box counts.
+
+**`[drop.reclaimed_land]` — post-war reclaimed land (R06).** Opt-in circles in WGS84
+lat/lon (projected once by `prepare_era_sites`). A footprint or way whose
+representative/midpoint lies inside a circle is dropped with reason `reclaimed_land`;
+unlike `water_1944` there is no bridge exemption, because no 1944 bridge stood on land
+that did not exist. This table is for places the modern WBM correctly calls land, so the
+water rule cannot see them: R06 lists the Maasvlakte/Europoort (open North Sea until
+1964–73) and Neeltje Jans/Delta works (a sandbank enlarged for the Oosterscheldekering in
+the 1970s–80s). Justify every entry in a TOML comment; do not hand-edit the shared mask
+to encode 20th-century reclamation history.
+
+**`[bridges] keep` — same-site pre-war bridges (R06).** A bridge rebuilt on its pre-war
+piers is still the 1944 crossing even when the modern OSM way carries a post-war
+`start_date` (Arnhem's 1948 John Frost Bridge replaces the 1935 Rijnbrug on the same
+piers). List the OSM way id(s) in the era file with a comment naming the pre-war bridge;
+`classify_way` then ignores the `start_date` and `drop_structures` drops for those ids
+only. Absent list = off. Never list a new crossing whose site did not carry a bridge in
+1944.
+
 **`[drop.levels_core]` — a higher storey cap in one city's core (R04).** `max_levels`
 is regional. Britain is 5 (playbook §5.2), but inner London's period stock is 6-8
 storeys, while the region's other cathedral cities (Canterbury, Chichester, Winchester,
@@ -605,3 +639,10 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   `build_blocks`).
 - Block files deliberately repeat some cell record IDs (church towers carried for the
   far band): IDs are unique per product (cells, blocks), not across the bundle.
+- A single pyosmium `sparse_file_array` location index **cannot be reused across
+  several PBFs**: each `FileProcessor` truncates/rebuilds it, and the second
+  extract's node ids can fall outside the array built for the first. R06's Delft
+  2 km box saw 14,335 buildings with an in-memory index and only 1,525 with the
+  shared disk index. Create and delete one index per extract (R06 fix in
+  `read_osm`, `_bucket_stream` and `read_ways`; the fixture test forces
+  `LOCATION_INDEX_THRESHOLD_BYTES = 0` over the split extracts).

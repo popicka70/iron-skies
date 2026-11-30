@@ -209,23 +209,43 @@ def inherit_bridge_dates(ways: list["Way"], areas, relation_tags: dict[int, dict
 
 
 
-def classify_way(tags: dict, era: dict) -> tuple[str | None, int, str]:
-    """Return (line kind or None, flags, reason) for one OSM way."""
+def classify_way(tags: dict, era: dict, way_id: int | None = None) -> tuple[str | None, int, str]:
+    """Return (line kind or None, flags, reason) for one OSM way.
+
+    ``way_id`` is optional so the pure-tag unit tests keep working. It is used
+    only by the opt-in ``[bridges] keep`` list: a bridge rebuilt on the same
+    pre-war piers (Arnhem's 1948 John Frost Bridge, Nijmegen's 1936 Waal bridge)
+    is still the 1944 crossing, and its modern OSM way id must survive the
+    ``start_date``/structure drops. Absent list = off.
+    """
     roads = era.get("roads", {})
     railways = era.get("railways", {})
+    keep_bridges = era.get("bridges", {}).get("keep", ())
+    keep_bridge = (way_id is not None and way_id in keep_bridges
+                   and tags.get("bridge") not in (None, "no"))
     if tags.get("tunnel") in ("yes", "culvert", "building_passage"):
         return None, 0, "tunnel"
     year = parse_year(tags.get("start_date") or tags.get("opening_date"))
-    if year is not None and year > era.get("year", 1944):
+    if year is not None and year > era.get("year", 1944) and not keep_bridge:
         return None, 0, "start_date"
     # Bridge technologies with no 1944 precedent. Data-driven so a region can
     # add its own; the deck may inherit the structure from its enclosing
     # man_made=bridge area when OSM does not tag it on the way.
     structure = tags.get("bridge:structure")
-    if tags.get("bridge") not in (None, "no") \
+    if tags.get("bridge") not in (None, "no") and not keep_bridge \
             and structure in era.get("bridges", {}).get("drop_structures", ()):
         return None, 0, f"bridge:{structure}"
     highway = tags.get("highway")
+    if highway and keep_bridge:
+        # A pre-war bridge that OSM maps with a modern road class: the Moerdijk
+        # road bridge is now the A16 motorway and the Sint Servaasbrug is a
+        # cycleway. Draw the period crossing as a road (primary for a former
+        # motorway/trunk, minor for a pedestrianised town bridge) rather than
+        # dropping it with the modern-class rule.
+        if highway in roads.get("drop", []) or highway not in ROAD_KIND:
+            kind = "primary" if highway.startswith(("motorway", "trunk")) \
+                else "minor"
+            return kind, 0, "bridge_keep"
     if highway:
         if highway in roads.get("drop", []):
             return None, 0, f"drop:{highway}"
@@ -402,10 +422,11 @@ def read_ways(theatre: Theatre, pbfs: Path | list[Path],
     relations = []
     seen = set()
     seen_relations = set()
-    storage, index_path = location_storage(
-        cache_dir if cache_dir is not None else CACHE, pbfs)
-    try:
-        for pbf in pbf_paths(pbfs):
+    cache = cache_dir if cache_dir is not None else CACHE
+    for pbf in pbf_paths(pbfs):
+        # Fresh disk index per extract (R06 multi-PBF fix); see read_osm().
+        storage, index_path = location_storage(cache, [pbf])
+        try:
             processor = (osmium.FileProcessor(str(pbf))
                          .with_locations(storage=storage)
                          .with_filter(osmium.filter.EntityFilter(
@@ -443,9 +464,9 @@ def read_ways(theatre: Theatre, pbfs: Path | list[Path],
                     bridge_area_raw.append((tags, coords))
                 if "highway" in tags or "railway" in tags:
                     raw.append((obj.id, tags, coords))
-    finally:
-        if index_path is not None:
-            index_path.unlink(missing_ok=True)
+        finally:
+            if index_path is not None:
+                index_path.unlink(missing_ok=True)
     lons = np.asarray([c[0] for _, _, coords in raw
                        for c in coords]
                       + [c[0] for _, coords in bridge_area_raw for c in coords])
@@ -501,9 +522,24 @@ def process_way(theatre: Theatre, era: dict, way: Way, sample_height,
     from shapely.geometry import LineString
 
     w, s, e, n = theatre.local_bounds()
-    kind, flags, reason = classify_way(way.tags, era)
+    kind, flags, reason = classify_way(way.tags, era, way.id)
     if kind is None:
         return WayResult(None, reason)
+    # Opt-in 1944-water / reclaimed-land rule (spec 0010 R06). A non-bridge way
+    # whose midpoint is on water that did not exist in 1944 is a polder or port
+    # road. Bridges across 1944 water are exempt; reclaimed-land circles are
+    # post-war land, so even a bridge there is dropped. Absent tables = off.
+    from build_structures import point_reclaimed_reason, point_water_reason
+    mx, my = line_midpoint(way.points)
+    reclaimed = point_reclaimed_reason(mx, my, era)
+    if reclaimed is not None:
+        return WayResult(None, reclaimed)
+    if way.tags.get("bridge") in (None, "no"):
+        from build_structures import water_exempt
+        if not water_exempt(way.tags, era):
+            water = point_water_reason(mx, my, lambda: sample_height(mx, my), era)
+            if water is not None:
+                return WayResult(None, water)
     street = post_war_street_reason(way.tags, way.points, era)
     if street is not None:
         return WayResult(None, street[0], street_site=street[1])
