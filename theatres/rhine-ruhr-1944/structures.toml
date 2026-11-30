@@ -1,0 +1,51 @@
+# World structures inputs for rhine-ruhr-1944 (spec 0010 region R07).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R07 covers the Rhine–Ruhr: the Lower Rhine and Ruhr conurbation (Aachen,
+# Cologne, Düsseldorf, Duisburg, Essen, Dortmund), the Bergisches Land and the
+# Sauerland, and the Eder valley east of the 9 E line for the Möhne–Eder dams.
+# The three Geofabrik extracts cover the German objects; R06's rectangle reaches
+# into this area, but ownership follows the German extract outlines, so R07 owns
+# the German objects inside R06's rectangle (spec 0010 P7 follow-up).
+#
+# The 30 m height set (europe-30m-tiles-1944) covers all 20 64 km tiles inside
+# these bounds, including the three dam valleys (tiles 40_26 Möhne/Sorpe,
+# 41_26 Eder).
+
+era = "rheinland"                     # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. The geographic extent (lat 50.3–52.0 N, lon 6.0–9.06 E; the east edge
+# reaches the Eder dam at 9.060 E) projects to east 425,726…666,204 m and north
+# 155,594…374,782 m, sampled along the whole rectangle edge (grid convergence
+# moves the east edge 31 km between 50.3 and 52 N). structures.toml is the only
+# authority for a region's bounds (spec 0010 P2).
+bounds_m = [424000, 152000, 672000, 376000]   # west, south, east, north
+tier = "A"
+palette = "rheinland"                 # game/assets/structures/palettes/rheinland.json
+# Ownership follows the North Rhine-Westphalia, Hesse and Rhineland-Palatinate
+# Geofabrik outlines, not the rectangle (spec 0010 P7 follow-up). Without it the
+# rectangle would claim German objects that only these extracts contain.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# Three extracts in priority order (spec 0010 P3): the Ruhr and Lower Rhine
+# core first, Hesse for the Eder dam and its reservoir, then the
+# Rhineland-Palatinate strip south of 50.6 N (Koblenz, Remagen, the Ahr). The
+# extracts overlap at their borders; the builder keeps the first occurrence of
+# every object (footprint/area/node/way id), so ownership at the seams is stable.
+extracts = ["europe/germany/nordrhein-westfalen", "europe/germany/hessen", "europe/germany/rheinland-pfalz"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

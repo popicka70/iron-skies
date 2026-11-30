@@ -1,0 +1,462 @@
+# Era rules for the Rhine–Ruhr, June 1944 (spec 0010 region R07).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Copied from era/lowcountries.toml; the key structure is identical (TOML 1.0:
+# inline tables stay on one line) and every deviation is commented below.
+#
+# Playbook §6 North Germany and the R07 brief: the Lower Rhine and Ruhr towns
+# are red-brown brick with rendered/plastered grey, ochre and cream terraces;
+# the Bergisches Land and Sauerland villages are slate-hung with dark blue-grey
+# slate roofs and black-and-white Fachwerk; the Lower Rhine roofs are red tile.
+# The city archetype is the 3–4 storey Gründerzeit block; the Zechenkolonien
+# (mining colonies) are 1.5–2 storey brick semis and terraces and classify as
+# house/townhouse. Heavy industry (works, blast furnaces, pit-head winding
+# towers) is period fabric and a 1944 target, so it is kept.
+#
+# Cities heavily bombed and rebuilt (Cologne, Düsseldorf, Essen, Dortmund,
+# Duisburg, Aachen) keep their rebuilt cores as stand-ins, exactly like Caen:
+# there is no ruin rule. The rules below remove the post-war mass outside the
+# historic cores only.
+
+region = "rheinland"         # era key (year-less), spec 0010 region id is rhine-ruhr-1944
+year = 1944
+palette = "rheinland"        # game/assets/structures/palettes/rheinland.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The Ruhr's
+# pit-head winding towers and works are 1944 targets, not modern clutter: OSM
+# tags them `man_made=mineshaft|headframe|works|blast_furnace|gasometer`.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "mineshaft",
+  "headframe", "blast_furnace", "gasometer", "crane",
+]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (DE): 6 storeys. The Gründerzeit blocks are 3-5
+# storeys; post-war tower blocks (> 6) go.
+max_levels = 6
+# Only retail zones drop outright. German city centres are mapped
+# `landuse=commercial` over most of their rebuilt cores; dropping commercial
+# would erase the Cologne/Düsseldorf/Essen stand-in cores (the R04 City of
+# London lesson). Period offices are kept and modern ones fall to the area,
+# levels and slab rules.
+landuse = ["retail"]
+# Industrial landuse is deliberately not dropped: the 1944 collieries, steel
+# works, harbours and railway yards sit in it. Modern halls there are handled
+# by `modern_halls`.
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R07 2 km boxes: Cologne-Chorweiler, Neue Stadt Wulfen,
+# Düsseldorf-Garath, the Ruhr-Universität Bochum campus, the Bonn government
+# quarter and the 1970s ring-road office blocks in Essen and Dortmund are long
+# `building=apartments|office|yes` bars with few `building:levels`; the
+# Zechenkolonien are short 1.5-2 storey brick semis and the Gründerzeit blocks
+# are 3-4 storeys, so the level-implied branch must not catch them.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# City 2,500 m = the playbook radius; town 600 m keeps the old high street of a
+# suburban town (Hattingen, Werne) while the 1960s estates around it go (the
+# Paris figure: a German post-war estate sits around its own modern place=town
+# node). The heavily bombed city cores are stand-ins and stay.
+core_radius_m = { city = 2500, town = 600 }
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the Ruhr logistics parks, the Düsseldorf/Köln-Bonn airport
+# cargo halls and the 1970s business parks are 3,000-30,000 m²
+# `building=industrial`/`warehouse`. The 1944 collieries, steel works, harbour
+# warehouses and railway goods sheds carry `man_made=works`, a railway tag, a
+# port/harbour landuse or a German period name and are protected.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = ["Zeche", "Hütte", "Werk", "Schacht", "Kokerei", "Kraftwerk", "Hafen", "Speicher", "Mühle", "Bahnhof", "Gasometer"]
+
+[drop.new_towns]
+# The post-war new towns and growth centres that the 1975 GHSL mask and the
+# storey cap cannot see: low-rise, inside the 1975 built-up mask, almost never
+# dated (the same mechanism as R04/R05/R06). Each entry is the old settlement
+# around which the new town was built; a footprint inside `radius_m` is dropped
+# unless it is inside `keep_core_m` of *any* entry.
+[[drop.new_towns.site]]
+name = "Neue Stadt Wulfen"
+lat = 51.7250
+lon = 7.0280               # Wulfener Markt, the 1960s new town centre
+radius_m = 3200
+keep_core_m = 0
+
+[[drop.new_towns.site]]
+name = "Alt-Wulfen"
+lat = 51.7181
+lon = 7.0184               # pre-war village core (suburb Alt-Wulfen)
+radius_m = 450
+keep_core_m = 450
+
+[[drop.new_towns.site]]
+name = "Düsseldorf-Garath"
+lat = 51.1437
+lon = 6.8998               # the 1960s new town centre (suburb Garath)
+radius_m = 2400
+keep_core_m = 500
+
+[[drop.new_towns.site]]
+name = "Garath (old village)"
+lat = 51.1390
+lon = 6.9077               # Garather Mühle / Schlosspark, the pre-war core
+radius_m = 500
+keep_core_m = 500
+
+[drop.post_war_estates]
+# Post-war development with no old settlement inside it (same circles, no core).
+# * Cologne-Chorweiler (51.025 N, 6.895 E): the 1970s slab town on the
+#   farmland north of Cologne; the old Chorweiler village is a separate core.
+# * Ruhr-Universität Bochum (51.445 N, 7.262 E): the 1960s campus on the
+#   Querenburger Höhe; the pre-war streets around it stay.
+# * Bonn government quarter / Lange Eugen (50.717 N, 7.125 E): the 1969
+#   parliament high-rise and the 1970s ministries replaced the Gronau villas
+#   east of the Rhine; the 2 km box is all post-war institutional fabric.
+# * Gelsenkirchen Arena (51.554 N, 7.068 E): the 2001 football stadium on the
+#   former Küppersbusch works; a tight circle drops the arena and its concourse
+#   only.
+[[drop.post_war_estates.site]]
+name = "Cologne-Chorweiler"
+lat = 51.0250
+lon = 6.8950
+radius_m = 2000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Chorweiler (old village)"
+lat = 51.0200
+lon = 6.8975               # pre-war village core around St Pankratius
+radius_m = 250
+keep_core_m = 250
+
+[[drop.post_war_estates.site]]
+name = "Ruhr-Universität Bochum"
+lat = 51.4450
+lon = 7.2620
+radius_m = 1300
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Bonn government quarter"
+lat = 50.7170
+lon = 7.1250
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Gelsenkirchen Arena"
+lat = 51.5540
+lon = 7.0680
+radius_m = 400
+keep_core_m = 0
+
+[drop.post_war_heritage]
+# Post-war buildings that carry `heritage`/`historic` and would otherwise be
+# protected by [keep] for ever. Opt-in, absent = off. The Bonn government
+# quarter (Gronau) is the diagnosed case: the 1969 Langer Eugen (115 m, 30
+# storeys, heritage) and the 1970s Abgeordnetenhochhaus (9 storeys) are modern
+# high-rises in a quarter of 2-3 storey villas; the 1949 provisional parliament
+# and the ministries below 5 storeys stay. The rule runs before [keep] but only
+# inside the listed circles and only above the levels/height thresholds.
+min_levels = 5
+min_height_m = 30
+building = ["apartments", "apartment", "office", "government", "public", "commercial", "yes", "tower", "hotel"]
+keep_building = ["church", "chapel", "cathedral", "castle", "monastery", "farm", "barn", "train_station"]
+
+[[drop.post_war_heritage.site]]
+name = "Bonn government quarter"
+lat = 50.7170
+lon = 7.1250
+radius_m = 900
+
+[drop.post_war_airports]
+# Airports whose modern terminal/hangar fabric did not exist in 1944. The rule
+# drops only `aeroway=terminal|hangar` footprints (or `building=hangar`) inside
+# the site; the wartime airfields and the villages around them stay.
+# * Düsseldorf: the 1944 Luftwaffe field at Lohausen; the post-war terminal and
+#   cargo halls are modern.
+# * Köln/Bonn: Wahn was a Luftwaffe field in 1944; the airfield stays and only
+#   the post-war terminal/hangars go (`keep_name_contains = ["Wahn"]`).
+aeroway = ["terminal", "hangar"]
+
+[[drop.post_war_airports.site]]
+name = "Düsseldorf"
+lat = 51.2890
+lon = 6.7670
+radius_m = 3000
+
+[[drop.post_war_airports.site]]
+name = "Köln/Bonn"
+lat = 50.8660
+lon = 7.1430
+radius_m = 3000
+keep_name_contains = ["Wahn"]
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Cologne, Düsseldorf,
+# Essen, Dortmund, Duisburg and Bonn still ran trams in 1944 (playbook §5.3);
+# the modern Stadtbahn tunnels are `subway` and stay out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# Severinsbrücke (1959) is cable-stayed with no date on its deck, so the modern
+# structure from its `man_made=bridge` area drops it; Zoobrücke (1966),
+# Rheinkniebrücke (1969), Fleher Brücke (1979) and Theodor-Heuss-Brücke (1957)
+# are dated on their bridge areas. The same-site rebuilds are in `keep` below.
+drop_structures = ["cable-stayed", "extradosed"]
+# Same-site pre-war bridges whose modern OSM way is dated as a rebuild. The ids
+# are OSM way ids from the pinned 2026-11-29 extracts; `classify_way` ignores
+# the date/structure drops and draws a period crossing. Only crossings that
+# existed in 1944 are listed; the new post-war crossings stay out.
+keep = [
+  # Cologne Deutzer Brücke (1915, destroyed 1945, rebuilt 1948-54 on the same
+  # site): the secondary road decks.
+  4531783, 4531785, 22962337, 26658782, 36694070, 37744239, 49601865, 256617815,
+  # Cologne Mülheimer Brücke (1929, destroyed 1944, rebuilt 1951): the B 51
+  # primary decks.
+  8659392, 157424490, 684214882, 349784054,
+  # Cologne Hohenzollernbrücke (1911 rail bridge, repaired 1948): the rail deck
+  # ways over the Rhine.
+  147637349, 150046957, 150046970, 150046971, 150046973, 150046974, 150046975,
+  150046983, 150046984, 150046986, 150046987, 150046993, 150046996, 150046997,
+  150047001, 150047004, 150047006, 150047008, 291360564, 291360565, 291360567,
+  292323944, 295393332, 295393333, 295393334, 369362112, 369362113, 456227018,
+  456227019, 456227029, 456227031, 456227033, 476991221, 476991222, 499374396,
+  1056902705,
+  # Düsseldorf Oberkasseler Brücke (1898, destroyed 1945, rebuilt 1976 on the
+  # same site): the L 392 secondary decks.
+  142750745, 369744127,
+  # Koblenz Pfaffendorfer Brücke (1934, destroyed 1945, rebuilt 1953): the
+  # B 49/B 42 decks.
+  4759135, 311830742, 953758654, 953758662, 1337336800, 25655225, 311890375,
+  1204166715, 1447353878, 1447353880,
+  # Cologne Rodenkirchener Brücke (1941, destroyed 1945, rebuilt 1953-55):
+  # the A4 motorway decks; `bridge_keep` draws them as a period road.
+  24050876, 24050884, 133859191,
+]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. The rank radii are the playbook values;
+# the Ruhr conurbation is continuous urban fabric beyond every `place=city`
+# radius, so its big cities get their 19th-century belts by name.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Cologne = 5000, "Köln" = 5000, "Düsseldorf" = 5000, Essen = 4500, Dortmund = 4500, Duisburg = 4000, Bochum = 4000, Wuppertal = 4000, Gelsenkirchen = 3500, "Mönchengladbach" = 3000, Aachen = 3500, Bonn = 3000, Krefeld = 3000, Oberhausen = 3000, Hagen = 3000, Hamm = 3000, Solingen = 2500, Leverkusen = 2500, "Neuss" = 2500, "Recklinghausen" = 2500, "Herne" = 2500, "Bottrop" = 2500, "Siegen" = 2500 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). The Ruhr is continuous urban fabric: without this the outer
+# suburbs classify as rural and render as farmhouse/barn even though the 1975
+# mask keeps them. Thresholds are R04's clean separation (0.30 town / 0.50
+# city); only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# The Ruhr/Lower Rhine brick terrace and the Zechenkolonie semi: two storeys,
+# 5.2 m eave, 40-50° gable with a red-tile or slate roof.
+eave_m = 5.2
+roofs = ["gable", "gable", "gable", "hip"]
+pitch = [40, 50]
+
+[archetypes.townhouse]
+# The 3-4 storey Gründerzeit block of Cologne, Düsseldorf, Essen and Dortmund;
+# rendered or brick, 10 m to the eaves, steep gable/hip roof.
+eave_m = 10.0
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [40, 50]
+
+[archetypes.apartment]
+# 1930s urban apartment block and the 1950s reconstruction block: 4-5 storeys.
+eave_m = 13.0
+roofs = ["mansard", "hip", "gable"]
+pitch = [35, 50]
+
+[archetypes.farmhouse]
+# Sauerland/Bergisches Land farmhouse: slate-hung walls, steep slate roof.
+eave_m = 4.8
+roofs = ["gable", "half_hip", "gable"]
+pitch = [45, 55]
+
+[archetypes.barn]
+eave_m = 5.0
+roofs = ["gable", "gable", "half_hip"]
+pitch = [40, 52]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# Brick Gothic and Rhenish romanesque parish churches; steep slate nave roof.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.church_tower]
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [70, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.castle]
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [40, 55]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [45, 60]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [45, 58]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# Collieries, steel works, gasworks and harbour warehouses: long brick sheds,
+# sawtooth or gable. The pit-head towers keep their `man_made` identity through
+# `[keep]`; this table draws the works buildings.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+# The Lower Rhine and Münsterland windmills.
+eave_m = 11.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+# Works and colliery chimneys: the Ruhr skyline.
+eave_m = 38.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

@@ -267,6 +267,65 @@ class EraModernRuleTests(unittest.TestCase):
         self.assertIsNone(bs.drop_reason(small, ERA))
 
 
+class PostWarHeritageTests(unittest.TestCase):
+    """Spec 0010 R07: modern heritage-listed towers (data-driven, opt-in)."""
+
+    def era_with(self):
+        era = copy.deepcopy(ERA)
+        era["drop"]["post_war_heritage"] = {
+            "min_levels": 5,
+            "min_height_m": 30,
+            "building": ["office", "government", "commercial", "apartments", "yes"],
+            "keep_building": ["church", "farm"],
+            "site": [{"name": "Bonn", "east_m": 0.0, "north_m": 0.0,
+                      "radius_m": 500.0}],
+        }
+        return era
+
+    def test_heritage_highrise_inside_the_site_is_dropped(self):
+        fp = footprint(rect(0, 0, 40, 25),
+                       {"building": "government", "heritage": "yes",
+                        "building:levels": "30"})
+        self.assertEqual(bs.drop_reason(fp, self.era_with()), "post_war_heritage")
+        # The same footprint is protected by [keep] without the table.
+        self.assertIsNone(bs.drop_reason(fp, ERA))
+
+    def test_mapped_height_catches_a_tower_without_levels(self):
+        fp = footprint(rect(0, 0, 30, 30),
+                       {"building": "office", "heritage": "yes", "height": "115"})
+        self.assertEqual(bs.drop_reason(fp, self.era_with()), "post_war_heritage")
+
+    def test_low_period_heritage_building_is_kept(self):
+        fp = footprint(rect(0, 0, 30, 18),
+                       {"building": "yes", "historic": "yes", "building:levels": "2"})
+        self.assertIsNone(bs.drop_reason(fp, self.era_with()))
+
+    def test_highrise_outside_the_site_is_kept(self):
+        fp = footprint(rect(2000, 0, 40, 25),
+                       {"building": "government", "heritage": "yes",
+                        "building:levels": "30"})
+        self.assertIsNone(bs.drop_reason(fp, self.era_with()))
+
+    def test_non_heritage_highrise_is_not_caught_by_this_rule(self):
+        # 5 storeys is above the table's min_levels but below max_levels 6, so
+        # only the heritage rule could drop it; without a heritage tag it stays.
+        fp = footprint(rect(0, 0, 40, 25),
+                       {"building": "government", "building:levels": "5"}, ghsl=1.0)
+        self.assertIsNone(bs.drop_reason(fp, self.era_with()))
+
+    def test_keep_building_is_protected(self):
+        fp = footprint(rect(0, 0, 30, 18),
+                       {"building": "church", "heritage": "yes",
+                        "building:levels": "6"})
+        self.assertIsNone(bs.drop_reason(fp, self.era_with()))
+
+    def test_absent_table_is_off(self):
+        self.assertIsNone(bs.drop_reason(
+            footprint(rect(0, 0, 40, 25),
+                      {"building": "government", "heritage": "yes",
+                       "building:levels": "30"}), ERA))
+
+
 class CoreDistanceTests(unittest.TestCase):
     """The historic-core test uses the nearest city/town node (spec 0009 item 5)."""
 
