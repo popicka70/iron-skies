@@ -361,6 +361,126 @@ public class StructureObstacleTests
     }
 
     [Fact]
+    public void LandmarkArchBridge_Through_CoversRibsAndTowers_LeavesTheArchOpen()
+    {
+        // Remagen-like: three 100 m through-arch spans, 12 m deck, apex 30 m
+        // above the deck, and a pair of 18 m masonry towers at each end.
+        var landmark = new LandmarkDefinition
+        {
+            Key = 0xF000000000000007UL,
+            Id = "test-arch",
+            Kind = "bridge_arch",
+            Style = "through",
+            HeightMeters = 30.0,
+            Spans = 3,
+            TowerMeters = 18.0,
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = new[]
+            {
+                -150.0, -6.0,
+                150.0, -6.0,
+                150.0, 6.0,
+                -150.0, 6.0,
+            },
+        };
+
+        ObstacleBox[] boxes = LandmarkObstacles.Build(landmark, FlatGround.Instance);
+        var index = new ObstacleIndex(boxes, 32.0);
+
+        // Deck at 0.55 m; the rib at ±5.45 m reaches 30.55 m at the crown.
+        Assert.True(index.Intersects(new Vec3(-12.0, 5.45, 29.0)));
+        Assert.False(index.Intersects(new Vec3(-12.0, 5.45, 33.0)));
+        // Between the ribs the arch is open above the deck.
+        Assert.False(index.Intersects(new Vec3(-12.0, 0.0, 29.0)));
+        Assert.True(index.Intersects(new Vec3(-120.0, 3.0, 0.2)));
+        // Bridgehead towers: 10.4 m square, 18 m above the deck.
+        Assert.True(index.Intersects(new Vec3(-144.8, 11.2, 10.0)));
+        Assert.False(index.Intersects(new Vec3(-144.8, 11.2, 25.0)));
+    }
+
+    [Fact]
+    public void LandmarkArchBridge_DeckStyle_PutsTheArchBelowTheDeck()
+    {
+        // Müngsten-like: the deck crosses an 80 m gorge and the arch hangs below.
+        var landmark = new LandmarkDefinition
+        {
+            Key = 0xF000000000000008UL,
+            Id = "test-deck-arch",
+            Kind = "bridge_arch",
+            Style = "deck",
+            HeightMeters = 100.0,
+            Spans = 1,
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = new[]
+            {
+                -200.0, -6.0,
+                200.0, -6.0,
+                200.0, 6.0,
+                -200.0, 6.0,
+            },
+        };
+
+        var ground = new TestGround((east, _) => east > -100.0 && east < 100.0 ? -80.0 : 0.0);
+        ObstacleBox[] boxes = LandmarkObstacles.Build(landmark, ground);
+        var index = new ObstacleIndex(boxes, 32.0);
+
+        // Deck at 0.55 m, the rib at ±5.45 m around 20 m below it there.
+        Assert.True(index.Intersects(new Vec3(-60.0, 5.45, -20.0)));
+        Assert.False(index.Intersects(new Vec3(-60.0, 0.0, -20.0)));
+        Assert.False(index.Intersects(new Vec3(-60.0, 5.45, -50.0)));
+        // The space under the arch stays open.
+        Assert.False(index.Intersects(new Vec3(0.0, 0.0, -40.0)));
+    }
+
+    [Fact]
+    public void LandmarkDamCrestTowers_SitAtTwoThirdsAndAreOptional()
+    {
+        var withTowers = new LandmarkDefinition
+        {
+            Key = 0xF000000000000009UL,
+            Id = "test-dam-towers",
+            Kind = "dam",
+            Style = "gravity",
+            HeightMeters = 40.0,
+            Towers = 2,
+            TowerMeters = 10.0,
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = new[]
+            {
+                -100.0, -4.0,
+                100.0, -4.0,
+                100.0, 4.0,
+                -100.0, 4.0,
+            },
+        };
+
+        ObstacleBox[] boxes = LandmarkObstacles.Build(withTowers, FlatGround.Instance);
+        var index = new ObstacleIndex(boxes, 32.0);
+        Assert.True(index.Intersects(new Vec3(-33.33, 0.0, 45.0)));
+        Assert.True(index.Intersects(new Vec3(33.33, 0.0, 45.0)));
+        Assert.False(index.Intersects(new Vec3(0.0, 0.0, 45.0)));
+
+        // Absent `towers` = off: the crest ends at 40 m (plus the valve house).
+        var plain = new LandmarkDefinition
+        {
+            Key = 0xF00000000000000AUL,
+            Id = "test-dam-plain",
+            Kind = "dam",
+            Style = "gravity",
+            HeightMeters = 40.0,
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = withTowers.Ring,
+        };
+        ObstacleBox[] plainBoxes = LandmarkObstacles.Build(plain, FlatGround.Instance);
+        var plainIndex = new ObstacleIndex(plainBoxes, 32.0);
+        Assert.False(plainIndex.Intersects(new Vec3(-33.33, 0.0, 45.0)));
+    }
+
+    [Fact]
     public void SameInputs_ProduceIdenticalObstacleBits()
     {
         var record = new StructureCell.Record

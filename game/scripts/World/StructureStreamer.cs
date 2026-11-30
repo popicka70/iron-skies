@@ -188,6 +188,9 @@ public sealed partial class StructureStreamer : Node3D
         [JsonPropertyName("top")]
         public string? Top { get; set; }
 
+        [JsonPropertyName("towers_m")]
+        public float? TowersMeters { get; set; }
+
         [JsonPropertyName("ring")]
         public float[][] Ring { get; set; } = Array.Empty<float[]>();
 
@@ -206,6 +209,12 @@ public sealed partial class StructureStreamer : Node3D
 
         [JsonPropertyName("upstream_deg")]
         public float? UpstreamDeg { get; set; }
+
+        [JsonPropertyName("spans")]
+        public int? Spans { get; set; }
+
+        [JsonPropertyName("towers")]
+        public int? Towers { get; set; }
     }
 
     /// <summary>One resolved landmark and its resident near/far meshes.</summary>
@@ -228,6 +237,9 @@ public sealed partial class StructureStreamer : Node3D
         public float? ShaftMeters { get; init; }
         public string Top { get; init; } = "spire";
         public float? UpstreamDegrees { get; init; }
+        public int Spans { get; init; } = 1;
+        public int Towers { get; init; }
+        public float? TowerMeters { get; init; }
         public Vector2 Centre { get; init; }
         public Vector2[] Ring { get; init; } = Array.Empty<Vector2>();   // relative
         public int Chimneys { get; init; } = 2;
@@ -1171,6 +1183,9 @@ public sealed partial class StructureStreamer : Node3D
                 ShaftMeters = entry.ShaftMeters,
                 Top = entry.Top ?? "spire",
                 UpstreamDegrees = entry.Params?.UpstreamDeg,
+                Spans = entry.Params?.Spans ?? 1,
+                Towers = entry.Params?.Towers ?? 0,
+                TowerMeters = entry.TowersMeters,
                 Centre = new Vector2(entry.Centre[0], entry.Centre[1]),
                 Ring = ring,
                 Chimneys = entry.Params?.Chimneys ?? 2,
@@ -1260,6 +1275,9 @@ public sealed partial class StructureStreamer : Node3D
             ShaftMeters = landmark.ShaftMeters,
             Top = landmark.Top,
             UpstreamDegrees = landmark.UpstreamDegrees,
+            Spans = landmark.Spans,
+            Towers = landmark.Towers,
+            TowerMeters = landmark.TowerMeters,
             Key = landmark.Key,
         };
         var nearParts = new Dictionary<string, int>();

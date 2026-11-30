@@ -2177,21 +2177,22 @@ def _landmark_rings(landmarks) -> list:
             if landmark.spec.replace_generic]
 
 
-def _bascule_rings(landmarks) -> list:
-    """Footprints of bascule landmarks, whose generic deck lines are suppressed.
+def _bridge_rings(landmarks) -> list:
+    """Footprints of bridge landmarks whose generic deck lines are suppressed.
 
-    A linear bascule (Pegasus) is suppressed by way id; a closed bridge area
-    (Tower Bridge) contains its deck ways instead, so the network drops any
-    bridge way whose midpoint lies inside the landmark footprint.
+    A linear bridge landmark (Pegasus, Müngsten) is suppressed by way id; a
+    closed bridge area (Tower Bridge, a `bridge_arch` area) contains its deck
+    ways instead, so the network drops any bridge way whose midpoint lies inside
+    the landmark footprint.
     """
     from shapely.geometry import Polygon
 
     return [Polygon(landmark.ring) for landmark in landmarks
-            if landmark.spec.kind == "bridge_bascule"]
+            if landmark.spec.kind in ("bridge_bascule", "bridge_arch")]
 
 
 def landmark_ring_bridge_ways(ways, rings) -> set[int]:
-    """Way ids of bridge decks whose midpoint lies inside a bascule footprint."""
+    """Way ids of bridge decks whose midpoint lies inside a bridge footprint."""
     if not rings:
         return set()
     from shapely.geometry import Point
@@ -2258,7 +2259,7 @@ def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
 
     t_net = time.time()
     landmark_bridges = set(landmark_bridge_ways(landmarks))
-    bascule_rings = _bascule_rings(landmarks)
+    bridge_rings = _bridge_rings(landmarks)
     ways = read_ways(theatre, osm_file, era=era)
     if theatre.ownership == "extracts":
         all_ways = len(ways)
@@ -2266,7 +2267,7 @@ def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
         print(f"Ownership: {len(ways)} of {all_ways} way(s) inside this "
               "region's extract outlines")
     network, network_stats = build_network(
-        theatre, era, ways, sample_height, landmark_bridges, bascule_rings)
+        theatre, era, ways, sample_height, landmark_bridges, bridge_rings)
     cell_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "cell"}
     block_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "block"}
     print(f"Network: {network_stats['kept']} of {network_stats['ways']} ways; "
@@ -2759,7 +2760,7 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
                roof_tags: dict, out: Path, regions: list[RegionBounds],
                landmark_rings, cache_dir: Path,
                landmark_bridge_ids: set[int] | frozenset[int] = frozenset(),
-               landmark_bascule_rings=(),
+               landmark_bridge_rings=(),
                bridge_areas=None, bridge_way_dates=None) -> dict:
     """Pass 2: build the cells, blocks and count aggregates owned by one tile."""
     from network import Way, inherit_bridge_dates, process_way
@@ -2842,7 +2843,7 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
         print(f"Tile {tile[0]}_{tile[1]}: {inherited} deck way(s) inherited "
               "bridge date/structure", flush=True)
     suppressed_bridges = set(landmark_bridge_ids) | landmark_ring_bridge_ways(
-        tile_ways, landmark_bascule_rings)
+        tile_ways, landmark_bridge_rings)
     for (index, stats_tile, way_id, tags, points), way in zip(payload["ways"],
                                                               tile_ways):
         result = process_way(theatre, era, way, sample_height, suppressed_bridges)
@@ -2939,7 +2940,7 @@ def _tile_task(task: dict) -> dict:
             landmark_rings=context["landmark_rings"],
             cache_dir=context["cache_dir"],
             landmark_bridge_ids=context.get("landmark_bridge_ids", frozenset()),
-            landmark_bascule_rings=context.get("landmark_bascule_rings", ()),
+            landmark_bridge_rings=context.get("landmark_bridge_rings", ()),
             bridge_areas=context.get("bridge_areas", []),
             bridge_way_dates=context.get("bridge_way_dates", {}))
         out = context["out"]
@@ -3228,7 +3229,7 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         "out": out,
         "regions": regions,
         "landmark_rings": landmark_rings,
-        "landmark_bascule_rings": _bascule_rings(landmarks),
+        "landmark_bridge_rings": _bridge_rings(landmarks),
         "landmark_bridge_ids": frozenset(landmark_bridge_ways(landmarks)),
         "bridge_areas": bridge_areas,
         "bridge_way_dates": bridge_way_dates,
@@ -3346,14 +3347,15 @@ def landmarks_only(theatre: Theatre, *, out_dir: Path | None = None,
                          "before --landmarks-only")
 
     # replace_generic footprints suppress generic records inside the cells and a
-    # bridge_bascule suppresses its way's generic bridge line, so a landmarks-only
-    # rewrite is valid while that set is unchanged. A new replace_generic = false
-    # landmark of another kind (a dam, say) touches only landmarks.json and is
-    # safe here; adding or removing suppression is not.
+    # bridge landmark suppresses its way's or area's generic bridge line, so a
+    # landmarks-only rewrite is valid while that set is unchanged. A new
+    # replace_generic = false landmark of another kind (a dam, say) touches only
+    # landmarks.json and is safe here; adding or removing suppression is not.
     def suppression_keys(entries):
         return sorted((e["id"], e.get("kind"), json.dumps(e.get("ring")))
                       for e in entries
-                      if e.get("replace_generic") or e.get("kind") == "bridge_bascule")
+                      if e.get("replace_generic")
+                      or e.get("kind") in ("bridge_bascule", "bridge_arch"))
 
     old_path = out_dir / "landmarks.json"
     old_bytes = old_path.read_bytes() if old_path.is_file() else None

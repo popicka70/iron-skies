@@ -146,6 +146,20 @@ public static class LandmarkKit
         public float? UpstreamDegrees { get; init; }
 
         /// <summary>
+        /// Number of equal arch spans for a <c>bridge_arch</c> (default 1) or
+        /// crest towers for a dam (default 0; spec 0010 R07 follow-up).
+        /// </summary>
+        public int Spans { get; init; } = 1;
+
+        public int Towers { get; init; }
+        /// <summary>
+        /// Masonry bridge-tower height above the deck (both ends of a
+        /// <c>bridge_arch</c>) or dam crest-tower height above the crest
+        /// (default 8 m), or null for neither (spec 0010 R07 follow-up).
+        /// </summary>
+        public float? TowerMeters { get; init; }
+
+        /// <summary>
         /// Stable landmark key. The works recipe hashes it for its deterministic
         /// plot grid (no runtime randomness); other recipes ignore it.
         /// </summary>
@@ -180,6 +194,8 @@ public static class LandmarkKit
             "lighthouse" => Lighthouse(ring, height, style, parameters, palette, coarse, ground, parts),
             "works" => Works(ring, height, style, parameters, palette, coarse, ground, parts),
             "bridge_bascule" => Bascule(ring, height, style, parameters, palette,
+                coarse, ground, parts, road),
+            "bridge_arch" => ArchBridge(ring, height, style, parameters, palette,
                 coarse, ground, parts, road),
             "dam" => Dam(ring, height, style, parameters, palette, coarse, ground,
                 parts),
@@ -1948,6 +1964,264 @@ public static class LandmarkKit
         return b.Mesh;
     }
 
+    // ----------------------------------------------------------- bridge arch
+
+    /// <summary>
+    /// Steel arch bridge (spec 0010 R07 follow-up): deck at the abutment
+    /// heights, two arch ribs and either hangers from the arch to the deck
+    /// (<c>style = "through"</c>, Remagen) or a carrying arch below it with
+    /// spandrel columns (<c>style = "deck"</c>, Müngsten). <c>height_m</c> is
+    /// the arch apex above the deck for a through arch and the deck height above
+    /// the arch springing for a deck arch. <c>spans</c> divides the arch into
+    /// equal spans; <c>towers_m</c> adds a pair of masonry bridgehead towers at
+    /// each end. The road surface goes to <paramref name="road"/> so the
+    /// streamer draws it with the network shader.
+    /// </summary>
+    public static NetMesh ArchBridge(IReadOnlyList<Vector2> ring, float height,
+        string style, in Params parameters, Color palette, bool coarse,
+        GroundHeight ground, Dictionary<string, int> parts, NetMesh? road)
+    {
+        var b = new Builder(coarse ? 1024 : 4096, parts);
+        Obb obb = FitObb(ring);
+        Vector2 u = obb.U, v = obb.V;
+        float halfLength = obb.Length * 0.5f;
+        float halfWidth = obb.Width * 0.5f;
+        float westSign = u.X >= 0.0f ? -1.0f : 1.0f;
+        Vector2 westEnd = obb.Centre + u * (westSign * halfLength);
+        Vector2 eastEnd = obb.Centre - u * (westSign * halfLength);
+        Vector2 dir = Normalize(eastEnd - westEnd);
+        Vector2 across = new(-dir.Y, dir.X);
+        float along = obb.Length;
+        const float roadLift = 0.55f;
+        float deckWest = ground(westEnd.X, westEnd.Y) + roadLift;
+        float deckEast = ground(eastEnd.X, eastEnd.Y) + roadLift;
+
+        float raise = 0.0f;
+        const int checks = 8;
+        for (int i = 0; i <= checks; i++)
+        {
+            float t = i / (float)checks;
+            Vector2 point = westEnd.Lerp(eastEnd, t);
+            raise = Math.Max(raise, ground(point.X, point.Y) + 1.0f
+                - Mathf.Lerp(deckWest, deckEast, t));
+        }
+
+        raise = Math.Max(raise, 0.0f);
+        float DeckAt(float t) => Mathf.Lerp(deckWest, deckEast, t)
+            + raise * Mathf.Sin(Mathf.Pi * t);
+        Vector2 PointAt(float s) => westEnd + dir * s;
+
+        Color steel = new(10f / 15f, palette.G, 0.0f, palette.A);
+        Color masonry = new(0f / 15f, palette.G, 0.0f, palette.A);
+        const float deckDepth = 1.25f;
+
+        // Deck: road surface on top, steel sides and soffit below (as Bascule).
+        b.Begin("deck");
+        int steps = coarse ? 1 : 8;
+        double deckUv = 0.0;
+        for (int i = 0; i < steps; i++)
+        {
+            float t0 = i / (float)steps, t1 = (i + 1) / (float)steps;
+            Vector2 p0 = westEnd.Lerp(eastEnd, t0), p1 = westEnd.Lerp(eastEnd, t1);
+            float y0 = DeckAt(t0), y1 = DeckAt(t1);
+            Vector2 l0 = p0 + across * halfWidth, r0 = p0 - across * halfWidth;
+            Vector2 l1 = p1 + across * halfWidth, r1 = p1 - across * halfWidth;
+            float next = (float)(deckUv + along / steps);
+            if (road != null)
+            {
+                road.Quad(P(l0, y0), P(r0, y0), P(r1, y1), P(l1, y1),
+                    new Vector2(-halfWidth, (float)deckUv),
+                    new Vector2(halfWidth, (float)deckUv),
+                    new Vector2(halfWidth, next), new Vector2(-halfWidth, next),
+                    StructureNetwork.KindColour(StructureCell.LineKind.Primary),
+                    halfWidth);
+            }
+            else
+            {
+                b.Quad(P(l0, y0), P(r0, y0), P(r1, y1), P(l1, y1),
+                    new Vector2(0.0f, (float)deckUv), new Vector2(halfWidth * 2.0f,
+                        (float)deckUv), new Vector2(halfWidth * 2.0f, next),
+                    new Vector2(0.0f, next), y0 + 0.5f, steel);
+            }
+
+            float u0 = (float)deckUv;
+            deckUv = next;
+            b.Quad(P(l0, y0), P(l1, y1), P(l1, y1 - deckDepth), P(l0, y0 - deckDepth),
+                new Vector2(u0, y0), new Vector2(next, y1),
+                new Vector2(next, y1 - deckDepth), new Vector2(u0, y0 - deckDepth),
+                y0 + 0.5f, steel);
+            b.Quad(P(r0, y0), P(r1, y1), P(r1, y1 - deckDepth), P(r0, y0 - deckDepth),
+                new Vector2(u0, y0), new Vector2(next, y1),
+                new Vector2(next, y1 - deckDepth), new Vector2(u0, y0 - deckDepth),
+                y0 + 0.5f, steel);
+            b.Quad(P(l0, y0 - deckDepth), P(r0, y0 - deckDepth),
+                P(r1, y1 - deckDepth), P(l1, y1 - deckDepth), Vector2.Zero,
+                Vector2.Zero, Vector2.Zero, Vector2.Zero, y0 + 0.5f, steel);
+        }
+
+        // Arch ribs. `through` springs from deck level at each span end and rises
+        // `height` above the deck; `deck` springs `height` below the deck at the
+        // span ends (clamped to the ground) and carries the deck at the crown.
+        bool through = style != "deck";
+        int spans = Math.Max(parameters.Spans, 1);
+        float ribInset = Math.Max(halfWidth - 0.55f, halfWidth * 0.5f);
+        const float ribHalf = 0.42f;
+        int totalSteps = coarse ? 4 : Math.Clamp(spans * 4, 8, 12);
+
+        // Deck-arch springing: `height_m` below the deck (the depth of the valley
+        // it clears), but never under the valley floor. The rib ends may enter the
+        // hillside at the abutments, which is what an arch springing looks like.
+        float valleyFloor = float.MaxValue;
+        for (int i = 0; i <= 20; i++)
+        {
+            Vector2 point = PointAt(along * i / 20.0f);
+            valleyFloor = Math.Min(valleyFloor, ground(point.X, point.Y));
+        }
+
+        float springY = Math.Max(DeckAt(0.5f) - height, valleyFloor - 2.0f);
+
+        float ArchY(int span, float u)
+        {
+            float inset = !through && spans == 1 ? 0.19f : 0.0f;
+            float s0 = (span + inset) / spans;
+            float s1 = (span + 1.0f - inset) / spans;
+            float s = Mathf.Lerp(s0, s1, u);
+            if (through)
+            {
+                return DeckAt(s) + height * Mathf.Sin(Mathf.Pi * u);
+            }
+
+            float crown = DeckAt((s0 + s1) * 0.5f) - deckDepth - 0.2f;
+            float spring = Math.Min(springY, crown - 2.0f);
+            return spring + (crown - spring) * Mathf.Sin(Mathf.Pi * u);
+        }
+
+        b.Begin("ribs");
+        for (int span = 0; span < spans; span++)
+        {
+            int count = Math.Max(1, totalSteps / spans + (span < totalSteps % spans ? 1 : 0));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector2 offset = across * (side * ribInset);
+                float previousY = ArchY(span, 0.0f);
+                Vector2 previous = PointAt((span / (float)spans) * along) + offset;
+                for (int k = 1; k <= count; k++)
+                {
+                    float uAt = k / (float)count;
+                    float inset = !through && spans == 1 ? 0.19f : 0.0f;
+                    float s = (span + inset + (1.0f - 2.0f * inset) * uAt) / spans;
+                    Vector2 point = PointAt(s * along) + offset;
+                    float y = ArchY(span, uAt);
+                    b.TaperedBox(previous, dir, across, ribHalf, previousY, point,
+                        ribHalf, y, steel);
+                    previous = point;
+                    previousY = y;
+                }
+            }
+        }
+
+        if (!coarse && through)
+        {
+            // Hangers from the arch down to the deck and crown portal bracing.
+            b.Begin("hangers");
+            for (int span = 0; span < spans; span++)
+            {
+                for (int h = 1; h <= 3; h++)
+                {
+                    float uAt = h / 4.0f;
+                    float s = (span + uAt) / spans;
+                    float deckY = DeckAt(s);
+                    float ribY = ArchY(span, uAt);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Vector2 point = PointAt(s * along) + across * (side * ribInset);
+                        b.TaperedBox(point, dir, across, 0.12f, deckY, point, 0.12f,
+                            ribY, steel);
+                    }
+                }
+            }
+
+            b.Begin("bracing");
+            for (int span = 0; span < spans; span++)
+            {
+                for (int h = 0; h < 2; h++)
+                {
+                    float uAt = h == 0 ? 0.5f : 0.24f;
+                    float s = (span + uAt) / spans;
+                    float y = ArchY(span, uAt);
+                    Vector2 a = PointAt(s * along) + across * ribInset;
+                    Vector2 c = PointAt(s * along) - across * ribInset;
+                    b.TaperedBox(a, dir, across, 0.22f, y, c, 0.22f, y, steel);
+                }
+            }
+        }
+        else if (!coarse)
+        {
+            // Deck arch: spandrel columns from the rib up to the deck.
+            b.Begin("spandrels");
+            for (int span = 0; span < spans; span++)
+            {
+                for (int h = 1; h <= 3; h++)
+                {
+                    float uAt = h / 4.0f;
+                    float inset = spans == 1 ? 0.19f : 0.0f;
+                    float s = (span + inset + (1.0f - 2.0f * inset) * uAt) / spans;
+                    float deckY = DeckAt(s) - deckDepth;
+                    float ribY = ArchY(span, uAt);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Vector2 point = PointAt(s * along) + across * (side * ribInset);
+                        b.TaperedBox(point, dir, across, 0.3f, ribY, point, 0.3f,
+                            deckY, steel);
+                    }
+                }
+            }
+        }
+
+        // Masonry bridgehead towers at both ends (Remagen's 2 × 2 towers).
+        if (parameters.TowerMeters is float towerMeters)
+        {
+            b.Begin("towers");
+            float side = Mathf.Clamp(8.0f + halfWidth * 0.4f, 8.0f, 16.0f);
+            for (int end = 0; end <= 1; end++)
+            {
+                Vector2 endPoint = end == 0 ? westEnd : eastEnd;
+                float deckY = end == 0 ? DeckAt(0.0f) : DeckAt(1.0f);
+                for (int towerSide = -1; towerSide <= 1; towerSide += 2)
+                {
+                    Vector2 centre = endPoint
+                        + across * (towerSide * (halfWidth + side * 0.5f))
+                        + dir * ((end == 0 ? 1.0f : -1.0f) * side * 0.5f);
+                    float localGround = ground(centre.X, centre.Y);
+                    float top = deckY + towerMeters;
+                    b.Body(BoxRing(centre, dir, across, side * 0.5f, side * 0.5f),
+                        localGround - ElementFooting, top, top + 0.5f, masonry,
+                        cap: true);
+                    if (!coarse)
+                    {
+                        b.Body(BoxRing(centre, dir, across, side * 0.55f,
+                            side * 0.55f), top - 1.5f, top, top + 0.5f, masonry,
+                            cap: false);
+                    }
+                }
+            }
+        }
+
+        // Masonry abutments at both banks.
+        b.Begin("piers");
+        for (int end = 0; end <= 1; end++)
+        {
+            Vector2 at = end == 0 ? westEnd : eastEnd;
+            float localGround = ground(at.X, at.Y);
+            float deckY = end == 0 ? DeckAt(0.0f) : DeckAt(1.0f);
+            b.Body(BoxRing(at, dir, across, 2.6f, halfWidth + 0.7f),
+                localGround - 2.0f, deckY - deckDepth, deckY + 0.5f, masonry,
+                cap: false);
+        }
+
+        return b.Mesh;
+    }
+
     // --------------------------------------------------------------------- dam
 
     /// <summary>
@@ -2055,6 +2329,33 @@ public static class LandmarkKit
         {
             SpillwayChute(b, plan, palette);
             ValveHouse(b, plan, palette);
+        }
+
+        // Crest towers (spec 0010 R07 follow-up): evenly spaced masonry towers
+        // above the crest, e.g. the Möhne dam's two towers. The plan positions
+        // come from DamGeometry, which the obstacle hulls share.
+        if (parameters.Towers > 0 && parameters.TowerMeters is float towerMeters)
+        {
+            b.Begin("towers");
+            foreach (DamGeometry.CrestTower tower in DamGeometry.CrestTowers(
+                plan, parameters.Towers, towerMeters))
+            {
+                var centre = new Vector2((float)tower.East, (float)tower.North);
+                var towerDir = new Vector2((float)tower.DirectionEast,
+                    (float)tower.DirectionNorth);
+                var up = new Vector2((float)plan.UpstreamEast,
+                    (float)plan.UpstreamNorth);
+                float half = (float)tower.HalfSide;
+                float baseY = (float)tower.BaseY - 0.4f;
+                float topY = (float)tower.TopY;
+                b.Body(BoxRing(centre, towerDir, up, half, half), baseY, topY,
+                    topY + 0.5f, palette, cap: true);
+                if (!coarse)
+                {
+                    b.Body(BoxRing(centre, towerDir, up, half + 0.6f, half + 0.6f),
+                        topY - 1.3f, topY, topY + 0.5f, palette, cap: false);
+                }
+            }
         }
 
         return b.Mesh;
