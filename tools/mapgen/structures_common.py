@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,6 +46,12 @@ class Theatre:
     @property
     def block_size(self) -> float:
         return float(self.config.get("block_size_m", 8000.0))
+
+    @property
+    def ownership(self) -> str:
+        """``[region] ownership``: ``"bounds"`` (default) or ``"extracts"``."""
+        return parse_ownership(self.config.get("region", {}),
+                               f"theatres/{self.id}/structures.toml [region]")
 
     def local_bounds(self) -> tuple[float, float, float, float]:
         """(west, south, east, north) in local metres: the region's own bounds."""
@@ -168,11 +174,55 @@ def load_theatre(theatre_id: str) -> Theatre:
     )
 
 
-@dataclass(frozen=True)
+OWNERSHIP_KINDS = ("bounds", "extracts")
+
+
+def parse_ownership(region: dict, where: str) -> str:
+    """Validate ``[region] ownership``; absent means today's ``"bounds"`` rule."""
+    value = region.get("ownership", "bounds")
+    if value not in OWNERSHIP_KINDS:
+        raise SystemExit(f"{where}: ownership {value!r} is not one of "
+                         f"{OWNERSHIP_KINDS}")
+    return value
+
+
+@dataclass
 class RegionBounds:
-    """One registry entry: a region id and the bounds from its structures.toml."""
+    """One registry entry: a region id, its bounds and its ownership area.
+
+    ``ownership == "bounds"`` is today's rule: the first region whose rectangle
+    contains the cell's south-west corner owns it. ``"extracts"`` replaces the
+    rectangle with ``bounds_m`` intersected with the Geofabrik ``.poly`` outlines
+    of the region's extracts (local metres, prepared geometry); ownership is
+    then per object (footprint representative point / line midpoint / landmark
+    centre), not per cell (spec 0010 P7 follow-up).
+    """
     id: str
     bounds_m: tuple[float, float, float, float]
+    ownership: str = "bounds"
+    geometry: object | None = field(default=None, repr=False, compare=False)
+    poly_sha: str = ""
+    _prepared: object | None = field(default=None, init=False, repr=False,
+                                     compare=False)
+
+    def contains_point(self, x: float, y: float) -> bool:
+        """Is the local-metre point inside this region's ownership area?"""
+        if self.ownership == "extracts" and self.geometry is not None:
+            from shapely.geometry import Point
+            from shapely.prepared import prep
+
+            if self._prepared is None:
+                self._prepared = prep(self.geometry)
+            return bool(self._prepared.covers(Point(x, y)))
+        w, s, e, n = self.bounds_m
+        return w <= x < e and s <= y < n
+
+    def __getstate__(self):
+        # Prepared GEOS geometry is not needed on the unpickled side (the tile
+        # workers rebuild it lazily on the first point test).
+        state = self.__dict__.copy()
+        state["_prepared"] = None
+        return state
 
 
 def load_registry(path: Path = REGISTRY_PATH) -> list[str]:
@@ -192,14 +242,125 @@ def load_registry(path: Path = REGISTRY_PATH) -> list[str]:
 def owner_of(x0: float, y0: float, regions: list[RegionBounds]) -> str | None:
     """Owner of the cell/block whose south-west corner is ``(x0, y0)``.
 
-    The first region whose bounds contain the corner owns it. West and south
-    are inclusive, east and north exclusive, so adjacent regions tile cleanly.
+    The first region whose ``bounds_m`` rectangle contains the corner owns it.
+    West and south are inclusive, east and north exclusive, so adjacent regions
+    tile cleanly. This is the ``ownership = "bounds"`` rule; ``owner_of_point``
+    is the object-level rule used when any region follows its extract outline.
     """
     for region in regions:
         w, s, e, n = region.bounds_m
         if w <= x0 < e and s <= y0 < n:
             return region.id
     return None
+
+
+def owner_of_point(x: float, y: float,
+                   regions: list[RegionBounds]) -> str | None:
+    """Owner of one object point (spec 0010 P7 follow-up).
+
+    The first registry region whose ownership area contains the point wins.
+    A ``"bounds"`` region uses its rectangle; an ``"extracts"`` region uses
+    ``bounds_m`` ∩ its extract outlines. Geofabrik polys overlap by a border
+    buffer, which is fine: first region wins, and the object is emitted once.
+    """
+    for region in regions:
+        if region.contains_point(x, y):
+            return region.id
+    return None
+
+
+def read_poly(path: Path) -> list[tuple[bool, list[tuple[float, float]]]]:
+    """Parse a Geofabrik/Osmosis ``.poly`` file into ``[(is_hole, ring)]``.
+
+    First line is the polygon name; each ring starts with its name (``!`` marks
+    a hole) and ends with ``END``; a final ``END`` closes the file. Coordinates
+    are WGS84 ``lon lat`` degrees.
+    """
+    lines = [line.strip() for line in path.read_text().splitlines() if line.strip()]
+    if not lines:
+        raise SystemExit(f"{path}: empty .poly file")
+    rings: list[tuple[bool, list[tuple[float, float]]]] = []
+    index = 1
+    while index < len(lines) and lines[index] != "END":
+        name = lines[index]
+        index += 1
+        coordinates = []
+        while index < len(lines) and lines[index] != "END":
+            fields = lines[index].split()
+            if len(fields) < 2:
+                raise SystemExit(f"{path}: malformed coordinate {lines[index]!r}")
+            coordinates.append((float(fields[0]), float(fields[1])))
+            index += 1
+        index += 1
+        if len(coordinates) >= 3:
+            rings.append((name.startswith("!"), coordinates))
+    if not rings:
+        raise SystemExit(f"{path}: no rings")
+    return rings
+
+
+def poly_geometry(path: Path, origin_e: float = ORIGIN_EASTING,
+                  origin_n: float = ORIGIN_NORTHING):
+    """Project a ``.poly`` to local-metre shapely polygons (union)."""
+    from rasterio.warp import transform
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+
+    polygons = []
+    outer = None
+    holes = []
+    for hole, ring in read_poly(path):
+        lons = [point[0] for point in ring]
+        lats = [point[1] for point in ring]
+        xs, ys = transform("EPSG:4326", CRS, lons, lats)
+        points = [(x - origin_e, y - origin_n) for x, y in zip(xs, ys)]
+        if hole:
+            if outer is not None:
+                holes.append(points)
+            continue
+        if outer is not None:
+            polygons.append(Polygon(outer, holes))
+        outer = points
+        holes = []
+    if outer is not None:
+        polygons.append(Polygon(outer, holes))
+    return unary_union(polygons)
+
+
+def poly_paths(theatre: "Theatre") -> list[Path]:
+    """Cached ``.poly`` paths pinned in the region's lock, in extract order."""
+    entries = theatre.read_lock().get("poly", [])
+    return [CACHE / "poly" / entry["file"] for entry in entries]
+
+
+def poly_digest(theatre: "Theatre") -> str:
+    """Stable digest of a region's pinned extract outlines (for resume keys)."""
+    entries = theatre.read_lock().get("poly", [])
+    text = "\n".join(f"{entry.get('region')} {entry.get('sha256', '')}"
+                     for entry in entries)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def ownership_geometry(theatre: "Theatre"):
+    """``bounds_m`` ∩ the union of the region's extract outlines (local metres)."""
+    from shapely.geometry import box
+    from shapely.ops import unary_union
+
+    paths = poly_paths(theatre)
+    if not paths:
+        raise SystemExit(
+            f"theatres/{theatre.id}/structures.toml has ownership = \"extracts\" "
+            "but structures.lock.json pins no .poly outline; run "
+            "python3 tools/mapgen/fetch_structure_sources.py --theatre "
+            f"{theatre.id} --repin")
+    missing = [path for path in paths if not path.is_file()]
+    if missing:
+        raise SystemExit(f"missing extract outline(s) {missing}; run "
+                         "fetch_structure_sources.py")
+    area = unary_union([poly_geometry(path, theatre.origin_e, theatre.origin_n)
+                        for path in paths])
+    return area.intersection(box(*theatre.bounds_m))
+
 
 
 def load_era(name: str) -> dict:

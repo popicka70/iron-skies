@@ -6,10 +6,13 @@
 # R06 covers Belgium and the Netherlands: the North Sea coast, the Rhine–Meuse–
 # Scheldt delta, the polders and the Dutch/German border. It sits east of
 # England and north-east of Pas-de-Calais; R05 owns the French Flanders overlap
-# in theatres/structures-regions.toml. The German border strip inside these
-# bounds (Aachen, Emmerich, Kleve) has no objects in either extract: it is left
-# for R07 rhine-ruhr-1944, which will own any cell whose south-west corner its
-# own bounds contain.
+# in theatres/structures-regions.toml. Ownership follows the Belgian and Dutch
+# Geofabrik outlines inside bounds_m (spec 0010 P7 follow-up), so the German
+# strip inside the rectangle (Aachen, Mönchengladbach, Düsseldorf, Duisburg,
+# Essen, Cologne, Kleve, Dortmund) is not emitted here even where the extracts'
+# border buffer contains a German object: R07 rhine-ruhr-1944 will own German
+# objects even inside R06's rectangle. Dutch Limburg and Twente reach past 6 E,
+# so no rectangle can separate them from Germany; the outlines can.
 #
 # The polder/water correction mask game/assets/water/polder-mask.json covers the
 # whole region. Flevoland and the Markerwaard are June 1944 water through its
@@ -27,6 +30,10 @@ block_size_m = 8000                   # L2 block cells
 bounds_m = [168000, 160000, 536000, 528000]   # west, south, east, north
 tier = "A"
 palette = "lowcountries"             # game/assets/structures/palettes/lowcountries.json
+# Ownership follows the Belgian and Dutch Geofabrik outlines, not the rectangle
+# (spec 0010 P7 follow-up). Belgian West Flanders (Ypres, Poperinge, Kortrijk,
+# Veurne, Tournai) is owned here; German objects inside the rectangle are not.
+ownership = "extracts"
 
 [osm]
 provider = "geofabrik"

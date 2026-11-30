@@ -24,5 +24,19 @@
       "region": "europe/netherlands",
       "sha256": "a189680f7a29de0b576c85c55280c30c0c1e6d4736b634a3ddc64ba47846d436"
     }
+  ],
+  "poly": [
+    {
+      "bytes": 14213,
+      "file": "belgium.poly",
+      "region": "europe/belgium",
+      "sha256": "67b4b5856f1335c6480ee0869360c5a51c2edb94c838d398047295a73b222bd6"
+    },
+    {
+      "bytes": 13996,
+      "file": "netherlands.poly",
+      "region": "europe/netherlands",
+      "sha256": "a309e3be2294f2f869b8a3eaedfbfa7e959245b53c40c1b799b541969c6a15c8"
+    }
   ]
 }

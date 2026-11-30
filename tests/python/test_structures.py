@@ -1902,5 +1902,158 @@ class OwnershipTests(unittest.TestCase):
                                           (-8000.0, -8000.0, 8000.0, 8000.0))])
 
 
+def write_local_poly(path: Path, points) -> None:
+    """Write a Geofabrik-style .poly ring from local-metre fixture points."""
+    from rasterio.warp import transform
+
+    xs = [sc.ORIGIN_EASTING + east for east, _ in points]
+    ys = [sc.ORIGIN_NORTHING + north for _, north in points]
+    lons, lats = transform(sc.CRS, "EPSG:4326", xs, ys)
+    lines = ["local", "1"]
+    lines.extend(f"    {lon:.7f}    {lat:.7f}" for lon, lat in zip(lons, lats))
+    lines.extend(["END", "END", ""])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines))
+
+
+class ExtractOwnershipTests(unittest.TestCase):
+    """``ownership = "extracts"``: per-object ownership by the country outline."""
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory(prefix="iron-skies-own-")
+        self.addCleanup(self._temp.cleanup)
+        self.root = Path(self._temp.name)
+
+    def test_parse_ownership_defaults_to_bounds_and_rejects_typos(self):
+        self.assertEqual(sc.parse_ownership({}, "x"), "bounds")
+        self.assertEqual(sc.parse_ownership({"ownership": "extracts"}, "x"),
+                         "extracts")
+        with self.assertRaises(SystemExit):
+            sc.parse_ownership({"ownership": "rectangle"}, "x")
+
+    def test_read_poly_and_project_a_local_ring(self):
+        path = self.root / "square.poly"
+        write_local_poly(path, [(-100.0, -100.0), (100.0, -100.0),
+                                (100.0, 100.0), (-100.0, 100.0)])
+        rings = sc.read_poly(path)
+        self.assertEqual(len(rings), 1)
+        self.assertFalse(rings[0][0])
+        geometry = sc.poly_geometry(path)
+        self.assertTrue(geometry.covers(Polygon([(-99, -99), (99, -99),
+                                                 (99, 99), (-99, 99)])))
+        self.assertFalse(geometry.covers(Polygon([(101, 101), (102, 101),
+                                                  (102, 102), (101, 102)])))
+
+    def test_point_in_out_and_overlap_first_region_wins(self):
+        small = self.root / "small.poly"
+        write_local_poly(small, [(-500.0, -500.0), (500.0, -500.0),
+                                 (500.0, 500.0), (-500.0, 500.0)])
+        geometry = sc.poly_geometry(small)
+        rectangle = sc.RegionBounds("a", (-8000.0, -8000.0, 8000.0, 8000.0))
+        outline = sc.RegionBounds("b", (-8000.0, -8000.0, 8000.0, 8000.0),
+                                  "extracts", geometry)
+        # Outside the outline but inside both rectangles: the bounds region.
+        self.assertEqual(sc.owner_of_point(2000.0, 0.0, [rectangle, outline]), "a")
+        # Inside the outline: the earlier region still wins while it is first.
+        self.assertEqual(sc.owner_of_point(0.0, 0.0, [rectangle, outline]), "a")
+        self.assertEqual(sc.owner_of_point(0.0, 0.0, [outline, rectangle]), "b")
+        # Nobody owns a point outside every rectangle and every outline.
+        self.assertIsNone(sc.owner_of_point(9000.0, 0.0, [rectangle, outline]))
+
+    def test_object_ownership_uses_the_representative_point(self):
+        # A concave footprint whose centroid is outside it: the representative
+        # point is inside, so extract membership follows the polygon, not the
+        # centroid (the same rule as the L2 prism merge).
+        from shapely.geometry import Polygon
+
+        notch = Polygon([(0, 0), (100, 0), (100, 20), (20, 20),
+                         (20, 100), (0, 100)])
+        self.assertFalse(notch.contains(notch.centroid))
+        self.assertTrue(notch.contains(notch.representative_point()))
+
+    def test_earlier_bounds_region_reserves_a_cell_but_extracts_region_shares(self):
+        bounds = sc.RegionBounds("old", (-8000.0, -8000.0, 8000.0, 8000.0))
+        extracts = sc.RegionBounds("new", (-8000.0, -8000.0, 8000.0, 8000.0),
+                                   "extracts", Polygon([(-8000, -8000),
+                                                        (8000, -8000),
+                                                        (8000, 8000),
+                                                        (-8000, 8000)]))
+        new = sc.Theatre(
+            id="new", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+            origin_n=sc.ORIGIN_NORTHING, bounds_m=(-8000.0, -8000.0, 8000.0,
+                                                   8000.0),
+            tier="A", config={"region": {"ownership": "extracts"}},
+            lock_path=Path("structures.lock.json"))
+        self.assertTrue(bs.output_reserved(new, 0.0, 0.0, [bounds, extracts]))
+        self.assertFalse(bs.output_reserved(new, 0.0, 0.0, [extracts]))
+        # A bounds-only theatre keeps the old first-rectangle rule.
+        old = sc.Theatre(
+            id="old", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+            origin_n=sc.ORIGIN_NORTHING, bounds_m=(-8000.0, -8000.0, 8000.0,
+                                                   8000.0),
+            tier="A", config={}, lock_path=Path("structures.lock.json"))
+        self.assertTrue(bs.output_reserved(old, 0.0, 0.0, [extracts, bounds]))
+
+
+class PolyFetchTests(unittest.TestCase):
+    """``fetch_structure_sources.fetch_poly`` pins .poly files like PBFs."""
+
+    def test_fetch_and_verify_a_pinned_outline(self):
+        import shutil
+        import fetch_structure_sources as fetch
+
+        with tempfile.TemporaryDirectory(prefix="iron-skies-poly-") as name:
+            root = Path(name)
+            source = (ROOT / "tests" / "data" / "structures" / "mini.poly")
+            theatre = sc.Theatre(
+                id="fixture", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+                origin_n=sc.ORIGIN_NORTHING, bounds_m=(-8000.0, -8000.0,
+                                                       8000.0, 8000.0),
+                tier="A",
+                config={"region": {"bounds_m": [-8000, -8000, 8000, 8000],
+                                   "tier": "A", "ownership": "extracts"},
+                        "osm": {"provider": "geofabrik",
+                                "extracts": ["europe/france"],
+                                "licence": "ODbL 1.0",
+                                "attribution": "© OpenStreetMap contributors"}},
+                lock_path=root / "structures.lock.json")
+            cache = root / "cache"
+
+            def fake_download(_url, destination):
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, destination)
+
+            with mock.patch.object(fetch, "CACHE", cache), \
+                    mock.patch.object(fetch, "download", fake_download):
+                lock: dict = {}
+                fetch.fetch_poly(theatre, lock, repin=False)
+                self.assertEqual([entry["region"] for entry in lock["poly"]],
+                                 ["europe/france"])
+                self.assertEqual(lock["poly"][0]["file"], "france.poly")
+                self.assertEqual(lock["poly"][0]["sha256"],
+                                 sc.sha256_file(cache / "poly" / "france.poly"))
+                # A second run verifies the pin without downloading again.
+                fetch.fetch_poly(theatre, lock, repin=False)
+                # A changed file against the pinned hash is a hard error.
+                (cache / "poly" / "france.poly").write_text("tampered\n")
+                with self.assertRaises(SystemExit):
+                    fetch.fetch_poly(theatre, lock, repin=False)
+
+    def test_bounds_region_does_not_touch_the_lock(self):
+        import fetch_structure_sources as fetch
+
+        theatre = sc.Theatre(
+            id="fixture", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+            origin_n=sc.ORIGIN_NORTHING, bounds_m=(-8000.0, -8000.0, 8000.0,
+                                                   8000.0),
+            tier="A", config={"region": {"bounds_m": [-8000, -8000, 8000, 8000],
+                                         "tier": "A"}},
+            lock_path=Path("structures.lock.json"))
+        lock = {"osm": []}
+        fetch.fetch_poly(theatre, lock, repin=False)
+        self.assertEqual(lock, {"osm": []})
+
+
+
 if __name__ == "__main__":
     unittest.main()
