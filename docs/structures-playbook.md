@@ -639,3 +639,10 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   `build_blocks`).
 - Block files deliberately repeat some cell record IDs (church towers carried for the
   far band): IDs are unique per product (cells, blocks), not across the bundle.
+- A single pyosmium `sparse_file_array` location index **cannot be reused across
+  several PBFs**: each `FileProcessor` truncates/rebuilds it, and the second
+  extract's node ids can fall outside the array built for the first. R06's Delft
+  2 km box saw 14,335 buildings with an in-memory index and only 1,525 with the
+  shared disk index. Create and delete one index per extract (R06 fix in
+  `read_osm`, `_bucket_stream` and `read_ways`; the fixture test forces
+  `LOCATION_INDEX_THRESHOLD_BYTES = 0` over the split extracts).

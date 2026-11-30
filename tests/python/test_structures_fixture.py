@@ -523,6 +523,44 @@ class FixtureBuildTests(unittest.TestCase):
                 manifest_path, _log = run_build(self.theatre, out, osm_file=order)
                 self.assertEqual(cs.digest(manifest_path)[0], want)
 
+    def test_multi_extract_disk_location_index_matches_single_extract(self):
+        # R06 regression: one shared sparse_file_array index lost ~90 % of the
+        # second PBF's buildings (Delft 14,335 -> 1,525). Force the disk index
+        # and read the split fixture as two extracts; the bundle must still be
+        # byte-identical to the single-extract one.
+        want = cs.digest(self.manifest_path)[0]
+        with mock.patch.object(bs, "LOCATION_INDEX_THRESHOLD_BYTES", 0), \
+                tempfile.TemporaryDirectory(prefix="iron-skies-fixture-") as name:
+            out = Path(name) / "bundle"
+            manifest_path, _log = run_build(self.theatre, out,
+                                            osm_file=[MINI_A, MINI_B])
+            self.assertEqual(cs.digest(manifest_path)[0], want)
+
+    def test_multi_extract_disk_location_index_tiled_matches(self):
+        # The country-scale path uses _bucket_stream(); force its disk index too.
+        want = cs.digest(self.manifest_path)[0]
+        with mock.patch.object(bs, "LOCATION_INDEX_THRESHOLD_BYTES", 0), \
+                tempfile.TemporaryDirectory(prefix="iron-skies-fixture-") as name:
+            root = Path(name)
+            manifest_path, _log = run_build(
+                self.theatre, root / "bundle", osm_file=[MINI_A, MINI_B],
+                tiled=True, cache_dir=root / "cache")
+            self.assertEqual(cs.digest(manifest_path)[0], want)
+
+    def test_multi_extract_uses_one_location_index_per_pbf(self):
+        # The R06 bug was a *shared* sparse_file_array: the first PBF sized the
+        # array and the second's node ids fell outside it. Assert that the
+        # builder asks for a fresh index for each extract (a one-element list).
+        with mock.patch.object(bs, "location_storage",
+                               wraps=bs.location_storage) as loc, \
+                tempfile.TemporaryDirectory(prefix="iron-skies-fixture-") as name:
+            root = Path(name)
+            run_build(self.theatre, root / "bundle", osm_file=[MINI_A, MINI_B],
+                      tiled=True, cache_dir=root / "cache")
+        calls = [call.args[1] for call in loc.call_args_list
+                 if len(call.args) >= 2]
+        self.assertEqual([len(pbfs) for pbfs in calls], [1, 1])
+
 
 TILE_NAMES = ("-1_-1", "-1_0", "0_-1", "0_0")
 

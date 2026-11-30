@@ -1104,10 +1104,12 @@ def read_osm(theatre: Theatre, pbfs: Path | list[Path],
     landuse = []        # (kind, outer, inners)
     places = []         # (kind, lon, lat, name)
     seen_buildings, seen_landuse, seen_places = set(), set(), set()
-    storage, index_path = location_storage(
-        cache_dir if cache_dir is not None else CACHE, pbfs)
-    try:
-        for pbf in pbf_paths(pbfs):
+    cache = cache_dir if cache_dir is not None else CACHE
+    for pbf in pbf_paths(pbfs):
+        # A fresh index per extract: pyosmium truncates sparse_file_array per
+        # FileProcessor, so one shared index lost nodes from the second PBF.
+        storage, index_path = location_storage(cache, [pbf])
+        try:
             processor = (osmium.FileProcessor(str(pbf))
                          .with_locations(storage=storage)
                          .with_areas(osmium.filter.KeyFilter("building", "landuse"))
@@ -1151,9 +1153,9 @@ def read_osm(theatre: Theatre, pbfs: Path | list[Path],
                         buildings.append((footprint_id, tags, ring, inners))
                     else:
                         landuse.append((kind, ring, inners))
-    finally:
-        if index_path is not None:
-            index_path.unlink(missing_ok=True)
+        finally:
+            if index_path is not None:
+                index_path.unlink(missing_ok=True)
     return buildings, landuse, places
 
 
@@ -2495,11 +2497,13 @@ def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
         for key in chunk:
             chunk[key] = []
 
-    storage, index_path = location_storage(cache_dir, pbfs)
-    print(f"Node locations: {storage.split(',', 1)[0]}"
-          + (f" ({index_path})" if index_path else ""))
-    try:
-        for pbf in pbf_paths(pbfs):
+    for pbf in pbf_paths(pbfs):
+        # One fresh index per extract: see osm_processors()/read_osm(). A
+        # shared sparse_file_array lost ~90 % of the second PBF's buildings.
+        storage, index_path = location_storage(cache_dir, [pbf])
+        print(f"Node locations: {storage.split(',', 1)[0]} ({Path(pbf).name})"
+              + (f" ({index_path})" if index_path else ""))
+        try:
             processor = (osmium.FileProcessor(str(pbf))
                          .with_locations(storage=storage)
                          .with_areas(osmium.filter.KeyFilter("building", "landuse"))
@@ -2591,12 +2595,12 @@ def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
                 if state["items"] >= state["limit"] \
                         or state["points"] >= BUCKET_CHUNK_POINTS:
                     flush()
-        flush()
-    finally:
-        for writer in writers.values():
-            writer.close()
-        if index_path is not None:
-            index_path.unlink(missing_ok=True)
+        finally:
+            if index_path is not None:
+                index_path.unlink(missing_ok=True)
+    flush()
+    for writer in writers.values():
+        writer.close()
 
     bridge_areas = []
     if bridge_area_raw:

@@ -422,10 +422,11 @@ def read_ways(theatre: Theatre, pbfs: Path | list[Path],
     relations = []
     seen = set()
     seen_relations = set()
-    storage, index_path = location_storage(
-        cache_dir if cache_dir is not None else CACHE, pbfs)
-    try:
-        for pbf in pbf_paths(pbfs):
+    cache = cache_dir if cache_dir is not None else CACHE
+    for pbf in pbf_paths(pbfs):
+        # Fresh disk index per extract (R06 multi-PBF fix); see read_osm().
+        storage, index_path = location_storage(cache, [pbf])
+        try:
             processor = (osmium.FileProcessor(str(pbf))
                          .with_locations(storage=storage)
                          .with_filter(osmium.filter.EntityFilter(
@@ -463,9 +464,9 @@ def read_ways(theatre: Theatre, pbfs: Path | list[Path],
                     bridge_area_raw.append((tags, coords))
                 if "highway" in tags or "railway" in tags:
                     raw.append((obj.id, tags, coords))
-    finally:
-        if index_path is not None:
-            index_path.unlink(missing_ok=True)
+        finally:
+            if index_path is not None:
+                index_path.unlink(missing_ok=True)
     lons = np.asarray([c[0] for _, _, coords in raw
                        for c in coords]
                       + [c[0] for _, coords in bridge_area_raw for c in coords])
