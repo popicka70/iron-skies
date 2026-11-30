@@ -356,6 +356,18 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    and leaves the space between the legs open. The palette uses the `industrial` wall
    row; the Eiffel Tower's 1944 paint was a reddish brown.
 
+9. **A civic belfry** uses `kind = "belfry"` on the tower footprint (closed way,
+   relation or manual box). `height_m` is the top of the roof/spire; optional `shaft_m`
+   is the top of the masonry (default 0.7 × `height_m`); optional `width_m` is the
+   square shaft side (default the shorter OBB side, clamped 6–20 m) and is accepted on
+   a closed footprint for this kind only. `top` is `"spire"` (default, octagonal),
+   `"pyramid"`, `"flat"` (parapet) or `"lantern"` (a small domed baroque crown for the
+   Flemish belfries). The upper masonry is a slightly set-back stage whose dark band
+   implies the bell openings. A town-hall belfry normally references only the tower
+   footprint so the hall stays a generic record; pointing `replace_generic = true` at
+   the whole hall suppresses it deliberately. The obstacle is one square prism to
+   `height_m`. Near LOD is a few dozen triangles (the lantern ≈120), far LOD < 80.
+
 ## 5. Era rules guide
 
 ### 5.1 Decision order (already implemented — only edit values)

@@ -1197,6 +1197,19 @@ class LandmarkSchemaTests(unittest.TestCase):
         'osm = "way/42"\n'
         'height_m = 30.0\n')
 
+    BELFRY_ENTRY = (
+        '[[landmark]]\n'
+        'id = "a-belfry"\n'
+        'name = "A Belfry"\n'
+        'kind = "belfry"\n'
+        'source = "manual"\n'
+        'lat = 49.22\n'
+        'lon = -0.36\n'
+        'heading_deg = 0.0\n'
+        'length_m = 8.0\n'
+        'width_m = 8.0\n'
+        'height_m = 75.0\n')
+
     def test_missing_file_means_no_landmarks(self):
         self.assertEqual(lm.load_landmarks(Path("/nonexistent/landmarks.toml")), [])
 
@@ -1345,6 +1358,58 @@ class LandmarkSchemaTests(unittest.TestCase):
         self.assertIs(entry["west_spire"], False)
         self.assertEqual(entry["west_tower_side"], "south")
         self.assertIs(entry["crossing_dome"], True)
+
+    def test_belfry_fields_parsed_and_emitted(self):
+        ring = ((0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0))
+        plain = lm.load_landmarks(self.write_toml(self.BELFRY_ENTRY))[0]
+        self.assertIsNone(plain.shaft_m)
+        self.assertIsNone(plain.top)
+        self.assertEqual(plain.width_m, 8.0)
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(plain, ring, (5.0, 5.0)), (0, 0))
+        self.assertEqual(entry["width_m"], 8.0)
+        self.assertNotIn("shaft_m", entry)
+        self.assertNotIn("top", entry)
+        text = self.BELFRY_ENTRY + 'shaft_m = 61.0\ntop = "lantern"\n'
+        spec = lm.load_landmarks(self.write_toml(text))[0]
+        self.assertEqual(spec.shaft_m, 61.0)
+        self.assertEqual(spec.top, "lantern")
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(spec, ring, (5.0, 5.0)), (0, 0))
+        self.assertEqual(entry["shaft_m"], 61.0)
+        self.assertEqual(entry["top"], "lantern")
+
+    def test_belfry_fields_validation(self):
+        cases = {
+            "shaft on castle": self.OSM_ENTRY + 'shaft_m = 6.0\n',
+            "top on church": self.MANUAL_ENTRY + 'top = "spire"\n',
+            "shaft not below height": self.BELFRY_ENTRY + 'shaft_m = 75.0\n',
+            "shaft negative": self.BELFRY_ENTRY + 'shaft_m = -1.0\n',
+            "bad top": self.BELFRY_ENTRY + 'top = "onion"\n',
+            "top not string": self.BELFRY_ENTRY + 'top = 1\n',
+        }
+        for label, text in cases.items():
+            with self.subTest(case=label):
+                with self.assertRaises(SystemExit) as raised:
+                    lm.load_landmarks(self.write_toml(text))
+                self.assertIn("[[landmark]]", str(raised.exception))
+
+    def test_belfry_closed_way_accepts_width_as_recipe_parameter(self):
+        text = self.OSM_ENTRY.replace('kind = "castle"', 'kind = "belfry"')
+        text += 'width_m = 9.0\n'
+        spec = lm.load_landmarks(self.write_toml(text))[0]
+        theatre = self.theatre()
+        points = [(-0.36, 49.22), (-0.3599, 49.22), (-0.3599, 49.2201),
+                  (-0.36, 49.2201), (-0.36, 49.22)]
+        ring, centre, linear = lm.shape_ring(theatre, spec, points, closed=True)
+        self.assertFalse(linear)
+        self.assertGreaterEqual(len(ring), 3)
+        # The same width on a closed castle way is still rejected.
+        castle = lm.load_landmarks(self.write_toml(
+            self.OSM_ENTRY + 'width_m = 9.0\n'))[0]
+        with self.assertRaises(SystemExit):
+            lm.shape_ring(theatre, castle, points, closed=True)
+
 
     def test_dam_upstream_bearing_parsed_and_emitted(self):
         spec = lm.load_landmarks(self.write_toml(self.DAM_ENTRY + 'upstream_deg = 90\n'))[0]

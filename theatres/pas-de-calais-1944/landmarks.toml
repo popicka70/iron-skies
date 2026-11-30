@@ -1,0 +1,303 @@
+# Named landmarks for pas-de-calais-1944 (spec 0010 R05 column 4, spec 0009
+# step 13 schema). The game assembles each one from its kind recipe in
+# LandmarkKit.cs; the ring in structures/landmarks.json comes from the pinned
+# France PBF (ODbL 1.0).
+#
+# The ids below were found by name/wikidata with pyosmium over the pinned France
+# extract ~/.cache/iron-skies/osm/france-261127.osm.pbf, not on the website.
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0).
+#
+# Ownership: R02 owns the Abbeville rectangle (east < 168,000 m, north < 112,000
+# m), so Abbeville and Saint-Vulfran are R02 landmarks, not R05. Chantilly is
+# inside R03 (north < 24,000 m). Both are therefore omitted here. The Cap
+# Gris-Nez lighthouse stood in 1944 but was destroyed that year; the brief asks
+# to skip it.
+#
+# Heights are metres above the landmark's ground. Nave/roof ridges follow the
+# schema (`height_m`); tower/dome/keep overrides are the 1944 apices. Sources
+# are quoted per entry because the 1944 silhouette, not today's, is what
+# matters.
+
+[[landmark]]
+id = "amiens-cathedral"
+name = "Cathédrale Notre-Dame d'Amiens"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral` + `amenity=place_of_worship`, name "Cathédrale
+# Notre-Dame", wikidata Q106934, wikipedia fr:Cathédrale Notre-Dame d'Amiens.
+# OSM `height=25` is a section height, not the monument. The way is the
+# cathedral footprint.
+osm = "way/309089736"
+# Wikipedia fr:Cathédrale Notre-Dame d'Amiens: the nave vault is 42.3 m (the
+# ridge a few metres higher); the crossing flèche reaches 112.0 m and the west
+# towers are 62 m (south) and 66 m (north), flat-topped. The recipe builds equal
+# twin towers, so 66 m is used for both; the real 4 m difference is not visible
+# at landmark distance.
+height_m = 42.0
+west_towers_m = 66.0
+west_spire = false
+crossing_m = 112.0
+crossing_spire = true
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "beauvais-cathedral"
+name = "Cathédrale Saint-Pierre de Beauvais"
+kind = "abbey"
+source = "osm"
+# `building=cathedral` + `amenity=place_of_worship`, name "Cathédrale
+# Saint-Pierre", wikidata Q513300, wikipedia fr:Cathédrale Saint-Pierre de
+# Beauvais. The way is the surviving choir and transept; the nave was never
+# built and the crossing tower collapsed in 1573 and was not rebuilt.
+osm = "way/106241292"
+# Wikipedia fr:Cathédrale Saint-Pierre de Beauvais: the choir vault is 48.0 m,
+# the highest Gothic vault in France. The `abbey` recipe is the closest honest
+# massing: an aisled body with buttresses, transept and apse, but no west towers
+# and no crossing tower. It therefore reads as a very tall choir rather than the
+# full cathedral that never existed. height_m is the vault, not the ridge; the
+# real roof is a little higher, but the vault is the cited figure.
+height_m = 48.0
+west_towers_m = 0.0
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "arras-belfry"
+name = "Beffroi d'Arras"
+kind = "belfry"
+source = "osm"
+# `building=public` + `historic=tower` + `man_made=tower`, name "Beffroi",
+# wikidata Q1817089, wikipedia fr:Beffroi d'Arras, OSM height=77 m. The tower
+# was rebuilt 1919–32 after the 1914 fire, so the 1944 silhouette is the present
+# one. The way is the square tower footprint.
+osm = "way/252115333"
+# Wikipedia fr:Beffroi d'Arras: 75 m. The rebuilt tower has a stone crown and a
+# lantern rather than a slate spire; `top = "lantern"` gives that stepped
+# crown. `shaft_m` puts the belfry stage at ~58 m, below the clock and crown.
+height_m = 75.0
+shaft_m = 58.0
+top = "lantern"
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "lille-belfry"
+name = "Beffroi de l'Hôtel de Ville de Lille"
+kind = "belfry"
+source = "osm"
+# `building=public` + `historic=tower` + `man_made=tower`, name "Beffroi de
+# Lille", wikidata Q1996107, wikipedia fr:Beffroi de Lille. The way is the
+# free-standing 1932 tower, not the town hall.
+osm = "way/40848253"
+# Archives municipales de Lille / wikipedia fr:Beffroi de l'hôtel de ville de
+# Lille: 104 m, completed 1932, the first European building of this height in
+# reinforced concrete. It is an Art Deco shaft with a flat panoramic platform;
+# `top = "flat"` with a shallow parapet matches it better than a spire.
+height_m = 104.0
+shaft_m = 100.0
+top = "flat"
+style = ""
+replace_generic = true
+
+[[landmark]]
+id = "calais-belfry"
+name = "Beffroi de l'Hôtel de Ville de Calais"
+kind = "belfry"
+source = "osm"
+# `man_made=tower` + `historic=yes`, name "Beffroi de l'hôtel de ville", node
+# 2485464018. The belfry itself is not a closed way in the pinned extract; the
+# node sits on the square tower. wikipedia fr:Hôtel de ville de Calais
+# (wikidata Q17175490) gives the 1925 rebuilding and the UNESCO belfry listing.
+osm = "node/2485464018"
+# The 1925 Hôtel de Ville belfry is 75 m to the tip of its slate spire (the
+# town-hall article and the belfry listing). The node has no outline, so a
+# 10 × 10 m square is the tower plan (reasoned from the belfry photographs).
+heading_deg = 0.0
+length_m = 10.0
+width_m = 10.0
+height_m = 75.0
+shaft_m = 60.0
+top = "spire"
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "dunkerque-belfry"
+name = "Beffroi de Dunkerque (tour Saint-Éloi)"
+kind = "belfry"
+source = "osm"
+# `building=public` + `historic=tower`, name "Beffroi de Dunkerque", wikidata
+# Q2229969, OSM height=58. The free-standing tower is the surviving Saint-Éloi
+# belfry; the church body next to it is a separate way and stays generic.
+osm = "way/72578053"
+# Wikipedia (de:Belfried von Dünkirchen) / OSM: 58 m. The brick Gothic tower has
+# a slate spire; `shaft_m` puts the bell stage at ~46 m.
+height_m = 58.0
+shaft_m = 46.0
+top = "spire"
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "bethune-belfry"
+name = "Beffroi de Béthune"
+kind = "belfry"
+source = "osm"
+# `building=public` + `historic=tower`, name "Beffroi de Béthune", wikidata
+# Q2893739, wikipedia fr:Beffroi de Béthune. The way is the tower footprint; OSM
+# `height=33` is the masonry body, not the spire.
+osm = "way/136658442"
+# Wikipedia fr:Beffroi de Béthune: 47 m including the slate spire (the 33 m OSM
+# value is the tower body). The 14th-century tower has a pointed slate spire.
+height_m = 47.0
+shaft_m = 33.0
+top = "spire"
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "douai-belfry"
+name = "Beffroi de Douai"
+kind = "belfry"
+source = "osm"
+# `historic=tower`, name "Beffroi", wikidata Q2083583, node 510346847. The
+# belfry is a point in the pinned extract, so the footprint is an explicit
+# square; the Hôtel de Ville way stays generic (the tower rises from it).
+osm = "node/510346847"
+# Wikipedia fr:Beffroi de Douai: 64 m to the tip of the pinnacled Gothic spire
+# (the tower body is ~54 m). The node has no outline; 10 × 10 m is the
+# square tower plan (reasoned from the belfry photographs).
+heading_deg = 0.0
+length_m = 10.0
+width_m = 10.0
+height_m = 64.0
+shaft_m = 50.0
+top = "spire"
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "boulogne-basilica"
+name = "Basilique Notre-Dame de l'Immaculée Conception"
+kind = "cathedral"
+source = "osm"
+# `building=church` + `amenity=place_of_worship`, name "Basilique Notre-Dame de
+# l'Immaculée Conception", wikidata Q2886913, wikipedia fr:Basilique
+# Notre-Dame-de-l'Immaculée-Conception de Boulogne-sur-Mer. The way is the
+# basilica footprint.
+osm = "way/96087927"
+# Wikipedia fr and the Boulogne tourist office: the dome is 101 m to the top of
+# the cross, with a 47 m diameter. The basilica has two lower west towers; 50 m
+# is a reasoned estimate from the façade proportions, flat-topped with a
+# balustrade. The recipe's dome diameter is capped by the nave width, so it
+# will read slightly narrower than the real 47 m dome.
+height_m = 25.0
+west_towers_m = 50.0
+west_spire = false
+crossing_m = 101.0
+crossing_dome = true
+style = "classical"
+replace_generic = true
+
+[[landmark]]
+id = "boulogne-castle"
+name = "Château de Boulogne-sur-Mer"
+kind = "castle"
+source = "osm"
+# `building=yes` + `tourism=museum` relation, name "Château Musée d'Aumont",
+# the Château de Boulogne-sur-Mer at the end of the old town. The OSM name is
+# the museum name; the castle has no `historic=castle` tag in the pinned
+# extract. wikipedia fr:Château de Boulogne-sur-Mer.
+osm = "relation/1022553"
+# Wikipedia fr:Château de Boulogne-sur-Mer: a first-half-13th-century castle
+# remodelled in the 16th–19th centuries. The curtain walls read at ~10 m; the
+# keep is a reasoned 20 m (the surviving gate/donjon mass is lower than the
+# great Norman keeps, and the castle is now a museum).
+height_m = 10.0
+keep_m = 20.0
+style = "medieval"
+replace_generic = true
+
+[[landmark]]
+id = "saint-omer-cathedral"
+name = "Cathédrale Notre-Dame de Saint-Omer"
+kind = "church"
+source = "osm"
+# `building=cathedral` + `amenity=place_of_worship`, name "Cathédrale
+# Notre-Dame", wikidata Q1675088, wikipedia fr:Cathédrale Notre-Dame de
+# Saint-Omer. The way is the cathedral footprint.
+osm = "way/166832406"
+# Wikipedia fr:Cathédrale Notre-Dame de Saint-Omer: the nave vault is 22.9 m and
+# the single west tower is 50 m, flat-topped. The `church` recipe puts one tower
+# on the axis, which is closer to the real single tour-porche than the cathedral
+# recipe's twin corner towers. It is therefore a simpler massing (no transept
+# or buttress rhythm) but the right silhouette: one 50 m flat west tower over a
+# lower nave.
+height_m = 30.0
+west_towers_m = 50.0
+west_spire = false
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "calais-lighthouse"
+name = "Phare de Calais"
+kind = "lighthouse"
+source = "osm"
+# `man_made=lighthouse` + `building=yes`, name "Phare de Calais", wikidata
+# Q2839983, wikipedia fr:Phare de Calais, built 1848. The way is the round tower.
+osm = "way/753220217"
+# Wikipedia fr:Phare de Calais: the 1848 tower is 51 m to the focal plane; OSM
+# `height=64` measures the whole structure including the lantern/antenna.
+height_m = 51.0
+style = ""
+replace_generic = true
+
+[[landmark]]
+id = "dunkerque-lighthouse"
+name = "Phare de Dunkerque (Risban)"
+kind = "lighthouse"
+source = "osm"
+# `man_made=lighthouse` + `building=yes`, name "Phare de Dunkerque", wikidata
+# Q3378220, wikipedia fr:Phare de Dunkerque, built 1843. The way is the tower.
+osm = "way/751717753"
+# Wikipedia fr:Phare de Dunkerque / OSM: 63 m.
+height_m = 63.0
+style = ""
+replace_generic = true
+
+[[landmark]]
+id = "compiegne-palace"
+name = "Château de Compiègne"
+kind = "chateau"
+source = "osm"
+# `building=yes` + `historic=castle` multipolygon relation, name "Château de
+# Compiègne", wikidata Q516697, wikipedia fr:Château de Compiègne. The relation
+# is the palace ranges around the courtyards.
+osm = "relation/194640"
+# Wikipedia fr:Château de Compiègne: a neoclassical royal/imperial residence,
+# three storeys over a high ground floor; 18 m to the cornice is a reasoned
+# estimate from the façade proportions. The `chateau` recipe's mansard and
+# corner pavilions read as the palace massing rather than its exact plan.
+height_m = 18.0
+style = "classical"
+replace_generic = true
+
+[[landmark]]
+id = "pierrefonds-castle"
+name = "Château de Pierrefonds"
+kind = "castle"
+source = "osm"
+# `building=yes` + `historic=castle` relation, name "Château de Pierrefonds",
+# wikidata Q376699, wikipedia fr:Château de Pierrefonds. The relation is the
+# restored castle enceinte.
+osm = "relation/1996980"
+# Wikipedia fr:Château de Pierrefonds: built from 1393, restored by Viollet-le-
+# Duc 1857–85. The curtain walls and towers read at ~20 m; the keep is a
+# reasoned 35 m (the tall donjon silhouette, not a measured figure). The castle
+# stood in 1944 and the restored silhouette is the one in the photographs.
+height_m = 20.0
+keep_m = 35.0
+style = "medieval"
+replace_generic = true

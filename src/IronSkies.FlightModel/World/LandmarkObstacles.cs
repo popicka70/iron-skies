@@ -25,6 +25,9 @@ public sealed class LandmarkDefinition
     public bool CrossingDome { get; init; }
     public double? KeepMeters { get; init; }
     public double? ChimneyMeters { get; init; }
+    public double? WidthMeters { get; init; }
+    public double? ShaftMeters { get; init; }
+    public string Top { get; init; } = "spire";
     public int Chimneys { get; init; } = 2;
 
     /// <summary>Compass bearing the dam reservoir lies in, or null (spec 0009 14).</summary>
@@ -98,6 +101,9 @@ public static class LandmarkObstacles
                 break;
             case "tower":
                 Tower(boxes, ring, landmark, ground, obb, groundMin, groundMax);
+                break;
+            case "belfry":
+                Belfry(boxes, ring, landmark, groundMin, groundMax, obb);
                 break;
             default:
                 // Unknown recipe: fall back to the footprint prism at height_m.
@@ -617,6 +623,24 @@ public static class LandmarkObstacles
         }
 
         public double Float() => (Next() >> 40) * (1.0 / 16777216.0);
+    }
+
+    // ------------------------------------------------------------------ belfry
+
+    /// <summary>
+    /// Conservative hull for the belfry recipe (spec 0010 R05 follow-up): one
+    /// square box on the shaft centre to the full apex. The stage set-back and
+    /// the crown are inside this prism, so a spire is never under-covered.
+    /// </summary>
+    private static void Belfry(List<ObstacleBox> boxes, Vector2D[] ring,
+        LandmarkDefinition landmark, double groundMin, double groundMax, Obb obb)
+    {
+        double width = landmark.WidthMeters ?? System.Math.Min(obb.Length, obb.Width);
+        width = System.Math.Clamp(width, 6.0, 20.0);
+        Vector2D centre = PolygonCentroid(ring);
+        AddBox(boxes, centre, obb.U, width * 0.5, width * 0.5,
+            groundMin - ElementFooting,
+            groundMax + System.Math.Max(landmark.HeightMeters, 8.0));
     }
 
     // ------------------------------------------------------------------- tower

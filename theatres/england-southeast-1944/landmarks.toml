@@ -46,14 +46,40 @@ osm = "relation/1567699"
 # Wikipedia en:Palace of Westminster: the Victoria Tower is 98.5 m and the
 # Elizabeth (Clock) Tower 96 m; both are flat-topped Gothic towers. The
 # `cathedral` recipe is the closest existing massing: a long aisled body with a
-# twin west front. It puts both towers on one façade, so it reads as a Gothic
-# palace with two tall towers rather than the real opposite-end pair; a bespoke
-# `palace` recipe (Victoria Tower at one end, Big Ben at the other) is recorded
-# as a follow-up rather than invented here. height_m is the roof ridge above
-# the palace floor (four storeys plus roofs).
+# twin west front. It puts both towers on one façade, so `west_tower_side` keeps
+# only the facade corner that matches the Victoria Tower (the south-west end).
+# The OBB's lateral axis points west here, so "north" selects the west corner
+# (the candidate at east 8,009 m; the other is 92 m east). The Elizabeth Tower
+# is a separate `belfry` entry below; a bespoke `palace` recipe (Victoria Tower
+# at one end, Big Ben at the other) remains a follow-up rather than invented
+# here. height_m is the roof ridge above the palace floor (four storeys plus
+# roofs).
 height_m = 28.0
 west_towers_m = 98.0
 west_spire = false
+west_tower_side = "north"
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "elizabeth-tower"
+name = "Elizabeth Tower (Big Ben)"
+kind = "belfry"
+source = "osm"
+# `building=yes` + name "Elizabeth Tower", wikidata Q41225, wikipedia en:Big
+# Ben, OSM height=96. The way is the tower footprint, 14.6 × 14.7 m, at the
+# north end of the Palace of Westminster.
+osm = "way/123557148"
+# Wikipedia en:Elizabeth Tower: the clock tower is 96 m to the tip of the
+# spire; the clock stage sits around 55–61 m, which is where the masonry gives
+# way to the belfry and spire. The `belfry` recipe builds the square shaft,
+# the set-back bell stage and an octagonal spire; it is small (≈45 near
+# triangles) because the clock faces are facade detail the shader paints, not
+# geometry. `replace_generic` suppresses the tower's generic OSM box (inside
+# the palace relation's ring anyway).
+height_m = 96.0
+shaft_m = 61.0
+top = "spire"
 style = "gothic"
 replace_generic = true
 
