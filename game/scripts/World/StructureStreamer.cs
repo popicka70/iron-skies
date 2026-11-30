@@ -81,6 +81,8 @@ public sealed partial class StructureStreamer : Node3D
 
         /// <summary>Region ids before (and including) this one, priority order.</summary>
         public List<string> Registry { get; set; } = new();
+        /// <summary>"bounds" (absent in older manifests) or "extracts".</summary>
+        public string Ownership { get; set; } = "bounds";
         public List<Entry> Cells { get; set; } = new();
         public List<Entry> Blocks { get; set; } = new();
     }
@@ -328,13 +330,14 @@ public sealed partial class StructureStreamer : Node3D
         PropertyNameCaseInsensitive = true,
     };
 
-    private readonly Dictionary<long, Entry> _cellCatalog = new();
-    private readonly Dictionary<long, Entry> _blockCatalog = new();
+    private readonly Dictionary<long, List<Entry>> _cellCatalog = new();
+    private readonly Dictionary<long, List<Entry>> _blockCatalog = new();
+    private readonly Dictionary<long, Node3D> _buildNodes = new();
     private readonly Dictionary<long, Resident> _resident = new();
     private readonly List<Landmark> _landmarks = new();
     private readonly HashSet<ulong> _landmarkKeys = new();
     private readonly Queue<Landmark> _pendingLandmarks = new();
-    private readonly HashSet<long> _requested = new();
+    private readonly Dictionary<long, int> _requested = new();
     private readonly Queue<Job> _jobs = new();
     private readonly BlockingCollection<Request> _requests = new();
     private readonly ConcurrentQueue<Decoded> _results = new();
@@ -484,39 +487,44 @@ public sealed partial class StructureStreamer : Node3D
 
         _defaultPalette = regions[0].Palette;
 
-        // Merge catalogs keyed as before; ownership guarantees unique keys, so a
-        // conflict means two bundles disagree and the earlier registry region wins.
+        // Merge catalogs by key. Ownership is per object since spec 0010 P7
+        // follow-up, so two regions may list the same cell/block key with
+        // disjoint contents: keep every entry and load them all.
+        var cellEntries = new List<KeyValuePair<long, Entry>>();
+        var blockEntries = new List<KeyValuePair<long, Entry>>();
         foreach (Region region in regions)
         {
             foreach (Entry entry in region.Manifest.Cells)
             {
-                long key = Key(Kind.Cell, entry.X, entry.Y);
-                if (_cellCatalog.TryGetValue(key, out Entry? existing))
-                {
-                    WarnConflict(region, existing, "cell");
-                    continue;
-                }
-
                 entry.Region = region;
-                _cellCatalog.Add(key, entry);
+                cellEntries.Add(new KeyValuePair<long, Entry>(
+                    Key(Kind.Cell, entry.X, entry.Y), entry));
                 region.Cells++;
                 HasNetwork |= entry.Lines > 0;
             }
 
             foreach (Entry entry in region.Manifest.Blocks)
             {
-                long key = Key(Kind.Block, entry.X, entry.Y);
-                if (_blockCatalog.TryGetValue(key, out Entry? existing))
-                {
-                    WarnConflict(region, existing, "block");
-                    continue;
-                }
-
                 entry.Region = region;
-                _blockCatalog.Add(key, entry);
+                blockEntries.Add(new KeyValuePair<long, Entry>(
+                    Key(Kind.Block, entry.X, entry.Y), entry));
                 region.Blocks++;
                 HasNetwork |= entry.Lines > 0;
             }
+        }
+
+        foreach (KeyValuePair<long, List<Entry>> pair
+                 in StructureBundleCatalog.Group(cellEntries))
+        {
+            _cellCatalog.Add(pair.Key, pair.Value);
+            WarnConflictingSharedKey(pair.Value, "cell");
+        }
+
+        foreach (KeyValuePair<long, List<Entry>> pair
+                 in StructureBundleCatalog.Group(blockEntries))
+        {
+            _blockCatalog.Add(pair.Key, pair.Value);
+            WarnConflictingSharedKey(pair.Value, "block");
         }
 
         foreach (Region region in regions)
@@ -558,6 +566,9 @@ public sealed partial class StructureStreamer : Node3D
             .Append(_blockSize.ToString("0")).Append(" m; palettes ")
             .Append(string.Join(", ", _palettes.Keys));
         GD.Print(summary.ToString());
+        GD.Print($"Structures: {StructureBundleCatalog.SharedKeys(_cellCatalog)} "
+                 + $"cell(s) and {StructureBundleCatalog.SharedKeys(_blockCatalog)} "
+                 + "block(s) shared by several regions");
         return true;
     }
 
@@ -698,11 +709,27 @@ public sealed partial class StructureStreamer : Node3D
         return ordered;
     }
 
-    private static void WarnConflict(Region region, Entry existing, string kind)
+    private static void WarnConflictingSharedKey(List<Entry> entries, string kind)
     {
-        GD.PushWarning($"Structures: region {region.Id} also claims {kind} "
-                       + $"({existing.X}, {existing.Y}) owned by {existing.Region.Id}; "
-                       + "keeping the earlier region");
+        if (entries.Count < 2)
+        {
+            return;
+        }
+
+        // Shared keys are expected and legal between extract-outline regions.
+        // A bounds-owned region sharing a key means two whole-cell writers may
+        // disagree, which is the one case worth a warning (spec 0010 P7).
+        foreach (Entry entry in entries)
+        {
+            if (entry.Region.Manifest.Ownership != "extracts")
+            {
+                GD.PushWarning($"Structures: region {entry.Region.Id} uses bounds "
+                               + $"ownership but shares {kind} ({entry.X}, {entry.Y}) "
+                               + $"with {entries.Count - 1} other bundle(s); contents "
+                               + "may overlap");
+                return;
+            }
+        }
     }
 
     /// <summary>
@@ -857,7 +884,8 @@ public sealed partial class StructureStreamer : Node3D
                 continue;
             }
 
-            _requested.Add(key);
+            _requested.TryGetValue(key, out int pending);
+            _requested[key] = pending + 1;
             _requests.Add(request);
         }
 
@@ -875,9 +903,18 @@ public sealed partial class StructureStreamer : Node3D
         while (_results.TryDequeue(out Decoded? decoded))
         {
             long key = Key(decoded.Request.Kind, decoded.Request.X, decoded.Request.Y);
-            if (!_requested.Remove(key))
+            if (!_requested.TryGetValue(key, out int pending))
             {
                 continue;   // unloaded or superseded while decoding
+            }
+
+            if (pending <= 1)
+            {
+                _requested.Remove(key);
+            }
+            else
+            {
+                _requested[key] = pending - 1;
             }
 
             Job? job = StartJob(decoded, key);
@@ -943,7 +980,7 @@ public sealed partial class StructureStreamer : Node3D
 
     // ------------------------------------------------------------------ loading
 
-    private void Collect(Kind kind, Dictionary<long, Entry> catalog, double size,
+    private void Collect(Kind kind, Dictionary<long, List<Entry>> catalog, double size,
         double radius, List<(double, Request, long)> wanted)
     {
         int x0 = (int)Math.Floor((_focusEast - radius) / size);
@@ -955,15 +992,22 @@ public sealed partial class StructureStreamer : Node3D
             for (int x = x0; x <= x1; x++)
             {
                 long key = Key(kind, x, y);
-                if (!catalog.TryGetValue(key, out Entry? entry)
-                    || _resident.ContainsKey(key) || _requested.Contains(key)
+                if (!catalog.TryGetValue(key, out List<Entry>? entries)
+                    || _resident.ContainsKey(key) || _requested.ContainsKey(key)
                     || JobPending(key))
                 {
                     continue;
                 }
 
                 double distance = RectDistance(x, y, size);
-                if (distance <= radius)
+                if (distance > radius)
+                {
+                    continue;
+                }
+
+                // A border cell has one entry per owning region; load them all
+                // (each with its own palette). Interior cells still cost one.
+                foreach (Entry entry in entries)
                 {
                     wanted.Add((distance, new Request(kind, x, y,
                         $"{entry.Region.Directory}/{entry.File}", entry.Region.Palette), key));
@@ -993,7 +1037,8 @@ public sealed partial class StructureStreamer : Node3D
             double radius = resident.Kind == Kind.Cell ? CellLoadRadius : BlockLoadRadius;
             double size = resident.Kind == Kind.Cell ? _cellSize : _blockSize;
             (int x, int y) = Unkey(key);
-            if (RectDistance(x, y, size) > radius + UnloadHysteresis)
+            if (RectDistance(x, y, size) > radius + UnloadHysteresis
+                && !JobPending(key))
             {
                 drop.Add(key);
             }
@@ -1021,13 +1066,22 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         // Pending work for cells that left the ring is discarded when it surfaces.
-        _requested.RemoveWhere(key =>
+        var staleRequests = new List<long>();
+        foreach ((long key, _) in _requested)
         {
             (int x, int y) = Unkey(key);
             bool isCell = (key & 1) == 0;
             double radius = isCell ? CellLoadRadius : BlockLoadRadius;
-            return RectDistance(x, y, isCell ? _cellSize : _blockSize) > radius + UnloadHysteresis;
-        });
+            if (RectDistance(x, y, isCell ? _cellSize : _blockSize) > radius + UnloadHysteresis)
+            {
+                staleRequests.Add(key);
+            }
+        }
+
+        foreach (long key in staleRequests)
+        {
+            _requested.Remove(key);
+        }
     }
 
     // --------------------------------------------------------------- landmarks
@@ -1892,11 +1946,17 @@ public sealed partial class StructureStreamer : Node3D
         Request request = job.Decoded.Request;
         PaletteSet palette = PaletteOf(request);
         bool block = request.Kind == Kind.Block;
-        var node = new Node3D
+        if (!_buildNodes.TryGetValue(job.Key, out Node3D? node))
         {
-            Name = $"{(block ? "Block" : "Cell")}_{request.X}_{request.Y}",
-            Position = new Vector3((float)centreEast, 0.0f, (float)-centreNorth),
-        };
+            node = new Node3D
+            {
+                Name = $"{(block ? "Block" : "Cell")}_{request.X}_{request.Y}",
+                Position = new Vector3((float)centreEast, 0.0f, (float)-centreNorth),
+            };
+            _buildNodes.Add(job.Key, node);
+            AddChild(node);
+        }
+
         job.Node = node;
         job.CommitSteps = new List<Action>();
         Vector4 fade = block
@@ -1956,7 +2016,6 @@ public sealed partial class StructureStreamer : Node3D
         QueueMeshUploads(job, job.Bridges.Vertices, job.Bridges.Uv, job.Bridges.Uv2,
             job.Bridges.Colors, "Bridges", _networkMaterial, networkFade, true, 0.0f, rangeEnd,
             true);
-        AddChild(node);
     }
 
     /// <summary>
@@ -2196,27 +2255,34 @@ public sealed partial class StructureStreamer : Node3D
     {
         Request request = job.Decoded.Request;
         bool block = request.Kind == Kind.Block;
-        _resident[job.Key] = new Resident
+        if (!_resident.TryGetValue(job.Key, out Resident? resident))
         {
-            Node = job.Node!,
-            Kind = request.Kind,
-            Centre = new Vector2((float)centreEast, (float)centreNorth),
-            Instances = job.Instances,
-            GeometryInstances = job.GeometryInstances,
-            TrianglesInstanced = job.TrianglesInstanced,
-            TrianglesBaked = job.TrianglesBaked,
-            TrianglesNetwork = job.TrianglesNetwork,
-            Bytes = job.Bytes,
-        };
-        if (block)
-        {
-            ResidentBlocks++;
-        }
-        else
-        {
-            ResidentCells++;
+            resident = new Resident
+            {
+                Node = job.Node!,
+                Kind = request.Kind,
+                Centre = new Vector2((float)centreEast, (float)centreNorth),
+            };
+            _resident[job.Key] = resident;
+            _buildNodes.Remove(job.Key);
+            if (block)
+            {
+                ResidentBlocks++;
+            }
+            else
+            {
+                ResidentCells++;
+            }
         }
 
+        // A border cell has one job per owning region; they all add their
+        // geometry to the same node and are counted together.
+        resident.Instances += job.Instances;
+        resident.GeometryInstances += job.GeometryInstances;
+        resident.TrianglesInstanced += job.TrianglesInstanced;
+        resident.TrianglesBaked += job.TrianglesBaked;
+        resident.TrianglesNetwork += job.TrianglesNetwork;
+        resident.Bytes += job.Bytes;
         ResidentInstances += job.Instances;
         ResidentGeometryInstances += job.GeometryInstances;
         ResidentTrianglesInstanced += job.TrianglesInstanced;

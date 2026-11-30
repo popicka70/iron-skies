@@ -18,5 +18,13 @@
       "region": "europe/france",
       "sha256": "b735ad95e130f835eaa35d98d04d57c7e5e9308255d442e3004bcd51c65c9adf"
     }
+  ],
+  "poly": [
+    {
+      "bytes": 15345,
+      "file": "france.poly",
+      "region": "europe/france",
+      "sha256": "97870c5d6718d958ced9a5dcc944eea1bea486059a69efb41fb311ad4e015932"
+    }
   ]
 }

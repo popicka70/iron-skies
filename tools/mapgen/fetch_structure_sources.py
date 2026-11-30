@@ -4,6 +4,8 @@ Sources (spec 0009, ADR-0011):
 
 * every Geofabrik OSM PBF listed in ``[osm] extracts`` in
   ``theatres/<id>/structures.toml``, a list in priority order;
+* the Geofabrik ``.poly`` outline of every extract, for a region with
+  ``[region] ownership = "extracts"`` (spec 0010 P7 follow-up);
 * the GHSL GHS-BUILT-S R2023A 1975-epoch 100 m tiles covering the theatre.
 
 Files are cached under ``~/.cache/iron-skies/`` and pinned by exact file name
@@ -136,6 +138,44 @@ def fetch_osm(theatre: Theatre, lock: dict, repin: bool) -> None:
     print(f"OSM total: {len(entries)} extract(s), {total / 1_048_576:.1f} MiB")
 
 
+def fetch_poly(theatre: Theatre, lock: dict, repin: bool) -> None:
+    """Download and pin the Geofabrik ``.poly`` outline of every extract.
+
+    Only regions with ``[region] ownership = "extracts"`` (spec 0010 P7
+    follow-up) need the outlines; a bounds-only region keeps its lock byte for
+    byte. The outline is cached like a PBF and pinned by SHA-256 in the lock, so
+    a rebuild cannot silently follow a moved border.
+    """
+    if theatre.ownership != "extracts":
+        return
+    extracts = osm_extracts(theatre.config.get("osm"),
+                            f"theatres/{theatre.id}/structures.toml")
+    pinned = lock.get("poly", [])
+    by_region = {entry.get("region"): entry for entry in pinned
+                 if isinstance(entry, dict)}
+    entries = []
+    total = 0
+    for region in extracts:
+        name = region.rsplit("/", 1)[-1] + ".poly"
+        entry = dict(by_region.get(region, {}))
+        path = CACHE / "poly" / name
+        if repin or "file" not in entry or not path.exists():
+            download(f"{GEOFABRIK}/{region}.poly", path)
+            entry = {"region": region, "file": name}
+        entry["region"] = region
+        entry["file"] = name
+        digest = sha256_file(path)
+        if "sha256" in entry and entry["sha256"] != digest and not repin:
+            raise SystemExit(f"{path}: SHA-256 {digest} != pinned {entry['sha256']}")
+        entry["sha256"] = digest
+        entry["bytes"] = path.stat().st_size
+        total += entry["bytes"]
+        entries.append(entry)
+        print(f"POLY {region}  {name}  {entry['bytes'] / 1024:.1f} KiB  ok")
+    lock["poly"] = entries
+    print(f"POLY total: {len(entries)} outline(s), {total / 1024:.1f} KiB")
+
+
 def fetch_ghsl(theatre: Theatre, lock: dict, repin: bool) -> None:
     product = theatre.config["ghsl"]["product"]
     version = theatre.config["ghsl"]["version"]
@@ -181,6 +221,7 @@ def main(argv: list[str]) -> int:
     theatre = load_theatre(args.theatre)
     lock = theatre.read_lock()
     fetch_osm(theatre, lock, args.repin)
+    fetch_poly(theatre, lock, args.repin)
     fetch_ghsl(theatre, lock, args.repin)
     theatre.write_lock(lock)
     print(f"Lock: {theatre.lock_path.relative_to(theatre.lock_path.parents[2])}")

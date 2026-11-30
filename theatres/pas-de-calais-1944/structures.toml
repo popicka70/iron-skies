@@ -7,9 +7,9 @@
 # Calais, Boulogne, Dunkirk). It sits south of the Channel and west of Belgium.
 # It reuses the pinned France extract from R02 (same file and SHA-256, never
 # repinned here); ownership in theatres/structures-regions.toml keeps R02's
-# south-west rectangle out of this bundle and R02 keeps the cells where the two
-# rectangles overlap. R03's north edge (24,000 m) and R05's south edge (48,000 m)
-# leave a 24 km band for a later Tier B fill.
+# south-west rectangle out of this bundle. Since the spec 0010 P7 follow-up the
+# ownership area is the France outline inside bounds_m, so Belgian West Flanders
+# (inside the rectangle) is left to R06 instead of being silently unbuilt.
 
 era = "nord"                          # tools/mapgen/era/<era>.toml
 cell_size_m = 2000                    # L0/L1 instance cells
@@ -26,6 +26,11 @@ block_size_m = 8000                   # L2 block cells
 bounds_m = [112000, 24000, 264000, 232000]   # west, south, east, north
 tier = "A"
 palette = "nord"                      # game/assets/structures/palettes/nord.json
+# Ownership follows the France Geofabrik outline, not the rectangle (spec 0010
+# P7 follow-up): the Belgian part of West Flanders inside bounds_m (Ypres,
+# Poperinge, Kortrijk, Veurne, Tournai, Belgian Menen) belongs to R06
+# low-countries-1944, and only objects inside the French outline are emitted.
+ownership = "extracts"
 
 [osm]
 provider = "geofabrik"

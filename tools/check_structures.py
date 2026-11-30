@@ -31,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "mapgen"))
 from landmarks import LANDMARK_KINDS, LANDMARK_VERSION  # noqa: E402
 from structures_common import (  # noqa: E402
     ARCHETYPES, BRIDGES, FORMAT_VERSION, LINE_KINDS, ROOFS, decode_cell_full,
+    load_registry,
 )
 
 MAX_RECORDS_PER_CELL = 12_000
@@ -160,6 +161,70 @@ def network_issues(manifest: dict) -> list[str]:
     if bridges != sorted(bridges):
         issues.append("network: landmark_bridges is not sorted")
     return issues
+
+
+def registry_cross_check(registry_path: Path, terrain_root: Path,
+                         max_issues: int = 50) -> tuple[list[str], dict]:
+    """Cross-check every installed region's object ids and shared grid keys.
+
+    Ownership guarantees that two regions may write the same 2 km cell or 8 km
+    block key (spec 0010 P7 follow-up): the files' contents are disjoint by
+    construction, so a shared key is valid. What must never happen is one object
+    id being emitted by two regions in the same product. This is the optional
+    ``--registry`` check; per-bundle validation is unchanged.
+    """
+    issues: list[str] = []
+    region_ids = load_registry(registry_path)
+    stats = {"regions": [], "sharedCells": 0, "sharedBlocks": 0,
+             "cells": 0, "blocks": 0}
+
+    for product, kind in (("cells", "cell"), ("blocks", "block")):
+        owners: dict[str, tuple[int, str]] = {}
+        keys: dict[tuple[int, int], list[str]] = {}
+        for region_id in region_ids:
+            manifest_path = terrain_root / region_id / "structures" / "manifest.json"
+            if not manifest_path.is_file():
+                continue
+            if region_id not in stats["regions"]:
+                stats["regions"].append(region_id)
+            manifest = json.loads(manifest_path.read_text())
+            size = float(manifest["cellSizeMeters"] if product == "cells"
+                         else manifest.get("blockSizeMeters",
+                                           manifest["cellSizeMeters"]))
+            for entry in manifest.get(product, []):
+                stats[product] += 1
+                key = (entry["x"], entry["y"])
+                keys.setdefault(key, []).append(region_id)
+                path = manifest_path.parent / entry["file"]
+                try:
+                    x, y, records, meshes, _lines = decode_cell_full(path.read_bytes())
+                except Exception as error:  # noqa: BLE001 - report and continue
+                    if len(issues) < max_issues:
+                        issues.append(f"{region_id} {kind} {entry['x']},{entry['y']}: "
+                                      f"decode failed: {error}")
+                    continue
+                label = f"{region_id} {kind} {entry['x']},{entry['y']}"
+                # A block prism id is (block key << 32 | piece index): a synthetic
+                # per-block index, not an object id, so two regions sharing a block
+                # can legitimately reuse the same index for different geometry.
+                # Cell mesh ids are footprint-derived (footprint id << 3), and
+                # block records are generated church towers (footprint id << 3 |
+                # 7), so both are true object ids and are checked.
+                object_ids = [record.id for record in records]
+                if product == "cells":
+                    object_ids += [mesh.id for mesh in meshes]
+                for object_id in object_ids:
+                    previous = owners.get(object_id)
+                    if previous is not None and previous[0] != region_id:
+                        if len(issues) < max_issues:
+                            issues.append(
+                                f"object id {object_id} emitted by {previous[1]} and "
+                                f"{label}")
+                    else:
+                        owners[object_id] = (object_id, label)
+        shared = sum(1 for regions in keys.values() if len(set(regions)) > 1)
+        stats["sharedCells" if product == "cells" else "sharedBlocks"] = shared
+    return issues, stats
 
 
 def check(manifest_path: Path, max_issues: int = 50) -> list[str]:
@@ -301,6 +366,12 @@ def main(argv: list[str]) -> int:
                         help="print the aggregate SHA-256 of the bundle files")
     parser.add_argument("--digest-list", type=Path,
                         help="also write the per-file sha256 list (sha256sum format)")
+    parser.add_argument("--registry", type=Path,
+                        help="cross-check all installed region bundles listed in this "
+                             "registry TOML for shared object ids (spec 0010 P7)")
+    parser.add_argument("--terrain-root", type=Path,
+                        help="terrain root for --registry (default: the manifest's "
+                             "two parent directories)")
     args = parser.parse_args(argv)
     if args.digest or args.digest_list:
         total, lines = digest(args.manifest)
@@ -308,6 +379,16 @@ def main(argv: list[str]) -> int:
             args.digest_list.write_text("\n".join(lines) + "\n")
         print(f"digest {total}  ({len(lines)} files)")
     issues = check(args.manifest)
+    if args.registry:
+        terrain_root = args.terrain_root or args.manifest.resolve().parents[2]
+        registry_issues, stats = registry_cross_check(args.registry, terrain_root)
+        print(f"registry cross-check: {len(stats['regions'])} region(s), "
+              f"{stats['sharedCells']} shared cell(s), "
+              f"{stats['sharedBlocks']} shared block(s), "
+              f"{len(registry_issues)} duplicate object id issue(s)")
+        for text in registry_issues:
+            print(f"  ISSUE {text}")
+        issues.extend(registry_issues)
     manifest = json.loads(args.manifest.read_text())
     counts = manifest.get("counts", {})
     print(f"{args.manifest}: {len(manifest.get('cells', []))} cells, "

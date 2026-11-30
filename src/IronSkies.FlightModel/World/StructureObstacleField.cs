@@ -20,7 +20,7 @@ public sealed class StructureObstacleField : IObstacleField
 {
     private const int MaxCells = 48;
 
-    private readonly Dictionary<long, CellEntry> _catalog;
+    private readonly Dictionary<long, List<CellEntry>> _catalog;
     private readonly Dictionary<string, Region> _regions;
     private readonly Dictionary<long, ObstacleIndex> _loaded = new();
     private readonly LinkedList<long> _lru = new();
@@ -146,7 +146,7 @@ public sealed class StructureObstacleField : IObstacleField
     }
 
     private StructureObstacleField(Dictionary<string, Region> regions, List<string> order,
-        Dictionary<long, CellEntry> catalog, IGroundSurface ground,
+        Dictionary<long, List<CellEntry>> catalog, IGroundSurface ground,
         Func<double, double, bool>? excluded)
     {
         _regions = regions;
@@ -271,21 +271,21 @@ public sealed class StructureObstacleField : IObstacleField
             byId[region.Id] = region;
         }
 
-        var catalog = new Dictionary<long, CellEntry>();
+        // Ownership is per object since spec 0010 P7 follow-up: two regions may
+        // list the same cell key with disjoint contents, so keep every file.
+        var entries = new List<KeyValuePair<long, CellEntry>>();
         foreach (Region region in ordered)
         {
             foreach (ManifestCell cell in region.Manifest.Cells)
             {
-                long key = Key(cell.X, cell.Y);
-                if (catalog.ContainsKey(key))
-                {
-                    continue;   // an earlier registry region owns the cell
-                }
-
-                catalog[key] = new CellEntry(cell.X, cell.Y,
-                    Path.Combine(region.Directory, cell.File));
+                entries.Add(new KeyValuePair<long, CellEntry>(
+                    Key(cell.X, cell.Y),
+                    new CellEntry(cell.X, cell.Y,
+                        Path.Combine(region.Directory, cell.File))));
             }
         }
+
+        Dictionary<long, List<CellEntry>> catalog = StructureBundleCatalog.Group(entries);
 
         var order = new List<string>(ordered.Count);
         foreach (Region region in ordered)
@@ -380,29 +380,32 @@ public sealed class StructureObstacleField : IObstacleField
             return index;
         }
 
-        if (!_catalog.TryGetValue(key, out CellEntry entry))
+        if (!_catalog.TryGetValue(key, out List<CellEntry>? entries))
         {
             return new ObstacleIndex(Array.Empty<ObstacleBox>());
         }
 
-        StructureCell.Data data;
-        try
+        var boxes = new List<ObstacleBox>();
+        foreach (CellEntry entry in entries)
         {
-            data = StructureCell.Decode(File.ReadAllBytes(entry.File));
-        }
-        catch (Exception error) when (error is IOException or InvalidDataException
-            or UnauthorizedAccessException)
-        {
-            var empty = new ObstacleIndex(Array.Empty<ObstacleBox>());
-            Remember(key, empty);
-            return empty;
+            StructureCell.Data data;
+            try
+            {
+                data = StructureCell.Decode(File.ReadAllBytes(entry.File));
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException
+                or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            double originEast = entry.X * CellSize;
+            double originNorth = entry.Y * CellSize;
+            boxes.AddRange(StructureObstacles.FromCell(data, originEast, originNorth,
+                _ground, _excluded));
         }
 
-        double originEast = entry.X * CellSize;
-        double originNorth = entry.Y * CellSize;
-        ObstacleBox[] boxes = StructureObstacles.FromCell(data, originEast, originNorth,
-            _ground, _excluded);
-        var built = new ObstacleIndex(boxes, 32.0);
+        var built = new ObstacleIndex(boxes.ToArray(), 32.0);
         Remember(key, built);
         return built;
     }

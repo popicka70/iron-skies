@@ -42,6 +42,7 @@ import structures_common as sc  # noqa: E402
 MINI_OSM = ROOT / "tests" / "data" / "structures" / "mini.osm"
 MINI_A = ROOT / "tests" / "data" / "structures" / "mini_a.osm"
 MINI_B = ROOT / "tests" / "data" / "structures" / "mini_b.osm"
+MINI_POLY = ROOT / "tests" / "data" / "structures" / "mini.poly"
 LANDMARKS = ROOT / "tests" / "data" / "structures" / "landmarks.toml"
 NORMANDY_CONFIG = ROOT / "theatres" / "normandy-1944" / "structures.toml"
 
@@ -177,17 +178,21 @@ EXPECTED_BLOCKS = [
 WING_CENTRES = ((150.0, 420.0), (150.0, 455.0))
 
 
-def fixture_theatre(lock_dir: Path) -> sc.Theatre:
+def fixture_theatre(lock_dir: Path, *, region_id: str = "fixture",
+                    ownership: str | None = None) -> sc.Theatre:
     """A structures-only theatre that needs no terrain meta.json or lock file."""
     config = tomllib.loads(NORMANDY_CONFIG.read_text())
+    region = {"bounds_m": list(BOUNDS_M), "tier": TIER}
+    if ownership is not None:
+        region["ownership"] = ownership
     config.update({
         "era": "normandy",
         "cell_size_m": 2000,
         "block_size_m": 8000,
-        "region": {"bounds_m": list(BOUNDS_M), "tier": TIER},
+        "region": region,
     })
     return sc.Theatre(
-        id="fixture",
+        id=region_id,
         crs=sc.CRS,
         origin_e=ORIGIN_E,
         origin_n=ORIGIN_N,
@@ -196,6 +201,34 @@ def fixture_theatre(lock_dir: Path) -> sc.Theatre:
         config=config,
         lock_path=lock_dir / "structures.lock.json",
     )
+
+
+def pin_poly(theatre: sc.Theatre, cache: Path, source: Path = MINI_POLY) -> None:
+    """Put a pinned outline in the fixture cache and lock file."""
+    import shutil
+
+    target = cache / "poly" / "france.poly"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+    theatre.lock_path.write_text(json.dumps({"poly": [{
+        "region": "europe/france",
+        "file": "france.poly",
+        "sha256": sc.sha256_file(target),
+        "bytes": target.stat().st_size,
+    }]}, indent=2, sort_keys=True) + "\n")
+
+
+def write_local_poly(path: Path, points) -> None:
+    """Write a Geofabrik-style .poly ring from local-metre fixture points."""
+    from rasterio.warp import transform
+
+    xs = [ORIGIN_E + east for east, _ in points]
+    ys = [ORIGIN_N + north for _, north in points]
+    lons, lats = transform(sc.CRS, "EPSG:4326", xs, ys)
+    lines = ["local", "1"]
+    lines.extend(f"    {lon:.7f}    {lat:.7f}" for lon, lat in zip(lons, lats))
+    lines.extend(["END", "END", ""])
+    path.write_text("\n".join(lines))
 
 
 def run_build(theatre: sc.Theatre, out_dir: Path,
@@ -563,6 +596,170 @@ class FixtureBuildTests(unittest.TestCase):
 
 
 TILE_NAMES = ("-1_-1", "-1_0", "0_-1", "0_0")
+
+
+class ExtractOwnershipFixtureTests(unittest.TestCase):
+    """Spec 0010 P7 follow-up: ownership by extract outline on the fixture."""
+
+    @staticmethod
+    def product_bytes(out: Path, manifest: dict) -> dict[str, bytes]:
+        files = {}
+        for entry in manifest["cells"] + manifest["blocks"]:
+            files[entry["file"]] = (out / entry["file"]).read_bytes()
+        return files
+
+    def test_bounds_key_is_byte_identical_to_absent(self):
+        with tempfile.TemporaryDirectory(prefix="iron-skies-fixture-") as name:
+            temp = Path(name)
+            absent, _ = run_build(fixture_theatre(temp / "absent"), temp / "a")
+            explicit, _ = run_build(
+                fixture_theatre(temp / "explicit", ownership="bounds"),
+                temp / "e")
+            self.assertEqual(cs.digest(explicit)[0], cs.digest(absent)[0])
+            self.assertNotIn("ownership",
+                             json.loads(explicit.read_text()))
+
+    def test_extract_outline_covering_the_region_emits_the_same_objects(self):
+        # Same objects, same records: only the manifest's provenance fields
+        # (the pinned .poly source and ownership = "extracts") differ.
+        with tempfile.TemporaryDirectory(prefix="iron-skies-fixture-") as name:
+            temp = Path(name)
+            base_out = temp / "bounds"
+            base_manifest, _ = run_build(
+                fixture_theatre(temp / "base"), base_out)
+
+            cache = temp / "cache"
+            theatre = fixture_theatre(temp, ownership="extracts")
+            pin_poly(theatre, cache)
+            out = temp / "extracts"
+            with mock.patch.object(sc, "CACHE", cache):
+                manifest_path, _log = run_build(theatre, out)
+            manifest = json.loads(manifest_path.read_text())
+            base = json.loads(base_manifest.read_text())
+            self.assertEqual(cs.check(manifest_path), [])
+            self.assertEqual(manifest["ownership"], "extracts")
+            self.assertNotIn("ownership", base)
+            self.assertEqual(manifest["counts"], base["counts"])
+            self.assertEqual(manifest["cells"], base["cells"])
+            self.assertEqual(manifest["blocks"], base["blocks"])
+            self.assertEqual(self.product_bytes(out, manifest),
+                             self.product_bytes(base_out, base))
+
+    def test_extract_outline_drops_objects_outside_it(self):
+        with tempfile.TemporaryDirectory(prefix="iron-skies-fixture-") as name:
+            temp = Path(name)
+            base_out = temp / "bounds"
+            base, _ = run_build(fixture_theatre(temp / "base"), base_out)
+            base_manifest = json.loads(base.read_text())
+
+            cache = temp / "cache"
+            # East half of the fixture region only: every object whose
+            # representative/midpoint is west of x = 0 must be left to the
+            # region that owns that side.
+            poly = temp / "east.poly"
+            write_local_poly(poly, [(0.0, -8100.0), (8100.0, -8100.0),
+                                    (8100.0, 8100.0), (0.0, 8100.0)])
+            theatre = fixture_theatre(temp, ownership="extracts")
+            pin_poly(theatre, cache, poly)
+            out = temp / "east"
+            with mock.patch.object(sc, "CACHE", cache):
+                manifest_path, _log = run_build(theatre, out)
+            manifest = json.loads(manifest_path.read_text())
+            self.assertEqual(cs.check(manifest_path), [])
+            self.assertLess(manifest["counts"]["kept"],
+                            base_manifest["counts"]["kept"])
+            self.assertTrue(manifest["counts"]["kept"] > 0)
+            self.assertEqual({entry["x"] for entry in manifest["cells"]}, {0})
+
+    def test_tiled_extract_matches_the_single_pass(self):
+        # The tiled path filters owned footprints and ways separately; a
+        # shadowed count variable showed up as a wrong manifest "footprints"
+        # number while every cell still matched (spec 0010 P7 follow-up).
+        with tempfile.TemporaryDirectory(prefix="iron-skies-fixture-") as name:
+            temp = Path(name)
+            cache = temp / "cache"
+            theatre = fixture_theatre(temp, ownership="extracts")
+            pin_poly(theatre, cache)
+            single_out = temp / "single"
+            with mock.patch.object(sc, "CACHE", cache):
+                single, _ = run_build(theatre, single_out)
+                tiled, _log = run_build(theatre, temp / "tiled",
+                                        tiled=True, cache_dir=cache,
+                                        force=True)
+            self.assertEqual(cs.check(tiled), [])
+            self.assertEqual(cs.digest(tiled)[0], cs.digest(single)[0])
+            self.assertEqual(json.loads(tiled.read_text())["counts"],
+                             json.loads(single.read_text())["counts"])
+
+
+
+class CheckerRegistryCrossCheckTests(unittest.TestCase):
+    """``check_structures.py --registry``: shared keys are legal, duplicate ids not."""
+
+    @staticmethod
+    def write_bundle(root: Path, region_id: str, record_ids, cells=((0, 0),)):
+        directory = root / region_id / "structures"
+        (directory / "cells").mkdir(parents=True, exist_ok=True)
+        cells_out = []
+        for x, y in cells:
+            records = [sc.Record(id=int(record_id), east=100.0, north=100.0,
+                                 elevation=0.0, yaw=0.0, length=10.0, width=6.0,
+                                 eave=5.0, roof=sc.ROOF_ID["gable"], pitch=40,
+                                 archetype=sc.ARCHETYPE_ID["house"], variant=0,
+                                 flags=0)
+                       for record_id in record_ids]
+            blob = sc.encode_cell(x, y, records, [], [])
+            name = f"cells/c_{x}_{y}.bin"
+            (directory / name).write_bytes(blob)
+            cells_out.append({"x": x, "y": y, "file": name,
+                              "records": len(records), "meshes": 0, "lines": 0,
+                              "bytes": len(blob)})
+        (directory / "manifest.json").write_text(json.dumps({
+            "version": sc.FORMAT_VERSION,
+            "cellSizeMeters": 2000,
+            "blockSizeMeters": 8000,
+            "cells": cells_out,
+            "blocks": [],
+        }))
+        return directory
+
+    def registry(self, root: Path) -> Path:
+        path = root / "structures-regions.toml"
+        path.write_text('regions = ["a", "b"]\n')
+        return path
+
+    def test_shared_cell_key_with_disjoint_objects_is_accepted(self):
+        with tempfile.TemporaryDirectory(prefix="iron-skies-check-") as name:
+            root = Path(name)
+            self.write_bundle(root, "a", [1])
+            self.write_bundle(root, "b", [2])
+            issues, stats = cs.registry_cross_check(self.registry(root), root)
+            self.assertEqual(issues, [])
+            self.assertEqual(stats["sharedCells"], 1)
+            self.assertEqual(stats["regions"], ["a", "b"])
+
+    def test_one_object_id_in_two_regions_is_reported(self):
+        with tempfile.TemporaryDirectory(prefix="iron-skies-check-") as name:
+            root = Path(name)
+            self.write_bundle(root, "a", [7])
+            self.write_bundle(root, "b", [7])
+            issues, _stats = cs.registry_cross_check(self.registry(root), root)
+            self.assertEqual(len(issues), 1)
+            self.assertIn("object id 7", issues[0])
+            self.assertIn("a cell 0,0", issues[0])
+            self.assertIn("b cell 0,0", issues[0])
+
+    def test_regions_without_a_shared_key_are_fine(self):
+        with tempfile.TemporaryDirectory(prefix="iron-skies-check-") as name:
+            root = Path(name)
+            self.write_bundle(root, "a", [1], cells=((0, 0),))
+            self.write_bundle(root, "b", [2], cells=((1, 0),))
+            issues, stats = cs.registry_cross_check(self.registry(root), root)
+            self.assertEqual(issues, [])
+            self.assertEqual(stats["sharedCells"], 0)
+
+
+
 
 
 class RegistryPrefixTests(unittest.TestCase):

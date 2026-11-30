@@ -8,13 +8,11 @@
 # netherlands-261129.osm.pbf, not on the website. OSM objects:
 # © OpenStreetMap contributors (ODbL 1.0).
 #
-# Ownership: R05 owns the south-west rectangle (east < 264,000 m, north <
-# 232,000 m), which reaches into West Flanders on the shared block grid. The
-# centres of Ypres and Tournai therefore fall in R05-owned cells even though
-# R05's France extract contains no Belgian objects; both are omitted rather
-# than silently skipped at write time. Bouillon (49.795 N) is south of the R06
-# bound (local north 160,000 m); Mons (50.454 N) is south of it. Antwerp's
-# Stadhuis is a town hall, not a belfry, and is omitted.
+# Ownership: since the spec 0010 P7 follow-up R05 owns by the France outline and
+# R06 by the Belgian/Dutch outlines, so Ypres and Tournai are now R06's (their
+# centre cells overlap R05's rectangle but not its ownership area). Bouillon
+# (49.795 N) is south of the R06 bound (local north 160,000 m); Mons (50.454 N)
+# is south of it. Antwerp's Stadhuis is a town hall, not a belfry, and is omitted.
 #
 # Heights are metres above the landmark's ground. Nave/roof ridges follow the
 # schema (`height_m`); tower/keep overrides are the 1944 apices. Sources are
@@ -320,4 +318,63 @@ width_m = 8.0
 # 1944 inundation and bombardment; the silhouette is the 1869 one.
 height_m = 52.0
 style = ""
+replace_generic = true
+
+[[landmark]]
+id = "ypres-cloth-hall-belfry"
+name = "Lakenhalle van Ieper (belfort)"
+kind = "belfry"
+source = "osm"
+# `man_made=tower` + `tower:type=bell_tower`, OSM height=70, no name. The way is
+# the belfry inside the Cloth Hall block; the nearby 102 m tower (way 372860463)
+# is St Martin's church tower, a separate building. The hall itself stays a
+# generic record.
+osm = "way/372860464"
+# The Cloth Hall was destroyed in 1914-18. Reconstruction began in 1933 and the
+# belfry was restored by 1934, while the wider complex was finished only in
+# 1967 (Wikipedia en:Ypres Cloth Hall), so the 70 m tower stood in June 1944.
+height_m = 70.0
+shaft_m = 52.0
+top = "spire"
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "tournai-belfry"
+name = "Beffroi de Tournai"
+kind = "belfry"
+source = "osm"
+# `man_made=tower` + `historic=tower` + `tower:type=bell_tower`, name "Beffroi
+# de Tournai", wikidata Q2742228, start_date C12. The closed way is the
+# free-standing tower on the Grand-Place.
+osm = "way/55213422"
+# Wikipedia en:Belfry of Tournai: 72 m, the oldest belfry in Belgium. It is a
+# square Romanesque tower with a crenellated parapet and four corner towerlets
+# added in 1294; `top = "flat"` is the closest recipe (the corner towerlets are
+# not modelled separately).
+height_m = 72.0
+shaft_m = 58.0
+top = "flat"
+style = "romanesque"
+replace_generic = true
+
+[[landmark]]
+id = "tournai-cathedral"
+name = "Cathédrale Notre-Dame de Tournai"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral` + `historic=church`, name "Cathédrale Notre-Dame",
+# wikidata Q391229, start_date 1171. The closed way is the whole cathedral
+# footprint.
+osm = "way/684774685"
+# Wikipedia en:Tournai Cathedral: five towers, each 83 m, around the crossing of
+# nave and transept. The `cathedral` recipe can place only a twin west front
+# (`west_towers_m`) and one crossing tower (`crossing_m`), so this is the closest
+# recipe and builds three of the five towers; the two remaining transept-corner
+# towers would need a four-corner-tower option. The nave ridge is a reasoned
+# 30 m (the crossing vault is ~25 m; no source cites the ridge).
+height_m = 30.0
+west_towers_m = 83.0
+crossing_m = 83.0
+style = "romanesque"
 replace_generic = true

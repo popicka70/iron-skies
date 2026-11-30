@@ -65,12 +65,20 @@ the same change, with the reason.
    `X = east`, `Z = −north`. Cells are on a global grid: cell `x = floor(east / 2000)`,
    block `x = floor(east / 8000)`. Points inside a file are relative to its cell's
    **south-west corner**.
-2. **One owner per cell.** A cell/block file is written by exactly one region: the first
-   region in `theatres/structures-regions.toml` (spec 0010 table order) whose bounds
-   contain the cell's south-west corner. Never write cells owned by another region.
-   **Ids and paths:** region id = theatre-style id with the year (`normandy-1944`);
-   inputs in `theatres/<id>/`; bundle in `game/assets/terrain/<id>/structures/`; CLI
-   flag `--theatre <id>`; package `structures-<id>.tar.xz`. Era and palette keys are
+2. **One owner per object; a cell/block may have several writers.** A footprint
+   (representative point), a road/rail way (length midpoint) and a landmark (centre)
+   belongs to the first region in `theatres/structures-regions.toml` (spec 0010 table
+   order) whose **ownership area** contains it. A region writes every 2 km cell / 8 km
+   block in which it owns at least one object; the same key may appear in several
+   region bundles and their contents are disjoint. With no `[region] ownership` key
+   (or `ownership = "bounds"`) the ownership area is the `bounds_m` rectangle and the
+   old rule still applies: the first region whose rectangle contains the cell's
+   **south-west corner** owns the whole cell, so bounds-only regions stay byte-identical.
+   `ownership = "extracts"` replaces the rectangle with `bounds_m` ∩ the union of the
+   Geofabrik `.poly` outlines of the region's extracts (see §4.10). **Ids and paths:**
+   region id = theatre-style id with the year (`normandy-1944`); inputs in
+   `theatres/<id>/`; bundle in `game/assets/terrain/<id>/structures/`; CLI flag
+   `--theatre <id>`; package `structures-<id>.tar.xz`. Era and palette keys are
    separate and year-less.
 3. **Stable IDs:** footprint ID = OSM area id × 8 + outer ring; record ID = footprint
    ID × 8 + part (0–2 boxes, 7 = generated church tower). Do not renumber; the server
@@ -165,7 +173,8 @@ state of every region; tick the boxes there.
    closest existing region's file. Fields: `era`, `cell_size_m = 2000`,
    `block_size_m = 8000`, a `[region]` table with `bounds_m = [west, south, east,
    north]` in local metres (each a multiple of 8,000 m, the block grid) and `tier =
-   "A"` or `"B"`, optional `palette` (defaults to the era file's palette), `[osm]
+   "A"` or `"B"`, optional `ownership = "extracts"` (§4.10; absent = the rectangle
+   rule), optional `palette` (defaults to the era file's palette), `[osm]
    provider/extracts/licence/attribution` (`extracts` is a list of Geofabrik paths
    in priority order, e.g. `["belgium", "netherlands"]` for R06; never the old
    single `region` key, and it must not be empty), `[ghsl]
@@ -379,11 +388,57 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
     omitted). A crossing tower is `cathedral`/`abbey` plus `crossing_m`
     (Haarlem's 78 m vieringtoren), and `west_towers_m = 0` removes the west
     front while keeping the crossing. Before adding an entry near a region
-    seam, check `theatres/structures-regions.toml`: `write_landmarks` skips a
-    landmark whose centre cell belongs to an earlier region (Ypres and Tournai
-    fall in R05's geometric rectangle). A steel-arch bridge (Arnhem's John
-    Frostbrug, Nijmegen's Waalbrug) has no recipe; keep the generic deck until
-    a small `bridge_arch` kind exists.
+    seam, check `theatres/structures-regions.toml`: `write_landmarks` keeps a
+    landmark only when its centre point belongs to the region. Since ownership
+    follows the country outline (§4.10), Ypres and Tournai are R06's even though
+    their centre cells overlap R05's rectangle; before that rule they were
+    skipped. A steel-arch bridge (Arnhem's John Frostbrug, Nijmegen's Waalbrug)
+    has no recipe; keep the generic deck until a small `bridge_arch` kind exists.
+
+### 4.10 Ownership by extract outline (`ownership = "extracts"`)
+
+Rectangles cannot follow borders (spec 0010 P7 follow-up): the France rectangle of
+R05 reaches into Belgian West Flanders, and R06's rectangle reaches into Germany while
+Dutch Limburg and Twente reach past 6 E. A region that should own only its country's
+objects declares:
+
+```toml
+[region]
+bounds_m = [...]
+ownership = "extracts"
+```
+
+The ownership area is then `bounds_m` ∩ the union of the Geofabrik `.poly` outlines of
+the region's `[osm] extracts` (local metres after reprojection to UTM 30N). Fetch and
+pin the outlines like the PBFs:
+
+```bash
+python3 tools/mapgen/fetch_structure_sources.py --theatre <id> --repin
+```
+
+This adds a `poly` list to `structures.lock.json` (`region`, `file`, `sha256`,
+`bytes`) and caches the files in `~/.cache/iron-skies/poly/`. Never commit a `.poly`
+or edit one by hand; the pin is what makes a rebuild reproducible.
+
+Object ownership, not cell ownership:
+
+- footprint → `polygon.representative_point()` (never the centroid of a concave
+  shape; same lesson as the L2 prism merge);
+- road/rail way → the length midpoint (`network.line_midpoint`);
+- landmark → its centre.
+
+The first registry region whose ownership area contains the point owns the object.
+A region emits only its own objects and writes every cell/block that contains at
+least one of them, so a border cell can appear in two bundles with disjoint contents;
+the runtime loads every bundle that lists the key (§3 invariant 2). An object in the
+border buffer of two extracts is emitted by the earlier region only, which keeps the
+first-occurrence dedupe consistent.
+
+Do not add the key to a region that already exists unless you intend to rebuild it:
+the absent key must stay byte-identical. Prove a refactor with the fixture digest
+(§4.1) and the bounds-only fixture test. `check_structures.py <manifest> --registry
+theatres/structures-regions.toml` cross-checks all installed bundles: shared keys are
+legal, but one object id emitted by two regions is an issue.
 
 ## 5. Era rules guide
 
@@ -663,3 +718,13 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   shared disk index. Create and delete one index per extract (R06 fix in
   `read_osm`, `_bucket_stream` and `read_ways`; the fixture test forces
   `LOCATION_INDEX_THRESHOLD_BYTES = 0` over the split extracts).
+- **Rectangles cannot follow borders.** R05's France rectangle owned Belgian West
+  Flanders, so Ypres, Poperinge, Kortrijk, Veurne, Tournai and half of Menen had no
+  buildings at all (R05's France extract contains no Belgian objects). R06's
+  rectangle reached 7.2 E and would have owned Aachen, Mönchengladbach, Düsseldorf,
+  Duisburg, Essen, Cologne, Kleve and Dortmund without any German data. Ownership
+  must be per object inside the extract's own outline (`ownership = "extracts"`,
+  §4.10); never "fix" a border by moving the rectangle, because Dutch Limburg and
+  Twente reach past 6 E and no rectangle separates them from Germany. A cell/block
+  key may then legitimately appear in several bundles, and the runtime must load
+  every entry (spec 0010 P7 follow-up), not keep the first.

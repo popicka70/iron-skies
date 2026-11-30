@@ -60,7 +60,8 @@ from structures_common import (  # noqa: E402
     LINE_KINDS, FLAG_EXTRUDED, FLAG_LANDMARK, FLAG_MULTIPART, FORMAT_VERSION,
     REGISTRY_PATH, ROOT, ROOF_ID, ROOFS, TERRAIN_ROOT, Mesh, Record, RegionBounds,
     Theatre, encode_cell, load_era, load_registry, load_theatre, owner_of,
-    pbf_paths, read_margin_m, sha256_file,
+    owner_of_point, ownership_geometry, pbf_paths, poly_digest, read_margin_m,
+    sha256_file,
 )
 
 GENERATOR = "tools/mapgen/build_structures.py 1"
@@ -1445,7 +1446,7 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
                 # 0010 P4c), so only the block owner writes it.
                 continue
         ox, oy = key[0] * size, key[1] * size
-        if regions and owner_of(ox, oy, regions) != theatre.id:
+        if output_reserved(theatre, ox, oy, regions):
             skipped += 1
             continue
         members = groups.get(key, [])
@@ -1743,15 +1744,86 @@ def apply_density(kept: list[Footprint], era: dict) -> list[Footprint]:
 
 
 def region_entries(theatre: Theatre, registry: list[str]) -> list[RegionBounds]:
-    """Resolve registry ids to bounds, failing if this theatre is not listed."""
+    """Resolve registry ids to bounds and ownership areas.
+
+    Each region's ``structures.toml`` decides its ownership kind. A region with
+    ``ownership = "extracts"`` also loads its pinned Geofabrik outlines here
+    (spec 0010 P7 follow-up); bounds-only regions carry no geometry and keep
+    today's byte-identical output.
+    """
     if theatre.id not in registry:
         raise SystemExit(f"{theatre.id} is not listed in the structure ownership "
                          f"registry theatres/structures-regions.toml "
                          f"(regions = {registry})")
-    return [RegionBounds(region_id,
-                         theatre.bounds_m if region_id == theatre.id
-                         else load_theatre(region_id).bounds_m)
-            for region_id in registry]
+    regions = []
+    for region_id in registry:
+        config = theatre if region_id == theatre.id else load_theatre(region_id)
+        ownership = config.ownership
+        geometry = None
+        digest = ""
+        if ownership == "extracts":
+            geometry = ownership_geometry(config)
+            digest = poly_digest(config)
+        regions.append(RegionBounds(region_id, config.bounds_m, ownership,
+                                    geometry, digest))
+    return regions
+
+
+def owns_point(theatre: Theatre, x: float, y: float,
+               regions: list[RegionBounds]) -> bool:
+    """Does this (extracts-owned) theatre own the object point ``(x, y)``?"""
+    return owner_of_point(x, y, regions) == theatre.id
+
+
+def output_reserved(theatre: Theatre, x0: float, y0: float,
+                    regions: list[RegionBounds]) -> bool:
+    """Is this cell/block already written whole by an earlier region?
+
+    A bounds-owned region writes every cell in its rectangle, so an extracts
+    region must not write that key too: its objects inside the rectangle belong
+    to the earlier region anyway, and a way crossing the border would otherwise
+    be emitted twice. An earlier *extracts* region may share the key (the two
+    bundles' contents are disjoint), so only bounds regions reserve a key.
+    """
+    if not regions:
+        return False
+    if theatre.ownership != "extracts":
+        return owner_of(x0, y0, regions) != theatre.id
+    for region in regions:
+        if region.id == theatre.id or region.ownership != "bounds":
+            continue
+        w, s, e, n = region.bounds_m
+        if w <= x0 < e and s <= y0 < n:
+            return True
+    return False
+
+
+def owned_footprints(footprints: list, theatre: Theatre,
+                     regions: list[RegionBounds]) -> list:
+    """Keep the footprints whose representative point this region owns.
+
+    Only called for ``ownership = "extracts"``; a bounds-only region keeps its
+    old per-cell rule and must not enter this path (byte-identical output).
+    """
+    kept = []
+    for footprint in footprints:
+        point = footprint.polygon.representative_point()
+        if owns_point(theatre, point.x, point.y, regions):
+            kept.append(footprint)
+    return kept
+
+
+def owned_ways(ways: list, theatre: Theatre,
+               regions: list[RegionBounds]) -> list:
+    """Keep the ways whose length midpoint this region owns."""
+    from network import line_midpoint
+
+    kept = []
+    for way in ways:
+        x, y = line_midpoint(way.points)
+        if owns_point(theatre, x, y, regions):
+            kept.append(way)
+    return kept
 
 
 def landmark_flags(fp: Footprint, archetype: str) -> int:
@@ -1945,7 +2017,7 @@ def write_cells(theatre: Theatre, cells: dict, cell_lines: dict, out: Path,
                 raise RuntimeError(
                     f"tile {tile} tried to write cell {key} owned by tile "
                     f"{cell_tile}")
-        if owner_of(key[0] * size, key[1] * size, regions) != theatre.id:
+        if output_reserved(theatre, key[0] * size, key[1] * size, regions):
             skipped += 1
             continue
         x, y = key
@@ -1976,7 +2048,12 @@ def write_landmarks(theatre: Theatre, landmarks, regions: list[RegionBounds],
     for landmark in landmarks:
         cx, cy = landmark.centre
         cell_key = (math.floor(cx / size), math.floor(cy / size))
-        if owner_of(cell_key[0] * size, cell_key[1] * size, regions) != theatre.id:
+        if theatre.ownership == "extracts":
+            owned = owns_point(theatre, cx, cy, regions)
+        else:
+            owned = owner_of(cell_key[0] * size, cell_key[1] * size,
+                             regions) == theatre.id
+        if not owned:
             skipped += 1
             continue
         entries.append(landmark_entry(theatre.id, landmark, cell_key))
@@ -2025,6 +2102,10 @@ def assemble_manifest(theatre: Theatre, registry: list[str], era: dict,
         "cells": entries,
         "blocks": block_entries,
     }
+    if theatre.ownership == "extracts":
+        # Only present when it differs from today's rule, so a bounds-only
+        # region's manifest stays byte-identical (spec 0010 P7 follow-up).
+        manifest["ownership"] = "extracts"
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
     (out / "LICENSE-DATA.txt").write_text(
         "World structures bundle — ODbL 1.0 Derivative Database.\n\n"
@@ -2103,6 +2184,11 @@ def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
                      for item, rings in zip(landuse_raw, landuse_rings)]
     footprints = build_footprints(theatre, building_items, landuse_items, places,
                                   ghsl_files, era, sample_height)
+    if theatre.ownership == "extracts":
+        all_footprints = len(footprints)
+        footprints = owned_footprints(footprints, theatre, regions)
+        print(f"Ownership: {len(footprints)} of {all_footprints} footprint(s) "
+              "inside this region's extract outlines")
     print(f"Projected {len(footprints)} footprints ({time.time() - t0:.0f} s)")
 
     kept, reasons, _reason_first, suppressed = apply_era(
@@ -2128,9 +2214,14 @@ def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
     t_net = time.time()
     landmark_bridges = set(landmark_bridge_ways(landmarks))
     bascule_rings = _bascule_rings(landmarks)
+    ways = read_ways(theatre, osm_file, era=era)
+    if theatre.ownership == "extracts":
+        all_ways = len(ways)
+        ways = owned_ways(ways, theatre, regions)
+        print(f"Ownership: {len(ways)} of {all_ways} way(s) inside this "
+              "region's extract outlines")
     network, network_stats = build_network(
-        theatre, era, read_ways(theatre, osm_file, era=era), sample_height,
-        landmark_bridges, bascule_rings)
+        theatre, era, ways, sample_height, landmark_bridges, bascule_rings)
     cell_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "cell"}
     block_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "block"}
     print(f"Network: {network_stats['kept']} of {network_stats['ways']} ways; "
@@ -2631,6 +2722,8 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
     footprints = build_footprints(theatre, payload["buildings"],
                                   payload["landuse"], payload["places"],
                                   ghsl_files, era, sample_height)
+    if theatre.ownership == "extracts":
+        footprints = owned_footprints(footprints, theatre, regions)
     # One ownership point: the footprint's output cell (simplified centroid).
     # A tile outputs a footprint iff that cell lies in the tile; the tile is
     # derived from the cell key, never from the unsimplified centroid.
@@ -2690,6 +2783,13 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
     net_landmark_bridges: set[int] = set()
     tile_ways = [Way(way_id, tags, points)
                  for _index, _stats_tile, way_id, tags, points in payload["ways"]]
+    if theatre.ownership == "extracts":
+        owned_way_list = owned_ways(tile_ways, theatre, regions)
+        owned_ids = {way.id for way in owned_way_list}
+        tile_ways = owned_way_list
+        payload = {**payload,
+                   "ways": [item for item in payload["ways"]
+                            if item[2] in owned_ids]}
     inherited = inherit_bridge_dates(tile_ways, bridge_areas or [],
                                      bridge_way_dates or {},
                                      era.get("bridges", {}).get("drop_structures", ()))
@@ -2984,6 +3084,9 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         "readMarginM": read_margin_m,
         "landmarks": hashes.get("landmarks"),
         "code": hashes.get("code"),
+        # Ownership kind and pinned extract-outline digest: a changed .poly must
+        # invalidate the bucket pass as well as every tile (spec 0010 P7 follow-up).
+        "ownership": hashes.get("registry"),
         "bucketFormat": BUCKET_FORMAT_VERSION,
         "bridges": sha256_file(bridge_path) if bridge_path.is_file() else None,
     }
@@ -3298,7 +3401,8 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
             "code": code_hash(),
             "era": era_digest,
             "config": file_hash(config_path),
-            "registry": value_hash([(region.id, list(region.bounds_m))
+            "registry": value_hash([(region.id, list(region.bounds_m),
+                                     region.ownership, region.poly_sha)
                                     for region in regions]),
             "landmarks": file_hash(landmarks_file),
             # GHSL decides the era mask and the installed height sources decide

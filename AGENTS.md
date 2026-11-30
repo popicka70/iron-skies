@@ -201,7 +201,8 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
   facades), roads, railways and procedural bridges, streamed in 2 km cells and 8 km
   blocks (`game/scripts/World/Structure*.cs`, `tools/mapgen/build_structures.py`,
   `network.py`, `landmarks.py`). Regions are defined by `theatres/<id>/structures.toml`
-  (`[region] bounds_m`, `[osm] extracts`) and the ownership registry
+  (`[region] bounds_m`, optional `ownership = "extracts"` for per-object ownership by the
+  pinned Geofabrik country outlines, `[osm] extracts`) and the ownership registry
   `theatres/structures-regions.toml`. Bundles are generated locally
   (`build_structures.py --theatre normandy-1944`, needs `osmium` + `shapely`), never
   committed, and are byte-reproducible (`check_structures.py --digest`; the current
