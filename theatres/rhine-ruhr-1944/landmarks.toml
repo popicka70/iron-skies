@@ -540,6 +540,7 @@ height_m = 20.0
 spans = 3
 towers_m = 20.0
 style = "through"
+replace_generic = false
 
 [[landmark]]
 id = "muengstener-bruecke"

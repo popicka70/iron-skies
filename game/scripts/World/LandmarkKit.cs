@@ -2334,9 +2334,10 @@ public static class LandmarkKit
         // Crest towers (spec 0010 R07 follow-up): evenly spaced masonry towers
         // above the crest, e.g. the Möhne dam's two towers. The plan positions
         // come from DamGeometry, which the obstacle hulls share.
-        if (parameters.Towers > 0 && parameters.TowerMeters is float towerMeters)
+        if (parameters.Towers > 0)
         {
             b.Begin("towers");
+            float towerMeters = parameters.TowerMeters ?? 8.0f;
             foreach (DamGeometry.CrestTower tower in DamGeometry.CrestTowers(
                 plan, parameters.Towers, towerMeters))
             {

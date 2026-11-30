@@ -478,6 +478,25 @@ public class StructureObstacleTests
         ObstacleBox[] plainBoxes = LandmarkObstacles.Build(plain, FlatGround.Instance);
         var plainIndex = new ObstacleIndex(plainBoxes, 32.0);
         Assert.False(plainIndex.Intersects(new Vec3(-33.33, 0.0, 45.0)));
+
+        // `towers` without `towers_m` uses the 8 m default above the crest.
+        var defaultHeight = new LandmarkDefinition
+        {
+            Key = 0xF00000000000000BUL,
+            Id = "test-dam-default-towers",
+            Kind = "dam",
+            Style = "gravity",
+            HeightMeters = 40.0,
+            Towers = 2,
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = withTowers.Ring,
+        };
+        ObstacleBox[] defaultBoxes = LandmarkObstacles.Build(defaultHeight,
+            FlatGround.Instance);
+        var defaultIndex = new ObstacleIndex(defaultBoxes, 32.0);
+        Assert.True(defaultIndex.Intersects(new Vec3(-33.33, 0.0, 45.0)));
+        Assert.False(defaultIndex.Intersects(new Vec3(-33.33, 0.0, 49.0)));
     }
 
     [Fact]

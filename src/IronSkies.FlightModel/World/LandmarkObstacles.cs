@@ -782,8 +782,9 @@ public static class LandmarkObstacles
 
         // Evenly spaced crest towers (spec 0010 R07 follow-up), on the same plan
         // positions the renderer uses.
-        if (landmark.Towers > 0 && landmark.TowerMeters is double towerMeters)
+        if (landmark.Towers > 0)
         {
+            double towerMeters = landmark.TowerMeters ?? 8.0;
             foreach (DamGeometry.CrestTower tower in DamGeometry.CrestTowers(
                 plan, landmark.Towers, towerMeters))
             {
