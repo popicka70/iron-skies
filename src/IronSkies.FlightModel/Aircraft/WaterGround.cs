@@ -1,0 +1,37 @@
+using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
+
+namespace IronSkies.FlightModel.Aircraft;
+
+/// <summary>
+/// Ground surface that replaces the sea floor with a flat water surface.
+///
+/// The terrain height map keeps the real bathymetry (or the polder height)
+/// everywhere. The simulator must collide with the water surface at 0 m over
+/// the sea/IJsselmeer, but with the real ground (for example -5 m) over a
+/// polder. The shared <see cref="WaterMask"/> decides which is which.
+/// </summary>
+public sealed class WaterGround : IGroundSurface
+{
+    private readonly IGroundSurface _terrain;
+    private readonly WaterMask _mask;
+    private readonly double _waterLevel;
+
+    public WaterGround(IGroundSurface terrain, WaterMask mask, double waterLevel = 0.0)
+    {
+        _terrain = terrain;
+        _mask = mask;
+        _waterLevel = waterLevel;
+    }
+
+    public double HeightAt(double eastMeters, double northMeters)
+    {
+        double ground = _terrain.HeightAt(eastMeters, northMeters);
+        if (!_mask.IsWater(eastMeters, northMeters, ground))
+        {
+            return ground;
+        }
+
+        return DeterministicMath.Max(ground, _waterLevel);
+    }
+}

@@ -2349,13 +2349,17 @@ public partial class Main : Node3D
 
         GD.Print($"Theatre: {theatreId}");
         var timer = Stopwatch.StartNew();
-        _ground = new AirfieldSurface(_heightmap);
+        WaterMask? waterMask = WaterMaskLoader.Load(_heightmap.Meta.WaterMaskFile);
+        IGroundSurface groundSurface = waterMask is null
+            ? _heightmap
+            : new WaterGround(_heightmap, waterMask);
+        _ground = new AirfieldSurface(groundSurface);
         // All static world geometry shares one parent. A floating-origin rebase
         // moves this node instead of touching every mesh or instance.
         _worldRoot = new Node3D { Name = "WorldRoot" };
         AddChild(_worldRoot);
         _terrain = new TerrainWorld();
-        _terrain.Build(_heightmap, directory, _patchManager);
+        _terrain.Build(_heightmap, directory, _patchManager, waterMask);
         _terrain.SetRenderOrigin(_renderOrigin);
         _worldRoot.AddChild(_terrain);
 

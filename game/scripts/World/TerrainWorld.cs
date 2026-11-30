@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Godot;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
@@ -52,6 +53,9 @@ public sealed partial class TerrainWorld : Node3D
     private MeshInstance3D _baseNode = null!;
     private MountainPatchManager? _patchManager;
     private RenderOrigin? _renderOrigin;
+    private WaterMask? _waterMask;
+    private Texture2D? _waterMaskTexture;
+    private MeshInstance3D? _seaNode;
     private string _textureDirectory = "";
     private Vector3 _focus;
     private double _updateTimer;
@@ -68,11 +72,14 @@ public sealed partial class TerrainWorld : Node3D
 
     public void Build(
         ITerrainSource map, string textureDirectory,
-        MountainPatchManager? patchManager = null)
+        MountainPatchManager? patchManager = null, WaterMask? waterMask = null)
     {
         _map = map;
         _textureDirectory = textureDirectory.TrimEnd('/');
         _patchManager = patchManager;
+        _waterMask = waterMask;
+        _waterMaskTexture = waterMask is null
+            ? null : WaterMaskLoader.CreateTexture(waterMask);
         _mapSizeMeters = (int)Math.Round(2.0 * map.HalfExtent);
         _mapHalfMeters = map.HalfExtent;
         _chunksPerAxis = Math.Max(1, (int)Math.Ceiling(
@@ -471,7 +478,12 @@ public sealed partial class TerrainWorld : Node3D
                 double height = _map.HeightAt(east, north);
                 // Sink the sea floor well below the water plane: a 0.3 m offset
                 // z-fights at grazing angles and produces streaks to the horizon.
-                double meshHeight = height <= 0.5 ? -10.0 : height;
+                // A polder is land even when its height is negative; the shared
+                // mask, not the height, decides which low cells are water.
+                bool water = _waterMask is not null
+                    ? _waterMask.IsWater(east, north, height)
+                    : height <= 0.5;
+                double meshHeight = water ? -10.0 : height;
                 vertices[row + i] = new Vector3((float)east, (float)meshHeight, (float)-north);
 
                 double west = _map.HeightAt(east - stepMeters, north);
@@ -534,7 +546,21 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         material.SetShaderParameter("map_rect", MapRect());
+        ApplyWaterMask(material);
         return material;
+    }
+
+    private void ApplyWaterMask(ShaderMaterial material)
+    {
+        if (_waterMask is null || _waterMaskTexture is null)
+        {
+            material.SetShaderParameter("mask_enabled", 0.0f);
+            return;
+        }
+
+        material.SetShaderParameter("mask_tex", _waterMaskTexture);
+        material.SetShaderParameter("mask_rect", WaterMaskLoader.Rect(_waterMask, _renderOrigin));
+        material.SetShaderParameter("mask_enabled", 1.0f);
     }
 
     /// <summary>
@@ -551,6 +577,13 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         _material.SetShaderParameter("map_rect", MapRect());
+        ApplyWaterMask(_material);
+        if (_waterMask is not null && _seaNode?.MaterialOverride
+            is ShaderMaterial seaMaterial)
+        {
+            seaMaterial.SetShaderParameter(
+                "mask_rect", WaterMaskLoader.Rect(_waterMask, _renderOrigin));
+        }
         // Force the inset pass to re-apply its rects instead of early-returning on
         // the unchanged inset key.
         _insetKey = "";
@@ -789,23 +822,40 @@ public sealed partial class TerrainWorld : Node3D
 
     private void AddWaterPlane()
     {
-        var material = new StandardMaterial3D
+        Material material;
+        if (_waterMask is not null && _waterMaskTexture is not null)
         {
-            AlbedoColor = new Color(0.018f, 0.052f, 0.072f, 0.62f),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            Roughness = 0.10f,
-            Metallic = 0.10f,
-        };
+            var shaderMaterial = new ShaderMaterial
+            {
+                Shader = GD.Load<Shader>("res://assets/shaders/water_plane.gdshader"),
+            };
+            shaderMaterial.SetShaderParameter("mask_tex", _waterMaskTexture);
+            shaderMaterial.SetShaderParameter(
+                "mask_rect", WaterMaskLoader.Rect(_waterMask, _renderOrigin));
+            shaderMaterial.SetShaderParameter("mask_enabled", 1.0f);
+            material = shaderMaterial;
+        }
+        else
+        {
+            material = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.018f, 0.052f, 0.072f, 0.62f),
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                Roughness = 0.10f,
+                Metallic = 0.10f,
+            };
+        }
 
         // Larger than the theatre so the map edge is always hidden by sea.
         float seaSize = Mathf.Max(600_000.0f, _mapSizeMeters * 4.0f);
-        AddChild(new MeshInstance3D
+        _seaNode = new MeshInstance3D
         {
             Name = "Sea",
             Mesh = new PlaneMesh { Size = new Vector2(seaSize, seaSize) },
             MaterialOverride = material,
             Position = new Vector3(0.0f, 0.3f, 0.0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
+        };
+        AddChild(_seaNode);
     }
 }

@@ -22,9 +22,11 @@ sample, so a seam reads the same height from either side. Single-file layers
 are south-to-north like ``Heightmap``.
 
 Only installed sets are used (they are git-ignored); a missing set is skipped.
-Tiles are decoded lazily with a small LRU. Ocean (all-ocean tiles are absent
-from the catalog; coastal samples are ≤ 0 m) and uncovered points fall through
-to the next source; if none yields land the estimate is 0 m.
+Tiles are decoded lazily with a small LRU. The shared polder/water mask
+(``game/assets/water/polder-mask.json``, see ``water_mask.py``) decides whether
+a negative sample is dry land (polders, Fens, Romney Marsh) or sea; without the
+mask the historic rule applies (a sample ≤ 0 m falls through to the next
+source, and a point with no land estimate is 0 m).
 """
 
 from __future__ import annotations
@@ -37,7 +39,8 @@ from pathlib import Path
 
 import numpy as np
 
-from structures_common import TERRAIN_ROOT
+from structures_common import ROOT, TERRAIN_ROOT
+import water_mask
 
 TILE_SETS = ("europe-30m-tiles-1944", "europe-90m-tiles-1944")
 LAYER_SETS = ("europe-250m-1944", "europe-500m-1944", "europe-1944")
@@ -46,6 +49,8 @@ MAX_TILES = 16          # decoded tiles kept per set (30 m tile ≈ 9 MB)
 
 class _RegionLayer:
     """The region's own heightmap: P5 keeps the pre-P5 bilinear code verbatim."""
+
+    allow_negative = True
 
     def __init__(self, directory: Path):
         meta = json.loads((directory / "meta.json").read_text(encoding="utf-8"))
@@ -79,6 +84,8 @@ class _RegionLayer:
 
 class _Layer:
     """A single-file continental layer (south-to-north rows, ±half extent)."""
+
+    allow_negative = False
 
     def __init__(self, directory: Path):
         meta = json.loads((directory / "meta.json").read_text(encoding="utf-8"))
@@ -116,11 +123,15 @@ class _Layer:
         bottom = h00 + (h10 - h00) * tx
         top = h01 + (h11 - h01) * tx
         height = bottom + (top - bottom) * ty
-        return height if height > 0.0 else None
+        # Negative heights are real in the polders; HeightSource decides with
+        # the shared water mask whether the value is land or sea.
+        return height
 
 
 class _TileSet:
     """A streamed height-tile bundle (catalog.json + tiles/*.r16[z])."""
+
+    allow_negative = False
 
     def __init__(self, directory: Path):
         catalog = json.loads((directory / "catalog.json").read_text(encoding="utf-8"))
@@ -195,15 +206,22 @@ class _TileSet:
         bottom = h00 + (h10 - h00) * tx
         top = h01 + (h11 - h01) * tx
         height = bottom + (top - bottom) * ty
-        return height if height > 0.0 else None
+        # Negative heights are real in the polders; HeightSource decides with
+        # the shared water mask whether the value is land or sea.
+        return height
 
 
 class HeightSource:
     """Callable ``(east, north) -> metres`` over every installed height set."""
 
-    def __init__(self, region_id: str, root: Path = TERRAIN_ROOT):
+    def __init__(self, region_id: str, root: Path = TERRAIN_ROOT,
+                 water_mask_path: Path | str | None = None):
         self.sources: list[_RegionLayer | _Layer | _TileSet] = []
         self.found: list[str] = []
+        if water_mask_path is None:
+            candidate = ROOT / "game" / "assets" / "water" / "polder-mask.json"
+            water_mask_path = candidate if candidate.exists() else None
+        self.mask = water_mask.load(water_mask_path)
 
         region_dir = Path(root) / region_id
         region_meta = region_dir / "meta.json"
@@ -238,11 +256,21 @@ class HeightSource:
             self.found.append(f"{name} {layer.spacing:g} m")
 
     def describe(self) -> str:
-        return ", ".join(self.found) if self.found else "none (constant 0 m)"
+        parts = list(self.found)
+        if self.mask is not None:
+            parts.append(self.mask.describe())
+        return ", ".join(parts) if parts else "none (constant 0 m)"
 
     def __call__(self, x: float, y: float) -> float:
         for source in self.sources:
             height = source.sample(x, y)
-            if height is not None:
-                return height
+            if height is None:
+                continue
+            if self.mask is not None and self.mask.covers(x, y):
+                # Inside the mask, land below 0 m keeps its real height and
+                # water is 0 m. Unknown cells fall back to the height rule.
+                return 0.0 if self.mask.is_water(x, y, height) else height
+            if height <= 0.0 and not source.allow_negative:
+                continue
+            return height
         return 0.0

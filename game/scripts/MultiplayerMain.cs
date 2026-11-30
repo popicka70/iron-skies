@@ -44,6 +44,7 @@ public sealed partial class MultiplayerMain : Node3D
     private Node3D _worldRoot = null!;
     private readonly RenderOrigin _renderOrigin = new();
     private MountainPatchManager? _patchManager;
+    private WaterMask? _waterMask;
     private string _terrainDirectory = "res://assets/terrain/normandy-1944";
     private string _terrainOsmPath = "res://assets/terrain/normandy-1944/osm.json";
     private RiverData _riverData = new();
@@ -172,7 +173,11 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         GD.Print($"Theatre: {theatreId}");
-        _ground = new AirfieldSurface(_map);
+        _waterMask = WaterMaskLoader.Load(_map.Meta.WaterMaskFile);
+        IGroundSurface groundSurface = _waterMask is null
+            ? _map
+            : new WaterGround(_map, _waterMask);
+        _ground = new AirfieldSurface(groundSurface);
         _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"));
         _definitions = new[] { LoadAircraft("spitfire-mk9"), LoadAircraft("bf109-g6") };
         string requestedAircraft = ReadOption("--aircraft") ?? GameSettings.PlayerAircraft;
@@ -674,7 +679,7 @@ public sealed partial class MultiplayerMain : Node3D
         _worldRoot = new Node3D { Name = "WorldRoot" };
         AddChild(_worldRoot);
         _terrain = new TerrainWorld();
-        _terrain.Build(_map, _terrainDirectory, _patchManager);
+        _terrain.Build(_map, _terrainDirectory, _patchManager, _waterMask);
         _terrain.SetRenderOrigin(_renderOrigin);
         _worldRoot.AddChild(_terrain);
         _osm = new OsmDetail();

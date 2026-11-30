@@ -33,6 +33,7 @@
   "orthoRowOrder": "north-to-south",
   "landcoverFile": "landcover.png.bin",
   "landcoverSize": 2048,
+  "waterMaskFile": "res://assets/water/polder-mask.json",
   "blueMarble": {
     "layer": "BlueMarble_ShadedRelief_Bathymetry",
     "bounds": {

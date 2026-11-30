@@ -1,3 +1,8 @@
 Natural Earth 1:10m rivers + lake centerlines
 Public domain. https://www.naturalearthdata.com/
 Rivers derived from Natural Earth; see the Natural Earth terms of use.
+
+Copernicus DEM GLO-30/GLO-90 Water Body Mask (WBM), used by polder-mask.json.
+© DLR e.V. 2010-2014 and © Airbus DS GmbH 2017-2021.
+Source: Copernicus DEM, ESA/Copernicus programme; free, attribution.
+The mask is a derived land/water classification (ODbL not involved).
