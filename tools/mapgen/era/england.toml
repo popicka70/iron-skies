@@ -302,6 +302,21 @@ settlement_radius_m = { hamlet = 250, village = 500, town = 1000, city = 3000 }
 # classification and the density cap, not the mask.
 settlement_radius_names = { London = 8000 }
 farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# Opt-in settlement class from the 1975 built-up *density* around a footprint,
+# so continuous urban fabric is urban whatever its distance from a `place`
+# node (R04 follow-up). The 8,000 m London radius reaches Clapham but not the
+# 1944 conurbation at Edgware, Kingston, Bromley and Ilford; those boxes
+# classified as rural (farmhouse/barn) and the settlement/density cap followed
+# the wrong class. The mean GHS-BUILT-S fraction over a 3×3 grid of ±400 m
+# samples is 0.40–0.50 at every outer-London box and 0.02–0.09 at the rural
+# controls (Chilham, Shere, Turville), so 0.30 is a clean town threshold;
+# 0.50 promotes the densest boxes (Ilford, Croydon) to city. Only raises the
+# class, never lowers it. Absent table = off (other regions byte-identical).
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
 
 [density]
 # Playbook §5.2 Britain: 55/35/20/6 per hectare; the smallest go first.

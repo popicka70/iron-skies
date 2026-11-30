@@ -23,6 +23,9 @@ public sealed class LandmarkDefinition
     public bool WestSpire { get; init; } = true;
     public string WestTowerSide { get; init; } = "both";
     public bool CrossingDome { get; init; }
+    public double? KeepMeters { get; init; }
+    public double? ChimneyMeters { get; init; }
+    public int Chimneys { get; init; } = 2;
 
     /// <summary>Compass bearing the dam reservoir lies in, or null (spec 0009 14).</summary>
     public double? UpstreamDegrees { get; init; }
@@ -66,7 +69,8 @@ public static class LandmarkObstacles
         switch (landmark.Kind)
         {
             case "castle":
-                Castle(boxes, ring, landmark.HeightMeters, ground, obb, groundMin, groundMax);
+                Castle(boxes, ring, landmark.HeightMeters, landmark.KeepMeters,
+                    ground, obb, groundMin, groundMax);
                 break;
             case "chateau":
                 Chateau(boxes, landmark.HeightMeters, ground, obb, groundMin, groundMax);
@@ -87,7 +91,7 @@ public static class LandmarkObstacles
                 Works(boxes, landmark, ground, obb);
                 break;
             case "bridge_bascule":
-                Bascule(boxes, landmark.HeightMeters, ground, obb);
+                Bascule(boxes, landmark.HeightMeters, landmark.Style, ground, obb);
                 break;
             case "dam":
                 Dam(boxes, landmark, ground, ring);
@@ -108,7 +112,8 @@ public static class LandmarkObstacles
     // ------------------------------------------------------------------ castle
 
     private static void Castle(List<ObstacleBox> boxes, Vector2D[] ring, double height,
-        IGroundSurface ground, Obb obb, double groundMin, double groundMax)
+        double? keepMeters, IGroundSurface ground, Obb obb, double groundMin,
+        double groundMax)
     {
         double wallHeight = System.Math.Max(height, 4.0);
         const double thickness = 2.5;
@@ -207,7 +212,9 @@ public static class LandmarkObstacles
         }
 
         double keepSide = System.Math.Max(0.18 * System.Math.Min(obb.Length, obb.Width), 5.0);
-        double keepHeight = wallHeight * 1.8;
+        double keepHeight = keepMeters is double keepOverride
+            ? System.Math.Max(keepOverride, wallHeight + 1.0)
+            : wallHeight * 1.8;
         Vector2D keepCentre = PolygonCentroid(ring);
         var keep = BoxRing(keepCentre, obb.U, obb.V, keepSide * 0.5, keepSide * 0.5);
         (double keepMin, double keepMax) = SampleGround(keep, keepCentre, ground);
@@ -397,7 +404,39 @@ public static class LandmarkObstacles
         IGroundSurface ground, Obb obb)
     {
         bool steelworks = landmark.Style == "steelworks";
+        bool powerStation = landmark.Style == "power_station";
         double nominalHeight = System.Math.Max(landmark.HeightMeters, 8.0);
+        if (powerStation)
+        {
+            var hall = BoxRing(obb.Centre, obb.U, obb.V,
+                obb.Length * 0.5, obb.Width * 0.5);
+            (double hallMin, double hallMax) = SampleGround(hall, obb.Centre, ground);
+            AddBox(boxes, obb.Centre, obb.U, obb.Length * 0.5, obb.Width * 0.5,
+                hallMin - ElementFooting, hallMax + nominalHeight + 0.5);
+            if (landmark.ChimneyMeters is double chimneyMeters)
+            {
+                int count = System.Math.Clamp(landmark.Chimneys, 1, 4);
+                (double sx, double sy)[] spots =
+                {
+                    (-0.32, -0.22), (0.32, 0.22),
+                    (0.32, -0.22), (-0.32, 0.22),
+                };
+                for (int i = 0; i < count; i++)
+                {
+                    Vector2D centre = obb.Centre
+                        + obb.U * (spots[i].sx * obb.Length)
+                        + obb.V * (spots[i].sy * obb.Width);
+                    double localGround = ground.HeightAt(centre.X, centre.Y);
+                    AddBox(boxes, centre, obb.U, 3.6, 3.6,
+                        localGround - ElementFooting,
+                        localGround + System.Math.Max(chimneyMeters,
+                            nominalHeight + 5.0) + 1.1);
+                }
+            }
+
+            return;
+        }
+
         const double marginU = 40.0, marginV = 75.0;
         int cols = System.Math.Clamp((int)System.Math.Round((obb.Length - 2.0 * marginU) / 253.0), 2, 8);
         int rows = System.Math.Clamp((int)System.Math.Round((obb.Width - 2.0 * marginV) / 95.0), 2, 10);
@@ -489,7 +528,33 @@ public static class LandmarkObstacles
             }
         }
 
-        if (!steelworks || cols < 2 || rows < 2)
+        if (!steelworks)
+        {
+            if (landmark.ChimneyMeters is double chimneyMeters)
+            {
+                int count = System.Math.Clamp(landmark.Chimneys, 1, 4);
+                (double sx, double sy)[] spots =
+                {
+                    (-0.32, -0.22), (0.32, 0.22),
+                    (0.32, -0.22), (-0.32, 0.22),
+                };
+                for (int i = 0; i < count; i++)
+                {
+                    Vector2D centre = obb.Centre
+                        + obb.U * (spots[i].sx * obb.Length)
+                        + obb.V * (spots[i].sy * obb.Width);
+                    double localGround = ground.HeightAt(centre.X, centre.Y);
+                    AddBox(boxes, centre, obb.U, 3.6, 3.6,
+                        localGround - ElementFooting,
+                        localGround + System.Math.Max(chimneyMeters,
+                            nominalHeight + 5.0) + 1.1);
+                }
+            }
+
+            return;
+        }
+
+        if (cols < 2 || rows < 2)
         {
             return;
         }
@@ -679,7 +744,7 @@ public static class LandmarkObstacles
 
     // ---------------------------------------------------------- bridge bascule
 
-    private static void Bascule(List<ObstacleBox> boxes, double height,
+    private static void Bascule(List<ObstacleBox> boxes, double height, string style,
         IGroundSurface ground, Obb obb)
     {
         Vector2D u = obb.U, v = obb.V;
@@ -722,26 +787,49 @@ public static class LandmarkObstacles
 
         // Raised counterweight frame at the west bank (two side frames plus the
         // counterweights): one conservative box over the open-frame footprint.
-        double frameRise = System.Math.Clamp(height + 3.0, 6.0, 8.0);
-        double toeAt = along * 0.55;
-        double frameTop = 0.0;
-        for (int i = 0; i <= 8; i++)
+        // A `tower_bridge` landmark keeps the machinery inside its towers.
+        if (style != "tower_bridge")
         {
-            double s = 1.5 + (toeAt - 1.5) * i / 8.0;
-            frameTop = System.Math.Max(frameTop, DeckAt(s / System.Math.Max(along, 0.01)));
+            double frameRise = System.Math.Clamp(height + 3.0, 6.0, 8.0);
+            double toeAt = along * 0.55;
+            double frameTop = 0.0;
+            for (int i = 0; i <= 8; i++)
+            {
+                double s = 1.5 + (toeAt - 1.5) * i / 8.0;
+                frameTop = System.Math.Max(frameTop, DeckAt(s / System.Math.Max(along, 0.01)));
+            }
+
+            Vector2D frameCentre = westEnd + dir * ((1.5 + toeAt) * 0.5);
+            AddBox(boxes, frameCentre, dir, (toeAt - 1.5) * 0.5, halfWidth + 2.6,
+                frameTop - 2.6, frameTop + frameRise + 0.5);
+
+            // Operator cabin beside the frame.
+            Vector2D cabin = westEnd + dir * (along * 0.10) + across * (halfWidth + 3.0);
+            double cabinGround = ground.HeightAt(cabin.X, cabin.Y);
+            double deck = DeckAt(0.10);
+            double cabinTop = System.Math.Max(cabinGround, deckWest) + 3.2;
+            AddBox(boxes, cabin, dir, 2.2, 1.9,
+                System.Math.Min(cabinGround - ElementFooting, deck - 1.0), cabinTop + 1.1);
         }
 
-        Vector2D frameCentre = westEnd + dir * ((1.5 + toeAt) * 0.5);
-        AddBox(boxes, frameCentre, dir, (toeAt - 1.5) * 0.5, halfWidth + 2.6,
-            frameTop - 2.6, frameTop + frameRise + 0.5);
+        if (style == "tower_bridge")
+        {
+            double apex = System.Math.Max(height, 24.0);
+            double towerSide = System.Math.Clamp(halfWidth * 1.15, 9.0, 18.0);
+            double separation = System.Math.Min(30.0, along * 0.22);
+            double walkY = ground.HeightAt(obb.Centre.X, obb.Centre.Y) + apex * 0.86;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector2D centre = obb.Centre + dir * (side * separation);
+                double localGround = ground.HeightAt(centre.X, centre.Y);
+                AddBox(boxes, centre, dir, towerSide * 0.5, towerSide * 0.5,
+                    localGround - ElementFooting, localGround + apex);
+            }
 
-        // Operator cabin beside the frame.
-        Vector2D cabin = westEnd + dir * (along * 0.10) + across * (halfWidth + 3.0);
-        double cabinGround = ground.HeightAt(cabin.X, cabin.Y);
-        double deck = DeckAt(0.10);
-        double cabinTop = System.Math.Max(cabinGround, deckWest) + 3.2;
-        AddBox(boxes, cabin, dir, 2.2, 1.9,
-            System.Math.Min(cabinGround - ElementFooting, deck - 1.0), cabinTop + 1.1);
+            Vector2D walkCentre = obb.Centre;
+            AddBox(boxes, walkCentre, dir, separation, halfWidth,
+                walkY - 1.0, walkY + 1.0);
+        }
 
         // Masonry piers at both banks.
         for (int end = 0; end <= 1; end++)

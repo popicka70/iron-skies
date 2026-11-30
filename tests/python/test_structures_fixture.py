@@ -16,6 +16,7 @@ checked by hand against ``mini.osm`` (arithmetic in the comment on EXPECTED).
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import math
@@ -269,6 +270,16 @@ class FixtureBuildTests(unittest.TestCase):
         # still comes from the (copied) Normandy config.
         self.assertEqual(manifest["sources"], {})
         self.assertTrue(any("OpenStreetMap" in a for a in manifest["attribution"]))
+
+    def test_manifest_bytes_are_identical_without_the_r04_tables(self):
+        # The fixture uses the Normandy era, which has no `new_towns`,
+        # `post_war_estates` or `ghsl.built_density`. The R04 rules are opt-in,
+        # so this digest locks the region-without-the-tables output: a rebuild
+        # after the R04 follow-up must not move a byte of it.
+        digest = hashlib.sha256(self.manifest_path.read_bytes()).hexdigest()
+        self.assertEqual(
+            digest,
+            "ce85061c47edb2f6281c157055bf2c57d2f2f62814b8994e137cb6d777d9b21d")
 
     def test_counts(self):
         counts = self.manifest["counts"]

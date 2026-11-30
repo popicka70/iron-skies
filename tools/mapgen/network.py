@@ -45,6 +45,13 @@ ROAD_KIND = {
     "residential": "minor", "unclassified": "minor", "living_street": "minor",
     "track": "lane",
 }
+# Streets a post-war new town or overspill estate would not have had in 1944.
+# The R04 build dropped the houses inside `new_towns`/`post_war_estates` but
+# still drew the residential lane grid they sit on (r04-crawley-after.jpg);
+# these are the residential-scale highway values, so the rule only ever acts on
+# the ones the era rules would otherwise keep as `minor`.
+POST_WAR_STREET_HIGHWAYS = ("residential", "living_street", "service",
+                            "unclassified", "footway", "cycleway")
 
 
 @dataclass
@@ -253,6 +260,66 @@ def line_length(points) -> float:
     return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(points, points[1:]))
 
 
+def line_midpoint(points) -> tuple[float, float]:
+    """Point at half the polyline's length (not the middle vertex)."""
+    total = line_length(points)
+    if total <= 0.0:
+        return tuple(points[0])
+    half = total * 0.5
+    for a, b in zip(points, points[1:]):
+        segment = math.hypot(b[0] - a[0], b[1] - a[1])
+        if segment >= half:
+            t = half / segment
+            return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+        half -= segment
+    return tuple(points[-1])
+
+
+def post_war_street_reason(tags: dict, points, era: dict) -> tuple[str, str] | None:
+    """Why a residential-scale street is post-war, and its zone name.
+
+    Returns ``(reason, site_name)`` or ``None``. Mirrors
+    ``build_structures._site_at``: a street is dropped when its midpoint lies
+    inside a site's ``radius_m`` and outside every site's ``keep_core_m``, so
+    the old high street keeps its streets while the new-town grid goes. The
+    tables are opt-in, so a region without them returns ``None`` and its output
+    is unchanged; a street with a pre-1945 ``start_date``/``opening_date`` is
+    kept (a dated pre-war road can cross a site without being part of its
+    post-war grid), and a post-war date was already dropped by
+    ``classify_way``.
+    """
+    highway = tags.get("highway")
+    if highway not in POST_WAR_STREET_HIGHWAYS:
+        return None
+    from build_structures import parse_year
+
+    if parse_year(tags.get("start_date") or tags.get("opening_date")) is not None:
+        return None             # dated pre-war; post-war already dropped
+    drop = era.get("drop", {})
+    sites = []
+    for table, reason in (("new_towns", "new_town_street"),
+                          ("post_war_estates", "estate_street")):
+        entries = drop.get(table)
+        if entries:
+            sites.extend((reason, site) for site in entries.get("site", []))
+    if not sites:
+        return None
+    mx, my = line_midpoint(points)
+    hit = None
+    for reason, site in sites:
+        dx = mx - float(site["east_m"])
+        dy = my - float(site["north_m"])
+        distance2 = dx * dx + dy * dy
+        if distance2 > float(site["radius_m"]) ** 2:
+            continue
+        core = float(site.get("keep_core_m", 0.0))
+        if core > 0.0 and distance2 <= core * core:
+            return None         # the pre-war high street/old village survives
+        if hit is None:
+            hit = (reason, site.get("name", ""))
+    return hit
+
+
 def bridge_type(tags: dict, kind: str, length: float, depth: float) -> tuple[str, int]:
     """Pick a bridge archetype and extra flags from tags, carried mode and size.
 
@@ -418,6 +485,7 @@ class WayResult:
     kept: bool = False
     bridge: str | None = None
     landmark_bridge: int | None = None
+    street_site: str | None = None
     chunks: list = field(default_factory=list)
 
 
@@ -436,6 +504,9 @@ def process_way(theatre: Theatre, era: dict, way: Way, sample_height,
     kind, flags, reason = classify_way(way.tags, era)
     if kind is None:
         return WayResult(None, reason)
+    street = post_war_street_reason(way.tags, way.points, era)
+    if street is not None:
+        return WayResult(None, street[0], street_site=street[1])
     points = way.points
     if len(points) > 2:
         simplified = LineString(points).simplify(SIMPLIFY_M, preserve_topology=False)
@@ -481,16 +552,32 @@ def process_way(theatre: Theatre, era: dict, way: Way, sample_height,
 
 
 def build_network(theatre: Theatre, era: dict, ways: list[Way], sample_height,
-                  landmark_bridge_ids: set[int] | frozenset[int] = frozenset()):
+                  landmark_bridge_ids: set[int] | frozenset[int] = frozenset(),
+                  landmark_rings=()):
     """Return ({(grid, x, y): [Line]}, stats) where grid is 'cell' or 'block'."""
     out: dict[tuple[str, int, int], list[Line]] = defaultdict(list)
     reasons = Counter()
     kinds = Counter()
     bridges = Counter()
+    street_drops: Counter = Counter()
     landmark_bridges: set[int] = set()
+    suppressed = set(landmark_bridge_ids)
+    rings = list(landmark_rings)
+    if rings:
+        from shapely.geometry import Point
+
+        for way in ways:
+            if way.tags.get("bridge") in (None, "no"):
+                continue
+            if line_length(way.points) < MIN_BRIDGE_M:
+                continue
+            mx, my = line_midpoint(way.points)
+            if any(ring.contains(Point(mx, my)) for ring in rings):
+                suppressed.add(way.id)
     for way in ways:
-        result = process_way(theatre, era, way, sample_height,
-                             landmark_bridge_ids)
+        result = process_way(theatre, era, way, sample_height, suppressed)
+        if result.street_site is not None:
+            street_drops[result.street_site] += 1
         if result.kind is None:
             reasons[result.reason] += 1
             continue
@@ -512,4 +599,6 @@ def build_network(theatre: Theatre, era: dict, ways: list[Way], sample_height,
         "landmark_bridges": sorted(landmark_bridges),
         "dropped": dict(reasons.most_common(12)),
     }
+    if street_drops:
+        stats["street_drops"] = dict(sorted(street_drops.items()))
     return out, stats

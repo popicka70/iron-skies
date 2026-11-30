@@ -311,6 +311,19 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    Cite each number in a comment; omit the key when the recipe's derived value is
    right, so the bundle stays byte-identical. A romanesque dome is white stone; other
    styles use the palette roof (lead/grey).
+
+   Two more optional apices were added for R04 and are valid only on their own kind:
+   `keep_m` on `castle` (the keep apex; the curtain walls stay `height_m`, so a 27 m
+   White Tower over 12 m walls is one entry) and `chimney_m` on `works` with
+   `chimneys` (the stack apex for a non-`steelworks` layout; Battersea's two 1944
+   103 m chimneys). Both must exceed `height_m`; absent = the recipe's derived value.
+   `style = "power_station"` builds one great hall on the works OBB instead of the
+   seeded plot grid. A `bridge_bascule` can name a closed `man_made=bridge` area
+   instead of one deck way: every bridge way whose midpoint lies inside the ring is
+   suppressed, so the landmark replaces the generic deck (Tower Bridge). Its
+   `style = "tower_bridge"` builds the two masonry towers at `height_m` and the
+   high-level walkways instead of the small Pegasus counterweight frame.
+
 4. Structures gone since 1944 use `source = "manual"` with lat/lon, heading, size and a
    comment naming the historical source.
 5. A point-only feature uses `osm = "node/<n>"` plus `heading_deg`/`length_m`/`width_m`;
@@ -459,6 +472,18 @@ Absent table = rule off. Give one entry per old settlement core a new town absor
 circle while dropping nothing of its own). Never list a garden city whose fabric is
 pre-war (Welwyn Garden City, designated 1948 but built from 1920; Letchworth 1903).
 
+**New-town streets (R04 follow-up).** Dropping the houses alone left the post-war
+lane grid drawn over empty ground (`r04-crawley-after.jpg`). The same sites therefore
+also drop a way whose midpoint lies in a `new_towns`/`post_war_estates` circle outside
+every `keep_core_m` when its `highway` is residential-scale: `residential`,
+`living_street`, `service`, `unclassified`, `footway`, `cycleway`. `primary`,
+`secondary`, `tertiary` and `trunk` (the old through roads) and any way with a pre-1945
+`start_date`/`opening_date` stay — a dated pre-war road may cross a site without being
+part of its grid. The rules are opt-in with the tables; a region without them is
+byte-identical. Report the drops per site (they are in the build's
+`network.street_drops`, not only in the truncated `dropped` counter).
+
+
 **`[drop.post_war_estates]` — post-war overspill estates (R04).** The same circles and
 the same rule as new towns, for council/overspill estates with **no** old settlement
 inside them: Thamesmead (1967) was Erith marshes in 1944, and the generic rules kept
@@ -496,6 +521,20 @@ of Dogs, so the inner suburbs classify as a city (terraces, mansion blocks, the 
 density cap) instead of rural (`farmhouse`/`barn`). The 1975 mask already keeps the
 built-up area either way — this is about `settlement`, which drives `classify()` and
 the density cap. Absent table = rank radii only.
+
+**`[ghsl.built_density]` — settlement class from built-up density (R04 follow-up).** A
+radius keyed to a `place` node cannot cover a conurbation that grew past it: the 1944
+London fabric at Edgware, Kingston, Bromley and Ilford is 11–16 km from Charing Cross,
+so it classified as rural and rendered as farmhouse/barn even though the 1975 GHSL mask
+keeps every footprint. The rule samples the mean GHS-BUILT-S fraction around the
+footprint (a `radius_m` half-width square at `step_m`, e.g. 3×3 at ±400 m) and raises
+`rural` to `town` at `town_fraction` and to `city` at `city_fraction`. It only raises
+the class, never lowers it. Diagnose before choosing the threshold: the R04 2 km boxes
+read 0.40–0.50 at all six outer-London sites and 0.02–0.09 at the rural controls
+(Chilham, Shere, Turville), so 0.30 is a clean separation. A neighbourhood mean, not a
+single cell, is what makes it generic: one dense GHS cell in a village square must not
+turn the village urban. Absent table = off (other regions byte-identical).
+
 
 ### 5.4 Sanity ranges after a build (investigate outside these)
 

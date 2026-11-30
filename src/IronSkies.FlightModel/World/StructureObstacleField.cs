@@ -111,6 +111,12 @@ public sealed class StructureObstacleField : IObstacleField
         [JsonPropertyName("crossing_dome")]
         public bool? CrossingDome { get; set; }
 
+        [JsonPropertyName("keep_m")]
+        public double? KeepMeters { get; set; }
+
+        [JsonPropertyName("chimney_m")]
+        public double? ChimneyMeters { get; set; }
+
         [JsonPropertyName("ring")]
         public List<double[]> Ring { get; set; } = new();
 
@@ -123,6 +129,9 @@ public sealed class StructureObstacleField : IObstacleField
 
     private sealed class LandmarkParams
     {
+        [JsonPropertyName("chimneys")]
+        public int? Chimneys { get; set; }
+
         [JsonPropertyName("upstream_deg")]
         public double? UpstreamDeg { get; set; }
     }
@@ -486,6 +495,9 @@ public sealed class StructureObstacleField : IObstacleField
                 WestSpire = entry.WestSpire ?? true,
                 WestTowerSide = entry.WestTowerSide ?? "both",
                 CrossingDome = entry.CrossingDome ?? false,
+                KeepMeters = entry.KeepMeters,
+                ChimneyMeters = entry.ChimneyMeters,
+                Chimneys = entry.Params?.Chimneys ?? 2,
                 UpstreamDegrees = entry.Params?.UpstreamDeg,
                 CentreEast = entry.Centre[0],
                 CentreNorth = entry.Centre[1],

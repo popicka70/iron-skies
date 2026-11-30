@@ -171,6 +171,12 @@ public sealed partial class StructureStreamer : Node3D
         [JsonPropertyName("crossing_dome")]
         public bool? CrossingDome { get; set; }
 
+        [JsonPropertyName("keep_m")]
+        public float? KeepMeters { get; set; }
+
+        [JsonPropertyName("chimney_m")]
+        public float? ChimneyMeters { get; set; }
+
         [JsonPropertyName("ring")]
         public float[][] Ring { get; set; } = Array.Empty<float[]>();
 
@@ -205,6 +211,8 @@ public sealed partial class StructureStreamer : Node3D
         public bool WestSpire { get; init; } = true;
         public string WestTowerSide { get; init; } = "both";
         public bool CrossingDome { get; init; }
+        public float? KeepMeters { get; init; }
+        public float? ChimneyMeters { get; init; }
         public float? UpstreamDegrees { get; init; }
         public Vector2 Centre { get; init; }
         public Vector2[] Ring { get; init; } = Array.Empty<Vector2>();   // relative
@@ -1091,6 +1099,8 @@ public sealed partial class StructureStreamer : Node3D
                 WestSpire = entry.WestSpire ?? true,
                 WestTowerSide = entry.WestTowerSide ?? "both",
                 CrossingDome = entry.CrossingDome ?? false,
+                KeepMeters = entry.KeepMeters,
+                ChimneyMeters = entry.ChimneyMeters,
                 UpstreamDegrees = entry.Params?.UpstreamDeg,
                 Centre = new Vector2(entry.Centre[0], entry.Centre[1]),
                 Ring = ring,
@@ -1175,6 +1185,8 @@ public sealed partial class StructureStreamer : Node3D
             WestSpire = landmark.WestSpire,
             WestTowerSide = landmark.WestTowerSide,
             CrossingDome = landmark.CrossingDome,
+            KeepMeters = landmark.KeepMeters,
+            ChimneyMeters = landmark.ChimneyMeters,
             UpstreamDegrees = landmark.UpstreamDegrees,
             Key = landmark.Key,
         };
