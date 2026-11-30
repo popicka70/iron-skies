@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b34b6ayyol5rl"
-path="res://.godot/imported/landcover.png-f3c275f34cd5d376fb88b697cb5d19b3.ctex"
+path="res://.godot/imported/landcover.png-b1e616f006ea82715202d6725d95d919.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/terrain/europe-1944/landcover.png"
-dest_files=["res://.godot/imported/landcover.png-f3c275f34cd5d376fb88b697cb5d19b3.ctex"]
+source_file="res://assets/terrain/europe-1944/europe-1944/landcover.png"
+dest_files=["res://.godot/imported/landcover.png-b1e616f006ea82715202d6725d95d919.ctex"]
 
 [params]
 

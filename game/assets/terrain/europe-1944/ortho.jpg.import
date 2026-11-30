@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://lt1bvj4qhtpi"
-path="res://.godot/imported/ortho.jpg-7dc51044299fef7fa394568ed320729c.ctex"
+path="res://.godot/imported/ortho.jpg-d0d954df10cd582c0ab93473f23cec69.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/terrain/europe-1944/ortho.jpg"
-dest_files=["res://.godot/imported/ortho.jpg-7dc51044299fef7fa394568ed320729c.ctex"]
+source_file="res://assets/terrain/europe-1944/europe-1944/ortho.jpg"
+dest_files=["res://.godot/imported/ortho.jpg-d0d954df10cd582c0ab93473f23cec69.ctex"]
 
 [params]
 
