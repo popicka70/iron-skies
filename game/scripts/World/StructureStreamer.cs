@@ -1404,7 +1404,14 @@ public sealed partial class StructureStreamer : Node3D
         // bascule use the industrial palette; the lighthouse its own white row.
         string archetype = landmark.Kind switch
         {
-            "abbey" or "cathedral" => "church",
+            // Named abbeys, cathedrals and churches are stone: use the
+            // palette's `cathedral` row (Caen limestone in Normandy, pale
+            // limestone in the north, Portland stone in England, Haussmann
+            // limestone in Paris) rather than the `church` row, whose northern
+            // variants alternate red brick and limestone and made Amiens,
+            // Beauvais and Saint-Omer read as brick parish churches. Both rows
+            // use facade style 3, so the window treatment is the same.
+            "abbey" or "cathedral" or "church" => "cathedral",
             "works" or "bridge_bascule" or "tower" => "industrial",
             _ => landmark.Kind,
         };
