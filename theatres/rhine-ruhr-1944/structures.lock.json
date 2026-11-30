@@ -1,0 +1,54 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C19": "927bbf40ce1535b21fed7617fbf65213ec120ff57326d7321104c66b1897d70c",
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289"
+    },
+    "tiles": [
+      "R3_C19",
+      "R4_C19"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 918695356,
+      "file": "nordrhein-westfalen-261129.osm.pbf",
+      "region": "europe/germany/nordrhein-westfalen",
+      "sha256": "edda838ce7efebb198b33e4e4ab997dc35cf320f05e8028e8ca9b03a9a3118a4"
+    },
+    {
+      "bytes": 348729948,
+      "file": "hessen-261129.osm.pbf",
+      "region": "europe/germany/hessen",
+      "sha256": "269e4df965f86c4ed6288a89c4a0c7bd8061c875c113e9e103896ca542e8ba32"
+    },
+    {
+      "bytes": 277174648,
+      "file": "rheinland-pfalz-261129.osm.pbf",
+      "region": "europe/germany/rheinland-pfalz",
+      "sha256": "3b044a6fd51d3f1a77d94ac1be5f33cee5664d26955e9203b33396d4beeaf83e"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 21715,
+      "file": "nordrhein-westfalen.poly",
+      "region": "europe/germany/nordrhein-westfalen",
+      "sha256": "39de2fba930a668dd4babfe356c3ff485c0852ef20ce2706e6a7c086395c4f49"
+    },
+    {
+      "bytes": 9129,
+      "file": "hessen.poly",
+      "region": "europe/germany/hessen",
+      "sha256": "4637956c85ff0fb64f668b122d48a4abc2255cdaa0331d5203127c15c0152520"
+    },
+    {
+      "bytes": 20940,
+      "file": "rheinland-pfalz.poly",
+      "region": "europe/germany/rheinland-pfalz",
+      "sha256": "8222bacc71e3869cec661a457452c8c311a42a1afa0979d561ba6dc0ca8b4c9e"
+    }
+  ]
+}
