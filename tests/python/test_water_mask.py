@@ -67,6 +67,11 @@ class CommittedMaskTests(unittest.TestCase):
             ("Zuidplaspolder", 52.00, 4.60),
             ("Moeres", 51.03, 2.55),
             ("Walcheren", 51.50, 3.60),
+            ("Nieuwpoort polder", 51.10, 2.62),
+            ("Diksmuide polder", 51.05, 2.82),
+            ("Dunkirk polder", 51.00, 2.47),
+            ("Fens", 52.52, 0.20),
+            ("Romney Marsh", 50.93, 0.95),
         ):
             self.assertEqual(self.class_at(lat, lon), water_mask.WaterClass.LAND, name)
 
