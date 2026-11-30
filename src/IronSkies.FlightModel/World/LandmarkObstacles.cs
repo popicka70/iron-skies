@@ -320,6 +320,17 @@ public static class LandmarkObstacles
                         : System.Math.Max(landmark.HeightMeters, 5.0) * 1.7));
             }
         }
+
+        // Optional crossing tower/dome (spec 0009 step 13e, spec 0010 R03), which
+        // the church recipe now builds in the kit.
+        if (landmark.CrossingMeters is double crossing && crossing > 0.0)
+        {
+            Vector2D centre = Lerp(westEnd, eastEnd, 0.62);
+            double radius = landmark.CrossingDome
+                ? System.Math.Clamp(width * 0.5, 4.0, 16.0)
+                : System.Math.Clamp(width * 0.9, 6.0, 16.0) * 0.5;
+            AddBox(boxes, centre, obb.U, radius, radius, baseY, groundMax + crossing);
+        }
     }
 
     // ------------------------------------------------------- abbey, cathedral
@@ -849,7 +860,7 @@ public static class LandmarkObstacles
         bool through = landmark.Style != "deck";
         int spans = System.Math.Max(landmark.Spans, 1);
         double ribInset = System.Math.Max(halfWidth - 0.55, halfWidth * 0.5);
-        double ribHalf = 0.42;
+        double ribHalf = 1.0;
         int totalSteps = System.Math.Clamp(spans * 4, 8, 12);
         double valleyFloor = double.MaxValue;
         for (int i = 0; i <= 20; i++)
@@ -863,7 +874,7 @@ public static class LandmarkObstacles
 
         double ArchY(int span, double at)
         {
-            double inset = !through && spans == 1 ? 0.19 : 0.0;
+            double inset = !through && spans == 1 ? 0.32 : 0.0;
             double s0 = (span + inset) / spans;
             double s1 = (span + 1.0 - inset) / spans;
             double s = s0 + (s1 - s0) * at;
@@ -883,7 +894,7 @@ public static class LandmarkObstacles
         {
             int count = System.Math.Max(1,
                 totalSteps / spans + (span < totalSteps % spans ? 1 : 0));
-            double inset = !through && spans == 1 ? 0.19 : 0.0;
+            double inset = !through && spans == 1 ? 0.32 : 0.0;
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector2D offset = across * (side * ribInset);

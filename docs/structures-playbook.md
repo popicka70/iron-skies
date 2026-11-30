@@ -404,9 +404,9 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
     is the arch apex above the deck for `style = "through"` (default: the deck hangs
     from two arch ribs at ±(half deck − 0.55 m), three hangers per span and side,
     crown/quarter portal bracing) and the deck height above the arch springing for
-    `style = "deck"` (the ribs spring below the deck over the middle 62 % of the
+    `style = "deck"` (the ribs spring below the deck over the middle 36 % of the
     footprint — clamped to the valley floor — and carry it with spandrel columns;
-    Müngsten). `spans` (default 1) divides the arch into equal spans. Optional
+    Müngsten's main arch). `spans` (default 1) divides the arch into equal spans. Optional
     `towers_m` adds a pair of masonry bridgehead towers above the deck at each end
     (Remagen's 2 × 2 towers). The deck is at the generic bridge deck height
     (+0.55 m). Keep it small: near LOD < 600 triangles, far LOD < 120.

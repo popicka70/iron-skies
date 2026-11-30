@@ -426,10 +426,12 @@ public class StructureObstacleTests
         ObstacleBox[] boxes = LandmarkObstacles.Build(landmark, ground);
         var index = new ObstacleIndex(boxes, 32.0);
 
-        // Deck at 0.55 m, the rib at ±5.45 m around 20 m below it there.
-        Assert.True(index.Intersects(new Vec3(-60.0, 5.45, -20.0)));
-        Assert.False(index.Intersects(new Vec3(-60.0, 0.0, -20.0)));
-        Assert.False(index.Intersects(new Vec3(-60.0, 5.45, -50.0)));
+        // Deck at 0.55 m. The ribs spring at ±72 m (the middle 36 %) from -82 m
+        // and reach the deck underside at the crown; at x = -60 the rib is ≈ -61 m.
+        Assert.True(index.Intersects(new Vec3(0.0, 5.45, -1.0)));
+        Assert.False(index.Intersects(new Vec3(0.0, 0.0, -1.0)));
+        Assert.True(index.Intersects(new Vec3(-60.0, 5.45, -61.0)));
+        Assert.False(index.Intersects(new Vec3(-60.0, 5.45, -30.0)));
         // The space under the arch stays open.
         Assert.False(index.Intersects(new Vec3(0.0, 0.0, -40.0)));
     }
@@ -497,6 +499,41 @@ public class StructureObstacleTests
         var defaultIndex = new ObstacleIndex(defaultBoxes, 32.0);
         Assert.True(defaultIndex.Intersects(new Vec3(-33.33, 0.0, 45.0)));
         Assert.False(defaultIndex.Intersects(new Vec3(-33.33, 0.0, 49.0)));
+    }
+
+    [Fact]
+    public void LandmarkChurch_CrossingTower_IsBuiltAndLeavesTheWestEndOpen()
+    {
+        // Bonn Minster-like: 78 × 35 m, nave ridge 28 m, no west tower, an 81 m
+        // crossing tower at 62 % of the length.
+        var landmark = new LandmarkDefinition
+        {
+            Key = 0xF00000000000000CUL,
+            Id = "test-church-crossing",
+            Kind = "church",
+            Style = "romanesque",
+            HeightMeters = 28.0,
+            WestTowersMeters = 0.0,
+            CrossingMeters = 81.0,
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = new[]
+            {
+                -39.0, -17.5,
+                39.0, -17.5,
+                39.0, 17.5,
+                -39.0, 17.5,
+            },
+        };
+
+        ObstacleBox[] boxes = LandmarkObstacles.Build(landmark, FlatGround.Instance);
+        var index = new ObstacleIndex(boxes, 32.0);
+
+        // Crossing centre at -39 + 0.62 × 78 = 9.36; the square tower is 16 m wide.
+        Assert.True(index.Intersects(new Vec3(9.36, 0.0, 78.0)));
+        Assert.False(index.Intersects(new Vec3(9.36, 0.0, 85.0)));
+        // No west tower: the façade end is only the 28 m nave.
+        Assert.False(index.Intersects(new Vec3(-38.0, 0.0, 60.0)));
     }
 
     [Fact]

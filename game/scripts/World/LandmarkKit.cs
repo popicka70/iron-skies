@@ -564,6 +564,11 @@ public static class LandmarkKit
             }
         }
 
+        // Optional crossing tower/dome (spec 0009 step 13e, spec 0010 R03); the
+        // church recipe had accepted `crossing_m` in the schema but never built it.
+        Crossing(b, parameters, obb, style, westEnd.Lerp(eastEnd, 0.62f), width,
+            eave, groundMax, baseY, palette, coarse);
+
         return b.Mesh;
     }
 
@@ -755,108 +760,120 @@ public static class LandmarkKit
             }
         }
 
-        // Crossing dome (spec 0010 R03): a cylindrical drum on the crossing roof,
-        // an ogival dome and a lantern to `crossing_m`. Sacré-Cœur and the
-        // Invalides Dôme are domes, not square lantern towers. A romanesque dome
-        // is stone (white travertine); other styles use the palette roof
-        // (lead/grey), because one landmark mesh has one vertex colour.
-        if (parameters.CrossingDome && parameters.CrossingMeters is float domeMeters
-            && domeMeters > 0.0f)
-        {
-            b.Begin("dome");
-            float apex = groundMax + domeMeters;
-            Vector2 centre = East(length * 0.60f);
-            float radius = Math.Clamp(width * 0.5f, 4.0f, 16.0f);
-            int sides = coarse ? 8 : 16;
-            float drumBase = eave;
-            float drumHeight = Math.Clamp(domeMeters * 0.40f, 4.0f,
-                Math.Max(domeMeters * 0.55f, 4.0f));
-            float drumTop = Math.Min(drumBase + drumHeight,
-                apex - (apex - drumBase) * 0.35f);
-            drumTop = Math.Max(drumTop, drumBase + 2.0f);
-            float lantern = Math.Clamp(domeMeters * 0.09f, 3.0f, 12.0f);
-            float domeTop = Math.Max(apex - lantern, drumTop + 1.0f);
-            float domeRise = domeTop - drumTop;
-            bool stone = style == "romanesque" || style == "byzantine";
-            float domeBodyTop = stone ? apex + 0.5f : drumBase;
+        Crossing(b, parameters, obb, style, East(length * 0.60f), width, eave,
+            groundMax, baseY, palette, coarse);
 
-            b.Frustum(centre, radius, radius, sides, drumBase, drumTop, palette);
-            // Cornice between the drum and the dome: a slight projecting band so
-            // the two read as separate volumes rather than one white silo.
-            b.Frustum(centre, radius * 1.08f, radius * 1.06f, sides,
-                drumTop - 1.4f, drumTop + 0.4f, palette);
-            int rings = coarse ? 4 : 5;
-            float lanternRadius = Math.Max(radius * 0.20f, 1.2f);
-            Vector2[] previousRing = Circle(centre, radius, sides);
-            float previousY = drumTop;
-            for (int step = 1; step <= rings; step++)
+        return b.Mesh;
+    }
+
+    /// <summary>
+    /// Crossing dome or tower (spec 0010 R03): shared by the cathedral/abbey and
+    /// church recipes so `crossing_m`/`crossing_dome` build the same silhouette on
+    /// both. <paramref name="centre"/> is the crossing point at ~60 % of the nave.
+    /// </summary>
+    private static void Crossing(Builder b, in Params parameters, Obb obb,
+        string style, Vector2 centre, float width, float eave, float groundMax,
+        float baseY, Color palette, bool coarse)
+    {
+            // Crossing dome (spec 0010 R03): a cylindrical drum on the crossing roof,
+            // an ogival dome and a lantern to `crossing_m`. Sacré-Cœur and the
+            // Invalides Dôme are domes, not square lantern towers. A romanesque dome
+            // is stone (white travertine); other styles use the palette roof
+            // (lead/grey), because one landmark mesh has one vertex colour.
+            if (parameters.CrossingDome && parameters.CrossingMeters is float domeMeters
+                && domeMeters > 0.0f)
             {
-                float t = step / (float)rings;
-                float angle = t * Mathf.Pi * 0.5f;
-                float ringRadius = step == rings
-                    ? lanternRadius
-                    : Math.Max(radius * Mathf.Pow(Mathf.Cos(angle), 0.75f),
-                        lanternRadius);
-                float y = step == rings ? domeTop : drumTop + domeRise * Mathf.Sin(angle);
-                Vector2[] nextRing = Circle(centre, ringRadius, sides);
-                b.Loft(previousRing, previousY, nextRing, y, domeBodyTop, palette);
-                previousRing = nextRing;
-                previousY = y;
-            }
+                b.Begin("dome");
+                float apex = groundMax + domeMeters;
+                float radius = Math.Clamp(width * 0.5f, 4.0f, 16.0f);
+                int sides = coarse ? 8 : 16;
+                float drumBase = eave;
+                float drumHeight = Math.Clamp(domeMeters * 0.40f, 4.0f,
+                    Math.Max(domeMeters * 0.55f, 4.0f));
+                float drumTop = Math.Min(drumBase + drumHeight,
+                    apex - (apex - drumBase) * 0.35f);
+                drumTop = Math.Max(drumTop, drumBase + 2.0f);
+                float lantern = Math.Clamp(domeMeters * 0.09f, 3.0f, 12.0f);
+                float domeTop = Math.Max(apex - lantern, drumTop + 1.0f);
+                float domeRise = domeTop - drumTop;
+                bool stone = style == "romanesque" || style == "byzantine";
+                float domeBodyTop = stone ? apex + 0.5f : drumBase;
 
-            // Lantern: a short open drum and a cap to the exact apex.
-            b.Frustum(centre, lanternRadius, lanternRadius * 0.72f,
-                coarse ? 4 : 8, domeTop, apex - 1.2f, palette);
-            b.ConeRoof(centre, lanternRadius * 0.92f, apex - 1.2f, 1.2f,
-                coarse ? 4 : 8, palette);
-        }
-        // Crossing tower at ~60 % of the length from the west end: a square
-        // shaft (0.9 × nave width, clamped) to ~55 % of the apex and an
-        // octagonal spire to the apex. `crossing_spire = false` is a flat-topped
-        // lantern tower (Saint-Ouen). Near/far LOD matches the west towers.
-        else if (parameters.CrossingMeters is float crossing && crossing > 0.0f)
-        {
-            b.Begin("crossing");
-            float apex = groundMax + crossing;
-            float side = Math.Clamp(width * 0.9f, 6.0f, 16.0f);
-            float half = side * 0.5f;
-            Vector2 centre = East(length * 0.60f);
-            Vector2[] shaftRing = BoxRing(centre, obb.U, obb.V, half, half);
-            float shaftTop = parameters.CrossingSpire
-                ? groundMax + crossing * 0.55f
-                : apex;
-            float spireRise = apex - shaftTop;
-            b.Body(shaftRing, baseY, shaftTop, shaftTop + 0.5f, palette,
-                cap: !parameters.CrossingSpire);
-
-            if (parameters.CrossingSpire)
-            {
-                // Belfry cornice: a shallow projecting band under the spire.
-                Vector2[] cornice = BoxRing(centre, obb.U, obb.V,
-                    half + 0.45f, half + 0.45f);
-                b.Body(cornice, shaftTop - 1.4f, shaftTop, shaftTop + 0.5f,
-                    palette, cap: true);
-                b.ConeRoof(centre, side * 0.55f, shaftTop, spireRise,
-                    coarse ? 4 : 8, palette);
-
-                if (!coarse)
+                b.Frustum(centre, radius, radius, sides, drumBase, drumTop, palette);
+                // Cornice between the drum and the dome: a slight projecting band so
+                // the two read as separate volumes rather than one white silo.
+                b.Frustum(centre, radius * 1.08f, radius * 1.06f, sides,
+                    drumTop - 1.4f, drumTop + 0.4f, palette);
+                int rings = coarse ? 4 : 5;
+                float lanternRadius = Math.Max(radius * 0.20f, 1.2f);
+                Vector2[] previousRing = Circle(centre, radius, sides);
+                float previousY = drumTop;
+                for (int step = 1; step <= rings; step++)
                 {
-                    for (int corner = -1; corner <= 1; corner += 2)
+                    float t = step / (float)rings;
+                    float angle = t * Mathf.Pi * 0.5f;
+                    float ringRadius = step == rings
+                        ? lanternRadius
+                        : Math.Max(radius * Mathf.Pow(Mathf.Cos(angle), 0.75f),
+                            lanternRadius);
+                    float y = step == rings ? domeTop : drumTop + domeRise * Mathf.Sin(angle);
+                    Vector2[] nextRing = Circle(centre, ringRadius, sides);
+                    b.Loft(previousRing, previousY, nextRing, y, domeBodyTop, palette);
+                    previousRing = nextRing;
+                    previousY = y;
+                }
+
+                // Lantern: a short open drum and a cap to the exact apex.
+                b.Frustum(centre, lanternRadius, lanternRadius * 0.72f,
+                    coarse ? 4 : 8, domeTop, apex - 1.2f, palette);
+                b.ConeRoof(centre, lanternRadius * 0.92f, apex - 1.2f, 1.2f,
+                    coarse ? 4 : 8, palette);
+            }
+            // Crossing tower at ~60 % of the length from the west end: a square
+            // shaft (0.9 × nave width, clamped) to ~55 % of the apex and an
+            // octagonal spire to the apex. `crossing_spire = false` is a flat-topped
+            // lantern tower (Saint-Ouen). Near/far LOD matches the west towers.
+            else if (parameters.CrossingMeters is float crossing && crossing > 0.0f)
+            {
+                b.Begin("crossing");
+                float apex = groundMax + crossing;
+                float side = Math.Clamp(width * 0.9f, 6.0f, 16.0f);
+                float half = side * 0.5f;
+                Vector2[] shaftRing = BoxRing(centre, obb.U, obb.V, half, half);
+                float shaftTop = parameters.CrossingSpire
+                    ? groundMax + crossing * 0.55f
+                    : apex;
+                float spireRise = apex - shaftTop;
+                b.Body(shaftRing, baseY, shaftTop, shaftTop + 0.5f, palette,
+                    cap: !parameters.CrossingSpire);
+
+                if (parameters.CrossingSpire)
+                {
+                    // Belfry cornice: a shallow projecting band under the spire.
+                    Vector2[] cornice = BoxRing(centre, obb.U, obb.V,
+                        half + 0.45f, half + 0.45f);
+                    b.Body(cornice, shaftTop - 1.4f, shaftTop, shaftTop + 0.5f,
+                        palette, cap: true);
+                    b.ConeRoof(centre, side * 0.55f, shaftTop, spireRise,
+                        coarse ? 4 : 8, palette);
+
+                    if (!coarse)
                     {
-                        for (int second = -1; second <= 1; second += 2)
+                        for (int corner = -1; corner <= 1; corner += 2)
                         {
-                            Vector2 pinnacle = centre
-                                + obb.U * (corner * (half - 0.3f))
-                                + obb.V * (second * (half - 0.3f));
-                            b.ConeRoof(pinnacle, 0.85f, shaftTop,
-                                spireRise * 0.16f, 4, palette);
+                            for (int second = -1; second <= 1; second += 2)
+                            {
+                                Vector2 pinnacle = centre
+                                    + obb.U * (corner * (half - 0.3f))
+                                    + obb.V * (second * (half - 0.3f));
+                                b.ConeRoof(pinnacle, 0.85f, shaftTop,
+                                    spireRise * 0.16f, 4, palette);
+                            }
                         }
                     }
                 }
             }
-        }
 
-        return b.Mesh;
     }
 
     // -------------------------------------------------------------- lighthouse
@@ -2065,12 +2082,12 @@ public static class LandmarkKit
         bool through = style != "deck";
         int spans = Math.Max(parameters.Spans, 1);
         float ribInset = Math.Max(halfWidth - 0.55f, halfWidth * 0.5f);
-        const float ribHalf = 0.42f;
+        float ribHalf = coarse ? 0.6f : 0.9f;
         int totalSteps = coarse ? 4 : Math.Clamp(spans * 4, 8, 12);
 
         // Deck-arch springing: `height_m` below the deck (the depth of the valley
-        // it clears), but never under the valley floor. The rib ends may enter the
-        // hillside at the abutments, which is what an arch springing looks like.
+        // it clears), clamped to the valley floor so the arch is not buried by a
+        // smoothed DEM (the Müngsten gorge is narrower than the 30 m height set).
         float valleyFloor = float.MaxValue;
         for (int i = 0; i <= 20; i++)
         {
@@ -2082,7 +2099,7 @@ public static class LandmarkKit
 
         float ArchY(int span, float u)
         {
-            float inset = !through && spans == 1 ? 0.19f : 0.0f;
+            float inset = !through && spans == 1 ? 0.32f : 0.0f;
             float s0 = (span + inset) / spans;
             float s1 = (span + 1.0f - inset) / spans;
             float s = Mathf.Lerp(s0, s1, u);
@@ -2108,7 +2125,7 @@ public static class LandmarkKit
                 for (int k = 1; k <= count; k++)
                 {
                     float uAt = k / (float)count;
-                    float inset = !through && spans == 1 ? 0.19f : 0.0f;
+                    float inset = !through && spans == 1 ? 0.32f : 0.0f;
                     float s = (span + inset + (1.0f - 2.0f * inset) * uAt) / spans;
                     Vector2 point = PointAt(s * along) + offset;
                     float y = ArchY(span, uAt);
@@ -2164,7 +2181,7 @@ public static class LandmarkKit
                 for (int h = 1; h <= 3; h++)
                 {
                     float uAt = h / 4.0f;
-                    float inset = spans == 1 ? 0.19f : 0.0f;
+                    float inset = spans == 1 ? 0.32f : 0.0f;
                     float s = (span + inset + (1.0f - 2.0f * inset) * uAt) / spans;
                     float deckY = DeckAt(s) - deckDepth;
                     float ribY = ArchY(span, uAt);
@@ -2196,7 +2213,7 @@ public static class LandmarkKit
                     float top = deckY + towerMeters;
                     b.Body(BoxRing(centre, dir, across, side * 0.5f, side * 0.5f),
                         localGround - ElementFooting, top, top + 0.5f, masonry,
-                        cap: true);
+                        cap: !coarse);
                     if (!coarse)
                     {
                         b.Body(BoxRing(centre, dir, across, side * 0.55f,
@@ -2207,16 +2224,20 @@ public static class LandmarkKit
             }
         }
 
-        // Masonry abutments at both banks.
-        b.Begin("piers");
-        for (int end = 0; end <= 1; end++)
+        // Masonry abutments at both banks (near LOD only: the far LOD stays under
+        // 120 triangles and the towers/deck already meet the banks there).
+        if (!coarse)
         {
-            Vector2 at = end == 0 ? westEnd : eastEnd;
-            float localGround = ground(at.X, at.Y);
-            float deckY = end == 0 ? DeckAt(0.0f) : DeckAt(1.0f);
-            b.Body(BoxRing(at, dir, across, 2.6f, halfWidth + 0.7f),
-                localGround - 2.0f, deckY - deckDepth, deckY + 0.5f, masonry,
-                cap: false);
+            b.Begin("piers");
+            for (int end = 0; end <= 1; end++)
+            {
+                Vector2 at = end == 0 ? westEnd : eastEnd;
+                float localGround = ground(at.X, at.Y);
+                float deckY = end == 0 ? DeckAt(0.0f) : DeckAt(1.0f);
+                b.Body(BoxRing(at, dir, across, 2.6f, halfWidth + 0.7f),
+                    localGround - 2.0f, deckY - deckDepth, deckY + 0.5f, masonry,
+                    cap: false);
+            }
         }
 
         return b.Mesh;
