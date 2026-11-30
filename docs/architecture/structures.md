@@ -324,8 +324,8 @@ that silently loses a part is visible in the console.
   `LandmarkKit`'s recipes: curtain-wall pieces, keep and round towers, château logis
   and pavilions, church nave/transept/apse to the ridge, west and crossing towers as
   a shaft box plus a tapered stack of spire boxes to the exact apex, lighthouse,
-  works plot grid/furnaces/gas holders/chimneys, and the bascule deck/frame/cabin/
-  piers. Boxes may over-cover slightly; a visible spire is never under-covered.
+  belfry square prism, works plot grid/furnaces/gas holders/chimneys, and the bascule
+  deck/frame/cabin/piers. Boxes may over-cover slightly; a visible spire is never under-covered.
 - **Query.** `IObstacleField.Intersects(Vec3)` and `SegmentHits(Vec3, Vec3, out t)`
   (slab test in the box frame, so a 150 m/s aircraft cannot tunnel a 1 m spire in
   one tick). `ObstacleIndex` is a uniform grid per 2 km cell; the field's landmark
