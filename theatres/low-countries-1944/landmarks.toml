@@ -1,0 +1,323 @@
+# Named landmarks for low-countries-1944 (spec 0010 R06 column 4, spec 0009
+# step 13 schema). The game assembles each one from its kind recipe in
+# LandmarkKit.cs; the ring in structures/landmarks.json comes from the pinned
+# Belgium and Netherlands PBFs (ODbL 1.0).
+#
+# The ids below were found by name/wikidata with pyosmium over the pinned
+# extracts ~/.cache/iron-skies/osm/belgium-261129.osm.pbf and
+# netherlands-261129.osm.pbf, not on the website. OSM objects:
+# © OpenStreetMap contributors (ODbL 1.0).
+#
+# Ownership: R05 owns the south-west rectangle (east < 264,000 m, north <
+# 232,000 m), which reaches into West Flanders on the shared block grid. The
+# centres of Ypres and Tournai therefore fall in R05-owned cells even though
+# R05's France extract contains no Belgian objects; both are omitted rather
+# than silently skipped at write time. Bouillon (49.795 N) is south of the R06
+# bound (local north 160,000 m); Mons (50.454 N) is south of it. Antwerp's
+# Stadhuis is a town hall, not a belfry, and is omitted.
+#
+# Heights are metres above the landmark's ground. Nave/roof ridges follow the
+# schema (`height_m`); tower/keep overrides are the 1944 apices. Sources are
+# quoted per entry because the 1944 silhouette, not today's, is what matters.
+
+[[landmark]]
+id = "bruges-belfort"
+name = "Belfort van Brugge"
+kind = "belfry"
+source = "osm"
+# `historic=yes` + `man_made=tower`, name "Belfort", wikidata Q2441211,
+# OSM height=83. The way is the square medieval tower on the Markt.
+osm = "way/182727710"
+# Wikipedia nl:Belfort van Brugge: 83 m to the top of the octagonal lantern.
+# `top = "lantern"` builds the set-back octagonal crown rather than a spire;
+# `shaft_m` puts the bell stage below the clock and lantern.
+height_m = 83.0
+shaft_m = 60.0
+top = "lantern"
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "ghent-belfort"
+name = "Belfort van Gent"
+kind = "belfry"
+source = "osm"
+# `building=yes` + `historic=tower` + `man_made=tower`, name "Belfort",
+# wikidata Q815443, OSM height=95 (the 95 m OSM value includes the later
+# roof); the way is the free-standing tower.
+osm = "way/501472628"
+# Wikipedia nl:Belfort van Gent: 91 m to the tip of the slate spire. The
+# belfry stands free of the Lakenhalle, so the hall stays a generic record.
+height_m = 91.0
+shaft_m = 70.0
+top = "spire"
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "brussels-hotel-de-ville"
+name = "Hôtel de Ville de Bruxelles (tour)"
+kind = "belfry"
+source = "osm"
+# `building:part=tower`, wikidata Q3996062, wikimedia "Brussels town hall
+# tower". The tower is mapped as a building part of the town hall; the hall
+# itself is the separate `building=civic` way/1228487152 and stays generic.
+osm = "way/721672322"
+# Wikipedia fr:Hôtel de ville de Bruxelles: the tower is 96 m to the top of
+# the spire. The OSM building-part height=37 is the lower tower body only.
+height_m = 96.0
+shaft_m = 65.0
+top = "spire"
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "utrecht-dom"
+name = "Domtoren"
+kind = "belfry"
+source = "osm"
+# `man_made=tower`, name "Domtoren", wikidata Q3368242. The tower has been
+# free-standing since the nave collapsed in 1674; the surviving nave stump is
+# a separate record and stays generic.
+osm = "way/262779230"
+# Wikipedia nl:Domtoren: 112.5 m to the top of the Gothic spire. It is a
+# church tower, not a civic belfry, but the free-standing square shaft with a
+# tall octagonal spire is exactly the belfry recipe's silhouette; `top =
+# "spire"` keeps the pointed crown.
+height_m = 112.0
+shaft_m = 82.0
+top = "spire"
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "mechelen-st-rumbold"
+name = "Sint-Romboutskathedraal (toren)"
+kind = "church"
+source = "osm"
+# `building=cathedral` + `historic=cathedral` + `amenity=place_of_worship`,
+# name "Sint-Romboutskathedraal", wikidata Q1086358. The way is the cathedral
+# body; the unfinished west tower is a separate `man_made=tower` way with no
+# `building` tag, so it is not a generic structures record.
+osm = "way/28809723"
+# Wikipedia nl:Sint-Romboutskathedraal: the vault is 28 m and the west tower
+# reaches 97.9 m but was never finished (the planned height was 167 m), so it
+# has a flat top. The `church` recipe builds one axial west tower;
+# `west_spire = false` gives the flat, balustraded top.
+height_m = 30.0
+west_towers_m = 97.0
+west_spire = false
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "antwerp-cathedral"
+name = "Onze-Lieve-Vrouwekathedraal"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral` + `historic=cathedral` + `amenity=place_of_worship`,
+# name "Onze-Lieve-Vrouwekathedraal", wikidata Q5901, start_date 1521. The way
+# is the cathedral footprint across the transepts.
+osm = "way/26495164"
+# Wikipedia nl:Onze-Lieve-Vrouwekathedraal: the north tower is 123 m with a
+# spire; the south tower stopped at ~65 m and is flat. The recipe can build
+# only one of a twin front, so `west_tower_side = "north"` keeps the 123 m
+# spire and omits the unfinished south tower. The nave ridge is a reasoned
+# 30 m.
+height_m = 30.0
+west_towers_m = 123.0
+west_spire = true
+west_tower_side = "north"
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "ghent-st-bavo"
+name = "Sint-Baafskathedraal"
+kind = "church"
+source = "osm"
+# `building=cathedral` + `historic=cathedral` + `amenity=place_of_worship`,
+# name "Sint-Baafskathedraal", wikidata Q938154.
+osm = "way/105192350"
+# Wikipedia nl:Sint-Baafskathedraal: the single west tower is 89 m and has a
+# flat top (the planned spire was never built). The `church` recipe is the
+# right single-tower massing; the nave ridge is a reasoned 30 m.
+height_m = 30.0
+west_towers_m = 89.0
+west_spire = false
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "bruges-onze-lieve-vrouw"
+name = "Onze-Lieve-Vrouwekerk (Brugge)"
+kind = "church"
+source = "osm"
+# `building=church` + `historic=church` + `amenity=place_of_worship`, name
+# "Onze-Lieve-Vrouwekerk", wikidata Q917183. The way is the church footprint.
+osm = "way/92235134"
+# Wikipedia nl:Onze-Lieve-Vrouwekerk (Brugge): the brick west tower is 115.5 m
+# to the tip of its spire, the tallest structure in Bruges. The nave ridge is
+# a reasoned 30 m.
+height_m = 30.0
+west_towers_m = 115.0
+west_spire = true
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "haarlem-st-bavo"
+name = "Grote of Sint-Bavokerk (Haarlem)"
+kind = "cathedral"
+source = "osm"
+# `building=church` + `amenity=place_of_worship`, name "Grote of St.
+# Bavokerk", wikidata Q1545193. The way is the cross-shaped church.
+osm = "way/52908260"
+# Wikipedia en:Grote Kerk, Haarlem: the crossing tower is ~78 m (1520) and is
+# the church's landmark. The `cathedral` recipe's crossing tower at 60 % of
+# the length matches it; there are no west towers, so `west_towers_m = 0`
+# removes them. The nave ridge is a reasoned 30 m.
+height_m = 30.0
+west_towers_m = 0.0
+crossing_m = 78.0
+crossing_spire = true
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "delft-nieuwe-kerk"
+name = "Nieuwe Kerk (Delft)"
+kind = "church"
+source = "osm"
+# `building=church` + `amenity=place_of_worship`, name "Nieuwe Kerk",
+# wikidata Q678611. The way is the church footprint.
+osm = "way/227924236"
+# Wikipedia nl:Nieuwe Kerk (Delft): the west tower is 108.75 m to the top of
+# the spire. The nave ridge is a reasoned 30 m.
+height_m = 30.0
+west_towers_m = 109.0
+west_spire = true
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "brussels-saints-michel-et-gudule"
+name = "Cathédrale Saints-Michel-et-Gudule"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral` + `amenity=place_of_worship`, name "Cathédrale
+# Saints-Michel-et-Gudule - Sint-Michiels-en-Goedelekathedraal", wikidata
+# Q269654. The way is the cathedral footprint.
+osm = "way/13431536"
+# Wikipedia fr:Cathédrale Saints-Michel-et-Gudule: the twin west towers are
+# 69 m and flat-topped (the intended spires were never built). The nave ridge
+# is a reasoned 30 m.
+height_m = 30.0
+west_towers_m = 69.0
+west_spire = false
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "leuven-st-peter"
+name = "Sint-Pieterskerk (Leuven)"
+kind = "cathedral"
+source = "osm"
+# `building=church` + `historic=church` + `amenity=place_of_worship`, name
+# "Sint-Pieterskerk", wikidata Q17722, start_date 1425. The way is the
+# collegiate church.
+osm = "way/37427236"
+# Wikipedia nl:Sint-Pieterskerk (Leuven): 93 m long, vault 25 m, and the two
+# west towers were never finished (the planned 120 m; less than half was
+# built and the height was reduced after a 1604 collapse). A 50 m flat top is
+# a reasoned estimate from the surviving towers. The recipe builds equal
+# twin towers; the real south/north difference is not visible at 300 m.
+height_m = 27.0
+west_towers_m = 50.0
+west_spire = false
+style = "gothic"
+replace_generic = true
+
+[[landmark]]
+id = "ghent-gravensteen"
+name = "Gravensteen"
+kind = "castle"
+source = "osm"
+# `building=yes` + `historic=castle`, name "Gravensteen", wikidata Q1543972,
+# start_date 1180. The way is the castle enceinte and buildings.
+osm = "way/493778720"
+# Wikipedia en:Gravensteen: the 1180 enceinte has 24 small bartizans around an
+# oval wall and a large central donjon. The curtain walls read at ~12 m; the
+# keep apex is a reasoned 20 m from the surviving donjon mass.
+height_m = 12.0
+keep_m = 20.0
+style = "medieval"
+replace_generic = true
+
+[[landmark]]
+id = "muiderslot"
+name = "Muiderslot"
+kind = "castle"
+source = "osm"
+# `building=castle` + `historic=castle` + `tourism=museum`, name "Muiderslot",
+# wikidata Q2426916. The relation is the castle itself (32 x 35 m), not the
+# museum grounds.
+osm = "relation/3711947"
+# Wikipedia en:Muiden Castle: built 1280, a compact square castle with four
+# round corner towers and a gatehouse; walls read at ~12 m and the corner
+# towers at ~20 m, so `keep_m = 20` gives the taller corner volume.
+height_m = 12.0
+keep_m = 20.0
+style = "medieval"
+replace_generic = true
+
+[[landmark]]
+id = "loevenstein"
+name = "Slot Loevestein"
+kind = "castle"
+source = "osm"
+# `historic=castle`, name "Slot Loevestein", wikidata Q21775577. The way is the
+# castle footprint at the confluence of the Waal and Maas.
+osm = "way/262756729"
+# Wikipedia en:Loevestein Castle: a 14th-century castle with a square keep and
+# a round gunpowder tower; the curtain walls read at ~12 m and the keep/tower
+# apex at ~20 m is a reasoned estimate from the surviving masonry.
+height_m = 12.0
+keep_m = 20.0
+style = "medieval"
+replace_generic = true
+
+[[landmark]]
+id = "brandaris"
+name = "Brandaris"
+kind = "lighthouse"
+source = "osm"
+# `building=yes` + `man_made=lighthouse`, name "Brandaris", wikidata Q897813.
+# The way is the square brick tower on Terschelling.
+osm = "way/270707952"
+# Wikipedia en:Brandaris: the 1594 tower is 52.5 m to the balcony; the focal
+# height is 56 m. The recipe's `height_m` is the focal height, so 55 m keeps
+# the lantern just above the tower.
+height_m = 55.0
+style = ""
+replace_generic = true
+
+[[landmark]]
+id = "westkapelle-hoog"
+name = "Hoge vuurtoren van Westkapelle"
+kind = "lighthouse"
+source = "osm"
+# `man_made=lighthouse`, name "Het Hoge Licht", wikidata Q1821477, node
+# 1375241326. The 1869
+# tower is a point in the pinned extract, so the footprint is an explicit
+# 8 x 8 m square. It is the tall light of the Westkapelle pair; the Lage
+# Licht is a separate low tower and is not a landmark.
+osm = "node/1375241326"
+heading_deg = 0.0
+length_m = 8.0
+width_m = 8.0
+# Wikipedia nl:Hoge vuurtoren van Westkapelle: 52 m. The tower survived the
+# 1944 inundation and bombardment; the silhouette is the 1869 one.
+height_m = 52.0
+style = ""
+replace_generic = true
