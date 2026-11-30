@@ -1,0 +1,28 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C19": "927bbf40ce1535b21fed7617fbf65213ec120ff57326d7321104c66b1897d70c",
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289"
+    },
+    "tiles": [
+      "R3_C19",
+      "R4_C19"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 700333721,
+      "file": "belgium-261129.osm.pbf",
+      "region": "europe/belgium",
+      "sha256": "0c58d507b1ab1beb1f16fa4a89592ced76660b9b28b951eff79c0c4053e71826"
+    },
+    {
+      "bytes": 1414120914,
+      "file": "netherlands-261129.osm.pbf",
+      "region": "europe/netherlands",
+      "sha256": "a189680f7a29de0b576c85c55280c30c0c1e6d4736b634a3ddc64ba47846d436"
+    }
+  ]
+}
