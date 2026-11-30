@@ -333,10 +333,12 @@ that silently loses a part is visible in the console.
   `NoObstacles` is the default (tests, training, theatres without bundles).
 - **Loading.** `StructureObstacleField.Discover` reads every
   `<terrain>/<id>/structures/manifest.json`, validates v2, orders regions by their
-  registry lists and gives a cell to the first region that claims it (renderer P7
-  ownership). Cells decode lazily into a 48-cell LRU; `landmarks.json` hulls load
-  once per region. `--no-structures` disables the field. The game and server log one
-  line with the regions and the lazily indexed cell count.
+  registry lists and groups cells by key; every region that lists a key contributes
+  its disjoint objects (spec 0010 P7 follow-up: ownership is per object, so a border
+  cell can have several writers). Cells decode lazily into a 48-cell LRU;
+  `landmarks.json` hulls load once per region and are deduplicated by key.
+  `--no-structures` disables the field. The game and server log one line with the
+  regions and the lazily indexed cell count.
 - **Crash.** A hit sets `AircraftSimulator.Crashed`, health 0 and zero velocity and
   rotation at the impact point — the same destroyed state the down/respawn paths
   already consume (the simulation had no separate terrain-impact crash path).
