@@ -747,6 +747,96 @@ class CodecTests(unittest.TestCase):
         self.assertNotEqual(bs.unit(99, 1), bs.unit(100, 1))
 
 
+class WaterRuleTests(unittest.TestCase):
+    """Spec 0010 R06: opt-in 1944-water and reclaimed-land drops."""
+
+    class Mask:
+        def __init__(self, classes):
+            self.classes = classes
+
+        def covers(self, east, north):
+            return (east, north) in self.classes
+
+        def class_at(self, east, north):
+            return self.classes.get((east, north), 0)
+
+    def water_era(self, **table):
+        era = copy.deepcopy(ERA)
+        era["drop"]["water_1944"] = {"fallback_height_m": 0.5, **table}
+        return era
+
+    def test_water_rule_absent_is_off(self):
+        era = copy.deepcopy(ERA)
+        era["drop"].pop("water_1944", None)
+        fp = footprint(rect(0, 0, 12, 9), {"building": "farm"})
+        bs.mark_water([fp], era, lambda e, n: 0.0)
+        self.assertEqual(fp.water_reason, "")
+        self.assertIsNone(bs.drop_reason(fp, era))
+        self.assertIsNone(bs.point_water_reason(0.0, 0.0, 0.0, era))
+
+    def test_mask_class_two_drops_and_land_keeps(self):
+        era = self.water_era()
+        mask = self.Mask({(100.0, 100.0): 2, (200.0, 100.0): 1})
+        self.assertEqual(
+            bs.point_water_reason(100.0, 100.0, 5.0, era, mask), "water_1944")
+        self.assertIsNone(bs.point_water_reason(200.0, 100.0, -4.0, era, mask))
+
+    def test_unknown_mask_cell_falls_back_to_height(self):
+        era = self.water_era()
+        mask = self.Mask({})
+        self.assertEqual(
+            bs.point_water_reason(300.0, 100.0, 0.5, era, mask), "water_1944")
+        self.assertIsNone(bs.point_water_reason(300.0, 100.0, 1.0, era, mask))
+
+    def test_water_runs_before_farm_keep(self):
+        era = self.water_era()
+        fp = footprint(rect(0, 0, 80, 20), {"building": "farm"}, water_reason="water_1944")
+        self.assertEqual(bs.drop_reason(fp, era), "water_1944")
+
+    def test_period_structures_on_water_are_exempt(self):
+        era = self.water_era(keep_name_contains=["Afsluitdijk"])
+        self.assertTrue(bs.water_exempt(
+            {"highway": "trunk", "start_date": "1932"}, era))
+        self.assertTrue(bs.water_exempt(
+            {"highway": "trunk", "name": "Afsluitdijk"}, era))
+        self.assertFalse(bs.water_exempt({"highway": "trunk"}, era))
+
+    def test_reclaimed_land_circle_drops(self):
+        era = copy.deepcopy(ERA)
+        era["drop"]["reclaimed_land"] = {"site": [
+            {"name": "reclaimed", "east_m": 1000.0, "north_m": 500.0,
+             "radius_m": 500.0, "keep_core_m": 0.0}]}
+        self.assertEqual(bs.point_reclaimed_reason(1200.0, 600.0, era),
+                         "reclaimed_land")
+        self.assertIsNone(bs.point_reclaimed_reason(1600.0, 500.0, era))
+        era["drop"].pop("reclaimed_land")
+        self.assertIsNone(bs.point_reclaimed_reason(1200.0, 600.0, era))
+
+    def test_mark_water_uses_the_representative_point(self):
+        # L-shape whose centroid lies in the notch but whose representative
+        # point is on the solid arm (playbook §7); the mask is queried at the
+        # representative point.
+        era = self.water_era()
+        polygon = Polygon([(0, 0), (30, 0), (30, 8), (8, 8), (8, 30), (0, 30)])
+        fp = footprint(polygon, {"building": "farm"})
+        mask = self.Mask({})
+        queried = []
+
+        class RecordingMask(self.Mask):
+            def class_at(self, east, north):
+                queried.append((east, north))
+                return 1
+
+        # Replace the real mask by patching the loader inside mark_water.
+        with mock.patch.object(bs.water_mask, "load", return_value=RecordingMask({})):
+            bs.mark_water([fp], era, lambda e, n: 0.0)
+        self.assertEqual(fp.water_reason, "")
+        self.assertTrue(queried)
+        point = polygon.representative_point()
+        self.assertAlmostEqual(queried[0][0], point.x, places=6)
+        self.assertAlmostEqual(queried[0][1], point.y, places=6)
+
+
 class NetworkTests(unittest.TestCase):
     def kind(self, tags):
         return net.classify_way(tags, ERA)[0]
@@ -775,6 +865,45 @@ class NetworkTests(unittest.TestCase):
         self.assertTrue(result.kept)
         self.assertEqual(result.bridge, "bascule")
         self.assertTrue(result.chunks)
+
+    def test_bridge_keep_list_overrides_a_post_war_date(self):
+        tags = {"highway": "primary", "bridge": "yes", "start_date": "1948"}
+        self.assertIsNone(net.classify_way(tags, ERA)[0])
+        era = copy.deepcopy(ERA)
+        era["bridges"]["keep"] = [4242, 4243, 4244]
+        self.assertEqual(net.classify_way(tags, era, 4242)[0], "primary")
+        self.assertIsNone(net.classify_way(tags, era, 9999)[0])
+        # Absent list = off (the same way with an id is still dropped).
+        self.assertIsNone(net.classify_way(tags, ERA, 4242)[0])
+
+    def test_bridge_keep_maps_modern_road_classes(self):
+        era = copy.deepcopy(ERA)
+        era["bridges"]["keep"] = [4242, 4243, 4244]
+        motorway = {"highway": "motorway", "bridge": "viaduct",
+                    "start_date": "1955"}
+        cycleway = {"highway": "cycleway", "bridge": "yes",
+                    "start_date": "1298"}
+        self.assertEqual(net.classify_way(motorway, era, 4243)[0], "primary")
+        self.assertEqual(net.classify_way(cycleway, era, 4244)[0], "minor")
+        # The list is still a *bridge* list: a motorway with a kept id but no
+        # bridge tag stays dropped.
+        no_bridge = {"highway": "motorway"}
+        self.assertIsNone(net.classify_way(no_bridge, era, 4242)[0])
+
+    def test_way_on_water_is_dropped_but_a_bridge_is_kept(self):
+        era = copy.deepcopy(ERA)
+        era["drop"]["water_1944"] = {"fallback_height_m": 0.5}
+        road = net.Way(1, {"highway": "residential"}, [(0.0, 0.0), (100.0, 0.0)])
+        bridge = net.Way(2, {"highway": "primary", "bridge": "yes"},
+                         [(0.0, 0.0), (100.0, 0.0)])
+        # The fixture origin is south of the polder mask, so an unknown cell
+        # falls back to the height rule and 0 m is water.
+        result = net.process_way(self.theatre(), era, road, lambda e, n: 0.0)
+        self.assertIsNone(result.kind)
+        self.assertEqual(result.reason, "water_1944")
+        result = net.process_way(self.theatre(), era, bridge, lambda e, n: 0.0)
+        self.assertEqual(result.kind, "primary")
+        self.assertTrue(result.kept)
 
     def test_build_network_records_landmark_bridges(self):
         ways = [net.Way(30319467,

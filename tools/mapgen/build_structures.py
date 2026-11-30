@@ -50,6 +50,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from height_source import HeightSource  # noqa: E402
+import water_mask  # noqa: E402
 from landmarks import (  # noqa: E402
     LANDMARK_VERSION, default_landmarks_path, landmark_bridge_ways,
     landmark_entry, load_landmarks, resolve_landmarks,
@@ -57,12 +58,13 @@ from landmarks import (  # noqa: E402
 from structures_common import (  # noqa: E402
     ARCHETYPE_ID, ARCHETYPES, BRIDGES, CACHE, ERA_ROOT, FLAG_DESTRUCTIBLE,
     LINE_KINDS, FLAG_EXTRUDED, FLAG_LANDMARK, FLAG_MULTIPART, FORMAT_VERSION,
-    REGISTRY_PATH, ROOF_ID, ROOFS, TERRAIN_ROOT, Mesh, Record, RegionBounds,
+    REGISTRY_PATH, ROOT, ROOF_ID, ROOFS, TERRAIN_ROOT, Mesh, Record, RegionBounds,
     Theatre, encode_cell, load_era, load_registry, load_theatre, owner_of,
     pbf_paths, read_margin_m, sha256_file,
 )
 
 GENERATOR = "tools/mapgen/build_structures.py 1"
+WATER_MASK_PATH = ROOT / "game" / "assets" / "water" / "polder-mask.json"
 OBB_MIN_FILL = 0.80          # footprint area / box area accepted as a box
 MAX_OBB_LENGTH_M = 400.0     # longer boxes are split (checker's plausibility cap)
 MAX_CELL_RECORDS = 12_000    # mirrors tools/check_structures.py's per-cell cap
@@ -563,6 +565,7 @@ class Footprint:
     core_kind: str = ""                   # "city"/"town" of that node
     core_name: str = ""                   # OSM name of that node (levels_core)
     neighbours: int = 0
+    water_reason: str = ""                  # 1944 water / reclaimed land (opt-in)
     reason: str = ""
     archetype: str = ""
     eave: float = 0.0
@@ -604,7 +607,8 @@ def prepare_era_sites(era: dict, theatre: Theatre) -> None:
     """
     for table in (era.get("drop", {}).get("new_towns"),
                   era.get("drop", {}).get("post_war_estates"),
-                  era.get("drop", {}).get("post_war_airports")):
+                  era.get("drop", {}).get("post_war_airports"),
+                  era.get("drop", {}).get("reclaimed_land")):
         if not table:
             continue
         for site in table.get("site", []):
@@ -635,6 +639,86 @@ def _site_at(fp: Footprint, sites) -> dict | None:
         if hit is None:
             hit = site
     return hit
+
+
+def point_water_reason(x: float, y: float, height: float, era: dict,
+                       mask=None) -> str | None:
+    """Why a point is 1944 water (the opt-in ``[drop.water_1944]`` rule).
+
+    Absent table = off. The shared polder mask decides class-2 water (sea,
+    lakes, rivers, and the two June 1944 IJsselmeer overrides) and class-1 land;
+    an unknown cell falls back to the height rule. The mask is loaded lazily and
+    only when the rule is enabled, so regions without the table never open it.
+    """
+    table = era.get("drop", {}).get("water_1944")
+    if not table:
+        return None
+    if mask is None:
+        mask = water_mask.load(WATER_MASK_PATH)
+    if mask is not None:
+        water_class = mask.class_at(x, y)
+        if water_class == water_mask.WaterClass.WATER:
+            return "water_1944"
+        if water_class == water_mask.WaterClass.LAND:
+            return None
+    value = height() if callable(height) else height
+    return "water_1944" if value <= float(table.get("fallback_height_m", 0.5)) else None
+
+
+def point_reclaimed_reason(x: float, y: float, era: dict) -> str | None:
+    """Why a point lies on post-war reclaimed land (opt-in).
+
+    Circles from ``[drop.reclaimed_land]`` are projected once by
+    ``prepare_era_sites``. Absent table = off.
+    """
+    sites = era.get("drop", {}).get("reclaimed_land", {}).get("site", [])
+    for site in sites:
+        dx = x - float(site["east_m"])
+        dy = y - float(site["north_m"])
+        if dx * dx + dy * dy <= float(site["radius_m"]) ** 2:
+            return "reclaimed_land"
+    return None
+
+
+def water_exempt(tags: dict, era: dict) -> bool:
+    """A period structure that legitimately stands on 1944 water.
+
+    The Afsluitdijk (1932) crosses the IJsselmeer on a dike whose 125 m WBM
+    cells read as water; a pre-war dated building on a dike or lock is period
+    fabric too. Only the water rule uses this; the reclaimed-land rule has no
+    pre-war exceptions (no 1944 structure stood on land that did not exist).
+    """
+    table = era.get("drop", {}).get("water_1944") or {}
+    year = parse_year(tags.get("start_date") or tags.get("opening_date")
+                      or tags.get("building:start_date"))
+    if year is not None and year <= era.get("year", 1944):
+        return True
+    name = tags.get("name", "").lower()
+    return any(word.lower() in name for word in table.get("keep_name_contains", []))
+
+
+def mark_water(footprints: list[Footprint], era: dict, sample_height) -> None:
+    """Set ``Footprint.water_reason`` for the opt-in water/reclaimed rules.
+
+    Uses each footprint's representative point (playbook §7: a concave
+    footprint's centroid can lie outside the polygon). Called from
+    ``build_footprints`` only when a table is present, so absent tables leave
+    every earlier region byte-identical.
+    """
+    water = era.get("drop", {}).get("water_1944")
+    reclaimed = era.get("drop", {}).get("reclaimed_land")
+    if (not water and not reclaimed) or not footprints or sample_height is None:
+        return
+    mask = water_mask.load(WATER_MASK_PATH) if water else None
+    for fp in footprints:
+        if water_exempt(fp.tags, era):
+            continue
+        point = fp.polygon.representative_point()
+        reason = point_reclaimed_reason(point.x, point.y, era)
+        if reason is None and water:
+            reason = point_water_reason(
+                point.x, point.y, lambda: sample_height(point.x, point.y), era, mask)
+        fp.water_reason = reason or ""
 
 
 def post_war_site_reason(fp: Footprint, era: dict) -> str | None:
@@ -792,6 +876,10 @@ def drop_reason(fp: Footprint, era: dict) -> str | None:
     area = fp.polygon.area
     if area < drop.get("min_area_m2", 25):
         return "tiny"
+    # 1944 water and post-war reclaimed land run before [keep]: a Flevoland
+    # `building=farm` must not survive through the farm protection.
+    if fp.water_reason:
+        return fp.water_reason
     if keep_reason(tags, era):
         return None
     year = parse_year(tags.get("start_date") or tags.get("building:start_date"))
@@ -1541,7 +1629,7 @@ def count_neighbours(footprints: list[Footprint], radius: float) -> None:
 
 
 def build_footprints(theatre: Theatre, building_items, landuse_items, places,
-                     ghsl_files, era: dict) -> list[Footprint]:
+                     ghsl_files, era: dict, sample_height=None) -> list[Footprint]:
     """Region-filtered footprints with GHSL, settlement, landuse and neighbours.
 
     ``building_items`` are ``(source_index, footprint id, tags, outer, inners)``
@@ -1579,6 +1667,7 @@ def build_footprints(theatre: Theatre, building_items, landuse_items, places,
     landuse_polygons = polygons_from_rings(
         [[item[1], *item[2]] for item in landuse_items])
     mark_landuse(footprints, landuse_items, landuse_polygons)
+    mark_water(footprints, era, sample_height)
     count_neighbours(footprints, era["ghsl"]["farmstead_cluster"]["radius_m"])
     return footprints
 
@@ -2011,7 +2100,7 @@ def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
     landuse_items = [(item[0], rings[0], rings[1:])
                      for item, rings in zip(landuse_raw, landuse_rings)]
     footprints = build_footprints(theatre, building_items, landuse_items, places,
-                                  ghsl_files, era)
+                                  ghsl_files, era, sample_height)
     print(f"Projected {len(footprints)} footprints ({time.time() - t0:.0f} s)")
 
     kept, reasons, _reason_first, suppressed = apply_era(
@@ -2537,7 +2626,7 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
 
     footprints = build_footprints(theatre, payload["buildings"],
                                   payload["landuse"], payload["places"],
-                                  ghsl_files, era)
+                                  ghsl_files, era, sample_height)
     # One ownership point: the footprint's output cell (simplified centroid).
     # A tile outputs a footprint iff that cell lies in the tile; the tile is
     # derived from the cell key, never from the unsimplified centroid.
