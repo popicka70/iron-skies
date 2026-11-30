@@ -117,6 +117,15 @@ public sealed class StructureObstacleField : IObstacleField
         [JsonPropertyName("chimney_m")]
         public double? ChimneyMeters { get; set; }
 
+        [JsonPropertyName("width_m")]
+        public double? WidthMeters { get; set; }
+
+        [JsonPropertyName("shaft_m")]
+        public double? ShaftMeters { get; set; }
+
+        [JsonPropertyName("top")]
+        public string? Top { get; set; }
+
         [JsonPropertyName("ring")]
         public List<double[]> Ring { get; set; } = new();
 
@@ -497,6 +506,9 @@ public sealed class StructureObstacleField : IObstacleField
                 CrossingDome = entry.CrossingDome ?? false,
                 KeepMeters = entry.KeepMeters,
                 ChimneyMeters = entry.ChimneyMeters,
+                WidthMeters = entry.WidthMeters,
+                ShaftMeters = entry.ShaftMeters,
+                Top = entry.Top ?? "spire",
                 Chimneys = entry.Params?.Chimneys ?? 2,
                 UpstreamDegrees = entry.Params?.UpstreamDeg,
                 CentreEast = entry.Centre[0],

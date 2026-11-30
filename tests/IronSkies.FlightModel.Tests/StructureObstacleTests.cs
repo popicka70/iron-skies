@@ -295,6 +295,72 @@ public class StructureObstacleTests
     }
 
     [Fact]
+    public void LandmarkBelfry_SquareShaftToApexAndWidth()
+    {
+        // Arras-like 75 m belfry on an 8 m square; `shaft_m` is the eave, so the
+        // obstacle must still reach height_m at the spire.
+        var landmark = new LandmarkDefinition
+        {
+            Key = 0xF000000000000005UL,
+            Id = "test-belfry",
+            Kind = "belfry",
+            Style = "",
+            HeightMeters = 75.0,
+            WidthMeters = 8.0,
+            ShaftMeters = 61.0,
+            Top = "spire",
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = new[]
+            {
+                -4.0, -4.0,
+                4.0, -4.0,
+                4.0, 4.0,
+                -4.0, 4.0,
+            },
+        };
+
+        ObstacleBox[] boxes = LandmarkObstacles.Build(landmark, FlatGround.Instance);
+        var index = new ObstacleIndex(boxes, 32.0);
+
+        Assert.True(index.Intersects(new Vec3(0.0, 0.0, 73.0)));
+        Assert.False(index.Intersects(new Vec3(0.0, 0.0, 77.0)));
+        Assert.True(index.Intersects(new Vec3(3.9, 0.0, 40.0)));
+        Assert.False(index.Intersects(new Vec3(4.2, 0.0, 40.0)));
+    }
+
+    [Fact]
+    public void LandmarkBelfry_DefaultWidthFromObb_ClampedToSixMetres()
+    {
+        // A narrow town-hall belfry footprint (4 m OBB short side) must still
+        // get the 6 m minimum shaft the kit builds.
+        var landmark = new LandmarkDefinition
+        {
+            Key = 0xF000000000000006UL,
+            Id = "test-slim-belfry",
+            Kind = "belfry",
+            Style = "",
+            HeightMeters = 47.0,
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = new[]
+            {
+                -20.0, -2.0,
+                20.0, -2.0,
+                20.0, 2.0,
+                -20.0, 2.0,
+            },
+        };
+
+        ObstacleBox[] boxes = LandmarkObstacles.Build(landmark, FlatGround.Instance);
+        var index = new ObstacleIndex(boxes, 32.0);
+
+        Assert.True(index.Intersects(new Vec3(0.0, 2.9, 45.0)));
+        Assert.False(index.Intersects(new Vec3(0.0, 3.2, 45.0)));
+        Assert.False(index.Intersects(new Vec3(0.0, 0.0, 49.0)));
+    }
+
+    [Fact]
     public void SameInputs_ProduceIdenticalObstacleBits()
     {
         var record = new StructureCell.Record

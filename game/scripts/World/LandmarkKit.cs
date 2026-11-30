@@ -89,6 +89,24 @@ public static class LandmarkKit
         public float? ChimneyMeters { get; init; }
 
         /// <summary>
+        /// Belfry shaft width in metres (spec 0010 R05 follow-up); null takes
+        /// the footprint's OBB short side, clamped 6–20 m.
+        /// </summary>
+        public float? WidthMeters { get; init; }
+
+        /// <summary>
+        /// Belfry top-of-masonry (eave) above the footprint's highest ground;
+        /// null is 0.7 × height (spec 0010 R05 follow-up).
+        /// </summary>
+        public float? ShaftMeters { get; init; }
+
+        /// <summary>
+        /// Belfry crowning shape: "spire" (default), "pyramid", "flat" or
+        /// "lantern" (spec 0010 R05 follow-up).
+        /// </summary>
+        public string Top { get; init; } = "spire";
+
+        /// <summary>
         /// West-façade tower apex above the footprint's highest ground, or null
         /// to derive it from the nave ridge; 0 skips the towers (spec 0009 13e).
         /// </summary>
@@ -166,6 +184,8 @@ public static class LandmarkKit
             "dam" => Dam(ring, height, style, parameters, palette, coarse, ground,
                 parts),
             "tower" => Tower(ring, height, style, parameters, palette, coarse,
+                ground, parts),
+            "belfry" => Belfry(ring, height, style, parameters, palette, coarse,
                 ground, parts),
             _ => new NetMesh(),
         };
@@ -886,6 +906,144 @@ public static class LandmarkKit
             galleryY + 0.2f, lanternY, dark);
         b.ConeRoof(centre, topRadius * 0.68f, lanternY,
             Math.Max(apexY - lanternY, 0.8f), sides, palette);
+        return b.Mesh;
+    }
+
+    // ------------------------------------------------------------------ belfry
+
+    /// <summary>
+    /// Free-standing civic belfry (spec 0010 R05 follow-up): a square masonry
+    /// shaft whose eave is <c>shaft_m</c> (default 0.7 × height), a slightly set
+    /// back belfry stage with a dark opening band at the top of the shaft, and a
+    /// spire (default), pyramid, flat parapet or baroque lantern to
+    /// <c>height_m</c>. <c>width_m</c> sets the shaft side (6–20 m; the default
+    /// is the footprint's shorter OBB side). It is deliberately small: a few
+    /// dozen near triangles, fewer at the far LOD.
+    /// </summary>
+    public static NetMesh Belfry(IReadOnlyList<Vector2> ring, float height,
+        string style, in Params parameters, Color palette, bool coarse,
+        GroundHeight ground, Dictionary<string, int> parts)
+    {
+        var b = new Builder(1024, parts);
+        Obb obb = FitObb(ring);
+        Vector2 centre = PolygonCentroid(ring);
+        (float groundMin, float groundMax) = FootprintGround(ring, ground);
+        float baseY = groundMin - ElementFooting;
+
+        float width = parameters.WidthMeters is float given
+            ? given
+            : Math.Min(obb.Length, obb.Width);
+        width = Math.Clamp(width, 6.0f, 20.0f);
+        float half = width * 0.5f;
+        float total = Math.Max(height, 8.0f);
+        float apex = groundMax + total;
+        float eave = groundMax + Math.Clamp(
+            parameters.ShaftMeters ?? total * 0.7f, 2.0f, total - 1.0f);
+        string top = parameters.Top;
+
+        // A flat top has no roof volume: the masonry rises to just below the
+        // parapet so `height_m` is the top of the parapet, not a 30 % blank.
+        float masonryTop = eave;
+        if (top == "flat")
+        {
+            masonryTop = Math.Max(masonryTop, apex - 1.2f);
+        }
+
+        float stageHeight = Math.Clamp((masonryTop - groundMax) * 0.18f, 3.0f, 12.0f);
+        float stageBase = Math.Max(masonryTop - stageHeight, baseY + 1.0f);
+
+        // Shaft. A shallow plinth at the foot reads as the civic base without a
+        // separate plinth part; the far LOD skips it.
+        b.Begin("shaft");
+        Vector2[] shaft = BoxRing(centre, obb.U, obb.V, half, half);
+        b.Body(shaft, baseY, stageBase, stageBase + 0.5f, palette, cap: false);
+        if (!coarse)
+        {
+            float plinthTop = Math.Min(baseY + 2.4f, stageBase);
+            Vector2[] plinth = BoxRing(centre, obb.U, obb.V, half + 0.35f,
+                half + 0.35f);
+            b.Body(plinth, baseY, plinthTop, plinthTop + 0.5f, palette, cap: false);
+            b.Cap(plinth, plinthTop, plinthTop + 0.5f, palette);
+        }
+
+        // Projecting string course under the belfry stage; the stage itself is
+        // slightly set back and dark, so the openings read from the air.
+        b.Begin("belfry");
+        if (!coarse)
+        {
+            Vector2[] cornice = BoxRing(centre, obb.U, obb.V, half + 0.3f,
+                half + 0.3f);
+            b.Body(cornice, stageBase - 0.7f, stageBase, stageBase + 0.5f, palette,
+                cap: true);
+        }
+
+        Color opening = new(10f / 15f, palette.G, 0.0f, palette.A);
+        Vector2[] stage = BoxRing(centre, obb.U, obb.V, half * 0.90f,
+            half * 0.90f);
+        b.Body(stage, stageBase, masonryTop, masonryTop + 0.5f, opening,
+            cap: false);
+        b.Cap(stage, masonryTop, masonryTop + 0.5f, palette);
+
+        // Crown.
+        b.Begin("top");
+        float rise = Math.Max(apex - masonryTop, 0.8f);
+        switch (top)
+        {
+            case "pyramid":
+                b.PyramidRoof(centre, obb.U, obb.V, half * 0.90f, half * 0.90f,
+                    masonryTop, rise, palette);
+                break;
+            case "flat":
+            {
+                float band = half * 0.94f + 0.18f;
+                Vector2[] parapet = BoxRing(centre, obb.U, obb.V, band, band);
+                b.Body(parapet, masonryTop - 0.8f, apex, apex + 0.5f, palette,
+                    cap: true);
+                break;
+            }
+            case "lantern":
+            {
+                // A baroque Flemish crown: a short open drum, a bulbous dome
+                // and a small finial. Rises are fractions of the crown's rise,
+                // so a 58 m Saint-Éloi and a 104 m Lille belfry share a shape.
+                int sides = coarse ? 8 : 12;
+                float drumTop = masonryTop + rise * 0.40f;
+                float drumRadius = Math.Max(width * 0.24f, 1.6f);
+                b.Frustum(centre, drumRadius, drumRadius * 0.92f, sides,
+                    masonryTop, drumTop, palette);
+                Vector2[] r0 = Circle(centre, drumRadius * 0.92f, sides);
+                Vector2[] r1 = Circle(centre, drumRadius * 1.06f, sides);
+                Vector2[] r2 = Circle(centre, drumRadius * 0.62f, sides);
+                Vector2[] r3 = Circle(centre, drumRadius * 0.20f, sides);
+                float y1 = drumTop + rise * 0.16f;
+                float y2 = drumTop + rise * 0.42f;
+                float y3 = apex - Math.Max(rise * 0.12f, 0.8f);
+                if (coarse)
+                {
+                    // Two rings, eight sides: the whole far crown stays under
+                    // 80 triangles including the shaft and stage.
+                    b.Loft(r0, drumTop, r1, y2, drumTop, palette);
+                    b.Loft(r1, y2, r3, y3, drumTop, palette);
+                }
+                else
+                {
+                    b.Loft(r0, drumTop, r1, y1, drumTop, palette);
+                    b.Loft(r1, y1, r2, y2, drumTop, palette);
+                    b.Loft(r2, y2, r3, y3, drumTop, palette);
+                }
+
+                b.ConeRoof(centre, drumRadius * 0.22f, y3, apex - y3,
+                    coarse ? 4 : 8, palette);
+                break;
+            }
+            default:
+                // Octagonal spire (the default). The broad base overlaps the
+                // square stage corners so no sky shows through at the eave.
+                b.ConeRoof(centre, half * 0.98f, masonryTop, rise,
+                    coarse ? 4 : 8, palette);
+                break;
+        }
+
         return b.Mesh;
     }
 

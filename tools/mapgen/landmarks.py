@@ -29,7 +29,12 @@ from structures_common import THEATRES, Theatre, pbf_paths  # noqa: E402
 LANDMARK_VERSION = 1
 # Assembly recipes in docs/architecture/structures.md "Landmarks".
 LANDMARK_KINDS = ("castle", "chateau", "abbey", "cathedral", "church",
-                  "lighthouse", "works", "bridge_bascule", "dam", "tower")
+                  "lighthouse", "works", "bridge_bascule", "dam", "tower",
+                  "belfry")
+# Belfry roof tops (spec 0010 R05 follow-up). A free-standing civic tower is a
+# shaft with a belfry stage; the top is a spire (default), a pyramid, a flat
+# parapet or a small baroque lantern.
+_BELFRY_TOPS = ("spire", "pyramid", "flat", "lantern")
 # Landmark keys never collide with OSM-derived ids (area id × 64 + part).
 LANDMARK_KEY_BASE = 0xF000000000000000
 
@@ -38,7 +43,7 @@ _OSM_REF = re.compile(r"(node|way|relation)/([0-9]+)\Z")
 _FIELDS = {"id", "name", "kind", "source", "osm", "lat", "lon", "heading_deg",
            "length_m", "width_m", "height_m", "west_towers_m", "crossing_m",
            "crossing_spire", "west_spire", "west_tower_side", "crossing_dome",
-           "keep_m", "chimney_m",
+           "keep_m", "chimney_m", "shaft_m", "top",
            "style", "replace_generic", "chimneys", "upstream_deg"}
 # Optional tower fields only describe the assembly recipes that have towers.
 _TOWER_KINDS = ("abbey", "cathedral", "church")
@@ -76,6 +81,8 @@ class LandmarkSpec:
     crossing_dome: bool | None = None
     keep_m: float | None = None
     chimney_m: float | None = None
+    shaft_m: float | None = None
+    top: str | None = None
 
 
 @dataclass(frozen=True)
@@ -274,6 +281,30 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
             raise SystemExit(f"{where}: 'upstream_deg' must be within 0–360, "
                              f"got {upstream!r}")
 
+    # Belfry recipe (spec 0010 R05 follow-up): `shaft_m` is the top of the
+    # masonry below the roof/spire and `top` selects the crowning shape. A
+    # belfry may also carry `width_m` on a closed footprint, which is the shaft
+    # width (clamped 6–20 m by the kit), not a linear-way buffer.
+    shaft = _number(entry, "shaft_m", where, required=False)
+    top = entry.get("top")
+    if shaft is not None:
+        if kind != "belfry":
+            raise SystemExit(f"{where}: 'shaft_m' only applies to kind 'belfry' "
+                             f"(got {kind!r})")
+        if shaft <= 0.0:
+            raise SystemExit(f"{where}: 'shaft_m' must be > 0, got {shaft!r}")
+        if shaft >= height:
+            raise SystemExit(f"{where}: 'shaft_m' {shaft:g} must be below "
+                             f"'height_m' {height:g}")
+    if top is not None:
+        if kind != "belfry":
+            raise SystemExit(f"{where}: 'top' only applies to kind 'belfry' "
+                             f"(got {kind!r})")
+        if not isinstance(top, str) or top not in _BELFRY_TOPS:
+            raise SystemExit(f"{where}: 'top' must be one of "
+                             f"{', '.join(repr(value) for value in _BELFRY_TOPS)}, "
+                             f"got {top!r}")
+
     osm = None
     lat = lon = heading = length = width = None
     if source == "osm":
@@ -321,7 +352,8 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
         chimneys=chimneys, upstream_deg=upstream, west_towers_m=west_towers,
         crossing_m=crossing, crossing_spire=crossing_spire,
         west_spire=west_spire, west_tower_side=west_tower_side,
-        crossing_dome=crossing_dome, keep_m=keep, chimney_m=chimney)
+        crossing_dome=crossing_dome, keep_m=keep, chimney_m=chimney,
+        shaft_m=shaft, top=top)
 
 
 def load_landmarks(path: Path) -> list[LandmarkSpec]:
@@ -521,8 +553,11 @@ def shape_ring(theatre: Theatre, spec: LandmarkSpec, points, *, closed: bool
     from shapely.geometry.polygon import orient
 
     if closed:
+        # A belfry's width_m is a recipe parameter (shaft width), not a linear
+        # buffer; every other closed-way use rejects the linear-way fields.
+        allowed = {"width_m"} if spec.kind == "belfry" else set()
         unused = [key for key in ("width_m", "heading_deg", "length_m")
-                  if getattr(spec, key) is not None]
+                  if key not in allowed and getattr(spec, key) is not None]
         if unused:
             raise SystemExit(
                 f"landmark {spec.id!r}: {spec.osm} is a closed way; "
@@ -669,6 +704,14 @@ def landmark_entry(region_id: str, landmark: Landmark, cell: tuple[int, int]) ->
         entry["keep_m"] = round(spec.keep_m, 3)
     if spec.chimney_m is not None:
         entry["chimney_m"] = round(spec.chimney_m, 3)
+    # Belfry recipe parameters (spec 0010 R05 follow-up). `width_m` is emitted
+    # only for a belfry so every other kind keeps its old bytes.
+    if spec.kind == "belfry" and spec.width_m is not None:
+        entry["width_m"] = round(spec.width_m, 3)
+    if spec.shaft_m is not None:
+        entry["shaft_m"] = round(spec.shaft_m, 3)
+    if spec.top is not None:
+        entry["top"] = spec.top
     params = {}
     if spec.chimneys is not None:
         params["chimneys"] = spec.chimneys

@@ -177,6 +177,15 @@ public sealed partial class StructureStreamer : Node3D
         [JsonPropertyName("chimney_m")]
         public float? ChimneyMeters { get; set; }
 
+        [JsonPropertyName("width_m")]
+        public float? WidthMeters { get; set; }
+
+        [JsonPropertyName("shaft_m")]
+        public float? ShaftMeters { get; set; }
+
+        [JsonPropertyName("top")]
+        public string? Top { get; set; }
+
         [JsonPropertyName("ring")]
         public float[][] Ring { get; set; } = Array.Empty<float[]>();
 
@@ -213,6 +222,9 @@ public sealed partial class StructureStreamer : Node3D
         public bool CrossingDome { get; init; }
         public float? KeepMeters { get; init; }
         public float? ChimneyMeters { get; init; }
+        public float? WidthMeters { get; init; }
+        public float? ShaftMeters { get; init; }
+        public string Top { get; init; } = "spire";
         public float? UpstreamDegrees { get; init; }
         public Vector2 Centre { get; init; }
         public Vector2[] Ring { get; init; } = Array.Empty<Vector2>();   // relative
@@ -1101,6 +1113,9 @@ public sealed partial class StructureStreamer : Node3D
                 CrossingDome = entry.CrossingDome ?? false,
                 KeepMeters = entry.KeepMeters,
                 ChimneyMeters = entry.ChimneyMeters,
+                WidthMeters = entry.WidthMeters,
+                ShaftMeters = entry.ShaftMeters,
+                Top = entry.Top ?? "spire",
                 UpstreamDegrees = entry.Params?.UpstreamDeg,
                 Centre = new Vector2(entry.Centre[0], entry.Centre[1]),
                 Ring = ring,
@@ -1187,6 +1202,9 @@ public sealed partial class StructureStreamer : Node3D
             CrossingDome = landmark.CrossingDome,
             KeepMeters = landmark.KeepMeters,
             ChimneyMeters = landmark.ChimneyMeters,
+            WidthMeters = landmark.WidthMeters,
+            ShaftMeters = landmark.ShaftMeters,
+            Top = landmark.Top,
             UpstreamDegrees = landmark.UpstreamDegrees,
             Key = landmark.Key,
         };
