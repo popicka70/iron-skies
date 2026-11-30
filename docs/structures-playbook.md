@@ -368,6 +368,23 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    the whole hall suppresses it deliberately. The obstacle is one square prism to
    `height_m`. Near LOD is a few dozen triangles (the lantern ≈120), far LOD < 80.
 
+10. **Picking the recipe for a tower or church (R06 Low Countries).** The
+    `belfry` recipe is also the right silhouette for a free-standing church
+    tower (Utrecht Dom, 112 m): a square shaft and a crown, with the surviving
+    nave stump left as its own generic record. A single west tower over a nave
+    is the `church` recipe (`west_towers_m`; `west_spire = false` for the flat,
+    unfinished tops of Ghent St Bavo, Mechelen St Rumbold and Delft Nieuwe
+    Kerk); a twin front with one unfinished tower is `cathedral`/`abbey` plus
+    `west_tower_side` (Antwerp's north tower at 123 m, the south tower
+    omitted). A crossing tower is `cathedral`/`abbey` plus `crossing_m`
+    (Haarlem's 78 m vieringtoren), and `west_towers_m = 0` removes the west
+    front while keeping the crossing. Before adding an entry near a region
+    seam, check `theatres/structures-regions.toml`: `write_landmarks` skips a
+    landmark whose centre cell belongs to an earlier region (Ypres and Tournai
+    fall in R05's geometric rectangle). A steel-arch bridge (Arnhem's John
+    Frostbrug, Nijmegen's Waalbrug) has no recipe; keep the generic deck until
+    a small `bridge_arch` kind exists.
+
 ## 5. Era rules guide
 
 ### 5.1 Decision order (already implemented — only edit values)
