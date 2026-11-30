@@ -1,0 +1,127 @@
+# Named landmarks for rhine-ruhr-1944 (spec 0010 R07 column 4, spec 0009
+# step 13 schema). The game assembles each one from its kind recipe in
+# LandmarkKit.cs; the ring in structures/landmarks.json comes from the pinned
+# North Rhine-Westphalia and Hesse PBFs (ODbL 1.0) or, where the OSM footprint
+# is the whole masonry/embankment mass rather than the crest, from a manual
+# crest rectangle derived from that OSM object (stated per entry).
+#
+# Operation Chastise (16–17 May 1943) breached the Möhne and Eder dams; both
+# were repaired by autumn 1943 and stood intact in June 1944. The Sorpe was
+# attacked but not breached. All five entries are the repaired 1944 structures.
+# Heights are metres above the valley floor, crest lengths metres.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned 2026-11-29 extracts, not on the website.
+
+[[landmark]]
+id = "mohne-dam"
+name = "Möhnetalsperre"
+kind = "dam"
+source = "manual"
+# `way/74064139` (waterway=dam, area=yes, name "Staumauer Möhnetalsperre",
+# OSM height=40.3, length=540, width=34.2, wikidata Q677151) is the whole
+# masonry mass, 555 × 80 m OBB, not the crest. The manual crest follows its
+# OBB long axis (heading 45.0°) through the OBB centre 51.489885 N, 8.058829 E.
+# Wikipedia de:Möhnetalsperre: 40.3 m high, 650 m long crest (the 1944 road
+# crest), so length_m 650 and a reasoned 8 m crest width.
+lat = 51.489885
+lon = 8.058829
+heading_deg = 45.0
+length_m = 650.0
+width_m = 8.0
+height_m = 40.0
+style = "gravity"
+# Möhnesee centroid (OSM water area/4838261) lies east of the dam; the
+# upstream face is the east side (bearing 92.8).
+upstream_deg = 92.8
+# The two masonry towers on the crest are not part of the dam recipe; the kit
+# draws the crest road, parapets, spillway notch/chute and valve house only.
+# A tower pair is a follow-up (spec 0010 R07).
+replace_generic = false
+
+[[landmark]]
+id = "eder-dam"
+name = "Edertalsperre"
+kind = "dam"
+source = "manual"
+# `relation/5270963` (type=multipolygon, waterway=dam, name "Sperrmauer
+# Edertalsperre", wikidata Q3239281) is the curved masonry wall as 42 outer
+# segments, 373 × 86 m OBB. A manual crest rectangle on its chord (heading
+# 21.7°) keeps the recipe's 8 m crest instead of the 86 m wall thickness;
+# `style = "arch"` bows the wall upstream on the real curved plan.
+lat = 51.183363
+lon = 9.058746
+heading_deg = 21.7
+length_m = 400.0
+width_m = 8.0
+height_m = 48.0
+style = "arch"
+# Edersee centroid (OSM water area/3582771) lies west of the dam; upstream is
+# west (bearing 264.2), not the downstream Affolderner See.
+upstream_deg = 264.2
+replace_generic = false
+
+[[landmark]]
+id = "sorpe-dam"
+name = "Sorpetalsperre"
+kind = "dam"
+source = "manual"
+# `way/25819413` (waterway=dam, area=yes, description "Damm der
+# Sorpetalsperre", operator Ruhrverband, wikidata Q32744446) is the whole earth
+# embankment, 657 × 186 m OBB. The dam recipe has no earth-embankment section
+# (1:2 slopes, grassed face); the closest is the gravity trapezoid on a manual
+# crest rectangle along the OBB axis (heading 122.5°) at 51.351613 N,
+# 7.969196 E. Wikipedia de:Sorpetalsperre: 69 m high, 700 m long crest; the
+# reasoned crest width is 10 m (earth dams carry a wider service road).
+lat = 51.351613
+lon = 7.969196
+heading_deg = 122.5
+length_m = 700.0
+width_m = 10.0
+height_m = 69.0
+style = "gravity"
+# Sorpestalsperre centroid (OSM water area/23626968) lies SSW of the dam;
+# upstream is 207.4.
+upstream_deg = 207.4
+replace_generic = false
+
+[[landmark]]
+id = "ennepe-dam"
+name = "Ennepetalsperre"
+kind = "dam"
+source = "osm"
+# `way/24943873` (waterway=dam, highway=footway) is the 148 m crest path.
+# Wikipedia de:Ennepetalsperre: 41 m high, 320 m long crest; the OSM way is the
+# mapped section. `width_m = 6` is the crest road width (linear way buffered).
+osm = "way/24943873"
+width_m = 6.0
+height_m = 41.0
+style = "gravity"
+# The Ennepetalsperre Vorstaubecken (forebay, upstream of the main dam) lies
+# SW of the dam; the reserved bearing is 232.7 (the main lake is beyond it).
+upstream_deg = 232.7
+replace_generic = false
+
+[[landmark]]
+id = "lister-dam"
+name = "Listertalsperre"
+kind = "dam"
+source = "manual"
+# `way/24662539` (waterway=dam, name "Staumauer Listertalsperre", height=42,
+# material=stone, operator Ruhrverband) is a closed 34-node ring around the
+# 235 × 35 m curved crest, so a linear buffer is not available; the manual
+# crest follows its OBB long axis (heading 171.9) through 51.094196 N,
+# 7.837710 E with a reasoned 6 m crest width.
+lat = 51.094196
+lon = 7.837710
+heading_deg = 171.9
+length_m = 235.0
+width_m = 6.0
+# OSM height=42 and Wikipedia de:Listertalsperre agree; the 1944 stone gravity
+# dam stood intact (the Lister was not attacked in 1943).
+height_m = 42.0
+style = "gravity"
+# The Listertalsperre centroid (OSM water area/57312602) lies SW of the dam;
+# upstream is 216.8 (Biggesee is downstream, north-east).
+upstream_deg = 216.8
+replace_generic = false
