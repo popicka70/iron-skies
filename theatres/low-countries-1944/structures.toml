@@ -1,0 +1,45 @@
+# World structures inputs for low-countries-1944 (spec 0010 region R06).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R06 covers Belgium and the Netherlands: the North Sea coast, the Rhine–Meuse–
+# Scheldt delta, the polders and the Dutch/German border. It sits east of
+# England and north-east of Pas-de-Calais; R05 owns the French Flanders overlap
+# in theatres/structures-regions.toml. The German border strip inside these
+# bounds (Aachen, Emmerich, Kleve) has no objects in either extract: it is left
+# for R07 rhine-ruhr-1944, which will own any cell whose south-west corner its
+# own bounds contain.
+#
+# The polder/water correction mask game/assets/water/polder-mask.json covers the
+# whole region. Flevoland and the Markerwaard are June 1944 water through its
+# two era overrides; the modern WBM marks the rest of the sea and lakes.
+
+era = "lowcountries"                 # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Covers lat 50.6–53.5, lon 2.5–7.2 E: the projected extent before
+# snapping is east 173,158…529,604 m, north 164,555…521,208 m. structures.toml
+# is the only authority for a region's bounds (spec 0010 P2).
+bounds_m = [168000, 160000, 536000, 528000]   # west, south, east, north
+tier = "A"
+palette = "lowcountries"             # game/assets/structures/palettes/lowcountries.json
+
+[osm]
+provider = "geofabrik"
+# Two extracts in priority order (spec 0010 P3). Belgium first, then the
+# Netherlands, as in the spec 0010 region table. The border between them is
+# mapped in both extracts; the builder keeps the first occurrence of every
+# object (footprint/area/node/way id), so ownership at the seam is stable.
+extracts = ["europe/belgium", "europe/netherlands"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
