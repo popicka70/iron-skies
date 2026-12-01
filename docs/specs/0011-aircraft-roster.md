@@ -61,7 +61,7 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
 
 | # | Id | Aircraft | Side | Role | Tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| W1-01 | `fw190-a8` | Focke-Wulf Fw 190 A-8 | Axis | fighter | A | | | | | | | | | SPEC.md open question; main Luftwaffe fighter over Normandy |
+| W1-01 | `fw190-a8` | Focke-Wulf Fw 190 A-8 | Axis | fighter | A | | | | | | | | | SPEC.md open question; main Luftwaffe fighter over Normandy. Built end-to-end on `feature/0011-fw190-a8`: public-domain FM 30-30 A-3 card stretched +0.15 m to the A-8 9.00 m, side/top IoU 0.934/0.950, LOD0 18,418 tris, RLM 74/75/76 III./JG 2 scheme as data, FDM + `validation.md` (641 km/h at 5,950 m, 15.99/12.35/10.29 m/s climb, 184.9 km/h stall, 24.1 s turn), six guns, Revi 16 B cockpit, gallery/integration/snapshots. Orchestrator ticks columns; recipe in `docs/aircraft-playbook.md`. |
 | W1-02 | `p47d-25` | Republic P-47D-25 Thunderbolt | Allied | fighter-bomber | A | | | | | | | | | bubble canopy; needs S5 |
 | W1-03 | `typhoon-1b` | Hawker Typhoon Mk Ib | Allied | fighter-bomber | A | | | | | | | | | RP-3 rockets (S5); Falaise |
 | W1-04 | `ju88-a4` | Junkers Ju 88 A-4 (upgrade) | Axis | bomber | B | x | x | x | x | x | | | x | needs S1 + S2 |
