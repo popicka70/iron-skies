@@ -23,6 +23,7 @@ published dimensions. They override any drawing or photo measurement.
 | Ju 88 A-4 | 20.10 m | 14.36 m | 5.07 m | 54.70 m² | twin Jumo 211J; shortened wings vs A-1 |
 | P-51D-25 Mustang | 11.28 m | 9.83 m | 4.08 m | 21.83 m² | Packard V-1650-7; laminar wing; bubble canopy |
 | Fw 190 A-8 | 10.51 m | 9.00 m | 3.95 m published; 3.05 m modelled over the wheels with the prop disc | 18.30 m² | BMW 801 D-2 radial; bubble canopy; ETC 501 rack |
+| P-47D-25-RE | 12.42 m | 11.00 m | 4.32 m published (14 ft 2 in); secondary summaries quote 4.47 m (14 ft 8 in, the P-47N figure) | 27.87 m² | R-2800-59 with turbo; Curtiss Electric 3.71 m paddle prop; bubble canopy, no dorsal fillet |
 
 Body origin is the CoG in `aircraft.json` gear geometry, not the ground. In Blender:
 nose **+Y**, up **+Z**, right **+X**, metres. Export converts to Godot **−Z forward**.
@@ -356,6 +357,42 @@ the Bf 109), the wing tips are a little more tapered than the drawing, and the
 2D HUD panel has no German-unit variant. In-flight shots:
 `docs/media/aircraft/snapshots/inflight/fw190-a8-chase.jpg` and
 `...-cockpit.jpg`.
+
+## Republic P-47D-25-RE Thunderbolt
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| USAAF, AN 01-65BC-2, *Erection and Maintenance Instructions for Army Models P-47 Series Airplanes; British Model Thunderbolt*, page 3 (revised 25 Nov 1944) — <https://commons.wikimedia.org/wiki/File:Republic_P-47_Thunderbolt_3-view_line_drawing.png> | side/top/front general arrangement traced into `profiles.json` | **Public domain** (US federal work, PD-USGov-Military) | drawing committed in `docs/art/reference/p47d-25/P47D_AN01-65BC-2_p3.png`; model CC BY 4.0 | 1724×2525 grayscale line drawing (~116 px/m on the fuselage). The sheet is the P-47B/C/D **razorback** arrangement; the D-25 delta is the bubble canopy and cut-down rear fuselage (see below). |
+| USAAF, AN 01-65BC-1A, *Pilot's Flight Operating Instructions, P-47D-25, -26, -27, -28, -30 and -35*, 25 Jan 1945 (scan at <https://everyspec.com/ARMY/ARMY-General/P-47D-25--35_AIRCRAFT_PILOTS_OPERATING_INSTRUCTIONS_1945_57084/>) | variant identification, published dimensions, powerplant description, bubble-canopy confirmation | **Public domain** (US federal work) | no | §1a: length 36 ft 1 in, height 14 ft 2 in, span 40 ft 9-5/16 in; §1b: "jettisonable, bubble-type canopy"; §3: R-2800 with geared and turbo superchargers, water injection for War Emergency Power. |
+| Wikimedia Commons, `File:Republic P-47N Thunderbolt 3-view line drawing.png` (AN 01-65BC-2, revised 20 Mar 1945) — <https://commons.wikimedia.org/wiki/File:Republic_P-47N_Thunderbolt_3-view_line_drawing.png> | visual cross-check of the production bubble canopy and cut-down spine, not traced | Public domain (US federal work) | no | The N's canopy is the same bubble type as the D-25/30; its wing (square tips, greater span) and taller fin are not used. |
+| `wwiiaircraftperformance.org` P-47 pages; Republic/AAF performance summaries as quoted by Baugher, National Museum of the USAF and Skytamer | performance anchors (not shape) | public data | no | 429 mph at 30,000 ft (D-25), 2,000 hp take-off / 2,300 hp WEP, 3,200 ft/min initial climb, 42,000 ft service ceiling; secondary sources quote 2,430–2,535 hp WEP (see `validation.md`). |
+
+Shape notes:
+
+- Huge oval R-2800 cowling with the oil-cooler/intercooler intakes under the
+  chin; the turbo-supercharger ducting runs under the belly to the waste gate
+  and exhaust at the tail; four-blade Curtiss Electric paddle propeller,
+  3.71 m diameter, with a long pointed spinner.
+- Elliptical wing, 6° dihedral (the front view of the drawing carries the 6°
+  callout), root chord ~2.79 m, blunt rounded tips; eight .50 cal guns in the
+  wings (four per side) with the muzzles in the leading edge.
+- Bubble canopy from the D-25 block with the cut-down rear fuselage. The D-25
+  has **no dorsal fin fillet**; the fillet was introduced on the D-30 and
+  retrofitted to many D-25s in service. The fin and rudder are otherwise the
+  razorback shape.
+- Wide-track main gear retracting inward into the wing, long tailwheel leg;
+  the tail-down stance is ~12° (the drawing's "12°" datum).
+- Paint: 9th Air Force fighter-bomber group in Normandy, June 1944 — olive drab
+  41 over neutral grey 43, full-wrap invasion stripes (five black/white bands,
+  wings and fuselage) ordered 4 June 1944, star-and-bar national insignia,
+  squadron code ahead of the star and individual letter behind, serial on the
+  fin. Representative serial from the P-47D-25-RE block.
+
+Measured with `tools/blender/validate_aircraft.py` (gear down, prop disc):
+span **12.42 m**, length **11.00 m**, height **4.32 m** over the wheels with
+the propeller vertical (the published 14 ft 2 in). Side/top IoU and the
+razorback-to-bubble exclusion are recorded in
+`game/assets/aircraft/p47d-25/validation.md`.
 
 ## In-engine snapshot review (2026-11-28)
 

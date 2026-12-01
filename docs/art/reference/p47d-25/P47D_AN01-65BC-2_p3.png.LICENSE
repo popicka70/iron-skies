@@ -1,0 +1,34 @@
+Republic P-47 Thunderbolt general-arrangement 3-view.
+
+Source: AN 01-65BC-2, *Erection and Maintenance Instructions for Army Models
+P-47 Series Airplanes; British Model Thunderbolt*, page 3, drawing revised
+25 November 1944. The page carries the note "ON P-47C-1 AND LATER MODELS THIS
+DIMENSION IS 36' X 1-3/16"" and "DIPOLES ARE NOT USED ON RP-47B", i.e. it is
+the P-47B/C/D (razorback) general arrangement, not the bubble-canopy D-25.
+
+File page:
+https://commons.wikimedia.org/wiki/File:Republic_P-47_Thunderbolt_3-view_line_drawing.png
+
+Commons metadata: author "U.S. Military", source "AN 01-65BC-2, page 3",
+date 1944-11-25, licence template {{PD-USGov-Military}}, usage terms
+"Public domain", attribution not required.
+
+Downloaded from:
+https://upload.wikimedia.org/wikipedia/commons/0/0a/Republic_P-47_Thunderbolt_3-view_line_drawing.png
+
+Retrieved 2026-12-01. SHA-256 of this file:
+221bfb11e9e1f2d2ff1960a3eb99abbd727bcc32961cb78a8e997807001e09ab
+
+Licence: Public domain. The drawing is a work of the United States federal
+government (USAAF technical order); under 17 U.S.C. § 105 such works are not
+subject to copyright in the United States. The drawing is kept here as the
+traced source for the P-47D-25 profiles
+(`art/aircraft/p47d-25/blueprint.json`); it is not shipped with the game.
+
+Variant delta to the modelled P-47D-25-RE: the D-25 block replaced the
+razorback canopy and high aft fuselage with the bubble canopy and cut-down
+spine. The wing, tailplane, fin (no dorsal fillet on the D-25), cowl, gear
+and dimensions are unchanged; the model's canopy/spine is therefore built
+from the published D-25 arrangement instead of this drawing. See
+`docs/art/aircraft-references.md` and
+`game/assets/aircraft/p47d-25/validation.md`.
