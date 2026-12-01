@@ -10,16 +10,18 @@ pre-triangulated extrusion for poor fits, and writes:
 
 Usage:
     python3 tools/mapgen/build_structures.py --theatre normandy-1944
-    python3 tools/mapgen/build_structures.py --theatre normandy-1944 --tiled
-    python3 tools/mapgen/build_structures.py --theatre normandy-1944 --tiled --workers 4
+    python3 tools/mapgen/build_structures.py --theatre normandy-1944 --workers 4
+    python3 tools/mapgen/build_structures.py --theatre normandy-1944 --single-pass
 
-``--tiled`` is the same build split into 64 km tiles (spec 0010 P4a): one
-bucketing pass, one build per tile, then a merge that must produce the
-single-pass bundle byte for byte. ``--workers N`` builds tiles in parallel
-(spec 0010 P4b); ``buckets.done`` and per-tile ``<x>_<y>.done`` markers in
-``~/.cache/iron-skies/tiles/<id>/`` keyed by the input, config and code hashes
-make a rerun skip finished tiles, and ``--force`` ignores every marker. Each
-run appends one JSON line per step to ``build-log.jsonl`` in the same cache.
+The build is tiled by default: one bucketing pass, one build per 64 km tile,
+then a merge that must produce the single-pass bundle byte for byte
+(spec 0010 P4a). ``--workers N`` builds tiles in parallel (spec 0010 P4b);
+``buckets.done`` and per-tile ``<x>_<y>.done`` markers in
+``~/.cache/iron-skies/tiles/<id>/`` keyed by the input, config and semantic
+code hashes make a rerun skip finished tiles, and ``--force`` ignores every
+marker. ``--single-pass`` is the un-tiled reference path, kept for fixtures and
+tests. Each run appends one JSON line per step to ``build-log.jsonl`` in the
+same cache.
 
 Data: © OpenStreetMap contributors (ODbL 1.0); GHSL © European Union, CC BY 4.0.
 The output is an ODbL Derivative Database: keep it local, never commit it.
@@ -28,6 +30,7 @@ The output is an ODbL Derivative Database: keep it local, never commit it.
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import io
 import json
@@ -43,7 +46,7 @@ import zipfile
 import zlib
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -179,21 +182,57 @@ def grid_tile(grid: str, x: int, y: int, theatre: Theatre) -> tuple[int, int]:
 # Resume markers and the build log (spec 0010 P4b)
 # --------------------------------------------------------------------------
 
-# Sources whose bytes can change a tile's output. The code hash invalidates
-# every marker after a generator edit; add a new module here when a tile
-# starts importing it.
+# Sources whose semantics can change a tile's output. The code hash is over the
+# Python syntax tree (comments and docstrings stripped), so a comment edit does
+# not rebuild every tile; add a module here when a tile starts importing it.
+# Keep this list complete: build_tile imports build_structures, network,
+# structures_common, landmarks, height_source (through the sampler) and
+# water_mask (directly and through height_source).
 CODE_FILES = ("build_structures.py", "network.py", "structures_common.py",
-              "landmarks.py", "height_source.py")
+              "landmarks.py", "height_source.py", "water_mask.py")
+
+# Bump for any output-format or semantic change that is not visible in the
+# CODE_FILES syntax trees (e.g. a change driven only by a data file this cache
+# does not key, or a behaviour encoded in a generated constant). Every done
+# marker then invalidates. The output format has its own FORMAT_VERSION; this
+# is the build-cache generation. History:
+#   1 — 2026-12-01: first semantic code hash (AST + this constant).
+OUTPUT_VERSION = 1
 
 
-def code_hash() -> str:
-    """SHA-256 over the generator sources, in fixed name order."""
+def _strip_docstrings(tree: ast.AST) -> ast.AST:
+    """Remove module/class/function docstrings (comments are already absent)."""
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                             ast.AsyncFunctionDef)):
+            body = getattr(node, "body", None)
+            if (body and isinstance(body[0], ast.Expr)
+                    and isinstance(body[0].value, ast.Constant)
+                    and isinstance(body[0].value.value, str)):
+                node.body = body[1:] or [ast.Pass()]
+    return tree
+
+
+def code_hash(source_dir: Path | None = None, *,
+              version: int | None = None) -> str:
+    """SHA-256 over the generators' semantics (AST) and ``OUTPUT_VERSION``.
+
+    ``source_dir``/``version`` are test hooks; production uses the directory of
+    this module and ``OUTPUT_VERSION``. A comment or docstring edit leaves the
+    AST unchanged, while a code change or a version bump changes the hash.
+    """
     digest = hashlib.sha256()
-    here = Path(__file__).resolve().parent
+    digest.update(b"OUTPUT_VERSION\0")
+    digest.update(str(OUTPUT_VERSION if version is None else version).encode("utf-8"))
+    digest.update(b"\0")
+    here = Path(__file__).resolve().parent if source_dir is None else Path(source_dir)
     for name in CODE_FILES:
+        source = (here / name).read_text(encoding="utf-8")
+        tree = _strip_docstrings(ast.parse(source, filename=name))
         digest.update(name.encode("utf-8"))
         digest.update(b"\0")
-        digest.update((here / name).read_bytes())
+        digest.update(ast.dump(tree, annotate_fields=True,
+                               include_attributes=False).encode("utf-8"))
         digest.update(b"\0")
     return digest.hexdigest()
 
@@ -2201,6 +2240,57 @@ def _landmark_rings(landmarks) -> list:
             if landmark.spec.replace_generic]
 
 
+# Landmark kinds that suppress a generic bridge deck even with
+# ``replace_generic = false``: a linear deck by way id, an area by midpoint.
+LANDMARK_BRIDGE_KINDS = ("bridge_bascule", "bridge_arch")
+
+
+def landmark_cache_payload(landmark) -> dict:
+    """Canonical landmark data a tile's cells/blocks can depend on."""
+    return {
+        "spec": asdict(landmark.spec),
+        "ring": [[round(e, 3), round(n, 3)] for e, n in landmark.ring],
+        "centre": [round(landmark.centre[0], 3), round(landmark.centre[1], 3)],
+        "linear": landmark.linear,
+        "osm_kind": landmark.osm_kind,
+        "osm_id": landmark.osm_id,
+    }
+
+
+def landmark_tile_keys(landmarks, tiles) -> dict[tuple[int, int], str]:
+    """Per-tile hash of the resolved landmarks that can change that tile.
+
+    Only landmarks that suppress generic output matter to a tile's cells and
+    blocks: a ``replace_generic`` footprint ring (footprint centroids) or a
+    ``bridge_bascule``/``bridge_arch`` ring/way (deck midpoints). A tile's key
+    includes just the landmarks whose ring intersects its decision area --
+    the tile bounds plus the same ``TILE_DECISION_MARGIN_M`` that ``build_tile``
+    applies to suppression; everything else is merge-only output. Hashing the
+    current set per tile makes a deleted or moved-away landmark change the old
+    tile's key, and a ``replace_generic = false`` non-bridge landmark appears in
+    no key at all.
+    """
+    from shapely.geometry import Polygon, box
+
+    relevant = []
+    for landmark in landmarks:
+        if not (landmark.spec.replace_generic
+                or landmark.spec.kind in LANDMARK_BRIDGE_KINDS):
+            continue
+        relevant.append((landmark, Polygon(landmark.ring)))
+    keys = {}
+    for tile in tiles:
+        w, s, e, n = tile_bounds(tile)
+        margin = TILE_DECISION_MARGIN_M
+        area = box(w - margin, s - margin, e + margin, n + margin)
+        payload = sorted(
+            (landmark_cache_payload(landmark) for landmark, polygon in relevant
+             if polygon.intersects(area)),
+            key=lambda item: item["spec"]["id"])
+        keys[tile] = value_hash(payload)
+    return keys
+
+
 def _bridge_rings(landmarks) -> list:
     """Footprints of bridge landmarks whose generic deck lines are suppressed.
 
@@ -3129,11 +3219,11 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
     """Bucket once, build each 64 km tile (optionally in parallel), merge.
 
     Resume (spec 0010 P4b): ``buckets.done`` keys the bucketing pass by the
-    pinned PBF hashes, bounds, read margin, landmarks and code; a tile's
-    ``<x>_<y>.done`` keys it by the bucket hash, era/config/registry/landmarks/
-    code hashes and the hashes of every file it wrote. A valid marker is
-    skipped without reading the PBF; ``force`` ignores all markers. Only the
-    merge deletes stale bundle files.
+    pinned PBF hashes, bounds, read margin, ownership and code; a tile's
+    ``<x>_<y>.done`` keys it by the bucket hash, era/config/registry/code/GHSL/
+    height hashes, the hash of its resolved suppressing landmarks and the hashes
+    of every file it wrote. A valid marker is skipped without reading the PBF;
+    ``force`` ignores all markers. Only the merge deletes stale bundle files.
 
     Country scale (spec 0010 P4c): pass 1 streams in chunks, buckets are the
     compact per-tile zip format, the node index is disk-backed for large PBFs,
@@ -3152,7 +3242,6 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         "pbfs": [entry.get("sha256") for entry in lock.get("osm", [])],
         "bounds": list(theatre.local_bounds()),
         "readMarginM": read_margin_m,
-        "landmarks": hashes.get("landmarks"),
         "code": hashes.get("code"),
         # Ownership kind and pinned extract-outline digest: a changed .poly must
         # invalidate the bucket pass as well as every tile (spec 0010 P7 follow-up).
@@ -3209,9 +3298,16 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         "era": hashes.get("era"),
         "config": hashes.get("config"),
         "registry": hashes.get("registry"),
-        "landmarks": hashes.get("landmarks"),
         "code": hashes.get("code"),
+        # Elevations are baked into every record and GHSL decides the era mask,
+        # so both inputs invalidate tiles even though the bucket pass ignores
+        # them (spec 0010 P4 follow-up).
+        "ghsl": hashes.get("ghsl"),
+        "heights": hashes.get("heights"),
     }
+    # A landmark edit must rebuild only the tiles its suppression can reach;
+    # the merge rewrites landmarks.json for every build anyway.
+    tile_landmarks = landmark_tile_keys(landmarks, tiles)
     tile_keys = {}
     for tile in tiles:
         path = bucket_paths[tile]
@@ -3221,10 +3317,13 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         tile_keys[tile] = {
             "bucket": sha256_file(path) if path.is_file() else None,
             **tile_hashes,
+            "landmark": tile_landmarks[tile],
         }
 
     partials: dict[tuple[int, int], dict] = {}
     scheduled = []
+    rebuilt: Counter = Counter()
+    reused_tiles = 0
     tile_start = time.time()
     for tile in sorted(tiles):
         name = f"{tile[0]}_{tile[1]}"
@@ -3235,6 +3334,7 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
                 and partial_path.is_file()):
             partial = json.loads(partial_path.read_text())
             partials[tile] = partial
+            reused_tiles += 1
             append_build_log(cache, name, "skipped", 0.0, **partial_stats(partial))
             if prune_buckets:
                 # A validated tile marker means its output is complete, so a
@@ -3242,6 +3342,27 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
                 bucket_paths[tile].unlink(missing_ok=True)
         else:
             scheduled.append(tile)
+            if force:
+                rebuilt["force"] += 1
+            elif marker is None:
+                rebuilt["no done marker"] += 1
+            elif marker.get("key") != tile_keys[tile]:
+                old_key = marker.get("key") or {}
+                for part, value in tile_keys[tile].items():
+                    if old_key.get(part) != value:
+                        rebuilt[part] += 1
+            else:
+                # The key matches but an output file is gone or no longer hashes
+                # as recorded (a partial or cell/block was edited or truncated).
+                rebuilt["missing/corrupt output"] += 1
+
+    if scheduled:
+        print(f"Pass 2: {len(tiles)} tile(s): {reused_tiles} reused, "
+              f"{len(scheduled)} rebuilt")
+        for reason, count in sorted(rebuilt.items()):
+            print(f"  rebuilt ({reason}): {count} tile(s)")
+    else:
+        print(f"Pass 2: {len(tiles)} tile(s): all {reused_tiles} reused")
 
     context = {
         "theatre": theatre,
@@ -3409,7 +3530,7 @@ def landmarks_only(theatre: Theatre, *, out_dir: Path | None = None,
 def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
           ghsl_files: list[Path] | None = None, sample_height=None,
           out_dir: Path | None = None, registry: list[str] | None = None,
-          landmarks_file: Path | None = None, tiled: bool = False,
+          landmarks_file: Path | None = None, tiled: bool = True,
           tile_cache_dir: Path | None = None, workers: int = 1,
           force: bool = False, era_override: dict | None = None,
           max_rss_gib: float = DEFAULT_MAX_RSS_GIB,
@@ -3427,9 +3548,11 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
     ``landmarks_file`` defaults to ``theatres/<id>/landmarks.toml``; a missing
     file means the region has no landmarks (spec 0009 step 13a).
 
-    ``tiled=True`` runs the 64 km build-tile path (spec 0010 P4a): one bucketing
-    pass over the inputs, then each tile builds its owned cells/blocks and a
-    JSON partial, then the partials merge into the same manifest. ``tile_cache_dir``
+    ``tiled=True`` (the default) runs the 64 km build-tile path (spec 0010 P4a):
+    one bucketing pass over the inputs, then each tile builds its owned
+    cells/blocks and a JSON partial, then the partials merge into the same
+    manifest. ``tiled=False`` is the single reference pass, kept for fixtures
+    and tests (``--single-pass`` on the command line). ``tile_cache_dir``
     overrides ``~/.cache/iron-skies/tiles/<id>`` (tests use a temporary path).
     ``workers`` builds tiles in parallel (spec 0010 P4b), ``force`` ignores the
     resume markers, and ``era_override`` replaces the loaded era rules (a test
@@ -3496,10 +3619,13 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--theatre", required=True)
-    parser.add_argument("--tiled", action="store_true",
-                        help="build 64 km tiles, then merge (spec 0010 P4a)")
+    parser.add_argument("--single-pass", action="store_true",
+                        help="build the whole region in one pass (no tile reuse; "
+                             "fixtures and tests only)")
+    parser.add_argument("--tiled", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--workers", type=int, default=1,
-                        help="per-tile builder processes with --tiled (default 1)")
+                        help="per-tile builder processes with the tiled build "
+                             "(default 1)")
     parser.add_argument("--force", action="store_true",
                         help="ignore the bucket/tile done markers and rebuild")
     parser.add_argument("--max-rss-gib", type=float, default=DEFAULT_MAX_RSS_GIB,
@@ -3516,17 +3642,21 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     if args.workers < 1:
         parser.error("--workers must be at least 1")
-    if args.workers > 1 and not args.tiled:
-        parser.error("--workers requires --tiled")
+    if args.single_pass and args.tiled:
+        parser.error("--single-pass and --tiled are mutually exclusive")
+    if args.workers > 1 and args.single_pass:
+        parser.error("--workers requires the tiled build (default)")
+    if args.prune_buckets and args.single_pass:
+        parser.error("--prune-buckets requires the tiled build (default)")
     if args.max_rss_gib <= 0:
         parser.error("--max-rss-gib must be positive")
     if args.landmarks_only:
-        if args.tiled or args.force or args.prune_buckets:
-            parser.error("--landmarks-only cannot be combined with --tiled, "
+        if args.single_pass or args.force or args.prune_buckets:
+            parser.error("--landmarks-only cannot be combined with --single-pass, "
                          "--force or --prune-buckets")
         landmarks_only(load_theatre(args.theatre))
         return 0
-    build(load_theatre(args.theatre), args, tiled=args.tiled,
+    build(load_theatre(args.theatre), args, tiled=not args.single_pass,
           workers=args.workers, force=args.force,
           max_rss_gib=args.max_rss_gib, prune_buckets=args.prune_buckets,
           tile_cache_dir=args.tile_cache)

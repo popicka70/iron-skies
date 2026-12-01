@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import json
 import math
+import shutil
 import sys
 import tempfile
 import unittest
@@ -2371,6 +2372,44 @@ class PolyFetchTests(unittest.TestCase):
         fetch.fetch_poly(theatre, lock, repin=False)
         self.assertEqual(lock, {"osm": []})
 
+
+
+class CodeHashTests(unittest.TestCase):
+    """Spec 0010 P4 follow-up: the code hash is over semantics, not bytes."""
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory(prefix="iron-skies-code-")
+        self.addCleanup(self._temp.cleanup)
+        self.dir = Path(self._temp.name)
+        source = Path(bs.__file__).resolve().parent
+        for name in bs.CODE_FILES:
+            shutil.copyfile(source / name, self.dir / name)
+
+    def test_comment_and_docstring_edits_keep_the_hash(self):
+        before = bs.code_hash(self.dir)
+        path = self.dir / "build_structures.py"
+        text = path.read_text()
+        text = text.replace('"""Build the world-structures bundle',
+                            '"""Build the world-structures bundle (reviewed)')
+        text += "\n# a comment must not invalidate every tile\n"
+        path.write_text(text)
+        self.assertEqual(bs.code_hash(self.dir), before)
+
+    def test_code_change_changes_the_hash(self):
+        before = bs.code_hash(self.dir)
+        path = self.dir / "network.py"
+        path.write_text(path.read_text() + "\n_SEMANTIC_MARKER = 1\n")
+        self.assertNotEqual(bs.code_hash(self.dir), before)
+
+    def test_output_version_is_part_of_the_hash(self):
+        before = bs.code_hash(self.dir)
+        with mock.patch.object(bs, "OUTPUT_VERSION", bs.OUTPUT_VERSION + 1):
+            self.assertNotEqual(bs.code_hash(self.dir), before)
+
+    def test_code_files_cover_every_tile_import(self):
+        for name in ("build_structures.py", "network.py", "structures_common.py",
+                     "landmarks.py", "height_source.py", "water_mask.py"):
+            self.assertIn(name, bs.CODE_FILES)
 
 
 if __name__ == "__main__":

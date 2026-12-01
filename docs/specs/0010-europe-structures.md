@@ -222,6 +222,28 @@ P4 [ ] **Tiled, resumable, parallel build** — split (2026-11-28):
      footprint whose ≤3-box fit is still longer than the checker's 400 m cap is
      split into shorter boxes or, when impossible, written as its extrusion
      (the 913 m Maintenon aqueduct).
+    - **Notes 2026-12-01 (cache keys).** Correctness and reuse fixes after P4.
+      `bucket_key` no longer includes `landmarks.toml` (a landmark edit re-read the whole
+      PBF, France ~55 min). Each tile key now includes `ghsl` and `heights`; both were
+      computed by `build()` but ignored, so a changed height source or GHSL silently
+      reused stale baked elevations/era masks. The code hash is over each generator's
+      AST with docstrings stripped plus an `OUTPUT_VERSION`, and `CODE_FILES` now includes
+      `water_mask.py`. A tile hashes only the resolved `replace_generic`/bridge landmarks
+      whose ring intersects its bounds + 200 m decision margin, so an add/move/delete
+      rebuilds the affected tile(s) and a `replace_generic = false` non-bridge landmark
+      rebuilds none. Tiled is the default (`--single-pass` opts out) and pass 2 prints
+      reused/rebuilt counts per reason. R01 cold **167 s** (pass 1 92 s, tiles 75 s, 4
+      workers), warm **2.1 s** all reused, comment-only `network.py` edit **2.1 s** all
+      reused, temporary landmark **39 s / 1 tile**, removal **39 s / 1 tile**. R07 cold
+      **4,825 s** (pass 1 2,021 s, tiles 2,803 s, 2 workers; bucket 1,882.7 MiB), landmark
+      edit near Cologne **730 s** (1 of 20 tiles rebuilt, tile 703 s), revert **763 s**
+      (1 tile, 737 s); final digest **e0a7ef63…** (12,965 files), not the installed
+      `0d78082e…`: the 13 differing cell/block files (plus manifest counts/bytes) are the
+      already-merged R08 `historic=bunker` → `fort` reclassification (9 footprints, 10
+      records), not this cache work. Python 288 tests, `dotnet test` 146. No output change
+      from this task: a parent-commit (`33166a3`) build of R01 is byte-identical to the
+      new code (`4b704549…`, 466 files); the installed R01 `e7c59122…` predates the same
+      R08 reclassification.
 P5 [x] **Height source for estimates.** `tools/mapgen/height_source.py` replaces the
    theatre-only sampler: `height_sampler(theatre)` returns the first installed source
    that covers the point — the region's own terrain layer (Normandy 25 m, ±20 km, the
