@@ -913,8 +913,8 @@ def build_panel_lines(exterior, mats):
               -1.50, -2.10, -2.70, -3.30, -3.90, -4.35):
         points = [fuselage_surface_point(y, 2.0 * math.pi * i / 28.0, 1.004)
                   for i in range(28)]
-        tube_from_points(f"PanelFrame{y:.1f}", points, 0.012, exterior, line, resolution=0)
-        rivet_strip(f"RivetsFrame{y:.1f}", points, exterior, line)
+        tube_from_points(f"PanelFrame{y:.1f}", points, 0.0035, exterior, line, resolution=0)
+        rivet_strip(f"RivetsFrame{y:.1f}", points, exterior, line, radius=0.005)
 
     # Fuselage longitudinal seams.
     y_values = [3.70 - 0.18 * i for i in range(47)]
@@ -923,22 +923,22 @@ def build_panel_lines(exterior, mats):
         points = [fuselage_surface_point(y, angle, 1.004)
                   for y in y_values if y <= _y(SPINNER_BACK_S) - 0.05
                   and y >= _y(FUSELAGE_END_S) + 0.15]
-        tube_from_points(f"PanelLongitude{angle:.2f}", points, 0.010, exterior, line, resolution=0)
-        rivet_strip(f"RivetsLongitude{angle:.2f}", points, exterior, line)
+        tube_from_points(f"PanelLongitude{angle:.2f}", points, 0.0030, exterior, line, resolution=0)
+        rivet_strip(f"RivetsLongitude{angle:.2f}", points, exterior, line, radius=0.005)
 
     # Wing ribs (chordwise) and spanwise joints, both surfaces.
     for t in (-0.90, -0.70, -0.50, -0.30, -0.10, 0.10, 0.30, 0.50, 0.70, 0.90):
         for upper in (True, False):
             points = [wing_point(t, c / 10.0, upper) for c in range(1, 10)]
-            tube_from_points(f"WingRib{t:+.2f}{upper}", points, 0.010, exterior, line,
+            tube_from_points(f"WingRib{t:+.2f}{upper}", points, 0.0030, exterior, line,
                              resolution=0)
-            rivet_strip(f"RivetsWingRib{t:+.2f}{upper}", points, exterior, line)
+            rivet_strip(f"RivetsWingRib{t:+.2f}{upper}", points, exterior, line, radius=0.005)
     for c in (0.20, 0.50, 0.80):
         for upper in (True, False):
             points = [wing_point(-0.96 + 1.92 * i / 14.0, c, upper) for i in range(15)]
-            tube_from_points(f"WingSpan{c:.2f}{upper}", points, 0.010, exterior, line,
+            tube_from_points(f"WingSpan{c:.2f}{upper}", points, 0.0030, exterior, line,
                              resolution=0)
-            rivet_strip(f"RivetsWingSpan{c:.2f}{upper}", points, exterior, line)
+            rivet_strip(f"RivetsWingSpan{c:.2f}{upper}", points, exterior, line, radius=0.005)
 
     # Tailplane ribs.
     for t in (-0.80, -0.40, 0.40, 0.80):
@@ -951,9 +951,9 @@ def build_panel_lines(exterior, mats):
                 c = i / 7.0
                 dz = naca_offset(0.0, 0.4, TAIL_THICKNESS, c)[1] * chord
                 points.append((x, le_y - c * chord, TAIL_Z + (dz if upper else -dz)))
-            tube_from_points(f"TailRib{t:+.2f}{upper}", points, 0.009, exterior, line,
+            tube_from_points(f"TailRib{t:+.2f}{upper}", points, 0.0030, exterior, line,
                              resolution=0)
-            rivet_strip(f"RivetsTailRib{t:+.2f}{upper}", points, exterior, line)
+            rivet_strip(f"RivetsTailRib{t:+.2f}{upper}", points, exterior, line, radius=0.005)
 
     # US star-and-bar markings: fuselage sides, upper and lower wings.
     # USAAF practice 1943-45: both fuselage sides behind the scoop exit, upper
@@ -1135,11 +1135,13 @@ albedo = np.asarray(Image.open(sys.argv[1]).convert("RGB"), np.float32)
 lum = albedo.mean(axis=2)
 sat = albedo.max(axis=2) - albedo.min(axis=2)
 # Bare aluminium: bright and unsaturated. Paint (olive-drab anti-glare panel):
-# dielectric and rougher. Empty atlas texels stay paint.
+# dielectric and rougher. Wartime natural metal is dull, not a mirror: keep the
+# metal roughness near 0.54 so correct panel-line normals do not glare.
+# Empty atlas texels stay paint.
 metal = np.clip((lum - 110.0) / 30.0, 0.0, 1.0) * np.clip((40.0 - sat) / 20.0, 0.0, 1.0)
 orm = np.zeros(albedo.shape, np.float32)
 orm[..., 0] = 255.0
-orm[..., 1] = 255.0 * (0.62 - 0.20 * metal)
+orm[..., 1] = 255.0 * (0.70 - 0.10 * metal)
 orm[..., 2] = 255.0 * 0.80 * metal
 Image.fromarray(orm.astype(np.uint8)).save(sys.argv[2], optimize=True)
 """
@@ -1240,20 +1242,26 @@ def main():
     others = [obj for obj in collection_objects(exterior) + collection_objects(cockpit)
               if obj.type == "MESH" and obj not in painted and obj is not detail]
     uv_unwrap_all(others)
+    # The shared bake no longer exposes a ledge at the high-poly base (1 mm
+    # sink), so the control surfaces 6 mm off the wing do not bake into the
+    # wing normals and the normal map can use the same strength as the others.
     bake_atlas_normal(painted, detail,
-                      os.path.join(texture_dir, "p51d_camo_normal.png"), size=4096)
+                      os.path.join(texture_dir, "p51d_camo_normal.png"), size=4096,
+                      blur_px=0.5)
     ao_path = os.path.join(texture_dir, "p51d_camo_ao.png")
     bake_atlas_ao(painted, ao_path)
     attach_occlusion(mats["airframe"], ao_path)
     bake_paint(painted, "p51d-25", paint_path, size=4096)
     weather(paint_path)
     write_metal_orm(paint_path, orm_path)
-    # Bare metal mirrors every normal-map error (the shared bake picks up
-    # control surfaces and fairings that sit within its 8 cm cage); keep the
-    # panel lines readable but subdued.
+    # Bare metal mirrors every panel line. The bake is clean (1 mm sink, 4 px
+    # margin), but at full strength the correct relief still reads as scratched
+    # foil; 0.6 is the maximum that keeps the lines readable on 1944 natural
+    # metal without the mirror effect. (The old 0.45 was compensating for the
+    # 16 px bake margin bleeding between atlas islands.)
     for node in mats["airframe"].node_tree.nodes:
         if node.type == "NORMAL_MAP":
-            node.inputs["Strength"].default_value = 0.45
+            node.inputs["Strength"].default_value = 0.6
     for path in (paint_path, orm_path):
         image = bpy.data.images.get(os.path.basename(path))
         if image is not None:
