@@ -115,35 +115,60 @@ the same change, with the reason.
 
 ```bash
 python3 tools/mapgen/fetch_structure_sources.py --theatre normandy-1944   # verifies pins
-python3 tools/mapgen/build_structures.py --theatre normandy-1944          # ≈3 min
+python3 tools/mapgen/build_structures.py --theatre normandy-1944          # tiled, ≈3 min
 python3 tools/check_structures.py game/assets/terrain/normandy-1944/structures/manifest.json
 python3 -m unittest discover -s tests/python
 ```
 
-For a large region build the 64 km tiles in parallel. The bundle is
-byte-identical to the single pass, so the digest gate is unchanged:
+The build is **tiled by default**: one bucketing pass, one build per 64 km tile, then
+a merge. For a large region build the tiles in parallel (2–4 workers; the builder
+lowers the count to fit `--max-rss-gib` from the measured per-tile peak):
 
 ```bash
-python3 tools/mapgen/build_structures.py --theatre <id> --tiled --workers 4
+python3 tools/mapgen/build_structures.py --theatre <id> --workers 4
 python3 tools/check_structures.py game/assets/terrain/<id>/structures/manifest.json --digest
 ```
 
-Resume lives in `~/.cache/iron-skies/tiles/<id>/`. The bucketing pass keys
-`buckets.done` by the pinned PBF hashes, region bounds, read margin,
-`landmarks.toml` and a hash of `build_structures.py`, `network.py`,
-`structures_common.py`, `landmarks.py` and `height_source.py`. Each tile keys
-`<x>_<y>.done` by its bucket file hash, that code hash, and the era file,
-`structures.toml`, registry and `landmarks.toml` hashes; the marker also lists
-every cell/block/partial the tile wrote with its SHA-256. A rerun skips a tile
-only while that key matches **and** every listed file still hashes as recorded;
-otherwise only that tile rebuilds. `--force` ignores all markers and rebuilds
-bucket and tiles. `--workers` is only valid with `--tiled`. Every bucket pass,
-tile and merge appends one JSON line to `build-log.jsonl` there (`status`
-`built`/`skipped`/`failed`, seconds, footprints, records, lines, bytes, peak
-RSS), so `tail` shows what a rerun did. Never delete bundle files per tile — the
-merge removes cell/block files that no current partial lists, which is what
-cleans up a shrunken region. Delete the cache directory to start completely
-from scratch.
+`--single-pass` runs the old whole-region pass with no reuse. It exists for the
+offline fixtures and for isolated debugging only; the bundle must be byte-identical to
+the tiled product (the golden fixture test enforces it). Resume lives in
+`~/.cache/iron-skies/tiles/<id>/`, one cache per region; use `--tile-cache` only to run
+a second worktree against a separate copy. Never point two builds at one cache.
+
+**What invalidates what** (spec 0010 P4 follow-up):
+
+| Input change | Bucket pass | Tiles rebuilt |
+| --- | --- | --- |
+| PBF pin / `structures.lock.json` osm sha256 | re-bucket | all |
+| `[region] bounds_m` or the read margin | re-bucket | all |
+| `ownership` kind or a pinned `.poly` digest | re-bucket | all |
+| `BUCKET_FORMAT_VERSION` | re-bucket | all |
+| `landmarks.toml` | **reused** | only tiles whose 64 km bounds + 200 m decision margin intersect a suppressing landmark ring (`replace_generic`, `bridge_bascule`, `bridge_arch`); a `replace_generic = false` landmark of another kind rebuilds none |
+| `era/<region>.toml` | reused | all (`era` key) |
+| `structures.toml` outside bounds/ownership (e.g. sizes) | reused | all (`config` key) |
+| generator code | re-bucket | all (`code` key) |
+| `OUTPUT_VERSION` in `build_structures.py` | re-bucket | all |
+| GHSL tiles | reused | all (`ghsl` key: the era mask is baked into the output) |
+| installed height source / sampler | reused | all (`heights` key: elevations and bridge types are baked in) |
+| a cell/block/partial deleted or edited | reused | that tile (its marker lists every output hash) |
+| nothing | reused | none |
+
+The code key is over each generator module's Python syntax tree with docstrings
+stripped, so comments and docstrings do not rebuild; any code change does. Bump
+`OUTPUT_VERSION` for a semantic change that is not visible in those files (a cache-key
+rule, a data-driven constant, anything outside `CODE_FILES`). `--force` ignores every
+marker; **do not use it for a normal edit** — the keys already rebuild exactly what
+changed. It is only for a new PBF pin or an `OUTPUT_VERSION` bump when you deliberately
+want every marker rewritten (and to prove a cache bug). Delete the cache directory to
+start completely from scratch.
+
+The builder prints `Pass 2: N tile(s): R reused, B rebuilt` and one line per reason
+(`bucket`, `code`, `landmark`, `ghsl`, `heights`, …) before it starts the tile phase.
+Every bucket pass, tile and merge appends one JSON line to `build-log.jsonl` there
+(`status` `built`/`skipped`/`failed`, seconds, footprints, records, lines, bytes, peak
+RSS), so `tail` shows what a rerun did. Never delete bundle files per tile — the merge
+removes cell/block files that no current partial lists, which is what cleans up a
+shrunken region.
 
 Expected: checker `0 issue(s)`; the builder prints kept/dropped counts, archetypes,
 fits, network kinds and bridges. Copy those numbers into the region's spec row. The
@@ -188,8 +213,9 @@ state of every region; tick the boxes there.
 3. **Palette** *(same commit as 2)* — copy the closest palette JSON; pick colours from
    §6 for the architectural region. Keep 8 variants per archetype.
 4. **Fetch + pin** *(commit the lock file)* — `fetch_structure_sources.py --repin`.
-5. **Build + check** — numbers into the spec. Investigate if kept ratio is outside
-   55–85 % or if any archetype share looks wrong for the region (§5.4).
+5. **Build + check** — the default tiled build (§4.1); numbers into the spec. Investigate
+   if kept ratio is outside 55–85 % or if any archetype share looks wrong for the region
+   (§5.4).
 6. **Landmarks** *(commit)* — `landmarks.toml` entries (spec 0009 step 13 schema).
 7. **Review in game** — §4.6 standard poses; save 3–4 JPEGs to
    `docs/media/structures/<region>-*.jpg` *(commit)*.
@@ -340,11 +366,18 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    is the way buffered by `width_m / 2` with flat caps. A `bridge_bascule` on a linear
    way suppresses that way's generic bridge line; the way id appears in
    `counts.network.landmark_bridges`.
-6. Rebuild, run the checker, review at 300 m from two sides (§4.6). If only landmarks
-   changed, `--landmarks-only` rewrites `landmarks.json` and `counts.landmarks` in the
-   existing bundle and is byte-identical to a full build's landmark output. It refuses
-   when a `replace_generic` footprint is added, removed or moved (that suppression lives
-   in the cells); a new `replace_generic = false` landmark is safe.
+6. **Landmark loop:** edit `landmarks.toml` → run the normal build (no flags) → only the
+   64 km tiles whose bounds + 200 m decision margin intersect the changed landmark's
+   suppression ring rebuild; the bucket pass is reused and every other tile is skipped.
+   The `Pass 2` lines name `landmark` as the reason and the `build-log.jsonl` shows the
+   exact tile. Then run the checker and review at 300 m from two sides (§4.6). If only
+   `landmarks.json` data changed (a height, a recipe parameter, or a new
+   `replace_generic = false` landmark), `--landmarks-only` rewrites `landmarks.json` and
+   `counts.landmarks` in the existing bundle and is byte-identical to a full build's
+   landmark output; it is faster because it does not rebuild any tile. It refuses when a
+   `replace_generic` footprint or a bridge-suppressing landmark is added, removed or
+   moved (that suppression lives in the cells). Do not use `--force` here; the per-tile
+   landmark key is exactly what limits the rebuild.
 7. **A dam** uses `kind = "dam"` on the crest way (`width_m` = crest width) or a
    `man_made=dam` area; `height_m` is the crest above the valley floor. The style is
    `"gravity"` (default) or `"arch"`, and the optional `upstream_deg` (0–360, compass
@@ -794,3 +827,18 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   Twente reach past 6 E and no rectangle separates them from Germany. A cell/block
   key may then legitimately appear in several bundles, and the runtime must load
   every entry (spec 0010 P7 follow-up), not keep the first.
+- **Every baked input belongs in the tile key.** `ghsl` and `heights` were computed by
+  `build()` but omitted from the tile key, so changing the height source or GHSL silently
+  reused stale elevations and era masks. A cache is only safe when every input that reaches
+  the bytes is keyed; test each one by changing it in isolation.
+- **Hash code semantics, not source bytes.** Hashing raw bytes rebuilds a country for a
+  comment. Hash the AST with docstrings stripped and add an explicit `OUTPUT_VERSION` for
+  changes outside the hashed modules; keep `CODE_FILES` complete (the tile path imports
+  `water_mask.py` too).
+- **Key landmarks per tile, not globally.** A global `landmarks.toml` hash rebuilt every
+  tile for one landmark edit, and including it in the bucket key re-read the whole PBF
+  (France: ~55 min). Select only the `replace_generic`/bridge-suppression landmarks whose
+  ring intersects the tile's decision area, and leave landmarks out of the bucket key.
+- **Tiled is the default now; `--force` is not a change detector.** The keys rebuild
+  exactly the affected tiles and print why. Use `--force` only after a new PBF pin or an
+  `OUTPUT_VERSION` bump, never for an ordinary edit.
