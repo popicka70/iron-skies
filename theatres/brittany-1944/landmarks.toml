@@ -1,0 +1,294 @@
+# Named landmarks for brittany-1944 (spec 0010 R08a column 4, spec 0009 step 13
+# schema, R08 follow-up pen kind). The game assembles each one from its kind
+# recipe in LandmarkKit.cs; the ring in structures/landmarks.json comes from the
+# pinned Brittany PBF (ODbL 1.0) or, where the OSM object is an open wall circuit
+# or a point, from a manual box stated per entry.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned 2026-11-30 Bretagne extract, not on the
+# website. Heights are metres above the landmark's ground; tower/keep apices are
+# the optional overrides. Sources are quoted per entry.
+#
+# Ownership: `theatres/structures-regions.toml` makes R02 own the Cotentin and
+# the north Breton coast inside its rectangle, so Saint-Malo, Dol and Combourg
+# are R02's and are not listed here. Ouessant (Créac'h, Le Stiff) lies west of
+# R08a's -4.8° bound, so those two lighthouses have no owner in this region.
+
+[[landmark]]
+id = "quimper-cathedral"
+name = "Cathédrale Saint-Corentin, Quimper"
+kind = "cathedral"
+source = "osm"
+# `way/94305805` (building=cathedral, amenity=place_of_worship, wikidata
+# Q2419151, ref:mhs PA00090326).
+osm = "way/94305805"
+# Nave ridge is a reasoned 30 m; the twin west spires are 76 m (Wikipedia
+# fr:Cathédrale Saint-Corentin de Quimper). Both towers were standing in 1944.
+height_m = 30.0
+west_towers_m = 76.0
+style = "gothic"
+
+[[landmark]]
+id = "rennes-cathedral"
+name = "Cathédrale Saint-Pierre, Rennes"
+kind = "cathedral"
+source = "osm"
+# `way/30447530` (building=cathedral, wikidata Q1049728, ref:mhs PA00090675).
+osm = "way/30447530"
+# The twin west towers are 68 m and flat-topped (Wikipedia fr:Cathédrale
+# Saint-Pierre de Rennes); the nave ridge is a reasoned 33 m. The crossing is
+# not modelled separately. `west_spire = false` gives the flat tops.
+height_m = 33.0
+west_towers_m = 68.0
+west_spire = false
+style = "gothic"
+
+[[landmark]]
+id = "saint-pol-de-leon-cathedral"
+name = "Cathédrale Saint-Paul-Aurélien, Saint-Pol-de-Léon"
+kind = "cathedral"
+source = "osm"
+# `way/72096102` (building=cathedral, wikidata Q739028, ref:mhs PA00090425).
+osm = "way/72096102"
+# The twin west spires are 50 m (Wikipedia fr:Cathédrale Saint-Paul-Aurélien
+# de Saint-Pol-de-Léon); the nave ridge is a reasoned 30 m.
+height_m = 30.0
+west_towers_m = 50.0
+style = "gothic"
+
+[[landmark]]
+id = "kreisker"
+name = "Chapelle Notre-Dame du Kreisker, Saint-Pol-de-Léon"
+kind = "church"
+source = "osm"
+# `way/68978409` (building=chapel, height=78, wikidata Q2956736, ref:mhs
+# PA00090427). The chapel is a single tall tower with a small nave, so the
+# `church` recipe's one west tower is the closest massing.
+osm = "way/68978409"
+# 78 m tower (OSM height tag and Wikipedia fr:Chapelle Notre-Dame du Kreisker);
+# the nave ridge is a reasoned 15 m. The tower's openwork stone crown is not
+# modelled separately.
+height_m = 15.0
+west_towers_m = 78.0
+style = "gothic"
+
+[[landmark]]
+id = "fougeres-castle"
+name = "Château de Fougères"
+kind = "castle"
+source = "manual"
+# `way/1429681256` (historic=castle, wikidata Q724929, ref:mhs PA00090557) is
+# the 601 m open wall circuit (138 nodes, first != last), not a closed polygon;
+# a linear buffer would give a 601 m strip. The manual rectangle follows the
+# walled enceinte's long axis through the OSM centre 48.353924 N, 1.209451 W.
+lat = 48.353924
+lon = -1.209451
+heading_deg = 30.0
+length_m = 250.0
+width_m = 180.0
+# Curtain wall ≈ 12 m and the Tour Mélusine keep ≈ 25 m (reasoned from the
+# surviving masonry and the OSM plan); the 13 towers are the recipe's corner
+# towers, not all modelled.
+height_m = 12.0
+keep_m = 25.0
+style = "medieval"
+
+[[landmark]]
+id = "vitre-castle"
+name = "Château de Vitré"
+kind = "castle"
+source = "osm"
+# `way/374505227` (historic=castle, castle_type=defensive, wikidata Q2418225,
+# ref:mhs PA00090896), the castle enclosure.
+osm = "way/374505227"
+# Curtain wall ≈ 12 m, keep/donjon ≈ 22 m (reasoned); the castle stood in 1944.
+height_m = 12.0
+keep_m = 22.0
+style = "medieval"
+
+[[landmark]]
+id = "josselin-castle"
+name = "Château de Josselin"
+kind = "castle"
+source = "osm"
+# `way/1442008830` (building=yes, historic=castle, name "Château de Josselin")
+# is the main building; the wider `way/181416228` is the whole grounds
+# (268 x 205 m), which would build walls around the park.
+osm = "way/1442008830"
+# Curtain wall ≈ 12 m and the three round towers ≈ 25 m (reasoned); the
+# 1944 castle was intact.
+height_m = 12.0
+keep_m = 25.0
+style = "medieval"
+
+[[landmark]]
+id = "suscinio-castle"
+name = "Château de Suscinio"
+kind = "castle"
+source = "osm"
+# `way/528996147` (historic=castle, castle_type=defensive, wikidata Q2970742,
+# ref:mhs PA00091728), the moated castle.
+osm = "way/528996147"
+# Curtain wall ≈ 10 m, keep/towers ≈ 18 m (reasoned); the ruin stood in 1944.
+height_m = 10.0
+keep_m = 18.0
+style = "medieval"
+
+[[landmark]]
+id = "fort-la-latte"
+name = "Fort La Latte"
+kind = "castle"
+source = "osm"
+# `way/28431246` (historic=castle, castle_type=defensive, wikidata Q747306,
+# ref:mhs PA00089157), the headland fort.
+osm = "way/28431246"
+# Curtain wall ≈ 10 m, keep ≈ 22 m (reasoned); the fort stood in 1944.
+height_m = 10.0
+keep_m = 22.0
+style = "medieval"
+
+[[landmark]]
+id = "brest-castle"
+name = "Château de Brest"
+kind = "castle"
+source = "osm"
+# `relation/2443750` (historic=castle, castle_type=fortress, wikidata Q2633625,
+# ref:mhs PA00089847), the whole castle enclosure at the harbour mouth.
+osm = "relation/2443750"
+# Curtain wall ≈ 12 m, keep ≈ 28 m (reasoned); the castle was a German naval
+# base in 1944 and survived the siege.
+height_m = 12.0
+keep_m = 28.0
+style = "medieval"
+
+# ---------------------------------------------------------------------------
+# Lighthouses. `height_m` is the focal height above the ground, as the recipe
+# expects. The 1944 towers are the same masonry towers that stand today.
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "ile-vierge"
+name = "Phare de l'Île Vierge"
+kind = "lighthouse"
+source = "osm"
+# `way/93055283` (man_made=lighthouse, height=82, wikidata Q1639005, ref:mhs
+# PA29000071), the 1902 stone tower on the islet.
+osm = "way/93055283"
+# 82.5 m stone tower, the tallest lighthouse in Europe (Wikipedia
+# fr:Phare de l'Île Vierge); OSM height=82.
+height_m = 82.5
+style = ""
+
+[[landmark]]
+id = "eckmuhl"
+name = "Phare d'Eckmühl"
+kind = "lighthouse"
+source = "osm"
+# `way/33779845` (man_made=lighthouse, height=70, wikidata Q135225), the
+# Penmarc'h tower.
+osm = "way/33779845"
+# 65 m tower (Wikipedia fr:Phare d'Eckmühl); the higher OSM value includes the
+# lantern/focal plane, so 65 m is the masonry silhouette.
+height_m = 65.0
+style = ""
+
+[[landmark]]
+id = "pontusval"
+name = "Phare de Pontusval"
+kind = "lighthouse"
+source = "osm"
+# `way/54001309` (man_made=lighthouse, height=14.5, wikidata Q3378338, ref:mhs
+# PA29000070), the low granite tower at Brignogan.
+osm = "way/54001309"
+height_m = 14.5
+style = ""
+
+# ---------------------------------------------------------------------------
+# Bridges (spec 0010 R08 follow-up). The 1930 Pont Albert-Louppe is a road deck
+# way with three reinforced-concrete arches over the Elorn.
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "pont-albert-louppe"
+name = "Pont Albert-Louppe"
+kind = "bridge_arch"
+source = "osm"
+# `way/190390497` (bridge=yes, highway=living_street, start_date=1930,
+# wikidata Q328514), one of the deck ways; `way/190390496` and way/22768641 are
+# the same 1930 crossing. The 1944 bridge carried the road; the parallel 1994
+# Pont de l'Iroise is the modern deck and is not this landmark.
+osm = "way/190390497"
+width_m = 9.0
+# Three equal 186 m reinforced-concrete arches (Wikipedia fr:Pont Albert-Louppe);
+# the deck is 30 m above the arch springing (reasoned from the 186 m span and
+# the Elorn valley). `style = "deck"` carries the deck on the ribs from below.
+height_m = 30.0
+spans = 3
+style = "deck"
+replace_generic = false
+
+# ---------------------------------------------------------------------------
+# U-boat pens (spec 0010 R08 follow-up, new `pen` kind). Lorient Keroman K1-K3
+# are the 1941-43 concrete shelters; OSM has the footprints but no height, so
+# the generic records are 5 m slabs. The pens open south/southwest onto the
+# Lorient submarine basin (water_deg 200). K1/K2 have the lower 1941-42 roofs,
+# K3 the 20 m 1943 roof (Wikipedia fr:Base sous-marine de Lorient).
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "brest-submarine-base"
+name = "Base sous-marine de Brest"
+kind = "pen"
+source = "osm"
+# `way/42577074` (building=yes, historic=bunker, name "Base sous-marine",
+# wikidata Q2886654, Wikipedia fr:Base sous-marine de Brest), the 339 x 351 m
+# base in the military harbour.
+osm = "way/42577074"
+# The 1942 roof is ≈ 18 m; the base opens west/southwest onto the roadstead.
+# Nine pens is the visible row along the basin side (reasoned from the plan).
+height_m = 18.0
+bays = 9
+water_deg = 250.0
+replace_generic = true
+
+[[landmark]]
+id = "keroman-k1"
+name = "Keroman I"
+kind = "pen"
+source = "osm"
+# `way/1043730860` (building=yes, historic=yes, military=bunker, name "Keroman
+# 1", Wikipedia fr:Base sous-marine de Lorient#Keroman I); the 35-node
+# `way/1043731496` is a small internal building, not the pen.
+osm = "way/1043730860"
+height_m = 16.0
+bays = 5
+water_deg = 200.0
+replace_generic = true
+
+[[landmark]]
+id = "keroman-k2"
+name = "Keroman II"
+kind = "pen"
+source = "osm"
+# `way/1043730659` (building=yes, historic=yes, military=bunker, name "Keroman
+# 2", Wikipedia fr:Base sous-marine de Lorient#Keroman II).
+osm = "way/1043730659"
+height_m = 16.0
+bays = 5
+water_deg = 200.0
+replace_generic = true
+
+[[landmark]]
+id = "keroman-k3"
+name = "Keroman III"
+kind = "pen"
+source = "osm"
+# `way/69925515` (building=bunker, historic=yes, military=bunker, name "Keroman
+# 3", Wikipedia fr:Base sous-marine de Lorient#Keroman III).
+osm = "way/69925515"
+# K3's roof is the 20 m mass; the roof band is the recipe's default 0.2 x
+# height (4 m). The seven pens face the basin.
+height_m = 20.0
+bays = 7
+water_deg = 200.0
+replace_generic = true
