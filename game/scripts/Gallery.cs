@@ -216,9 +216,9 @@ public sealed partial class Gallery : Node3D
             BackgroundMode = Godot.Environment.BGMode.Sky,
             Sky = new Sky { SkyMaterial = skyMaterial },
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            AmbientLightSkyContribution = 0.8f,
+            AmbientLightSkyContribution = 0.7f,
             TonemapMode = Godot.Environment.ToneMapper.Aces,
-            TonemapExposure = 1.0f,
+            TonemapExposure = 0.85f,
             SsaoEnabled = true,
             FogEnabled = true,
             FogDensity = 0.0011f,
@@ -230,7 +230,7 @@ public sealed partial class Gallery : Node3D
         var sun = new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-42.0f, -35.0f, 0.0f),
-            LightEnergy = 1.5f,
+            LightEnergy = 1.35f,
             ShadowEnabled = true,
             DirectionalShadowMaxDistance = 60.0f,
         };
@@ -239,8 +239,8 @@ public sealed partial class Gallery : Node3D
         var fill = new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-18.0f, 140.0f, 0.0f),
-            LightEnergy = 0.55f,
-            LightColor = new Color(0.75f, 0.82f, 0.95f),
+            LightEnergy = 0.40f,
+            LightColor = new Color(0.78f, 0.82f, 0.90f),
             ShadowEnabled = false,
         };
         AddChild(fill);
