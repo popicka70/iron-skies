@@ -209,6 +209,12 @@ public sealed class WeaponSystem
         {
             target.EngineDamage = DeterministicMath.Clamp(
                 target.EngineDamage + amount, 0.0, 1.0);
+            if (target.EnginePositionsBody.Length > 0)
+            {
+                int nearest = NearestEngine(target.EnginePositionsBody, local);
+                target.EngineDamageByEngine[nearest] = DeterministicMath.Clamp(
+                    target.EngineDamageByEngine[nearest] + amount, 0.0, 1.0);
+            }
         }
         else if (System.Math.Abs(local.Y) > 3.0)
         {
@@ -220,6 +226,24 @@ public sealed class WeaponSystem
             target.FuelDamage = DeterministicMath.Clamp(
                 target.FuelDamage + amount * 1.4, 0.0, 1.0);
         }
+    }
+
+    /// <summary>Index of the engine whose body-frame position is nearest the hit.</summary>
+    private static int NearestEngine(Vec3[] positions, Vec3 local)
+    {
+        int best = 0;
+        double bestDistance = (positions[0] - local).LengthSquared;
+        for (int i = 1; i < positions.Length; i++)
+        {
+            double distance = (positions[i] - local).LengthSquared;
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = i;
+            }
+        }
+
+        return best;
     }
 
     private static double DistanceSquaredToSegment(
