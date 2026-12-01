@@ -1,0 +1,128 @@
+# Named landmarks for wallonia-ardennes-1944 (spec 0010 R21a column 4, spec
+# 0009 step 13 schema). The game assembles each one from its kind recipe in
+# LandmarkKit.cs; the ring in structures/landmarks.json comes from the pinned
+# Belgium and Luxembourg PBFs (ODbL 1.0).
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned 2026-11-29/30 extracts, not on the
+# website. Heights are metres above the landmark's ground.
+#
+# Ownership: R06 low-countries-1944 owns Belgium north of this region's 50.6 N
+# bound and is earlier in the registry, so the Namur citadel (50.46 N) is R06's
+# and is not listed. Tournai is R06's as recorded in the R06 TOML.
+
+[[landmark]]
+id = "dinant-citadel"
+name = "Citadelle de Dinant"
+kind = "castle"
+source = "osm"
+# `relation/1432379` (historic=castle, castle_type=fortress, wikidata Q2974385,
+# start_date C9;C16;1680;1818), the citadel on the Meuse cliff.
+osm = "relation/1432379"
+# The 1818-22 Dutch walls read at ~10 m and the upper keep/bastion at ~25 m
+# (reasoned from the 141 x 77 m plan and the cliff photographs); the 1944
+# citadel was a German position and the walls stood.
+height_m = 10.0
+keep_m = 25.0
+style = "medieval"
+
+[[landmark]]
+id = "dinant-collegiale"
+name = "Collégiale Notre-Dame de Dinant"
+kind = "church"
+source = "osm"
+# `way/391532327` (building=church, amenity=place_of_worship, wikidata Q2228532,
+# wikipedia fr:Collégiale Notre-Dame de Dinant).
+osm = "way/391532327"
+# The 13th-century west tower carries a 93 m onion-bulb spire (Wikipedia
+# fr:Collégiale Notre-Dame de Dinant). The `church` recipe has only an octagonal
+# spire or a flat top, so the bulb is not modelled: this is the closest
+# silhouette, with the 93 m apex kept.
+height_m = 20.0
+west_towers_m = 93.0
+style = "baroque"
+
+[[landmark]]
+id = "bouillon-castle"
+name = "Château de Bouillon"
+kind = "castle"
+source = "osm"
+# `way/93662137` (historic=castle, castle_type=defensive, wikidata Q567525,
+# start_date 1080, wikipedia fr:Château de Bouillon), the whole enceinte.
+osm = "way/93662137"
+# Curtain wall ≈ 12 m and the keep ≈ 25 m (reasoned from the 208 x 280 m plan
+# and the surviving towers); the castle stood in 1944.
+height_m = 12.0
+keep_m = 25.0
+style = "medieval"
+
+[[landmark]]
+id = "vianden-castle"
+name = "Château de Vianden"
+kind = "castle"
+source = "osm"
+# `way/191609796` (historic=castle, wikidata Q1014402, wikipedia
+# fr:Château de Vianden), the Luxembourg castle on its spur.
+osm = "way/191609796"
+# Curtain wall ≈ 12 m and the keep ≈ 25 m (reasoned from the 134 x 120 m plan);
+# the restored castle stood in 1944.
+height_m = 12.0
+keep_m = 25.0
+style = "medieval"
+
+[[landmark]]
+id = "clervaux-castle"
+name = "Château de Clervaux"
+kind = "castle"
+source = "osm"
+# `relation/2742371` (historic=castle, wikidata Q5131949), the castle in the
+# Clerve valley.
+osm = "relation/2742371"
+# Curtain wall ≈ 12 m and the keep ≈ 22 m (reasoned from the 75 x 47 m plan);
+# the castle was rebuilt after 1944 damage but its mass is the same.
+height_m = 12.0
+keep_m = 22.0
+style = "medieval"
+
+# ---------------------------------------------------------------------------
+# Luxembourg City: the 1903 Adolphe Bridge and the cathedral. The bridge area
+# names the arch, so every deck way inside its ring is suppressed and the
+# landmark draws the crossing.
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "luxembourg-adolphe"
+name = "Pont Adolphe, Luxembourg"
+kind = "bridge_arch"
+source = "osm"
+# `way/503090622` (man_made=bridge, bridge:structure=arch, name "Pont Adolphe",
+# wikidata Q365643, wikipedia en:Adolphe Bridge), the bridge area around the
+# 1903 stone arch; the deck ways are `way/26774765` and `way/474205154`.
+osm = "way/503090622"
+# The main arch spans 85 m (Wikipedia en:Adolphe Bridge); the deck is 30 m above
+# the arch springing in the Pétrusse valley (reasoned). The recipe's ribs are a
+# steel-arch silhouette with no stone palette option: closest, reported.
+height_m = 30.0
+spans = 1
+style = "deck"
+replace_generic = true
+
+[[landmark]]
+id = "luxembourg-cathedral"
+name = "Cathédrale Notre-Dame de Luxembourg"
+kind = "church"
+source = "osm"
+# `node/13917701491` (amenity=place_of_worship, name "Cathédrale Notre-Dame de
+# Luxembourg", wikidata Q1348719): the cathedral is mapped as a place-of-worship
+# node, not a building way, so the footprint is an explicit 60 x 30 m rectangle
+# on the church's long axis (heading 55°).
+osm = "node/13917701491"
+heading_deg = 55.0
+length_m = 60.0
+width_m = 30.0
+# Nave ridge a reasoned 25 m; the west tower's slender spire is 65 m (reasoned
+# from the Luxembourg cathedral photographs; the 1935-38 extension is the
+# standing 1944 form).
+height_m = 25.0
+west_towers_m = 65.0
+style = "gothic"
