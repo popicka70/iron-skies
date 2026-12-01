@@ -1,0 +1,375 @@
+# Named landmarks for loire-1944 (spec 0010 R08b column 4, spec 0009 step 13
+# schema). The game assembles each one from its kind recipe in LandmarkKit.cs;
+# the ring in structures/landmarks.json comes from the pinned France PBF
+# (ODbL 1.0) or, where the whole complex is the mapped object, from a manual box
+# stated per entry.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned 2026-11-27 France extract, not on the
+# website. Heights are metres above the landmark's ground. Sources are quoted
+# per entry. All the châteaux and cathedrals below stood in June 1944 (war
+# damage was repaired after 1945 unless noted).
+#
+# Ownership: R02 owns the Normandy strip north of 48.4 N and R03 owns Paris;
+# every entry here resolves to loire-1944 (checked with the registry geometry).
+
+[[landmark]]
+id = "chambord"
+name = "Château de Chambord"
+kind = "castle"
+source = "osm"
+# `way/240990589` (building=castle, castle_type=stately, wikidata Q205367), the
+# 182 x 181 m château.
+osm = "way/240990589"
+# The four round corner towers and the central lantern tower are the castle
+# recipe's outline towers and keep: curtain wall ≈ 20 m, lantern tower ≈ 56 m
+# (Wikipedia fr:Château de Chambord). The double-helix stair and the roof
+# terraces are not modelled.
+height_m = 20.0
+keep_m = 56.0
+style = "renaissance"
+
+[[landmark]]
+id = "chenonceau"
+name = "Château de Chenonceau"
+kind = "chateau"
+source = "osm"
+# `way/694211490` (building=castel, castle_type=palace, wikidata Q193215), the
+# château on the right bank.
+osm = "way/694211490"
+# Corps de logis ≈ 20 m (reasoned); the five-arch gallery bridge over the Cher
+# (`way/119210170`, bridge=yes, name "Château de Chenonceau") is a separate
+# structure and is NOT modelled by the chateau recipe: this is the closest
+# available silhouette. The 1944 château stood.
+height_m = 20.0
+style = "renaissance"
+
+[[landmark]]
+id = "amboise"
+name = "Château d'Amboise"
+kind = "chateau"
+source = "osm"
+# `way/176699222` (building=yes, castle_type=stately, wikidata Q389908), the
+# main château building (62 x 46 m); the wider grounds are not in the ring.
+osm = "way/176699222"
+# Corps de logis ≈ 20 m (reasoned); the two round towers (Minimes/Tours) are
+# not separately modelled. The château stood in 1944.
+height_m = 20.0
+style = "renaissance"
+
+[[landmark]]
+id = "blois"
+name = "Château Royal de Blois"
+kind = "chateau"
+source = "osm"
+# `way/766747652` (building=yes, castle_type=stately, wikidata Q4055), the
+# 124 x 140 m château around the courtyard.
+osm = "way/766747652"
+# The four wings read at ≈ 25 m (reasoned from the plan and photographs); the
+# François I staircase and the multi-period façades are not modelled. The
+# château was damaged in 1944 and repaired after the war.
+height_m = 25.0
+style = "renaissance"
+
+[[landmark]]
+id = "angers-castle"
+name = "Château d'Angers"
+kind = "castle"
+source = "osm"
+# `relation/6370229` (historic=castle, wikidata Q1048155, start_date C13), the
+# 249 x 177 m enceinte.
+osm = "relation/6370229"
+# The 17 round towers and the curtain wall are ~30 m high (brief / Wikipedia
+# fr:Château d'Angers); the recipe places towers at the outline vertices, not
+# all 17. The central keep apex is a reasoned 40 m. The castle stood in 1944.
+height_m = 30.0
+keep_m = 40.0
+style = "medieval"
+
+[[landmark]]
+id = "saumur"
+name = "Château de Saumur"
+kind = "chateau"
+source = "osm"
+# `way/152568378` (building=yes, castle_type=defensive, wikidata Q1150222), the
+# château on the Loire bluff.
+osm = "way/152568378"
+# Corps de logis ≈ 20 m (reasoned); the curtain wall and the two river towers
+# are not modelled separately. The château stood in 1944.
+height_m = 20.0
+style = "medieval"
+
+[[landmark]]
+id = "chinon"
+name = "Forteresse royale de Chinon"
+kind = "castle"
+source = "osm"
+# `way/131114399` (historic=castle, wikidata Q912447), the 263 x 106 m ridge
+# fortress.
+osm = "way/131114399"
+# Ruined curtain walls ≈ 8 m and the keep/clock tower ≈ 15 m (reasoned from the
+# surviving masonry and photographs); the three castles and the ramp are not
+# separately modelled.
+height_m = 8.0
+keep_m = 15.0
+style = "medieval"
+
+[[landmark]]
+id = "azay-le-rideau"
+name = "Château d'Azay-le-Rideau"
+kind = "chateau"
+source = "osm"
+# `way/70020621` (historic=castle, castle_type=palace, wikidata Q113389), the
+# château on its island.
+osm = "way/70020621"
+# Corps de logis ≈ 20 m (reasoned); the water moat is terrain, not modelled.
+height_m = 20.0
+style = "renaissance"
+
+[[landmark]]
+id = "villandry"
+name = "Château de Villandry"
+kind = "chateau"
+source = "osm"
+# `way/75445880` (historic=castle, wikidata Q477613), the château.
+osm = "way/75445880"
+# Corps de logis ≈ 20 m (reasoned); the gardens are not modelled.
+height_m = 20.0
+style = "renaissance"
+
+[[landmark]]
+id = "cheverny"
+name = "Château de Cheverny"
+kind = "chateau"
+source = "osm"
+# `way/107251244` (historic=castle, wikidata Q1141846), the 70 x 23 m corps de
+# logis.
+osm = "way/107251244"
+# Corps de logis ≈ 20 m (reasoned); the two pavilions are the recipe's corner
+# pavilions.
+height_m = 20.0
+style = "renaissance"
+
+[[landmark]]
+id = "langeais"
+name = "Château de Langeais"
+kind = "castle"
+source = "osm"
+# `way/68954900` (historic=castle, start_date C15, wikidata Q1143558), the
+# 31 x 72 m castle.
+osm = "way/68954900"
+# Curtain wall ≈ 15 m and the keep ≈ 25 m (reasoned from the surviving tower
+# and photographs); the château stood in 1944.
+height_m = 15.0
+keep_m = 25.0
+style = "medieval"
+
+[[landmark]]
+id = "usse"
+name = "Château d'Ussé"
+kind = "chateau"
+source = "osm"
+# `relation/20044001` (historic=castle, castle_type=stately, wikidata Q185479),
+# the château at the Indre edge.
+osm = "relation/20044001"
+# Corps de logis ≈ 20 m (reasoned); the Renaissance turrets and the forest are
+# not modelled.
+height_m = 20.0
+style = "renaissance"
+
+[[landmark]]
+id = "nantes-ducs-de-bretagne"
+name = "Château des Ducs de Bretagne, Nantes"
+kind = "castle"
+source = "osm"
+# `relation/6808838` (historic=castle, castle_type=defensive, wikidata Q1289258),
+# the 170 x 152 m castle in Nantes.
+osm = "relation/6808838"
+# Curtain wall ≈ 15 m and the keep/towers ≈ 30 m (reasoned); the 1944 castle
+# was a German depot and the walls stood.
+height_m = 15.0
+keep_m = 30.0
+style = "medieval"
+
+[[landmark]]
+id = "fontevraud-abbey"
+name = "Abbaye de Fontevraud"
+kind = "abbey"
+source = "manual"
+# `way/680607068` is the whole 378 x 363 m abbey landuse (historic=monastery),
+# not a church footprint; an abbey recipe on it would build a 360 m nave. The
+# manual box follows the abbey church's east-west axis through the complex
+# centre 47.180814 N, 0.052402 E, 90 m long and 30 m wide.
+lat = 47.180814
+lon = 0.052402
+heading_deg = 90.0
+length_m = 90.0
+width_m = 30.0
+# Nave ridge ≈ 25 m; the Romanesque abbey church has no west twin
+# (`west_towers_m = 0`) and a flat-topped crossing lantern at 40 m. The 1944
+# abbey stood.
+height_m = 25.0
+west_towers_m = 0.0
+crossing_m = 40.0
+crossing_spire = false
+style = "romanesque"
+
+# ---------------------------------------------------------------------------
+# Cathedrals. `height_m` is the nave ridge; the tower apices are the optional
+# overrides. The west-tower silhouettes follow the brief: Tours' domed lanterns
+# and Bourges' missing transept are the points the recipes cannot express.
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "tours-cathedral"
+name = "Cathédrale Saint-Gatien, Tours"
+kind = "cathedral"
+source = "osm"
+# `way/73677188` (building=cathedral, wikidata Q547013, wikipedia
+# fr:Cathédrale Saint-Gatien de Tours); `relation/1145479` is the same footprint.
+osm = "way/73677188"
+# The twin west towers are ~70 m with domed lanterns (brief / Wikipedia
+# fr:Cathédrale Saint-Gatien de Tours). The recipe's `crossing_dome` does not
+# apply to west towers; `west_spire = false` gives flat tops, which is the
+# closest available silhouette. Nave ridge a reasoned 35 m.
+height_m = 35.0
+west_towers_m = 70.0
+west_spire = false
+style = "gothic"
+
+[[landmark]]
+id = "nantes-cathedral"
+name = "Cathédrale Saint-Pierre-et-Saint-Paul, Nantes"
+kind = "cathedral"
+source = "osm"
+# `way/28379422` (building=cathedral, wikidata Q1423005, wikipedia
+# fr:Cathédrale Saint-Pierre-et-Saint-Paul de Nantes).
+osm = "way/28379422"
+# The twin west towers are 63 m and flat-topped (brief / Wikipedia); the nave
+# ridge is a reasoned 35 m.
+height_m = 35.0
+west_towers_m = 63.0
+west_spire = false
+style = "gothic"
+
+[[landmark]]
+id = "bourges-cathedral"
+name = "Cathédrale Saint-Étienne, Bourges"
+kind = "cathedral"
+source = "osm"
+# `way/64599957` (building=cathedral, historic=cathedral, wikidata Q207985,
+# heritage=1), the cathedral.
+osm = "way/64599957"
+# The west towers are flat and ~65 m (brief / Wikipedia fr:Cathédrale
+# Saint-Étienne de Bourges); the nave ridge is a reasoned 40 m. Bourges has no
+# transept, while the cathedral recipe adds one when the OBB width allows: the
+# transept is the one part that is wrong. The 1944 cathedral stood.
+height_m = 40.0
+west_towers_m = 65.0
+west_spire = false
+style = "gothic"
+
+[[landmark]]
+id = "orleans-cathedral"
+name = "Cathédrale Sainte-Croix, Orléans"
+kind = "cathedral"
+source = "osm"
+# `way/50323125` (building=cathedral, height=40, wikidata Q1366553), the
+# cathedral.
+osm = "way/50323125"
+# The twin west towers are 88 m; the crossing spire reaches 114 m (brief /
+# Wikipedia fr:Cathédrale Sainte-Croix d'Orléans). Nave ridge a reasoned 35 m.
+height_m = 35.0
+west_towers_m = 88.0
+crossing_m = 114.0
+crossing_spire = true
+style = "gothic"
+
+[[landmark]]
+id = "le-mans-cathedral"
+name = "Cathédrale Saint-Julien, Le Mans"
+kind = "cathedral"
+source = "osm"
+# `way/25055228` (building=cathedral, wikidata Q1563071, wikipedia
+# fr:Cathédrale Saint-Julien du Mans).
+osm = "way/25055228"
+# The north west tower is ~64 m and the south tower is lower; the recipe builds
+# one tower with `west_tower_side = "north"` and keeps the 64 m spire. The nave
+# ridge is a reasoned 35 m. The cathedral stood in 1944.
+height_m = 35.0
+west_towers_m = 64.0
+west_tower_side = "north"
+west_spire = true
+style = "gothic"
+
+[[landmark]]
+id = "angers-cathedral"
+name = "Cathédrale Saint-Maurice, Angers"
+kind = "cathedral"
+source = "osm"
+# `way/126915366` (building=cathedral, height=75, wikidata Q1191209), the
+# cathedral.
+osm = "way/126915366"
+# The three spires: the twin west towers are ~70 m and the crossing tower
+# ~75 m (brief / Wikipedia fr:Cathédrale Saint-Maurice d'Angers). Nave ridge a
+# reasoned 30 m. The 1944 cathedral stood.
+height_m = 30.0
+west_towers_m = 70.0
+crossing_m = 75.0
+crossing_spire = true
+style = "gothic"
+
+[[landmark]]
+id = "poitiers-cathedral"
+name = "Cathédrale Saint-Pierre, Poitiers"
+kind = "cathedral"
+source = "osm"
+# `way/40630875` (building=cathedral, wikidata Q1481233, wikipedia
+# fr:Cathédrale Saint-Pierre de Poitiers).
+osm = "way/40630875"
+# The twin west towers are unfinished and flat at ~35 m (reasoned); the nave
+# ridge is a reasoned 30 m. The cathedral stood in 1944.
+height_m = 30.0
+west_towers_m = 35.0
+west_spire = false
+style = "gothic"
+
+# ---------------------------------------------------------------------------
+# U-boat pens (spec 0010 R08 follow-up, new `pen` kind). Saint-Nazaire and La
+# Pallice are the two Atlantic bases inside R08b; OSM has the footprints but no
+# height, so the generic records are 5 m slabs. Both are 18-19 m concrete
+# masses (brief / Wikipedia fr:Base sous-marine de Saint-Nazaire and
+# fr:Base sous-marine de La Rochelle); the pens face the water side named by
+# `water_deg`.
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "saint-nazaire-submarine-base"
+name = "Base sous-marine de Saint-Nazaire"
+kind = "pen"
+source = "osm"
+# `way/101577486` (building=yes, historic=memorial, name "Base Sous-Marine",
+# wikidata Q347251), the 175 x 310 m base on the Loire estuary.
+osm = "way/101577486"
+# Roof ≈ 18 m; the row of pens faces south onto the estuary (water_deg 180).
+# Twelve pens is the visible row (reasoned from the plan).
+height_m = 18.0
+bays = 12
+water_deg = 180.0
+replace_generic = true
+
+[[landmark]]
+id = "la-pallice-submarine-base"
+name = "Base de Sous-Marins de La Pallice"
+kind = "pen"
+source = "osm"
+# `way/119832581` (building=bunker, military=bunker, name "Base de Sous-Marins
+# de la Pallice", wikidata Q2886658), the 213 x 223 m base at La Rochelle.
+osm = "way/119832581"
+# Roof ≈ 19 m; the pens face west onto the Atlantic (water_deg 270). Ten pens
+# is the visible row (reasoned from the plan).
+height_m = 19.0
+bays = 10
+water_deg = 270.0
+replace_generic = true
+
