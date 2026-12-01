@@ -388,7 +388,8 @@ honest scope rather than pretending otherwise.
 
 ## 16. Open questions
 
-- Exact 1.0 aircraft roster (third aircraft: P-51D vs Fw 190 A-5 vs P-47D).
+- Exact 1.0 aircraft roster (third aircraft: P-51D vs Fw 190 A-5 vs P-47D). The P-51D-25 is built;
+  the content plan beyond 1.0 is [spec 0011](specs/0011-aircraft-roster.md).
 - Whether single-player campaign is scripted (cheap) or dynamic (expensive) at 1.0.
 - Whether to ship on Steam (fee + review) or stay GitHub/itch.io only.
 - Cloud rendering approach: raymarched layer vs. baked texture cards vs. hybrid.

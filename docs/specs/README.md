@@ -94,5 +94,6 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0008 — Export aero data](0008-export-aero-data.md) | **done** | packaging, flight-model data | The aircraft `aero.csv` tables are packed verbatim in exports instead of the CSV importer dropping them. |
 | [0009 — World structures: Normandy slice](0009-world-structures-normandy.md) | **active** | terrain, rendering, tools, art | 1940s settlements, railways, bridges and landmarks from era-filtered OSM, instanced archetypes and pre-computed distance LOD (ADR-0011). |
 | [0010 — World structures across Europe](0010-europe-structures.md) | **proposed** | tools, terrain, rendering, packaging | Tier A regions R01–R20 and a Tier B continental pass; pipeline at scale (P1–P12). Recipes in [`../structures-playbook.md`](../structures-playbook.md). |
+| [0011 — Aircraft roster](0011-aircraft-roster.md) | **proposed** | flight-model, rendering, art, tools | All major European-theatre types 1943–45 in three waves (44 types, tiers A/B/C) and the systems they need (multi-engine, gunners, jets, formations, loadouts). |
 
-Next number: `0011` (do not create until the work starts).
+Next number: `0012` (do not create until the work starts).
