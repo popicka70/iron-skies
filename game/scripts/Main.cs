@@ -2297,7 +2297,11 @@ public partial class Main : Node3D
         {
             SkyTopColor = new Color(0.15f, 0.32f, 0.62f),
             SkyHorizonColor = new Color(0.68f, 0.76f, 0.84f),
-            GroundBottomColor = new Color(0.02f, 0.06f, 0.08f),
+            // Terrain bounce, consistent with the gallery apron. The old
+            // near-black ground hemisphere left every underside in shadow and
+            // a wing seen edge-on from a low chase angle rendered black.
+            GroundBottomColor = new Color(0.34f, 0.34f, 0.33f),
+            GroundHorizonColor = new Color(0.50f, 0.53f, 0.56f),
             SunAngleMax = 30.0f,
             SunCurve = 0.12f,
         };

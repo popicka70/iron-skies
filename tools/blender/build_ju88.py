@@ -717,7 +717,7 @@ def build_panel_lines(exterior, mats):
         y = _y(st)
         points = [fuselage_surface_point(y, 2.0 * math.pi * i / 24.0) for i in range(24)]
         tube_from_points(f"PanelFrame{y:.1f}", points, 0.014, exterior, line, resolution=0)
-        rivet_strip(f"RivetsFrame{y:.1f}", points, exterior, line)
+        rivet_strip(f"RivetsFrame{y:.1f}", points, exterior, line, radius=0.008)
 
     for angle in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5,
                   math.pi * 0.25, math.pi * 0.75, math.pi * 1.25, math.pi * 1.75):
@@ -725,20 +725,20 @@ def build_panel_lines(exterior, mats):
                   for st in stations(4.40, FUSELAGE_END_S - 0.15, 0.30)]
         tube_from_points(f"PanelLongitude{angle:.2f}", points, 0.012, exterior, line,
                          resolution=0)
-        rivet_strip(f"RivetsLongitude{angle:.2f}", points, exterior, line)
+        rivet_strip(f"RivetsLongitude{angle:.2f}", points, exterior, line, radius=0.008)
 
     for t in (-0.9, -0.7, -0.5, -0.3, -0.1, 0.1, 0.3, 0.5, 0.7, 0.9):
         for upper in (True, False):
             points = [wing_point(t, c / 10.0, upper) for c in range(1, 10)]
             tube_from_points(f"WingRib{t:+.2f}{upper}", points, 0.012, exterior, line,
                              resolution=0)
-            rivet_strip(f"RivetsWingRib{t:+.2f}{upper}", points, exterior, line)
+            rivet_strip(f"RivetsWingRib{t:+.2f}{upper}", points, exterior, line, radius=0.008)
     for c in (0.20, 0.50, 0.80):
         for upper in (True, False):
             points = [wing_point(-0.95 + 1.90 * i / 14.0, c, upper) for i in range(15)]
             tube_from_points(f"WingSpan{c:.2f}{upper}", points, 0.012, exterior, line,
                              resolution=0)
-            rivet_strip(f"RivetsWingSpan{c:.2f}{upper}", points, exterior, line)
+            rivet_strip(f"RivetsWingSpan{c:.2f}{upper}", points, exterior, line, radius=0.008)
 
 
 

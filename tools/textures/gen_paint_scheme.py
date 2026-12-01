@@ -35,7 +35,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -102,6 +102,70 @@ def spray_mottle(canvas: np.ndarray, shape: dict, colors: dict, ppm: float,
     return canvas * (1.0 - alpha) + colour * alpha
 
 
+DEFAULT_CODE_FONT = "game/assets/fonts/BlackOpsOne-Regular.ttf"
+
+
+def _code_font(font_path: Path, height_m: float, ppm: float) -> ImageFont.FreeTypeFont:
+    """Font size whose cap height is height_m at the view's pixels-per-metre."""
+    probe = ImageFont.truetype(str(font_path), 100)
+    bbox = probe.getbbox("H")
+    cap_ratio = max(0.55, (bbox[3] - bbox[1]) / 100.0)
+    return ImageFont.truetype(str(font_path), max(6, int(round(height_m * ppm / cap_ratio))))
+
+
+def _code_image(text: str, font: ImageFont.FreeTypeFont, fill, outline, outline_px: int,
+                tracking_px: float) -> Image.Image:
+    """Rasterise tracked text with an optional outline into a transparent image."""
+    draw = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    widths = [draw.textlength(ch, font=font) for ch in text]
+    cap = font.getbbox("H")[3] - font.getbbox("H")[1]
+    pad = outline_px + 4
+    width = int(round(sum(widths) + tracking_px * max(0, len(text) - 1))) + 2 * pad
+    height = int(round(cap * 1.35)) + 2 * pad
+    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    pen = ImageDraw.Draw(image)
+    x = float(pad)
+    baseline = pad + cap
+    for char, advance in zip(text, widths):
+        pen.text((x, baseline), char, font=font, fill=(*fill, 255), anchor="ls",
+                 stroke_width=outline_px,
+                 stroke_fill=(*outline, 255) if outline is not None else None)
+        x += advance + tracking_px
+    return image
+
+
+def draw_codes(image: Image.Image, view_name: str, view: dict, codes: list[dict],
+               colors: dict, ppm: float) -> None:
+    """Paint squadron codes and serials into a projection master.
+
+    `codes` entries carry `view`, `text`, `at` [u, v] in view metres, `height_m`
+    (cap height), `color`, optional `outline`/`outline_m`, `tracking_m` and
+    `mirror` (port-side views need the text mirrored so it reads correctly
+    from outside).
+    """
+    u0, u1 = view["u_range"]
+    v0, v1 = view["v_range"]
+    for code in codes:
+        if code.get("view") != view_name:
+            continue
+        font_path = ROOT / code.get("font", DEFAULT_CODE_FONT)
+        if not font_path.exists():
+            raise SystemExit(f"missing code font {font_path}")
+        font = _code_font(font_path, float(code["height_m"]), ppm)
+        outline = code.get("outline")
+        outline_px = int(round(float(code.get("outline_m", 0.0)) * ppm))
+        tracking_px = float(code.get("tracking_m", 0.0)) * ppm
+        text = _code_image(code["text"], font, colors[code["color"]],
+                           colors[outline] if outline else None, outline_px, tracking_px)
+        if code.get("mirror"):
+            text = text.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        u, v = code["at"]
+        px = (u - u0) * ppm
+        py = (v1 - v) * ppm
+        image.paste(text, (int(round(px - text.width / 2)),
+                           int(round(py - text.height / 2))), text)
+
+
 def render_view(view: dict, colors: dict, ppm: float) -> Image.Image:
     (u0, u1), (v0, v1) = view["u_range"], view["v_range"]
     width = int(round((u1 - u0) * ppm))
@@ -144,13 +208,16 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     ppm = float(scheme.get("ppm", 100))
     record = {"ppm": ppm, "views": {}}
+    codes = scheme.get("codes", [])
     for name, view in scheme["views"].items():
         image = render_view(view, scheme["colors"], ppm)
+        draw_codes(image, name, view, codes, scheme["colors"], ppm)
         path = out / f"{name}.png"
         image.save(path)
         record["views"][name] = {"file": str(path), "u_range": view["u_range"],
                                  "v_range": view["v_range"]}
         print(f"{name}: {image.width}x{image.height} -> {path}")
+    record["codes"] = codes
     (out / "scheme.json").write_text(json.dumps(record, indent=2) + "\n")
 
 

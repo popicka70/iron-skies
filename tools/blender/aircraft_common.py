@@ -523,6 +523,7 @@ def bake_detail_normal(
         "roundel_blue", "roundel_white", "roundel_red", "roundel_yellow"),
     cage_extrusion: float = 0.08,
     max_ray_distance: float = 0.2,
+    blur_px: float = 0.0,
 ) -> str | None:
     """Bake the detail geometry into a tangent-space normal map and remove it.
 
@@ -578,7 +579,10 @@ def bake_detail_normal(
 
     # Sink the base surface just under the low-poly so a ray cast from the low
     # surface reaches the raised detail tubes first instead of the coincident
-    # airframe (which would bake a flat map everywhere).
+    # airframe (which would bake a flat map everywhere). 1 mm is enough: an
+    # 8 mm sink exposed a vertical ledge at every open edge, which baked as a
+    # saturated sideways normal along the UV island borders (the P-51D's bare
+    # metal showed it as a bright fringe).
     bm = bmesh.new()
     bm.from_mesh(high.data)
     bm.normal_update()
@@ -588,7 +592,7 @@ def bake_detail_normal(
         for vertex in face.verts
     }
     for vertex in base_vertices:
-        vertex.co -= vertex.normal * 0.008
+        vertex.co -= vertex.normal * 0.001
     bm.to_mesh(high.data)
     bm.free()
 
@@ -621,6 +625,10 @@ def bake_detail_normal(
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = 1
+    # Blender's 16 px default exceeds the 0.003 (12 px at 4K) atlas island
+    # margin, so the margin of one island bled strong normals into its
+    # neighbours along every UV seam. 4 px fits inside the gap.
+    scene.render.bake.margin = 4
     bpy.ops.object.bake(
         type="NORMAL",
         normal_space="TANGENT",
@@ -645,6 +653,18 @@ def bake_detail_normal(
     image.filepath_raw = output_path
     image.file_format = "PNG"
     image.save()
+
+    if blur_px > 0.0:
+        # Under-sampled panel tubes alias into 1-2 px saturated sides on a
+        # 4K atlas; a sub-pixel blur restores a smooth normal without losing
+        # the panel lines (the P-51D's bare metal mirrors every texel).
+        import subprocess
+        subprocess.run([
+            "python3", "-c",
+            "import sys; from PIL import Image, ImageFilter; p=sys.argv[1]; "
+            "Image.open(p).filter(ImageFilter.GaussianBlur(float(sys.argv[2]))).save(p)",
+            output_path, str(blur_px)], check=True)
+        image.reload()
 
     # Point the material's Normal Map node at the bake and pack it for export.
     normal_source = None

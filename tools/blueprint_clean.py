@@ -1,28 +1,37 @@
 #!/usr/bin/env python3
-"""Erase non-airframe ink (propeller blades, lowered gear, aerial wires) from a 3-view.
+"""Clean a raster 3-view before `blueprint_extract.py` digitises it.
 
-`tools/blueprint_extract.py` flood-fills each view from its border, so anything
-drawn outside the in-flight silhouette becomes part of the mask, and a wire that
-closes a region fills it solid. Some drawings show the propeller, the gear down
-and the aerial wire; this writes a cleaned copy with those painted white.
+Public-domain drawings carry things that are not the aircraft silhouette:
+propeller blades, extended wheels, ground lines and aerial wires (a wire from
+the canopy to the fin closes a triangle that the flood fill would treat as
+solid). Some views also overlap in x/y, so a rectangular crop of one would
+catch part of another. This tool applies an ordered list of pixel operations
+and writes the cleaned image to the config's `source` path (under the
+git-ignored build/ directory; never into reference-photos/).
+
+The same tool replaces the old `blueprint_clean.py` (Bf 109) and
+`blueprint_prepare.py` (P-51D) pair: one config block, one implementation.
 
 Config, in `art/aircraft/<id>/blueprint.json`:
 
     "clean": {
-      "raw": "reference-photos/<id>/blueprints/<original>.jpg",
-      "erase": [[[x, y], [x, y], ...], ...],    # polygons in raw pixel coords
-      "fill": [[[x, y], ...], ...],             # optional: polygons inked solid
-      "move": [[[x0, y0, x1, y1], [x, y]], ...] # optional: relocate a view
+      "input": "reference-photos/<id>/blueprints/<original>",
+      "canvas": [width, height],                  # optional, white background
+      "ops": [
+        {"polygon": [[x, y], ...], "value": 255}, # 255 erase, 0 ink solid
+        {"rect": [x0, y0, x1, y1]},
+        {"line": [x0, y0, x1, y1], "width": 6},
+        {"move": [x0, y0, x1, y1, x, y]},
+        {"seed_fill": [x, y]}
+      ]
     }
 
-`move` copies a box to a new top-left corner (the canvas grows as needed) and
-whitens the original, for drawings whose views overlap in x/y so a rectangular
-crop of one would also catch another. `fill` inks a polygon solid, e.g. inside a
-spinner whose outline an erased blade root left open. Order: erase, fill, move.
-
-The cleaned image is written to the config's `source` path (git-ignored, like the
-original). Erase polygons must stay outside the airframe outline so the outline
-stays closed.
+Operations run in list order. `value` defaults to 255 (erase); `0` inks a
+polygon solid (e.g. inside a spinner whose outline an erased blade root left
+open). `move` copies a box to a new top-left corner, whitens the original and
+grows the canvas as needed, so views whose bounding boxes overlap in the
+drawing can be given separate, rectangular crops. `seed_fill` floods a hollow
+outline with ink.
 
 Usage:
     python3 tools/blueprint_clean.py --aircraft bf109-g6
@@ -39,6 +48,14 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def ensure_canvas(image: Image.Image, width: int, height: int) -> Image.Image:
+    if width <= image.width and height <= image.height:
+        return image
+    grown = Image.new("L", (max(width, image.width), max(height, image.height)), 255)
+    grown.paste(image, (0, 0))
+    return grown
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--aircraft", required=True)
@@ -46,27 +63,38 @@ def main() -> None:
 
     config = json.loads((ROOT / "art" / "aircraft" / args.aircraft / "blueprint.json")
                         .read_text(encoding="utf-8"))
-    clean = config["clean"]
-    image = Image.open(ROOT / clean["raw"]).convert("RGB")
+    clean = config.get("clean")
+    if not clean:
+        raise SystemExit(f"{args.aircraft}: blueprint.json has no clean block")
+    image = Image.open(ROOT / clean["input"]).convert("L")
+    if "canvas" in clean:
+        image = ensure_canvas(image, int(clean["canvas"][0]), int(clean["canvas"][1]))
     draw = ImageDraw.Draw(image)
-    for polygon in clean["erase"]:
-        draw.polygon([tuple(p) for p in polygon], fill=(255, 255, 255))
-    for polygon in clean.get("fill", []):
-        draw.polygon([tuple(p) for p in polygon], fill=(0, 0, 0))
-    for (x0, y0, x1, y1), (nx, ny) in clean.get("move", []):
-        block = image.crop((x0, y0, x1, y1))
-        draw.rectangle((x0, y0, x1, y1), fill=(255, 255, 255))
-        width = max(image.width, nx + block.width)
-        height = max(image.height, ny + block.height)
-        if (width, height) != image.size:
-            grown = Image.new("RGB", (width, height), (255, 255, 255))
-            grown.paste(image, (0, 0))
-            image = grown
+
+    for op in clean.get("ops", []):
+        if "rect" in op:
+            draw.rectangle(op["rect"], fill=255)
+        elif "line" in op:
+            draw.line(op["line"], fill=255, width=int(op.get("width", 5)))
+        elif "polygon" in op:
+            draw.polygon([tuple(p) for p in op["polygon"]],
+                         fill=int(op.get("value", 255)))
+        elif "seed_fill" in op:
+            ImageDraw.floodfill(image, tuple(op["seed_fill"]), 0, thresh=60)
+        elif "move" in op:
+            x0, y0, x1, y1, x, y = op["move"]
+            region = image.crop((x0, y0, x1, y1))
+            draw.rectangle((x0, y0, x1, y1), fill=255)
+            image = ensure_canvas(image, x + region.width, y + region.height)
+            image.paste(region, (x, y))
             draw = ImageDraw.Draw(image)
-        image.paste(block, (nx, ny))
+        else:
+            raise SystemExit(f"unknown clean op: {sorted(op)}")
+
     target = ROOT / config["source"]
+    target.parent.mkdir(parents=True, exist_ok=True)
     image.save(target)
-    print(f"erased {len(clean['erase'])} regions -> {target.relative_to(ROOT)}")
+    print(f"cleaned {clean['input']} -> {config['source']}")
 
 
 if __name__ == "__main__":

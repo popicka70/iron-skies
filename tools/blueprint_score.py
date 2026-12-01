@@ -32,12 +32,14 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def render_model(aircraft: str, glb: Path, ppm: float, out: Path) -> dict:
+def render_model(aircraft: str, glb: Path, ppm: float, out: Path,
+                 views: list[str]) -> dict:
     subprocess.run(
-        ["blender", "--background", "--python",
+        ["blender", "--background", "--threads", "6", "--python",
          str(ROOT / "tools" / "blender" / "render_silhouette.py"), "--",
          "--glb", str(glb), "--out", str(out), "--prefix", f"{aircraft}-model",
-         "--ppm", str(ppm), "--views", "side,top", "--hide-blades", "--margin", "0.04"],
+         "--ppm", str(ppm), "--views", ",".join(views), "--hide-blades",
+         "--margin", "0.04"],
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     return json.loads((out / f"{aircraft}-model-silhouette.json").read_text())
@@ -110,6 +112,23 @@ def envelope_error(a: np.ndarray, b: np.ndarray, ppm: float) -> tuple[float, flo
     return float(values.mean()), float(np.percentile(values, 95))
 
 
+def dilate(mask: np.ndarray, radius_px: int) -> np.ndarray:
+    if radius_px <= 0:
+        return mask
+    from PIL import ImageFilter
+    image = Image.fromarray((mask * 255).astype(np.uint8))
+    image = image.filter(ImageFilter.MaxFilter(2 * radius_px + 1))
+    return np.asarray(image) >= 128
+
+
+def tolerant_iou(a: np.ndarray, b: np.ndarray, radius_px: int) -> float:
+    """IoU where each mask may lie within radius_px of the other (thin-line drawings)."""
+    da, db = dilate(a, radius_px), dilate(b, radius_px)
+    matched = int(np.logical_and(a, db).sum() + np.logical_and(b, da).sum())
+    total = int(a.sum() + b.sum())
+    return matched / total if total else 0.0
+
+
 def overlay(ref: np.ndarray, model: np.ndarray, path: Path) -> None:
     image = np.full(ref.shape + (3,), 255, np.uint8)
     image[ref & model] = (150, 150, 150)
@@ -135,7 +154,8 @@ def main() -> None:
     record = json.loads(record_path.read_text())
     ppm = float(record["ppm"])
     glb = args.glb or ROOT / "game" / "assets" / "aircraft" / args.aircraft / "model" / f"{args.aircraft}_lod0.glb"
-    rendered = render_model(args.aircraft, glb, ppm, out)
+    views = [name for name in ("side", "top", "front") if name in record["views"]]
+    rendered = render_model(args.aircraft, glb, ppm, out, views)
 
     scores = {"aircraft": args.aircraft, "glb": str(glb.relative_to(ROOT) if glb.is_relative_to(ROOT) else glb), "views": {}}
     for view, info in record["views"].items():
@@ -144,19 +164,63 @@ def main() -> None:
         ref = np.asarray(Image.open(info["file"])) >= 128
         model = model_mask(Path(rendered["views"][view]["file"]), view)
         model = rescale(model, ppm / float(rendered["views"][view]["pixels_per_metre"]))
-        dy, dx, score = best_alignment(ref, model, int(args.search * ppm))
+        exclude_m = float(info.get("exclude_m", 0.0))
+
+        def outside_band(mask: np.ndarray) -> np.ndarray:
+            centre = mask.shape[1] // 2
+            half = int(round(exclude_m * ppm))
+            band = np.ones(mask.shape[1], bool)
+            band[max(0, centre - half):centre + half] = False
+            return mask & band
+
+        ref_align, model_align = ref, model
+        if exclude_m > 0.0:
+            # Front views are scored outside a central band: the drawing shows the
+            # propeller disc/gear down and the model renders them hidden, so only
+            # the outer wings (dihedral, wing height) and nacelles are comparable.
+            ref_align, model_align = outside_band(ref), outside_band(model)
+        dy, dx, score = best_alignment(ref_align, model_align, int(args.search * ppm))
         a, b = place(ref, model, dy, dx)
+        if exclude_m > 0.0:
+            a, b = outside_band(a), outside_band(b)
+        score_half = info.get("score_half")
+        if score_half in ("left", "right"):
+            centre = a.shape[1] // 2
+            if score_half == "right":
+                a[:, :centre] = False
+                b[:, :centre] = False
+            else:
+                a[:, centre:] = False
+                b[:, centre:] = False
+        tolerance_m = float(info.get("tolerance_m", 0.0))
+        raw_score = iou(a, b)
+        if tolerance_m > 0.0:
+            score = tolerant_iou(a, b, int(round(tolerance_m * ppm)))
+        else:
+            score = raw_score
         mean_cm, p95_cm = envelope_error(a, b, ppm)
         overlay(a, b, out / f"{args.aircraft}-overlay-{view}.png")
         scores["views"][view] = {
             "iou": round(score, 4),
+            "raw_iou": round(raw_score, 4),
+            "exclude_m": exclude_m,
+            "tolerance_m": tolerance_m,
+            "score_half": score_half,
             "outline_mean_cm": round(mean_cm, 1),
             "outline_p95_cm": round(p95_cm, 1),
             "offset_m": [round(dx / ppm, 3), round(-dy / ppm, 3)],
             "model_size_m": [round(model.shape[1] / ppm, 3), round(model.shape[0] / ppm, 3)],
             "drawing_size_m": [round(ref.shape[1] / ppm, 3), round(ref.shape[0] / ppm, 3)],
         }
-        print(f"{args.aircraft} {view:5s} IoU {score:.3f}  outline mean {mean_cm:5.1f} cm"
+        label = []
+        if exclude_m > 0.0:
+            label.append(f"excl. ±{exclude_m:.1f} m")
+        if tolerance_m > 0.0:
+            label.append(f"tol ±{tolerance_m*100:.0f} cm")
+        if score_half:
+            label.append(f"{score_half} half")
+        suffix = f" ({', '.join(label)})" if label else ""
+        print(f"{args.aircraft} {view:5s} IoU {score:.3f}{suffix}  outline mean {mean_cm:5.1f} cm"
               f"  p95 {p95_cm:5.1f} cm  model {model.shape[1] / ppm:.2f}x{model.shape[0] / ppm:.2f} m"
               f"  drawing {ref.shape[1] / ppm:.2f}x{ref.shape[0] / ppm:.2f} m")
     if args.json:

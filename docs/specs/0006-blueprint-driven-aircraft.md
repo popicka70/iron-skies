@@ -1,7 +1,7 @@
 # 0006 — Blueprint-driven aircraft geometry and data-authored paint
 
 **Status:** active
-**Updated:** 2026-11-28
+**Updated:** 2026-12-01
 **Area:** rendering, art, tools
 
 ## Goal
@@ -16,11 +16,20 @@ and baked into a non-overlapping UV atlas. The decision record is
 
 ## Current state
 
-- Tools: `tools/blueprint_extract.py` (drawing → masks + `art/aircraft/<id>/profiles.json`),
+- Tools: `tools/blueprint_clean.py` (one ordered cleanup step for every drawing;
+  erases/inks/moves in `blueprint.json`), `tools/blueprint_extract.py` (drawing → masks
+  + `art/aircraft/<id>/profiles.json`; optional `upsample`, `close_px` disk closing and
+  `blob_min_px` speck filtering for low-resolution plates),
   `tools/blueprint_score.py` (GLB vs drawing: IoU, outline error, overlays in
   `build/blueprint/<id>/`), `tools/blender/aircraft_blueprint.py` (profiles → model
   frame curves), `tools/blender/aircraft_paint.py` (shared atlas, normal/AO/paint
   bakes), `tools/textures/gen_paint_scheme.py` and `weather_albedo.py`.
+- Front-view scoring: `blueprint_score.py` renders the front view where the
+  drawing has one, excluding the central propeller/gear band and allowing a
+  thin-line tolerance. The scheme `codes` are rasterised with the OFL
+  `game/assets/fonts/BlackOpsOne-Regular.ttf`.
+- Bake: 4 px normal-map margin (the 16 px default exceeded the 12 px atlas gap),
+  1 mm high-poly sink, optional sub-pixel blur.
 - Data per aircraft: `art/aircraft/<id>/blueprint.json` (drawing, crops, scale,
   stretch), `profiles.json` (generated, committed), `scheme.json` (paint).
 - Drawings live in the git-ignored `reference-photos/<id>/blueprints/` with a
@@ -30,8 +39,15 @@ and baked into a non-overlapping UV atlas. The decision record is
 | --- | --- | --- | --- | --- |
 | Spitfire LF Mk IX | Marek Cel Mk Vb 3-view (CC0), nose +0.35 m | 0.786 → 0.961 | 0.621 → 0.976 | 21,248 |
 | Bf 109 G-6 | B. Huber G-5 3-view (CC BY-SA 2.0 de → model CC BY-SA 4.0) | 0.849 → 0.969 | 0.637 → 0.981 | 18,134 |
-| Ju 88 A-4 | US Navy NAN 15 Aug 1943 plate (PD, low-res) | 0.699 → 0.923 | 0.433 → 0.936 | 20,474 |
+| Ju 88 A-4 | US Navy NAN 15 Aug 1943 plate (PD, low-res) | 0.699 → 0.922 | 0.433 → 0.936 | 20,474 |
 | P-51D-25 | US military 3-view (PD) | 0.835 → 0.980 | 0.633 → 0.974 | 19,234 |
+
+Front-view scores (new, after the follow-up pass; 5 cm tolerance, central
+propeller/gear band excluded): Ju 88 **0.950**, P-51D **0.900**. The Spitfire's
+CC0 3-view has no front view. The Bf 109 front drawing is a schematic section
+(wings drawn at ~1.1°), so its 0.026 is a drawing inconsistency, not a model
+error; the model keeps the historical 6.5° dihedral supported by the side/top
+views and the reference photos.
 
 ## Requirements and constraints
 
@@ -45,6 +61,10 @@ and baked into a non-overlapping UV atlas. The decision record is
 - Determinism and the flight model are untouched; takeoff test stays 832 m.
 - Package size is recorded: the 4K normal map now covers the airframe (Spitfire LOD0
   4.1 → 11 MB); AO is 2K and denoised.
+- Font licence: Black Ops One is SIL OFL 1.1 (`game/assets/fonts/LICENSE`,
+  `OFL.txt`); it is rasterised into the atlas, not shipped as a font feature.
+- Package size after the follow-up pass: LOD0 Spitfire 10.93 MB, Bf 109 11.93,
+  Ju 88 11.88, P-51D 10.72 (total 45.4 MB, was 49.2 MB).
 
 ## Plan
 
@@ -58,7 +78,14 @@ and baked into a non-overlapping UV atlas. The decision record is
 5. [x] Ju 88 A-4 from the public-domain NAN 1943 plate; RLM 70/71/65. *(db428ae)*
 6. [x] AO self-occlusion fix (open skin baked to 0.45), short normal-bake cage, rebake
        of all four, gallery snapshots regenerated. *(ebb2892, 8e4f0df)*
-7. [ ] Follow-ups (see Remaining work).
+7. [x] Follow-ups (see Remaining work).
+   - [x] 7a One drawing-cleanup tool and extractor close/blob options *(5e48189)*.
+   - [x] 7b Normal-bake margin/sink, Ju 88 rivet specks, P-51D normal strength and
+         Ju 88 dihedral measurement *(d2d0262)*.
+   - [x] 7c Squadron codes/serials and the Spitfire C1 fin flash *(c96fdf9)*.
+   - [x] 7d Front-view scoring and front-view extraction *(6f62161)*.
+   - [x] 7e In-flight ground bounce in `Main.cs`/`MultiplayerMain.cs` *(0932188)*.
+   - [x] 7f Gallery exposure tune and final snapshot regeneration *(this commit)*.
 
 ## Acceptance and verification
 
@@ -74,9 +101,13 @@ dotnet build game/IronSkies.Game.csproj && dotnet test && python3 tools/check_li
 godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 832 m
 ```
 
-Spitfire verified 2026-11-28: validator OK (21,248 tris), side IoU 0.961 / outline mean
-2.3 cm, top IoU 0.976 / 10.3 cm (p95 is the cannon barrels), 115/115 tests, licences
-clean, takeoff 832 m, atlas coverage 77 % (was 9 % with overlapping islands).
+Follow-up pass verified 2026-12-01: all four validators OK (tris 21,248 / 18,134 /
+20,474 / 19,234), side/top IoU Spitfire 0.961/0.976, Bf 109 0.969/0.981, Ju 88
+0.922/0.936, P-51D 0.980/0.974; front IoU Ju 88 0.950, P-51D 0.900 (Bf 109 front
+drawing schematic: 0.026; Spitfire drawing has no front view). 145/145 .NET tests,
+276/276 python tests, licences clean (OFL font registered), takeoff 832 m, mission
+landed=1, LOD1/LOD2 rebuilt. LOD0 package total 45.4 MB (was 49.2 MB). Atlas
+coverage 77 % (was 9 % with overlapping islands).
 
 ## Risks / decisions
 
@@ -90,25 +121,67 @@ clean, takeoff 832 m, atlas coverage 77 % (was 9 % with overlapping islands).
 - Paint patterns are original approximations of the official schemes, not traced
   from any profile artwork.
 - The tileable `*_camo_albedo.png` generators remain only as first-build placeholders.
+- **P-51D normal strength is 0.6, not 1.0.** The bake defects were fixed (margin and
+  sink), but at 1.0 a naturally-metallic surface mirrors the correct panel-line
+  relief as scratched foil; 0.6 is the maximum that still reads as an airframe.
+  The other three are at 1.0.
+- **Bf 109 front drawing is schematic.** The Huber front view draws the wings at
+  ~1.1°; the model keeps 6.5°, supported by the side/top drawing and the reference
+  photos. The front IoU is reported, not used to bend the model.
+- **Codes are historically plausible, not a specific airframe claim.** Unit/code
+  choices are cited in each `scheme.json` (`codes_note`); serials and individual
+  letters (Bf 109 `CI+MB`, Spitfire `MH869`, P-51D `WZ-R`/`473108`) are
+  representative. The P-51D-25 block reached units only in early 1945, so its
+  marking is the 78th FG in spring 1945, not June 1944. The Spitfire is a No. 145
+  Sqn (Italy) aircraft because the scheme has no invasion stripes.
+
 
 ## Remaining work
 
-1. Merge `tools/blueprint_clean.py` (Bf 109) and `tools/blueprint_prepare.py` (P-51D)
-   into one drawing-cleanup step, and add `close_px`/blob filtering to the extractor
-   (the Ju 88 plate needed a hand-made derived image).
-2. Visual follow-ups from the snapshots: Ju 88 specks on the wings (normal-map
-   garbage on small parts); P-51D normal map at 0.45 strength; Ju 88 wingtip dihedral
-   vs side drawing. The in-flight skies (`Main.cs`, `MultiplayerMain.cs`) still use a
-   near-black ground hemisphere, so undersides go black from low chase angles there too.
-3. Per-aircraft cockpit eye point and gear contacts in `aircraft.json` that match the
-   real geometry (needs a takeoff/landing validation number).
-4. Squadron codes/serials in the scheme (font rasterisation) and C1 fin flash variants.
-5. Gallery lighting reads bright (upper surfaces wash out); compare against a
-   neutral-exposure reference before tuning paint values.
-6. Front-view drawings: add a front-view score where the drawing has one (dihedral,
-   wing height, nacelle placement are currently only checked in the gallery).
+1. [x] Merge the two drawing-cleanup tools and add `close_px`/blob filtering to the
+   extractor. *(5e48189)*
+2. [x] Visual follow-ups: bake margin/sink, Ju 88 wing specks, P-51D normal strength,
+   Ju 88 wingtip dihedral measured. *(d2d0262)*
+3. [ ] Per-aircraft cockpit eye point and gear contacts in `aircraft.json` that match the
+   real geometry (needs a takeoff/landing validation number). **Still open.**
+4. [x] Squadron codes/serials in the scheme (font rasterisation) and C1 fin flash
+   variants. *(c96fdf9)*
+5. [x] Gallery exposure compared against the reference photos and the neutral apron,
+   then tuned in lighting, not paint. *(this commit)*
+6. [x] Front-view scoring where the drawing has one. *(6f62161)*
+7. [ ] Marking follow-ups: invasion stripes (a Normandy Spitfire/P-51 variant), the
+   78th FG black/white checkered nose, and the in-flight underside still reads dark
+   when the aircraft is backlit (chase view into the sun).
 
 ## Changelog
+
+- 2026-12-01 — Code review fixes: Ju 88 → I./KG 54 `B3+AH` (black codes, unit code
+  ahead of the cross, white individual letter; KG 54 flew against the Normandy
+  beachhead); Spitfire `ZX` moved off the cockpit to between canopy and roundel at
+  roundel height, serial `MK392` (J.E. Johnson's JE-J) → representative `MH869`
+  aft of the Sky band; P-51D codes behind the canopy (`WZ` ahead of the star, `R`
+  behind; `WZ-I` was Landers' aircraft), serial `473108` on the fin, note corrected
+  to spring 1945 (D-25 block). Side/top/front IoU and tris unchanged.
+- 2026-12-01 — Gallery exposure tuned in lighting only (exposure 1.0 → 0.85, sun
+  1.5 → 1.35, fill 0.55 → 0.40, sky ambient 0.8 → 0.7); upper-wing sRGB fell from
+  ~106–116 to ~90–103 on the camouflaged aircraft, compared against the daylight
+  reference photos and the neutral apron. Final snapshot set regenerated.
+- 2026-12-01 — In-flight `Main.cs`/`MultiplayerMain.cs` ground hemisphere matches the
+  gallery apron; before/after low-chase Spitfire and Ju 88 shots in
+  `docs/media/aircraft/snapshots/inflight/`. *(0932188)*
+- 2026-12-01 — Front-view scoring added; Ju 88 0.950, P-51D 0.900 (5 cm tolerance,
+  central band excluded); Bf 109 0.026 is the schematic front drawing. *(6f62161)*
+- 2026-12-01 — Squadron codes/serials (OFL Black Ops One) and the C1 fin flash;
+  historical units cited in the schemes. *(c96fdf9)*
+- 2026-12-01 — Normal bake margin 16 → 4 px, high-poly sink 8 → 1 mm; Ju 88 rivets
+  18 → 8 mm; P-51D 0.45 → 0.6 strength/0.60 roughness; Ju 88 dihedral measured <1°
+  from the drawing and left unchanged; all four rebaked. *(d2d0262)*
+- 2026-12-01 — Drawing cleanup unified; extractor close/blob filtering; Ju 88 from
+  the original NAN JPEG. 3 python tests. *(5e48189)*
+- 2026-11-28 — Ju 88 "dark spine patch" was the near wing's RLM 65 underside seen
+- 2026-12-01 — Drawing cleanup unified in `tools/blueprint_clean.py`; the extractor
+  gained `upsample`/`close_px`/`blob_min_px` and the Ju 88 now extracts from the original
+  NAN JPEG (silhouette IoU 0.996 against the retired hand-closed copy). 3 python tests.
 
 - 2026-11-28 — Ju 88 "dark spine patch" was the near wing's RLM 65 underside seen
   edge-on with no ground bounce (gallery ground hemisphere 0.05/0.08/0.10); the gallery

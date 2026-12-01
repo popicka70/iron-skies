@@ -4,13 +4,13 @@
   "author": "U.S. Military",
   "license": "Public domain",
   "threshold": 160,
-  "prepare": {
+  "clean": {
     "input": "reference-photos/p51d-25/blueprints/North_American_P-51D_Mustang_3-view_line_drawing_(no_specs).png",
     "canvas": [
       2489,
       2600
     ],
-    "erase": [
+    "ops": [
       {
         "seed_fill": [
           185,
@@ -160,6 +160,19 @@
       "flip_x": true,
       "length_m": 9.83,
       "span_m": 11.28
+    },
+    "front": {
+      "source": "reference-photos/p51d-25/blueprints/North_American_P-51D_Mustang_3-view_line_drawing_(no_specs).png",
+      "crop": [
+        60,
+        1100,
+        1490,
+        1710
+      ],
+      "span_m": 11.28,
+      "exclude_m": 2.2,
+      "tolerance_m": 0.05,
+      "note": "Front view score is computed outside the central propeller/gear band with a tolerance equal to tolerance_m. "
     }
   }
 }

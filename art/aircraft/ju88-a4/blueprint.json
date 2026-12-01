@@ -1,13 +1,47 @@
 {
-  "source": "reference-photos/ju88-a4/blueprints/Junkers_Ju_88_A_3sd_NAN15Aug1943_x4_closed.png",
-  "source_original": "reference-photos/ju88-a4/blueprints/Junkers_Ju_88_A_3sd_NAN15Aug1943.jpg",
+  "source": "reference-photos/ju88-a4/blueprints/Junkers_Ju_88_A_3sd_NAN15Aug1943.jpg",
   "source_url": "https://commons.wikimedia.org/wiki/File:Junkers_Ju_88_A_3sd_NAN15Aug1943.jpg",
   "author": "U.S. Navy, Naval Aviation News 15 Aug 1943",
   "license": "Public domain",
-  "note": "433x575 recognition plate upsampled 4x (Lanczos), thresholded and morphologically closed (9 px) before extraction so the white interior detail lines do not leak the flood fill; outlines are filled silhouettes.",
-  "threshold": 128,
+  "note": "433x575 recognition plate. tools/blueprint_extract.py upsamples it 4x (Lanczos), thresholds at 150 and closes the ink with a 10 px disk so the white interior detail lines cannot leak the flood fill; small isolated ink blobs are dropped.",
+  "threshold": 150,
+  "upsample": 4,
+  "close_px": 10,
+  "blob_min_px": 64,
   "views": {
-    "side": {"crop": [284, 1847, 1437, 2123], "flip_x": true, "length_m": 14.36},
-    "top": {"crop": [61, 609, 1669, 1762], "rotate": -90, "flip_y": true, "length_m": 14.36, "span_m": 20.10}
+    "side": {
+      "crop": [
+        284,
+        1847,
+        1437,
+        2123
+      ],
+      "flip_x": true,
+      "length_m": 14.36
+    },
+    "top": {
+      "crop": [
+        61,
+        609,
+        1669,
+        1762
+      ],
+      "rotate": -90,
+      "flip_y": true,
+      "length_m": 14.36,
+      "span_m": 20.1
+    },
+    "front": {
+      "crop": [
+        40,
+        120,
+        1690,
+        360
+      ],
+      "span_m": 20.1,
+      "exclude_m": 1.2,
+      "tolerance_m": 0.05,
+      "note": "Front view score is computed outside the central propeller/gear band with a tolerance equal to tolerance_m. "
+    }
   }
 }

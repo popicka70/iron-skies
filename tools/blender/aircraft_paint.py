@@ -120,11 +120,18 @@ def _hidden(objects: Sequence[bpy.types.Object]):
 
 
 def bake_atlas_normal(targets: Sequence[bpy.types.Object], detail: bpy.types.Object | None,
-                      output_path: str, size: int = 4096) -> None:
+                      output_path: str, size: int = 4096,
+                      cage_extrusion: float = 0.03,
+                      max_ray_distance: float = 0.05,
+                      blur_px: float = 0.0) -> None:
     """Bake the panel-line tubes (`split_detail` output) onto the targets' atlas.
 
     The detail object is removed afterwards; the runtime carries the texture,
-    not the tube geometry.
+    not the tube geometry. A short cage keeps flaps, ailerons and fairings a few
+    cm from the skin out of the ray (8 cm baked them in). The P-51D's control
+    surfaces sit ~7 mm off the wing, so its builder tightens the cage further
+    (4 mm / 12 mm) and lets the 5-6 mm panel tubes bake without catching the
+    neighbouring surfaces.
     """
     if detail is None:
         return
@@ -133,7 +140,9 @@ def bake_atlas_normal(targets: Sequence[bpy.types.Object], detail: bpy.types.Obj
         # Panel tubes stand ~1-2 cm proud; a short cage keeps flaps, ailerons and
         # fairings a few cm from the skin out of the ray (8 cm baked them in).
         bake_detail_normal(proxy, output_path, size=size,
-                           cage_extrusion=0.03, max_ray_distance=0.05)
+                           cage_extrusion=cage_extrusion,
+                           max_ray_distance=max_ray_distance,
+                           blur_px=blur_px)
     bpy.data.objects.remove(proxy, do_unlink=True)
     bpy.data.objects.remove(detail, do_unlink=True)
 
