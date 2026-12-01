@@ -1,0 +1,48 @@
+# World structures inputs for champagne-lorraine-1944 (spec 0010 region R21d).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R21d covers Champagne and Lorraine: Reims, Châlons, Troyes, Verdun, Sedan,
+# Metz, Nancy, Épinal and the Meuse/Meurthe valleys. It is the largest of the
+# four R21 regions and the one that fills the middle of the gap. It reuses R02's
+# France pin (same file and SHA-256, never repinned here), so the whole country
+# is read once and the outline plus bounds_m cut this region out of it.
+#
+# Alsace (R21b) and the Saar/Palatinate (R21c) are earlier in the registry: the
+# France rectangle reaches past both borders, but those regions own the objects
+# inside their own extract outlines first, so this bundle is Champagne and
+# Lorraine only.
+
+era = "lorraine"                      # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Covers lat 48.0–50.2 N, lon 3.2–7.2 E: the projected extent before
+# snapping is east 250,827…568,933 m, north −120,315…155,602 m, sampled along
+# the whole rectangle edge (grid convergence). structures.toml is the only
+# authority for a region's structure bounds (spec 0010 P2).
+bounds_m = [248000, -128000, 576000, 160000]   # west, south, east, north
+tier = "A"
+palette = "lorraine"                  # game/assets/structures/palettes/lorraine.json
+# Ownership follows the France Geofabrik outline inside bounds_m (spec 0010 P7
+# follow-up), so the Belgian/Luxembourg/German strips inside the rectangle are
+# left to R21a/R21b/R21c and never built twice.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# R02/R03/R05's pinned France snapshot. One country file for every French
+# region keeps the tile pipeline on the same country-scale pass and every
+# French region reads exactly the same objects.
+extracts = ["europe/france"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

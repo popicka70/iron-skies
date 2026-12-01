@@ -1,0 +1,40 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289"
+    },
+    "tiles": [
+      "R4_C19"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 55237348,
+      "file": "saarland-261130.osm.pbf",
+      "region": "europe/germany/saarland",
+      "sha256": "eebf5889d785e7459a42d670ac2c4751960f19a519d0bd0b9e81b14d14c8de20"
+    },
+    {
+      "bytes": 277174648,
+      "file": "rheinland-pfalz-261129.osm.pbf",
+      "region": "europe/germany/rheinland-pfalz",
+      "sha256": "3b044a6fd51d3f1a77d94ac1be5f33cee5664d26955e9203b33396d4beeaf83e"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 6060,
+      "file": "saarland.poly",
+      "region": "europe/germany/saarland",
+      "sha256": "8040526158183567be67d876d9a3a88d21b82aeb0913d54d66c2cd2eae75fa03"
+    },
+    {
+      "bytes": 20940,
+      "file": "rheinland-pfalz.poly",
+      "region": "europe/germany/rheinland-pfalz",
+      "sha256": "8222bacc71e3869cec661a457452c8c311a42a1afa0979d561ba6dc0ca8b4c9e"
+    }
+  ]
+}
