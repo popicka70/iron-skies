@@ -350,7 +350,10 @@ public sealed partial class AircraftVisual : Node3D
 
     public void UpdateFrom(AircraftSimulator sim, double delta)
     {
-        UpdateExternal(sim.EngineRpm, sim.FlapPosition, sim.GearPosition, delta);
+        double rpm0 = sim.EngineRpmAt(0);
+        double rpm1 = sim.EngineCount > 1 ? sim.EngineRpmAt(1) : rpm0;
+        double rpm2 = sim.EngineCount > 2 ? sim.EngineRpmAt(2) : rpm1;
+        UpdateEngines(rpm0, rpm1, rpm2, sim.FlapPosition, sim.GearPosition, delta);
         UpdateNeedles(sim);
         _damageDecals?.Update(sim.Damage);
     }
@@ -388,30 +391,41 @@ public sealed partial class AircraftVisual : Node3D
             0.0f, 0.0f, Mathf.DegToRad(startDegrees + fraction * sweepDegrees));
     }
 
-    public void UpdateExternal(double rpm, double flapPosition, double gearPosition, double delta)
+    public void UpdateExternal(double rpm, double flapPosition, double gearPosition, double delta) =>
+        UpdateEngines(rpm, rpm, rpm, flapPosition, gearPosition, delta);
+
+    private void UpdateEngines(
+        double rpm0, double rpm1, double rpm2,
+        double flapPosition, double gearPosition, double delta)
     {
         if (_fallbackPlane is not null)
         {
-            _fallbackPlane.UpdateExternal(rpm, flapPosition, gearPosition, delta);
+            _fallbackPlane.UpdateExternal(rpm0, flapPosition, gearPosition, delta);
             return;
         }
 
         if (_fallbackBomber is not null)
         {
-            _fallbackBomber.UpdateExternal(rpm, flapPosition, gearPosition, delta);
+            _fallbackBomber.UpdateExternal(rpm0, flapPosition, gearPosition, delta);
             return;
         }
 
-        float rpmFraction = (float)(rpm / 3000.0);
-        foreach (Node3D propeller in _propellers)
+        // Engine order is the aircraft.json engines array; the model contract nodes
+        // are Propeller (single), PropellerL then PropellerR (twins).
+        for (int i = 0; i < _propellers.Count; i++)
         {
-            propeller.RotateZ(rpmFraction * 90.0f * (float)delta);
-        }
-
-        bool blurred = rpm > 350.0;
-        foreach (MeshInstance3D disc in _propDiscs)
-        {
-            disc.Visible = blurred;
+            double rpm = i switch
+            {
+                0 => rpm0,
+                1 => rpm1,
+                _ => rpm2,
+            };
+            float rpmFraction = (float)(rpm / 3000.0);
+            _propellers[i].RotateZ(rpmFraction * 90.0f * (float)delta);
+            if (i < _propDiscs.Count)
+            {
+                _propDiscs[i].Visible = rpm > 350.0;
+            }
         }
 
         float flap = (float)flapPosition * 0.7f;
