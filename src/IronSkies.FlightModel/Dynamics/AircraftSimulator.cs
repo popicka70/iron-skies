@@ -27,9 +27,18 @@ public sealed class AircraftSimulator
 {
     private const double MinSpeedForAero = 0.5;
 
+    // Propeller drag coefficients referenced to disc area. Engineering estimates
+    // (see ADR-0012 and game/assets/aircraft/ju88-a4/validation.md).
+    private const double WindmillDragCoefficient = 0.12;
+    private const double FeatherDragCoefficient = 0.015;
+
     private readonly IGroundSurface _ground;
     private readonly IObstacleField _obstacles;
-    private readonly EngineModel _engine;
+    private readonly EngineModel[] _engineModels;
+    private readonly EngineDefinition[] _engineConfigs;
+    private readonly double[] _engineThrottleOverride;
+    private readonly double[] _engineMixtureOverride;
+    private readonly bool[] _engineFailed;
     private readonly WeaponSystem _weapons;
     private double _flapPosition;
     private double _gearPosition = 1.0;
@@ -51,13 +60,106 @@ public sealed class AircraftSimulator
         _flapPosition = System.Math.Clamp(flapDown, 0.0, 1.0);
     }
 
-    public double EngineRpm => _engine.Rpm;
-    public double ManifoldPressureInHg => _engine.ManifoldPressureInHg;
-    public double CoolantC => _engine.CoolantC;
-    public double OilC => _engine.OilC;
-    public double EnginePowerWatts => _engine.PowerWatts;
-    public double BoostSeconds => _engine.BoostSeconds;
+    public double EngineRpm => _engineModels[0].Rpm;
+    public double ManifoldPressureInHg => _engineModels[0].ManifoldPressureInHg;
+    public double CoolantC => _engineModels[0].CoolantC;
+    public double OilC => _engineModels[0].OilC;
+    public double EnginePowerWatts => _engineModels[0].PowerWatts;
+    public double BoostSeconds => _engineModels[0].BoostSeconds;
     public WeaponSystem Weapons => _weapons;
+
+    /// <summary>Number of installed engines (1 for every aircraft without an engines array).</summary>
+    public int EngineCount => _engineModels.Length;
+
+    public double EngineRpmAt(int index) => _engineModels[ClampEngineIndex(index)].Rpm;
+    public double EngineManifoldPressureAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].ManifoldPressureInHg;
+    public double EngineCoolantAt(int index) => _engineModels[ClampEngineIndex(index)].CoolantC;
+    public double EngineOilAt(int index) => _engineModels[ClampEngineIndex(index)].OilC;
+    public double EnginePowerWattsAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].PowerWatts;
+    public bool EngineFailedAt(int index) => _engineModels[ClampEngineIndex(index)].Seized;
+    public bool EngineFeatheredAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].Feathered;
+    public bool EngineWindmillingAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].Windmilling;
+
+    public double TotalEnginePowerWatts
+    {
+        get
+        {
+            double total = 0.0;
+            for (int i = 0; i < _engineModels.Length; i++)
+            {
+                total += _engineModels[i].PowerWatts;
+            }
+
+            return total;
+        }
+    }
+
+    private int ClampEngineIndex(int index) =>
+        index < 0 ? 0 : index >= _engineModels.Length ? _engineModels.Length - 1 : index;
+
+    /// <summary>Overrides one engine's throttle (0…1); <see cref="ClearEngineControls"/> restores the link.</summary>
+    public void SetEngineThrottle(int index, double throttle)
+    {
+        _engineThrottleOverride[ClampEngineIndex(index)] =
+            DeterministicMath.Clamp(throttle, 0.0, 1.0);
+    }
+
+    /// <summary>Overrides one engine's mixture (0…1); <see cref="ClearEngineControls"/> restores the link.</summary>
+    public void SetEngineMixture(int index, double mixture)
+    {
+        _engineMixtureOverride[ClampEngineIndex(index)] =
+            DeterministicMath.Clamp(mixture, 0.0, 1.0);
+    }
+
+    /// <summary>Restores the default linked throttle/mixture for every engine.</summary>
+    public void ClearEngineControls()
+    {
+        for (int i = 0; i < _engineThrottleOverride.Length; i++)
+        {
+            _engineThrottleOverride[i] = -1.0;
+            _engineMixtureOverride[i] = -1.0;
+        }
+    }
+
+    /// <summary>Feathers (or un-feathers) one propeller.</summary>
+    public void SetEngineFeathered(int index, bool feathered)
+    {
+        _engineModels[ClampEngineIndex(index)].Feathered = feathered;
+    }
+
+    /// <summary>Marks one engine as failed (test/AI hook); damage can also seize it.</summary>
+    public void SetEngineFailed(int index, bool failed)
+    {
+        _engineFailed[ClampEngineIndex(index)] = failed;
+    }
+
+    /// <summary>Feathers the engine with the most damage; returns its index or -1.</summary>
+    public int FeatherMostDamagedEngine()
+    {
+        int best = -1;
+        double bestDamage = 0.02;
+        for (int i = 0; i < _engineModels.Length; i++)
+        {
+            double damage = Damage.EngineDamageAt(i);
+            if (!_engineModels[i].Feathered && damage > bestDamage)
+            {
+                bestDamage = damage;
+                best = i;
+            }
+        }
+
+        if (best >= 0)
+        {
+            _engineModels[best].Feathered = true;
+        }
+
+        return best;
+    }
+
 
     /// <summary>Structural health, 0…<see cref="AircraftDefinition.StructuralHealth"/>. The game syncs this from projectile hits.</summary>
     public double Health { get; set; } = 100.0;
@@ -89,7 +191,18 @@ public sealed class AircraftSimulator
         State = initialState ?? AircraftState.CreateAirborne(definition);
         _ground = ground ?? FlatGround.Instance;
         _obstacles = obstacles ?? NoObstacles.Instance;
-        _engine = new EngineModel(definition);
+        _engineConfigs = definition.EngineUnits;
+        _engineModels = new EngineModel[_engineConfigs.Length];
+        _engineThrottleOverride = new double[_engineConfigs.Length];
+        _engineMixtureOverride = new double[_engineConfigs.Length];
+        _engineFailed = new bool[_engineConfigs.Length];
+        for (int i = 0; i < _engineConfigs.Length; i++)
+        {
+            _engineModels[i] = new EngineModel(_engineConfigs[i]);
+            _engineThrottleOverride[i] = -1.0;
+            _engineMixtureOverride[i] = -1.0;
+        }
+
         _weapons = new WeaponSystem(definition, randomSeed);
         Health = definition.StructuralHealth;
     }
@@ -110,8 +223,11 @@ public sealed class AircraftSimulator
         AircraftDefinition d = Definition;
         Damage.Update(Health, d.StructuralHealth);
         Damage.Tick(dt, c.Extinguish);
-        _engine.PowerScale = Damage.EnginePowerScale;
-        _engine.Seized = Damage.EngineSeized;
+        for (int i = 0; i < _engineModels.Length; i++)
+        {
+            _engineModels[i].PowerScale = Damage.EnginePowerScaleFor(i);
+            _engineModels[i].Seized = _engineFailed[i] || Damage.EngineSeizedFor(i);
+        }
 
         _flapPosition = MoveToward(_flapPosition, c.Flaps, dt, d.FlapTravelSeconds);
         _gearPosition = MoveToward(_gearPosition, c.GearDown, dt, d.GearTravelSeconds);
@@ -139,7 +255,16 @@ public sealed class AircraftSimulator
         Vec3 vBody = q.InverseRotate(State.VelocityEnu);
         double speed = vBody.Length;
         AtmosphereSample atm = Isa.Sample(State.AltitudeMeters);
-        _engine.Step(c, atm, dt, State.FuelKg);
+        for (int i = 0; i < _engineModels.Length; i++)
+        {
+            double throttle = _engineThrottleOverride[i] >= 0.0
+                ? _engineThrottleOverride[i]
+                : c.Throttle;
+            double mixture = _engineMixtureOverride[i] >= 0.0
+                ? _engineMixtureOverride[i]
+                : c.Mixture;
+            _engineModels[i].Step(throttle, mixture, c.Radiator, atm, dt, State.FuelKg);
+        }
 
         double alpha = 0.0;
         double beta = 0.0;
@@ -164,16 +289,58 @@ public sealed class AircraftSimulator
         // Lift is perpendicular to the relative wind, in the body X–Z plane, toward "up" (−Z).
         Vec3 liftDirection = new Vec3(vhat.Z, 0.0, -vhat.X).NormalizedOrZero();
 
-        // Power-limited propeller: T = ηP/V, capped by static thrust.
-        double availablePower = _engine.PowerWatts * d.PropellerEfficiency;
-        double effectiveSpeed = DeterministicMath.Clamp(speed, 10.0, 450.0);
-        double thrust = DeterministicMath.Clamp(
-            availablePower / effectiveSpeed, 0.0, d.MaxStaticThrustN);
+        // Power-limited propeller per engine: T = ηP/V, capped by static thrust.
+        // Force and moment are summed at each engine's body position; a propeller
+        // torque reaction is added when the engine declares a rotation.
         Vec3 forceBody = liftDirection * lift
             - vhat * drag
-            + new Vec3(0.0, side, 0.0)
-            + new Vec3(thrust, 0.0, 0.0)
-            + q.InverseRotate(new Vec3(0.0, 0.0, -Isa.Gravity)) * State.MassKg;
+            + new Vec3(0.0, side, 0.0);
+        Vec3 engineMomentBody = Vec3.Zero;
+        double thrust = 0.0;
+        double effectiveSpeed = DeterministicMath.Clamp(speed, 10.0, 450.0);
+        for (int i = 0; i < _engineModels.Length; i++)
+        {
+            EngineModel engine = _engineModels[i];
+            EngineDefinition config = _engineConfigs[i];
+            double availablePower = engine.PowerWatts * config.PropellerEfficiency;
+            double engineThrust = DeterministicMath.Clamp(
+                availablePower / effectiveSpeed, 0.0, config.MaxStaticThrustN);
+            Vec3 engineForce = config.ThrustAxisBody * engineThrust;
+            forceBody += engineForce;
+            thrust += engineThrust;
+            engineMomentBody += Vec3.Cross(config.PositionBody, engineForce);
+
+            double rotationSign = config.RotationSign;
+            if (rotationSign != 0.0 && engine.PowerWatts > 0.0)
+            {
+                double omegaProp = DeterministicMath.Max(engine.Rpm, 1.0)
+                    * DeterministicMath.TwoPi / 60.0;
+                double torque = engine.PowerWatts / omegaProp;
+                engineMomentBody += config.ThrustAxisBody * (-rotationSign * torque);
+            }
+
+            // A failed engine's propeller windmills (high drag); feathering reduces it.
+            if (config.PropellerDiameterM > 0.0 && (engine.Seized || engine.Feathered))
+            {
+                double axialSpeed = vBody.Dot(config.ThrustAxisBody);
+                if (DeterministicMath.Abs(axialSpeed) > 0.5)
+                {
+                    double discArea = DeterministicMath.Pi
+                        * config.PropellerDiameterM * config.PropellerDiameterM * 0.25;
+                    double coefficient = engine.Feathered
+                        ? FeatherDragCoefficient
+                        : WindmillDragCoefficient;
+                    double propDrag = 0.5 * atm.DensityKgM3 * axialSpeed * axialSpeed
+                        * discArea * coefficient;
+                    Vec3 propForce = config.ThrustAxisBody
+                        * (-DeterministicMath.Sign(axialSpeed) * propDrag);
+                    forceBody += propForce;
+                    engineMomentBody += Vec3.Cross(config.PositionBody, propForce);
+                }
+            }
+        }
+
+        forceBody += q.InverseRotate(new Vec3(0.0, 0.0, -Isa.Gravity)) * State.MassKg;
 
         Vec3 omega = State.AngularVelocityBody;
         double qhat = speed > MinSpeedForAero ? omega.Y * d.MeanChordM / (2.0 * speed) : 0.0;
@@ -188,6 +355,7 @@ public sealed class AircraftSimulator
             qbar * d.WingAreaM2 * d.WingSpanM * rollCoef,
             qbar * d.WingAreaM2 * d.MeanChordM * cm,
             qbar * d.WingAreaM2 * d.WingSpanM * yawCoef);
+        momentBody += engineMomentBody;
 
         bool onGround = ApplyGearForces(ref forceBody, ref momentBody, c.Brake, rudder, q, omega);
 
@@ -273,7 +441,14 @@ public sealed class AircraftSimulator
 
     private void BurnFuel(double dt)
     {
-        double burn = (_engine.FuelBurnKgPerSecond + Damage.FuelLeakKgPerSecond) * dt;
+        double burn = 0.0;
+        for (int i = 0; i < _engineModels.Length; i++)
+        {
+            burn += _engineModels[i].FuelBurnKgPerSecond;
+        }
+
+        burn += Damage.FuelLeakKgPerSecond;
+        burn *= dt;
         if (burn <= 0.0 || State.FuelKg <= 0.0)
         {
             return;
