@@ -27,6 +27,7 @@ import hashlib
 import json
 import shutil
 import sys
+import subprocess
 import tarfile
 import tempfile
 import time
@@ -78,13 +79,64 @@ def download(url: str, destination: Path) -> None:
 
 
 def safe_extract(archive: Path, destination: Path) -> None:
+    """Extract a ``.tar`` or ``.tar.xz`` after rejecting absolute/parent paths and links."""
     destination.mkdir(parents=True, exist_ok=True)
-    with tarfile.open(archive, "r:xz") as tar:
+    with tarfile.open(archive, "r:*") as tar:
         for member in tar.getmembers():
             name = PurePosixPath(member.name)
             if name.is_absolute() or ".." in name.parts:
                 raise RuntimeError(f"unsafe archive member: {member.name}")
-        tar.extractall(destination)
+            if not (member.isfile() or member.isdir()):
+                raise RuntimeError(f"unsupported archive member type: {member.name}")
+        tar.extractall(destination, filter="data")
+
+
+def entry_parts(entry: dict) -> list[dict]:
+    """Archive parts of a manifest entry (version 2 ``parts`` or version 1 ``file``)."""
+    if entry.get("parts"):
+        return entry["parts"]
+    return [{"file": entry["file"], "sha256": entry.get("sha256"),
+             "url": entry.get("url", "")}]
+
+
+def gh_download(repo: str, tag: str, file: str, destination: Path) -> None:
+    """Download one release asset with the GitHub CLI (works for private repos)."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    command = ["gh", "release", "download", tag, "--repo", repo,
+               "--pattern", file, "--output", str(destination), "--clobber"]
+    result = subprocess.run(command, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(f"gh release download failed for {file} "
+                           f"(is `gh auth login` done?)")
+
+
+def fetch_part(manifest: dict, part: dict, source_dir: Path | None,
+               scratch: Path) -> Path:
+    """Local path of a verified part: from ``source_dir``, ``gh`` or HTTPS."""
+    name = part["file"]
+    if source_dir is not None:
+        archive = source_dir / name
+        if not archive.exists():
+            raise RuntimeError(f"archive missing: {archive}")
+    else:
+        archive = scratch / f".{name}.part"
+        release = manifest.get("release") or {}
+        url = part.get("url") or (urllib.parse.urljoin(
+            manifest["baseUrl"].rstrip("/") + "/", name) if manifest.get("baseUrl") else "")
+        if release.get("repo") and release.get("tag") and shutil.which("gh"):
+            print(f"downloading {name} from {release['repo']} {release['tag']}")
+            gh_download(release["repo"], release["tag"], name, archive)
+        elif url:
+            print(f"downloading {url}")
+            download(url, archive)
+        else:
+            raise RuntimeError(f"no download source for {name}")
+    actual = sha256(archive)
+    if actual != part.get("sha256"):
+        if source_dir is None:
+            archive.unlink(missing_ok=True)
+        raise RuntimeError(f"checksum mismatch for {name}: {actual}")
+    return archive
 
 
 def entry_names(entry: dict) -> set[str]:
@@ -104,7 +156,7 @@ def find_entry(manifest: dict, bundle_id: str) -> dict | None:
     )
 
 
-def install_structures(entry: dict, archive: Path, dest: Path, force: bool) -> int:
+def install_structures(entry: dict, archives: list[Path], dest: Path, force: bool) -> int:
     """Install ``structures-<id>.tar.xz`` next to, never over, the id's terrain."""
     region = entry["id"]
     target = dest / region / "structures"
@@ -118,8 +170,9 @@ def install_structures(entry: dict, archive: Path, dest: Path, force: bool) -> i
 
     temp = Path(tempfile.mkdtemp(prefix=f".{region}-structures-", dir=dest))
     try:
-        print(f"extracting {archive.name} ...")
-        safe_extract(archive, temp)
+        for archive in archives:
+            print(f"extracting {archive.name} ...")
+            safe_extract(archive, temp)
         source = temp / region / "structures"
         if not source.is_dir():
             print(f"archive has no {region}/structures/ directory", file=sys.stderr)
@@ -146,7 +199,7 @@ def install_structures(entry: dict, archive: Path, dest: Path, force: bool) -> i
             json.dumps({
                 "kind": "structures",
                 "id": region,
-                "sha256": entry["sha256"],
+                "sha256": [part.get("sha256") for part in entry_parts(entry)],
                 "digest": actual_digest,
                 "installed": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             }, indent=2) + "\n",
@@ -180,46 +233,35 @@ def install(
             print(f"{entry['id']} already installed at {already} (use --force)")
         return 0
 
-    archive_name = entry["file"]
-    if source_dir is not None:
-        archive = source_dir / archive_name
-    else:
-        url = entry.get("url") or urllib.parse.urljoin(
-            manifest.get("baseUrl", ""), archive_name)
-        if not url:
-            print(f"no URL for {bundle_id}", file=sys.stderr)
-            return 1
-        archive = dest / f".{archive_name}.part"
-        print(f"downloading {url}")
-        download(url, archive)
-
-    if not archive.exists():
-        print(f"archive missing: {archive}", file=sys.stderr)
-        return 1
-    actual = sha256(archive)
-    if actual != entry.get("sha256"):
-        print(f"checksum mismatch for {archive.name}: {actual}", file=sys.stderr)
-        if source_dir is None:
-            archive.unlink(missing_ok=True)
-        return 1
-
+    archives: list[Path] = []
     try:
+        for part in entry_parts(entry):
+            archives.append(fetch_part(manifest, part, source_dir, dest))
         if kind == "structures":
-            return install_structures(entry, archive, dest, force)
-        return install_terrain(entry, archive, dest)
+            return install_structures(entry, archives, dest, force)
+        return install_terrain(entry, archives, dest)
+    except RuntimeError as error:
+        print(str(error), file=sys.stderr)
+        return 1
     finally:
         if source_dir is None:
-            archive.unlink(missing_ok=True)
+            for archive in archives:
+                archive.unlink(missing_ok=True)
 
 
-def install_terrain(entry: dict, archive: Path, dest: Path) -> int:
+def install_terrain(entry: dict, archives: list[Path], dest: Path) -> int:
     bundle_id = entry["id"]
-    actual = entry["sha256"]
+    actual = [part.get("sha256") for part in entry_parts(entry)]
     target = dest / bundle_id
     temp = Path(tempfile.mkdtemp(prefix=f".{bundle_id}-", dir=dest))
     try:
-        print(f"extracting {archive.name} ...")
-        safe_extract(archive, temp)
+        for archive in archives:
+            print(f"extracting {archive.name} ...")
+            safe_extract(archive, temp)
+        # Structures of the same id live inside the terrain directory; keep them.
+        kept = target / "structures"
+        if kept.is_dir() and not (temp / "structures").exists():
+            kept.rename(temp / "structures")
         if target.exists():
             shutil.rmtree(target)
         temp.rename(target)
@@ -256,7 +298,7 @@ def main(argv: list[str]) -> int:
             label = entry.get("name") or entry["id"]
             print(f"{kind:10} {label:28} "
                   f"{entry['bytes'] / 1_048_576:8.1f} MiB  "
-                  f"{entry.get('url', entry['file'])}")
+                  f"{len(entry_parts(entry))} part(s)")
         return 0
 
     if not args.bundle:

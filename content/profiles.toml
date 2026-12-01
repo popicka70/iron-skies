@@ -1,0 +1,15 @@
+# Content profiles for tools/fetch_assets.py (ADR-0013).
+# `bundles` lists manifest ids; "terrain:*" / "structures:*" select every pack of that kind.
+# A clone already contains the Normandy sample and the europe-1944 overview.
+
+[profiles.minimal]
+description = "Nothing extra: the committed Normandy sample only"
+bundles = []
+
+[profiles.normandy]
+description = "Normandy theatre with its world structures"
+bundles = ["structures-normandy-1944"]
+
+[profiles.europe]
+description = "Full Europe 1944 theatre: height/ortho tiles, continental layers, mountain patches, every structures region"
+bundles = ["terrain:*", "structures:*"]

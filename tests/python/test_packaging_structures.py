@@ -113,7 +113,8 @@ class StructurePackagingTests(unittest.TestCase):
         self.assertEqual(entry["id"], "fixture")
         self.assertEqual(entry["name"], "structures-fixture")
         self.assertEqual(entry["file"], "structures-fixture.tar.xz")
-        self.assertEqual(entry["url"], "structures-fixture.tar.xz")
+        self.assertEqual(entry["parts"][0]["file"], entry["file"])
+        self.assertEqual(entry["parts"][0]["url"], "")  # no --base-url
         self.assertEqual(entry["sha256"], pack.sha256(out / entry["file"]))
         self.assertEqual(entry["digest"], self.digest)
         expected_files = [self.manifest_path,
@@ -248,7 +249,7 @@ class TerrainBundleRegressionTests(unittest.TestCase):
             )
             self.assertEqual(code, 0, output)
             entry = json.loads((out / "manifest.json").read_text())["bundles"][0]
-            self.assertNotIn("kind", entry)
+            self.assertEqual(entry["kind"], "terrain")
 
             dest = root / "dest"
             code, output = quiet(

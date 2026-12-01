@@ -11,6 +11,48 @@ godot --path game
 Requirements: .NET SDK 10, Godot 4.7.2 .NET build. The simulation library builds without
 Godot.
 
+## Getting the generated content (fresh clone)
+
+A clone contains the code, the aircraft (Git LFS: run `git lfs install` before cloning)
+and the Normandy sample. The continental terrain, the mountain patches and the
+world-structures regions are generated data (~8.3 GiB packed) published as GitHub
+Release packs (ADR-0013) and pinned by `content/manifest.json`:
+
+```bash
+gh auth login                                   # while the repository is private
+python3 tools/fetch_assets.py --list            # profiles and sizes
+python3 tools/fetch_assets.py --profile europe  # or: minimal, normandy
+```
+
+Every part is SHA-256 verified and every structures region is digest-verified after
+install; installed bundles are skipped unless `--force`. `content/profiles.toml` defines
+the profiles.
+
+Publishing a new content version (build machine only — the content cannot be rebuilt in
+CI):
+
+```bash
+SOURCE=game/assets/terrain JOBS=6 tools/publish_content.sh --tag content-YYYY.MM.DD --dry-run
+tools/publish_content.sh --tag content-YYYY.MM.DD   # draft release + upload + content/manifest.json
+```
+
+The script checks licences, refuses structures bundles with checker issues, packs
+reproducible archives (xz only where it pays; parts below 1.8 GiB for GitHub's 2 GiB
+asset limit), round-trips an install of every pack and compares it byte for byte with the
+source, and only then creates a **draft** release. Review and publish the draft, then
+commit the updated `content/manifest.json` in a PR.
+
+Dry run 2026-12-01 (`content-2026.12.01`, not uploaded): 35 packs in 39 files, 8.32 GiB,
+largest part 1.76 GiB, 868 s with 4 jobs, round trip 0 mismatching files.
+
+| Pack | Packed | Notes |
+| --- | --- | --- |
+| `europe-30m-tiles-1944` | 5.41 GiB, 4 parts | `.r16z` + JPEG ortho: plain tar (xz gains < 1 %) |
+| `europe-90m-tiles-1944` | 0.48 GiB, 2 parts | raw `.r16`: xz to 25 % |
+| `europe-250m/500m-1944` | 118 MiB | xz |
+| 18 mountain patches + `france-northwest-1944` | 0.6 GiB | xz, 15–37 % |
+| 13 structures regions | 1.7 GiB | plain tar (cells are already dense; tar headers add 3–9 %) |
+
 ## Release exports
 
 Install the **mono export templates** for 4.7.2 once:
@@ -82,15 +124,11 @@ Normandy sample (the terrain profile differs from the full Europe set). The opti
 continental bundles are installed separately:
 
 ```bash
-# build a package set (local; generated data is not committed)
-python3 tools/package_terrain.py --out build/terrain \
-    --base-url https://example.invalid/iron-skies/terrain
-
-# installer/first-run helper: list, then install one or more bundles
+# installer/first-run helper over a local or published manifest
 python3 tools/fetch_terrain_bundle.py \
-    --manifest build/terrain/manifest.json --list
+    --manifest content/manifest.json --list
 python3 tools/fetch_terrain_bundle.py \
-    --manifest build/terrain/manifest.json \
+    --manifest content/manifest.json \
     --bundle europe-500m-1944 --bundle europe-250m-1944
 ```
 
@@ -103,7 +141,7 @@ theatre is not installed and only lists installed start locations.
 
 World-structures bundles are optional downloads too (spec 0010 P8). A region's bundle
 lives in `game/assets/terrain/<id>/structures/` and is packaged as
-`structures-<id>.tar.xz`, with archive paths rooted at `<id>/structures/`:
+`structures-<id>.tar` (or `.tar.xz` when xz pays), with archive paths rooted at `<id>/structures/`:
 
 ```bash
 # package one region, several regions, or every installed bundle
@@ -129,8 +167,8 @@ manifest. The optional archive is independent of the region's terrain bundle: in
 one only adds `<id>/structures/` next to the terrain files, and reinstalling with
 `--force` replaces that directory alone.
 
-Measured locally: `structures-normandy-1944.tar.xz` is **8.7 MiB** (99.8 % of 8.8 MiB
-uncompressed) for 434 cells and 30 blocks.
+Measured locally: `structures-normandy-1944` is **9.0 MiB** as a plain tar (xz saved only
+0.2 %) for 434 cells and 30 blocks.
 
 The full presets still include every generated layer; the measured Linux full export is
 ~11 GB and boots headless. Windows keeps its sidecar `.pck` next to the `.exe`; ship both
