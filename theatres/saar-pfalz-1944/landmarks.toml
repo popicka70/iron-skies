@@ -1,0 +1,106 @@
+# Named landmarks for saar-pfalz-1944 (spec 0010 R21c column 4, spec 0009 step
+# 13 schema). The game assembles each one from its kind recipe in LandmarkKit.cs;
+# the ring in structures/landmarks.json comes from the pinned Saarland and
+# Rhineland-Palatinate PBFs (ODbL 1.0).
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned 2026-11-29/30 extracts, not on the
+# website. Heights are metres above the landmark's ground.
+#
+# Ownership: R07 rhine-ruhr-1944 is earlier in the registry and its extract
+# outline owns Burg Eltz (50.205 N) and the Marksburg (50.274 N), so both are
+# R07's and not listed here. The Westwall bunkers are deliberately not landmarks:
+# there are thousands and the generic `fort` records already carry the line.
+
+[[landmark]]
+id = "porta-nigra"
+name = "Porta Nigra, Trier"
+kind = "belfry"
+source = "osm"
+# `relation/1739171` (building=city_gate, historic=city_gate, wikidata Q152339,
+# heritage=1), the Roman gate.
+osm = "relation/1739171"
+# The gate is 30 m high (Wikipedia de:Porta Nigra); there is no Roman-gate
+# recipe, and the flat-topped square belfry is the closest single mass. The
+# two half-round towers and the courtyard are not modelled.
+height_m = 30.0
+shaft_m = 28.0
+top = "flat"
+style = "romanesque"
+
+[[landmark]]
+id = "trier-cathedral"
+name = "Trierer Dom St. Peter"
+kind = "cathedral"
+source = "osm"
+# `way/50284360` (building=cathedral, name "Dom St. Peter zu Trier", wikidata
+# Q5920, heritage=1).
+osm = "way/50284360"
+# The Romanesque westwork towers read at ~45 m (reasoned); the nave ridge is a
+# reasoned 30 m. The 1944 cathedral stood (war damage repaired after 1945).
+height_m = 30.0
+west_towers_m = 45.0
+style = "romanesque"
+
+[[landmark]]
+id = "mainz-cathedral"
+name = "Hoher Dom St. Martin zu Mainz"
+kind = "cathedral"
+source = "osm"
+# `way/155551498` (building=cathedral, wikidata Q666960, start_date 1009),
+# the cathedral footprint.
+osm = "way/155551498"
+# The six towers dominate; the crossing towers are ~83 m (brief / Wikipedia
+# de:Mainzer Dom). The recipe has no west front (`west_towers_m = 0`) and one
+# crossing tower at 83 m, the closest reading; the nave ridge is a reasoned
+# 30 m. Mainz is inside R21c's Rhineland-Palatinate ownership (south of R07's
+# 50.3 N edge).
+height_m = 30.0
+west_towers_m = 0.0
+crossing_m = 83.0
+crossing_spire = true
+style = "romanesque"
+
+[[landmark]]
+id = "saarbruecken-ludwigskirche"
+name = "Ludwigskirche, Saarbrücken"
+kind = "church"
+source = "osm"
+# `way/35759947` (building=church, height=50, wikidata Q539324, start_date
+# 1775), the baroque church on the Ludwigsplatz.
+osm = "way/35759947"
+# The single tower is 50 m (OSM height and Wikipedia de:Ludwigskirche
+# (Saarbrücken)); the nave ridge is a reasoned 20 m. The tower has a flat,
+# balustraded top, so `west_spire = false`.
+height_m = 20.0
+west_towers_m = 50.0
+west_spire = false
+style = "baroque"
+
+[[landmark]]
+id = "reichsburg-cochem"
+name = "Reichsburg Cochem"
+kind = "castle"
+source = "osm"
+# `way/185586738` (historic=castle, castle_type=defensive, wikidata Q506465),
+# the castle above Cochem.
+osm = "way/185586738"
+# Curtain wall ≈ 12 m and the keep ≈ 25 m (reasoned from the 113 x 108 m plan);
+# the 19th-century rebuild is the 1944 form.
+height_m = 12.0
+keep_m = 25.0
+style = "medieval"
+
+[[landmark]]
+id = "trifels"
+name = "Reichsburg Trifels"
+kind = "castle"
+source = "osm"
+# `way/314076805` (historic=castle, name "Reichsburg Trifels", wikidata Q559202),
+# the castle on its sandstone ridge.
+osm = "way/314076805"
+# The curtain wall reads at ~10 m and the keep (the keep-like main tower) at
+# ~30 m (reasoned from the 63 x 147 m plan); the castle stood in 1944.
+height_m = 10.0
+keep_m = 30.0
+style = "medieval"
