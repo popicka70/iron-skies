@@ -7,6 +7,16 @@ using IronSkies.FlightModel.Math;
 namespace IronSkies.FlightModel.Replay;
 
 /// <summary>
+/// Per-engine control state for one replay frame. Absent engine frames mean the
+/// legacy single-engine format (version 1); present frames use version 2.
+/// </summary>
+public readonly record struct EngineControlFrame(
+    double Throttle,
+    double Mixture,
+    bool Feathered,
+    bool Failed);
+
+/// <summary>
 /// A recorded solo flight: initial aircraft state, fixed timestep and one controls
 /// snapshot per simulation step. AI aircraft and combat damage are intentionally not
 /// part of this first replay format.
@@ -18,27 +28,41 @@ public sealed class ReplayData
     public double InitialHealth { get; init; } = 1000.0;
     public double Dt { get; init; } = 1.0 / 240.0;
     public required Controls[] Frames { get; init; }
+
+    /// <summary>
+    /// Optional per-engine frames, parallel to <see cref="Frames"/>. Null/empty keeps
+    /// the version-1 byte stream; otherwise the codec writes version 2.
+    /// </summary>
+    public EngineControlFrame[][]? EngineFrames { get; init; }
 }
 
 /// <summary>Binary replay codec. Little-endian, one versioned stream.</summary>
 public static class ReplayCodec
 {
     private static ReadOnlySpan<byte> Magic => "ISRP"u8;
-    private const byte Version = 1;
+    private const byte Version1 = 1;
+    private const byte Version2 = 2;
 
     public static byte[] Encode(ReplayData replay)
     {
+        bool hasEngines = replay.EngineFrames is { Length: > 0 };
+        if (hasEngines && replay.EngineFrames!.Length != replay.Frames.Length)
+        {
+            throw new ArgumentException("EngineFrames must be parallel to Frames.");
+        }
+
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         writer.Write(Magic);
-        writer.Write(Version);
+        writer.Write(hasEngines ? Version2 : Version1);
         writer.Write(replay.AircraftId);
         writer.Write(replay.Dt);
         writer.Write(replay.InitialHealth);
         WriteState(writer, replay.InitialState);
         writer.Write(replay.Frames.Length);
-        foreach (Controls c in replay.Frames)
+        for (int frame = 0; frame < replay.Frames.Length; frame++)
         {
+            Controls c = replay.Frames[frame];
             writer.Write(c.Elevator);
             writer.Write(c.Aileron);
             writer.Write(c.Rudder);
@@ -53,6 +77,26 @@ public static class ReplayCodec
             writer.Write(c.Mixture);
             writer.Write(c.Fire);
             writer.Write(c.Extinguish);
+
+            if (!hasEngines)
+            {
+                continue;
+            }
+
+            EngineControlFrame[] engines = replay.EngineFrames![frame];
+            if (engines.Length > 255)
+            {
+                throw new ArgumentException("At most 255 engines per replay frame.");
+            }
+
+            writer.Write((byte)engines.Length);
+            foreach (EngineControlFrame engine in engines)
+            {
+                writer.Write(engine.Throttle);
+                writer.Write(engine.Mixture);
+                writer.Write(engine.Feathered);
+                writer.Write(engine.Failed);
+            }
         }
 
         writer.Flush();
@@ -67,8 +111,13 @@ public static class ReplayCodec
             using var stream = new MemoryStream(data, writable: false);
             using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
             Span<byte> magic = stackalloc byte[4];
-            if (reader.Read(magic) != 4 || !magic.SequenceEqual(Magic)
-                || reader.ReadByte() != Version)
+            if (reader.Read(magic) != 4 || !magic.SequenceEqual(Magic))
+            {
+                return false;
+            }
+
+            byte version = reader.ReadByte();
+            if (version != Version1 && version != Version2)
             {
                 return false;
             }
@@ -86,6 +135,9 @@ public static class ReplayCodec
             }
 
             var frames = new Controls[count];
+            EngineControlFrame[][]? engineFrames = version == Version2
+                ? new EngineControlFrame[count][]
+                : null;
             for (int i = 0; i < count; i++)
             {
                 frames[i] = new Controls(
@@ -103,6 +155,27 @@ public static class ReplayCodec
                     Mixture: reader.ReadDouble(),
                     Fire: reader.ReadBoolean(),
                     Extinguish: reader.ReadBoolean());
+
+                if (engineFrames is null)
+                {
+                    continue;
+                }
+
+                int engines = reader.ReadByte();
+                if (engines > 64)
+                {
+                    return false;
+                }
+
+                engineFrames[i] = new EngineControlFrame[engines];
+                for (int e = 0; e < engines; e++)
+                {
+                    engineFrames[i][e] = new EngineControlFrame(
+                        Throttle: reader.ReadDouble(),
+                        Mixture: reader.ReadDouble(),
+                        Feathered: reader.ReadBoolean(),
+                        Failed: reader.ReadBoolean());
+                }
             }
 
             replay = new ReplayData
@@ -112,6 +185,7 @@ public static class ReplayCodec
                 InitialHealth = health,
                 InitialState = state,
                 Frames = frames,
+                EngineFrames = engineFrames,
             };
             return true;
         }

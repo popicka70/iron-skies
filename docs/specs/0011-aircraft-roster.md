@@ -43,7 +43,7 @@ A type can move up a tier later; its model and data are reused.
 
 | # | System | Needed by | Notes |
 | --- | --- | --- | --- |
-| S1 | Multi-engine propulsion: `engines[]` with position, rotation, power curve, per-engine damage/feathering; asymmetric thrust yaw | all twins and four-engine types (Ju 88 too) | keep single-engine data byte-compatible (absent = today) |
+| S1 | Multi-engine propulsion: `engines[]` with position, rotation, power curve, per-engine damage/feathering; asymmetric thrust yaw | all twins and four-engine types (Ju 88 too) | keep single-engine data byte-compatible (absent = today). Implemented 2026-12-01 ([ADR-0012](../adr/0012-multi-engine-propulsion.md)): loader/physics/damage/feather/net+replay/HUD/audio; Ju 88 A-4 on two Jumo 211J (validation re-run, all bands pass). Awaiting orchestrator tick. |
 | S2 | Defensive gunners: turret/flexible mounts with arcs, AI gunner with lead and skill, ammo, crew damage | bombers, Bf 110, Mosquito NF no | determinism rules of the FDM apply to the server sim |
 | S3 | Jet propulsion (Jumo 004 spool, throttle limits, flame-out) | Me 262, Ar 234 | |
 | S4 | Formation AI and bomber stream (box formations, station keeping) | tier B bombers | builds on existing AI |
@@ -64,7 +64,7 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
 | W1-01 | `fw190-a8` | Focke-Wulf Fw 190 A-8 | Axis | fighter | A | | | | | | | | | SPEC.md open question; main Luftwaffe fighter over Normandy |
 | W1-02 | `p47d-25` | Republic P-47D-25 Thunderbolt | Allied | fighter-bomber | A | | | | | | | | | bubble canopy; needs S5 |
 | W1-03 | `typhoon-1b` | Hawker Typhoon Mk Ib | Allied | fighter-bomber | A | | | | | | | | | RP-3 rockets (S5); Falaise |
-| W1-04 | `ju88-a4` | Junkers Ju 88 A-4 (upgrade) | Axis | bomber | B | x | x | x | x | | | | x | needs S1 + S2 |
+| W1-04 | `ju88-a4` | Junkers Ju 88 A-4 (upgrade) | Axis | bomber | B | x | x | x | x | x | | | x | needs S1 + S2 |
 | W1-05 | `b17g` | Boeing B-17G Flying Fortress | Allied | heavy bomber | B | | | | | | | | | needs S1, S2, S4 |
 | W1-06 | `lancaster-b1` | Avro Lancaster B.I | Allied | heavy bomber | B | | | | | | | | | night bomber; S1, S2, S4 |
 | W1-07 | `c47` | Douglas C-47 Skytrain / Dakota | Allied | transport | B | | | | | | | | | D-Day drops; invasion stripes; S1 |
@@ -142,7 +142,12 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
 
 ## Plan
 
-1. [ ] S1 multi-engine propulsion; Ju 88 migrated to two engines (validation re-run).
+1. [x] S1 multi-engine propulsion; Ju 88 migrated to two engines (validation re-run).
+   *Notes (2026-12-01):* ADR-0012, `engines[]` loader, per-engine thrust/moment/torque,
+   per-engine damage/feathering, snapshot/replay types 9/10 and replay v2, HUD/audio,
+   Ju 88 two-engine data and `validation.md`. The four aircraft golden trajectories are
+   unchanged when `engines` is absent; Ju 88 before/after and the one-engine-out numbers
+   are in `game/assets/aircraft/ju88-a4/validation.md`. Orchestrator ticks this step.
 2. [ ] Wave 1 tier A: Fw 190 A-8, P-47D-25, Typhoon Mk Ib (columns 1–8 each).
 3. [ ] S5 loadouts (needed by P-47/Typhoon column 6).
 4. [ ] S2 defensive gunners and S4 formation AI.
@@ -177,4 +182,5 @@ merge.
 
 ## Changelog
 
+- 2026-12-01 — S1 multi-engine propulsion (ADR-0012): optional `engines[]`, per-engine thrust/torque/damage/feathering, net message types 9/10, replay v2; single-engine aircraft byte-identical. Ju 88 A-4 on two Jumo 211J: 483 km/h at 5,300 m (target 470), climb 7.0 m/s, stall 180 km/h; one engine out holds level at 110 m/s with −0.215 rudder trim. Follow-up: the game flies the Ju 88 at 10,100 kg, validation is at 12,500 kg.
 - 2026-12-01 — spec created: 44 types in three waves plus tier C, systems S1–S6.

@@ -425,6 +425,8 @@ public sealed partial class NetworkServer : Node
             double engine = 0.0;
             double control = 0.0;
             double fuel = 0.0;
+            int engineCount = victim.Definition.EngineCount;
+            double[] engineByEngine = engineCount > 1 ? new double[engineCount] : Array.Empty<double>();
             foreach (ServerPlayer attacker in _players.Values)
             {
                 if (attacker.Id == victim.Id)
@@ -437,10 +439,16 @@ public sealed partial class NetworkServer : Node
                     engine += hit.EngineDamage;
                     control += hit.ControlDamage;
                     fuel += hit.FuelDamage;
+                    for (int i = 0; i < engineByEngine.Length
+                        && i < hit.EngineDamageByEngine.Length; i++)
+                    {
+                        engineByEngine[i] += hit.EngineDamageByEngine[i];
+                    }
                 }
             }
 
             victim.Sim.Damage.SetComponents(engine, control, fuel);
+            victim.Sim.Damage.SetEngineComponents(engineByEngine);
         }
 
         if (_obstacles is StructureObstacleField obstacleField)
@@ -568,6 +576,10 @@ public sealed partial class NetworkServer : Node
             Health = victim.Definition.StructuralHealth,
             Static = false,
         };
+        if (victim.Definition.EngineCount > 1)
+        {
+            target.ConfigureEngines(victim.Definition.EngineUnits);
+        }
         owner.Targets[victim.Id] = target;
         owner.Sim.AddTarget(target);
     }

@@ -166,6 +166,7 @@ public partial class Main : Node3D
     private bool _fire;
     private bool _prevFlapKey;
     private bool _prevGearKey;
+    private bool _prevFeatherKey;
     private bool _airStart;
     private MissionKind _missionKind;
     private bool _strikeStart;
@@ -227,6 +228,7 @@ public partial class Main : Node3D
     private string? _replayPath;
     private ReplayData? _replayData;
     private readonly List<Controls> _recordFrames = new();
+    private readonly List<EngineControlFrame[]> _recordEngineFrames = new();
     private AircraftState? _recordInitial;
     private double _recordInitialHealth;
     private bool _replaying;
@@ -557,10 +559,28 @@ public partial class Main : Node3D
 
             if (_replaying && _replayData is not null)
             {
-                Controls frame = _replayIndex < _replayData.Frames.Length
-                    ? _replayData.Frames[_replayIndex]
+                int frameIndex = _replayIndex;
+                Controls frame = frameIndex < _replayData.Frames.Length
+                    ? _replayData.Frames[frameIndex]
                     : Controls.Neutral;
                 _replayIndex++;
+                if (_replayData.EngineFrames is { } engineFrames
+                    && frameIndex < engineFrames.Length)
+                {
+                    EngineControlFrame[] engines = engineFrames[frameIndex];
+                    for (int e = 0; e < engines.Length; e++)
+                    {
+                        _sim.SetEngineThrottle(e, engines[e].Throttle);
+                        _sim.SetEngineMixture(e, engines[e].Mixture);
+                        _sim.SetEngineFeathered(e, engines[e].Feathered);
+                        _sim.SetEngineFailed(e, engines[e].Failed);
+                    }
+                }
+                else
+                {
+                    _sim.ClearEngineControls();
+                }
+
                 _throttle = frame.Throttle;
                 _brake = frame.Brake;
                 _fire = frame.Fire;
@@ -574,6 +594,20 @@ public partial class Main : Node3D
             if (_recordPath is not null && _recordInitial is not null)
             {
                 _recordFrames.Add(playerControls);
+                if (_sim.EngineCount > 1)
+                {
+                    var engineFrame = new EngineControlFrame[_sim.EngineCount];
+                    for (int e = 0; e < engineFrame.Length; e++)
+                    {
+                        engineFrame[e] = new EngineControlFrame(
+                            playerControls.Throttle,
+                            playerControls.Mixture,
+                            _sim.EngineFeatheredAt(e),
+                            _sim.EngineFailedAt(e));
+                    }
+
+                    _recordEngineFrames.Add(engineFrame);
+                }
             }
 
             _playerTarget.Position = _sim.State.Position;
@@ -596,6 +630,7 @@ public partial class Main : Node3D
                     enemy.Target.EngineDamage,
                     enemy.Target.ControlDamage,
                     enemy.Target.FuelDamage);
+                enemy.Sim.Damage.SetEngineComponents(enemy.Target.EngineDamageByEngine);
                 Controls aiControls = enemy.Sim.Destroyed
                     ? new Controls(GearDown: 0.0, Mixture: 0.9)
                     : enemy.Pilot.Compute(enemy.Sim.State, _sim.State, PhysicsDt);
@@ -614,6 +649,7 @@ public partial class Main : Node3D
                     bomber.Target.EngineDamage,
                     bomber.Target.ControlDamage,
                     bomber.Target.FuelDamage);
+                bomber.Sim.Damage.SetEngineComponents(bomber.Target.EngineDamageByEngine);
                 Controls bomberControls = bomber.Sim.Destroyed
                     ? new Controls(GearDown: 0.0, Mixture: 0.9)
                     : bomber.Pilot.Compute(bomber.Sim.State, bomber.Waypoint, PhysicsDt);
@@ -640,6 +676,7 @@ public partial class Main : Node3D
                 _playerTarget.EngineDamage,
                 _playerTarget.ControlDamage,
                 _playerTarget.FuelDamage);
+            _sim.Damage.SetEngineComponents(_playerTarget.EngineDamageByEngine);
             _sim.Step(playerControls, PhysicsDt);
             _playerTarget.Health = DeterministicMath.Clamp(
                 _playerTarget.Health - _sim.Damage.StructuralBurnPerSecond * PhysicsDt,
@@ -678,8 +715,7 @@ public partial class Main : Node3D
             bomber.Visual.GlobalTransform = SimBridge.ToGodot(
                 bomber.Sim.State.Orientation, bomber.Sim.State.Position,
                 _renderOrigin);
-            bomber.Visual.UpdateExternal(
-                bomber.Sim.EngineRpm, bomber.Sim.FlapPosition, bomber.Sim.GearPosition, delta);
+            bomber.Visual.UpdateFrom(bomber.Sim, delta);
             bomber.Visual.Visible = !bomber.Sim.Destroyed
                 || bomber.Sim.State.Position.Z > _heightmap.HeightAt(
                     bomber.Sim.State.Position.X, bomber.Sim.State.Position.Y) + 2.0;
@@ -1206,8 +1242,26 @@ public partial class Main : Node3D
         _hudText.Append(" %   ")
             .Append(_sim.Telemetry.OnGround ? "ON GROUND" : "AIRBORNE").Append('\n');
         _hudText.Append("Engine    ");
-        AppendNumber(_hudText, _sim.EngineRpm, "F0");
-        _hudText.Append(" RPM   ");
+        if (_sim.EngineCount > 1)
+        {
+            _hudText.Append("RPM ");
+            for (int i = 0; i < _sim.EngineCount; i++)
+            {
+                if (i > 0)
+                {
+                    _hudText.Append(" / ");
+                }
+
+                AppendNumber(_hudText, _sim.EngineRpmAt(i), "F0");
+            }
+
+            _hudText.Append("   ");
+        }
+        else
+        {
+            AppendNumber(_hudText, _sim.EngineRpm, "F0");
+            _hudText.Append(" RPM   ");
+        }
         AppendNumber(_hudText, _sim.ManifoldPressureInHg, "F1");
         _hudText.Append(" inHg   ");
         AppendNumber(_hudText, _sim.CoolantC, "F0");
@@ -1647,6 +1701,14 @@ public partial class Main : Node3D
 
         _prevGearKey = gearKey;
 
+        bool featherKey = FlightInput.Pressed(FlightAction.Feather);
+        if (featherKey && !_prevFeatherKey && _sim.EngineCount > 1)
+        {
+            _sim.FeatherMostDamagedEngine();
+        }
+
+        _prevFeatherKey = featherKey;
+
         double trimDelta = (FlightInput.Pressed(FlightAction.TrimUp) ? 1.0 : 0.0)
             - (FlightInput.Pressed(FlightAction.TrimDown) ? 1.0 : 0.0)
             + (HotasInput.Pressed(HotasButton.TrimUp) ? 1.0 : 0.0)
@@ -1672,6 +1734,7 @@ public partial class Main : Node3D
         _recordInitial = _sim.State.Clone();
         _recordInitialHealth = _sim.Health;
         _recordFrames.Clear();
+        _recordEngineFrames.Clear();
     }
 
     private void WriteRecording()
@@ -1690,6 +1753,9 @@ public partial class Main : Node3D
                 InitialHealth = _recordInitialHealth,
                 Dt = PhysicsDt,
                 Frames = _recordFrames.ToArray(),
+                EngineFrames = _recordEngineFrames.Count == _recordFrames.Count
+                    ? _recordEngineFrames.ToArray()
+                    : null,
             };
             string path = ProjectSettings.GlobalizePath(_recordPath);
             string? directory = System.IO.Path.GetDirectoryName(path);
@@ -2007,6 +2073,7 @@ public partial class Main : Node3D
                 Health = _bomberDefinition.StructuralHealth,
                 Static = false,
             };
+            target.ConfigureEngines(_bomberDefinition.EngineUnits);
             sim.AddTarget(target);
             _sim.AddTarget(target);
 
@@ -2185,6 +2252,10 @@ public partial class Main : Node3D
             Health = _definition.StructuralHealth,
             Static = false,
         };
+        if (_definition.EngineCount > 1)
+        {
+            _playerTarget.ConfigureEngines(_definition.EngineUnits);
+        }
 
         if (_damageTest)
         {

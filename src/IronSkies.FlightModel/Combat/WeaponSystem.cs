@@ -13,6 +13,9 @@ public sealed class WeaponSystem
 {
     private const double ProjectileLifetimeSeconds = 4.0;
 
+    /// <summary>Radius around a declared engine position that counts as an engine hit.</summary>
+    private const double EngineHitRadiusM = 1.5;
+
     private sealed class Slot
     {
         public required WeaponDefinition Definition { get; init; }
@@ -194,7 +197,7 @@ public sealed class WeaponSystem
         return a + d * t;
     }
 
-    private static void ApplyZoneDamage(
+    internal static void ApplyZoneDamage(
         DamageTarget target, Vec3 hitPoint, double damage)
     {
         if (target.Static)
@@ -205,6 +208,23 @@ public sealed class WeaponSystem
         // Body axes: +X forward (nose), +Y right (wings), +Z down.
         Vec3 local = target.Orientation.InverseRotate(hitPoint - target.Position);
         double amount = damage / 600.0;
+
+        // A multi-engine target uses the nearest nacelle within the engine radius;
+        // everything else falls through to the legacy zone rules below.
+        if (target.EnginePositionsBody.Length > 0)
+        {
+            int nearest = NearestEngine(target.EnginePositionsBody, local);
+            if ((target.EnginePositionsBody[nearest] - local).LengthSquared
+                <= EngineHitRadiusM * EngineHitRadiusM)
+            {
+                target.EngineDamage = DeterministicMath.Clamp(
+                    target.EngineDamage + amount, 0.0, 1.0);
+                target.EngineDamageByEngine[nearest] = DeterministicMath.Clamp(
+                    target.EngineDamageByEngine[nearest] + amount, 0.0, 1.0);
+                return;
+            }
+        }
+
         if (local.X > 1.2 && System.Math.Abs(local.Y) < 3.0)
         {
             target.EngineDamage = DeterministicMath.Clamp(
@@ -220,6 +240,24 @@ public sealed class WeaponSystem
             target.FuelDamage = DeterministicMath.Clamp(
                 target.FuelDamage + amount * 1.4, 0.0, 1.0);
         }
+    }
+
+    /// <summary>Index of the engine whose body-frame position is nearest the hit.</summary>
+    private static int NearestEngine(Vec3[] positions, Vec3 local)
+    {
+        int best = 0;
+        double bestDistance = (positions[0] - local).LengthSquared;
+        for (int i = 1; i < positions.Length; i++)
+        {
+            double distance = (positions[i] - local).LengthSquared;
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = i;
+            }
+        }
+
+        return best;
     }
 
     private static double DistanceSquaredToSegment(

@@ -1,3 +1,4 @@
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Combat;
@@ -51,12 +52,34 @@ public sealed class DamageTarget
     public double ControlDamage;
     public double FuelDamage;
 
+    /// <summary>
+    /// Optional per-engine damage mapping. Empty means the legacy single-engine
+    /// zone rule (any hit in the forward fuselage damages "the engine").
+    /// </summary>
+    public Vec3[] EnginePositionsBody = Array.Empty<Vec3>();
+    public double[] EngineDamageByEngine = Array.Empty<double>();
+
+    /// <summary>Allocates the per-engine arrays once per target (setup, not step).</summary>
+    public void ConfigureEngines(EngineDefinition[] engines)
+    {
+        EnginePositionsBody = new Vec3[engines.Length];
+        EngineDamageByEngine = new double[engines.Length];
+        for (int i = 0; i < engines.Length; i++)
+        {
+            EnginePositionsBody[i] = engines[i].PositionBody;
+        }
+    }
+
     public void Reset()
     {
         Health = MaxHealth;
         EngineDamage = 0.0;
         ControlDamage = 0.0;
         FuelDamage = 0.0;
+        for (int i = 0; i < EngineDamageByEngine.Length; i++)
+        {
+            EngineDamageByEngine[i] = 0.0;
+        }
     }
 
     /// <summary>Static props are drawn by CombatVisual. Aircraft use their own visual.</summary>

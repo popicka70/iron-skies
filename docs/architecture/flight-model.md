@@ -118,6 +118,32 @@ Two fidelity levels, selected per aircraft:
 
 Both produce thrust, torque (→ rolling moment on the airframe), and slipstream.
 
+### Multiple engines (spec 0011 S1, ADR-0012)
+
+`aircraft.json` may declare an optional `engines` array. Each entry has a body-frame
+`positionM` (+X forward, +Y right, +Z down), an optional `thrustAxis` (default +X), a
+`rotation` (`cw`/`ccw` seen from behind) and optional overrides of every aircraft-level
+propulsion key. Omitted keys inherit the aircraft-level value, so those keys keep their
+meaning as **per engine**. Absent `engines` means one engine at the origin with +X
+thrust and no torque or propeller drag — the pre-S1 path, byte-identical.
+
+For engine *i* at `r_i` with unit axis `a_i`:
+
+```
+T_i = clamp(η_i P_i / V_eff, 0, T_static_i)
+F_i = a_i T_i
+M_i = r_i × F_i − s_i Q_i a_i
+Q_i = P_i / ω_i,   ω_i = max(RPM_i, 1) · 2π / 60
+```
+
+`s_i` is +1 for `cw`, −1 for `ccw`, 0 when no rotation is declared. Thrust, moment and
+fuel burn are summed over engines; the same RPM lag, manifold, boost and thermal model
+runs per engine. One throttle/mixture/radiator input stays linked to all engines, with
+per-engine overrides in the simulator API for AI and tests. A seized engine that is not
+feathered windmills with disc drag `½ρV²(πD²/4)·0.12`; feathering drops it to `0.015`
+(estimates). Combat hits map to the nearest engine by body position; the single-engine
+zone rule is unchanged when the aircraft has no `engines`.
+
 ## 5. Atmosphere and turbulence
 
 ISA up to 20 km: temperature lapse, pressure, density, speed of sound. Wind is a
@@ -174,7 +200,8 @@ by epsilon guards with a documented minimum dynamic pressure.
 One directory per aircraft under `game/assets/aircraft/<id>/`:
 
 ```
-aircraft.json     mass, inertia, geometry (S, b, c̄), gear, limits, engine ref
+aircraft.json     mass, inertia, geometry (S, b, c̄), gear, limits, engine ref,
+                  optional per-engine engines[] (position, axis, rotation, power)
 aero.csv          alpha, mach, CL, CD, Cm, ...
 prop.csv          J, beta, CT, CP   (optional)
 engine.json       power curve, boost limits, temperatures, fuel burn

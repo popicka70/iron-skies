@@ -1,0 +1,103 @@
+using IronSkies.FlightModel.Aero;
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.Aircraft;
+
+/// <summary>Propeller rotation seen from behind (the pilot's view looking forward).</summary>
+public enum EngineRotation
+{
+    /// <summary>No declared rotation: no propeller torque reaction (the single-engine default).</summary>
+    None = 0,
+
+    /// <summary>Clockwise from behind: positive roll rate about body +X.</summary>
+    Clockwise = 1,
+
+    /// <summary>Counter-clockwise from behind: negative roll rate about body +X.</summary>
+    CounterClockwise = -1,
+}
+
+/// <summary>
+/// One engine/propeller installation. Values are inherited from the aircraft-level
+/// propulsion keys when the aircraft does not declare an <c>engines</c> array; the
+/// loader fills every inherited key so the simulator never needs the aircraft fallback.
+/// </summary>
+public sealed class EngineDefinition
+{
+    public required string Id { get; init; }
+
+    /// <summary>Engine/propeller position in body axes (+X forward, +Y right, +Z down), metres from the CoG.</summary>
+    public Vec3 PositionBody { get; init; }
+
+    /// <summary>Unit thrust direction in body axes. Default +X (forward).</summary>
+    public Vec3 ThrustAxisBody { get; init; } = Vec3.UnitX;
+
+    public EngineRotation Rotation { get; init; } = EngineRotation.None;
+
+    /// <summary>Propeller diameter used for windmilling/feather drag. 0 disables the drag term.</summary>
+    public double PropellerDiameterM { get; init; }
+
+    public double MaxStaticThrustN { get; init; } = 8000.0;
+    public double FuelBurnKgPerSecondAtFullThrottle { get; init; } = 0.05;
+    public double PropellerEfficiency { get; init; } = 0.85;
+
+    public double IdleRpm { get; init; } = 700.0;
+    public double MaxRpm { get; init; } = 3000.0;
+    public double RpmLagSeconds { get; init; } = 1.0;
+    public double MaxManifoldPressureInHg { get; init; } = 67.0;
+    public double BoostLimitSeconds { get; init; } = 300.0;
+    public double CoolantMaxC { get; init; } = 135.0;
+    public double OilMaxC { get; init; } = 95.0;
+
+    public EnginePowerTable? EnginePower { get; init; }
+
+    public double RotationSign => Rotation switch
+    {
+        EngineRotation.Clockwise => 1.0,
+        EngineRotation.CounterClockwise => -1.0,
+        _ => 0.0,
+    };
+
+    public void Validate(string aircraftId, int index)
+    {
+        if (string.IsNullOrWhiteSpace(Id))
+        {
+            throw new InvalidOperationException($"{aircraftId}: engine {index} needs an id.");
+        }
+
+        if (!PositionBody.IsFinite
+            || DeterministicMath.Abs(PositionBody.X) > 30.0
+            || DeterministicMath.Abs(PositionBody.Y) > 30.0
+            || DeterministicMath.Abs(PositionBody.Z) > 30.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' positionM must be finite and within ±30 m.");
+        }
+
+        if (!ThrustAxisBody.IsFinite || ThrustAxisBody.LengthSquared < 0.5)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' thrustAxis must be a non-zero vector.");
+        }
+
+        if (MaxStaticThrustN <= 0.0 || PropellerEfficiency <= 0.0
+            || PropellerEfficiency > 1.0 || FuelBurnKgPerSecondAtFullThrottle < 0.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' has invalid power/thrust/fuel values.");
+        }
+
+        if (IdleRpm < 0.0 || MaxRpm <= 0.0 || MaxRpm <= IdleRpm || RpmLagSeconds < 0.0
+            || MaxManifoldPressureInHg <= 0.0 || BoostLimitSeconds < 0.0
+            || CoolantMaxC <= 0.0 || OilMaxC <= 0.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' has invalid RPM/thermal limits.");
+        }
+
+        if (PropellerDiameterM < 0.0 || PropellerDiameterM > 10.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' propellerDiameterM must be 0…10 m.");
+        }
+    }
+}

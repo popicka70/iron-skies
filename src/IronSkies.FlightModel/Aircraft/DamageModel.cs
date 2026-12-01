@@ -13,6 +13,8 @@ public sealed class DamageModel
     private double _control;
     private double _fuel;
     private double _fire;
+    private double[] _enginePerUnit = Array.Empty<double>();
+    private double[] _engineDamagePerUnit = Array.Empty<double>();
 
     public double StructuralFraction { get; private set; } = 1.0;
 
@@ -20,6 +22,15 @@ public sealed class DamageModel
     public double EngineDamage { get; private set; }
     public double ControlDamage { get; private set; }
     public double FuelDamage { get; private set; }
+
+    /// <summary>Number of per-engine damage values (0 = legacy single aggregate).</summary>
+    public int EngineUnitCount => _enginePerUnit.Length;
+
+    /// <summary>Per-engine zone damage after structural blending, 0 … 1.</summary>
+    public double EngineDamageAt(int index) =>
+        _engineDamagePerUnit.Length == 0
+            ? EngineDamage
+            : _engineDamagePerUnit[System.Math.Clamp(index, 0, _engineDamagePerUnit.Length - 1)];
 
     /// <summary>Engine power multiplier, 1 (healthy) … 0.2.</summary>
     public double EnginePowerScale { get; private set; } = 1.0;
@@ -60,6 +71,40 @@ public sealed class DamageModel
         _fuel = DeterministicMath.Clamp(fuel, 0.0, 1.0);
     }
 
+    /// <summary>
+    /// Applies authoritative per-engine zone damage. An empty array restores the
+    /// legacy single-engine aggregate so the pre-S1 behaviour is unchanged.
+    /// </summary>
+    public void SetEngineComponents(double[] damage)
+    {
+        if (damage.Length == 0)
+        {
+            _enginePerUnit = Array.Empty<double>();
+            _engineDamagePerUnit = Array.Empty<double>();
+            return;
+        }
+
+        if (_enginePerUnit.Length != damage.Length)
+        {
+            _enginePerUnit = new double[damage.Length];
+            _engineDamagePerUnit = new double[damage.Length];
+        }
+
+        for (int i = 0; i < damage.Length; i++)
+        {
+            _enginePerUnit[i] = DeterministicMath.Clamp(damage[i], 0.0, 1.0);
+        }
+    }
+
+    /// <summary>Power multiplier for engine <paramref name="index"/> (legacy aggregate when unset).</summary>
+    public double EnginePowerScaleFor(int index) =>
+        _enginePerUnit.Length == 0
+            ? EnginePowerScale
+            : DeterministicMath.Clamp(
+                1.0 - EngineDamageAt(index) * 0.8 - Fire * 0.2, 0.20, 1.0);
+
+    public bool EngineSeizedFor(int index) => EngineDamageAt(index) >= 0.98;
+
     public void Update(double health, double maxHealth)
     {
         double fraction = maxHealth > 0.0
@@ -70,6 +115,17 @@ public sealed class DamageModel
 
         EngineDamage = DeterministicMath.Clamp(
             System.Math.Max(_engine, structural * 0.9), 0.0, 1.0);
+
+        for (int i = 0; i < _enginePerUnit.Length; i++)
+        {
+            _engineDamagePerUnit[i] = DeterministicMath.Clamp(
+                System.Math.Max(_enginePerUnit[i], structural * 0.9), 0.0, 1.0);
+            if (_engineDamagePerUnit[i] > EngineDamage)
+            {
+                EngineDamage = _engineDamagePerUnit[i];
+            }
+        }
+
         ControlDamage = DeterministicMath.Clamp(
             System.Math.Max(_control, structural * 0.8), 0.0, 1.0);
         FuelDamage = DeterministicMath.Clamp(

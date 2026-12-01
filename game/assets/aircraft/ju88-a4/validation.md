@@ -1,0 +1,139 @@
+# Junkers Ju 88 A-4 — data validation
+
+**Status: engineering estimate, not a validated flight-test model.**
+Spec 0011 S1 migrates the placeholder single-engine bomber to two Jumo 211J-1
+installations. Geometry, weights and performance anchors are public; the aero table is
+an engineering estimate shaped to those anchors, and the propeller is still the simple
+power/velocity model (constant efficiency, static-thrust cap). It is a regression and
+consistency check, not a claim of flight-test accuracy.
+
+## Configuration
+
+| Item | Value | Source |
+| --- | --- | --- |
+| Variant | Ju 88 A-4 | — |
+| Wing area | 54.7 m² | public A-4 figures (54.5–54.7 m²) |
+| Span | 20.1 m | public A-4 figures |
+| Empty / fuel / model mass | 8,500 / 1,600 / 10,100 kg | placeholder data, retained for byte-compatible replay |
+| Test mass for performance | 12,500 kg | Wikipedia A-4 max-speed condition |
+| Engines | 2 × Junkers Jumo 211J-1 inverted V-12 | Wikipedia, IL-2 |
+| Take-off rating | 1,420 PS at sea level, 2,600 rpm | Wikipedia/Junkers Jumo 211 (211J, 1,420 PS) |
+| Climb rating | 1,190 hp at sea level; 1,260 hp at 1,500 m | IL-2 Sturmovik Ju 88 A-4 data |
+| Propeller | 3-bladed VDM variable pitch, 3.4 m (model value) | Air & Space lists a 3.505 m Junkers prop; 3.4 m is an estimate |
+| Rotation | Both engines clockwise from behind (pilot's view) | secondary sources; no counter-rotating pair on the A-4 |
+| Max speed | 470 km/h at 5,300 m, 12,500 kg | Wikipedia A-4 specifications |
+| Max speed, climb mode | 486 km/h true at 5,000 m | IL-2 Sturmovik Ju 88 A-4 data |
+| Climb | 7.0 m/s at sea level, 5.1 at 3,000 m, 3.4 at 6,000 m | IL-2 Sturmovik Ju 88 A-4 data |
+| Service ceiling | 8,200 m | Wikipedia (IL-2 lists 7,500 m) |
+| Clean stall | 188–205 km/h indicated | IL-2 Sturmovik Ju 88 A-4 data |
+| Landing-configuration stall | 158–185 km/h indicated | IL-2 Sturmovik Ju 88 A-4 data |
+| Empty weight (reference) | 8,550–9,860 kg depending on source | Wikipedia / migflug / ww2db |
+
+## Engine data in `aircraft.json`
+
+Positions are the model nacelle axes (`tools/blender/build_ju88.py`: `NACELLE_X =
+2.72`, spinner station `3.14`, `NACELLE_Z` mapped to body −0.855 m):
+
+```
+left   positionM [3.14, -2.72, -0.86]   right positionM [3.14, 2.72, -0.86]
+```
+
+Per-engine full-throttle power curve (PS/hp per engine, altitude m):
+
+```
+0 → 1230, 1500 → 1150, 3000 → 930, 4500 → 1010,
+5300 → 1000, 6000 → 706, 7000 → 560, 8200 → 380
+```
+
+The sea-level value is the climb rating (not the take-off rating) because the model
+has no time-limited take-off mode; the 5,300 m value is set so the level-speed anchor
+is met. `maxStaticThrustN` is split from the previous aircraft-level 30 kN into 15 kN
+per engine and `fuelBurnKgPerSecondAtFullThrottle` from 0.5 into 0.25 per engine.
+
+## Drag changes
+
+The placeholder `aero.csv` was a copy of the Spitfire table (CD0 0.0215), which made a
+10–12 t bomber far too fast. Every CD row was raised by **+0.0043** (CD0 ≈ 0.0258) so
+the 12,500 kg level speed and the published climb rates agree. CL(α) and Cm(α) are
+unchanged estimates.
+
+## Before / after (same test mass, 12,500 kg)
+
+| Metric | Before (single-engine placeholder) | After (2 × Jumo 211J) | Target | Tolerance | Result |
+| --- | --- | --- | --- | --- | --- |
+| Level speed at 5,300 m | 560.3 km/h | **482.9 km/h** | 470 km/h | ±3 % | pass (+2.7 %) |
+| Level speed at 5,000 m | 559.8 km/h | **478.3 km/h** | 486 km/h (IL-2 climb mode) | ±3 % | pass (−1.6 %) |
+| Initial climb, sea level | 8.58 m/s | **7.03 m/s** | 7.0 m/s | ±5 % | pass (+0.4 %) |
+| Climb at 3,000 m | 10.69 m/s | **5.10 m/s** | 5.1 m/s | ±5 % | pass (0 %) |
+| Climb at 6,000 m | 8.77 m/s | **3.39 m/s** | 3.4 m/s | ±5 % | pass (−0.3 %) |
+| Clean stall, 12,500 kg | 180.2 km/h | **180.2 km/h** | 188 km/h | ±5 % | pass (−4.1 %) |
+| Stall at 10,100 kg | 162.0 km/h | **162.0 km/h** | 158–185 km/h (landing) | ±5 % | pass |
+
+"Before" is the pre-S1 data set (one engine on the aircraft-level 2,600 hp curve and
+the Spitfire-derived table). The single-engine trajectory is preserved exactly by the
+legacy fixture test, not by these tuned values.
+
+## One-engine-out
+
+Configuration: 12,500 kg, 2,000 m, 110 m/s, right engine failed and **feathered**,
+left engine at full throttle, gear and flaps up, wings held level by aileron trim and
+altitude by elevator trim (measurement harness, 20 s, 240 Hz).
+
+| Quantity | Value |
+| --- | --- |
+| Rudder trim required | **−0.215** (authority 0.20 → −0.043 rudder) |
+| Altitude error after 20 s | −8.3 m (level flight held) |
+| Heading error after 20 s | −0.16° |
+| Un-trimmed heading drift after 20 s | +15.6° |
+
+No published Ju 88 A-4 single-engine level-flight or climb figure was found, so these
+are measurements only, not a comparison. The result says the model can be held level
+with a small rudder trim at this weight and speed; it does not claim a real aircraft's
+single-engine ceiling.
+
+## Windmilling and feathering drag
+
+The failed propeller adds a disc drag:
+
+```
+F = ½ ρ V_axial² · (π D² / 4) · C_D
+C_D,windmill = 0.12,  C_D,feather = 0.015      (engineering estimates)
+```
+
+The coefficients are estimates referenced to disc area; no measured windmilling data
+is available for the VDM 3.4 m propeller. Feathering reduces the drag by 8×. The
+`FeatheredEngine_DragsLessThanAWindmillingOne` test checks the difference against the
+disc-area formula (within 25 %).
+
+## Rotation direction
+
+Both engines are modelled `cw` (clockwise seen from behind), i.e. positive roll rate
+in body axes, so each engine's reaction torque rolls left. Period/secondary sources
+describe the Ju 88 A-4 as having same-direction propellers; no counter-rotating pair is
+fitted. The exact hand is a secondary-source assumption — if it is wrong, only the sign
+of the torque reaction changes, and the pair still does not cancel.
+
+## Known gaps
+
+- Constant propeller efficiency and a static-thrust cap; no CT/CP map or blade element.
+- No P-factor, slipstream swirl or gyroscopic precession (the pre-S1 model has none).
+- No two-speed supercharger stage model; the power curve encodes the published points.
+- Inertia values are estimates; the nacelle positions come from the visual model.
+- The aero table is a shaped estimate, not wind-tunnel data.
+- Take-off rating (1,420 PS) is not modelled as a time-limited mode; the curve starts at
+  the climb rating.
+
+## Sources
+
+- Wikipedia, *Junkers Ju 88* — A-4 geometry, 470 km/h at 5,300 m / 12,500 kg,
+  8,200 m ceiling, empty weight.
+- Wikipedia, *Junkers Jumo 211* — 211J 1,420 PS at 2,600 rpm.
+- IL-2 Sturmovik: Great Battles, *Ju 88 A-4* museum page and aircraft data — Jumo 211J
+  take-off 1,420 hp, climb 1,190 hp (SL) / 1,260 hp (1,500 m), 486 km/h at 5,000 m,
+  climb 7.0 / 5.1 / 3.4 m/s, stall bands 188–205 / 158–185 km/h, 7,500 m ceiling.
+- Smithsonian National Air and Space Museum, *Junkers propeller* — 3.505 m diameter
+  reference.
+- IL-2 Sturmovik forum / Britmodeller discussions of Ju 88 A-1/A-4 propeller rotation
+  (secondary; same-direction propellers).
+- `game/assets/aircraft/ju88-a4/aero.csv` — estimated coefficient table (shaped).
+- Model nacelle positions: `tools/blender/build_ju88.py`.

@@ -27,24 +27,56 @@ public sealed class NetPlayerState
     public double Flap;
     public double Gear;
 
+    /// <summary>
+    /// Per-engine state carried only by multi-engine snapshot messages. Empty means
+    /// the legacy single-engine message: use <see cref="Rpm"/>.
+    /// </summary>
+    public double[] EngineRpm = Array.Empty<double>();
+    public byte[] EngineDamagePerEngine = Array.Empty<byte>();
+    public bool[] EngineFeathered = Array.Empty<bool>();
+
     public static NetPlayerState FromSimulator(
-        byte playerId, AircraftSimulator sim, byte aircraftType = 0) => new()
+        byte playerId, AircraftSimulator sim, byte aircraftType = 0)
     {
-        PlayerId = playerId,
-        AircraftType = aircraftType,
-        Health = sim.Health,
-        EngineDamage = DamageByte(sim.Damage.EngineDamage),
-        ControlDamage = DamageByte(sim.Damage.ControlDamage),
-        FuelDamage = DamageByte(sim.Damage.FuelDamage),
-        Fire = DamageByte(sim.Damage.Fire),
-        Position = sim.State.Position,
-        Orientation = sim.State.Orientation,
-        Velocity = sim.State.VelocityEnu,
-        AngularVelocity = sim.State.AngularVelocityBody,
-        Rpm = sim.EngineRpm,
-        Flap = sim.FlapPosition,
-        Gear = sim.GearPosition,
-    };
+        int engines = sim.EngineCount;
+        var state = new NetPlayerState
+        {
+            PlayerId = playerId,
+            AircraftType = aircraftType,
+            Health = sim.Health,
+            EngineDamage = DamageByte(sim.Damage.EngineDamage),
+            ControlDamage = DamageByte(sim.Damage.ControlDamage),
+            FuelDamage = DamageByte(sim.Damage.FuelDamage),
+            Fire = DamageByte(sim.Damage.Fire),
+            Position = sim.State.Position,
+            Orientation = sim.State.Orientation,
+            Velocity = sim.State.VelocityEnu,
+            AngularVelocity = sim.State.AngularVelocityBody,
+            Flap = sim.FlapPosition,
+            Gear = sim.GearPosition,
+        };
+
+        if (engines <= 1)
+        {
+            state.Rpm = sim.EngineRpm;
+            return state;
+        }
+
+        state.EngineRpm = new double[engines];
+        state.EngineDamagePerEngine = new byte[engines];
+        state.EngineFeathered = new bool[engines];
+        double total = 0.0;
+        for (int i = 0; i < engines; i++)
+        {
+            state.EngineRpm[i] = sim.EngineRpmAt(i);
+            state.EngineDamagePerEngine[i] = DamageByte(sim.Damage.EngineDamageAt(i));
+            state.EngineFeathered[i] = sim.EngineFeatheredAt(i);
+            total += state.EngineRpm[i];
+        }
+
+        state.Rpm = total / engines;
+        return state;
+    }
 
     private static byte DamageByte(double value) =>
         (byte)System.Math.Round(System.Math.Clamp(value, 0.0, 1.0) * 255.0);
@@ -74,6 +106,12 @@ public static class NetProtocol
     public const byte TypeAuthResponse = 6;
     public const byte TypeAuthFailed = 7;
     public const byte TypeJoinRequest = 8;
+
+    /// <summary>Full snapshot with a per-player engine block (multi-engine aircraft).</summary>
+    public const byte TypeSnapshotMulti = 9;
+
+    /// <summary>Delta snapshot with a per-player engine block.</summary>
+    public const byte TypeSnapshotDeltaMulti = 10;
 
     private const int InputSize = 1 + 4 + 4 + 12 * 4;
     private const int PlayerStateSize = 1 + 1 + 4 + 4 + 3 * 4 + 4 * 4 + 3 * 4 + 3 * 4 + 3 * 4;
@@ -246,7 +284,8 @@ public static class NetProtocol
     private const byte MaskSelfVelocity = 64;
     private const byte MaskSelfAngular = 128;
     private const int DeltaHeader = 1 + 4 + 1 + 4 + 1 + 12;
-    private const int DeltaPlayerMaxSize = 3 + 4 + 2 + 6 + 7 + 2 + 1 + 1 + 6 + 3;
+    private const int DeltaPlayerMaxSize =
+        3 + 4 + 2 + 6 + 7 + 2 + 1 + 1 + 6 + 3;
 
     public static byte[] EncodeSnapshotDelta(NetSnapshot current, NetSnapshot baseline)
     {
@@ -264,7 +303,25 @@ public static class NetProtocol
         byte[] data = new byte[
             DeltaHeader + current.Players.Length * DeltaPlayerMaxSize];
         Span<byte> span = data;
-        span[0] = TypeSnapshotDelta;
+        bool multi = HasMultiEngine(current);
+        if (multi)
+        {
+            int extra = 0;
+            foreach (NetPlayerState player in current.Players)
+            {
+                int size = EngineBlockSize(player);
+                if (size > extra)
+                {
+                    extra = size;
+                }
+            }
+
+            data = new byte[DeltaHeader
+                + current.Players.Length * (DeltaPlayerMaxSize + extra)];
+            span = data;
+        }
+
+        span[0] = multi ? TypeSnapshotDeltaMulti : TypeSnapshotDelta;
         BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(1), current.Tick);
         span[5] = current.SelfId;
         BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(6), baseline.Tick);
@@ -337,6 +394,11 @@ public static class NetProtocol
                 WriteSByte(span, ref offset, player.AngularVelocity.Y, RateScale);
                 WriteSByte(span, ref offset, player.AngularVelocity.Z, RateScale);
             }
+
+            if (multi)
+            {
+                WriteEngineBlock(span, ref offset, player);
+            }
         }
 
         if (offset != data.Length)
@@ -350,7 +412,8 @@ public static class NetProtocol
     public static bool TryReadDeltaBaseline(byte[] data, out uint baselineTick)
     {
         baselineTick = 0;
-        if (data.Length < DeltaHeader || data[0] != TypeSnapshotDelta)
+        if (data.Length < DeltaHeader
+            || (data[0] != TypeSnapshotDelta && data[0] != TypeSnapshotDeltaMulti))
         {
             return false;
         }
@@ -363,11 +426,13 @@ public static class NetProtocol
         byte[] data, NetSnapshot baseline, out NetSnapshot current)
     {
         current = new NetSnapshot();
-        if (data.Length < DeltaHeader || data[0] != TypeSnapshotDelta)
+        if (data.Length < DeltaHeader
+            || (data[0] != TypeSnapshotDelta && data[0] != TypeSnapshotDeltaMulti))
         {
             return false;
         }
 
+        bool multi = data[0] == TypeSnapshotDeltaMulti;
         Span<byte> span = data;
         uint tick = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(1));
         byte selfId = span[5];
@@ -481,6 +546,11 @@ public static class NetProtocol
                     ReadSByte(span, ref offset, RateScale));
             }
 
+            if (multi && !TryReadEngineBlock(span, ref offset, state))
+            {
+                return false;
+            }
+
             players[i] = state;
         }
 
@@ -538,22 +608,25 @@ public static class NetProtocol
             throw new ArgumentException("At most 255 players per snapshot.");
         }
 
-        bool hasSelf = false;
+        int size = SnapshotHeader;
+        bool multi = HasMultiEngine(snapshot);
         foreach (NetPlayerState player in snapshot.Players)
         {
+            size += CompactPlayerSize;
+            if (multi)
+            {
+                size += EngineBlockSize(player);
+            }
+
             if (player.PlayerId == snapshot.SelfId)
             {
-                hasSelf = true;
-                break;
+                size += SelfExtraSize;
             }
         }
 
-        int size = SnapshotHeader
-            + snapshot.Players.Length * CompactPlayerSize
-            + (hasSelf ? SelfExtraSize : 0);
         byte[] data = new byte[size];
         Span<byte> span = data;
-        span[0] = TypeSnapshot;
+        span[0] = multi ? TypeSnapshotMulti : TypeSnapshot;
         BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(1), snapshot.Tick);
         span[5] = (byte)snapshot.Players.Length;
         span[6] = snapshot.SelfId;
@@ -565,6 +638,11 @@ public static class NetProtocol
         foreach (NetPlayerState player in snapshot.Players)
         {
             WriteCompactPlayer(span, ref offset, player, snapshot.Anchor);
+            if (multi)
+            {
+                WriteEngineBlock(span, ref offset, player);
+            }
+
             if (player.PlayerId == snapshot.SelfId)
             {
                 WriteShort(span, ref offset, player.Velocity.X, VelocityScale);
@@ -582,11 +660,13 @@ public static class NetProtocol
     public static bool TryDecodeSnapshot(byte[] data, out NetSnapshot snapshot)
     {
         snapshot = new NetSnapshot();
-        if (data.Length < SnapshotHeader || data[0] != TypeSnapshot)
+        if (data.Length < SnapshotHeader
+            || (data[0] != TypeSnapshot && data[0] != TypeSnapshotMulti))
         {
             return false;
         }
 
+        bool multi = data[0] == TypeSnapshotMulti;
         Span<byte> span = data;
         uint tick = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(1));
         int count = span[5];
@@ -601,6 +681,11 @@ public static class NetProtocol
         for (int i = 0; i < count; i++)
         {
             if (!TryReadCompactPlayer(span, ref offset, anchor, out NetPlayerState state))
+            {
+                return false;
+            }
+
+            if (multi && !TryReadEngineBlock(span, ref offset, state))
             {
                 return false;
             }
@@ -678,6 +763,84 @@ public static class NetProtocol
         state.Rpm = ReadUShort(span, ref offset);
         state.Flap = span[offset++] / 255.0;
         state.Gear = span[offset++] / 255.0;
+        return true;
+    }
+
+    private static bool HasMultiEngine(NetSnapshot snapshot)
+    {
+        foreach (NetPlayerState player in snapshot.Players)
+        {
+            if (player.EngineRpm.Length > 1
+                || player.EngineDamagePerEngine.Length > 1
+                || player.EngineFeathered.Length > 1)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static int EngineBlockSize(NetPlayerState state) =>
+        1 + state.EngineRpm.Length * 4;
+
+    private static void WriteEngineBlock(
+        Span<byte> span, ref int offset, NetPlayerState state)
+    {
+        int count = state.EngineRpm.Length;
+        if (count > 255)
+        {
+            throw new ArgumentException("At most 255 engines per player.");
+        }
+
+        span[offset++] = (byte)count;
+        for (int i = 0; i < count; i++)
+        {
+            WriteUShort(span, ref offset, state.EngineRpm[i]);
+            span[offset++] = i < state.EngineDamagePerEngine.Length
+                ? state.EngineDamagePerEngine[i]
+                : (byte)0;
+            span[offset++] = i < state.EngineFeathered.Length && state.EngineFeathered[i]
+                ? (byte)1
+                : (byte)0;
+        }
+    }
+
+    private static bool TryReadEngineBlock(
+        Span<byte> span, ref int offset, NetPlayerState state)
+    {
+        if (offset >= span.Length)
+        {
+            return false;
+        }
+
+        int count = span[offset++];
+        if (offset + count * 4 > span.Length)
+        {
+            return false;
+        }
+
+        state.EngineRpm = new double[count];
+        state.EngineDamagePerEngine = new byte[count];
+        state.EngineFeathered = new bool[count];
+        for (int i = 0; i < count; i++)
+        {
+            state.EngineRpm[i] = ReadUShort(span, ref offset);
+            state.EngineDamagePerEngine[i] = span[offset++];
+            state.EngineFeathered[i] = span[offset++] != 0;
+        }
+
+        if (count > 0)
+        {
+            double total = 0.0;
+            for (int i = 0; i < count; i++)
+            {
+                total += state.EngineRpm[i];
+            }
+
+            state.Rpm = total / count;
+        }
+
         return true;
     }
 

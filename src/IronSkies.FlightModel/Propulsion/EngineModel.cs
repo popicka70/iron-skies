@@ -11,23 +11,25 @@ namespace IronSkies.FlightModel.Propulsion;
 ///
 /// This is not a thermodynamic model. It produces the right *behaviour* (heat soak,
 /// radiator trade-off, boost limits) for the cockpit and for mission design.
+/// One instance is stepped per installed engine (see <see cref="EngineDefinition"/>).
 /// </summary>
 public sealed class EngineModel
 {
-    private readonly AircraftDefinition _definition;
+    private readonly EngineDefinition _config;
     private double _rpm;
     private double _coolantC;
     private double _oilC;
     private double _boostSeconds;
 
-    public EngineModel(AircraftDefinition definition, double ambientC = 15.0)
+    public EngineModel(EngineDefinition config, double ambientC = 15.0)
     {
-        _definition = definition;
-        _rpm = definition.IdleRpm;
+        _config = config;
+        _rpm = config.IdleRpm;
         _coolantC = ambientC + 25.0;
         _oilC = ambientC + 20.0;
     }
 
+    public string Id => _config.Id;
     public double Rpm => _rpm;
     public double ManifoldPressureInHg { get; private set; }
     public double CoolantC => _coolantC;
@@ -42,19 +44,31 @@ public sealed class EngineModel
     /// <summary>A seized engine produces no power and winds down to zero RPM.</summary>
     public bool Seized { get; set; }
 
-    public void Step(in Controls controls, in AtmosphereSample atmosphere, double dt, double fuelKg)
+    /// <summary>A feathered engine is stopped and its propeller drag is minimised.</summary>
+    public bool Feathered { get; set; }
+
+    /// <summary>True while a dead engine's propeller is still being turned by the airflow.</summary>
+    public bool Windmilling => Seized && !Feathered && _rpm > 1.0;
+
+    /// <summary>
+    /// Steps the engine. Controls are passed in so the caller can link one input to all
+    /// engines or override a single engine without changing the model.
+    /// </summary>
+    public void Step(
+        double throttleInput, double mixtureInput, double radiatorInput,
+        in AtmosphereSample atmosphere, double dt, double fuelKg)
     {
         double ambientC = atmosphere.TemperatureK - 273.15;
         double maxPowerW = MaxPowerWatts(atmosphere.AltitudeMeters);
 
-        double throttle = fuelKg > 0.0 ? controls.Throttle : 0.0;
+        double throttle = fuelKg > 0.0 ? throttleInput : 0.0;
         double rpmScale = 0.55 + 0.45 * PowerScale;
-        double targetRpm = (_definition.IdleRpm
-            + (_definition.MaxRpm - _definition.IdleRpm) * throttle) * rpmScale;
-        double rpmBlend = _definition.RpmLagSeconds > 0.0
-            ? DeterministicMath.Clamp(dt / _definition.RpmLagSeconds, 0.0, 1.0)
+        double targetRpm = (_config.IdleRpm
+            + (_config.MaxRpm - _config.IdleRpm) * throttle) * rpmScale;
+        double rpmBlend = _config.RpmLagSeconds > 0.0
+            ? DeterministicMath.Clamp(dt / _config.RpmLagSeconds, 0.0, 1.0)
             : 1.0;
-        if (Seized)
+        if (Seized || Feathered)
         {
             _rpm += (0.0 - _rpm) * rpmBlend;
             ManifoldPressureInHg = 0.0;
@@ -69,45 +83,46 @@ public sealed class EngineModel
 
         _rpm += (targetRpm - _rpm) * rpmBlend;
 
-        ManifoldPressureInHg = 8.0 + throttle * (_definition.MaxManifoldPressureInHg - 8.0);
+        ManifoldPressureInHg = 8.0 + throttle * (_config.MaxManifoldPressureInHg - 8.0);
 
         if (ManifoldPressureInHg > 55.0)
         {
             _boostSeconds += dt;
         }
 
-        double boostDerate = _boostSeconds > _definition.BoostLimitSeconds
+        double boostDerate = _boostSeconds > _config.BoostLimitSeconds
             ? DeterministicMath.Clamp(
-                1.0 - (_boostSeconds - _definition.BoostLimitSeconds) / 60.0, 0.40, 1.0)
+                1.0 - (_boostSeconds - _config.BoostLimitSeconds) / 60.0, 0.40, 1.0)
             : 1.0;
 
-        if (_coolantC > _definition.CoolantMaxC)
+        if (_coolantC > _config.CoolantMaxC)
         {
             boostDerate *= DeterministicMath.Clamp(
-                1.0 - (_coolantC - _definition.CoolantMaxC) / 30.0, 0.25, 1.0);
+                1.0 - (_coolantC - _config.CoolantMaxC) / 30.0, 0.25, 1.0);
         }
 
-        double mixture = controls.Mixture > 0.1 ? 1.0 : 0.0;
+        double mixture = mixtureInput > 0.1 ? 1.0 : 0.0;
         PowerWatts = maxPowerW * throttle * mixture * boostDerate * PowerScale;
 
         double heat = maxPowerW > 0.0 ? PowerWatts / maxPowerW : 0.0;
-        double cooling = 0.020 + 0.060 * controls.Radiator;
+        double cooling = 0.020 + 0.060 * radiatorInput;
         _coolantC += (4.25 * heat - cooling * (_coolantC - ambientC)) * dt;
-        _oilC += (2.0 * heat - (0.010 + 0.030 * controls.Radiator) * (_oilC - ambientC)) * dt;
+        _oilC += (2.0 * heat - (0.010 + 0.030 * radiatorInput) * (_oilC - ambientC)) * dt;
         _coolantC = DeterministicMath.Clamp(_coolantC, ambientC, 250.0);
         _oilC = DeterministicMath.Clamp(_oilC, ambientC, 200.0);
 
-        FuelBurnKgPerSecond = _definition.FuelBurnKgPerSecondAtFullThrottle * (0.05 + 0.95 * heat);
+        FuelBurnKgPerSecond =
+            _config.FuelBurnKgPerSecondAtFullThrottle * (0.05 + 0.95 * heat);
     }
 
     private double MaxPowerWatts(double altitudeMeters)
     {
-        if (_definition.EnginePower is { } table)
+        if (_config.EnginePower is { } table)
         {
             return table.PowerWattsAt(altitudeMeters);
         }
 
         // No table: derive a plausible power from static thrust at ~150 m/s.
-        return _definition.MaxStaticThrustN * 150.0 / _definition.PropellerEfficiency;
+        return _config.MaxStaticThrustN * 150.0 / _config.PropellerEfficiency;
     }
 }

@@ -96,6 +96,51 @@ public sealed class AircraftDefinition
     public AeroTable? Table { get; init; }
     public EnginePowerTable? EnginePower { get; init; }
 
+    /// <summary>
+    /// Optional per-engine installations. Empty means the legacy single-engine model:
+    /// one engine at the origin, +X thrust, no torque reaction and no propeller drag,
+    /// which keeps the pre-S1 simulation output byte-identical.
+    /// </summary>
+    public EngineDefinition[] Engines { get; init; } = Array.Empty<EngineDefinition>();
+
+    private EngineDefinition[]? _engineUnits;
+
+    /// <summary>The engines the simulator actually steps (one synthesized unit when absent).</summary>
+    public EngineDefinition[] EngineUnits => _engineUnits ??= BuildEngineUnits();
+
+    public int EngineCount => EngineUnits.Length;
+
+    private EngineDefinition[] BuildEngineUnits()
+    {
+        if (Engines.Length > 0)
+        {
+            return Engines;
+        }
+
+        return new[]
+        {
+            new EngineDefinition
+            {
+                Id = "engine-1",
+                PositionBody = Vec3.Zero,
+                ThrustAxisBody = Vec3.UnitX,
+                Rotation = EngineRotation.None,
+                PropellerDiameterM = 0.0,
+                MaxStaticThrustN = MaxStaticThrustN,
+                FuelBurnKgPerSecondAtFullThrottle = FuelBurnKgPerSecondAtFullThrottle,
+                PropellerEfficiency = PropellerEfficiency,
+                IdleRpm = IdleRpm,
+                MaxRpm = MaxRpm,
+                RpmLagSeconds = RpmLagSeconds,
+                MaxManifoldPressureInHg = MaxManifoldPressureInHg,
+                BoostLimitSeconds = BoostLimitSeconds,
+                CoolantMaxC = CoolantMaxC,
+                OilMaxC = OilMaxC,
+                EnginePower = EnginePower,
+            },
+        };
+    }
+
     public double MassKg => EmptyMassKg + FuelMassKg;
     public double AspectRatio => WingSpanM * WingSpanM / WingAreaM2;
 
@@ -134,6 +179,11 @@ public sealed class AircraftDefinition
         for (int i = 0; i < Weapons.Length; i++)
         {
             Weapons[i].Validate(Id, i);
+        }
+
+        for (int i = 0; i < EngineUnits.Length; i++)
+        {
+            EngineUnits[i].Validate(Id, i);
         }
     }
 

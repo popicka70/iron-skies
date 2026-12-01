@@ -45,24 +45,7 @@ public static class AircraftLoader
             ?? throw new InvalidDataException("Empty aircraft definition");
 
         AeroTable? table = string.IsNullOrWhiteSpace(aeroCsv) ? null : AeroTable.FromCsv(aeroCsv);
-        EnginePowerTable? enginePower = null;
-        if (dto.EnginePowerHp is { Length: > 0 } rows)
-        {
-            var altitudes = new double[rows.Length];
-            var horsepower = new double[rows.Length];
-            for (int i = 0; i < rows.Length; i++)
-            {
-                if (rows[i].Length < 2)
-                {
-                    throw new InvalidDataException("enginePowerHp rows must be [altitude_m, hp]");
-                }
-
-                altitudes[i] = rows[i][0];
-                horsepower[i] = rows[i][1];
-            }
-
-            enginePower = new EnginePowerTable(altitudes, horsepower);
-        }
+        EnginePowerTable? enginePower = ParsePowerTable(dto.EnginePowerHp, "enginePowerHp");
 
         GearLeg[] gear;
         if (dto.Gear is { Length: > 0 })
@@ -121,6 +104,8 @@ public static class AircraftLoader
             weapons = Array.Empty<WeaponDefinition>();
         }
 
+        EngineDefinition[] engines = ParseEngines(dto);
+
         var definition = new AircraftDefinition
         {
             Id = Require(dto.Id, "id"),
@@ -175,6 +160,7 @@ public static class AircraftLoader
             OilMaxC = dto.OilMaxC,
             StructuralHealth = dto.StructuralHealth > 0.0 ? dto.StructuralHealth : 1000.0,
             Weapons = weapons,
+            Engines = engines,
         };
 
         definition.Validate();
@@ -185,6 +171,104 @@ public static class AircraftLoader
         string.IsNullOrWhiteSpace(value)
             ? throw new InvalidDataException($"Aircraft definition missing '{field}'")
             : value;
+
+    private static EnginePowerTable? ParsePowerTable(double[][]? rows, string field)
+    {
+        if (rows is not { Length: > 0 })
+        {
+            return null;
+        }
+
+        var altitudes = new double[rows.Length];
+        var horsepower = new double[rows.Length];
+        for (int i = 0; i < rows.Length; i++)
+        {
+            if (rows[i].Length < 2)
+            {
+                throw new InvalidDataException($"{field} rows must be [altitude_m, hp]");
+            }
+
+            altitudes[i] = rows[i][0];
+            horsepower[i] = rows[i][1];
+        }
+
+        return new EnginePowerTable(altitudes, horsepower);
+    }
+
+    private static EngineDefinition[] ParseEngines(AircraftDto dto)
+    {
+        if (dto.Engines is null)
+        {
+            return Array.Empty<EngineDefinition>();
+        }
+
+        if (dto.Engines.Length == 0)
+        {
+            throw new InvalidDataException("engines must contain at least one engine");
+        }
+
+        var engines = new EngineDefinition[dto.Engines.Length];
+        for (int i = 0; i < dto.Engines.Length; i++)
+        {
+            EngineDto engine = dto.Engines[i]
+                ?? throw new InvalidDataException($"engines[{i}] must not be null");
+
+            if (engine.PositionM is not { Length: 3 } position)
+            {
+                throw new InvalidDataException($"engines[{i}].positionM must be [x, y, z]");
+            }
+
+            Vec3 axis = Vec3.UnitX;
+            if (engine.ThrustAxis is { Length: 3 } thrustAxis)
+            {
+                axis = new Vec3(thrustAxis[0], thrustAxis[1], thrustAxis[2]);
+                if (!axis.IsFinite || axis.LengthSquared < 0.5)
+                {
+                    throw new InvalidDataException(
+                        $"engines[{i}].thrustAxis must be a non-zero finite vector");
+                }
+
+                axis = axis.NormalizedOrZero();
+            }
+
+            EngineRotation rotation = engine.Rotation?.ToLowerInvariant() switch
+            {
+                null or "" or "none" => EngineRotation.None,
+                "cw" or "clockwise" => EngineRotation.Clockwise,
+                "ccw" or "counter-clockwise" or "counterclockwise" =>
+                    EngineRotation.CounterClockwise,
+                _ => throw new InvalidDataException(
+                    $"engines[{i}].rotation must be 'cw', 'ccw' or 'none'"),
+            };
+
+            engines[i] = new EngineDefinition
+            {
+                Id = string.IsNullOrWhiteSpace(engine.Id) ? $"engine-{i + 1}" : engine.Id,
+                PositionBody = new Vec3(position[0], position[1], position[2]),
+                ThrustAxisBody = axis,
+                Rotation = rotation,
+                PropellerDiameterM = engine.PropellerDiameterM ?? 0.0,
+                MaxStaticThrustN = engine.MaxStaticThrustN ?? dto.MaxStaticThrustN,
+                FuelBurnKgPerSecondAtFullThrottle =
+                    engine.FuelBurnKgPerSecondAtFullThrottle
+                    ?? dto.FuelBurnKgPerSecondAtFullThrottle,
+                PropellerEfficiency = engine.PropellerEfficiency ?? dto.PropellerEfficiency,
+                IdleRpm = engine.IdleRpm ?? dto.IdleRpm,
+                MaxRpm = engine.MaxRpm ?? dto.MaxRpm,
+                RpmLagSeconds = engine.RpmLagSeconds ?? dto.RpmLagSeconds,
+                MaxManifoldPressureInHg =
+                    engine.MaxManifoldPressureInHg ?? dto.MaxManifoldPressureInHg,
+                BoostLimitSeconds = engine.BoostLimitSeconds ?? dto.BoostLimitSeconds,
+                CoolantMaxC = engine.CoolantMaxC ?? dto.CoolantMaxC,
+                OilMaxC = engine.OilMaxC ?? dto.OilMaxC,
+                EnginePower = engine.EnginePowerHp is null
+                    ? ParsePowerTable(dto.EnginePowerHp, "enginePowerHp")
+                    : ParsePowerTable(engine.EnginePowerHp, $"engines[{i}].enginePowerHp"),
+            };
+        }
+
+        return engines;
+    }
 }
 
 internal sealed class AircraftDto
@@ -248,6 +332,32 @@ internal sealed class AircraftDto
     public double OilMaxC { get; init; } = 95.0;
     public double StructuralHealth { get; init; } = 1000.0;
     public WeaponDto[]? Weapons { get; init; }
+    public EngineDto[]? Engines { get; init; }
+}
+
+/// <summary>
+/// Optional per-engine installation. Every value is nullable so an omitted key
+/// inherits the aircraft-level propulsion value; unknown keys are rejected.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+internal sealed class EngineDto
+{
+    public string? Id { get; init; }
+    public double[]? PositionM { get; init; }
+    public double[]? ThrustAxis { get; init; }
+    public string? Rotation { get; init; }
+    public double? PropellerDiameterM { get; init; }
+    public double[][]? EnginePowerHp { get; init; }
+    public double? MaxStaticThrustN { get; init; }
+    public double? FuelBurnKgPerSecondAtFullThrottle { get; init; }
+    public double? PropellerEfficiency { get; init; }
+    public double? IdleRpm { get; init; }
+    public double? MaxRpm { get; init; }
+    public double? RpmLagSeconds { get; init; }
+    public double? MaxManifoldPressureInHg { get; init; }
+    public double? BoostLimitSeconds { get; init; }
+    public double? CoolantMaxC { get; init; }
+    public double? OilMaxC { get; init; }
 }
 
 internal sealed class WeaponDto

@@ -25,6 +25,7 @@ public enum FlightAction
     TrimDown,
     Camera,
     Extinguish,
+    Feather,
     Reset,
 }
 
@@ -50,6 +51,7 @@ public static class FlightInput
         [FlightAction.TrimDown] = Key.Comma,
         [FlightAction.Camera] = Key.C,
         [FlightAction.Extinguish] = Key.X,
+        [FlightAction.Feather] = Key.J,
         [FlightAction.Reset] = Key.R,
     };
 
@@ -147,6 +149,7 @@ public static class FlightInput
         FlightAction.TrimDown => "Trim nose down",
         FlightAction.Camera => "Camera",
         FlightAction.Extinguish => "Extinguish fire",
+        FlightAction.Feather => "Feather damaged engine",
         FlightAction.Reset => "Reset flight",
         _ => action.ToString(),
     };
