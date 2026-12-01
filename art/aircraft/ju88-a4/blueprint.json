@@ -30,6 +30,18 @@
       "flip_y": true,
       "length_m": 14.36,
       "span_m": 20.1
+    },
+    "front": {
+      "crop": [
+        40,
+        120,
+        1690,
+        360
+      ],
+      "span_m": 20.1,
+      "exclude_m": 1.2,
+      "tolerance_m": 0.05,
+      "note": "Front view score is computed outside the central propeller/gear band with a tolerance equal to tolerance_m. "
     }
   }
 }

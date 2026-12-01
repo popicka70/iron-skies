@@ -367,6 +367,21 @@
       "flip_x": true,
       "length_m": 9.02,
       "span_m": 9.92
+    },
+    "front": {
+      "crop": [
+        2350,
+        3050,
+        6274,
+        4514
+      ],
+      "span_m": 9.92,
+      "exclude_m": 2.0,
+      "source": "reference-photos/bf109-g6/blueprints/Messerschmitt_Bf_109_G-5_3-seiten_neu.jpg",
+      "tolerance_m": 0.05,
+      "score_half": "right",
+      "note": "Front view score is computed outside the central propeller/gear band with a tolerance equal to tolerance_m. The Bf 109 front view is a schematic section (wings drawn almost flat, ~1.1\u00b0); only the solid starboard half is scored and the model keeps the historical 6.5\u00b0.",
+      "pad_white": true
     }
   },
   "licence_decision": "2026-11-28 owner accepted CC BY-SA for this aircraft; Bf 109 assets ship as CC BY-SA 4.0 (see game/assets/aircraft/bf109-g6/LICENSE)"

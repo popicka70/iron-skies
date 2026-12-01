@@ -20,7 +20,8 @@ Config (`art/aircraft/<id>/blueprint.json`, committed):
       "stretch": [{"from_m": 0.55, "to_m": 1.95, "add_m": 0.35}],  # optional
       "upsample": 4,          # optional integer Lanczos upscale first
       "close_px": 10,         # optional disk closing (diameter) on the ink
-      "blob_min_px": 64       # optional drop ink components below this area
+      "blob_min_px": 64,      # optional drop ink components below this area
+      "front": {"crop": [...], "span_m": 9.92, "exclude_m": 2.0}
     }
 
 Low-resolution plates (the Ju 88 NAN recognition plate) need the preprocessing
@@ -183,11 +184,22 @@ def rasterise(config: dict, work: Path) -> Image.Image:
     return image
 
 
-def solid_mask(gray: Image.Image, crop: list[int], threshold: int) -> np.ndarray:
+def solid_mask(gray: Image.Image, crop: list[int], threshold: int,
+               pad_white: bool = False) -> np.ndarray:
     """Flood the background from the crop border; everything else is aircraft."""
     pad = 12
     x0, y0, x1, y1 = crop
-    view = gray.crop((x0 - pad, y0 - pad, x1 + pad, y1 + pad))
+    if pad_white:
+        # Pad with white even when the crop touches the sheet edge: PIL's crop
+        # fills out-of-bounds pixels with black, which broke the flood fill on
+        # the Bf 109 front view (its wing tips sit on the scan edge).
+        view = Image.new("L", (x1 - x0 + 2 * pad, y1 - y0 + 2 * pad), 255)
+        left, top = max(0, x0), max(0, y0)
+        right, bottom = min(gray.width, x1), min(gray.height, y1)
+        view.paste(gray.crop((left, top, right, bottom)),
+                   (pad + left - x0, pad + top - y0))
+    else:
+        view = gray.crop((x0 - pad, y0 - pad, x1 + pad, y1 + pad))
     ink = view.point(lambda v: 0 if v < threshold else 255).convert("RGB")
     ImageDraw.floodfill(ink, (1, 1), (255, 0, 0), thresh=10)
     rgb = np.asarray(ink)
@@ -218,11 +230,15 @@ def apply_stretch(mask: np.ndarray, ppm: float, stretches: list[dict]) -> np.nda
 
 
 def extract_views(config: dict, ppm: float, work: Path) -> dict[str, np.ndarray]:
-    gray = rasterise(config, work)
-    threshold = int(config.get("threshold", 160))
     views: dict[str, np.ndarray] = {}
     for name, spec in config["views"].items():
-        mask = solid_mask(gray, spec["crop"], threshold)
+        source_config = dict(config)
+        if "source" in spec:
+            source_config["source"] = spec["source"]
+        gray = rasterise(source_config, work)
+        threshold = int(config.get("threshold", 160))
+        mask = solid_mask(gray, spec["crop"], threshold,
+                          pad_white=bool(spec.get("pad_white", False)))
         if spec.get("rotate"):
             mask = np.rot90(mask, k=int(spec["rotate"]) // 90)
         if spec.get("flip_x"):
@@ -339,6 +355,10 @@ def main() -> None:
             "width_m": round(mask.shape[1] / args.ppm, 4),
             "height_m": round(mask.shape[0] / args.ppm, 4),
         }
+        for key in ("exclude_m", "tolerance_m", "score_half"):
+            if key in config["views"][name]:
+                value = config["views"][name][key]
+                record["views"][name][key] = float(value) if key != "score_half" else value
         print(f"{name}: {mask.shape[1] / args.ppm:.3f} x {mask.shape[0] / args.ppm:.3f} m -> {path}")
     (out / f"{args.aircraft}-blueprint.json").write_text(json.dumps(record, indent=2) + "\n")
 
