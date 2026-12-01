@@ -2,45 +2,500 @@
   "note": "P-51D-25 natural metal: bare aluminium with slight panel-to-panel tone variation, olive-drab anti-glare panel on the cowling top ahead of the windscreen. Insignia are geometry (build_p51d.py). Model metres (+X starboard, +Y nose, +Z up). Rasterised by tools/textures/gen_paint_scheme.py; the builder derives roughness/metallic from these colours.",
   "ppm": 120,
   "colors": {
-    "aluminium": [196, 199, 202],
-    "aluminium_dark": [180, 183, 187],
-    "aluminium_light": [206, 208, 210],
-    "olive_drab": [82, 79, 52]
+    "aluminium": [
+      196,
+      199,
+      202
+    ],
+    "aluminium_dark": [
+      180,
+      183,
+      187
+    ],
+    "aluminium_light": [
+      206,
+      208,
+      210
+    ],
+    "olive_drab": [
+      82,
+      79,
+      52
+    ],
+    "black": [
+      22,
+      22,
+      22
+    ]
   },
   "views": {
     "plan_upper": {
-      "u_range": [-5.8, 5.8], "v_range": [-5.4, 4.9], "base": "aluminium",
+      "u_range": [
+        -5.8,
+        5.8
+      ],
+      "v_range": [
+        -5.4,
+        4.9
+      ],
+      "base": "aluminium",
       "shapes": [
-        {"color": "aluminium_dark", "smooth": false, "soft": 0.004, "points": [[0.7, 2.05], [2.6, 1.84], [2.6, 0.9], [0.7, 0.95]]},
-        {"color": "aluminium_light", "smooth": false, "soft": 0.004, "points": [[-0.7, 2.05], [-2.4, 1.86], [-2.4, 1.1], [-0.7, 1.15]]},
-        {"color": "aluminium_dark", "smooth": false, "soft": 0.004, "points": [[-3.4, 1.76], [-4.6, 1.66], [-4.6, 0.9], [-3.4, 0.95]]},
-        {"color": "aluminium_light", "smooth": false, "soft": 0.004, "points": [[3.6, 1.74], [5.0, 1.62], [5.0, 0.95], [3.6, 1.0]]},
-        {"color": "aluminium_dark", "smooth": false, "soft": 0.004, "points": [[-0.6, -1.5], [0.6, -1.5], [0.6, -2.6], [-0.6, -2.6]]},
-        {"color": "olive_drab", "smooth": false, "soft": 0.006, "points": [[-0.55, 4.18], [0.55, 4.18], [0.55, 1.46], [0.3, 1.38], [-0.3, 1.38], [-0.55, 1.46]]}
+        {
+          "color": "aluminium_dark",
+          "smooth": false,
+          "soft": 0.004,
+          "points": [
+            [
+              0.7,
+              2.05
+            ],
+            [
+              2.6,
+              1.84
+            ],
+            [
+              2.6,
+              0.9
+            ],
+            [
+              0.7,
+              0.95
+            ]
+          ]
+        },
+        {
+          "color": "aluminium_light",
+          "smooth": false,
+          "soft": 0.004,
+          "points": [
+            [
+              -0.7,
+              2.05
+            ],
+            [
+              -2.4,
+              1.86
+            ],
+            [
+              -2.4,
+              1.1
+            ],
+            [
+              -0.7,
+              1.15
+            ]
+          ]
+        },
+        {
+          "color": "aluminium_dark",
+          "smooth": false,
+          "soft": 0.004,
+          "points": [
+            [
+              -3.4,
+              1.76
+            ],
+            [
+              -4.6,
+              1.66
+            ],
+            [
+              -4.6,
+              0.9
+            ],
+            [
+              -3.4,
+              0.95
+            ]
+          ]
+        },
+        {
+          "color": "aluminium_light",
+          "smooth": false,
+          "soft": 0.004,
+          "points": [
+            [
+              3.6,
+              1.74
+            ],
+            [
+              5.0,
+              1.62
+            ],
+            [
+              5.0,
+              0.95
+            ],
+            [
+              3.6,
+              1.0
+            ]
+          ]
+        },
+        {
+          "color": "aluminium_dark",
+          "smooth": false,
+          "soft": 0.004,
+          "points": [
+            [
+              -0.6,
+              -1.5
+            ],
+            [
+              0.6,
+              -1.5
+            ],
+            [
+              0.6,
+              -2.6
+            ],
+            [
+              -0.6,
+              -2.6
+            ]
+          ]
+        },
+        {
+          "color": "olive_drab",
+          "smooth": false,
+          "soft": 0.006,
+          "points": [
+            [
+              -0.55,
+              4.18
+            ],
+            [
+              0.55,
+              4.18
+            ],
+            [
+              0.55,
+              1.46
+            ],
+            [
+              0.3,
+              1.38
+            ],
+            [
+              -0.3,
+              1.38
+            ],
+            [
+              -0.55,
+              1.46
+            ]
+          ]
+        }
       ]
     },
     "plan_lower": {
-      "u_range": [-5.8, 5.8], "v_range": [-5.4, 4.9], "base": "aluminium",
+      "u_range": [
+        -5.8,
+        5.8
+      ],
+      "v_range": [
+        -5.4,
+        4.9
+      ],
+      "base": "aluminium",
       "shapes": [
-        {"color": "aluminium_light", "smooth": false, "soft": 0.004, "points": [[0.7, 2.05], [2.6, 1.84], [2.6, 0.9], [0.7, 0.95]]},
-        {"color": "aluminium_dark", "smooth": false, "soft": 0.004, "points": [[-0.7, 2.05], [-2.6, 1.84], [-2.6, 0.9], [-0.7, 0.95]]}
+        {
+          "color": "aluminium_light",
+          "smooth": false,
+          "soft": 0.004,
+          "points": [
+            [
+              0.7,
+              2.05
+            ],
+            [
+              2.6,
+              1.84
+            ],
+            [
+              2.6,
+              0.9
+            ],
+            [
+              0.7,
+              0.95
+            ]
+          ]
+        },
+        {
+          "color": "aluminium_dark",
+          "smooth": false,
+          "soft": 0.004,
+          "points": [
+            [
+              -0.7,
+              2.05
+            ],
+            [
+              -2.6,
+              1.84
+            ],
+            [
+              -2.6,
+              0.9
+            ],
+            [
+              -0.7,
+              0.95
+            ]
+          ]
+        }
       ]
     },
     "side_starboard": {
-      "u_range": [-5.4, 4.9], "v_range": [-1.4, 2.0], "base": "aluminium",
+      "u_range": [
+        -5.4,
+        4.9
+      ],
+      "v_range": [
+        -1.4,
+        2.0
+      ],
+      "base": "aluminium",
       "shapes": [
-        {"color": "aluminium_dark", "smooth": false, "soft": 0.004, "points": [[0.6, 0.55], [-1.6, 0.5], [-1.6, -0.75], [0.6, -0.75]]},
-        {"color": "aluminium_light", "smooth": false, "soft": 0.004, "points": [[-2.6, 0.5], [-3.6, 0.5], [-3.6, -0.4], [-2.6, -0.4]]},
-        {"color": "olive_drab", "smooth": false, "soft": 0.006, "points": [[4.18, 0.62], [4.18, 0.22], [1.46, 0.22], [1.38, 0.62], [1.42, 0.9], [4.18, 0.9]]}
+        {
+          "color": "aluminium_dark",
+          "smooth": false,
+          "soft": 0.004,
+          "points": [
+            [
+              0.6,
+              0.55
+            ],
+            [
+              -1.6,
+              0.5
+            ],
+            [
+              -1.6,
+              -0.75
+            ],
+            [
+              0.6,
+              -0.75
+            ]
+          ]
+        },
+        {
+          "color": "aluminium_light",
+          "smooth": false,
+          "soft": 0.004,
+          "points": [
+            [
+              -2.6,
+              0.5
+            ],
+            [
+              -3.6,
+              0.5
+            ],
+            [
+              -3.6,
+              -0.4
+            ],
+            [
+              -2.6,
+              -0.4
+            ]
+          ]
+        },
+        {
+          "color": "olive_drab",
+          "smooth": false,
+          "soft": 0.006,
+          "points": [
+            [
+              4.18,
+              0.62
+            ],
+            [
+              4.18,
+              0.22
+            ],
+            [
+              1.46,
+              0.22
+            ],
+            [
+              1.38,
+              0.62
+            ],
+            [
+              1.42,
+              0.9
+            ],
+            [
+              4.18,
+              0.9
+            ]
+          ]
+        }
       ]
     },
     "side_port": {
-      "u_range": [-5.4, 4.9], "v_range": [-1.4, 2.0], "base": "aluminium",
+      "u_range": [
+        -5.4,
+        4.9
+      ],
+      "v_range": [
+        -1.4,
+        2.0
+      ],
+      "base": "aluminium",
       "shapes": [
-        {"color": "aluminium_light", "smooth": false, "soft": 0.004, "points": [[0.6, 0.55], [-1.6, 0.5], [-1.6, -0.75], [0.6, -0.75]]},
-        {"color": "aluminium_dark", "smooth": false, "soft": 0.004, "points": [[-2.6, 0.5], [-3.6, 0.5], [-3.6, -0.4], [-2.6, -0.4]]},
-        {"color": "olive_drab", "smooth": false, "soft": 0.006, "points": [[4.18, 0.62], [4.18, 0.22], [1.46, 0.22], [1.38, 0.62], [1.42, 0.9], [4.18, 0.9]]}
+        {
+          "color": "aluminium_light",
+          "smooth": false,
+          "soft": 0.004,
+          "points": [
+            [
+              0.6,
+              0.55
+            ],
+            [
+              -1.6,
+              0.5
+            ],
+            [
+              -1.6,
+              -0.75
+            ],
+            [
+              0.6,
+              -0.75
+            ]
+          ]
+        },
+        {
+          "color": "aluminium_dark",
+          "smooth": false,
+          "soft": 0.004,
+          "points": [
+            [
+              -2.6,
+              0.5
+            ],
+            [
+              -3.6,
+              0.5
+            ],
+            [
+              -3.6,
+              -0.4
+            ],
+            [
+              -2.6,
+              -0.4
+            ]
+          ]
+        },
+        {
+          "color": "olive_drab",
+          "smooth": false,
+          "soft": 0.006,
+          "points": [
+            [
+              4.18,
+              0.62
+            ],
+            [
+              4.18,
+              0.22
+            ],
+            [
+              1.46,
+              0.22
+            ],
+            [
+              1.38,
+              0.62
+            ],
+            [
+              1.42,
+              0.9
+            ],
+            [
+              4.18,
+              0.9
+            ]
+          ]
+        }
       ]
     }
-  }
+  },
+  "codes": [
+    {
+      "view": "side_starboard",
+      "text": "WZ",
+      "at": [
+        1.25,
+        0.15
+      ],
+      "height_m": 0.44,
+      "color": "black",
+      "tracking_m": 0.05
+    },
+    {
+      "view": "side_starboard",
+      "text": "I",
+      "at": [
+        -3.6,
+        0.15
+      ],
+      "height_m": 0.44,
+      "color": "black"
+    },
+    {
+      "view": "side_starboard",
+      "text": "414151",
+      "at": [
+        -4.35,
+        0.18
+      ],
+      "height_m": 0.16,
+      "color": "black",
+      "tracking_m": 0.02
+    },
+    {
+      "view": "side_port",
+      "text": "WZ",
+      "at": [
+        1.25,
+        0.15
+      ],
+      "height_m": 0.44,
+      "color": "black",
+      "tracking_m": 0.05,
+      "mirror": true
+    },
+    {
+      "view": "side_port",
+      "text": "I",
+      "at": [
+        -3.6,
+        0.15
+      ],
+      "height_m": 0.44,
+      "color": "black",
+      "mirror": true
+    },
+    {
+      "view": "side_port",
+      "text": "414151",
+      "at": [
+        -4.35,
+        0.18
+      ],
+      "height_m": 0.16,
+      "color": "black",
+      "tracking_m": 0.02,
+      "mirror": true
+    }
+  ],
+  "codes_note": "78th Fighter Group, 84th Fighter Squadron (WZ), 8th Air Force, Duxford, June 1944; P-51D-5-NA 44-14151 (serial 414151). Black codes and serial on natural metal."
 }
