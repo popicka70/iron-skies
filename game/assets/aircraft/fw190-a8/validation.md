@@ -94,6 +94,18 @@ Spitfire (real ~300–400 m) and 810 m for the P-51D; the Fw 190 figure is consi
 with those, not a claim about the real aircraft. The existing aircraft's takeoff test
 remains 832 m.
 
+## Weapons
+
+| Installation | Guns | Muzzle velocity | Rate | Ammo | Damage |
+| --- | --- | --- | --- | --- | --- |
+| Cowl, synchronised | 2 × MG 131 (13 mm) | 750 m/s | 850 rpm (synchronised; 900 unsynchronised) | 475 rpg | 3 |
+| Wing roots, synchronised | 2 × MG 151/20 (20 mm) | 790 m/s | 600 rpm (synchronised; 700–750 unsynchronised) | 250 rpg | 10 |
+| Outer wings | 2 × MG 151/20 (20 mm) | 790 m/s | 700 rpm | 140 rpg | 10 |
+
+Muzzle positions are taken from the model: cowl guns at ±0.19 m on the cowl front,
+wing-root guns at ±1.15 m, outer guns at ±2.55 m. The synchronised-rate reduction is
+an estimate; the damage values follow the existing Bf 109 MG 131/MG 151 scale.
+
 ## Package size
 
 | Artifact | Size |

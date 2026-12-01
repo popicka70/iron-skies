@@ -31,6 +31,7 @@ public sealed class Fw190DataTests
         Assert.Equal(10.51, d.WingSpanM, 0.01);
         Assert.Equal(18.30, d.WingAreaM2, 0.01);
         Assert.Equal(4400.0, d.EmptyMassKg + d.FuelMassKg, 0.1);
+        Assert.Equal(6, d.Weapons.Length);
         Assert.Equal(3, d.GearLegs.Length);
         Assert.Equal(0.65, d.OswaldEfficiency, 0.001);
     }

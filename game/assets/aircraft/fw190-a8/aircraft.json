@@ -5,13 +5,13 @@
   "aeroTable": "aero.csv",
   "emptyMassKg": 3490.0,
   "fuelMassKg": 910.0,
-  "wingAreaM2": 18.3,
+  "wingAreaM2": 18.30,
   "wingSpanM": 10.51,
   "meanChordM": 1.741,
   "cl0": 0.22,
   "clAlphaPerRad": 4.6,
   "clElevatorPerRad": 0.15,
-  "clFlapsPerUnit": 0.4,
+  "clFlapsPerUnit": 0.40,
   "alphaStallDeg": 15.0,
   "stallBlendDeg": 2.5,
   "cd0": 0.0215,
@@ -19,14 +19,14 @@
   "cdGear": 0.024,
   "cdFlapsPerUnit": 0.034,
   "cdRadiator": 0.004,
-  "cyBetaPerRad": 0.3,
+  "cyBetaPerRad": 0.30,
   "cm0": 0.0,
   "cmAlphaPerRad": -0.55,
   "cmElevatorPerRad": 0.34,
   "cmQ": -14.0,
   "clBetaPerRad": -0.07,
-  "clAileronPerRad": 0.05,
-  "clP": -0.9,
+  "clAileronPerRad": 0.050,
+  "clP": -0.90,
   "cnBetaPerRad": 0.12,
   "cnRudderPerRad": 0.055,
   "cnR": -0.18,
@@ -50,11 +50,7 @@
   "gearTravelSeconds": 11.0,
   "gear": [
     {
-      "contact": [
-        0.55,
-        -1.75,
-        1.55
-      ],
+      "contact": [0.55, -1.75, 1.55],
       "spring": 72000,
       "damping": 23000,
       "maxCompression": 0.42,
@@ -63,11 +59,7 @@
       "braked": true
     },
     {
-      "contact": [
-        0.55,
-        1.75,
-        1.55
-      ],
+      "contact": [0.55, 1.75, 1.55],
       "spring": 72000,
       "damping": 23000,
       "maxCompression": 0.42,
@@ -76,11 +68,7 @@
       "braked": true
     },
     {
-      "contact": [
-        -4.55,
-        0.0,
-        0.45
-      ],
+      "contact": [-4.55, 0.0, 0.45],
       "spring": 50000,
       "damping": 12000,
       "maxCompression": 0.45,
@@ -91,42 +79,71 @@
     }
   ],
   "enginePowerHp": [
-    [
-      0,
-      1700
-    ],
-    [
-      1500,
-      1600
-    ],
-    [
-      3000,
-      1500
-    ],
-    [
-      4500,
-      1450
-    ],
-    [
-      5700,
-      1430
-    ],
-    [
-      6200,
-      1410
-    ],
-    [
-      7000,
-      1180
-    ],
-    [
-      8500,
-      780
-    ],
-    [
-      10000,
-      420
-    ]
+    [0, 1700],
+    [1500, 1600],
+    [3000, 1500],
+    [4500, 1450],
+    [5700, 1430],
+    [6200, 1410],
+    [7000, 1180],
+    [8500, 780],
+    [10000, 420]
+  ],
+  "weapons": [
+    {
+      "name": "MG 131 (left cowl, synchronised)",
+      "muzzleVelocity": 750,
+      "rpm": 850,
+      "ammo": 475,
+      "damage": 3,
+      "dispersion": 0.015,
+      "muzzle": [3.05, -0.19, -0.58]
+    },
+    {
+      "name": "MG 131 (right cowl, synchronised)",
+      "muzzleVelocity": 750,
+      "rpm": 850,
+      "ammo": 475,
+      "damage": 3,
+      "dispersion": 0.015,
+      "muzzle": [3.05, 0.19, -0.58]
+    },
+    {
+      "name": "MG 151/20 (inner left, synchronised)",
+      "muzzleVelocity": 790,
+      "rpm": 600,
+      "ammo": 250,
+      "damage": 10,
+      "dispersion": 0.010,
+      "muzzle": [2.05, -1.15, 0.30]
+    },
+    {
+      "name": "MG 151/20 (inner right, synchronised)",
+      "muzzleVelocity": 790,
+      "rpm": 600,
+      "ammo": 250,
+      "damage": 10,
+      "dispersion": 0.010,
+      "muzzle": [2.05, 1.15, 0.30]
+    },
+    {
+      "name": "MG 151/20 (outer left)",
+      "muzzleVelocity": 790,
+      "rpm": 700,
+      "ammo": 140,
+      "damage": 10,
+      "dispersion": 0.010,
+      "muzzle": [1.93, -2.55, 0.34]
+    },
+    {
+      "name": "MG 151/20 (outer right)",
+      "muzzleVelocity": 790,
+      "rpm": 700,
+      "ammo": 140,
+      "damage": 10,
+      "dispersion": 0.010,
+      "muzzle": [1.93, 2.55, 0.34]
+    }
   ],
   "structuralHealth": 1100.0
 }
