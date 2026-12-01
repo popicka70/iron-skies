@@ -244,6 +244,32 @@ P4 [ ] **Tiled, resumable, parallel build** — split (2026-11-28):
       from this task: a parent-commit (`33166a3`) build of R01 is byte-identical to the
       new code (`4b704549…`, 466 files); the installed R01 `e7c59122…` predates the same
       R08 reclassification.
+    - **Notes 2026-12-01 (rule diagnosis).** `tools/mapgen/diagnose_rules.py` decides
+      named 2 km boxes with the build's own code path (`build_footprints` → ownership →
+      `apply_era`, incl. the read/decision margins, landmark suppression, GHSL,
+      settlement/density and every opt-in table) on the region's tile-cache buckets,
+      read with the build's codec and `buckets.done` key (a stale cache re-runs that
+      one bucket pass; no bundle is written). Each box is decided twice: with the era
+      and with the era minus its opt-in `[drop.*]`/`[bridges]` tables
+      (`new_towns`, `post_war_estates`, `post_war_airports`, `post_war_heritage`,
+      `levels_core`, `water_1944`, `reclaimed_land` and `[bridges]` `keep`/`drop`/
+      `drop_structures`); `modern_slabs`, `modern_halls`, `keep.military`,
+      `ghsl.built_density` and `ghsl.settlement_radius_names` stay unless
+      `--baseline-strip all` — stripping them moved every R07 control, which is not
+      what a control is for. Output: footprints, kept before → after, Δ %, drops by
+      reason, `--detail N` changed footprints (OSM id, OBB, levels, core, before →
+      after), an optional network summary (street drops per site, bridge drops per
+      rule) and a per-box cell comparison with a built bundle (`--verify-bundle`).
+      `NAME:control` gates the exit code at `--control-tolerance` (0.5 %). R07's 18
+      boxes on the warm cache: **94–106 s** over three runs (landmarks 25 s, decisions
+      73–80 s for 7 tiles, peak RSS 3.5 GiB), 8/8 controls 0.0 %, and the 72 cells of
+      the boxes hold the same kept footprint ids as the current-code build
+      (`e0a7ef63…`). The historical R07 numbers cannot be reproduced exactly —
+      the throwaway script's box centres and membership were not recorded and it
+      counted pre-`tiny` fabric: the tool reads Chorweiler 2,918 footprints → 1,866 →
+      69 (report 1,421 → 159) at the same era-file centre, and Bonn government
+      quarter/Wulfen street drops 176/187 against the report's 176/481. Playbook
+      §4.11. Python 328 tests.
 P5 [x] **Height source for estimates.** `tools/mapgen/height_source.py` replaces the
    theatre-only sampler: `height_sampler(theatre)` returns the first installed source
    that covers the point — the region's own terrain layer (Normandy 25 m, ±20 km, the
