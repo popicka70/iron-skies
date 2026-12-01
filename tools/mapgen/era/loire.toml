@@ -1,0 +1,414 @@
+# Era rules for the Loire country, June 1944 (spec 0010 region R08b).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Copied from era/lorraine.toml; the key structure is identical (TOML 1.0:
+# inline tables stay on one line) and every deviation is commented below.
+#
+# Playbook §6 and the R08b brief. Three traditions share the region: white
+# tuffeau limestone with slate roofs in Anjou, Touraine and the Blésois; brick
+# and stone in Sologne and the Orléanais; rendered Vendée farmhouses with low
+# canal-tile roofs south of the Loire. The townhouse is the 3-4 storey tuffeau
+# block of Tours, Blois and Saumur. Orléans, Tours, Nantes, Angers and Le Mans
+# were bombed and rebuilt; their cores stay as stand-ins, like Caen — no ruin
+# rule. Nantes' 1930s Palais de la Bourse and the 1950s reconstruction are part
+# of the standing city.
+
+region = "loire"             # era key (year-less), spec 0010 region id is loire-1944
+year = 1944
+palette = "loire"            # game/assets/structures/palettes/loire.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The Loire
+# châteaux, abbeys, the old ports and the 1944 works are targets. The U-boat
+# base at La Pallice is tagged as a bunker one of three ways
+# (`building=bunker`, `man_made=bunker`, `military=bunker`); all three are
+# kept, because the huge concrete block is a 30,000 m2 industrial-looking hall
+# in a port zone that the modern-hall rule would otherwise drop.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "crane", "mineshaft", "headframe", "blast_furnace", "gasometer",
+]
+military = ["bunker"]        # La Pallice is tagged building=yes + military=bunker
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (France): 6 storeys. The 3-4 storey tuffeau
+# blocks and the Vendée village houses are below it; post-war towers go.
+max_levels = 6
+landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+# Industrial landuse is deliberately *not* in this list: the 1944 port, railway
+# and river works sit in it. Modern halls there are handled by `modern_halls`.
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R08b 2 km boxes: Orléans-La Source, Nantes Bellevue and
+# Malakoff, Tours Les Fontaines, Le Mans Les Sablons and Angers Belle-Beille are
+# long `building=apartments|residential|yes` bars with few `building:levels`
+# tags; the tuffeau rows of Tours, Blois, Saumur and Chinon are short and tagged
+# `house`. The rule is length + modern-use tag + distance from the core.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# City 2,500 m = the playbook radius and covers the 1950s-70s rebuild rings of
+# Nantes, Tours, Orléans, Angers and Le Mans; town 300 m keeps the tuffeau core
+# of Amboise, Saumur and Chinon because a post-war commune's place=town node
+# sits inside its estate.
+core_radius_m = { city = 2500, town = 300 }
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: Saint-Nazaire Montoir, the Nantes and Orléans logistics
+# parks, the Chinon and Saint-Laurent power stations and the Tours airport
+# hangars are 3,000-30,000 m2 `building=industrial`/`warehouse`. The 1944 port,
+# railway, mill and forge buildings carry `man_made=works`, `railway` or a
+# period name and are protected.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = ["Usine", "Gare", "Moulin", "Brasserie", "Entrepôt", "Silo", "Tuilerie", "Forges", "Papeterie", "Manufacture", "Arsenal", "Chantier"]
+
+[drop.post_war_estates]
+# The circle rule for post-war development with no pre-war core inside it
+# (R04's mechanism, absent table = off). Diagnosed 2 km boxes:
+# * Orléans-La Source (47.850 N, 1.940 E): the 1960s new town south of Orléans.
+# * Nantes Bellevue (47.205, -1.620) and Malakoff (47.212, -1.530): the 1960s-70s
+#   ZUPs on the south bank; the old Nantes core is north of the Loire.
+# * Tours Les Fontaines / Rives du Cher (47.370, 0.700): the 1960s estate east of
+#   the old town; the Vieux-Tours control is 2 km west.
+# * Le Mans Les Sablons (47.990, 0.230): the 1960s ZUP north-east of the city.
+# * Angers Belle-Beille / Roseraie (47.480, -0.600): the 1950s-60s estates west
+#   of Angers; the château quarter is 1.5 km east.
+# * Saint-Nazaire Montoir (47.320, -2.130): the post-war industrial port zone on
+#   the Loire estuary; the 1944 U-boat base is west at 47.276, -2.203.
+# * Chinon (47.230, 0.170; 1963+) and Saint-Laurent (47.720, 1.580; 1969+) are
+#   the nuclear power stations: their reactor halls are large industrial boxes
+#   that the hall rule can see, but the circles also catch the ancillary estate.
+# Towns destroyed in 1943-44 (Nantes, Saint-Nazaire) are rebuilt on the same
+# sites and stay as stand-ins.
+[[drop.post_war_estates.site]]
+name = "Orléans-La Source"
+lat = 47.8500
+lon = 1.9400
+radius_m = 1800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Nantes Bellevue"
+lat = 47.2050
+lon = -1.6200
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Nantes Malakoff"
+lat = 47.2120
+lon = -1.5300
+radius_m = 1100
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Tours Les Fontaines / Rives du Cher"
+lat = 47.3700
+lon = 0.7000
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Le Mans Les Sablons"
+lat = 47.9900
+lon = 0.2300
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Angers Belle-Beille / Roseraie"
+lat = 47.4800
+lon = -0.6000
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Saint-Nazaire Montoir"
+lat = 47.3200
+lon = -2.1300
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Chinon nuclear plant"
+lat = 47.2300
+lon = 0.1700
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Saint-Laurent nuclear plant"
+lat = 47.7200
+lon = 1.5800
+radius_m = 700
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose post-war terminal/hangar tags are modern (R04's mechanism).
+# The fields existed: Nantes-Atlantique opened as a 1930s airfield (the 1944
+# field was Château-Bougon) and Tours-Saint-Symphorien is the 1915 military
+# airfield. The circles drop only `aeroway=terminal|hangar` / `building=hangar`
+# (`aeroway` below) and keep the field, the wartime buildings and the villages
+# inside.
+aeroway = ["terminal", "hangar"]
+keep_name_contains = []
+[[drop.post_war_airports.site]]
+name = "Nantes-Atlantique"
+lat = 47.1530
+lon = -1.6110
+radius_m = 2500
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Tours-Saint-Symphorien"
+lat = 47.3830
+lon = 0.7170
+radius_m = 1500
+keep_core_m = 0
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Nantes, Tours, Orléans,
+# Angers and Le Mans still ran trams in 1944 (playbook §5.3); the modern Nantes
+# and Tours tramways are a stand-in over the old streets. Modern metros are
+# `subway` and stay out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The Loire bridges at Tours (Pont Wilson 1778), Blois (Jacques-Gabriel 1724),
+# Saumur (Pont Cessart), Orléans (George-V 1760), Ancenis (Pont Bretagne-Anjou)
+# and the rail bridges are undated period decks and stay; the post-war motorway
+# viaducts (L'Aquitaine 1973, the A11) drop with the motorway road class.
+# Pont de Saint-Nazaire (1975) is cable-stayed and its area drops the decks;
+# Pont de Cheviré (1991) is dated on its area. Both deck sets are also listed
+# explicitly so a missing/edited area cannot leave a modern crossing behind.
+drop_structures = ["cable-stayed", "extradosed"]
+drop = [234973995, 234973999, 273034480, 28200548, 293742437, 293742439,
+        379199964, 714716507, 714763395]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. Nantes is the metropolis (3,500 m by
+# name); Tours, Orléans, Angers and Le Mans get their 19th-century belts; the
+# rank radius stays 2,500 m so the Vendée and Sologne villages do not swallow
+# their farmland.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Nantes = 3500, Tours = 2500, "Orléans" = 2500, Angers = 2500, "Le Mans" = 2500, Bourges = 2000, Blois = 2000, "La Rochelle" = 2000, Poitiers = 2000, Saumur = 2000 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). Without this the outer suburbs of Nantes, Tours and Orléans
+# classify as rural and render as farmhouse/barn even though the 1975 mask
+# keeps them. Thresholds are R04's clean separation (0.30 town / 0.50 city);
+# it only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# The Loire house: tuffeau or rendered stone in the towns, brick-and-stone in
+# Sologne, low-pitch canal tile south of the Loire. 2 storeys, 40-50 degrees.
+eave_m = 5.2
+roofs = ["gable", "gable", "hip"]
+pitch = [38, 48]
+
+[archetypes.townhouse]
+# The 3-4 storey tuffeau block of Tours, Blois and Saumur: 9-10 m to the eaves,
+# slate roof, tall town windows (palette style 2).
+eave_m = 9.5
+roofs = ["gable", "gable", "hip"]
+pitch = [38, 48]
+
+[archetypes.apartment]
+# 1930s urban block and the 1950s reconstruction block: 4-5 storeys.
+eave_m = 13.0
+roofs = ["mansard", "hip", "gable"]
+pitch = [35, 50]
+
+[archetypes.farmhouse]
+# The Vendée and Sologne farmhouse: long, low, rendered or brick, low canal
+# tile roof (the "longère vendéenne").
+eave_m = 4.5
+roofs = ["gable", "half_hip", "gable"]
+pitch = [33, 45]
+
+[archetypes.barn]
+eave_m = 5.0
+roofs = ["gable", "gable", "half_hip"]
+pitch = [35, 50]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# Tuffeau and limestone churches; slate nave roof (Anjou/Touraine), steeper in
+# the Vendée.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [48, 58]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.church_tower]
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [70, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.castle]
+# The Loire châteaux and the old city walls: white tuffeau with slate.
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [40, 55]
+
+[archetypes.chateau]
+# The Loire château: steep slate mansard/hip roofs over white tuffeau.
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [45, 60]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [45, 58]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The Nantes/Saint-Nazaire port works, the Loire forges and the mills: long
+# brick/stone sheds, sawtooth or gable.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+# The Loire and Vendée still had timber post mills and the moulin-tour.
+eave_m = 10.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+eave_m = 35.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"
