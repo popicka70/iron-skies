@@ -1,0 +1,50 @@
+# World structures inputs for loire-1944 (spec 0010 region R08b).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R08b is the Loire country: Pays-de-la-Loire, Centre-Val de Loire (Orléans,
+# Tours, Blois, Chambord, Bourges), the Vendée and the north of Poitou-Charentes
+# (La Rochelle and the La Pallice U-boat base at 46.16 N, Poitiers at 46.58 N).
+# It reuses R02's France pin (same file and SHA-256, never repinned here), so the
+# whole country is read once and the outline plus bounds_m cut this region out of
+# it. R02 (bounds-owned to 48.4 N), R03 (Paris) and R08a keep what they own; this
+# region writes what none of them does inside the rectangle.
+#
+# Architectural region: white tuffeau limestone with slate roofs (Anjou,
+# Touraine, Blésois), brick-and-stone in Sologne and the Orléanais, rendered
+# Vendée farms with low canal tile south of the Loire; the townhouse is the
+# 3-4 storey tuffeau block of Tours, Blois and Saumur.
+
+era = "loire"                         # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Covers lat 46.1-48.9 N, lon -2.6-3.0 E: the projected extent before
+# snapping is east -162,191...272,217 m, north -350,006...-21,527 m, sampled
+# along the whole rectangle edge (grid convergence). structures.toml is the only
+# authority for a region's structure bounds (spec 0010 P2).
+bounds_m = [-168000, -352000, 280000, -16000]   # west, south, east, north
+tier = "A"
+palette = "loire"                     # game/assets/structures/palettes/loire.json
+# Ownership follows the France Geofabrik outline inside bounds_m (spec 0010 P7
+# follow-up). The rectangle reaches into the sea west of Vendée and into the
+# Paris basin east of Orléans; those objects are R03's or none, never duplicated.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# R02/R03/R05/R21d's pinned France snapshot. One country file for every French
+# region keeps the tile pipeline on the same country-scale pass and every
+# French region reads exactly the same objects.
+extracts = ["europe/france"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

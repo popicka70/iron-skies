@@ -1,0 +1,28 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C18": "c42c4b28b56d1e926586187dfaf93a8d8726159563dfe29b5f5a9417e5767aaf"
+    },
+    "tiles": [
+      "R4_C18"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 331132483,
+      "file": "bretagne-261130.osm.pbf",
+      "region": "europe/france/bretagne",
+      "sha256": "14bc8b696d8bf1d25338e5bd30e73039d56d71ae6b8e389ed52a1bb241cd9ddf"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 10927,
+      "file": "bretagne.poly",
+      "region": "europe/france/bretagne",
+      "sha256": "c9505227564d41b5ab00de81a93cccb859717a22d03c3bcf57822abfeaf63d4d"
+    }
+  ]
+}
