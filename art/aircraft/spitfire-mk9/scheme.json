@@ -1067,10 +1067,10 @@
       "view": "side_starboard",
       "text": "ZX",
       "at": [
-        0.55,
-        0.5
+        -0.68,
+        0.22
       ],
-      "height_m": 0.46,
+      "height_m": 0.42,
       "color": "sky",
       "tracking_m": 0.05
     },
@@ -1078,20 +1078,20 @@
       "view": "side_starboard",
       "text": "A",
       "at": [
-        -2.28,
-        0.5
+        -2.36,
+        0.19
       ],
-      "height_m": 0.46,
+      "height_m": 0.42,
       "color": "sky"
     },
     {
       "view": "side_starboard",
-      "text": "MK392",
+      "text": "MH869",
       "at": [
-        -3.75,
-        0.42
+        -4.05,
+        0.12
       ],
-      "height_m": 0.2,
+      "height_m": 0.16,
       "color": "black",
       "tracking_m": 0.02
     },
@@ -1099,10 +1099,10 @@
       "view": "side_port",
       "text": "ZX",
       "at": [
-        0.55,
-        0.5
+        -0.68,
+        0.22
       ],
-      "height_m": 0.46,
+      "height_m": 0.42,
       "color": "sky",
       "tracking_m": 0.05,
       "mirror": true
@@ -1111,25 +1111,25 @@
       "view": "side_port",
       "text": "A",
       "at": [
-        -2.28,
-        0.5
+        -2.36,
+        0.19
       ],
-      "height_m": 0.46,
+      "height_m": 0.42,
       "color": "sky",
       "mirror": true
     },
     {
       "view": "side_port",
-      "text": "MK392",
+      "text": "MH869",
       "at": [
-        -3.75,
-        0.42
+        -4.05,
+        0.12
       ],
-      "height_m": 0.2,
+      "height_m": 0.16,
       "color": "black",
       "tracking_m": 0.02,
       "mirror": true
     }
   ],
-  "codes_note": "No. 145 Squadron RAF (code ZX), Italy, June 1944; serial MK392 (LF Mk IX block). Codes in Sky, serial in black. Fin flash is the C1 pattern: 24 in square, 11/2/11 in red/white/blue stripes."
+  "codes_note": "No. 145 Squadron RAF (code ZX), Desert Air Force, Italy, June 1944: no invasion stripes, which a Normandy-based Spitfire would need. Serial MH869 is a representative Castle Bromwich Mk IX block number, not a claim about a specific airframe. Codes in Sky, serial in black. Fin flash is the C1 pattern: 24 in square, 11/2/11 in red/white/blue stripes."
 }

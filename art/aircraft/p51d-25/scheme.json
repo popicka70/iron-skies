@@ -433,69 +433,69 @@
       "view": "side_starboard",
       "text": "WZ",
       "at": [
-        1.25,
-        0.15
+        -1.0,
+        0.1
       ],
-      "height_m": 0.44,
+      "height_m": 0.4,
       "color": "black",
       "tracking_m": 0.05
     },
     {
       "view": "side_starboard",
-      "text": "I",
+      "text": "R",
       "at": [
-        -3.6,
-        0.15
+        -3.3,
+        0.1
       ],
-      "height_m": 0.44,
+      "height_m": 0.4,
       "color": "black"
     },
     {
       "view": "side_starboard",
-      "text": "414151",
+      "text": "473108",
       "at": [
-        -4.35,
-        0.18
+        -4.1,
+        0.72
       ],
-      "height_m": 0.16,
+      "height_m": 0.11,
       "color": "black",
-      "tracking_m": 0.02
+      "tracking_m": 0.01
     },
     {
       "view": "side_port",
       "text": "WZ",
       "at": [
-        1.25,
-        0.15
+        -1.0,
+        0.1
       ],
-      "height_m": 0.44,
+      "height_m": 0.4,
       "color": "black",
       "tracking_m": 0.05,
       "mirror": true
     },
     {
       "view": "side_port",
-      "text": "I",
+      "text": "R",
       "at": [
-        -3.6,
-        0.15
+        -3.3,
+        0.1
       ],
-      "height_m": 0.44,
+      "height_m": 0.4,
       "color": "black",
       "mirror": true
     },
     {
       "view": "side_port",
-      "text": "414151",
+      "text": "473108",
       "at": [
-        -4.35,
-        0.18
+        -4.1,
+        0.72
       ],
-      "height_m": 0.16,
+      "height_m": 0.11,
       "color": "black",
-      "tracking_m": 0.02,
+      "tracking_m": 0.01,
       "mirror": true
     }
   ],
-  "codes_note": "78th Fighter Group, 84th Fighter Squadron (WZ), 8th Air Force, Duxford, June 1944; P-51D-5-NA 44-14151 (serial 414151). Black codes and serial on natural metal."
+  "codes_note": "78th Fighter Group, 84th Fighter Squadron (WZ), 8th Air Force, Duxford, spring 1945. The P-51D-25-NA reached units only from early 1945 (the 78th converted from the P-47 in December 1944), so no June 1944 marking is possible for this block. Codes WZ-R and serial 44-73108 (tail 473108, on the fin) are representative, not a specific airframe (WZ-I was Landers' 'Big Beautiful Doll'). Layout per USAAF practice: squadron code ahead of the star, individual letter behind it. The group's black/white checkered nose is not modelled yet."
 }

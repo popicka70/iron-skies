@@ -129,8 +129,11 @@ coverage 77 % (was 9 % with overlapping islands).
   ~1.1°; the model keeps 6.5°, supported by the side/top drawing and the reference
   photos. The front IoU is reported, not used to bend the model.
 - **Codes are historically plausible, not a specific airframe claim.** Unit/code
-  choices are cited in each `scheme.json` (`codes_note`); the Bf 109
-  Stammkennzeichen `CI+MB` is explicitly representative.
+  choices are cited in each `scheme.json` (`codes_note`); serials and individual
+  letters (Bf 109 `CI+MB`, Spitfire `MH869`, P-51D `WZ-R`/`473108`) are
+  representative. The P-51D-25 block reached units only in early 1945, so its
+  marking is the 78th FG in spring 1945, not June 1944. The Spitfire is a No. 145
+  Sqn (Italy) aircraft because the scheme has no invasion stripes.
 
 
 ## Remaining work
@@ -146,9 +149,19 @@ coverage 77 % (was 9 % with overlapping islands).
 5. [x] Gallery exposure compared against the reference photos and the neutral apron,
    then tuned in lighting, not paint. *(this commit)*
 6. [x] Front-view scoring where the drawing has one. *(6f62161)*
+7. [ ] Marking follow-ups: invasion stripes (a Normandy Spitfire/P-51 variant), the
+   78th FG black/white checkered nose, and the in-flight underside still reads dark
+   when the aircraft is backlit (chase view into the sun).
 
 ## Changelog
 
+- 2026-12-01 — Code review fixes: Ju 88 → I./KG 54 `B3+AH` (black codes, unit code
+  ahead of the cross, white individual letter; KG 54 flew against the Normandy
+  beachhead); Spitfire `ZX` moved off the cockpit to between canopy and roundel at
+  roundel height, serial `MK392` (J.E. Johnson's JE-J) → representative `MH869`
+  aft of the Sky band; P-51D codes behind the canopy (`WZ` ahead of the star, `R`
+  behind; `WZ-I` was Landers' aircraft), serial `473108` on the fin, note corrected
+  to spring 1945 (D-25 block). Side/top/front IoU and tris unchanged.
 - 2026-12-01 — Gallery exposure tuned in lighting only (exposure 1.0 → 0.85, sun
   1.5 → 1.35, fill 0.55 → 0.40, sky ambient 0.8 → 0.7); upper-wing sRGB fell from
   ~106–116 to ~90–103 on the camouflaged aircraft, compared against the daylight
