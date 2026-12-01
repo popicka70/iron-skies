@@ -415,6 +415,20 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
     examples: Remagen (manual, three truss-arch spans, towers), Müngsten (`deck`);
     R06: Arnhem and Nijmegen (through).
 
+12. **A U-boat pen** uses `kind = "pen"` on the closed footprint (spec 0010 R08
+    follow-up). Modern OSM maps the Atlantic pens without a height, so the generic
+    record is a 5 m slab. `height_m` is the concrete top above the ground (Keroman K3
+    ≈ 20 m; Brest, Saint-Nazaire and La Pallice ≈ 18–19 m; K1/K2 are the lower
+    1941–42 roofs). Optional `roof_m` is the stepped roof-band thickness (default
+    0.2 × `height_m`, the burster layers) and must be below `height_m`. `bays` is the
+    number of dark openings evenly spaced on the water side; `water_deg` is that
+    side's compass bearing (0 = north, 90 = east), and without it the recipe picks
+    the footprint edge whose ground 60 m out is lowest (nearest water). The walls use
+    the `industrial` palette row (grey concrete); the recipe is a flat-roofed block,
+    not a bunker interior. It is a landmark, so `replace_generic = true` suppresses
+    the generic slab. The obstacle is one box to `height_m`; keep the footprint to the
+    real pen, not the whole port. Near LOD < 300 triangles, far < 100.
+
 ### 4.10 Ownership by extract outline (`ownership = "extracts"`)
 
 Rectangles cannot follow borders (spec 0010 P7 follow-up): the France rectangle of

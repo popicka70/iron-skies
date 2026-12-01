@@ -45,6 +45,15 @@ public sealed class LandmarkDefinition
     /// </summary>
     public double? TowerMeters { get; init; }
 
+    /// <summary>U-boat pen roof-band thickness above the wall top (R08).</summary>
+    public double? RoofMeters { get; init; }
+
+    /// <summary>Number of dark pen openings on the water side (R08).</summary>
+    public int Bays { get; init; }
+
+    /// <summary>Compass bearing the pen's water side faces, or null (R08).</summary>
+    public double? WaterDegrees { get; init; }
+
     public double CentreEast { get; init; }
     public double CentreNorth { get; init; }
 
@@ -119,6 +128,11 @@ public static class LandmarkObstacles
                 break;
             case "belfry":
                 Belfry(boxes, ring, landmark, groundMin, groundMax, obb);
+                break;
+            case "pen":
+                // One box: the concrete mass, wall top to the stepped roof.
+                AddBox(boxes, obb.Centre, obb.U, obb.Length * 0.5, obb.Width * 0.5,
+                    groundMin - WallFooting, groundMax + landmark.HeightMeters);
                 break;
             default:
                 // Unknown recipe: fall back to the footprint prism at height_m.

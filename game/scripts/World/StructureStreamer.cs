@@ -215,6 +215,15 @@ public sealed partial class StructureStreamer : Node3D
 
         [JsonPropertyName("towers")]
         public int? Towers { get; set; }
+
+        [JsonPropertyName("roof_m")]
+        public float? RoofMeters { get; set; }
+
+        [JsonPropertyName("bays")]
+        public int? Bays { get; set; }
+
+        [JsonPropertyName("water_deg")]
+        public float? WaterDeg { get; set; }
     }
 
     /// <summary>One resolved landmark and its resident near/far meshes.</summary>
@@ -240,6 +249,9 @@ public sealed partial class StructureStreamer : Node3D
         public int Spans { get; init; } = 1;
         public int Towers { get; init; }
         public float? TowerMeters { get; init; }
+        public float? RoofMeters { get; init; }
+        public int Bays { get; init; }
+        public float? WaterDegrees { get; init; }
         public Vector2 Centre { get; init; }
         public Vector2[] Ring { get; init; } = Array.Empty<Vector2>();   // relative
         public int Chimneys { get; init; } = 2;
@@ -1186,6 +1198,9 @@ public sealed partial class StructureStreamer : Node3D
                 Spans = entry.Params?.Spans ?? 1,
                 Towers = entry.Params?.Towers ?? 0,
                 TowerMeters = entry.TowersMeters,
+                RoofMeters = entry.Params?.RoofMeters,
+                Bays = entry.Params?.Bays ?? 0,
+                WaterDegrees = entry.Params?.WaterDeg,
                 Centre = new Vector2(entry.Centre[0], entry.Centre[1]),
                 Ring = ring,
                 Chimneys = entry.Params?.Chimneys ?? 2,
@@ -1278,6 +1293,9 @@ public sealed partial class StructureStreamer : Node3D
             Spans = landmark.Spans,
             Towers = landmark.Towers,
             TowerMeters = landmark.TowerMeters,
+            RoofMeters = landmark.RoofMeters,
+            Bays = landmark.Bays,
+            WaterDegrees = landmark.WaterDegrees,
             Key = landmark.Key,
         };
         var nearParts = new Dictionary<string, int>();
@@ -1484,7 +1502,7 @@ public sealed partial class StructureStreamer : Node3D
             // Beauvais and Saint-Omer read as brick parish churches. Both rows
             // use facade style 3, so the window treatment is the same.
             "abbey" or "cathedral" or "church" => "cathedral",
-            "works" or "bridge_bascule" or "tower" => "industrial",
+            "works" or "bridge_bascule" or "tower" or "pen" => "industrial",
             _ => landmark.Kind,
         };
         int index = Array.IndexOf(StructureCell.Archetypes, archetype);
@@ -1498,8 +1516,17 @@ public sealed partial class StructureStreamer : Node3D
             index = 0;
         }
 
-        return PaletteColour(landmark.Palette, (byte)index, (byte)(landmark.Key & 7),
-            landmark.Key);
+        Color colour = PaletteColour(landmark.Palette, (byte)index,
+            (byte)(landmark.Key & 7), landmark.Key);
+        if (landmark.Kind == "pen")
+        {
+            // A concrete shelter has no window grid: the only openings are the
+            // bay quads the recipe draws, so force facade style 0 (none). The
+            // wall and roof indices stay the industrial row's grey concrete.
+            colour = new Color(colour.R, colour.G, 0.0f, colour.A);
+        }
+
+        return colour;
     }
 
     private double DistanceToFocus(Vector2 point)

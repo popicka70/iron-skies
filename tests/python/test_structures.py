@@ -1528,6 +1528,15 @@ class LandmarkSchemaTests(unittest.TestCase):
         'width_m = 9.0\n'
         'height_m = 24.0\n')
 
+    PEN_ENTRY = (
+        '[[landmark]]\n'
+        'id = "a-pen"\n'
+        'name = "A U-boat Pen"\n'
+        'kind = "pen"\n'
+        'source = "osm"\n'
+        'osm = "way/42"\n'
+        'height_m = 20.0\n')
+
     def test_missing_file_means_no_landmarks(self):
         self.assertEqual(lm.load_landmarks(Path("/nonexistent/landmarks.toml")), [])
 
@@ -1835,6 +1844,45 @@ class LandmarkSchemaTests(unittest.TestCase):
                 with self.assertRaises(SystemExit) as raised:
                     lm.load_landmarks(self.write_toml(text))
                 self.assertIn("upstream_deg", str(raised.exception))
+
+    def test_pen_fields_parsed_and_emitted(self):
+        ring = ((0.0, 0.0), (80.0, 0.0), (80.0, 40.0), (0.0, 40.0))
+        plain = lm.load_landmarks(self.write_toml(self.PEN_ENTRY))[0]
+        self.assertIsNone(plain.roof_m)
+        self.assertIsNone(plain.bays)
+        self.assertIsNone(plain.water_deg)
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(plain, ring, (40.0, 20.0)), (0, 0))
+        self.assertNotIn("params", entry)
+        text = (self.PEN_ENTRY + 'roof_m = 4.0\nbays = 8\n'
+                'water_deg = 205.0\n')
+        spec = lm.load_landmarks(self.write_toml(text))[0]
+        self.assertEqual(spec.roof_m, 4.0)
+        self.assertEqual(spec.bays, 8)
+        self.assertEqual(spec.water_deg, 205.0)
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(spec, ring, (40.0, 20.0)), (0, 0))
+        self.assertEqual(entry["params"],
+                         {"roof_m": 4.0, "bays": 8, "water_deg": 205.0})
+
+    def test_pen_fields_validation(self):
+        cases = {
+            "roof on castle": self.OSM_ENTRY + 'roof_m = 4.0\n',
+            "roof zero": self.PEN_ENTRY + 'roof_m = 0.0\n',
+            "roof above height": self.PEN_ENTRY + 'roof_m = 20.0\n',
+            "bays on castle": self.OSM_ENTRY + 'bays = 4\n',
+            "bays negative": self.PEN_ENTRY + 'bays = -1\n',
+            "bays fractional": self.PEN_ENTRY + 'bays = 1.5\n',
+            "bays boolean": self.PEN_ENTRY + 'bays = true\n',
+            "water on castle": self.OSM_ENTRY + 'water_deg = 200.0\n',
+            "water negative": self.PEN_ENTRY + 'water_deg = -1.0\n',
+            "water above 360": self.PEN_ENTRY + 'water_deg = 361.0\n',
+        }
+        for label, text in cases.items():
+            with self.subTest(case=label):
+                with self.assertRaises(SystemExit) as raised:
+                    lm.load_landmarks(self.write_toml(text))
+                self.assertIn("[[landmark]]", str(raised.exception))
 
     def test_node_entry_supplies_rectangle(self):
         spec = lm.load_landmarks(self.write_toml(self.NODE_ENTRY))[0]
