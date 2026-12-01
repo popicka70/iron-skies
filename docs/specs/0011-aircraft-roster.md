@@ -1,0 +1,180 @@
+# 0011 — Aircraft roster: all major European-theatre types
+
+**Status:** proposed (systems S1–S2 and wave 1 may start once spec 0006's follow-ups merge)
+**Updated:** 2026-12-01
+**Area:** flight-model, rendering, art, tools
+
+## Goal
+
+Grow the roster from four aircraft to every major type that flew over Europe in
+1943–45, so missions over the `europe-1944` world have the right friends, enemies,
+bombers and transports. Each aircraft is built by the spec 0006 recipe (blueprint
+loft, scored silhouette, paint as data, authored LODs) and gets a flight-model data set
+with a `validation.md`. The list is long, so it is split into tiers, waves and per-aircraft
+columns that any agent can resume from this file.
+
+## Current state
+
+| Id | Aircraft | Role | Status |
+| --- | --- | --- | --- |
+| `spitfire-mk9` | Supermarine Spitfire LF Mk IX | fighter | flyable (spec 0006) |
+| `bf109-g6` | Messerschmitt Bf 109 G-6 | fighter | flyable (CC BY-SA 4.0 model) |
+| `p51d-25` | North American P-51D-25 | fighter | flyable |
+| `ju88-a4` | Junkers Ju 88 A-4 | bomber | model + data; single engine model, no gunners |
+
+The flight model (`src/IronSkies.FlightModel/`) has one `EngineModel` per aircraft
+(`enginePowerHp`) and fixed forward `weapons`; there are no turrets, gunners or
+multi-engine propulsion. `docs/SPEC.md` §3 keeps the 1.0 scope at three flyable aircraft;
+this spec does not change it — it plans the content beyond.
+
+## Tiers
+
+- **A — flyable:** full aero table, engine/propulsion data, cockpit, damage, LOD0–2,
+  `validation.md` against published performance (top speed by altitude, climb, turn,
+  stall). LOD0 ≤ 22k tris single-engine, ≤ 35k twin, ≤ 45k four-engine.
+- **B — AI-flown:** same FDM and data format, validation of top speed/climb/stall only, no
+  cockpit; exterior LOD0–2 + impostor. Must hold formation counts: 36 heavy bombers in view
+  within the frame budget (impostor beyond 2 km).
+- **C — static/background:** LOD1-class model for airfields and parked rows, no FDM.
+
+A type can move up a tier later; its model and data are reused.
+
+## Systems needed before some types (one commit series each)
+
+| # | System | Needed by | Notes |
+| --- | --- | --- | --- |
+| S1 | Multi-engine propulsion: `engines[]` with position, rotation, power curve, per-engine damage/feathering; asymmetric thrust yaw | all twins and four-engine types (Ju 88 too) | keep single-engine data byte-compatible (absent = today) |
+| S2 | Defensive gunners: turret/flexible mounts with arcs, AI gunner with lead and skill, ammo, crew damage | bombers, Bf 110, Mosquito NF no | determinism rules of the FDM apply to the server sim |
+| S3 | Jet propulsion (Jumo 004 spool, throttle limits, flame-out) | Me 262, Ar 234 | |
+| S4 | Formation AI and bomber stream (box formations, station keeping) | tier B bombers | builds on existing AI |
+| S5 | Bomb/rocket loadouts as data (bombs, RPs, drop tanks) and release | fighter-bombers, attack aircraft, bombers | |
+| S6 | Gliders and towing | Horsa, Waco, Ju 52 tow | low priority |
+
+## Roster (wave = build order; columns below)
+
+Columns per aircraft: **1** drawing sourced + licence checked · **2** blueprint loft, side/top
+IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FDM data +
+`validation.md` · **6** weapons/loadout · **7** cockpit (tier A only) · **8** gallery snapshots
++ in-game review.
+
+### Wave 1 — Normandy 1944 (theatre already built)
+
+| # | Id | Aircraft | Side | Role | Tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| W1-01 | `fw190-a8` | Focke-Wulf Fw 190 A-8 | Axis | fighter | A | | | | | | | | | SPEC.md open question; main Luftwaffe fighter over Normandy |
+| W1-02 | `p47d-25` | Republic P-47D-25 Thunderbolt | Allied | fighter-bomber | A | | | | | | | | | bubble canopy; needs S5 |
+| W1-03 | `typhoon-1b` | Hawker Typhoon Mk Ib | Allied | fighter-bomber | A | | | | | | | | | RP-3 rockets (S5); Falaise |
+| W1-04 | `ju88-a4` | Junkers Ju 88 A-4 (upgrade) | Axis | bomber | B | x | x | x | x | | | | x | needs S1 + S2 |
+| W1-05 | `b17g` | Boeing B-17G Flying Fortress | Allied | heavy bomber | B | | | | | | | | | needs S1, S2, S4 |
+| W1-06 | `lancaster-b1` | Avro Lancaster B.I | Allied | heavy bomber | B | | | | | | | | | night bomber; S1, S2, S4 |
+| W1-07 | `c47` | Douglas C-47 Skytrain / Dakota | Allied | transport | B | | | | | | | | | D-Day drops; invasion stripes; S1 |
+| W1-08 | `b26b` | Martin B-26B Marauder | Allied | medium bomber | B | | | | | | | | | Normandy bridges; S1, S2 |
+
+### Wave 2 — late war, North-West Europe
+
+| # | Id | Aircraft | Side | Role | Tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| W2-01 | `tempest-v` | Hawker Tempest V | Allied | fighter | A | | | | | | | | | V-1 interception |
+| W2-02 | `spitfire-mk14` | Supermarine Spitfire F Mk XIV | Allied | fighter | A | | | | | | | | | Griffon; reuses Mk IX tooling |
+| W2-03 | `mosquito-fb6` | de Havilland Mosquito FB Mk VI | Allied | fighter-bomber | A | | | | | | | | | wooden twin; S1, S5 |
+| W2-04 | `p38j` | Lockheed P-38J Lightning | Allied | fighter | A | | | | | | | | | twin boom; S1 |
+| W2-05 | `bf109-k4` | Messerschmitt Bf 109 K-4 | Axis | fighter | A | | | | | | | | | reuses G-6 tooling |
+| W2-06 | `fw190-d9` | Focke-Wulf Fw 190 D-9 | Axis | fighter | A | | | | | | | | | reuses A-8 tooling |
+| W2-07 | `me262-a1a` | Messerschmitt Me 262 A-1a | Axis | jet fighter | A | | | | | | | | | S3 |
+| W2-08 | `bf110-g4` | Messerschmitt Bf 110 G-4 | Axis | night fighter | B | | | | | | | | | S1, S2 |
+| W2-09 | `b24j` | Consolidated B-24J Liberator | Allied | heavy bomber | B | | | | | | | | | S1, S2, S4 |
+| W2-10 | `halifax-b3` | Handley Page Halifax B.III | Allied | heavy bomber | B | | | | | | | | | S1, S2, S4 |
+| W2-11 | `he111-h16` | Heinkel He 111 H-16 | Axis | bomber | B | | | | | | | | | S1, S2 |
+| W2-12 | `ju52-3m` | Junkers Ju 52/3m | Axis | transport | B | | | | | | | | | three engines; S1 |
+| W2-13 | `ar234-b2` | Arado Ar 234 B-2 | Axis | jet bomber | B | | | | | | | | | S1, S3 |
+| W2-14 | `a20g` | Douglas A-20G Havoc / Boston | Allied | attack bomber | B | | | | | | | | | S1, S2 |
+| W2-15 | `b25j` | North American B-25J Mitchell | Allied | medium bomber | B | | | | | | | | | S1, S2 |
+
+### Wave 3 — Eastern Front and Mediterranean
+
+| # | Id | Aircraft | Side | Role | Tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| W3-01 | `yak3` | Yakovlev Yak-3 | Allied (USSR) | fighter | A | | | | | | | | | |
+| W3-02 | `yak9` | Yakovlev Yak-9D | Allied (USSR) | fighter | A | | | | | | | | | shares Yak tooling |
+| W3-03 | `la5fn` | Lavochkin La-5FN | Allied (USSR) | fighter | A | | | | | | | | | radial |
+| W3-04 | `il2m3` | Ilyushin Il-2M3 Shturmovik | Allied (USSR) | attack | A | | | | | | | | | rear gunner (S2), S5 |
+| W3-05 | `p39q` | Bell P-39Q Airacobra | Allied (USSR) | fighter | A | | | | | | | | | mid-engine |
+| W3-06 | `pe2` | Petlyakov Pe-2 | Allied (USSR) | dive bomber | B | | | | | | | | | S1, S2 |
+| W3-07 | `ju87d` | Junkers Ju 87 D/G Stuka | Axis | dive bomber / anti-tank | A | | | | | | | | | dive brakes, siren; S2, S5 |
+| W3-08 | `mc205` | Macchi C.205 Veltro | Axis (Italy/ANR) | fighter | A | | | | | | | | | |
+| W3-09 | `hurricane-2c` | Hawker Hurricane Mk IIc | Allied | fighter-bomber | A | | | | | | | | | Mediterranean/Burma; earlier era |
+| W3-10 | `beaufighter-tfx` | Bristol Beaufighter TF.X | Allied | strike fighter | B | | | | | | | | | S1, S5 (torpedo/RP) |
+| W3-11 | `sm79` | Savoia-Marchetti SM.79 | Axis (Italy) | bomber | B | | | | | | | | | three engines; S1, S2 |
+| W3-12 | `he177` | Heinkel He 177 A-5 | Axis | heavy bomber | B | | | | | | | | | coupled engines; S1, S2 |
+
+### Static and background (tier C, any time)
+
+| # | Id | Aircraft | Notes |
+| --- | --- | --- | --- |
+| C-01 | `storch` | Fieseler Fi 156 Storch | liaison |
+| C-02 | `l4-cub` | Piper L-4 Grasshopper | artillery spotting |
+| C-03 | `horsa` | Airspeed Horsa | glider; S6 to tow |
+| C-04 | `waco-cg4a` | Waco CG-4A | glider; S6 to tow |
+| C-05 | `fw200` | Focke-Wulf Fw 200 Condor | Atlantic; tier B later |
+| C-06 | `sunderland` | Short Sunderland | flying boat; Atlantic |
+| C-07 | `catalina` | Consolidated PBY Catalina | flying boat |
+| C-08 | `stirling` | Short Stirling | glider tug / transport 1944 |
+| C-09 | `wellington` | Vickers Wellington | OTU/Coastal 1944 |
+
+## Requirements and constraints
+
+- **Licences (spec 0006 rule):** traced outlines only from CC0/public-domain drawings.
+  Candidate sources, to be checked per aircraft and recorded in column 1: US government
+  manuals and NACA/USAAF drawings (US federal works, PD); UK Air Publications (Crown
+  copyright on published works expires 50 years after publication — confirm per document);
+  German/Italian/Soviet manuals only where the PD status is documented on Wikimedia Commons
+  or equivalent. A CC BY-SA drawing needs an owner decision (precedent: Bf 109).
+- **FDM data:** published sources only (NACA reports, RAE/A&AEE and AFDU trials, USAAF
+  performance charts, Rechlin data sheets, manufacturer manuals); every coefficient that is
+  an estimate says so in `validation.md`. Determinism rules unchanged; the takeoff test
+  of existing aircraft stays at 832 m.
+- **Package size:** record LOD0 and texture sizes per aircraft; a four-engine bomber uses the
+  shared atlas and a 2K normal map unless the gallery shows a need for 4K.
+- **Paint:** schemes are original approximations of official schemes as data; unit codes
+  plausible for the date and theatre, cited in the scheme file.
+- **Performance:** formation of 36 tier-B bombers + 16 fighters in view at 60 FPS on the
+  reference GPU (RX 9060 XT) with impostors; measured with `tools/check_render_perf.py`.
+
+## Plan
+
+1. [ ] S1 multi-engine propulsion; Ju 88 migrated to two engines (validation re-run).
+2. [ ] Wave 1 tier A: Fw 190 A-8, P-47D-25, Typhoon Mk Ib (columns 1–8 each).
+3. [ ] S5 loadouts (needed by P-47/Typhoon column 6).
+4. [ ] S2 defensive gunners and S4 formation AI.
+5. [ ] Wave 1 tier B: B-17G, Lancaster, C-47, B-26B; Ju 88 gunners.
+6. [ ] Wave 2 (S3 jets before Me 262/Ar 234).
+7. [ ] Wave 3.
+8. [ ] Tier C statics on airfields (with spec 0010 airfield work).
+
+## Acceptance and verification
+
+Per aircraft, the spec 0006 acceptance block (extract, build, validate, IoU ≥ 0.93 side/top,
+LODs, import, gallery snapshots, `dotnet test`, `check_licenses.py`) plus:
+`validation.md` measured-vs-published table within the tolerances of the existing four
+(top speed ±3 %, climb ±5 %, stall ±5 %), and an in-game review screenshot set. Systems
+S1–S6 each ship unit tests and keep existing aircraft byte-compatible (absent key = today).
+
+## Risks and decisions
+
+- **Drawings are the bottleneck.** Not every type has a PD/CC0 3-view; such aircraft stay in
+  column 1 until one is found or the owner accepts a licence (as for the Bf 109).
+- **Bombers are systems work, not just art.** Without S1/S2/S4 a B-17 is a flying model with
+  no gunners; tier B entries are not ticked in column 5–6 until the systems exist.
+- **Scope:** `docs/SPEC.md` 1.0 stays at three flyable aircraft; this roster is the content
+  plan beyond it. The SPEC open question "third aircraft" is answered by the P-51D already
+  built; Fw 190 A-8 is the first new type.
+- Pacific and carrier aircraft are out of scope (the world is Europe).
+
+## Remaining work
+
+Start with step 1 (S1) and W1-01 (Fw 190 A-8 drawing search) after spec 0006's follow-ups
+merge.
+
+## Changelog
+
+- 2026-12-01 — spec created: 44 types in three waves plus tier C, systems S1–S6.
