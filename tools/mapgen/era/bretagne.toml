@@ -1,0 +1,357 @@
+# Era rules for Brittany, June 1944 (spec 0010 region R08a).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Copied from era/normandy.toml; the key structure is identical (TOML 1.0:
+# inline tables stay on one line) and every deviation is commented below.
+#
+# Playbook §6 Brittany: grey granite and schist rubble walls, whitewashed coastal
+# cottages, dark slate roofs at 45-55 degrees, and massive chimney gables; the
+# farmhouse of the bocage is the long low granite longère. The region is the
+# Breton peninsula only: R02 keeps the Normandy half of the same France file and
+# R08b takes the Loire border.
+
+region = "bretagne"          # era key (year-less), spec 0010 region id is brittany-1944
+year = 1944
+palette = "bretagne"         # game/assets/structures/palettes/bretagne.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. Granite
+# parish closes, the walled towns (Saint-Malo, Concarneau, Vannes) and the
+# 1944 submarine bases at Brest and Lorient are targets, not modern fabric:
+# `building=bunker`, `man_made=bunker` and `military=bunker` are the huge
+# concrete halls that the modern-hall rule would otherwise remove as
+# 10,000 m2 industrial boxes.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "bunker",
+]
+military = ["bunker"]        # the U-boat bases tagged building=yes + military=bunker
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (France): 6 storeys. Rennes, Brest, Quimper,
+# Lorient and Vannes are below it; the 1960s towers go.
+max_levels = 6
+landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+# Industrial landuse is deliberately *not* in this list: the 1944 shipyards,
+# arsenals, canneries and railway works sit in it. Modern halls there are
+# handled by `modern_halls`; the U-boat pens escape by their bunker tag above.
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R08a 2 km boxes: Rennes Villejean/Maurepas and Brest
+# Bellevue are the 1960s ZUPs, long `building=apartments|residential|yes` bars
+# with few `building:levels` tags; the granite terraces of Quimper, Vannes and
+# Dinan are short and tagged `house`. The rule is length + modern-use tag +
+# distance from the historic core.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # Rennes' 1976 Tour Bretagne (113 m) has no levels
+# City 2,500 m = the playbook radius and covers Rennes' 1950s-70s rebuild ring;
+# town 300 m keeps the historic core of Quimper/Vannes/Dinan because a post-war
+# commune's place=town node sits inside its estate.
+core_radius_m = { city = 2500, town = 300 }
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the Saint-Malo and Brest logistics parks, the Lorient
+# post-war port sheds and the Rennes airport hangars are 3,000-30,000 m2
+# `building=industrial`/`warehouse`; the 1944 arsenals and canneries carry
+# `man_made=works` or a period date and are protected.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = ["Usine", "Gare", "Moulin", "Conserverie", "Sardinerie", "Arsenal", "Chantier"]
+
+[drop.post_war_estates]
+# The circle rule for post-war development with no pre-war core inside it
+# (R04's mechanism, absent table = off). Diagnosed 2 km boxes:
+# * Rennes Villejean (48.122 N, -1.708 E) and Maurepas (48.128, -1.660): the
+#   1960s ZUP north-west of Rennes, low-rise bars inside the 1975 mask.
+# * Brest Bellevue (48.402 N, -4.508 E): the 1960s reconstruction estate on the
+#   plateau; the old Brest core is 2 km east and stays.
+# The Breton towns were bombed (Brest, Lorient, Saint-Malo in 1944) and rebuilt
+# on the same sites; their cores stay as stand-ins, like Caen. No ruin rule.
+[[drop.post_war_estates.site]]
+name = "Rennes Villejean"
+lat = 48.1220
+lon = -1.7080
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Rennes Maurepas"
+lat = 48.1280
+lon = -1.6600
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Brest Bellevue"
+lat = 48.4020
+lon = -4.5080
+radius_m = 1000
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports that did not exist in 1944 (R04's mechanism). Both fields did exist
+# — Rennes-Saint-Jacques from 1932 and Brest-Guipavas as a 1930s airfield — so
+# the circles drop only the post-war terminal/hangar tags (`aeroway` below) and
+# keep the field, the wartime buildings and the villages inside the circle
+# (they carry no `aeroway` tag). The 1944 Luftwaffe fields around Rennes and
+# Brest are not listed and survive.
+aeroway = ["terminal", "hangar"]
+keep_name_contains = []
+[[drop.post_war_airports.site]]
+name = "Rennes-Saint-Jacques"
+lat = 48.0695
+lon = -1.7348
+radius_m = 2000
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Brest-Guipavas"
+lat = 48.4470
+lon = -4.4180
+radius_m = 2500
+keep_core_m = 0
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Brest and Rennes still
+# ran trams in 1944 (playbook §5.3); the modern Brest cable car and Rennes metro
+# are `subway`/`aerialway` and stay out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The 1930 Pont Albert-Louppe (Plougastel) keeps its start_date and is drawn
+# (ways 22768641/190390496/190390497, the last two dated 1930). The 2011 Pont de
+# Térénez replaced a 1925 suspension bridge on the same crossing but is a new
+# structure: its undated modern deck ways carry no start_date and no structure
+# tag, so `drop` removes them by id (the 1925 alignment stays as the "Ancien pont
+# de Térénez" footways 320436383/618063204). Pont de Recouvrance (1954) stands on
+# the site of the 1861 Pont National swing bridge; its main deck way 1423115033
+# is in `keep` so a future date/structure tag cannot remove the 1944 crossing.
+drop_structures = ["cable-stayed", "extradosed"]
+keep = [1423115033]
+drop = [120303414, 322248659, 842201753, 1426633385]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. Rennes and Brest get their 19th-century
+# belts by name; the rank radius stays 2,500 m so the bocage communes do not
+# swallow their farmland.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Rennes = 3000, Brest = 3000, Quimper = 2000, Lorient = 2500, Vannes = 2000, "Saint-Malo" = 2000, "Saint-Brieuc" = 2000 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). Without this the outer suburbs of Rennes and Brest classify
+# as rural and render as farmhouse/barn even though the 1975 mask keeps them.
+# Thresholds are R04's clean separation (0.30 town / 0.50 city); it only raises
+# the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# Playbook §6 Brittany: granite or whitewashed stone, dark slate 45-55 degrees,
+# gable roofs with the chimney on the gable end (style 1/6 in the palette).
+eave_m = 5.2
+roofs = ["gable", "gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.townhouse]
+# The granite town house of Quimper, Vannes, Dinan and the Rennes rebuild:
+# 2-3 storeys, 8-9 m to the eaves, slate.
+eave_m = 9.0
+roofs = ["gable", "gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.apartment]
+# 1930s urban block and the 1950s reconstruction block: 4-5 storeys.
+eave_m = 13.0
+roofs = ["mansard", "hip", "flat"]
+pitch = [30, 45]
+
+[archetypes.farmhouse]
+# The longère: one long low range of granite with the byre under the same
+# ridge, dark slate or old tile, 45-55 degrees.
+eave_m = 4.5
+roofs = ["gable", "half_hip", "gable"]
+pitch = [45, 55]
+
+[archetypes.barn]
+eave_m = 5.0
+roofs = ["gable", "gable", "half_hip"]
+pitch = [45, 55]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# Granite parish churches with a dark slate nave roof; the walled towns'
+# churches are the palette's limestone/granite row.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.church_tower]
+# The granite west towers and spires of the Breton enclos paroissiaux.
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [70, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.castle]
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [40, 55]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [45, 60]
+
+[archetypes.manor]
+# The Breton manoir: granite, steep slate hipped roof.
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [45, 58]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The arsenals, shipyards, canneries and granite quarries: long stone sheds,
+# sawtooth or gable.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+# The Breton moulin à vent: granite tower, timber sails.
+eave_m = 10.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+eave_m = 35.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

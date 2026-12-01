@@ -559,6 +559,16 @@ with a `start_date` at or before the era year, and `keep_name_contains` (`Moulin
 Other regions copy the table and choose their own threshold/escape names; a region
 whose ports or works are mapped differently adds the tags there rather than in code.
 
+**U-boat bunkers (`[keep] military`, R08).** A 1944 submarine pen is a huge concrete
+hall in a port/industrial zone, so the modern-hall and slab rules would remove it if
+it were tagged `building=yes`. The R08 era files therefore add `bunker` to
+`[keep] building` and `man_made` and a new opt-in `[keep] military = ["bunker"]`
+(the code reads the list; absent = off, so earlier regions are byte-identical).
+Lorient Keroman 1–3 carry `building=bunker` + `military=bunker`, and Brest's Base
+sous-marine is `building=yes` + `historic=bunker` (already kept by `[keep] tags`).
+Do not rely on `keep_landuse=port` alone: a pen mapped outside a landuse polygon
+would then be a slab.
+
 **`[drop.post_war_heritage]` — modern listed buildings (R07).** A post-war
 building that carries `heritage`/`historic` is protected by `[keep]` before any
 modern rule, so a 1970s government tower survives forever: Bonn's 1969 Langer

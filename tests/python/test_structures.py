@@ -276,6 +276,37 @@ class EraModernRuleTests(unittest.TestCase):
                           landuse=("industrial",))
         self.assertIsNone(bs.drop_reason(small, ERA))
 
+    def test_bunker_pens_escape_the_modern_rules_in_the_new_eras(self):
+        # The four 1944 U-boat bases are huge concrete halls in port/industrial
+        # zones. `building=bunker` / `man_made=bunker` is a period tag, so the
+        # new eras keep them before the slab/hall rules run. A 200 x 80 m
+        # `building=bunker` in an industrial zone is a hall candidate otherwise.
+        bunker = {"building": "bunker", "man_made": "bunker",
+                  "military": "bunker"}
+        for name in ("bretagne", "loire"):
+            with self.subTest(era=name):
+                era = sc.load_era(name)
+                self.assertIsNone(bs.drop_reason(
+                    self.hall(bunker), era))
+                self.assertIsNone(bs.drop_reason(
+                    self.hall({"building": "yes", "man_made": "bunker"}), era))
+                self.assertIsNone(bs.drop_reason(
+                    self.hall({"building": "yes", "military": "bunker"}), era))
+
+    def test_bunker_escape_is_data_only_and_earlier_eras_are_unchanged(self):
+        # Absent the new list entries, the earlier era files still drop the same
+        # bunker as a modern hall (the "absent key = off" rule: R01-R21 bundles
+        # stay byte-identical).
+        bunker = {"building": "bunker", "man_made": "bunker",
+                  "military": "bunker"}
+        for name in ("normandy", "nord", "lorraine"):
+            with self.subTest(era=name):
+                era = sc.load_era(name)
+                self.assertEqual(bs.drop_reason(self.hall(bunker), era), "halls")
+                self.assertEqual(bs.drop_reason(
+                    self.hall({"building": "yes", "military": "bunker"}), era),
+                    "halls")
+
 
 class PostWarHeritageTests(unittest.TestCase):
     """Spec 0010 R07: modern heritage-listed towers (data-driven, opt-in)."""
@@ -720,9 +751,61 @@ class EraDefaultsTests(unittest.TestCase):
         self.assertEqual(roubaix.settlement, "rural")
 
 
+    def test_bretagne_and_loire_era_files_are_complete(self):
+        # R08a/R08b: both new era files carry every archetype, the post-war
+        # circle tables and the built-density table; the palettes cover every
+        # archetype with eight variants.
+        for name, sites in (("bretagne", ("Rennes Villejean", "Rennes Maurepas",
+                                          "Brest Bellevue")),
+                            ("loire", ("Orléans-La Source", "Nantes Bellevue",
+                                       "Tours Les Fontaines / Rives du Cher"))):
+            with self.subTest(era=name):
+                era = sc.load_era(name)
+                defaults, roof_tags = bs.archetype_defaults(era)
+                self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+                self.assertTrue(roof_tags)
+                self.assertEqual(era["palette"], name)
+                self.assertIn("post_war_estates", era["drop"])
+                self.assertIn("post_war_airports", era["drop"])
+                self.assertIn("built_density", era["ghsl"])
+                self.assertIn("terminal",
+                              era["drop"]["post_war_airports"]["aeroway"])
+                names = {site["name"]
+                         for site in era["drop"]["post_war_estates"]["site"]}
+                for site in sites:
+                    self.assertIn(site, names)
+                for site in (era["drop"]["post_war_estates"]["site"]
+                             + era["drop"]["post_war_airports"]["site"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site["keep_core_m"])
+                if name == "bretagne":
+                    self.assertIn(120303414, era["bridges"]["drop"])
+                    self.assertIn(1423115033, era["bridges"]["keep"])
+                else:
+                    self.assertIn(234973995, era["bridges"]["drop"])
+                    malakoff = {site["name"]: site
+                                for site in era["drop"]["post_war_estates"]["site"]}
+                    self.assertEqual(malakoff["Nantes Malakoff"]["radius_m"], 1100)
+
+                palette = json.loads(
+                    (ROOT / f"game/assets/structures/palettes/{name}.json")
+                    .read_text())
+                self.assertEqual(sorted(palette["archetypes"]),
+                                 sorted(sc.ARCHETYPES))
+                for archetype, entry in palette["archetypes"].items():
+                    with self.subTest(era=name, archetype=archetype):
+                        self.assertEqual(len(entry["walls"]), 8)
+                        self.assertEqual(len(entry["roofs"]), 8)
+                        self.assertTrue(all(0 <= i < len(palette["walls"])
+                                            for i in entry["walls"]))
+                        self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                            for i in entry["roofs"]))
+                        self.assertIn(entry["style"], range(8))
+
+
 class CellCapTests(unittest.TestCase):
     """Spec 0010 R04: the 2 km cell record cap mirrors the checker."""
-
     def record(self, rid, length, archetype="house", flags=sc.FLAG_DESTRUCTIBLE):
         return bs.Record(rid, 0.0, 0.0, 0.0, 0.0, length, 10.0, 5.0, 1, 40,
                          sc.ARCHETYPE_ID[archetype], 0, flags)
@@ -752,6 +835,14 @@ class CellCapTests(unittest.TestCase):
 
 
 class ClassifyTests(unittest.TestCase):
+    def test_bunker_is_a_fort_not_a_barn(self):
+        # Brest's Base sous-marine is `building=yes` + `historic=bunker` on the
+        # harbour edge; it must read as a concrete fort, not a 331 x 197 m barn.
+        fp = footprint(rect(0.0, 0.0, 100.0, 60.0),
+                       {"building": "yes", "historic": "bunker"},
+                       settlement="rural")
+        self.assertEqual(bs.classify(fp), "fort")
+
     def test_landmarks_and_types(self):
         cases = [
             ({"building": "yes", "historic": "castle", "castle_type": "defensive"}, "castle"),

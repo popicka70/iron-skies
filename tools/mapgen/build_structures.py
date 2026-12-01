@@ -607,6 +607,8 @@ def keep_reason(tags: dict, era: dict) -> str | None:
         return f"amenity:{tags['amenity']}"
     if tags.get("man_made") in keep.get("man_made", []):
         return f"man_made:{tags['man_made']}"
+    if tags.get("military") in keep.get("military", []):
+        return f"military:{tags['military']}"
     year = parse_year(tags.get("start_date") or tags.get("building:start_date"))
     if year is not None and year <= keep.get("max_start_date", 1944):
         return "start_date"
@@ -1005,7 +1007,7 @@ def classify(fp: Footprint) -> str:
         return "chateau" if area < 2500 and castle_type == "" and "name" in t else "castle"
     if historic in ("manor",) or building == "manor":
         return "manor"
-    if historic == "fort" or t.get("military") == "bunker":
+    if historic in ("fort", "bunker") or t.get("military") == "bunker":
         return "fort"
     if building == "cathedral":
         return "cathedral"
