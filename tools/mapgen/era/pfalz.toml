@@ -1,0 +1,335 @@
+# Era rules for the Saarland and the Palatinate, June 1944 (spec 0010
+# region R21c).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Copied from era/rheinland.toml; the key structure is identical (TOML 1.0:
+# inline tables stay on one line) and every deviation is commented below.
+#
+# Playbook §6 central/south Germany and the R21c brief: red Palatinate sandstone
+# in the churches and the older houses, rendered grey/ochre/cream terraces,
+# slate roofs in the Hunsrück, Eifel and the Moselle valley, red tile on the
+# Rhine plain, and the whitewashed Moselle wine villages with steep slate.
+#
+# Saarbrücken, Zweibrücken, Kaiserslautern and Pirmasens were bombed and
+# rebuilt; their cores stay as stand-ins, exactly like Caen — there is no ruin
+# rule. The Saar's steel works (Völklingen, Neunkirchen) are 1944 targets and
+# stay through `[keep]`.
+
+region = "pfalz"             # era key (year-less), spec 0010 region id is saar-pfalz-1944
+year = 1944
+palette = "pfalz"            # game/assets/structures/palettes/pfalz.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The Saar
+# steel works and the Moselle/Saar coal mines are 1944 fabric and targets, not
+# modern clutter: OSM tags them man_made=mineshaft|headframe|works|
+# blast_furnace|gasometer.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "mineshaft",
+  "headframe", "blast_furnace", "gasometer", "crane",
+]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (DE): 6 storeys. The 19th-century blocks are
+# 3-5 storeys; post-war tower blocks (> 6) go.
+max_levels = 6
+# Only retail zones drop outright. The rebuilt Saarbrücken core is mapped
+# `landuse=commercial` over most of it; dropping commercial would erase the
+# stand-in core (the R04 City of London lesson).
+landuse = ["retail"]
+# Industrial landuse is deliberately not dropped: the 1944 steel works,
+# collieries, river harbour and railway yards sit in it.
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R21c 2 km boxes: Saarbrücken-Eschberg (1960s-70s high-rise
+# estate), the Saarbrücken 1960s-70s office blocks and the Kaiserslautern
+# housing estates are long `building=apartments|office|yes` bars with few
+# `building:levels`; the 19th-century blocks are 3-4 storeys and tagged
+# `house`/`apartments` with levels, so the level-implied branch must not catch
+# them.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# City 2,500 m = the playbook radius; town 600 m keeps the old high street of a
+# Moselle wine village while the post-war estates around it go.
+core_radius_m = { city = 2500, town = 600 }
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the Saar steel/logistics halls and the Kaiserslautern
+# business parks are 3,000-30,000 m² `building=industrial`/`warehouse`. The
+# 1944 steel works, collieries, river harbour and railway goods sheds carry
+# `man_made=works`, a railway tag, a port/harbour landuse or a period name and
+# are protected.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = ["Werk", "Hütte", "Mühle", "Bahnhof", "Hafen", "Speicher", "Silo", "Usine", "Gare", "Moulin", "Zeche", "Kokerei"]
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Diagnosed 2 km boxes:
+# * Saarbrücken-Eschberg (49.242 N, 7.035 E): the 1960s-70s high-rise estate on
+#   the Eschberg hill east of the city; farmland and the pre-war Eschberg
+#   hamlet were outside the circle. 956 -> 531 kept.
+# The brief's "Saarbrücken 1960s-70s blocks" are this estate plus the slab rule,
+# which already drops the long undated bars. A circle over Güdingen (49.235 N,
+# 6.930 E) was tested and rejected: it caught the old village core, a
+# kindergarten and a riding hall on a farmyard (1,769 -> 1,143 kept).
+[[drop.post_war_estates.site]]
+name = "Saarbrücken-Eschberg"
+lat = 49.2420
+lon = 7.0350
+radius_m = 900
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose modern terminal/hangar fabric did not exist in 1944. The rule
+# drops only `aeroway=terminal|hangar` footprints (or `building=hangar`) inside
+# the site; the airfield itself is an aeroway=aerodrome area and stays.
+# * Saarbrücken-Ensheim (49.215 N, 7.110 E): the airport opened in 1967; there
+#   is no 1944 field here, so every terminal/hangar footprint goes.
+aeroway = ["terminal", "hangar"]
+keep_name_contains = []
+
+[[drop.post_war_airports.site]]
+name = "Saarbrücken-Ensheim"
+lat = 49.2150
+lon = 7.1100
+radius_m = 1800
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Saarbrücken, Trier and
+# Kaiserslautern still ran trams in 1944 (playbook §5.3); the modern Saarbahn
+# is `tram` over the old Saarbrücken–Sarreguemines alignment and stays, its new
+# inner-city tunnel sections are `subway` and stay out.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The A1/A61 Moselle and Saar viaducts are motorway class and drop with the
+# roads; Trier's Roman Römerbrücke is a footway today and would drop as a
+# modern path, so its way is listed in `keep` below.
+drop_structures = ["cable-stayed", "extradosed"]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. The Saar cities get their 19th-century
+# belts by name; the rank radius stays 2,500 m so the Moselle villages do not
+# swallow their vineyards.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { "Saarbrücken" = 4000, Trier = 3000, Kaiserslautern = 3000, Neunkirchen = 2500, Homburg = 2500, "Zweibrücken" = 2500, Pirmasens = 2500, "Völklingen" = 2000, Merzig = 1500, "Idar-Oberstein" = 2500 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). The Saar conurbation is continuous urban fabric beyond
+# every `place=city` radius; without this the outer suburbs classify as rural
+# and render as farmhouse/barn even though the 1975 mask keeps them. Thresholds
+# are R04's clean separation (0.30 town / 0.50 city); only raises the class.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# The Palatinate/Saar village house: sandstone or render, 2 storeys, 40-50°
+# gable with slate or red tile.
+eave_m = 5.2
+roofs = ["gable", "gable", "gable", "hip"]
+pitch = [40, 50]
+
+[archetypes.townhouse]
+# The 3-4 storey 19th-century terrace of Saarbrücken, Trier, Kaiserslautern:
+# rendered or sandstone, 10 m to the eaves, steep gable/hip.
+eave_m = 9.6
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [40, 50]
+
+[archetypes.apartment]
+# 1930s urban apartment block and the 1950s reconstruction block: 4-5 storeys.
+eave_m = 13.0
+roofs = ["mansard", "hip", "gable"]
+pitch = [35, 50]
+
+[archetypes.farmhouse]
+# The Hunsrück/Eifel farmhouse: slate-hung or rendered, low eave, steep slate.
+eave_m = 4.8
+roofs = ["gable", "half_hip", "gable"]
+pitch = [45, 55]
+
+[archetypes.barn]
+eave_m = 5.0
+roofs = ["gable", "gable", "half_hip"]
+pitch = [40, 52]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# Red Palatinate sandstone churches; steep slate/tile nave roof.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.church_tower]
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [70, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.castle]
+# The Eifel/Hunsrück castles and the Saar fortifications: stone walls, slate.
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [40, 55]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [45, 60]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [45, 58]
+
+[archetypes.fort]
+# The Westwall bunkers and the Saarlouis fortifications.
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# Steel works, collieries, breweries and railway sheds: long brick or sandstone
+# sheds, sawtooth or gable.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+# The Palatinate and the Moselle still had stone windmills.
+eave_m = 11.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+# Steel-works and colliery chimneys: the Saar skyline.
+eave_m = 38.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

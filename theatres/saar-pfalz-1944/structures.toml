@@ -1,0 +1,48 @@
+# World structures inputs for saar-pfalz-1944 (spec 0010 region R21c).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R21c covers the Saarland, the Palatinate, the Moselle and Hunsrück/Eifel south
+# of R07's north edge: Saarbrücken, Trier, Bernkastel-Kues, Kaiserslautern,
+# Zweibrücken. The Rhineland-Palatinate PBF is R07's pin, byte for byte (same
+# file and SHA-256, never repinned here); R07 owns the northern part of that
+# extract (Koblenz, the Ahr) through its rectangle, R21c owns the southern part
+# through its own, so the two regions read one file and split it by registry
+# order.
+
+era = "pfalz"                         # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Covers lat 49.0–50.6 N, lon 6.0–8.3 E: the projected extent before
+# snapping is east 444,918…634,232 m, north 11,361…211,322 m, sampled along the
+# whole rectangle edge (grid convergence). structures.toml is the only authority
+# for a region's structure bounds (spec 0010 P2).
+bounds_m = [440000, 8000, 640000, 216000]   # west, south, east, north
+tier = "A"
+palette = "pfalz"                     # game/assets/structures/palettes/pfalz.json
+# Ownership follows the Saarland and Rhineland-Palatinate Geofabrik outlines
+# inside bounds_m (spec 0010 P7 follow-up). The Saarland outline's border buffer
+# reaches into French Forbach; Germany is read before France by registry order
+# (R21c is earlier than R21d), so a Saar border sliver on the French side is
+# owned here. The diagnosis reports the sliver count and whether the seam is
+# visible.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# Saarland first (smaller, fully inside the rectangle), then the reused
+# Rhineland-Palatinate pin. Extracts overlap at their border; the builder keeps
+# the first occurrence of every object (footprint/area/node/way id).
+extracts = ["europe/germany/saarland", "europe/germany/rheinland-pfalz"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

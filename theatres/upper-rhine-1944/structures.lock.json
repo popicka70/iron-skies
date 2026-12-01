@@ -1,0 +1,40 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289"
+    },
+    "tiles": [
+      "R4_C19"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 132386495,
+      "file": "alsace-261130.osm.pbf",
+      "region": "europe/france/alsace",
+      "sha256": "bc34c726f762796b6275309c9fbd979cb30b6ae76ec96b095b6a3cb17c0d99cb"
+    },
+    {
+      "bytes": 655230408,
+      "file": "baden-wuerttemberg-261130.osm.pbf",
+      "region": "europe/germany/baden-wuerttemberg",
+      "sha256": "2100c84b781f796c8bf1ccf0c3f03305b022b3d3b62e4e6f569cd38fdb34b3a0"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 9377,
+      "file": "alsace.poly",
+      "region": "europe/france/alsace",
+      "sha256": "6ecf690f0b640a855254f20450ea07456cb23248dedbb1f257302b70d29f1dc9"
+    },
+    {
+      "bytes": 11113,
+      "file": "baden-wuerttemberg.poly",
+      "region": "europe/germany/baden-wuerttemberg",
+      "sha256": "7f6efa982f9e22cad15bba8b01120c2ff61f8d45c40e9e0c8d6d77c2e81af541"
+    }
+  ]
+}

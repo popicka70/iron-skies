@@ -112,6 +112,16 @@ class DecomposeTests(unittest.TestCase):
             area += abs((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)) / 2
         self.assertAlmostEqual(area, block.area, delta=0.5)
 
+    def test_triangulation_repairs_a_self_intersecting_piece(self):
+        # A merged far-LOD block piece can be a bowtie after a buffer/union (a
+        # cadastre duplicate); GEOS refuses to triangulate it. The repair must
+        # return a usable mesh instead of failing the tile.
+        bowtie = Polygon([(0, 0), (20, 20), (20, 0), (0, 20)])
+        self.assertFalse(bowtie.is_valid)
+        rings, triangles = bs.triangulate(bowtie)
+        self.assertGreaterEqual(len(triangles), 1)
+        self.assertGreaterEqual(len(rings[0]), 3)
+
 
 class EraRuleTests(unittest.TestCase):
     def test_tiny_is_dropped_even_if_historic(self):
@@ -948,6 +958,25 @@ class NetworkTests(unittest.TestCase):
         # bridge tag stays dropped.
         no_bridge = {"highway": "motorway"}
         self.assertIsNone(net.classify_way(no_bridge, era, 4242)[0])
+
+    def test_bridge_drop_list_drops_an_undated_post_war_crossing(self):
+        # Luxembourg's 1966 Pont Grande-Duchesse Charlotte is mapped as an
+        # undated primary deck over a `man_made=bridge` area with no structure
+        # tag, so neither the date nor the structure rule can see it.
+        tags = {"highway": "primary", "bridge": "yes"}
+        self.assertEqual(net.classify_way(tags, ERA, 9882486)[0], "primary")
+        era = copy.deepcopy(ERA)
+        era["bridges"]["drop"] = [9882486]
+        self.assertIsNone(net.classify_way(tags, era, 9882486)[0])
+        self.assertEqual(net.classify_way(tags, era, 9999)[0], "primary")
+        # Absent list = off (R01–R07 stay byte-identical).
+        self.assertEqual(net.classify_way(tags, ERA, 9882486)[0], "primary")
+        # A non-bridge way with a listed id is untouched, and `keep` wins if a
+        # way ever appears in both lists.
+        no_bridge = {"highway": "primary"}
+        self.assertEqual(net.classify_way(no_bridge, era, 9882486)[0], "primary")
+        era["bridges"]["keep"] = [9882486]
+        self.assertEqual(net.classify_way(tags, era, 9882486)[0], "primary")
 
     def test_way_on_water_is_dropped_but_a_bridge_is_kept(self):
         era = copy.deepcopy(ERA)

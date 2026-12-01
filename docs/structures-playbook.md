@@ -654,6 +654,15 @@ piers). List the OSM way id(s) in the era file with a comment naming the pre-war
 only. Absent list = off. Never list a new crossing whose site did not carry a bridge in
 1944.
 
+**`[bridges] drop` — undated post-war crossings (R21).** The inverse list, for a
+post-war bridge OSM gives no date and no usable structure tag anywhere (deck or
+`man_made=bridge` area), so neither the inherited-date rule nor `drop_structures`
+can see it: Luxembourg's 1966 Grand Duchess Charlotte Bridge is an undated
+`primary` deck over a `man_made=bridge` area with `bridge:structure=beam`. List
+the deck way ids in the era file with a comment naming the post-war bridge;
+`classify_way` drops them (`bridge_drop`) unless the same id is also in `keep`.
+Absent list = off.
+
 **`[drop.levels_core]` — a higher storey cap in one city's core (R04).** `max_levels`
 is regional. Britain is 5 (playbook §5.2), but inner London's period stock is 6-8
 storeys, while the region's other cathedral cities (Canterbury, Chichester, Winchester,

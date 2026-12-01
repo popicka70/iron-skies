@@ -1,0 +1,40 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289"
+    },
+    "tiles": [
+      "R4_C19"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 700333721,
+      "file": "belgium-261129.osm.pbf",
+      "region": "europe/belgium",
+      "sha256": "0c58d507b1ab1beb1f16fa4a89592ced76660b9b28b951eff79c0c4053e71826"
+    },
+    {
+      "bytes": 48056521,
+      "file": "luxembourg-261130.osm.pbf",
+      "region": "europe/luxembourg",
+      "sha256": "6cc9f0d9bae0d6010336f1caa74f208511d45764dcb99d80e329a73d6fe1c314"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 14213,
+      "file": "belgium.poly",
+      "region": "europe/belgium",
+      "sha256": "67b4b5856f1335c6480ee0869360c5a51c2edb94c838d398047295a73b222bd6"
+    },
+    {
+      "bytes": 8602,
+      "file": "luxembourg.poly",
+      "region": "europe/luxembourg",
+      "sha256": "d5f706e4a3d25d9f51736659b96b018883e7fcf8fe7752e84d6c56d8abfb521a"
+    }
+  ]
+}

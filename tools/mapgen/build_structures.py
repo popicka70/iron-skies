@@ -519,7 +519,29 @@ def decompose(polygon, max_parts: int = MAX_PARTS) -> tuple[list[Box], float]:
 
 
 def triangulate(polygon) -> tuple[list[list[tuple[float, float]]], list[tuple[int, int, int]]]:
-    """Rings (outer first, counter-clockwise) and constrained triangles."""
+    """Rings (outer first, counter-clockwise) and constrained triangles.
+
+    A merged far-LOD block piece can be self-intersecting after the buffer/union
+    of two footprints that overlap in the cadastre; GEOS then raises
+    ``IllegalStateException`` instead of triangulating it. Repair the polygon and
+    use its largest valid part (or, if the repair yields no polygon, its convex
+    hull) rather than failing a whole 64 km tile. Valid polygons are untouched,
+    so every existing bundle is byte-identical.
+    """
+    import shapely
+
+    try:
+        return _triangulate(polygon)
+    except shapely.errors.GEOSException:
+        fixed = shapely.make_valid(polygon)
+        polygons = [part for part in shapely.get_parts(fixed)
+                    if part.geom_type == "Polygon" and part.area > 0]
+        target = max(polygons, key=lambda part: part.area) if polygons \
+            else polygon.convex_hull
+        return _triangulate(target)
+
+
+def _triangulate(polygon) -> tuple[list[list[tuple[float, float]]], list[tuple[int, int, int]]]:
     import shapely
     from shapely.geometry.polygon import orient
 

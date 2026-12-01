@@ -1,0 +1,346 @@
+# Era rules for Champagne and Lorraine, June 1944 (spec 0010 region R21d).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Copied from era/nord.toml; the key structure is identical (TOML 1.0: inline
+# tables stay on one line) and every deviation is commented below.
+#
+# Playbook §6 Northern France and the R21d brief. Three traditions share the
+# region: the Lorraine *village-rue* — a single long street of rendered,
+# adjoining houses with low-pitch canal-tile (terracotta) roofs and deep plans,
+# the Meuse stone villages (Verdun, Sedan, Stenay), and the Champagne plain of
+# chalk, brick and timber-framed barns. The 19th-century townhouse of Metz,
+# Nancy and Reims is rendered or Jaumont limestone with a low-pitched tile roof.
+#
+# Reims, Metz, Nancy, Verdun, Sedan and Saint-Dizier were bombed and rebuilt;
+# their cores stay as stand-ins, exactly like Caen — there is no ruin rule.
+
+region = "lorraine"          # era key (year-less), spec 0010 region id is champagne-lorraine-1944
+year = 1944
+palette = "lorraine"         # game/assets/structures/palettes/lorraine.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. Lorraine's
+# steel works (Hayange, Florange, Longwy), the iron mines and the canal
+# port/railway buildings are 1944 fabric and targets: OSM tags them
+# man_made=mineshaft|headframe|works|blast_furnace|gasometer.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "mineshaft",
+  "headframe", "blast_furnace", "gasometer", "crane",
+]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (France): 6 storeys. The 3-4 storey Metz/Nancy
+# blocks and the village-rue houses are below it; post-war towers go.
+max_levels = 6
+landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+# Industrial landuse is deliberately *not* in this list: the 1944 steel works,
+# iron mines, canal harbour and railway yards sit in it. Modern halls there are
+# handled by `modern_halls`.
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R21d 2 km boxes: Nancy Haut-du-Lièvre (the 1960s 400 m
+# "Cèdre Bleu" slab), Metz-Borny, Reims Croix-Rouge and the Metz Amphithéâtre
+# quarter are long `building=apartments|office|yes` bars with few
+# `building:levels`; the village-rue houses are short and tagged `house`, so
+# the level-implied branch must not catch them.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# City 2,500 m = the playbook radius; town 300 m keeps the old high street of a
+# Lorraine village while the post-war estates around it go (the Normandy figure:
+# a post-war commune's place=town node sits in the new estate, so a wider town
+# radius would protect the very fabric the rule removes).
+core_radius_m = { city = 2500, town = 300 }
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the Hayange/Florange steel halls, the Metz/Reims logistics
+# parks and the Champagne warehouses are 3,000-30,000 m²
+# `building=industrial`/`warehouse`. The 1944 works carry `man_made=works` or a
+# period name (Usine, Forges, Aciérie, Haut-fourneau) and are protected; the
+# post-war rolling halls that do not are dropped, as the plan says.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = ["Usine", "Forges", "Aciérie", "Haut-fourneau", "Mine", "Gare", "Moulin", "Brasserie", "Entrepôt", "Silo", "Filature", "Tuilerie"]
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Diagnosed 2 km boxes:
+# * Nancy Haut-du-Lièvre (48.697 N, 6.150 E): the 1960s grand ensemble on the
+#   plateau west of Nancy (the 400 m "Cèdre Bleu" slab); no pre-war village.
+# * Metz-Borny (49.113 N, 6.225 E): the 1960s ZUP east of Metz; the pre-war
+#   Borny hamlet is a separate core outside the circle.
+# * Reims Croix-Rouge (49.235 N, 4.005 E): the 1960s-70s estate south-west of
+#   Reims on the chalk plain.
+# * Metz Amphithéâtre / Centre Pompidou-Metz (49.107 N, 6.181 E): the 2010
+#   museum, the Halle de l'Amphithéâtre, L'Atrium and the Arènes on the former
+#   railway land. A 350 m circle stops south of the 19th-century Gare quarter
+#   (the Ancien Château d'Eau at 49.114 N stays) and clear of the Metz-centre
+#   control box.
+[[drop.post_war_estates.site]]
+name = "Nancy Haut-du-Lièvre"
+lat = 48.6970
+lon = 6.1500
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Metz-Borny"
+lat = 49.1130
+lon = 6.2250
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Reims Croix-Rouge"
+lat = 49.2350
+lon = 4.0050
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Metz Amphithéâtre / Pompidou-Metz"
+lat = 49.1070
+lon = 6.1810
+radius_m = 350
+keep_core_m = 0
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Nancy, Metz and Reims
+# still ran trams in 1944 (playbook §5.3); the modern Nancy guided trolleybus
+# and the Reims tram are post-war, but the rule cannot date a way, so the
+# accepted stand-in is the modern network over the old streets. Modern metros
+# are `subway` and stay out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The Metz Moselle bridges were destroyed in 1944 and rebuilt on the same sites;
+# their OSM decks are dated as post-war rebuilds and are listed in `keep` below
+# (the same-site rule, playbook §5.3). Post-war motorway viaducts drop with the
+# roads.
+drop_structures = ["cable-stayed", "extradosed"]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. Metz, Nancy and Reims get their
+# 19th-century belts by name; the rank radius stays 2,500 m so the village-rue
+# communes do not swallow their farmland.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Metz = 3500, Nancy = 3500, Reims = 3500, Troyes = 2500, "Châlons-en-Champagne" = 2500, "Épinal" = 2500, Thionville = 2500, "Hayange" = 2000, Florange = 2000, Longwy = 2000, "Bar-le-Duc" = 2000, "Saint-Dizier" = 2000, "Lunéville" = 2000, Toul = 2000 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). Without this the outer suburbs of Metz/Nancy/Reims classify
+# as rural and render as farmhouse/barn even though the 1975 mask keeps them.
+# Thresholds are R04's clean separation (0.30 town / 0.50 city); only raises the
+# class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# The Lorraine village-rue house and the Champagne ferme: rendered or chalk
+# stone, 2 storeys, low-pitch canal-tile roof (35-45°) with a deep plan.
+eave_m = 5.2
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [35, 45]
+
+[archetypes.townhouse]
+# The adjoining village-rue row and the Metz/Nancy 19th-century terrace: 2-3
+# storeys, rendered or Jaumont limestone, 8-9 m to the eaves, low-pitch tile.
+eave_m = 8.6
+roofs = ["gable", "gable", "gable", "hip"]
+pitch = [30, 42]
+
+[archetypes.apartment]
+# 1930s urban apartment block and the 1950s reconstruction block: 4-5 storeys.
+eave_m = 13.0
+roofs = ["mansard", "hip", "gable"]
+pitch = [35, 50]
+
+[archetypes.farmhouse]
+# The Lorraine/Champagne farmhouse: low eave, long low-pitch roof, barn under
+# the same ridge.
+eave_m = 4.8
+roofs = ["gable", "half_hip", "gable"]
+pitch = [35, 48]
+
+[archetypes.barn]
+eave_m = 5.0
+roofs = ["gable", "gable", "half_hip"]
+pitch = [35, 50]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# Meuse limestone and Vosges sandstone churches; steep tile/slate nave roof.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.church_tower]
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [70, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.castle]
+# The Meuse castles and the Vauban citadels (Sedan, Verdun, Longwy).
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [40, 55]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [45, 60]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [45, 58]
+
+[archetypes.fort]
+# The Verdun forts, the Maginot ouvrages and the Sedan citadel.
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The Lorraine steel works (Hayange, Florange, Longwy), iron mines and canal
+# sheds: long brick/steel sheds, sawtooth or gable.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+# The Champagne and the Woëvre still had timber post mills.
+eave_m = 10.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+# Steel-works and iron-mine chimneys.
+eave_m = 38.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

@@ -1,0 +1,50 @@
+# World structures inputs for wallonia-ardennes-1944 (spec 0010 region R21a).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R21a covers Wallonia south of 50.6 N (Mons, Charleroi, Namur, Dinant, Liège
+# south of the Meuse, the Ardennes around Bastogne) and the Grand Duchy of
+# Luxembourg. It is the western half of the Ardennes–Lorraine gap: R06
+# low-countries-1944 already owns Belgium north of 50.6 N, and R05
+# pas-de-calais-1944 owns French Flanders west of 3.2 E, so the Belgian extract
+# only has to fill the southern band.
+#
+# The Belgium PBF is R06's pin, byte for byte (same file and SHA-256, never
+# repinned here): every Belgian object is read by exactly one country file and
+# the two regions differ only in where their ownership areas cut it.
+
+era = "ardennes"                      # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Covers lat 49.4–50.6 N, lon 3.2–6.6 E: the projected extent before
+# snapping is east 247,108…504,512 m, north 35,189…194,232 m, sampled along the
+# whole rectangle edge (grid convergence). structures.toml is the only authority
+# for a region's structure bounds (spec 0010 P2).
+bounds_m = [240000, 32000, 512000, 200000]   # west, south, east, north
+tier = "A"
+palette = "ardennes"                  # game/assets/structures/palettes/ardennes.json
+# Ownership follows the Belgian and Luxembourg Geofabrik outlines inside
+# bounds_m (spec 0010 P7 follow-up), so the French strip west/south of the
+# border (Givet, Sedan, Longwy) is not emitted from the Belgian file and the
+# German/Luxembourg border slivers are resolved by outline, not by rectangle.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# Belgium first (R06's pin), then the newly pinned Luxembourg extract. The
+# border around the Grand Duchy is mapped in both files; the builder keeps the
+# first occurrence of every object (footprint/area/node/way id), so ownership
+# at the seam is stable.
+extracts = ["europe/belgium", "europe/luxembourg"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
