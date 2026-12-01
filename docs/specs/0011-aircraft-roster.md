@@ -64,7 +64,7 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
 | W1-01 | `fw190-a8` | Focke-Wulf Fw 190 A-8 | Axis | fighter | A | | | | | | | | | SPEC.md open question; main Luftwaffe fighter over Normandy |
 | W1-02 | `p47d-25` | Republic P-47D-25 Thunderbolt | Allied | fighter-bomber | A | | | | | | | | | bubble canopy; needs S5 |
 | W1-03 | `typhoon-1b` | Hawker Typhoon Mk Ib | Allied | fighter-bomber | A | | | | | | | | | RP-3 rockets (S5); Falaise |
-| W1-04 | `ju88-a4` | Junkers Ju 88 A-4 (upgrade) | Axis | bomber | B | x | x | x | x | | | | x | needs S1 + S2 |
+| W1-04 | `ju88-a4` | Junkers Ju 88 A-4 (upgrade) | Axis | bomber | B | x | x | x | x | x | | | x | needs S1 + S2 |
 | W1-05 | `b17g` | Boeing B-17G Flying Fortress | Allied | heavy bomber | B | | | | | | | | | needs S1, S2, S4 |
 | W1-06 | `lancaster-b1` | Avro Lancaster B.I | Allied | heavy bomber | B | | | | | | | | | night bomber; S1, S2, S4 |
 | W1-07 | `c47` | Douglas C-47 Skytrain / Dakota | Allied | transport | B | | | | | | | | | D-Day drops; invasion stripes; S1 |
@@ -142,7 +142,7 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
 
 ## Plan
 
-1. [ ] S1 multi-engine propulsion; Ju 88 migrated to two engines (validation re-run).
+1. [x] S1 multi-engine propulsion; Ju 88 migrated to two engines (validation re-run).
    *Notes (2026-12-01):* ADR-0012, `engines[]` loader, per-engine thrust/moment/torque,
    per-engine damage/feathering, snapshot/replay types 9/10 and replay v2, HUD/audio,
    Ju 88 two-engine data and `validation.md`. The four aircraft golden trajectories are
@@ -182,4 +182,5 @@ merge.
 
 ## Changelog
 
+- 2026-12-01 — S1 multi-engine propulsion (ADR-0012): optional `engines[]`, per-engine thrust/torque/damage/feathering, net message types 9/10, replay v2; single-engine aircraft byte-identical. Ju 88 A-4 on two Jumo 211J: 483 km/h at 5,300 m (target 470), climb 7.0 m/s, stall 180 km/h; one engine out holds level at 110 m/s with −0.215 rudder trim. Follow-up: the game flies the Ju 88 at 10,100 kg, validation is at 12,500 kg.
 - 2026-12-01 — spec created: 44 types in three waves plus tier C, systems S1–S6.
