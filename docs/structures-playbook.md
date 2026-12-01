@@ -44,6 +44,7 @@ the same change, with the reason.
 | --- | --- |
 | Region/theatre inputs | `theatres/<id>/structures.toml`, pins in `structures.lock.json` |
 | Era rules | `tools/mapgen/era/<region>.toml` |
+| Era-rule diagnosis (no build) | `tools/mapgen/diagnose_rules.py` (§4.11) |
 | Source download + pins | `tools/mapgen/fetch_structure_sources.py` |
 | Shared format/codec/enums | `tools/mapgen/structures_common.py` |
 | Buildings pipeline | `tools/mapgen/build_structures.py` |
@@ -507,6 +508,63 @@ the absent key must stay byte-identical. Prove a refactor with the fixture diges
 theatres/structures-regions.toml` cross-checks all installed bundles: shared keys are
 legal, but one object id emitted by two regions is an issue.
 
+### 4.11 Diagnose era rules without a build (`diagnose_rules.py`)
+
+Tuning a rule used to mean writing a throwaway script that re-read the PBF and
+re-implemented the filter. The numbers drifted from the build (an R07 box used a
+350 m core in the script against 250 m in the config, and the box centres were never
+recorded, so its "before → after" counts cannot be reproduced). Use the tool instead:
+it decides footprints with the build's own code path — `build_footprints` (GHSL,
+settlement/built density, core distance, landuse, water, neighbours), the ownership
+rule, then `apply_era` (every keep/drop reason, the density cap and the
+`replace_generic` landmark suppression) — on the region's tile-cache buckets, once
+with the current era and once with the baseline. It writes no bundle.
+
+```bash
+# any number of 2 km boxes; a ":control" box gates the run
+python3 tools/mapgen/diagnose_rules.py --theatre rhine-ruhr-1944 \
+    --box 51.025,6.895,chorweiler --box 50.938,6.958,altstadt:control \
+    --json r07.json --detail 5 --verify-bundle
+# a candidate rule file, measured against the committed rules
+python3 tools/mapgen/diagnose_rules.py --theatre rhine-ruhr-1944 \
+    --box 51.025,6.895,chorweiler --era /tmp/candidate.toml \
+    --baseline tools/mapgen/era/rheinland.toml
+```
+
+- **Input** is `~/.cache/iron-skies/tiles/<id>/`, the buckets pass 1 writes, read
+  with the build's codec and reused through the build's `buckets.done` key; a missing
+  or stale cache re-runs that one bucket pass (never a second PBF reader). Buckets
+  are read-only for a diagnosis; only a stale cache is written.
+- **Baseline** (default) is the region's era with the opt-in `[drop.*]`/`[bridges]`
+  tables removed: `drop.new_towns`, `drop.post_war_estates`,
+  `drop.post_war_airports`, `drop.post_war_heritage`, `drop.levels_core`,
+  `drop.water_1944`, `drop.reclaimed_land`, `bridges.keep`, `bridges.drop`,
+  `bridges.drop_structures`. That is what the region kept before it added those
+  tables. `drop.modern_slabs`, `drop.modern_halls`, `keep.military`,
+  `ghsl.built_density` and `ghsl.settlement_radius_names` stay in the baseline — they
+  are the generic filter or change classification, not a drop class, and stripping
+  them moved every R07 control — but `--baseline-strip all` (or `KEY[,KEY]`) removes
+  them for an experiment. `--baseline <name|path>` compares against another region's
+  rules and `--baseline none` prints the current era only.
+- **Output per box**: footprints in the box (membership by the output centroid, the
+  point that keys the cell), kept before → after, Δ and %, and the drop reasons
+  after; `--detail N` explains the N largest changed footprints (OSM area id, OBB,
+  levels, GHSL/settlement/nearest core, before → after reason); the way summary
+  (default on, `--no-network` to skip) counts street drops per post-war site and
+  bridge drops per rule.
+- **Controls**: a box named `NAME:control` must not move. One beyond
+  `--control-tolerance` (0.5 %) is printed red and the run exits 1, so a brief can
+  gate a rule change on it. `--verify-bundle [DIR]` decodes the built cells of every
+  box and requires the "after" kept counts (record and mesh ids) to agree — the check
+  that the tool still uses the build's decisions.
+- Put the tool's `before → after` into the region row and keep the box centres with
+  it (a TOML comment or the row), so the next run reproduces the numbers.
+
+Measured 2026-12-01 on R07 (`rhine-ruhr-1944`, warm cache, 18 boxes of 2 km, 7 tiles
+read, a 1.3 h build): **94–106 s** over three runs (landmarks 25 s, decisions 73–80 s,
+verify 0.2 s), peak RSS 3.5 GiB, 8/8 controls 0.0 %, and the 72 cells of the boxes hold
+the same kept footprint ids as the current-code build (`e0a7ef63…`).
+
 ## 5. Era rules guide
 
 ### 5.1 Decision order (already implemented — only edit values)
@@ -556,8 +614,8 @@ it — period offices are kept, modern ones fall to the area/levels/slab rules).
 900 m radius protects the suburb the rule exists to remove; 300 m keeps only the old
 village core. Industrial/railway/port zones are excluded from this rule — a long goods
 shed is a hall, not a slab. Set `min_levels = 0` or a zero length to disable a branch.
-When adding a region, run the diagnosis first (§4.3) and cite the sample in a TOML
-comment; do not force the rule where apartment bars and period blocks cannot be
+When adding a region, run `diagnose_rules.py` first (§4.11) and cite the sample in a
+TOML comment; do not force the rule where apartment bars and period blocks cannot be
 separated by tag + length + distance from the core.
 
 **`min_height_m` — the tower branch (Paris, spec 0010 R03).** A few post-war towers carry
@@ -839,6 +897,15 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   tile for one landmark edit, and including it in the bucket key re-read the whole PBF
   (France: ~55 min). Select only the `replace_generic`/bridge-suppression landmarks whose
   ring intersects the tile's decision area, and leave landmarks out of the bucket key.
+- **Diagnose with the tool, not a throwaway script.** Each region task's ad-hoc
+  diagnosis script re-implemented the filter, so its numbers drifted from the build
+  (an R07 estate box used a 350 m core against the config's 250 m) and its box
+  centres were never recorded, which makes the old "before → after" counts
+  irreproducible. `tools/mapgen/diagnose_rules.py` (§4.11) uses the build's own
+  decision path and bucket cache, reports the drop reason per footprint change and
+  fails the run when a control box moves — which is what catches a rule that reaches
+  old-town fabric. Use `--verify-bundle` after a build: it is the proof that the
+  diagnosis and the cells agree.
 - **Tiled is the default now; `--force` is not a change detector.** The keys rebuild
   exactly the affected tiles and print why. Use `--force` only after a new PBF pin or an
   `OUTPUT_VERSION` bump, never for an ordinary edit.
