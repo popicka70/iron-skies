@@ -1,7 +1,7 @@
 {
   "id": "ju88-a4",
-  "displayName": "Junkers Ju 88 A-4 (placeholder)",
-  "notes": "Bomber formation placeholder. Single-engine approximation of a twin-engine bomber; not validated.",
+  "displayName": "Junkers Ju 88 A-4",
+  "notes": "Twin Jumo 211J-1 engineering data set. Aero coefficients and the power/velocity propeller model are estimates; see validation.md.",
   "aeroTable": "aero.csv",
   "emptyMassKg": 8500.0,
   "fuelMassKg": 1600.0,
