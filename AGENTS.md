@@ -38,7 +38,10 @@ structures (buildings, roads, railways, bridges, landmarks): spec
 [0009](docs/specs/0009-world-structures-normandy.md) (Normandy reference),
 [0010](docs/specs/0010-europe-structures.md) (Europe rollout) and the
 [structures playbook](docs/structures-playbook.md) — follow the playbook, do not
-invent new approaches.
+invent new approaches. Aircraft (drawing/licence, blueprint loft, paint, LODs, FDM,
+weapons, cockpit, integration): specs [0006](docs/specs/0006-blueprint-driven-aircraft.md)
+and [0011](docs/specs/0011-aircraft-roster.md) and the
+[aircraft playbook](docs/aircraft-playbook.md) — follow it for every new type.
 
 ## Specification convention
 
