@@ -160,6 +160,21 @@ public static class LandmarkKit
         public float? TowerMeters { get; init; }
 
         /// <summary>
+        /// U-boat pen roof-band thickness above the wall top (default 0.2 ×
+        /// height; spec 0010 R08 follow-up).
+        /// </summary>
+        public float? RoofMeters { get; init; }
+
+        /// <summary>Number of dark pen openings on the water side (default 0).</summary>
+        public int Bays { get; init; }
+
+        /// <summary>
+        /// Compass bearing the pen's water side faces (0 = north, 90 = east),
+        /// or null to pick the side whose ground is lowest (spec 0010 R08).
+        /// </summary>
+        public float? WaterDegrees { get; init; }
+
+        /// <summary>
         /// Stable landmark key. The works recipe hashes it for its deterministic
         /// plot grid (no runtime randomness); other recipes ignore it.
         /// </summary>
@@ -202,6 +217,8 @@ public static class LandmarkKit
             "tower" => Tower(ring, height, style, parameters, palette, coarse,
                 ground, parts),
             "belfry" => Belfry(ring, height, style, parameters, palette, coarse,
+                ground, parts),
+            "pen" => Pen(ring, height, style, parameters, palette, coarse,
                 ground, parts),
             _ => new NetMesh(),
         };
@@ -1075,6 +1092,138 @@ public static class LandmarkKit
                 b.ConeRoof(centre, half * 0.98f, masonryTop, rise,
                     coarse ? 4 : 8, palette);
                 break;
+        }
+
+        return b.Mesh;
+    }
+
+    // --------------------------------------------------------------------- pen
+
+    /// <summary>
+    /// U-boat pen / concrete shelter (spec 0010 R08 follow-up). Modern OSM maps
+    /// the closed pen footprint without a height, so the generic record is a 5 m
+    /// slab; this recipe builds the real mass: a flat-roofed concrete block to
+    /// <c>height</c> (Keroman K3 ≈ 20 m, the Atlantic bases 18–19 m), a thicker
+    /// stepped roof band <c>roof_m</c> above the wall top (default 0.2 × height,
+    /// the burster layers) and <c>bays</c> dark openings evenly spaced on the
+    /// water side. <c>water_deg</c> names that side; without it the recipe picks
+    /// the footprint edge whose ground 60 m out is lowest (nearest water).
+    /// </summary>
+    public static NetMesh Pen(IReadOnlyList<Vector2> ring, float height,
+        string style, in Params parameters, Color palette, bool coarse,
+        GroundHeight ground, Dictionary<string, int> parts)
+    {
+        var b = new Builder(2048, parts);
+        Obb obb = FitObb(ring);
+        Vector2 centre = PolygonCentroid(ring);
+        (float groundMin, float groundMax) = FootprintGround(ring, ground);
+        float baseY = groundMin - ElementFooting;
+        float total = Math.Max(height, 4.0f);
+        float roof = Math.Clamp(parameters.RoofMeters ?? total * 0.2f, 1.0f,
+            total - 1.0f);
+        float wallTop = groundMax + total - roof;
+        float apex = groundMax + total;
+        float halfU = obb.Length * 0.5f, halfV = obb.Width * 0.5f;
+
+        // The block: the real footprint near, the OBB at the far LOD so a
+        // many-node shoreline footprint stays inside the far triangle budget.
+        b.Begin("walls");
+        IReadOnlyList<Vector2> walls = coarse
+            ? BoxRing(centre, obb.U, obb.V, halfU, halfV)
+            : ring;
+        b.Body(walls, baseY, wallTop, wallTop + 0.5f, palette, cap: false);
+
+        // Burster layers: near gets the wider lower band and the top slab; far
+        // keeps the single thick roof mass.
+        b.Begin("roof");
+        float overhang = coarse ? 0.6f : 0.9f;
+        if (coarse)
+        {
+            Vector2[] cap = BoxRing(centre, obb.U, obb.V, halfU + overhang * 0.6f,
+                halfV + overhang * 0.6f);
+            b.Body(cap, wallTop, apex, apex + 0.5f, palette, cap: true);
+        }
+        else
+        {
+            float bandTop = wallTop + roof * 0.55f;
+            Vector2[] band = BoxRing(centre, obb.U, obb.V, halfU + overhang,
+                halfV + overhang);
+            b.Body(band, wallTop, bandTop, bandTop + 0.5f, palette, cap: false);
+            Vector2[] cap = BoxRing(centre, obb.U, obb.V, halfU + overhang * 0.35f,
+                halfV + overhang * 0.35f);
+            b.Body(cap, bandTop, apex, apex + 0.5f, palette, cap: true);
+        }
+
+        // Openings. Pick the footprint edge whose outward normal best matches
+        // `water_deg`, else the one whose ground 60 m out is lowest.
+        int bays = Math.Max(parameters.Bays, 0);
+        int side = -1;
+        float best = float.MaxValue;
+        Vector2 target = parameters.WaterDegrees is float bearing
+            ? new Vector2(Mathf.Sin(Mathf.DegToRad(bearing)),
+                Mathf.Cos(Mathf.DegToRad(bearing)))
+            : Vector2.Zero;
+        for (int i = 0; i < ring.Count; i++)
+        {
+            Vector2 a = ring[i], c = ring[(i + 1) % ring.Count];
+            float length = a.DistanceTo(c);
+            if (length < 2.0f)
+            {
+                continue;
+            }
+
+            Vector2 direction = Normalize(c - a);
+            Vector2 outward = new(direction.Y, -direction.X);
+            float score;
+            if (parameters.WaterDegrees is not null)
+            {
+                // Higher dot = closer to the requested bearing.
+                score = -Dot(outward, target);
+            }
+            else
+            {
+                Vector2 midpoint = (a + c) * 0.5f;
+                score = ground(midpoint.X + outward.X * 60.0f,
+                    midpoint.Y + outward.Y * 60.0f);
+            }
+
+            if (score < best)
+            {
+                best = score;
+                side = i;
+            }
+        }
+
+        if (side >= 0 && bays > 0)
+        {
+            Vector2 a = ring[side], c = ring[(side + 1) % ring.Count];
+            float length = a.DistanceTo(c);
+            Vector2 direction = Normalize(c - a);
+            Vector2 outward = new(direction.Y, -direction.X);
+            // One dark quad per bay, separated by concrete piers; the row sits
+            // just proud of the wall, which reads as the pen mouths from the air.
+            float margin = Math.Min(3.0f, length * 0.06f);
+            float usable = Math.Max(length - margin * 2.0f, 1.0f);
+            float pitch = usable / bays;
+            float width = Math.Min(pitch * 0.62f, 14.0f);
+            float bottom = groundMin + 1.5f;
+            float top = Math.Max(bottom + 2.0f, wallTop - 1.5f);
+            Color opening = new(10f / 15f, palette.G, 0.0f, palette.A);
+            b.Begin("bays");
+            for (int bay = 0; bay < bays; bay++)
+            {
+                float along = margin + pitch * (bay + 0.5f);
+                Vector2 p = a + direction * (along - width * 0.5f)
+                    + outward * 0.08f;
+                Vector2 q = a + direction * (along + width * 0.5f)
+                    + outward * 0.08f;
+                b.Quad(P(p, bottom), P(q, bottom), P(q, top), P(p, top),
+                    new Vector2(along - width * 0.5f, bottom),
+                    new Vector2(along + width * 0.5f, bottom),
+                    new Vector2(along + width * 0.5f, top),
+                    new Vector2(along - width * 0.5f, top),
+                    wallTop + 0.5f, opening);
+            }
         }
 
         return b.Mesh;

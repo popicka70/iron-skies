@@ -1,0 +1,193 @@
+# Named landmarks for champagne-lorraine-1944 (spec 0010 R21d column 4, spec
+# 0009 step 13 schema). The game assembles each one from its kind recipe in
+# LandmarkKit.cs; the ring in structures/landmarks.json comes from the pinned
+# France PBF (ODbL 1.0) or, for the Douaumont ossuary tower, from a manual box
+# on the tower at the west end of the mapped building.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned 2026-11-27 France extract, not on the
+# website. Heights are metres above the landmark's ground.
+#
+# Ownership: Saint-Quentin is R05 pas-de-calais-1944's (it is west of R21d's
+# 3.2 E edge); it is not listed. The Maginot ouvrages of Hackenberg and
+# Simserhof are mapped only as the whole military landuse (550 and 166 ha) and
+# there is no fortress kind; a `castle` on those polygons would be a 1 km wall,
+# so they are skipped and their visible blocks stay generic bunkers. Nancy's
+# Place Stanislas is street/place fabric, not a landmark mass.
+
+[[landmark]]
+id = "reims-cathedral"
+name = "Cathédrale Notre-Dame de Reims"
+kind = "cathedral"
+source = "osm"
+# `way/92294792` (building=cathedral, wikidata Q206823), the cathedral.
+osm = "way/92294792"
+# The twin west towers are 81 m and flat-topped (brief / Wikipedia
+# fr:Cathédrale Notre-Dame de Reims); the nave ridge is a reasoned 38 m. The
+# cathedral was damaged in 1944 but the towers stood.
+height_m = 38.0
+west_towers_m = 81.0
+west_spire = false
+style = "gothic"
+
+[[landmark]]
+id = "metz-cathedral"
+name = "Cathédrale Saint-Étienne de Metz"
+kind = "cathedral"
+source = "osm"
+# `way/32694789` (building=cathedral, wikidata Q671066), the cathedral.
+osm = "way/32694789"
+# The two west towers are ~88 m and ~69 m (brief / Wikipedia fr:Cathédrale
+# Saint-Étienne de Metz). The recipe builds equal twins, so both get the taller
+# 88 m; the lower south tower is not modelled. Nave ridge a reasoned 40 m. The
+# 1944 cathedral stood.
+height_m = 40.0
+west_towers_m = 88.0
+west_spire = true
+style = "gothic"
+
+[[landmark]]
+id = "toul-cathedral"
+name = "Cathédrale Saint-Étienne de Toul"
+kind = "cathedral"
+source = "osm"
+# `relation/4292124` (building=cathedral, wikidata Q1351690), the cathedral.
+osm = "relation/4292124"
+# The twin west towers are 65 m and flat (brief); the nave ridge is a reasoned
+# 30 m. The 1944 cathedral stood.
+height_m = 30.0
+west_towers_m = 65.0
+west_spire = false
+style = "gothic"
+
+[[landmark]]
+id = "verdun-cathedral"
+name = "Cathédrale Notre-Dame de Verdun"
+kind = "cathedral"
+source = "osm"
+# `way/94434589` (building=cathedral, wikidata Q2942293), the cathedral.
+osm = "way/94434589"
+# The twin west towers read at ~60 m (reasoned from the 96 x 75 m footprint and
+# the Meuse photographs); the nave ridge is a reasoned 30 m. The 1944 cathedral
+# stood.
+height_m = 30.0
+west_towers_m = 60.0
+style = "romanesque"
+
+[[landmark]]
+id = "laon-cathedral"
+name = "Cathédrale Notre-Dame de Laon"
+kind = "cathedral"
+source = "osm"
+# `way/146670643` (building=cathedral, historic=cathedral, wikidata Q585947),
+# the cathedral.
+osm = "way/146670643"
+# Five towers around the crossing and the west front (two west, two transept
+# corner, one crossing). The recipe can place a twin west front and one crossing
+# tower, so it builds three of the five; the two transept-corner towers are not
+# modelled (the same limit as Tournai). The west towers are ~56 m and the
+# crossing ~56 m (reasoned); nave ridge 35 m. The 1944 cathedral stood.
+height_m = 35.0
+west_towers_m = 56.0
+crossing_m = 56.0
+crossing_spire = true
+style = "gothic"
+
+[[landmark]]
+id = "chalons-cathedral"
+name = "Cathédrale Saint-Étienne de Châlons"
+kind = "cathedral"
+source = "osm"
+# `way/113037532` (building=religious, amenity=place_of_worship, wikidata
+# Q998451), the cathedral.
+osm = "way/113037532"
+# The west front is flat-topped and reads at ~50 m (reasoned from the 95 x 70 m
+# footprint); the nave ridge is a reasoned 30 m. The 1944 cathedral stood.
+height_m = 30.0
+west_towers_m = 50.0
+west_spire = false
+style = "gothic"
+
+[[landmark]]
+id = "troyes-cathedral"
+name = "Cathédrale Saint-Pierre-et-Saint-Paul, Troyes"
+kind = "cathedral"
+source = "osm"
+# `way/73122051` (building=cathedral, wikidata Q2443243), the cathedral.
+osm = "way/73122051"
+# The west tower is ~60 m (reasoned from the 135 x 101 m footprint); the nave
+# ridge is a reasoned 35 m. The 1944 cathedral stood.
+height_m = 35.0
+west_towers_m = 60.0
+style = "gothic"
+
+[[landmark]]
+id = "sedan-castle"
+name = "Château de Sedan"
+kind = "castle"
+source = "osm"
+# `way/176869156` (historic=castle, castle_type=defensive, wikidata Q1013993,
+# name "Château-haut", wikipedia fr:Château de Sedan), the 266 x 332 m castle.
+osm = "way/176869156"
+# The largest fortified castle in Europe; curtain wall ≈ 20 m and the keep
+# ≈ 30 m (reasoned from the plan and photographs). The 1944 castle stood.
+height_m = 20.0
+keep_m = 30.0
+style = "medieval"
+
+# ---------------------------------------------------------------------------
+# Verdun: the two 1880s forts and the 1932 ossuary tower. There is no fortress
+# kind; a `castle` with low walls is the closest reading of the fort's ramparts.
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "douaumont-fort"
+name = "Fort de Douaumont"
+kind = "castle"
+source = "osm"
+# `way/244501602` (building=ruins, historic=fort, military=fort, wikidata
+# Q186536), the 342 x 281 m fort outline.
+osm = "way/244501602"
+# The fort's ramparts read at ≈ 6 m and the central casemates at ≈ 14 m
+# (reasoned); the moat, the underground galleries and the 1944 damage are not
+# modelled — the castle recipe is the closest available fortress mass.
+height_m = 6.0
+keep_m = 14.0
+style = "fort"
+
+[[landmark]]
+id = "vaux-fort"
+name = "Fort de Vaux"
+kind = "castle"
+source = "osm"
+# `way/246015001` (building=ruins, historic=fort, military=fort, wikidata
+# Q1438801), the 170 x 133 m fort outline.
+osm = "way/246015001"
+# The ruined ramparts read at ≈ 6 m and the casemates at ≈ 14 m (reasoned); the
+# same `castle` reading as Douaumont.
+height_m = 6.0
+keep_m = 14.0
+style = "fort"
+
+[[landmark]]
+id = "douaumont-ossuary"
+name = "Ossuaire de Douaumont (tour)"
+kind = "belfry"
+source = "manual"
+# `way/26335059` is the whole 103 x 94 m ossuary building (historic=memorial,
+# height=7, wikidata Q705054), not its tower. The 46 m tower stands at the west
+# end of that building; the manual 12 m square follows the westmost point at
+# 49.208373 N, 5.423000 E. The tower is part of the generic building, so the
+# landmark does not suppress it (`replace_generic = false`).
+lat = 49.208373
+lon = 5.423000
+heading_deg = 0.0
+length_m = 12.0
+width_m = 12.0
+# 46 m tower, 1932 (brief / Wikipedia fr:Ossuaire de Douaumont); the flat top
+# is the `top = "flat"` parapet. The 1944 ossuary stood.
+height_m = 46.0
+shaft_m = 40.0
+top = "flat"
+style = "romanesque"
+replace_generic = false

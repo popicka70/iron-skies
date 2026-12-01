@@ -361,6 +361,42 @@ public class StructureObstacleTests
     }
 
     [Fact]
+    public void LandmarkPen_OneConcreteBoxToHeight()
+    {
+        // Keroman-like 80 x 40 m pen at 20 m. Modern OSM carries no height, so
+        // the box is what stops an aircraft from flying through the shelter.
+        var landmark = new LandmarkDefinition
+        {
+            Key = 0xF000000000000006UL,
+            Id = "test-pen",
+            Kind = "pen",
+            Style = "",
+            HeightMeters = 20.0,
+            RoofMeters = 4.0,
+            Bays = 8,
+            WaterDegrees = 205.0,
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = new[]
+            {
+                -40.0, -20.0,
+                40.0, -20.0,
+                40.0, 20.0,
+                -40.0, 20.0,
+            },
+        };
+
+        ObstacleBox[] boxes = LandmarkObstacles.Build(landmark, FlatGround.Instance);
+        Assert.Single(boxes);
+        var index = new ObstacleIndex(boxes, 32.0);
+
+        Assert.True(index.Intersects(new Vec3(0.0, 0.0, 18.0)));
+        Assert.False(index.Intersects(new Vec3(0.0, 0.0, 21.0)));
+        Assert.True(index.Intersects(new Vec3(39.0, 19.0, 5.0)));
+        Assert.False(index.Intersects(new Vec3(41.0, 0.0, 5.0)));
+    }
+
+    [Fact]
     public void LandmarkArchBridge_Through_CoversRibsAndTowers_LeavesTheArchOpen()
     {
         // Remagen-like: three 100 m through-arch spans, 12 m deck, apex 30 m

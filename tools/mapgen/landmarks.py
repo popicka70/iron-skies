@@ -30,7 +30,7 @@ LANDMARK_VERSION = 1
 # Assembly recipes in docs/architecture/structures.md "Landmarks".
 LANDMARK_KINDS = ("castle", "chateau", "abbey", "cathedral", "church",
                   "lighthouse", "works", "bridge_bascule", "dam", "tower",
-                  "belfry", "bridge_arch")
+                  "belfry", "bridge_arch", "pen")
 # Arch bridge silhouettes (spec 0010 R07 follow-up): the deck hangs from the
 # arch ("through") or the arch carries the deck from below ("deck").
 _BRIDGE_ARCH_STYLES = ("", "through", "deck")
@@ -47,7 +47,8 @@ _FIELDS = {"id", "name", "kind", "source", "osm", "lat", "lon", "heading_deg",
            "length_m", "width_m", "height_m", "west_towers_m", "crossing_m",
            "crossing_spire", "west_spire", "west_tower_side", "crossing_dome",
            "keep_m", "chimney_m", "shaft_m", "top", "spans", "towers",
-           "towers_m", "style", "replace_generic", "chimneys", "upstream_deg"}
+           "towers_m", "style", "replace_generic", "chimneys", "upstream_deg",
+           "roof_m", "bays", "water_deg"}
 # Optional tower fields only describe the assembly recipes that have towers.
 _TOWER_KINDS = ("abbey", "cathedral", "church")
 # Only the twin-front recipes have two west-façade towers to choose between.
@@ -89,6 +90,9 @@ class LandmarkSpec:
     spans: int | None = None
     towers: int | None = None
     towers_m: float | None = None
+    roof_m: float | None = None
+    bays: int | None = None
+    water_deg: float | None = None
 
 
 @dataclass(frozen=True)
@@ -352,6 +356,38 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
         if kind == "dam" and (towers is None or towers <= 0):
             raise SystemExit(f"{where}: 'towers_m' needs 'towers' > 0 on a dam")
 
+    # U-boat pen (spec 0010 R08 follow-up): a concrete shelter to `height_m`
+    # with a thicker stepped roof band (`roof_m`, default 0.2 × height) and
+    # `bays` dark openings on the water side (`water_deg`, optional bearing).
+    roof = _number(entry, "roof_m", where, required=False)
+    if roof is not None:
+        if kind != "pen":
+            raise SystemExit(f"{where}: 'roof_m' only applies to kind 'pen' "
+                             f"(got {kind!r})")
+        if roof <= 0.0:
+            raise SystemExit(f"{where}: 'roof_m' must be > 0, got {roof!r}")
+        if roof >= height:
+            raise SystemExit(f"{where}: 'roof_m' {roof:g} must be below "
+                             f"'height_m' {height:g}")
+    bays = entry.get("bays")
+    if bays is not None:
+        if kind != "pen":
+            raise SystemExit(f"{where}: 'bays' only applies to kind 'pen' "
+                             f"(got {kind!r})")
+        if (isinstance(bays, bool) or not isinstance(bays, (int, float))
+                or not math.isfinite(bays) or bays != int(bays) or bays < 0):
+            raise SystemExit(f"{where}: 'bays' must be a non-negative whole "
+                             f"number, got {bays!r}")
+        bays = int(bays)
+    water = _number(entry, "water_deg", where, required=False)
+    if water is not None:
+        if kind != "pen":
+            raise SystemExit(f"{where}: 'water_deg' only applies to kind 'pen' "
+                             f"(got {kind!r})")
+        if not 0.0 <= water <= 360.0:
+            raise SystemExit(f"{where}: 'water_deg' must be within 0–360, "
+                             f"got {water!r}")
+
     osm = None
     lat = lon = heading = length = width = None
     if source == "osm":
@@ -400,7 +436,8 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
         crossing_m=crossing, crossing_spire=crossing_spire,
         west_spire=west_spire, west_tower_side=west_tower_side,
         crossing_dome=crossing_dome, keep_m=keep, chimney_m=chimney,
-        shaft_m=shaft, top=top, spans=spans, towers=towers, towers_m=towers_m)
+        shaft_m=shaft, top=top, spans=spans, towers=towers, towers_m=towers_m,
+        roof_m=roof, bays=bays, water_deg=water)
 
 
 def load_landmarks(path: Path) -> list[LandmarkSpec]:
@@ -772,6 +809,14 @@ def landmark_entry(region_id: str, landmark: Landmark, cell: tuple[int, int]) ->
         params["spans"] = spec.spans
     if spec.towers is not None:
         params["towers"] = spec.towers
+    # U-boat pen (spec 0010 R08 follow-up): only present keys are emitted, so
+    # a landmark without them keeps its old bytes.
+    if spec.roof_m is not None:
+        params["roof_m"] = round(spec.roof_m, 3)
+    if spec.bays is not None:
+        params["bays"] = spec.bays
+    if spec.water_deg is not None:
+        params["water_deg"] = round(spec.water_deg, 3)
     if params:
         entry["params"] = params
     return entry

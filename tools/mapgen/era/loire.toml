@@ -234,9 +234,14 @@ drop_tags = { highspeed = "yes" }
 # Pont de Saint-Nazaire (1975) is cable-stayed and its area drops the decks;
 # Pont de Cheviré (1991) is dated on its area. Both deck sets are also listed
 # explicitly so a missing/edited area cannot leave a modern crossing behind.
+# Pont René Thinat at Orléans opened in 1958 (Wikipedia fr:Pont René-Thinat;
+# the OSM deck ways and the bridge area are undated) and is the road/viaduct
+# deck set 50177842, 656818742 and 1372630417; the cycleway decks are dropped by
+# the road class.
 drop_structures = ["cable-stayed", "extradosed"]
 drop = [234973995, 234973999, 273034480, 28200548, 293742437, 293742439,
-        379199964, 714716507, 714763395]
+        379199964, 714716507, 714763395,
+        50177842, 656818742, 1372630417]
 
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
