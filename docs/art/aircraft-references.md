@@ -22,6 +22,7 @@ published dimensions. They override any drawing or photo measurement.
 | Bf 109 G-6 | 9.92 m | 9.02 m | 2.60 m | 16.10 m² | Erla canopy on late G-6; MG 131 bulges |
 | Ju 88 A-4 | 20.10 m | 14.36 m | 5.07 m | 54.70 m² | twin Jumo 211J; shortened wings vs A-1 |
 | P-51D-25 Mustang | 11.28 m | 9.83 m | 4.08 m | 21.83 m² | Packard V-1650-7; laminar wing; bubble canopy |
+| Fw 190 A-8 | 10.51 m | 9.00 m | 3.95 m published; 3.05 m modelled over the wheels with the prop disc | 18.30 m² | BMW 801 D-2 radial; bubble canopy; ETC 501 rack |
 
 Body origin is the CoG in `aircraft.json` gear geometry, not the ground. In Blender:
 nose **+Y**, up **+Z**, right **+X**, metres. Export converts to Godot **−Z forward**.
@@ -308,6 +309,53 @@ the 9.83 m authoritative figure) and height 3.67 m with the prop disc; the hero 
 silhouette is `docs/media/aircraft/p51d-25-silhouette.jpg`; the public-domain NAA 3-view
 is registered in the review record, and its dimensioned callouts need a manual crop
 before a full side overlay can be composed.
+
+## Focke-Wulf Fw 190 A-8
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| US War Department FM 30-30 / Navy Department BUAER 3, *Recognition Pictorial Manual — Aircraft*, April 1943, page 116 ("Focke-Wulf F.W. 190", labelled F.W.190A-3) — <https://www.ibiblio.org/hyperwar/NHC/NewPDFs/USN/ONI%20Recognition%20Manuals%20and%20other%20material/ONI%20FM%2030-30.Recognition.Pictorial.Manual.Aircraft.pdf> | 3-view recognition card (front, top, side) traced into `profiles.json` | **Public domain** (US federal government work) | drawing committed in `docs/art/reference/fw190-a8/FW190_A-3_FM30-30_p116.png`; models CC BY 4.0 | 1976×1177 grayscale scan at ~200 ppi; solid silhouettes. The card is an A-3; the profiles are stretched +0.15 m ahead of the wing to the A-8's 9.00 m (the A-5+ forward-fuselage lengthening). |
+| Wikimedia Commons, `File:Focke-Wulf Fw 190 A-8 3Seiten Wiki2.JPG` (B. Huber) — <https://commons.wikimedia.org/wiki/File:FW190_A8_3Seiten_Wiki2.JPG> | visual cross-check of the A-8 canopy/rack; **not traced** | CC BY-SA 3.0 | no | The only detailed A-8 3-views found on Commons are CC BY-SA; not used for the profiles. |
+| Wikimedia Commons, `File:Focke-Wulf Fw 190 A-3 profile line drawing.jpg` (B. Huber) — <https://commons.wikimedia.org/wiki/File:Focke-Wulf_Fw_190_A-3_profile_line_drawing.jpg> | visual cross-check of the A-3 nose/canopy | CC BY-SA 3.0 | no | not traced |
+| Focke-Wulf *Flugleistungen Normaljäger Fw 190 A-8*, 25 Oct 1944; Flugbericht 733705, 20 Mar 1945 — <https://www.wwiiaircraftperformance.org/fw190/fw190a8.html> | performance anchors (not shape) | public data / reference | no | 555 km/h at sea level, 645 km/h at 6,200 m, climb chart |
+| Focke-Wulf Technical description No. 284, 30 Nov 1944 (translation on the same page) | C3 / Erhöhte Notleistung ratings | public data | no | 1.58/1.65 ata, +22–25 km/h, 10 min; not modelled as a separate mode |
+
+Shape notes:
+
+- Short, blunt BMW 801 radial cowl with the cooling fan and annular oil cooler
+  visible in the mouth; large spinner; three exhaust stacks per side.
+- Low wing with 5° dihedral and a thick NACA 23015.3/23009 section; wing-root
+  MG 151/20 fairings; ETC 501 centreline rack under the belly.
+- Bubble canopy with the A-8 head armour; wide-track main gear retracting
+  inboard; short tail with a tall fin and a low-set tailplane.
+- Camouflage: RLM 74/75/76, fuselage-side mottle; III./JG 2, Normandy, June
+  1944, white 4 with the III. Gruppe bar and a representative Werknummer
+  `170393`; no Geschwader code, no tail swastika, no yellow cowl (the coloured
+  cowl marking was being deleted from mid-June 1944 and no June 1944 III./JG 2
+  airframe is documented with it here).
+
+Measured with `tools/blender/validate_aircraft.py` (gear down, prop disc):
+span **10.51 m**, length **8.976 m** (0.3 % short), height **3.05 m** over the
+wheels with the prop disc (the published 3.95 m is not reachable with the
+3.3 m propeller on the sim gear stance; recorded, not bent). Side/top IoU
+**0.934 / 0.951**, front **0.965** (5 cm tolerance; the card's front view is
+drawn almost flat, so the model keeps 5° dihedral). LOD0 **18,418 tris**,
+GLB **10.9 MB**. Blueprint config: `art/aircraft/fw190-a8/blueprint.json`;
+profiles: `art/aircraft/fw190-a8/profiles.json`.
+
+In-engine review (2026-12-01): the nine gallery views in
+`docs/media/aircraft/snapshots/fw190-a8/` show a recognisable A-8 — radial cowl
+with the dark fan/oil-cooler mouth, three exhausts per side, wide-track gear,
+bubble canopy, short tail — and the RLM 74/75/76 mottle and JG 2 markings read
+from both sides. The first pass exposed two obvious defects: the bare-metal gear
+door reflected the sky as a blue slab, and the III. Gruppe bar was low-contrast
+and too far aft. The door was repainted with the airframe material, the bar was
+moved closer to the cross with a black outline, and the wing tips were rounded.
+Remaining accepted limitations: the canopy reads as a bright shell (shared with
+the Bf 109), the wing tips are a little more tapered than the drawing, and the
+2D HUD panel has no German-unit variant. In-flight shots:
+`docs/media/aircraft/snapshots/inflight/fw190-a8-chase.jpg` and
+`...-cockpit.jpg`.
 
 ## In-engine snapshot review (2026-11-28)
 

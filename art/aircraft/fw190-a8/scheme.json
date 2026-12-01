@@ -1,0 +1,408 @@
+{
+  "note": "Fw 190 A-8 day fighter, III./JG 2, Normandy, June 1944: RLM 74/75 upper surfaces in soft-edged angular segments, RLM 76 fuselage sides and undersurfaces with a sprayed 74/75 mottle (procedural `mottle` regions, denser under the spine and on the fin), generic Balkenkreuz on wings and fuselage (no tail swastika). The yellow lower cowling is deliberately not applied: it was a Western-Front identification marking being deleted from mid-June 1944 and no June 1944 III./JG 2 airframe is documented with it here. Model metres (+X starboard, +Y nose, +Z up). Rasterised by tools/textures/gen_paint_scheme.py.",
+  "ppm": 120,
+  "colors": {
+    "rlm74": [62, 70, 68],
+    "rlm75": [94, 92, 103],
+    "rlm76": [168, 181, 190],
+    "white": [226, 226, 220],
+    "black": [22, 22, 22]
+  },
+  "views": {
+    "plan_upper": {
+      "u_range": [-5.4, 5.4],
+      "v_range": [-5.3, 4.1],
+      "base": "rlm75",
+      "shapes": [
+        {
+          "color": "rlm74",
+          "smooth": false,
+          "soft": 0.03,
+          "points": [[0.45, 1.95], [2.55, 1.75], [2.25, 0.35], [0.55, 0.55]]
+        },
+        {
+          "color": "rlm74",
+          "smooth": false,
+          "soft": 0.03,
+          "points": [[3.05, 1.55], [5.05, 1.35], [5.05, 0.30], [3.35, 0.45]]
+        },
+        {
+          "color": "rlm74",
+          "smooth": false,
+          "soft": 0.03,
+          "points": [[-0.45, 1.95], [-2.55, 1.72], [-2.20, 0.30], [-0.55, 0.52]]
+        },
+        {
+          "color": "rlm74",
+          "smooth": false,
+          "soft": 0.03,
+          "points": [[-3.10, 1.52], [-5.05, 1.30], [-5.05, 0.35], [-3.40, 0.50]]
+        },
+        {
+          "color": "rlm74",
+          "smooth": false,
+          "soft": 0.03,
+          "points": [[-0.45, 3.75], [0.45, 3.75], [0.45, 1.90], [0.10, 1.55], [-0.10, 1.55], [-0.45, 1.90]]
+        },
+        {
+          "color": "rlm74",
+          "smooth": false,
+          "soft": 0.03,
+          "points": [[-0.20, -2.55], [-1.75, -3.10], [-1.75, -4.35], [-0.10, -4.65]]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[2.55, 0.55], [3.45, 0.55], [3.45, 0.80], [2.55, 0.80]]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[2.88, 0.23], [3.12, 0.23], [3.12, 1.13], [2.88, 1.13]]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[2.55, 0.62], [3.45, 0.62], [3.45, 0.74], [2.55, 0.74]]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[2.94, 0.23], [3.06, 0.23], [3.06, 1.13], [2.94, 1.13]]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-3.45, 0.55], [-2.55, 0.55], [-2.55, 0.80], [-3.45, 0.80]]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-3.12, 0.23], [-2.88, 0.23], [-2.88, 1.13], [-3.12, 1.13]]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-3.45, 0.62], [-2.55, 0.62], [-2.55, 0.74], [-3.45, 0.74]]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-3.06, 0.23], [-2.94, 0.23], [-2.94, 1.13], [-3.06, 1.13]]
+        }
+      ]
+    },
+    "plan_lower": {
+      "u_range": [-5.4, 5.4],
+      "v_range": [-5.3, 4.1],
+      "base": "rlm76",
+      "shapes": [
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[2.525, 0.55], [3.475, 0.55], [3.475, 0.81], [2.525, 0.81]]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[2.87, 0.205], [3.13, 0.205], [3.13, 1.155], [2.87, 1.155]]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[2.525, 0.615], [3.475, 0.615], [3.475, 0.745], [2.525, 0.745]]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[2.935, 0.205], [3.065, 0.205], [3.065, 1.155], [2.935, 1.155]]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-3.475, 0.55], [-2.525, 0.55], [-2.525, 0.81], [-3.475, 0.81]]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-3.13, 0.205], [-2.87, 0.205], [-2.87, 1.155], [-3.13, 1.155]]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-3.475, 0.615], [-2.525, 0.615], [-2.525, 0.745], [-3.475, 0.745]]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-3.065, 0.205], [-2.935, 0.205], [-2.935, 1.155], [-3.065, 1.155]]
+        }
+      ]
+    },
+    "side_starboard": {
+      "u_range": [-5.3, 4.1],
+      "v_range": [-1.2, 1.7],
+      "base": "rlm76",
+      "shapes": [
+        {
+          "color": "rlm75",
+          "soft": 0.06,
+          "smooth": true,
+          "points": [[4.05, 0.28], [3.1, 0.38], [1.8, 0.40], [0.6, 0.46], [-0.7, 0.58], [-2.2, 0.62], [-3.6, 0.66], [-3.7, 1.9], [4.05, 1.9]]
+        },
+        {
+          "color": "rlm74",
+          "soft": 0.06,
+          "smooth": false,
+          "points": [[4.0, 0.30], [2.2, 0.42], [1.55, 1.9], [4.0, 1.9]]
+        },
+        {
+          "color": "rlm74",
+          "soft": 0.06,
+          "smooth": false,
+          "points": [[0.55, 0.46], [-1.3, 0.58], [-2.45, 1.9], [0.0, 1.9]]
+        },
+        {
+          "type": "mottle",
+          "color": "rlm75",
+          "seed": 2091,
+          "points": [[3.95, 0.52], [3.95, -0.10], [-3.6, 0.02], [-4.0, 0.78], [-0.5, 0.64]],
+          "density": 58,
+          "density_bottom": 4,
+          "size": [0.05, 0.14],
+          "opacity": 0.55,
+          "soft": 0.03
+        },
+        {
+          "type": "mottle",
+          "color": "rlm74",
+          "seed": 2101,
+          "points": [[3.95, 0.52], [3.95, -0.06], [-3.6, 0.06], [-4.0, 0.78], [-0.5, 0.64]],
+          "density": 28,
+          "density_bottom": 3,
+          "size": [0.05, 0.14],
+          "opacity": 0.45,
+          "soft": 0.03
+        },
+        {
+          "type": "mottle",
+          "color": "rlm75",
+          "seed": 2111,
+          "points": [[-3.85, 0.40], [-4.35, 1.95], [-5.25, 1.95], [-5.25, 0.40]],
+          "density": 62,
+          "density_bottom": 34,
+          "size": [0.05, 0.14],
+          "opacity": 0.55,
+          "soft": 0.03
+        },
+        {
+          "type": "mottle",
+          "color": "rlm74",
+          "seed": 2121,
+          "points": [[-3.85, 0.40], [-4.35, 1.95], [-5.25, 1.95], [-5.25, 0.40]],
+          "density": 34,
+          "density_bottom": 18,
+          "size": [0.05, 0.14],
+          "opacity": 0.45,
+          "soft": 0.03
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-2.63, -0.05], [-1.69, -0.05], [-1.69, 0.23], [-2.63, 0.23]]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-2.30, -0.38], [-2.02, -0.38], [-2.02, 0.56], [-2.30, 0.56]]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-2.63, 0.030], [-1.69, 0.030], [-1.69, 0.150], [-2.63, 0.150]]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-2.22, -0.38], [-2.10, -0.38], [-2.10, 0.56], [-2.22, 0.56]]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-3.145, -0.21], [-2.975, -0.21], [-2.975, 0.47], [-3.145, 0.47]]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-3.12, -0.18], [-3.00, -0.18], [-3.00, 0.44], [-3.12, 0.44]]
+        }
+      ]
+    },
+    "side_port": {
+      "u_range": [-5.3, 4.1],
+      "v_range": [-1.2, 1.7],
+      "base": "rlm76",
+      "shapes": [
+        {
+          "color": "rlm75",
+          "soft": 0.06,
+          "smooth": true,
+          "points": [[4.05, 0.28], [3.1, 0.38], [1.8, 0.40], [0.6, 0.46], [-0.7, 0.58], [-2.2, 0.62], [-3.6, 0.66], [-3.7, 1.9], [4.05, 1.9]]
+        },
+        {
+          "color": "rlm74",
+          "soft": 0.06,
+          "smooth": false,
+          "points": [[4.0, 0.30], [2.2, 0.42], [1.55, 1.9], [4.0, 1.9]]
+        },
+        {
+          "color": "rlm74",
+          "soft": 0.06,
+          "smooth": false,
+          "points": [[0.55, 0.46], [-1.3, 0.58], [-2.45, 1.9], [0.0, 1.9]]
+        },
+        {
+          "type": "mottle",
+          "color": "rlm75",
+          "seed": 2092,
+          "points": [[3.95, 0.52], [3.95, -0.10], [-3.6, 0.02], [-4.0, 0.78], [-0.5, 0.64]],
+          "density": 58,
+          "density_bottom": 4,
+          "size": [0.05, 0.14],
+          "opacity": 0.55,
+          "soft": 0.03
+        },
+        {
+          "type": "mottle",
+          "color": "rlm74",
+          "seed": 2102,
+          "points": [[3.95, 0.52], [3.95, -0.06], [-3.6, 0.06], [-4.0, 0.78], [-0.5, 0.64]],
+          "density": 28,
+          "density_bottom": 3,
+          "size": [0.05, 0.14],
+          "opacity": 0.45,
+          "soft": 0.03
+        },
+        {
+          "type": "mottle",
+          "color": "rlm75",
+          "seed": 2112,
+          "points": [[-3.85, 0.40], [-4.35, 1.95], [-5.25, 1.95], [-5.25, 0.40]],
+          "density": 62,
+          "density_bottom": 34,
+          "size": [0.05, 0.14],
+          "opacity": 0.55,
+          "soft": 0.03
+        },
+        {
+          "type": "mottle",
+          "color": "rlm74",
+          "seed": 2122,
+          "points": [[-3.85, 0.40], [-4.35, 1.95], [-5.25, 1.95], [-5.25, 0.40]],
+          "density": 34,
+          "density_bottom": 18,
+          "size": [0.05, 0.14],
+          "opacity": 0.45,
+          "soft": 0.03
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-2.63, -0.05], [-1.69, -0.05], [-1.69, 0.23], [-2.63, 0.23]]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-2.30, -0.38], [-2.02, -0.38], [-2.02, 0.56], [-2.30, 0.56]]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-2.63, 0.030], [-1.69, 0.030], [-1.69, 0.150], [-2.63, 0.150]]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-2.22, -0.38], [-2.10, -0.38], [-2.10, 0.56], [-2.22, 0.56]]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-3.145, -0.21], [-2.975, -0.21], [-2.975, 0.47], [-3.145, 0.47]]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [[-3.12, -0.18], [-3.00, -0.18], [-3.00, 0.44], [-3.12, 0.44]]
+        }
+      ]
+    }
+  },
+  "codes": [
+    {
+      "view": "side_starboard",
+      "text": "4",
+      "at": [-1.05, 0.10],
+      "height_m": 0.50,
+      "color": "white",
+      "outline": "black",
+      "outline_m": 0.015
+    },
+    {
+      "view": "side_starboard",
+      "text": "170393",
+      "at": [-4.55, 0.86],
+      "height_m": 0.10,
+      "color": "black",
+      "tracking_m": 0.01
+    },
+    {
+      "view": "side_port",
+      "text": "4",
+      "at": [-1.05, 0.10],
+      "height_m": 0.50,
+      "color": "white",
+      "outline": "black",
+      "outline_m": 0.015,
+      "mirror": true
+    },
+    {
+      "view": "side_port",
+      "text": "170393",
+      "at": [-4.55, 0.86],
+      "height_m": 0.10,
+      "color": "black",
+      "tracking_m": 0.01,
+      "mirror": true
+    }
+  ],
+  "codes_note": "III./JG 2 'Richthofen', Normandy, June 1944 (the Gruppe moved to Fontenay-le-Comte from 6 June). White 4 uses the 7. Staffel colour; the vertical white bar aft of the Balkenkreuz is the III. Gruppe symbol. No Geschwader code is carried, matching late-war Fw 190 practice. Werknummer 170393 is representative of an A-8 block, not a claim about a specific airframe. Yellow lower cowling omitted because the Western-Front coloured-cowl marking was being deleted from mid-June 1944 and no June 1944 III./JG 2 airframe is documented with it; the tail swastika is omitted by repo rule."
+}

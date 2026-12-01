@@ -1,0 +1,93 @@
+{
+  "id": "fw190-a8",
+  "source": "fw190-a8_lod0.glb",
+  "bounds": {
+    "min": [
+      -5.255,
+      -5.13,
+      -1.5474
+    ],
+    "max": [
+      5.255,
+      3.846,
+      1.5
+    ],
+    "size": [
+      10.51,
+      8.976,
+      3.0474
+    ]
+  },
+  "expected_span_m": 10.51,
+  "expected_length_m": 9.0,
+  "triangles": 18418,
+  "objects": 44,
+  "meshes": 38,
+  "materials": [
+    "airframe",
+    "dark",
+    "gauge_face",
+    "glass",
+    "harness",
+    "interior",
+    "leather",
+    "metal",
+    "needle",
+    "spinner",
+    "tyre"
+  ],
+  "images": [
+    "fw190_camo_ao-fw190_camo_orm",
+    "fw190_camo_normal",
+    "fw190_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "Canopy",
+    "CockpitInterior",
+    "CockpitStatic",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "FuselageFront",
+    "FuselageRear",
+    "GearAxleL",
+    "GearAxleR",
+    "GearDoorL",
+    "GearDoorR",
+    "GearHubL",
+    "GearHubR",
+    "GearLegL",
+    "GearLegR",
+    "GearMainL",
+    "GearMainR",
+    "GearOleoL",
+    "GearOleoR",
+    "GearTail",
+    "GearTailFork+1",
+    "GearTailFork-1",
+    "GearTailLeg",
+    "GearTailWheel",
+    "GearWheelL",
+    "GearWheelR",
+    "NeedleAirspeed",
+    "NeedleAltimeter",
+    "NeedleCoolant",
+    "NeedleFuel",
+    "NeedleManifold",
+    "NeedleOil",
+    "NeedleRpm",
+    "Propeller",
+    "PropellerBlades",
+    "PropellerRoot",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}

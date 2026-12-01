@@ -61,7 +61,7 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
 
 | # | Id | Aircraft | Side | Role | Tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| W1-01 | `fw190-a8` | Focke-Wulf Fw 190 A-8 | Axis | fighter | A | | | | | | | | | SPEC.md open question; main Luftwaffe fighter over Normandy |
+| W1-01 | `fw190-a8` | Focke-Wulf Fw 190 A-8 | Axis | fighter | A | x | x | x | x | x | x | x | x | SPEC.md open question; main Luftwaffe fighter over Normandy. Built end-to-end on `feature/0011-fw190-a8`: public-domain FM 30-30 A-3 card stretched +0.15 m to the A-8 9.00 m, side/top IoU 0.934/0.950, LOD0 18,418 tris, RLM 74/75/76 III./JG 2 scheme as data, FDM + `validation.md` (641 km/h at 5,950 m, 15.99/12.35/10.29 m/s climb, 184.9 km/h stall, 24.1 s turn), six guns, Revi 16 B cockpit, gallery/integration/snapshots. Orchestrator ticks columns; recipe in `docs/aircraft-playbook.md`. |
 | W1-02 | `p47d-25` | Republic P-47D-25 Thunderbolt | Allied | fighter-bomber | A | | | | | | | | | bubble canopy; needs S5 |
 | W1-03 | `typhoon-1b` | Hawker Typhoon Mk Ib | Allied | fighter-bomber | A | | | | | | | | | RP-3 rockets (S5); Falaise |
 | W1-04 | `ju88-a4` | Junkers Ju 88 A-4 (upgrade) | Axis | bomber | B | x | x | x | x | x | | | x | needs S1 + S2 |
@@ -182,5 +182,6 @@ merge.
 
 ## Changelog
 
+- 2026-12-01 — W1-01 Fw 190 A-8 columns 1–8: FM 30-30 (1943, US federal work, PD) A-3 card stretched +0.15 m to the A-8; IoU side/top/front 0.934/0.951/0.965, 18,418 tris; III./JG 2 white 4 + III. Gruppe bar (review fix: fuselage Balkenkreuz proportions); 641 km/h at 5,950 m (−0.6 %), climb 16.0 m/s SL (−4.8 %), stall 185 km/h; 2 × MG 131 + 4 × MG 151/20; 3D cockpit with Revi 16 B (2D panel stays imperial: no per-aircraft units yet); takeoff 880 m (sim ground model is conservative). `docs/aircraft-playbook.md` added.
 - 2026-12-01 — S1 multi-engine propulsion (ADR-0012): optional `engines[]`, per-engine thrust/torque/damage/feathering, net message types 9/10, replay v2; single-engine aircraft byte-identical. Ju 88 A-4 on two Jumo 211J: 483 km/h at 5,300 m (target 470), climb 7.0 m/s, stall 180 km/h; one engine out holds level at 110 m/s with −0.215 rudder trim. Follow-up: the game flies the Ju 88 at 10,100 kg, validation is at 12,500 kg.
 - 2026-12-01 — spec created: 44 types in three waves plus tier C, systems S1–S6.

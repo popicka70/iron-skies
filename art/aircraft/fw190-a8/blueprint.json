@@ -1,0 +1,58 @@
+{
+  "source": "build/blueprint-src/fw190-a8/fw190-a3-fm30-30-p116.png",
+  "source_url": "https://www.ibiblio.org/hyperwar/NHC/NewPDFs/USN/ONI%20Recognition%20Manuals%20and%20other%20material/ONI%20FM%2030-30.Recognition.Pictorial.Manual.Aircraft.pdf",
+  "author": "U.S. War Department (FM 30-30) / Navy Department (BUAER 3)",
+  "license": "Public domain",
+  "note": "Recognition card 'Focke-Wulf F.W. 190', page 116 of the April 1943 FM 30-30 recognition pictorial manual. The card is labelled F.W.190A-3; the A-5 onward added 0.15 m to the forward fuselage, so the profiles are stretched +0.15 m ahead of the wing to the A-8's 9.00 m length. Span, wing planform, cowl and short tail are unchanged A-3..A-8. US federal government work, public domain.",
+  "threshold": 150,
+  "clean": {
+    "input": "docs/art/reference/fw190-a8/FW190_A-3_FM30-30_p116.png",
+    "ops": [
+      {
+        "polygon": [
+          [1548, 860],
+          [1548, 844],
+          [1560, 836],
+          [1576, 836],
+          [1594, 836],
+          [1622, 838],
+          [1648, 845],
+          [1660, 853],
+          [1662, 860]
+        ],
+        "value": 0,
+        "why": "ink the glazing interior: the recognition card draws the canopy as an open white outline, and the flood fill otherwise treats the glass as background (a hollow canopy that the solid model cannot match)"
+      }
+    ]
+  },
+  "upsample": 3,
+  "close_px": 12,
+  "blob_min_px": 40,
+  "views": {
+    "side": {
+      "crop": [4110, 2430, 5526, 2784],
+      "flip_x": true,
+      "length_m": 8.85
+    },
+    "top": {
+      "crop": [3975, 1038, 5628, 2406],
+      "rotate": -90,
+      "length_m": 8.85,
+      "span_m": 10.51
+    },
+    "front": {
+      "crop": [3960, 570, 5634, 978],
+      "span_m": 10.51,
+      "tolerance_m": 0.05,
+      "note": "Front view is a thin recognition-manual line drawing with the wings drawn almost flat; the front IoU is reported but the model keeps the published 5 degrees dihedral."
+    }
+  },
+  "stretch": [
+    {
+      "from_m": 0.45,
+      "to_m": 2.00,
+      "add_m": 0.15,
+      "why": "A-5 and later lengthened the forward fuselage/engine mount by 0.15 m (A-3 8.85 m -> A-8 9.00 m)"
+    }
+  ]
+}

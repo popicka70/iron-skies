@@ -18,6 +18,7 @@ current.
 | [`specs/0009-world-structures-normandy.md`](specs/0009-world-structures-normandy.md) | **Active:** world structures (settlements, bridges, landmarks, LOD), Normandy slice. |
 | [`specs/0010-europe-structures.md`](specs/0010-europe-structures.md) | **Proposed:** structures for the whole theatre — region rollout table and pipeline sub-tasks. |
 | [`structures-playbook.md`](structures-playbook.md) | **How-to for structures work:** invariants, recipes, era/palette guides, debugging, lessons. Follow it instead of inventing approaches. |
+| [`aircraft-playbook.md`](aircraft-playbook.md) | **How-to for a new aircraft:** drawing/licence decision table, blueprint loft, paint/codes review, LODs/damage, FDM validation, integration checklist, lessons. |
 | [`ROADMAP.md`](ROADMAP.md) | Milestone backlog (M0–M5). Use for “what comes later.” |
 
 ## How the system works

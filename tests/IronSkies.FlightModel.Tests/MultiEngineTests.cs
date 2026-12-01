@@ -21,6 +21,7 @@ public sealed class MultiEngineTests
     [InlineData("spitfire-mk9", 0xE2B3DF71AA6BC716UL)]
     [InlineData("bf109-g6", 0xCC87E0CD0566D7FDUL)]
     [InlineData("p51d-25", 0x41308123DEBF5893UL)]
+    [InlineData("fw190-a8", 0x6FD0C0D868C226B8UL)]
     public void ShippedSingleEngineAircraft_KeepTheRecordedTrajectory(
         string id, ulong expectedHash)
     {
