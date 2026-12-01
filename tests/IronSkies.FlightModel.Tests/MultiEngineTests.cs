@@ -251,6 +251,31 @@ public sealed class MultiEngineTests
         Assert.Empty(target.EngineDamageByEngine);
     }
 
+    [Fact]
+    public void TwinStep_DoesNotAllocate()
+    {
+        AircraftDefinition d = Twin(
+            Engine(-2.0, EngineRotation.Clockwise),
+            Engine(2.0, EngineRotation.CounterClockwise));
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateAirborne(d, 2000.0, 140.0));
+        var controls = new Controls(Elevator: 0.05, Throttle: 0.7);
+
+        for (int i = 0; i < 5_000; i++)
+        {
+            sim.Step(controls, Dt);
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 10_000; i++)
+        {
+            sim.Step(controls, Dt);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated == 0, $"twin Step allocated {allocated} bytes");
+    }
+
     // --- net and replay ---------------------------------------------------------
 
     [Fact]
