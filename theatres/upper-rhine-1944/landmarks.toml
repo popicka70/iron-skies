@@ -1,0 +1,110 @@
+# Named landmarks for upper-rhine-1944 (spec 0010 R21b column 4, spec 0009 step
+# 13 schema). The game assembles each one from its kind recipe in LandmarkKit.cs;
+# the ring in structures/landmarks.json comes from the pinned Alsace and
+# Baden-Württemberg PBFs (ODbL 1.0) or, for Mont Sainte-Odile, from a manual box
+# around the convent church (the OSM object is the sanctuary landuse polygon).
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned 2026-11-30 extracts, not on the website.
+# Heights are metres above the landmark's ground. The Strasbourg–Kehl railway
+# bridge is left generic: it is an 1861 truss/girder crossing, not an arch, so a
+# `bridge_arch` landmark would be the wrong silhouette.
+
+[[landmark]]
+id = "strasbourg-cathedral"
+name = "Cathédrale Notre-Dame de Strasbourg"
+kind = "cathedral"
+source = "osm"
+# `relation/3541088` (building=cathedral, height=142.11, wikidata Q745460,
+# ref:mhs PA00085015), the whole cathedral.
+osm = "relation/3541088"
+# Nave ridge a reasoned 40 m; the single north west spire is 142 m (OSM height,
+# Wikipedia fr:Cathédrale Notre-Dame de Strasbourg). The south tower is omitted
+# with `west_tower_side = "north"`, which is the 1944 silhouette. The cathedral
+# was the tallest building in the world until 1874 and stood in 1944.
+height_m = 40.0
+west_towers_m = 142.0
+west_spire = true
+west_tower_side = "north"
+style = "gothic"
+
+[[landmark]]
+id = "freiburg-minster"
+name = "Freiburger Münster"
+kind = "cathedral"
+source = "osm"
+# `way/110404213` (building=cathedral, height=116, wikidata Q250212), the
+# minster footprint.
+osm = "way/110404213"
+# The single west tower's openwork spire is 116 m (OSM height and Wikipedia
+# de:Freiburger Münster); the nave ridge is a reasoned 30 m. The `cathedral`
+# recipe's aisled nave, buttresses and apse are the right massing for a minster;
+# `west_tower_side = "north"` keeps the one west tower and omits the second.
+# The openwork tracery is not modelled.
+height_m = 30.0
+west_towers_m = 116.0
+west_spire = true
+west_tower_side = "north"
+style = "gothic"
+
+[[landmark]]
+id = "colmar-st-martin"
+name = "Collégiale Saint-Martin, Colmar"
+kind = "church"
+source = "osm"
+# `way/25022217` (building=cathedral, name "Collégiale Saint-Martin", wikidata
+# Q1581390, ref:mhs PA00085368).
+osm = "way/25022217"
+# The single west tower is ~58 m to the top of its spire (reasoned from the
+# Colmar photographs and the 82 x 53 m footprint); the nave ridge is a reasoned
+# 25 m. The 1944 church stood.
+height_m = 25.0
+west_towers_m = 58.0
+style = "gothic"
+
+[[landmark]]
+id = "haut-koenigsbourg"
+name = "Château du Haut-Kœnigsbourg"
+kind = "castle"
+source = "osm"
+# `way/1299451538` (historic=castle, castle_type=defensive, wikidata Q1552366,
+# ref:mhs PA00084875), the restored castle on the 757 m ridge.
+osm = "way/1299451538"
+# Curtain wall ≈ 12 m and the keep ≈ 30 m (reasoned from the 267 x 106 m plan);
+# the 1908 restoration is the 1944 form.
+height_m = 12.0
+keep_m = 30.0
+style = "medieval"
+
+[[landmark]]
+id = "mont-sainte-odile"
+name = "Abbaye du Mont Sainte-Odile"
+kind = "abbey"
+source = "manual"
+# `way/1576783713` is the whole sanctuary landuse (128 x 158 m), not a church
+# footprint; `node/42417757` is the 764 m summit. The manual box follows the
+# convent church's long axis through 48.437720 N, 7.404896 E.
+lat = 48.437720
+lon = 7.404896
+heading_deg = 60.0
+length_m = 70.0
+width_m = 30.0
+# Nave ridge a reasoned 20 m; the Romanesque abbey church has no west twin, so
+# `west_towers_m = 0` leaves the crossing/ridge mass. The 1944 abbey stood.
+height_m = 20.0
+west_towers_m = 0.0
+style = "romanesque"
+
+[[landmark]]
+id = "breisach-st-stephan"
+name = "Breisacher Stephansmünster"
+kind = "church"
+source = "osm"
+# `way/79135875` (building=church, name "Breisacher Münster St. Stephan",
+# wikidata Q905665), the minster on the Breisach rock.
+osm = "way/79135875"
+# The west tower is ~68 m to the top of its spire (reasoned from the 70 x 37 m
+# footprint and the Breisach photographs); the nave ridge is a reasoned 25 m.
+height_m = 25.0
+west_towers_m = 68.0
+style = "gothic"
