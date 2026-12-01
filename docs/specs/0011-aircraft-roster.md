@@ -43,7 +43,7 @@ A type can move up a tier later; its model and data are reused.
 
 | # | System | Needed by | Notes |
 | --- | --- | --- | --- |
-| S1 | Multi-engine propulsion: `engines[]` with position, rotation, power curve, per-engine damage/feathering; asymmetric thrust yaw | all twins and four-engine types (Ju 88 too) | keep single-engine data byte-compatible (absent = today) |
+| S1 | Multi-engine propulsion: `engines[]` with position, rotation, power curve, per-engine damage/feathering; asymmetric thrust yaw | all twins and four-engine types (Ju 88 too) | keep single-engine data byte-compatible (absent = today). Implemented 2026-12-01 ([ADR-0012](../adr/0012-multi-engine-propulsion.md)): loader/physics/damage/feather/net+replay/HUD/audio; Ju 88 A-4 on two Jumo 211J (validation re-run, all bands pass). Awaiting orchestrator tick. |
 | S2 | Defensive gunners: turret/flexible mounts with arcs, AI gunner with lead and skill, ammo, crew damage | bombers, Bf 110, Mosquito NF no | determinism rules of the FDM apply to the server sim |
 | S3 | Jet propulsion (Jumo 004 spool, throttle limits, flame-out) | Me 262, Ar 234 | |
 | S4 | Formation AI and bomber stream (box formations, station keeping) | tier B bombers | builds on existing AI |
@@ -143,6 +143,11 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
 ## Plan
 
 1. [ ] S1 multi-engine propulsion; Ju 88 migrated to two engines (validation re-run).
+   *Notes (2026-12-01):* ADR-0012, `engines[]` loader, per-engine thrust/moment/torque,
+   per-engine damage/feathering, snapshot/replay types 9/10 and replay v2, HUD/audio,
+   Ju 88 two-engine data and `validation.md`. The four aircraft golden trajectories are
+   unchanged when `engines` is absent; Ju 88 before/after and the one-engine-out numbers
+   are in `game/assets/aircraft/ju88-a4/validation.md`. Orchestrator ticks this step.
 2. [ ] Wave 1 tier A: Fw 190 A-8, P-47D-25, Typhoon Mk Ib (columns 1–8 each).
 3. [ ] S5 loadouts (needed by P-47/Typhoon column 6).
 4. [ ] S2 defensive gunners and S4 formation AI.
