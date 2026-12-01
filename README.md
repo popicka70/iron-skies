@@ -417,8 +417,18 @@ and deadzone are per-axis/global.*
 
 ## Quick start (developers)
 
-Prerequisites: .NET SDK 10+, Python 3.11+, Git. Godot 4.7 (.NET build) is needed only
+Prerequisites: .NET SDK 10+, Python 3.11+, Git with Git LFS (`git lfs install` before
+cloning; the aircraft models are LFS objects). Godot 4.7 (.NET build) is needed only
 to run the game, not to build/test the simulation library.
+
+A clone contains only the Normandy sample terrain. The continental terrain and the
+world-structures regions are downloaded separately (~8.3 GiB, ADR-0013; see
+[docs/building.md](docs/building.md#getting-the-generated-content-fresh-clone)):
+
+```bash
+gh auth login                                   # while the repository is private
+python3 tools/fetch_assets.py --profile europe  # or: minimal, normandy
+```
 
 ```bash
 # Simulation library + tests (no Godot required)
