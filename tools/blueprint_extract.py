@@ -17,8 +17,17 @@ Config (`art/aircraft/<id>/blueprint.json`, committed):
                  "length_m": 9.12, "height_from": "length"},
         "top":  {"crop": [...], "flip_x": true, "length_m": 9.12, "span_m": 11.23}
       },
-      "stretch": [{"from_m": 0.55, "to_m": 1.95, "add_m": 0.35}]   # optional
+      "stretch": [{"from_m": 0.55, "to_m": 1.95, "add_m": 0.35}],  # optional
+      "upsample": 4,          # optional integer Lanczos upscale first
+      "close_px": 10,         # optional disk closing (diameter) on the ink
+      "blob_min_px": 64       # optional drop ink components below this area
     }
+
+Low-resolution plates (the Ju 88 NAN recognition plate) need the preprocessing
+that used to be a hand-made derived image: upsampling, then closing the dark ink
+so thin white interior detail lines cannot leak the flood fill, then dropping
+isolated specks. `close_px` is the diameter of a disk structuring element in
+post-upsample pixels; `blob_min_px` is measured on that same raster.
 
 Canonical orientation: nose to the right. Side view rows run top->bottom (+Z up);
 top view rows run +X (starboard) -> -X. `stretch` inserts length between two
@@ -60,6 +69,92 @@ def load_config(aircraft: str) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _disk_offsets(radius: float) -> list[tuple[int, int]]:
+    k = int(np.ceil(radius))
+    return [(dy, dx) for dy in range(-k, k + 1) for dx in range(-k, k + 1)
+            if dx * dx + dy * dy <= radius * radius]
+
+
+def close_ink(gray: Image.Image, close_px: float, threshold: int) -> Image.Image:
+    """Morphological closing of the dark ink with a disk (diameter close_px).
+
+    Closing the ink seals thin white interior detail lines that would otherwise
+    connect to the page border and make the flood fill leak through the whole
+    view (the Ju 88 recognition plate).
+    """
+    ink = np.asarray(gray) < threshold
+    offsets = _disk_offsets(0.5 * float(close_px))
+    dilated = np.zeros_like(ink)
+    for dy, dx in offsets:
+        dilated |= np.roll(np.roll(ink, dy, axis=0), dx, axis=1)
+    eroded = np.ones_like(ink)
+    for dy, dx in offsets:
+        eroded &= np.roll(np.roll(dilated, dy, axis=0), dx, axis=1)
+    return Image.fromarray(np.where(eroded, 0, 255).astype(np.uint8))
+
+
+def drop_small_blobs(gray: Image.Image, min_px: int, threshold: int) -> Image.Image:
+    """Remove isolated ink components smaller than min_px (JPEG/scan specks).
+
+    Runs are labelled row by row and merged with a union-find, which is cheap:
+    a 4x plate has thousands of ink runs, not millions.
+    """
+    ink = np.asarray(gray) < threshold
+    height, width = ink.shape
+    parent: list[int] = []
+    runs: list[tuple[int, int, int, int]] = []
+
+    def find(label: int) -> int:
+        while parent[label] != label:
+            parent[label] = parent[parent[label]]
+            label = parent[label]
+        return label
+
+    def union(a: int, b: int) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    previous: list[tuple[int, int, int]] = []
+    for y in range(height):
+        row = ink[y]
+        current: list[tuple[int, int, int]] = []
+        x = 0
+        while x < width:
+            if not row[x]:
+                x += 1
+                continue
+            start = x
+            while x < width and row[x]:
+                x += 1
+            end = x - 1
+            overlaps = [label for ps, pe, label in previous if ps <= end and pe >= start]
+            if overlaps:
+                label = overlaps[0]
+                for other in overlaps[1:]:
+                    union(label, other)
+            else:
+                label = len(parent)
+                parent.append(label)
+            current.append((start, end, label))
+            runs.append((y, start, end, label))
+        previous = current
+
+    if not runs:
+        return gray
+    area = np.zeros(len(parent), np.int64)
+    for _, start, end, label in runs:
+        area[find(label)] += end - start + 1
+    keep = np.zeros(len(parent), bool)
+    for label in range(len(parent)):
+        keep[label] = area[find(label)] >= min_px
+    out = np.zeros_like(ink)
+    for y, start, end, label in runs:
+        if keep[find(label)]:
+            out[y, start:end + 1] = True
+    return Image.fromarray(np.where(out, 0, 255).astype(np.uint8))
+
+
 def rasterise(config: dict, work: Path) -> Image.Image:
     source = ROOT / config["source"]
     if not source.exists():
@@ -75,7 +170,17 @@ def rasterise(config: dict, work: Path) -> Image.Image:
                 check=True,
             )
         source = target
-    return Image.open(source).convert("L")
+    image = Image.open(source).convert("L")
+    scale = int(config.get("upsample", 1))
+    if scale > 1:
+        image = image.resize((image.width * scale, image.height * scale),
+                             Image.Resampling.LANCZOS)
+    threshold = int(config.get("threshold", 160))
+    if config.get("close_px"):
+        image = close_ink(image, float(config["close_px"]), threshold)
+    if config.get("blob_min_px"):
+        image = drop_small_blobs(image, int(config["blob_min_px"]), threshold)
+    return image
 
 
 def solid_mask(gray: Image.Image, crop: list[int], threshold: int) -> np.ndarray:

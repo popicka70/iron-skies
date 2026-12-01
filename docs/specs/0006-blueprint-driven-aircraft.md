@@ -16,7 +16,10 @@ and baked into a non-overlapping UV atlas. The decision record is
 
 ## Current state
 
-- Tools: `tools/blueprint_extract.py` (drawing → masks + `art/aircraft/<id>/profiles.json`),
+- Tools: `tools/blueprint_clean.py` (one ordered cleanup step for every drawing;
+  erases/inks/moves in `blueprint.json`), `tools/blueprint_extract.py` (drawing → masks
+  + `art/aircraft/<id>/profiles.json`; optional `upsample`, `close_px` disk closing and
+  `blob_min_px` speck filtering for low-resolution plates),
   `tools/blueprint_score.py` (GLB vs drawing: IoU, outline error, overlays in
   `build/blueprint/<id>/`), `tools/blender/aircraft_blueprint.py` (profiles → model
   frame curves), `tools/blender/aircraft_paint.py` (shared atlas, normal/AO/paint
@@ -59,6 +62,12 @@ and baked into a non-overlapping UV atlas. The decision record is
 6. [x] AO self-occlusion fix (open skin baked to 0.45), short normal-bake cage, rebake
        of all four, gallery snapshots regenerated. *(ebb2892, 8e4f0df)*
 7. [ ] Follow-ups (see Remaining work).
+   - [x] 7a One drawing-cleanup tool and extractor close/blob options: `blueprint_clean.py`
+         now handles the Bf 109 and P-51D configs; `blueprint_extract.py` upsamples,
+         closes the ink (`close_px` disk) and drops specks (`blob_min_px`), so the Ju 88
+         plate is extracted from the original JPEG. Re-extracted profiles: Spitfire and
+         P-51D unchanged, Bf 109 source path only, Ju 88 silhouettes ≥ 0.995 IoU.
+         *(commit pending)*
 
 ## Acceptance and verification
 
@@ -93,9 +102,9 @@ clean, takeoff 832 m, atlas coverage 77 % (was 9 % with overlapping islands).
 
 ## Remaining work
 
-1. Merge `tools/blueprint_clean.py` (Bf 109) and `tools/blueprint_prepare.py` (P-51D)
+1. [x] Merge `tools/blueprint_clean.py` (Bf 109) and `tools/blueprint_prepare.py` (P-51D)
    into one drawing-cleanup step, and add `close_px`/blob filtering to the extractor
-   (the Ju 88 plate needed a hand-made derived image).
+   (the Ju 88 plate needed a hand-made derived image). *(commit pending)*
 2. Visual follow-ups from the snapshots: Ju 88 specks on the wings (normal-map
    garbage on small parts); P-51D normal map at 0.45 strength; Ju 88 wingtip dihedral
    vs side drawing. The in-flight skies (`Main.cs`, `MultiplayerMain.cs`) still use a
@@ -109,6 +118,10 @@ clean, takeoff 832 m, atlas coverage 77 % (was 9 % with overlapping islands).
    wing height, nacelle placement are currently only checked in the gallery).
 
 ## Changelog
+
+- 2026-12-01 — Drawing cleanup unified in `tools/blueprint_clean.py`; the extractor
+  gained `upsample`/`close_px`/`blob_min_px` and the Ju 88 now extracts from the original
+  NAN JPEG (silhouette IoU 0.996 against the retired hand-closed copy). 3 python tests.
 
 - 2026-11-28 — Ju 88 "dark spine patch" was the near wing's RLM 65 underside seen
   edge-on with no ground bounce (gallery ground hemisphere 0.05/0.08/0.10); the gallery
