@@ -426,7 +426,7 @@ public sealed class MultiEngineTests
         double y, EngineRotation rotation, double diameter = 0.0) => new()
     {
         Id = y < 0.0 ? "left" : "right",
-        PositionBody = new Vec3(0.0, y, 0.0),
+        PositionBody = new Vec3(3.0, y, 0.0),
         Rotation = rotation,
         PropellerDiameterM = diameter,
         MaxStaticThrustN = 50_000.0,
