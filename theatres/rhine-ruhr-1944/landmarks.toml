@@ -34,9 +34,9 @@ style = "gravity"
 # Möhnesee centroid (OSM water area/4838261) lies east of the dam; the
 # upstream face is the east side (bearing 92.8).
 upstream_deg = 92.8
-# The two masonry towers on the crest are not part of the dam recipe; the kit
-# draws the crest road, parapets, spillway notch/chute and valve house only.
-# A tower pair is a follow-up (spec 0010 R07).
+# The two masonry towers on the crest are drawn by the dam recipe's optional
+# `towers` key (spec 0010 R07 follow-up): two crest towers, evenly spaced.
+towers = 2
 replace_generic = false
 
 [[landmark]]
@@ -59,6 +59,11 @@ style = "arch"
 # Edersee centroid (OSM water area/3582771) lies west of the dam; upstream is
 # west (bearing 264.2), not the downstream Affolderner See.
 upstream_deg = 264.2
+# Two small masonry crest towers at the wall ends ("linker/rechter
+# Staumauerturm" with the coats of arms, Wikipedia de:Edertalsperre); the
+# recipe spaces them evenly at one and two thirds because there is no
+# abutment-placement key yet.
+towers = 2
 replace_generic = false
 
 [[landmark]]
@@ -124,4 +129,431 @@ style = "gravity"
 # The Listertalsperre centroid (OSM water area/57312602) lies SW of the dam;
 # upstream is 216.8 (Biggesee is downstream, north-east).
 upstream_deg = 216.8
+replace_generic = false
+
+# ---------------------------------------------------------------------------
+# R07 cathedrals and churches (spec 0010 column 4). Heights are metres above
+# the landmark's ground; the nave ridge is `height_m` and the tower apices are
+# the optional overrides. All were standing in 1944 (war damage repaired after
+# 1945 unless noted). Sources: the pinned OSM tags and the German Wikipedia
+# pages named per entry.
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "cologne-cathedral"
+name = "Kölner Dom"
+kind = "cathedral"
+source = "osm"
+# `way/4532022` (building=cathedral, height=157.38, wikidata Q4176).
+osm = "way/4532022"
+# Nave vault 43 m, roof ridge ≈ 61 m (reasoned); the twin west spires are
+# 157.38 m (OSM height tag, Wikipedia de:Kölner Dom). The cathedral stood,
+# damaged but with both spires, above the ruined city in 1944.
+height_m = 61.0
+west_towers_m = 157.38
+style = "gothic"
+
+[[landmark]]
+id = "aachen-cathedral"
+name = "Aachener Dom"
+kind = "church"
+source = "osm"
+# `way/20470246` (building=cathedral, wikidata Q5908; the relation/14344696
+# has no area ring in the pinned extract).
+osm = "way/20470246"
+# Wikipedia (Aachen Cathedral): spire 72 m; the Carolingian octagon's dome
+# apex is 31.4 m inside and the Gothic choir is 32 m outside. The recipe
+# builds a single west tower (the 1884 neo-Gothic tower stood in 1944); the
+# octagon and trefoil choir are not modelled — the closest available recipe.
+height_m = 32.0
+west_towers_m = 72.0
+style = "romanesque"
+
+[[landmark]]
+id = "xanten-cathedral"
+name = "Dom St. Viktor, Xanten"
+kind = "abbey"
+source = "osm"
+# `way/45053062` (building=church, historic=church, wikidata Q566680).
+osm = "way/45053062"
+# Structurae/Wikipedia: west towers 72 and 74 m. The twin-front recipe builds
+# equal towers, so both use the taller 74 m; the difference is not modelled.
+height_m = 30.0
+west_towers_m = 74.0
+style = "gothic"
+
+[[landmark]]
+id = "altenberg-dom"
+name = "Altenberger Dom"
+kind = "abbey"
+source = "osm"
+# `way/27999096` (building=church, historic=church, wikidata Q153437).
+osm = "way/27999096"
+# Cistercian abbey church with no west towers, only the small ridge turret
+# over the crossing (not in the recipe); the nave ridge is a reasoned 30 m.
+height_m = 30.0
+west_towers_m = 0.0
+style = "gothic"
+
+[[landmark]]
+id = "bonn-minster"
+name = "Bonner Münster"
+kind = "church"
+source = "osm"
+# `way/112526702` (building=cathedral, height=82, wikidata Q686664).
+osm = "way/112526702"
+# The single central tower over the crossing is 81 m (OSM height=82; Wikipedia
+# de:Bonner Münster); the nave ridge is a reasoned 28 m.
+height_m = 28.0
+west_towers_m = 0.0
+crossing_m = 81.0
+style = "romanesque"
+
+[[landmark]]
+id = "essen-minster"
+name = "Essener Münster"
+kind = "church"
+source = "osm"
+# `way/53212149` (building=cathedral, wikidata Q135737).
+osm = "way/53212149"
+# Wikipedia: westwork 35 m, crossing tower 38 m, nave exterior 17 m. The
+# recipe gives one west tower and a crossing tower, which is the closest
+# reading of the Ottonian westwork's central tower.
+height_m = 17.0
+west_towers_m = 35.0
+crossing_m = 38.0
+style = "romanesque"
+
+[[landmark]]
+id = "duesseldorf-st-lambertus"
+name = "St. Lambertus, Düsseldorf"
+kind = "church"
+source = "osm"
+# `way/23445439` (building=church, historic=church, wikidata Q876885).
+osm = "way/23445439"
+# Tower 70 m (list of tallest buildings in Düsseldorf: 70 m; 233 ft in the
+# parish accounts). The twisted 1815 spire stood in 1944; the recipe draws a
+# plain spire (the twist is a follow-up), nave ridge is a reasoned 25 m.
+height_m = 25.0
+west_towers_m = 70.0
+style = "gothic"
+
+[[landmark]]
+id = "muenster-st-paulus"
+name = "St.-Paulus-Dom, Münster"
+kind = "cathedral"
+source = "osm"
+# `way/40967526` (building=cathedral, wikidata Q708532).
+osm = "way/40967526"
+# Wikipedia: nave height 22.5 m; north west tower 57.7 m, south 55.5 m. The
+# equal-twin recipe uses 57.7 m and both towers get the same apex.
+height_m = 23.0
+west_towers_m = 57.7
+style = "romanesque"
+
+[[landmark]]
+id = "muenster-st-lamberti"
+name = "St. Lamberti, Münster"
+kind = "church"
+source = "osm"
+# `way/97542159` (building=church, historic=yes, wikidata Q896612).
+osm = "way/97542159"
+# Spire 90.5 m (Wikipedia de:St. Lamberti (Münster)); nave ridge a reasoned
+# 28 m. The tower with the three iron cages stood in 1944.
+height_m = 28.0
+west_towers_m = 90.5
+style = "gothic"
+
+[[landmark]]
+id = "soest-st-patrokli"
+name = "St. Patrokli, Soest"
+kind = "church"
+source = "osm"
+# `way/178611697` (building=church, historic=cathedral, wikidata Q2316646).
+osm = "way/178611697"
+# Romanesque west tower 80 m with four corner turrets (Wikipedia); the ridge
+# is a reasoned 25 m. The turrets are not modelled.
+height_m = 25.0
+west_towers_m = 80.0
+style = "romanesque"
+
+[[landmark]]
+id = "paderborn-cathedral"
+name = "Hoher Dom zu Paderborn"
+kind = "church"
+source = "osm"
+# `way/255378538` (building=cathedral, wikidata Q708532 is Münster; Paderborn
+# is the "Hoher Dom St. Maria, St. Liborius & St. Kilian" way).
+osm = "way/255378538"
+# Single west tower ≈ 93 m (Wikipedia de:Paderborner Dom); nave ridge a
+# reasoned 30 m.
+height_m = 30.0
+west_towers_m = 93.0
+style = "gothic"
+
+[[landmark]]
+id = "cologne-gross-st-martin"
+name = "Groß St. Martin, Köln"
+kind = "church"
+source = "osm"
+# `way/25270980` (building=church, historic=heritage, wikidata Q564520).
+osm = "way/25270980"
+# Crossing tower 75 m (Wikipedia), four corner turrets on the square tower
+# (not modelled); the trefoil choir is not modelled either. Nave ridge is a
+# reasoned 28 m.
+height_m = 28.0
+west_towers_m = 0.0
+crossing_m = 75.0
+style = "romanesque"
+
+[[landmark]]
+id = "dortmund-reinoldikirche"
+name = "Reinoldikirche, Dortmund"
+kind = "church"
+source = "osm"
+# `way/34239929` (building=church, historic=church, wikidata Q471310).
+osm = "way/34239929"
+# The 1701 baroque west tower stood in 1944 at about 100 m; the 1954 rebuild
+# raised the tower to today's 104 m (Wikipedia de:St. Reinoldi), so the 1944
+# height is a reasoned 100 m. Nave ridge a reasoned 30 m.
+height_m = 30.0
+west_towers_m = 100.0
+style = "gothic"
+
+# ---------------------------------------------------------------------------
+# Castles, palaces and moated houses. `height_m` is the curtain wall / corps
+# de logis and `keep_m` the keep or main tower. Sources: the pinned OSM tags
+# and the Wikipedia pages named per entry.
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "schloss-burg"
+name = "Schloss Burg, Solingen"
+kind = "castle"
+source = "osm"
+# `relation/10223099` (historic=castle, wikidata Q573688), the whole castle
+# island (two rings).
+osm = "relation/10223099"
+# Curtain wall ≈ 15 m and the main tower ≈ 32 m (reasoned from the plan and
+# photographs); the 1944 castle stood (restored 1887–1914).
+height_m = 15.0
+keep_m = 32.0
+style = "medieval"
+
+[[landmark]]
+id = "burg-altena"
+name = "Burg Altena"
+kind = "castle"
+source = "osm"
+# `way/108332082` (building=historic), the main castle building on the ridge
+# (29 × 68 m); the whole hill spur is not one OSM footprint.
+osm = "way/108332082"
+# Main building walls ≈ 12 m, keep ≈ 24 m (reasoned); the twin castles
+# (Oberburg/Unterburg) are a follow-up.
+height_m = 12.0
+keep_m = 24.0
+style = "medieval"
+
+[[landmark]]
+id = "drachenfels"
+name = "Burgruine Drachenfels"
+kind = "castle"
+source = "osm"
+# `relation/11198453` (historic=castle, ruins=yes, wikidata Q1011486).
+osm = "relation/11198453"
+# Ruined curtain walls ≈ 8 m; the bergfried stump ≈ 22 m (reasoned from
+# photographs). The ruin stood in 1944.
+height_m = 8.0
+keep_m = 22.0
+style = "medieval"
+
+[[landmark]]
+id = "wewelsburg"
+name = "Wewelsburg"
+kind = "castle"
+source = "osm"
+# `relation/3922836` (historic=castle, wikidata Q637827), the triangular plan
+# with the north tower.
+osm = "relation/3922836"
+# Triangular curtain wall ≈ 14 m; the north tower ≈ 40 m (reasoned). The
+# castle was an SS site in 1944; the recipe builds the 1603–09 form.
+height_m = 14.0
+keep_m = 40.0
+style = "medieval"
+
+[[landmark]]
+id = "schloss-nordkirchen"
+name = "Schloss Nordkirchen"
+kind = "chateau"
+source = "osm"
+# `way/24815139` (historic=castle, castle_type=stately, wikidata Q677420).
+osm = "way/24815139"
+# Corps de logis ≈ 22 m (reasoned); the moat and the corner pavilions are the
+# recipe's logis + pavilions, the water is terrain.
+height_m = 22.0
+style = "baroque"
+
+[[landmark]]
+id = "schloss-augustusburg"
+name = "Schloss Augustusburg, Brühl"
+kind = "chateau"
+source = "osm"
+# `way/25187730` (historic=castle, height=26, wikidata Q10344013).
+osm = "way/25187730"
+height_m = 26.0
+style = "baroque"
+
+[[landmark]]
+id = "schloss-benrath"
+name = "Schloss Benrath"
+kind = "chateau"
+source = "osm"
+# `relation/13014237` (historic=castle, castle_type=stately, wikidata Q455965).
+osm = "relation/13014237"
+# Corps de logis ≈ 20 m (reasoned); the main building only (52 × 34 m), the
+# park is not in the ring.
+height_m = 20.0
+style = "baroque"
+
+[[landmark]]
+id = "burg-vischering"
+name = "Burg Vischering"
+kind = "castle"
+source = "osm"
+# `way/25923960` (historic=castle, building=castle, height=18, wikidata
+# Q449031).
+osm = "way/25923960"
+height_m = 18.0
+keep_m = 24.0
+style = "medieval"
+
+[[landmark]]
+id = "burg-huelshoff"
+name = "Burg Hülshoff"
+kind = "castle"
+source = "osm"
+# `way/83292820` (historic=castle, castle_type=defensive, wikidata Q883579).
+osm = "way/83292820"
+# Moated house: walls ≈ 12 m, the gate tower ≈ 22 m (reasoned); the water
+# ring is terrain, not modelled.
+height_m = 12.0
+keep_m = 22.0
+style = "medieval"
+
+[[landmark]]
+id = "schloss-moyland"
+name = "Schloss Moyland"
+kind = "chateau"
+source = "osm"
+# `relation/3322304` (historic=castle, castle_type=stately, wikidata Q531028).
+osm = "relation/3322304"
+# The 19th-century rebuild of the moated castle; corps de logis ≈ 18 m.
+height_m = 18.0
+style = "baroque"
+
+# ---------------------------------------------------------------------------
+# 1944 industry. The Krupp works in Essen is not included: the 1944 footprint
+# is gone and no single OSM area represents it (report only).
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "zeche-zollverein-xii"
+name = "Zeche Zollverein Schacht XII"
+kind = "works"
+source = "osm"
+# `way/60099736` (man_made=mineshaft, start_date=1932-02-01, heritage=yes,
+# wikidata Q122026), the shaft XII surface building footprint (25 × 55 m).
+osm = "way/60099736"
+# The 55 m Doppelbock headframe is not in the works recipe; the boiler house
+# chimney was 106.25 m (Rheinische Industriekultur; demolished 1981, so it
+# stood in 1944) and is the dominant 1944 silhouette. Sheds ≈ 22 m.
+height_m = 22.0
+chimneys = 1
+chimney_m = 106.0
+
+[[landmark]]
+id = "henrichshuette"
+name = "Henrichshütte, Hattingen"
+kind = "works"
+source = "osm"
+# `way/92438369` (tourism=museum), the surviving LWL works area (541 × 432 m).
+osm = "way/92438369"
+# The steelworks layout's blast furnaces and stacks are the closest reading
+# of the 1944 Henrichshütte; the surviving blast furnace 3 is 55 m, the huta
+# sheds ≈ 22 m (reasoned).
+height_m = 22.0
+style = "steelworks"
+
+# ---------------------------------------------------------------------------
+# Monuments
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "hermannsdenkmal"
+name = "Hermannsdenkmal"
+kind = "belfry"
+source = "osm"
+# `node/241929305` (historic=monument, height=53.5, start_date=1875,
+# wikidata Q664245). A point feature, so the footprint is an explicit 20 m
+# square around the statue.
+osm = "node/241929305"
+heading_deg = 0.0
+length_m = 20.0
+width_m = 20.0
+# 53.5 m total (26.5 m sandstone pedestal + 26.5 m statue, Wikipedia); the
+# flat-topped belfry shaft is the closest recipe — the statue is not modelled.
+height_m = 53.5
+shaft_m = 27.0
+top = "flat"
+style = "medieval"
+
+# ---------------------------------------------------------------------------
+# Bridges (spec 0010 R07 follow-up). Müngsten is a linear deck way; Remagen is
+# manual because the bridge itself is gone from OSM (only the four bridgehead
+# towers, the abutments and the museum remain).
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "remagen-ludendorff-bruecke"
+name = "Ludendorff-Brücke, Remagen"
+kind = "bridge_arch"
+source = "manual"
+# The 1919 Ludendorff Bridge collapsed on 17 March 1945 and is absent from the
+# modern deck network. The four surviving bridgehead towers are OSM ways:
+# `way/1573528161` and `way/1573528162` (man_made=tower, tower:type=defensive,
+# 7.6 m square, Remagen bank) and `way/1573529715` / `way/1573529716` (Erpel
+# bank); the ruins are `relation/22013838` (type=site, start_date=1918,
+# ruins=yes, wikidata Q677754) and the museum is `node/254934787`
+# (Friedensmuseum, Q27831273). The manual line runs between the two tower-pair
+# centres (50.577951 N, 7.244094 E to 50.580908 N, 7.244453 E), a measured
+# 332 m; the 1944 bridge was 325 m with a 156 m main span (Wikipedia
+# de:Ludendorff-Brücke) — 330 m is used.
+lat = 50.579430
+lon = 7.244273
+heading_deg = 356.5
+length_m = 330.0
+width_m = 12.0
+# Through arch: three truss-arch spans, the arch apex ≈ 20 m above the deck
+# (reasoned from photographs); the 2 × 2 bridgehead towers rise ≈ 20 m above
+# the deck (reasoned from the 7.6 m square tower footprints).
+height_m = 20.0
+spans = 3
+towers_m = 20.0
+style = "through"
+replace_generic = false
+
+[[landmark]]
+id = "muengstener-bruecke"
+name = "Müngstener Brücke"
+kind = "bridge_arch"
+source = "osm"
+# `way/14265683` (bridge=yes, bridge:name=Müngstener Brücke, height=107,
+# bridge:structure=arch;beam, railway=rail), the 522 m rail viaduct over the
+# Wupper between Solingen and Remscheid.
+osm = "way/14265683"
+width_m = 11.0
+# 107 m above the valley (OSM height tag); the deck arch springs at the
+# valley floor and carries the deck. Built 1894–1897, standing in 1944.
+height_m = 107.0
+style = "deck"
 replace_generic = false

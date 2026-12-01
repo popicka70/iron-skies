@@ -134,6 +134,9 @@ public sealed class StructureObstacleField : IObstacleField
 
         [JsonPropertyName("params")]
         public LandmarkParams? Params { get; set; }
+
+        [JsonPropertyName("towers_m")]
+        public double? TowersMeters { get; set; }
     }
 
     private sealed class LandmarkParams
@@ -143,6 +146,12 @@ public sealed class StructureObstacleField : IObstacleField
 
         [JsonPropertyName("upstream_deg")]
         public double? UpstreamDeg { get; set; }
+
+        [JsonPropertyName("spans")]
+        public int? Spans { get; set; }
+
+        [JsonPropertyName("towers")]
+        public int? Towers { get; set; }
     }
 
     private StructureObstacleField(Dictionary<string, Region> regions, List<string> order,
@@ -514,6 +523,9 @@ public sealed class StructureObstacleField : IObstacleField
                 Top = entry.Top ?? "spire",
                 Chimneys = entry.Params?.Chimneys ?? 2,
                 UpstreamDegrees = entry.Params?.UpstreamDeg,
+                Spans = entry.Params?.Spans ?? 1,
+                Towers = entry.Params?.Towers ?? 0,
+                TowerMeters = entry.TowersMeters,
                 CentreEast = entry.Centre[0],
                 CentreNorth = entry.Centre[1],
                 Ring = ring,

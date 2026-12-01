@@ -33,6 +33,18 @@ public sealed class LandmarkDefinition
     /// <summary>Compass bearing the dam reservoir lies in, or null (spec 0009 14).</summary>
     public double? UpstreamDegrees { get; init; }
 
+    /// <summary>Equal arch spans of a <c>bridge_arch</c> landmark (spec 0010 R07).</summary>
+    public int Spans { get; init; } = 1;
+
+    /// <summary>Number of dam crest towers (spec 0010 R07 follow-up).</summary>
+    public int Towers { get; init; }
+
+    /// <summary>
+    /// Masonry bridge-tower height above the deck (<c>bridge_arch</c>) or crest
+    /// tower height above the crest (dam); null = no towers.
+    /// </summary>
+    public double? TowerMeters { get; init; }
+
     public double CentreEast { get; init; }
     public double CentreNorth { get; init; }
 
@@ -95,6 +107,9 @@ public static class LandmarkObstacles
                 break;
             case "bridge_bascule":
                 Bascule(boxes, landmark.HeightMeters, landmark.Style, ground, obb);
+                break;
+            case "bridge_arch":
+                ArchBridge(boxes, landmark, ground, obb);
                 break;
             case "dam":
                 Dam(boxes, landmark, ground, ring);
@@ -304,6 +319,17 @@ public static class LandmarkObstacles
                         ? flatMeters
                         : System.Math.Max(landmark.HeightMeters, 5.0) * 1.7));
             }
+        }
+
+        // Optional crossing tower/dome (spec 0009 step 13e, spec 0010 R03), which
+        // the church recipe now builds in the kit.
+        if (landmark.CrossingMeters is double crossing && crossing > 0.0)
+        {
+            Vector2D centre = Lerp(westEnd, eastEnd, 0.62);
+            double radius = landmark.CrossingDome
+                ? System.Math.Clamp(width * 0.5, 4.0, 16.0)
+                : System.Math.Clamp(width * 0.9, 6.0, 16.0) * 0.5;
+            AddBox(boxes, centre, obb.U, radius, radius, baseY, groundMax + crossing);
         }
     }
 
@@ -763,6 +789,159 @@ public static class LandmarkObstacles
             AddBox(boxes, centre, new Vector2D(segment.DirectionEast,
                 segment.DirectionNorth), 2.3, 1.6, segment.TopY, segment.TopY + 4.5);
             break;   // one house at one end, as the renderer builds it
+        }
+
+        // Evenly spaced crest towers (spec 0010 R07 follow-up), on the same plan
+        // positions the renderer uses.
+        if (landmark.Towers > 0)
+        {
+            double towerMeters = landmark.TowerMeters ?? 8.0;
+            foreach (DamGeometry.CrestTower tower in DamGeometry.CrestTowers(
+                plan, landmark.Towers, towerMeters))
+            {
+                AddBox(boxes, new Vector2D(tower.East, tower.North),
+                    new Vector2D(tower.DirectionEast, tower.DirectionNorth),
+                    tower.HalfSide + 0.2, tower.HalfSide + 0.2,
+                    tower.BaseY - 0.5, tower.TopY);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------- bridge arch
+
+    /// <summary>
+    /// Conservative hulls for the steel arch bridge (spec 0010 R07 follow-up):
+    /// one box per deck piece, one per rib segment on the same arch curve as
+    /// <c>LandmarkKit.ArchBridge</c>, the bridgehead towers and the abutments.
+    /// The space between the two ribs stays open.
+    /// </summary>
+    private static void ArchBridge(List<ObstacleBox> boxes, LandmarkDefinition landmark,
+        IGroundSurface ground, Obb obb)
+    {
+        Vector2D u = obb.U, v = obb.V;
+        double halfLength = obb.Length * 0.5;
+        double halfWidth = obb.Width * 0.5;
+        double westSign = u.X >= 0.0 ? -1.0 : 1.0;
+        Vector2D westEnd = obb.Centre + u * (westSign * halfLength);
+        Vector2D eastEnd = obb.Centre - u * (westSign * halfLength);
+        Vector2D dir = Normalize(eastEnd - westEnd);
+        Vector2D across = new(-dir.Y, dir.X);
+        double along = obb.Length;
+        const double roadLift = 0.55;
+        const double deckDepth = 1.25;
+        double deckWest = ground.HeightAt(westEnd.X, westEnd.Y) + roadLift;
+        double deckEast = ground.HeightAt(eastEnd.X, eastEnd.Y) + roadLift;
+
+        double raise = 0.0;
+        for (int i = 0; i <= 8; i++)
+        {
+            double t = i / 8.0;
+            Vector2D point = Lerp(westEnd, eastEnd, t);
+            raise = System.Math.Max(raise, ground.HeightAt(point.X, point.Y) + 1.0
+                - (deckWest + (deckEast - deckWest) * t));
+        }
+
+        raise = System.Math.Max(raise, 0.0);
+        double DeckAt(double t) => deckWest + (deckEast - deckWest) * t
+            + raise * DeterministicMath.Sin(DeterministicMath.Pi * t);
+        Vector2D PointAt(double s) => westEnd + dir * s;
+
+        const int deckSteps = 12;
+        for (int i = 0; i < deckSteps; i++)
+        {
+            double t0 = (double)i / deckSteps, t1 = (double)(i + 1) / deckSteps;
+            Vector2D p0 = Lerp(westEnd, eastEnd, t0), p1 = Lerp(westEnd, eastEnd, t1);
+            double y0 = DeckAt(t0), y1 = DeckAt(t1);
+            double top = System.Math.Max(y0, y1);
+            AddBox(boxes, (p0 + p1) * 0.5, dir, Distance(p0, p1) * 0.5 + 0.2,
+                halfWidth, top - 1.5, top);
+        }
+
+        bool through = landmark.Style != "deck";
+        int spans = System.Math.Max(landmark.Spans, 1);
+        double ribInset = System.Math.Max(halfWidth - 0.55, halfWidth * 0.5);
+        double ribHalf = 1.0;
+        int totalSteps = System.Math.Clamp(spans * 4, 8, 12);
+        double valleyFloor = double.MaxValue;
+        for (int i = 0; i <= 20; i++)
+        {
+            Vector2D point = PointAt(along * i / 20.0);
+            valleyFloor = System.Math.Min(valleyFloor, ground.HeightAt(point.X, point.Y));
+        }
+
+        double springY = System.Math.Max(DeckAt(0.5) - landmark.HeightMeters,
+            valleyFloor - 2.0);
+
+        double ArchY(int span, double at)
+        {
+            double inset = !through && spans == 1 ? 0.32 : 0.0;
+            double s0 = (span + inset) / spans;
+            double s1 = (span + 1.0 - inset) / spans;
+            double s = s0 + (s1 - s0) * at;
+            if (through)
+            {
+                return DeckAt(s) + landmark.HeightMeters
+                    * DeterministicMath.Sin(DeterministicMath.Pi * at);
+            }
+
+            double crown = DeckAt((s0 + s1) * 0.5) - deckDepth - 0.2;
+            double spring = System.Math.Min(springY, crown - 2.0);
+            return spring + (crown - spring)
+                * DeterministicMath.Sin(DeterministicMath.Pi * at);
+        }
+
+        for (int span = 0; span < spans; span++)
+        {
+            int count = System.Math.Max(1,
+                totalSteps / spans + (span < totalSteps % spans ? 1 : 0));
+            double inset = !through && spans == 1 ? 0.32 : 0.0;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector2D offset = across * (side * ribInset);
+                double previousY = ArchY(span, 0.0);
+                Vector2D previous = PointAt((span + inset) / (double)spans * along) + offset;
+                for (int k = 1; k <= count; k++)
+                {
+                    double at = (double)k / count;
+                    double s = (span + inset + (1.0 - 2.0 * inset) * at) / spans;
+                    Vector2D point = PointAt(s * along) + offset;
+                    double y = ArchY(span, at);
+                    AddBox(boxes, (previous + point) * 0.5, dir,
+                        Distance(previous, point) * 0.5 + 0.8, ribHalf + 0.35,
+                        System.Math.Min(previousY, y) - 0.9,
+                        System.Math.Max(previousY, y) + 0.9);
+                    previous = point;
+                    previousY = y;
+                }
+            }
+        }
+
+        if (landmark.TowerMeters is double towerMeters)
+        {
+            double side = System.Math.Clamp(8.0 + halfWidth * 0.4, 8.0, 16.0);
+            for (int end = 0; end <= 1; end++)
+            {
+                Vector2D endPoint = end == 0 ? westEnd : eastEnd;
+                double deckY = end == 0 ? DeckAt(0.0) : DeckAt(1.0);
+                for (int towerSide = -1; towerSide <= 1; towerSide += 2)
+                {
+                    Vector2D centre = endPoint
+                        + across * (towerSide * (halfWidth + side * 0.5))
+                        + dir * ((end == 0 ? 1.0 : -1.0) * side * 0.5);
+                    double localGround = ground.HeightAt(centre.X, centre.Y);
+                    AddBox(boxes, centre, dir, side * 0.5 + 0.2, side * 0.5 + 0.2,
+                        localGround - 1.0, deckY + towerMeters + 0.5);
+                }
+            }
+        }
+
+        for (int end = 0; end <= 1; end++)
+        {
+            Vector2D at = end == 0 ? westEnd : eastEnd;
+            double localGround = ground.HeightAt(at.X, at.Y);
+            double deckY = end == 0 ? DeckAt(0.0) : DeckAt(1.0);
+            AddBox(boxes, at, dir, 2.6, halfWidth + 0.7, localGround - 2.0,
+                deckY + 0.5);
         }
     }
 

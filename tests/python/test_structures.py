@@ -1398,6 +1398,16 @@ class LandmarkSchemaTests(unittest.TestCase):
         'width_m = 8.0\n'
         'height_m = 75.0\n')
 
+    ARCH_ENTRY = (
+        '[[landmark]]\n'
+        'id = "an-arch"\n'
+        'name = "An Arch Bridge"\n'
+        'kind = "bridge_arch"\n'
+        'source = "osm"\n'
+        'osm = "way/42"\n'
+        'width_m = 9.0\n'
+        'height_m = 24.0\n')
+
     def test_missing_file_means_no_landmarks(self):
         self.assertEqual(lm.load_landmarks(Path("/nonexistent/landmarks.toml")), [])
 
@@ -1598,6 +1608,87 @@ class LandmarkSchemaTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             lm.shape_ring(theatre, castle, points, closed=True)
 
+
+    def test_arch_bridge_fields_parsed_and_emitted(self):
+        ring = ((0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0))
+        plain = lm.load_landmarks(self.write_toml(self.ARCH_ENTRY))[0]
+        self.assertIsNone(plain.spans)
+        self.assertIsNone(plain.towers_m)
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(plain, ring, (5.0, 5.0)), (0, 0))
+        self.assertNotIn("params", entry)
+        self.assertNotIn("towers_m", entry)
+        text = (self.ARCH_ENTRY + 'spans = 3\nstyle = "through"\n'
+                'towers_m = 18.0\n')
+        spec = lm.load_landmarks(self.write_toml(text))[0]
+        self.assertEqual(spec.spans, 3)
+        self.assertEqual(spec.style, "through")
+        self.assertEqual(spec.towers_m, 18.0)
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(spec, ring, (5.0, 5.0)), (0, 0))
+        self.assertEqual(entry["params"], {"spans": 3})
+        self.assertEqual(entry["towers_m"], 18.0)
+        # A deck arch with neither spans nor towers emits only the style.
+        deck = lm.load_landmarks(self.write_toml(
+            self.ARCH_ENTRY + 'style = "deck"\n'))[0]
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(deck, ring, (5.0, 5.0)), (0, 0))
+        self.assertEqual(entry["style"], "deck")
+        self.assertNotIn("params", entry)
+        self.assertNotIn("towers_m", entry)
+
+    def test_arch_bridge_fields_validation(self):
+        cases = {
+            "spans on castle": self.OSM_ENTRY + 'spans = 2\n',
+            "zero spans": self.ARCH_ENTRY + 'spans = 0\n',
+            "fractional spans": self.ARCH_ENTRY + 'spans = 1.5\n',
+            "boolean spans": self.ARCH_ENTRY + 'spans = true\n',
+            "bad arch style": self.ARCH_ENTRY + 'style = "suspension"\n',
+            "towers on arch": self.ARCH_ENTRY + 'towers = 2\n',
+            "towers_m on church": self.MANUAL_ENTRY + 'towers_m = 8.0\n',
+            "zero towers_m": self.ARCH_ENTRY + 'towers_m = 0.0\n',
+        }
+        for label, text in cases.items():
+            with self.subTest(case=label):
+                with self.assertRaises(SystemExit) as raised:
+                    lm.load_landmarks(self.write_toml(text))
+                self.assertIn("[[landmark]]", str(raised.exception))
+
+    def test_dam_crest_towers_parsed_and_emitted(self):
+        ring = ((0.0, 0.0), (100.0, 0.0), (100.0, 9.0), (0.0, 9.0))
+        plain = lm.load_landmarks(self.write_toml(self.DAM_ENTRY))[0]
+        self.assertIsNone(plain.towers)
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(plain, ring, (50.0, 4.5)), (0, 0))
+        self.assertNotIn("params", entry)
+        spec = lm.load_landmarks(self.write_toml(
+            self.DAM_ENTRY + 'towers = 2\n'))[0]
+        self.assertEqual(spec.towers, 2)
+        self.assertIsNone(spec.towers_m)
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(spec, ring, (50.0, 4.5)), (0, 0))
+        self.assertEqual(entry["params"], {"towers": 2})
+        self.assertNotIn("towers_m", entry)
+        spec = lm.load_landmarks(self.write_toml(
+            self.DAM_ENTRY + 'towers = 2\ntowers_m = 12.0\n'))[0]
+        entry = lm.landmark_entry(
+            "fixture", lm.Landmark(spec, ring, (50.0, 4.5)), (0, 0))
+        self.assertEqual(entry["params"], {"towers": 2})
+        self.assertEqual(entry["towers_m"], 12.0)
+
+    def test_dam_crest_towers_validation(self):
+        cases = {
+            "towers on church": self.MANUAL_ENTRY + 'towers = 2\n',
+            "negative towers": self.DAM_ENTRY + 'towers = -1\n',
+            "fractional towers": self.DAM_ENTRY + 'towers = 1.5\n',
+            "towers_m without towers": self.DAM_ENTRY + 'towers_m = 8.0\n',
+            "zero towers_m": self.DAM_ENTRY + 'towers = 2\ntowers_m = 0.0\n',
+        }
+        for label, text in cases.items():
+            with self.subTest(case=label):
+                with self.assertRaises(SystemExit) as raised:
+                    lm.load_landmarks(self.write_toml(text))
+                self.assertIn("[[landmark]]", str(raised.exception))
 
     def test_dam_upstream_bearing_parsed_and_emitted(self):
         spec = lm.load_landmarks(self.write_toml(self.DAM_ENTRY + 'upstream_deg = 90\n'))[0]

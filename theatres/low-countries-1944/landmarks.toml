@@ -378,3 +378,50 @@ west_towers_m = 83.0
 crossing_m = 83.0
 style = "romanesque"
 replace_generic = true
+
+# ---------------------------------------------------------------------------
+# R06 follow-up: the two steel-arch river bridges (spec 0010 R06 follow-up,
+# `bridge_arch`). Both are the same-site 1944 crossings, not post-war new
+# bridges: Arnhem's 1948 John Frostbrug rebuilds the 1935 Rijnbrug on the same
+# piers (the era file keeps its deck way), and the Waalbrug is the 1936 bridge,
+# captured intact in September 1944.
+# ---------------------------------------------------------------------------
+
+[[landmark]]
+id = "arnhem-rijnbrug"
+name = "John Frostbrug (Rijnbrug), Arnhem"
+kind = "bridge_arch"
+source = "osm"
+# `way/6879707` (highway=primary, bridge=yes, bridge:name=John Frostbrug) is
+# the 1948 deck kept by `[bridges] keep` in the era file (way 6879707); the
+# bridge relation is `relation/18567653` (type=bridge, start_date=1948,
+# wikidata Q2692477) and the outline `way/595322843`. The 1935 Rijnbrug was a
+# through steel arch with three spans; the rebuild kept the piers and form.
+osm = "way/6879707"
+width_m = 18.0
+# Arch apex ≈ 14 m above the deck (reasoned from the 1944 photographs); the
+# deck way includes the 604 m river crossing with its approach spans.
+height_m = 14.0
+spans = 3
+style = "through"
+replace_generic = false
+
+[[landmark]]
+id = "nijmegen-waalbrug"
+name = "Waalbrug, Nijmegen"
+kind = "bridge_arch"
+source = "osm"
+# `way/231509637` (highway=primary, bridge=yes, bridge:structure=arch) is the
+# main road deck inside `relation/18561255` (type=bridge, length=604,
+# start_date=1936, wikidata Q1570859); the bridge area is `way/403449144`.
+osm = "way/231509637"
+# Deck plate 23.5 m (Wikipedia de:Waalbrücke); the recipe places the two arch
+# ribs at the deck edges, while the real braced ribs are 12 m apart — a
+# silhouette simplification.
+width_m = 23.5
+# The arch is 244.1 m long and its crown is ≈ 65 m above NAP; the deck
+# clearance is NAP + 24.75 m, so the apex is ≈ 40 m above the deck.
+height_m = 40.0
+spans = 1
+style = "through"
+replace_generic = false

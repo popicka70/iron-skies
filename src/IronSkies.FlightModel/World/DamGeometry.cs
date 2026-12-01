@@ -478,6 +478,76 @@ public static class DamGeometry
         return plus <= minus ? 1 : -1;
     }
 
+    // ------------------------------------------------------------- crest towers
+
+    /// <summary>
+    /// One masonry crest tower for the dam recipe (spec 0010 R07 follow-up):
+    /// a square plan sitting on the crest, with its top <c>meters</c> above it.
+    /// </summary>
+    public sealed class CrestTower
+    {
+        public double East { get; init; }
+        public double North { get; init; }
+
+        /// <summary>Unit vector along the crest at the tower.</summary>
+        public double DirectionEast { get; init; }
+        public double DirectionNorth { get; init; }
+
+        public double HalfSide { get; init; }
+
+        /// <summary>Crest level under the tower (wall top).</summary>
+        public double BaseY { get; init; }
+        public double TopY { get; init; }
+    }
+
+    /// <summary>
+    /// Evenly spaced crest towers: <paramref name="count"/> towers at the
+    /// fractions <c>i / (count + 1)</c> of the built crest length, so two towers
+    /// sit at one and two thirds and never at the abutments.
+    /// </summary>
+    public static List<CrestTower> CrestTowers(Plan plan, int count, double meters)
+    {
+        var towers = new List<CrestTower>();
+        if (count <= 0 || plan.Segments.Count == 0 || plan.CrestLength <= 0.0)
+        {
+            return towers;
+        }
+
+        double halfSide = System.Math.Clamp(plan.CrestWidth * 0.45, 2.0, 5.0);
+        for (int i = 1; i <= count; i++)
+        {
+            double target = plan.CrestLength * i / (count + 1);
+            double at = 0.0;
+            Segment chosen = plan.Segments[^1];
+            double local = 0.5;
+            foreach (Segment segment in plan.Segments)
+            {
+                double length = segment.HalfLength * 2.0;
+                if (target <= at + length)
+                {
+                    chosen = segment;
+                    local = (target - at) / System.Math.Max(length, 1e-9);
+                    break;
+                }
+
+                at += length;
+            }
+
+            towers.Add(new CrestTower
+            {
+                East = chosen.StartEast + (chosen.EndEast - chosen.StartEast) * local,
+                North = chosen.StartNorth + (chosen.EndNorth - chosen.StartNorth) * local,
+                DirectionEast = chosen.DirectionEast,
+                DirectionNorth = chosen.DirectionNorth,
+                HalfSide = halfSide,
+                BaseY = chosen.TopY,
+                TopY = chosen.TopY + System.Math.Max(meters, 1.0),
+            });
+        }
+
+        return towers;
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private readonly struct Obb

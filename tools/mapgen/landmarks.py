@@ -30,7 +30,10 @@ LANDMARK_VERSION = 1
 # Assembly recipes in docs/architecture/structures.md "Landmarks".
 LANDMARK_KINDS = ("castle", "chateau", "abbey", "cathedral", "church",
                   "lighthouse", "works", "bridge_bascule", "dam", "tower",
-                  "belfry")
+                  "belfry", "bridge_arch")
+# Arch bridge silhouettes (spec 0010 R07 follow-up): the deck hangs from the
+# arch ("through") or the arch carries the deck from below ("deck").
+_BRIDGE_ARCH_STYLES = ("", "through", "deck")
 # Belfry roof tops (spec 0010 R05 follow-up). A free-standing civic tower is a
 # shaft with a belfry stage; the top is a spire (default), a pyramid, a flat
 # parapet or a small baroque lantern.
@@ -43,8 +46,8 @@ _OSM_REF = re.compile(r"(node|way|relation)/([0-9]+)\Z")
 _FIELDS = {"id", "name", "kind", "source", "osm", "lat", "lon", "heading_deg",
            "length_m", "width_m", "height_m", "west_towers_m", "crossing_m",
            "crossing_spire", "west_spire", "west_tower_side", "crossing_dome",
-           "keep_m", "chimney_m", "shaft_m", "top",
-           "style", "replace_generic", "chimneys", "upstream_deg"}
+           "keep_m", "chimney_m", "shaft_m", "top", "spans", "towers",
+           "towers_m", "style", "replace_generic", "chimneys", "upstream_deg"}
 # Optional tower fields only describe the assembly recipes that have towers.
 _TOWER_KINDS = ("abbey", "cathedral", "church")
 # Only the twin-front recipes have two west-façade towers to choose between.
@@ -83,6 +86,9 @@ class LandmarkSpec:
     chimney_m: float | None = None
     shaft_m: float | None = None
     top: str | None = None
+    spans: int | None = None
+    towers: int | None = None
+    towers_m: float | None = None
 
 
 @dataclass(frozen=True)
@@ -305,6 +311,47 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
                              f"{', '.join(repr(value) for value in _BELFRY_TOPS)}, "
                              f"got {top!r}")
 
+    # Arch bridge (spec 0010 R07 follow-up): `height_m` is the arch apex above
+    # the deck for a through arch and the deck height above the arch springing
+    # for a deck arch (see LandmarkKit.ArchBridge). `spans` divides the arch into
+    # equal spans; `towers_m` adds a pair of masonry towers above the deck at
+    # each end (Remagen's bridgehead towers).
+    style_values = _BRIDGE_ARCH_STYLES if kind == "bridge_arch" else None
+    if style_values is not None and style not in style_values:
+        raise SystemExit(f"{where}: 'style' for kind 'bridge_arch' must be one of "
+                         f"'through' or 'deck' (or absent for 'through'), got "
+                         f"{style!r}")
+    spans = entry.get("spans")
+    if spans is not None:
+        if kind != "bridge_arch":
+            raise SystemExit(f"{where}: 'spans' only applies to kind 'bridge_arch' "
+                             f"(got {kind!r})")
+        if (isinstance(spans, bool) or not isinstance(spans, (int, float))
+                or not math.isfinite(spans) or spans != int(spans) or spans < 1):
+            raise SystemExit(f"{where}: 'spans' must be a whole number >= 1, "
+                             f"got {spans!r}")
+        spans = int(spans)
+    towers = entry.get("towers")
+    if towers is not None:
+        if kind != "dam":
+            raise SystemExit(f"{where}: 'towers' only applies to kind 'dam' "
+                             f"(got {kind!r})")
+        if (isinstance(towers, bool) or not isinstance(towers, (int, float))
+                or not math.isfinite(towers) or towers != int(towers)
+                or towers < 0):
+            raise SystemExit(f"{where}: 'towers' must be a non-negative whole "
+                             f"number, got {towers!r}")
+        towers = int(towers)
+    towers_m = _number(entry, "towers_m", where, required=False)
+    if towers_m is not None:
+        if kind not in ("dam", "bridge_arch"):
+            raise SystemExit(f"{where}: 'towers_m' only applies to kind 'dam' or "
+                             f"'bridge_arch' (got {kind!r})")
+        if towers_m <= 0.0:
+            raise SystemExit(f"{where}: 'towers_m' must be > 0, got {towers_m!r}")
+        if kind == "dam" and (towers is None or towers <= 0):
+            raise SystemExit(f"{where}: 'towers_m' needs 'towers' > 0 on a dam")
+
     osm = None
     lat = lon = heading = length = width = None
     if source == "osm":
@@ -353,7 +400,7 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
         crossing_m=crossing, crossing_spire=crossing_spire,
         west_spire=west_spire, west_tower_side=west_tower_side,
         crossing_dome=crossing_dome, keep_m=keep, chimney_m=chimney,
-        shaft_m=shaft, top=top)
+        shaft_m=shaft, top=top, spans=spans, towers=towers, towers_m=towers_m)
 
 
 def load_landmarks(path: Path) -> list[LandmarkSpec]:
@@ -664,9 +711,9 @@ def resolve_landmarks(theatre: Theatre, specs: list[LandmarkSpec],
 
 
 def landmark_bridge_ways(landmarks: list[Landmark]) -> list[int]:
-    """OSM way ids of linear bascule landmarks (their bridge line is suppressed)."""
+    """OSM way ids of linear bridge landmarks (their bridge line is suppressed)."""
     return sorted({landmark.osm_id for landmark in landmarks
-                   if landmark.spec.kind == "bridge_bascule"
+                   if landmark.spec.kind in ("bridge_bascule", "bridge_arch")
                    and landmark.linear and landmark.osm_kind == "way"
                    and landmark.osm_id is not None})
 
@@ -712,11 +759,19 @@ def landmark_entry(region_id: str, landmark: Landmark, cell: tuple[int, int]) ->
         entry["shaft_m"] = round(spec.shaft_m, 3)
     if spec.top is not None:
         entry["top"] = spec.top
+    # Arch bridge towers and dam crest towers (spec 0010 R07 follow-up). Only
+    # present keys are emitted, so older landmarks keep their old bytes.
+    if spec.towers_m is not None:
+        entry["towers_m"] = round(spec.towers_m, 3)
     params = {}
     if spec.chimneys is not None:
         params["chimneys"] = spec.chimneys
     if spec.upstream_deg is not None:
         params["upstream_deg"] = round(spec.upstream_deg, 3)
+    if spec.spans is not None:
+        params["spans"] = spec.spans
+    if spec.towers is not None:
+        params["towers"] = spec.towers
     if params:
         entry["params"] = params
     return entry

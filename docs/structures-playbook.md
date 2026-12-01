@@ -349,7 +349,9 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    `man_made=dam` area; `height_m` is the crest above the valley floor. The style is
    `"gravity"` (default) or `"arch"`, and the optional `upstream_deg` (0–360, compass
    bearing the reservoir lies in) is valid only for a dam — without it the recipe picks
-   the side whose ground 60 m away is lower. A removed/historic dam uses the manual
+   the side whose ground 60 m away is lower. Optional `towers = n` adds n evenly spaced
+   masonry crest towers at `towers_m` above the crest (default 8 m; the Möhne's two
+   towers, spec 0010 R07 follow-up). A removed/historic dam uses the manual
    lat/lon rectangle like any other entry (and `replace_generic = false`: its generic
    records are unlikely and must not change the cells when rewriting landmarks only).
 8. **A lattice tower** uses `kind = "tower"` on the closed footprint (the 1944 Eiffel
@@ -392,8 +394,26 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
     landmark only when its centre point belongs to the region. Since ownership
     follows the country outline (§4.10), Ypres and Tournai are R06's even though
     their centre cells overlap R05's rectangle; before that rule they were
-    skipped. A steel-arch bridge (Arnhem's John Frostbrug, Nijmegen's Waalbrug)
-    has no recipe; keep the generic deck until a small `bridge_arch` kind exists.
+    skipped. A steel-arch bridge uses `bridge_arch` (item 11).
+
+11. **A steel arch bridge** uses `kind = "bridge_arch"` on a deck way (`osm =
+    "way/<n>"`, `width_m`), a closed `man_made=bridge` area (every bridge way whose
+    midpoint is inside is suppressed, like Tower Bridge), or a manual line
+    (`source = "manual"`, lat/lon of both ends or the centre + `heading_deg` +
+    `length_m`; use `replace_generic = false` for a bridge gone from OSM). `height_m`
+    is the arch apex above the deck for `style = "through"` (default: the deck hangs
+    from two arch ribs at ±(half deck − 0.55 m), three hangers per span and side,
+    crown/quarter portal bracing) and the deck height above the arch springing for
+    `style = "deck"` (the ribs spring below the deck over the middle 36 % of the
+    footprint — clamped to the valley floor — and carry it with spandrel columns;
+    Müngsten's main arch). `spans` (default 1) divides the arch into equal spans. Optional
+    `towers_m` adds a pair of masonry bridgehead towers above the deck at each end
+    (Remagen's 2 × 2 towers). The deck is at the generic bridge deck height
+    (+0.55 m). Keep it small: near LOD < 600 triangles, far LOD < 120.
+    `LandmarkObstacles` emits one box per deck piece, one per rib segment, one per
+    tower and the abutments, and leaves the space between the ribs open. R07
+    examples: Remagen (manual, three truss-arch spans, towers), Müngsten (`deck`);
+    R06: Arnhem and Nijmegen (through).
 
 ### 4.10 Ownership by extract outline (`ownership = "extracts"`)
 

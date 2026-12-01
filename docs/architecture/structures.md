@@ -176,8 +176,9 @@ drapes onto. The elevation field holds the offline estimate for tools only.
 ## Landmarks (design for spec 0009 step 13)
 
 Landmarks are the few named structures that must read as themselves from the air
-(castles, abbeys, cathedrals, châteaux, lighthouses, works, movable bridges, dams). They
-are **data-described and code-assembled** from a parametric kit, like the roof kit —
+(castles, abbeys, cathedrals, châteaux, lighthouses, works, movable and arch bridges,
+dams). They are **data-described and code-assembled** from a parametric kit, like the
+roof kit —
 no hand-modelled GLBs, so a smaller model can add one by writing a TOML entry.
 
 **Input** — `theatres/<id>/landmarks.toml`:
@@ -226,7 +227,8 @@ when an object is not found in the pinned PBF.
 | `lighthouse` | tapered round tower (16 sides near, 8 coarse), white with one dark band, gallery ring at 90 % of the focal height and a dark lantern with a dome cap; `height_m` is the focal height |
 | `works` | seeded grid of separate plots on the OBB (≤220 × 60 m, 25–40 m yards, 35–50 % building coverage): 14–20 m rolling-mill sheds (sawtooth/pitched), 8–10 m pitched stores, a 20 m flat-roof brick power house and a 120 × 15 m coke battery with a row of short stacks. `style = "steelworks"` keeps a two-by-two empty yard with 2–3 35–40 m blast furnaces (top platform and slanted charging bridge), 1–2 30 m gas holders and exactly two 50–60 m brick chimneys. Walls 120 m or longer use pilaster bands instead of a window grid; the coarse LOD is the same layout with plain boxes and 8-sided vertical elements. `style = "power_station"` builds one great brick hall on the OBB instead of the plot grid; a non-`steelworks` layout with `chimney_m` (and `chimneys`) adds the tall brick stacks (Battersea Power Station's two 1944 103 m chimneys, spec 0010 R04) |
 | `bridge_bascule` | deck at the abutment heights (road surface drawn with the network shader), parapet railings, lowered leaf girders, a raised 6–8 m counterweight frame at the west bank with an operator cabin, and masonry piers; suppresses the generic bridge line of the referenced linear way. `style = "tower_bridge"` replaces the frame with two masonry towers at `height_m` and high-level walkways (Tower Bridge, spec 0010 R04); a closed `man_made=bridge` area may be referenced, in which case every bridge way whose midpoint lies inside its ring is suppressed |
-| `dam` | wall across the valley along the crest footprint/way in ≤8 m segments; each base is the lowest ground under the segment minus 1.5 m and the crest is level, `height_m` above the lowest ground along the whole axis (segments whose ground has reached the crest are skipped, so the wall ends in the hillside). `style = "gravity"` (default): trapezoid, crest width from the footprint's short OBB side (the buffered `width_m` for a straight crest way; min 4 m), upstream face vertical, downstream batter 0.75 : 1. `style = "arch"`: constant-thickness wall bowed upstream on a circular arc through the two abutment ends (rise 15 % of the chord, thickness = crest + 0.12 × local height). Upstream is the side named by optional `upstream_deg` (compass bearing the reservoir lies in) or, when absent, the side whose ground 60 m away is lower. Near LOD adds a crest road and parapets, a spillway notch (12 % of the crest length, 1.5 m deep) with a stepped chute and a valve house; far LOD is the wall prisms only. `LandmarkObstacles` emits one conservative box per wall segment to the crest (`spec 0009 step 14`) |
+| `bridge_arch` | steel arch bridge (spec 0010 R07 follow-up): deck at the generic bridge deck height (road surface drawn with the network shader), two arch ribs at ±(half deck width − 0.55 m), masonry abutments. `style = "through"` (default): the ribs spring from the deck at each span end and rise `height_m` above it, with three hangers per span and side down to the deck and crown/quarter portal bracing. `style = "deck"`: the ribs spring `height_m` below the deck (clamped to the valley floor) over the middle 36 % of the footprint and carry the deck at the crown, with spandrel columns (Müngsten's main arch). `spans` (default 1) divides the arch into equal spans; `towers_m` adds a pair of masonry bridgehead towers at each end, `towers_m` above the deck (Remagen's 2 × 2 towers). A linear deck way's generic bridge line is suppressed; a closed `man_made=bridge` area suppresses every bridge way whose midpoint is inside its ring. Near LOD is under 600 triangles, far LOD under 120. `LandmarkObstacles` emits one box per deck piece, one per rib segment on the same arch curve, one per tower and the abutments; the space between the ribs stays open |
+| `dam` | wall across the valley along the crest footprint/way in ≤8 m segments; each base is the lowest ground under the segment minus 1.5 m and the crest is level, `height_m` above the lowest ground along the whole axis (segments whose ground has reached the crest are skipped, so the wall ends in the hillside). `style = "gravity"` (default): trapezoid, crest width from the footprint's short OBB side (the buffered `width_m` for a straight crest way; min 4 m), upstream face vertical, downstream batter 0.75 : 1. `style = "arch"`: constant-thickness wall bowed upstream on a circular arc through the two abutment ends (rise 15 % of the chord, thickness = crest + 0.12 × local height). Upstream is the side named by optional `upstream_deg` (compass bearing the reservoir lies in) or, when absent, the side whose ground 60 m away is lower. Near LOD adds a crest road and parapets, a spillway notch (12 % of the crest length, 1.5 m deep) with a stepped chute and a valve house; far LOD is the wall prisms plus the crest towers. Optional `towers` (default 0) adds that many evenly spaced masonry crest towers at `towers_m` above the crest (default 8 m; the Möhne's two towers, spec 0010 R07 follow-up). `LandmarkObstacles` emits one conservative box per wall segment to the crest, one per crest tower (`spec 0009 step 14`) |
 | `tower` | minimal lattice tower for the 1944 Eiffel Tower (spec 0010 R03), scaled by `height_m / 330`: the real 125 m base between the leg outer corners, first platform at 57 m (≈70 m side), second at 116 m (≈40 m), legs merging into one shaft just above it, third at 276 m (≈17 m), structure top at 300 m and the antenna mast to `height_m`. The four legs are tapered square members (≈15 m at the base to ≈8 m at the second platform) following an exponential plan curve in six segments; each face has a thin decorative arch below the first platform. Shaft (four tapered stages), lantern and mast close the silhouette. No cross-bracing: it is a silhouette. Far LOD cuts the legs to three segments and leaves the arches out. `LandmarkObstacles` follows the same curve, one box per leg stage and shaft slice, and leaves the space between the legs open |
 | `belfry` | free-standing civic belfry (spec 0010 R05 follow-up): a square masonry shaft whose eave is `shaft_m` (default 0.7 × `height_m`), a slightly set-back belfry stage with a dark opening band, and a crown to `height_m`: octagonal `spire` (default), `pyramid`, flat `parapet` or a small baroque domed `lantern`. `width_m` is the shaft side (6–20 m; default the footprint's shorter OBB side). It is deliberately small: ≈25–50 near triangles for the spire/pyramid/flat crowns and ≈120 for the lantern; the far LOD keeps every crown under 80 triangles. A town-hall belfry can use its own tower footprint or a manual box; the hall stays a generic footprint unless the belfry's `replace_generic` footprint encloses it. The obstacle is one square prism to `height_m` |
 
@@ -272,14 +274,24 @@ The `belfry` kind (spec 0010 R05 follow-up) adds `shaft_m`, `width_m` and `top`
 OSM footprint (where every other kind rejects it as a linear-way field). Absent
 keys keep the recipe's derived values, so old `landmarks.json` files are unchanged.
 
+The `bridge_arch` kind (spec 0010 R07 follow-up) adds `spans` (a whole number
+≥ 1, default 1) and `towers_m` (masonry bridgehead tower height above the deck),
+and limits `style` to `"through"` (or absent) and `"deck"`. `height_m` is the
+arch apex above the deck for a through arch and the deck height above the arch
+springing for a deck arch. `towers_m` is also accepted on a `dam`, where it is
+the crest tower height above the crest and needs `towers` > 0; `towers` itself
+(default 0, a whole number) is valid only on a dam. Both keys are emitted only
+when present, so a landmark without them keeps its bytes.
+
 **Pipeline** — the builder resolves each landmark's footprint (or manual box), writes
 `structures/landmarks.json` (id, kind, style, params, footprint ring in local metres,
 owner cell), sets `FLAG_LANDMARK` and drops generic records whose centroid falls inside
 a `replace_generic` footprint. IDs: `0xF000_0000_0000_0000 | crc32(region id + slug)`,
 so landmark IDs never collide with OSM-derived IDs and stay stable when OSM changes.
-A linear way referenced by a `bridge_bascule` landmark is also removed from the network
-product (no generic deck or frame) and its OSM way id is recorded in the manifest as
-`counts.network.landmark_bridges`.
+A linear way referenced by a `bridge_bascule` or `bridge_arch` landmark is also removed
+from the network product (no generic deck or frame) and its OSM way id is recorded in the
+manifest as `counts.network.landmark_bridges`; a closed bridge area named by either kind
+suppresses every bridge way whose midpoint lies inside it.
 
 **Runtime** — `StructureStreamer` loads `landmarks.json` for the whole region at start
 (tens of entries), builds each landmark mesh once on first approach (budgeted like a
