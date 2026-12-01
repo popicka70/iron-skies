@@ -32,6 +32,9 @@
     <Content Include="..\data\structures\obstacle-fixture.bin"
              Link="structures\obstacle-fixture.bin"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\data\aircraft\**\*"
+             Link="aircraft-legacy\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

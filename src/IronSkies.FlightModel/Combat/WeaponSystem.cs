@@ -194,7 +194,7 @@ public sealed class WeaponSystem
         return a + d * t;
     }
 
-    private static void ApplyZoneDamage(
+    internal static void ApplyZoneDamage(
         DamageTarget target, Vec3 hitPoint, double damage)
     {
         if (target.Static)
