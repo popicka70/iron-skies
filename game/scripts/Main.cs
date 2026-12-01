@@ -457,7 +457,7 @@ public partial class Main : Node3D
         // Any data bundle under game/assets/aircraft/<id>/ is loadable; the
         // mission only needs to know which id to spawn.
         _definition = LoadAircraft(playerAircraft);
-        string enemyAircraft = playerAircraft == "bf109-g6" ? "spitfire-mk9" : "bf109-g6";
+        string enemyAircraft = EnemyAircraftFor(playerAircraft);
         _aiDefinition = LoadAircraft(enemyAircraft);
         BuildAircraft();
         _combat = new CombatVisual();
@@ -2473,6 +2473,18 @@ public partial class Main : Node3D
         GD.Print($"Terrain: {_heightmap.Width}×{_heightmap.Height} @ {_heightmap.Spacing:0} m, " +
                  $"ortho {_heightmap.Meta.OrthoSize}px, base built in {timer.ElapsedMilliseconds} ms");
     }
+
+    /// <summary>
+    /// Single-player opponent for the player's type. Axis players meet a Spitfire;
+    /// Allied players meet the Axis pool, with the Fw 190 A-8 standing in for the
+    /// P-51D's late-1944 Normandy opponent.
+    /// </summary>
+    private static string EnemyAircraftFor(string playerAircraft) => playerAircraft switch
+    {
+        "bf109-g6" or "fw190-a8" => "spitfire-mk9",
+        "p51d-25" => "fw190-a8",
+        _ => "bf109-g6",
+    };
 
     private static AircraftDefinition LoadAircraft(string id)
     {

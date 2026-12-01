@@ -66,7 +66,11 @@ missing.
 
 *P-51D-25 Mustang: laminar wing, bubble canopy, belly radiator, olive drab and star-and-bar.*
 
-The three models are a measured blockout, not a final art pass. The remaining
+![Fw 190 A-8 art pass](docs/media/aircraft/fw190-a8.jpg)
+
+*Fw 190 A-8: BMW 801 radial cowl, bubble canopy, wide-track gear, RLM 74/75/76 and III./JG 2 markings.*
+
+The models are a measured blockout, not a final art pass. The remaining
 work — shape refinement, rivets, cockpit gauges, damage decals, authored LODs and
 perf budgets — is tracked in [docs/plan-aircraft-art-pass.md](docs/plan-aircraft-art-pass.md).
 Reference provenance is in [docs/art/aircraft-references.md](docs/art/aircraft-references.md).
