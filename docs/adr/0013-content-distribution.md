@@ -1,6 +1,6 @@
 # ADR-0013: Generated content is distributed as versioned GitHub Release packs
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-01
 - **Area:** build, distribution, licensing
 
