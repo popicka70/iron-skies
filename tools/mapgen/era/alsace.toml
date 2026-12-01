@@ -1,0 +1,362 @@
+# Era rules for the Upper Rhine (Alsace and Baden), June 1944 (spec 0010
+# region R21b).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Copied from era/rheinland.toml; the key structure is identical (TOML 1.0:
+# inline tables stay on one line) and every deviation is commented below.
+#
+# Playbook §6 central/south Germany and Alsace: plastered render in cream, ochre
+# and (in Alsace) pink and pale blue, widespread Fachwerk (window style 5),
+# very steep 50-60° beaver-tail tile roofs, and pink Vosges sandstone in the
+# churches; Baden is the same family across the Rhine. The city townhouse is
+# the 3-4 storey 19th-century block of Strasbourg, Colmar and Freiburg.
+#
+# Strasbourg, Colmar, Mulhouse, Freiburg and Karlsruhe were bombed and rebuilt;
+# their cores stay as stand-ins, exactly like Caen — there is no ruin rule.
+
+region = "alsace"            # era key (year-less), spec 0010 region id is upper-rhine-1944
+year = 1944
+palette = "alsace"           # game/assets/structures/palettes/alsace.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The Upper
+# Rhine mills, works and river harbour buildings are 1944 fabric.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "mineshaft",
+  "headframe", "blast_furnace", "gasometer", "crane",
+]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (FR/DE): 6 storeys. The 19th-century blocks are
+# 3-5 storeys; post-war towers (> 6) go.
+max_levels = 6
+# Only retail zones drop outright. Strasbourg's rebuilt core is mapped
+# `landuse=commercial` in places; dropping commercial would erase the stand-in
+# core (the R04 City of London lesson). Period offices are kept and modern ones
+# fall to the area, levels and slab rules.
+landuse = ["retail"]
+# Industrial landuse is deliberately not dropped: the 1944 mills, river harbour
+# and railway yards sit in it. Modern halls there are handled by `modern_halls`.
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R21b 2 km boxes: Strasbourg Hautepierre (1970s), the
+# Esplanade/world-trade office bars, Colmar's 1960s estates and the Freiburg
+# 1960s-70s blocks are long `building=apartments|office|yes` bars with few
+# `building:levels`; the 19th-century blocks are 3-4 storeys and tagged
+# `house`/`apartments` with levels, so the level-implied branch must not catch
+# them.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# City 2,500 m = the playbook radius; town 600 m keeps the old high street of a
+# small Alsatian town while the post-war estates around it go.
+core_radius_m = { city = 2500, town = 600 }
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the Strasbourg/Kehl port sheds and the Rhine logistics parks
+# are 3,000-30,000 m² `building=industrial`/`warehouse`. The 1944 mills, river
+# harbour warehouses and railway goods sheds carry `man_made=works`, a railway
+# tag, a port/harbour landuse or a period name and are protected.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = ["Usine", "Gare", "Bahnhof", "Mühle", "Moulin", "Werk", "Hütte", "Silo", "Speicher", "Hafen", "Entrepôt", "Brasserie"]
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Diagnosed 2 km boxes:
+# * Strasbourg Wacken (48.597 N, 7.770 E): the European Parliament (1999) and
+#   the 1970s Wacken exhibition/administration halls replaced the 1930s
+#   exhibition ground and the port marshes north-east of the old town.
+# * Strasbourg Hautepierre (48.592 N, 7.700 E): the 1970s ZUP on the western
+#   plain; there is no pre-war village inside the circle.
+# * Strasbourg Esplanade (48.580 N, 7.770 E): the post-war university and
+#   administrative blocks east of the 1880s Esplanade quarter. The circle is
+#   tight so the 1880s perimeter blocks (with pre-1945 dates) stay.
+[[drop.post_war_estates.site]]
+name = "Strasbourg Wacken"
+lat = 48.5970
+lon = 7.7700
+radius_m = 450
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Strasbourg Hautepierre"
+lat = 48.5920
+lon = 7.7000
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Villa Hatt"
+lat = 48.59368
+lon = 7.71353              # the 1900s villa at the ZUP's eastern edge
+radius_m = 120
+keep_core_m = 120
+
+[[drop.post_war_estates.site]]
+name = "Strasbourg Esplanade"
+lat = 48.5800
+lon = 7.7700
+radius_m = 350
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose modern terminal/hangar fabric did not exist in 1944. The rule
+# drops only `aeroway=terminal|hangar` footprints (or `building=hangar`) inside
+# the site; the airfield (an aeroway=aerodrome area, not a building) and the
+# villages around it stay.
+# * Strasbourg-Entzheim (48.545 N, 7.628 E): a field existed in 1944; the
+#   modern terminal and hangars are post-war. The 1944 hangars, if any survive
+#   in OSM, carry `building=hangar` too — the diagnosis reports whether anything
+#   dated before 1945 is hit.
+aeroway = ["terminal", "hangar"]
+keep_name_contains = []
+
+[[drop.post_war_airports.site]]
+name = "Strasbourg-Entzheim"
+lat = 48.5450
+lon = 7.6280
+radius_m = 1800
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Strasbourg, Colmar,
+# Mulhouse, Freiburg and Karlsruhe still ran trams in 1944 (playbook §5.3);
+# the modern tram-train extensions are `tram` but post-war: only the historical
+# street alignments are drawn as period lines, and the rule cannot date them,
+# so the accepted stand-in is the modern network over the old streets.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The Pont de l'Europe (Strasbourg–Kehl, 1960) is dated on its deck area, so the
+# inherited date drops it; the 1861 Strasbourg–Kehl rail bridge was rebuilt on
+# the same site and is listed in `keep` below.
+drop_structures = ["cable-stayed", "extradosed"]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. Strasbourg, Freiburg and Karlsruhe get
+# their 19th-century belts by name; the rank radius stays 2,500 m so Colmar,
+# Sélestat and the Vosges villages do not swallow their surroundings.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Strasbourg = 5000, "Straßburg" = 5000, Colmar = 3000, Mulhouse = 3000, "Freiburg" = 3500, "Freiburg im Breisgau" = 3500, Karlsruhe = 3500, Offenburg = 2500, "Baden-Baden" = 2500, Haguenau = 2500, "Saint-Louis" = 2000, "Sélestat" = 2000, Lahr = 2000, Kehl = 2000 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). The Rhine plain is continuous urban fabric beyond every
+# `place=city` radius; without this the outer suburbs classify as rural and
+# render as farmhouse/barn even though the 1975 mask keeps them. Thresholds are
+# R04's clean separation (0.30 town / 0.50 city); only raises the class.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# The Alsatian/Baden village house: Fachwerk or render, 2 storeys, very steep
+# beaver-tail tile roof (50-60°), gable dominant.
+eave_m = 5.0
+roofs = ["gable", "gable", "half_hip", "gable"]
+pitch = [50, 60]
+
+[archetypes.townhouse]
+# The 3-4 storey 19th-century block of Strasbourg, Colmar, Freiburg: render or
+# brick, 10 m to the eaves, steep tile.
+eave_m = 10.0
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [48, 58]
+
+[archetypes.apartment]
+# 1930s urban apartment block and the 1950s reconstruction block: 4-5 storeys.
+eave_m = 13.0
+roofs = ["mansard", "hip", "gable"]
+pitch = [35, 50]
+
+[archetypes.farmhouse]
+# The Alsatian colombage farmhouse: low eave, very steep tile roof, often a
+# barn under the same ridge.
+eave_m = 4.6
+roofs = ["gable", "gable", "half_hip"]
+pitch = [50, 60]
+
+[archetypes.barn]
+eave_m = 5.0
+roofs = ["gable", "gable", "half_hip"]
+pitch = [45, 55]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# Pink Vosges sandstone churches of the plain and the valleys; steep tile/slate
+# nave roof.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [50, 60]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [50, 60]
+
+[archetypes.church_tower]
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [70, 80]
+
+[archetypes.cathedral]
+# Strasbourg Cathedral's massing (the spire is a landmark, not this table).
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.castle]
+# The Vosges castles (Haut-Kœnigsbourg, the three castles of Ribeauvillé):
+# stone walls, slate/tile roofs.
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [40, 55]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [45, 60]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [45, 58]
+
+[archetypes.fort]
+# Vauban's Neuf-Brisach and the Rhine fortifications.
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# Mills, river harbour sheds and railway works: long brick or render sheds,
+# sawtooth or gable.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+# The plain's stone and timber windmills.
+eave_m = 11.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+# Works and brewery chimneys.
+eave_m = 38.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"
