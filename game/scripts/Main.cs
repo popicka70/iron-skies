@@ -228,6 +228,7 @@ public partial class Main : Node3D
     private string? _replayPath;
     private ReplayData? _replayData;
     private readonly List<Controls> _recordFrames = new();
+    private readonly List<EngineControlFrame[]> _recordEngineFrames = new();
     private AircraftState? _recordInitial;
     private double _recordInitialHealth;
     private bool _replaying;
@@ -558,10 +559,28 @@ public partial class Main : Node3D
 
             if (_replaying && _replayData is not null)
             {
-                Controls frame = _replayIndex < _replayData.Frames.Length
-                    ? _replayData.Frames[_replayIndex]
+                int frameIndex = _replayIndex;
+                Controls frame = frameIndex < _replayData.Frames.Length
+                    ? _replayData.Frames[frameIndex]
                     : Controls.Neutral;
                 _replayIndex++;
+                if (_replayData.EngineFrames is { } engineFrames
+                    && frameIndex < engineFrames.Length)
+                {
+                    EngineControlFrame[] engines = engineFrames[frameIndex];
+                    for (int e = 0; e < engines.Length; e++)
+                    {
+                        _sim.SetEngineThrottle(e, engines[e].Throttle);
+                        _sim.SetEngineMixture(e, engines[e].Mixture);
+                        _sim.SetEngineFeathered(e, engines[e].Feathered);
+                        _sim.SetEngineFailed(e, engines[e].Failed);
+                    }
+                }
+                else
+                {
+                    _sim.ClearEngineControls();
+                }
+
                 _throttle = frame.Throttle;
                 _brake = frame.Brake;
                 _fire = frame.Fire;
@@ -575,6 +594,20 @@ public partial class Main : Node3D
             if (_recordPath is not null && _recordInitial is not null)
             {
                 _recordFrames.Add(playerControls);
+                if (_sim.EngineCount > 1)
+                {
+                    var engineFrame = new EngineControlFrame[_sim.EngineCount];
+                    for (int e = 0; e < engineFrame.Length; e++)
+                    {
+                        engineFrame[e] = new EngineControlFrame(
+                            playerControls.Throttle,
+                            playerControls.Mixture,
+                            _sim.EngineFeatheredAt(e),
+                            _sim.EngineFailedAt(e));
+                    }
+
+                    _recordEngineFrames.Add(engineFrame);
+                }
             }
 
             _playerTarget.Position = _sim.State.Position;
@@ -1701,6 +1734,7 @@ public partial class Main : Node3D
         _recordInitial = _sim.State.Clone();
         _recordInitialHealth = _sim.Health;
         _recordFrames.Clear();
+        _recordEngineFrames.Clear();
     }
 
     private void WriteRecording()
@@ -1719,6 +1753,9 @@ public partial class Main : Node3D
                 InitialHealth = _recordInitialHealth,
                 Dt = PhysicsDt,
                 Frames = _recordFrames.ToArray(),
+                EngineFrames = _recordEngineFrames.Count == _recordFrames.Count
+                    ? _recordEngineFrames.ToArray()
+                    : null,
             };
             string path = ProjectSettings.GlobalizePath(_recordPath);
             string? directory = System.IO.Path.GetDirectoryName(path);
