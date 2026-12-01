@@ -1007,7 +1007,7 @@ def classify(fp: Footprint) -> str:
         return "chateau" if area < 2500 and castle_type == "" and "name" in t else "castle"
     if historic in ("manor",) or building == "manor":
         return "manor"
-    if historic == "fort" or t.get("military") == "bunker":
+    if historic in ("fort", "bunker") or t.get("military") == "bunker":
         return "fort"
     if building == "cathedral":
         return "cathedral"

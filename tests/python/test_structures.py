@@ -835,6 +835,14 @@ class CellCapTests(unittest.TestCase):
 
 
 class ClassifyTests(unittest.TestCase):
+    def test_bunker_is_a_fort_not_a_barn(self):
+        # Brest's Base sous-marine is `building=yes` + `historic=bunker` on the
+        # harbour edge; it must read as a concrete fort, not a 331 x 197 m barn.
+        fp = footprint(rect(0.0, 0.0, 100.0, 60.0),
+                       {"building": "yes", "historic": "bunker"},
+                       settlement="rural")
+        self.assertEqual(bs.classify(fp), "fort")
+
     def test_landmarks_and_types(self):
         cases = [
             ({"building": "yes", "historic": "castle", "castle_type": "defensive"}, "castle"),
