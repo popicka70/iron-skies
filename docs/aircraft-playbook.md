@@ -22,6 +22,13 @@ The Fw 190 A-8 (`fw190-a8`) is the reference for a new single-engine fighter:
   aircraft stays **832 m**.
 - **CC0/public-domain drawings only** for traced profiles. CC BY-SA is a visual
   reference and needs an owner decision (Bf 109 precedent); unknown licence = stop.
+- **A line drawing is not a recognition silhouette.** The `solid_mask` flood fill
+  needs a closed outline. Recognition cards (FM 30-30) are solid; manufacturer
+  general arrangements are often thin outlines with open root/aileron/tip gaps.
+  If the wing comes out hollow or rectangular, stop tuning `close_px` and trace
+  the outer silhouette (`silhouette_polygon`), or close the *cropped view* first
+  (`views.<name>.close_px`). The whole-page closing is deliberately small because
+  a large radius welds neighbouring views and callouts together.
 - **No tail swastika** on any Luftwaffe scheme (repo rule). Generic
   Balkenkreuz only.
 - **Never commit** terrain bundles, `reference-photos/`, or generated `osm.json`.
@@ -49,6 +56,7 @@ A 3-view (side + top, ideally front) with **solid or closeable outlines** at
 | Source | Licence | Notes |
 | --- | --- | --- |
 | US War Department FM 30-30 / Navy BUAER recognition cards | Public domain (US federal work) | Solid silhouettes, 3 views; the Fw 190 card is April 1943, F.W.190A-3. Ideal. |
+| USAAF technical orders / AN erection & maintenance manuals and pilot's flight operating instructions (e.g. AN 01-65BC-2, AN 01-65BC-1A) | Public domain (US federal work) | General-arrangement line drawings at ~100–120 px/m and the variant/dimension text; the drawing may be an earlier block (P-47B/C/D razorback for the D-25), so record the canopy/spine delta. |
 | US Navy NAN / ONI recognition plates | Public domain | Low resolution; use `upsample`, `close_px`, `blob_min_px`. |
 | NACA / USAAF / AAF reports | Public domain | Often side + top line drawings. |
 | Wikimedia Commons file with a documented **PD / CC0** tag | PD/CC0 | Record the exact file page and the licence string. |
@@ -148,6 +156,23 @@ They must be solid silhouettes. If the canopy/cockpit is a black hole, ink its
 interior with a `polygon` `value: 0` op (do **not** use `seed_fill` if the
 region connects to the outside — it will flood the page).
 
+If a wing comes out **hollow** (a thin outline in the mask) or **rectangular**
+(the root-chord band repeated outboard), the drawing's wing root/aileron gaps
+are open. Try, in order:
+
+1. `views.<name>.close_px` — closing applied to the cropped view only (post-
+   upsample pixels). 20–40 seals ~10–20 native px gaps; larger radii close real
+   planform bays.
+2. `views.<name>.silhouette_polygon` — a hand-traced outer silhouette in
+   **native pixels** (the extractor multiplies by `upsample`). Use this for thin
+   line drawings where the outline cannot be sealed without welding the
+   callouts. The P-47D-25 top/side/front masks use this.
+
+`blueprint_extract.py` pads the flood-fill border with **white**, never with the
+surrounding page: a dimension line running through the 12 px pad otherwise seals
+the seed and every background region behind it is counted as aircraft. Do not
+"fix" a blocked fill by enlarging the crop without checking that pad.
+
 ### 2.3 Build
 
 Copy the nearest worked builder (`build_fw190.py` for a radial single, or
@@ -167,9 +192,12 @@ Copy the nearest worked builder (`build_fw190.py` for a radial single, or
 Frame rules:
 
 - Blender: **+Y nose, +Z up**, metres, origin at the sim CoG.
-- The fixed cockpit eye is `(0, +0.05, 0.72)` m in `Main.cs`. Choose
+- The fixed cockpit eye is `(0, −0.05, +0.72)` m in the Blender frame
+  (`Main.cs`: `+0.72` up, `−0.05` forward along the fuselage). Choose
   `SPINNER_TIP_Y` so the eye sits under the canopy; choose `THRUST_Z` so the
-  canopy top is ~0.2–0.3 m above the eye.
+  canopy top is ~0.2–0.3 m above the eye. `Blueprint.dz` shifts the drawing's
+  profile frame onto the thrust line: hand-written anchors taken from
+  `profiles.json` must add `BP.dz` (the P-47 builder's `_pz`).
 - The visual wheels must sit on the `aircraft.json` gear contacts. If you move
   a wheel radius, update the contact `z` to match the wheel bottom.
 - Contract nodes (validate will fail without them): `Propeller` (or
@@ -197,6 +225,15 @@ low-resolution drawing), no systematic overlay offset, LOD0 ≤ 22k tris
 origin inside the bounds). Report the front IoU where the drawing has a front
 view; a schematic/almost-flat front view is reported, not used to bend the
 model (Bf 109 precedent).
+
+**Variant deltas:** when the only PD drawing is an earlier block whose canopy,
+spine or engine is different, do not bend the target variant back to it. Build
+the delta from the published variant arrangement and add
+`views.side.exclude_regions_m: [[x0, y0, x1, y1]]` (drawing-mask metres from the
+top-left) to exclude the changed band from the airframe IoU; report the raw and
+band-excluded numbers and say which one is the acceptance figure. The same
+mechanism is a last resort for a front view drawn with the wrong wing slope;
+prefer reporting it as not used.
 
 Read the overlays (`build/blueprint/<id>/<id>-overlay-{side,top}.png`), not
 just the numbers. Common fixes:
@@ -241,14 +278,22 @@ Rules:
 1. Codes are at the fuselage centre height, not over the canopy/wing root.
 2. Codes read correctly from **both** sides (mirror the port text).
 3. The order is right (squadron code ahead of / behind the insignia per the
-   air force).
-4. The serial/Werknummer is on the correct surface (fin for Luftwaffe) and
-   readable.
+   air force). USAAF: squadron code **ahead of** the star, individual letter
+   **behind** it.
+4. The serial/Werknummer is on the correct surface (fin for Luftwaffe, fin for
+   a USAAF serial) and readable.
 5. No tail swastika; generic Balkenkreuz only.
 6. The mottle is sprayed, not ~85 opaque blobs (use `type: "mottle"`).
 7. The underside is not a dark spine patch: check the lower cowl/wing in a
    low chase view.
 8. Zoomed crops of both sides and the fin before committing.
+9. **Invasion stripes** (June 1944) are five 18 in bands on the fuselage and
+   both wing surfaces, part of the scheme data, not a decal. Put them where the
+   unit/date had them relative to the codes and insignia; wing bands are
+   chordwise.
+10. **US star-and-bar**: blue disc, white five-point star and white bars with
+    blue borders, on the fuselage sides and upper/lower wings. A square or a
+    bare disc is not a star-and-bar.
 
 ---
 
@@ -261,11 +306,13 @@ blender --background --threads 6 --python tools/blender/build_lods.py -- --aircr
 This writes `_lod1.glb` (45 %) and `_lod2.glb` (16 %), material-less; the runtime
 reuses the LOD0 materials. LOD1/LOD2 drop the cockpit.
 
-**Impostor:** a side silhouette with transparent background, ~950×950, grey
+**Impostor:** a side silhouette with transparent background, 951×951, grey
 RGB (110,110,110). Render the side silhouette with the propeller
-(`render_silhouette.py`, no `--hide-blades`), crop to alpha, scale to ~880 px,
-pad square. `AircraftVisual` uses the texture width and the aircraft length
-(`length / (width * 0.88)`) for the billboard size.
+(`render_silhouette.py --blend ... --views side --ppm 200`, no `--hide-blades`,
+gear hidden by default), crop to the alpha bounding box, scale to 880 px wide,
+pad to 951 square and write the RGB under the alpha mask. `AircraftVisual` uses
+the texture width and the aircraft length (`length / (width * 0.88)`) for the
+billboard size.
 
 **Damage:** add an entry to `game/scripts/DamageDecals.cs` with 8–10 anchors
 in Godot coordinates (`+X` right, `+Y` up, `-Z` forward): forward fuselage
@@ -297,7 +344,14 @@ sim.x = blender.y,  sim.y = blender.x,  sim.z = -blender.z
 ```
 
 Gear contacts are `[x forward, y right, z down]`; the visual wheels must sit on
-them.
+them. The sim origin is the fixed cockpit eye, which on a long-cockpit type is
+well **behind** the real CoG (the P-47's eye is ~2 m aft of the real CoG). The
+static load split follows the sim origin, not the real CoG: put the main
+contacts close to the origin (the P-47 uses x = +0.55 m, like the Fw 190) or the
+tail carries too much weight, the aircraft pitches on the springs and hops
+before flying speed. The visual gear then sits under the wing's mid-chord,
+about 0.9 m aft of the real station; that is the documented compromise. Check
+the ground angle and the takeoff trace, not just the silhouette.
 
 ### 5.2 Aero table
 
@@ -341,7 +395,11 @@ from the model. Published values:
 - MG 131 13 mm: 750 m/s, 900 rpm unsynchronised (~850 synchronised), 475 rpg.
 - MG 151/20 20 mm: 790–805 m/s, 700–750 rpm unsynchronised (~600
   synchronised), 250 rpg inboard / 140 rpg outboard.
-- Keep the damage scale of the existing Bf 109/MG 151 (10) and MG 131 (3).
+- .50 M2 Browning (USAAF): 865–880 m/s, 750–850 rpm, 425 rpg on a P-47D
+  (400 rpg on the P-51D), damage 4 on the existing P-51D scale. Eight guns in
+  the P-47's wings, four per side.
+- Keep the damage scale of the existing Bf 109/MG 151 (10), MG 131 (3) and
+  P-51D .50 (4).
 
 Record the synchronized-rate reduction as an estimate in `validation.md`.
 
@@ -448,6 +506,23 @@ is **31 MB**.
     bake and 4K normal map dominate.
 14. **Leave the tree clean.** No scratch downloads, no `build/`, no
     `reference-photos/`; the drawing only if licensed and registered.
+15. **Line drawings need a different recipe from recognition cards.** The P-47
+    sheet is a thin general arrangement: the flood fill hollowed the wing,
+    filled the root-chord extension as a rectangle, and the 12 px pad sealed the
+    seed. White padding, per-view closing and a hand-traced
+    `silhouette_polygon` were the fix. Check the masks at native scale before
+    trusting the IoU.
+16. **Top views are not always nose-up.** The P-47 sheet is nose-DOWN: rotate
+    `+90`, not `-90`. Look at where the spinner and the tailplane are before
+    setting `rotate`.
+17. **The drawing may be the wrong block.** A razorback sheet is still the best
+    PD source for a D-25; build the bubble/cut-down spine from the target
+    arrangement, exclude the variant band and say so. Do not trace a CC BY-SA
+    profile to get the canopy.
+18. **The cockpit anchor moves the gear arms.** On a long-cockpit type the sim
+    origin is behind the real CoG, so the real main-gear station gives a
+    20 % tail load and a hopping takeoff. Move the contacts near the origin and
+    accept the visual gear shift; verify with `--takeoff-test`.
 
 ---
 
