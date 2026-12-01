@@ -237,17 +237,24 @@ def run_build(theatre: sc.Theatre, out_dir: Path,
               force: bool = False, era_override: dict | None = None,
               prune_buckets: bool = False,
               max_rss_gib: float = bs.DEFAULT_MAX_RSS_GIB,
-              registry: list[str] | None = None) -> tuple[Path, str]:
+              registry: list[str] | None = None,
+              landmarks_file: Path | None = None,
+              ghsl_files: list[Path] | None = None,
+              sample_height=None) -> tuple[Path, str]:
     """Run the real builder on the fixture; return its manifest path and log.
 
     The landmark file is always passed: spec 0009 step 13a makes landmarks part
     of the golden bundle (they suppress three generic footprints).
     """
     buffer = io.StringIO()
+    sampler = (lambda east, north: GROUND) if sample_height is None else sample_height
     with contextlib.redirect_stdout(buffer):
-        bs.build(theatre, None, osm_file=osm_file, ghsl_files=[],
-                 sample_height=lambda east, north: GROUND, out_dir=out_dir,
-                 registry=registry or ["fixture"], landmarks_file=LANDMARKS,
+        bs.build(theatre, None, osm_file=osm_file,
+                 ghsl_files=[] if ghsl_files is None else ghsl_files,
+                 sample_height=sampler,
+                 out_dir=out_dir,
+                 registry=registry or ["fixture"],
+                 landmarks_file=landmarks_file or LANDMARKS,
                  tiled=tiled, tile_cache_dir=cache_dir, workers=workers,
                  force=force, era_override=era_override,
                  prune_buckets=prune_buckets, max_rss_gib=max_rss_gib)
@@ -258,6 +265,40 @@ def read_build_log(cache_dir: Path) -> list[dict]:
     """The JSONL build log of a tiled fixture run."""
     return [json.loads(line) for line in
             (cache_dir / "build-log.jsonl").read_text().splitlines()]
+
+
+class HeightSampler:
+    """A fixture height sampler whose ``describe()`` keys the tile cache."""
+
+    def __init__(self, version: str):
+        self.version = version
+
+    def __call__(self, east: float, north: float) -> float:
+        return GROUND
+
+    def describe(self) -> str:
+        return self.version
+
+
+def manual_landmark(slug: str, kind: str, east: float, north: float, *,
+                    heading: float = 90.0, length: float = 20.0,
+                    width: float = 10.0, height: float = 20.0,
+                    replace_generic: bool = True,
+                    style: str | None = None) -> str:
+    """One ``[[landmark]]`` TOML entry at fixture-local metres."""
+    lon, lat = mini.project([(east, north)])[0]
+    flag = "true" if replace_generic else "false"
+    lines = [
+        "", "[[landmark]]", f'id = "{slug}"', f'name = "{slug}"',
+        f'kind = "{kind}"', 'source = "manual"',
+        f"lat = {lat:.7f}", f"lon = {lon:.7f}",
+        f"heading_deg = {heading}", f"length_m = {length}",
+        f"width_m = {width}", f"height_m = {height}",
+        f"replace_generic = {flag}",
+    ]
+    if style is not None:
+        lines.append(f'style = "{style}"')
+    return "\n".join(lines) + "\n"
 
 
 def decode_records(manifest: dict, root: Path, product: str):
@@ -898,6 +939,129 @@ class TiledResumeTests(unittest.TestCase):
         self.assertEqual(cs.digest(tiled)[0], cs.digest(single)[0])
         self.assertEqual(tiled.read_bytes(), single.read_bytes())
         self.assertGreater(len(list(self.cache.glob("*.bucket"))), 0)
+
+    def test_default_build_is_tiled_and_matches_the_single_pass(self):
+        # Tiled is the default (spec 0010 P4 follow-up); --single-pass is the
+        # opt-out. The two products must stay byte-identical.
+        single, _ = run_build(self.theatre, self.root / "single")
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            bs.build(self.theatre, None, osm_file=MINI_OSM, ghsl_files=[],
+                     sample_height=lambda east, north: GROUND, out_dir=self.out,
+                     registry=["fixture"], landmarks_file=LANDMARKS,
+                     tile_cache_dir=self.cache)
+        manifest = self.out / "manifest.json"
+        self.assertEqual(cs.digest(manifest)[0], cs.digest(single)[0])
+        self.assertEqual(manifest.read_bytes(), single.read_bytes())
+        self.assertIn("Pass 2:", buffer.getvalue())
+        self.assertIn("Tiled:", buffer.getvalue())
+
+    # -- cache-key follow-up: GHSL/heights, landmarks, code (spec 0010 P4) --
+
+    def test_changed_height_source_rebuilds_every_tile(self):
+        self.build(sample_height=HeightSampler("v1"))
+        before = cs.digest(self.out / "manifest.json")[0]
+        manifest, _ = self.build(sample_height=HeightSampler("v2"))
+        self.assertEqual(cs.digest(manifest)[0], before)
+        log = read_build_log(self.cache)
+        self.assertEqual(log[-6]["tile"], "bucket")
+        self.assertEqual(log[-6]["status"], "skipped")
+        self.assertEqual(self.last_statuses(log),
+                         {name: "built" for name in TILE_NAMES})
+
+    def test_unchanged_height_source_reuses_every_tile(self):
+        self.build(sample_height=HeightSampler("v1"))
+        self.build(sample_height=HeightSampler("v1"))
+        log = read_build_log(self.cache)
+        self.assertEqual(self.last_statuses(log),
+                         {name: "skipped" for name in TILE_NAMES})
+
+    def test_changed_ghsl_input_rebuilds_every_tile(self):
+        fake = self.root / "ghsl.tif"
+        fake.write_bytes(b"one")
+        with mock.patch.object(
+                bs, "ghsl_fraction",
+                side_effect=lambda theatre, files, xs, ys: [0.0] * len(xs)):
+            self.build(ghsl_files=[fake])
+            before = cs.digest(self.out / "manifest.json")[0]
+            self.build(ghsl_files=[fake])
+            log = read_build_log(self.cache)
+            self.assertEqual(self.last_statuses(log),
+                             {name: "skipped" for name in TILE_NAMES})
+            fake.write_bytes(b"two")
+            manifest, _ = self.build(ghsl_files=[fake])
+        self.assertEqual(cs.digest(manifest)[0], before)
+        log = read_build_log(self.cache)
+        self.assertEqual(log[-6]["tile"], "bucket")
+        self.assertEqual(log[-6]["status"], "skipped")
+        self.assertEqual(self.last_statuses(log),
+                         {name: "built" for name in TILE_NAMES})
+
+    def write_landmarks(self, name: str, extra: str) -> Path:
+        path = self.root / name
+        path.write_text(LANDMARKS.read_text() + extra)
+        return path
+
+    def build_landmarks(self, path: Path, **kwargs):
+        return run_build(self.theatre, self.out, tiled=True,
+                         cache_dir=self.cache, landmarks_file=path, **kwargs)
+
+    def test_adding_a_landmark_reuses_buckets_and_rebuilds_only_its_tile(self):
+        self.build()
+        path = self.write_landmarks(
+            "added.toml", manual_landmark("cache-castle", "castle", 600.0, 600.0))
+        manifest, _ = self.build_landmarks(path)
+        self.assertEqual(cs.check(manifest), [])
+        log = read_build_log(self.cache)
+        self.assertEqual(log[-6]["tile"], "bucket")
+        self.assertEqual(log[-6]["status"], "skipped")
+        statuses = self.last_statuses(log)
+        self.assertEqual(statuses.pop("0_0"), "built")
+        self.assertTrue(all(status == "skipped" for status in statuses.values()),
+                        statuses)
+
+    def test_moving_a_landmark_across_a_tile_edge_rebuilds_both_tiles(self):
+        here = self.write_landmarks(
+            "here.toml", manual_landmark("cache-castle", "castle", 600.0, 600.0))
+        self.build_landmarks(here)
+        there = self.write_landmarks(
+            "there.toml", manual_landmark("cache-castle", "castle", -600.0, 600.0))
+        self.build_landmarks(there)
+        statuses = self.last_statuses(read_build_log(self.cache))
+        self.assertEqual(statuses.pop("0_0"), "built")
+        self.assertEqual(statuses.pop("-1_0"), "built")
+        self.assertTrue(all(status == "skipped" for status in statuses.values()),
+                        statuses)
+
+    def test_deleting_a_landmark_rebuilds_its_old_tile(self):
+        path = self.write_landmarks(
+            "added.toml", manual_landmark("cache-castle", "castle", 600.0, 600.0))
+        self.build_landmarks(path)
+        self.build_landmarks(LANDMARKS)
+        statuses = self.last_statuses(read_build_log(self.cache))
+        self.assertEqual(statuses.pop("0_0"), "built")
+        self.assertTrue(all(status == "skipped" for status in statuses.values()),
+                        statuses)
+
+    def test_bridge_landmark_across_a_tile_edge_rebuilds_both_tiles(self):
+        self.build()
+        path = self.write_landmarks("bridge.toml", manual_landmark(
+            "cache-bridge", "bridge_arch", 0.0, 800.0, length=100.0,
+            width=10.0, height=20.0, replace_generic=False, style="through"))
+        self.build_landmarks(path)
+        statuses = self.last_statuses(read_build_log(self.cache))
+        self.assertEqual(statuses.pop("0_0"), "built")
+        self.assertEqual(statuses.pop("-1_0"), "built")
+        self.assertTrue(all(status == "skipped" for status in statuses.values()),
+                        statuses)
+
+    def test_non_replacing_landmark_rebuilds_no_tile(self):
+        self.build()
+        path = self.write_landmarks("dam.toml", manual_landmark(
+            "cache-dam", "castle", 600.0, 600.0, replace_generic=False))
+        self.build_landmarks(path)
+        self.assertEqual(self.last_statuses(read_build_log(self.cache)),
+                         {name: "skipped" for name in TILE_NAMES})
 
     def test_worker_failure_reports_tile_and_traceback(self):
         original = bs.build_tile
