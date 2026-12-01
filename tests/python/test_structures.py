@@ -112,6 +112,16 @@ class DecomposeTests(unittest.TestCase):
             area += abs((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)) / 2
         self.assertAlmostEqual(area, block.area, delta=0.5)
 
+    def test_triangulation_repairs_a_self_intersecting_piece(self):
+        # A merged far-LOD block piece can be a bowtie after a buffer/union (a
+        # cadastre duplicate); GEOS refuses to triangulate it. The repair must
+        # return a usable mesh instead of failing the tile.
+        bowtie = Polygon([(0, 0), (20, 20), (20, 0), (0, 20)])
+        self.assertFalse(bowtie.is_valid)
+        rings, triangles = bs.triangulate(bowtie)
+        self.assertGreaterEqual(len(triangles), 1)
+        self.assertGreaterEqual(len(rings[0]), 3)
+
 
 class EraRuleTests(unittest.TestCase):
     def test_tiny_is_dropped_even_if_historic(self):
