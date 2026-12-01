@@ -213,16 +213,24 @@ def classify_way(tags: dict, era: dict, way_id: int | None = None) -> tuple[str 
     """Return (line kind or None, flags, reason) for one OSM way.
 
     ``way_id`` is optional so the pure-tag unit tests keep working. It is used
-    only by the opt-in ``[bridges] keep`` list: a bridge rebuilt on the same
-    pre-war piers (Arnhem's 1948 John Frost Bridge, Nijmegen's 1936 Waal bridge)
-    is still the 1944 crossing, and its modern OSM way id must survive the
-    ``start_date``/structure drops. Absent list = off.
+    only by the opt-in ``[bridges] keep``/``drop`` lists: a bridge rebuilt on the
+    same pre-war piers (Arnhem's 1948 John Frost Bridge, Nijmegen's 1936 Waal
+    bridge) is still the 1944 crossing, and its modern OSM way id must survive
+    the ``start_date``/structure drops; an undated post-war crossing with no
+    structure tag (Luxembourg's 1966 Grand Duchess Charlotte Bridge) is dropped
+    by id. Absent lists = off.
     """
     roads = era.get("roads", {})
     railways = era.get("railways", {})
     keep_bridges = era.get("bridges", {}).get("keep", ())
+    drop_bridges = era.get("bridges", {}).get("drop", ())
     keep_bridge = (way_id is not None and way_id in keep_bridges
                    and tags.get("bridge") not in (None, "no"))
+    # An undated post-war crossing whose OSM way carries no usable structure tag
+    # is listed by id in `[bridges] drop` (the inverse of `keep`; absent = off).
+    if (way_id is not None and way_id in drop_bridges and not keep_bridge
+            and tags.get("bridge") not in (None, "no")):
+        return None, 0, "bridge_drop"
     if tags.get("tunnel") in ("yes", "culvert", "building_passage"):
         return None, 0, "tunnel"
     year = parse_year(tags.get("start_date") or tags.get("opening_date"))
