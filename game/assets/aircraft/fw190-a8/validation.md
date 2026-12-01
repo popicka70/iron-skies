@@ -106,6 +106,13 @@ Muzzle positions are taken from the model: cowl guns at ±0.19 m on the cowl fro
 wing-root guns at ±1.15 m, outer guns at ±2.55 m. The synchronised-rate reduction is
 an estimate; the damage values follow the existing Bf 109 MG 131/MG 151 scale.
 
+## Cockpit
+
+The 3D cockpit has a **Revi 16 B** reflector sight, German blind-flying panel layout
+and the A-8 head armour. The 2D `CockpitPanel` draws MPH/FT/RPM for every aircraft and
+has no per-aircraft unit selection, so the HUD remains in imperial units; this is a
+presentation gap, not an FDM gap.
+
 ## Package size
 
 | Artifact | Size |
