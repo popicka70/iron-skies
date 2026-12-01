@@ -1,0 +1,132 @@
+# Focke-Wulf Fw 190 A-8 — data validation
+
+**Status: engineering estimate, not a validated flight-test model.**
+Geometry, weights, the BMW 801 D-2 rating points and the performance anchors are
+public. The aerodynamic coefficient table is shaped and calibrated, not measured;
+the propeller is the simple power/velocity model (constant efficiency, static-thrust
+cap). Replace the table with measured data when available — the file format is the
+contract.
+
+## Configuration
+
+| Item | Value | Source |
+| --- | --- | --- |
+| Variant | Fw 190 A-8 | — |
+| Wing area | 18.30 m² | Focke-Wulf / Wikipedia A-8 specifications |
+| Span | 10.51 m | Focke-Wulf / Wikipedia (34 ft 6 in) |
+| Length | 9.00 m | Focke-Wulf / Wikipedia |
+| Height | 3.95 m published; 3.05 m modelled over the wheels with the propeller disc | Wikipedia; the model's bounding box is measured by `validate_aircraft.py` |
+| Mean chord | 1.741 m | derived: S / b |
+| Airfoil | NACA 23015.3 root, 23009 tip | Wikipedia |
+| Empty weight | 3,490 kg | Wikipedia A-8 |
+| Loaded weight / model mass | 4,400 kg | Wikipedia A-8 normal loaded |
+| Fuel and consumables | 910 kg | derived: loaded − empty (fuel, oil, ammo, pilot, equipment) |
+| Engine | 1 × BMW 801 D-2 14-cylinder radial | Wikipedia / Focke-Wulf |
+| Take-off / emergency rating | 1,700 PS at 1.42 ata, 2,700 rpm | Wikipedia / Focke-Wulf; **not** modelled as a separate mode |
+| Rated power at full-throttle height | 1,440 PS at 5,700 m | Wikipedia / Focke-Wulf |
+| Increased emergency (C3 / Erhöhte Notleistung) | 1.58 ata low gear / 1.65 ata high gear from July 1944, +22–25 km/h, 10 min limit | Focke-Wulf Technical description No. 284, 30 Nov 1944 (translation at wwiiaircraftperformance.org) |
+| Propeller | 3-blade VDM, 3.3 m, efficiency 0.83 (estimate) | model; efficiency is an estimate |
+| Max speed | 645 km/h at 6,200 m; 555 km/h at sea level | Focke-Wulf *Flugleistungen Normaljäger Fw 190 A-8*, 25 Oct 1944; Flugbericht 733705 (401 mph at 20,341 ft) |
+| Initial climb | 16.8 m/s at 9,480 lb, 1.32 ata (17.5 m/s at 1.42 ata) | Focke-Wulf climb chart, 13 Nov 1943 / 25 Oct 1944 |
+| Climb at 3,000 m | ~12.4 m/s | same chart, interpolated |
+| Climb at 6,000 m | ~9.9 m/s | same chart, interpolated |
+| Service ceiling | 10,300 m | Focke-Wulf / Wikipedia |
+| Clean stall | ~180 km/h | common A-8 figures (175–188 km/h depending on weight) |
+| Sustained turn, sea level, 280 km/h IAS | 24.2 s | IL-2 Sturmovik Fw 190 A-8 data (secondary cross-check) |
+
+## Power curve in `aircraft.json`
+
+The engine model has one power curve and no separate take-off/climb/combat rating, so
+the curve is fitted to the **1.32–1.42 ata normal-fighter sheet** and the sea-level
+value is close to the take-off rating. The C3 / Erhöhte Notleistung increase is not
+modelled: the model's over-boost timer only derates above 55 inHg, while 1.42 ata is
+42 inHg and 1.65 ata is 48.7 inHg. This is recorded as a gap, not hidden.
+
+```
+altitude m -> PS
+0 -> 1700, 1500 -> 1600, 3000 -> 1500, 4500 -> 1450,
+5700 -> 1430, 6200 -> 1410, 7000 -> 1180, 8500 -> 780, 10000 -> 420
+```
+
+The 1,700 PS take-off rating is what the takeoff test uses (the sim's single-engine
+model has no time-limited mode); the level-speed and climb fits use the 1,410–1,430 PS
+points around 5,700–6,200 m.
+
+## Coefficient table (`aero.csv`)
+
+- `CL(α)`: finite-wing lift slope from AR 6.04, CLmax **1.46** at 15°, then a
+  progressive stall break. The 1 g clean stall at 4,400 kg is 184.9 km/h.
+- `CD(α)`: physical polar `CD = 0.0215 + CL²/(π·0.65·6.04)` plus a separation rise
+  through the stall. The effective Oswald efficiency **0.65** is deliberately
+  conservative for a thick-root radial-engine fighter with root/tip interference; it
+  is an estimate and is the main tuning parameter for the climb fit.
+- `Cm(α)`: linear static margin, Cmα = −0.55 rad⁻¹.
+- Inertia (4,200 / 9,500 / 12,500 kg m²) is estimated from radius-of-gyration, not
+  measured.
+
+## Measured model vs published
+
+Measured by `tests/IronSkies.FlightModel.Tests/Fw190DataTests.cs` (equilibrium speed,
+climb from excess power, 1 g stall, lift-limited turn) at 4,400 kg.
+
+| Metric | Measured | Published | Tolerance | Result |
+| --- | --- | --- | --- | --- |
+| Level speed, sea level | **567.8 km/h** | 555 km/h | ±3 % | pass (+2.3 %) |
+| Level speed, 3,000 m | **594.8 km/h** | 590 km/h | ±3 % | pass (+0.8 %) |
+| Level speed, 5,950 m | **641.2 km/h** | 645 km/h | ±3 % | pass (−0.6 %) |
+| Initial climb, sea level (95 m/s) | **15.99 m/s** | 16.8 m/s | ±5 % | pass (−4.8 %) |
+| Climb at 3,000 m (105 m/s) | **12.35 m/s** | 12.4 m/s | ±5 % | pass (−0.4 %) |
+| Climb at 6,000 m (115 m/s) | **10.29 m/s** | 9.9 m/s | ±5 % | pass (+3.9 %) |
+| Clean stall, 4,400 kg | **184.9 km/h** | 180 km/h | ±5 % | pass (+2.7 %) |
+| Sustained turn, SL, 280 km/h | **24.1 s** (2.29 g) | 24.2 s | noted | pass (−0.4 %) |
+
+The climb values use the Focke-Wulf 1.32 ata / 9,480 lb chart, not the lower IL-2
+climb-power figures (13.8 / 10.1 / 7.8 m/s). The chart and the level-speed sheet are
+the primary sources; the IL-2 numbers are a secondary cross-check and are reported in
+the table above only for the turn.
+
+## Takeoff
+
+`godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft fw190-a8`
+measured **880 m** (23 s, 66.6 m/s). Published ground runs are commonly quoted at
+~450–500 m, but the sim's conservative ground/thrust model gives 832 m for the
+Spitfire (real ~300–400 m) and 810 m for the P-51D; the Fw 190 figure is consistent
+with those, not a claim about the real aircraft. The existing aircraft's takeoff test
+remains 832 m.
+
+## Package size
+
+| Artifact | Size |
+| --- | --- |
+| `fw190-a8_lod0.glb` | **10.9 MB** (10.4 MiB), textures embedded |
+| `fw190-a8_lod1.glb` / `_lod2.glb` | 280 KB / 140 KB |
+| `imposter.png` | 23 KB |
+| Packed textures (normal / AO+ORM / albedo) | 4.7 / 3.1 / 2.4 MB |
+| `game/assets/aircraft/fw190-a8/` total (masters + extracted copies) | **31 MB** |
+
+This is in line with the P-51D (33 MB directory, 11 MB LOD0 GLB) and the
+Bf 109 (24 MB, 12 MB). The LOD0 GLB plus the `aircraft.json`/`aero.csv` data is
+the shipped aircraft cost; the `.blend` master is not shipped.
+
+## Sources
+
+- Focke-Wulf *Flugleistungen Normaljäger Fw 190 A-8*, 25 Oct 1944, and the
+  *Flugbericht* Fw 190 A-8/733705 Nr. 3, Langenhagen, 20 Mar 1945 — via
+  <https://www.wwiiaircraftperformance.org/fw190/fw190a8.html>.
+- Focke-Wulf climb and level-speed sheets (same page); Focke-Wulf Technical
+  description No. 284, 30 Nov 1944 (C3 / Erhöhte Notleistung).
+- Wikipedia, *Focke-Wulf Fw 190* — geometry, weights, BMW 801 D-2 ratings.
+- IL-2 Sturmovik Fw 190 A-8 data — secondary climb/turn cross-check.
+- `docs/art/aircraft-references.md` — drawing provenance (US War Department FM 30-30,
+  April 1943, public domain).
+
+## Known gaps
+
+- One power curve cannot represent the 1.32 ata climb, 1.42 ata combat and 1.58/1.65
+  ata emergency ratings; the C3 increase is not modelled.
+- Constant propeller efficiency and a static-thrust cap; no CT/CP map or blade element.
+- The effective Oswald efficiency (0.65) and the separation-drag rise are estimates
+  tuned to the published climb; the induced-drag level is therefore uncertain.
+- No Mach compressibility model in the table yet (critical Mach ≈ 0.75–0.8).
+- Inertia values are estimates, not measured.
+- The 2D cockpit panel has no German-unit variant (see Cockpit above).
