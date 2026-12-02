@@ -214,6 +214,7 @@ public partial class Main : Node3D
     private bool _takeoffTest;
     private bool _takeoffTrace;
     private int _takeoffTraceEvery = 1;
+    private double _takeoffRotateSpeedMs = 45.0;
     private string? _structuresTestPath;
     private bool _structuresTest;
     private double _structuresAgl = 150.0;
@@ -503,6 +504,9 @@ public partial class Main : Node3D
         // Any data bundle under game/assets/aircraft/<id>/ is loadable; the
         // mission only needs to know which id to spawn.
         _definition = LoadAircraft(playerAircraft);
+        _takeoffRotateSpeedMs = _takeoffTest
+            ? LoadTakeoffRotateSpeed(playerAircraft)
+            : 45.0;
         string enemyAircraft = EnemyAircraftFor(playerAircraft);
         _aiDefinition = LoadAircraft(enemyAircraft);
         BuildAircraft();
@@ -565,7 +569,7 @@ public partial class Main : Node3D
             double rudder = System.Math.Clamp(
                 -heading * 0.8 - _sim.State.AngularVelocityBody.Z * 0.3, -0.6, 0.6);
             playerControls = new Controls(
-                Elevator: _sim.Telemetry.SpeedMs > 45.0 ? 0.10 : 0.0,
+                Elevator: _sim.Telemetry.SpeedMs > _takeoffRotateSpeedMs ? 0.10 : 0.0,
                 Rudder: rudder,
                 Throttle: 1.0,
                 GearDown: 1.0,
@@ -2629,6 +2633,36 @@ public partial class Main : Node3D
         {
             GD.PushError($"Could not load {id} data: {error.Message}");
             return AircraftDefinition.TrainingAircraft;
+        }
+    }
+
+    private static double LoadTakeoffRotateSpeed(string id)
+    {
+        string path = $"res://assets/aircraft/{id}/aircraft.json";
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(FileAccess.GetFileAsString(path));
+            if (!document.RootElement.TryGetProperty("takeoff", out JsonElement takeoff)
+                || !takeoff.TryGetProperty("rotateSpeedMs", out JsonElement speed))
+            {
+                return 45.0;
+            }
+
+            if (!speed.TryGetDouble(out double rotateSpeedMs)
+                || !double.IsFinite(rotateSpeedMs)
+                || rotateSpeedMs <= 0.0)
+            {
+                GD.PushError(
+                    $"Invalid takeoff.rotateSpeedMs in {path}; using 45 m/s fallback.");
+                return 45.0;
+            }
+
+            return rotateSpeedMs;
+        }
+        catch (JsonException error)
+        {
+            GD.PushError($"Could not read takeoff rotate speed from {path}: {error.Message}");
+            return 45.0;
         }
     }
 

@@ -155,7 +155,7 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
 6. [ ] Wave 2 (S3 jets before Me 262/Ar 234).
 7. [ ] Wave 3.
 8. [ ] Tier C statics on airfields (with spec 0010 airfield work).
-9. [ ] Make the headless takeoff harness deterministic, then use per-aircraft rotation
+9. [x] Make the headless takeoff harness deterministic, then use per-aircraft rotation
    speeds without changing the Spitfire's 832 m golden distance.
    - [x] Add an opt-in raw tick trace for controls, frame/fixed dt, gear ground
      samples, obstacle queries/hits and state hash.
@@ -163,7 +163,9 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
      The test consumes one fixed 1/240 s step per physics callback, prewarms the
      departure obstacle cells, and touches the whole corridor in immediate terrain
      mode; ten Ju 88 runs now have the same fixed-tick failure result.
-   - [ ] Add per-aircraft rotate speed and record before/after distances.
+   - [x] Add per-aircraft rotate speed and record before/after distances.
+     `takeoff.rotateSpeedMs` is optional in aircraft JSON and absent means 45 m/s;
+     the Ju 88, B-26B and C-47 use 1.15× their take-off-weight/flap stall speeds.
 
 ## Acceptance and verification
 
@@ -174,6 +176,20 @@ LODs, import, gallery snapshots, `dotnet test`, `check_licenses.py`) plus:
 S1–S6 each ship unit tests and keep existing aircraft byte-compatible (absent key = today).
 The takeoff harness must produce identical result lines for ten consecutive runs of the
 Spitfire, Ju 88, B-26B and C-47 with the Spitfire's 832 m distance unchanged.
+
+Takeoff distance table from this branch (before → after):
+
+| Aircraft | Rotate speed | Before | After |
+| --- | ---: | ---: | ---: |
+| Spitfire Mk IX | 45 m/s (default) | 832 m / 24 s | 832 m / 24 s |
+| P-51D | 45 m/s (default) | 810 m / 22 s | 810 m / 22 s |
+| Bf 109 G-6 | 45 m/s (default) | ground fail at 45 s | ground fail at 45 s |
+| Fw 190 A-8 | 45 m/s (default) | 880 m / 23 s | 880 m / 23 s |
+| P-47D | 45 m/s (default) | 569 m / 22 s | 569 m / 22 s |
+| Typhoon Mk Ib | 45 m/s (default) | 658 m / 20 s | 658 m / 20 s |
+| Ju 88 A-4 | 51.75 m/s | ground fail at 45 s | ground fail at 45 s |
+| B-26B | 58.6 m/s | 1,175 m / 34 s | 1,210 m / 35 s |
+| C-47 | 36.8 m/s | 783 m / 29 s | 720 m / 28 s |
 
 ## Risks and decisions
 
@@ -193,6 +209,9 @@ merge.
 
 ## Changelog
 
+- 2026-12-02 — per-aircraft takeoff rotation: optional `takeoff.rotateSpeedMs`
+  leaves missing aircraft at 45 m/s; 10/10 identical Spitfire (832 m), B-26B
+  (1,210 m), C-47 (720 m) and Ju 88 (deterministic 45 s ground failure) runs.
 - 2026-12-02 — takeoff determinism harness: one fixed simulation step per physics
   callback plus obstacle/terrain runway prewarm, with 10/10 identical Ju 88 runs.
 - 2026-12-02 — takeoff determinism trace: `--takeoff-trace` logs every fixed
