@@ -92,6 +92,14 @@ class DecomposeTests(unittest.TestCase):
         self.assertEqual(len(cell.meshes), 1)
         self.assertEqual(fits["extruded"], 1)
 
+    def test_multipart_part_centre_is_clamped_to_the_checker_slack(self):
+        # A 3-box part of a building on a cell edge must stay within the
+        # validator's 150 m overhang (the R10 cell 604,-6 case).
+        self.assertEqual(bs.clamp_part_local(-153.9, 2000.0), -150.0)
+        self.assertEqual(bs.clamp_part_local(2150.0, 2000.0), 2150.0)
+        self.assertEqual(bs.clamp_part_local(2300.0, 2000.0), 2150.0)
+        self.assertEqual(bs.CELL_EDGE_SLACK_M, cs.EDGE_SLACK_M)
+
     def test_l_shape_needs_two_boxes(self):
         l_shape = Polygon([(0, 0), (30, 0), (30, 8), (8, 8), (8, 30), (0, 30)])
         one = bs.fill_ratio(l_shape, [bs.oriented_box(l_shape)])
