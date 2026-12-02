@@ -1343,19 +1343,19 @@
      "color": "black",
      "points": [
       [
-       -0.6,
+       -0.36,
        -3.4772
       ],
       [
-       0.6,
+       0.36,
        -3.4772
       ],
       [
-       0.6,
+       0.36,
        -3.02
       ],
       [
-       -0.6,
+       -0.36,
        -3.02
       ]
      ],
@@ -1366,24 +1366,116 @@
      "color": "white",
      "points": [
       [
-       -0.6,
-       -3.65
-      ],
-      [
-       0.6,
-       -3.65
-      ],
-      [
-       0.6,
+       -0.34,
        -3.4772
       ],
       [
-       -0.6,
+       0.34,
        -3.4772
+      ],
+      [
+       0.34,
+       -3.9344
+      ],
+      [
+       -0.34,
+       -3.9344
       ]
      ],
      "smooth": false,
      "soft": 0.006
+    },
+    {
+     "color": "black",
+     "points": [
+      [
+       -0.29,
+       -3.9344
+      ],
+      [
+       0.29,
+       -3.9344
+      ],
+      [
+       0.29,
+       -4.3916
+      ],
+      [
+       -0.29,
+       -4.3916
+      ]
+     ],
+     "smooth": false,
+     "soft": 0.006
+    },
+    {
+     "color": "white",
+     "points": [
+      [
+       -0.24,
+       -4.3916
+      ],
+      [
+       0.24,
+       -4.3916
+      ],
+      [
+       0.24,
+       -4.8488
+      ],
+      [
+       -0.24,
+       -4.8488
+      ]
+     ],
+     "smooth": false,
+     "soft": 0.006
+    },
+    {
+     "color": "black",
+     "points": [
+      [
+       -0.2,
+       -4.8488
+      ],
+      [
+       0.2,
+       -4.8488
+      ],
+      [
+       0.2,
+       -5.306
+      ],
+      [
+       -0.2,
+       -5.306
+      ]
+     ],
+     "smooth": false,
+     "soft": 0.006
+    },
+    {
+     "color": "dark_green",
+     "points": [
+      [
+       -0.12,
+       -3.6
+      ],
+      [
+       0.12,
+       -3.6
+      ],
+      [
+       0.12,
+       -5.4
+      ],
+      [
+       -0.12,
+       -5.4
+      ]
+     ],
+     "smooth": false,
+     "soft": 0.004
     },
     {
      "color": "black",
@@ -3256,19 +3348,19 @@
      "color": "black",
      "points": [
       [
-       -0.6,
+       -0.36,
        -3.4772
       ],
       [
-       0.6,
+       0.36,
        -3.4772
       ],
       [
-       0.6,
+       0.36,
        -3.02
       ],
       [
-       -0.6,
+       -0.36,
        -3.02
       ]
      ],
@@ -3279,19 +3371,19 @@
      "color": "white",
      "points": [
       [
-       -0.6,
+       -0.34,
        -3.9343999999999997
       ],
       [
-       0.6,
+       0.34,
        -3.9343999999999997
       ],
       [
-       0.6,
+       0.34,
        -3.4772
       ],
       [
-       -0.6,
+       -0.34,
        -3.4772
       ]
      ],
@@ -3302,19 +3394,19 @@
      "color": "black",
      "points": [
       [
-       -0.6,
+       -0.29,
        -4.3916
       ],
       [
-       0.6,
+       0.29,
        -4.3916
       ],
       [
-       0.6,
+       0.29,
        -3.9344
       ],
       [
-       -0.6,
+       -0.29,
        -3.9344
       ]
      ],
@@ -3325,19 +3417,19 @@
      "color": "white",
      "points": [
       [
-       -0.6,
+       -0.24,
        -4.848800000000001
       ],
       [
-       0.6,
+       0.24,
        -4.848800000000001
       ],
       [
-       0.6,
+       0.24,
        -4.3916
       ],
       [
-       -0.6,
+       -0.24,
        -4.3916
       ]
      ],
@@ -3348,19 +3440,19 @@
      "color": "black",
      "points": [
       [
-       -0.6,
+       -0.2,
        -5.306
       ],
       [
-       0.6,
+       0.2,
        -5.306
       ],
       [
-       0.6,
+       0.2,
        -4.8488
       ],
       [
-       -0.6,
+       -0.2,
        -4.8488
       ]
      ],
@@ -4639,11 +4731,11 @@
       ],
       [
        -2.56,
-       0.06
+       -0.045
       ],
       [
        -3.02,
-       0.06
+       -0.061
       ]
      ],
      "smooth": false,
@@ -4662,11 +4754,11 @@
       ],
       [
        -3.02,
-       0.06
+       -0.061
       ],
       [
        -3.4772,
-       0.06
+       -0.072
       ]
      ],
      "smooth": false,
@@ -4685,11 +4777,11 @@
       ],
       [
        -3.4772,
-       0.06
+       -0.072
       ],
       [
        -3.9343999999999997,
-       0.06
+       -0.129
       ]
      ],
      "smooth": false,
@@ -4708,11 +4800,11 @@
       ],
       [
        -3.9344,
-       0.06
+       -0.129
       ],
       [
        -4.3916,
-       0.06
+       -0.141
       ]
      ],
      "smooth": false,
@@ -4731,11 +4823,11 @@
       ],
       [
        -4.3916,
-       0.06
+       -0.141
       ],
       [
        -4.848800000000001,
-       0.06
+       -0.159
       ]
      ],
      "smooth": false,
@@ -4754,15 +4846,38 @@
       ],
       [
        -4.8488,
-       0.06
+       -0.159
       ],
       [
        -5.306,
-       0.06
+       -0.237
       ]
      ],
      "smooth": false,
      "soft": 0.006
+    },
+    {
+     "color": "medium_sea_grey",
+     "points": [
+      [
+       -3.06,
+       -0.5
+      ],
+      [
+       -3.74,
+       -0.5
+      ],
+      [
+       -3.74,
+       -0.74
+      ],
+      [
+       -3.06,
+       -0.74
+      ]
+     ],
+     "smooth": false,
+     "soft": 0.004
     },
     {
      "color": "red",
@@ -5797,11 +5912,11 @@
       ],
       [
        -2.56,
-       0.06
+       -0.045
       ],
       [
        -3.02,
-       0.06
+       -0.061
       ]
      ],
      "smooth": false,
@@ -5820,11 +5935,11 @@
       ],
       [
        -3.02,
-       0.06
+       -0.061
       ],
       [
        -3.4772,
-       0.06
+       -0.072
       ]
      ],
      "smooth": false,
@@ -5843,11 +5958,11 @@
       ],
       [
        -3.4772,
-       0.06
+       -0.072
       ],
       [
        -3.9343999999999997,
-       0.06
+       -0.129
       ]
      ],
      "smooth": false,
@@ -5866,11 +5981,11 @@
       ],
       [
        -3.9344,
-       0.06
+       -0.129
       ],
       [
        -4.3916,
-       0.06
+       -0.141
       ]
      ],
      "smooth": false,
@@ -5889,11 +6004,11 @@
       ],
       [
        -4.3916,
-       0.06
+       -0.141
       ],
       [
        -4.848800000000001,
-       0.06
+       -0.159
       ]
      ],
      "smooth": false,
@@ -5912,15 +6027,38 @@
       ],
       [
        -4.8488,
-       0.06
+       -0.159
       ],
       [
        -5.306,
-       0.06
+       -0.237
       ]
      ],
      "smooth": false,
      "soft": 0.006
+    },
+    {
+     "color": "medium_sea_grey",
+     "points": [
+      [
+       -3.06,
+       -0.5
+      ],
+      [
+       -3.74,
+       -0.5
+      ],
+      [
+       -3.74,
+       -0.74
+      ],
+      [
+       -3.06,
+       -0.74
+      ]
+     ],
+     "smooth": false,
+     "soft": 0.004
     },
     {
      "color": "red",
@@ -6022,8 +6160,8 @@
    "view": "side_port",
    "text": "MN526",
    "at": [
-    -3.5,
-    -0.5
+    -3.4,
+    -0.62
    ],
    "height_m": 0.16,
    "color": "black",
@@ -6046,19 +6184,19 @@
    "view": "side_starboard",
    "text": "TP",
    "at": [
-    -2.28,
+    -2.24,
     -0.55
    ],
    "height_m": 0.42,
    "color": "sky",
-   "tracking_m": 0.045
+   "tracking_m": 0.03
   },
   {
    "view": "side_starboard",
    "text": "MN526",
    "at": [
-    -3.5,
-    -0.5
+    -3.4,
+    -0.62
    ],
    "height_m": 0.16,
    "color": "black",
@@ -6067,5 +6205,5 @@
    "tracking_m": 0.018
   }
  ],
- "codes_note": "No. 198 Squadron RAF, 2nd TAF, Advanced Landing Ground B10 Plumetot, June-July 1944. Squadron code TP, individual letter V; MN526 is a documented 198 Squadron late Typhoon Ib with the larger Tempest tailplane and the four-blade propeller (MN block, representative of the late-1943/44 Ib production), not a claim about every airframe. Port: TP ahead of the roundel, V aft; starboard: V ahead, TP aft. Codes in Sky (the red-code claim for 198 Sqn is unsupported); serial MN526 in black with a pale outline over the rear-fuselage invasion stripes (repainted for legibility). Type B upper-wing (56 in), Type C1 fuselage (36 in) and Type C under-wing (40 in) roundels; full-wrap five-band 18 in invasion stripes per the 4 June 1944 order; the earlier Typhoon white nose/underwing recognition stripes had been deleted by 1944. Sky spinner and 18 in rear-fuselage band. No fin swastika (RAF type)."
+ "codes_note": "No. 198 Squadron RAF, 2nd TAF, Advanced Landing Ground B10 Plumetot, June-July 1944. Squadron code TP, individual letter V; MN526 is a documented 198 Squadron late Typhoon Ib with the larger Tempest tailplane and the four-blade propeller (MN block, representative of the late-1943/44 Ib production), not a claim about every airframe. Port: TP ahead of the roundel, V aft; starboard: V ahead, TP aft. Codes in Sky (the red-code claim for 198 Sqn is unsupported); serial MN526 in black on a masked Medium Sea Grey panel below the tailplane line, the stripes painted around it (common 2nd TAF practice). Type B upper-wing (56 in), Type C1 fuselage (36 in) and Type C under-wing (40 in) roundels; full-wrap five-band 18 in invasion stripes per the 4 June 1944 order; the earlier Typhoon white nose/underwing recognition stripes had been deleted by 1944. Sky spinner and 18 in rear-fuselage band. No fin swastika (RAF type)."
 }
