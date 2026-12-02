@@ -821,7 +821,7 @@
       "close_px": 6,
       "mask_blob_min_px": 2000,
       "open_mask_px": 4,
-      "note": "T.O. 01-20EF-2 side elevation, nose-left, nose-right after no flip. Drawn on the fuselage datum: the dash-dot datum runs horizontally through the nose (least-squares fit 0.17 deg, scan skew) and the sloped 6 deg 33 min line below it is the ground line, so no rotate_deg is applied. The drawing is in flight (wheels retracted and dashed), so sy = sx from the printed 74'-8.90\" length; the drawn fin-top-to-belly height is 5.94 m against the published 5.82 m three-point height. Dimension ink, propeller blades, the sloped ground line and the dashed retracted gear are erased before the flood fill; the remaining 1-2 px callout stubs are removed with open_mask_px."
+      "note": "T.O. 01-20EF-2 side elevation drawn nose-left; flip_x mirrors it to the canonical nose-right. Drawn on the fuselage datum: the dash-dot datum runs horizontally through the nose (least-squares fit 0.17 deg, scan skew) and the sloped 6 deg 33 min line below it is the ground line, so no rotate_deg is applied. The drawing is in flight (wheels retracted and dashed), so sy = sx from the printed 74'-8.90\" length; the drawn fin-top-to-belly height is 5.94 m against the published 5.82 m three-point height. Dimension ink, propeller blades, the sloped ground line and the dashed retracted gear are erased before the flood fill; the remaining 1-2 px callout stubs are removed with open_mask_px."
     },
     "top": {
       "crop": [
