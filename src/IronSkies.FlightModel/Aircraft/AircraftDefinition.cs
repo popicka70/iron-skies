@@ -41,10 +41,13 @@ public sealed class AircraftDefinition
 
     /// <summary>
     /// Ground-effect strength, 0 (default) … 1. When the wing is within about one span
-    /// of the terrain the induced drag falls (McCormick's factor) and the lift curve
-    /// gains an increment that fades to zero at <c>h/b ≈ 1</c> (spec 0012 remaining
-    /// work 2). 0 leaves the pre-spec behaviour byte-identical; 1 is the full textbook
-    /// effect. See <see cref="Aero.AeroModel"/> for the formulas.
+    /// of the terrain the induced drag falls (McCormick's factor) and the <em>lift-curve
+    /// slope</em> rises: the ground-effect C_L is the wing's own (attached) C_L scaled by
+    /// the φ-reduced induced-angle ratio, faded to zero at <c>h/b ≈ 1</c> (spec 0012
+    /// remaining work 2). Because the factor multiplies the wing's own C_L, the increment
+    /// is zero at the zero-lift alpha and sign-correct at negative alpha. 0 leaves the
+    /// pre-spec behaviour byte-identical; 1 is the full textbook effect. See
+    /// <see cref="Aero.AeroModel"/> for the formulas.
     /// </summary>
     public double GroundEffectStrength { get; init; }
 

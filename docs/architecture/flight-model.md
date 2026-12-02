@@ -108,16 +108,23 @@ takeoff roll) and fades as airspeed rises.
 
 **Ground effect** (spec 0012 remaining work 2) is implemented in `AeroModel`: within
 about one span of the terrain the induced drag is scaled by McCormick's factor
-`φ = (16 h/b)² / (1 + (16 h/b)²)` (→ 1 in free air, → 0 at the ground) and the lift
-curve gains an increment `strength · 0.1 · smoothstep(1 − h/b)` that fades to zero at
-`h/b = 1` with a continuous slope. `h` is the wing (≈ the CoG; the data has no separate
-wing z offset) height above the terrain under the aircraft, `b` the wing span. It is
-opt-in per aircraft via `GroundEffectStrength` (default 0 = off, so the default
-trajectory is byte-identical). The induced part is separated in `DragCoefficient` by
-reconstructing `C_Di = C_L²/(π·e·AR)` from the **base** `C_L` (without the lift
-increment) and scaling it by φ, which works whether the base `C_D` comes from a table
-(induced folded in) or the linear model; the lift increment is a separate additive term,
-so the ground effect never increases drag.
+`φ = (16 h/b)² / (1 + (16 h/b)²)` (→ 1 in free air, → 0 at the ground) and the
+**lift-curve slope** is scaled by the φ-reduced induced-angle ratio. In ground effect the
+effective aspect ratio rises to `AR/φ`, so the 3-D lift slope
+`a = a0 / (1 + a0/(π e AR))` increases; with `K = a/(π e AR − a)` the slope ratio is
+`(1 + K)/(1 + φ K)` (≈ +10–11 % at `h/b ≈ 0.1` for AR ≈ 5.6, e ≈ 0.8), and the
+ground-effect C_L is the wing's own (attached) C_L times
+`1 + strength · (a_ge/a_free − 1) · smoothstep(1 − h/b)` (the smoothstep fades the gain
+to zero at `h/b = 1` with a continuous slope). Because the factor multiplies the wing's
+own C_L, the increment is **zero at the zero-lift alpha, has the same sign as C_L at
+negative alpha, and vanishes in the stalled (flat-plate) region** — it is not an additive
+constant. `h` is the wing (≈ the CoG; the data has no separate wing z offset) height above
+the terrain under the aircraft, `b` the wing span. It is opt-in per aircraft via
+`GroundEffectStrength` (default 0 = off, so the default trajectory is byte-identical). The
+induced part is separated in `DragCoefficient` by reconstructing `C_Di = C_L²/(π·e·AR)`
+from the **base** `C_L` (without the lift factor) and scaling it by φ, which works whether
+the base `C_D` comes from a table (induced folded in) or the linear model; the lift factor
+is a separate multiplicative term, so the ground effect never increases drag.
 
 ## 4. Propulsion
 

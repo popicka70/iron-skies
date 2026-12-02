@@ -34,7 +34,7 @@ implemented** (verified by reading the code, 2026-12-02):
 | Propeller gyroscopics | **Absent.** Only steady torque reaction (`AircraftSimulator` line ~319). |
 | Fuel-dependent inertia | **Absent.** `Ixx/Iyy/Izz` are constants from the definition. |
 | Propwash / slipstream | **Implemented (opt-in).** Lift/drag use `q̄ + PropwashLiftFactor·T/S` over the wing (step 5); the slipstream also raises the elevator/rudder dynamic pressure via `PropwashTailFactor` (remaining work 4). |
-| Ground effect | **Implemented (opt-in).** `AeroModel` scales the induced drag by McCormick's φ and adds a lift increment vs `h/b`; default `GroundEffectStrength` 0 leaves it off (remaining work 2). |
+| Ground effect | **Implemented (opt-in).** `AeroModel` scales the induced drag by McCormick's φ and scales the lift-curve slope by the φ-reduced induced-angle ratio (proportional to the wing's own C_L, so zero at the zero-lift alpha and sign-correct at negative alpha); default `GroundEffectStrength` 0 leaves it off (remaining work 2). |
 | Weapon reaction force | **Absent.** `WeaponSystem` steps projectiles but applies no recoil to the shooter. |
 | Buffet / wing-drop | **Absent.** `AeroModel` blends to flat plate but has no buffet or asymmetric wing drop. |
 | Mach / compressibility | **Absent.** `AeroTable` is 1-D (alpha only); no Mach column or tuck. |
@@ -107,8 +107,32 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 1. Step 6: 2-D `AeroTable` (Mach) + buffet/wing-drop — needs a data-format change.
 2. ~~Ground effect (Prandtl/Hoerner induced-drag and `C_L` modifier)~~ — **done**
    (remaining work 2): `AeroModel` scales the induced drag by McCormick's
-   φ = (16 h/b)² / (1 + (16 h/b)²) and adds a smoothstep lift increment that fades to
-   zero at h/b = 1; opt-in via `GroundEffectStrength` (default 0, byte-identical).
+   φ = (16 h/b)² / (1 + (16 h/b)²) and scales the **lift-curve slope** by the
+   φ-reduced induced-angle ratio, so the ground-effect C_L is the wing's own (attached)
+   C_L times `1 + strength · (a_ge/a_free − 1) · smoothstep(1 − h/b)` (a_ge/a_free is
+   the 3-D lift-slope ratio with the effective AR raised to AR/φ; ≈ +10–11 % at
+   h/b ≈ 0.1 for AR ≈ 5.6, e ≈ 0.8). Because the factor multiplies the wing's own
+   C_L, the increment is **zero at the zero-lift alpha, sign-correct at negative alpha,
+   and vanishes in the stalled region** (it is not an additive constant). Opt-in via
+   `GroundEffectStrength` (default 0, byte-identical). Measured C_L / C_D (strength 1,
+   default AR 5.58, e 0.8, C_Lα 5.0):
+
+   | alpha | h/b | C_L | C_D |
+   | --- | --- | --- | --- |
+   | 0.0 | 0.1 | 0.166243 | 0.022155 |
+   | 0.0 | 0.5 | 0.150414 | 0.022581 |
+   | 0.0 | 1.0 | 0.150000 | 0.022600 |
+   | 0.0 | 2.0 | 0.150000 | 0.022604 |
+   | 0.0 | free | 0.150000 | 0.022606 |
+   | 0.1 | 0.1 | 0.720385 | 0.042683 |
+   | 0.1 | 0.5 | 0.651794 | 0.050689 |
+   | 0.1 | 1.0 | 0.650000 | 0.051036 |
+   | 0.1 | 2.0 | 0.650000 | 0.051124 |
+   | 0.1 | free | 0.650000 | 0.051153 |
+
+   The C_L ratio at h/b = 0.1 is 1.108 at **both** alpha 0 and 0.1 (the factor is
+   multiplicative, independent of alpha); C_D falls monotonically toward the free-air
+   value and never rises above it.
 3. **Centre of gravity + fuel/inertia:** per-tank mass and arm, moving CoG and the
    resulting inertia change. This is where the reverted step 3 belongs — a mass-ratio
    inertia scale is wrong; the real effect needs the tank geometry.
@@ -146,3 +170,4 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 - 2026-12-02 — remaining work 2: ground effect (McCormick induced-drag factor φ = (16 h/b)²/(1+(16 h/b)²) + smoothstep lift increment fading to zero at h/b = 1; opt-in `GroundEffectStrength`, default 0); 6 tests, default trajectory bit-identical.
 - 2026-12-02 — remaining work 4: propwash on the tail (opt-in `PropwashTailFactor`, default 0; momentum-theory Δq = T/A_disc summed over centreline engines, applied to the elevator and rudder control moments only); 6 tests, default trajectory bit-identical.
 - 2026-12-02 — review: recoil default 0 (off) + propellant-gas factor documented; step 3 (mass-ratio inertia) reverted as physically wrong; notes added (data pass, multiplayer turbulence, propwash-on-tail, flaky Ju 88 takeoff).
+- 2026-12-02 — review fix (remaining work 2): the ground-effect lift term is now a **lift-curve-slope factor proportional to the wing's own C_L** (not an additive constant). `C_L,ge = C_L · (1 + strength · (a_ge/a_free − 1) · smoothstep(1 − h/b))`, with a_ge/a_free the 3-D lift-slope ratio at effective AR = AR/φ (≈ +10–11 % at h/b ≈ 0.1). The increment is now zero at the zero-lift alpha, sign-correct at negative alpha and vanishes in the stall; drag still never increases. 5 new tests (zero-lift, negative-alpha sign, ratio bound, proportional-to-base, drag-never-increases); 263 tests green, default trajectory bit-identical (golden 13458062910915085014).

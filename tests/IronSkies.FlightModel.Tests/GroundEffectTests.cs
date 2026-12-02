@@ -6,9 +6,12 @@ namespace IronSkies.FlightModel.Tests;
 
 /// <summary>
 /// Spec 0012 remaining work 2: ground effect. Within about one span of the terrain the
-/// induced drag falls (McCormick's factor φ = (16 h/b)² / (1 + (16 h/b)²)) and the lift
-/// curve gains an increment that fades to zero at h/b ≈ 1. Default strength 0 leaves the
-/// pre-spec behaviour byte-identical.
+/// induced drag falls (McCormick's factor φ = (16 h/b)² / (1 + (16 h/b)²)) and the
+/// <em>lift-curve slope</em> rises: the ground-effect C_L is the wing's own (attached) C_L
+/// scaled by the ratio of the ground-effect to the free-air 3-D lift slopes, faded to zero
+/// at h/b ≈ 1. Because the factor multiplies the wing's own C_L, the increment is zero at
+/// the zero-lift alpha, has the same sign as C_L at negative alpha, and vanishes in the
+/// stalled region. Default strength 0 leaves the pre-spec behaviour byte-identical.
 /// </summary>
 public class GroundEffectTests
 {
@@ -56,16 +59,16 @@ public class GroundEffectTests
     }
 
     [Fact]
-    public void GroundEffectLiftIncrement_FadesToZeroAtOneSpan()
+    public void GroundEffectLift_FadesToZeroAtOneSpan()
     {
         AircraftDefinition d = Def(1.0);
         double clFree = AeroModel.LiftCoefficient(d, 0.0, 0.0, 0.0);
 
-        // The increment is maximum at the ground and zero at/above h/b = 1.
+        // The factor is maximum at the ground and exactly 1 at/above h/b = 1.
         double clGround = AeroModel.LiftCoefficient(d, 0.0, 0.0, 0.0, 0.0);
         double clOne = AeroModel.LiftCoefficient(d, 0.0, 0.0, 0.0, 1.0);
         double clBeyond = AeroModel.LiftCoefficient(d, 0.0, 0.0, 0.0, 1.5);
-        Assert.True(clGround > clFree, "the lift increment should be positive at the ground");
+        Assert.True(clGround > clFree, "the lift factor should be > 1 at the ground");
         Assert.Equal(clFree, clOne, 15);
         Assert.Equal(clFree, clBeyond, 15);
     }
@@ -73,7 +76,7 @@ public class GroundEffectTests
     [Fact]
     public void GroundEffect_IsSmoothAcrossTheFadeoutHeight()
     {
-        // No step in CL or CD as the wing crosses h/b = 1: the increment fades with a
+        // No step in CL or CD as the wing crosses h/b = 1: the factor fades with a
         // smoothstep (C1) and the McCormick factor is smooth, so the change across the
         // fade-out height is tiny compared with the change from free air to the ground.
         AircraftDefinition d = Def(1.0);
@@ -97,22 +100,121 @@ public class GroundEffectTests
     }
 
     [Fact]
-    public void GroundEffect_NeverNegativeOrBeyondTextbookLimit()
+    public void GroundEffect_FactorNeverBelowOneOrBeyondBound()
     {
+        // The factor is always ≥ 1 (the lift magnitude never drops in ground effect) and never
+        // exceeds the 2-D limit: the 3-D slope can at most reach the 2-D slope, so the gain is
+        // bounded by K = a/(π e AR − a) (the free-air → 2-D slope ratio minus 1). The factor
+        // is checked directly (not the absolute ΔC_L, which scales with the base C_L).
         AircraftDefinition d = Def(1.0);
-        double clFree = AeroModel.LiftCoefficient(d, 0.1, 0.0, 0.0);
+        double piEAr = DeterministicMath.Pi * d.OswaldEfficiency * d.AspectRatio;
+        double kMax = d.ClAlphaPerRad / (piEAr - d.ClAlphaPerRad);
 
         for (int i = 0; i <= 40; i++)
         {
             double hb = i * 0.1; // 0 … 4 spans
             double cl = AeroModel.LiftCoefficient(d, 0.1, 0.0, 0.0, hb);
+            double clFree = AeroModel.LiftCoefficient(d, 0.1, 0.0, 0.0);
             double cd = AeroModel.DragCoefficient(d, 0.1, 0.0, 0.0, 0.0, 0.0, hb);
             Assert.True(cd >= 0.0, $"drag must never be negative at h/b={hb:F2}");
             Assert.True(cl >= clFree - 1e-12,
-                $"the lift increment must never be negative at h/b={hb:F2}");
-            // The increment is bounded by the documented maximum (0.1 ΔC_L at strength 1).
-            Assert.True(cl - clFree <= 0.1 + 1e-12,
-                $"the lift increment must not exceed the textbook bound at h/b={hb:F2}");
+                $"the lift factor must never be below 1 at h/b={hb:F2}");
+            Assert.True(cl - clFree <= kMax * clFree + 1e-12,
+                $"the lift-slope gain must not exceed the 2-D limit at h/b={hb:F2}");
+        }
+    }
+
+    [Fact]
+    public void GroundEffectLift_IsZeroAtTheZeroLiftAlpha()
+    {
+        // The defect fix: the increment is proportional to the wing's own C_L, so at the
+        // zero-lift alpha (C_L = 0) the ground-effect C_L must stay 0 — no additive constant.
+        AircraftDefinition d = Def(1.0);
+        double alpha0 = -d.Cl0 / d.ClAlphaPerRad; // zero-lift alpha (attached, linear region)
+
+        double clFree = AeroModel.LiftCoefficient(d, alpha0, 0.0, 0.0);
+        Assert.True(DeterministicMath.Abs(clFree) < 1e-12,
+            $"base C_L at the zero-lift alpha should be 0: {clFree:E3}");
+
+        double clGround = AeroModel.LiftCoefficient(d, alpha0, 0.0, 0.0, 0.0);
+        Assert.True(DeterministicMath.Abs(clGround) < 1e-12,
+            $"ground-effect C_L at the zero-lift alpha must be 0: {clGround:E3}");
+    }
+
+    [Fact]
+    public void GroundEffectLift_HasSameSignAsBaseLiftAtNegativeAlpha()
+    {
+        // The defect fix: at negative alpha the increment must have the same sign as C_L
+        // (more negative), not add lift to a nose-down wing.
+        AircraftDefinition d = Def(1.0);
+        double alpha = -0.1; // attached (|alpha| < stall), negative C_L
+
+        double clFree = AeroModel.LiftCoefficient(d, alpha, 0.0, 0.0);
+        double clGround = AeroModel.LiftCoefficient(d, alpha, 0.0, 0.0, 0.1);
+        Assert.True(clFree < 0.0, $"base C_L should be negative at negative alpha: {clFree:F6}");
+        Assert.True(clGround < clFree,
+            $"ground-effect C_L must be more negative: free={clFree:F6} ground={clGround:F6}");
+        Assert.True(clGround - clFree < 0.0,
+            "the increment must have the same (negative) sign as C_L");
+    }
+
+    [Fact]
+    public void GroundEffectLift_RatioAtTenthSpanIsWithinTextbookBound()
+    {
+        // The lift-slope gain at h/b ≈ 0.1 is ~10–11 % for a typical fighter (AR ≈ 5.6,
+        // e ≈ 0.8), within the 10–15 % textbook range. The ratio is the ground-effect C_L
+        // over the free-air C_L at the same (attached, positive) alpha.
+        AircraftDefinition d = Def(1.0);
+        double alpha = 0.1;
+        double clFree = AeroModel.LiftCoefficient(d, alpha, 0.0, 0.0);
+        double clNear = AeroModel.LiftCoefficient(d, alpha, 0.0, 0.0, 0.1);
+        double ratio = clNear / clFree;
+        Assert.True(ratio > 1.08 && ratio < 1.18,
+            $"lift ratio at h/b=0.1 should be within the ~10–15 % textbook bound: {ratio:F5}");
+    }
+
+    [Fact]
+    public void GroundEffectLift_IncrementIsProportionalToBaseLift()
+    {
+        // The defect fix: the ground-effect C_L is the base C_L scaled by a factor that
+        // depends only on h/b (not alpha), so the ratio is constant across alpha — including
+        // the stalled region — rather than an additive constant that would add lift at any
+        // alpha (zero-lift, negative, stalled).
+        AircraftDefinition d = Def(1.0);
+        double[] alphas = { -0.1, 0.0, 0.1, 0.2, 0.5 }; // attached + stalled
+        double ratio0 = 0.0;
+        foreach (double alpha in alphas)
+        {
+            double clFree = AeroModel.LiftCoefficient(d, alpha, 0.0, 0.0);
+            if (DeterministicMath.Abs(clFree) < 1e-6)
+            {
+                continue; // skip the near-zero-lift alpha (ratio 0/0)
+            }
+
+            double clNear = AeroModel.LiftCoefficient(d, alpha, 0.0, 0.0, 0.1);
+            double ratio = clNear / clFree;
+            if (ratio0 == 0.0)
+            {
+                ratio0 = ratio;
+            }
+
+            Assert.Equal(ratio0, ratio, 10);
+        }
+    }
+
+    [Fact]
+    public void GroundEffect_DragNeverIncreases()
+    {
+        // The induced drag is reduced by φ and based on the base C_L, so the ground effect
+        // can only lower the drag, never raise it (the textbook behaviour).
+        AircraftDefinition d = Def(1.0);
+        double cdFree = AeroModel.DragCoefficient(d, 0.1, 0.0, 0.0, 0.0, 0.0);
+        for (int i = 0; i <= 40; i++)
+        {
+            double hb = i * 0.1; // 0 … 4 spans
+            double cd = AeroModel.DragCoefficient(d, 0.1, 0.0, 0.0, 0.0, 0.0, hb);
+            Assert.True(cd <= cdFree + 1e-12,
+                $"drag must never increase in ground effect at h/b={hb:F2}: ge={cd:F6} free={cdFree:F6}");
         }
     }
 

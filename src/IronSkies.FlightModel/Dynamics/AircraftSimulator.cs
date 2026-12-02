@@ -325,7 +325,8 @@ public sealed class AircraftSimulator
         Vec3 vhat = airspeed > MinSpeedForAero ? airVelocityBody / airspeed : Vec3.Zero;
 
         // Ground effect (spec 0012 remaining work 2): within about one span of the terrain
-        // the induced drag falls and the lift curve gains an increment. h is the height of
+        // the induced drag falls and the lift-curve slope rises (the ground-effect C_L is the
+        // wing's own C_L scaled by the φ-reduced induced-angle ratio). h is the height of
         // the wing (≈ the CoG; the data has no separate wing z offset) above the terrain
         // under the aircraft; b is the wing span. Default strength 0 leaves h/b = ∞, so the
         // coefficients are unchanged and the trajectory is byte-identical.

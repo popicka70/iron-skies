@@ -10,20 +10,11 @@ namespace IronSkies.FlightModel.Aero;
 /// </summary>
 public static class AeroModel
 {
-    /// <summary>
-    /// Maximum lift-coefficient increment from ground effect at the ground (h/b = 0) with
-    /// strength 1. An engineering value: a wing in ground effect gains a few percent of
-    /// lift at a given alpha; 0.1 ΔC_L is a conservative, bounded figure. Scaled by the
-    /// per-aircraft <see cref="AircraftDefinition.GroundEffectStrength"/> and faded to
-    /// zero at h/b = 1 (spec 0012 remaining work 2).
-    /// </summary>
-    private const double GroundEffectLiftSlope = 0.1;
-
     /// <summary>Lift coefficient from the table (or linear model) plus control/flap deltas.</summary>
     /// <param name="heightOverSpan">
     /// Wing height above the terrain divided by the wing span (h/b). The default
-    /// (<see cref="double.PositiveInfinity"/>) is free air, so the ground-effect lift
-    /// increment is zero and the result is unchanged. Only active when the definition sets
+    /// (<see cref="double.PositiveInfinity"/>) is free air, so the ground-effect factor is
+    /// exactly 1 and the result is unchanged. Only active when the definition sets
     /// <see cref="AircraftDefinition.GroundEffectStrength"/> &gt; 0.
     /// </param>
     public static double LiftCoefficient(
@@ -54,8 +45,13 @@ public static class AeroModel
             }
         }
 
-        double increment = GroundEffectLiftIncrement(d, heightOverSpan);
-        return increment == 0.0 ? cl : cl + increment;
+        // Ground effect raises the lift-curve slope: the factor multiplies the wing's own
+        // (attached) C_L, so the increment is zero at the zero-lift alpha, has the same sign
+        // as C_L at negative alpha, and vanishes in the stalled (flat-plate) region. The
+        // factor is exactly 1 (no change) when off or in free air, so the default path is
+        // byte-identical.
+        double factor = GroundEffectLiftFactor(d, heightOverSpan);
+        return factor == 1.0 ? cl : cl * factor;
     }
 
     /// <summary>Drag coefficient: table (or parasite + induced) plus configuration deltas.</summary>
@@ -139,9 +135,19 @@ public static class AeroModel
             return 1.0;
         }
 
-        double x = 16.0 * heightOverSpan;
-        double phi = x * x / (1.0 + x * x);
+        double phi = McCormickPhi(heightOverSpan);
         return 1.0 - d.GroundEffectStrength * (1.0 - phi);
+    }
+
+    /// <summary>
+    /// McCormick's induced-drag factor φ = (16 h/b)² / (1 + (16 h/b)²): 1 in free air,
+    /// 0 at the ground. Smooth and monotonic in h/b. See McCormick, <em>Aerodynamics,
+    /// Aeronautics, and Flight Mechanics</em>, ch. 12 (ground effect).
+    /// </summary>
+    private static double McCormickPhi(double heightOverSpan)
+    {
+        double x = 16.0 * heightOverSpan;
+        return x * x / (1.0 + x * x);
     }
 
     /// <summary>
@@ -166,19 +172,48 @@ public static class AeroModel
     }
 
     /// <summary>
-    /// Lift-coefficient increment from ground effect: <c>strength · GroundEffectLiftSlope ·
-    /// smoothstep(1 − h/b)</c>, fading to zero at h/b = 1 with a continuous slope (no step
-    /// as the wing leaves ground effect). Zero when off (default) or in free air.
+    /// Ground-effect lift factor <c>C_L,ge / C_L = 1 + strength · (a_ge / a_free − 1) ·
+    /// smoothstep(1 − h/b)</c>. Ground effect raises the <em>lift-curve slope</em>, so the
+    /// increment is proportional to the wing's own (attached) C_L — it is zero at the
+    /// zero-lift alpha, has the same sign as C_L at negative alpha, and vanishes in the
+    /// stalled (flat-plate) region. In ground effect the effective aspect ratio rises to
+    /// <c>AR / φ</c> (McCormick's φ), so the 3-D lift slope <c>a = a0 / (1 + a0/(π e AR))</c>
+    /// increases. With <c>K = a0/(π e AR) = a/(π e AR − a)</c> (a = the free-air 3-D slope,
+    /// <see cref="AircraftDefinition.ClAlphaPerRad"/>), the slope ratio is
+    /// <c>(1 + K)/(1 + φ K)</c>; for a typical fighter (AR ≈ 5.6, e ≈ 0.8) this is a
+    /// <b>+10–11 % lift-slope gain at h/b ≈ 0.1</b>, matching the textbook figure. The
+    /// per-aircraft strength scales the gain and a smoothstep (C1) fades it to zero at
+    /// <c>h/b = 1</c>. Returns exactly 1 (no change) when off (strength 0) or in free air,
+    /// so the default path is byte-identical. See McCormick, <em>Aerodynamics, Aeronautics,
+    /// and Flight Mechanics</em>, ch. 12; Hoerner, <em>Fluid-Dynamic Lift</em>, ch. 14.
     /// </summary>
-    private static double GroundEffectLiftIncrement(AircraftDefinition d, double heightOverSpan)
+    private static double GroundEffectLiftFactor(AircraftDefinition d, double heightOverSpan)
     {
         if (d.GroundEffectStrength <= 0.0 || double.IsInfinity(heightOverSpan))
         {
-            return 0.0;
+            return 1.0;
         }
 
+        // Smoothstep fade to zero at h/b = 1 (C1 continuous, no step as the wing leaves
+        // ground effect). Zero at/above one span, so the factor is exactly 1 there.
         double t = DeterministicMath.Clamp(1.0 - heightOverSpan, 0.0, 1.0);
-        double smooth = t * t * (3.0 - 2.0 * t);
-        return d.GroundEffectStrength * GroundEffectLiftSlope * smooth;
+        double fade = t * t * (3.0 - 2.0 * t);
+        if (fade <= 0.0)
+        {
+            return 1.0;
+        }
+
+        // Lift-slope gain from the φ-reduced induced angle (effective AR → AR/φ). K is the
+        // ratio of the 2-D to the free-air 3-D lift slope; clamp it to ≥ 0 (a wing already
+        // at the 2-D slope cannot gain more).
+        double piEAr = DeterministicMath.Pi * d.OswaldEfficiency * d.AspectRatio;
+        double a = d.ClAlphaPerRad;
+        double denom = piEAr - a;
+        double k = denom > 0.0 ? a / denom : 0.0;
+
+        double phi = McCormickPhi(heightOverSpan);
+        double slopeRatio = (1.0 + k) / (1.0 + phi * k);
+
+        return 1.0 + d.GroundEffectStrength * (slopeRatio - 1.0) * fade;
     }
 }
