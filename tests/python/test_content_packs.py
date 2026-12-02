@@ -471,3 +471,40 @@ class ContentPackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MemberPathSafetyTests(unittest.TestCase):
+    """Manifest ``recreate`` entries and installed member lists cannot leave the root."""
+
+    def test_member_path_rejects_escapes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "bundle"
+            root.mkdir()
+            for bad in ("", "/etc/passwd", "../outside.txt", "a/../../outside.txt",
+                        "a\\..\\outside.txt"):
+                with self.assertRaises(RuntimeError, msg=bad):
+                    fetch.member_path(root, bad)
+            self.assertEqual(fetch.member_path(root, "ortho/tile_01_02.jpg"),
+                             root / "ortho" / "tile_01_02.jpg")
+
+    def test_remove_members_does_not_delete_outside_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "bundle"
+            root.mkdir()
+            outside = Path(tmp) / "keep.txt"
+            outside.write_text("keep", encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                fetch.remove_members(root, ["../keep.txt"])
+            self.assertTrue(outside.is_file())
+
+    def test_recreate_members_only_writes_jpg_bin_inside_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "bundle"
+            (root / "ortho").mkdir(parents=True)
+            (root / "ortho" / "tile_00_00.jpg").write_bytes(b"jpg")
+            fetch.recreate_members(root, {"recreate": ["ortho/tile_00_00.jpg.bin"]})
+            self.assertEqual((root / "ortho" / "tile_00_00.jpg.bin").read_bytes(), b"jpg")
+            for bad in ("../evil.jpg.bin", "ortho/tile_00_00.txt"):
+                with self.assertRaises(RuntimeError, msg=bad):
+                    fetch.recreate_members(root, {"recreate": [bad]})
+            self.assertFalse((Path(tmp) / "evil.jpg.bin").exists())

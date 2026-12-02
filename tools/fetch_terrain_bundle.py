@@ -176,11 +176,26 @@ def verify_part_members(archive: Path, part: dict) -> list[str]:
     return logical
 
 
+def member_path(root: Path, relative: str) -> Path:
+    """``root / relative`` for a manifest/install-state member, refusing anything that
+    could leave ``root`` (absolute paths, ``..`` parts, empty names). Members come from
+    the manifest and ``.installed.json``, so they are checked like archive members."""
+    name = PurePosixPath(relative)
+    if not relative or name.is_absolute() or ".." in name.parts or "\\" in relative:
+        raise RuntimeError(f"unsafe member path: {relative!r}")
+    path = root / name
+    if not path.resolve().is_relative_to(root.resolve()):
+        raise RuntimeError(f"member path leaves {root}: {relative!r}")
+    return path
+
+
 def recreate_members(root: Path, part: dict) -> None:
     """Re-create ``*.jpg.bin`` files the packager de-duplicated against ``*.jpg``."""
     for relative in part.get("recreate", []):
-        destination = root / PurePosixPath(relative)
-        source = root / PurePosixPath(relative[:-4])  # strip ".bin"
+        if not relative.endswith(".jpg.bin"):
+            raise RuntimeError(f"unexpected recreate member: {relative!r}")
+        destination = member_path(root, relative)
+        source = member_path(root, relative[:-4])  # strip ".bin"
         if not source.is_file():
             raise RuntimeError(f"cannot recreate {relative}: {source} is missing")
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -189,7 +204,7 @@ def recreate_members(root: Path, part: dict) -> None:
 
 def remove_members(root: Path, members) -> None:
     for relative in members or []:
-        path = root / PurePosixPath(relative)
+        path = member_path(root, relative)
         try:
             path.unlink()
         except FileNotFoundError:
