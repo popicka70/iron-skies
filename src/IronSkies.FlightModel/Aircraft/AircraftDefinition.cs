@@ -50,9 +50,16 @@ public sealed class AircraftDefinition
     public double ClBetaPerRad { get; init; } = -0.08;
     public double ClAileronPerRad { get; init; } = 0.12;
     public double ClP { get; init; } = -0.40;
+
+    /// <summary>Rolling moment from rudder (roll due to rudder), per rad. Default 0.</summary>
+    public double ClRudderPerRad { get; init; } = 0.0;
+
     public double CnBetaPerRad { get; init; } = 0.10;
     public double CnRudderPerRad { get; init; } = 0.08;
     public double CnR { get; init; } = -0.15;
+
+    /// <summary>Yawing moment from aileron (adverse yaw), per rad. Default 0.</summary>
+    public double CnAileronPerRad { get; init; } = 0.0;
 
     // Inertia (diagonal, body axes)
     public double IxxKgM2 { get; init; } = 1200.0;

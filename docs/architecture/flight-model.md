@@ -35,8 +35,12 @@ m (V̇_b + ω × V_b) = F_aero + F_thrust + F_gravity_b + F_gear
 Rotation:
 
 ```
-I ω̇ + ω × (I ω) = M_aero + M_thrust + M_gear
+I ω̇ + ω × (I ω + L_prop) = M_aero + M_thrust + M_gear
 ```
+
+`L_prop` is the propeller spin angular momentum (per engine, along the thrust axis);
+`ω × L_prop` is the gyroscopic precession the airframe feels in pitch or yaw. It is zero
+unless an engine declares a `propellerInertiaKgM2`.
 
 Quaternion integration (normalised every step):
 
@@ -68,8 +72,8 @@ between samples, clamped outside the table):
 | `C_D` | α, Mach | parasite + induced + compressibility + flap/gear/radiator deltas |
 | `C_m` | α, Mach, q̂ | static stability, elevator, trim, power effects |
 | `C_Y` | β | sideslip |
-| `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron, adverse yaw |
-| `C_n` | β, p̂, r̂ | weathercock stability, yaw damping, rudder |
+| `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron, roll due to rudder |
+| `C_n` | β, p̂, r̂ | weathercock stability, yaw damping, rudder, adverse yaw (aileron) |
 
 `p̂ = p b / 2V`, `q̂ = q c̄ / 2V`, `r̂ = r b / 2V`.
 
@@ -116,7 +120,9 @@ Two fidelity levels, selected per aircraft:
 2. **Blade-element theory:** per-blade section lift/drag integrated over the disc;
    used for the advanced/study model and for validating (1).
 
-Both produce thrust, torque (→ rolling moment on the airframe), and slipstream.
+Both produce thrust, torque (→ rolling moment on the airframe), slipstream, and — when a
+`propellerInertiaKgM2` is declared — a gyroscopic precession moment `ω × L_prop` that
+couples pitch and yaw rate into a roll/yaw reaction (spec 0012 step 2).
 
 ### Multiple engines (spec 0011 S1, ADR-0012)
 

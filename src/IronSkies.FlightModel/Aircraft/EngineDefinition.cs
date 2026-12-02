@@ -36,6 +36,12 @@ public sealed class EngineDefinition
     /// <summary>Propeller diameter used for windmilling/feather drag. 0 disables the drag term.</summary>
     public double PropellerDiameterM { get; init; }
 
+    /// <summary>
+    /// Propeller + spinner moment of inertia about the spin axis (kg·m²). 0 (default)
+    /// disables the gyroscopic precession moment. A typical WW2 prop is ~5–15 kg·m².
+    /// </summary>
+    public double PropellerInertiaKgM2 { get; init; }
+
     public double MaxStaticThrustN { get; init; } = 8000.0;
     public double FuelBurnKgPerSecondAtFullThrottle { get; init; } = 0.05;
     public double PropellerEfficiency { get; init; } = 0.85;
@@ -98,6 +104,12 @@ public sealed class EngineDefinition
         {
             throw new InvalidOperationException(
                 $"{aircraftId}: engine '{Id}' propellerDiameterM must be 0…10 m.");
+        }
+
+        if (PropellerInertiaKgM2 < 0.0 || PropellerInertiaKgM2 > 50.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' propellerInertiaKgM2 must be 0…50.");
         }
     }
 }

@@ -331,6 +331,7 @@ public sealed class AircraftSimulator
             - vhat * drag
             + new Vec3(0.0, side, 0.0);
         Vec3 engineMomentBody = Vec3.Zero;
+        Vec3 propAngularMomentum = Vec3.Zero;
         double thrust = 0.0;
         double effectiveSpeed = DeterministicMath.Clamp(airspeed, 10.0, 450.0);
         for (int i = 0; i < _engineModels.Length; i++)
@@ -352,6 +353,16 @@ public sealed class AircraftSimulator
                     * DeterministicMath.TwoPi / 60.0;
                 double torque = engine.PowerWatts / omegaProp;
                 engineMomentBody += config.ThrustAxisBody * (-rotationSign * torque);
+            }
+
+            // Propeller angular momentum: a spinning prop resists axis changes, so a
+            // pitch or yaw rate produces a gyroscopic precession moment (ω × L). Off
+            // unless the engine declares a propeller inertia (spec 0012 step 2).
+            if (rotationSign != 0.0 && config.PropellerInertiaKgM2 > 0.0 && engine.Rpm > 1.0)
+            {
+                double omegaProp = engine.Rpm * DeterministicMath.TwoPi / 60.0;
+                propAngularMomentum += config.ThrustAxisBody
+                    * (config.PropellerInertiaKgM2 * omegaProp * rotationSign);
             }
 
             // A failed engine's propeller windmills (high drag); feathering reduces it.
@@ -383,8 +394,10 @@ public sealed class AircraftSimulator
         double rhat = airspeed > MinSpeedForAero ? omega.Z * d.WingSpanM / (2.0 * airspeed) : 0.0;
 
         double cm = AeroModel.PitchMomentCoefficient(d, alpha, elevator, qhat);
-        double rollCoef = d.ClBetaPerRad * beta + d.ClAileronPerRad * aileron + d.ClP * phat;
-        double yawCoef = d.CnBetaPerRad * beta + d.CnRudderPerRad * rudder + d.CnR * rhat;
+        double rollCoef = d.ClBetaPerRad * beta + d.ClAileronPerRad * aileron
+            + d.ClRudderPerRad * rudder + d.ClP * phat;
+        double yawCoef = d.CnBetaPerRad * beta + d.CnRudderPerRad * rudder
+            + d.CnAileronPerRad * aileron + d.CnR * rhat;
 
         Vec3 momentBody = new(
             qbar * d.WingAreaM2 * d.WingSpanM * rollCoef,
@@ -401,9 +414,12 @@ public sealed class AircraftSimulator
         State.VelocityEnu = q.Rotate(vBody);
         State.Position += State.VelocityEnu * dt;
 
-        // Rotational acceleration: I·ω̇ = M − ω × (I·ω), diagonal inertia.
+        // Rotational acceleration: I·ω̇ = M − ω × (I·ω + L_prop), diagonal inertia.
+        // L_prop is the propeller spin angular momentum; ω × L_prop is the gyroscopic
+        // precession the airframe feels when it pitches or yaws (spec 0012 step 2).
         Vec3 angularMomentum = new(
             d.IxxKgM2 * omega.X, d.IyyKgM2 * omega.Y, d.IzzKgM2 * omega.Z);
+        angularMomentum += propAngularMomentum;
         Vec3 gyroscopic = Vec3.Cross(omega, angularMomentum);
         omega += new Vec3(
             (momentBody.X - gyroscopic.X) / d.IxxKgM2 * dt,
