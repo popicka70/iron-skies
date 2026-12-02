@@ -3,7 +3,7 @@
   "source_url": "https://commons.wikimedia.org/wiki/File:Boeing_B-17F_Flying_Fortress_3-view_line_drawing.png",
   "author": "U.S. Military (USAAF T.O. 01-20EF-2, p. 2: dimensioned plan/front/side general arrangement)",
   "license": "Public domain",
-  "note": "Public-domain USAAF T.O. 01-20EF-2 general arrangement (committed with its .LICENSE). It is a dimensioned GA with internal arrangement detail, not a cutaway: the outer skin line is continuous on all three views, so the flood fill of the drawing's own lines is a solid silhouette once the dimension ink, callouts, propeller discs and dashed gear are erased. No typed silhouette_polygon is used. Side: nose left, drawn on the fuselage datum (the sloped line below is the 6 deg 33 min ground line), so no rotate_deg. Plan: nose DOWN on the sheet; rotate -90 makes it nose-right (the previous pass used +90 and built the mask tail-to-nose). Crop coordinates are post-upsample pixels (native x2).",
+  "note": "Public-domain USAAF T.O. 01-20EF-2 general arrangement (committed with its .LICENSE). It is a dimensioned GA with internal arrangement detail, not a cutaway: the outer skin line is continuous on all three views, so the flood fill of the drawing's own lines is a solid silhouette once the dimension ink, callouts, propeller discs and dashed gear are erased. No typed silhouette_polygon is used. Side: nose left, drawn on the fuselage datum (the sloped line below is the 6 deg 33 min ground line), so no rotate_deg. Plan: nose DOWN on the sheet; rotate +90 makes it nose-right (the previous pass used -90 and built the mask tail-to-nose). Crop coordinates are post-upsample pixels (native x2).",
   "threshold": 190,
   "upsample": 2,
   "close_px": 0,
@@ -821,7 +821,7 @@
       "close_px": 6,
       "mask_blob_min_px": 2000,
       "open_mask_px": 4,
-      "note": "T.O. 01-20EF-2 side elevation, nose-left, nose-right after no flip. Drawn on the fuselage datum: the dash-dot datum runs horizontally through the nose (fit below 0.3 deg) and the sloped 6 deg 33 min line below it is the ground line, so no rotate_deg is applied. The drawing is in flight (wheels retracted and dashed), so sy = sx from the printed 74'-8.90\" length; the drawn fin-top-to-belly height is 5.94 m against the published 5.82 m three-point height. Dimension ink, propeller blades, the sloped ground line and the dashed retracted gear are erased before the flood fill; the remaining 1-2 px callout stubs are removed with open_mask_px."
+      "note": "T.O. 01-20EF-2 side elevation, nose-left, nose-right after no flip. Drawn on the fuselage datum: the dash-dot datum runs horizontally through the nose (least-squares fit 0.17 deg, scan skew) and the sloped 6 deg 33 min line below it is the ground line, so no rotate_deg is applied. The drawing is in flight (wheels retracted and dashed), so sy = sx from the printed 74'-8.90\" length; the drawn fin-top-to-belly height is 5.94 m against the published 5.82 m three-point height. Dimension ink, propeller blades, the sloped ground line and the dashed retracted gear are erased before the flood fill; the remaining 1-2 px callout stubs are removed with open_mask_px."
     },
     "top": {
       "crop": [
@@ -836,7 +836,7 @@
       "span_m": 31.632,
       "close_px": 6,
       "mask_blob_min_px": 2000,
-      "note": "T.O. 01-20EF-2 plan, drawn nose-DOWN (nose at the bottom of the sheet, tailplane at the top). rotate -90 makes it nose-right; flip_y puts starboard at the top. The previous pass rotated +90, which put the drawing's tailplane at the model's nose (the rejected overlay). The plan draws all four full cowled nacelles on the printed axes; the propeller blades, spinners and the dimension/sweepback ink are erased. 103'-9.38\" span and 74'-8.90\" length are printed on the sheet.",
+      "note": "T.O. 01-20EF-2 plan, drawn nose-DOWN (nose at the bottom of the sheet, tailplane at the top). rotate +90 makes it nose-right; flip_y puts starboard at the top. The previous pass rotated -90, which put the drawing's tailplane at the model's nose (the rejected overlay). The plan draws all four full cowled nacelles on the printed axes; the propeller blades, spinners and the dimension/sweepback ink are erased. 103'-9.38\" span and 74'-8.90\" length are printed on the sheet.",
       "open_mask_px": 3
     },
     "front": {
