@@ -108,11 +108,16 @@ RUDDER_HINGE_S = 16.55
 FUSELAGE_END_S = 17.72
 
 # Side-view outline windows: the mask is a propeller blade, a nacelle/wheel,
-# the astrodome or the fin at these stations, never the fuselage.
+# the astrodome or the fin at these stations, never the fuselage. The nose
+# (s 0-4.2 top, 0-3.4 bottom, 0-4.6 half width) is windowed too: the traced
+# profile there jumps up to 0.25 m between 5 cm samples (glazing frames, the
+# THRUST/FUSELAGE callouts) and lofted into a washboard, so the nose follows
+# the drawing's anchors measured every 0.5-1.0 m instead.
 FUSELAGE_TOP = BP.top_curve(
-    windows=[(_y(5.15), _y(5.85)), (_y(11.55), _y(12.45)),
+    windows=[(_y(0.0), _y(4.2)), (_y(5.15), _y(5.85)), (_y(11.55), _y(12.45)),
              (_y(13.80), _y(FUSELAGE_END_S + 0.4))],
-    anchors=[(_y(0.0), _z(-1.08)), (_y(1.0), _z(-0.76)), (_y(2.0), _z(-0.61)),
+    anchors=[(_y(0.0), _z(-1.08)), (_y(0.5), _z(-0.88)), (_y(1.0), _z(-0.76)),
+             (_y(1.5), _z(-0.67)), (_y(2.0), _z(-0.61)), (_y(2.5), _z(-0.43)),
              (_y(3.0), _z(-0.24)), (_y(3.6), _z(-0.17)), (_y(4.2), _z(-0.15)),
              (_y(5.0), _z(-0.12)), (_y(6.0), _z(-0.10)), (_y(8.0), _z(-0.12)),
              (_y(10.0), _z(-0.17)), (_y(11.0), _z(-0.21)), (_y(11.55), _z(-0.23)),
@@ -121,7 +126,7 @@ FUSELAGE_TOP = BP.top_curve(
              (_y(17.0), _z(-0.78)), (_y(FUSELAGE_END_S), _z(-1.05))],
     radius=2)
 FUSELAGE_BOTTOM = BP.bottom_curve(
-    windows=[(_y(3.40), _y(10.20)), (_y(13.90), _y(FUSELAGE_END_S + 0.4))],
+    windows=[(_y(0.0), _y(10.20)), (_y(13.90), _y(FUSELAGE_END_S + 0.4))],
     anchors=[(_y(0.0), _z(-1.39)), (_y(0.6), _z(-1.62)), (_y(1.2), _z(-1.90)),
              (_y(2.0), _z(-2.25)), (_y(3.0), _z(-2.37)), (_y(3.40), _z(-2.39)),
              (_y(10.20), _z(-2.36)), (_y(11.0), _z(-2.30)), (_y(12.0), _z(-2.23)),
@@ -133,7 +138,7 @@ FUSELAGE_BOTTOM = BP.bottom_curve(
 # cabin. The wing (s 4.6-10.6) and tailplane (14.2-17.7) windows end past the
 # planform edge and carry an anchor, so the pchip cannot overshoot to the span.
 FUSELAGE_HALF_WIDTH = BP.half_width_curve(
-    windows=[(_y(4.60), _y(10.60)), (_y(14.20), _y(FUSELAGE_END_S))],
+    windows=[(_y(0.0), _y(10.60)), (_y(14.20), _y(FUSELAGE_END_S))],
     anchors=[(_y(0.0), 0.08), (_y(0.5), 0.56), (_y(1.0), 0.76), (_y(1.5), 0.86),
              (_y(2.0), 0.94), (_y(2.5), 1.02), (_y(3.0), 1.06), (_y(3.5), 1.12),
              (_y(4.0), 1.19), (_y(4.60), 1.22), (_y(10.60), 1.22),
@@ -790,14 +795,9 @@ def build_guns(exterior, mats):
 
 def build_details(exterior, mats):
     dark, metal = mats["dark"], mats["metal"]
-    # Black anti-glare panel on the solid nose top, aft of the glazing and
-    # ahead of the windscreen.
-    for st in stations(1.05, 4.10, 0.22):
-        y = _y(st)
-        width, top, _, _ = fuselage_station_at(y)
-        p = upper_surface_z(y, 0.0, 0.010)
-        box(f"AntiGlare{st:.2f}", (0.0, y, p), (min(width * 1.25, 1.05), 0.20, 0.012),
-            exterior, dark)
+    # No separate anti-glare panel: on an Olive Drab airframe the nose top is
+    # the same matt OD 41. (Flat boxes stacked down the curved nose read as a
+    # dark washboard in every front view.)
     # Astrodome behind the cockpit.
     ay = _y(12.15)
     width, top, _, _ = fuselage_station_at(ay)
