@@ -246,6 +246,52 @@ def bake_paint(targets: Sequence[bpy.types.Object], aircraft: str, output_path: 
     side = _mix(nodes, links, side_s, side_p, port)
     top = _weight(nodes, links, normal, "Z", 1.0, 0.30, 0.62)
     bottom = _weight(nodes, links, normal, "Z", -1.0, 0.30, 0.62)
+
+    # A side projection is two-dimensional in (y, z): a fuselage star, code or
+    # stripe also lands on every outboard surface at the same (y, z), which is
+    # how the B-26's star-and-bar bled onto the nacelle shoulders. A scheme can
+    # opt in to keeping side markings on the fuselage/fin only; outboard
+    # side-facing faces then take the plan-view base colour split at the NG
+    # demarcation line (the plan views still carry their own stripes/insignia).
+    rule = scheme.get("side_outboard")
+    if rule:
+        sep = nodes.new("ShaderNodeSeparateXYZ")
+        links.new(position, sep.inputs["Vector"])
+        feather = float(rule.get("feather_m", 0.06))
+        attribute = rule.get("attribute")
+        if attribute:
+            # Per-mesh tag: 1 on the fuselage and fin, 0 on wings, nacelles and
+            # tail surfaces. This is the only reliable separator where the wing
+            # root overlaps the fuselage in |x|.
+            attr = nodes.new("ShaderNodeAttribute")
+            attr.attribute_name = attribute
+            outboard = nodes.new("ShaderNodeMath")
+            outboard.operation = "SUBTRACT"
+            outboard.inputs[0].default_value = 1.0
+            links.new(attr.outputs["Fac"], outboard.inputs[1])
+            outboard_socket = outboard.outputs[0]
+        else:
+            abs_x = nodes.new("ShaderNodeMath")
+            abs_x.operation = "ABSOLUTE"
+            links.new(sep.outputs["X"], abs_x.inputs[0])
+            outboard = nodes.new("ShaderNodeMapRange")
+            outboard.interpolation_type = "SMOOTHSTEP"
+            outboard.inputs["From Min"].default_value = float(rule["max_abs_x_m"]) - 0.5 * feather
+            outboard.inputs["From Max"].default_value = float(rule["max_abs_x_m"]) + 0.5 * feather
+            links.new(abs_x.outputs[0], outboard.inputs["Value"])
+            outboard_socket = outboard.outputs["Result"]
+        demarc = float(rule["demarc_z_m"])
+        above = nodes.new("ShaderNodeMapRange")
+        above.interpolation_type = "SMOOTHSTEP"
+        above.inputs["From Min"].default_value = demarc - 0.5 * feather
+        above.inputs["From Max"].default_value = demarc + 0.5 * feather
+        links.new(sep.outputs["Z"], above.inputs["Value"])
+        below = nodes.new("ShaderNodeMath")
+        below.operation = "SUBTRACT"
+        below.inputs[0].default_value = 1.0
+        links.new(above.outputs["Result"], below.inputs[1])
+        plain = _mix(nodes, links, upper, lower, below.outputs[0])
+        side = _mix(nodes, links, side, plain, outboard_socket)
     colour = _mix(nodes, links, side, upper, top)
     colour = _mix(nodes, links, colour, lower, bottom)
 

@@ -1,0 +1,31 @@
+Martin B-26B/C Marauder recognition card, US War Department FM 30-30
+(April 1943), reproduced from a period copy.
+
+Source
+------
+Wikimedia Commons: https://commons.wikimedia.org/wiki/File:B-26_MARAUDER_3view.jpg
+Original upload (Flickr): https://www.flickr.com/photos/36131565@N05/4114101421/
+"B-26 MARAUDER", uploaded 2009-11-18 by digitalcamouflage7.
+Retrieved 2026-12-02. 2952 x 1788 px JPEG, 1.5 MB.
+
+The card itself: War Department FM 30-30 / Navy Department BUAER 3,
+April 1943, "B-26 'MARAUDER'", Army B-26B, C (B-26 series), medium bomber.
+It prints span 71 ft, length 58 ft 3 in, speed over 300 mph, service ceiling
+over 23,000 ft.
+
+Licence
+-------
+Public domain. The Commons file page records "Public domain" (PD,
+UsageTerms: Public domain) and the underlying card is a work of the United
+States federal government (War Department / Navy Department, 1943), not
+subject to copyright in the United States under 17 U.S.C. Sec. 105.
+
+Use in this repository
+----------------------
+Reference only; never shipped in the game. The **plan** and **front**
+silhouettes are cropped from this card and traced into
+`art/aircraft/b26b/profiles.json` by `tools/blueprint_clean.py` +
+`tools/blueprint_extract.py`. The side view is taken from the AN 01-35E-2
+general arrangement (see its own .LICENSE); each view records its source in
+`art/aircraft/b26b/blueprint.json`. The model geometry is in-house work under
+CC BY 4.0.

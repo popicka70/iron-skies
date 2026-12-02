@@ -59,7 +59,7 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PPM = 100.0
@@ -209,7 +209,7 @@ def rotate_view(image: Image.Image, degrees: float,
 
 def solid_mask(gray: Image.Image, crop: list[int], threshold: int,
                pad_white: bool = False, close_px: float = 0.0,
-               rotate_deg: float = 0.0) -> np.ndarray:
+               rotate_deg: float = 0.0, open_px: float = 0.0) -> np.ndarray:
     """Flood the background from the crop border; everything else is aircraft.
 
     The border is always padded with **white**, never with the surrounding
@@ -226,6 +226,15 @@ def solid_mask(gray: Image.Image, crop: list[int], threshold: int,
     left, top = max(0, x0), max(0, y0)
     right, bottom = min(gray.width, x1), min(gray.height, y1)
     region = gray.crop((left, top, right, bottom))
+    if open_px > 0.0:
+        # Remove thin annotation (dimension lines, leader lines, lettering)
+        # from a general-arrangement line drawing while keeping the heavier
+        # aircraft outline. Opening = erode ink then dilate it, in post-upsample
+        # pixels. Use it only on the view whose drawing needs it; the same page's
+        # side elevation is usually lofted without it.
+        size = max(3, int(round(open_px)) | 1)
+        region = region.filter(ImageFilter.MaxFilter(size)).filter(
+            ImageFilter.MinFilter(size))
     if close_px > 0.0:
         # Close the *cropped view*, not the whole page: a view may need a large
         # radius to seal the wing/control-surface gaps, while the same radius
@@ -246,6 +255,61 @@ def solid_mask(gray: Image.Image, crop: list[int], threshold: int,
     rows = np.where(mask.any(axis=1))[0]
     cols = np.where(mask.any(axis=0))[0]
     return mask[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+
+
+def open_mask(mask: np.ndarray, open_px: float) -> np.ndarray:
+    """Morphological opening of the finished silhouette, in post-upsample px.
+
+    A thin general arrangement carries dimension lines and callouts *outside*
+    the airframe. Erasing them from the ink before the flood fill
+    (`views.<name>.open_px`) also erodes the drawing's own thin outline and can
+    open a wing; opening the filled mask instead removes those thin strokes
+    without touching the drawn outline, because the airframe body is tens of
+    pixels thick everywhere.
+    """
+    if open_px <= 0.0:
+        return mask
+    size = max(3, int(round(open_px)) | 1)
+    image = Image.fromarray((mask * 255).astype(np.uint8))
+    image = image.filter(ImageFilter.MinFilter(size)).filter(ImageFilter.MaxFilter(size))
+    return np.asarray(image) >= 128
+
+
+def drop_small_mask_blobs(mask: np.ndarray, min_px: int) -> np.ndarray:
+    """Drop mask islands smaller than min_px (post-upsample px).
+
+    After the flood fill, every stroke of the drawing's lettering is its own
+    mask island unless a dimension line happens to touch it. On a thin general
+    arrangement the callout text sits in the open area around the airframe and
+    inflates the mask (and can stretch its bounding box); the airframe itself is
+    one component of hundreds of thousands of pixels. Components are 4-connected.
+    """
+    if min_px <= 0:
+        return mask
+    height, width = mask.shape
+    seen = np.zeros_like(mask, bool)
+    keep = np.zeros_like(mask, bool)
+    stack: list[tuple[int, int]] = []
+    for y0 in range(height):
+        row = mask[y0]
+        for x0 in np.flatnonzero(row & ~seen[y0]):
+            if seen[y0, x0]:
+                continue
+            stack.append((y0, int(x0)))
+            seen[y0, x0] = True
+            pixels: list[tuple[int, int]] = []
+            while stack:
+                y, x = stack.pop()
+                pixels.append((y, x))
+                for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    ny, nx = y + dy, x + dx
+                    if 0 <= ny < height and 0 <= nx < width and mask[ny, nx] and not seen[ny, nx]:
+                        seen[ny, nx] = True
+                        stack.append((ny, nx))
+            if len(pixels) >= min_px:
+                for p in pixels:
+                    keep[p] = True
+    return keep
 
 
 def resample(mask: np.ndarray, width_px: int, height_px: int) -> np.ndarray:
@@ -294,13 +358,16 @@ def extract_views(config: dict, ppm: float, work: Path) -> dict[str, np.ndarray]
             mask = solid_mask(gray, spec["crop"], threshold,
                               pad_white=bool(spec.get("pad_white", False)),
                               close_px=float(spec.get("close_px", 0.0)),
-                              rotate_deg=rotate_deg)
+                              rotate_deg=rotate_deg,
+                              open_px=float(spec.get("open_px", 0.0)))
         if spec.get("rotate"):
             mask = np.rot90(mask, k=int(spec["rotate"]) // 90)
         if spec.get("flip_x"):
             mask = mask[:, ::-1]
         if spec.get("flip_y"):
             mask = mask[::-1, :]
+        mask = open_mask(mask, float(spec.get("open_mask_px", 0.0)))
+        mask = drop_small_mask_blobs(mask, int(spec.get("mask_blob_min_px", 0)))
         height_px, width_px = mask.shape
         if name == "front":
             sx = spec["span_m"] / width_px

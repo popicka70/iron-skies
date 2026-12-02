@@ -62,6 +62,30 @@ public class GroundHandlingTests
     }
 
     [Fact]
+    public void B26b_SettlesLevelOnItsTricycleGear()
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "b26b"));
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+
+        for (int i = 0; i < 5 * 240; i++)
+        {
+            sim.Step(Controls.Neutral, Dt);
+        }
+
+        Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
+        double pitchDegrees = System.Math.Asin(forward.Z) * 57.2957795;
+
+        // All three contacts sit on the same ground line, so the tricycle
+        // stance is level; the drawing is a level arrangement too.
+        Assert.True(sim.State.IsFinite);
+        Assert.InRange(pitchDegrees, -1.5, 1.5);
+        Assert.True(sim.State.VelocityEnu.Length < 0.2);
+        Assert.True(sim.Telemetry.OnGround);
+    }
+
+    [Fact]
     public void FullThrottle_AcceleratesOnTheGround()
     {
         AircraftDefinition d = AircraftDefinition.TrainingAircraft;

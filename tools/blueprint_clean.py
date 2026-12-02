@@ -16,6 +16,7 @@ Config, in `art/aircraft/<id>/blueprint.json`:
 
     "clean": {
       "input": "reference-photos/<id>/blueprints/<original>",
+      "output": "build/blueprint-src/<id>/<clean>.png",  # default: config["source"]
       "canvas": [width, height],                  # optional, white background
       "ops": [
         {"polygon": [[x, y], ...], "value": 255}, # 255 erase, 0 ink solid
@@ -24,7 +25,12 @@ Config, in `art/aircraft/<id>/blueprint.json`:
         {"move": [x0, y0, x1, y1, x, y]},
         {"seed_fill": [x, y]}
       ]
-    }
+    },
+    "clean_sources": [                            # optional, one per extra view source
+      {"input": "docs/art/reference/<id>/<card>.jpg",
+       "output": "build/blueprint-src/<id>/<card>-cleaned.png",
+       "ops": [{"rect": [x0, y0, x1, y1], "why": "erase a neighbouring view"}]}
+    ]
 
 Operations run in list order. `value` defaults to 255 (erase); `0` inks a
 rect/line/polygon solid (e.g. inside a spinner whose outline an erased blade
@@ -57,16 +63,8 @@ def ensure_canvas(image: Image.Image, width: int, height: int) -> Image.Image:
     return grown
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--aircraft", required=True)
-    args = parser.parse_args()
-
-    config = json.loads((ROOT / "art" / "aircraft" / args.aircraft / "blueprint.json")
-                        .read_text(encoding="utf-8"))
-    clean = config.get("clean")
-    if not clean:
-        raise SystemExit(f"{args.aircraft}: blueprint.json has no clean block")
+def apply_clean(clean: dict) -> None:
+    """Apply one clean block and write its output."""
     image = Image.open(ROOT / clean["input"]).convert("L")
     if "canvas" in clean:
         image = ensure_canvas(image, int(clean["canvas"][0]), int(clean["canvas"][1]))
@@ -93,10 +91,31 @@ def main() -> None:
         else:
             raise SystemExit(f"unknown clean op: {sorted(op)}")
 
-    target = ROOT / config["source"]
+    target = ROOT / clean["output"]
     target.parent.mkdir(parents=True, exist_ok=True)
     image.save(target)
-    print(f"cleaned {clean['input']} -> {config['source']}")
+    print(f"cleaned {clean['input']} -> {clean['output']}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--aircraft", required=True)
+    args = parser.parse_args()
+
+    config = json.loads((ROOT / "art" / "aircraft" / args.aircraft / "blueprint.json")
+                        .read_text(encoding="utf-8"))
+    clean = config.get("clean")
+    if not clean:
+        raise SystemExit(f"{args.aircraft}: blueprint.json has no clean block")
+    primary = dict(clean)
+    primary.setdefault("output", config["source"])
+    apply_clean(primary)
+    # Optional clean blocks for extra sources: a view may name its own drawing
+    # (e.g. a solid recognition card for the plan while the side comes from a
+    # general arrangement). Each block has its own input/output/ops so one
+    # source's erases never leak into another source's views.
+    for extra in config.get("clean_sources", []):
+        apply_clean(dict(extra))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,37 @@
+Martin B-26B-1 / B-26C Marauder three-view line drawing.
+
+Source document
+---------------
+US Army Air Forces, *Erection and Maintenance Instructions for Airplanes: Army
+Models B-26B-1, B-26C, B-26F and B-26G; Navy Models JM-1 and JM-2; British
+Models Marauder II and III*, AN 01-35E-2, 1945, page 7. The sheet is marked
+"revised 25 August 1945" at the bottom. Drawing provided to Wikimedia Commons
+by the National Museum of the United States Air Force, Dayton, Ohio.
+
+File
+----
+https://commons.wikimedia.org/wiki/File:Martin_B-26B_Marauder_3-view_line_drawing.png
+https://upload.wikimedia.org/wikipedia/commons/3/33/Martin_B-26B_Marauder_3-view_line_drawing.png
+Retrieved 2026-12-02. 1745 x 2432 px, 8-bit greyscale PNG, 328 kB.
+The file page records the author as "U.S. Military", the date as 1945-08-25 and
+the licence as "Public domain" (PD, UsageTerms: Public domain).
+
+Licence
+-------
+Public domain. The drawing is a work of the United States federal government
+(prepared by or for the US Army Air Forces and reproduced by the National
+Museum of the USAF) and is not subject to copyright in the United States under
+17 U.S.C. Sec. 105. No CC BY-SA or other share-alike condition applies.
+
+Use in this repository
+----------------------
+Reference only; never shipped in the game. The **side elevation** is traced into
+`art/aircraft/b26b/profiles.json` by `tools/blueprint_clean.py` +
+`tools/blueprint_extract.py`. The plan and front silhouettes come from the
+public-domain FM 30-30 (April 1943) B-26B/C card committed beside this file
+(`b26b-FM30-30-1943-B26-card.jpg`), because this sheet's own plan disagrees with
+its side elevation and carries callouts that cannot be erased without eating the
+drawn wing outline. The model geometry
+built from these traces is in-house work released under CC BY 4.0 with the rest
+of the aircraft bundle. The committed file is this one image; no crop of it is
+committed separately.
