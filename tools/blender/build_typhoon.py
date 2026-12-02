@@ -845,9 +845,9 @@ def build_details(exterior, mats):
                              (base[0] + side * 0.075, y - 0.11, z - 0.05),
                              0.042, exterior, dark, vertices=12)
 
-    # Four 20 mm Hispano barrels in the wing leading edge with fairings.
+    # Four 20 mm Hispano Mk II cannon (two per wing) in the leading edge.
     for side in (-1.0, 1.0):
-        for index, gun_x in enumerate((2.25, 2.62, 3.05, 3.42)):
+        for index, gun_x in enumerate((2.45, 3.05)):
             x = side * gun_x
             le_y, _ = WING.edges(x)
             z = wing_point(gun_x / SPAN_HALF, 0.03, True)[2] - 0.02

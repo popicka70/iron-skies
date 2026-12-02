@@ -31,6 +31,7 @@ public sealed class TyphoonDataTests
         Assert.Equal(12.674, d.WingSpanM, 0.01);
         Assert.Equal(25.92, d.WingAreaM2, 0.01);
         Assert.Equal(5171.0, d.EmptyMassKg + d.FuelMassKg, 0.1);
+        Assert.Equal(4, d.Weapons.Length);
         Assert.Equal(3, d.GearLegs.Length);
         Assert.Equal(0.62, d.OswaldEfficiency, 0.001);
     }

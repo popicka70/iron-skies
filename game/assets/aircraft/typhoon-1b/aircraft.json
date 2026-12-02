@@ -136,6 +136,59 @@
       300
     ]
   ],
-  "weapons": [],
+  "weapons": [
+    {
+      "muzzleVelocity": 840,
+      "rpm": 650,
+      "ammo": 140,
+      "damage": 10,
+      "dispersion": 0.003,
+      "name": "Hispano Mk II (inner left)",
+      "muzzle": [
+        2.71,
+        -2.45,
+        0.75
+      ]
+    },
+    {
+      "muzzleVelocity": 840,
+      "rpm": 650,
+      "ammo": 140,
+      "damage": 10,
+      "dispersion": 0.003,
+      "name": "Hispano Mk II (inner right)",
+      "muzzle": [
+        2.71,
+        2.45,
+        0.75
+      ]
+    },
+    {
+      "muzzleVelocity": 840,
+      "rpm": 650,
+      "ammo": 140,
+      "damage": 10,
+      "dispersion": 0.003,
+      "name": "Hispano Mk II (outer left)",
+      "muzzle": [
+        2.66,
+        -3.05,
+        0.69
+      ]
+    },
+    {
+      "muzzleVelocity": 840,
+      "rpm": 650,
+      "ammo": 140,
+      "damage": 10,
+      "dispersion": 0.003,
+      "name": "Hispano Mk II (outer right)",
+      "muzzle": [
+        2.66,
+        3.05,
+        0.69
+      ]
+    }
+  ],
   "structuralHealth": 1200.0
 }
