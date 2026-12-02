@@ -1,0 +1,388 @@
+{
+  "source": "build/blueprint-src/b26b/b26b-AN01-35E-2-cleaned.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Martin_B-26B_Marauder_3-view_line_drawing.png",
+  "author": "U.S. Military (USAAF AN 01-35E-2, 1945, p. 7 for the side; War Department FM 30-30, April 1943, B-26 card for the plan and front)",
+  "license": "Public domain",
+  "note": "Two public-domain US sources, each committed with a sibling .LICENSE. The side view is the USAAF AN 01-35E-2 (1945) general arrangement of the long-wing B-26B-1/B-26C: thin line drawing, dimension lines, callouts, the propeller blade, the ground line and the wheel circles are erased with clean-ops rectangles that stop outside the drawn outline; the mask is the flood fill of the drawing's own lines. The plan and front are the solid War Department FM 30-30 (April 1943) B-26B/C recognition card, which prints the 71 ft long wing and 58 ft 3 in length and draws both nacelles. No typed silhouette_polygon is used. Crop coordinates are post-upsample pixels (native x3).",
+  "threshold": 150,
+  "upsample": 3,
+  "blob_min_px": 64,
+  "clean": {
+    "input": "docs/art/reference/b26b/b26b-AN01-35E-2-3view.png",
+    "ops": [
+      {
+        "rect": [
+          168,
+          1975,
+          184,
+          2252
+        ],
+        "why": "side: overall-length/459 extension line above the nose, stopped above the glazing"
+      },
+      {
+        "rect": [
+          176,
+          2062,
+          1024,
+          2079
+        ],
+        "why": "side: 459.378 overall dimension line above the fuselage"
+      },
+      {
+        "rect": [
+          1002,
+          2079,
+          1016,
+          2148
+        ],
+        "why": "side: 459.378 extension drop to the wing leading edge"
+      },
+      {
+        "rect": [
+          1258,
+          1975,
+          1278,
+          1986
+        ],
+        "why": "side: 64.041 fin dimension extension stub (forward)"
+      },
+      {
+        "rect": [
+          1368,
+          1975,
+          1393,
+          1986
+        ],
+        "why": "side: 64.041 fin dimension extension stub (aft)"
+      },
+      {
+        "rect": [
+          446,
+          2070,
+          478,
+          2184
+        ],
+        "why": "side: propeller blade above the fuselage"
+      },
+      {
+        "rect": [
+          446,
+          2320,
+          478,
+          2360
+        ],
+        "why": "side: propeller blade below the fuselage"
+      },
+      {
+        "rect": [
+          188,
+          2202,
+          235,
+          2228
+        ],
+        "why": "side: 90-degree nose annotation above the glazing (stops above the nose line)"
+      },
+      {
+        "rect": [
+          1492,
+          1975,
+          1508,
+          2241
+        ],
+        "why": "side: overall-length extension line above the tail turret"
+      },
+      {
+        "rect": [
+          1255,
+          1982,
+          1512,
+          1986
+        ],
+        "why": "side: 258.134 height-dimension top extension line above the fin"
+      },
+      {
+        "rect": [
+          985,
+          2055,
+          1035,
+          2145
+        ],
+        "why": "side: 459.378 arrowhead and extension above the cabin roof"
+      },
+      {
+        "rect": [
+          1240,
+          2233,
+          1450,
+          2245
+        ],
+        "why": "side: 124.467 tailplane dimension line and callout below the tailplane"
+      },
+      {
+        "rect": [
+          330,
+          2300,
+          462,
+          2350
+        ],
+        "value": 0,
+        "why": "side: ink the nose/engine bay interior below the glazing where the drawing leaves the belly open between the nose cone and the nacelle front (the flood otherwise fills the glazed nose)"
+      },
+      {
+        "rect": [
+          1050,
+          2050,
+          1100,
+          2145
+        ],
+        "why": "side: 459.378 arrowhead and extension above the cabin roof"
+      },
+      {
+        "rect": [
+          600,
+          2055,
+          680,
+          2100
+        ],
+        "why": "side: SHIP/6-degree callout text above the cabin roof"
+      },
+      {
+        "polygon": [
+          [
+            772,
+            1140
+          ],
+          [
+            778,
+            1180
+          ],
+          [
+            790,
+            1230
+          ],
+          [
+            805,
+            1270
+          ],
+          [
+            820,
+            1300
+          ],
+          [
+            838,
+            1324
+          ],
+          [
+            856,
+            1300
+          ],
+          [
+            870,
+            1268
+          ],
+          [
+            880,
+            1230
+          ],
+          [
+            888,
+            1180
+          ],
+          [
+            890,
+            1142
+          ]
+        ],
+        "value": 0,
+        "why": "plan: the glazed bombardier nose is drawn as an open outline; ink its interior inside the drawn outline so the flood fill cannot fill it (playbook lesson 3)"
+      },
+      {
+        "line": [
+          59,
+          700,
+          30,
+          706
+        ],
+        "width": 3,
+        "value": 0,
+        "why": "plan: the port wing-tip cap is drawn detached from the leading edge (a ~29 px break in the scan); ink the gap along the drawn leading edge so the flood fill cannot enter the wing through the tip"
+      },
+      {
+        "rect": [
+          425,
+          1030,
+          521,
+          1066
+        ],
+        "why": "plan: propeller blade (the engine is drawn with one blade edge-on across the plan); the blades are not part of the airframe silhouette and the score renders with them hidden. The erase stops at the nacelle outline."
+      },
+      {
+        "rect": [
+          629,
+          1030,
+          755,
+          1066
+        ],
+        "why": "plan: propeller blade (the engine is drawn with one blade edge-on across the plan); the blades are not part of the airframe silhouette and the score renders with them hidden. The erase stops at the nacelle outline."
+      },
+      {
+        "rect": [
+          933,
+          1030,
+          1037,
+          1066
+        ],
+        "why": "plan: propeller blade (the engine is drawn with one blade edge-on across the plan); the blades are not part of the airframe silhouette and the score renders with them hidden. The erase stops at the nacelle outline."
+      },
+      {
+        "rect": [
+          1159,
+          1030,
+          1263,
+          1066
+        ],
+        "why": "plan: propeller blade (the engine is drawn with one blade edge-on across the plan); the blades are not part of the airframe silhouette and the score renders with them hidden. The erase stops at the nacelle outline."
+      },
+      {
+        "rect": [
+          885,
+          64,
+          1128,
+          130
+        ],
+        "why": "plan: 124.467 tailplane-span dimension line and its arrows in the open area aft of the starboard tailplane; the erase stops short of the fin cap at x 860"
+      }
+    ]
+  },
+  "views": {
+    "side": {
+      "crop": [
+        510,
+        5934,
+        4509,
+        7080
+      ],
+      "flip_x": true,
+      "length_m": 17.726,
+      "note": "Level general arrangement on the fuselage/thrust datum. Least-squares fits: dash-dot datum -0.73 deg and -0.62 deg, ground line +0.14 deg, vertical extension 0.16 deg off vertical, so the residual is scan skew and no rotate_deg is applied. The ground line and the separate wheel circles are outside the crop.",
+      "close_px": 8
+    },
+    "top": {
+      "crop": [
+        5880,
+        1572,
+        8490,
+        3930
+      ],
+      "rotate": -90,
+      "length_m": 17.726,
+      "span_m": 21.641,
+      "close_px": 4,
+      "source": "build/blueprint-src/b26b/b26b-FM30-30-1943-B26-card-cleaned.png",
+      "note": "War Department FM 30-30 (April 1943) B-26B/C recognition card, plan view: a solid silhouette that prints the 71 ft span and 58 ft 3 in length and draws both nacelles. Its longitudinal stations agree with the AN 01-35E-2 side elevation (wing 6.0-9.6 m, tailplane 14.6-16.6 m); the AN sheet's own plan is not consistent with its side elevation (it puts the wing 4 m further aft and the fin 2 m further aft, as well as carrying dimension lines that stretch the mask), so the card is the honest plan source while the AN remains the side-view source. The card is drawn nose-up; rotate -90 makes it nose-right, flip_y puts starboard at the top. The crop stops above the side elevation's fin and below the front view's wheels; the side elevation's fin top is erased in clean_sources.",
+      "flip_y": true
+    },
+    "front": {
+      "crop": [
+        5895,
+        810,
+        8490,
+        1560
+      ],
+      "span_m": 21.641,
+      "exclude_m": 1.2,
+      "tolerance_m": 0.05,
+      "note": "FM 30-30 card front elevation; the propeller discs and central fuselage band are excluded and the score is reported, not used to bend the model.",
+      "source": "build/blueprint-src/b26b/b26b-FM30-30-1943-B26-card-cleaned.png"
+    }
+  },
+  "clean_sources": [
+    {
+      "input": "docs/art/reference/b26b/b26b-FM30-30-1943-B26-card.jpg",
+      "output": "build/blueprint-src/b26b/b26b-FM30-30-1943-B26-card-cleaned.png",
+      "ops": [
+        {
+          "rect": [
+            1965,
+            470,
+            2830,
+            545
+          ],
+          "why": "card: front-view strip above the plan, below the front view's gear and above the plan's nose"
+        },
+        {
+          "rect": [
+            1965,
+            530,
+            2210,
+            625
+          ],
+          "why": "card: front-view port nacelle/wing remnant at the top-left of the plan crop"
+        },
+        {
+          "rect": [
+            2690,
+            530,
+            2830,
+            625
+          ],
+          "why": "card: front-view starboard nacelle/wing remnant at the top-right of the plan crop"
+        },
+        {
+          "rect": [
+            2790,
+            500,
+            2952,
+            660
+          ],
+          "why": "card: front-view starboard nacelle remnant at the right edge of the plan crop (the detached semicircle in the mask)"
+        },
+        {
+          "rect": [
+            1965,
+            530,
+            2210,
+            695
+          ],
+          "why": "card: front-view port nacelle remnant at the left edge of the plan crop"
+        },
+        {
+          "rect": [
+            2690,
+            530,
+            2952,
+            695
+          ],
+          "why": "card: front-view starboard nacelle remnant at the right edge of the plan crop"
+        },
+        {
+          "rect": [
+            2200,
+            600,
+            2330,
+            745
+          ],
+          "why": "card: port propeller blades ahead of the nacelle (the model prop disc is not part of the airframe silhouette)"
+        },
+        {
+          "rect": [
+            2495,
+            600,
+            2625,
+            745
+          ],
+          "why": "card: starboard propeller blades ahead of the nacelle"
+        },
+        {
+          "rect": [
+            2580,
+            1240,
+            2920,
+            1345
+          ],
+          "why": "card: the side elevation's fin top beside the plan's tail (the plan's own tailplane ends at x 2552)"
+        }
+      ]
+    }
+  ]
+}

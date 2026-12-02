@@ -26,6 +26,7 @@ published dimensions. They override any drawing or photo measurement.
 | P-47D-25-RE | 12.42 m | 11.00 m | 4.32 m published (14 ft 2 in); secondary summaries quote 4.47 m (14 ft 8 in, the P-47N figure) | 27.87 m² | R-2800-59 with turbo; Curtiss Electric 3.71 m paddle prop; bubble canopy, no dorsal fillet |
 | Hawker Typhoon Mk Ib (late 1944) | 12.67 m (41 ft 7 in) | 9.73 m (31 ft 11½ in) | 4.66 m published (15 ft 4 in) | 25.92 m² (279 ft²) | Napier Sabre IIA/IIB H-24, 2,180–2,200 hp; four-blade de Havilland 4.27 m (14 ft) prop; chin radiator; bubble canopy; enlarged Tempest-type tailplane |
 | Douglas C-47A-DL/-DK Skytrain | 29.11 m (95 ft 6 in) | 19.43 m (63 ft 9 in) | 5.16 m (16 ft 11 in) | 91.70 m² (987 ft²) | two Pratt & Whitney R-1830-92 Twin Wasp, 1,200 hp take-off; Hamilton Standard three-blade constant-speed prop, 3.505 m (11 ft 6 in); C-47A = 24 V electrical system (external airframe unchanged from the C-47) |
+| Martin B-26B-55-MA Marauder | 21.64 m (71 ft 0 in) | 17.75 m (58 ft 3 in); drawing 17.726 m (697.892 in) | 6.55 m (21 ft 6 in); drawing 258.134 in = 6.557 m to the ground | 61.2 m² (659 ft²) | two Pratt & Whitney R-2800-43 Double Wasp, 2,000 hp take-off; Curtiss Electric four-blade prop, 4.11 m (13 ft 6 in); long wing (71 ft) from B-26B-10, tall fin, tricycle gear |
 
 Body origin is the CoG in `aircraft.json` gear geometry, not the ground. In Blender:
 nose **+Y**, up **+Z**, right **+X**, metres. Export converts to Godot **−Z forward**.
@@ -590,6 +591,69 @@ the `top`/`front-3-4-low` views and the albedo bake. Takeoff is measured at
 autopilot rotates at a fixed 45 m/s and the Ju 88 porpoises at the stall edge):
 1,180 m on `main`, a stall back onto the runway in this worktree — a test
 autopilot follow-up, not a C-47 change.
+
+## Martin B-26B Marauder
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| US Army Air Forces, *Erection and Maintenance Instructions for Airplanes: Army Models B-26B-1, B-26C, B-26F and B-26G; Navy Models JM-1 and JM-2; British Models Marauder II and III*, AN 01-35E-2, 1945, p. 7 ("revised 25 August 1945") — Commons file page <https://commons.wikimedia.org/wiki/File:Martin_B-26B_Marauder_3-view_line_drawing.png> | **side elevation** traced into `profiles.json` | **Public domain** (US federal work, 17 U.S.C. § 105; Commons records "Public domain", author "U.S. Military", date 1945-08-25) | drawing committed in `docs/art/reference/b26b/b26b-AN01-35E-2-3view.png` with sibling `.LICENSE`; model CC BY 4.0 | 1745 × 2432 px thin-line general arrangement, supplied by the National Museum of the USAF. The sheet prints the dimensions used for scale: 852 in total span (21.641 m), 697.892 in overall length (17.726 m), 258.134 in height to the ground (6.557 m), 131.5 in engine centres (3.34 m), 166.749 in wing root chord (4.235 m). |
+| US War Department FM 30-30 / Navy BUAER 3, April 1943, "B-26 'MARAUDER', Army B-26B, C" recognition card — Commons file page <https://commons.wikimedia.org/wiki/File:B-26_MARAUDER_3view.jpg> | **plan and front** traced into `profiles.json` | **Public domain** (US federal work; Commons records "Public domain") | drawing committed in `docs/art/reference/b26b/b26b-FM30-30-1943-B26-card.jpg` with sibling `.LICENSE`; model CC BY 4.0 | 2952 × 1788 px card. Its solid plan prints and draws the 71 ft span, 58 ft 3 in length and both nacelles, and its longitudinal stations agree with the AN side elevation (wing 6.0–9.6 m, tailplane 14.6–16.6 m). |
+
+Shape notes and the drawing delta:
+
+- **Why the plan comes from the card, not the AN sheet.** The AN plan is a thin
+  visible-line general arrangement: its dimension lines and callouts lie outside
+  the silhouette, its glazed nose is an open outline, and a per-view ink opening
+  thin enough to erase the callouts also erodes the drawing's own thin inboard
+  wing outline and lets the flood fill into the port wing. Worse, measured
+  against its own side elevation the AN plan places the wing ~4 m and the fin
+  ~2 m further aft, so it cannot be the same airframe at one scale. The card's
+  plan is a solid silhouette at 38.9 px/m, draws both nacelles, and agrees with
+  the side view; it is the honest top source. The AN plan was still useful: its
+  printed dimensions (span, length, engine centres, root chord) set the scale
+  and the wing datum.
+- The target is the **B-26B-55-MA** (last B-26B block, long wing from the
+  B-26B-10, tall fin). The drawings are the B-26B-1/B-26C airframe. Between
+  B-26B-1 and B-55 the external airframe is unchanged apart from the Bell M-6
+  power-boost tail turret and the package-gun/waist-gun installations, which are
+  modelled as details, so **no `exclude_regions_m` band is used**. The drawing's
+  length 697.892 in is 1.1 in (0.028 m) shorter than the published 58 ft 3 in
+  (699 in); the model is scaled to the drawing's own figure and the published
+  17.75 m is recorded as the round number (0.16 %, below scan resolution).
+- Attitude: measured, not assumed. The side elevation is a **level general
+  arrangement** drawn on the fuselage/thrust datum, not a three-point ground
+  view. A least-squares fit to the dash-dot fuselage datum over x = 900–1450 px
+  gives −0.73° (nose down 0.73° on the page) and the drawn ground line over
+  x = 200–1480 px gives +0.14°; an independent fit of the datum over x = 200–400
+  px gives −0.62°. The vertical dimension extension at the nose is 0.16° off
+  vertical, so the scan skew is of the same order. `views.side` therefore has
+  **no `rotate_deg`**: the drawing's own fuselage datum is the loft datum and
+  the residual is under 1°. The wheels are drawn as separate circles tangent to
+  the ground line with the gear legs omitted, the layout of a level arrangement;
+  on a tricycle type that is close to the ground stance, as expected.
+- Fuselage: long, almost cylindrical, maximum half-width 1.28 m (2.56 m, the
+  drawn plan; the AN sheet's printed 47 in half-width is 1.19 m, 2.39 m full,
+  within the scan's line width); glazed bombardier nose, stepped flush
+  windscreen, cabin roof 1.135 m above the thrust line, dorsal-turret ring at
+  s = 8.55, astrodome at s = 12.0, tall rounded fin whose top is 3.72 m above
+  the thrust line (well above the cabin roof).
+- Wing: 71 ft span, 658 ft² (61.1 m²), root chord 4.235 m from the printed
+  166.749 in, leading edge from s 5.40 at the centreline to 7.55 at the tip,
+  trailing edge 9.64 to 7.72; nacelles on the **plan's measured axes ±3.68 m**
+  (the plan draws them there; the same sheet's front elevation prints 131.5 in =
+  3.34 m — a 0.34 m disagreement inside one drawing, recorded and resolved in
+  favour of the plan because it is the scored view). Tricycle gear: nose leg
+  under the bombardier station at s = 1.85, main legs in the nacelles at
+  s = 7.15.
+- Paint: **"Flak-Bait"**, Martin B-26B-25-MA 41-31773, 449th Bomb Squadron,
+  322nd Bomb Group, 9th Air Force — the closest documented B-26B block to the
+  -55, and the aircraft the National Air and Space Museum records as flying two
+  missions on D-Day. Olive Drab 41 over Neutral Gray 43, fuselage codes
+  **PN-O**, serial 31773 on the fin, star-and-bar 1943–47 on the fuselage sides
+  and upper port/lower starboard wing, full-wrap June 1944 invasion stripes.
+  Sources: NASM object record `nasm_A19600297000` (serial, unit, codes) and the
+  IWM American Air Museum record for 41-31773 (PN nose photograph). No group
+  tail band is painted because none is documented for the 322nd BG.
 
 ## In-engine snapshot review (2026-11-28)
 
