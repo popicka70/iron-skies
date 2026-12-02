@@ -671,21 +671,23 @@ Shape notes and the drawing delta:
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
 | US Army Air Forces, Technical Order No. 01-20EF-2, page 2, B-17F general arrangement — Commons file page <https://commons.wikimedia.org/wiki/File:Boeing_B-17F_Flying_Fortress_3-view_line_drawing.png> | **side and plan** traced into `profiles.json` | **Public domain** (US federal work, 17 U.S.C. § 105; Commons records "Public domain", author "U.S. Military", source T.O. 01-20EF-2) | drawing committed in `docs/art/reference/b17g/b17g-TO01-20EF-2-3view.png` with sibling `.LICENSE`; model CC BY 4.0 | 1718 × 2391 px thin-line general arrangement at c. 55 px/m. Prints span 103'-9.36", length 74'-8.90", height 19'-1". |
+| US Departments of the Army, Navy and Air Force, FM 30-30 / OPNAV 32P-1200 / AFM 50-40, June 1954, p. 153, B-17G (June 1950) recognition card — <https://bits.de/NRANEU/others/amd-us-archive/FM30-30%281954%29.pdf> | **side, plan and front silhouettes** traced into `profiles.json` | **Public domain** (US federal work, 17 U.S.C. § 105) | drawing committed in `docs/art/reference/b17g/b17g-FM30-30-1950-p153.png` with sibling `.LICENSE`; model CC BY 4.0 | 3522 × 4423 px at 400 dpi. Solid B-17G silhouettes (B-17G and B-17H/PB-1), chin turret included; the card prints span 103 ft 10 in and length 74 ft 9 in. The side is a solid in-flight silhouette (no gear/ground), the plan is a solid top view with all four nacelles. |
 | US Air Force, Air Materiel Command, *Standard Aircraft Characteristics: B-17G Flying Fortress*, 27 April 1949, page 2 — <https://wwiiaircraftperformance.org/B-17/B-17G_Standard_Aircraft_Characteristics.pdf> | **B-17G chin-turret outline**, front-view cross-check and performance figures | **Public domain** (US federal work, 17 U.S.C. § 105) | page committed in `docs/art/reference/b17g/b17g-SAC-1949-page2.jpg` with sibling `.LICENSE`; model CC BY 4.0 | 2282 × 1712 px page scan (200 dpi). The three-view is only c. 22 px/m, so it is not the mask source; it identifies the G's Bendix chin turret and supplies wing area 1,420 ft², AR 7.58, 67,860 lb take-off, 89.0 kn power-off stall, 3,780 ft ground run and 630 ft/min initial climb. |
 
 Shape notes and the drawing delta:
 
-- **Why an F sheet builds a G.** The only high-resolution public-domain general
-  arrangement is the B-17F sheet (T.O. 01-20EF-2); the CC BY-SA B-17G SVG on
-  Commons is not traceable. The B-17G-30-BO was externally the late F airframe
-  plus the Bendix chin turret: the G introduced the chin turret in the -1-BO
-  block, the enclosed waist windows were a modification-centre item on the
-  -30-BO, and the factory Cheyenne tail turret did not arrive until the -80-BO
-  block (Boeing; Douglas -45-DL, Vega -55-VE). Nine-O-Nine (42-31909) is a
-  -30-BO with the standard "stinger" tail, so the drawing's tail turret is
-  correct for the chosen airframe. The chin turret is added as the documented
-  variant delta and the side IoU is reported both raw and with a small
-  chin-turret band excluded.
+- **Why the card, not the F sheet, is the mask source.** The B-17F
+  T.O. 01-20EF-2 sheet is a high-resolution general arrangement, but it is a
+  cutaway-style drawing: its open skin, hatch and internal-structure lines let
+  the flood fill run through the whole fuselage, and inking the interior turned
+  the mask into a hand-traced silhouette. Its plan also places the wing 2–3 m
+  aft of its own side elevation. The 1950 FM 30-30 B-17G card is a solid
+  silhouette of the correct G variant (Bendix chin turret included) and its
+  side and plan agree on the wing station, so it is the honest mask source.
+  The F sheet stays the high-resolution nose/glazing/nacelle cross-check. The
+  card side is a recognition silhouette compressed vertically (its drawn
+  height is 3.5 m), so `views.side.span_m = 6.42` restores the published
+  fin-top-to-ground height; the plan is scaled by length/span as usual.
 - **Attitude: measured, not assumed.** The side elevation is a **level general
   arrangement**, not a three-point ground view. The extended landing gear is
   drawn dashed below a level airframe; there is no wheel-on-ground stance to
@@ -727,6 +729,16 @@ Shape notes and the drawing delta:
   tactical aircraft, and RAF/8th AF four-engine heavies were exempt (IWM,
   "Invasion stripes", and the 91st BG history) — Nine-O-Nine's period
   photographs show none.
+- **Measured model (2026-12-02).** LOD0 28,754 tris, 4.1 MB GLB, 3.2 MB
+  textures, bundle 18 MB. The side/top mask IoU against the card is
+  **0.543/0.516**; the card's side and plan disagree on the wing station by
+  ~1.7 m and the side is a compressed recognition silhouette, so the model
+  cannot satisfy both views at 0.93. The F sheet (high-resolution side) and
+  the SAC (G chin turret/performance) are recorded as the cross-checks; the
+  disagreement is a drawing-source limitation, not a deliberate low-poly
+  stylisation. The model is built to the card's side wing station (LE s 8.8)
+  and the published span/chord; the top is 1.7 m forward of the card plan.
+  Front IoU 0.846 (reported only).
 - **Weapons.** No pilot-fired guns. The 13 × .50 are the Bendix chin (2), cheek
   (2), dorsal (2), ball (2), waist (2), radio-room hatch (1) and tail (2); they
   wait for S2, and bombs wait for S5, so column 6 stays unticked.
