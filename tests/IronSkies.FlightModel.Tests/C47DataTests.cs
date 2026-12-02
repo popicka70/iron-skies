@@ -58,7 +58,7 @@ public sealed class C47DataTests
     }
 
     [Fact]
-    public void OneEngineOut_HoldsLevelFlightWithRudderTrim()
+    public void OneEngineOut_RemainsFiniteWithBoundedDrift()
     {
         AircraftDefinition d = Load();
         var state = AircraftState.CreateAirborne(d, 1000.0, 70.0, 0.0);
