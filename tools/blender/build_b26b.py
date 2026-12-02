@@ -93,7 +93,11 @@ def _z(rel: float) -> float:
 
 
 # Stations (metres aft of the nose tip) from the AN 01-35E-2 side elevation.
-NOSE_GLASS_S = 3.10
+# The bombardier glazing is a short cone: the drawing's aft frame line sits
+# 34.5 in (0.876 m) behind the nose tip, so the nose is solid painted metal
+# from s 0.90 back to the windscreen. The earlier 3.10 m figure glazed the
+# whole forward fuselage and read as a dark ribbed tube.
+NOSE_GLASS_S = 0.90
 WINDSCREEN_S = (3.85, 4.55)
 CANOPY_REAR_S = 5.35
 DORSAL_TURRET_S = 8.55
@@ -635,17 +639,31 @@ def fuselage_surface_point(y, angle, offset=1.003):
 
 
 def build_glazing(exterior, glass, frame, dark):
-    # Bombardier nose: the forward fuselage section itself, glazed with frames.
-    nose_sts = stations(0.04, NOSE_GLASS_S, 0.15)
-    loft("NoseGlazing", [section_ring(_y(st), 1.004, count=22) for st in nose_sts],
+    # Bombardier nose: a short Plexiglas cone at the tip, 0.88 m long on the
+    # AN 01-35E-2 side elevation. A dark inner shell just outside the skin and
+    # the glass 10 mm outside it keep the cone reading as a glazed cavity; the
+    # frames are thin bars lying on the glass, not tubes standing 12 mm proud.
+    nose_sts = stations(0.02, NOSE_GLASS_S, 0.06)
+    loft("NoseGlazingInner", [section_ring(_y(st), 1.006, count=22) for st in nose_sts],
+         exterior, dark, cap_start=True, cap_end=False, split_angle_deg=55.0)
+    loft("NoseGlazing", [section_ring(_y(st), 1.016, count=22) for st in nose_sts],
          exterior, glass, cap_start=True, cap_end=False, split_angle_deg=55.0)
-    for st in nose_sts[1::2]:
-        ring = section_ring(_y(st), 1.012, count=22)
-        tube_from_points(f"NoseFrame{st:.2f}", ring + [ring[0]], 0.016, exterior, frame,
+    # Aft glazing frame and one mid bow, flush on the glass.
+    for st, radius in ((NOSE_GLASS_S, 0.008), (0.46, 0.005)):
+        ring = section_ring(_y(st), 1.017, count=22)
+        tube_from_points(f"NoseFrame{st:.2f}", ring + [ring[0]], radius, exterior, frame,
                          resolution=0)
-    for k in (3, 6, 9, 13, 17, 20):
-        pts = [section_ring(_y(st), 1.012, count=22)[k] for st in nose_sts]
-        tube_from_points(f"NoseRib{k}", pts, 0.014, exterior, frame, resolution=0)
+    # Four longitudinal glazing bars frame the side panes; they converge at the
+    # tip and sit only 6 mm above the glass.
+    for k in (2, 8, 14, 20):
+        pts = [section_ring(_y(st), 1.018, count=22)[k] for st in nose_sts]
+        tube_from_points(f"NoseBar{k}", pts, 0.005, exterior, frame, resolution=0)
+    # Flat optical panel at the tip: a shallow glass disc in a thin frame ring.
+    y_panel = _y(0.06)
+    width, top, bottom, mid = fuselage_station_at(y_panel)
+    cylinder("OpticalPanel", (0.0, y_panel, mid), 0.105, 0.008, exterior, glass,
+             axis=(0.0, 1.0, 0.0), vertices=24)
+    annulus("OpticalPanelFrame", (0.0, y_panel, mid), 0.100, 0.114, 24, exterior, frame)
 
     # Stepped windscreen and canopy: flat panes from the nose top to the roof.
     s_low, s_high = WINDSCREEN_S
@@ -761,17 +779,20 @@ def build_guns(exterior, mats):
             cylinder_between(f"PackageGun{side:+.0f}{k}", (x, sy, zz),
                              (x + side * 0.10, _y(4.65), zz - 0.02), 0.025,
                              exterior, dark, vertices=8)
-    # Flexible .50 in the glazed nose, fired by the bombardier.
-    ny = _y(1.05)
+    # Flexible .50 in the glazed nose, fired by the bombardier. The mount sits
+    # in the short cone (base at s 0.55) and the barrel exits the tip below the
+    # optical panel.
+    ny = _y(0.55)
     width, top, bottom, mid = fuselage_station_at(ny)
-    cylinder_between("NoseGun", (0.0, ny, mid + 0.02), (0.0, _y(0.10), mid),
+    cylinder_between("NoseGun", (0.0, ny, mid - 0.05), (0.0, _y(0.02), mid - 0.06),
                      0.028, exterior, dark, vertices=8)
 
 
 def build_details(exterior, mats):
     dark, metal = mats["dark"], mats["metal"]
-    # Black anti-glare panel on the nose top, ahead of the windscreen.
-    for st in stations(0.35, 4.10, 0.22):
+    # Black anti-glare panel on the solid nose top, aft of the glazing and
+    # ahead of the windscreen.
+    for st in stations(1.05, 4.10, 0.22):
         y = _y(st)
         width, top, _, _ = fuselage_station_at(y)
         p = upper_surface_z(y, 0.0, 0.010)
@@ -829,6 +850,34 @@ def build_panel_lines(exterior, mats):
             points = [wing_point(-0.95 + 1.90 * i / 14.0, c, upper) for i in range(15)]
             tube_from_points(f"WingSpan{c:.2f}{upper}", points, 0.010, exterior, line,
                              resolution=0)
+
+
+def set_side_paint(obj, value):
+    """Tag a mesh for the side-view paint projection (1 = fuselage/fin only).
+
+    The side projection is 2-D in (y, z), so a star, bar or code also lands on
+    any wing-root or nacelle face at the same (y, z). A per-mesh attribute lets
+    the bake keep side markings on the fuselage and fin while the wing roots
+    take the plan-view base colour.
+    """
+    if obj.type != "MESH":
+        return
+    attr = obj.data.color_attributes.get("paint_side")
+    if attr is None:
+        attr = obj.data.color_attributes.new(
+            name="paint_side", type="FLOAT_COLOR", domain="CORNER")
+    colour = (float(value), float(value), float(value), 1.0)
+    for item in attr.data:
+        item.color = colour
+
+
+def tag_side_paint(objects):
+    for obj in objects:
+        set_side_paint(obj, 0.0)
+    for name in ("Fuselage", "Fin", "Rudder"):
+        obj = bpy.data.objects.get(name)
+        if obj is not None:
+            set_side_paint(obj, 1.0)
 
 
 def consolidate(exterior):
@@ -912,6 +961,7 @@ def main():
                   f"y {lo[1]:.3f}..{hi[1]:.3f} ({hi[1]-lo[1]:.3f}) "
                   f"z {lo[2]:.3f}..{hi[2]:.3f} ({hi[2]-lo[2]:.3f})")
 
+    tag_side_paint(collection_objects(exterior))
     consolidate(exterior)
 
     if not fast:
@@ -922,8 +972,14 @@ def main():
         others = [obj for obj in collection_objects(exterior)
                   if obj.type == "MESH" and obj not in painted and obj is not detail]
         uv_unwrap_all(others)
+        # The nacelle tops sit close to the wing root; the default 3 cm cage
+        # caught neighbouring surfaces and baked a saturated sideways normal
+        # along the nacelle seam (a bright silver streak in the side views).
+        # The panel-line tubes stand 10-12 mm proud, so a 15 mm cage still
+        # bakes them while staying clear of the wing.
         bake_atlas_normal(painted, detail,
-                          os.path.join(texture_dir, "b26b_camo_normal.png"), size=4096)
+                          os.path.join(texture_dir, "b26b_camo_normal.png"),
+                          size=4096, cage_extrusion=0.015, max_ray_distance=0.03)
         ao_path = os.path.join(texture_dir, "b26b_camo_ao.png")
         bake_atlas_ao(painted, ao_path)
         attach_occlusion(mats["airframe"], ao_path)
@@ -933,6 +989,13 @@ def main():
         if albedo is not None:
             albedo.reload()
             albedo.pack()
+
+    # The mask is bake-time only; drop it before the GLB export.
+    for obj in collection_objects(exterior):
+        if obj.type == "MESH":
+            attr = obj.data.color_attributes.get("paint_side")
+            if attr is not None:
+                obj.data.color_attributes.remove(attr)
 
     scene = bpy.context.scene
     scene["aircraft_id"] = "b26b"

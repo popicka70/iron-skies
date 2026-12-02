@@ -9,18 +9,18 @@
     ],
     "max": [
       10.8205,
-      6.68,
+      6.6843,
       3.72
     ],
     "size": [
       21.641,
-      17.7,
+      17.7043,
       6.5553
     ]
   },
   "expected_span_m": 21.641,
   "expected_length_m": 17.726,
-  "triangles": 22874,
+  "triangles": 21270,
   "objects": 29,
   "meshes": 22,
   "materials": [
@@ -34,6 +34,7 @@
   ],
   "images": [
     "b26b_camo_ao",
+    "b26b_camo_normal",
     "b26b_paint_albedo"
   ],
   "nodes": [

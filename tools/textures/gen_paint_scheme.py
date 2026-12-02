@@ -218,6 +218,8 @@ def main() -> None:
                                  "v_range": view["v_range"]}
         print(f"{name}: {image.width}x{image.height} -> {path}")
     record["codes"] = codes
+    if "side_outboard" in scheme:
+        record["side_outboard"] = scheme["side_outboard"]
     (out / "scheme.json").write_text(json.dumps(record, indent=2) + "\n")
 
 

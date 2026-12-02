@@ -633,8 +633,10 @@ Shape notes and the drawing delta:
   on a tricycle type that is close to the ground stance, as expected.
 - Fuselage: long, almost cylindrical, maximum half-width 1.28 m (2.56 m, the
   drawn plan; the AN sheet's printed 47 in half-width is 1.19 m, 2.39 m full,
-  within the scan's line width); glazed bombardier nose, stepped flush
-  windscreen, cabin roof 1.135 m above the thrust line, dorsal-turret ring at
+  within the scan's line width); bombardier glazing measured on the side
+  elevation as a 34.5 in (0.876 m) cone at the tip (model 0.90 m), with solid
+  painted metal from there back to the stepped flush windscreen; cabin roof
+  1.135 m above the thrust line, dorsal-turret ring at
   s = 8.55, astrodome at s = 12.0, tall rounded fin whose top is 3.72 m above
   the thrust line (well above the cabin roof).
 - Wing: 71 ft span, 658 ft² (61.1 m²), root chord 4.235 m from the printed
@@ -649,11 +651,19 @@ Shape notes and the drawing delta:
   322nd Bomb Group, 9th Air Force — the closest documented B-26B block to the
   -55, and the aircraft the National Air and Space Museum records as flying two
   missions on D-Day. Olive Drab 41 over Neutral Gray 43, fuselage codes
-  **PN-O**, serial 31773 on the fin, star-and-bar 1943–47 on the fuselage sides
-  and upper port/lower starboard wing, full-wrap June 1944 invasion stripes.
-  Sources: NASM object record `nasm_A19600297000` (serial, unit, codes) and the
-  IWM American Air Museum record for 41-31773 (PN nose photograph). No group
-  tail band is painted because none is documented for the 322nd BG.
+  **PN-O** (0.32 m cap height, centred at z 0.28 m on the flat side; PN forward
+  of the star, O aft, on both sides), fin serial painted **131773** (USAAF
+  practice drops the first digit of fiscal year 41-), star-and-bar 1943–47 on
+  the fuselage sides at s 10.7 (behind the wing trailing edge) and on the upper
+  port / lower starboard wing, full-wrap June 1944 invasion stripes at
+  s 12.3–14.6 around the rear fuselage and x 6.2–8.5 chordwise on both wings.
+  Sources: NASM object record `nasm_A19600297000` (serial, unit, codes), IWM
+  Roger Freeman Collection FRE 7083/FRE 7086 (the port photographs show the
+  yellow **131773** and the 322nd BG code order; the 322nd practice is 40 in
+  codes, but the flat side band between the nacelle and shoulder is only
+  0.23 m, so the model uses the largest complete 0.32 m letter), and the IWM
+  American Air Museum record for 41-31773. No group tail band is painted
+  because none is documented for the 322nd BG.
 
 ## In-engine snapshot review (2026-11-28)
 

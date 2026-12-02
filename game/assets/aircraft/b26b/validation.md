@@ -18,6 +18,7 @@ marked as such.
 | Wing area | 61.1 m² (658 ft²) | published |
 | Mean chord | 2.823 m | area / span |
 | Wing root chord | 4.235 m | AN 01-35E-2 prints 166.749 in |
+| Bombardier glazing | 0.90 m cone at the nose tip (34.5 in = 0.876 m measured to the drawn frame) | AN 01-35E-2 side elevation |
 | Engine axes | ±3.55 m from the centreline | AN plan nacelle centrelines (the same sheet's front view prints 131.5 in = 3.34 m; the 0.21 m disagreement is recorded in `docs/art/aircraft-references.md`) |
 | Empty mass | 10,900 kg (24,000 lb) | published |
 | Internal fuel | 2,600 kg (962 US gal) | published capacity |
@@ -104,7 +105,14 @@ the gallery/data integration follows the C-47/Ju 88 pattern.
 - Geometry: AN 01-35E-2 (1945) side elevation and the FM 30-30 (April 1943)
   plan; see `docs/art/aircraft-references.md`.
 - Paint: NASM object record `nasm_A19600297000` (41-31773, 449th BS/322nd BG,
-  codes PN-O) and the IWM American Air Museum record for 41-31773.
+  codes PN-O), the IWM Roger Freeman Collection FRE 7083/FRE 7086 (yellow fin
+  serial **131773**; PN forward of the star and O aft on both sides) and the
+  IWM American Air Museum record for 41-31773. Codes 0.32 m cap height at
+  z 0.28 m; star-and-bar at s 10.7; invasion stripes s 12.3-14.6 and wing
+  x 6.2-8.5. The apparent bright streaks on the nacelle in the side views are
+  the wing invasion stripes/national insignia seen at a grazing angle; an
+  albedo/UV sample of the nacelle top is OD (86,82,52) above the NG
+  demarcation, and the model carries no side paint on the nacelles.
 
 ## Known gaps
 
