@@ -505,7 +505,12 @@ is **31 MB**.
 1. **The drawing is the bottleneck.** A solid-silhouette recognition card is
    better than a beautiful but CC BY-SA profile. FM 30-30 is a gold mine.
 2. **`close_px` is not cosmetic.** Without it the control-surface hinge lines
-   split the planform and the wing chord is ~half the true value.
+   split the planform and the wing chord is ~half the true value. This happens on
+   solid recognition cards too, not only thin line drawings: the Typhoon card's
+   starboard flap/aileron and tailplane elevator white lines split the runs, and
+   `close_px: 8` (at `upsample: 3`) was needed before the planform chord and the
+   tailplane TE were right. Start at 8–12 post-upsample pixels and inspect the
+   starboard *and* port sides; the two sides of a scan are not equally clean.
 3. **The canopy often reads as background.** Ink the glazing interior with a
    `polygon` op; `seed_fill` leaks if the region touches the outside.
 4. **Post-upsample crop coordinates.** The extractor upsamples first; native
@@ -561,7 +566,12 @@ is **31 MB**.
     `HALF_WIDTH` over the whole fuselage and `TOP`/`BOTTOM` wherever the mask
     is not the fuselage, give anchors every ~1 m, and check the part bounding
     boxes (fuselage width ≈ published, not the span) and a **rear** snapshot —
-    a side and a top view hide this.
+    a side and a top view hide this. **Window boundaries matter:** the raw
+    half-width sample just outside a wing/tailplane window can still be the
+    span, and the pchip then overshoots inside the window (the Typhoon's first
+    pass reached 0.66 m half-width, 1.32 m wide, from a window that ended at the
+    planform edge). End the window a few tenths of a metre *past* the planform
+    and put an anchor at the boundary.
 
 ---
 
