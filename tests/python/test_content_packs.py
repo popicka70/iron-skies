@@ -328,6 +328,28 @@ class ContentPackTests(unittest.TestCase):
         self.assertEqual(marker["version"], 3)
         self.assertEqual(len(marker["shards"]), 5)
 
+    def test_incremental_install_refreshes_recreated_jpg_bin(self):
+        self.package("--release-tag", "content-A", out=self.root / "a")
+        dest = self.root / "dest"
+        code, output = quiet(fetch.main, [
+            "--manifest", str(self.root / "a/manifest.json"),
+            "--source-dir", str(self.root / "a"), "--bundle", "tiles-fixture",
+            "--dest", str(dest)])
+        self.assertEqual(code, 0, output)
+        image = b"new jpeg bytes"
+        (self.tiles / "ortho/tile_00_00.jpg").write_bytes(image)
+        (self.tiles / "ortho/tile_00_00.jpg.bin").write_bytes(image)
+        self.package("--release-tag", "content-B", out=self.root / "b")
+        code, output = quiet(fetch.main, [
+            "--manifest", str(self.root / "b/manifest.json"),
+            "--source-dir", str(self.root / "b"), "--bundle", "tiles-fixture",
+            "--dest", str(dest)])
+        self.assertEqual(code, 0, output)
+        self.assertEqual((dest / "tiles-fixture/ortho/tile_00_00.jpg").read_bytes(),
+                         image)
+        self.assertEqual((dest / "tiles-fixture/ortho/tile_00_00.jpg.bin").read_bytes(),
+                         image)
+
     def test_removed_shard_deletes_its_members(self):
         first = self.package("--release-tag", "content-A", out=self.root / "a")
         dest = self.root / "dest"

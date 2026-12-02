@@ -180,8 +180,6 @@ def recreate_members(root: Path, part: dict) -> None:
     """Re-create ``*.jpg.bin`` files the packager de-duplicated against ``*.jpg``."""
     for relative in part.get("recreate", []):
         destination = root / PurePosixPath(relative)
-        if destination.exists():
-            continue
         source = root / PurePosixPath(relative[:-4])  # strip ".bin"
         if not source.is_file():
             raise RuntimeError(f"cannot recreate {relative}: {source} is missing")
