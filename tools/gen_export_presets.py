@@ -32,6 +32,8 @@ MINIMAL_INCLUDE = ",".join((
     "assets/aircraft/bf109-g6/aero.csv",
     "assets/aircraft/ju88-a4/aircraft.json",
     "assets/aircraft/ju88-a4/aero.csv",
+    "assets/aircraft/c47/aircraft.json",
+    "assets/aircraft/c47/aero.csv",
     "assets/water/europe-rivers.json",
     "assets/water/LICENSE",
 ))
