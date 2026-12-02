@@ -816,7 +816,16 @@ def post_war_site_reason(fp: Footprint, era: dict) -> str | None:
         if site is not None:
             aeroway = fp.tags.get("aeroway", "")
             kinds = site.get("aeroway", airports.get("aeroway", []))
-            if kinds and aeroway not in kinds and fp.tags.get("building") != "hangar":
+            # Terminals are usually `aeroway=terminal`; some countries map the
+            # terminal mass as `building=transportation` instead (Munich MUC,
+            # Vienna Schwechat), so an optional `building` list adds those
+            # classes. Absent key = only `building=hangar` (earlier regions are
+            # byte-identical).
+            building = fp.tags.get("building", "")
+            building_kinds = site.get("building", airports.get("building", ["hangar"]))
+            if (kinds and aeroway not in kinds
+                    and building not in building_kinds
+                    and building != "hangar"):
                 return None
             keep = site.get("keep_name_contains",
                             airports.get("keep_name_contains", []))
