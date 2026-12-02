@@ -83,14 +83,19 @@ public static class AeroModel
             // is the least invasive split: it works whether C_D comes from a table or the
             // linear model, and is a no-op (returns 0) when the factor is 1.
             double cd = table.CdAt(alpha) + configuration + tableFlap;
-            return cd - InducedDragReduction(d, alpha, elevator, flaps, heightOverSpan, inducedFactor);
+            return cd - InducedDragReduction(d, alpha, elevator, flaps, inducedFactor);
         }
 
-        double attachedLift = LiftCoefficient(d, alpha, elevator, flaps, heightOverSpan);
+        // The induced drag is based on the base lift coefficient (without the ground-effect
+        // lift increment): the increment is the lift-slope increase at a given alpha, while
+        // the induced drag is set by the lift the wing must carry and is reduced by φ.
+        // Basing it on the base C_L keeps the ground effect from ever increasing drag (the
+        // textbook behaviour) and is a no-op (inducedFactor 1) when the effect is off.
+        double baseLift = LiftCoefficient(d, alpha, elevator, flaps);
         double parasite = d.Cd0 + d.CdFlapsPerUnit * flaps + configuration;
-        double induced = attachedLift * attachedLift
+        double induced = baseLift * baseLift
             / (DeterministicMath.Pi * d.OswaldEfficiency * d.AspectRatio);
-        double attached = parasite + induced - induced * (1.0 - inducedFactor);
+        double attached = parasite + induced * inducedFactor;
 
         double absAlpha = DeterministicMath.Abs(alpha);
         if (absAlpha <= d.AlphaStallRad)
@@ -144,15 +149,17 @@ public static class AeroModel
     /// the factor is 1 (default), so the table-driven path is byte-identical when off.
     /// </summary>
     private static double InducedDragReduction(
-        AircraftDefinition d, double alpha, double elevator, double flaps,
-        double heightOverSpan, double inducedFactor)
+        AircraftDefinition d, double alpha, double elevator, double flaps, double inducedFactor)
     {
         if (inducedFactor >= 1.0)
         {
             return 0.0;
         }
 
-        double cl = LiftCoefficient(d, alpha, elevator, flaps, heightOverSpan);
+        // The free-air induced drag is reconstructed from the base C_L (without the
+        // ground-effect lift increment) and reduced by the ground factor. Zero when the
+        // factor is 1 (default), so the table-driven path is byte-identical when off.
+        double cl = LiftCoefficient(d, alpha, elevator, flaps);
         double inducedFree = cl * cl
             / (DeterministicMath.Pi * d.OswaldEfficiency * d.AspectRatio);
         return inducedFree * (1.0 - inducedFactor);

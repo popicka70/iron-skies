@@ -114,8 +114,10 @@ curve gains an increment `strength · 0.1 · smoothstep(1 − h/b)` that fades t
 wing z offset) height above the terrain under the aircraft, `b` the wing span. It is
 opt-in per aircraft via `GroundEffectStrength` (default 0 = off, so the default
 trajectory is byte-identical). The induced part is separated in `DragCoefficient` by
-reconstructing `C_Di = C_L²/(π·e·AR)` and removing `C_Di·(1 − φ)`, which works whether
-the base `C_D` comes from a table (induced folded in) or the linear model.
+reconstructing `C_Di = C_L²/(π·e·AR)` from the **base** `C_L` (without the lift
+increment) and scaling it by φ, which works whether the base `C_D` comes from a table
+(induced folded in) or the linear model; the lift increment is a separate additive term,
+so the ground effect never increases drag.
 
 ## 4. Propulsion
 
