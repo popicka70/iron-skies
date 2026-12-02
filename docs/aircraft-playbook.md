@@ -376,14 +376,12 @@ sim.x = blender.y,  sim.y = blender.x,  sim.z = -blender.z
 ```
 
 Gear contacts are `[x forward, y right, z down]`; the visual wheels must sit on
-them. The sim origin is the fixed cockpit eye, which on a long-cockpit type is
-well **behind** the real CoG (the P-47's eye is ~2 m aft of the real CoG). The
-static load split follows the sim origin, not the real CoG: put the main
-contacts close to the origin (the P-47 uses x = +0.55 m, like the Fw 190) or the
-tail carries too much weight, the aircraft pitches on the springs and hops
-before flying speed. The visual gear then sits under the wing's mid-chord,
-about 0.9 m aft of the real station; that is the documented compromise. Check
-the ground angle and the takeoff trace, not just the silhouette.
+them. Tier A models use the fixed cockpit eye as their visual frame, which on a
+long-cockpit type can be well behind the real CoG (the P-47's eye is ~2 m aft);
+document and test that frame-specific gear compromise. Tier B has no cockpit
+anchor: put the origin at the real CoG and derive engine arms, contacts and all
+other body-frame positions directly from the drawing (the Ju 88, C-47 and B-26B
+precedent). Check the ground angle and takeoff trace, not just the silhouette.
 
 ### 5.2 Aero table
 
@@ -522,9 +520,11 @@ is **31 MB**.
    coordinates must be multiplied.
 5. **`planform` ranges are model Y**, not stations aft of the nose. Convert
    with `nose_y - s` or the wing chord comes out as a sliver.
-6. **The cockpit eye point drives the frame.** Pick `SPINNER_TIP_Y` from the
-   windscreen/canopy stations, not from the real CoG. The sim origin is a
-   visual anchor; the real CoG offset is documented, not bent into the shape.
+6. **The frame anchor depends on tier.** Tier A models use the fixed cockpit
+   eye as the visual/sim anchor, so pick `SPINNER_TIP_Y` from the
+   windscreen/canopy stations and document the real-CoG offset. Tier B has no
+   cockpit camera: place its origin at the real CoG, as the Ju 88, C-47 and
+   B-26B do.
 7. **Wheel radius must match the gear contact.** A 2 cm mismatch shows as
    floating/sunk wheels and breaks the takeoff stance.
 8. **One power curve cannot do everything.** Match the published speed/climb
@@ -557,10 +557,15 @@ is **31 MB**.
     PD source for a D-25; build the bubble/cut-down spine from the target
     arrangement, exclude the variant band and say so. Do not trace a CC BY-SA
     profile to get the canopy.
-18. **The cockpit anchor moves the gear arms.** On a long-cockpit type the sim
-    origin is behind the real CoG, so the real main-gear station gives a
-    20 % tail load and a hopping takeoff. Move the contacts near the origin and
-    accept the visual gear shift; verify with `--takeoff-test`.
+18. **Do not use the tier-A cockpit workaround for tier B.** A tier-A aircraft
+     can use the fixed cockpit eye as its visual frame and therefore needs gear
+     contacts re-derived for that anchor, with the real-CoG offset documented.
+     Tier B has no cockpit: put the origin at the real CoG and place every
+     engine, gear contact, damage anchor and other body-frame position at its
+     measured drawing station. Moving the tier-B model's visual gear to make the
+     old cockpit-based arms pass support tests hides the frame error and makes
+     the aircraft pivot around the wrong point in flight. Verify the new arms
+     with `GearSupportTests`, the static stance and `--takeoff-test`.
 19. **A visible-line 3-view is not a plan silhouette.** A thin general
     arrangement draws only visible edges: the wing-root fairing and some nacelle
     outlines disappear from the plan, so the model's honest top silhouette (which
