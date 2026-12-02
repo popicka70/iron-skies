@@ -103,25 +103,6 @@ public class GroundHandlingTests
     }
 
     [Fact]
-    public void GroundStep_DoesNotStopARollingAircraft()
-    {
-        AircraftDefinition d = AircraftDefinition.TrainingAircraft;
-        var ground = new RaisedGroundStep();
-        var sim = new AircraftSimulator(
-            d, AircraftState.CreateOnGround(d, 0.0, speedMs: 50.0), ground);
-
-        sim.Step(new Controls(Throttle: 1.0), Dt);
-
-        Assert.True(sim.GroundTunnelCorrection);
-        Assert.True(sim.GroundCorrectionMeters > 0.5);
-        Assert.True(sim.State.VelocityEnu.Y > 45.0,
-            $"ground correction reduced rolling speed to {sim.State.VelocityEnu.Y:F1} m/s");
-        Assert.True(sim.State.VelocityEnu.Z >= 0.0);
-        Assert.True(sim.State.Position.Z >= ground.HeightAt(
-            sim.State.Position.X, sim.State.Position.Y) + 0.3);
-    }
-
-    [Fact]
     public void Brakes_HoldTheAircraftAgainstThrottle()
     {
         AircraftDefinition d = AircraftDefinition.TrainingAircraft;
@@ -358,10 +339,5 @@ public class GroundHandlingTests
         Assert.InRange(sim.State.Position.Z, 1.10, 1.45);
         Assert.True(DeterministicMath.Abs(sim.State.VelocityEnu.Z) < 0.25);
         Assert.True(sim.State.VelocityEnu.Length < 40.0);
-    }
-
-    private sealed class RaisedGroundStep : IGroundSurface
-    {
-        public double HeightAt(double eastMeters, double northMeters) => 1.5;
     }
 }

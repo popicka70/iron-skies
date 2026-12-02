@@ -26,7 +26,6 @@ public readonly record struct FlightTelemetry(
 public sealed class AircraftSimulator
 {
     private const double MinSpeedForAero = 0.5;
-    private const double TunnelGearToleranceMeters = 0.50;
 
     // Propeller drag coefficients referenced to disc area. Engineering estimates
     // (see ADR-0012 and game/assets/aircraft/ju88-a4/validation.md).
@@ -202,8 +201,6 @@ public sealed class AircraftSimulator
     /// velocity and rotation stopped, so the game's down/respawn paths fire.
     /// </summary>
     public bool Crashed { get; private set; }
-    public bool GroundTunnelCorrection { get; private set; }
-    public double GroundCorrectionMeters { get; private set; }
 
     public void AddTarget(DamageTarget target) => _weapons.AddTarget(target);
 
@@ -245,8 +242,6 @@ public sealed class AircraftSimulator
         }
 
         Controls c = rawControls.Clamped();
-        GroundTunnelCorrection = false;
-        GroundCorrectionMeters = 0.0;
         if (Destroyed)
         {
             c = c with { Throttle = 0.0, Fire = false };
@@ -726,35 +721,20 @@ public sealed class AircraftSimulator
     }
 
     /// <summary>
-    /// Last-resort guard for contact points that move farther below terrain than the
-    /// suspension can travel. Normal gear contact is resolved by <see cref="ApplyGearForces"/>;
-    /// this only corrects discrete-step tunnelling and preserves rolling momentum.
+    /// Last-resort guard: if the CoG ends up inside the terrain (gear collapsed, inverted
+    /// crash), stop it instead of letting it fall through the world.
     /// </summary>
     private void PreventTunnel()
     {
-        double correction = 0.0;
-        foreach (GearLeg leg in Definition.GearLegs)
-        {
-            Vec3 point = State.Position + State.Orientation.Rotate(leg.ContactBody);
-            double ground = _ground.HeightAt(point.X, point.Y);
-            correction = DeterministicMath.Max(
-                correction,
-                ground - point.Z - leg.MaxCompressionMeters - TunnelGearToleranceMeters);
-        }
-
-        double bodyGround = _ground.HeightAt(State.Position.X, State.Position.Y);
-        correction = DeterministicMath.Max(correction, bodyGround + 0.30 - State.Position.Z);
-        if (correction <= 0.0)
+        double ground = _ground.HeightAt(State.Position.X, State.Position.Y);
+        if (State.Position.Z >= ground + 0.30)
         {
             return;
         }
 
-        State.Position += new Vec3(0.0, 0.0, correction);
-        GroundTunnelCorrection = true;
-        GroundCorrectionMeters = correction;
+        State.Position = new Vec3(State.Position.X, State.Position.Y, ground + 0.30);
         State.VelocityEnu = new Vec3(
-            State.VelocityEnu.X,
-            State.VelocityEnu.Y,
-            DeterministicMath.Max(State.VelocityEnu.Z, 0.0));
+            State.VelocityEnu.X * 0.5, State.VelocityEnu.Y * 0.5, 0.0);
+        State.AngularVelocityBody *= 0.5;
     }
 }
