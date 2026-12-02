@@ -95,7 +95,7 @@ Lancaster) as missions rather than single targets.
    validation + tests (slot counts, symmetric, stack heights, data errors rejected).
 3. [x] `FormationLeaderPilot` (route, bank limit, airspeed hold) + tests (reaches each waypoint
    within 300 m, bank never above the limit, airspeed within ±5 % in level flight).
-4. [ ] `FormationSlotPilot` + tests with a scripted leader: settles into the slot, holds
+4. [x] `FormationSlotPilot` + tests with a scripted leader: settles into the slot, holds
    station in level flight and in a 90° turn.
 5. [ ] `Formation` (assignment, separation, succession, close-up) + tests.
 6. [ ] Allocation and determinism tests for the formation tick (two identical runs of an
@@ -153,3 +153,6 @@ bombers in view (`tools/check_render_perf.py` or the in-game FPS line) — repor
   source metadata, deterministic stream scatter, validation and unit tests.
 - 2026-12-02 — step 3: added a deterministic route leader with 20-degree bank limiting,
   bounded climb/descent and throttle-based airspeed hold; B-26B route tests added.
+- 2026-12-02 — step 4: added separate throttle/bank/pitch slot loops, leader-frame
+  station geometry and inside/outside speed feed-forward; scripted level and 90-degree-turn
+  tests added.
