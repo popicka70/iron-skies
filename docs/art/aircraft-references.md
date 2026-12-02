@@ -28,6 +28,7 @@ published dimensions. They override any drawing or photo measurement.
 | Douglas C-47A-DL/-DK Skytrain | 29.11 m (95 ft 6 in) | 19.43 m (63 ft 9 in) | 5.16 m (16 ft 11 in) | 91.70 m² (987 ft²) | two Pratt & Whitney R-1830-92 Twin Wasp, 1,200 hp take-off; Hamilton Standard three-blade constant-speed prop, 3.505 m (11 ft 6 in); C-47A = 24 V electrical system (external airframe unchanged from the C-47) |
 | Martin B-26B-55-MA Marauder | 21.64 m (71 ft 0 in) | 17.75 m (58 ft 3 in); drawing 17.726 m (697.892 in) | 6.55 m (21 ft 6 in); drawing 258.134 in = 6.557 m to the ground | 61.2 m² (659 ft²) | two Pratt & Whitney R-2800-43 Double Wasp, 2,000 hp take-off; Curtiss Electric four-blade prop, 4.11 m (13 ft 6 in); long wing (71 ft) from B-26B-10, tall fin, tricycle gear |
 | Boeing B-17G-30-BO Flying Fortress | 31.62 m (103 ft 9 in) | 22.78 m (74 ft 9 in) with the standard (stinger) tail turret; 22.66 m (74 ft 4 in) with the later Cheyenne turret | 5.82 m (19 ft 1 in) to the fin top in the three-point stance | 131.9 m² (1,420 ft²) | four Wright R-1820-97 Cyclone, 1,200 hp take-off, turbosupercharged; Hamilton Standard three-blade 3.53 m (11 ft 7 in); Bendix chin turret; standard tail turret on the -30-BO (Cheyenne from the -80-BO); three-point ground angle ~6.5° nose-high |
+| Avro Lancaster B.I | 31.09 m (102 ft 0 in) | 21.18 m (69 ft 6 in); some summaries quote 21.13 m (69 ft 4 in) | 6.25 m (20 ft 6 in) to the fin top in the three-point stance | 120.5 m² (1,297 ft²) gross including the centre section; 111.9 m² (1,205 ft²) nett | four Rolls-Royce Merlin XX/22/24, 1,460–1,640 hp take-off; de Havilland Hydromatic three-blade 3.96 m (13 ft 0 in); FN5 nose, FN50 mid-upper and FN20 tail turrets; fixed tail wheel, mains retract into the inboard nacelles |
 
 Body origin is the CoG in `aircraft.json` gear geometry, not the ground. In Blender:
 nose **+Y**, up **+Z**, right **+X**, metres. Export converts to Godot **−Z forward**.
@@ -808,3 +809,55 @@ Drawings are downloaded into the git-ignored `reference-photos/<id>/blueprints/`
 | `Junkers_Ju_88_A_3sd_NAN15Aug1943.jpg` | Ju 88 | Public domain | U.S. Navy (NAN, 15 Aug 1943) | traced profiles (low resolution) |
 | `Junkers_Ju_88_A-4.svg` | Ju 88 | CC BY-SA 3.0 | Kaboldy | visual cross-check only |
 | `Messerschmitt_Bf_109_G-5_3-seiten_neu.jpg` | Bf 109 | CC BY-SA 2.0 de | B. Huber | visual cross-check; tracing needs an owner decision |
+
+## Avro Lancaster B.I (2026-12-03)
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| US War Department FM 30-30 / Navy Department BUAER 3, April 1943, sheet 233, "LANCASTER" (R.A.F. Lancaster I), from the consolidated AN-OPNAV-P24-100 scan — <https://www.maritime.org/doc/id/fm30-30-air/sheet233.htm> | **front, plan and side mask source** | **Public domain** (US federal work, 17 U.S.C. § 105) | drawing committed in `docs/art/reference/lancaster-b1/lancaster-b1-FM30-30-1943-card.jpg` with sibling `.LICENSE`; model CC BY 4.0 | 1000 × 624 px scan; the airframe is at about **9.7 px/m**, so the views are upsampled 6× before cropping. The card is a **solid ink** silhouette (not a halftone photograph): no white national markings are punched through the fill. Prints span 102 ft and length 69 ft 6 in. |
+| J. H. Clark, *The Avro Lancaster I*, cut-away, "The Aeroplane", Ministry of Aircraft Production, c. 1943 — NARA 44266126 — <https://commons.wikimedia.org/wiki/File:Avro_Lancaster_B.I_cutaway_drawing,_circa_1943_(44266126).png> | internal layout, 1944 fit cross-check (ventral turret removed, FN50 position, H2S bay) | **Public domain** (PD-UKGov / PD-USGov; Commons records both) | **not committed**; the drawing is an isometric cut-away, not a mask source | 5968 × 3237 px. Used only to confirm that the card's 1943 ventral fairing is the FN.64 turret (removed by 1944) and that R5868's fit had no H2S blister. |
+
+Shape notes and drawing deltas:
+
+- **Masks.** Flood fills of the card's own lines, no typed `silhouette_polygon`.
+  The card's rear-fuselage white lines (fin/rudder and tailplane hinge gaps)
+  connect to the page border, so `close_px: 14` (post-upsample px) seals them;
+  without it the flood carved a wedge out of the rear fuselage (side IoU 0.761).
+  All four nacelles are drawn in the plan and included in the mask. Orientation
+  checked on the mask-on-source overlay: plan drawn nose-UP, `rotate: -90`
+  (clockwise) makes it nose-right and `flip_y` puts starboard at the top; side
+  drawn nose-LEFT, `flip_x: true`.
+- **Attitude.** The card's side elevation is drawn with the fuselage top line
+  level within ~2° (no ground line is printed), so **no `rotate_deg`** is
+  applied. The drawn fin-top-to-belly is 35 px where the published three-point
+  height (6.25 m) needs 61 px at the length scale: the card is vertically
+  compressed, so `views.side.span_m: 5.21` restores `sy` (lesson 29). The
+  5.21 m is the published 6.25 m less the 1.04 m belly clearance measured on the
+  drawing's wheel/ground line. **Three-point ground angle: 4.4°**, computed
+  from the model gear (main contact 2.54 m below the datum at s 6.75, tail
+  contact 1.70 m below at s 17.75, wheelbase 11.0 m); no published figure was
+  found, so it is stated rather than cited and is verified by the stance test.
+- **CoG.** Plan root chord 4.86 m (published 16 ft 0 in = 4.87 m), tip chord
+  2.39 m; mean aerodynamic chord 3.765 m, MAC leading edge at s 6.06 m. Origin
+  at a **stated 30 % MAC**, s_CoG = 6.06 + 0.30 × 3.765 = **7.19 m** (tier B:
+  no cockpit camera). The main wheels sit at s 6.75, 0.44 m ahead of the CoG,
+  so the taildragger stance is stable. Gear, nacelle, turret, tailplane and
+  every body-frame position are derived in that frame.
+- **Planform.** The card's plan matches the printed **nett** wing area
+  (1,205 ft² = 111.9 m²); the gross 1,297 ft² (120.5 m²) includes the centre
+  section through the fuselage. Model wing area from the traced LE/TE is
+  ≈113 m², span 31.09 m. Nacelle axes ±3.50 m and ±7.65 m on the drawn plan;
+  fuselage 1.82 m wide (published 1.8 m diameter); twin fins 0.19 m maximum
+  thickness at the tailplane tips ±4.93 m. The 1943 card's ventral FN.64
+  turret is not built (removed by 1944) and its bump falls inside the traced
+  belly band.
+- **Variant/fit.** Lancaster B.I, four Merlin XX/22/24, FN5 nose, FN50
+  mid-upper, FN20 tail. **No H2S blister is modelled**: no H2S set is recorded
+  for R5868 in the June 1944 period used here (the aircraft is documented as a
+  standard B.I; the 467 Sqn H2S aircraft were a separate fit), and the brief
+  allows the blister to be omitted with a statement. If a period photograph of
+  R5868 shows one, it is a small delta on the rear fuselage.
+- **Scores.** Side **0.945**, top **0.958**, front **0.818** (front reported
+  only: the card draws the propellers edge-on and the gear down, and the score
+  renders with blades and gear hidden). Masks 21.18 × 5.21 m and
+  21.18 × 31.09 m; overlay mean outline error 7.0 cm (side) and 24.4 cm (top).

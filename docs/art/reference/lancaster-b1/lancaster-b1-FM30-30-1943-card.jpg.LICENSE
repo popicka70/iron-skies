@@ -1,0 +1,37 @@
+Avro Lancaster B.I three-view recognition card, US War Department FM 30-30
+(Navy Department BUAER 3), April 1943, sheet 233 ("LANCASTER" / "R.A.F.:
+LANCASTER I", heavy bomber, U.K.).
+
+Source document
+---------------
+US War Department, FM 30-30 / Navy Department BUAER 3, *Aircraft Recognition
+Pictorial Manual*, 1 April 1943, sheet 233. The scanned sheet is from the
+consolidated AN-OPNAV-P24-100 edition with Supplements 1-4 held at
+<https://www.maritime.org/doc/id/fm30-30-air/sheet233.htm> (image
+`https://www.maritime.org/doc/id/fm30-30-air/img/sheet233.jpg`, retrieved
+2026-12-03 through the Internet Archive snapshot of 2021-05-24). The card
+itself is printed "APRIL 1943 FROM DATA CURRENTLY AVAILABLE".
+
+File
+----
+`lancaster-b1-FM30-30-1943-card.jpg`, 1000 x 624 px 8-bit greyscale scan of the
+two-page spread. The right-hand page carries the front, plan and side
+silhouettes used for the masks.
+
+Licence
+-------
+Public domain. The manual is a work of the United States federal government
+(War Department and Navy Department) and is not subject to copyright in the
+United States under 17 U.S.C. Sec. 105. No CC BY-SA or other share-alike
+condition applies.
+
+Use in this repository
+----------------------
+The three solid silhouettes are the mask source for
+`art/aircraft/lancaster-b1/blueprint.json` (front, plan, side). The card is a
+solid ink fill, not a halftone photograph: its silhouettes carry no white
+national markings, so the flood fill of the drawing's own lines gives a closed
+mask. The model geometry is in-house work released under CC BY 4.0 with the
+rest of the aircraft bundle. The cut-away by J. H. Clark ("The Aeroplane",
+Ministry of Aircraft Production, c. 1943, NARA 44266126, public domain) was
+used as an internal-layout and 1944-fit cross-check only and is not committed.
