@@ -38,8 +38,11 @@ measures **10.7°**, the 1.1° difference being the fuselage top line converging
 toward the tail. `art/aircraft/c47/blueprint.json` therefore sets
 `views.side.rotate_deg: 9.6`, and the de-rotated side view is the loft datum
 (the ground line and wheels are tilted in the de-rotated drawing, as expected).
-The published DC-3/C-47 three-point attitude is about 10–11°; the drawing's
-9.6° window row is within ~1.5° of it, and the roof line is closer still.
+The published DC-3/C-47 three-point attitude is about 10–11° (the widely
+quoted DC-3 figure is 11°, e.g. the DC-3 "wheel landings and groundloops"
+discussion, PPRuNe, which states "The DC-3, with an eleven degree three point
+attitude…"; secondary/pilot-community source). The drawing's 9.6° window row is
+within ~1.5° of it, and the roof line is closer still.
 
 The level airframe stands on its gear at a **9.51°** static pitch
 (`GroundHandlingTests.C47_SettlesOnItsGearNoseUp`, 5 s settle): the main contact

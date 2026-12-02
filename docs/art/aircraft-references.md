@@ -506,8 +506,10 @@ Shape notes and the drawing delta:
 - The NASA side view is a **three-point ground attitude**. The cabin-window
   centres rise toward the nose at **9.6°** over the drawing's horizontal ground
   line (five window centres, residuals < 0.13 px); the straight cabin roof over
-  the same span is **10.7°**. The published DC-3/C-47 three-point attitude is
-  about 10–11°, so the two agree within ~1.5°. `views.side.rotate_deg: 9.6`
+  the same span is **10.7°**. The commonly published DC-3/C-47 three-point
+  attitude is about 11° (e.g. the DC-3 "wheel landings and groundloops"
+  discussion, PPRuNe: "The DC-3, with an eleven degree three point attitude…"),
+  so the two agree within ~1.5°. `views.side.rotate_deg: 9.6`
   de-rotates the view about its centre and the profiles are re-anchored on the
   level datum; the levelled model has the fin top **3.90 m** above the datum
   (2.40 m above the 1.50 m cabin roof), the tailplane at 0.85 m near the datum
