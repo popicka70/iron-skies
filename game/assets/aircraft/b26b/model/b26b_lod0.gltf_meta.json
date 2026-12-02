@@ -1,0 +1,73 @@
+{
+  "id": "b26b",
+  "source": "b26b_lod0.glb",
+  "bounds": {
+    "min": [
+      -10.8205,
+      -11.02,
+      -2.8353
+    ],
+    "max": [
+      10.8205,
+      6.68,
+      3.72
+    ],
+    "size": [
+      21.641,
+      17.7,
+      6.5553
+    ]
+  },
+  "expected_span_m": 21.641,
+  "expected_length_m": 17.726,
+  "triangles": 22874,
+  "objects": 29,
+  "meshes": 22,
+  "materials": [
+    "airframe",
+    "dark",
+    "frame",
+    "glass",
+    "metal",
+    "spinner",
+    "tyre"
+  ],
+  "images": [
+    "b26b_camo_ao",
+    "b26b_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "GearAxleL",
+    "GearAxleR",
+    "GearHubL",
+    "GearHubR",
+    "GearLegL",
+    "GearLegR",
+    "GearMainL",
+    "GearMainR",
+    "GearNoseAxle",
+    "GearNoseHub",
+    "GearNoseLeg",
+    "GearNoseWheel",
+    "GearTail",
+    "GearWheelL",
+    "GearWheelR",
+    "PropellerBladesL",
+    "PropellerBladesR",
+    "PropellerL",
+    "PropellerR",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}
