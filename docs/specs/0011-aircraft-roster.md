@@ -45,7 +45,7 @@ A type can move up a tier later; its model and data are reused.
 | --- | --- | --- | --- |
 | S1 | Multi-engine propulsion: `engines[]` with position, rotation, power curve, per-engine damage/feathering; asymmetric thrust yaw | all twins and four-engine types (Ju 88 too) | keep single-engine data byte-compatible (absent = today). Implemented 2026-12-01 ([ADR-0012](../adr/0012-multi-engine-propulsion.md)): loader/physics/damage/feather/net+replay/HUD/audio; Ju 88 A-4 on two Jumo 211J (validation re-run, all bands pass). Awaiting orchestrator tick. |
 | S2 | Defensive gunners: turret/flexible mounts with arcs, AI gunner with lead and skill, ammo, crew damage | bombers, Bf 110, Mosquito NF no | determinism rules of the FDM apply to the server sim |
-| S3 | Jet propulsion (Jumo 004 spool, throttle limits, flame-out) | Me 262, Ar 234 | |
+| S3 | Jet propulsion (Jumo 004 spool, throttle limits, flame-out) | Me 262, Ar 234 | Implemented 2026-12-02 (`feature/0011-s3-jet-propulsion`): `engines[].type: "jet"` (absent = piston, byte-identical), `JetEngineModel` (spool 15.3 s idle→full, 8.8 kN at 8,700 rpm, σ/ram thrust lapse, fast-throttle/high-altitude flame-out with <4,000 m relight, over-temp seizure, TSFC burn), per-engine flame-out in the snapshot flags byte (ADR-0012 addendum). No aircraft data uses it yet (fixture tests); the Me 262/Ar 234 are later roster tasks. Awaiting orchestrator tick. |
 | S4 | Formation AI and bomber stream (box formations, station keeping) | tier B bombers | builds on existing AI |
 | S5 | Bomb/rocket loadouts as data (bombs, RPs, drop tanks) and release | fighter-bombers, attack aircraft, bombers | |
 | S6 | Gliders and towing | Horsa, Waco, Ju 52 tow | low priority |
