@@ -376,14 +376,12 @@ sim.x = blender.y,  sim.y = blender.x,  sim.z = -blender.z
 ```
 
 Gear contacts are `[x forward, y right, z down]`; the visual wheels must sit on
-them. The sim origin is the fixed cockpit eye, which on a long-cockpit type is
-well **behind** the real CoG (the P-47's eye is ~2 m aft of the real CoG). The
-static load split follows the sim origin, not the real CoG: put the main
-contacts close to the origin (the P-47 uses x = +0.55 m, like the Fw 190) or the
-tail carries too much weight, the aircraft pitches on the springs and hops
-before flying speed. The visual gear then sits under the wing's mid-chord,
-about 0.9 m aft of the real station; that is the documented compromise. Check
-the ground angle and the takeoff trace, not just the silhouette.
+them. Tier A models use the fixed cockpit eye as their visual frame, which on a
+long-cockpit type can be well behind the real CoG (the P-47's eye is ~2 m aft);
+document and test that frame-specific gear compromise. Tier B has no cockpit
+anchor: put the origin at the real CoG and derive engine arms, contacts and all
+other body-frame positions directly from the drawing (the Ju 88, C-47 and B-26B
+precedent). Check the ground angle and takeoff trace, not just the silhouette.
 
 ### 5.2 Aero table
 
@@ -522,9 +520,11 @@ is **31 MB**.
    coordinates must be multiplied.
 5. **`planform` ranges are model Y**, not stations aft of the nose. Convert
    with `nose_y - s` or the wing chord comes out as a sliver.
-6. **The cockpit eye point drives the frame.** Pick `SPINNER_TIP_Y` from the
-   windscreen/canopy stations, not from the real CoG. The sim origin is a
-   visual anchor; the real CoG offset is documented, not bent into the shape.
+6. **The frame anchor depends on tier.** Tier A models use the fixed cockpit
+   eye as the visual/sim anchor, so pick `SPINNER_TIP_Y` from the
+   windscreen/canopy stations and document the real-CoG offset. Tier B has no
+   cockpit camera: place its origin at the real CoG, as the Ju 88, C-47 and
+   B-26B do.
 7. **Wheel radius must match the gear contact.** A 2 cm mismatch shows as
    floating/sunk wheels and breaks the takeoff stance.
 8. **One power curve cannot do everything.** Match the published speed/climb
@@ -557,10 +557,15 @@ is **31 MB**.
     PD source for a D-25; build the bubble/cut-down spine from the target
     arrangement, exclude the variant band and say so. Do not trace a CC BY-SA
     profile to get the canopy.
-18. **The cockpit anchor moves the gear arms.** On a long-cockpit type the sim
-    origin is behind the real CoG, so the real main-gear station gives a
-    20 % tail load and a hopping takeoff. Move the contacts near the origin and
-    accept the visual gear shift; verify with `--takeoff-test`.
+18. **Do not use the tier-A cockpit workaround for tier B.** A tier-A aircraft
+     can use the fixed cockpit eye as its visual frame and therefore needs gear
+     contacts re-derived for that anchor, with the real-CoG offset documented.
+     Tier B has no cockpit: put the origin at the real CoG and place every
+     engine, gear contact, damage anchor and other body-frame position at its
+     measured drawing station. Moving the tier-B model's visual gear to make the
+     old cockpit-based arms pass support tests hides the frame error and makes
+     the aircraft pivot around the wrong point in flight. Verify the new arms
+     with `GearSupportTests`, the static stance and `--takeoff-test`.
 19. **A visible-line 3-view is not a plan silhouette.** A thin general
     arrangement draws only visible edges: the wing-root fairing and some nacelle
     outlines disappear from the plan, so the model's honest top silhouette (which
@@ -661,6 +666,61 @@ is **31 MB**.
    is only 0.23 m, so the first 0.50 m pass lost its top to the shoulder and
    its foot to the nacelle. Use the largest height that fits and move the
    national insignia aft of the wing trailing edge, not over the wing root.
+
+
+28. **Internal arrangement detail is not the same as an open outline.** The
+    B-17G rework first rejected the B-17F T.O. 01-20EF-2 general arrangement as
+    a "cutaway" and fell back to the 1950 FM 30-30 card. That was the wrong
+    call: the card is a halftone photograph-like silhouette whose white star
+    and codes punch holes in the mask (the side mask lost the fin and
+    tailplane and scored 0.543). The T.O. sheet is a **dimensioned general
+    arrangement with internal detail**, but its outer skin line is continuous
+    on all three views, so it is the better mask source (side 0.939, plan
+    0.954 after the rebuild). What makes a sheet unusable is not cutaway
+    detail *inside* the skin; it is (a) a **halftone/photo fill** with white
+    markings punched through the silhouette, (b) **open skin lines** where the
+    flood fill escapes through a hatch, door or wheel well, and (c) views that
+    disagree with each other or with the printed dimensions. Treat the
+    internal cutaways as holes: ink each one solid *inside its own drawn
+    outline* (cockpit, engine bay, waist window, tailplane section), and
+    re-ink the belly/skin line where the cutaway leaves it open. Do not type a
+    `silhouette_polygon`. Check the flood-fill result on the mask-on-source at
+    native scale before believing an IoU.
+
+29. **A recognition-card side is often vertically compressed.** The B-17G
+    card's drawn fin-top-to-belly height is 3.5 m; the published height is
+    5.82 m. The extractor uses `sy = span_m / height_px` for a non-front view
+    when `span_m` is present, and `sy = sx` otherwise. Set
+    `views.<side>.span_m` to the published height (6.42 m here, including the
+    turrets below the belly) to restore the vertical scale; the mask then
+    scores against the model at the right aspect ratio. Record the correction:
+    it is a card stylisation, not a shape edit.
+
+30. **A card's own views can still disagree; measure the wing station in
+    both.** The B-17G card's side puts the wing LE at s ≈ 8.8 m and its plan
+    at s ≈ 10.5 m (a 1.7 m disagreement). A model cannot match both at 0.93.
+    Build to the side (the primary elevation) and report both IoUs; do not
+    slide the plan's wing and call the shifted mask the drawing. The same rule
+    applies when a high-resolution sheet's plan disagrees with its side (the
+    B-26 AN sheet): record the disagreement and use the view that agrees with
+    the printed dimensions.
+
+31. **Four engines need four prop contract nodes and a four-RPM visual.** Name
+    them `PropellerL1`, `PropellerR1`, `PropellerL2`, `PropellerR2` and extend
+    `AircraftVisual` (node list, `UpdateEngines` rpm3, prop-disc radius,
+    impostor length). The `engines[]` array order must match the node order,
+    because the visual maps index to node. Do not reuse `PropellerL`/`R` for
+    two of the four and leave the outers static.
+
+32. **Scheme `ppm` is the raster resolution, not the atlas size.** The shipped
+    schemes use 100–150 ppm; 1024 ppm on a 22 m aircraft allocates a
+    23k × 6k canvas and the paint generator is OOM-killed (SIGKILL 9) inside
+    the Blender bake. Match the existing types.
+
+33. **Revert terrain `.import` files after any Godot import.** The import
+    touches `game/assets/terrain/*.import`; they are not part of an aircraft
+    change. `git checkout --` them before the commit and keep the generated
+    aircraft `.import` files.
 
 ---
 

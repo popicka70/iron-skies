@@ -1,0 +1,39 @@
+Boeing B-17F Flying Fortress three-view line drawing.
+
+Source document
+---------------
+US Army Air Forces, Technical Order No. 01-20EF-2, page 2. The sheet is the
+B-17F general arrangement; it prints span 103'-9.36", length 74'-8.90" and
+height 19'-1". The B-17G-30-BO airframe is externally this airframe plus the
+Bendix chin turret (the only silhouette delta used here); the drawing is used
+for the side and plan masks, with the chin turret added from the 1949 B-17G
+Standard Aircraft Characteristics sheet beside this file.
+
+File
+----
+https://commons.wikimedia.org/wiki/File:Boeing_B-17F_Flying_Fortress_3-view_line_drawing.png
+https://upload.wikimedia.org/wikipedia/commons/8/81/Boeing_B-17F_Flying_Fortress_3-view_line_drawing.png
+Retrieved 2026-12-02. 1718 x 2391 px, 8-bit greyscale PNG, 255 kB.
+The Commons file page records the author as "U.S. Military", the source as
+T.O. No. 01-20EF-2 page 2, and the licence as Public domain.
+
+Licence
+-------
+Public domain. The drawing is a work of the United States federal government
+(prepared by or for the US Army Air Forces) and is not subject to copyright in
+the United States under 17 U.S.C. Sec. 105. No CC BY-SA or other share-alike
+condition applies.
+
+Use in this repository
+----------------------
+Reference only; never shipped in the game. The **side and plan masks** are
+traced from this sheet into `art/aircraft/b17g/profiles.json` with
+`tools/blueprint_clean.py` + `tools/blueprint_extract.py`. It is a dimensioned
+general arrangement with internal arrangement detail, not an unusable
+cutaway: the outer skin is continuous, the cockpit/engine/waist/tailplane
+cutaways are inked inside their own drawn outlines, and the wing-root belly is
+re-inked where the cutaway leaves it open. The plan is drawn nose-down (rotate
++90). The Bendix chin turret is the only B-17G silhouette delta over this
+B-17F sheet. The model geometry built from the trace is in-house work released
+under CC BY 4.0 with the rest of the aircraft bundle. The committed file is
+this one image; no crop of it is committed separately.

@@ -1,0 +1,78 @@
+{
+  "id": "b17g",
+  "source": "b17g_lod0.glb",
+  "bounds": {
+    "min": [
+      -15.81,
+      -16.5047,
+      -3.75
+    ],
+    "max": [
+      15.81,
+      6.1813,
+      3.72
+    ],
+    "size": [
+      31.62,
+      22.686,
+      7.47
+    ]
+  },
+  "expected_span_m": 31.62,
+  "expected_length_m": 22.78,
+  "triangles": 30374,
+  "objects": 33,
+  "meshes": 24,
+  "materials": [
+    "airframe",
+    "dark",
+    "frame",
+    "glass",
+    "metal",
+    "spinner",
+    "tyre"
+  ],
+  "images": [
+    "b17g_camo_ao",
+    "b17g_camo_normal",
+    "b17g_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "GearAxleL",
+    "GearAxleR",
+    "GearHubL",
+    "GearHubR",
+    "GearLegL",
+    "GearLegR",
+    "GearMainL",
+    "GearMainR",
+    "GearTail",
+    "GearTailAxle",
+    "GearTailHub",
+    "GearTailLeg",
+    "GearTailWheel",
+    "GearWheelL",
+    "GearWheelR",
+    "PropellerBladesL1",
+    "PropellerBladesL2",
+    "PropellerBladesR1",
+    "PropellerBladesR2",
+    "PropellerL1",
+    "PropellerL2",
+    "PropellerR1",
+    "PropellerR2",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}
