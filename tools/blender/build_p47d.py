@@ -437,14 +437,14 @@ def build_fin(exterior, mat):
         z = root_z + (top_z - root_z) * math.sin(0.5 * math.pi * i / 18.0)
         s_le, s_te = at(z)
         stations.append((z, _y(s_le), _y(s_te)))
-    stations.append((top_z, hinge_y + 0.03, hinge_y - 0.03))
+    stations.append((top_z, hinge_y + 0.005, hinge_y - 0.005))
 
     hinge_z = 0.5 * (root_z + top_z)
     fin_rings = []
     rudder_rings = []
     for z, le_y, te_y in stations:
-        le_y = max(le_y, hinge_y + 0.03)
-        te_y = min(te_y, hinge_y - 0.03)
+        le_y = max(le_y, hinge_y + 0.005)
+        te_y = min(te_y, hinge_y - 0.005)
         chord = le_y - te_y
         hinge_fraction = (le_y - hinge_y) / chord
         thickness = 0.11 if z < 2.0 else 0.11 - 0.05 * (z - 2.0) / max(top_z - 2.0, 1e-6)
