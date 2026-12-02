@@ -1,0 +1,575 @@
+# Era rules for Southern Germany and Austria, June 1944 (spec 0010 region R10).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Copied from era/norddeutsch.toml; the key structure is identical (TOML 1.0:
+# inline tables stay on one line) and every deviation is commented below.
+#
+# Playbook §6 central/south Germany and the Alps, plus the R10 brief. One era and
+# one palette cover the bundle; the palette's variants carry the regional range:
+# * Franconia/Swabia: Franconian and Swabian Fachwerk, red sandstone (Rothenburg,
+#   Bamberg, Tübingen), steep 50-60° red tile.
+# * Old Bavaria: pastel ochre/white stucco houses, red tile, baroque onion-dome
+#   church towers (Munich, Regensburg, Altötting).
+# * Alps (Upper Bavaria, Tyrol, Salzburg): wide low-pitch 20-30° eaves, a timber
+#   upper storey and balconies, grey shingle or tile roofs.
+# * Austrian Vierkanthof farms (Mostviertel, Upper Austria) and the alpine
+#   farmhouse are one `farmhouse` mix: the era format has no latitude-dependent
+#   archetype defaults (data is per archetype only), so the archetype covers
+#   both (wide low roof, timber upper storey).
+# * Vienna/Munich/Graz: 4-5 storey Gründerzeit stucco blocks with dark tile or
+#   slate; the 19th-century belt gets its radius by name below.
+#
+# Munich, Nuremberg, Würzburg, Augsburg and Vienna were heavily bombed and
+# rebuilt; their rebuilt old-street fabric stays as a stand-in (Caen/R09), and
+# there is no ruin rule. Only the clear post-war estates, airports, refineries
+# and nuclear stations outside the historic cores are dropped.
+
+region = "sueddeutsch"       # era key (year-less), spec 0010 region id is germany-south-austria-1944
+year = 1944
+palette = "sueddeutsch"      # game/assets/structures/palettes/sueddeutsch.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The 1944
+# armament works, refineries, flak towers and bunkers are targets, not modern
+# clutter: OSM tags them `man_made=works|bunker`, `building=bunker|flak_tower`
+# or `military=bunker|flak_tower`.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker", "flak_tower", "hall",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "mineshaft", "headframe", "blast_furnace", "gasometer", "crane",
+]
+# A 1944 bunker or flak tower is a huge concrete mass that the modern-hall and
+# slab rules would otherwise remove (Vienna's Augarten, Arenbergpark,
+# Stiftskaserne and Esterházypark towers). The list is opt-in (the code reads
+# it; absent = off), so earlier regions are unaffected.
+military = ["bunker", "flak_tower"]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (DE): 6 storeys. The Gründerzeit blocks are
+# 4-5 storeys; post-war tower blocks (> 6) go.
+max_levels = 6
+# Only retail zones drop outright. The rebuilt Munich/Vienna/Nuremberg cores
+# are mapped `landuse=commercial` in places; dropping commercial would erase the
+# stand-in cores (the R04 City of London lesson). Period offices are kept and
+# modern ones fall to the area, levels and slab rules.
+landuse = ["retail"]
+# Industrial landuse is deliberately not dropped: the 1944 works, refineries,
+# railway yards and river harbours sit in it. Modern halls there are handled by
+# `modern_halls`.
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R10 2 km boxes: Munich Neuperlach/sendling, Nuremberg
+# Langwasser, Stuttgart Asemwald, Augsburg university, Vienna Alterlaa and
+# Großfeldsiedlung are long `building=apartments|office|yes` bars with few
+# `building:levels`; the Gründerzeit blocks are 4-5 storeys and tagged
+# `house`/`apartments` with levels, so the level-implied branch must not catch
+# them.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# City 2,500 m covers the Munich/Vienna Gründerzeit belt initially; the
+# diagnosis tests the old-town controls and widens this only if the period
+# blocks move. Town 600 m keeps the old high street of a small town while the
+# 1960s estates around it go. The heavily bombed city cores are stand-ins.
+core_radius_m = { city = 2500, town = 600 }
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the Munich/Nuremberg logistics parks, the Ingolstadt
+# refineries, the Linz VOEST post-war halls and the post-war power-station halls
+# are 3,000-30,000 m² `building=industrial`/`warehouse`. The 1944 works,
+# armament plants, refineries, harbour warehouses and railway goods sheds carry
+# `man_made=works`, a railway tag, a port/harbour landuse or a period name and
+# are protected. The R10 targets are named explicitly below so a plain
+# `building=industrial` hall in the works is not dropped as a modern hall.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Werk", "Hütte", "Schacht", "Kokerei", "Kraftwerk", "Hafen", "Speicher",
+  "Mühle", "Bahnhof", "Gasometer", "Werft", "Zeche", "Halle",
+  # 1944 armament/industrial works and the sites the R10 brief must keep:
+  "Kugelfischer", "VKF", "Messerschmitt", "Prüfening", "Obertraubling",
+  "Haunstetten", "Zeppelin", "Dornier", "Maybach", "Hermann-Göring",
+  "Reichswerke", "Steyr", "Wacker", "Burghausen", "Flugzeugwerk",
+  "Flugmotoren", "Rüstung", "Waggon", "Lokomotiv", "Maschinenfabrik",
+  # The party/state buildings on the Nuremberg and Munich sites:
+  "Reichsparteitag", "Kongresshalle", "Zeppelintribüne", "Führerbau",
+  "Haus der Kunst", "Obersalzberg", "Kehlstein",
+  # Concrete period masses that carry no `man_made` tag:
+  "Flakturm", "Bunker", "Luftschutz",
+  # R10's works are mapped under their post-war owners' names: Schweinfurt's
+  # Kugelfischer/VKF plant is SKF/FAG/Schaeffler, Linz is voestalpine, Steyr is
+  # ZF/Steyr Automotive, and Friedrichshafen keeps the Dornier/Maybach names.
+  "SKF", "FAG", "Schaeffler", "voestalpine", "Walzwerk", "Stahl", "Gießerei",
+  "Hochofen", "Kokerei", "Beize", "Feuerverzinkung", "ZF", "Dürr",
+]
+
+[drop.new_towns]
+# Post-war new towns and growth centres that the 1975 GHSL mask and the storey
+# cap cannot see (R04's mechanism; absent table = off). None of the R10 sites
+# is a Mark I/II new town (the Austrian and Bavarian growth centres are
+# `post_war_estates`), so the table is present and empty; a region with no
+# entries keeps the same behaviour as an absent table.
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Diagnosed 2 km boxes (2026-12-02):
+# * Munich Neuperlach (48.100 N, 11.650 E): the 1960s-70s satellite town east
+#   of Perlach; the old Perlach village is a core-only entry.
+# * Munich Olympiapark/Oberwiesenfeld (48.170 N, 11.550 E): the 1972 Olympic
+#   park, stadium and tower replaced the pre-war barracks and airfield.
+# * Allianz Arena (48.219 N, 11.625 E): 2005 stadium in Fröttmaning.
+# * Messe Riem (48.136 N, 11.700 E): the trade fair built on Munich-Riem
+#   airfield after the airport closed in 1992; the 1939 terminal is a separate
+#   core-only entry below.
+# * Munich airport MUC (48.354 N, 11.786 E): the whole 1992 field on the
+#   Erdinger Moos; the narrow airport rule drops only terminals and hangars,
+#   so this circle removes the cargo, parking and service halls too. The
+#   nearest pre-war villages (Schwaig, Oberding) are outside 2.6 km.
+# * Nuremberg Langwasser (49.390 N, 11.140 E): the 1950s-70s estate south of
+#   the Reichsparteitagsgelände. The circle stops south of the rally grounds
+#   (Kongresshalle 49.433 N) so their period buildings stay.
+# * Stuttgart Asemwald (48.718 N, 9.195 E): the 1970s tower group on the
+#   Filder plain.
+# * Augsburg university (48.333 N, 10.897 E): the 1970s campus south of the
+#   old town.
+# * Vienna Alterlaa (48.150 N, 16.316 E), UNO-City/Donau City (48.234 N,
+#   16.416 E) and Großfeldsiedlung (48.272 N, 16.448 E): the three large
+#   post-war developments outside the 1944 city.
+# * Ingolstadt refineries (48.770 N, 11.500 E): the 1960s Erdölraffinerie
+#   plants; the 1944 town is unprotected here and stays.
+# * The post-war nuclear stations Gundremmingen, Isar/Ohu, Grafenrheinfeld,
+#   Zwentendorf, Neckarwestheim and Philippsburg (all 1960s-70s) are large
+#   industrial masses; the circles also catch their ancillary estate. Philippsburg
+#   sits just outside R21b's west edge; the ownership diagnosis reports it.
+# * Garching research campus (48.265 N, 11.670 E): the 1960s-70s university and
+#   research halls north of Munich.
+[[drop.post_war_estates.site]]
+name = "Munich Neuperlach"
+lat = 48.1000
+lon = 11.6500
+radius_m = 1400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Perlach old village"
+lat = 48.0990
+lon = 11.6280               # the pre-war Perlach core west of Neuperlach
+radius_m = 400
+keep_core_m = 400
+
+[[drop.post_war_estates.site]]
+name = "Munich Olympiapark"
+lat = 48.1700
+lon = 11.5500
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Allianz Arena"
+lat = 48.2190
+lon = 11.6250
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Munich Messe Riem"
+lat = 48.1360
+lon = 11.7000
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Munich-Riem 1939 terminal"
+lat = 48.1350
+lon = 11.6900               # the 1939 terminal: period fabric, keep
+radius_m = 350
+keep_core_m = 350
+
+[[drop.post_war_estates.site]]
+name = "Nuremberg Langwasser"
+lat = 49.3900
+lon = 11.1400
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Stuttgart Asemwald"
+lat = 48.7180
+lon = 9.1950
+radius_m = 600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Augsburg university"
+lat = 48.3330
+lon = 10.8970
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Vienna Alterlaa"
+lat = 48.1500
+lon = 16.3160
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Vienna UNO-City/Donau City"
+lat = 48.2340
+lon = 16.4160
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Vienna Großfeldsiedlung"
+lat = 48.2720
+lon = 16.4480
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Munich airport MUC"
+lat = 48.3540
+lon = 11.7860
+radius_m = 2600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Ingolstadt refineries"
+lat = 48.7700
+lon = 11.5000
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Gundremmingen nuclear plant"
+lat = 48.5150
+lon = 10.4020
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Isar/Ohu nuclear plant"
+lat = 48.6050
+lon = 12.2950
+radius_m = 800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Grafenrheinfeld nuclear plant"
+lat = 49.9840
+lon = 10.1850
+radius_m = 600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Zwentendorf nuclear plant"
+lat = 48.3550
+lon = 15.8850
+radius_m = 600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Neckarwestheim nuclear plant"
+lat = 49.0400
+lon = 9.1750
+radius_m = 600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Philippsburg nuclear plant"
+lat = 49.2520
+lon = 8.4370
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Garching research campus"
+lat = 48.2650
+lon = 11.6700
+radius_m = 700
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose terminal/hangar fabric did not exist in 1944 (R04's
+# mechanism). The rule drops only `aeroway=terminal|hangar` footprints (or
+# `building=hangar`) inside the site; the airfield and the villages stay.
+# * Munich airport MUC (1992, Erdinger Moos): the whole field is post-war; only
+#   the terminal/hangar buildings are dropped, the military airbase at
+#   Neubiberg/Erding and the 1939 Munich-Riem field are not this site.
+# * Vienna Schwechat: the field partly existed (1938-44); only the modern
+#   terminal and hangars go, so the site lists `terminal` and `hangar`.
+aeroway = ["terminal", "hangar"]
+# Munich and Schwechat map their terminal masses as `building=transportation`
+# (not `aeroway=terminal`), so the optional building list adds them. Absent key =
+# only `building=hangar` (earlier regions are byte-identical).
+building = ["hangar", "transportation"]
+keep_name_contains = []
+
+[[drop.post_war_airports.site]]
+name = "Munich airport MUC"
+lat = 48.3540
+lon = 11.7860
+radius_m = 3000
+
+[[drop.post_war_airports.site]]
+name = "Vienna Schwechat terminal"
+lat = 48.1100
+lon = 16.5700
+radius_m = 1800
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Vienna, Munich,
+# Nuremberg, Augsburg, Stuttgart, Salzburg, Graz, Linz and Innsbruck still ran
+# trams in 1944 (playbook §5.3); the modern U-Bahn/S-Bahn tunnels are `subway`
+# and stay out of `keep`, while the historical street alignments are drawn as
+# period lines.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# Dated post-war decks are dropped by `classify_way`'s inherited start_date and
+# the post-war Autobahn viaducts disappear with the motorway road class.
+# Diagnosed on the 2026-12-02 bucket cache (tools/mapgen/diagnose_rules.py); the
+# named crossings and the way ids are listed in the R10 spec row.
+drop_structures = ["cable-stayed", "extradosed"]
+keep = []
+drop = []
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. Munich and Vienna are the two
+# metropolises; the Gründerzeit belts of Nuremberg, Augsburg, Stuttgart, Graz
+# and Linz get their radii by name, while the alpine towns keep the rank radii
+# so they do not swallow their valleys. Vienna reaches its outer districts,
+# Munich its 19th-century belt and the 1930s settlements; the heavily bombed
+# centres stay stand-ins.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { "München" = 8000, "Munich" = 8000, "Wien" = 8000, "Vienna" = 8000, "Nürnberg" = 4000, "Nuremberg" = 4000, "Augsburg" = 3500, "Stuttgart" = 5000, "Regensburg" = 2500, "Würzburg" = 2500, "Bamberg" = 2000, "Fürth" = 2500, "Erlangen" = 2000, "Ingolstadt" = 2000, "Ulm" = 2000, "Heilbronn" = 2000, "Pforzheim" = 2000, "Mannheim" = 3500, "Heidelberg" = 2500, "Salzburg" = 2500, "Innsbruck" = 2500, "Graz" = 3500, "Linz" = 3000, "Klagenfurt" = 2000, "Villach" = 1500, "Wiener Neustadt" = 2000, "St. Pölten" = 1500, "Wels" = 1500, "Steyr" = 1500, "Rosenheim" = 1500, "Landshut" = 1500 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). The Munich/Vienna conurbations and the alpine valley
+# floors are continuous fabric beyond every `place=city` radius; without this
+# the outer suburbs classify as rural and render as farmhouse/barn even though
+# the 1975 mask keeps them. Thresholds are R04's clean separation (0.30 town /
+# 0.50 city); only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare. The alpine
+# valleys are sparse but the settlement rule and the mask already thin them;
+# using the Alps column (40/25/15/4) here would under-populate the Munich and
+# Vienna belts the region exists to draw.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# The Franconian/Swabian village house and the Old Bavarian stucco house: two
+# storeys under a steep 45-58° red tile roof; the alpine variant is in
+# `farmhouse`.
+eave_m = 5.5
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [45, 58]
+
+[archetypes.townhouse]
+# The 3-4 storey 19th-century block of Munich, Vienna, Nuremberg and Graz:
+# stucco or brick, 10 m to the eaves, gable/hip roof with dark tile or slate.
+eave_m = 10.0
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [40, 50]
+
+[archetypes.apartment]
+# The 4-5 storey Gründerzeit block and the 1950s reconstruction block;
+# grey-ochre stucco, shallow hip/gable or flat roof.
+eave_m = 13.0
+roofs = ["hip", "gable", "flat", "mansard"]
+pitch = [30, 45]
+
+[archetypes.farmhouse]
+# One representative alpine/Vierkanthof mix: a wide, low-pitch roof (20-32°)
+# over a long house/barn range, timber upper storey under broad eaves. The
+# Mostviertel Vierkanthof is the same rectangular courtyard mass; the era
+# format has no latitude-dependent defaults, so this one table covers both.
+eave_m = 4.8
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [20, 32]
+
+[archetypes.barn]
+# The separate barn/hay shed of an alpine or Vierkanthof farm; wide low roof,
+# grey shingle or red tile.
+eave_m = 4.5
+roofs = ["gable", "gable", "half_hip"]
+pitch = [20, 32]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# Franconian/Bavarian baroque and gothic parish churches; steep tile nave roof.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.church_tower]
+# The baroque onion-dome tower is the archetype's signature (Altötting,
+# Mariazell, the Salzburg churches); `spire`/`pyramid` give the onion crown.
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [70, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.castle]
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [40, 55]
+
+[archetypes.chateau]
+# The baroque Bavarian/Austrian schloss: mansard or hip, pale stucco.
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [45, 60]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [45, 58]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# Armament works, refineries, gasworks and harbour warehouses: long brick or
+# concrete sheds, sawtooth or gable. The works' `man_made` identity is kept by
+# `[keep]`; this table draws the works buildings.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+eave_m = 11.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+# Works and refinery chimneys: the Linz, Burghausen and Ludwigshafen skyline.
+eave_m = 38.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"
