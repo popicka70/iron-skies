@@ -155,6 +155,17 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
 6. [ ] Wave 2 (S3 jets before Me 262/Ar 234).
 7. [ ] Wave 3.
 8. [ ] Tier C statics on airfields (with spec 0010 airfield work).
+9. [x] Make the headless takeoff harness deterministic, then use per-aircraft rotation
+   speeds without changing the Spitfire's 832 m golden distance.
+   - [x] Add an opt-in raw tick trace for controls, frame/fixed dt, gear ground
+     samples, obstacle queries/hits and state hash.
+   - [x] Remove asynchronous inputs from the takeoff-test path and prove identical runs.
+     The test consumes one fixed 1/240 s step per physics callback, prewarms the
+     departure obstacle cells, and touches the whole corridor in immediate terrain
+     mode; ten Ju 88 runs now have the same fixed-tick failure result.
+   - [x] Add per-aircraft rotate speed and record before/after distances.
+     `takeoff.rotateSpeedMs` is optional in aircraft JSON and absent means 45 m/s;
+     the Ju 88, B-26B and C-47 use 1.15× their take-off-weight/flap stall speeds.
 
 ## Acceptance and verification
 
@@ -163,6 +174,22 @@ LODs, import, gallery snapshots, `dotnet test`, `check_licenses.py`) plus:
 `validation.md` measured-vs-published table within the tolerances of the existing four
 (top speed ±3 %, climb ±5 %, stall ±5 %), and an in-game review screenshot set. Systems
 S1–S6 each ship unit tests and keep existing aircraft byte-compatible (absent key = today).
+The takeoff harness must produce identical result lines for ten consecutive runs of the
+Spitfire, Ju 88, B-26B and C-47 with the Spitfire's 832 m distance unchanged.
+
+Takeoff distance table from this branch (before → after):
+
+| Aircraft | Rotate speed | Before | After |
+| --- | ---: | ---: | ---: |
+| Spitfire Mk IX | 45 m/s (default) | 832 m / 24 s | 832 m / 24 s |
+| P-51D | 45 m/s (default) | 810 m / 22 s | 810 m / 22 s |
+| Bf 109 G-6 | 45 m/s (default) | ground fail at 45 s | ground fail at 45 s |
+| Fw 190 A-8 | 45 m/s (default) | 880 m / 23 s | 880 m / 23 s |
+| P-47D | 45 m/s (default) | 569 m / 22 s | 569 m / 22 s |
+| Typhoon Mk Ib | 45 m/s (default) | 658 m / 20 s | 658 m / 20 s |
+| Ju 88 A-4 | 51.75 m/s | ground fail at 45 s | ground fail at 45 s |
+| B-26B | 58.6 m/s | 1,175 m / 34 s | 1,210 m / 35 s |
+| C-47 | 36.8 m/s | 783 m / 29 s | 720 m / 28 s |
 
 ## Risks and decisions
 
@@ -182,6 +209,14 @@ merge.
 
 ## Changelog
 
+- 2026-12-02 — per-aircraft takeoff rotation: optional `takeoff.rotateSpeedMs`
+  leaves missing aircraft at 45 m/s; 10/10 identical Spitfire (832 m), B-26B
+  (1,210 m), C-47 (720 m) and Ju 88 (deterministic 45 s ground failure) runs.
+- 2026-12-02 — takeoff determinism harness: one fixed simulation step per physics
+  callback plus obstacle/terrain runway prewarm, with 10/10 identical Ju 88 runs.
+- 2026-12-02 — takeoff determinism trace: `--takeoff-trace` logs every fixed
+  simulation tick (or `--takeoff-trace-every N`), including scheduler dt, controls,
+  gear-contact terrain samples, obstacle query/hit counts and the physical state hash.
 - 2026-12-02 — W1-07 C-47A columns 1–5 and 8 (6 and 7 n/a: unarmed, tier B): NASA Dryden C-47/R4D side + plan (US federal, PD) with the FM 30-30 card for the front; the side view is drawn in the three-point attitude and is de-rotated 9.6° to the fuselage datum with the new `rotate_deg` blueprint key (absent = byte-identical; published ground angle ~11°); IoU side/top/front 0.931/0.971/0.564 (front reported only); fuselage 2.50 m wide; 16,612 tris. 87th TCS/438th TCG 3X-W 42-92847 "That's All, Brother" in OD 41/NG 43 with June 1944 stripes. 361 km/h at 2,680 m (+0.3 %), climb 5.59 m/s SL (−2.6 %), stall 115 km/h; three-point stance 9.5°, takeoff 783 m at 10,500 kg vs ~610 m published (shared propeller/thrust model). Review took three passes (plan mask without nacelles, 2.80 m fuselage, cage cockpit, grey sides; then the nose-high airframe, wing-root ridge, soft gear; then fin codes outside the side projection and lengthwise plan stripes, fixed by the orchestrator). Follow-ups: the takeoff-test autopilot rotates at a fixed 45 m/s, which makes the Ju 88 run marginal (1,180 m on main, porpoises at the stall edge); C-47 has no AI transport mission or player launcher entry yet (S5/S6).
 - 2026-12-02 — Gear support fix: the Ju 88 takeoff test held 0 m/s because its main legs needed 0.51 m static compression on 0.38 m travel (body on the runway); Ju 88 legs 200 kN/m (takeoff now 1,180 m at 10,100 kg), P-47 main legs 82 → 120 kN/m (0.33 of 0.42 m; takeoff 646 → 569 m). New `GearSupportTests` (every aircraft: static compression < 75 % of travel, full-throttle roll > 10 m/s in 10 s). Unblocks the C-47 (W1-07) takeoff test.
 - 2026-12-02 — W1-08 B-26B Marauder columns 1–6 and 8 (7 n/a, tier B): AN 01-35E-2 (1945) side elevation, measured level (−0.73°, no `rotate_deg`), FM 30-30 (1943) card for plan and front, both US federal PD; IoU side/top/front 0.935/0.944/0.763 (front reported only); fuselage 2.44 m; 21.3k tris. 449th BS/322nd BG B-26B-25-MA 41-31773 "Flak-Bait" PN-O (fin 131773), OD 41/NG 43 with June 1944 stripes. Two R-2800-43: 457 km/h at 4,572 m (+0.7 %), climb 6.07 m/s SL (−0.5 %); level tricycle stance, mains 420 kN/m; takeoff 1,175 m at 13,500 kg vs ~869 m published (shared propeller/thrust model). Column 6: four pilot-fired .50 package guns; nose/turret/waist/tail guns wait for S2, bombs for S5. New blueprint keys `open_px`/mask opening for thin-line sheets (absent = byte-identical). Review: first run crashed on a 1773×2164 image read (briefs now forbid images > 1200 px); then a 3.1 m ribbed glazed nose, clipped `O`, serial 31773 → 131773; then the orchestrator removed stacked anti-glare boxes and windowed the noisy nose profiles. Follow-ups: card planform is a 1943 recognition silhouette (blunt nose, straight LE); nacelle axes ±3.55 m (plan) vs 3.34 m (printed front); no AI bomber mission yet (S5/S6).

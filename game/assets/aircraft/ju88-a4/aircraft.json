@@ -2,6 +2,9 @@
   "id": "ju88-a4",
   "displayName": "Junkers Ju 88 A-4",
   "notes": "Twin Jumo 211J-1 engineering data set. Aero coefficients and the power/velocity propeller model are estimates; see validation.md.",
+  "takeoff": {
+    "rotateSpeedMs": 51.75
+  },
   "aeroTable": "aero.csv",
   "emptyMassKg": 8500.0,
   "fuelMassKg": 1600.0,
