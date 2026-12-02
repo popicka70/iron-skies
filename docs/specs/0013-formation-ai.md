@@ -97,7 +97,7 @@ Lancaster) as missions rather than single targets.
    within 300 m, bank never above the limit, airspeed within ±5 % in level flight).
 4. [x] `FormationSlotPilot` + tests with a scripted leader: settles into the slot, holds
    station in level flight and in a 90° turn.
-5. [ ] `Formation` (assignment, separation, succession, close-up) + tests.
+5. [x] `Formation` (assignment, separation, succession, close-up) + tests.
 6. [ ] Allocation and determinism tests for the formation tick (two identical runs of an
    18-ship box for 120 s → identical states bit for bit; no allocations per tick).
 7. [ ] Game wiring: `--formation combat-box|stream` and `--formation-size N` options for the
@@ -156,3 +156,5 @@ bombers in view (`tools/check_render_perf.py` or the in-game FPS line) — repor
 - 2026-12-02 — step 4: added separate throttle/bank/pitch slot loops, leader-frame
   station geometry and inside/outside speed feed-forward; scripted level and 90-degree-turn
   tests added.
+- 2026-12-02 — step 5: added stable slot compaction, deputy leader succession and
+  deterministic minimum-separation target overrides with formation ownership tests.
