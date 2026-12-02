@@ -287,6 +287,7 @@ public sealed partial class AircraftVisual : Node3D
             "ju88-a4" => 14.36f,
             "p51d-25" => 9.83f,
             "fw190-a8" => 9.00f,
+            "p47d-25" => 11.00f,
             _ => 9.55f,
         };
         _imposter = new Sprite3D
@@ -316,6 +317,7 @@ public sealed partial class AircraftVisual : Node3D
             "ju88-a4" => 1.70f,
             "p51d-25" => 1.70f,
             "fw190-a8" => 1.65f,
+            "p47d-25" => 1.855f,
             _ => 1.65f,
         };
 
