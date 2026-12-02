@@ -177,9 +177,10 @@ are open. Try, in order:
    image** (e.g. contour-trace a closed copy), never hand-typed from memory.
    Record in the blueprint note why the other two routes failed.
 
-**Mask-on-source proof is mandatory.** Write
-`build/blueprint/<id>/<id>-mask-on-source-{side,top}.png` (the mask edge in red
-over the cropped source view) and look at them: the red edge must lie on the
+**Mask-on-source proof is mandatory.** Run
+`python3 tools/blueprint_mask_on_source.py --aircraft <id>`; it writes
+`build/blueprint/<id>/<id>-mask-on-source-{side,top,front}.png` (the mask edge in
+red over the transformed source view) and look at them: the red edge must lie on the
 drawn outline at the wing tips, tailplane, fin, cowl and belly. An IoU against a
 polygon you typed yourself is self-referential and does not count.
 
@@ -556,7 +557,23 @@ is **31 MB**.
     origin is behind the real CoG, so the real main-gear station gives a
     20 % tail load and a hopping takeoff. Move the contacts near the origin and
     accept the visual gear shift; verify with `--takeoff-test`.
-19. **Fuselage curves outside their `windows` follow the raw mask.** The
+19. **A visible-line 3-view is not a plan silhouette.** A thin general
+    arrangement draws only visible edges: the nacelles under the wing and the
+    wing-root fairing disappear from the plan, so the model's honest top
+    silhouette (which includes them) can never match. The C-47's NASA side
+    view is a good side elevation but its plan left an 18 % top-IoU gap. Inspect
+    the mask-on-source plan before trusting a top number; if the drawing is
+    visible-line only, use a solid recognition card for the plan (and record
+    why). Recognition cards are solid but often stylise the planform: the
+    1954 FM 30-30 C-47 card has a near-constant-chord wing that disagrees with
+    the published wing area, so do not bend the wing to it either. Report both
+    honest numbers.
+20. **Two drawings can be better than one, if each view records its source.**
+    `views.<name>.source` overrides the config's source per view, so the side
+    can come from a general arrangement and the plan/front from a solid card.
+    Commit each file with its own `.LICENSE`, state which view uses which, and
+    never mix a clean-op list for one source into another source's views.
+21. **Fuselage curves outside their `windows` follow the raw mask.** The
     top-view half-width at a wing or tailplane station is the *span*, the
     side-view top aft of the fin leading edge is the *fin*, and the belly picks
     up ground lines and leader ink. The first P-47 pass windowed only a few
