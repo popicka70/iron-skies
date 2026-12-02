@@ -23,12 +23,10 @@ share-alike condition applies.
 
 Use in this repository
 ----------------------
-Reference only; never shipped in the game. The **solid side and plan
-silhouettes** are the side and top mask sources: the B-17F T.O. 01-20EF-2
-general arrangement is a cutaway line drawing whose open skin/internal lines
-defeat the flood fill, and its plan places the wing 2-3 m aft of its own side
-elevation. The card is a solid B-17G silhouette (chin turret included) whose
-side and plan agree on the wing station, and it is the correct G variant; the
-F sheet remains the high-resolution cross-check for the nose/glazing and the
-nacelle outline. The model geometry built from the trace is in-house work
-released under CC BY 4.0 with the rest of the aircraft bundle.
+Reference only; never shipped in the game. **Cross-check only; not a mask
+source.** The card is a halftone photograph-like silhouette: its white star
+and codes punch through the black fill, so the first pass's side mask lost the
+fin and tailplane (IoU 0.543). The side and plan masks are traced from the
+T.O. 01-20EF-2 general arrangement beside this file; the card is kept for the
+G variant's chin turret and paint cross-check. The model geometry is in-house
+work released under CC BY 4.0 with the rest of the aircraft bundle.

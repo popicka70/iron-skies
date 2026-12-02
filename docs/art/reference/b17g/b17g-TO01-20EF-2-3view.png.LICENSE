@@ -26,8 +26,14 @@ condition applies.
 
 Use in this repository
 ----------------------
-Reference only; never shipped in the game. The side and top silhouettes are
-traced into `art/aircraft/b17g/profiles.json` by `tools/blueprint_clean.py` +
-`tools/blueprint_extract.py`. The model geometry built from the trace is
-in-house work released under CC BY 4.0 with the rest of the aircraft bundle.
-The committed file is this one image; no crop of it is committed separately.
+Reference only; never shipped in the game. The **side and plan masks** are
+traced from this sheet into `art/aircraft/b17g/profiles.json` with
+`tools/blueprint_clean.py` + `tools/blueprint_extract.py`. It is a dimensioned
+general arrangement with internal arrangement detail, not an unusable
+cutaway: the outer skin is continuous, the cockpit/engine/waist/tailplane
+cutaways are inked inside their own drawn outlines, and the wing-root belly is
+re-inked where the cutaway leaves it open. The plan is drawn nose-down (rotate
++90). The Bendix chin turret is the only B-17G silhouette delta over this
+B-17F sheet. The model geometry built from the trace is in-house work released
+under CC BY 4.0 with the rest of the aircraft bundle. The committed file is
+this one image; no crop of it is committed separately.

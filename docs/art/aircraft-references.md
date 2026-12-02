@@ -670,54 +670,58 @@ Shape notes and the drawing delta:
 
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
-| US Army Air Forces, Technical Order No. 01-20EF-2, page 2, B-17F general arrangement — Commons file page <https://commons.wikimedia.org/wiki/File:Boeing_B-17F_Flying_Fortress_3-view_line_drawing.png> | high-resolution nose/glazing/nacelle **cross-check**; not the mask source | **Public domain** (US federal work, 17 U.S.C. § 105; Commons records "Public domain", author "U.S. Military", source T.O. 01-20EF-2) | drawing committed in `docs/art/reference/b17g/b17g-TO01-20EF-2-3view.png` with sibling `.LICENSE`; model CC BY 4.0 | 1718 × 2391 px thin-line general arrangement at c. 55 px/m. Prints span 103'-9.36", length 74'-8.90", height 19'-1". |
-| US Departments of the Army, Navy and Air Force, FM 30-30 / OPNAV 32P-1200 / AFM 50-40, June 1954, p. 153, B-17G (June 1950) recognition card — <https://bits.de/NRANEU/others/amd-us-archive/FM30-30%281954%29.pdf> | **side, plan and front silhouettes** traced into `profiles.json` | **Public domain** (US federal work, 17 U.S.C. § 105) | drawing committed in `docs/art/reference/b17g/b17g-FM30-30-1950-p153.png` with sibling `.LICENSE`; model CC BY 4.0 | 3522 × 4423 px at 400 dpi. Solid B-17G silhouettes (B-17G and B-17H/PB-1), chin turret included; the card prints span 103 ft 10 in and length 74 ft 9 in. The side is a solid in-flight silhouette (no gear/ground), the plan is a solid top view with all four nacelles. |
+| US Army Air Forces, Technical Order No. 01-20EF-2, page 2, B-17F general arrangement — Commons file page <https://commons.wikimedia.org/wiki/File:Boeing_B-17F_Flying_Fortress_3-view_line_drawing.png> | **side and plan mask source** (dimensioned general arrangement; internal cutaways inked) | **Public domain** (US federal work, 17 U.S.C. § 105; Commons records "Public domain", author "U.S. Military", source T.O. 01-20EF-2) | drawing committed in `docs/art/reference/b17g/b17g-TO01-20EF-2-3view.png` with sibling `.LICENSE`; model CC BY 4.0 | 1718 × 2391 px thin-line general arrangement at c. 55 px/m. Prints span 103'-9.36", length 74'-8.90", height 19'-1". |
+| US Departments of the Army, Navy and Air Force, FM 30-30 / OPNAV 32P-1200 / AFM 50-40, June 1954, p. 153, B-17G (June 1950) recognition card — <https://bits.de/NRANEU/others/amd-us-archive/FM30-30%281954%29.pdf> | variant/paint cross-check only; the halftone card is **not** a mask source | **Public domain** (US federal work, 17 U.S.C. § 105) | drawing committed in `docs/art/reference/b17g/b17g-FM30-30-1950-p153.png` with sibling `.LICENSE`; model CC BY 4.0 | 3522 × 4423 px at 400 dpi. Solid B-17G silhouettes (B-17G and B-17H/PB-1), chin turret included; the card prints span 103 ft 10 in and length 74 ft 9 in. The side is a solid in-flight silhouette (no gear/ground), the plan is a solid top view with all four nacelles. |
 | US Air Force, Air Materiel Command, *Standard Aircraft Characteristics: B-17G Flying Fortress*, 27 April 1949, page 2 — <https://wwiiaircraftperformance.org/B-17/B-17G_Standard_Aircraft_Characteristics.pdf> | **B-17G chin-turret outline**, front-view cross-check and performance figures | **Public domain** (US federal work, 17 U.S.C. § 105) | page committed in `docs/art/reference/b17g/b17g-SAC-1949-page2.jpg` with sibling `.LICENSE`; model CC BY 4.0 | 2282 × 1712 px page scan (200 dpi). The three-view is only c. 22 px/m, so it is not the mask source; it identifies the G's Bendix chin turret and supplies wing area 1,420 ft², AR 7.58, 67,860 lb take-off, 89.0 kn power-off stall, 3,780 ft ground run and 630 ft/min initial climb. |
 
 Shape notes and the drawing delta:
 
-- **Why the card, not the F sheet, is the mask source.** The B-17F
-  T.O. 01-20EF-2 sheet is a high-resolution general arrangement, but it is a
-  cutaway-style drawing: its open skin, hatch and internal-structure lines let
-  the flood fill run through the whole fuselage, and inking the interior turned
-  the mask into a hand-traced silhouette. Its plan also places the wing 2–3 m
-  aft of its own side elevation. The 1950 FM 30-30 B-17G card is a solid
-  silhouette of the correct G variant (Bendix chin turret included) and its
-  side and plan agree on the wing station, so it is the honest mask source.
-  The F sheet stays the high-resolution nose/glazing/nacelle cross-check. The
-  card side is a recognition silhouette compressed vertically (its drawn
-  height is 3.5 m), so `views.side.span_m = 6.42` restores the published
-  fin-top-to-ground height; the plan is scaled by length/span as usual.
-- **Attitude: measured, not assumed.** The high-resolution F side elevation
-  is a **level general arrangement**, not a three-point ground view; the
-  extended gear is drawn dashed below a level airframe. A least-squares fit to
-  the lower dash-dot fuselage datum over x = 900–1150 px gives **+0.57°** (nose
-  down on the page, i.e. scan skew), and the upper thrust/wing datum gives
-  +1.68°; the residual is of the same order as the B-26 sheet's scan skew, so
-  **no `rotate_deg` is applied**. The card side used for the mask is an
-  in-flight silhouette (no gear, no ground line), so it also needs no
-  de-rotation. The published three-point stance is **6.5° nose-high** (Barry
-  Schiff, "Flying the Fort", AOPA Pilot, June 2012; the EAA B-17 flight
-  training manual gives the same three-point angle-of-attack discussion); the
-  model's gear is sized to that stance, not to a drawing.
-- **Nose and glazing.** The F/G bombardier nose is a framed Plexiglas cone at
-  the tip; on the side elevation the aft frame is c. 1.05 m behind the nose tip
-  (the model uses 1.10 m), with solid painted metal aft to the stepped flush
-  windscreen. The Bendix chin turret sits below the nose from s ≈ 1.35 to
-  2.45 m, 0.62 m deep, with two .50s; it is the only silhouette addition over
-  the F drawing. The G's nose is **not** a single one-piece blown cone: the
-  frames are flush bars on the glass.
-- **Fuselage.** Long, almost cylindrical; plan half-width 1.22 m at the cabin
-  (2.44 m full, matching the published 2.44 m and the B-26's 2.44 m), narrowing
-  to a rounded tail cone. The fin is tall and rounded: fin top c. 3.9 m above
-  the thrust line, well above the 1.5 m cabin roof, with the tailplane near the
-  datum (z c. 0.5 m). The side drawing is windowed over the fin, nacelles,
+- **Why the T.O. general arrangement, not the card, is the mask source.** The
+  T.O. 01-20EF-2 page is a dimensioned general arrangement with internal
+  arrangement detail, but its outer skin is continuous on all three views.
+  The cockpit, engine-bay, waist-window and tailplane cutaways are inked
+  solid inside their own drawn outlines, the wing-root belly skin is re-inked
+  where the cutaway leaves it open, and the flood fill then gives an honest
+  silhouette. The FM 30-30 card is the unusable source: it is a halftone
+  photograph-like silhouette whose white star and codes punch through the
+  black fill; the first B-17G pass traced it and got a side mask with the fin
+  and tailplane missing (IoU 0.543). The card is kept only as a variant/paint
+  cross-check. Masks: side 22.78 x 6.04 m, plan 22.78 x 31.63 m; **side IoU
+  0.940, top 0.949** (front 0.403, reported only because the sheet draws four
+  propeller discs and the gear down).
+- **Attitude: measured, not assumed.** The side elevation is drawn on the
+  **fuselage datum**, not in the three-point stance: the dash-dot datum runs
+  horizontally through the nose (least-squares fit over the nose and cabin:
+  slope within 0.6° of horizontal, scan skew) and the sloped line below it is
+  the printed **6°33' ground line**. **No `rotate_deg` is applied**; the gear
+  and wheels are dashed/retracted below a level airframe. The published
+  three-point stance is **6.5° nose-high** (Barry Schiff, "Flying the Fort",
+  AOPA Pilot, June 2012; the EAA B-17 flight training manual); the model's
+  gear is sized to that stance, not to the drawing.
+- **Nose and glazing.** The B-17G bombardier nose is a **one-piece Plexiglas
+  cone** with flush frames, not a ribbed cage: on the side elevation the glazed
+  cone runs from the nose tip to the aft frame at s ≈ 1.90 m, with solid
+  painted metal aft to the stepped flush windscreen. The Bendix chin turret
+  sits below the nose from s ≈ 1.4 to 2.4 m, c. 0.96 m across and 0.20 m deep
+  below the skin, with two .50s; it is the only silhouette addition over the
+  F drawing (no exclusion band is needed at the measured IoU).
+- **Fuselage.** Long, almost cylindrical; plan half-width 1.15 m at the cabin
+  (2.30 m full on the drawing; the published 2.44 m includes the skin fairings),
+  narrowing to a rounded tail cone. The rear fuselage top rises into a long
+  dorsal fillet: fin top c. 3.72 m above the thrust line, with the tailplane
+  near the datum (z c. 0.75 m). The side drawing is windowed over the fin, nacelles,
   turrets, glazing frames and ground/leader ink; the plan half-width is
   windowed over the wing and tailplane so it cannot follow the span.
 - **Wing and nacelles.** Span 31.62 m, area 131.9 m², AR 7.58, root NACA 0018,
-  tip NACA 0010, MAC 177.5 in (4.51 m). The plan draws all four nacelles on
-  ±2.72 m (inboard) and ±8.10 m (outboard) axes; the engines are on those axes,
-  not hand-set. Hamilton Standard three-blade propellers, 3.53 m diameter.
+  tip NACA 0010, MAC 177.5 in (4.51 m). The plan measures the wing root chord
+  **s 4.55–10.62 m**, leading-edge sweepback **8.2°** (printed 8°9') and the
+  trailing edge swept **5°** forward, with the last metre rounded into the
+  tip. The printed nacelle axes are 21'-1.52" (6.44 m) for the inner pair and
+  11'-5.82" (3.50 m) to the outers, i.e. **±3.22 / ±6.72 m**, with the outer
+  pair 0.5 m further aft on the swept axes. Hamilton Standard three-blade
+  propellers, 3.53 m diameter. The previous card pass had the wing root at
+  s 8.8–13.7 and the nacelles at ±2.72/±8.10, which was 4 m aft and 1.4 m too
+  wide.
 - **Paint.** **"Nine-O-Nine"**, Boeing B-17G-30-BO 42-31909, 323rd Bomb
   Squadron, 91st Bomb Group (1st Bomb Division, 8th Air Force), RAF
   Bassingbourn, June 1944. Olive Drab 41 over Neutral Gray 43 (one of the last
