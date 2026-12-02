@@ -662,6 +662,53 @@ is **31 MB**.
    its foot to the nacelle. Use the largest height that fits and move the
    national insignia aft of the wing trailing edge, not over the wing root.
 
+
+28. **A cutaway general arrangement is not a mask source; use a solid recognition
+    card.** The B-17F T.O. 01-20EF-2 sheet is a beautiful 55 px/m line drawing,
+    but it draws the internal structure: the skin lines are broken at every
+    hatch, window and panel, so the flood fill runs through the whole fuselage.
+    Inking the interior turns the mask into a hand-traced outline. The 1950
+    FM 30-30 B-17G card is a solid silhouette of the correct G variant (chin
+    turret included) and its side/plan agree on the wing station; use it for
+    the masks and keep the high-resolution sheet for the nose/glazing/nacelle
+    cross-check. Check that the card is a solid black silhouette at native
+    scale before cropping.
+
+29. **A recognition-card side is often vertically compressed.** The B-17G
+    card's drawn fin-top-to-belly height is 3.5 m; the published height is
+    5.82 m. The extractor uses `sy = span_m / height_px` for a non-front view
+    when `span_m` is present, and `sy = sx` otherwise. Set
+    `views.<side>.span_m` to the published height (6.42 m here, including the
+    turrets below the belly) to restore the vertical scale; the mask then
+    scores against the model at the right aspect ratio. Record the correction:
+    it is a card stylisation, not a shape edit.
+
+30. **A card's own views can still disagree; measure the wing station in
+    both.** The B-17G card's side puts the wing LE at s ≈ 8.8 m and its plan
+    at s ≈ 10.5 m (a 1.7 m disagreement). A model cannot match both at 0.93.
+    Build to the side (the primary elevation) and report both IoUs; do not
+    slide the plan's wing and call the shifted mask the drawing. The same rule
+    applies when a high-resolution sheet's plan disagrees with its side (the
+    B-26 AN sheet): record the disagreement and use the view that agrees with
+    the printed dimensions.
+
+31. **Four engines need four prop contract nodes and a four-RPM visual.** Name
+    them `PropellerL1`, `PropellerR1`, `PropellerL2`, `PropellerR2` and extend
+    `AircraftVisual` (node list, `UpdateEngines` rpm3, prop-disc radius,
+    impostor length). The `engines[]` array order must match the node order,
+    because the visual maps index to node. Do not reuse `PropellerL`/`R` for
+    two of the four and leave the outers static.
+
+32. **Scheme `ppm` is the raster resolution, not the atlas size.** The shipped
+    schemes use 100–150 ppm; 1024 ppm on a 22 m aircraft allocates a
+    23k × 6k canvas and the paint generator is OOM-killed (SIGKILL 9) inside
+    the Blender bake. Match the existing types.
+
+33. **Revert terrain `.import` files after any Godot import.** The import
+    touches `game/assets/terrain/*.import`; they are not part of an aircraft
+    change. `git checkout --` them before the commit and keep the generated
+    aircraft `.import` files.
+
 ---
 
 ## 10. References
