@@ -373,8 +373,44 @@ drop_tags = { highspeed = "yes" }
 
 [bridges]
 # See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
-# The named R09 crossings are added in the following bridge commit.
+# Dated post-war decks (Fehmarnsund 1963, Norderelbbrücke 1959-63, the 2007
+# Strelasund bridge) are dropped by `classify_way`'s start_date or by the
+# trunk/dual-carriageway rule; the post-war Autobahn viaducts disappear with
+# the motorway road class. The named crossings below were diagnosed on the
+# 2026-12-02 bucket cache (tools/mapgen/diagnose_rules.py):
+# * Köhlbrandbrücke (1974): undated on the way and on its `man_made=bridge`
+#   area, so `start_date` cannot see it. Every deck way is listed in `drop`.
+# * Kattwykbrücke (1973) and the 2020s Neue Bahnbrücke Kattwyk: undated decks;
+#   the road/rail deck ways are listed in `drop`.
+# * Magdeburg Neue Strombrücke (1960s): undated deck ways, listed in `drop`;
+#   the 1890s Sternbrücke, Jerusalembrücken and Friedensbrücke are undated and
+#   stay as the period crossings.
+# * Glienicker Brücke: the 1949 rebuild on the 1661 site is undated in the
+#   pinned extract, so it stays; the id is listed in `keep` to make the
+#   same-site rule explicit.
+# * Lauenburg Elbe bridge: the 1951 road and rail rebuilds stand on the 1878
+#   bridge site; their way ids are in `keep` and are drawn as period decks.
 drop_structures = ["cable-stayed", "extradosed"]
+keep = [
+  # Glienicker Brücke (rebuilt 1949 on the same site).
+  4425411,
+  # Lauenburg Elbe bridge: 1951 road and rail rebuilds on the 1878 site.
+  149403110, 24727716,
+]
+drop = [
+  # Köhlbrandbrücke (1974), all deck ways of the suspension span and approaches.
+  18574279, 18574649, 18574650, 26037499, 26037500, 30997724, 37125876,
+  101506667, 101506668, 111458366, 111458369, 148003313, 181023255, 189293588,
+  189293589, 536703968, 536703969, 536703970, 689900174, 689900175, 689900176,
+  689900178, 689900179, 689900180, 795923142, 795923143, 795925237, 795925238,
+  # Kattwykbrücke (1973) road/rail deck.
+  4315322, 129273998, 129273999, 916918905, 1207844761,
+  # Neue Bahnbrücke Kattwyk (2020s) active rail and path decks.
+  362162704, 362162707, 362162710, 362162713, 362162715, 362162718, 362162720,
+  362162723, 362162725, 884298557, 884298560,
+  # Magdeburg Neue Strombrücke (1960s) road, tram and path decks.
+  23012099, 23012121, 23012198, 153916512, 320802109, 325215985,
+]
 
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
