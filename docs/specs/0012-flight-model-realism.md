@@ -33,7 +33,7 @@ implemented** (verified by reading the code, 2026-12-02):
 | Roll from rudder | **Absent.** `rollCoef` has no `ClRudder`. |
 | Propeller gyroscopics | **Absent.** Only steady torque reaction (`AircraftSimulator` line ~319). |
 | Fuel-dependent inertia | **Absent.** `Ixx/Iyy/Izz` are constants from the definition. |
-| Propwash / slipstream | **Partial.** Lift/drag use `q̄ + PropwashLiftFactor·T/S` over the wing (step 5); propwash on the tail is remaining work 4. |
+| Propwash / slipstream | **Implemented (opt-in).** Lift/drag use `q̄ + PropwashLiftFactor·T/S` over the wing (step 5); the slipstream also raises the elevator/rudder dynamic pressure via `PropwashTailFactor` (remaining work 4). |
 | Ground effect | **Implemented (opt-in).** `AeroModel` scales the induced drag by McCormick's φ and adds a lift increment vs `h/b`; default `GroundEffectStrength` 0 leaves it off (remaining work 2). |
 | Weapon reaction force | **Absent.** `WeaponSystem` steps projectiles but applies no recoil to the shooter. |
 | Buffet / wing-drop | **Absent.** `AeroModel` blends to flat plate but has no buffet or asymmetric wing drop. |
@@ -112,8 +112,12 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 3. **Centre of gravity + fuel/inertia:** per-tank mass and arm, moving CoG and the
    resulting inertia change. This is where the reverted step 3 belongs — a mass-ratio
    inertia scale is wrong; the real effect needs the tank geometry.
-4. **Propwash on the tail:** the slipstream must also raise elevator and rudder
-   authority (it matters most at low speed on the takeoff roll), not just wing lift.
+4. ~~**Propwash on the tail:** the slipstream must also raise elevator and rudder
+   authority (it matters most at low speed on the takeoff roll), not just wing lift.~~
+   **Done** (remaining work 4): `PropwashTailFactor` (default 0) adds
+   `factor · Σ(T_i / discArea_i)` to the dynamic pressure of the elevator and rudder
+   control moments only, summed over the engines whose slipstream reaches the tail (on the
+   centreline, |y| ≤ one propeller radius).
 5. Full Dryden 2-D turbulence to replace the Gauss–Markov gust.
 6. A data pass: per-gun `ProjectileMassKg` (+ a propellant-gas recoil factor) and the
    propwash/ground-effect coefficients, each checked against published figures.
@@ -140,4 +144,5 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 - 2026-12-02 — step 4: weapon recoil impulse (projectile momentum at the muzzle offset) via WeaponSystem.Recoil.
 - 2026-12-02 — step 5: propwash dynamic pressure over the wing (PropwashLiftFactor, default 0); ground effect deferred to remaining work.
 - 2026-12-02 — remaining work 2: ground effect (McCormick induced-drag factor φ = (16 h/b)²/(1+(16 h/b)²) + smoothstep lift increment fading to zero at h/b = 1; opt-in `GroundEffectStrength`, default 0); 6 tests, default trajectory bit-identical.
+- 2026-12-02 — remaining work 4: propwash on the tail (opt-in `PropwashTailFactor`, default 0; momentum-theory Δq = T/A_disc summed over centreline engines, applied to the elevator and rudder control moments only); 6 tests, default trajectory bit-identical.
 - 2026-12-02 — review: recoil default 0 (off) + propellant-gas factor documented; step 3 (mass-ratio inertia) reverted as physically wrong; notes added (data pass, multiplayer turbulence, propwash-on-tail, flaky Ju 88 takeoff).

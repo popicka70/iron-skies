@@ -97,6 +97,15 @@ with `T` the previous-step thrust), so lift and drag rise with power; this is wh
 the aircraft rotate and climb differently at high power. The factor is per-aircraft
 (`PropwashLiftFactor`, default 0 = off).
 
+The slipstream also raises the **elevator and rudder** authority (spec 0012 remaining
+work 4): `PropwashTailFactor` (default 0) adds `factor · Σ(T_i / A_disc,i)` to the
+dynamic pressure used for the control moments only (not the stability derivatives),
+summed over the engines whose slipstream reaches the tail — those on the centreline,
+i.e. the lateral body offset within one propeller radius (`A_disc = π D²/4` from the
+engine's `PropellerDiameterM`). The term is the momentum-theory dynamic-pressure rise
+across the disc, `Δq = T / A_disc`; it matters most at high power and low speed (the
+takeoff roll) and fades as airspeed rises.
+
 **Ground effect** (spec 0012 remaining work 2) is implemented in `AeroModel`: within
 about one span of the terrain the induced drag is scaled by McCormick's factor
 `φ = (16 h/b)² / (1 + (16 h/b)²)` (→ 1 in free air, → 0 at the ground) and the lift
