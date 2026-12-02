@@ -391,27 +391,34 @@ Shape notes:
 Measured with `tools/blender/validate_aircraft.py` (gear down, prop disc):
 span **12.42 m**, length **10.946 m** (0.5 % short), height **4.318 m** over
 the wheels with the propeller vertical — the published 14 ft 2 in (4.32 m);
-the 4.47 m figure in some summaries is the P-47N. Side/top IoU
-**0.910 / 0.940** (the side is scored with the razorback canopy/cut-down-spine
-band excluded; raw 0.90), front **0.211** reported but not used: the sheet
-draws the wings with a downward slope, while the model keeps the published 6°
-dihedral. LOD0 **21,140 tris**, GLB **8.8 MB**, bundle **25 MB**. Takeoff
-**646 m** (23 s, 47.9 m/s). Blueprint config: `art/aircraft/p47d-25/blueprint.json`;
-profiles: `art/aircraft/p47d-25/profiles.json`; full results in
-`game/assets/aircraft/p47d-25/validation.md`.
+the 4.47 m figure in some summaries is the P-47N. The honest flood-fill masks
+(side/top/front, no typed polygon) give side **0.889 raw / 0.914** with the
+5.0 x 0.55 m razorback-canopy/cut-down-spine band excluded, top **0.949**, and
+front **0.30** reported but not used: the sheet's front view is a schematic with
+the wing drawn as a thin line, while the model keeps the published 15 %/9 %
+section and 6° dihedral. The side is below the 0.93 target because of the residual
+fin/cowl shape, not the variant band. LOD0 **21,116 tris**, GLB **9.1 MB**,
+bundle **27 MB**. Takeoff **646 m** (23 s, 47.9 m/s). Blueprint config:
+`art/aircraft/p47d-25/blueprint.json`; profiles:
+`art/aircraft/p47d-25/profiles.json`; mask-on-source proofs:
+`build/blueprint/p47d-25/p47d-25-mask-on-source-{side,top,front}.png`; full
+results in `game/assets/aircraft/p47d-25/validation.md`.
 
-In-engine review (2026-12-02): the nine gallery views in
+In-engine review (2026-12-02, rework): the nine gallery views in
 `docs/media/aircraft/snapshots/p47d-25/` show a recognisable D-25 — the deep
 R-2800 cowl with the chin intake, three exhausts per side, the turbo belly
-duct, elliptical wing, bubble canopy, wide-track gear and a fin without the
-dorsal fillet — in olive drab over neutral grey with full-wrap invasion stripes
-and the A8 / star-and-bar / K sequence. The port-side zoom reads A8 ahead of
-the star and K aft; the starboard side mirrors the text; the serial 42-26641
-reads on the fin in the rear 3/4 views. The top view confirms the wing
-star-and-bar on both surfaces and the fuselage stripes running over the spine.
-Remaining accepted limitations: the fin/rudder loft is bulbous in plan and reads
-as a thick slab from astern; the canopy is a simple dome rather than the blown
-D-25 shape; the rear fuselage is a little deeper than a late D-25. In-flight
+duct, an elliptical wing with rounded tips, a thin elliptical tailplane and a
+drawing-outline fin without the dorsal fillet — in olive drab over neutral grey.
+The star-and-bar is complete (blue disc, white star, white bars with blue
+outlines), the five wing bands are chordwise and inboard of the insignia, and
+the fuselage bands wrap the rear fuselage between the K and the tailplane. The
+port-side zoom reads A8 ahead of the star and K aft; the starboard side reads K
+ahead of the star and A8 aft without mirrored glyphs (the earlier stray 'ƎK' was
+the malformed bar, not the letter). The serial 42-26641 reads on the fin in the
+rear 3/4 views; the top view confirms the upper-wing star-and-bar and the
+rear-fuselage stripes. Remaining accepted limitations: the side silhouette is
+0.914 (below 0.93) from the fin/cowl residual and the drawing's razorback
+variant; the canopy is a simple dome rather than the blown D-25 shape. In-flight
 shots: `docs/media/aircraft/snapshots/inflight/p47d-25-chase.jpg` and
 `...-cockpit.jpg` (N-3B sight, US panel, imperial HUD).
 
