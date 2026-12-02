@@ -1,0 +1,238 @@
+{
+  "id": "p47d-25",
+  "displayName": "Republic P-47D-25-RE Thunderbolt",
+  "notes": "Engineering data set, not a flight-test model. Geometry, weights, engine ratings and performance anchors are public; aero coefficients are estimates. The single power curve is the War Emergency Power (water injection) curve, because the sim has no separate rating; its over-boost timer (56 inHg, 300 s) approximates the 5-minute WEP limit. See validation.md.",
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 4536.0,
+  "fuelMassKg": 1587.0,
+  "wingAreaM2": 27.87,
+  "wingSpanM": 12.42,
+  "meanChordM": 2.244,
+  "cl0": 0.22,
+  "clAlphaPerRad": 4.6,
+  "clElevatorPerRad": 0.16,
+  "clFlapsPerUnit": 0.4,
+  "alphaStallDeg": 15.0,
+  "stallBlendDeg": 2.5,
+  "cd0": 0.019,
+  "oswaldEfficiency": 0.58,
+  "cdGear": 0.024,
+  "cdFlapsPerUnit": 0.034,
+  "cdRadiator": 0.004,
+  "cyBetaPerRad": 0.3,
+  "cm0": 0.0,
+  "cmAlphaPerRad": -0.55,
+  "cmElevatorPerRad": 0.34,
+  "cmQ": -14.0,
+  "clBetaPerRad": -0.07,
+  "clAileronPerRad": 0.045,
+  "clP": -0.9,
+  "cnBetaPerRad": 0.12,
+  "cnRudderPerRad": 0.055,
+  "cnR": -0.18,
+  "ixxKgM2": 5500.0,
+  "iyyKgM2": 12000.0,
+  "izzKgM2": 16000.0,
+  "maxStaticThrustN": 18000.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.15,
+  "propellerEfficiency": 0.85,
+  "idleRpm": 600,
+  "maxRpm": 2700,
+  "rpmLagSeconds": 1.5,
+  "maxManifoldPressureInHg": 56.0,
+  "boostLimitSeconds": 300,
+  "coolantMaxC": 260,
+  "oilMaxC": 95,
+  "trimElevatorAuthority": 0.3,
+  "trimAileronAuthority": 0.1,
+  "trimRudderAuthority": 0.2,
+  "flapTravelSeconds": 7.0,
+  "gearTravelSeconds": 11.0,
+  "gear": [
+    {
+      "contact": [
+        0.55,
+        -2.75,
+        2.805
+      ],
+      "spring": 82000,
+      "damping": 26000,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        0.55,
+        2.75,
+        2.805
+      ],
+      "spring": 82000,
+      "damping": 26000,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        -5.25,
+        0.0,
+        1.6
+      ],
+      "spring": 50000,
+      "damping": 12000,
+      "maxCompression": 0.45,
+      "rollingFriction": 0.05,
+      "lateralFriction": 0.5,
+      "braked": false,
+      "steerable": true
+    }
+  ],
+  "enginePowerHp": [
+    [
+      0,
+      2200
+    ],
+    [
+      2000,
+      2200
+    ],
+    [
+      4572,
+      2140
+    ],
+    [
+      6096,
+      2080
+    ],
+    [
+      7600,
+      2020
+    ],
+    [
+      9144,
+      1860
+    ],
+    [
+      10700,
+      1600
+    ],
+    [
+      12000,
+      1250
+    ],
+    [
+      13000,
+      800
+    ]
+  ],
+  "weapons": [
+    {
+      "name": ".50 M2 (inner left)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 425,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        1.79,
+        -2.55,
+        0.79
+      ]
+    },
+    {
+      "name": ".50 M2 (mid left)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 425,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        1.72,
+        -2.9,
+        0.76
+      ]
+    },
+    {
+      "name": ".50 M2 (outer left)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 425,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        1.65,
+        -3.25,
+        0.73
+      ]
+    },
+    {
+      "name": ".50 M2 (far left)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 425,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        1.57,
+        -3.6,
+        0.7
+      ]
+    },
+    {
+      "name": ".50 M2 (inner right)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 425,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        1.79,
+        2.55,
+        0.79
+      ]
+    },
+    {
+      "name": ".50 M2 (mid right)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 425,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        1.72,
+        2.9,
+        0.76
+      ]
+    },
+    {
+      "name": ".50 M2 (outer right)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 425,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        1.65,
+        3.25,
+        0.73
+      ]
+    },
+    {
+      "name": ".50 M2 (far right)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 425,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        1.57,
+        3.6,
+        0.7
+      ]
+    }
+  ],
+  "structuralHealth": 1300.0
+}

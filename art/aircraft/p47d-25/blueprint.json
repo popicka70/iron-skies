@@ -1,0 +1,576 @@
+{
+ "source": "build/blueprint-src/p47d-25/p47d-25-an01-65bc-2-p3.png",
+ "source_url": "https://commons.wikimedia.org/wiki/File:Republic_P-47_Thunderbolt_3-view_line_drawing.png",
+ "author": "U.S. Army Air Forces (AN 01-65BC-2, page 3, revised 25 Nov 1944)",
+ "license": "Public domain",
+ "note": "General-arrangement 3-view of the P-47B/C/D razorback series, AN 01-65BC-2 page 3 (revised 25 November 1944). The P-47D-25-RE differs only in the bubble canopy and cut-down rear fuselage; the D-25 has no dorsal fin fillet. Wing, tailplane, fin, cowl, gear and the 11.00 m length are unchanged. The masks are flood fills of the drawing's own closed outlines: dimension lines, callouts, the dashed wheel circles/propeller disc and the propeller blades are erased, and the few drafting gaps (port wing upper root, spinner after the blades, canopy glazing, fin/rudder balance gap) are sealed with black `value: 0` line/polygon ops. No hand-traced silhouette_polygon is used. Top view is nose-DOWN (rotate +90 to nose-right); side view is nose-LEFT (flip_x).",
+ "threshold": 160,
+ "upsample": 1,
+ "close_px": 0,
+ "blob_min_px": 200,
+ "clean": {
+  "input": "docs/art/reference/p47d-25/P47D_AN01-65BC-2_p3.png",
+  "ops": [
+   {
+    "rect": [
+     480,
+     0,
+     1180,
+     58
+    ],
+    "why": "16 ft tailplane-span dimension and text"
+   },
+   {
+    "rect": [
+     552,
+     0,
+     572,
+     60
+    ],
+    "why": "16 ft dimension left extension stub above the port tailplane tip"
+   },
+   {
+    "rect": [
+     1118,
+     0,
+     1138,
+     60
+    ],
+    "why": "18 3/32 dimension extension stub above the starboard tailplane tip"
+   },
+   {
+    "rect": [
+     1130,
+     45,
+     1320,
+     240
+    ],
+    "why": "18 3/32 and 3-11 9/16 callouts and their dimension lines"
+   },
+   {
+    "rect": [
+     1552,
+     250,
+     1724,
+     1060
+    ],
+    "why": "35 ft span and 9 ft 2 in chord dimensions at the starboard wing tip"
+   },
+   {
+    "rect": [
+     1075,
+     395,
+     1620,
+     530
+    ],
+    "why": "NOTE ON P-47C-1 text"
+   },
+   {
+    "line": [
+     1140,
+     80,
+     1620,
+     80
+    ],
+    "width": 6,
+    "why": "18 3/32 upper extension line running to the right page edge"
+   },
+   {
+    "line": [
+     762,
+     727,
+     775,
+     727
+    ],
+    "width": 5,
+    "value": 0,
+    "why": "seal port wing upper root to fuselage"
+   },
+   {
+    "line": [
+     1000,
+     730,
+     1552,
+     730
+    ],
+    "width": 5,
+    "why": "9 ft 2 in trailing-edge extension, outboard of the wing"
+   },
+   {
+    "line": [
+     1000,
+     1052,
+     1552,
+     1052
+    ],
+    "width": 5,
+    "why": "9 ft 2 in leading-edge extension, outboard of the wing"
+   },
+   {
+    "rect": [
+     0,
+     1865,
+     340,
+     1948
+    ],
+    "why": "DIPOLES note"
+   },
+   {
+    "rect": [
+     540,
+     1905,
+     1120,
+     1942
+    ],
+    "why": "15 ft 7 in tread dimension"
+   },
+   {
+    "rect": [
+     1010,
+     1905,
+     1245,
+     1948
+    ],
+    "why": "4 ft 5 in and 23 11/16 in tail dimensions"
+   },
+   {
+    "rect": [
+     370,
+     1948,
+     820,
+     2035
+    ],
+    "why": "ANTENNA MAST note and arrow"
+   },
+   {
+    "rect": [
+     865,
+     1948,
+     1080,
+     2030
+    ],
+    "why": "SEE NOTE text and leaders"
+   },
+   {
+    "rect": [
+     885,
+     2000,
+     965,
+     2050
+    ],
+    "why": "sloped antenna dash above the spine"
+   },
+   {
+    "rect": [
+     130,
+     2179,
+     252,
+     2192
+    ],
+    "why": "fuselage centreline left of the spinner"
+   },
+   {
+    "rect": [
+     1441,
+     2179,
+     1520,
+     2192
+    ],
+    "why": "fuselage centreline right of the rudder"
+   },
+   {
+    "rect": [
+     285,
+     1922,
+     322,
+     2168
+    ],
+    "why": "propeller blade above the spinner"
+   },
+   {
+    "rect": [
+     285,
+     2222,
+     322,
+     2335
+    ],
+    "why": "propeller blade below the spinner"
+   },
+   {
+    "polygon": [
+     [
+      655,
+      2030
+     ],
+     [
+      700,
+      2018
+     ],
+     [
+      770,
+      2015
+     ],
+     [
+      820,
+      2030
+     ],
+     [
+      855,
+      2070
+     ],
+     [
+      845,
+      2085
+     ],
+     [
+      700,
+      2075
+     ],
+     [
+      655,
+      2060
+     ]
+    ],
+    "value": 0,
+    "why": "ink the canopy glazing interior"
+   },
+   {
+    "polygon": [
+     [
+      1312,
+      2118
+     ],
+     [
+      1372,
+      1948
+     ],
+     [
+      1396,
+      1950
+     ],
+     [
+      1441,
+      2178
+     ],
+     [
+      1430,
+      2183
+     ],
+     [
+      1302,
+      2125
+     ]
+    ],
+    "value": 0,
+    "why": "ink the fin/rudder interior across the balance gap"
+   },
+   {
+    "polygon": [
+     [
+      253,
+      2176
+     ],
+     [
+      268,
+      2170
+     ],
+     [
+      310,
+      2170
+     ],
+     [
+      326,
+      2172
+     ],
+     [
+      328,
+      2202
+     ],
+     [
+      310,
+      2204
+     ],
+     [
+      268,
+      2202
+     ]
+    ],
+    "value": 0,
+    "why": "ink the spinner across the erased blade roots"
+   },
+   {
+    "rect": [
+     1245,
+     2248,
+     1320,
+     2310
+    ],
+    "why": "retracted tail wheel below the belly line"
+   },
+   {
+    "rect": [
+     1408,
+     1938,
+     1422,
+     1940
+    ],
+    "why": "6 ft 10 in dimension line tip above the fin"
+   },
+   {
+    "rect": [
+     248,
+     1936,
+     360,
+     1975
+    ],
+    "why": "remaining RP-47B note text at top left"
+   },
+   {
+    "rect": [
+     1230,
+     1936,
+     1300,
+     1975
+    ],
+    "why": "4 ft 5 in dimension extension line above the fin"
+   },
+   {
+    "rect": [
+     1080,
+     1945,
+     1225,
+     2045
+    ],
+    "why": "SEE NOTE text and leaders"
+   },
+   {
+    "rect": [
+     245,
+     2035,
+     275,
+     2065
+    ],
+    "why": "12 ft 4 1/16 in dimension text below the leader"
+   },
+   {
+    "rect": [
+     80,
+     1340,
+     1620,
+     1395
+    ],
+    "why": "40 ft 9 5/16 in span dimension line and text"
+   },
+   {
+    "rect": [
+     75,
+     1395,
+     100,
+     1595
+    ],
+    "why": "span dimension left extension line above the wing tip"
+   },
+   {
+    "rect": [
+     1600,
+     1395,
+     1625,
+     1595
+    ],
+    "why": "span dimension right extension line above the wing tip"
+   },
+   {
+    "rect": [
+     20,
+     1560,
+     86,
+     1670
+    ],
+    "why": "6 degree dihedral callout and leaders at the port wing tip"
+   },
+   {
+    "rect": [
+     980,
+     1440,
+     1225,
+     1515
+    ],
+    "why": "12 ft 2 in propeller diameter text"
+   },
+   {
+    "line": [
+     745,
+     1580,
+     745,
+     1612
+    ],
+    "width": 5,
+    "value": 0,
+    "why": "seal the port outer wing panel at the cowl"
+   },
+   {
+    "line": [
+     955,
+     1580,
+     955,
+     1612
+    ],
+    "width": 5,
+    "value": 0,
+    "why": "seal the starboard outer wing panel at the cowl"
+   },
+   {
+    "rect": [
+     500,
+     1740,
+     690,
+     1875
+    ],
+    "why": "retracted port main wheel"
+   },
+   {
+    "rect": [
+     1010,
+     1740,
+     1210,
+     1875
+    ],
+    "why": "retracted starboard main wheel"
+   },
+   {
+    "rect": [
+     980,
+     1435,
+     1370,
+     1525
+    ],
+    "why": "12 ft 2 in propeller diameter text"
+   },
+   {
+    "rect": [
+     18,
+     1550,
+     93,
+     1680
+    ],
+    "why": "6 degree dihedral callout"
+   },
+   {
+    "rect": [
+     66,
+     1395,
+     91,
+     1600
+    ],
+    "why": "span dimension left extension line above the port wing tip"
+   },
+   {
+    "rect": [
+     1607,
+     1395,
+     1632,
+     1600
+    ],
+    "why": "span dimension right extension line above the starboard wing tip"
+   },
+   {
+    "polygon": [
+     [
+      810,
+      690
+     ],
+     [
+      850,
+      680
+     ],
+     [
+      900,
+      700
+     ],
+     [
+      925,
+      780
+     ],
+     [
+      930,
+      860
+     ],
+     [
+      915,
+      920
+     ],
+     [
+      880,
+      945
+     ],
+     [
+      840,
+      945
+     ],
+     [
+      805,
+      920
+     ],
+     [
+      785,
+      850
+     ],
+     [
+      785,
+      780
+     ],
+     [
+      795,
+      720
+     ]
+    ],
+    "value": 0,
+    "why": "ink the whole top-view cockpit/canopy opening, whose rear/side gap let the flood fill into the fuselage"
+   }
+  ]
+ },
+ "views": {
+  "side": {
+   "crop": [
+    252,
+    1940,
+    1451,
+    2326
+   ],
+   "flip_x": true,
+   "length_m": 11.0,
+   "exclude_regions_m": [
+    [
+     2.4,
+     1.05,
+     7.35,
+     1.6
+    ]
+   ],
+   "exclude_note": "The sheet is the razorback P-47C/D; the D-25 bubble canopy and cut-down spine replace the drawing's high aft deck. The 5.0 x 0.5 m band from the windscreen base to the fin root, above the bubble version's fuselage line, is excluded from the airframe IoU and reported separately; raw and band-excluded IoU are both reported."
+  },
+  "top": {
+   "crop": [
+    120,
+    40,
+    1620,
+    1328
+   ],
+   "rotate": 90,
+   "length_m": 11.0,
+   "span_m": 12.42
+  },
+  "front": {
+   "crop": [
+    70,
+    1380,
+    1630,
+    1840
+   ],
+   "span_m": 12.42,
+   "tolerance_m": 0.05,
+   "exclude_m": 2.0,
+   "note": "Flood-fill of the front view with the propeller blades/disc and the dashed retracted wheels erased. The central +/-2 m band is excluded from the score; the front IoU is reported, not used to bend the model."
+  }
+ }
+}

@@ -70,6 +70,10 @@ missing.
 
 *Fw 190 A-8: BMW 801 radial cowl, bubble canopy, wide-track gear, RLM 74/75/76 and III./JG 2 markings.*
 
+![P-47D-25 Thunderbolt art pass](docs/media/aircraft/p47d-25.jpg)
+
+*P-47D-25-RE Thunderbolt: R-2800 cowl and turbo belly duct, bubble canopy, olive drab over neutral grey, 366th FG/391st FS invasion stripes.*
+
 The models are a measured blockout, not a final art pass. The remaining
 work — shape refinement, rivets, cockpit gauges, damage decals, authored LODs and
 perf budgets — is tracked in [docs/plan-aircraft-art-pass.md](docs/plan-aircraft-art-pass.md).

@@ -26,6 +26,7 @@ public sealed partial class Gallery : Node3D
         new("ju88-a4", "Ju 88 A-4", "Junkers Ju 88 A-4"),
         new("p51d-25", "P-51D-25 Mustang", "North American P-51D-25 Mustang"),
         new("fw190-a8", "Fw 190 A-8", "Focke-Wulf Fw 190 A-8"),
+        new("p47d-25", "P-47D-25 Thunderbolt", "Republic P-47D-25-RE Thunderbolt"),
     };
 
     private readonly record struct ViewDefinition(string Name, float AzimuthDeg, float ElevationDeg);
