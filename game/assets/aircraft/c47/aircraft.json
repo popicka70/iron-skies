@@ -47,9 +47,9 @@
     {
       "id": "left",
       "positionM": [
-        -1.75,
+        3.05,
         -2.82,
-        2.145
+        0.9
       ],
       "thrustAxis": [
         1,
@@ -102,9 +102,9 @@
     {
       "id": "right",
       "positionM": [
-        -1.75,
+        3.05,
         2.82,
-        2.145
+        0.9
       ],
       "thrustAxis": [
         1,
@@ -163,12 +163,12 @@
   "gear": [
     {
       "contact": [
-        -1.0,
+        2.0,
         -2.82,
-        3.74
+        2.9
       ],
-      "spring": 150000,
-      "damping": 15000,
+      "spring": 200000,
+      "damping": 20000,
       "maxCompression": 0.5,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
@@ -176,12 +176,12 @@
     },
     {
       "contact": [
-        -1.0,
+        2.0,
         2.82,
-        3.74
+        2.9
       ],
-      "spring": 150000,
-      "damping": 15000,
+      "spring": 200000,
+      "damping": 20000,
       "maxCompression": 0.5,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
@@ -189,12 +189,12 @@
     },
     {
       "contact": [
-        -8.5,
+        -9.45,
         0.0,
-        3.74
+        0.96
       ],
-      "spring": 100000,
-      "damping": 8000,
+      "spring": 120000,
+      "damping": 12000,
       "maxCompression": 0.5,
       "rollingFriction": 0.05,
       "lateralFriction": 0.5,

@@ -38,6 +38,30 @@ public class GroundHandlingTests
     }
 
     [Fact]
+    public void C47_SettlesOnItsGearNoseUp()
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "c47"));
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+
+        for (int i = 0; i < 5 * 240; i++)
+        {
+            sim.Step(Controls.Neutral, Dt);
+        }
+
+        Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
+        double pitchDegrees = System.Math.Asin(forward.Z) * 57.2957795;
+
+        // The de-rotated drawing sits at 9.6 deg; the spring compression shifts
+        // the equilibrium by a few tenths of a degree.
+        Assert.True(sim.State.IsFinite);
+        Assert.InRange(pitchDegrees, 7.0, 12.0);
+        Assert.True(sim.State.VelocityEnu.Length < 0.2);
+        Assert.True(sim.Telemetry.OnGround);
+    }
+
+    [Fact]
     public void FullThrottle_AcceleratesOnTheGround()
     {
         AircraftDefinition d = AircraftDefinition.TrainingAircraft;

@@ -15,7 +15,7 @@ the shared power/velocity model (constant efficiency, static-thrust cap). See
 | Wing area | 91.70 m² (987 ft²) | published C-47 figures |
 | Span | 29.11 m (95 ft 6 in) | published C-47A figures; the FM 30-30 card prints 95 ft 0 in, a 0.5 % difference |
 | Length | 19.43 m (63 ft 9 in) | FM 30-30 card; the 1943 manual prints 64 ft 5½ in, a different measurement point |
-| Height | 5.16 m (16 ft 11 in) | published; the model is 4.75 m from the tailwheel ground line to the fin top (8 % short), matching the NASA side drawing's 5.02 m mask; the 5.42 m overall bound includes the antenna mast |
+| Height | 5.16 m (16 ft 11 in) in the three-point attitude | published; the level-axis height is **3.90 m** from the fin top down to the fuselage datum (the de-rotated side view), i.e. 2.40 m above the 1.50 m cabin roof. The published 5.16 m is measured from the ground to the fin top with the aircraft pitched 9.6° nose-up, so it is not the level-axis height. The model's overall level-frame bounding height (fin top to retracted-wheel bottom) is 6.24 m, matching the 6.26 m de-rotated drawing mask within 0.3 % |
 | Empty / fuel / model mass | 8,500 / 2,000 / 10,500 kg | engineering data set |
 | Test mass for performance | 11,430 kg (25,200 lb) | published C-47A gross for the speed/climb anchors |
 | Engines | 2 × Pratt & Whitney R-1830-92 Twin Wasp, 1,200 hp take-off | T.O. 01-40NC-1; FM 30-30 |
@@ -28,18 +28,33 @@ the shared power/velocity model (constant efficiency, static-thrust cap). See
 | Clean stall | 115.2 km/h at 11,430 kg | model; published about 70 mph (113 km/h) |
 | Landing-configuration stall | about 95 km/h | model, CLmax + flaps (estimate) |
 
-## Engine data in `aircraft.json`
+## Attitude and stance
 
-Two R-1830-92s on the drawing's nacelle axes. The C-47 systems training
-manual gives an 18 ft 6 in (5.64 m) main-gear spread, and the NASA plan view
-puts the nacelle centres at ±2.87 m; the engine and gear contact axes are
-therefore ±2.82 m, not the ±4.35 m of the first pass. The model frame is
-Blender +Y nose, +Z up; the sim body is +X forward, +Y right, +Z down. The
-nacelle centre is 1.75 m aft of the eye and 2.145 m below it:
+The NASA side elevation is drawn in the C-47's three-point ground attitude. The
+cabin-window centres (the row along the fuselage datum) rise toward the nose at
+**9.6°** over the drawing's horizontal ground line (least squares through five
+window centres, residuals < 0.13 px); the straight cabin roof over the same span
+measures **10.7°**, the 1.1° difference being the fuselage top line converging
+toward the tail. `art/aircraft/c47/blueprint.json` therefore sets
+`views.side.rotate_deg: 9.6`, and the de-rotated side view is the loft datum
+(the ground line and wheels are tilted in the de-rotated drawing, as expected).
+The published DC-3/C-47 three-point attitude is about 10–11°; the drawing's
+9.6° window row is within ~1.5° of it, and the roof line is closer still.
+
+The level airframe stands on its gear at a **9.51°** static pitch
+(`GroundHandlingTests.C47_SettlesOnItsGearNoseUp`, 5 s settle): the main contact
+is 1.94 m below the tailwheel contact over 11.45 m. The main legs are 200 kN/m
+(0.21 m static compression of 0.50 m travel) and the tailwheel 120 kN/m
+(0.23 m); `GearSupportTests` requires under 75 % of travel on every leg. The
+sim body origin is the real CoG (as on the Ju 88, tier B has no cockpit camera),
+so the main wheels (s = 5.0) are ahead of the origin and the tailwheel
+(s = 16.45) behind it.
+
+The engine axes are 3.05 m forward of the origin at ±2.82 m and 0.90 m below it:
 
 ```
-left  positionM [-1.75, -2.82, 2.145]   right positionM [-1.75, 2.82, 2.145]
-gear contacts  [-1.0, -2.82, 3.74] and [-1.0, 2.82, 3.74]
+left  positionM [3.05, -2.82, 0.90]   right positionM [3.05, 2.82, 0.90]
+gear contacts   [2.0, -2.82, 2.90] and [2.0, 2.82, 2.90]; tail [-9.45, 0, 0.96]
 ```
 
 Per-engine full-throttle power curve (hp per engine, altitude m):
@@ -87,13 +102,18 @@ ceiling. No published C-47A single-engine ceiling was found.
 ## Take-off
 
 `godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft c47`
-at the model mass of 10,500 kg: **not measured — blocked**. The test holds
-speed 0 and the aircraft sinks to the body clamp (z = ground + 0.30) within 3 s;
-the same failure occurs with `--aircraft ju88-a4` on `main`, so it is a
-pre-existing twin-engine ground-contact bug, not a C-47 data value. The
-`Main.ResetFlight` gear-extension change from the first pass did not fix it and
-has been reverted. The Spitfire takeoff still passes at 832 m. The published
-C-47A take-off distance is about 2,000 ft (610 m) at 25,000 lb.
+at the model mass of 10,500 kg: **783 m** (29 s, 46.4 m/s), after the gear
+stance fix. The published C-47A take-off ground run is about 2,000 ft (610 m) at
+25,000 lb (11,340 kg; T.O. 01-40NC-1 take-off performance chart, "take-off
+performance ground run distance, flaps up"). The model run is 28 % longer. The
+cause is the data model's constant-efficiency propeller and the conservative
+12 kN per-engine static-thrust cap (24 kN total): the real 3.5 m three-blade
+prop at 1,200 hp makes far more static thrust, and the ground run is the part of
+the envelope the shared power/velocity model under-represents. The level-speed,
+climb and stall anchors (above) are unaffected. The Spitfire take-off remains
+832 m; the Ju 88 run in this worktree is stopped at ~6,218 m north by a
+structure on the departure path while the concurrent R10 structures build is
+running, so its 1,180 m reference could not be re-confirmed here.
 
 ## Known gaps
 
