@@ -73,8 +73,8 @@ between samples, clamped outside the table):
 
 | Coefficient | Depends on | Contributions |
 | --- | --- | --- |
-| `C_L` | α, Mach | base curve, flap delta, gear delta, propwash (ground effect and Mach tuck pending) |
-| `C_D` | α, Mach | parasite + induced + compressibility + flap/gear/radiator deltas |
+| `C_L` | α, Mach | base curve, flap delta, gear delta, propwash, ground-effect lift increment (Mach tuck pending) |
+| `C_D` | α, Mach | parasite + induced (ground-effect reduced) + compressibility + flap/gear/radiator deltas |
 | `C_m` | α, Mach, q̂ | static stability, elevator, trim, power effects |
 | `C_Y` | β | sideslip |
 | `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron, roll due to rudder |
@@ -97,9 +97,34 @@ with `T` the previous-step thrust), so lift and drag rise with power; this is wh
 the aircraft rotate and climb differently at high power. The factor is per-aircraft
 (`PropwashLiftFactor`, default 0 = off).
 
-**Ground effect** (planned, spec 0012 remaining work) will multiply induced drag and
-modify `C_L` as a function of `h / b` using the classic Prandtl/Hoerner curves; it is
-not yet implemented.
+The slipstream also raises the **elevator and rudder** authority (spec 0012 remaining
+work 4): `PropwashTailFactor` (default 0) adds `factor · Σ(T_i / A_disc,i)` to the
+dynamic pressure used for the control moments only (not the stability derivatives),
+summed over the engines whose slipstream reaches the tail — those on the centreline,
+i.e. the lateral body offset within one propeller radius (`A_disc = π D²/4` from the
+engine's `PropellerDiameterM`). The term is the momentum-theory dynamic-pressure rise
+across the disc, `Δq = T / A_disc`; it matters most at high power and low speed (the
+takeoff roll) and fades as airspeed rises.
+
+**Ground effect** (spec 0012 remaining work 2) is implemented in `AeroModel`: within
+about one span of the terrain the induced drag is scaled by McCormick's factor
+`φ = (16 h/b)² / (1 + (16 h/b)²)` (→ 1 in free air, → 0 at the ground) and the
+**lift-curve slope** is scaled by the φ-reduced induced-angle ratio. In ground effect the
+effective aspect ratio rises to `AR/φ`, so the 3-D lift slope
+`a = a0 / (1 + a0/(π e AR))` increases; with `K = a/(π e AR − a)` the slope ratio is
+`(1 + K)/(1 + φ K)` (≈ +10–11 % at `h/b ≈ 0.1` for AR ≈ 5.6, e ≈ 0.8), and the
+ground-effect C_L is the wing's own (attached) C_L times
+`1 + strength · (a_ge/a_free − 1) · smoothstep(1 − h/b)` (the smoothstep fades the gain
+to zero at `h/b = 1` with a continuous slope). Because the factor multiplies the wing's
+own C_L, the increment is **zero at the zero-lift alpha, has the same sign as C_L at
+negative alpha, and vanishes in the stalled (flat-plate) region** — it is not an additive
+constant. `h` is the wing (≈ the CoG; the data has no separate wing z offset) height above
+the terrain under the aircraft, `b` the wing span. It is opt-in per aircraft via
+`GroundEffectStrength` (default 0 = off, so the default trajectory is byte-identical). The
+induced part is separated in `DragCoefficient` by reconstructing `C_Di = C_L²/(π·e·AR)`
+from the **base** `C_L` (without the lift factor) and scaling it by φ, which works whether
+the base `C_D` comes from a table (induced folded in) or the linear model; the lift factor
+is a separate multiplicative term, so the ground effect never increases drag.
 
 ## 4. Propulsion
 

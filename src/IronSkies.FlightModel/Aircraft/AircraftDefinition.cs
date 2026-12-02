@@ -39,6 +39,26 @@ public sealed class AircraftDefinition
     /// </summary>
     public double PropwashLiftFactor { get; init; }
 
+    /// <summary>
+    /// Ground-effect strength, 0 (default) … 1. When the wing is within about one span
+    /// of the terrain the induced drag falls (McCormick's factor) and the <em>lift-curve
+    /// slope</em> rises: the ground-effect C_L is the wing's own (attached) C_L scaled by
+    /// the φ-reduced induced-angle ratio, faded to zero at <c>h/b ≈ 1</c> (spec 0012
+    /// remaining work 2). Because the factor multiplies the wing's own C_L, the increment
+    /// is zero at the zero-lift alpha and sign-correct at negative alpha. 0 leaves the
+    /// pre-spec behaviour byte-identical; 1 is the full textbook effect. See
+    /// <see cref="Aero.AeroModel"/> for the formulas.
+    /// </summary>
+    public double GroundEffectStrength { get; init; }
+
+    /// <summary>
+    /// Propwash-on-tail factor, 0 (default) … 1. The slipstream raises the dynamic
+    /// pressure used for the <em>elevator and rudder</em> control moments only, by
+    /// <c>factor · Σ(T_i / discArea_i)</c> summed over the engines whose slipstream
+    /// reaches the tail (spec 0012 remaining work 4). 0 leaves behaviour byte-identical.
+    /// </summary>
+    public double PropwashTailFactor { get; init; }
+
     // Drag
     public double Cd0 { get; init; } = 0.021;
     public double OswaldEfficiency { get; init; } = 0.80;
