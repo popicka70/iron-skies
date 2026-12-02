@@ -37,7 +37,7 @@ is quoted where the published figure is weight-specific.
 | Max level speed at 7,620 m (25,000 ft) | 458.3 km/h (284.8 mph) | 462 km/h (287 mph) | −0.8 % | within ±3 %; CD0 0.023 / e 0.82 are estimates fitted to this anchor |
 | Initial climb at sea level, 25,000 kg, 90 m/s | 4.43 m/s (872 ft/min) | 630 ft/min (3.20 m/s) at 67,860 lb | +38 % at the lighter weight | at 30,780 kg the same model gives ≈3.2 m/s (630 ft/min); the weight scaling accounts for the difference |
 | Power-off stall, 25,000 kg | 149.9 km/h | 89.0 kn (164.9 km/h) at 30,780 kg; 148.6 km/h scaled to 25,000 kg | +0.9 % | CLmax 1.75 is an estimate calibrated to the SAC stall |
-| Take-off ground run, 25,000 kg | 1,179 m | 3,780 ft (1,152 m) at 30,780 kg | +2.3 % vs the heavier published run | the shared power/propeller model is conservative; the lighter test weight should be shorter than the published heavy run |
+| Take-off ground run, 25,000 kg | 1,180 m | 3,780 ft (1,152 m) at 30,780 kg | +2.4 % vs the heavier published run | the shared power/propeller model is conservative; the lighter test weight should be shorter than the published heavy run |
 | Service ceiling | not claimed | 35,600 ft | — | the turbo power curve is a fit, not a measured schedule |
 | One engine out (right inner), 20 t, 105 m/s | finite; heading drift within 30° over 20 s | — | — | neutral rudder trim; the simple test autopilot does not hold heading |
 | Two engines out on the same side (left inner + left outer), 20 t, 115 m/s | finite; heading drift within 70° over 20 s | — | — | records bounded behaviour; no two-engine ceiling is claimed |
@@ -56,8 +56,9 @@ emergency ratings, and no turbo overshoot or critical-altitude detail.
 
 ## Gear and stance
 
-Main contacts `[+1.0, ±2.72, 3.75]` m (sim body, z down), tail `[−10.5, 0,
-2.40]`; spring 500/150 kN/m, travel 0.55/0.45 m. The static compression is
+Main contacts `[+1.0, ±3.22, 3.75]` m (sim body, z down) under the
+inboard nacelle axes, tail `[−10.5, 0, 2.40]`; spring 500/150 kN/m, travel
+0.55/0.45 m. The static compression is
 0.22 m main and 0.14 m tail, well inside the 75 % limit; full throttle rolls
 the aircraft in under 10 s. The springs settle at a **6.7° nose-high**
 three-point stance, matching the published 6.5° (the test band is 5–9°).
@@ -66,15 +67,26 @@ line) and the tail leg is short, as on the real aircraft.
 
 ## Known gaps
 
-- **Drawing consistency.** The B-17F T.O. 01-20EF-2 sheet is a cutaway line
-  drawing whose open skin/internal lines defeat a flood fill; its plan also
-  places the wing 2–3 m aft of its own side elevation. The 1950 FM 30-30
-  B-17G card is a solid silhouette of the correct G variant and its side/plan
-  agree better, so the card is the mask source. The card is still a recognition
-  silhouette (vertically compressed side; stylised plan), so the measured
-  side/top IoU is **below the 0.93 target** and the exact numbers are in the
-  W1-05 Notes. The F sheet remains the high-resolution nose/glazing/nacelle
-  cross-check.
+- **Drawing.** The masks are traced from the T.O. 01-20EF-2 page-2 general
+  arrangement, not from the FM 30-30 card. The card is a halftone silhouette
+  whose white star/codes punch through the fill (its side mask lost the fin
+  and tailplane, IoU 0.543); the T.O. sheet's outer skin is continuous and its
+  internal cockpit/engine/tailplane cutaways are inked inside the drawn
+  outlines. The side view is 22.78 x 6.04 m at the printed 74'-8.90" length;
+  the plan is 22.78 x 31.63 m. The side is drawn
+  on the fuselage datum: the dash-dot datum runs horizontally through the nose
+  (no `rotate_deg`) and the sloped line below it is the 6 deg 33 min ground
+  line. Measured model vs drawing: **side IoU 0.940, top 0.949** (front 0.403,
+  reported only: the sheet draws four 11 ft 7 in propeller discs and the gear
+  down, which the score hides). No variant-exclusion band is used; the Bendix
+  chin turret is the only G delta on the F sheet and it is small enough to
+  score inside the 0.93 target rather than being excluded.
+- **Wing and nacelle stations.** The card pass put the wing root at s 8.8-13.7
+  and the nacelles at ±2.72/±8.10 m. The T.O. plan measures the root chord
+  s 4.55-10.62, the LE sweepback 8.2 deg and the trailing edge swept 5 deg
+  forward; the printed nacelle axes are 21'-1.52" (6.44 m) for the inner pair
+  and 11'-5.82" (3.50 m) to the outers, i.e. ±3.22/±6.72 m, with the outer
+  pair 0.5 m further aft. The rebuilt model follows those stations.
 - **No gunners or bombs.** The 13 × .50 are turret/flexible mounts and the
   bomb load is a data loadout; both wait for S2 and S5. Column 6 is unticked
   and `weapons` is empty.

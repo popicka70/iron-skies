@@ -75,7 +75,7 @@ LENGTH = 22.78
 # is 14.7 m behind it, giving the 6.5 deg three-point stance.
 SPINNER_TIP_Y = 10.50
 THRUST_Z = 0.0
-SIDE_DZ = 0.0
+SIDE_DZ = 0.72
 
 
 def _y(s: float) -> float:
@@ -87,117 +87,146 @@ def _z(rel: float) -> float:
     return rel + SIDE_DZ
 
 
-# Stations (metres aft of the nose tip) from T.O. 01-20EF-2 / the 1949 SAC.
-NOSE_GLASS_S = 1.10
-WINDSCREEN_S = (1.10, 2.00)
-CANOPY_REAR_S = 3.20
-DORSAL_TURRET_S = 6.60
-BALL_TURRET_S = 10.50
-RADIO_HATCH_S = 13.50
-WAIST_GUN_S = 15.50
+# Stations (metres aft of the nose tip) measured on the T.O. 01-20EF-2
+# general arrangement. The drawing's own datum is 0.72 m above the model z=0
+# used by the previous pass; SIDE_DZ carries that shift, so the anchors below
+# are the raw profile heights (see art/aircraft/b17g/profiles.json).
+NOSE_GLASS_S = 1.90
+WINDSCREEN_S = (1.90, 2.65)
+CANOPY_REAR_S = 3.40
+DORSAL_TURRET_S = 7.10
+BALL_TURRET_S = 10.40
+RADIO_HATCH_S = 13.00
+WAIST_GUN_S = 14.50
 FIN_LE_S = 18.00
-RUDDER_HINGE_S = 21.30
-FUSELAGE_END_S = 22.60
+RUDDER_HINGE_S = 21.00
+FUSELAGE_END_S = 22.55
 
-# Fuselage curves. The side mask is windowed over the four nacelles, the
-# turrets, the glazing frames and the fin; the hand anchors follow the drawing's
-# skin lines (the cutaway sheet's own internal lines are not a silhouette).
-FUSELAGE_TOP = Curve([], windows=[(_y(5.8), _y(7.4)), (_y(17.9), _y(FUSELAGE_END_S + 0.5))],
-                     anchors=[(_y(0.0), _z(-0.90)), (_y(0.5), _z(-0.72)),
-                              (_y(1.0), _z(-0.50)), (_y(1.5), _z(-0.28)),
-                              (_y(2.0), _z(0.02)), (_y(2.5), _z(0.32)),
-                              (_y(3.0), _z(0.55)), (_y(3.5), _z(0.70)),
-                              (_y(4.0), _z(0.76)), (_y(5.0), _z(0.78)),
-                              (_y(7.0), _z(0.78)), (_y(10.0), _z(0.76)),
-                              (_y(12.0), _z(0.70)), (_y(14.0), _z(0.58)),
-                              (_y(16.0), _z(0.38)), (_y(18.0), _z(0.08)),
-                              (_y(19.0), _z(-0.12)), (_y(20.0), _z(-0.38)),
-                              (_y(21.0), _z(-0.66)), (_y(22.0), _z(-0.92)),
-                              (_y(FUSELAGE_END_S), _z(-1.06))])
-FUSELAGE_BOTTOM = Curve([], windows=[(_y(3.6), _y(14.0)), (_y(9.6), _y(11.4)),
-                                     (_y(19.8), _y(FUSELAGE_END_S + 0.5))],
-                        anchors=[(_y(0.0), _z(-0.98)), (_y(0.5), _z(-1.22)),
-                                 (_y(1.0), _z(-1.55)), (_y(1.5), _z(-1.82)),
-                                 (_y(2.0), _z(-1.98)), (_y(3.0), _z(-2.08)),
-                                 (_y(4.0), _z(-2.12)), (_y(6.0), _z(-2.14)),
-                                 (_y(9.0), _z(-2.12)), (_y(14.0), _z(-2.02)), (_y(16.0), _z(-1.80)),
-                                 (_y(18.0), _z(-1.60)), (_y(19.8), _z(-1.44)),
-                                 (_y(21.0), _z(-1.36)), (_y(22.0), _z(-1.30)),
-                                 (_y(FUSELAGE_END_S), _z(-1.28))])
-FUSELAGE_HALF_WIDTH = Curve([], windows=[(_y(4.4), _y(14.0)), (_y(18.4), _y(FUSELAGE_END_S))],
-                            anchors=[(_y(0.0), 0.04), (_y(0.5), 0.30),
-                                     (_y(1.0), 0.58), (_y(1.5), 0.80),
-                                     (_y(2.0), 0.98), (_y(3.0), 1.14),
-                                     (_y(4.0), 1.22), (_y(5.0), 1.22),
-                                     (_y(8.0), 1.22), (_y(14.0), 1.18),
-                                     (_y(15.0), 1.04), (_y(16.0), 0.90), (_y(18.0), 0.58),
-                                     (_y(18.4), 0.56), (_y(20.0), 0.40),
-                                     (_y(21.0), 0.26), (_y(22.0), 0.12),
-                                     (_y(FUSELAGE_END_S), 0.05)])
+# Fuselage curves from the side mask (profiles.json, 0.5 m stations), windowed
+# over the wing-root/nacelle bay (s 3.4-10.6) and the fin/dorsal fillet
+# (s 17.4+). The skin top is the thick drawing line, not the dorsal-fillet
+# silhouette edge; the fillet is built with the fin.
+FUSELAGE_TOP = Curve([], windows=[(_y(9.5), _y(18.2))],
+                     anchors=[(_y(0.0), _z(-1.80)), (_y(0.5), _z(-1.40)),
+                              (_y(1.0), _z(-1.14)), (_y(1.5), _z(-0.98)),
+                              (_y(2.0), _z(-0.89)), (_y(2.5), _z(-0.83)),
+                              (_y(3.0), _z(-0.57)), (_y(3.5), _z(-0.28)),
+                              (_y(4.0), _z(-0.09)), (_y(4.5), _z(-0.06)),
+                              (_y(5.0), _z(-0.05)), (_y(6.0), _z(-0.22)),
+                              (_y(7.0), _z(-0.36)), (_y(8.0), _z(-0.37)),
+                              (_y(9.0), _z(-0.43)), (_y(10.0), _z(-0.45)),
+                              (_y(11.0), _z(-0.46)), (_y(12.0), _z(-0.45)),
+                              (_y(13.0), _z(-0.38)), (_y(14.0), _z(-0.30)),
+                              (_y(15.0), _z(-0.24)), (_y(16.0), _z(-0.18)),
+                              (_y(17.0), _z(-0.10)), (_y(18.0), _z(-0.03)),
+                              (_y(19.0), _z(-0.06)), (_y(20.0), _z(-0.12)),
+                              (_y(21.0), _z(-0.25)), (_y(22.0), _z(-0.55)),
+                              (_y(FUSELAGE_END_S), _z(-0.90))])
+FUSELAGE_BOTTOM = Curve([], windows=[(_y(3.4), _y(10.8)), (_y(9.6), _y(11.4)),
+                                     (_y(20.3), _y(FUSELAGE_END_S + 0.5))],
+                        anchors=[(_y(0.0), _z(-1.85)), (_y(0.5), _z(-2.09)),
+                                 (_y(1.0), _z(-2.52)), (_y(1.5), _z(-2.69)),
+                                 (_y(2.0), _z(-2.72)), (_y(2.5), _z(-2.87)),
+                                 (_y(3.0), _z(-2.92)), (_y(3.5), _z(-2.95)),
+                                 (_y(4.0), _z(-2.97)), (_y(5.0), _z(-2.96)),
+                                 (_y(6.0), _z(-2.95)), (_y(7.0), _z(-2.94)),
+                                 (_y(9.0), _z(-2.98)), (_y(10.0), _z(-2.98)),
+                                 (_y(11.0), _z(-2.87)), (_y(12.0), _z(-2.96)),
+                                 (_y(13.0), _z(-2.86)), (_y(14.0), _z(-2.78)),
+                                 (_y(15.0), _z(-2.80)), (_y(16.0), _z(-2.73)),
+                                 (_y(17.0), _z(-2.51)), (_y(18.0), _z(-2.40)),
+                                 (_y(19.0), _z(-2.33)), (_y(20.0), _z(-2.24)),
+                                 (_y(21.0), _z(-2.14)), (_y(22.0), _z(-2.04)),
+                                 (_y(FUSELAGE_END_S), _z(-1.94))])
+FUSELAGE_HALF_WIDTH = Curve([], windows=[(_y(3.2), _y(11.2)), (_y(17.6), _y(FUSELAGE_END_S))],
+                            anchors=[(_y(0.0), 0.04), (_y(0.5), 0.78),
+                                     (_y(1.0), 0.94), (_y(1.5), 1.03),
+                                     (_y(2.0), 1.09), (_y(2.5), 1.13),
+                                     (_y(3.0), 1.14), (_y(4.0), 1.15),
+                                     (_y(5.0), 1.15), (_y(8.0), 1.15),
+                                     (_y(11.0), 1.14), (_y(12.0), 1.085),
+                                     (_y(13.0), 1.065), (_y(14.0), 1.025),
+                                     (_y(15.0), 0.975), (_y(16.0), 0.92),
+                                     (_y(17.0), 0.86), (_y(17.6), 0.80),
+                                     (_y(19.0), 0.66), (_y(20.0), 0.55),
+                                     (_y(21.0), 0.44), (_y(22.0), 0.32),
+                                     (_y(FUSELAGE_END_S), 0.18)])
 
 FUSELAGE_SEGMENTS = 32
 
-# Wing: LE/TE read off the plan (s, aft of the nose); root chord 4.9 m, tip
-# chord 2.4 m, straight taper with a rounded tip.
-WING_ROOT_X = 0.10
+# Wing planform from the plan mask (profiles.json): straight taper with the
+# printed 8 deg 9 min leading-edge sweepback, the trailing edge swept forward
+# 5 deg, and the last metre rounded into the tip. Stations are (span x,
+# leading edge s, trailing edge s), s aft of the nose tip.
+WING_ROOT_X = 0.0
 WING_STATIONS_S = [
-    (0.10, 8.80, 13.70),
-    (1.50, 8.85, 13.68),
-    (2.72, 8.90, 13.65),
-    (4.20, 9.00, 13.58),
-    (6.00, 9.15, 13.46),
-    (8.10, 9.40, 13.30),
-    (10.00, 9.70, 13.10),
-    (12.00, 10.10, 12.85),
-    (14.00, 10.55, 12.55),
-    (15.20, 10.95, 12.25),
-    (15.81, 11.25, 12.00),
+    (0.00, 4.55, 10.62),
+    (1.50, 4.55, 10.58),
+    (2.00, 4.62, 10.56),
+    (4.00, 4.88, 10.36),
+    (5.00, 5.01, 10.26),
+    (8.00, 5.40, 9.97),
+    (9.00, 5.54, 9.87),
+    (10.00, 5.67, 9.77),
+    (11.00, 5.80, 9.68),
+    (12.00, 5.94, 9.58),
+    (13.00, 6.06, 9.49),
+    (14.00, 6.20, 9.40),
+    (14.50, 6.26, 9.34),
+    (15.00, 6.64, 9.06),
+    (15.50, 6.96, 8.61),
+    (15.81, 7.46, 8.05),
 ]
 WING = Planform([(x, _y(le), _y(te)) for x, le, te in WING_STATIONS_S],
                 WING_ROOT_X, SPAN_HALF)
-WING_ROOT_Z = -0.18
-WING_BREAK_X = 3.0
+WING_ROOT_Z = -0.60
+WING_BREAK_X = 3.2
 WING_DIHEDRAL = math.radians(4.5)
-WING_ROOT_THICKNESS = 0.15
-WING_TIP_THICKNESS = 0.10
+WING_ROOT_THICKNESS = 0.13
+WING_TIP_THICKNESS = 0.09
 WING_CAMBER = 0.02
+WING_TIP_ROUND = 0.94
 
-TAIL_ROOT_X = 0.80
+# Tailplane: 43'-0" span, root chord 3.3 m, straight taper to the rounded tip.
+TAIL_ROOT_X = 0.35
 _TAIL_STATIONS = [
-    (0.80, _y(19.20), _y(22.20)),
-    (1.80, _y(19.30), _y(22.18)),
-    (3.00, _y(19.45), _y(22.15)),
-    (4.20, _y(19.65), _y(22.10)),
-    (5.40, _y(19.90), _y(22.02)),
-    (6.40, _y(20.15), _y(21.95)),
-    (6.85, _y(20.30), _y(21.90)),
+    (0.35, _y(17.40), _y(20.70)),
+    (1.00, _y(17.40), _y(20.69)),
+    (2.00, _y(17.65), _y(20.62)),
+    (3.00, _y(17.90), _y(20.54)),
+    (4.00, _y(18.15), _y(20.46)),
+    (5.00, _y(18.39), _y(20.39)),
+    (6.00, _y(18.65), _y(20.29)),
+    (6.55, _y(18.88), _y(19.98)),
 ]
 TAIL = Planform(_TAIL_STATIONS, TAIL_ROOT_X, max(x for x, _, _ in _TAIL_STATIONS))
 TAIL_SPAN_HALF = TAIL.tip_x
-TAIL_Z = 0.52
+TAIL_Z = 0.75
 TAIL_DIHEDRAL = math.radians(2.5)
 TAIL_THICKNESS = 0.09
 
-# Four nacelles: inboard on the main-gear axes, outboard on the plan axes.
-NACELLE_X = (2.72, 8.10)
-NACELLE_Z = (-0.34, -0.16)
-NACELLE_FRONT_S = 4.00
-NACELLE_REAR_S = (14.00, 13.80)
-NACELLE_RADIUS = (0.78, 0.72)
-SPINNER_TIP_S = 3.55
-PROP_S = 3.58
+# Four nacelles on the printed axes: inner pair 21'-1.52" (6.44 m) and the
+# outers 11'-5.82" (3.50 m) further out, i.e. +/-3.22 and +/-6.72 m.
+NACELLE_X = (3.22, 6.72)
+NACELLE_Z = (-0.52, -0.44)
+NACELLE_FRONT_S = 3.55
+NACELLE_REAR_S = (10.05, 9.90)
+NACELLE_RADIUS = (0.76, 0.72)
+SPINNER_TIP_S = 3.15
+PROP_S = 3.32
 PROP_RADIUS = 3.53 / 2.0
 
-# Taildragger: main wheels just ahead of the CoG, tail wheel under the tail
-# cone. Contacts are set so the springs settle at the published 6.5 deg
-# three-point stance (main 1.75 m lower than the tail in the level model).
+# Taildragger: the sim origin (s 10.5) is kept from the validated FDM/takeoff
+# data. The visual main wheels are under the inboard nacelles, just ahead of
+# the origin, and the tail wheel under the tail cone; the springs settle at the
+# published 6.5 deg three-point stance.
 MAIN_WHEEL_S = 9.50
 MAIN_WHEEL_RADIUS = 0.71
 TAIL_WHEEL_S = 21.00
 TAIL_WHEEL_RADIUS = 0.33
 MAIN_CONTACT_Z = -3.75
 TAIL_CONTACT_Z = -2.40
-MAIN_LEG_X = 2.72
+MAIN_LEG_X = 3.22
 MAIN_AXLE_Z = MAIN_CONTACT_Z + MAIN_WHEEL_RADIUS
 TAIL_AXLE_Z = TAIL_CONTACT_Z + TAIL_WHEEL_RADIUS
 
@@ -358,21 +387,25 @@ def build_tail(exterior, mat):
 
 
 def build_fin(exterior, mat):
-    """Tall rounded fin from the side outline, with a rudder on the aft edge."""
+    """Tall fin plus the long dorsal fillet drawn on the side elevation.
+
+    The side silhouette rises from the fuselage top at s ~10.8 to the fin top
+    at s ~20.5, so the fin root chord runs forward to the aft cabin; the part
+    below the skin is buried in the fuselage and reads as the fillet.
+    """
     hinge_y = _y(RUDDER_HINGE_S)
-    root_z = 0.80
-    top_z = 3.92
-    # (z, LE s, TE s) read off the drawing's fin/rudder outline.
+    root_z = 0.20
+    # (z, LE s, TE s) read off the drawing's fin/fillet outline.
     stations_z = [
-        (0.80, 18.00, 22.10),
-        (1.30, 18.10, 22.05),
-        (1.80, 18.30, 22.00),
-        (2.30, 18.55, 21.95),
-        (2.80, 18.85, 21.88),
-        (3.25, 19.20, 21.80),
-        (3.60, 19.55, 21.70),
-        (3.82, 19.85, 21.60),
-        (3.92, 20.05, 21.50),
+        (0.20, 11.20, 22.10),
+        (0.65, 12.00, 22.05),
+        (1.20, 13.20, 21.95),
+        (1.80, 15.10, 21.85),
+        (2.40, 17.30, 21.72),
+        (3.00, 18.95, 21.52),
+        (3.42, 19.55, 21.32),
+        (3.66, 19.80, 21.12),
+        (3.72, 20.05, 21.02),
     ]
     fin_rings = []
     for z, le_s, te_s in stations_z:
@@ -388,11 +421,10 @@ def build_fin(exterior, mat):
     loft("Fin", fin_rings, exterior, mat, cap_start=True, cap_end=True,
          split_angle_deg=32.0)
 
-    rudder_levels = [root_z + (3.70 - root_z) * i / 8.0 for i in range(9)]
-    hinge_z = 0.5 * (root_z + 3.70)
+    rudder_levels = [root_z + (3.60 - root_z) * i / 8.0 for i in range(9)]
+    hinge_z = 0.5 * (root_z + 3.60)
     rudder_rings = []
     for z in rudder_levels:
-        # interpolate the fin outline at this height
         pts_z = [p[0] for p in stations_z]
         i = max(0, min(len(pts_z) - 2, next((k for k, v in enumerate(pts_z) if v >= z), 1) - 1))
         f = (z - pts_z[i]) / max(pts_z[i + 1] - pts_z[i], 1e-6)
@@ -462,29 +494,34 @@ def build_nacelles(exterior, mats):
                                                        NACELLE_REAR_S, NACELLE_RADIUS)):
             label = f"{suffix}{k + 1}"
             x = side * x0
+            # The plan's outer nacelles sit ~0.5 m further aft than the inner
+            # pair (the drawing's swept wing axes, not a single propeller plane).
+            sh = 0.50 if k == 1 else 0.0
+            front = NACELLE_FRONT_S + sh
             profile = [
-                (NACELLE_FRONT_S, radius), (4.45, radius), (4.90, radius - 0.02),
-                (5.60, radius - 0.04), (6.40, radius - 0.10), (7.20, radius - 0.20),
-                (8.00, radius - 0.32), (8.80, radius - 0.46), (9.60, radius - 0.58),
-                (10.00, 0.12), (rear, 0.03),
+                (front, radius), (4.45 + sh, radius), (4.90 + sh, radius - 0.02),
+                (5.60 + sh, radius - 0.04), (6.40 + sh, radius - 0.10),
+                (7.20 + sh, radius - 0.20), (8.00 + sh, radius - 0.32),
+                (8.80 + sh, radius - 0.46), (9.60 + sh, radius - 0.58),
+                (10.00 + sh, 0.12), (rear + sh, 0.03),
             ]
             rings = [nacelle_ring(x, st, r, nacelle_centre_z(st, z0), flatten=0.94)
                      for st, r in profile]
             loft(f"Nacelle{label}", rings, exterior, mats["airframe"],
                  cap_start=False, cap_end=True, split_angle_deg=36.0)
 
-            lip = [nacelle_ring(x, NACELLE_FRONT_S - 0.02, radius, z0, flatten=0.90),
-                   nacelle_ring(x, NACELLE_FRONT_S + 0.03, radius - 0.06, z0, flatten=0.94),
-                   nacelle_ring(x, NACELLE_FRONT_S + 0.07, radius - 0.16, z0, flatten=0.96)]
+            lip = [nacelle_ring(x, front - 0.02, radius, z0, flatten=0.90),
+                   nacelle_ring(x, front + 0.03, radius - 0.06, z0, flatten=0.94),
+                   nacelle_ring(x, front + 0.07, radius - 0.16, z0, flatten=0.96)]
             loft(f"CowlLip{label}", lip, exterior, mats["airframe"],
                  cap_start=False, cap_end=False, split_angle_deg=50.0)
-            annulus(f"CowlCore{label}", (x, _y(NACELLE_FRONT_S + 0.065), z0),
+            annulus(f"CowlCore{label}", (x, _y(front + 0.065), z0),
                     radius - 0.44, radius - 0.16, 24, exterior, mats["dark"])
 
             # Exhaust stubs low on the outboard side.
             for kk in (-1.0, 1.0):
                 for i in range(6):
-                    st = NACELLE_FRONT_S + 0.55 + 0.18 * i
+                    st = front + 0.55 + 0.18 * i
                     angle = math.radians(-40.0)
                     r = radius - 0.04
                     base = (x + kk * r * math.cos(angle), _y(st),
@@ -495,13 +532,13 @@ def build_nacelles(exterior, mats):
 
             # Spinner and three-blade Hamilton Standard propeller, 3.53 m.
             rings = []
-            for st, r in ((SPINNER_TIP_S, 0.02), (3.62, 0.10), (3.70, 0.18),
-                          (3.78, 0.25), (3.86, 0.29), (NACELLE_FRONT_S, 0.32)):
+            for st, r in ((SPINNER_TIP_S + sh, 0.02), (3.62 + sh, 0.10), (3.70 + sh, 0.18),
+                          (3.78 + sh, 0.25), (3.86 + sh, 0.29), (front, 0.32)):
                 rings.append(nacelle_ring(x, st, r, z0, count=22))
             loft(f"Spinner{label}", rings, exterior, mats["spinner"],
                  cap_start=True, cap_end=True, split_angle_deg=45.0)
 
-            prop = empty(f"Propeller{label}", (x, _y(PROP_S), z0), exterior)
+            prop = empty(f"Propeller{label}", (x, _y(PROP_S + sh), z0), exterior)
             all_verts, all_faces = [], []
             for blade in range(3):
                 angle = 2.0 * math.pi * blade / 3.0 + math.radians(20.0)
@@ -517,7 +554,7 @@ def build_nacelles(exterior, mats):
                         y_local = cz * chord
                         y_rot = y_local * math.cos(pitch) - z_local * math.sin(pitch)
                         z_rot = y_local * math.sin(pitch) + z_local * math.cos(pitch)
-                        all_verts.append((x + r * ca - z_rot * sa, _y(PROP_S) + y_rot,
+                        all_verts.append((x + r * ca - z_rot * sa, _y(PROP_S + sh) + y_rot,
                                           z0 + r * sa + z_rot * ca))
                     ring_indices.append((start, len(section)))
                 for i in range(len(ring_indices) - 1):
@@ -648,7 +685,7 @@ def build_glazing(exterior, glass, frame, dark):
     for st in sts:
         y = _y(st)
         width, top, _, _ = fuselage_station_at(y)
-        ctop = top + 0.10 * math.sin(math.pi * (st - s_high) / max(CANOPY_REAR_S - s_high, 1e-6))
+        ctop = top + 0.02 * math.sin(math.pi * (st - s_high) / max(CANOPY_REAR_S - s_high, 1e-6))
         rings.append([(width * 0.80 * math.cos(math.pi * i / 10),
                        y, top + (ctop - top) * math.sin(math.pi * i / 10))
                       for i in range(11)])
@@ -657,7 +694,7 @@ def build_glazing(exterior, glass, frame, dark):
     for st in (s_high + 0.25, s_high + 0.75, CANOPY_REAR_S - 0.10):
         y = _y(st)
         width, top, _, _ = fuselage_station_at(y)
-        ctop = top + 0.10
+        ctop = top + 0.02
         pts = [(width * 0.82 * math.cos(math.pi * i / 10), y,
                 top + (ctop - top) * math.sin(math.pi * i / 10)) for i in range(11)]
         tube_from_points(f"CanopyBow{st:.2f}", pts, 0.018, exterior, frame, resolution=0)
@@ -671,15 +708,15 @@ def build_turrets(exterior, mats):
     rings = []
     for i in range(7):
         phi = 0.5 * math.pi * i / 6.0
-        r = 0.52 * math.cos(phi)
-        rings.append([(r * math.cos(2 * math.pi * k / 20), y + 0.50 * math.sin(phi),
-                       bottom - 0.10 - 0.42 * math.sin(phi)) for k in range(20)])
+        r = 0.48 * math.cos(phi)
+        rings.append([(r * math.cos(2 * math.pi * k / 20), y + 0.46 * math.sin(phi),
+                       bottom - 0.02 - 0.20 * math.sin(phi)) for k in range(20)])
     loft("ChinTurret", rings, exterior, mats["airframe"], cap_start=True,
          cap_end=True, split_angle_deg=50.0)
     for side in (-1.0, 1.0):
         cylinder_between(f"ChinGun{side:+.0f}",
-                         (side * 0.10, y - 0.05, bottom - 0.38),
-                         (side * 0.12, y - 0.75, bottom - 0.46), 0.026, exterior, dark,
+                         (side * 0.10, y - 0.05, bottom - 0.16),
+                         (side * 0.12, y - 0.75, bottom - 0.22), 0.026, exterior, dark,
                          vertices=8)
 
     # Sperry dorsal turret on the centreline.
@@ -688,9 +725,9 @@ def build_turrets(exterior, mats):
     rings = []
     for i in range(7):
         phi = 0.5 * math.pi * i / 6.0
-        r = 0.62 * math.cos(phi)
-        rings.append([(r * math.cos(2 * math.pi * k / 20), y + 0.62 * math.sin(phi),
-                       top - 0.04 + 0.26 * math.sin(phi)) for k in range(20)])
+        r = 0.58 * math.cos(phi)
+        rings.append([(r * math.cos(2 * math.pi * k / 20), y + 0.58 * math.sin(phi),
+                       top - 0.03 + 0.38 * math.sin(phi)) for k in range(20)])
     loft("DorsalTurret", rings, exterior, mats["airframe"], cap_start=True,
          cap_end=True, split_angle_deg=50.0)
     for side in (-1.0, 1.0):
@@ -705,15 +742,15 @@ def build_turrets(exterior, mats):
     rings = []
     for i in range(7):
         phi = 0.5 * math.pi * i / 6.0
-        r = 0.52 * math.cos(phi)
-        rings.append([(r * math.cos(2 * math.pi * k / 18), y + 0.52 * math.sin(phi),
-                       bottom - 0.02 - 0.40 * math.sin(phi)) for k in range(18)])
+        r = 0.50 * math.cos(phi)
+        rings.append([(r * math.cos(2 * math.pi * k / 18), y + 0.50 * math.sin(phi),
+                       bottom - 0.02 - 0.14 * math.sin(phi)) for k in range(18)])
     loft("BallTurret", rings, exterior, mats["airframe"], cap_start=True,
          cap_end=True, split_angle_deg=50.0)
     for side in (-1.0, 1.0):
         cylinder_between(f"BallGun{side:+.0f}",
-                         (side * 0.06, y - 0.05, bottom - 0.30),
-                         (side * 0.08, y - 0.65, bottom - 0.38), 0.022, exterior, dark,
+                         (side * 0.06, y - 0.05, bottom - 0.08),
+                         (side * 0.08, y - 0.65, bottom - 0.12), 0.022, exterior, dark,
                          vertices=8)
 
     # Waist guns: one enclosed window and barrel each side.
@@ -743,7 +780,7 @@ def build_turrets(exterior, mats):
         phi = 0.5 * math.pi * i / 5.0
         r = 0.40 * math.cos(phi)
         rings.append([(r * math.cos(2 * math.pi * k / 18), ty - 0.42 * math.sin(phi),
-                       mid + 0.02 + 0.34 * math.sin(phi)) for k in range(18)])
+                       mid + 0.12 + 0.34 * math.sin(phi)) for k in range(18)])
     loft("TailTurret", rings, exterior, mats["airframe"], cap_start=True,
          cap_end=True, split_angle_deg=50.0)
     for side in (-1.0, 1.0):

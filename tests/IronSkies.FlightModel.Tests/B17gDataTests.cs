@@ -32,10 +32,10 @@ public sealed class B17gDataTests
         Assert.Equal("right-inner", d.EngineUnits[1].Id);
         Assert.Equal("left-outer", d.EngineUnits[2].Id);
         Assert.Equal("right-outer", d.EngineUnits[3].Id);
-        Assert.Equal(-2.72, d.EngineUnits[0].PositionBody.Y, 0.01);
-        Assert.Equal(2.72, d.EngineUnits[1].PositionBody.Y, 0.01);
-        Assert.Equal(-8.10, d.EngineUnits[2].PositionBody.Y, 0.01);
-        Assert.Equal(8.10, d.EngineUnits[3].PositionBody.Y, 0.01);
+        Assert.Equal(-3.22, d.EngineUnits[0].PositionBody.Y, 0.01);
+        Assert.Equal(3.22, d.EngineUnits[1].PositionBody.Y, 0.01);
+        Assert.Equal(-6.72, d.EngineUnits[2].PositionBody.Y, 0.01);
+        Assert.Equal(6.72, d.EngineUnits[3].PositionBody.Y, 0.01);
         Assert.Equal(6.90, d.EngineUnits[0].PositionBody.X, 0.01);
         Assert.Equal(3.53, d.EngineUnits[0].PropellerDiameterM, 0.01);
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[0].Rotation);

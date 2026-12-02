@@ -243,11 +243,11 @@ public sealed partial class DamageDecals : Node3D
         new Anchor(new Vector3(1.15f, 0.20f, 0.00f), Vector3.Right, 0.20f),
         new Anchor(new Vector3(-0.70f, 0.10f, 6.50f), Vector3.Left, 0.18f),
         new Anchor(new Vector3(0.70f, 0.10f, 6.50f), Vector3.Right, 0.18f),
-        new Anchor(new Vector3(-5.00f, 0.55f, -1.00f), Vector3.Up, 0.24f),
-        new Anchor(new Vector3(5.00f, 0.55f, -1.00f), Vector3.Up, 0.24f),
-        new Anchor(new Vector3(-8.00f, 0.35f, -2.00f), Vector3.Up, 0.20f),
-        new Anchor(new Vector3(8.00f, 0.35f, -2.00f), Vector3.Up, 0.20f),
-        new Anchor(new Vector3(0.00f, -1.20f, 0.00f), Vector3.Down, 0.22f),
+        new Anchor(new Vector3(-5.00f, 0.00f, -1.00f), Vector3.Up, 0.24f),
+        new Anchor(new Vector3(5.00f, 0.00f, -1.00f), Vector3.Up, 0.24f),
+        new Anchor(new Vector3(-8.00f, 0.10f, -2.00f), Vector3.Up, 0.20f),
+        new Anchor(new Vector3(8.00f, 0.10f, -2.00f), Vector3.Up, 0.20f),
+        new Anchor(new Vector3(0.00f, -2.20f, 0.00f), Vector3.Down, 0.22f),
     };
 
     private static Anchor[] B26bAnchors() => new[]
