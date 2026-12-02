@@ -160,13 +160,33 @@ If a wing comes out **hollow** (a thin outline in the mask) or **rectangular**
 (the root-chord band repeated outboard), the drawing's wing root/aileron gaps
 are open. Try, in order:
 
-1. `views.<name>.close_px` — closing applied to the cropped view only (post-
+1. `clean.ops` — erase the dimension lines, callouts, dashed retracted-wheel
+   circles and propeller disc, and seal the few real drafting gaps with
+   `line`/`polygon` ops at `"value": 0` (black ink). The P-47D-25 masks are
+   built this way: the port wing upper root, the spinner after the blades, the
+   canopy glazing and the fin/rudder balance gap are inked, then the normal
+   flood fill runs. Inspect the result at native scale.
+2. `views.<name>.close_px` — closing applied to the cropped view only (post-
    upsample pixels). 20–40 seals ~10–20 native px gaps; larger radii close real
-   planform bays.
-2. `views.<name>.silhouette_polygon` — a hand-traced outer silhouette in
-   **native pixels** (the extractor multiplies by `upsample`). Use this for thin
-   line drawings where the outline cannot be sealed without welding the
-   callouts. The P-47D-25 top/side/front masks use this.
+   planform bays. Use it only for genuine scan gaps, not to hide a missing
+   erase: close_px moves the red mask edge off the drawn line.
+3. `views.<name>.silhouette_polygon` — a **last resort for one view only**. It
+   must follow the drawing's outline with **at least 150 points taken from the
+   image** (e.g. contour-trace a closed copy), never hand-typed from memory.
+   Record in the blueprint note why the other two routes failed.
+
+**Mask-on-source proof is mandatory.** Write
+`build/blueprint/<id>/<id>-mask-on-source-{side,top}.png` (the mask edge in red
+over the cropped source view) and look at them: the red edge must lie on the
+drawn outline at the wing tips, tailplane, fin, cowl and belly. An IoU against a
+polygon you typed yourself is self-referential and does not count.
+
+**`exclude_regions_m` is only for a variant delta** (e.g. a razorback drawing
+used to build a bubble-canopy block): cover only the changed canopy/spine band,
+from the windscreen base to the fin root, above the target variant's fuselage
+line, at most ~5.0 x 0.5 m. State the band size and report both the raw and the
+band-excluded IoU; the band-excluded number is the acceptance figure. It is not
+a way to hide a mis-modelled wing, tail or fuselage.
 
 `blueprint_extract.py` pads the flood-fill border with **white**, never with the
 surrounding page: a dimension line running through the 12 px pad otherwise seals
@@ -290,10 +310,15 @@ Rules:
 9. **Invasion stripes** (June 1944) are five 18 in bands on the fuselage and
    both wing surfaces, part of the scheme data, not a decal. Put them where the
    unit/date had them relative to the codes and insignia; wing bands are
-   chordwise.
+   chordwise. Ninth Air Force fighter-bombers in June 1944 carried them around
+   the rear fuselage between the codes and the tailplane leading edge, and
+   chordwise on the upper/lower wings inboard of the national insignia; check a
+   period photo of the unit before choosing.
 10. **US star-and-bar**: blue disc, white five-point star and white bars with
-    blue borders, on the fuselage sides and upper/lower wings. A square or a
-    bare disc is not a star-and-bar.
+    blue borders, on the fuselage sides and upper/lower wings. Each bar is one
+    star radius long and half a radius high (plus a thin blue outline). A square,
+    a bare disc, or detached white squares are not a star-and-bar; the P-47D-25
+    first pass shipped exactly that defect.
 
 ---
 
@@ -507,11 +532,12 @@ is **31 MB**.
 14. **Leave the tree clean.** No scratch downloads, no `build/`, no
     `reference-photos/`; the drawing only if licensed and registered.
 15. **Line drawings need a different recipe from recognition cards.** The P-47
-    sheet is a thin general arrangement: the flood fill hollowed the wing,
-    filled the root-chord extension as a rectangle, and the 12 px pad sealed the
-    seed. White padding, per-view closing and a hand-traced
-    `silhouette_polygon` were the fix. Check the masks at native scale before
-    trusting the IoU.
+    sheet is a thin general arrangement: the flood fill hollows the wing unless
+    the dimension/callout ink and the dashed wheel circles are erased and the
+    few real drafting gaps are inked with `"value": 0` line/polygon ops. Do not
+    replace the drawing with a hand-typed polygon; if a contour trace is the
+    only way, use >=150 points read off the image and write the mask-on-source
+    proof. Check the masks at native scale before trusting the IoU.
 16. **Top views are not always nose-up.** The P-47 sheet is nose-DOWN: rotate
     `+90`, not `-90`. Look at where the spinner and the tailplane are before
     setting `rotate`.
