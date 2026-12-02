@@ -324,8 +324,22 @@ public sealed class AircraftSimulator
             : qbar;
         Vec3 vhat = airspeed > MinSpeedForAero ? airVelocityBody / airspeed : Vec3.Zero;
 
-        double cl = AeroModel.LiftCoefficient(d, alpha, elevator, _flapPosition);
-        double cd = AeroModel.DragCoefficient(d, alpha, elevator, _flapPosition, _gearPosition, c.Radiator);
+        // Ground effect (spec 0012 remaining work 2): within about one span of the terrain
+        // the induced drag falls and the lift curve gains an increment. h is the height of
+        // the wing (≈ the CoG; the data has no separate wing z offset) above the terrain
+        // under the aircraft; b is the wing span. Default strength 0 leaves h/b = ∞, so the
+        // coefficients are unchanged and the trajectory is byte-identical.
+        double heightOverSpan = double.PositiveInfinity;
+        if (d.GroundEffectStrength > 0.0 && d.WingSpanM > 0.0)
+        {
+            double groundHeight = _ground.HeightAt(State.Position.X, State.Position.Y);
+            double wingHeight = DeterministicMath.Max(State.Position.Z - groundHeight, 0.0);
+            heightOverSpan = wingHeight / d.WingSpanM;
+        }
+
+        double cl = AeroModel.LiftCoefficient(d, alpha, elevator, _flapPosition, heightOverSpan);
+        double cd = AeroModel.DragCoefficient(
+            d, alpha, elevator, _flapPosition, _gearPosition, c.Radiator, heightOverSpan);
         double cy = AeroModel.SideCoefficient(d, beta);
 
         double lift = qbarWing * d.WingAreaM2 * cl;

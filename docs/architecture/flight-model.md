@@ -73,8 +73,8 @@ between samples, clamped outside the table):
 
 | Coefficient | Depends on | Contributions |
 | --- | --- | --- |
-| `C_L` | α, Mach | base curve, flap delta, gear delta, propwash (ground effect and Mach tuck pending) |
-| `C_D` | α, Mach | parasite + induced + compressibility + flap/gear/radiator deltas |
+| `C_L` | α, Mach | base curve, flap delta, gear delta, propwash, ground-effect lift increment (Mach tuck pending) |
+| `C_D` | α, Mach | parasite + induced (ground-effect reduced) + compressibility + flap/gear/radiator deltas |
 | `C_m` | α, Mach, q̂ | static stability, elevator, trim, power effects |
 | `C_Y` | β | sideslip |
 | `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron, roll due to rudder |
@@ -97,9 +97,16 @@ with `T` the previous-step thrust), so lift and drag rise with power; this is wh
 the aircraft rotate and climb differently at high power. The factor is per-aircraft
 (`PropwashLiftFactor`, default 0 = off).
 
-**Ground effect** (planned, spec 0012 remaining work) will multiply induced drag and
-modify `C_L` as a function of `h / b` using the classic Prandtl/Hoerner curves; it is
-not yet implemented.
+**Ground effect** (spec 0012 remaining work 2) is implemented in `AeroModel`: within
+about one span of the terrain the induced drag is scaled by McCormick's factor
+`φ = (16 h/b)² / (1 + (16 h/b)²)` (→ 1 in free air, → 0 at the ground) and the lift
+curve gains an increment `strength · 0.1 · smoothstep(1 − h/b)` that fades to zero at
+`h/b = 1` with a continuous slope. `h` is the wing (≈ the CoG; the data has no separate
+wing z offset) height above the terrain under the aircraft, `b` the wing span. It is
+opt-in per aircraft via `GroundEffectStrength` (default 0 = off, so the default
+trajectory is byte-identical). The induced part is separated in `DragCoefficient` by
+reconstructing `C_Di = C_L²/(π·e·AR)` and removing `C_Di·(1 − φ)`, which works whether
+the base `C_D` comes from a table (induced folded in) or the linear model.
 
 ## 4. Propulsion
 

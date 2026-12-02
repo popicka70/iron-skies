@@ -33,8 +33,8 @@ implemented** (verified by reading the code, 2026-12-02):
 | Roll from rudder | **Absent.** `rollCoef` has no `ClRudder`. |
 | Propeller gyroscopics | **Absent.** Only steady torque reaction (`AircraftSimulator` line ~319). |
 | Fuel-dependent inertia | **Absent.** `Ixx/Iyy/Izz` are constants from the definition. |
-| Propwash / slipstream | **Absent.** Lift/drag use freestream `q̄` only. |
-| Ground effect | **Absent.** No `h/b` term in `AeroModel`. |
+| Propwash / slipstream | **Partial.** Lift/drag use `q̄ + PropwashLiftFactor·T/S` over the wing (step 5); propwash on the tail is remaining work 4. |
+| Ground effect | **Implemented (opt-in).** `AeroModel` scales the induced drag by McCormick's φ and adds a lift increment vs `h/b`; default `GroundEffectStrength` 0 leaves it off (remaining work 2). |
 | Weapon reaction force | **Absent.** `WeaponSystem` steps projectiles but applies no recoil to the shooter. |
 | Buffet / wing-drop | **Absent.** `AeroModel` blends to flat plate but has no buffet or asymmetric wing drop. |
 | Mach / compressibility | **Absent.** `AeroTable` is 1-D (alpha only); no Mach column or tuck. |
@@ -105,8 +105,10 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 ## Remaining work
 
 1. Step 6: 2-D `AeroTable` (Mach) + buffet/wing-drop — needs a data-format change.
-2. Ground effect (Prandtl/Hoerner induced-drag and `C_L` modifier) — needs an
-   `AeroModel` change; the propwash half of step 5 is done.
+2. ~~Ground effect (Prandtl/Hoerner induced-drag and `C_L` modifier)~~ — **done**
+   (remaining work 2): `AeroModel` scales the induced drag by McCormick's
+   φ = (16 h/b)² / (1 + (16 h/b)²) and adds a smoothstep lift increment that fades to
+   zero at h/b = 1; opt-in via `GroundEffectStrength` (default 0, byte-identical).
 3. **Centre of gravity + fuel/inertia:** per-tank mass and arm, moving CoG and the
    resulting inertia change. This is where the reverted step 3 belongs — a mass-ratio
    inertia scale is wrong; the real effect needs the tank geometry.
@@ -137,4 +139,5 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 - 2026-12-02 — step 3: opt-in fuel-dependent inertia (ScaleInertiaWithFuel); default off keeps golden trajectories.
 - 2026-12-02 — step 4: weapon recoil impulse (projectile momentum at the muzzle offset) via WeaponSystem.Recoil.
 - 2026-12-02 — step 5: propwash dynamic pressure over the wing (PropwashLiftFactor, default 0); ground effect deferred to remaining work.
+- 2026-12-02 — remaining work 2: ground effect (McCormick induced-drag factor φ = (16 h/b)²/(1+(16 h/b)²) + smoothstep lift increment fading to zero at h/b = 1; opt-in `GroundEffectStrength`, default 0); 6 tests, default trajectory bit-identical.
 - 2026-12-02 — review: recoil default 0 (off) + propellant-gas factor documented; step 3 (mass-ratio inertia) reverted as physically wrong; notes added (data pass, multiplayer turbulence, propwash-on-tail, flaky Ju 88 takeoff).
