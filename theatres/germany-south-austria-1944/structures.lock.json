@@ -1,0 +1,56 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C19": "927bbf40ce1535b21fed7617fbf65213ec120ff57326d7321104c66b1897d70c",
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289",
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2"
+    },
+    "tiles": [
+      "R3_C19",
+      "R4_C19",
+      "R4_C20"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 859804490,
+      "file": "bayern-261201.osm.pbf",
+      "region": "europe/germany/bayern",
+      "sha256": "72f74d90807749c5c8f96a60b220a91993d9efd1afc716b0c0cd6eaca55919a3"
+    },
+    {
+      "bytes": 655315680,
+      "file": "baden-wuerttemberg-261201.osm.pbf",
+      "region": "europe/germany/baden-wuerttemberg",
+      "sha256": "2c210cf2e4cb218e4c74a9d96cdae19e0418d6becab05d535f4ace2b655bcfdd"
+    },
+    {
+      "bytes": 817005463,
+      "file": "austria-261201.osm.pbf",
+      "region": "europe/austria",
+      "sha256": "176f354341c6b64d6bdd015a4327e8a36f92942d3d38060bdbc1e027cfdc9d0b"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 28876,
+      "file": "bayern.poly",
+      "region": "europe/germany/bayern",
+      "sha256": "a9518fa1343b9d38a03d820bf51c4c39acfbfd0e3d610823b3c45e156c8ac046"
+    },
+    {
+      "bytes": 11113,
+      "file": "baden-wuerttemberg.poly",
+      "region": "europe/germany/baden-wuerttemberg",
+      "sha256": "7f6efa982f9e22cad15bba8b01120c2ff61f8d45c40e9e0c8d6d77c2e81af541"
+    },
+    {
+      "bytes": 15515,
+      "file": "austria.poly",
+      "region": "europe/austria",
+      "sha256": "64254d2b4cb9a3c7fb1d9ad9c5c2ce2184c0d632c921d1877a0d2a9139d22248"
+    }
+  ]
+}

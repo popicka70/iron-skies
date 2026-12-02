@@ -1,0 +1,60 @@
+# World structures inputs for germany-south-austria-1944 (spec 0010 region R10).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R10 covers Southern Germany and Austria: Franconia, Swabia and Old Bavaria
+# (Bamberg, Nuremberg, Würzburg, Augsburg, Munich, Regensburg), Baden and
+# Württemberg south of the Upper Rhine region (Stuttgart, Tübingen, Ulm,
+# Friedrichshafen) and the whole of Austria (Vienna, Linz, Salzburg, Graz,
+# Innsbruck, the Danube and Alpine valleys). The extracts' outlines clip the
+# rectangle: Switzerland, Czechia, Hungary, Italy, Slovenia and Liechtenstein
+# contribute no objects and stay unowned.
+#
+# Earlier rows keep what they own: R21b upper-rhine-1944 owns the
+# Baden-Württemberg objects west of its 8.3 E edge (the Upper Rhine graben and
+# the Black Forest west flank), R07 rhine-ruhr-1944 the German objects north of
+# 50.3 N inside its rectangle, and R21c saar-pfalz-1944 Saarland/Palatinate.
+# R10 is appended after every earlier region, so its ownership is the rest of
+# the three extract outlines inside bounds_m.
+#
+# The 30 m height set (europe-30m-tiles-1944) covers the region with no land
+# gap (checked over the lat/lon box on the 64 km tile grid); the alps-1944
+# 50 m detail layer covers the alpine relief 47.2-48.8 N / 6.5-13.5 E for the
+# in-game terrain. See the R10 Notes in the spec for the exact tile counts.
+
+era = "sueddeutsch"                   # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. The geographic extent (lat 47.2-50.3 N, lon 8.0-16.5 E) projects to
+# east 591,007...1,282,772 m and north -168,849...301,111 m, sampled along the
+# whole rectangle edge (grid convergence moves the edges between the latitude
+# and longitude ends). structures.toml is the only authority for a region's
+# bounds (spec 0010 P2).
+bounds_m = [584000, -176000, 1288000, 304000]   # west, south, east, north
+tier = "A"
+palette = "sueddeutsch"               # game/assets/structures/palettes/sueddeutsch.json
+# Ownership follows the three extract outlines, not the rectangle (spec 0010
+# P7 follow-up): Switzerland, Czechia, Hungary, Italy, Slovenia and the
+# Polish/Czech border strips are inside the rectangle but outside the Bavarian,
+# Baden-Württemberg and Austrian extracts, so no objects are emitted there.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# Three extracts in priority order (spec 0010 P3). Bavaria and Baden-Württemberg
+# touch at the Swabian border and both contain the Danube/Iller area; Austria
+# and Bavaria share the Inn/Salzach border. The first occurrence of an object
+# wins, so a border bridge or building is never duplicated.
+extracts = ["europe/germany/bayern", "europe/germany/baden-wuerttemberg", "europe/austria"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
