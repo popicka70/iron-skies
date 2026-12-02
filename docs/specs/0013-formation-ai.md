@@ -98,7 +98,7 @@ Lancaster) as missions rather than single targets.
 4. [x] `FormationSlotPilot` + tests with a scripted leader: settles into the slot, holds
    station in level flight and in a 90° turn.
 5. [x] `Formation` (assignment, separation, succession, close-up) + tests.
-6. [ ] Allocation and determinism tests for the formation tick (two identical runs of an
+6. [x] Allocation and determinism tests for the formation tick (two identical runs of an
    18-ship box for 120 s → identical states bit for bit; no allocations per tick).
 7. [ ] Game wiring: `--formation combat-box|stream` and `--formation-size N` options for the
    bomber mission (default off = today), `--formation-type <aircraft-id>` (default `b26b`),
@@ -158,3 +158,5 @@ bombers in view (`tools/check_render_perf.py` or the in-game FPS line) — repor
   tests added.
 - 2026-12-02 — step 5: added stable slot compaction, deputy leader succession and
   deterministic minimum-separation target overrides with formation ownership tests.
+- 2026-12-02 — step 6: added a zero-allocation 10,000-tick assertion and bit-for-bit state
+  comparison for two 18-aircraft combat-box runs of 120 simulated seconds.
