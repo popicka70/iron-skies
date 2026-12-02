@@ -434,7 +434,8 @@ cloning; the aircraft models are LFS objects). Godot 4.7 (.NET build) is needed 
 to run the game, not to build/test the simulation library.
 
 A clone contains only the Normandy sample terrain. The continental terrain and the
-world-structures regions are downloaded separately (~8.3 GiB, ADR-0013; see
+world-structures regions are downloaded separately (~8.4 GiB, sharded and updated
+incrementally, ADR-0013; see
 [docs/building.md](docs/building.md#getting-the-generated-content-fresh-clone)):
 
 ```bash

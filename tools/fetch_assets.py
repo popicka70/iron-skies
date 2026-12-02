@@ -6,10 +6,13 @@
     python3 tools/fetch_assets.py --list
 
 Reads the pinned ``content/manifest.json`` (written by tools/publish_content.sh)
-and ``content/profiles.toml``, downloads each pack from the GitHub release named in
-the manifest (``gh release download``; plain HTTPS when the repository is public),
-verifies the SHA-256 of every part and the structures digest, and installs into
-``game/assets/terrain/``. Already installed bundles are skipped unless ``--force``.
+and ``content/profiles.toml``, downloads each pack from the GitHub release named
+on the part (manifest version 3; older manifests fall back to the manifest-level
+tag) with ``gh release download`` or plain HTTPS when the repository is public,
+verifies the SHA-256 of every shard, the member list and the structures digest,
+and installs into ``game/assets/terrain/``. Re-running with a newer manifest is
+incremental: only shards whose SHA-256 changed are downloaded; removed shards
+delete their members. ``--force`` reinstalls everything.
 """
 
 from __future__ import annotations
