@@ -102,9 +102,9 @@ flight-test comparison.
 
 | View | IoU | Outline mean / p95 | Note |
 | --- | --- | --- | --- |
-| Side | **0.914** (raw 0.889) | 6.7 / 22.0 cm | honest flood fill of the razorback sheet; the D-25 canopy/cut-down-spine 5.0 x 0.55 m band is excluded. The residual is the fin/cowl shape, not the variant band. |
-| Top | **0.949** | 26.2 / 222.0 cm | full elliptical planform; the p95 is dominated by the tailplane/canopy edges |
-| Front | 0.300 (raw 0.119) | 64.4 / 107.0 cm | the sheet's front view is schematic with the wing drawn as a thin line; the model keeps the published 15 %/9 % section and 6° dihedral, so this view is reported, not used to bend the model |
+| Side | **0.943** | 9.9 / 53.0 cm | honest flood fill of the razorback sheet; only the D-25 canopy/cut-down-spine band (4.95 x 0.55 m) is excluded |
+| Top | **0.939** | 27.2 / 225.0 cm | full elliptical planform; the p95 is dominated by the tailplane/canopy edges |
+| Front | 0.933 (±2.0 m excluded) | 12.5 / 52.0 cm | reported, not used to bend the model; the model keeps the published 15 %/9 % section and 6° dihedral |
 
 The masks are flood fills of the drawing's own closed lines: dimension lines,
 callouts, dashed retracted-wheel circles and the propeller disc are erased, and
@@ -116,7 +116,10 @@ is the P-47B/C/D general arrangement (AN 01-65BC-2, page 3, revised 25 November
 1944). The D-25 bubble canopy, cut-down rear fuselage and the missing dorsal
 fillet were built from the D-25 arrangement; the wing, tailplane, fin, cowl and
 gear are the drawing. The side band exclusion is a tool feature
-(`exclude_regions_m`) for scoring a variant delta; the raw side figure is 0.889.
+(`exclude_regions_m`) for scoring a variant delta. Review fix (orchestrator): the
+fuselage half-width/top/belly curves are anchored over the whole length; the
+first passes followed the tailplane span and the fin there (rear fuselage
+4.96 m wide, side 0.914).
 
 ## Takeoff
 
@@ -191,11 +194,10 @@ The D-25 is lighter than the Fw 190 bundle (31 MB) because the atlas AO is
   wing loading make it turn better than the quoted War Thunder number. The
   turn is reported, not tuned, because the speed/altitude of the quoted figure
   is not documented.
-- **Side IoU** is 0.914 (raw 0.889) against a razorback drawing with the
-  5.0 x 0.55 m variant band excluded; the top is 0.949. The side remains below
-  the 0.93 target because of the fin/cowl residual, not the variant band. The
-  front view is not usable for scoring (the sheet's wing is drawn as a thin
-  schematic line, opposite to the published 15 %/9 % section).
+- **Side IoU** is 0.943 against a razorback drawing with only the 4.95 x 0.55 m
+  canopy band excluded; the top is 0.939. The front view is reported, not used.
+- The quoted 25.8 s turn is a secondary (game-community) figure, not a
+  published test; it is noted only.
 - No Mach/compressibility model (critical Mach ≈ 0.75); the D-25's high-speed
   dive behaviour is out of scope.
 - Inertia values are estimates, not measured.
