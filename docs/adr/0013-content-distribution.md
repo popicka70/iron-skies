@@ -99,6 +99,17 @@ Open points before the first upload:
 - Structures `R01`/`R07` were rebuilt after the dry run (the merged `historic=bunker` →
   `fort` reclassification); the first real publish packs the current bundles.
 
+## First publish (2026-12-02, `content-2026.12.01`)
+
+Published from the same packs as the dry run plus the rebuilt R01/R07 structures:
+35 packs in 39 files (8.32 GiB) and `manifest.json`, all 40 release assets checked
+against the manifest sizes before the draft was published. Upload took 6.5 h at
+~1 MB/s, so later content versions should re-upload only when a pack changed or
+when the uplink allows. Verified from a clean directory: `fetch_assets.py
+--profile normandy` (1 pack, 1.7 s) and the two-part `europe-90m-tiles-1944`
+(1 min) installed with SHA-256 and digest checks and matched the build machine
+byte for byte. The tag points at `517e41c`; `content/manifest.json` pins it.
+
 ## Alternatives considered
 
 - **Everything in Git LFS:** quota and bandwidth bound, ~10 GB per content version, every

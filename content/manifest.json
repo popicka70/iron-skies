@@ -1,0 +1,709 @@
+{
+  "version": 2,
+  "generated": "2026-12-01T21:17:43Z",
+  "baseUrl": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01",
+  "bundles": [
+    {
+      "kind": "terrain",
+      "id": "alps-1944",
+      "name": "alps-1944",
+      "compression": "xz",
+      "uncompressedBytes": 134421784,
+      "files": 7,
+      "parts": [
+        {
+          "file": "alps-1944.tar.xz",
+          "bytes": 49699716,
+          "sha256": "6dd25d0731f583612e0e0c993bbe752431f985c01ce12e1f1cff4c1f46944d49",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/alps-1944.tar.xz"
+        }
+      ],
+      "bytes": 49699716,
+      "file": "alps-1944.tar.xz",
+      "sha256": "6dd25d0731f583612e0e0c993bbe752431f985c01ce12e1f1cff4c1f46944d49"
+    },
+    {
+      "kind": "terrain",
+      "id": "apennines-north-1944",
+      "name": "apennines-north-1944",
+      "compression": "xz",
+      "uncompressedBytes": 131414786,
+      "files": 7,
+      "parts": [
+        {
+          "file": "apennines-north-1944.tar.xz",
+          "bytes": 27975880,
+          "sha256": "420a6afcaf0983bb04c721e6cdd649856d61d89a6dc013e7648c434cadbbf673",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/apennines-north-1944.tar.xz"
+        }
+      ],
+      "bytes": 27975880,
+      "file": "apennines-north-1944.tar.xz",
+      "sha256": "420a6afcaf0983bb04c721e6cdd649856d61d89a6dc013e7648c434cadbbf673"
+    },
+    {
+      "kind": "terrain",
+      "id": "apennines-south-1944",
+      "name": "apennines-south-1944",
+      "compression": "xz",
+      "uncompressedBytes": 130946448,
+      "files": 7,
+      "parts": [
+        {
+          "file": "apennines-south-1944.tar.xz",
+          "bytes": 19756648,
+          "sha256": "2f3a0ed15a31e9c65748b083d8dfc20a195d9be9d9cc0e2ee7e4027f3dac82a4",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/apennines-south-1944.tar.xz"
+        }
+      ],
+      "bytes": 19756648,
+      "file": "apennines-south-1944.tar.xz",
+      "sha256": "2f3a0ed15a31e9c65748b083d8dfc20a195d9be9d9cc0e2ee7e4027f3dac82a4"
+    },
+    {
+      "kind": "terrain",
+      "id": "cantabrian-1944",
+      "name": "cantabrian-1944",
+      "compression": "xz",
+      "uncompressedBytes": 131294022,
+      "files": 7,
+      "parts": [
+        {
+          "file": "cantabrian-1944.tar.xz",
+          "bytes": 28123236,
+          "sha256": "2b7977c3aaddb8f8badacac9e0242c6890751a8f98a39e3aff78014ef55338d6",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/cantabrian-1944.tar.xz"
+        }
+      ],
+      "bytes": 28123236,
+      "file": "cantabrian-1944.tar.xz",
+      "sha256": "2b7977c3aaddb8f8badacac9e0242c6890751a8f98a39e3aff78014ef55338d6"
+    },
+    {
+      "kind": "terrain",
+      "id": "carpathians-east-1944",
+      "name": "carpathians-east-1944",
+      "compression": "xz",
+      "uncompressedBytes": 131718686,
+      "files": 7,
+      "parts": [
+        {
+          "file": "carpathians-east-1944.tar.xz",
+          "bytes": 44045368,
+          "sha256": "64eb733aed28574e76921f0008ffe8de91495a3d5c32294f2a102ad98022390f",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/carpathians-east-1944.tar.xz"
+        }
+      ],
+      "bytes": 44045368,
+      "file": "carpathians-east-1944.tar.xz",
+      "sha256": "64eb733aed28574e76921f0008ffe8de91495a3d5c32294f2a102ad98022390f"
+    },
+    {
+      "kind": "terrain",
+      "id": "carpathians-west-1944",
+      "name": "carpathians-west-1944",
+      "compression": "xz",
+      "uncompressedBytes": 132185298,
+      "files": 7,
+      "parts": [
+        {
+          "file": "carpathians-west-1944.tar.xz",
+          "bytes": 35974484,
+          "sha256": "de77034e3fbb5eb31be61af840726f6b004e16a09fc92be71d4e4bf723acee64",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/carpathians-west-1944.tar.xz"
+        }
+      ],
+      "bytes": 35974484,
+      "file": "carpathians-west-1944.tar.xz",
+      "sha256": "de77034e3fbb5eb31be61af840726f6b004e16a09fc92be71d4e4bf723acee64"
+    },
+    {
+      "kind": "terrain",
+      "id": "dinarides-1944",
+      "name": "dinarides-1944",
+      "compression": "xz",
+      "uncompressedBytes": 131789720,
+      "files": 7,
+      "parts": [
+        {
+          "file": "dinarides-1944.tar.xz",
+          "bytes": 40814256,
+          "sha256": "b7e3dd503fba2a5ee9bee5208248b0f8173429825555c99e5eeaa1e2d77fb476",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/dinarides-1944.tar.xz"
+        }
+      ],
+      "bytes": 40814256,
+      "file": "dinarides-1944.tar.xz",
+      "sha256": "b7e3dd503fba2a5ee9bee5208248b0f8173429825555c99e5eeaa1e2d77fb476"
+    },
+    {
+      "kind": "terrain",
+      "id": "europe-250m-1944",
+      "name": "europe-250m-1944",
+      "compression": "xz",
+      "uncompressedBytes": 512064908,
+      "files": 3,
+      "parts": [
+        {
+          "file": "europe-250m-1944.tar.xz",
+          "bytes": 90579604,
+          "sha256": "9f0fd2637e60a415b6c2feaf448482ab17719fe8587f902f4fbdf1d2deaa8fa8",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/europe-250m-1944.tar.xz"
+        }
+      ],
+      "bytes": 90579604,
+      "file": "europe-250m-1944.tar.xz",
+      "sha256": "9f0fd2637e60a415b6c2feaf448482ab17719fe8587f902f4fbdf1d2deaa8fa8"
+    },
+    {
+      "kind": "terrain",
+      "id": "europe-30m-tiles-1944",
+      "name": "europe-30m-tiles-1944",
+      "compression": "none",
+      "uncompressedBytes": 5808874310,
+      "files": 6125,
+      "parts": [
+        {
+          "file": "europe-30m-tiles-1944.part01-of-04.tar",
+          "bytes": 1889392640,
+          "sha256": "3c0b9cf4b1dad21e1e96289da3c25101d8d05bbec8fe8b641623992b51e4931f",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/europe-30m-tiles-1944.part01-of-04.tar"
+        },
+        {
+          "file": "europe-30m-tiles-1944.part02-of-04.tar",
+          "bytes": 1883422720,
+          "sha256": "13aa6f4191f7735a0fcd047b5cd39fa4544c311fe63b500f02b82010e003aa33",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/europe-30m-tiles-1944.part02-of-04.tar"
+        },
+        {
+          "file": "europe-30m-tiles-1944.part03-of-04.tar",
+          "bytes": 1887590400,
+          "sha256": "e23a24b54abbe6a346b6d5a43b10c20204bb0d1091889ab2e9a1b3df4eba09d4",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/europe-30m-tiles-1944.part03-of-04.tar"
+        },
+        {
+          "file": "europe-30m-tiles-1944.part04-of-04.tar",
+          "bytes": 153210880,
+          "sha256": "85ea585f1461f857a7aa2c1f440c27bc4b0f80b9731a75a4ffb45d4f321d710f",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/europe-30m-tiles-1944.part04-of-04.tar"
+        }
+      ],
+      "bytes": 5813616640
+    },
+    {
+      "kind": "terrain",
+      "id": "europe-500m-1944",
+      "name": "europe-500m-1944",
+      "compression": "xz",
+      "uncompressedBytes": 144066866,
+      "files": 7,
+      "parts": [
+        {
+          "file": "europe-500m-1944.tar.xz",
+          "bytes": 33482040,
+          "sha256": "8f5cf9a1919c9208e788d9e5b434d552c874a5960cd8d2d73888e6144d95f7be",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/europe-500m-1944.tar.xz"
+        }
+      ],
+      "bytes": 33482040,
+      "file": "europe-500m-1944.tar.xz",
+      "sha256": "8f5cf9a1919c9208e788d9e5b434d552c874a5960cd8d2d73888e6144d95f7be"
+    },
+    {
+      "kind": "terrain",
+      "id": "europe-90m-tiles-1944",
+      "name": "europe-90m-tiles-1944",
+      "compression": "xz",
+      "uncompressedBytes": 2069323183,
+      "files": 2037,
+      "parts": [
+        {
+          "file": "europe-90m-tiles-1944.part01-of-02.tar.xz",
+          "bytes": 465366484,
+          "sha256": "82879db71139f67ae9b66b83308487cc84a5e15360b3ce82dcab66593a0c92a8",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/europe-90m-tiles-1944.part01-of-02.tar.xz"
+        },
+        {
+          "file": "europe-90m-tiles-1944.part02-of-02.tar.xz",
+          "bytes": 51048904,
+          "sha256": "f6cc966f03b6972aa892038b4a77b946909064081a90d1a1d06a87e35534ed6c",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/europe-90m-tiles-1944.part02-of-02.tar.xz"
+        }
+      ],
+      "bytes": 516415388
+    },
+    {
+      "kind": "terrain",
+      "id": "france-northwest-1944",
+      "name": "france-northwest-1944",
+      "compression": "xz",
+      "uncompressedBytes": 140360937,
+      "files": 8,
+      "parts": [
+        {
+          "file": "france-northwest-1944.tar.xz",
+          "bytes": 25589012,
+          "sha256": "ae9b99e36a1f20214f8ab63e8acce63aa115bdbd17198fd79fa4dceaecbd0d7a",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/france-northwest-1944.tar.xz"
+        }
+      ],
+      "bytes": 25589012,
+      "file": "france-northwest-1944.tar.xz",
+      "sha256": "ae9b99e36a1f20214f8ab63e8acce63aa115bdbd17198fd79fa4dceaecbd0d7a"
+    },
+    {
+      "kind": "terrain",
+      "id": "iberia-central-1944",
+      "name": "iberia-central-1944",
+      "compression": "xz",
+      "uncompressedBytes": 132071946,
+      "files": 7,
+      "parts": [
+        {
+          "file": "iberia-central-1944.tar.xz",
+          "bytes": 38323124,
+          "sha256": "4633bc22382f966bef7b8a9a943e243e30f072ae2bf82af0f3d0ebe3e36d9284",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/iberia-central-1944.tar.xz"
+        }
+      ],
+      "bytes": 38323124,
+      "file": "iberia-central-1944.tar.xz",
+      "sha256": "4633bc22382f966bef7b8a9a943e243e30f072ae2bf82af0f3d0ebe3e36d9284"
+    },
+    {
+      "kind": "terrain",
+      "id": "iceland-1944",
+      "name": "iceland-1944",
+      "compression": "xz",
+      "uncompressedBytes": 131556360,
+      "files": 7,
+      "parts": [
+        {
+          "file": "iceland-1944.tar.xz",
+          "bytes": 23489216,
+          "sha256": "9807fec2ce1364896b7c91a5fe1ec3d46245d9c74da012be7293539f99fed898",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/iceland-1944.tar.xz"
+        }
+      ],
+      "bytes": 23489216,
+      "file": "iceland-1944.tar.xz",
+      "sha256": "9807fec2ce1364896b7c91a5fe1ec3d46245d9c74da012be7293539f99fed898"
+    },
+    {
+      "kind": "terrain",
+      "id": "massif-central-1944",
+      "name": "massif-central-1944",
+      "compression": "xz",
+      "uncompressedBytes": 132496109,
+      "files": 7,
+      "parts": [
+        {
+          "file": "massif-central-1944.tar.xz",
+          "bytes": 45758788,
+          "sha256": "19b72584159f206268fedc267b43974f5d4eb9ae3d48d905d255078a6c4e1ebd",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/massif-central-1944.tar.xz"
+        }
+      ],
+      "bytes": 45758788,
+      "file": "massif-central-1944.tar.xz",
+      "sha256": "19b72584159f206268fedc267b43974f5d4eb9ae3d48d905d255078a6c4e1ebd"
+    },
+    {
+      "kind": "terrain",
+      "id": "pindus-1944",
+      "name": "pindus-1944",
+      "compression": "xz",
+      "uncompressedBytes": 132098565,
+      "files": 7,
+      "parts": [
+        {
+          "file": "pindus-1944.tar.xz",
+          "bytes": 34989936,
+          "sha256": "7e32bd1dd57f4b49bcf3f112d12dfde25c22ac478d869b05a7ad834e7878b1af",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/pindus-1944.tar.xz"
+        }
+      ],
+      "bytes": 34989936,
+      "file": "pindus-1944.tar.xz",
+      "sha256": "7e32bd1dd57f4b49bcf3f112d12dfde25c22ac478d869b05a7ad834e7878b1af"
+    },
+    {
+      "kind": "terrain",
+      "id": "pyrenees-1944",
+      "name": "pyrenees-1944",
+      "compression": "xz",
+      "uncompressedBytes": 133050048,
+      "files": 7,
+      "parts": [
+        {
+          "file": "pyrenees-1944.tar.xz",
+          "bytes": 43533912,
+          "sha256": "86aa457761c4ab60bcbe31c4413bb2538d4dfb5c988334b43edadc4a3727bd46",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/pyrenees-1944.tar.xz"
+        }
+      ],
+      "bytes": 43533912,
+      "file": "pyrenees-1944.tar.xz",
+      "sha256": "86aa457761c4ab60bcbe31c4413bb2538d4dfb5c988334b43edadc4a3727bd46"
+    },
+    {
+      "kind": "terrain",
+      "id": "scandes-north-1944",
+      "name": "scandes-north-1944",
+      "compression": "xz",
+      "uncompressedBytes": 132305421,
+      "files": 7,
+      "parts": [
+        {
+          "file": "scandes-north-1944.tar.xz",
+          "bytes": 36720724,
+          "sha256": "dca25cd76a43a7fd8b135fb351f8fa08868327e28670e79a1dafcf6dd94bc7c3",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/scandes-north-1944.tar.xz"
+        }
+      ],
+      "bytes": 36720724,
+      "file": "scandes-north-1944.tar.xz",
+      "sha256": "dca25cd76a43a7fd8b135fb351f8fa08868327e28670e79a1dafcf6dd94bc7c3"
+    },
+    {
+      "kind": "terrain",
+      "id": "scandes-south-1944",
+      "name": "scandes-south-1944",
+      "compression": "xz",
+      "uncompressedBytes": 133020187,
+      "files": 7,
+      "parts": [
+        {
+          "file": "scandes-south-1944.tar.xz",
+          "bytes": 46450068,
+          "sha256": "596bacb8eb84c288946fb5e67ce1092e9163256a7490cc2eb88b5a4997b94afc",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/scandes-south-1944.tar.xz"
+        }
+      ],
+      "bytes": 46450068,
+      "file": "scandes-south-1944.tar.xz",
+      "sha256": "596bacb8eb84c288946fb5e67ce1092e9163256a7490cc2eb88b5a4997b94afc"
+    },
+    {
+      "kind": "terrain",
+      "id": "sierra-nevada-1944",
+      "name": "sierra-nevada-1944",
+      "compression": "xz",
+      "uncompressedBytes": 131059347,
+      "files": 7,
+      "parts": [
+        {
+          "file": "sierra-nevada-1944.tar.xz",
+          "bytes": 27188484,
+          "sha256": "144eeb909782bb67490cf08605a854628776dc397820f235527739f0ac6849ba",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/sierra-nevada-1944.tar.xz"
+        }
+      ],
+      "bytes": 27188484,
+      "file": "sierra-nevada-1944.tar.xz",
+      "sha256": "144eeb909782bb67490cf08605a854628776dc397820f235527739f0ac6849ba"
+    },
+    {
+      "kind": "terrain",
+      "id": "uk-highlands-1944",
+      "name": "uk-highlands-1944",
+      "compression": "xz",
+      "uncompressedBytes": 130820684,
+      "files": 7,
+      "parts": [
+        {
+          "file": "uk-highlands-1944.tar.xz",
+          "bytes": 19402076,
+          "sha256": "8330703f60148803e78703fb3992a4e489b5aa42f16f9bcc3cd7724b5b39ca98",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/uk-highlands-1944.tar.xz"
+        }
+      ],
+      "bytes": 19402076,
+      "file": "uk-highlands-1944.tar.xz",
+      "sha256": "8330703f60148803e78703fb3992a4e489b5aa42f16f9bcc3cd7724b5b39ca98"
+    },
+    {
+      "kind": "terrain",
+      "id": "wales-lake-district-1944",
+      "name": "wales-lake-district-1944",
+      "compression": "xz",
+      "uncompressedBytes": 131176859,
+      "files": 7,
+      "parts": [
+        {
+          "file": "wales-lake-district-1944.tar.xz",
+          "bytes": 23421820,
+          "sha256": "f6e93d9d9f3971cf6fdb889788a87ab2bb63c9003c19101ecc4dbd81a8701a5f",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/wales-lake-district-1944.tar.xz"
+        }
+      ],
+      "bytes": 23421820,
+      "file": "wales-lake-district-1944.tar.xz",
+      "sha256": "f6e93d9d9f3971cf6fdb889788a87ab2bb63c9003c19101ecc4dbd81a8701a5f"
+    },
+    {
+      "kind": "structures",
+      "id": "brittany-1944",
+      "name": "structures-brittany-1944",
+      "compression": "none",
+      "uncompressedBytes": 106539516,
+      "files": 7398,
+      "digest": "5cce6c4691ad954198d105bbed788b416c7bbacc312870f6902239f3878dc4b6",
+      "parts": [
+        {
+          "file": "structures-brittany-1944.tar",
+          "bytes": 112230400,
+          "sha256": "9f83c629622291030b5f6d5836a06703f82d613f0d0a9752f916d2b39eb71ffd",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/structures-brittany-1944.tar"
+        }
+      ],
+      "bytes": 112230400,
+      "file": "structures-brittany-1944.tar",
+      "sha256": "9f83c629622291030b5f6d5836a06703f82d613f0d0a9752f916d2b39eb71ffd"
+    },
+    {
+      "kind": "structures",
+      "id": "champagne-lorraine-1944",
+      "name": "structures-champagne-lorraine-1944",
+      "compression": "none",
+      "uncompressedBytes": 120524945,
+      "files": 14623,
+      "digest": "afd3b0774f2fcfcc3a3e2dc8aae0eef2a86f38fd1332203fd549c4ba2c282a53",
+      "parts": [
+        {
+          "file": "structures-champagne-lorraine-1944.tar",
+          "bytes": 131840000,
+          "sha256": "066f0a9cb51cb53fbd074cbd3cefecf202352ba0f1898a83be4c9c0136ba4b0c",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/structures-champagne-lorraine-1944.tar"
+        }
+      ],
+      "bytes": 131840000,
+      "file": "structures-champagne-lorraine-1944.tar",
+      "sha256": "066f0a9cb51cb53fbd074cbd3cefecf202352ba0f1898a83be4c9c0136ba4b0c"
+    },
+    {
+      "kind": "structures",
+      "id": "england-southeast-1944",
+      "name": "structures-england-southeast-1944",
+      "compression": "none",
+      "uncompressedBytes": 147430816,
+      "files": 7407,
+      "digest": "89c4119a3941f347db63b74f5c6f9e34b5adf099ee6a682705b87b900ea21254",
+      "parts": [
+        {
+          "file": "structures-england-southeast-1944.tar",
+          "bytes": 153139200,
+          "sha256": "5d7d27f7871be80dea16131fe411721f63f00a6cd5ab7d623dab88135e9cea8d",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/structures-england-southeast-1944.tar"
+        }
+      ],
+      "bytes": 153139200,
+      "file": "structures-england-southeast-1944.tar",
+      "sha256": "5d7d27f7871be80dea16131fe411721f63f00a6cd5ab7d623dab88135e9cea8d"
+    },
+    {
+      "kind": "structures",
+      "id": "loire-1944",
+      "name": "structures-loire-1944",
+      "compression": "none",
+      "uncompressedBytes": 259898174,
+      "files": 24557,
+      "digest": "14441d24240a9f1edff275a4e5eef58a9973f3c21513a498c78d0da25d831a97",
+      "parts": [
+        {
+          "file": "structures-loire-1944.tar",
+          "bytes": 278732800,
+          "sha256": "f42737561b874be53e2ff28317ec29d6921ed8dbfa76f3fb3de7250287463eb7",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/structures-loire-1944.tar"
+        }
+      ],
+      "bytes": 278732800,
+      "file": "structures-loire-1944.tar",
+      "sha256": "f42737561b874be53e2ff28317ec29d6921ed8dbfa76f3fb3de7250287463eb7"
+    },
+    {
+      "kind": "structures",
+      "id": "low-countries-1944",
+      "name": "structures-low-countries-1944",
+      "compression": "none",
+      "uncompressedBytes": 278564465,
+      "files": 15462,
+      "digest": "e4806fe241f1963280f0145112537bf27d868a20564bac54508f2794f0657a89",
+      "parts": [
+        {
+          "file": "structures-low-countries-1944.tar",
+          "bytes": 290478080,
+          "sha256": "48f79753ddc4d0ede9fa7639a7a56c21f711bcee2806562840a5fac56d420469",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/structures-low-countries-1944.tar"
+        }
+      ],
+      "bytes": 290478080,
+      "file": "structures-low-countries-1944.tar",
+      "sha256": "48f79753ddc4d0ede9fa7639a7a56c21f711bcee2806562840a5fac56d420469"
+    },
+    {
+      "kind": "structures",
+      "id": "normandy-1944",
+      "name": "structures-normandy-1944",
+      "compression": "none",
+      "uncompressedBytes": 9083402,
+      "files": 467,
+      "digest": "4b704549f3cf9d1a80da4f95df52c761b717430dbb5f3232b014d9eefa37b0e0",
+      "parts": [
+        {
+          "file": "structures-normandy-1944.tar",
+          "bytes": 9451520,
+          "sha256": "5719aac7f27bd0c1c4527cb44b424f06ee2106ad9b157d92bc911f1cc5ff5e31",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/structures-normandy-1944.tar"
+        }
+      ],
+      "bytes": 9451520,
+      "file": "structures-normandy-1944.tar",
+      "sha256": "5719aac7f27bd0c1c4527cb44b424f06ee2106ad9b157d92bc911f1cc5ff5e31"
+    },
+    {
+      "kind": "structures",
+      "id": "paris-1944",
+      "name": "structures-paris-1944",
+      "compression": "none",
+      "uncompressedBytes": 118012439,
+      "files": 5355,
+      "digest": "72f689c00c3d47af5fb7fd3339ec285c28adffdbae52e2a5563c01c2b7a801d4",
+      "parts": [
+        {
+          "file": "structures-paris-1944.tar",
+          "bytes": 122142720,
+          "sha256": "01400080d370d9fc7f507912debd1c3925d0bc24045144ecaa4adbb5aa5b085d",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/structures-paris-1944.tar"
+        }
+      ],
+      "bytes": 122142720,
+      "file": "structures-paris-1944.tar",
+      "sha256": "01400080d370d9fc7f507912debd1c3925d0bc24045144ecaa4adbb5aa5b085d"
+    },
+    {
+      "kind": "structures",
+      "id": "pas-de-calais-1944",
+      "name": "structures-pas-de-calais-1944",
+      "compression": "none",
+      "uncompressedBytes": 100069554,
+      "files": 5224,
+      "digest": "f35c7dd765a7fa3c6a1a9ed8410433e1dbaf9bddaefc9670488a192e6295036e",
+      "parts": [
+        {
+          "file": "structures-pas-de-calais-1944.tar",
+          "bytes": 104089600,
+          "sha256": "4c93f7b0a817120536ecda57b8b913ef56fc4f36832e164edb00fd25e6ffd650",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/structures-pas-de-calais-1944.tar"
+        }
+      ],
+      "bytes": 104089600,
+      "file": "structures-pas-de-calais-1944.tar",
+      "sha256": "4c93f7b0a817120536ecda57b8b913ef56fc4f36832e164edb00fd25e6ffd650"
+    },
+    {
+      "kind": "structures",
+      "id": "rhine-ruhr-1944",
+      "name": "structures-rhine-ruhr-1944",
+      "compression": "none",
+      "uncompressedBytes": 311328521,
+      "files": 12966,
+      "digest": "e0a7ef633742e4786e79feb805e406f3a52ebb2d0da7286ecaa80a7ce398aaec",
+      "parts": [
+        {
+          "file": "structures-rhine-ruhr-1944.tar",
+          "bytes": 321310720,
+          "sha256": "9d827660d56152c6cacdaaee85b8d477eb968f37946ed163dc7ca56c1fc9686e",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/structures-rhine-ruhr-1944.tar"
+        }
+      ],
+      "bytes": 321310720,
+      "file": "structures-rhine-ruhr-1944.tar",
+      "sha256": "9d827660d56152c6cacdaaee85b8d477eb968f37946ed163dc7ca56c1fc9686e"
+    },
+    {
+      "kind": "structures",
+      "id": "saar-pfalz-1944",
+      "name": "structures-saar-pfalz-1944",
+      "compression": "none",
+      "uncompressedBytes": 78238163,
+      "files": 4654,
+      "digest": "e82d49924db75ff2c98a6ca5752c020a18b7bf832d14d0980b24fca10621fd13",
+      "parts": [
+        {
+          "file": "structures-saar-pfalz-1944.tar",
+          "bytes": 81807360,
+          "sha256": "5abb5ec883bf29e3bba21b0122ff54f39aff53af82138d7445aea138ae5b4ddf",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/structures-saar-pfalz-1944.tar"
+        }
+      ],
+      "bytes": 81807360,
+      "file": "structures-saar-pfalz-1944.tar",
+      "sha256": "5abb5ec883bf29e3bba21b0122ff54f39aff53af82138d7445aea138ae5b4ddf"
+    },
+    {
+      "kind": "structures",
+      "id": "seine-cotentin-1944",
+      "name": "structures-seine-cotentin-1944",
+      "compression": "none",
+      "uncompressedBytes": 117674482,
+      "files": 10443,
+      "digest": "6094ceaa6f986d4d3b82f479d51e2211e3c70fb60751214239bd3c05623286fb",
+      "parts": [
+        {
+          "file": "structures-seine-cotentin-1944.tar",
+          "bytes": 125696000,
+          "sha256": "6add6e77f5b485761589b0c1debc299eef9510ae4caf41be4d070ec25ff4998b",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/structures-seine-cotentin-1944.tar"
+        }
+      ],
+      "bytes": 125696000,
+      "file": "structures-seine-cotentin-1944.tar",
+      "sha256": "6add6e77f5b485761589b0c1debc299eef9510ae4caf41be4d070ec25ff4998b"
+    },
+    {
+      "kind": "structures",
+      "id": "upper-rhine-1944",
+      "name": "structures-upper-rhine-1944",
+      "compression": "none",
+      "uncompressedBytes": 85958512,
+      "files": 5055,
+      "digest": "ae5b9610d47e8f041120ce87f80f74bd9bbd62c7a19c22f73367009e375ae18b",
+      "parts": [
+        {
+          "file": "structures-upper-rhine-1944.tar",
+          "bytes": 89825280,
+          "sha256": "3fc0fa9e3e0c32b1eb071fa5fc81900818798a23bc8ed4017b7a7151b3ead766",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/structures-upper-rhine-1944.tar"
+        }
+      ],
+      "bytes": 89825280,
+      "file": "structures-upper-rhine-1944.tar",
+      "sha256": "3fc0fa9e3e0c32b1eb071fa5fc81900818798a23bc8ed4017b7a7151b3ead766"
+    },
+    {
+      "kind": "structures",
+      "id": "wallonia-ardennes-1944",
+      "name": "structures-wallonia-ardennes-1944",
+      "compression": "none",
+      "uncompressedBytes": 43779596,
+      "files": 3488,
+      "digest": "0731b483ad7505a30969d4db912f4e8782724e1459bd36c2ad7643d5d33e6014",
+      "parts": [
+        {
+          "file": "structures-wallonia-ardennes-1944.tar",
+          "bytes": 46469120,
+          "sha256": "cb6d8f11c1766a1b6b9a753b0e003fba92d09adf174cd0bb1fe6801da578202e",
+          "url": "https://github.com/popicka70/iron-skies/releases/download/content-2026.12.01/structures-wallonia-ardennes-1944.tar"
+        }
+      ],
+      "bytes": 46469120,
+      "file": "structures-wallonia-ardennes-1944.tar",
+      "sha256": "cb6d8f11c1766a1b6b9a753b0e003fba92d09adf174cd0bb1fe6801da578202e"
+    }
+  ],
+  "release": {
+    "repo": "popicka70/iron-skies",
+    "tag": "content-2026.12.01"
+  }
+}
