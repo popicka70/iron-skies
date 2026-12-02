@@ -92,6 +92,14 @@ class DecomposeTests(unittest.TestCase):
         self.assertEqual(len(cell.meshes), 1)
         self.assertEqual(fits["extruded"], 1)
 
+    def test_multipart_part_centre_is_clamped_to_the_checker_slack(self):
+        # A 3-box part of a building on a cell edge must stay within the
+        # validator's 150 m overhang (the R10 cell 604,-6 case).
+        self.assertEqual(bs.clamp_part_local(-153.9, 2000.0), -150.0)
+        self.assertEqual(bs.clamp_part_local(2150.0, 2000.0), 2150.0)
+        self.assertEqual(bs.clamp_part_local(2300.0, 2000.0), 2150.0)
+        self.assertEqual(bs.CELL_EDGE_SLACK_M, cs.EDGE_SLACK_M)
+
     def test_l_shape_needs_two_boxes(self):
         l_shape = Polygon([(0, 0), (30, 0), (30, 8), (8, 8), (8, 30), (0, 30)])
         one = bs.fill_ratio(l_shape, [bs.oriented_box(l_shape)])
@@ -307,6 +315,36 @@ class EraModernRuleTests(unittest.TestCase):
                 self.assertEqual(bs.drop_reason(
                     self.hall({"building": "yes", "military": "bunker"}), era),
                     "halls")
+
+    def test_sueddeutsch_keeps_the_r10_works_bunkers_and_flak_towers(self):
+        # R10: Schweinfurt/Regensburg/Augsburg armament works, the Nuremberg
+        # party buildings, the Vienna flak towers and the alpine bunkers are
+        # period fabric. A named hall, `man_made=works`, a `building=bunker`/
+        # `flak_tower` or `military=bunker`/`flak_tower` must escape the slab
+        # and hall rules; an unnamed modern hall in the same zone still drops.
+        era = sc.load_era("sueddeutsch")
+        # The site circles need projection; this test is about the keep tags,
+        # so use the same era without the two circle tables.
+        era = copy.deepcopy(era)
+        era["drop"].pop("post_war_estates", None)
+        era["drop"].pop("post_war_airports", None)
+        for tags in ({"building": "industrial", "man_made": "works"},
+                     {"building": "yes", "name": "Kugelfischer"},
+                     {"building": "yes", "name": "Messerschmitt Werk"},
+                     {"building": "yes", "name": "Reichsparteitag Kongresshalle"},
+                     {"building": "flak_tower"},
+                     {"building": "yes", "military": "flak_tower"},
+                     {"building": "yes", "military": "bunker"},
+                     {"building": "bunker"}):
+            with self.subTest(tags=tags):
+                self.assertIsNone(bs.drop_reason(self.hall(tags), era))
+        # The rule still removes a plain post-war hall in an industrial zone.
+        self.assertEqual(bs.drop_reason(
+            self.hall({"building": "industrial"}, landuse=()), era), "halls")
+        # Absent keys = off: the same tower is a hall candidate in Normandy.
+        self.assertEqual(bs.drop_reason(
+            self.hall({"building": "flak_tower"}), sc.load_era("normandy")),
+            "halls")
 
     def test_norddeutsch_flak_towers_and_bunkers_escape_the_modern_rules(self):
         # R09: Hamburg's Elbe II/Fink II pens and the Berlin/Hamburg flak
@@ -563,6 +601,24 @@ class EraSiteRuleTests(unittest.TestCase):
             self.house(tags={"building": "yes", "aeroway": "terminal",
                              "name": "The Beehive"}), era))
 
+    def test_post_war_airport_building_classes_are_opt_in(self):
+        # R10: Munich MUC and Vienna Schwechat map their terminals as
+        # `building=transportation`. The optional table list adds that class;
+        # without it only `building=hangar` is dropped (earlier regions stay
+        # byte-identical).
+        era = self.era_with(post_war_airports={
+            "aeroway": ["terminal", "hangar"],
+            "building": ["hangar", "transportation"],
+            "site": [self.site()]})
+        self.assertEqual(bs.drop_reason(
+            self.house(tags={"building": "transportation",
+                             "name": "Terminal 1"}), era), "airport")
+        old = self.era_with(post_war_airports={
+            "aeroway": ["terminal", "hangar"], "site": [self.site()]})
+        self.assertIsNone(bs.drop_reason(
+            self.house(tags={"building": "transportation",
+                             "name": "Terminal 1"}), old))
+
     def test_post_war_airport_rule_absent_is_off(self):
         self.assertIsNone(bs.drop_reason(
             self.house(tags={"building": "yes", "aeroway": "terminal"}),
@@ -648,6 +704,57 @@ class EraDefaultsTests(unittest.TestCase):
         self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
         for name, entry in palette["archetypes"].items():
             with self.subTest(archetype=name):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_sueddeutsch_era_and_palette_cover_the_r10_region(self):
+        # R10's one era/palette covers the Franconian/Swabian, Old Bavarian,
+        # alpine, Vierkanthof and Gründerzeit range; the diagnosis-driven
+        # circle tables are present and the palette has eight variants.
+        era = sc.load_era("sueddeutsch")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "sueddeutsch")
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertIn("bunker", era["keep"]["military"])
+        self.assertIn("flak_tower", era["keep"]["military"])
+        self.assertIn("Kugelfischer", era["drop"]["modern_halls"]["keep_name_contains"])
+        for table in ("post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        names = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Munich Neuperlach", "Nuremberg Langwasser",
+                     "Vienna Alterlaa", "Ingolstadt refineries",
+                     "Zwentendorf nuclear plant"):
+            self.assertIn(site, names)
+        for site in era["drop"]["post_war_estates"]["site"]:
+            self.assertGreater(site["radius_m"], 0)
+            self.assertGreaterEqual(site["radius_m"], site["keep_core_m"])
+        for site in era["drop"]["post_war_airports"]["site"]:
+            self.assertGreater(site["radius_m"], 0)
+        self.assertEqual(
+            {site["name"] for site in era["drop"]["post_war_airports"]["site"]},
+            {"Munich airport MUC", "Vienna Schwechat terminal"})
+        self.assertIn("transportation",
+                      era["drop"]["post_war_airports"]["building"])
+        self.assertIn(11362300, era["bridges"]["keep"])
+        self.assertIn(371685474, era["bridges"]["keep"])
+        # The alpine farmhouse mix is the wide low-pitch roof, not the
+        # North German steep Hallenhaus.
+        eave, roofs, (pitch_lo, pitch_hi) = defaults["farmhouse"]
+        self.assertLessEqual(pitch_hi, 32)
+        self.assertIn("gable", roofs)
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/sueddeutsch.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
                 self.assertEqual(len(entry["walls"]), 8)
                 self.assertEqual(len(entry["roofs"]), 8)
                 self.assertTrue(all(0 <= i < len(palette["walls"])

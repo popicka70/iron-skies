@@ -727,7 +727,11 @@ this table is for the low-rise house fabric. Absent table = off.
 **`[drop.post_war_airports]` — airports that did not exist in 1944 (R04).** The same
 circle mechanism and the same opt-in rule, but narrower: it drops only footprints whose
 `aeroway` tag is in the table's `aeroway` list (default `terminal`, `hangar`) or whose
-`building` is `hangar`. The wartime RAF stations are the game's bases and must survive,
+`building` is `hangar`. An optional `building` list adds countries that map the terminal
+mass without `aeroway` (R10: Munich MUC and Vienna Schwechat use
+`building=transportation`); absent = only `hangar`, so earlier regions are
+byte-identical.
+The wartime RAF stations are the game's bases and must survive,
 so they are never listed (Biggin Hill, Kenley, Northolt, Hornchurch, Southend, Stansted,
 Luton, Manston, Tangmere, Westhampnett, …); the villages inside an airport circle
 (Longford, Harmondsworth, Sipson at Heathrow) carry no `aeroway` tag and stay.
