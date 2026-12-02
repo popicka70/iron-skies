@@ -1,6 +1,6 @@
 # 0013 — Formation AI and bomber stream (spec 0011 system S4)
 
-**Status:** proposed
+**Status:** active
 **Updated:** 2026-12-02
 **Area:** flight-model (AI), game integration
 
@@ -26,6 +26,9 @@ Lancaster) as missions rather than single targets.
   `AllocationTests.cs` (zero allocations in `AircraftSimulator.Step`).
 - Flyable tier-B types on `main`: `ju88-a4` (two Jumo 211J), `b26b` (two R-2800), `c47`
   (two R-1830). The B-17G is being built on another branch; do not depend on it.
+- Read-through on 2026-12-02: the protected simulation/data files and the current
+  bomber/mission wiring match the notes above. Formation AI does not yet exist; it can be
+  added under `src/IronSkies.FlightModel/Ai/` without changing `AircraftSimulator`.
 
 ## Requirements and constraints
 
@@ -86,7 +89,7 @@ Lancaster) as missions rather than single targets.
 
 ## Plan
 
-1. [ ] Spec kick-off: status → active, read-through notes in "Current state" if anything is
+1. [x] Spec kick-off: status → active, read-through notes in "Current state" if anything is
    wrong. (docs commit)
 2. [ ] `FormationGeometry` + `formations.json` (combat box, stream, vic, echelon) + loader +
    validation + tests (slot counts, symmetric, stack heights, data errors rejected).
@@ -145,3 +148,4 @@ bombers in view (`tools/check_render_perf.py` or the in-game FPS line) — repor
 
 - 2026-12-02 — spec created (proposed) for a parallel agent; orchestrator reviews the branch
   before merge.
+- 2026-12-02 — step 1: activated the workstream and verified the implementation boundaries.
