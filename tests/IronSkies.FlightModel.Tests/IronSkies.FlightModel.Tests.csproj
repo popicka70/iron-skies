@@ -22,6 +22,9 @@
     <Content Include="../../game/assets/aircraft/**/*"
              Link="aircraft/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../game/assets/ai/formations.json"
+             Link="ai/formations.json"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

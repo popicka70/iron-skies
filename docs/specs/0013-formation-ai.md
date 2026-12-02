@@ -91,7 +91,7 @@ Lancaster) as missions rather than single targets.
 
 1. [x] Spec kick-off: status → active, read-through notes in "Current state" if anything is
    wrong. (docs commit)
-2. [ ] `FormationGeometry` + `formations.json` (combat box, stream, vic, echelon) + loader +
+2. [x] `FormationGeometry` + `formations.json` (combat box, stream, vic, echelon) + loader +
    validation + tests (slot counts, symmetric, stack heights, data errors rejected).
 3. [ ] `FormationLeaderPilot` (route, bank limit, airspeed hold) + tests (reaches each waypoint
    within 300 m, bank never above the limit, airspeed within ±5 % in level flight).
@@ -149,3 +149,5 @@ bombers in view (`tools/check_render_perf.py` or the in-game FPS line) — repor
 - 2026-12-02 — spec created (proposed) for a parallel agent; orchestrator reviews the branch
   before merge.
 - 2026-12-02 — step 1: activated the workstream and verified the implementation boundaries.
+- 2026-12-02 — step 2: added data-driven combat-box, stream, vic and echelon geometry with
+  source metadata, deterministic stream scatter, validation and unit tests.
