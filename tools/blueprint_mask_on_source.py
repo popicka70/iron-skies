@@ -41,6 +41,7 @@ def flood_view(gray: Image.Image, spec: dict, threshold: int) -> tuple[Image.Ima
     if float(spec.get("close_px", 0.0)) > 0.0:
         region = extract.close_ink(region, float(spec["close_px"]), threshold)
     view.paste(region, (pad + left - x0, pad + top - y0))
+    view = extract.rotate_view(view, float(spec.get("rotate_deg", 0.0)))
 
     probe = view.point(lambda v: 0 if v < threshold else 255).convert("RGB")
     ImageDraw.floodfill(probe, (1, 1), (255, 0, 0), thresh=10)

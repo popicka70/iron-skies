@@ -54,5 +54,37 @@ class DropSmallBlobsTest(unittest.TestCase):
         self.assertTrue(cleaned[5:16, 10:31].all())
 
 
+class RotateViewTest(unittest.TestCase):
+    def test_zero_and_absent_are_byte_identical(self) -> None:
+        image = Image.new("L", (60, 40), 255)
+        ImageDraw.Draw(image).rectangle((8, 14, 51, 25), fill=0)
+        for degrees in (0.0, None):
+            result = be.rotate_view(image, 0.0 if degrees is None else degrees)
+            self.assertIs(result, image)
+            self.assertEqual(image.tobytes(), be.rotate_view(image, 0.0).tobytes())
+
+    def test_rotates_a_level_bar_by_the_requested_angle(self) -> None:
+        image = Image.new("L", (200, 200), 255)
+        ImageDraw.Draw(image).rectangle((30, 96, 170, 104), fill=0)
+        rotated = be.rotate_view(image, 9.6)
+        ink = ink_mask(rotated)
+        ys, xs = np.nonzero(ink)
+        self.assertGreater(len(xs), 0)
+        # PIL's +9.6 deg is counter-clockwise, so a left-to-right bar rises to
+        # the right: in image rows (y down) the slope is -tan(9.6 deg).
+        slope = np.polyfit(xs, ys, 1)[0]
+        self.assertAlmostEqual(np.degrees(np.arctan(slope)), -9.6, delta=1.0)
+
+    def test_mask_fill_is_black_and_corners_are_white(self) -> None:
+        mask = np.zeros((40, 80), bool)
+        mask[18:22, 10:70] = True
+        rotated = be.rotate_view(
+            Image.fromarray((mask * 255).astype(np.uint8)), 20.0, mask=True)
+        arr = np.asarray(rotated)
+        self.assertEqual(arr[0, 0], 0)       # black fill, not white
+        self.assertGreater(rotated.width, 80)
+        self.assertGreater(rotated.height, 40)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -184,8 +184,32 @@ def rasterise(config: dict, work: Path) -> Image.Image:
     return image
 
 
+def rotate_view(image: Image.Image, degrees: float,
+                mask: bool = False) -> Image.Image:
+    """Rotate a view about its own centre, filling the new corners with white.
+
+    A published side elevation is sometimes drawn in the type's three-point
+    ground attitude (nose high, tail down). Lofting that drawing puts the
+    model's fuselage datum at the ground angle, so it cruises nose-high and the
+    fin drops below the cabin roof. A view can carry `rotate_deg` to de-rotate
+    it onto the fuselage datum before the silhouette is trimmed and scaled.
+
+    PIL's positive angle is counter-clockwise. `mask=True` rotates a binary
+    mask with a black fill and nearest-neighbour sampling. Zero (or an absent
+    key) returns the input unchanged, so every existing drawing is
+    byte-identical.
+    """
+    if not degrees:
+        return image
+    fill = 0 if mask else 255
+    resample = Image.Resampling.NEAREST if mask else Image.Resampling.BICUBIC
+    return image.rotate(float(degrees), resample=resample, expand=True,
+                        fillcolor=fill)
+
+
 def solid_mask(gray: Image.Image, crop: list[int], threshold: int,
-               pad_white: bool = False, close_px: float = 0.0) -> np.ndarray:
+               pad_white: bool = False, close_px: float = 0.0,
+               rotate_deg: float = 0.0) -> np.ndarray:
     """Flood the background from the crop border; everything else is aircraft.
 
     The border is always padded with **white**, never with the surrounding
@@ -210,6 +234,10 @@ def solid_mask(gray: Image.Image, crop: list[int], threshold: int,
         # closing swallows the pad and seals the flood seed.
         region = close_ink(region, close_px, threshold)
     view.paste(region, (pad + left - x0, pad + top - y0))
+    # De-rotate about the view centre before the metric resample. The rotated
+    # corners are white, so the flood seed stays clear and the bounding trim
+    # below drops the margins.
+    view = rotate_view(view, rotate_deg)
     ink = view.point(lambda v: 0 if v < threshold else 255).convert("RGB")
     ImageDraw.floodfill(ink, (1, 1), (255, 0, 0), thresh=10)
     rgb = np.asarray(ink)
@@ -247,6 +275,7 @@ def extract_views(config: dict, ppm: float, work: Path) -> dict[str, np.ndarray]
             source_config["source"] = spec["source"]
         gray = rasterise(source_config, work)
         threshold = int(config.get("threshold", 160))
+        rotate_deg = float(spec.get("rotate_deg", 0.0))
         if spec.get("silhouette_polygon"):
             # Hand-traced outer silhouette in native pixels. Use this when the
             # drawing's outline has gaps that the flood fill cannot seal without
@@ -257,10 +286,15 @@ def extract_views(config: dict, ppm: float, work: Path) -> dict[str, np.ndarray]
                 [(float(p[0]) * scale, float(p[1]) * scale)
                  for p in spec["silhouette_polygon"]], fill=0)
             mask = np.asarray(silhouette.crop(tuple(spec["crop"]))) < 128
+            if rotate_deg:
+                mask = np.asarray(rotate_view(
+                    Image.fromarray((mask * 255).astype(np.uint8)), rotate_deg,
+                    mask=True)) >= 128
         else:
             mask = solid_mask(gray, spec["crop"], threshold,
                               pad_white=bool(spec.get("pad_white", False)),
-                              close_px=float(spec.get("close_px", 0.0)))
+                              close_px=float(spec.get("close_px", 0.0)),
+                              rotate_deg=rotate_deg)
         if spec.get("rotate"):
             mask = np.rot90(mask, k=int(spec["rotate"]) // 90)
         if spec.get("flip_x"):
@@ -383,6 +417,9 @@ def main() -> None:
                 record["views"][name][key] = float(value) if key != "score_half" else value
         if config["views"][name].get("exclude_regions_m"):
             record["views"][name]["exclude_regions_m"] = config["views"][name]["exclude_regions_m"]
+        if config["views"][name].get("rotate_deg"):
+            record["views"][name]["rotate_deg"] = float(config["views"][name]["rotate_deg"])
+            record["views"][name]["rotate_applied"] = True
         print(f"{name}: {mask.shape[1] / args.ppm:.3f} x {mask.shape[0] / args.ppm:.3f} m -> {path}")
     (out / f"{args.aircraft}-blueprint.json").write_text(json.dumps(record, indent=2) + "\n")
 

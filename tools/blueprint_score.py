@@ -24,12 +24,16 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
+import blueprint_extract as blueprint  # noqa: E402
 
 
 def render_model(aircraft: str, glb: Path, ppm: float, out: Path,
@@ -162,6 +166,15 @@ def main() -> None:
         if view not in rendered["views"]:
             continue
         ref = np.asarray(Image.open(info["file"])) >= 128
+        # A view drawn in the three-point attitude can be de-rotated by the
+        # extractor (`rotate_deg`); the stored mask is then already level. If a
+        # mask was written unrotated, apply the same rotation here so the score
+        # matches the model's fuselage datum. Absent key = no change.
+        rotate_deg = float(info.get("rotate_deg", 0.0))
+        if rotate_deg and not info.get("rotate_applied", False):
+            ref = np.asarray(blueprint.rotate_view(
+                Image.fromarray((ref * 255).astype(np.uint8)), rotate_deg,
+                mask=True)) >= 128
         model = model_mask(Path(rendered["views"][view]["file"]), view)
         model = rescale(model, ppm / float(rendered["views"][view]["pixels_per_metre"]))
         exclude_m = float(info.get("exclude_m", 0.0))
@@ -216,6 +229,7 @@ def main() -> None:
             "exclude_m": exclude_m,
             "tolerance_m": tolerance_m,
             "score_half": score_half,
+            "rotate_deg": rotate_deg,
             "outline_mean_cm": round(mean_cm, 1),
             "outline_p95_cm": round(p95_cm, 1),
             "offset_m": [round(dx / ppm, 3), round(-dy / ppm, 3)],
