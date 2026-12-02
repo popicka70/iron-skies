@@ -527,14 +527,14 @@ masks from the FM card; both sources and licences are recorded above.
 Measured with `tools/blender/validate_aircraft.py` (gear down, propeller disc):
 span **29.11 m**, length **19.41 m** (0.1 % short), height **5.066 m** over the
 fin to the retracted-wheel/tailwheel line (published 5.16 m, 1.8 % short;
-recorded, not bent). Side IoU **0.934** against the NASA side mask (the
-acceptance figure). Top IoU **0.819** against the NASA plan mask with the
+recorded, not bent). Side IoU **0.935** against the NASA side mask (the
+acceptance figure). Top IoU **0.799** against the NASA plan mask with the
 nacelles in the model (the drawing omits them); the FM-card plan mask gives
 0.49 because its stylised wing does not match the NASA/published tapered wing.
 The top gate is therefore **not met**; the honest masks and both numbers are
 reported rather than bending the wing to the recognition card. The mask-on-
 source proofs are `build/blueprint/c47/c47-mask-on-source-{side,top,front}.png`.
-LOD0 **17,938 tris**, GLB **4.5 MB**, bundle **8.4 MB** (masters + extracted
+LOD0 **17,938 tris**, GLB **4.8 MB**, bundle **14 MB** (masters + extracted
 copies). Blueprint config: `art/aircraft/c47/blueprint.json`; profiles:
 `art/aircraft/c47/profiles.json`; full results in
 `game/assets/aircraft/c47/validation.md`.
@@ -551,6 +551,8 @@ forward-fuselage `3X` is partly masked by the cockpit/nose on both sides (only
 the 3 or X is clear), and the cargo-door panel reads as a dark rectangle in
 shadow. The visual wing is narrower than the C-47's published 91.7 m² because
 the NASA planform is used for the silhouette; the FDM uses the published area.
+The fuselage is 2.80 m wide (half-width 1.40 m) against the 2.4-2.7 m published
+external width; the mid anchors were set from the drawing, not the span.
 The model sits level rather than tail-down because the sim contact z is taken
 from the same ground line for all three legs. These are visual defects to fix,
 not data changes. Takeoff is blocked by the twin ground-contact bug recorded in

@@ -118,7 +118,7 @@ FUSELAGE_TOP = BP.top_curve(
              (_y(FUSELAGE_END_S), _z(0.12))],
     radius=2)
 FUSELAGE_BOTTOM = BP.bottom_curve(
-    windows=[(_y(3.0), _y(10.5))],
+    windows=[(_y(3.0), _y(10.5)), (_y(15.8), _y(17.2))],
     anchors=[(_y(0.0), _z(1.22)), (_y(0.5), _z(0.62)), (_y(1.0), _z(0.36)), (_y(1.5), _z(0.10)),
              (_y(2.0), _z(0.00)), (_y(2.5), _z(-0.15)), (_y(3.0), _z(-0.45)), (_y(3.5), _z(-0.70)),
              (_y(4.0), _z(-0.90)), (_y(4.5), _z(-1.05)), (_y(5.0), _z(-1.15)), (_y(5.5), _z(-1.20)),
@@ -134,7 +134,7 @@ FUSELAGE_BOTTOM = BP.bottom_curve(
 
     radius=2)
 FUSELAGE_HALF_WIDTH = BP.half_width_curve(
-    windows=[(_y(6.30), _y(10.60)), (_y(16.20), _y(19.60))],
+    windows=[(_y(5.00), _y(10.80)), (_y(16.20), _y(19.60))],
     anchors=[(_y(0.0), 0.08), (_y(0.5), 0.42), (_y(1.0), 0.72), (_y(1.5), 0.95),
              (_y(2.0), 1.12), (_y(2.5), 1.24), (_y(3.0), 1.31), (_y(3.5), 1.35),
              (_y(4.0), 1.38), (_y(4.5), 1.40), (_y(5.0), 1.40), (_y(5.5), 1.40),
@@ -188,7 +188,7 @@ _TAIL_STATIONS = [
 ]
 TAIL = Planform(_TAIL_STATIONS, TAIL_ROOT_X, max(x for x, _, _ in _TAIL_STATIONS))
 TAIL_SPAN_HALF = TAIL.tip_x
-TAIL_Z = _z(-0.20)
+TAIL_Z = _z(1.15)
 TAIL_THICKNESS = 0.10
 
 NACELLE_X = 4.35
@@ -853,6 +853,19 @@ def main():
     empty("DamageSmokeAnchor", (0.0, _y(5.2), 0.8), exterior)
     empty("FuselageCenter", (0.0, 0.0, 0.0), exterior)
 
+    if os.environ.get("C47_BOUNDS"):
+        import mathutils
+        for name in ("Fuselage", "Wing", "WingRootFairing", "NacelleL", "NacelleR",
+                     "Tailplane", "Fin", "Rudder", "GearMainL", "GearMainR"):
+            obj = bpy.data.objects.get(name)
+            if obj is None or obj.type != "MESH":
+                continue
+            pts = [obj.matrix_world @ mathutils.Vector(c) for c in obj.bound_box]
+            lo = [min(p[i] for p in pts) for i in range(3)]
+            hi = [max(p[i] for p in pts) for i in range(3)]
+            print(f"BOUNDS {name}: x {lo[0]:.3f}..{hi[0]:.3f} ({hi[0]-lo[0]:.3f}) "
+                  f"y {lo[1]:.3f}..{hi[1]:.3f} ({hi[1]-lo[1]:.3f}) "
+                  f"z {lo[2]:.3f}..{hi[2]:.3f} ({hi[2]-lo[2]:.3f})")
     consolidate(exterior)
 
     if not fast:
