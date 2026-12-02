@@ -648,6 +648,19 @@ is **31 MB**.
    and re-run the proof; also make the proof rotate a 90-degree `rotate` the
    same way the extractor does (it was the mirror image, which a symmetric plan
    hides but a port/starboard fault would not).
+27. **A side projection paints through the airframe.** The side view is
+   two-dimensional in (y, z), so a fuselage star, bar or code also lands on
+   every wing-root, nacelle or tail face at the same (y, z). On the B-26 the
+   star-and-bar's forward bar and the PN code appeared as white/silver streaks
+   over the nacelle shoulder. A `|x|` cutoff cannot separate the wing root from
+   the fuselage (they overlap in x), so tag the fuselage and fin with a
+   bake-time mesh attribute (`paint_side`) and let every other face take the
+   plan-view base colour split at the NG demarcation; the scheme opts in with
+   `side_outboard.attribute`. Also measure the **flat side band** between the
+   nacelle top and the shoulder before choosing a code height: on the B-26 it
+   is only 0.23 m, so the first 0.50 m pass lost its top to the shoulder and
+   its foot to the nacelle. Use the largest height that fits and move the
+   national insignia aft of the wing trailing edge, not over the wing root.
 
 ---
 
