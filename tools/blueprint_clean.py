@@ -19,16 +19,17 @@ Config, in `art/aircraft/<id>/blueprint.json`:
       "canvas": [width, height],                  # optional, white background
       "ops": [
         {"polygon": [[x, y], ...], "value": 255}, # 255 erase, 0 ink solid
-        {"rect": [x0, y0, x1, y1]},
-        {"line": [x0, y0, x1, y1], "width": 6},
+        {"rect": [x0, y0, x1, y1], "value": 255},
+        {"line": [x0, y0, x1, y1], "width": 6, "value": 255},
         {"move": [x0, y0, x1, y1, x, y]},
         {"seed_fill": [x, y]}
       ]
     }
 
 Operations run in list order. `value` defaults to 255 (erase); `0` inks a
-polygon solid (e.g. inside a spinner whose outline an erased blade root left
-open). `move` copies a box to a new top-left corner, whitens the original and
+rect/line/polygon solid (e.g. inside a spinner whose outline an erased blade
+root left open, or across a small drafting gap in the aircraft outline).
+`move` copies a box to a new top-left corner, whitens the original and
 grows the canvas as needed, so views whose bounding boxes overlap in the
 drawing can be given separate, rectangular crops. `seed_fill` floods a hollow
 outline with ink.
@@ -73,9 +74,10 @@ def main() -> None:
 
     for op in clean.get("ops", []):
         if "rect" in op:
-            draw.rectangle(op["rect"], fill=255)
+            draw.rectangle(op["rect"], fill=int(op.get("value", 255)))
         elif "line" in op:
-            draw.line(op["line"], fill=255, width=int(op.get("width", 5)))
+            draw.line(op["line"], fill=int(op.get("value", 255)),
+                      width=int(op.get("width", 5)))
         elif "polygon" in op:
             draw.polygon([tuple(p) for p in op["polygon"]],
                          fill=int(op.get("value", 255)))

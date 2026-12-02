@@ -102,16 +102,21 @@ flight-test comparison.
 
 | View | IoU | Outline mean / p95 | Note |
 | --- | --- | --- | --- |
-| Side | **0.910** | 7.5 / 15.0 cm | scored against the razorback sheet with the D-25 canopy/cut-down-spine band excluded (raw 0.90); the model's bubble deck is lower than the drawing's spine by design |
-| Top | **0.940** | 16.8 / 65.0 cm | full planform, 6° dihedral not visible in plan |
-| Front | 0.211 | 75.3 / 110.0 cm | the sheet draws the wings with a downward (anhedral-looking) slope; the model keeps the published 6° dihedral, so this view is reported, not used to bend the model |
+| Side | **0.914** (raw 0.889) | 6.7 / 22.0 cm | honest flood fill of the razorback sheet; the D-25 canopy/cut-down-spine 5.0 x 0.55 m band is excluded. The residual is the fin/cowl shape, not the variant band. |
+| Top | **0.949** | 26.2 / 222.0 cm | full elliptical planform; the p95 is dominated by the tailplane/canopy edges |
+| Front | 0.300 (raw 0.119) | 64.4 / 107.0 cm | the sheet's front view is schematic with the wing drawn as a thin line; the model keeps the published 15 %/9 % section and 6° dihedral, so this view is reported, not used to bend the model |
 
-The card is the P-47B/C/D general arrangement (AN 01-65BC-2, page 3, revised
-25 November 1944). The D-25 bubble canopy, cut-down rear fuselage and the
-missing dorsal fillet were built from the D-25 arrangement; the wing,
-tailplane, fin, cowl and gear are the drawing. The side band exclusion is a
-tool feature (`exclude_regions_m`) for scoring a variant delta; the raw
-side figure is 0.90.
+The masks are flood fills of the drawing's own closed lines: dimension lines,
+callouts, dashed retracted-wheel circles and the propeller disc are erased, and
+the few drafting gaps (port wing upper root, spinner after the blades, canopy
+glazing, fin/rudder balance) are inked with `value: 0` ops. No hand-typed
+`silhouette_polygon` is used; the mask-on-source proofs are
+`build/blueprint/p47d-25/p47d-25-mask-on-source-{side,top,front}.png`. The card
+is the P-47B/C/D general arrangement (AN 01-65BC-2, page 3, revised 25 November
+1944). The D-25 bubble canopy, cut-down rear fuselage and the missing dorsal
+fillet were built from the D-25 arrangement; the wing, tailplane, fin, cowl and
+gear are the drawing. The side band exclusion is a tool feature
+(`exclude_regions_m`) for scoring a variant delta; the raw side figure is 0.889.
 
 ## Takeoff
 
@@ -146,12 +151,12 @@ a USAAF type, so the 2D overlay is not a gap here.
 
 | Artifact | Size |
 | --- | --- |
-| `p47d-25_lod0.glb` | **8.8 MB** (8.4 MiB; textures embedded) |
-| `p47d-25_lod1.glb` / `_lod2.glb` | 331 KB / 158 KB |
+| `p47d-25_lod0.glb` | **9.1 MB** (9.12 MB; textures embedded) |
+| `p47d-25_lod1.glb` / `_lod2.glb` | 334 KB / 159 KB |
 | `imposter.png` | 15 KB |
 | Packed textures (normal / AO / albedo / ORM) | 5.4 / 0.9 / 1.45 / 0.24 MB |
-| `game/assets/aircraft/p47d-25/` total (GLB + masters + extracted copies) | **25 MB** |
-| LOD0 triangles | **21,140** (budget 22,000) |
+| `game/assets/aircraft/p47d-25/` total (GLB + masters + extracted copies) | **27 MB** |
+| LOD0 triangles | **21,116** (budget 22,000) |
 
 The D-25 is lighter than the Fw 190 bundle (31 MB) because the atlas AO is
 2K and the albedo is a flat two-colour scheme; the normal map remains 4K.
@@ -186,9 +191,11 @@ The D-25 is lighter than the Fw 190 bundle (31 MB) because the atlas AO is
   wing loading make it turn better than the quoted War Thunder number. The
   turn is reported, not tuned, because the speed/altitude of the quoted figure
   is not documented.
-- **Side IoU** is 0.910 against a razorback drawing with the variant band
-  excluded; the top is 0.940. The front view is not usable for scoring (the
-  sheet's wing slope is opposite to the published dihedral).
+- **Side IoU** is 0.914 (raw 0.889) against a razorback drawing with the
+  5.0 x 0.55 m variant band excluded; the top is 0.949. The side remains below
+  the 0.93 target because of the fin/cowl residual, not the variant band. The
+  front view is not usable for scoring (the sheet's wing is drawn as a thin
+  schematic line, opposite to the published 15 %/9 % section).
 - No Mach/compressibility model (critical Mach ≈ 0.75); the D-25's high-speed
   dive behaviour is out of scope.
 - Inertia values are estimates, not measured.

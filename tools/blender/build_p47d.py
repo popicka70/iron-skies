@@ -123,8 +123,8 @@ FUSELAGE_BOTTOM = BP.bottom_curve(
     windows=[(_y(1.2), _y(2.6)), (_y(8.6), _y(11.2))],
     anchors=[(_y(1.10), _pz(-1.16)), (_y(2.00), _pz(-1.545)), (_y(3.00), _pz(-1.585)),
              (_y(4.00), _pz(-1.625)), (_y(5.00), _pz(-1.615)), (_y(6.00), _pz(-1.605)),
-             (_y(7.00), _pz(-1.525)), (_y(8.00), _pz(-1.425)), (_y(9.00), _pz(-1.245)),
-             (_y(10.00), _pz(-0.975)), (_y(FUSELAGE_END_S), _pz(-0.62))],
+             (_y(7.00), _pz(-1.525)), (_y(8.00), _pz(-1.24)), (_y(9.00), _pz(-1.06)),
+             (_y(10.00), _pz(-0.78)), (_y(FUSELAGE_END_S), _pz(-0.55))],
     radius=2)
 FUSELAGE_HALF_WIDTH = BP.half_width_curve(
     windows=[(_y(2.40), _y(2.60))],
@@ -154,21 +154,26 @@ FUSELAGE_SEGMENTS = 34
 
 # Low wing with 6 degrees dihedral (published; the card's front view is drawn
 # with the opposite slope, so the front IoU is reported, not used to bend it).
+# The planform is the drawing's ellipse; start the sampled stations outboard of
+# the fuselage (x = 1.0 m) where the wing LE/TE are clean, then let Planform
+# carry that root chord to the centre line (9 ft 2 in = 2.79 m).
 WING_ROOT_Z = _z(-0.23)
 WING_DIHEDRAL = math.radians(6.0)
-WING_ROOT_THICKNESS = 0.16
-WING_TIP_THICKNESS = 0.10
+WING_ROOT_THICKNESS = 0.15
+WING_TIP_THICKNESS = 0.09
 WING_CAMBER = 0.02
-WING_ROOT_X = 0.70
+WING_ROOT_X = 1.00
 WING = Planform(BP.planform(y_min=_y(5.45), y_max=_y(2.20), x_min=WING_ROOT_X),
                 WING_ROOT_X, SPAN_HALF)
 
-# Tailplane: low on the fin, tapered with rounded tips.
+# Tailplane: drawing's elliptical planform, thin (10% chord).
 TAIL_Z = -0.45
 TAIL_THICKNESS = 0.10
 _TAIL_STATIONS = BP.planform(y_min=_y(10.95), y_max=_y(8.65), x_min=0.10)
 TAIL = Planform(_TAIL_STATIONS, 0.10, max(x for x, _, _ in _TAIL_STATIONS))
-TAIL_SPAN_HALF = TAIL.tip_x
+# The drawing's tailplane half-span is 16 ft 0 3/32 in = 4.88 m; the spanwise
+# sampler also catches the 9 ft 2 in chord leader outboard of the tip, so cap it.
+TAIL_SPAN_HALF = 2.44
 
 PROP_Y = _y(PROP_S)
 PROP_RADIUS = 1.855
@@ -403,8 +408,12 @@ def build_fin(exterior, mat):
         z = row["z"] + BP.dz
         best = None
         for s_le, s_te in row["runs"]:
-            if s_te > RUDDER_HINGE_S + 0.05 and (best is None or s_te > best[1]):
-                best = (s_le, s_te)
+            # The fin/rudder is the widest run whose leading edge is in the fin
+            # station range. Without the s_le test the centre-line fuselage run
+            # (s_le ~0.6, s_te ~10.8) wins and the fin is lofted from the nose.
+            if s_le > FIN_LE_S - 0.5 and s_te > RUDDER_HINGE_S + 0.05:
+                if best is None or (s_te - s_le) > (best[1] - best[0]):
+                    best = (s_le, s_te)
         if best is not None:
             rows.append((z, best[0], best[1]))
     rows.sort()
@@ -413,6 +422,10 @@ def build_fin(exterior, mat):
     zs = [r[0] for r in rows]
 
     def at(z):
+        if z <= zs[0]:
+            return rows[0][1], rows[0][2]
+        if z >= zs[-1]:
+            return rows[-1][1], rows[-1][2]
         i = max(0, min(len(rows) - 2, next((k for k, v in enumerate(zs) if v >= z), 1) - 1))
         f = (z - zs[i]) / max(zs[i + 1] - zs[i], 1e-6)
         s_le = rows[i][1] + (rows[i + 1][1] - rows[i][1]) * f
@@ -494,9 +507,6 @@ def build_gear(exterior, metal, tyre, dark, airframe):
                      axis=(1.0, 0.0, 0.0), vertices=28),
             cylinder(f"GearHub{suffix}", (side * MAIN_GEAR_X, MAIN_GEAR_Y, MAIN_WHEEL_Z),
                      0.20, 0.25, exterior, metal, axis=(1.0, 0.0, 0.0), vertices=20),
-            box(f"GearDoor{suffix}", (side * 1.85, MAIN_GEAR_Y, -1.05),
-                (0.025, 0.42, 0.86), exterior, airframe,
-                rotation=(0.0, -side * 0.50, 0.0)),
         ]
         for part in parts:
             parent_keep(part, pivot)
@@ -519,13 +529,14 @@ def build_gear(exterior, metal, tyre, dark, airframe):
 
 
 def build_propeller(exterior, metal, dark):
-    spinner_width = BP.half_width_curve(radius=1)
     rings = []
     for i in range(9):
         f = i / 8.0
         sta = SPINNER_BACK_S * (1.0 - f) ** 1.25 + 0.004
         y = _y(sta)
-        radius = max(0.008, spinner_width(y)) if i < 8 else 0.008
+        # The top-view half-width at the nose includes the propeller-disc
+        # ellipse, so it cannot drive the spinner; use a 0.60 m-diameter ogive.
+        radius = 0.30 * (1.0 - f) ** 0.7 + 0.008
         rings.append([(radius * math.cos(2.0 * math.pi * k / 30.0), y,
                        THRUST_Z + radius * math.sin(2.0 * math.pi * k / 30.0))
                       for k in range(30)])
@@ -790,8 +801,8 @@ def build_cowl(exterior, mats):
 
     # Chin intake: the big intercooler/oil-cooler air scoop under the cowl.
     rings = []
-    for f, half_w, depth in ((0.0, 0.10, 0.02), (0.20, 0.30, 0.20),
-                             (0.65, 0.34, 0.24), (1.0, 0.20, 0.08)):
+    for f, half_w, depth in ((0.0, 0.10, 0.02), (0.20, 0.30, 0.16),
+                             (0.65, 0.34, 0.20), (1.0, 0.20, 0.06)):
         y = _y(0.72 + 1.55 * f)
         centre_z = FUSELAGE_BOTTOM(y) + 0.02
         rings.append([(half_w * math.cos(2.0 * math.pi * k / 20.0), y,
@@ -826,19 +837,21 @@ def build_details(exterior, mats):
 
     # Turbo-supercharger exhaust duct under the belly, waste gate at the rear.
     rings = []
-    for f, half_w, depth in ((0.0, 0.10, 0.06), (0.12, 0.22, 0.16),
-                             (0.75, 0.24, 0.17), (0.94, 0.18, 0.10),
-                             (1.0, 0.09, 0.04)):
+    for f, half_w, depth in ((0.0, 0.10, 0.05), (0.12, 0.22, 0.12),
+                             (0.75, 0.24, 0.13), (0.94, 0.18, 0.08),
+                             (1.0, 0.09, 0.03)):
         y = _y(2.10 + 5.60 * f)
-        centre_z = FUSELAGE_BOTTOM(y) + 0.04
+        centre_z = FUSELAGE_BOTTOM(y) + 0.08
         rings.append([(half_w * math.cos(2.0 * math.pi * k / 16.0), y,
                        centre_z - depth * math.sin(2.0 * math.pi * k / 16.0))
                       for k in range(16)])
     loft("TurboDuct", rings, exterior, airframe, cap_start=False, cap_end=True,
          split_angle_deg=40.0)
+    # The waste gate is flush with the belly on the D-25; a separate box read as
+    # a slab under the tail in the side view and is not on the drawing.
     waste_y = _y(7.75)
-    box("WasteGate", (0.0, waste_y, FUSELAGE_BOTTOM(waste_y) - 0.12),
-        (0.30, 0.22, 0.12), exterior, dark)
+    box("WasteGatePanel", (0.0, waste_y, FUSELAGE_BOTTOM(waste_y) + 0.02),
+        (0.30, 0.22, 0.01), exterior, dark)
 
     # Wing-gun muzzles: four .50 cal per wing, leading edge.
     for side in (-1.0, 1.0):
