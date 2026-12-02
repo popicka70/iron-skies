@@ -257,6 +257,61 @@ def solid_mask(gray: Image.Image, crop: list[int], threshold: int,
     return mask[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
 
 
+def open_mask(mask: np.ndarray, open_px: float) -> np.ndarray:
+    """Morphological opening of the finished silhouette, in post-upsample px.
+
+    A thin general arrangement carries dimension lines and callouts *outside*
+    the airframe. Erasing them from the ink before the flood fill
+    (`views.<name>.open_px`) also erodes the drawing's own thin outline and can
+    open a wing; opening the filled mask instead removes those thin strokes
+    without touching the drawn outline, because the airframe body is tens of
+    pixels thick everywhere.
+    """
+    if open_px <= 0.0:
+        return mask
+    size = max(3, int(round(open_px)) | 1)
+    image = Image.fromarray((mask * 255).astype(np.uint8))
+    image = image.filter(ImageFilter.MinFilter(size)).filter(ImageFilter.MaxFilter(size))
+    return np.asarray(image) >= 128
+
+
+def drop_small_mask_blobs(mask: np.ndarray, min_px: int) -> np.ndarray:
+    """Drop mask islands smaller than min_px (post-upsample px).
+
+    After the flood fill, every stroke of the drawing's lettering is its own
+    mask island unless a dimension line happens to touch it. On a thin general
+    arrangement the callout text sits in the open area around the airframe and
+    inflates the mask (and can stretch its bounding box); the airframe itself is
+    one component of hundreds of thousands of pixels. Components are 4-connected.
+    """
+    if min_px <= 0:
+        return mask
+    height, width = mask.shape
+    seen = np.zeros_like(mask, bool)
+    keep = np.zeros_like(mask, bool)
+    stack: list[tuple[int, int]] = []
+    for y0 in range(height):
+        row = mask[y0]
+        for x0 in np.flatnonzero(row & ~seen[y0]):
+            if seen[y0, x0]:
+                continue
+            stack.append((y0, int(x0)))
+            seen[y0, x0] = True
+            pixels: list[tuple[int, int]] = []
+            while stack:
+                y, x = stack.pop()
+                pixels.append((y, x))
+                for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    ny, nx = y + dy, x + dx
+                    if 0 <= ny < height and 0 <= nx < width and mask[ny, nx] and not seen[ny, nx]:
+                        seen[ny, nx] = True
+                        stack.append((ny, nx))
+            if len(pixels) >= min_px:
+                for p in pixels:
+                    keep[p] = True
+    return keep
+
+
 def resample(mask: np.ndarray, width_px: int, height_px: int) -> np.ndarray:
     image = Image.fromarray((mask * 255).astype(np.uint8))
     image = image.resize((max(1, width_px), max(1, height_px)), Image.Resampling.LANCZOS)
@@ -311,6 +366,8 @@ def extract_views(config: dict, ppm: float, work: Path) -> dict[str, np.ndarray]
             mask = mask[:, ::-1]
         if spec.get("flip_y"):
             mask = mask[::-1, :]
+        mask = open_mask(mask, float(spec.get("open_mask_px", 0.0)))
+        mask = drop_small_mask_blobs(mask, int(spec.get("mask_blob_min_px", 0)))
         height_px, width_px = mask.shape
         if name == "front":
             sx = spec["span_m"] / width_px

@@ -151,5 +151,31 @@ class CleanSourcesTest(unittest.TestCase):
                 root / "build" / "card-clean.png"))[0, 0], 0)
 
 
+class OpenMaskTest(unittest.TestCase):
+    def test_removes_a_thin_stroke_and_keeps_the_body(self) -> None:
+        mask = np.zeros((40, 40), bool)
+        mask[8:32, 8:32] = True          # thick body
+        mask[20, 32:39] = True           # 7 px thin protrusion
+        opened = be.open_mask(mask, 9)
+        self.assertTrue(opened[8:32, 8:32].all())
+        self.assertFalse(opened[20, 34:39].any())
+
+    def test_zero_is_identity(self) -> None:
+        mask = np.zeros((10, 10), bool)
+        mask[3:6, 3:6] = True
+        self.assertEqual(be.open_mask(mask, 0.0).tobytes(), mask.tobytes())
+
+
+class MaskBlobTest(unittest.TestCase):
+    def test_drops_small_islands_only(self) -> None:
+        mask = np.zeros((60, 60), bool)
+        mask[5:25, 5:25] = True          # 400 px body
+        mask[40:42, 40:42] = True        # 4 px speck
+        kept = be.drop_small_mask_blobs(mask, 50)
+        self.assertTrue(kept[5:25, 5:25].all())
+        self.assertFalse(kept[40:42, 40:42].any())
+        self.assertEqual(be.drop_small_mask_blobs(mask, 0).tobytes(), mask.tobytes())
+
+
 if __name__ == "__main__":
     unittest.main()
