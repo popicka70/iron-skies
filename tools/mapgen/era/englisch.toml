@@ -130,12 +130,12 @@ keep_name_contains = [
   "Mill", "Station", "Works", "Maltings", "Brewery",
   # R11 1944 works and yards named in the brief:
   "Rolls-Royce", "Rolls Royce", "Castle Bromwich", "Fort Dunlop", "Longbridge",
-  "Don Valley", "Steelworks", "Steel Works", "Shipyard", "Docks", "Dockyard",
+  "Don Valley", "Steelworks", "Steel Works", "Forgemasters", "Shipyard", "Docks", "Dockyard",
   "Albert Dock", "Barrow", "Vickers", "Armstrong", "Whitworth", "Ruston",
   "English Electric", "Metropolitan-Vickers", "Avro", "Handley Page",
   "De Havilland", "Supermarine", "Rootes", "Morris", "Austin", "Wolseley",
   "Riley", "Daimler", "BSA", "Cadbury", "Bournville", "Bass", "Worthington",
-  "Marston", "Mitchells", "Airfield", "Aerodrome", "RAF",
+  "Marston", "Mitchells", "Airfield", "Aerodrome", "RAF", "Hangar",
 ]
 
 [drop.new_towns]
@@ -233,6 +233,11 @@ keep_core_m = 400
 # The same Mark I/II new-town fabric as R04's Crawley/Harlow. Coordinates and
 # before -> after counts are from the R11 2 km diagnosis boxes; the old
 # settlement cores are core-only entries so the pre-war high street survives.
+#
+# Milton Keynes falls inside R04's snapped rectangle (local north 312,614 m,
+# R04's north edge 320,000 m), so R04 owns its cells and these entries are
+# inert in R11. They stay so an R04 rebuild on era/englisch applies the same
+# new-town rule; the R11 diagnosis reports zero owned footprints in its box.
 [[drop.new_towns.site]]
 name = "Milton Keynes"
 lat = 52.0400
@@ -477,6 +482,115 @@ lat = 51.6240
 lon = -1.2640              # Didcot A, 1964-70
 radius_m = 1000
 keep_core_m = 0
+# Didcot also falls inside R04's rectangle (E -71,337 m, N 265,405 m), so this
+# circle is inert in R11; it stays for an R04 rebuild with era/englisch.
+
+# Motorway service areas built with the M1/M6/M4 after 1958. The motorway
+# carriageways and slip roads already fall to the `[roads] drop` class, so the
+# interchange geometry disappears; the service buildings (hotels, restaurants,
+# filling stations, lodges) are ordinary `building=...` masses that no generic
+# rule can separate from period roadside development. These tight circles use
+# the same post-war-site mechanism as the estates (the manifest reason is
+# `estate`; the pipeline has no separate service kind). Sites inside R04's
+# rectangle (Newport Pagnell, Toddington, Reading, Heston, Winchester) are not
+# listed here because R04 owns them.
+[[drop.post_war_estates.site]]
+name = "Watford Gap services (M1)"
+lat = 52.3077
+lon = -1.1205
+radius_m = 450
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Leicester Forest East services (M1)"
+lat = 52.6220
+lon = -1.2050
+radius_m = 450
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Woodall services (M1)"
+lat = 53.3180
+lon = -1.2930
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Woolley Edge services (M1)"
+lat = 53.6150
+lon = -1.5500
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Keele services (M6)"
+lat = 52.9930
+lon = -2.2900
+radius_m = 450
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Charnock Richard services (M6)"
+lat = 53.6350
+lon = -2.6670
+radius_m = 450
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Sandbach services (M6)"
+lat = 53.1450
+lon = -2.3800
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Knutsford services (M6)"
+lat = 53.3000
+lon = -2.4000
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Corley services (M6)"
+lat = 52.4700
+lon = -1.5400
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Membury services (M4)"
+lat = 51.4800
+lon = -1.5600
+radius_m = 450
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Leigh Delamere services (M4)"
+lat = 51.4900
+lon = -2.1500
+radius_m = 450
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Magor services (M4)"
+lat = 51.5800
+lon = -2.8300
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Sarn services (M4)"
+lat = 51.5400
+lon = -3.5800
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Pont Abraham services (M4)"
+lat = 51.7600
+lon = -4.0600
+radius_m = 400
+keep_core_m = 0
 
 [drop.post_war_airports]
 # Airports that did not exist (or were farmland) in 1944. The rule is narrower
@@ -555,6 +669,63 @@ drop_tags = { highspeed = "yes" }
 # The Queen Elizabeth II Bridge (1991, cable-stayed, no deck start_date) is
 # dropped through its man_made=bridge area; the Dartford tunnel is a tunnel.
 drop_structures = ["cable-stayed", "extradosed"]
+# R11 named crossings, verified against the pinned England/Wales extracts
+# (2026-12-01). The deck way ids and the tags that justify each decision:
+# * Clifton Suspension Bridge (1864) way 3578235: `bridge=yes`,
+#   `bridge:structure=suspension`, no date; kept.
+# * Royal Albert Bridge, Saltash (1859): relation 9127200 (`type=bridge`,
+#   heritage) and deck ways 181477791/259080038/259080039/703397865
+#   (`bridge=viaduct|yes`, `railway=rail`, `bridge:name=Royal Albert Bridge`);
+#   undated and kept.
+# * Britannia Bridge (1850; rebuilt 1972-80 on the same piers): the modern
+#   road deck is way 36934852 (`bridge=yes`, `highway=primary`) and the
+#   `man_made=bridge` area 180761465 carries `bridge:structure=arch`; the id
+#   is listed in `keep` so the same-site rebuild is explicit.
+# * The Iron Bridge, Ironbridge (1781): ways 33181114 (pedestrian, wikidata
+#   Q99200) and 8606066 (footway). Pedestrian/footway decks are not drawn by
+#   the generic road class, so the id is listed in `keep` to draw a period
+#   minor deck.
+# * Ribblehead Viaduct (1874): the named `man_made=bridge` area is 672053667;
+#   the Settle-Carlisle rail deck is the line way (kept; `bridge=viaduct`,
+#   `bridge:structure=arch`). No date.
+# * Tamar road bridge (1961): ways 155866686 (suspension, trunk, oneway=no),
+#   169351127 and 187533272 (cantilever links). Undated in OSM, so `drop`
+#   lists them; the 1859 Royal Albert rail bridge alongside stays.
+# * Silver Jubilee Bridge, Runcorn-Widnes (1961): ways 5007045, 105572903,
+#   105572904, 132451826, 606427389, 1050368106, 1181415437, all undated
+#   suspension/primary or footway; `drop`. The 1868 Runcorn railway bridge
+#   (St Helens & Runcorn Gap Railway, `bridge=yes`, `railway=abandoned`) stays.
+# * Severn Bridge (1966) ways 3390433/28124022 and the Second Severn/Prince of
+#   Wales Bridge (1996) ways 2954403/2954405/3391373/22978997 are motorway or
+#   motorway_link decks and drop with the road class; the 1996 decks also carry
+#   `start_date=1996-06-05`.
+# * Humber Bridge (1981) ways 3996808/4063883 are `highway=trunk`, oneway=yes
+#   suspension decks; they drop with `drop_oneway_trunk`, and are listed in
+#   `drop` for the record. Way 975649537 is the service/footway deck.
+# * Menai Suspension Bridge (1826): OSM maps the deck ways named "Menai Bridge"
+#   (948627593, 1152365992, 1152365994, 1152366000) as `highway=primary`
+#   **without** `bridge=yes`, and the `man_made=bridge` area 562754411 is
+#   metadata only, so the generic network draws no deck. There is no
+#   suspension landmark kind; this needs a landmark recipe or an OSM deck fix
+#   (R11 follow-up), and is not in these lists.
+keep = [
+  # Clifton Suspension Bridge (1864).
+  3578235,
+  # Royal Albert Bridge, Saltash (1859).
+  181477791, 259080038, 259080039, 703397865,
+  # Britannia Bridge: 1972-80 rebuild on the 1850 site.
+  36934852,
+  # The Iron Bridge (1781): pedestrian/footway decks.
+  33181114, 8606066,
+]
+drop = [
+  # Tamar road bridge (1961).
+  155866686, 169351127, 187533272,
+  # Silver Jubilee Bridge, Runcorn-Widnes (1961).
+  5007045, 105572903, 105572904, 132451826, 606427389, 1050368106, 1181415437,
+  # Humber Bridge (1981) suspension decks.
+  3996808, 4063883, 975649537,
+]
 
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
@@ -573,11 +744,12 @@ settlement_radius_m = { hamlet = 250, village = 500, town = 1000, city = 3000 }
 # R11's regional centres get the same treatment by name: the 19th-century
 # belts of Birmingham, Manchester, Liverpool, Leeds, Sheffield, Bristol,
 # Cardiff, Nottingham, Leicester, Coventry, Hull, Stoke, Derby, Southampton,
-# Portsmouth and Plymouth are continuous fabric beyond the 3 km rank radius,
-# while the cathedral cities (York, Chester, Lincoln, Bath, Oxford, Cambridge,
-# Salisbury, Norwich) keep the rank radius so their surrounding villages do
-# not classify as town fabric.
-settlement_radius_names = { London = 8000, Birmingham = 5000, Manchester = 5000, Liverpool = 4000, Leeds = 4000, Sheffield = 3500, Bristol = 3500, Nottingham = 3500, Cardiff = 3000, Leicester = 3000, Coventry = 3000, Hull = 2500, "Stoke-on-Trent" = 2500, Wolverhampton = 2500, Derby = 2500, Southampton = 3000, Portsmouth = 3000, Plymouth = 3000, Norwich = 2500, Oxford = 2000, Cambridge = 2000, York = 2000, Bath = 1500, Chester = 1500, Lincoln = 1500, Salisbury = 1500, Exeter = 2000, Gloucester = 1500, Worcester = 1500, Shrewsbury = 1500, Chesterfield = 2000, Doncaster = 2000, Grimsby = 2000, Scunthorpe = 2000, Swansea = 2500, Newport = 2500, Wrexham = 1500, "Merthyr Tydfil" = 1500, Pontypridd = 1500, Bangor = 1200, "Caernarfon" = 1000, Aberystwyth = 1200, Rhyl = 1200, Llandudno = 1200 }
+# Portsmouth and Plymouth are continuous fabric beyond the 3 km rank radius.
+# Every entry only *raises* a radius; the cathedral cities (York, Chester,
+# Lincoln, Bath, Oxford, Cambridge, Salisbury, Norwich, Gloucester, Worcester,
+# Exeter) keep the rank city radius so their surrounding villages do not
+# classify as town fabric.
+settlement_radius_names = { London = 8000, Birmingham = 5000, Manchester = 5000, Liverpool = 4000, Leeds = 4000, Sheffield = 3500, Bristol = 3500, Nottingham = 3500, Cardiff = 3500, Leicester = 3500, Coventry = 3500, "Stoke-on-Trent" = 3500, Wolverhampton = 3500, Derby = 3500, Southampton = 3500, Portsmouth = 3500, Plymouth = 3500, Swansea = 3500, Newport = 3500, Exeter = 3500, Gloucester = 3500, Worcester = 3500, "Merthyr Tydfil" = 2500, Pontypridd = 2500, Wrexham = 2000, Shrewsbury = 2000, Chesterfield = 2000, Doncaster = 2000, Grimsby = 2000, Scunthorpe = 2000, Aberystwyth = 1500, Rhyl = 1500, Llandudno = 1500 }
 farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
 # Opt-in settlement class from the 1975 built-up *density* around a footprint,
 # so continuous urban fabric is urban whatever its distance from a `place`
