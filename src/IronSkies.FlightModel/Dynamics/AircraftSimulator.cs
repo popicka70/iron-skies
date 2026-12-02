@@ -51,6 +51,10 @@ public sealed class AircraftSimulator
     private DeterministicRandom _turbulenceRandom;
     private Vec3 _gustEnu;
 
+    // Total propeller thrust from the previous step, used for the propwash dynamic
+    // pressure (step 5, spec 0012). One step of lag at 240 Hz is negligible.
+    private double _lastThrust;
+
     public AircraftDefinition Definition { get; }
     public AircraftState State { get; }
     public FlightTelemetry Telemetry { get; private set; }
@@ -311,14 +315,21 @@ public sealed class AircraftSimulator
         }
 
         double qbar = 0.5 * atm.DensityKgM3 * airspeed * airspeed;
+
+        // Propwash: the slipstream adds dynamic pressure over the wing, so lift and drag
+        // use a higher effective q̄ at high power (spec 0012 step 5). Default factor 0
+        // leaves qbarWing == qbar, so existing behaviour is unchanged.
+        double qbarWing = d.PropwashLiftFactor > 0.0 && d.WingAreaM2 > 0.0
+            ? qbar + d.PropwashLiftFactor * _lastThrust / d.WingAreaM2
+            : qbar;
         Vec3 vhat = airspeed > MinSpeedForAero ? airVelocityBody / airspeed : Vec3.Zero;
 
         double cl = AeroModel.LiftCoefficient(d, alpha, elevator, _flapPosition);
         double cd = AeroModel.DragCoefficient(d, alpha, elevator, _flapPosition, _gearPosition, c.Radiator);
         double cy = AeroModel.SideCoefficient(d, beta);
 
-        double lift = qbar * d.WingAreaM2 * cl;
-        double drag = qbar * d.WingAreaM2 * cd;
+        double lift = qbarWing * d.WingAreaM2 * cl;
+        double drag = qbarWing * d.WingAreaM2 * cd;
         double side = qbar * d.WingAreaM2 * cy;
 
         // Lift is perpendicular to the relative wind, in the body X–Z plane, toward "up" (−Z).
@@ -386,6 +397,7 @@ public sealed class AircraftSimulator
             }
         }
 
+        _lastThrust = thrust;
         forceBody += q.InverseRotate(new Vec3(0.0, 0.0, -Isa.Gravity)) * State.MassKg;
 
         Vec3 omega = State.AngularVelocityBody;

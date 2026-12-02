@@ -32,6 +32,13 @@ public sealed class AircraftDefinition
     public double AlphaStallRad { get; init; } = 0.28;
     public double StallBlendRad { get; init; } = 0.06;
 
+    /// <summary>
+    /// Propwash lift factor: the slipstream adds dynamic pressure over the wing,
+    /// <c>Δq̄ = factor · thrust / wingArea</c> (Pa). 0 (default) disables it. A high
+    /// power setting then lifts and rotates the aircraft differently (spec 0012 step 5).
+    /// </summary>
+    public double PropwashLiftFactor { get; init; }
+
     // Drag
     public double Cd0 { get; init; } = 0.021;
     public double OswaldEfficiency { get; init; } = 0.80;

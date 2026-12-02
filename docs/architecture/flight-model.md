@@ -73,7 +73,7 @@ between samples, clamped outside the table):
 
 | Coefficient | Depends on | Contributions |
 | --- | --- | --- |
-| `C_L` | α, Mach | base curve, flap delta, gear delta, propwash, ground effect, Mach tuck |
+| `C_L` | α, Mach | base curve, flap delta, gear delta, propwash (ground effect and Mach tuck pending) |
 | `C_D` | α, Mach | parasite + induced + compressibility + flap/gear/radiator deltas |
 | `C_m` | α, Mach, q̂ | static stability, elevator, trim, power effects |
 | `C_Y` | β | sideslip |
@@ -92,11 +92,14 @@ C_L = 2 sin α cos α        C_D = 2 sin² α
 with a hysteresis term for buffet and asymmetric wing drop driven by a per-aircraft
 `wing_drop_bias` and a deterministic pseudo-random stream seeded per sortie.
 
-**Propwash** adds `Δq̄ = k · (T / (ρ S))` over the wing and tail, scaled by slipstream
-fraction; this is what makes the aircraft rotate and climb differently at high power.
+**Propwash** adds `Δq̄ = factor · T / S` over the wing (the slipstream dynamic pressure,
+with `T` the previous-step thrust), so lift and drag rise with power; this is what makes
+the aircraft rotate and climb differently at high power. The factor is per-aircraft
+(`PropwashLiftFactor`, default 0 = off).
 
-**Ground effect** multiplies induced drag and modifies `C_L` as a function of
-`h / b`, using the classic Prandtl/Hoerner curves.
+**Ground effect** (planned, spec 0012 remaining work) will multiply induced drag and
+modify `C_L` as a function of `h / b` using the classic Prandtl/Hoerner curves; it is
+not yet implemented.
 
 ## 4. Propulsion
 

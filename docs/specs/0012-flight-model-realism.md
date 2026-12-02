@@ -64,8 +64,9 @@ implemented** (verified by reading the code, 2026-12-02):
    inertia; CoG travel is deferred (step 7).
 4. [x] **Weapon reaction force.** Each shot applies the recoil impulse (projectile
    momentum) to the firing aircraft at the muzzle offset, via `WeaponSystem.Recoil`.
-5. [ ] **Propwash + ground effect.** Add an optional propwash dynamic-pressure term over
-   the wing and a Prandtl/Hoerner ground-effect modifier (both default 0).
+5. [x] **Propwash.** Added an optional propwash dynamic-pressure term over the wing
+   (`PropwashLiftFactor`, default 0). Ground effect is deferred (needs an `AeroModel`
+   change) — see remaining work.
 6. [ ] **Buffet + 2-D aero table (Mach).** Extend `AeroTable` to an optional Mach
    dimension and add a deterministic buffet/wing-drop term above the stall. **Deferred**
    — it changes the data format and every `aero.csv`; needs its own sub-spec.
@@ -103,9 +104,11 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 ## Remaining work
 
 1. Step 6: 2-D `AeroTable` (Mach) + buffet/wing-drop — needs a data-format change.
-2. CoG shift with fuel burn (per-tank arms) — geometry change, separate spec.
-3. Full Dryden 2-D turbulence to replace the Gauss–Markov gust.
-4. Propwash/ground-effect coefficients in the aircraft data sets + re-validation.
+2. Ground effect (Prandtl/Hoerner induced-drag and `C_L` modifier) — needs an
+   `AeroModel` change; the propwash half of step 5 is done.
+3. CoG shift with fuel burn (per-tank arms) — geometry change, separate spec.
+4. Full Dryden 2-D turbulence to replace the Gauss–Markov gust.
+5. Propwash/ground-effect coefficients in the aircraft data sets + re-validation.
 
 ## Changelog
 
@@ -114,3 +117,4 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 - 2026-12-02 — step 2: adverse yaw (CnAileron), roll due to rudder (ClRudder), propeller gyroscopic precession (PropellerInertiaKgM2).
 - 2026-12-02 — step 3: opt-in fuel-dependent inertia (ScaleInertiaWithFuel); default off keeps golden trajectories.
 - 2026-12-02 — step 4: weapon recoil impulse (projectile momentum at the muzzle offset) via WeaponSystem.Recoil.
+- 2026-12-02 — step 5: propwash dynamic pressure over the wing (PropwashLiftFactor, default 0); ground effect deferred to remaining work.
