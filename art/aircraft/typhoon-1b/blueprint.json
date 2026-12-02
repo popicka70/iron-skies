@@ -1,0 +1,44 @@
+{
+  "source": "build/blueprint-src/typhoon-1b/typhoon-1b-fm30-30-p85.png",
+  "source_url": "https://www.ibiblio.org/hyperwar/NHC/NewPDFs/USN/ONI%20Recognition%20Manuals%20and%20other%20material/ONI%20FM%2030-30.Recognition.Pictorial.Manual.Aircraft.pdf",
+  "author": "U.S. War Department FM 30-30 / Navy Department BUAER 3 (April 1943)",
+  "license": "Public domain",
+  "note": "Recognition card 'TYPHOON' (R.A.F. F.A.A.: Typhoon I, Hawker), page 85 of the April 1943 FM 30-30 recognition pictorial manual. Solid silhouettes: front (top), top (nose-up) and side (nose-left). The card is the early Typhoon I with the car-door canopy, three-blade propeller and small tailplane; the target late Mk Ib has the bubble canopy, four-blade de Havilland propeller and enlarged Tempest-type tailplane. Wing, chin radiator, fin, fuselage and the 12.674 m span are unchanged and are traced; the canopy and tailplane are documented variant deltas. Printed card length 31 ft 8.5 in (9.665 m) against the late Mk Ib 31 ft 11.5 in (9.732 m), so the profiles are stretched +0.067 m ahead of the wing. US federal government work, public domain (17 U.S.C. 105).",
+  "threshold": 150,
+  "upsample": 3,
+  "close_px": 8,
+  "blob_min_px": 40,
+  "clean": {
+    "input": "docs/art/reference/typhoon-1b/FM30-30_p85_typhoon.png",
+    "ops": []
+  },
+  "views": {
+    "side": {
+      "crop": [345, 2385, 1740, 2880],
+      "flip_x": true,
+      "length_m": 9.665,
+      "exclude_regions_m": [[3.85, 0.0, 6.05, 1.10]],
+      "exclude_note": "The card is the early car-door hood; the late Mk Ib bubble canopy is taller and longer over the same fuselage. The 2.20 x 1.10 m band from the windscreen to the rear fairing, above the bubble's sill line, is excluded from the airframe IoU and reported separately; raw and band-excluded IoU are both reported. The wing, tailplane, fin, radiator, fuselage and span are scored."
+    },
+    "top": {
+      "crop": [180, 960, 1950, 2325],
+      "rotate": -90,
+      "length_m": 9.665,
+      "span_m": 12.674
+    },
+    "front": {
+      "crop": [180, 360, 1965, 900],
+      "span_m": 12.674,
+      "tolerance_m": 0.05,
+      "note": "The card's front view is a solid silhouette with the wings drawn almost flat; the model keeps the Typhoon's published 5.5 degree outer-panel dihedral and inverted-gull centre section, so the front IoU is reported, not used to bend the model."
+    }
+  },
+  "stretch": [
+    {
+      "from_m": 0.20,
+      "to_m": 1.60,
+      "add_m": 0.067,
+      "why": "April 1943 card is 31 ft 8.5 in (9.665 m); the late Mk Ib is 31 ft 11.5 in (9.732 m), the four-blade de Havilland spinner/prop installation"
+    }
+  ]
+}
