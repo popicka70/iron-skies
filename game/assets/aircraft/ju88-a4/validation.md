@@ -123,6 +123,16 @@ of the torque reaction changes, and the pair still does not cancel.
 - Take-off rating (1,420 PS) is not modelled as a time-limited mode; the curve starts at
   the climb rating.
 
+## Takeoff
+
+`godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft ju88-a4`
+measured **1,180 m** (30 s, 70.7 m/s) at 10,100 kg (empty + fuel, no bombs). Until
+2026-12-02 the test held 0 m/s for 45 s: the main legs (80 kN/m, 0.38 m travel) needed
+0.51 m of static compression, so the body sat on the runway. The legs are now
+200 kN/m / 45 kN·s/m (static 0.20 m) and the tailwheel 120 kN/m / 20 kN·s/m;
+`GearSupportTests` checks every aircraft for travel to spare and a full-throttle roll.
+The run is a sim measurement, not a published comparison.
+
 ## Sources
 
 - Wikipedia, *Junkers Ju 88* — A-4 geometry, 470 km/h at 5,300 m / 12,500 kg,
