@@ -1,7 +1,9 @@
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.Propulsion;
+using IronSkies.FlightModel.Replay;
 
 namespace IronSkies.FlightModel.Tests;
 
@@ -302,6 +304,154 @@ public sealed class JetEngineTests
 
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.True(allocated == 0, $"jet Step allocated {allocated} bytes");
+    }
+
+    // --- net and replay ---------------------------------------------------------
+
+    [Fact]
+    public void Snapshot_RoundTripsTheFlamedOutFlag()
+    {
+        var snapshot = new NetSnapshot
+        {
+            Tick = 1,
+            SelfId = 1,
+            Players = new[]
+            {
+                new NetPlayerState
+                {
+                    PlayerId = 1,
+                    Health = 1000,
+                    Rpm = 5500,
+                    EngineRpm = new[] { 3000.0, 8000.0 },
+                    EngineDamagePerEngine = new byte[] { 0, 0 },
+                    EngineFeathered = new[] { false, false },
+                    EngineFlamedOut = new[] { true, false },
+                },
+            },
+        };
+
+        byte[] full = NetProtocol.EncodeSnapshot(snapshot);
+        Assert.Equal(NetProtocol.TypeSnapshotMulti, full[0]);
+        Assert.True(NetProtocol.TryDecodeSnapshot(full, out NetSnapshot decoded));
+        Assert.True(decoded.Players[0].EngineFlamedOut[0]);
+        Assert.False(decoded.Players[0].EngineFlamedOut[1]);
+        Assert.False(decoded.Players[0].EngineFeathered[0]);
+    }
+
+    [Fact]
+    public void Snapshot_FlamedOutAndFeatheredShareTheFlagsByte()
+    {
+        // bit 0 feathered, bit 1 flamed out: both set must round-trip independently.
+        var snapshot = new NetSnapshot
+        {
+            Tick = 1,
+            SelfId = 1,
+            Players = new[]
+            {
+                new NetPlayerState
+                {
+                    PlayerId = 1,
+                    Health = 1000,
+                    Rpm = 3000,
+                    EngineRpm = new[] { 3000.0, 3000.0 },
+                    EngineDamagePerEngine = new byte[] { 0, 0 },
+                    EngineFeathered = new[] { true, false },
+                    EngineFlamedOut = new[] { true, false },
+                },
+            },
+        };
+
+        byte[] full = NetProtocol.EncodeSnapshot(snapshot);
+        Assert.True(NetProtocol.TryDecodeSnapshot(full, out NetSnapshot decoded));
+        Assert.True(decoded.Players[0].EngineFeathered[0]);
+        Assert.True(decoded.Players[0].EngineFlamedOut[0]);
+        Assert.False(decoded.Players[0].EngineFeathered[1]);
+        Assert.False(decoded.Players[0].EngineFlamedOut[1]);
+    }
+
+    [Fact]
+    public void FromSimulator_CapturesTheFlamedOutEngine()
+    {
+        AircraftDefinition d = TwinJet();
+        var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 1000.0, 120.0));
+        // Flame out engine 0 only: slam its throttle while engine 1 stays at idle.
+        sim.SetEngineThrottle(1, 0.0);
+        sim.Step(new Controls(Throttle: 0.0, Mixture: 1.0, GearDown: 0.0), Dt);
+        sim.SetEngineThrottle(0, 1.0); // fast advance on engine 0 → flame out
+        sim.Step(new Controls(Throttle: 0.0, Mixture: 1.0, GearDown: 0.0), Dt);
+
+        NetPlayerState state = NetPlayerState.FromSimulator(1, sim);
+        Assert.True(state.EngineFlamedOut[0]);
+        Assert.False(state.EngineFlamedOut[1]);
+    }
+
+    [Fact]
+    public void ReplayV2_ReconstructsTheJetFlameOutAndRelight()
+    {
+        // A scripted throttle that flames the jets out (fast advance at low rpm) and then
+        // relights them (slow advance in the envelope). The replay must reconstruct the
+        // per-engine state (flame-out, relight) bit-for-bit, with no extra wire state.
+        AircraftDefinition d = TwinJet();
+        var initial = AircraftState.CreateAirborne(d, 1500.0, 110.0, 0.2);
+        var start = initial.Clone();
+        var sim = new AircraftSimulator(d, initial);
+        var frames = new Controls[480];
+        var engineFrames = new EngineControlFrame[frames.Length][];
+
+        for (int i = 0; i < frames.Length; i++)
+        {
+            // 0–1 s: idle; 1–2 s: fast advance (flame out); 2–4 s: slow advance (relight).
+            double throttle = i < 240 ? 0.0
+                : i < 480 ? 0.5 * (i - 240) / 240.0
+                : 0.5;
+            frames[i] = new Controls(Throttle: throttle, Mixture: 1.0, GearDown: 0.0);
+            engineFrames[i] = new[]
+            {
+                new EngineControlFrame(throttle, 1.0, false, false),
+                new EngineControlFrame(throttle, 1.0, false, false),
+            };
+            ApplyEngineFrame(sim, engineFrames[i]);
+            sim.Step(frames[i], Dt);
+        }
+
+        var replay = new ReplayData
+        {
+            AircraftId = d.Id,
+            InitialState = start,
+            InitialHealth = d.StructuralHealth,
+            Dt = Dt,
+            Frames = frames,
+            EngineFrames = engineFrames,
+        };
+
+        byte[] encoded = ReplayCodec.Encode(replay);
+        Assert.Equal(2, encoded[4]);
+        Assert.True(ReplayCodec.TryDecode(encoded, out ReplayData? decoded));
+        Assert.NotNull(decoded);
+
+        var replayer = new AircraftSimulator(d, decoded!.InitialState.Clone());
+        replayer.Health = decoded.InitialHealth;
+        for (int i = 0; i < decoded.Frames.Length; i++)
+        {
+            ApplyEngineFrame(replayer, decoded.EngineFrames![i]);
+            replayer.Step(decoded.Frames[i], decoded.Dt);
+        }
+
+        Assert.Equal(sim.State.StateHash(), replayer.State.StateHash());
+        Assert.Equal(sim.State.FuelKg, replayer.State.FuelKg, 1e-9);
+        Assert.Equal(sim.EngineFlamedOutAt(0), replayer.EngineFlamedOutAt(0));
+        Assert.Equal(sim.EngineFlamedOutAt(1), replayer.EngineFlamedOutAt(1));
+    }
+
+    private static void ApplyEngineFrame(AircraftSimulator sim, EngineControlFrame[] frames)
+    {
+        for (int i = 0; i < frames.Length; i++)
+        {
+            sim.SetEngineThrottle(i, frames[i].Throttle);
+            sim.SetEngineMixture(i, frames[i].Mixture);
+            sim.SetEngineFeathered(i, frames[i].Feathered);
+            sim.SetEngineFailed(i, frames[i].Failed);
+        }
     }
 
     // --- integration: one jet out on a twin ------------------------------------
