@@ -13,6 +13,12 @@ public sealed class WeaponDefinition
     public double Damage { get; init; } = 10.0;
     public double DispersionRad { get; init; } = 0.003;
 
+    /// <summary>
+    /// Projectile mass (kg). Used for the recoil impulse the firing aircraft feels
+    /// (momentum = mass · muzzle velocity). 0 disables recoil. A cannon shell is ~0.02 kg.
+    /// </summary>
+    public double ProjectileMassKg { get; init; } = 0.02;
+
     /// <summary>Muzzle position in body coordinates (origin at the CoG).</summary>
     public Vec3 MuzzleOffsetBody { get; init; } = new Vec3(1.4, 2.0, -0.05);
 
@@ -21,6 +27,12 @@ public sealed class WeaponDefinition
         if (Ammo < 0 || RoundsPerMinute <= 0.0 || MuzzleVelocityMs <= 0.0 || Damage < 0.0)
         {
             throw new InvalidOperationException($"{aircraftId}: weapon {index} has invalid data.");
+        }
+
+        if (ProjectileMassKg < 0.0 || ProjectileMassKg > 5.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: weapon {index} projectileMassKg must be 0…5.");
         }
     }
 }

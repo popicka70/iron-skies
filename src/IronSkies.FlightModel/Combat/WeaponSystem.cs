@@ -27,6 +27,14 @@ public sealed class WeaponSystem
     private readonly List<Projectile> _projectiles = new();
     private readonly List<DamageTarget> _targets = new();
     private DeterministicRandom _random;
+    private RecoilImpulse _recoil;
+
+    /// <summary>
+    /// The recoil impulse produced by the shots fired on the most recent
+    /// <see cref="Step"/> (body linear and angular impulse, N·s). The simulator applies
+    /// it to the airframe (spec 0012 step 4). Zero when nothing was fired.
+    /// </summary>
+    public RecoilImpulse Recoil => _recoil;
 
     public WeaponSystem(AircraftDefinition definition, ulong randomSeed)
     {
@@ -79,6 +87,7 @@ public sealed class WeaponSystem
         bool fire, Quat orientation, Vec3 position, Vec3 velocity,
         IGroundSurface ground, double dt)
     {
+        _recoil = default;
         foreach (Slot slot in _slots)
         {
             slot.Cooldown -= dt;
@@ -158,7 +167,8 @@ public sealed class WeaponSystem
             1.0,
             (_random.NextDouble() - 0.5) * spread,
             (_random.NextDouble() - 0.5) * spread);
-        Vec3 worldDirection = orientation.Rotate(direction.NormalizedOrZero());
+        Vec3 bodyDirection = direction.NormalizedOrZero();
+        Vec3 worldDirection = orientation.Rotate(bodyDirection);
 
         _projectiles.Add(new Projectile
         {
@@ -166,6 +176,17 @@ public sealed class WeaponSystem
             Velocity = velocity + worldDirection * weapon.MuzzleVelocityMs,
             Damage = weapon.Damage,
         });
+
+        // Recoil: the airframe feels the opposite momentum, applied at the muzzle offset
+        // (so an off-centre gun also yaws/rolls the aircraft). Body frame, N·s.
+        if (weapon.ProjectileMassKg > 0.0)
+        {
+            Vec3 linear = bodyDirection * (-weapon.ProjectileMassKg * weapon.MuzzleVelocityMs);
+            Vec3 angular = Vec3.Cross(weapon.MuzzleOffsetBody, linear);
+            _recoil = new RecoilImpulse(
+                _recoil.LinearBody + linear,
+                _recoil.AngularBody + angular);
+        }
     }
 
     private static Vec3 FirstSphereEntry(
@@ -277,3 +298,9 @@ public sealed class WeaponSystem
         return (point - closest).LengthSquared;
     }
 }
+
+/// <summary>
+/// Recoil impulse from the shots fired in one step, in body coordinates: the linear
+/// impulse (N·s) and the angular impulse (N·m·s) about the CoG (spec 0012 step 4).
+/// </summary>
+public readonly record struct RecoilImpulse(Vec3 LinearBody, Vec3 AngularBody);

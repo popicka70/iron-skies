@@ -441,6 +441,18 @@ public sealed class AircraftSimulator
         PreventTunnel();
         _weapons.Step(c.Fire, State.Orientation, State.Position, State.VelocityEnu, _ground, dt);
 
+        // Weapon recoil: the fired projectiles carry momentum forward, so the airframe is
+        // pushed back and, for an off-centre gun, yawed/rolled (spec 0012 step 4).
+        RecoilImpulse recoil = _weapons.Recoil;
+        if (recoil.LinearBody.LengthSquared > 0.0 || recoil.AngularBody.LengthSquared > 0.0)
+        {
+            State.VelocityEnu += q.Rotate(recoil.LinearBody) / State.MassKg;
+            State.AngularVelocityBody += new Vec3(
+                recoil.AngularBody.X / ixx,
+                recoil.AngularBody.Y / iyy,
+                recoil.AngularBody.Z / izz);
+        }
+
         double mach = airspeed / atm.SpeedOfSoundMs;
         double loadFactor = State.MassKg > 0.0 ? lift / (State.MassKg * Isa.Gravity) : 0.0;
         Telemetry = new FlightTelemetry(

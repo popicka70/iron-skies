@@ -62,8 +62,8 @@ implemented** (verified by reading the code, 2026-12-02):
 3. [x] **Fuel-dependent inertia.** The body inertia is scaled by the current mass
    fraction (opt-in `ScaleInertiaWithFuel`, default false) so a light aircraft has less
    inertia; CoG travel is deferred (step 7).
-4. [ ] **Weapon reaction force.** Apply the recoil impulse (projectile momentum) to the
-   firing aircraft at the muzzle offset each shot.
+4. [x] **Weapon reaction force.** Each shot applies the recoil impulse (projectile
+   momentum) to the firing aircraft at the muzzle offset, via `WeaponSystem.Recoil`.
 5. [ ] **Propwash + ground effect.** Add an optional propwash dynamic-pressure term over
    the wing and a Prandtl/Hoerner ground-effect modifier (both default 0).
 6. [ ] **Buffet + 2-D aero table (Mach).** Extend `AeroTable` to an optional Mach
@@ -113,3 +113,4 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 - 2026-12-02 — step 1: wind + Gauss–Markov turbulence; air-relative α/β/q̄/Mach/thrust.
 - 2026-12-02 — step 2: adverse yaw (CnAileron), roll due to rudder (ClRudder), propeller gyroscopic precession (PropellerInertiaKgM2).
 - 2026-12-02 — step 3: opt-in fuel-dependent inertia (ScaleInertiaWithFuel); default off keeps golden trajectories.
+- 2026-12-02 — step 4: weapon recoil impulse (projectile momentum at the muzzle offset) via WeaponSystem.Recoil.

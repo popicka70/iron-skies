@@ -53,6 +53,10 @@ Integrator: semi-implicit Euler at 240 Hz. An RK4 variant exists behind a flag f
 validation runs; it is not used in production because it complicates determinism and
 costs 4× the force evaluations.
 
+Weapon recoil is applied as a body-frame impulse (linear + angular, from the projectile
+momentum at the muzzle offset) after each shot is spawned, so firing pushes the aircraft
+back and an off-centre gun yaws/rolls it (spec 0012 step 4).
+
 ## 3. Aerodynamics
 
 Dynamic pressure `q̄ = ½ ρ V²`, reference area `S`, mean chord `c̄`, span `b`.
