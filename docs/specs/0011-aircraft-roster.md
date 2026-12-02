@@ -67,7 +67,7 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
 | W1-04 | `ju88-a4` | Junkers Ju 88 A-4 (upgrade) | Axis | bomber | B | x | x | x | x | x | | | x | needs S1 + S2 |
 | W1-05 | `b17g` | Boeing B-17G Flying Fortress | Allied | heavy bomber | B | | | | | | | | | needs S1, S2, S4 |
 | W1-06 | `lancaster-b1` | Avro Lancaster B.I | Allied | heavy bomber | B | | | | | | | | | night bomber; S1, S2, S4 |
-| W1-07 | `c47` | Douglas C-47 Skytrain / Dakota | Allied | transport | B | | | | | | | | | D-Day drops; invasion stripes; S1 |
+| W1-07 | `c47` | Douglas C-47 Skytrain / Dakota | Allied | transport | B | | | | | | | | | D-Day drops; invasion stripes; S1. Column 1: public-domain NASA Dryden EG-0016-01 C-47/R4D general arrangement (PD-USGov-NASA), committed with `.LICENSE`; the C-47A-DL/-DK target has no external-airframe delta from the C-47, so no blueprint band is excluded; the drawing omits the astrodome, added from the C-47 arrangement. Target 3X-W, 42-92847, 87th TCS/438th TCG, June 1944. |
 | W1-08 | `b26b` | Martin B-26B Marauder | Allied | medium bomber | B | | | | | | | | | Normandy bridges; S1, S2 |
 
 ### Wave 2 — late war, North-West Europe

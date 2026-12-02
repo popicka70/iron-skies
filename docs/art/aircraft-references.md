@@ -25,6 +25,7 @@ published dimensions. They override any drawing or photo measurement.
 | Fw 190 A-8 | 10.51 m | 9.00 m | 3.95 m published; 3.05 m modelled over the wheels with the prop disc | 18.30 m² | BMW 801 D-2 radial; bubble canopy; ETC 501 rack |
 | P-47D-25-RE | 12.42 m | 11.00 m | 4.32 m published (14 ft 2 in); secondary summaries quote 4.47 m (14 ft 8 in, the P-47N figure) | 27.87 m² | R-2800-59 with turbo; Curtiss Electric 3.71 m paddle prop; bubble canopy, no dorsal fillet |
 | Hawker Typhoon Mk Ib (late 1944) | 12.67 m (41 ft 7 in) | 9.73 m (31 ft 11½ in) | 4.66 m published (15 ft 4 in) | 25.92 m² (279 ft²) | Napier Sabre IIA/IIB H-24, 2,180–2,200 hp; four-blade de Havilland 4.27 m (14 ft) prop; chin radiator; bubble canopy; enlarged Tempest-type tailplane |
+| Douglas C-47A-DL/-DK Skytrain | 29.11 m (95 ft 6 in) | 19.43 m (63 ft 9 in) | 5.16 m (16 ft 11 in) | 91.70 m² (987 ft²) | two Pratt & Whitney R-1830-92 Twin Wasp, 1,200 hp take-off; Hamilton Standard three-blade constant-speed prop, 3.505 m (11 ft 6 in); C-47A = 24 V electrical system (external airframe unchanged from the C-47) |
 
 Body origin is the CoG in `aircraft.json` gear geometry, not the ground. In Blender:
 nose **+Y**, up **+Z**, right **+X**, metres. Export converts to Godot **−Z forward**.
@@ -482,6 +483,42 @@ renders as an opaque block (shared with the P-47), the main gear has no doors,
 and the 2D panel stays imperial. In-flight shots:
 `docs/media/aircraft/snapshots/inflight/typhoon-1b-chase.jpg` and
 `...-cockpit.jpg` (Type G sight, RAF-style panel, imperial HUD).
+
+## Douglas C-47A-DL/-DK Skytrain
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| NASA Dryden Flight Research Center, *Douglas C-47/R4D Skytrain 3-view line drawings*, NASA Photo ID EG-0016-01 (February 1998) — <https://www1.dfrc.nasa.gov/Gallery/Graphics/C-47/Large/EG-0016-01.gif>, Commons file page <https://commons.wikimedia.org/wiki/File:Douglas_C-47_Skytrain_3-view_line_drawing.gif> | plan, front and side outlines traced into `profiles.json` | **Public domain** (US federal government work, PD-USGov-NASA, 17 U.S.C. § 105) | drawing committed in `docs/art/reference/c47/c47-nasa-EG-0016-01.png` with sibling `.LICENSE`; model CC BY 4.0 | 2,919 × 1,939 px thin-line general arrangement at c. 62–63 px/m. Plan nose right / span vertical, front view top right, side nose left. It shows the C-47 stepped cockpit, port cargo door, nacelles, fixed tailwheel and rounded fin/rudder. |
+| Douglas C-47A-DL/-DK *Pilot's Flight Operating Instructions* / USAAF Standard Aircraft Characteristics and Douglas data sheets (see `validation.md`) | weights, engine ratings, speed/climb/stall/ceiling anchors | public data / US federal work | no | Not a shape source. |
+| Wikimedia Commons, `Category:42-92847 (aircraft)` — preserved C-47A-15-DK 42-92847 "That's All, Brother", 87th TCS / 438th TCG, June 1944 | marking layout cross-check (both sides, fin, stripes) | varies per file (CC BY / CC BY-SA) | no | reference-only; used only to read the 3X-W code and yellow serial arrangement, never traced. |
+
+Shape notes and the drawing delta:
+
+- The drawing is a **C-47/R4D**, not a civil DC-3: it carries the stepped
+  military cockpit, the large port cargo door aft of the wing and the C-47
+  tail cone. The target **C-47A-DL/-DK** differs from the C-47 only in the
+  24 V electrical system and minor equipment; there is **no external airframe
+  delta**, so no region is excluded from the blueprint score.
+- The astrodome (the clear navigation bubble on the cabin roof behind the
+  cockpit) is not drawn on the sheet; it is added from the C-47 arrangement
+  and is listed as a model feature, not as an excluded drawing band.
+- Round-section fuselage of near-constant diameter, tapering into the tail;
+  stepped cockpit glazing with a flat windscreen and side panes; large double
+  cargo door on the port side aft of the wing; small passenger door forward.
+- Wing: tapered outer panels with a swept leading edge and an almost straight
+  trailing edge; the centre section is flat and the dihedral (about 5°) is on
+  the outer panels only. Two R-1830 nacelles; the main gear retracts aft into
+  the nacelles and the wheels remain partly exposed when retracted.
+- Tailplane dihedral 0 (the drawing's front view shows it flat); fixed
+  tailwheel; large rounded fin and rudder with trim tabs.
+- Paint: USAAF Olive Drab 41 over Neutral Gray 43, star-and-bar (1943–47
+  pattern with blue outline and bars), full-wrap June 1944 invasion stripes on
+  the rear fuselage and both wing surfaces, 87th TCS code `3X` on the forward
+  fuselage, individual letter `W` and yellow serial `292847` on the fin.
+
+Measured dimensions and the model results are recorded below once the loft is
+scored; the authoritative figures are span 29.11 m, length 19.43 m, height
+5.16 m, wing area 91.70 m².
 
 ## In-engine snapshot review (2026-11-28)
 
