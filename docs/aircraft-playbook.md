@@ -663,16 +663,24 @@ is **31 MB**.
    national insignia aft of the wing trailing edge, not over the wing root.
 
 
-28. **A cutaway general arrangement is not a mask source; use a solid recognition
-    card.** The B-17F T.O. 01-20EF-2 sheet is a beautiful 55 px/m line drawing,
-    but it draws the internal structure: the skin lines are broken at every
-    hatch, window and panel, so the flood fill runs through the whole fuselage.
-    Inking the interior turns the mask into a hand-traced outline. The 1950
-    FM 30-30 B-17G card is a solid silhouette of the correct G variant (chin
-    turret included) and its side/plan agree on the wing station; use it for
-    the masks and keep the high-resolution sheet for the nose/glazing/nacelle
-    cross-check. Check that the card is a solid black silhouette at native
-    scale before cropping.
+28. **Internal arrangement detail is not the same as an open outline.** The
+    B-17G rework first rejected the B-17F T.O. 01-20EF-2 general arrangement as
+    a "cutaway" and fell back to the 1950 FM 30-30 card. That was the wrong
+    call: the card is a halftone photograph-like silhouette whose white star
+    and codes punch holes in the mask (the side mask lost the fin and
+    tailplane and scored 0.543). The T.O. sheet is a **dimensioned general
+    arrangement with internal detail**, but its outer skin line is continuous
+    on all three views, so it is the better mask source (side 0.939, plan
+    0.954 after the rebuild). What makes a sheet unusable is not cutaway
+    detail *inside* the skin; it is (a) a **halftone/photo fill** with white
+    markings punched through the silhouette, (b) **open skin lines** where the
+    flood fill escapes through a hatch, door or wheel well, and (c) views that
+    disagree with each other or with the printed dimensions. Treat the
+    internal cutaways as holes: ink each one solid *inside its own drawn
+    outline* (cockpit, engine bay, waist window, tailplane section), and
+    re-ink the belly/skin line where the cutaway leaves it open. Do not type a
+    `silhouette_polygon`. Check the flood-fill result on the mask-on-source at
+    native scale before believing an IoU.
 
 29. **A recognition-card side is often vertically compressed.** The B-17G
     card's drawn fin-top-to-belly height is 3.5 m; the published height is
