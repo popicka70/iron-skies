@@ -1,0 +1,207 @@
+{
+  "id": "c47",
+  "displayName": "Douglas C-47A Skytrain",
+  "notes": "Twin R-1830-92 transport data set. Aero coefficients, inertia and the power curve are engineering estimates shaped to the published C-47A anchors; see validation.md.",
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 8500.0,
+  "fuelMassKg": 2000.0,
+  "wingAreaM2": 91.7,
+  "wingSpanM": 29.11,
+  "meanChordM": 3.15,
+  "cl0": 0.2,
+  "clAlphaPerRad": 4.8,
+  "clElevatorPerRad": 0.12,
+  "clFlapsPerUnit": 0.35,
+  "alphaStallDeg": 16.0,
+  "stallBlendDeg": 3.0,
+  "cd0": 0.028,
+  "oswaldEfficiency": 0.78,
+  "cdGear": 0.02,
+  "cdFlapsPerUnit": 0.04,
+  "cdRadiator": 0.004,
+  "cyBetaPerRad": 0.3,
+  "cm0": 0.02,
+  "cmAlphaPerRad": -0.45,
+  "cmElevatorPerRad": 0.35,
+  "cmQ": -12.0,
+  "clBetaPerRad": -0.06,
+  "clAileronPerRad": 0.03,
+  "clP": -0.6,
+  "cnBetaPerRad": 0.12,
+  "cnRudderPerRad": 0.05,
+  "cnR": -0.15,
+  "ixxKgM2": 70000.0,
+  "iyyKgM2": 180000.0,
+  "izzKgM2": 220000.0,
+  "maxStaticThrustN": 12000.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.22,
+  "propellerEfficiency": 0.8,
+  "idleRpm": 600,
+  "maxRpm": 2700,
+  "rpmLagSeconds": 1.8,
+  "maxManifoldPressureInHg": 44,
+  "boostLimitSeconds": 300,
+  "coolantMaxC": 120,
+  "oilMaxC": 95,
+  "engines": [
+    {
+      "id": "left",
+      "positionM": [
+        -1.75,
+        -4.35,
+        2.145
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.505,
+      "enginePowerHp": [
+        [
+          0,
+          1200
+        ],
+        [
+          2680,
+          1150
+        ],
+        [
+          4500,
+          950
+        ],
+        [
+          6000,
+          760
+        ],
+        [
+          7000,
+          650
+        ],
+        [
+          8000,
+          520
+        ],
+        [
+          10000,
+          300
+        ]
+      ],
+      "maxStaticThrustN": 12000.0,
+      "fuelBurnKgPerSecondAtFullThrottle": 0.22,
+      "propellerEfficiency": 0.8,
+      "idleRpm": 600,
+      "maxRpm": 2700,
+      "rpmLagSeconds": 1.8,
+      "maxManifoldPressureInHg": 44,
+      "boostLimitSeconds": 300,
+      "coolantMaxC": 120,
+      "oilMaxC": 95
+    },
+    {
+      "id": "right",
+      "positionM": [
+        -1.75,
+        4.35,
+        2.145
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.505,
+      "enginePowerHp": [
+        [
+          0,
+          1200
+        ],
+        [
+          2680,
+          1150
+        ],
+        [
+          4500,
+          950
+        ],
+        [
+          6000,
+          760
+        ],
+        [
+          7000,
+          650
+        ],
+        [
+          8000,
+          520
+        ],
+        [
+          10000,
+          300
+        ]
+      ],
+      "maxStaticThrustN": 12000.0,
+      "fuelBurnKgPerSecondAtFullThrottle": 0.22,
+      "propellerEfficiency": 0.8,
+      "idleRpm": 600,
+      "maxRpm": 2700,
+      "rpmLagSeconds": 1.8,
+      "maxManifoldPressureInHg": 44,
+      "boostLimitSeconds": 300,
+      "coolantMaxC": 120,
+      "oilMaxC": 95
+    }
+  ],
+  "trimElevatorAuthority": 0.3,
+  "trimAileronAuthority": 0.1,
+  "trimRudderAuthority": 0.2,
+  "flapTravelSeconds": 14.0,
+  "gearTravelSeconds": 14.0,
+  "gear": [
+    {
+      "contact": [
+        -1.0,
+        -4.35,
+        3.74
+      ],
+      "spring": 150000,
+      "damping": 15000,
+      "maxCompression": 0.5,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        -1.0,
+        4.35,
+        3.74
+      ],
+      "spring": 150000,
+      "damping": 15000,
+      "maxCompression": 0.5,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        -8.5,
+        0.0,
+        3.74
+      ],
+      "spring": 100000,
+      "damping": 8000,
+      "maxCompression": 0.5,
+      "rollingFriction": 0.05,
+      "lateralFriction": 0.5,
+      "braked": false,
+      "steerable": true
+    }
+  ],
+  "weapons": [],
+  "structuralHealth": 2500.0
+}

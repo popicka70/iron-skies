@@ -1960,10 +1960,11 @@ public partial class Main : Node3D
             : AircraftState.CreateOnGround(
                 _definition, ground, eastMeters: east, northMeters: north);
         _sim = new AircraftSimulator(_definition, state, _ground, obstacles: _obstacles);
-        if (airborne)
-        {
-            _sim.SetGearAndFlaps(0.0, 0.0);
-        }
+        // A ground start must begin with the gear fully extended; otherwise the
+        // gear contacts are inactive for the travel time and the aircraft falls
+        // through the runway before the legs reach the ground (the Ju 88 and
+        // C-47 takeoff tests both stalled at 0 m/s because of this).
+        _sim.SetGearAndFlaps(airborne ? 0.0 : 1.0, 0.0);
 
         if (structuresStart)
         {
