@@ -275,6 +275,32 @@ class EraModernRuleTests(unittest.TestCase):
     def test_hall_rule_absent_is_off(self):
         self.assertIsNone(bs.drop_reason(self.hall(), self.era_without("modern_halls")))
 
+    def test_englisch_keeps_period_hangars_and_works_out_of_modern_halls(self):
+        # R11: a wartime hangar carries `aeroway`, and the named 1944 works
+        # (Rolls-Royce Derby, Castle Bromwich, Don Valley, Barrow, Liverpool
+        # docks) must not be dropped as modern business-park halls. The escapes
+        # are data (keep_tags/keep_name_contains), so R04's england era keeps
+        # the same hangar as a hall: absent key = off, earlier bundles unchanged.
+        era = copy.deepcopy(sc.load_era("englisch"))
+        era["drop"].pop("post_war_airports", None)
+        era["drop"].pop("post_war_estates", None)
+        era["drop"].pop("new_towns", None)
+        for tags in (
+                {"building": "hangar", "aeroway": "hangar"},
+                {"building": "yes", "aeroway": "hangar"},
+                {"building": "yes", "name": "Rolls-Royce Derby works"},
+                {"building": "yes", "name": "Castle Bromwich Works"},
+                {"building": "yes", "name": "Don Valley Steelworks"},
+                {"building": "yes", "name": "Barrow Shipyard"},
+                {"building": "yes", "name": "Albert Dock warehouse"}):
+            with self.subTest(tags=tags):
+                self.assertIsNone(bs.drop_reason(self.hall(tags), era))
+        self.assertEqual(bs.drop_reason(self.hall({"building": "industrial"}), era),
+                         "halls")
+        self.assertEqual(bs.drop_reason(
+            self.hall({"building": "yes", "aeroway": "hangar"}),
+            sc.load_era("england")), "halls")
+
     def test_landuse_drop_list_is_data_driven(self):
         # Retail/commercial polygons still drop every building (the pre-existing
         # rule); industrial landuse no longer drops small period buildings.
@@ -531,6 +557,28 @@ class EraSiteRuleTests(unittest.TestCase):
     def test_post_war_estate_rule_absent_is_off(self):
         self.assertIsNone(bs.drop_reason(self.house(), self.era_with()))
 
+    def test_englisch_milton_keynes_site_projects_and_keeps_old_cores(self):
+        # R11 data check: the new-town circle must land on central Milton
+        # Keynes, while Bletchley's core-only entry protects the old town even
+        # though the wide circle also contains it.
+        era = copy.deepcopy(sc.load_era("englisch"))
+        theatre = sc.Theatre("test", sc.CRS, sc.ORIGIN_EASTING,
+                             sc.ORIGIN_NORTHING,
+                             (-500000.0, 0.0, 200000.0, 600000.0), "A", {},
+                             Path("/tmp/does-not-exist.lock"))
+        bs.prepare_era_sites(era, theatre)
+        sites = {site["name"]: site for site in era["drop"]["new_towns"]["site"]}
+        mk = sites["Milton Keynes"]
+        bletchley = sites["Milton Keynes (Bletchley)"]
+        self.assertEqual(
+            bs.drop_reason(self.house(x=mk["east_m"] + 1000.0,
+                                      y=mk["north_m"] - 500.0), era),
+            "new_town")
+        self.assertIsNone(bs.drop_reason(
+            self.house(x=bletchley["east_m"], y=bletchley["north_m"]), era))
+        self.assertIsNone(bs.drop_reason(
+            self.house(x=mk["east_m"] + 9000.0, y=mk["north_m"]), era))
+
     def test_settlement_radius_names_override_one_place(self):
         # The London place=city node gets 8,000 m; a village node keeps its
         # rank radius. Absent the table, the city keeps 3,000 m.
@@ -711,6 +759,90 @@ class EraDefaultsTests(unittest.TestCase):
                 self.assertTrue(all(0 <= i < len(palette["roofs"])
                                     for i in entry["roofs"]))
                 self.assertIn(entry["style"], range(8))
+
+    def test_englisch_era_and_palette_cover_the_r11_region(self):
+        # R11's one era/palette covers the British range; the diagnosis-driven
+        # circle tables are present and the palette has eight variants per
+        # archetype over the extended wall/roof rows.
+        era = sc.load_era("englisch")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "englisch")
+        self.assertEqual(era["drop"]["max_levels"], 5)
+        self.assertIn("aeroway", era["drop"]["modern_halls"]["keep_tags"])
+        self.assertIn("Rolls-Royce",
+                      era["drop"]["modern_halls"]["keep_name_contains"])
+        for table in ("new_towns", "post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        new_towns = {site["name"] for site in era["drop"]["new_towns"]["site"]}
+        for site in ("Milton Keynes", "Milton Keynes (Bletchley)", "Telford",
+                     "Telford (Wellington)", "Warrington (Birchwood)"):
+            self.assertIn(site, new_towns)
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Peterborough Orton", "Sheffield Park Hill",
+                     "Birmingham Bull Ring", "Cardiff Bay", "Sizewell nuclear power station",
+                     "Hinkley Point nuclear power station",
+                     "Wylfa nuclear power station", "Drax power station",
+                     "Ratcliffe power station", "Didcot power station",
+                     "Watford Gap services (M1)", "Keele services (M6)",
+                     "Leigh Delamere services (M4)", "Magor services (M4)"):
+            self.assertIn(site, estates)
+        airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
+        for site in ("Manchester Airport terminal", "East Midlands Airport terminal",
+                     "Birmingham Airport terminal"):
+            self.assertIn(site, airports)
+        for table in (era["drop"]["new_towns"], era["drop"]["post_war_estates"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site["keep_core_m"])
+        for site in era["drop"]["post_war_airports"]["site"]:
+            with self.subTest(site=site["name"]):
+                self.assertGreater(site["radius_m"], 0)
+        for name in ("Birmingham", "Manchester", "Liverpool", "Leeds",
+                     "Sheffield", "Bristol", "Cardiff", "Swansea"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 2500)
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/englisch.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertGreaterEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_englisch_bridge_keep_and_drop_lists(self):
+        # R11 named crossings: the same-site 1972-80 Britannia rebuild and the
+        # pedestrian Iron Bridge are drawn by id; the 1961 Tamar and Silver
+        # Jubilee decks and the 1981 Humber decks are dropped by id because OSM
+        # gives them no date. Absent lists = off (england keeps the same deck).
+        era = sc.load_era("englisch")
+        self.assertIn(36934852, era["bridges"]["keep"])
+        self.assertIn(33181114, era["bridges"]["keep"])
+        self.assertIn(3578235, era["bridges"]["keep"])
+        for way_id in (155866686, 5007045, 3996808):
+            self.assertIn(way_id, era["bridges"]["drop"])
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, era, 155866686)
+        self.assertEqual((kind, reason), (None, "bridge_drop"))
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "pedestrian"}, era, 33181114)
+        self.assertEqual(kind, "minor")
+        self.assertEqual(reason, "bridge_keep")
+        old = sc.load_era("england")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, old, 155866686)
+        self.assertEqual((kind, reason), ("primary", "road"))
 
     def test_sueddeutsch_era_and_palette_cover_the_r10_region(self):
         # R10's one era/palette covers the Franconian/Swabian, Old Bavarian,

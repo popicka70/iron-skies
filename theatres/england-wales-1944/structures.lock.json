@@ -1,0 +1,46 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C18": "928f53bc29414638ecf809daa17fbfa95a3ff4dee66b11bb721bcd49f5770fae",
+      "R3_C19": "927bbf40ce1535b21fed7617fbf65213ec120ff57326d7321104c66b1897d70c",
+      "R4_C18": "c42c4b28b56d1e926586187dfaf93a8d8726159563dfe29b5f5a9417e5767aaf",
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289"
+    },
+    "tiles": [
+      "R3_C18",
+      "R3_C19",
+      "R4_C18",
+      "R4_C19"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 1721073984,
+      "file": "england-261201.osm.pbf",
+      "region": "europe/united-kingdom/england",
+      "sha256": "70e56a851137d4cb495e570d68a1fc6e12655f86a09c3b619e483c5a4dfecb32"
+    },
+    {
+      "bytes": 152100233,
+      "file": "wales-261201.osm.pbf",
+      "region": "europe/united-kingdom/wales",
+      "sha256": "9e9831ee24cfd659acf8faf8da04eabfc0c4ae6121fd944cb32da2505bc04947"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 11945,
+      "file": "england.poly",
+      "region": "europe/united-kingdom/england",
+      "sha256": "2a3f3f0b6716d52990a973835789227a190e2c1770e33acacb15241685e96b53"
+    },
+    {
+      "bytes": 10767,
+      "file": "wales.poly",
+      "region": "europe/united-kingdom/wales",
+      "sha256": "c7b9cf40de410cc5821c71469a15fc1b5c0a5b12190cc10968df533ec7eda08f"
+    }
+  ]
+}
