@@ -554,7 +554,10 @@ the NASA planform is used for the silhouette; the FDM uses the published area.
 The fuselage is 2.80 m wide (half-width 1.40 m) against the 2.4-2.7 m published
 external width; the mid anchors were set from the drawing, not the span.
 The model sits level rather than tail-down because the sim contact z is taken
-from the same ground line for all three legs. These are visual defects to fix,
+from the same ground line for all three legs. The flat bottom render
+(`bottom.jpg`) shows the lower starboard-wing star-and-bar and the chordwise
+wing stripes; the lower port wing has none, as specified. The dark underside in
+that render is the unlit workbench bottom, not a paint gap. These are visual defects to fix,
 not data changes. Takeoff is blocked by the twin ground-contact bug recorded in
 `validation.md`.
 
