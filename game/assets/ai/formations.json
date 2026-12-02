@@ -5,6 +5,7 @@
     {
       "id": "combat-box",
       "referenceWingSpanM": 21.64,
+      "closeUpGroupSize": 7,
       "source": {
         "name": "Orvil A. Anderson, Eighth Air Force: Tactical Development, 1942-1945 (USAAF history, public domain); layouts are simplified for the simulator",
         "url": "https://archive.org/details/EighthAirForce00"
@@ -36,6 +37,7 @@
     {
       "id": "stream",
       "referenceWingSpanM": 21.64,
+      "closeUpGroupSize": 36,
       "source": {
         "name": "RAF Bomber Command bomber-stream doctrine (common route, allotted height bands and time slots); corridor values are an original game-scale parameterisation"
       },
@@ -46,6 +48,7 @@
     {
       "id": "vic",
       "referenceWingSpanM": 11.2,
+      "closeUpGroupSize": 3,
       "source": {
         "name": "Generic three-aircraft vic used as a reusable game formation"
       },
@@ -58,6 +61,7 @@
     {
       "id": "echelon",
       "referenceWingSpanM": 11.2,
+      "closeUpGroupSize": 4,
       "source": {
         "name": "Generic four-aircraft right echelon used as a reusable game formation"
       },

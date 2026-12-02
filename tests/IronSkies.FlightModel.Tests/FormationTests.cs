@@ -46,6 +46,23 @@ public class FormationTests
     }
 
     [Fact]
+    public void Formation_LeaderLossKeepsOtherSquadronsInTheirSlots()
+    {
+        var formation = CreateFormation(18);
+        var states = CreateStates(18);
+        var destroyed = new bool[18];
+        var controls = new Controls[18];
+        destroyed[0] = true;
+
+        formation.Compute(states, destroyed, controls, Dt);
+
+        Assert.Equal(0, formation.SlotIndexFor(1));
+        Assert.Equal(1, formation.SlotIndexFor(2));
+        Assert.Equal(7, formation.SlotIndexFor(7));
+        Assert.Equal(14, formation.SlotIndexFor(14));
+    }
+
+    [Fact]
     public void Formation_SeparationOverridesStationTarget()
     {
         var formation = CreateFormation(3);

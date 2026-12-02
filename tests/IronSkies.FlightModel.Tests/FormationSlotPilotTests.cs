@@ -48,6 +48,7 @@ public class FormationSlotPilotTests
 
         for (int tick = 0; tick < (int)(quarterTurnSeconds * 240.0); tick++)
         {
+            leader.AngularVelocityBody = new Vec3(0.0, 0.0, turnRate);
             _ = pilot.Compute(follower, leader, slot, 0.74, bank, Dt);
             maximumError = DeterministicMath.Max(
                 maximumError, pilot.StationErrorMeters);

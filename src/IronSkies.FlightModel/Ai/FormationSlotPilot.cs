@@ -14,14 +14,14 @@ public sealed class FormationSlotPilot
     private readonly double _bankLimitRad;
     private double _throttleIntegral;
 
-    public FormationSlotPilot(double bankLimitRad = 25.0 * DeterministicMath.DegToRad)
+    public FormationSlotPilot(double bankLimitRad = 30.0 * DeterministicMath.DegToRad)
     {
         if (!double.IsFinite(bankLimitRad)
             || bankLimitRad <= 0.0
-            || bankLimitRad > 30.0 * DeterministicMath.DegToRad)
+            || bankLimitRad > 45.0 * DeterministicMath.DegToRad)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(bankLimitRad), "Slot bank limit must be in (0, 30] degrees.");
+                nameof(bankLimitRad), "Slot bank limit must be in (0, 45] degrees.");
         }
 
         _bankLimitRad = bankLimitRad;
@@ -33,6 +33,12 @@ public sealed class FormationSlotPilot
     public double DesiredPitchRad { get; private set; }
     public double DesiredAirspeedMs { get; private set; }
     public double DesiredThrottle { get; private set; }
+
+    /// <summary>Clears integral state when the assigned slot changes.</summary>
+    public void Reset()
+    {
+        _throttleIntegral = 0.0;
+    }
 
     /// <summary>
     /// Computes controls toward <paramref name="slot"/> relative to the leader.
@@ -69,25 +75,32 @@ public sealed class FormationSlotPilot
             DeterministicMath.Sqrt(forward.X * forward.X + forward.Y * forward.Y));
         double bank = DeterministicMath.Atan2(-right.Z, up.Z);
 
-        double desiredVelocityX = leader.VelocityEnu.X + error.X * 0.15;
-        double desiredVelocityY = leader.VelocityEnu.Y + error.Y * 0.15;
-        double desiredHeading = DeterministicMath.Atan2(desiredVelocityX, desiredVelocityY);
-        double headingError = NormalizeAngle(desiredHeading - heading);
-        DesiredBankRad = DeterministicMath.Clamp(
-            leaderBankRad + headingError * 1.15,
-            -_bankLimitRad,
-            _bankLimitRad);
-
         double leaderSpeed = leader.VelocityEnu.Length;
-        double selfSpeed = self.VelocityEnu.Length;
         double cosLeaderBank = DeterministicMath.Cos(leaderBankRad);
         double turnRate = DeterministicMath.Abs(cosLeaderBank) > 1e-6
             ? GravityMs2 * DeterministicMath.Sin(leaderBankRad)
                 / (DeterministicMath.Max(leaderSpeed, 20.0) * cosLeaderBank)
             : 0.0;
+        Vec3 slotVelocity = leaderForward
+                * (leaderSpeed - turnRate * slot.RightMeters)
+            - leaderRight * (turnRate * slot.BackMeters);
+        double desiredVelocityX = slotVelocity.X
+            + error.X * 0.65
+            + (slotVelocity.X - self.VelocityEnu.X) * 0.80;
+        double desiredVelocityY = slotVelocity.Y
+            + error.Y * 0.65
+            + (slotVelocity.Y - self.VelocityEnu.Y) * 0.80;
+        double desiredHeading = DeterministicMath.Atan2(desiredVelocityX, desiredVelocityY);
+        double headingError = NormalizeAngle(desiredHeading - heading);
+        DesiredBankRad = DeterministicMath.Clamp(
+            leaderBankRad + headingError * 2.50,
+            -_bankLimitRad,
+            _bankLimitRad);
+
+        double selfSpeed = self.VelocityEnu.Length;
         double forwardError = error.Dot(forward);
         DesiredAirspeedMs = DeterministicMath.Clamp(
-            leaderSpeed - turnRate * slot.RightMeters + forwardError * 0.12,
+            leaderSpeed - turnRate * slot.RightMeters + forwardError * 0.65,
             35.0,
             leaderSpeed * 1.25);
         double speedError = DesiredAirspeedMs - selfSpeed;
@@ -105,7 +118,7 @@ public sealed class FormationSlotPilot
 
         double downError = error.Dot(-up);
         double desiredVerticalSpeed = DeterministicMath.Clamp(
-            downError * -0.10,
+            downError * -0.30,
             -8.0,
             8.0);
         DesiredPitchRad = DeterministicMath.Clamp(
@@ -123,24 +136,28 @@ public sealed class FormationSlotPilot
         }
 
         double aileron = DeterministicMath.Clamp(
-            (DesiredBankRad - bank) * 2.7 - self.AngularVelocityBody.X * 0.70,
+            (DesiredBankRad - bank) * 3.5 - self.AngularVelocityBody.X * 0.90,
             -1.0,
             1.0);
         double elevator = DeterministicMath.Clamp(
-            (DesiredPitchRad - pitch) * 3.0 - self.AngularVelocityBody.Y * 0.60,
+            (DesiredPitchRad - pitch) * 5.0 - self.AngularVelocityBody.Y * 0.80,
             -1.0,
             1.0);
         double rudder = DeterministicMath.Clamp(
             headingError * 0.10 - self.AngularVelocityBody.Z * 0.35,
             -0.45,
             0.45);
+        double flaps = DeterministicMath.Abs(leaderBankRad) < 2.0 * DeterministicMath.DegToRad
+            && forwardError < -20.0
+            ? DeterministicMath.Min(1.0, -forwardError * 0.008)
+            : 0.0;
 
         return new Controls(
             Elevator: elevator,
             Aileron: aileron,
             Rudder: rudder,
             Throttle: DesiredThrottle,
-            Flaps: 0.0,
+            Flaps: flaps,
             GearDown: 0.0,
             Radiator: 0.5,
             Mixture: 0.9,

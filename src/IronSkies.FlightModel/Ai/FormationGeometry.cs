@@ -22,17 +22,20 @@ public sealed class FormationGeometry
         string id,
         double minimumSeparationMeters,
         double referenceWingSpanMeters,
+        int closeUpGroupSize,
         FormationSlot[] slots)
     {
         Id = id;
         MinimumSeparationMeters = minimumSeparationMeters;
         ReferenceWingSpanMeters = referenceWingSpanMeters;
+        CloseUpGroupSize = closeUpGroupSize;
         Slots = slots;
     }
 
     public string Id { get; }
     public double MinimumSeparationMeters { get; }
     public double ReferenceWingSpanMeters { get; }
+    public int CloseUpGroupSize { get; }
     public FormationSlot[] Slots { get; }
 }
 
@@ -176,6 +179,7 @@ public sealed class FormationCatalog
             template.Id,
             _minimumSeparationMeters,
             template.ReferenceWingSpanMeters,
+            template.CloseUpGroupSize,
             slots);
     }
 
@@ -206,8 +210,20 @@ public sealed class FormationCatalog
             throw new InvalidDataException($"formations[{index}].source.name is required.");
         }
 
+        if (dto.CloseUpGroupSize <= 0)
+        {
+            throw new InvalidDataException(
+                $"formations[{index}].closeUpGroupSize must be positive.");
+        }
+
         if (dto.Slots is { Length: > 0 })
         {
+            if (dto.CloseUpGroupSize > dto.Slots.Length)
+            {
+                throw new InvalidDataException(
+                    $"Formation '{id}' close-up group exceeds its slot count.");
+            }
+
             var slots = new FormationSlot[dto.Slots.Length];
             for (int slotIndex = 0; slotIndex < dto.Slots.Length; slotIndex++)
             {
@@ -231,14 +247,19 @@ public sealed class FormationCatalog
                 id,
                 dto.ReferenceWingSpanM,
                 slots,
-                null);
+                dto.CloseUpGroupSize,
+                maxSlots: null);
         }
 
         double[] spacing = RequireVector(
             dto.ColumnStepM, $"formations[{index}].columnStepM");
         double[] scatter = RequireVector(
             dto.ScatterM, $"formations[{index}].scatterM");
-        if (dto.MaxSlots <= 1 || spacing[1] <= 0.0 || scatter[0] < 0.0 || scatter[2] < 0.0)
+        if (dto.MaxSlots <= 1
+            || dto.CloseUpGroupSize > dto.MaxSlots
+            || spacing[1] <= 0.0
+            || scatter[0] < 0.0
+            || scatter[2] < 0.0)
         {
             throw new InvalidDataException(
                 $"Formation '{id}' needs maxSlots > 1, positive along-track spacing and non-negative scatter.");
@@ -248,6 +269,7 @@ public sealed class FormationCatalog
             id,
             dto.ReferenceWingSpanM,
             slots: null,
+            closeUpGroupSize: dto.CloseUpGroupSize,
             maxSlots: dto.MaxSlots,
             columnStep: new FormationSlot(spacing[0], spacing[1], spacing[2]),
             scatter: new FormationSlot(scatter[0], 0.0, scatter[2]));
@@ -292,6 +314,7 @@ public sealed class FormationCatalog
             string id,
             double referenceWingSpanMeters,
             FormationSlot[]? slots,
+            int closeUpGroupSize,
             int? maxSlots,
             FormationSlot columnStep = default,
             FormationSlot scatter = default)
@@ -299,6 +322,7 @@ public sealed class FormationCatalog
             Id = id;
             ReferenceWingSpanMeters = referenceWingSpanMeters;
             Slots = slots;
+            CloseUpGroupSize = closeUpGroupSize;
             MaxSlots = slots?.Length ?? maxSlots!.Value;
             ColumnStep = columnStep;
             Scatter = scatter;
@@ -306,6 +330,7 @@ public sealed class FormationCatalog
 
         public string Id { get; }
         public double ReferenceWingSpanMeters { get; }
+        public int CloseUpGroupSize { get; }
         public int MaxSlots { get; }
         public FormationSlot[]? Slots { get; }
         public FormationSlot ColumnStep { get; }
@@ -324,6 +349,7 @@ internal sealed class FormationDto
 {
     public string? Id { get; init; }
     public double ReferenceWingSpanM { get; init; }
+    public int CloseUpGroupSize { get; init; }
     public FormationSourceDto? Source { get; init; }
     public double[][]? Slots { get; init; }
     public int MaxSlots { get; init; }

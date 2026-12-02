@@ -100,7 +100,7 @@ Lancaster) as missions rather than single targets.
 5. [x] `Formation` (assignment, separation, succession, close-up) + tests.
 6. [x] Allocation and determinism tests for the formation tick (two identical runs of an
    18-ship box for 120 s → identical states bit for bit; no allocations per tick).
-7. [ ] Game wiring: `--formation combat-box|stream` and `--formation-size N` options for the
+7. [x] Game wiring: `--formation combat-box|stream` and `--formation-size N` options for the
    bomber mission (default off = today), `--formation-type <aircraft-id>` (default `b26b`),
    and a headless `--formation-test` that flies the box through a route and prints the
    metrics below. Visuals use the existing tier-B impostor/LOD path.
@@ -138,6 +138,11 @@ bombers in view (`tools/check_render_perf.py` or the in-game FPS line) — repor
   later step on top of this.
 - **Network:** formation AI runs on the authoritative server like every other AI; clients
   only interpolate. No new wire messages in this spec.
+- **Acceptance follow-up:** the first B-26B full-FDM combat-box run meets level/turn
+  station keeping, leader succession and safety, but the 1.5× target separation guard still
+  allows a turn-time 18.50 m closest approach and the 60 s close-up mean is 75.02 m.
+  Direct collision-control overrides were rejected because they produced unsafe alpha;
+  this remains open before the spec can be marked done.
 
 ## Remaining work
 
@@ -160,3 +165,5 @@ bombers in view (`tools/check_render_perf.py` or the in-game FPS line) — repor
   deterministic minimum-separation target overrides with formation ownership tests.
 - 2026-12-02 — step 6: added a zero-allocation 10,000-tick assertion and bit-for-bit state
   comparison for two 18-aircraft combat-box runs of 120 simulated seconds.
+- 2026-12-02 — step 7: wired optional combat-box/stream missions, data-selected bomber type,
+  formation size and the `--formation-test` metrics runner without changing default missions.

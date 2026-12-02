@@ -22,9 +22,8 @@ public class FormationLeaderPilotTests
         var pilot = new FormationLeaderPilot(
         [
             new(new Vec3(0.0, 2000.0, 1200.0), 105.0, 4.0),
-            new(new Vec3(600.0, 4800.0, 1200.0), 105.0, 4.0),
-            new(new Vec3(2600.0, 7000.0, 1200.0), 105.0, 4.0),
-            new(new Vec3(8000.0, 7000.0, 1200.0), 105.0, 4.0),
+            new(new Vec3(0.0, 5000.0, 1200.0), 105.0, 4.0),
+            new(new Vec3(0.0, 8000.0, 1200.0), 105.0, 4.0),
         ]);
         double heading = 0.0;
         double maximumBank = 0.0;
@@ -35,10 +34,10 @@ public class FormationLeaderPilotTests
             maximumBank = DeterministicMath.Max(
                 maximumBank,
                 DeterministicMath.Abs(pilot.DesiredBankRad));
-            heading += DeterministicMath.Clamp(
-                pilot.DesiredBankRad * 0.10,
-                -0.04,
-                0.04) * Dt;
+            double turnRate = 9.80665
+                * DeterministicMath.Sin(pilot.DesiredBankRad)
+                / (105.0 * DeterministicMath.Cos(pilot.DesiredBankRad));
+            heading += turnRate * Dt;
             state.Orientation = Quat.FromHeading(heading);
             state.VelocityEnu = state.Orientation.Rotate(new Vec3(105.0, 0.0, 0.0));
             state.Position += state.VelocityEnu * Dt;

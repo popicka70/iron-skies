@@ -22,11 +22,16 @@ public sealed class Formation
 
     public Formation(
         FormationGeometry geometry,
-        FormationRouteWaypoint[] route)
+        FormationRouteWaypoint[] route,
+        double waypointPassRadiusMeters = 300.0,
+        double turnLookAheadScale = 1.0)
     {
         ArgumentNullException.ThrowIfNull(geometry);
         _geometry = geometry;
-        _leaderPilot = new FormationLeaderPilot(route);
+        _leaderPilot = new FormationLeaderPilot(
+            route,
+            waypointPassRadiusMeters: waypointPassRadiusMeters,
+            turnLookAheadScale: turnLookAheadScale);
         _slotPilots = new FormationSlotPilot[geometry.Slots.Length];
         _slotIndices = new int[geometry.Slots.Length];
         _active = new bool[geometry.Slots.Length];
@@ -43,9 +48,11 @@ public sealed class Formation
     }
 
     public int MemberCount => _geometry.Slots.Length;
+    public double MinimumSeparationMeters => _geometry.MinimumSeparationMeters;
     public int LeaderIndex { get; private set; }
     public bool RouteComplete => _leaderPilot.RouteComplete;
     public int RouteWaypointIndex => _leaderPilot.WaypointIndex;
+    public double LeaderDesiredBankRad => _leaderPilot.DesiredBankRad;
 
     /// <summary>Returns the compacted slot index assigned to a member, or -1 if destroyed.</summary>
     public int SlotIndexFor(int memberIndex) =>
@@ -53,6 +60,12 @@ public sealed class Formation
 
     /// <summary>Returns the collision-adjusted slot currently assigned to a member.</summary>
     public FormationSlot AdjustedSlotFor(int memberIndex) => _adjustedSlots[memberIndex];
+
+    /// <summary>Returns the current 3-D station error for a live member.</summary>
+    public double StationErrorFor(int memberIndex) =>
+        memberIndex == LeaderIndex || !_active[memberIndex]
+            ? 0.0
+            : _slotPilots[memberIndex].StationErrorMeters;
 
     /// <summary>
     /// Fills pilot controls for every member. Destroyed members receive neutral controls.
@@ -85,7 +98,6 @@ public sealed class Formation
         for (int i = 0; i < MemberCount; i++)
         {
             _active[i] = !destroyed[i];
-            _slotIndices[i] = -1;
         }
 
         if (destroyed[LeaderIndex])
@@ -108,7 +120,9 @@ public sealed class Formation
 
         controls[LeaderIndex] = _leaderPilot.Compute(states[LeaderIndex], dt);
         double leaderThrottle = controls[LeaderIndex].Throttle;
-        double leaderBank = _leaderPilot.DesiredBankRad;
+        Vec3 leaderRight = states[LeaderIndex].Orientation.Rotate(Vec3.UnitY);
+        Vec3 leaderUp = -states[LeaderIndex].Orientation.Rotate(Vec3.UnitZ);
+        double leaderBank = DeterministicMath.Atan2(-leaderRight.Z, leaderUp.Z);
         for (int i = 0; i < MemberCount; i++)
         {
             if (!_active[i])
@@ -130,6 +144,7 @@ public sealed class Formation
                 leaderBank,
                 dt);
         }
+
     }
 
     private int FirstActiveMember()
@@ -147,12 +162,28 @@ public sealed class Formation
 
     private void AssignCompactedSlots()
     {
-        int slot = 0;
-        for (int i = 0; i < MemberCount; i++)
+        int groupSize = _geometry.CloseUpGroupSize;
+        for (int groupStart = 0; groupStart < MemberCount; groupStart += groupSize)
         {
-            if (_active[i])
+            int slot = groupStart;
+            int groupEnd = groupStart + groupSize < MemberCount
+                ? groupStart + groupSize
+                : MemberCount;
+            for (int i = groupStart; i < groupEnd; i++)
             {
-                _slotIndices[i] = slot++;
+                if (_active[i])
+                {
+                    int assignedSlot = slot++;
+                    if (_slotIndices[i] != assignedSlot)
+                    {
+                        _slotPilots[i].Reset();
+                        _slotIndices[i] = assignedSlot;
+                    }
+                }
+                else
+                {
+                    _slotIndices[i] = -1;
+                }
             }
         }
 
@@ -190,7 +221,8 @@ public sealed class Formation
                 Vec3 away = states[i].Position - states[j].Position;
                 double distanceSquared = away.LengthSquared;
                 double minimum = _geometry.MinimumSeparationMeters;
-                if (distanceSquared >= minimum * minimum)
+                double guardedMinimum = minimum * 1.5;
+                if (distanceSquared >= guardedMinimum * guardedMinimum)
                 {
                     continue;
                 }
@@ -199,7 +231,7 @@ public sealed class Formation
                 Vec3 direction = distance > 1e-6
                     ? away / distance
                     : leaderRight;
-                double push = minimum - distance + 1.0;
+                double push = guardedMinimum - distance + 1.0;
                 if (i == LeaderIndex)
                 {
                     AddAvoidance(
@@ -233,6 +265,7 @@ public sealed class Formation
                 baseSlot.BackMeters + _avoidBack[i],
                 baseSlot.DownMeters + _avoidDown[i]);
         }
+
     }
 
     private void AddAvoidance(
@@ -247,4 +280,5 @@ public sealed class Formation
         _avoidBack[member] -= direction.Dot(leaderForward) * distance;
         _avoidDown[member] += direction.Dot(leaderDown) * distance;
     }
+
 }

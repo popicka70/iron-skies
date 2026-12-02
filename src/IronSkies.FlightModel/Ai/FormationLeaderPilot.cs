@@ -19,12 +19,16 @@ public sealed class FormationLeaderPilot
 {
     private readonly FormationRouteWaypoint[] _route;
     private readonly double _commandBankLimitRad;
+    private readonly double _waypointPassRadiusMeters;
+    private readonly double _turnLookAheadScale;
     private double _throttleIntegral;
     private int _waypointIndex;
 
     public FormationLeaderPilot(
         FormationRouteWaypoint[] route,
-        double bankLimitRad = 20.0 * DeterministicMath.DegToRad)
+        double bankLimitRad = 20.0 * DeterministicMath.DegToRad,
+        double waypointPassRadiusMeters = 300.0,
+        double turnLookAheadScale = 1.0)
     {
         if (route is not { Length: > 0 })
         {
@@ -37,6 +41,23 @@ public sealed class FormationLeaderPilot
         {
             throw new ArgumentOutOfRangeException(
                 nameof(bankLimitRad), "Heavy-aircraft bank limit must be in (0, 20] degrees.");
+        }
+
+        if (!double.IsFinite(waypointPassRadiusMeters)
+            || waypointPassRadiusMeters <= 0.0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(waypointPassRadiusMeters),
+                "Waypoint pass radius must be finite and positive.");
+        }
+
+        if (!double.IsFinite(turnLookAheadScale)
+            || turnLookAheadScale <= 0.0
+            || turnLookAheadScale > 1.0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(turnLookAheadScale),
+                "Turn look-ahead scale must be in (0, 1].");
         }
 
         for (int i = 0; i < route.Length; i++)
@@ -58,6 +79,8 @@ public sealed class FormationLeaderPilot
         _commandBankLimitRad = DeterministicMath.Max(
             bankLimitRad - 2.0 * DeterministicMath.DegToRad,
             bankLimitRad * 0.5);
+        _waypointPassRadiusMeters = waypointPassRadiusMeters;
+        _turnLookAheadScale = turnLookAheadScale;
     }
 
     public int WaypointIndex => _waypointIndex;
@@ -86,7 +109,8 @@ public sealed class FormationLeaderPilot
         double bank = DeterministicMath.Atan2(-right.Z, up.Z);
 
         while (!RouteComplete
-            && (CurrentWaypoint.Position - self.Position).Length <= 300.0)
+            && (CurrentWaypoint.Position - self.Position).Length
+                <= _waypointPassRadiusMeters)
         {
             _waypointIndex++;
         }
@@ -95,10 +119,37 @@ public sealed class FormationLeaderPilot
             ? _route[_route.Length - 1]
             : CurrentWaypoint;
         Vec3 toWaypoint = waypoint.Position - self.Position;
-        double desiredHeading = DeterministicMath.Atan2(toWaypoint.X, toWaypoint.Y);
+        Vec3 aimPosition = waypoint.Position;
+        if (RouteComplete)
+        {
+            Vec3 finalDirection = _route.Length > 1
+                ? (_route[_route.Length - 1].Position
+                    - _route[_route.Length - 2].Position).NormalizedOrZero()
+                : self.Orientation.Rotate(Vec3.UnitX);
+            aimPosition = self.Position + finalDirection * 10_000.0;
+        }
+        else if (_waypointIndex + 1 < _route.Length)
+        {
+            double distance = toWaypoint.Length;
+            double speed = DeterministicMath.Max(self.VelocityEnu.Length, 35.0);
+            double tanBank = DeterministicMath.Sin(_commandBankLimitRad)
+                / DeterministicMath.Cos(_commandBankLimitRad);
+            double lookAheadMeters = speed * speed
+                / (9.80665 * tanBank)
+                * _turnLookAheadScale;
+            if (distance < lookAheadMeters)
+            {
+                double blend = (1.0 - distance / lookAheadMeters) * 0.35;
+                Vec3 next = _route[_waypointIndex + 1].Position;
+                aimPosition = waypoint.Position * (1.0 - blend) + next * blend;
+            }
+        }
+
+        Vec3 toAim = aimPosition - self.Position;
+        double desiredHeading = DeterministicMath.Atan2(toAim.X, toAim.Y);
         double headingError = NormalizeAngle(desiredHeading - heading);
         DesiredBankRad = DeterministicMath.Clamp(
-            headingError * 0.8,
+            headingError * 1.3,
             -_commandBankLimitRad,
             _commandBankLimitRad);
 
@@ -132,7 +183,7 @@ public sealed class FormationLeaderPilot
             1.0);
 
         double aileron = DeterministicMath.Clamp(
-            (DesiredBankRad - bank) * 3.0 - self.AngularVelocityBody.X * 0.8,
+            (DesiredBankRad - bank) * 5.5 - self.AngularVelocityBody.X * 1.20,
             -1.0,
             1.0);
         double elevator = DeterministicMath.Clamp(
@@ -140,9 +191,9 @@ public sealed class FormationLeaderPilot
             -1.0,
             1.0);
         double rudder = DeterministicMath.Clamp(
-            headingError * 0.08 - self.AngularVelocityBody.Z * 0.35,
-            -0.4,
-            0.4);
+            headingError * 0.30 - self.AngularVelocityBody.Z * 0.50,
+            -0.6,
+            0.6);
 
         return new Controls(
             Elevator: elevator,
