@@ -146,10 +146,15 @@ zone rule is unchanged when the aircraft has no `engines`.
 
 ## 5. Atmosphere and turbulence
 
-ISA up to 20 km: temperature lapse, pressure, density, speed of sound. Wind is a
-3-D field (base wind + shear + gusts). Turbulence uses a Dryden filter with
-altitude-dependent intensity and a deterministic noise source; multiplayer sends the
-weather seed and parameters, not per-frame wind.
+ISA up to 20 km: temperature lapse, pressure, density, speed of sound. The
+simulator computes the airflow **relative to the air mass**: a mean wind vector
+(`AircraftSimulator.WindVelocityEnu`, set from the weather) plus an optional
+first-order Gauss–Markov gust (`TurbulenceIntensity`, 0…1) are subtracted from the
+ground velocity before α, β, `q̄`, Mach and thrust are evaluated. The gust is an
+Ornstein–Uhlenbeck process with a 2 s correlation time and a seeded, allocation-free
+noise source, so it is deterministic and identical on every client; multiplayer sends
+the weather seed and parameters, not per-frame wind. A full 2-D Dryden spectrum can
+replace the gust later without touching the integrator (spec 0012 remaining work).
 
 ## 6. Ground contact
 

@@ -53,9 +53,9 @@ implemented** (verified by reading the code, 2026-12-02):
 
 ## Plan
 
-1. [ ] **Wind + turbulence field.** Add a mean wind vector and an optional
-   first-order Gauss–Markov gust to `AircraftSimulator`; compute α, β, `q̄`, Mach and
-   thrust from *air-relative* velocity. Default intensity 0 leaves behaviour identical.
+1. [x] **Wind + turbulence field.** Added a mean wind vector and an optional
+   first-order Gauss–Markov gust to `AircraftSimulator`; α, β, `q̄`, Mach and thrust
+   now use the air-relative velocity. Default intensity 0 leaves behaviour identical.
 2. [ ] **Adverse yaw + roll-from-rudder + propeller gyroscopics.** Add `CnAileronPerRad`
    and `ClRudderPerRad` (default 0) and a per-engine `PropellerInertiaKgM2` (default 0)
    whose `ω×L` precession moment is summed into the body moment.
@@ -109,3 +109,4 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 ## Changelog
 
 - 2026-12-02 — spec created; steps 1–5 planned, step 6 deferred.
+- 2026-12-02 — step 1: wind + Gauss–Markov turbulence; air-relative α/β/q̄/Mach/thrust.

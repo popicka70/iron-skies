@@ -32,6 +32,10 @@ public sealed class AircraftSimulator
     private const double WindmillDragCoefficient = 0.12;
     private const double FeatherDragCoefficient = 0.015;
 
+    // Turbulence (spec 0012 step 1): first-order Gauss–Markov gust.
+    private const double GustCorrelationSeconds = 2.0;
+    private const double GustStdAtFullIntensity = 5.0;
+
     private readonly IGroundSurface _ground;
     private readonly IObstacleField _obstacles;
     private readonly EngineModel[] _engineModels;
@@ -43,6 +47,10 @@ public sealed class AircraftSimulator
     private double _flapPosition;
     private double _gearPosition = 1.0;
 
+    // Gust state for the first-order Gauss–Markov turbulence model (step 1, spec 0012).
+    private DeterministicRandom _turbulenceRandom;
+    private Vec3 _gustEnu;
+
     public AircraftDefinition Definition { get; }
     public AircraftState State { get; }
     public FlightTelemetry Telemetry { get; private set; }
@@ -52,6 +60,20 @@ public sealed class AircraftSimulator
 
     /// <summary>Actual gear position, 0 (up) … 1 (down).</summary>
     public double GearPosition => _gearPosition;
+
+    /// <summary>
+    /// Mean wind velocity in the ENU frame (m/s). The default is calm; the runtime sets
+    /// this from the weather. The gust from <see cref="TurbulenceIntensity"/> is added to
+    /// it before the air-relative airflow is computed (spec 0012 step 1).
+    /// </summary>
+    public Vec3 WindVelocityEnu { get; set; }
+
+    /// <summary>
+    /// Turbulence intensity, 0 (smooth) … 1 (severe). Default 0 leaves the simulation
+    /// byte-identical to the pre-spec behaviour. A first-order Gauss–Markov gust is
+    /// added to <see cref="WindVelocityEnu"/>; the noise is seeded, so it is deterministic.
+    /// </summary>
+    public double TurbulenceIntensity { get; set; }
 
     /// <summary>Seeds the gear/flap positions for airborne starts or replay setup.</summary>
     public void SetGearAndFlaps(double gearDown, double flapDown)
@@ -204,6 +226,7 @@ public sealed class AircraftSimulator
         }
 
         _weapons = new WeaponSystem(definition, randomSeed);
+        _turbulenceRandom = new DeterministicRandom(randomSeed ^ 0x5DEECE66D5EEDUL);
         Health = definition.StructuralHealth;
     }
 
@@ -253,7 +276,18 @@ public sealed class AircraftSimulator
         Quat q = State.Orientation;
         Vec3 previousPosition = State.Position;
         Vec3 vBody = q.InverseRotate(State.VelocityEnu);
-        double speed = vBody.Length;
+
+        // Air-relative airflow: the aircraft flies through the air mass, so the
+        // aerodynamic angles, dynamic pressure and Mach use the wind-corrected
+        // velocity, not the ground velocity. In calm air (the default) this is
+        // identical to vBody, so existing behaviour is unchanged.
+        if (TurbulenceIntensity > 0.0)
+        {
+            UpdateGust(dt);
+        }
+
+        Vec3 airVelocityBody = vBody - q.InverseRotate(WindVelocityEnu + _gustEnu);
+        double airspeed = airVelocityBody.Length;
         AtmosphereSample atm = Isa.Sample(State.AltitudeMeters);
         for (int i = 0; i < _engineModels.Length; i++)
         {
@@ -268,15 +302,16 @@ public sealed class AircraftSimulator
 
         double alpha = 0.0;
         double beta = 0.0;
-        if (speed > MinSpeedForAero)
+        if (airspeed > MinSpeedForAero)
         {
-            alpha = DeterministicMath.Atan2(vBody.Z, vBody.X);
-            double horizontal = DeterministicMath.Sqrt(vBody.X * vBody.X + vBody.Z * vBody.Z);
-            beta = DeterministicMath.Atan2(vBody.Y, horizontal);
+            alpha = DeterministicMath.Atan2(airVelocityBody.Z, airVelocityBody.X);
+            double horizontal = DeterministicMath.Sqrt(
+                airVelocityBody.X * airVelocityBody.X + airVelocityBody.Z * airVelocityBody.Z);
+            beta = DeterministicMath.Atan2(airVelocityBody.Y, horizontal);
         }
 
-        double qbar = 0.5 * atm.DensityKgM3 * speed * speed;
-        Vec3 vhat = speed > MinSpeedForAero ? vBody / speed : Vec3.Zero;
+        double qbar = 0.5 * atm.DensityKgM3 * airspeed * airspeed;
+        Vec3 vhat = airspeed > MinSpeedForAero ? airVelocityBody / airspeed : Vec3.Zero;
 
         double cl = AeroModel.LiftCoefficient(d, alpha, elevator, _flapPosition);
         double cd = AeroModel.DragCoefficient(d, alpha, elevator, _flapPosition, _gearPosition, c.Radiator);
@@ -297,7 +332,7 @@ public sealed class AircraftSimulator
             + new Vec3(0.0, side, 0.0);
         Vec3 engineMomentBody = Vec3.Zero;
         double thrust = 0.0;
-        double effectiveSpeed = DeterministicMath.Clamp(speed, 10.0, 450.0);
+        double effectiveSpeed = DeterministicMath.Clamp(airspeed, 10.0, 450.0);
         for (int i = 0; i < _engineModels.Length; i++)
         {
             EngineModel engine = _engineModels[i];
@@ -322,7 +357,7 @@ public sealed class AircraftSimulator
             // A failed engine's propeller windmills (high drag); feathering reduces it.
             if (config.PropellerDiameterM > 0.0 && (engine.Seized || engine.Feathered))
             {
-                double axialSpeed = vBody.Dot(config.ThrustAxisBody);
+                double axialSpeed = airVelocityBody.Dot(config.ThrustAxisBody);
                 if (DeterministicMath.Abs(axialSpeed) > 0.5)
                 {
                     double discArea = DeterministicMath.Pi
@@ -343,9 +378,9 @@ public sealed class AircraftSimulator
         forceBody += q.InverseRotate(new Vec3(0.0, 0.0, -Isa.Gravity)) * State.MassKg;
 
         Vec3 omega = State.AngularVelocityBody;
-        double qhat = speed > MinSpeedForAero ? omega.Y * d.MeanChordM / (2.0 * speed) : 0.0;
-        double phat = speed > MinSpeedForAero ? omega.X * d.WingSpanM / (2.0 * speed) : 0.0;
-        double rhat = speed > MinSpeedForAero ? omega.Z * d.WingSpanM / (2.0 * speed) : 0.0;
+        double qhat = airspeed > MinSpeedForAero ? omega.Y * d.MeanChordM / (2.0 * airspeed) : 0.0;
+        double phat = airspeed > MinSpeedForAero ? omega.X * d.WingSpanM / (2.0 * airspeed) : 0.0;
+        double rhat = airspeed > MinSpeedForAero ? omega.Z * d.WingSpanM / (2.0 * airspeed) : 0.0;
 
         double cm = AeroModel.PitchMomentCoefficient(d, alpha, elevator, qhat);
         double rollCoef = d.ClBetaPerRad * beta + d.ClAileronPerRad * aileron + d.ClP * phat;
@@ -382,10 +417,10 @@ public sealed class AircraftSimulator
         PreventTunnel();
         _weapons.Step(c.Fire, State.Orientation, State.Position, State.VelocityEnu, _ground, dt);
 
-        double mach = speed / atm.SpeedOfSoundMs;
+        double mach = airspeed / atm.SpeedOfSoundMs;
         double loadFactor = State.MassKg > 0.0 ? lift / (State.MassKg * Isa.Gravity) : 0.0;
         Telemetry = new FlightTelemetry(
-            alpha, beta, mach, loadFactor, thrust, qbar, speed, atm.DensityKgM3, onGround);
+            alpha, beta, mach, loadFactor, thrust, qbar, airspeed, atm.DensityKgM3, onGround);
     }
 
     /// <summary>
@@ -457,6 +492,33 @@ public sealed class AircraftSimulator
         State.FuelKg = DeterministicMath.Clamp(State.FuelKg - burn, 0.0, Definition.FuelMassKg);
         State.MassKg = Definition.EmptyMassKg + State.FuelKg;
     }
+
+    /// <summary>
+    /// Advances the first-order Gauss–Markov gust (Ornstein–Uhlenbeck) used for
+    /// turbulence. Each ENU component relaxes toward zero with correlation time
+    /// <see cref="GustCorrelationSeconds"/> and is perturbed by seeded, zero-mean
+    /// noise scaled so the stationary standard deviation is
+    /// <see cref="TurbulenceIntensity"/> · <see cref="GustStdAtFullIntensity"/>.
+    /// Deterministic and allocation-free (spec 0012 step 1).
+    /// </summary>
+    private void UpdateGust(double dt)
+    {
+        double intensity = DeterministicMath.Clamp(TurbulenceIntensity, 0.0, 1.0);
+        double sigma = intensity * GustStdAtFullIntensity
+            * DeterministicMath.Sqrt(2.0 / GustCorrelationSeconds);
+        double relax = 1.0 - dt / GustCorrelationSeconds;
+        double noise = sigma * DeterministicMath.Sqrt(dt);
+        _gustEnu = new Vec3(
+            _gustEnu.X * relax + noise * GustSample(),
+            _gustEnu.Y * relax + noise * GustSample(),
+            _gustEnu.Z * relax + noise * GustSample());
+    }
+
+    /// <summary>Zero-mean, ~unit-variance sample from the seeded PRNG (sum of 3 uniforms).</summary>
+    private double GustSample() =>
+        (_turbulenceRandom.NextDouble()
+            + _turbulenceRandom.NextDouble()
+            + _turbulenceRandom.NextDouble() - 1.5) * 2.0;
 
     /// <summary>
     /// Spring-damper gear contacts against the terrain heightfield. Each leg produces a
