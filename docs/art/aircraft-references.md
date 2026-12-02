@@ -503,10 +503,23 @@ Shape notes and the drawing delta:
 - The astrodome (the clear navigation bubble on the cabin roof behind the
   cockpit) is not drawn on either sheet; it is added from the C-47 arrangement
   and is listed as a model feature, not as an excluded drawing band.
+- The NASA side view is a **three-point ground attitude**. The cabin-window
+  centres rise toward the nose at **9.6°** over the drawing's horizontal ground
+  line (five window centres, residuals < 0.13 px); the straight cabin roof over
+  the same span is **10.7°**. The published DC-3/C-47 three-point attitude is
+  about 10–11°, so the two agree within ~1.5°. `views.side.rotate_deg: 9.6`
+  de-rotates the view about its centre and the profiles are re-anchored on the
+  level datum; the levelled model has the fin top **3.90 m** above the datum
+  (2.40 m above the 1.50 m cabin roof), the tailplane at 0.85 m near the datum
+  and the window row at +0.45 m. The published 5.16 m height is measured from
+  the ground to the fin top in the three-point attitude, not on the level axis.
 - Round-section fuselage of near-constant diameter, tapering into the tail; the
-  drawing's fuselage is 2.46 m wide (the model 2.49 m); stepped cockpit glazing
-  with a flat windscreen and side panes; large double cargo door on the port side
-  aft of the wing; small passenger door forward.
+  drawing's fuselage is 2.46 m wide (the model 2.50 m); the nose half-width is
+  measured on the plan and grows smoothly from 0.24 m at s = 1.4 to the 1.245 m
+  cabin maximum at s = 5.5, so the cockpit section is no longer wider than the
+  cabin; stepped cockpit glazing with a flat windscreen and side panes; large
+  double cargo door on the port side aft of the wing; small passenger door
+  forward.
 - Wing: the NASA plan's leading and trailing edges are traced directly (the
   inner station is extended to the centreline, which gives the 14 ft 2 in
   centre-section chord and the published gross area); tapered outer panels with a
@@ -538,34 +551,39 @@ honest top score to 0.959. The FM card remains committed as a licence-cleared
 cross-check but is no longer a mask source.
 
 Measured with `tools/blender/validate_aircraft.py` (gear down, propeller disc):
-span **29.11 m**, length **19.41 m** (0.1 % short), height **5.42 m** overall
-including the antenna mast (4.75 m from the tailwheel ground line to the fin
-top, against the published 5.16 m; matching the NASA side drawing's 5.02 m
-mask). Side IoU **0.960**, top **0.959**, front **0.786** (reported; the front
-view is a thin outline with the propellers/gear and is not used to bend the
-model). The mask-on-source proofs are
+span **29.11 m**, length **19.28 m** bounding (the fuselage datum length is
+19.43 m), height **6.795 m** including the extended main wheel (the levelled
+fin top is 3.90 m above the datum and 6.24 m above the retracted wheel). Side
+IoU **0.931**, top **0.968**, front **0.554** (reported; the front view is a
+thin outline with the propellers/gear and is not used to bend the model). The
+mask-on-source proofs are
 `build/blueprint/c47/c47-mask-on-source-{side,top,front}.png`. LOD0 **16,612
-tris**, GLB **6.5 MB**, bundle **19 MB** (masters + extracted copies); LOD1/2
+tris**, GLB **7.7 MB**, bundle **22 MB** (masters + extracted copies); LOD1/2
 and the impostor were rebuilt. Blueprint config:
 `art/aircraft/c47/blueprint.json`; profiles: `art/aircraft/c47/profiles.json`;
 full results in `game/assets/aircraft/c47/validation.md`.
 
-In-engine review (2026-12-02, rework): the nine gallery views in
+In-engine review (2026-12-02, second rework): the nine gallery views in
 `docs/media/aircraft/snapshots/c47/` show a recognisable twin transport with the
-round fuselage, the stepped flush windscreen (the first pass's box-cage glazing
-is gone), two R-1830 nacelles on the inboard axes, the big rounded fin/rudder,
-the fixed tailwheel and the tail cone reaching the drawing's tail point. The
-fuselage sides read OD down to the wing root with the NG belly; the five
-white/black/white/black/white fuselage bands sit between the cargo-door/star and
-the tailplane leading edge, and the wing bands are chordwise outboard of the
-nacelles on both surfaces. `3X` reads on both forward fuselage sides aft of the
-cockpit windows, the nose art is clear of it, and the fin carries `W` and the
-full yellow `292847` on both sides. The zoomed crops are
-`port-markings.jpg` / `starboard-markings.jpg`, `rear-markings.jpg` and
-`top-markings.jpg`; the unlit bottom texture proof is `bottom.jpg` (the gallery
-has no bottom preset). Takeoff is blocked by the pre-existing twin ground-contact
-bug recorded in `validation.md` (the Ju 88 fails on `main` too; the first-pass
-`Main.ResetFlight` change was reverted).
+round fuselage, the stepped flush windscreen, two R-1830 nacelles on the
+inboard axes, the big rounded fin/rudder, the fixed tailwheel and the tail cone
+reaching the drawing's tail point. The airframe is now level: the cabin window
+row is horizontal, the fin top is clearly above the cabin roof, and the
+tailplane sits near the datum. The star-and-bar is centred on the flat cabin
+side between the wing trailing edge and the cargo door with its blue outline
+clear of the wing-root fillet (the first pass's fillet ridge is gone), and the
+nose → cabin transition is smooth. The fuselage sides read OD down to the wing
+root with the NG belly; the five white/black/white/black/white fuselage bands sit
+between the cargo-door/star and the tailplane leading edge, and the wing bands
+are chordwise outboard of the nacelles on both surfaces. `3X` reads on both
+forward fuselage sides aft of the cockpit windows, the nose art is clear of it,
+and the fin carries `W` and the full yellow `292847` on both sides. The zoomed
+crops are `port-markings.jpg` / `starboard-markings.jpg`, `rear-markings.jpg`
+and `top-markings.jpg`; the unlit bottom texture proof is `bottom.jpg` (the
+gallery has no bottom preset; the lower-wing star/stripes are unchanged by this
+rework). Takeoff is now measured at 783 m (see `validation.md`); the Ju 88 run
+in this worktree was stopped by a structure on the departure path while the
+concurrent R10 structures build was running.
 
 ## In-engine snapshot review (2026-11-28)
 

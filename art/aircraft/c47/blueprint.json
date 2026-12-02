@@ -353,14 +353,16 @@
   "views": {
     "side": {
       "crop": [
-        4005,
-        4185,
-        7725,
-        5235
+        3930,
+        3870,
+        7800,
+        5520
       ],
       "flip_x": true,
+      "rotate_deg": 9.6,
       "length_m": 19.43,
-      "close_px": 8
+      "close_px": 8,
+      "note": "The NASA side elevation is drawn in the C-47's three-point ground attitude. The cabin-window centres rise toward the nose at 9.6 deg over the drawing's horizontal ground line (least squares through five window centres, residuals < 0.13 px); the straight cabin roof over the same span measures 10.7 deg, the 1.1 deg difference being the fuselage top line converging toward the tail. The view is de-rotated by +9.6 deg about its own centre (PIL counter-clockwise) so the window row is the loft datum; the ground line and wheels are then tilted, as expected. The crop is enlarged vertically to hold the rotated silhouette and still contains no other view."
     },
     "top": {
       "crop": [

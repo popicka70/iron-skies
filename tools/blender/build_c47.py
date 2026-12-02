@@ -71,10 +71,12 @@ SPAN = 29.11
 SPAN_HALF = SPAN / 2.0
 LENGTH = 19.43
 
-# The fixed cockpit eye is (0, -0.05, +0.72). The drawing's cockpit roof is
-# 2.42 m above the nose-tip centre, so with the nose tip at the thrust-line
-# datum the roof sits 1.18 m above the fuselage datum and 0.45 m above the eye.
-SPINNER_TIP_Y = 2.20
+# The origin is the sim CoG, as on the Ju 88 (tier B has no cockpit camera): the
+# real CoG is at ~25 % MAC, s ~ 7.0 m. The de-rotated side view puts the cabin
+# roof ~1.5 m above the nose-tip datum and the window row at +0.45 m. Putting the
+# nose tip at Y = 7.0 keeps the main gear (s = 5.0) ahead of the origin and the
+# tailwheel (s = 16.45) behind it, so the taildragger stance is stable.
+SPINNER_TIP_Y = 7.00
 THRUST_Z = 0.0
 BP = Blueprint("c47", nose_y=SPINNER_TIP_Y, thrust_z=THRUST_Z)
 SIDE_DZ = BP.dz
@@ -90,68 +92,55 @@ def _z(rel: float) -> float:
     return rel + SIDE_DZ
 
 
-# Drawing stations (metres aft of the nose tip).
-WINDSCREEN_S = (1.10, 1.78)
-CANOPY_REAR_S = 3.05
-ASTRODOME_S = 3.55
-FIN_LE_S = 15.20
-RUDDER_HINGE_S = 18.15
-# The drawing's rear fuselage ends in the tail cone at s = 19.30 (the rudder
-# trailing edge continues to 19.43). The old 19.43 end left a blunt flat face
-# 0.5 m above the drawn tail point.
+# Drawing stations (metres aft of the nose tip) on the de-rotated side view.
+# The NASA side elevation is a three-point ground attitude; blueprint.json
+# rotates it +9.6 deg about its centre so the window row (the datum) is level.
+WINDSCREEN_S = (1.35, 2.25)
+CANOPY_REAR_S = 3.20
+ASTRODOME_S = 4.10
+FIN_LE_S = 15.35
+RUDDER_HINGE_S = 18.50
 FUSELAGE_END_S = 19.30
-TAIL_POINT_Z = _z(-1.79)
-CARGO_DOOR_S = (10.55, 12.15)
+TAIL_POINT_Z = 0.10
+CARGO_DOOR_S = (11.30, 12.80)
 
-# The side mask's top is the cabin roof from the windscreen to the fin; the only
-# non-fuselage ink above it is the propeller blade at s = 3.45-4.05, which is
-# windowed. The fin itself is windowed from its leading edge aft. The bottom
-# mask is the nacelle, main wheel and wing-root fairing between s = 3.0 and
-# 10.5, plus the tailwheel; the belly is anchored there as well.
+# Level-frame heights (metres, model Z). The de-rotated drawing puts the
+# cabin roof at ~1.5, the window row at +0.45, the belly at ~-1.1, the
+# wing-root fillet top at ~-0.2 to -0.5, the nacelle axis at ~-0.9 and the
+# tailplane chord at ~+0.85. The fin top lands at ~3.9, clearly above the roof.
+WING_ROOT_Z = -0.55
+NACELLE_Z = -0.90
+TAIL_Z = 0.85
+
+# The side mask's top is the cabin roof from the windscreen to the fin; the
+# propeller blade at s = 3.45-4.05 and the fin itself are windowed. The belly
+# mask is the nacelle, main wheel and wing-root fairing between s = 2.8 and
+# 12.8 plus the tailwheel; the fuselage belly is bridged below them.
 FUSELAGE_TOP = BP.top_curve(
-    windows=[(_y(3.45), _y(4.05)), (_y(FIN_LE_S - 0.20), _y(FUSELAGE_END_S + 0.30))],
-    anchors=[(_y(0.0), _z(1.27)), (_y(0.5), _z(1.73)), (_y(1.0), _z(1.84)), (_y(1.5), _z(1.85)),
-             (_y(2.0), _z(1.85)), (_y(2.5), _z(1.85)), (_y(3.0), _z(1.83)), (_y(3.45), _z(2.33)),
-             (_y(4.05), _z(2.23)), (_y(4.5), _z(2.17)), (_y(5.0), _z(2.08)), (_y(5.5), _z(1.98)),
-             (_y(6.0), _z(1.89)), (_y(6.5), _z(1.80)), (_y(7.0), _z(1.70)), (_y(7.5), _z(1.61)),
-             (_y(8.0), _z(1.52)), (_y(8.5), _z(1.43)), (_y(9.0), _z(1.34)), (_y(9.5), _z(1.25)),
-             (_y(10.0), _z(1.16)), (_y(10.5), _z(1.08)), (_y(11.0), _z(1.00)), (_y(11.5), _z(0.93)),
-             (_y(12.0), _z(0.86)), (_y(12.5), _z(0.79)), (_y(13.0), _z(0.72)), (_y(13.5), _z(0.65)),
-             (_y(14.0), _z(0.58)), (_y(14.5), _z(0.51)), (_y(15.0), _z(0.44)), (_y(15.5), _z(0.39)),
-             (_y(16.0), _z(0.35)), (_y(16.5), _z(0.32)), (_y(17.0), _z(0.29)), (_y(17.5), _z(0.26)),
-             (_y(18.0), _z(0.23)), (_y(18.5), _z(0.20)), (_y(19.0), _z(0.17)),
-             (_y(FUSELAGE_END_S), _z(0.14))],
+    windows=[(_y(2.95), _y(4.05)), (_y(FIN_LE_S - 0.20), _y(FUSELAGE_END_S + 0.40))],
+    anchors=[(_y(0.0), 0.00),
+             (_y(2.95), 1.64), (_y(4.05), 1.59), (_y(FIN_LE_S), 1.50),
+             (_y(17.0), 0.90), (_y(FUSELAGE_END_S), TAIL_POINT_Z)],
     radius=2)
 FUSELAGE_BOTTOM = BP.bottom_curve(
-    windows=[(_y(3.0), _y(10.5)), (_y(15.8), _y(17.2))],
-    anchors=[(_y(0.0), _z(1.22)), (_y(0.5), _z(0.62)), (_y(1.0), _z(0.36)), (_y(1.5), _z(0.10)),
-             (_y(2.0), _z(0.00)), (_y(2.5), _z(-0.15)), (_y(3.0), _z(-0.45)), (_y(3.5), _z(-0.70)),
-             (_y(4.0), _z(-0.90)), (_y(4.5), _z(-1.05)), (_y(5.0), _z(-1.15)), (_y(5.5), _z(-1.20)),
-             (_y(6.0), _z(-1.25)), (_y(6.5), _z(-1.30)),              (_y(7.0), _z(-1.45)), (_y(7.5), _z(-1.45)), (_y(8.0), _z(-1.45)),
-             (_y(8.5), _z(-1.49)), (_y(9.0), _z(-1.55)), (_y(9.5), _z(-1.62)),
-             (_y(10.0), _z(-1.67)), (_y(10.5), _z(-1.71)), (_y(11.0), _z(-1.76)),
-             (_y(11.5), _z(-1.80)), (_y(12.0), _z(-1.83)), (_y(12.5), _z(-1.85)),
-             (_y(13.0), _z(-1.88)), (_y(13.5), _z(-1.89)), (_y(14.0), _z(-1.90)),
-             (_y(14.5), _z(-1.92)), (_y(15.0), _z(-1.92)), (_y(15.5), _z(-1.92)),
-             (_y(16.0), _z(-1.90)), (_y(16.5), _z(-1.88)), (_y(17.0), _z(-1.85)),
-             (_y(17.2), _z(-1.84)), (_y(17.5), _z(-1.82)), (_y(18.0), _z(-1.79)),
-             (_y(18.5), _z(-1.79)), (_y(19.0), _z(-1.79)),
-             (_y(FUSELAGE_END_S), _z(-1.79))],
-
+    windows=[(_y(2.80), _y(12.80)), (_y(15.70), _y(17.30))],
+    anchors=[(_y(0.0), 0.00), (_y(2.80), -1.45), (_y(12.80), -1.00),
+             (_y(15.70), -0.52), (_y(17.30), -0.30),
+             (_y(FUSELAGE_END_S), TAIL_POINT_Z)],
     radius=2)
-# The wing-root fillet is the top-view width from s = 5.6 to the wing trailing
-# edge at s = 12.6; windowing it out and anchoring to the fuselage line ahead
-# and behind gives a 2.46 m fuselage, not the 2.80 m of the first pass.
+# Half width measured on the plan view: the centre run grows smoothly from the
+# narrow nose (0.24 m at s = 1.4) to the 1.245 m cabin maximum at s = 5.8, so
+# the cockpit section is no longer wider than the cabin. The wing (5.8-12.6)
+# and tailplane (16.3-19.45) windows bridge at the true fuselage width.
 FUSELAGE_HALF_WIDTH = BP.half_width_curve(
-    windows=[(_y(5.60), _y(12.60)), (_y(16.30), _y(19.45))],
-    anchors=[(_y(0.0), 0.08), (_y(0.5), 0.42), (_y(1.0), 0.72), (_y(1.5), 0.95),
-             (_y(2.0), 1.12), (_y(2.5), 1.24), (_y(3.0), 1.31), (_y(3.5), 1.35),
-             (_y(4.0), 1.38), (_y(4.5), 1.40), (_y(5.0), 1.40), (_y(5.6), 1.235),
-             (_y(12.6), 1.240), (_y(13.0), 1.21), (_y(13.5), 1.17),
-             (_y(14.0), 1.12), (_y(14.5), 1.07), (_y(15.0), 1.02), (_y(15.5), 0.96),
-             (_y(16.0), 0.90), (_y(16.3), 0.86), (_y(16.5), 0.80), (_y(17.0), 0.66),
-             (_y(17.5), 0.50), (_y(18.0), 0.36), (_y(18.5), 0.24), (_y(19.0), 0.14),
-             (_y(FUSELAGE_END_S), 0.02)],
+    windows=[(_y(5.50), _y(12.60)), (_y(16.30), _y(19.45))],
+    anchors=[(_y(0.0), 0.05), (_y(0.5), 0.10), (_y(1.0), 0.16), (_y(1.4), 0.24),
+             (_y(1.5), 0.355), (_y(2.0), 0.655), (_y(2.5), 0.825),
+             (_y(3.0), 0.98), (_y(3.5), 1.085), (_y(4.0), 1.15),
+             (_y(4.5), 1.185), (_y(5.0), 1.22), (_y(5.5), 1.235),
+             (_y(12.6), 1.25), (_y(13.0), 1.225),
+             (_y(14.0), 1.12), (_y(15.0), 1.02), (_y(16.0), 0.915),
+             (_y(16.3), 0.87), (_y(FUSELAGE_END_S), 0.02)],
     radius=2)
 
 FUSELAGE_SEGMENTS = 28
@@ -184,7 +173,6 @@ _TAIL_STATIONS = [
 ]
 TAIL = Planform(_TAIL_STATIONS, TAIL_ROOT_X, max(x for x, _, _ in _TAIL_STATIONS))
 TAIL_SPAN_HALF = TAIL.tip_x
-TAIL_Z = _z(1.15)
 TAIL_THICKNESS = 0.10
 
 # Nacelle: the C-47 systems manual gives an 18 ft 6 in (5.64 m) main-gear
@@ -193,7 +181,6 @@ TAIL_THICKNESS = 0.10
 # the nacelles outboard of the drawing and their cowls ahead of the local wing
 # leading edge. The cowl front is s = 4.05 (the drawing's spinner tip is 3.58).
 NACELLE_X = 2.82
-NACELLE_Z = _z(-0.90)
 NACELLE_FRONT_S = 4.05
 NACELLE_REAR_S = 6.60
 NACELLE_RADIUS = 0.74
@@ -202,15 +189,17 @@ PROP_S = 3.95
 PROP_RADIUS = 3.505 / 2.0
 MAIN_WHEEL_RADIUS = 0.52
 MAIN_WHEEL_S = 5.00
-STATIC_WHEEL_Z = _z(-1.91) + MAIN_WHEEL_RADIUS
 TAIL_WHEEL_S = 16.45
 TAIL_WHEEL_RADIUS = 0.32
-TAIL_WHEEL_Z = _z(-2.50) + TAIL_WHEEL_RADIUS
 
 # Sim gear contacts (aircraft.json): the main contacts sit on the drawing's
 # nacelle axes (2.82 m each side of the centreline); the tailwheel is aft.
-# The visual wheels sit on the same ground line: z = -4.02 m below the eye.
-GROUND_Z = _z(-2.50)
+# Three-point stance in the level frame: the main contact is 1.94 m below the
+# tailwheel contact over 11.45 m, a 9.6 deg static pitch. The retracted wheel
+# is 0.9 m above the extended one (the drawing's in-flight wheel).
+MAIN_CONTACT_Z = -2.90
+TAIL_CONTACT_Z = -0.96
+RETRACTED_WHEEL_Z = -1.83
 MAIN_GEAR_X = NACELLE_X
 MAIN_GEAR_Y = 0.75
 TAIL_GEAR_Y = -8.60
@@ -256,9 +245,9 @@ def wing_planform(t):
         te_y = mid + (te_y - mid) * f
     ax = abs(x)
     if ax <= WING_BREAK_X:
-        z = _z(-0.30) - 0.0 * ax
+        z = WING_ROOT_Z
     else:
-        z = _z(-0.30) + math.tan(WING_DIHEDRAL) * (ax - WING_BREAK_X)
+        z = WING_ROOT_Z + math.tan(WING_DIHEDRAL) * (ax - WING_BREAK_X)
     return x, max(le_y - te_y, 0.004), le_y, z
 
 
@@ -333,7 +322,7 @@ def build_wing_root_fairing(exterior, mat):
         le_y, te_y = WING.edges(x)
         chord = max(le_y - te_y, 0.1)
         zc = wing_planform(x / SPAN_HALF)[3]
-        depth = 1.18 * max(0.0, 1.0 - x / 5.05) ** 0.55
+        depth = 1.05 * max(0.0, 1.0 - x / 5.05) ** 0.55
         ring = []
         for i in range(9):
             c = i / 8.0
@@ -395,7 +384,7 @@ def build_tail(exterior, mat):
 def build_fin(exterior, mat):
     """Large rounded fin and rudder from the side-view outline."""
     hinge_y = _y(RUDDER_HINGE_S)
-    root_z = _z(0.10)
+    root_z = 0.10
     outline = BP.fin_outline(y_min=_y(19.8), y_max=_y(FIN_LE_S - 0.1),
                              z_min=root_z, radius=2)
     if not outline:
@@ -572,10 +561,10 @@ def annulus(name, center, r_inner, r_outer, segments, collection, mat):
 def build_gear(exterior, metal, tyre):
     # The main gear retracts aft into the nacelles. The static, partly exposed
     # wheel is part of the nacelle silhouette (the drawing shows it); the
-    # extended leg reaches the sim ground line.
+    # extended leg reaches the three-point ground line.
     for side, suffix in ((-1.0, "L"), (1.0, "R")):
         x = side * NACELLE_X
-        retract_z = STATIC_WHEEL_Z
+        retract_z = RETRACTED_WHEEL_Z
         wheel = cylinder(f"RetractedWheel{suffix}", (x, _y(MAIN_WHEEL_S), retract_z),
                          MAIN_WHEEL_RADIUS, 0.30, exterior, tyre,
                          axis=(1.0, 0.0, 0.0), vertices=24)
@@ -584,7 +573,7 @@ def build_gear(exterior, metal, tyre):
 
         pivot = empty(f"GearMain{suffix}", (x, _y(MAIN_WHEEL_S - 1.0), NACELLE_Z - 0.55),
                       exterior)
-        ground_z = GROUND_Z + MAIN_WHEEL_RADIUS
+        ground_z = MAIN_CONTACT_Z + MAIN_WHEEL_RADIUS
         parts = [
             cylinder_between(f"GearLeg{suffix}", (x, _y(MAIN_WHEEL_S - 1.0), NACELLE_Z - 0.55),
                              (x, _y(MAIN_WHEEL_S), ground_z), 0.070, exterior, metal),
@@ -603,7 +592,7 @@ def build_gear(exterior, metal, tyre):
     # Fixed tailwheel: the wheel is static; the GearTail empty exists for the
     # contract and the tailwheel animation.
     ty = _y(TAIL_WHEEL_S)
-    tz = GROUND_Z + TAIL_WHEEL_RADIUS
+    tz = TAIL_CONTACT_Z + TAIL_WHEEL_RADIUS
     tail = cylinder("TailWheelStatic", (0.0, ty, tz), TAIL_WHEEL_RADIUS, 0.16,
                     exterior, tyre, axis=(1.0, 0.0, 0.0), vertices=18)
     tail_hub = cylinder("TailHubStatic", (0.0, ty, tz), 0.13, 0.17, exterior, metal,
@@ -661,13 +650,13 @@ def build_cockpit(exterior, glass, frame, dark):
     # Cockpit side windows: flat panes in the fuselage side just below the
     # top line (the drawing's three small square windows on the nose).
     for side in (-1.0, 1.0):
-        for st in (0.72, 1.12, 1.52):
+        for st in (1.55, 1.95, 2.35):
             y = _y(st)
             width, top, bottom, mid = fuselage_station_at(y)
-            z = top - 0.21
+            z = top - 0.22
             x = fuselage_side_x(y, z, side, offset=0.005)
             box(f"CockpitWindow{side:+.0f}{st:.2f}",
-                (x, y, z), (0.012, 0.26, 0.20), exterior, dark)
+                (x, y, z), (0.012, 0.30, 0.20), exterior, dark)
     # Astrodome on the cabin roof behind the cockpit.
     y = _y(ASTRODOME_S)
     width, top, bottom, mid = fuselage_station_at(y)
@@ -680,13 +669,13 @@ def build_cockpit(exterior, glass, frame, dark):
                        top + 0.02 + 0.16 * math.sin(phi)) for k in range(16)])
     loft("Astrodome", rings, exterior, glass, cap_start=True, cap_end=True,
          split_angle_deg=55.0)
-    # Side cabin windows as flush dark panes (the drawing's square windows).
+    # Side cabin windows as flush dark panes along the level window row.
     for side in (-1.0, 1.0):
-        for st in (4.55, 5.55, 6.55, 7.55, 8.55, 9.55, 10.55):
+        for st in (3.90, 4.90, 5.90, 6.90, 7.90, 8.90, 9.90):
             y = _y(st)
-            x = fuselage_side_x(y, _z(0.30), side, offset=0.006)
+            x = fuselage_side_x(y, 0.45, side, offset=0.006)
             box(f"CabinWindow{side:+.0f}{st:.1f}",
-                (x, y, _z(0.30)), (0.012, 0.26, 0.28), exterior, dark)
+                (x, y, 0.45), (0.012, 0.28, 0.28), exterior, dark)
 
 
 def build_cargo_door(exterior, mats):
@@ -694,8 +683,8 @@ def build_cargo_door(exterior, mats):
     # door. They are shallow panels with a frame so the paint scheme can read
     # the C-47 door layout.
     for side, name, s0, s1, z0, z1 in (
-            (-1.0, "CargoDoor", CARGO_DOOR_S[0], CARGO_DOOR_S[1], -0.80, 0.95),
-            (-1.0, "PassengerDoor", 4.55, 5.35, -0.55, 0.80)):
+            (-1.0, "CargoDoor", CARGO_DOOR_S[0], CARGO_DOOR_S[1], -0.55, 0.90),
+            (-1.0, "PassengerDoor", 4.55, 5.35, -0.45, 0.85)):
         y = _y(0.5 * (s0 + s1))
         width, top, bottom, mid = fuselage_station_at(y)
         x = side * (width + 0.010)
