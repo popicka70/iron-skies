@@ -27,6 +27,7 @@ published dimensions. They override any drawing or photo measurement.
 | Hawker Typhoon Mk Ib (late 1944) | 12.67 m (41 ft 7 in) | 9.73 m (31 ft 11½ in) | 4.66 m published (15 ft 4 in) | 25.92 m² (279 ft²) | Napier Sabre IIA/IIB H-24, 2,180–2,200 hp; four-blade de Havilland 4.27 m (14 ft) prop; chin radiator; bubble canopy; enlarged Tempest-type tailplane |
 | Douglas C-47A-DL/-DK Skytrain | 29.11 m (95 ft 6 in) | 19.43 m (63 ft 9 in) | 5.16 m (16 ft 11 in) | 91.70 m² (987 ft²) | two Pratt & Whitney R-1830-92 Twin Wasp, 1,200 hp take-off; Hamilton Standard three-blade constant-speed prop, 3.505 m (11 ft 6 in); C-47A = 24 V electrical system (external airframe unchanged from the C-47) |
 | Martin B-26B-55-MA Marauder | 21.64 m (71 ft 0 in) | 17.75 m (58 ft 3 in); drawing 17.726 m (697.892 in) | 6.55 m (21 ft 6 in); drawing 258.134 in = 6.557 m to the ground | 61.2 m² (659 ft²) | two Pratt & Whitney R-2800-43 Double Wasp, 2,000 hp take-off; Curtiss Electric four-blade prop, 4.11 m (13 ft 6 in); long wing (71 ft) from B-26B-10, tall fin, tricycle gear |
+| Boeing B-17G-30-BO Flying Fortress | 31.62 m (103 ft 9 in) | 22.78 m (74 ft 9 in) with the standard (stinger) tail turret; 22.66 m (74 ft 4 in) with the later Cheyenne turret | 5.82 m (19 ft 1 in) to the fin top in the three-point stance | 131.9 m² (1,420 ft²) | four Wright R-1820-97 Cyclone, 1,200 hp take-off, turbosupercharged; Hamilton Standard three-blade 3.53 m (11 ft 7 in); Bendix chin turret; standard tail turret on the -30-BO (Cheyenne from the -80-BO); three-point ground angle ~6.5° nose-high |
 
 Body origin is the CoG in `aircraft.json` gear geometry, not the ground. In Blender:
 nose **+Y**, up **+Z**, right **+X**, metres. Export converts to Godot **−Z forward**.
@@ -664,6 +665,71 @@ Shape notes and the drawing delta:
   0.23 m, so the model uses the largest complete 0.32 m letter), and the IWM
   American Air Museum record for 41-31773. No group tail band is painted
   because none is documented for the 322nd BG.
+
+## Boeing B-17G Flying Fortress
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| US Army Air Forces, Technical Order No. 01-20EF-2, page 2, B-17F general arrangement — Commons file page <https://commons.wikimedia.org/wiki/File:Boeing_B-17F_Flying_Fortress_3-view_line_drawing.png> | **side and plan** traced into `profiles.json` | **Public domain** (US federal work, 17 U.S.C. § 105; Commons records "Public domain", author "U.S. Military", source T.O. 01-20EF-2) | drawing committed in `docs/art/reference/b17g/b17g-TO01-20EF-2-3view.png` with sibling `.LICENSE`; model CC BY 4.0 | 1718 × 2391 px thin-line general arrangement at c. 55 px/m. Prints span 103'-9.36", length 74'-8.90", height 19'-1". |
+| US Air Force, Air Materiel Command, *Standard Aircraft Characteristics: B-17G Flying Fortress*, 27 April 1949, page 2 — <https://wwiiaircraftperformance.org/B-17/B-17G_Standard_Aircraft_Characteristics.pdf> | **B-17G chin-turret outline**, front-view cross-check and performance figures | **Public domain** (US federal work, 17 U.S.C. § 105) | page committed in `docs/art/reference/b17g/b17g-SAC-1949-page2.jpg` with sibling `.LICENSE`; model CC BY 4.0 | 2282 × 1712 px page scan (200 dpi). The three-view is only c. 22 px/m, so it is not the mask source; it identifies the G's Bendix chin turret and supplies wing area 1,420 ft², AR 7.58, 67,860 lb take-off, 89.0 kn power-off stall, 3,780 ft ground run and 630 ft/min initial climb. |
+
+Shape notes and the drawing delta:
+
+- **Why an F sheet builds a G.** The only high-resolution public-domain general
+  arrangement is the B-17F sheet (T.O. 01-20EF-2); the CC BY-SA B-17G SVG on
+  Commons is not traceable. The B-17G-30-BO was externally the late F airframe
+  plus the Bendix chin turret: the G introduced the chin turret in the -1-BO
+  block, the enclosed waist windows were a modification-centre item on the
+  -30-BO, and the factory Cheyenne tail turret did not arrive until the -80-BO
+  block (Boeing; Douglas -45-DL, Vega -55-VE). Nine-O-Nine (42-31909) is a
+  -30-BO with the standard "stinger" tail, so the drawing's tail turret is
+  correct for the chosen airframe. The chin turret is added as the documented
+  variant delta and the side IoU is reported both raw and with a small
+  chin-turret band excluded.
+- **Attitude: measured, not assumed.** The side elevation is a **level general
+  arrangement**, not a three-point ground view. The extended landing gear is
+  drawn dashed below a level airframe; there is no wheel-on-ground stance to
+  de-rotate. A least-squares fit to the lower dash-dot fuselage datum over
+  x = 900–1150 px gives **+0.57°** (nose down on the page, i.e. scan skew), and
+  the upper thrust/wing datum gives +1.68°; the residual is of the same order as
+  the B-26 sheet's scan skew, so **no `rotate_deg` is applied**. The published
+  three-point stance is **6.5° nose-high** (Barry Schiff, "Flying the Fort",
+  AOPA Pilot, June 2012; the EAA B-17 flight training manual gives the same
+  three-point angle-of-attack discussion); the model's gear is sized to that
+  stance, not to the drawing's dashed gear.
+- **Nose and glazing.** The F/G bombardier nose is a framed Plexiglas cone at
+  the tip; on the side elevation the aft frame is c. 1.05 m behind the nose tip
+  (the model uses 1.10 m), with solid painted metal aft to the stepped flush
+  windscreen. The Bendix chin turret sits below the nose from s ≈ 1.35 to
+  2.45 m, 0.62 m deep, with two .50s; it is the only silhouette addition over
+  the F drawing. The G's nose is **not** a single one-piece blown cone: the
+  frames are flush bars on the glass.
+- **Fuselage.** Long, almost cylindrical; plan half-width 1.22 m at the cabin
+  (2.44 m full, matching the published 2.44 m and the B-26's 2.44 m), narrowing
+  to a rounded tail cone. The fin is tall and rounded: fin top c. 3.9 m above
+  the thrust line, well above the 1.5 m cabin roof, with the tailplane near the
+  datum (z c. 0.5 m). The side drawing is windowed over the fin, nacelles,
+  turrets, glazing frames and ground/leader ink; the plan half-width is
+  windowed over the wing and tailplane so it cannot follow the span.
+- **Wing and nacelles.** Span 31.62 m, area 131.9 m², AR 7.58, root NACA 0018,
+  tip NACA 0010, MAC 177.5 in (4.51 m). The plan draws all four nacelles on
+  ±2.72 m (inboard) and ±8.10 m (outboard) axes; the engines are on those axes,
+  not hand-set. Hamilton Standard three-blade propellers, 3.53 m diameter.
+- **Paint.** **"Nine-O-Nine"**, Boeing B-17G-30-BO 42-31909, 323rd Bomb
+  Squadron, 91st Bomb Group (1st Bomb Division, 8th Air Force), RAF
+  Bassingbourn, June 1944. Olive Drab 41 over Neutral Gray 43 (one of the last
+  B-17s delivered in factory camouflage), 91st BG "Triangle-A" group marking on
+  the fin and upper starboard wing, squadron code **OR** forward of the
+  star-and-bar and individual letter **R** aft, fin serial **231909** in USAAF
+  form. Sources: IWM American Air Museum record for 42-31909; *The B-17 Flying
+  Fortress Story* (Freeman) via b17flyingfortress.de; the 91st BG association
+  marking notes. No invasion stripes: the 6 June 1944 AEAF order applied to
+  tactical aircraft, and RAF/8th AF four-engine heavies were exempt (IWM,
+  "Invasion stripes", and the 91st BG history) — Nine-O-Nine's period
+  photographs show none.
+- **Weapons.** No pilot-fired guns. The 13 × .50 are the Bendix chin (2), cheek
+  (2), dorsal (2), ball (2), waist (2), radio-room hatch (1) and tail (2); they
+  wait for S2, and bombs wait for S5, so column 6 stays unticked.
 
 ## In-engine snapshot review (2026-11-28)
 
