@@ -670,7 +670,7 @@ Shape notes and the drawing delta:
 
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
-| US Army Air Forces, Technical Order No. 01-20EF-2, page 2, B-17F general arrangement — Commons file page <https://commons.wikimedia.org/wiki/File:Boeing_B-17F_Flying_Fortress_3-view_line_drawing.png> | **side and plan** traced into `profiles.json` | **Public domain** (US federal work, 17 U.S.C. § 105; Commons records "Public domain", author "U.S. Military", source T.O. 01-20EF-2) | drawing committed in `docs/art/reference/b17g/b17g-TO01-20EF-2-3view.png` with sibling `.LICENSE`; model CC BY 4.0 | 1718 × 2391 px thin-line general arrangement at c. 55 px/m. Prints span 103'-9.36", length 74'-8.90", height 19'-1". |
+| US Army Air Forces, Technical Order No. 01-20EF-2, page 2, B-17F general arrangement — Commons file page <https://commons.wikimedia.org/wiki/File:Boeing_B-17F_Flying_Fortress_3-view_line_drawing.png> | high-resolution nose/glazing/nacelle **cross-check**; not the mask source | **Public domain** (US federal work, 17 U.S.C. § 105; Commons records "Public domain", author "U.S. Military", source T.O. 01-20EF-2) | drawing committed in `docs/art/reference/b17g/b17g-TO01-20EF-2-3view.png` with sibling `.LICENSE`; model CC BY 4.0 | 1718 × 2391 px thin-line general arrangement at c. 55 px/m. Prints span 103'-9.36", length 74'-8.90", height 19'-1". |
 | US Departments of the Army, Navy and Air Force, FM 30-30 / OPNAV 32P-1200 / AFM 50-40, June 1954, p. 153, B-17G (June 1950) recognition card — <https://bits.de/NRANEU/others/amd-us-archive/FM30-30%281954%29.pdf> | **side, plan and front silhouettes** traced into `profiles.json` | **Public domain** (US federal work, 17 U.S.C. § 105) | drawing committed in `docs/art/reference/b17g/b17g-FM30-30-1950-p153.png` with sibling `.LICENSE`; model CC BY 4.0 | 3522 × 4423 px at 400 dpi. Solid B-17G silhouettes (B-17G and B-17H/PB-1), chin turret included; the card prints span 103 ft 10 in and length 74 ft 9 in. The side is a solid in-flight silhouette (no gear/ground), the plan is a solid top view with all four nacelles. |
 | US Air Force, Air Materiel Command, *Standard Aircraft Characteristics: B-17G Flying Fortress*, 27 April 1949, page 2 — <https://wwiiaircraftperformance.org/B-17/B-17G_Standard_Aircraft_Characteristics.pdf> | **B-17G chin-turret outline**, front-view cross-check and performance figures | **Public domain** (US federal work, 17 U.S.C. § 105) | page committed in `docs/art/reference/b17g/b17g-SAC-1949-page2.jpg` with sibling `.LICENSE`; model CC BY 4.0 | 2282 × 1712 px page scan (200 dpi). The three-view is only c. 22 px/m, so it is not the mask source; it identifies the G's Bendix chin turret and supplies wing area 1,420 ft², AR 7.58, 67,860 lb take-off, 89.0 kn power-off stall, 3,780 ft ground run and 630 ft/min initial climb. |
 
@@ -688,17 +688,18 @@ Shape notes and the drawing delta:
   card side is a recognition silhouette compressed vertically (its drawn
   height is 3.5 m), so `views.side.span_m = 6.42` restores the published
   fin-top-to-ground height; the plan is scaled by length/span as usual.
-- **Attitude: measured, not assumed.** The side elevation is a **level general
-  arrangement**, not a three-point ground view. The extended landing gear is
-  drawn dashed below a level airframe; there is no wheel-on-ground stance to
-  de-rotate. A least-squares fit to the lower dash-dot fuselage datum over
-  x = 900–1150 px gives **+0.57°** (nose down on the page, i.e. scan skew), and
-  the upper thrust/wing datum gives +1.68°; the residual is of the same order as
-  the B-26 sheet's scan skew, so **no `rotate_deg` is applied**. The published
-  three-point stance is **6.5° nose-high** (Barry Schiff, "Flying the Fort",
-  AOPA Pilot, June 2012; the EAA B-17 flight training manual gives the same
-  three-point angle-of-attack discussion); the model's gear is sized to that
-  stance, not to the drawing's dashed gear.
+- **Attitude: measured, not assumed.** The high-resolution F side elevation
+  is a **level general arrangement**, not a three-point ground view; the
+  extended gear is drawn dashed below a level airframe. A least-squares fit to
+  the lower dash-dot fuselage datum over x = 900–1150 px gives **+0.57°** (nose
+  down on the page, i.e. scan skew), and the upper thrust/wing datum gives
+  +1.68°; the residual is of the same order as the B-26 sheet's scan skew, so
+  **no `rotate_deg` is applied**. The card side used for the mask is an
+  in-flight silhouette (no gear, no ground line), so it also needs no
+  de-rotation. The published three-point stance is **6.5° nose-high** (Barry
+  Schiff, "Flying the Fort", AOPA Pilot, June 2012; the EAA B-17 flight
+  training manual gives the same three-point angle-of-attack discussion); the
+  model's gear is sized to that stance, not to a drawing.
 - **Nose and glazing.** The F/G bombardier nose is a framed Plexiglas cone at
   the tip; on the side elevation the aft frame is c. 1.05 m behind the nose tip
   (the model uses 1.10 m), with solid painted metal aft to the stepped flush
