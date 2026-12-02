@@ -87,6 +87,12 @@ class ContentPackTests(unittest.TestCase):
         self.assertEqual(pack.shard_key("terrain", "ortho/tile_07_58.jpg.bin"), "s01_14")
         self.assertEqual(pack.shard_key("terrain", "catalog.json"), "meta")
         self.assertEqual(pack.shard_key("terrain", "LICENSE-DATA.txt"), "meta")
+        # Raw 90 m tiles xz-shrink to ~25 %, so they use 8 x 8 tiles per shard.
+        self.assertEqual(pack.tile_shard_g("europe-90m-tiles-1944"), 8)
+        self.assertEqual(pack.tile_shard_g("europe-30m-tiles-1944"), 4)
+        self.assertEqual(
+            pack.shard_key("terrain", "tiles/tile_07_58.r16",
+                           pack.tile_shard_g("europe-90m-tiles-1944")), "s00_07")
 
     def test_structures_shard_key_keeps_block_and_cells_together(self):
         # 2 km cells under the same 8 km block, then the same 64 km super-block.
@@ -225,6 +231,15 @@ class ContentPackTests(unittest.TestCase):
         # Small files first.
         sizes = [item["bytes"] for item in plan["upload"]]
         self.assertEqual(sizes, sorted(sizes))
+
+    def test_reuse_requires_the_same_shard_file_name(self):
+        first = {"release": {"tag": "content-A"}, "bundles": [{"parts": [{
+            "file": "old-name.tar", "sha256": "abc", "bytes": 3, "url": "u"}]}]}
+        second = [{"parts": [{"file": "new-name.tar", "sha256": "abc", "bytes": 3}]}]
+        plan = pack.apply_reuse(second, first, "content-B", "")
+        self.assertEqual(second[0]["parts"][0]["tag"], "content-B")
+        self.assertEqual([item["file"] for item in plan["upload"]], ["new-name.tar"])
+        self.assertEqual(plan["reused"], [])
 
     def test_new_and_removed_parts_are_planned(self):
         first = self.package("--release-tag", "content-A", out=self.root / "a")

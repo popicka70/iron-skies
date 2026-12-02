@@ -74,8 +74,11 @@ PART_LIMIT_BYTES = 1_800 * 1_048_576
 # xz is used only when a sample of the bundle compresses below this ratio.
 XZ_RATIO = 0.85
 MANIFEST_VERSION = 3
-# Spatial shard sizes (see the module docstring).
-TILE_SHARD_G = 4          # 4 x 4 tiles: ~31 MiB median for 30 m, ~13 MiB for 90 m
+# Spatial shard sizes (see the module docstring). The 30 m set is already
+# compressed (.r16z + JPEG), so G=4 gives ~30 MiB archives; the 90 m set is raw
+# .r16 and xz shrinks it to ~25 %, so G=8 keeps the archives ~11-15 MiB.
+TILE_SHARD_G = 4
+TILE_SHARD_G_BY_BUNDLE = {"europe-90m-tiles-1944": 8}
 STRUCTURE_SHARD_K = 8     # 8 x 8 blocks = 64 km super-blocks
 SMALL_BUNDLE_BYTES = 100 * 1_048_576
 # ``tiles/tile_07_58.r16z`` and ``ortho/tile_07_58.jpg``.
@@ -196,7 +199,12 @@ def choose_compression(files: list[Path], samples: int = 64,
     return "xz" if ratio < XZ_RATIO else "none"
 
 
-def shard_key(kind: str, relative: str) -> str:
+def tile_shard_g(bundle_id: str) -> int:
+    """Tiles per shard edge for a tile set (4 for 30 m, 8 for raw 90 m)."""
+    return TILE_SHARD_G_BY_BUNDLE.get(bundle_id, TILE_SHARD_G)
+
+
+def shard_key(kind: str, relative: str, tile_g: int = TILE_SHARD_G) -> str:
     """Stable spatial shard key for a bundle-relative path.
 
     ``tiles/tile_07_58.r16z`` -> ``s01_14`` (G = 4); ``cells/c_1_2.bin`` and
@@ -215,7 +223,7 @@ def shard_key(kind: str, relative: str) -> str:
     if not match:
         return "meta"
     x, y = int(match.group(1)), int(match.group(2))
-    return f"s{x // TILE_SHARD_G:02d}_{y // TILE_SHARD_G:02d}"
+    return f"s{x // tile_g:02d}_{y // tile_g:02d}"
 
 
 def is_tiled(files: list[Path], bundle: Path) -> bool:
@@ -273,7 +281,8 @@ def _shard_stem(prefix: str, key: str | None) -> str:
 
 
 def _plan_shards(prefix: str, kind: str, tiled: bool, items: list[dict],
-                 out: Path, limit: int) -> tuple[list[dict], list[dict]]:
+                 out: Path, limit: int,
+                 tile_g: int = TILE_SHARD_G) -> tuple[list[dict], list[dict]]:
     """Group archived items into shards and plan their archive jobs.
 
     An item is ``{"path", "relative", "arcname"}``; ``recreated`` lists paths
@@ -281,7 +290,7 @@ def _plan_shards(prefix: str, kind: str, tiled: bool, items: list[dict],
     """
     groups: dict[str | None, list[dict]] = {}
     for item in items:
-        key = shard_key(kind, item["relative"]) if tiled else None
+        key = shard_key(kind, item["relative"], tile_g) if tiled else None
         groups.setdefault(key, []).append(item)
     # meta last so tile/cell shards are written first (upload order is by size).
     keys = sorted(groups, key=lambda key: (key == "meta", key or ""))
@@ -331,7 +340,8 @@ def plan_bundle(bundle: Path, out: Path,
                       "recreate_arcname": relative + ".bin" if recreate else None})
     # A small non-tiled bundle stays one archive.
     tiled = is_tiled(files, bundle)
-    parts, jobs = _plan_shards(bundle.name, "terrain", tiled, items, out, limit)
+    parts, jobs = _plan_shards(bundle.name, "terrain", tiled, items, out, limit,
+                               tile_g=tile_shard_g(bundle.name))
     entry = {
         "kind": "terrain",
         "id": bundle.name,
@@ -485,7 +495,8 @@ def apply_reuse(entries: list[dict], previous: dict | None, tag: str,
             candidates = index.get(digest, [])
             match = next(
                 (candidate for candidate in candidates
-                 if candidate["bytes"] in (None, part.get("bytes"))
+                 if candidate["file"] == part["file"]
+                 and candidate["bytes"] in (None, part.get("bytes"))
                  and candidate["tag"]), None)
             if match is not None:
                 part["tag"] = match["tag"]
