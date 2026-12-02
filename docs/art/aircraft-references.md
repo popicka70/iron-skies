@@ -449,6 +449,38 @@ Shape notes and the drawing delta:
   Sea Grey, Sky spinner and 18 in rear-fuselage band; June 1944 2nd TAF Typhoon
   wing (245 Sqn, 198 Sqn, 609 Sqn); full-wrap invasion stripes as data.
 
+Measured with `tools/blender/validate_aircraft.py` (gear down, propeller disc):
+span **12.674 m**, length **9.716 m** (0.16 % short), height **3.385 m** over the
+wheels with the propeller disc; the published 4.66 m is to the propeller tip and
+is recorded, not bent into the stance. The honest flood-fill masks (side/top/
+front, no typed polygon) give side **0.896 raw / 0.948** with the documented
+2.20 x 1.10 m car-door-to-bubble canopy band excluded, top **0.944**, and front
+**0.930** (5 cm tolerance; the card's front view is drawn almost flat, so the
+model keeps the published inverted-gull bend). The mask-on-source proofs are
+`build/blueprint/typhoon-1b/typhoon-1b-mask-on-source-{side,top}.png`. LOD0
+**20,588 tris**, GLB **7.2 MB**, bundle **15 MB** (masters + extracted copies).
+Blueprint config: `art/aircraft/typhoon-1b/blueprint.json`; profiles:
+`art/aircraft/typhoon-1b/profiles.json`; full results in
+`game/assets/aircraft/typhoon-1b/validation.md`.
+
+In-engine review (2026-12-02): the nine gallery views in
+`docs/media/aircraft/snapshots/typhoon-1b/` show a recognisable late Typhoon —
+Sabre cowl with the deep chin radiator, six exhaust stubs per side, four-blade
+de Havilland propeller, bubble canopy, wide-track gear, enlarged tailplane and
+the drawing's fin — in Ocean Grey/Dark Green over Medium Sea Grey. The port side
+reads TP ahead of the roundel and V aft; the starboard side reads V ahead and TP
+aft without mirrored glyphs. The serial MN526 is on the rear fuselage over the
+invasion stripes (black with a pale outline so it reads on both bands) and is
+legible in the zoomed side crops. The upper wing Type B roundels and the five
+chordwise bands are inboard of the roundels; the fuselage bands wrap the rear
+fuselage between the codes and the tailplane and stop at the fin so the red/
+white/blue fin flash survives. Remaining accepted limitations: the canopy is a
+simple grey dome (the shared bright-shell issue), the reflector sight glass
+renders as an opaque block (shared with the P-47), the main gear has no doors,
+and the 2D panel stays imperial. In-flight shots:
+`docs/media/aircraft/snapshots/inflight/typhoon-1b-chase.jpg` and
+`...-cockpit.jpg` (Type G sight, RAF-style panel, imperial HUD).
+
 ## In-engine snapshot review (2026-11-28)
 
 The four airframes are now photographed inside the game from the aircraft gallery
