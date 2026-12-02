@@ -215,6 +215,7 @@ public partial class Main : Node3D
     private bool _takeoffTrace;
     private int _takeoffTraceEvery = 1;
     private double _takeoffRotateSpeedMs = 45.0;
+    private bool _takeoffGroundRecovery;
     private string? _structuresTestPath;
     private bool _structuresTest;
     private double _structuresAgl = 150.0;
@@ -568,8 +569,18 @@ public partial class Main : Node3D
             double heading = System.Math.Atan2(forward.X, forward.Y);
             double rudder = System.Math.Clamp(
                 -heading * 0.8 - _sim.State.AngularVelocityBody.Z * 0.3, -0.6, 0.6);
+            Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
+            Vec3 up = -_sim.State.Orientation.Rotate(Vec3.UnitZ);
+            double bank = System.Math.Atan2(right.Z, up.Z);
+            double aileron = _takeoffGroundRecovery
+                ? System.Math.Clamp(
+                    bank * 2.5 - _sim.State.AngularVelocityBody.X * 0.8, -1.0, 1.0)
+                : 0.0;
             playerControls = new Controls(
-                Elevator: _sim.Telemetry.SpeedMs > _takeoffRotateSpeedMs ? 0.10 : 0.0,
+                Elevator: _takeoffGroundRecovery
+                    ? 0.20
+                    : _sim.Telemetry.SpeedMs > _takeoffRotateSpeedMs ? 0.10 : 0.0,
+                Aileron: aileron,
                 Rudder: rudder,
                 Throttle: 1.0,
                 GearDown: 1.0,
@@ -740,6 +751,9 @@ public partial class Main : Node3D
             _sim.Damage.SetEngineComponents(_playerTarget.EngineDamageByEngine);
             _takeoffObstacles?.Reset();
             _sim.Step(playerControls, PhysicsDt);
+            // A corrected contact is a bounced landing, so keep the rotation and
+            // wings-level recovery active instead of restarting the autopilot neutral.
+            _takeoffGroundRecovery |= _takeoffTest && _sim.GroundTunnelCorrection;
             _playerTarget.Health = DeterministicMath.Clamp(
                 _playerTarget.Health - _sim.Damage.StructuralBurnPerSecond * PhysicsDt,
                 0.0, _playerTarget.MaxHealth);
@@ -1975,6 +1989,25 @@ public partial class Main : Node3D
             + $"{controls.Radiator.ToString("R", CultureInfo.InvariantCulture)},"
             + $"{controls.Brake.ToString("R", CultureInfo.InvariantCulture)},"
             + $"{controls.Mixture.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"pos={_sim.State.Position.X.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.Position.Y.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.Position.Z.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"vel={_sim.State.VelocityEnu.X.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.VelocityEnu.Y.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.VelocityEnu.Z.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"att={_sim.State.Orientation.X.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.Orientation.Y.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.Orientation.Z.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.Orientation.W.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"omega={_sim.State.AngularVelocityBody.X.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.AngularVelocityBody.Y.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.AngularVelocityBody.Z.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"bodyGround={_ground.HeightAt(
+                _sim.State.Position.X, _sim.State.Position.Y).ToString(
+                    "R", CultureInfo.InvariantCulture)} "
+            + $"tunnel={_sim.GroundTunnelCorrection} "
+            + $"correction={_sim.GroundCorrectionMeters.ToString(
+                "R", CultureInfo.InvariantCulture)} "
             + $"gear={gear} obstacleQueries={_takeoffObstacles?.Queries ?? 0} "
             + $"obstacleHits={_takeoffObstacles?.Hits ?? 0} "
             + $"crashed={_sim.Crashed} hash={_sim.State.StateHash():X16}");
@@ -1983,6 +2016,7 @@ public partial class Main : Node3D
     private void ResetFlight()
     {
         _structureCrashLogged = false;
+        _takeoffGroundRecovery = false;
         if (_replaying && _replayData is not null)
         {
             _sim = new AircraftSimulator(

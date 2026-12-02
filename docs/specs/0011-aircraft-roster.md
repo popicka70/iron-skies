@@ -166,6 +166,11 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
    - [x] Add per-aircraft rotate speed and record before/after distances.
      `takeoff.rotateSpeedMs` is optional in aircraft JSON and absent means 45 m/s;
      the Ju 88, B-26B and C-47 use 1.15× their take-off-weight/flap stall speeds.
+10. [x] Fix deep ground-contact tunnelling without stopping runway roll.
+    - [x] Trace body/gear clearance and attitude at the first correction.
+    - [x] Project only genuine gear/body tunnelling and preserve horizontal momentum.
+    - [x] Recover the scripted takeoff pilot after a corrected recontact.
+    - [x] Prove 10/10 Ju 88 and Bf 109 runs and 3/3 runs for every other aircraft.
 
 ## Acceptance and verification
 
@@ -191,6 +196,20 @@ Takeoff distance table from this branch (before → after):
 | B-26B | 58.6 m/s | 1,175 m / 34 s | 1,210 m / 35 s |
 | C-47 | 36.8 m/s | 783 m / 29 s | 720 m / 28 s |
 
+Ground-contact fix table (post-rotation baseline → after tunnel fix):
+
+| Aircraft | Before | After |
+| --- | ---: | ---: |
+| Spitfire Mk IX | 832 m / 24 s | 832 m / 24 s |
+| P-51D | 810 m / 22 s | 810 m / 22 s |
+| Bf 109 G-6 | ground fail at 45 s | 738 m / 23 s |
+| Fw 190 A-8 | 880 m / 23 s | 1,192 m / 28 s |
+| P-47D | 569 m / 22 s | 1,169 m / 32 s |
+| Typhoon Mk Ib | 658 m / 20 s | 656 m / 20 s |
+| Ju 88 A-4 | ground fail at 45 s | 1,197 m / 32 s |
+| B-26B | 1,210 m / 35 s | 1,253 m / 35 s |
+| C-47 | 720 m / 28 s | 720 m / 28 s |
+
 ## Risks and decisions
 
 - **Drawings are the bottleneck.** Not every type has a PD/CC0 3-view; such aircraft stay in
@@ -201,6 +220,11 @@ Takeoff distance table from this branch (before → after):
   plan beyond it. The SPEC open question "third aircraft" is answered by the P-51D already
   built; Fw 190 A-8 is the first new type.
 - Pacific and carrier aircraft are out of scope (the world is Europe).
+- **Ground tunnel guard:** ordinary suspension compression is resolved by spring forces.
+  The 0.50 m last-resort gear margin avoids treating Spitfire's normal bounce as
+  tunnelling; correction clamps downward vertical velocity but deliberately preserves
+  horizontal and angular velocity. The takeoff harness latches elevator/roll recovery
+  only after this correction, so normal gameplay and the Spitfire golden are unchanged.
 
 ## Remaining work
 
@@ -209,6 +233,12 @@ merge.
 
 ## Changelog
 
+- 2026-12-02 — ground-contact tunnel fix: one Ju 88 wheel penetrated 2.08 m before
+  the old CoG-only guard stopped 44 m/s to 22 m/s, and the Bf 109 guard stopped
+  60 m/s to 30 m/s. Gear-aware correction fires at the 0.50 m recovery margin,
+  preserves runway momentum, and adds a 1.5 m ground-step regression. Final
+  takeoff streams are identical: Ju 88 10/10 at 1,197 m, Bf 109 10/10 at 738 m,
+  and Spitfire 3/3 at its 832 m golden.
 - 2026-12-02 — per-aircraft takeoff rotation: optional `takeoff.rotateSpeedMs`
   leaves missing aircraft at 45 m/s; 10/10 identical Spitfire (832 m), B-26B
   (1,210 m), C-47 (720 m) and Ju 88 (deterministic 45 s ground failure) runs.

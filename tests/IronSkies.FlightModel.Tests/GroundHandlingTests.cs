@@ -106,7 +106,7 @@ public class GroundHandlingTests
     public void GroundStep_DoesNotStopARollingAircraft()
     {
         AircraftDefinition d = AircraftDefinition.TrainingAircraft;
-        var ground = new RaisedGroundStep();
+        var ground = new GroundStep();
         var sim = new AircraftSimulator(
             d, AircraftState.CreateOnGround(d, 0.0, speedMs: 50.0), ground);
 
@@ -360,8 +360,9 @@ public class GroundHandlingTests
         Assert.True(sim.State.VelocityEnu.Length < 40.0);
     }
 
-    private sealed class RaisedGroundStep : IGroundSurface
+    private sealed class GroundStep : IGroundSurface
     {
-        public double HeightAt(double eastMeters, double northMeters) => 1.5;
+        public double HeightAt(double eastMeters, double northMeters) =>
+            northMeters > 0.0 ? 1.5 : 0.0;
     }
 }
