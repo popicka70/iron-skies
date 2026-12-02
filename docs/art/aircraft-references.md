@@ -452,7 +452,9 @@ Shape notes and the drawing delta:
 Measured with `tools/blender/validate_aircraft.py` (gear down, propeller disc):
 span **12.674 m**, length **9.716 m** (0.16 % short), height **3.385 m** over the
 wheels with the propeller disc; the published 4.66 m is to the propeller tip and
-is recorded, not bent into the stance. The honest flood-fill masks (side/top/
+is recorded, not bent into the stance; the model spinner sits 1.77 m above the
+ground (the 45-degree blade pose clears, a vertical blade would not), the same
+stance compromise as the Fw 190/P-47. The honest flood-fill masks (side/top/
 front, no typed polygon) give side **0.896 raw / 0.948** with the documented
 2.20 x 1.10 m car-door-to-bubble canopy band excluded, top **0.944**, and front
 **0.930** (5 cm tolerance; the card's front view is drawn almost flat, so the

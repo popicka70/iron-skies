@@ -138,3 +138,8 @@ needles are generic. This is a shared-system gap, recorded rather than hidden.
   four cannon only.
 - The published take-off distance is a secondary/game figure, not a primary A&AEE
   run-to-50-ft measurement.
+- The model's spinner sits 1.77 m above the ground; the 4.27 m propeller disc
+  would reach 0.36 m below it if a blade were vertical. The static blade pose is
+  45 degrees and clears, and the gallery stance is 0.75 m lower than the published
+  4.66 m height (which is to the prop tip). This is the same kind of stance
+  compromise as the Fw 190/P-47, recorded rather than hidden.
