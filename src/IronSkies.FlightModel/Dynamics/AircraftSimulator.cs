@@ -26,8 +26,6 @@ public readonly record struct FlightTelemetry(
 public sealed class AircraftSimulator
 {
     private const double MinSpeedForAero = 0.5;
-    // Ignore ordinary compression jitter; the failing types exceed this margin
-    // after a bounced landing while Spitfire remains on its spring-damped path.
     private const double TunnelGearToleranceMeters = 0.50;
 
     // Propeller drag coefficients referenced to disc area. Engineering estimates
