@@ -24,6 +24,7 @@ published dimensions. They override any drawing or photo measurement.
 | P-51D-25 Mustang | 11.28 m | 9.83 m | 4.08 m | 21.83 m² | Packard V-1650-7; laminar wing; bubble canopy |
 | Fw 190 A-8 | 10.51 m | 9.00 m | 3.95 m published; 3.05 m modelled over the wheels with the prop disc | 18.30 m² | BMW 801 D-2 radial; bubble canopy; ETC 501 rack |
 | P-47D-25-RE | 12.42 m | 11.00 m | 4.32 m published (14 ft 2 in); secondary summaries quote 4.47 m (14 ft 8 in, the P-47N figure) | 27.87 m² | R-2800-59 with turbo; Curtiss Electric 3.71 m paddle prop; bubble canopy, no dorsal fillet |
+| Hawker Typhoon Mk Ib (late 1944) | 12.67 m (41 ft 7 in) | 9.73 m (31 ft 11½ in) | 4.66 m published (15 ft 4 in) | 25.92 m² (279 ft²) | Napier Sabre IIA/IIB H-24, 2,180–2,200 hp; four-blade de Havilland 4.27 m (14 ft) prop; chin radiator; bubble canopy; enlarged Tempest-type tailplane |
 
 Body origin is the CoG in `aircraft.json` gear geometry, not the ground. In Blender:
 nose **+Y**, up **+Z**, right **+X**, metres. Export converts to Godot **−Z forward**.
@@ -421,6 +422,32 @@ rear-fuselage stripes. Remaining accepted limitations: the side silhouette is
 variant; the canopy is a simple dome rather than the blown D-25 shape. In-flight
 shots: `docs/media/aircraft/snapshots/inflight/p47d-25-chase.jpg` and
 `...-cockpit.jpg` (N-3B sight, US panel, imperial HUD).
+
+## Hawker Typhoon Mk Ib (late production, 1944)
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| US War Department FM 30-30 / Navy Department BUAER 3, *Recognition Pictorial Manual — Aircraft*, April 1943, page 85 ("TYPHOON", R.A.F. F.A.A.: Typhoon I, Hawker) — <https://www.ibiblio.org/hyperwar/NHC/NewPDFs/USN/ONI%20Recognition%20Manuals%20and%20other%20material/ONI%20FM%2030-30.Recognition.Pictorial.Manual.Aircraft.pdf> | front/top/side recognition card traced into `profiles.json` | **Public domain** (US federal government work, 17 U.S.C. § 105) | drawing committed in `docs/art/reference/typhoon-1b/FM30-30_p85_typhoon.png` with sibling `.LICENSE`; model CC BY 4.0 | The 1969×1189 @200 ppi scan's right-hand page, a solid-silhouette recognition card. Its own figures: span 41 ft 7 in, length 31 ft 8½ in (9.665 m), April 1943 "Typhoon I". |
+| Hawker Typhoon Mk Ib Pilot's Notes (AP 1804B, 1944) and the A&AEE/AFDU Typhoon trials summarised on `wwiiaircraftperformance.org` | variant identification, weights, power ratings and speed/climb anchors (not shape) | public data / Crown Copyright expired (pre-1974 published work) | no | See `validation.md` for the exact figures and citations. |
+
+Shape notes and the drawing delta:
+
+- The April 1943 card is an early **Typhoon I**: car-door canopy, three-blade
+  propeller, small tailplane. The target late-1943/44 Mk Ib has the bubble
+  (teardrop) sliding canopy, the four-blade de Havilland propeller (4.27 m) and
+  the enlarged Tempest-type tailplane. The wing, chin radiator, fin, fuselage
+  and span are unchanged. The card is used for those unchanged outlines; the
+  canopy band and the tailplane enlargement are documented deltas, not bent
+  back to the drawing.
+- Card length 31 ft 8½ in (9.665 m) against the late Mk Ib 31 ft 11½ in
+  (9.732 m): the profiles are stretched +0.067 m ahead of the wing.
+- The wing is thick with an inverted-gull centre section (anhedral at the root,
+  dihedral outboard), a deep chin radiator fed by the big oval intake under the
+  nose, six exhaust stubs per side, four 20 mm Hispano barrels in the leading
+  edge and wide-track gear retracting inboard.
+- Paint: RAF day-fighter Ocean Grey / Dark Green disruptive upper over Medium
+  Sea Grey, Sky spinner and 18 in rear-fuselage band; June 1944 2nd TAF Typhoon
+  wing (245 Sqn, 198 Sqn, 609 Sqn); full-wrap invasion stripes as data.
 
 ## In-engine snapshot review (2026-11-28)
 
