@@ -185,21 +185,31 @@ def rasterise(config: dict, work: Path) -> Image.Image:
 
 
 def solid_mask(gray: Image.Image, crop: list[int], threshold: int,
-               pad_white: bool = False) -> np.ndarray:
-    """Flood the background from the crop border; everything else is aircraft."""
+               pad_white: bool = False, close_px: float = 0.0) -> np.ndarray:
+    """Flood the background from the crop border; everything else is aircraft.
+
+    The border is always padded with **white**, never with the surrounding
+    drawing. Copying the surrounding pixels looks harmless, but a dimension
+    line or leader that happens to run through the 12 px pad seals the flood
+    seed against the crop and every background region behind it is then
+    counted as aircraft (the P-47 top view's wing came out rectangular this
+    way). White padding also avoids PIL's black out-of-bounds fill when a crop
+    touches the sheet edge, which broke the Bf 109 front view.
+    """
     pad = 12
     x0, y0, x1, y1 = crop
-    if pad_white:
-        # Pad with white even when the crop touches the sheet edge: PIL's crop
-        # fills out-of-bounds pixels with black, which broke the flood fill on
-        # the Bf 109 front view (its wing tips sit on the scan edge).
-        view = Image.new("L", (x1 - x0 + 2 * pad, y1 - y0 + 2 * pad), 255)
-        left, top = max(0, x0), max(0, y0)
-        right, bottom = min(gray.width, x1), min(gray.height, y1)
-        view.paste(gray.crop((left, top, right, bottom)),
-                   (pad + left - x0, pad + top - y0))
-    else:
-        view = gray.crop((x0 - pad, y0 - pad, x1 + pad, y1 + pad))
+    view = Image.new("L", (x1 - x0 + 2 * pad, y1 - y0 + 2 * pad), 255)
+    left, top = max(0, x0), max(0, y0)
+    right, bottom = min(gray.width, x1), min(gray.height, y1)
+    region = gray.crop((left, top, right, bottom))
+    if close_px > 0.0:
+        # Close the *cropped view*, not the whole page: a view may need a large
+        # radius to seal the wing/control-surface gaps, while the same radius
+        # applied to the page would weld neighbouring views and their callouts
+        # into one blob. Close before pasting into the white pad, otherwise the
+        # closing swallows the pad and seals the flood seed.
+        region = close_ink(region, close_px, threshold)
+    view.paste(region, (pad + left - x0, pad + top - y0))
     ink = view.point(lambda v: 0 if v < threshold else 255).convert("RGB")
     ImageDraw.floodfill(ink, (1, 1), (255, 0, 0), thresh=10)
     rgb = np.asarray(ink)
@@ -237,8 +247,20 @@ def extract_views(config: dict, ppm: float, work: Path) -> dict[str, np.ndarray]
             source_config["source"] = spec["source"]
         gray = rasterise(source_config, work)
         threshold = int(config.get("threshold", 160))
-        mask = solid_mask(gray, spec["crop"], threshold,
-                          pad_white=bool(spec.get("pad_white", False)))
+        if spec.get("silhouette_polygon"):
+            # Hand-traced outer silhouette in native pixels. Use this when the
+            # drawing's outline has gaps that the flood fill cannot seal without
+            # also welding the callouts or closing real planform bays.
+            silhouette = Image.new("L", gray.size, 255)
+            scale = int(config.get("upsample", 1))
+            ImageDraw.Draw(silhouette).polygon(
+                [(float(p[0]) * scale, float(p[1]) * scale)
+                 for p in spec["silhouette_polygon"]], fill=0)
+            mask = np.asarray(silhouette.crop(tuple(spec["crop"]))) < 128
+        else:
+            mask = solid_mask(gray, spec["crop"], threshold,
+                              pad_white=bool(spec.get("pad_white", False)),
+                              close_px=float(spec.get("close_px", 0.0)))
         if spec.get("rotate"):
             mask = np.rot90(mask, k=int(spec["rotate"]) // 90)
         if spec.get("flip_x"):
@@ -359,6 +381,8 @@ def main() -> None:
             if key in config["views"][name]:
                 value = config["views"][name][key]
                 record["views"][name][key] = float(value) if key != "score_half" else value
+        if config["views"][name].get("exclude_regions_m"):
+            record["views"][name]["exclude_regions_m"] = config["views"][name]["exclude_regions_m"]
         print(f"{name}: {mask.shape[1] / args.ppm:.3f} x {mask.shape[0] / args.ppm:.3f} m -> {path}")
     (out / f"{args.aircraft}-blueprint.json").write_text(json.dumps(record, indent=2) + "\n")
 

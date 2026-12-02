@@ -180,6 +180,16 @@ def main() -> None:
             # the outer wings (dihedral, wing height) and nacelles are comparable.
             ref_align, model_align = outside_band(ref), outside_band(model)
         dy, dx, score = best_alignment(ref_align, model_align, int(args.search * ppm))
+
+        # Variant bands: a drawing of a different canopy/engine variant can be
+        # scored over the unchanged airframe by excluding the documented region
+        # from both silhouettes. The region is in drawing-mask metres from the
+        # top-left; the model is shifted by the alignment (dx, dy).
+        for region in info.get("exclude_regions_m", []):
+            x0, y0, x1, y1 = (int(round(v * ppm)) for v in region)
+            ref[y0:y1, x0:x1] = False
+            model[y0 - dy:y1 - dy, x0 - dx:x1 - dx] = False
+
         a, b = place(ref, model, dy, dx)
         if exclude_m > 0.0:
             a, b = outside_band(a), outside_band(b)
