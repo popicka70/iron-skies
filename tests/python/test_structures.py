@@ -786,7 +786,7 @@ class EraDefaultsTests(unittest.TestCase):
                      "Wylfa nuclear power station", "Drax power station",
                      "Ratcliffe power station", "Didcot power station",
                      "Watford Gap services (M1)", "Keele services (M6)",
-                     "Membury services (M4)", "Magor services (M4)"):
+                     "Leigh Delamere services (M4)", "Magor services (M4)"):
             self.assertIn(site, estates)
         airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
         for site in ("Manchester Airport terminal", "East Midlands Airport terminal",

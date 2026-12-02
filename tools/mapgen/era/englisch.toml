@@ -397,14 +397,38 @@ lon = -0.2750
 radius_m = 600
 keep_core_m = 0
 
-# Sheffield Park Hill (1957-61), the first British deck-access council estate;
-# the 19th-century streets around it are outside the circle.
+# Sheffield Park Hill (1957-61), the first British deck-access council estate.
+# The brief's 53.379,-1.461 is the OSM "Park Hill" place node, which sits
+# between the station and the flats; the estate itself is at 53.379,-1.4551.
+# A 450 m circle there drops the flats but leaves the 1870s station (470 m
+# west) and the town hall (970 m west) outside; the original 600 m circle at
+# -1.461 caught both (diag1 detail: Sheffield Town Hall and Sheffield Station
+# were dropped as `estate`).
 [[drop.post_war_estates.site]]
 name = "Sheffield Park Hill"
 lat = 53.3790
-lon = -1.4610
-radius_m = 600
+lon = -1.4551
+radius_m = 450
 keep_core_m = 0
+
+# Period buildings inside the Park Hill circle: the 19th-century Shrewsbury
+# Hospital (5 storeys) and Hyde Park Terrace (4-storey terrace) are 177-233 m
+# from the estate centre. Core-only entries protect them; the station (637 m)
+# and town hall (974 m) are outside the 450 m circle after the move from the
+# brief's -1.461 node (diag1 had dropped all four).
+[[drop.post_war_estates.site]]
+name = "Sheffield (Shrewsbury Hospital)"
+lat = 53.377293
+lon = -1.457021
+radius_m = 200
+keep_core_m = 200
+
+[[drop.post_war_estates.site]]
+name = "Sheffield (Hyde Park Terrace)"
+lat = 53.380510
+lon = -1.454169
+radius_m = 200
+keep_core_m = 200
 
 # Birmingham Bull Ring (1964) and Spaghetti Junction (1972). The interchange
 # ground is mostly road, so the circle only catches the post-war buildings.
@@ -510,16 +534,16 @@ keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Woodall services (M1)"
-lat = 53.3180
-lon = -1.2930
-radius_m = 400
+lat = 53.315577
+lon = -1.283290
+radius_m = 500
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Woolley Edge services (M1)"
-lat = 53.6150
-lon = -1.5500
-radius_m = 400
+lat = 53.621215
+lon = -1.548068
+radius_m = 500
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
@@ -531,15 +555,15 @@ keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Charnock Richard services (M6)"
-lat = 53.6350
-lon = -2.6670
-radius_m = 450
+lat = 53.631105
+lon = -2.691046
+radius_m = 500
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Sandbach services (M6)"
-lat = 53.1450
-lon = -2.3800
+lat = 53.142070
+lon = -2.401904
 radius_m = 400
 keep_core_m = 0
 
@@ -552,43 +576,36 @@ keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Corley services (M6)"
-lat = 52.4700
-lon = -1.5400
-radius_m = 400
-keep_core_m = 0
-
-[[drop.post_war_estates.site]]
-name = "Membury services (M4)"
-lat = 51.4800
-lon = -1.5600
-radius_m = 450
+lat = 52.471374
+lon = -1.545956
+radius_m = 500
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Leigh Delamere services (M4)"
-lat = 51.4900
-lon = -2.1500
-radius_m = 450
+lat = 51.509602
+lon = -2.159533
+radius_m = 500
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Magor services (M4)"
-lat = 51.5800
-lon = -2.8300
+lat = 51.587768
+lon = -2.836050
 radius_m = 400
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Sarn services (M4)"
-lat = 51.5400
-lon = -3.5800
+lat = 51.534773
+lon = -3.576497
 radius_m = 400
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Pont Abraham services (M4)"
-lat = 51.7600
-lon = -4.0600
+lat = 51.746563
+lon = -4.065444
 radius_m = 400
 keep_core_m = 0
 
@@ -634,6 +651,7 @@ lat = 53.3650
 lon = -2.2720              # Ringway 1938; the modern terminals are 1960s-90s
 radius_m = 2200
 aeroway = ["terminal"]
+building = ["terminal", "transportation", "hangar"]
 
 [[drop.post_war_airports.site]]
 name = "East Midlands Airport terminal"
@@ -641,6 +659,7 @@ lat = 52.8310
 lon = -1.3280              # RAF Castle Donington 1943; airport 1965
 radius_m = 2200
 aeroway = ["terminal"]
+building = ["terminal", "transportation", "hangar"]
 
 [[drop.post_war_airports.site]]
 name = "Birmingham Airport terminal"
@@ -648,6 +667,7 @@ lat = 52.4540
 lon = -1.7480              # Elmdon 1939; the modern terminal is post-war
 radius_m = 1800
 aeroway = ["terminal"]
+building = ["terminal", "transportation", "hangar"]
 
 [roads]
 # Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
