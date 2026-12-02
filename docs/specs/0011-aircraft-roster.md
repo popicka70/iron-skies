@@ -159,7 +159,10 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
    speeds without changing the Spitfire's 832 m golden distance.
    - [x] Add an opt-in raw tick trace for controls, frame/fixed dt, gear ground
      samples, obstacle queries/hits and state hash.
-   - [ ] Remove asynchronous inputs from the takeoff-test path and prove identical runs.
+   - [x] Remove asynchronous inputs from the takeoff-test path and prove identical runs.
+     The test consumes one fixed 1/240 s step per physics callback, prewarms the
+     departure obstacle cells, and touches the whole corridor in immediate terrain
+     mode; ten Ju 88 runs now have the same fixed-tick failure result.
    - [ ] Add per-aircraft rotate speed and record before/after distances.
 
 ## Acceptance and verification
@@ -190,6 +193,8 @@ merge.
 
 ## Changelog
 
+- 2026-12-02 — takeoff determinism harness: one fixed simulation step per physics
+  callback plus obstacle/terrain runway prewarm, with 10/10 identical Ju 88 runs.
 - 2026-12-02 — takeoff determinism trace: `--takeoff-trace` logs every fixed
   simulation tick (or `--takeoff-trace-every N`), including scheduler dt, controls,
   gear-contact terrain samples, obstacle query/hit counts and the physical state hash.

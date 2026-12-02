@@ -590,7 +590,18 @@ public partial class Main : Node3D
             obstacleField.Prewarm(_sim.State.Position.X, _sim.State.Position.Y, 1000.0);
         }
 
-        _accumulator += delta;
+        // The takeoff golden is a fixed input trace, not a frame-time test.
+        // Godot normally calls _PhysicsProcess once per fixed tick, but feeding the
+        // variable callback delta through an accumulator also permits stale controls
+        // when it catches up more than one step. Keep the test at exactly one step.
+        if (_takeoffTest)
+        {
+            _accumulator = PhysicsDt;
+        }
+        else
+        {
+            _accumulator += delta;
+        }
         int steps = 0;
         while (_accumulator >= PhysicsDt && steps < 8)
         {
@@ -2026,6 +2037,26 @@ public partial class Main : Node3D
         // Prewarm builds the nearby chunk meshes.
         _terrain.SetFocus(
             new Vector3((float)east, 0.0f, (float)-north), immediatePatches: true);
+        if (_takeoffTest)
+        {
+            if (_obstacles is StructureObstacleField obstacleField)
+            {
+                obstacleField.Prewarm(
+                    Airfield.East, Airfield.North,
+                    Airfield.LengthMeters + Airfield.ClearCorridorEnds);
+            }
+
+            // Touch every terrain source needed by the completed takeoff corridor while
+            // the spawn focus is in immediate mode, so lazy tile completion cannot
+            // alter contact later in the run.
+            for (double routeNorth = Airfield.SouthThreshold - 50.0;
+                 routeNorth <= Airfield.SouthThreshold + Airfield.LengthMeters + 500.0;
+                 routeNorth += 50.0)
+            {
+                _ = _ground.HeightAt(Airfield.East - 25.0, routeNorth);
+                _ = _ground.HeightAt(Airfield.East + 25.0, routeNorth);
+            }
+        }
 
         double ground = _ground.HeightAt(east, north);
         bool airborne = _airStart || mountainStart || structuresStart
