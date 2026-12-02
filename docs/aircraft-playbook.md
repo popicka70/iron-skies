@@ -25,10 +25,12 @@ The Fw 190 A-8 (`fw190-a8`) is the reference for a new single-engine fighter:
 - **A line drawing is not a recognition silhouette.** The `solid_mask` flood fill
   needs a closed outline. Recognition cards (FM 30-30) are solid; manufacturer
   general arrangements are often thin outlines with open root/aileron/tip gaps.
-  If the wing comes out hollow or rectangular, stop tuning `close_px` and trace
-  the outer silhouette (`silhouette_polygon`), or close the *cropped view* first
-  (`views.<name>.close_px`). The whole-page closing is deliberately small because
-  a large radius welds neighbouring views and callouts together.
+  If the wing comes out hollow or rectangular, erase the annotation ink and ink
+  the few drafting gaps with `value: 0` ops (see 2.2), then close the *cropped
+  view* if the scan itself has a gap (`views.<name>.close_px`). A typed
+  `silhouette_polygon` is not the default fix; it is a last resort for one view
+  with >=150 points taken from the image. The whole-page closing is deliberately
+  small because a large radius welds neighbouring views and callouts together.
 - **No tail swastika** on any Luftwaffe scheme (repo rule). Generic
   Balkenkreuz only.
 - **Never commit** terrain bundles, `reference-photos/`, or generated `osm.json`.
