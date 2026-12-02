@@ -144,7 +144,11 @@ is split at the flap/aileron hinge and the recorded chord is ~half the true
 chord. Start at 10–12 post-upsample px; increase if the mask still has holes,
 decrease if adjacent views merge.
 
-**`blob_min_px`** drops scan specks.
+**`blob_min_px`** drops scan specks. On a thin general arrangement the
+lettering is not a speck: use `views.<name>.open_mask_px` (post-upsample px,
+opens the *filled* mask so thin callouts go but the drawn outline stays) and
+`views.<name>.mask_blob_min_px` (drops the remaining glyph islands), and crop to
+the airframe's own extreme points so no callout sets the bounding box.
 
 ### 2.2 Run
 
@@ -617,6 +621,33 @@ is **31 MB**.
     stable; a cockpit-eye origin on a long-nose type puts the main gear behind
     the CoG and the aircraft tips onto its nose.
 
+
+24. **A thin sheet's callouts set the mask bounding box, not the airframe.** The
+   extractor trims the mask to the ink extent: a dimension line, letter, or
+   leader that lies outside the aircraft then shrinks the aircraft inside the
+   frame and costs IoU everywhere (the B-26 plan scored 0.817 this way — the
+   17.73 m frame held a 17.5 m airframe plus text). Crop to the aircraft's own
+   extreme points, and remove lettering with `views.<name>.open_mask_px`
+   (opens the *filled* mask; eroding the ink also eats the drawing's thin
+   outline, which on the B-26 opened the port wing) plus
+   `views.<name>.mask_blob_min_px` (lettering glyphs are separate 4-connected
+   islands). Check the mask's first and last ink row/column are the wing tip,
+   nose and tail, not a callout.
+25. **Two views of one sheet can disagree; measure the same stations in both.**
+   The AN 01-35E-2 B-26 sheet's plan puts the wing ~4 m and the fin ~2 m
+   further aft than its own side elevation, so it cannot be one airframe at one
+   scale. Before tracing a plan, check the wing leading edge, wing trailing
+   edge and tailplane against the side elevation: if they disagree, the view
+   that agrees with the printed dimensions is the one to trust (for the B-26
+   the FM 30-30 card plan agreed with the side view, so the card was used for
+   the plan and the AN sheet for the side). Record the disagreement.
+26. **The proof must run the extractor's preprocessing, not a copy of it.** The
+   B-26 proof applied `open_px` while `extract_views` silently dropped the key,
+   so the proof showed a clean mask and the extracted mask was different. When
+   a per-view key is added, pass it in the extractor, assert it in a unit test,
+   and re-run the proof; also make the proof rotate a 90-degree `rotate` the
+   same way the extractor does (it was the mirror image, which a symmetric plan
+   hides but a port/starboard fault would not).
 
 ---
 
