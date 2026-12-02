@@ -1,0 +1,25 @@
+c47-fm30-30-1954-p197.png
+
+Source: US Department of the Army / Department of the Navy, FM 30-30
+(OPNAV 32P-1200, AFM 50-40), "Aircraft Recognition Pictorial Manual",
+1954 edition, page 197, card "DOUGLAS C-47 SKYTRAIN".
+
+PDF: https://bits.de/NRANEU/others/amd-us-archive/FM30-30%281954%29.pdf
+Retrieved: 2026-12-02, page 197 rendered at 300 dpi with pdftoppm and cropped
+to x 180-1040, y 280-1900 of the 2633 x 3308 page. The crop contains the large
+solid side silhouette, the front silhouette and the plan silhouette; the text
+column, the small scale side view and the photographs are outside the crop.
+The card's own figures read SPAN 95 ft 0 in and LENGTH 63 ft 9 in; the target
+C-47A-DL/-DK span is 95 ft 6 in (29.11 m), so the plan mask is scaled to
+29.11 m (0.5 % stretch). The length is the same 19.43 m.
+
+Licence: Public domain. FM 30-30 is a work of the United States federal
+government (Army/Navy), published without copyright; US federal works are not
+subject to copyright (17 U.S.C. § 105). The page carries the 1954 "RESTRICTED"
+and AFM 50-40 / OPNAV 32P-1200 imprints.
+
+What it is: a solid-silhouette recognition card of the C-47/R4D Skytrain. It
+is the only committed drawing for the C-47A model and is not shipped with the
+game. The plan view includes the engine nacelles and the wing-root fairing that
+the earlier NASA line drawing omitted, so its honest flood-fill mask can be
+scored against the model's true silhouette.

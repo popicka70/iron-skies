@@ -1,0 +1,68 @@
+{
+  "id": "c47",
+  "source": "c47_lod0.glb",
+  "bounds": {
+    "min": [
+      -14.555,
+      -12.3,
+      -2.9
+    ],
+    "max": [
+      14.555,
+      6.98,
+      3.895
+    ],
+    "size": [
+      29.11,
+      19.28,
+      6.795
+    ]
+  },
+  "expected_span_m": 29.11,
+  "expected_length_m": 19.43,
+  "triangles": 16612,
+  "objects": 23,
+  "meshes": 16,
+  "materials": [
+    "airframe",
+    "dark",
+    "frame",
+    "glass",
+    "metal",
+    "spinner",
+    "tyre"
+  ],
+  "images": [
+    "c47_camo_ao",
+    "c47_camo_normal",
+    "c47_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "GearHubL",
+    "GearHubR",
+    "GearLegL",
+    "GearLegR",
+    "GearMainL",
+    "GearMainR",
+    "GearTail",
+    "GearWheelL",
+    "GearWheelR",
+    "PropellerBladesL",
+    "PropellerBladesR",
+    "PropellerL",
+    "PropellerR",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}

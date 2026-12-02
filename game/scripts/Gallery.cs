@@ -24,6 +24,7 @@ public sealed partial class Gallery : Node3D
         new("spitfire-mk9", "Spitfire LF Mk IX", "Supermarine Spitfire LF Mk IX"),
         new("bf109-g6", "Bf 109 G-6", "Messerschmitt Bf 109 G-6"),
         new("ju88-a4", "Ju 88 A-4", "Junkers Ju 88 A-4"),
+        new("c47", "C-47A Skytrain", "Douglas C-47A Skytrain"),
         new("p51d-25", "P-51D-25 Mustang", "North American P-51D-25 Mustang"),
         new("fw190-a8", "Fw 190 A-8", "Focke-Wulf Fw 190 A-8"),
         new("p47d-25", "P-47D-25 Thunderbolt", "Republic P-47D-25-RE Thunderbolt"),

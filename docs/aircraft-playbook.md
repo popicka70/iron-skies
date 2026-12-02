@@ -177,9 +177,10 @@ are open. Try, in order:
    image** (e.g. contour-trace a closed copy), never hand-typed from memory.
    Record in the blueprint note why the other two routes failed.
 
-**Mask-on-source proof is mandatory.** Write
-`build/blueprint/<id>/<id>-mask-on-source-{side,top}.png` (the mask edge in red
-over the cropped source view) and look at them: the red edge must lie on the
+**Mask-on-source proof is mandatory.** Run
+`python3 tools/blueprint_mask_on_source.py --aircraft <id>`; it writes
+`build/blueprint/<id>/<id>-mask-on-source-{side,top,front}.png` (the mask edge in
+red over the transformed source view) and look at them: the red edge must lie on the
 drawn outline at the wing tips, tailplane, fin, cowl and belly. An IoU against a
 polygon you typed yourself is self-referential and does not count.
 
@@ -556,7 +557,25 @@ is **31 MB**.
     origin is behind the real CoG, so the real main-gear station gives a
     20 % tail load and a hopping takeoff. Move the contacts near the origin and
     accept the visual gear shift; verify with `--takeoff-test`.
-19. **Fuselage curves outside their `windows` follow the raw mask.** The
+19. **A visible-line 3-view is not a plan silhouette.** A thin general
+    arrangement draws only visible edges: the wing-root fairing and some nacelle
+    outlines disappear from the plan, so the model's honest top silhouette (which
+    includes them) can never match. The C-47's NASA side view is a good side
+    elevation. Its plan *does* draw both nacelles, so a visible-line plan is not
+    automatically unusable: **trace the wing leading/trailing edges directly and
+    put the nacelles on the drawing's axes before declaring the plan dishonest**
+    (the first C-47 pass hand-set the wing and put the nacelles at ±4.35 m
+    instead of the drawing's ±2.85 m, which produced an 18 % top-IoU gap that was
+    wrongly blamed on a missing nacelle). Recognition cards are solid but often
+    stylise the planform: the 1954 FM 30-30 C-47 card is cut at the page edge and
+    has a near-constant-chord wing that disagrees with the published wing area,
+    so do not bend the wing to it either. Report the honest numbers.
+20. **Two drawings can be better than one, if each view records its source.**
+    `views.<name>.source` overrides the config's source per view, so the side
+    can come from a general arrangement and the plan/front from a solid card.
+    Commit each file with its own `.LICENSE`, state which view uses which, and
+    never mix a clean-op list for one source into another source's views.
+21. **Fuselage curves outside their `windows` follow the raw mask.** The
     top-view half-width at a wing or tailplane station is the *span*, the
     side-view top aft of the fin leading edge is the *fin*, and the belly picks
     up ground lines and leader ink. The first P-47 pass windowed only a few
@@ -571,7 +590,33 @@ is **31 MB**.
     span, and the pchip then overshoots inside the window (the Typhoon's first
     pass reached 0.66 m half-width, 1.32 m wide, from a window that ended at the
     planform edge). End the window a few tenths of a metre *past* the planform
-    and put an anchor at the boundary.
+    and put an anchor at the boundary. Do not window the **cabin roof** as if it
+    were a wing/nacelle: on the C-47 the side mask's top between the windscreen
+    and the fin is the fuselage roof, and windowing it with low hand anchors
+    dropped the roof 0.3-0.5 m (visible as a red band in the side overlay).
+22. **A two-view sheet can leak one view into another's crop.** The C-47's
+    NASA plan crop reached the front view's port wing tip, and the flood fill
+    counted that 0.8 x 0.2 m sliver as aircraft at the plan's nose. Erase the
+    adjacent view's ink with a `clean.ops` rect (or stop the crop short) and
+    look at the mask-on-source image at the crop edges; a small blue/red sliver
+    far from the airframe is a crop leak, not a shape error. Likewise, an
+    open tail-cone outline needs its interior inked (`value: 0` polygon) like a
+    glazing or wheel disc, or the mask stops short of the tail point.
+23. **Check the side drawing's attitude before lofting.** A side elevation is
+    often drawn in the type's three-point ground attitude, not on the fuselage
+    datum. Lofting it as if the page horizontal were the body x-axis builds the
+    whole aircraft pitched: the fin top ends up below the cabin roof and the
+    model cruises nose-high. Measure the fuselage datum on the drawing (the C-47
+    cabin-window row was 9.6° above the horizontal ground line; the cabin roof
+    was 10.7°), then set `views.side.rotate_deg` to de-rotate the view about its
+    own centre before the metric resample (white fill; absent key = unchanged).
+    Re-anchor the top/bottom/width, wing, nacelle and tailplane Z from the
+    de-rotated view — the ground line and wheels are then tilted, which is
+    expected. With a level airframe, set the sim origin at the real CoG (as the
+    Ju 88 does) so the main wheels are ahead of it and the taildragger stance is
+    stable; a cockpit-eye origin on a long-nose type puts the main gear behind
+    the CoG and the aircraft tips onto its nose.
+
 
 ---
 

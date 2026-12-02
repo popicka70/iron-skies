@@ -25,6 +25,7 @@ published dimensions. They override any drawing or photo measurement.
 | Fw 190 A-8 | 10.51 m | 9.00 m | 3.95 m published; 3.05 m modelled over the wheels with the prop disc | 18.30 m² | BMW 801 D-2 radial; bubble canopy; ETC 501 rack |
 | P-47D-25-RE | 12.42 m | 11.00 m | 4.32 m published (14 ft 2 in); secondary summaries quote 4.47 m (14 ft 8 in, the P-47N figure) | 27.87 m² | R-2800-59 with turbo; Curtiss Electric 3.71 m paddle prop; bubble canopy, no dorsal fillet |
 | Hawker Typhoon Mk Ib (late 1944) | 12.67 m (41 ft 7 in) | 9.73 m (31 ft 11½ in) | 4.66 m published (15 ft 4 in) | 25.92 m² (279 ft²) | Napier Sabre IIA/IIB H-24, 2,180–2,200 hp; four-blade de Havilland 4.27 m (14 ft) prop; chin radiator; bubble canopy; enlarged Tempest-type tailplane |
+| Douglas C-47A-DL/-DK Skytrain | 29.11 m (95 ft 6 in) | 19.43 m (63 ft 9 in) | 5.16 m (16 ft 11 in) | 91.70 m² (987 ft²) | two Pratt & Whitney R-1830-92 Twin Wasp, 1,200 hp take-off; Hamilton Standard three-blade constant-speed prop, 3.505 m (11 ft 6 in); C-47A = 24 V electrical system (external airframe unchanged from the C-47) |
 
 Body origin is the CoG in `aircraft.json` gear geometry, not the ground. In Blender:
 nose **+Y**, up **+Z**, right **+X**, metres. Export converts to Godot **−Z forward**.
@@ -482,6 +483,113 @@ renders as an opaque block (shared with the P-47), the main gear has no doors,
 and the 2D panel stays imperial. In-flight shots:
 `docs/media/aircraft/snapshots/inflight/typhoon-1b-chase.jpg` and
 `...-cockpit.jpg` (Type G sight, RAF-style panel, imperial HUD).
+
+## Douglas C-47A-DL/-DK Skytrain
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| NASA Dryden Flight Research Center, *Douglas C-47/R4D Skytrain 3-view line drawings*, NASA Photo ID EG-0016-01 (February 1998) — <https://www1.dfrc.nasa.gov/Gallery/Graphics/C-47/Large/EG-0016-01.gif>, Commons file page <https://commons.wikimedia.org/wiki/File:Douglas_C-47_Skytrain_3-view_line_drawing.gif> | **side and plan** traced into `profiles.json`; front reported | **Public domain** (US federal government work, PD-USGov-NASA, 17 U.S.C. § 105) | drawing committed in `docs/art/reference/c47/c47-nasa-EG-0016-01.png` with sibling `.LICENSE`; model CC BY 4.0 | 2,919 × 1,939 px thin-line general arrangement at c. 62–63 px/m. True side elevation (stepped cockpit, retracted-wheel bulge, fixed tailwheel). Its plan is **visible-line**, but it does draw both engine nacelles and the propellers; the propeller blades outside the nacelles are erased, the tail-cone interior is inked and the nacelle outlines are sealed out to the cowl front, so the flood fill includes both nacelles. The plan omits only the wing-root fairing. |
+| US Department of the Army / Department of the Navy, FM 30-30 (AFM 50-40, OPNAV 32P-1200), *Aircraft Recognition Pictorial Manual*, 1954, page 197 ("DOUGLAS C-47 SKYTRAIN") — <https://bits.de/NRANEU/others/amd-us-archive/FM30-30%281954%29.pdf> | committed source, **not used for the plan/front masks** | **Public domain** (US federal work, 17 U.S.C. § 105) | drawing committed in `docs/art/reference/c47/c47-fm30-30-1954-p197.png` with sibling `.LICENSE`; model CC BY 4.0 | 860 × 1,620 px crop of the 300 dpi page. The plan silhouette is cut off at the page edge (only the port wing is complete) and its planform is a recognition-card stylisation, so it cannot be an honest full-plan mask; it is kept as a licence-cleared cross-check, not traced. |
+| Douglas C-47A-DL/-DK *Pilot's Flight Operating Instructions* (T.O. 01-40NC-1, 1943) / USAAF Standard Aircraft Characteristics and Douglas data sheets (see `validation.md`) | weights, engine ratings, speed/climb/stall/ceiling anchors | public data / US federal work | no | Not a shape source. |
+| USAAF, *C-47 Systems Training Manual* (T.O. 1C-47 series), landing-gear and fuselage sections | main-gear spread and fuselage width | US federal work | no | "Main landing gear spread — 18 feet 6 inches" (5.64 m, engine/gear axes ±2.82 m); fuselage width maximum 8 ft 1 in (2.46 m). |
+| Imperial War Museums, American Air Museum record for 42-92847 ("That's All, Brother") — <https://americanarchive.iwm.org.uk/archive/aircraft/42-92847> | marking layout: "3X" on the nose, "W" on the vertical stabilizer / tail fin | reference-only (record text) | no | Resolves the individual-letter question: the W is on the fin only, not aft of the star; the serial 292847 is repeated on the fin of both sides. |
+| Wikimedia Commons, `Category:42-92847 (aircraft)` — preserved C-47A-15-DK 42-92847 "That's All, Brother", 87th TCS / 438th TCG, June 1944 | marking layout cross-check (both sides, fin, stripes) | varies per file (CC BY / CC BY-SA) | no | reference-only; used only to read the 3X-W code, the fin serial and the rear-fuselage stripe layout, never traced. |
+
+Shape notes and the drawing delta:
+
+- The target **C-47A-DL/-DK** differs from the C-47 only in the 24 V
+  electrical system and minor equipment; there is **no external airframe
+  delta**, so no region is excluded from the blueprint score.
+- The astrodome (the clear navigation bubble on the cabin roof behind the
+  cockpit) is not drawn on either sheet; it is added from the C-47 arrangement
+  and is listed as a model feature, not as an excluded drawing band.
+- The NASA side view is a **three-point ground attitude**. The cabin-window
+  centres rise toward the nose at **9.6°** over the drawing's horizontal ground
+  line (five window centres, residuals < 0.13 px); the straight cabin roof over
+  the same span is **10.7°**. The commonly published DC-3/C-47 three-point
+  attitude is about 11° (e.g. the DC-3 "wheel landings and groundloops"
+  discussion, PPRuNe: "The DC-3, with an eleven degree three point attitude…"),
+  so the two agree within ~1.5°. `views.side.rotate_deg: 9.6`
+  de-rotates the view about its centre and the profiles are re-anchored on the
+  level datum; the levelled model has the fin top **3.90 m** above the datum
+  (2.40 m above the 1.50 m cabin roof), the tailplane at 0.85 m near the datum
+  and the window row at +0.45 m. The published 5.16 m height is measured from
+  the ground to the fin top in the three-point attitude, not on the level axis.
+- Round-section fuselage of near-constant diameter, tapering into the tail; the
+  drawing's fuselage is 2.46 m wide (the model 2.50 m); the nose half-width is
+  measured on the plan and grows smoothly from 0.24 m at s = 1.4 to the 1.245 m
+  cabin maximum at s = 5.5, so the cockpit section is no longer wider than the
+  cabin; stepped cockpit glazing with a flat windscreen and side panes; large
+  double cargo door on the port side aft of the wing; small passenger door
+  forward.
+- Wing: the NASA plan's leading and trailing edges are traced directly (the
+  inner station is extended to the centreline, which gives the 14 ft 2 in
+  centre-section chord and the published gross area); tapered outer panels with a
+  swept leading edge and an almost straight trailing edge; the centre section is
+  flat and the dihedral (about 5.5°) is on the outer panels only. Two R-1830
+  nacelles on the ±2.82 m main-gear-spread axes (the drawing's ±2.87 m); the main
+  gear retracts aft into the nacelles and the wheels remain partly exposed when
+  retracted.
+- Tailplane dihedral 0; fixed tailwheel; large rounded fin and rudder with trim
+  tabs. The rear fuselage ends in the drawing's tail cone at s = 19.30 m (the
+  rudder trailing edge continues to 19.43 m).
+- Paint: USAAF Olive Drab 41 over Neutral Gray 43 — OD upper surfaces and
+  fuselage sides down to a soft demarcation at the wing-root/lower-window level,
+  NG belly and lower wing; star-and-bar (1943–47 pattern with blue outline and
+  bars) on the fuselage sides and the upper port/lower starboard wing; five 18 in
+  white/black/white/black/white June 1944 invasion-stripe bands around the rear
+  fuselage between the cargo door/star and the tailplane leading edge and
+  chordwise on both wings outboard of the nacelles; 87th TCS code `3X` on the
+  forward fuselage sides aft of the cockpit windows, individual letter `W` and
+  yellow serial `292847` on the fin of both sides.
+
+**Two-source decision (revised on review).** The first pass used the NASA side
+and the FM-card plan, but the FM plan is cut at the page edge and stylises the
+wing, and the first pass's own NASA-plan mask was paired with hand-set wing and
+nacelle stations, giving top 0.799. The rework keeps the NASA sheet for both
+side and plan: its plan does draw both nacelles, and tracing the drawing's own
+leading/trailing edges and putting the nacelles on the ±2.82 m axes lifts the
+honest top score to 0.959. The FM card remains committed as a licence-cleared
+cross-check but is no longer a mask source.
+
+Measured with `tools/blender/validate_aircraft.py` (gear down, propeller disc):
+span **29.11 m**, length **19.28 m** bounding (the fuselage datum length is
+19.43 m), height **6.795 m** including the extended main wheel (the levelled
+fin top is 3.90 m above the datum and 6.24 m above the retracted wheel). Side
+IoU **0.931**, top **0.971**, front **0.564** (reported; the front view is a
+thin outline with the propellers/gear and is not used to bend the model). The
+mask-on-source proofs are
+`build/blueprint/c47/c47-mask-on-source-{side,top,front}.png`. LOD0 **16,612
+tris**, GLB **7.7 MB**, bundle **22 MB** (masters + extracted copies); LOD1/2
+and the impostor were rebuilt. Blueprint config:
+`art/aircraft/c47/blueprint.json`; profiles: `art/aircraft/c47/profiles.json`;
+full results in `game/assets/aircraft/c47/validation.md`.
+
+In-engine review (2026-12-02, second rework): the nine gallery views in
+`docs/media/aircraft/snapshots/c47/` show a recognisable twin transport with the
+round fuselage, the stepped flush windscreen, two R-1830 nacelles on the
+inboard axes, the big rounded fin/rudder, the fixed tailwheel and the tail cone
+reaching the drawing's tail point. The airframe is now level: the cabin window
+row is horizontal, the fin top is clearly above the cabin roof, and the
+tailplane sits near the datum. The star-and-bar is centred on the flat cabin
+side between the wing trailing edge and the cargo door with its blue outline
+clear of the wing-root fillet (the first pass's fillet ridge is gone), and the
+nose → cabin transition is smooth. The fuselage sides read OD down to the wing
+root with the NG belly; the five white/black/white/black/white fuselage bands sit
+between the cargo-door/star and the tailplane leading edge, and the wing bands
+are chordwise outboard of the nacelles on both surfaces. `3X` reads on both
+forward fuselage sides aft of the cockpit windows, the nose art is clear of it,
+and the fin carries `W` and the full yellow `292847` on both sides. The zoomed
+crops are `port-markings.jpg` / `starboard-markings.jpg`, `rear-markings.jpg`
+and `top-markings.jpg`, cropped from the gallery snapshots after the orchestrator's
+paint fix (fin codes inside the side projection, rear-fuselage bands around the
+fuselage at y −5.85…−8.14 in all four views, de-icer boots along the leading
+edges); the gallery has no bottom preset, so the lower surfaces are checked in
+the `top`/`front-3-4-low` views and the albedo bake. Takeoff is measured at
+783 m (see `validation.md`). The Ju 88 takeoff run is marginal (the test
+autopilot rotates at a fixed 45 m/s and the Ju 88 porpoises at the stall edge):
+1,180 m on `main`, a stall back onto the runway in this worktree — a test
+autopilot follow-up, not a C-47 change.
 
 ## In-engine snapshot review (2026-11-28)
 
