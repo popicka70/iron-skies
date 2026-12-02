@@ -734,6 +734,8 @@ class EraDefaultsTests(unittest.TestCase):
             {"Munich airport MUC", "Vienna Schwechat terminal"})
         self.assertIn("transportation",
                       era["drop"]["post_war_airports"]["building"])
+        self.assertIn(11362300, era["bridges"]["keep"])
+        self.assertIn(371685474, era["bridges"]["keep"])
         # The alpine farmhouse mix is the wide low-pitch roof, not the
         # North German steep Hallenhaus.
         eave, roofs, (pitch_lo, pitch_hi) = defaults["farmhouse"]

@@ -382,8 +382,25 @@ drop_tags = { highspeed = "yes" }
 # the post-war Autobahn viaducts disappear with the motorway road class.
 # Diagnosed on the 2026-12-02 bucket cache (tools/mapgen/diagnose_rules.py); the
 # named crossings and the way ids are listed in the R10 spec row.
+# * Regensburg Steinerne Brücke (1146) and Würzburg Alte Mainbrücke (1703) keep
+#   their period decks; the parallel pedestrian/footway decks are not drawn.
+# * Vienna Reichsbrücke (1937, rebuilt 1980 on the same site) is in `keep`;
+#   Floridsdorfer Brücke and the Nordbahn rail crossing are undated and stay as
+#   the period crossings. Salztorbrücke (1961) and Aspernbrücke (1951) drop by
+#   start_date.
+# * Europabrücke Innsbruck (1963) and Kochertalbrücke (1979) are Autobahn
+#   viaducts; their decks carry `highway=motorway` and drop with the motorway
+#   class, so no way id is needed.
+# * Passau and Ulm: the undated Danube/Inn decks stay; the 1949 Donaustraße,
+#   2006 Steinerne Brücke (Ulm) and 2021 Donausteg drop by start_date.
 drop_structures = ["cable-stayed", "extradosed"]
-keep = []
+keep = [
+  # Vienna Reichsbrücke: the 1937 bridge stood on this site; it collapsed in
+  # 1976 and the 1980 rebuild used the same alignment and piers. The modern
+  # deck ways are undated in OSM, so they stay; the ids make the same-site rule
+  # explicit (spec 0010 R10 brief).
+  11362300, 371685474,
+]
 drop = []
 
 [ghsl]
