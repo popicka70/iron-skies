@@ -70,7 +70,8 @@ public sealed partial class AircraftVisual : Node3D
     private void BuildFallback(Color? tint)
     {
         if (_aircraftId.StartsWith("ju88", StringComparison.Ordinal)
-            || _aircraftId.StartsWith("c47", StringComparison.Ordinal))
+            || _aircraftId.StartsWith("c47", StringComparison.Ordinal)
+            || _aircraftId.StartsWith("b26", StringComparison.Ordinal))
         {
             var bomber = new BomberVisual();
             bomber.Build(tint);
@@ -287,6 +288,7 @@ public sealed partial class AircraftVisual : Node3D
             "bf109-g6" => 9.07f,
             "ju88-a4" => 14.36f,
             "c47" => 19.43f,
+            "b26b" => 17.726f,
             "p51d-25" => 9.83f,
             "fw190-a8" => 9.00f,
             "p47d-25" => 11.00f,
@@ -319,6 +321,7 @@ public sealed partial class AircraftVisual : Node3D
             "bf109-g6" => 1.54f,
             "ju88-a4" => 1.70f,
             "c47" => 1.7525f,
+            "b26b" => 2.055f,
             "p51d-25" => 1.70f,
             "fw190-a8" => 1.65f,
             "p47d-25" => 1.855f,
