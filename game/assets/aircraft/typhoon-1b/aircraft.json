@@ -1,0 +1,141 @@
+{
+  "id": "typhoon-1b",
+  "displayName": "Hawker Typhoon Mk Ib",
+  "notes": "Engineering data set, not a flight-test model. Geometry, weights, engine ratings and performance anchors are public (A&AEE/AFDU Typhoon trials, Pilot's Notes AP 1804B, Hawker data); aero coefficients are estimates. The single power curve is the Sabre IIA/IIB combat rating, because the sim has no separate take-off/climb/combat mode; the Sabre's +11 lb boost is about 52 inHg so the over-boost timer (55 inHg) does not engage. See validation.md.",
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 4010.0,
+  "fuelMassKg": 1161.0,
+  "wingAreaM2": 25.92,
+  "wingSpanM": 12.674,
+  "meanChordM": 2.045,
+  "cl0": 0.22,
+  "clAlphaPerRad": 4.6,
+  "clElevatorPerRad": 0.16,
+  "clFlapsPerUnit": 0.45,
+  "alphaStallDeg": 15.0,
+  "stallBlendDeg": 2.5,
+  "cd0": 0.023,
+  "oswaldEfficiency": 0.62,
+  "cdGear": 0.026,
+  "cdFlapsPerUnit": 0.04,
+  "cdRadiator": 0.006,
+  "cyBetaPerRad": 0.3,
+  "cm0": 0.0,
+  "cmAlphaPerRad": -0.55,
+  "cmElevatorPerRad": 0.34,
+  "cmQ": -14.0,
+  "clBetaPerRad": -0.07,
+  "clAileronPerRad": 0.045,
+  "clP": -0.9,
+  "cnBetaPerRad": 0.12,
+  "cnRudderPerRad": 0.055,
+  "cnR": -0.18,
+  "ixxKgM2": 5000.0,
+  "iyyKgM2": 11000.0,
+  "izzKgM2": 14500.0,
+  "maxStaticThrustN": 21000.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.14,
+  "propellerEfficiency": 0.83,
+  "idleRpm": 600,
+  "maxRpm": 3700,
+  "rpmLagSeconds": 1.5,
+  "maxManifoldPressureInHg": 52.0,
+  "boostLimitSeconds": 300,
+  "coolantMaxC": 260,
+  "oilMaxC": 95,
+  "trimElevatorAuthority": 0.3,
+  "trimAileronAuthority": 0.1,
+  "trimRudderAuthority": 0.2,
+  "flapTravelSeconds": 7.0,
+  "gearTravelSeconds": 11.0,
+  "gear": [
+    {
+      "contact": [
+        0.55,
+        -2.07,
+        2.3
+      ],
+      "spring": 80000,
+      "damping": 25000,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        0.55,
+        2.07,
+        2.3
+      ],
+      "spring": 80000,
+      "damping": 25000,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        -4.5,
+        0.0,
+        1.2
+      ],
+      "spring": 50000,
+      "damping": 12000,
+      "maxCompression": 0.45,
+      "rollingFriction": 0.05,
+      "lateralFriction": 0.5,
+      "braked": false,
+      "steerable": true
+    }
+  ],
+  "enginePowerHp": [
+    [
+      0,
+      2500
+    ],
+    [
+      1500,
+      2480
+    ],
+    [
+      3000,
+      2330
+    ],
+    [
+      4200,
+      2200
+    ],
+    [
+      5500,
+      2000
+    ],
+    [
+      6000,
+      2000
+    ],
+    [
+      7000,
+      1750
+    ],
+    [
+      8000,
+      1350
+    ],
+    [
+      9000,
+      950
+    ],
+    [
+      10000,
+      600
+    ],
+    [
+      12000,
+      300
+    ]
+  ],
+  "weapons": [],
+  "structuralHealth": 1200.0
+}
