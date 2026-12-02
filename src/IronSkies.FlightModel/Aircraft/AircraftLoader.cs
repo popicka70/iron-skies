@@ -96,7 +96,7 @@ public static class AircraftLoader
                     Damage = weapon.Damage,
                     DispersionRad = weapon.Dispersion,
                     ProjectileMassKg = weapon.ProjectileMassKg,
-                    RecoilGasFactor = weapon.RecoilGasFactor,
+                    RecoilGasFactor = weapon.RecoilGasFactor ?? 1.0,
                     MuzzleOffsetBody = muzzle,
                 };
             }
@@ -136,15 +136,23 @@ public static class AircraftLoader
             ClBetaPerRad = dto.ClBetaPerRad,
             ClAileronPerRad = dto.ClAileronPerRad,
             ClP = dto.ClP,
+            ClRudderPerRad = dto.ClRudderPerRad,
             CnBetaPerRad = dto.CnBetaPerRad,
             CnRudderPerRad = dto.CnRudderPerRad,
             CnR = dto.CnR,
+            CnAileronPerRad = dto.CnAileronPerRad,
             IxxKgM2 = dto.IxxKgM2,
             IyyKgM2 = dto.IyyKgM2,
             IzzKgM2 = dto.IzzKgM2,
             MaxStaticThrustN = dto.MaxStaticThrustN,
             FuelBurnKgPerSecondAtFullThrottle = dto.FuelBurnKgPerSecondAtFullThrottle,
             PropellerEfficiency = dto.PropellerEfficiency,
+            PropwashLiftFactor = dto.PropwashLiftFactor,
+            GroundEffectStrength = dto.GroundEffectStrength,
+            PropwashTailFactor = dto.PropwashTailFactor,
+            PropellerDiameterM = dto.PropellerDiameterM,
+            PropellerInertiaKgM2 = dto.PropellerInertiaKgM2,
+            Rotation = ParseRotation(dto.Rotation, "rotation"),
             Table = table,
             EnginePower = enginePower,
             GearLegs = gear,
@@ -233,15 +241,7 @@ public static class AircraftLoader
                 axis = axis.NormalizedOrZero();
             }
 
-            EngineRotation rotation = engine.Rotation?.ToLowerInvariant() switch
-            {
-                null or "" or "none" => EngineRotation.None,
-                "cw" or "clockwise" => EngineRotation.Clockwise,
-                "ccw" or "counter-clockwise" or "counterclockwise" =>
-                    EngineRotation.CounterClockwise,
-                _ => throw new InvalidDataException(
-                    $"engines[{i}].rotation must be 'cw', 'ccw' or 'none'"),
-            };
+            EngineRotation rotation = ParseRotation(engine.Rotation, $"engines[{i}].rotation");
 
             engines[i] = new EngineDefinition
             {
@@ -250,6 +250,7 @@ public static class AircraftLoader
                 ThrustAxisBody = axis,
                 Rotation = rotation,
                 PropellerDiameterM = engine.PropellerDiameterM ?? 0.0,
+                PropellerInertiaKgM2 = engine.PropellerInertiaKgM2 ?? 0.0,
                 MaxStaticThrustN = engine.MaxStaticThrustN ?? dto.MaxStaticThrustN,
                 FuelBurnKgPerSecondAtFullThrottle =
                     engine.FuelBurnKgPerSecondAtFullThrottle
@@ -271,6 +272,17 @@ public static class AircraftLoader
 
         return engines;
     }
+
+    private static EngineRotation ParseRotation(string? rotation, string field) =>
+        rotation?.ToLowerInvariant() switch
+        {
+            null or "" or "none" => EngineRotation.None,
+            "cw" or "clockwise" => EngineRotation.Clockwise,
+            "ccw" or "counter-clockwise" or "counterclockwise" =>
+                EngineRotation.CounterClockwise,
+            _ => throw new InvalidDataException(
+                $"{field} must be 'cw', 'ccw' or 'none'"),
+        };
 }
 
 internal sealed class AircraftDto
@@ -306,9 +318,11 @@ internal sealed class AircraftDto
     public double ClBetaPerRad { get; init; } = -0.08;
     public double ClAileronPerRad { get; init; } = 0.045;
     public double ClP { get; init; } = -0.80;
+    public double ClRudderPerRad { get; init; }
     public double CnBetaPerRad { get; init; } = 0.12;
     public double CnRudderPerRad { get; init; } = 0.05;
     public double CnR { get; init; } = -0.15;
+    public double CnAileronPerRad { get; init; }
 
     public double IxxKgM2 { get; init; } = 1200.0;
     public double IyyKgM2 { get; init; } = 2200.0;
@@ -317,6 +331,13 @@ internal sealed class AircraftDto
     public double MaxStaticThrustN { get; init; } = 8000.0;
     public double FuelBurnKgPerSecondAtFullThrottle { get; init; } = 0.05;
     public double PropellerEfficiency { get; init; } = 0.85;
+
+    public double PropwashLiftFactor { get; init; }
+    public double GroundEffectStrength { get; init; }
+    public double PropwashTailFactor { get; init; }
+    public double PropellerDiameterM { get; init; }
+    public double PropellerInertiaKgM2 { get; init; }
+    public string? Rotation { get; init; }
 
     public double[][]? EnginePowerHp { get; init; }
     public GearDto[]? Gear { get; init; }
@@ -349,6 +370,7 @@ internal sealed class EngineDto
     public double[]? ThrustAxis { get; init; }
     public string? Rotation { get; init; }
     public double? PropellerDiameterM { get; init; }
+    public double? PropellerInertiaKgM2 { get; init; }
     public double[][]? EnginePowerHp { get; init; }
     public double? MaxStaticThrustN { get; init; }
     public double? FuelBurnKgPerSecondAtFullThrottle { get; init; }
@@ -371,7 +393,7 @@ internal sealed class WeaponDto
     public double Damage { get; init; } = 10.0;
     public double Dispersion { get; init; } = 0.003;
     public double ProjectileMassKg { get; init; }
-    public double RecoilGasFactor { get; init; } = 1.0;
+    public double? RecoilGasFactor { get; init; }
     public double[]? Muzzle { get; init; }
 }
 
