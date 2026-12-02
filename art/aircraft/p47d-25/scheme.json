@@ -2848,7 +2848,7 @@
    "view": "side_starboard",
    "text": "A8",
    "at": [
-    -1.15,
+    -0.92,
     -0.3
    ],
    "height_m": 0.4,
@@ -2859,7 +2859,7 @@
    "view": "side_starboard",
    "text": "K",
    "at": [
-    -2.45,
+    -2.50,
     -0.4
    ],
    "height_m": 0.38,
@@ -2869,10 +2869,10 @@
    "view": "side_starboard",
    "text": "42-26641",
    "at": [
-    -5.88,
-    0.7
+    -5.72,
+    0.38
    ],
-   "height_m": 0.14,
+   "height_m": 0.12,
    "color": "white",
    "tracking_m": 0.006
   },
@@ -2880,7 +2880,7 @@
    "view": "side_port",
    "text": "A8",
    "at": [
-    -1.15,
+    -0.92,
     -0.3
    ],
    "height_m": 0.4,
@@ -2892,7 +2892,7 @@
    "view": "side_port",
    "text": "K",
    "at": [
-    -2.45,
+    -2.50,
     -0.4
    ],
    "height_m": 0.38,
@@ -2903,10 +2903,10 @@
    "view": "side_port",
    "text": "42-26641",
    "at": [
-    -5.88,
-    0.7
+    -5.72,
+    0.38
    ],
-   "height_m": 0.14,
+   "height_m": 0.12,
    "color": "white",
    "tracking_m": 0.006,
    "mirror": true

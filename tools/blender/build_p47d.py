@@ -114,25 +114,32 @@ SILL_Z = _pz(0.38)
 # The drawing's canopy silhouette is replaced by the cut-down D-25 deck and the
 # bubble; the wing/tailplane/fin outlines stay as drawn.
 FUSELAGE_TOP = BP.top_curve(
-    windows=[(_y(3.30), _y(8.80))],
+    # The window runs to the tail end: aft of the fin leading edge the side
+    # mask's top is the fin, not the fuselage.
+    windows=[(_y(3.30), _y(FUSELAGE_END_S + 0.30))],
     anchors=[(_y(3.15), _pz(0.38)), (_y(3.55), SILL_Z), (_y(4.20), _pz(0.34)),
              (_y(5.55), _pz(0.33)), (_y(6.40), _pz(0.28)), (_y(7.40), _pz(0.19)),
-             (_y(8.30), _pz(0.06)), (_y(FIN_LE_S), _pz(-0.02))],
+             (_y(8.30), _pz(0.10)), (_y(FIN_LE_S), _pz(0.10)),
+             (_y(9.50), _pz(0.08)), (_y(FUSELAGE_END_S), _pz(0.02))],
     radius=2)
 FUSELAGE_BOTTOM = BP.bottom_curve(
-    windows=[(_y(1.2), _y(2.6)), (_y(8.6), _y(11.2))],
-    anchors=[(_y(1.10), _pz(-1.16)), (_y(2.00), _pz(-1.545)), (_y(3.00), _pz(-1.585)),
-             (_y(4.00), _pz(-1.625)), (_y(5.00), _pz(-1.615)), (_y(6.00), _pz(-1.605)),
-             (_y(7.00), _pz(-1.525)), (_y(8.00), _pz(-1.24)), (_y(9.00), _pz(-1.06)),
-             (_y(10.00), _pz(-0.78)), (_y(FUSELAGE_END_S), _pz(-0.55))],
+    # Anchored over the whole length: the raw side-mask belly picks up the
+    # drawing's ground line and leader ink around s = 8 m as hanging lobes.
+    windows=[(_y(1.2), _y(11.2))],
+    anchors=[(_y(1.10), _pz(-1.16)), (_y(2.00), _pz(-1.60)), (_y(3.00), _pz(-1.68)),
+             (_y(4.00), _pz(-1.72)), (_y(5.00), _pz(-1.71)), (_y(6.00), _pz(-1.63)),
+             (_y(7.00), _pz(-1.44)), (_y(8.00), _pz(-1.20)), (_y(9.00), _pz(-1.12)),
+             (_y(10.00), _pz(-0.86)), (_y(FUSELAGE_END_S), _pz(-0.60))],
     radius=2)
+# The top-view half-width is the wing span at the wing and the tailplane span
+# at the tail, so the whole fuselage width comes from the anchors.
 FUSELAGE_HALF_WIDTH = BP.half_width_curve(
-    windows=[(_y(2.40), _y(2.60))],
+    windows=[(_y(0.0), _y(FUSELAGE_END_S + 0.30))],
     anchors=[(_y(0.62), 0.10), (_y(1.00), 0.60), (_y(1.50), 0.63),
              (_y(2.00), 0.65), (_y(3.00), 0.66), (_y(4.00), 0.63),
-             (_y(5.00), 0.59), (_y(6.00), 0.53), (_y(7.00), 0.45),
-             (_y(8.00), 0.37), (_y(9.00), 0.29), (_y(10.00), 0.18),
-             (_y(FUSELAGE_END_S), 0.05)],
+             (_y(5.00), 0.61), (_y(6.00), 0.58), (_y(7.00), 0.53),
+             (_y(8.00), 0.47), (_y(9.00), 0.40), (_y(10.00), 0.27),
+             (_y(FUSELAGE_END_S), 0.07)],
     radius=2)
 CANOPY_TOP_POINTS = [(3.55, 0.42), (3.85, 0.78), (4.20, 0.98), (4.55, 1.03),
                      (4.95, 0.97), (5.30, 0.74), (5.55, 0.44)]
@@ -418,6 +425,15 @@ def build_fin(exterior, mat):
             rows.append((z, best[0], best[1]))
     rows.sort()
     rows = [r for r in rows if r[0] >= root_z]
+    # The fin is swept with a rounded top: its leading edge only moves aft with
+    # height. Stray ink in the top rows otherwise pulls the LE forward into a horn.
+    monotonic = []
+    for z, s_le, s_te in rows:
+        if monotonic:
+            s_le = max(s_le, monotonic[-1][1])
+            s_te = min(s_te, monotonic[-1][2]) if z > rows[-1][0] - 0.35 else s_te
+        monotonic.append((z, s_le, max(s_te, s_le + 0.02)))
+    rows = monotonic
     top_z = rows[-1][0]
     zs = [r[0] for r in rows]
 
