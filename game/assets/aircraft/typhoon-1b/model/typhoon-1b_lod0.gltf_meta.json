@@ -1,0 +1,91 @@
+{
+  "id": "typhoon-1b",
+  "source": "typhoon-1b_lod0.glb",
+  "bounds": {
+    "min": [
+      -6.337,
+      -5.32,
+      -2.3
+    ],
+    "max": [
+      6.337,
+      4.396,
+      1.085
+    ],
+    "size": [
+      12.674,
+      9.716,
+      3.385
+    ]
+  },
+  "expected_span_m": 12.674,
+  "expected_length_m": 9.732,
+  "triangles": 20940,
+  "objects": 42,
+  "meshes": 36,
+  "materials": [
+    "airframe",
+    "dark",
+    "gauge_face",
+    "glass",
+    "harness",
+    "interior",
+    "leather",
+    "metal",
+    "needle",
+    "spinner",
+    "tyre"
+  ],
+  "images": [
+    "typhoon_camo_ao",
+    "typhoon_camo_normal",
+    "typhoon_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "Canopy",
+    "CockpitInterior",
+    "CockpitStatic",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "FuselageFront",
+    "FuselageRear",
+    "GearAxleL",
+    "GearAxleR",
+    "GearHubL",
+    "GearHubR",
+    "GearLegL",
+    "GearLegR",
+    "GearMainL",
+    "GearMainR",
+    "GearOleoL",
+    "GearOleoR",
+    "GearTail",
+    "GearTailFork+1",
+    "GearTailFork-1",
+    "GearTailLeg",
+    "GearTailWheel",
+    "GearWheelL",
+    "GearWheelR",
+    "NeedleAirspeed",
+    "NeedleAltimeter",
+    "NeedleCoolant",
+    "NeedleFuel",
+    "NeedleManifold",
+    "NeedleOil",
+    "NeedleRpm",
+    "Propeller",
+    "PropellerBlades",
+    "PropellerRoot",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}
