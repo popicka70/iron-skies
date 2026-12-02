@@ -59,9 +59,10 @@ implemented** (verified by reading the code, 2026-12-02):
 2. [x] **Adverse yaw + roll-from-rudder + propeller gyroscopics.** Added `CnAileronPerRad`
    and `ClRudderPerRad` (default 0) and a per-engine `PropellerInertiaKgM2` (default 0)
    whose `ω×L` precession moment is summed into the body moment.
-3. [x] **Fuel-dependent inertia.** The body inertia is scaled by the current mass
-   fraction (opt-in `ScaleInertiaWithFuel`, default false) so a light aircraft has less
-   inertia; CoG travel is deferred (step 7).
+3. [x] **Fuel-dependent inertia — reverted.** A mass-ratio scale was tried and removed:
+   it is physically wrong (fuel sits near the CoG, so the real change is single-digit
+   percent, not ~25 %). The correct per-tank mass/CoG model is deferred with the CoG
+   work (see remaining work).
 4. [x] **Weapon reaction force.** Each shot applies the recoil impulse (projectile
    momentum) to the firing aircraft at the muzzle offset, via `WeaponSystem.Recoil`.
 5. [x] **Propwash.** Added an optional propwash dynamic-pressure term over the wing
@@ -106,9 +107,27 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 1. Step 6: 2-D `AeroTable` (Mach) + buffet/wing-drop — needs a data-format change.
 2. Ground effect (Prandtl/Hoerner induced-drag and `C_L` modifier) — needs an
    `AeroModel` change; the propwash half of step 5 is done.
-3. CoG shift with fuel burn (per-tank arms) — geometry change, separate spec.
-4. Full Dryden 2-D turbulence to replace the Gauss–Markov gust.
-5. Propwash/ground-effect coefficients in the aircraft data sets + re-validation.
+3. **Centre of gravity + fuel/inertia:** per-tank mass and arm, moving CoG and the
+   resulting inertia change. This is where the reverted step 3 belongs — a mass-ratio
+   inertia scale is wrong; the real effect needs the tank geometry.
+4. **Propwash on the tail:** the slipstream must also raise elevator and rudder
+   authority (it matters most at low speed on the takeoff roll), not just wing lift.
+5. Full Dryden 2-D turbulence to replace the Gauss–Markov gust.
+6. A data pass: per-gun `ProjectileMassKg` (+ a propellant-gas recoil factor) and the
+   propwash/ground-effect coefficients, each checked against published figures.
+
+## Notes
+
+- **No visible effect yet.** No aircraft data turns on any new effect, and nothing in
+  the game sets wind or turbulence. Players will not notice a difference until a data
+  pass sets per-aircraft values and checks them against published figures. The model
+  work is the enabler; the data pass is the payoff.
+- **Multiplayer + turbulence.** The gust state is not in the network snapshot. Before
+  turbulence is enabled in multiplayer the server must own it (or send the seed and
+  params), otherwise client predictions will drift from the server.
+- **Flaky Ju 88 takeoff.** The Ju 88 takeoff has been observed to be intermittent;
+  record it here so it is investigated separately (not a regression from this spec —
+  the new terms default off).
 
 ## Changelog
 
@@ -118,3 +137,4 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 - 2026-12-02 — step 3: opt-in fuel-dependent inertia (ScaleInertiaWithFuel); default off keeps golden trajectories.
 - 2026-12-02 — step 4: weapon recoil impulse (projectile momentum at the muzzle offset) via WeaponSystem.Recoil.
 - 2026-12-02 — step 5: propwash dynamic pressure over the wing (PropwashLiftFactor, default 0); ground effect deferred to remaining work.
+- 2026-12-02 — review: recoil default 0 (off) + propellant-gas factor documented; step 3 (mass-ratio inertia) reverted as physically wrong; notes added (data pass, multiplayer turbulence, propwash-on-tail, flaky Ju 88 takeoff).

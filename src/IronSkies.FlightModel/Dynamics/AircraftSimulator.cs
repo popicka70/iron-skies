@@ -429,22 +429,17 @@ public sealed class AircraftSimulator
         // Rotational acceleration: I·ω̇ = M − ω × (I·ω + L_prop), diagonal inertia.
         // L_prop is the propeller spin angular momentum; ω × L_prop is the gyroscopic
         // precession the airframe feels when it pitches or yaws (spec 0012 step 2).
-        // The body inertia scales with the current mass, so a light (low-fuel) aircraft
-        // has proportionally less inertia than a full one (spec 0012 step 3). Opt-in:
-        // default false keeps the inertia constant (pre-spec behaviour).
-        double inertiaScale = d.ScaleInertiaWithFuel && d.MassKg > 0.0
-            ? DeterministicMath.Clamp(State.MassKg / d.MassKg, 0.05, 1.0)
-            : 1.0;
-        double ixx = d.IxxKgM2 * inertiaScale;
-        double iyy = d.IyyKgM2 * inertiaScale;
-        double izz = d.IzzKgM2 * inertiaScale;
-        Vec3 angularMomentum = new(ixx * omega.X, iyy * omega.Y, izz * omega.Z);
+        // The inertia is constant: fuel sits near the CoG, so burning it barely changes
+        // the airframe's resistance to rotation. A per-tank mass/CoG model belongs with
+        // the centre-of-gravity work (spec 0012 remaining work), not a mass-ratio scale.
+        Vec3 angularMomentum = new(
+            d.IxxKgM2 * omega.X, d.IyyKgM2 * omega.Y, d.IzzKgM2 * omega.Z);
         angularMomentum += propAngularMomentum;
         Vec3 gyroscopic = Vec3.Cross(omega, angularMomentum);
         omega += new Vec3(
-            (momentBody.X - gyroscopic.X) / ixx * dt,
-            (momentBody.Y - gyroscopic.Y) / iyy * dt,
-            (momentBody.Z - gyroscopic.Z) / izz * dt);
+            (momentBody.X - gyroscopic.X) / d.IxxKgM2 * dt,
+            (momentBody.Y - gyroscopic.Y) / d.IyyKgM2 * dt,
+            (momentBody.Z - gyroscopic.Z) / d.IzzKgM2 * dt);
         State.AngularVelocityBody = omega;
         State.Orientation = Quat.Integrate(q, omega, dt);
         CheckObstacles(previousPosition, q, State.Orientation);
@@ -460,9 +455,9 @@ public sealed class AircraftSimulator
         {
             State.VelocityEnu += q.Rotate(recoil.LinearBody) / State.MassKg;
             State.AngularVelocityBody += new Vec3(
-                recoil.AngularBody.X / ixx,
-                recoil.AngularBody.Y / iyy,
-                recoil.AngularBody.Z / izz);
+                recoil.AngularBody.X / d.IxxKgM2,
+                recoil.AngularBody.Y / d.IyyKgM2,
+                recoil.AngularBody.Z / d.IzzKgM2);
         }
 
         double mach = airspeed / atm.SpeedOfSoundMs;

@@ -73,13 +73,6 @@ public sealed class AircraftDefinition
     public double IyyKgM2 { get; init; } = 2200.0;
     public double IzzKgM2 { get; init; } = 3200.0;
 
-    /// <summary>
-    /// When true, the body inertia is scaled by the current mass fraction, so a light
-    /// (low-fuel) aircraft has proportionally less inertia. Default false keeps the
-    /// inertia constant (the pre-spec behaviour). CoG travel is not modelled (spec 0012).
-    /// </summary>
-    public bool ScaleInertiaWithFuel { get; init; }
-
     // Propulsion
     public double MaxStaticThrustN { get; init; } = 8000.0;
     public double FuelBurnKgPerSecondAtFullThrottle { get; init; } = 0.05;

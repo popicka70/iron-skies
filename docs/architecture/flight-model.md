@@ -11,8 +11,8 @@ velocity      Vec3   (m/s, ENU)
 orientation   Quat   (body → ENU)
 angularRate   Vec3   (rad/s, body)
 mass          double (kg, decreases with fuel burn)
-inertia       Mat3   (kg·m², body; scaled by the mass fraction when the aircraft
-                     sets ScaleInertiaWithFuel — spec 0012 step 3; CoG travel not modelled)
+inertia       Mat3   (kg·m², body; constant — fuel sits near the CoG, so a real change
+                     needs a per-tank mass/CoG model: spec 0012 remaining work)
 ```
 
 Body axes follow aerospace convention: **+X forward, +Y right, +Z down**. Altitude is
