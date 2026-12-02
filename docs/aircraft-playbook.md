@@ -551,6 +551,17 @@ is **31 MB**.
     origin is behind the real CoG, so the real main-gear station gives a
     20 % tail load and a hopping takeoff. Move the contacts near the origin and
     accept the visual gear shift; verify with `--takeoff-test`.
+19. **Fuselage curves outside their `windows` follow the raw mask.** The
+    top-view half-width at a wing or tailplane station is the *span*, the
+    side-view top aft of the fin leading edge is the *fin*, and the belly picks
+    up ground lines and leader ink. The first P-47 pass windowed only a few
+    stations, so the rear fuselage became a 5 m × 3.5 m balloon that read as a
+    "dome" tail, and two lobes hung under the belly; the IoU barely noticed
+    because the extra area was inside the tailplane/fin silhouette. Window
+    `HALF_WIDTH` over the whole fuselage and `TOP`/`BOTTOM` wherever the mask
+    is not the fuselage, give anchors every ~1 m, and check the part bounding
+    boxes (fuselage width ≈ published, not the span) and a **rear** snapshot —
+    a side and a top view hide this.
 
 ---
 
