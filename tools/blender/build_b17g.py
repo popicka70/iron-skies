@@ -69,11 +69,15 @@ SPAN = 31.62
 SPAN_HALF = SPAN / 2.0
 LENGTH = 22.78
 
-# Tier B has no cockpit camera: put the origin at the real CoG. The wing root
-# chord is s 5.0-9.9; 25 % MAC falls at s ~ 6.2, so the nose tip is at Y=6.2 and
-# the main wheels (s 5.9) sit just ahead of the origin. The tail wheel (s 20.9)
-# is 14.7 m behind it, giving the 6.5 deg three-point stance.
-SPINNER_TIP_Y = 10.50
+# Tier B has no cockpit camera. T.O. 01-20EF-2 locates the 177.5 in (4.5085 m)
+# MAC leading edge at s ~= 5.07 m. Assuming the normal CoG is at 25 % MAC:
+# s_CoG = 5.07 + 0.25 * 4.5085 = 6.20 m. Put the origin there, rather than at
+# the rejected-pass 10.50 m station.
+MAC_LE_S = 5.07
+MAC_M = 177.5 * 0.0254
+COG_PERCENT_MAC = 0.25
+COG_S = MAC_LE_S + COG_PERCENT_MAC * MAC_M
+SPINNER_TIP_Y = COG_S
 THRUST_Z = 0.0
 SIDE_DZ = 0.72
 
@@ -216,16 +220,17 @@ SPINNER_TIP_S = 3.15
 PROP_S = 3.32
 PROP_RADIUS = 3.53 / 2.0
 
-# Taildragger: the sim origin (s 10.5) is kept from the validated FDM/takeoff
-# data. The visual main wheels are under the inboard nacelles, just ahead of
-# the origin, and the tail wheel under the tail cone; the springs settle at the
-# published 6.5 deg three-point stance.
-MAIN_WHEEL_S = 9.50
+# Taildragger: the main wheels follow the T.O. station (~6.3 m) below the
+# inboard nacelles, and the tail wheel is below the tail cone. A 0.10 m
+# longitudinal margin puts the mains just ahead of the assumed CoG. Over the
+# 14.90 m wheelbase, 1.70 m of wheel-bottom height gives the published 6.5 deg
+# three-point ground line before spring deflection.
+MAIN_WHEEL_S = COG_S - 0.10
 MAIN_WHEEL_RADIUS = 0.71
 TAIL_WHEEL_S = 21.00
 TAIL_WHEEL_RADIUS = 0.33
 MAIN_CONTACT_Z = -3.75
-TAIL_CONTACT_Z = -2.40
+TAIL_CONTACT_Z = -2.05
 MAIN_LEG_X = 3.22
 MAIN_AXLE_Z = MAIN_CONTACT_Z + MAIN_WHEEL_RADIUS
 TAIL_AXLE_Z = TAIL_CONTACT_Z + TAIL_WHEEL_RADIUS
@@ -387,12 +392,7 @@ def build_tail(exterior, mat):
 
 
 def build_fin(exterior, mat):
-    """Tall fin plus the long dorsal fillet drawn on the side elevation.
-
-    The side silhouette rises from the fuselage top at s ~10.8 to the fin top
-    at s ~20.5, so the fin root chord runs forward to the aft cabin; the part
-    below the skin is buried in the fuselage and reads as the fillet.
-    """
+    """Thin fin plus the long, narrow dorsal fillet from the side drawing."""
     hinge_y = _y(RUDDER_HINGE_S)
     root_z = 0.20
     # (z, LE s, TE s) read off the drawing's fin/fillet outline.
@@ -407,11 +407,26 @@ def build_fin(exterior, mat):
         (3.66, 19.80, 21.12),
         (3.72, 20.05, 21.02),
     ]
+    fin_widths = [
+        (0.20, 0.18), (0.65, 0.28), (1.20, 0.35), (1.80, 0.36),
+        (2.40, 0.36), (3.00, 0.33), (3.42, 0.24), (3.66, 0.14),
+        (3.72, 0.06),
+    ]
+
+    def fin_thickness(z):
+        for i in range(len(fin_widths) - 1):
+            z0, t0 = fin_widths[i]
+            z1, t1 = fin_widths[i + 1]
+            if z0 <= z <= z1:
+                f = (z - z0) / (z1 - z0)
+                return t0 + (t1 - t0) * f
+        return fin_widths[-1][1] if z >= fin_widths[-1][0] else fin_widths[0][1]
+
     fin_rings = []
     for z, le_s, te_s in stations_z:
         le_y, te_y = _y(le_s), _y(te_s)
         chord = max(le_y - te_y, 0.08)
-        thickness = 0.10
+        thickness = fin_thickness(z) / chord
         xs = [0.5 * (1.0 - math.cos(math.pi * i / 12.0)) for i in range(13)]
         fin_rings.append(
             [(naca_offset(0.0, 0.4, thickness, xc)[1] * chord, le_y - xc * chord, z)
@@ -433,7 +448,7 @@ def build_fin(exterior, mat):
         le_y, te_y = _y(le_s), _y(te_s)
         chord = max(le_y - te_y, 0.08)
         hinge = min(max(hinge_y, te_y + 0.06), le_y - 0.10)
-        thickness = 0.10
+        thickness = fin_thickness(z) / chord
         xs = [1.0 - (1.0 - (hinge - te_y) / chord) * i2 / 8.0 for i2 in range(9)]
         pts = ([(naca_offset(0.0, 0.4, thickness, xc)[1] * chord + 0.006,
                  le_y - xc * chord, z) for xc in xs]

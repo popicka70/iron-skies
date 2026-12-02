@@ -687,7 +687,7 @@ Shape notes and the drawing delta:
   black fill; the first B-17G pass traced it and got a side mask with the fin
   and tailplane missing (IoU 0.543). The card is kept only as a variant/paint
   cross-check. Masks: side 22.78 x 6.04 m, plan 22.78 x 31.63 m; **side IoU
-  0.940, top 0.949** (front 0.403, reported only because the sheet draws four
+  0.940, top 0.949** (front 0.395, reported only because the sheet draws four
   propeller discs and the gear down).
 - **Attitude: measured, not assumed.** The side elevation is drawn on the
   **fuselage datum**, not in the three-point stance: the dash-dot datum runs
@@ -707,11 +707,14 @@ Shape notes and the drawing delta:
   F drawing (no exclusion band is needed at the measured IoU).
 - **Fuselage.** Long, almost cylindrical; plan half-width 1.15 m at the cabin
   (2.30 m full on the drawing; the published 2.44 m includes the skin fairings),
-  narrowing to a rounded tail cone. The rear fuselage top rises into a long
-  dorsal fillet: fin top c. 3.72 m above the thrust line, with the tailplane
-  near the datum (z c. 0.75 m). The side drawing is windowed over the fin, nacelles,
-  turrets, glazing frames and ground/leader ink; the plan half-width is
-  windowed over the wing and tailplane so it cannot follow the span.
+  narrowing to a rounded tail cone. The rear fuselage top rises into a long,
+  thin dorsal fin/fillet: fin top c. 3.72 m above the thrust line, with the
+  tailplane near the datum (z c. 0.75 m). The T.O. front view does not
+  dimension its section, so the loft uses a 0.18–0.36 m physical thickness
+  (0.35 m at the root; 0.356 m measured full-width bound), not a percentage of
+  the 10.9 m long side-view chord. The side drawing is windowed over the fin,
+  nacelles, turrets, glazing frames and ground/leader ink; the plan half-width
+  is windowed over the wing and tailplane so it cannot follow the span.
 - **Wing and nacelles.** Span 31.62 m, area 131.9 m², AR 7.58, root NACA 0018,
   tip NACA 0010, MAC 177.5 in (4.51 m). The plan measures the wing root chord
   **s 4.55–10.62 m**, leading-edge sweepback **8.2°** (printed 8°9') and the
@@ -728,22 +731,42 @@ Shape notes and the drawing delta:
   B-17s delivered in factory camouflage), 91st BG "Triangle-A" group marking on
   the fin and upper starboard wing, squadron code **OR** forward of the
   star-and-bar and individual letter **R** aft, fin serial **231909** in USAAF
-  form. Sources: IWM American Air Museum record for 42-31909; *The B-17 Flying
+  form. The 0.55 m codes have approximately 0.5 m clear gaps from the star's
+  bars on both sides, matching the cited period photographs without touching
+  or punching a dark rectangle through the bar field. Sources: IWM American
+  Air Museum record for 42-31909; *The B-17 Flying
   Fortress Story* (Freeman) via b17flyingfortress.de; the 91st BG association
   marking notes. No invasion stripes: the 6 June 1944 AEAF order applied to
   tactical aircraft, and RAF/8th AF four-engine heavies were exempt (IWM,
   "Invasion stripes", and the 91st BG history) — Nine-O-Nine's period
   photographs show none.
-- **Measured model (2026-12-02).** LOD0 28,754 tris, 4.1 MB GLB, 3.2 MB
-  textures, bundle 18 MB. The side/top mask IoU against the card is
-  **0.543/0.516**; the card's side and plan disagree on the wing station by
-  ~1.7 m and the side is a compressed recognition silhouette, so the model
-  cannot satisfy both views at 0.93. The F sheet (high-resolution side) and
-  the SAC (G chin turret/performance) are recorded as the cross-checks; the
-  disagreement is a drawing-source limitation, not a deliberate low-poly
-  stylisation. The model is built to the card's side wing station (LE s 8.8)
-  and the published span/chord; the top is 1.7 m forward of the card plan.
-  Front IoU 0.846 (reported only).
+- **CoG frame.** Tier B has no cockpit camera, so the model origin is the real
+  CoG rather than the rejected 10.50 m cockpit-era station. The T.O. places the
+  177.5 in MAC leading edge at s ≈ 5.07 m; assuming 25 % MAC gives
+  `s_CoG = 5.07 + 0.25 × 4.5085 = 6.20 m`. Inner/outer engine body arms become
+  +2.60/+2.38 m, main contacts `[+0.10, ±3.22, 3.75]` at drawing
+  s 6.10 m, and the tail `[-14.80, 0, 2.05]` at s 21.0 m. The main wheel is
+  back under the inboard nacelle instead of at the wing trailing edge. Inertia
+  is unchanged because it was authored about the CoG, not about the old
+  origin. `GearSupportTests` pass; the 14.90 m wheelbase and 1.70 m wheel
+  height difference give a 6.51° geometric stance before spring deflection.
+- **Measured model (2026-12-02 rework 2).** LOD0 **30,374 tris**, 5.9 MB GLB,
+  5.2 MB textures, bundle about 17 MB. The honest T.O. flood-fill masks score
+  **side 0.940 / top 0.949**; front **0.395** is reported only because the
+  drawing includes four propeller discs and extended gear. Bounding sizes:
+  fuselage 2.300 m wide, four separate nacelles 1.520/1.440 m wide, wing
+  31.620 m, tailplane 13.100 m, fin 0.356 m full width, rudder 0.370 m.
+
+In-engine review (2026-12-02 rework 2): the rear and both high 3/4 views show
+the dorsal fin and fillet as the intended thin spine, while the long side
+outline remains unchanged. Zoomed port and starboard crops keep the 0.55 m
+`OR`/`R` complete and approximately 0.5 m clear of the star-and-bar; the
+Triangle-A and `231909` are legible on the port fin. The top view preserves
+the straight-taper plan and separate cowl outlines, the rear confirms the
+0.356 m fin instead of the former full-width wedge, and the lit lower 3/4 view
+shows the chin/ball turrets and inboard main wheels without underside clipping.
+The air-start chase image is
+`docs/media/aircraft/snapshots/inflight/b17g-air-start.png`.
 - **Weapons.** No pilot-fired guns. The 13 × .50 are the Bendix chin (2), cheek
   (2), dorsal (2), ball (2), waist (2), radio-room hatch (1) and tail (2); they
   wait for S2, and bombs wait for S5, so column 6 stays unticked.

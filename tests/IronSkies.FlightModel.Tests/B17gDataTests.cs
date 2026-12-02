@@ -36,9 +36,13 @@ public sealed class B17gDataTests
         Assert.Equal(3.22, d.EngineUnits[1].PositionBody.Y, 0.01);
         Assert.Equal(-6.72, d.EngineUnits[2].PositionBody.Y, 0.01);
         Assert.Equal(6.72, d.EngineUnits[3].PositionBody.Y, 0.01);
-        Assert.Equal(6.90, d.EngineUnits[0].PositionBody.X, 0.01);
+        Assert.Equal(2.60, d.EngineUnits[0].PositionBody.X, 0.01);
+        Assert.Equal(2.38, d.EngineUnits[2].PositionBody.X, 0.01);
         Assert.Equal(3.53, d.EngineUnits[0].PropellerDiameterM, 0.01);
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[0].Rotation);
+        Assert.Equal(0.10, d.GearLegs[0].ContactBody.X, 0.01);
+        Assert.Equal(-14.80, d.GearLegs[2].ContactBody.X, 0.01);
+        Assert.Equal(2.05, d.GearLegs[2].ContactBody.Z, 0.01);
     }
 
     [Fact]
