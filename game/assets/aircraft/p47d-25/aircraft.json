@@ -55,8 +55,8 @@
         -2.75,
         2.805
       ],
-      "spring": 82000,
-      "damping": 26000,
+      "spring": 120000,
+      "damping": 32000,
       "maxCompression": 0.42,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
@@ -68,8 +68,8 @@
         2.75,
         2.805
       ],
-      "spring": 82000,
-      "damping": 26000,
+      "spring": 120000,
+      "damping": 32000,
       "maxCompression": 0.42,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,

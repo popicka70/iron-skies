@@ -89,7 +89,7 @@ speed, climb from excess power, 1 g stall) at 6,123 kg.
 | Climb at 6,096 m (85 m/s) | **11.3 m/s** | 11.3 m/s (average to 20,000 ft in 9 min) | ±5 % | pass (−0.1 %) |
 | Clean stall, 6,123 kg | **174.4 km/h** | 169 km/h (105 mph) | ±5 % | pass (+3.2 %) |
 | Sustained turn, SL, 280 km/h | **21.0 s** (2.58 g) | 25.8 s | noted | model turns faster; see gaps |
-| Takeoff run | **646 m** (23 s, 47.9 m/s) | ~410 m to 50 ft | noted | sim ground model is conservative |
+| Takeoff run | **569 m** (22 s, 40.8 m/s) | ~410 m to 50 ft | noted | sim ground model is conservative |
 
 The climb anchors are the published *average* rates to altitude, compared at
 fixed speeds (80 / 105 / 85 m/s); the real best-climb speed varies with
@@ -124,9 +124,11 @@ first passes followed the tailplane span and the fin there (rear fuselage
 ## Takeoff
 
 `godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft p47d-25`
-measured **646 m** (23 s, 47.9 m/s). Published ground runs are commonly quoted
+measured **569 m** (22 s, 40.8 m/s) after the main-gear springs were stiffened from
+82 to 120 kN/m (2026-12-02: static compression had been 0.33 of 0.42 m; it was 646 m,
+23 s, 47.9 m/s before). Published ground runs are commonly quoted
 at ~400–500 m; the sim's conservative ground/thrust model gives 832 m for the
-Spitfire and 810 m for the P-51D, so 646 m is consistent with those, not a
+Spitfire and 810 m for the P-51D, so 569 m is consistent with those, not a
 claim about the real aircraft. The existing aircraft's takeoff test remains
 832 m.
 
