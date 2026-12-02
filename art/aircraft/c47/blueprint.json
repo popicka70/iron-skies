@@ -3,7 +3,7 @@
   "source_url": "https://www1.dfrc.nasa.gov/Gallery/Graphics/C-47/Large/EG-0016-01.gif",
   "author": "NASA Dryden EG-0016-01 (side); US Army/Navy FM 30-30 (1954), p. 197 (plan and front)",
   "license": "Public domain",
-  "note": "Two public-domain US sources, both recorded with sibling .LICENSE files. The side view is the NASA Dryden C-47/R4D orthographic line drawing (true side elevation, stepped cockpit, retracted main-wheel bulge, fixed tailwheel); the side-only clean ops erase the ground line, dashed extended-wheel circle and the blade outside the fuselage, and ink the cockpit glazing, wing-root fairing and retracted-wheel interiors so the flood fill sees the true side silhouette. The plan and front views are the solid FM 30-30 (1954) recognition card, which includes the engine nacelles and wing-root fairing that the NASA line drawing omits; the card's span is 95 ft 0 in and is scaled to the C-47A 95 ft 6 in (29.11 m, 0.5 %). No typed silhouette_polygon is used. The C-47A-DL/-DK has no external airframe delta from the C-47, so no variant band is excluded; the astrodome is added from the arrangement and is not drawn.",
+  "note": "Two public-domain US sources, both recorded with sibling .LICENSE files. The side and plan views are the NASA Dryden C-47/R4D orthographic line drawing (true side elevation, stepped cockpit, retracted main-wheel bulge, fixed tailwheel). The plan is a visible-line drawing but it does draw both engine nacelles and the propellers; the nacelle outlines are sealed out to the cowl front and the propeller blades outside the nacelles are erased, so the flood fill includes both nacelles and excludes the blades. The front view is a thin outline with the propellers/gear; the central band is excluded and it is reported, not used to bend the model. The side-only clean ops erase the ground line, dashed extended-wheel circle and the blade outside the fuselage, and ink the cockpit glazing, wing-root fairing, retracted-wheel interior and the tail-cone interior so the flood fill sees the true side silhouette. No typed silhouette_polygon is used. The C-47A-DL/-DK has no external airframe delta from the C-47, so no variant band is excluded; the astrodome is added from the arrangement and is not drawn.",
   "threshold": 150,
   "upsample": 3,
   "close_px": 8,
@@ -316,6 +316,37 @@
         ],
         "value": 0,
         "why": "ink the retracted main-wheel disc (the wheel is part of the in-flight silhouette)"
+      },
+      {
+        "rect": [
+          1265,
+          455,
+          1362,
+          505
+        ],
+        "why": "erase the front view's port wing-tip line that crosses the plan crop's right edge (a 0.8 x 0.2 m sliver, not the plan)"
+      },
+      {
+        "polygon": [
+          [
+            2510,
+            1590
+          ],
+          [
+            2552,
+            1598
+          ],
+          [
+            2552,
+            1672
+          ],
+          [
+            2510,
+            1672
+          ]
+        ],
+        "value": 0,
+        "why": "ink the tail-cone interior between the drawing's two converging lines so the flood fill reaches the tail point (same open-outline fix as the glazing and wing-root fairing)"
       }
     ]
   },

@@ -4,23 +4,23 @@
   "bounds": {
     "min": [
       -14.555,
-      -17.23,
+      -17.2104,
       -3.865
     ],
     "max": [
       14.555,
       2.18,
-      1.201
+      1.5569
     ],
     "size": [
       29.11,
-      19.41,
-      5.066
+      19.3904,
+      5.4219
     ]
   },
   "expected_span_m": 29.11,
   "expected_length_m": 19.43,
-  "triangles": 17938,
+  "triangles": 16612,
   "objects": 23,
   "meshes": 16,
   "materials": [
