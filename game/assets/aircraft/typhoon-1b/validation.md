@@ -99,6 +99,18 @@ sim take-off runs are similarly conservative against their published figures
 because the sim's ground model does not model propeller slipstream over the wing
 or the full take-off flap schedule.
 
+## Cockpit
+
+The tier-A cockpit is built into the model: RAF blind-flying panel on the left and
+engine gauges on the right, a **Type G reflector sight** with its oval glass and sun
+shade, Sutton-type harness, seat and head armour, control column, throttle/prop/
+mixture levers on the left wall and rudder pedals. The contract nodes `Canopy` and
+`CockpitInterior` exist; `AircraftVisual` hides the interior in exterior views.
+
+`game/scripts/CockpitPanel.cs` has no per-aircraft unit selection, so the shared 2D
+overlay remains in MPH/FT for every aircraft, including this one. The 3D gauge
+needles are generic. This is a shared-system gap, recorded rather than hidden.
+
 ## Sources
 
 - Hawker Typhoon Mk Ib specifications: <https://en.wikipedia.org/wiki/Hawker_Typhoon>
