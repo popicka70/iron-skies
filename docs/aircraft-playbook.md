@@ -602,6 +602,20 @@ is **31 MB**.
     far from the airframe is a crop leak, not a shape error. Likewise, an
     open tail-cone outline needs its interior inked (`value: 0` polygon) like a
     glazing or wheel disc, or the mask stops short of the tail point.
+23. **Check the side drawing's attitude before lofting.** A side elevation is
+    often drawn in the type's three-point ground attitude, not on the fuselage
+    datum. Lofting it as if the page horizontal were the body x-axis builds the
+    whole aircraft pitched: the fin top ends up below the cabin roof and the
+    model cruises nose-high. Measure the fuselage datum on the drawing (the C-47
+    cabin-window row was 9.6° above the horizontal ground line; the cabin roof
+    was 10.7°), then set `views.side.rotate_deg` to de-rotate the view about its
+    own centre before the metric resample (white fill; absent key = unchanged).
+    Re-anchor the top/bottom/width, wing, nacelle and tailplane Z from the
+    de-rotated view — the ground line and wheels are then tilted, which is
+    expected. With a level airframe, set the sim origin at the real CoG (as the
+    Ju 88 does) so the main wheels are ahead of it and the taildragger stance is
+    stable; a cockpit-eye origin on a long-nose type puts the main gear behind
+    the CoG and the aircraft tips onto its nose.
 
 
 ---
