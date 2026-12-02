@@ -327,6 +327,15 @@
         "why": "erase the front view's port wing-tip line that crosses the plan crop's right edge (a 0.8 x 0.2 m sliver, not the plan)"
       },
       {
+        "rect": [
+          1020,
+          395,
+          1190,
+          500
+        ],
+        "why": "erase the front view's port wing tip where it crosses the plan crop ahead of the starboard wing (the 1265-1362 op missed this part)"
+      },
+      {
         "polygon": [
           [
             2510,

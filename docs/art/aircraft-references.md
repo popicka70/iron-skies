@@ -554,7 +554,7 @@ Measured with `tools/blender/validate_aircraft.py` (gear down, propeller disc):
 span **29.11 m**, length **19.28 m** bounding (the fuselage datum length is
 19.43 m), height **6.795 m** including the extended main wheel (the levelled
 fin top is 3.90 m above the datum and 6.24 m above the retracted wheel). Side
-IoU **0.931**, top **0.968**, front **0.554** (reported; the front view is a
+IoU **0.931**, top **0.971**, front **0.564** (reported; the front view is a
 thin outline with the propellers/gear and is not used to bend the model). The
 mask-on-source proofs are
 `build/blueprint/c47/c47-mask-on-source-{side,top,front}.png`. LOD0 **16,612
