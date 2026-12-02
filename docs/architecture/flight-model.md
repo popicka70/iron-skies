@@ -11,7 +11,8 @@ velocity      Vec3   (m/s, ENU)
 orientation   Quat   (body → ENU)
 angularRate   Vec3   (rad/s, body)
 mass          double (kg, decreases with fuel burn)
-inertia       Mat3   (kg·m², body, recomputed when fuel/loadout changes)
+inertia       Mat3   (kg·m², body; constant — fuel sits near the CoG, so a real change
+                     needs a per-tank mass/CoG model: spec 0012 remaining work)
 ```
 
 Body axes follow aerospace convention: **+X forward, +Y right, +Z down**. Altitude is
@@ -35,8 +36,12 @@ m (V̇_b + ω × V_b) = F_aero + F_thrust + F_gravity_b + F_gear
 Rotation:
 
 ```
-I ω̇ + ω × (I ω) = M_aero + M_thrust + M_gear
+I ω̇ + ω × (I ω + L_prop) = M_aero + M_thrust + M_gear
 ```
+
+`L_prop` is the propeller spin angular momentum (per engine, along the thrust axis);
+`ω × L_prop` is the gyroscopic precession the airframe feels in pitch or yaw. It is zero
+unless an engine declares a `propellerInertiaKgM2`.
 
 Quaternion integration (normalised every step):
 
@@ -47,6 +52,10 @@ q̇ = ½ q ⊗ (0, ω)
 Integrator: semi-implicit Euler at 240 Hz. An RK4 variant exists behind a flag for
 validation runs; it is not used in production because it complicates determinism and
 costs 4× the force evaluations.
+
+Weapon recoil is applied as a body-frame impulse (linear + angular, from the projectile
+momentum at the muzzle offset) after each shot is spawned, so firing pushes the aircraft
+back and an off-centre gun yaws/rolls it (spec 0012 step 4).
 
 ## 3. Aerodynamics
 
@@ -64,12 +73,12 @@ between samples, clamped outside the table):
 
 | Coefficient | Depends on | Contributions |
 | --- | --- | --- |
-| `C_L` | α, Mach | base curve, flap delta, gear delta, propwash, ground effect, Mach tuck |
+| `C_L` | α, Mach | base curve, flap delta, gear delta, propwash (ground effect and Mach tuck pending) |
 | `C_D` | α, Mach | parasite + induced + compressibility + flap/gear/radiator deltas |
 | `C_m` | α, Mach, q̂ | static stability, elevator, trim, power effects |
 | `C_Y` | β | sideslip |
-| `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron, adverse yaw |
-| `C_n` | β, p̂, r̂ | weathercock stability, yaw damping, rudder |
+| `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron, roll due to rudder |
+| `C_n` | β, p̂, r̂ | weathercock stability, yaw damping, rudder, adverse yaw (aileron) |
 
 `p̂ = p b / 2V`, `q̂ = q c̄ / 2V`, `r̂ = r b / 2V`.
 
@@ -83,11 +92,14 @@ C_L = 2 sin α cos α        C_D = 2 sin² α
 with a hysteresis term for buffet and asymmetric wing drop driven by a per-aircraft
 `wing_drop_bias` and a deterministic pseudo-random stream seeded per sortie.
 
-**Propwash** adds `Δq̄ = k · (T / (ρ S))` over the wing and tail, scaled by slipstream
-fraction; this is what makes the aircraft rotate and climb differently at high power.
+**Propwash** adds `Δq̄ = factor · T / S` over the wing (the slipstream dynamic pressure,
+with `T` the previous-step thrust), so lift and drag rise with power; this is what makes
+the aircraft rotate and climb differently at high power. The factor is per-aircraft
+(`PropwashLiftFactor`, default 0 = off).
 
-**Ground effect** multiplies induced drag and modifies `C_L` as a function of
-`h / b`, using the classic Prandtl/Hoerner curves.
+**Ground effect** (planned, spec 0012 remaining work) will multiply induced drag and
+modify `C_L` as a function of `h / b` using the classic Prandtl/Hoerner curves; it is
+not yet implemented.
 
 ## 4. Propulsion
 
@@ -116,7 +128,9 @@ Two fidelity levels, selected per aircraft:
 2. **Blade-element theory:** per-blade section lift/drag integrated over the disc;
    used for the advanced/study model and for validating (1).
 
-Both produce thrust, torque (→ rolling moment on the airframe), and slipstream.
+Both produce thrust, torque (→ rolling moment on the airframe), slipstream, and — when a
+`propellerInertiaKgM2` is declared — a gyroscopic precession moment `ω × L_prop` that
+couples pitch and yaw rate into a roll/yaw reaction (spec 0012 step 2).
 
 ### Multiple engines (spec 0011 S1, ADR-0012)
 
@@ -146,10 +160,15 @@ zone rule is unchanged when the aircraft has no `engines`.
 
 ## 5. Atmosphere and turbulence
 
-ISA up to 20 km: temperature lapse, pressure, density, speed of sound. Wind is a
-3-D field (base wind + shear + gusts). Turbulence uses a Dryden filter with
-altitude-dependent intensity and a deterministic noise source; multiplayer sends the
-weather seed and parameters, not per-frame wind.
+ISA up to 20 km: temperature lapse, pressure, density, speed of sound. The
+simulator computes the airflow **relative to the air mass**: a mean wind vector
+(`AircraftSimulator.WindVelocityEnu`, set from the weather) plus an optional
+first-order Gauss–Markov gust (`TurbulenceIntensity`, 0…1) are subtracted from the
+ground velocity before α, β, `q̄`, Mach and thrust are evaluated. The gust is an
+Ornstein–Uhlenbeck process with a 2 s correlation time and a seeded, allocation-free
+noise source, so it is deterministic and identical on every client; multiplayer sends
+the weather seed and parameters, not per-frame wind. A full 2-D Dryden spectrum can
+replace the gust later without touching the integrator (spec 0012 remaining work).
 
 ## 6. Ground contact
 

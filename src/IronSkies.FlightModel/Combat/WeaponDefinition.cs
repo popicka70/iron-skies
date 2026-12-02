@@ -13,6 +13,16 @@ public sealed class WeaponDefinition
     public double Damage { get; init; } = 10.0;
     public double DispersionRad { get; init; } = 0.003;
 
+    /// <summary>
+    /// Projectile mass (kg) used for the recoil impulse the firing aircraft feels
+    /// (momentum = mass · muzzle velocity). Default 0 disables recoil: the real mass
+    /// per gun type is set in a later data pass (e.g. MG 151/20 ≈ 0.10 kg, .50 M2
+    /// ≈ 0.046 kg, MK 108 ≈ 0.33 kg, .303 ≈ 0.011 kg). The propellant-gas recoil — a
+    /// further ~30–50 % of the shell momentum depending on the gun — is a separate
+    /// factor to add with that data.
+    /// </summary>
+    public double ProjectileMassKg { get; init; }
+
     /// <summary>Muzzle position in body coordinates (origin at the CoG).</summary>
     public Vec3 MuzzleOffsetBody { get; init; } = new Vec3(1.4, 2.0, -0.05);
 
@@ -21,6 +31,12 @@ public sealed class WeaponDefinition
         if (Ammo < 0 || RoundsPerMinute <= 0.0 || MuzzleVelocityMs <= 0.0 || Damage < 0.0)
         {
             throw new InvalidOperationException($"{aircraftId}: weapon {index} has invalid data.");
+        }
+
+        if (ProjectileMassKg < 0.0 || ProjectileMassKg > 5.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: weapon {index} projectileMassKg must be 0…5.");
         }
     }
 }

@@ -1,0 +1,140 @@
+# 0012 — Flight-model realism pass
+
+**Status:** active
+**Updated:** 2026-12-02
+**Area:** flight-model
+
+## Goal
+
+Close the gap between the flight model described in
+[`../architecture/flight-model.md`](../architecture/flight-model.md) and what the
+simulator actually computes, so the model reads as *real* to a pilot: wind and
+turbulence, adverse yaw and propeller gyroscopics, fuel-dependent inertia, propwash and
+ground effect, and weapon reaction forces. The target is a believable study-level feel,
+**not** a CFD/Navier–Stokes solve. "Done" means each effect below is implemented in the
+engine-free core, covered by a deterministic unit test, and reflected in the
+architecture doc — without regressing the validated takeoff/level numbers or the
+zero-allocation contract.
+
+## Current state
+
+The 6-DOF core is sound: `src/IronSkies.FlightModel/Dynamics/AircraftSimulator.cs`
+integrates the body-frame equations at a fixed step with the `ω×Iω` inertia coupling,
+`Aero/AeroModel.cs` builds the coefficients, `Atmosphere/Isa.cs` is a full ISA
+0–20 km, and `Propulsion/EngineModel.cs` is stateful (RPM lag, manifold, boost, heat).
+
+Measured against the requested effects, the following are **documented but not
+implemented** (verified by reading the code, 2026-12-02):
+
+| Effect | State in code |
+| --- | --- |
+| Wind + turbulence | **Absent.** `Isa.Sample(altitude)` takes altitude only; no wind field, no gusts. |
+| Adverse yaw | **Absent.** `yawCoef` has `CnBeta/CnRudder/CnR`; no `CnAileron`. |
+| Roll from rudder | **Absent.** `rollCoef` has no `ClRudder`. |
+| Propeller gyroscopics | **Absent.** Only steady torque reaction (`AircraftSimulator` line ~319). |
+| Fuel-dependent inertia | **Absent.** `Ixx/Iyy/Izz` are constants from the definition. |
+| Propwash / slipstream | **Absent.** Lift/drag use freestream `q̄` only. |
+| Ground effect | **Absent.** No `h/b` term in `AeroModel`. |
+| Weapon reaction force | **Absent.** `WeaponSystem` steps projectiles but applies no recoil to the shooter. |
+| Buffet / wing-drop | **Absent.** `AeroModel` blends to flat plate but has no buffet or asymmetric wing drop. |
+| Mach / compressibility | **Absent.** `AeroTable` is 1-D (alpha only); no Mach column or tuck. |
+
+## Requirements and constraints
+
+- **Determinism is a contract.** No `System.Math` transcendentals, no `float`, no FMA,
+  no parallelism in the step. Use `DeterministicMath` and the seeded
+  `DeterministicRandom`. See [`../../AGENTS.md`](../../AGENTS.md).
+- **Zero heap allocations in `AircraftSimulator.Step`.** `AllocationTests` enforces it.
+- **New coefficients default to a value that leaves existing behaviour unchanged**
+  (0 for the new aero/control terms) so the validated takeoff and level-flight numbers
+  do not move until an aircraft data set opts in. Data, not code, turns effects on.
+- **Engine-free.** Everything lands in `src/IronSkies.FlightModel`; no Godot types.
+- **One logical change per commit**, each with a test and a doc touch.
+
+## Plan
+
+1. [x] **Wind + turbulence field.** Added a mean wind vector and an optional
+   first-order Gauss–Markov gust to `AircraftSimulator`; α, β, `q̄`, Mach and thrust
+   now use the air-relative velocity. Default intensity 0 leaves behaviour identical.
+2. [x] **Adverse yaw + roll-from-rudder + propeller gyroscopics.** Added `CnAileronPerRad`
+   and `ClRudderPerRad` (default 0) and a per-engine `PropellerInertiaKgM2` (default 0)
+   whose `ω×L` precession moment is summed into the body moment.
+3. [x] **Fuel-dependent inertia — reverted.** A mass-ratio scale was tried and removed:
+   it is physically wrong (fuel sits near the CoG, so the real change is single-digit
+   percent, not ~25 %). The correct per-tank mass/CoG model is deferred with the CoG
+   work (see remaining work).
+4. [x] **Weapon reaction force.** Each shot applies the recoil impulse (projectile
+   momentum) to the firing aircraft at the muzzle offset, via `WeaponSystem.Recoil`.
+5. [x] **Propwash.** Added an optional propwash dynamic-pressure term over the wing
+   (`PropwashLiftFactor`, default 0). Ground effect is deferred (needs an `AeroModel`
+   change) — see remaining work.
+6. [ ] **Buffet + 2-D aero table (Mach).** Extend `AeroTable` to an optional Mach
+   dimension and add a deterministic buffet/wing-drop term above the stall. **Deferred**
+   — it changes the data format and every `aero.csv`; needs its own sub-spec.
+
+## Acceptance and verification
+
+```bash
+dotnet test                 # all green, new tests included, count only grows
+dotnet build game/IronSkies.Game.csproj
+# determinism + allocation are covered by the existing suite; the new terms default off
+godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 832 m (unchanged)
+godot --headless --path game scenes/Main.tscn -- --mission-test   # landed=1
+```
+
+Each step adds at least one focused test (e.g. wind produces a lateral drift and a
+nonzero β; adverse yaw produces a yaw moment opposite the roll; gyroscopic precession
+appears with a spinning prop; recoil reduces forward speed while firing). The
+`Simulation_IsBitForBitDeterministic` and `Step_DoesNotAllocate` tests must stay green.
+
+## Risks and decisions
+
+- **Doc drift is the main risk.** The architecture doc already claims wind, propwash,
+  ground effect and inertia recompute. This spec makes them real; the doc is corrected in
+  the same commit that lands each effect (or the claim is softened if deferred).
+- **Defaults preserve the validated numbers.** New control derivatives default to 0 and
+  the new field is opt-in, so the 832 m takeoff and level-flight tolerances are not
+  perturbed by the model change itself. Turning an effect on for a type is a data change
+  with its own validation number.
+- **Gust model.** A first-order Gauss–Markov (Ornstein–Uhlenbeck) process is used rather
+  than a full Dryden 2-D spectrum: deterministic, allocation-free, and enough for feel.
+  A full Dryden filter can replace it later without touching the integrator.
+- **CoG travel is deferred.** Moving the CoG as fuel burns changes gear and aero geometry
+  and is out of this pass; only the inertia magnitude is scaled here.
+
+## Remaining work
+
+1. Step 6: 2-D `AeroTable` (Mach) + buffet/wing-drop — needs a data-format change.
+2. Ground effect (Prandtl/Hoerner induced-drag and `C_L` modifier) — needs an
+   `AeroModel` change; the propwash half of step 5 is done.
+3. **Centre of gravity + fuel/inertia:** per-tank mass and arm, moving CoG and the
+   resulting inertia change. This is where the reverted step 3 belongs — a mass-ratio
+   inertia scale is wrong; the real effect needs the tank geometry.
+4. **Propwash on the tail:** the slipstream must also raise elevator and rudder
+   authority (it matters most at low speed on the takeoff roll), not just wing lift.
+5. Full Dryden 2-D turbulence to replace the Gauss–Markov gust.
+6. A data pass: per-gun `ProjectileMassKg` (+ a propellant-gas recoil factor) and the
+   propwash/ground-effect coefficients, each checked against published figures.
+
+## Notes
+
+- **No visible effect yet.** No aircraft data turns on any new effect, and nothing in
+  the game sets wind or turbulence. Players will not notice a difference until a data
+  pass sets per-aircraft values and checks them against published figures. The model
+  work is the enabler; the data pass is the payoff.
+- **Multiplayer + turbulence.** The gust state is not in the network snapshot. Before
+  turbulence is enabled in multiplayer the server must own it (or send the seed and
+  params), otherwise client predictions will drift from the server.
+- **Flaky Ju 88 takeoff.** The Ju 88 takeoff has been observed to be intermittent;
+  record it here so it is investigated separately (not a regression from this spec —
+  the new terms default off).
+
+## Changelog
+
+- 2026-12-02 — spec created; steps 1–5 planned, step 6 deferred.
+- 2026-12-02 — step 1: wind + Gauss–Markov turbulence; air-relative α/β/q̄/Mach/thrust.
+- 2026-12-02 — step 2: adverse yaw (CnAileron), roll due to rudder (ClRudder), propeller gyroscopic precession (PropellerInertiaKgM2).
+- 2026-12-02 — step 3: opt-in fuel-dependent inertia (ScaleInertiaWithFuel); default off keeps golden trajectories.
+- 2026-12-02 — step 4: weapon recoil impulse (projectile momentum at the muzzle offset) via WeaponSystem.Recoil.
+- 2026-12-02 — step 5: propwash dynamic pressure over the wing (PropwashLiftFactor, default 0); ground effect deferred to remaining work.
+- 2026-12-02 — review: recoil default 0 (off) + propellant-gas factor documented; step 3 (mass-ratio inertia) reverted as physically wrong; notes added (data pass, multiplayer turbulence, propwash-on-tail, flaky Ju 88 takeoff).
