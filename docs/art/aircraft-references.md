@@ -458,7 +458,7 @@ front, no typed polygon) give side **0.896 raw / 0.948** with the documented
 **0.930** (5 cm tolerance; the card's front view is drawn almost flat, so the
 model keeps the published inverted-gull bend). The mask-on-source proofs are
 `build/blueprint/typhoon-1b/typhoon-1b-mask-on-source-{side,top}.png`. LOD0
-**20,588 tris**, GLB **7.2 MB**, bundle **15 MB** (masters + extracted copies).
+**20,588 tris**, GLB **7.2 MB**, bundle **21 MB** (masters + extracted copies).
 Blueprint config: `art/aircraft/typhoon-1b/blueprint.json`; profiles:
 `art/aircraft/typhoon-1b/profiles.json`; full results in
 `game/assets/aircraft/typhoon-1b/validation.md`.
