@@ -93,8 +93,8 @@
         -1.92,
         1.6500000000000001
       ],
-      "spring": 80000,
-      "damping": 20000,
+      "spring": 200000,
+      "damping": 45000,
       "maxCompression": 0.38,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
@@ -106,8 +106,8 @@
         1.92,
         1.6500000000000001
       ],
-      "spring": 80000,
-      "damping": 20000,
+      "spring": 200000,
+      "damping": 45000,
       "maxCompression": 0.38,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
@@ -119,8 +119,8 @@
         0.0,
         0.49500000000000005
       ],
-      "spring": 55000,
-      "damping": 12000,
+      "spring": 120000,
+      "damping": 20000,
       "maxCompression": 0.42,
       "rollingFriction": 0.05,
       "lateralFriction": 0.5,

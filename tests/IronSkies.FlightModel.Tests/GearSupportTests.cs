@@ -1,0 +1,74 @@
+using IronSkies.FlightModel.Aircraft;
+
+namespace IronSkies.FlightModel.Tests;
+
+/// <summary>
+/// Every shipped aircraft must stand on its gear with travel to spare and roll under full
+/// throttle. A leg whose static compression reaches <c>maxCompression</c> lets the body sink
+/// onto the ground and the aircraft never moves (the Ju 88 takeoff test held 0 m/s for 45 s
+/// with 0.51 m static compression on 0.38 m legs).
+/// </summary>
+public class GearSupportTests
+{
+    private const double Dt = 1.0 / 240.0;
+    private const double Gravity = 9.80665;
+
+    public static IEnumerable<object[]> AircraftIds() =>
+        Directory.GetDirectories(Path.Combine(AppContext.BaseDirectory, "aircraft"))
+            .Where(dir => File.Exists(Path.Combine(dir, "aircraft.json")))
+            .Select(dir => new object[] { Path.GetFileName(dir) })
+            .OrderBy(row => (string)row[0], StringComparer.Ordinal);
+
+    private static AircraftDefinition Load(string id) =>
+        AircraftLoader.LoadFromDirectory(Path.Combine(AppContext.BaseDirectory, "aircraft", id));
+
+    [Theory]
+    [MemberData(nameof(AircraftIds))]
+    public void StaticCompression_LeavesTravelOnEveryLeg(string id)
+    {
+        AircraftDefinition d = Load(id);
+        GearLeg[] main = d.GearLegs.Where(leg => leg.ContactBody.X > 0.0).ToArray();
+        GearLeg[] tail = d.GearLegs.Where(leg => leg.ContactBody.X <= 0.0).ToArray();
+        Assert.NotEmpty(main);
+        Assert.NotEmpty(tail);
+
+        // Moment balance about the centre of gravity (x = 0) at full internal fuel.
+        double weight = d.MassKg * Gravity;
+        double xMain = main.Average(leg => leg.ContactBody.X);
+        double xTail = tail.Average(leg => leg.ContactBody.X);
+        double tailLoad = weight * xMain / (xMain - xTail);
+        double mainLoad = weight - tailLoad;
+
+        foreach (GearLeg leg in main)
+        {
+            double compression = mainLoad / main.Length / leg.SpringNPerMeter;
+            Assert.True(compression < 0.75 * leg.MaxCompressionMeters,
+                $"{id} main leg static compression {compression:F2} m of {leg.MaxCompressionMeters:F2} m");
+        }
+
+        foreach (GearLeg leg in tail)
+        {
+            double compression = tailLoad / tail.Length / leg.SpringNPerMeter;
+            Assert.True(compression < 0.75 * leg.MaxCompressionMeters,
+                $"{id} tail leg static compression {compression:F2} m of {leg.MaxCompressionMeters:F2} m");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AircraftIds))]
+    public void FullThrottle_RollsOnTheGround(string id)
+    {
+        AircraftDefinition d = Load(id);
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+
+        for (int i = 0; i < 10 * 240; i++)
+        {
+            sim.Step(new Controls(Throttle: 1.0), Dt);
+        }
+
+        Assert.True(sim.State.IsFinite);
+        Assert.True(sim.State.VelocityEnu.Length > 10.0,
+            $"{id} reached only {sim.State.VelocityEnu.Length:F1} m/s after 10 s at full throttle");
+    }
+}
