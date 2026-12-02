@@ -1159,6 +1159,8 @@ public sealed partial class Launcher : Control
         _aircraftOption.SetItemMetadata(3, "fw190-a8");
         _aircraftOption.AddItem("Republic P-47D-25 Thunderbolt");
         _aircraftOption.SetItemMetadata(4, "p47d-25");
+        _aircraftOption.AddItem("Hawker Typhoon Mk Ib");
+        _aircraftOption.SetItemMetadata(5, "typhoon-1b");
         _aircraftOption.Selected = AircraftIndex(GameSettings.PlayerAircraft);
         _aircraftOption.ItemSelected += index =>
         {
@@ -1256,6 +1258,7 @@ public sealed partial class Launcher : Control
         "p51d-25" => 2,
         "fw190-a8" => 3,
         "p47d-25" => 4,
+        "typhoon-1b" => 5,
         _ => 0,
     };
 

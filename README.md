@@ -74,6 +74,10 @@ missing.
 
 *P-47D-25-RE Thunderbolt: R-2800 cowl and turbo belly duct, bubble canopy, olive drab over neutral grey, 366th FG/391st FS invasion stripes.*
 
+![Typhoon Mk Ib art pass](docs/media/aircraft/typhoon-1b.jpg)
+
+*Hawker Typhoon Mk Ib: Sabre cowl with the deep chin radiator, four-blade de Havilland propeller, bubble canopy, enlarged Tempest tailplane, Ocean Grey/Dark Green over Medium Sea Grey and 198 Squadron's full-wrap invasion stripes.*
+
 The models are a measured blockout, not a final art pass. The remaining
 work — shape refinement, rivets, cockpit gauges, damage decals, authored LODs and
 perf budgets — is tracked in [docs/plan-aircraft-art-pass.md](docs/plan-aircraft-art-pass.md).
