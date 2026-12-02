@@ -95,6 +95,8 @@ public static class AircraftLoader
                     Ammo = weapon.Ammo,
                     Damage = weapon.Damage,
                     DispersionRad = weapon.Dispersion,
+                    ProjectileMassKg = weapon.ProjectileMassKg,
+                    RecoilGasFactor = weapon.RecoilGasFactor,
                     MuzzleOffsetBody = muzzle,
                 };
             }
@@ -368,6 +370,8 @@ internal sealed class WeaponDto
     public int Ammo { get; init; } = 120;
     public double Damage { get; init; } = 10.0;
     public double Dispersion { get; init; } = 0.003;
+    public double ProjectileMassKg { get; init; }
+    public double RecoilGasFactor { get; init; } = 1.0;
     public double[]? Muzzle { get; init; }
 }
 
