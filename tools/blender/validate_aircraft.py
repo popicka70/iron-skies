@@ -65,6 +65,13 @@ REQUIRED_NODES = {
         "GearMainL", "GearMainR", "GearTail",
         "DamageSmokeAnchor", "FuselageCenter",
     ],
+    "b17g": [
+        "PropellerL1", "PropellerL2", "PropellerR1", "PropellerR2",
+        "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "DamageSmokeAnchor", "FuselageCenter",
+    ],
     "c47": [
         "PropellerL", "PropellerR",
         "AileronL", "AileronR", "FlapL", "FlapR",

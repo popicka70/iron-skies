@@ -1,0 +1,317 @@
+{
+  "id": "b17g",
+  "displayName": "Boeing B-17G Flying Fortress",
+  "notes": "Four R-1820-97 heavy bomber data set. Published geometry and weights (67,860 lb SAC take-off, 89 kn power-off stall); aero coefficients, inertia and the turbo power curve are engineering estimates shaped to the published anchors. No pilot-fired guns (the 13 x .50 are turret/flexible mounts, waiting for S2; bombs wait for S5). See validation.md.",
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 16400.0,
+  "fuelMassKg": 8600.0,
+  "wingAreaM2": 131.9,
+  "wingSpanM": 31.62,
+  "meanChordM": 4.17,
+  "cl0": 0.2,
+  "clAlphaPerRad": 4.6,
+  "clElevatorPerRad": 0.1,
+  "clFlapsPerUnit": 0.32,
+  "alphaStallDeg": 15.0,
+  "stallBlendDeg": 3.0,
+  "cd0": 0.023,
+  "oswaldEfficiency": 0.82,
+  "cdGear": 0.026,
+  "cdFlapsPerUnit": 0.05,
+  "cdRadiator": 0.004,
+  "cyBetaPerRad": 0.32,
+  "cm0": 0.02,
+  "cmAlphaPerRad": -0.52,
+  "cmElevatorPerRad": 0.36,
+  "cmQ": -16.0,
+  "clBetaPerRad": -0.06,
+  "clAileronPerRad": 0.03,
+  "clP": -0.62,
+  "cnBetaPerRad": 0.13,
+  "cnRudderPerRad": 0.065,
+  "cnR": -0.16,
+  "ixxKgM2": 300000.0,
+  "iyyKgM2": 800000.0,
+  "izzKgM2": 900000.0,
+  "maxStaticThrustN": 13500.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.28,
+  "propellerEfficiency": 0.8,
+  "idleRpm": 600,
+  "maxRpm": 2500,
+  "rpmLagSeconds": 2.0,
+  "maxManifoldPressureInHg": 46,
+  "boostLimitSeconds": 300,
+  "coolantMaxC": 120,
+  "oilMaxC": 95,
+  "engines": [
+    {
+      "id": "left-inner",
+      "positionM": [
+        6.9,
+        -2.72,
+        0.34
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.53,
+      "enginePowerHp": [
+        [
+          0,
+          1200
+        ],
+        [
+          3000,
+          1200
+        ],
+        [
+          5000,
+          1150
+        ],
+        [
+          7620,
+          1000
+        ],
+        [
+          9000,
+          850
+        ],
+        [
+          11000,
+          500
+        ],
+        [
+          13000,
+          150
+        ]
+      ],
+      "maxStaticThrustN": 13500.0,
+      "fuelBurnKgPerSecondAtFullThrottle": 0.28,
+      "propellerEfficiency": 0.8,
+      "idleRpm": 600,
+      "maxRpm": 2500,
+      "rpmLagSeconds": 2.0,
+      "maxManifoldPressureInHg": 46,
+      "boostLimitSeconds": 300,
+      "coolantMaxC": 120,
+      "oilMaxC": 95
+    },
+    {
+      "id": "right-inner",
+      "positionM": [
+        6.9,
+        2.72,
+        0.34
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.53,
+      "enginePowerHp": [
+        [
+          0,
+          1200
+        ],
+        [
+          3000,
+          1200
+        ],
+        [
+          5000,
+          1150
+        ],
+        [
+          7620,
+          1000
+        ],
+        [
+          9000,
+          850
+        ],
+        [
+          11000,
+          500
+        ],
+        [
+          13000,
+          150
+        ]
+      ],
+      "maxStaticThrustN": 13500.0,
+      "fuelBurnKgPerSecondAtFullThrottle": 0.28,
+      "propellerEfficiency": 0.8,
+      "idleRpm": 600,
+      "maxRpm": 2500,
+      "rpmLagSeconds": 2.0,
+      "maxManifoldPressureInHg": 46,
+      "boostLimitSeconds": 300,
+      "coolantMaxC": 120,
+      "oilMaxC": 95
+    },
+    {
+      "id": "left-outer",
+      "positionM": [
+        6.9,
+        -8.1,
+        0.16
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.53,
+      "enginePowerHp": [
+        [
+          0,
+          1200
+        ],
+        [
+          3000,
+          1200
+        ],
+        [
+          5000,
+          1150
+        ],
+        [
+          7620,
+          1000
+        ],
+        [
+          9000,
+          850
+        ],
+        [
+          11000,
+          500
+        ],
+        [
+          13000,
+          150
+        ]
+      ],
+      "maxStaticThrustN": 13500.0,
+      "fuelBurnKgPerSecondAtFullThrottle": 0.28,
+      "propellerEfficiency": 0.8,
+      "idleRpm": 600,
+      "maxRpm": 2500,
+      "rpmLagSeconds": 2.0,
+      "maxManifoldPressureInHg": 46,
+      "boostLimitSeconds": 300,
+      "coolantMaxC": 120,
+      "oilMaxC": 95
+    },
+    {
+      "id": "right-outer",
+      "positionM": [
+        6.9,
+        8.1,
+        0.16
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.53,
+      "enginePowerHp": [
+        [
+          0,
+          1200
+        ],
+        [
+          3000,
+          1200
+        ],
+        [
+          5000,
+          1150
+        ],
+        [
+          7620,
+          1000
+        ],
+        [
+          9000,
+          850
+        ],
+        [
+          11000,
+          500
+        ],
+        [
+          13000,
+          150
+        ]
+      ],
+      "maxStaticThrustN": 13500.0,
+      "fuelBurnKgPerSecondAtFullThrottle": 0.28,
+      "propellerEfficiency": 0.8,
+      "idleRpm": 600,
+      "maxRpm": 2500,
+      "rpmLagSeconds": 2.0,
+      "maxManifoldPressureInHg": 46,
+      "boostLimitSeconds": 300,
+      "coolantMaxC": 120,
+      "oilMaxC": 95
+    }
+  ],
+  "trimElevatorAuthority": 0.3,
+  "trimAileronAuthority": 0.1,
+  "trimRudderAuthority": 0.4,
+  "flapTravelSeconds": 15.0,
+  "gearTravelSeconds": 15.0,
+  "gear": [
+    {
+      "contact": [
+        1.0,
+        -2.72,
+        3.75
+      ],
+      "spring": 500000,
+      "damping": 50000,
+      "maxCompression": 0.55,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        1.0,
+        2.72,
+        3.75
+      ],
+      "spring": 500000,
+      "damping": 50000,
+      "maxCompression": 0.55,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        -10.5,
+        0.0,
+        2.4
+      ],
+      "spring": 150000,
+      "damping": 15000,
+      "maxCompression": 0.45,
+      "rollingFriction": 0.05,
+      "lateralFriction": 0.5,
+      "braked": false,
+      "steerable": true
+    }
+  ],
+  "weapons": [],
+  "structuralHealth": 6500.0
+}

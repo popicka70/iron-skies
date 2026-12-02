@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bcsh2qgwmbkww"
+
+[deps]
+
+files=["res://assets/aircraft/b17g/aero.cl.translation", "res://assets/aircraft/b17g/aero.cd.translation", "res://assets/aircraft/b17g/aero.cm.translation"]
+
+source_file="res://assets/aircraft/b17g/aero.csv"
+dest_files=["res://assets/aircraft/b17g/aero.cl.translation", "res://assets/aircraft/b17g/aero.cd.translation", "res://assets/aircraft/b17g/aero.cm.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

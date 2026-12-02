@@ -1,0 +1,34 @@
+Boeing B-17G Flying Fortress recognition card, FM 30-30 (June 1950), p. 153.
+
+Source document
+---------------
+US Department of the Army / Department of the Navy / Department of the Air
+Force, FM 30-30 / OPNAV 32P-1200 / AFM 50-40, *Aircraft Recognition Manual*,
+Supplement No. 5, June 1954, page 153 ("B-17 FORTRESS", USA, June 1950). The
+card's solid side and plan silhouettes are the B-17G (B-17G and B-17H; PB-1 /
+PB-1W).
+
+File
+----
+https://bits.de/NRANEU/others/amd-us-archive/FM30-30%281954%29.pdf
+Retrieved 2026-12-02. Page rendered at 400 dpi as a 3522 x 4423 1-bit PNG
+(1.5 MB). The card prints span 103 ft 10 in and length 74 ft 9 in.
+
+Licence
+-------
+Public domain. The manual is a work of the United States federal government
+(Departments of the Army, Navy and Air Force) and is not subject to copyright
+in the United States under 17 U.S.C. Sec. 105. No CC BY-SA or other
+share-alike condition applies.
+
+Use in this repository
+----------------------
+Reference only; never shipped in the game. The **solid side and plan
+silhouettes** are the side and top mask sources: the B-17F T.O. 01-20EF-2
+general arrangement is a cutaway line drawing whose open skin/internal lines
+defeat the flood fill, and its plan places the wing 2-3 m aft of its own side
+elevation. The card is a solid B-17G silhouette (chin turret included) whose
+side and plan agree on the wing station, and it is the correct G variant; the
+F sheet remains the high-resolution cross-check for the nose/glazing and the
+nacelle outline. The model geometry built from the trace is in-house work
+released under CC BY 4.0 with the rest of the aircraft bundle.

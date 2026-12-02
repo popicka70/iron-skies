@@ -1,0 +1,138 @@
+{
+  "source": "build/blueprint-src/b17g/b17g-card-cleaned.png",
+  "source_url": "https://bits.de/NRANEU/others/amd-us-archive/FM30-30%281954%29.pdf",
+  "author": "US Departments of the Army, Navy and Air Force, FM 30-30 / OPNAV 32P-1200 / AFM 50-40, June 1954, p. 153 (B-17FORT, USA, June 1950)",
+  "license": "Public domain",
+  "note": "Public-domain US federal recognition card. The B-17F T.O. 01-20EF-2 general arrangement is a cutaway line drawing: its open skin and internal structure defeat the flood fill, and its plan puts the wing 2-3 m aft of its own side elevation. The 1950 FM 30-30 B-17G card is a solid silhouette of the correct G variant (Bendix chin turret included), and its side and plan agree on the wing station. The side, plan and front masks are flood fills of the card's own black silhouettes; no typed silhouette_polygon is used. The F sheet remains the high-resolution cross-check for the nose/glazing and nacelle outline. Crop coordinates are post-upsample pixels (native x2).",
+  "threshold": 150,
+  "upsample": 2,
+  "close_px": 4,
+  "blob_min_px": 64,
+  "clean": {
+    "input": "docs/art/reference/b17g/b17g-FM30-30-1950-p153.png",
+    "ops": [
+      {
+        "rect": [
+          640,
+          640,
+          1300,
+          735
+        ],
+        "why": "side: the card's 2102493 label above the tail (the crop starts at 730, this removes the lower strokes)"
+      },
+      {
+        "rect": [
+          2980,
+          690,
+          3070,
+          860
+        ],
+        "why": "side: port propeller blade above the nose (the score renders with blades hidden)"
+      },
+      {
+        "rect": [
+          2980,
+          1010,
+          3070,
+          1160
+        ],
+        "why": "side: port propeller blade below the nose"
+      },
+      {
+        "rect": [
+          3090,
+          690,
+          3180,
+          860
+        ],
+        "why": "side: starboard propeller blade above the nose"
+      },
+      {
+        "rect": [
+          3090,
+          1010,
+          3180,
+          1160
+        ],
+        "why": "side: starboard propeller blade below the nose"
+      },
+      {
+        "rect": [
+          560,
+          2060,
+          610,
+          2140
+        ],
+        "why": "plan: port outer propeller blade ahead of the nacelle"
+      },
+      {
+        "rect": [
+          740,
+          2060,
+          790,
+          2140
+        ],
+        "why": "plan: port inner propeller blade ahead of the nacelle"
+      },
+      {
+        "rect": [
+          1000,
+          2060,
+          1050,
+          2140
+        ],
+        "why": "plan: starboard inner propeller blade ahead of the nacelle"
+      },
+      {
+        "rect": [
+          1180,
+          2060,
+          1230,
+          2140
+        ],
+        "why": "plan: starboard outer propeller blade ahead of the nacelle"
+      }
+    ]
+  },
+  "views": {
+    "side": {
+      "crop": [
+        760,
+        1460,
+        6440,
+        2400
+      ],
+      "flip_x": false,
+      "length_m": 22.781,
+      "close_px": 4,
+      "note": "FM 30-30 (June 1950) B-17G side silhouette, solid black on white, nose-right. The card is in flight (gear up), so there is no ground attitude to de-rotate and no gear to erase. The chin turret and standard stinger tail turret are part of the drawn silhouette, matching the -30-BO airframe. The card side is a recognition silhouette compressed vertically (its drawn fin-top-to-belly height is 3.5 m); views.side.span_m=5.90 restores the published fin-top-to-ground height so the side is scored at the same scale as the model, not the card's stylisation.",
+      "span_m": 6.42
+    },
+    "top": {
+      "crop": [
+        940,
+        3760,
+        3360,
+        5120
+      ],
+      "rotate": 90,
+      "flip_y": true,
+      "length_m": 22.781,
+      "span_m": 31.632,
+      "close_px": 4,
+      "note": "FM 30-30 (June 1950) B-17G plan silhouette, solid black. Drawn nose-down (nose at the bottom of the card); rotate +90 makes it nose-right, flip_y puts starboard at the top. All four nacelles are drawn and included; the propeller blade lines are erased outside the nacelles."
+    },
+    "front": {
+      "crop": [
+        1100,
+        3200,
+        3200,
+        3600
+      ],
+      "span_m": 31.632,
+      "exclude_m": 1.2,
+      "tolerance_m": 0.06,
+      "note": "FM 30-30 card front silhouette; reported only and not used to bend the model. The central band is excluded because the card shows the propeller discs/gear and the score renders with them hidden."
+    }
+  }
+}
