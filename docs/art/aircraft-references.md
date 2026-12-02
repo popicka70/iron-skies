@@ -400,6 +400,21 @@ dihedral. LOD0 **21,140 tris**, GLB **8.8 MB**, bundle **25 MB**. Takeoff
 profiles: `art/aircraft/p47d-25/profiles.json`; full results in
 `game/assets/aircraft/p47d-25/validation.md`.
 
+In-engine review (2026-12-02): the nine gallery views in
+`docs/media/aircraft/snapshots/p47d-25/` show a recognisable D-25 — the deep
+R-2800 cowl with the chin intake, three exhausts per side, the turbo belly
+duct, elliptical wing, bubble canopy, wide-track gear and a fin without the
+dorsal fillet — in olive drab over neutral grey with full-wrap invasion stripes
+and the A8 / star-and-bar / K sequence. The port-side zoom reads A8 ahead of
+the star and K aft; the starboard side mirrors the text; the serial 42-26641
+reads on the fin in the rear 3/4 views. The top view confirms the wing
+star-and-bar on both surfaces and the fuselage stripes running over the spine.
+Remaining accepted limitations: the fin/rudder loft is bulbous in plan and reads
+as a thick slab from astern; the canopy is a simple dome rather than the blown
+D-25 shape; the rear fuselage is a little deeper than a late D-25. In-flight
+shots: `docs/media/aircraft/snapshots/inflight/p47d-25-chase.jpg` and
+`...-cockpit.jpg` (N-3B sight, US panel, imperial HUD).
+
 ## In-engine snapshot review (2026-11-28)
 
 The four airframes are now photographed inside the game from the aircraft gallery
