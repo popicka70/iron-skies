@@ -151,7 +151,7 @@ a USAAF type, so the 2D overlay is not a gap here.
 
 | Artifact | Size |
 | --- | --- |
-| `p47d-25_lod0.glb` | **9.1 MB** (9.12 MB; textures embedded) |
+| `p47d-25_lod0.glb` | **9.5 MB** (9.0 MiB; textures embedded) |
 | `p47d-25_lod1.glb` / `_lod2.glb` | 334 KB / 159 KB |
 | `imposter.png` | 15 KB |
 | Packed textures (normal / AO / albedo / ORM) | 5.4 / 0.9 / 1.45 / 0.24 MB |

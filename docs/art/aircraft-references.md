@@ -397,7 +397,7 @@ the 4.47 m figure in some summaries is the P-47N. The honest flood-fill masks
 front **0.30** reported but not used: the sheet's front view is a schematic with
 the wing drawn as a thin line, while the model keeps the published 15 %/9 %
 section and 6° dihedral. The side is below the 0.93 target because of the residual
-fin/cowl shape, not the variant band. LOD0 **21,116 tris**, GLB **9.1 MB**,
+fin/cowl shape, not the variant band. LOD0 **21,116 tris**, GLB **9.5 MB**,
 bundle **27 MB**. Takeoff **646 m** (23 s, 47.9 m/s). Blueprint config:
 `art/aircraft/p47d-25/blueprint.json`; profiles:
 `art/aircraft/p47d-25/profiles.json`; mask-on-source proofs:
