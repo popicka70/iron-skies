@@ -93,7 +93,7 @@ Lancaster) as missions rather than single targets.
    wrong. (docs commit)
 2. [x] `FormationGeometry` + `formations.json` (combat box, stream, vic, echelon) + loader +
    validation + tests (slot counts, symmetric, stack heights, data errors rejected).
-3. [ ] `FormationLeaderPilot` (route, bank limit, airspeed hold) + tests (reaches each waypoint
+3. [x] `FormationLeaderPilot` (route, bank limit, airspeed hold) + tests (reaches each waypoint
    within 300 m, bank never above the limit, airspeed within ±5 % in level flight).
 4. [ ] `FormationSlotPilot` + tests with a scripted leader: settles into the slot, holds
    station in level flight and in a 90° turn.
@@ -151,3 +151,5 @@ bombers in view (`tools/check_render_perf.py` or the in-game FPS line) — repor
 - 2026-12-02 — step 1: activated the workstream and verified the implementation boundaries.
 - 2026-12-02 — step 2: added data-driven combat-box, stream, vic and echelon geometry with
   source metadata, deterministic stream scatter, validation and unit tests.
+- 2026-12-02 — step 3: added a deterministic route leader with 20-degree bank limiting,
+  bounded climb/descent and throttle-based airspeed hold; B-26B route tests added.
