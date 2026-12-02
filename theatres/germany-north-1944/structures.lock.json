@@ -1,0 +1,116 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C19": "927bbf40ce1535b21fed7617fbf65213ec120ff57326d7321104c66b1897d70c",
+      "R3_C20": "0589bb265cc11eb93eadcaa70c52d27c48ed408228622c8bfb6dd318d9e381a7",
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2"
+    },
+    "tiles": [
+      "R3_C19",
+      "R3_C20",
+      "R4_C20"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 511473536,
+      "file": "niedersachsen-261201.osm.pbf",
+      "region": "europe/germany/niedersachsen",
+      "sha256": "86b2884204f8aa58407a83954bd42dcfc630feb60c51f6d35580b67d99f22614"
+    },
+    {
+      "bytes": 21295209,
+      "file": "bremen-261201.osm.pbf",
+      "region": "europe/germany/bremen",
+      "sha256": "30b2fbfc55a231f612d29626bb3bc2ba69bdf946fd5aa8b3a63bca70d52483bb"
+    },
+    {
+      "bytes": 54310762,
+      "file": "hamburg-261201.osm.pbf",
+      "region": "europe/germany/hamburg",
+      "sha256": "ad21c798066d1a0514a44eea0c8a3af8ea5c954004b5c1669de0ab59324e8839"
+    },
+    {
+      "bytes": 159688780,
+      "file": "schleswig-holstein-261201.osm.pbf",
+      "region": "europe/germany/schleswig-holstein",
+      "sha256": "c4889e681b53a31c7f66d42999933751c787c1c18bcf9584a0f421faf7ba9a9f"
+    },
+    {
+      "bytes": 129052923,
+      "file": "mecklenburg-vorpommern-261201.osm.pbf",
+      "region": "europe/germany/mecklenburg-vorpommern",
+      "sha256": "9893761a7f4cce665e1cefe490551d62d0ba1d69360f28c3cdf59370e16827b8"
+    },
+    {
+      "bytes": 100377698,
+      "file": "berlin-261201.osm.pbf",
+      "region": "europe/germany/berlin",
+      "sha256": "83908799bd9fe7bbd3a682825f4150916e4c7e7107ee37e70cc4400f5adb7f2e"
+    },
+    {
+      "bytes": 298100158,
+      "file": "brandenburg-261201.osm.pbf",
+      "region": "europe/germany/brandenburg",
+      "sha256": "c1c2c99bc2457c63e1a29381d8fd738cce1addd950448f21abb69a07ed302e24"
+    },
+    {
+      "bytes": 178142677,
+      "file": "sachsen-anhalt-261201.osm.pbf",
+      "region": "europe/germany/sachsen-anhalt",
+      "sha256": "f189fc2075e8b30ee750f78fd231bba19ccda8ffcc34091fbd64cbb0f823b09f"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 18305,
+      "file": "niedersachsen.poly",
+      "region": "europe/germany/niedersachsen",
+      "sha256": "ab6ba13b983e63b7110914446d5ee82d578df4659fa393f1fe2368058c300b80"
+    },
+    {
+      "bytes": 9910,
+      "file": "bremen.poly",
+      "region": "europe/germany/bremen",
+      "sha256": "7d008118ef4d1f1f04d2254548acd6bba104dae337a19d4d8ec369d09208687e"
+    },
+    {
+      "bytes": 2656,
+      "file": "hamburg.poly",
+      "region": "europe/germany/hamburg",
+      "sha256": "9588671278654b3a457fce3b2387c3f32f7f35e7e87581c9367549358184c632"
+    },
+    {
+      "bytes": 3425,
+      "file": "schleswig-holstein.poly",
+      "region": "europe/germany/schleswig-holstein",
+      "sha256": "768414bfdf4b55355b84ab8560f8292389158bc9a6e1e399d4dec762b41366f4"
+    },
+    {
+      "bytes": 4262,
+      "file": "mecklenburg-vorpommern.poly",
+      "region": "europe/germany/mecklenburg-vorpommern",
+      "sha256": "026de3581bdc52675955194152bd7620c1c24c4c75f4244fc776f55b4fe9b32e"
+    },
+    {
+      "bytes": 3456,
+      "file": "berlin.poly",
+      "region": "europe/germany/berlin",
+      "sha256": "6894877c9adfe577e6350b6b0ba01b4e18531851713a2e232e63bc42bc64faac"
+    },
+    {
+      "bytes": 6215,
+      "file": "brandenburg.poly",
+      "region": "europe/germany/brandenburg",
+      "sha256": "bb5e8fc925ecc40e15f7c61f8c7aba8c9e13aacae56d45ba45ac07cc6487150f"
+    },
+    {
+      "bytes": 4603,
+      "file": "sachsen-anhalt.poly",
+      "region": "europe/germany/sachsen-anhalt",
+      "sha256": "8cfaba37360087feff109a4e7c5e4462b8f6a3687429f06af3b5b5d6d257a360"
+    }
+  ]
+}

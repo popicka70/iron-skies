@@ -308,6 +308,30 @@ class EraModernRuleTests(unittest.TestCase):
                     self.hall({"building": "yes", "military": "bunker"}), era),
                     "halls")
 
+    def test_norddeutsch_flak_towers_and_bunkers_escape_the_modern_rules(self):
+        # R09: Hamburg's Elbe II/Fink II pens and the Berlin/Hamburg flak
+        # towers are huge concrete masses in port/industrial zones. 1944 OSM
+        # tags them `building=bunker|flak_tower`, `man_made=bunker` or
+        # `military=bunker|flak_tower`; all must be kept before the slab/hall
+        # rules, like the R08 U-boat pens.
+        era = sc.load_era("norddeutsch")
+        for tags in ({"building": "bunker"},
+                     {"building": "flak_tower"},
+                     {"building": "yes", "military": "bunker"},
+                     {"building": "yes", "military": "flak_tower"},
+                     {"building": "yes", "man_made": "bunker"}):
+            with self.subTest(tags=tags):
+                self.assertIsNone(bs.drop_reason(self.hall(tags), era))
+        # The same plain flak tower is still a hall candidate in an era without
+        # the R09 keep lists (absent key = off).
+        self.assertEqual(bs.drop_reason(
+            self.hall({"building": "flak_tower"}), sc.load_era("normandy")),
+            "halls")
+        # A 1944 works is period fabric too (VW Wolfsburg, Salzgitter,
+        # Peenemünde, Kiel Germaniawerft), even when OSM gives no start_date.
+        self.assertIsNone(bs.drop_reason(
+            self.hall({"building": "industrial", "man_made": "works"}), era))
+
 
 class PostWarHeritageTests(unittest.TestCase):
     """Spec 0010 R07: modern heritage-listed towers (data-driven, opt-in)."""
