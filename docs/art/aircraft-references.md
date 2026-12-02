@@ -581,11 +581,15 @@ are chordwise outboard of the nacelles on both surfaces. `3X` reads on both
 forward fuselage sides aft of the cockpit windows, the nose art is clear of it,
 and the fin carries `W` and the full yellow `292847` on both sides. The zoomed
 crops are `port-markings.jpg` / `starboard-markings.jpg`, `rear-markings.jpg`
-and `top-markings.jpg`; the unlit bottom texture proof is `bottom.jpg` (the
-gallery has no bottom preset; the lower-wing star/stripes are unchanged by this
-rework). Takeoff is now measured at 783 m (see `validation.md`); the Ju 88 run
-in this worktree was stopped by a structure on the departure path while the
-concurrent R10 structures build was running.
+and `top-markings.jpg`, cropped from the gallery snapshots after the orchestrator's
+paint fix (fin codes inside the side projection, rear-fuselage bands around the
+fuselage at y −5.85…−8.14 in all four views, de-icer boots along the leading
+edges); the gallery has no bottom preset, so the lower surfaces are checked in
+the `top`/`front-3-4-low` views and the albedo bake. Takeoff is measured at
+783 m (see `validation.md`). The Ju 88 takeoff run is marginal (the test
+autopilot rotates at a fixed 45 m/s and the Ju 88 porpoises at the stall edge):
+1,180 m on `main`, a stall back onto the runway in this worktree — a test
+autopilot follow-up, not a C-47 change.
 
 ## In-engine snapshot review (2026-11-28)
 
