@@ -33,13 +33,20 @@ tags = [
 building = [
   "church", "chapel", "cathedral", "castle", "farm", "barn",
   "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
-  "train_station", "windmill",
+  "train_station", "windmill", "bunker", "flak_tower", "hall",
 ]
 amenity = ["place_of_worship", "monastery"]
 man_made = [
-  "lighthouse", "water_tower", "windmill", "chimney", "works",
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
   "mineshaft", "headframe", "blast_furnace", "gasometer", "crane",
 ]
+# A 1944 bunker or flak tower is a huge concrete mass that the modern-hall and
+# slab rules would otherwise remove: Hamburg's Elbe II/Fink II pens and the
+# Heiligengeistfeld/Wilhelmsburg towers are `military=bunker`/`building=bunker`
+# in modern OSM. The list is opt-in (the code reads it; absent = off), so R01-R08
+# are unaffected. `historic`/`heritage` already protect the mapped cases; this
+# is the tag escape for the plain `military=bunker` ones.
+military = ["bunker", "flak_tower"]
 max_start_date = 1944        # start_date / building:start_date ≤ this year
 
 [drop]
@@ -116,7 +123,240 @@ min_area_m2 = 2500
 keep_tags = ["railway"]
 keep_landuse = ["railway", "port", "harbour"]
 keep_man_made = ["works"]
-keep_name_contains = ["Zeche", "Hütte", "Werk", "Schacht", "Kokerei", "Kraftwerk", "Hafen", "Speicher", "Mühle", "Bahnhof", "Gasometer", "Werft", "Peenemünde", "Reichswerke", "Volkswagen", "Germaniawerft", "Howaldt", "Blohm", "Vulkan", "Schichau", "Arsenal"]
+keep_name_contains = ["Zeche", "Hütte", "Werk", "Schacht", "Kokerei", "Kraftwerk", "Hafen", "Speicher", "Mühle", "Bahnhof", "Gasometer", "Werft", "Peenemünde", "Reichswerke", "Volkswagen", "Germaniawerft", "Howaldt", "Blohm", "Vulkan", "Schichau", "Arsenal", "Halle", "U-Boot", "Bauhalle"]
+
+[drop.new_towns]
+# Post-war new towns and growth centres that the 1975 GHSL mask and the storey
+# cap cannot see (R04's mechanism; absent table = off). Each entry is the old
+# settlement around which the new town was built; a footprint inside `radius_m`
+# is dropped unless it is inside `keep_core_m` of *any* entry. Core-only entries
+# (radius == keep_core) protect a pre-war core or works without dropping
+# anything of their own.
+# * Wolfsburg (52.432 N, 10.790 E): the 1938 KdF-Stadt was laid out north of the
+#   Mittellandkanal around the Volkswagen works. The works and the old village
+#   core stay (core-only entries); the post-war housing north of the canal goes.
+[[drop.new_towns.site]]
+name = "Wolfsburg new town"
+lat = 52.4423
+lon = 10.8059               # post-war housing north-east of the works
+radius_m = 2200
+keep_core_m = 0
+
+[[drop.new_towns.site]]
+name = "Wolfsburg old core"
+lat = 52.4230
+lon = 10.7860               # old village/church core south of the canal
+radius_m = 500
+keep_core_m = 500
+
+[[drop.new_towns.site]]
+name = "Volkswagen works"
+lat = 52.4324
+lon = 10.7790               # 1938 works: period target, keep as a core
+radius_m = 1200
+keep_core_m = 1200
+
+[drop.post_war_estates]
+# Post-war development with no old settlement inside it (same circles, no
+# core). The R09 brief's diagnosed estates:
+# * Berlin: Märkisches Viertel (1963-74), Gropiusstadt (1960s), Marzahn,
+#   Hellersdorf and Neu-Hohenschönhausen (1970s-80s) on farmland outside the
+#   1944 built-up edge.
+# * Hamburg: Steilshoop (1960s-70s), Mümmelmannsberg (1970s) and Osdorfer Born
+#   (1960s), all on the post-war outer ring.
+# * Bremen: Neue Vahr (1956-62) and Tenever (1970s) east of the old city.
+# * Hannover: Mühlenberg (1960s) west of the Leine.
+# * Rostock: Lütten Klein (1960s), the first large Plattenbau estate.
+# * Schwedt: the 1960s new town and the PCK refinery (1964) on the Oder; the
+#   destroyed old town core is protected by a core-only entry.
+# * The six post-war nuclear stations (Brokdorf 1971+, Brunsbüttel 1969+,
+#   Krümmel 1976+, Stade 1967+, Unterweser 1975+, Lubmin/Greifswald 1970s) are
+#   large industrial masses that the hall rule can see; the circles also catch
+#   their ancillary estate. None existed in 1944. The radii are tight enough to
+#   leave the neighbouring villages alone.
+[[drop.post_war_estates.site]]
+name = "Berlin Märkisches Viertel"
+lat = 52.5970
+lon = 13.3570
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Berlin Gropiusstadt"
+lat = 52.4250
+lon = 13.4620
+radius_m = 1600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Berlin Marzahn"
+lat = 52.5450
+lon = 13.5650
+radius_m = 2200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Berlin Hellersdorf"
+lat = 52.5350
+lon = 13.6050
+radius_m = 1600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Berlin Neu-Hohenschönhausen"
+lat = 52.5650
+lon = 13.5100
+radius_m = 1400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Hamburg Steilshoop"
+lat = 53.6100
+lon = 10.0600
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Hamburg Mümmelmannsberg"
+lat = 53.5300
+lon = 10.1550
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Hamburg Osdorfer Born"
+lat = 53.5650
+lon = 9.8600
+radius_m = 800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Bremen Neue Vahr"
+lat = 53.0800
+lon = 8.8800
+radius_m = 1100
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Bremen Tenever"
+lat = 53.0600
+lon = 8.9200
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Hannover Mühlenberg"
+lat = 52.3350
+lon = 9.7050
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Rostock Lütten Klein"
+lat = 54.1300
+lon = 12.0600
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Schwedt new town"
+lat = 53.0550
+lon = 14.2900
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Schwedt old town"
+lat = 53.0620
+lon = 14.2870               # rebuilt old Oder town core, stand-in
+radius_m = 500
+keep_core_m = 500
+
+[[drop.post_war_estates.site]]
+name = "Schwedt PCK refinery"
+lat = 53.0700
+lon = 14.3000
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Brokdorf nuclear plant"
+lat = 53.8510
+lon = 9.3450
+radius_m = 800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Brunsbüttel nuclear plant"
+lat = 53.8910
+lon = 9.2020
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Krümmel nuclear plant"
+lat = 53.4100
+lon = 10.4090
+radius_m = 800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Stade nuclear plant"
+lat = 53.6200
+lon = 9.5300
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Unterweser nuclear plant"
+lat = 53.4280
+lon = 8.4800
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Lubmin/Greifswald nuclear plant"
+lat = 54.1400
+lon = 13.6650
+radius_m = 1400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Berlin Tegel terminal"
+lat = 52.5540
+lon = 13.2890               # 1974 terminal on the former firing range
+radius_m = 700
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose terminal/hangar fabric is post-war (R04's mechanism).
+# * BER (2020) did not exist: Schönefeld was a 1934 Luftwaffe field and its
+#   wartime buildings stay outside the new terminal ring; the 2020 terminal and
+#   hangars go.
+# * Tegel was a firing range in 1944, not an airfield: its 1974 terminal and
+#   hangars go.
+# * Hamburg-Fuhlsbüttel existed (1930s); only the modern terminal goes, so the
+#   site lists `terminal` alone and the wartime hangars stay.
+aeroway = ["terminal", "hangar"]
+
+[[drop.post_war_airports.site]]
+name = "Berlin Brandenburg BER"
+lat = 52.3650
+lon = 13.5000
+radius_m = 3500
+
+[[drop.post_war_airports.site]]
+name = "Berlin Tegel"
+lat = 52.5550
+lon = 13.2900
+radius_m = 2200
+
+[[drop.post_war_airports.site]]
+name = "Hamburg-Fuhlsbüttel"
+lat = 53.6300
+lon = 9.9900
+radius_m = 2200
+aeroway = ["terminal"]
 
 [roads]
 # Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
@@ -133,6 +373,7 @@ drop_tags = { highspeed = "yes" }
 
 [bridges]
 # See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The named R09 crossings are added in the following bridge commit.
 drop_structures = ["cable-stayed", "extradosed"]
 
 [ghsl]
