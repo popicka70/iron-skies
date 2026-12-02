@@ -86,5 +86,70 @@ class RotateViewTest(unittest.TestCase):
         self.assertGreater(rotated.height, 40)
 
 
+class OpenPxTest(unittest.TestCase):
+    """`views.<name>.open_px` erodes thin annotation ink before the flood fill."""
+
+    def _drawing(self) -> Image.Image:
+        image = Image.new("L", (120, 80), 255)
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((20, 20, 90, 60), outline=0, width=7)   # heavy outline
+        draw.rectangle((55, 25, 57, 55), fill=0)                # thick body bar
+        draw.line((0, 8, 119, 8), fill=0, width=1)              # thin annotation
+        draw.line((0, 40, 119, 40), fill=0, width=1)            # thin annotation
+        return image
+
+    def test_open_removes_thin_lines_and_keeps_the_outline(self) -> None:
+        image = self._drawing()
+        mask = be.solid_mask(image, [0, 0, 120, 80], 160, open_px=5.0)
+        # Without the opening the 1 px full-width rules extend the flood-filled
+        # mask to the full crop width; with it the mask is trimmed to the heavy
+        # box (x 20..90, y 20..60) and the box interior is solid.
+        self.assertEqual(mask.shape, (41, 71))
+        self.assertTrue(mask.all())
+
+    def test_absent_or_zero_open_is_byte_identical(self) -> None:
+        image = self._drawing()
+        zero = be.solid_mask(image, [0, 0, 120, 80], 160, open_px=0.0)
+        absent = be.solid_mask(image, [0, 0, 120, 80], 160)
+        self.assertEqual(zero.tobytes(), absent.tobytes())
+        # The thin rules are ink inside the crop, so they are part of the mask
+        # without the opening (x runs the full width) - the option changes it.
+        self.assertEqual(zero.shape[1], 120)
+
+
+class CleanSourcesTest(unittest.TestCase):
+    """`clean_sources` runs each block into its own output."""
+
+    def test_extra_source_does_not_share_the_primary_output(self) -> None:
+        import tempfile
+
+        import blueprint_clean as bc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "docs").mkdir()
+            (root / "build").mkdir()
+            primary = root / "docs" / "primary.png"
+            card = root / "docs" / "card.png"
+            Image.new("L", (20, 20), 255).save(primary)
+            Image.new("L", (20, 20), 255).save(card)
+            old_root = bc.ROOT
+            bc.ROOT = root
+            try:
+                bc.apply_clean({"input": "docs/primary.png",
+                                "output": "build/primary-clean.png", "ops": []})
+                bc.apply_clean({"input": "docs/card.png",
+                                "output": "build/card-clean.png",
+                                "ops": [{"rect": [0, 0, 5, 5], "value": 0}]})
+            finally:
+                bc.ROOT = old_root
+            self.assertTrue((root / "build" / "primary-clean.png").exists())
+            self.assertTrue((root / "build" / "card-clean.png").exists())
+            self.assertEqual(np.asarray(Image.open(
+                root / "build" / "primary-clean.png"))[0, 0], 255)
+            self.assertEqual(np.asarray(Image.open(
+                root / "build" / "card-clean.png"))[0, 0], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

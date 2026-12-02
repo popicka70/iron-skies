@@ -38,6 +38,10 @@ def flood_view(gray: Image.Image, spec: dict, threshold: int) -> tuple[Image.Ima
     left, top = max(0, x0), max(0, y0)
     right, bottom = min(gray.width, x1), min(gray.height, y1)
     region = gray.crop((left, top, right, bottom))
+    if float(spec.get("open_px", 0.0)) > 0.0:
+        size = max(3, int(round(float(spec["open_px"]))) | 1)
+        region = region.filter(ImageFilter.MaxFilter(size)).filter(
+            ImageFilter.MinFilter(size))
     if float(spec.get("close_px", 0.0)) > 0.0:
         region = extract.close_ink(region, float(spec["close_px"]), threshold)
     view.paste(region, (pad + left - x0, pad + top - y0))
@@ -52,9 +56,15 @@ def flood_view(gray: Image.Image, spec: dict, threshold: int) -> tuple[Image.Ima
 
 def transform(image: Image.Image, mask: np.ndarray, spec: dict) -> tuple[Image.Image, np.ndarray]:
     if spec.get("rotate"):
+        # Same direction as `blueprint_extract.extract_views`: PIL's positive
+        # angle is counter-clockwise, and np.rot90(k=+1) is counter-clockwise
+        # too, so the proof is the extract's view, not its mirror. (A 90-degree
+        # proof used to rotate the other way round, which mirrored a plan view
+        # about its long axis; on a symmetric plan nobody noticed, but a
+        # port/starboard error would have been invisible.)
         turns = int(spec["rotate"]) // 90
-        image = image.rotate(-90 * turns, expand=True)
-        mask = np.rot90(mask, k=-turns)
+        image = image.rotate(90 * turns, expand=True)
+        mask = np.rot90(mask, k=turns)
     if spec.get("flip_x"):
         image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         mask = mask[:, ::-1]
@@ -74,13 +84,19 @@ def main() -> None:
         (ROOT / "art" / "aircraft" / args.aircraft / "blueprint.json")
         .read_text(encoding="utf-8"))
     threshold = int(config.get("threshold", 150))
-    gray = extract.rasterise(config, ROOT / "build" / "blueprint" / args.aircraft)
     out_dir = ROOT / "build" / "blueprint" / args.aircraft
     out_dir.mkdir(parents=True, exist_ok=True)
 
     for name, spec in config["views"].items():
         if args.view and name not in args.view:
             continue
+        # A view may name its own drawing (two-source blueprints): rasterise
+        # that source, not the config's default, or the crop lands in the
+        # wrong page.
+        source_config = dict(config)
+        if "source" in spec:
+            source_config["source"] = spec["source"]
+        gray = extract.rasterise(source_config, out_dir)
         view, mask = flood_view(gray, spec, threshold)
         view, mask = transform(view, mask, spec)
         edge = mask & ~(np.asarray(

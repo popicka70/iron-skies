@@ -59,7 +59,7 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PPM = 100.0
@@ -209,7 +209,7 @@ def rotate_view(image: Image.Image, degrees: float,
 
 def solid_mask(gray: Image.Image, crop: list[int], threshold: int,
                pad_white: bool = False, close_px: float = 0.0,
-               rotate_deg: float = 0.0) -> np.ndarray:
+               rotate_deg: float = 0.0, open_px: float = 0.0) -> np.ndarray:
     """Flood the background from the crop border; everything else is aircraft.
 
     The border is always padded with **white**, never with the surrounding
@@ -226,6 +226,15 @@ def solid_mask(gray: Image.Image, crop: list[int], threshold: int,
     left, top = max(0, x0), max(0, y0)
     right, bottom = min(gray.width, x1), min(gray.height, y1)
     region = gray.crop((left, top, right, bottom))
+    if open_px > 0.0:
+        # Remove thin annotation (dimension lines, leader lines, lettering)
+        # from a general-arrangement line drawing while keeping the heavier
+        # aircraft outline. Opening = erode ink then dilate it, in post-upsample
+        # pixels. Use it only on the view whose drawing needs it; the same page's
+        # side elevation is usually lofted without it.
+        size = max(3, int(round(open_px)) | 1)
+        region = region.filter(ImageFilter.MaxFilter(size)).filter(
+            ImageFilter.MinFilter(size))
     if close_px > 0.0:
         # Close the *cropped view*, not the whole page: a view may need a large
         # radius to seal the wing/control-surface gaps, while the same radius
@@ -294,7 +303,8 @@ def extract_views(config: dict, ppm: float, work: Path) -> dict[str, np.ndarray]
             mask = solid_mask(gray, spec["crop"], threshold,
                               pad_white=bool(spec.get("pad_white", False)),
                               close_px=float(spec.get("close_px", 0.0)),
-                              rotate_deg=rotate_deg)
+                              rotate_deg=rotate_deg,
+                              open_px=float(spec.get("open_px", 0.0)))
         if spec.get("rotate"):
             mask = np.rot90(mask, k=int(spec["rotate"]) // 90)
         if spec.get("flip_x"):
