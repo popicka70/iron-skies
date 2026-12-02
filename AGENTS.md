@@ -42,6 +42,9 @@ invent new approaches. Aircraft (drawing/licence, blueprint loft, paint, LODs, F
 weapons, cockpit, integration): specs [0006](docs/specs/0006-blueprint-driven-aircraft.md)
 and [0011](docs/specs/0011-aircraft-roster.md) and the
 [aircraft playbook](docs/aircraft-playbook.md) — follow it for every new type.
+Parallel work (which model works on what, briefs, isolation, review before merge) is
+described in [`docs/agent-orchestration.md`](docs/agent-orchestration.md); a worker
+follows its brief and never pushes, merges or publishes.
 
 ## Specification convention
 
