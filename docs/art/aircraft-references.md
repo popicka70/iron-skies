@@ -389,9 +389,15 @@ Shape notes:
   fin. Representative serial from the P-47D-25-RE block.
 
 Measured with `tools/blender/validate_aircraft.py` (gear down, prop disc):
-span **12.42 m**, length **11.00 m**, height **4.32 m** over the wheels with
-the propeller vertical (the published 14 ft 2 in). Side/top IoU and the
-razorback-to-bubble exclusion are recorded in
+span **12.42 m**, length **10.946 m** (0.5 % short), height **4.318 m** over
+the wheels with the propeller vertical — the published 14 ft 2 in (4.32 m);
+the 4.47 m figure in some summaries is the P-47N. Side/top IoU
+**0.910 / 0.940** (the side is scored with the razorback canopy/cut-down-spine
+band excluded; raw 0.90), front **0.211** reported but not used: the sheet
+draws the wings with a downward slope, while the model keeps the published 6°
+dihedral. LOD0 **21,140 tris**, GLB **8.8 MB**, bundle **25 MB**. Takeoff
+**646 m** (23 s, 47.9 m/s). Blueprint config: `art/aircraft/p47d-25/blueprint.json`;
+profiles: `art/aircraft/p47d-25/profiles.json`; full results in
 `game/assets/aircraft/p47d-25/validation.md`.
 
 ## In-engine snapshot review (2026-11-28)

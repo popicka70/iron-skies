@@ -2483,6 +2483,7 @@ public partial class Main : Node3D
     {
         "bf109-g6" or "fw190-a8" => "spitfire-mk9",
         "p51d-25" => "fw190-a8",
+        "p47d-25" => "bf109-g6",
         _ => "bf109-g6",
     };
 

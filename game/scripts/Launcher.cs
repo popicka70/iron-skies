@@ -1157,6 +1157,8 @@ public sealed partial class Launcher : Control
         _aircraftOption.SetItemMetadata(2, "p51d-25");
         _aircraftOption.AddItem("Focke-Wulf Fw 190 A-8");
         _aircraftOption.SetItemMetadata(3, "fw190-a8");
+        _aircraftOption.AddItem("Republic P-47D-25 Thunderbolt");
+        _aircraftOption.SetItemMetadata(4, "p47d-25");
         _aircraftOption.Selected = AircraftIndex(GameSettings.PlayerAircraft);
         _aircraftOption.ItemSelected += index =>
         {
@@ -1253,6 +1255,7 @@ public sealed partial class Launcher : Control
         "bf109-g6" => 1,
         "p51d-25" => 2,
         "fw190-a8" => 3,
+        "p47d-25" => 4,
         _ => 0,
     };
 
