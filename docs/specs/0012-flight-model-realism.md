@@ -59,8 +59,9 @@ implemented** (verified by reading the code, 2026-12-02):
 2. [x] **Adverse yaw + roll-from-rudder + propeller gyroscopics.** Added `CnAileronPerRad`
    and `ClRudderPerRad` (default 0) and a per-engine `PropellerInertiaKgM2` (default 0)
    whose `ω×L` precession moment is summed into the body moment.
-3. [ ] **Fuel-dependent inertia.** Scale the body inertia by the current mass ratio so a
-   light aircraft has less inertia than a full one; CoG travel is deferred (step 7).
+3. [x] **Fuel-dependent inertia.** The body inertia is scaled by the current mass
+   fraction (opt-in `ScaleInertiaWithFuel`, default false) so a light aircraft has less
+   inertia; CoG travel is deferred (step 7).
 4. [ ] **Weapon reaction force.** Apply the recoil impulse (projectile momentum) to the
    firing aircraft at the muzzle offset each shot.
 5. [ ] **Propwash + ground effect.** Add an optional propwash dynamic-pressure term over
@@ -111,3 +112,4 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 - 2026-12-02 — spec created; steps 1–5 planned, step 6 deferred.
 - 2026-12-02 — step 1: wind + Gauss–Markov turbulence; air-relative α/β/q̄/Mach/thrust.
 - 2026-12-02 — step 2: adverse yaw (CnAileron), roll due to rudder (ClRudder), propeller gyroscopic precession (PropellerInertiaKgM2).
+- 2026-12-02 — step 3: opt-in fuel-dependent inertia (ScaleInertiaWithFuel); default off keeps golden trajectories.
