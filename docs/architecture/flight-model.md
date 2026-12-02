@@ -183,6 +183,37 @@ feathered windmills with disc drag `½ρV²(πD²/4)·0.12`; feathering drops it
 (estimates). Combat hits map to the nearest engine by body position; the single-engine
 zone rule is unchanged when the aircraft has no `engines`.
 
+### Turbojet (spec 0011 S3, Jumo 004B class)
+
+An engine with `engines[].type: "jet"` uses `Propulsion/JetEngineModel.cs` instead of the
+piston `EngineModel`; absent `type` (or `"piston"`) is the pre-S3 path, byte-identical. Both
+implement `IEngineModel`, so the simulator never branches on the concrete type in the hot
+path. The turbojet is a spool model, not a thermodynamic one (Jumo 004B data, cited in the
+source; estimates marked):
+
+- **Spool.** `RPM → idle + (max−idle)·throttle` through a first-order lag whose time constant
+  is longer at low rpm (9 s at idle → 3 s at max, derived from the published idle→full time of
+  ~15 s) plus a 500 rpm/s acceleration cap. Measured idle→full (95 %) is **15.3 s**.
+- **Thrust.** `T = T_static·(rpm/max)² · σ · g(M)`, `T_static` and idle/max rpm from the data
+  (8.8 kN at 8,700 rpm, idle 3,000 rpm), `σ = ρ/ρ₀` (mass flow ∝ density), `g(M) = max(0,
+  1 − 0.5·M)` (linear ram-drag estimate). Measured static 8,800 N; vs altitude 8,800 / 6,531 /
+  4,739 / 3,350 N at 0 / 3 / 6 / 9 km; vs Mach 8,800 / 7,920 / 7,040 / 6,160 / 5,280 N at
+  M = 0 / 0.2 / 0.4 / 0.6 / 0.8.
+- **Handling.** Advancing the throttle faster than 0.1/s below 6,000 rpm, or above 6,000 m,
+  flames the engine out (Me 262 manual: the control unit only operates above 6,000 rpm; key.aero:
+  above ~6,000 m any throttle change can flame out). A flamed-out engine makes no thrust, spools
+  to the windmill rpm and makes only windmill drag; it relights only below 4,000 m and above
+  50 m/s after a 3 s delay (key.aero: relight only below ~4,000 m).
+- **Abuse.** Sustained over-temperature (EGT > 750 °C, turbine limit ~775 °C = 1,427 °F) or
+  overspeed (rpm > max) for 60 s seizes the engine through the existing `Seized` hook — no new
+  damage system.
+- **Fuel.** `burn = TSFC·thrust + idle flow`, TSFC = 1.43 kg/(daN·h) (Deutsches Museum 143 kg/kNh)
+  derived from the data's full-throttle flow and static thrust, plus a small idle flow (estimate).
+  Full static thrust burns 0.352 kg/s (0.342 from TSFC + 0.01 idle).
+
+Per-engine state (RPM, flamed-out) is carried by the existing multi-engine snapshot block
+(ADR-0012 addendum: the feathered byte's bit 1 is the flamed-out flag, byte-compatible).
+
 ## 5. Atmosphere and turbulence
 
 ISA up to 20 km: temperature lapse, pressure, density, speed of sound. The
@@ -245,7 +276,8 @@ One directory per aircraft under `game/assets/aircraft/<id>/`:
 
 ```
 aircraft.json     mass, inertia, geometry (S, b, c̄), gear, limits, engine ref,
-                  optional per-engine engines[] (position, axis, rotation, power)
+                  optional per-engine engines[] (position, axis, rotation, power,
+                  type: "piston" default | "jet")
 aero.csv          alpha, mach, CL, CD, Cm, ...
 prop.csv          J, beta, CT, CP   (optional)
 engine.json       power curve, boost limits, temperatures, fuel burn

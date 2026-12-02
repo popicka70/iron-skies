@@ -13,7 +13,7 @@ namespace IronSkies.FlightModel.Propulsion;
 /// radiator trade-off, boost limits) for the cockpit and for mission design.
 /// One instance is stepped per installed engine (see <see cref="EngineDefinition"/>).
 /// </summary>
-public sealed class EngineModel
+public sealed class EngineModel : IEngineModel
 {
     private readonly EngineDefinition _config;
     private double _rpm;
@@ -49,6 +49,28 @@ public sealed class EngineModel
 
     /// <summary>True while a dead engine's propeller is still being turned by the airflow.</summary>
     public bool Windmilling => Seized && !Feathered && _rpm > 1.0;
+
+    /// <summary>Piston engines are never the turbojet model.</summary>
+    public bool IsJet => false;
+
+    /// <summary>A piston engine never self-seizes from overspeed/over-temperature.</summary>
+    public bool SelfSeized => false;
+
+    /// <summary>A piston engine never flames out.</summary>
+    public bool FlamedOut => false;
+
+    /// <summary>
+    /// Power-limited propeller thrust: <c>T = clamp(η·P / V_eff, 0, T_static)</c>, with the
+    /// airspeed clamped to 10…450 m/s exactly as the pre-S3 simulator did, so the piston
+    /// trajectory is byte-identical.
+    /// </summary>
+    public double ThrustN(double airspeedMs, in AtmosphereSample atmosphere)
+    {
+        double effectiveSpeed = DeterministicMath.Clamp(airspeedMs, 10.0, 450.0);
+        double availablePower = PowerWatts * _config.PropellerEfficiency;
+        return DeterministicMath.Clamp(
+            availablePower / effectiveSpeed, 0.0, _config.MaxStaticThrustN);
+    }
 
     /// <summary>
     /// Steps the engine. Controls are passed in so the caller can link one input to all

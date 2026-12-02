@@ -38,7 +38,7 @@ public sealed class AircraftSimulator
 
     private readonly IGroundSurface _ground;
     private readonly IObstacleField _obstacles;
-    private readonly EngineModel[] _engineModels;
+    private readonly IEngineModel[] _engineModels;
     private readonly EngineDefinition[] _engineConfigs;
     private readonly double[] _engineThrottleOverride;
     private readonly double[] _engineMixtureOverride;
@@ -109,6 +109,10 @@ public sealed class AircraftSimulator
         _engineModels[ClampEngineIndex(index)].Feathered;
     public bool EngineWindmillingAt(int index) =>
         _engineModels[ClampEngineIndex(index)].Windmilling;
+
+    /// <summary>True while engine <paramref name="index"/> is flamed out (turbojet only).</summary>
+    public bool EngineFlamedOutAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].FlamedOut;
 
     public double TotalEnginePowerWatts
     {
@@ -218,13 +222,15 @@ public sealed class AircraftSimulator
         _ground = ground ?? FlatGround.Instance;
         _obstacles = obstacles ?? NoObstacles.Instance;
         _engineConfigs = definition.EngineUnits;
-        _engineModels = new EngineModel[_engineConfigs.Length];
+        _engineModels = new IEngineModel[_engineConfigs.Length];
         _engineThrottleOverride = new double[_engineConfigs.Length];
         _engineMixtureOverride = new double[_engineConfigs.Length];
         _engineFailed = new bool[_engineConfigs.Length];
         for (int i = 0; i < _engineConfigs.Length; i++)
         {
-            _engineModels[i] = new EngineModel(_engineConfigs[i]);
+            _engineModels[i] = _engineConfigs[i].IsJet
+                ? new JetEngineModel(_engineConfigs[i])
+                : new EngineModel(_engineConfigs[i]);
             _engineThrottleOverride[i] = -1.0;
             _engineMixtureOverride[i] = -1.0;
         }
@@ -363,14 +369,11 @@ public sealed class AircraftSimulator
         // accumulated over the engines whose slipstream reaches the tail. 0 when the
         // per-aircraft factor is 0 (the default), so the control moments are unchanged.
         double propwashTailQbar = 0.0;
-        double effectiveSpeed = DeterministicMath.Clamp(airspeed, 10.0, 450.0);
         for (int i = 0; i < _engineModels.Length; i++)
         {
-            EngineModel engine = _engineModels[i];
+            IEngineModel engine = _engineModels[i];
             EngineDefinition config = _engineConfigs[i];
-            double availablePower = engine.PowerWatts * config.PropellerEfficiency;
-            double engineThrust = DeterministicMath.Clamp(
-                availablePower / effectiveSpeed, 0.0, config.MaxStaticThrustN);
+            double engineThrust = engine.ThrustN(airspeed, atm);
             Vec3 engineForce = config.ThrustAxisBody * engineThrust;
             forceBody += engineForce;
             thrust += engineThrust;

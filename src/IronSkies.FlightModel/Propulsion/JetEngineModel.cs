@@ -1,0 +1,248 @@
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.Propulsion;
+
+/// <summary>
+/// Turbojet (Jumo 004B class) for spec 0011 S3. Selected by <c>engines[].type: "jet"</c>;
+/// every other aircraft keeps the piston <see cref="EngineModel"/> and is byte-identical.
+///
+/// <para>Model (all numbers cited; estimates are marked):</para>
+/// <list type="bullet">
+/// <item>Spool: <c>RPM → idle + (max−idle)·throttle</c> through a first-order lag whose time
+///   constant is longer at low rpm (8 s at idle → 3 s at max, derived from the published
+///   idle→full time of ~15 s, key.aero), plus a hard acceleration cap (600 rpm/s).</item>
+/// <item>Thrust: <c>T = T_static·(rpm/max)^n · σ^k · g(M)</c> with <c>T_static</c> and the
+///   idle/max rpm from the data (8.8 kN at 8,700 rpm, idle 3,000 rpm — Deutsches Museum;
+///   Wikipedia 109-004B), <c>n = 2</c> (thrust ∝ (rpm/max)² near the top), <c>k = 1</c>
+///   (mass flow ∝ density, σ = ρ/ρ₀), <c>g(M) = max(0, 1 − 0.5·M)</c> (linear ram-drag
+///   estimate, see <see cref="ThrustN"/>).</item>
+/// <item>Handling: advancing the throttle faster than 0.1/s below 6,000 rpm, or above
+///   6,000 m, flames the engine out (Me 262 manual: the control unit only operates above
+///   6,000 rpm; key.aero: above ~6,000 m any throttle change can flame out). A flamed-out
+///   engine makes no thrust, spools down to the windmill rpm and can be relit only below
+///   4,000 m and above 50 m/s after a 3 s delay (key.aero: relight only below ~4,000 m).</item>
+/// <item>Abuse: sustained over-temperature (EGT &gt; 750 °C, turbine limit ~775 °C =
+///   1,427 °F) or overspeed (rpm &gt; max) for 60 s seizes the engine through the existing
+///   <see cref="IEngineModel.Seized"/> hook (no new damage system).</item>
+/// <item>Fuel: <c>burn = TSFC·thrust + idle flow</c>, TSFC = 1.43 kg/(daN·h) (Deutsches
+///   Museum 143 kg/kNh) derived from the data's full-throttle flow and static thrust, plus a
+///   small idle flow (estimate) so the spool keeps burning fuel at idle.</item>
+/// </list>
+///
+/// The model is deterministic (no <see cref="System.Math"/> transcendentals, no float, no
+/// parallelism) and allocation-free in <see cref="Step"/>.
+/// </summary>
+public sealed class JetEngineModel : IEngineModel
+{
+    // --- spool (derived from the published idle→full time of ~15 s) ---
+    private const double SpoolTauMaxSeconds = 9.0;   // at idle (long)
+    private const double SpoolTauMinSeconds = 3.0;   // at max rpm (short)
+    private const double MaxSpoolAccelRpmPerSec = 500.0;
+    private const double WindmillRpmFraction = 0.25; // windmilling spool, fraction of idle (est.)
+
+    // --- thrust curve ---
+    // T ∝ (rpm/max)^2 near the top (n = 2) and ∝ σ^1 (mass flow ∝ density, k = 1); the
+    // constant exponents are plain multiplications in ThrustN (no transcendental).
+    private const double MachThrustSlope = 0.5;      // g(M) = 1 − 0.5·M (ram drag, est.)
+    private const double WindmillDragAreaM2 = 0.1;   // lumped effective windmill area (est.)
+
+    // --- handling limits (Me 262 manual / key.aero) ---
+    private const double MaxThrottleRatePerSec = 0.1; // below the stall rpm the throttle must be slower
+    private const double StallRpmThreshold = 6000.0;  // control unit only above 6,000 rpm
+    private const double StallAltitudeThreshold = 6000.0; // above ~6,000 m any throttle change flames out
+    private const double RelightMaxAltitudeM = 4000.0;   // relight only below ~4,000 m
+    private const double RelightMinSpeedMs = 50.0;       // needs airflow (~180 km/h)
+    private const double RelightDelaySeconds = 3.0;
+
+    // --- temperature / abuse (turbine limit ~775 °C = 1,427 °F) ---
+    private const double IdleEgtC = 400.0;
+    private const double MaxEgtC = 800.0;
+    private const double MaxContinuousEgtC = 750.0;
+    private const double AbuseGraceSeconds = 60.0;
+
+    // --- fuel ---
+    private const double IdleFuelKgPerSecond = 0.01; // small idle flow (est.)
+
+    private readonly EngineDefinition _config;
+    private readonly double _windmillRpm;
+    private readonly double _tsfc; // kg per (N·s), from the data's full-flow / static-thrust
+
+    private double _rpm;
+    private double _prevThrottle;
+    private bool _started;
+    private double _egtC;
+    private double _abuseSeconds;
+    private double _relightTimer;
+    private double _airspeed;      // last airspeed seen by ThrustN (one step lag, for relight)
+    private bool _flamedOut;
+    private bool _selfSeized;
+
+    public JetEngineModel(EngineDefinition config, double ambientC = 15.0)
+    {
+        _config = config;
+        _rpm = config.IdleRpm;
+        _egtC = IdleEgtC;
+        _windmillRpm = config.IdleRpm * WindmillRpmFraction;
+        _tsfc = config.MaxStaticThrustN > 0.0
+            ? config.FuelBurnKgPerSecondAtFullThrottle / config.MaxStaticThrustN
+            : 0.0;
+        _ = ambientC;
+    }
+
+    public string Id => _config.Id;
+    public double Rpm => _rpm;
+    public double ManifoldPressureInHg => 0.0;
+    public double CoolantC => 0.0;
+    public double OilC => 0.0;
+    public double BoostSeconds => 0.0;
+    public double PowerWatts => 0.0;
+    public double FuelBurnKgPerSecond { get; private set; }
+
+    /// <summary>Exhaust gas temperature, °C (for the HUD / abuse check).</summary>
+    public double ExhaustGasTempC => _egtC;
+
+    public double PowerScale { get; set; } = 1.0;
+
+    private bool _externalSeized;
+    public bool Seized
+    {
+        get => _externalSeized || _selfSeized;
+        set => _externalSeized = value;
+    }
+
+    public bool Feathered { get; set; }
+    public bool Windmilling => false;
+    public bool IsJet => true;
+    public bool SelfSeized => _selfSeized;
+    public bool FlamedOut => _flamedOut;
+
+    public void Step(
+        double throttleInput, double mixtureInput, double radiatorInput,
+        in AtmosphereSample atmosphere, double dt, double fuelKg)
+    {
+        double throttle = DeterministicMath.Clamp(throttleInput, 0.0, 1.0);
+        double altitude = atmosphere.AltitudeMeters;
+        bool hasFuel = fuelKg > 0.0 && mixtureInput > 0.1;
+
+        // --- flame-out from a fast throttle advance in the danger zone ---
+        // The first step only establishes the throttle baseline (the game may start at a
+        // high throttle); the rate check runs from the second step on.
+        double rate = _started ? (throttle - _prevThrottle) / dt : 0.0;
+        _prevThrottle = throttle;
+        _started = true;
+        bool fastAdvance = rate > MaxThrottleRatePerSec;
+        bool dangerZone = _rpm < StallRpmThreshold || altitude > StallAltitudeThreshold;
+        if (fastAdvance && dangerZone && !_flamedOut && !_selfSeized && hasFuel)
+        {
+            _flamedOut = true;
+            _relightTimer = 0.0;
+        }
+
+        // --- abuse (over-temperature / overspeed) seizes through the existing hook ---
+        bool overtemp = _egtC > MaxContinuousEgtC;
+        bool overspeed = _rpm > _config.MaxRpm;
+        if ((overtemp || overspeed) && !_flamedOut && hasFuel)
+        {
+            _abuseSeconds += dt;
+        }
+        else if (_abuseSeconds > 0.0)
+        {
+            _abuseSeconds = DeterministicMath.Max(0.0, _abuseSeconds - dt * 2.0);
+        }
+
+        if (_abuseSeconds >= AbuseGraceSeconds)
+        {
+            _selfSeized = true;
+        }
+
+        // --- spool / relight ---
+        if (_selfSeized)
+        {
+            SpoolToward(_windmillRpm, dt);
+            _egtC += (0.0 - _egtC) * DeterministicMath.Clamp(dt / 4.0, 0.0, 1.0);
+            FuelBurnKgPerSecond = 0.0;
+            return;
+        }
+
+        if (_flamedOut)
+        {
+            SpoolToward(_windmillRpm, dt);
+            _egtC += (0.0 - _egtC) * DeterministicMath.Clamp(dt / 4.0, 0.0, 1.0);
+            FuelBurnKgPerSecond = 0.0;
+            TryRelight(altitude, dt, hasFuel);
+            return;
+        }
+
+        if (!hasFuel)
+        {
+            // Fuel starvation: spool down to windmill, no combustion.
+            SpoolToward(_windmillRpm, dt);
+            _egtC += (0.0 - _egtC) * DeterministicMath.Clamp(dt / 4.0, 0.0, 1.0);
+            FuelBurnKgPerSecond = 0.0;
+            return;
+        }
+
+        double targetRpm = _config.IdleRpm
+            + (_config.MaxRpm - _config.IdleRpm) * throttle * PowerScale;
+        SpoolToward(targetRpm, dt);
+
+        double egtTarget = IdleEgtC + (MaxEgtC - IdleEgtC) * throttle;
+        _egtC += (egtTarget - _egtC) * DeterministicMath.Clamp(dt / 2.0, 0.0, 1.0);
+
+        double thrust = ThrustN(_airspeed, atmosphere);
+        FuelBurnKgPerSecond = _tsfc * thrust + IdleFuelKgPerSecond;
+    }
+
+    public double ThrustN(double airspeedMs, in AtmosphereSample atmosphere)
+    {
+        _airspeed = airspeedMs;
+        if (_selfSeized || _flamedOut)
+        {
+            // Windmill drag: the windmilling spool is a bluff body to the airflow.
+            double q = 0.5 * atmosphere.DensityKgM3 * airspeedMs * airspeedMs;
+            return -q * WindmillDragAreaM2;
+        }
+
+        double rpmRatio = DeterministicMath.Clamp(_rpm / _config.MaxRpm, 0.0, 1.0);
+        // n = 2 (thrust ∝ (rpm/max)²) and k = 1 (mass flow ∝ density) are constants, so
+        // the powers are plain multiplications — no transcendental, determinism preserved.
+        double staticThrust = _config.MaxStaticThrustN * rpmRatio * rpmRatio;
+        double altitudeFactor = atmosphere.DensityRatio;
+        double mach = airspeedMs / atmosphere.SpeedOfSoundMs;
+        double machFactor = DeterministicMath.Max(0.0, 1.0 - MachThrustSlope * mach);
+        return staticThrust * altitudeFactor * machFactor * PowerScale;
+    }
+
+    private void SpoolToward(double targetRpm, double dt)
+    {
+        double span = DeterministicMath.Max(1.0, _config.MaxRpm - _config.IdleRpm);
+        double t = DeterministicMath.Clamp((_rpm - _config.IdleRpm) / span, 0.0, 1.0);
+        double tau = SpoolTauMaxSeconds + (SpoolTauMinSeconds - SpoolTauMaxSeconds) * t;
+        double blend = DeterministicMath.Clamp(dt / tau, 0.0, 1.0);
+        double next = _rpm + (targetRpm - _rpm) * blend;
+        double maxDelta = MaxSpoolAccelRpmPerSec * dt;
+        next = DeterministicMath.Clamp(next, _rpm - maxDelta, _rpm + maxDelta);
+        _rpm = DeterministicMath.Clamp(next, _windmillRpm, _config.MaxRpm);
+    }
+
+    private void TryRelight(double altitude, double dt, bool hasFuel)
+    {
+        bool inEnvelope = hasFuel
+            && altitude < RelightMaxAltitudeM
+            && _airspeed > RelightMinSpeedMs;
+        if (!inEnvelope)
+        {
+            _relightTimer = 0.0;
+            return;
+        }
+
+        _relightTimer += dt;
+        if (_relightTimer >= RelightDelaySeconds)
+        {
+            _flamedOut = false;
+            _relightTimer = 0.0;
+        }
+    }
+}
