@@ -28,8 +28,8 @@ public sealed class C47DataTests
         Assert.Equal(2, d.EngineCount);
         Assert.Equal("left", d.EngineUnits[0].Id);
         Assert.Equal("right", d.EngineUnits[1].Id);
-        Assert.Equal(-4.35, d.EngineUnits[0].PositionBody.Y, 0.01);
-        Assert.Equal(4.35, d.EngineUnits[1].PositionBody.Y, 0.01);
+        Assert.Equal(-2.82, d.EngineUnits[0].PositionBody.Y, 0.01);
+        Assert.Equal(2.82, d.EngineUnits[1].PositionBody.Y, 0.01);
         Assert.Equal(-1.75, d.EngineUnits[0].PositionBody.X, 0.01);
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[0].Rotation);
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[1].Rotation);
