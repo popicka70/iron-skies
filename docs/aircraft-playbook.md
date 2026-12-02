@@ -558,16 +558,18 @@ is **31 MB**.
     20 % tail load and a hopping takeoff. Move the contacts near the origin and
     accept the visual gear shift; verify with `--takeoff-test`.
 19. **A visible-line 3-view is not a plan silhouette.** A thin general
-    arrangement draws only visible edges: the nacelles under the wing and the
-    wing-root fairing disappear from the plan, so the model's honest top
-    silhouette (which includes them) can never match. The C-47's NASA side
-    view is a good side elevation but its plan left an 18 % top-IoU gap. Inspect
-    the mask-on-source plan before trusting a top number; if the drawing is
-    visible-line only, use a solid recognition card for the plan (and record
-    why). Recognition cards are solid but often stylise the planform: the
-    1954 FM 30-30 C-47 card has a near-constant-chord wing that disagrees with
-    the published wing area, so do not bend the wing to it either. Report both
-    honest numbers.
+    arrangement draws only visible edges: the wing-root fairing and some nacelle
+    outlines disappear from the plan, so the model's honest top silhouette (which
+    includes them) can never match. The C-47's NASA side view is a good side
+    elevation. Its plan *does* draw both nacelles, so a visible-line plan is not
+    automatically unusable: **trace the wing leading/trailing edges directly and
+    put the nacelles on the drawing's axes before declaring the plan dishonest**
+    (the first C-47 pass hand-set the wing and put the nacelles at ±4.35 m
+    instead of the drawing's ±2.85 m, which produced an 18 % top-IoU gap that was
+    wrongly blamed on a missing nacelle). Recognition cards are solid but often
+    stylise the planform: the 1954 FM 30-30 C-47 card is cut at the page edge and
+    has a near-constant-chord wing that disagrees with the published wing area,
+    so do not bend the wing to it either. Report the honest numbers.
 20. **Two drawings can be better than one, if each view records its source.**
     `views.<name>.source` overrides the config's source per view, so the side
     can come from a general arrangement and the plan/front from a solid card.
@@ -588,7 +590,19 @@ is **31 MB**.
     span, and the pchip then overshoots inside the window (the Typhoon's first
     pass reached 0.66 m half-width, 1.32 m wide, from a window that ended at the
     planform edge). End the window a few tenths of a metre *past* the planform
-    and put an anchor at the boundary.
+    and put an anchor at the boundary. Do not window the **cabin roof** as if it
+    were a wing/nacelle: on the C-47 the side mask's top between the windscreen
+    and the fin is the fuselage roof, and windowing it with low hand anchors
+    dropped the roof 0.3-0.5 m (visible as a red band in the side overlay).
+22. **A two-view sheet can leak one view into another's crop.** The C-47's
+    NASA plan crop reached the front view's port wing tip, and the flood fill
+    counted that 0.8 x 0.2 m sliver as aircraft at the plan's nose. Erase the
+    adjacent view's ink with a `clean.ops` rect (or stop the crop short) and
+    look at the mask-on-source image at the crop edges; a small blue/red sliver
+    far from the airframe is a crop leak, not a shape error. Likewise, an
+    open tail-cone outline needs its interior inked (`value: 0` polygon) like a
+    glazing or wheel disc, or the mask stops short of the tail point.
+
 
 ---
 
