@@ -1,9 +1,17 @@
-"""Migrate the pre-0016b Spitfire LOD0 without rebuilding its paint or exterior."""
+"""Split baked canopy frames out of the legacy LOD0 without rebaking paint."""
 
 import json
 import struct
 import sys
 from pathlib import Path
+
+
+FRAME_BOUNDS = {
+    # glTF coordinates: half width, bottom, top, forward and aft limits.
+    "spitfire-mk9_lod0": (.45, .44, .95, -.77, .36),
+    "bf109-g6_lod0": (.40, .42, .95, -.67, .62),
+    "tempest-v_lod0": (.45, .54, .95, -.80, 1.07),
+}
 
 
 def split(path):
@@ -28,11 +36,12 @@ def split(path):
     old = doc["accessors"][surface["indices"]]
     fmt = {5123: "<H", 5125: "<I"}[old["componentType"]]
     indices = [i for i, in unpack(surface["indices"], fmt)]
+    width, bottom, top, front, rear = FRAME_BOUNDS[path.stem]
     frame, remainder = [], []
     for k in range(0, len(indices), 3):
         tri = indices[k:k+3]
         # The baked frame and rails are the only dark geometry inside this box.
-        targets = [abs(x) < .45 and .44 < y < .95 and -.77 < z < .36
+        targets = [abs(x) < width and bottom < y < top and front < z < rear
                    for x,y,z in (points[i] for i in tri)]
         if any(targets) != all(targets):
             raise ValueError("legacy frame selection cuts a triangle")

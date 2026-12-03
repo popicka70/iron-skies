@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from aircraft_common import join_meshes
 from build_bf109 import CANOPY_REAR_S, FUSELAGE_TOP, SILL_Z, WINDSCREEN_S, _y, canopy_profile, canopy_ring
 from fighter_cockpit_geometry import Cockpit
 
@@ -20,49 +21,51 @@ def placard(c, key, x, y, z, w, h):
 
 
 def canopy(c):
-    rear, front = _y(CANOPY_REAR_S), _y(WINDSCREEN_S)
-    ys = [rear+(front-rear)*i/40 for i in range(41)]
-    rings = [section(y) for y in ys]
-    c.live.append(c.skin("HoodPane", rings, "glass"))
+    # Same sill and crown stations as LOD0, with planar sides and roof instead
+    # of its silhouette loft. The armour top is the middle of the forward bow.
+    front, rear = _y(WINDSCREEN_S+.32), _y(CANOPY_REAR_S-.01)
+    fw, _, fz = section(front)[0]
+    rw, _, rz = section(rear)[0]
+    ft, rt = canopy_profile(front)[1], canopy_profile(rear)[1]
+    fore_bow = [(-fw, front, fz), (-.218, front, ft), (.218, front, ft), (fw, front, fz)]
+    # Scale the rear trapezoid about the sill so the two side sheets stay planar.
+    rear_shoulder = rw-(fw-.218)*(rt-rz)/(ft-fz)
+    rear_bow = [(-rw, rear, rz), (-rear_shoulder, rear, rt),
+                (rear_shoulder, rear, rt), (rw, rear, rz)]
+    glazing = [c.skin("Erla glazing", [rear_bow, fore_bow], "glass", smooth=False)]
+    shadows = []
+    for bow, width in ((fore_bow, .028), (rear_bow, .023)):
+        for a,b in zip(bow, bow[1:]):
+            c.strip("Straight Erla bow", a, b, width, .027, "frame")
+            shadows.append(c.rod("Bow shadow", a, b, width*.42, "frame", 6))
+            c.rod("Bow seal", (a[0], a[1]+.01, a[2]), (b[0], b[1]+.01, b[2]), .004, "rubber")
+            for t in (.16, .40, .64, .86):
+                x, y, z = (p+(q-p)*t for p,q in zip(a,b))
+                c.screw((x, y-.015, z), .0031)
+    for i in (0, 1, 2, 3):
+        a, b = rear_bow[i], fore_bow[i]
+        c.strip("Erla sill rail" if i in (0,3) else "Roof seam", a, b,
+                .032 if i in (0,3) else .009, .020 if i in (0,3) else .008, "frame")
 
-    # The exterior already exports the Erla bows in ExteriorStatic. Follow their
-    # inside faces here with seals and reinforcements, not a second outer frame.
-    for station in (WINDSCREEN_S+.02, WINDSCREEN_S+.32, WINDSCREEN_S+.72,
-                    CANOPY_REAR_S-.22, CANOPY_REAR_S-.01):
-        y = _y(station)
-        edge = [(x*.971, y-.011, z-.010) for x, y, z in section(y, 41)]
-        c.tube("Erla inner flange", edge, .010, "frame", 3)
-        c.tube("Canopy compression seal", [(x*.978, y-.009, z-.003) for x, y, z in edge],
-               .0043, "rubber", 2)
-        for i in range(2, 39, 3):
-            x, y, z = edge[i]
-            c.screw((x, y-.012, z), .0026)
-
-    for side in (-1, 1):
-        outer = [ring[0 if side > 0 else -1] for ring in rings]
-        inner = [(x*.88, y, z-.039) for x, y, z in outer]
-        c.skin("Sill extrusion", list(zip(outer, inner)), "frame", .007)
-        c.tube("Rolled inner sill", inner, .010, "paint")
-        for i in range(2, 40, 3):
-            x, y, z = inner[i]
-            c.screw((x+side*.012, y, z+.013), .0032, (0, 0, 1))
-
-    corners = [(-.142, .641, .610), (.142, .641, .610), (.115, .396, .830), (-.115, .396, .830)]
+    corners = [(-.142, .641, .610), (.142, .641, .610),
+               (.116, front, ft), (-.116, front, ft)]
     c.pane("ArmourPane", corners)
     for i, a in enumerate(corners):
         b = corners[(i+1) % 4]
-        c.strip("Windscreen armour channel", a, b, .020, .022, "frame")
+        c.strip("Windscreen armour channel", a, b, .026, .031, "frame")
         for t in (.18, .39, .61, .82):
             x, y, z = [p+(q-p)*t for p, q in zip(a, b)]
             c.screw((x, y-.013, z), .0031)
-    windscreen_bow = section(_y(WINDSCREEN_S+.32))
     for side in (-1, 1):
         foot = corners[1 if side > 0 else 0]
         shoulder = corners[2 if side > 0 else 3]
-        top = min(windscreen_bow, key=lambda p: abs(p[0]-side*.14))
-        sill = windscreen_bow[0 if side > 0 else -1]
-        c.strip("Windscreen top gusset", shoulder, top, .024, .015, "frame")
+        sill = fore_bow[-1 if side > 0 else 0]
+        outer = fore_bow[2 if side > 0 else 1]
+        glazing.append(c.mesh("Flat windscreen quarter", [foot, sill, outer, shoulder],
+                              [(0, 1, 2), (0, 2, 3)], "glass"))
         c.strip("Windscreen quarter base", foot, sill, .020, .025, "frame")
+    c.live.append(join_meshes("HoodPane", glazing, c.group))
+    c.live.append(join_meshes("CabinShadowCanopy", shadows, c.group))
     back = [(-.125, -.486, .637), (.125, -.486, .637),
             (.098, -.523, .817), (-.098, -.523, .817)]
     c.pane("RearArmourPane", back)
@@ -311,8 +314,7 @@ def sidewalls(c):
 
 
 def shadow_proxy(c):
-    # The outer Erla bows still cast shadows. Only a coarse tub, panel and
-    # head plate are needed to occlude the light inside the cabin.
+    # Coarse continuous surfaces occlude the sun without shadowing every fitting.
     rings = []
     for y in (-.58, -.35, -.10, .15, .41, .615):
         x, _, z = section(y)[0]

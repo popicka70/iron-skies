@@ -130,6 +130,10 @@ internal sealed class FighterCockpit
             }
             proxy.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
         }
+        if (Mesh("CabinShadowCanopy") is { } canopyShadow)
+        {
+            canopyShadow.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
+        }
         structure.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         SpitfireCockpit.AddSkyBounce(root, hood, armour, reflector);
 
