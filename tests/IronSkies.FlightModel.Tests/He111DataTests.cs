@@ -35,6 +35,9 @@ public sealed class He111DataTests
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[0].Rotation);
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[1].Rotation);
         Assert.Equal(3.5, d.EngineUnits[0].PropellerDiameterM, 0.01);
+        Assert.Equal(2_600.0, d.EngineUnits[0].MaxRpm);
+        Assert.Equal(41.4, d.EngineUnits[0].MaxManifoldPressureInHg, 0.01);
+        Assert.Equal(25_000.0, d.EngineUnits[0].MaxStaticThrustN);
     }
 
     [Fact]
