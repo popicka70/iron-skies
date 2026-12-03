@@ -38,10 +38,22 @@ speed=95.1, `2× AN-M64, 1× 108 gal` → `1× 108 gal`, `hits=3/3`, detonations
 (898,7146)/(902,7146)).
 
 `--strike-shots <dir>` (implies `--strike-test`) additionally captures four framed
-1280×720 q82 screenshots into `<dir>` — `release.jpg` (chase camera 15 m behind / 5 m below
-the P-47 at release+0.3 s), `falling.jpg` (60 m to the side of the bomb pair halfway down),
-`detonation.jpg` (150 m south of the cluster, 40 m up, 0.2 s after impact) and
-`aftermath.jpg` (same camera 5 s later) — each logging its camera position/target and tick.
+1280×720 q82 screenshots into `<dir>` — `release.jpg` (chase camera 13 m behind / 6 m
+below / 8 m right of the P-47 at release+0.3 s, both 500 lb bombs separating under the
+wings), `falling.jpg` (camera 10 m abeam / 13 m astern / 5 m above the bomb pair halfway
+down, both bombs and the truck cluster in frame), `detonation.jpg` (150 m from the
+cluster, 40 m up, 0.1 s after impact: the 13 m flash and the dust fountain) and
+`aftermath.jpg` (same camera 5 s later: the smoke column and the burning wrecks) — each
+logging its camera position/target and tick.
+
+A 500 lb AN-M64 detonation is presentation-only: a 0.15 s additive flash (13 m, plus a
+6 m hot core and a short-lived omni light), a dark debris fountain (240 one-shot
+particles), a smoke column that rises ~30 m by 5 s and fades over ~10–18 s (600
+particles, 5 s emission), 12 embers and a 16 × 14 m soft ground scorch. The 68 kg
+TNT/amatol fill is the cited AN-M64 figure in `stores.json` (TM 9-1980 / OP 1664); the
+13 m flash and scorch size are estimates from that fill and the 15 m game damage radius,
+not photometric measurements. The sim is untouched, so the strike result is still
+deterministic.
 
 | Objective | Success condition |
 | --- | --- |
