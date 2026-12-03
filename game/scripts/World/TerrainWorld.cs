@@ -73,6 +73,9 @@ public sealed partial class TerrainWorld : Node3D
     private double _worstFrameMs;
     private double _worstFocusUpdateMs;
 
+    /// <summary>False when <c>--no-forests</c> asks for the pre-spec-0017 view.</summary>
+    public bool EnableForestCanopy { get; set; } = true;
+
     public void Build(
         ITerrainSource map, string textureDirectory,
         MountainPatchManager? patchManager = null, WaterMask? waterMask = null)
@@ -570,11 +573,14 @@ public sealed partial class TerrainWorld : Node3D
 
         // Far forest canopy (spec 0017): the forest bundle writes a mask over the
         // same map rect as the landcover. Absent bundle = canopy stays disabled.
-        Texture2D? canopy = LoadTexture($"{directory}/forests/canopy.png.bin");
+        Texture2D? canopy = EnableForestCanopy
+            ? LoadTexture($"{directory}/forests/canopy.png.bin") : null;
         if (canopy is not null)
         {
             material.SetShaderParameter("canopy_tex", canopy);
             material.SetShaderParameter("canopy_enabled", 1.0f);
+            material.SetShaderParameter("canopy_height_m", 22.0f);
+            GD.Print($"Terrain: forest canopy loaded from {directory}/forests");
         }
 
         material.SetShaderParameter("map_rect", MapRect());

@@ -2,7 +2,7 @@
 // two-view impostor atlas baked from the near meshes. A gentle sway keeps the
 // tree line from looking frozen; alpha scissor keeps it cheap.
 shader_type spatial;
-render_mode cull_disabled, depth_prepass_alpha, diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled, diffuse_lambert, specular_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform float wind_strength = 0.035;
@@ -22,6 +22,5 @@ void fragment() {
     ALPHA = texel.a;
     ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
     ROUGHNESS = 0.9;
-    SPECULAR = 0.1;
-    BACKLIGHT = vec3(0.08, 0.12, 0.05);
+
 }

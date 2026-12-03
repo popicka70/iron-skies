@@ -38,10 +38,10 @@ def leaf_cell(draw: ImageDraw.ImageDraw, x: int, y: int, kind: str,
     rng = random.Random(seed)
     size = ATLAS_CELL
     if kind == "broadleaf":
-        for _ in range(46):
+        for _ in range(78):
             cx = x + rng.uniform(28, size - 28)
             cy = y + rng.uniform(28, size - 28)
-            rx = rng.uniform(10, 22)
+            rx = rng.uniform(12, 26)
             ry = rx * rng.uniform(0.55, 0.9)
             shade = rng.uniform(0.82, 1.12)
             colour = tuple(min(255, int(c * shade)) for c in palette) + (rng.randint(210, 255),)
@@ -54,10 +54,10 @@ def leaf_cell(draw: ImageDraw.ImageDraw, x: int, y: int, kind: str,
                       fill=(*[int(c * 0.55) for c in palette], 170),
                       width=rng.randint(2, 4))
     elif kind == "needle":
-        for _ in range(300):
+        for _ in range(520):
             cx = x + rng.uniform(18, size - 18)
             cy = y + rng.uniform(18, size - 18)
-            length = rng.uniform(12, 30)
+            length = rng.uniform(14, 32)
             angle = rng.uniform(0, math.tau)
             shade = rng.uniform(0.72, 1.05)
             colour = tuple(min(255, int(c * shade)) for c in palette) + (rng.randint(200, 245),)
@@ -70,10 +70,10 @@ def leaf_cell(draw: ImageDraw.ImageDraw, x: int, y: int, kind: str,
             cy = y + rng.uniform(20, size - 20)
             draw.line((cx, cy, cx + rng.uniform(-18, 18), cy + rng.uniform(-18, 18)),
                       fill=(90, 74, 52, 150), width=1)
-        for _ in range(60):
+        for _ in range(110):
             cx = x + rng.uniform(24, size - 24)
             cy = y + rng.uniform(24, size - 24)
-            rx = rng.uniform(6, 13)
+            rx = rng.uniform(8, 15)
             shade = rng.uniform(0.85, 1.1)
             colour = tuple(min(255, int(c * shade)) for c in palette) + (rng.randint(200, 250),)
             draw.ellipse((cx - rx, cy - rx * 0.7, cx + rx, cy + rx * 0.7), fill=colour)

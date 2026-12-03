@@ -157,7 +157,8 @@ public sealed class ForestAssets
 
         var random = new Rng(0x9E3779B9u * (uint)(speciesIndex + 1)
             ^ (lowDetail ? 0x51ED270Bu : 0x85EBCA6Bu));
-        int cardCount = lowDetail ? Math.Max(4, species.Cards / 3) : species.Cards;
+        int cardCount = lowDetail ? Math.Max(4, species.Cards / 3)
+            : Math.Max(5, species.Cards * 2 / 3);
         int tiers = lowDetail ? Math.Max(2, species.Tiers / 2) : species.Tiers;
         int sides = lowDetail ? 5 : 7;
         float trunkHeight = species.Height * species.TrunkFraction;
@@ -201,7 +202,7 @@ public sealed class ForestAssets
                     Mathf.Cos(angle) * radius,
                     y + (random.NextFloat() - 0.5f) * species.Height * 0.06f,
                     Mathf.Sin(angle) * radius);
-                float size = species.CrownWidth * (0.30f + 0.16f * random.NextFloat());
+                float size = species.CrownWidth * (0.38f + 0.18f * random.NextFloat());
                 if (lowDetail)
                 {
                     size *= 1.35f;

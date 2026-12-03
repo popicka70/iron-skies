@@ -2,7 +2,7 @@
 // deterministic wind sway. Trunks use a separate StandardMaterial3D surface, so
 // this shader only sees crowns. MultiMesh custom data x carries a stable phase.
 shader_type spatial;
-render_mode cull_disabled, depth_prepass_alpha, diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled, diffuse_lambert, specular_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform float wind_strength = 0.11;
@@ -22,6 +22,4 @@ void fragment() {
     ALPHA = texel.a;
     ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
     ROUGHNESS = 0.88;
-    SPECULAR = 0.14;
-    BACKLIGHT = vec3(0.10, 0.15, 0.06);
 }

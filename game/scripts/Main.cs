@@ -1158,7 +1158,8 @@ public partial class Main : Node3D
         _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
         long osmStart = Stopwatch.GetTimestamp();
         _osm.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
-        _forests.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        _forests.SetFocus(_sim.State.Position.X, _sim.State.Position.Y,
+            _sim.State.Position.Z);
         _structures.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
         double osmMilliseconds =
             (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;
@@ -2692,7 +2693,8 @@ public partial class Main : Node3D
             _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
             _osm.SetFocus(
                 _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
-            _forests.Prewarm(_sim.State.Position.X, _sim.State.Position.Y);
+            _forests.Prewarm(_sim.State.Position.X, _sim.State.Position.Y,
+                _sim.State.Position.Z);
             _structures.SetFocus(
                 _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
             _combat.Bind(_sim);
@@ -2869,7 +2871,8 @@ public partial class Main : Node3D
         _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
         _osm.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
-        _forests.Prewarm(_sim.State.Position.X, _sim.State.Position.Y);
+        _forests.Prewarm(_sim.State.Position.X, _sim.State.Position.Y,
+            _sim.State.Position.Z);
         _structures.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
         var fighters = new AircraftSimulator[
@@ -3993,7 +3996,11 @@ public partial class Main : Node3D
         // moves this node instead of touching every mesh or instance.
         _worldRoot = new Node3D { Name = "WorldRoot" };
         AddChild(_worldRoot);
-        _terrain = new TerrainWorld();
+        _terrain = new TerrainWorld
+        {
+            EnableForestCanopy = !HasUserFlag("--no-forests")
+                && !HasUserFlag("--no-canopy"),
+        };
         _terrain.Build(_heightmap, directory, _patchManager, waterMask);
         _terrain.SetRenderOrigin(_renderOrigin);
         _worldRoot.AddChild(_terrain);
@@ -4031,9 +4038,12 @@ public partial class Main : Node3D
         var airfield = new Airfield();
         airfield.Build(_heightmap);
         _worldRoot.AddChild(airfield);
-        var clouds = new Cloudscape();
-        clouds.Build();
-        _worldRoot.AddChild(clouds);
+        if (!HasUserFlag("--no-clouds"))
+        {
+            var clouds = new Cloudscape();
+            clouds.Build();
+            _worldRoot.AddChild(clouds);
+        }
 
         var rivers = new RiverNetwork();
         _worldRoot.AddChild(rivers);

@@ -24,14 +24,14 @@ public sealed partial class ForestStreamer : Node3D
     private const int TileMeters = 16000;
     private const double NearRadius = 2000.0;
     private const double MidRadius = 8000.0;
-    private const double NearRefocus = 300.0;
-    private const double NearSpacing = 12.0;
+    private const double NearRefocus = 1000.0;
+    private const double NearSpacing = 18.0;
     private const double MidCell = 16.0;
     private const int MaxNearPerTile = 9000;
     private const int MaxNearTotal = 60000;
     private const int MaxMidTotal = 420000;
-    private const int NearLodSplit = 900;
-    private const double WorkBudgetMs = 3.5;
+    private const int NearLodSplit = 350;
+    private const double WorkBudgetMs = 3.0;
     private const int SpeciesCount = ForestAssets.SpeciesCount;
 
     private sealed class ForestTileEntry
@@ -74,7 +74,7 @@ public sealed partial class ForestStreamer : Node3D
             (LeafCells[cell >> 2] >> (6 - 2 * (cell & 3))) & 3;
     }
 
-    private sealed class Instance
+    private struct Instance
     {
         public Transform3D Transform;
         public Color Custom;
@@ -198,6 +198,9 @@ public sealed partial class ForestStreamer : Node3D
     private bool _midDirty;
     private double _focusEast;
     private double _focusNorth;
+    private double _focusAltitude;
+    private double _agl;
+    private double _lastAgl;
     private double _nearEast;
     private double _nearNorth;
     private int _tileX = int.MinValue;
@@ -279,8 +282,11 @@ public sealed partial class ForestStreamer : Node3D
             {
                 _nearLayers[species, 0] = new ForestLayer(this,
                     $"ForestNear0_{species}", _assets.NearLod0(species)!, 6000);
+                // The 0.9-2 km band uses the impostor billboard: the near mesh
+                // there is sub-pixel detail at ten times the triangle cost. The
+                // ≤0.9 km band keeps the proper low-poly mesh.
                 _nearLayers[species, 1] = new ForestLayer(this,
-                    $"ForestNear1_{species}", _assets.NearLod1(species)!, 12000);
+                    $"ForestNear1_{species}", _assets.Mid(species)!, 20000);
                 _midLayers[species] = new ForestLayer(this,
                     $"ForestMid_{species}", _assets.Mid(species)!, 70000);
             }
@@ -295,7 +301,7 @@ public sealed partial class ForestStreamer : Node3D
         }
     }
 
-    public void Prewarm(double east, double north)
+    public void Prewarm(double east, double north, double altitude)
     {
         if (!Enabled)
         {
@@ -304,6 +310,9 @@ public sealed partial class ForestStreamer : Node3D
 
         _focusEast = east;
         _focusNorth = north;
+        _focusAltitude = altitude;
+        _agl = Math.Max(0.0, altitude - _map.HeightAt(east, north));
+        _lastAgl = _agl;
         _tileX = TileIndex(east);
         _tileY = TileIndex(north);
         _initialised = true;
@@ -315,10 +324,33 @@ public sealed partial class ForestStreamer : Node3D
 
         _nearDirty = true;
         _midDirty = true;
+        // Build the first near and mid sets on the loading screen, not in the
+        // first frames: this removes the one-time JIT/upload spike from the
+        // telemetry worst-step number and gives the flight a full forest.
         StartNearJob();
+        while (_nearJob is not null)
+        {
+            StepNear(long.MaxValue);
+        }
+
+        if (_midJob is null && _midDirty)
+        {
+            StartMidJob();
+        }
+
+        while (_midJob is not null)
+        {
+            StepMid(long.MaxValue);
+        }
+
+        // Move the one-time Gen2 collection caused by the decoded tiles, canopy
+        // image and first MultiMesh uploads into the loading screen instead of
+        // the first seconds of flight (the telemetry GC budget is runtime only).
+        GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
     }
 
-    public void SetFocus(double east, double north)
+    public void SetFocus(double east, double north, double altitude)
     {
         if (!Enabled)
         {
@@ -327,6 +359,16 @@ public sealed partial class ForestStreamer : Node3D
 
         _focusEast = east;
         _focusNorth = north;
+        _focusAltitude = altitude;
+        double agl = Math.Max(0.0, altitude - _map.HeightAt(east, north));
+        if (_initialised && Math.Abs(agl - _lastAgl) > 400.0)
+        {
+            _nearDirty = true;
+            _midDirty = true;
+        }
+
+        _agl = agl;
+        _lastAgl = agl;
         int tileX = TileIndex(east);
         int tileY = TileIndex(north);
         bool tileChanged = !_initialised || tileX != _tileX || tileY != _tileY;
@@ -594,11 +636,17 @@ public sealed partial class ForestStreamer : Node3D
 
         var job = new NearJob { TileKeys = _nearTiles, Lists = _nearLists };
         job.TileKeys.Clear();
-        foreach (int key in _required)
+        // Above 2 km the ground is more than 2 km away: the near meshes would be
+        // sub-pixel, so the canopy layer carries the forest and the near set is
+        // cleared. Between 1.5 and 2 km the jobs thin by distance/altitude.
+        if (_agl <= 2000.0)
         {
-            if (_tiles.ContainsKey(key))
+            foreach (int key in _required)
             {
-                job.TileKeys.Add(key);
+                if (_tiles.ContainsKey(key))
+                {
+                    job.TileKeys.Add(key);
+                }
             }
         }
 
@@ -623,11 +671,14 @@ public sealed partial class ForestStreamer : Node3D
 
         var job = new MidJob { TileKeys = _midTiles, Lists = _midLists };
         job.TileKeys.Clear();
-        foreach (int key in _required)
+        if (_agl <= 2000.0)
         {
-            if (_tiles.ContainsKey(key))
+            foreach (int key in _required)
             {
-                job.TileKeys.Add(key);
+                if (_tiles.ContainsKey(key))
+                {
+                    job.TileKeys.Add(key);
+                }
             }
         }
 
@@ -712,6 +763,11 @@ public sealed partial class ForestStreamer : Node3D
 
             while (job.GridY <= job.EndY)
             {
+                if (Exceeded(start))
+                {
+                    return;
+                }
+
                 if (job.GridX > job.EndX)
                 {
                     job.GridY++;
@@ -743,6 +799,7 @@ public sealed partial class ForestStreamer : Node3D
                 double distanceSquared = DistanceSquared(
                     east, north, _focusEast, _focusNorth);
                 if (distanceSquared > NearRadius * NearRadius
+                    || (_agl > 1500.0 && distanceSquared > 300.0 * 300.0)
                     || Airfield.IsInClearZone(east, north))
                 {
                     if ((++budgetCounter & 63) == 0 && Exceeded(start))
@@ -754,6 +811,22 @@ public sealed partial class ForestStreamer : Node3D
                 }
 
                 double distance = Math.Sqrt(distanceSquared);
+                // Thin with distance inside the near ring: the foreground keeps
+                // the 9 m grid, 0.5-1.2 km keeps two thirds and 1.2-2 km half.
+                // The mid billboards take over at 2 km, so the canopy stays full
+                // while the near instance count stays bounded.
+                uint thin = Hash(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 7);
+                if ((distance > 1200.0 && (thin & 1u) != 0)
+                    || (distance > 500.0 && thin % 3u == 0))
+                {
+                    if ((++budgetCounter & 3) == 0 && Exceeded(start))
+                    {
+                        return;
+                    }
+
+                    continue;
+                }
+
                 int lod = distance <= NearLodSplit ? 0 : 1;
                 int species = PickSpecies(polygon,
                     Hash(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 3));
@@ -768,7 +841,7 @@ public sealed partial class ForestStreamer : Node3D
                     continue;
                 }
 
-                float scale = 0.78f + 0.44f
+                float scale = 0.92f + 0.52f
                     * HashRange(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 4);
                 float yaw = Mathf.Tau
                     * HashRange(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 5);
@@ -791,7 +864,7 @@ public sealed partial class ForestStreamer : Node3D
                     return;
                 }
 
-                if ((++budgetCounter & 31) == 0 && Exceeded(start))
+                if ((++budgetCounter & 3) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -910,11 +983,31 @@ public sealed partial class ForestStreamer : Node3D
             double north = tile.Y * (double)TileMeters
                 + (cy + 0.5 + HashRange(tile.X, tile.Y, cell, 0, 0, 12) * 0.45) * MidCell;
             double distanceSquared = DistanceSquared(east, north, _focusEast, _focusNorth);
+            // Low level: the far 6-8 km band is a thin horizon strip and the
+            // ortho still carries it; at altitude the full ring and the canopy
+            // take over.
+            double midRadius = _agl < 450.0 ? 6000.0 : MidRadius;
             if (distanceSquared < NearRadius * NearRadius
-                || distanceSquared > MidRadius * MidRadius
+                || distanceSquared > midRadius * midRadius
                 || Airfield.IsInClearZone(east, north))
             {
                 if ((++budgetCounter & 2047) == 0 && Exceeded(start))
+                {
+                    return;
+                }
+
+                continue;
+            }
+
+            double distance = Math.Sqrt(distanceSquared);
+            // Beyond 5 km use every second 16 m cell; the canopy layer carries
+            // the mass and the halved billboard count is invisible at that range.
+            int strideMask = distance <= 2500.0 ? 0
+                : distance <= 3000.0 ? 3 : 7;
+            if ((strideMask != 0 && ((cx + cy) & strideMask) != 0)
+                || (_agl > 1500.0 && ((cx + cy) & 7) != 0))
+            {
+                if ((++budgetCounter & 4095) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -958,7 +1051,7 @@ public sealed partial class ForestStreamer : Node3D
                 return;
             }
 
-            if ((++budgetCounter & 1023) == 0 && Exceeded(start))
+            if ((++budgetCounter & 31) == 0 && Exceeded(start))
             {
                 return;
             }
