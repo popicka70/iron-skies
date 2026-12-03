@@ -24,6 +24,7 @@ public sealed class MultiEngineTests
     [InlineData("fw190-a8", 0xE9FA4B19091110EFUL)]
     [InlineData("p47d-25", 0x0A80BAA8975B6AE7UL)]
     [InlineData("typhoon-1b", 0x5F0B6E752E5CBE35UL)]
+    [InlineData("tempest-v", 0x8D6CE48D7FA519F8UL)]
     public void ShippedSingleEngineAircraft_KeepTheRecordedTrajectory(
         string id, ulong expectedHash)
     {

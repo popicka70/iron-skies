@@ -518,6 +518,15 @@ flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
 godot --headless --path game --import
 ```
 
+The Tempest V is the second worked example: `tools/blender/build_tempest_cockpit.py`
+and `tools/blender/tempest_dial_atlas.py` reuse the Spitfire panel/sidewall
+recipe with a Gyro Gunsight Mk II and a 150 imp gal fuel dial, and
+`game/scripts/TempestCockpit.cs` implements the shared `IHeroCockpit`
+interface (`HeroCockpit.cs`). `AircraftVisual` loads the type's cockpit GLB
+only in cockpit view; the 2D overlay is off while a hero cockpit is active.
+The first pass is a geometry/material level match, not the photoreal texture
+pass: `validation.md` records the later AO/normal/wear work.
+
 ---
 
 ## 8. Integration + snapshots (column 8)
@@ -929,6 +938,34 @@ is **31 MB**.
     it disagrees with the published figure: the AN sheet is 5.74 m against
     the 5.36 m published, a 4 % scan scale note; do not compress the drawing
     to the published height.
+
+43. **The multi-object UV pack can collapse the atlas to a strip.** Blender
+    4.5.17's `bpy.ops.uv.pack_islands` after a multi-object `smart_project`
+    packed every Tempest island into an 18 %-wide column; the 4K albedo was
+    black outside the strip and the painted model vanished. Per-object
+    `smart_project` followed by a deterministic grid (4 columns x 3 rows,
+    margin 0.004) gave every mesh a full cell and the bake covered the atlas.
+    Check `ExteriorStatic` UV bounds (they should span most of 0..1) and look
+    at the albedo before capturing; a mostly black atlas is a pack failure,
+    not a paint failure. The bake projects by world position, so the cell
+    layout only costs resolution.
+44. **A thin antenna mast in the side mask is not the fuselage top.** The
+    Tempest card's mast column at s 6.3 m reached 0.3 m above the spine; the
+    `FUSELAGE_TOP` curve took it as a station and lofted a 0.3 m spike into
+    the rear fuselage (part bbox z +0.87 at s 5.9, and a visible hump). Window
+    the mast station (6.15-6.55 m) and model the mast as a separate cylinder.
+    The same applies to pitot/vent columns in the bottom curve: window the
+    under-wing vent and keep it as a thin separate part inside the drawn
+    envelope; a 0.12 m over-long vent shifted the whole side alignment.
+45. **A plan's cannon barrels can set the wing leading edge.** The Tempest
+    card's wing run at the gun stations is the wing plus the short Hispano
+    barrels; `BP.planform` picks the longest run, so the LE at |x| 2.6-2.9 m
+    came out about 0.2 m ahead of the neighbouring stations and the top
+    overlay showed a model-only blue strip along the whole LE. Check the LE
+    at two stations either side of each gun, and either drop the merged
+    barrel run or cap `y_max` below the barrel tip; keep the barrels as
+    separate detail. A low-resolution card can still pass the gate with the
+    strip, but report it rather than calling the LE perfect.
 
 ---
 

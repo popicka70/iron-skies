@@ -1,0 +1,116 @@
+{
+  "source": "build/blueprint-src/tempest-v/tempest-v-FM30-30-1944-p201.png",
+  "source_url": "https://www.maritime.org/doc/id/fm30-30-air/img/sheet201.jpg",
+  "author": "U.S. War Department FM 30-30 / Navy Department BUAER 3, Supplement Two (August 1944), sheet 201",
+  "license": "Public domain",
+  "note": "Recognition card 'TEMPEST V' (R.A.F., Hawker), sheet 201 of the August 1944 Supplement Two to FM 30-30 / BUAER 3 (AN-OPNAV-P24-100). Solid silhouettes: front (top), plan (nose-up) and side (nose-left); printed span 41 ft 0 in (12.50 m) and length 33 ft 8 in (10.26 m). The card is the production Tempest V with the short Hispano Mk V barrels, bubble canopy, chin radiator and enlarged fin/tailplane, i.e. the target variant; no variant exclusion band is used. The scan is 1000 x 648 px (~23 px/m on the views), a low-resolution card, so the mask edges are quantised to about 4 cm; the card is nevertheless the right variant and the only accessible public-domain Tempest V 3-view. US federal government work, public domain (17 U.S.C. 105).",
+  "threshold": 150,
+  "upsample": 4,
+  "close_px": 0,
+  "blob_min_px": 40,
+  "clean": {
+    "input": "docs/art/reference/tempest-v/tempest-v-FM30-30-1944-p201.jpg",
+    "ops": [
+      {
+        "polygon": [
+          [
+            804,
+            474
+          ],
+          [
+            807,
+            467
+          ],
+          [
+            813,
+            463
+          ],
+          [
+            824,
+            461
+          ],
+          [
+            836,
+            462
+          ],
+          [
+            846,
+            467
+          ],
+          [
+            852,
+            472
+          ],
+          [
+            852,
+            474
+          ]
+        ],
+        "value": 0,
+        "why": "ink the bubble-canopy glazing interior inside its drawn frame; the light glazing is background to the flood fill and would cut the canopy out of the side silhouette (playbook lesson 3)"
+      },
+      {
+        "polygon": [
+          [
+            734,
+            484
+          ],
+          [
+            778,
+            484
+          ],
+          [
+            778,
+            510
+          ],
+          [
+            734,
+            510
+          ]
+        ],
+        "value": 0,
+        "why": "ink the chin-radiator matrix behind its drawn intake lip; the light matrix is an internal detail, the model fairing is solid there"
+      }
+    ]
+  },
+  "views": {
+    "side": {
+      "crop": [
+        2840,
+        1740,
+        3880,
+        2080
+      ],
+      "flip_x": true,
+      "length_m": 10.26,
+      "fill_holes": true,
+      "close_px": 12
+    },
+    "top": {
+      "crop": [
+        2720,
+        760,
+        3940,
+        1740
+      ],
+      "rotate": -90,
+      "length_m": 10.26,
+      "span_m": 12.5,
+      "fill_holes": true,
+      "close_px": 10
+    },
+    "front": {
+      "crop": [
+        2680,
+        400,
+        3980,
+        720
+      ],
+      "fill_holes": true,
+      "span_m": 12.5,
+      "tolerance_m": 0.05,
+      "note": "The card's head-on silhouette is drawn with the gear retracted; the model keeps the published wide-track gear and the 5.5 degree outer-panel dihedral, so the front IoU is reported, not used to bend the model.",
+      "close_px": 10
+    }
+  }
+}

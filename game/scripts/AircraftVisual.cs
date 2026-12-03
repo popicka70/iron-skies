@@ -30,7 +30,7 @@ public sealed partial class AircraftVisual : Node3D
     private Node3D? _legacyCanopyFrame;
     private Node3D? _fuselageCentre;
     private Node3D? _cockpitInterior;
-    private SpitfireCockpit? _heroCockpit;
+    private IHeroCockpit? _heroCockpit;
     private bool _heroCockpitTried;
     private readonly Dictionary<string, Node3D> _needles = new();
     private DamageDecals? _damageDecals;
@@ -304,6 +304,7 @@ public sealed partial class AircraftVisual : Node3D
             "fw190-a8" => 9.00f,
             "p47d-25" => 11.00f,
             "typhoon-1b" => 9.732f,
+            "tempest-v" => 10.26f,
             _ => 9.55f,
         };
         _imposter = new Sprite3D
@@ -342,6 +343,7 @@ public sealed partial class AircraftVisual : Node3D
             "fw190-a8" => 1.65f,
             "p47d-25" => 1.855f,
             "typhoon-1b" => 2.135f,
+            "tempest-v" => 2.135f,
             _ => 1.65f,
         };
 
@@ -523,11 +525,15 @@ public sealed partial class AircraftVisual : Node3D
         {
             _canopy.Visible = !active;
         }
-        if (active && useHeroCockpit && !_heroCockpitTried && _aircraftId == "spitfire-mk9")
+        if (active && useHeroCockpit && !_heroCockpitTried
+            && (_aircraftId == "spitfire-mk9" || _aircraftId == "tempest-v"))
         {
             _heroCockpitTried = true;
-            _heroCockpit = SpitfireCockpit.Load(
-                this, "res://assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb");
+            _heroCockpit = _aircraftId == "spitfire-mk9"
+                ? SpitfireCockpit.Load(
+                    this, "res://assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb")
+                : TempestCockpit.Load(
+                    this, "res://assets/aircraft/tempest-v/model/tempest-v_cockpit.glb");
         }
         if (_heroCockpit is not null)
         {
