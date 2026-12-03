@@ -154,9 +154,11 @@ continues to y = -1.78 m. The asset metadata now selects `Malcolm hood`.
 ### Hero cockpit (spec 0016)
 
 Late G-6 with the side-hinged **Erla Haube**, rear clear armour and Revi 16 B.
-The installed exterior defines the canopy loft and bow positions; the detailed
-cockpit adds the inner flanges, glazing, hinges and armour without changing
-the exterior GLB. The museum R3 informs equipment shapes, not canopy geometry.
+The installed exterior defines the sill and crown stations. The inside view
+uses flat roof/side panels, straight bows and a heavily framed windscreen
+instead of the exterior's silhouette loft; the exterior frame triangles are
+only split into a separate node. The museum R3 informs equipment shapes,
+not canopy geometry.
 
 | Source | Use | Ships |
 | --- | --- | --- |
@@ -1076,7 +1078,8 @@ Shape notes and drawing deltas:
 | --- | --- | --- | --- | --- |
 | US War Department FM 30-30 / Navy Department BUAER 3, *Aircraft Recognition Pictorial Manual*, AN-OPNAV-P24-100, **Supplement Two, August 1944, sheet 201**, card "TEMPEST V" (R.A.F., Hawker, England) — <https://www.maritime.org/doc/id/fm30-30-air/sheet201.htm>, scan <https://www.maritime.org/doc/id/fm30-30-air/img/sheet201.jpg> | front, plan and side masks; printed span 41 ft 0 in and length 33 ft 8 in | **Public domain** (US federal work, 17 U.S.C. § 105) | committed as `docs/art/reference/tempest-v/tempest-v-FM30-30-1944-p201.jpg` with a sibling `.LICENSE`; model CC BY 4.0 | The sheet is the **right variant**: production Tempest V with the short Hispano Mk V barrels, bubble canopy, chin radiator and the enlarged fin/tailplane, dated August 1944. Solid ink silhouettes: front (top), plan nose-up, side nose-left. The scan is only 1000 × 648 px (≈23 px/m on the 290 px plan), so mask edges are quantised to about 4 cm; it is nevertheless the only accessible public-domain Tempest V three-view and is used without a variant exclusion band. Masks are flood fills of the drawing's own lines (per-view `close_px`, `fill_holes`, and two ink ops for the glazing and radiator matrix); no typed `silhouette_polygon`. |
 | A&AEE Boscombe Down, *Tempest V JN.731 (Sabre IIA) performance and position-error measurements*, 1 May 1944, transcribed at <https://www.wwiiaircraftperformance.com/org/tempest/tempest-V.html> | performance anchors: 378 mph at sea level, 411 mph at 6,600 ft (MS gear), 432 mph at 18,400 ft (FS gear), 3,815 ft/min MS and 2,680 ft/min FS climb, 2.9 / 6.85 / 14.3 min to 10,000 / 20,000 / 30,000 ft, 34,000 ft service ceiling | public data / UK Crown Copyright expired (published 1944; 50-year term ended 1994) | no (numbers cited in `validation.md`) | Sabre IIA at +9 lb boost; the report notes full boost was not obtained and gives the adjusted 378/432 mph figures. JN.798 (Sabre IIB) gave 436 mph at 18,400 ft. |
-| Air Ministry, *Pilot's Notes for Tempest V*, A.P. 2458C-P.N., July 1944 | weights, engine limits, stall and landing speeds, propeller and equipment fit | UK Crown Copyright expired (published July 1944; 50-year term ended 1994) | no (facts cited only) | Not available as a committed scan; the figures used are the ones repeated by the published summaries below. |
+| Air Ministry, *Pilot's Notes for Tempest V*, A.P. 2458C-P.N., July 1944 ([fig. 1](https://obibooks.com/air/pdfcover/tempest5-5.pdf), [p. 6](https://obibooks.com/air/pdfcover/tempest5-1.pdf)) | weights, engine limits, stall and landing speeds, propeller and equipment fit; instrument panel and fuel group | UK Crown Copyright expired (published July 1944; 50-year term ended 1994) | no (facts cited only) | Fig. 1 places the central flight cluster below the service ledge, with engine and fuel instruments to the pilot's right. Page 6 identifies the main 76 imp gal instrument and the paired inter-spar/nose windows. No photo used as texture input. |
+| [IWM ATP 10983F](https://www.iwm.org.uk/collections/item/object/205127141) and [EJ693 restoration, The Hawker Tempest Page](https://hawkertempest.newchurchvillage.org/index.php/indetail/walkarounds/295-walkaround-hawker-tempest-mk-v-ej693.html), photos 3–5 | visual cross-checks for the seat, lowered cockpit equipment and windscreen structure | reference only | no | HM595 is a prototype; its panel is not the production layout authority. EJ693 shows restoration work rather than wartime finish. No source artwork copied. |
 | Hawker/Sabre published summaries: Wikipedia "Hawker Tempest", airvectors.net, migflug, airpages.ru, BAE Systems Heritage; Napier Sabre IIA/IIB ratings 2,180–2,260 hp | dimensions 12.50 × 10.26 m, 28.06 m², empty 4,128 kg, loaded 5,171 kg, max 6,190 kg, 4.88 m track, 4.27 m prop, 4 × 20 mm Hispano Mk V with 150–162 rpg | facts, no asset copied | no | Cross-checks only; the committed card is the geometry authority. The spread in secondary sources is recorded in `validation.md`. |
 
 Shape notes:

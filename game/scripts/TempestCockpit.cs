@@ -61,9 +61,10 @@ internal sealed class TempestCockpit : IHeroCockpit
             || root.FindChild("CockpitStructure", true, false) is not MeshInstance3D structure
             || root.FindChild("HoodPane", true, false) is not MeshInstance3D hood
             || root.FindChild("ArmourPane", true, false) is not MeshInstance3D armour
-            || root.FindChild("ReflectorPane", true, false) is not MeshInstance3D reflector)
+            || root.FindChild("ReflectorPane", true, false) is not MeshInstance3D reflector
+            || root.FindChild("CabinShadow", true, false) is not MeshInstance3D cabinShadow)
         {
-            GD.PushError($"[cockpit] {path} is missing a glazing or panel mesh; retaining legacy panel.");
+            GD.PushError($"[cockpit] {path} is missing a glazing, panel or shadow mesh; retaining legacy panel.");
             root.Free();
             return null;
         }
@@ -71,17 +72,20 @@ internal sealed class TempestCockpit : IHeroCockpit
         var horizon = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/cockpit_horizon.gdshader") };
         horizonMesh.MaterialOverride = horizon;
         horizonMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        SpitfireCockpit.SetGlass(hood, 0.016f, false, 0);
-        SpitfireCockpit.SetGlass(armour, 0.045f, false, 1);
-        SpitfireCockpit.SetGlass(reflector, 0.06f, true, 2);
+        Shader passiveGlass = GD.Load<Shader>("res://assets/shaders/cockpit_passive_glass.gdshader");
+        FighterCockpit.SetPassiveGlazing(hood, passiveGlass, 0.016f, 0);
+        FighterCockpit.SetPassiveGlazing(armour, passiveGlass, 0.045f, 1);
+        SpitfireCockpit.SetGlass(reflector, 0.045f, true, 2, gyroPattern: true);
         if (root.FindChild("QuarterPanes", true, false) is MeshInstance3D quarter)
         {
-            SpitfireCockpit.SetGlass(quarter, 0.019f, false, 0);
+            FighterCockpit.SetPassiveGlazing(quarter, passiveGlass, 0.019f, 0);
         }
         if (root.FindChild("GaugeGlazing", true, false) is MeshInstance3D gauges)
         {
-            SpitfireCockpit.SetGlass(gauges, 0.016f, false, 1);
+            FighterCockpit.SetPassiveGlazing(gauges, passiveGlass, 0.016f, 1);
         }
+        cabinShadow.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
+        structure.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         SpitfireCockpit.SetFinishes(structure);
         SpitfireCockpit.AddSkyBounce(root, hood, armour, reflector);
         root.Name = "CockpitInteriorHero";
@@ -121,10 +125,9 @@ internal sealed class TempestCockpit : IHeroCockpit
         SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0, 150));
         SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, 120));
 
-        // The sim has one fuel store. Display the nominal 150 imp gal
-        // internal installation; the gauge is calibrated 0-150.
+        // The sim has one fuel store; project its fraction onto the main-tank scale.
         double fraction = sim.State.FuelKg / sim.Definition.FuelMassKg;
-        SetAngle("NeedleFuel", Linear(Math.Clamp(150 * fraction, 0, 150), 0, 150));
+        SetAngle("NeedleFuel", Linear(76 * fraction, 0, 76));
     }
 
     private void SetAngle(string name, float clockwiseDegrees) =>

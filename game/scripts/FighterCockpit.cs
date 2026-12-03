@@ -170,7 +170,7 @@ internal sealed class FighterCockpit
         EmissionEnergyMultiplier = 0.62f,
     };
 
-    private static void SetPassiveGlazing(MeshInstance3D mesh, Shader shader, float opacity, int priority)
+    internal static void SetPassiveGlazing(MeshInstance3D mesh, Shader shader, float opacity, int priority)
     {
         var material = new ShaderMaterial { Shader = shader, RenderPriority = priority };
         material.SetShaderParameter("opacity", opacity);
