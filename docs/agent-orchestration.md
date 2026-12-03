@@ -232,7 +232,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Take-off validation | `iron-skies-wt/takeoff-val` / `feature/0011-takeoff-validation` | P `mai-code-2` (cap 300) | `takeoff-validation.md` | column 5 for B-26B (unticked), A-20G, He 111, Tempest V against cited runs. (Torque pilot merged `000159b`: default golden 612 m; torque on for Spitfire/Typhoon/Bf 109) |
 | Bf 109 K-4 (W2-05) | `iron-skies-wt/bf109-k4` / `feature/0011-bf109-k4` | C deepseek | `bf109-k4.md` | all 8 columns from the G-6; measured cockpit frame gate; tolerances are hard. (Forest-disc fix merged `ac9e6a2`) |
 | Water look (spec 0014) | `iron-skies-wt/water-look` / `feature/0014-water-look` | C deepseek | `water-look.md` | Fresnel/sky reflection, glint, flow-aligned normals, depth colour, soft shores, sea waves; ≤ +5 %. (Water rollout merged `28d28b4`: 20 region packs installed, review corridors retired) |
-| Fw 190 D-9 (W2-06) | `iron-skies-wt/fw190-d9` / `feature/0011-fw190-d9` | C deepseek | `fw190-d9.md` | all 8 columns; cockpit from the A-8 with a measured frame-to-glazing gate (≤ 1 cm). (Spitfire XIV merged `cd0dd9d`: columns 1–4/6/8; 5 climb +7.7 % and prop clearance 0.06 m; 7 crude windscreen) |
+| Ju 52/3m (W2-12) | `iron-skies-wt/ju52-3m` / `feature/0011-ju52-3m` | C deepseek | `ju52-3m.md` | tier B tri-motor, corrugated skin; hard tolerances. (Fw 190 D-9 merged `a4cfcf0`: columns 1–6/8; first cockpit through the measured frame gate) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
