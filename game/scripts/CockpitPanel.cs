@@ -6,7 +6,7 @@ namespace IronSkies.Game;
 
 /// <summary>
 /// Cockpit instrument overlay: airspeed, artificial horizon, altimeter, engine cluster
-/// and warning lamps. Drawn in 2D over the 3D cockpit; only visible in cockpit view.
+/// and warning lamps. Kept for legacy interiors and available as a hero cockpit opt-in.
 /// </summary>
 public sealed partial class CockpitPanel : Control
 {

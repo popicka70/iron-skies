@@ -38,6 +38,28 @@ nose **+Y**, up **+Z**, right **+X**, metres. Export converts to Godot **−Z fo
 
 ## Spitfire LF Mk IX
 
+### Hero cockpit (spec 0016)
+
+High-back Merlin 66 LF Mk IX with the **Mk II reflector sight**, not the later
+Gyro Mk II fit. Exterior LODs retain their original hood; the pilot view uses
+a higher-resolution replacement hood and windscreen.
+
+| Source | Use | Licence | Shipped |
+| --- | --- | --- | --- |
+| Air Ministry, [A.P.1565J, P & L, *Pilot's Notes for Spitfire IX, XI & XVI*](https://stephentaylorhistorian.com/wp-content/uploads/2020/04/spitfire-ix-xi-xvi.pdf), 2nd edition, Part V figs. 1–3 | Fig. 1 panel hierarchy/controls; figs. 2–3 port/starboard trim, quadrant, gear gate, plumbing and pedals | Air Ministry original; linked scan for reference only | no |
+| RAF official photographer, [IWM CH 3349](https://www.iwm.org.uk/collections/item/object/205444225), wartime close cockpit view | Compass mount, relative depth of the throttle, pedals, panel and sight support; layout authority remains the Mk IX notes | IWM Non-Commercial, private reference only | no |
+| RAF official photographer, [IWM CH 1205 annotation](https://www.iwm.org.uk/collections/item/object/205441746) | Corroborates groupings, reflector-era fit and control names; not a Mk IX scale drawing | IWM collection, reference only | no |
+| Jan Suchý, [`Kbely_museum_spitfire_310.jpg`](https://commons.wikimedia.org/wiki/File:Kbely_museum_spitfire_310.jpg) | Slim hood bow, bulged Perspex, and frame-to-skin transition; restored airframe, not a 1944 equipment authority | Public domain | no |
+| Flt Lt Woodbine, `CNA2829`, 601 Squadron at Venafro, May 1944 | Period installation cross-check from the tail; not useful for panel colours | Public domain | no |
+| Ad Meskens, PH-OUQ Antwerp walkaround, frames 11 and 14 | Restored canopy/airframe junction and finish comparison; do not copy this restored hood fit | CC BY-SA 4.0 | no |
+
+The monochrome AP panel shows a dark main instrument board and separate dark
+blind-flying plate, not a green panel. It cannot establish exact paint hues.
+The LF IX uses near-black crackle and a slightly darker plate against
+cockpit-green alloy structure as an interpretation, not a paint-chip match.
+
+### Exterior
+
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
 | Wikimedia Commons, `Category:Supermarine Spitfire Mk IX` — https://commons.wikimedia.org/wiki/Category:Supermarine_Spitfire_Mk_IX | walkaround, panel lines, gear bays, cockpit | varies per file (CC BY-SA / PD) | no | check each file page before download |

@@ -1108,9 +1108,10 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _hud.Visible = _hudVisible;
-        _crosshair.Visible = _hudVisible;
         _camera.Near = _cameraMode == CameraMode.Cockpit ? 0.05f : 1.0f;
         _playerVisual.SetCockpitView(_cameraMode == CameraMode.Cockpit);
+        bool heroCockpit = _playerVisual.HasActiveHeroCockpit;
+        _crosshair.Visible = _hudVisible && !heroCockpit;
 
         Vector3 position = SimBridge.ToGodot(
             _localSim.State.Position, _renderOrigin);
@@ -1127,7 +1128,8 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_cameraMode == CameraMode.Cockpit)
         {
-            Vector3 eye = position + up * 0.66f - basis.Z * 0.05f;
+            Vector3 eye = position + up * (heroCockpit ? 0.72f : 0.66f)
+                + basis.Z * (heroCockpit ? 0.05f : -0.05f);
             Basis look = basis.Rotated(Vector3.Up, _lookYaw);
             look = look.Rotated(look.X, _lookPitch);
             _camera.GlobalTransform = new Transform3D(look, eye);
