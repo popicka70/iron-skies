@@ -37,6 +37,17 @@ style = "gothic"
 replace_generic = true
 
 [[landmark]]
+id = "arc-de-triomphe"
+name = "Arc de Triomphe de l'Étoile"
+kind = "castle"
+model = "arc-de-triomphe"
+model_heading_deg = 21.3 # The wide elevations face the avenue, along local ±Y.
+source = "osm"
+osm = "way/226413508"
+height_m = 49.54
+replace_generic = true
+
+[[landmark]]
 id = "sacre-coeur"
 name = "Basilique du Sacré-Cœur de Montmartre"
 kind = "cathedral"
