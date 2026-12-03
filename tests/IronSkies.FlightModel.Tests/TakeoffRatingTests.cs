@@ -68,7 +68,15 @@ public sealed class TakeoffRatingTests
             """
             {
               "id": "rating-test", "displayName": "Rating test",
+              "wingAreaM2": 22.5, "wingSpanM": 11.2, "meanChordM": 2,
+              "emptyMassKg": 3000, "fuelMassKg": 400,
+              "ixxKgM2": 1200, "iyyKgM2": 2200, "izzKgM2": 3200,
+              "alphaStallDeg": 16, "stallBlendDeg": 3,
               "maxStaticThrustN": 8000, "enginePowerHp": [[0, 1000], [10000, 800]],
+              "propellerEfficiency": 0.85, "fuelBurnKgPerSecondAtFullThrottle": 0.05,
+              "idleRpm": 600, "maxRpm": 3000, "rpmLagSeconds": 1,
+              "maxManifoldPressureInHg": 44, "boostLimitSeconds": 300,
+              "coolantMaxC": 135, "oilMaxC": 95,
               "takeoffPowerW": 1200000, "takeoffRpm": 2900,
               "takeoffManifoldInHg": 52, "takeoffAltitudeLimitM": 1000,
               "takeoffTimeLimitS": 60,
@@ -124,7 +132,15 @@ public sealed class TakeoffRatingTests
             """
             {
               "id": "rating-test", "displayName": "Rating test",
+              "wingAreaM2": 22.5, "wingSpanM": 11.2, "meanChordM": 2,
+              "emptyMassKg": 3000, "fuelMassKg": 400,
+              "ixxKgM2": 1200, "iyyKgM2": 2200, "izzKgM2": 3200,
+              "alphaStallDeg": 16, "stallBlendDeg": 3,
               "maxStaticThrustN": 8000, "enginePowerHp": [[0, 1000], [10000, 800]],
+              "propellerEfficiency": 0.85, "fuelBurnKgPerSecondAtFullThrottle": 0.05,
+              "idleRpm": 600, "maxRpm": 3000, "rpmLagSeconds": 1,
+              "maxManifoldPressureInHg": 44, "boostLimitSeconds": 300,
+              "coolantMaxC": 135, "oilMaxC": 95,
               "takeoffPowerW": 1200000, "takeoffAltitudeLimitM": 1000,
               "takeoffTimeLimitS": 60,
               "engines": [

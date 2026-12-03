@@ -165,7 +165,7 @@ public static class AircraftLoader
             OilMaxC = dto.OilMaxC,
             TakeoffPowerW = dto.TakeoffPowerW ?? 0.0,
             TakeoffRpm = dto.TakeoffRpm ?? 0.0,
-            TakeoffManifoldPressureInHg = dto.TakeoffManifoldPressureInHg ?? 0.0,
+            TakeoffManifoldPressureInHg = dto.TakeoffManifoldInHg ?? 0.0,
             TakeoffAltitudeLimitM = dto.TakeoffAltitudeLimitM ?? 0.0,
             TakeoffTimeLimitS = dto.TakeoffTimeLimitS ?? 0.0,
             StructuralHealth = dto.StructuralHealth > 0.0 ? dto.StructuralHealth : 1000.0,
@@ -278,8 +278,8 @@ public static class AircraftLoader
                 TakeoffPowerW = engine.TakeoffPowerW ?? dto.TakeoffPowerW ?? 0.0,
                 TakeoffRpm = engine.TakeoffRpm ?? dto.TakeoffRpm ?? 0.0,
                 TakeoffManifoldPressureInHg =
-                    engine.TakeoffManifoldPressureInHg
-                    ?? dto.TakeoffManifoldPressureInHg
+                    engine.TakeoffManifoldInHg
+                    ?? dto.TakeoffManifoldInHg
                     ?? 0.0,
                 TakeoffAltitudeLimitM =
                     engine.TakeoffAltitudeLimitM ?? dto.TakeoffAltitudeLimitM ?? 0.0,
@@ -359,7 +359,7 @@ internal sealed class AircraftDto
     public double OilMaxC { get; init; } = 95.0;
     public double? TakeoffPowerW { get; init; }
     public double? TakeoffRpm { get; init; }
-    public double? TakeoffManifoldPressureInHg { get; init; }
+    public double? TakeoffManifoldInHg { get; init; }
     public double? TakeoffAltitudeLimitM { get; init; }
     public double? TakeoffTimeLimitS { get; init; }
     public double StructuralHealth { get; init; } = 1000.0;
@@ -393,7 +393,7 @@ internal sealed class EngineDto
     public double? OilMaxC { get; init; }
     public double? TakeoffPowerW { get; init; }
     public double? TakeoffRpm { get; init; }
-    public double? TakeoffManifoldPressureInHg { get; init; }
+    public double? TakeoffManifoldInHg { get; init; }
     public double? TakeoffAltitudeLimitM { get; init; }
     public double? TakeoffTimeLimitS { get; init; }
 }
