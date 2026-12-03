@@ -82,6 +82,17 @@ COG_S = 5.36
 SPINNER_TIP_Y = COG_S
 THRUST_Z = 0.0
 
+# Vertical CoG frame. The sim body frame is +X forward, +Y right, +Z down, with
+# the origin at the CoG (GearLeg.cs). `engines[].positionM.z = -0.835` therefore
+# places the thrust line 0.835 m above the CoG. The visual thrust axis (the
+# spinner/prop-hub centre, NACELLE_Z below) sits at +0.6246 m in the pre-shift
+# build frame, so the origin that is the CoG is 0.835 - 0.6246 = 0.2104 m above
+# the current origin. Shift the whole model up by that amount at the end of the
+# build so the rendered airframe rotates about the sim CoG; engine z stays
+# -0.835. (The brief's 0.835 is the thrust-line height above the CoG, not the
+# mesh shift: the visual origin was 0.625 m below the thrust line, not on it.)
+COG_Z_SHIFT = 0.835 - 0.6246
+
 
 def _y(s: float) -> float:
     """Model Y of a station measured aft of the nose tip."""
@@ -856,6 +867,19 @@ def consolidate(exterior):
     join_meshes("ExteriorStatic", static, exterior)
 
 
+def shift_to_cog():
+    """Move the finished visual model so its origin is the sim CoG.
+
+    The paint bake and the per-part bounds are computed in the drawing frame;
+    this is a pure world +Z translation of every root object, so a child of a
+    moving empty (propeller blades, gear parts) follows exactly once.
+    """
+    for obj in bpy.data.objects:
+        if obj.parent is None:
+            obj.location.z += COG_Z_SHIFT
+    bpy.context.view_layer.update()
+
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     model_dir = os.path.join(root, "game", "assets", "aircraft", "a20g", "model")
@@ -922,7 +946,8 @@ def main():
             hi = [max(p[i] for p in pts) for i in range(3)]
             print(f"BOUNDS {name}: x {lo[0]:.3f}..{hi[0]:.3f} ({hi[0]-lo[0]:.3f}) "
                   f"y {lo[1]:.3f}..{hi[1]:.3f} ({hi[1]-lo[1]:.3f}) "
-                  f"z {lo[2]:.3f}..{hi[2]:.3f} ({hi[2]-lo[2]:.3f})")
+                  f"z {lo[2]+COG_Z_SHIFT:.3f}..{hi[2]+COG_Z_SHIFT:.3f} "
+                  f"({hi[2]-lo[2]:.3f})")
 
     if os.environ.get("A20G_ALL_BOUNDS"):
         import mathutils
@@ -970,6 +995,9 @@ def main():
             attr = obj.data.color_attributes.get("paint_side")
             if attr is not None:
                 obj.data.color_attributes.remove(attr)
+
+    # Move the finished visual frame onto the sim CoG (pure +Z translation).
+    shift_to_cog()
 
     scene = bpy.context.scene
     scene["aircraft_id"] = "a20g"

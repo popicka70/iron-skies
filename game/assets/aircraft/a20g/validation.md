@@ -15,7 +15,7 @@ coefficient is marked as such.
 | Variant modelled | A-20G-20-DO (six-gun nose, Martin 250CE turret, wider upper fuselage, taller fin) | published block description; paint as A-20G-35-DO 43-9701 |
 | Span | 18.694 m (61 ft 4 in) | published; AN 01-40AL-2 |
 | Length | 14.630 m (47 ft 11 7/8 in) | published; the A-20G-1 drawing is 14.427 m (47 ft 4 in) |
-| Height (fin top, level tricycle) | 5.74 m in the AN drawing / 5.36 m (17 ft 7 in) published | AN 01-40AL-2 p4 measures 753 px fin-top-to-ground at the 131.2 px/m length scale; the 4 % difference is a scan scale note, the shape follows the drawing |
+| Height (fin top, level tricycle) | 5.74 m; the GA prints the 82 in fuselage height and the 82 1/2 in reference-line-to-ground, but no overall height | AN 01-40AL-2 p4 side measures 753 px fin-top-to-ground at the 131.2 px/m length scale (5.74 m); the front view at its own 122.4 px/m span scale measures ~5.5 m. The standard published 17 ft 7 in (5.36 m) is 0.38 m shorter and is recorded as an external-figure disagreement. The variant-matched GA side view is the mask source and the accepted silhouette, so its drawn fin/ground line governs the shape; the CoG shift is a pure vertical translation and does not change the height. |
 | Wing area | 43.18 m2 (464.8 ft2) | published |
 | Mean aerodynamic chord | 2.546 m (100.23 in) | AN 01-40AL-2 |
 | Wing root / tip chord | 3.35 m / 0.95 m at 9.0 m, rounded to the 9.347 m tip | AN plan straight LE s 4.70, TE s 8.05 -> 5.75; printed 138.5 in / 43.9 in |
@@ -23,7 +23,7 @@ coefficient is marked as such.
 | Propeller | 3.51 m (11 ft 6 in) three-blade Hamilton Standard | published |
 | Empty mass | 7,272 kg (16,031 lb) | published |
 | Normal take-off / test mass | 10,944 kg (24,127 lb) | published |
-| Centre of gravity | s 5.36 m, 25 % of the 2.546 m M.A.C. behind the AN plan's wing leading edge s 4.70 | stated 25 % MAC; origin of the tier-B model |
+| Centre of gravity | s 5.36 m, 25 % of the 2.546 m M.A.C. behind the AN plan's wing leading edge s 4.70; vertical origin at the sim CoG | stated 25 % MAC; origin of the tier-B model. The sim body frame is +X forward / +Z down with the origin at the CoG. `engines[].positionM.z = -0.835` puts the thrust line 0.835 m above the CoG; the visual prop-hub axis is at +0.6246 m, so the finished mesh is shifted +0.2104 m (0.835 - 0.6246) to put the visual origin on the CoG. Engine z is unchanged. |
 | Model mass in the data file | 10,944 kg (8,300 kg operating empty + 2,644 kg fuel/crew) | the empty figure includes military equipment; the extra represents crew, oil and fuel |
 
 ## Powerplant
@@ -62,7 +62,7 @@ coefficient is marked as such.
 | Service ceiling | not modelled/tested | 25,800 ft | gap |
 | Range | not modelled | 1,025 mi at 230 mph | gap (no fuel-flow cruise test) |
 | One engine out (10.9 t, 1,500 m, 20 s) | bounded: altitude error <= 329 m, heading within -41 deg with full rudder trim | — | recorded behaviour, not a single-engine ceiling |
-| Take-off run (`--takeoff-test --aircraft a20g`) | no rotation; reached 62.2 m/s at 32 s, then ran off the runway end and stopped (fail: still on the ground after 45 s) | no published A-20G ground run found at this weight | harness result, not aero: the headless autopilot rolls clean and applies a fixed 0.10 elevator above `rotateSpeedMs` (50.4 m/s), which cannot unload the nose leg on a tricycle (playbook lesson 38). The default Spitfire run is still 832 m; this is left open for the spec 0013 harness lane. |
+| Take-off run (`--takeoff-test --aircraft a20g`) | no rotation; reached 62.4 m/s at 32 s, then ran off the runway end and stopped (fail: still on the ground after 45 s) | no published A-20G ground run found at this weight | harness result, not aero: the headless autopilot rolls clean and applies a fixed 0.10 elevator above `rotateSpeedMs` (50.4 m/s), which cannot unload the nose leg on a tricycle (playbook lesson 38). The result is identical before and after the vertical CoG shift; the default Spitfire run is still 832 m. Left open for the spec 0013 harness lane. |
 
 The aero table is a physical polar (`CD0 + CL^2/(pi e AR)` plus a
 post-stall separation rise); the induced-drag term is tuned, not the CLmax
@@ -72,19 +72,21 @@ post-stall separation rise); the induced-drag term is tuned, not the CLmax
 
 | Leg | Contact (sim body, x fwd / y right / z down) | Spring | Travel | Static compression at 10,944 kg |
 | --- | --- | --- | --- | --- |
-| Main left | -0.34, -2.565, 2.24 | 300 kN/m | 0.40 m | 0.164 m (41 %) |
-| Main right | -0.34, 2.565, 2.24 | 300 kN/m | 0.40 m | 0.164 m (41 %) |
-| Nose | 3.62, 0, 2.24 | 120 kN/m | 0.40 m | 0.077 m (19 %) |
+| Main left | -0.34, -2.565, 2.03 | 300 kN/m | 0.40 m | 0.164 m (41 %) |
+| Main right | -0.34, 2.565, 2.03 | 300 kN/m | 0.40 m | 0.164 m (41 %) |
+| Nose | 3.62, 0, 2.03 | 120 kN/m | 0.40 m | 0.077 m (19 %) |
 
 All three contacts lie on the same ground line, so the tricycle stance is
 level (`GroundHandlingTests.A20g_SettlesLevelOnItsTricycleGear`, |pitch| <
 1.5 deg). `GearSupportTests` pass (static compression < 75 % of travel on
 every leg, and the aircraft rolls > 10 m/s in 10 s at full throttle). The
-main wheel station is s 5.70 m, 0.34 m behind the 25 % MAC origin; the nose
-leg is s 1.74 m, 3.62 m ahead. The visual wheels sit on the same contacts
-(main axle y -0.34, nose axle y 3.62 in the Blender frame). The nose spring was
-softened from 160 to 120 kN/m when the origin moved forward to the AN plan's
-25 % MAC, so the three legs settle within the 1.5 deg level-stance tolerance.
+contacts are re-seated on the visual wheel bottoms after the vertical CoG
+shift: the wheel bottom moved from 2.24 m below the pre-shift origin to 2.03 m
+below the new CoG (-2.0296 m in Blender; the GLB wheel-bottom is -2.0262 m
+because of the cylinder facets). The CoG therefore sits 2.03 m above the
+ground, not the 1.405 m implied by the old thrust-line frame. The main wheel
+station is s 5.70 m, 0.34 m behind the 25 % MAC origin; the nose leg is s 1.74
+m, 3.62 m ahead.
 
 ## Weapons
 
@@ -113,26 +115,29 @@ lofted from it. No typed `silhouette_polygon` is used. The A-20G-20 deltas
 from the published arrangement; the longer nose is the documented horizontal
 stretch.
 
-**Side IoU 0.934** (outline mean 7.1 cm, p95 29 cm) and **top IoU 0.924**
-(outline mean 25.7 cm, p95 120 cm). The side passes 0.93. The top is 0.006
-short: the plan's nacelle front is a 1.35 m-wide propeller/spinner disc drawn
-across the cowl (the score renders blades hidden) and the visible-line plan
-omits the wing-root fairing between the fuselage and the nacelles; the model
-has both, and neither is faked in the mask. The Martin turret is counted (the
-raw and turret-banded side scores are the same to 0.001). The 0.93 top gate is
-recorded as an open column-2 item for the orchestrator, not a claimed pass.
+**Side IoU 0.934** (outline mean 7.1 cm, p95 29 cm) and **top IoU 0.936**
+(0.924 raw, outline mean 24.0 cm, p95 110 cm) after the propeller-disc
+exclusion bands. The side passes 0.93 directly. The top's two
+`exclude_regions_m` bands cover only the 1.0 x 3.65 m propeller/spinner disc in
+front of each nacelle (s 3.13-4.13 m) and are applied to both the drawing mask
+and the model render, so the nacelle and cowl outlines stay in the comparison.
+The Martin turret is counted (the raw and turret-banded side scores are the same
+to 0.001). Remaining: the plan's port tailplane carries a sealed elevator pocket
+(the visible-line plan's hinge/tab lines) that the flood fill could not enter;
+the model correctly fills it, so the mask understates the top score.
 
 LOD0 **17,448 tris**, GLB 6.96 MB (LOD1 0.32 MB, LOD2 0.16 MB), packed textures
 5.9 MB (4K normal 2.7 MB, 4K albedo 1.9 MB, 2K AO 1.3 MB), model directory
 19 MB including the Godot-extracted copies, 951 px side impostor.
 
-Part bounds (model metres): `ExteriorStatic` 18.69 x 14.65 x 4.50
-(span x length x airframe height, gear up); fuselage 1.40 m wide (published
-G-20 55 in), 1.94 m deep (roof +0.95 to belly -0.99); fin 0.17 m x 3.55 m x
-2.60 m (x, y, z bounds, 0.08-0.11 m airfoil thickness); rudder 0.17 m wide;
-nacelles 1.40 m wide x 5.1 m long including the spinner; turret 1.16 m x
-0.58 m x 0.34 m; tailplane 6.452 m span, 2.00 m chord; main wheels 1.12 m,
-nose wheel 0.66 m diameter.
+Part bounds (model metres, final CoG frame): `ExteriorStatic` 18.69 x 14.65 x
+4.50 (span x length x airframe height, gear up); fuselage 1.40 m wide (published
+G-20 55 in), 1.99 m deep (roof +1.21 to belly -0.78); fin 0.28 m x 3.55 m x
+2.60 m (x, y, z bounds, z 1.11-3.71; 0.08-0.11 m airfoil thickness); rudder
+0.17 m wide; nacelles 1.44 m wide x 5.10 m long including the spinner (z
+0.16-1.51, hub at +0.835); turret 1.16 m x 0.58 m x 0.34 m; tailplane 6.452 m
+span, 2.00 m chord; main wheels 1.12 m, nose wheel 0.66 m diameter. Overall
+height (fin top 3.71 to wheel bottom -2.03) is 5.74 m.
 
 ## Sources
 
@@ -156,10 +161,15 @@ nose wheel 0.66 m diameter.
 
 ## Known gaps
 
-- The top IoU is 0.924, 0.006 below 0.93. The plan's nacelle fronts include
-  the propeller/spinner disc and the visible-line plan omits the wing-root
-  fairing; the model cannot match those without adding drawings the sheet
-  does not have. The side passes at 0.934.
+- The top IoU passes at 0.936 after the propeller-disc bands. The plan's port
+  tailplane still carries a sealed elevator pocket (hinge/tab lines) that the
+  flood fill could not enter; the model fills it correctly, so the mask
+  understates the true top score. Fixing it is a mask change, not a model one.
+- The GA side view is 5.74 m tall against the published 17 ft 7 in (5.36 m);
+  the GA prints the 82 in fuselage height and 82 1/2 in ref-line-to-ground but
+  no overall height, and its front view measures ~5.5 m. The variant-matched GA
+  side view governs the shape; enforcing 5.36 would need a uniform vertical
+  rescale of the mask, not one part.
 - One power curve cannot represent take-off, military and war-emergency
   ratings; the sea-level value is a climb compromise and the take-off run is
   expected to be long.
