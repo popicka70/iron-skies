@@ -420,6 +420,10 @@ LODs 50,204 / 27,028 / 10,148, 4,621,684 B, 0.9001 plan IoU; two GPU views.
 The R04 landmark-only merge wrote 11 entries, without changing suppression
 rings or cell/block records. Checker: 0 issues; digest
 `8d26de9266e4cf212ba9b9dc3459b2ebe140da98bb4a8302972248956a486b7b` (7,406 files).
+Tower Bridge adds open tower passages, closed bascule leaves, twin high-level
+trusses and side-span suspension chains in battleship grey: 58,844 / 25,404 /
+12,340 triangles, 5,095,772 B, 0.8440 plan IoU; two GPU views. The same
+ring suppresses the generic bridge deck.
 
 ### Phase 3 — Tier B continent
 
