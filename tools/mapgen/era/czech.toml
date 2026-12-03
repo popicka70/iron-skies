@@ -1,0 +1,503 @@
+# Era rules for Czechia, June 1944 (spec 0010 row R16, split R16a).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Copied from era/mitteldeutsch.toml (R22, the closest worked example); the key
+# structure is identical (TOML 1.0: inline tables stay on one line) and every
+# deviation is commented below.
+#
+# Playbook §6 and the R16 brief: one era and one palette cover the Czechia
+# bundle; the palette's variants carry the regional range:
+# * Bohemia/Moravia: baroque and stucco towns in whitewash, cream and pale
+#   ochre, red tile and grey slate, steep 45-58° roofs; the compact village
+#   with a gabled stucco house and a barn on the same range.
+# * Prague: 4-5 storey Gründerzeit and 1930s blocks, pale stucco, red tile and
+#   slate; the old-town fabric is the stand-in after the 1945 damage.
+# * Sudetenland (Erzgebirge, Šumava, Krkonoše): German timber/stone mountain
+#   houses, dark timber upper storeys, slate or shingle roofs, wide eaves.
+# * Ostrava/Kladno/Pilsen: industrial brick and works halls.
+#
+# Prague, Brno, Ostrava, Plzeň and Most were damaged and rebuilt; their post-war
+# old-street fabric stays as a stand-in (Caen/R09/R10/R22) and there is no ruin
+# rule. Only the clear post-war panel estates, the post-war airport terminals,
+# the two nuclear plants and the post-war Vltava bridges are dropped. Most's
+# old town was demolished in the 1970s for lignite; the diagnosis cannot
+# separate its vanished fabric from the new town, so no rule is forced and the
+# modern town remains (reported in the R16 Notes).
+#
+# Works that must stay in 1944: Škoda Plzeň, ČKD Prague, the Brno Zbrojovka and
+# the Prague/Czech aircraft works. They are kept by `man_made=works`, the
+# named escapes below, or (for an untagged hall) a pinned `keep.osm_ids` entry
+# added after the diagnosis. Nothing is invented: only the OSM fabric is drawn.
+
+region = "czech"                # era key (year-less), spec 0010 region id is czechia-1944
+year = 1944
+palette = "czech"               # game/assets/structures/palettes/czech.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The 1944
+# Škoda, ČKD, Zbrojovka, Avia, Letov and Aero works, the mines and the
+# mediaeval/baroque churches are targets, not modern clutter.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker", "hall",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "mineshaft", "headframe", "blast_furnace", "gasometer", "crane",
+]
+# Opt-in (absent = off); see era/schottisch.toml. Pinned OSM ids for genuine
+# 1944 works/hangars that carry neither a `building` class nor a name; the list
+# is filled only from the pinned PBF after the diagnosis and must be re-checked
+# on a repin.
+osm_ids = [
+  # R16a: the largest unnamed 1944 works halls that `modern_halls` would
+  # otherwise drop. OSM has no start_date on them, so the pinned area ids are
+  # the only handle (the R19 lesson). Pilsen Škoda (86317710, 84890242,
+  # 2191823686), Záluží/Brüx hydrogenation works (336080742, 925415640,
+   # 340499286, 327588948, 925415602) and ČKD Prague (124356032), measured in
+  # the 2026-12-03 `diagnose_rules.py` baseline-strip runs. Re-check on a
+  # repin; absent/empty = off, so earlier regions are unaffected.
+  86317710, 84890242, 2191823686,
+  336080742, 925415640, 340499286, 327588948, 925415602,
+  124356032,
+]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (Czech lands are close to the German case): the
+# Prague/Brno/Plzeň Gründerzeit blocks are 4-5 storeys; panel blocks > 6 go.
+max_levels = 6
+# Only retail zones drop outright. The rebuilt Prague/Brno/Plzeň cores are
+# mapped `landuse=commercial` in places; dropping commercial would erase the
+# stand-in cores (the R04 City of London lesson). Industrial landuse is kept:
+# the 1944 works, mines, railway yards and river harbours sit in it and modern
+# halls there are handled by `modern_halls`.
+landuse = ["retail"]
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (playbook §5.3). The Czech panel estates are
+# long `building=apartments|residential|yes` bars with few levels; the
+# Gründerzeit blocks are 4-5 storeys and tagged `house`/`apartments` with
+# levels, so the level-implied branch must not catch them. The named works are
+# long `building=yes` halls inside the 1944 plants and must not be read as slabs.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# City 2,500 m covers the Prague/Brno/Plzeň Gründerzeit belt initially and the
+# diagnosis tests the old-town controls; town 600 m keeps the old high street
+# of a small town while the 1960s estates around it go.
+core_radius_m = { city = 2500, town = 600 }
+keep_tags = ["railway", "aeroway"]
+keep_name_contains = [
+  "Werk", "Hütte", "Schacht", "Kokerei", "Kraftwerk", "Hafen", "Speicher",
+  "Mühle", "Bahnhof", "Gasometer", "Werft", "Zeche", "Halle", "Hangar",
+  "Škoda", "Skoda", "ČKD", "CKD", "Zbrojovka", "Avia", "Letov", "Aero",
+  "Praga", "Walter", "Ringhoffer", "Vítkovice", "Vitkovice", "Poldi",
+  "Kladno", "Chemie", "Rafinerie", "Důl", "Dul", "Hutě", "Hute",
+  "Strojírny", "Strojirny", "Sklárna", "Pivovar", "Cukrovar", "Nádraží",
+  "Nadrazi", "Depo", "Opravna", "Továrna", "Tovarna",
+  "Záluží", "Zaluzi", "Chemopetrol", "Unipetrol", "STW", "Treibstoff",
+]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# The 1944 works carry `man_made=works`, a railway tag, a port/harbour landuse
+# or a period name and are protected by the escapes below.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway", "aeroway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Werk", "Hütte", "Schacht", "Kokerei", "Kraftwerk", "Hafen", "Speicher",
+  "Mühle", "Bahnhof", "Gasometer", "Werft", "Zeche", "Halle", "Hangar",
+  "Škoda", "Skoda", "ČKD", "CKD", "Zbrojovka", "Avia", "Letov", "Aero",
+  "Praga", "Walter", "Ringhoffer", "Vítkovice", "Vitkovice", "Poldi",
+  "Kladno", "Chemie", "Rafinerie", "Důl", "Dul", "Hutě", "Hute",
+  "Strojírny", "Strojirny", "Sklárna", "Pivovar", "Cukrovar", "Nádraží",
+  "Nadrazi", "Depo", "Opravna", "Továrna", "Tovarna",
+  "Záluží", "Zaluzi", "Chemopetrol", "Unipetrol", "STW", "Treibstoff",
+]
+
+[drop.new_towns]
+# Post-war new towns and growth centres (R04's mechanism; absent table = off).
+# The Czech lands have no Mark I/II new town; the panel estates are in
+# `post_war_estates`. Present and empty keeps the behaviour identical to an
+# absent table.
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Diagnosed 2 km boxes (2026-12-03). The Czech panel estates are
+# the clean case: built on open farmland or cleared suburbs after 1945, long
+# bars/towers with levels or `apartments`, outside the old core. The old
+# village cores survive through core-only entries where a circle reaches them.
+[[drop.post_war_estates.site]]
+name = "Prague Jižní Město"
+lat = 50.0300
+lon = 14.5200
+radius_m = 2600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Prague Černý Most"
+lat = 50.1100
+lon = 14.5800
+radius_m = 1800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Prague Letňany"
+lat = 50.1350
+lon = 14.5200
+radius_m = 1400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Prague Bohnice"
+lat = 50.1330
+lon = 14.4150
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Prague Stodůlky"
+lat = 50.0500
+lon = 14.3500
+radius_m = 1700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Brno Líšeň"
+lat = 49.2100
+lon = 16.6800
+radius_m = 2200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Staré Líšeň"
+lat = 49.2070
+lon = 16.6950             # pre-war Líšeň village core
+radius_m = 450
+keep_core_m = 450
+
+[[drop.post_war_estates.site]]
+name = "Brno Bohunice"
+lat = 49.1700
+lon = 16.5700
+radius_m = 1700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Staré Bohunice"
+lat = 49.1680
+lon = 16.5850             # pre-war Bohunice village core
+radius_m = 400
+keep_core_m = 400
+
+[[drop.post_war_estates.site]]
+name = "Ostrava-Poruba"
+lat = 49.8300
+lon = 18.1600
+radius_m = 2400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Stará Poruba"
+lat = 49.8250
+lon = 18.1700             # pre-war Poruba village core
+radius_m = 500
+keep_core_m = 500
+
+[[drop.post_war_estates.site]]
+name = "Ostrava-Zábřeh"
+lat = 49.8000
+lon = 18.2400
+radius_m = 1900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Havířov"
+lat = 49.7800
+lon = 18.4300
+radius_m = 2600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Temelín"
+lat = 49.1800
+lon = 14.3760
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Dukovany"
+lat = 49.0850
+lon = 16.1490
+radius_m = 1200
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose terminal/hangar fabric is post-war (R04's mechanism).
+# Prague Ruzyně existed in 1937 and keeps its period hangars; only the modern
+# terminal and post-war hangars go. The wartime airfields (Kbely, Pardubice,
+# Vodochody) are not listed.
+aeroway = ["terminal", "hangar"]
+keep_name_contains = []
+
+[[drop.post_war_airports.site]]
+name = "Prague Václav Havel"
+lat = 50.1000
+lon = 14.2600
+radius_m = 2600
+
+[[drop.post_war_airports.site]]
+name = "Brno Tuřany"
+lat = 49.1500
+lon = 16.6900
+radius_m = 1600
+
+[[drop.post_war_airports.site]]
+name = "Ostrava Mošnov"
+lat = 49.7000
+lon = 18.1100
+radius_m = 1600
+
+[[drop.post_war_airports.site]]
+name = "Karlovy Vary"
+lat = 50.2000
+lon = 12.9100
+radius_m = 1300
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true
+track_types = ["grade1", "grade2"]
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Prague, Brno, Ostrava,
+# Plzeň, Olomouc and Liberec still ran trams in 1944 (playbook §5.3); the
+# modern metro is `subway` and stays out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The diagnosed bridge keep/drop lists are added in the bridge commit.
+drop_structures = ["cable-stayed", "extradosed"]
+keep = []
+drop = []
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15
+# Playbook §5.2 dense-old-town radii. Prague and Brno are the two metropolises;
+# the regional capitals get their radii by name, while the Sudeten mountain
+# villages keep the rank radii so they do not swallow the valleys.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Praha = 6500, Prague = 6500, Brno = 4000, Ostrava = 4000, "Plzeň" = 3000, Plzen = 3000, Olomouc = 2500, Liberec = 2500, "Hradec Králové" = 2500, "Ústí nad Labem" = 2500, Pardubice = 2500, "Zlín" = 2500, "České Budějovice" = 2500, "Karlovy Vary" = 2000, Jihlava = 2000, Teplice = 2000, "Děčín" = 2000, Chomutov = 2000, Most = 2000, Kladno = 2000, "Mladá Boleslav" = 2000, "Příbram" = 1800, "Tábor" = 1800, Znojmo = 1800, "Kutná Hora" = 1500, "Telč" = 1500, "Uherské Hradiště" = 1800, "Havířov" = 2000, "Karviná" = 2000, "Opava" = 2000, "Frýdek-Místek" = 2000, "Třinec" = 2000 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes, reused for the 1944 airfields and works outside
+# the 1975 built-up mask (the Škoda/ČKD annexes, the Sudeten flak/airship
+# sites and the works whose successors are rural in 1975). Absent keys = off.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+keep_name_contains = [
+  "Hangar", "Airfield", "Aerodrome", "Werk", "Works",
+  "Škoda", "Skoda", "ČKD", "CKD", "Zbrojovka", "Avia", "Letov", "Aero",
+  "Praga", "Walter", "Ringhoffer", "Vítkovice", "Vitkovice", "Poldi",
+  "Kladno", "Důl", "Dul", "Hutě", "Hute", "Chemie", "Rafinerie",
+  "Záluží", "Zaluzi", "Chemopetrol", "Unipetrol", "STW", "Treibstoff",
+]
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). The Prague/Brno/Ostrava conurbations are continuous fabric
+# beyond every `place=city` radius; thresholds are R04's clean separation
+# (0.30 town / 0.50 city); only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here.
+
+[archetypes.house]
+# The Czech village house: two storeys under a steep 45-58° tile or slate roof,
+# whitewash/cream stucco with a gabled street front.
+eave_m = 5.5
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [45, 58]
+
+[archetypes.townhouse]
+# The 4-5 storey Prague/Brno/Plzeň Gründerzeit block: stucco or brick, 12 m to
+# the eaves, gable/hip with red tile or slate.
+eave_m = 12.0
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [40, 50]
+
+[archetypes.apartment]
+# The 4-5 storey Gründerzeit/1930s block; pale stucco, shallow hip/gable or flat.
+eave_m = 14.0
+roofs = ["hip", "gable", "flat", "mansard"]
+pitch = [30, 45]
+
+[archetypes.farmhouse]
+# The Czech farm: a 2-storey house/barn range under a 40-52° tile roof, not the
+# alpine low pitch. The Sudeten variant carries a dark timber upper storey.
+eave_m = 4.8
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [40, 52]
+
+[archetypes.barn]
+# The separate barn/hay shed of a Czech farm; tile, slate or shingle.
+eave_m = 4.5
+roofs = ["gable", "gable", "half_hip"]
+pitch = [40, 52]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# Bohemian romanesque, gothic and baroque parish churches; steep tile or slate
+# nave roof.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.church_tower]
+# The baroque tower crown and the Sudeten slate spire; `spire`/`pyramid` give
+# the octagonal crown.
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [70, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.castle]
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [40, 55]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [45, 60]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [45, 58]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The Škoda/ČKD works, mines, gasworks and harbour warehouses: long brick or
+# concrete sheds, sawtooth or gable. The works' identity is kept by `[keep]`.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+eave_m = 11.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+eave_m = 38.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1).
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"
