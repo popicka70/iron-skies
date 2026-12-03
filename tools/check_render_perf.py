@@ -9,6 +9,7 @@ time is compared with the 1080p/60 budget; draw calls, primitives and video
 memory use the session maximum.
 
     python3 tools/check_render_perf.py /tmp/perf-1.log /tmp/perf-6.log
+    python3 tools/check_render_perf.py --baseline-dir before after/*.log
 """
 
 from __future__ import annotations
@@ -44,7 +45,12 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--max-video-mem-mb", type=float, default=4096.0)
     parser.add_argument("--max-frame-ms", type=float, default=16.6)
     parser.add_argument("--min-samples", type=int, default=5)
+    parser.add_argument("--baseline-dir", type=Path,
+                        help="compare frame time with same-named baseline logs instead of absolute budgets")
+    parser.add_argument("--max-regression-pct", type=float, default=5.0)
     args = parser.parse_args(argv)
+    if args.max_regression_pct < 0:
+        parser.error("--max-regression-pct must be non-negative")
 
     failures = 0
     for log in args.logs:
@@ -67,6 +73,23 @@ def main(argv: list[str]) -> int:
             f"draws={draws:4d} prims={prims:8d} vram={vram:7.1f} MB "
             f"tex={tex:7.1f} MB"
         )
+        if args.baseline_dir is not None:
+            baseline = samples(args.baseline_dir / log.name)[2:-1]
+            if len(baseline) < args.min_samples:
+                print(f"FAIL {log.name}: only {len(baseline)} steady baseline samples")
+                failures += 1
+                continue
+            previous = statistics.median(float(r.get("frameMs", 0.0)) for r in baseline)
+            if previous <= 0 or frame <= 0:
+                print(f"FAIL {log.name}: invalid frame-time samples")
+                failures += 1
+                continue
+            regression = 100 * (frame / previous - 1)
+            print(f"  baseline={previous:.2f} ms, change={regression:+.2f}%")
+            if frame > previous * (1 + args.max_regression_pct / 100):
+                print(f"FAIL {log.name}: frame-time change > {args.max_regression_pct:g}%")
+                failures += 1
+            continue
         checks = (
             ("drawCalls", draws, args.max_draw_calls),
             ("primitives", prims, args.max_primitives),
@@ -80,6 +103,9 @@ def main(argv: list[str]) -> int:
 
     if failures:
         return 1
+    if args.baseline_dir is not None:
+        print(f"relative render budget PASS (frame regression ≤ {args.max_regression_pct:g}%)")
+        return 0
     print("aircraft render budgets PASS "
           f"(draws≤{args.max_draw_calls}, prims≤{args.max_primitives}, "
           f"vram≤{args.max_video_mem_mb:g} MB, frame≤{args.max_frame_ms:g} ms)")
