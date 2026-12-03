@@ -322,6 +322,12 @@ public sealed class AircraftSimulator
 
         double qbar = 0.5 * atm.DensityKgM3 * airspeed * airspeed;
 
+        // Free-stream Mach number. Computed here (not at the end of the step) so the
+        // aerodynamic coefficients can use it: a 2-D (alpha × Mach) table interpolates in
+        // Mach, and the compressibility model (spec 0012 step 6) needs it too. In calm air
+        // this is identical to the pre-spec value; the default 1-D path ignores it.
+        double mach = airspeed / atm.SpeedOfSoundMs;
+
         // Propwash: the slipstream adds dynamic pressure over the wing, so lift and drag
         // use a higher effective q̄ at high power (spec 0012 step 5). Default factor 0
         // leaves qbarWing == qbar, so existing behaviour is unchanged.
@@ -344,9 +350,9 @@ public sealed class AircraftSimulator
             heightOverSpan = wingHeight / d.WingSpanM;
         }
 
-        double cl = AeroModel.LiftCoefficient(d, alpha, elevator, _flapPosition, heightOverSpan);
+        double cl = AeroModel.LiftCoefficient(d, alpha, elevator, _flapPosition, heightOverSpan, mach);
         double cd = AeroModel.DragCoefficient(
-            d, alpha, elevator, _flapPosition, _gearPosition, c.Radiator, heightOverSpan);
+            d, alpha, elevator, _flapPosition, _gearPosition, c.Radiator, heightOverSpan, mach);
         double cy = AeroModel.SideCoefficient(d, beta);
 
         double lift = qbarWing * d.WingAreaM2 * cl;
@@ -441,7 +447,7 @@ public sealed class AircraftSimulator
         double phat = airspeed > MinSpeedForAero ? omega.X * d.WingSpanM / (2.0 * airspeed) : 0.0;
         double rhat = airspeed > MinSpeedForAero ? omega.Z * d.WingSpanM / (2.0 * airspeed) : 0.0;
 
-        double cm = AeroModel.PitchMomentCoefficient(d, alpha, elevator, qhat);
+        double cm = AeroModel.PitchMomentCoefficient(d, alpha, elevator, qhat, mach);
         double rollCoef = d.ClBetaPerRad * beta + d.ClAileronPerRad * aileron
             + d.ClRudderPerRad * rudder + d.ClP * phat;
         double yawCoef = d.CnBetaPerRad * beta + d.CnRudderPerRad * rudder
@@ -508,7 +514,6 @@ public sealed class AircraftSimulator
                 recoil.AngularBody.Z / d.IzzKgM2);
         }
 
-        double mach = airspeed / atm.SpeedOfSoundMs;
         double loadFactor = State.MassKg > 0.0 ? lift / (State.MassKg * Isa.Gravity) : 0.0;
         Telemetry = new FlightTelemetry(
             alpha, beta, mach, loadFactor, thrust, qbar, airspeed, atm.DensityKgM3, onGround);

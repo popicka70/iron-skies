@@ -17,16 +17,21 @@ public static class AeroModel
     /// exactly 1 and the result is unchanged. Only active when the definition sets
     /// <see cref="AircraftDefinition.GroundEffectStrength"/> &gt; 0.
     /// </param>
+    /// <param name="mach">
+    /// Free-stream Mach number. Only used when the definition supplies a 2-D (alpha × Mach)
+    /// <see cref="AeroTable"/>; a 1-D table and the linear model ignore it, so the default
+    /// (0) leaves the pre-spec path byte-identical.
+    /// </param>
     public static double LiftCoefficient(
         AircraftDefinition d, double alpha, double elevator, double flaps,
-        double heightOverSpan = double.PositiveInfinity)
+        double heightOverSpan = double.PositiveInfinity, double mach = 0.0)
     {
         double controlDelta = d.ClElevatorPerRad * elevator + d.ClFlapsPerUnit * flaps;
 
         double cl;
         if (d.Table is { } table && alpha >= table.MinAlphaRad && alpha <= table.MaxAlphaRad)
         {
-            cl = table.ClAt(alpha) + controlDelta;
+            cl = table.ClAt(alpha, mach) + controlDelta;
         }
         else
         {
@@ -61,9 +66,14 @@ public static class AeroModel
     /// is zero and the result is unchanged. Only active when the definition sets
     /// <see cref="AircraftDefinition.GroundEffectStrength"/> &gt; 0.
     /// </param>
+    /// <param name="mach">
+    /// Free-stream Mach number. Only used when the definition supplies a 2-D (alpha × Mach)
+    /// <see cref="AeroTable"/>; a 1-D table and the linear model ignore it, so the default
+    /// (0) leaves the pre-spec path byte-identical.
+    /// </param>
     public static double DragCoefficient(
         AircraftDefinition d, double alpha, double elevator, double flaps, double gear, double radiator,
-        double heightOverSpan = double.PositiveInfinity)
+        double heightOverSpan = double.PositiveInfinity, double mach = 0.0)
     {
         double configuration = d.CdGear * gear + d.CdRadiator * radiator;
         double tableFlap = d.CdFlapsPerUnit * flaps;
@@ -78,7 +88,7 @@ public static class AeroModel
             // part is reconstructed from C_L and removed/reduced by the ground factor. This
             // is the least invasive split: it works whether C_D comes from a table or the
             // linear model, and is a no-op (returns 0) when the factor is 1.
-            double cd = table.CdAt(alpha) + configuration + tableFlap;
+            double cd = table.CdAt(alpha, mach) + configuration + tableFlap;
             return cd - InducedDragReduction(d, alpha, elevator, flaps, inducedFactor);
         }
 
@@ -107,11 +117,16 @@ public static class AeroModel
     }
 
     /// <summary>Pitch-moment coefficient from the table (or linear model) plus elevator.</summary>
+    /// <param name="mach">
+    /// Free-stream Mach number. Only used when the definition supplies a 2-D (alpha × Mach)
+    /// <see cref="AeroTable"/>; a 1-D table and the linear model ignore it, so the default
+    /// (0) leaves the pre-spec path byte-identical.
+    /// </param>
     public static double PitchMomentCoefficient(
-        AircraftDefinition d, double alpha, double elevator, double pitchRateHat)
+        AircraftDefinition d, double alpha, double elevator, double pitchRateHat, double mach = 0.0)
     {
         double cm = d.Table is { } table
-            ? table.CmAt(DeterministicMath.Clamp(alpha, table.MinAlphaRad, table.MaxAlphaRad))
+            ? table.CmAt(DeterministicMath.Clamp(alpha, table.MinAlphaRad, table.MaxAlphaRad), mach)
             : d.Cm0 + d.CmAlphaPerRad * alpha;
 
         return cm + d.CmElevatorPerRad * elevator + d.CmQ * pitchRateHat;

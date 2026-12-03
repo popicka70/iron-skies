@@ -37,7 +37,7 @@ implemented** (verified by reading the code, 2026-12-02):
 | Ground effect | **Implemented (opt-in).** `AeroModel` scales the induced drag by McCormick's φ and scales the lift-curve slope by the φ-reduced induced-angle ratio (proportional to the wing's own C_L, so zero at the zero-lift alpha and sign-correct at negative alpha); default `GroundEffectStrength` 0 leaves it off (remaining work 2). |
 | Weapon reaction force | **Absent.** `WeaponSystem` steps projectiles but applies no recoil to the shooter. |
 | Buffet / wing-drop | **Absent.** `AeroModel` blends to flat plate but has no buffet or asymmetric wing drop. |
-| Mach / compressibility | **Absent.** `AeroTable` is 1-D (alpha only); no Mach column or tuck. |
+| Mach / compressibility | **Partly.** `AeroTable` now has an optional 2-D (alpha × Mach) dimension with bilinear lookup (step 6, goal 1); the compressibility model (drag divergence, lift-slope loss, Mach tuck) is **absent** (goal 2). |
 
 ## Requirements and constraints
 
@@ -68,9 +68,11 @@ implemented** (verified by reading the code, 2026-12-02):
 5. [x] **Propwash.** Added an optional propwash dynamic-pressure term over the wing
    (`PropwashLiftFactor`, default 0). Ground effect is deferred (needs an `AeroModel`
    change) — see remaining work.
-6. [ ] **Buffet + 2-D aero table (Mach).** Extend `AeroTable` to an optional Mach
-   dimension and add a deterministic buffet/wing-drop term above the stall. **Deferred**
-   — it changes the data format and every `aero.csv`; needs its own sub-spec.
+6. [ ] **Buffet + 2-D aero table (Mach).** **In progress (goal 1 done).** `AeroTable`
+   now has an optional 2-D (alpha × Mach) dimension: a `mach` column in `aero.csv`
+   (rectangular grid, validated) and bilinear (alpha, Mach) lookup; a 1-D table is
+   bit-for-bit unchanged and ignores Mach. Buffet + wing-drop (goal 3) and the
+   compressibility model (goal 2) are still to land.
 
 ## Acceptance and verification
 
@@ -171,3 +173,4 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 - 2026-12-02 — remaining work 4: propwash on the tail (opt-in `PropwashTailFactor`, default 0; momentum-theory Δq = T/A_disc summed over centreline engines, applied to the elevator and rudder control moments only); 6 tests, default trajectory bit-identical.
 - 2026-12-02 — review: recoil default 0 (off) + propellant-gas factor documented; step 3 (mass-ratio inertia) reverted as physically wrong; notes added (data pass, multiplayer turbulence, propwash-on-tail, flaky Ju 88 takeoff).
 - 2026-12-02 — review fix (remaining work 2): the ground-effect lift term is now a **lift-curve-slope factor proportional to the wing's own C_L** (not an additive constant). `C_L,ge = C_L · (1 + strength · (a_ge/a_free − 1) · smoothstep(1 − h/b))`, with a_ge/a_free the 3-D lift-slope ratio at effective AR = AR/φ (≈ +10–11 % at h/b ≈ 0.1). The increment is now zero at the zero-lift alpha, sign-correct at negative alpha and vanishes in the stall; drag still never increases. 5 new tests (zero-lift, negative-alpha sign, ratio bound, proportional-to-base, drag-never-increases); 263 tests green, default trajectory bit-identical (golden 13458062910915085014).
+- 2026-12-03 — step 6 goal 1: optional 2-D (alpha × Mach) `AeroTable`. A `mach` column in `aero.csv` (rectangular grid, validated: monotonic axes, matching Mach set per alpha) gives bilinear (alpha, Mach) lookup, exact at the grid nodes and clamped outside; a 1-D table and the linear model ignore Mach, so the pre-spec path is bit-for-bit unchanged (golden 13458062910915085014). The simulator computes the free-stream Mach before the coefficient build-up and passes it to C_L/C_D/C_m. 13 new tests (1-D independence + golden hash, bilinear exact-at-nodes/between/clamp, loader rejects non-rectangular/non-monotonic/short grids); 305 tests green.

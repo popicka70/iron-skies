@@ -82,6 +82,16 @@ between samples, clamped outside the table):
 
 `p̂ = p b / 2V`, `q̂ = q c̄ / 2V`, `r̂ = r b / 2V`.
 
+**Mach dimension (spec 0012 step 6).** `aero.csv` may be 1-D (alpha only, the original
+format) or 2-D (alpha × Mach). A 2-D file has the header `alpha_deg,mach,cl,cd,cm` and a
+rectangular grid: the same strictly-increasing Mach set for every alpha, and strictly-
+increasing alpha. `AeroTable` then interpolates **bilinearly** in (alpha, Mach), exactly at
+the grid nodes and clamped outside both axes; a 1-D table ignores the Mach argument, so the
+same call sites work for both and the 1-D path is bit-for-bit unchanged. The simulator
+computes the free-stream Mach before the coefficient build-up and passes it to `C_L`/`C_D`/
+`C_m`; the 1-D and linear paths ignore it. The export path (spec 0008) packs `aero.csv`
+verbatim, so the 2-D format needs no packaging change.
+
 **Stall and post-stall.** Below `α_stall` the table is authoritative. Above it, the
 model blends (over a 3° band) into a flat-plate model:
 
@@ -278,7 +288,7 @@ One directory per aircraft under `game/assets/aircraft/<id>/`:
 aircraft.json     mass, inertia, geometry (S, b, c̄), gear, limits, engine ref,
                   optional per-engine engines[] (position, axis, rotation, power,
                   type: "piston" default | "jet")
-aero.csv          alpha, mach, CL, CD, Cm, ...
+aero.csv          alpha, mach, CL, CD, Cm, ...   (1-D: alpha,cl,cd,cm; 2-D: alpha,mach,cl,cd,cm)
 prop.csv          J, beta, CT, CP   (optional)
 engine.json       power curve, boost limits, temperatures, fuel burn
 validation.md     targets, sources, measured results
