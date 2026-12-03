@@ -61,6 +61,7 @@ coefficient is marked as such.
 | Service ceiling | not modelled/tested | 25,800 ft | gap |
 | Range | not modelled | 1,025 mi at 230 mph | gap (no fuel-flow cruise test) |
 | One engine out (10.9 t, 1,500 m, 20 s) | bounded: altitude error <= 329 m, heading within -41 deg with full rudder trim | — | recorded behaviour, not a single-engine ceiling |
+| Take-off run (`--takeoff-test --aircraft a20g`) | no rotation; overran the runway at 34 s, 65.8 m/s | no published A-20G ground run found at this weight | harness result, not aero: the headless autopilot rolls clean and applies a fixed 0.10 elevator above `rotateSpeedMs` (50.4 m/s), which cannot unload the nose leg on a tricycle (playbook lesson 38). The default Spitfire run is still 832 m; this is left open for the spec 0013 harness lane. |
 
 The aero table is a physical polar (`CD0 + CL^2/(pi e AR)` plus a
 post-stall separation rise); the induced-drag term is tuned, not the CLmax
