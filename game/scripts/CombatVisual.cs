@@ -22,6 +22,13 @@ public sealed partial class CombatVisual : Node3D
     private readonly List<TargetVisual> _targets = new();
 
     private readonly List<AircraftSimulator> _sims = new();
+
+    /// <summary>
+    /// Defensive-gun mounts (spec 0011 S2b): their projectiles are drawn with the same
+    /// tracer line as the fixed guns. The server owns the AI in multiplayer; here the
+    /// list is the local player's and every AI bomber's <see cref="GunnerSystem"/>.
+    /// </summary>
+    private readonly List<GunnerSystem> _gunners = new();
     private ImmediateMesh _tracers = null!;
     private StandardMaterial3D _tracerMaterial = null!;
 
@@ -84,6 +91,21 @@ public sealed partial class CombatVisual : Node3D
         }
     }
 
+    /// <summary>
+    /// Sets the defensive-gun systems whose rounds are drawn as tracers (spec 0011 S2b).
+    /// The AI is stepped by the owner (the local sim in single player, the server in
+    /// multiplayer); this only reads the projectile pool. An empty list is the pre-S2b
+    /// behaviour (no gunner tracers).
+    /// </summary>
+    public void BindGunners(IEnumerable<GunnerSystem> gunners)
+    {
+        _gunners.Clear();
+        foreach (GunnerSystem gunner in gunners)
+        {
+            _gunners.Add(gunner);
+        }
+    }
+
     public override void _Process(double delta)
     {
         UpdateTracers();
@@ -105,6 +127,18 @@ public sealed partial class CombatVisual : Node3D
 
         if (!any)
         {
+            for (int g = 0; g < _gunners.Count; g++)
+            {
+                if (_gunners[g].ActiveProjectileCount > 0)
+                {
+                    any = true;
+                    break;
+                }
+            }
+        }
+
+        if (!any)
+        {
             return;
         }
 
@@ -115,6 +149,23 @@ public sealed partial class CombatVisual : Node3D
             {
                 Vector3 head = SimBridge.ToGodot(projectile.Position);
                 Vector3 tail = SimBridge.ToGodot(projectile.Position - projectile.Velocity * 0.02);
+                _tracers.SurfaceAddVertex(head);
+                _tracers.SurfaceAddVertex(tail);
+            }
+        }
+
+        // Defensive-gun rounds (spec 0011 S2b): the same head+tail streak as a fixed gun,
+        // so a bomber's tracers read identically. The projectile pool is authoritative
+        // (the server in multiplayer); this only reads it.
+        for (int g = 0; g < _gunners.Count; g++)
+        {
+            GunnerSystem gunner = _gunners[g];
+            int count = gunner.ActiveProjectileCount;
+            for (int p = 0; p < count; p++)
+            {
+                Vector3 head = SimBridge.ToGodot(gunner.ProjectilePositionAt(p));
+                Vector3 tail = SimBridge.ToGodot(
+                    gunner.ProjectilePositionAt(p) - gunner.ProjectileVelocityAt(p) * 0.02);
                 _tracers.SurfaceAddVertex(head);
                 _tracers.SurfaceAddVertex(tail);
             }

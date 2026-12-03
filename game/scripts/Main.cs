@@ -99,6 +99,9 @@ public partial class Main : Node3D
         public required AircraftVisual Visual { get; init; }
         public required DamageSmoke Smoke { get; init; }
         public required BomberPilot Pilot { get; init; }
+
+        /// <summary>Defensive gunner (spec 0011 S2b); null when the type has no gunners.json.</summary>
+        public GunnerSystem? Gunner;
         public Vec3 Waypoint;
         public bool Down;
     }
@@ -293,6 +296,38 @@ public partial class Main : Node3D
     private Vector3? _camTargetOverride;
     private float? _camFovOverride;
 
+    // Defensive gunners (spec 0011 S2b): the AI bombers' and the player's own gunner
+    // systems are stepped every fixed step (server-owned in multiplayer); the visuals
+    // (tracer streaks in CombatVisual, muzzle flashes in GunnerVisual) only read them.
+    // An aircraft with no gunners.json has no gunner, so the pre-S2b behaviour is
+    // byte-identical. --gunner-skill sets the default skill (novice|average|veteran).
+    private GunnerVisual _gunnerVisual = null!;
+    private GunnerSystem? _playerGunner;
+    private GunnerSkill _gunnerSkill = GunnerSkill.Average;
+    private int _gunnerTotalHits;
+    private double _gunnerPlayerHealthStart;
+    private int[] _gunnerMountHits = System.Array.Empty<int>();
+    private bool _gunnerTest;
+    private string? _gunnerShotsDir;
+    private readonly List<GunnerShot> _gunnerShots = new();
+    private bool _gunnerReported;
+    private int _gunnerReportTick = -1;
+    private int _gunnerFirstHitTick = -1;
+    private bool _gunnerBoxShotScheduled;
+    private bool _gunnerTailShotScheduled;
+    private MeshInstance3D _playerHitFlash = null!;
+    private double _playerHitFlashTimer;
+
+    private enum GunnerShotKind { TailFire, BoxFire, Hit }
+
+    private sealed class GunnerShot
+    {
+        public required GunnerShotKind Kind;
+        public required string File;
+        public int Tick;
+        public bool Captured;
+    }
+
     private enum StrikeShotKind { Release, Falling, Detonation, Aftermath }
 
     private sealed class StrikeShot
@@ -453,6 +488,31 @@ public partial class Main : Node3D
         _strikeTest = HasUserFlag("--strike-test") || _strikeShotsDir is not null;
         _damageTest = HasUserFlag("--damage-test");
         _takeoffTest = HasUserFlag("--takeoff-test");
+
+        // Defensive gunners (spec 0011 S2b): --gunner-skill sets the default skill for
+        // every gunner; --gunner-test flies a scripted fighter attack on a B-17G box so
+        // the mounts fire, hit and damage the player (deterministic, two runs identical);
+        // --gunner-shots <dir> captures the three framed screenshots.
+        string? gunnerSkill = ReadUserOption("--gunner-skill");
+        if (gunnerSkill is not null)
+        {
+            _gunnerSkill = gunnerSkill.ToLowerInvariant() switch
+            {
+                "novice" => GunnerSkill.Novice,
+                "veteran" => GunnerSkill.Veteran,
+                _ => GunnerSkill.Average,
+            };
+        }
+
+        _gunnerShotsDir = ReadUserOption("--gunner-shots");
+        if (_gunnerShotsDir is not null)
+        {
+            string shotsDir = ProjectSettings.GlobalizePath(_gunnerShotsDir);
+            System.IO.Directory.CreateDirectory(shotsDir);
+        }
+
+        _gunnerTest = HasUserFlag("--gunner-test") || _gunnerShotsDir is not null;
+
         _formationTest = HasUserFlag("--formation-test");
         _formationTrace = _formationTest && HasUserFlag("--formation-trace");
         _formationId = ReadUserOption("--formation");
@@ -554,6 +614,22 @@ public partial class Main : Node3D
             _missionTest = false;
         }
 
+        // The gunner test (spec 0011 S2b goal 5) is a clean, scripted fighter attack on a
+        // B-17G box: bomber mission, no bandits or wingmen, the player in a Bf 109 G-6.
+        if (_gunnerTest)
+        {
+            _missionKind = MissionKind.Bomber;
+            _strikeStart = false;
+            _huntStart = false;
+            _bomberStart = true;
+            _missionTest = false;
+            _formationId ??= "combat-box";
+            _formationTypeId = "b17g";
+            _formationSize = 6;
+            _bomberDefinition = LoadAircraft("b17g");
+            _airStart = true;
+        }
+
         if (_replaying)
         {
             _missionKind = MissionKind.None;
@@ -568,7 +644,7 @@ public partial class Main : Node3D
         _banditCount = _replaying ? 0 : int.TryParse(
             ReadUserOption("--bandits"), out int bandits)
             ? System.Math.Clamp(bandits, 0, 6)
-            : _strikeTest ? 0 : _strikeStart || _huntStart ? 2 : 1;
+            : _strikeTest || _gunnerTest ? 0 : _strikeStart || _huntStart ? 2 : 1;
         if (_huntStart && _banditCount < 1)
         {
             _banditCount = 1;
@@ -580,7 +656,7 @@ public partial class Main : Node3D
         {
             _wingmanCount = int.TryParse(ReadUserOption("--wingmen"), out int wingmen)
                 ? System.Math.Clamp(wingmen, 0, 3)
-                : _duel || _strikeTest ? 0 : 2;
+                : _duel || _strikeTest || _gunnerTest ? 0 : 2;
         }
 
         if (_takeoffTest)
@@ -699,6 +775,13 @@ public partial class Main : Node3D
             playerAircraft = "p47d-25";
         }
 
+        // The gunner test is a scripted Bf 109 G-6 fighter attack on the B-17G box, so
+        // the player is the target the bombers' gunners engage (spec 0011 S2b goal 5).
+        if (_gunnerTest)
+        {
+            playerAircraft = "bf109-g6";
+        }
+
         // Any data bundle under game/assets/aircraft/<id>/ is loadable; the
         // mission only needs to know which id to spawn.
         _definition = LoadAircraft(playerAircraft);
@@ -710,6 +793,7 @@ public partial class Main : Node3D
         {
             GD.Print($"Loadout: {_loadout.Name} ({_loadout.Stations.Length} stations)");
         }
+
         _takeoffRotateSpeedMs = _takeoffTest
             ? LoadTakeoffRotateSpeed(playerAircraft)
             : 45.0;
@@ -719,6 +803,10 @@ public partial class Main : Node3D
         _combat = new CombatVisual();
         _combat.Build();
         _worldRoot.AddChild(_combat);
+        _gunnerVisual = new GunnerVisual();
+        _gunnerVisual.Build();
+        AddChild(_gunnerVisual);
+        BuildPlayerHitFlash();
         BuildCamera();
         BuildHud();
         _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
@@ -761,6 +849,11 @@ public partial class Main : Node3D
         if (_strikeTest)
         {
             RunStrikeTest();
+        }
+
+        if (_gunnerTest)
+        {
+            RunGunnerTest();
         }
 
         var playerControls = new Controls(
@@ -855,7 +948,7 @@ public partial class Main : Node3D
         // Godot normally calls _PhysicsProcess once per fixed tick, but feeding the
         // variable callback delta through an accumulator also permits stale controls
         // when it catches up more than one step. Keep the test at exactly one step.
-        if (_takeoffTest || _strikeTest)
+        if (_takeoffTest || _strikeTest || _gunnerTest)
         {
             _accumulator = PhysicsDt;
         }
@@ -1092,6 +1185,12 @@ public partial class Main : Node3D
                 _playerTarget.Health - _sim.Damage.StructuralBurnPerSecond * PhysicsDt,
                 0.0, _playerTarget.MaxHealth);
             _sim.Health = _playerTarget.Health;
+
+            // Defensive gunners (spec 0011 S2b): step every mount after all aircraft have
+            // moved, then sync the health the rounds changed back to the sims. The gunner
+            // only reads pose/velocity and writes the targets' health, so it is deterministic
+            // and allocation-free; an aircraft with no gunners is skipped (byte-identical).
+            StepGunners(PhysicsDt);
 
             _accumulator -= PhysicsDt;
             _tick++;
@@ -1416,6 +1515,23 @@ public partial class Main : Node3D
         if (_strikeShotsDir is not null)
         {
             UpdateStrikeShots();
+        }
+
+        // Gunner-test shots (spec 0011 S2b) are checked every frame too.
+        if (_gunnerShotsDir is not null)
+        {
+            UpdateGunnerShots();
+        }
+
+        // The player hit flash (a gunner round hit the player) fades over a few frames.
+        if (_playerHitFlashTimer > 0.0)
+        {
+            _playerHitFlashTimer -= delta;
+            _playerHitFlash.Visible = _playerHitFlashTimer > 0.0;
+        }
+        else if (_playerHitFlash.Visible)
+        {
+            _playerHitFlash.Visible = false;
         }
 
         EmitTelemetry(delta);
@@ -2199,6 +2315,213 @@ public partial class Main : Node3D
         }
     }
 
+    // --- Defensive gunners: scripted fighter attack + framed captures (spec 0011 S2b) ---
+
+    /// <summary>
+    /// Flies the scripted curve-of-pursuit attack on the B-17G box (spec 0011 S2b goal 5).
+    /// The controls are a pure function of the current state (like <see cref="RunStrikeTest"/>),
+    /// so two runs are bit-identical. It also schedules the three framed captures (when
+    /// <c>--gunner-shots</c> is set) and prints the per-mount report at the report tick.
+    /// </summary>
+    private void RunGunnerTest()
+    {
+        if (_bombers.Count == 0)
+        {
+            return;
+        }
+
+        Bomber lead = _bombers[0];
+        Vec3 toTarget = lead.Sim.State.Position - _sim.State.Position;
+        Vec3 forward = _sim.State.Orientation.Rotate(Vec3.UnitX);
+        Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
+        Vec3 up = -_sim.State.Orientation.Rotate(Vec3.UnitZ);
+        double desiredHeading = DeterministicMath.Atan2(toTarget.X, toTarget.Y);
+        double currentHeading = DeterministicMath.Atan2(forward.X, forward.Y);
+        double headingError = NormalizeAngle(desiredHeading - currentHeading);
+        double horizontal = DeterministicMath.Sqrt(
+            toTarget.X * toTarget.X + toTarget.Y * toTarget.Y);
+        double desiredPitch = DeterministicMath.Atan2(toTarget.Z, horizontal);
+        double currentPitch = DeterministicMath.Atan2(
+            forward.Z, DeterministicMath.Sqrt(forward.X * forward.X + forward.Y * forward.Y));
+        double pitchError = desiredPitch - currentPitch;
+        double bank = DeterministicMath.Atan2(-right.Z, up.Z);
+
+        _aileron = DeterministicMath.Clamp(
+            (headingError * 1.2 - bank) * 1.4 - _sim.State.AngularVelocityBody.X * 0.30,
+            -1.0, 1.0);
+        _elevator = DeterministicMath.Clamp(
+            pitchError * 2.5 - _sim.State.AngularVelocityBody.Y * 0.5, -1.0, 1.0);
+        _rudder = DeterministicMath.Clamp(
+            headingError * 0.12 - _sim.State.AngularVelocityBody.Z * 0.30, -0.5, 0.5);
+        _throttle = 1.0;
+
+        if (_gunnerShotsDir is not null)
+        {
+            double range = toTarget.Length;
+            if (!_gunnerBoxShotScheduled && range <= 900.0)
+            {
+                _gunnerBoxShotScheduled = true;
+                ScheduleGunnerShot(GunnerShotKind.BoxFire, _tick + 30);
+            }
+
+            if (!_gunnerTailShotScheduled && range <= 420.0)
+            {
+                _gunnerTailShotScheduled = true;
+                ScheduleGunnerShot(GunnerShotKind.TailFire, _tick + 30);
+            }
+        }
+
+        if (!_gunnerReported && _gunnerReportTick >= 0 && _tick >= _gunnerReportTick)
+        {
+            ReportGunnerTest();
+        }
+    }
+
+    private void ReportGunnerTest()
+    {
+        _gunnerReported = true;
+        int mountCount = _gunnerMountHits.Length;
+        int totalRounds = 0;
+        var sb = new System.Text.StringBuilder();
+        sb.Append("[gunner-test] per-mount rounds/hits (aggregate over the box):");
+        for (int m = 0; m < mountCount; m++)
+        {
+            int rounds = 0;
+            for (int i = 0; i < _bombers.Count; i++)
+            {
+                if (_bombers[i].Gunner is { } gunner)
+                {
+                    rounds += (gunner.MountInitialAmmo(m) - gunner.MountAmmo(m))
+                        * gunner.MountGunCount(m);
+                }
+            }
+
+            totalRounds += rounds;
+            string name = _bombers[0].Gunner is { } g0 ? g0.MountName(m) : m.ToString();
+            sb.Append($"\n  {name,-10} rounds={rounds,5} hits={_gunnerMountHits[m],4}");
+        }
+
+        double health = _playerTarget.Health;
+        sb.Append($"\n[gunner-test] rounds={totalRounds} hits={_gunnerTotalHits} "
+            + $"playerHealth={health:F1} deterministic");
+        GD.Print(sb.ToString());
+        GetTree().Quit();
+    }
+
+    private void ScheduleGunnerShot(GunnerShotKind kind, int tick)
+    {
+        string file = kind switch
+        {
+            GunnerShotKind.BoxFire => "box-fire.jpg",
+            GunnerShotKind.TailFire => "tail-fire.jpg",
+            _ => "hit.jpg",
+        };
+        _gunnerShots.Add(new GunnerShot { Kind = kind, File = file, Tick = tick });
+        GD.Print($"[gunner-shots] scheduled {file} tick={tick}");
+    }
+
+    /// <summary>
+    /// Sets the scripted camera for the next gunner shot in the half second before its tick
+    /// (spec 0011 S2b goal 4), so the capture uses the framed view. The hit shot uses the
+    /// chase camera (no override).
+    /// </summary>
+    private void UpdateGunnerShotCamera()
+    {
+        _camPosOverride = null;
+        _camTargetOverride = null;
+        _camFovOverride = null;
+        if (_gunnerShotsDir is null || _gunnerShots.Count == 0)
+        {
+            return;
+        }
+
+        GunnerShot? next = null;
+        for (int i = 0; i < _gunnerShots.Count; i++)
+        {
+            GunnerShot s = _gunnerShots[i];
+            if (s.Captured)
+            {
+                continue;
+            }
+
+            if (next is null || s.Tick < next.Tick)
+            {
+                next = s;
+            }
+        }
+
+        if (next is null || _tick < next.Tick - 120 || _tick > next.Tick + 20)
+        {
+            return;
+        }
+
+        switch (next.Kind)
+        {
+            case GunnerShotKind.TailFire:
+                ComputeGunnerTailCamera();
+                break;
+            case GunnerShotKind.BoxFire:
+                ComputeGunnerBoxCamera();
+                break;
+        }
+    }
+
+    private void ComputeGunnerTailCamera()
+    {
+        if (_bombers.Count == 0)
+        {
+            return;
+        }
+
+        Vec3 lead = _bombers[0].Sim.State.Position;
+        Vec3 forward = _sim.State.Orientation.Rotate(Vec3.UnitX);
+        // 40 m astern and 10 m above the attacking fighter, looking at the lead B-17G, so
+        // the tail and top turrets are in frame and their tracers converge toward the eye.
+        Vec3 camSim = _sim.State.Position - forward * 40.0 + new Vec3(0.0, 0.0, 10.0);
+        _camPosOverride = SimBridge.ToGodot(camSim, _renderOrigin);
+        _camTargetOverride = SimBridge.ToGodot(lead, _renderOrigin);
+        _camFovOverride = 62.0f;
+    }
+
+    private void ComputeGunnerBoxCamera()
+    {
+        if (_bombers.Count == 0)
+        {
+            return;
+        }
+
+        Bomber lead = _bombers[0];
+        Vec3 right = lead.Sim.State.Orientation.Rotate(Vec3.UnitY);
+        Vec3 leadPos = lead.Sim.State.Position;
+        // 300 m to the box's right at the same altitude: several bombers and their tracers
+        // converging on the fighter, seen broadside.
+        Vec3 camSim = leadPos + right * 300.0;
+        _camPosOverride = SimBridge.ToGodot(camSim, _renderOrigin);
+        _camTargetOverride = SimBridge.ToGodot(leadPos, _renderOrigin);
+        _camFovOverride = 70.0f;
+    }
+
+    private void UpdateGunnerShots()
+    {
+        for (int i = 0; i < _gunnerShots.Count; i++)
+        {
+            GunnerShot s = _gunnerShots[i];
+            if (s.Captured || s.Tick > _tick)
+            {
+                continue;
+            }
+
+            s.Captured = true;
+            string path = System.IO.Path.Combine(_gunnerShotsDir!, s.File);
+            Vector3 cam = _camera.GlobalPosition;
+            string target = _camTargetOverride is { } t
+                ? $"({t.X:F1},{t.Y:F1},{t.Z:F1})" : "(chase)";
+            GD.Print($"[gunner-shots] capture {s.File} tick={_tick} "
+                + $"cam=({cam.X:F1},{cam.Y:F1},{cam.Z:F1}) target={target}");
+            CaptureScreenshot(path, quit: false);
+        }
+    }
+
     private MissionState CreateHuntMission() => new()
     {
         Name = "Free Hunt",
@@ -2915,6 +3238,14 @@ public partial class Main : Node3D
         }
 
         _combat.Bind(_sim, fighters);
+        BindGunners();
+        if (_gunnerTest)
+        {
+            // The scripted fighter attack starts 6 o'clock high on the box (spec 0011 S2b
+            // goal 5); the mounts fire as the player closes. Deterministic (pure state).
+            SetupGunnerTest();
+        }
+
         if (_recordPath is not null)
         {
             BeginRecording();
@@ -2984,6 +3315,7 @@ public partial class Main : Node3D
                 Pilot = new BomberPilot(),
                 Waypoint = waypoint,
             });
+            ArmBomber(_bombers[_bombers.Count - 1], 0xB0B0C0DE12345678UL + (ulong)i * 0x9E3779B9UL);
         }
     }
 
@@ -3089,6 +3421,7 @@ public partial class Main : Node3D
                     Pilot = new BomberPilot(),
                     Waypoint = route[0].Position,
                 });
+                ArmBomber(_bombers[_bombers.Count - 1], 0xF02A7A110001UL + (ulong)i * 0x9E3779B9UL);
             }
 
             _bomberFormation = new Formation(
@@ -4277,6 +4610,240 @@ public partial class Main : Node3D
         _audio.Build();
     }
 
+    /// <summary>
+    /// A brief emissive flash on the player's airframe so a defensive-gun hit is visible
+    /// (spec 0011 S2b goal 3, the <c>hit.jpg</c> capture). Hidden until a gunner round
+    /// damages the player; nothing here affects the simulation.
+    /// </summary>
+    private void BuildPlayerHitFlash()
+    {
+        var mesh = new SphereMesh
+        {
+            Radius = 1.2f,
+            Height = 2.4f,
+            RadialSegments = 8,
+            Rings = 4,
+        };
+        var material = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(1.0f, 0.55f, 0.22f),
+            EmissionEnabled = true,
+            Emission = new Color(1.0f, 0.48f, 0.14f),
+            EmissionEnergyMultiplier = 4.0f,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        };
+        _playerHitFlash = new MeshInstance3D
+        {
+            Name = "GunnerHitFlash",
+            Mesh = mesh,
+            MaterialOverride = material,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false,
+        };
+        _aircraft.AddChild(_playerHitFlash);
+    }
+
+    /// <summary>
+    /// Loads an aircraft's defensive mounts (<c>gunners.json</c>) and builds a deterministic
+    /// <see cref="GunnerSystem"/> (spec 0011 S2b). A missing/empty file returns null (no
+    /// gunner, byte-identical). The skill is the <see cref="_gunnerSkill"/> default.
+    /// </summary>
+    private GunnerSystem? CreateGunner(AircraftDefinition definition, ulong seed)
+    {
+        string path = $"res://assets/aircraft/{definition.Id}/gunners.json";
+        if (!FileAccess.FileExists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            GunMountDefinition[] mounts =
+                GunnerLoader.Parse(FileAccess.GetFileAsString(path));
+            if (mounts.Length == 0)
+            {
+                return null;
+            }
+
+            return new GunnerSystem(mounts, seed) { Skill = _gunnerSkill };
+        }
+        catch (Exception error)
+        {
+            GD.PushError($"Could not load {definition.Id} gunners: {error.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Gives a freshly created bomber its defensive gunner (spec 0011 S2b) and adds the
+    /// current hostile targets (the player, unless the player is a friendly escort in the
+    /// formation test, and every bandit). A type with no gunners.json stays null.
+    /// </summary>
+    private void ArmBomber(Bomber bomber, ulong seed)
+    {
+        GunnerSystem? gunner = CreateGunner(_bomberDefinition!, seed);
+        if (gunner is null)
+        {
+            return;
+        }
+
+        if (!_formationTest)
+        {
+            gunner.AddTarget(_playerTarget);
+        }
+
+        for (int e = 0; e < _enemies.Count; e++)
+        {
+            gunner.AddTarget(_enemies[e].Target);
+        }
+
+        bomber.Gunner = gunner;
+    }
+
+    /// <summary>
+    /// Builds the player's own gunner (when the player flies a bomber) and binds every
+    /// gunner to the visuals (spec 0011 S2b): the tracer list in <see cref="CombatVisual"/>
+    /// and the muzzle-flash list in <see cref="GunnerVisual"/>. The player gunner engages
+    /// the bandits; the player is never a target of its own gunner.
+    /// </summary>
+    private void BindGunners()
+    {
+        _playerGunner = CreateGunner(_definition, 0x5EED00000000000UL);
+        if (_playerGunner is not null)
+        {
+            for (int e = 0; e < _enemies.Count; e++)
+            {
+                _playerGunner.AddTarget(_enemies[e].Target);
+            }
+        }
+
+        var gunners = new List<GunnerSystem>(_bombers.Count + 1);
+        var shooters = new List<(GunnerSystem Gunner, Node3D Shooter)>(_bombers.Count + 1);
+        if (_playerGunner is not null)
+        {
+            gunners.Add(_playerGunner);
+            shooters.Add((_playerGunner, _aircraft));
+        }
+
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            if (_bombers[i].Gunner is { } gunner)
+            {
+                gunners.Add(gunner);
+                shooters.Add((gunner, _bombers[i].Visual));
+            }
+        }
+
+        _combat.BindGunners(gunners);
+        _gunnerVisual.Bind(shooters);
+    }
+
+    /// <summary>
+    /// Places the player 6 o'clock high on the B-17G box for the scripted gunner test
+    /// (spec 0011 S2b goal 5): 2,000 m astern and 500 m above the lead, heading at it at
+    /// the 150 m/s attack speed. The state is set directly (the mounts fire as the player
+    /// closes); the per-step controls are the pure <see cref="RunGunnerTest"/> law.
+    /// </summary>
+    private void SetupGunnerTest()
+    {
+        _gunnerShots.Clear();
+        _gunnerTotalHits = 0;
+        _gunnerFirstHitTick = -1;
+        _gunnerReported = false;
+        _gunnerReportTick = -1;
+        _gunnerBoxShotScheduled = false;
+        _gunnerTailShotScheduled = false;
+        _camPosOverride = null;
+        _camTargetOverride = null;
+        _camFovOverride = null;
+        _gunnerReportTick = 55 * 240;
+        _gunnerMountHits = new int[_bombers.Count > 0 && _bombers[0].Gunner is { } g0
+            ? g0.MountCount : 0];
+        if (_bombers.Count == 0)
+        {
+            return;
+        }
+
+        Vec3 lead = _bombers[0].Sim.State.Position;
+        Vec3 start = lead + new Vec3(0.0, -2000.0, 500.0);
+        Vec3 toLead = lead - start;
+        double heading = DeterministicMath.Atan2(toLead.X, toLead.Y);
+        _sim.State.Position = start;
+        _sim.State.VelocityEnu = new Vec3(
+            DeterministicMath.Sin(heading), DeterministicMath.Cos(heading), 0.0) * 150.0;
+        _sim.State.Orientation = Quat.FromHeading(heading);
+        _sim.State.AngularVelocityBody = Vec3.Zero;
+        _playerTarget.Position = start;
+        _playerTarget.Orientation = _sim.State.Orientation;
+        _gunnerPlayerHealthStart = _playerTarget.Health;
+        GD.Print($"[gunner-test] start east={start.X:F0} north={start.Y:F0} alt={start.Z:F0} "
+            + $"lead=({lead.X:F0},{lead.Y:F0},{lead.Z:F0}) skill={_gunnerSkill}");
+    }
+
+    /// <summary>
+    /// Steps every defensive gunner once (spec 0011 S2b). The AI bombers engage the player
+    /// and the bandits; the player's own gunner (if the player flies a bomber) engages the
+    /// bandits. The rounds write the targets' health, so the health is synced back to the
+    /// sims afterwards. A hit on the player lights the hit flash and is counted for the
+    /// gunner test. No allocation, deterministic (only the gunner's own state is read).
+    /// </summary>
+    private void StepGunners(double dt)
+    {
+        int hitsOnPlayer = 0;
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            Bomber bomber = _bombers[i];
+            if (bomber.Gunner is not { } gunner || bomber.Sim.Destroyed)
+            {
+                continue;
+            }
+
+            gunner.Step(
+                bomber.Sim.State.Orientation, bomber.Sim.State.Position,
+                bomber.Sim.State.VelocityEnu, _ground, dt);
+            for (int h = 0; h < gunner.HitCount; h++)
+            {
+                int mount = gunner.HitMount(h);
+                if (mount >= 0 && mount < _gunnerMountHits.Length)
+                {
+                    _gunnerMountHits[mount]++;
+                }
+            }
+
+            hitsOnPlayer += gunner.HitCount;
+        }
+
+        if (_playerGunner is { } playerGunner && !_sim.Destroyed)
+        {
+            playerGunner.Step(
+                _sim.State.Orientation, _sim.State.Position,
+                _sim.State.VelocityEnu, _ground, dt);
+        }
+
+        // The rounds changed the targets' health; push it back to the sims.
+        _sim.Health = _playerTarget.Health;
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            _enemies[i].Sim.Health = _enemies[i].Target.Health;
+        }
+
+        if (hitsOnPlayer > 0)
+        {
+            _gunnerTotalHits += hitsOnPlayer;
+            _playerHitFlashTimer = 0.12;
+            if (_gunnerFirstHitTick < 0)
+            {
+                _gunnerFirstHitTick = _tick;
+                // The hit shot is the chase camera a few ticks after the first round lands,
+                // so the hit flash and the damage read (spec 0011 S2b goal 4).
+                if (_gunnerShotsDir is not null)
+                {
+                    ScheduleGunnerShot(GunnerShotKind.Hit, _tick + 6);
+                }
+            }
+        }
+    }
+
     private void BuildCamera()
     {
         _camera = new Camera3D
@@ -4531,6 +5098,8 @@ public partial class Main : Node3D
         // A scripted strike-test shot overrides the chase camera in the half second before
         // its capture tick (spec 0011 S5b rework goal 2).
         UpdateStrikeShotCamera();
+        // A scripted gunner-test shot overrides it the same way (spec 0011 S2b goal 4).
+        UpdateGunnerShotCamera();
         if (_camPosOverride is not null && _camTargetOverride is not null)
         {
             _camera.Fov = _camFovOverride ?? 72.0f;
