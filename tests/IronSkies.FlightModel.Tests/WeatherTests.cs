@@ -254,6 +254,135 @@ public class WeatherTests
     }
 
     [Fact]
+    public void ShippedPresets_AllCarryVisibilityAndHazeTop()
+    {
+        // Every shipped preset sets a meteorological visibility and a haze top (spec 0015
+        // remaining work 3): calm/clear 60–100 km, breezy 40 km, gusty 25 km, stormy
+        // 8–10 km in rain; haze/inversion tops 1,500–2,500 m (stormy's deep precip 8,000).
+        WeatherLibrary library = LoadPresets();
+        double[] expectedVisibility = { 80.0, 40.0, 25.0, 9.0 };
+        for (int i = 0; i < library.Presets.Count; i++)
+        {
+            WeatherPreset preset = library.Presets[i];
+            Assert.NotNull(preset.VisibilityKm);
+            Assert.NotNull(preset.HazeTopM);
+            Assert.Equal(expectedVisibility[i], preset.VisibilityKm!.Value, 6);
+            Assert.True(preset.HazeTopM!.Value > 0.0);
+        }
+    }
+
+    [Fact]
+    public void Loader_AbsentVisibilityKeysLeaveBothNull()
+    {
+        // Absent key = no visibility data: the game falls back to the altitude-only
+        // view-range curve (bit-identical to the pre-spec behaviour).
+        const string json = """
+        {
+          "version": 1,
+          "presets": [
+            {
+              "name": "clear",
+              "surfaceWindSpeedMs": 0.0,
+              "surfaceWindDirectionDeg": 0.0,
+              "shearExponent": 0.142857,
+              "gradientHeightM": 200.0,
+              "surfaceTurbulence": 0.0,
+              "turbulenceScaleHeightM": 100.0,
+              "turbulenceFloor": 0.0
+            }
+          ]
+        }
+        """;
+        WeatherPreset preset = WeatherLibrary.Load(json).Resolve("clear");
+        Assert.Null(preset.VisibilityKm);
+        Assert.Null(preset.HazeTopM);
+    }
+
+    [Fact]
+    public void Loader_PresentVisibilityAndHazeAreParsed()
+    {
+        const string json = """
+        {
+          "version": 1,
+          "presets": [
+            {
+              "name": "hazy",
+              "surfaceWindSpeedMs": 3.0,
+              "surfaceWindDirectionDeg": 200.0,
+              "shearExponent": 0.142857,
+              "gradientHeightM": 250.0,
+              "surfaceTurbulence": 0.1,
+              "turbulenceScaleHeightM": 120.0,
+              "turbulenceFloor": 0.01,
+              "visibilityKm": 33.0,
+              "hazeTopM": 1800.0
+            }
+          ]
+        }
+        """;
+        WeatherPreset preset = WeatherLibrary.Load(json).Resolve("hazy");
+        Assert.Equal(33.0, preset.VisibilityKm!.Value, 12);
+        Assert.Equal(1800.0, preset.HazeTopM!.Value, 12);
+    }
+
+    [Fact]
+    public void Constructor_RejectsInvalidVisibilityOrHazeTop()
+    {
+        // Visibility must be finite and positive (km).
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new WeatherPreset("x", 0.0, 0.0, 0.142857, 200.0, 0.0, 100.0, 0.0, 0.0, null));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new WeatherPreset("x", 0.0, 0.0, 0.142857, 200.0, 0.0, 100.0, 0.0, -5.0, null));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new WeatherPreset("x", 0.0, 0.0, 0.142857, 200.0, 0.0, 100.0, 0.0, double.NaN, null));
+        // Haze top must be finite and positive (m AGL).
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new WeatherPreset("x", 0.0, 0.0, 0.142857, 200.0, 0.0, 100.0, 0.0, 50.0, 0.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new WeatherPreset("x", 0.0, 0.0, 0.142857, 200.0, 0.0, 100.0, 0.0, 50.0, double.PositiveInfinity));
+    }
+
+    [Fact]
+    public void Koschmieder_ExtinctionIsInverseVisibility()
+    {
+        // σ = 3.912 / V (V in metres): the 5 % contrast threshold.
+        Assert.Equal(3.912 / 60_000.0, WeatherVisibility.ExtinctionPerMeter(60.0), 12);
+        Assert.Equal(3.912 / 10_000.0, WeatherVisibility.ExtinctionPerMeter(10.0), 12);
+        // A shorter visibility has a larger extinction.
+        Assert.True(WeatherVisibility.ExtinctionPerMeter(10.0)
+            > WeatherVisibility.ExtinctionPerMeter(60.0));
+    }
+
+    [Fact]
+    public void Koschmieder_HazeThinsAboveTheTop()
+    {
+        // Below the haze top the extinction is the surface value; above it thins
+        // exponentially with the scale height.
+        const double visibility = 40.0;
+        const double hazeTop = 2000.0;
+        double surface = WeatherVisibility.ExtinctionPerMeter(visibility);
+        Assert.Equal(surface, WeatherVisibility.ExtinctionAtAgl(visibility, hazeTop, 500.0), 12);
+        Assert.Equal(surface, WeatherVisibility.ExtinctionAtAgl(visibility, hazeTop, 2000.0), 12);
+        double above = WeatherVisibility.ExtinctionAtAgl(visibility, hazeTop, 3500.0);
+        Assert.True(above < surface, $"extinction above the haze top should be thinner, {above}");
+        // One scale height above the top thins by 1/e.
+        double oneScale = WeatherVisibility.ExtinctionAtAgl(visibility, hazeTop, 3500.0);
+        Assert.Equal(surface / System.Math.E, oneScale, 10);
+        // No haze top → the surface value at every height.
+        Assert.Equal(surface, WeatherVisibility.ExtinctionAtAgl(visibility, null, 9000.0), 12);
+    }
+
+    [Fact]
+    public void Koschmieder_EffectiveVisibilityGrowsAboveTheHazeTop()
+    {
+        const double visibility = 40.0;
+        const double hazeTop = 2000.0;
+        Assert.Equal(visibility, WeatherVisibility.EffectiveVisibilityKm(visibility, hazeTop, 500.0), 10);
+        double high = WeatherVisibility.EffectiveVisibilityKm(visibility, hazeTop, 6000.0);
+        Assert.True(high > visibility, $"effective visibility should grow above the haze, {high}");
+    }
+
+    [Fact]
     public void WindAltitude_IsAglFromMslAndGround_SoServerAndClientAgree()
     {
         // The wind/turbulence depend only on AGL = MSL − ground. The server and the

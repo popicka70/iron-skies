@@ -9,7 +9,9 @@
       "gradientHeightM": 200.0,
       "surfaceTurbulence": 0.0,
       "turbulenceScaleHeightM": 100.0,
-      "turbulenceFloor": 0.0
+      "turbulenceFloor": 0.0,
+      "visibilityKm": 80.0,
+      "hazeTopM": 2000.0
     },
     {
       "name": "breezy",
@@ -19,7 +21,9 @@
       "gradientHeightM": 300.0,
       "surfaceTurbulence": 0.15,
       "turbulenceScaleHeightM": 150.0,
-      "turbulenceFloor": 0.02
+      "turbulenceFloor": 0.02,
+      "visibilityKm": 40.0,
+      "hazeTopM": 2000.0
     },
     {
       "name": "gusty",
@@ -29,7 +33,9 @@
       "gradientHeightM": 400.0,
       "surfaceTurbulence": 0.45,
       "turbulenceScaleHeightM": 200.0,
-      "turbulenceFloor": 0.05
+      "turbulenceFloor": 0.05,
+      "visibilityKm": 25.0,
+      "hazeTopM": 2500.0
     },
     {
       "name": "stormy",
@@ -39,7 +45,9 @@
       "gradientHeightM": 500.0,
       "surfaceTurbulence": 0.8,
       "turbulenceScaleHeightM": 250.0,
-      "turbulenceFloor": 0.1
+      "turbulenceFloor": 0.1,
+      "visibilityKm": 9.0,
+      "hazeTopM": 8000.0
     }
   ]
 }
