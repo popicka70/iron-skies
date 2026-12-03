@@ -84,9 +84,8 @@ contacts are re-seated on the visual wheel bottoms after the vertical CoG
 shift: the wheel bottom moved from 2.24 m below the pre-shift origin to 2.03 m
 below the new CoG (-2.0296 m in Blender; the GLB wheel-bottom is -2.0262 m
 because of the cylinder facets). The CoG therefore sits 2.03 m above the
-ground, not the 1.405 m implied by the old thrust-line frame. The main wheel
-station is s 5.70 m, 0.34 m behind the 25 % MAC origin; the nose leg is s 1.74
-m, 3.62 m ahead.
+ground. The main wheel station is s 5.70 m, 0.34 m behind the 25 % MAC origin;
+the nose leg is s 1.74 m, 3.62 m ahead.
 
 ## Weapons
 
@@ -129,7 +128,7 @@ the model correctly fills it, so the mask understates the top score.
 LOD0 **17,448 tris**, GLB 7.14 MB (LOD1 0.32 MB / 7,838 tris, LOD2 0.16 MB /
 2,776 tris), packed textures 6.3 MB (4K normal 3.6 MB, 4K albedo 1.8 MB, 2K AO
 1.2 MB), model directory
-19 MB including the Godot-extracted copies, 951 px side impostor.
+20 MB including the Godot-extracted copies, 951 px side impostor.
 
 Part bounds (model metres, final CoG frame): `ExteriorStatic` 18.69 x 14.65 x
 4.50 (span x length x airframe height, gear up); fuselage 1.40 m wide (published
