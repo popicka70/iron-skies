@@ -46,6 +46,7 @@ public sealed partial class DamageDecals : Node3D
             "lancaster-b1" => LancasterB1Anchors(),
             "he111-h16" => He111Anchors(),
             "fw190-a8" => Fw190Anchors(),
+            "fw190-d9" => Fw190D9Anchors(),
             "p47d-25" => P47Anchors(),
             "typhoon-1b" => TyphoonAnchors(),
             "tempest-v" => TempestAnchors(),
@@ -225,6 +226,22 @@ public sealed partial class DamageDecals : Node3D
         new Anchor(new Vector3(1.60f, 0.05f, -1.10f), Vector3.Up, 0.19f),
         new Anchor(new Vector3(-0.80f, 0.10f, -1.00f), Vector3.Up, 0.16f),
         new Anchor(new Vector3(0.80f, 0.10f, -1.00f), Vector3.Up, 0.16f),
+    };
+
+    private static Anchor[] Fw190D9Anchors() => new[]
+    {
+        // Godot frame: +X right, +Y up, -Z forward; the origin is the cockpit
+        // eye, 4.35 m aft of the spinner tip (tier A).
+        new Anchor(new Vector3(-0.42f, 0.20f, -3.10f), Vector3.Left, 0.16f),
+        new Anchor(new Vector3(0.42f, 0.20f, -3.10f), Vector3.Right, 0.16f),
+        new Anchor(new Vector3(-0.40f, 0.25f, -0.60f), Vector3.Left, 0.18f),
+        new Anchor(new Vector3(0.40f, 0.25f, -0.60f), Vector3.Right, 0.18f),
+        new Anchor(new Vector3(-0.28f, 0.35f, 2.60f), Vector3.Left, 0.14f),
+        new Anchor(new Vector3(0.28f, 0.35f, 2.60f), Vector3.Right, 0.14f),
+        new Anchor(new Vector3(-1.60f, -0.36f, -0.55f), Vector3.Up, 0.19f),
+        new Anchor(new Vector3(1.60f, -0.36f, -0.55f), Vector3.Up, 0.19f),
+        new Anchor(new Vector3(-0.80f, -0.44f, -0.55f), Vector3.Up, 0.16f),
+        new Anchor(new Vector3(0.80f, -0.44f, -0.55f), Vector3.Up, 0.16f),
     };
 
     private static Anchor[] P47Anchors() => new[]

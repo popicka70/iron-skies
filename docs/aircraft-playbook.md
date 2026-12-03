@@ -150,6 +150,15 @@ opens the *filled* mask so thin callouts go but the drawn outline stays) and
 `views.<name>.mask_blob_min_px` (drops the remaining glyph islands), and crop to
 the airframe's own extreme points so no callout sets the bounding box.
 
+**`views.<name>.stretch`** (optional, a list) overrides the config-wide
+`stretch` list for one view; an empty list means "no stretch". Two views of one
+type can come from two drawings of two variants (lesson 20), so the side may
+already be drawn as the target while the plan is an earlier block that still
+needs its nose and aft plug inserted. The Fw 190 D-9 is the worked example: the
+side is the D-9 (no stretch) and the plan is the A-3 card (`+0.85 m` ahead of the
+wing, `+0.55 m` in the aft plug, both bands ending outside the wing and tailplane
+chords).
+
 **`views.<name>.fill_holes`** (default false) fills background islands that are
 completely enclosed by the silhouette. A solid recognition card carries white
 panel/glazing/fairing lines inside the skin; if one is closed, the flood fill
@@ -1026,6 +1035,31 @@ is **31 MB**.
     not also paint the tailplane, lesson 27). Otherwise the discs and the
     painted markings double up, and the discs cannot carry a Type B/C
     hierarchy or a masked serial panel.
+
+52. **A three-view can omit a whole surface.** The Huber Fw 190 D-9 sheet's plan
+    view draws **no horizontal tailplane at all**: the fuselage tapers to the tail
+    cone, the fin is a thin centreline strip, and the tailplane appears only as a
+    separate side detail elsewhere on the page. A top mask built from it can never
+    reach 0.93 for a model that has a tailplane (the missed tailplane area is
+    ~2.5 m² of a ~28 m² plan — about 0.03 IoU), and inking a tailplane onto the
+    mask is exactly the hand-authored silhouette the rules forbid. Check the plan
+    for every flying surface *before* committing to it as a source: look at the
+    tail station at native scale and count the surfaces. When one is missing, use
+    a second drawing for that view (lesson 20) — here the public-domain FM 30-30
+    A-3 card, whose wing and tailplane are unchanged on the D-9 — and record both
+    sources per view.
+53. **Keep a `stretch` band clear of the surfaces whose chord is already right.**
+    `apply_stretch` inserts length uniformly inside its band, so a band that
+    starts at the wing trailing edge also stretches the wing-root fairing (the
+    plan's longest run at that station) and the chord grows with the fuselage:
+    the D-9's first plan used `[4.00, 6.60]` and produced a 2.53 m root chord
+    against the A-8's 2.33 m. End the forward band at the wing-root leading edge
+    and start the aft band aft of the fairing's trailing edge (`[0.08, 1.55]` and
+    `[4.62, 6.60]` here). Rebuild the planform area from `profiles.json` after
+    every change: the D-9's final drawn planform is 19.5 m² against the published
+    18.30 m² (+6.5 %, the card's ink is ~1.5 px thick on each edge at 52 px/m);
+    report that number rather than bending the wing to the published area — the
+    aero table uses 18.30 m².
 
 ---
 

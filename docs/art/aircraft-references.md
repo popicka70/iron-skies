@@ -24,6 +24,7 @@ published dimensions. They override any drawing or photo measurement.
 | Ju 88 A-4 | 20.10 m | 14.36 m | 5.07 m | 54.70 m² | twin Jumo 211J; shortened wings vs A-1 |
 | P-51D-25 Mustang | 11.28 m | 9.83 m | 4.08 m | 21.83 m² | Packard V-1650-7; laminar wing; bubble canopy |
 | Fw 190 A-8 | 10.51 m | 9.00 m | 3.95 m published; 3.05 m modelled over the wheels with the prop disc | 18.30 m² | BMW 801 D-2 radial; bubble canopy; ETC 501 rack |
+| Fw 190 D-9 | 10.50 m | 10.20 m | 3.35 m to the fin top in the three-point stance | 18.30 m² | Jumo 213 A-1 inline V-12 in an annular-radiator cowling; 3-blade VS 111 propeller 3.5 m; enlarged Ta 152-type fin/rudder; late blown Erla hood; 2 × MG 131 + 2 × MG 151/20 |
 | P-47D-25-RE | 12.42 m | 11.00 m | 4.32 m published (14 ft 2 in); secondary summaries quote 4.47 m (14 ft 8 in, the P-47N figure) | 27.87 m² | R-2800-59 with turbo; Curtiss Electric 3.71 m paddle prop; bubble canopy, no dorsal fillet |
 | Hawker Typhoon Mk Ib (late 1944) | 12.67 m (41 ft 7 in) | 9.73 m (31 ft 11½ in) | 4.66 m published (15 ft 4 in) | 25.92 m² (279 ft²) | Napier Sabre IIA/IIB H-24, 2,180–2,200 hp; four-blade de Havilland 4.27 m (14 ft) prop; chin radiator; bubble canopy; enlarged Tempest-type tailplane |
 | Hawker Tempest V (Series 2, 1944) | 12.50 m (41 ft 0 in) | 10.26 m (33 ft 8 in) | 4.90 m (16 ft 1 in) to the propeller tip in the rigging position; 4.52 m (14 ft 10 in) tail-down to the fin | 28.06 m² (302 ft²) gross including the centre section; the drawn exposed planform is ≈22 m² | Napier Sabre IIA/IIB/IIC H-24, 2,180–2,260 hp; four-blade de Havilland/Rotol 4.27 m (14 ft) prop; thin H.14/14/37.5 laminar wing (14.5 % root, 10 % tip); chin radiator; bubble canopy; enlarged fin/tailplane with a dorsal fillet; wide-track (4.88 m) Dowty levered gear |
@@ -1129,3 +1130,36 @@ Shape notes:
   (8.35–9.80 m). Anchors every 0.3–0.7 m. The first pass followed the raw bottom
   and lofted a belly 0.3 m too deep; the part bounding boxes and the rear
   snapshot caught it before the score did.
+
+## Focke-Wulf Fw 190 D-9 (2026-12-03)
+
+**Recorded licence exception.** No public-domain or CC0 three-view of the D-9
+exists (section 1 of `game/assets/aircraft/fw190-d9/validation.md` lists the four
+PD sources checked and why each was rejected). The exterior is therefore traced
+from a **CC BY-SA 3.0** drawing, exactly as the Bf 109 G-6 was (spec 0006, owner
+decision 2026-11-28), and the aircraft bundle ships **CC BY-SA 4.0**.
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| Wikimedia Commons, `File:FW190_D9_3Seiten_Wiki.JPG` (B. Huber, own work) — <https://commons.wikimedia.org/wiki/File:FW190_D9_3Seiten_Wiki.JPG> | side elevation traced into `profiles.json` and the side mask | **CC BY-SA 3.0** (recorded exception) | committed as `docs/art/reference/fw190-d9/FW190_D9_3Seiten_Huber.jpg` with a sibling `.LICENSE`; model **CC BY-SA 4.0** | 8041 × 5571 px; the side view is 423 px/m (spinner tip to rudder trailing edge = 4313 px = 10.20 m), verified against the drawn spinner diameter (250 px = 0.59 m) and cowl depth (449 px = 1.06 m). Solid outline with dense panel/rivet detail; blades, extended gear and aerial wire erased, blade-occluded cowl section re-inked, canopy glazing inked. |
+| US War Department FM 30-30 / Navy Department BUAER 3, *Recognition Pictorial Manual — Aircraft*, April 1943, page 116 ("Focke-Wulf F.W. 190", labelled F.W.190A-3) — already committed for the A-8 | **plan view only**: the D-9's wing, tailplane and fin planform are unchanged from the A-3/A-8, and this card's plan carries the horizontal tail that the Huber plan omits | **Public domain** (US federal work) | already committed at `docs/art/reference/fw190-a8/FW190_A-3_FM30-30_p116.png` | Two-drawing rule (playbook lesson 20): each view records its own source. The Huber plan is a *visible-line* drawing that does **not draw the horizontal tailplane at all** (verified at native scale over the whole tail section), so it cannot score a top IoU; the card plan is stretched 8.85 → 10.20 m with per-view `stretch` bands that end at the wing root LE and start at the wing TE, so the wing and tail chords are untouched. |
+| US War Department FM 30-30 / Navy BUAER 3, AN-OPNAV-P24-100 with Supplements 1–4 (April 1946), sheets 270 and 274 — <https://www.maritime.org/doc/id/fm30-30-air/img/sheet270.jpg> | source search only | public domain | no | Both "F.W. 190" cards are the radial A-series (34 ft 6 in span, 29 ft 1 in length); no D-9 card. |
+| U.S. Army–Navy *Journal of Recognition*, January/March/April 1945, p. 143 ("FW-190D9", span 34 ft 6 in, length 33 ft 11 in) — <https://archive.org/details/USANJOR194501> | source search only | public domain | no | Correct variant and printed dimensions, but the three-view is a solid silhouette at only ~39 px/m (the page scan is 1327 px wide) — far too coarse for the 0.93 gate. |
+
+### Shape notes
+
+- **Two drawings, two views.** Side from the Huber D-9; plan from the A-3 card
+  (wing/tail unchanged). The A-3 card plan is at 52 px/m; the Huber side at
+  423 px/m.
+- **D-9-vs-A-8 deltas** (the reason the A-3 side could not be reused): Jumo 213
+  annular-radiator nose ~0.65 m longer ahead of the wing, aft fuselage plug
+  ~0.55 m, long pointed spinner (0.45 m from tip to the blade plane), enlarged
+  Ta 152-type fin/rudder, late blown Erla hood, no BMW 801 fan/gearing, larger
+  3.5 m VS 111 propeller.
+- **Attitude.** The Huber side elevation is level on the fuselage datum (the
+  cowl top and belly lines are horizontal), so no `rotate_deg`.
+- **Gear.** The Huber views draw the main gear down and the tail wheel down;
+  both are erased from the side mask below the belly and the model is scored
+  gear-up like every other type.
+- **Windows.** See `game/assets/aircraft/fw190-d9/validation.md` for the
+  fuselage `windows`/`anchors` and the printed part bounding boxes.

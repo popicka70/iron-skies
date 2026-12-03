@@ -24,7 +24,8 @@ Config (`art/aircraft/<id>/blueprint.json`, committed):
       # Per view, optional post-upsample keys: "open_mask_px",
       # "mask_blob_min_px" (the mask is re-trimmed after dropping the islands),
       # "post_crop_m" (x0,y0,x1,y1 in canonical metres, e.g. to crop a
-      # vertically compressed card to its drawn fin-top-to-belly height).
+      # vertically compressed card to its drawn fin-top-to-belly height) and
+      # "stretch" (a per-view override of the config list above; [] = none).
       "front": {"crop": [...], "span_m": 9.92, "exclude_m": 2.0}
     }
 
@@ -441,8 +442,15 @@ def extract_views(config: dict, ppm: float, work: Path) -> dict[str, np.ndarray]
             sy = spec["span_m"] / height_px if "span_m" in spec else sx
         mask = resample(mask, int(round(width_px * sx * ppm)),
                         int(round(height_px * sy * ppm)))
-        if name != "front" and config.get("stretch"):
-            mask = apply_stretch(mask, ppm, config["stretch"])
+        # `stretch` moves length between two stations to turn the drawing's
+        # variant into the target one. A view can override it with its own
+        # `stretch` list (an empty list means "none"), because two views of a
+        # type can come from two drawings of two variants (lesson 20): the
+        # side may already be drawn as the target while the plan is an earlier
+        # block that needs its nose and aft plug inserted.
+        stretch = spec["stretch"] if "stretch" in spec else config.get("stretch")
+        if name != "front" and stretch:
+            mask = apply_stretch(mask, ppm, stretch)
         views[name] = mask
     return views
 

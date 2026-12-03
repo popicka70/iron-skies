@@ -33,6 +33,7 @@ public sealed partial class Gallery : Node3D
         new("he111-h16", "He 111 H-16", "Heinkel He 111 H-16"),
         new("p51d-25", "P-51D-25 Mustang", "North American P-51D-25 Mustang"),
         new("fw190-a8", "Fw 190 A-8", "Focke-Wulf Fw 190 A-8"),
+        new("fw190-d9", "Fw 190 D-9", "Focke-Wulf Fw 190 D-9"),
         new("p47d-25", "P-47D-25 Thunderbolt", "Republic P-47D-25-RE Thunderbolt"),
         new("typhoon-1b", "Typhoon Mk Ib", "Hawker Typhoon Mk Ib"),
         new("tempest-v", "Tempest V", "Hawker Tempest V"),

@@ -1,0 +1,311 @@
+{
+  "source": "build/blueprint-src/fw190-d9/fw190-d9-side.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:FW190_D9_3Seiten_Wiki.JPG",
+  "author": "B. Huber (Wikimedia Commons, own work)",
+  "license": "CC BY-SA 3.0",
+  "note": "Fw 190 D-9 three-view (side, plan nose-left, front) by B. Huber, CC BY-SA 3.0. RECORDED LICENCE EXCEPTION (spec 0011 W2-06, precedent Bf 109 G-6): no public-domain or CC0 three-view of the D-9 exists - the 1943 FM 30-30 card p.116 and the 1944 Supplement Two sheets 270/274 are the radial A-series, and the Jan/Mar/Apr 1945 Army-Navy Journal of Recognition p.143 carries only a ~47 px/m solid silhouette (all four checked and rejected in validation.md section 1). The aircraft bundle therefore ships CC BY-SA 4.0. The drawing is 423 px/m on the side view and 412 px/m on the plan; its plan is 15 % short in length against its own span (a drafting error), so views.top.length_m is the published 10.20 m and the plan is stretched along the length (playbook lesson 46); the stretch also restores the published 18.3 m2 wing area. Masks are flood fills of the drawing's own lines: the two propeller blades, the extended main gear/wheel/door and tail wheel, the aerial wire and the neighbouring views are erased, the blade-occluded cowl section and the wing-root leg patch are re-inked, and the glazing interior is inked. No hand-typed silhouette_polygon is used.",
+  "threshold": 150,
+  "upsample": 1,
+  "close_px": 0,
+  "blob_min_px": 200,
+  "clean": {
+    "input": "docs/art/reference/fw190-d9/FW190_D9_3Seiten_Huber.jpg",
+    "ops": [
+      {
+        "rect": [
+          2862,
+          520,
+          3044,
+          952
+        ],
+        "value": 255,
+        "why": "erase the drawn upper propeller blade (x 2905-3020, y 640-935); the score renders the model with --hide-blades"
+      },
+      {
+        "rect": [
+          2862,
+          1082,
+          3044,
+          1800
+        ],
+        "value": 255,
+        "why": "erase the drawn lower propeller blade (y 1130-1710); same reason"
+      },
+      {
+        "polygon": [
+          [
+            2860,
+            882
+          ],
+          [
+            3046,
+            770
+          ],
+          [
+            3046,
+            1180
+          ],
+          [
+            2860,
+            1104
+          ]
+        ],
+        "value": 0,
+        "why": "re-ink the cowl cross-section the two blade erases cut through; the blade hides the drawn cowl top line between x 2870 and x 3040, so the top edge is the straight interpolation between the two unoccluded stations (2866 m 0.88 and 3046 m 0.77), a 0.42 x 0.10 m patch"
+      },
+      {
+        "polygon": [
+          [
+            3550,
+            1120
+          ],
+          [
+            4005,
+            1120
+          ],
+          [
+            4005,
+            1338
+          ],
+          [
+            3550,
+            1298
+          ]
+        ],
+        "value": 0,
+        "why": "ink the main-gear leg interior inside the wing-root fairing (the leg is drawn over the fairing; after the erase below it would otherwise read as a notch in the wing underside)"
+      },
+      {
+        "rect": [
+          3480,
+          1344,
+          4030,
+          2010
+        ],
+        "value": 255,
+        "why": "erase the drawn extended main wheel, spat/door and leg below the wing underside; the score renders the model gear-up (render_silhouette.py)"
+      },
+      {
+        "rect": [
+          4270,
+          1262,
+          4352,
+          1600
+        ],
+        "value": 255,
+        "why": "erase the thin drawn boarding step / probe below the wing trailing edge (0.36 m long, not an airframe contour)"
+      },
+      {
+        "rect": [
+          5003,
+          1206,
+          5132,
+          1360
+        ],
+        "value": 255,
+        "why": "erase the small drawn ventral scoop/hatch below the wing centre (0.3 m); it is an internal-detail outline, not the belly contour"
+      },
+      {
+        "rect": [
+          5493,
+          1212,
+          5534,
+          1300
+        ],
+        "value": 255,
+        "why": "erase the thin drawn ventral line below the rear fuselage at s 6.5 m (0.2 m long)"
+      },
+      {
+        "rect": [
+          5780,
+          1206,
+          5810,
+          1288
+        ],
+        "value": 255,
+        "why": "erase the thin drawn ventral line below the rear fuselage at s 7.2 m (0.22 m long)"
+      },
+      {
+        "rect": [
+          6595,
+          1112,
+          6798,
+          1312
+        ],
+        "value": 255,
+        "why": "erase the drawn extended tail wheel and fork below the tail cone"
+      },
+      {
+        "line": [
+          4720,
+          636,
+          6712,
+          298
+        ],
+        "width": 9,
+        "value": 255,
+        "why": "erase the drawn aerial wire (a straight line from the canopy top to the fin top); it is not part of the silhouette"
+      },
+      {
+        "polygon": [
+          [
+            4290,
+            676
+          ],
+          [
+            4332,
+            634
+          ],
+          [
+            4420,
+            615
+          ],
+          [
+            4520,
+            605
+          ],
+          [
+            4620,
+            599
+          ],
+          [
+            4700,
+            599
+          ],
+          [
+            4790,
+            612
+          ],
+          [
+            4870,
+            631
+          ],
+          [
+            4940,
+            655
+          ],
+          [
+            4980,
+            674
+          ],
+          [
+            4985,
+            706
+          ],
+          [
+            4700,
+            706
+          ],
+          [
+            4400,
+            706
+          ],
+          [
+            4290,
+            700
+          ]
+        ],
+        "value": 0,
+        "why": "ink the canopy glazing interior: the drawing shades the Perspex grey and the flood fill reaches it through the windscreen frame, leaving the hood as background (playbook lesson 3). The polygon follows the drawn canopy top line and closes along the sill."
+      }
+    ]
+  },
+  "clean_sources": [
+    {
+      "input": "docs/art/reference/fw190-a8/FW190_A-3_FM30-30_p116.png",
+      "output": "build/blueprint-src/fw190-d9/fw190-d9-top-a3.png",
+      "ops": []
+    },
+    {
+      "input": "docs/art/reference/fw190-d9/FW190_D9_3Seiten_Huber.jpg",
+      "output": "build/blueprint-src/fw190-d9/fw190-d9-front.png",
+      "ops": [
+        {
+          "rect": [
+            2600,
+            560,
+            3990,
+            2400
+          ],
+          "value": 255,
+          "why": "erase the plan view's lower wing/tail ink that reaches into the front view's crop above it"
+        },
+        {
+          "rect": [
+            4330,
+            4590,
+            4630,
+            5340
+          ],
+          "value": 255,
+          "why": "erase the front view's drawn starboard main gear leg and wheel below the wing; the score renders the model gear-up"
+        },
+        {
+          "rect": [
+            5830,
+            4590,
+            6120,
+            5340
+          ],
+          "value": 255,
+          "why": "erase the front view's drawn port main gear leg and wheel below the wing"
+        }
+      ]
+    }
+  ],
+  "views": {
+    "side": {
+      "crop": [
+        2700,
+        250,
+        7090,
+        1420
+      ],
+      "flip_x": true,
+      "length_m": 10.2,
+      "fill_holes": true,
+      "close_px": 10
+    },
+    "top": {
+      "source": "build/blueprint-src/fw190-d9/fw190-d9-top-a3.png",
+      "crop": [
+        1325,
+        346,
+        1876,
+        802
+      ],
+      "rotate": -90,
+      "length_m": 8.85,
+      "span_m": 10.51,
+      "stretch": [
+        {
+          "from_m": 0.08,
+          "to_m": 1.55,
+          "add_m": 0.85,
+          "why": "A-5 forward fuselage +0.15 m plus the D-9 Jumo 213 installation and its longer pointed spinner ahead of the wing (+0.65 m); the band ends at the wing root leading edge (1.70 m on the A-3 plan) so the wing chord is untouched"
+        },
+        {
+          "from_m": 4.62,
+          "to_m": 6.6,
+          "add_m": 0.55,
+          "why": "D-9 aft fuselage plug between the wing trailing edge (3.95 m) and the tailplane leading edge (6.60 m); the tailplane and fin chords are untouched"
+        }
+      ],
+      "fill_holes": true,
+      "close_px": 4
+    },
+    "front": {
+      "source": "build/blueprint-src/fw190-d9/fw190-d9-front.png",
+      "crop": [
+        3740,
+        4080,
+        7480,
+        5330
+      ],
+      "span_m": 10.5,
+      "tolerance_m": 0.05,
+      "fill_holes": true,
+      "note": "Head-on view with the blades, the spinner and the extended gear drawn; the central +-2 m band is excluded from the score. Reported, not used to bend the model."
+    }
+  }
+}

@@ -1,0 +1,198 @@
+{
+  "id": "fw190-d9",
+  "displayName": "Focke-Wulf Fw 190 D-9",
+  "notes": "Engineering data set, not a flight-test model. Geometry, weights, engine ratings and performance anchors are public; the aero coefficients are estimates. The single power curve is the Jumo 213 A-1 with MW 50 (2,100 PS at ~3,000 m, 1,700 PS at 6,600 m); the sim has no time-limited emergency rating, so the curve is matched to the documented 685 km/h at 6,600 m and the sea-level climb, and the compromise is recorded in validation.md. Origin is the fixed cockpit eye (tier A), 4.35 m aft of the spinner tip and ~1.1 m aft of the real CoG.",
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 3490.0,
+  "fuelMassKg": 780.0,
+  "wingAreaM2": 18.3,
+  "wingSpanM": 10.5,
+  "meanChordM": 1.743,
+  "cl0": 0.22,
+  "clAlphaPerRad": 4.6,
+  "clElevatorPerRad": 0.15,
+  "clFlapsPerUnit": 0.4,
+  "alphaStallDeg": 15.0,
+  "stallBlendDeg": 2.5,
+  "cd0": 0.019,
+  "oswaldEfficiency": 0.66,
+  "cdGear": 0.024,
+  "cdFlapsPerUnit": 0.034,
+  "cdRadiator": 0.004,
+  "cyBetaPerRad": 0.3,
+  "cm0": 0.0,
+  "cmAlphaPerRad": -0.55,
+  "cmElevatorPerRad": 0.34,
+  "cmQ": -14.0,
+  "clBetaPerRad": -0.07,
+  "clAileronPerRad": 0.05,
+  "clP": -0.9,
+  "cnBetaPerRad": 0.12,
+  "cnRudderPerRad": 0.055,
+  "cnR": -0.18,
+  "ixxKgM2": 4300.0,
+  "iyyKgM2": 10000.0,
+  "izzKgM2": 13000.0,
+  "maxStaticThrustN": 17000.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.135,
+  "propellerEfficiency": 0.83,
+  "propellerDiameterM": 3.5,
+  "propellerInertiaKgM2": 25.0,
+  "rotation": "none",
+  "cnAileronPerRad": -0.015,
+  "clRudderPerRad": 0.012,
+  "groundEffectStrength": 1.0,
+  "propwashLiftFactor": 0.31,
+  "propwashTailFactor": 0.0,
+  "idleRpm": 500,
+  "maxRpm": 3000,
+  "rpmLagSeconds": 1.5,
+  "maxManifoldPressureInHg": 51.5,
+  "boostLimitSeconds": 180,
+  "coolantMaxC": 120,
+  "oilMaxC": 90,
+  "trimElevatorAuthority": 0.3,
+  "trimAileronAuthority": 0.1,
+  "trimRudderAuthority": 0.2,
+  "flapTravelSeconds": 7.0,
+  "gearTravelSeconds": 11.0,
+  "gear": [
+    {
+      "contact": [
+        0.8,
+        -1.65,
+        2.17
+      ],
+      "spring": 72000,
+      "damping": 23000,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        0.8,
+        1.65,
+        2.17
+      ],
+      "spring": 72000,
+      "damping": 23000,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        -4.67,
+        0.0,
+        1.02
+      ],
+      "spring": 50000,
+      "damping": 12000,
+      "maxCompression": 0.45,
+      "rollingFriction": 0.05,
+      "lateralFriction": 0.5,
+      "braked": false,
+      "steerable": true
+    }
+  ],
+  "enginePowerHp": [
+    [
+      0,
+      1660
+    ],
+    [
+      1000,
+      1800
+    ],
+    [
+      3000,
+      1860
+    ],
+    [
+      5000,
+      1520
+    ],
+    [
+      6600,
+      1420
+    ],
+    [
+      8000,
+      1060
+    ],
+    [
+      10000,
+      610
+    ],
+    [
+      11000,
+      330
+    ]
+  ],
+  "structuralHealth": 1100.0,
+  "weapons": [
+    {
+      "name": "MG 131 (left cowl, synchronised)",
+      "muzzleVelocity": 750,
+      "rpm": 850,
+      "ammo": 475,
+      "damage": 3,
+      "dispersion": 0.015,
+      "projectileMassKg": 0.036,
+      "recoilGasFactor": 1.37,
+      "muzzle": [
+        3.97,
+        -0.17,
+        -0.22
+      ]
+    },
+    {
+      "name": "MG 131 (right cowl, synchronised)",
+      "muzzleVelocity": 750,
+      "rpm": 850,
+      "ammo": 475,
+      "damage": 3,
+      "dispersion": 0.015,
+      "projectileMassKg": 0.036,
+      "recoilGasFactor": 1.37,
+      "muzzle": [
+        3.97,
+        0.17,
+        -0.22
+      ]
+    },
+    {
+      "name": "MG 151/20 (left wing root, synchronised)",
+      "muzzleVelocity": 790,
+      "rpm": 600,
+      "ammo": 250,
+      "damage": 10,
+      "dispersion": 0.01,
+      "projectileMassKg": 0.092,
+      "recoilGasFactor": 1.41,
+      "muzzle": [
+        1.9,
+        -1.08,
+        0.45
+      ]
+    },
+    {
+      "name": "MG 151/20 (right wing root, synchronised)",
+      "muzzleVelocity": 790,
+      "rpm": 600,
+      "ammo": 250,
+      "damage": 10,
+      "dispersion": 0.01,
+      "projectileMassKg": 0.092,
+      "recoilGasFactor": 1.41,
+      "muzzle": [
+        1.9,
+        1.08,
+        0.45
+      ]
+    }
+  ]
+}
