@@ -204,7 +204,9 @@ public partial class Main : Node3D
     private int _formationFrameCount;
     private int _formationInitialLeader = -1;
     private double _formationSuccessionSeconds = -1.0;
+    private double _formationReformedSeconds = -1.0;
     private double _formationReformedMeanError = -1.0;
+    private int _formationReformedStableSamples;
     private bool _formationSafe = true;
     private bool _formationTrace;
     private bool _formationTestFinished;
@@ -2458,7 +2460,9 @@ public partial class Main : Node3D
             _formationMinimumSeparationSecond = -1;
             _formationInitialLeader = _bomberFormation.LeaderIndex;
             _formationSuccessionSeconds = -1.0;
+            _formationReformedSeconds = -1.0;
             _formationReformedMeanError = -1.0;
+            _formationReformedStableSamples = 0;
             _formationSafe = true;
             _formationTestFinished = false;
             _formationFrameMsTotal = 0.0;
@@ -2536,7 +2540,23 @@ public partial class Main : Node3D
                 TraceFormationMetrics();
             }
 
-            if (_tick == 180 * 240)
+            if (_formationSuccessionSeconds >= 0.0
+                && _formationReformedSeconds < 0.0
+                && _bomberFormation.SuccessionSecondsRemaining <= 0.0
+                && (_tick - 120 * 240) * PhysicsDt <= 60.0)
+            {
+                _formationReformedStableSamples = meanError <= 25.0
+                    ? _formationReformedStableSamples + 1
+                    : 0;
+                if (_formationReformedStableSamples >= 2)
+                {
+                    _formationReformedSeconds =
+                        (_tick - 120 * 240) * PhysicsDt;
+                    _formationReformedMeanError = meanError;
+                }
+            }
+
+            if (_tick == 180 * 240 && _formationReformedSeconds < 0.0)
             {
                 _formationReformedMeanError = meanError;
             }
@@ -2631,6 +2651,12 @@ public partial class Main : Node3D
                 .Append(":e")
                 .Append(_bomberFormation.StationErrorFor(i)
                     .ToString("F1", CultureInfo.InvariantCulture))
+                .Append(":v")
+                .Append(_bombers[i].Sim.State.VelocityEnu.Length
+                    .ToString("F1", CultureInfo.InvariantCulture))
+                .Append(":th")
+                .Append(_bomberControls[i].Throttle
+                    .ToString("F2", CultureInfo.InvariantCulture))
                 .Append(":n").Append(nearestMember)
                 .Append(":d").Append(nearest.ToString("F1", CultureInfo.InvariantCulture));
         }
@@ -2733,6 +2759,8 @@ public partial class Main : Node3D
                 >= _bomberFormation.MinimumSeparationMeters
             && _formationSuccessionSeconds >= 0.0
             && _formationSuccessionSeconds <= 1.0
+            && _formationReformedSeconds >= 0.0
+            && _formationReformedSeconds <= 60.0
             && _formationReformedMeanError <= 25.0
             && _formationSafe;
         GD.Print(
@@ -2745,6 +2773,7 @@ public partial class Main : Node3D
             + $"{_formationMinimumSeparationSeconds:F1}s "
             + $"succession={_formationSuccessionSeconds:F3}s "
             + $"reformedMean={_formationReformedMeanError:F2}m "
+            + $"reformedAt={_formationReformedSeconds:F1}s "
             + $"safe={_formationSafe} avgFrameMs={averageFrameMs:F2} "
             + $"pass={pass}");
         GetTree().Quit(pass ? 0 : 1);

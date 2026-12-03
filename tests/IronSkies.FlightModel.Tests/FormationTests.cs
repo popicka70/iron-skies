@@ -21,9 +21,9 @@ public class FormationTests
 
         Assert.Equal(0, formation.LeaderIndex);
         Assert.Equal(-1, formation.SlotIndexFor(2));
-        Assert.Equal(2, formation.SlotIndexFor(3));
-        Assert.Equal(3, formation.SlotIndexFor(4));
-        Assert.Equal(4, formation.SlotIndexFor(5));
+        Assert.Equal(3, formation.SlotIndexFor(3));
+        Assert.Equal(4, formation.SlotIndexFor(4));
+        Assert.Equal(2, formation.SlotIndexFor(5));
     }
 
     [Fact]
@@ -40,9 +40,11 @@ public class FormationTests
 
         Assert.Equal(1, formation.LeaderIndex);
         Assert.Equal(0, formation.SlotIndexFor(1));
-        Assert.Equal(1, formation.SlotIndexFor(2));
+        Assert.Equal(2, formation.SlotIndexFor(2));
+        Assert.Equal(1, formation.SlotIndexFor(4));
         Assert.Equal(routeWaypoint, formation.RouteWaypointIndex);
         Assert.True(controls[1].Throttle > 0.0);
+        Assert.True(formation.SuccessionSecondsRemaining > 29.0);
     }
 
     [Fact]
@@ -60,6 +62,27 @@ public class FormationTests
         Assert.Equal(1, formation.SlotIndexFor(2));
         Assert.Equal(7, formation.SlotIndexFor(7));
         Assert.Equal(14, formation.SlotIndexFor(14));
+    }
+
+    [Fact]
+    public void Formation_LeaderLossTransitionsFromCurrentStations()
+    {
+        var formation = CreateFormation(18);
+        var states = CreateStates(18);
+        var destroyed = new bool[18];
+        var controls = new Controls[18];
+        destroyed[0] = true;
+
+        formation.Compute(states, destroyed, controls, Dt);
+
+        Assert.True(
+            formation.StationErrorFor(2) < 1.0,
+            $"slot 2 jumped by {formation.StationErrorFor(2):F2} m");
+        Assert.True(
+            formation.StationErrorFor(7) < 1.0,
+            $"slot 7 jumped by {formation.StationErrorFor(7):F2} m");
+        Assert.Equal(2, formation.SlotIndexFor(2));
+        Assert.Equal(7, formation.SlotIndexFor(7));
     }
 
     [Fact]

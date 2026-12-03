@@ -19,6 +19,9 @@ public sealed class Formation
     private readonly double[] _avoidRight;
     private readonly double[] _avoidBack;
     private readonly double[] _avoidDown;
+    private readonly FormationSlot[] _successionStartSlots;
+    private double _successionSecondsRemaining;
+    private double _successionProgress;
 
     public Formation(
         FormationGeometry geometry,
@@ -39,6 +42,7 @@ public sealed class Formation
         _avoidRight = new double[geometry.Slots.Length];
         _avoidBack = new double[geometry.Slots.Length];
         _avoidDown = new double[geometry.Slots.Length];
+        _successionStartSlots = new FormationSlot[geometry.Slots.Length];
         for (int i = 0; i < geometry.Slots.Length; i++)
         {
             _slotPilots[i] = new FormationSlotPilot();
@@ -53,6 +57,7 @@ public sealed class Formation
     public bool RouteComplete => _leaderPilot.RouteComplete;
     public int RouteWaypointIndex => _leaderPilot.WaypointIndex;
     public double LeaderDesiredBankRad => _leaderPilot.DesiredBankRad;
+    public double SuccessionSecondsRemaining => _successionSecondsRemaining;
 
     /// <summary>Returns the compacted slot index assigned to a member, or -1 if destroyed.</summary>
     public int SlotIndexFor(int memberIndex) =>
@@ -103,6 +108,9 @@ public sealed class Formation
         if (destroyed[LeaderIndex])
         {
             LeaderIndex = FirstActiveMember();
+            _successionSecondsRemaining = 30.0;
+            _successionProgress = 0.0;
+            CaptureSuccessionStartSlots(states);
         }
 
         if (LeaderIndex < 0)
@@ -116,13 +124,23 @@ public sealed class Formation
         }
 
         AssignCompactedSlots();
-        BuildCollisionAdjustedSlots(states);
 
-        controls[LeaderIndex] = _leaderPilot.Compute(states[LeaderIndex], dt);
+        double leaderSpeedScale = _successionSecondsRemaining > 0.0
+            ? 0.80
+            : 1.0;
+        controls[LeaderIndex] = _leaderPilot.Compute(
+            states[LeaderIndex],
+            dt,
+            leaderSpeedScale);
+        _successionSecondsRemaining = DeterministicMath.Max(
+            0.0,
+            _successionSecondsRemaining - dt);
+        _successionProgress = _successionSecondsRemaining > 0.0
+            ? 1.0 - _successionSecondsRemaining / 30.0
+            : 1.0;
+        BuildCollisionAdjustedSlots(states);
         double leaderThrottle = controls[LeaderIndex].Throttle;
-        Vec3 leaderRight = states[LeaderIndex].Orientation.Rotate(Vec3.UnitY);
-        Vec3 leaderUp = -states[LeaderIndex].Orientation.Rotate(Vec3.UnitZ);
-        double leaderBank = DeterministicMath.Atan2(-leaderRight.Z, leaderUp.Z);
+        double leaderBank = _leaderPilot.DesiredBankRad;
         for (int i = 0; i < MemberCount; i++)
         {
             if (!_active[i])
@@ -173,7 +191,21 @@ public sealed class Formation
             {
                 if (_active[i])
                 {
-                    int assignedSlot = slot++;
+                    if (i == LeaderIndex)
+                    {
+                        if (_slotIndices[i] != 0)
+                        {
+                            _slotPilots[i].Reset();
+                            _slotIndices[i] = 0;
+                        }
+
+                        continue;
+                    }
+
+                    int assignedSlot = CloseUpSlotFor(
+                        i,
+                        groupStart,
+                        groupEnd);
                     if (_slotIndices[i] != assignedSlot)
                     {
                         _slotPilots[i].Reset();
@@ -186,11 +218,72 @@ public sealed class Formation
                 }
             }
         }
+    }
 
-        if (LeaderIndex != -1 && _slotIndices[LeaderIndex] != 0)
+    private int CloseUpSlotFor(int member, int groupStart, int groupEnd)
+    {
+        FormationSlot memberSlot = _geometry.Slots[member];
+        int activeRank = 0;
+        for (int i = groupStart; i < groupEnd; i++)
         {
-            throw new InvalidOperationException(
-                "Formation leaders must occupy the first active slot.");
+            if (_active[i]
+                && i != LeaderIndex
+                && SameLane(_geometry.Slots[i], memberSlot)
+                && ComesBefore(_geometry.Slots[i], memberSlot))
+            {
+                activeRank++;
+            }
+        }
+
+        if (SameLane(_geometry.Slots[LeaderIndex], memberSlot)
+            && groupStart == 0)
+        {
+            activeRank++;
+        }
+
+        int laneRank = 0;
+        for (int slot = groupStart; slot < groupEnd; slot++)
+        {
+            if (SameLane(_geometry.Slots[slot], memberSlot)
+                && laneRank++ == activeRank)
+            {
+                return slot;
+            }
+        }
+
+        return member;
+    }
+
+    private bool SameLane(FormationSlot first, FormationSlot second) =>
+        DeterministicMath.Abs(first.RightMeters - second.RightMeters) <= 1e-6;
+
+    private static bool ComesBefore(FormationSlot first, FormationSlot second) =>
+        first.BackMeters < second.BackMeters - 1e-6
+        || DeterministicMath.Abs(first.BackMeters - second.BackMeters) <= 1e-6
+            && first.DownMeters < second.DownMeters - 1e-6;
+
+    private void CaptureSuccessionStartSlots(AircraftState[] states)
+    {
+        if (LeaderIndex < 0)
+        {
+            return;
+        }
+
+        Vec3 leaderRight = states[LeaderIndex].Orientation.Rotate(Vec3.UnitY);
+        Vec3 leaderForward = states[LeaderIndex].Orientation.Rotate(Vec3.UnitX);
+        Vec3 leaderDown = states[LeaderIndex].Orientation.Rotate(Vec3.UnitZ);
+        for (int i = 0; i < MemberCount; i++)
+        {
+            if (!_active[i])
+            {
+                continue;
+            }
+
+            Vec3 offset = states[i].Position - states[LeaderIndex].Position;
+            _successionStartSlots[i] = new FormationSlot(
+                offset.Dot(leaderRight),
+                -offset.Dot(leaderForward),
+                offset.Dot(leaderDown));
         }
     }
 
@@ -221,7 +314,7 @@ public sealed class Formation
                 Vec3 away = states[i].Position - states[j].Position;
                 double distanceSquared = away.LengthSquared;
                 double minimum = _geometry.MinimumSeparationMeters;
-                double guardedMinimum = minimum * 1.5;
+                double guardedMinimum = minimum * 2.0;
                 if (distanceSquared >= guardedMinimum * guardedMinimum)
                 {
                     continue;
@@ -236,10 +329,12 @@ public sealed class Formation
                 {
                     AddAvoidance(
                         j, -direction, push, leaderRight, leaderForward, leaderDown);
+                    _avoidDown[j] -= push;
                 }
                 else if (j == LeaderIndex)
                 {
                     AddAvoidance(i, direction, push, leaderRight, leaderForward, leaderDown);
+                    _avoidDown[i] -= push;
                 }
                 else
                 {
@@ -247,6 +342,8 @@ public sealed class Formation
                         i, direction, push * 0.5, leaderRight, leaderForward, leaderDown);
                     AddAvoidance(
                         j, -direction, push * 0.5, leaderRight, leaderForward, leaderDown);
+                    _avoidDown[i] -= push * 0.75;
+                    _avoidDown[j] += push * 0.75;
                 }
             }
         }
@@ -260,12 +357,31 @@ public sealed class Formation
             }
 
             FormationSlot baseSlot = _geometry.Slots[_slotIndices[i]];
+            if (_successionProgress < 1.0 && i != LeaderIndex)
+            {
+                FormationSlot startSlot = _successionStartSlots[i];
+                double blend = SmoothStep(_successionProgress);
+                double lift = _geometry.MinimumSeparationMeters
+                    * DeterministicMath.Sin(_successionProgress * DeterministicMath.Pi);
+                baseSlot = new FormationSlot(
+                    DeterministicMath.Lerp(startSlot.RightMeters, baseSlot.RightMeters, blend),
+                    DeterministicMath.Lerp(startSlot.BackMeters, baseSlot.BackMeters, blend),
+                    DeterministicMath.Lerp(startSlot.DownMeters, baseSlot.DownMeters, blend)
+                        - lift);
+            }
+
             _adjustedSlots[i] = new FormationSlot(
                 baseSlot.RightMeters + _avoidRight[i],
                 baseSlot.BackMeters + _avoidBack[i],
                 baseSlot.DownMeters + _avoidDown[i]);
         }
 
+    }
+
+    private static double SmoothStep(double value)
+    {
+        double clamped = DeterministicMath.Clamp(value, 0.0, 1.0);
+        return clamped * clamped * (3.0 - 2.0 * clamped);
     }
 
     private void AddAvoidance(
