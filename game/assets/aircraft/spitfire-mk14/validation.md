@@ -145,7 +145,7 @@ because no British 250 lb store exists in the shared library. No rockets.
 
 ## Cockpit (column 7, tier A)
 
-Separate hero GLB `model/spitfire-mk14_cockpit.glb`: **247,373 triangles**, one
+Separate hero GLB `model/spitfire-mk14_cockpit.glb`: **242,179 triangles**, one
 embedded 2048² instrument atlas, 11.3 MB. It is the accepted Spitfire IX hero
 cockpit (seat, harness, column, pedals, quadrant, trim, blind-flying panel,
 sidewall structure, baked contact AO) with the XIVe changes:

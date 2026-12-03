@@ -511,12 +511,32 @@ def build(atlas: str, output: Path):
     ys = [_y(HOOD_REAR_S)+i/52*(bow-_y(HOOD_REAR_S)) for i in range(53)]
     rings = [canopy_ring(y, *canopy_profile(y), base=SILL_Z - .02, count=97, exponent=2.15) for y in ys]
     live.append(skin("HoodPane", rings))
-    for section in (rings[0], rings[-1]):
+    for section in (rings[0],):
         pipe("Hood slim alloy bow", section,.0085,rail,3)
         pipe("Hood seal", [(x*.995,y-.007,z-.004) for x,y,z in section],.0042,rubber,2)
         for i in range(3,len(section)-3,7):
             x,y,z=section[i]
             rivet("Hood bow fastening",(x,y-.008,z),(0,-1,0),.0025,silver)
+
+    # The XIVe clear-view windscreen is flat-topped, not the round hoop of a
+    # Malcolm hood: a straight top beam and two pillars close the bow ring so
+    # the pilot reads a windscreen frame from the eye (the IX round-2 bar).
+    bow_z = max(z for _, _, z in rings[-1])
+    bow_y = rings[-1][len(rings[-1]) // 2][1]
+    top_half = 0.300
+    pipe("Windscreen top beam",
+         [(-top_half, bow_y - .004, bow_z - .004),
+          (top_half, bow_y - .004, bow_z - .004)], .012, rail, 3)
+    pipe("Windscreen top seal",
+         [(-top_half, bow_y + .002, bow_z - .012),
+          (top_half, bow_y + .002, bow_z - .012)], .0045, rubber, 2)
+    for s in (-1, 1):
+        pipe("Windscreen pillar",
+             [(s * .335, bow_y - .004, SILL_Z - .020),
+              (s * top_half, bow_y - .004, bow_z - .004)], .012, rail, 3)
+        pipe("Windscreen pillar seal",
+             [(s * .330, bow_y + .002, SILL_Z - .012),
+              (s * (top_half + .005), bow_y + .002, bow_z - .012)], .0045, rubber, 2)
 
     quarters = []
     for s in (-1,1):
