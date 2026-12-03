@@ -1,6 +1,6 @@
 # 0014 — Water and rivers
 
-**Status:** in progress — tooling and runtime merged; regional rollout in progress
+**Status:** in progress — tooling, runtime and the 20 structures regions merged; unowned areas remain
 
 **Updated:** 2026-12-03  
 **Area:** terrain, rendering, tools, packaging
@@ -36,8 +36,8 @@ also affects ground queries.
 2. [x] Generate projected OSM channels and banks, preserving shared-node junctions and lake connections.
 3. [x] Stream and render profiled, bank-bounded water and keep carving aligned with the surface.
 4. [x] Compare captures and data sizes; verify connectivity, performance and unchanged bridges.
-5. [ ] Roll out one water pack per structures region and retire the four review-only corridors.
-6. [ ] Retire the legacy ribbons once every region is covered (keep them only as the missing-pack fallback).
+5. [x] Roll out one water pack per structures region and retire the four review-only corridors.
+6. [ ] Retire the legacy ribbons from the covered regions (keep them as the missing-pack fallback).
 
 ## Rollout layout
 
@@ -77,8 +77,9 @@ The natural unit is the **structures region**, because its OSM extracts, pins an
 
 - Run `python3 tools/mapgen/review_water.py <output> --at-altitude` before and after
   installing the runtime and packs. It captures the same 300 m and 1,500 m aircraft
-  starts at Paris, Rouen, London, Cologne, Wrocław, Szczecin and Toruń. Omitting
-  `--at-altitude` adds the wide top-camera view (700 m above the aircraft).
+  starts at Paris, Rouen, London, Cologne, Wrocław, Szczecin and Toruń;
+  `--point NAME:LON:LAT` adds a region-specific site. Omitting `--at-altitude` adds
+  the wide top-camera view (700 m above the aircraft).
   `tools/mapgen/overlay_water.py <output> --pack <water directory>` plots the source
   lines and new surfaces over terrain imagery. GPU runs take the shared lock.
 - Report connected components and gaps over 50 m for each major river; expect
@@ -90,14 +91,15 @@ The natural unit is the **structures region**, because its OSM extracts, pins an
   `python3 tools/check_structures.py game/assets/terrain/poland-west-1944/structures/manifest.json --digest`
   on both revisions and compare the reported digests.
 - Build a local pack with `python3 tools/mapgen/build_waterways.py --region paris-1944
-  --river 'La Seine|Seine' --output game/assets/terrain/water-seine-1944/water`.
+  --river 'La Seine|Seine' --output game/assets/terrain/water-paris-1944/water`.
   The generator verifies the structures lock's PBF hashes. `--river` accepts
-  OSM name aliases separated by `|`; `--topology-only` checks connectivity without
+  OSM name aliases separated by `|`, `--list-names N` prints the longest mapped
+  channel names for choosing aliases; `--topology-only` checks connectivity without
   writing meshes. `--bounds` selects review windows on the 8 km grid; separated
   windows are not a full-river topology gate.
-- Archive locally with `python3 tools/package_terrain.py --bundle water-seine-1944
+- Archive locally with `python3 tools/package_terrain.py --bundle water-paris-1944
   --out "$HOME/.cache/iron-skies/water/archives"`. Install with
-  `tools/fetch_terrain_bundle.py --bundle water-seine-1944 --manifest <manifest>
+  `tools/fetch_terrain_bundle.py --bundle water-paris-1944 --manifest <manifest>
   --source-dir <archives> --dest <terrain-directory>`. No upload is required.
 
 ## Risks and decisions
@@ -165,7 +167,8 @@ Rhine, Oder and Vistula coverage, with no gaps over 50 m. The Oder check include
 German and Polish names and follows physical connections through banks and
 unnamed reaches. The `topology-oder` and `topology-seine` reports supersede the
 earlier exact-name counts embedded in those review pack manifests; the geometry
-is unchanged. The four packs are not full-basin or continent-wide coverage.
+is unchanged. The four packs were review corridors, not full-basin or
+continent-wide coverage; the per-region rollout below supersedes them.
 
 | Review bundle | 8 km tiles | Unpacked | Archive |
 | --- | ---: | ---: | ---: |
@@ -186,13 +189,162 @@ Local evidence is under `~/.cache/iron-skies/water/` (`packs`, `archives`,
 and `after-altitude`). Use `after-final-wide/cologne.jpg` and its logs instead of
 the preliminary Cologne sheet and logs in `after`.
 
+## Rollout results (2026-12-03)
+
+One pack per structures region, built with `build_waterways.py --region <id>` from
+the region's pinned extracts and the installed DEM and packaged with
+`package_terrain.py`. The 20 packs replace the four review corridors; the review
+packs are no longer installed (their archives stay in
+`~/.cache/iron-skies/water/archives`, the directories in
+`~/.cache/iron-skies/water/rollout/review-packs-stash`). Totals: **23,919 tiles,
+1,056.3 MiB unpacked, 396.5 MiB archives**; longest build 951 s (Germany
+South/Austria), peak RSS 8.87 GiB (Loire). Builds ran one at a time after
+`free -g`.
+
+| region | tiles | unpacked MiB | archive MiB | build s | peak GiB | major rivers: components / largest gap >50 m |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| normandy-1944 | 29 | 1.1 | 0.4 | 10 | 0.44 | L'Orne 1/0, La Dives 4/0, La Seulles 10/507, La Vire 0/0 |
+| paris-1944 | 393 | 13.4 | 5.1 | 260 | 8.47 | La Seine 1/0, La Marne 1/0, L'Oise 1/0, L'Aisne 0/0, Le Loing 1/0, L'Eure 4/0, La Vesle 2/11550, Le Grand Morin 6/0 |
+| upper-rhine-1944 | 337 | 11.6 | 4.6 | 60 | 1.19 | Rhein 1/0, Ill 4/628, Bruche 1/0, Neckar 1/0, Kinzig 4/0, Doller 1/0, Thur 1/0, Elz 1/0, Wiese 4/0 |
+| pas-de-calais-1944 | 404 | 15.1 | 5.6 | 263 | 8.46 | Somme 5/295, Canche 8/84383, Authie 4/0, Scarpe 1/0, Escaut 8/0, Lys 6/0, Bresle 8/72 |
+| england-southeast-1944 | 460 | 26.1 | 9.6 | 153 | 3.06 | Thames 1/0, Medway 9/0, Wey 12/0, Mole 3/0, Darent 4/0, Lea 22/70, Ravensbourne 19/0 |
+| saar-pfalz-1944 | 413 | 8.6 | 3.4 | 35 | 0.65 | Mosel 1/0, Saar 1/0, Rhein 1/0, Nahe 2/1615, Sauer 1/0, Glan 2/6560, Blies 3/0, Prims 1/0 |
+| wallonia-ardennes-1944 | 391 | 12.2 | 4.6 | 69 | 1.40 | Meuse 2/17760, Ourthe 2/0, Semois 14/287, Sambre 1/0, Vesdre 1/0, Amblève 1/0, Lesse 2/1061 |
+| rhine-ruhr-1944 | 792 | 28.7 | 10.7 | 138 | 1.66 | Rhein 1/0, Ruhr 5/98, Wupper 3/0, Sieg 2/155, Lippe 4/80, Emscher 10/86, Erft 12/55, Rur 4/262 |
+| brittany-1944 | 522 | 17.6 | 6.7 | 61 | 0.84 | Vilaine 6/68, Aulne 2/0, Blavet 3/0, Rance 4/2240, Odet 2/120, Couesnon 4/0, Scorff 2/0 |
+| seine-cotentin-1944 | 671 | 20.9 | 8.0 | 298 | 8.50 | Seine 1/0, Eure 5/0, Risle 29/0, Orne 8/0, Vire 19/52, Touques 6/0, Dives 9/0 |
+| champagne-lorraine-1944 | 1,142 | 38.3 | 14.6 | 378 | 8.55 | Moselle 1/0, Meuse 3/63, Marne 1/0, Aisne 2/13700, Meurthe 2/0, Seine 5/2556, Aube 5/139257, Ornain 3/942 |
+| low-countries-1944 | 1,063 | 202.7 | 73.8 | 648 | 2.91 | Rijn 1/0, Maas 1/0, Waal 8/8405, IJssel 1/0, Schelde 1/0, Amstel 1/0, Lek 1/0, Nederrijn 1/0, Hollandsche IJssel 1/0 |
+| loire-1944 | 2,179 | 133.9 | 50.2 | 687 | 8.87 | Loire 1/0, Cher 5/0, Indre 3/0, Vienne 1/0, Loir 8/0, Sarthe 3/0, Mayenne 1/0, Allier 1/0, Creuse 2/0 |
+| germany-north-1944 | 2,230 | 81.4 | 30.2 | 501 | 1.38 | Elbe 2/14671, Weser 2/26279, Ems 1/0, Havel 7/8756, Spree 1/0, Leine 3/0, Aller 7/64, Saale 1/0 |
+| scotland-north-england-1944 | 1,775 | 65.3 | 25.6 | 338 | 2.99 | Clyde 1/0, Forth 1/0, Tay 1/0, Tyne 2/112682, Tees 2/3564, Tweed 1/0, Ouse 1/0, Wear 1/0, Spey 1/0 |
+| czechia-1944 | 1,453 | 43.4 | 16.2 | 217 | 1.90 | Vltava 3/2962, Labe 3/54, Morava 1/0, Odra 1/0, Berounka 1/0, Svratka 3/5222, Sázava 3/0, Ohře 2/528, Jizera 1/0 |
+| germany-central-1944 | 1,442 | 36.6 | 13.9 | 246 | 0.98 | Elbe 1/0, Saale 4/132, Mulde 1/0, Weiße Elster 4/0, Fulda 5/0, Werra 3/55, Spree 4/0, Unstrut 1/0, Havel 1/0 |
+| england-wales-1944 | 2,243 | 110.5 | 41.5 | 586 | 3.32 | Severn 1/0, Trent 6/66, Mersey 3/454, Avon 19/0, Wye 25/403, Dee 1/0, Ouse 6/298486, Thames 1/0, Ribble 4/52134 |
+| germany-south-austria-1944 | 3,287 | 94.0 | 36.1 | 951 | 2.08 | Donau 1/0, Inn 1/0, Isar 4/4423, Main 1/0, Neckar 4/57, Salzach 3/0, Enns 3/0, Lech 13/405, Drau 2/0, Mur 6/0 |
+| poland-west-1944 | 2,693 | 94.8 | 35.6 | 455 | 1.93 | Odra 1/0, Wisła 2/284668, Warta 51/73638, Noteć 14/0, Nysa Łużycka 1/0, Nysa Kłodzka 5/0, Bóbr 6/0, Pilica 6/389723 |
+
+### Coverage
+
+The legacy Natural Earth bundle has 191 rivers and 18,233 points. Inside the 20
+regions' **ownership areas** (region `bounds_m` ∩ the pinned extract outlines, or
+the priority rectangle where ownership is `bounds`), every one of the **5,673
+owned legacy river points** falls on a generated water tile: **0 uncovered**. The
+12,560 other legacy points are outside every structures region and cannot be
+covered by these packs: Iberia (Ebro, Duero, Tagus), Italy (Po), Scandinavia, the
+Danube/Balkan basins (Danube, Sava, Olt), the Dnieper/Dniester/Bug, central and
+eastern Poland (Bug, upper Vistula, Łódź), Switzerland (Alpine Rhine), the NRW
+Minden–Nienburg strip (middle Weser/Ems), Franche-Comté (Doubs) and the Alpine
+Rhône. Those areas have no structures region, no pinned OSM extract and therefore
+no pack; covering them needs new region rows and extract pins. The terrain-only
+mountain patches (`alps`, `pyrenees`, `apennines-*`, `scandes-*`,
+`iberia-central`, `iceland`, …) also have no structures region and are out of
+scope for the same reason.
+
+Coverage is per water tile: `RiverData`/`OsmDetail` suppress the legacy ribbon on
+every tile a pack provides (`LegacyIntervals`). The owned-area check above is the
+stronger guarantee that a pack tile exists wherever a legacy river runs.
+
+### Topology
+
+The table lists each checked river as `components / largest gap over 50 m` from
+the generator's `connectivity` report. The major rivers are one component with no
+gap over 50 m in most regions (Seine, Marne, Oise, Loing, Rhine, Neckar, Mosel,
+Saar, Loire, Cher, Vienne, Danube, Inn, Main, Elbe in Germany-Central, Odra,
+Thames, Severn, Clyde, Forth, Tay, Tweed and the Scottish Ouse, …). The remaining
+gaps fall into four classes:
+
+- **Weirs, locks, braided reaches and islands, 50–500 m.** The winner pack's water
+  is 0–130 m from the gap midpoint (measured on the tile triangles), so the
+  rendered surface is continuous: Emscher 53–86 m (0–30 m to water), Sieg 155
+  (74), Lippe 80 (28), Rur 262 (80), Semois 100/287 (38/132), Bresle 72 (24),
+  Lea 57–70 (17–23), Vilaine 68 (22), Odet 120 (48), Vire 52 (14), Meuse 63 (19),
+  Seine 267/323 (121/74), Waal 58/80 (29/28), Aller 64 (0), Vltava 70 (23), Labe
+  54 (24), Saale 132/118 (24/52), Werra 55 (16), Trent 66 (30), Wye 58–101
+  (17–39), Ribble 117/132 (47/54), Neckar 57 (17). The multi-component/`0` rows
+  (Eure, Grand Morin, Risle, Orne, Medway, Wey, Escaut, Lys, Cher, Loir, …) are
+  splits at confluences or parallel arms whose ends are within 50 m.
+- **Lake chains, karst and canalised reaches.** The named chains stop at lake
+  polygons or a canal under another name, while the surface continues: Havel
+  2.0–8.8 km (0–231 m to water), Lesse 1.06 km (the Han-sur-Lesse sink; 519 m),
+  Isar 4.4 km (canal braid; 28 m), Waal 8.4 km (the name changes to
+  Boven-Merwede; 56 m), Aisne 13.7 km (a canalised Argonne reach; 743 m), Seine
+  2.6 km (canalised Troyes reach; 444 m), Ill 628 m (311 m), Nahe 1.6 km (695 m),
+  Glan 6.6 km (1.3 km), Rance 2.0/2.2 km (the tidal Rance; 391–665 m).
+- **Extract/region boundaries and unowned strips.** The Meuse 17.8 km gap is the
+  French complete-way fragment at the Belgian border (the midpoint is in
+  Champagne-Lorraine's owned tile); the Elbe 14.7 km gap is the Niedersachsen
+  complete-way edge inside Germany-Central; the Weser 26.3 km gap is the NRW
+  Minden strip outside both packs; the Vltava source (3.0 km) is at the Czech
+  border. These are pack-local, not whole-map, gaps: the neighbouring region's
+  pack owns the tile where the river is in its extract.
+- **Same-name collisions and off-extract fragments.** Canche 84.4 km, Vesle
+  11.6 km, Aube 139.3 km, River Ouse 298.5 km (Yorkshire vs Sussex), River Tyne
+  112.7 km (Northumberland vs East Lothian), River Ribble 52.1 km (the upper Dales
+  reach is outside the river/canal read class), Wisła 284.7 km (lower Vistula vs
+  an upstream fragment east of 19.5 E) and Warta 73.6 km / Pilica 389.7 km
+  (fragments outside the Polish extracts). These gaps are between different
+  features or read classes that share a name, not separations of the reviewed
+  river.
+
+### Sea and estuary transitions
+
+20,448 of the 23,919 tiles are marked inland (no coastline within one tile); the
+other 3,471 keep the sea plane. The reviewed estuaries and deltas — the Dives
+mouth, the Seine at Le Havre, the Scheldt at Antwerp, the Nieuwe Maas at
+Rotterdam, the Elbe at Hamburg, the Weser at Bremen, the Thames/Medway and the
+Mersey — show the channel meeting the sea with the sea plane unchanged and no
+water forced onto the docks or polders. No pack changes the 0.3 m sea level;
+carving stays inside the mapped banks and the 36 m shoulder.
+
+### Frame time
+
+Five regions (Paris, Cologne, London, Wrocław, Vienna), two altitudes each, with
+all packs stashed for the baseline and the 20 region packs installed for the
+after run. `check_render_perf.py --baseline-dir`: **PASS**, all ten matched
+viewpoints unchanged at 6.25 ms (0.00%). The captures ran at the 160 fps cap, so
+this does not measure uncapped throughput.
+
+### Packaging and review
+
+`package_terrain.py` wrote one archive per region (396.5 MiB total, largest
+Low Countries 73.8 MiB) and `fetch_terrain_bundle.py --force` round-tripped all
+20 packs: **20/20 byte-identical**. Forty review sheets (two places per region,
+300 m and 1,500 m aircraft starts, `review_water.py --at-altitude`) were captured
+and inspected downscaled. The 300 m shots are close-to-vertical; the 1,500 m shots
+show the reach in context.
+
+| region | review sites | observation |
+| --- | --- | --- |
+| normandy-1944 | Orne at Caen; Dives estuary | connected Orne channel; Dives meanders into the sea, estuary mouth clear |
+| paris-1944 | Seine at Paris; Marne at Meaux | Seine islands and quays; Marne bend and side channel follow the banks |
+| upper-rhine-1944 | Rhine/Ill at Strasbourg; Rhine at Basel | Ill winds through the city; Rhine bend and banks at Basel |
+| pas-de-calais-1944 | Somme at Amiens; Aa at Saint-Omer | braided Somme/Hortillonnages; Aa canal through Saint-Omer |
+| england-southeast-1944 | Thames at London; Medway at Maidstone | Thames docks/bridges on both banks; Medway follows its bend |
+| saar-pfalz-1944 | Mosel at Trier; Saar at Saarbrücken | Mosel beside Trier; Saar and rail corridor through Saarbrücken |
+| wallonia-ardennes-1944 | Meuse/Sambre at Namur; Meuse at Liège | confluence and city reach under the mapped banks |
+| rhine-ruhr-1944 | Rhine at Cologne; Rhine/Ruhr at Duisburg | broad Rhine under the bridges; harbour basins at Duisburg |
+| brittany-1944 | Vilaine at Rennes; Blavet/Scorff at Lorient | canalised Vilaine; Lorient roadstead and river channels |
+| seine-cotentin-1944 | Seine at Rouen; Seine estuary at Le Havre | Rouen bend/docks; estuary widens to the sea with the port on land |
+| champagne-lorraine-1944 | Moselle at Metz; Seine at Troyes | Moselle branches at Metz; Seine braids through Troyes |
+| low-countries-1944 | Nieuwe Maas at Rotterdam; Scheldt at Antwerp | delta/harbour water; Scheldt and docks at Antwerp |
+| loire-1944 | Loire at Tours; Loire at Orléans | broad Loire with islands/sandbars at both cities |
+| germany-north-1944 | Elbe at Hamburg; Weser at Bremen | Elbe harbour; Weser bend and docks at Bremen |
+| scotland-north-england-1944 | Clyde at Glasgow; Tyne at Newcastle | Clyde and docks; Tyne gorge and bridges |
+| czechia-1944 | Vltava at Prague; Oder at Odry | Vltava islands/weirs; Oder meander in the upper valley |
+| germany-central-1944 | Elbe at Dresden; Fulda at Kassel | Elbe channel; Fulda through Kassel |
+| england-wales-1944 | Mersey at Liverpool; Avon at Bristol | Mersey estuary/docks; Avon through Bristol |
+| germany-south-austria-1944 | Danube at Vienna; Isar at Munich | Danube band and New Danube; Isar through Munich at 1,500 m (the 300 m start hung twice at this site; no close capture) |
+| poland-west-1944 | Oder at Wrocław; Vistula at Toruń | Oder channels around the islands; Vistula bend under the bridge |
+
 ## Remaining work
 
-1. **Rollout (owner priority):** build, review and install water packs for every theatre region so no
-   area falls back to the legacy Natural Earth ribbons; review source gaps and sea transitions per region
-   before cutting a pack; report a topology check for each major river basin (Loire, Seine, Somme, Meuse,
-   Rhine, Elbe, Weser, Ems, Oder, Vistula, Danube, Po, Rhône, Thames, Severn, Trent, Tagus/Ebro/Douro …).
-2. Retire the legacy ribbons once coverage is complete (keep them only as the fallback for missing packs).
+1. **Unowned areas:** the 20 structures regions are covered (see Rollout). The remaining legacy
+   ribbons are in areas with no structures region or pinned extract: Iberia, Italy, Scandinavia, the
+   Danube/Balkan basins, the Dnieper/Dniester/Bug, central/eastern Poland, Switzerland, the NRW
+   Minden–Nienburg strip and Franche-Comté. Covering them needs new region rows and extract pins.
+2. Retire the legacy ribbons from the covered regions once the packs ship (keep them only as the
+   fallback for missing packs in unowned areas).
 
 ## Changelog
 
@@ -201,3 +353,4 @@ the preliminary Cologne sheet and logs in `after`.
 - 2026-12-03 — `a21d96b` — stream bank geometry, share water levels with carving, and isolate the inland sea fallback.
 - 2026-12-03 — `d5fe6b0`, `2b3ddb4` — add matched-altitude captures, ortho overlays and the relative frame-time check.
 - 2026-12-03 — evidence closeout — document the matched views, five topology checks and local pack sizes.
+- 2026-12-03 — rollout — 20 region packs (23,919 tiles, 1,056.3 MiB unpacked, 396.5 MiB archives); 0 uncovered legacy points in owned areas, 40 review sheets, 20/20 byte-identical round-trips, frame-time PASS.
