@@ -267,15 +267,7 @@
       "close_px": 8,
       "source": "build/blueprint-src/a20g/a20g-plan-cleaned.png",
       "note": "Plan view, drawn nose-down; rotate +90 makes it nose-right and flip_y puts starboard at the top. Dimension lines, callouts, propeller blades and the separate wheel ovals are erased. The drawing's nacelle axes are slightly asymmetric from scan skew; the printed front view gives 202 in (5.131 m) between propeller centres, so the model uses +/-2.565 m.",
-      "mask_blob_min_px": 5000,
-      "exclude_regions_m": [
-        [
-          9.1,
-          8.5,
-          10.35,
-          10.2
-        ]
-      ]
+      "mask_blob_min_px": 5000
     }
   },
   "stretch": [

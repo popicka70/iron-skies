@@ -106,11 +106,11 @@ fuselage. The target A-20G-20 has the solid six-gun nose, Martin turret,
 published arrangement and excluded as documented score bands:
 
 * side: nose x 11.8-14.63, turret x 9.35-10.45 above 0.8 m, fin cap x 0-3.8
-  above 0.6 m (drawing-mask metres from the top-left);
-* plan: turret x 9.10-10.35, y 8.50-10.20.
+  above 0.6 m (drawing-mask metres from the top-left).
 
-After the bands: **side IoU 0.813** (outline mean 21.6 cm) and **top IoU
-0.833** (outline mean 67.9 cm). These are below the 0.93 acceptance figure.
+The plan turret is small and is counted, not banded. After the side bands:
+**side IoU 0.813** (outline mean 21.6 cm) and **top IoU 0.837** (outline
+mean 67.9 cm). The side raw (no bands) is 0.792. These are below the 0.93 acceptance figure.
 The higher-resolution AN 01-40AL-2 side elevation (100+ px/m) is the
 dimension source, but its flood fill leaks through the wing-root/nacelle
 and glazing lines and leaves large holes in the lower fuselage; the model
