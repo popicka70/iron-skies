@@ -59,6 +59,7 @@ internal sealed class FighterCockpit
         (Fit fit, string label) = aircraftId switch
         {
             "bf109-g6" => (Fit.Bf109, "Bf 109 G-6"),
+            "bf109-k4" => (Fit.Bf109, "Bf 109 K-4"),
             "fw190-a8" => (Fit.Fw190, "Fw 190 A-8"),
             "p51d-25" => (Fit.Mustang, "P-51D-25"),
             "p47d-25" => (Fit.Thunderbolt, "P-47D-25"),

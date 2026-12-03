@@ -155,6 +155,9 @@ TYPHOON = {
 FITS = {"bf109-g6": BF109, "fw190-a8": FW190, "p51d-25": P51, "p47d-25": P47, "typhoon-1b": TYPHOON}
 
 
+
+FITS["bf109-k4"] = FITS["bf109-g6"]  # K-4 panel shares the G-6 instrument fit
+
 def slots(aircraft):
     return {name: index for index, name in enumerate(FITS[aircraft])}
 
