@@ -2118,6 +2118,22 @@ class LandmarkSchemaTests(unittest.TestCase):
             with self.subTest(extra=extra), self.assertRaisesRegex(SystemExit, "model"):
                 lm.load_landmarks(self.write_toml(self.OSM_ENTRY + extra))
 
+    def test_authored_model_supports_bascule_fallback(self):
+        entry = (
+            '[[landmark]]\n'
+            'id = "a-bridge"\n'
+            'name = "A Bridge"\n'
+            'kind = "bridge_bascule"\n'
+            'source = "osm"\n'
+            'osm = "way/42"\n'
+            'width_m = 20.0\n'
+            'height_m = 65.0\n'
+            'model = "a-bridge"\n'
+            'model_heading_deg = 20\n')
+        spec = lm.load_landmarks(self.write_toml(entry))[0]
+        self.assertEqual(spec.model, "a-bridge")
+        self.assertEqual(spec.kind, "bridge_bascule")
+
     def test_tower_fields_parsed(self):
         text = (
             self.MANUAL_ENTRY +

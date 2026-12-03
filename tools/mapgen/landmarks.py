@@ -192,7 +192,7 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
     model = entry.get("model")
     if "model" in entry and (not isinstance(model, str) or not _SLUG.fullmatch(model)):
         raise SystemExit(f"{where}: 'model' must be a slug matching [a-z0-9-]+")
-    if model is not None and kind in ("bridge_arch", "bridge_bascule", "dam", "pen"):
+    if model is not None and kind in ("bridge_arch", "dam", "pen"):
         raise SystemExit(f"{where}: 'model' does not support kind {kind!r}")
     if model is None and "model_heading_deg" in entry:
         raise SystemExit(f"{where}: 'model_heading_deg' requires 'model'")
