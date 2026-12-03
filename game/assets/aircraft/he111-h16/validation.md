@@ -29,7 +29,7 @@ sources checked, table below).
 | Empty weight | 8,680 kg | published summaries |
 | Maximum take-off | 14,000 kg | published summaries |
 | Test mass | 14,000 kg (empty + 5,320 kg fuel/crew/bomb-test load) | model data; internal fuel is about 2,160 kg, the remainder stands in for the 2,000 kg bomb load until S5 stores exist |
-| Engines | 2 × Junkers Jumo 211F-2, 1,340 PS (986 kW) take-off | published summaries; card text |
+| Engines | 2 × Junkers Jumo 211F-2, 1,340 PS (986 kW) take-off, 1,100 PS sea-level climb, 2,600 rpm at 1.40 ata | Deutsches Museum Jumo 211 collection entry; He 111 manual transcription |
 | Propellers | VDM three-blade, 3.50 m | published summaries |
 | Wing | elliptical, root chord 5.0 m, 6° dihedral outboard of the ±3.0 m nacelle axes, 2° incidence | drawing; front view |
 | Tailplane | 8.1 m span, 2.67 m root chord, single thin fin 0.16 m full thickness | drawing |
@@ -94,20 +94,33 @@ the linear keys.
 | One-engine-out, 20 s | finite, bounded drift | — | bounded | pass |
 | Take-off run, 14,000 kg | **not completed** | about 500–800 m (secondary summaries; no single cited H-16 run at 14 t) | — | **blocked** |
 
-The published 435 km/h at 6,000 m and the 4.6 m/s initial climb cannot both be
-matched by one constant-efficiency power curve: the speed needs the full
-altitude power while the climb needs a lower effective thrust. The data uses a
-9,600 N per-engine static-thrust cap (with a 1,100 hp climb rating at sea level
-and 1,050 hp at 6,000 m) so the climb anchor is met and the high-speed thrust is
-power-limited. The take-off run then pays for the low static cap: the headless
-harness reaches 42.4 m/s at 45 s (the rotate speed is 43.1 m/s = 1.15 × the
-cited 37.5 m/s clean stall) and is still on the ground, with a ground roll of
-about 1.5 km. The published He 111 H-16 run is about 0.5–0.8 km. Per the brief
-this is left open for the spec 0013 take-off/harness lane and the S5/stores
-mass model; no unrelated coefficient or gear position was moved to force a
-pass. The `--takeoff-test` log:
-`t=45s speed=41.6 … ground=True`, `t=46s speed=42.4 … ground=False` then
-`fail: still on the ground after 45 s`.
+The original 9,600 N per-engine static cap was a fit to the 4.6 m/s climb
+anchor, not a propeller estimate, and undercut the 1,340 PS take-off rating.
+For ISA sea level and the 0.82 installed efficiency, the 3.50 m propeller's
+ideal momentum-theory thrust is 25.1 kN/engine
+(`T = (2 ρ A (ηP)²)^(1/3)`). The corrected 25.0 kN/engine cap therefore
+represents the 1,340 PS real propeller, while the 1,100 hp altitude-table
+entry remains the climb rating required by the existing climb anchor. The
+shared `ηP/V` curve produces 50.0/44.8/33.6/26.9/22.4 kN total at
+0/30/40/50/60 m/s, respectively, with the effective airspeed floor making the
+simulator constant at 10 m/s and below.
+
+At 30 m/s the three-point configuration has about 2.6 kN aerodynamic drag
+(including gear and half radiator) and about 4.4 kN tyre rolling resistance
+from the cited 0.03 main / 0.05 tailwheel coefficients; the corrected
+power-limited thrust is 44.8 kN total. The 9.6 kN cap was therefore the
+take-off defect, not the ground model. The trace changed from failure at
+42.4 m/s after 45 s to first unstick at 43.4 m/s after about 17 s and a
+complete `--takeoff-test` result of 1,144 m / 31 s / 55.1 m/s (15 m AGL,
+14,000 kg, calm, gear down, no flaps).
+
+The 1,340 PS take-off rating, 1,100 PS climb rating and 1,050 PS 6,000 m rating
+cannot all be represented by the current one-curve piston model. The data fix
+preserves the validated speed and climb anchors, but the 15 m-A GL distance is
+still a compromise: the 1-minute take-off rating is represented by the static
+cap rather than by a separate shaft-power mode. This is a shared-propulsion
+limitation; column 5 stays open until a take-off-power field can be added
+without changing aircraft that omit it. No shared propulsion code was changed.
 
 ## Drawing-source search (2026-12-03)
 
@@ -152,6 +165,8 @@ expense.
   transcription): clean stall 135 km/h, gear/flaps 115 km/h, 250 km/h gear
   limit. The German manual is not assumed public domain and is not a mask
   source; only the numeric facts are cited.
+- Deutsches Museum, *Flugmotor Junkers Jumo 211*: 985 kW (1,340 PS) take-off
+  power at 2,600 rpm, public collection catalogue.
 - Playbook lessons 23 (side attitude), 28 (internal arrangement detail), 29/35
   (card vertical compression), 30 (plan/side disagreement), 34 (protrusions).
 
@@ -164,9 +179,10 @@ expense.
   (table above); the card is **accepted below the gate by owner decision
   2026-12-03** and the model is not bent to the card's plan at the side's
   expense.
-- One power curve stands in for take-off, climb and maximum speed; the
-  constant-efficiency propeller and the static-thrust cap make the take-off run
-  long.
+- One power curve still stands in for take-off, climb and maximum speed. The
+  corrected static cap fixes the former 9.6 kN low-speed choke, but the shared
+  piston model has no separate 1-minute/1,340 PS rating, so the 15 m take-off
+  distance remains conservative relative to the published light-weight figure.
 - The 8.0° three-point angle is computed from the published height and the
   drawing's gear geometry, not a cited numeric angle.
 - Column 6 waits for S2 (all guns are flexible/turret) and S5 (bombs); no
