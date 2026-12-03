@@ -226,4 +226,6 @@ dynamic checks (take-off, recoil) are re-validated.
 | .50 M2 | 0.046 kg, gas 1.16 | .50 BMG M2 \u2248 0.046 kg; gas 1 + 1.5\u00b7charge/mass |
 
 Recoil while all guns fire at 160 m/s: **\u2248 0.80 m/s\u00b2** (8 guns, 4.9 kN avg).
-Take-off **569 m** (22 s, 40.8 m/s).
+Take-off **1164 m** (33 s, 60.9 m/s) with the new effects on; **1170 m** (32 s, 65.7 m/s)
+with the new effects off (main, new gear). The P-47's thick wing and 16 kN static-thrust
+cap dominate, so the ground effect/propwash barely change the run.

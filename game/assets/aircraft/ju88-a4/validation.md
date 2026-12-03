@@ -167,4 +167,4 @@ dynamic checks (take-off, one-engine-out) are re-validated.
 | Guns | none | the A-4 has no fixed forward guns |
 
 One-engine-out (feathered, 2000 m, 110 m/s, rudder trim \u22120.225): max altitude error
-**8.7 m**, heading **\u22122.1\u00b0** (was \u22120.8\u00b0; bound \u00b13\u00b0). Take-off **884 m**.
+**8.7 m**, heading **\u22122.3\u00b0** (new effects on; new effects off (main): 8.9 m, \u22120.8\u00b0; bound \u00b13\u00b0). Take-off **1162 m** (32 s, 66.1 m/s) with the new effects on; **1181 m** (32 s, 66.8 m/s) with the new effects off (main, new gear). Three headless runs were identical (deterministic).

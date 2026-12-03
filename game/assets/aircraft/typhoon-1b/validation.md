@@ -94,7 +94,8 @@ to the published clean stall at the loaded weight — it is an estimate, flagged
 
 `godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft typhoon-1b`
 
-**658 m** (20 s, 57.6 m/s) with the final power curve. The Fw 190 and P-47
+**723 m** (21 s, 62.8 m/s) with the spec 0012 effects on; **880 m** (23 s, 69.5 m/s)
+with the new effects off (main, new gear). The Fw 190 and P-47
 sim take-off runs are similarly conservative against their published figures
 because the sim's ground model does not model propeller slipstream over the wing
 or the full take-off flap schedule.
@@ -163,4 +164,6 @@ dynamic checks (take-off, recoil) are re-validated.
 | Hispano Mk II | 0.130 kg, gas 1.37 | Hispano 20 mm M-Geschoss \u2248 0.130 kg; gas 1 + 1.5\u00b7charge/mass |
 
 Recoil while all guns fire at 160 m/s: **\u2248 1.25 m/s\u00b2** (4 guns, 6.5 kN avg).
-Take-off **658 m** (20 s, 57.6 m/s, unchanged).
+Take-off **723 m** (21 s, 62.8 m/s) with the new effects on; **880 m** (23 s, 69.5 m/s)
+with the new effects off (main, new gear). The ground effect + propwash shorten the run;
+the torque/gyro stay off (see Rotation).

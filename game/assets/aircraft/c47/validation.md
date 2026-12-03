@@ -170,4 +170,4 @@ dynamic checks (take-off, one-engine-out) are re-validated.
 | Guns | none | the C-47 is a transport |
 
 One-engine-out (feathered, 1000 m, 70 m/s, rudder trim \u22120.5): max altitude error
-**17.9 m**, heading **\u22129.0\u00b0** (was \u22127.1\u00b0; bound \u00b110\u00b0). Take-off **884 m**.
+**17.9 m**, heading **\u22129.0\u00b0** (new effects on; new effects off (main): 17.8 m, \u22127.1\u00b0; bound \u00b110\u00b0). Take-off **683 m** (28 s, 44.4 m/s) with the new effects on; **761 m** (30 s, 46.1 m/s) with the new effects off (main, new gear). The ground effect + propwash shorten the run.

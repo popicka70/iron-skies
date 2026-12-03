@@ -157,5 +157,5 @@ dynamic checks (take-off, one-engine-out, recoil) are re-validated.
 | .50 M2 | 0.046 kg, gas 1.16 | .50 BMG M2 \u2248 0.046 kg; gas 1 + 1.5\u00b7charge/mass |
 
 One-engine-out (feathered, 1500 m, 95 m/s, rudder trim \u22120.5): max altitude error
-**20.5 m**, heading **\u221211.1\u00b0** (was \u22128.2\u00b0; bound \u00b112\u00b0). Take-off **884 m**.
+**20.5 m**, heading **\u221211.1\u00b0** (was \u22128.2\u00b0; bound \u00b112\u00b0). Take-off **1182 m** (35 s, 63.2 m/s) with the new effects on; **1181 m** (35 s, 63.7 m/s) with the new effects off (main, new gear) — the B-26's high wing loading and 16 kN static-thrust cap dominate, so the ground effect/propwash barely change the run. (One-engine-out, new effects on: 20.5 m, \u221211.1\u00b0; new effects off (main): 20.0 m, \u22128.1\u00b0.)
 Recoil while all guns fire at 160 m/s: **\u2248 0.14 m/s\u00b2** (4 guns, 2.3 kN avg).

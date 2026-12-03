@@ -88,11 +88,12 @@ the table above only for the turn.
 ## Takeoff
 
 `godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft fw190-a8`
-measured **880 m** (23 s, 66.6 m/s). Published ground runs are commonly quoted at
-~450–500 m, but the sim's conservative ground/thrust model gives 832 m for the
-Spitfire (real ~300–400 m) and 810 m for the P-51D; the Fw 190 figure is consistent
-with those, not a claim about the real aircraft. The existing aircraft's takeoff test
-remains 832 m.
+measured **1154 m** (27 s, 75.7 m/s) with the new effects off (main, new gear); **878 m**
+(24 s, 68.3 m/s) with the spec 0012 effects on (ground effect + propwash shorten the run;
+the torque is off — see the spec 0012 effects section). Published ground runs are commonly
+quoted at ~450–500 m, but the sim's conservative ground/thrust model gives 686 m for the
+Spitfire (real ~300–400 m) and 707 m for the P-51D; the Fw 190 figure is consistent
+with those, not a claim about the real aircraft.
 
 ## Weapons
 
@@ -160,7 +161,7 @@ dynamic checks (take-off, recoil) are re-validated.
 | --- | --- | --- |
 | Propeller diameter | 3.3 m | BMW 801 VDM 4-blade |
 | Propeller inertia | 21 kg\u00b2 | estimate (4-blade + spinner) |
-| Rotation (torque) | cw | real hand; torque kept (the take-off test holds it) |
+| Rotation (torque) | none | torque off — with the new gear contact the 1,700 PS torque rolls the Fw 190 (2.45 m/s at 10 s vs 32.6 m/s with the new effects off); the gyro was slightly helping, so both are off (rotation none). Needs a pilot model (spec 0013) to keep the torque. |
 | cnAileronPerRad | \u22120.015 | adverse yaw, estimate |
 | clRudderPerRad | 0.012 | roll from rudder, estimate |
 | GroundEffectStrength | 1.0 | McCormick \u03c6 (full textbook factor) |
@@ -170,4 +171,6 @@ dynamic checks (take-off, recoil) are re-validated.
 | MG 151/20 | 0.092 kg, gas 1.41 | MG 151/20 M-Geschoss \u2248 0.092 kg; gas 1 + 1.5\u00b7charge/mass |
 
 Recoil while all guns fire at 160 m/s: **\u2248 1.25 m/s\u00b2** (6 guns, 5.5 kN avg).
-Take-off **880 m** (23 s, 66.6 m/s).
+Take-off **878 m** (24 s, 68.3 m/s) with the new effects on; **1154 m** (27 s, 75.7 m/s)
+with the new effects off (main, new gear). The ground effect + propwash shorten the run;
+the torque is off (see Rotation above).

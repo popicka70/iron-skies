@@ -74,7 +74,14 @@ not the dynamic effects); the dynamic checks (take-off, recoil) are re-validated
 | .50 M2 | 0.046 kg, gas 1.16 | .50 BMG M2 ≈ 0.046 kg; gas 1 + 1.5·charge/mass |
 
 Recoil while all guns fire at 160 m/s: **≈ 1.29 m/s²** (4 guns, 4.3 kN avg).
-Take-off unchanged at **832 m** (rotation none = no torque, so the roll is the pre-spec one).
+Take-off **634 m** (21 s, 56.5 m/s) with the new effects on; **686 m** (22 s, 58.8 m/s)
+with the new effects off (main, new gear). The ground effect + propwash shorten the run;
+the torque/gyro stay off (rotation none). **Torque/gyro trial (rework, new gear):** with
+rotation "cw" the headless full-pilot take-off is controlled (max bank 7.3°, heading
+4.2°, no ground loop, lifts off at 679 m), but the fixed-elevator
+`SpitfireTakeoff_RotatesAndLeavesTheGround` unit test rolls the aircraft over (180° bank,
+no aileron to hold the torque), so the torque/gyro stay off until a pilot model
+(spec 0013) can hold the roll.
 
 ## Sources
 
