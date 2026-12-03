@@ -63,10 +63,14 @@ def canopy(c):
             c.screw((side*.142,-.516,z),.0046,(0,1,0))
 
 
+DASH_SETBACK = .18
+
+
 def dash(c):
+    preexisting = set(c.group.objects)
     c.plate("Black instrument panel",PANEL,.793,.024,"panel",.005)
     c.tube("Padded instrument coaming",[(x,.784,z) for x,z in PANEL[2:]+PANEL[:1]],.011,"black",4)
-    c.skin("Instrument visor", [[(x,.799,z+.008),(x,1.03,min(z+.024,.668))]
+    c.skin("Instrument visor", [[(x,.799,z+.008),(x,1.03+DASH_SETBACK,min(z+.024,.668))]
                                 for x,z in PANEL[2:9]],"panel",.011)
     c.plate("Blind flying mount",[(-.280,.297),(.128,.297),(.128,.558),(-.280,.558)],.774,.013,"blind",.006)
     for x,z in ((-.273,.307),(-.272,.548),(.115,.308),(.114,.547),(-.080,.305),(-.080,.548)):
@@ -116,6 +120,9 @@ def dash(c):
     c.pane("ReflectorPane",pane)
     for i in (0,1):
         c.strip("K-14 glass clamp",pane[i],pane[3-i],.010,.011,"frame")
+    for obj in c.group.objects:
+        if obj not in preexisting:
+            obj.location.y -= DASH_SETBACK
 
 
 def cabin_ring(y,n):
@@ -233,7 +240,7 @@ def sides(c):
 def shadow(c):
     c.live.append(c.skin("CabinShadowTub",[cabin_ring(y,9) for y in (-.89,-.53,-.18,.19,.56,1.03)],
                          "frame",smooth=False))
-    c.live.append(c.plate("CabinShadowPanel",PANEL,.804,.009,"frame",0))
+    c.live.append(c.plate("CabinShadowPanel",PANEL,.804-DASH_SETBACK,.009,"frame",0))
     c.live.append(c.plate("CabinShadowHeadPlate",ARMOUR,-.537,.012,"frame",0))
 
 
