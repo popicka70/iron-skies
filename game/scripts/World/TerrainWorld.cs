@@ -28,7 +28,7 @@ public sealed partial class TerrainWorld : Node3D
     private const int MinBaseStepMeters = 200;
     private const int MaxBaseQuads = 200;
     private const float ChunkLiftMeters = 0.35f;
-    public const double DefaultViewRangeMeters = 40_000.0;
+    public const double DefaultViewRangeMeters = 100_000.0;
     private const int BuildsPerUpdate = 8;
     private const double HitchThresholdSeconds = 0.05;
     private const double SlowFocusUpdateMilliseconds = 16.0;
@@ -109,7 +109,11 @@ public sealed partial class TerrainWorld : Node3D
         _material = CreateMaterial(map, _textureDirectory);
         ConfigureInsets();
         GD.Print($"Terrain: {_mapSizeMeters / 1000} km, {_chunksPerAxis}×{_chunksPerAxis} "
-                 + $"chunks, base step {_baseStepMeters} m, {_insets.Count} inset(s)");
+                 + $"chunks, "
+                 + (_legacyFar
+                     ? $"base step {_baseStepMeters} m"
+                     : $"camera-centred far LOD to {_outerViewMeters / 1000.0:0} km")
+                 + $", {_insets.Count} inset(s)");
 
         if (_legacyFar)
         {
@@ -209,6 +213,13 @@ public sealed partial class TerrainWorld : Node3D
 
         UpdateInsets();
         _farTerrain?.SetFocus(focus.X, -focus.Z);
+        if (_seaNode is not null)
+        {
+            // Keep the curved sea centred on the player. A fixed continental-size
+            // plane would have 100 km cells at 16,000 km and linear-interpolate the
+            // curvature into visible ridges.
+            _seaNode.Position = new Vector3(focus.X, 0.3f, focus.Z);
+        }
     }
 
     /// <summary>
@@ -217,8 +228,14 @@ public sealed partial class TerrainWorld : Node3D
     /// </summary>
     public void SetViewRange(double outerMeters)
     {
-        _outerViewMeters = FarTerrainLod.ClampOuter(outerMeters);
+        double clamped = FarTerrainLod.ClampOuter(outerMeters);
+        bool changed = Math.Abs(clamped - _outerViewMeters) > 1.0;
+        _outerViewMeters = clamped;
         _farTerrain?.SetOuterRadius(_outerViewMeters);
+        if (changed && _seaNode is not null)
+        {
+            _seaNode.Mesh = BuildSeaMesh();
+        }
     }
 
     public double OuterViewMeters => _outerViewMeters;
@@ -943,23 +960,30 @@ public sealed partial class TerrainWorld : Node3D
             };
         }
 
-        // Larger than the theatre so the map edge is always hidden by sea.
-        float seaSize = Mathf.Max(600_000.0f, _mapSizeMeters * 4.0f);
         _seaNode = new MeshInstance3D
         {
             Name = "Sea",
-            // Subdivided so the curvature displacement is a smooth curve, not a
-            // four-corner interpolation. ~4 km cells at 512 km are plenty.
-            Mesh = new PlaneMesh
-            {
-                Size = new Vector2(seaSize, seaSize),
-                SubdivideWidth = 128,
-                SubdivideDepth = 128,
-            },
+            Mesh = BuildSeaMesh(),
             MaterialOverride = material,
             Position = new Vector3(0.0f, 0.3f, 0.0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         AddChild(_seaNode);
+    }
+
+    /// <summary>
+    /// Camera-following sea plane, sized to the view range plus a margin. 128 × 128
+    /// subdivisions give 2–3 km cells, so the curvature displacement is a curve
+    /// rather than a linear interpolation over 100 km continental cells.
+    /// </summary>
+    private PlaneMesh BuildSeaMesh()
+    {
+        float size = (float)(2.0 * (_outerViewMeters + 30_000.0));
+        return new PlaneMesh
+        {
+            Size = new Vector2(size, size),
+            SubdivideWidth = 128,
+            SubdivideDepth = 128,
+        };
     }
 }

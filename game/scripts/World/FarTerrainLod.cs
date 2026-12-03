@@ -500,12 +500,15 @@ public sealed partial class FarTerrainLod : Node3D
                 int b = inner + next;
                 int c = outer + column;
                 int d = outer + next;
+                // Clockwise from above (Godot front face). Unlike the east/north
+                // grid, the radial axis here is the second edge, so a,c,b would
+                // face down and the lighting would invert.
                 indices[index++] = a;
-                indices[index++] = c;
-                indices[index++] = b;
                 indices[index++] = b;
                 indices[index++] = c;
+                indices[index++] = b;
                 indices[index++] = d;
+                indices[index++] = c;
             }
         }
 

@@ -396,6 +396,14 @@ public partial class Main : Node3D
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
         GameSettings.Load();
         GameSettings.ApplyAudio();
+        // Evidence captures run windowed even when the user normally plays fullscreen;
+        // --resolution then decides the render size instead of the monitor. The flag
+        // is read before ApplyDisplay and never saved back to settings.cfg.
+        if (HasUserFlag("--no-fullscreen"))
+        {
+            GameSettings.Fullscreen = false;
+        }
+
         GameSettings.ApplyDisplay();
         if (HasUserFlag("--precision-test"))
         {
@@ -3978,12 +3986,17 @@ public partial class Main : Node3D
         else
         {
             // Depth fog + aerial perspective: clear near the aircraft, opaque at the
-            // altitude-dependent outer range. UpdateViewRange moves the band.
+            // altitude-dependent outer range. UpdateViewRange moves the band. The
+            // curve exponent (2) keeps the first half of the range crisp and ramps
+            // only near the edge; the aerial perspective tints distant ridges
+            // blue-grey instead of cutting them off.
             environment.FogMode = Godot.Environment.FogModeEnum.Depth;
-            environment.FogDensity = 0.95f;
+            environment.FogDensity = 1.0f;
             environment.FogAerialPerspective = 0.65f;
             environment.FogSkyAffect = 0.30f;
-            environment.FogDepthBegin = 12_000.0f;
+            environment.FogDepthCurve = 2.0f;
+            environment.FogDepthBegin =
+                (float)(TerrainWorld.DefaultViewRangeMeters * 0.55);
             environment.FogDepthEnd = (float)TerrainWorld.DefaultViewRangeMeters;
         }
 
@@ -4438,16 +4451,20 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// Visible range by altitude above ground (spec 0015): 40 km at ≤500 m AGL,
-    /// 100 km at 3,000 m, 150 km at 6,000 m and above, linear between. The far
-    /// plane follows (never below the 120 km the rest of the scene assumes), and
-    /// the depth-fog band ends at the outer range so the mesh edge is invisible.
+    /// Visible range by altitude above ground (spec 0015): 100 km at ≤500 m AGL,
+    /// 125 km at 3,000 m, 150 km at 6,000 m and above, linear between. The low
+    /// band is deliberately 100 km rather than the brief's illustrative 40 km:
+    /// the Zugspitze is 92 km from Munich and the owner's request is to see it
+    /// from low level too; denser low-altitude haze keeps the near field the same.
+    /// The far plane follows (never below the 120 km the rest of the scene
+    /// assumes), and the depth-fog band ends at the outer range so the mesh edge
+    /// is invisible.
     /// </summary>
     private static double ViewRangeForAltitude(double aglMeters)
     {
         if (aglMeters <= 500.0)
         {
-            return 40_000.0;
+            return 100_000.0;
         }
 
         if (aglMeters >= 6_000.0)
@@ -4457,10 +4474,10 @@ public partial class Main : Node3D
 
         if (aglMeters <= 3_000.0)
         {
-            return 40_000.0 + (aglMeters - 500.0) / 2_500.0 * 60_000.0;
+            return 100_000.0 + (aglMeters - 500.0) / 2_500.0 * 25_000.0;
         }
 
-        return 100_000.0 + (aglMeters - 3_000.0) / 3_000.0 * 50_000.0;
+        return 125_000.0 + (aglMeters - 3_000.0) / 3_000.0 * 25_000.0;
     }
 
     private void UpdateViewRange(bool force = false)
@@ -4484,7 +4501,7 @@ public partial class Main : Node3D
         _camera.Far = Mathf.Max(MaxViewDistance, (float)outer + 15_000.0f);
         if (!_legacyFar)
         {
-            _environment.FogDepthBegin = (float)(outer * 0.30);
+            _environment.FogDepthBegin = (float)(outer * 0.55);
             _environment.FogDepthEnd = (float)outer;
         }
 
