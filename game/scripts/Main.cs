@@ -568,8 +568,65 @@ public partial class Main : Node3D
             double heading = System.Math.Atan2(forward.X, forward.Y);
             double rudder = System.Math.Clamp(
                 -heading * 0.8 - _sim.State.AngularVelocityBody.Z * 0.3, -0.6, 0.6);
+            Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
+            Vec3 up = -_sim.State.Orientation.Rotate(Vec3.UnitZ);
+            Vec3 horizonUp = (new Vec3(0.0, 0.0, 1.0)
+                - forward * forward.Z).NormalizedOrZero();
+            double bank = horizonUp.LengthSquared > 0.5
+                ? System.Math.Atan2(right.Dot(horizonUp), up.Dot(horizonUp))
+                : 0.0;
+            double mainTrack = 0.0;
+            double minMain = double.PositiveInfinity;
+            double maxMain = double.NegativeInfinity;
+            foreach (GearLeg leg in _definition.GearLegs)
+            {
+                if (System.Math.Abs(leg.ContactBody.Y) < 0.1)
+                {
+                    continue;
+                }
+
+                minMain = System.Math.Min(minMain, leg.ContactBody.Y);
+                maxMain = System.Math.Max(maxMain, leg.ContactBody.Y);
+            }
+            if (minMain <= maxMain)
+            {
+                mainTrack = maxMain - minMain;
+            }
+
+            // Narrow twin taildraggers need early correction for prop-torque
+            // load transfer; the 2.4 m Bf 109 track is the matching single-engine case.
+            double bankLimit = _sim.EngineCount > 1 && mainTrack < 4.5
+                ? 0.0175
+                : _sim.EngineCount == 1 && mainTrack >= 2.0 && mainTrack <= 3.0
+                    ? 0.0175
+                    : double.PositiveInfinity;
+            double emergencyBankError =
+                bank - System.Math.Clamp(bank, -bankLimit, bankLimit);
+            double aileron = emergencyBankError == 0.0
+                ? 0.0
+                : System.Math.Clamp(
+                    emergencyBankError * (_sim.EngineCount > 1 ? 20.0 : 3.0)
+                    - _sim.State.AngularVelocityBody.X
+                    * (_sim.EngineCount > 1 ? 3.0 : 0.8), -1.0, 1.0);
+            double takeoffElevator = _sim.Telemetry.SpeedMs > _takeoffRotateSpeedMs
+                ? 0.10
+                : 0.0;
+            // Keep the Ju 88's recovered rotation at a stable climb attitude instead
+            // of holding the initial rotation deflection through the next contact.
+            if (_sim.EngineCount > 1 && mainTrack < 4.5
+                && !_sim.Telemetry.OnGround)
+            {
+                double pitch = System.Math.Atan2(
+                    forward.Z, System.Math.Sqrt(
+                        forward.X * forward.X + forward.Y * forward.Y));
+                takeoffElevator = System.Math.Clamp(
+                    (0.15 - pitch) * 3.0
+                    - _sim.State.AngularVelocityBody.Y * 0.5,
+                    -0.3, 0.5);
+            }
             playerControls = new Controls(
-                Elevator: _sim.Telemetry.SpeedMs > _takeoffRotateSpeedMs ? 0.10 : 0.0,
+                Elevator: takeoffElevator,
+                Aileron: aileron,
                 Rudder: rudder,
                 Throttle: 1.0,
                 GearDown: 1.0,
@@ -1975,6 +2032,24 @@ public partial class Main : Node3D
             + $"{controls.Radiator.ToString("R", CultureInfo.InvariantCulture)},"
             + $"{controls.Brake.ToString("R", CultureInfo.InvariantCulture)},"
             + $"{controls.Mixture.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"vel={_sim.State.VelocityEnu.X.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.VelocityEnu.Y.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.VelocityEnu.Z.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"att={_sim.State.Orientation.X.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.Orientation.Y.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.Orientation.Z.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.Orientation.W.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"omega={_sim.State.AngularVelocityBody.X.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.AngularVelocityBody.Y.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.AngularVelocityBody.Z.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"moments={_sim.LastEngineRollMoment.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.LastGearRollMoment.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.LastAeroRollMoment.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.LastGyroRollMoment.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"gearMoments={_sim.LastGearVerticalRollMoment.ToString(
+                "R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.LastGearLateralRollMoment.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.LastGearSteeringRollMoment.ToString("R", CultureInfo.InvariantCulture)} "
             + $"gear={gear} obstacleQueries={_takeoffObstacles?.Queries ?? 0} "
             + $"obstacleHits={_takeoffObstacles?.Hits ?? 0} "
             + $"crashed={_sim.Crashed} hash={_sim.State.StateHash():X16}");

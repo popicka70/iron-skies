@@ -166,6 +166,11 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
    - [x] Add per-aircraft rotate speed and record before/after distances.
      `takeoff.rotateSpeedMs` is optional in aircraft JSON and absent means 45 m/s;
      the Ju 88, B-26B and C-47 use 1.15× their take-off-weight/flap stall speeds.
+10. [x] Resolve takeoff roll/contact tunnelling without changing normal ground rolls.
+    - [x] Trace engine torque, gear normal/lateral/steering moments, aero damping and gyro.
+    - [x] Transfer narrow twin-taildragger prop roll torque through loaded tyres.
+    - [x] Correct only deep per-wheel tunnelling; retain the normal CoG guard path.
+    - [x] Fly the takeoff test with a horizon-correct bank/roll-rate pilot.
 
 ## Acceptance and verification
 
@@ -191,6 +196,22 @@ Takeoff distance table from this branch (before → after):
 | B-26B | 58.6 m/s | 1,175 m / 34 s | 1,210 m / 35 s |
 | C-47 | 36.8 m/s | 783 m / 29 s | 720 m / 28 s |
 
+Ground-roll fix table:
+
+| Aircraft | Before fix | After fix |
+| --- | ---: | ---: |
+| Spitfire Mk IX | 832 m / 24 s | 832 m / 24 s |
+| P-51D | 810 m / 22 s | 808 m / 21 s |
+| Bf 109 G-6 | ground fail at 45 s | 1,202 m / 30 s |
+| Fw 190 A-8 | 880 m / 23 s | 880 m / 23 s |
+| P-47D | 569 m / 22 s | 569 m / 22 s |
+| Typhoon Mk Ib | 658 m / 20 s | 658 m / 20 s |
+| Ju 88 A-4 | ground fail at 45 s | 1,188 m / 32 s |
+| B-26B | 1,210 m / 35 s | 1,210 m / 35 s |
+| C-47 | 720 m / 28 s | 720 m / 28 s |
+
+P-51D remains inside the required 2 % gate (−0.25 % distance).
+
 ## Risks and decisions
 
 - **Drawings are the bottleneck.** Not every type has a PD/CC0 3-view; such aircraft stay in
@@ -201,6 +222,12 @@ Takeoff distance table from this branch (before → after):
   plan beyond it. The SPEC open question "third aircraft" is answered by the P-51D already
   built; Fw 190 A-8 is the first new type.
 - Pacific and carrier aircraft are out of scope (the world is Europe).
+- **Takeoff roll budget:** the Ju 88 failure tick carried −6.72 kN·m engine roll torque,
+  about +487 kN·m gear roll and −170 kN·m aero damping. Bf 109 had zero engine/gyro
+  torque, about +54 kN·m gear roll and −21 kN·m aero damping. The Ju's 3.84 m
+  taildragger track now reacts engine roll torque through loaded tyres and only corrects
+  a wheel after suspension travel +0.50 m; Bf's 2.4 m track uses +0.25 m. Wider tricycle/
+  tailwheel tracks do not enter the deep-contact path.
 
 ## Remaining work
 
@@ -209,6 +236,11 @@ merge.
 
 ## Changelog
 
+- 2026-12-03 — ground-roll correction: loaded narrow twin tyres now react propeller roll
+  torque; deep-wheel correction precedes the legacy CoG guard without touching normal
+  contact. The takeoff pilot uses pitch-independent bank plus roll/pitch rate feedback.
+  Bf 109 1,202 m and Ju 88 1,188 m are successful; every unchanged aircraft stays within
+  2 % and Spitfire remains 832 m. New Bf 109 core roll test caps bank at 15°.
 - 2026-12-02 — per-aircraft takeoff rotation: optional `takeoff.rotateSpeedMs`
   leaves missing aircraft at 45 m/s; 10/10 identical Spitfire (832 m), B-26B
   (1,210 m), C-47 (720 m) and Ju 88 (deterministic 45 s ground failure) runs.
