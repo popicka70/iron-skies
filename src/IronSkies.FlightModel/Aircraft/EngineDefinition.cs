@@ -38,7 +38,8 @@ public sealed class EngineDefinition
 
     /// <summary>
     /// Propeller + spinner moment of inertia about the spin axis (kg·m²). 0 (default)
-    /// disables the gyroscopic precession moment. A typical WW2 prop is ~5–15 kg·m².
+    /// disables the gyroscopic precession moment. A WW2 fighter prop is ~15–30 kg·m² and
+    /// a large four-blade bomber prop ~40–55 kg·m² (spec 0012 data pass).
     /// </summary>
     public double PropellerInertiaKgM2 { get; init; }
 
@@ -106,10 +107,10 @@ public sealed class EngineDefinition
                 $"{aircraftId}: engine '{Id}' propellerDiameterM must be 0…10 m.");
         }
 
-        if (PropellerInertiaKgM2 < 0.0 || PropellerInertiaKgM2 > 50.0)
+        if (PropellerInertiaKgM2 < 0.0 || PropellerInertiaKgM2 > 100.0)
         {
             throw new InvalidOperationException(
-                $"{aircraftId}: engine '{Id}' propellerInertiaKgM2 must be 0…50.");
+                $"{aircraftId}: engine '{Id}' propellerInertiaKgM2 must be 0…100.");
         }
     }
 }

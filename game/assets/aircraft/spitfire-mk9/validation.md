@@ -54,6 +54,28 @@ These are computed from the data set by `SpitfireDataTests` (see
 The climb figure uses a simple power-limited propeller model and is reported as a
 sanity check, not a validated number.
 
+## spec 0012 effects (data pass 2026-12-03)
+
+The new flight-model effects are switched on for this aircraft. Analytical
+equilibrium/climb/stall are unchanged (they use only the aero table + engine power,
+not the dynamic effects); the dynamic checks (take-off, recoil) are re-validated.
+
+| Effect | Value | Source / estimate |
+| --- | --- | --- |
+| Propeller diameter | 3.27 m | Rotol 4-blade, Spitfire IX |
+| Propeller inertia | 25 kg·m² | estimate (4-blade + spinner) |
+| Rotation (torque) | none | gyro/torque off — the 0.55-elevator take-off unit test can't hold the roll for the narrow-track Spitfire (needs a pilot model, spec 0013) |
+| cnAileronPerRad | −0.0135 | adverse yaw, estimate |
+| clRudderPerRad | 0.012 | roll from rudder, estimate |
+| GroundEffectStrength | 1.0 | McCormick φ (full textbook factor) |
+| PropwashLiftFactor | 0.29 | slipstream q̄ over the wing, estimate |
+| PropwashTailFactor | 0 | off — the fixed-elevator take-off test over-rotates for any factor > ~0.03 |
+| Hispano Mk II | 0.130 kg, gas 1.37 | Hispano 20 mm M-Geschoss ≈ 0.130 kg; gas 1 + 1.5·charge/mass |
+| .50 M2 | 0.046 kg, gas 1.16 | .50 BMG M2 ≈ 0.046 kg; gas 1 + 1.5·charge/mass |
+
+Recoil while all guns fire at 160 m/s: **≈ 1.29 m/s²** (4 guns, 4.3 kN avg).
+Take-off unchanged at **832 m** (rotation none = no torque, so the roll is the pre-spec one).
+
 ## Sources
 
 - Wikipedia, *Supermarine Spitfire (late Merlin-powered variants)* — 1,720 hp at
