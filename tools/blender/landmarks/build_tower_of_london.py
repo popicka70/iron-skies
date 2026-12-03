@@ -97,8 +97,8 @@ def build(mesh, lod):
     mesh.block(-20, -78, -5, 68, 12, 10, stone)
     hip_roof(mesh, -20, -78, 5, 70, 14, 7, roof)
     # Timber river gate and its drawbridge slot.
-    mesh.block(0, -103, -5, 18, 5, 12.5, stone)
-    mesh.block(0, -105.8, -2, 9, 1.0, 8.5, timber)
+    mesh.block(0, 103, -5, 18, 5, 12.5, stone)
+    mesh.block(0, 105.8, -2, 9, 1.0, 8.5, timber)
 
     if lod == 0:
         for x, y in ((-58, 52),(55,-55),(-20,-78)):
@@ -107,4 +107,4 @@ def build(mesh, lod):
 
 
 if __name__ == "__main__":
-    export("tower-of-london", SIZE, build, grade=(0, -106))
+    export("tower-of-london", SIZE, build, grade=(0, 106))

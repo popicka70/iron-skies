@@ -53,7 +53,8 @@ def build(mesh, lod):
                     lambda u, v, p, x=x, y=y: (x+u, y+side*(3.55+p), 47+v),
                     3.8, 7.5, glass, pale, lod)
         # The central arch is open so aircraft can see the roadway beneath it.
-        mesh.block(tx, 0, 5.8, 4.0, 18.0, 20.0, pale)
+        for side in (-1, 1):
+            mesh.block(tx, side*8.0, 5.8, 4.0, 3.0, 20.0, pale)
         for side in (-1, 1):
             mesh.beam((tx+side*3.0, 0, 23), (tx, 0, 43), 4.0, stone)
 

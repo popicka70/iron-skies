@@ -79,7 +79,7 @@ def build(mesh, lod):
         if lod < 2:
             for z, h in ((3.2, 5.2), (10.5, 7.8)):
                 gothic_window(lambda u, v, p, y=y, z=z:
-                              (-50.0-p, y+u, z+v), 2.7, h)
+                              (-52.4-p, y+u, z+v), 2.7, h)
             block(-50.3, y, 20.5, 1.0, 3.4, 2.5, pale)
             mesh.beam((-50.3, y, 23), (-50.3, y, 27), .9, copper,
                       sides=8, end_width=.12)
@@ -110,6 +110,8 @@ def build(mesh, lod):
         for y in range(-130, 132, 4 if lod == 0 else 8):
             block(-56.7, y, 0, 1.3, 1.0, 2.6, stone)
 
+    mesh.verts[:] = [(x+10.6, y-7.1, z) for x, y, z in mesh.verts]
+
 
 if __name__ == "__main__":
-    export("palace-of-westminster", SIZE, build, grade=(-56.5, 0))
+    export("palace-of-westminster", SIZE, build, grade=(-45.9, -7.1))
