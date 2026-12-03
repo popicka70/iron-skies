@@ -80,11 +80,18 @@ id = "les-invalides"
 name = "Dôme des Invalides / Hôtel des Invalides"
 kind = "cathedral"
 model = "les-invalides"
-model_heading_deg = 0.1 # +X points from the dome toward the Hôtel's north front.
-source = "osm"
-osm = "relation/1463538"
-# The campus relation includes the Dôme, Saint-Louis and the courtyards.
-# The 107 m apex and 30 m nave also provide the coarse procedural fallback.
+model_heading_deg = 0.1320 # +X points from the Dome toward the Hôtel's north front.
+source = "manual"
+# The pinned Hôtel relation/1463538 has a notch around the churches and its
+# generic building centroid falls in that notch. Anchor to its measured
+# envelope centre and axis, but narrow the suppression box to exclude adjacent
+# records at the east and west corners. The mesh preserves the measured OSM plan.
+lat = 48.85596863695
+lon = 2.31261791933
+heading_deg = 0.1320
+length_m = 256.168
+width_m = 212.0
+# The 107 m apex and 30 m nave provide the coarse procedural fallback.
 height_m = 30.0
 west_towers_m = 0.0
 crossing_m = 107.0

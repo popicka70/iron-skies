@@ -166,4 +166,5 @@ def build(m,lod):
 
 
 if __name__ == "__main__":
-    export("les-invalides",(256.17,274.32),build,grade=(-134,2.8))
+    # Normalize to the suppression box, not the wider surveyed campus envelope.
+    export("les-invalides",(256.168,212),build,grade=(-134,2.8))
