@@ -263,6 +263,38 @@ noise source, so it is deterministic and identical on every client; multiplayer 
 the weather seed and parameters, not per-frame wind. A full 2-D Dryden spectrum can
 replace the gust later without touching the integrator (spec 0012 remaining work).
 
+**Weather presets (spec 0012 step 7)** drive that wind/turbulence field from data
+(`game/assets/weather/presets.json`, loaded and validated by the engine-free
+`Atmosphere/Weather.cs`; the default `calm` is zero wind/turbulence, so the pre-spec
+trajectory is byte-identical). Each preset supplies:
+
+- a **surface wind** at the 10 m reference height: a speed and a meteorological
+  *from* direction (degrees clockwise from true north; the wind vector is the
+  direction the air moves *toward*, `east = −speed·sin θ`, `north = −speed·cos θ`);
+- a **Hellmann wind-shear** power law `V(h) = V₁₀·(h/10)^α` with the exponent
+  `α ≈ 1/7` over open terrain, held constant above a per-preset **gradient height**
+  (the gradient wind; no Ekman veer);
+- a **turbulence-intensity** profile `I(h) = floor + (surface − floor)·exp(−h/scale)`,
+  strongest in the surface boundary layer and fading to a free-air floor with height
+  (the qualitative shape of the MIL-HDBK-1797 / MIL-F-8785C low-altitude curve).
+
+The game layer samples the preset **once per tick** at each aircraft's height above
+ground level and sets `WindVelocityEnu = preset.WindAt(agl)` and
+`TurbulenceIntensity = preset.TurbulenceAt(agl)` on every aircraft (player, wingmen,
+bandits, bombers, formation members). The evaluation is allocation-free and the only
+libm calls (`Pow`, `Exp`) are outside the 240 Hz `AircraftSimulator.Step`, so the
+determinism contract is untouched. Single player selects a preset with
+`--weather <preset>` (default `calm`) plus optional `--wind <kmh>@<deg>` and
+`--turbulence <0..1>` manual overrides.
+
+**Multiplayer (server-owned).** The server picks the preset and a per-session
+turbulence seed and sends both in a new reliable `TypeWeather` message after the
+welcome (the existing welcome/snapshot layouts are byte-identical). The per-aircraft
+gust seed is `WeatherSeed.DeriveAircraftSeed(sessionSeed, playerId)`, so the client's
+predicted aircraft uses the same gust stream as the server's authoritative copy and
+prediction does not drift (guarded by a bit-identical prediction test and a
+different-seed negative test).
+
 ## 6. Ground contact
 
 Each gear leg is a spring-damper against the terrain heightfield with:

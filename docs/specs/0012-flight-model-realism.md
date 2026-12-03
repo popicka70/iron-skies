@@ -81,6 +81,21 @@ implemented** (verified by reading the code, 2026-12-02):
    asymmetric wing drop (a steady roll moment, sign from the sideslip β) appear above the
    stall, bounded and vanishing below it (goal 3); the buffet envelope is exposed as
    `FlightTelemetry.BuffetIntensity`.
+7. [x] **Weather presets that drive the wind/turbulence field (SP + authoritative MP).**
+   `game/assets/weather/presets.json` (loader + validation in the engine-free core,
+   `Atmosphere/Weather.cs`): `calm` (default — zero wind/turbulence, byte-identical),
+   `breezy`, `gusty`, `stormy`. Each preset has a 10 m surface wind (speed + meteorological
+   *from* direction), a Hellmann power-law shear `V = V₁₀·(h/10)^α` (α ≈ 1/7 over open
+   terrain) up to a gradient height, and an exponential turbulence profile (surface value
+   decaying to a free-air floor). The game layer samples the preset each tick and sets
+   `WindVelocityEnu`/`TurbulenceIntensity` on every aircraft (player, wingmen, bandits,
+   bombers, formation members); `--weather <preset>` (default `calm`) plus optional
+   `--wind <kmh>@<deg>` / `--turbulence <0..1>` overrides. In multiplayer the server owns
+   the preset and a per-session turbulence seed and sends them in a new reliable
+   `TypeWeather` message after the welcome; the client's predicted aircraft uses the same
+   preset and the same per-aircraft seed (`WeatherSeed.DeriveAircraftSeed`), so prediction
+   does not drift (proven by a bit-identical prediction test and a different-seed negative
+   test).
 
 ## Acceptance and verification
 
@@ -202,7 +217,10 @@ which a 2-D table is needed for the steeper rise.
   work is the enabler; the data pass is the payoff.
 - **Multiplayer + turbulence.** The gust state is not in the network snapshot. Before
   turbulence is enabled in multiplayer the server must own it (or send the seed and
-  params), otherwise client predictions will drift from the server.
+  params), otherwise client predictions will drift from the server. **Addressed (step 7):**
+  the server owns the preset and a per-session turbulence seed and sends both in a reliable
+  `TypeWeather` message after the welcome; the client's predicted aircraft uses the same
+  preset and the same per-aircraft seed, so the gust stream is identical (prediction test).
 - **Flaky Ju 88 takeoff.** The Ju 88 takeoff has been observed to be intermittent;
   record it here so it is investigated separately (not a regression from this spec —
   the new terms default off).
@@ -225,3 +243,4 @@ which a 2-D table is needed for the steeper rise.
 - 2026-12-03 — step 6 goal 3: deterministic buffet + asymmetric wing drop above the stall. A small pitch/roll moment oscillation (a sum of incommensurate sinusoids of the simulation time — reproducible, allocation-free, no unseeded randomness) and a steady roll moment (sign from the sideslip β) grow with the stall blend, are bounded by `BuffetStrength`/`WingDropStrength` (default 0 = off) and vanish below the stall. The buffet envelope is exposed as `FlightTelemetry.BuffetIntensity` (a small additive field) for a later camera shake. 9 new tests (intensity zero-below-stall/positive-bounded-above, determinism, no-alloc, wing-drop sign/zero-below/bounded/default-off); 324 tests green, default trajectory bit-identical (golden 13458062910915085014).
 - 2026-12-03 — review fix (goal 2): the wave drag now onsets at the **critical Mach** `M_cr` (not the drag-divergence Mach `M_dd`), matching the published fourth-power law `ΔC_D = K·(M − M_cr)⁴` (Lock; Korn/Lock in Anderson/Mason). The drag-divergence Mach `M_dd = M_cr + (0.1/(4K))^(1/3) ≈ M_cr + 0.108` is now derived, not an input; the `DragDivergenceMach` definition key is removed (no data file used it). The fourth-power law is documented as an onset model valid to about `M_dd + 0.05–0.1`, beyond which a 2-D table is needed. Suggested per-aircraft values updated to a single `CriticalMach` column (the old `DragDivergenceMach` values, which were the desired onsets). 326 tests green, default trajectory bit-identical (golden 13458062910915085014).
 - 2026-12-03 — review fix (goal 3): the buffet and wing drop apply **with or without** a 2-D (alpha × Mach) table — a Mach table carries the stall C_L/C_D/C_m, not the buffet oscillation or the asymmetric wing drop, so only the compressibility terms are redundant with a Mach table. 2 new tests (buffet intensity positive with a 2-D table, wing drop rolls with a 2-D table); 328 tests green, default trajectory bit-identical (golden 13458062910915085014).
+- 2026-12-03 — step 7 goal 1: weather presets as data. `game/assets/weather/presets.json` (`calm`/`breezy`/`gusty`/`stormy`) with loader + validation in the engine-free core (`Atmosphere/Weather.cs`): 10 m surface wind (speed + meteorological *from* direction), Hellmann power-law shear `V = V₁₀·(h/10)^α` (α ≈ 1/7) to a gradient height, and an exponential turbulence profile (surface → free-air floor). `calm` is zero wind/turbulence. 13 new tests (4-preset load, direction convention, power-law shear + gradient cap, turbulence fade, determinism, calm bit-identical, gusty drift, prediction equality + different-seed divergence, validation); 370 tests green.
