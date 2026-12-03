@@ -62,6 +62,7 @@ ODbL 1.0 and carries the OSM attribution.
 | `game/assets/landmarks/arc-de-triomphe.glb` | Original Blender geometry and colour-only PBR; Thierry and Huyot's 1836 plans are public domain. | CC BY 4.0 | yes |
 | `game/assets/landmarks/sacre-coeur.glb` | Original Blender geometry and colour-only PBR; Wuhrer's 1874 engraved plan is public domain. | CC BY 4.0 | yes |
 | `game/assets/landmarks/les-invalides.glb` | Original Blender geometry and colour-only PBR; Mansart's 1691 drawing is public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/pantheon.glb` | Original Blender geometry and colour-only PBR; Soufflot's plan is public domain. | CC BY 4.0 | yes |
 
 See [landmark references](art/landmark-references.md) for plate, plan, chronology
 and placement citations. No external image or texture ships with either model.

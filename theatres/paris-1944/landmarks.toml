@@ -91,6 +91,21 @@ style = "classical"
 replace_generic = true
 
 [[landmark]]
+id = "pantheon"
+name = "Panthéon"
+kind = "cathedral"
+model = "pantheon"
+model_heading_deg = 104.25 # West portico to east apse.
+source = "osm"
+osm = "way/16407465"
+height_m = 35.0
+west_towers_m = 0.0
+crossing_m = 83.0
+crossing_dome = true
+style = "classical"
+replace_generic = true
+
+[[landmark]]
 id = "tour-eiffel"
 name = "Tour Eiffel"
 kind = "tower"

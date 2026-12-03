@@ -12,6 +12,7 @@ with attribution to OpenStreetMap contributors.
 | Arc de Triomphe | Jules-Denis Thierry and Jean-Nicolas Huyot, [published plans and elevations, 1836](https://bibliotheques-specialisees.paris.fr/ark:/73873/pf0000733658/0104), Bibliothèques de Paris; public domain. | [La Flamme sous l'Arc de Triomphe](https://www.laflammesouslarcdetriomphe.org/arc-de-triomphe/le-monument): 49.54 × 44.82 × 22.21 m (height × width × depth), main and transverse openings 29.42 and 18.68 m. The 1836 form predates the 1944 Liberation; the four sculptural groups and upper frieze are schematic original relief, not facsimiles. |
 | Sacré-Cœur | Louis Wuhrer, [engraved plan, 1874](https://bibliotheques-specialisees.paris.fr/ark:/73873/pf0000857757), Bibliothèques de Paris; public domain. | The [architectural summary](https://en.wikipedia.org/wiki/Sacr%C3%A9-C%C5%93ur,_Paris) gives an 85 × 35 m main church, 83.33 m dome, 84 m campanile and Château-Landon travertine. The basilica was completed and consecrated before 1944; the fitted perimeter includes ancillary volumes beyond those main-church dimensions. |
 | Les Invalides | Jules Hardouin-Mansart, [1691 drawing, FOL-HC-14 (1)](https://gallica.bnf.fr/essentiels/album-11), BnF; public domain. | The [Musée de l'Armée](https://www.musee-armee.fr/en/your-visit/museum-spaces/the-dome-tomb-of-napoleon.html) documents the Dôme's history; the [Paris tourist bureau](https://parisjetaime.com/eng/culture/musee-de-l-armee-invalides-tombeau-de-napoleon-et-eglise-du-dome-p1085) gives the 107 m height and 1989 re-gilding. The [museum's Hôtel guide](https://artsandculture.google.com/story/the-h%25C3%25B4tel-national-des-invalides-follow-the-guide-musee-de-l-armee/UQWRZak0bdZL2g?hl=en) gives the north front as 195 × 22 m and the Cour d'honneur as 102 × 64 m. Exact 1944 gilding patina is unknown. |
+| Panthéon | Jacques-Germain Soufflot, [plan of Sainte-Geneviève, the future Panthéon](https://passerelles.essentiels.bnf.fr/fr/image/7f4b225b-2283-413a-8050-3cf47f117d04-plan-eglise-sainte-genevieve-devenue-pantheon), BnF; public domain. | The BnF gives the Greek-cross plan, 110 × 82 m and 83 m apex. The exterior combines the portico, blind wall bays and column-ringed dome with simplified nineteenth-century pediment sculpture. |
 
 ## Measured asset and placement budgets
 
@@ -22,6 +23,7 @@ with attribution to OpenStreetMap contributors.
 | Arc de Triomphe | 86,752 / 28,880 / 4,056 | 6,342,680 / none | `way/226413508` | 21.2897° / 50.468 × 28.187 m | 0.8358 / (+0.171, +0.184) m |
 | Sacré-Cœur | 87,683 / 42,893 / 15,735 | 8,177,996 / none | `way/23762981` | 351.5223° / 96.094 × 50.532 m | 0.8453 / (−0.726, +1.266) m |
 | Les Invalides | 106,557 / 48,543 / 18,093 | 9,564,164 / none | `relation/1463538` | 0.1320° / 256.168 × 274.323 m | 0.4277 / (+0.486, −16.604) m |
+| Panthéon | 38,190 / 17,058 / 6,926 | 3,241,416 / none | `way/16407465` | 104.2549° / 112.579 × 85.029 m | 0.8863 / (−0.169, +0.026) m |
 
 `check_fit.py` compares the union of projected LOD0 triangles (including overhangs
 and plinths) with the actual OSM polygon, not with the fitted bounding rectangle.
