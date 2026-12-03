@@ -27,6 +27,15 @@ namespace IronSkies.FlightModel.Atmosphere;
 /// low-altitude turbulence intensity in MIL-HDBK-1797 / MIL-F-8785C (the exact
 /// standard curve is a refinement; the exponential is the stated shape here).</para>
 ///
+/// <para><b>Visibility (spec 0015 remaining work 3).</b> An optional meteorological
+/// visibility <see cref="VisibilityKm"/> (the distance at which contrast drops to 5 %)
+/// and an optional haze-layer top <see cref="HazeTopM"/>. Both are optional: when
+/// <see cref="VisibilityKm"/> is <see langword="null"/> the preset carries no visibility
+/// data and the game falls back to the altitude-only view-range curve (bit-identical to
+/// the pre-spec behaviour). The visibility is visual only — it drives fog density and the
+/// far-mesh range, never the simulator. See <see cref="WeatherVisibility"/> for the
+/// Koschmieder mapping.</para>
+///
 /// <para><b>Determinism.</b> <see cref="WindAt"/> and <see cref="TurbulenceAt"/> are
 /// evaluated once per tick in the game layer (not in the 240 Hz
 /// <c>AircraftSimulator.Step</c>); the resulting double is stored on the simulator as
@@ -62,7 +71,9 @@ public sealed class WeatherPreset
         double gradientHeightM,
         double surfaceTurbulence,
         double turbulenceScaleHeightM,
-        double turbulenceFloor)
+        double turbulenceFloor,
+        double? visibilityKm = null,
+        double? hazeTopM = null)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -111,6 +122,22 @@ public sealed class WeatherPreset
                 "Turbulence floor must not exceed the surface turbulence.");
         }
 
+        if (visibilityKm is not null
+            && (double.IsNaN(visibilityKm.Value) || double.IsInfinity(visibilityKm.Value)
+                || visibilityKm.Value <= 0.0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(visibilityKm),
+                "Visibility must be finite and positive (kilometres).");
+        }
+
+        if (hazeTopM is not null
+            && (double.IsNaN(hazeTopM.Value) || double.IsInfinity(hazeTopM.Value)
+                || hazeTopM.Value <= 0.0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(hazeTopM),
+                "Haze top must be finite and positive (metres AGL).");
+        }
+
         Name = name;
         SurfaceWindSpeedMs = surfaceWindSpeedMs;
         SurfaceWindDirectionDeg = NormalizeDirection(surfaceWindDirectionDeg);
@@ -119,6 +146,8 @@ public sealed class WeatherPreset
         SurfaceTurbulence = surfaceTurbulence;
         TurbulenceScaleHeightM = turbulenceScaleHeightM;
         TurbulenceFloor = turbulenceFloor;
+        VisibilityKm = visibilityKm;
+        HazeTopM = hazeTopM;
     }
 
     public string Name { get; }
@@ -143,6 +172,21 @@ public sealed class WeatherPreset
 
     /// <summary>Turbulence intensity above the boundary layer (the free-air floor).</summary>
     public double TurbulenceFloor { get; }
+
+    /// <summary>
+    /// Meteorological visibility (km): the distance at which the apparent contrast of a
+    /// black target drops to 5 % (Koschmieder). <see langword="null"/> when the preset
+    /// carries no visibility data — the game then uses the altitude-only view-range curve
+    /// (bit-identical to the pre-spec behaviour). Visual only; never fed to the simulator.
+    /// </summary>
+    public double? VisibilityKm { get; }
+
+    /// <summary>
+    /// Top of the haze layer (m AGL): below it the extinction is the surface value, above
+    /// it the haze thins exponentially (see <see cref="WeatherVisibility"/>).
+    /// <see langword="null"/> when not set (no haze thinning).
+    /// </summary>
+    public double? HazeTopM { get; }
 
     /// <summary>
     /// Mean wind velocity in the ENU frame (m/s) at the given height above ground level.
@@ -252,7 +296,9 @@ public sealed class WeatherLibrary
                 dto.GradientHeightM,
                 dto.SurfaceTurbulence,
                 dto.TurbulenceScaleHeightM,
-                dto.TurbulenceFloor);
+                dto.TurbulenceFloor,
+                dto.VisibilityKm,
+                dto.HazeTopM);
         }
 
         return new WeatherLibrary(presets);
@@ -308,6 +354,12 @@ internal sealed class WeatherPresetDto
     public double SurfaceTurbulence { get; init; }
     public double TurbulenceScaleHeightM { get; init; }
     public double TurbulenceFloor { get; init; }
+
+    /// <summary>Optional meteorological visibility (km); absent → <see langword="null"/>.</summary>
+    public double? VisibilityKm { get; init; }
+
+    /// <summary>Optional haze-layer top (m AGL); absent → <see langword="null"/>.</summary>
+    public double? HazeTopM { get; init; }
 }
 
 [JsonSerializable(typeof(WeatherFileDto))]

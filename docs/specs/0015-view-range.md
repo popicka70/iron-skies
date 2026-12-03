@@ -107,6 +107,17 @@ worker. One draw call replaces the base mesh (low-level draw calls 1,462 → 1,4
    Monte Rosa, Pyrenees) and the Normandy low-level regression, render-perf
    comparison, memory numbers.
 5. [x] Update the architecture docs, AGENTS current state and the remaining work.
+6. [x] Weather-preset visibility hook (remaining work 3 + 1): optional `visibilityKm`
+   (meteorological visibility, 5 % contrast) + `hazeTopM` (haze-layer top) per preset
+   (loader + finite/positive validation, the `WeatherVisibility` Koschmieder helper in
+   the engine-free core). `UpdateViewRange` derives the depth-fog density (sigma = 3.912/V,
+   thinned exponentially above the haze top with a 1,500 m scale height) and the far-mesh
+   outer band (min of the clear-weather altitude range and 1.5x the effective visibility,
+   up to **200 km** in clear air at altitude) from the visibility. `--visibility <km>`
+   overrides it; the `TypeWeather` message carries the visibility (two extra doubles, old
+   layouts still parse) so multiplayer clients derive the same value. An absent visibility
+   key keeps the altitude-only curve and today's fog bit-identical. Logged per change:
+   `[view] preset=... visibility=... km fog=... outer=... km agl=...`.
 
 ## Acceptance and verification
 
@@ -201,11 +212,15 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
 
 ## Remaining work
 
-1. [ ] Optional: push the outer band to 200 km in clear weather once a weather
-   preset drives visibility, and evaluate a 4 km angular step for sharper ridgelines.
+1. [ ] Optional: evaluate a 4 km angular step for sharper ridgelines (the 200 km
+   clear-weather outer band is now implemented — step 6).
 2. [ ] Optional: terrain-cast the far silhouette into a horizon impostor when the far
    plane is reduced for performance modes.
-3. [ ] Add a weather-preset hook so haze density is data, not an altitude curve.
+3. [x] Weather-preset hook (done, step 6): haze density and the far-mesh outer band are
+   data (the preset `visibilityKm` + `hazeTopM`), not an altitude curve. Koschmieder
+   sigma = 3.912/V, thinned above the haze top; outer = min(clear-weather range, 1.5x the
+   effective visibility) up to 200 km. An absent visibility key keeps the altitude-only
+   curve bit-identical.
 
 ## Changelog
 
@@ -217,3 +232,9 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
   high-altitude 0.00 % / +9.62 %.
 - 2026-12-03 — evidence and docs — matched captures in `docs/media/view-range/`,
   review camera, architecture/AGENTS updates; all gates re-run.
+- 2026-12-03 — weather visibility (remaining work 3 + 1) — optional per-preset
+  `visibilityKm` + `hazeTopM` (Koschmieder, haze thinning) drive the fog density and the
+  far-mesh outer band (up to 200 km clear at altitude); `--visibility` override; the
+  weather message carries the visibility (old layouts parse). Absent key = altitude curve
+  bit-identical. 485 tests; takeoff 634 m; mission landed=1; calm outer 100 km / stormy
+  30 km; 200 km at 6,000 m AGL in calm.

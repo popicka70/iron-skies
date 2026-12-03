@@ -33,7 +33,14 @@ public sealed partial class FarTerrainLod : Node3D
 
     public const int AngularSegments = 256;
     public const double MinOuterRadiusMeters = 30_000.0;
-    public const double MaxOuterRadiusMeters = 160_000.0;
+
+    /// <summary>
+    /// Hard cap on the far-mesh outer radius. 200 km lets a clear preset render distant
+    /// mountains at altitude (spec 0015 remaining work 1); the radial spacing grows with
+    /// distance (the outer band always uses <see cref="OuterSpanRows"/> rows), so the mesh
+    /// stays ≈1.1 MB at any outer radius (the 150 km mesh was 1.10 MB).
+    /// </summary>
+    public const double MaxOuterRadiusMeters = 200_000.0;
 
     private const double InnerBiasMeters = 8.0;
     private const double InnerBiasEndMeters = 16_000.0;
