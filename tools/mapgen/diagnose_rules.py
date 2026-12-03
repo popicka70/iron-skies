@@ -93,8 +93,12 @@ EXTRA_OPT_IN_KEYS = (
     "drop.modern_slabs",
     "drop.modern_halls",
     "keep.military",
+    "keep.osm_ids",
     "ghsl.built_density",
     "ghsl.settlement_radius_names",
+    "ghsl.keep_tags",
+    "ghsl.keep_building",
+    "ghsl.keep_name_contains",
 )
 
 OPT_IN_HELP = {
@@ -111,8 +115,12 @@ OPT_IN_HELP = {
     "drop.modern_slabs": "post-war slab/tower bars outside the historic core",
     "drop.modern_halls": "large single-storey business-park halls",
     "keep.military": "military keep list (U-boat bunkers)",
+    "keep.osm_ids": "pinned OSM ids for untagged period buildings",
     "ghsl.built_density": "settlement class from 1975 built-up density",
     "ghsl.settlement_radius_names": "per-name settlement radius override",
+    "ghsl.keep_tags": "tag escape from the 1975 mask (aeroway)",
+    "ghsl.keep_building": "building-class escape from the 1975 mask (hangar)",
+    "ghsl.keep_name_contains": "name escape from the 1975 mask (works)",
 }
 
 # Tags worth showing in a --detail row; the whole dict would drown the line.
