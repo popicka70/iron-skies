@@ -224,7 +224,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | MP view range | `iron-skies-wt/mp-view` / `feature/0015-mp-view` | L ernie | `mp-view.md` | shared ViewRangeController for SP + MP client (far LOD, haze from preset); SP bit-identical. (Weather visibility merged `2714ffc`) |
 | S2b gunners in the game | `iron-skies-wt/s2b` / `feature/0011-s2b-gunners-game` | L ernie | `s2b.md` | gunners run on bombers in SP/MP, tracers, `--gunner-test`; orchestrator reviews the framed shots. (S2a merged `6cb4d69`) |
 | Torque take-off pilot | `iron-skies-wt/torque-pilot` / `feature/0012-torque-pilot` | P `mai-code-2` (cap 300) | `torque-pilot.md` | core TakeoffPilot (rudder/aileron feedback, throttle advance); torque/gyro back on for Spitfire/Typhoon/Bf 109; B-26B re-validation. (Tricycle harness merged `364e783`) |
-| Forests (new spec 0017) | `iron-skies-wt/forests` / `feature/0017-forests` | C deepseek | `forests.md` | forest data per region + near meshes / mid impostors / far canopy layer, deterministic placement. (R19 east merged `c8258b5`, digest 368b6c10 installed) |
+| Terrain stream patch (bug) | `iron-skies-wt/spawn-patch` / `fix/terrain-stream-patch` | C deepseek | `spawn-patch.md` | owner: pale grey/blue patch under the aircraft that fades; reproduced on main at 3,000 m over the Black Forest (t 2–6 s), pre-dates forests. (Forests merged `70eb3c3`; bundles installed locally) |
 | Water rollout (spec 0014) | `iron-skies-wt/water-rollout` / `feature/0014-water-rollout` | C deepseek | `water-rollout.md` | water packs for every region (owner priority) |
 | Spitfire XIV (W2-02) | `iron-skies-wt/spitfire-mk14` / `feature/0011-spitfire-mk14` | C deepseek | `spitfire-mk14.md` | all 8 columns; cockpit from the Spitfire IX hero cockpit. (Tempest V merged `abe7ba7`: columns 1–4/6/8; 5 unstick 66.9 m/s; 7 cockpit reuses the Spitfire panel → add to the fighter-cockpit lane) |
 
@@ -236,7 +236,7 @@ Ju 52/3m, Bf 110 G-4, B-24J, Halifax; content release with the new regions (ADR-
 first sharded upload is ~8 GiB once — needs owner approval).
 
 **Owner requests, 2026-12-03 (on the list; order of the queue above unchanged):**
-- **Vegetation / forests** — started (spec 0017 lane above); real forests over the whole theatre (OSM `landuse=forest`/`natural=wood` plus a
+- **Vegetation / forests** — spec 0017 merged `70eb3c3` (low level strong; 3,000 m canopy soft; packs/upload need the owner); real forests over the whole theatre (OSM `landuse=forest`/`natural=wood` plus a
   land-cover fallback), GPU-instanced trees with near meshes, mid billboards and a far canopy layer on the terrain
   (today `OsmDetail.cs` scatters ≤ 1,500 trees per tile near the camera only). New spec.
 - **Water surfaces and rivers** — spec 0014 merged; rollout lane above.
