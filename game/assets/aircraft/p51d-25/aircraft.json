@@ -37,7 +37,7 @@
   "fuelBurnKgPerSecondAtFullThrottle": 0.13,
   "propellerEfficiency": 0.85,
   "propellerDiameterM": 3.4,
-  "propellerInertiaKgM2": 27.0,
+  "propellerInertiaKgM2": 10.0,
   "rotation": "cw",
   "cnAileronPerRad": -0.0126,
   "clRudderPerRad": 0.011,

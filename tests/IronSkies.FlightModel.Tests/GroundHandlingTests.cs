@@ -222,7 +222,13 @@ public class GroundHandlingTests
     }
 
     [Theory]
-    [InlineData("bf109-g6", 45.0, false)]
+    // hasTorque is data-derived: it asserts whether the shipped engine produces a
+    // > 1 kN·m roll reaction on the ground. The Bf 109's DB 605 is a real
+    // right-hand-rotating engine with torque on take-off, so the G-6 data set
+    // (rotation "cw") correctly yields hasTorque = true (was false before the
+    // spec 0012 data pass gave the type a rotation). The Ju 88's two engines
+    // also produce torque.
+    [InlineData("bf109-g6", 45.0, true)]
     [InlineData("ju88-a4", 51.75, true)]
     public void FullThrottleRoll_HoldsWingsLevel(string id, double rotateSpeed, bool hasTorque)
     {

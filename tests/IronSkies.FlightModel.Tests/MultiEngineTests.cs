@@ -20,8 +20,8 @@ public sealed class MultiEngineTests
     [Theory]
     [InlineData("spitfire-mk9", 0xB18D679A4D8BCE58UL)]
     [InlineData("bf109-g6", 0xAEE5E92AF0F4BE3CUL)]
-    [InlineData("p51d-25", 0xB5FED622D929CDD9UL)]
-    [InlineData("fw190-a8", 0xB27892310DCAFD65UL)]
+    [InlineData("p51d-25", 0xF38930D1D5535952UL)]
+    [InlineData("fw190-a8", 0xE9FA4B19091110EFUL)]
     [InlineData("p47d-25", 0x0A80BAA8975B6AE7UL)]
     [InlineData("typhoon-1b", 0x5F0B6E752E5CBE35UL)]
     public void ShippedSingleEngineAircraft_KeepTheRecordedTrajectory(

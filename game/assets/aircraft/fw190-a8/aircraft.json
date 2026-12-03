@@ -38,7 +38,7 @@
   "propellerEfficiency": 0.83,
   "propellerDiameterM": 3.3,
   "propellerInertiaKgM2": 21.0,
-  "rotation": "cw",
+  "rotation": "none",
   "cnAileronPerRad": -0.015,
   "clRudderPerRad": 0.012,
   "groundEffectStrength": 1.0,
