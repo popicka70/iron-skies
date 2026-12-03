@@ -6213,5 +6213,12 @@
       "mirror": true
     }
   ],
-  "codes_note": "No. 41 Squadron RAF, 2nd Tactical Air Force, B.118 Celle, Germany, May 1945: Spitfire F Mk XIVe NH915 'EB-H', the aircraft flown by Flt Lt Derek Rake when he made 41 Sqn's last victory claim on 3 May 1945 (the squadron's wartime EB codes and NH915/EB-H are recorded in its post-war Typhoon commemorative scheme; the late-XIV cut-down rear fuselage and clear-view hood are the 41 Sqn Germany May 1945 fit). Ocean Grey / Dark Green over Medium Sea Grey, Sky spinner and 18 in rear-fuselage band, Type C1 fuselage and Type C lower-wing roundels, Type B upper-wing roundels, Type A fin flash. Under-wing invasion stripes only: the upper-wing and fuselage stripes were ordered removed on 1 January 1945, the under-wing bands were retained. EB ahead of the roundel and H aft on both sides; serial NH915 in black on a Medium Sea Grey panel between the roundel and the Sky band, readable on both sides. Representative unit/date fit, not a claim about every 41 Sqn airframe."
+  "codes_note": "No. 41 Squadron RAF, 2nd Tactical Air Force, B.118 Celle, Germany, May 1945: Spitfire F Mk XIVe NH915 'EB-H', the aircraft flown by Flt Lt Derek Rake when he made 41 Sqn's last victory claim on 3 May 1945 (the squadron's wartime EB codes and NH915/EB-H are recorded in its post-war Typhoon commemorative scheme; the late-XIV cut-down rear fuselage and clear-view hood are the 41 Sqn Germany May 1945 fit). Ocean Grey / Dark Green over Medium Sea Grey, Sky spinner and 18 in rear-fuselage band, Type C1 fuselage and Type C lower-wing roundels, Type B upper-wing roundels, Type A fin flash. Under-wing invasion stripes only: the upper-wing and fuselage stripes were ordered removed on 1 January 1945, the under-wing bands were retained. EB ahead of the roundel and H aft on both sides; serial NH915 in black on a Medium Sea Grey panel between the roundel and the Sky band, readable on both sides. Representative unit/date fit, not a claim about every 41 Sqn airframe.",
+  "side_outboard": {
+    "attribute": "paint_side",
+    "max_abs_x_m": 1.25,
+    "demarc_z_m": -0.35,
+    "feather_m": 0.06,
+    "note": "The side projection is 2-D in (y,z), so the rear-fuselage Sky band and serial would otherwise land on the tailplane and wing-root faces. The builder tags the fuselage, fin and rudder with the paint_side attribute; those faces take the side view, every other face takes the plan-view base colour split at the Medium Sea Grey demarcation."
+  }
 }

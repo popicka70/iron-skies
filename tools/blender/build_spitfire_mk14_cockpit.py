@@ -3,7 +3,7 @@
 Starts from the accepted LF Mk IX hero cockpit and changes what the Griffon
 XIVe changes: the deeper Gyro Gunsight Mk II body and rectangular collimated
 reflector, the Griffon panel placards and 500 mph ASI / 96 imp gal fuel dial,
-and the wider, longer clear-view hood on the cut-down spine (SILL_Z 0.565).
+and the wider, longer clear-view hood on the cut-down spine (SILL_Z 0.665).
 """
 
 import argparse
@@ -480,7 +480,7 @@ def build(atlas: str, output: Path):
     pane("ReflectorPane", [(-.066,.402,.668),(.066,.402,.668),(.066,.438,.772),(-.066,.438,.772)])
     front = _y(WINDSCREEN_S)
     bow = _y(HOOD_FRONT_S)
-    corners = [(-.157,front,.600),(.157,front,.600),(.113,bow+.031,.895),(-.113,bow+.031,.895)]
+    corners = [(-.157,front,.700),(.157,front,.700),(.113,bow+.031,.995),(-.113,bow+.031,.995)]
     pane("ArmourPane", corners)
     offset = Vector((0,.020,.032))
     inner = [Vector(v) - offset for v in corners]

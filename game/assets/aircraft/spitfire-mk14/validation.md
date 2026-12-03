@@ -10,7 +10,9 @@ clear-view hood.
 (`Main.cs`: `(0, −0.05, +0.72)`). Tier A, so the visual/sim origin is the
 cockpit-eye frame; the real CoG is about 0.5 m ahead of it. Main wheel bottoms
 at z −1.50 m, tail wheel at −0.41 m; the static three-point stance is 10.5°
-nose-up.
+nose-up. The spinner centre is 1.65 m above the wheel bottoms and the 1.59 m
+propeller tip clears them by 0.06 m; the canopy sill is 0.055 m below the eye
+and the hood top 0.275 m above it.
 
 ## Geometry and weights
 
@@ -154,7 +156,7 @@ sidewall structure, baked contact AO) with the XIVe changes:
   collimated reflector from the Tempest V cockpit, replacing the IX's Mk II
   reflector sight; the reticle is angular and clipped by the physical aperture.
 - **Clear-view hood** — the wider, longer XIVe hood from the exterior builder's
-  `canopy_profile`/`canopy_ring` on the cut-down spine (sill z 0.565), with the
+  `canopy_profile`/`canopy_ring` on the cut-down spine (sill z 0.665), with the
   same round-2 alloy bow, seal, slide track, Perspex quarter panes and armoured
   windscreen as the IX.
 - **Panel** — the Griffon placards and 500 mph ASI / 96 imp gal fuel dial from
