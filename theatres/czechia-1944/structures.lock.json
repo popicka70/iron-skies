@@ -1,0 +1,34 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C19": "927bbf40ce1535b21fed7617fbf65213ec120ff57326d7321104c66b1897d70c",
+      "R3_C20": "0589bb265cc11eb93eadcaa70c52d27c48ed408228622c8bfb6dd318d9e381a7",
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289",
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2"
+    },
+    "tiles": [
+      "R3_C19",
+      "R3_C20",
+      "R4_C19",
+      "R4_C20"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 954651961,
+      "file": "czech-republic-261201.osm.pbf",
+      "region": "europe/czech-republic",
+      "sha256": "b3396a3ffc7fe325fbf9b9963d76fe6d8c7e53e2d3728dce8882f06213dacaa2"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 12911,
+      "file": "czech-republic.poly",
+      "region": "europe/czech-republic",
+      "sha256": "9d2fd30678a2bcda35c6d092000b2c4c367fb7a9723a5fb1ad2876d0757575ab"
+    }
+  ]
+}
