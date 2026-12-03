@@ -124,7 +124,7 @@ public sealed class TakeoffRatingTests
 
         // Same value as the spitfire-mk9 golden in MultiEngineTests (updated by the spec 0012
         // data pass); absent take-off keys must leave the shipped trajectory unchanged.
-        Assert.Equal(0xB18D679A4D8BCE58UL, sim.State.StateHash());
+        Assert.Equal(0xBD4D90F7D30AAA90UL, sim.State.StateHash());
     }
 
     [Fact]

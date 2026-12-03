@@ -859,9 +859,9 @@ is **31 MB**.
     A scalar brake model cannot provide differential braking; steerable-wheel
     rudder is therefore the low-speed directional authority. Use the pilot in
     `--takeoff-test` and in aircraft-validation unit tests. Keep a fixed-input
-    test only when the fixed input is the subject, such as
-    `GearSupportTests.FullThrottle_RollsOnTheGround` and first-contact torque
-    transmission; do not use it to evaluate whether an aircraft takes off.
+    test only when the fixed input is the subject, such as first-contact
+    torque transmission; the gear-support roll test uses the pilot so real
+    propeller torque cannot invalidate an unrelated fixed-input trace.
     This fixes the pilot limitation, not the aero: do not tune
     `cmElevatorPerRad`, move the mains, or inflate power to hide a post-rotation
     low-speed-lift or thrust gap. Column decisions need the published
