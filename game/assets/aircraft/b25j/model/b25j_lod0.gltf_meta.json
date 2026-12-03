@@ -1,0 +1,75 @@
+{
+  "id": "b25j",
+  "source": "b25j_lod0.glb",
+  "bounds": {
+    "min": [
+      -10.3,
+      -10.3638,
+      -2.2063
+    ],
+    "max": [
+      10.3,
+      5.69,
+      2.79
+    ],
+    "size": [
+      20.6,
+      16.0538,
+      4.9963
+    ]
+  },
+  "expected_span_m": 20.6,
+  "expected_length_m": 16.13,
+  "triangles": 22860,
+  "objects": 31,
+  "meshes": 23,
+  "materials": [
+    "airframe",
+    "dark",
+    "frame",
+    "glass",
+    "metal",
+    "spinner",
+    "tyre"
+  ],
+  "images": [
+    "b25j_camo_ao",
+    "b25j_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "GearAxleL",
+    "GearAxleR",
+    "GearHubL",
+    "GearHubR",
+    "GearLegL",
+    "GearLegR",
+    "GearMainL",
+    "GearMainR",
+    "GearNoseAxle",
+    "GearNoseHub",
+    "GearNoseLeg",
+    "GearNoseWheel",
+    "GearTail",
+    "GearWheelL",
+    "GearWheelR",
+    "PropellerBladesL",
+    "PropellerBladesR",
+    "PropellerL",
+    "PropellerR",
+    "Rudder",
+    "RudderL",
+    "RudderR"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}
