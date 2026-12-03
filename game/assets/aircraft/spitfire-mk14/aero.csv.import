@@ -1,0 +1,16 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b8l4n7jxp6oh6"
+
+[deps]
+
+source_file="res://assets/aircraft/spitfire-mk14/aero.csv"
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true
