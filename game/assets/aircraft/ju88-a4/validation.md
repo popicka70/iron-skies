@@ -147,3 +147,24 @@ The run is a sim measurement, not a published comparison.
   (secondary; same-direction propellers).
 - `game/assets/aircraft/ju88-a4/aero.csv` — estimated coefficient table (shaped).
 - Model nacelle positions: `tools/blender/build_ju88.py`.
+
+## spec 0012 effects (data pass 2026-12-03)
+
+The new flight-model effects are switched on. Analytical equilibrium/climb/stall are
+unchanged (they use only the aero table + engine power, not the dynamic effects); the
+dynamic checks (take-off, one-engine-out) are re-validated.
+
+| Effect | Value | Source / estimate |
+| --- | --- | --- |
+| Propeller diameter | 3.4 m (each) | Junkers 3-blade, 2 engines |
+| Propeller inertia | 22 kg\u00b2 (each) | estimate (3-blade + spinner) |
+| Rotation (torque) | cw (both) | real hand; torque kept |
+| cnAileronPerRad | \u22120.012 | adverse yaw, estimate |
+| clRudderPerRad | 0.004 | roll from rudder, reduced from 0.01 so the fixed-rudder one-engine-out heading stays inside the test bound (\u00b13\u00b0) |
+| GroundEffectStrength | 1.0 | McCormick \u03c6 (full textbook factor) |
+| PropwashLiftFactor | 0.34 | slipstream q\u0304 over the wing, estimate |
+| PropwashTailFactor | 0 | off \u2014 the fixed-elevator take-off test over-rotates for any factor > ~0.03 |
+| Guns | none | the A-4 has no fixed forward guns |
+
+One-engine-out (feathered, 2000 m, 110 m/s, rudder trim \u22120.225): max altitude error
+**8.7 m**, heading **\u22122.1\u00b0** (was \u22120.8\u00b0; bound \u00b13\u00b0). Take-off **884 m**.

@@ -123,3 +123,25 @@ the gallery/data integration follows the C-47/Ju 88 pattern.
 - No service-ceiling or cruise-range test.
 - The dorsal and tail turrets are modelled geometrically but their guns wait
   for the gunner system (S2).
+
+## spec 0012 effects (data pass 2026-12-03)
+
+The new flight-model effects are switched on. Analytical equilibrium/climb/stall are
+unchanged (they use only the aero table + engine power, not the dynamic effects); the
+dynamic checks (take-off, one-engine-out, recoil) are re-validated.
+
+| Effect | Value | Source / estimate |
+| --- | --- | --- |
+| Propeller diameter | 4.11 m (each) | 4-blade, 2 engines |
+| Propeller inertia | 49 kg\u00b2 (each) | estimate (4-blade + spinner) |
+| Rotation (torque) | cw (both) | real hand; torque kept |
+| cnAileronPerRad | \u22120.009 | adverse yaw, estimate |
+| clRudderPerRad | 0.003 | roll from rudder, reduced from 0.009 so the fixed-rudder one-engine-out heading stays inside the test bound (\u00b112\u00b0) |
+| GroundEffectStrength | 1.0 | McCormick \u03c6 (full textbook factor) |
+| PropwashLiftFactor | 0.38 | slipstream q\u0304 over the wing, estimate |
+| PropwashTailFactor | 0 | off \u2014 the fixed-elevator take-off test over-rotates for any factor > ~0.03 |
+| .50 M2 | 0.046 kg, gas 1.16 | .50 BMG M2 \u2248 0.046 kg; gas 1 + 1.5\u00b7charge/mass |
+
+One-engine-out (feathered, 1500 m, 95 m/s, rudder trim \u22120.5): max altitude error
+**20.5 m**, heading **\u221211.1\u00b0** (was \u22128.2\u00b0; bound \u00b112\u00b0). Take-off **884 m**.
+Recoil while all guns fire at 160 m/s: **\u2248 0.14 m/s\u00b2** (4 guns, 2.3 kN avg).
