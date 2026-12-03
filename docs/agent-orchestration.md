@@ -224,7 +224,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Spec 0012 data pass | `iron-skies-wt/fm-data` / `feature/0012-data-pass` | L ernie | `fm-data-rework-full.md` | round 2: re-measure on the new gear (3 tests failed after the main merge) |
 | S2a gunners | `iron-skies-wt/s2a` / `feature/0011-s2a-gunners` | L ernie | `s2a-rework3-full.md` | round 3: per-burst correlated lead bias + slow aim wobble (round 2 aggregate calibration accepted: 17.2/9.8 hits per 1,000, tail fires) |
 | Take-off rating | `iron-skies-wt/takeoff-rating` / `feature/0011-takeoff-rating` | P `mai-code-2` (cap 300) | `takeoff-rating.md` | optional piston take-off rating (absent = bit-identical); He 111 + A-20G column 5. (Bomber takeoffs merged `462d126`: He 111 1,144 m, B-25J column 5 ticked) |
-| London detail | `iron-skies-wt/london-detail` / `feature/0010-london-detail` | P+ Sol | `london-detail.md` | resumed (session `0c8c6a50…`) after the water lane finished |
+| Photoreal cockpits (new spec 0016) | `iron-skies-wt/cockpits` / `feature/0016-cockpits` | P+ Sol (cap 1000) | `cockpits.md` | 3D cockpit pipeline + Spitfire IX hero cockpit with sim-driven 3D gauges; Bf 109 G-6 if budget remains. (London detail merged `ed54019`: 7 landmarks, R04 digest 8d26de92 installed) |
 | R19 east | `iron-skies-wt/r19-east` / `feature/0010-r19-east` | C deepseek | `r19-east-full.md` | extend R19 to the North Yorkshire coast |
 | Water rollout (spec 0014) | `iron-skies-wt/water-rollout` / `feature/0014-water-rollout` | C deepseek | `water-rollout.md` | water packs for every region (owner priority) |
 | View range (new spec 0015) | `iron-skies-wt/view-range` / `feature/0015-view-range` | C deepseek | `view-range.md` | far-terrain LOD rings replacing the single ~20 km-per-quad base mesh (lowered 50 m) beyond the 10 km near ring; altitude-dependent range/fog; 80–100 km mountains |
@@ -241,7 +241,7 @@ first sharded upload is ~8 GiB once — needs owner approval).
   land-cover fallback), GPU-instanced trees with near meshes, mid billboards and a far canopy layer on the terrain
   (today `OsmDetail.cs` scatters ≤ 1,500 trees per tile near the camera only). New spec.
 - **Water surfaces and rivers** — spec 0014 merged; rollout lane above.
-- **Photorealistic cockpits** — the current cockpits are generic. Per-type cockpits from manuals and reference
+- **Photorealistic cockpits** — started (spec 0016 lane above); the current cockpits are generic. Per-type cockpits from manuals and reference
   photos (instrument layout, PBR wear, readable gauges driven by the sim), hero types first (Spitfire IX,
   Bf 109 G-6, P-51D, Fw 190 A-8), Sol for the art. New spec.
 - **View range grows with altitude** — started (spec 0015 lane above); today the near terrain chunks end at 10 km (`TerrainWorld.NearRadiusMeters`)
