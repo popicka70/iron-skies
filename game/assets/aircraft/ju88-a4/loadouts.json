@@ -1,0 +1,26 @@
+{
+  "loadouts": [
+    {
+      "name": "internal-sc50+2xsc250",
+      "releaseMode": "salvo",
+      "source": "Ju 88 A-4 bomber fit: four SC 50 bombs in the internal bomb bay plus two SC 250 bombs on the external wing racks (the standard 1943-44 mix). Stations are body-frame estimates (origin at the CoG, +X forward, +Y right, +Z down); the four SC 50 stations are internal (bomb-bay, no drag while carried) and the two SC 250 are external (drag while carried).",
+      "stations": [
+        { "store": "sc-50", "count": 1, "position": [0.5, -0.5, 1.20], "internal": true },
+        { "store": "sc-50", "count": 1, "position": [-0.3, -0.5, 1.20], "internal": true },
+        { "store": "sc-50", "count": 1, "position": [0.5, 0.5, 1.20], "internal": true },
+        { "store": "sc-50", "count": 1, "position": [-0.3, 0.5, 1.20], "internal": true },
+        { "store": "sc-250", "count": 1, "position": [0.3, -2.5, 1.00], "internal": false },
+        { "store": "sc-250", "count": 1, "position": [0.3, 2.5, 1.00], "internal": false }
+      ]
+    },
+    {
+      "name": "2xsc500",
+      "releaseMode": "pairs",
+      "source": "Ju 88 A-4 bomber fit: two SC 500 bombs on the external wing racks (the heavy 1944-45 anti-shipping/ground mix). Stations are body-frame estimates (origin at the CoG); both stations are external (drag while carried).",
+      "stations": [
+        { "store": "sc-500", "count": 1, "position": [0.3, -2.5, 1.00], "internal": false },
+        { "store": "sc-500", "count": 1, "position": [0.3, 2.5, 1.00], "internal": false }
+      ]
+    }
+  ]
+}

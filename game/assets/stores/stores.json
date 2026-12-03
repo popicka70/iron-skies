@@ -76,6 +76,21 @@
       "source": "British 4,000 lb HC 'Cookie': 4,000 lb (1,814 kg) total, ~37 in (0.94 m) body, ~79 in (2.0 m) long, very high capacity ~0.75 lb explosive/lb (~3,000 lb / 1,360 kg, Amatol). War Office / AP 1535; frontal area = pi/4*d^2. Damage radius is a cube-root estimate (game parameter); the real Cookie blast was far larger."
     },
     {
+      "id": "sc-50",
+      "displayName": "Luftwaffe SC 50 (50 kg) bomb",
+      "kind": "bomb",
+      "massKg": 50.0,
+      "referenceAreaM2": 0.0314,
+      "cdAttached": 0.32,
+      "cdFreeFall": 0.70,
+      "lengthM": 0.65,
+      "diameterM": 0.20,
+      "explosiveMassKg": 25.0,
+      "damageRadiusM": 11.0,
+      "fuze": "impact",
+      "source": "Luftwaffe SC 50: 50 kg total, ~8 in (0.20 m) body, ~26 in (0.65 m) long, high-capacity ~0.50 kg explosive/kg (~25 kg, Trialen/Amatol). Luftwaffe SC-series bomb data; frontal area = pi/4*d^2. Damage radius is a cube-root estimate (game parameter)."
+    },
+    {
       "id": "sc-250",
       "displayName": "Luftwaffe SC 250 (250 kg) bomb",
       "kind": "bomb",

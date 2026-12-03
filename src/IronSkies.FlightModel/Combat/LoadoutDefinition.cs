@@ -1,0 +1,86 @@
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.Combat;
+
+/// <summary>
+/// How a release control releases the next store(s) from a loadout (spec 0011 S5 goal 4).
+/// </summary>
+public enum ReleaseMode
+{
+    /// <summary>One store per release press.</summary>
+    Single = 0,
+
+    /// <summary>Two stores per release press (a left/right pair).</summary>
+    Pairs = 1,
+
+    /// <summary>Every remaining store of the next station (or all stations) at once.</summary>
+    Salvo = 2,
+}
+
+/// <summary>
+/// One weapon station on an aircraft: which store, how many, and where in the body frame
+/// (+X forward, +Y right, +Z down, origin at the CoG). <see cref="Internal"/> marks a
+/// bomb-bay station: it adds mass but <b>no drag</b> (we do not model bay doors, so an
+/// internal store is simply shielded from the airstream until released — stated, not
+/// hidden). An external station adds both mass and drag while carried.
+/// </summary>
+public sealed class StoreStation
+{
+    public required string StoreId { get; init; }
+
+    /// <summary>Number of stores at this station (>= 1).</summary>
+    public int Count { get; init; } = 1;
+
+    /// <summary>Station position in the body frame (m).</summary>
+    public Vec3 PositionBody { get; init; }
+
+    /// <summary>Bomb-bay station: no drag while carried (doors not modelled).</summary>
+    public bool Internal { get; init; }
+
+    public void Validate(string loadoutName, int index)
+    {
+        if (string.IsNullOrWhiteSpace(StoreId))
+        {
+            throw new InvalidOperationException($"{loadoutName}: station {index} has no store id.");
+        }
+
+        if (Count < 1)
+        {
+            throw new InvalidOperationException($"{loadoutName}: station {index} count must be >= 1.");
+        }
+
+        if (!PositionBody.IsFinite)
+        {
+            throw new InvalidOperationException($"{loadoutName}: station {index} position is not finite.");
+        }
+    }
+}
+
+/// <summary>
+/// A named loadout for one aircraft: a list of stations plus the release mode. Kept in a
+/// separate <c>loadouts.json</c> per aircraft so it never collides with the
+/// <c>aircraft.json</c> edits of another lane (spec 0011 S5 goal 2). Absent file = no
+/// stores, byte-identical behaviour.
+/// </summary>
+public sealed class LoadoutDefinition
+{
+    public required string Name { get; init; }
+    public StoreStation[] Stations { get; init; } = Array.Empty<StoreStation>();
+    public ReleaseMode ReleaseMode { get; init; } = ReleaseMode.Single;
+
+    /// <summary>Citation for the loadout (the aircraft's published fit).</summary>
+    public string Source { get; init; } = "";
+
+    public void Validate()
+    {
+        if (string.IsNullOrWhiteSpace(Name))
+        {
+            throw new InvalidOperationException("A loadout needs a name.");
+        }
+
+        for (int i = 0; i < Stations.Length; i++)
+        {
+            Stations[i].Validate(Name, i);
+        }
+    }
+}
