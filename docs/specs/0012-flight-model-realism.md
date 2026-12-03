@@ -37,7 +37,7 @@ implemented** (verified by reading the code, 2026-12-02):
 | Ground effect | **Implemented (opt-in).** `AeroModel` scales the induced drag by McCormick's φ and scales the lift-curve slope by the φ-reduced induced-angle ratio (proportional to the wing's own C_L, so zero at the zero-lift alpha and sign-correct at negative alpha); default `GroundEffectStrength` 0 leaves it off (remaining work 2). |
 | Weapon reaction force | **Absent.** `WeaponSystem` steps projectiles but applies no recoil to the shooter. |
 | Buffet / wing-drop | **Absent.** `AeroModel` blends to flat plate but has no buffet or asymmetric wing drop. |
-| Mach / compressibility | **Partly.** `AeroTable` now has an optional 2-D (alpha × Mach) dimension with bilinear lookup (step 6, goal 1); the compressibility model (drag divergence, lift-slope loss, Mach tuck) is **absent** (goal 2). |
+| Mach / compressibility | **Partly.** `AeroTable` has an optional 2-D (alpha × Mach) dimension with bilinear lookup (step 6, goal 1); the opt-in compressibility model — wave drag (Korn/Lock fourth-power), lift-slope loss and Mach tuck above the critical Mach — is implemented (goal 2). Buffet/wing-drop (goal 3) is still to land. |
 
 ## Requirements and constraints
 
@@ -68,11 +68,13 @@ implemented** (verified by reading the code, 2026-12-02):
 5. [x] **Propwash.** Added an optional propwash dynamic-pressure term over the wing
    (`PropwashLiftFactor`, default 0). Ground effect is deferred (needs an `AeroModel`
    change) — see remaining work.
-6. [ ] **Buffet + 2-D aero table (Mach).** **In progress (goal 1 done).** `AeroTable`
+6. [ ] **Buffet + 2-D aero table (Mach).** **In progress (goals 1–2 done).** `AeroTable`
    now has an optional 2-D (alpha × Mach) dimension: a `mach` column in `aero.csv`
    (rectangular grid, validated) and bilinear (alpha, Mach) lookup; a 1-D table is
-   bit-for-bit unchanged and ignores Mach. Buffet + wing-drop (goal 3) and the
-   compressibility model (goal 2) are still to land.
+   bit-for-bit unchanged and ignores Mach (goal 1). The opt-in compressibility model for
+   aircraft without a 2-D table is in: wave drag `ΔC_D = K·(M − M_dd)⁴` above `M_dd`
+   (Korn/Lock fourth-power), a lift-slope loss and a nose-down Mach tuck `ΔC_m = −k·(M − M_cr)`
+   above `M_cr` (goal 2). Buffet + wing-drop (goal 3) is still to land.
 
 ## Acceptance and verification
 
@@ -174,3 +176,4 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 - 2026-12-02 — review: recoil default 0 (off) + propellant-gas factor documented; step 3 (mass-ratio inertia) reverted as physically wrong; notes added (data pass, multiplayer turbulence, propwash-on-tail, flaky Ju 88 takeoff).
 - 2026-12-02 — review fix (remaining work 2): the ground-effect lift term is now a **lift-curve-slope factor proportional to the wing's own C_L** (not an additive constant). `C_L,ge = C_L · (1 + strength · (a_ge/a_free − 1) · smoothstep(1 − h/b))`, with a_ge/a_free the 3-D lift-slope ratio at effective AR = AR/φ (≈ +10–11 % at h/b ≈ 0.1). The increment is now zero at the zero-lift alpha, sign-correct at negative alpha and vanishes in the stall; drag still never increases. 5 new tests (zero-lift, negative-alpha sign, ratio bound, proportional-to-base, drag-never-increases); 263 tests green, default trajectory bit-identical (golden 13458062910915085014).
 - 2026-12-03 — step 6 goal 1: optional 2-D (alpha × Mach) `AeroTable`. A `mach` column in `aero.csv` (rectangular grid, validated: monotonic axes, matching Mach set per alpha) gives bilinear (alpha, Mach) lookup, exact at the grid nodes and clamped outside; a 1-D table and the linear model ignore Mach, so the pre-spec path is bit-for-bit unchanged (golden 13458062910915085014). The simulator computes the free-stream Mach before the coefficient build-up and passes it to C_L/C_D/C_m. 13 new tests (1-D independence + golden hash, bilinear exact-at-nodes/between/clamp, loader rejects non-rectangular/non-monotonic/short grids); 305 tests green.
+- 2026-12-03 — step 6 goal 2: opt-in compressibility for aircraft without a 2-D table (skipped when a 2-D table is present). Wave drag `ΔC_D = WaveDragFactor·(M − M_dd)⁴` above the drag-divergence Mach (Korn/Lock fourth-power, default K = 20), a lift-slope loss `1 − (M − M_cr)` floored at 0.5 above the critical Mach, and a nose-down Mach tuck `ΔC_m = −MachTuckFactor·(M − M_cr)`. New definition keys `DragDivergenceMach`/`WaveDragFactor`/`CriticalMach`/`MachTuckFactor` (all default 0/off, so the pre-spec path is byte-identical, golden 13458062910915085014). 10 new tests (drag off/on fourth-power/none-below, tuck sign+onset, lift-slope loss+floor, 2-D-table skip); 315 tests green.

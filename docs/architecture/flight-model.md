@@ -92,6 +92,22 @@ computes the free-stream Mach before the coefficient build-up and passes it to `
 `C_m`; the 1-D and linear paths ignore it. The export path (spec 0008) packs `aero.csv`
 verbatim, so the 2-D format needs no packaging change.
 
+**Compressibility (spec 0012 step 6 goal 2)** is an opt-in model for aircraft **without** a
+2-D table (it is skipped when one is present, since the table already carries the Mach
+variation). Three terms, all default-off:
+- **Wave drag** above the drag-divergence Mach `M_dd` (Korn/Lock fourth-power law):
+  `ΔC_D = WaveDragFactor · (M − M_dd)⁴` for `M > M_dd`, zero at/below. `WaveDragFactor`
+  defaults to 20 (Lock's constant).
+- **Lift-slope loss** above the critical Mach `M_cr`: the attached `C_L` is scaled by
+  `1 − (M − M_cr)` floored at 0.5 (the lift slope peaks near `M_cr`, then falls as the
+  shock forms).
+- **Mach tuck** above `M_cr`: a nose-down `ΔC_m = −MachTuckFactor · (M − M_cr)`.
+
+`M_dd` and `M_cr` default to 0 (off), so the pre-spec path is byte-identical. Sources:
+Anderson, *Fundamentals of Aerodynamics* (ch. 7 lift slope, ch. 11 compressibility);
+Hoerner, *Fluid-Dynamic Drag*; NACA ACR/WR reports on the P-38/P-47 dive compressibility
+(public domain).
+
 **Stall and post-stall.** Below `α_stall` the table is authoritative. Above it, the
 model blends (over a 3° band) into a flat-plate model:
 
