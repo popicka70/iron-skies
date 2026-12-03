@@ -71,6 +71,14 @@ public sealed class DamageTarget
 {
     public Vec3 Position;
 
+    /// <summary>
+    /// Target velocity in the world frame (m/s). Default zero (static target, the pre-S2
+    /// behaviour). The gunner lead solver (spec 0011 S2 goal 2) uses it to predict the
+    /// intercept; the fixed-gun <see cref="WeaponSystem"/> ignores it, so existing
+    /// behaviour is byte-identical.
+    /// </summary>
+    public Vec3 Velocity;
+
     /// <summary>Victim body orientation, used to classify hit zones.</summary>
     public Quat Orientation = Quat.Identity;
 

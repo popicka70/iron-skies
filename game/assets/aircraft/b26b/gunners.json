@@ -1,0 +1,76 @@
+{
+  "notes": "B-26B Marauder defensive gun mounts (spec 0011 S2 goal 1). Body frame +X forward, +Y right, +Z down, origin at the CoG (estimated at 40 % of the 17.75 m length, s 7.1 m from the nose). The published B-26B fit is a Martin dorsal turret (2 x .50), a Bell tail turret (2 x .50), two hand-held waist guns (1 x .50 each) and a hand-held nose gun (1 x .50); the ventral tunnel gun is represented by the two waist mounts (the tunnel position is not separately modelled). Stations estimated from the AN 01-35E-2 general arrangement (dorsal just aft of the wing, tail, waist windows). Arcs and own-airframe occlusion cones are engineering estimates (no gunner's manual available): the dorsal cannot fire down through the fuselage/wing (down cone); the waist guns cover their own hemisphere. Gun data: .50 M2 (870 m/s, 800 rpm, 0.046 kg, 4 dmg) is the standard US heavy machine gun (same data as the four pilot-fired package guns in aircraft.json). All flexible/turret mounts; the four package guns are fixed and stay in aircraft.json. computingSight=true on the powered Martin dorsal turret (K-series computing sight); the hand-held nose/waist mounts use the larger ring-sight lead error.",
+  "mounts": [
+    {
+      "name": "top",
+      "pivot": [-0.4, 0.0, -1.1],
+      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 400, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046 },
+      "count": 2,
+      "azimuth": [-180, 180],
+      "elevation": [0, 89],
+      "traverse": 90,
+      "elevationRate": 90,
+      "powered": true,
+      "computingSight": true,
+      "crew": [-0.4, 0.0, -1.1],
+      "occlusion": [{ "direction": [0, 0, 1], "halfAngle": 55 }],
+      "source": "Martin dorsal turret (2 x .50, powered); 360 deg azimuth, cannot fire down through the fuselage (down cone); station/arc estimated."
+    },
+    {
+      "name": "tail",
+      "pivot": [-9.4, 0.0, 0.0],
+      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 400, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046 },
+      "count": 2,
+      "azimuth": [150, 210],
+      "elevation": [-30, 30],
+      "traverse": 60,
+      "elevationRate": 60,
+      "powered": false,
+      "crew": [-9.4, 0.0, 0.0],
+      "occlusion": [],
+      "source": "Bell tail turret (2 x .50); rear hemisphere arc (150..210 wraps through 180) estimated."
+    },
+    {
+      "name": "waist_l",
+      "pivot": [-5.4, -1.2, 0.2],
+      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046 },
+      "count": 1,
+      "azimuth": [-120, -60],
+      "elevation": [-30, 30],
+      "traverse": 45,
+      "elevationRate": 45,
+      "powered": false,
+      "crew": [-5.4, -1.2, 0.2],
+      "occlusion": [],
+      "source": "port waist window (1 x .50, hand-held); left hemisphere arc estimated. The ventral tunnel gun is represented by the waist mounts."
+    },
+    {
+      "name": "waist_r",
+      "pivot": [-5.4, 1.2, 0.2],
+      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046 },
+      "count": 1,
+      "azimuth": [60, 120],
+      "elevation": [-30, 30],
+      "traverse": 45,
+      "elevationRate": 45,
+      "powered": false,
+      "crew": [-5.4, 1.2, 0.2],
+      "occlusion": [],
+      "source": "starboard waist window (1 x .50, hand-held); right hemisphere arc estimated."
+    },
+    {
+      "name": "nose",
+      "pivot": [6.1, 0.0, 0.0],
+      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046 },
+      "count": 1,
+      "azimuth": [-50, 50],
+      "elevation": [-30, 30],
+      "traverse": 45,
+      "elevationRate": 45,
+      "powered": false,
+      "crew": [6.1, 0.0, 0.0],
+      "occlusion": [],
+      "source": "hand-held nose gun (1 x .50, flexible) in the bombardier glazing; forward arc estimated."
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "notes": "Lancaster B.I defensive gun mounts (spec 0011 S2 goal 1). Body frame +X forward, +Y right, +Z down, origin at the CoG (sim origin at s 7.19 m from the nose, 30 % MAC). The three FN turrets are the published fit: FN5 nose (2 x .303), FN50 mid-upper (2 x .303), FN20 tail (4 x .303) — 8 .303 total, all turret mounts (no pilot-fired guns). Stations estimated from the FM 30-30 sheet 233 general arrangement (nose, mid-upper just aft of the wing, tail). Arcs and own-airframe occlusion cones are engineering estimates (no gunner's manual available): the mid-upper cannot fire down through the fuselage/wing (down cone); the nose and tail have clear forward/rear hemispheres. Gun data: .303 Browning Mk II (744 m/s, 1000 rpm, 0.0113 kg, 2.5 dmg) is the standard British rifle-calibre machine gun. computingSight=true on all three powered FN turrets (FN computing sight); there are no hand-held mounts.",
+  "mounts": [
+    {
+      "name": "nose",
+      "pivot": [6.0, 0.0, 0.0],
+      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1000, "ammo": 500, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0113 },
+      "count": 2,
+      "azimuth": [-60, 60],
+      "elevation": [-60, 60],
+      "traverse": 60,
+      "elevationRate": 60,
+      "powered": true,
+      "computingSight": true,
+      "crew": [6.0, 0.0, 0.0],
+      "occlusion": [],
+      "source": "FN5 nose turret (2 x .303, powered); station estimated from the FM 30-30 sheet 233 nose; forward hemisphere arc estimated."
+    },
+    {
+      "name": "mid_upper",
+      "pivot": [-1.4, 0.0, -1.2],
+      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1000, "ammo": 500, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0113 },
+      "count": 2,
+      "azimuth": [-180, 180],
+      "elevation": [0, 89],
+      "traverse": 90,
+      "elevationRate": 90,
+      "powered": true,
+      "computingSight": true,
+      "crew": [-1.4, 0.0, -1.2],
+      "occlusion": [{ "direction": [0, 0, 1], "halfAngle": 55 }],
+      "source": "FN50 mid-upper turret (2 x .303, powered) just aft of the wing; 360 deg azimuth, cannot fire down through the fuselage (down cone); arc estimated."
+    },
+    {
+      "name": "tail",
+      "pivot": [-12.6, 0.0, 0.0],
+      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1000, "ammo": 800, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0113 },
+      "count": 4,
+      "azimuth": [150, 210],
+      "elevation": [-45, 45],
+      "traverse": 60,
+      "elevationRate": 60,
+      "powered": true,
+      "computingSight": true,
+      "crew": [-12.6, 0.0, 0.0],
+      "occlusion": [],
+      "source": "FN20 tail turret (4 x .303, powered); rear hemisphere arc (150..210 wraps through 180) estimated."
+    }
+  ]
+}
