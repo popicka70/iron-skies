@@ -267,6 +267,8 @@ public partial class Main : Node3D
     private bool _strikeTest;
     private int _strikeTestTick;
     private double _strikeReleaseEast = -1.0;
+    private double _strikeTrackIntegral;
+    private double _strikeAileronTrim;
     private bool _strikeReleased;
     private int _strikeHits;
     private bool _strikeReported;
@@ -1943,11 +1945,30 @@ public partial class Main : Node3D
         double pitch = DeterministicMath.Atan2(forward.Z, DeterministicMath.Sqrt(
             forward.X * forward.X + forward.Y * forward.Y));
         double bank = DeterministicMath.Atan2(-right.Z, up.Z);
-        double headingError = NormalizeAngle(-heading);
+        // Hold the ground track on the StrikeEast line, not only a north heading: with the
+        // spec 0012 adverse-yaw/torque data the P-47 drifts sideways on a heading hold, which
+        // moved the bombs ~9 m off the target line (1/3 hits). Steer back onto the line with a
+        // bounded cross-track course correction (400 m look-ahead, at most ~6 deg).
+        double crossTrack = StrikeEast - _sim.State.Position.X;
+        // A constant torque/yaw disturbance leaves a proportional law banked off the line, so
+        // integrate the cross-track error (bounded) into the desired course.
+        _strikeTrackIntegral = DeterministicMath.Clamp(
+            _strikeTrackIntegral + crossTrack * (1.0 / 240.0), -400.0, 400.0);
+        double desiredHeading = DeterministicMath.Clamp(
+            crossTrack / 400.0 + _strikeTrackIntegral * 0.0004, -0.15, 0.15);
+        // Steer the ground track (velocity direction), not the nose: with sideslip the nose
+        // can point north while the aircraft (and the released bombs) move west.
+        double course = DeterministicMath.Atan2(
+            _sim.State.VelocityEnu.X, _sim.State.VelocityEnu.Y);
+        double headingError = NormalizeAngle(desiredHeading - course);
         double altitudeError = _strikeHoldAltitude - _sim.State.Position.Z;
         double desiredPitch = DeterministicMath.Clamp(altitudeError * 0.008, -0.11, 0.11);
+        double bankError = headingError * 1.1 - bank;
+        // Integral aileron trim holds off the steady propeller-torque roll.
+        _strikeAileronTrim = DeterministicMath.Clamp(
+            _strikeAileronTrim + bankError * 3.0 * (1.0 / 240.0), -0.3, 0.3);
         _aileron = DeterministicMath.Clamp(
-            (headingError * 1.1 - bank) * 1.4 - _sim.State.AngularVelocityBody.X * 0.30,
+            bankError * 1.4 + _strikeAileronTrim - _sim.State.AngularVelocityBody.X * 0.30,
             -1.0, 1.0);
         _elevator = DeterministicMath.Clamp(
             (desiredPitch - pitch) * 2.2 - _sim.State.AngularVelocityBody.Y * 0.45,
@@ -1974,7 +1995,8 @@ public partial class Main : Node3D
                 ScheduleStrikeShot(StrikeShotKind.Falling, _strikeReleaseTick + 876);
             }
 
-            GD.Print($"[strike-test] release tick={_tick} north={north:F1} "
+            GD.Print($"[strike-test] release tick={_tick} east={_sim.State.Position.X:F1} north={north:F1} "
+                + $"veast={_sim.State.VelocityEnu.X:F2} "
                 + $"alt={_sim.State.Position.Z:F1} speed={_sim.Telemetry.SpeedMs:F1} "
                 + $"stores_before='{_strikeStoresBefore}'");
         }
@@ -2833,6 +2855,8 @@ public partial class Main : Node3D
         _strikeHoldAltitude = _strikeTest ? state.Position.Z : 0.0;
         _strikeReleaseTick = -1;
         _strikeReleased = false;
+        _strikeTrackIntegral = 0.0;
+        _strikeAileronTrim = 0.0;
         _strikeAfterCaptured = false;
         _strikeStoresBefore = "";
         _strikeStoresAfter = "";
