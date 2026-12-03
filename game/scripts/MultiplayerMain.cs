@@ -39,6 +39,8 @@ public sealed partial class MultiplayerMain : Node3D
     private AircraftDefinition[] _definitions = null!;
     private AircraftDefinition _definition = null!;
     private byte _localType;
+    private string _loadoutName = "";
+    private LoadoutDefinition? _loadout;
 
     private TerrainWorld _terrain = null!;
     private OsmDetail _osm = null!;
@@ -193,6 +195,10 @@ public sealed partial class MultiplayerMain : Node3D
         string requestedAircraft = ReadOption("--aircraft") ?? GameSettings.PlayerAircraft;
         _localType = requestedAircraft is "bf109" or "bf109-g6" ? (byte)1 : (byte)0;
         _definition = _definitions[_localType];
+        // The server owns the loadout (spec 0011 S5b goal 1): it is a per-aircraft
+        // data file both sides have, so the client reads the same --loadout for
+        // prediction and the server applies it authoritatively in AddPlayer.
+        _loadoutName = ReadOption("--loadout") ?? GameSettings.PlayerLoadout ?? "";
 
         if (_serverMode)
         {
@@ -201,7 +207,7 @@ public sealed partial class MultiplayerMain : Node3D
             WeatherPreset weather = LoadWeatherPreset();
             _server.Start(
                 _port, _ground, _definitions, hosted, serverName, discoveryPort, password,
-                _obstacles, weather);
+                _obstacles, weather, loadoutName: _loadoutName);
             return;
         }
 
@@ -384,6 +390,7 @@ public sealed partial class MultiplayerMain : Node3D
         _hasWelcome = true;
         byte type = (byte)System.Math.Clamp((int)state.AircraftType, 0, _definitions.Length - 1);
         _definition = _definitions[type];
+        _loadout = StoreCatalog.Find(_definition.Id, _loadoutName);
 
         var localState = new AircraftState
         {
@@ -399,7 +406,7 @@ public sealed partial class MultiplayerMain : Node3D
             _weatherReceived
                 ? WeatherSeed.DeriveAircraftSeed(_weatherSessionSeed, playerId)
                 : 0xC0FFEE1234UL,
-            _obstacles);
+            _obstacles, loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
         _localSim.Health = state.Health;
         _localSim.Damage.SetComponents(
             state.EngineDamage / 255.0,

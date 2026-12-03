@@ -122,7 +122,19 @@ Little-endian, float32 payloads, type-tagged:
   packet byte-identical; the server's `TryDecodeInputStores` also accepts a legacy `Input`
   (release/jettison = false), so old clients and new servers interoperate. The release is
   server-owned (the server steps the deterministic `StoreSystem`), so no new snapshot field
-  is needed — clients render the server's result.
+  is needed — clients render the server's result. A client sends type 12 only while its
+  aircraft still carries stores (`Stores.RemainingStores > 0`) and the legacy type-1 frame
+  otherwise, so the default path is byte-identical to the pre-S5 build.
+- **Loadout is server-owned (spec 0011 S5b goal 1).** The loadout is a per-aircraft data
+  file (`assets/aircraft/<id>/loadouts.json`) plus the shared `assets/stores/stores.json`
+  catalogue, so both sides already have the data and no new wire field is needed. The host
+  picks the loadout with `--loadout <name>` (or the launcher's Settings picker, stored in
+  `settings.cfg`); the server resolves it per player in `AddPlayer`/`Respawn` and steps the
+  authoritative `StoreSystem`. The client reads the same `--loadout` for its predicted
+  aircraft so prediction matches; a loadout the chosen aircraft does not have is ignored
+  (no stores), which is the default and is byte-identical to the pre-S5 behaviour. The
+  release itself is never predicted — the client renders the server's falling stores and
+  detonations.
 - `AuthRequest` / `AuthResponse` / `AuthFailed` (reliable): password challenge and result.
 - `Welcome` (server → client, reliable): player id + spawn state.
 - `Weather` (server → client, reliable, **new** — spec 0012 step 7): the session's

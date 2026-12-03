@@ -40,6 +40,8 @@ public partial class Main : Node3D
     private AircraftSimulator _sim = null!;
     private AircraftDefinition _definition = null!;
     private AircraftDefinition _aiDefinition = null!;
+    private LoadoutDefinition? _loadout;
+    private string _loadoutName = "";
     private ITerrainSource _heightmap = null!;
     private IGroundSurface _ground = null!;
     private IObstacleField _obstacles = NoObstacles.Instance;
@@ -572,6 +574,12 @@ public partial class Main : Node3D
         // Any data bundle under game/assets/aircraft/<id>/ is loadable; the
         // mission only needs to know which id to spawn.
         _definition = LoadAircraft(playerAircraft);
+        _loadoutName = ReadUserOption("--loadout") ?? GameSettings.PlayerLoadout ?? "";
+        _loadout = StoreCatalog.Find(playerAircraft, _loadoutName);
+        if (_loadout is not null)
+        {
+            GD.Print($"Loadout: {_loadout.Name} ({_loadout.Stations.Length} stations)");
+        }
         _takeoffRotateSpeedMs = _takeoffTest
             ? LoadTakeoffRotateSpeed(playerAircraft)
             : 45.0;
@@ -2226,7 +2234,8 @@ public partial class Main : Node3D
         }
 
         _sim = new AircraftSimulator(
-            _definition, state, _ground, obstacles: playerObstacles);
+            _definition, state, _ground, obstacles: playerObstacles,
+            loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
         if (airborne)
         {
             _sim.SetGearAndFlaps(0.0, 0.0);

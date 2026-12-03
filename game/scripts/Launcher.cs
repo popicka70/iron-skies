@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Net;
 using IronSkies.Game.World;
 
@@ -25,6 +26,7 @@ public sealed partial class Launcher : Control
     private HSlider _volumeSlider = null!;
     private CheckButton _fullscreenCheck = null!;
     private OptionButton _aircraftOption = null!;
+    private OptionButton _loadoutOption = null!;
     private OptionButton _theatreOption = null!;
     private Label _theatreStatus = null!;
     private HSlider _hudScaleSlider = null!;
@@ -87,7 +89,9 @@ public sealed partial class Launcher : Control
                 || HasFlag("--autofire") || HasFlag("--mission-test")
                 || HasFlag("--hunt-test") || HasFlag("--bomber-test")
                 || HasFlag("--damage-test") || HasFlag("--takeoff-test")
+                || HasFlag("--strike-test")
                 || ReadOption("--aircraft") is not null
+                || ReadOption("--loadout") is not null
                 || ReadOption("--theatre") is not null
                 || ReadOption("--record") is not null
                 || ReadOption("--replay") is not null))
@@ -1166,9 +1170,23 @@ public sealed partial class Launcher : Control
         {
             GameSettings.PlayerAircraft =
                 _aircraftOption.GetItemMetadata((int)index).AsString();
+            RefreshLoadoutOptions(GameSettings.PlayerAircraft);
             GameSettings.Save();
         };
         content.AddChild(_aircraftOption);
+
+        content.AddChild(new Label { Text = "Loadout" });
+        _loadoutOption = new OptionButton();
+        _loadoutOption.ItemSelected += index =>
+        {
+            // Index 0 is "None"; the rest map to the aircraft's loadout names.
+            GameSettings.PlayerLoadout = index == 0
+                ? ""
+                : _loadoutOption.GetItemMetadata((int)index).AsString();
+            GameSettings.Save();
+        };
+        content.AddChild(_loadoutOption);
+        RefreshLoadoutOptions(GameSettings.PlayerAircraft);
 
         content.AddChild(new Label { Text = "Theatre" });
         _theatreOption = new OptionButton();
@@ -1261,6 +1279,37 @@ public sealed partial class Launcher : Control
         "typhoon-1b" => 5,
         _ => 0,
     };
+
+    /// <summary>
+    /// Rebuilds the loadout picker for the selected aircraft: "None" plus that
+    /// aircraft's loadout names (spec 0011 S5b goal 1). A saved loadout the new
+    /// aircraft does not have falls back to None, so switching type never carries a
+    /// stale store fit.
+    /// </summary>
+    private void RefreshLoadoutOptions(string aircraftId)
+    {
+        _loadoutOption.Clear();
+        _loadoutOption.AddItem("None");
+        int selected = 0;
+        LoadoutDefinition[] loadouts = StoreCatalog.LoadFor(aircraftId);
+        for (int i = 0; i < loadouts.Length; i++)
+        {
+            _loadoutOption.AddItem(loadouts[i].Name);
+            _loadoutOption.SetItemMetadata(i + 1, loadouts[i].Name);
+            if (loadouts[i].Name == GameSettings.PlayerLoadout)
+            {
+                selected = i + 1;
+            }
+        }
+
+        if (selected == 0 && !string.IsNullOrEmpty(GameSettings.PlayerLoadout))
+        {
+            // The saved loadout does not exist for this aircraft.
+            GameSettings.PlayerLoadout = "";
+        }
+
+        _loadoutOption.Selected = selected;
+    }
 
     private void ShowSettings()
     {

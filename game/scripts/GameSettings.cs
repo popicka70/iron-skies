@@ -14,6 +14,7 @@ public static class GameSettings
     public static float MasterVolume { get; set; } = 0.8f;
     public static bool Fullscreen { get; set; }
     public static string PlayerAircraft { get; set; } = "spitfire-mk9";
+    public static string PlayerLoadout { get; set; } = "";
     public static string Theatre { get; set; } = "normandy-1944";
     public static string StartLocation { get; set; } = "airfield";
     public static float HudScale { get; set; } = 1.0f;
@@ -32,6 +33,7 @@ public static class GameSettings
             (float)config.GetValue("audio", "master", 0.8f), 0.0f, 1.0f);
         Fullscreen = (bool)config.GetValue("display", "fullscreen", false);
         PlayerAircraft = (string)config.GetValue("game", "aircraft", "spitfire-mk9");
+        PlayerLoadout = (string)config.GetValue("game", "loadout", "");
         string savedTheatre = (string)config.GetValue("game", "theatre", "");
         StartLocation = (string)config.GetValue("game", "start_location", "airfield");
         Theatre = string.IsNullOrEmpty(savedTheatre)
@@ -56,6 +58,7 @@ public static class GameSettings
         config.SetValue("audio", "master", MasterVolume);
         config.SetValue("display", "fullscreen", Fullscreen);
         config.SetValue("game", "aircraft", PlayerAircraft);
+        config.SetValue("game", "loadout", PlayerLoadout);
         config.SetValue("game", "theatre", Theatre);
         config.SetValue("game", "start_location", StartLocation);
         config.SetValue("game", "hud_scale", HudScale);
