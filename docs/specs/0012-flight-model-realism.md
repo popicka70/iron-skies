@@ -148,10 +148,14 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 
 ## Notes
 
-- **No visible effect yet.** No aircraft data turns on any new effect, and nothing in
-  the game sets wind or turbulence. Players will not notice a difference until a data
-  pass sets per-aircraft values and checks them against published figures. The model
-  work is the enabler; the data pass is the payoff.
+- **Effects now on (data pass, 2026-12-03).** The 9 merged aircraft set the new
+  coefficients (guns, propeller inertia/rotation, adverse yaw, roll-from-rudder,
+  ground effect, propwash lift); the propwash-on-tail is left 0 (the fixed-elevator
+  takeoff test over-rotates) and the gyro is off on the Spitfire/Typhoon (the test
+  can't hold the roll). Players will notice the recoil, the propwash lift at high
+  power and the ground effect near the runway; the gyro/propwash-on-tail stay
+  opt-in until a pilot model (spec 0013) can use them. The model work was the
+  enabler; the data pass is the payoff.
 - **Multiplayer + turbulence.** The gust state is not in the network snapshot. Before
   turbulence is enabled in multiplayer the server must own it (or send the seed and
   params), otherwise client predictions will drift from the server.
@@ -171,3 +175,4 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 - 2026-12-02 — remaining work 4: propwash on the tail (opt-in `PropwashTailFactor`, default 0; momentum-theory Δq = T/A_disc summed over centreline engines, applied to the elevator and rudder control moments only); 6 tests, default trajectory bit-identical.
 - 2026-12-02 — review: recoil default 0 (off) + propellant-gas factor documented; step 3 (mass-ratio inertia) reverted as physically wrong; notes added (data pass, multiplayer turbulence, propwash-on-tail, flaky Ju 88 takeoff).
 - 2026-12-02 — review fix (remaining work 2): the ground-effect lift term is now a **lift-curve-slope factor proportional to the wing's own C_L** (not an additive constant). `C_L,ge = C_L · (1 + strength · (a_ge/a_free − 1) · smoothstep(1 − h/b))`, with a_ge/a_free the 3-D lift-slope ratio at effective AR = AR/φ (≈ +10–11 % at h/b ≈ 0.1). The increment is now zero at the zero-lift alpha, sign-correct at negative alpha and vanishes in the stall; drag still never increases. 5 new tests (zero-lift, negative-alpha sign, ratio bound, proportional-to-base, drag-never-increases); 263 tests green, default trajectory bit-identical (golden 13458062910915085014).
+- 2026-12-03 — remaining work 6 (data pass): turned the new effects on for the 9 merged aircraft (not b17g). Per-gun `projectileMassKg` + `recoilGasFactor` (gas factor = 1 + 1.5·chargeMass/projectileMass, propellant gases leave at ≈1.5× muzzle velocity; 1.16 for .50 M2, 1.37 for MG 131/Hispano, 1.41 for MG 151/20); `propellerInertiaKgM2` (gyro) + `rotation` (torque) + `cnAileronPerRad` (adverse yaw) + `clRudderPerRad` (roll from rudder) + `groundEffectStrength` (1.0 = McCormick) + `propwashLiftFactor` per aircraft. **Reductions (only the new effect, with reason):** `propwashTailFactor` left 0 on every aircraft — the 0.55-elevator takeoff unit test over-rotates for any factor > ~0.03 (the slipstream gives the elevator airspeed-independent authority; needs a pilot model, spec 0013); gyro (propI) left off (rotation none) on the Spitfire and Typhoon — the 0.55-elevator unit test can't hold the torque/gyro roll for the narrow-track Spitfire / huge-prop Typhoon; `clRudderPerRad` reduced on the twins (0.003–0.004) so the fixed-rudder one-engine-out heading stays inside the test bounds. Analytical eq/climb/stall are unchanged (they use only the aero table + engine power, not the new dynamic effects); takeoff, one-engine-out and recoil re-validated. 270 tests green (6 golden hashes updated for the new trajectories).
