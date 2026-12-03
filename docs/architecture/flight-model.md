@@ -75,9 +75,9 @@ between samples, clamped outside the table):
 | --- | --- | --- |
 | `C_L` | α, Mach | base curve, flap delta, gear delta, propwash, ground-effect lift increment (Mach tuck pending) |
 | `C_D` | α, Mach | parasite + induced (ground-effect reduced) + compressibility + flap/gear/radiator deltas |
-| `C_m` | α, Mach, q̂ | static stability, elevator, trim, power effects |
+| `C_m` | α, Mach, q̂ | static stability, elevator, trim, power effects, buffet (above stall) |
 | `C_Y` | β | sideslip |
-| `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron, roll due to rudder |
+| `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron, roll due to rudder, buffet + wing drop (above stall) |
 | `C_n` | β, p̂, r̂ | weathercock stability, yaw damping, rudder, adverse yaw (aileron) |
 
 `p̂ = p b / 2V`, `q̂ = q c̄ / 2V`, `r̂ = r b / 2V`.
@@ -115,8 +115,14 @@ model blends (over a 3° band) into a flat-plate model:
 C_L = 2 sin α cos α        C_D = 2 sin² α
 ```
 
-with a hysteresis term for buffet and asymmetric wing drop driven by a per-aircraft
-`wing_drop_bias` and a deterministic pseudo-random stream seeded per sortie.
+with an opt-in **buffet and wing drop** (spec 0012 step 6 goal 3): above the stall a
+deterministic buffet (a small pitch/roll moment oscillation, a sum of incommensurate
+sinusoids of the simulation time — reproducible, allocation-free, no unseeded randomness)
+and an asymmetric **wing drop** (a steady roll moment that grows past the stall, its sign
+chosen deterministically from the sideslip angle β) are added, both bounded by their
+per-aircraft strength (`BuffetStrength` / `WingDropStrength`, default 0 = off) and vanishing
+below the stall. The buffet envelope is exposed as `FlightTelemetry.BuffetIntensity` so the
+game can later shake the camera from it.
 
 **Propwash** adds `Δq̄ = factor · T / S` over the wing (the slipstream dynamic pressure,
 with `T` the previous-step thrust), so lift and drag rise with power; this is what makes

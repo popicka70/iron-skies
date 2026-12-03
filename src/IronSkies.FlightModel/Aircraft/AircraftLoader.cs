@@ -141,6 +141,8 @@ public static class AircraftLoader
             WaveDragFactor = dto.WaveDragFactor,
             CriticalMach = dto.CriticalMach,
             MachTuckFactor = dto.MachTuckFactor,
+            BuffetStrength = dto.BuffetStrength,
+            WingDropStrength = dto.WingDropStrength,
             IxxKgM2 = dto.IxxKgM2,
             IyyKgM2 = dto.IyyKgM2,
             IzzKgM2 = dto.IzzKgM2,
@@ -317,6 +319,8 @@ internal sealed class AircraftDto
     public double WaveDragFactor { get; init; } = 20.0;
     public double CriticalMach { get; init; }
     public double MachTuckFactor { get; init; }
+    public double BuffetStrength { get; init; }
+    public double WingDropStrength { get; init; }
 
     public double IxxKgM2 { get; init; } = 1200.0;
     public double IyyKgM2 { get; init; } = 2200.0;

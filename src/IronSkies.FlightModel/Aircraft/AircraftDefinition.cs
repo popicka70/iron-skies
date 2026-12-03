@@ -90,6 +90,23 @@ public sealed class AircraftDefinition
     /// </summary>
     public double MachTuckFactor { get; init; }
 
+    /// <summary>
+    /// Buffet strength, 0 (default) = off. Above the stall (<c>|α| &gt; α_stall</c>) a small
+    /// deterministic pitching/rolling moment oscillation is added, growing with the stall
+    /// blend and bounded by this value (spec 0012 step 6 goal 3). The oscillation is a
+    /// deterministic function of the simulation time (a sum of incommensurate sinusoids), so
+    /// it is reproducible and allocation-free; it vanishes below the stall.
+    /// </summary>
+    public double BuffetStrength { get; init; }
+
+    /// <summary>
+    /// Wing-drop strength, 0 (default) = off. Above the stall a steady asymmetric rolling
+    /// moment grows with the stall blend, its sign chosen deterministically from the state
+    /// (the sideslip angle β; +1 when β ≈ 0), bounded by this value (spec 0012 step 6
+    /// goal 3). It vanishes below the stall.
+    /// </summary>
+    public double WingDropStrength { get; init; }
+
     // Drag
     public double Cd0 { get; init; } = 0.021;
     public double OswaldEfficiency { get; init; } = 0.80;
