@@ -232,6 +232,8 @@ public partial class Main : Node3D
     private double _gearTarget = 1.0;
     private double _trimElevator;
     private bool _fire;
+    private bool _release;
+    private bool _jettison;
     private bool _prevFlapKey;
     private bool _prevGearKey;
     private bool _prevFeatherKey;
@@ -632,7 +634,9 @@ public partial class Main : Node3D
             TrimElevator: _trimElevator,
             Fire: _fire,
             Extinguish: FlightInput.Pressed(FlightAction.Extinguish)
-                || HotasInput.Pressed(HotasButton.Extinguish));
+                || HotasInput.Pressed(HotasButton.Extinguish),
+            Release: _release,
+            Jettison: _jettison);
 
         if (_takeoffTest)
         {
@@ -1864,6 +1868,13 @@ public partial class Main : Node3D
         _fire = _autoFire || FlightInput.Pressed(FlightAction.Fire)
             || HotasInput.Pressed(HotasButton.Fire)
             || Input.IsMouseButtonPressed(MouseButton.Left);
+
+        // Store release/jettison (spec 0011 S5b). Held state; StoreSystem edge-triggers
+        // so holding the key does not empty the aircraft in one tick.
+        _release = FlightInput.Pressed(FlightAction.Release)
+            || HotasInput.Pressed(HotasButton.Release);
+        _jettison = FlightInput.Pressed(FlightAction.Jettison)
+            || HotasInput.Pressed(HotasButton.Jettison);
 
         double radiatorDelta = (FlightInput.Pressed(FlightAction.RadiatorUp) ? 1.0 : 0.0)
             - (FlightInput.Pressed(FlightAction.RadiatorDown) ? 1.0 : 0.0)

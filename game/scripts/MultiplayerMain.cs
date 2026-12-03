@@ -99,6 +99,8 @@ public sealed partial class MultiplayerMain : Node3D
     private double _trimElevator;
     private double _radiator = 0.5;
     private bool _fire;
+    private bool _release;
+    private bool _jettison;
     private bool _prevFlap;
     private bool _prevGear;
     private bool _prevCamera;
@@ -251,7 +253,7 @@ public sealed partial class MultiplayerMain : Node3D
                 headlessSteps++;
             }
 
-            _client?.SendControls(aiControls, delta, _lastSnapshotTick);
+            _client?.SendControls(aiControls, delta, _lastSnapshotTick, hasStores: false);
             return;
         }
 
@@ -276,7 +278,9 @@ public sealed partial class MultiplayerMain : Node3D
             steps++;
         }
 
-        _client?.SendControls(controls, delta, _lastSnapshotTick);
+        _client?.SendControls(
+            controls, delta, _lastSnapshotTick,
+            hasStores: _localSim.Stores.RemainingStores > 0);
 
         UpdateRenderOrigin();
         _playerVisual.GlobalTransform = SimBridge.ToGodot(
@@ -868,6 +872,13 @@ public sealed partial class MultiplayerMain : Node3D
             || HotasInput.Pressed(HotasButton.Fire)
             || Input.IsMouseButtonPressed(MouseButton.Left);
 
+        // Store release/jettison (spec 0011 S5b). The server owns the release; the
+        // client only sends the held state and renders the server's result.
+        _release = FlightInput.Pressed(FlightAction.Release)
+            || HotasInput.Pressed(HotasButton.Release);
+        _jettison = FlightInput.Pressed(FlightAction.Jettison)
+            || HotasInput.Pressed(HotasButton.Jettison);
+
         double radiatorDelta = (FlightInput.Pressed(FlightAction.RadiatorUp) ? 1.0 : 0.0)
             - (FlightInput.Pressed(FlightAction.RadiatorDown) ? 1.0 : 0.0)
             + (HotasInput.Pressed(HotasButton.RadiatorUp) ? 1.0 : 0.0)
@@ -953,7 +964,9 @@ public sealed partial class MultiplayerMain : Node3D
                 ? HotasInput.GetAxis(HotasAxis.Mixture) : 0.85,
             Fire: _fire,
             Extinguish: FlightInput.Pressed(FlightAction.Extinguish)
-                || HotasInput.Pressed(HotasButton.Extinguish));
+                || HotasInput.Pressed(HotasButton.Extinguish),
+            Release: _release,
+            Jettison: _jettison);
     }
 
     public override void _UnhandledInput(InputEvent @event)

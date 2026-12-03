@@ -64,7 +64,15 @@ public sealed partial class NetworkClient : Node
         Multiplayer.MultiplayerPeer?.Close();
     }
 
-    public void SendControls(Controls controls, double delta, uint ackTick)
+    /// <summary>
+    /// Sends one input frame. When <paramref name="hasStores"/> is false the legacy
+    /// 57-byte type-1 <see cref="NetProtocol.TypeInput"/> frame is sent (byte-identical
+    /// to the pre-S5 path, so the net smoke test is unchanged); when the aircraft carries
+    /// stores the type-12 frame adds the <c>Release</c>/<c>Jettison</c> flag bytes
+    /// (spec 0011 S5 goal 4).
+    /// </summary>
+    public void SendControls(
+        Controls controls, double delta, uint ackTick, bool hasStores = false)
     {
         _sendTimer += delta;
         if (!Connected || _sendTimer < 1.0 / 30.0)
@@ -74,7 +82,9 @@ public sealed partial class NetworkClient : Node
 
         _sendTimer = 0.0;
         var frame = new NetControlFrame(++_sequence, ackTick, controls);
-        byte[] data = NetProtocol.EncodeInputStores(frame);
+        byte[] data = hasStores
+            ? NetProtocol.EncodeInputStores(frame)
+            : NetProtocol.EncodeInput(frame);
         _multiplayer.SendBytes(data, 1, MultiplayerPeer.TransferModeEnum.Unreliable, 1);
     }
 
