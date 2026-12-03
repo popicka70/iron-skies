@@ -111,11 +111,14 @@ SILL_Z = _pz(0.42)
 # the canopy is windowed (it bulges from s 3.82 to 5.65) and the fin from
 # s 7.7 aft. Anchors follow the drawn spine every 0.5-0.7 m.
 FUSELAGE_TOP = BP.top_curve(
-    windows=[(_y(3.75), _y(CANOPY_REAR_S + 0.05)), (_y(FIN_LE_S - 0.10), _y(FUSELAGE_END_S + 0.30))],
+    windows=[(_y(3.75), _y(CANOPY_REAR_S + 0.05)),
+             (_y(6.15), _y(6.55)),  # thin antenna mast: modelled separately
+             (_y(FIN_LE_S - 0.10), _y(FUSELAGE_END_S + 0.30))],
     anchors=[(_y(0.62), _pz(0.06)), (_y(0.90), _pz(0.20)), (_y(1.20), _pz(0.27)),
              (_y(1.70), _pz(0.30)), (_y(2.30), _pz(0.33)), (_y(3.00), _pz(0.36)),
              (_y(3.60), _pz(0.39)), (_y(3.74), _pz(0.41)),
-             (_y(5.70), _pz(0.30)), (_y(6.00), _pz(0.26)), (_y(6.50), _pz(0.23)),
+             (_y(5.70), _pz(0.30)), (_y(6.00), _pz(0.26)), (_y(6.15), _pz(0.24)),
+             (_y(6.55), _pz(0.22)),
              (_y(7.00), _pz(0.20)), (_y(7.60), _pz(0.17)),
              (_y(8.00), _pz(0.15)), (_y(9.00), _pz(0.10)), (_y(FUSELAGE_END_S), _pz(0.02))],
     radius=2)
@@ -879,8 +882,8 @@ def build_details(exterior, mats):
     cylinder_between("AntennaMast", (0.0, mast_y, FUSELAGE_TOP(mast_y) - 0.02),
                      (0.0, mast_y - 0.02, mast_top), 0.016, exterior, dark, vertices=8)
     # The side card draws a thin vent/pitot under the centre section at s 4.6.
-    cylinder_between("IFFBayonet", (0.0, _y(4.60), _pz(-1.44)),
-                     (0.0, _y(4.60), _pz(-1.60)), 0.012, exterior, dark, vertices=8)
+    cylinder_between("IFFBayonet", (0.0, _y(4.60), _pz(-1.35)),
+                     (0.0, _y(4.60), _pz(-1.48)), 0.012, exterior, dark, vertices=8)
 
     # Fuel filler caps on the spine and the port wing.
     for s, radius in ((6.05, 0.07), (6.85, 0.05)):

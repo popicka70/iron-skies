@@ -304,6 +304,7 @@ public sealed partial class AircraftVisual : Node3D
             "fw190-a8" => 9.00f,
             "p47d-25" => 11.00f,
             "typhoon-1b" => 9.732f,
+            "tempest-v" => 10.26f,
             _ => 9.55f,
         };
         _imposter = new Sprite3D
@@ -342,6 +343,7 @@ public sealed partial class AircraftVisual : Node3D
             "fw190-a8" => 1.65f,
             "p47d-25" => 1.855f,
             "typhoon-1b" => 2.135f,
+            "tempest-v" => 2.135f,
             _ => 1.65f,
         };
 
