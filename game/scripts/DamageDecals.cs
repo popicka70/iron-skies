@@ -41,6 +41,7 @@ public sealed partial class DamageDecals : Node3D
             "c47" => C47Anchors(),
             "b26b" => B26bAnchors(),
             "b25j" => B25jAnchors(),
+            "a20g" => A20gAnchors(),
             "b17g" => B17gAnchors(),
             "lancaster-b1" => LancasterB1Anchors(),
             "fw190-a8" => Fw190Anchors(),
@@ -165,6 +166,20 @@ public sealed partial class DamageDecals : Node3D
         new Anchor(new Vector3(1.70f, 0.06f, -0.40f), Vector3.Up, 0.20f),
         new Anchor(new Vector3(-0.85f, 0.09f, -0.30f), Vector3.Up, 0.16f),
         new Anchor(new Vector3(0.85f, 0.09f, -0.30f), Vector3.Up, 0.16f),
+    };
+
+    private static Anchor[] A20gAnchors() => new[]
+    {
+        new Anchor(new Vector3(-0.68f, -0.20f, -3.00f), Vector3.Left, 0.17f),
+        new Anchor(new Vector3(0.68f, -0.20f, -3.00f), Vector3.Right, 0.17f),
+        new Anchor(new Vector3(-0.70f, 0.00f, -0.20f), Vector3.Left, 0.19f),
+        new Anchor(new Vector3(0.70f, 0.00f, -0.20f), Vector3.Right, 0.19f),
+        new Anchor(new Vector3(-0.55f, 0.10f, 6.00f), Vector3.Left, 0.16f),
+        new Anchor(new Vector3(0.55f, 0.10f, 6.00f), Vector3.Right, 0.16f),
+        new Anchor(new Vector3(-4.60f, 0.95f, 0.40f), Vector3.Up, 0.20f),
+        new Anchor(new Vector3(4.60f, 0.95f, 0.40f), Vector3.Up, 0.20f),
+        new Anchor(new Vector3(-2.20f, 1.10f, 0.80f), Vector3.Up, 0.16f),
+        new Anchor(new Vector3(2.20f, 1.10f, 0.80f), Vector3.Up, 0.16f),
     };
 
     private static Anchor[] Bf109Anchors() => new[]
