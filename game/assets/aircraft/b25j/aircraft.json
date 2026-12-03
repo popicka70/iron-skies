@@ -3,7 +3,9 @@
   "displayName": "North American B-25J Mitchell",
   "notes": "Twin R-2600-92 medium bomber. Published geometry and weights (33,510 lb at the 272 mph / 13,000 ft anchor); aero coefficients, inertia and the power curve are engineering estimates shaped to the published anchors. See validation.md.",
   "takeoff": {
-    "rotateSpeedMs": 51.5
+    "rotateSpeedMs": 49.9,
+    "takeoffPitchDeg": 8.0,
+    "takeoffFlaps": 1.0
   },
   "aeroTable": "aero.csv",
   "emptyMassKg": 8836.0,

@@ -62,7 +62,7 @@ estimated coefficient is marked as such.
 | Cruise | 230 mph at reduced power | 230 mph | not a separate data-model point (no fuel-flow cruise test) |
 | Service ceiling | not modelled/tested | 24,200 ft (7,375 m) | gap |
 | Range | not modelled | 1,350 mi | gap (no fuel-flow cruise test) |
-| Take-off distance (`--takeoff-test --aircraft b25j`, clear 15 m) | **1,281 m** at 15,200 kg (33,510 lb), flaps up, calm, 67.3 m/s | 4,200 ft (**1,280 m**) at 35,000 lb, flaps down, no assist (B-25J Characteristics Summary) | **pass** (+0.1 % before correction for the lower model weight) |
+| Take-off (`--takeoff-test --aircraft b25j`, clear 15 m) at 15,200 kg, full flaps, calm | lift-off **782 m / 56.5 m/s**; 15 m **1,179 m / 32 s / 62.5 m/s** | 4,200 ft (**1,280 m**) at 35,000 lb, **97 kt (49.9 m/s)** with flaps down, no assist (B-25J Characteristics Summary) | distance **pass** (−7.9 %); lift-off remains +13.2 % |
 | One engine out (13.5 t, 1,500 m, 20 s) | bounded: finite, altitude error ≤ 400 m, heading within ±15° | — | recorded behaviour, not a single-engine ceiling |
 
 The aero table is a physical polar (`CD0 + CL²/(πeAR)` plus a post-stall
@@ -87,25 +87,25 @@ leg, and the aircraft rolls > 10 m/s in 10 s at full throttle).
 
 ## Take-off
 
-The headless harness (`game/scripts/Main.cs`) rolls the aircraft clean (the
-autopilot sets no flaps) and applies a fixed **0.10 elevator** above
-`takeoff.rotateSpeedMs`. `rotateSpeedMs` is **51.5 m/s**, 1.15 × the cited
-100 mph landing/approach speed, the same convention as the B-26B's 58.6 m/s
-(1.15 × 114 mph).
+The headless harness (`game/scripts/Main.cs`) detects this tricycle from the
+gear definition. It commands the published full-flap setting through
+`takeoffFlaps = 1.0`, then begins a closed-loop rotation at the Characteristics
+Summary's 97 kt / **49.9 m/s**. `takeoffPitchDeg` is an estimated **8°** body
+attitude, below the type's tail-strike geometry. The controller uses the full
+elevator authority required to unload the nose wheel, damps pitch rate and
+caps the target/rate for tail-strike protection (playbook lesson 38).
 
-**Measured result: 1,281 m / 33 s / 67.3 m/s to clear 15 m AGL.** The merged
-ground-contact fix lets the tricycle aircraft unstick at roughly 66 m/s and
-the harness reaches the usual 15 m AGL success gate without touching the
-validated aero data.
+**Measured result: lift-off at 782 m / 56.5 m/s; 1,179 m / 32 s / 62.5 m/s
+to clear 15 m AGL.** The 56.5 m/s sustained lift-off is 13.2 % above the
+published 97 kt, so the speed anchor is not yet a pass even though the harness
+now rotates at the correct point.
 
 The contemporary B-25J Characteristics Summary lists 4,200 ft (1,280 m) with
 no assist at 35,000 lb and 97 knots, explicitly stating flaps down. The model
-is 15,200 kg (33,510 lb), 4.4 % lighter, and the harness uses no flaps. A
-same-squared-speed ground-roll estimate makes the matching-weight, flaps-down
-figure about 1,170 m; the measured flaps-up run is therefore +9.5 %, inside
-the ±10 % column gate (the small conservative excess is physically consistent
-with omitting take-off flap lift). No power, drag or control datum was changed
-to force the result.
+is 15,200 kg (33,510 lb), 4.3 % lighter. The new flaps-down harness result is
+7.9 % shorter than the published distance, inside the ±10 % gate without a
+weight correction. No power, drag or aero coefficient was changed to force
+the run. The remaining follow-up is the model's 13.2 % high lift-off speed.
 
 ## Sources
 
