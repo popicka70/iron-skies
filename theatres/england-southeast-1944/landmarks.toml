@@ -15,16 +15,22 @@
 id = "st-pauls-cathedral"
 name = "St Paul's Cathedral"
 kind = "cathedral"
+model = "st-pauls-cathedral"
+model_heading_deg = 70.9 # +X points from the west front toward the choir.
 source = "osm"
 # `building=cathedral` + `amenity=place_of_worship`, name "St Paul's Cathedral",
 # wikidata Q173882, wikipedia en:St Paul's Cathedral, start_date 1711. The way
 # is the cathedral footprint (250 nodes), 158 × 65 m across the transepts.
 osm = "way/369161987"
-# Wikipedia en:St Paul's Cathedral: the dome and lantern reach 111 m above the
-# cathedral floor; the west towers are 68 m and have flat, balustraded tops
+# The Cathedral's official architecture pages describe the completed dome,
+# peristyle and western-tower schemes. The dome and lantern reach 111 m above
+# the cathedral floor; the west towers are 68 m and have flat, balustraded tops
 # (Wren's baroque towers, not spires). `crossing_dome = true` builds the drum,
 # ogival dome and lantern; the nave ridge is a reasoned 30 m (the nave vault is
 # 27.6 m, the roof a few metres above).
+# The authored model preserves the 1944 surviving silhouette: the Cathedral
+# stood through the Blitz despite direct hits, not its present-day repaired
+# fabric (see docs/art/landmark-references.md).
 height_m = 30.0
 west_towers_m = 68.0
 west_spire = false
@@ -37,14 +43,17 @@ replace_generic = true
 id = "palace-of-westminster"
 name = "Palace of Westminster"
 kind = "cathedral"
+model = "palace-of-westminster"
+model_heading_deg = 94.8 # +X points east; -X is the river facade.
 source = "osm"
 # `building=government` + `historic=castle` + `castle_type=palace` multipolygon
 # relation, name "Palace of Westminster", wikidata Q62408, wikipedia
 # en:Palace of Westminster. The relation is the palace ranges, 280 m along the
 # river by 140 m.
 osm = "relation/1567699"
-# Wikipedia en:Palace of Westminster: the Victoria Tower is 98.5 m and the
-# Elizabeth (Clock) Tower 96 m; both are flat-topped Gothic towers. The
+# UK Parliament: the Victoria Tower is 98.5 m and the Elizabeth Tower 96.3 m.
+# The authored palace keeps the Victoria Tower; Elizabeth Tower has its own
+# authored footprint/model immediately below. The
 # `cathedral` recipe is the closest existing massing: a long aisled body with a
 # twin west front. It puts both towers on one façade, so `west_tower_side` keeps
 # only the facade corner that matches the Victoria Tower (the south-west end).
@@ -52,8 +61,10 @@ osm = "relation/1567699"
 # (the candidate at east 8,009 m; the other is 92 m east). The Elizabeth Tower
 # is a separate `belfry` entry below; a bespoke `palace` recipe (Victoria Tower
 # at one end, Big Ben at the other) remains a follow-up rather than invented
-# here. height_m is the roof ridge above the palace floor (four storeys plus
-# roofs).
+# here. The 1944 model deliberately leaves the Commons Chamber as the open,
+# blackened shell left by the 10-11 May 1941 raid; the replacement chamber did
+# not open until 1950 (UK Parliament, cited in landmark-references.md).
+# height_m is the roof ridge above the palace floor (four storeys plus roofs).
 height_m = 28.0
 west_towers_m = 98.0
 west_spire = false
@@ -65,6 +76,8 @@ replace_generic = true
 id = "elizabeth-tower"
 name = "Elizabeth Tower (Big Ben)"
 kind = "belfry"
+model = "elizabeth-tower"
+model_heading_deg = 4.1 # square footprint; keep the tower's north face aligned.
 source = "osm"
 # `building=yes` + name "Elizabeth Tower", wikidata Q41225, wikipedia en:Big
 # Ben, OSM height=96. The way is the tower footprint, 14.6 × 14.7 m, at the
@@ -87,6 +100,8 @@ replace_generic = true
 id = "westminster-abbey"
 name = "Westminster Abbey"
 kind = "abbey"
+model = "westminster-abbey"
+model_heading_deg = 93.0 # +X points from the west towers to the choir.
 source = "osm"
 # `building=yes` + `amenity=place_of_worship` + `historic=yes`, name
 # "Westminster Abbey", wikidata Q5933, wikipedia en:Westminster Abbey. The way
@@ -104,6 +119,8 @@ replace_generic = true
 id = "tower-of-london"
 name = "Tower of London"
 kind = "castle"
+model = "tower-of-london"
+model_heading_deg = 279.5 # +X follows the river-facing long axis.
 source = "osm"
 # `historic=castle` + `castle_type=defensive`, name "Tower of London",
 # wikidata Q62378, wikipedia en:Tower of London. The way is the castle
@@ -122,6 +139,8 @@ replace_generic = true
 id = "tower-bridge"
 name = "Tower Bridge"
 kind = "bridge_bascule"
+model = "tower-bridge"
+model_heading_deg = 200.4 # +X follows the roadway.
 source = "osm"
 # `man_made=bridge` area, name "Tower Bridge", wikidata Q83125, wikipedia
 # en:Tower Bridge, start_date 1894. The closed area is the whole bridge; its
@@ -139,18 +158,23 @@ replace_generic = true
 id = "battersea-power-station"
 name = "Battersea Power Station"
 kind = "works"
+model = "battersea-power-station"
+model_heading_deg = 190.1 # +X follows the principal boiler-house axis.
 source = "osm"
 # `building=industrial` + name "Battersea Power Station", wikidata Q810953,
 # wikipedia en:Battersea Power Station, OSM height=30. The way is the whole
 # station building, 180 × 180 m.
 osm = "way/4965216"
-# Wikipedia en:Battersea Power Station: the four chimneys were 103 m; in 1944
-# only the two A-station chimneys stood (the B-station pair is post-war). The
-# works recipe's plot grid reads as the brick hall; `chimney_m` adds the two
-# stacks at their 1944 height.
+# The operator's official timeline says Station A's western pair was complete
+# in 1935 at 101 m from the ground, Station B began generating in 1944, and
+# the fourth chimney/full second stage completed in 1955. The authored June
+# best-supported 1944 silhouette therefore has three chimneys, not the brief's
+# inferred two: the fourth is omitted as demonstrably post-war. The exact third
+# stack erection date is not yet verified; the procedural fallback uses the same
+# three-stack count.
 height_m = 30.0
-chimneys = 2
-chimney_m = 103.0
+chimneys = 3
+chimney_m = 101.0
 style = "power_station"
 replace_generic = true
 

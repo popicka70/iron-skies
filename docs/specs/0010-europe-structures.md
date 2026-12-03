@@ -389,6 +389,23 @@ every later region excludes cells owned by earlier rows. Columns:
 Order is gameplay priority; R02–R07 first. A region may be split further when its
 build exceeds 4 h or its bundle exceeds 600 MiB — split along the 8 km grid and add rows.
 
+#### R04 column 4 — authored London landmarks
+
+Seven authored placements now replace the procedural render for the priority London
+set while retaining every `kind` fallback: St Paul's, Palace of Westminster, Elizabeth
+Tower, Tower Bridge, Westminster Abbey, Tower of London and Battersea Power Station.
+The Palace is a 1944 bomb-damage state (the Commons roof/chamber remains the
+10–11 May 1941 shell until 1950), Tower Bridge still uses the existing generic-deck
+suppression, and Battersea is the best-supported three-stack 1944 B-station stage
+(A pair, one operating B stack; the fourth/full second stage is dated 1955). The
+landmark-only merge wrote 11 entries with zero tile work, records/cells/blocks
+unchanged, checker 0 issues and digest `666928cc…` (7,406 files). Authored GLBs total
+8,382,424 B (8.0 MiB) with no textures; every LOD0 is below 24k triangles. Seventeen 1280×720 q82
+GPU review JPEGs are recorded in the landmark reference page; the remaining optional
+London landmarks are intentionally deferred. The missing-GLB runtime test selected
+St Paul's procedural fallback (`1096 + 185` tris) without re-enabling any authored
+render data. No column tick or changelog entry is part of this worker step.
+
 ### Phase 3 — Tier B continent
 
 C1 [ ] Pilot Tier B on France; measure KiB/km² and draw calls at 3,000 m; adjust the

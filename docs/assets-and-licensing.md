@@ -64,6 +64,13 @@ ODbL 1.0 and carries the OSM attribution.
 | `game/assets/landmarks/les-invalides.glb` | Original Blender geometry and colour-only PBR; Mansart's 1691 drawing is public domain. | CC BY 4.0 | yes |
 | `game/assets/landmarks/pantheon.glb` | Original Blender geometry and colour-only PBR; Soufflot's plan is public domain. | CC BY 4.0 | yes |
 | `game/assets/landmarks/palais-garnier.glb` | Original Blender geometry and colour-only PBR; Garnier's 1878 monograph and period plans are public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/st-pauls-cathedral.glb` | Original Blender geometry and colour-only PBR; 17th/18th-century Wren-office drawings are public domain and are not embedded or shipped. Cathedral wartime chronology and dimensions are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/palace-of-westminster.glb` | Original Blender geometry and colour-only PBR; Barry-office Crace plan is public domain and not embedded. UK Parliament dimensions and 1941 damage account are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/elizabeth-tower.glb` | Original Blender geometry and colour-only PBR; UK Parliament dimensions are facts only. No third-party image or texture ships. | CC BY 4.0 | yes |
+| `game/assets/landmarks/tower-bridge.glb` | Original Blender geometry and colour-only PBR; Tuit's 1894 engineering history and 1894 construction plate are public domain and not embedded. | CC BY 4.0 | yes |
+| `game/assets/landmarks/westminster-abbey.glb` | Original Blender geometry and colour-only PBR; W. J. Loftie's 1897 survey is public domain and not embedded. Abbey wartime and dimension references are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/tower-of-london.glb` | Original Blender geometry and colour-only PBR; historical/1911 plans are public domain and not embedded. Historic Royal Palaces/Britannica state and dimensions are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/battersea-power-station.glb` | Original Blender geometry and colour-only PBR from the OSM placement ring and factual dimensions; no external art or texture is embedded. | CC BY 4.0 | yes |
 
 See [landmark references](art/landmark-references.md) for plate, plan, chronology
 and placement citations. No external image or texture ships with either model.
