@@ -47,6 +47,16 @@ osm_ids = [
   1310229818, 20839009, 1512168162, 1512168248,          # Leuchars
   106327936, 106327940, 106327944, 2002934558,            # Kinloss
   1733256706,                                            # East Fortune hangar
+  # Rosyth dockyard's unnamed fitting/construction sheds (pinned ids).
+  582621794, 582621812, 811703670, 811703700, 811703714, 1153474234,
+  1158677204, 1158677208, 1264413058, 1264413062, 1371978422,
+  1371978434, 1371978456, 1371978460, 2161314294,
+  # Govan/Fairfield shipyard sheds.
+  266124490, 266124510, 266342440, 266773374, 266773502, 266773550,
+  266780494, 266806384,
+  # ICI Billingham works halls (unnamed `building=yes`/`industrial`).
+  1105713922, 2864614060, 2864614062, 2864614066, 2864614070,
+  2864614072, 2864614080, 2864614084,
 ]
 
 [drop]
@@ -511,8 +521,8 @@ keep_core_m = 0
 name = "Peterlee (Easington Colliery)"
 lat = 54.7840
 lon = -1.3260              # pre-war pit village, period terraces
-radius_m = 1000            # the whole colliery village inside Peterlee's circle
-keep_core_m = 1000
+radius_m = 1500            # the whole colliery village inside Peterlee's circle
+keep_core_m = 1500
 
 [[drop.new_towns.site]]
 name = "Peterlee (Horden)"
