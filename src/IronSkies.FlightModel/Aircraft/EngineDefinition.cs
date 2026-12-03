@@ -67,6 +67,26 @@ public sealed class EngineDefinition
 
     public EnginePowerTable? EnginePower { get; init; }
 
+    /// <summary>
+    /// Optional ordered list of supercharger gears (lowest full-throttle height first). When
+    /// present the engine's full-throttle power comes from the <see cref="SuperchargerGearbox"/>
+    /// (each gear's rated power + full-throttle height + density-ratio decay, with an automatic
+    /// change at the crossover) instead of the single <see cref="EnginePower"/> curve. Absent
+    /// (null/empty) the single <see cref="EnginePower"/> curve is used, byte-identical.
+    /// </summary>
+    public SuperchargerGear[]? SuperchargerGears { get; init; }
+
+    /// <summary>
+    /// The built <see cref="SuperchargerGearbox"/> when <see cref="SuperchargerGears"/> is set,
+    /// else null. Built once and cached; the hot path only reads it.
+    /// </summary>
+    public SuperchargerGearbox? Gearbox => _gearbox ??= BuildGearbox();
+
+    private SuperchargerGearbox? _gearbox;
+
+    private SuperchargerGearbox? BuildGearbox() =>
+        SuperchargerGears is { Length: > 0 } gears ? new SuperchargerGearbox(gears) : null;
+
     /// <summary>Optional full-throttle take-off shaft power. 0 disables the rating.</summary>
     public double TakeoffPowerW { get; init; }
 
@@ -165,6 +185,24 @@ public sealed class EngineDefinition
         {
             throw new InvalidOperationException(
                 $"{aircraftId}: engine '{Id}' type must be 'piston' or 'jet'.");
+        }
+
+        if (SuperchargerGears is { Length: > 0 } gears)
+        {
+            for (int i = 0; i < gears.Length; i++)
+            {
+                SuperchargerGear gear = gears[i];
+                bool hasTable = gear.PowerTable is not null;
+                if ((!hasTable && gear.RatedPowerW <= 0.0)
+                    || gear.FullThrottleHeightM < 0.0
+                    || gear.DecayExponent <= 0.0
+                    || gear.ChangeoverAltitudeM < 0.0)
+                {
+                    throw new InvalidOperationException(
+                        $"{aircraftId}: engine '{Id}' supercharger gear {i} has invalid "
+                        + "ratedPowerW/fullThrottleHeightM/decayExponent/changeoverAltitudeM.");
+                }
+            }
         }
     }
 }
