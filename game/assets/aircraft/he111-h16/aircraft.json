@@ -46,6 +46,11 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 120,
   "oilMaxC": 95,
+  "takeoffPowerW": 985568.325,
+  "takeoffRpm": 2600,
+  "takeoffManifoldInHg": 40.54,
+  "takeoffAltitudeLimitM": 1000,
+  "takeoffTimeLimitS": 60,
   "engines": [
     {
       "id": "left",

@@ -163,6 +163,11 @@ public static class AircraftLoader
             BoostLimitSeconds = dto.BoostLimitSeconds,
             CoolantMaxC = dto.CoolantMaxC,
             OilMaxC = dto.OilMaxC,
+            TakeoffPowerW = dto.TakeoffPowerW ?? 0.0,
+            TakeoffRpm = dto.TakeoffRpm ?? 0.0,
+            TakeoffManifoldPressureInHg = dto.TakeoffManifoldInHg ?? 0.0,
+            TakeoffAltitudeLimitM = dto.TakeoffAltitudeLimitM ?? 0.0,
+            TakeoffTimeLimitS = dto.TakeoffTimeLimitS ?? 0.0,
             StructuralHealth = dto.StructuralHealth > 0.0 ? dto.StructuralHealth : 1000.0,
             Weapons = weapons,
             Engines = engines,
@@ -270,6 +275,16 @@ public static class AircraftLoader
                 EnginePower = engine.EnginePowerHp is null
                     ? ParsePowerTable(dto.EnginePowerHp, "enginePowerHp")
                     : ParsePowerTable(engine.EnginePowerHp, $"engines[{i}].enginePowerHp"),
+                TakeoffPowerW = engine.TakeoffPowerW ?? dto.TakeoffPowerW ?? 0.0,
+                TakeoffRpm = engine.TakeoffRpm ?? dto.TakeoffRpm ?? 0.0,
+                TakeoffManifoldPressureInHg =
+                    engine.TakeoffManifoldInHg
+                    ?? dto.TakeoffManifoldInHg
+                    ?? 0.0,
+                TakeoffAltitudeLimitM =
+                    engine.TakeoffAltitudeLimitM ?? dto.TakeoffAltitudeLimitM ?? 0.0,
+                TakeoffTimeLimitS =
+                    engine.TakeoffTimeLimitS ?? dto.TakeoffTimeLimitS ?? 0.0,
             };
         }
 
@@ -342,6 +357,11 @@ internal sealed class AircraftDto
     public double BoostLimitSeconds { get; init; } = 300.0;
     public double CoolantMaxC { get; init; } = 135.0;
     public double OilMaxC { get; init; } = 95.0;
+    public double? TakeoffPowerW { get; init; }
+    public double? TakeoffRpm { get; init; }
+    public double? TakeoffManifoldInHg { get; init; }
+    public double? TakeoffAltitudeLimitM { get; init; }
+    public double? TakeoffTimeLimitS { get; init; }
     public double StructuralHealth { get; init; } = 1000.0;
     public WeaponDto[]? Weapons { get; init; }
     public EngineDto[]? Engines { get; init; }
@@ -371,6 +391,11 @@ internal sealed class EngineDto
     public double? BoostLimitSeconds { get; init; }
     public double? CoolantMaxC { get; init; }
     public double? OilMaxC { get; init; }
+    public double? TakeoffPowerW { get; init; }
+    public double? TakeoffRpm { get; init; }
+    public double? TakeoffManifoldInHg { get; init; }
+    public double? TakeoffAltitudeLimitM { get; init; }
+    public double? TakeoffTimeLimitS { get; init; }
 }
 
 internal sealed class WeaponDto

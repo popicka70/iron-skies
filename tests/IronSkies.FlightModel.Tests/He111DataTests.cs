@@ -38,6 +38,11 @@ public sealed class He111DataTests
         Assert.Equal(2_600.0, d.EngineUnits[0].MaxRpm);
         Assert.Equal(41.4, d.EngineUnits[0].MaxManifoldPressureInHg, 0.01);
         Assert.Equal(25_000.0, d.EngineUnits[0].MaxStaticThrustN);
+        Assert.Equal(985_568.325, d.EngineUnits[0].TakeoffPowerW, 0.001);
+        Assert.Equal(2_600.0, d.EngineUnits[0].TakeoffRpm);
+        Assert.Equal(40.54, d.EngineUnits[0].TakeoffManifoldPressureInHg, 0.01);
+        Assert.Equal(1_000.0, d.EngineUnits[0].TakeoffAltitudeLimitM);
+        Assert.Equal(60.0, d.EngineUnits[0].TakeoffTimeLimitS);
     }
 
     [Fact]

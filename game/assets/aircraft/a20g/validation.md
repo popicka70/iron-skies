@@ -62,11 +62,30 @@ coefficient is marked as such.
 | Service ceiling | not modelled/tested | 25,800 ft | gap |
 | Range | not modelled | 1,025 mi at 230 mph | gap (no fuel-flow cruise test) |
 | One engine out (10.9 t, 1,500 m, 20 s) | bounded: altitude error <= 329 m, heading within -41 deg with full rudder trim | — | recorded behaviour, not a single-engine ceiling |
-| Take-off run (`--takeoff-test --aircraft a20g`) | no rotation; reached 62.4 m/s at 32 s, then ran off the runway end and stopped (fail: still on the ground after 45 s) | no published A-20G ground run found at this weight | harness result, not aero: the headless autopilot rolls clean and applies a fixed 0.10 elevator above `rotateSpeedMs` (50.4 m/s), which cannot unload the nose leg on a tricycle (playbook lesson 38). The result is identical before and after the vertical CoG shift; the default Spitfire run is still 832 m. Left open for the spec 0013 harness lane. |
+| Take-off run (`--takeoff-test --aircraft a20g`), 10,944 kg, flaps up, calm, to 15 m AGL | **1,184 m / 33 s / 67.7 m/s** | no weight- and flap-matched run located in the publicly available AN 01-40AL-1/Characteristics Summary material | column 5 remains open: the available primary-manual samples establish the configuration but do not expose the performance appendix |
 
 The aero table is a physical polar (`CD0 + CL^2/(pi e AR)` plus a
 post-stall separation rise); the induced-drag term is tuned, not the CLmax
 (playbook lesson 9).
+
+The R-2600-23 takes the published sea-level take-off rating of
+1,193,119.795 W (1,600 bhp) at 2,400 rpm for 300 s below 1,000 m. The
+five-minute window and 1,000 m altitude envelope are stated model estimates;
+the engine's 44 inHg normal manifold target is reused because the available
+-23 source does not state a separate take-off manifold value.
+The 1,700 bhp / 2,600 rpm setting belongs to other R-2600 subtypes (notably
+the -13 and the A-20H's -29), not the installed -23. The normal 1,060 hp
+sea-level / 1,400 hp 10,000 ft curve remains unchanged outside take-off mode.
+On `462d126` the no-flap 10,944 kg harness reached 15 m at 1,177 m / 34 s /
+62.4 m/s; with the separate rating it reaches 1,184 m / 33 s / 67.7 m/s. The
+extra shaft power accelerates the tricycle rather than solving its rotation:
+the test requests elevator only after the configured 50.4 m/s rotate speed,
+but that fixed input does not unload the nose leg before lift/terrain dynamics
+produce an exit point (playbook lesson 38). A published first-person A-20G
+take-off account says the aircraft "flew herself off at about 110 miles per
+hour" (49.2 m/s). The measured 67.7 m/s (151.4 mph) is 37.5 % higher. The
+large gap is a harness rotation discrepancy, not evidence for 152 mph as the
+type's real take-off speed.
 
 ## Gear and stance
 
@@ -154,6 +173,14 @@ height (fin top 3.71 to wheel bottom -2.03) is 5.74 m.
   height, 100.23 in M.A.C., 138.5/43.9 in root/tip chord, 202 in propeller
   centres, 44/26 in tyres). Target dimensions: A-20G-20-DO/A-20G-35-DO
   published data (47 ft 11 7/8 in, 17 ft 7 in, 55 in upper fuselage).
+- Power plant: AN 01-40AL-1 transcription, [Airpages A-20G Power
+  Plant](https://airpages.ru/eng/mn/b20_20.shtml): R-2600-23, 1,600 bhp at
+  sea-level take-off and 2,400 rpm. The primary manual transcription does
+  not state a separate take-off manifold value or time limit.
+- Take-off-speed cross-check: first-person published account reprinted by
+  [MotoArt PlaneTags](https://planetags.com/blogs/planetags-blog/howard-hughes-a20g-havoc-a-tough-and-dependable-airplane):
+  an A-20 "flew herself off at about 110 miles per hour." This is a
+  qualitative pilot account, not the missing weight/flap distance table.
 - Paint: 416th Bomb Group photograph of 43-9701 5H-H (416th.com 668flight.jpg;
   Roger Freeman Collection via the American Air Museum record for 43-9701).
   The 416th mission records give 5H-H for 43-9701; the photograph shows the
@@ -172,14 +199,15 @@ height (fin top 3.71 to wheel bottom -2.03) is 5.74 m.
   side IoU from 0.934 to 0.916 (0.930 at a 0.10 m cut), so the published figure
   cannot govern without failing the silhouette gate; the CoG shift is a pure
   translation and does not change the height.
-- One power curve cannot represent take-off, military and war-emergency
-  ratings; the sea-level value is a climb compromise and the take-off run is
-  expected to be long.
+- The 1,600 bhp take-off rating is now separate from the climb/altitude curve.
+  The distance column remains open because no public, weight- and flap-matched
+  A-20G run from the pilot's handbook/performance summary was available.
 - The R-2600's two-speed supercharger is a smooth curve, not two gears.
 - No service-ceiling or cruise-range test.
 - The dorsal turret and ventral tunnel gun are modelled geometrically but
   their guns wait for S2; external wing bomb racks wait for S5b.
 - The take-off harness rotation blocker recorded for the B-25J/B-26B applies
   to this tricycle type as well (playbook lesson 38): the headless autopilot
-  rolls clean and uses a fixed 0.10 elevator, so the result is a harness
-  number, not an aero number.
+  rolls clean and its fixed rotation input is too small to unload the nose
+  wheel at the 50.4 m/s configured speed, so the 67.7 m/s exit is a harness
+  number, not an aero lift-off-speed validation.

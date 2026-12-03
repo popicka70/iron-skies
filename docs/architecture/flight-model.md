@@ -181,6 +181,14 @@ where `σ` is density ratio and `a` is per-engine (supercharged engines have a
 critical altitude plateau). Overshoot limits (e.g. 67 inHg for Merlin 66 at +18 lb
 boost) are enforced for a limited time before damage accumulates.
 
+An optional piston take-off rating (`takeoffPowerW`, with optional
+`takeoffRpm` and `takeoffManifoldInHg`) replaces the normal full-throttle curve
+only below `takeoffAltitudeLimitM` and for `takeoffTimeLimitS` accumulated
+full-throttle seconds. Partial throttle, altitude above the limit, or an
+expired timer uses the normal curve immediately. The fields are available at
+aircraft level and per `engines[]` entry with normal inheritance; all default
+to absent/off, preserving the pre-rating trajectory byte-for-byte.
+
 ### Propeller
 
 Two fidelity levels, selected per aircraft:
