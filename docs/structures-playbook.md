@@ -388,9 +388,10 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    towers, spec 0010 R07 follow-up). A removed/historic dam uses the manual
    lat/lon rectangle like any other entry (and `replace_generic = false`: its generic
    records are unlikely and must not change the cells when rewriting landmarks only).
-8. **A lattice tower** uses `kind = "tower"` on the closed footprint (the 1944 Eiffel
-   Tower, spec 0010 R03). `height_m` is the total apex including the antenna (330 m in
-   1944). The recipe scales the real plan by `height_m / 330`: a 125 m square between
+8. **A lattice tower** uses `kind = "tower"` on the closed footprint (the fallback
+   for the Eiffel Tower, spec 0010 R03). `height_m` is the total apex including the
+   mast (312 m in 1944; 330 m dates to 2022). The generic recipe scales its nominal
+   330 m template by `height_m / 330`: a 125 m square between
    the leg outer corners, platforms at 57 m (≈70 m side), 116 m (≈40 m) and 276 m
    (≈17 m), legs merging into one shaft just above the second platform, a 300 m
    structure top and the mast closing the rest. Each leg is a tapered square member
@@ -399,7 +400,32 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    cross-bracing, so do not use it for a small ornamental tower where the truss pattern
    reads. `LandmarkObstacles` follows the curve, one box per leg stage and shaft slice,
    and leaves the space between the legs open. The palette uses the `industrial` wall
-   row; the Eiffel Tower's 1944 paint was a reddish brown.
+   row; the authored Eiffel Tower uses the period yellow-brown paint.
+
+   **Authored landmark override (R03):** Keep `kind` as the fallback and add
+   `model = "<slug>"` and `model_heading_deg` (a grid compass hint for local +X).
+   Write `tools/blender/landmarks/build_<id>.py` using `landmark_mesh.py`: model in
+   metres with Z up and ground at 0, including below-grade footings deep enough
+   for the local relief. Mark an entrance with `grade=(x,y)` when ground at
+   the plan origin is not representative. Specify the
+   plan dimensions the exporter should normalize to one unit on each horizontal
+   axis. Keep the three meshes centred on the same origin. Use original PBR
+   materials, a readable reduced silhouette, and under 150k LOD0 triangles.
+
+   ```bash
+   free -g
+   blender -b --threads 4 --python-exit-code 1 --python tools/blender/landmarks/build_<id>.py
+   godot --headless --path game --import
+   python3 tools/blender/landmarks/check_fit.py \
+     game/assets/terrain/<region>/structures/landmarks.json game/assets/landmarks
+   ```
+
+   Use one GLB through Git LFS. Disable automatic mesh LODs in its `.import` file;
+   the runtime uses the three named LOD children. Record citations/licences,
+   triangle and texture budgets, plan IoU and centroid error in
+   [landmark references](art/landmark-references.md). Run the landmark loop above;
+   verify a cold start at skyline range and an intentionally missing model as
+   well as both close views. Use `flock /tmp/iron-skies-gpu.lock` for GPU review.
 
 9. **A civic belfry** uses `kind = "belfry"` on the tower footprint (closed way,
    relation or manual box). `height_m` is the top of the roof/spire; optional `shaft_m`
@@ -876,6 +902,19 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
 - Uploading a block's whole road mesh in one frame cost 11 ms → split uploads.
 - `grep -v '^\s*\['` hides the `[takeoff]` result lines — grep for the verdict instead.
 - Screenshots taken 1–2 s after spawn may precede streaming; check `structPending`.
+- An OSM envelope is not a building width or a model fit score: Notre-Dame's
+  envelope includes its off-centre south sacristy, and the Eiffel ring includes
+  the empty space between piers. Compare actual projected triangles to the ring
+  and preserve surveyed proportions inside the fitted plan.
+- Authored landmark visibility is independent of the legacy 12 km creation
+  radius. Check a distant spawn, not only a flight that already loaded the model.
+- The minimum perimeter height buried Notre-Dame's west portals; the maximum
+  exposed a tall, blank foundation. Ground the rigid mesh at the west entrance
+  with an authored `Grade` point. Inspect the base from both sides.
+- The landmark loop's tile reuse needs an existing compatible bucket/done cache.
+  An installed bundle alone is not a warm cache; for render-only changes without
+  footprint or suppression edits, the guarded `--landmarks-only` path can validate
+  the placement in that bundle without rewriting its cells or blocks.
 - A concave footprint's centroid can lie outside the polygon (L-shape notch): never use
   the centroid for point-in-polygon membership; use `representative_point()` (fixed in
   `build_blocks`).
