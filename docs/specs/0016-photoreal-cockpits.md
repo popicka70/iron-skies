@@ -1,7 +1,9 @@
 # 0016 — Photorealistic cockpits
 
-**Status:** active  
-**Updated:** 2026-12-03  
+**Status:** active
+
+**Updated:** 2026-12-03
+
 **Area:** aircraft art, rendering, tools
 
 ## Goal
@@ -38,7 +40,7 @@ Other aircraft use their existing interiors and overlays.
 
 1. [x] Document the recipe and author the Spitfire interior.
 2. [x] Bind the live panel and keep the overlay optional.
-3. [ ] **In progress:** Capture and measure the result; consider Bf 109 G-6 after Spitfire acceptance.
+3. [x] Capture and measure the result.
 
 ## Acceptance and verification
 
@@ -54,6 +56,14 @@ Other aircraft use their existing interiors and overlays.
   `dotnet build game/IronSkies.Game.csproj`, and `python3 tools/check_licenses.py`.
 - Run `godot --headless --path game scenes/Main.tscn -- --takeoff-test` and
   verify the unchanged 686 m reference.
+
+**Measured 2026-12-03:** Reviewed the ground, straight, bank, panel,
+sun-ahead/behind, and raised-eye captures. The 1280×720 Normandy A/B run
+measured **0.76 → 0.83 ms** median, **322 → 334** peak frame draws and
+**269.6 → 275.0 MiB** texture memory. Absolute render budgets passed;
+the **+9.21%** median exceeds the comparison tool's default 5% cap.
+Spitfire and legacy Bf 109 cockpit smoke, two-client network smoke, 460 unit
+tests, game build, licence check and the **686 m** takeoff passed.
 
 ## Risks and decisions
 
@@ -72,13 +82,19 @@ The extra stand-alone fuel-pressure dial is an interpretive addition to the
 warning lamp shown in A.P.1565 Part V fig. 1. Dial scales are authored
 approximations, not calibration data.
 
+Diffuse sky bounce is restricted to cockpit meshes; structural shadows still
+come from the sun, and the dials do not emit light.
+
 ## Remaining work
 
-Complete visual and performance review before applying the recipe to a Bf 109 G-6.
-Bind real pressure readings when the flight model exposes them.
+1. Review the relative render cost and get owner sign-off against the Paris
+   landmark art bar.
+2. Bind actual pressure readings when the flight model exposes them.
+3. Apply the recipe to the Bf 109 G-6 with Revi 16B and German units.
 
 ## Changelog
 
 - 2026-12-03 — `f6453ec` — define scope, budgets and proof.
 - 2026-12-03 — `6621ee9`, `9b5b0f0` — source and model the LF IX fit, bake AO and atlas; correct panel sightlines.
-- 2026-12-03 — cockpit runtime — bind live telemetry; preserve legacy overlay and add collimated glazing.
+- 2026-12-03 — `eacedfb` — bind live telemetry, preserve legacy overlay and add daylight glazing and collimated reticle.
+- 2026-12-03 — `52481e2` and review — lift shaded instruments with local diffuse bounce; record visual and render-cost results.
