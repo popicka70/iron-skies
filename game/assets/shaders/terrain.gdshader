@@ -79,11 +79,18 @@ void vertex() {
     world_pos = world;
     world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
     if (canopy_enabled > 0.5) {
-        // Sample only the far vertices: the near 4 km ring (most of the
-        // vertices at altitude) gains nothing from a 22 m offset and the
-        // per-vertex texture sample was measurable at 3,000 m.
+        // At low level the height offset only fades in past 4 km so the surface
+        // under the aircraft stays flat and walkable. From altitude the near/mid
+        // tree tiers are empty (ForestStreamer clears them above 2 km AGL) and
+        // the canopy is the only forest surface, so the cut has to go: a hard
+        // 4 km ring used to step the ground by up to 22 m and read as a circular
+        // seam under the aircraft. `altitude` removes the cut only where the
+        // trees are gone, leaving the low-level surface unchanged.
         float horizontal = length(world_pos.xz - CAMERA_POSITION_WORLD.xz);
-        if (horizontal > 4000.0) {
+        float camera_agl = max(0.0, CAMERA_POSITION_WORLD.y - world_pos.y);
+        float high = smoothstep(400.0, 1500.0, camera_agl);
+        float altitude = smoothstep(1800.0, 2400.0, camera_agl);
+        if (horizontal > mix(4000.0, 0.0, altitude)) {
             vec2 canopy_uv = clamp((world_pos.xz - map_rect.xy) / map_rect.zw,
                 vec2(0.0), vec2(1.0));
             vec4 canopy = textureLod(canopy_tex, canopy_uv, 0.0);
@@ -91,8 +98,6 @@ void vertex() {
             // At low level the height offset only fades in past 3.5 km so the
             // surface under the aircraft stays flat; from altitude the canopy also
             // applies below the camera (that is where its volume reads).
-            float camera_agl = max(0.0, CAMERA_POSITION_WORLD.y - world_pos.y);
-            float high = smoothstep(400.0, 1500.0, camera_agl);
             float fade_start = mix(3500.0, 0.0, high);
             float fade_end = mix(8500.0, 2200.0, high);
             float canopy_fade = smoothstep(fade_start, fade_end, distance_to_camera);
@@ -156,12 +161,18 @@ void fragment() {
         canopy_coverage = canopy.r;
         // Near trees already draw the forest within a few kilometres; fading the
         // canopy shading there saves five texture samples per foreground pixel
-        // and leaves the mass to the far tier.
+        // and leaves the mass to the far tier. Above ~2 km AGL the tree tiers are
+        // cleared and the canopy is the whole forest, so the near fade is removed
+        // there as well: otherwise the raw ortho inside the 4 km ring reads as a
+        // pale grey/blue semicircle under the aircraft against the tinted forest
+        // all around it. The sample itself is already paid for; only the tint was
+        // being discarded.
         float canopy_distance = distance(world_pos, CAMERA_POSITION_WORLD);
         float camera_agl = max(0.0, CAMERA_POSITION_WORLD.y - world_pos.y);
         float high = smoothstep(400.0, 1500.0, camera_agl);
-        float fade_start = mix(3000.0, 4000.0, high);
-        float fade_end = mix(7000.0, 9000.0, high);
+        float altitude = smoothstep(1800.0, 2400.0, camera_agl);
+        float fade_start = mix(mix(3000.0, 4000.0, high), 0.0, altitude);
+        float fade_end = mix(mix(7000.0, 9000.0, high), 2200.0, altitude);
         canopy_edge = smoothstep(0.03, 0.60, canopy.r)
             * smoothstep(fade_start, fade_end, canopy_distance);
         vec3 canopy_tint = mix(vec3(0.50, 0.64, 0.40), vec3(0.30, 0.44, 0.30),
