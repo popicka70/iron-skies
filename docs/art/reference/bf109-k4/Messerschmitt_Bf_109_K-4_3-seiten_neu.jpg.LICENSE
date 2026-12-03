@@ -1,0 +1,27 @@
+Messerschmitt Bf 109 K-4 three-view drawing
+============================================
+
+File: Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg (6340 x 4457 px)
+
+Source page:
+https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg
+
+Author: Björn Huber (B. Huber at de.wikipedia), own work.
+Licence: Creative Commons Attribution-ShareAlike 2.0 Germany
+         (CC BY-SA 2.0 de), https://creativecommons.org/licenses/by-sa/2.0/de/
+
+Retrieved 2026-12-04. SHA-256 of this file:
+b1e46fb9e548341d3e47db6d5e3892090a1c32b4b935de571e11567389239e05
+
+This is a recorded licence exception, not the public-domain default. No
+public-domain or CC0 Bf 109 K-4 three-view could be found: the US War
+Department FM 30-30 / Navy BUAER recognition manuals (1943 and the 1954/1962
+supplements) carry the Bf 109 G only, and the 1945 US technical-intelligence
+reports available online do not include a K-4 general arrangement. The owner
+accepted CC BY-SA for the Bf 109 family on 2026-11-28 (see ADR-0010 and
+game/assets/aircraft/bf109-g6/LICENSE); the same exception is applied here and
+the K-4 model bundle ships as CC BY-SA 4.0 with the attribution above.
+
+The drawing is the traced source for art/aircraft/bf109-k4/profiles.json and
+is kept here with its licence so the masks and profiles are reproducible. It is
+not shipped inside the game build.

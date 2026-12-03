@@ -1,0 +1,341 @@
+{
+  "source": "build/blueprint-src/bf109-k4/bf109-k4-3view-clean.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg",
+  "author": "Bj\u00f6rn Huber (B. Huber at de.wikipedia)",
+  "license": "CC BY-SA 2.0 de",
+  "note": "Bf 109 K-4 drawing (Erla hood, tall wooden fin/rudder, retractable tail wheel, no MG 131 Beulen, broad main wheels). Recorded CC BY-SA exception: no public-domain/CC0 K-4 3-view exists; owner accepted CC BY-SA for the Bf 109 family (2026-11-28). Cleaned copy erases the neighbouring front view from the top-mask page, the propeller blades in side and plan, the hanging main and tail wheels, and the aerial wire; the canopy glazing is inked solid. The front view is scored from the original page.",
+  "threshold": 160,
+  "clean": {
+    "input": "docs/art/reference/bf109-k4/Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg",
+    "ops": [
+      {
+        "rect": [
+          2280,
+          340,
+          2542,
+          1345
+        ],
+        "why": "erase the side-view propeller blades and spinner; the score renders the prop blades hidden and the spinner is inked back below"
+      },
+      {
+        "polygon": [
+          [
+            2317,
+            695
+          ],
+          [
+            2323,
+            660
+          ],
+          [
+            2338,
+            627
+          ],
+          [
+            2362,
+            600
+          ],
+          [
+            2392,
+            580
+          ],
+          [
+            2428,
+            567
+          ],
+          [
+            2462,
+            560
+          ],
+          [
+            2494,
+            560
+          ],
+          [
+            2518,
+            566
+          ],
+          [
+            2534,
+            580
+          ],
+          [
+            2538,
+            600
+          ],
+          [
+            2538,
+            800
+          ],
+          [
+            2528,
+            816
+          ],
+          [
+            2504,
+            826
+          ],
+          [
+            2470,
+            831
+          ],
+          [
+            2436,
+            830
+          ],
+          [
+            2404,
+            823
+          ],
+          [
+            2378,
+            810
+          ],
+          [
+            2356,
+            790
+          ],
+          [
+            2338,
+            762
+          ],
+          [
+            2326,
+            732
+          ]
+        ],
+        "value": 0,
+        "why": "ink the spinner outline back after erasing the blades"
+      },
+      {
+        "polygon": [
+          [
+            2848,
+            978
+          ],
+          [
+            3050,
+            1006
+          ],
+          [
+            3300,
+            976
+          ],
+          [
+            3500,
+            976
+          ],
+          [
+            3500,
+            1450
+          ],
+          [
+            2848,
+            1450
+          ]
+        ],
+        "why": "erase the lowered main gear leg and wheel below the drawn belly (the model is scored gear up)"
+      },
+      {
+        "rect": [
+          5380,
+          726,
+          5620,
+          955
+        ],
+        "why": "erase the lowered retractable tail wheel and leg below the tail cone"
+      },
+      {
+        "line": [
+          3925,
+          398,
+          4355,
+          330,
+          5290,
+          108
+        ],
+        "width": 8,
+        "why": "erase the aerial wire; it would seal a large triangle above the rear fuselage"
+      },
+      {
+        "polygon": [
+          [
+            3450,
+            570
+          ],
+          [
+            3450,
+            430
+          ],
+          [
+            3510,
+            410
+          ],
+          [
+            3640,
+            392
+          ],
+          [
+            3925,
+            398
+          ],
+          [
+            3925,
+            570
+          ]
+        ],
+        "value": 0,
+        "why": "ink the Erla hood glazing interior (the drawing leaves it a pale wash that leaks through the frame gaps)"
+      },
+      {
+        "rect": [
+          340,
+          1700,
+          450,
+          2150
+        ],
+        "why": "erase the upper propeller blade in plan"
+      },
+      {
+        "rect": [
+          340,
+          2350,
+          450,
+          2820
+        ],
+        "why": "erase the lower propeller blade in plan"
+      },
+      {
+        "polygon": [
+          [
+            197,
+            2245
+          ],
+          [
+            202,
+            2205
+          ],
+          [
+            214,
+            2170
+          ],
+          [
+            235,
+            2143
+          ],
+          [
+            262,
+            2126
+          ],
+          [
+            295,
+            2120
+          ],
+          [
+            325,
+            2124
+          ],
+          [
+            338,
+            2140
+          ],
+          [
+            340,
+            2245
+          ],
+          [
+            338,
+            2350
+          ],
+          [
+            325,
+            2366
+          ],
+          [
+            295,
+            2370
+          ],
+          [
+            262,
+            2364
+          ],
+          [
+            235,
+            2347
+          ],
+          [
+            214,
+            2320
+          ],
+          [
+            202,
+            2285
+          ]
+        ],
+        "value": 0,
+        "why": "ink the plan-view spinner interior, which the flood fill leaves hollow because its base line is open"
+      },
+      {
+        "rect": [
+          1880,
+          2820,
+          6300,
+          4430
+        ],
+        "why": "erase the front view so it cannot leak into the plan crop; the front view is scored from the original page"
+      },
+      {
+        "move": [
+          2250,
+          30,
+          6030,
+          1440,
+          6500,
+          30
+        ],
+        "why": "move the side view clear of the plan crop (the two views overlap in x on this sheet)"
+      }
+    ]
+  },
+  "views": {
+    "side": {
+      "crop": [
+        6520,
+        40,
+        10255,
+        1430
+      ],
+      "flip_x": true,
+      "length_m": 9.02,
+      "fill_holes": true,
+      "close_px": 8
+    },
+    "top": {
+      "crop": [
+        150,
+        90,
+        3870,
+        4440
+      ],
+      "flip_x": true,
+      "length_m": 9.02,
+      "span_m": 9.92
+    },
+    "front": {
+      "crop": [
+        1880,
+        2840,
+        6250,
+        4240
+      ],
+      "span_m": 9.92,
+      "exclude_m": 2.0,
+      "source": "docs/art/reference/bf109-k4/Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg",
+      "tolerance_m": 0.05,
+      "score_half": "right",
+      "note": "The front view is schematic (wings drawn almost flat, gear down); only the solid starboard half is scored, reported only. The model keeps the historical 6.5 deg dihedral.",
+      "pad_white": true
+    }
+  },
+  "licence_decision": "2026-12-04 recorded exception under the owner's 2026-11-28 decision that Bf 109 assets ship CC BY-SA 4.0; no PD/CC0 K-4 3-view exists (FM 30-30 carries the G). See docs/art/reference/bf109-k4/*.LICENSE."
+}
