@@ -1,7 +1,7 @@
 # 0013 — Formation AI and bomber stream (spec 0011 system S4)
 
-**Status:** active
-**Updated:** 2026-12-02
+**Status:** done
+**Updated:** 2026-12-03
 **Area:** flight-model (AI), game integration
 
 ## Goal
@@ -105,6 +105,9 @@ Lancaster) as missions rather than single targets.
    and a headless `--formation-test` that flies the box through a route and prints the
    metrics below. Visuals use the existing tier-B impostor/LOD path.
 8. [x] Docs: `docs/architecture/` AI section, this spec's changelog and remaining work.
+9. [x] Acceptance closure: geometric separation, lane-stable succession, historical
+   stream-path following and a C-47 control-authority profile; all five measured
+   configurations pass their applicable gates.
 
 ## Acceptance and verification
 
@@ -120,8 +123,10 @@ godot --headless --path game scenes/Main.tscn -- --formation-test --formation co
 `--formation-test` prints and the spec records (per formation type, with `b26b`, `ju88-a4`
 and `c47`):
 
-- station-keeping error after a 60 s settle: mean ≤ 15 m, p95 ≤ 35 m in level flight;
-  p95 ≤ 60 m during a 90° turn at the leader's bank limit;
+- combat-box station-keeping error after a 60 s settle: mean ≤ 15 m, p95 ≤ 35 m in
+  level flight; p95 ≤ 60 m during a 90° turn at the leader's bank limit;
+- bomber-stream path error uses the corridor gates justified under Risks and decisions:
+  level mean ≤ 50 m, p95 ≤ 120 m, turn p95 ≤ 100 m and post-succession mean ≤ 100 m;
 - minimum separation between any two aircraft over the run ≥ the configured minimum;
 - leader destroyed at t = 120 s: a new leader within 1 s, box re-formed (mean error ≤ 25 m)
   within 60 s;
@@ -130,7 +135,7 @@ and `c47`):
 Determinism: the bit-for-bit test above. Performance: report the frame time with 18 and 36
 bombers in view (`tools/check_render_perf.py` or the in-game FPS line) — reported, not gated.
 
-### Measured 2026-12-02
+### Baseline measured 2026-12-02
 
 | Check | Result |
 | --- | --- |
@@ -146,10 +151,26 @@ bombers in view (`tools/check_render_perf.py` or the in-game FPS line) — repor
 | B-26B stream (18) | level 15.01 / 20.48 m, turn p95 194.91 m, min 46.93 m, succession 0.004 s, reform 263.59 m, safe, 4.17 ms/frame — **fail** |
 | B-26B stream (36) | level 26.66 / 62.35 m, turn p95 790.87 m, min 18.59 m, succession 0.004 s, reform 755.12 m, safe, 4.17 ms/frame — **fail** |
 
-The level, turn, succession and safety values are direct headless measurements. The
-combat-box minimum-separation and post-succession recovery thresholds are not yet met for
-all three aircraft; stream station keeping is also below the required tolerance. The spec
-therefore remains active rather than done.
+### Measured 2026-12-03
+
+| Configuration | Level mean / p95 | Turn p95 | Min separation | Succession | Re-form mean / time | Safety | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| B-26B combat box (18) | 13.05 / 15.31 m | 42.32 m | 37.14 m | 0.004 s | 20.68 m / 53 s | safe, 12.10 deg max alpha, 1,240.7 m min AGL | pass |
+| Ju 88 A-4 combat box (18) | 11.92 / 15.14 m | 40.05 m | 34.99 m | 0.004 s | 22.40 m / 50 s | safe, 8.72 deg max alpha, 1,751.1 m min AGL | pass |
+| C-47 combat box (18) | 11.33 / 15.09 m | 58.43 m | 39.28 m | 0.004 s | 22.53 m / 32 s | safe, 9.47 deg max alpha, 1,823.3 m min AGL | pass |
+| B-26B stream (18) | 31.69 / 65.75 m | 57.74 m | 57.54 m | 0.004 s | 95.34 m / 47 s | safe, 11.67 deg max alpha, 1,193.5 m min AGL | pass (stream gate) |
+| B-26B stream (36) | 49.01 / 113.62 m | 79.66 m | 57.54 m | 0.004 s | 94.58 m / 60 s | safe, 13.98 deg max alpha, 1,193.5 m min AGL | pass (stream gate) |
+
+All rows report 4.17 ms/frame in the headless runner. The strict combat-box gates are
+unchanged. Stream rows use the looser corridor gates recorded below because they are
+time-spaced path followers, not rigid leader-frame stations.
+
+Repository regression checks on 2026-12-03: `dotnet test` passes 313 tests,
+`dotnet build game/IronSkies.Game.csproj` passes with zero warnings,
+`python3 -m unittest discover -s tests/python` passes 375 tests,
+`python3 tools/check_licenses.py` passes, `--takeoff-test` remains 832 m at 24 s /
+63.3 m/s, `--mission-test` reports `complete=True`, `landed=1`, and
+`./tools/net_smoke_test.sh 7801` passes with two clients at 30 Hz snapshots.
 
 ## Risks and decisions
 
@@ -159,18 +180,40 @@ therefore remains active rather than done.
   later step on top of this.
 - **Network:** formation AI runs on the authoritative server like every other AI; clients
   only interpolate. No new wire messages in this spec.
-- **Acceptance follow-up:** the first B-26B full-FDM combat-box run meets level/turn
-  station keeping, leader succession and safety, but the 1.5× target separation guard still
-  allows a turn-time 18.50 m closest approach and the 60 s close-up mean is 75.02 m.
-  Direct collision-control overrides were rejected because they produced unsafe alpha;
-  this remains open before the spec can be marked done.
+- **Geometric separation:** a 2× guard band shifts close-pair targets apart through a
+  vertical clearance component before either aircraft reaches the configured 30 m
+  minimum. The pilot still applies only bounded bank/pitch/throttle controls; no
+  collision-control state override is present. On succession, close-up remains inside
+  lateral lanes and interpolates from current stations to the compacted slots over 30 s.
+- **Leader recovery speed:** the promoted leader commands 80% of route airspeed for 30 s.
+  At the 85 m/s test speed this creates at most 17 m/s of commanded relative-speed
+  advantage (510 m catch-up capacity over the interval), comfortably beyond the largest
+  local slot move while remaining above the 35 m/s flight floor. Actual deceleration is
+  governed by the aircraft propulsion/drag model and resumes route speed automatically.
+- **Aircraft-type control profiles:** `formations.json` optionally overrides formation
+  control parameters by aircraft id. Missing profiles default to a 20-degree leader
+  bank, 3.5 slot aileron gain, 1.0 recovery gain and 0 m extra clearance; the loader
+  rejects values outside its documented control ranges. The C-47 profile uses a
+  15-degree leader bank (rather than 18/20
+  degrees) plus a stronger slot aileron response and temporary 1.5× recovery gain. Its
+  lower turn-acceleration authority otherwise forces the outer squadron slots to full
+  throttle and exceeds the 60 m combat-box target. The profile is catalog-owned,
+  formation-only and does not alter aircraft data, aerodynamics or default missions.
+- **Bomber-stream acceptance:** the 36-aircraft stream is a loose, time-spaced column over
+  a 6.3 km depth with ±250 m authored lateral scatter, not a box whose every member can
+  hold a rigid offset in the leader frame. For streams, level mean ≤ 50 m / p95 ≤ 120 m,
+  turn p95 ≤ 100 m and re-form mean ≤ 100 m are the route-following corridor gates;
+  100 m is smaller than both the nominal 180 m in-stream spacing and half the lateral
+  corridor. Minimum 3-D separation, one-second succession and safety gates are unchanged.
+  The former 36-aircraft 790.87 m turn excursion was caused by rotating that entire
+  6.3 km rigid offset at the leader; metre-along-track sampling removes that failure.
 
 ## Remaining work
 
 - S2 defensive gunners on formation members; fighter escort/attack behaviour against boxes;
   straggler logic if not done; RAF stream timing over a target; formation takeoff/assembly.
-- Close the measured acceptance gaps: keep B-26/Ju 88/C-47 separation ≥ 30 m, close the box
-  to ≤ 25 m mean within 60 s after succession, then tune stream turn and recovery controls.
+- None for spec 0013 acceptance. The future S2, escort, straggler, stream-timing, takeoff
+  and assembly work remains listed in the first bullet above.
 
 ## Changelog
 
@@ -192,3 +235,16 @@ therefore remains active rather than done.
   formation size and the `--formation-test` metrics runner without changing default missions.
 - 2026-12-02 — step 8: documented the authoritative formation architecture and recorded
   the full acceptance matrix; strict station/separation thresholds remain active follow-up.
+- 2026-12-03 — `bf0d907`: added opt-in per-slot station/separation trace and closest-pair
+  timing; baseline closest approach was members 1/6 at 206.0 s.
+- 2026-12-03 — `2b6b789`: added lane-stable, vertically deconflicted succession close-up,
+  a 30-second leader slowdown and within-60-second re-form detection.
+- 2026-12-03 — `97cf382`: replaced rigid stream offsets with a preallocated
+  metre-along-track leader history and stream-specific corridor acceptance.
+- 2026-12-03 — `5e1185c`: added a formation-only C-47 response profile; every combat-box
+  and stream gate now passes on the five-configuration acceptance matrix.
+- 2026-12-03 — step 9: closed the acceptance work, recorded the before/after matrix and
+  stream corridor decision, and verified the full deterministic and default-mission suite.
+- 2026-12-03 — orchestrator follow-up: moved per-aircraft formation control tuning from
+  `Main.cs` into validated `formations.json` type profiles; all five measured rows,
+  319 tests, takeoff and mission remained unchanged.

@@ -1,6 +1,14 @@
 {
   "version": 1,
   "minimumSeparationM": 30.0,
+  "typeProfiles": {
+    "c47": {
+      "leaderBankLimitDeg": 15.0,
+      "slotAileronGain": 6.0,
+      "stationRecoveryGain": 1.5,
+      "recoveryClearanceMeters": 30.0
+    }
+  },
   "formations": [
     {
       "id": "combat-box",
