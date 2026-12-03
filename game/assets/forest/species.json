@@ -1,0 +1,101 @@
+{
+  "note": "Procedural forest species (spec 0017). Used by ForestAssets.cs for the near meshes and by tools/textures/gen_forest_textures.py for the leaf/impostor atlases. Original in-house work, CC BY 4.0.",
+  "species": [
+    {
+      "id": "beech",
+      "leaf": "broadleaf",
+      "height": 28.0,
+      "crownWidth": 14.0,
+      "trunkRadius": 0.42,
+      "trunkFraction": 0.42,
+      "tiers": 4,
+      "cards": 10,
+      "atlasCell": 0,
+      "palette": [
+        82,
+        124,
+        52
+      ]
+    },
+    {
+      "id": "oak",
+      "leaf": "broadleaf",
+      "height": 24.0,
+      "crownWidth": 16.0,
+      "trunkRadius": 0.55,
+      "trunkFraction": 0.36,
+      "tiers": 4,
+      "cards": 11,
+      "atlasCell": 1,
+      "palette": [
+        72,
+        108,
+        44
+      ]
+    },
+    {
+      "id": "spruce",
+      "leaf": "needle",
+      "height": 33.0,
+      "crownWidth": 8.0,
+      "trunkRadius": 0.34,
+      "trunkFraction": 0.22,
+      "tiers": 7,
+      "cards": 8,
+      "atlasCell": 4,
+      "palette": [
+        42,
+        82,
+        46
+      ]
+    },
+    {
+      "id": "pine",
+      "leaf": "needle",
+      "height": 26.0,
+      "crownWidth": 10.0,
+      "trunkRadius": 0.38,
+      "trunkFraction": 0.55,
+      "tiers": 4,
+      "cards": 9,
+      "atlasCell": 5,
+      "palette": [
+        50,
+        92,
+        50
+      ]
+    },
+    {
+      "id": "fir",
+      "leaf": "needle",
+      "height": 34.0,
+      "crownWidth": 7.5,
+      "trunkRadius": 0.32,
+      "trunkFraction": 0.18,
+      "tiers": 8,
+      "cards": 7,
+      "atlasCell": 6,
+      "palette": [
+        34,
+        70,
+        40
+      ]
+    },
+    {
+      "id": "birch",
+      "leaf": "birch",
+      "height": 18.0,
+      "crownWidth": 7.0,
+      "trunkRadius": 0.22,
+      "trunkFraction": 0.48,
+      "tiers": 4,
+      "cards": 8,
+      "atlasCell": 8,
+      "palette": [
+        136,
+        164,
+        78
+      ]
+    }
+  ]
+}
