@@ -28,10 +28,20 @@ godot --path game scenes/Main.tscn -- --bombers   # Bomber Intercept
 ```
 
 `--strike-test` runs a scripted strike with no pilot: it forces the P-47D with the
-`2x500lb+108gal` fit, flies a level pass and releases the bomb pair at the computed
-release point, then prints the hit count and the detonation positions. The aircraft state
-is a pure function of the fixed-step tick, so two runs are identical (currently
-`hits=3/3`, detonations at (904,7156)/(908,7156)).
+`2x500lb+108gal` fit and flies the real simulator with a level-flight autopilot (scripted
+controls through the normal `_sim.Step` path, exactly like `--takeoff-test` — not a
+kinematic pose). It holds the release altitude and a north heading, releases the bomb pair
+with `Controls.Release` at the computed release point, and prints the stores before/after,
+each detonation position and the hit count. The state is a pure function of the fixed-step
+tick, so two runs are identical (currently release tick=1314 north=6508.0 alt=281.0
+speed=95.1, `2× AN-M64, 1× 108 gal` → `1× 108 gal`, `hits=3/3`, detonations at
+(898,7146)/(902,7146)).
+
+`--strike-shots <dir>` (implies `--strike-test`) additionally captures four framed
+1280×720 q82 screenshots into `<dir>` — `release.jpg` (chase camera 15 m behind / 5 m below
+the P-47 at release+0.3 s), `falling.jpg` (60 m to the side of the bomb pair halfway down),
+`detonation.jpg` (150 m south of the cluster, 40 m up, 0.2 s after impact) and
+`aftermath.jpg` (same camera 5 s later) — each logging its camera position/target and tick.
 
 | Objective | Success condition |
 | --- | --- |
