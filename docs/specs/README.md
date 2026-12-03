@@ -100,4 +100,6 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 
 | [0014 — Water and rivers](0014-water-and-rivers.md) | **done** | terrain, rendering, tools, packaging | Connected, bank-bounded and profiled waterways in four reviewed regional packs. |
 
-Next number: `0015`.
+| [0016 — Photorealistic cockpits](0016-photoreal-cockpits.md) | **active** | aircraft art, rendering, tools | Repeatable tier-A cockpit pipeline and a live Spitfire LF Mk IX hero interior. |
+
+Next number: `0017` (`0015` reserved for view range).
