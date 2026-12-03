@@ -9,7 +9,6 @@ namespace IronSkies.Game;
 /// <summary>Render-only sensors and material bindings for the Tempest V Gyro Gunsight fit.</summary>
 internal sealed class TempestCockpit : IHeroCockpit
 {
-    private const uint CockpitBounceLayer = 1u << 19;
     private static readonly double[] AirspeedMarks = [40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480];
     private static readonly float[] AirspeedAngles = [-144, -129, -110, -82, -51, -19, 13, 44, 75, 103, 128, 150];
     private const double FeetPerMeter = 3.280839895;
@@ -72,89 +71,23 @@ internal sealed class TempestCockpit : IHeroCockpit
         var horizon = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/cockpit_horizon.gdshader") };
         horizonMesh.MaterialOverride = horizon;
         horizonMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        SetGlass(hood, 0.016f, false, 0);
-        SetGlass(armour, 0.045f, false, 1);
-        SetGlass(reflector, 0.06f, true, 2);
+        SpitfireCockpit.SetGlass(hood, 0.016f, false, 0);
+        SpitfireCockpit.SetGlass(armour, 0.045f, false, 1);
+        SpitfireCockpit.SetGlass(reflector, 0.06f, true, 2);
         if (root.FindChild("QuarterPanes", true, false) is MeshInstance3D quarter)
         {
-            SetGlass(quarter, 0.019f, false, 0);
+            SpitfireCockpit.SetGlass(quarter, 0.019f, false, 0);
         }
         if (root.FindChild("GaugeGlazing", true, false) is MeshInstance3D gauges)
         {
-            SetGlass(gauges, 0.016f, false, 1);
+            SpitfireCockpit.SetGlass(gauges, 0.016f, false, 1);
         }
-        SetFinishes(structure);
-        AddSkyBounce(root, hood, armour, reflector);
+        SpitfireCockpit.SetFinishes(structure);
+        SpitfireCockpit.AddSkyBounce(root, hood, armour, reflector);
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print("[cockpit] Tempest V 3D panel active");
         return new TempestCockpit(root, moving, horizon);
-    }
-
-    private static void AddSkyBounce(Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector)
-    {
-        foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
-        {
-            if (node is MeshInstance3D mesh && mesh != hood && mesh != armour && mesh != reflector)
-            {
-                mesh.Layers |= CockpitBounceLayer;
-            }
-        }
-
-        // Approximate diffuse daylight entering through the rear of the hood.
-        // Keep the small fill off the airframe and glass, and let the sun cast real shadows.
-        root.AddChild(new OmniLight3D
-        {
-            Position = new Vector3(0, 0.83f, 0.17f),
-            LightColor = new Color("#dde8fd"),
-            LightEnergy = 0.20f,
-            LightSpecular = 0.0f,
-            LightCullMask = CockpitBounceLayer,
-            OmniRange = 1.55f,
-        });
-    }
-
-    private static void SetGlass(MeshInstance3D mesh, float opacity, bool reflector, int priority)
-    {
-        var material = new ShaderMaterial
-        {
-            Shader = GD.Load<Shader>("res://assets/shaders/cockpit_glass.gdshader"),
-            RenderPriority = priority,
-        };
-        material.SetShaderParameter("opacity", opacity);
-        material.SetShaderParameter("reflector", reflector);
-        mesh.MaterialOverride = material;
-        mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-    }
-
-    private static void SetFinishes(MeshInstance3D structure)
-    {
-        Shader shader = GD.Load<Shader>("res://assets/shaders/cockpit_finish.gdshader");
-        for (int i = 0; i < structure.Mesh.GetSurfaceCount(); i++)
-        {
-            var finish = structure.Mesh.SurfaceGetMaterial(i)?.ResourceName.ToString() switch
-            {
-                "CockpitCrackle" => (new Color("#282a28"), new Color("#85877a"), 0.70f, 0.06f, 0.37f),
-                "CockpitBlind" => (new Color("#1c1e1d"), new Color("#76786c"), 0.72f, 0.04f, 0.41f),
-                "CockpitPaint" => (new Color("#717b52"), new Color("#b4b1a0"), 0.58f, 0.12f, 0.19f),
-                "CockpitFrame" => (new Color("#606949"), new Color("#aba998"), 0.49f, 0.18f, 0.19f),
-                "CockpitBakelite" => (new Color("#332e28"), new Color("#675440"), 0.46f, 0.00f, 0.29f),
-                "CockpitResin" => (new Color("#623924"), new Color("#9c7860"), 0.47f, 0.03f, 0.27f),
-                "CockpitWebbing" => (new Color("#958460"), new Color("#c7b58a"), 0.83f, 0.00f, 0.45f),
-                _ => default,
-            };
-            if (finish.Item3 == 0.0f)
-            {
-                continue;
-            }
-            var material = new ShaderMaterial { Shader = shader };
-            material.SetShaderParameter("paint", finish.Item1);
-            material.SetShaderParameter("wear", finish.Item2);
-            material.SetShaderParameter("roughness", finish.Item3);
-            material.SetShaderParameter("metalness", finish.Item4);
-            material.SetShaderParameter("wrinkle", finish.Item5);
-            structure.SetSurfaceOverrideMaterial(i, material);
-        }
     }
 
     public void UpdateFrom(AircraftSimulator sim)
