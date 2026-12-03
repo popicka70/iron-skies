@@ -225,7 +225,7 @@ Relaunched after the reboot; logs in `~/.cache/iron-skies/orchestration/logs/<la
 
 | Bomber takeoffs | `iron-skies-wt/takeoffs` / `feature/0011-bomber-takeoffs` | P `mai-code-2` (cap 300) | `takeoffs.md` | He 111 takeoff fix (thrust/power, ~42 m/s in 45 s) + B-25J column 5 against a published run |
 | Water and rivers (new spec 0014) | `iron-skies-wt/water` / `feature/water-rivers` | P+ Sol (cap 1200) | `water-rivers.md` | owner: rivers are disconnected pieces, misplaced, rough; water planes cut across land at Szczecin/Wrocław. OSM waterways + riverbanks, connected, smoothed, downhill surface profile |
-| London detail pass | `iron-skies-wt/london-detail` / `feature/0010-london-detail` (local copy of `england-southeast-1944/structures`) | P+ Sol (cap 1000) | `london-detail.md` | St Paul's, Westminster + Elizabeth Tower, Tower Bridge to the Paris bar; Blender via `/tmp/iron-skies-blender.lock` |
+| London detail pass | `iron-skies-wt/london-detail` / `feature/0010-london-detail` (local copy of `england-southeast-1944/structures`) | P+ Sol (cap 1000) | `london-detail.md` | **paused** by the orchestrator to limit sessions (one Sol lane at a time); resume after the water lane with `copilot --resume=0c8c6a50-c6e8-4f9e-aea9-c27dcab06374 -C <worktree> …`. Uncommitted: the old St Paul's build script deleted (being rewritten) |
 | R19 east extension | `iron-skies-wt/r19-east` / `feature/0010-r19-east` (local copy of R19 `structures`) | C deepseek | `r19-east-full.md` | extend R19 east to the North Yorkshire coast (Whitby, Scarborough, Teesside) |
 
 Queued after these (not started, in order): S2b gunners in the game (after S2a merges); London/Paris optional
