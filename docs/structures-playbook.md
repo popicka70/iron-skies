@@ -1004,4 +1004,13 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   `[drop] large_modern` with `area_m2 = 0` (R16 Prague/Wrocław, 93 hulls). The R16
   review caught it as a large white slab at the Vltava; inspect the river in a city
   pose before accepting a region.
+- **A UTM edge is not a WGS84 parallel.** `Theatre.wgs84_bounds()` sampled only the
+  rectangle corners (and the origin axes), so the OSM read filter used a box that was
+  too low on the north edge: the R19 north edge reaches 58.813 N at local east
+  -192 km, above both corners (58.750 N west, 58.771 N east). The old east bound
+  happened to sample a high enough corner; after the east extension the bucket pass
+  dropped the Cape Wrath bulge (432 records in 9 cells, 4 cells gone). Sample the
+  whole edge with a small margin; the corrected box is also a tighter superset and
+  cut the R19 bucket from 1,150.7 to 546.8 MiB (the origin-axis samples had read
+  southern England). Test with 256 edge samples (`RegionConfigTests`).
 
