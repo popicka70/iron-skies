@@ -226,7 +226,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Torque take-off pilot | `iron-skies-wt/torque-pilot` / `feature/0012-torque-pilot` | P `mai-code-2` (cap 300) | `torque-pilot.md` | core TakeoffPilot (rudder/aileron feedback, throttle advance); torque/gyro back on for Spitfire/Typhoon/Bf 109; B-26B re-validation. (Tricycle harness merged `364e783`) |
 | Forests (new spec 0017) | `iron-skies-wt/forests` / `feature/0017-forests` | C deepseek | `forests.md` | forest data per region + near meshes / mid impostors / far canopy layer, deterministic placement. (R19 east merged `c8258b5`, digest 368b6c10 installed) |
 | Water rollout (spec 0014) | `iron-skies-wt/water-rollout` / `feature/0014-water-rollout` | C deepseek | `water-rollout.md` | water packs for every region (owner priority) |
-| Tempest V (W2-01) | `iron-skies-wt/tempest-v` / `feature/0011-tempest-v` | C deepseek | `tempest-v.md` | wave-2 fighter, all 8 columns; cockpit via the spec 0016 pipeline. (View range merged `c99d31a`: Alps at 92 km, Monte Rosa 102 km) |
+| Spitfire XIV (W2-02) | `iron-skies-wt/spitfire-mk14` / `feature/0011-spitfire-mk14` | C deepseek | `spitfire-mk14.md` | all 8 columns; cockpit from the Spitfire IX hero cockpit. (Tempest V merged `abe7ba7`: columns 1–4/6/8; 5 unstick 66.9 m/s; 7 cockpit reuses the Spitfire panel → add to the fighter-cockpit lane) |
 | Fighter cockpits (spec 0016) | `iron-skies-wt/cockpits-fighters` / `feature/0016-cockpits-fighters` | P+ Sol (cap 1500) | `cockpits-fighters.md` | owner accepted the Spitfire round-2 cockpit as the bar (2026-12-03): Bf 109 G-6, then Fw 190 A-8, P-51D, P-47D, Typhoon |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
