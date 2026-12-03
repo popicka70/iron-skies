@@ -226,7 +226,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Torque take-off pilot | `iron-skies-wt/torque-pilot` / `feature/0012-torque-pilot` | P `mai-code-2` (cap 300) | `torque-pilot.md` | core TakeoffPilot (rudder/aileron feedback, throttle advance); torque/gyro back on for Spitfire/Typhoon/Bf 109; B-26B re-validation. (Tricycle harness merged `364e783`) |
 | Terrain stream patch (bug) | `iron-skies-wt/spawn-patch` / `fix/terrain-stream-patch` | C deepseek | `spawn-patch.md` | owner: pale grey/blue patch under the aircraft that fades; reproduced on main at 3,000 m over the Black Forest (t 2–6 s), pre-dates forests. (Forests merged `70eb3c3`; bundles installed locally) |
 | Water rollout (spec 0014) | `iron-skies-wt/water-rollout` / `feature/0014-water-rollout` | C deepseek | `water-rollout.md` | water packs for every region (owner priority) |
-| Spitfire XIV (W2-02) | `iron-skies-wt/spitfire-mk14` / `feature/0011-spitfire-mk14` | C deepseek | `spitfire-mk14.md` | all 8 columns; cockpit from the Spitfire IX hero cockpit. (Tempest V merged `abe7ba7`: columns 1–4/6/8; 5 unstick 66.9 m/s; 7 cockpit reuses the Spitfire panel → add to the fighter-cockpit lane) |
+| Fw 190 D-9 (W2-06) | `iron-skies-wt/fw190-d9` / `feature/0011-fw190-d9` | C deepseek | `fw190-d9.md` | all 8 columns; cockpit from the A-8 with a measured frame-to-glazing gate (≤ 1 cm). (Spitfire XIV merged `cd0dd9d`: columns 1–4/6/8; 5 climb +7.7 % and prop clearance 0.06 m; 7 crude windscreen) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
