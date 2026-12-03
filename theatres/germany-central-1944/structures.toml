@@ -1,0 +1,56 @@
+# World structures inputs for germany-central-1944 (spec 0010 region R22).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R22 fills the central-German gap left by R07/R09/R10/R21c: Hesse east of
+# R07's rectangle and south of its 50.3 N edge (Darmstadt, Kassel, Fulda,
+# Marburg), the whole of Thuringia (Erfurt, Weimar, Jena, Gera, Eisenach) and
+# Saxony (Leipzig, Dresden, Chemnitz, Zwickau, Görlitz), plus the part of
+# Sachsen-Anhalt south of R09's 52.0 N edge (Halle, Merseburg, Leuna, Naumburg).
+# Frankfurt/Wiesbaden stay R07's, Mainz stays R21c's, Magdeburg and Dessau stay
+# R09's, Bavaria/Baden-Württemberg stay R10's; Czechia and Poland (R16) stay
+# outside every current region.
+#
+# Earlier rows keep what they own: registry order is the ownership order and
+# R22 is appended last. Ownership follows the four state extract outlines, so
+# the rectangle's Czech/Polish/Bavarian/Hessian-R07 overlaps contribute no
+# objects here.
+#
+# The 30 m height set (europe-30m-tiles-1944) coverage is reported in the R22
+# Notes in the spec; see the diagnosis there for the missing tiles.
+
+era = "mitteldeutsch"                 # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. The geographic extent (lat 49.4-52.2 N, lon 7.8-15.1 E) projects to
+# east 545,503...1,118,070 m and north 73,012...484,031 m, sampled along the
+# whole rectangle edge (grid convergence moves the corners). structures.toml is
+# the only authority for a region's bounds (spec 0010 P2).
+bounds_m = [544000, 72000, 1120000, 488000]   # west, south, east, north
+tier = "A"
+palette = "mitteldeutsch"             # game/assets/structures/palettes/mitteldeutsch.json
+# Ownership follows the four state extract outlines inside bounds_m (spec 0010
+# P7 follow-up). R07/R09/R10/R21c are earlier in the registry and keep their
+# own objects; Czechia, Poland, Bavaria and the R07-held Hessian west have no
+# objects in these extracts, so they stay empty here.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# Four extracts in priority order (spec 0010 P3). They are disjoint states;
+# the order only settles a border object that appears in two extracts (the
+# first occurrence wins). Hesse is repinned to the current 2026-12-01 snapshot
+# (R07's 2026-11-29 pin is stale); Sachsen-Anhalt reuses R09's 2026-12-01 pin.
+extracts = ["europe/germany/hessen", "europe/germany/thueringen", "europe/germany/sachsen", "europe/germany/sachsen-anhalt"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
