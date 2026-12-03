@@ -221,7 +221,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
-| MP view range | `iron-skies-wt/mp-view` / `feature/0015-mp-view` | L ernie | `mp-view.md` | shared ViewRangeController for SP + MP client (far LOD, haze from preset); SP bit-identical. (Weather visibility merged `2714ffc`) |
+| Supercharger gears | `iron-skies-wt/supercharger` / `feature/0012-supercharger-gears` | L ernie | `supercharger.md` | optional two-speed/two-stage gear curves (absent = bit-identical); Spitfire XIV climb back inside ±5 %. (MP view range merged `a65febc`) |
 | S2b gunners in the game | `iron-skies-wt/s2b` / `feature/0011-s2b-gunners-game` | L ernie | `s2b.md` | gunners run on bombers in SP/MP, tracers, `--gunner-test`; orchestrator reviews the framed shots. (S2a merged `6cb4d69`) |
 | Torque take-off pilot | `iron-skies-wt/torque-pilot` / `feature/0012-torque-pilot` | P `mai-code-2` (cap 300) | `torque-pilot.md` | core TakeoffPilot (rudder/aileron feedback, throttle advance); torque/gyro back on for Spitfire/Typhoon/Bf 109; B-26B re-validation. (Tricycle harness merged `364e783`) |
 | Terrain stream patch (bug) | `iron-skies-wt/spawn-patch` / `fix/terrain-stream-patch` | C deepseek | `spawn-patch.md` | owner: pale grey/blue patch under the aircraft that fades; reproduced on main at 3,000 m over the Black Forest (t 2–6 s), pre-dates forests. (Forests merged `70eb3c3`; bundles installed locally) |
