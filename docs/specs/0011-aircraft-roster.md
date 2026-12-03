@@ -264,6 +264,19 @@ merge.
 
 ## Changelog
 
+- 2026-12-03 — take-off source-validation pass on
+  `feature/0011-takeoff-validation`. Measured with the closed-loop pilot:
+  B-26B **1,177 m / 35 s / 63.2 m/s** to 15 m (lift-off 1,087 m /
+  62.0 m/s), A-20G **1,181 m / 33 s / 67.7 m/s** (859 m /
+  59.6 m/s), He 111 H-16 **823 m / 24 s / 54.2 m/s** (568 m /
+  50.2 m/s), and Tempest V **667 m / 20 s / 60.8 m/s** (204 m /
+  36.0 m/s). The 20 July 1943 AAF chart still has no B-26B flap setting;
+  T.O. 01-40AL-1 is not openly readable for an A-20G run; the He 111
+  KBA is for H-1/H-5, and its 14 t Anlage 3 roll figures (about 965 m on
+  hard grass / 900 m on concrete; Anlage 2: 1,300 m runway to 20 m at
+  13.6 t) are not matching H-16 metrics; JN.731 supplies the Tempest V
+  11,400 lb loading but no take-off run or flap/unstick figure. No data
+  changed and no column 5 was ticked.
 - 2026-12-03 — tricycle take-off harness (`ab65728`): gear-derived
   tricycle detection, rate-damped full-authority rotation to data
   `takeoffPitchDeg`, optional published `takeoffFlaps`, and a byte-identical
