@@ -1,0 +1,54 @@
+{
+  "source": "build/blueprint-src/spitfire-mk14/spitfire-mk14-FM30-30-1944-p199.png",
+  "source_url": "https://www.maritime.org/doc/id/fm30-30-air/img/sheet199.jpg",
+  "author": "U.S. War Department FM 30-30 / Navy Department BUAER 3, Supplement Two (August 1944), sheet 199",
+  "license": "Public domain",
+  "note": "Recognition card 'SPITFIRE XIV' (R.A.F., Supermarine, England), sheet 199 of the August 1944 Supplement Two to FM 30-30 / BUAER 3 (AN-OPNAV-P24-100). Solid silhouettes: front (top), plan (nose-up) and side (nose-left); printed span 36 ft 10 in (11.23 m) and length 32 ft 8 in (9.96 m). The card is the early production F Mk XIV (razorback fuselage, C wing) as known in August 1944; the target variant is the F Mk XIVe (cut-down rear fuselage, clear-view hood, E wing), so one documented variant band covers the canopy/spine only. The plan's drawn length (220 px) is 7.6 % shorter than its drawn span implies; `views.top.length_m` is the published 9.96 m so the plan is stretched to the published length, a card stylisation recorded in validation.md. The scan is 1000 x 652 px (~24 px/m on the views). US federal government work, public domain (17 U.S.C. 105).",
+  "threshold": 150,
+  "upsample": 4,
+  "close_px": 0,
+  "blob_min_px": 40,
+  "clean": {
+    "input": "docs/art/reference/spitfire-mk14/spitfire-mk14-FM30-30-1944-p199.jpg",
+    "ops": [
+      {
+        "polygon": [
+          [798, 460], [800, 456], [805, 454], [811, 453], [821, 453],
+          [830, 454], [837, 456], [843, 459], [845, 461], [798, 461]
+        ],
+        "value": 0,
+        "why": "ink the clear-view hood glazing inside its drawn frame; the light glazing is background to the flood fill and leaves a notch in the side silhouette (playbook lesson 3)"
+      },
+      {
+        "rect": [775, 489, 882, 500],
+        "value": 255,
+        "why": "erase the drawn extended main wheel, leg and door below the belly; the score renders the model gear-up (render_silhouette.py), so the drawn gear is a non-airframe item like a propeller disc"
+      }
+    ]
+  },
+  "views": {
+    "side": {
+      "crop": [2800, 1720, 3808, 2000],
+      "flip_x": true,
+      "length_m": 9.96,
+      "fill_holes": true,
+      "close_px": 10
+    },
+    "top": {
+      "crop": [2744, 792, 3880, 1712],
+      "rotate": -90,
+      "length_m": 9.96,
+      "span_m": 11.23,
+      "fill_holes": true,
+      "close_px": 10
+    },
+    "front": {
+      "crop": [2760, 464, 3888, 760],
+      "fill_holes": true,
+      "span_m": 11.23,
+      "tolerance_m": 0.05,
+      "close_px": 8,
+      "note": "The card's head-on silhouette is drawn with the gear retracted and the propeller as thin blade lines; the model keeps the published gear and the five-blade prop, so the front IoU is reported, not used to bend the model."
+    }
+  }
+}
