@@ -1,0 +1,331 @@
+{
+  "id": "a20g",
+  "displayName": "Douglas A-20G-20-DO Havoc",
+  "notes": "Twin R-2600-23 attack bomber. Published geometry and weights (24,127 lb normal take-off; 339 mph at 12,400 ft). The aero coefficients, inertia and power curve are engineering estimates shaped to the published anchors; see validation.md.",
+  "takeoff": {
+    "rotateSpeedMs": 50.4
+  },
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 8300.0,
+  "fuelMassKg": 2644.0,
+  "wingAreaM2": 43.18,
+  "wingSpanM": 18.694,
+  "meanChordM": 2.31,
+  "cl0": 0.12,
+  "clAlphaPerRad": 4.8,
+  "clElevatorPerRad": 0.1,
+  "clFlapsPerUnit": 0.3,
+  "alphaStallDeg": 15.5,
+  "stallBlendDeg": 3.0,
+  "cd0": 0.023,
+  "oswaldEfficiency": 0.82,
+  "cdGear": 0.024,
+  "cdFlapsPerUnit": 0.045,
+  "cdRadiator": 0.004,
+  "cyBetaPerRad": 0.35,
+  "cm0": 0.02,
+  "cmAlphaPerRad": -0.55,
+  "cmElevatorPerRad": 0.38,
+  "cmQ": -14.0,
+  "clBetaPerRad": -0.07,
+  "clAileronPerRad": 0.03,
+  "clP": -0.65,
+  "cnBetaPerRad": 0.14,
+  "cnRudderPerRad": 0.055,
+  "cnR": -0.17,
+  "ixxKgM2": 70000.0,
+  "iyyKgM2": 160000.0,
+  "izzKgM2": 190000.0,
+  "maxStaticThrustN": 14000.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.28,
+  "propellerEfficiency": 0.8,
+  "idleRpm": 600,
+  "maxRpm": 2600,
+  "rpmLagSeconds": 1.8,
+  "maxManifoldPressureInHg": 44,
+  "boostLimitSeconds": 300,
+  "coolantMaxC": 120,
+  "oilMaxC": 95,
+  "engines": [
+    {
+      "id": "left",
+      "positionM": [
+        0.46,
+        -2.565,
+        -0.835
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.51,
+      "enginePowerHp": [
+        [
+          0,
+          1060
+        ],
+        [
+          1500,
+          1170
+        ],
+        [
+          3048,
+          1400
+        ],
+        [
+          3780,
+          1350
+        ],
+        [
+          5000,
+          1200
+        ],
+        [
+          6000,
+          1000
+        ],
+        [
+          8000,
+          600
+        ],
+        [
+          10000,
+          300
+        ]
+      ],
+      "maxStaticThrustN": 14000.0,
+      "fuelBurnKgPerSecondAtFullThrottle": 0.28,
+      "propellerEfficiency": 0.8,
+      "idleRpm": 600,
+      "maxRpm": 2600,
+      "rpmLagSeconds": 1.8,
+      "maxManifoldPressureInHg": 44,
+      "boostLimitSeconds": 300,
+      "coolantMaxC": 120,
+      "oilMaxC": 95
+    },
+    {
+      "id": "right",
+      "positionM": [
+        0.46,
+        2.565,
+        -0.835
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.51,
+      "enginePowerHp": [
+        [
+          0,
+          1060
+        ],
+        [
+          1500,
+          1170
+        ],
+        [
+          3048,
+          1400
+        ],
+        [
+          3780,
+          1350
+        ],
+        [
+          5000,
+          1200
+        ],
+        [
+          6000,
+          1000
+        ],
+        [
+          8000,
+          600
+        ],
+        [
+          10000,
+          300
+        ]
+      ],
+      "maxStaticThrustN": 14000.0,
+      "fuelBurnKgPerSecondAtFullThrottle": 0.28,
+      "propellerEfficiency": 0.8,
+      "idleRpm": 600,
+      "maxRpm": 2600,
+      "rpmLagSeconds": 1.8,
+      "maxManifoldPressureInHg": 44,
+      "boostLimitSeconds": 300,
+      "coolantMaxC": 120,
+      "oilMaxC": 95
+    }
+  ],
+  "trimElevatorAuthority": 0.3,
+  "trimAileronAuthority": 0.1,
+  "trimRudderAuthority": 0.22,
+  "flapTravelSeconds": 12.0,
+  "gearTravelSeconds": 12.0,
+  "gear": [
+    {
+      "contact": [
+        -0.34,
+        -2.565,
+        2.03
+      ],
+      "spring": 300000,
+      "damping": 30000,
+      "maxCompression": 0.4,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        -0.34,
+        2.565,
+        2.03
+      ],
+      "spring": 300000,
+      "damping": 30000,
+      "maxCompression": 0.4,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        3.62,
+        0.0,
+        2.03
+      ],
+      "spring": 120000,
+      "damping": 12000,
+      "maxCompression": 0.4,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.7,
+      "braked": false,
+      "steerable": true
+    }
+  ],
+  "weapons": [
+    {
+      "name": ".50 M2 nose gun (left, 1)",
+      "muzzleVelocity": 870,
+      "rpm": 750,
+      "ammo": 350,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        5.09,
+        -0.1,
+        0.55
+      ]
+    },
+    {
+      "name": ".50 M2 nose gun (left, 2)",
+      "muzzleVelocity": 870,
+      "rpm": 750,
+      "ammo": 350,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        5.09,
+        -0.24,
+        0.55
+      ]
+    },
+    {
+      "name": ".50 M2 nose gun (left, 3)",
+      "muzzleVelocity": 870,
+      "rpm": 750,
+      "ammo": 350,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        5.09,
+        -0.38,
+        0.55
+      ]
+    },
+    {
+      "name": ".50 M2 nose gun (right, 1)",
+      "muzzleVelocity": 870,
+      "rpm": 750,
+      "ammo": 350,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        5.09,
+        0.1,
+        0.55
+      ]
+    },
+    {
+      "name": ".50 M2 nose gun (right, 2)",
+      "muzzleVelocity": 870,
+      "rpm": 750,
+      "ammo": 350,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        5.09,
+        0.24,
+        0.55
+      ]
+    },
+    {
+      "name": ".50 M2 nose gun (right, 3)",
+      "muzzleVelocity": 870,
+      "rpm": 750,
+      "ammo": 350,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        5.09,
+        0.38,
+        0.55
+      ]
+    }
+  ],
+  "structuralHealth": 2800.0,
+  "enginePowerHp": [
+    [
+      0,
+      1060
+    ],
+    [
+      1500,
+      1170
+    ],
+    [
+      3048,
+      1400
+    ],
+    [
+      3780,
+      1350
+    ],
+    [
+      5000,
+      1200
+    ],
+    [
+      6000,
+      1000
+    ],
+    [
+      8000,
+      600
+    ],
+    [
+      10000,
+      300
+    ]
+  ]
+}

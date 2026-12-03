@@ -27,6 +27,7 @@ public sealed partial class Gallery : Node3D
         new("c47", "C-47A Skytrain", "Douglas C-47A Skytrain"),
         new("b26b", "B-26B Marauder", "Martin B-26B Marauder"),
         new("b25j", "B-25J Mitchell", "North American B-25J Mitchell"),
+        new("a20g", "A-20G Havoc", "Douglas A-20G-20-DO Havoc"),
         new("b17g", "B-17G Flying Fortress", "Boeing B-17G Flying Fortress"),
         new("lancaster-b1", "Lancaster B.I", "Avro Lancaster B.I"),
         new("he111-h16", "He 111 H-16", "Heinkel He 111 H-16"),

@@ -201,6 +201,29 @@ class MaskBlobTest(unittest.TestCase):
         self.assertFalse(kept[40:42, 40:42].any())
         self.assertEqual(be.drop_small_mask_blobs(mask, 0).tobytes(), mask.tobytes())
 
+class PostCropMaskTest(unittest.TestCase):
+    def test_crops_in_canonical_metres(self) -> None:
+        mask = np.zeros((100, 100), bool)
+        mask[10:90, 10:90] = True
+        spec = {"length_m": 10.0, "span_m": 10.0,
+                "post_crop_m": [1.0, 2.0, 9.0, 8.0]}
+        cropped = be.post_crop_mask(mask, spec)
+        self.assertEqual(cropped.shape, (60, 80))
+        self.assertTrue(cropped.all())
+
+    def test_absent_or_zero_is_identity(self) -> None:
+        mask = np.zeros((20, 20), bool)
+        mask[5:15, 5:15] = True
+        self.assertIs(be.post_crop_mask(mask, {}), mask)
+        self.assertIs(be.post_crop_mask(mask, {"post_crop_m": None}), mask)
+
+    def test_side_without_span_uses_the_length_scale(self) -> None:
+        mask = np.zeros((50, 100), bool)
+        mask[5:45, 5:95] = True
+        spec = {"length_m": 10.0, "post_crop_m": [0.0, 0.0, 10.0, 5.0]}
+        cropped = be.post_crop_mask(mask, spec)
+        self.assertEqual(cropped.shape, (50, 100))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ciemrph1exr85"
+
+[deps]
+
+files=["res://assets/aircraft/a20g/aero.cl.translation", "res://assets/aircraft/a20g/aero.cd.translation", "res://assets/aircraft/a20g/aero.cm.translation"]
+
+source_file="res://assets/aircraft/a20g/aero.csv"
+dest_files=["res://assets/aircraft/a20g/aero.cl.translation", "res://assets/aircraft/a20g/aero.cd.translation", "res://assets/aircraft/a20g/aero.cm.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

@@ -1,0 +1,341 @@
+{
+  "source": "build/blueprint-src/a20g/a20g-p4-cleaned.png",
+  "source_url": "https://paulbudzik.com/models/amt-a20-Havoc/a-20-havoc-tech-manual-info/Douglas-a-20-G-Havoc-Erection--Maintenance-manual.pdf",
+  "author": "U.S. Army Air Forces, AN 01-40AL-2 (1943), Section I Part 2, Figures 8-10",
+  "license": "Public domain",
+  "note": "USAAF AN 01-40AL-2 (1943), Erection and Maintenance Instructions for Army Model A-20G Airplane, general arrangement. Both masks are traced from this sheet: side = p4 Figure 9, plan = p5 Figure 10. US federal work, public domain; pages committed with sibling .LICENSE files. The drawing is the A-20G-1 (47 ft 4 in, 49 in fuselage, no Martin turret); the target A-20G-20-DO deltas (six-gun nose, Martin 250CE turret, 6 in wider upper fuselage, taller fin) are built from the published arrangement and the longer nose is a horizontal stretch. Masks are flood fills of the drawing's own lines; no typed silhouette_polygon. clean.ops erase the page frame, dimension/extension lines that sealed pockets above the wing and rear fuselage, the extended gear and the labels; two short lines re-ink real scan breaks in the wing leading edge, the starboard aileron panel line and the rear-fuselage skin. Crop coordinates are native pixels (upsample 1 on the plan, 2 on the side).",
+  "threshold": 150,
+  "upsample": 1,
+  "blob_min_px": 24,
+  "clean": {
+    "input": "docs/art/reference/a20g/a20g-AN01-40AL-2-p4.png",
+    "output": "build/blueprint-src/a20g/a20g-p4-cleaned.png",
+    "ops": [
+      {
+        "rect": [
+          148,
+          1926,
+          174,
+          2416
+        ],
+        "why": "side: page frame line above the nose tip; the drawn nose touches it, keep only the contact run"
+      },
+      {
+        "rect": [
+          148,
+          2454,
+          174,
+          2625
+        ],
+        "why": "side: page frame line below the nose tip"
+      },
+      {
+        "rect": [
+          155,
+          2278,
+          455,
+          2330
+        ],
+        "why": "side: FUS. REF. LINE text and its leader above the nose; the leader would otherwise join the frame line and set the mask frame"
+      },
+      {
+        "line": [
+          1540,
+          1947,
+          1714,
+          1947
+        ],
+        "width": 6,
+        "why": "side: 55.70 fin-chord dimension extension line left of the fin cap; it is attached to the cap and would add a spur"
+      },
+      {
+        "rect": [
+          1593,
+          1936,
+          1603,
+          2280
+        ],
+        "why": "side: 112 in vertical dimension line between the fin leading edge and the fuselage; stop above the skin so the erase cannot cut the fuselage top"
+      },
+      {
+        "rect": [
+          1630,
+          2083,
+          1698,
+          2107
+        ],
+        "why": "side: 111.40 dimension extension line left of the fin leading edge"
+      },
+      {
+        "rect": [
+          1990,
+          2083,
+          2024,
+          2107
+        ],
+        "why": "side: 111.40 dimension extension line right of the rudder trailing edge"
+      },
+      {
+        "rect": [
+          1634,
+          2104,
+          1649,
+          2210
+        ],
+        "why": "side: 111.40 left extension drop line, erased only above the fin leading edge crossing"
+      },
+      {
+        "rect": [
+          735,
+          2106,
+          1090,
+          2158
+        ],
+        "why": "side: 100.23 (M.A.C.) dimension line and its text above the wing root; the drop lines seal a 3.9 m2 pocket above the fuselage"
+      },
+      {
+        "rect": [
+          742,
+          1936,
+          757,
+          2272
+        ],
+        "why": "side: 100.23 left extension drop line, erased only above the fuselage top"
+      },
+      {
+        "rect": [
+          1072,
+          2100,
+          1088,
+          2272
+        ],
+        "why": "side: 100.23 right extension drop line, erased only above the fuselage top"
+      },
+      {
+        "rect": [
+          2043,
+          1936,
+          2056,
+          2280
+        ],
+        "why": "side: rudder-movement leader bracket outside the rudder trailing edge"
+      },
+      {
+        "rect": [
+          148,
+          2570,
+          2062,
+          2710
+        ],
+        "why": "side: everything below the belly line (the lowest drawn skin is y 2566): prop blade, both gear legs and wheels, static ground line, tyre and station labels"
+      }
+    ]
+  },
+  "clean_sources": [
+    {
+      "input": "docs/art/reference/a20g/a20g-AN01-40AL-2-p5.png",
+      "output": "build/blueprint-src/a20g/a20g-p5-cleaned.png",
+      "ops": [
+        {
+          "rect": [
+            330,
+            1285,
+            960,
+            1395
+          ],
+          "why": "plan: halftone scan band left of the tailplane (30 % dark speckle, not part of the drawing)"
+        },
+        {
+          "rect": [
+            1610,
+            1285,
+            2245,
+            1395
+          ],
+          "why": "plan: halftone scan band right of the tailplane"
+        },
+        {
+          "rect": [
+            960,
+            1210,
+            976,
+            1281
+          ],
+          "why": "plan: 21 FT 2 IN dimension extension drop line above the port tailplane tip"
+        },
+        {
+          "rect": [
+            1594,
+            1210,
+            1608,
+            1281
+          ],
+          "why": "plan: 21 FT 2 IN dimension extension drop line above the starboard tailplane tip"
+        },
+        {
+          "rect": [
+            1604,
+            1280,
+            1910,
+            1512
+          ],
+          "why": "plan: 80 1/4 tailplane chord dimension lines and text right of the tailplane; the extensions touch the tip and elevator trailing edge and seal a pocket"
+        },
+        {
+          "rect": [
+            1370,
+            2388,
+            1600,
+            2412
+          ],
+          "why": "plan: 183.77 dimension line between the fuselage and starboard nacelle; it seals an 8 m2 pocket outside the airframe"
+        },
+        {
+          "rect": [
+            1370,
+            2468,
+            1600,
+            2492
+          ],
+          "why": "plan: 368.96 dimension line between the fuselage and starboard nacelle"
+        },
+        {
+          "rect": [
+            2040,
+            2248,
+            2245,
+            2292
+          ],
+          "why": "plan: 22.96 chord dimension text below the starboard wing trailing edge; the TE line is at y 2241-2245, so the erase starts clear of it"
+        },
+        {
+          "rect": [
+            300,
+            2130,
+            342,
+            2260
+          ],
+          "why": "plan: 39.9 / 10.03 dimension lines left of the port wing tip"
+        },
+        {
+          "rect": [
+            340,
+            2118,
+            348,
+            2228
+          ],
+          "why": "plan: 61 FT 4 IN dimension extension line above the port wing tip (outside the tip curve)"
+        },
+        {
+          "rect": [
+            2218,
+            2238,
+            2234,
+            2716
+          ],
+          "why": "plan: 61 FT 4 IN dimension extension line below the starboard wing tip"
+        },
+        {
+          "line": [
+            1237,
+            1660,
+            1237,
+            1686
+          ],
+          "width": 7,
+          "value": 0,
+          "why": "plan: ink the 4 px scan break in the port rear-fuselage skin at y 1672-1676 (the flood fill otherwise enters the fuselage beside the tailplane)"
+        },
+        {
+          "line": [
+            596,
+            2048,
+            632,
+            2038
+          ],
+          "width": 6,
+          "value": 0,
+          "why": "plan: seal the 4 11/16 in leader junction with the port wing leading edge; the arrowhead leaves a 1 px white channel into the wing"
+        },
+        {
+          "line": [
+            2168,
+            2148,
+            2168,
+            2232
+          ],
+          "width": 5,
+          "value": 0,
+          "why": "plan: seal the starboard aileron panel line/leader channel that lets the flood fill into the outer wing panel"
+        },
+        {
+          "rect": [
+            2158,
+            2140,
+            2176,
+            2234
+          ],
+          "value": 0,
+          "why": "plan: ink the white panel-line channel just inboard of the starboard aileron panel line; it opens into the outer wing panel at the trailing edge"
+        },
+        {
+          "rect": [
+            2140,
+            2140,
+            2176,
+            2230
+          ],
+          "value": 0,
+          "why": "plan: ink the white panel-line channel beside the starboard aileron panel line (the gap migrated as the first patch narrowed it); it opens into the outer wing panel at the trailing edge"
+        }
+      ]
+    }
+  ],
+  "views": {
+    "side": {
+      "crop": [
+        152,
+        1936,
+        2062,
+        2620
+      ],
+      "flip_x": true,
+      "length_m": 14.427,
+      "span_m": 4.65,
+      "upsample": 2,
+      "close_px": 2,
+      "mask_blob_min_px": 400,
+      "note": "AN 01-40AL-2 p4 Figure 9 side elevation (A-20G-1). Nose-left, flip_x. The page frame line is erased above and below the nose tip (the drawn nose touches it); dimension/extension lines that sealed pockets above the wing and rear fuselage, the propeller blade, both wheels and the static texts are erased. span_m 4.65 preserves the drawing's measured fin-top-to-belly height (the drawing is uniform; the published 17 ft 7 in height is 4 % shorter than the drawing's fin-to-ground span, recorded as a scan scale note, not built into the shape). The Martin turret is a G-20 delta absent from the sheet and is counted, not banded (the raw and banded scores are the same to 0.001)."
+    },
+    "top": {
+      "crop": [
+        330,
+        1210,
+        2245,
+        2716
+      ],
+      "source": "build/blueprint-src/a20g/a20g-p5-cleaned.png",
+      "rotate": 90,
+      "flip_y": true,
+      "length_m": 14.427,
+      "span_m": 18.694,
+      "upsample": 1,
+      "close_px": 4,
+      "mask_blob_min_px": 30000,
+      "note": "AN 01-40AL-2 p5 Figure 10 plan (A-20G-1), drawn nose-down; rotate +90 makes it nose-right and flip_y puts starboard at the top. Halftone scan bands, the tailplane-chord and fuselage-to-nacelle dimension lines and the wing-tip extension lines are erased. The drawn plan measures 1870 px span and 1450 px length, so length_m 14.427 / span_m 18.694 keep its uniform aspect ratio. The nacelle fronts include the propeller/spinner disc, which the score renders with blades hidden; it is left in the mask as the drawing's front, not invented geometry. The `exclude_regions_m` bands remove that disc from both the mask and the model at score time (the prop spinner is a valid exclusion, not a variant delta); they cover s 3.13-4.13 m around each prop centre, 1.0 x 3.65 m, and leave the nacelle/cowl outline untouched.",
+      "exclude_regions_m": [
+        [10.50, 4.90, 11.50, 8.55],
+        [10.50, 9.95, 11.50, 13.65]
+      ],
+      "open_mask_px": 5
+    }
+  },
+  "stretch": [
+    {
+      "from_m": 0.45,
+      "to_m": 2.2,
+      "add_m": 0.2,
+      "why": "A-20G-1 to A-20G-20: the six-gun solid nose is 7.875 in (0.200 m) longer than the four-cannon nose (47 ft 4 in to 47 ft 11 7/8 in)."
+    }
+  ]
+}

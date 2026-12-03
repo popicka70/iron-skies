@@ -1,0 +1,51 @@
+{
+  "loadouts": [
+    {
+      "name": "4x500lb-bay",
+      "releaseMode": "salvo",
+      "source": "A-20G internal bomb bay: 2,000 lb (907 kg) in four cells in two columns of two, 4 x 500 lb AN-M64 GP bombs. External wing racks (another 2,000 lb) wait for the S5b visual pass. 668th BS/416th BG A-20G-35-DO 43-9701 (the aircraft's paint) carried the standard internal bay load. Stations are body-frame estimates (origin at the CoG, +X forward, +Y right, +Z down); all are internal (no drag while carried).",
+      "stations": [
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.8,
+            -0.55,
+            1.25
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.8,
+            0.55,
+            1.25
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -0.4,
+            -0.55,
+            1.25
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -0.4,
+            0.55,
+            1.25
+          ],
+          "internal": true
+        }
+      ]
+    }
+  ]
+}

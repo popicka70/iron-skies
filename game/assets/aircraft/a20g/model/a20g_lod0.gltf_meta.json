@@ -1,0 +1,74 @@
+{
+  "id": "a20g",
+  "source": "a20g_lod0.glb",
+  "bounds": {
+    "min": [
+      -9.347,
+      -9.315,
+      -2.0262
+    ],
+    "max": [
+      9.347,
+      5.34,
+      3.7104
+    ],
+    "size": [
+      18.694,
+      14.655,
+      5.7366
+    ]
+  },
+  "expected_span_m": 18.694,
+  "expected_length_m": 14.63,
+  "triangles": 17448,
+  "objects": 29,
+  "meshes": 22,
+  "materials": [
+    "airframe",
+    "dark",
+    "frame",
+    "glass",
+    "metal",
+    "spinner",
+    "tyre"
+  ],
+  "images": [
+    "a20g_camo_ao",
+    "a20g_camo_normal",
+    "a20g_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "GearAxleL",
+    "GearAxleR",
+    "GearHubL",
+    "GearHubR",
+    "GearLegL",
+    "GearLegR",
+    "GearMainL",
+    "GearMainR",
+    "GearNoseAxle",
+    "GearNoseHub",
+    "GearNoseLeg",
+    "GearNoseWheel",
+    "GearTail",
+    "GearWheelL",
+    "GearWheelR",
+    "PropellerBladesL",
+    "PropellerBladesR",
+    "PropellerL",
+    "PropellerR",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}

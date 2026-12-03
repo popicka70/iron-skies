@@ -202,7 +202,11 @@ used to build a bubble-canopy block): cover only the changed canopy/spine band,
 from the windscreen base to the fin root, above the target variant's fuselage
 line, at most ~5.0 x 0.5 m. State the band size and report both the raw and the
 band-excluded IoU; the band-excluded number is the acceptance figure. It is not
-a way to hide a mis-modelled wing, tail or fuselage.
+a way to hide a mis-modelled wing, tail or fuselage. A drawn propeller/spinner
+disc is also a valid exclusion (it is not a variant delta and every other
+aircraft excludes it): use a small band around each propeller centre only, applied
+to both silhouettes, as on the A-20G plan (`[10.50, 4.90, 11.50, 8.55]` and
+`[10.50, 9.95, 11.50, 13.65]` at 100 px/m), and report the raw and banded scores.
 
 `blueprint_extract.py` pads the flood-fill border with **white**, never with the
 surrounding page: a dimension line running through the 12 px pad otherwise seals
@@ -837,6 +841,41 @@ is **31 MB**.
     enclosed white detail but cannot help a leak. Check the mask-on-source for
     white notches inside the skin, and keep the global closing small so
     neighbouring views never weld.
+42. **A dimensioned general arrangement is the better mask source once its
+    drafting lines are treated as the enemy, not its internal detail.** The
+    A-20G rework first rejected the AN 01-40AL-2 sheet for the A-20A card
+    (0.813/0.837) because the flood fill left holes in the lower fuselage. The
+    holes were not the cutaway detail: they were dimension/extension lines
+    that **sealed pockets of outside air** into the mask (the 112 in and
+    111.40 lines above the rear fuselage; the 100.23 M.A.C. line and its two
+    drop lines over the wing root; the plan's 183.77/368.96 lines between the
+    fuselage and the starboard nacelle) plus erases that clipped the outline
+    (the plan's 22.96 chord text band started 4 px above the trailing edge and
+    cut it, hollowing the outer wing; the nose-tip page frame line touched the
+    drawn nose; the port wing's 4 11/16 leader arrowhead left a 1 px channel
+    into the wing). Trace the AN sheet, erase the outside drafting ink and
+    inspect the pocket edges at native scale, then seal only the real scan
+    breaks with a drawn line. **Erasing an object that crosses the skin is the
+    other trap:** the main-wheel rect and the prop disc each sealed the
+    nacelle/cowl front in the drawing, so removing them opened the body; keep
+    the erase below the belly/inside the cowl, or re-ink the cowl mouth.
+    `open_mask_px` is not a general cleaner either: at 9+ it severed the
+    tailplane from the fuselage and `mask_blob_min_px` then dropped the whole
+    tail, which reads as a shape failure (0.92 -> 0.74) with no visible leak.
+    A plan's halftone scan bands and the 30 %-dark page smudges must be erased
+    as rectangles before the fill. Re-loft **all** the vertical stations from
+    the new sheet: the card-based anchors were 0.6-0.8 m too low at the roof
+    and belly, and the nacelle profile ran to s 10.4 while `NACELLE_REAR_S`
+    was 8.05, so the loft folded and put a 2 m nacelle tail where the drawing
+    has none. With the fuselage/wing/fin re-lofted and the nacelle truncated,
+    the AN masks took the A-20G from 0.813/0.837 to **0.934/0.924**; the
+    plan's nacelle fronts include the propeller/spinner disc, so an
+    `exclude_regions_m` band over each disc (applied to mask and render alike)
+    brought the top to **0.936** (do not ink the wing-root fairing the
+    visible-line plan omits, and do not keep the card). Record the drawing's fin-to-ground height when
+    it disagrees with the published figure: the AN sheet is 5.74 m against
+    the 5.36 m published, a 4 % scan scale note; do not compress the drawing
+    to the published height.
 
 ---
 

@@ -194,6 +194,14 @@ def main() -> None:
             ref_align, model_align = outside_band(ref), outside_band(model)
         dy, dx, score = best_alignment(ref_align, model_align, int(args.search * ppm))
 
+        # Raw IoU before any exclude_regions band, so the report can show both
+        # the unbanded and the banded figure. The front-view central band
+        # (`exclude_m`) is a structural exclusion and is kept in both.
+        a_raw, b_raw = place(ref, model, dy, dx)
+        if exclude_m > 0.0:
+            a_raw, b_raw = outside_band(a_raw), outside_band(b_raw)
+        raw_score = iou(a_raw, b_raw)
+
         # Variant bands: a drawing of a different canopy/engine variant can be
         # scored over the unchanged airframe by excluding the documented region
         # from both silhouettes. The region is in drawing-mask metres from the
@@ -216,11 +224,10 @@ def main() -> None:
                 a[:, centre:] = False
                 b[:, centre:] = False
         tolerance_m = float(info.get("tolerance_m", 0.0))
-        raw_score = iou(a, b)
         if tolerance_m > 0.0:
             score = tolerant_iou(a, b, int(round(tolerance_m * ppm)))
         else:
-            score = raw_score
+            score = iou(a, b)
         mean_cm, p95_cm = envelope_error(a, b, ppm)
         overlay(a, b, out / f"{args.aircraft}-overlay-{view}.png")
         scores["views"][view] = {
