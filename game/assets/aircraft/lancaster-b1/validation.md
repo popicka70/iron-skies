@@ -1,0 +1,122 @@
+# Avro Lancaster B.I — flight-model data and validation
+
+**Type:** `lancaster-b1` (tier B, AI-flown heavy bomber).
+**Frame:** body `+X` forward, `+Y` right, `+Z` down, origin at the sim CoG
+(Blender `+Y` nose, `+Z` up, origin at the CoG). Engine, gear, turret and body
+stations are derived from the drawing in that frame; the origin is at a stated
+30 % MAC (see `docs/art/aircraft-references.md`).
+
+## Variant and geometry
+
+| Item | Value | Source / status |
+| --- | --- | --- |
+| Variant | Lancaster B.I, four Merlin XX/22/24 | — |
+| Wing span | 31.09 m (102 ft 0 in) | published |
+| Length | 21.18 m (69 ft 6 in) | published |
+| Wing area | 120.5 m² (1,297 ft² gross) | published; the drawing's net area is 111.9 m² (1,205 ft²) |
+| Mean chord | 3.88 m (3.765 m geometric MAC) | computed from the traced plan |
+| Aspect ratio | 8.02 | computed |
+| Airfoil | NACA 23018 root → 23012 tip | published |
+| Empty weight | 16,738 kg (36,900 lb) | published |
+| Test / gross mass | 29,484 kg (65,000 lb) | published gross; `emptyMassKg` + `fuelMassKg` |
+| Maximum take-off | 30,844 kg (68,000 lb); 31,751 kg (70,000 lb) overload | published |
+| Engines | 4 × Rolls-Royce Merlin 24, 1,610 hp take-off | published; `engines[]` |
+| Propellers | 3-blade de Havilland Hydromatic, 3.96 m (13 ft 0 in) | published |
+| Turbo/supercharger | two-speed, single-stage; the curve's break at 4,500 m is the FS change | estimate |
+| Gear | taildragger; main legs under the inner nacelles at s 6.75, tail wheel at s 17.75 | drawing |
+| Turrets | FN5 nose, FN50 mid-upper, FN20 tail (Nash & Thompson) | published; no pilot-fired guns |
+
+## Measured vs published
+
+All figures at 29,484 kg unless noted. Model values are the `LancasterB1DataTests`
+helpers (equilibrium speed, excess-power climb, stall from the aero table).
+
+| Quantity | Published | Model | Δ | Status |
+| --- | ---: | ---: | ---: | --- |
+| Max speed at 3,505 m (11,500 ft) | 462 km/h (287 mph) | 458 km/h (284.6 mph) | −0.8 % | within ±3 % |
+| Max speed at 4,572 m (15,000 ft) | 443 km/h (275 mph) | 453 km/h (281.5 mph) | +2.4 % | reported |
+| Max speed at 5,913 m (19,400 ft) | 419 km/h (260 mph) | 419 km/h (260.5 mph) | +0.2 % | reported |
+| Climb at 2,804 m (9,200 ft), 90 m/s | 3.66 m/s (720 ft/min at 63,000 lb; 3.55 at 65,000 lb) | 3.67 m/s | +3.4 % | within ±5 % |
+| Clean stall, 29,484 kg | 169 km/h (105 mph at 65,000 lb) | 168 km/h | −0.6 % | within ±5 % |
+| Service ceiling | 7,010 m (23,000 ft) | ≈6,900 m | −1.6 % | reported |
+| Cruise at 4,572 m | 322 km/h (200 mph) | not fixed by the sim (no cruise power detent) | — | gap |
+| Take-off to 50 ft | 1,420 m (1,550 yd) at mean weight (~60,000 lb) | 1,218 m to 15 m AGL at 65,000 lb (harness) | — | see below |
+| Three-point stance | not published as an angle | 4.4° nose-high (design); 3.0–6.5° band in `LancasterB1_SettlesOnItsGearNoseUp` | — | stated |
+
+Sources: late-B.I speed/ceiling/stall figures from the Lancaster Archive
+(`lanc_dims_weight.htm`, quoting the production performance data) and the
+A&AEE Lancaster I climb/level-speed report (JB127, wwiiaircraftperformance.org);
+720 ft/min at 63,000 lb / 9,200 ft from the published summary; take-off to
+50 ft 1,420 m at mean weight from the same archive page.
+
+## The power curve is a compromise
+
+The sim has one engine curve and no separate take-off / climb / combat ratings.
+The table above is matched with a curve that gives **1,200 hp at sea level**
+falling to 1,080 hp at 3,500 m and 900 hp at 5,900 m, i.e. a **max-continuous
+class** curve rather than the 1,610 hp take-off rating. Consequences:
+
+- The static thrust cap (`maxStaticThrustN` 24,000 N per engine) is an estimate
+  from momentum theory for a 3.96 m prop at take-off power (the ideal actuator
+  disc gives ~35 kN; 24 kN is a 0.7 factor). It sets the take-off run; the
+  cruise/climb numbers use the power curve, so the two do not fight.
+- The 1,610 hp take-off rating is not modelled as a separate power mode; the
+  take-off run is therefore a thrust-cap calibration, not a power validation.
+- The published sea-level speed (245 mph) is an early B.I figure at a different
+  rating; the model's 273 mph at sea level follows the late-B.I curve and is not
+  used as a gate.
+
+## Aero table
+
+`tools/gen_lancaster_b1_aero.py` writes `aero.csv` (α −10…30°). `CL(α)` is
+linear at 4.55/rad to 15°, then blends to a flat-plate value; `CD(α)` is
+`CD0 + CL²/(πeAR)` plus a post-stall rise; `Cm(α)` is linear with a −0.55/rad
+static margin. **Estimated:** `CD0` 0.018, `e` 0.70, `CLmax` 1.80, the inertia
+(380/950/1,050 t·m²) and the tail-volume coefficients. `e` was tuned down from
+0.80 to 0.70 to fit the published climb without breaking the top speed (the
+induced-drag term matters at the climb CL of 0.64; playbook lesson 9).
+
+## Engines, asymmetric thrust and feathering
+
+`engines[]` order is `left-inner`, `right-inner`, `left-outer`, `right-outer`;
+the visual contract nodes are `PropellerL1/R1/L2/R2` in the same order. Positions
+are the drawing's nacelle axes and spinner stations in the CoG frame. Inner
+engines rotate clockwise seen from behind, outer counter-clockwise (the
+Lancaster's handed Merlins). One engine feathered and two engines out on the
+same side are covered by `LancasterB1DataTests` (bounded, finite, no claim of a
+two-engine ceiling). Windmilling/feather drag coefficients are the ADR-0012
+estimates.
+
+## Gear, stance and takeoff
+
+- Main contacts `[+0.44, ±3.50, +2.54]` in sim body axes (x forward, y right,
+  z down), tail `[−10.56, 0, +1.70]`. Main legs 420 kN/m, 0.50 m travel;
+  tail 150 kN/m, 0.35 m. Static compression 0.33 m main / 0.08 m tail, inside
+  the `GearSupportTests` 75 % limit.
+- Three-point stance: the main contact is 2.54 m below the datum at s 6.75 and
+  the tail 1.70 m at s 17.75 (wheelbase 11.0 m), so the airframe sits
+  `atan(0.84 / 11.0) = 4.4°` nose-high. No published three-point angle was
+  found; the value is computed from the model gear and checked by
+  `LancasterB1_SettlesOnItsGearNoseUp` (3.0–6.5°).
+- `--takeoff-test --aircraft lancaster-b1`: **success at 1,218 m (31 s,
+  63.2 m/s)** with `takeoff.rotateSpeedMs` 51.8 m/s (1.15 × the 45 m/s
+  take-off-flap stall). Published 1,420 m to 50 ft at mean weight; the model's
+  test mass is 65,000 lb and the harness measures 15 m AGL, so the shorter run
+  is partly the different criterion and partly the conservative static-thrust
+  model used by the other types.
+
+## Weapons
+
+None in column 6: the Lancaster has no pilot-fired guns (all ten .303 are in
+the FN5/FN50/FN20 turrets) and the bomb load is S5. `weapons` stays empty; the
+data test asserts it, so column 6 does not silently gain a fixed gun.
+
+## Known gaps
+
+- One power curve (max-continuous class); the 1,610 hp take-off rating and the
+  FS/MF gear change are folded into a single altitude curve.
+- No separate cruise power detent; cruise speed is quoted, not regressed.
+- The static-thrust cap is an estimate; take-off distance is sensitive to it.
+- No turrets/gunners (S2) and no bombs (S5), so the mass includes a fuel/load
+  ballast rather than an actual bomb load.
+- Propeller maps, P-factor and slipstream are out of scope (ADR-0012).

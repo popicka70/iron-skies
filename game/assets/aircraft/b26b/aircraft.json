@@ -2,6 +2,9 @@
   "id": "b26b",
   "displayName": "Martin B-26B Marauder",
   "notes": "Twin R-2800-43 medium bomber. Published geometry and weights (37,000 lb at the 282 mph/15,000 ft anchor); aero coefficients, inertia and the power curve are engineering estimates shaped to the published anchors. See validation.md.",
+  "takeoff": {
+    "rotateSpeedMs": 58.6
+  },
   "aeroTable": "aero.csv",
   "emptyMassKg": 10900.0,
   "fuelMassKg": 2600.0,

@@ -125,3 +125,21 @@ and the 832 m takeoff must stay 832 m.
   traffic keeps its existing packet size.
 - Windmilling/feather drag coefficients are engineering estimates until a propeller
   map or test data exists.
+
+## Addendum (2026-12-02, spec 0011 S3): engine `type`
+
+The `engines[]` entry gains an optional `type` key: `"piston"` (default, the model above)
+or `"jet"` (turbojet, `Propulsion/JetEngineModel.cs`). Absent `type` is `"piston"`, so every
+existing aircraft and the single-engine golden trajectories are byte-identical; the turbojet
+is selected only by an explicit `type: "jet"`. Both models implement `IEngineModel`
+(`Step` + `ThrustN`), so the simulator holds one array and never branches on the concrete
+type in the hot path. The turbojet's spool/thrust/handling/fuel model is documented in
+`docs/architecture/flight-model.md` §4 (Jumo 004B data, cited; estimates marked).
+
+The per-engine snapshot block (types 9/10) is unchanged in size: the existing per-engine
+"feathered" byte becomes a flags byte — bit 0 feathered, **bit 1 flamed out**. Piston engines
+always write bit 1 = 0, so the Ju 88 and every existing multi-engine snapshot are byte-identical;
+a flamed-out jet sets bit 1 so a client can render the flame-out. The relight timer is not sent
+(it is a deterministic function of the flamed-out state and the flight condition, reconstructed
+by the client). Replay v2 needs no change: the jet state is rebuilt by re-simulating the
+per-engine throttle frames from the initial state.

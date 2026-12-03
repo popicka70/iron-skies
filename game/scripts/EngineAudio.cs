@@ -21,6 +21,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
     private double _rpmTarget;
     private double _rpmTarget2;
     private bool _hasSecondEngine;
+    private bool _flamedOut;
     private double _throttleTarget;
     private double _speedTarget;
     private double _rpm;
@@ -53,6 +54,10 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         _rpmTarget = sim.EngineRpm;
         _throttleTarget = throttle;
         _speedTarget = sim.Telemetry.SpeedMs;
+
+        // A flamed-out turbojet (spec 0011 S3) has no combustion: drop the firing tone so
+        // only the windmill/wind remains. Always false for a piston engine.
+        _flamedOut = sim.EngineFlamedOutAt(0);
 
         // Two voices cover a twin exactly; for three or four engines the second voice
         // is the mean of the remaining engines (the generator mixes two oscillators).
@@ -107,6 +112,10 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                 + Math.Sin(4.0 * Math.PI * _phaseProp) * 0.22;
             double firingPulse = Math.Sin(2.0 * Math.PI * _phaseFiring) * 0.20
                 + Math.Sin(4.0 * Math.PI * _phaseFiring) * 0.08;
+            if (_flamedOut)
+            {
+                firingPulse = 0.0;
+            }
 
             double second = 0.0;
             if (_hasSecondEngine)

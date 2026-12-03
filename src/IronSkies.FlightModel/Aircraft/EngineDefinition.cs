@@ -25,6 +25,16 @@ public sealed class EngineDefinition
 {
     public required string Id { get; init; }
 
+    /// <summary>
+    /// Engine type: <c>"piston"</c> (default, the pre-S3 model) or <c>"jet"</c> (turbojet,
+    /// spec 0011 S3). An absent type is <c>"piston"</c>, so every existing aircraft is
+    /// byte-identical.
+    /// </summary>
+    public string Type { get; init; } = "piston";
+
+    /// <summary>True when this is a turbojet (selects <see cref="JetEngineModel"/>).</summary>
+    public bool IsJet => string.Equals(Type, "jet", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Engine/propeller position in body axes (+X forward, +Y right, +Z down), metres from the CoG.</summary>
     public Vec3 PositionBody { get; init; }
 
@@ -111,6 +121,13 @@ public sealed class EngineDefinition
         {
             throw new InvalidOperationException(
                 $"{aircraftId}: engine '{Id}' propellerInertiaKgM2 must be 0…100.");
+        }
+
+        if (!string.Equals(Type, "piston", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(Type, "jet", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' type must be 'piston' or 'jet'.");
         }
     }
 }

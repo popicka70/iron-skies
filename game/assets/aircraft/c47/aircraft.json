@@ -2,6 +2,9 @@
   "id": "c47",
   "displayName": "Douglas C-47A Skytrain",
   "notes": "Twin R-1830-92 transport data set. Aero coefficients, inertia and the power curve are engineering estimates shaped to the published C-47A anchors; see validation.md.",
+  "takeoff": {
+    "rotateSpeedMs": 36.8
+  },
   "aeroTable": "aero.csv",
   "emptyMassKg": 8500.0,
   "fuelMassKg": 2000.0,

@@ -90,7 +90,7 @@ public sealed partial class AircraftVisual : Node3D
     private void ResolveNodes()
     {
         _propellers.Clear();
-        foreach (string name in new[] { "Propeller", "PropellerL", "PropellerR" })
+        foreach (string name in new[] { "Propeller", "PropellerL", "PropellerR", "PropellerL1", "PropellerR1", "PropellerL2", "PropellerR2" })
         {
             if (FindChild(name, true, false) is Node3D propeller)
             {
@@ -289,6 +289,8 @@ public sealed partial class AircraftVisual : Node3D
             "ju88-a4" => 14.36f,
             "c47" => 19.43f,
             "b26b" => 17.726f,
+            "b17g" => 22.78f,
+            "lancaster-b1" => 21.18f,
             "p51d-25" => 9.83f,
             "fw190-a8" => 9.00f,
             "p47d-25" => 11.00f,
@@ -322,6 +324,8 @@ public sealed partial class AircraftVisual : Node3D
             "ju88-a4" => 1.70f,
             "c47" => 1.7525f,
             "b26b" => 2.055f,
+            "b17g" => 1.765f,
+            "lancaster-b1" => 1.98f,
             "p51d-25" => 1.70f,
             "fw190-a8" => 1.65f,
             "p47d-25" => 1.855f,
@@ -365,7 +369,8 @@ public sealed partial class AircraftVisual : Node3D
         double rpm0 = sim.EngineRpmAt(0);
         double rpm1 = sim.EngineCount > 1 ? sim.EngineRpmAt(1) : rpm0;
         double rpm2 = sim.EngineCount > 2 ? sim.EngineRpmAt(2) : rpm1;
-        UpdateEngines(rpm0, rpm1, rpm2, sim.FlapPosition, sim.GearPosition, delta);
+        double rpm3 = sim.EngineCount > 3 ? sim.EngineRpmAt(3) : rpm2;
+        UpdateEngines(rpm0, rpm1, rpm2, rpm3, sim.FlapPosition, sim.GearPosition, delta);
         UpdateNeedles(sim);
         _damageDecals?.Update(sim.Damage);
     }
@@ -404,10 +409,10 @@ public sealed partial class AircraftVisual : Node3D
     }
 
     public void UpdateExternal(double rpm, double flapPosition, double gearPosition, double delta) =>
-        UpdateEngines(rpm, rpm, rpm, flapPosition, gearPosition, delta);
+        UpdateEngines(rpm, rpm, rpm, rpm, flapPosition, gearPosition, delta);
 
     private void UpdateEngines(
-        double rpm0, double rpm1, double rpm2,
+        double rpm0, double rpm1, double rpm2, double rpm3,
         double flapPosition, double gearPosition, double delta)
     {
         if (_fallbackPlane is not null)
@@ -430,7 +435,8 @@ public sealed partial class AircraftVisual : Node3D
             {
                 0 => rpm0,
                 1 => rpm1,
-                _ => rpm2,
+                2 => rpm2,
+                _ => rpm3,
             };
             float rpmFraction = (float)(rpm / 3000.0);
             _propellers[i].RotateZ(rpmFraction * 90.0f * (float)delta);

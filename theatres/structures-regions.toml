@@ -1,4 +1,4 @@
 # Structure regions in priority order (= spec 0010 region table order). A cell or
 # block belongs to the first listed region whose bounds contain its south-west
 # corner. Bounds come from each region's own structures.toml; never repeat them here.
-regions = ["normandy-1944", "seine-cotentin-1944", "paris-1944", "england-southeast-1944", "pas-de-calais-1944", "low-countries-1944", "rhine-ruhr-1944", "wallonia-ardennes-1944", "upper-rhine-1944", "saar-pfalz-1944", "champagne-lorraine-1944", "brittany-1944", "loire-1944", "germany-north-1944", "germany-south-austria-1944"]
+regions = ["normandy-1944", "seine-cotentin-1944", "paris-1944", "england-southeast-1944", "pas-de-calais-1944", "low-countries-1944", "rhine-ruhr-1944", "wallonia-ardennes-1944", "upper-rhine-1944", "saar-pfalz-1944", "champagne-lorraine-1944", "brittany-1944", "loire-1944", "germany-north-1944", "germany-south-austria-1944", "england-wales-1944", "scotland-north-england-1944"]

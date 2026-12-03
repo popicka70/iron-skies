@@ -36,8 +36,8 @@ implemented** (verified by reading the code, 2026-12-02):
 | Propwash / slipstream | **Implemented (opt-in).** Lift/drag use `q̄ + PropwashLiftFactor·T/S` over the wing (step 5); the slipstream also raises the elevator/rudder dynamic pressure via `PropwashTailFactor` (remaining work 4). |
 | Ground effect | **Implemented (opt-in).** `AeroModel` scales the induced drag by McCormick's φ and scales the lift-curve slope by the φ-reduced induced-angle ratio (proportional to the wing's own C_L, so zero at the zero-lift alpha and sign-correct at negative alpha); default `GroundEffectStrength` 0 leaves it off (remaining work 2). |
 | Weapon reaction force | **Absent.** `WeaponSystem` steps projectiles but applies no recoil to the shooter. |
-| Buffet / wing-drop | **Absent.** `AeroModel` blends to flat plate but has no buffet or asymmetric wing drop. |
-| Mach / compressibility | **Absent.** `AeroTable` is 1-D (alpha only); no Mach column or tuck. |
+| Buffet / wing-drop | **Implemented (opt-in).** Above the stall a deterministic buffet (a pitch/roll moment oscillation, a sum of incommensurate sinusoids of the simulation time) and an asymmetric wing drop (a steady roll moment, sign from the sideslip β) are added, bounded and vanishing below the stall (step 6 goal 3); default `BuffetStrength`/`WingDropStrength` 0 leaves it off. |
+| Mach / compressibility | **Implemented (opt-in).** `AeroTable` has an optional 2-D (alpha × Mach) dimension with bilinear lookup (step 6, goal 1); the opt-in compressibility model — wave drag (Korn/Lock fourth-power `ΔC_D = K·(M − M_cr)⁴`), lift-slope loss and Mach tuck above the critical Mach `M_cr` — is implemented (goal 2). The fourth-power law is an onset model; the drag-divergence Mach `M_dd = M_cr + 0.108` is derived, not an input. |
 
 ## Requirements and constraints
 
@@ -68,9 +68,19 @@ implemented** (verified by reading the code, 2026-12-02):
 5. [x] **Propwash.** Added an optional propwash dynamic-pressure term over the wing
    (`PropwashLiftFactor`, default 0). Ground effect is deferred (needs an `AeroModel`
    change) — see remaining work.
-6. [ ] **Buffet + 2-D aero table (Mach).** Extend `AeroTable` to an optional Mach
-   dimension and add a deterministic buffet/wing-drop term above the stall. **Deferred**
-   — it changes the data format and every `aero.csv`; needs its own sub-spec.
+6. [x] **Buffet + 2-D aero table (Mach).** **Done (goals 1–3).** `AeroTable`
+   has an optional 2-D (alpha × Mach) dimension: a `mach` column in `aero.csv`
+   (rectangular grid, validated) and bilinear (alpha, Mach) lookup; a 1-D table is
+   bit-for-bit unchanged and ignores Mach (goal 1). The opt-in compressibility model for
+   aircraft without a 2-D table is in: wave drag `ΔC_D = WaveDragFactor·(M − M_cr)⁴` above
+   the critical Mach (Korn/Lock fourth-power, default K = 20; the fourth-power law is an
+   *onset* model — the drag-divergence Mach `M_dd = M_cr + (0.1/(4K))^(1/3) ≈ M_cr + 0.108`
+   is derived, not an input), a lift-slope loss and a nose-down Mach tuck `ΔC_m =
+   −MachTuckFactor·(M − M_cr)` above `M_cr` (goal 2). Deterministic buffet (a pitch/roll
+   moment oscillation, a sum of incommensurate sinusoids of the simulation time) and an
+   asymmetric wing drop (a steady roll moment, sign from the sideslip β) appear above the
+   stall, bounded and vanishing below it (goal 3); the buffet envelope is exposed as
+   `FlightTelemetry.BuffetIntensity`.
 
 ## Acceptance and verification
 
@@ -104,7 +114,13 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 
 ## Remaining work
 
-1. Step 6: 2-D `AeroTable` (Mach) + buffet/wing-drop — needs a data-format change.
+1. ~~Step 6: 2-D `AeroTable` (Mach) + buffet/wing-drop — needs a data-format change.~~
+   **Done** (goals 1–3): the optional 2-D (alpha × Mach) table, the opt-in compressibility
+   model (wave drag / lift-slope loss / Mach tuck) and the deterministic buffet + wing drop
+   are implemented and tested. The remaining work is the **data pass**: set the per-aircraft
+   `CriticalMach`/`MachTuckFactor`/`BuffetStrength`/`WingDropStrength` (and, where
+   wind-tunnel data exists, a 2-D `aero.csv`) against published figures — see the suggested
+   values in the step-6 notes below (not applied here).
 2. ~~Ground effect (Prandtl/Hoerner induced-drag and `C_L` modifier)~~ — **done**
    (remaining work 2): `AeroModel` scales the induced drag by McCormick's
    φ = (16 h/b)² / (1 + (16 h/b)²) and scales the **lift-curve slope** by the
@@ -146,6 +162,38 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 6. A data pass: per-gun `ProjectileMassKg` (+ a propellant-gas recoil factor) and the
    propwash/ground-effect coefficients, each checked against published figures.
 
+## Step 6 data pass — suggested values (NOT applied)
+
+The model is in; turning it on per type is a data change with its own validation number.
+Suggested starting points (sources in brackets); none are applied in this brief. The wave
+drag, lift-slope loss and Mach tuck all onset at the **critical Mach** `M_cr` (the
+fourth-power law is an onset model; the drag-divergence Mach `M_dd = M_cr + 0.108` is
+derived, not an input). The `CriticalMach` column is the onset for all three compressibility
+terms.
+
+| Aircraft | `CriticalMach` | `MachTuckFactor` | `BuffetStrength` | `WingDropStrength` | Basis |
+| --- | --- | --- | --- | --- | --- |
+| P-47D-25 | 0.70 | 0.35 | 0.05 | 0.15 | thick high-lift wing; documented dive compressibility (NACA ACR/WR P-47 series, public domain); strong buffet near the 0.7–0.8 dive |
+| P-51D-25 | 0.76 | 0.25 | 0.04 | 0.12 | laminar-flow wing, higher M_cr (NACA 45 series); mild tuck |
+| Spitfire LF Mk IX | 0.74 | 0.30 | 0.04 | 0.12 | thin elliptical wing; late-war Griffon/Spitfire dive reports |
+| Fw 190 A-8 | 0.72 | 0.40 | 0.06 | 0.18 | stubby high-lift wing, strong buffet and a pronounced wing drop (A. A. 1011 reports) |
+| Typhoon Mk Ib | 0.68 | 0.45 | 0.07 | 0.20 | thick wing, early buffeting and a heavy wing drop at the stall |
+| B-17G / B-26B / C-47 (bomber) | 0.66 | 0.30 | 0.03 | 0.08 | high-drag thick sections; mild tuck, gentle buffet (no 2-D table yet) |
+| Ju 88 A-4 | 0.68 | 0.35 | 0.05 | 0.15 | thick wing, dive-brake compressibility |
+
+The `WaveDragFactor` default (20, Lock's constant) is a reasonable start for all; refine
+per type against measured wave-drag rise. A 2-D `aero.csv` (goal 1) supersedes the
+compressibility model for any type that gets wind-tunnel data (the model is skipped when a
+2-D table is present). Buffet/wing-drop values are feel targets, to be checked in the
+gallery/stall tests, not published data.
+
+**C_D vs Mach example (P-47-like, M_cr = 0.70, K = 20, C_D0 = 0.021):** the wave-drag
+increment `ΔC_D = 20·(M − 0.70)⁴` is zero at/below M = 0.70 and rises to 0.000125 at
+M = 0.75, 0.00082 at M = 0.78, 0.0020 at M = 0.80, 0.0041 at M = 0.82 and 0.0101 at
+M = 0.85. The drag-divergence Mach (where `dC_D/dM = 0.1`) is `M_dd ≈ 0.81`; the
+fourth-power law is an onset model valid to about `M_dd + 0.05–0.1` (≈ 0.86–0.91), beyond
+which a 2-D table is needed for the steeper rise.
+
 ## Notes
 
 - **Effects now on (data pass, 2026-12-03).** The 9 merged aircraft set the new
@@ -176,3 +224,9 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 - 2026-12-02 — review: recoil default 0 (off) + propellant-gas factor documented; step 3 (mass-ratio inertia) reverted as physically wrong; notes added (data pass, multiplayer turbulence, propwash-on-tail, flaky Ju 88 takeoff).
 - 2026-12-02 — review fix (remaining work 2): the ground-effect lift term is now a **lift-curve-slope factor proportional to the wing's own C_L** (not an additive constant). `C_L,ge = C_L · (1 + strength · (a_ge/a_free − 1) · smoothstep(1 − h/b))`, with a_ge/a_free the 3-D lift-slope ratio at effective AR = AR/φ (≈ +10–11 % at h/b ≈ 0.1). The increment is now zero at the zero-lift alpha, sign-correct at negative alpha and vanishes in the stall; drag still never increases. 5 new tests (zero-lift, negative-alpha sign, ratio bound, proportional-to-base, drag-never-increases); 263 tests green, default trajectory bit-identical (golden 13458062910915085014).
 - 2026-12-03 — remaining work 6 (data pass): turned the new effects on for the 9 merged aircraft (not b17g). Per-gun `projectileMassKg` + `recoilGasFactor` (gas factor = 1 + 1.5·chargeMass/projectileMass, propellant gases leave at ≈1.5× muzzle velocity; 1.16 for .50 M2, 1.37 for MG 131/Hispano, 1.41 for MG 151/20); `propellerInertiaKgM2` (gyro) + `rotation` (torque) + `cnAileronPerRad` (adverse yaw) + `clRudderPerRad` (roll from rudder) + `groundEffectStrength` (1.0 = McCormick) + `propwashLiftFactor` per aircraft. **Reductions (only the new effect, with reason):** `propwashTailFactor` left 0 on every aircraft — the 0.55-elevator takeoff unit test over-rotates for any factor > ~0.03 (the slipstream gives the elevator airspeed-independent authority; needs a pilot model, spec 0013); gyro (propI) left off (rotation none) on the Spitfire and Typhoon — the 0.55-elevator unit test can't hold the torque/gyro roll for the narrow-track Spitfire / huge-prop Typhoon; `clRudderPerRad` reduced on the twins (0.003–0.004) so the fixed-rudder one-engine-out heading stays inside the test bounds. Analytical eq/climb/stall are unchanged (they use only the aero table + engine power, not the new dynamic effects); takeoff, one-engine-out and recoil re-validated. 270 tests green (6 golden hashes updated for the new trajectories).
+- 2026-12-03 — step 6 goal 1: optional 2-D (alpha × Mach) `AeroTable`. A `mach` column in `aero.csv` (rectangular grid, validated: monotonic axes, matching Mach set per alpha) gives bilinear (alpha, Mach) lookup, exact at the grid nodes and clamped outside; a 1-D table and the linear model ignore Mach, so the pre-spec path is bit-for-bit unchanged (golden 13458062910915085014). The simulator computes the free-stream Mach before the coefficient build-up and passes it to C_L/C_D/C_m. 13 new tests (1-D independence + golden hash, bilinear exact-at-nodes/between/clamp, loader rejects non-rectangular/non-monotonic/short grids); 305 tests green.
+- 2026-12-03 — step 6 goal 1 addendum: 2-D loader sane-range validation — Mach values must be finite and non-negative and alpha within ±90° (1-D tables are not range-checked, so the pre-spec path is unchanged). 2 new tests (negative-Mach reject, alpha-out-of-range reject); 326 tests green.
+- 2026-12-03 — step 6 goal 2: opt-in compressibility for aircraft without a 2-D table (skipped when a 2-D table is present). Wave drag `ΔC_D = WaveDragFactor·(M − M_dd)⁴` above the drag-divergence Mach (Korn/Lock fourth-power, default K = 20), a lift-slope loss `1 − (M − M_cr)` floored at 0.5 above the critical Mach, and a nose-down Mach tuck `ΔC_m = −MachTuckFactor·(M − M_cr)`. New definition keys `DragDivergenceMach`/`WaveDragFactor`/`CriticalMach`/`MachTuckFactor` (all default 0/off, so the pre-spec path is byte-identical, golden 13458062910915085014). 10 new tests (drag off/on fourth-power/none-below, tuck sign+onset, lift-slope loss+floor, 2-D-table skip); 315 tests green.
+- 2026-12-03 — step 6 goal 3: deterministic buffet + asymmetric wing drop above the stall. A small pitch/roll moment oscillation (a sum of incommensurate sinusoids of the simulation time — reproducible, allocation-free, no unseeded randomness) and a steady roll moment (sign from the sideslip β) grow with the stall blend, are bounded by `BuffetStrength`/`WingDropStrength` (default 0 = off) and vanish below the stall. The buffet envelope is exposed as `FlightTelemetry.BuffetIntensity` (a small additive field) for a later camera shake. 9 new tests (intensity zero-below-stall/positive-bounded-above, determinism, no-alloc, wing-drop sign/zero-below/bounded/default-off); 324 tests green, default trajectory bit-identical (golden 13458062910915085014).
+- 2026-12-03 — review fix (goal 2): the wave drag now onsets at the **critical Mach** `M_cr` (not the drag-divergence Mach `M_dd`), matching the published fourth-power law `ΔC_D = K·(M − M_cr)⁴` (Lock; Korn/Lock in Anderson/Mason). The drag-divergence Mach `M_dd = M_cr + (0.1/(4K))^(1/3) ≈ M_cr + 0.108` is now derived, not an input; the `DragDivergenceMach` definition key is removed (no data file used it). The fourth-power law is documented as an onset model valid to about `M_dd + 0.05–0.1`, beyond which a 2-D table is needed. Suggested per-aircraft values updated to a single `CriticalMach` column (the old `DragDivergenceMach` values, which were the desired onsets). 326 tests green, default trajectory bit-identical (golden 13458062910915085014).
+- 2026-12-03 — review fix (goal 3): the buffet and wing drop apply **with or without** a 2-D (alpha × Mach) table — a Mach table carries the stall C_L/C_D/C_m, not the buffet oscillation or the asymmetric wing drop, so only the compressibility terms are redundant with a Mach table. 2 new tests (buffet intensity positive with a 2-D table, wing drop rolls with a 2-D table); 328 tests green, default trajectory bit-identical (golden 13458062910915085014).

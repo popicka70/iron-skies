@@ -83,6 +83,50 @@ public sealed class AircraftDefinition
     /// </summary>
     public EngineRotation Rotation { get; init; }
 
+    /// <summary>
+    /// Lock fourth-power wave-drag constant <c>K</c> in <c>ΔC_D = K · (M − M_cr)⁴</c>.
+    /// Default 20 (Lock's fourth-power law, a typical transport/fighter value); only used
+    /// when <see cref="CriticalMach"/> &gt; 0. The fourth-power law is an <em>onset</em>
+    /// model: the drag-divergence Mach <c>M_dd</c> (where <c>dC_D/dM = 0.1</c>) follows as
+    /// <c>M_dd = M_cr + (0.1 / (4·K))^(1/3) ≈ M_cr + 0.108</c>; the law is valid up to
+    /// about <c>M_dd + 0.05–0.1</c>, beyond which a 2-D (alpha × Mach) table is needed.
+    /// </summary>
+    public double WaveDragFactor { get; init; } = 20.0;
+
+    /// <summary>
+    /// Critical Mach <c>M_cr</c>, 0 (default) = off. Above <c>M_cr</c> the lift-curve slope
+    /// falls (lift-slope loss), a nose-down pitching-moment shift (Mach tuck) appears
+    /// (<c>ΔC_m = −MachTuckFactor · (M − M_cr)</c>), and the wave drag rises by the
+    /// Korn/Lock fourth-power law (<c>ΔC_D = WaveDragFactor · (M − M_cr)⁴</c>). Only used
+    /// when the aircraft has no 2-D (alpha × Mach) <see cref="AeroTable"/>. See
+    /// <see cref="Aero.AeroModel"/>.
+    /// </summary>
+    public double CriticalMach { get; init; }
+
+    /// <summary>
+    /// Mach-tuck factor: the nose-down <c>C_m</c> slope above <see cref="CriticalMach"/>
+    /// (<c>ΔC_m = −MachTuckFactor · (M − M_cr)</c>). 0 (default) = no tuck; only used when
+    /// <see cref="CriticalMach"/> &gt; 0.
+    /// </summary>
+    public double MachTuckFactor { get; init; }
+
+    /// <summary>
+    /// Buffet strength, 0 (default) = off. Above the stall (<c>|α| &gt; α_stall</c>) a small
+    /// deterministic pitching/rolling moment oscillation is added, growing with the stall
+    /// blend and bounded by this value (spec 0012 step 6 goal 3). The oscillation is a
+    /// deterministic function of the simulation time (a sum of incommensurate sinusoids), so
+    /// it is reproducible and allocation-free; it vanishes below the stall.
+    /// </summary>
+    public double BuffetStrength { get; init; }
+
+    /// <summary>
+    /// Wing-drop strength, 0 (default) = off. Above the stall a steady asymmetric rolling
+    /// moment grows with the stall blend, its sign chosen deterministically from the state
+    /// (the sideslip angle β; +1 when β ≈ 0), bounded by this value (spec 0012 step 6
+    /// goal 3). It vanishes below the stall.
+    /// </summary>
+    public double WingDropStrength { get; init; }
+
     // Drag
     public double Cd0 { get; init; } = 0.021;
     public double OswaldEfficiency { get; init; } = 0.80;

@@ -1,0 +1,80 @@
+{
+  "id": "lancaster-b1",
+  "source": "lancaster-b1_lod0.glb",
+  "bounds": {
+    "min": [
+      -15.545,
+      -13.9687,
+      -2.54
+    ],
+    "max": [
+      15.545,
+      7.1695,
+      3.73
+    ],
+    "size": [
+      31.09,
+      21.1382,
+      6.27
+    ]
+  },
+  "expected_span_m": 31.09,
+  "expected_length_m": 21.18,
+  "triangles": 25844,
+  "objects": 35,
+  "meshes": 25,
+  "materials": [
+    "airframe",
+    "dark",
+    "frame",
+    "glass",
+    "metal",
+    "spinner",
+    "tyre"
+  ],
+  "images": [
+    "lancaster-b1_camo_ao",
+    "lancaster-b1_camo_normal",
+    "lancaster-b1_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "GearAxleL",
+    "GearAxleR",
+    "GearHubL",
+    "GearHubR",
+    "GearLegL",
+    "GearLegR",
+    "GearMainL",
+    "GearMainR",
+    "GearTail",
+    "GearTailAxle",
+    "GearTailHub",
+    "GearTailLeg",
+    "GearTailWheel",
+    "GearWheelL",
+    "GearWheelR",
+    "PropellerBladesL1",
+    "PropellerBladesL2",
+    "PropellerBladesR1",
+    "PropellerBladesR2",
+    "PropellerL1",
+    "PropellerL2",
+    "PropellerR1",
+    "PropellerR2",
+    "Rudder",
+    "RudderL",
+    "RudderR"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}

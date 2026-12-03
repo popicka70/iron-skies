@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "minimumSeparationM": 30.0,
+  "formations": [
+    {
+      "id": "combat-box",
+      "referenceWingSpanM": 21.64,
+      "closeUpGroupSize": 7,
+      "source": {
+        "name": "Orvil A. Anderson, Eighth Air Force: Tactical Development, 1942-1945 (USAAF history, public domain); layouts are simplified for the simulator",
+        "url": "https://archive.org/details/EighthAirForce00"
+      },
+      "slots": [
+        [0, 0, 0],
+        [0, 100, -35],
+        [-60, 170, -35],
+        [60, 170, -35],
+        [0, 100, 35],
+        [-60, 170, 35],
+        [60, 170, 35],
+        [180, 350, -100],
+        [180, 450, -135],
+        [120, 520, -135],
+        [240, 520, -135],
+        [180, 450, -65],
+        [120, 520, -65],
+        [240, 520, -65],
+        [-180, 350, 100],
+        [-180, 450, 65],
+        [-240, 520, 65],
+        [-120, 520, 65],
+        [-180, 450, 135],
+        [-240, 520, 135],
+        [-120, 520, 135]
+      ]
+    },
+    {
+      "id": "stream",
+      "referenceWingSpanM": 21.64,
+      "closeUpGroupSize": 36,
+      "source": {
+        "name": "RAF Bomber Command bomber-stream doctrine (common route, allotted height bands and time slots); corridor values are an original game-scale parameterisation"
+      },
+      "maxSlots": 36,
+      "columnStepM": [0, 180, 0],
+      "scatterM": [250, 0, 120]
+    },
+    {
+      "id": "vic",
+      "referenceWingSpanM": 11.2,
+      "closeUpGroupSize": 3,
+      "source": {
+        "name": "Generic three-aircraft vic used as a reusable game formation"
+      },
+      "slots": [
+        [0, 0, 0],
+        [-55, 70, 0],
+        [55, 70, 0]
+      ]
+    },
+    {
+      "id": "echelon",
+      "referenceWingSpanM": 11.2,
+      "closeUpGroupSize": 4,
+      "source": {
+        "name": "Generic four-aircraft right echelon used as a reusable game formation"
+      },
+      "slots": [
+        [0, 0, 0],
+        [45, 55, 0],
+        [90, 110, 0],
+        [135, 165, 0]
+      ]
+    }
+  ]
+}

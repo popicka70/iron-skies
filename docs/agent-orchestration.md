@@ -133,7 +133,10 @@ The orchestrator never merges on the report alone. Per branch:
    (blueprint score, takeoff tests, structures checker + digest, dry-run byte comparison).
    Compare with `main` where behaviour must not change (golden takeoffs; run the same test
    twice if a result looks flaky — the Ju 88 takeoff is).
-3. **Look** at the evidence: masks-on-source and overlays, snapshots and zoomed crops (both
+3. **Look** at the evidence: masks-on-source and overlays **regenerated from the branch's final
+   blueprint on every review round, not only the first** (a dimension or extension line touching
+   the outline seals a region into the mask — the B-17G dorsal-fillet wedge and squared fin cap, the
+   B-26B fin corners — and the model then matches the leak with a good-looking IoU), snapshots and zoomed crops (both
    sides, top, rear, bottom), review screenshots, generated docs. Downscale first.
 4. **Read the diff** of shared code for correctness: determinism, allocations, defaults-off,
    physical plausibility, security (no secrets, safe extraction), absent key = unchanged output.
@@ -145,7 +148,8 @@ The orchestrator never merges on the report alone. Per branch:
    - **drop** if unusable — tell the owner first.
    Tell the owner the verdict before changing a branch the owner started.
 
-Failure patterns seen so far, worth checking every time: typed polygons instead of the
+Failure patterns seen so far, worth checking every time: dimension/extension lines leaking into a
+flood-filled mask; typed polygons instead of the
 drawing's lines; masks without nacelles or reversed nose-to-tail; a good drawing dismissed for
 a worse one; drawings in ground attitude lofted as level; flat boxes stacked on curved
 surfaces; noisy traced profiles lofted into washboards; markings outside the painted view or

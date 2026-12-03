@@ -141,6 +141,11 @@ public static class AircraftLoader
             CnRudderPerRad = dto.CnRudderPerRad,
             CnR = dto.CnR,
             CnAileronPerRad = dto.CnAileronPerRad,
+            WaveDragFactor = dto.WaveDragFactor,
+            CriticalMach = dto.CriticalMach,
+            MachTuckFactor = dto.MachTuckFactor,
+            BuffetStrength = dto.BuffetStrength,
+            WingDropStrength = dto.WingDropStrength,
             IxxKgM2 = dto.IxxKgM2,
             IyyKgM2 = dto.IyyKgM2,
             IzzKgM2 = dto.IzzKgM2,
@@ -246,6 +251,7 @@ public static class AircraftLoader
             engines[i] = new EngineDefinition
             {
                 Id = string.IsNullOrWhiteSpace(engine.Id) ? $"engine-{i + 1}" : engine.Id,
+                Type = string.IsNullOrWhiteSpace(engine.Type) ? "piston" : engine.Type,
                 PositionBody = new Vec3(position[0], position[1], position[2]),
                 ThrustAxisBody = axis,
                 Rotation = rotation,
@@ -324,6 +330,12 @@ internal sealed class AircraftDto
     public double CnR { get; init; } = -0.15;
     public double CnAileronPerRad { get; init; }
 
+    public double WaveDragFactor { get; init; } = 20.0;
+    public double CriticalMach { get; init; }
+    public double MachTuckFactor { get; init; }
+    public double BuffetStrength { get; init; }
+    public double WingDropStrength { get; init; }
+
     public double IxxKgM2 { get; init; } = 1200.0;
     public double IyyKgM2 { get; init; } = 2200.0;
     public double IzzKgM2 { get; init; } = 3200.0;
@@ -366,6 +378,7 @@ internal sealed class AircraftDto
 internal sealed class EngineDto
 {
     public string? Id { get; init; }
+    public string? Type { get; init; }
     public double[]? PositionM { get; init; }
     public double[]? ThrustAxis { get; init; }
     public string? Rotation { get; init; }
