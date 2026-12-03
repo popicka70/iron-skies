@@ -7,9 +7,11 @@ wing). The card's printed span is 73 ft 11 in (22.53 m) and length 53 ft 8 in
 (16.36 m); the model is scaled to the published H-16 figures below. The card is
 a solid ink silhouette, but its side view stylises the wing-root/wheel fairing
 and its plan places the wing about 0.2 m aft of the side, so the honest mask
-IoU is side 0.899 / top 0.911 / front 0.856 (front reported only). The model is
-built to the side elevation (playbook lesson 30); the shortfall against the
-0.93 gate is recorded rather than hidden.
+IoU is side 0.897 / top 0.911 / front 0.856 (front reported only; re-measured
+2026-12-03, the first pass recorded 0.899/0.911 on the same mask, within the
+rasteriser's run-to-run noise). The model is built to the side elevation
+(playbook lesson 30); the shortfall against the 0.93 gate is recorded rather
+than hidden.
 
 ## Variant and dimensions
 
@@ -63,9 +65,12 @@ from the US Army 342-FH-3A17816 photograph of a KG 53 He 111H wreck in France,
 November 1944 (public domain; caption "A1+AF, or +AR"). RLM 70 Schwarzgrün /
 RLM 71 Dunkelgrün upper surfaces with an RLM 65 Hellblau Wellenmuster, RLM 22
 Schwarz sides and undersides, Balkenkreuz with white outline on the fuselage and
-all four wing surfaces, the documented Hakenkreuz on the fin only, A1 ahead of
-the cross and F aft on both sides. No theatre bands (none in the photograph).
-The scheme is data in `art/aircraft/he111-h16/scheme.json`.
+all four wing surfaces; the fin carries no swastika, per the repository rule
+(`docs/aircraft-playbook.md` §0: no tail swastika on any Luftwaffe scheme,
+generic Balkenkreuz only). The photograph shows the documented marking; it is
+deliberately omitted. A1 ahead of the cross and F aft on both sides. No theatre
+bands (none in the photograph). The scheme is data in
+`art/aircraft/he111-h16/scheme.json`.
 
 ## Aero table
 
@@ -100,6 +105,32 @@ pass. The `--takeoff-test` log:
 `t=45s speed=41.6 … ground=True`, `t=46s speed=42.4 … ground=False` then
 `fail: still on the ground after 45 s`.
 
+## Drawing-source search (2026-12-03)
+
+The first pass left the honest IoU at 0.899/0.911, below the 0.93 gate. A second
+search for a better public-domain or CC0 dimensioned general arrangement found
+no usable replacement. Every source checked:
+
+| Source | Licence | Verdict |
+| --- | --- | --- |
+| US War Department FM 30-30 / Navy BUAER 3, 1 April 1943, p. 124 (current card) | Public domain (US federal work) | **In use.** Solid ink three-view, but only ~79 px/m and stylised: the side fairing and the plan wing station disagree; the honest mask scores 0.897/0.911. |
+| Wikimedia Commons `Heinkel He 111 H-1 3-view line drawing.svg` (Kaboldy, 2012) | CC BY-SA 3.0 | Rejected: no CC BY-SA (repo rule), and it is an H-1, not an H-16. |
+| Wikimedia Commons `Heinkel He 111.svg` (Openclipart, charner1963) | CC0 / PD | Rejected: a single side-profile clipart with no plan view, stylised and undimensioned; cannot form a plan mask. |
+| Wikimedia Commons `Heinkel He 111P bomber cutaway drawing, 1941` (NARA 44266180) | PD (PD-UKGov + PD-USGov) | Rejected as a mask: an artist's cutaway of the **He 111P**, with tiny side/front/top insets and callout leaders crossing the outline; not a dimensioned line GA, and the P differs from the H-16. |
+| NACA reports / Aircraft Circulars via NASA NTRS (`Heinkel`, `He 111` searches) | Public domain (US federal work) | Rejected: no He 111 report or circular exists in the index; the Heinkel items are the He 70, He 64 C, HE 70, HD 40, HD 39 and HE 50. |
+| British Air Ministry A.I.2(g) reports on captured He 111s | Crown copyright expired (would be PD) | Rejected: no digitised He 111 general arrangement located in the public archives searched (cdvandt's A.D.I.(K) collection has no He 111 GA); nothing to trace. |
+| US Technical Air Intelligence / USSBS reports | Public domain (US federal work) | Rejected: no He 111 general arrangement found; USSBS material is plant/production data and TAIC's drawings are mainly Japanese types. |
+| `airpages.ru` `Drawing He-111H-6` | Not stated (third-party) | Rejected: unknown licence; not used as a mask (unknown licence = stop). |
+| `the-blueprints.com` / `drawingdatabase.com` He 111 blueprints | Commercial/site terms, no PD/CC0 statement | Rejected: no reusable licence recorded. |
+| Profile Publications No. 15 *Heinkel He-111H*, *Aircraft of the Luftwaffe 1935–1945* (Schiffer) | Copyrighted publications | Rejected: not PD/CC0; their GA plans cannot be traced. |
+| German wartime Flugzeug-Handbuch / Ersatzteilliste drawings | German copyright, status unclear | Rejected as a mask source per the brief; only numeric facts are cited. |
+
+**Outcome:** no better PD/CC0 drawing was found. The card remains the only
+solid public-domain side+plan source for this type; column 2 stays open for an
+owner decision (accept the low-resolution card, or commission/obtain a
+higher-resolution PD general arrangement). Do not bend the model to the card's
+plan at the side's expense.
+
 ## Sources
 
 - US War Department FM 30-30 / Navy Department BUAER 3, *Aircraft Recognition
@@ -121,12 +152,11 @@ pass. The `--takeoff-test` log:
 
 ## Known gaps
 
-- The side/top IoU is 0.899/0.911, below the 0.93 gate, on an honest mask of a
+- The side/top IoU is 0.897/0.911, below the 0.93 gate, on an honest mask of a
   low-resolution 1943 recognition card (~79 px/m) whose side fairing and plan
-  wing station are stylised. A higher-resolution public-domain general
-  arrangement (or an owner decision on the low-resolution exception) is the
-  next step; the model is not bent to the card's plan at the expense of the
-  side.
+  wing station are stylised. The 2026-12-03 search found no better PD/CC0
+  general arrangement (table above); column 2 is left open for an owner
+  decision and the model is not bent to the card's plan at the side's expense.
 - One power curve stands in for take-off, climb and maximum speed; the
   constant-efficiency propeller and the static-thrust cap make the take-off run
   long.
@@ -137,6 +167,7 @@ pass. The `--takeoff-test` log:
   Bola gondola are presentation only.
 - No AI bomber mission or player launcher entry yet (S5/S6; `Main.cs` is owned
   by another lane).
-- The fin Hakenkreuz is painted because the brief for this type explicitly
-  requires the documented 1944 marking; it is small (about 0.36 m) and reads as
-  a white mark at gallery distance.
+- The fin carries no swastika: the repository rule (no tail swastika on any
+  Luftwaffe scheme, generic Balkenkreuz only) overrides the type brief that
+  asked for the documented 1944 marking. The photograph citation is retained
+  for the unit/scheme, and the omission is recorded here and in `codes_note`.
