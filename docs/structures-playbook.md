@@ -663,6 +663,10 @@ with a `start_date` at or before the era year, and `keep_name_contains` (`Moulin
 `large_modern` area thresholds, but still goes through the GHSL/settlement rules.
 Other regions copy the table and choose their own threshold/escape names; a region
 whose ports or works are mapped differently adds the tags there rather than in code.
+R11 adds `aeroway` to `keep_tags`, so every mapped wartime hangar/apron building
+escapes the hall rule while the `[drop.post_war_airports]` circles still remove
+modern terminals. The same table also carries R11's named works escapes
+(Rolls-Royce, Castle Bromwich, Don Valley, Barrow, Albert Dock).
 
 **U-boat bunkers (`[keep] military`, R08).** A 1944 submarine pen is a huge concrete
 hall in a port/industrial zone, so the modern-hall and slab rules would remove it if
@@ -722,12 +726,21 @@ inside them: Thamesmead (1967) was Erith marshes in 1944, and the generic rules 
 3,350 low-rise 1970s houses in its 2 km box, 2,489 of them classified as farmhouses.
 Set `keep_core_m = 0` for the estate itself and add a core-only entry for each nearby
 pre-war village (Abbey Wood). Estate blocks that are long bars are already `slab`;
-this table is for the low-rise house fabric. Absent table = off.
+this table is for the low-rise house fabric. Absent table = off. R11 also uses the
+same circles for the post-1958 M1/M6/M4 service areas: the motorway carriageways and
+slip roads already fall to the road class, but the hotels, restaurants and lodges are
+ordinary `building=...` masses, so a tight circle is the only data-driven way to
+remove them. The manifest reason is `estate`; the pipeline has no separate service
+kind.
 
 **`[drop.post_war_airports]` — airports that did not exist in 1944 (R04).** The same
 circle mechanism and the same opt-in rule, but narrower: it drops only footprints whose
 `aeroway` tag is in the table's `aeroway` list (default `terminal`, `hangar`) or whose
-`building` is `hangar`. The wartime RAF stations are the game's bases and must survive,
+`building` is `hangar`. An optional `building` list adds countries that map the terminal
+mass without `aeroway` (R10: Munich MUC and Vienna Schwechat use
+`building=transportation`); absent = only `hangar`, so earlier regions are
+byte-identical.
+The wartime RAF stations are the game's bases and must survive,
 so they are never listed (Biggin Hill, Kenley, Northolt, Hornchurch, Southend, Stansted,
 Luton, Manston, Tangmere, Westhampnett, …); the villages inside an airport circle
 (Longford, Harmondsworth, Sipson at Heathrow) carry no `aeroway` tag and stay.

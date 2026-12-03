@@ -38,7 +38,7 @@ public sealed class AircraftSimulator
 
     private readonly IGroundSurface _ground;
     private readonly IObstacleField _obstacles;
-    private readonly EngineModel[] _engineModels;
+    private readonly IEngineModel[] _engineModels;
     private readonly EngineDefinition[] _engineConfigs;
     private readonly double[] _engineThrottleOverride;
     private readonly double[] _engineMixtureOverride;
@@ -109,6 +109,10 @@ public sealed class AircraftSimulator
         _engineModels[ClampEngineIndex(index)].Feathered;
     public bool EngineWindmillingAt(int index) =>
         _engineModels[ClampEngineIndex(index)].Windmilling;
+
+    /// <summary>True while engine <paramref name="index"/> is flamed out (turbojet only).</summary>
+    public bool EngineFlamedOutAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].FlamedOut;
 
     public double TotalEnginePowerWatts
     {
@@ -218,13 +222,15 @@ public sealed class AircraftSimulator
         _ground = ground ?? FlatGround.Instance;
         _obstacles = obstacles ?? NoObstacles.Instance;
         _engineConfigs = definition.EngineUnits;
-        _engineModels = new EngineModel[_engineConfigs.Length];
+        _engineModels = new IEngineModel[_engineConfigs.Length];
         _engineThrottleOverride = new double[_engineConfigs.Length];
         _engineMixtureOverride = new double[_engineConfigs.Length];
         _engineFailed = new bool[_engineConfigs.Length];
         for (int i = 0; i < _engineConfigs.Length; i++)
         {
-            _engineModels[i] = new EngineModel(_engineConfigs[i]);
+            _engineModels[i] = _engineConfigs[i].IsJet
+                ? new JetEngineModel(_engineConfigs[i])
+                : new EngineModel(_engineConfigs[i]);
             _engineThrottleOverride[i] = -1.0;
             _engineMixtureOverride[i] = -1.0;
         }
@@ -324,8 +330,23 @@ public sealed class AircraftSimulator
             : qbar;
         Vec3 vhat = airspeed > MinSpeedForAero ? airVelocityBody / airspeed : Vec3.Zero;
 
-        double cl = AeroModel.LiftCoefficient(d, alpha, elevator, _flapPosition);
-        double cd = AeroModel.DragCoefficient(d, alpha, elevator, _flapPosition, _gearPosition, c.Radiator);
+        // Ground effect (spec 0012 remaining work 2): within about one span of the terrain
+        // the induced drag falls and the lift-curve slope rises (the ground-effect C_L is the
+        // wing's own C_L scaled by the φ-reduced induced-angle ratio). h is the height of
+        // the wing (≈ the CoG; the data has no separate wing z offset) above the terrain
+        // under the aircraft; b is the wing span. Default strength 0 leaves h/b = ∞, so the
+        // coefficients are unchanged and the trajectory is byte-identical.
+        double heightOverSpan = double.PositiveInfinity;
+        if (d.GroundEffectStrength > 0.0 && d.WingSpanM > 0.0)
+        {
+            double groundHeight = _ground.HeightAt(State.Position.X, State.Position.Y);
+            double wingHeight = DeterministicMath.Max(State.Position.Z - groundHeight, 0.0);
+            heightOverSpan = wingHeight / d.WingSpanM;
+        }
+
+        double cl = AeroModel.LiftCoefficient(d, alpha, elevator, _flapPosition, heightOverSpan);
+        double cd = AeroModel.DragCoefficient(
+            d, alpha, elevator, _flapPosition, _gearPosition, c.Radiator, heightOverSpan);
         double cy = AeroModel.SideCoefficient(d, beta);
 
         double lift = qbarWing * d.WingAreaM2 * cl;
@@ -344,18 +365,33 @@ public sealed class AircraftSimulator
         Vec3 engineMomentBody = Vec3.Zero;
         Vec3 propAngularMomentum = Vec3.Zero;
         double thrust = 0.0;
-        double effectiveSpeed = DeterministicMath.Clamp(airspeed, 10.0, 450.0);
+        // Propwash-on-tail dynamic-pressure increment (spec 0012 remaining work 4),
+        // accumulated over the engines whose slipstream reaches the tail. 0 when the
+        // per-aircraft factor is 0 (the default), so the control moments are unchanged.
+        double propwashTailQbar = 0.0;
         for (int i = 0; i < _engineModels.Length; i++)
         {
-            EngineModel engine = _engineModels[i];
+            IEngineModel engine = _engineModels[i];
             EngineDefinition config = _engineConfigs[i];
-            double availablePower = engine.PowerWatts * config.PropellerEfficiency;
-            double engineThrust = DeterministicMath.Clamp(
-                availablePower / effectiveSpeed, 0.0, config.MaxStaticThrustN);
+            double engineThrust = engine.ThrustN(airspeed, atm);
             Vec3 engineForce = config.ThrustAxisBody * engineThrust;
             forceBody += engineForce;
             thrust += engineThrust;
             engineMomentBody += Vec3.Cross(config.PositionBody, engineForce);
+
+            // Propwash on the tail (spec 0012 remaining work 4): the slipstream raises the
+            // dynamic pressure the elevator and rudder see. Momentum theory gives the
+            // slipstream dynamic-pressure rise across the disc as Δq = T / A_disc (the
+            // difference between the slipstream and freestream dynamic pressures). Only
+            // engines whose slipstream reaches the tail count (on the centreline, i.e. the
+            // lateral offset within one propeller radius); the per-aircraft factor scales it.
+            if (d.PropwashTailFactor > 0.0 && config.PropellerDiameterM > 0.0
+                && SlipstreamReachesTail(config))
+            {
+                double discArea = DeterministicMath.Pi
+                    * config.PropellerDiameterM * config.PropellerDiameterM * 0.25;
+                propwashTailQbar += d.PropwashTailFactor * engineThrust / discArea;
+            }
 
             double rotationSign = config.RotationSign;
             if (rotationSign != 0.0 && engine.PowerWatts > 0.0)
@@ -411,10 +447,22 @@ public sealed class AircraftSimulator
         double yawCoef = d.CnBetaPerRad * beta + d.CnRudderPerRad * rudder
             + d.CnAileronPerRad * aileron + d.CnR * rhat;
 
+        // Pitch and yaw moments. The propwash increment (if any) adds dynamic pressure to
+        // the elevator and rudder control terms only, not the stability derivatives.
+        double pitchMoment = qbar * d.WingAreaM2 * d.MeanChordM * cm;
+        double yawMoment = qbar * d.WingAreaM2 * d.WingSpanM * yawCoef;
+        if (propwashTailQbar > 0.0)
+        {
+            pitchMoment += propwashTailQbar * d.WingAreaM2 * d.MeanChordM
+                * d.CmElevatorPerRad * elevator;
+            yawMoment += propwashTailQbar * d.WingAreaM2 * d.WingSpanM
+                * d.CnRudderPerRad * rudder;
+        }
+
         Vec3 momentBody = new(
             qbar * d.WingAreaM2 * d.WingSpanM * rollCoef,
-            qbar * d.WingAreaM2 * d.MeanChordM * cm,
-            qbar * d.WingAreaM2 * d.WingSpanM * yawCoef);
+            pitchMoment,
+            yawMoment);
         momentBody += engineMomentBody;
 
         bool onGround = ApplyGearForces(ref forceBody, ref momentBody, c.Brake, rudder, q, omega);
@@ -643,6 +691,15 @@ public sealed class AircraftSimulator
 
         return anyContact;
     }
+
+    /// <summary>
+    /// True when an engine's slipstream washes the tail: the engine is on the centreline,
+    /// i.e. its lateral body offset is within one propeller radius of the centreline. A
+    /// wing-mounted engine far out on the wing largely misses the tail and is excluded
+    /// (spec 0012 remaining work 4). The synthesized single engine sits at y = 0.
+    /// </summary>
+    private static bool SlipstreamReachesTail(EngineDefinition engine) =>
+        DeterministicMath.Abs(engine.PositionBody.Y) <= 0.5 * engine.PropellerDiameterM;
 
     private static double MoveToward(double current, double target, double dt, double seconds)
     {

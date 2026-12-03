@@ -71,6 +71,16 @@ GENERATOR = "tools/mapgen/build_structures.py 1"
 WATER_MASK_PATH = ROOT / "game" / "assets" / "water" / "polder-mask.json"
 OBB_MIN_FILL = 0.80          # footprint area / box area accepted as a box
 MAX_OBB_LENGTH_M = 400.0     # longer boxes are split (checker's plausibility cap)
+# Multi-box parts of a large building stay with the footprint's centroid cell;
+# the checker allows this much overhang past the cell edge. Keep the two values
+# in sync (tools/check_structures.py EDGE_SLACK_M): a part centre beyond the
+# slack is clamped so a building on a cell boundary passes the validator.
+CELL_EDGE_SLACK_M = 150.0
+
+
+def clamp_part_local(value: float, size: float) -> float:
+    """Clamp a multi-box part centre to the checker's overhang slack."""
+    return min(max(value, -CELL_EDGE_SLACK_M), size + CELL_EDGE_SLACK_M)
 MAX_CELL_RECORDS = 12_000    # mirrors tools/check_structures.py's per-cell cap
 MAX_PARTS = 3
 MAX_OUTER_RINGS = 8          # outer rings kept per multipolygon building
@@ -816,7 +826,16 @@ def post_war_site_reason(fp: Footprint, era: dict) -> str | None:
         if site is not None:
             aeroway = fp.tags.get("aeroway", "")
             kinds = site.get("aeroway", airports.get("aeroway", []))
-            if kinds and aeroway not in kinds and fp.tags.get("building") != "hangar":
+            # Terminals are usually `aeroway=terminal`; some countries map the
+            # terminal mass as `building=transportation` instead (Munich MUC,
+            # Vienna Schwechat), so an optional `building` list adds those
+            # classes. Absent key = only `building=hangar` (earlier regions are
+            # byte-identical).
+            building = fp.tags.get("building", "")
+            building_kinds = site.get("building", airports.get("building", ["hangar"]))
+            if (kinds and aeroway not in kinds
+                    and building not in building_kinds
+                    and building != "hangar"):
                 return None
             keep = site.get("keep_name_contains",
                             airports.get("keep_name_contains", []))
@@ -2048,8 +2067,15 @@ def generate_records(theatre: Theatre, kept: list[Footprint], defaults: dict,
             fit_first.setdefault(fit, fp.order_key)
             for part, box in enumerate(boxes):
                 part_flags = flags | (FLAG_MULTIPART if len(boxes) > 1 else 0)
+                # A 3-box part of a long building near a cell edge can put its
+                # centre more than the checker's slack outside the centroid
+                # cell. The part stays with the centroid cell (one writer per
+                # key) but its centre is clamped to the allowed overhang; the
+                # box itself may still cross the edge visually.
+                local_x = clamp_part_local(box.cx - ox, size)
+                local_y = clamp_part_local(box.cy - oy, size)
                 cell.records.append(Record(
-                    (fp.id << 3) | part, box.cx - ox, box.cy - oy, elevation, box.yaw,
+                    (fp.id << 3) | part, local_x, local_y, elevation, box.yaw,
                     box.length, box.width, eave, ROOF_ID[roof], pitch,
                     ARCHETYPE_ID[archetype], variant, part_flags))
         else:

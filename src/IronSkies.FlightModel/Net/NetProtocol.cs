@@ -35,6 +35,14 @@ public sealed class NetPlayerState
     public byte[] EngineDamagePerEngine = Array.Empty<byte>();
     public bool[] EngineFeathered = Array.Empty<bool>();
 
+    /// <summary>
+    /// Per-engine flame-out flag (turbojet only, spec 0011 S3). Parallel to
+    /// <see cref="EngineFeathered"/>; the two share the per-engine flags byte on the wire
+    /// (bit 0 feathered, bit 1 flamed out), so the block size is unchanged and every
+    /// piston snapshot is byte-identical.
+    /// </summary>
+    public bool[] EngineFlamedOut = Array.Empty<bool>();
+
     public static NetPlayerState FromSimulator(
         byte playerId, AircraftSimulator sim, byte aircraftType = 0)
     {
@@ -65,12 +73,14 @@ public sealed class NetPlayerState
         state.EngineRpm = new double[engines];
         state.EngineDamagePerEngine = new byte[engines];
         state.EngineFeathered = new bool[engines];
+        state.EngineFlamedOut = new bool[engines];
         double total = 0.0;
         for (int i = 0; i < engines; i++)
         {
             state.EngineRpm[i] = sim.EngineRpmAt(i);
             state.EngineDamagePerEngine[i] = DamageByte(sim.Damage.EngineDamageAt(i));
             state.EngineFeathered[i] = sim.EngineFeatheredAt(i);
+            state.EngineFlamedOut[i] = sim.EngineFlamedOutAt(i);
             total += state.EngineRpm[i];
         }
 
@@ -772,7 +782,8 @@ public static class NetProtocol
         {
             if (player.EngineRpm.Length > 1
                 || player.EngineDamagePerEngine.Length > 1
-                || player.EngineFeathered.Length > 1)
+                || player.EngineFeathered.Length > 1
+                || player.EngineFlamedOut.Length > 1)
             {
                 return true;
             }
@@ -800,9 +811,11 @@ public static class NetProtocol
             span[offset++] = i < state.EngineDamagePerEngine.Length
                 ? state.EngineDamagePerEngine[i]
                 : (byte)0;
-            span[offset++] = i < state.EngineFeathered.Length && state.EngineFeathered[i]
-                ? (byte)1
-                : (byte)0;
+            // Flags byte: bit 0 feathered, bit 1 flamed out (turbojet, spec 0011 S3).
+            byte flags = 0;
+            if (i < state.EngineFeathered.Length && state.EngineFeathered[i]) flags |= 0x1;
+            if (i < state.EngineFlamedOut.Length && state.EngineFlamedOut[i]) flags |= 0x2;
+            span[offset++] = flags;
         }
     }
 
@@ -823,11 +836,14 @@ public static class NetProtocol
         state.EngineRpm = new double[count];
         state.EngineDamagePerEngine = new byte[count];
         state.EngineFeathered = new bool[count];
+        state.EngineFlamedOut = new bool[count];
         for (int i = 0; i < count; i++)
         {
             state.EngineRpm[i] = ReadUShort(span, ref offset);
             state.EngineDamagePerEngine[i] = span[offset++];
-            state.EngineFeathered[i] = span[offset++] != 0;
+            byte flags = span[offset++];
+            state.EngineFeathered[i] = (flags & 0x1) != 0;
+            state.EngineFlamedOut[i] = (flags & 0x2) != 0;
         }
 
         if (count > 0)

@@ -15,7 +15,7 @@ Godot.
 
 A clone contains the code, the aircraft (Git LFS: run `git lfs install` before cloning)
 and the Normandy sample. The continental terrain, the mountain patches and the
-world-structures regions are generated data (~8.3 GiB packed) published as GitHub
+world-structures regions are generated data (~8.4 GiB packed) published as GitHub
 Release packs (ADR-0013) and pinned by `content/manifest.json`:
 
 ```bash
@@ -24,34 +24,47 @@ python3 tools/fetch_assets.py --list            # profiles and sizes
 python3 tools/fetch_assets.py --profile europe  # or: minimal, normandy
 ```
 
-Every part is SHA-256 verified and every structures region is digest-verified after
-install; installed bundles are skipped unless `--force`. `content/profiles.toml` defines
-the profiles.
+Every shard is SHA-256 verified, its sorted member list is checked, and every structures
+region is digest-verified after install. Re-running with a newer manifest is incremental:
+`.installed.json` records each shard and its members, so only changed shards are
+downloaded, stale members of a changed shard are deleted, and removed shards delete their
+members. An install from a pre-v3 manifest is skipped unless `--force` (one full reinstall).
+`content/profiles.toml` defines the profiles.
 
 Publishing a new content version (build machine only — the content cannot be rebuilt in
-CI):
+CI). Unchanged shards are reused from the previous manifest, so only new/changed shards
+are uploaded:
 
 ```bash
 SOURCE=game/assets/terrain JOBS=6 tools/publish_content.sh --tag content-YYYY.MM.DD --dry-run
 tools/publish_content.sh --tag content-YYYY.MM.DD   # draft release + upload + content/manifest.json
 ```
 
-The script checks licences, refuses structures bundles with checker issues, packs
-reproducible archives (xz only where it pays; parts below 1.8 GiB for GitHub's 2 GiB
-asset limit), round-trips an install of every pack and compares it byte for byte with the
-source, and only then creates a **draft** release. Review and publish the draft, then
-commit the updated `content/manifest.json` in a PR.
+The script takes `--previous content/manifest.json` by default (override with
+`--previous <path>`), checks licences, refuses structures bundles with checker issues,
+packs reproducible shards (xz only where it pays; a 1.8 GiB part limit remains a safety
+net), verifies every reused part still exists on its release, round-trips an install of
+every pack and compares it byte for byte with the source, and only then creates a
+**draft** release. It uploads the new/changed shards smallest first with `UPLOAD_JOBS`
+(default 3) parallel `gh release upload` calls and retries a failed asset with `--clobber`.
+Review and publish the draft, then commit the updated `content/manifest.json` in a PR.
+A release referenced by a committed manifest must never be deleted.
 
-Dry run 2026-12-01 (`content-2026.12.01`, not uploaded): 35 packs in 39 files, 8.32 GiB,
-largest part 1.76 GiB, 868 s with 4 jobs, round trip 0 mismatching files.
+Dry run 2026-12-03 (`content-2026.12.03`, not uploaded): 36 packs in **468 shards,
+8.37 GiB**, largest shard 99.3 MiB, manifest 330 KB, 18:57 with `JOBS=2`, peak RSS
+0.97 GiB; round trip 36 packs / 159,921 files, 0 mismatching files. Against the published
+v2 manifest 462 new files / 7.98 GiB would be uploaded (6 parts reused, 0.39 GiB); a
+second dry run with tag `content-2026.12.04` and `--previous` = the first dry run's
+manifest plans **0 bytes** (run on a frozen hard-link copy of the same 36-pack source;
+the concurrent R10 build added `germany-south-austria-1944` in between).
 
 | Pack | Packed | Notes |
 | --- | --- | --- |
-| `europe-30m-tiles-1944` | 5.41 GiB, 4 parts | `.r16z` + JPEG ortho: plain tar (xz gains < 1 %) |
-| `europe-90m-tiles-1944` | 0.48 GiB, 2 parts | raw `.r16`: xz to 25 % |
-| `europe-250m/500m-1944` | 118 MiB | xz |
-| 18 mountain patches + `france-northwest-1944` | 0.6 GiB | xz, 15–37 % |
-| 13 structures regions | 1.7 GiB | plain tar (cells are already dense; tar headers add 3–9 %) |
+| `europe-30m-tiles-1944` | 5.14 GiB, 172 shards | G=4 tile shards; `.r16z` + JPEG: plain tar (xz gains < 1 %); `.jpg.bin` de-duplicated (281.9 MiB) |
+| `europe-90m-tiles-1944` | 0.48 GiB, 50 shards | G=8 tile shards (raw `.r16` xz to 25 %); median 10.7 MiB |
+| `europe-250m/500m-1944` | 118 MiB, 2 shards | xz; 250 m reused unchanged |
+| 18 mountain patches + `france-northwest-1944` | 0.57 GiB, 20 shards | xz, 15–37 % |
+| 14 structures regions | 2.07 GiB, 226 shards | 5 small regions one archive; 9 sharded by 64 km super-block (plain tar mostly) |
 
 ## Release exports
 

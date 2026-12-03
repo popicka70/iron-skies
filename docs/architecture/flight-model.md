@@ -73,8 +73,8 @@ between samples, clamped outside the table):
 
 | Coefficient | Depends on | Contributions |
 | --- | --- | --- |
-| `C_L` | α, Mach | base curve, flap delta, gear delta, propwash (ground effect and Mach tuck pending) |
-| `C_D` | α, Mach | parasite + induced + compressibility + flap/gear/radiator deltas |
+| `C_L` | α, Mach | base curve, flap delta, gear delta, propwash, ground-effect lift increment (Mach tuck pending) |
+| `C_D` | α, Mach | parasite + induced (ground-effect reduced) + compressibility + flap/gear/radiator deltas |
 | `C_m` | α, Mach, q̂ | static stability, elevator, trim, power effects |
 | `C_Y` | β | sideslip |
 | `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron, roll due to rudder |
@@ -97,9 +97,34 @@ with `T` the previous-step thrust), so lift and drag rise with power; this is wh
 the aircraft rotate and climb differently at high power. The factor is per-aircraft
 (`PropwashLiftFactor`, default 0 = off).
 
-**Ground effect** (planned, spec 0012 remaining work) will multiply induced drag and
-modify `C_L` as a function of `h / b` using the classic Prandtl/Hoerner curves; it is
-not yet implemented.
+The slipstream also raises the **elevator and rudder** authority (spec 0012 remaining
+work 4): `PropwashTailFactor` (default 0) adds `factor · Σ(T_i / A_disc,i)` to the
+dynamic pressure used for the control moments only (not the stability derivatives),
+summed over the engines whose slipstream reaches the tail — those on the centreline,
+i.e. the lateral body offset within one propeller radius (`A_disc = π D²/4` from the
+engine's `PropellerDiameterM`). The term is the momentum-theory dynamic-pressure rise
+across the disc, `Δq = T / A_disc`; it matters most at high power and low speed (the
+takeoff roll) and fades as airspeed rises.
+
+**Ground effect** (spec 0012 remaining work 2) is implemented in `AeroModel`: within
+about one span of the terrain the induced drag is scaled by McCormick's factor
+`φ = (16 h/b)² / (1 + (16 h/b)²)` (→ 1 in free air, → 0 at the ground) and the
+**lift-curve slope** is scaled by the φ-reduced induced-angle ratio. In ground effect the
+effective aspect ratio rises to `AR/φ`, so the 3-D lift slope
+`a = a0 / (1 + a0/(π e AR))` increases; with `K = a/(π e AR − a)` the slope ratio is
+`(1 + K)/(1 + φ K)` (≈ +10–11 % at `h/b ≈ 0.1` for AR ≈ 5.6, e ≈ 0.8), and the
+ground-effect C_L is the wing's own (attached) C_L times
+`1 + strength · (a_ge/a_free − 1) · smoothstep(1 − h/b)` (the smoothstep fades the gain
+to zero at `h/b = 1` with a continuous slope). Because the factor multiplies the wing's
+own C_L, the increment is **zero at the zero-lift alpha, has the same sign as C_L at
+negative alpha, and vanishes in the stalled (flat-plate) region** — it is not an additive
+constant. `h` is the wing (≈ the CoG; the data has no separate wing z offset) height above
+the terrain under the aircraft, `b` the wing span. It is opt-in per aircraft via
+`GroundEffectStrength` (default 0 = off, so the default trajectory is byte-identical). The
+induced part is separated in `DragCoefficient` by reconstructing `C_Di = C_L²/(π·e·AR)`
+from the **base** `C_L` (without the lift factor) and scaling it by φ, which works whether
+the base `C_D` comes from a table (induced folded in) or the linear model; the lift factor
+is a separate multiplicative term, so the ground effect never increases drag.
 
 ## 4. Propulsion
 
@@ -157,6 +182,37 @@ per-engine overrides in the simulator API for AI and tests. A seized engine that
 feathered windmills with disc drag `½ρV²(πD²/4)·0.12`; feathering drops it to `0.015`
 (estimates). Combat hits map to the nearest engine by body position; the single-engine
 zone rule is unchanged when the aircraft has no `engines`.
+
+### Turbojet (spec 0011 S3, Jumo 004B class)
+
+An engine with `engines[].type: "jet"` uses `Propulsion/JetEngineModel.cs` instead of the
+piston `EngineModel`; absent `type` (or `"piston"`) is the pre-S3 path, byte-identical. Both
+implement `IEngineModel`, so the simulator never branches on the concrete type in the hot
+path. The turbojet is a spool model, not a thermodynamic one (Jumo 004B data, cited in the
+source; estimates marked):
+
+- **Spool.** `RPM → idle + (max−idle)·throttle` through a first-order lag whose time constant
+  is longer at low rpm (9 s at idle → 3 s at max, derived from the published idle→full time of
+  ~15 s) plus a 500 rpm/s acceleration cap. Measured idle→full (95 %) is **15.3 s**.
+- **Thrust.** `T = T_static·(rpm/max)² · σ · g(M)`, `T_static` and idle/max rpm from the data
+  (8.8 kN at 8,700 rpm, idle 3,000 rpm), `σ = ρ/ρ₀` (mass flow ∝ density), `g(M) = max(0,
+  1 − 0.5·M)` (linear ram-drag estimate). Measured static 8,800 N; vs altitude 8,800 / 6,531 /
+  4,739 / 3,350 N at 0 / 3 / 6 / 9 km; vs Mach 8,800 / 7,920 / 7,040 / 6,160 / 5,280 N at
+  M = 0 / 0.2 / 0.4 / 0.6 / 0.8.
+- **Handling.** Advancing the throttle faster than 0.1/s below 6,000 rpm, or above 6,000 m,
+  flames the engine out (Me 262 manual: the control unit only operates above 6,000 rpm; key.aero:
+  above ~6,000 m any throttle change can flame out). A flamed-out engine makes no thrust, spools
+  to the windmill rpm and makes only windmill drag; it relights only below 4,000 m and above
+  50 m/s after a 3 s delay (key.aero: relight only below ~4,000 m).
+- **Abuse.** Sustained over-temperature (EGT > 750 °C, turbine limit ~775 °C = 1,427 °F) or
+  overspeed (rpm > max) for 60 s seizes the engine through the existing `Seized` hook — no new
+  damage system.
+- **Fuel.** `burn = TSFC·thrust + idle flow`, TSFC = 1.43 kg/(daN·h) (Deutsches Museum 143 kg/kNh)
+  derived from the data's full-throttle flow and static thrust, plus a small idle flow (estimate).
+  Full static thrust burns 0.352 kg/s (0.342 from TSFC + 0.01 idle).
+
+Per-engine state (RPM, flamed-out) is carried by the existing multi-engine snapshot block
+(ADR-0012 addendum: the feathered byte's bit 1 is the flamed-out flag, byte-compatible).
 
 ## 5. Atmosphere and turbulence
 
@@ -220,7 +276,8 @@ One directory per aircraft under `game/assets/aircraft/<id>/`:
 
 ```
 aircraft.json     mass, inertia, geometry (S, b, c̄), gear, limits, engine ref,
-                  optional per-engine engines[] (position, axis, rotation, power)
+                  optional per-engine engines[] (position, axis, rotation, power,
+                  type: "piston" default | "jet")
 aero.csv          alpha, mach, CL, CD, Cm, ...
 prop.csv          J, beta, CT, CP   (optional)
 engine.json       power curve, boost limits, temperatures, fuel burn

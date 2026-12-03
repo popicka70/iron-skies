@@ -244,6 +244,7 @@ public static class AircraftLoader
             engines[i] = new EngineDefinition
             {
                 Id = string.IsNullOrWhiteSpace(engine.Id) ? $"engine-{i + 1}" : engine.Id,
+                Type = string.IsNullOrWhiteSpace(engine.Type) ? "piston" : engine.Type,
                 PositionBody = new Vec3(position[0], position[1], position[2]),
                 ThrustAxisBody = axis,
                 Rotation = rotation,
@@ -343,6 +344,7 @@ internal sealed class AircraftDto
 internal sealed class EngineDto
 {
     public string? Id { get; init; }
+    public string? Type { get; init; }
     public double[]? PositionM { get; init; }
     public double[]? ThrustAxis { get; init; }
     public string? Rotation { get; init; }

@@ -1,0 +1,74 @@
+using IronSkies.FlightModel.Atmosphere;
+
+namespace IronSkies.FlightModel.Propulsion;
+
+/// <summary>
+/// One stepped engine. Both the piston <see cref="EngineModel"/> and the turbojet
+/// <see cref="JetEngineModel"/> implement it, so <see cref="AircraftSimulator"/> can hold a
+/// heterogeneous array and never branch on the concrete type in the hot path.
+///
+/// An aircraft with no <c>engines[].type</c> (or <c>type: "piston"</c>) uses the piston
+/// model and produces a bit-identical trajectory to the pre-S3 build; the turbojet is
+/// selected only by an explicit <c>type: "jet"</c> (spec 0011 S3, ADR-0012 addendum).
+/// </summary>
+public interface IEngineModel
+{
+    string Id { get; }
+
+    /// <summary>Spool speed (piston crankshaft rpm, or turbojet spool rpm).</summary>
+    double Rpm { get; }
+
+    /// <summary>Manifold pressure (piston only; 0 for a turbojet).</summary>
+    double ManifoldPressureInHg { get; }
+
+    /// <summary>Coolant temperature (piston only; ambient for a turbojet).</summary>
+    double CoolantC { get; }
+
+    /// <summary>Oil temperature (piston only; ambient for a turbojet).</summary>
+    double OilC { get; }
+
+    /// <summary>Seconds spent over the boost limit (piston only; 0 for a turbojet).</summary>
+    double BoostSeconds { get; }
+
+    /// <summary>Shaft power (piston only; 0 for a turbojet — thrust comes from <see cref="ThrustN"/>).</summary>
+    double PowerWatts { get; }
+
+    /// <summary>Fuel mass flow, kg/s (summed by the simulator's fuel bookkeeping).</summary>
+    double FuelBurnKgPerSecond { get; }
+
+    /// <summary>Battle-damage power multiplier supplied by the aircraft, 0.2…1.</summary>
+    double PowerScale { get; set; }
+
+    /// <summary>Set by the simulator from damage/feathering; a self-seized jet also reads true.</summary>
+    bool Seized { get; set; }
+
+    /// <summary>Feathered (piston propeller); ignored by a turbojet (no propeller).</summary>
+    bool Feathered { get; set; }
+
+    /// <summary>True while a dead engine's propeller is still windmilling (piston only).</summary>
+    bool Windmilling { get; }
+
+    /// <summary>True for the turbojet model (selects the thrust curve in <see cref="ThrustN"/>).</summary>
+    bool IsJet { get; }
+
+    /// <summary>True once the engine has seized itself from sustained overspeed/over-temperature.</summary>
+    bool SelfSeized { get; }
+
+    /// <summary>True while a turbojet is flamed out (no combustion; windmill rpm and drag).</summary>
+    bool FlamedOut { get; }
+
+    /// <summary>
+    /// Advances the engine one fixed step. Controls are passed in so the caller can link one
+    /// input to all engines or override a single engine without changing the model.
+    /// </summary>
+    void Step(
+        double throttleInput, double mixtureInput, double radiatorInput,
+        in AtmosphereSample atmosphere, double dt, double fuelKg);
+
+    /// <summary>
+    /// Net axial thrust along the thrust axis, newtons (positive forward). The piston model
+    /// returns the power/speed value capped by static thrust; the turbojet returns the
+    /// spool/altitude/Mach curve, or the windmill drag (negative) when flamed out or seized.
+    /// </summary>
+    double ThrustN(double airspeedMs, in AtmosphereSample atmosphere);
+}

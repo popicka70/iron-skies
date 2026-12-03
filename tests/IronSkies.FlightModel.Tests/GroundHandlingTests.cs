@@ -62,6 +62,31 @@ public class GroundHandlingTests
     }
 
     [Fact]
+    public void B17g_SettlesOnItsGearNoseUp()
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "b17g"));
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+
+        for (int i = 0; i < 5 * 240; i++)
+        {
+            sim.Step(Controls.Neutral, Dt);
+        }
+
+        Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
+        double pitchDegrees = System.Math.Asin(forward.Z) * 57.2957795;
+
+        // Published B-17 three-point ground angle ~6.5 deg nose-high (Schiff,
+        // AOPA Pilot 2012; EAA B-17 training manual). The spring compression
+        // shifts the equilibrium by a few tenths of a degree.
+        Assert.True(sim.State.IsFinite);
+        Assert.InRange(pitchDegrees, 5.0, 9.0);
+        Assert.True(sim.State.VelocityEnu.Length < 0.2);
+        Assert.True(sim.Telemetry.OnGround);
+    }
+
+    [Fact]
     public void B26b_SettlesLevelOnItsTricycleGear()
     {
         AircraftDefinition d = AircraftLoader.LoadFromDirectory(

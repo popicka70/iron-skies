@@ -209,6 +209,42 @@ class StructurePackagingTests(unittest.TestCase):
         self.assertIn("refusing to package", output)
         self.assertFalse((out / "structures-fixture.tar.xz").exists())
 
+    def test_large_region_shards_by_block_superblock(self):
+        saved = pack.SMALL_BUNDLE_BYTES
+        pack.SMALL_BUNDLE_BYTES = 0  # force spatial sharding on the small fixture
+        try:
+            entry, plans = pack.plan_structures("fixture", self.source,
+                                                self.case / "sharded")
+        finally:
+            pack.SMALL_BUNDLE_BYTES = saved
+        self.assertGreater(len(plans), 1)
+        names = [plan["meta"]["file"] for plan in plans]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertTrue(any(".meta." in name for name in names))
+        self.assertGreater(entry["files"], 2)
+
+        def block_of(member):
+            import re
+            match = re.search(r"(?:cells/c_|blocks/b_)(-?\d+)_(-?\d+)\.bin$", member)
+            if not match:
+                return None
+            x, y = int(match.group(1)), int(match.group(2))
+            if "/cells/" in member:
+                x, y = x // 4, y // 4
+            return x, y
+
+        block_shards = {}
+        for plan in plans:
+            for _path, member in plan["job"][1]:
+                key = block_of(member)
+                if key is not None and "/blocks/" in member:
+                    block_shards.setdefault(key, set()).add(plan["meta"]["file"])
+        for plan in plans:
+            for _path, member in plan["job"][1]:
+                key = block_of(member)
+                if key is not None and "/cells/" in member and key in block_shards:
+                    self.assertIn(plan["meta"]["file"], block_shards[key])
+
     def test_structures_all_packages_every_manifest(self):
         out = self.case / "all"
         code, output = quiet(

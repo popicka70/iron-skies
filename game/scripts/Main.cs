@@ -42,6 +42,7 @@ public partial class Main : Node3D
     private ITerrainSource _heightmap = null!;
     private IGroundSurface _ground = null!;
     private IObstacleField _obstacles = NoObstacles.Instance;
+    private CountingObstacleField? _takeoffObstacles;
     private bool _structureCrashLogged;
     private TerrainWorld _terrain = null!;
     private OsmDetail _osm = null!;
@@ -90,6 +91,41 @@ public partial class Main : Node3D
         public required DamageSmoke Smoke { get; init; }
         public PursuitPilot Pilot { get; } = new();
         public int Side;
+    }
+
+    private sealed class CountingObstacleField : IObstacleField
+    {
+        private readonly IObstacleField _inner;
+
+        public CountingObstacleField(IObstacleField inner)
+        {
+            _inner = inner;
+        }
+
+        public int Queries { get; private set; }
+        public int Hits { get; private set; }
+
+        public void Reset()
+        {
+            Queries = 0;
+            Hits = 0;
+        }
+
+        public bool Intersects(Vec3 point)
+        {
+            Queries++;
+            bool hit = _inner.Intersects(point);
+            Hits += hit ? 1 : 0;
+            return hit;
+        }
+
+        public bool SegmentHits(Vec3 from, Vec3 to, out double t)
+        {
+            Queries++;
+            bool hit = _inner.SegmentHits(from, to, out t);
+            Hits += hit ? 1 : 0;
+            return hit;
+        }
     }
 
     /// <summary>
@@ -197,6 +233,9 @@ public partial class Main : Node3D
     private bool _missionTest;
     private bool _damageTest;
     private bool _takeoffTest;
+    private bool _takeoffTrace;
+    private int _takeoffTraceEvery = 1;
+    private double _takeoffRotateSpeedMs = 45.0;
     private string? _structuresTestPath;
     private bool _structuresTest;
     private double _structuresAgl = 150.0;
@@ -319,6 +358,15 @@ public partial class Main : Node3D
             {
                 _formationTypeId = formationType;
             }
+        }
+
+        _takeoffTrace = _takeoffTest && HasUserFlag("--takeoff-trace");
+        if (_takeoffTrace
+            && int.TryParse(ReadUserOption("--takeoff-trace-every"),
+                out int takeoffTraceEvery)
+            && takeoffTraceEvery > 0)
+        {
+            _takeoffTraceEvery = takeoffTraceEvery;
         }
         if (double.TryParse(ReadUserOption("--spawn-east"), out double spawnEast)
             && double.TryParse(ReadUserOption("--spawn-north"), out double spawnNorth))
@@ -508,6 +556,9 @@ public partial class Main : Node3D
         // Any data bundle under game/assets/aircraft/<id>/ is loadable; the
         // mission only needs to know which id to spawn.
         _definition = LoadAircraft(playerAircraft);
+        _takeoffRotateSpeedMs = _takeoffTest
+            ? LoadTakeoffRotateSpeed(playerAircraft)
+            : 45.0;
         string enemyAircraft = EnemyAircraftFor(playerAircraft);
         _aiDefinition = LoadAircraft(enemyAircraft);
         BuildAircraft();
@@ -576,7 +627,7 @@ public partial class Main : Node3D
             double rudder = System.Math.Clamp(
                 -heading * 0.8 - _sim.State.AngularVelocityBody.Z * 0.3, -0.6, 0.6);
             playerControls = new Controls(
-                Elevator: _sim.Telemetry.SpeedMs > 45.0 ? 0.10 : 0.0,
+                Elevator: _sim.Telemetry.SpeedMs > _takeoffRotateSpeedMs ? 0.10 : 0.0,
                 Rudder: rudder,
                 Throttle: 1.0,
                 GearDown: 1.0,
@@ -601,7 +652,18 @@ public partial class Main : Node3D
             obstacleField.Prewarm(_sim.State.Position.X, _sim.State.Position.Y, 1000.0);
         }
 
-        _accumulator += delta;
+        // The takeoff golden is a fixed input trace, not a frame-time test.
+        // Godot normally calls _PhysicsProcess once per fixed tick, but feeding the
+        // variable callback delta through an accumulator also permits stale controls
+        // when it catches up more than one step. Keep the test at exactly one step.
+        if (_takeoffTest)
+        {
+            _accumulator = PhysicsDt;
+        }
+        else
+        {
+            _accumulator += delta;
+        }
         int steps = 0;
         while (_accumulator >= PhysicsDt && steps < 8)
         {
@@ -759,6 +821,7 @@ public partial class Main : Node3D
                 _playerTarget.ControlDamage,
                 _playerTarget.FuelDamage);
             _sim.Damage.SetEngineComponents(_playerTarget.EngineDamageByEngine);
+            _takeoffObstacles?.Reset();
             _sim.Step(playerControls, PhysicsDt);
             _playerTarget.Health = DeterministicMath.Clamp(
                 _playerTarget.Health - _sim.Damage.StructuralBurnPerSecond * PhysicsDt,
@@ -772,6 +835,10 @@ public partial class Main : Node3D
                 UpdateFormationTestMetrics();
             }
 
+            if (_takeoffTrace && (_tick % _takeoffTraceEvery) == 0)
+            {
+                TraceTakeoffTick(playerControls, delta, steps);
+            }
             steps++;
         }
 
@@ -1963,6 +2030,44 @@ public partial class Main : Node3D
         GD.Print($"[structures-test] path {path.Name} start length={path.Length:F0} m");
     }
 
+    private void TraceTakeoffTick(Controls controls, double frameDt, int stepInFrame)
+    {
+        var gear = new StringBuilder();
+        for (int i = 0; i < _definition.GearLegs.Length; i++)
+        {
+            Vec3 point = _sim.State.Position
+                + _sim.State.Orientation.Rotate(_definition.GearLegs[i].ContactBody);
+            double ground = _ground.HeightAt(point.X, point.Y);
+            if (i > 0)
+            {
+                gear.Append(',');
+            }
+
+            gear.Append(i.ToString(CultureInfo.InvariantCulture));
+            gear.Append(':');
+            gear.Append(point.Z.ToString("R", CultureInfo.InvariantCulture));
+            gear.Append('/');
+            gear.Append(ground.ToString("R", CultureInfo.InvariantCulture));
+        }
+
+        GD.Print(
+            $"[takeoff-trace] tick={_tick} step={stepInFrame} "
+            + $"frameDt={frameDt.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"simDt={PhysicsDt.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"controls={controls.Elevator.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{controls.Aileron.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{controls.Rudder.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{controls.Throttle.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{controls.Flaps.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{controls.GearDown.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{controls.Radiator.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{controls.Brake.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{controls.Mixture.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"gear={gear} obstacleQueries={_takeoffObstacles?.Queries ?? 0} "
+            + $"obstacleHits={_takeoffObstacles?.Hits ?? 0} "
+            + $"crashed={_sim.Crashed} hash={_sim.State.StateHash():X16}");
+    }
+
     private void ResetFlight()
     {
         _structureCrashLogged = false;
@@ -2024,6 +2129,26 @@ public partial class Main : Node3D
         // Prewarm builds the nearby chunk meshes.
         _terrain.SetFocus(
             new Vector3((float)east, 0.0f, (float)-north), immediatePatches: true);
+        if (_takeoffTest)
+        {
+            if (_obstacles is StructureObstacleField obstacleField)
+            {
+                obstacleField.Prewarm(
+                    Airfield.East, Airfield.North,
+                    Airfield.LengthMeters + Airfield.ClearCorridorEnds);
+            }
+
+            // Touch every terrain source needed by the completed takeoff corridor while
+            // the spawn focus is in immediate mode, so lazy tile completion cannot
+            // alter contact later in the run.
+            for (double routeNorth = Airfield.SouthThreshold - 50.0;
+                 routeNorth <= Airfield.SouthThreshold + Airfield.LengthMeters + 500.0;
+                 routeNorth += 50.0)
+            {
+                _ = _ground.HeightAt(Airfield.East - 25.0, routeNorth);
+                _ = _ground.HeightAt(Airfield.East + 25.0, routeNorth);
+            }
+        }
 
         double ground = _ground.HeightAt(east, north);
         bool airborne = _airStart || mountainStart || structuresStart
@@ -2046,7 +2171,15 @@ public partial class Main : Node3D
                 eastMeters: east, northMeters: north)
             : AircraftState.CreateOnGround(
                 _definition, ground, eastMeters: east, northMeters: north);
-        _sim = new AircraftSimulator(_definition, state, _ground, obstacles: _obstacles);
+        IObstacleField playerObstacles = _obstacles;
+        if (_takeoffTrace)
+        {
+            _takeoffObstacles = new CountingObstacleField(_obstacles);
+            playerObstacles = _takeoffObstacles;
+        }
+
+        _sim = new AircraftSimulator(
+            _definition, state, _ground, obstacles: playerObstacles);
         if (airborne)
         {
             _sim.SetGearAndFlaps(0.0, 0.0);
@@ -2958,6 +3091,36 @@ public partial class Main : Node3D
         {
             GD.PushError($"Could not load {id} data: {error.Message}");
             return AircraftDefinition.TrainingAircraft;
+        }
+    }
+
+    private static double LoadTakeoffRotateSpeed(string id)
+    {
+        string path = $"res://assets/aircraft/{id}/aircraft.json";
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(FileAccess.GetFileAsString(path));
+            if (!document.RootElement.TryGetProperty("takeoff", out JsonElement takeoff)
+                || !takeoff.TryGetProperty("rotateSpeedMs", out JsonElement speed))
+            {
+                return 45.0;
+            }
+
+            if (!speed.TryGetDouble(out double rotateSpeedMs)
+                || !double.IsFinite(rotateSpeedMs)
+                || rotateSpeedMs <= 0.0)
+            {
+                GD.PushError(
+                    $"Invalid takeoff.rotateSpeedMs in {path}; using 45 m/s fallback.");
+                return 45.0;
+            }
+
+            return rotateSpeedMs;
+        }
+        catch (JsonException error)
+        {
+            GD.PushError($"Could not read takeoff rotate speed from {path}: {error.Message}");
+            return 45.0;
         }
     }
 
