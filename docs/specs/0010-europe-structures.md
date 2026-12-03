@@ -406,6 +406,12 @@ London landmarks are intentionally deferred. The missing-GLB runtime test select
 St Paul's procedural fallback (`1096 + 185` tris) without re-enabling any authored
 render data. No column tick or changelog entry is part of this worker step.
 
+**London detail pass:** St Paul's replaces the first-pass massing with a ribbed
+lead dome, round peristyle, lantern, two-storey west portico, and semicircular
+transept porches. LODs 96,570 / 40,592 / 16,044 triangles, 8,320,108 B, no
+textures; same OSM placement, 0.8224 plan IoU (was 0.7042). Two 300 m GPU
+views are recorded in the [landmark references](../art/landmark-references.md).
+
 ### Phase 3 — Tier B continent
 
 C1 [ ] Pilot Tier B on France; measure KiB/km² and draw calls at 3,000 m; adjust the

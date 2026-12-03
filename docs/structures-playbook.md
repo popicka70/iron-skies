@@ -437,6 +437,15 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    start at skyline range and an intentionally missing model as well as both
    close views. Use `flock /tmp/iron-skies-gpu.lock` for GPU review.
 
+   For an asymmetric complex, the OSM minimum rectangle is a placement
+   frame, not necessarily the building axis. Inspect the ring in mesh-local
+   metres before placing the major wings, and use the measured ring again
+   after adding porticoes or terraces. For close shots, keep the test aircraft
+   clear of the obstacle prism; a chase-camera shot aimed at the landmark
+   from the aircraft's position can trigger a crash overlay. A fixed camera
+   in the actual game scene can aim independently; convert absolute map
+   coordinates through `WorldRoot` after the floating-origin shift.
+
 9. **A civic belfry** uses `kind = "belfry"` on the tower footprint (closed way,
    relation or manual box). `height_m` is the top of the roof/spire; optional `shaft_m`
    is the top of the masonry (default 0.7 × `height_m`); optional `width_m` is the
