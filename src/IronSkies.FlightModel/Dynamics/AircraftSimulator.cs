@@ -84,6 +84,14 @@ public sealed class AircraftSimulator
     /// </summary>
     public double TurbulenceIntensity { get; set; }
 
+    /// <summary>
+    /// Resets the seeded gust stream (spec 0012 step 7). The multiplayer client calls
+    /// this when the server's weather message arrives after the predicted simulator was
+    /// created, so its gust stream matches the server's copy from the next step on.
+    /// </summary>
+    public void SetTurbulenceSeed(ulong seed) =>
+        _turbulenceRandom = new DeterministicRandom(seed ^ 0x5DEECE66D5EEDUL);
+
     /// <summary>Seeds the gear/flap positions for airborne starts or replay setup.</summary>
     public void SetGearAndFlaps(double gearDown, double flapDown)
     {

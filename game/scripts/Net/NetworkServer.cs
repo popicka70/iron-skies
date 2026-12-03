@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
@@ -59,6 +60,11 @@ public sealed partial class NetworkServer : Node
     private IGroundSurface _map = null!;
     private IObstacleField _obstacles = NoObstacles.Instance;
     private AircraftDefinition[] _definitions = null!;
+    private WeatherPreset _weather = null!;
+    private ulong _weatherSeed = WeatherSeed.DefaultSessionSeed;
+
+    private static readonly WeatherPreset CalmWeather =
+        new("calm", 0.0, 0.0, 1.0 / 7.0, 200.0, 0.0, 100.0, 0.0);
     private SceneMultiplayer _multiplayer = null!;
     private double _accumulator;
     private uint _tick;
@@ -76,12 +82,15 @@ public sealed partial class NetworkServer : Node
     public void Start(
         int port, IGroundSurface map, AircraftDefinition[] definitions, bool hosted = false,
         string name = "Iron Skies Server", int discoveryPort = DiscoveryProtocol.DefaultPort,
-        string? password = null, IObstacleField? obstacles = null)
+        string? password = null, IObstacleField? obstacles = null,
+        WeatherPreset? weather = null, ulong weatherSeed = WeatherSeed.DefaultSessionSeed)
     {
         _map = map;
         _obstacles = obstacles ?? NoObstacles.Instance;
         _definitions = definitions.Length > 0 ? definitions : throw new ArgumentException(
             "At least one aircraft definition is required.", nameof(definitions));
+        _weather = weather ?? CalmWeather;
+        _weatherSeed = weatherSeed;
         _hosted = hosted;
         _passwordHash = string.IsNullOrEmpty(password) ? null : NetAuth.HashPassword(password);
 
@@ -261,9 +270,9 @@ public sealed partial class NetworkServer : Node
             (int)requestedType, 0, _definitions.Length - 1);
         AircraftDefinition definition = _definitions[aircraftType];
         AircraftState spawn = SpawnState(playerId, definition);
+        ulong aircraftSeed = WeatherSeed.DeriveAircraftSeed(_weatherSeed, playerId);
         var sim = new AircraftSimulator(
-            definition, spawn, _map, (ulong)(0x9E3779B9u ^ (uint)playerId * 7919u),
-            _obstacles);
+            definition, spawn, _map, aircraftSeed, _obstacles);
         var player = new ServerPlayer
         {
             Id = playerId,
@@ -284,6 +293,13 @@ public sealed partial class NetworkServer : Node
         NetPlayerState state = NetPlayerState.FromSimulator(playerId, sim, aircraftType);
         byte[] welcome = NetProtocol.EncodeWelcome(playerId, state);
         _multiplayer.SendBytes(welcome, (int)peerId,
+            MultiplayerPeer.TransferModeEnum.Reliable, 0);
+
+        // Weather (spec 0012 step 7): the server owns the preset and the per-session
+        // seed; send both after the welcome so the client's predicted aircraft uses the
+        // same wind and the same per-aircraft gust seed (no prediction drift).
+        _multiplayer.SendBytes(
+            NetProtocol.EncodeWeather(_weather, _weatherSeed), (int)peerId,
             MultiplayerPeer.TransferModeEnum.Reliable, 0);
 
         GD.Print($"Player {playerId} joined (peer {peerId}, {definition.DisplayName}); " +
@@ -486,6 +502,7 @@ public sealed partial class NetworkServer : Node
                     target.Orientation = victim.Sim.State.Orientation;
                 }
 
+                ApplyWeather(player.Sim);
                 player.Sim.Step(player.Controls, 1.0 / 240.0);
             }
 
@@ -540,8 +557,8 @@ public sealed partial class NetworkServer : Node
     {
         AircraftState spawn = SpawnState(player.Id, player.Definition);
         var newSim = new AircraftSimulator(
-            player.Definition, spawn, _map, (ulong)(0xA5A5A5A5u ^ (uint)player.Id * 7919u),
-            _obstacles);
+            player.Definition, spawn, _map,
+            WeatherSeed.DeriveAircraftSeed(_weatherSeed, player.Id), _obstacles);
         // Keep this player's damage against other aircraft; only the respawned
         // aircraft's own hitbox is reset below.
         foreach (DamageTarget target in player.Targets.Values)
@@ -582,6 +599,20 @@ public sealed partial class NetworkServer : Node
         }
         owner.Targets[victim.Id] = target;
         owner.Sim.AddTarget(target);
+    }
+
+    /// <summary>
+    /// Samples the server-owned weather preset at the aircraft's height above the
+    /// terrain and feeds the air-relative airflow (spec 0012 step 7). Calm leaves both
+    /// at zero, so the default (calm) server is byte-identical to the pre-spec path.
+    /// </summary>
+    private void ApplyWeather(AircraftSimulator sim)
+    {
+        double agl = WeatherPreset.WindAltitudeAgl(
+            sim.State.AltitudeMeters,
+            _map.HeightAt(sim.State.Position.X, sim.State.Position.Y));
+        sim.WindVelocityEnu = _weather.WindAt(agl);
+        sim.TurbulenceIntensity = _weather.TurbulenceAt(agl);
     }
 
     private AircraftState SpawnState(byte playerId, AircraftDefinition definition)

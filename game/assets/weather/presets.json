@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "calm",
+      "surfaceWindSpeedMs": 0.0,
+      "surfaceWindDirectionDeg": 0.0,
+      "shearExponent": 0.142857,
+      "gradientHeightM": 200.0,
+      "surfaceTurbulence": 0.0,
+      "turbulenceScaleHeightM": 100.0,
+      "turbulenceFloor": 0.0
+    },
+    {
+      "name": "breezy",
+      "surfaceWindSpeedMs": 5.0,
+      "surfaceWindDirectionDeg": 240.0,
+      "shearExponent": 0.142857,
+      "gradientHeightM": 300.0,
+      "surfaceTurbulence": 0.15,
+      "turbulenceScaleHeightM": 150.0,
+      "turbulenceFloor": 0.02
+    },
+    {
+      "name": "gusty",
+      "surfaceWindSpeedMs": 9.0,
+      "surfaceWindDirectionDeg": 270.0,
+      "shearExponent": 0.142857,
+      "gradientHeightM": 400.0,
+      "surfaceTurbulence": 0.45,
+      "turbulenceScaleHeightM": 200.0,
+      "turbulenceFloor": 0.05
+    },
+    {
+      "name": "stormy",
+      "surfaceWindSpeedMs": 16.0,
+      "surfaceWindDirectionDeg": 290.0,
+      "shearExponent": 0.142857,
+      "gradientHeightM": 500.0,
+      "surfaceTurbulence": 0.8,
+      "turbulenceScaleHeightM": 250.0,
+      "turbulenceFloor": 0.1
+    }
+  ]
+}
