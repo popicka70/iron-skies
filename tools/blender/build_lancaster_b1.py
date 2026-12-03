@@ -114,10 +114,10 @@ FUSELAGE_TOP = Curve(
     anchors=[(_y(0.00), _z(-1.76)), (_y(0.30), _z(-1.30)),
              (_y(0.60), _z(-0.30)), (_y(1.00), _z(-0.03)),
              (_y(1.50), _z(-0.07)), (_y(2.00), _z(0.03)),
-             (_y(2.40), _z(0.72)), (_y(2.80), _z(0.99)),
-             (_y(3.20), _z(0.96)), (_y(3.60), _z(0.99)),
-             (_y(4.00), _z(0.99)), (_y(4.50), _z(0.94)),
-             (_y(5.00), _z(0.89)), (_y(5.50), _z(0.85)),
+             (_y(2.40), _z(0.72)), (_y(2.80), _z(0.90)),
+             (_y(3.20), _z(0.87)), (_y(3.60), _z(0.90)),
+             (_y(4.00), _z(0.90)), (_y(4.50), _z(0.85)),
+             (_y(5.00), _z(0.80)), (_y(5.50), _z(0.76)),
              (_y(6.00), _z(0.36)), (_y(6.50), _z(0.34)),
              (_y(8.00), _z(0.34)), (_y(9.00), _z(0.20)),
              (_y(10.00), _z(0.32)), (_y(11.00), _z(0.34)),
@@ -667,9 +667,9 @@ def build_glazing(exterior, glass, frame, dark):
         st = 0.15 + 1.30 * (i / 6.0)
         y = _y(st)
         width, top, bottom, mid = fuselage_station_at(y)
-        r = 0.44 * math.cos(phi)
+        r = 0.40 * math.cos(phi)
         rings.append([(r * math.cos(2 * math.pi * k / 18), y,
-                       bottom + 0.04 - 0.32 * math.sin(phi)) for k in range(18)])
+                       bottom + 0.05 - 0.10 * math.sin(phi)) for k in range(18)])
     loft("BombAimerBlister", rings, exterior, glass, cap_start=True, cap_end=True,
          split_angle_deg=50.0)
 
@@ -700,7 +700,7 @@ def build_glazing(exterior, glass, frame, dark):
     for st in sts:
         y = _y(st)
         width, top, _, _ = fuselage_station_at(y)
-        ctop = top + 0.03 * math.sin(math.pi * (st - s_high) / max(CANOPY_REAR_S - s_high, 1e-6))
+        ctop = top + 0.14 * math.sin(math.pi * (st - s_high) / max(CANOPY_REAR_S - s_high, 1e-6))
         rings.append([(width * 0.78 * math.cos(math.pi * i / 10),
                        y, top + (ctop - top) * math.sin(math.pi * i / 10))
                       for i in range(11)])
@@ -709,7 +709,7 @@ def build_glazing(exterior, glass, frame, dark):
     for st in (s_high + 0.30, s_high + 0.85, CANOPY_REAR_S - 0.12):
         y = _y(st)
         width, top, _, _ = fuselage_station_at(y)
-        ctop = top + 0.03
+        ctop = top + 0.14
         pts = [(width * 0.80 * math.cos(math.pi * i / 10), y,
                 top + (ctop - top) * math.sin(math.pi * i / 10)) for i in range(11)]
         tube_from_points(f"CanopyBow{st:.2f}", pts, 0.016, exterior, frame, resolution=0)
@@ -731,7 +731,7 @@ def build_turrets(exterior, mats):
     for side in (-1.0, 1.0):
         cylinder_between(f"NoseGun{side:+.0f}",
                          (side * 0.08, y - 0.10, top - 0.02),
-                         (side * 0.10, y - 0.85, top - 0.14), 0.022, exterior, dark,
+                         (side * 0.10, y + 0.85, top - 0.10), 0.022, exterior, dark,
                          vertices=8)
 
     # FN50 mid-upper turret on the centreline.
@@ -894,7 +894,7 @@ def main():
         "metal": material("metal", (0.42, 0.44, 0.43), 0.34, 0.70),
         "dark": material("dark", (0.035, 0.038, 0.035), 0.84, 0.08),
         "tyre": material("tyre", (0.025, 0.025, 0.025), 0.95, 0.0),
-        "glass": material("glass", (0.10, 0.13, 0.14), 0.12, 0.0, alpha=0.42,
+        "glass": material("glass", (0.035, 0.045, 0.055), 0.55, 0.0, alpha=0.88,
                           double_sided=True),
         "panel_line": material("panel_line", (0.035, 0.035, 0.030), 0.72, 0.05),
         "frame": material("frame", (0.08, 0.085, 0.080), 0.55, 0.20),
