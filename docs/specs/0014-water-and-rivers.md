@@ -1,6 +1,6 @@
 # 0014 — Water and rivers
 
-**Status:** in progress — tooling and runtime merged; rollout to every region pending
+**Status:** in progress — tooling and runtime merged; regional rollout in progress
 
 **Updated:** 2026-12-03  
 **Area:** terrain, rendering, tools, packaging
@@ -36,6 +36,42 @@ also affects ground queries.
 2. [x] Generate projected OSM channels and banks, preserving shared-node junctions and lake connections.
 3. [x] Stream and render profiled, bank-bounded water and keep carving aligned with the surface.
 4. [x] Compare captures and data sizes; verify connectivity, performance and unchanged bridges.
+5. [ ] Roll out one water pack per structures region and retire the four review-only corridors.
+6. [ ] Retire the legacy ribbons once every region is covered (keep them only as the missing-pack fallback).
+
+## Rollout layout
+
+The natural unit is the **structures region**, because its OSM extracts, pins and
+8 km-aligned `bounds_m` already exist in `theatres/<region>/`.
+
+- **Pack id** `water-<region>` (for example `water-paris-1944`), installed at
+  `game/assets/terrain/water-<region>/water/`. The four review packs
+  (`water-oder-1944`, `water-seine-1944`, `water-thames-1944`,
+  `water-rhine-1944`) are review corridors, not full regions; the region packs
+  supersede them and are the ones to install. Their archives stay as history.
+- **Extent and inputs:** the region's own `bounds_m` rectangle and its pinned
+  `structures.lock.json` OSM extracts, with the installed Europe DEM. No new
+  licence or extract is introduced.
+- **Overlaps are resolved by the runtime, deterministically.**
+  `WaterwayData.Discover` enumerates the `water-*` directories in ordinal sort
+  order and keeps the first provider of each 8 km tile (`Dictionary.TryAdd`).
+  Region rectangles overlap (Normandy is inside Seine-Cotentin; Paris overlaps
+  Seine-Cotentin, and so on), so a tile can appear in more than one pack; the
+  alphabetically first pack id wins for the whole tile. That rule feeds the
+  rendered surface, terrain carving and ground queries alike, so the same
+  installed pack set gives the same answer on every client and the dedicated
+  server. Install the same packs on all of them. Packs are generated from one
+  shared `EPSG:32630` frame, one DEM and shared pinned extracts, so a duplicated
+  tile is expected to be identical; the runtime never blends two packs inside a
+  tile.
+- **Coverage is per water tile.** `RiverData`/`OsmDetail` suppress the legacy
+  Natural Earth ribbons only on tiles a pack provides (`LegacyIntervals`). A
+  region is therefore "covered" where its generated tiles exist; a stretch with
+  no mapped `waterway=river|canal` or water area still shows the legacy ribbon.
+  The rollout reports any such stretch per region instead of inventing water.
+- Generated packs are local (ADR-0013): archives under
+  `~/.cache/iron-skies/water/archives`, never committed.
+
 
 ## Acceptance and verification
 
