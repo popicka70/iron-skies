@@ -212,21 +212,24 @@ cp -a $M/game/.godot $W/game/; ln -s $M/reference-photos $W/reference-photos; mk
    same deny rules and credit cap as in [Launching a worker](#launching-a-worker).
 4. Finished lanes: review per [Evaluation](#evaluation), merge, then remove the worktree.
 
-## Lanes in flight (resume point, updated 2026-12-03 afternoon)
+## Lanes in flight (resume point, updated 2026-12-03 evening)
 
-Relaunched after the reboot; logs in `~/.cache/iron-skies/orchestration/logs/<lane>-r*.log`.
+Merged today after review: A-20G (`eb02075`, columns 1–4/6/8; 5 waits for a published take-off run — 1,177 m on
+current main), S5b stores in the game (`7946adb`), spec 0014 water tooling + runtime (`51092ee`; four review packs
+installed locally in the main checkout), joypad-name UTF-8 fix (`07d0d71`). Logs `~/.cache/iron-skies/orchestration/logs/<lane>*.log`.
+Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
-| Lane | Worktree / branch | Model | Brief (full = rework + original) | Round in flight |
+| Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
-| A-20G Havoc | `iron-skies-wt/a20g` / `feature/0011-a20g` (round-2 head `4ab4b23`) | C deepseek | `a20g-rework3-full.md` | **round 3**: prop-disc exclusion band in the plan score (top 0.924 → gate 0.93; side 0.934 passes), visual origin moved to the CoG (+0.835 m, re-seat gear), height 5.74 vs 5.36 m, bottom view. At merge: renumber its playbook lesson after main's. |
-| S5b stores in the game | `iron-skies-wt/s5b` / `feature/0011-s5b-stores-game` (round-2 head `21286cc`) | C deepseek (vision) | `s5b-rework3-full.md` | **round 3, visuals only** (functionally accepted): bombs visible in release/falling shots, detonation = short flash + dust/smoke column sized to a 500 lb GP (not an opaque 60 m dome), aftermath smoke + readable trucks. Escalate to P+ Sol if it fails again. |
-| S2a defensive gunners | `iron-skies-wt/s2a` / `feature/0011-s2a-gunners` (round-1 head `e670700`) | L ernie | `s2a-rework-full.md` | **round 2, calibration**: hits per 1,000 rounds to published WWII flexible-gunnery rates (was 100 % on some mounts); tail turret must fire at the 6 o'clock-high attack. |
-| Spec 0012 data pass | `iron-skies-wt/fm-data` / `feature/0012-data-pass` | L ernie | `fm-data-rework-full.md` | **round 2**: orchestrator merged main (gear fix + weather); 3 tests failed after the merge (Fw 190/P-51D full-throttle roll, Bf 109 `hasTorque`). Diagnose per effect, re-measure all numbers on the new gear, try torque/gyro on Spitfire/Typhoon. |
+| Spec 0012 data pass | `iron-skies-wt/fm-data` / `feature/0012-data-pass` | L ernie | `fm-data-rework-full.md` | round 2: re-measure on the new gear (3 tests failed after the main merge) |
+| S2a gunners | `iron-skies-wt/s2a` / `feature/0011-s2a-gunners` | L ernie | `s2a-rework3-full.md` | round 3: per-burst correlated lead bias + slow aim wobble (round 2 aggregate calibration accepted: 17.2/9.8 hits per 1,000, tail fires) |
+| Bomber takeoffs | `iron-skies-wt/takeoffs` / `feature/0011-bomber-takeoffs` | P `mai-code-2` | `takeoffs.md` | resumed (session `0b54562a…`) after a 600 s background-wait timeout; He 111 fix + B-25J column 5. Next: A-20G column 5 against a published run |
+| London detail | `iron-skies-wt/london-detail` / `feature/0010-london-detail` | P+ Sol | `london-detail.md` | resumed (session `0c8c6a50…`) after the water lane finished |
+| R19 east | `iron-skies-wt/r19-east` / `feature/0010-r19-east` | C deepseek | `r19-east-full.md` | extend R19 to the North Yorkshire coast |
+| Water rollout (spec 0014) | `iron-skies-wt/water-rollout` / `feature/0014-water-rollout` | C deepseek | `water-rollout.md` | water packs for every region (owner priority) |
+| View range (new spec 0015) | `iron-skies-wt/view-range` / `feature/0015-view-range` | C deepseek | `view-range.md` | far-terrain LOD rings replacing the single ~20 km-per-quad base mesh (lowered 50 m) beyond the 10 km near ring; altitude-dependent range/fog; 80–100 km mountains |
 
-| Bomber takeoffs | `iron-skies-wt/takeoffs` / `feature/0011-bomber-takeoffs` | P `mai-code-2` (cap 300) | `takeoffs.md` | He 111 takeoff fix (thrust/power, ~42 m/s in 45 s) + B-25J column 5 against a published run |
-| Water and rivers (new spec 0014) | `iron-skies-wt/water` / `feature/water-rivers` | P+ Sol (cap 1200) | `water-rivers.md` | owner: rivers are disconnected pieces, misplaced, rough; water planes cut across land at Szczecin/Wrocław. OSM waterways + riverbanks, connected, smoothed, downhill surface profile |
-| London detail pass | `iron-skies-wt/london-detail` / `feature/0010-london-detail` (local copy of `england-southeast-1944/structures`) | P+ Sol (cap 1000) | `london-detail.md` | **paused** by the orchestrator to limit sessions (one Sol lane at a time); resume after the water lane with `copilot --resume=0c8c6a50-c6e8-4f9e-aea9-c27dcab06374 -C <worktree> …`. Uncommitted: the old St Paul's build script deleted (being rewritten) |
-| R19 east extension | `iron-skies-wt/r19-east` / `feature/0010-r19-east` (local copy of R19 `structures`) | C deepseek | `r19-east-full.md` | extend R19 east to the North Yorkshire coast (Whitby, Scarborough, Teesside) |
+Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
 Queued after these (not started, in order): S2b gunners in the game (after S2a merges); London/Paris optional
 landmarks; tier-A wave 2 fighters (Tempest V, Spitfire XIV, Fw 190 D-9, Bf 109 K-4 — cockpits); W2 bombers
@@ -237,11 +240,11 @@ first sharded upload is ~8 GiB once — needs owner approval).
 - **Vegetation / forests** — real forests over the whole theatre (OSM `landuse=forest`/`natural=wood` plus a
   land-cover fallback), GPU-instanced trees with near meshes, mid billboards and a far canopy layer on the terrain
   (today `OsmDetail.cs` scatters ≤ 1,500 trees per tile near the camera only). New spec.
-- **Water surfaces and rivers** — started (spec 0014 lane above).
+- **Water surfaces and rivers** — spec 0014 merged; rollout lane above.
 - **Photorealistic cockpits** — the current cockpits are generic. Per-type cockpits from manuals and reference
   photos (instrument layout, PBR wear, readable gauges driven by the sim), hero types first (Spitfire IX,
   Bf 109 G-6, P-51D, Fw 190 A-8), Sol for the art. New spec.
-- **View range grows with altitude** — today the near terrain chunks end at 10 km (`TerrainWorld.NearRadiusMeters`)
+- **View range grows with altitude** — started (spec 0015 lane above); today the near terrain chunks end at 10 km (`TerrainWorld.NearRadiusMeters`)
   and the owner sees mountains only ~10 km away; wanted: 80–100 km distant mountains, simplified, at altitude
   (far terrain rings/clipmap from the 90/250/500 m sets, altitude-dependent radius and fog, horizon
   silhouettes). New spec.
