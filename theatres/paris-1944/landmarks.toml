@@ -77,33 +77,17 @@ replace_generic = true
 id = "les-invalides"
 name = "Dôme des Invalides / Hôtel des Invalides"
 kind = "cathedral"
-source = "manual"
-# The Dôme is not a separate building in the pinned extract: the whole Hôtel des
-# Invalides is one multipolygon building relation (relation/1463538,
-# `building=yes` + `historic=building`, name "Hôtel des Invalides", wikidata
-# Q188977) whose outer ring encloses the dome, the cathedral and every courtyard.
-# Using that relation as the recipe footprint would build one 500 m church over
-# the whole complex, so the dome gets an explicit 60 × 60 m plan. Coordinates:
-# the Dôme des Invalides, 48.85505 N, 2.31245 E (Wikipedia fr:Dôme des Invalides,
-# 48°51′18″N 2°18′48″E), north-aligned square plan.
-lat = 48.85505
-lon = 2.31245
-heading_deg = 0.0
-length_m = 60.0
-width_m = 60.0
-# Wikipedia fr:Dôme des Invalides: the dome reaches 107 m above the ground.
-# `crossing_dome = true` builds the drum, ogival dome and lantern to that apex;
-# without a gilded colour override the palette roof gives the lead/grey dome
-# the brief allows. The nave ridge is a reasoned 30 m (the cathedral vault is
-# 33 m and the Invalides church is lower); `west_towers_m = 0` because the Dôme
-# has no west towers.
+model = "les-invalides"
+model_heading_deg = 0.1 # +X points from the dome toward the Hôtel's north front.
+source = "osm"
+osm = "relation/1463538"
+# The campus relation includes the Dôme, Saint-Louis and the courtyards.
+# The 107 m apex and 30 m nave also provide the coarse procedural fallback.
 height_m = 30.0
 west_towers_m = 0.0
 crossing_m = 107.0
 crossing_dome = true
 style = "classical"
-# The generic records of the surrounding Hôtel des Invalides relation do not lie
-# inside this 60 m square, so suppressing nothing else is safe.
 replace_generic = true
 
 [[landmark]]
