@@ -157,6 +157,16 @@ public static class NetProtocol
     /// </summary>
     public const byte TypeWeather = 11;
 
+    /// <summary>
+    /// Client → server input that also carries the store <c>Release</c>/<c>Jettison</c>
+    /// buttons (spec 0011 S5 goal 4). The 12 control float32 values are unchanged, so the
+    /// message is the type-1 <see cref="TypeInput"/> plus two flag bytes; a new type keeps
+    /// every existing 57-byte type-1 packet byte-identical and decodable (the type-9/10
+    /// precedent). <see cref="TryDecodeInputStores"/> also accepts a legacy type-1 packet
+    /// (release/jettison = false), so an old client and a new server interoperate.
+    /// </summary>
+    public const byte TypeInputStores = 12;
+
     private const int InputSize = 1 + 4 + 4 + 12 * 4;
     private const int PlayerStateSize = 1 + 1 + 4 + 4 + 3 * 4 + 4 * 4 + 3 * 4 + 3 * 4 + 3 * 4;
     private const int WelcomeHeader = 1 + 1;
@@ -227,6 +237,85 @@ public static class NetProtocol
             || !double.IsFinite(c.TrimElevator) || !double.IsFinite(c.Mixture))
         {
             // A client must never be able to poison the authoritative state with NaNs.
+            return false;
+        }
+
+        frame = new NetControlFrame(sequence, ackTick, c.Clamped());
+        return true;
+    }
+
+    private const int InputStoresSize = 1 + 4 + 4 + 12 * 4 + 2;
+
+    /// <summary>
+    /// Encodes a type-12 input frame: the 12 control float32 values (identical to
+    /// <see cref="TypeInput"/>) plus the <c>Release</c> and <c>Jettison</c> flag bytes
+    /// (spec 0011 S5 goal 4). The type-1 layout is untouched.
+    /// </summary>
+    public static byte[] EncodeInputStores(in NetControlFrame frame)
+    {
+        byte[] data = new byte[InputStoresSize];
+        Span<byte> span = data;
+        span[0] = TypeInputStores;
+        BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(1), frame.Sequence);
+        BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(5), frame.AckTick);
+
+        int offset = 9;
+        Controls c = frame.Controls;
+        Write(span, ref offset, c.Elevator);
+        Write(span, ref offset, c.Aileron);
+        Write(span, ref offset, c.Rudder);
+        Write(span, ref offset, c.Throttle);
+        Write(span, ref offset, c.Flaps);
+        Write(span, ref offset, c.GearDown);
+        Write(span, ref offset, c.Brake);
+        Write(span, ref offset, c.Radiator);
+        Write(span, ref offset, c.TrimElevator);
+        Write(span, ref offset, c.Mixture);
+        Write(span, ref offset, c.Fire ? 1.0 : 0.0);
+        Write(span, ref offset, c.Extinguish ? 1.0 : 0.0);
+        span[offset++] = c.Release ? (byte)1 : (byte)0;
+        span[offset++] = c.Jettison ? (byte)1 : (byte)0;
+        return data;
+    }
+
+    /// <summary>
+    /// Decodes a type-12 input frame, or falls back to a legacy type-1 frame (release and
+    /// jettison default to false) so an old client stays decodable (spec 0011 S5 goal 4).
+    /// </summary>
+    public static bool TryDecodeInputStores(byte[] data, out NetControlFrame frame)
+    {
+        frame = default;
+        if (data.Length < InputStoresSize || data[0] != TypeInputStores)
+        {
+            return TryDecodeInput(data, out frame);
+        }
+
+        Span<byte> span = data;
+        uint sequence = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(1));
+        uint ackTick = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(5));
+        int offset = 9;
+        var c = new Controls(
+            Elevator: Read(span, ref offset),
+            Aileron: Read(span, ref offset),
+            Rudder: Read(span, ref offset),
+            Throttle: Read(span, ref offset),
+            Flaps: Read(span, ref offset),
+            GearDown: Read(span, ref offset),
+            Brake: Read(span, ref offset),
+            Radiator: Read(span, ref offset),
+            TrimElevator: Read(span, ref offset),
+            Mixture: Read(span, ref offset),
+            Fire: Read(span, ref offset) > 0.5,
+            Extinguish: Read(span, ref offset) > 0.5,
+            Release: span[offset] != 0,
+            Jettison: span[offset + 1] != 0);
+
+        if (!double.IsFinite(c.Elevator) || !double.IsFinite(c.Aileron)
+            || !double.IsFinite(c.Rudder) || !double.IsFinite(c.Throttle)
+            || !double.IsFinite(c.Flaps) || !double.IsFinite(c.GearDown)
+            || !double.IsFinite(c.Brake) || !double.IsFinite(c.Radiator)
+            || !double.IsFinite(c.TrimElevator) || !double.IsFinite(c.Mixture))
+        {
             return false;
         }
 

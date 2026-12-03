@@ -390,7 +390,7 @@ public sealed partial class NetworkServer : Node
             return;
         }
 
-        if (!NetProtocol.TryDecodeInput(packet, out NetControlFrame frame))
+        if (!NetProtocol.TryDecodeInputStores(packet, out NetControlFrame frame))
         {
             return;
         }

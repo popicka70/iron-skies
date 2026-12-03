@@ -143,3 +143,25 @@ a flamed-out jet sets bit 1 so a client can render the flame-out. The relight ti
 (it is a deterministic function of the flamed-out state and the flight condition, reconstructed
 by the client). Replay v2 needs no change: the jet state is rebuilt by re-simulating the
 per-engine throttle frames from the initial state.
+
+## Addendum (2026-12-03, spec 0011 S5): store release input
+
+`Controls` gains two booleans, `Release` and `Jettison` (default `false`, so every existing
+control path and the 12-float type-1 input are byte-identical). Because the wire input is 12
+float32 values, adding the two flags changes the message size, so a **new input message type**
+is used rather than widening the existing one (the type-9/10 precedent):
+
+- `TypeInputStores = 12` (client → server, unreliable): the type-1 `Input` layout (sequence,
+  acked tick, the 12 control float32 values) **plus two flag bytes** (`Release`, `Jettison`).
+  The existing 57-byte `TypeInput` packet is untouched and still decodable.
+- `NetProtocol.EncodeInputStores` writes the type-12 frame; `TryDecodeInputStores` decodes it
+  and **falls back to a legacy type-1 packet** (release/jettison = false), so an old client and
+  a new server interoperate and a new client and an old server (which ignores the extra bytes)
+  still work. The client sends type-12; the server decodes with `TryDecodeInputStores`.
+- The release itself is server-owned: the server steps the same deterministic `StoreSystem`
+  (spec 0011 S5), so the released projectiles and their damage are authoritative; clients
+  render the result. No new snapshot field is needed (the stores are not per-player state a
+  client must predict — the server owns the release and the client sees the result).
+- Replay is unchanged: the codec still writes the 14 original control fields, so a recorded
+  release is not reproduced on replay (a known gap; the release is a one-shot edge the replay
+  format does not yet carry — S5b can add a v3 block if a replayed release is needed).
