@@ -2442,7 +2442,23 @@ public partial class Main : Node3D
                 geometry,
                 route,
                 waypointPassRadiusMeters: 3000.0,
-                turnLookAheadScale: 0.20);
+                turnLookAheadScale: 0.20,
+                leaderBankLimitRad: (string.Equals(
+                    _formationTypeId, "c47", StringComparison.OrdinalIgnoreCase)
+                    ? 15.0
+                    : 20.0) * DeterministicMath.DegToRad,
+                slotAileronGain: string.Equals(
+                    _formationTypeId, "c47", StringComparison.OrdinalIgnoreCase)
+                    ? 6.0
+                    : 3.5,
+                stationRecoveryGain: string.Equals(
+                    _formationTypeId, "c47", StringComparison.OrdinalIgnoreCase)
+                    ? 1.5
+                    : 1.0,
+                recoveryClearanceMeters: string.Equals(
+                    _formationTypeId, "c47", StringComparison.OrdinalIgnoreCase)
+                    ? 30.0
+                    : 0.0);
             _bomberStates = new AircraftState[_bombers.Count];
             _bomberDestroyed = new bool[_bombers.Count];
             _bomberControls = new Controls[_bombers.Count];

@@ -12,9 +12,12 @@ public sealed class FormationSlotPilot
     private const double GravityMs2 = 9.80665;
 
     private readonly double _bankLimitRad;
+    private readonly double _aileronGain;
     private double _throttleIntegral;
 
-    public FormationSlotPilot(double bankLimitRad = 30.0 * DeterministicMath.DegToRad)
+    public FormationSlotPilot(
+        double bankLimitRad = 30.0 * DeterministicMath.DegToRad,
+        double aileronGain = 3.5)
     {
         if (!double.IsFinite(bankLimitRad)
             || bankLimitRad <= 0.0
@@ -24,7 +27,16 @@ public sealed class FormationSlotPilot
                 nameof(bankLimitRad), "Slot bank limit must be in (0, 45] degrees.");
         }
 
+        if (!double.IsFinite(aileronGain)
+            || aileronGain <= 0.0
+            || aileronGain > 8.0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(aileronGain), "Aileron gain must be in (0, 8].");
+        }
+
         _bankLimitRad = bankLimitRad;
+        _aileronGain = aileronGain;
     }
 
     public Vec3 DesiredPosition { get; private set; }
@@ -49,7 +61,8 @@ public sealed class FormationSlotPilot
         FormationSlot slot,
         double leaderThrottle,
         double leaderBankRad,
-        double dt)
+        double dt,
+        double stationCorrectionScale = 1.0)
     {
         if (dt <= 0.0 || !double.IsFinite(dt))
         {
@@ -80,7 +93,8 @@ public sealed class FormationSlotPilot
             leaderSpeed - turnRate * slot.RightMeters,
             leaderThrottle,
             leaderBankRad,
-            dt);
+            dt,
+            stationCorrectionScale);
     }
 
     /// <summary>
@@ -91,7 +105,8 @@ public sealed class FormationSlotPilot
         Vec3 desiredPosition,
         Vec3 desiredVelocity,
         double leaderThrottle,
-        double dt)
+        double dt,
+        double stationCorrectionScale = 1.0)
     {
         if (dt <= 0.0 || !double.IsFinite(dt))
         {
@@ -112,7 +127,8 @@ public sealed class FormationSlotPilot
             trackSpeed,
             leaderThrottle,
             0.0,
-            dt);
+            dt,
+            stationCorrectionScale);
     }
 
     private Controls ComputeTarget(
@@ -122,8 +138,11 @@ public sealed class FormationSlotPilot
         double baseAirspeedMs,
         double leaderThrottle,
         double leaderBankRad,
-        double dt)
+        double dt,
+        double stationCorrectionScale)
     {
+        stationCorrectionScale = DeterministicMath.Clamp(
+            stationCorrectionScale, 1.0, 2.0);
         Vec3 error = desiredPosition - self.Position;
         StationErrorMeters = error.Length;
         Vec3 forward = self.Orientation.Rotate(Vec3.UnitX);
@@ -135,10 +154,10 @@ public sealed class FormationSlotPilot
             DeterministicMath.Sqrt(forward.X * forward.X + forward.Y * forward.Y));
         double bank = DeterministicMath.Atan2(-right.Z, up.Z);
         double desiredVelocityX = slotVelocity.X
-            + error.X * 0.65
+            + error.X * 0.65 * stationCorrectionScale
             + (slotVelocity.X - self.VelocityEnu.X) * 0.80;
         double desiredVelocityY = slotVelocity.Y
-            + error.Y * 0.65
+            + error.Y * 0.65 * stationCorrectionScale
             + (slotVelocity.Y - self.VelocityEnu.Y) * 0.80;
         double desiredHeading = DeterministicMath.Atan2(desiredVelocityX, desiredVelocityY);
         double headingError = NormalizeAngle(desiredHeading - heading);
@@ -150,7 +169,7 @@ public sealed class FormationSlotPilot
         double selfSpeed = self.VelocityEnu.Length;
         double forwardError = error.Dot(forward);
         DesiredAirspeedMs = DeterministicMath.Clamp(
-            baseAirspeedMs + forwardError * 0.65,
+            baseAirspeedMs + forwardError * 0.65 * stationCorrectionScale,
             35.0,
             baseAirspeedMs * 1.25);
         double speedError = DesiredAirspeedMs - selfSpeed;
@@ -168,7 +187,7 @@ public sealed class FormationSlotPilot
 
         double downError = error.Dot(-up);
         double desiredVerticalSpeed = DeterministicMath.Clamp(
-            downError * -0.30,
+            downError * -0.30 * stationCorrectionScale,
             -8.0,
             8.0);
         DesiredPitchRad = DeterministicMath.Clamp(
@@ -186,7 +205,8 @@ public sealed class FormationSlotPilot
         }
 
         double aileron = DeterministicMath.Clamp(
-            (DesiredBankRad - bank) * 3.5 - self.AngularVelocityBody.X * 0.90,
+            (DesiredBankRad - bank) * _aileronGain
+                - self.AngularVelocityBody.X * 0.90,
             -1.0,
             1.0);
         double elevator = DeterministicMath.Clamp(

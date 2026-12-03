@@ -26,6 +26,8 @@ public sealed class Formation
     private readonly bool _isStream;
     private readonly Vec3[] _trackPositions;
     private readonly Vec3[] _trackVelocities;
+    private readonly double _stationRecoveryGain;
+    private readonly double _recoveryClearanceMeters;
     private int _trackHead;
     private double _trackSampleAccumulator;
     private double _trackLeaderGapMeters;
@@ -33,17 +35,23 @@ public sealed class Formation
     private bool _trackInitialized;
     private double _successionSecondsRemaining;
     private double _successionProgress;
+    private double _stationRecoverySecondsRemaining;
 
     public Formation(
         FormationGeometry geometry,
         FormationRouteWaypoint[] route,
         double waypointPassRadiusMeters = 300.0,
-        double turnLookAheadScale = 1.0)
+        double turnLookAheadScale = 1.0,
+        double leaderBankLimitRad = 20.0 * DeterministicMath.DegToRad,
+        double slotAileronGain = 3.5,
+        double stationRecoveryGain = 1.0,
+        double recoveryClearanceMeters = 0.0)
     {
         ArgumentNullException.ThrowIfNull(geometry);
         _geometry = geometry;
         _leaderPilot = new FormationLeaderPilot(
             route,
+            bankLimitRad: leaderBankLimitRad,
             waypointPassRadiusMeters: waypointPassRadiusMeters,
             turnLookAheadScale: turnLookAheadScale);
         _slotPilots = new FormationSlotPilot[geometry.Slots.Length];
@@ -58,9 +66,24 @@ public sealed class Formation
             geometry.Id, "stream", StringComparison.OrdinalIgnoreCase);
         _trackPositions = _isStream ? new Vec3[TrackCapacity] : Array.Empty<Vec3>();
         _trackVelocities = _isStream ? new Vec3[TrackCapacity] : Array.Empty<Vec3>();
+        if (!double.IsFinite(stationRecoveryGain)
+            || stationRecoveryGain < 1.0
+            || stationRecoveryGain > 2.0
+            || !double.IsFinite(recoveryClearanceMeters)
+            || recoveryClearanceMeters < 0.0
+            || recoveryClearanceMeters > 100.0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(stationRecoveryGain),
+                "Recovery gain must be in [1, 2] and clearance in [0, 100] m.");
+        }
+
+        _stationRecoveryGain = stationRecoveryGain;
+        _recoveryClearanceMeters = recoveryClearanceMeters;
         for (int i = 0; i < geometry.Slots.Length; i++)
         {
-            _slotPilots[i] = new FormationSlotPilot();
+            _slotPilots[i] = new FormationSlotPilot(
+                aileronGain: slotAileronGain);
             _slotIndices[i] = i;
             _active[i] = true;
         }
@@ -131,6 +154,7 @@ public sealed class Formation
             }
 
             _successionSecondsRemaining = 30.0;
+            _stationRecoverySecondsRemaining = 60.0;
             _successionProgress = 0.0;
             CaptureSuccessionStartSlots(states);
         }
@@ -161,9 +185,15 @@ public sealed class Formation
         _successionProgress = _successionSecondsRemaining > 0.0
             ? 1.0 - _successionSecondsRemaining / 30.0
             : 1.0;
+        _stationRecoverySecondsRemaining = DeterministicMath.Max(
+            0.0,
+            _stationRecoverySecondsRemaining - dt);
         BuildCollisionAdjustedSlots(states);
         double leaderThrottle = controls[LeaderIndex].Throttle;
         double leaderBank = _leaderPilot.DesiredBankRad;
+        double stationCorrectionScale = _stationRecoverySecondsRemaining > 0.0
+            ? _stationRecoveryGain
+            : 1.0;
         for (int i = 0; i < MemberCount; i++)
         {
             if (!_active[i])
@@ -209,7 +239,8 @@ public sealed class Formation
                     targetPosition,
                     targetVelocity,
                     leaderThrottle,
-                    dt);
+                    dt,
+                    stationCorrectionScale);
             }
             else
             {
@@ -219,7 +250,8 @@ public sealed class Formation
                     _adjustedSlots[i],
                     leaderThrottle,
                     leaderBank,
-                    dt);
+                    dt,
+                    stationCorrectionScale);
             }
         }
 
@@ -540,6 +572,23 @@ public sealed class Formation
                     DeterministicMath.Lerp(startSlot.BackMeters, baseSlot.BackMeters, blend),
                     DeterministicMath.Lerp(startSlot.DownMeters, baseSlot.DownMeters, blend)
                         - lift);
+            }
+
+            if (_stationRecoverySecondsRemaining > 0.0
+                && _recoveryClearanceMeters > 0.0
+                && i != LeaderIndex)
+            {
+                double clearanceFade = DeterministicMath.Min(
+                    1.0,
+                    _stationRecoverySecondsRemaining / 10.0);
+                double direction = (i & 1) == 0 ? -1.0 : 1.0;
+                baseSlot = new FormationSlot(
+                    baseSlot.RightMeters,
+                    baseSlot.BackMeters,
+                    baseSlot.DownMeters
+                        + direction
+                            * _recoveryClearanceMeters
+                            * clearanceFade);
             }
 
             _adjustedSlots[i] = new FormationSlot(
