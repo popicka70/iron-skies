@@ -29,6 +29,7 @@ published dimensions. They override any drawing or photo measurement.
 | Martin B-26B-55-MA Marauder | 21.64 m (71 ft 0 in) | 17.75 m (58 ft 3 in); drawing 17.726 m (697.892 in) | 6.55 m (21 ft 6 in); drawing 258.134 in = 6.557 m to the ground | 61.2 m² (659 ft²) | two Pratt & Whitney R-2800-43 Double Wasp, 2,000 hp take-off; Curtiss Electric four-blade prop, 4.11 m (13 ft 6 in); long wing (71 ft) from B-26B-10, tall fin, tricycle gear |
 | Boeing B-17G-30-BO Flying Fortress | 31.62 m (103 ft 9 in) | 22.78 m (74 ft 9 in) with the standard (stinger) tail turret; 22.66 m (74 ft 4 in) with the later Cheyenne turret | 5.82 m (19 ft 1 in) to the fin top in the three-point stance | 131.9 m² (1,420 ft²) | four Wright R-1820-97 Cyclone, 1,200 hp take-off, turbosupercharged; Hamilton Standard three-blade 3.53 m (11 ft 7 in); Bendix chin turret; standard tail turret on the -30-BO (Cheyenne from the -80-BO); three-point ground angle ~6.5° nose-high |
 | Avro Lancaster B.I | 31.09 m (102 ft 0 in) | 21.18 m (69 ft 6 in); some summaries quote 21.13 m (69 ft 4 in) | 6.25 m (20 ft 6 in) to the fin top in the three-point stance | 120.5 m² (1,297 ft²) gross including the centre section; 111.9 m² (1,205 ft²) nett | four Rolls-Royce Merlin XX/22/24, 1,460–1,640 hp take-off; de Havilland Hydromatic three-blade 3.96 m (13 ft 0 in); FN5 nose, FN50 mid-upper and FN20 tail turrets; fixed tail wheel, mains retract into the inboard nacelles |
+| North American B-25J-25-NC Mitchell | 20.60 m (67 ft 7 in) | 16.13 m (52 ft 11 in) — glazed-nose tip to the tail-gun muzzles | 4.98 m (16 ft 4 in) to the fin top on the tricycle gear | 56.7 m² (610 ft²) gross including the centre section; the drawn planform (nett) is ≈54 m² | two Wright R-2600-92 Double Cyclone, 1,700 hp take-off; Hamilton Standard three-blade 3.84 m (12 ft 7 in) prop; gull wing (±5° inboard dihedral, flat outboard), glazed nose, forward Bendix dorsal turret, twin fins on the tailplane tips, Bell M-7 tail turret; four fixed fuselage package guns + one fixed and one flexible nose gun |
 
 Body origin is the CoG in `aircraft.json` gear geometry, not the ground. In Blender:
 nose **+Y**, up **+Z**, right **+X**, metres. Export converts to Godot **−Z forward**.
@@ -861,3 +862,54 @@ Shape notes and drawing deltas:
   only: the card draws the propellers edge-on and the gear down, and the score
   renders with blades and gear hidden). Masks 21.18 × 5.21 m and
   21.18 × 31.09 m; overlay mean outline error 7.0 cm (side) and 24.4 cm (top).
+
+## North American B-25J Mitchell (2026-12-03)
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| Wikimedia Commons, `North American B-25J Mitchell 3-view line drawing.svg`, by MLWatts (5 February 2012) — <https://commons.wikimedia.org/wiki/File:North_American_B-25J_Mitchell_3-view_line_drawing.svg> | **side, plan and front mask source** | **CC0 1.0 Universal** (public domain dedication, as stated on the file page) | drawing committed in `docs/art/reference/b25j/b25j-3view.svg` and its 300 dpi raster `b25j-3view.png`, with sibling `.LICENSE`; model CC BY 4.0 | vector line drawing (SVG, nominal 1024 × 768), not a halftone. Side (nose left), plan (nose left, span vertical, all four nacelles drawn) and front. Rasterised at 300 dpi to 3200 × 2400 for tracing. |
+| USAAF **AN 01-60GE-1**, *Pilot's Flight Operating Instructions for B-25J-1, -5, -10, -15, -20, -25 and PBJ-1J*, revised 25 December 1944 (Internet Archive item `AN_01-60GE-1`, CC Public Domain Mark) | variant/fit cross-check (glazed nose, forward Bendix turret, waist windows, Bell tail turret), power settings and single-engine data | **Public domain** (US federal work, 17 U.S.C. § 105) | **not committed** (revision packet, isometric arrangement figures, not a mask source) | Section I figures confirm the J fit; text gives the 44.3 in Hg / 2600 rpm take-off setting, the highest allowable cruise manifold pressures by blower and altitude, and the single-engine ceiling vs gross weight chart. |
+
+Shape notes and drawing deltas:
+
+- **Masks.** Flood fills of the drawing's own lines, no typed
+  `silhouette_polygon`. Side drawn nose-LEFT → `flip_x`; plan drawn nose-LEFT
+  with starboard up → `flip_x` (span already vertical). `close_px` 8 (side) and
+  4 (plan) seal the panel/hinge lines. The plan crop also contains the side
+  view's forward fuselage and the front view's truncated port wing, both erased
+  from a separate plan source in `clean_sources` (the same clean list cannot be
+  applied to the shared page because it would erase the side view too — a
+  per-view source, as lesson 20). The protruding traversable nose gun is cropped
+  out of the side and plan masks: the published 52 ft 11 in is the glazing tip
+  to the tail-gun muzzles, and the drawing puts the nose gun ahead of that.
+- **Attitude.** The side elevation is a level flying-attitude view (the gear is
+  retracted; the wheels are drawn as detached circles below). The fuselage
+  datum/belly lines are horizontal within 0.5°, so **no `rotate_deg`**. The
+  drawing is vertically compressed (lesson 29): the drawn fin-top-to-ground is
+  540 px = 4.46 m at the horizontal length scale, while the published height is
+  4.98 m; `views.side.span_m: 4.06` restores the vertical scale so the drawn
+  540 px becomes 4.98 m. The front elevation independently draws 4.76 m from
+  the prop-tip line to the wheel bottoms at the span scale. With the correction
+  the detached main-wheel circle implies a ground line at model z −2.19 m, and
+  the published height puts it at −2.21 m: consistent.
+- **CoG.** Plan root chord 3.77 m, tip chord 1.48 m (linear LE/TE fits of the
+  spanwise runs), mean aerodynamic chord 2.79 m with its leading edge at
+  s = 5.01 m aft of the nose tip. Origin at a **stated 25 % MAC** (the B-25
+  weight-and-balance manual T.O. 01-1B-40 is not available online; the pilot's
+  training manual only says the CG range is "near the leading edge of the wing",
+  so 25 % is stated, not cited), s_CoG = 5.01 + 0.25 × 2.79 = **5.71 m**. Tier B:
+  no cockpit camera. Gear, engine, nacelle, turret and tail positions are
+  derived in that frame; the main wheels (s 6.22) sit 0.51 m behind the CoG and
+  the nose wheel (s 1.48) 4.23 m ahead, a stable tricycle.
+- **Planform.** The drawn nett wing area is ≈54 m² vs the published gross
+  56.7 m² (the gross includes the centre section through the fuselage, as on the
+  Lancaster). Nacelle axes ±2.85 m on the drawn plan (the front view's wheel
+  centres imply ±2.98 m — recorded disagreement, plan used as the honest view).
+  Tailplane half-span 3.40 m, twin fins at the tips (±3.3 m). Fuselage 1.92 m
+  wide on the plan.
+- **Variant.** B-25J glazed-nose (bombardier) with four fixed .50 package guns in
+  fuselage blisters (two per side, pilot-fired), one or two fixed nose guns
+  (pilot-fired) and one flexible nose gun (bombardier), Bendix dorsal turret,
+  two waist guns and the Bell M-7 tail turret (both turrets and the flexible
+  guns wait for S2). Engines: the drawing is a generic B-25J; the -92 engine and
+  1,700 hp take-off rating are the late-J fit cited in the published specs.

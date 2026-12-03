@@ -1,0 +1,54 @@
+North American B-25J Mitchell three-view line drawing (Wikimedia Commons, CC0 1.0)
+
+Source
+------
+File page: https://commons.wikimedia.org/wiki/File:North_American_B-25J_Mitchell_3-view_line_drawing.svg
+Original file: https://upload.wikimedia.org/wikipedia/commons/e/ee/North_American_B-25J_Mitchell_3-view_line_drawing.svg
+Author: MLWatts (Wikimedia Commons user), 5 February 2012.
+Retrieved 2026-12-03.
+
+Description: a three-view line drawing of the North American B-25J Mitchell:
+side elevation (top right, nose left), plan (left, nose left, span vertical,
+both nacelles on each wing), and front elevation (bottom right). It is a vector
+line drawing (SVG, nominal 1024 x 768), not a halftone photograph or a
+recognition card, so the flood fill of its own line work gives closed silhouettes.
+
+Licence
+-------
+CC0 1.0 Universal (public domain dedication), as stated on the file page:
+"Creative Commons CC0 1.0 Universal Public Domain Dedication". No attribution
+or share-alike condition applies. The file is an "own work" upload but the
+uploader has waived all rights under CC0, which is the repository's accepted
+public-domain-equivalent licence (docs/aircraft-playbook.md section 1.1).
+
+Files
+-----
+b25j-3view.svg  the original vector file, as downloaded (provenance).
+b25j-3view.png  8-bit greyscale 3200 x 2400 raster of the SVG at 300 dpi, made
+                with:
+                  magick -density 300 -background white b25j-3view.svg \
+                         -flatten -colorspace gray b25j-3view.png
+                This is the raster the blueprint extractor and clean ops use
+                (crop coordinates in art/aircraft/b25j/blueprint.json are native
+                pixels of this 3200 x 2400 image).
+
+Variant / dimensions cross-check
+--------------------------------
+The drawing is the glazed-nose B-25J. Its shape was checked against the USAAF
+AN 01-60GE-1, Pilot's Flight Operating Instructions for B-25J-1, -5, -10, -15,
+-20, -25 and PBJ-1J, revised 25 December 1944 (US federal work, public domain;
+Internet Archive item AN_01-60GE-1, CC Public Domain Mark), whose Section I
+figures show the same glazed bombardier nose, forward Bendix dorsal turret,
+waist windows and Bell tail turret, and whose text gives the 44.3 in Hg /
+2600 rpm take-off setting. Published dimensions used for scale: span 67 ft 7 in
+(20.60 m), length 52 ft 11 in (16.13 m), height 16 ft 4 in (4.98 m), wing area
+610 ft^2 (56.7 m^2). The drawing is not a dimensioned general arrangement; the
+published dimensions set the scale and the profiles come from its own lines.
+
+Use in this repository
+----------------------
+The three views are the mask source for art/aircraft/b25j/blueprint.json (side,
+plan, front). Masks are flood fills of the drawing's own lines; no typed
+silhouette_polygon is used. The model geometry is in-house work released under
+CC BY 4.0 with the rest of the aircraft bundle. Reference drawings are not
+shipped with the game.
