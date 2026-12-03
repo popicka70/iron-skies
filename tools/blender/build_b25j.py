@@ -125,15 +125,21 @@ FUSELAGE_TOP = BP.top_curve(
              (_y(15.0), _z(-0.15)), (_y(FUSELAGE_END_S), _z(-0.32))],
     radius=2)
 FUSELAGE_BOTTOM = BP.bottom_curve(
-    windows=[(_y(0.0), _y(0.25)), (_y(2.65), _y(3.70)),
+    # The whole glazing band (s 0.25-2.1) is windowed, not just the tip: the
+    # drawing's lower edge there is the nose-gear door, and at s 1.70 the mask
+    # has a detached door run 0.12 m below the fuselage.  Leaving those samples
+    # in made the pchip step 0.17 m at s 2.0 and produced the lumpy glazing
+    # sill; the anchors at 0.12/0.50/1.00/2.00/2.65 give the smooth nose
+    # (B-26B washboard lesson).
+    windows=[(_y(0.0), _y(2.65)), (_y(2.65), _y(3.70)),
              (_y(15.30), _y(FUSELAGE_END_S + 0.4))],
     anchors=[(_y(0.0), _z(-0.77)), (_y(0.12), _z(-1.12)),
-             (_y(0.50), _z(-1.295)), (_y(1.00), _z(-1.375)),
-             (_y(2.00), _z(-1.455)), (_y(2.65), _z(-1.49)),
-             (_y(3.70), _z(-1.525)), (_y(6.0), _z(-1.525)),
-             (_y(10.0), _z(-1.395)), (_y(12.0), _z(-1.175)),
-             (_y(13.0), _z(-1.025)), (_y(15.30), _z(-0.585)),
-             (_y(FUSELAGE_END_S), _z(-0.185))],
+             (_y(0.50), _z(-1.45)), (_y(1.00), _z(-1.54)),
+             (_y(2.00), _z(-1.62)), (_y(2.65), _z(-1.66)),
+             (_y(3.70), _z(-1.70)), (_y(6.0), _z(-1.71)),
+             (_y(10.0), _z(-1.56)), (_y(12.0), _z(-1.31)),
+             (_y(13.0), _z(-1.15)), (_y(15.30), _z(-0.64)),
+             (_y(FUSELAGE_END_S), _z(-0.20))],
     radius=2)
 # Plan half width: the centre run grows from the 0.03 m tip to the 0.96 m
 # bomb-bay fuselage. The wing (s 4.2-8.8) and tailplane (13.0-15.6) windows end

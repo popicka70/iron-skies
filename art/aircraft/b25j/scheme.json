@@ -4745,27 +4745,33 @@
    ],
    "height_m": 0.5,
    "color": "code_grey",
+   "outline": "code_grey",
+   "outline_m": 0.02,
    "tracking_m": 0.05
   },
   {
    "view": "side_starboard",
    "text": "J",
    "at": [
-    -6.52,
+    -5.95,
     0.42
    ],
    "height_m": 0.5,
-   "color": "code_grey"
+   "color": "code_grey",
+   "outline": "code_grey",
+   "outline_m": 0.02
   },
   {
    "view": "side_starboard",
    "text": "HD358",
    "at": [
-    -8.3,
-    2.18
+    -6.75,
+    0.3
    ],
-   "height_m": 0.155,
+   "height_m": 0.16,
    "color": "code_grey",
+   "outline": "code_grey",
+   "outline_m": 0.01,
    "tracking_m": 0.012
   },
   {
@@ -4777,6 +4783,8 @@
    ],
    "height_m": 0.5,
    "color": "code_grey",
+   "outline": "code_grey",
+   "outline_m": 0.02,
    "tracking_m": 0.05,
    "mirror": true
   },
@@ -4784,25 +4792,29 @@
    "view": "side_port",
    "text": "J",
    "at": [
-    -6.52,
+    -5.95,
     0.42
    ],
    "height_m": 0.5,
    "color": "code_grey",
+   "outline": "code_grey",
+   "outline_m": 0.02,
    "mirror": true
   },
   {
    "view": "side_port",
    "text": "HD358",
    "at": [
-    -8.3,
-    2.18
+    -6.75,
+    0.3
    ],
-   "height_m": 0.155,
+   "height_m": 0.16,
    "color": "code_grey",
+   "outline": "code_grey",
+   "outline_m": 0.01,
    "tracking_m": 0.012,
    "mirror": true
   }
  ],
- "codes_note": "RAF Mitchell III (North American B-25J), No. 320 (Netherlands) Squadron RAF, 2nd Tactical Air Force, B.58 Melsbroek, Belgium, February 1945. Serial HD358, coded NO-J (squadron code NO, individual letter J). The squadron code NO is documented for 320 Sqn; the aircraft is listed as a Mitchell III with 320 Sqn from February 1945 (Netherlands Naval Aviation unit history, aeroflight.co.uk). Scheme: 2nd TAF day-bomber Ocean Grey / Dark Green upper surfaces with Medium Sea Grey undersides (Type B disruptive pattern), Type C1 fuselage roundel with yellow outline, Type C upper- and lower-wing roundels, Type A fin flash (red forward, white, blue aft), Medium Sea Grey code letters and serial, and the 320 Sqn orange inverted triangle below the cockpit. No invasion stripes: the aircraft is in the February 1945 2nd TAF fit, after the June 1944 order was withdrawn. Codes are at fuselage centre height, clear of the wing root and the orange triangle. Serial and fin flash are on the fin sides."
+ "codes_note": "RAF Mitchell III (North American B-25J), No. 320 (Netherlands) Squadron RAF, 2nd Tactical Air Force, B.58 Melsbroek, Belgium, February 1945. Serial HD358, coded NO-J (squadron code NO, individual letter J). The squadron code NO is documented for 320 Sqn; the aircraft is listed as a Mitchell III with 320 Sqn from February 1945 (Netherlands Naval Aviation unit history, aeroflight.co.uk). Serial placement follows the period photograph of 320 Sqn Mitchell II FR209 in IWM CH 20598 (Stanley Arthur Devon, 2nd TAF, Dunsfold; Crown copyright expired, public domain, commons.wikimedia.org/wiki/File:Royal_Air_Force-_2nd_Tactical_Air_Force,_1943-1945._CH20598.jpg): the serial is on the rear fuselage aft of the roundel and ahead of the tailplane leading edge, not on the fins; HD358 is painted there at both sides (fin sides carry only the Type A fin flash). Codes use the same-colour 0.02 m outline to close the Black Ops One stencil slots in O (they read as Q at gallery distance); the serial uses a 0.01 m outline for the same reason. Scheme: 2nd TAF day-bomber Ocean Grey / Dark Green upper surfaces with Medium Sea Grey undersides (Type B disruptive pattern), Type C1 fuselage roundel with yellow outline, Type C upper- and lower-wing roundels, Type A fin flash (red forward, white, blue aft), Medium Sea Grey code letters and serial, and the 320 Sqn orange inverted triangle below the cockpit. No invasion stripes: the aircraft is in the February 1945 2nd TAF fit, after the June 1944 order was withdrawn. Codes are at fuselage centre height, clear of the wing root and the orange triangle."
 }
