@@ -7,7 +7,7 @@ using IronSkies.FlightModel.Atmosphere;
 namespace IronSkies.Game;
 
 /// <summary>Render-only sensors and material bindings for the LF IX instrument fit.</summary>
-internal sealed class SpitfireCockpit
+internal sealed class SpitfireCockpit : IHeroCockpit
 {
     private const uint CockpitBounceLayer = 1u << 19;
     private static readonly double[] AirspeedMarks = [40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480];
