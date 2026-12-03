@@ -115,6 +115,9 @@ come from the sun, and the dials do not emit light.
    (not traced), placard text, and the lower-cockpit equipment. Also check the
    heart-shaped dial in the close panel view against AP 1565 (no Spitfire instrument
    has that outline).
+   **Owner decision 2026-12-03:** the round-2 Spitfire cockpit "looks good" and is the
+   accepted bar; apply the recipe to the Bf 109 G-6, Fw 190 A-8, P-51D, P-47D and Typhoon
+   before any texture-led pass.
 2. Bind actual pressure readings when the flight model exposes them.
 3. Apply the recipe to the Bf 109 G-6 with Revi 16B and German units.
 
