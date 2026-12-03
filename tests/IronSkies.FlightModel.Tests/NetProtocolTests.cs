@@ -36,6 +36,74 @@ public class NetProtocolTests
     }
 
     [Fact]
+    public void WeatherMessage_RoundTripsVisibilityAndHaze()
+    {
+        // Spec 0015 remaining work 3: the optional visibility + haze-top travel as two
+        // extra doubles and rebuild bit-identically (visual only, never in the sim).
+        var preset = new WeatherPreset(
+            "calm", 0.0, 0.0, 1.0 / 7.0, 200.0, 0.0, 100.0, 0.0, 80.0, 2000.0);
+        const ulong seed = 0x0123456789ABCDEFUL;
+
+        byte[] data = NetProtocol.EncodeWeather(preset, seed);
+        Assert.True(NetProtocol.TryDecodeWeather(data, out NetWeather net));
+
+        Assert.Equal(80.0, net.VisibilityKm!.Value, 0.0);
+        Assert.Equal(2000.0, net.HazeTopM!.Value, 0.0);
+
+        WeatherPreset rebuilt = net.ToPreset();
+        Assert.Equal(80.0, rebuilt.VisibilityKm!.Value, 0.0);
+        Assert.Equal(2000.0, rebuilt.HazeTopM!.Value, 0.0);
+        Assert.Equal(
+            WeatherVisibility.EffectiveVisibilityKm(80.0, 2000.0, 6000.0),
+            WeatherVisibility.EffectiveVisibilityKm(
+                rebuilt.VisibilityKm!.Value, rebuilt.HazeTopM, 6000.0),
+            12);
+    }
+
+    [Fact]
+    public void WeatherMessage_NullVisibilityRoundTripsAsNull()
+    {
+        // A preset without visibility encodes NaN and decodes back to null (the
+        // altitude-only view-range curve).
+        var preset = new WeatherPreset(
+            "clear", 0.0, 0.0, 1.0 / 7.0, 200.0, 0.0, 100.0, 0.0);
+        byte[] data = NetProtocol.EncodeWeather(preset, 1UL);
+        Assert.True(NetProtocol.TryDecodeWeather(data, out NetWeather net));
+        Assert.Null(net.VisibilityKm);
+        Assert.Null(net.HazeTopM);
+    }
+
+    [Fact]
+    public void WeatherMessage_OldLayoutWithoutVisibilityStillParses()
+    {
+        // The pre-spec layout (no visibility/haze doubles) must still decode: truncate
+        // the new message by the 16 extra bytes and the fields default to null.
+        var preset = new WeatherPreset(
+            "gusty", 9.0, 270.0, 1.0 / 7.0, 400.0, 0.45, 200.0, 0.05, 25.0, 2500.0);
+        byte[] full = NetProtocol.EncodeWeather(preset, 0xABCDEF0123456789UL);
+        byte[] old = new byte[full.Length - 16];
+        Array.Copy(full, old, old.Length);
+
+        Assert.True(NetProtocol.TryDecodeWeather(old, out NetWeather net));
+        Assert.Equal("gusty", net.PresetName);
+        Assert.Equal(9.0, net.SurfaceWindSpeedMs, 0.0);
+        Assert.Null(net.VisibilityKm);
+        Assert.Null(net.HazeTopM);
+    }
+
+    [Fact]
+    public void WeatherMessage_RejectsWrongLength()
+    {
+        // A length that is neither the old nor the new layout is rejected.
+        var preset = new WeatherPreset(
+            "gusty", 9.0, 270.0, 1.0 / 7.0, 400.0, 0.45, 200.0, 0.05, 25.0, 2500.0);
+        byte[] full = NetProtocol.EncodeWeather(preset, 1UL);
+        byte[] bad = new byte[full.Length - 8]; // one double short of the new layout
+        Array.Copy(full, bad, bad.Length);
+        Assert.False(NetProtocol.TryDecodeWeather(bad, out _));
+    }
+
+    [Fact]
     public void InputFrame_RoundTrips()
     {
         var frame = new NetControlFrame(42u, 77u, new Controls(

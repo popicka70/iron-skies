@@ -108,6 +108,12 @@ public sealed class NetSnapshot
 /// bit-identical doubles, not a name lookup that could differ) plus the per-session
 /// turbulence seed. The per-aircraft gust seed is derived from the session seed and the
 /// player id on both sides, so the client's predicted gust stream matches the server's.
+///
+/// <para><b>Visibility (spec 0015 remaining work 3).</b> The optional meteorological
+/// visibility and haze-layer top are carried as two extra doubles at the end of the
+/// message (NaN = absent). A message without them (the pre-spec layout) still parses —
+/// the fields default to <see langword="null"/> and the client uses the altitude-only
+/// view-range curve. Visual only; never fed to the simulator.</para>
 /// </summary>
 public sealed class NetWeather
 {
@@ -121,10 +127,17 @@ public sealed class NetWeather
     public double TurbulenceFloor;
     public ulong SessionSeed;
 
+    /// <summary>Optional meteorological visibility (km); <see langword="null"/> when absent.</summary>
+    public double? VisibilityKm;
+
+    /// <summary>Optional haze-layer top (m AGL); <see langword="null"/> when absent.</summary>
+    public double? HazeTopM;
+
     /// <summary>Rebuilds the immutable <see cref="Atmosphere.WeatherPreset"/> from the wire values.</summary>
     public Atmosphere.WeatherPreset ToPreset() =>
         new(PresetName, SurfaceWindSpeedMs, SurfaceWindDirectionDeg, ShearExponent,
-            GradientHeightM, SurfaceTurbulence, TurbulenceScaleHeightM, TurbulenceFloor);
+            GradientHeightM, SurfaceTurbulence, TurbulenceScaleHeightM, TurbulenceFloor,
+            VisibilityKm, HazeTopM);
 }
 
 /// <summary>
@@ -410,8 +423,12 @@ public static class NetProtocol
     // Weather (spec 0012 step 7): one reliable message after the welcome. The full
     // preset is sent as 7 doubles (bit-exact) plus the per-session seed, so the client
     // reconstructs the identical preset and the identical per-aircraft gust seed.
+    // Spec 0015 remaining work 3 appends the optional visibility + haze-top as two more
+    // doubles (NaN = absent); the length check keeps the pre-spec layout decodable.
     private const int WeatherDoubleCount = 7;
     private const int WeatherFixedSize = 1 + 1 + WeatherDoubleCount * 8 + 8;
+    private const int WeatherExtraDoubleCount = 2;
+    private const int WeatherExtraSize = WeatherExtraDoubleCount * 8;
 
     public static byte[] EncodeWeather(WeatherPreset preset, ulong sessionSeed)
     {
@@ -423,7 +440,7 @@ public static class NetProtocol
                 nameof(preset));
         }
 
-        byte[] data = new byte[WeatherFixedSize + nameBytes.Length];
+        byte[] data = new byte[WeatherFixedSize + WeatherExtraSize + nameBytes.Length];
         Span<byte> span = data;
         span[0] = TypeWeather;
         span[1] = (byte)nameBytes.Length;
@@ -437,6 +454,11 @@ public static class NetProtocol
         WriteDouble(span, ref offset, preset.TurbulenceScaleHeightM);
         WriteDouble(span, ref offset, preset.TurbulenceFloor);
         BinaryPrimitives.WriteUInt64LittleEndian(span.Slice(offset), sessionSeed);
+        offset += 8;
+        // Optional visibility + haze-top (NaN = absent). The pre-spec layout (no extra
+        // doubles) is still accepted by TryDecodeWeather.
+        WriteDouble(span, ref offset, preset.VisibilityKm ?? double.NaN);
+        WriteDouble(span, ref offset, preset.HazeTopM ?? double.NaN);
         return data;
     }
 
@@ -449,7 +471,9 @@ public static class NetProtocol
         }
 
         int nameLength = data[1];
-        if (nameLength == 0 || data.Length != WeatherFixedSize + nameLength)
+        int fixedSize = WeatherFixedSize + nameLength;
+        if (nameLength == 0
+            || (data.Length != fixedSize && data.Length != fixedSize + WeatherExtraSize))
         {
             return false;
         }
@@ -464,7 +488,21 @@ public static class NetProtocol
         weather.TurbulenceScaleHeightM = ReadDouble(data, ref offset);
         weather.TurbulenceFloor = ReadDouble(data, ref offset);
         weather.SessionSeed = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(offset));
+        offset += 8;
+
+        if (data.Length == fixedSize + WeatherExtraSize)
+        {
+            weather.VisibilityKm = ReadNullableDouble(data, ref offset);
+            weather.HazeTopM = ReadNullableDouble(data, ref offset);
+        }
+
         return true;
+    }
+
+    private static double? ReadNullableDouble(byte[] data, ref int offset)
+    {
+        double value = ReadDouble(data, ref offset);
+        return double.IsNaN(value) ? null : value;
     }
 
     private static void WriteDouble(Span<byte> span, ref int offset, double value)
