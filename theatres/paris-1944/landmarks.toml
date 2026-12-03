@@ -106,6 +106,18 @@ style = "classical"
 replace_generic = true
 
 [[landmark]]
+id = "palais-garnier"
+name = "Palais Garnier"
+kind = "chateau"
+model = "palais-garnier"
+model_heading_deg = 340.15 # Entrance on Place de l'Opéra to rue Gluck/rue Scribe rear.
+source = "osm"
+osm = "way/54667456"
+height_m = 32.0
+style = "classical"
+replace_generic = true
+
+[[landmark]]
 id = "tour-eiffel"
 name = "Tour Eiffel"
 kind = "tower"
