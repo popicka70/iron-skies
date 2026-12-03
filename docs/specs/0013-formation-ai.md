@@ -104,7 +104,7 @@ Lancaster) as missions rather than single targets.
    bomber mission (default off = today), `--formation-type <aircraft-id>` (default `b26b`),
    and a headless `--formation-test` that flies the box through a route and prints the
    metrics below. Visuals use the existing tier-B impostor/LOD path.
-8. [ ] Docs: `docs/architecture/` AI section, this spec's changelog and remaining work.
+8. [x] Docs: `docs/architecture/` AI section, this spec's changelog and remaining work.
 
 ## Acceptance and verification
 
@@ -130,6 +130,27 @@ and `c47`):
 Determinism: the bit-for-bit test above. Performance: report the frame time with 18 and 36
 bombers in view (`tools/check_render_perf.py` or the in-game FPS line) — reported, not gated.
 
+### Measured 2026-12-02
+
+| Check | Result |
+| --- | --- |
+| `dotnet build` | pass, 0 warnings |
+| `dotnet test` | pass, 265 tests |
+| `python3 -m unittest discover -s tests/python` | pass, 347 tests |
+| `python3 tools/check_licenses.py` | pass, all assets registered |
+| `--takeoff-test` | pass, 832 m at 24 s / 63.3 m/s |
+| `--mission-test` | pass, `complete=True`, `landed=1` |
+| B-26B combat box (18) | level 13.05 / 15.35 m, turn p95 42.69 m, min 18.50 m, succession 0.004 s, reform 75.02 m, safe, 4.17 ms/frame — **fail** |
+| Ju 88 A-4 combat box (18) | level 11.83 / 15.07 m, turn p95 40.21 m, min 27.00 m, succession 0.004 s, reform 29.60 m, safe, 4.17 ms/frame — **fail** |
+| C-47 combat box (18) | level 11.35 / 15.10 m, turn p95 72.23 m, min 44.86 m, succession 0.004 s, reform 123.48 m, safe, 4.17 ms/frame — **fail** |
+| B-26B stream (18) | level 15.01 / 20.48 m, turn p95 194.91 m, min 46.93 m, succession 0.004 s, reform 263.59 m, safe, 4.17 ms/frame — **fail** |
+| B-26B stream (36) | level 26.66 / 62.35 m, turn p95 790.87 m, min 18.59 m, succession 0.004 s, reform 755.12 m, safe, 4.17 ms/frame — **fail** |
+
+The level, turn, succession and safety values are direct headless measurements. The
+combat-box minimum-separation and post-succession recovery thresholds are not yet met for
+all three aircraft; stream station keeping is also below the required tolerance. The spec
+therefore remains active rather than done.
+
 ## Risks and decisions
 
 - **Twins as stand-ins.** Until the B-17G lands, the box is tested with B-26B/Ju 88/C-47;
@@ -148,6 +169,8 @@ bombers in view (`tools/check_render_perf.py` or the in-game FPS line) — repor
 
 - S2 defensive gunners on formation members; fighter escort/attack behaviour against boxes;
   straggler logic if not done; RAF stream timing over a target; formation takeoff/assembly.
+- Close the measured acceptance gaps: keep B-26/Ju 88/C-47 separation ≥ 30 m, close the box
+  to ≤ 25 m mean within 60 s after succession, then tune stream turn and recovery controls.
 
 ## Changelog
 
@@ -167,3 +190,5 @@ bombers in view (`tools/check_render_perf.py` or the in-game FPS line) — repor
   comparison for two 18-aircraft combat-box runs of 120 simulated seconds.
 - 2026-12-02 — step 7: wired optional combat-box/stream missions, data-selected bomber type,
   formation size and the `--formation-test` metrics runner without changing default missions.
+- 2026-12-02 — step 8: documented the authoritative formation architecture and recorded
+  the full acceptance matrix; strict station/separation thresholds remain active follow-up.

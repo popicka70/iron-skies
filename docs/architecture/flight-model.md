@@ -239,3 +239,21 @@ the alpha-indexed `aero.csv` and the altitude power table.
 3. Compare against the targets table in `validation.md`; output a diff report.
 4. Optionally cross-check the same conditions in JSBSim and inspect divergence.
 5. CI runs the validation suite and fails on tolerance regressions.
+
+## 11. Formation AI
+
+Formation planning is engine-free under `src/IronSkies.FlightModel/Ai/`; gameplay only
+feeds the resulting `Controls` to each `AircraftSimulator`.
+
+- `formations.json` owns validated slot layouts. Combat-box slot spacing is scaled from
+  the aircraft wingspan; stream scatter uses the explicit `DeterministicRandom` seed.
+- `FormationLeaderPilot` follows route waypoints with bounded bank/climb and throttle
+  airspeed control. `FormationSlotPilot` keeps station in the leader frame with separate
+  longitudinal, lateral and vertical loops plus turn-geometry speed feed-forward.
+- `Formation` owns stable slot assignment, deputy succession, squadron-local close-up and
+  deterministic separation target offsets. Geometry, pilots and scratch buffers are
+  allocated at construction; `Compute` is allocation-free.
+- The authoritative simulation runs the same formation tick in single-player and on the
+  server. Clients only present interpolated states; no formation wire messages are added.
+- The headless formation test injects only ordinary damage at leader loss. AI never sets
+  aircraft position, orientation, velocity or acceleration directly.
