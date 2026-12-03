@@ -12,7 +12,7 @@
       "elevationRate": 60,
       "powered": true,
       "crew": [4.4, 0.0, 1.3],
-      "occlusion": [{ "direction": [1, 0, 0], "halfAngle": 25 }],
+      "occlusion": [{ "direction": [-1, 0, 0], "halfAngle": 25 }],
       "source": "Bendix chin turret (2 x .50), 1949 USAF SAC B-17G page + T.O. 01-20EF-2 chin outline; pivot/arc estimated (no manual), chin cannot fire up through the nose (occlusion cone)."
     },
     {

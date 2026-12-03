@@ -42,6 +42,7 @@ public sealed class GunnerSystem
     private const double SwitchThreatFactor = 1.5;
     private const double GunLateralSpacingM = 0.3;
     private const double MinShootRangeM = 30.0;
+    private const int MaxHitsPerTick = 32;
 
     private sealed class MountState
     {
@@ -65,6 +66,7 @@ public sealed class GunnerSystem
     {
         public bool Active;
         public int Id;
+        public int MountIndex;
         public Vec3 Position;
         public Vec3 Velocity;
         public double Age;
@@ -77,6 +79,9 @@ public sealed class GunnerSystem
     private readonly List<GunnerFriend> _friends = new();
     private int _nextProjectileId;
     private int _activeCount;
+    private readonly int[] _hitRoundIds = new int[MaxHitsPerTick];
+    private readonly int[] _hitMounts = new int[MaxHitsPerTick];
+    private int _hitCount;
 
     /// <summary>
     /// Base skill of every gunner on this aircraft (spec 0011 S2 goal 2). A wounded gunner
@@ -120,6 +125,11 @@ public sealed class GunnerSystem
 
     public int ActiveProjectileCount => _activeCount;
 
+    /// <summary>Rounds that hit a target on the most recent <see cref="Step"/> (for tracers/hit events).</summary>
+    public int HitCount => _hitCount;
+    public int HitRoundId(int index) => _hitRoundIds[index];
+    public int HitMount(int index) => _hitMounts[index];
+
     public int ProjectileIdAt(int index)
     {
         int seen = 0;
@@ -128,6 +138,20 @@ public sealed class GunnerSystem
             if (_pool[i].Active && seen++ == index)
             {
                 return _pool[i].Id;
+            }
+        }
+
+        return -1;
+    }
+
+    public int ProjectileMountAt(int index)
+    {
+        int seen = 0;
+        for (int i = 0; i < MaxProjectiles; i++)
+        {
+            if (_pool[i].Active && seen++ == index)
+            {
+                return _pool[i].MountIndex;
             }
         }
 
@@ -203,16 +227,17 @@ public sealed class GunnerSystem
         Quat orientation, Vec3 position, Vec3 velocity,
         IGroundSurface ground, double dt)
     {
+        _hitCount = 0;
         for (int i = 0; i < _mounts.Length; i++)
         {
-            StepMount(_mounts[i], orientation, position, velocity, dt);
+            StepMount(i, _mounts[i], orientation, position, velocity, dt);
         }
 
         StepProjectiles(ground, dt);
     }
 
     private void StepMount(
-        MountState m, Quat orientation, Vec3 position, Vec3 velocity, double dt)
+        int mountIndex, MountState m, Quat orientation, Vec3 position, Vec3 velocity, double dt)
     {
         if (m.Crew == GunnerState.Killed)
         {
@@ -271,7 +296,7 @@ public sealed class GunnerSystem
             return;
         }
 
-        Fire(m, orientation, position, velocity, curDir, noise);
+        Fire(mountIndex, m, orientation, position, velocity, curDir, noise);
     }
 
     private void SelectTarget(MountState m, Vec3 shooterPos, Vec3 shooterVel)
@@ -284,6 +309,11 @@ public sealed class GunnerSystem
             if (!t.Alive)
             {
                 continue;
+            }
+
+            if ((t.Position - shooterPos).Length > MaxEngagementRangeM)
+            {
+                continue;  // out of range: not a threat yet
             }
 
             double threat = Threat(t, shooterPos, shooterVel);
@@ -372,7 +402,7 @@ public sealed class GunnerSystem
     }
 
     private void Fire(
-        MountState m, Quat orientation, Vec3 position, Vec3 velocity,
+        int mountIndex, MountState m, Quat orientation, Vec3 position, Vec3 velocity,
         Vec3 curDirBody, double aimNoise)
     {
         Vec3 worldDir = orientation.Rotate(curDirBody);
@@ -385,14 +415,14 @@ public sealed class GunnerSystem
             Vec3 muzzle = position + orientation.Rotate(m.Def.PivotBody + gunOffset);
             Vec3 dir = ApplyNoise(worldDir, sigma, ref m.Random);
             Vec3 vel = velocity + dir * m.Def.Gun.MuzzleVelocityMs;
-            SpawnProjectile(muzzle, vel, m.Def.Gun.Damage);
+            SpawnProjectile(mountIndex, muzzle, vel, m.Def.Gun.Damage);
         }
 
         m.Ammo--;
         m.Cooldown += 60.0 / m.Def.Gun.RoundsPerMinute;
     }
 
-    private void SpawnProjectile(Vec3 position, Vec3 velocity, double damage)
+    private void SpawnProjectile(int mountIndex, Vec3 position, Vec3 velocity, double damage)
     {
         for (int i = 0; i < MaxProjectiles; i++)
         {
@@ -404,6 +434,7 @@ public sealed class GunnerSystem
 
             slot.Active = true;
             slot.Id = _nextProjectileId++;
+            slot.MountIndex = mountIndex;
             slot.Position = position;
             slot.Velocity = velocity;
             slot.Age = 0.0;
@@ -464,6 +495,13 @@ public sealed class GunnerSystem
 
                     Vec3 impact = FirstSphereEntry(previous, p.Position, target.Position, radius);
                     WeaponSystem.ApplyZoneDamage(target, impact, p.Damage);
+                    if (_hitCount < MaxHitsPerTick)
+                    {
+                        _hitRoundIds[_hitCount] = p.Id;
+                        _hitMounts[_hitCount] = p.MountIndex;
+                        _hitCount++;
+                    }
+
                     hit = true;
                     break;
                 }
