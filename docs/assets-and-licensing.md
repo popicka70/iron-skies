@@ -30,7 +30,8 @@ it ships.
 | USGS 3DEP | public domain | none required | optional (US theatres) |
 | NAIP | public domain | none required | optional (US theatres) |
 | GHSL GHS-BUILT-S R2023A (JRC), 1975 epoch, 100 m | CC BY 4.0 | "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask" | no (build-time mask only; structure bundles carry the attribution) |
-| OpenStreetMap | ODbL 1.0 | "© OpenStreetMap contributors" | yes (derived DB is ODbL; includes optional structures and hydrography packs) |
+| OpenStreetMap | ODbL 1.0 | "© OpenStreetMap contributors" | yes (derived DB is ODbL; includes optional structures, hydrography and forest packs) |
+| OSM forest polygons (`<theatre>/forests/`, spec 0017) | ODbL 1.0 (Derivative Database) | "© OpenStreetMap contributors" | yes (generated locally; never committed) |
 
 **ODbL note:** a map bundle built from OSM is a Derivative Database. It must be
 distributed under ODbL with attribution, and anyone receiving it may reuse the data.
@@ -50,6 +51,7 @@ ODbL 1.0 and carries the OSM attribution.
 | Sound effects (guns, engines, wind) | freesound CC0 filter, in-house recordings | CC0 | keep the original licence file |
 | Aircraft models | in-house Blender | CC BY 4.0 (Bf 109: CC BY-SA 4.0) | lofted from traced 3-view drawings (ADR-0010) |
 | Camouflage textures | in-house procedural generators | CC BY 4.0 | deterministic scripts in `tools/textures/` |
+| Forest trees: species data, near meshes and leaf/impostor atlases (`game/assets/forest/`) | in-house procedural (C# mesh generator + `tools/textures/gen_forest_textures.py`) | CC BY 4.0 | six species, alpha-tested leaf cards, no third-party image; `game/assets/forest/LICENSE` |
 | Cockpit instruments | in-house | CC BY 4.0 | no third-party trademarked logos |
 | Music | in-house / CC0 | CC BY 4.0 / CC0 | no "epic trailer" library music |
 
@@ -147,6 +149,7 @@ with their `.LICENSE` files; they are not included in exports.
 | Documentation | CC BY 4.0 |
 | Generated theatre bundles | ODbL 1.0 (due to OSM) + source attributions |
 | World-structures bundles (`<theatre>/structures/`) | ODbL 1.0 (OSM) + GHSL CC BY 4.0 attribution; generated locally, never committed |
+| Forest bundles (`<theatre>/forests/`) | ODbL 1.0 (OSM); generated locally, never committed |
 | Structure kit, shaders and palettes (`StructureKit.cs`, `StructureNetwork.cs`, `structure.gdshader`, `network.gdshader`, `game/assets/structures/palettes/`) | MIT (code-generated geometry, no external assets) |
 | Structure review snapshots (`docs/media/structures/`) | CC BY 4.0; depict © OpenStreetMap contributors data and Copernicus Sentinel imagery |
 | Builds | inherit all of the above; `THIRD_PARTY_NOTICES.txt` is bundled |

@@ -1,0 +1,74 @@
+# Forest species tables (spec 0017).
+#
+# The forest builder reads OSM `landuse=forest` / `natural=wood` polygons from the
+# Geofabrik extracts already pinned for the structures pipeline and assigns a leaf
+# class and a species mix from these regional climate presets. `leaf_type`,
+# `wood` and `species` tags override the preset where they exist.
+#
+# Species ids index the runtime meshes in game/assets/forest/<id>/ (six types):
+#   beech, oak, spruce, pine, fir, birch
+#
+# Elevation (sampled from the theatre height grid) shifts broadleaf to conifer
+# above ~600 m and back to pine on low ground; see build_forests.py.
+
+[regions]
+normandy-1944 = "atlantic_lowland"
+seine-cotentin-1944 = "atlantic_lowland"
+paris-1944 = "atlantic_lowland"
+england-southeast-1944 = "atlantic_lowland"
+pas-de-calais-1944 = "atlantic_lowland"
+low-countries-1944 = "atlantic_lowland"
+brittany-1944 = "atlantic_lowland"
+loire-1944 = "atlantic_lowland"
+england-wales-1944 = "atlantic_lowland"
+wallonia-ardennes-1944 = "central_upland"
+upper-rhine-1944 = "central_lowland"
+saar-pfalz-1944 = "central_lowland"
+champagne-lorraine-1944 = "central_lowland"
+rhine-ruhr-1944 = "central_lowland"
+germany-south-austria-1944 = "central_upland"
+germany-central-1944 = "central_upland"
+czechia-1944 = "central_upland"
+poland-west-1944 = "continental_lowland"
+germany-north-1944 = "north_lowland"
+scotland-north-england-1944 = "boreal"
+
+[climate.atlantic_lowland]
+broadleaved = [["oak", 0.40], ["beech", 0.40], ["birch", 0.20]]
+needleleaved = [["pine", 0.55], ["spruce", 0.45]]
+mixed = [["oak", 0.25], ["beech", 0.25], ["birch", 0.12], ["pine", 0.25], ["spruce", 0.13]]
+
+[climate.central_lowland]
+broadleaved = [["oak", 0.35], ["beech", 0.45], ["birch", 0.20]]
+needleleaved = [["spruce", 0.45], ["pine", 0.45], ["fir", 0.10]]
+mixed = [["oak", 0.22], ["beech", 0.28], ["birch", 0.10], ["spruce", 0.22], ["pine", 0.18]]
+
+[climate.central_upland]
+broadleaved = [["beech", 0.60], ["oak", 0.25], ["birch", 0.15]]
+needleleaved = [["spruce", 0.45], ["fir", 0.30], ["pine", 0.25]]
+mixed = [["beech", 0.32], ["oak", 0.10], ["birch", 0.08], ["spruce", 0.30], ["fir", 0.12], ["pine", 0.08]]
+
+[climate.north_lowland]
+broadleaved = [["birch", 0.45], ["oak", 0.30], ["beech", 0.25]]
+needleleaved = [["pine", 0.60], ["spruce", 0.40]]
+mixed = [["birch", 0.28], ["oak", 0.15], ["pine", 0.40], ["spruce", 0.17]]
+
+[climate.continental_lowland]
+broadleaved = [["oak", 0.40], ["beech", 0.20], ["birch", 0.40]]
+needleleaved = [["pine", 0.60], ["spruce", 0.30], ["fir", 0.10]]
+mixed = [["oak", 0.22], ["beech", 0.12], ["birch", 0.22], ["pine", 0.32], ["spruce", 0.12]]
+
+[climate.boreal]
+broadleaved = [["birch", 0.70], ["oak", 0.20], ["beech", 0.10]]
+needleleaved = [["spruce", 0.50], ["pine", 0.40], ["fir", 0.10]]
+mixed = [["birch", 0.40], ["pine", 0.30], ["spruce", 0.25], ["fir", 0.05]]
+
+# Explicit species names in OSM (English, German, French, Latin stems) map to a
+# dominant species; the leaf class still comes from the tag or the preset.
+[species_names]
+beech = ["beech", "buche", "hêtre", "hetre", "fagus"]
+oak = ["oak", "eiche", "chêne", "chene", "quercus"]
+spruce = ["spruce", "fichte", "épicéa", "epicea", "picea"]
+pine = ["pine", "kiefer", "pin ", "pinus"]
+fir = ["fir", "tanne", "sapin", "abies"]
+birch = ["birch", "birke", "bouleau", "betula"]
