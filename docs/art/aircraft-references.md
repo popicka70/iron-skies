@@ -38,6 +38,19 @@ nose **+Y**, up **+Z**, right **+X**, metres. Export converts to Godot **−Z fo
 
 ## Spitfire LF Mk IX
 
+### Hero cockpit (spec 0016)
+
+High-back Merlin 66 LF Mk IX with the **Mk II reflector sight**, not the later
+Gyro Mk II fit. The existing external hood is retained.
+
+| Source | Use | Licence | Shipped |
+| --- | --- | --- | --- |
+| Air Ministry, [A.P.1565J, P & L, *Pilot's Notes for Spitfire IX, XI & XVI*](https://stephentaylorhistorian.com/wp-content/uploads/2020/04/spitfire-ix-xi-xvi.pdf), 2nd edition, Part V figs. 1–3 | Fig. 1 panel hierarchy/controls; figs. 2–3 port/starboard trim, quadrant, gear gate, plumbing and pedals | Air Ministry original; linked scan for reference only | no |
+| RAF official photographer, [IWM CH 3349](https://www.iwm.org.uk/collections/item/object/205444225), wartime close cockpit view | Compass mount, relative depth of the throttle, pedals, panel and sight support; layout authority remains the Mk IX notes | IWM Non-Commercial, private reference only | no |
+| RAF official photographer, [IWM CH 1205 annotation](https://www.iwm.org.uk/collections/item/object/205441746) | Corroborates groupings, reflector-era fit and control names; not a Mk IX scale drawing | IWM collection, reference only | no |
+
+### Exterior
+
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
 | Wikimedia Commons, `Category:Supermarine Spitfire Mk IX` — https://commons.wikimedia.org/wiki/Category:Supermarine_Spitfire_Mk_IX | walkaround, panel lines, gear bays, cockpit | varies per file (CC BY-SA / PD) | no | check each file page before download |

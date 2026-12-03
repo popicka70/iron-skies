@@ -465,6 +465,54 @@ every aircraft — say so in `validation.md` rather than pretending otherwise.
 The `Canopy` and `CockpitInterior` nodes must exist and the interior is hidden in
 exterior views by `AircraftVisual`.
 
+### Hero cockpit
+
+1. Choose one production fit. Register the pilot's notes (part and figure)
+   and each period photo used in `docs/art/aircraft-references.md`. Record
+   conflicting restoration details rather than combining them. Use the fixed
+   Blender eye `(0, -0.05, +0.72)` m and the existing exterior as a fit jig.
+2. Model the bulkhead silhouette, isolated flying panel, individual bezels and
+   glazing, windscreen and armour, sight body, seat and harness, column, pedals,
+   quadrant, trim and sidewall structure. Place the origins of the needles and
+   compass/gyro cards at their pivots (Blender local +Z is needle-up). Batch
+   static opaque meshes by material; keep moving parts and transparent layers
+   separate. Export `<id>_cockpit.glb` in `model/`; retain the existing
+   `CockpitInterior` and `Canopy` contract for legacy aircraft and exterior LODs.
+   The hero asset is instantiated only when it is needed in cockpit view.
+3. Make an original 2K–4K atlas with gauge lettering/ticks at the same angles
+   used in code; reserve margins for mip filtering. Bake surface relief and
+   contact AO in Blender where warranted, or use original procedural material
+   finish in Godot (paint chips, crackle black, bakelite, satin and polished
+   metal). References are never texture inputs or exported. Register the
+   authored output in `docs/assets-and-licensing.md`. Target ≤60k triangles,
+   ≤32 MiB resident textures and ≤80 cockpit draws, measured rather than
+   inferred from the GLB filesize alone.
+4. Bind only the existing sim outputs. Document any conversion or proxy
+   (IAS, magnetic/true heading, slip, fuel tank sequencing). Park gauges
+   marked `INOP` rather than inventing unsupported telemetry. Check the pilot
+   view in shade without lighting the dials by emission. A reflector sight's
+   reticle is angular, clipped by the physical reflector aperture, not painted
+   on the glass. It follows the aircraft axis, not the world horizon in a bank.
+5. Reimport, capture pilot-eye ground and air, bank and opposite sun headings,
+   and a downward panel close-up at 1280×720. Review images downscaled to
+   ≤1200 px and compare privately with the period source. Compare matched
+   `--telemetry` sorties using `tools/check_render_perf.py --baseline-dir ...`;
+   `--legacy-cockpit` restores the old model and `--cockpit-overlay` opts into
+   the 2D overlay with the hero model.
+
+Spitfire LF Mk IX source: `tools/blender/build_spitfire_cockpit.py`. Generate
+with Pillow and Blender, then reimport:
+
+```bash
+scratch="$HOME/.cache/iron-skies/cockpits"
+mkdir -p "$scratch"
+python3 tools/blender/spitfire_dial_atlas.py "$scratch/dials.png"
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
+  --python-exit-code 1 --python tools/blender/build_spitfire_cockpit.py -- \
+  --atlas "$scratch/dials.png"
+godot --headless --path game --import
+```
+
 ---
 
 ## 8. Integration + snapshots (column 8)

@@ -97,9 +97,7 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0011 — Aircraft roster](0011-aircraft-roster.md) | **proposed** | flight-model, rendering, art, tools | All major European-theatre types 1943–45 in three waves (44 types, tiers A/B/C) and the systems they need (multi-engine, gunners, jets, formations, loadouts). |
 | [0013 — Formation AI and bomber stream](0013-formation-ai.md) | **done** | flight-model (AI) | System S4 of spec 0011: combat box and bomber stream, station keeping, succession, headless formation test. |
 | [0012 — Flight-model realism pass](0012-flight-model-realism.md) | **active** | flight-model | Wind/turbulence, adverse yaw, propeller gyroscopics, fuel-dependent inertia, propwash/ground effect and weapon recoil — the effects the architecture doc claims but the core lacked. |
-
 | [0014 — Water and rivers](0014-water-and-rivers.md) | **done** | terrain, rendering, tools, packaging | Connected, bank-bounded and profiled waterways in four reviewed regional packs. |
-
 | [0016 — Photorealistic cockpits](0016-photoreal-cockpits.md) | **active** | aircraft art, rendering, tools | Repeatable tier-A cockpit pipeline and a live Spitfire LF Mk IX hero interior. |
 
 Next number: `0017` (`0015` reserved for view range).

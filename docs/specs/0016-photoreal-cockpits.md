@@ -12,8 +12,11 @@ bar and make the process repeatable for other tier-A aircraft.
 
 ## Current state
 
-`CockpitInterior` holds a simple tub and a few live needles. `CockpitPanel`
-draws generic instruments over it. There is no dedicated hero-cockpit asset.
+The legacy `CockpitInterior` holds a simple tub and a few live needles.
+`CockpitPanel` supplies its generic instrument overlay. The LF Mk IX has a
+separate hero GLB (39,203 triangles, 32 base-pass surfaces) with a 2K atlas
+and short-range contact AO baked into UV2. See the [recipe](../aircraft-playbook.md#hero-cockpit)
+and [sources](../art/aircraft-references.md#hero-cockpit-spec-0016).
 
 ## Requirements and constraints
 
@@ -28,8 +31,8 @@ draws generic instruments over it. There is no dedicated hero-cockpit asset.
 
 ## Plan
 
-1. [ ] **In progress:** Document the recipe and author the Spitfire interior.
-2. [ ] Bind the live panel, keep the overlay optional, and review daylight glazing.
+1. [x] Document the recipe and author the Spitfire interior.
+2. [ ] **In progress:** Bind the live panel, keep the overlay optional, and review daylight glazing.
 3. [ ] Capture and measure the result; consider Bf 109 G-6 after Spitfire acceptance.
 
 ## Acceptance and verification
@@ -57,4 +60,5 @@ review the model and panel before extending the process to another type.
 
 ## Changelog
 
-- 2026-12-03 — initial spec — define scope, budgets and proof.
+- 2026-12-03 — `f6453ec` — define scope, budgets and proof.
+- 2026-12-03 — cockpit art — source the LF Mk IX fit and ship original cockpit geometry and atlas.
