@@ -917,8 +917,9 @@ Shape notes and drawing deltas:
   only: the drawing's front elevation draws the propeller discs as closed
   circles and the gear down, and truncates the port wing, so it is schematic
   and is not used to bend the model). Masks 16.13 × 4.06 m (side) and
-  16.13 × 20.60 m (top); model LOD0 23,356 tris, GLB 3.76 MB, textures 4.6 MB,
-  package directory 8.0 MB. Fuselage 1.94 m wide, wings 20.60 m span, fins
+  16.13 × 20.60 m (top); model LOD0 23,356 tris, GLB 6.0 MB, packed textures 5.4 MB
+  (4K albedo 1.8, 4K normal 2.3, 2K AO 1.3), model directory 18 MB including
+  the Godot-extracted copies and masters. Fuselage 1.94 m wide, wings 20.60 m span, fins
   0.10 m thick, nacelles 1.35 m, dorsal turret 1.20 m, tail turret 1.00 m.
   The model's overall height (gear to fin top) is 4.99 m against the published
   4.98 m.
