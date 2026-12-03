@@ -1,0 +1,19 @@
+Iron Skies Bf 109 K-4 model and textures
+=========================================
+
+The glTF models, textures and Blender source under game/assets/aircraft/bf109-k4/
+and art/aircraft/bf109-k4/ are an adaptation: their outlines are traced from
+
+  "Messerschmitt Bf 109 K-4 3-seiten neu" by Björn Huber (B. Huber at de.wikipedia),
+  https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg
+  licensed CC BY-SA 2.0 de (https://creativecommons.org/licenses/by-sa/2.0/de/).
+
+Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Attribution: "Iron Skies contributors, CC BY-SA 4.0; outlines after Björn Huber,
+CC BY-SA 2.0 de."
+
+This is the second aircraft under the Bf 109 licence exception (owner decision
+2026-11-28, ADR-0010): no public-domain or CC0 Bf 109 K-4 3-view was available,
+so the model ships under the same CC BY-SA terms as the G-6.
