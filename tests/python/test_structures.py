@@ -2019,6 +2019,39 @@ class RegionConfigTests(unittest.TestCase):
             self.assertEqual(theatre.cell_size, 2000.0)
             self.assertEqual(theatre.block_size, 8000.0)
 
+    def test_wgs84_bounds_enclose_the_whole_rectangle(self):
+        # A UTM edge is not a WGS84 parallel: the R19 north edge reaches
+        # 58.813 N at local east -192 km, above both north corners (58.750 N
+        # west, 58.771 N east). The OSM read filter uses this box; corner-only
+        # sampling dropped the Cape Wrath buildings on the east extension.
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            self.write_region(root, [-424000, 528000, 0, 1064000])
+            with mock.patch.object(sc, "THEATRES", root):
+                theatre = sc.load_theatre("fixture-region-1944")
+        west, south, east, north = theatre.wgs84_bounds()
+        from rasterio.warp import transform
+
+        w, s, e, n = theatre.read_bounds()
+        steps = 256
+        xs: list[float] = []
+        ys: list[float] = []
+        for index in range(steps + 1):
+            t = index / steps
+            x = w + (e - w) * t
+            y = s + (n - s) * t
+            xs.extend((x, x, w, e))
+            ys.extend((s, n, y, y))
+        lons, lats = transform(
+            theatre.crs, "EPSG:4326",
+            [theatre.origin_e + x for x in xs],
+            [theatre.origin_n + y for y in ys])
+        self.assertGreaterEqual(min(lons), west)
+        self.assertGreaterEqual(min(lats), south)
+        self.assertLessEqual(max(lons), east)
+        self.assertLessEqual(max(lats), north)
+        self.assertGreater(north, 58.81)
+
     def test_invalid_region_bounds_are_rejected(self):
         cases = {
             "not a multiple of 8000": ([-24000, -23000, 24000, 24000], "A"),
