@@ -221,13 +221,12 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
-| Weather visibility | `iron-skies-wt/weather-vis` / `feature/0015-weather-visibility` | L ernie | `weather-visibility.md` | presets drive Koschmieder haze + far band (to 200 km clear); absent key = unchanged. (Spec 0012 data pass merged `0b4f80d`: default take-off golden now **634 m**; torque/gyro off on Spitfire/Typhoon/Bf 109) |
+| MP view range | `iron-skies-wt/mp-view` / `feature/0015-mp-view` | L ernie | `mp-view.md` | shared ViewRangeController for SP + MP client (far LOD, haze from preset); SP bit-identical. (Weather visibility merged `2714ffc`) |
 | S2b gunners in the game | `iron-skies-wt/s2b` / `feature/0011-s2b-gunners-game` | L ernie | `s2b.md` | gunners run on bombers in SP/MP, tracers, `--gunner-test`; orchestrator reviews the framed shots. (S2a merged `6cb4d69`) |
 | Torque take-off pilot | `iron-skies-wt/torque-pilot` / `feature/0012-torque-pilot` | P `mai-code-2` (cap 300) | `torque-pilot.md` | core TakeoffPilot (rudder/aileron feedback, throttle advance); torque/gyro back on for Spitfire/Typhoon/Bf 109; B-26B re-validation. (Tricycle harness merged `364e783`) |
 | Forests (new spec 0017) | `iron-skies-wt/forests` / `feature/0017-forests` | C deepseek | `forests.md` | forest data per region + near meshes / mid impostors / far canopy layer, deterministic placement. (R19 east merged `c8258b5`, digest 368b6c10 installed) |
 | Water rollout (spec 0014) | `iron-skies-wt/water-rollout` / `feature/0014-water-rollout` | C deepseek | `water-rollout.md` | water packs for every region (owner priority) |
 | Spitfire XIV (W2-02) | `iron-skies-wt/spitfire-mk14` / `feature/0011-spitfire-mk14` | C deepseek | `spitfire-mk14.md` | all 8 columns; cockpit from the Spitfire IX hero cockpit. (Tempest V merged `abe7ba7`: columns 1–4/6/8; 5 unstick 66.9 m/s; 7 cockpit reuses the Spitfire panel → add to the fighter-cockpit lane) |
-| Cockpit fix round (spec 0016) | `iron-skies-wt/cockpits-r2` / `feature/0016-cockpits-r2` | P+ Sol (cap 800) | `cockpits-round2.md` | Bf 109 angular hood, consistent eye points (matched-FOV sheet of all seven), Tempest V cockpit to the fighter level. (Five fighter cockpits merged `9ff8558`) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
@@ -241,7 +240,7 @@ first sharded upload is ~8 GiB once — needs owner approval).
   land-cover fallback), GPU-instanced trees with near meshes, mid billboards and a far canopy layer on the terrain
   (today `OsmDetail.cs` scatters ≤ 1,500 trees per tile near the camera only). New spec.
 - **Water surfaces and rivers** — spec 0014 merged; rollout lane above.
-- **Photorealistic cockpits** — spec 0016 rounds 1–2 merged `56a8396` (3D Spitfire IX, 246k tris, live gauges); owner: "the Spitfire cockpit looks good" — accepted as the bar; texture-led pass 3 deferred; rollout to the other fighters in flight; the current cockpits are generic. Per-type cockpits from manuals and reference
+- **Photorealistic cockpits** — spec 0016 rounds 1–2 merged `56a8396` (3D Spitfire IX, 246k tris, live gauges); owner: "the Spitfire cockpit looks good" — accepted as the bar; texture-led pass 3 deferred; fighter cockpits + fix round merged (`9ff8558`, `1caafc8`); owner: canopy frames and part placement still poor — no more Sol cockpit rounds until a geometric gate or human-made assets (owner asked to research Printables models: blocked by HTTP 403 and the licence rule, awaiting owner decision); the current cockpits are generic. Per-type cockpits from manuals and reference
   photos (instrument layout, PBR wear, readable gauges driven by the sim), hero types first (Spitfire IX,
   Bf 109 G-6, P-51D, Fw 190 A-8), Sol for the art. New spec.
 - **View range grows with altitude** — spec 0015 merged `c99d31a` (100 km low, 150 km at 6,000 m; follow-ups: weather fog hook, 200 km clear band); today the near terrain chunks end at 10 km (`TerrainWorld.NearRadiusMeters`)
