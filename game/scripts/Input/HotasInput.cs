@@ -319,6 +319,50 @@ public static class HotasInput
     public static bool JustPressed(HotasButton action) =>
         JustPressedStates.TryGetValue(action, out bool pressed) && pressed;
 
+    /// <summary>
+    /// The device name as Godot reports it, with UTF-8 mojibake repaired. On Linux some
+    /// joypad names arrive as UTF-8 bytes decoded as Latin-1 (a VKB stick shows "Â©" for
+    /// "©"); if every character fits in a byte and those bytes are valid multi-byte UTF-8,
+    /// decode them as UTF-8, otherwise keep the name unchanged.
+    /// </summary>
+    internal static string JoyName(int device) => RepairUtf8Mojibake(Input.GetJoyName(device));
+
+    internal static string RepairUtf8Mojibake(string name)
+    {
+        if (string.IsNullOrEmpty(name))
+        {
+            return name;
+        }
+
+        var bytes = new byte[name.Length];
+        bool multiByte = false;
+        for (int i = 0; i < name.Length; i++)
+        {
+            char c = name[i];
+            if (c > 0xFF)
+            {
+                return name;
+            }
+
+            bytes[i] = (byte)c;
+            multiByte |= c >= 0x80;
+        }
+
+        if (!multiByte)
+        {
+            return name;
+        }
+
+        try
+        {
+            return new System.Text.UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes);
+        }
+        catch (System.ArgumentException)
+        {
+            return name;
+        }
+    }
+
     public static bool BindAxis(HotasAxis action, int device, JoyAxis axis)
     {
         _summary = null;
@@ -326,7 +370,7 @@ public static class HotasInput
         binding.Bound = true;
         binding.DeviceIndex = device;
         binding.DeviceGuid = Input.GetJoyGuid(device);
-        binding.DeviceName = Input.GetJoyName(device);
+        binding.DeviceName = JoyName(device);
         binding.AxisIndex = (int)axis;
         binding.Invert = false;
         binding.Min = -1.0;
@@ -342,7 +386,7 @@ public static class HotasInput
         binding.Bound = true;
         binding.DeviceIndex = device;
         binding.DeviceGuid = Input.GetJoyGuid(device);
-        binding.DeviceName = Input.GetJoyName(device);
+        binding.DeviceName = JoyName(device);
         binding.ButtonIndex = (int)button;
     }
 
@@ -427,7 +471,7 @@ public static class HotasInput
         foreach (int device in Input.GetConnectedJoypads())
         {
             devices.Add(new HotasDevice(
-                device, Input.GetJoyName(device), Input.GetJoyGuid(device)));
+                device, JoyName(device), Input.GetJoyGuid(device)));
         }
 
         return devices;
@@ -479,7 +523,7 @@ public static class HotasInput
         {
             _padIndices[i] = device;
             _padGuids[i] = Input.GetJoyGuid(device);
-            _padNames[i] = Input.GetJoyName(device);
+            _padNames[i] = JoyName(device);
             i++;
         }
 
