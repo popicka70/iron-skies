@@ -18,6 +18,9 @@ public sealed partial class NetworkClient : Node
     /// <summary>Raised when the server's weather preset + session seed arrive (spec 0012 step 7).</summary>
     public event Action<NetWeather>? WeatherReceived;
 
+    /// <summary>Server-owned defensive-gun fire event (spec 0011 S2b goal 4), for the tracer/flash.</summary>
+    public event Action<NetGunnerFire>? GunnerFireReceived;
+
     public bool Connected { get; private set; }
     public bool Failed { get; private set; }
     public bool Joined { get; private set; }
@@ -157,6 +160,11 @@ public sealed partial class NetworkClient : Node
             case NetProtocol.TypeWeather when NetProtocol.TryDecodeWeather(
                 packet, out NetWeather weather):
                 WeatherReceived?.Invoke(weather);
+                break;
+
+            case NetProtocol.TypeGunnerFire when NetProtocol.TryDecodeGunnerFire(
+                packet, out NetGunnerFire fire):
+                GunnerFireReceived?.Invoke(fire);
                 break;
 
             case NetProtocol.TypeSnapshot:

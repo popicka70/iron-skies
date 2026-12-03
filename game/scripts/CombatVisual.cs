@@ -29,6 +29,21 @@ public sealed partial class CombatVisual : Node3D
     /// list is the local player's and every AI bomber's <see cref="GunnerSystem"/>.
     /// </summary>
     private readonly List<GunnerSystem> _gunners = new();
+
+    /// <summary>
+    /// Transient tracer streaks for remote gunner fire (spec 0011 S2b goal 4): the server
+    /// broadcasts each fire event (it owns the AI); the client draws a short-lived streak at
+    /// the muzzle. In single player the gunner projectiles are drawn from the pool instead.
+    /// </summary>
+    private readonly List<TransientTracer> _transients = new();
+
+    private sealed class TransientTracer
+    {
+        public Vector3 Head;
+        public Vector3 Tail;
+        public double Timer;
+    }
+
     private ImmediateMesh _tracers = null!;
     private StandardMaterial3D _tracerMaterial = null!;
 
@@ -106,16 +121,38 @@ public sealed partial class CombatVisual : Node3D
         }
     }
 
+    /// <summary>
+    /// Spawns a short-lived tracer streak for a remote gunner fire event (spec 0011 S2b
+    /// goal 4). <paramref name="head"/>/<paramref name="tail"/> are render-space (Godot)
+    /// points; the streak fades over a few frames. The server owns the AI; this is the
+    /// client's only view of a bomber it does not simulate.
+    /// </summary>
+    public void SpawnGunnerTracer(Vector3 head, Vector3 tail)
+    {
+        _transients.Add(new TransientTracer { Head = head, Tail = tail, Timer = 0.12 });
+    }
+
     public override void _Process(double delta)
     {
-        UpdateTracers();
+        UpdateTracers(delta);
         UpdateTargets();
     }
 
-    private void UpdateTracers()
+    private void UpdateTracers(double delta)
     {
         _tracers.ClearSurfaces();
-        bool any = false;
+
+        // Age the remote-fire streaks (spec 0011 S2b goal 4) and drop the expired ones.
+        for (int t = _transients.Count - 1; t >= 0; t--)
+        {
+            _transients[t].Timer -= delta;
+            if (_transients[t].Timer <= 0.0)
+            {
+                _transients.RemoveAt(t);
+            }
+        }
+
+        bool any = _transients.Count > 0;
         foreach (AircraftSimulator sim in _sims)
         {
             if (sim.Weapons.Projectiles.Count > 0)
@@ -169,6 +206,14 @@ public sealed partial class CombatVisual : Node3D
                 _tracers.SurfaceAddVertex(head);
                 _tracers.SurfaceAddVertex(tail);
             }
+        }
+
+        // Remote gunner fire (spec 0011 S2b goal 4): the server owns the AI and broadcasts
+        // each shot; the client draws the same head+tail streak from the event alone.
+        for (int t = 0; t < _transients.Count; t++)
+        {
+            _tracers.SurfaceAddVertex(_transients[t].Head);
+            _tracers.SurfaceAddVertex(_transients[t].Tail);
         }
 
         _tracers.SurfaceEnd();
