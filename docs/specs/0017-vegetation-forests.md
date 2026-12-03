@@ -123,7 +123,7 @@ after. Look at every image and record what it shows.
 | `--mission-test` | complete=True landed=1 |
 | `check_forests.py europe-1944` | OK, 5,333 tiles, 4,175,682 polygons, digest `424faf90…` |
 | `check_forests.py normandy-1944` | OK, 12 tiles, 4,038 polygons, digest `d5716c0c…` |
-| `check_telemetry --budget forests --agl 150` (Normandy path) | PASS: near 3,522, mid 7,521, build 4.3/2.9 ms, GC 0, hitches 0 |
+| `check_telemetry --budget forests --agl 150` (Normandy path) | PASS: near 3,521, mid 7,521, build 3.8/2.8 ms, GC 0, hitches 0 |
 | `check_render_perf` 150 m (Ardennes/Black Forest/Normandy) | 1.12 ms vs 0.97 ms, **+14.36 %**, PASS (≤15 %) |
 | `check_render_perf` 3,000 m (same three) | 1.04 ms vs 1.04 ms, **+0.00 %**, PASS (≤5 %) |
 

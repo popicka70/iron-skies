@@ -36,8 +36,8 @@ python3 tools/check_render_perf.py --baseline-dir before after/forests-150.log \
 
 - 150 m: after 1.12 ms, baseline 0.97 ms, **+14.36 %** (PASS).
 - 3,000 m: after 1.04 ms, baseline 1.04 ms, **+0.00 %** (PASS).
-- `check_telemetry.py --budget forests --agl 150` (Normandy path): PASS, near 3,522,
-  mid 7,521, build worst 4.3 ms / average 2.9 ms, 0 GC pauses, 0 hitches.
+- `check_telemetry.py --budget forests --agl 150` (Normandy path): PASS, near 3,521,
+  mid 7,521, build worst 3.8 ms / average 2.8 ms, 0 GC pauses, 0 hitches.
 - The Ardennes 150 m telemetry run has a 66 ms GC pause / one hitch that the no-forest
   baseline also shows (terrain/structure streaming); the forest fields are inside
   budget (near 17,167, mid 60,067, build 4.2/3.1 ms).
