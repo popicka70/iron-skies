@@ -232,8 +232,69 @@ class EraModernRuleTests(unittest.TestCase):
         self.assertIsNone(bs.drop_reason(
             self.slab({"building": "apartments", "heritage": "3"}), ERA))
 
+    def test_schottisch_keeps_airfield_buildings_outside_the_ghsl_mask(self):
+        # R19: RAF Leuchars/Kinloss hangars and East Fortune's control tower
+        # are rural in 1975, so the GHSL mask would drop them after the hall
+        # and slab rules had spared them. keep_tags/keep_building/
+        # keep_name_contains on [ghsl] are data-driven; absent = off.
+        era = copy.deepcopy(sc.load_era("schottisch"))
+        for key in ("post_war_airports", "post_war_estates", "new_towns"):
+            era["drop"].pop(key, None)
+        hangar = footprint(rect(0, 0, 40, 25), {"building": "hangar"},
+                           ghsl=0.0, settlement="rural")
+        self.assertIsNone(bs.drop_reason(hangar, era))
+        aeroway = footprint(rect(0, 0, 40, 25), {"building": "yes",
+                                                 "aeroway": "hangar"},
+                            ghsl=0.0, settlement="rural")
+        self.assertIsNone(bs.drop_reason(aeroway, era))
+        tower = footprint(rect(0, 0, 15, 12), {"building": "yes",
+                                               "name": "Control Tower"},
+                          ghsl=0.0, settlement="rural")
+        self.assertIsNone(bs.drop_reason(tower, era))
+        # Without the R19 keys the same rural hangar falls to the mask.
+        england = copy.deepcopy(sc.load_era("englisch"))
+        for key in ("post_war_airports", "post_war_estates", "new_towns"):
+            england["drop"].pop(key, None)
+        self.assertEqual(bs.drop_reason(hangar, england), "ghsl")
+        self.assertEqual(bs.drop_reason(aeroway, england), "ghsl")
+
+    def test_schottisch_osm_id_keep_list_is_data_driven(self):
+        # A genuine 1944 hangar with no building class/name/date: the pinned
+        # OSM way id is the only handle. Absent list = off (earlier regions
+        # byte-identical).
+        era = copy.deepcopy(sc.load_era("schottisch"))
+        fp = footprint(rect(0, 0, 30, 20), {"building": "yes"},
+                       ghsl=0.0, settlement="rural")
+        fp.id = 2686376970 << 3
+        self.assertIn(2686376970, era["keep"]["osm_ids"])
+        self.assertIsNone(bs.drop_reason(fp, era))
+        england = copy.deepcopy(sc.load_era("englisch"))
+        for key in ("post_war_airports", "post_war_estates", "new_towns"):
+            england["drop"].pop(key, None)
+        self.assertEqual(bs.drop_reason(fp, england), "ghsl")
+
     def test_slab_rule_absent_is_off(self):
         self.assertIsNone(bs.drop_reason(self.slab(), self.era_without("modern_slabs")))
+
+    def test_schottisch_keeps_period_hangars_out_of_modern_slabs(self):
+        # R19: a long wartime hangar mapped `building=yes` (East Fortune,
+        # Leuchars, Kinloss) is not a 1960s slab. The escape is data
+        # (keep_tags/keep_name_contains on modern_slabs); absent key = off, so
+        # R11 and earlier regions keep the old output.
+        era = copy.deepcopy(sc.load_era("schottisch"))
+        for key in ("post_war_airports", "post_war_estates", "new_towns"):
+            era["drop"].pop(key, None)
+        hangar = self.slab({"building": "yes", "aeroway": "hangar"},
+                           length=100.0, width=30.0)
+        self.assertIsNone(bs.drop_reason(hangar, era))
+        works = self.slab({"building": "yes", "name": "John Brown Fitting Shop"},
+                          length=100.0, width=30.0)
+        self.assertIsNone(bs.drop_reason(works, era))
+        unnamed = self.slab({"building": "yes"}, length=100.0, width=30.0)
+        self.assertEqual(bs.drop_reason(unnamed, era), "slab")
+        # No table keys in the reference era: the same hangar is a slab.
+        self.assertEqual(bs.drop_reason(hangar, ERA), "slab")
+        self.assertNotIn("keep_tags", ERA["drop"]["modern_slabs"])
 
     def test_large_hall_in_industrial_landuse_is_dropped(self):
         self.assertEqual(bs.drop_reason(self.hall(), ERA), "halls")
@@ -820,6 +881,76 @@ class EraDefaultsTests(unittest.TestCase):
                 self.assertTrue(all(0 <= i < len(palette["roofs"])
                                     for i in entry["roofs"]))
                 self.assertIn(entry["style"], range(8))
+
+    def test_schottisch_era_and_palette_cover_the_r19_region(self):
+        # R19's one era/palette covers the British north range; the diagnosis-
+        # driven tables are present and the palette has eight variants per
+        # archetype over the extended wall/roof rows. The new slabs escape
+        # (aeroway/named works) is data-driven, so R11's era is unchanged.
+        era = sc.load_era("schottisch")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "schottisch")
+        self.assertEqual(era["drop"]["max_levels"], 5)
+        self.assertIn("aeroway", era["drop"]["modern_halls"]["keep_tags"])
+        self.assertIn("aeroway", era["drop"]["modern_slabs"]["keep_tags"])
+        self.assertIn("John Brown",
+                      era["drop"]["modern_slabs"]["keep_name_contains"])
+        for table in ("new_towns", "post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        new_towns = {site["name"] for site in era["drop"]["new_towns"]["site"]}
+        for site in ("East Kilbride", "Glenrothes", "Cumbernauld",
+                     "Livingston", "Irvine", "Washington", "Peterlee",
+                     "Newton Aycliffe"):
+            self.assertIn(site, new_towns)
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Sellafield/Windscale", "Torness power station",
+                     "Hunterston power station", "Hartlepool power station",
+                     "Glasgow Red Road", "Glasgow Hutchesontown",
+                     "Aberdeen Altens", "Redcar blast furnace"):
+            self.assertIn(site, estates)
+        airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
+        for site in ("Edinburgh Airport terminal", "Glasgow Airport terminal",
+                     "Aberdeen Airport terminal"):
+            self.assertIn(site, airports)
+        for table in (era["drop"]["new_towns"], era["drop"]["post_war_estates"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site["keep_core_m"])
+        for name in ("Glasgow", "Edinburgh", "Aberdeen", "Dundee",
+                     "Newcastle upon Tyne", "Sunderland"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 2500)
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/schottisch.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertGreaterEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_schottisch_bridge_drop_list(self):
+        # R19 post-war crossings with no usable date/structure on the deck:
+        # Skye (1995, undated trunk viaduct) is dropped by id, as are the Tay
+        # Road, Forth Road and Kessock decks as a second guard. The period
+        # crossings (Forth rail 1890, Tay rail 1887, Tyne 1928, High Level
+        # 1849, Swing 1876, Ribblehead 1874, Glenfinnan 1901, Connel 1903) are
+        # kept by the generic rules and are not listed. Absent = off.
+        era = sc.load_era("schottisch")
+        for way_id in (31962991, 207433996, 209424575, 4545833, 4475944):
+            self.assertIn(way_id, era["bridges"]["drop"])
+        self.assertNotIn(31962991, era["bridges"]["keep"])
 
     def test_englisch_bridge_keep_and_drop_lists(self):
         # R11 named crossings: the same-site 1972-80 Britannia rebuild and the
