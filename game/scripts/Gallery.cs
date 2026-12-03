@@ -29,6 +29,7 @@ public sealed partial class Gallery : Node3D
         new("b25j", "B-25J Mitchell", "North American B-25J Mitchell"),
         new("b17g", "B-17G Flying Fortress", "Boeing B-17G Flying Fortress"),
         new("lancaster-b1", "Lancaster B.I", "Avro Lancaster B.I"),
+        new("he111-h16", "He 111 H-16", "Heinkel He 111 H-16"),
         new("p51d-25", "P-51D-25 Mustang", "North American P-51D-25 Mustang"),
         new("fw190-a8", "Fw 190 A-8", "Focke-Wulf Fw 190 A-8"),
         new("p47d-25", "P-47D-25 Thunderbolt", "Republic P-47D-25-RE Thunderbolt"),

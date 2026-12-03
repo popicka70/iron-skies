@@ -113,6 +113,33 @@ public class GroundHandlingTests
     }
 
     [Fact]
+    public void He111_SettlesOnItsGearNoseUp()
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "he111-h16"));
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+
+        for (int i = 0; i < 5 * 240; i++)
+        {
+            sim.Step(Controls.Neutral, Dt);
+        }
+
+        Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
+        double pitchDegrees = System.Math.Asin(forward.Z) * 57.2957795;
+
+        // Taildragger stance from the model gear (main contact 2.88 m below the
+        // datum at s 3.90, tail 1.38 m below at s 14.60, wheelbase 10.70 m):
+        // atan(1.50 / 10.70) = 8.0 deg nose-high. Spring compression shifts the
+        // equilibrium by a few tenths of a degree. The published 4.00 m height
+        // is the independent check (fin top 2.72 m above the datum).
+        Assert.True(sim.State.IsFinite);
+        Assert.InRange(pitchDegrees, 6.5, 9.5);
+        Assert.True(sim.State.VelocityEnu.Length < 0.2);
+        Assert.True(sim.Telemetry.OnGround);
+    }
+
+    [Fact]
     public void B26b_SettlesLevelOnItsTricycleGear()
     {
         AircraftDefinition d = AircraftLoader.LoadFromDirectory(
