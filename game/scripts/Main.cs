@@ -3215,8 +3215,9 @@ public partial class Main : Node3D
     /// </summary>
     private void ApplyWeather(AircraftSimulator sim)
     {
-        double agl = sim.State.AltitudeMeters
-            - _ground.HeightAt(sim.State.Position.X, sim.State.Position.Y);
+        double agl = WeatherPreset.WindAltitudeAgl(
+            sim.State.AltitudeMeters,
+            _ground.HeightAt(sim.State.Position.X, sim.State.Position.Y));
         sim.WindVelocityEnu = _weatherPreset.WindAt(agl);
         sim.TurbulenceIntensity = _weatherPreset.TurbulenceAt(agl);
     }

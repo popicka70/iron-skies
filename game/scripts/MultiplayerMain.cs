@@ -1371,8 +1371,9 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        double agl = _localSim.State.AltitudeMeters
-            - _ground.HeightAt(_localSim.State.Position.X, _localSim.State.Position.Y);
+        double agl = WeatherPreset.WindAltitudeAgl(
+            _localSim.State.AltitudeMeters,
+            _ground.HeightAt(_localSim.State.Position.X, _localSim.State.Position.Y));
         _localSim.WindVelocityEnu = _weatherPreset.WindAt(agl);
         _localSim.TurbulenceIntensity = _weatherPreset.TurbulenceAt(agl);
     }

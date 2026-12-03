@@ -176,9 +176,12 @@ in the reliable `Weather` message after the `Welcome`. The client rebuilds the i
 preset from the wire doubles and, together with the same per-aircraft gust seed, feeds
 the same `WindVelocityEnu`/`TurbulenceIntensity` to its predicted aircraft as the server
 feeds its authoritative copy, so the gust stream is identical and prediction does not
-drift. A different seed (a bug, or a client that missed the message) makes the two gust
-streams diverge — the covered negative test. The default `calm` preset is zero
-wind/turbulence, so a calm server is byte-identical to the pre-weather path.
+drift. The wind evaluation is **deterministic** (`DeterministicMath.Pow`/`Exp`, no libm,
+no FMA) and both sides sample at the same AGL (`MSL altitude − IGroundSurface.HeightAt`,
+the same `AirfieldSurface` source), so for the same position they compute the same wind.
+A different seed (a bug, or a client that missed the message) makes the two gust streams
+diverge — the covered negative test. The default `calm` preset is zero wind/turbulence,
+so a calm server is byte-identical to the pre-weather path.
 
 ## Lag-compensated hitboxes
 

@@ -30,15 +30,29 @@ namespace IronSkies.FlightModel.Atmosphere;
 /// <para><b>Determinism.</b> <see cref="WindAt"/> and <see cref="TurbulenceAt"/> are
 /// evaluated once per tick in the game layer (not in the 240 Hz
 /// <c>AircraftSimulator.Step</c>); the resulting double is stored on the simulator as
-/// <c>WindVelocityEnu</c> / <c>TurbulenceIntensity</c>. The only libm calls are
-/// <see cref="System.Math.Pow"/> and <see cref="System.Math.Exp"/>; the direction uses
-/// the deterministic <see cref="DeterministicMath.Sin"/>/<see cref="DeterministicMath.Cos"/>.
-/// The simulation step itself stays free of transcendentals.</para>
+/// <c>WindVelocityEnu</c> / <c>TurbulenceIntensity</c>. Every call is deterministic and
+/// allocation-free: the power law uses <see cref="DeterministicMath.Pow"/> and the
+/// turbulence decay uses <see cref="DeterministicMath.Exp"/>, both project-owned
+/// polynomial implementations (no <c>System.Math</c> transcendentals, no FMA), so a
+/// Linux server and a Windows client compute the same wind from the same preset. The
+/// simulation step itself stays free of transcendentals.</para>
 /// </summary>
 public sealed class WeatherPreset
 {
     /// <summary>Reference height the surface wind is quoted at (the 10 m standard).</summary>
     public const double ReferenceHeightM = 10.0;
+
+    /// <summary>
+    /// Height above ground level (m) for the wind/turbulence profile: the MSL altitude
+    /// minus the terrain height at the same (x, y). Both the server and the client call
+    /// this with the same <c>IGroundSurface</c> (the <c>AirfieldSurface</c> wrapper), so
+    /// for the same position they compute the same AGL and therefore the same wind — the
+    /// multiplayer prediction contract (spec 0012 step 7). AGL (not MSL) is used because
+    /// the wind is a boundary-layer quantity referenced to the surface (the 10 m wind,
+    /// the gradient height AGL); the terrain height source is identical on both sides.
+    /// </summary>
+    public static double WindAltitudeAgl(double mslAltitude, double groundHeight) =>
+        mslAltitude - groundHeight;
 
     public WeatherPreset(
         string name,
@@ -145,7 +159,7 @@ public sealed class WeatherPreset
         double height = altitudeAglMeters > 0.0 ? altitudeAglMeters : 0.0;
         double effective = height < GradientHeightM ? height : GradientHeightM;
         double speed = SurfaceWindSpeedMs
-            * System.Math.Pow(effective / ReferenceHeightM, ShearExponent);
+            * DeterministicMath.Pow(effective / ReferenceHeightM, ShearExponent);
 
         double directionRad = SurfaceWindDirectionDeg * DeterministicMath.DegToRad;
         double east = -speed * DeterministicMath.Sin(directionRad);
@@ -166,7 +180,7 @@ public sealed class WeatherPreset
         }
 
         double height = altitudeAglMeters > 0.0 ? altitudeAglMeters : 0.0;
-        double decay = System.Math.Exp(-height / TurbulenceScaleHeightM);
+        double decay = DeterministicMath.Exp(-height / TurbulenceScaleHeightM);
         double value = TurbulenceFloor + (SurfaceTurbulence - TurbulenceFloor) * decay;
         return DeterministicMath.Clamp(value, 0.0, 1.0);
     }

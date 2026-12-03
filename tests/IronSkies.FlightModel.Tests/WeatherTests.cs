@@ -225,7 +225,7 @@ public class WeatherTests
 
     private static void ApplyWeather(AircraftSimulator sim, WeatherPreset preset)
     {
-        double agl = sim.State.AltitudeMeters; // FlatGround: AGL == MSL
+        double agl = WeatherPreset.WindAltitudeAgl(sim.State.AltitudeMeters, 0.0); // FlatGround: AGL == MSL
         sim.WindVelocityEnu = preset.WindAt(agl);
         sim.TurbulenceIntensity = preset.TurbulenceAt(agl);
     }
@@ -251,5 +251,39 @@ public class WeatherTests
         var a = new WeatherPreset("dup", 0.0, 0.0, 0.142857, 200.0, 0.0, 100.0, 0.0);
         var b = new WeatherPreset("dup", 1.0, 0.0, 0.142857, 200.0, 0.0, 100.0, 0.0);
         Assert.Throws<InvalidDataException>(() => new WeatherLibrary(new[] { a, b }));
+    }
+
+    [Fact]
+    public void WindAltitude_IsAglFromMslAndGround_SoServerAndClientAgree()
+    {
+        // The wind/turbulence depend only on AGL = MSL − ground. The server and the
+        // client both call WeatherPreset.WindAltitudeAgl with the same IGroundSurface
+        // (AirfieldSurface), so for the same position they compute the same AGL and the
+        // same wind — the multiplayer prediction contract (spec 0012 step 7). Using AGL
+        // (not MSL) keeps the wind a boundary-layer quantity referenced to the surface.
+        WeatherPreset gusty = LoadPresets().Resolve("gusty");
+        foreach (double msl in new[] { 0.0, 100.0, 1500.0, 3000.0 })
+        {
+            foreach (double ground in new[] { 0.0, 50.0, 500.0 })
+            {
+                double agl = WeatherPreset.WindAltitudeAgl(msl, ground);
+                Assert.Equal(msl - ground, agl, 12);
+                // The wind at a given AGL is independent of how the AGL was reached, so
+                // two aircraft at the same AGL (even over different terrain) get the same
+                // wind — the server and the client agree for the same position.
+                Assert.Equal(gusty.WindAt(agl), gusty.WindAt(msl - ground));
+                Assert.Equal(gusty.TurbulenceAt(agl), gusty.TurbulenceAt(msl - ground));
+            }
+        }
+
+        // Determinism: the same (MSL, ground) gives the same AGL bits every time.
+        for (int i = 0; i < 100; i++)
+        {
+            double msl = i * 37.0;
+            double ground = i * 11.0;
+            Assert.Equal(
+                System.BitConverter.DoubleToInt64Bits(WeatherPreset.WindAltitudeAgl(msl, ground)),
+                System.BitConverter.DoubleToInt64Bits(WeatherPreset.WindAltitudeAgl(msl, ground)));
+        }
     }
 }

@@ -281,11 +281,18 @@ trajectory is byte-identical). Each preset supplies:
 The game layer samples the preset **once per tick** at each aircraft's height above
 ground level and sets `WindVelocityEnu = preset.WindAt(agl)` and
 `TurbulenceIntensity = preset.TurbulenceAt(agl)` on every aircraft (player, wingmen,
-bandits, bombers, formation members). The evaluation is allocation-free and the only
-libm calls (`Pow`, `Exp`) are outside the 240 Hz `AircraftSimulator.Step`, so the
-determinism contract is untouched. Single player selects a preset with
-`--weather <preset>` (default `calm`) plus optional `--wind <kmh>@<deg>` and
-`--turbulence <0..1>` manual overrides.
+bandits, bombers, formation members). The evaluation is allocation-free and
+**deterministic**: the power law uses `DeterministicMath.Pow` and the turbulence decay
+uses `DeterministicMath.Exp` — project-owned polynomial implementations (Cody–Waite
+ln2 reduction + Taylor for `Exp`, mantissa split + 2·atanh series for `Log`,
+`Exp(y·Log x)` for `Pow`; ≤ 3e-16 relative vs `System.Math`, no FMA, no libm) — so a
+Linux server and a Windows client compute the same wind from the same preset and the
+predicted sim does not drift. The AGL is `MSL altitude − IGroundSurface.HeightAt(x,y)`;
+both the server and the client use the same `AirfieldSurface` height source, so for the
+same position they compute the same AGL (the wind stays a boundary-layer quantity
+referenced to the surface). Single player selects a preset with `--weather <preset>`
+(default `calm`) plus optional `--wind <kmh>@<deg>` and `--turbulence <0..1>` manual
+overrides.
 
 **Multiplayer (server-owned).** The server picks the preset and a per-session
 turbulence seed and sends both in a new reliable `TypeWeather` message after the
@@ -293,7 +300,9 @@ welcome (the existing welcome/snapshot layouts are byte-identical). The per-airc
 gust seed is `WeatherSeed.DeriveAircraftSeed(sessionSeed, playerId)`, so the client's
 predicted aircraft uses the same gust stream as the server's authoritative copy and
 prediction does not drift (guarded by a bit-identical prediction test and a
-different-seed negative test).
+different-seed negative test). Because the wind evaluation is deterministic and both
+sides sample at the same AGL from the same height source, the server and the
+client-predicted sim stay bit-identical for the same inputs.
 
 ## 6. Ground contact
 

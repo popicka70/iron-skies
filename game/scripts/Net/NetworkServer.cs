@@ -608,8 +608,9 @@ public sealed partial class NetworkServer : Node
     /// </summary>
     private void ApplyWeather(AircraftSimulator sim)
     {
-        double agl = sim.State.AltitudeMeters
-            - _map.HeightAt(sim.State.Position.X, sim.State.Position.Y);
+        double agl = WeatherPreset.WindAltitudeAgl(
+            sim.State.AltitudeMeters,
+            _map.HeightAt(sim.State.Position.X, sim.State.Position.Y));
         sim.WindVelocityEnu = _weather.WindAt(agl);
         sim.TurbulenceIntensity = _weather.TurbulenceAt(agl);
     }
