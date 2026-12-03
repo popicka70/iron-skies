@@ -200,6 +200,24 @@ lead. Rewind is capped at 20 ticks (0.67 s); clients that stop acking fall back 
 poses. The server still owns the projectile simulation; this only changes which pose the
 hitboxes occupy.
 
+## Defensive gunners (spec 0011 S2)
+
+The gunner AI is **server-owned**, like the rest of the damage model. The server steps the
+deterministic `GunnerSystem` (target selection, lead, slew, bursts, ammo, crew state) for
+every bomber; clients never run the AI. This needs **no new wire format**: the gunner only
+changes the same `DamageTarget` health the existing `Snapshot`/`SnapshotDelta` already carry,
+and the projectile path is the existing server-owned `WeaponSystem` (the same one the
+lag-compensated hitboxes rewind). The existing message layouts are byte-identical — S2 adds
+no field to `Input`, `Snapshot` or `SnapshotDelta`, so old clients and new servers
+interoperate exactly as for S5's `InputStores`.
+
+The gunner's per-tick hit events (`GunnerSystem.HitCount`/`HitRoundId`/`HitMount`) are the
+hook a future S2b uses to draw tracers and play hit sounds; they are local to the server
+(and to the engine-free core tests) and are not on the wire yet. S2b (visuals, HUD, tracers)
+may add a client-facing event message at that point; until then clients see the result only
+as the target's health change in the next snapshot, which is the same contract as every other
+server-owned damage source.
+
 ## Boundaries
 
 - Up to 64 players per server, verified with the headless load test.
