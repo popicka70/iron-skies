@@ -61,12 +61,14 @@ ROAD_BUFFER_M = 6.0
 WATER_BUFFER_M = 6.0
 RUNWAY_BUFFER_M = 40.0
 MIN_POLYGON_M2 = 250.0
-CANOPY_EUROPE_PX = 8192
+CANOPY_EUROPE_PX = 4096
 EUROPE_HALF_M = 2_000_000.0
 EUROPE_CANOPY_M = 2.0 * EUROPE_HALF_M / CANOPY_EUROPE_PX
 
 FORESTS_TOML = ROOT / "theatres" / "forests.toml"
 REGION_CACHE = CACHE / "forests" / "regions"
+LOCATION_CACHE = CACHE / "forests" / "locations"
+LOCATION_INDEX_THRESHOLD_BYTES = 1 << 30   # disk index for country extracts
 
 
 # --------------------------------------------------------------------------
@@ -351,9 +353,19 @@ def read_pbfs(region_ids: list[str], config: dict, workers: int = 1) -> dict[str
             raise SystemExit(f"missing PBF {pbf}; run fetch_structure_sources.py")
         started = time.time()
         local_wgs = [(spec, spec.theatre.wgs84_bounds()) for spec in pbf_specs]
+        # Country extracts have hundreds of millions of nodes; a memory-backed
+        # location index for France alone is tens of gigabytes. Use pyosmium's
+        # disk-backed sparse array above 1 GiB, like the structures pipeline.
+        index_path = None
+        storage = "flex_mem"
+        if pbf.stat().st_size >= LOCATION_INDEX_THRESHOLD_BYTES:
+            LOCATION_CACHE.mkdir(parents=True, exist_ok=True)
+            index_path = LOCATION_CACHE / f"locations-{pbf.stem}.sparse"
+            index_path.unlink(missing_ok=True)
+            storage = f"sparse_file_array,{index_path}"
         processor = (
             osmium.FileProcessor(str(pbf))
-            .with_locations()
+            .with_locations(storage=storage)
             .with_areas(osmium.filter.KeyFilter(
                 "landuse", "natural", "aeroway"))
             .with_filter(osmium.filter.KeyFilter(
@@ -426,6 +438,8 @@ def read_pbfs(region_ids: list[str], config: dict, workers: int = 1) -> dict[str
             else:
                 raw[target.theatre.id].waters.append((tags.get("waterway"), nodes))
             ways += 1
+        if index_path is not None:
+            index_path.unlink(missing_ok=True)
         print(f"  {pbf.name}: {areas} wood areas, {ways} road/water ways, "
               f"{time.time() - started:.0f} s", flush=True)
     return raw
@@ -528,7 +542,14 @@ def build_region(raw: RawRegion, height: HeightGrid, out: Path,
             geom = geom.intersection(clip)
             if geom.is_empty:
                 continue
-            polygons = [geom] if geom.geom_type == "Polygon" else list(geom.geoms)
+            if geom.geom_type == "Polygon":
+                polygons = [geom]
+            elif geom.geom_type in ("MultiPolygon", "GeometryCollection"):
+                polygons = [part for part in geom.geoms
+                            if part.geom_type == "Polygon"]
+            else:
+                dropped += 1
+                continue
             for polygon in polygons:
                 if polygon.is_empty or polygon.area < MIN_POLYGON_M2:
                     continue
@@ -549,8 +570,14 @@ def build_region(raw: RawRegion, height: HeightGrid, out: Path,
                             tile_polygon = polygon.intersection(tile_box)
                         if tile_polygon.is_empty:
                             continue
-                        parts = ([tile_polygon] if tile_polygon.geom_type == "Polygon"
-                                 else list(tile_polygon.geoms))
+                        if tile_polygon.geom_type == "Polygon":
+                            parts = [tile_polygon]
+                        elif tile_polygon.geom_type in ("MultiPolygon",
+                                                       "GeometryCollection"):
+                            parts = [part for part in tile_polygon.geoms
+                                     if part.geom_type == "Polygon"]
+                        else:
+                            continue
                         for part in parts:
                             if part.is_empty or part.area < MIN_POLYGON_M2:
                                 continue
@@ -612,9 +639,11 @@ def write_canopy(path: Path, rect: tuple[float, float, float, float],
                  manifest: dict) -> None:
     from PIL import Image, ImageDraw, ImageFilter
 
-    west, south, east, north = rect
-    width_m = east - west
-    height_m = north - south
+    # rect is (west, south, width, height), the same origin+size convention as
+    # the terrain shader's map_rect.
+    west, south, width_m, height_m = rect
+    east = west + width_m
+    north = south + height_m
     image = Image.new("RGB", (resolution, resolution), (0, 0, 0))
     draw = ImageDraw.Draw(image)
     species_colour = {
@@ -716,7 +745,7 @@ def merge_europe(regions: list[str], height: HeightGrid, output: Path,
     for (tx, ty) in sorted(merged):
         pieces = []
         for piece in merged[(tx, ty)]["pieces"]:
-            rings = [np.asarray(ring, dtype="<i2") for ring in piece["rings"]]
+            rings = [np.asarray(ring, dtype=np.float64) for ring in piece["rings"]]
             pieces.append(Piece(piece["osm_id"], piece["leaf"],
                                 tuple(piece["weights"]), rings,
                                 height_for(tuple(piece["weights"]))))
@@ -765,6 +794,93 @@ def merge_europe(regions: list[str], height: HeightGrid, output: Path,
     return manifest
 
 
+def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
+                           force: bool) -> dict:
+    """Merge the cached region tiles one 16 km tile at a time.
+
+    The first merge loaded every piece from every region into memory (~5 M
+    polygons on the full theatre) and the canopy draw added int16 tile origins
+    to decoded rings. This streaming pass bounds memory to one tile, dedupes
+    identical geometry across overlapping regions (first registry region wins)
+    and draws the canopy in the same loop.
+    """
+    from PIL import Image, ImageDraw, ImageFilter
+
+    output.mkdir(parents=True, exist_ok=True)
+    tiles_dir = output / "tiles"
+    tiles_dir.mkdir(parents=True, exist_ok=True)
+    order = {region: index for index, region in enumerate(regions)}
+    index: dict[tuple[int, int], list[tuple[int, str, str]]] = {}
+    for region in regions:
+        manifest = json.loads((staging_dir(region) / "manifest.json").read_text())
+        for entry in manifest["tiles"]:
+            index.setdefault((entry["x"], entry["y"]), []).append(
+                (order[region], region, entry["file"]))
+
+    canopy = Image.new("RGB", (CANOPY_EUROPE_PX, CANOPY_EUROPE_PX), (0, 0, 0))
+    draw = ImageDraw.Draw(canopy)
+    entries = []
+    seen: set[tuple] = set()
+    species_colour = ((185, 60), (170, 40), (230, 230),
+                      (190, 210), (220, 240), (120, 0))
+    total_polygons = 0
+    for (tx, ty) in sorted(index):
+        pieces = []
+        for _, region, file in sorted(index[(tx, ty)]):
+            data = decode_tile((staging_dir(region) / "tiles" / file).read_bytes())
+            for piece in data["pieces"]:
+                key = (piece["osm_id"], hash(piece["rings"][0].tobytes()))
+                if key in seen:
+                    continue
+                seen.add(key)
+                rings = [np.asarray(ring, dtype=np.float64)
+                         for ring in piece["rings"]]
+                pieces.append(Piece(piece["osm_id"], piece["leaf"],
+                                    tuple(piece["weights"]), rings,
+                                    height_for(tuple(piece["weights"]))))
+        pieces.sort(key=lambda piece: (piece.osm_id, piece.rings[0][0][0]))
+        name = f"t_{tx}_{ty}.bin.gz"
+        blob = encode_tile(pieces)
+        (tiles_dir / name).write_bytes(blob)
+        entries.append({"x": tx, "y": ty, "file": name, "bytes": len(blob),
+                        "polygons": len(pieces)})
+        total_polygons += len(pieces)
+        for piece in pieces:
+            height_value, conifer = species_colour[piece.leaf]
+            colour = (255, height_value, conifer)
+            for ring_index, ring in enumerate(piece.rings):
+                if len(ring) < 3:
+                    continue
+                points = [
+                    ((float(x) + tx * TILE_M + EUROPE_HALF_M)
+                     / (2 * EUROPE_HALF_M) * (CANOPY_EUROPE_PX - 1),
+                     (EUROPE_HALF_M - (float(y) + ty * TILE_M))
+                     / (2 * EUROPE_HALF_M) * (CANOPY_EUROPE_PX - 1))
+                    for x, y in ring]
+                draw.polygon(points, fill=colour if ring_index == 0 else (0, 0, 0))
+
+    canopy = canopy.filter(ImageFilter.GaussianBlur(radius=1.0))
+    (output / "canopy.png.bin").write_bytes(encode_canopy(canopy))
+    manifest = {
+        "format": 1,
+        "tool": TOOL_VERSION,
+        "theatre": "europe-1944",
+        "tileSizeMeters": TILE_M,
+        "maskCellMeters": MASK_CELL_M,
+        "species": list(SPECIES),
+        "canopyFile": "canopy.png.bin",
+        "canopyResolution": CANOPY_EUROPE_PX,
+        "canopyRect": [-EUROPE_HALF_M, -EUROPE_HALF_M,
+                       2 * EUROPE_HALF_M, 2 * EUROPE_HALF_M],
+        "tiles": entries,
+        "counts": {"tiles": len(entries), "polygons": total_polygons},
+        "attribution": "© OpenStreetMap contributors (ODbL 1.0)",
+    }
+    (output / "manifest.json").write_text(
+        json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return manifest
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--theatre", default="normandy-1944",
@@ -789,7 +905,7 @@ def main(argv: list[str]) -> int:
         for region_id in regions:
             ensure_region(region_id, raw[region_id], height, args.force)
         output = TERRAIN_ROOT / "europe-1944" / "forests"
-        manifest = merge_europe(regions, height, output, args.force)
+        manifest = merge_europe_streaming(regions, height, output, args.force)
         print(f"Europe forests: {manifest['counts']['tiles']} tiles, "
               f"{manifest['counts']['polygons']} polygons in "
               f"{time.time() - started:.0f} s")
