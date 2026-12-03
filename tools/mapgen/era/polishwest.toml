@@ -356,10 +356,25 @@ drop_tags = { highspeed = "yes" }
 
 [bridges]
 # See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
-# The diagnosed bridge keep/drop lists are added in the bridge commit.
+# Dated post-war decks drop by `classify_way`'s start_date and the post-war
+# motorway viaducts disappear with the motorway road class. The Oder bridges
+# in Breslau/Stettin and the Vistula bridges in Danzig are diagnosed on the
+# bucket cache; period decks stay, post-war decks with no date anywhere are
+# listed in `drop`.
 drop_structures = ["cable-stayed", "extradosed"]
 keep = []
-drop = []
+drop = [
+  # Trasa Zamkowa im. Piotra Zaremby (1970s) over the Oder in Stettin: the deck
+  # ways are undated secondary carriageways, so the post-war crossing would be
+  # kept by the generic date rule. The period Oder decks (Most Długi 1868 site,
+  # Most Portowy, Most Zielony, Most Cłowy, Most Pomorzan) are not listed; the
+  # railway Nadodrzanka decks stay. `highway=construction` segments drop with
+  # the road class anyway.
+  23472484, 151089829, 151089833, 151089835, 151089836, 160081609,
+  167167164, 239001836, 239001837, 239001838, 239005384, 239010404,
+  366747455, 366747456, 366747457, 366747458, 366747461, 366747462,
+  366747463, 366747464, 370488123,
+]
 
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up

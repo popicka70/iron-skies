@@ -317,10 +317,29 @@ drop_tags = { highspeed = "yes" }
 
 [bridges]
 # See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
-# The diagnosed bridge keep/drop lists are added in the bridge commit.
+# Dated post-war decks drop by `classify_way`'s start_date and the post-war
+# motorway viaducts disappear with the motorway road class. The Charles Bridge
+# and the other period Vltava decks are undated and stay; the post-war Prague
+# bridges (e.g. the 1970s/1980s decks) are diagnosed and listed in `drop` only
+# when their deck and any `man_made=bridge` area carry no date.
 drop_structures = ["cable-stayed", "extradosed"]
-keep = []
-drop = []
+keep = [
+  # Charles Bridge (Karlův most, 1402): OSM maps the carriageway as a
+  # `highway=pedestrian` deck, which the road kind table would not draw. The
+  # three deck ways are kept as a minor crossing on the 1402 piers (the
+  # `keep` list also bypasses the post-war date/structure drops).
+  4053134, 132415117, 1234073376,
+]
+drop = [
+  # Zbraslavský most (1964): the deck ways and the `man_made=bridge` area
+  # carry no date, so the deck is listed by id; the 1973 Nuselský, 1951
+  # Štefánikův, 1983 Barrandovský, 1964 Branický and 2014 Trojský decks drop
+  # from their inherited area/deck dates. Charles Bridge (1402), Legií (1901),
+  # Palackého (1878 site), Jiráskův (1933), Hlávkův (1912), Čechův (1908),
+  # Mánesův (1916), Libeňský (1928), Holešovický rail, Podolský (1942),
+  # Vyšehradský rail (1901) and the other period decks stay.
+  1410999032,
+]
 
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
