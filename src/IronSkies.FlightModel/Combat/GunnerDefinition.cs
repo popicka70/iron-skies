@@ -1,0 +1,145 @@
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.Combat;
+
+/// <summary>
+/// How a gunner crew station reacts to a hit (spec 0011 S2 goal 3). A wounded gunner
+/// keeps firing with a degraded skill (one level worse); a killed gunner stops firing.
+/// </summary>
+public enum GunnerState
+{
+    Ok = 0,
+    Wounded = 1,
+    Killed = 2,
+}
+
+/// <summary>
+/// Skill of the AI gunner (spec 0011 S2 goal 2). It scales the aim noise (seeded
+/// <see cref="Math.DeterministicRandom"/>), the reaction delay before a newly acquired
+/// target is fired at, and the burst discipline (burst length / pause).
+/// </summary>
+public enum GunnerSkill
+{
+    Novice = 0,
+    Average = 1,
+    Veteran = 2,
+}
+
+/// <summary>
+/// One exclusion cone in the body frame (spec 0011 S2 goal 1): the gunner may not fire
+/// when the aim direction lies within <see cref="HalfAngleDeg"/> of
+/// <see cref="DirectionBody"/>. It models the own airframe (fin, tailplane, wing, engine
+/// nacelles, propeller discs) that blocks a mount's line of fire. Body axes: +X forward,
+/// +Y right, +Z down.
+/// </summary>
+public readonly record struct OcclusionCone(Vec3 DirectionBody, double HalfAngleDeg);
+
+/// <summary>
+/// One defensive gun mount on a bomber (spec 0011 S2 goal 1). The mount is data, kept in a
+/// separate <c>gunners.json</c> per aircraft so it never collides with the
+/// <c>aircraft.json</c> edits of another lane (the S5 <c>loadouts.json</c> precedent). The
+/// gun data is the same <see cref="WeaponDefinition"/> the fixed guns use (muzzle velocity,
+/// rate, projectile mass, damage, dispersion), so the projectiles and the recoil model are
+/// shared; the mount adds the pivot, the number of guns, the ammunition, the
+/// azimuth/elevation arc and the traverse/elevation rates.
+///
+/// <para>Body axes are +X forward, +Y right, +Z down, origin at the CoG. Azimuth is the
+/// angle in the horizontal plane from +X, positive to the right (so a tail mount sits near
+/// ±180°); elevation is the angle above the horizontal, positive up. The arc is a
+/// min/max pair per axis; a min &gt; max wraps through ±180° (e.g. a tail arc 150…210).
+/// The <see cref="Occlusion"/> cones block the own airframe inside the arc.</para>
+/// </summary>
+public sealed class GunMountDefinition
+{
+    /// <summary>Mount name (e.g. <c>tail</c>, <c>ball</c>, <c>top</c>, <c>chin</c>, <c>waist_l</c>).</summary>
+    public required string Name { get; init; }
+
+    /// <summary>Mount pivot in the body frame (m), origin at the CoG.</summary>
+    public Vec3 PivotBody { get; init; }
+
+    /// <summary>
+    /// The gun data (reused <see cref="WeaponDefinition"/>: muzzle velocity, rounds per
+    /// minute, projectile mass, damage, dispersion). <see cref="WeaponDefinition.Ammo"/> is
+    /// the ammunition <b>per gun</b>; the mount's total is <see cref="GunCount"/> × that.
+    /// </summary>
+    public required WeaponDefinition Gun { get; init; }
+
+    /// <summary>Number of guns in this mount (1 for a hand-held, 2 for a twin turret).</summary>
+    public int GunCount { get; init; } = 1;
+
+    /// <summary>Azimuth limits (deg, body frame, from +X, +right). Min &gt; max wraps through ±180°.</summary>
+    public double AzimuthMinDeg { get; init; } = -180.0;
+    public double AzimuthMaxDeg { get; init; } = 180.0;
+
+    /// <summary>Elevation limits (deg, body frame, +up).</summary>
+    public double ElevationMinDeg { get; init; } = -89.0;
+    public double ElevationMaxDeg { get; init; } = 89.0;
+
+    /// <summary>Traverse (azimuth) slew rate, deg/s. Powered turrets are fast, hand-held slow.</summary>
+    public double TraverseRateDegPerSec { get; init; } = 60.0;
+
+    /// <summary>Elevation slew rate, deg/s.</summary>
+    public double ElevationRateDegPerSec { get; init; } = 60.0;
+
+    /// <summary>True for a powered turret (fast slew); false for a hand-held flexible mount.</summary>
+    public bool Powered { get; init; }
+
+    /// <summary>Gunner crew station in the body frame (m); a hit near it can wound/kill the gunner.</summary>
+    public Vec3 CrewStationBody { get; init; }
+
+    /// <summary>Own-airframe exclusion cones (blocked aim directions), body frame.</summary>
+    public OcclusionCone[] Occlusion { get; init; } = Array.Empty<OcclusionCone>();
+
+    /// <summary>Citation for the mount position, arc and gun (a manual, or an explicit estimate).</summary>
+    public string Source { get; init; } = "";
+
+    public void Validate(string aircraftId, int index)
+    {
+        if (string.IsNullOrWhiteSpace(Name))
+        {
+            throw new InvalidOperationException($"{aircraftId}: mount {index} has no name.");
+        }
+
+        Gun.Validate(aircraftId, index);
+
+        if (GunCount < 1)
+        {
+            throw new InvalidOperationException($"{aircraftId}: mount '{Name}' gunCount must be >= 1.");
+        }
+
+        if (AzimuthMinDeg < -360.0 || AzimuthMaxDeg > 360.0
+            || AzimuthMinDeg == AzimuthMaxDeg)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: mount '{Name}' azimuth limits must span a non-zero arc in [-360, 360].");
+        }
+
+        if (ElevationMinDeg < -90.0 || ElevationMaxDeg > 90.0
+            || ElevationMinDeg >= ElevationMaxDeg)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: mount '{Name}' elevation limits must be in [-90, 90] and non-empty.");
+        }
+
+        if (TraverseRateDegPerSec <= 0.0 || ElevationRateDegPerSec <= 0.0)
+        {
+            throw new InvalidOperationException($"{aircraftId}: mount '{Name}' slew rates must be > 0.");
+        }
+
+        if (!PivotBody.IsFinite || !CrewStationBody.IsFinite)
+        {
+            throw new InvalidOperationException($"{aircraftId}: mount '{Name}' pivot/crew must be finite.");
+        }
+
+        for (int i = 0; i < Occlusion.Length; i++)
+        {
+            if (!Occlusion[i].DirectionBody.IsFinite
+                || Occlusion[i].DirectionBody.LengthSquared < 1e-6
+                || Occlusion[i].HalfAngleDeg <= 0.0 || Occlusion[i].HalfAngleDeg > 180.0)
+            {
+                throw new InvalidOperationException(
+                    $"{aircraftId}: mount '{Name}' occlusion {i} needs a non-zero direction and 0<halfAngle<=180.");
+            }
+        }
+    }
+}
