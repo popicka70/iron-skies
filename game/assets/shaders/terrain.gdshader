@@ -79,18 +79,17 @@ void vertex() {
     world_pos = world;
     world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
     if (canopy_enabled > 0.5) {
-        // At low level the height offset only fades in past 4 km so the surface
-        // under the aircraft stays flat and walkable. From altitude the near/mid
-        // tree tiers are empty (ForestStreamer clears them above 2 km AGL) and
-        // the canopy is the only forest surface, so the cut has to go: a hard
-        // 4 km ring used to step the ground by up to 22 m and read as a circular
-        // seam under the aircraft. `altitude` removes the cut only where the
-        // trees are gone, leaving the low-level surface unchanged.
+        // The height offset stays outside the near/detail ring at every altitude.
+        // Inside it the ortho, the OSM-draped roads/streams/hedges and the
+        // structure bases all sit on the CPU terrain surface (`_map.HeightAt`),
+        // so a shader-only lift of up to 22 m would bury them under the canopy.
+        // Above ~2 km AGL the tree tiers are empty, but the canopy *tint* alone
+        // removes the pale disc (see fragment()); only the far canopy volume
+        // beyond 4 km needs the height cue.
         float horizontal = length(world_pos.xz - CAMERA_POSITION_WORLD.xz);
         float camera_agl = max(0.0, CAMERA_POSITION_WORLD.y - world_pos.y);
         float high = smoothstep(400.0, 1500.0, camera_agl);
-        float altitude = smoothstep(1800.0, 2400.0, camera_agl);
-        if (horizontal > mix(4000.0, 0.0, altitude)) {
+        if (horizontal > 4000.0) {
             vec2 canopy_uv = clamp((world_pos.xz - map_rect.xy) / map_rect.zw,
                 vec2(0.0), vec2(1.0));
             vec4 canopy = textureLod(canopy_tex, canopy_uv, 0.0);
@@ -165,8 +164,9 @@ void fragment() {
         // cleared and the canopy is the whole forest, so the near fade is removed
         // there as well: otherwise the raw ortho inside the 4 km ring reads as a
         // pale grey/blue semicircle under the aircraft against the tinted forest
-        // all around it. The sample itself is already paid for; only the tint was
-        // being discarded.
+        // all around it. Tint is colour only, so unlike the height offset it can
+        // reach under the camera without moving the surface the draped OSM detail
+        // and structures are grounded on.
         float canopy_distance = distance(world_pos, CAMERA_POSITION_WORLD);
         float camera_agl = max(0.0, CAMERA_POSITION_WORLD.y - world_pos.y);
         float high = smoothstep(400.0, 1500.0, camera_agl);
