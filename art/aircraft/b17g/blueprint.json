@@ -3,7 +3,7 @@
   "source_url": "https://commons.wikimedia.org/wiki/File:Boeing_B-17F_Flying_Fortress_3-view_line_drawing.png",
   "author": "U.S. Military (USAAF T.O. 01-20EF-2, p. 2: dimensioned plan/front/side general arrangement)",
   "license": "Public domain",
-  "note": "Public-domain USAAF T.O. 01-20EF-2 general arrangement (committed with its .LICENSE). It is a dimensioned GA with internal arrangement detail, not a cutaway: the outer skin line is continuous on all three views, so the flood fill of the drawing's own lines is a solid silhouette once the dimension ink, callouts, propeller discs and dashed gear are erased. No typed silhouette_polygon is used. Side: nose left, drawn on the fuselage datum (the sloped line below is the 6 deg 33 min ground line), so no rotate_deg. Plan: nose DOWN on the sheet; rotate +90 makes it nose-right (the previous pass used -90 and built the mask tail-to-nose). Crop coordinates are post-upsample pixels (native x2).",
+  "note": "Public-domain USAAF T.O. 01-20EF-2 general arrangement (committed with its .LICENSE). It is a dimensioned GA with internal arrangement detail, not a cutaway: the outer skin line is continuous on all three views, so the flood fill follows the drawn airframe once dimension ink, callouts, propeller discs and dashed gear are erased. The side cleanup also removes the diagonal 19'-1\" height leader, the 48'-2.92\"/16'-2\" cap extensions and the tail extension stubs; the true open fin/fillet interior is inked inside the S-curve and rounded cap. No typed silhouette_polygon is used. Side: nose left, drawn on the fuselage datum (the sloped line below is the 6 deg 33 min ground line), so no rotate_deg. Plan: nose DOWN on the sheet; rotate +90 makes it nose-right (the previous pass used -90 and built the mask tail-to-nose). Crop coordinates are post-upsample pixels (native x2).",
   "threshold": 190,
   "upsample": 2,
   "close_px": 0,
@@ -247,13 +247,24 @@
         "why": "plan: starboard outer nacelle centreline below the cowl"
       },
       {
-        "rect": [
+        "line": [
           118,
-          1928,
+          1921,
           1620,
-          1940
+          1921
         ],
-        "why": "side: 48'-2.92\" dimension line above the fin"
+        "width": 4,
+        "why": "side: 48'-2.92\" horizontal extension line above the fin; erase it so the flood fill follows the rounded cap below"
+      },
+      {
+        "line": [
+          840,
+          2113,
+          1305,
+          1948
+        ],
+        "width": 8,
+        "why": "side: diagonal 19'-1\" height extension; erase it so the concave dorsal curve, not the straight leader, seals the mask"
       },
       {
         "rect": [
@@ -317,6 +328,24 @@
           2190
         ],
         "why": "side: overall-length extension line above the tail"
+      },
+      {
+        "rect": [
+          1240,
+          1910,
+          1370,
+          1934
+        ],
+        "why": "side: 51'-6.90\" / 48'-2.92\" arrowheads and vertical extension stubs above the rounded fin cap"
+      },
+      {
+        "rect": [
+          1458,
+          1910,
+          1480,
+          1939
+        ],
+        "why": "side: 74'-8.90\" overall-length extension stub above the tail; the airframe is below this band"
       },
       {
         "rect": [
@@ -597,6 +626,92 @@
         ],
         "value": 0,
         "why": "side: the tailplane section is drawn as an open airfoil (elevator gap), so the flood fill enters it; ink its interior inside the drawn outline"
+      },
+      {
+        "polygon": [
+          [
+            870,
+            2145
+          ],
+          [
+            960,
+            2138
+          ],
+          [
+            1060,
+            2122
+          ],
+          [
+            1150,
+            2094
+          ],
+          [
+            1205,
+            2070
+          ],
+          [
+            1238,
+            2025
+          ],
+          [
+            1268,
+            1980
+          ],
+          [
+            1290,
+            1950
+          ],
+          [
+            1310,
+            1940
+          ],
+          [
+            1328,
+            1945
+          ],
+          [
+            1342,
+            1972
+          ],
+          [
+            1362,
+            2035
+          ],
+          [
+            1385,
+            2090
+          ],
+          [
+            1408,
+            2142
+          ],
+          [
+            1418,
+            2160
+          ],
+          [
+            1360,
+            2162
+          ],
+          [
+            1260,
+            2158
+          ],
+          [
+            1150,
+            2155
+          ],
+          [
+            1040,
+            2153
+          ],
+          [
+            930,
+            2150
+          ]
+        ],
+        "value": 0,
+        "why": "side: ink the open dorsal-fin/fillet interior inside the drawn S-curve, rounded cap and rudder trailing edge; the erased dimension leader must no longer provide the closure"
       },
       {
         "rect": [

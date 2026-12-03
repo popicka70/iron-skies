@@ -221,9 +221,9 @@ public class GroundEffectTests
     [Fact]
     public void GroundEffectOff_TrajectoryIsBitForBitIdentical()
     {
-        // Default strength 0 must reproduce the pre-spec trajectory exactly: a takeoff roll
-        // followed by a low pass. The hash is the golden value captured before the change.
-        const ulong Golden = 13458062910915085014;
+        // Zero strength keeps the corrected ground-contact trajectory followed by a low pass.
+        // The airborne-only compatibility goldens are unchanged by the gear revision.
+        const ulong Golden = 2844263367112921135;
 
         static ulong Run()
         {

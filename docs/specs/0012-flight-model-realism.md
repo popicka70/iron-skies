@@ -1,7 +1,7 @@
 # 0012 — Flight-model realism pass
 
 **Status:** active
-**Updated:** 2026-12-02
+**Updated:** 2026-12-03
 **Area:** flight-model
 
 ## Goal
@@ -81,6 +81,24 @@ implemented** (verified by reading the code, 2026-12-02):
    asymmetric wing drop (a steady roll moment, sign from the sideslip β) appear above the
    stall, bounded and vanishing below it (goal 3); the buffet envelope is exposed as
    `FlightTelemetry.BuffetIntensity`.
+7. [x] **Weather presets that drive the wind/turbulence field (SP + authoritative MP).**
+   `game/assets/weather/presets.json` (loader + validation in the engine-free core,
+   `Atmosphere/Weather.cs`): `calm` (default — zero wind/turbulence, byte-identical),
+   `breezy`, `gusty`, `stormy`. Each preset has a 10 m surface wind (speed + meteorological
+   *from* direction), a Hellmann power-law shear `V = V₁₀·(h/10)^α` (α ≈ 1/7 over open
+   terrain) up to a gradient height, and an exponential turbulence profile (surface value
+   decaying to a free-air floor). The game layer samples the preset each tick and sets
+   `WindVelocityEnu`/`TurbulenceIntensity` on every aircraft (player, wingmen, bandits,
+   bombers, formation members); `--weather <preset>` (default `calm`) plus optional
+   `--wind <kmh>@<deg>` / `--turbulence <0..1>` overrides. In multiplayer the server owns
+   the preset and a per-session turbulence seed and sends them in a new reliable
+   `TypeWeather` message after the welcome; the client's predicted aircraft uses the same
+   preset and the same per-aircraft seed (`WeatherSeed.DeriveAircraftSeed`), so prediction
+   does not drift (proven by a bit-identical prediction test and a different-seed negative
+   test). **Rework:** the shear/turbulence evaluation uses deterministic
+   `DeterministicMath.Pow`/`Exp`/`Log` (no `System.Math` transcendentals, no FMA), so a
+   Linux server and a Windows client agree bit-for-bit; the wind is sampled at AGL
+   (`MSL − IGroundSurface.HeightAt`, the same `AirfieldSurface` source on both sides).
 
 ## Acceptance and verification
 
@@ -207,9 +225,28 @@ which a 2-D table is needed for the steeper rise.
 - **Multiplayer + turbulence.** The gust state is not in the network snapshot. Before
   turbulence is enabled in multiplayer the server must own it (or send the seed and
   params), otherwise client predictions will drift from the server.
-- **Flaky Ju 88 takeoff.** The Ju 88 takeoff has been observed to be intermittent;
-  record it here so it is investigated separately (not a regression from this spec —
-  the new terms default off).
+- **Ground-roll prerequisite.** The Ju 88/Bf 109 rollovers were gear contact
+  transients, not a reason to suppress engine torque. See
+  [spec 0011](0011-aircraft-roster.md) and
+  [the ground contact force budget](../architecture/flight-model.md#6-ground-contact).
+  This worker branch predates the pending data-pass loader for single-engine `rotation`
+  and `propellerInertiaKgM2`. Test those values in an isolated compatibility build;
+  copying the JSON into the old loader silently leaves both effects off. The pending
+  data sets `rotation: none` on the Spitfire and Typhoon, which disables both effects
+  despite the inertia values. The Typhoon's 53 kg·m² also needs the pending branch's
+  increased validation cap (100 rather than 50).
+  All six passed the stricter climb gate with the pending data: Bf 109 846 m
+  (`cw`, 18 kg·m²), Fw 190 1,138 m (`cw`, 21), P-47 1,187 m (`cw`, 37),
+  P-51 703 m (`cw`, 27), Spitfire 686 m (`none`, 25) and Typhoon 880 m
+  (`none`, 53). The last two reproduced the shipped-data state hashes.
+  params), otherwise client predictions will drift from the server. **Addressed (step 7):**
+  the server owns the preset and a per-session turbulence seed and sends both in a reliable
+  `TypeWeather` message after the welcome; the client's predicted aircraft uses the same
+  preset and the same per-aircraft seed, so the gust stream is identical (prediction test).
+- **Flaky Ju 88 takeoff.** Resolved: the headless takeoff test is deterministic (fixed
+  stepping and runway prewarm, merge `7318ac2`) and the Ju 88/Bf 109 rollovers were gear
+  contact transients, fixed by the gear model on `fix/ground-contact-tunnel` (see the
+  ground-roll note above).
 
 ## Changelog
 
@@ -230,3 +267,7 @@ which a 2-D table is needed for the steeper rise.
 - 2026-12-03 — step 6 goal 3: deterministic buffet + asymmetric wing drop above the stall. A small pitch/roll moment oscillation (a sum of incommensurate sinusoids of the simulation time — reproducible, allocation-free, no unseeded randomness) and a steady roll moment (sign from the sideslip β) grow with the stall blend, are bounded by `BuffetStrength`/`WingDropStrength` (default 0 = off) and vanish below the stall. The buffet envelope is exposed as `FlightTelemetry.BuffetIntensity` (a small additive field) for a later camera shake. 9 new tests (intensity zero-below-stall/positive-bounded-above, determinism, no-alloc, wing-drop sign/zero-below/bounded/default-off); 324 tests green, default trajectory bit-identical (golden 13458062910915085014).
 - 2026-12-03 — review fix (goal 2): the wave drag now onsets at the **critical Mach** `M_cr` (not the drag-divergence Mach `M_dd`), matching the published fourth-power law `ΔC_D = K·(M − M_cr)⁴` (Lock; Korn/Lock in Anderson/Mason). The drag-divergence Mach `M_dd = M_cr + (0.1/(4K))^(1/3) ≈ M_cr + 0.108` is now derived, not an input; the `DragDivergenceMach` definition key is removed (no data file used it). The fourth-power law is documented as an onset model valid to about `M_dd + 0.05–0.1`, beyond which a 2-D table is needed. Suggested per-aircraft values updated to a single `CriticalMach` column (the old `DragDivergenceMach` values, which were the desired onsets). 326 tests green, default trajectory bit-identical (golden 13458062910915085014).
 - 2026-12-03 — review fix (goal 3): the buffet and wing drop apply **with or without** a 2-D (alpha × Mach) table — a Mach table carries the stall C_L/C_D/C_m, not the buffet oscillation or the asymmetric wing drop, so only the compressibility terms are redundant with a Mach table. 2 new tests (buffet intensity positive with a 2-D table, wing drop rolls with a 2-D table); 328 tests green, default trajectory bit-identical (golden 13458062910915085014).
+- 2026-12-03 — step 7 goal 1: weather presets as data. `game/assets/weather/presets.json` (`calm`/`breezy`/`gusty`/`stormy`) with loader + validation in the engine-free core (`Atmosphere/Weather.cs`): 10 m surface wind (speed + meteorological *from* direction), Hellmann power-law shear `V = V₁₀·(h/10)^α` (α ≈ 1/7) to a gradient height, and an exponential turbulence profile (surface → free-air floor). `calm` is zero wind/turbulence. 13 new tests (4-preset load, direction convention, power-law shear + gradient cap, turbulence fade, determinism, calm bit-identical, gusty drift, prediction equality + different-seed divergence, validation); 370 tests green.
+- 2026-12-03 — step 7 goal 2: apply the preset in single player. `Main.cs` loads `presets.json`, selects `--weather <preset>` (default `calm`) with optional `--wind <kmh>@<deg>` / `--turbulence <0..1>` overrides, and once per frame sets `WindVelocityEnu = preset.WindAt(agl)` / `TurbulenceIntensity = preset.TurbulenceAt(agl)` on the player, wingmen, bandits, bombers and formation members (AGL = MSL altitude − terrain height). Calm leaves both at zero, so the takeoff (832 m) and mission (landed=1) goldens are unchanged; `--weather gusty` logs `wind=32 km/h from 270 deg turbulence=0.45`.
+- 2026-12-03 — step 7 goal 3: server-owned weather in multiplayer. New reliable `TypeWeather` message (type 11, after the welcome; the welcome/snapshot layouts are byte-identical) carries the full preset as 7 doubles (bit-exact) plus the per-session turbulence seed. The server picks the preset (`--weather`, default `calm`) and seed, uses `WeatherSeed.DeriveAircraftSeed(seed, playerId)` for its authoritative sim, and sends the message after the welcome; the client rebuilds the identical preset and re-seeds its predicted sim with the same per-aircraft seed, so the gust stream matches and prediction does not drift. `AircraftSimulator.SetTurbulenceSeed` re-seeds a just-created predicted sim. 3 new tests (weather message preserves full double precision, same-message prediction bit-identical, wrong-type/short-buffer reject) plus the goal-1 prediction tests; 373 tests green. `net_smoke_test.sh 7811` passes; a `--weather gusty` server+client run shows the client receiving `[mp] weather: gusty wind=32 km/h from 270 deg turbulence=0.45`.
+- 2026-12-03 — step 7 rework (deterministic Exp/Log): `Weather.cs` used `System.Math.Pow`/`Exp`, whose results feed `WindVelocityEnu`/`TurbulenceIntensity` on every simulator step (server and predicting client). libm `exp`/`pow` are not guaranteed bit-identical across C runtimes, so a Linux server and a Windows client could drift. Added `DeterministicMath.Exp` (Cody–Waite ln2 reduction + 13-term Taylor + exact 2^k), `Log` (mantissa split to [√½, √2) + 10-term 2·atanh series + k·ln2) and `Pow(x,y) = Exp(y·Log x)` (x > 0) using only IEEE `+ − × ÷`, comparisons and exact power-of-two scaling (no FMA, no `System.Math`); `Weather.cs` now uses them. Measured ≤ 3e-16 relative vs `System.Math` (Exp on [−50, 5], Log on [1e-6, 1e6], Pow bases 0–1e3 / exponents 0–1). The wind altitude source is now an explicit `WeatherPreset.WindAltitudeAgl(msl, ground)` helper used by the server, the client and single player, so both sides sample at the same AGL from the same `AirfieldSurface` source. 9 new tests (Exp/Log/Pow dense-grid accuracy, special values, determinism, no-alloc, AGL agreement); 382 tests green, calm golden unchanged.

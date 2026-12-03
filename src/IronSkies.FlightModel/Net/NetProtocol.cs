@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
+using System.Text;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Net;
@@ -102,6 +104,30 @@ public sealed class NetSnapshot
 }
 
 /// <summary>
+/// Wire weather (spec 0012 step 7): the full preset parameters (so the client uses
+/// bit-identical doubles, not a name lookup that could differ) plus the per-session
+/// turbulence seed. The per-aircraft gust seed is derived from the session seed and the
+/// player id on both sides, so the client's predicted gust stream matches the server's.
+/// </summary>
+public sealed class NetWeather
+{
+    public string PresetName = "";
+    public double SurfaceWindSpeedMs;
+    public double SurfaceWindDirectionDeg;
+    public double ShearExponent;
+    public double GradientHeightM;
+    public double SurfaceTurbulence;
+    public double TurbulenceScaleHeightM;
+    public double TurbulenceFloor;
+    public ulong SessionSeed;
+
+    /// <summary>Rebuilds the immutable <see cref="Atmosphere.WeatherPreset"/> from the wire values.</summary>
+    public Atmosphere.WeatherPreset ToPreset() =>
+        new(PresetName, SurfaceWindSpeedMs, SurfaceWindDirectionDeg, ShearExponent,
+            GradientHeightM, SurfaceTurbulence, TurbulenceScaleHeightM, TurbulenceFloor);
+}
+
+/// <summary>
 /// Little-endian wire format shared by client and server. Inputs and snapshots are
 /// unreliable; the welcome is reliable. All values are float32 on the wire and widened
 /// back to double in the simulation.
@@ -122,6 +148,24 @@ public static class NetProtocol
 
     /// <summary>Delta snapshot with a per-player engine block.</summary>
     public const byte TypeSnapshotDeltaMulti = 10;
+
+    /// <summary>
+    /// Server → client weather (reliable): the session's weather preset (full
+    /// parameters, so the client uses bit-identical doubles) and the per-session
+    /// turbulence seed. Sent once after the welcome; the existing welcome/snapshot
+    /// layouts are byte-identical (spec 0012 step 7).
+    /// </summary>
+    public const byte TypeWeather = 11;
+
+    /// <summary>
+    /// Client → server input that also carries the store <c>Release</c>/<c>Jettison</c>
+    /// buttons (spec 0011 S5 goal 4). The 12 control float32 values are unchanged, so the
+    /// message is the type-1 <see cref="TypeInput"/> plus two flag bytes; a new type keeps
+    /// every existing 57-byte type-1 packet byte-identical and decodable (the type-9/10
+    /// precedent). <see cref="TryDecodeInputStores"/> also accepts a legacy type-1 packet
+    /// (release/jettison = false), so an old client and a new server interoperate.
+    /// </summary>
+    public const byte TypeInputStores = 12;
 
     private const int InputSize = 1 + 4 + 4 + 12 * 4;
     private const int PlayerStateSize = 1 + 1 + 4 + 4 + 3 * 4 + 4 * 4 + 3 * 4 + 3 * 4 + 3 * 4;
@@ -193,6 +237,85 @@ public static class NetProtocol
             || !double.IsFinite(c.TrimElevator) || !double.IsFinite(c.Mixture))
         {
             // A client must never be able to poison the authoritative state with NaNs.
+            return false;
+        }
+
+        frame = new NetControlFrame(sequence, ackTick, c.Clamped());
+        return true;
+    }
+
+    private const int InputStoresSize = 1 + 4 + 4 + 12 * 4 + 2;
+
+    /// <summary>
+    /// Encodes a type-12 input frame: the 12 control float32 values (identical to
+    /// <see cref="TypeInput"/>) plus the <c>Release</c> and <c>Jettison</c> flag bytes
+    /// (spec 0011 S5 goal 4). The type-1 layout is untouched.
+    /// </summary>
+    public static byte[] EncodeInputStores(in NetControlFrame frame)
+    {
+        byte[] data = new byte[InputStoresSize];
+        Span<byte> span = data;
+        span[0] = TypeInputStores;
+        BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(1), frame.Sequence);
+        BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(5), frame.AckTick);
+
+        int offset = 9;
+        Controls c = frame.Controls;
+        Write(span, ref offset, c.Elevator);
+        Write(span, ref offset, c.Aileron);
+        Write(span, ref offset, c.Rudder);
+        Write(span, ref offset, c.Throttle);
+        Write(span, ref offset, c.Flaps);
+        Write(span, ref offset, c.GearDown);
+        Write(span, ref offset, c.Brake);
+        Write(span, ref offset, c.Radiator);
+        Write(span, ref offset, c.TrimElevator);
+        Write(span, ref offset, c.Mixture);
+        Write(span, ref offset, c.Fire ? 1.0 : 0.0);
+        Write(span, ref offset, c.Extinguish ? 1.0 : 0.0);
+        span[offset++] = c.Release ? (byte)1 : (byte)0;
+        span[offset++] = c.Jettison ? (byte)1 : (byte)0;
+        return data;
+    }
+
+    /// <summary>
+    /// Decodes a type-12 input frame, or falls back to a legacy type-1 frame (release and
+    /// jettison default to false) so an old client stays decodable (spec 0011 S5 goal 4).
+    /// </summary>
+    public static bool TryDecodeInputStores(byte[] data, out NetControlFrame frame)
+    {
+        frame = default;
+        if (data.Length < InputStoresSize || data[0] != TypeInputStores)
+        {
+            return TryDecodeInput(data, out frame);
+        }
+
+        Span<byte> span = data;
+        uint sequence = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(1));
+        uint ackTick = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(5));
+        int offset = 9;
+        var c = new Controls(
+            Elevator: Read(span, ref offset),
+            Aileron: Read(span, ref offset),
+            Rudder: Read(span, ref offset),
+            Throttle: Read(span, ref offset),
+            Flaps: Read(span, ref offset),
+            GearDown: Read(span, ref offset),
+            Brake: Read(span, ref offset),
+            Radiator: Read(span, ref offset),
+            TrimElevator: Read(span, ref offset),
+            Mixture: Read(span, ref offset),
+            Fire: Read(span, ref offset) > 0.5,
+            Extinguish: Read(span, ref offset) > 0.5,
+            Release: span[offset] != 0,
+            Jettison: span[offset + 1] != 0);
+
+        if (!double.IsFinite(c.Elevator) || !double.IsFinite(c.Aileron)
+            || !double.IsFinite(c.Rudder) || !double.IsFinite(c.Throttle)
+            || !double.IsFinite(c.Flaps) || !double.IsFinite(c.GearDown)
+            || !double.IsFinite(c.Brake) || !double.IsFinite(c.Radiator)
+            || !double.IsFinite(c.TrimElevator) || !double.IsFinite(c.Mixture))
+        {
             return false;
         }
 
@@ -282,6 +405,79 @@ public static class NetProtocol
 
         reason = data[1];
         return true;
+    }
+
+    // Weather (spec 0012 step 7): one reliable message after the welcome. The full
+    // preset is sent as 7 doubles (bit-exact) plus the per-session seed, so the client
+    // reconstructs the identical preset and the identical per-aircraft gust seed.
+    private const int WeatherDoubleCount = 7;
+    private const int WeatherFixedSize = 1 + 1 + WeatherDoubleCount * 8 + 8;
+
+    public static byte[] EncodeWeather(WeatherPreset preset, ulong sessionSeed)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        byte[] nameBytes = Encoding.UTF8.GetBytes(preset.Name);
+        if (nameBytes.Length == 0 || nameBytes.Length > 255)
+        {
+            throw new ArgumentException("Weather preset name must be 1..255 UTF-8 bytes.",
+                nameof(preset));
+        }
+
+        byte[] data = new byte[WeatherFixedSize + nameBytes.Length];
+        Span<byte> span = data;
+        span[0] = TypeWeather;
+        span[1] = (byte)nameBytes.Length;
+        nameBytes.CopyTo(span.Slice(2));
+        int offset = 2 + nameBytes.Length;
+        WriteDouble(span, ref offset, preset.SurfaceWindSpeedMs);
+        WriteDouble(span, ref offset, preset.SurfaceWindDirectionDeg);
+        WriteDouble(span, ref offset, preset.ShearExponent);
+        WriteDouble(span, ref offset, preset.GradientHeightM);
+        WriteDouble(span, ref offset, preset.SurfaceTurbulence);
+        WriteDouble(span, ref offset, preset.TurbulenceScaleHeightM);
+        WriteDouble(span, ref offset, preset.TurbulenceFloor);
+        BinaryPrimitives.WriteUInt64LittleEndian(span.Slice(offset), sessionSeed);
+        return data;
+    }
+
+    public static bool TryDecodeWeather(byte[] data, out NetWeather weather)
+    {
+        weather = new NetWeather();
+        if (data.Length < WeatherFixedSize || data[0] != TypeWeather)
+        {
+            return false;
+        }
+
+        int nameLength = data[1];
+        if (nameLength == 0 || data.Length != WeatherFixedSize + nameLength)
+        {
+            return false;
+        }
+
+        weather.PresetName = Encoding.UTF8.GetString(data, 2, nameLength);
+        int offset = 2 + nameLength;
+        weather.SurfaceWindSpeedMs = ReadDouble(data, ref offset);
+        weather.SurfaceWindDirectionDeg = ReadDouble(data, ref offset);
+        weather.ShearExponent = ReadDouble(data, ref offset);
+        weather.GradientHeightM = ReadDouble(data, ref offset);
+        weather.SurfaceTurbulence = ReadDouble(data, ref offset);
+        weather.TurbulenceScaleHeightM = ReadDouble(data, ref offset);
+        weather.TurbulenceFloor = ReadDouble(data, ref offset);
+        weather.SessionSeed = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(offset));
+        return true;
+    }
+
+    private static void WriteDouble(Span<byte> span, ref int offset, double value)
+    {
+        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(offset), value);
+        offset += 8;
+    }
+
+    private static double ReadDouble(byte[] data, ref int offset)
+    {
+        double value = BinaryPrimitives.ReadDoubleLittleEndian(data.AsSpan(offset));
+        offset += 8;
+        return value;
     }
 
     // Delta snapshots: fields are omitted when unchanged relative to the acked snapshot.

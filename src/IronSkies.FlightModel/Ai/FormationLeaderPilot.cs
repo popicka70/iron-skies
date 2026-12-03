@@ -92,11 +92,22 @@ public sealed class FormationLeaderPilot
     /// <summary>
     /// Returns pilot controls for the next deterministic simulation tick.
     /// </summary>
-    public Controls Compute(AircraftState self, double dt)
+    public Controls Compute(
+        AircraftState self,
+        double dt,
+        double targetAirspeedScale = 1.0)
     {
         if (dt <= 0.0 || !double.IsFinite(dt))
         {
             throw new ArgumentOutOfRangeException(nameof(dt), "Tick duration must be positive.");
+        }
+
+        if (!double.IsFinite(targetAirspeedScale)
+            || targetAirspeedScale <= 0.0
+            || targetAirspeedScale > 1.0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(targetAirspeedScale), "Target airspeed scale must be in (0, 1].");
         }
 
         Vec3 forward = self.Orientation.Rotate(Vec3.UnitX);
@@ -172,7 +183,8 @@ public sealed class FormationLeaderPilot
             desiredPitch = 0.3;
         }
 
-        double speedError = waypoint.TargetAirspeedMs - airspeed;
+        double targetAirspeed = waypoint.TargetAirspeedMs * targetAirspeedScale;
+        double speedError = targetAirspeed - airspeed;
         _throttleIntegral = DeterministicMath.Clamp(
             _throttleIntegral + speedError * dt,
             -100.0,

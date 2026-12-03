@@ -1,0 +1,276 @@
+{
+  "id": "b25j",
+  "displayName": "North American B-25J Mitchell",
+  "notes": "Twin R-2600-92 medium bomber. Published geometry and weights (33,510 lb at the 272 mph / 13,000 ft anchor); aero coefficients, inertia and the power curve are engineering estimates shaped to the published anchors. See validation.md.",
+  "takeoff": {
+    "rotateSpeedMs": 51.5
+  },
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 8836.0,
+  "fuelMassKg": 6364.0,
+  "wingAreaM2": 56.7,
+  "wingSpanM": 20.6,
+  "meanChordM": 2.752,
+  "cl0": 0.12,
+  "clAlphaPerRad": 4.6,
+  "clElevatorPerRad": 0.1,
+  "clFlapsPerUnit": 0.35,
+  "alphaStallDeg": 14.5,
+  "stallBlendDeg": 3.0,
+  "cd0": 0.0324,
+  "oswaldEfficiency": 0.82,
+  "cdGear": 0.024,
+  "cdFlapsPerUnit": 0.05,
+  "cdRadiator": 0.004,
+  "cyBetaPerRad": 0.35,
+  "cm0": 0.02,
+  "cmAlphaPerRad": -0.5,
+  "cmElevatorPerRad": 0.38,
+  "cmQ": -14.0,
+  "clBetaPerRad": -0.07,
+  "clAileronPerRad": 0.03,
+  "clP": -0.65,
+  "cnBetaPerRad": 0.14,
+  "cnRudderPerRad": 0.055,
+  "cnR": -0.17,
+  "ixxKgM2": 75000.0,
+  "iyyKgM2": 180000.0,
+  "izzKgM2": 220000.0,
+  "maxStaticThrustN": 22000.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.3,
+  "propellerEfficiency": 0.8,
+  "idleRpm": 600,
+  "maxRpm": 2600,
+  "rpmLagSeconds": 2.0,
+  "maxManifoldPressureInHg": 44.3,
+  "boostLimitSeconds": 300,
+  "coolantMaxC": 250,
+  "oilMaxC": 95,
+  "engines": [
+    {
+      "id": "left",
+      "positionM": [
+        1.99,
+        -2.85,
+        -0.12
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.84,
+      "enginePowerHp": [
+        [
+          0,
+          1650
+        ],
+        [
+          2000,
+          1600
+        ],
+        [
+          4000,
+          1460
+        ],
+        [
+          5500,
+          1400
+        ],
+        [
+          7000,
+          1300
+        ],
+        [
+          9000,
+          1050
+        ],
+        [
+          11000,
+          700
+        ]
+      ],
+      "maxStaticThrustN": 22000.0,
+      "fuelBurnKgPerSecondAtFullThrottle": 0.3,
+      "propellerEfficiency": 0.8,
+      "idleRpm": 600,
+      "maxRpm": 2600,
+      "rpmLagSeconds": 2.0,
+      "maxManifoldPressureInHg": 44.3,
+      "boostLimitSeconds": 300,
+      "coolantMaxC": 250,
+      "oilMaxC": 95
+    },
+    {
+      "id": "right",
+      "positionM": [
+        1.99,
+        2.85,
+        -0.12
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.84,
+      "enginePowerHp": [
+        [
+          0,
+          1650
+        ],
+        [
+          2000,
+          1600
+        ],
+        [
+          4000,
+          1460
+        ],
+        [
+          5500,
+          1400
+        ],
+        [
+          7000,
+          1300
+        ],
+        [
+          9000,
+          1050
+        ],
+        [
+          11000,
+          700
+        ]
+      ],
+      "maxStaticThrustN": 22000.0,
+      "fuelBurnKgPerSecondAtFullThrottle": 0.3,
+      "propellerEfficiency": 0.8,
+      "idleRpm": 600,
+      "maxRpm": 2600,
+      "rpmLagSeconds": 2.0,
+      "maxManifoldPressureInHg": 44.3,
+      "boostLimitSeconds": 300,
+      "coolantMaxC": 250,
+      "oilMaxC": 95
+    }
+  ],
+  "trimElevatorAuthority": 0.3,
+  "trimAileronAuthority": 0.1,
+  "trimRudderAuthority": 0.22,
+  "flapTravelSeconds": 16.0,
+  "gearTravelSeconds": 12.0,
+  "gear": [
+    {
+      "contact": [
+        -0.51,
+        -2.85,
+        2.21
+      ],
+      "spring": 300000,
+      "damping": 30000,
+      "maxCompression": 0.45,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        -0.51,
+        2.85,
+        2.21
+      ],
+      "spring": 300000,
+      "damping": 30000,
+      "maxCompression": 0.45,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        4.23,
+        0.0,
+        2.21
+      ],
+      "spring": 120000,
+      "damping": 12000,
+      "maxCompression": 0.45,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.7,
+      "braked": false,
+      "steerable": true
+    }
+  ],
+  "weapons": [
+    {
+      "name": ".50 M2 package gun (left, upper)",
+      "muzzleVelocity": 870,
+      "rpm": 750,
+      "ammo": 300,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        2.16,
+        -1.2,
+        -0.6
+      ]
+    },
+    {
+      "name": ".50 M2 package gun (left, lower)",
+      "muzzleVelocity": 870,
+      "rpm": 750,
+      "ammo": 300,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        2.16,
+        -1.2,
+        -0.22
+      ]
+    },
+    {
+      "name": ".50 M2 package gun (right, upper)",
+      "muzzleVelocity": 870,
+      "rpm": 750,
+      "ammo": 300,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        2.16,
+        1.2,
+        -0.6
+      ]
+    },
+    {
+      "name": ".50 M2 package gun (right, lower)",
+      "muzzleVelocity": 870,
+      "rpm": 750,
+      "ammo": 300,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        2.16,
+        1.2,
+        -0.22
+      ]
+    },
+    {
+      "name": ".50 M2 fixed nose gun",
+      "muzzleVelocity": 870,
+      "rpm": 750,
+      "ammo": 300,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        5.65,
+        0.0,
+        -0.09
+      ]
+    }
+  ],
+  "structuralHealth": 3200.0
+}

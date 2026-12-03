@@ -1,0 +1,70 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C19": "927bbf40ce1535b21fed7617fbf65213ec120ff57326d7321104c66b1897d70c",
+      "R3_C20": "0589bb265cc11eb93eadcaa70c52d27c48ed408228622c8bfb6dd318d9e381a7",
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289",
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2"
+    },
+    "tiles": [
+      "R3_C19",
+      "R3_C20",
+      "R4_C19",
+      "R4_C20"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 348820400,
+      "file": "hessen-261201.osm.pbf",
+      "region": "europe/germany/hessen",
+      "sha256": "930a1ffb1e3f94d99cab71daf2c20b231af9d4dec1ed2901061f510c8272313c"
+    },
+    {
+      "bytes": 160760522,
+      "file": "thueringen-261201.osm.pbf",
+      "region": "europe/germany/thueringen",
+      "sha256": "5107e1827db9798271a7624237a6c97819c42c322a725377d78f9cc4acce1510"
+    },
+    {
+      "bytes": 270497567,
+      "file": "sachsen-261201.osm.pbf",
+      "region": "europe/germany/sachsen",
+      "sha256": "63b603b198837e87cb23f4345597fa4ffa4e31c12f52fafdfc73a0534e143611"
+    },
+    {
+      "bytes": 178142677,
+      "file": "sachsen-anhalt-261201.osm.pbf",
+      "region": "europe/germany/sachsen-anhalt",
+      "sha256": "f189fc2075e8b30ee750f78fd231bba19ccda8ffcc34091fbd64cbb0f823b09f"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 9129,
+      "file": "hessen.poly",
+      "region": "europe/germany/hessen",
+      "sha256": "4637956c85ff0fb64f668b122d48a4abc2255cdaa0331d5203127c15c0152520"
+    },
+    {
+      "bytes": 7796,
+      "file": "thueringen.poly",
+      "region": "europe/germany/thueringen",
+      "sha256": "5482eac497076a1d4eca6e2e90fe2cf0e2c1e23cb9fb2a0e81e068dad9e4c75b"
+    },
+    {
+      "bytes": 10183,
+      "file": "sachsen.poly",
+      "region": "europe/germany/sachsen",
+      "sha256": "1d7eeb292f8ad03d5e724b10abf197b42846256f5d4c291d6d75b15c2c1b4d55"
+    },
+    {
+      "bytes": 4603,
+      "file": "sachsen-anhalt.poly",
+      "region": "europe/germany/sachsen-anhalt",
+      "sha256": "8cfaba37360087feff109a4e7c5e4462b8f6a3687429f06af3b5b5d6d257a360"
+    }
+  ]
+}

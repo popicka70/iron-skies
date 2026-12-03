@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://hxctxq5s7fb"
+
+[deps]
+
+files=["res://assets/aircraft/b25j/aero.cl.translation", "res://assets/aircraft/b25j/aero.cd.translation", "res://assets/aircraft/b25j/aero.cm.translation"]
+
+source_file="res://assets/aircraft/b25j/aero.csv"
+dest_files=["res://assets/aircraft/b25j/aero.cl.translation", "res://assets/aircraft/b25j/aero.cd.translation", "res://assets/aircraft/b25j/aero.cm.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

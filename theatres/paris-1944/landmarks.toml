@@ -1,6 +1,6 @@
 # Named landmarks for paris-1944 (spec 0010 R03, spec 0009 step 13 schema).
-# The game assembles each one from its kind recipe in LandmarkKit.cs; the ring in
-# structures/landmarks.json comes from the pinned PBF (ODbL 1.0).
+# The kind identifies the fallback recipe in LandmarkKit.cs. Authored overrides
+# are fitted to the ring in structures/landmarks.json (pinned PBF, ODbL 1.0).
 #
 # The ids below were found by name/wikidata with pyosmium over the pinned France
 # extract ~/.cache/iron-skies/osm/france-261127.osm.pbf, not on the website.
@@ -14,6 +14,8 @@
 id = "notre-dame-de-paris"
 name = "Cathédrale Notre-Dame de Paris"
 kind = "cathedral"
+model = "notre-dame-de-paris"
+model_heading_deg = 112.5 # +X points from the west front toward the choir.
 source = "osm"
 # `building=cathedral` + `amenity=place_of_worship`, name "Cathédrale Notre-Dame
 # de Paris", wikidata Q2981, wikipedia fr:Cathédrale Notre-Dame de Paris,
@@ -35,9 +37,24 @@ style = "gothic"
 replace_generic = true
 
 [[landmark]]
+id = "arc-de-triomphe"
+name = "Arc de Triomphe de l'Étoile"
+kind = "castle"
+model = "arc-de-triomphe"
+model_heading_deg = 21.3 # The wide elevations face the avenue, along local ±Y.
+source = "osm"
+osm = "way/226413508"
+# The castle fallback's curtain height is not its apex.
+height_m = 31.0
+keep_m = 49.54
+replace_generic = true
+
+[[landmark]]
 id = "sacre-coeur"
 name = "Basilique du Sacré-Cœur de Montmartre"
 kind = "cathedral"
+model = "sacre-coeur"
+model_heading_deg = 351.5 # +X points from the south porch toward the campanile.
 source = "osm"
 # `building=church` + `amenity=place_of_worship`, name "Basilique du Sacré-Cœur",
 # wikidata Q28785, wikipedia fr:Basilique du Sacré-Cœur de Montmartre. OSM
@@ -62,50 +79,68 @@ replace_generic = true
 id = "les-invalides"
 name = "Dôme des Invalides / Hôtel des Invalides"
 kind = "cathedral"
+model = "les-invalides"
+model_heading_deg = 0.1320 # +X points from the Dome toward the Hôtel's north front.
 source = "manual"
-# The Dôme is not a separate building in the pinned extract: the whole Hôtel des
-# Invalides is one multipolygon building relation (relation/1463538,
-# `building=yes` + `historic=building`, name "Hôtel des Invalides", wikidata
-# Q188977) whose outer ring encloses the dome, the cathedral and every courtyard.
-# Using that relation as the recipe footprint would build one 500 m church over
-# the whole complex, so the dome gets an explicit 60 × 60 m plan. Coordinates:
-# the Dôme des Invalides, 48.85505 N, 2.31245 E (Wikipedia fr:Dôme des Invalides,
-# 48°51′18″N 2°18′48″E), north-aligned square plan.
-lat = 48.85505
-lon = 2.31245
-heading_deg = 0.0
-length_m = 60.0
-width_m = 60.0
-# Wikipedia fr:Dôme des Invalides: the dome reaches 107 m above the ground.
-# `crossing_dome = true` builds the drum, ogival dome and lantern to that apex;
-# without a gilded colour override the palette roof gives the lead/grey dome
-# the brief allows. The nave ridge is a reasoned 30 m (the cathedral vault is
-# 33 m and the Invalides church is lower); `west_towers_m = 0` because the Dôme
-# has no west towers.
+# The pinned Hôtel relation/1463538 has a notch around the churches and its
+# generic building centroid falls in that notch. Anchor to its measured
+# envelope centre and axis, but narrow the suppression box to exclude adjacent
+# records at the east and west corners. The mesh preserves the measured OSM plan.
+lat = 48.85596863695
+lon = 2.31261791933
+heading_deg = 0.1320
+length_m = 256.168
+width_m = 212.0
+# The 107 m apex and 30 m nave provide the coarse procedural fallback.
 height_m = 30.0
 west_towers_m = 0.0
 crossing_m = 107.0
 crossing_dome = true
 style = "classical"
-# The generic records of the surrounding Hôtel des Invalides relation do not lie
-# inside this 60 m square, so suppressing nothing else is safe.
+replace_generic = true
+
+[[landmark]]
+id = "pantheon"
+name = "Panthéon"
+kind = "cathedral"
+model = "pantheon"
+model_heading_deg = 104.25 # West portico to east apse.
+source = "osm"
+osm = "way/16407465"
+height_m = 35.0
+west_towers_m = 0.0
+crossing_m = 83.0
+crossing_dome = true
+style = "classical"
+replace_generic = true
+
+[[landmark]]
+id = "palais-garnier"
+name = "Palais Garnier"
+kind = "chateau"
+model = "palais-garnier"
+model_heading_deg = 340.15 # Entrance on Place de l'Opéra to rue Gluck/rue Scribe rear.
+source = "osm"
+osm = "way/54667456"
+height_m = 32.0
+style = "classical"
 replace_generic = true
 
 [[landmark]]
 id = "tour-eiffel"
 name = "Tour Eiffel"
 kind = "tower"
+model = "tour-eiffel"
+model_heading_deg = 50.0 # Pick the northeast-facing edge axis of the square.
 source = "osm"
 # `building=tower` + `man_made=tower`, name "Tour Eiffel", wikidata Q243,
-# wikipedia fr:Tour Eiffel, start_date 1889. The way is the 125 m square base.
+# wikipedia fr:Tour Eiffel, start_date 1889. The ring includes the four feet and
+# the curved sides of the base enclosure; the historical base spans 125 m.
 osm = "way/5013364"
-# 330 m including the 1944 military antenna: the wrought-iron structure is
-# 300 m to the top of the third platform/lantern, and the antenna reached 330 m
-# (Wikipedia fr:Tour Eiffel, "hauteur 330 m depuis 1944"; the structure alone is
-# 312 m to the tip of the 1929 beacon, but the shape that reads is the 300 m
-# top). The `tower` recipe scales the real plan (125 m base corners, platforms
-# at 57/116/276 m) by height_m/330 and uses the remaining 30 m as the mast.
-height_m = 330.0
+# The operator documents just over 312 m before the television height changes
+# and 330 m only from 2022. The model rounds to 312 m and omits postwar aerials.
+# https://www.toureiffel.paris/en/news/history-and-culture/300-330-meters-story-towers-height
+height_m = 312.0
 replace_generic = true
 
 [[landmark]]

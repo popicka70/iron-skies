@@ -263,19 +263,105 @@ noise source, so it is deterministic and identical on every client; multiplayer 
 the weather seed and parameters, not per-frame wind. A full 2-D Dryden spectrum can
 replace the gust later without touching the integrator (spec 0012 remaining work).
 
+**Weather presets (spec 0012 step 7)** drive that wind/turbulence field from data
+(`game/assets/weather/presets.json`, loaded and validated by the engine-free
+`Atmosphere/Weather.cs`; the default `calm` is zero wind/turbulence, so the pre-spec
+trajectory is byte-identical). Each preset supplies:
+
+- a **surface wind** at the 10 m reference height: a speed and a meteorological
+  *from* direction (degrees clockwise from true north; the wind vector is the
+  direction the air moves *toward*, `east = −speed·sin θ`, `north = −speed·cos θ`);
+- a **Hellmann wind-shear** power law `V(h) = V₁₀·(h/10)^α` with the exponent
+  `α ≈ 1/7` over open terrain, held constant above a per-preset **gradient height**
+  (the gradient wind; no Ekman veer);
+- a **turbulence-intensity** profile `I(h) = floor + (surface − floor)·exp(−h/scale)`,
+  strongest in the surface boundary layer and fading to a free-air floor with height
+  (the qualitative shape of the MIL-HDBK-1797 / MIL-F-8785C low-altitude curve).
+
+The game layer samples the preset **once per tick** at each aircraft's height above
+ground level and sets `WindVelocityEnu = preset.WindAt(agl)` and
+`TurbulenceIntensity = preset.TurbulenceAt(agl)` on every aircraft (player, wingmen,
+bandits, bombers, formation members). The evaluation is allocation-free and
+**deterministic**: the power law uses `DeterministicMath.Pow` and the turbulence decay
+uses `DeterministicMath.Exp` — project-owned polynomial implementations (Cody–Waite
+ln2 reduction + Taylor for `Exp`, mantissa split + 2·atanh series for `Log`,
+`Exp(y·Log x)` for `Pow`; ≤ 3e-16 relative vs `System.Math`, no FMA, no libm) — so a
+Linux server and a Windows client compute the same wind from the same preset and the
+predicted sim does not drift. The AGL is `MSL altitude − IGroundSurface.HeightAt(x,y)`;
+both the server and the client use the same `AirfieldSurface` height source, so for the
+same position they compute the same AGL (the wind stays a boundary-layer quantity
+referenced to the surface). Single player selects a preset with `--weather <preset>`
+(default `calm`) plus optional `--wind <kmh>@<deg>` and `--turbulence <0..1>` manual
+overrides.
+
+**Multiplayer (server-owned).** The server picks the preset and a per-session
+turbulence seed and sends both in a new reliable `TypeWeather` message after the
+welcome (the existing welcome/snapshot layouts are byte-identical). The per-aircraft
+gust seed is `WeatherSeed.DeriveAircraftSeed(sessionSeed, playerId)`, so the client's
+predicted aircraft uses the same gust stream as the server's authoritative copy and
+prediction does not drift (guarded by a bit-identical prediction test and a
+different-seed negative test). Because the wind evaluation is deterministic and both
+sides sample at the same AGL from the same height source, the server and the
+client-predicted sim stay bit-identical for the same inputs.
+
 ## 6. Ground contact
 
-Each gear leg is a spring-damper against the terrain heightfield with:
+Each extended wheel uses a unilateral spring-damper, like the
+[JSBSim ground reaction model](https://wiki.flightgear.org/JSBSim_GroundReactions).
+The wheel's depth into the sampled terrain plane is the suspension displacement `x`.
+The damping rate is `ẋ = −n·(V + ω×r)`, with `n` the terrain normal, not the
+banked body axis. The data do not define articulated strut axes; this model
+uses a terrain-normal guide and puts the tyre force at the compressed patch.
+Damping ramps in over the first tenth of travel so a millimetre-deep contact
+does not transmit the full dashpot force in one tick. The last quarter of
+travel adds a [progressive elastomer bump stop](https://qks.cqu.edu.cn/cqdxzren/article/abstract/20201202)
+(quadratic spring force) and additional jounce damping.
+Beyond nominal stroke the spring retains the stop's terminal tangent; another
+quarter of nominal travel is available for elastic stop/tyre deformation.
+Support is `max(0, spring + damping)`: a light/rebounding wheel cannot pull
+against the runway or generate tyre grip from a tensile load.
 
-- suspension travel and progressive spring rate,
-- tyre friction (rolling vs. lateral, slip-angle based),
-- brake torque with lock-up (implemented as a rolling-friction coefficient),
-- tail-wheel steering from rudder input while the wheel is loaded,
-- retraction state (no contact force when retracted).
+Rolling resistance and braking oppose wheel-frame longitudinal motion. Cornering
+force is linear in `tan(slip angle)` up to a shared saturation near 7 degrees,
+with a low-speed regularisation. Normalised braking and cornering demands share
+a [friction ellipse](https://doi.org/10.4271/2011-01-0094); rolling resistance is
+separate. Rudder rotates the steerable wheel frame rather than injecting a lateral
+force even at zero slip; a nosewheel steers opposite to a tailwheel for the same
+yaw command. Propeller torque remains in the angular equation; gear reacts it
+through load transfer, never by cancelling it.
 
-Fuselage/prop strikes are proximity checks against the heightfield and static geometry;
-they trigger the damage model rather than rigid-body collision. A last-resort guard keeps
-the CoG above the terrain if the gear collapses.
+The terrain guard projects a wheel vertically only when its new burial exceeds
+both elastic travel and its previous burial by more than the wheel's measured
+3-D sweep that tick. A gradual bottom-out is not a tunnel event. It also recovers
+a CoG below the surface beyond its vertical sweep. An externally replaced pose
+has no valid sweep; remove impossible burial before evaluating spring loads on it.
+None of these recoveries scale horizontal or angular velocity. Static geometry
+retains its separate swept collision path.
+
+At 240 Hz, `dt = 4.17 ms`. Linearising upright simultaneous heave, roll and
+pitch at the maximum stop tangent (`9k`) and empty-fuel mass gives a worst
+spring frequency of 54.5 rad/s (P-47), so `2/ω = 36.7 ms`. Even the upper
+bound using the same model's maximum jounce damping eigenvalue (176/s) gives
+`(ω·dt)² + 2·(c/m)·dt = 1.52 < 4` for semi-implicit Euler. At small bank the
+world-vertical versus body-axis projection differs by under 0.1%; it could
+not explain the original load spike.
+
+**Validation lesson:** log the previous tick's wheel clearance and point velocity
+alongside the current tick's normal, lateral, engine and aero moments. At the old
+Ju 88 first contact (tick 4686), a 1 mm overlap at 2.4° bank preceded a 205 kN
+normal load: about 205 kN from 4.55 m/s closing speed through the dashpot, under
+1 kN from the spring. With the new engagement ramp, the same flat-plane inputs
+give about 5.6 kN normal load. At 11.1 m/s lateral slip the old pulse produced +319 kN·m of tyre
+roll moment in addition to +364 kN·m normal roll, against −6.7 kN·m prop torque.
+At tick 4700 (1.59° bank), the same event was still producing +487 kN·m net gear
+roll (+263 normal, +226 lateral, about −2 longitudinal) against −150 aero.
+The Bf 109 at tick 4694 generated +184 kN·m tyre roll from 1.4–1.5 m/s lateral
+slip; one main wheel was only 6 mm into the surface, and engine torque was zero.
+Both pulses started before bottoming. The old tyre law already saturated, but
+at 0.33 m/s regardless of rolling speed (0.36° slip at 53 m/s), on a normal load
+that also incorrectly included the absolute value of rebound tension. Tally
+forces and reconstruct their application points before trying to tune a track
+width or an engine torque.
 
 ## 7. Damage model
 
@@ -345,8 +431,22 @@ feeds the resulting `Controls` to each `AircraftSimulator`.
   airspeed control. `FormationSlotPilot` keeps station in the leader frame with separate
   longitudinal, lateral and vertical loops plus turn-geometry speed feed-forward.
 - `Formation` owns stable slot assignment, deputy succession, squadron-local close-up and
-  deterministic separation target offsets. Geometry, pilots and scratch buffers are
-  allocated at construction; `Compute` is allocation-free.
+  deterministic separation target offsets. Combat-box close-up stays within lateral lanes,
+  begins from each survivor's current leader-relative station and interpolates to the
+  compacted target while the new leader commands 80% route speed for 30 s. Close pairs
+  receive separation-aware vertical target clearance; controls remain bounded pilot
+  commands.
+- A stream is a route-following column rather than a rigid leader-frame shape. `Formation`
+  preallocates a 300 s historical leader-track ring and samples it by metres along track,
+  with a succession graft while the promoted leader records its own path. This avoids
+  rotating a kilometre-scale longitudinal offset during turns.
+- The C-47 formation profile uses a 15-degree leader bank, stronger slot roll response and
+  temporary recovery gain because its outer slots otherwise reach full throttle. The
+  profile is loaded from `formations.json` by aircraft id; an absent profile defaults to
+  20 degrees, 3.5 roll gain, 1.0 recovery gain and zero extra clearance. The loader
+  validates every authored value, and aircraft FDM data is unchanged.
+- Geometry, pilots, track history and scratch buffers are allocated at construction;
+  `Compute` is allocation-free.
 - The authoritative simulation runs the same formation tick in single-player and on the
   server. Clients only present interpolated states; no formation wire messages are added.
 - The headless formation test injects only ordinary damage at leader loss. AI never sets

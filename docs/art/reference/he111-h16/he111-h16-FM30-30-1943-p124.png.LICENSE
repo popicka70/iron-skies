@@ -1,0 +1,45 @@
+Heinkel He 111 three-view recognition card, US War Department FM 30-30 /
+Navy Department BUAER 3, April 1943, page 124 ("HEINKEL 'HE. 111'", medium
+bomber, Germany; the page text identifies the He 111 H-6 / He 111 K series).
+
+Source document
+---------------
+US War Department, FM 30-30 / Navy Department BUAER 3, *Aircraft Recognition
+Pictorial Manual*, 1 April 1943, p. 124. Scanned page from the consolidated
+edition at
+<https://www.ibiblio.org/hyperwar/NHC/NewPDFs/USN/ONI%20Recognition%20Manuals%20and%20other%20material/ONI%20FM%2030-30.Recognition.Pictorial.Manual.Aircraft.pdf>
+(retrieved 2026-12-03). The card is printed "APRIL 1943 FROM DATA CURRENTLY
+AVAILABLE" and "WAR DEPARTMENT FM 30-30 / NAVY DEPARTMENT BUAER 3".
+
+File
+----
+`he111-h16-FM30-30-1943-p124.png`, 2690 x 3950 px 8-bit greyscale crop of the
+right-hand card: title, front elevation, plan, side elevation, printed span
+(73 ft 11 in), length (53 ft 8 in), speed and service ceiling. Rendered from
+the PDF at 600 dpi with `pdftoppm`; crop origin (3865, 850) in the 6600 x 5100
+page raster.
+
+Licence
+-------
+Public domain. The manual is a work of the United States federal government
+(War Department and Navy Department) and is not subject to copyright in the
+United States under 17 U.S.C. Sec. 105. No CC BY-SA or other share-alike
+condition applies.
+
+Variant note
+------------
+The card is a 1943 recognition plate for the He 111 H-6/K series. The H-16
+shares the H-6 airframe and glazed "Bugkanzel" nose; the engine installation
+and defensive armament differ (Jumo 211F-2, MG 131 dorsal position, MG 81Z
+waist/ventral). The card's outlines are used for the airframe mask; the H-16
+fit is cross-checked against period photographs and the published dimensions
+(span 22.60 m, length 16.40 m). No external airframe delta is modelled.
+
+Use in this repository
+----------------------
+Reference only; never shipped in the game. The front, plan and side
+silhouettes are the mask source for `art/aircraft/he111-h16/blueprint.json`
+(`tools/blueprint_clean.py` + `tools/blueprint_extract.py`). The card is a
+solid ink fill rather than a halftone photograph: its silhouettes carry no
+white national markings punched through the skin. The model geometry is
+in-house work released under CC BY 4.0 with the rest of the aircraft bundle.

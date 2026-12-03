@@ -4,8 +4,19 @@ namespace IronSkies.FlightModel.Math;
 /// Deterministic math primitives.
 /// The simulation must produce bit-identical results on every platform, so libm
 /// transcendentals are replaced by project-owned polynomial implementations. Only
-/// IEEE-754 basic operations and correctly-rounded <c>sqrt</c> are used here.
-/// Accuracy is ~1e-9 rad, far below any physically meaningful threshold.
+/// IEEE-754 basic operations (<c>+ − × ÷</c>), comparisons, exact power-of-two scaling
+/// (via the exponent bits) and correctly-rounded <c>sqrt</c> are used here — no FMA and
+/// no <c>System.Math</c> transcendentals, so a Linux server and a Windows client agree
+/// bit-for-bit.
+///
+/// <para><b>Accuracy (measured vs <c>System.Math</c>, see <c>DeterministicMathTests</c>):</b>
+/// <see cref="Sin"/>/<see cref="Cos"/> ~1e-9 rad (argument reduction + Taylor);
+/// <see cref="Atan"/> ~4e-12 (half-angle reduction + 12-term series);
+/// <see cref="Exp"/> ≤ 3e-16 relative on [−50, 5] (Cody–Waite ln2 reduction + 13-term
+/// Taylor on |r| ≤ ln2/2 + exact 2^k scaling);
+/// <see cref="Log"/> ≤ 3e-16 relative on [1e-6, 1e6] (mantissa split to [√½, √2) +
+/// 10-term 2·atanh series + k·ln2);
+/// <see cref="Pow"/> ≤ 3e-16 relative for x &gt; 0 (Exp(y·Log x)).</para>
 /// </summary>
 public static class DeterministicMath
 {
@@ -122,6 +133,180 @@ public static class DeterministicMath
     {
         double truncated = (long)x;
         return truncated > x ? truncated - 1.0 : truncated;
+    }
+
+    // ln2 split into a high part (low mantissa bits zero) and a low correction
+    // (Cody–Waite). ln2 = Ln2Hi + Ln2Lo to full double precision.
+    private const double Ln2 = 0.693147180559945309417232121458176568;
+    private const double Ln2Hi = 6.93147180369123816490e-01;  // 0x3FE62E42FEE00000
+    private const double Ln2Lo = 1.90821492927058770002e-10;  // 0x3DEA39EF35793C76
+    private const double Sqrt2 = 1.41421356237309504880;      // √2
+
+    /// <summary>
+    /// <c>e^x</c> using only IEEE double <c>+ − × ÷</c>, comparisons and exact
+    /// power-of-two scaling — no <c>System.Math</c> transcendental, no FMA, so the
+    /// result is bit-identical on every platform. Range reduction
+    /// <c>x = k·ln2 + r</c> with a two-part ln2 (Cody–Waite) leaves
+    /// <c>|r| ≤ ln2/2</c>; a 13-term Taylor polynomial gives <c>exp(r)</c>; the
+    /// result is scaled by <c>2^k</c> built from the exponent bits. Relative error
+    /// vs <c>System.Math.Exp</c> ≤ 3e-16 on [−50, 5]. <c>Exp(0) = 1</c>; a large
+    /// negative argument underflows to <c>0</c> (no NaN); a large positive argument
+    /// overflows to <c>+∞</c>.
+    /// </summary>
+    public static double Exp(double x)
+    {
+        // exp(709.78) is just below Double.MaxValue; exp(-708.4) is the smallest
+        // normal. Outside that range flush to 0 / +∞ (no subnormals, no NaN).
+        if (x > 709.782712893384)
+        {
+            return double.PositiveInfinity;
+        }
+
+        if (x < -708.396417532)
+        {
+            return 0.0;
+        }
+
+        // k = nearest integer to x/ln2; r = x - k·ln2 with |r| ≤ ln2/2 (Cody–Waite).
+        double kd = Floor(x / Ln2 + 0.5);
+        int k = (int)kd;
+        double r = (x - kd * Ln2Hi) - kd * Ln2Lo;
+
+        double e = ExpPoly(r);
+        if (k > 1023)
+        {
+            // Fold one factor of 2 so the scaling stays in the normal range (k == 1024).
+            e *= 2.0;
+            k -= 1;
+        }
+
+        return e * Pow2(k);
+    }
+
+    /// <summary>
+    /// <c>ln(x)</c> for <c>x &gt; 0</c> using only IEEE double <c>+ − × ÷</c>,
+    /// comparisons and exact power-of-two scaling — no <c>System.Math</c>
+    /// transcendental, no FMA. The mantissa/exponent are split from the bits, the
+    /// mantissa is reduced to [√½, √2), and <c>log(m) = 2·atanh((m−1)/(m+1))</c> is
+    /// summed as a 10-term series; <c>k·ln2</c> is added back. Relative error vs
+    /// <c>System.Math.Log</c> ≤ 3e-16 on [1e-6, 1e6]. <c>Log(1) = 0</c>;
+    /// <c>Log(0) = −∞</c> and <c>Log(negative) = NaN</c> (matching
+    /// <c>System.Math.Log</c>).
+    /// </summary>
+    public static double Log(double x)
+    {
+        if (x <= 0.0)
+        {
+            return x == 0.0 ? double.NegativeInfinity : double.NaN;
+        }
+
+        long bits = BitConverter.DoubleToInt64Bits(x);
+        int biasedExp = (int)((bits >> 52) & 0x7FF);
+
+        double m;
+        int k;
+        if (biasedExp == 0)
+        {
+            // Subnormal: scale up by 2^54 to reach the normal range, then adjust k.
+            double scaled = x * 18014398509481984.0;  // 2^54
+            bits = BitConverter.DoubleToInt64Bits(scaled);
+            biasedExp = (int)((bits >> 52) & 0x7FF);
+            k = biasedExp - 1023 - 54;
+            m = BitConverter.Int64BitsToDouble((bits & 0xFFFFFFFFFFFFFL) | 0x3FF0000000000000L);
+        }
+        else
+        {
+            k = biasedExp - 1023;
+            m = BitConverter.Int64BitsToDouble((bits & 0xFFFFFFFFFFFFFL) | 0x3FF0000000000000L);
+        }
+
+        // Reduce the mantissa to [√½, √2): halve once if it is ≥ √2 (exact scaling).
+        if (m >= Sqrt2)
+        {
+            m *= 0.5;
+            k += 1;
+        }
+
+        // log(m) = 2·atanh(t), t = (m−1)/(m+1), |t| ≤ 0.172; 10-term series.
+        double t = (m - 1.0) / (m + 1.0);
+        double u = t * t;
+        double sum = 1.0 / 19.0;
+        sum = sum * u + 1.0 / 17.0;
+        sum = sum * u + 1.0 / 15.0;
+        sum = sum * u + 1.0 / 13.0;
+        sum = sum * u + 1.0 / 11.0;
+        sum = sum * u + 1.0 / 9.0;
+        sum = sum * u + 1.0 / 7.0;
+        sum = sum * u + 1.0 / 5.0;
+        sum = sum * u + 1.0 / 3.0;
+        sum = sum * u + 1.0;
+        double logM = 2.0 * t * sum;
+
+        return logM + k * Ln2Hi + k * Ln2Lo;
+    }
+
+    /// <summary>
+    /// <c>x^y</c> for <c>x &gt; 0</c> as <c>Exp(y·Log(x))</c> (deterministic, no
+    /// <c>System.Math.Pow</c>). <c>Pow(0, 0) = 1</c>, <c>Pow(0, y&gt;0) = 0</c>,
+    /// <c>Pow(0, y&lt;0) = +∞</c>; a negative base returns NaN (the simulation only
+    /// raises non-negative bases to a power). Relative error vs
+    /// <c>System.Math.Pow</c> ≤ 3e-16 for the ranges the weather profile uses.
+    /// </summary>
+    public static double Pow(double x, double y)
+    {
+        if (x > 0.0)
+        {
+            return Exp(y * Log(x));
+        }
+
+        if (x == 0.0)
+        {
+            if (y > 0.0)
+            {
+                return 0.0;
+            }
+
+            return y == 0.0 ? 1.0 : double.PositiveInfinity;
+        }
+
+        return double.NaN;
+    }
+
+    // 2^k for the Exp scaling, built from the exponent bits (exact). k outside the
+    // normal range flushes to 0 / +∞ (the Exp cutoffs keep k in range).
+    private static double Pow2(int k)
+    {
+        if (k > 1023)
+        {
+            return double.PositiveInfinity;
+        }
+
+        if (k < -1022)
+        {
+            return 0.0;
+        }
+
+        return BitConverter.Int64BitsToDouble(((long)(k + 1023)) << 52);
+    }
+
+    // exp(r) for |r| ≤ ln2/2: 13-term Taylor 1 + r + r²/2! + … + r¹²/12! (Horner).
+    // The r¹² remainder is < 2e-16, far below the 1e-13 contract.
+    private static double ExpPoly(double r)
+    {
+        double result = 1.0 / 479001600.0;      // 1/12!
+        result = result * r + 1.0 / 39916800.0; // 1/11!
+        result = result * r + 1.0 / 3628800.0;  // 1/10!
+        result = result * r + 1.0 / 362880.0;   // 1/9!
+        result = result * r + 1.0 / 40320.0;    // 1/8!
+        result = result * r + 1.0 / 5040.0;     // 1/7!
+        result = result * r + 1.0 / 720.0;      // 1/6!
+        result = result * r + 1.0 / 120.0;      // 1/5!
+        result = result * r + 1.0 / 24.0;       // 1/4!
+        result = result * r + 1.0 / 6.0;        // 1/3!
+        result = result * r + 0.5;              // 1/2!
+        result = result * r + 1.0;              // 1/1!
+        result = result * r + 1.0;              // 1/0!
+        return result;
     }
 
     // sin(r) and cos(r) for |r| ≤ π/4; Taylor series to r¹³ / r¹².

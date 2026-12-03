@@ -388,9 +388,10 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    towers, spec 0010 R07 follow-up). A removed/historic dam uses the manual
    lat/lon rectangle like any other entry (and `replace_generic = false`: its generic
    records are unlikely and must not change the cells when rewriting landmarks only).
-8. **A lattice tower** uses `kind = "tower"` on the closed footprint (the 1944 Eiffel
-   Tower, spec 0010 R03). `height_m` is the total apex including the antenna (330 m in
-   1944). The recipe scales the real plan by `height_m / 330`: a 125 m square between
+8. **A lattice tower** uses `kind = "tower"` on the closed footprint (the fallback
+   for the Eiffel Tower, spec 0010 R03). `height_m` is the total apex including the
+   mast (312 m in 1944; 330 m dates to 2022). The generic recipe scales its nominal
+   330 m template by `height_m / 330`: a 125 m square between
    the leg outer corners, platforms at 57 m (≈70 m side), 116 m (≈40 m) and 276 m
    (≈17 m), legs merging into one shaft just above the second platform, a 300 m
    structure top and the mast closing the rest. Each leg is a tapered square member
@@ -399,7 +400,42 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    cross-bracing, so do not use it for a small ornamental tower where the truss pattern
    reads. `LandmarkObstacles` follows the curve, one box per leg stage and shaft slice,
    and leaves the space between the legs open. The palette uses the `industrial` wall
-   row; the Eiffel Tower's 1944 paint was a reddish brown.
+   row; the authored Eiffel Tower uses the period yellow-brown paint.
+
+   **Authored landmark override (R03):** Keep `kind` as the fallback and add
+   `model = "<slug>"` and `model_heading_deg` (a grid compass hint for local +X).
+   Write `tools/blender/landmarks/build_<id>.py` using `landmark_mesh.py`: model in
+   metres with Z up and ground at 0, including below-grade footings deep enough
+   for the local relief. Mark an entrance with `grade=(x,y)` when ground at
+   the plan origin is not representative. Specify the
+   plan dimensions the exporter should normalize to one unit on each horizontal
+   axis. Keep the three meshes centred on the same origin. Use original PBR
+   materials, a readable reduced silhouette, and under 150k LOD0 triangles.
+   `bridge_bascule` accepts the override too. Its generic deck suppression is
+   still keyed from the landmark footprint in the offline network builder; the
+   GLB only replaces the rendered recipe. For a compound monument with a named
+   detached tower, keep separate landmark entries/assets rather than duplicating
+   the tower in both authored meshes, so either missing model still has a
+   coherent procedural fallback.
+
+   ```bash
+   free -g
+   blender -b --threads 4 --python-exit-code 1 --python tools/blender/landmarks/build_<id>.py
+   godot --headless --path game --import
+   python3 tools/blender/landmarks/check_fit.py \
+     game/assets/terrain/<region>/structures/landmarks.json game/assets/landmarks
+   ```
+
+   Use one GLB through Git LFS. Disable automatic mesh LODs in its `.import` file;
+   the runtime uses the three named LOD children. Record citations/licences,
+   triangle and texture budgets, plan IoU and centroid error in
+   [landmark references](art/landmark-references.md). Run the landmark loop above;
+   check the rebuilt cells for overlapping generic records before capture.
+   If a manual box replaces a concave OSM footprint for suppression, use a
+   scratch copy of `landmarks.json` with the original OSM ring substituted
+   (leave the runtime transform intact) when measuring fit. Verify a cold
+   start at skyline range and an intentionally missing model as well as both
+   close views. Use `flock /tmp/iron-skies-gpu.lock` for GPU review.
 
 9. **A civic belfry** uses `kind = "belfry"` on the tower footprint (closed way,
    relation or manual box). `height_m` is the top of the roof/spire; optional `shaft_m`
@@ -589,6 +625,15 @@ Motorways and dual carriageways; supermarkets, retail parks, warehouses > 2,500 
 `building=apartments` > 1,800 m² outside historic cores; tower blocks (> `max_levels`);
 high-speed rail; trams/light rail built after 1945 (check the city — Amsterdam, Lisbon,
 Vienna, Milan, Rome kept trams in 1944: set `railways.keep` to include `tram` there).
+
+**Modern river ships and botels (R16).** OSM maps river cruise ships, botels and
+houseboats as building footprints on the water (`building=ship`, `boat` or
+`houseboat`; Prague has `Bukanýr`, `Botel Admirál`, `Klára restaurační loď`,
+`Botel Racek`, `Botel Marina`, `Botel Vodník`). They are not 1944 structures and
+read as a large white hull from the air. Add the three classes to
+`[drop] large_modern` with `area_m2 = 0` in a river city; the rule catches a
+`building=yes` botel only when it is tagged as one of those classes, so do not add
+a broad name rule for "Botel" (it would catch a period hotel).
 
 Two data-driven rules cover the post-war suburbs and business parks that the GHSL 1975
 mask cannot see (spec 0009 item 5). **Both are opt-in: without the table a region keeps
@@ -876,6 +921,32 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
 - Uploading a block's whole road mesh in one frame cost 11 ms → split uploads.
 - `grep -v '^\s*\['` hides the `[takeoff]` result lines — grep for the verdict instead.
 - Screenshots taken 1–2 s after spawn may precede streaming; check `structPending`.
+- An OSM envelope is not a building width or a model fit score: Notre-Dame's
+  envelope includes its off-centre south sacristy, and the Eiffel ring includes
+  the empty space between piers. Compare actual projected triangles to the ring
+  and preserve surveyed proportions inside the fitted plan.
+- Authored landmark visibility is independent of the legacy 12 km creation
+  radius. Check a distant spawn, not only a flight that already loaded the model.
+  Record the camera FOV and weather: Eiffel's far mesh loads at 28–39 km, but
+  the taper and open feet read at 28 km only with magnification in the test haze.
+- The minimum perimeter height buried Notre-Dame's west portals; the maximum
+  exposed a tall, blank foundation. Ground the rigid mesh at the west entrance
+  with an authored `Grade` point. Inspect the base from both sides.
+- The landmark loop's tile reuse needs an existing compatible bucket/done cache.
+  An installed bundle alone is not a warm cache; for render-only changes without
+  footprint or suppression edits, the guarded `--landmarks-only` path can validate
+  the placement in that bundle without rewriting its cells or blocks.
+- Check the existing cell and block geometry before choosing `replace_generic`.
+  The Arc's old solid building filled the new vault, and Garnier's generic shell
+  covered its loggia. Fix those overlaps in the normal build, not in the GLB or
+  by editing an installed cell.
+- A `replace_generic` ring can miss its own generic record if its centroid
+  falls in an exterior notch. For Invalides, inspect the surviving record
+  centres, use a measured manual box that excludes neighbouring records, and
+  verify the OSM fit with the original relation ring and the final transform.
+- Report the enclosure being measured. The Arc's ring includes the apron;
+  Invalides' ring encloses service courts, so the exterior-ring score also
+  penalizes the open space intentionally left by the authored ranges.
 - A concave footprint's centroid can lie outside the polygon (L-shape notch): never use
   the centroid for point-in-polygon membership; use `representative_point()` (fixed in
   `build_blocks`).
@@ -922,3 +993,15 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
 - **Tiled is the default now; `--force` is not a change detector.** The keys rebuild
   exactly the affected tiles and print why. Use `--force` only after a new PBF pin or an
   `OUTPUT_VERSION` bump, never for an ordinary edit.
+- **Bridge model overrides do not own bridge suppression.** Tower Bridge proved that
+  the offline `landmark_ring_bridge_ways` decision must stay independent of the
+  `model` field; a missing GLB must remove only the authored render, never re-enable
+  the generic deck. Compound sites likewise need separate placements when their
+  fallback recipes are separate.
+- **A ship is not a building.** OSM maps modern river cruise ships, botels and
+  houseboats as `building=ship|boat|houseboat` polygons on the water; the generic
+  pipeline draws the hull as a white-roofed building. Add the three classes to
+  `[drop] large_modern` with `area_m2 = 0` (R16 Prague/Wrocław, 93 hulls). The R16
+  review caught it as a large white slab at the Vltava; inspect the river in a city
+  pose before accepting a region.
+

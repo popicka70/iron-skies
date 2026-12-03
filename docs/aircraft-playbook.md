@@ -19,7 +19,7 @@ The Fw 190 A-8 (`fw190-a8`) is the reference for a new single-engine fighter:
   6 weapons, 7 cockpit, 8 integration + snapshots.
 - **Do not weaken determinism or physics.** No `System.Math` transcendentals,
   `float`, FMA or parallelism in the sim step. The takeoff test of existing
-  aircraft stays **832 m**.
+  aircraft stays unchanged (Spitfire **686 m** since the 2026-12-03 gear model; was 832 m).
 - **CC0/public-domain drawings only** for traced profiles. CC BY-SA is a visual
   reference and needs an owner decision (Bf 109 precedent); unknown licence = stop.
 - **A line drawing is not a recognition silhouette.** The `solid_mask` flood fill
@@ -149,6 +149,15 @@ lettering is not a speck: use `views.<name>.open_mask_px` (post-upsample px,
 opens the *filled* mask so thin callouts go but the drawn outline stays) and
 `views.<name>.mask_blob_min_px` (drops the remaining glyph islands), and crop to
 the airframe's own extreme points so no callout sets the bounding box.
+
+**`views.<name>.fill_holes`** (default false) fills background islands that are
+completely enclosed by the silhouette. A solid recognition card carries white
+panel/glazing/fairing lines inside the skin; if one is closed, the flood fill
+leaves it as a hole and the model (which is solid there) is penalised for a
+drawing detail. It does **not** fill a white region that leaks to the outside
+through a gap — seal that gap with `close_px` or a `clean` ink op first. The
+He 111 side needed `close_px: 30` on the cropped view (the global 12 px could
+not seal the wing-root fairing outline without welding the neighbouring plan).
 
 ### 2.2 Run
 
@@ -306,9 +315,17 @@ Rules:
 2. Codes read correctly from **both** sides (mirror the port text).
 3. The order is right (squadron code ahead of / behind the insignia per the
    air force). USAAF: squadron code **ahead of** the star, individual letter
-   **behind** it.
-4. The serial/Werknummer is on the correct surface (fin for Luftwaffe, fin for
-   a USAAF serial) and readable.
+   **behind** it. Luftwaffe codes read **left-to-right on both sides** (the
+   Verbandskennzeichen and the individual/Staffel letters are not mirrored
+   nose-first): the Geschwader code sits left of the cross, the
+   individual+Staffel right, so the code is forward on the port side and aft on
+   the starboard side. USAAF/RAF codes put the unit code forward on both sides.
+4. The serial/Werknummer is on the correct surface and readable: **fin** for a
+   Luftwaffe Werknummer, **rear fuselage aft of the roundel** for an RAF serial
+   (period photographs: IWM CH 20598 shows 320 Sqn Mitchell II FR209's serial
+   there), fin or rear fuselage for a USAAF serial as the type's photographs
+   show. A serial on a tapered fin is easily clipped by the fin outline; check
+   the complete string on both sides.
 5. No tail swastika; generic Balkenkreuz only.
 6. The mottle is sprayed, not ~85 opaque blobs (use `type: "mottle"`).
 7. The underside is not a dark spine patch: check the lower cowl/wing in a
@@ -475,7 +492,7 @@ dotnet test
 python3 -m unittest discover -s tests/python
 python3 tools/check_licenses.py
 godot --headless --path game --import
-godot --headless --path game scenes/Main.tscn -- --takeoff-test          # 832 m
+godot --headless --path game scenes/Main.tscn -- --takeoff-test          # 686 m
 godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft <id>
 ```
 
@@ -666,6 +683,12 @@ is **31 MB**.
    is only 0.23 m, so the first 0.50 m pass lost its top to the shoulder and
    its foot to the nacelle. Use the largest height that fits and move the
    national insignia aft of the wing trailing edge, not over the wing root.
+28. **A runway bounce is not a takeoff validation.** Check the tick-level bank,
+   airspeed, vertical speed and wheel clearances, not just the first reported
+   15 m AGL. Reconstruct prior-tick strut motion and split normal, tyre, aero
+   and engine moments before changing gear geometry. Use a flat drop/roll to
+   isolate the model and repeat the real runway test for terrain effects.
+   See [ground contact](architecture/flight-model.md#6-ground-contact).
 
 
 28. **Internal arrangement detail is not the same as an open outline.** The
@@ -753,6 +776,67 @@ is **31 MB**.
     view. Four props use `PropellerL1/R1/L2/R2` in the same order as
     `engines[]` (lesson 31).
 
+37. **Re-check the source overlay after every mask cleanup change.** Dimension
+    and extension lines can seal a real region against the aircraft and look
+    like a valid flood-fill outline. On the B-17G T.O. sheet, the diagonal
+    19'-1" leader closed a wedge above the concave dorsal fillet, while the
+    top extension line flattened the rounded fin cap; the resulting 0.940 IoU
+    was inflated because the leaked mask and model matched the same wedge.
+    Erase those drafting lines, ink the intended outline interior if internal
+    detail leaves it open, and inspect `mask-on-source` plus the tail/cap
+    overlay before accepting a score. Repeat the check on the plan for
+    extension lines that can close bays or move tips. The B-26B AN side showed
+    the same defect more subtly: its 258.134 in cap extension and 64.041 in
+    leaders formed a small trapezoid above the fin, with extra nose/cabin
+    callout stubs that changed the mask edge. Restore only short arcs of the
+    drawn cap after the erase; do not fill a broad hand-authored polygon.
+
+38. **A tier-B tricycle take-off result is a harness result, not an aero one.**
+    The headless autopilot (`Main.cs`) rolls the aircraft **clean** (no flap
+    selection) and applies a fixed **0.10 elevator** above `rotateSpeedMs`. On a
+    tricycle the elevator must unload the nose leg before the aircraft can
+    rotate: the required moment is `main_arm · W` (the CoG is that far ahead of
+    the main contact). The B-25J's 0.10 elevator gives about 9.6 kN·m at
+    51.5 m/s against the 76 kN·m needed for its 4.23 m nose arm, so it never
+    rotates (checked on `FlatGround`: flat, `OnGround` at 2.0 m, no pitch even
+    at 61 m/s), while a large elevator tail-strikes in the spring-damper gear.
+    Do not "fix" this with an absurd `cmElevatorPerRad` (the value needed here
+    is ~2.7, which would loop the aircraft in flight) or by moving the main gear
+    under the CoG. Re-run the B-26B on `FlatGround` before trusting a
+    comparison; its real-terrain run lifts at 64.1 m/s only because it reaches
+    the clean-stall lift-off speed before the runway end. The fix belongs in the
+    harness (a per-type take-off flap setting or a larger rotation input), which
+    is the spec 0013 lane, not in the aircraft data. Report the blocker with the
+    numbers instead of shipping a fake pass.
+
+39. **A stencil font's O can read as Q at gallery distance.** Black Ops One
+    (the shared code font) cuts a vertical slot through the top and bottom of
+    its O; at 0.5 m cap height on a fuselage the lower slot reads as a Q tail.
+    Close the glyph with a same-colour outline (`"outline": "<same colour>"`,
+    `"outline_m": 0.02` for a 0.5 m code, 0.01 m for a 0.16 m serial) or use a
+    closed-O font. Check the O on **both** sides: the port view is mirrored, and
+    a panel-line groove crossing the lower-right of the O can look like a Q even
+    when the albedo glyph is closed — move the code clear of the max-breadth
+    panel line (the B-25J's NO sits at z +0.55 m, above the z +0.22 m groove).
+
+40. **RAF serials go on the rear fuselage, not the fins.** A tapered fin clips
+    the string and the fin already carries the flash. Put the serial aft of the
+    roundel and ahead of (or below) the tailplane leading edge, at 6–8 in
+    (0.15–0.20 m) cap height, in the colour the photographs show; on the B-25J
+    the individual letter sits between the roundel and the serial, so check the
+    horizontal fit before choosing the font size. Cite the photograph in
+    `codes_note` (IWM CH 20598 for 320 Sqn Mitchells).
+
+
+41. **A solid card still leaks through its own white panel lines.** The He 111
+    FM 30-30 side view is a solid ink silhouette, but the wing-root fairing is
+    drawn as a thin white oval that opens to the background at its lower edge;
+    the flood fill ate the oval and the model's solid fairing was scored as
+    model-only over the hole. Per-view `close_px` (30 post-upsample px on the
+    side crop, not the whole page) sealed it; `fill_holes` handles genuinely
+    enclosed white detail but cannot help a leak. Check the mask-on-source for
+    white notches inside the skin, and keep the global closing small so
+    neighbouring views never weld.
 
 ---
 

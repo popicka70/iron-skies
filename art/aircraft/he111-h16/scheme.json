@@ -1,0 +1,901 @@
+{
+  "note": "He 111 H-16, A1+AF of Kampfgeschwader 53 'Legion Condor', France, late 1944. Night bomber scheme: RLM 70 Schwarzgr\u00fcn / RLM 71 Dunkelgr\u00fcn upper surfaces with an RLM 65 Hellblau Wellenmuster (wave mirror), RLM 22 Schwarz undersides and fuselage sides. The unit and the wave-mirror camouflage are recorded from the US 342-FH-3A17816 photograph of a KG 53 He 111H wreck in France, November 1944 (the caption reads A1+AF or +AR); the codes are the documented A1 Geschwader code ahead of the Balkenkreuz and AF (individual letter A + 6. Staffel letter F) aft of it. Full four-character code A1+AF, no theatre bands (none documented for KG 53 in France). Balkenkreuz with white outline on the fuselage sides and all four wing surfaces; the fin carries no swastika, per the repository rule (the cited photograph shows the documented marking, deliberately omitted here). The scheme is data in model metres (+X starboard, +Y nose, +Z up); u = x for the plan, y for the side; v = y for the plan, z for the side. Rasterised at 100 ppm by tools/textures/gen_paint_scheme.py.",
+  "ppm": 100,
+  "colors": {
+    "rlm70": [
+      55,
+      64,
+      52
+    ],
+    "rlm71": [
+      74,
+      83,
+      62
+    ],
+    "rlm65": [
+      142,
+      166,
+      180
+    ],
+    "rlm22": [
+      26,
+      28,
+      30
+    ],
+    "white": [
+      226,
+      226,
+      218
+    ],
+    "black": [
+      18,
+      18,
+      18
+    ]
+  },
+  "views": {
+    "plan_upper": {
+      "u_range": [
+        -11.4,
+        11.4
+      ],
+      "v_range": [
+        -11.8,
+        4.9
+      ],
+      "base": "rlm71",
+      "shapes": [
+        {
+          "color": "rlm70",
+          "smooth": false,
+          "soft": 0.006,
+          "points": [
+            [
+              0.6,
+              4.8
+            ],
+            [
+              2.0,
+              4.8
+            ],
+            [
+              3.4,
+              -3.6
+            ],
+            [
+              2.1,
+              -3.6
+            ]
+          ]
+        },
+        {
+          "color": "rlm70",
+          "smooth": false,
+          "soft": 0.006,
+          "points": [
+            [
+              3.4,
+              4.8
+            ],
+            [
+              5.2,
+              4.8
+            ],
+            [
+              5.8,
+              -0.6
+            ],
+            [
+              4.6,
+              -1.4
+            ],
+            [
+              3.9,
+              -3.6
+            ],
+            [
+              3.1,
+              -3.6
+            ]
+          ]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              7.050000000000001,
+              -1.4
+            ],
+            [
+              8.75,
+              -1.4
+            ],
+            [
+              8.75,
+              -1.0
+            ],
+            [
+              7.050000000000001,
+              -1.0
+            ]
+          ]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              7.7,
+              -2.05
+            ],
+            [
+              8.1,
+              -2.05
+            ],
+            [
+              8.1,
+              -0.35
+            ],
+            [
+              7.7,
+              -0.35
+            ]
+          ]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              7.300000000000001,
+              -1.3199999999999998
+            ],
+            [
+              8.5,
+              -1.3199999999999998
+            ],
+            [
+              8.5,
+              -1.08
+            ],
+            [
+              7.300000000000001,
+              -1.08
+            ]
+          ]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              7.78,
+              -1.7999999999999998
+            ],
+            [
+              8.02,
+              -1.7999999999999998
+            ],
+            [
+              8.02,
+              -0.6
+            ],
+            [
+              7.78,
+              -0.6
+            ]
+          ]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -8.75,
+              -1.4
+            ],
+            [
+              -7.050000000000001,
+              -1.4
+            ],
+            [
+              -7.050000000000001,
+              -1.0
+            ],
+            [
+              -8.75,
+              -1.0
+            ]
+          ]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -8.1,
+              -2.05
+            ],
+            [
+              -7.7,
+              -2.05
+            ],
+            [
+              -7.7,
+              -0.35
+            ],
+            [
+              -8.1,
+              -0.35
+            ]
+          ]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -8.5,
+              -1.3199999999999998
+            ],
+            [
+              -7.300000000000001,
+              -1.3199999999999998
+            ],
+            [
+              -7.300000000000001,
+              -1.08
+            ],
+            [
+              -8.5,
+              -1.08
+            ]
+          ]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -8.02,
+              -1.7999999999999998
+            ],
+            [
+              -7.78,
+              -1.7999999999999998
+            ],
+            [
+              -7.78,
+              -0.6
+            ],
+            [
+              -8.02,
+              -0.6
+            ]
+          ]
+        }
+      ]
+    },
+    "plan_lower": {
+      "u_range": [
+        -11.4,
+        11.4
+      ],
+      "v_range": [
+        -11.8,
+        4.9
+      ],
+      "base": "rlm22",
+      "shapes": [
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              7.050000000000001,
+              -1.4
+            ],
+            [
+              8.75,
+              -1.4
+            ],
+            [
+              8.75,
+              -1.0
+            ],
+            [
+              7.050000000000001,
+              -1.0
+            ]
+          ]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              7.7,
+              -2.05
+            ],
+            [
+              8.1,
+              -2.05
+            ],
+            [
+              8.1,
+              -0.35
+            ],
+            [
+              7.7,
+              -0.35
+            ]
+          ]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              7.300000000000001,
+              -1.3199999999999998
+            ],
+            [
+              8.5,
+              -1.3199999999999998
+            ],
+            [
+              8.5,
+              -1.08
+            ],
+            [
+              7.300000000000001,
+              -1.08
+            ]
+          ]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              7.78,
+              -1.7999999999999998
+            ],
+            [
+              8.02,
+              -1.7999999999999998
+            ],
+            [
+              8.02,
+              -0.6
+            ],
+            [
+              7.78,
+              -0.6
+            ]
+          ]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -8.75,
+              -1.4
+            ],
+            [
+              -7.050000000000001,
+              -1.4
+            ],
+            [
+              -7.050000000000001,
+              -1.0
+            ],
+            [
+              -8.75,
+              -1.0
+            ]
+          ]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -8.1,
+              -2.05
+            ],
+            [
+              -7.7,
+              -2.05
+            ],
+            [
+              -7.7,
+              -0.35
+            ],
+            [
+              -8.1,
+              -0.35
+            ]
+          ]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -8.5,
+              -1.3199999999999998
+            ],
+            [
+              -7.300000000000001,
+              -1.3199999999999998
+            ],
+            [
+              -7.300000000000001,
+              -1.08
+            ],
+            [
+              -8.5,
+              -1.08
+            ]
+          ]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -8.02,
+              -1.7999999999999998
+            ],
+            [
+              -7.78,
+              -1.7999999999999998
+            ],
+            [
+              -7.78,
+              -0.6
+            ],
+            [
+              -8.02,
+              -0.6
+            ]
+          ]
+        }
+      ]
+    },
+    "side_starboard": {
+      "u_range": [
+        -11.8,
+        4.9
+      ],
+      "v_range": [
+        -1.6,
+        3.0
+      ],
+      "base": "rlm22",
+      "shapes": [
+        {
+          "color": "rlm70",
+          "smooth": false,
+          "soft": 0.01,
+          "points": [
+            [
+              -11.6,
+              1.55
+            ],
+            [
+              4.8,
+              1.35
+            ],
+            [
+              4.8,
+              2.4
+            ],
+            [
+              -11.6,
+              2.5
+            ]
+          ]
+        },
+        {
+          "color": "rlm65",
+          "smooth": true,
+          "soft": 0.02,
+          "points": [
+            [
+              -9.0,
+              0.55
+            ],
+            [
+              -7.0,
+              0.95
+            ],
+            [
+              -4.5,
+              0.55
+            ],
+            [
+              -2.0,
+              1.05
+            ],
+            [
+              1.0,
+              0.6
+            ],
+            [
+              4.0,
+              1.0
+            ],
+            [
+              4.0,
+              1.45
+            ],
+            [
+              1.0,
+              1.05
+            ],
+            [
+              -2.0,
+              1.5
+            ],
+            [
+              -4.5,
+              1.0
+            ],
+            [
+              -7.0,
+              1.4
+            ],
+            [
+              -9.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -4.6,
+              -0.43
+            ],
+            [
+              -3.1,
+              -0.43
+            ],
+            [
+              -3.1,
+              -0.07
+            ],
+            [
+              -4.6,
+              -0.07
+            ]
+          ]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -4.03,
+              -1.0
+            ],
+            [
+              -3.67,
+              -1.0
+            ],
+            [
+              -3.67,
+              0.5
+            ],
+            [
+              -4.03,
+              0.5
+            ]
+          ]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -4.37,
+              -0.35
+            ],
+            [
+              -3.33,
+              -0.35
+            ],
+            [
+              -3.33,
+              -0.15
+            ],
+            [
+              -4.37,
+              -0.15
+            ]
+          ]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -3.95,
+              -0.77
+            ],
+            [
+              -3.75,
+              -0.77
+            ],
+            [
+              -3.75,
+              0.27
+            ],
+            [
+              -3.95,
+              0.27
+            ]
+          ]
+        }
+      ]
+    },
+    "side_port": {
+      "u_range": [
+        -11.8,
+        4.9
+      ],
+      "v_range": [
+        -1.6,
+        3.0
+      ],
+      "base": "rlm22",
+      "shapes": [
+        {
+          "color": "rlm70",
+          "smooth": false,
+          "soft": 0.01,
+          "points": [
+            [
+              -11.6,
+              1.55
+            ],
+            [
+              4.8,
+              1.35
+            ],
+            [
+              4.8,
+              2.4
+            ],
+            [
+              -11.6,
+              2.5
+            ]
+          ]
+        },
+        {
+          "color": "rlm65",
+          "smooth": true,
+          "soft": 0.02,
+          "points": [
+            [
+              -9.0,
+              0.55
+            ],
+            [
+              -7.0,
+              0.95
+            ],
+            [
+              -4.5,
+              0.55
+            ],
+            [
+              -2.0,
+              1.05
+            ],
+            [
+              1.0,
+              0.6
+            ],
+            [
+              4.0,
+              1.0
+            ],
+            [
+              4.0,
+              1.45
+            ],
+            [
+              1.0,
+              1.05
+            ],
+            [
+              -2.0,
+              1.5
+            ],
+            [
+              -4.5,
+              1.0
+            ],
+            [
+              -7.0,
+              1.4
+            ],
+            [
+              -9.0,
+              1.0
+            ]
+          ]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -4.6,
+              -0.43
+            ],
+            [
+              -3.1,
+              -0.43
+            ],
+            [
+              -3.1,
+              -0.07
+            ],
+            [
+              -4.6,
+              -0.07
+            ]
+          ]
+        },
+        {
+          "color": "white",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -4.03,
+              -1.0
+            ],
+            [
+              -3.67,
+              -1.0
+            ],
+            [
+              -3.67,
+              0.5
+            ],
+            [
+              -4.03,
+              0.5
+            ]
+          ]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -4.37,
+              -0.35
+            ],
+            [
+              -3.33,
+              -0.35
+            ],
+            [
+              -3.33,
+              -0.15
+            ],
+            [
+              -4.37,
+              -0.15
+            ]
+          ]
+        },
+        {
+          "color": "black",
+          "smooth": false,
+          "soft": 0.003,
+          "points": [
+            [
+              -3.95,
+              -0.77
+            ],
+            [
+              -3.75,
+              -0.77
+            ],
+            [
+              -3.75,
+              0.27
+            ],
+            [
+              -3.95,
+              0.27
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "codes": [
+    {
+      "view": "side_starboard",
+      "text": "A1",
+      "at": [
+        -7.05,
+        0.05
+      ],
+      "height_m": 0.52,
+      "color": "white",
+      "tracking_m": 0.04
+    },
+    {
+      "view": "side_starboard",
+      "text": "AF",
+      "at": [
+        -2.55,
+        0.05
+      ],
+      "height_m": 0.52,
+      "color": "white",
+      "tracking_m": 0.04
+    },
+    {
+      "view": "side_port",
+      "text": "A1",
+      "at": [
+        -2.55,
+        0.05
+      ],
+      "height_m": 0.52,
+      "color": "white",
+      "tracking_m": 0.04,
+      "mirror": true
+    },
+    {
+      "view": "side_port",
+      "text": "AF",
+      "at": [
+        -7.05,
+        0.05
+      ],
+      "height_m": 0.52,
+      "color": "white",
+      "tracking_m": 0.04,
+      "mirror": true
+    }
+  ],
+  "codes_note": "A1+AF, Kampfgeschwader 53 'Legion Condor', France, late 1944. Unit and the wave-mirror night scheme from the US Army 342-FH-3A17816 photograph of a KG 53 He 111H wreck in France, November 1944 (caption: A1+AF or +AR), public domain. The Verbandskennzeichen reads left-to-right on both fuselage sides (RAF Museum, Dornier 17 background information: the unit code '5K + AR' was 'carried either side of the fuselage crosses (reading left to right)'), so the A1 Geschwader code is on the left of the Balkenkreuz and AF (individual letter A + 6. Staffel letter F) on the right on both sides: forward on the port side, aft on the starboard side, at fuselage centre height below the canopy. The fin carries no swastika per the repository rule (the photograph shows the marking; it is deliberately omitted). No theatre bands: none are visible in the photograph."
+}

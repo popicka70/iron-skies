@@ -455,6 +455,9 @@ godot --path game scenes/Main.tscn
 
 # Capture a deterministic screenshot and exit
 godot --path game -- --screenshot /tmp/iron-skies.png
+# Airborne over a capital (Europe theatre): london, paris, berlin, brussels, amsterdam,
+# luxembourg, vienna, prague, edinburgh, cardiff — also in the launcher's single-player list
+godot --path game scenes/Main.tscn -- --theatre europe-1944 --start-location capital-paris
 
 # Record/replay a solo sortie
 godot --path game scenes/Main.tscn -- --air-start --record user://sortie.isrp

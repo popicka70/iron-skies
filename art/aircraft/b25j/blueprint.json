@@ -1,0 +1,100 @@
+{
+  "source": "build/blueprint-src/b25j/b25j-3view-cleaned.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:North_American_B-25J_Mitchell_3-view_line_drawing.svg",
+  "author": "MLWatts (Wikimedia Commons, 5 February 2012), CC0 1.0; dimensioned arrangement cross-checked against the USAAF AN 01-60GE-1 (25 December 1944) B-25J-1/-35 pilot's flight operating instructions (US federal, public domain)",
+  "license": "CC0 1.0 Universal (public domain dedication)",
+  "note": "CC0 3-view of the B-25J Mitchell, rasterised from the SVG at 300 dpi (3200 x 2400) for tracing; the committed PNG is that raster and the SVG is kept beside it. The drawing is a line general arrangement: side (top right, nose left), plan (left, nose left, span vertical, all four nacelles drawn) and front (bottom right). The side elevation is a level flying-attitude view (the landing wheels are drawn as detached circles below), so no rotate_deg is applied. The protruding nose gun is cropped out of the side (x >= 1165) and plan (x >= 96) masks: the published 52 ft 11 in (16.13 m) length is the glazed-nose tip to the tail-gun muzzles, and the traversable nose gun is drawn ahead of it; the crop starts at the glazing tip. Crop coordinates are native pixels of the 300 dpi raster (upsample 1). No typed silhouette_polygon is used.",
+  "threshold": 150,
+  "upsample": 1,
+  "clean": {
+    "input": "docs/art/reference/b25j/b25j-3view.png",
+    "output": "build/blueprint-src/b25j/b25j-3view-cleaned.png",
+    "ops": [
+      {
+        "rect": [
+          1825,
+          576,
+          1995,
+          634
+        ],
+        "why": "side: the detached main-wheel circle below the nacelle (top y 584) pokes into the side crop; erase it down to the crop bottom, stopping clear of the belly line at y 555-570"
+      }
+    ]
+  },
+  "clean_sources": [
+    {
+      "input": "docs/art/reference/b25j/b25j-3view.png",
+      "output": "build/blueprint-src/b25j/b25j-3view-plan.png",
+      "ops": [
+        {
+          "rect": [
+            1040,
+            140,
+            2045,
+            800
+          ],
+          "why": "plan view: the side elevation's forward fuselage, nacelle, propeller and the two detached wheel circles overlap the plan crop's top-right quadrant (the plan is at x 40-2016 but its own ink in this band is the wing at x 400-950); erase them so only the plan is masked"
+        },
+        {
+          "rect": [
+            1000,
+            1780,
+            2045,
+            2395
+          ],
+          "why": "plan view: the front elevation's truncated port wing and its two break lines (x 1022-1180, y 1965-2011) lie in the plan crop's bottom-right corner; the plan's own bottom wing is at x 500-950, so this rect removes only the other view"
+        },
+        {
+          "rect": [
+            1552,
+            1730,
+            1585,
+            1790
+          ],
+          "why": "plan view: a small break/leader arrow between the plan's rear fuselage and the front view (x 1562-1578, y 1739-1781)"
+        }
+      ]
+    }
+  ],
+  "views": {
+    "side": {
+      "crop": [
+        1165,
+        160,
+        3090,
+        625
+      ],
+      "flip_x": true,
+      "length_m": 16.13,
+      "span_m": 4.06,
+      "close_px": 8,
+      "note": "Level general arrangement: the fuselage datum/belly lines are horizontal within 0.5 deg, so no rotate_deg. The view is vertically compressed (lesson 29): the drawn fin-top-to-ground (wheel-circle bottom y 716 vs fin top y 176) is 540 px = 4.46 m at the horizontal length scale, while the published height is 4.98 m; span_m 4.06 (the drawn fin-top-to-belly extent 440 px at the restored vertical scale) makes the drawn 540 px equal 4.98 m. The front view independently draws 4.76 m prop-tip-to-wheel at the span scale, corroborating the correction. The detached nose-wheel circle (y 640+) is below the crop. The protruding nose gun is excluded by the crop at the glazing tip (x 1165); the drawn tail-gun barrel at x 3080 defines the aft end, matching the published 52 ft 11 in."
+    },
+    "top": {
+      "crop": [
+        96,
+        15,
+        2030,
+        2392
+      ],
+      "flip_x": true,
+      "length_m": 16.13,
+      "span_m": 20.60,
+      "close_px": 4,
+      "source": "build/blueprint-src/b25j/b25j-3view-plan.png",
+      "note": "Plan drawn nose-left with starboard at the top; flip_x makes it nose-right and keeps starboard up. Wing tips at y 24/2384 (span 20.60 m), glazing tip at x 100 and tail-gun muzzles at x 2016. Both nacelles are drawn on each wing and included in the mask."
+    },
+    "front": {
+      "crop": [
+        1240,
+        1845,
+        3145,
+        2300
+      ],
+      "span_m": 20.60,
+      "exclude_m": 1.2,
+      "tolerance_m": 0.05,
+      "note": "Front elevation drawn with the prop discs and the gear down; the score reports it only (like the B-26 card front) and it is not used to bend the model. The port wing is truncated in the drawing, so the front view is schematic."
+    }
+  }
+}

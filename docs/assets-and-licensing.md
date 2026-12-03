@@ -53,6 +53,28 @@ ODbL 1.0 and carries the OSM attribution.
 | Cockpit instruments | in-house | CC BY 4.0 | no third-party trademarked logos |
 | Music | in-house / CC0 | CC BY 4.0 / CC0 | no "epic trailer" library music |
 
+### Authored landmarks
+
+| Path | Source | Licence | Ships |
+| --- | --- | --- | --- |
+| `game/assets/landmarks/tour-eiffel.glb` | Original Blender geometry and colour-only PBR; Eiffel's 1900 plates are public domain. The operator's chronology and dimensions are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/notre-dame-de-paris.glb` | Original Blender geometry and colour-only PBR; Viollet-le-Duc's 1856 plan is public domain. Cathedral and Ministry of Culture dimensions and dates are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/arc-de-triomphe.glb` | Original Blender geometry and colour-only PBR; Thierry and Huyot's 1836 plans are public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/sacre-coeur.glb` | Original Blender geometry and colour-only PBR; Wuhrer's 1874 engraved plan is public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/les-invalides.glb` | Original Blender geometry and colour-only PBR; Mansart's 1691 drawing is public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/pantheon.glb` | Original Blender geometry and colour-only PBR; Soufflot's plan is public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/palais-garnier.glb` | Original Blender geometry and colour-only PBR; Garnier's 1878 monograph and period plans are public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/st-pauls-cathedral.glb` | Original Blender geometry and colour-only PBR; 17th/18th-century Wren-office drawings are public domain and are not embedded or shipped. Cathedral wartime chronology and dimensions are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/palace-of-westminster.glb` | Original Blender geometry and colour-only PBR; Barry-office Crace plan is public domain and not embedded. UK Parliament dimensions and 1941 damage account are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/elizabeth-tower.glb` | Original Blender geometry and colour-only PBR; UK Parliament dimensions are facts only. No third-party image or texture ships. | CC BY 4.0 | yes |
+| `game/assets/landmarks/tower-bridge.glb` | Original Blender geometry and colour-only PBR; Tuit's 1894 engineering history and 1894 construction plate are public domain and not embedded. | CC BY 4.0 | yes |
+| `game/assets/landmarks/westminster-abbey.glb` | Original Blender geometry and colour-only PBR; W. J. Loftie's 1897 survey is public domain and not embedded. Abbey wartime and dimension references are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/tower-of-london.glb` | Original Blender geometry and colour-only PBR; historical/1911 plans are public domain and not embedded. Historic Royal Palaces/Britannica state and dimensions are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/battersea-power-station.glb` | Original Blender geometry and colour-only PBR from the OSM placement ring and factual dimensions; no external art or texture is embedded. | CC BY 4.0 | yes |
+
+See [landmark references](art/landmark-references.md) for plate, plan, chronology
+and placement citations. No external image or texture ships with either model.
+
 ### Aircraft asset bundles
 
 The aircraft art bundles are original in-house work. Each ships a glTF model and
@@ -84,6 +106,10 @@ packages.
 | `docs/art/reference/b17g/b17g-SAC-1949-page2.jpg` | USAF AMC B-17G Standard Aircraft Characteristics, 27 April 1949, page 2 | Public domain (US federal work) | chin-turret outline and published performance anchors; committed with a sibling `.LICENSE`; not shipped in the game |
 | `game/assets/aircraft/lancaster-b1/model/` | Lancaster B.I LOD0, weathered Bomber Command Dark Earth / Dark Green over Night, 2K normal, 2K AO, ORM | CC BY 4.0 | in-house geometry, packed UV atlas, 467 Sqn PO-S codes, Type B/C1 roundels and fin serial R5868; front, plan and side silhouettes traced from the public-domain FM 30-30 (April 1943) Lancaster card |
 | `docs/art/reference/lancaster-b1/lancaster-b1-FM30-30-1943-card.jpg` | US War Department FM 30-30 / BUAER 3 (April 1943) sheet 233, Lancaster recognition card | Public domain (US federal work) | the only committed drawing for the Lancaster B.I; source and licence in the sibling `.LICENSE` and `docs/art/aircraft-references.md`; not shipped in the game |
+| `docs/art/reference/b25j/b25j-3view.svg`, `b25j-3view.png` | Wikimedia Commons CC0 B-25J three-view line drawing (MLWatts, 2012), with a 300 dpi raster of the same | CC0 1.0 Universal (public domain dedication) | side, plan and front mask source for the B-25J; source, licence and rasterisation command in the sibling `.LICENSE`; not shipped in the game |
+| `game/assets/aircraft/b25j/model/` | B-25J Mitchell LOD0, weathered RAF 2nd TAF Ocean Grey / Dark Green over Medium Sea Grey with 320 Sqn NO-J, 4K normal, 2K AO, ORM | CC BY 4.0 | in-house geometry, packed UV atlas, No. 320 (Dutch) Sqn codes, Type C1/C roundels, fin flash and rear-fuselage serial HD358 (placement per IWM CH 20598, a public-domain Crown-copyright-expired reference photograph, not shipped); side and plan silhouettes traced from the CC0 Commons B-25J three-view, with the public-domain AN 01-60GE-1 (25 Dec 1944) as the variant/fit cross-check |
+| `game/assets/aircraft/he111-h16/model/` | He 111 H-16 LOD0, weathered KG 53 night scheme (RLM 70/71 with RLM 65 Wellenmuster over RLM 22), 2K normal, 2K AO, ORM | CC BY 4.0 | in-house geometry, packed UV atlas, A1+AF codes and Balkenkreuz (no fin swastika, per repo rule); glazed Bugkanzel nose, dorsal MG 131, Bola gondola; side, plan and front silhouettes traced from the public-domain FM 30-30 (April 1943) p. 124 card |
+| `docs/art/reference/he111-h16/he111-h16-FM30-30-1943-p124.png` | US War Department FM 30-30 / BUAER 3 (April 1943) p. 124, He 111 recognition card | Public domain (US federal work) | the only committed drawing for the He 111 H-16; source and licence in the sibling `.LICENSE` and `docs/art/aircraft-references.md`; not shipped in the game |
 | `game/assets/aircraft/damage/` | bullet-hole and scorch decals | CC BY 4.0 | generated by `tools/textures/gen_damage_decals.py` |
 | `game/assets/fonts/BlackOpsOne-Regular.ttf` | Black Ops One (Google Fonts, 2022) | SIL OFL 1.1 | `game/assets/fonts/LICENSE` (OFL text); no UI attribution required |
 | `art/aircraft/<id>/<id>.blend` | Blender source scenes | CC BY 4.0 | Git LFS, not shipped |

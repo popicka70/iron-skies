@@ -1,0 +1,28 @@
+{
+  "loadouts": [
+    {
+      "name": "2x1000lb",
+      "releaseMode": "pairs",
+      "source": "Typhoon Mk Ib fighter-bomber fit: two 1,000 lb British MC bombs on the wing racks (y = +/-2.2 m, just outboard of the main gear). 198 Sqn TP-V (the aircraft's paint) flew 2,000 lb and 1,000 lb MC bombs in Normandy 1944. Stations are body-frame estimates (origin at the CoG, +X forward, +Y right, +Z down).",
+      "stations": [
+        { "store": "uk-mc-1000", "count": 1, "position": [0.3, -2.2, 1.30], "internal": false },
+        { "store": "uk-mc-1000", "count": 1, "position": [0.3, 2.2, 1.30], "internal": false }
+      ]
+    },
+    {
+      "name": "8xRP3",
+      "releaseMode": "pairs",
+      "source": "Typhoon Mk Ib fighter-bomber fit: eight 3 in RP-3 rockets (60 lb M.T. warhead) on rails, four per wing (y = +/-1.8, 2.4, 3.0, 3.6 m). The Typhoon's primary 1944-45 ground-attack weapon was the RP-3. Stations are body-frame estimates (origin at the CoG).",
+      "stations": [
+        { "store": "rp3-60", "count": 1, "position": [0.3, -1.8, 0.90], "internal": false },
+        { "store": "rp3-60", "count": 1, "position": [0.3, -2.4, 0.90], "internal": false },
+        { "store": "rp3-60", "count": 1, "position": [0.3, -3.0, 0.90], "internal": false },
+        { "store": "rp3-60", "count": 1, "position": [0.3, -3.6, 0.90], "internal": false },
+        { "store": "rp3-60", "count": 1, "position": [0.3, 1.8, 0.90], "internal": false },
+        { "store": "rp3-60", "count": 1, "position": [0.3, 2.4, 0.90], "internal": false },
+        { "store": "rp3-60", "count": 1, "position": [0.3, 3.0, 0.90], "internal": false },
+        { "store": "rp3-60", "count": 1, "position": [0.3, 3.6, 0.90], "internal": false }
+      ]
+    }
+  ]
+}

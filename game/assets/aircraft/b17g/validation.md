@@ -105,7 +105,14 @@ tail cone.
   the plan is 22.78 x 31.63 m. The side is drawn
   on the fuselage datum: the dash-dot datum runs horizontally through the nose
   (no `rotate_deg`) and the sloped line below it is the 6 deg 33 min ground
-  line. Measured model vs drawing: **side IoU 0.940, top 0.949** (front 0.395,
+  line. The 19'-1" diagonal height leader was removed before flood fill, as
+  were the 48'-2.92"/16'-2" cap extension ink, the 74'-8.90",
+  51'-6.90" and 48'-2.92" tail-extension stubs, and the sloped 6°33'
+  ground line. The real S-curved fin/fillet interior is then inked inside its
+  drawn outline because the sheet leaves that internal region open. The plan
+  mask-on-source was rechecked; its 43'-0", nacelle and wing-tip extension
+  lines were already erased and do not seal the plan outline.
+  Measured model vs drawing: **side IoU 0.932, top 0.949** (front 0.392,
   reported only: the sheet draws four 11 ft 7 in propeller discs and the gear
   down, which the score hides). No variant-exclusion band is used; the Bendix
   chin turret is the only G delta on the F sheet and it is small enough to
@@ -120,7 +127,13 @@ tail cone.
   thickness. The fin/fillet therefore uses an explicit 0.18–0.36 m
   airfoil-section thickness (0.35 m at the root, 0.36 m maximum), retaining
   the side-view outline without the rejected pass's 1.079 m chord-relative
-  wedge. Its measured full-width bound is 0.356 m.
+  wedge. The corrected side outline is an S-curve from the low dorsal fairing
+  to the rounded cap rather than the erased diagonal leader. Its measured
+  full-width bound is 0.356 m, the fin is 10.100 m long by 3.640 m high, the
+  rudder is 7.833 m long by 3.400 m high, and the aft fuselage spine is
+  re-anchored below the separate fillet. The old 0.940 side score was inflated
+  by the matching leaked wedge; the existing model scored 0.835 against the
+  corrected mask before this rebuild and 0.932 after it.
 - **No gunners or bombs.** The 13 × .50 are turret/flexible mounts and the
   bomb load is a data loadout; both wait for S2 and S5. Column 6 is unticked
   and `weapons` is empty.
@@ -133,8 +146,9 @@ tail cone.
 ## In-engine visual review
 
 The nine GPU-locked gallery views were regenerated after a forced import.
-The rear, front 3/4-high and top views show a thin fin spine rather than the
-former 1.08 m-wide upper-fuselage wedge. Both side views have complete
+The rear, front 3/4-high and top views show the low dorsal fairing merging
+into a concave S-curved fin and rounded cap, rather than a straight dimension
+leader or squared top. Both side views have complete
 0.55 m `OR`/`R` codes with about 0.5 m clear gaps from the insignia bars,
 and the fin's `A` plus yellow `231909` serial are inside the projection and
 read on the port side. The front 3/4-low view lights the NG underside and

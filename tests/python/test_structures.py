@@ -458,6 +458,65 @@ class EraModernRuleTests(unittest.TestCase):
             self.hall({"building": "industrial", "man_made": "works"}), era))
 
 
+    def test_mitteldeutsch_keeps_named_works_out_of_modern_halls(self):
+        # R22: the 1944 synthetic-fuel and aircraft works are large
+        # `building=yes|industrial` halls in industrial landuse, so the modern-
+        # hall rule would remove them. The escapes are data (keep_name_contains
+        # on modern_halls); absent key = off for the earlier regions.
+        era = copy.deepcopy(sc.load_era("mitteldeutsch"))
+        for key in ("post_war_airports", "post_war_estates", "new_towns"):
+            era["drop"].pop(key, None)
+        for name in ("Leuna works", "Buna", "Brabag Tröglitz", "Böhlen",
+                     "Erla Flugzeugwerk", "ATG Leipzig", "Junkers",
+                     "Henschel", "Fieseler", "Merck"):
+            with self.subTest(name=name):
+                self.assertIsNone(bs.drop_reason(
+                    self.hall({"building": "yes", "name": name}), era))
+        self.assertEqual(
+            bs.drop_reason(self.hall({"building": "industrial"}), era), "halls")
+        # R01's normandy era has the same hall rule without the R22 names.
+        self.assertEqual(bs.drop_reason(
+            self.hall({"building": "yes", "name": "Leuna works"}), ERA), "halls")
+
+    def test_mitteldeutsch_keeps_works_and_hangars_out_of_modern_slabs(self):
+        # A long `building=yes` works hall or an `aeroway=hangar` is not a GDR
+        # Plattenbau. The escape is data (keep_tags/keep_name_contains on
+        # modern_slabs); absent key = off, so earlier bundles are unchanged.
+        era = copy.deepcopy(sc.load_era("mitteldeutsch"))
+        for key in ("post_war_airports", "post_war_estates", "new_towns"):
+            era["drop"].pop(key, None)
+        works = self.slab({"building": "yes", "name": "Junkers Halle"},
+                          length=100.0, width=30.0)
+        hangar = self.slab({"building": "yes", "aeroway": "hangar"},
+                           length=100.0, width=30.0)
+        unnamed = self.slab({"building": "yes"}, length=100.0, width=30.0)
+        self.assertIsNone(bs.drop_reason(works, era))
+        self.assertIsNone(bs.drop_reason(hangar, era))
+        self.assertEqual(bs.drop_reason(unnamed, era), "slab")
+        self.assertEqual(bs.drop_reason(hangar, ERA), "slab")
+        self.assertNotIn("keep_tags", ERA["drop"]["modern_slabs"])
+
+    def test_mitteldeutsch_keeps_period_airfields_outside_the_ghsl_mask(self):
+        # R22 reuses R19's data-driven [ghsl] escapes so the 1944 airfield and
+        # works fabric that is rural in 1975 is not removed by the mask.
+        era = copy.deepcopy(sc.load_era("mitteldeutsch"))
+        for key in ("post_war_airports", "post_war_estates", "new_towns"):
+            era["drop"].pop(key, None)
+        hangar = footprint(rect(0, 0, 40, 25), {"building": "hangar"},
+                           ghsl=0.0, settlement="rural")
+        aeroway = footprint(rect(0, 0, 40, 25),
+                            {"building": "yes", "aeroway": "hangar"},
+                            ghsl=0.0, settlement="rural")
+        works = footprint(rect(0, 0, 40, 25),
+                          {"building": "yes", "name": "Leuna works"},
+                          ghsl=0.0, settlement="rural")
+        for fp in (hangar, aeroway, works):
+            self.assertIsNone(bs.drop_reason(fp, era))
+        # Without the R22 keys the same rural hangar falls to the mask.
+        self.assertEqual(bs.drop_reason(hangar, ERA), "ghsl")
+        self.assertEqual(bs.drop_reason(aeroway, ERA), "ghsl")
+
+
 class PostWarHeritageTests(unittest.TestCase):
     """Spec 0010 R07: modern heritage-listed towers (data-driven, opt-in)."""
 
@@ -939,6 +998,203 @@ class EraDefaultsTests(unittest.TestCase):
                 self.assertTrue(all(0 <= i < len(palette["roofs"])
                                     for i in entry["roofs"]))
                 self.assertIn(entry["style"], range(8))
+
+    def test_mitteldeutsch_era_and_palette_cover_the_r22_region(self):
+        # R22's one era/palette covers Hesse east of R07, Thuringia, Saxony and
+        # Sachsen-Anhalt south of R09's 52.0 N edge. The opt-in tables are the
+        # GDR Plattenbau estates, the post-war airport, the 1997 Leuna refinery
+        # annexe and GSI/ESOC; the named works escapes are data-driven.
+        era = sc.load_era("mitteldeutsch")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "mitteldeutsch")
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertIn("aeroway", era["drop"]["modern_halls"]["keep_tags"])
+        self.assertIn("aeroway", era["drop"]["modern_slabs"]["keep_tags"])
+        for name in ("Leuna", "Buna", "Brabag", "Böhlen", "Erla", "ATG",
+                     "Junkers", "Henschel", "Fieseler", "Merck"):
+            self.assertIn(name,
+                          era["drop"]["modern_halls"]["keep_name_contains"])
+        for table in ("new_towns", "post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        estates = {site["name"]
+                   for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Leipzig-Grünau", "Halle-Neustadt", "Dresden-Gorbitz",
+                     "Dresden-Prohlis", "Erfurt-Herrenberg",
+                     "Erfurt-Südost", "Chemnitz Fritz-Heckert",
+                     "Jena-Lobeda", "Leuna refinery 1997", "Darmstadt GSI",
+                     "Darmstadt ESOC"):
+            self.assertIn(site, estates)
+        airports = {site["name"]
+                    for site in era["drop"]["post_war_airports"]["site"]}
+        self.assertIn("Leipzig/Halle airport", airports)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        for name in ("Leipzig", "Dresden", "Halle", "Chemnitz", "Erfurt",
+                     "Kassel", "Darmstadt", "Jena"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 2500)
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/mitteldeutsch.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertGreaterEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_mitteldeutsch_bridge_drop_list(self):
+        # R22: the 2013 Dresden Waldschlößchenbrücke has no date on its deck
+        # ways or its area and is not a cable-stayed deck, so its way ids are
+        # listed. The period bridges keep themselves: Blaues Wunder (1893),
+        # Augustusbrücke (area 1910), Göltzschtal/Elstertal (area 1846-51).
+        era = sc.load_era("mitteldeutsch")
+        for way_id in (27114933, 132572494, 277710970, 277710971):
+            self.assertIn(way_id, era["bridges"]["drop"])
+        self.assertEqual(
+            net.classify_way({"bridge": "yes", "highway": "secondary"},
+                             era, 27114933)[2], "bridge_drop")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "cantilever", "highway": "secondary",
+             "start_date": "1893"}, era, 30129851)
+        self.assertEqual((kind, reason), ("secondary", "road"))
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "viaduct", "railway": "rail",
+             "start_date": "1846..1851"}, era, 172835897)
+        self.assertEqual((kind, reason), ("rail", "rail"))
+        self.assertEqual(
+            net.classify_way({"bridge": "yes", "highway": "motorway"},
+                             era, 145174269)[2], "drop:motorway")
+
+    def test_r16_modern_river_ships_are_dropped(self):
+        # Prague/Wrocław/Szczecin map modern cruise ships and botels as
+        # `building=ship|boat|houseboat` polygons on the river; the review
+        # showed one as a large white hull at Prague. They are not 1944
+        # structures and the large_modern entry drops every area size.
+        import copy
+        for era_name in ("czech", "polishwest"):
+            with self.subTest(era=era_name):
+                era = copy.deepcopy(sc.load_era(era_name))
+                for building in ("ship", "boat", "houseboat"):
+                    fp = footprint(rect(0, 0, 30, 8),
+                                   {"building": building, "name": "Botel"},
+                                   ghsl=1.0)
+                    self.assertEqual(bs.drop_reason(fp, era),
+                                     f"modern:{building}")
+
+    def test_czech_and_polishwest_eras_cover_the_r16_bundles(self):
+        # R16 is split by extract and palette (spec 0010 split rule): R16a
+        # Czechia uses `czech`, R16b western Poland uses `polishwest`. Both
+        # have the full archetype defaults, eight palette variants and the
+        # diagnosis-driven estate/airport tables; the unnamed works halls are
+        # pinned in `keep.osm_ids` (the R19 escape, absent = off).
+        for era_name, palette_name, sites, airports in (
+                ("czech", "czech",
+                 {"Prague Jižní Město", "Prague Černý Most", "Brno Líšeň",
+                  "Brno Bohunice", "Ostrava-Poruba", "Temelín", "Dukovany"},
+                 {"Prague Václav Havel", "Brno Tuřany", "Ostrava Mošnov"}),
+                ("polishwest", "polishwest",
+                 {"Wrocław Kozanów", "Wrocław Nowy Dwór",
+                  "Poznań Winogrady", "Poznań Rataje",
+                  "Szczecin Pogodno", "Szczecin Słoneczne",
+                  "Katowice Tysiąclecia", "Gdańsk Przymorze"},
+                 {"Katowice Pyrzowice", "Wrocław Strachowice",
+                  "Gdańsk Rębiechowo"})):
+            with self.subTest(era=era_name):
+                era = sc.load_era(era_name)
+                defaults, roof_tags = bs.archetype_defaults(era)
+                self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+                self.assertTrue(roof_tags)
+                self.assertEqual(era["palette"], palette_name)
+                self.assertEqual(era["drop"]["max_levels"], 6)
+                self.assertTrue(era["keep"]["osm_ids"])
+                estate_names = {site["name"]
+                                for site in era["drop"]["post_war_estates"]["site"]}
+                self.assertTrue(sites <= estate_names)
+                airport_names = {site["name"]
+                                 for site in era["drop"]["post_war_airports"]["site"]}
+                self.assertTrue(airports <= airport_names)
+                for table in (era["drop"]["post_war_estates"],
+                              era["drop"]["post_war_airports"]):
+                    for site in table["site"]:
+                        with self.subTest(site=site["name"]):
+                            self.assertGreater(site["radius_m"], 0)
+                            self.assertGreaterEqual(
+                                site["radius_m"], site.get("keep_core_m", 0))
+                self.assertIn("aeroway",
+                              era["drop"]["modern_halls"]["keep_tags"])
+                palette = json.loads(
+                    (ROOT / f"game/assets/structures/palettes/{palette_name}.json")
+                    .read_text())
+                self.assertEqual(sorted(palette["archetypes"]),
+                                 sorted(sc.ARCHETYPES))
+                self.assertGreaterEqual(len(palette["walls"]), 12)
+                self.assertGreaterEqual(len(palette["roofs"]), 8)
+                for archetype, entry in palette["archetypes"].items():
+                    with self.subTest(archetype=archetype):
+                        self.assertEqual(len(entry["walls"]), 8)
+                        self.assertEqual(len(entry["roofs"]), 8)
+                        self.assertTrue(all(0 <= i < len(palette["walls"])
+                                            for i in entry["walls"]))
+                        self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                            for i in entry["roofs"]))
+                        self.assertIn(entry["style"], range(8))
+
+    def test_r16_unnamed_works_halls_are_pinned(self):
+        # Blechhammer, Monowitz, the Stettin shipyard and Danzig Schichau have
+        # no start_date on their large halls. `keep.osm_ids` keeps the pinned
+        # 1944 stand-ins; absent/empty = off, so the same hall falls to the
+        # modern-hall rule (the R19 lesson).
+        import copy
+        for era_name, osm_id in (("czech", 86317710),
+                                 ("polishwest", 877882334)):
+            with self.subTest(era=era_name):
+                era = copy.deepcopy(sc.load_era(era_name))
+                fp = footprint(rect(0, 0, 90, 60),
+                               {"building": "yes", "building:levels": "1"},
+                               ghsl=1.0, landuse_kinds=("industrial",))
+                fp.id = osm_id << 3
+                self.assertIsNone(bs.drop_reason(fp, era))
+                without = copy.deepcopy(era)
+                without["keep"]["osm_ids"] = []
+                self.assertEqual(bs.drop_reason(fp, without), "halls")
+                without["keep"].pop("osm_ids")
+                self.assertEqual(bs.drop_reason(fp, without), "halls")
+
+    def test_r16_bridge_drop_lists(self):
+        # R16a: the 1964 Zbraslavský most deck has no date; the period Vltava
+        # decks (Charles 1402) are not listed. R16b: the 1970s Trasa Zamkowa
+        # decks over the Stettin Oder are undated secondary; the period Oder
+        # decks are not listed. Absent lists = off for earlier regions.
+        czech = sc.load_era("czech")
+        self.assertIn(1410999032, czech["bridges"]["drop"])
+        self.assertNotIn(4053134, czech["bridges"]["drop"])
+        polish = sc.load_era("polishwest")
+        self.assertIn(23472484, polish["bridges"]["drop"])
+        self.assertNotIn(160082728, polish["bridges"]["drop"])
+        self.assertEqual(
+            net.classify_way({"bridge": "yes", "highway": "secondary"},
+                             czech, 1410999032)[2], "bridge_drop")
+        self.assertEqual(
+            net.classify_way({"bridge": "yes", "highway": "secondary"},
+                             polish, 23472484)[2], "bridge_drop")
+        self.assertEqual(
+            net.classify_way({"bridge": "yes", "highway": "pedestrian",
+                              "start_date": "1402"}, czech, 4053134),
+            ("minor", 0, "bridge_keep"))
 
     def test_schottisch_bridge_drop_list(self):
         # R19 post-war crossings with no usable date/structure on the deck:
@@ -1949,6 +2205,52 @@ class LandmarkSchemaTests(unittest.TestCase):
         self.assertEqual(lm.osm_area_id(spec.osm), 84)          # way 42 → 2×42
         self.assertEqual(lm.osm_area_id("relation/42"), 85)     # relation → 2n+1
 
+    def test_authored_model_fits_envelope_without_changing_procedural_bytes(self):
+        ring = ((0., 0.), (20., 0.), (20., 10.), (0., 10.))
+        centre = (9., 4.)
+        plain = lm.load_landmarks(self.write_toml(self.OSM_ENTRY))[0]
+        authored = lm.load_landmarks(self.write_toml(
+            self.OSM_ENTRY + 'model = "model-castle"\nmodel_heading_deg = 358\n'))[0]
+        legacy = lm.Landmark(plain, ring, centre)
+        override = lm.Landmark(authored, ring, centre)
+        with mock.patch.object(lm, "landmark_key", return_value=0xF000000000000001):
+            entry = lm.landmark_entry("fixture", legacy, (0, 0))
+            with_model = lm.landmark_entry("fixture", override, (0, 0))
+        self.assertEqual(json.dumps(entry).encode(), (
+            b'{"key": 17293822569102704641, "id": "a-castle", "name": "A Castle", '
+            b'"kind": "castle", "style": "", "height_m": 10.0, "replace_generic": true, '
+            b'"ring": [[0.0, 0.0], [20.0, 0.0], [20.0, 10.0], [0.0, 10.0]], '
+            b'"centre": [9.0, 4.0], "cell": [0, 0]}'))
+        self.assertEqual(with_model.pop("model"), {
+            "id": "model-castle", "heading_deg": 0.0,
+            "size_m": [10., 20.], "offset_m": [1., 1.],
+        })
+        self.assertEqual(json.dumps(with_model), json.dumps(entry))
+        self.assertEqual(bs.landmark_cache_payload(legacy), bs.landmark_cache_payload(override))
+
+    def test_authored_model_requires_safe_slug_and_direction_hint(self):
+        for extra in ('model = "../bad"\nmodel_heading_deg = 90\n',
+                      'model = "safe"\n', 'model_heading_deg = 90\n',
+                      'model = "safe"\nmodel_heading_deg = 360\n'):
+            with self.subTest(extra=extra), self.assertRaisesRegex(SystemExit, "model"):
+                lm.load_landmarks(self.write_toml(self.OSM_ENTRY + extra))
+
+    def test_authored_model_supports_bascule_fallback(self):
+        entry = (
+            '[[landmark]]\n'
+            'id = "a-bridge"\n'
+            'name = "A Bridge"\n'
+            'kind = "bridge_bascule"\n'
+            'source = "osm"\n'
+            'osm = "way/42"\n'
+            'width_m = 20.0\n'
+            'height_m = 65.0\n'
+            'model = "a-bridge"\n'
+            'model_heading_deg = 20\n')
+        spec = lm.load_landmarks(self.write_toml(entry))[0]
+        self.assertEqual(spec.model, "a-bridge")
+        self.assertEqual(spec.kind, "bridge_bascule")
+
     def test_tower_fields_parsed(self):
         text = (
             self.MANUAL_ENTRY +
@@ -2411,6 +2713,15 @@ class LandmarkCheckerTests(unittest.TestCase):
 
     def test_valid_file(self):
         self.assertEqual(self.issues([self.entry()]), [])
+
+    def test_authored_model_placement(self):
+        model = {"id": "castle", "heading_deg": 90, "size_m": [10, 10], "offset_m": [0, 0]}
+        self.assertEqual(self.issues([self.entry(model=model)]), [])
+        for bad in (None, model | {"id": "../castle"}, model | {"heading_deg": 360},
+                    model | {"size_m": [0, 10]}, model | {"offset_m": [0, True]}):
+            with self.subTest(bad=bad):
+                self.assertIn("invalid authored model placement",
+                              " ".join(self.issues([self.entry(model=bad)])))
 
     def test_bad_version(self):
         self.assertTrue(any("version" in text for text in self.issues(

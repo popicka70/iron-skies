@@ -346,7 +346,9 @@ public readonly record struct Controls(
     double TrimRudder = 0.0,
     double Mixture = 0.8,
     bool Fire = false,
-    bool Extinguish = false)
+    bool Extinguish = false,
+    bool Release = false,
+    bool Jettison = false)
 {
     // Explicit values: `new()` on a struct runs the zeroing constructor and would
     // ignore the primary constructor's optional defaults (e.g. gear down).
@@ -366,5 +368,7 @@ public readonly record struct Controls(
         DeterministicMath.Clamp(TrimRudder, -1.0, 1.0),
         DeterministicMath.Clamp(Mixture, 0.0, 1.0),
         Fire,
-        Extinguish);
+        Extinguish,
+        Release,
+        Jettison);
 }
