@@ -753,6 +753,24 @@ is **31 MB**.
     view. Four props use `PropellerL1/R1/L2/R2` in the same order as
     `engines[]` (lesson 31).
 
+37. **A tier-B tricycle take-off result is a harness result, not an aero one.**
+    The headless autopilot (`Main.cs`) rolls the aircraft **clean** (no flap
+    selection) and applies a fixed **0.10 elevator** above `rotateSpeedMs`. On a
+    tricycle the elevator must unload the nose leg before the aircraft can
+    rotate: the required moment is `main_arm · W` (the CoG is that far ahead of
+    the main contact). The B-25J's 0.10 elevator gives about 9.6 kN·m at
+    51.5 m/s against the 76 kN·m needed for its 4.23 m nose arm, so it never
+    rotates (checked on `FlatGround`: flat, `OnGround` at 2.0 m, no pitch even
+    at 61 m/s), while a large elevator tail-strikes in the spring-damper gear.
+    Do not "fix" this with an absurd `cmElevatorPerRad` (the value needed here
+    is ~2.7, which would loop the aircraft in flight) or by moving the main gear
+    under the CoG. Re-run the B-26B on `FlatGround` before trusting a
+    comparison; its real-terrain run lifts at 64.1 m/s only because it reaches
+    the clean-stall lift-off speed before the runway end. The fix belongs in the
+    harness (a per-type take-off flap setting or a larger rotation input), which
+    is the spec 0013 lane, not in the aircraft data. Report the blocker with the
+    numbers instead of shipping a fake pass.
+
 
 ---
 
