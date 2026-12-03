@@ -61,7 +61,48 @@ FW190 = {
     "Electrical": BF109["Electrical"],
     "Tank": ("KRAFTSTOFF", "VORN"),
 }
-FITS = {"bf109-g6": BF109, "fw190-a8": FW190}
+US_FLIGHT = {
+    "Airspeed": ("AIR SPEED", "MPH", (0, 100, 200, 300, 400, 500, 600),
+                 (-144, -96, -48, 0, 48, 96, 144)),
+    "Altitude": ("ALTITUDE", "100 FEET", tuple(range(10)), tuple(range(0, 360, 36))),
+    "AltitudeThousands": ("", "1000 FT", tuple(range(10)), tuple(range(0, 360, 36))),
+    "Horizon": ("", "", (), ()),
+    "Turn": ("TURN AND BANK", "L                 R", (), ()),
+    "Direction": ("", "", (), ()),
+    "Compass": ("", "", ("N", 3, 6, "E", 12, 15, "S", 21, 24, "W", 30, 33),
+                tuple(range(0, 360, 30))),
+    "Climb": ("VERTICAL SPEED", "1000 FT / MIN", (6, 4, 2, 1, 0, 1, 2, 4, 6),
+              (-139, -107, -71, -43, 0, 43, 71, 107, 139)),
+    "Rpm": ("TACHOMETER", "RPM x100", (0, 5, 10, 15, 20, 25, 30, 35),
+            tuple(-135 + 270*v/35 for v in range(0, 36, 5))),
+    "Boost": ("MANIFOLD PRESS", "IN Hg", (10, 20, 30, 40, 50, 60, 70, 80),
+              tuple(-135 + 270*v/70 for v in range(0, 71, 10))),
+    "OilTemp": ("OIL TEMP", "°C", (0, 20, 40, 60, 80, 100, 120), tuple(range(-135, 136, 45))),
+    "Fuel": ("FUEL QUANTITY", "US GAL", (0, 20, 40, 60, 80, 92),
+             tuple(-135 + 270*v/92 for v in (0, 20, 40, 60, 80, 92))),
+    "OilPressure": ("OIL PRESS", "INOP", (0, 50, 100), (-135, 0, 135)),
+    "FuelPressure": ("FUEL PRESS", "INOP", (0, 10, 20), (-135, 0, 135)),
+    "Oxygen": ("OXYGEN", "INOP", (0, 100, 200, 300, 400), (-135, -67.5, 0, 67.5, 135)),
+    "Clock": ("TIME", "INOP", tuple(range(1, 13)), tuple(range(30, 361, 30))),
+}
+P51 = {
+    **US_FLIGHT,
+    "Coolant": ("COOLANT", "°C", (0, 20, 40, 60, 80, 100, 120, 140),
+                tuple(-135 + 270*v/140 for v in range(0, 141, 20))),
+    "Suction": ("SUCTION", "INOP", (0, 2, 4, 6, 8, 10), (-135, -81, -27, 27, 81, 135)),
+    "Carb": ("CARB AIR", "INOP", (-40, 0, 40, 80), (-135, -45, 45, 135)),
+    "Hydraulic": ("HYDRAULIC", "INOP", (0, 500, 1000, 1500), (-135, -45, 45, 135)),
+    "FuelRear": ("FUSELAGE TANK", "INOP", (0, 20, 40, 60, 85), (-135, -72, -8, 56, 135)),
+    "Sight": ("K-14A", "GYRO SIGHT"),
+    "Gear": ("LANDING GEAR", "UP  /  DOWN"),
+    "Trim": ("TRIM TABS", "RUDDER / ELEV / AIL"),
+    "Power": ("THROTTLE", "RPM  /  MIXTURE"),
+    "Electrical": ("SWITCH PANEL", "BAT  /  GEN  /  LIGHTS"),
+    "Radio": ("SCR-522-A", "RADIO"),
+    "Limits": ("FLIGHT LIMITS", "P-51D"),
+    "Release": ("CANOPY", "EMERGENCY RELEASE"),
+}
+FITS = {"bf109-g6": BF109, "fw190-a8": FW190, "p51d-25": P51}
 
 
 def slots(aircraft):

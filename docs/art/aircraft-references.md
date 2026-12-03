@@ -305,6 +305,19 @@ For every new image or drawing:
 
 ## North American P-51D-25 Mustang
 
+### Hero cockpit (spec 0016)
+
+Late P-51D panel, K-14A sight body and frameless sliding bubble matching the
+shipped exterior. The pilot notes establish the equipment layout; the museum
+panorama is a secondary shape and material reference, not a tracing source.
+
+| Source | Use | Ships |
+| --- | --- | --- |
+| USAAF/USAF, [AN 01-60JE-1, *Pilot's Flight Operating Instructions for P-51D and P-51K*](https://archive.org/details/01-60-jf-1-foi-p-51-h), figs. 2–4 and 21 | Period handbook photographs and diagrams of the forward dash, left quadrant and trim, right wall and late instrument installation; the copy includes post-war revisions | no |
+| Swedish Air Force Museum, [J 26 No. 26084 cockpit panorama](https://commons.wikimedia.org/wiki/File:J_26_North_American_P-51D_Mustang.jpg), also in `reference-photos/p51d-25/` | Museum check of cockpit volume and sidewall finishes | no |
+
+### Exterior
+
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
 | Wikimedia Commons, `Category:North American P-51 Mustang` — https://commons.wikimedia.org/wiki/Category:North_American_P-51_Mustang | walkaround reference for later detail passes | varies per file | no | reference-only; no image was used for this blockout |

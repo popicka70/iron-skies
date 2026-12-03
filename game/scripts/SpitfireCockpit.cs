@@ -114,7 +114,8 @@ internal sealed class SpitfireCockpit
         });
     }
 
-    internal static void SetGlass(MeshInstance3D mesh, float opacity, bool reflector, int priority)
+    internal static void SetGlass(MeshInstance3D mesh, float opacity, bool reflector, int priority,
+        bool gyroPattern = false)
     {
         var material = new ShaderMaterial
         {
@@ -123,6 +124,7 @@ internal sealed class SpitfireCockpit
         };
         material.SetShaderParameter("opacity", opacity);
         material.SetShaderParameter("reflector", reflector);
+        material.SetShaderParameter("gyro_pattern", gyroPattern);
         mesh.MaterialOverride = material;
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
