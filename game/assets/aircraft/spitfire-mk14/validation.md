@@ -123,3 +123,22 @@ torque-pilot lane's branch, which this branch does not touch).
 - Published XIV summaries: initial climb 4,580 ft/min; time to 20,000 ft
   "just over five minutes"; service ceiling 43,000–44,500 ft; sea level
   357 mph; armament 2 × 20 mm + 2 × .50 with 120/250 rpg.
+
+## Weapons
+
+| Gun | Number | Ammo | Rate | Muzzle velocity | Muzzle station (sim body) | Damage |
+| --- | --- | --- | --- | --- | --- | --- |
+| 20 mm Hispano Mk II | 2 | 120 rpg | 600 rpm (synchronised estimate) | 860 m/s | x +2.62 m, y ±2.30 m, z +0.10 m | 10 |
+| .50 M2 Browning | 2 | 250 rpg | 800 rpm | 880 m/s | x +2.26 m, y ±1.15 m, z +0.22 m | 4 |
+
+The E wing puts the 20 mm in the outer bay and the .50 M2 in the inner bay; the
+card's plan draws the cannon barrels about 0.3 m ahead of the leading edge at
+|x| 2.3 m, which the model's barrels match. The 600 rpm figure is the
+synchronised estimate; the unsynchronised Hispano Mk II fired 700–750 rpm. The
+muzzle positions are taken from the model (leading-edge stations) and are
+presentation/sim spawn points, not ballistic measurements. The damage values
+keep the shared scale (Hispano 10, .50 M2 4).
+
+A single 500 lb British MC bomb on the centre-section carrier is available as
+`loadouts.json` (`1x500lb`); the XIVe's 2 × 250 lb wing stations are not offered
+because no British 250 lb store exists in the shared library. No rockets.

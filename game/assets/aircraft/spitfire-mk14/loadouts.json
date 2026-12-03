@@ -1,0 +1,12 @@
+{
+  "loadouts": [
+    {
+      "name": "1x500lb",
+      "releaseMode": "single",
+      "source": "Spitfire F Mk XIVe fighter-bomber fit: one 500 lb British MC bomb on the centre-section carrier beneath the fuselage. The XIVe added one 250 lb bomb under each wing to the earlier XIVc's single 500 lb centreline load; no 250 lb store is in the shared store library, so only the cited centreline 500 lb is offered. Station is a body-frame estimate (origin at the CoG, +X forward, +Y right, +Z down) on the wing centre section.",
+      "stations": [
+        { "store": "uk-mc-500", "count": 1, "position": [0.4, 0.0, 1.05], "internal": false }
+      ]
+    }
+  ]
+}
