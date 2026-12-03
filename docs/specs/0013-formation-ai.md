@@ -190,11 +190,15 @@ Repository regression checks on 2026-12-03: `dotnet test` passes 313 tests,
   advantage (510 m catch-up capacity over the interval), comfortably beyond the largest
   local slot move while remaining above the 35 m/s flight floor. Actual deceleration is
   governed by the aircraft propulsion/drag model and resumes route speed automatically.
-- **C-47 control profile:** the C-47 uses a 15-degree leader bank (rather than 18/20
+- **Aircraft-type control profiles:** `formations.json` optionally overrides formation
+  control parameters by aircraft id. Missing profiles default to a 20-degree leader
+  bank, 3.5 slot aileron gain, 1.0 recovery gain and 0 m extra clearance; the loader
+  rejects values outside its documented control ranges. The C-47 profile uses a
+  15-degree leader bank (rather than 18/20
   degrees) plus a stronger slot aileron response and temporary 1.5× recovery gain. Its
   lower turn-acceleration authority otherwise forces the outer squadron slots to full
-  throttle and exceeds the 60 m combat-box target. The profile is formation-only and does
-  not alter aircraft data, aerodynamics or default missions.
+  throttle and exceeds the 60 m combat-box target. The profile is catalog-owned,
+  formation-only and does not alter aircraft data, aerodynamics or default missions.
 - **Bomber-stream acceptance:** the 36-aircraft stream is a loose, time-spaced column over
   a 6.3 km depth with ±250 m authored lateral scatter, not a box whose every member can
   hold a rigid offset in the leader frame. For streams, level mean ≤ 50 m / p95 ≤ 120 m,
@@ -241,3 +245,6 @@ Repository regression checks on 2026-12-03: `dotnet test` passes 313 tests,
   and stream gate now passes on the five-configuration acceptance matrix.
 - 2026-12-03 — step 9: closed the acceptance work, recorded the before/after matrix and
   stream corridor decision, and verified the full deterministic and default-mission suite.
+- 2026-12-03 — orchestrator follow-up: moved per-aircraft formation control tuning from
+  `Main.cs` into validated `formations.json` type profiles; all five measured rows,
+  319 tests, takeoff and mission remained unchanged.

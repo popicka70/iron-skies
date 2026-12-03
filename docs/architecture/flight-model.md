@@ -319,7 +319,9 @@ feeds the resulting `Controls` to each `AircraftSimulator`.
   rotating a kilometre-scale longitudinal offset during turns.
 - The C-47 formation profile uses a 15-degree leader bank, stronger slot roll response and
   temporary recovery gain because its outer slots otherwise reach full throttle. The
-  profile is scoped to formation controls; aircraft FDM data is unchanged.
+  profile is loaded from `formations.json` by aircraft id; an absent profile defaults to
+  20 degrees, 3.5 roll gain, 1.0 recovery gain and zero extra clearance. The loader
+  validates every authored value, and aircraft FDM data is unchanged.
 - Geometry, pilots, track history and scratch buffers are allocated at construction;
   `Compute` is allocation-free.
 - The authoritative simulation runs the same formation tick in single-player and on the

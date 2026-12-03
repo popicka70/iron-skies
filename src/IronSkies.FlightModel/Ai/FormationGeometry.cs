@@ -13,6 +13,20 @@ public readonly record struct FormationSlot(
     double DownMeters);
 
 /// <summary>
+/// Formation-control parameters for one aircraft type. Types without an authored
+/// profile use 20 degrees, 3.5 aileron gain, 1.0 recovery gain and no extra clearance.
+/// </summary>
+public readonly record struct FormationTypeProfile(
+    double LeaderBankLimitDeg,
+    double SlotAileronGain,
+    double StationRecoveryGain,
+    double RecoveryClearanceMeters)
+{
+    /// <summary>Default parameters used when no aircraft-type profile is present.</summary>
+    public static FormationTypeProfile Defaults { get; } = new(20.0, 3.5, 1.0, 0.0);
+}
+
+/// <summary>
 /// Immutable slot layout for one formation instance. Construction scales authored
 /// offsets to the aircraft wingspan; simulation code must not rebuild this data per tick.
 /// </summary>
@@ -45,13 +59,16 @@ public sealed class FormationGeometry
 public sealed class FormationCatalog
 {
     private readonly FormationTemplate[] _templates;
+    private readonly FormationTypeProfileEntry[] _typeProfiles;
     private readonly double _minimumSeparationMeters;
 
     private FormationCatalog(
         FormationTemplate[] templates,
+        FormationTypeProfileEntry[] typeProfiles,
         double minimumSeparationMeters)
     {
         _templates = templates;
+        _typeProfiles = typeProfiles;
         _minimumSeparationMeters = minimumSeparationMeters;
     }
 
@@ -112,7 +129,60 @@ public sealed class FormationCatalog
             }
         }
 
-        return new FormationCatalog(templates, file.MinimumSeparationM);
+        Dictionary<string, FormationTypeProfileDto>? profileDtos = file.TypeProfiles;
+        var typeProfiles = profileDtos is null
+            ? Array.Empty<FormationTypeProfileEntry>()
+            : new FormationTypeProfileEntry[profileDtos.Count];
+        if (profileDtos is not null)
+        {
+            int profileIndex = 0;
+            foreach ((string aircraftTypeId, FormationTypeProfileDto dto) in profileDtos)
+            {
+                string requiredId = Require(aircraftTypeId, "typeProfiles key");
+                typeProfiles[profileIndex++] = ValidateTypeProfile(requiredId, dto);
+                for (int earlier = 0; earlier < profileIndex - 1; earlier++)
+                {
+                    if (string.Equals(
+                        typeProfiles[earlier].AircraftTypeId,
+                        requiredId,
+                        StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidDataException(
+                            $"Duplicate type profile '{requiredId}'.");
+                    }
+                }
+            }
+        }
+
+        return new FormationCatalog(
+            templates,
+            typeProfiles,
+            file.MinimumSeparationM);
+    }
+
+    /// <summary>
+    /// Returns the validated profile for <paramref name="aircraftTypeId"/>, or the
+    /// documented defaults when the catalog has no profile for that type.
+    /// </summary>
+    public FormationTypeProfile TypeProfileFor(string aircraftTypeId)
+    {
+        if (string.IsNullOrWhiteSpace(aircraftTypeId))
+        {
+            throw new ArgumentException("Aircraft type id is required.", nameof(aircraftTypeId));
+        }
+
+        for (int i = 0; i < _typeProfiles.Length; i++)
+        {
+            if (string.Equals(
+                _typeProfiles[i].AircraftTypeId,
+                aircraftTypeId,
+                StringComparison.OrdinalIgnoreCase))
+            {
+                return _typeProfiles[i].Profile;
+            }
+        }
+
+        return FormationTypeProfile.Defaults;
     }
 
     /// <summary>
@@ -285,6 +355,64 @@ public sealed class FormationCatalog
         return values;
     }
 
+    private static FormationTypeProfileEntry ValidateTypeProfile(
+        string aircraftTypeId,
+        FormationTypeProfileDto dto)
+    {
+        double leaderBankLimitDeg = dto.LeaderBankLimitDeg
+            ?? throw new InvalidDataException(
+                $"typeProfiles.{aircraftTypeId}.leaderBankLimitDeg is required.");
+        double slotAileronGain = dto.SlotAileronGain
+            ?? throw new InvalidDataException(
+                $"typeProfiles.{aircraftTypeId}.slotAileronGain is required.");
+        double stationRecoveryGain = dto.StationRecoveryGain
+            ?? throw new InvalidDataException(
+                $"typeProfiles.{aircraftTypeId}.stationRecoveryGain is required.");
+        double recoveryClearanceMeters = dto.RecoveryClearanceMeters
+            ?? throw new InvalidDataException(
+                $"typeProfiles.{aircraftTypeId}.recoveryClearanceMeters is required.");
+
+        if (!double.IsFinite(leaderBankLimitDeg)
+            || leaderBankLimitDeg <= 0.0
+            || leaderBankLimitDeg > 20.0)
+        {
+            throw new InvalidDataException(
+                $"typeProfiles.{aircraftTypeId}.leaderBankLimitDeg must be in (0, 20].");
+        }
+
+        if (!double.IsFinite(slotAileronGain)
+            || slotAileronGain <= 0.0
+            || slotAileronGain > 8.0)
+        {
+            throw new InvalidDataException(
+                $"typeProfiles.{aircraftTypeId}.slotAileronGain must be in (0, 8].");
+        }
+
+        if (!double.IsFinite(stationRecoveryGain)
+            || stationRecoveryGain < 1.0
+            || stationRecoveryGain > 2.0)
+        {
+            throw new InvalidDataException(
+                $"typeProfiles.{aircraftTypeId}.stationRecoveryGain must be in [1, 2].");
+        }
+
+        if (!double.IsFinite(recoveryClearanceMeters)
+            || recoveryClearanceMeters < 0.0
+            || recoveryClearanceMeters > 100.0)
+        {
+            throw new InvalidDataException(
+                $"typeProfiles.{aircraftTypeId}.recoveryClearanceMeters must be in [0, 100].");
+        }
+
+        return new FormationTypeProfileEntry(
+            aircraftTypeId,
+            new FormationTypeProfile(
+                leaderBankLimitDeg,
+                slotAileronGain,
+                stationRecoveryGain,
+                recoveryClearanceMeters));
+    }
+
     private static bool AllFinite(double[] values)
     {
         for (int i = 0; i < values.Length; i++)
@@ -336,6 +464,10 @@ public sealed class FormationCatalog
         public FormationSlot ColumnStep { get; }
         public FormationSlot Scatter { get; }
     }
+
+    private readonly record struct FormationTypeProfileEntry(
+        string AircraftTypeId,
+        FormationTypeProfile Profile);
 }
 
 internal sealed class FormationFile
@@ -343,6 +475,15 @@ internal sealed class FormationFile
     public int Version { get; init; }
     public double MinimumSeparationM { get; init; }
     public FormationDto[]? Formations { get; init; }
+    public Dictionary<string, FormationTypeProfileDto>? TypeProfiles { get; init; }
+}
+
+internal sealed class FormationTypeProfileDto
+{
+    public double? LeaderBankLimitDeg { get; init; }
+    public double? SlotAileronGain { get; init; }
+    public double? StationRecoveryGain { get; init; }
+    public double? RecoveryClearanceMeters { get; init; }
 }
 
 internal sealed class FormationDto
