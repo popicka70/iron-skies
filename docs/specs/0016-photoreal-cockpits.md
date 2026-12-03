@@ -31,8 +31,9 @@ Other aircraft use their existing interiors and overlays.
   interior node contract. Select detailed interiors only in cockpit view.
 - Author geometry and PBR textures from scratch. Use the type's pilot's notes
   and dated photos for layout, never as texture inputs or shipped images.
-- Target at most 60,000 triangles, 32 MiB resident textures and 80 draws for
-  the cockpit, with a 2K–4K material atlas. Report measured cost.
+- For the revised hero cockpit, target 150,000–300,000 triangles, 32 MiB
+  resident textures and 80 base-pass draws, with a 2K–4K material atlas.
+  The cockpit-view frame-time budget is +20% against the legacy cockpit.
 - Drive the panel from existing simulation outputs. Do not change the flight
   model or aircraft data. Preserve the overlay for non-hero types.
 
@@ -41,6 +42,7 @@ Other aircraft use their existing interiors and overlays.
 1. [x] Document the recipe and author the Spitfire interior.
 2. [x] Bind the live panel and keep the overlay optional.
 3. [x] Capture and measure the result.
+4. [ ] **In progress:** Refine canopy, structure, controls and materials to the owner art bar.
 
 ## Acceptance and verification
 

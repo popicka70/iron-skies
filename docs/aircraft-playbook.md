@@ -484,9 +484,11 @@ exterior views by `AircraftVisual`.
    contact AO in Blender where warranted, or use original procedural material
    finish in Godot (paint chips, crackle black, bakelite, satin and polished
    metal). References are never texture inputs or exported. Register the
-   authored output in `docs/assets-and-licensing.md`. Target ≤60k triangles,
-   ≤32 MiB resident textures and ≤80 cockpit draws, measured rather than
-   inferred from the GLB filesize alone.
+   authored output in `docs/assets-and-licensing.md`. A close-view hero fit can
+   use 150k–300k triangles for visible mechanical detail, with ≤32 MiB
+   resident textures, ≤80 base-pass cockpit draws and ≤20% frame-time cost
+   against the old cockpit in matched sorties. Measure rather than inferring
+   from the GLB filesize.
 4. Bind only the existing sim outputs. Document any conversion or proxy
    (IAS, magnetic/true heading, slip, fuel tank sequencing). Park gauges
    marked `INOP` rather than inventing unsupported telemetry. Check the pilot

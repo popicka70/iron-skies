@@ -75,6 +75,14 @@ internal sealed class SpitfireCockpit
         SetGlass(hood, 0.016f, false, 0);
         SetGlass(armour, 0.045f, false, 1);
         SetGlass(reflector, 0.06f, true, 2);
+        if (root.FindChild("QuarterPanes", true, false) is MeshInstance3D quarter)
+        {
+            SetGlass(quarter, 0.019f, false, 0);
+        }
+        if (root.FindChild("GaugeGlazing", true, false) is MeshInstance3D gauges)
+        {
+            SetGlass(gauges, 0.016f, false, 1);
+        }
         SetFinishes(structure);
         AddSkyBounce(root, hood, armour, reflector);
         root.Name = "CockpitInteriorHero";
@@ -126,10 +134,13 @@ internal sealed class SpitfireCockpit
         {
             var finish = structure.Mesh.SurfaceGetMaterial(i)?.ResourceName.ToString() switch
             {
-                "CockpitCrackle" => (new Color("#343831"), new Color("#85877a"), 0.76f, 0.06f, 0.37f),
+                "CockpitCrackle" => (new Color("#282a28"), new Color("#85877a"), 0.70f, 0.06f, 0.37f),
+                "CockpitBlind" => (new Color("#1c1e1d"), new Color("#76786c"), 0.72f, 0.04f, 0.41f),
                 "CockpitPaint" => (new Color("#717b52"), new Color("#b4b1a0"), 0.58f, 0.12f, 0.19f),
                 "CockpitFrame" => (new Color("#606949"), new Color("#aba998"), 0.49f, 0.18f, 0.19f),
                 "CockpitBakelite" => (new Color("#332e28"), new Color("#675440"), 0.46f, 0.00f, 0.29f),
+                "CockpitResin" => (new Color("#623924"), new Color("#9c7860"), 0.47f, 0.03f, 0.27f),
+                "CockpitWebbing" => (new Color("#958460"), new Color("#c7b58a"), 0.83f, 0.00f, 0.45f),
                 _ => default,
             };
             if (finish.Item3 == 0.0f)
