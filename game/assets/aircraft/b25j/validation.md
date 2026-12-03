@@ -34,7 +34,7 @@ estimated coefficient is marked as such.
 | Engine | 2 × R-2600-92 Double Cyclone, two-speed supercharger | published |
 | Take-off rating | 1,700 hp each at 44.3 in Hg / 2600 rpm | published; AN 01-60GE-1 paragraph 11 gives the 44.3 in Hg / 2600 rpm take-off setting |
 | Propeller | Hamilton Standard, 3.84 m (12 ft 7 in) three-blade | published |
-| Static thrust cap | 16 kN per engine | **estimate**, shared propeller model |
+| Static thrust cap | 22 kN per engine | **estimate**, shared propeller model; an actuator-disc estimate for a 1,700 hp / 3.84 m propeller gives 25-35 kN ideal, so 22 kN leaves the efficiency loss in the power term |
 | Propulsive efficiency | 0.80 | **estimate** (shared model) |
 | Power curve used | 1,650 hp SL → 1,600 at 2,000 m → 1,460 at 4,000 m → 1,300 at 7,000 m → 700 at 11,000 m | **compromise**: the sim has no separate take-off/military rating; the sea-level value reproduces the published initial climb and the high-blower value at 13,000 ft reproduces the 272 mph anchor. The curve carries the two-speed blower as a change of slope (the Lancaster's single curve missed sea level by 11 %) |
 
@@ -89,16 +89,28 @@ leg, and the aircraft rolls > 10 m/s in 10 s at full throttle).
 
 The headless harness (`game/scripts/Main.cs`) rolls the aircraft clean (the
 autopilot sets no flaps) and applies a fixed **0.10 elevator** above
-`takeoff.rotateSpeedMs`. Measured result: see the report / next session. The
-rotation physics is the current blocker: on flat ground the model does not pitch
-with a 0.10 elevator (9.6 kN·m at 51.5 m/s against the 76 kN·m needed to unload
-the 16 kN nose leg), and full elevator tail-strikes in the ground model. A
-clean take-off needs ~64 m/s at 33,510 lb (the clean stall is 55 m/s), which is
-what the B-26B harness reaches at 64.1 m/s before it lifts. `rotateSpeedMs` is
-set to 62 m/s (1.13 × the clean stall) so the elevator is applied before the
-lift-off speed. This is a harness/ground-model interaction, not an aero-data
-tune; a per-aircraft take-off flap setting or a larger harness rotation input
-would fix it without touching the validated cruise/climb/stall data.
+`takeoff.rotateSpeedMs`. `rotateSpeedMs` is **51.5 m/s**, 1.15 × the cited
+100 mph landing/approach speed, the same convention as the B-26B's 58.6 m/s
+(1.15 × 114 mph).
+
+**Measured result: the aircraft does not rotate.** With full throttle it reaches
+65.3 m/s (147 mph) at 1,093 m / 30 s, still on the ground, and strikes the
+departure obstacle at 1,112 m; the harness therefore reports "still on the
+ground after 45 s". The B-26B on the same harness lifts at 64.1 m/s / 1,210 m.
+The cause is the harness rotation input, not the aero data: the 0.10 elevator
+gives about 9.6 kN·m at 51.5 m/s against the ~76 kN·m needed to unload the
+16 kN nose leg (main arm 0.51 m × 33,510 lb), and on `FlatGround` the model
+does not pitch at all (2.0 m, `OnGround`, no pitch even at 61 m/s), while a
+large elevator tail-strikes in the spring-damper gear. The B-26B likewise does
+not rotate on `FlatGround`; it only lifts on the real terrain at 64.1 m/s
+because it reaches the clean-stall lift-off speed before the runway end. A
+clean B-25J take-off at 33,510 lb needs ~64 m/s (the clean stall is 55 m/s at
+this mass) and ~9° of pitch. This is recorded as a harness/ground-model blocker
+for the core lane (spec 0012 ground-contact / spec 0013 take-off harness); it is
+not hidden with an unphysical `cmElevatorPerRad` (the value needed is ~2.7) or by
+moving the main gear under the CoG. A per-type take-off flap setting or a larger
+rotation input would fix it without touching the validated cruise/climb/stall
+numbers.
 
 ## Sources
 
