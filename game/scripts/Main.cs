@@ -4189,7 +4189,7 @@ public partial class Main : Node3D
     /// </summary>
     private static string EnemyAircraftFor(string playerAircraft) => playerAircraft switch
     {
-        "bf109-g6" or "fw190-a8" => "spitfire-mk9",
+        "bf109-g6" or "fw190-a8" or "fw190-d9" => "spitfire-mk9",
         "p51d-25" => "fw190-a8",
         "p47d-25" => "bf109-g6",
         "typhoon-1b" => "fw190-a8",
