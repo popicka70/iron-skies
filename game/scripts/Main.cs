@@ -2493,11 +2493,12 @@ public partial class Main : Node3D
         Bomber lead = _bombers[0];
         Vec3 right = lead.Sim.State.Orientation.Rotate(Vec3.UnitY);
         Vec3 leadPos = lead.Sim.State.Position;
-        // 300 m to the box's right at the same altitude: several bombers and their tracers
-        // converging on the fighter, seen broadside.
+        // 300 m to the box's right at the same altitude, looking at the attacking fighter:
+        // the bombers are in the foreground and their tracers converge on the fighter in the
+        // centre of the frame (several bombers firing at the fighter, seen broadside).
         Vec3 camSim = leadPos + right * 300.0;
         _camPosOverride = SimBridge.ToGodot(camSim, _renderOrigin);
-        _camTargetOverride = SimBridge.ToGodot(leadPos, _renderOrigin);
+        _camTargetOverride = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
         _camFovOverride = 70.0f;
     }
 
