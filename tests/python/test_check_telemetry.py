@@ -55,6 +55,23 @@ def structures_sample(tick: int = 1) -> dict:
     }
 
 
+def forests_sample(tick: int = 1) -> dict:
+    return {
+        "tick": tick,
+        "fps": 60.0,
+        "agl": 150.0,
+        "totalMb": 100.0,
+        "hitches": 0,
+        "forestTiles": 9,
+        "forestNear": 12_000,
+        "forestMid": 150_000,
+        "forestPending": 0,
+        "forestMb": 1.2,
+        "forestBuildWorstMs": 4.0,
+        "forestBuildAvgMs": 2.0,
+    }
+
+
 class TelemetryBudgetTests(unittest.TestCase):
     def setUp(self) -> None:
         self._temp = tempfile.TemporaryDirectory()
@@ -99,6 +116,31 @@ class TelemetryBudgetTests(unittest.TestCase):
         self.assertIn("structCommitWorstMs", output)
         self.assertIn("structGeoms", output)
         self.assertIn("structTris", output)
+
+    def test_forests_profile_passes(self) -> None:
+        self.write([forests_sample(i) for i in range(6)])
+        code, output = self.run_checker("--budget", "forests")
+        self.assertEqual(code, 0)
+        self.assertIn("Telemetry budgets: PASS", output)
+        self.assertIn("forestNear", output)
+        self.assertIn("forestMid", output)
+
+    def test_forests_profile_fails_without_instances(self) -> None:
+        samples = [forests_sample(i) for i in range(6)]
+        samples[-1]["forestMid"] = 0
+        self.write(samples)
+        code, output = self.run_checker("--budget", "forests")
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL", output)
+        self.assertIn("forestMid", output)
+
+    def test_forests_profile_fails_when_pending_does_not_drain(self) -> None:
+        samples = [forests_sample(i) for i in range(6)]
+        samples[-1]["forestPending"] = 2
+        self.write(samples)
+        code, output = self.run_checker("--budget", "forests")
+        self.assertEqual(code, 1)
+        self.assertIn("forestPending", output)
 
     def test_structures_profile_fails_on_a_hitch(self) -> None:
         samples = [structures_sample(i) for i in range(6)]
