@@ -32,7 +32,7 @@ public sealed class A20gDataTests
         Assert.Equal("right", d.EngineUnits[1].Id);
         Assert.Equal(-2.565, d.EngineUnits[0].PositionBody.Y, 0.01);
         Assert.Equal(2.565, d.EngineUnits[1].PositionBody.Y, 0.01);
-        Assert.Equal(0.29, d.EngineUnits[0].PositionBody.X, 0.01);
+        Assert.Equal(0.46, d.EngineUnits[0].PositionBody.X, 0.01);
         Assert.Equal(3.51, d.EngineUnits[0].PropellerDiameterM, 0.01);
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[0].Rotation);
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[1].Rotation);

@@ -74,12 +74,11 @@ SPAN_HALF = SPAN / 2.0
 LENGTH = 14.630
 
 # Tier B has no cockpit camera: the origin is the real CoG. The drawing's
-# M.A.C. is 100.23 in (2.546 m); the wing leading edge is at s 4.55 m at the
-# root, so 25 % MAC is s = 4.55 + 0.25 * 2.546 = 5.19 m. The A-20G-20's
-# published empty/gross weights put the design point near 25 % MAC; the main
-# wheels at s 5.60 are then 0.41 m behind the origin and the nose leg at
-# s 1.25 is 3.94 m ahead, a stable tricycle stance.
-COG_S = 5.19
+# M.A.C. is 100.23 in (2.546 m); the AN plan's wing leading edge is at s 4.70 m
+# at the root, so 25 % MAC is s = 4.70 + 0.25 * 2.546 = 5.36 m. The main wheels
+# at the drawing's s 5.70 are 0.34 m behind the origin and the nose leg at
+# s 1.74 is 3.62 m ahead, a stable tricycle stance.
+COG_S = 5.36
 SPINNER_TIP_Y = COG_S
 THRUST_Z = 0.0
 
@@ -103,87 +102,84 @@ WINDSCREEN_S = (2.55, 3.15)
 CANOPY_REAR_S = 4.55
 DORSAL_TURRET_S = 4.90
 VENTRAL_GUN_S = 6.10
-FIN_LE_S = 10.60
-RUDDER_HINGE_S = 13.20
+FIN_LE_S = 11.00
+RUDDER_HINGE_S = 13.45
 FUSELAGE_END_S = 14.63
 
-# Side outline anchors from the AN 01-40AL-2 side elevation, measured on the
-# level fuselage reference line and shifted so the ground line is 2.24 m below
-# the prop hubs (the spinner/ground distance scales the 44 in and 26 in tyres).
-# Windows remove the nose/windscreen, the wing-root fairing, the turret and the
-# fin, where the silhouette is not the fuselage.
+# Side outline anchors from the AN 01-40AL-2 p4 side elevation, measured in the
+# drawing frame and shifted so the thrust line is z 0 (the mask's vertical
+# centre is 1.27 m below the thrust line). The drawing's fuselage is centred on
+# the thrust line: roof +0.85, belly -0.97, fin top +3.53. Windows remove the
+# solid nose tip, the canopy/cabin, the wing/shoulder fairing and the fin,
+# where the silhouette is not the fuselage.
 
 from aircraft_blueprint import Curve  # noqa: E402
 
 FUSELAGE_TOP = Curve(
     samples=[],
-    windows=[(_y(0.0), _y(2.45)), (_y(4.55), _y(7.20)),
-             (_y(10.35), _y(FUSELAGE_END_S + 0.4))],
-    anchors=[(_y(0.0), _z(-0.55)), (_y(0.5), _z(-0.05)), (_y(1.0), _z(0.10)),
-             (_y(1.5), _z(0.18)), (_y(2.0), _z(0.15)), (_y(2.45), _z(0.20)),
-             (_y(3.0), _z(0.24)), (_y(4.0), _z(0.25)), (_y(4.55), _z(0.25)),
-             (_y(7.20), _z(0.25)), (_y(8.0), _z(0.24)), (_y(9.0), _z(0.20)),
-             (_y(10.0), _z(0.16)), (_y(10.35), _z(0.16)),
-             (_y(11.5), _z(0.20)), (_y(12.5), _z(0.25)),
-             (_y(13.5), _z(0.32)), (_y(14.3), _z(0.45)),
-             (_y(FUSELAGE_END_S), _z(0.55))],
+    windows=[(_y(2.40), _y(9.00)), (_y(11.00), _y(FUSELAGE_END_S + 0.4))],
+    anchors=[(_y(0.0), _z(0.00)), (_y(0.5), _z(0.29)), (_y(1.0), _z(0.45)),
+             (_y(1.5), _z(0.55)), (_y(2.0), _z(0.61)), (_y(2.40), _z(0.68)),
+             (_y(4.55), _z(0.82)), (_y(7.20), _z(0.90)), (_y(9.00), _z(0.95)),
+             (_y(9.50), _z(0.81)), (_y(10.0), _z(0.81)), (_y(10.5), _z(0.84)),
+             (_y(11.0), _z(0.98)), (_y(12.0), _z(1.00)), (_y(13.0), _z(0.98)),
+             (_y(14.0), _z(0.86)), (_y(FUSELAGE_END_S), _z(0.62))],
     )
 FUSELAGE_BOTTOM = Curve(
     samples=[],
-    windows=[(_y(1.1), _y(3.4)), (_y(4.9), _y(6.1)),
-             (_y(13.9), _y(FUSELAGE_END_S + 0.4))],
-    anchors=[(_y(0.0), _z(-0.68)), (_y(0.5), _z(-1.20)), (_y(1.0), _z(-1.40)),
-             (_y(1.5), _z(-1.50)), (_y(2.0), _z(-1.56)), (_y(3.4), _z(-1.58)),
-             (_y(4.9), _z(-1.58)), (_y(6.1), _z(-1.58)), (_y(7.0), _z(-1.56)),
-             (_y(8.0), _z(-1.50)), (_y(9.0), _z(-1.45)), (_y(10.0), _z(-1.36)),
-             (_y(11.0), _z(-1.26)), (_y(12.0), _z(-1.14)), (_y(13.0), _z(-0.95)),
-             (_y(13.9), _z(-0.76)), (_y(14.3), _z(-0.64)),
-             (_y(FUSELAGE_END_S), _z(-0.62))],
+    windows=[],
+    anchors=[(_y(0.0), _z(0.00)), (_y(0.5), _z(-0.64)), (_y(1.0), _z(-0.80)),
+             (_y(1.5), _z(-0.89)), (_y(2.0), _z(-0.93)), (_y(2.5), _z(-0.97)),
+             (_y(3.5), _z(-0.99)), (_y(5.0), _z(-0.97)), (_y(7.0), _z(-0.97)),
+             (_y(8.5), _z(-0.93)), (_y(9.5), _z(-0.84)), (_y(10.5), _z(-0.69)),
+             (_y(11.5), _z(-0.48)), (_y(12.5), _z(-0.33)), (_y(13.5), _z(-0.09)),
+             (_y(14.0), _z(0.11)), (_y(14.5), _z(0.41)),
+             (_y(FUSELAGE_END_S), _z(0.55))],
     )
 # Plan half width: 49 in (1.245 m) on the A-20G-1; the A-20G-20's upper
 # fuselage is 6 in wider for the Martin turret, 55 in (1.397 m) across the
-# cockpit/turret bay. The curve keeps the published 1.40 m over s 4.0-7.5 and
-# tapers to the drawing's rear-fuselage lines.
+# cockpit/turret bay. The AN plan gives the nose taper and the rear-fuselage
+# lines; the curve keeps the published 1.40 m over the turret bay.
 FUSELAGE_HALF_WIDTH = Curve(
     samples=[],
-    windows=[(_y(0.0), _y(4.40)), (_y(7.60), _y(14.80))],
-    anchors=[(_y(0.0), 0.08), (_y(0.5), 0.32), (_y(1.0), 0.45),
-             (_y(1.5), 0.55), (_y(2.0), 0.60), (_y(2.5), 0.63),
-             (_y(3.0), 0.66), (_y(3.5), 0.68), (_y(4.0), 0.695),
-             (_y(4.40), 0.700), (_y(7.60), 0.700), (_y(8.0), 0.680),
-             (_y(9.0), 0.640), (_y(10.0), 0.600), (_y(11.0), 0.560),
-             (_y(12.0), 0.500), (_y(13.0), 0.420), (_y(14.0), 0.300),
-             (_y(14.80), 0.060)],
+    windows=[(_y(4.00), _y(8.50)), (_y(11.50), _y(14.50))],
+    anchors=[(_y(0.0), 0.03), (_y(0.5), 0.41), (_y(1.0), 0.51),
+             (_y(1.5), 0.57), (_y(2.0), 0.60), (_y(2.5), 0.62),
+             (_y(3.0), 0.64), (_y(3.5), 0.65), (_y(4.0), 0.700),
+             (_y(7.50), 0.700), (_y(8.5), 0.660), (_y(9.5), 0.650),
+             (_y(10.50), 0.620), (_y(11.50), 0.580), (_y(12.5), 0.500),
+             (_y(13.5), 0.400), (_y(14.0), 0.300), (_y(14.50), 0.150),
+             (_y(FUSELAGE_END_S), 0.050)],
     )
 CANOPY_TOP = Curve([
-    (_y(2.55), _z(0.28)), (_y(2.85), _z(0.50)), (_y(3.15), _z(0.68)),
-    (_y(3.55), _z(0.82)), (_y(3.95), _z(0.84)), (_y(4.30), _z(0.74)),
-    (_y(4.55), _z(0.52)), (_y(4.80), _z(0.30))])
+    (_y(2.55), _z(0.88)), (_y(2.75), _z(0.99)), (_y(3.05), _z(1.03)),
+    (_y(3.55), _z(1.04)), (_y(3.95), _z(1.03)), (_y(4.25), _z(0.96)),
+    (_y(4.55), _z(0.78)), (_y(4.80), _z(0.45))])
 
 FUSELAGE_SEGMENTS = 28
 
-# Wing: leading/trailing edges from the FM 30-30 plan (straight LE, forward
-# swept TE), scaled to the published 61 ft 4 in span and 464.8 ft2 area. Root
-# chord 3.47 m, tip 1.21 m. The nacelle runs in the card plan (s 3.4-8.2) are
-# excluded from the chord read; the wing root is s 4.55-8.02.
+# Wing: leading/trailing edges from the AN 01-40AL-2 plan (straight LE at
+# s 4.70, tapered TE), scaled to the published 61 ft 4 in span and 464.8 ft2
+# area. Root chord 3.35 m, tip chord 0.95 m at 9.0 m, rounded to the 9.347 m
+# tip. The shoulder-wing root mid-line is 0.90 m above the thrust line.
 WING_ROOT_X = 0.10
 WING_STATIONS_S = [
-    (0.10, 4.55, 8.02),
-    (1.20, 4.56, 7.88),
-    (2.00, 4.55, 7.66),
-    (2.565, 4.54, 7.48),
-    (3.20, 4.53, 7.30),
-    (4.00, 4.51, 7.08),
-    (5.00, 4.49, 6.84),
-    (6.00, 4.47, 6.56),
-    (7.00, 4.45, 6.28),
-    (8.00, 4.43, 6.00),
-    (9.00, 4.41, 5.74),
-    (9.347, 4.40, 5.60),
+    (0.10, 4.70, 8.05),
+    (1.20, 4.70, 7.95),
+    (2.00, 4.70, 7.80),
+    (2.565, 4.70, 7.64),
+    (3.20, 4.70, 7.50),
+    (4.00, 4.70, 7.23),
+    (5.00, 4.70, 6.99),
+    (6.00, 4.69, 6.70),
+    (7.00, 4.69, 6.44),
+    (8.00, 4.69, 6.19),
+    (9.00, 4.72, 5.88),
+    (9.347, 4.75, 5.75),
 ]
 WING = Planform([(x, _y(le), _y(te)) for x, le, te in WING_STATIONS_S],
                  WING_ROOT_X, SPAN_HALF)
-WING_ROOT_Z = 0.40
+WING_ROOT_Z = 0.62
 WING_BREAK_X = 2.565
 WING_DIHEDRAL = math.radians(4.117)
 WING_ROOT_THICKNESS = 0.13
@@ -191,37 +187,41 @@ WING_TIP_THICKNESS = 0.10
 WING_CAMBER = 0.02
 
 # Tailplane: 21 ft 2 in span, 80.75 in root chord, 10 deg dihedral, mounted at
-# the fin root. The plan reads a root chord s 12.30-14.30.
+# the fin root 0.95 m above the thrust line. The AN plan reads root chord
+# s 12.03-14.02 and a rounded tip.
 TAIL_ROOT_X = 0.65
 _TAIL_STATIONS_S = [
-    (0.65, 12.30, 14.30),
-    (1.20, 12.38, 14.25),
-    (1.80, 12.48, 14.18),
-    (2.40, 12.62, 14.12),
-    (2.90, 12.78, 14.05),
-    (3.226, 12.95, 13.98),
+    (0.65, 12.03, 14.03),
+    (1.20, 12.10, 14.03),
+    (1.80, 12.30, 14.02),
+    (2.40, 12.55, 13.78),
+    (2.90, 12.80, 13.55),
+    (3.226, 12.95, 13.42),
 ]
 TAIL = Planform([(x, _y(le), _y(te)) for x, le, te in _TAIL_STATIONS_S],
                  TAIL_ROOT_X, max(x for x, _, _ in _TAIL_STATIONS_S))
 TAIL_SPAN_HALF = TAIL.tip_x
-TAIL_Z = 0.62
+TAIL_Z = 0.95
 TAIL_DIHEDRAL = math.radians(10.0)
 TAIL_THICKNESS = 0.10
 
 NACELLE_X = 2.565
-NACELLE_Z = WING_ROOT_Z + math.tan(WING_DIHEDRAL) * NACELLE_X
+# Underslung nacelles: the cowl axis sits 0.40 m below the wing mid-line at
+# the nacelle station, so the side silhouette tops out at the drawing's +1.06.
+NACELLE_Z = WING_ROOT_Z + math.tan(WING_DIHEDRAL) * NACELLE_X - 0.18
 NACELLE_FRONT_S = 4.05
-NACELLE_REAR_S = 8.05
+NACELLE_REAR_S = 9.15
 NACELLE_RADIUS = 0.58
-SPINNER_TIP_S = 3.75
-PROP_S = 3.78
+SPINNER_TIP_S = 3.25
+PROP_S = 3.55
 PROP_RADIUS = 3.51 / 2.0
 
-# Tricycle gear: main wheels under the nacelles at s 5.60, nose leg at s 1.25.
-# All three contacts are on the same ground line 2.24 m below the prop hubs.
-MAIN_WHEEL_S = 5.60
+# Tricycle gear: the AN side elevation draws the main wheels at s 5.70 and
+# the nose leg at s 1.74. All three contacts are on the ground line 2.24 m
+# below the prop hubs.
+MAIN_WHEEL_S = 5.70
 MAIN_WHEEL_RADIUS = 0.559
-NOSE_WHEEL_S = 1.25
+NOSE_WHEEL_S = 1.74
 NOSE_WHEEL_RADIUS = 0.330
 GROUND_Z = -2.24
 MAIN_LEG_X = NACELLE_X
@@ -387,19 +387,23 @@ def build_tail(exterior, mat):
 def build_fin(exterior, mat):
     """Tall rounded fin with a separate rudder on the aft edge.
 
-    The A-20G-1 side elevation's fin top is 4.93 m above the ground; the
-    A-20G-20 (Martin turret block) has the taller fin published at 17 ft 7 in
-    (5.36 m). The outline below is the drawing's swept leading edge and
-    trailing edge, with the cap raised from z 2.95 to 3.12 m for the later
-    block. The fin is a thin airfoil (0.11 m root, 0.07 m tip), not a wedge.
+    The AN 01-40AL-2 side elevation gives the fin top 3.53 m above the thrust
+    line, the leading edge from s 11.0 at the root to 12.15 at the cap and the
+    rudder trailing edge from 14.55 to 13.60. The published 17 ft 7 in height
+    (5.36 m) is 4 % shorter than the drawing's fin-to-ground span, so the
+    drawing's uniform scale is used and the difference is recorded as a scan
+    scale note, not built into the shape. The fin is a thin airfoil (0.11 m
+    root, 0.06 m tip), not a wedge.
     """
     outline = [
-        (0.55, 10.60, 14.55),
-        (1.20, 10.75, 14.42),
-        (1.90, 10.95, 14.15),
-        (2.50, 11.20, 13.75),
-        (2.95, 11.45, 13.25),
-        (3.22, 11.75, 12.60),
+        (0.90, 11.00, 14.55),
+        (1.20, 11.35, 14.48),
+        (1.60, 11.65, 14.35),
+        (2.00, 11.85, 14.22),
+        (2.40, 12.00, 14.08),
+        (2.80, 12.05, 13.86),
+        (3.20, 12.12, 13.66),
+        (3.50, 12.18, 13.60),
     ]
     zs = [z for z, _, _ in outline]
 
@@ -413,9 +417,9 @@ def build_fin(exterior, mat):
         return (outline[i][1] + (outline[i + 1][1] - outline[i][1]) * f,
                 outline[i][2] + (outline[i + 1][2] - outline[i][2]) * f)
 
-    levels = [0.55 + (3.22 - 0.55) * math.sin(0.5 * math.pi * i / 12.0)
+    levels = [0.90 + (3.50 - 0.90) * math.sin(0.5 * math.pi * i / 12.0)
               for i in range(13)]
-    levels[-1] = 3.22
+    levels[-1] = 3.50
     fin_rings = []
     for i, z in enumerate(levels):
         le_s, te_s = at(z)
@@ -431,9 +435,9 @@ def build_fin(exterior, mat):
          split_angle_deg=32.0)
 
     # Rudder: the aft 0.55-1.0 m of the fin below the cap, split at s 13.20.
-    hinge_s = 13.20
-    hinge_z = 1.60
-    rudder_levels = [0.55 + (2.70 - 0.55) * i / 8.0 for i in range(9)]
+    hinge_s = 13.45
+    hinge_z = 1.90
+    rudder_levels = [0.90 + (3.00 - 0.90) * i / 8.0 for i in range(9)]
     rudder_rings = []
     for z in rudder_levels:
         le_s, te_s = at(z)
@@ -497,18 +501,18 @@ def build_nacelles(exterior, mats):
     for side, suffix in ((-1.0, "L"), (1.0, "R")):
         x = side * NACELLE_X
         profile = [
-            (NACELLE_FRONT_S, 0.78), (4.70, 0.78), (5.20, 0.76),
-            (6.00, 0.74), (6.80, 0.66), (7.60, 0.55), (8.40, 0.44),
-            (9.20, 0.33), (10.00, 0.20), (10.40, 0.10), (NACELLE_REAR_S, 0.03),
+            (NACELLE_FRONT_S, 0.70), (4.70, 0.72), (5.20, 0.72),
+            (6.00, 0.72), (6.80, 0.66), (7.60, 0.55), (8.40, 0.42),
+            (9.00, 0.22), (NACELLE_REAR_S, 0.03),
         ]
         rings = [nacelle_ring(x, st, r, nacelle_centre_z(st), flatten=0.94)
                  for st, r in profile]
         loft(f"Nacelle{suffix}", rings, exterior, mats["airframe"],
              cap_start=False, cap_end=True, split_angle_deg=36.0)
 
-        lip = [nacelle_ring(x, NACELLE_FRONT_S - 0.02, 0.78, NACELLE_Z, flatten=0.90),
-               nacelle_ring(x, NACELLE_FRONT_S + 0.03, 0.72, NACELLE_Z, flatten=0.94),
-               nacelle_ring(x, NACELLE_FRONT_S + 0.07, 0.62, NACELLE_Z, flatten=0.96)]
+        lip = [nacelle_ring(x, NACELLE_FRONT_S - 0.02, 0.70, NACELLE_Z, flatten=0.90),
+               nacelle_ring(x, NACELLE_FRONT_S + 0.03, 0.66, NACELLE_Z, flatten=0.94),
+               nacelle_ring(x, NACELLE_FRONT_S + 0.07, 0.58, NACELLE_Z, flatten=0.96)]
         loft(f"CowlLip{suffix}", lip, exterior, mats["airframe"],
              cap_start=False, cap_end=False, split_angle_deg=50.0)
         annulus(f"CowlCore{suffix}", (x, _y(NACELLE_FRONT_S + 0.065), NACELLE_Z),
@@ -526,13 +530,14 @@ def build_nacelles(exterior, mats):
                 cylinder_between(f"Exhaust{suffix}{k:+.0f}{i}", base, tip, 0.030,
                                  exterior, mats["dark"], vertices=8)
 
-        # Spinner and four-blade Curtiss Electric propeller, 4.11 m diameter.
+        # Spinner and three-blade Hamilton Standard propeller, 3.51 m
+        # diameter. The AN plan's nacelle front is a rounded 0.7 m spinner/cowl
+        # from s 3.25 to the cowl mouth at 4.05, so the spinner is a long cone,
+        # not the short bullet the old card-based pass used.
         rings = []
-        # Curtiss Electric spinner/nose cap: a short bullet ahead of the cowl.
-        # The plan crops draw the cowl front flat and the propeller across it;
-        # a long cone would add area the drawings do not have.
-        for st, radius in ((SPINNER_TIP_S, 0.02), (4.12, 0.10), (4.20, 0.18),
-                           (4.28, 0.25), (4.36, 0.29), (NACELLE_FRONT_S, 0.32)):
+        for st, radius in ((SPINNER_TIP_S, 0.02), (3.35, 0.12), (3.50, 0.28),
+                           (3.65, 0.42), (3.80, 0.54), (3.95, 0.64),
+                           (NACELLE_FRONT_S, 0.70)):
             rings.append(nacelle_ring(x, st, radius, NACELLE_Z, count=22))
         loft(f"Spinner{suffix}", rings, exterior, mats["spinner"],
              cap_start=True, cap_end=True, split_angle_deg=45.0)
