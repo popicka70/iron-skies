@@ -127,7 +127,7 @@ internal sealed class SpitfireCockpit
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
-    internal static void SetFinishes(MeshInstance3D structure)
+    internal static void SetFinishes(MeshInstance3D structure, bool microNormal = true)
     {
         Shader shader = GD.Load<Shader>("res://assets/shaders/cockpit_finish.gdshader");
         for (int i = 0; i < structure.Mesh.GetSurfaceCount(); i++)
@@ -155,6 +155,7 @@ internal sealed class SpitfireCockpit
             material.SetShaderParameter("roughness", finish.Item3);
             material.SetShaderParameter("metalness", finish.Item4);
             material.SetShaderParameter("wrinkle", finish.Item5);
+            material.SetShaderParameter("micro_normal", microNormal);
             structure.SetSurfaceOverrideMaterial(i, material);
         }
     }

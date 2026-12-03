@@ -26,6 +26,7 @@ internal sealed class FighterCockpit
     private readonly Vector3 _slipCenter;
     private readonly StandardMaterial3D _gearUp;
     private readonly StandardMaterial3D _gearDown;
+    private double _untilNextSample;
 
     private FighterCockpit(Node3D root, Dictionary<string, Node3D> moving, ShaderMaterial horizon,
         StandardMaterial3D gearUp, StandardMaterial3D gearDown)
@@ -78,12 +79,13 @@ internal sealed class FighterCockpit
         var horizon = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/cockpit_horizon.gdshader") };
         horizonMesh.MaterialOverride = horizon;
         horizonMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        SpitfireCockpit.SetGlass(hood, 0.014f, false, 0);
-        SpitfireCockpit.SetGlass(armour, 0.038f, false, 1);
-        SpitfireCockpit.SetGlass(rearArmour, 0.038f, false, 1);
-        SpitfireCockpit.SetGlass(gauges, 0.013f, false, 1);
+        Shader passiveGlass = GD.Load<Shader>("res://assets/shaders/cockpit_passive_glass.gdshader");
+        SetPassiveGlazing(hood, passiveGlass, 0.014f, 0);
+        SetPassiveGlazing(armour, passiveGlass, 0.038f, 1);
+        SetPassiveGlazing(rearArmour, passiveGlass, 0.038f, 1);
+        SetPassiveGlazing(gauges, passiveGlass, 0.013f, 1);
         SpitfireCockpit.SetGlass(reflector, 0.045f, true, 2);
-        SpitfireCockpit.SetFinishes(structure);
+        SpitfireCockpit.SetFinishes(structure, microNormal: false);
         foreach (string name in ShadowNodes)
         {
             if (Mesh(name) is not { } proxy)
@@ -116,8 +118,24 @@ internal sealed class FighterCockpit
         EmissionEnergyMultiplier = 0.62f,
     };
 
-    public void UpdateFrom(AircraftSimulator sim)
+    private static void SetPassiveGlazing(MeshInstance3D mesh, Shader shader, float opacity, int priority)
     {
+        var material = new ShaderMaterial { Shader = shader, RenderPriority = priority };
+        material.SetShaderParameter("opacity", opacity);
+        mesh.MaterialOverride = material;
+        mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+    }
+
+    public void UpdateFrom(AircraftSimulator sim, double delta)
+    {
+        // Avoid resending instrument transforms to the renderer on every uncapped frame.
+        _untilNextSample -= delta;
+        if (_untilNextSample > 0)
+        {
+            return;
+        }
+        _untilNextSample = Math.Max(0, _untilNextSample + 1.0 / 120.0);
+
         double ias = Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3) * 3.6;
         SetAngle("NeedleAirspeed", Interpolate(ias, SpeedMarks, SpeedAngles));
         double metres = sim.State.AltitudeMeters;

@@ -33,7 +33,7 @@ Erla cockpit. Unconverted aircraft use their existing interiors and overlays.
 | Type | Detailed fit | Review |
 | --- | --- | --- |
 | Spitfire LF Mk IX | High-back, Mk II reflector | Round 2 accepted by owner |
-| Bf 109 G-6 | Erla Haube, clear rear armour, Revi 16 B; 147,528 triangles, 41 GLB surfaces (3 shadow-only), one 2K atlas | In review |
+| Bf 109 G-6 | Erla Haube, clear rear armour, Revi 16 B; 119,764 triangles, 41 GLB surfaces (3 shadow-only), one 2K atlas | Render and runtime checks passed |
 | Fw 190 A-8 | — | Not started |
 | P-51D-25 | — | Not started |
 | P-47D-25 | — | Not started |
@@ -59,7 +59,7 @@ Erla cockpit. Unconverted aircraft use their existing interiors and overlays.
 4. [x] Refine canopy, structure, controls and materials; capture and measure
    the revised fit. The owner accepted round 2 on 2026-12-03 as the fighter
    cockpit bar.
-5. [ ] Apply that bar in order to the Bf 109 G-6 (in progress), Fw 190 A-8,
+5. [ ] Apply that bar in order to the Bf 109 G-6 (implemented), Fw 190 A-8,
    P-51D-25, P-47D-25 and Typhoon Mk Ib. Verify and record each fit before
    starting the next.
 
@@ -98,6 +98,17 @@ views. The private CH 3349 comparison is an approximate match; the photographed
 cockpit shows denser fittings and more tonal variation. The panel remains
 usable in backlight, but fine ticks and placards are hard to read there.
 
+**Bf 109 G-6, 2026-12-03:** The matched locked-GPU 1280×720 Normandy
+benchmark measures **0.69 → 0.81 ms** median (**+17.39%** against the +20%
+budget). Whole-frame peaks are **297 → 273** draws, **280,844 → 388,196**
+primitives, **268.7 → 274.1 MiB** texture memory, and **426.8 → 439.5 MiB**
+video memory. Absolute render budgets, Bf 109 and Spitfire cockpit smoke,
+467 unit tests, game build, licence check and the 686 m Spitfire takeoff passed.
+The ground frame shows gear-down lamps; the close panel shows the raised
+starboard instruments clear of the sill. The side views show the paired port
+wheels and starboard fuel line and breaker box. Backlight still reduces
+legibility of fine markings; rear light brings out the painted frames and fittings.
+
 ## Risks and decisions
 
 Restored aircraft may mix equipment from different marks. Record the chosen
@@ -128,7 +139,9 @@ restored airframe or a set of calibration specifications.
 The cabin's low-poly shadow casters preserve shade from the principal cabin
 surfaces without drawing rivets and instrument detail into the shadow map.
 The exterior Erla bows still cast their original shadows; UV2 retains local
-contact detail across the visible structure.
+contact detail across the visible structure. Passive glazing uses a simpler
+shader than the reflector, and the G-6 paint skips the fine procedural normal
+layer to stay within the frame-time budget.
 
 Diffuse sky bounce is restricted to cockpit meshes; structural shadows still
 come from the sun, and the dials do not emit light.
@@ -148,7 +161,8 @@ come from the sun, and the dials do not emit light.
    heart-shaped dial in the close panel view against AP 1565 (no Spitfire instrument
    has that outline).
 2. Bind actual pressure readings when the flight model exposes them.
-3. Apply the recipe to the Bf 109 G-6 with Revi 16B and German units.
+3. Apply the recipe to the Fw 190 A-8 next, followed by the P-51D-25,
+   P-47D-25 and Typhoon Mk Ib.
 
 ## Changelog
 
@@ -162,3 +176,5 @@ come from the sun, and the dials do not emit light.
   matched frame-time result; owner accepts round 2 as the rollout bar.
 - 2026-12-03 — G-6 implementation — add the Erla interior, local cabin shadow
   casters and live metric panel; add locked pilot-eye capture framing.
+- 2026-12-03 — G-6 render pass — simplify passive glazing and paint, clear
+  the starboard sightlines and pass the matched frame-time gate at +17.39%.

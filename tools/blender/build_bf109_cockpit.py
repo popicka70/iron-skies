@@ -10,7 +10,7 @@ from build_bf109 import CANOPY_REAR_S, FUSELAGE_TOP, SILL_Z, WINDSCREEN_S, _y, c
 from fighter_cockpit_geometry import Cockpit
 
 
-def section(y, samples=65):
+def section(y, samples=41):
     return canopy_ring(y, *canopy_profile(y), min(FUSELAGE_TOP(y), SILL_Z+.02)-.03, count=samples)
 
 
@@ -21,7 +21,7 @@ def placard(c, key, x, y, z, w, h):
 
 def canopy(c):
     rear, front = _y(CANOPY_REAR_S), _y(WINDSCREEN_S)
-    ys = [rear+(front-rear)*i/56 for i in range(57)]
+    ys = [rear+(front-rear)*i/40 for i in range(41)]
     rings = [section(y) for y in ys]
     c.live.append(c.skin("HoodPane", rings, "glass"))
 
@@ -43,7 +43,7 @@ def canopy(c):
         inner = [(x*.88, y, z-.039) for x, y, z in outer]
         c.skin("Sill extrusion", list(zip(outer, inner)), "frame", .007)
         c.tube("Rolled inner sill", inner, .010, "paint")
-        for i in range(3, 54, 4):
+        for i in range(2, 40, 3):
             x, y, z = inner[i]
             c.screw((x+side*.012, y, z+.013), .0032, (0, 0, 1))
 
@@ -93,12 +93,12 @@ def panel(c):
     instruments = (
         ("Direction", -.133, .489, .043, "card"), ("Horizon", -.013, .490, .048, "horizon"),
         ("Altitude", -.130, .369, .042, None), ("Airspeed", -.015, .363, .043, "needle"),
-        ("Boost", .137, .487, .041, "needle"), ("Turn", .235, .463, .028, "needle"),
-        ("Rpm", .124, .367, .042, "needle"), ("Climb", .218, .367, .030, "needle"),
-        ("Coolant", .287, .348, .026, "needle"), ("OilTemp", .237, .276, .027, "needle"),
-        ("Fuel", .279, .218, .028, "needle"), ("OilPressure", .239, .153, .024, None),
-        ("FuelPressure", .163, .230, .023, None), ("Clock", -.233, .436, .028, None),
-        ("Oxygen", .217, .084, .025, None),
+        ("Boost", .133, .487, .041, "needle"), ("Turn", .219, .463, .028, "needle"),
+        ("Rpm", .116, .367, .042, "needle"), ("Climb", .211, .367, .030, "needle"),
+        ("Coolant", .201, .286, .027, "needle"), ("OilTemp", .135, .266, .026, "needle"),
+        ("Fuel", .203, .219, .028, "needle"), ("OilPressure", .149, .183, .024, None),
+        ("FuelPressure", .094, .213, .023, None), ("Clock", -.230, .406, .028, None),
+        ("Oxygen", .159, .122, .025, None),
     )
     for i, (name, x, z, radius, action) in enumerate(instruments):
         y = .558 if i < 4 else .586
@@ -115,7 +115,7 @@ def panel(c):
     c.live.append(c.face("CompassCard", (-.236,.555,.516), .026, "Compass"))
     c.disk("Direct compass shell", (-.236,.574,.516), .032, .029, "frame")
     c.box("Compass witness line", (-.236,.551,.538), (.002, .003, .010), "ink", .0004)
-    c.live.append(c.disk("SlipBall", (.235,.571,.448), .0044, .008, "ink", 28))
+    c.live.append(c.disk("SlipBall", (.219,.571,.448), .0044, .008, "ink", 28))
 
     c.box("SZKK box", (-.095, .573, .580), (.153, .051, .067), "frame", .007)
     placard(c, "Szkk", -.095, .546, .600, .135, .021)
@@ -150,13 +150,13 @@ def panel(c):
 
 
 def tub(c):
-    ys = [-.62+i*1.274/56 for i in range(57)]
+    ys = [-.62+i*1.274/36 for i in range(37)]
     rings = []
     for y in ys:
         x, _, z = section(max(_y(CANOPY_REAR_S), min(_y(WINDSCREEN_S), y)))[0]
         vertices = []
-        for i in range(65):
-            a = math.pi*i/64
+        for i in range(49):
+            a = math.pi*i/48
             vertices.append((x*math.cos(a)*(1-.095*math.sin(a)), y, z-(z+.047)*math.sin(a)**.54))
         rings.append(vertices)
     c.skin("Continuous inner fuselage shell", rings, "paint", .007)
@@ -168,12 +168,12 @@ def tub(c):
     for side in (-1, 1):
         for y in (-.526, -.382, -.228, -.067, .104, .268, .423):
             ring = rings[min(range(len(ys)), key=lambda i: abs(ys[i]-y))]
-            half = ring[:17] if side > 0 else ring[-17:]
+            half = ring[:13] if side > 0 else ring[-13:]
             c.tube("Formed wall stiffener", [(x*.967, y, z+.002) for x, _, z in half], .010, "frame", 3)
             for x, _, z in half[1::4]:
                 c.screw((x*.925, y+.012, z+.014), .0037, (-side, 0, .3))
         for z, frac in ((.387, .95), (.299, .913), (.175, .84)):
-            edge = [(side*section(y)[0][0]*frac, y, z) for y in ys[3:53:2]]
+            edge = [(side*section(y)[0][0]*frac, y, z) for y in ys[2:-2:2]]
             c.tube("Wall longeron edge", edge, .0065, "frame", 3)
             for i, (x, y, z) in enumerate(edge):
                 c.screw((x-side*.007, y, z+.008), .0029+(.0004 if i % 4 == 0 else 0), (-side, 0, 0))

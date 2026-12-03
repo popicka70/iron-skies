@@ -390,7 +390,7 @@ public sealed partial class AircraftVisual : Node3D
         }
         else if (_fighterCockpit is { Root.Visible: true } fighterCockpit)
         {
-            fighterCockpit.UpdateFrom(sim);
+            fighterCockpit.UpdateFrom(sim, delta);
         }
         else if (_cockpitView)
         {

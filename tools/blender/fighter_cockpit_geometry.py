@@ -79,11 +79,11 @@ class Cockpit:
         return obj
 
     def screw(self, p, r=.0038, axis=(0, -1, 0), mat="zinc"):
-        self.bevel(self.disk("Screw head", p, r, .0026, mat, 16, axis), .0006, 2)
+        self.bevel(self.disk("Screw head", p, r, .0026, mat, 10, axis), .0006, 1)
         n = Vector(axis).normalized()
         along = n.cross(Vector((.825, .38, .32))).normalized()
         center = Vector(p) + n*.0014
-        self.rod("Recessed slot", center-along*r*.62, center+along*r*.62, .00042, "black", 6)
+        self.rod("Recessed slot", center-along*r*.62, center+along*r*.62, .00042, "black", 4)
 
     def skin(self, name, rings, mat, thickness=0, smooth=True):
         n = len(rings[0])
@@ -138,7 +138,7 @@ class Cockpit:
     def instrument(self, name, x, y, z, r, action=None):
         profile = [(1.13, .004), (1.13, -.005), (1.09, -.009), (1.055, -.013),
                    (1.00, -.014), (.92, -.010), (.89, -.003)]
-        n = 48
+        n = 32
         verts = [(x+vx, yy, z+vz) for rr, off in profile for vx, yy, vz in self.circle(rr*r, y+off, n)]
         obj = self.mesh(f"{name} bezel", verts,
                         [(i*n+j, i*n+(j+1) % n, (i+1)*n+(j+1) % n, (i+1)*n+j)
