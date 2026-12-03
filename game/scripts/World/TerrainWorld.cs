@@ -9,9 +9,11 @@ namespace IronSkies.Game.World;
 /// <summary>
 /// Chunked, distance-based LOD terrain over a square theatre of any size.
 ///
-/// Near chunks are 1 km tiles re-meshed as the camera moves; a single coarse base mesh
-/// covers the far field so there are no holes at the horizon. Chunk meshes are lifted
-/// a few centimetres above the base to avoid z-fighting; the gap is invisible in flight.
+/// Near chunks are 1 km tiles re-meshed as the camera moves. Beyond them, a
+/// camera-centred <see cref="FarTerrainLod"/> reaches the altitude-dependent horizon
+/// from the same height source, so mountains stay where the map puts them instead of
+/// being flattened by a continental base mesh. Chunk meshes are lifted a few
+/// centimetres above the far field to avoid z-fighting.
 ///
 /// Extents come from the loaded heightmap metadata, so the same code serves the 40 km
 /// Normandy sample and the 400 km regional bundle. The ortho and landcover textures are
@@ -26,6 +28,7 @@ public sealed partial class TerrainWorld : Node3D
     private const int MinBaseStepMeters = 200;
     private const int MaxBaseQuads = 200;
     private const float ChunkLiftMeters = 0.35f;
+    public const double DefaultViewRangeMeters = 40_000.0;
     private const int BuildsPerUpdate = 8;
     private const double HitchThresholdSeconds = 0.05;
     private const double SlowFocusUpdateMilliseconds = 16.0;
@@ -50,7 +53,10 @@ public sealed partial class TerrainWorld : Node3D
 
     private ITerrainSource _map = null!;
     private ShaderMaterial _material = null!;
-    private MeshInstance3D _baseNode = null!;
+    private MeshInstance3D? _baseNode;
+    private FarTerrainLod? _farTerrain;
+    private bool _legacyFar;
+    private double _outerViewMeters = DefaultViewRangeMeters;
     private MountainPatchManager? _patchManager;
     private RenderOrigin? _renderOrigin;
     private WaterMask? _waterMask;
@@ -75,12 +81,14 @@ public sealed partial class TerrainWorld : Node3D
 
     public void Build(
         ITerrainSource map, string textureDirectory,
-        MountainPatchManager? patchManager = null, WaterMask? waterMask = null)
+        MountainPatchManager? patchManager = null, WaterMask? waterMask = null,
+        bool legacyFar = false)
     {
         _map = map;
         _textureDirectory = textureDirectory.TrimEnd('/');
         _patchManager = patchManager;
         _waterMask = waterMask;
+        _legacyFar = legacyFar;
         _waterMaskTexture = waterMask is null
             ? null : WaterMaskLoader.CreateTexture(waterMask);
         if (map is CarvedTerrain carved && carved.Waterways is { } waterways)
@@ -103,22 +111,30 @@ public sealed partial class TerrainWorld : Node3D
         GD.Print($"Terrain: {_mapSizeMeters / 1000} km, {_chunksPerAxis}×{_chunksPerAxis} "
                  + $"chunks, base step {_baseStepMeters} m, {_insets.Count} inset(s)");
 
-        _baseNode = new MeshInstance3D
+        if (_legacyFar)
         {
-            Name = "TerrainBase",
-            Mesh = BuildGridMesh(
-                -_mapHalfMeters, -_mapHalfMeters, _mapSizeMeters, _baseStepMeters),
-            MaterialOverride = _material,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            // Keep the coarse far-field mesh safely below the fine chunks. On the
-            // continental map the 20 km base can otherwise poke through near terrain.
-            Position = new Vector3(
-                0.0f, _mapSizeMeters > 100_000 ? -50.0f : -20.0f, 0.0f),
-        };
-        // Near chunks cover NearRadiusMeters around the focus; the camera stays within
-        // ~2 km of it, so cutting the base out to 7.5 km never opens a hole.
-        _baseNode.SetInstanceShaderParameter("near_cutout", NearCutoutMeters);
-        AddChild(_baseNode);
+            _baseNode = new MeshInstance3D
+            {
+                Name = "TerrainBase",
+                Mesh = BuildGridMesh(
+                    -_mapHalfMeters, -_mapHalfMeters, _mapSizeMeters, _baseStepMeters),
+                MaterialOverride = _material,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                // Diagnostic legacy mode: the coarse far-field mesh is kept safely
+                // below the fine chunks, as it was before spec 0015.
+                Position = new Vector3(
+                    0.0f, _mapSizeMeters > 100_000 ? -50.0f : -20.0f, 0.0f),
+            };
+            _baseNode.SetInstanceShaderParameter("near_cutout", NearCutoutMeters);
+            AddChild(_baseNode);
+        }
+        else
+        {
+            _farTerrain = new FarTerrainLod { Name = "FarTerrainLod" };
+            AddChild(_farTerrain);
+            _farTerrain.Build(_material, _mapHalfMeters, FarMeshHeightAt);
+            _farTerrain.SetOuterRadius(_outerViewMeters);
+        }
 
         AddWaterPlane();
         _startedTimestamp = Stopwatch.GetTimestamp();
@@ -132,6 +148,8 @@ public sealed partial class TerrainWorld : Node3D
 
     public override void _ExitTree()
     {
+        _farTerrain?.Shutdown();
+        _farTerrain = null;
         _patchManager?.Detail?.Dispose();
         _patchManager = null;
     }
@@ -155,6 +173,8 @@ public sealed partial class TerrainWorld : Node3D
 
             ApplyChunk(key, lod);
         }
+
+        _farTerrain?.Prewarm(focus.X, -focus.Z, _outerViewMeters);
     }
 
     public int ResidentChunks => _chunks.Count;
@@ -188,7 +208,21 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         UpdateInsets();
+        _farTerrain?.SetFocus(focus.X, -focus.Z);
     }
+
+    /// <summary>
+    /// Altitude-dependent visible range in metres (spec 0015). The far mesh and the
+    /// fog follow it; the camera far plane is set by the caller.
+    /// </summary>
+    public void SetViewRange(double outerMeters)
+    {
+        _outerViewMeters = FarTerrainLod.ClampOuter(outerMeters);
+        _farTerrain?.SetOuterRadius(_outerViewMeters);
+    }
+
+    public double OuterViewMeters => _outerViewMeters;
+    public FarTerrainLod? FarTerrain => _farTerrain;
 
     private static double ElapsedMilliseconds(long startTimestamp) =>
         (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
@@ -226,9 +260,17 @@ public sealed partial class TerrainWorld : Node3D
             MarkChunksStale(_focus.X, -_focus.Z, DetailInvalidateRadiusMeters);
         }
 
-        if (patchesChanged || detailFocusChanged)
+        if (patchesChanged || detailFocusChanged || detailChanged)
         {
-            RebuildBaseMesh();
+            if (_legacyFar)
+            {
+                RebuildBaseMesh();
+            }
+            else
+            {
+                // Patch/tile heights changed under the far field; re-sample it.
+                _farTerrain?.Invalidate();
+            }
         }
 
         if (patchesChanged)
@@ -319,6 +361,22 @@ public sealed partial class TerrainWorld : Node3D
 
         _baseNode.Mesh = BuildGridMesh(
             -_mapHalfMeters, -_mapHalfMeters, _mapSizeMeters, _baseStepMeters);
+    }
+
+    /// <summary>
+    /// Far-field height: the same carve/water rules as the near chunks, so a coastline
+    /// or lake does not turn into land at 10 km. Coarse rows do not get the narrow
+    /// bank shoulder; the rendered water plane covers the difference.
+    /// </summary>
+    private double FarMeshHeightAt(double east, double north)
+    {
+        double height = ProfileHeight(east, north, 0, out double raw);
+        double seaHeight = _profiledTerrain?.Waterways?.Covers(east, north) == true
+            ? raw : height;
+        bool water = _profiledTerrain?.Waterways?.IsInland(east, north) == true
+            ? _waterMask?.ClassAt(east, north) == WaterClass.Water
+            : _waterMask?.IsWater(east, north, seaHeight) ?? seaHeight <= 0.5;
+        return water ? -10.0 : height;
     }
 
     public override void _Process(double delta)
@@ -487,7 +545,7 @@ public sealed partial class TerrainWorld : Node3D
             for (int i = 0; i < side; i++)
             {
                 double east = originEast + i * (double)stepMeters;
-                double height = ProfileHeight(east, north, out double raw);
+                double height = ProfileHeight(east, north, stepMeters, out double raw);
                 // Sink the sea floor well below the water plane: a 0.3 m offset
                 // z-fights at grazing angles and produces streaks to the horizon.
                 // A polder is land even when its height is negative; the shared
@@ -501,23 +559,15 @@ public sealed partial class TerrainWorld : Node3D
                 double meshHeight = water ? -10.0 : height;
                 vertices[row + i] = new Vector3((float)east, (float)meshHeight, (float)-north);
 
-                double west = ProfileHeight(east - stepMeters, north, out _);
-                double eastH = ProfileHeight(east + stepMeters, north, out _);
-                double south = ProfileHeight(east, north - stepMeters, out _);
-                double northH = ProfileHeight(east, north + stepMeters, out _);
+                double west = ProfileHeight(east - stepMeters, north, stepMeters, out _);
+                double eastH = ProfileHeight(east + stepMeters, north, stepMeters, out _);
+                double south = ProfileHeight(east, north - stepMeters, stepMeters, out _);
+                double northH = ProfileHeight(east, north + stepMeters, stepMeters, out _);
                 normals[row + i] = new Vector3(
                     (float)(-(eastH - west) / (2.0 * stepMeters)),
                     1.0f,
                     (float)((northH - south) / (2.0 * stepMeters))).Normalized();
             }
-        }
-
-        double ProfileHeight(double east, double north, out double raw)
-        {
-            if (_profiledTerrain is not null)
-                return _profiledTerrain.HeightAt(east, north,
-                    stepMeters <= 100 ? WaterwayData.MaxBankShoulder : -1, out raw);
-            return raw = _map.HeightAt(east, north);
         }
 
         int index = 0;
@@ -549,6 +599,23 @@ public sealed partial class TerrainWorld : Node3D
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
+    }
+
+    /// <summary>
+    /// Height from the composed map. Near/carved meshes get the narrow river-bank
+    /// shoulder; coarse rows (step 0) sample without it so far terrain stays cheap.
+    /// </summary>
+    private double ProfileHeight(double east, double north, int stepMeters, out double raw)
+    {
+        if (_profiledTerrain is not null)
+        {
+            return _profiledTerrain.HeightAt(
+                east, north,
+                stepMeters > 0 && stepMeters <= 100 ? WaterwayData.MaxBankShoulder : -1,
+                out raw);
+        }
+
+        return raw = _map.HeightAt(east, north);
     }
 
     private ShaderMaterial CreateMaterial(ITerrainSource map, string directory)
@@ -859,6 +926,10 @@ public sealed partial class TerrainWorld : Node3D
                 Shader = GD.Load<Shader>("res://assets/shaders/water_plane.gdshader"),
             };
             ApplyWaterMask(shaderMaterial);
+            // Curvature matches the far terrain in the default mode. The legacy
+            // diagnostic keeps the old flat sea so before/after captures differ
+            // only by this workstream.
+            shaderMaterial.SetShaderParameter("curvature", _legacyFar ? 0.0f : 1.0f);
             material = shaderMaterial;
         }
         else
@@ -877,7 +948,14 @@ public sealed partial class TerrainWorld : Node3D
         _seaNode = new MeshInstance3D
         {
             Name = "Sea",
-            Mesh = new PlaneMesh { Size = new Vector2(seaSize, seaSize) },
+            // Subdivided so the curvature displacement is a smooth curve, not a
+            // four-corner interpolation. ~4 km cells at 512 km are plenty.
+            Mesh = new PlaneMesh
+            {
+                Size = new Vector2(seaSize, seaSize),
+                SubdivideWidth = 128,
+                SubdivideDepth = 128,
+            },
             MaterialOverride = material,
             Position = new Vector3(0.0f, 0.3f, 0.0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,

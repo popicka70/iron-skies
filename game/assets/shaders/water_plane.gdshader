@@ -13,11 +13,24 @@ uniform float mask_enabled = 0.0;
 uniform sampler2D inland_tex : filter_nearest, repeat_disable;
 uniform vec4 inland_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform bool inland_enabled = false;
+// Match the far terrain's earth curvature (spec 0015); the plane is subdivided so
+// the sea sinks with the horizon instead of covering curved lowland.
+uniform float curvature = 0.0;
+const float EARTH_RADIUS = 6371000.0;
 
 varying vec3 world_pos;
 
 void vertex() {
-    world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    if (curvature > 0.0) {
+        vec2 delta = world.xz - CAMERA_POSITION_WORLD.xz;
+        float distance = length(delta);
+        float ramp = smoothstep(8000.0, 16000.0, distance);
+        float drop = dot(delta, delta) / (2.0 * EARTH_RADIUS) * ramp * curvature;
+        VERTEX.y -= drop;
+        world.y -= drop;
+    }
+    world_pos = world;
 }
 
 void fragment() {
