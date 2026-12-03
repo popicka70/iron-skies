@@ -132,5 +132,67 @@
       330
     ]
   ],
-  "structuralHealth": 1100.0
+  "structuralHealth": 1100.0,
+  "weapons": [
+    {
+      "name": "MG 131 (left cowl, synchronised)",
+      "muzzleVelocity": 750,
+      "rpm": 850,
+      "ammo": 475,
+      "damage": 3,
+      "dispersion": 0.015,
+      "projectileMassKg": 0.036,
+      "recoilGasFactor": 1.37,
+      "muzzle": [
+        3.97,
+        -0.17,
+        -0.22
+      ]
+    },
+    {
+      "name": "MG 131 (right cowl, synchronised)",
+      "muzzleVelocity": 750,
+      "rpm": 850,
+      "ammo": 475,
+      "damage": 3,
+      "dispersion": 0.015,
+      "projectileMassKg": 0.036,
+      "recoilGasFactor": 1.37,
+      "muzzle": [
+        3.97,
+        0.17,
+        -0.22
+      ]
+    },
+    {
+      "name": "MG 151/20 (left wing root, synchronised)",
+      "muzzleVelocity": 790,
+      "rpm": 600,
+      "ammo": 250,
+      "damage": 10,
+      "dispersion": 0.01,
+      "projectileMassKg": 0.092,
+      "recoilGasFactor": 1.41,
+      "muzzle": [
+        1.9,
+        -1.08,
+        0.45
+      ]
+    },
+    {
+      "name": "MG 151/20 (right wing root, synchronised)",
+      "muzzleVelocity": 790,
+      "rpm": 600,
+      "ammo": 250,
+      "damage": 10,
+      "dispersion": 0.01,
+      "projectileMassKg": 0.092,
+      "recoilGasFactor": 1.41,
+      "muzzle": [
+        1.9,
+        1.08,
+        0.45
+      ]
+    }
+  ]
 }
