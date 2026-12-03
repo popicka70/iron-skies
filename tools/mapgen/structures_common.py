@@ -64,14 +64,35 @@ class Theatre:
                 e + read_margin_m, n + read_margin_m)
 
     def wgs84_bounds(self) -> tuple[float, float, float, float]:
-        """(west, south, east, north) degrees enclosing the read bounds."""
+        """(west, south, east, north) degrees enclosing the read bounds.
+
+        A UTM edge is not a WGS84 parallel or meridian. The R19 north edge
+        reaches 58.813 N at local east -192 km, above both north corners
+        (58.750 N at the west, 58.771 N at the east); the old corner-only
+        sampling left that bulge outside the OSM read filter and the bucket
+        pass dropped the Cape Wrath buildings (432 records, found on the
+        R19 east extension). Sample every edge, with a 1e-4 deg margin, so
+        the returned box is a superset of the rectangle.
+        """
         from rasterio.warp import transform
 
         w, s, e, n = self.read_bounds()
-        xs = [self.origin_e + x for x in (w, e, w, e, 0.0, 0.0, w, e)]
-        ys = [self.origin_n + y for y in (s, s, n, n, s, n, 0.0, 0.0)]
-        lons, lats = transform(self.crs, "EPSG:4326", xs, ys)
-        return min(lons), min(lats), max(lons), max(lats)
+        steps = 64
+        xs: list[float] = []
+        ys: list[float] = []
+        for index in range(steps + 1):
+            t = index / steps
+            x = w + (e - w) * t
+            y = s + (n - s) * t
+            # south and north edges at x, west and east edges at y
+            xs.extend((x, x, w, e))
+            ys.extend((s, n, y, y))
+        lons, lats = transform(self.crs, "EPSG:4326",
+                               [self.origin_e + x for x in xs],
+                               [self.origin_n + y for y in ys])
+        margin = 1e-4
+        return (min(lons) - margin, min(lats) - margin,
+                max(lons) + margin, max(lats) + margin)
 
     def output_dir(self) -> Path:
         return TERRAIN_ROOT / self.id / "structures"
