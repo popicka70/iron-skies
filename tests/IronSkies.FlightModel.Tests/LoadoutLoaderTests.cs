@@ -1,0 +1,122 @@
+using IronSkies.FlightModel.Combat;
+
+namespace IronSkies.FlightModel.Tests;
+
+/// <summary>
+/// Spec 0011 S5 goal 2: the per-aircraft loadouts
+/// (<c>game/assets/aircraft/&lt;id&gt;/loadouts.json</c>) load and validate, and every
+/// station references a store that exists in the catalogue. An absent file yields no
+/// loadouts (byte-identical pre-S5 behaviour).
+/// </summary>
+public sealed class LoadoutLoaderTests
+{
+    private static StoreDefinition[] Catalogue() =>
+        StoreLoader.LoadFromDirectory(Path.Combine(AppContext.BaseDirectory, "stores"));
+
+    private static LoadoutDefinition[] Load(string id) =>
+        LoadoutLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", id));
+
+    private static void AssertStationsResolve(LoadoutDefinition[] loadouts, StoreDefinition[] catalogue)
+    {
+        var ids = new HashSet<string>(catalogue.Select(s => s.Id));
+        foreach (LoadoutDefinition loadout in loadouts)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(loadout.Source), $"{loadout.Name} has no source");
+            Assert.NotEmpty(loadout.Stations);
+            foreach (StoreStation station in loadout.Stations)
+            {
+                Assert.True(ids.Contains(station.StoreId),
+                    $"{loadout.Name}: unknown store '{station.StoreId}'");
+                Assert.True(station.Count >= 1);
+            }
+        }
+    }
+
+    [Fact]
+    public void AbsentFile_MeansNoLoadouts()
+    {
+        // spitfire-mk9 has no loadouts.json (a pre-S5 fighter).
+        Assert.Empty(Load("spitfire-mk9"));
+    }
+
+    [Fact]
+    public void P47_HasBombsAndHvarLoadouts()
+    {
+        LoadoutDefinition[] loadouts = Load("p47d-25");
+        AssertStationsResolve(loadouts, Catalogue());
+        Assert.Contains(loadouts, l => l.Name == "2x500lb+108gal");
+        Assert.Contains(loadouts, l => l.Name == "10xHVAR");
+        LoadoutDefinition hvar = loadouts.First(l => l.Name == "10xHVAR");
+        Assert.Equal(10, hvar.Stations.Sum(s => s.Count));
+    }
+
+    [Fact]
+    public void Typhoon_HasBombsAndRp3Loadouts()
+    {
+        LoadoutDefinition[] loadouts = Load("typhoon-1b");
+        AssertStationsResolve(loadouts, Catalogue());
+        Assert.Contains(loadouts, l => l.Name == "2x1000lb");
+        Assert.Contains(loadouts, l => l.Name == "8xRP3");
+    }
+
+    [Fact]
+    public void B26_HasAnInternalBayLoadout()
+    {
+        LoadoutDefinition[] loadouts = Load("b26b");
+        AssertStationsResolve(loadouts, Catalogue());
+        LoadoutDefinition bay = loadouts.First();
+        Assert.Equal(8, bay.Stations.Sum(s => s.Count));
+        Assert.All(bay.Stations, s => Assert.True(s.Internal));
+    }
+
+    [Fact]
+    public void B17_Has12x500And6x1000()
+    {
+        LoadoutDefinition[] loadouts = Load("b17g");
+        AssertStationsResolve(loadouts, Catalogue());
+        Assert.Equal(12, loadouts.First(l => l.Name == "12x500lb").Stations.Sum(s => s.Count));
+        Assert.Equal(6, loadouts.First(l => l.Name == "6x1000lb").Stations.Sum(s => s.Count));
+    }
+
+    [Fact]
+    public void Lancaster_HasCookieAnd14x1000()
+    {
+        LoadoutDefinition[] loadouts = Load("lancaster-b1");
+        AssertStationsResolve(loadouts, Catalogue());
+        LoadoutDefinition cookie = loadouts.First(l => l.Name == "cookie+12x500lb");
+        Assert.Contains(cookie.Stations, s => s.StoreId == "uk-hc-4000");
+        Assert.Equal(13, cookie.Stations.Sum(s => s.Count));
+        Assert.Equal(14, loadouts.First(l => l.Name == "14x1000lb").Stations.Sum(s => s.Count));
+    }
+
+    [Fact]
+    public void Ju88_HasInternalSc50AndExternalSc250AndSc500()
+    {
+        LoadoutDefinition[] loadouts = Load("ju88-a4");
+        AssertStationsResolve(loadouts, Catalogue());
+        LoadoutDefinition mixed = loadouts.First(l => l.Name == "internal-sc50+2xsc250");
+        Assert.Equal(4, mixed.Stations.Count(s => s.Internal));
+        Assert.Equal(2, mixed.Stations.Count(s => !s.Internal));
+        Assert.Contains(loadouts, l => l.Name == "2xsc500");
+    }
+
+    [Fact]
+    public void B25_Has6x500Internal()
+    {
+        LoadoutDefinition[] loadouts = Load("b25j");
+        AssertStationsResolve(loadouts, Catalogue());
+        LoadoutDefinition bay = loadouts.First();
+        Assert.Equal(6, bay.Stations.Sum(s => s.Count));
+        Assert.All(bay.Stations, s => Assert.True(s.Internal));
+    }
+
+    [Fact]
+    public void Parse_RejectsUnknownReleaseModeAndMissingStore()
+    {
+        Assert.Throws<InvalidDataException>(() => LoadoutLoader.Parse(
+            "{\"loadouts\":[{\"name\":\"x\",\"releaseMode\":\"wild\",\"stations\":[{\"store\":\"a\",\"position\":[0,0,0]}]}]}"));
+        Assert.Throws<InvalidDataException>(() => LoadoutLoader.Parse(
+            "{\"loadouts\":[{\"name\":\"x\",\"stations\":[{\"position\":[0,0,0]}]}]}"));
+    }
+}

@@ -74,7 +74,7 @@ public sealed partial class NetworkClient : Node
 
         _sendTimer = 0.0;
         var frame = new NetControlFrame(++_sequence, ackTick, controls);
-        byte[] data = NetProtocol.EncodeInput(frame);
+        byte[] data = NetProtocol.EncodeInputStores(frame);
         _multiplayer.SendBytes(data, 1, MultiplayerPeer.TransferModeEnum.Unreliable, 1);
     }
 

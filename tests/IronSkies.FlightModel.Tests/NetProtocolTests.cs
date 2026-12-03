@@ -57,6 +57,33 @@ public class NetProtocolTests
     }
 
     [Fact]
+    public void InputStores_RoundTripsReleaseAndJettison()
+    {
+        var frame = new NetControlFrame(9u, 5u, new Controls(
+            Elevator: 0.1, Throttle: 0.7, Mixture: 0.8, Release: true, Jettison: true));
+
+        byte[] data = NetProtocol.EncodeInputStores(frame);
+        Assert.Equal(NetProtocol.TypeInputStores, data[0]);
+        Assert.True(NetProtocol.TryDecodeInputStores(data, out NetControlFrame decoded));
+        Assert.True(decoded.Controls.Release);
+        Assert.True(decoded.Controls.Jettison);
+        Assert.Equal(0.7, decoded.Controls.Throttle, 1e-6);
+    }
+
+    [Fact]
+    public void InputStores_DecodesLegacyType1InputWithNoRelease()
+    {
+        // A legacy 57-byte type-1 packet must still decode (release/jettison = false).
+        var frame = new NetControlFrame(3u, 1u, new Controls(Throttle: 0.5, Fire: true));
+        byte[] legacy = NetProtocol.EncodeInput(frame);
+        Assert.Equal(NetProtocol.TypeInput, legacy[0]);
+        Assert.True(NetProtocol.TryDecodeInputStores(legacy, out NetControlFrame decoded));
+        Assert.False(decoded.Controls.Release);
+        Assert.False(decoded.Controls.Jettison);
+        Assert.Equal(0.5, decoded.Controls.Throttle, 1e-6);
+    }
+
+    [Fact]
     public void Welcome_RoundTrips()
     {
         var state = new NetPlayerState

@@ -45,6 +45,7 @@ public sealed class AircraftSimulator
     private readonly double[] _engineMixtureOverride;
     private readonly bool[] _engineFailed;
     private readonly WeaponSystem _weapons;
+    private readonly StoreSystem _stores;
     private double _flapPosition;
     private double _gearPosition = 1.0;
 
@@ -106,6 +107,9 @@ public sealed class AircraftSimulator
     public double EnginePowerWatts => _engineModels[0].PowerWatts;
     public double BoostSeconds => _engineModels[0].BoostSeconds;
     public WeaponSystem Weapons => _weapons;
+
+    /// <summary>External stores (bombs, rockets, drop tanks) carried and released (S5).</summary>
+    public StoreSystem Stores => _stores;
 
     /// <summary>Number of installed engines (1 for every aircraft without an engines array).</summary>
     public int EngineCount => _engineModels.Length;
@@ -219,14 +223,20 @@ public sealed class AircraftSimulator
     /// </summary>
     public bool Crashed { get; private set; }
 
-    public void AddTarget(DamageTarget target) => _weapons.AddTarget(target);
+    public void AddTarget(DamageTarget target)
+    {
+        _weapons.AddTarget(target);
+        _stores.AddTarget(target);
+    }
 
     public AircraftSimulator(
         AircraftDefinition definition,
         AircraftState? initialState = null,
         IGroundSurface? ground = null,
         ulong randomSeed = 0x1F2E3D4C5B6A7988UL,
-        IObstacleField? obstacles = null)
+        IObstacleField? obstacles = null,
+        LoadoutDefinition? loadout = null,
+        IReadOnlyDictionary<string, StoreDefinition>? storeCatalogue = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         definition.Validate();
@@ -249,8 +259,13 @@ public sealed class AircraftSimulator
         }
 
         _weapons = new WeaponSystem(definition, randomSeed);
+        _stores = new StoreSystem(loadout, storeCatalogue);
         _turbulenceRandom = new DeterministicRandom(randomSeed ^ 0x5DEECE66D5EEDUL);
         Health = definition.StructuralHealth;
+
+        // Carried stores add mass from the first tick (0 when no loadout, so the
+        // pre-S5 trajectory is byte-identical).
+        State.MassKg += _stores.AttachedMassKg;
     }
 
     public void Step(Controls rawControls, double dt)
@@ -321,7 +336,8 @@ public sealed class AircraftSimulator
             double mixture = _engineMixtureOverride[i] >= 0.0
                 ? _engineMixtureOverride[i]
                 : c.Mixture;
-            _engineModels[i].Step(throttle, mixture, c.Radiator, atm, dt, State.FuelKg);
+            _engineModels[i].Step(throttle, mixture, c.Radiator, atm, dt,
+                State.FuelKg + _stores.DropTankFuelKg);
         }
 
         double alpha = 0.0;
@@ -372,6 +388,10 @@ public sealed class AircraftSimulator
         double lift = qbarWing * d.WingAreaM2 * cl;
         double drag = qbarWing * d.WingAreaM2 * cd;
         double side = qbar * d.WingAreaM2 * cy;
+
+        // Carried external stores add parasite drag (q̄·CdAttached·A, summed over the
+        // external stations). 0 when no loadout, so the pre-S5 trajectory is unchanged.
+        drag += qbar * _stores.AttachedDragArea;
 
         // Lift is perpendicular to the relative wind, in the body X–Z plane, toward "up" (−Z).
         Vec3 liftDirection = new Vec3(vhat.Z, 0.0, -vhat.X).NormalizedOrZero();
@@ -520,6 +540,11 @@ public sealed class AircraftSimulator
             yawMoment);
         momentBody += engineMomentBody;
 
+        // Carried stores act at their station offset from the CoG, so their weight adds a
+        // pitch/roll moment (the CoG reference point itself is not shifted — spec 0012
+        // defers CoG travel). 0 when no loadout.
+        momentBody += _stores.AttachedGravityMomentBody();
+
         bool onGround = ApplyGearForces(ref forceBody, ref momentBody, c.Brake, rudder, q, omega);
 
         // Translational acceleration in the body frame (including ω × v).
@@ -550,6 +575,8 @@ public sealed class AircraftSimulator
         BurnFuel(dt);
         PreventTunnel();
         _weapons.Step(c.Fire, State.Orientation, State.Position, State.VelocityEnu, _ground, dt);
+        _stores.Step(c.Release, c.Jettison, State.Orientation, State.Position,
+            State.VelocityEnu, _ground, dt);
 
         // Weapon recoil: the fired projectiles carry momentum forward, so the airframe is
         // pushed back and, for an off-centre gun, yawed/rolled (spec 0012 step 4).
@@ -630,13 +657,17 @@ public sealed class AircraftSimulator
 
         burn += Damage.FuelLeakKgPerSecond;
         burn *= dt;
-        if (burn <= 0.0 || State.FuelKg <= 0.0)
+        if (burn <= 0.0 || (State.FuelKg <= 0.0 && _stores.DropTankFuelKg <= 0.0))
         {
             return;
         }
 
-        State.FuelKg = DeterministicMath.Clamp(State.FuelKg - burn, 0.0, Definition.FuelMassKg);
-        State.MassKg = Definition.EmptyMassKg + State.FuelKg;
+        // Drop tanks feed the engines first (spec 0011 S5 goal 3); the main tank covers
+        // the remainder. The drop-tank fuel is part of the attached store mass.
+        double fromStores = _stores.ConsumeFuel(burn);
+        double fromMain = burn - fromStores;
+        State.FuelKg = DeterministicMath.Clamp(State.FuelKg - fromMain, 0.0, Definition.FuelMassKg);
+        State.MassKg = Definition.EmptyMassKg + State.FuelKg + _stores.AttachedMassKg;
     }
 
     /// <summary>

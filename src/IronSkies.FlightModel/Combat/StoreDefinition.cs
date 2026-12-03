@@ -1,0 +1,131 @@
+namespace IronSkies.FlightModel.Combat;
+
+/// <summary>
+/// The kind of an external store. <see cref="Bomb"/> and <see cref="Rocket"/> are
+/// released and become free projectiles; <see cref="DropTank"/> stays attached, feeds
+/// the engines first and can be jettisoned full or empty (spec 0011 S5).
+/// </summary>
+public enum StoreKind
+{
+    Bomb = 0,
+    Rocket = 1,
+    DropTank = 2,
+}
+
+/// <summary>
+/// One store type (bomb, rocket or drop tank) as data. Every number is cited in
+/// <see cref="Source"/> and in <c>game/assets/stores/stores.json</c>; the values are
+/// engineering figures from the US/UK/German ordnance tables, not a test-derived model.
+///
+/// <para>Body axes are +X forward, +Y right, +Z down (the airframe convention). Mass is
+/// the total store mass (body + filler + fuze); <see cref="ExplosiveMassKg"/> is the
+/// filler that produces the blast. <see cref="ReferenceAreaM2"/> is the frontal area
+/// used for both the attached drag (<c>D = q̄·CdAttached·A</c>) and the free-fall drag
+/// (<c>a = ½ρV²·CdFreeFall·A / m</c>).</para>
+/// </summary>
+public sealed class StoreDefinition
+{
+    public required string Id { get; init; }
+    public required string DisplayName { get; init; }
+    public StoreKind Kind { get; init; } = StoreKind.Bomb;
+
+    /// <summary>Total store mass (kg): body, filler and fuze.</summary>
+    public double MassKg { get; init; }
+
+    /// <summary>Frontal (reference) area for attached and free-fall drag (m²).</summary>
+    public double ReferenceAreaM2 { get; init; }
+
+    /// <summary>Drag coefficient while carried on the aircraft (streamlined, estimate).</summary>
+    public double CdAttached { get; init; } = 0.30;
+
+    /// <summary>Drag coefficient in free fall (tumbling, estimate).</summary>
+    public double CdFreeFall { get; init; } = 0.70;
+
+    public double LengthM { get; init; }
+    public double DiameterM { get; init; }
+
+    /// <summary>Explosive filler mass (kg); 0 for a drop tank. Drives the blast damage.</summary>
+    public double ExplosiveMassKg { get; init; }
+
+    /// <summary>Blast damage radius (m); 0 for a drop tank.</summary>
+    public double DamageRadiusM { get; init; }
+
+    /// <summary>Fuze: <c>"impact"</c> (default) or <c>"impact+delay"</c> (a short delay).</summary>
+    public string Fuze { get; init; } = "impact";
+
+    /// <summary>Delay after impact before detonation (s); 0 for impact-only fuzes.</summary>
+    public double FuzeDelaySeconds { get; init; }
+
+    /// <summary>Rocket motor thrust (N); 0 for bombs and drop tanks.</summary>
+    public double MotorThrustN { get; init; }
+
+    /// <summary>Rocket motor burn time (s); 0 for bombs and drop tanks.</summary>
+    public double MotorBurnSeconds { get; init; }
+
+    /// <summary>
+    /// Rocket propellant mass (kg); 0 for bombs and drop tanks. During the burn the
+    /// rocket's mass falls linearly from <see cref="MassKg"/> to
+    /// <c>MassKg − PropellantMassKg</c>, so the same thrust gives a rising acceleration
+    /// (constant-thrust, linearly-decreasing-mass model — the standard solid-motor
+    /// approximation). The total impulse is <c>MotorThrustN · MotorBurnSeconds</c>.
+    /// </summary>
+    public double PropellantMassKg { get; init; }
+
+    /// <summary>Drop-tank fuel capacity (kg); 0 for bombs and rockets.</summary>
+    public double FuelCapacityKg { get; init; }
+
+    /// <summary>Citation for every number above (handbook, table or page).</summary>
+    public string Source { get; init; } = "";
+
+    public bool IsDropTank => Kind == StoreKind.DropTank;
+    public bool IsRocket => Kind == StoreKind.Rocket;
+
+    public void Validate(string storeId)
+    {
+        if (MassKg <= 0.0)
+        {
+            throw new InvalidOperationException($"{storeId}: mass must be positive.");
+        }
+
+        if (ReferenceAreaM2 <= 0.0 || DiameterM <= 0.0 || LengthM <= 0.0)
+        {
+            throw new InvalidOperationException($"{storeId}: reference area and dimensions must be positive.");
+        }
+
+        if (CdAttached < 0.0 || CdFreeFall < 0.0)
+        {
+            throw new InvalidOperationException($"{storeId}: drag coefficients must be >= 0.");
+        }
+
+        if (Kind == StoreKind.DropTank)
+        {
+            if (FuelCapacityKg <= 0.0)
+            {
+                throw new InvalidOperationException($"{storeId}: a drop tank needs fuelCapacityKg > 0.");
+            }
+        }
+        else
+        {
+            if (ExplosiveMassKg <= 0.0 || DamageRadiusM <= 0.0)
+            {
+                throw new InvalidOperationException(
+                    $"{storeId}: a bomb/rocket needs explosiveMassKg and damageRadiusM > 0.");
+            }
+        }
+
+        if (Kind == StoreKind.Rocket && (MotorThrustN <= 0.0 || MotorBurnSeconds <= 0.0))
+        {
+            throw new InvalidOperationException($"{storeId}: a rocket needs motorThrustN and motorBurnSeconds > 0.");
+        }
+
+        if (Kind == StoreKind.Rocket && PropellantMassKg <= 0.0)
+        {
+            throw new InvalidOperationException($"{storeId}: a rocket needs propellantMassKg > 0.");
+        }
+
+        if (Kind == StoreKind.Rocket && PropellantMassKg >= MassKg)
+        {
+            throw new InvalidOperationException($"{storeId}: propellantMassKg must be < massKg.");
+        }
+    }
+}

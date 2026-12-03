@@ -117,6 +117,12 @@ Little-endian, float32 payloads, type-tagged:
   it before or after the auth response.
 - `Input` (client → server, unreliable): sequence, acked snapshot tick + 12 control
   values (including fire and extinguisher).
+- `InputStores` (client → server, unreliable, **new** — spec 0011 S5): the `Input` layout
+  plus two flag bytes (`Release`, `Jettison`). A new type (12) keeps the 57-byte `Input`
+  packet byte-identical; the server's `TryDecodeInputStores` also accepts a legacy `Input`
+  (release/jettison = false), so old clients and new servers interoperate. The release is
+  server-owned (the server steps the deterministic `StoreSystem`), so no new snapshot field
+  is needed — clients render the server's result.
 - `AuthRequest` / `AuthResponse` / `AuthFailed` (reliable): password challenge and result.
 - `Welcome` (server → client, reliable): player id + spawn state.
 - `Weather` (server → client, reliable, **new** — spec 0012 step 7): the session's
