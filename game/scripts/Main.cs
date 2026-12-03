@@ -4724,15 +4724,17 @@ public partial class Main : Node3D
             var cockpitBasis = SimBridge.ToGodot(_sim.State.Orientation);
             Vector3 aircraft = SimBridge.ToGodot(
                 _sim.State.Position, _renderOrigin);
-            // These windscreen bows sit lower in their exterior lofts.
-            float seatDrop = !heroCockpit ? 0.0f : _definition.Id switch
+            // Hero eye datums follow the authored seats and reflector apertures.
+            (float aft, float eyeHeight) = !heroCockpit ? (-0.05f, 0.72f) : _definition.Id switch
             {
-                "p47d-25" => 0.25f,
-                "typhoon-1b" => 0.064f,
-                _ => 0.0f,
+                "p51d-25" => (0.10f, 0.748f),
+                "p47d-25" => (0.16f, 0.485f),
+                "typhoon-1b" => (0.27f, 0.660f),
+                "tempest-v" => (0.18f, 0.737f),
+                _ => (0.05f, 0.72f),
             };
-            Vector3 eye = aircraft + cockpitBasis.Y * (_seatHeight - seatDrop)
-                + cockpitBasis.Z * (heroCockpit ? 0.05f : -0.05f);
+            Vector3 eye = aircraft + cockpitBasis.Y * (eyeHeight + (_seatHeight - 0.72f))
+                + cockpitBasis.Z * aft;
             Basis look = cockpitBasis.Rotated(Vector3.Up, _lookYaw);
             look = look.Rotated(look.X, _lookPitch);
             _camera.GlobalTransform = new Transform3D(look, eye);

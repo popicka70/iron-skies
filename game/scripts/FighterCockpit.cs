@@ -130,6 +130,10 @@ internal sealed class FighterCockpit
             }
             proxy.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
         }
+        if (Mesh("CabinShadowCanopy") is { } canopyShadow)
+        {
+            canopyShadow.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
+        }
         structure.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         SpitfireCockpit.AddSkyBounce(root, hood, armour, reflector);
 
@@ -166,7 +170,7 @@ internal sealed class FighterCockpit
         EmissionEnergyMultiplier = 0.62f,
     };
 
-    private static void SetPassiveGlazing(MeshInstance3D mesh, Shader shader, float opacity, int priority)
+    internal static void SetPassiveGlazing(MeshInstance3D mesh, Shader shader, float opacity, int priority)
     {
         var material = new ShaderMaterial { Shader = shader, RenderPriority = priority };
         material.SetShaderParameter("opacity", opacity);

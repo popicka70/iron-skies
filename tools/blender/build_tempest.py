@@ -659,6 +659,8 @@ def build_canopy(exterior, glass, frame, airframe):
                    min(FUSELAGE_TOP(y), SILL_Z + 0.02) - 0.02) for y in ys]
         tube_from_points(f"CanopyRail{'L' if side < 0 else 'R'}", points, 0.016,
                          exterior, frame)
+    join_meshes("CanopyFrameLegacy", [obj for obj in exterior.objects
+                                    if obj.name.startswith(("CanopyFrame", "CanopyRail"))], exterior)
 
 
 def build_cockpit(cockpit, mats):
@@ -1006,7 +1008,7 @@ def consolidate(exterior, cockpit):
     protected = set()
     roots = ["Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
              "ElevatorL", "ElevatorR", "Rudder", "GearMainL", "GearMainR",
-             "GearTail", "Canopy", "FuselageFront", "FuselageCenter", "FuselageRear"]
+             "GearTail", "Canopy", "CanopyFrameLegacy", "FuselageFront", "FuselageCenter", "FuselageRear"]
     for name in roots:
         obj = bpy.data.objects.get(name)
         if obj is not None:

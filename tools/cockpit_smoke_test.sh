@@ -63,6 +63,7 @@ case "$aircraft" in
   p51d-25) hero="P-51D-25" ;;
   p47d-25) hero="P-47D-25" ;;
   typhoon-1b) hero="Typhoon Mk Ib" ;;
+  tempest-v) hero="Tempest V" ;;
 esac
 if [ -n "$hero" ]; then
   if ! grep -Fq "[cockpit] $hero 3D panel active" "$log" \

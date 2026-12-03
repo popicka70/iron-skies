@@ -15,7 +15,7 @@ from aircraft_common import (
     box, cylinder, cylinder_between, export_glb, image_material, join_meshes,
     material, mesh_object, new_collection, reset_scene, tube_from_points,
 )
-from build_tempest import WINDSCREEN_S, CANOPY_REAR_S, _y, canopy_profile, canopy_ring
+from build_tempest import WINDSCREEN_S, CANOPY_REAR_S, FUSELAGE_TOP, SILL_Z, _y, canopy_profile, canopy_ring
 from tempest_dial_atlas import CELL, COLS, SIZE, SLOTS
 
 
@@ -177,30 +177,33 @@ def build(atlas: str, output: Path):
         obj.rotation_quaternion = (b-a).to_track_quat("Y","Z")
         return obj
 
-    # AP 1565 Part V fig. 1: the six instruments sit on their own shock-mounted plate.
-    arch = [(-.397, .197), (.397, .197), (.390, .381), (.345, .502), (.282, .559),
-            (.193, .596), (.100, .611), (0, .614), (-.100, .611), (-.193, .596),
-            (-.282, .559), (-.345, .502), (-.390, .381)]
+    # A.P. 2458C-P.N. fig. 1: a low central cluster, a separate upper ledge
+    # and a stepped right-hand engine and fuel group.
+    arch = [(-.351,.253), (-.209,.253), (-.209,.188), (.196,.188), (.196,.235),
+            (.351,.235), (.359,.455), (.307,.533), (.210,.596), (.108,.623),
+            (-.066,.621), (-.228,.591), (-.314,.533), (-.354,.455)]
     plate("Instrument bulkhead", arch, .583, .030, panel)
-    plate("Blind flying panel", [(-.191, .246), (.191, .246), (.196, .498), (-.196, .498)],
-          .563, .023, blind)
-    pipe("Rolled coaming", [(x, .578, z+.006) for x, z in arch[2:]+arch[:1]], .008, black)
-    for x in (-.175, .175):
-        for z in (.260, .486):
-            disk("Isolation mount", x, .558, z, .011, .009, rubber)
-            screw(x, .552, z, .005)
+    blind_outline = [(-.176,.276), (.174,.276), (.178,.459), (.161,.493),
+                     (-.163,.493), (-.178,.458)]
+    plate("Hawker blind-flying panel", blind_outline, .553, .029, blind)
+    plate("Upper service ledge", [(-.178,.498), (.178,.498), (.164,.579), (-.161,.579)],
+          .567,.021, blind)
+    strip("Instrument shelf edge", [(-.178,.556,.492), (.177,.556,.492)], .013,.013,rail)
+    pipe("Padded coaming edge", [(x,.575,z+.006) for x,z in arch[5:]+arch[:1]], .010, black, 3)
+    for x,z in ((-.162,.291), (.160,.291), (-.157,.480), (.156,.481)):
+        disk("Isolation mount", x, .549, z, .010, .009, rubber)
+        screw(x, .543, z, .0045)
     gauges = (
-        ("Airspeed", -.123, .431, .049), ("Horizon", 0, .431, .049), ("Climb", .123, .431, .049),
-        ("Altitude", -.123, .308, .047), ("Direction", 0, .308, .041), ("Turn", .123, .308, .047),
-        ("Rpm", .257, .482, .048), ("Boost", .317, .397, .035),
-        ("Coolant", .317, .307, .032), ("OilTemp", .238, .307, .032),
-        ("Fuel", .300, .233, .032), ("OilPressure", .217, .220, .026),
-        ("FuelPressure", .265, .362, .022), ("Brakes", -.297, .243, .034),
-        ("Oxygen", -.305, .426, .039),
+        ("Airspeed", -.113,.436,.045), ("Horizon", 0,.437,.046), ("Climb", .112,.435,.043),
+        ("Altitude", -.114,.329,.043), ("Direction", 0,.329,.047), ("Turn", .112,.328,.043),
+        ("Rpm", .211,.528,.043), ("Boost", .300,.505,.032),
+        ("Coolant", .231,.436,.033), ("OilTemp", .233,.271,.032), ("OilPressure", -.257,.368,.029),
+        ("Fuel", .238,.357,.039), ("Brakes", -.198,.255,.030), ("Clock", -.231,.516,.030),
+        ("Oxygen", -.296,.367,.032),
     )
     glazing = []
     for name, x, z, r in gauges:
-        y = .554 if abs(x) < .20 else .576
+        y = .548 if abs(x) < .15 else .566
         rim("Bezel", x, y, z, r)
         face("Dial", x, y-.003, z, .91*r, SLOTS[name])
         circle = circular(.866*r, y-.010, 48)
@@ -212,10 +215,10 @@ def build(atlas: str, output: Path):
         elif name == "Direction":
             live.append(face("DirectionCard", x, y-.006, z, .72*r, SLOTS["Compass"]))
             block("Lubber line", (x, y-.009, z+r*.54), (.002, .002, .013), ink, .0005)
-        elif name != "Oxygen":
+        elif name not in {"Oxygen", "Clock"}:
             obj = needle("Needle"+name, x, y-.006, z, .86*r)
             disk("Needle boss", x, y-.008, z, .0045, .003, ink, 12)
-            if name in {"OilPressure", "FuelPressure", "Brakes"}:
+            if name in {"OilPressure", "Brakes"}:
                 obj.rotation_euler.y = math.radians(-135)
                 live.remove(obj)
             if name == "Brakes":
@@ -230,36 +233,38 @@ def build(atlas: str, output: Path):
                 live.append(ball)
 
     # Controls, identification plates and warning lamps surrounding the six-pack.
-    for x, z in ((-.341, .311), (-.255, .365), (-.230, .484), (.240, .397), (.347, .234)):
+    for x, z in ((-.317,.262), (-.278,.380), (-.244,.548), (.299,.458), (.315,.259)):
         block("Switch plate", (x, .577, z), (.030, .012, .038), black)
         disk("Panel collar", x, .566, z, .008, .005, steel)
         rod("Toggle", (x, .564, z), (x, .552, z+.010), .0027, silver)
-    for x, z in ((-.248, .335), (-.275, .335), (.270, .421), (.345, .272)):
+    for x, z in ((-.317,.379), (-.335,.379), (.292,.394), (.278,.266)):
         disk("Lamp socket", x, .574, z, .008, .012, black)
         disk("Lamp lens", x, .566, z, .005, .006, red)
     for x in (-.129, -.065, .064, .123):
         disk("Pushbutton housing", x, .576, .221, .011, .017, silver)
         disk("Pushbutton", x, .563, .221, .008, .015, black)
     for key, x, z, width, height in (
-        ("Flaps", -.257,.514,.064,.021), ("Ignition", -.305,.318,.053,.019),
-        ("Gear", -.310,.367,.074,.022), ("FuelLamp", .341,.250,.058,.018),
-        ("Cooling", .254,.422,.056,.018), ("Starting", -.096,.206,.110,.015),
-        ("Trim", -.242,.252,.047,.015), ("Quadrant", -.308,.464,.080,.018),
+        ("Flaps", -.244,.592,.059,.017), ("Ignition", -.294,.266,.051,.017),
+        ("Gear", -.293,.502,.083,.017), ("FuelLamp", .272,.248,.057,.015),
+        ("Cooling", .298,.478,.060,.015), ("Starting", -.011,.203,.110,.015),
+        ("Trim", -.252,.267,.047,.015),
     ):
         placard(key,x,.579,z,width,height)
-    block("Flap selector gate", (-.245,.576,.478), (.044,.012,.033), black)
-    disk("Flap lever base", -.245,.565,.480,.008,.014,steel)
-    rod("Flap lever", (-.245,.558,.478), (-.256,.548,.498), .004, silver)
-    block("Flap handle", (-.257,.546,.499), (.020,.012,.013), black)
-    block("Undercarriage indicator housing", (-.304,.574,.345), (.066,.013,.024), black)
-    for dx, mat in ((-.015, red), (.015, paint)):
-        disk("Undercarriage jewel socket", -.304+dx,.564,.345,.007,.008,steel)
-        disk("Undercarriage jewel", -.304+dx,.558,.345,.0045,.006,mat)
-    for x in (-.354,-.327):
-        pipe("Magneto guard", [(x-.008,.575,.292),(x-.008,.552,.292),
-                             (x+.008,.552,.305),(x+.008,.575,.305)], .0018, steel)
-        disk("Magneto switch", x,.569,.297,.005,.008,black,20)
-        rod("Magneto toggle", (x,.566,.297),(x,.553,.303),.0019,silver)
+    block("Flap selector gate", (-.251,.576,.566), (.044,.012,.033), black)
+    disk("Flap lever base", -.251,.565,.566,.008,.014,steel)
+    rod("Flap lever", (-.251,.558,.566), (-.260,.548,.581), .004, silver)
+    block("Flap handle", (-.260,.546,.581), (.020,.012,.013), black)
+    block("Undercarriage indicator housing", (0,.554,.528), (.100,.017,.024), black)
+    for x, mat in ((-.031,paint), (0,red), (.031,paint)):
+        disk("Undercarriage jewel socket", x,.541,.528,.009,.009,steel)
+        disk("Undercarriage jewel", x,.535,.528,.006,.006,mat)
+    block("Auxiliary fuel gauge casing", (.304,.573,.418), (.084,.030,.058), rail,.006)
+    placard("WingFuel", .304,.556,.418,.078,.050)
+    for x in (-.313,-.278):
+        pipe("Magneto guard", [(x-.008,.575,.281),(x-.008,.552,.281),
+                             (x+.008,.552,.294),(x+.008,.575,.294)], .0018, steel)
+        disk("Magneto switch", x,.569,.286,.005,.008,black,20)
+        rod("Magneto toggle", (x,.566,.286),(x,.553,.292),.0019,silver)
 
     # Compass below the panel, tilt the mounting bracket toward the pilot.
     x, y, z = 0, .493, .189
@@ -455,9 +460,6 @@ def build(atlas: str, output: Path):
         a = i*math.tau/24
         x, y = .030*math.cos(a), .452+.030*math.sin(a)
         rod("Gyro focus knurl", (x,y,.695),(x,y,.710),.0014,black,8)
-    block("Gyro sun shade", (0,.404,.744), (.140,.020,.028), black, .006,
-          rotation=(math.radians(-16), 0, 0))
-
     def pane(name, corners):
         obj = mesh(name, corners, [(0,1,2,3)], glass)
         uv = obj.data.uv_layers.new().data
@@ -466,14 +468,13 @@ def build(atlas: str, output: Path):
         live.append(obj)
         return obj
 
-    for x in (-.070,.070):
-        block("Gyro reflector frame", (x,.401,.720), (.008,.012,.112), black, .002)
-    for z in (.664,.776):
-        block("Gyro reflector frame", (0,.401,z), (.148,.012,.008), black, .002)
-    pane("ReflectorPane", [(-.066,.402,.668),(.066,.402,.668),(.066,.438,.772),(-.066,.438,.772)])
-    front = .72
-    bow = _y(WINDSCREEN_S)
-    corners = [(-.157,front,.609),(.157,front,.609),(.113,bow+.031,.873),(-.113,bow+.031,.873)]
+    sight = [(-.066,.402,.683),(.066,.402,.683),(.066,.438,.791),(-.066,.438,.791)]
+    pane("ReflectorPane", sight)
+    for i in (0,1):
+        strip("Gyro reflector side clip", [sight[i], sight[3-i]], .007,.010,black)
+    block("Gyro lower shade", (0,.403,.689), (.141,.027,.014), black, .004)
+    front, bow, rear = _y(WINDSCREEN_S), _y(WINDSCREEN_S+.28), _y(CANOPY_REAR_S)
+    corners = [(-.154,front,.654),(.154,front,.654),(.113,bow,.881),(-.113,bow,.881)]
     pane("ArmourPane", corners)
     offset = Vector((0,.020,.032))
     inner = [Vector(v) - offset for v in corners]
@@ -489,11 +490,12 @@ def build(atlas: str, output: Path):
             screw(x,y-.007,z,.0026)
     for x in (-.150,.150):
         for s in (-1,1):
-            rod("Armour mount bolt", (x,.682,.629+s*.008),(x,.669,.629+s*.008),.0042,silver,10)
-    rod("Mirror mounting stem", (0,bow+.020,.878),(0,bow+.038,.944),.008,steel,28)
-    block("Mirror casting", (0,bow+.027,.931), (.115,.029,.048),black,.015)
+            rod("Armour mount bolt", (x,front-.010,.654+s*.008),
+                (x,front-.022,.654+s*.008),.0042,silver,10)
+    rod("Mirror mounting stem", (0,bow-.009,.883),(0,bow-.017,.940),.008,steel,28)
+    block("Mirror casting", (0,bow-.017,.938), (.115,.029,.048),black,.015)
     reflector_metal = material("CockpitMirror", (.35,.39,.39),.11,.94)
-    block("Mirror silvered face", (0,bow+.010,.934), (.102,.010,.036),reflector_metal,.011)
+    block("Mirror silvered face", (0,bow-.034,.939), (.102,.010,.036),reflector_metal,.011)
 
     def skin(name, rings):
         n = len(rings[0])
@@ -501,12 +503,13 @@ def build(atlas: str, output: Path):
                     [(i*n+j,i*n+j+1,(i+1)*n+j+1,(i+1)*n+j)
                      for i in range(len(rings)-1) for j in range(n-1)],glass,True)
 
-    ys = [_y(CANOPY_REAR_S)+i/52*(bow-_y(CANOPY_REAR_S)) for i in range(53)]
-    rings = [canopy_ring(y, *canopy_profile(y), base=.40, count=97, exponent=2.15) for y in ys]
+    ys = [rear+i/64*(bow-rear) for i in range(65)]
+    rings = [canopy_ring(y, *canopy_profile(y), base=min(FUSELAGE_TOP(y), SILL_Z+.02)-.03, count=97)
+             for y in ys]
     live.append(skin("HoodPane", rings))
     for section in (rings[0], rings[-1]):
-        pipe("Hood slim alloy bow", section,.005,black,3)
-        pipe("Hood seal", [(x*.995,y-.007,z-.004) for x,y,z in section],.003,rubber,2)
+        pipe("Hood slim alloy bow", section,.009,black,3)
+        pipe("Hood seal", [(x*.989,y-.007,z-.005) for x,y,z in section],.003,rubber,2)
         for i in range(3,len(section)-3,7):
             x,y,z=section[i]
             rivet("Hood bow fastening",(x,y-.008,z),(0,-1,0),.0025,silver)
@@ -517,7 +520,7 @@ def build(atlas: str, output: Path):
         foot = Vector(corners[1 if s > 0 else 0])
         side_ring = rings[-1] if s > 0 else rings[-1][::-1]
         end = [Vector(p) for p in side_ring[:len(side_ring)//2+1]]
-        # Loft a curved quarter pane from the armoured flat edge to the windscreen bow.
+        # Curved side glazing meets the flat laminated centre pane at its frame.
         upper = min(range(len(end)), key=lambda k: abs(end[k].x-top.x))
         end = end[:upper+1]
         start = [foot.lerp(top, i/(len(end)-1)) for i in range(len(end))]
@@ -527,9 +530,11 @@ def build(atlas: str, output: Path):
             ribs.append([a.lerp(b,t) + Vector((s*.039*math.sin(math.pi*t)*math.sin(math.pi*j/(len(end)-1)),0,0))
                          for j,(a,b) in enumerate(zip(start,end))])
         quarters.append(skin("Perspex quarter",ribs))
-        for edge in ([row[0] for row in ribs], [row[-1] for row in ribs]):
-            pipe("Windscreen quarter extrusion",edge,.005,black,3)
-        pipe("Canopy slide track", [ring[0 if s > 0 else -1] for ring in rings], .006,black,3)
+        pipe("Windscreen quarter sill", [row[0] for row in ribs], .008,black,3)
+        pipe("Windscreen quarter shoulder", [row[-1] for row in ribs], .005,black,3)
+        track = [ring[0 if s > 0 else -1] for ring in rings]
+        pipe("Canopy slide track", track, .010,black,3)
+        pipe("Sliding runner", [(x*.963,y,z-.015) for x,y,z in track], .006,steel,2)
         base = [row[0] for row in ribs]
         wall_top = [(s*wall_x(p.y,.486), min(p.y,.66), .486) for p in base]
         skin_thickness(mesh("Windscreen sill fairing", [*base, *wall_top],
@@ -537,6 +542,15 @@ def build(atlas: str, output: Path):
                              for i in range(len(base)-1)], rail, True), .004)
     live.append(join_meshes("QuarterPanes", quarters, collection))
     live.append(join_meshes("GaugeGlazing", glazing, collection))
+
+    shadow = [plate("Panel shadow", arch, .584, .015, panel),
+              box("Armour shadow", (0,-.55,.31), (.38,.03,.49), collection, rail)]
+    shadow.append(mesh("Tub shadow", [(s*wall_x(y,z), y, z)
+                                      for y in (-.57,.14,.56) for s,z in
+                                      ((-1,.53),(-1,.11),(1,.11),(1,.53))],
+                       [(i+j,i+j+1,i+j+5,i+j+4) for i in (0,4) for j in range(3)], rail))
+    shadow.append(pipe("Windscreen bow shadow", rings[-1][::8], .010,black,0))
+    live.append(join_meshes("CabinShadow", shadow, collection))
 
     # Bake edge geometry before batching; preserve each moving part's pivot.
     for obj in list(collection.objects):
@@ -546,6 +560,9 @@ def build(atlas: str, output: Path):
     static = [obj for obj in collection.objects if obj not in live]
     structure = join_meshes("CockpitStructure", static, collection)
     bake_contact_ao(structure)
+    for obj in collection.objects:
+        obj.data.calc_loop_triangles()
+    print(f"Cockpit geometry: {sum(len(obj.data.loop_triangles) for obj in collection.objects):,} triangles")
     output.parent.mkdir(parents=True, exist_ok=True)
     export_glb(str(output), list(collection.objects))
 

@@ -5,7 +5,7 @@ import math
 import random
 
 # Labels clockwise from the start mark. Angles are measured clockwise from 12.
-# Keep the live deflections in SpitfireCockpit.cs calibrated to these marks.
+# Keep the live deflections in TempestCockpit.cs calibrated to these marks.
 DIALS = {
     "Airspeed": ("AIR SPEED", "M.P.H.", (40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480),
                  (-144, -129, -110, -82, -51, -19, 13, 44, 75, 103, 128, 150), 2),
@@ -21,9 +21,10 @@ DIALS = {
               tuple(range(-135, 136, 45)), 4),
     "Coolant": ("COOLANT", "°C", (0, 30, 60, 90, 120, 150), tuple(range(-135, 136, 54)), 3),
     "OilTemp": ("OIL TEMP", "°C", (0, 20, 40, 60, 80, 100, 120), tuple(range(-135, 136, 45)), 4),
-    "Fuel": ("FUEL", "IMP GAL", (0, 50, 100, 150), (-135, -45, 45, 135), 2),
+    "Fuel": ("MAIN TANK", "IMP GAL", (0, 20, 40, 60, 76),
+             tuple(-135 + 270 * i / 76 for i in (0, 20, 40, 60, 76)), 2),
     "OilPressure": ("OIL PRESS", "LB / SQ IN", (0, 25, 50, 75, 100), (-135, -67.5, 0, 67.5, 135), 5),
-    "FuelPressure": ("FUEL PRESS", "LB / SQ IN", (0, 2, 4, 6, 8, 10), tuple(range(-135, 136, 54)), 2),
+    "Clock": ("HOURS", "", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
     "Brakes": ("BRAKES", "AIR PRESS", (0, 40, 80, 120, 160), (-135, -67.5, 0, 67.5, 135), 2),
     "Compass": ("", "", ("N", "3", "6", "E", "12", "15", "S", "21", "24", "W", "30", "33"),
                 tuple(range(0, 360, 30)), 3),
@@ -44,7 +45,7 @@ PLACARDS = {
     "Starting": ("STARTER            BOOSTER", "PUSH"),
     "Sight": ("GYRO GUNSIGHT", "MK. II"),
     "Trim": ("TAIL TRIM", "NOSE UP"),
-    "Quadrant": ("THROTTLE", "CLOSED   /   OPEN"),
+    "WingFuel": ("INTER SPAR", "NOSE    /    INOP"),
 }
 SLOTS.update({key: i for i, key in enumerate(PLACARDS, len(SLOTS))})
 
@@ -79,7 +80,7 @@ def dial(image, i, name, spec):
 
     title(draw, (c, 181), label, 33, ink)
     title(draw, (c, 321), unit, 25, muted)
-    if name in {"Brakes", "OilPressure", "FuelPressure", "Oxygen"}:
+    if name in {"Brakes", "OilPressure", "Clock", "Oxygen"}:
         title(draw, (c, 352), "INOP", 26, (191, 131, 81))
     if name == "Horizon":
         draw.arc((45, 45, 467, 467), 200, 340, fill=ink, width=5)
