@@ -51,6 +51,8 @@ replace_generic = true
 id = "sacre-coeur"
 name = "Basilique du Sacré-Cœur de Montmartre"
 kind = "cathedral"
+model = "sacre-coeur"
+model_heading_deg = 351.5 # +X points from the south porch toward the campanile.
 source = "osm"
 # `building=church` + `amenity=place_of_worship`, name "Basilique du Sacré-Cœur",
 # wikidata Q28785, wikipedia fr:Basilique du Sacré-Cœur de Montmartre. OSM

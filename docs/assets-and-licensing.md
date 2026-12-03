@@ -60,6 +60,7 @@ ODbL 1.0 and carries the OSM attribution.
 | `game/assets/landmarks/tour-eiffel.glb` | Original Blender geometry and colour-only PBR; Eiffel's 1900 plates are public domain. The operator's chronology and dimensions are facts only. | CC BY 4.0 | yes |
 | `game/assets/landmarks/notre-dame-de-paris.glb` | Original Blender geometry and colour-only PBR; Viollet-le-Duc's 1856 plan is public domain. Cathedral and Ministry of Culture dimensions and dates are facts only. | CC BY 4.0 | yes |
 | `game/assets/landmarks/arc-de-triomphe.glb` | Original Blender geometry and colour-only PBR; Thierry and Huyot's 1836 plans are public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/sacre-coeur.glb` | Original Blender geometry and colour-only PBR; Wuhrer's 1874 engraved plan is public domain. | CC BY 4.0 | yes |
 
 See [landmark references](art/landmark-references.md) for plate, plan, chronology
 and placement citations. No external image or texture ships with either model.
