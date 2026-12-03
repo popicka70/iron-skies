@@ -4,7 +4,7 @@
   "author": "B. Huber (Wikimedia Commons, own work)",
   "license": "CC BY-SA 3.0",
   "note": "Fw 190 D-9 three-view (side, plan nose-left, front) by B. Huber, CC BY-SA 3.0. RECORDED LICENCE EXCEPTION (spec 0011 W2-06, precedent Bf 109 G-6): no public-domain or CC0 three-view of the D-9 exists - the 1943 FM 30-30 card p.116 and the 1944 Supplement Two sheets 270/274 are the radial A-series, and the Jan/Mar/Apr 1945 Army-Navy Journal of Recognition p.143 carries only a ~47 px/m solid silhouette (all four checked and rejected in validation.md section 1). The aircraft bundle therefore ships CC BY-SA 4.0. The drawing is 423 px/m on the side view and 412 px/m on the plan; its plan is 15 % short in length against its own span (a drafting error), so views.top.length_m is the published 10.20 m and the plan is stretched along the length (playbook lesson 46); the stretch also restores the published 18.3 m2 wing area. Masks are flood fills of the drawing's own lines: the two propeller blades, the extended main gear/wheel/door and tail wheel, the aerial wire and the neighbouring views are erased, the blade-occluded cowl section and the wing-root leg patch are re-inked, and the glazing interior is inked. No hand-typed silhouette_polygon is used.",
-  "threshold": 170,
+  "threshold": 150,
   "upsample": 1,
   "close_px": 0,
   "blob_min_px": 200,
@@ -280,19 +280,19 @@
       "stretch": [
         {
           "from_m": 0.08,
-          "to_m": 1.7,
-          "add_m": 0.8,
+          "to_m": 1.55,
+          "add_m": 0.85,
           "why": "A-5 forward fuselage +0.15 m plus the D-9 Jumo 213 installation and its longer pointed spinner ahead of the wing (+0.65 m); the band ends at the wing root leading edge (1.70 m on the A-3 plan) so the wing chord is untouched"
         },
         {
-          "from_m": 4.0,
+          "from_m": 4.62,
           "to_m": 6.6,
           "add_m": 0.55,
           "why": "D-9 aft fuselage plug between the wing trailing edge (3.95 m) and the tailplane leading edge (6.60 m); the tailplane and fin chords are untouched"
         }
       ],
       "fill_holes": true,
-      "close_px": 5
+      "close_px": 4
     },
     "front": {
       "source": "build/blueprint-src/fw190-d9/fw190-d9-front.png",
