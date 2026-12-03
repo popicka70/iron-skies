@@ -227,6 +227,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Forests (new spec 0017) | `iron-skies-wt/forests` / `feature/0017-forests` | C deepseek | `forests.md` | forest data per region + near meshes / mid impostors / far canopy layer, deterministic placement. (R19 east merged `c8258b5`, digest 368b6c10 installed) |
 | Water rollout (spec 0014) | `iron-skies-wt/water-rollout` / `feature/0014-water-rollout` | C deepseek | `water-rollout.md` | water packs for every region (owner priority) |
 | Tempest V (W2-01) | `iron-skies-wt/tempest-v` / `feature/0011-tempest-v` | C deepseek | `tempest-v.md` | wave-2 fighter, all 8 columns; cockpit via the spec 0016 pipeline. (View range merged `c99d31a`: Alps at 92 km, Monte Rosa 102 km) |
+| Fighter cockpits (spec 0016) | `iron-skies-wt/cockpits-fighters` / `feature/0016-cockpits-fighters` | P+ Sol (cap 1500) | `cockpits-fighters.md` | owner accepted the Spitfire round-2 cockpit as the bar (2026-12-03): Bf 109 G-6, then Fw 190 A-8, P-51D, P-47D, Typhoon |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
@@ -240,7 +241,7 @@ first sharded upload is ~8 GiB once — needs owner approval).
   land-cover fallback), GPU-instanced trees with near meshes, mid billboards and a far canopy layer on the terrain
   (today `OsmDetail.cs` scatters ≤ 1,500 trees per tile near the camera only). New spec.
 - **Water surfaces and rivers** — spec 0014 merged; rollout lane above.
-- **Photorealistic cockpits** — spec 0016 rounds 1–2 merged `56a8396` (3D Spitfire IX, 246k tris, live gauges); not yet photoreal — texture-led pass 3 waits for the owner's look; the current cockpits are generic. Per-type cockpits from manuals and reference
+- **Photorealistic cockpits** — spec 0016 rounds 1–2 merged `56a8396` (3D Spitfire IX, 246k tris, live gauges); owner: "the Spitfire cockpit looks good" — accepted as the bar; texture-led pass 3 deferred; rollout to the other fighters in flight; the current cockpits are generic. Per-type cockpits from manuals and reference
   photos (instrument layout, PBR wear, readable gauges driven by the sim), hero types first (Spitfire IX,
   Bf 109 G-6, P-51D, Fw 190 A-8), Sol for the art. New spec.
 - **View range grows with altitude** — spec 0015 merged `c99d31a` (100 km low, 150 km at 6,000 m; follow-ups: weather fog hook, 200 km clear band); today the near terrain chunks end at 10 km (`TerrainWorld.NearRadiusMeters`)
