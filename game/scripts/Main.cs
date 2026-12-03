@@ -27,6 +27,18 @@ public partial class Main : Node3D
 {
     private const double PhysicsDt = 1.0 / 240.0;
 
+    // Scripted strike-test geometry (spec 0011 S5b rework goal 1). The P-47 starts at
+    // StrikeStartNorth on the StrikeEast line at StrikeAltitudeAgl, flies level north, and
+    // releases the 2x500lb pair at StrikeReleaseNorth. The 500 lb bomb falls ~617 m forward
+    // from 250 m AGL at 90 m/s (measured with the StoreSystem free-fall model), so the
+    // release point is that far south of the target cluster at north ~7150.
+    private const double StrikeStartNorth = 6000.0;
+    private const double StrikeReleaseNorth = 6508.0;
+    private const double StrikeEast = 900.0;
+    private const double StrikeAltitudeAgl = 250.0;
+    private const double StrikeSpeed = 90.0;
+    private const int StrikeReportDelayTicks = 2200;
+
     private sealed class Enemy
     {
         public required AircraftSimulator Sim { get; init; }
@@ -257,6 +269,16 @@ public partial class Main : Node3D
     private int _strikeHits;
     private bool _strikeReported;
     private readonly List<Vec3> _strikeDetonations = new();
+    // Strike-test scripted level pass (spec 0011 S5b rework goal 1): the P-47 flies the
+    // real simulator (scripted controls through the normal _sim.Step path) from a start
+    // well south of the target, holds the release altitude and a north heading, and
+    // releases the 2x500lb pair with Controls.Release. The state is a pure function of
+    // the fixed-step tick, so two runs are identical.
+    private double _strikeHoldAltitude;
+    private int _strikeReleaseTick = -1;
+    private string _strikeStoresBefore = "";
+    private string _strikeStoresAfter = "";
+    private bool _strikeAfterCaptured;
     private bool _damageTest;
     private bool _takeoffTest;
     private bool _takeoffTrace;
@@ -719,7 +741,7 @@ public partial class Main : Node3D
         // Godot normally calls _PhysicsProcess once per fixed tick, but feeding the
         // variable callback delta through an accumulator also permits stale controls
         // when it catches up more than one step. Keep the test at exactly one step.
-        if (_takeoffTest)
+        if (_takeoffTest || _strikeTest)
         {
             _accumulator = PhysicsDt;
         }
@@ -907,6 +929,22 @@ public partial class Main : Node3D
                 _playerTarget.FuelDamage);
             _sim.Damage.SetEngineComponents(_playerTarget.EngineDamageByEngine);
             _takeoffObstacles?.Reset();
+            // Store HUD remaining: apply the release/jettison edges once per press so the
+            // per-kind counts stay in step with the StoreSystem (which edge-triggers too).
+            // This runs here (not in ReadControls) so a scripted release (strike test) and a
+            // keyboard release both update the HUD in lockstep with the sim step.
+            if (_release && !_prevReleaseKey)
+            {
+                _storeHud.ApplyRelease();
+            }
+
+            if (_jettison && !_prevJettisonKey)
+            {
+                _storeHud.Clear();
+            }
+
+            _prevReleaseKey = _release;
+            _prevJettisonKey = _jettison;
             _sim.Step(playerControls, PhysicsDt);
             if (_strikeTest)
             {
@@ -1723,46 +1761,66 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// Scripted strike-test pass (spec 0011 S5b goal 5): a level P-47 pass at a fixed
-    /// altitude and speed releases the 2x500lb+108gal pair at a fixed point, then the
-    /// report counts the destroyed targets and the bomb detonations. The aircraft state
+    /// Scripted strike-test pass (spec 0011 S5b rework goal 1): the P-47 flies the real
+    /// simulator with a level-flight autopilot (scripted controls through the normal
+    /// <see cref="AircraftSimulator.Step"/> path, exactly like <c>--takeoff-test</c> — not a
+    /// kinematic pose). It holds the release altitude and a north heading, releases the
+    /// 2x500lb pair with <c>Controls.Release</c> at <see cref="StrikeReleaseNorth"/>, and the
+    /// report logs the stores before/after, each detonation position and the hits. The state
     /// is a pure function of the fixed-step tick, so two runs are identical.
     /// </summary>
     private void RunStrikeTest()
     {
         _strikeTestTick++;
 
-        const double speed = 80.0;
-        const double startNorth = 6700.0;
-        // The 500 lb bomb falls ~386 m forward from 120 m AGL at 80 m/s (measured),
-        // so release 386 m before the target cluster at north 7150.
-        const double releaseNorth = 6764.0;
-        const double capNorth = 7300.0;
-        const double east = 906.0;
+        // Level-flight autopilot (the BomberPilot law without its low-altitude pitch-up):
+        // hold the release altitude and a north heading with shallow corrections. It is a
+        // pure function of the current state, so the pass is deterministic.
+        Vec3 forward = _sim.State.Orientation.Rotate(Vec3.UnitX);
+        Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
+        Vec3 up = -_sim.State.Orientation.Rotate(Vec3.UnitZ);
+        double heading = DeterministicMath.Atan2(forward.X, forward.Y);
+        double pitch = DeterministicMath.Atan2(forward.Z, DeterministicMath.Sqrt(
+            forward.X * forward.X + forward.Y * forward.Y));
+        double bank = DeterministicMath.Atan2(-right.Z, up.Z);
+        double headingError = NormalizeAngle(-heading);
+        double altitudeError = _strikeHoldAltitude - _sim.State.Position.Z;
+        double desiredPitch = DeterministicMath.Clamp(altitudeError * 0.008, -0.11, 0.11);
+        _aileron = DeterministicMath.Clamp(
+            (headingError * 1.1 - bank) * 1.4 - _sim.State.AngularVelocityBody.X * 0.30,
+            -1.0, 1.0);
+        _elevator = DeterministicMath.Clamp(
+            (desiredPitch - pitch) * 2.2 - _sim.State.AngularVelocityBody.Y * 0.45,
+            -1.0, 1.0);
+        _rudder = DeterministicMath.Clamp(
+            headingError * 0.12 - _sim.State.AngularVelocityBody.Z * 0.30, -0.5, 0.5);
+        _throttle = 0.70;
 
-        double north = startNorth + speed * (_tick * PhysicsDt);
-        if (north > capNorth)
+        double north = _sim.State.Position.Y;
+        if (!_strikeReleased && north >= StrikeReleaseNorth)
         {
-            north = capNorth;
-        }
-
-        double ground = _ground.HeightAt(east, north);
-        double altitude = ground + 120.0;
-        _sim.State.Position = new Vec3(east, north, altitude);
-        _sim.State.VelocityEnu = new Vec3(0.0, speed, 0.0);
-        _sim.State.Orientation = Quat.FromHeading(0.0);
-        _sim.State.AngularVelocityBody = Vec3.Zero;
-
-        if (!_strikeReleased && north >= releaseNorth)
-        {
+            // Capture the HUD line before the release step (full loadout) and release the
+            // pair through the normal Controls.Release path into _sim.Step.
+            _strikeStoresBefore = StoreLine();
             _release = true;
             _strikeReleased = true;
-            _strikeReleaseEast = east;
-            GD.Print($"[strike-test] release tick={_tick} north={north:F1} " +
-                     $"alt={altitude:F1} speed={speed:F0}");
+            _strikeReleaseTick = _tick;
+            _strikeReleaseEast = _sim.State.Position.X;
+            GD.Print($"[strike-test] release tick={_tick} north={north:F1} "
+                + $"alt={_sim.State.Position.Z:F1} speed={_sim.Telemetry.SpeedMs:F1} "
+                + $"stores_before='{_strikeStoresBefore}'");
+        }
+        else if (_strikeReleased && !_strikeAfterCaptured)
+        {
+            // The next tick the HUD mirror has applied the release: capture the after line.
+            _strikeStoresAfter = StoreLine();
+            _strikeAfterCaptured = true;
+            GD.Print($"[strike-test] stores_after='{_strikeStoresAfter}'");
         }
 
-        if (!_strikeReported && _tick >= 4800)
+        bool releasedAndSettled = _strikeReleaseTick >= 0
+            && _tick >= _strikeReleaseTick + StrikeReportDelayTicks;
+        if (!_strikeReported && (releasedAndSettled || _tick >= 4800))
         {
             _strikeReported = true;
             int hits = 0;
@@ -1778,7 +1836,9 @@ public partial class Main : Node3D
             var text = new System.Text.StringBuilder();
             text.Append($"[strike-test] hits={hits}/{_missionTargets.Count} " +
                         $"detonations={_strikeDetonations.Count} " +
-                        $"remaining={_sim.Stores.RemainingStores}");
+                        $"remaining={_sim.Stores.RemainingStores} " +
+                        $"stores_before='{_strikeStoresBefore}' " +
+                        $"stores_after='{_strikeStoresAfter}'");
             for (int i = 0; i < _strikeDetonations.Count; i++)
             {
                 Vec3 p = _strikeDetonations[i];
@@ -1788,6 +1848,30 @@ public partial class Main : Node3D
             GD.Print(text.ToString());
             GetTree().Quit();
         }
+    }
+
+    private static double NormalizeAngle(double angle)
+    {
+        while (angle > DeterministicMath.Pi)
+        {
+            angle -= DeterministicMath.TwoPi;
+        }
+
+        while (angle < -DeterministicMath.Pi)
+        {
+            angle += DeterministicMath.TwoPi;
+        }
+
+        return angle;
+    }
+
+    /// <summary>The current "STORES ..." HUD line (or a placeholder when there is none).</summary>
+    private string StoreLine()
+    {
+        var sb = new System.Text.StringBuilder();
+        _storeHud.AppendTo(sb);
+        string line = sb.ToString();
+        return line.Length > 0 ? line.TrimEnd('\n') : "(no stores)";
     }
 
     private MissionState CreateHuntMission() => new()
@@ -2057,20 +2141,9 @@ public partial class Main : Node3D
         _elevator += (pitch - _elevator) * k;
         _aileron += (roll - _aileron) * k;
         _rudder += (yaw - _rudder) * k;
-        // Store HUD remaining: apply the release/jettison edges once per press so the
-        // per-kind counts stay in step with the StoreSystem (which edge-triggers too).
-        if (_release && !_prevReleaseKey)
-        {
-            _storeHud.ApplyRelease();
-        }
-
-        if (_jettison && !_prevJettisonKey)
-        {
-            _storeHud.Clear();
-        }
-
-        _prevReleaseKey = _release;
-        _prevJettisonKey = _jettison;
+        // Store HUD remaining is applied in the fixed step loop (below), not here, so a
+        // scripted release (strike test) and a keyboard release both update the per-kind
+        // counts in lockstep with the StoreSystem release that happens inside _sim.Step.
 
         if (FlightInput.Pressed(FlightAction.Reset)
             || HotasInput.JustPressed(HotasButton.Reset))
@@ -2309,9 +2382,10 @@ public partial class Main : Node3D
             && _patchManager.TryGetPatch(startLocation.LayerId, out startPatch);
         double east = _spawnSet ? _spawnEast
             : mountainStart ? startPatch!.OffsetEast
-            : _strikeStart ? 900.0 : Airfield.East;
+            : _strikeTest ? StrikeEast : _strikeStart ? 900.0 : Airfield.East;
         double north = _spawnSet ? _spawnNorth
             : mountainStart ? startPatch!.OffsetNorth
+            : _strikeTest ? StrikeStartNorth
             : _strikeStart ? 7000.0 : Airfield.SouthThreshold + 120.0;
         bool structuresStart = _structuresTest && _structuresPaths.Count > 0;
         if (structuresStart)
@@ -2381,6 +2455,15 @@ public partial class Main : Node3D
         {
             _sim.SetGearAndFlaps(0.0, 0.0);
         }
+
+        // The strike test holds the release altitude for the whole level pass.
+        _strikeHoldAltitude = _strikeTest ? state.Position.Z : 0.0;
+        _strikeReleaseTick = -1;
+        _strikeReleased = false;
+        _strikeAfterCaptured = false;
+        _strikeStoresBefore = "";
+        _strikeStoresAfter = "";
+        _strikeDetonations.Clear();
 
         BuildStoreHud();
 
