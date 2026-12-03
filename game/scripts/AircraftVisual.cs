@@ -303,6 +303,7 @@ public sealed partial class AircraftVisual : Node3D
             "he111-h16" => 16.40f,
             "p51d-25" => 9.83f,
             "fw190-a8" => 9.00f,
+            "fw190-d9" => 10.20f,
             "p47d-25" => 11.00f,
             "typhoon-1b" => 9.732f,
             "tempest-v" => 10.26f,
@@ -343,6 +344,7 @@ public sealed partial class AircraftVisual : Node3D
             "he111-h16" => 1.75f,
             "p51d-25" => 1.70f,
             "fw190-a8" => 1.65f,
+            "fw190-d9" => 1.75f,
             "p47d-25" => 1.855f,
             "typhoon-1b" => 2.135f,
             "tempest-v" => 2.135f,
@@ -550,7 +552,7 @@ public sealed partial class AircraftVisual : Node3D
                 _heroCockpit = SpitfireMk14Cockpit.Load(
                     this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb");
             }
-            else if (_aircraftId is "bf109-g6" or "fw190-a8" or "p51d-25" or "p47d-25" or "typhoon-1b")
+            else if (_aircraftId is "bf109-g6" or "fw190-a8" or "fw190-d9" or "p51d-25" or "p47d-25" or "typhoon-1b")
             {
                 _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
             }
