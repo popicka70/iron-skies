@@ -223,10 +223,28 @@ Relaunched after the reboot; logs in `~/.cache/iron-skies/orchestration/logs/<la
 | S2a defensive gunners | `iron-skies-wt/s2a` / `feature/0011-s2a-gunners` (round-1 head `e670700`) | L ernie | `s2a-rework-full.md` | **round 2, calibration**: hits per 1,000 rounds to published WWII flexible-gunnery rates (was 100 % on some mounts); tail turret must fire at the 6 o'clock-high attack. |
 | Spec 0012 data pass | `iron-skies-wt/fm-data` / `feature/0012-data-pass` | L ernie | `fm-data-rework-full.md` | **round 2**: orchestrator merged main (gear fix + weather); 3 tests failed after the merge (Fw 190/P-51D full-throttle roll, Bf 109 `hasTorque`). Diagnose per effect, re-measure all numbers on the new gear, try torque/gyro on Spitfire/Typhoon. |
 
-Queued after these (not started): **He 111 takeoff** (still fails after the gear fix: reaches only ~42 m/s in 45 s — thrust/power-curve issue, not gear); **B-25J column 5** (takeoff now works, 1,281 m — validate against a published run and tick); **terrain water planes cut across land in Szczecin and Wrocław** (R16 review; water mask, not structures); **London detail pass with Sol** (the MAI Code 2 models merged 6394202 are massing-level; raise St Paul's, Westminster, Tower Bridge to the Paris bar); S2b gunners in the game; R19 extension east to the North Yorkshire
-coast; London/Paris optional landmarks; tier-A wave 2 fighters (Tempest V, Spitfire XIV, Fw 190 D-9,
-Bf 109 K-4 — cockpits); W2 bombers Ju 52/3m, Bf 110 G-4, B-24J, Halifax; content release with the new
-regions (ADR-0013 incremental packs; the first sharded upload is ~8 GiB once — needs owner approval).
+| Bomber takeoffs | `iron-skies-wt/takeoffs` / `feature/0011-bomber-takeoffs` | P `mai-code-2` (cap 300) | `takeoffs.md` | He 111 takeoff fix (thrust/power, ~42 m/s in 45 s) + B-25J column 5 against a published run |
+| Water and rivers (new spec 0014) | `iron-skies-wt/water` / `feature/water-rivers` | P+ Sol (cap 1200) | `water-rivers.md` | owner: rivers are disconnected pieces, misplaced, rough; water planes cut across land at Szczecin/Wrocław. OSM waterways + riverbanks, connected, smoothed, downhill surface profile |
+| London detail pass | `iron-skies-wt/london-detail` / `feature/0010-london-detail` (local copy of `england-southeast-1944/structures`) | P+ Sol (cap 1000) | `london-detail.md` | St Paul's, Westminster + Elizabeth Tower, Tower Bridge to the Paris bar; Blender via `/tmp/iron-skies-blender.lock` |
+| R19 east extension | `iron-skies-wt/r19-east` / `feature/0010-r19-east` (local copy of R19 `structures`) | C deepseek | `r19-east-full.md` | extend R19 east to the North Yorkshire coast (Whitby, Scarborough, Teesside) |
+
+Queued after these (not started, in order): S2b gunners in the game (after S2a merges); London/Paris optional
+landmarks; tier-A wave 2 fighters (Tempest V, Spitfire XIV, Fw 190 D-9, Bf 109 K-4 — cockpits); W2 bombers
+Ju 52/3m, Bf 110 G-4, B-24J, Halifax; content release with the new regions (ADR-0013 incremental packs; the
+first sharded upload is ~8 GiB once — needs owner approval).
+
+**Owner requests, 2026-12-03 (on the list; order of the queue above unchanged):**
+- **Vegetation / forests** — real forests over the whole theatre (OSM `landuse=forest`/`natural=wood` plus a
+  land-cover fallback), GPU-instanced trees with near meshes, mid billboards and a far canopy layer on the terrain
+  (today `OsmDetail.cs` scatters ≤ 1,500 trees per tile near the camera only). New spec.
+- **Water surfaces and rivers** — started (spec 0014 lane above).
+- **Photorealistic cockpits** — the current cockpits are generic. Per-type cockpits from manuals and reference
+  photos (instrument layout, PBR wear, readable gauges driven by the sim), hero types first (Spitfire IX,
+  Bf 109 G-6, P-51D, Fw 190 A-8), Sol for the art. New spec.
+- **View range grows with altitude** — today the near terrain chunks end at 10 km (`TerrainWorld.NearRadiusMeters`)
+  and the owner sees mountains only ~10 km away; wanted: 80–100 km distant mountains, simplified, at altitude
+  (far terrain rings/clipmap from the 90/250/500 m sets, altitude-dependent radius and fog, horizon
+  silhouettes). New spec.
 
 Leftover worktrees safe to remove (merged): `iron-skies-wt/0013-formation-ai`,
 `iron-skies-wt/fm-realism` (the owner's earlier sessions).
