@@ -2221,10 +2221,24 @@ public partial class Main : Node3D
             && !_strikeStart && !_huntStart && !_bomberStart && !_duel
             && _patchManager is not null
             && _patchManager.TryGetPatch(startLocation.LayerId, out startPatch);
+        // Capital starts (launcher single player): a fixed point in the Europe theatre,
+        // 6 km south of the city centre heading north so the city is ahead. Only when the
+        // Europe theatre is loaded (it owns the patch manager) and no test/mission or
+        // explicit spawn overrides the start.
+        bool capitalStart = startLocation is { East: not null, North: not null }
+            && !_spawnSet
+            && _missionKind == MissionKind.None
+            && !_takeoffTest && !_missionTest && !_damageTest
+            && !_structuresTest
+            && !_strikeStart && !_huntStart && !_bomberStart && !_duel
+            && _patchManager is not null;
+        const double CapitalApproachMeters = 6000.0;
         double east = _spawnSet ? _spawnEast
+            : capitalStart ? startLocation!.East!.Value
             : mountainStart ? startPatch!.OffsetEast
             : _strikeStart ? 900.0 : Airfield.East;
         double north = _spawnSet ? _spawnNorth
+            : capitalStart ? startLocation!.North!.Value - CapitalApproachMeters
             : mountainStart ? startPatch!.OffsetNorth
             : _strikeStart ? 7000.0 : Airfield.SouthThreshold + 120.0;
         bool structuresStart = _structuresTest && _structuresPaths.Count > 0;
@@ -2261,7 +2275,7 @@ public partial class Main : Node3D
         }
 
         double ground = _ground.HeightAt(east, north);
-        bool airborne = _airStart || mountainStart || structuresStart
+        bool airborne = _airStart || mountainStart || capitalStart || structuresStart
             || _strikeStart || _huntStart || _bomberStart || _duel;
         double structuresHeading = structuresStart
             ? _structuresPaths[0].Sample(0.0).Heading : 0.0;
@@ -2272,6 +2286,7 @@ public partial class Main : Node3D
                     ? _spawnAltitude
                     : ground + (structuresStart ? _structuresAgl
                         : mountainStart ? 2500.0
+                        : capitalStart ? 600.0
                         : _strikeStart ? 250.0
                         : _huntStart || _bomberStart || _duel ? 1500.0
                         : 2000.0),

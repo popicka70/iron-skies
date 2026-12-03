@@ -360,7 +360,7 @@ public sealed partial class Launcher : Control
 
         var note = new Label
         {
-            Text = "Mountain starts switch to the Europe theatre. "
+            Text = "Capital and mountain starts switch to the Europe theatre. "
                 + "The theatre itself is chosen in Settings.",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
