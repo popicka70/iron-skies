@@ -1,4 +1,5 @@
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Tests;
@@ -57,20 +58,22 @@ public class GearSupportTests
 
     [Theory]
     [MemberData(nameof(AircraftIds))]
-    public void FullThrottle_RollsOnTheGround(string id)
+    public void TakeoffPilot_RollsOnTheGround(string id)
     {
         AircraftDefinition d = Load(id);
         var sim = new AircraftSimulator(
             d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+        var pilot = new TakeoffPilot(d);
 
         for (int i = 0; i < 10 * 240; i++)
         {
-            sim.Step(new Controls(Throttle: 1.0), Dt);
+            sim.Step(pilot.Compute(sim.State, sim.Telemetry, Dt), Dt);
         }
 
         Assert.True(sim.State.IsFinite);
         Assert.True(sim.State.VelocityEnu.Length > 10.0,
-            $"{id} reached only {sim.State.VelocityEnu.Length:F1} m/s after 10 s at full throttle");
+            $"{id} reached only {sim.State.VelocityEnu.Length:F1} m/s after 10 s "
+            + "with the take-off pilot");
     }
 
     [Fact]

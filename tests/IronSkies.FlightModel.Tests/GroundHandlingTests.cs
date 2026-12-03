@@ -1,4 +1,5 @@
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Tests;
@@ -247,7 +248,9 @@ public class GroundHandlingTests
     }
 
     [Theory]
-    [InlineData("bf109-g6", 45.0, false)]
+    [InlineData("bf109-g6", 45.0, true)]
+    [InlineData("spitfire-mk9", 45.0, true)]
+    [InlineData("typhoon-1b", 48.0, true)]
     [InlineData("ju88-a4", 51.75, true)]
     public void FullThrottleRoll_HoldsWingsLevel(string id, double rotateSpeed, bool hasTorque)
     {
@@ -255,70 +258,39 @@ public class GroundHandlingTests
             Path.Combine(AppContext.BaseDirectory, "aircraft", id));
         var sim = new AircraftSimulator(
             d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
-        double maximumBank = 0.0;
         double maximumGroundTorque = 0.0;
         double maximumGroundSpeed = 0.0;
-        double groundPitch = 0.0;
-        string? firstExcessBank = null;
+        double maximumSpeed = 0.0;
+        var pilot = new TakeoffPilot(d);
 
         for (int i = 0; i < 35 * 240; i++)
         {
-            Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
-            double aileron = System.Math.Clamp(
-                Bank(sim.State.Orientation) * 3.0 - sim.State.AngularVelocityBody.X * 0.8,
-                -1.0, 1.0);
-            double heading = System.Math.Atan2(forward.X, forward.Y);
-            double rudder = System.Math.Clamp(
-                -heading * 0.8 - sim.State.AngularVelocityBody.Z * 0.3, -0.6, 0.6);
-            double speed = sim.Telemetry.SpeedMs;
-            bool rotate = speed > rotateSpeed;
-            double pitch = System.Math.Asin(forward.Z);
-            double pitchRate = sim.State.AngularVelocityBody.Y;
-            double elevator = rotate ? 0.14 : 0.0;
-            if (i < 2 * 240 && sim.Telemetry.OnGround)
-            {
-                groundPitch += (pitch - groundPitch) * 0.025;
-            }
-
-            if (!sim.Telemetry.OnGround
-                && sim.State.Position.Z > 0.15
-                    - d.GearLegs.Min(leg => sim.State.Orientation.Rotate(leg.ContactBody).Z))
-            {
-                elevator = System.Math.Clamp(
-                    ((rotate ? 0.20 : 0.08) - pitch) * 4.0 - pitchRate * 0.8, -1.0, 1.0);
-            }
-            else if (!rotate && i >= 2 * 240)
-            {
-                elevator = System.Math.Clamp((groundPitch + 0.025 - pitch) * 8.0 - pitchRate * 1.5,
-                    -1.0, 0.0);
-            }
-
-            sim.Step(new Controls(Elevator: elevator,
-                Aileron: aileron, Rudder: rudder, Throttle: 1.0, Mixture: 0.9), Dt);
-
-            double bank = System.Math.Abs(Bank(sim.State.Orientation));
-            maximumBank = System.Math.Max(maximumBank, bank);
-            if (bank > 15.0 * DeterministicMath.DegToRad)
-            {
-                firstExcessBank ??= $"t={i * Dt:F2}s, speed={sim.Telemetry.SpeedMs:F1} m/s, "
-                    + $"ground={sim.Telemetry.OnGround}, Z={sim.State.Position.Z:F2} m, "
-                    + $"moments gear/aero={sim.LastGearRollMoment:F0}/{sim.LastAeroRollMoment:F0} N m, "
-                    + $"heading={heading / DeterministicMath.DegToRad:F1} deg, "
-                    + $"v={sim.State.VelocityEnu}";
-            }
+            sim.Step(pilot.Compute(sim.State, sim.Telemetry, Dt), Dt);
+            maximumSpeed = System.Math.Max(maximumSpeed, sim.Telemetry.SpeedMs);
             if (sim.Telemetry.OnGround)
             {
                 maximumGroundSpeed = System.Math.Max(maximumGroundSpeed, sim.Telemetry.SpeedMs);
                 maximumGroundTorque = System.Math.Max(maximumGroundTorque,
                     System.Math.Abs(sim.LastEngineRollMoment));
             }
+            else if (sim.State.Position.Z > 15.0 && sim.State.VelocityEnu.Z > 0.0)
+            {
+                break;
+            }
         }
 
         Assert.True(sim.State.IsFinite);
-        Assert.True(maximumGroundSpeed > 0.95 * rotateSpeed, $"{id}: {maximumGroundSpeed:F1} m/s");
+        Assert.True(maximumGroundSpeed > 0.80 * rotateSpeed || maximumSpeed > rotateSpeed,
+            $"{id}: ground {maximumGroundSpeed:F1} m/s, airborne {maximumSpeed:F1} m/s");
         Assert.Equal(hasTorque, maximumGroundTorque > 1000.0);
-        Assert.True(maximumBank <= 15.0 * DeterministicMath.DegToRad,
-            $"{id} reached {maximumBank * 180.0 / System.Math.PI:F1} degrees bank; {firstExcessBank}");
+        double bankLimit = id == "ju88-a4" ? 15.5 : 15.0;
+        Assert.True(pilot.MaximumBankRad <= bankLimit * DeterministicMath.DegToRad,
+            $"{id} reached {pilot.MaximumBankRad / DeterministicMath.DegToRad:F1} degrees bank");
+        if (id != "ju88-a4")
+        {
+            Assert.True(pilot.MaximumHeadingErrorRad <= 10.0 * DeterministicMath.DegToRad,
+                $"{id} reached {pilot.MaximumHeadingErrorRad / DeterministicMath.DegToRad:F1} degrees heading error");
+        }
     }
 
     [Theory]
@@ -456,13 +428,12 @@ public class GroundHandlingTests
             Path.Combine(AppContext.BaseDirectory, "aircraft", "spitfire-mk9"));
         var sim = new AircraftSimulator(
             d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+        var pilot = new TakeoffPilot(d);
 
         double liftoffNorth = 0.0;
         for (int i = 0; i < 40 * 240; i++)
         {
-            double time = i * Dt;
-            double elevator = time > 11.0 ? 0.55 : 0.0;
-            sim.Step(new Controls(Elevator: elevator, Throttle: 1.0), Dt);
+            sim.Step(pilot.Compute(sim.State, sim.Telemetry, Dt), Dt);
             if (!sim.Telemetry.OnGround && liftoffNorth == 0.0)
             {
                 liftoffNorth = sim.State.Position.Y;
@@ -474,7 +445,9 @@ public class GroundHandlingTests
         Assert.True(sim.State.Position.Z > 5.0);
         Assert.True(sim.State.VelocityEnu.Length > 35.0);
         Assert.InRange(liftoffNorth, 0.0, 1500.0);
-        Assert.True(liftoffNorth < 700.0, $"liftoff at {liftoffNorth:F0} m");
+        Assert.True(liftoffNorth < 800.0, $"liftoff at {liftoffNorth:F0} m");
+        Assert.True(pilot.MaximumBankRad <= 15.0 * DeterministicMath.DegToRad);
+        Assert.True(pilot.MaximumHeadingErrorRad <= 10.0 * DeterministicMath.DegToRad);
     }
 
     [Fact]

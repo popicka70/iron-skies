@@ -18,12 +18,12 @@ public sealed class MultiEngineTests
     // --- absent engines = today -------------------------------------------------
 
     [Theory]
-    [InlineData("spitfire-mk9", 0xB18D679A4D8BCE58UL)]
-    [InlineData("bf109-g6", 0x66EE3896C14C5FDDUL)]
+    [InlineData("spitfire-mk9", 0xBD4D90F7D30AAA90UL)]
+    [InlineData("bf109-g6", 0x52BE228123B69758UL)]
     [InlineData("p51d-25", 0xF38930D1D5535952UL)]
     [InlineData("fw190-a8", 0xE9FA4B19091110EFUL)]
     [InlineData("p47d-25", 0x0A80BAA8975B6AE7UL)]
-    [InlineData("typhoon-1b", 0x5F0B6E752E5CBE35UL)]
+    [InlineData("typhoon-1b", 0x539A184EECD02DECUL)]
     [InlineData("tempest-v", 0x8D6CE48D7FA519F8UL)]
     [InlineData("spitfire-mk14", 0x5DB65549946B62F1UL)]
     public void ShippedSingleEngineAircraft_KeepTheRecordedTrajectory(

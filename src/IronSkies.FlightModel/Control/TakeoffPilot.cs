@@ -1,0 +1,220 @@
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.Control;
+
+/// <summary>
+/// Deterministic take-off pilot for validation runs. It holds the runway heading and
+/// wings level, progressively advances the throttle, raises a tailwheel, rotates at
+/// the configured speed, and then holds the published take-off attitude.
+/// </summary>
+public sealed class TakeoffPilot
+{
+    private const double TailUpSpeedFraction = 0.80;
+    private const double RotationTargetRad = 0.20;
+    private readonly AircraftDefinition _definition;
+    private readonly bool _tricycle;
+    private readonly double _singleEngineRotationSign;
+    private readonly double _groundPitchTargetRad;
+    private double _elapsedSeconds;
+    private double _initialAltitudeM;
+    private double _groundPitchRad;
+    private double _targetHeadingRad;
+    private bool _initialized;
+    private bool _groundPitchCaptured;
+
+    public TakeoffPilot(AircraftDefinition definition)
+    {
+        _definition = definition;
+        _tricycle = TryGetTricycleGeometry(
+            definition, out GearLeg nose, out double mainX, out double mainZ);
+        _groundPitchTargetRad = _tricycle
+            ? DeterministicMath.Atan2(
+                mainZ - nose.ContactBody.Z, nose.ContactBody.X - mainX)
+            : 0.0;
+        _singleEngineRotationSign = definition.EngineCount == 1
+            ? definition.EngineUnits[0].RotationSign
+            : 0.0;
+    }
+
+    public double MaximumBankRad { get; private set; }
+    public double MaximumHeadingErrorRad { get; private set; }
+    public double RotateSpeedMs => _definition.Takeoff.RotateSpeedMs;
+
+    public Controls Compute(
+        AircraftState state, FlightTelemetry telemetry, double dt)
+    {
+        Vec3 forward = state.Orientation.Rotate(Vec3.UnitX);
+        Vec3 right = state.Orientation.Rotate(Vec3.UnitY);
+        Vec3 up = -state.Orientation.Rotate(Vec3.UnitZ);
+        double heading = DeterministicMath.Atan2(forward.X, forward.Y);
+        double pitch = DeterministicMath.Atan2(
+            forward.Z,
+            DeterministicMath.Sqrt(forward.X * forward.X + forward.Y * forward.Y));
+        Vec3 horizonUp =
+            (Vec3.UnitZ - forward * forward.Z).NormalizedOrZero();
+        double bank = horizonUp.LengthSquared > 0.5
+            ? DeterministicMath.Atan2(right.Dot(horizonUp), up.Dot(horizonUp))
+            : 0.0;
+
+        if (!_initialized)
+        {
+            _targetHeadingRad = heading;
+            _initialAltitudeM = state.Position.Z;
+            _groundPitchRad = pitch;
+            _initialized = true;
+        }
+
+        _elapsedSeconds += dt;
+        if (telemetry.OnGround && _elapsedSeconds < 2.0)
+        {
+            double alpha = DeterministicMath.Clamp(dt * 6.0, 0.0, 1.0);
+            _groundPitchRad += (pitch - _groundPitchRad) * alpha;
+            _groundPitchCaptured = true;
+        }
+        else if (!_groundPitchCaptured)
+        {
+            _groundPitchRad = pitch;
+            _groundPitchCaptured = true;
+        }
+
+        double headingError = NormalizeAngle(_targetHeadingRad - heading);
+        MaximumBankRad = DeterministicMath.Max(
+            MaximumBankRad, DeterministicMath.Abs(bank));
+        MaximumHeadingErrorRad = DeterministicMath.Max(
+            MaximumHeadingErrorRad, DeterministicMath.Abs(headingError));
+
+        double aileron = DeterministicMath.Clamp(
+            bank * 3.0 - state.AngularVelocityBody.X * 0.8, -1.0, 1.0);
+        bool clockwiseSingle = _singleEngineRotationSign > 0.0;
+        double rudderLimit = telemetry.OnGround && !clockwiseSingle ? 0.6 : 1.0;
+        double rudder = DeterministicMath.Clamp(
+            headingError * (clockwiseSingle ? 1.0 : 0.8)
+                - state.AngularVelocityBody.Z * (clockwiseSingle ? 0.8 : 0.3),
+            -rudderLimit, rudderLimit);
+        double pitchRate = state.AngularVelocityBody.Y;
+        double speed = telemetry.SpeedMs;
+        double rotateSpeed = _definition.Takeoff.RotateSpeedMs;
+        bool rotate = speed >= rotateSpeed;
+        double targetPitch = _groundPitchRad;
+        double elevator;
+
+        if (rotate)
+        {
+            bool clearOfRunway = state.Position.Z > _initialAltitudeM + 0.5;
+            if (!_tricycle && !clearOfRunway)
+            {
+                elevator = 0.14;
+            }
+            else
+            {
+                double pitchTarget = _definition.Takeoff.PitchTargetRad
+                    ?? (_tricycle ? _groundPitchTargetRad + 8.0 * DeterministicMath.DegToRad
+                        : RotationTargetRad);
+                double progress = DeterministicMath.Clamp(
+                    (speed - rotateSpeed) / 1.0, 0.0, 1.0);
+                targetPitch = _groundPitchRad
+                    + (pitchTarget - _groundPitchRad) * progress;
+                double targetPitchRate = DeterministicMath.Clamp(
+                    (targetPitch - pitch) * 2.0, -0.12, 0.12);
+                targetPitchRate = DeterministicMath.Clamp(
+                    targetPitchRate, -0.12,
+                    DeterministicMath.Max(0.0, (pitchTarget - pitch) * 2.0));
+                elevator = DeterministicMath.Clamp(
+                    (targetPitchRate - pitchRate) * 8.0, -1.0, 1.0);
+            }
+        }
+        else if (!telemetry.OnGround)
+        {
+            elevator = DeterministicMath.Clamp(
+                (0.08 - pitch) * 4.0 - pitchRate * 0.8, -1.0, 1.0);
+        }
+        else
+        {
+            if (!_tricycle && speed >= rotateSpeed * TailUpSpeedFraction)
+            {
+                double progress = DeterministicMath.Clamp(
+                    (speed - rotateSpeed * TailUpSpeedFraction)
+                    / (rotateSpeed * (1.0 - TailUpSpeedFraction)),
+                    0.0, 1.0);
+                targetPitch = _groundPitchRad
+                    - 0.005 * progress;
+            }
+            else if (_elapsedSeconds < 2.0)
+            {
+                targetPitch = _groundPitchRad;
+            }
+            else
+            {
+                targetPitch = _groundPitchRad + 0.025;
+            }
+
+            elevator = DeterministicMath.Clamp(
+                (targetPitch - pitch) * 8.0 - pitchRate * 1.5, -1.0, 0.0);
+        }
+
+        double throttleProgress = DeterministicMath.Clamp(
+            _elapsedSeconds / _definition.Takeoff.ThrottleRampSeconds, 0.0, 1.0);
+        double throttle = 0.50 + 0.50 * throttleProgress;
+        return new Controls(
+            Elevator: elevator,
+            Aileron: aileron,
+            Rudder: rudder,
+            Throttle: throttle,
+            Flaps: _definition.Takeoff.Flaps,
+            GearDown: 1.0,
+            Radiator: 0.5,
+            Mixture: 0.9);
+    }
+
+    private static bool TryGetTricycleGeometry(
+        AircraftDefinition definition,
+        out GearLeg nose,
+        out double mainX,
+        out double mainZ)
+    {
+        double sumMainX = 0.0;
+        double sumMainZ = 0.0;
+        int mainCount = 0;
+        foreach (GearLeg leg in definition.GearLegs)
+        {
+            if (leg.Braked)
+            {
+                sumMainX += leg.ContactBody.X;
+                sumMainZ += leg.ContactBody.Z;
+                mainCount++;
+            }
+        }
+
+        mainX = mainCount > 0 ? sumMainX / mainCount : 0.0;
+        mainZ = mainCount > 0 ? sumMainZ / mainCount : 0.0;
+        nose = null!;
+        foreach (GearLeg leg in definition.GearLegs)
+        {
+            if (leg.Steerable
+                && !leg.Braked
+                && leg.ContactBody.X > mainX
+                && (nose is null || leg.ContactBody.X > nose.ContactBody.X))
+            {
+                nose = leg;
+            }
+        }
+
+        return nose is not null;
+    }
+
+    private static double NormalizeAngle(double angle)
+    {
+        while (angle > DeterministicMath.Pi)
+        {
+            angle -= DeterministicMath.TwoPi;
+        }
+
+        while (angle < -DeterministicMath.Pi)
+        {
+            angle += DeterministicMath.TwoPi;
+        }
+
+        return angle;
+    }
+}

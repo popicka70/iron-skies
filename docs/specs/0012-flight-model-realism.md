@@ -99,6 +99,12 @@ implemented** (verified by reading the code, 2026-12-02):
    `DeterministicMath.Pow`/`Exp`/`Log` (no `System.Math` transcendentals, no FMA), so a
    Linux server and a Windows client agree bit-for-bit; the wind is sampled at AGL
    (`MSL − IGroundSurface.HeightAt`, the same `AirfieldSurface` source on both sides).
+8. [x] **Scripted take-off pilot.** `Control/TakeoffPilot.cs` is the shared
+   engine-free pilot for `--takeoff-test` and aircraft-validation tests: a four-second
+   throttle advance, heading hold with rudder, wings-level with aileron, tail-up before
+   rotation for tail-draggers, and the existing rate-limited tricycle attitude loop.
+   The published `takeoff` object is loaded into `AircraftDefinition`. Every measured
+   aircraft still reaches 15 m AGL.
 
 ## Acceptance and verification
 
@@ -106,7 +112,7 @@ implemented** (verified by reading the code, 2026-12-02):
 dotnet test                 # all green, new tests included, count only grows
 dotnet build game/IronSkies.Game.csproj
 # determinism + allocation are covered by the existing suite; the new terms default off
-godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 832 m (unchanged)
+godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 612 m Spitfire
 godot --headless --path game scenes/Main.tscn -- --mission-test   # landed=1
 ```
 
@@ -217,11 +223,54 @@ which a 2-D table is needed for the steeper rise.
 - **Effects now on (data pass, 2026-12-03).** The 9 merged aircraft set the new
   coefficients (guns, propeller inertia/rotation, adverse yaw, roll-from-rudder,
   ground effect, propwash lift); the propwash-on-tail is left 0 (the fixed-elevator
-  takeoff test over-rotates) and the gyro is off on the Spitfire/Typhoon (the test
-  can't hold the roll). Players will notice the recoil, the propwash lift at high
-  power and the ground effect near the runway; the gyro/propwash-on-tail stay
-  opt-in until a pilot model (spec 0013) can use them. The model work was the
-  enabler; the data pass is the payoff.
+  takeoff test over-rotates). The scripted pilot now holds torque/gyro for the
+  Spitfire, Typhoon and Bf 109, so their real propeller rotation is enabled. Players
+  will notice the recoil, propeller swing, propwash lift and ground effect. The model
+  work was the enabler; the data pass is the payoff.
+- **Scripted take-off pilot (2026-12-03).** The
+  [Spitfire IX Pilot's Notes, AP 1565J, printed p. 22](https://stephentaylorhistorian.com/wp-content/uploads/2020/04/spitfire-ix-xi-xvi.pdf)
+  say to open to the take-off setting and warn of a left swing which rudder can check.
+  The Typhoon I A/IB notes, AP 1804A, printed p. 18, are more explicit about throttle:
+  with 30° flap a strong starboard swing requires the throttle to be "opened
+  progressively as speed increases". The shared pilot therefore advances the throttle
+  from half to full over four seconds instead of applying an open-loop full-throttle
+  step. The controls are still a validator, not a tactical pilot. The simulator exposes
+  only a common brake command, so it uses the model's steerable-wheel rudder below
+  aerodynamic authority; there is no fictitious differential brake channel.
+
+  Harness change, measured with
+  `godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft <id>`:
+
+  | Aircraft | Before: run / lift-off speed / max bank / max heading error | Pilot: run / lift-off speed / max bank / max heading error |
+  | --- | --- | --- |
+  | Spitfire LF Mk IX | 634 m / 38.5 m/s / 1.93° / 0.80° | 613 m / 38.5 m/s / 1.93° / 0.81° |
+  | P-51D-25 | 670 m / 36.0 m/s / 6.78° / 6.35° | 596 m / 36.0 m/s / 6.75° / 6.39° |
+  | Bf 109 G-6 | 823 m / 37.3 m/s / 1.65° / 0.77° | 702 m / 37.3 m/s / 1.65° / 0.76° |
+  | Fw 190 A-8 | 878 m / 36.0 m/s / 1.32° / 0.30° | 812 m / 36.0 m/s / 1.32° / 0.30° |
+  | P-47D-25 | 1,164 m / 39.8 m/s / 6.07° / 6.03° | 1,157 m / 39.8 m/s / 6.71° / 10.40° |
+  | Typhoon Mk Ib | 723 m / 36.0 m/s / 1.36° / 0.58° | 654 m / 36.0 m/s / 1.36° / 0.58° |
+  | Ju 88 A-4 | 1,162 m / 41.4 m/s / 2.81° / 5.47° | 929 m / 41.4 m/s / 2.80° / 5.51° |
+  | B-26B | 1,177 m / 62.0 m/s / 6.97° / 3.19° | 1,177 m / 62.0 m/s / 6.98° / 3.30° |
+  | C-47 | 683 m / 39.1 m/s / 1.33° / 0.53° | 695 m / 40.2 m/s / 1.34° / 0.57° |
+  | B-17G | 1,174 m / 58.3 m/s / 6.79° / 2.13° | 1,174 m / 58.3 m/s / 6.75° / 2.15° |
+  | B-25J | 1,179 m / 56.5 m/s / 6.89° / 1.56° | 1,179 m / 62.2 m/s / 6.94° / 1.52° |
+  | A-20G | 1,181 m / 59.6 m/s / 7.45° / 1.68° | 1,181 m / 59.6 m/s / 7.45° / 1.67° |
+  | He 111 H-16 | 897 m / 52.0 m/s / 1.33° / 0.45° | 823 m / 50.2 m/s / 1.38° / 0.53° |
+  | Lancaster B.I | 1,183 m / 60.9 m/s / 7.30° / 1.36° | 1,183 m / 60.9 m/s / 7.30° / 1.36° |
+
+  The default Spitfire run is therefore **613 m**. The B-25J's stricter lift-off report
+  is at 62.2 m/s (the first sustained gear-clearance event); its old 56.5 m/s event was
+  a bounce below the 15 m acceptance point.
+- **Torque/gyro restored (2026-12-03).** The Merlin Spitfire uses `cw` (Key.Aero's
+  Merlin description, seen from the cockpit; AP 1565J records the left swing), the
+  Sabre Typhoon uses `ccw` inferred from AP 1804A's starboard swing, and the DB 605
+  Bf 109 uses `cw` (the captured Bf 109 trial explicitly states clockwise from the
+  cockpit). Clockwise singles use the pilot's stronger, more damped rudder loop.
+  Results to 15 m: Spitfire 612 m, lift 38.3 m/s, max bank 8.61°, max heading error
+  5.88°; Typhoon 647 m, 36.0 m/s, 7.15°, 7.58°; Bf 109 728 m, 36.7 m/s, 11.28°,
+  8.12°. The Bf 109 alone reduces estimated propeller inertia 18 → 9 kg·m²; torque
+  remains on and all three meet the <15° bank / <10° heading gates. The final default
+  Spitfire golden is **612 m**.
 - **Multiplayer + turbulence.** The gust state is not in the network snapshot. Before
   turbulence is enabled in multiplayer the server must own it (or send the seed and
   params), otherwise client predictions will drift from the server.
@@ -273,3 +322,5 @@ which a 2-D table is needed for the steeper rise.
 - 2026-12-03 — step 7 rework (deterministic Exp/Log): `Weather.cs` used `System.Math.Pow`/`Exp`, whose results feed `WindVelocityEnu`/`TurbulenceIntensity` on every simulator step (server and predicting client). libm `exp`/`pow` are not guaranteed bit-identical across C runtimes, so a Linux server and a Windows client could drift. Added `DeterministicMath.Exp` (Cody–Waite ln2 reduction + 13-term Taylor + exact 2^k), `Log` (mantissa split to [√½, √2) + 10-term 2·atanh series + k·ln2) and `Pow(x,y) = Exp(y·Log x)` (x > 0) using only IEEE `+ − × ÷`, comparisons and exact power-of-two scaling (no FMA, no `System.Math`); `Weather.cs` now uses them. Measured ≤ 3e-16 relative vs `System.Math` (Exp on [−50, 5], Log on [1e-6, 1e6], Pow bases 0–1e3 / exponents 0–1). The wind altitude source is now an explicit `WeatherPreset.WindAltitudeAgl(msl, ground)` helper used by the server, the client and single player, so both sides sample at the same AGL from the same `AirfieldSurface` source. 9 new tests (Exp/Log/Pow dense-grid accuracy, special values, determinism, no-alloc, AGL agreement); 382 tests green, calm golden unchanged.
 - 2026-12-03 — data-pass rework (re-measured on the merged gear fix 02ebc2e + weather): the earlier numbers were on the old gear and are void. Bisected the 3 new-gear failures by zeroing one key at a time (10 s full-throttle roll): **fw190-a8** all-on 2.45 / all-off 32.56 / gyro-off 1.35 / rotation-none 31.74 → the **torque** is the culprit (gyro slightly helping), so rotation → none (no torque scale; needs a pilot model, spec 0013); **p51d-25** all-on 8.38 / all-off 34.42 / gyro-off 16.49 / propwash-off 12.17 → the **gyro** dominates, so propI 27 → 10 (sweep 0→16.49, 5→13.43, 10→10.71, 15→9.33, 20→8.52, 27→8.38; 10 keeps a meaningful gyro and clears the >10 m/s gate); **bf109-g6** `FullThrottleRoll_HoldsWingsLevel` hasTorque is data-derived (the DB 605 is a real right-hand-rotating engine with take-off torque) → expectation false → true (55.8 m/s, 8.8° bank still pass). **Torque/gyro on the Spitfire/Typhoon (task 3):** with the new gear the headless full-pilot take-off is controlled for both (Spitfire max bank 7.3°/heading 4.2°, Typhoon 6.1°/3.2°, no ground loop), but each breaks a different unit-test gate — the Spitfire fixed-elevator `SpitfireTakeoff_RotatesAndLeavesTheGround` rolls over (180° bank, no aileron) and the Typhoon throttle-only `FullThrottle_RollsOnTheGround` fails (4.93 m/s, huge 53 kg·m² prop) — so both stay rotation none. `propwashTailFactor` stays 0 (the 0.55-elevator test over-rotates). Re-measured every number on this branch (effects on vs main effects-off, new gear): take-off spitfire 634/686, bf109 fail/805, fw190 878/1154, p51d 670/707, p47 1164/1170, typhoon 723/880, ju88 1162/1181 (×3 identical), c47 683/761, b26b 1182/1181 m; one-engine-out (effects on / off) b26b 20.5 m/−11.1° / 20.0/−8.1, c47 17.9/−9.0 / 17.8/−7.1, ju88 8.7/−2.3 / 8.9/−0.8 (all in bound); level/climb/stall unchanged (analytical). 459 tests green (2 golden hashes updated: fw190, p51d); `--mission-test` landed=1, `--formation-test` unchanged, determinism/allocation green. The bf109 headless take-off is marginal on the real airfield with the torque (flat-ground full-pilot lifts off at 803 m inside the 1230 m usable runway; the real headless with warm-up settles back) — a placeholder not in the validated set, reported not hidden.
 - 2026-12-03 — step 7 follow-up (spec 0015 remaining work 3): the weather preset now also carries an optional meteorological visibility `visibilityKm` (5 % contrast) and haze-layer top `hazeTopM` (loader + finite/positive validation in `Weather.cs`; the `WeatherVisibility` Koschmieder helper `sigma = 3.912/V` with exponential haze thinning above the top lives in the engine-free core). This is **visual only, never fed to the simulator** — it drives the depth-fog density and the far-mesh outer band in `Main.UpdateViewRange` (up to 200 km in clear air at altitude), not the wind/turbulence. The `TypeWeather` message appends the two values as extra doubles (NaN = absent) with a length check so the pre-spec layout still parses; a multiplayer client rebuilds the identical preset and derives the same visibility. `--visibility <km>` overrides it like `--wind`. Absent key = the altitude-only view-range curve, bit-identical. 11 new tests (loader absent/present/validation, Koschmieder, message round-trip/old-layout); 485 tests green.
+- 2026-12-03 — step 8: reusable deterministic/zero-allocation scripted take-off pilot in the engine-free core, wired into `--takeoff-test` and the aircraft-level Spitfire/ground-handling tests. Progressive half-to-full throttle, rudder heading hold, aileron wings-level, tail-up/rotation and tricycle closed-loop rotation reuse data-loaded take-off profiles. The first-contact torque transmission trace remains fixed-input. All 14 aircraft reach 15 m; default Spitfire **634 m → 613 m**. *(this commit)*
+- 2026-12-03 — torque/gyro data restoration: Merlin/DB 605 `cw`, Sabre `ccw`; scripted pilot with stronger damped clockwise rudder control holds Spitfire 612 m (8.61°/5.88°), Typhoon 647 m (7.15°/7.58°), Bf 109 728 m (11.28°/8.12°). Bf 109 propeller inertia 18 → 9 kg·m² is the only reduction; all three take off controlled. *(this commit)*

@@ -59,12 +59,31 @@ marked as such.
 | Clean stall, 16,783 kg | **183.5 km/h** (114 mph) | 114 mph landing speed (flaps) | matched to the landing figure; clean stall not published separately |
 | Service ceiling | not modelled/tested | 21,700 ft | gap |
 | Range | not modelled | 1,150 mi at 214 mph | gap (no fuel-flow cruise test) |
-| Take-off run (`--takeoff-test --aircraft b26b`) | **1,210 m** (35 s) | ~869 m (2,850 ft at 36,000 lb) | +39 % (shared constant-efficiency propeller and the 16 kN static-thrust cap; the level-speed/climb/stall anchors are unaffected) |
+| Take-off at shipped 13,500 kg, flaps up | **1,177 m** to 15 m AGL (35 s), lift-off 1,087 m / 62.0 m/s | 28,000 lb: 1,650 ft ground / 2,250 ft to 50 ft; 32,000 lb: 2,200 / 3,050 ft | no exact tabulated match; shipped mass is 29,762 lb |
+| Take-off at matching 36,000 lb, flaps up (temporary test override) | lift-off **1,131 m / 56.9 m/s**; 15.5 m AGL seen at 1,184 m while already descending; run subsequently overruns | 2,950 ft (899 m) ground run / 4,000 ft (1,219 m) to 50 ft | lift-off **+25.8 %**; no clean 50 ft climb |
 | One engine out (14.5 t, 1,500 m, 20 s) | bounded: altitude error ≤ 260 m, heading within ±12° | — | recorded behaviour, not a single-engine ceiling |
 
 The aero table is a physical polar (`CD0 + CL²/(πeAR)` plus a post-stall
 separation rise); the induced-drag term is tuned, not the CLmax
 (playbook lesson 9).
+
+The old 2,850 ft / 869 m comparison is not supported by the published
+source. The AAF *Tactical Planning Characteristics & Performance Chart*,
+20 July 1943, B-26 sheet (chart 4, PDF page 9), tabulates the B-26B-20/C-20
+long-wing case at 28,000 lb (1,650 ft ground / 2,250 ft to 50 ft), 32,000 lb
+(2,200 / 3,050 ft), 36,000 lb (2,950 / 4,000 ft) and 38,200 lb
+(4,300 / 6,000 ft), hard surface/no wind. Source:
+<https://www.generalstaff.org/CDA/Air/WW2_Charts/TPCPC_20-JUL-1943.pdf>.
+The chart does not state a flap setting, while the shipped sim profile is
+flaps up. The Museum of Flight Pilot Training Manual's short-field technique
+uses about 30° flaps, so its procedure is not a match either.
+
+**Verdict:** retain column 5, but do not claim the unsupported 869 m target.
+The shipped configuration reaches 15 m; at the chart's 36,000 lb weight the
+new pilot lifts off 25.8 % long and does not establish a clean 50 ft climb.
+This is insufficient evidence for a one-sided B-26B data adjustment:
+increasing power, lift or flap effectiveness would break the already-matched
+speed/climb/stall anchors. No B-26B data was changed.
 
 ## Gear and stance
 

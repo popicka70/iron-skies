@@ -94,11 +94,12 @@ to the published clean stall at the loaded weight — it is an estimate, flagged
 
 `godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft typhoon-1b`
 
-**723 m** (21 s, 62.8 m/s) with the spec 0012 effects on; **880 m** (23 s, 69.5 m/s)
-with the new effects off (main, new gear). The Fw 190 and P-47
-sim take-off runs are similarly conservative against their published figures
-because the sim's ground model does not model propeller slipstream over the wing
-or the full take-off flap schedule.
+**647 m** (20 s, 58.6 m/s) to 15 m AGL with the spec 0012 scripted pilot, torque and
+gyro enabled (lift-off 217 m at 36.0 m/s). Maximum bank is **7.15°** and maximum
+heading error **7.58°**, with no ground loop. Physical-state hash
+`785DDC72173EC74A`. The Fw 190 and P-47 sim take-off runs are similarly conservative
+against their published figures because the sim's ground model does not model the
+full take-off flap schedule.
 
 ## Cockpit
 
@@ -155,7 +156,7 @@ dynamic checks (take-off, recoil) are re-validated.
 | --- | --- | --- |
 | Propeller diameter | 4.27 m | de Havilland 4-blade |
 | Propeller inertia | 53 kg\u00b2 | estimate (large 4-blade + spinner) |
-| Rotation (torque) | none | gyro/torque off \u2014 the 0.55-elevator take-off unit test can't hold the roll for the huge 4.27 m prop (needs a pilot model, spec 0013) |
+| Rotation (torque) | ccw | Sabre opposite-hand rotation, `ccw` from the pilot's view, inferred from AP 1804A's strong starboard swing at 30° flap |
 | cnAileronPerRad | \u22120.0135 | adverse yaw, estimate |
 | clRudderPerRad | 0.012 | roll from rudder, estimate |
 | GroundEffectStrength | 1.0 | McCormick \u03c6 (full textbook factor) |
@@ -164,6 +165,9 @@ dynamic checks (take-off, recoil) are re-validated.
 | Hispano Mk II | 0.130 kg, gas 1.37 | Hispano 20 mm M-Geschoss \u2248 0.130 kg; gas 1 + 1.5\u00b7charge/mass |
 
 Recoil while all guns fire at 160 m/s: **\u2248 1.25 m/s\u00b2** (4 guns, 6.5 kN avg).
-Take-off **723 m** (21 s, 62.8 m/s) with the new effects on; **880 m** (23 s, 69.5 m/s)
-with the new effects off (main, new gear). The ground effect + propwash shorten the run;
-the torque/gyro stay off (see Rotation).
+AP 1804A, *Pilot's Notes for Typhoon Marks IA and IB, Sabre II or IIA*, printed
+p. 18: with flaps 30° there is a "strong tendency to swing to starboard", and the
+throttle must be opened progressively. The page does not state the engine hand
+explicitly; `ccw` is the direction consistent with that primary swing observation.
+Source scan:
+<https://stephentaylorhistorian.com/wp-content/uploads/2020/04/typhoon-1a1b.pdf>.
