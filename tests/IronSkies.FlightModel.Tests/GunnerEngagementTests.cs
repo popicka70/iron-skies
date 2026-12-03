@@ -17,10 +17,15 @@ namespace IronSkies.FlightModel.Tests;
 /// sector is never fired at) and the friendly-fire gate (a wingman in the line of fire
 /// blocks the burst) are checked. Every number is measured on this branch.
 ///
-/// <para>Accuracy (rework): the gunner's projectile direction carries three independent
-/// error sources (aim steadiness, lead-estimation error, gun dispersion; see
-/// <see cref="GunnerSystem"/>), so the hit rate is the operational WWII few-per-1,000, not
-/// the near-100 % of a perfect lead. The level fighter breaks away at <see cref="BreakRange"/>
+/// <para>Accuracy (rework 3): the gunner's projectile direction carries a <b>per-burst
+/// lead bias</b> (drawn once at burst start, decaying during the burst — the gunner walks
+/// the burst onto the target from the tracers), a <b>slowly varying aim wobble</b> (a
+/// band-limited signal per mount, not white per-round noise) and the <b>gun's dispersion
+/// cone</b> per round (see <see cref="GunnerSystem"/>). The rounds of one burst are
+/// therefore tightly grouped around the burst's bias, so the table also reports the
+/// <b>within-burst angular spread</b> (std dev of the round directions in a burst, mrad):
+/// it is close to the dispersion plus the wobble, not the ~4° per-round cone of
+/// independent redraws. The level fighter breaks away at <see cref="BreakRange"/>
 /// instead of flying through the bomber (a real fighter extends after its pass), so the
 /// closest 1,000 m is a firing envelope, not a 0 m fly-through.</para>
 /// </summary>
@@ -38,6 +43,8 @@ public sealed class GunnerEngagementTests
         public bool InWindow;
         public bool Hit;
         public int Mount;
+        public int Burst;
+        public Vec3 Dir;   // launch direction (shooter velocity removed)
     }
 
     private sealed class MountStat
@@ -46,6 +53,7 @@ public sealed class GunnerEngagementTests
         public int RoundsFired;
         public int RoundsInWindow;
         public int Hits;
+        public double BurstSpreadMrad;
     }
 
     private sealed class Engagement
@@ -81,10 +89,11 @@ public sealed class GunnerEngagementTests
     /// </summary>
     private static Engagement Run(
         GunnerSkill skill, bool sixOclockHigh, int seconds = 60,
-        GunnerFriend? friend = null, Vec3? friendOffset = null, bool recordProjectiles = true)
+        GunnerFriend? friend = null, Vec3? friendOffset = null, bool recordProjectiles = true,
+        ulong seed = 0x5EED1234UL)
     {
         GunMountDefinition[] mounts = B17Mounts();
-        var gunner = new GunnerSystem(mounts, 0x5EED1234UL) { Skill = skill };
+        var gunner = new GunnerSystem(mounts, seed) { Skill = skill };
 
         // B-17 level at 7,000 m, 70 m/s along +X (east); the gunner only needs pose/velocity.
         // Body frame is +X forward, +Y right, +Z down; the world is +Z up, so the level
@@ -131,7 +140,15 @@ public sealed class GunnerEngagementTests
                     int id = gunner.ProjectileIdAt(p);
                     if (!rounds.TryGetValue(id, out RoundTrack? rt))
                     {
-                        rt = new RoundTrack { Mount = gunner.ProjectileMountAt(p), InWindow = range <= WindowRange };
+                        // Launch direction: the projectile velocity minus the shooter's own
+                        // velocity (the B-17's 70 m/s), so the round direction is the gun's.
+                        rt = new RoundTrack
+                        {
+                            Mount = gunner.ProjectileMountAt(p),
+                            InWindow = range <= WindowRange,
+                            Burst = gunner.ProjectileBurstAt(p),
+                            Dir = (gunner.ProjectileVelocityAt(p) - b17Vel).NormalizedOrZero(),
+                        };
                         rounds[id] = rt;
                     }
 
@@ -225,6 +242,13 @@ public sealed class GunnerEngagementTests
             total++;
         }
 
+        // Within-burst angular spread per mount (rework 3): the std dev of the round
+        // directions inside each burst, averaged over the bursts (rounds < 3 skipped).
+        for (int m = 0; m < mounts.Length; m++)
+        {
+            stats[m].BurstSpreadMrad = BurstSpreadMrad(rounds, m);
+        }
+
         return new Engagement
         {
             Mounts = stats,
@@ -236,16 +260,66 @@ public sealed class GunnerEngagementTests
         };
     }
 
+    /// <summary>Mean within-burst direction std dev (mrad) of a mount's rounds, over the bursts with >= 3 rounds.</summary>
+    private static double BurstSpreadMrad(Dictionary<int, RoundTrack> rounds, int mount)
+    {
+        var byBurst = new Dictionary<int, List<Vec3>>();
+        foreach (RoundTrack rt in rounds.Values)
+        {
+            if (rt.Mount != mount)
+            {
+                continue;
+            }
+
+            if (!byBurst.TryGetValue(rt.Burst, out List<Vec3>? l))
+            {
+                l = new List<Vec3>();
+                byBurst[rt.Burst] = l;
+            }
+
+            l.Add(rt.Dir);
+        }
+
+        double sum = 0.0;
+        int n = 0;
+        foreach (List<Vec3> dirs in byBurst.Values)
+        {
+            if (dirs.Count < 3)
+            {
+                continue;
+            }
+
+            Vec3 mean = Vec3.Zero;
+            for (int i = 0; i < dirs.Count; i++)
+            {
+                mean += dirs[i];
+            }
+
+            mean = mean.NormalizedOrZero();
+            double varSum = 0.0;
+            for (int i = 0; i < dirs.Count; i++)
+            {
+                double a = AngleBetween(dirs[i], mean);
+                varSum += a * a;
+            }
+
+            sum += DeterministicMath.Sqrt(varSum / dirs.Count);
+            n++;
+        }
+
+        return n > 0 ? sum / n * 1000.0 : 0.0;
+    }
+
     private static string Table(Engagement e, string title)
     {
         var sb = new StringBuilder();
         sb.AppendLine(title);
-        sb.AppendLine("mount      acquired  rounds  inWindow  hits  per1000");
+        sb.AppendLine("mount      acquired  rounds  inWindow  hits  per1000  burstSpread");
         for (int i = 0; i < e.Mounts.Length; i++)
         {
             MountStat s = e.Mounts[i];
             double per1000 = s.RoundsInWindow > 0 ? 1000.0 * s.Hits / s.RoundsInWindow : 0.0;
-            sb.AppendLine($"{B17Mounts()[i].Name,-10} {s.AcquiredTime,8:F2}  {s.RoundsFired,6}  {s.RoundsInWindow,8}  {s.Hits,4}  {per1000,7:F1}");
+            sb.AppendLine($"{B17Mounts()[i].Name,-10} {s.AcquiredTime,8:F2}  {s.RoundsFired,6}  {s.RoundsInWindow,8}  {s.Hits,4}  {per1000,7:F1}  {s.BurstSpreadMrad,10:F1}");
         }
 
         sb.AppendLine($"rounds={e.TotalRounds} fighterDamage={e.FighterDamage:F1} fighterHealthMin={e.FighterHealthMin:F1} globalMinDist={e.GlobalMinDist:F3}");
@@ -351,6 +425,9 @@ public sealed class GunnerEngagementTests
     [Fact]
     public void B17_Engagement_SkillLevels_AreOrdered()
     {
+        // The per-1,000 hit rate is a statistical quantity (the per-burst lead bias makes
+        // a single 60 s run vary by a factor of a few), so each skill is the mean of
+        // three seeds (the printed table is the first seed).
         Engagement novice = Run(GunnerSkill.Novice, sixOclockHigh: false);
         Engagement average = Run(GunnerSkill.Average, sixOclockHigh: false);
         Engagement veteran = Run(GunnerSkill.Veteran, sixOclockHigh: false);
@@ -361,8 +438,10 @@ public sealed class GunnerEngagementTests
         // A better gunner lands more hits (the seeded noise is the only difference, so the
         // ordering is by construction; allow equality). The per-1,000 rate is the accuracy
         // measure: veteran ~2x average, novice ~1/2 average (operational WWII range).
-        double n = Per1000(novice), a = Per1000(average), v = Per1000(veteran);
-        Console.WriteLine($"per1000: novice={n:F1} average={a:F1} veteran={v:F1}");
+        double n = MeanPer1000(GunnerSkill.Novice, sixOclockHigh: false);
+        double a = MeanPer1000(GunnerSkill.Average, sixOclockHigh: false);
+        double v = MeanPer1000(GunnerSkill.Veteran, sixOclockHigh: false);
+        Console.WriteLine($"per1000 (mean of 5 seeds): novice={n:F1} average={a:F1} veteran={v:F1}");
         Assert.True(v >= a, $"veteran per1000 {v:F1} must be >= average {a:F1}");
         Assert.True(a >= n, $"average per1000 {a:F1} must be >= novice {n:F1}");
         // veteran about twice the average, novice about half (loose bounds for the seeded draw).
@@ -376,12 +455,27 @@ public sealed class GunnerEngagementTests
     public void B17_Engagement_AccuracyIsInOperationalRange()
     {
         // Average-skill gunner: a few hits per 1,000 rounds (the 1943 Eglin AAF tests measured
-        // ~0.5 % for aimed fire; a few per 1,000 is a few per cent or less). Both attacks.
-        double level = Per1000(Run(GunnerSkill.Average, sixOclockHigh: false));
-        double high = Per1000(Run(GunnerSkill.Average, sixOclockHigh: true));
-        Console.WriteLine($"average per1000: level={level:F1} high={high:F1}");
+        // ~0.5 % for aimed fire; a few per 1,000 is a few per cent or less). Both attacks,
+        // mean of five seeds (the per-burst lead bias makes a single run vary by a factor of
+        // a few, so the rate is the mean).
+        double level = MeanPer1000(GunnerSkill.Average, sixOclockHigh: false);
+        double high = MeanPer1000(GunnerSkill.Average, sixOclockHigh: true);
+        Console.WriteLine($"average per1000 (mean of 5 seeds): level={level:F1} high={high:F1}");
         Assert.True(level >= 3.0 && level <= 25.0, $"level {level:F1} must be 3..25 per 1000");
         Assert.True(high >= 3.0 && high <= 25.0, $"high {high:F1} must be 3..25 per 1000");
+    }
+
+    private static double MeanPer1000(GunnerSkill skill, bool sixOclockHigh)
+    {
+        double sum = 0.0;
+        for (int s = 0; s < 5; s++)
+        {
+            double r = Per1000(Run(skill, sixOclockHigh, seed: 0x5EED1234UL + (ulong)s * 7919UL));
+            Console.WriteLine($"  seed{s} skill={skill} high={sixOclockHigh} per1000={r:F1}");
+            sum += r;
+        }
+
+        return sum / 5.0;
     }
 
     // --- goal 5: determinism -------------------------------------------------
@@ -488,6 +582,12 @@ public sealed class GunnerEngagementTests
     }
 
     private static double RadiansToDeg(double rad) => rad * (180.0 / DeterministicMath.Pi);
+
+    private static double AngleBetween(Vec3 a, Vec3 b)
+    {
+        Vec3 cross = Vec3.Cross(a, b);
+        return DeterministicMath.Atan2(cross.Length, a.Dot(b));
+    }
 
     private static double NormalizeDeg(double deg)
     {

@@ -18,7 +18,7 @@ public sealed class GunnerSystemTests
     private static GunMountDefinition ForwardMount(
         double azMin = -30, double azMax = 30, double elMin = -30, double elMax = 30,
         int count = 1, int ammo = 500, double rpm = 800, double muzzle = 800.0,
-        OcclusionCone[]? occlusion = null) => new()
+        double dispersion = 0.0, OcclusionCone[]? occlusion = null) => new()
     {
         Name = "test",
         PivotBody = Vec3.Zero,
@@ -29,7 +29,7 @@ public sealed class GunnerSystemTests
             RoundsPerMinute = rpm,
             Ammo = ammo,
             Damage = 4.0,
-            DispersionRad = 0.0,
+            DispersionRad = dispersion,
             ProjectileMassKg = 0.046,
         },
         GunCount = count,
@@ -201,6 +201,155 @@ public sealed class GunnerSystemTests
         }
 
         Assert.True(target.Health < target.MaxHealth, "the target must take damage");
+    }
+
+    // --- rework 3: the aim error is correlated within a burst ----------------
+
+    private sealed class RoundSample
+    {
+        public int Burst;
+        public Vec3 Dir;
+    }
+
+    [Fact]
+    public void Burst_WithinBurstSpreadIsFarSmallerThanTheBiasOffset()
+    {
+        // One forward mount (full arc, real .50 M2 dispersion 3 mrad) vs a stationary
+        // target 400 m out. The rounds of one burst share the per-burst lead bias (its
+        // offset from the true lead, drawn at the burst start) and the slow wobble, so
+        // their directions are tightly grouped; the within-burst std dev must be far
+        // smaller than the burst's initial bias (and well below the old ~70 mrad / 4 deg
+        // per-round cone, where the spread equalled the offset).
+        var gunner = new GunnerSystem(
+            new[] { ForwardMount(azMin: -180, azMax: 180, elMin: -89, elMax: 89, ammo: 500, dispersion: 0.003) },
+            4242);
+        gunner.AddTarget(Target(new Vec3(400.0, 0.0, 0.0), Vec3.Zero));
+
+        var rounds = new List<RoundSample>();
+        var seen = new HashSet<int>();
+        var firstBias = new Dictionary<int, double>();
+        for (int i = 0; i < 240 * 20; i++)
+        {
+            gunner.Step(Quat.Identity, Vec3.Zero, Vec3.Zero, FlatGround.Instance, Dt);
+            int burst = gunner.MountBurstId(0);
+            if (burst > 0 && !firstBias.ContainsKey(burst))
+            {
+                firstBias[burst] = gunner.MountBiasMrad(0);   // the burst's offset from the true lead
+            }
+
+            int active = gunner.ActiveProjectileCount;
+            for (int p = 0; p < active; p++)
+            {
+                if (!seen.Add(gunner.ProjectileIdAt(p)))
+                {
+                    continue;
+                }
+
+                rounds.Add(new RoundSample
+                {
+                    Burst = gunner.ProjectileBurstAt(p),
+                    Dir = gunner.ProjectileVelocityAt(p).NormalizedOrZero(),
+                });
+            }
+        }
+
+        var byBurst = new Dictionary<int, List<Vec3>>();
+        foreach (RoundSample r in rounds)
+        {
+            if (!byBurst.TryGetValue(r.Burst, out List<Vec3>? l))
+            {
+                l = new List<Vec3>();
+                byBurst[r.Burst] = l;
+            }
+
+            l.Add(r.Dir);
+        }
+
+        double spreadSum = 0.0;
+        double biasSum = 0.0;
+        int bursts = 0;
+        foreach (KeyValuePair<int, List<Vec3>> kv in byBurst)
+        {
+            List<Vec3> dirs = kv.Value;
+            if (dirs.Count < 3 || !firstBias.TryGetValue(kv.Key, out double bias))
+            {
+                continue;
+            }
+
+            Vec3 mean = Vec3.Zero;
+            for (int i = 0; i < dirs.Count; i++)
+            {
+                mean += dirs[i];
+            }
+
+            mean = mean.NormalizedOrZero();
+            double varSum = 0.0;
+            for (int i = 0; i < dirs.Count; i++)
+            {
+                double a = AngleBetween(dirs[i], mean);
+                varSum += a * a;
+            }
+
+            spreadSum += DeterministicMath.Sqrt(varSum / dirs.Count);
+            biasSum += bias;
+            bursts++;
+        }
+
+        Assert.True(bursts >= 2, $"at least two bursts with >= 3 rounds are needed (got {bursts})");
+        double meanSpreadMrad = spreadSum / bursts * 1000.0;
+        double meanBiasMrad = biasSum / bursts;
+        Console.WriteLine(
+            $"bursts={bursts} meanWithinBurstSpread={meanSpreadMrad:F1} mrad meanInitialBias={meanBiasMrad:F1} mrad");
+        Assert.True(meanSpreadMrad < 0.5 * meanBiasMrad,
+            $"within-burst spread {meanSpreadMrad:F1} mrad must be far smaller than the burst's "
+            + $"{meanBiasMrad:F1} mrad offset from the true lead (the bias, not per-round redraws)");
+        Assert.True(meanSpreadMrad < 70.0,
+            $"within-burst spread {meanSpreadMrad:F1} mrad must be well below the old ~70 mrad (4 deg) per-round cone");
+    }
+
+    [Fact]
+    public void Burst_BiasShrinksOverTheBurst()
+    {
+        // The per-burst lead bias is drawn once at burst start and decays toward zero
+        // during the burst (tracer correction): the bias at the end of a burst must be
+        // smaller than at its start.
+        var gunner = new GunnerSystem(
+            new[] { ForwardMount(azMin: -180, azMax: 180, elMin: -89, elMax: 89, ammo: 500) }, 4242);
+        gunner.AddTarget(Target(new Vec3(400.0, 0.0, 0.0), Vec3.Zero));
+
+        var first = new Dictionary<int, double>();
+        var last = new Dictionary<int, double>();
+        for (int i = 0; i < 240 * 20; i++)
+        {
+            gunner.Step(Quat.Identity, Vec3.Zero, Vec3.Zero, FlatGround.Instance, Dt);
+            int burst = gunner.MountBurstId(0);
+            if (burst <= 0)
+            {
+                continue;
+            }
+
+            double bias = gunner.MountBiasMrad(0);
+            if (!first.ContainsKey(burst))
+            {
+                first[burst] = bias;
+            }
+
+            last[burst] = bias;
+        }
+
+        Assert.True(first.Count >= 2, $"at least two bursts are needed (got {first.Count})");
+        foreach (int burst in first.Keys)
+        {
+            Assert.True(last[burst] < first[burst],
+                $"burst {burst}: the lead bias must shrink over the burst "
+                + $"({first[burst]:F1} -> {last[burst]:F1} mrad)");
+        }
+    }
+
+    private static double AngleBetween(Vec3 a, Vec3 b)
+    {
+        Vec3 cross = Vec3.Cross(a, b);
+        return DeterministicMath.Atan2(cross.Length, a.Dot(b));
     }
 
     // --- goal 2/5: determinism and allocation -------------------------------

@@ -28,14 +28,23 @@ public sealed class GunnerFriend
 /// crew station can wound or kill the gunner (<see cref="ApplyCrewHit"/>); a killed
 /// gunner stops firing.
 ///
-/// <para>Accuracy (spec 0011 S2 goal 2, rework): the projectile direction carries three
-/// independent error sources, not one fudge factor — the gunner's aim steadiness (angular,
-/// per skill), the lead-estimation error (large for a ring/reflector sight, a quarter for a
-/// K-series computing sight, <see cref="GunMountDefinition.ComputingSight"/>), and the
-/// gun's own dispersion cone (<see cref="WeaponDefinition.DispersionRad"/>). The finite
-/// traverse/elevation rate adds the tracking lag on a crossing target. The result is the
-/// few-per-1,000-rounds hit rate of operational WWII flexible gunnery (the 1943 Eglin AAF
-/// tests measured ~0.5 % for aimed fire), not the near-100 % of a perfect lead.</para>
+/// <para>Accuracy (spec 0011 S2 goal 2, rework 3): the projectile direction carries
+/// three error sources with the right correlation, not one fudge factor and not three
+/// independent per-round draws. (a) The <b>lead-estimation error is a per-burst bias</b>
+/// (<see cref="GunMountDefinition.ComputingSight"/> scales it ×0.25 for a K-series
+/// sight): it is drawn once at burst start and held for the whole burst — the stream
+/// misses to one side — then decays toward zero during the burst at a per-skill rate
+/// (the gunner sees the tracers and walks the burst onto the target, time constant
+/// ~1–2 s for average, faster for veterans). (b) The <b>aim wobble is a slowly varying
+/// band-limited signal</b> per mount (a sum of three incommensurate sinusoids, seeded
+/// phases, amplitude per skill), not white per-round noise. (c) The <b>gun's own
+/// dispersion cone</b> (<see cref="WeaponDefinition.DispersionRad"/>) is drawn per
+/// round, unchanged. The finite traverse/elevation rate adds the tracking lag on a
+/// crossing target. The result is the few-per-1,000-rounds hit rate of operational
+/// WWII flexible gunnery (the 1943 Eglin AAF tests measured ~0.5 % for aimed fire),
+/// with the rounds of one burst tightly grouped (spread ≈ dispersion + wobble) around
+/// the burst's bias — not the ~4° per-round shotgun cone of independent redraws, and
+/// not the near-100 % of a perfect lead.</para>
 ///
 /// <para>Determinism: only <see cref="DeterministicMath"/> is used in <see cref="Step"/>
 /// (no <c>System.Math</c> transcendentals, no <c>float</c>, no FMA); the projectile pool
@@ -76,6 +85,28 @@ public sealed class GunnerSystem
         public double CrewHealth = 100.0;
         public double LastAimErrorDeg;
         public DeterministicRandom Random;
+
+        /// <summary>Mount time (s); drives the slowly varying aim wobble.</summary>
+        public double Time;
+
+        /// <summary>Per-burst lead bias (rad, mount azimuth/elevation), drawn at burst start and decaying toward zero during the burst (tracer correction).</summary>
+        public double BurstBiasAz;
+        public double BurstBiasEl;
+
+        /// <summary>Current aim wobble (rad, mount azimuth/elevation) from the band-limited signal.</summary>
+        public double WobbleAz;
+        public double WobbleEl;
+
+        /// <summary>Burst counter; increments at each burst start (rounds carry it, so a burst's rounds can be grouped).</summary>
+        public int BurstId;
+
+        /// <summary>Wobble phases (rad, seeded per mount); three incommensurate sinusoids per axis.</summary>
+        public double PhaseAz1;
+        public double PhaseAz2;
+        public double PhaseAz3;
+        public double PhaseEl1;
+        public double PhaseEl2;
+        public double PhaseEl3;
     }
 
     private sealed class ProjectileSlot
@@ -87,6 +118,9 @@ public sealed class GunnerSystem
         public Vec3 Velocity;
         public double Age;
         public double Damage;
+
+        /// <summary>Burst id the round was fired in (for grouping a burst's rounds).</summary>
+        public int BurstId;
     }
 
     private readonly MountState[] _mounts;
@@ -115,7 +149,7 @@ public sealed class GunnerSystem
             def.Validate("gunners", i);
             // Start at the middle of the arc (the short way round for a wrap arc).
             double startAz = NormalizeDeg(0.5 * (def.AzimuthMinDeg + def.AzimuthMaxDeg));
-            _mounts[i] = new MountState
+            MountState m = new MountState
             {
                 Def = def,
                 Ammo = def.Gun.Ammo,
@@ -123,6 +157,17 @@ public sealed class GunnerSystem
                 ElevationDeg = DeterministicMath.Clamp(0.0, def.ElevationMinDeg, def.ElevationMaxDeg),
                 Random = new DeterministicRandom(randomSeed ^ (0x9E3779B97F4A7C15UL * (ulong)(i + 1))),
             };
+
+            // Seed the wobble phases (six draws, uniform [0, 2pi)): the aim wobble is a
+            // sum of three incommensurate sinusoids per axis, so the signal is
+            // deterministic and band-limited (no per-round white noise).
+            m.PhaseAz1 = m.Random.NextDouble() * 2.0 * DeterministicMath.Pi;
+            m.PhaseAz2 = m.Random.NextDouble() * 2.0 * DeterministicMath.Pi;
+            m.PhaseAz3 = m.Random.NextDouble() * 2.0 * DeterministicMath.Pi;
+            m.PhaseEl1 = m.Random.NextDouble() * 2.0 * DeterministicMath.Pi;
+            m.PhaseEl2 = m.Random.NextDouble() * 2.0 * DeterministicMath.Pi;
+            m.PhaseEl3 = m.Random.NextDouble() * 2.0 * DeterministicMath.Pi;
+            _mounts[i] = m;
         }
 
         for (int i = 0; i < MaxProjectiles; i++)
@@ -138,6 +183,23 @@ public sealed class GunnerSystem
     public int MountTargetIndex(int index) => _mounts[index].TargetIndex;
     public double MountAimErrorDeg(int index) => _mounts[index].LastAimErrorDeg;
     public int MountGunCount(int index) => _mounts[index].Def.GunCount;
+
+    /// <summary>Current burst id of a mount (0 = no burst yet; increments at each burst start).</summary>
+    public int MountBurstId(int index) => _mounts[index].BurstId;
+
+    /// <summary>Current per-burst lead bias magnitude (mrad) — the burst's offset from the true lead; decays during the burst.</summary>
+    public double MountBiasMrad(int index)
+    {
+        MountState m = _mounts[index];
+        return DeterministicMath.Sqrt(m.BurstBiasAz * m.BurstBiasAz + m.BurstBiasEl * m.BurstBiasEl) * 1000.0;
+    }
+
+    /// <summary>Current aim wobble magnitude (mrad) — the slowly varying aim signal (not per-round noise).</summary>
+    public double MountWobbleMrad(int index)
+    {
+        MountState m = _mounts[index];
+        return DeterministicMath.Sqrt(m.WobbleAz * m.WobbleAz + m.WobbleEl * m.WobbleEl) * 1000.0;
+    }
 
     public int ActiveProjectileCount => _activeCount;
 
@@ -186,6 +248,34 @@ public sealed class GunnerSystem
         }
 
         return Vec3.Zero;
+    }
+
+    public Vec3 ProjectileVelocityAt(int index)
+    {
+        int seen = 0;
+        for (int i = 0; i < MaxProjectiles; i++)
+        {
+            if (_pool[i].Active && seen++ == index)
+            {
+                return _pool[i].Velocity;
+            }
+        }
+
+        return Vec3.Zero;
+    }
+
+    public int ProjectileBurstAt(int index)
+    {
+        int seen = 0;
+        for (int i = 0; i < MaxProjectiles; i++)
+        {
+            if (_pool[i].Active && seen++ == index)
+            {
+                return _pool[i].BurstId;
+            }
+        }
+
+        return -1;
     }
 
     public void AddTarget(DamageTarget target) => _targets.Add(target);
@@ -261,6 +351,25 @@ public sealed class GunnerSystem
         }
 
         m.Cooldown -= dt;
+
+        // Per-skill gunnery parameters (rework 3): the aim-wobble amplitude, the
+        // lead-bias draw, the bias decay time constant (tracer correction), the
+        // burst discipline and the fire tolerance (the reaction delay is applied
+        // when a new target is acquired, in SelectTarget).
+        GunnerSkill skill = EffectiveSkill(m.Crew);
+        (double wobbleAmp, double leadError, double biasTau, double _,
+            double burstSeconds, double pauseSeconds, double tol) = SkillParams(skill);
+        if (m.Def.ComputingSight)
+        {
+            leadError *= ComputingSightLeadFactor;
+        }
+
+        // Slowly varying aim wobble (band-limited, per mount; rework 3b): the gunner's
+        // pointing steadiness is a deterministic signal, not white per-round noise.
+        m.Time += dt;
+        m.WobbleAz = wobbleAmp * Wobble(m.Time, m.PhaseAz1, m.PhaseAz2, m.PhaseAz3);
+        m.WobbleEl = wobbleAmp * Wobble(m.Time, m.PhaseEl1, m.PhaseEl2, m.PhaseEl3);
+
         SelectTarget(m, position, velocity);
         if (m.TargetIndex < 0)
         {
@@ -297,14 +406,9 @@ public sealed class GunnerSystem
             m.ReactionTimer -= dt;
         }
 
-        UpdateBurst(m, dt);
-
-        GunnerSkill skill = EffectiveSkill(m.Crew);
-        (double aimNoise, double leadError, _, _, _, double tol) = SkillParams(skill);
-        if (m.Def.ComputingSight)
-        {
-            leadError *= ComputingSightLeadFactor;
-        }
+        // Per-burst lead bias (rework 3a): drawn at burst start, decays toward zero
+        // during the burst (the gunner walks the burst onto the target from the tracers).
+        UpdateBurst(m, dt, leadError, biasTau, burstSeconds, pauseSeconds);
 
         bool canFire = m.Ammo > 0 && m.Cooldown <= 0.0 && m.InBurst
             && m.ReactionTimer <= 0.0
@@ -317,7 +421,7 @@ public sealed class GunnerSystem
             return;
         }
 
-        Fire(mountIndex, m, orientation, position, velocity, curDir, aimNoise, leadError);
+        Fire(mountIndex, m, orientation, position, velocity, curDir);
     }
 
     private void SelectTarget(MountState m, Vec3 shooterPos, Vec3 shooterVel)
@@ -368,7 +472,7 @@ public sealed class GunnerSystem
         if (m.TargetIndex != best)
         {
             m.TargetIndex = best;
-            (double _, _, double reaction, _, _, _) = SkillParams(EffectiveSkill(m.Crew));
+            (double _, double _, double _, double reaction, _, _, _) = SkillParams(EffectiveSkill(m.Crew));
             m.ReactionTimer = reaction;
             m.InBurst = false;
             m.PauseTimer = 0.0;
@@ -399,11 +503,25 @@ public sealed class GunnerSystem
         return (closing / range) * (0.5 + 0.5 * aspect);
     }
 
-    private void UpdateBurst(MountState m, double dt)
+    /// <summary>
+    /// Burst discipline (spec 0011 S2 goal 2) and the per-burst lead bias (rework 3a).
+    /// When a burst starts, the lead-estimation error is drawn <b>once</b> (uniform
+    /// ±<paramref name="leadError"/> per axis, already scaled by the computing-sight
+    /// factor) and held for the whole burst — the stream misses to one side, as a real
+    /// gunner's does. During the burst the bias decays toward zero at the per-skill
+    /// rate (time constant <paramref name="biasTau"/>): the gunner sees the tracers
+    /// and walks the burst onto the target. The bias is <b>not</b> redrawn per round
+    /// (that would turn every burst into a ~4° shotgun cone).
+    /// </summary>
+    private void UpdateBurst(
+        MountState m, double dt, double leadError, double biasTau,
+        double burst, double pause)
     {
-        (double _, _, _, double burst, double pause, _) = SkillParams(EffectiveSkill(m.Crew));
         if (m.InBurst)
         {
+            double decay = DeterministicMath.Exp(-dt / biasTau);
+            m.BurstBiasAz *= decay;
+            m.BurstBiasEl *= decay;
             m.BurstTimer -= dt;
             if (m.BurstTimer <= 0.0)
             {
@@ -418,38 +536,48 @@ public sealed class GunnerSystem
             {
                 m.InBurst = true;
                 m.BurstTimer = burst;
+                m.BurstId++;
+                m.BurstBiasAz = (m.Random.NextDouble() * 2.0 - 1.0) * leadError;
+                m.BurstBiasEl = (m.Random.NextDouble() * 2.0 - 1.0) * leadError;
             }
         }
     }
 
+    /// <summary>
+    /// Fires one round of the burst (spec 0011 S2 goal 2, rework 3). The projectile
+    /// direction carries the <b>per-burst lead bias</b> (<see cref="UpdateBurst"/>,
+    /// constant for the burst, decaying) plus the <b>slowly varying aim wobble</b>
+    /// (both in the mount's azimuth/elevation, from the mount state), and the <b>gun's
+    /// own dispersion cone</b> is drawn per round (<see cref="WeaponDefinition.DispersionRad"/>).
+    /// The bias and the wobble are shared by every round of the burst, so the rounds
+    /// stay tightly grouped and the burst as a whole is offset from the true lead —
+    /// the gunner then walks the next burst onto the target.
+    /// </summary>
     private void Fire(
         int mountIndex, MountState m, Quat orientation, Vec3 position, Vec3 velocity,
-        Vec3 curDirBody, double aimNoise, double leadError)
+        Vec3 curDirBody)
     {
         Vec3 worldDir = orientation.Rotate(curDirBody);
         double dispersion = m.Def.Gun.DispersionRad;
+        double offAz = m.BurstBiasAz + m.WobbleAz;
+        double offEl = m.BurstBiasEl + m.WobbleEl;
         int count = m.Def.GunCount;
         for (int g = 0; g < count; g++)
         {
             double lateral = (g - (count - 1) * 0.5) * GunLateralSpacingM;
             Vec3 gunOffset = new Vec3(0.0, lateral, 0.0);
             Vec3 muzzle = position + orientation.Rotate(m.Def.PivotBody + gunOffset);
-            // Three independent angular error sources (spec 0011 S2 goal 2): the gunner's
-            // aim steadiness, the lead-estimation error (the sight's, already scaled by the
-            // computing-sight factor) and the gun's own dispersion cone. Each round draws
-            // all three, so the rounds of a burst scatter independently.
-            Vec3 dir = ApplyNoise(worldDir, aimNoise, ref m.Random);
-            dir = ApplyNoise(dir, leadError, ref m.Random);
+            Vec3 dir = OffsetDir(worldDir, offAz, offEl);
             dir = ApplyNoise(dir, dispersion, ref m.Random);
             Vec3 vel = velocity + dir * m.Def.Gun.MuzzleVelocityMs;
-            SpawnProjectile(mountIndex, muzzle, vel, m.Def.Gun.Damage);
+            SpawnProjectile(mountIndex, muzzle, vel, m.Def.Gun.Damage, m.BurstId);
         }
 
         m.Ammo--;
         m.Cooldown += 60.0 / m.Def.Gun.RoundsPerMinute;
     }
 
-    private void SpawnProjectile(int mountIndex, Vec3 position, Vec3 velocity, double damage)
+    private void SpawnProjectile(int mountIndex, Vec3 position, Vec3 velocity, double damage, int burstId)
     {
         for (int i = 0; i < MaxProjectiles; i++)
         {
@@ -466,6 +594,7 @@ public sealed class GunnerSystem
             slot.Velocity = velocity;
             slot.Age = 0.0;
             slot.Damage = damage;
+            slot.BurstId = burstId;
             _activeCount++;
             return;
         }
@@ -608,23 +737,59 @@ public sealed class GunnerSystem
     };
 
     /// <summary>
-    /// Per-skill gunnery parameters (spec 0011 S2 goal 2). <c>AimNoiseRad</c> is the
-    /// gunner's pointing steadiness (angular half-range, applied per round); <c>LeadErrorRad</c>
-    /// is the lead-estimation error for a ring/reflector sight (a computing sight scales it
-    /// by <see cref="ComputingSightLeadFactor"/>); <c>ReactionSeconds</c> is the delay
-    /// before a newly acquired target is fired at; <c>BurstSeconds</c>/<c>PauseSeconds</c>
-    /// are the burst discipline; <c>FireToleranceRad</c> is the aim error within which the
-    /// mount may fire. The aim noise and lead error are the dominant accuracy terms: a
-    /// novice's total cone is several degrees (a few hits per 1,000 rounds), a veteran's is
-    /// about half that (about twice the hits) — the operational WWII range, not a perfect
-    /// lead.
+    /// Per-skill gunnery parameters (spec 0011 S2 goal 2, rework 3). <c>WobbleAmpRad</c>
+    /// is the peak amplitude of the slowly varying aim wobble (a sum of three
+    /// incommensurate sinusoids, RMS ≈ 0.41× the peak; it replaces the old per-round
+    /// white aim noise with the same RMS, so the rounds of one burst stay grouped). The
+    /// <c>LeadErrorRad</c> is the lead-estimation error for a ring/reflector sight —
+    /// drawn <b>once per burst</b> as the burst's bias (a computing sight scales it by
+    /// <see cref="ComputingSightLeadFactor"/>); it is larger than the old per-round value
+    /// because the bias decays during the burst (the <c>BiasTauSeconds</c> tracer
+    /// correction: average ~1–2 s, faster for veterans, slower for novices), so the
+    /// <b>effective</b> (mean-square) lead error over a burst matches the old per-round
+    /// one. <c>ReactionSeconds</c> is the delay before a newly acquired target is fired
+    /// at; <c>BurstSeconds</c>/<c>PauseSeconds</c> are the burst discipline;
+    /// <c>FireToleranceRad</c> is the aim error within which the mount may fire. The
+    /// per-burst bias is the dominant accuracy term (a novice's burst is several degrees
+    /// off, a veteran's about half that — a few hits per 1,000 rounds), the wobble and
+    /// the gun dispersion set the (much smaller) within-burst spread — the operational
+    /// WWII range, not a per-round shotgun cone and not a perfect lead.
     /// </summary>
-    private static (double AimNoiseRad, double LeadErrorRad, double ReactionSeconds, double BurstSeconds, double PauseSeconds, double FireToleranceRad) SkillParams(GunnerSkill skill) => skill switch
+    private static (double WobbleAmpRad, double LeadErrorRad, double BiasTauSeconds, double ReactionSeconds, double BurstSeconds, double PauseSeconds, double FireToleranceRad) SkillParams(GunnerSkill skill) => skill switch
     {
-        GunnerSkill.Novice => (75.0e-3, 100.0e-3, 1.5, 0.5, 1.5, 5.0e-3),
-        GunnerSkill.Veteran => (37.0e-3, 50.0e-3, 0.3, 1.5, 0.6, 1.5e-3),
-        _ => (52.0e-3, 70.0e-3, 0.8, 1.0, 1.0, 3.0e-3),
+        GunnerSkill.Novice => (110.0e-3, 110.0e-3, 3.0, 1.5, 0.5, 1.5, 5.0e-3),
+        GunnerSkill.Veteran => (65.0e-3, 80.0e-3, 1.0, 0.3, 1.5, 0.6, 1.5e-3),
+        _ => (80.0e-3, 80.0e-3, 1.5, 0.8, 1.0, 1.0, 3.0e-3),
     };
+
+    // The aim wobble (rework 3b): a band-limited signal per mount, the sum of three
+    // incommensurate sinusoids (no common period, so the pattern never repeats within an
+    // engagement). The frequencies (0.13–0.5 Hz) are the gunner's pointing steadiness:
+    // slow enough that the rounds of one burst share (nearly) the same wobble (the
+    // within-burst spread is the small change of the wobble plus the gun dispersion, not
+    // a per-round redraw of the lead), fast enough that the wobble is re-drawn many times
+    // over an engagement (the hit rate is set by the wobble amplitude, not by the luck of
+    // one burst's draw).
+    private const double WobbleFreq1 = 0.8;   // rad/s
+    private const double WobbleFreq2 = 1.8;
+    private const double WobbleFreq3 = 3.2;
+
+    private static double Wobble(double t, double p1, double p2, double p3)
+    {
+        double s = DeterministicMath.Sin(WobbleFreq1 * t + p1)
+            + DeterministicMath.Sin(WobbleFreq2 * t + p2)
+            + DeterministicMath.Sin(WobbleFreq3 * t + p3);
+        return s / 3.0;   // peak ±1, RMS ≈ 0.41
+    }
+
+    /// <summary>Rotates <paramref name="dir"/> by the small azimuth/elevation offsets (rad) in the plane perpendicular to it.</summary>
+    private static Vec3 OffsetDir(Vec3 dir, double offAz, double offEl)
+    {
+        Vec3 helper = DeterministicMath.Abs(dir.Z) < 0.9 ? Vec3.UnitZ : Vec3.UnitX;
+        Vec3 t1 = Vec3.Cross(dir, helper).NormalizedOrZero();
+        Vec3 t2 = Vec3.Cross(dir, t1);
+        return (dir + t1 * offAz + t2 * offEl).NormalizedOrZero();
+    }
 
     /// <summary>
     /// Iterative intercept (lead) solve (spec 0011 S2 goal 2). Returns the launch direction
