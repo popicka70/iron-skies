@@ -788,7 +788,44 @@ public partial class Main : Node3D
                 _takeoffGroundPitch += (pitch - _takeoffGroundPitch) * 0.025;
             }
 
-            if (!_sim.Telemetry.OnGround && TakeoffGearClearance() > 0.15)
+            bool tricycleGear = IsTricycleGear(_definition);
+            if (tricycleGear && _tick == 0)
+            {
+                (double pitchTargetRad, double flaps) =
+                    LoadTakeoffPitchAndFlaps(_definition);
+                SetMeta("_takeoffPitchTargetRad", pitchTargetRad);
+                SetMeta("_takeoffFlaps", flaps);
+            }
+
+            double takeoffFlaps = 0.0;
+            if (tricycleGear)
+            {
+                double pitchTargetRad =
+                    GetMeta("_takeoffPitchTargetRad").AsDouble();
+                takeoffFlaps = GetMeta("_takeoffFlaps").AsDouble();
+                if (!rotate && _tick >= 2 * 240)
+                {
+                    takeoffElevator = System.Math.Clamp(
+                        (_takeoffGroundPitch + 0.025 - pitch) * 8.0
+                        - pitchRate * 1.5, -1.0, 0.0);
+                }
+                else if (rotate)
+                {
+                    double targetProgress = System.Math.Clamp(
+                        (speed - _takeoffRotateSpeedMs) / 1.0, 0.0, 1.0);
+                    double targetPitch = _takeoffGroundPitch
+                        + (pitchTargetRad - _takeoffGroundPitch) * targetProgress;
+                    double targetPitchRate = System.Math.Clamp(
+                        (targetPitch - pitch) * 2.0, -0.12, 0.12);
+                    // Never command a positive rate through the data's safe lift-off attitude.
+                    targetPitchRate = System.Math.Clamp(
+                        targetPitchRate, -0.12,
+                        System.Math.Max(0.0, (pitchTargetRad - pitch) * 2.0));
+                    takeoffElevator = System.Math.Clamp(
+                        (targetPitchRate - pitchRate) * 8.0, -1.0, 1.0);
+                }
+            }
+            else if (!_sim.Telemetry.OnGround && TakeoffGearClearance() > 0.15)
             {
                 // Fly the attitude through bounces too; a descending airframe still needs pitch control.
                 takeoffElevator = System.Math.Clamp(
@@ -805,6 +842,7 @@ public partial class Main : Node3D
                 Aileron: aileron,
                 Rudder: rudder,
                 Throttle: 1.0,
+                Flaps: takeoffFlaps,
                 GearDown: 1.0,
                 Radiator: 0.5,
                 Mixture: 0.9);
@@ -1166,6 +1204,19 @@ public partial class Main : Node3D
             double agl = _sim.State.Position.Z
                 - _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y);
             int seconds = _tick / 240;
+            if (IsTricycleGear(_definition)
+                && !HasMeta("_takeoffLiftOffReported")
+                && !_sim.Telemetry.OnGround
+                && _sim.Telemetry.SpeedMs >= _takeoffRotateSpeedMs
+                && _sim.State.VelocityEnu.Z > 0.0
+                && TakeoffGearClearance() > 0.05)
+            {
+                GD.Print(
+                    $"[takeoff] lift-off at {_sim.State.Position.Y - (Airfield.SouthThreshold + 120.0):F0} m "
+                    + $"({_sim.Telemetry.SpeedMs:F1} m/s)");
+                SetMeta("_takeoffLiftOffReported", true);
+            }
+
             if (_tick % 240 == 0)
             {
                 GD.Print($"[takeoff] t={seconds}s speed={_sim.Telemetry.SpeedMs:F1} " +
@@ -4173,6 +4224,106 @@ public partial class Main : Node3D
             GD.PushError($"Could not read takeoff rotate speed from {path}: {error.Message}");
             return 45.0;
         }
+    }
+
+    private static bool TryGetTricycleGeometry(
+        AircraftDefinition definition, out GearLeg nose, out double mainX, out double mainZ)
+    {
+        double sumMainX = 0.0;
+        double sumMainZ = 0.0;
+        int mainCount = 0;
+        foreach (GearLeg leg in definition.GearLegs)
+        {
+            if (leg.Braked)
+            {
+                sumMainX += leg.ContactBody.X;
+                sumMainZ += leg.ContactBody.Z;
+                mainCount++;
+            }
+        }
+
+        mainX = mainCount > 0 ? sumMainX / mainCount : 0.0;
+        mainZ = mainCount > 0 ? sumMainZ / mainCount : 0.0;
+        nose = null!;
+        foreach (GearLeg leg in definition.GearLegs)
+        {
+            if (leg.Steerable
+                && !leg.Braked
+                && leg.ContactBody.X > mainX
+                && (nose is null || leg.ContactBody.X > nose.ContactBody.X))
+            {
+                nose = leg;
+            }
+        }
+
+        return nose is not null;
+    }
+
+    private static bool IsTricycleGear(AircraftDefinition definition) =>
+        TryGetTricycleGeometry(definition, out _, out _, out _);
+
+    private static (double PitchRad, double Flaps) LoadTakeoffPitchAndFlaps(
+        AircraftDefinition definition)
+    {
+        double groundPitchRad = 0.0;
+        if (TryGetTricycleGeometry(
+            definition, out GearLeg nose, out double mainX, out double mainZ))
+        {
+            groundPitchRad = System.Math.Atan2(
+                mainZ - nose.ContactBody.Z, nose.ContactBody.X - mainX);
+        }
+
+        // A conservative eight-degree body rotation above the level/gear-derived stance.
+        double pitchTargetRad = groundPitchRad + 8.0 * DeterministicMath.DegToRad;
+        double flaps = 0.0;
+        string path = $"res://assets/aircraft/{definition.Id}/aircraft.json";
+        try
+        {
+            using JsonDocument document =
+                JsonDocument.Parse(FileAccess.GetFileAsString(path));
+            if (!document.RootElement.TryGetProperty("takeoff", out JsonElement takeoff))
+            {
+                return (pitchTargetRad, flaps);
+            }
+
+            if (takeoff.TryGetProperty("takeoffPitchDeg", out JsonElement pitchDegrees)
+                && pitchDegrees.TryGetDouble(out double pitchDeg))
+            {
+                if (double.IsFinite(pitchDeg)
+                    && pitchDeg > 0.0
+                    && pitchDeg < 30.0)
+                {
+                    pitchTargetRad = pitchDeg * DeterministicMath.DegToRad;
+                }
+                else
+                {
+                    GD.PushError(
+                        $"Invalid takeoff.takeoffPitchDeg in {path}; using gear-geometry fallback.");
+                }
+            }
+
+            if (takeoff.TryGetProperty("takeoffFlaps", out JsonElement flapSetting)
+                && flapSetting.TryGetDouble(out double parsedFlaps))
+            {
+                if (double.IsFinite(parsedFlaps)
+                    && parsedFlaps >= 0.0
+                    && parsedFlaps <= 1.0)
+                {
+                    flaps = parsedFlaps;
+                }
+                else
+                {
+                    GD.PushError(
+                        $"Invalid takeoff.takeoffFlaps in {path}; using flaps up.");
+                }
+            }
+        }
+        catch (JsonException error)
+        {
+            GD.PushError($"Could not read takeoff profile from {path}: {error.Message}");
+        }
+
+        return (pitchTargetRad, flaps);
     }
 
     private void BuildAircraft()
