@@ -126,8 +126,9 @@ to 0.001). Remaining: the plan's port tailplane carries a sealed elevator pocket
 (the visible-line plan's hinge/tab lines) that the flood fill could not enter;
 the model correctly fills it, so the mask understates the top score.
 
-LOD0 **17,448 tris**, GLB 6.96 MB (LOD1 0.32 MB, LOD2 0.16 MB), packed textures
-5.9 MB (4K normal 2.7 MB, 4K albedo 1.9 MB, 2K AO 1.3 MB), model directory
+LOD0 **17,448 tris**, GLB 7.14 MB (LOD1 0.32 MB / 7,838 tris, LOD2 0.16 MB /
+2,776 tris), packed textures 6.3 MB (4K normal 3.6 MB, 4K albedo 1.8 MB, 2K AO
+1.2 MB), model directory
 19 MB including the Godot-extracted copies, 951 px side impostor.
 
 Part bounds (model metres, final CoG frame): `ExteriorStatic` 18.69 x 14.65 x
