@@ -2302,8 +2302,11 @@ LANDMARK_BRIDGE_KINDS = ("bridge_bascule", "bridge_arch")
 
 def landmark_cache_payload(landmark) -> dict:
     """Canonical landmark data a tile's cells/blocks can depend on."""
+    spec = asdict(landmark.spec)
+    # Authored placement is merge-only; keep the procedural tile keys unchanged.
+    del spec["model"], spec["model_heading_deg"]
     return {
-        "spec": asdict(landmark.spec),
+        "spec": spec,
         "ring": [[round(e, 3), round(n, 3)] for e, n in landmark.ring],
         "centre": [round(landmark.centre[0], 3), round(landmark.centre[1], 3)],
         "linear": landmark.linear,

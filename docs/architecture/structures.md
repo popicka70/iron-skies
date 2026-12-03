@@ -177,9 +177,10 @@ drapes onto. The elevation field holds the offline estimate for tools only.
 
 Landmarks are the few named structures that must read as themselves from the air
 (castles, abbeys, cathedrals, châteaux, lighthouses, works, movable and arch bridges,
-dams). They are **data-described and code-assembled** from a parametric kit, like the
-roof kit —
-no hand-modelled GLBs, so a smaller model can add one by writing a TOML entry.
+dams). They default to a **data-described parametric kit**, like the roof kit, so a
+new placement usually only needs a TOML entry. Exceptional buildings can override
+the render mesh with an authored GLB without changing the procedural fallback or
+collision recipe.
 
 **Input** — `theatres/<id>/landmarks.toml`:
 
@@ -188,6 +189,8 @@ no hand-modelled GLBs, so a smaller model can add one by writing a TOML entry.
 id = "caen-castle"                 # stable slug, unique per region; becomes the ID key
 name = "Château de Caen"
 kind = "castle"                    # assembly recipe, see table below
+# model = "caen-castle"            # optional GLB id; kind remains the fallback
+# model_heading_deg = 90          # required direction hint for authored +X
 source = "osm"                     # "osm": footprint from an OSM node/way/relation
 osm = "way/24019543"               #   (verify the id in the PBF; never guess)
 # osm = "node/123456789"           # a point: heading_deg/length_m/width_m required
@@ -292,6 +295,26 @@ absent = the footprint edge whose ground 60 m out is lowest). All three are
 valid only on `pen` and are emitted only when present, so old `landmarks.json`
 files are unchanged.
 
+**Authored render overrides** (spec 0010 R03) — `model` is a slug under
+`res://assets/landmarks/`; `model_heading_deg` selects the direction of local +X
+from the four edges of the footprint's minimum-area rectangle (grid compass).
+The bundle adds an optional `model` object with the `id`, fitted `heading_deg`,
+`size_m` along both axes and `offset_m` east/north from the ring centroid.
+Absent `model` leaves landmarks and procedural tile keys unchanged. This render
+override is not supported on bridges, dams or pens.
+
+The GLB contains three root mesh children `LOD0`/`LOD1`/`LOD2` and optionally an
+empty named `Grade` at the main ground contact (for example the west entrance).
+The transform maps its unit horizontal plan to the fitted rectangle and keeps
+authored heights in metres. The runtime samples terrain at the transformed
+`Grade` point, or at the plan origin when absent. Rigid meshes need footings
+deep enough to cover the footprint's terrain relief. Imported PBR meshes switch at
+1 and 3 km and stop at 40 km (50 m hysteresis); only the first two LODs can cast
+shadows, within the existing 3 km shadow range. Authored landmarks can first
+load out to 42 km, including on a distant spawn. Missing or invalid assets use
+the original `kind` and log a warning. Collision and suppression keep using the
+procedural data; the fitted mesh does not become a collision mesh.
+
 **Pipeline** — the builder resolves each landmark's footprint (or manual box), writes
 `structures/landmarks.json` (id, kind, style, params, footprint ring in local metres,
 owner cell), sets `FLAG_LANDMARK` and drops generic records whose centroid falls inside
@@ -304,12 +327,12 @@ suppresses every bridge way whose midpoint lies inside it.
 
 **Runtime** — `StructureStreamer` loads `landmarks.json` for the whole region at start
 (tens of entries), builds each landmark mesh once on first approach (budgeted like a
-cell job) and keeps it resident; landmark meshes use `structure.gdshader` (baked mode)
+cell job) and keeps it resident; procedural landmark meshes use `structure.gdshader` (baked mode)
 and draw to 40 km with a reduced far LOD (the same recipe at coarse settings: no
 crenellation, no buttresses, 8-sided towers) instead of octahedral impostors. Impostors
 stay a later optimisation if the far LOD costs more than 50 draws.
 
-**Grounding** — landmarks are built against the composited terrain, not on one base:
+**Procedural grounding** — the kit builds against the composited terrain, not on one base:
 the node origin is the lowest footprint point minus 1.5 m, and `LandmarkKit` receives a
 `GroundHeight` sampler in that local frame. Curtain walls are emitted in ≤10 m pieces
 whose base sits 1.5 m under the local ground and whose walkway is `height_m` above it,

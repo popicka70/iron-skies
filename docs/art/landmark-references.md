@@ -1,0 +1,36 @@
+# Authored landmark references
+
+The landmark meshes and material palettes are original Iron Skies art, **CC BY 4.0**.
+No reference image, scan, or third-party texture is embedded or shipped. The pinned
+OSM footprints are placement data, not mesh source art; they remain under ODbL 1.0
+with attribution to OpenStreetMap contributors.
+
+| Landmark | Public-domain art reference | Dimension and era checks (facts only) |
+| --- | --- | --- |
+| Tour Eiffel | Gustave Eiffel, [*La tour de trois cents mètres*, plates, 1900](https://gallica.bnf.fr/ark:/12148/bpt6k6542854f), BnF; [Public Domain Mark 1.0](https://archive.org/details/n-0106381-pdf-1-400). | The operator's [key figures](https://www.toureiffel.paris/en/the-monument/key-figures) give a 125 m base, about 25 m per foot and floors at 57, 115 and 276 m; [height chronology](https://www.toureiffel.paris/en/news/history-and-culture/300-330-meters-story-towers-height) supports just over 312 m before the first postwar television height change, and 330 m only from 2022; [paint chronology](https://www.toureiffel.paris/en/the-monument/painting-eiffel-tower) records yellow-brown in 1939 and 1947. The mesh rounds the prewar total to 312 m. The campanile, pavilion enclosures, joint detailing and outline of the small upper mast are approximations, not a reconstruction of individual 1944 fittings. |
+| Notre-Dame de Paris | Eugène Viollet-le-Duc, [cathedral plan, *Dictionnaire raisonné de l'architecture française*, 1856](https://commons.wikimedia.org/wiki/File:Plan.cathedrale.Paris.png), public domain. | The cathedral's [plans and elevations](https://www.notredamedeparis.fr/en/understand/architecture/plans/) give 127 m length, 48 m transept, 43.5 m facade, 43 m roof ridge, 69 m towers and a 9.70 m west rose. The French Ministry of Culture's [spire history](https://notre-dame-de-paris.culture.gouv.fr/fr/petite-histoire-de-la-fleche) documents the 1859 lead spire and 96 m apex. Statuary and tracery are simplified original geometry, not scans; dark glazing is opaque. |
+
+## Measured asset and placement budgets
+
+| Landmark | LOD0 / LOD1 / LOD2 triangles | GLB bytes / textures | OSM ring | Grid heading / fit envelope | Plan IoU / mesh centroid delta (east, north) |
+| --- | ---: | ---: | --- | --- | --- |
+| Tour Eiffel | 52,844 / 18,508 / 8,188 | 4,265,144 / none | `way/5013364` | 40.2425° / 123.824 × 123.711 m | 0.8447 / (+0.222, −0.103) m |
+| Notre-Dame de Paris | 57,249 / 26,731 / 12,825 | 5,399,664 / none | `way/201611261` | 112.4841° / 135.909 × 79.390 m | 0.7725 / (−3.565, +0.335) m |
+
+`check_fit.py` compares the union of projected LOD0 triangles (including overhangs
+and plinths) with the actual OSM polygon, not with the fitted bounding rectangle.
+The Eiffel ring encloses the void between the four piers. The cathedral's OSM ring
+includes the south sacristy and detailed buttress outlines; its envelope is wider
+than the 48 m transept. Its nave is therefore offset within the model plan.
+
+## In-engine review
+
+The [review images](../media/structures/) are 1280 × 720 JPEGs from the Europe
+theatre (Forward+, Radeon RX 9060 XT). Camera distances are horizontal.
+
+| Images (`r03-authored-*.jpg`) | What to look for |
+| --- | --- |
+| `eiffel-sw`, `eiffel-ese` (~300 m) | Open arches and cross-bracing, the lower platforms and the prewar lantern and mast. All four pier plinths separate in the oblique east-southeast view; a generic roof partly hides a pier in the southwest view. Sun and shade change the apparent paint colour substantially. |
+| `eiffel-1km` (~1.05 km), `eiffel-10km` (~10 km) | The mid mesh keeps the open legs and deck bands. At 10 km the tower breaks the skyline, but only its larger masses read through haze; this is not a visibility guarantee at 40 km. |
+| `notre-dame-west`, `notre-dame-se` (~300–315 m) | The west view shows the rose tracery, three portals at the parvis and the flat bell-tower tops. The other side shows the chevet, flying buttresses and lead spire. The stone and sculpture are simplified. |
+| `paris` | The Seine puts the two monuments in context; Eiffel is at left and the cathedral is much smaller in the city fabric. The surrounding buildings and streets still use the existing regional layers. |
