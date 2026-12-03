@@ -21,6 +21,10 @@ Config (`art/aircraft/<id>/blueprint.json`, committed):
       "upsample": 4,          # optional integer Lanczos upscale first
       "close_px": 10,         # optional disk closing (diameter) on the ink
       "blob_min_px": 64,      # optional drop ink components below this area
+      # Per view, optional post-upsample keys: "open_mask_px",
+      # "mask_blob_min_px" (the mask is re-trimmed after dropping the islands),
+      # "post_crop_m" (x0,y0,x1,y1 in canonical metres, e.g. to crop a
+      # vertically compressed card to its drawn fin-top-to-belly height).
       "front": {"crop": [...], "span_m": 9.92, "exclude_m": 2.0}
     }
 
@@ -368,6 +372,32 @@ def extract_views(config: dict, ppm: float, work: Path) -> dict[str, np.ndarray]
             mask = mask[::-1, :]
         mask = open_mask(mask, float(spec.get("open_mask_px", 0.0)))
         mask = drop_small_mask_blobs(mask, int(spec.get("mask_blob_min_px", 0)))
+        # Re-trim after dropping annotation islands. `solid_mask` trims to *any*
+        # ink, so a callout, neighbouring view or stray glyph outside the
+        # airframe still sets the metric frame (lesson 24). Dropping the
+        # island and then re-trimming makes the airframe's own extreme points
+        # the frame. Absent `mask_blob_min_px` the mask is unchanged.
+        if spec.get("mask_blob_min_px"):
+            rows = np.where(mask.any(axis=1))[0]
+            cols = np.where(mask.any(axis=0))[0]
+            if len(rows) and len(cols):
+                mask = mask[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+        # Optional metric crop of the finished canonical mask. A recognition
+        # card can be vertically compressed (lesson 29); cropping to the
+        # *drawn* span and then stretching it to the published span restores
+        # the aspect ratio. The box is in metres of the canonical view before
+        # the final metric resample.
+        if spec.get("post_crop_m"):
+            cx0, cy0, cx1, cy1 = (float(v) for v in spec["post_crop_m"])
+            mask_h, mask_w = mask.shape
+            span_ref = float(spec["span_m"]) if "span_m" in spec else (
+                spec["length_m"] * mask_h / max(1, mask_w))
+            px0 = max(0, min(mask_w, int(round(cx0 / spec["length_m"] * mask_w))))
+            px1 = max(0, min(mask_w, int(round(cx1 / spec["length_m"] * mask_w))))
+            py0 = max(0, min(mask_h, int(round(cy0 / span_ref * mask_h))))
+            py1 = max(0, min(mask_h, int(round(cy1 / span_ref * mask_h))))
+            if px1 > px0 and py1 > py0:
+                mask = mask[py0:py1, px0:px1]
         height_px, width_px = mask.shape
         if name == "front":
             sx = spec["span_m"] / width_px

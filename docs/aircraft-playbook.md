@@ -809,6 +809,23 @@ is **31 MB**.
     `codes_note` (IWM CH 20598 for 320 Sqn Mitchells).
 
 
+41. **A dimensioned general arrangement is not automatically the better mask
+    source.** The A-20G's AN 01-40AL-2 sheet is the right variant and prints
+    every dimension, but its side elevation is a thin general arrangement:
+    the flood fill leaks through the wing-root/nacelle and glazing lines and
+    leaves large holes in the lower fuselage. The solid FM 30-30 A-20A card
+    is the wrong variant (glazed nose, no turret, short fin) and only about
+    39-43 px/m, but its outer skin is continuous, so it gives an honest mask;
+    the variant deltas are built from the published arrangement and excluded
+    as documented bands. Use the dimensioned sheet for **stations and scale**
+    and the solid card for the **mask** when closing the thin sheet would weld
+    its own callouts. Also remember that `solid_mask` trims to any ink
+    *before* `mask_blob_min_px` drops annotation: re-trim after dropping the
+    glyph islands (the tool now does this), and use `post_crop_m` to crop a
+    vertically compressed card to its drawn fin-top-to-belly height before
+    the metric resample (the A-20G card's drawn side height is 4.51 m at the
+    length scale against the model's 4.83 m).
+
 ---
 
 ## 10. References
