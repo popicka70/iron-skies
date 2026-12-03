@@ -107,7 +107,7 @@ def build(m,lod):
         if w >= d:
             roof(m,x,y,w+.75,d+.86,h-.08,6.65,roof_mat,ridge=.89)
         else:
-            p=[(x-w*.52,y-d*.505,h-.08),(x+w*.52,y-d*.505,h-.08),(x,y-d*.505,h+6.6)]
+            p=[(x+w*.52,y-d*.505,h-.08),(x-w*.52,y-d*.505,h-.08),(x,y-d*.505,h+6.6)]
             m.prism(p,[(a,y+d*.505,z) for a,_,z in p],roof_mat)
 
     for y in (-40.5,36.5,-92.5,88.5):
@@ -128,11 +128,11 @@ def build(m,lod):
     nfront = 115.6
     for y,width in ((-74,46),(-25.5,51),(25.5,51),(74,46)):
         base(nfront,y,13.8,width,22.0)
-        roof(m,nfront,y,14.5,width+.42,21.9,8.0,roof_mat,ridge=.035)
+        m.block(nfront,y,21.9,14.5,width+.42,8,roof_mat,top=(.12,width*.85))
     for y in (-89,0,89):
         base(nfront,y,23.1,17.5,23)
         roof(m,nfront,y,23.8,18.25,22.9,9.4,roof_mat,ridge=.44)
-    pediment(m,lambda u,z,p:(126.25+p,u,z),9.2,21.8,5.4,wall,trim)
+    pediment(m,lambda u,z,p:(127.27+p,u,z),9.2,21.8,5.4,wall,trim)
 
     def windows(frame,bays,span,floors,width=1.74,skip_middle=False,dormers=False):
         for i in range(bays):
@@ -148,11 +148,11 @@ def build(m,lod):
     windows(lambda u,z,p:(nfront+(11.62 if abs(u)<8.6 or abs(abs(u)-89)<8.7
                                   else 6.96)+p,u,z),(40,30,17)[lod],190,
             ((3.1,3.8),(10.1,3.25),(16.7,2.72)),skip_middle=True,dormers=True)
-    panel(m,lambda u,z,p:(126.41+p,u,z),7.3,0,11.2,shadow,trim,lod)
+    panel(m,lambda u,z,p:(127.42+p,u,z),7.3,0,11.2,shadow,trim,lod)
     for y in (-5.85,5.85):
-        column(m,126.1,y,1.15,18,1.23,wall,trim,lod)
+        column(m,127.20,y,1.15,18,1.23,wall,trim,lod)
     if lod < 2:
-        figure(m,lambda u,z,p:(126.27+p,u,z),0,13.1,6.1,trim,lod,1,depth=.34)
+        figure(m,lambda u,z,p:(127.44+p,u,z),0,13.1,6.1,trim,lod,1,depth=.34)
     for y,sign in ((-33.9,-1),(29.9,1)):
         windows(lambda u,z,p:(56.5+sign*u,y-sign*(p+.05),z),
                 (22,15,9)[lod],103,((1.0,6.6),(10.5,5.5),(17.65,2.55)),width=2.8)
