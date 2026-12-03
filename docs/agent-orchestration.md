@@ -221,7 +221,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
-| Spec 0012 data pass | `iron-skies-wt/fm-data` / `feature/0012-data-pass` | L ernie | `fm-data-rework-full.md` | round 2: re-measure on the new gear (3 tests failed after the main merge) |
+| Weather visibility | `iron-skies-wt/weather-vis` / `feature/0015-weather-visibility` | L ernie | `weather-visibility.md` | presets drive Koschmieder haze + far band (to 200 km clear); absent key = unchanged. (Spec 0012 data pass merged `0b4f80d`: default take-off golden now **634 m**; torque/gyro off on Spitfire/Typhoon/Bf 109) |
 | S2a gunners | `iron-skies-wt/s2a` / `feature/0011-s2a-gunners` | L ernie | `s2a-rework3-full.md` | round 3: per-burst correlated lead bias + slow aim wobble (round 2 aggregate calibration accepted: 17.2/9.8 hits per 1,000, tail fires) |
 | Tricycle take-off harness | `iron-skies-wt/tricycle-harness` / `feature/0011-tricycle-harness` | P `mai-code-2` (cap 250) | `tricycle-harness.md` | closed-loop rotation for tricycle types (lesson 38), tail-draggers bit-identical; A-20G column 5. (Take-off rating merged `3baeacd`: He 111 897 m, A-20G 1,184 m at 67.7 m/s) |
 | Forests (new spec 0017) | `iron-skies-wt/forests` / `feature/0017-forests` | C deepseek | `forests.md` | forest data per region + near meshes / mid impostors / far canopy layer, deterministic placement. (R19 east merged `c8258b5`, digest 368b6c10 installed) |
