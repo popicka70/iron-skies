@@ -19,6 +19,7 @@ SITES = {
     "szczecin": (14.566, 53.423),
     "vistula": (18.610, 53.010),  # Torun, within the pinned Polish extracts
 }
+TIGHT_NORTH_OFFSETS = {"paris": 220, "rouen": 350, "london": -220, "vistula": -380}
 
 
 def main():
@@ -49,7 +50,9 @@ def main():
             raw = stem.with_suffix(".png")
             # The stock air start flies north at about 120 m/s. Lead the target
             # by the nine-second settling flight when using the tight camera.
-            north = y[0] - ORIGIN_NORTHING - (1080 if args.at_altitude else 0)
+            north = y[0] - ORIGIN_NORTHING
+            if args.at_altitude:
+                north += TIGHT_NORTH_OFFSETS.get(site, 0) - 1080
             view = (["--chase-distance", "8", "--chase-pitch", "85"]
                     if args.at_altitude else ["--camera", "top"])
             with stem.with_suffix(".log").open("w") as log:
