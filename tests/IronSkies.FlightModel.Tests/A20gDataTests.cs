@@ -23,7 +23,7 @@ public sealed class A20gDataTests
             Path.Combine(AppContext.BaseDirectory, "aircraft", "a20g"));
 
     [Fact]
-    public void Definition_HasTwoR2800EnginesOnThePlanNacelleAxes()
+    public void Definition_HasTwoR2600EnginesOnThePlanNacelleAxes()
     {
         AircraftDefinition d = Load();
 
@@ -98,7 +98,7 @@ public sealed class A20gDataTests
 
         Assert.True(sim.State.IsFinite);
         Assert.True(sim.EngineFeatheredAt(1));
-        // One R-2800 at 10.9 t is not enough to hold 1,500 m: the aircraft
+        // One R-2600 at 10.9 t is not enough to hold 1,500 m: the aircraft
         // settles into a shallow descent. The test records the behaviour.
         Assert.InRange(maxAltitudeError, 0.0, 350.0);
         Assert.InRange(headingDeg, -45.0, 45.0);
