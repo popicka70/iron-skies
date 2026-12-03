@@ -427,6 +427,9 @@ ring suppresses the generic bridge deck.
 The Tower of London adds the inner curtain and principal ward ranges,
 Traitors' Gate and the White Tower's differentiated turrets: 123,951 / 58,455 /
 15,649 triangles, 11,354,580 B, 0.9254 plan IoU against the enceinte; two GPU views.
+Westminster Abbey adds the west window, north rose, flying buttresses,
+short crossing lantern and Lady Chapel apse: 51,974 / 19,714 / 8,682
+triangles, 4,543,272 B, 0.8632 plan IoU (was 0.6382); two GPU views.
 
 ### Phase 3 — Tier B continent
 
