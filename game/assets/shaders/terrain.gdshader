@@ -10,6 +10,9 @@ uniform sampler2D landcover_tex : filter_linear_mipmap, repeat_disable;
 uniform sampler2D mask_tex : filter_nearest_mipmap, repeat_disable;
 uniform vec4 mask_rect = vec4(-100000.0, -600000.0, 1.0, 1.0);
 uniform float mask_enabled = 0.0;
+uniform sampler2D inland_tex : filter_nearest, repeat_disable;
+uniform vec4 inland_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform bool inland_enabled = false;
 // x, z origin then width, height (Godot world space).
 uniform vec4 map_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
 // Optional insets layered over the base: a 400 km regional field and the
@@ -119,6 +122,12 @@ void fragment() {
 
     // Inland water and sea: cool tint, animated normal, low roughness.
     float water = smoothstep(0.20, 0.75, landcover.r);
+    if (inland_enabled) {
+        vec2 uv_inland = (world_pos.xz - inland_rect.xy) / inland_rect.zw;
+        if (all(greaterThanEqual(uv_inland, vec2(0.0))) && all(lessThan(uv_inland, vec2(1.0)))) {
+            mask_land = max(mask_land, texture(inland_tex, uv_inland).r);
+        }
+    }
     water = max(water * (1.0 - mask_land), mask_water);
     albedo = mix(albedo, albedo * vec3(0.30, 0.55, 0.75), water * 0.75);
     if (water > 0.01) {

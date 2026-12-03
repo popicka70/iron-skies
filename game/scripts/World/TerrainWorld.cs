@@ -56,6 +56,9 @@ public sealed partial class TerrainWorld : Node3D
     private WaterMask? _waterMask;
     private Texture2D? _waterMaskTexture;
     private MeshInstance3D? _seaNode;
+    private CarvedTerrain? _profiledTerrain;
+    private WaterwayStreamer? _waterways;
+    private (ImageTexture Texture, Vector4 Rect)? _inlandMask;
     private string _textureDirectory = "";
     private Vector3 _focus;
     private double _updateTimer;
@@ -80,6 +83,14 @@ public sealed partial class TerrainWorld : Node3D
         _waterMask = waterMask;
         _waterMaskTexture = waterMask is null
             ? null : WaterMaskLoader.CreateTexture(waterMask);
+        if (map is CarvedTerrain carved && carved.Waterways is { } waterways)
+        {
+            _profiledTerrain = carved;
+            _inlandMask = waterways.CreateInlandMask();
+            _waterways = new WaterwayStreamer { Name = "Waterways" };
+            AddChild(_waterways);
+            _waterways.Build(waterways);
+        }
         _mapSizeMeters = (int)Math.Round(2.0 * map.HalfExtent);
         _mapHalfMeters = map.HalfExtent;
         _chunksPerAxis = Math.Max(1, (int)Math.Ceiling(
@@ -151,6 +162,7 @@ public sealed partial class TerrainWorld : Node3D
     public void SetFocus(Vector3 focus, bool immediatePatches = false)
     {
         _focus = focus;
+        _waterways?.SetFocus(focus.X, -focus.Z);
 
         if (_patchManager is not null)
         {
@@ -475,26 +487,37 @@ public sealed partial class TerrainWorld : Node3D
             for (int i = 0; i < side; i++)
             {
                 double east = originEast + i * (double)stepMeters;
-                double height = _map.HeightAt(east, north);
+                double height = ProfileHeight(east, north, out double raw);
                 // Sink the sea floor well below the water plane: a 0.3 m offset
                 // z-fights at grazing angles and produces streaks to the horizon.
                 // A polder is land even when its height is negative; the shared
                 // mask, not the height, decides which low cells are water.
-                bool water = _waterMask is not null
-                    ? _waterMask.IsWater(east, north, height)
-                    : height <= 0.5;
+                // Deepening a river bed must not turn it (or the adjacent land)
+                // into a sea-level depression. Keep explicit historical overrides.
+                double seaHeight = _profiledTerrain?.Waterways?.Covers(east, north) == true ? raw : height;
+                bool water = _profiledTerrain?.Waterways?.IsInland(east, north) == true
+                    ? _waterMask?.ClassAt(east, north) == WaterClass.Water
+                    : _waterMask?.IsWater(east, north, seaHeight) ?? seaHeight <= 0.5;
                 double meshHeight = water ? -10.0 : height;
                 vertices[row + i] = new Vector3((float)east, (float)meshHeight, (float)-north);
 
-                double west = _map.HeightAt(east - stepMeters, north);
-                double eastH = _map.HeightAt(east + stepMeters, north);
-                double south = _map.HeightAt(east, north - stepMeters);
-                double northH = _map.HeightAt(east, north + stepMeters);
+                double west = ProfileHeight(east - stepMeters, north, out _);
+                double eastH = ProfileHeight(east + stepMeters, north, out _);
+                double south = ProfileHeight(east, north - stepMeters, out _);
+                double northH = ProfileHeight(east, north + stepMeters, out _);
                 normals[row + i] = new Vector3(
                     (float)(-(eastH - west) / (2.0 * stepMeters)),
                     1.0f,
                     (float)((northH - south) / (2.0 * stepMeters))).Normalized();
             }
+        }
+
+        double ProfileHeight(double east, double north, out double raw)
+        {
+            if (_profiledTerrain is not null)
+                return _profiledTerrain.HeightAt(east, north,
+                    stepMeters <= 100 ? WaterwayData.MaxBankShoulder : -1, out raw);
+            return raw = _map.HeightAt(east, north);
         }
 
         int index = 0;
@@ -552,6 +575,16 @@ public sealed partial class TerrainWorld : Node3D
 
     private void ApplyWaterMask(ShaderMaterial material)
     {
+        if (_inlandMask is { } inland)
+        {
+            Vector4 rect = inland.Rect;
+            rect.X -= (float)(_renderOrigin?.East ?? 0);
+            rect.Y += (float)(_renderOrigin?.North ?? 0);
+            material.SetShaderParameter("inland_tex", inland.Texture);
+            material.SetShaderParameter("inland_rect", rect);
+            material.SetShaderParameter("inland_enabled", true);
+        }
+
         if (_waterMask is null || _waterMaskTexture is null)
         {
             material.SetShaderParameter("mask_enabled", 0.0f);
@@ -578,12 +611,8 @@ public sealed partial class TerrainWorld : Node3D
 
         _material.SetShaderParameter("map_rect", MapRect());
         ApplyWaterMask(_material);
-        if (_waterMask is not null && _seaNode?.MaterialOverride
-            is ShaderMaterial seaMaterial)
-        {
-            seaMaterial.SetShaderParameter(
-                "mask_rect", WaterMaskLoader.Rect(_waterMask, _renderOrigin));
-        }
+        if (_seaNode?.MaterialOverride is ShaderMaterial seaMaterial)
+            ApplyWaterMask(seaMaterial);
         // Force the inset pass to re-apply its rects instead of early-returning on
         // the unchanged inset key.
         _insetKey = "";
@@ -823,16 +852,13 @@ public sealed partial class TerrainWorld : Node3D
     private void AddWaterPlane()
     {
         Material material;
-        if (_waterMask is not null && _waterMaskTexture is not null)
+        if (_waterMaskTexture is not null || _inlandMask is not null)
         {
             var shaderMaterial = new ShaderMaterial
             {
                 Shader = GD.Load<Shader>("res://assets/shaders/water_plane.gdshader"),
             };
-            shaderMaterial.SetShaderParameter("mask_tex", _waterMaskTexture);
-            shaderMaterial.SetShaderParameter(
-                "mask_rect", WaterMaskLoader.Rect(_waterMask, _renderOrigin));
-            shaderMaterial.SetShaderParameter("mask_enabled", 1.0f);
+            ApplyWaterMask(shaderMaterial);
             material = shaderMaterial;
         }
         else

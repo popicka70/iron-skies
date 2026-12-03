@@ -30,7 +30,7 @@ it ships.
 | USGS 3DEP | public domain | none required | optional (US theatres) |
 | NAIP | public domain | none required | optional (US theatres) |
 | GHSL GHS-BUILT-S R2023A (JRC), 1975 epoch, 100 m | CC BY 4.0 | "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask" | no (build-time mask only; structure bundles carry the attribution) |
-| OpenStreetMap | ODbL 1.0 | "© OpenStreetMap contributors" | yes (derived DB is ODbL) |
+| OpenStreetMap | ODbL 1.0 | "© OpenStreetMap contributors" | yes (derived DB is ODbL; includes optional structures and hydrography packs) |
 
 **ODbL note:** a map bundle built from OSM is a Derivative Database. It must be
 distributed under ODbL with attribution, and anyone receiving it may reuse the data.

@@ -678,7 +678,8 @@ public sealed partial class OsmDetail : Node3D
                 build.PointIndex + WaterSegmentChunk);
             AddRibbonRange(
                 build.Tool, _map, water.Points, build.PointIndex, end,
-                (float)Math.Max(water.Width, 20.0), 1.1f);
+                (float)Math.Max(water.Width, 20.0), 1.1f,
+                (_map as CarvedTerrain)?.Waterways);
             build.PointIndex = end;
             if (build.PointIndex >= water.Points.Length - 1)
             {
@@ -1126,9 +1127,9 @@ public sealed partial class OsmDetail : Node3D
                 continue;
             }
 
-            AddRibbon(
-                tool, _map, water.Points,
-                (float)Math.Max(water.Width, 20.0), 1.1f);
+            AddRibbonRange(tool, _map, water.Points, 0, water.Points.Length - 1,
+                (float)Math.Max(water.Width, 20.0), 1.1f,
+                (_map as CarvedTerrain)?.Waterways);
             count++;
         }
 
@@ -1194,7 +1195,7 @@ public sealed partial class OsmDetail : Node3D
 
     private static void AddRibbonRange(
         SurfaceTool tool, ITerrainSource map, double[][] points,
-        int start, int end, float width, float lift)
+        int start, int end, float width, float lift, WaterwayData? waterways = null)
     {
         float half = width * 0.5f;
         for (int i = start; i < end; i++)
@@ -1217,24 +1218,31 @@ public sealed partial class OsmDetail : Node3D
             double h1 = map.HeightAt(e1, n1);
             // 25 m is the near-terrain mesh spacing; cap the steps so one very
             // long OSM segment cannot blow the per-frame build budget.
-            int steps = Math.Clamp(
-                (int)Math.Ceiling(length / 25.0), 1, 40);
-            for (int step = 0; step < steps; step++)
+            if (waterways is null)
+                AddInterval(0, 1);
+            else
+                foreach ((double a, double b) in waterways.LegacyIntervals(e0, n0, de, dn))
+                    AddInterval(a, b);
+
+            void AddInterval(double startT, double endT)
             {
-                double t0 = (double)step / steps;
-                double t1 = (double)(step + 1) / steps;
-                double ea = e0 + de * t0, na = n0 + dn * t0;
-                double eb = e0 + de * t1, nb = n0 + dn * t1;
-                float ya = (float)(h0 + (h1 - h0) * t0) + lift;
-                float yb = (float)(h0 + (h1 - h0) * t1) + lift;
-
-                Vector3 a = new((float)(ea + px), ya, (float)-(na + py));
-                Vector3 b = new((float)(ea - px), ya, (float)-(na - py));
-                Vector3 c = new((float)(eb + px), yb, (float)-(nb + py));
-                Vector3 d = new((float)(eb - px), yb, (float)-(nb - py));
-
-                AddTriangle(tool, a, b, c);
-                AddTriangle(tool, b, d, c);
+                double span = endT - startT;
+                int steps = Math.Clamp((int)Math.Ceiling(length * span / 25), 1, 40);
+                for (int step = 0; step < steps; step++)
+                {
+                    double t0 = startT + span * step / steps;
+                    double t1 = startT + span * (step + 1) / steps;
+                    double ea = e0 + de * t0, na = n0 + dn * t0;
+                    double eb = e0 + de * t1, nb = n0 + dn * t1;
+                    float ya = (float)(h0 + (h1 - h0) * t0) + lift;
+                    float yb = (float)(h0 + (h1 - h0) * t1) + lift;
+                    Vector3 a = new((float)(ea + px), ya, (float)-(na + py));
+                    Vector3 b = new((float)(ea - px), ya, (float)-(na - py));
+                    Vector3 c = new((float)(eb + px), yb, (float)-(nb + py));
+                    Vector3 d = new((float)(eb - px), yb, (float)-(nb - py));
+                    AddTriangle(tool, a, b, c);
+                    AddTriangle(tool, b, d, c);
+                }
             }
         }
     }

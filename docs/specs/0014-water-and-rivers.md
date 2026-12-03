@@ -29,8 +29,8 @@ Use bounded streaming and stay within 5% of baseline frame time at matched viewp
 
 1. [ ] Capture the baseline and isolate placement, connectivity and height defects.
 2. [x] Generate projected OSM channels and banks, preserving shared-node junctions and lake connections.
-3. [ ] In progress: stream and render profiled, bank-bounded water and keep carving aligned with the surface.
-4. [ ] Compare captures and data sizes, verify connectivity, performance and unchanged bridges.
+3. [x] Stream and render profiled, bank-bounded water and keep carving aligned with the surface.
+4. [ ] In progress: compare captures and data sizes, verify connectivity, performance and unchanged bridges.
 
 ## Acceptance and verification
 
@@ -44,10 +44,15 @@ Use bounded streaming and stay within 5% of baseline frame time at matched viewp
 - Compare matched captures with `tools/check_render_perf.py` and compare
   `tools/check_structures.py --digest` on unchanged bridge bundles.
 - Build a local pack with `python3 tools/mapgen/build_waterways.py --region paris-1944
-  --river Seine --output game/assets/terrain/water-paris-1944/water`.
-  The generator verifies the structures lock's PBF hashes and reports components
-  and nearest gaps for the exact OSM names supplied. `--bounds` selects review
-  windows on the 8 km grid; separated windows are not a full-river topology gate.
+  --river 'La Seine|Seine' --output game/assets/terrain/water-paris-1944/water`.
+  The generator verifies the structures lock's PBF hashes. `--river` accepts
+  OSM name aliases separated by `|`; `--topology-only` checks connectivity without
+  writing meshes. `--bounds` selects review windows on the 8 km grid; separated
+  windows are not a full-river topology gate.
+- Archive locally with `python3 tools/package_terrain.py --bundle water-paris-1944
+  --out "$HOME/.cache/iron-skies/water/archives"`. Install with
+  `tools/fetch_terrain_bundle.py --bundle water-paris-1944 --manifest <manifest>
+  --source-dir <archives> --dest <terrain-directory>`. No upload is required.
 
 ## Risks and decisions
 
@@ -68,3 +73,4 @@ not surveyed channel widths.
 
 - 2026-12-03 — spec introduction — record the water workstream and acceptance gates.
 - 2026-12-03 — OSM generator — preserve topology, fit DEM profiles and tile bank geometry.
+- 2026-12-03 — runtime and packs — stream bank geometry, share water levels with carving, and isolate the inland sea fallback.

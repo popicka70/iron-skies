@@ -3253,8 +3253,8 @@ public partial class Main : Node3D
             theatreId, out string directory, out osmPath);
         _patchManager = _heightmap as MountainPatchManager;
         RiverData riverData = RiverData.Load(
-            "res://assets/water/europe-rivers.json", osmPath);
-        if (riverData.Lines.Count > 0)
+            "res://assets/water/europe-rivers.json", osmPath, _heightmap);
+        if (riverData.Lines.Count > 0 || riverData.Waterways is not null)
         {
             _heightmap = new CarvedTerrain(
                 _heightmap, new RiverCarver(riverData));
@@ -3263,10 +3263,7 @@ public partial class Main : Node3D
         GD.Print($"Theatre: {theatreId}");
         var timer = Stopwatch.StartNew();
         WaterMask? waterMask = WaterMaskLoader.Load(_heightmap.Meta.WaterMaskFile);
-        IGroundSurface groundSurface = waterMask is null
-            ? _heightmap
-            : new WaterGround(_heightmap, waterMask);
-        _ground = new AirfieldSurface(groundSurface);
+        _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(_heightmap, waterMask));
         // All static world geometry shares one parent. A floating-origin rebase
         // moves this node instead of touching every mesh or instance.
         _worldRoot = new Node3D { Name = "WorldRoot" };

@@ -115,3 +115,6 @@ reference-photos/
 
 # Generated world-structures bundles (ODbL derivative, built locally, spec 0009)
 game/assets/terrain/*/structures/
+
+# Optional generated hydrography packs (spec 0014)
+game/assets/terrain/water-*/

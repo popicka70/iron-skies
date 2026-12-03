@@ -215,7 +215,7 @@ class HeightSource:
     """Callable ``(east, north) -> metres`` over every installed height set."""
 
     def __init__(self, region_id: str, root: Path = TERRAIN_ROOT,
-                 water_mask_path: Path | str | None = None):
+                 water_mask_path: Path | str | None = None, *, include_region: bool = True):
         self.sources: list[_RegionLayer | _Layer | _TileSet] = []
         self.found: list[str] = []
         if water_mask_path is None:
@@ -225,7 +225,7 @@ class HeightSource:
 
         region_dir = Path(root) / region_id
         region_meta = region_dir / "meta.json"
-        if region_meta.exists():
+        if include_region and region_meta.exists():
             heightmap = json.loads(region_meta.read_text(encoding="utf-8")).get(
                 "heightmapFile", "heightmap.r16")
             if (region_dir / heightmap).exists():

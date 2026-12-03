@@ -20,6 +20,10 @@ matching ``fetch_terrain_bundle.py`` verifies and installs an archive.
     python3 tools/package_terrain.py --structures normandy-1944 \
         --out build/terrain
 
+    # package a generated water-only bundle (spec 0014)
+    python3 tools/package_terrain.py --bundle water-paris-1944 \
+        --out build/terrain
+
 The runtime bundles are generated data; they stay out of git (ADR-0013): the
 archives are GitHub Release assets and ``content/manifest.json`` pins them.
 
@@ -91,7 +95,7 @@ if str(TOOLS) not in sys.path:
 
 
 def bundle_ids(source: Path, include_tracked: bool = False) -> list[str]:
-    """Terrain bundles (``meta.json``) and tile sets (``catalog.json``).
+    """Terrain bundles, tile sets, and optional ``water-*`` bundles.
 
     Bundles committed to git (the Normandy sample, the overview) ship with a clone
     and are skipped unless ``include_tracked``.
@@ -99,7 +103,8 @@ def bundle_ids(source: Path, include_tracked: bool = False) -> list[str]:
     ids = sorted(
         path.name for path in source.iterdir()
         if path.is_dir() and not path.is_symlink()
-        and ((path / "meta.json").exists() or (path / "catalog.json").exists())
+        and ((path / "meta.json").exists() or (path / "catalog.json").exists()
+             or (path.name.startswith("water-") and (path / "water/manifest.json").is_file()))
     )
     if include_tracked:
         return ids

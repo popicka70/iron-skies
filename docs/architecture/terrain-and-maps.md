@@ -74,12 +74,22 @@ fetch → clip/reproject → heightmap LOD pyramid → derivatives (normals, slo
   The runtime layers finer orthos over the base with feathered edges: the 400 km regional
   inset and the 40 km Normandy 10 m inset. A virtual-texture page table is still needed
   for full-resolution continental imagery.
-- **Rivers:** Natural Earth 1:10m polylines and a 2 km OSM waterway patch are projected
+- **River fallback:** Natural Earth 1:10m polylines and a 2 km OSM waterway patch are projected
   to local metres, turned into ribbon meshes and shaded by `river.gdshader`
   (flow-aligned scrolling ripples, fresnel, foam, transparency). `RiverCarver` lowers
   the terrain into shallow channels along the same polylines; the water sits inside the
   banks. The airfield clear zone is excluded, and the far-field mesh is lowered so near
   terrain and water keep the depth test.
+- **Detailed European waterways** ([spec 0014](../specs/0014-water-and-rivers.md)):
+  optional `water-*/water/` bundles replace the fallback within their 8 km cells.
+  The generator uses the structures locks' OSM extracts, the theatre's UTM frame,
+  and the finest installed DEM. Mapped banks and islands bound the triangulated
+  surface; connected centrelines supply downhill levels and lake levels.
+  `WaterwayStreamer` follows the terrain focus with at most a 5×5 ring. The same
+  triangles supply the channel bed and collision water level. A narrow, render-only
+  bank shoulder reduces mesh stair-steps without expanding the surface.
+  Inland tiles with no mapped coastline nearby suppress the negative-height sea
+  fallback, but explicit 1944 polder-water overrides remain authoritative.
 - **Composite height:** a continental base with independently offset 400 km layers
   (Normandy, Alps, later Pyrenees/Scandes) and the 40 km Normandy layer on top;
   `HeightAt` converts base-local coordinates into each layer's local frame, selects the

@@ -45,6 +45,16 @@ class HydrographyTests(unittest.TestCase):
         self.assertEqual(result["components"], 2)
         self.assertEqual([gap["metres"] for gap in result["gapsOver50m"]], [200.0])
 
+    def test_components_follow_unnamed_reaches_and_touching_banks(self):
+        nodes = {1: (0, 0), 2: (100, 0), 3: (200, 0), 4: (300, 0),
+                 5: (400, 0), 6: (500, 0)}
+        ways = [([1, 2], "A", 25), ([2, 3], "", 25), ([3, 4], "", 25),
+                ([5, 6], "B", 25)]
+        chains, _, _ = build_profiles(nodes, ways, [], lambda x, y: 1)
+        banks = [box(290, -10, 350, 10), box(350, -10, 410, 10)]
+        self.assertEqual(connectivity(chains, ["A|B"], banks)["A|B"]["components"], 1)
+        self.assertEqual(connectivity(chains, ["A|B"])["A|B"]["components"], 2)
+
     def test_bank_tiles_do_not_fill_island_and_match_boundary(self):
         bank = Polygon([(7900, 100), (8100, 100), (8100, 200), (7900, 200)],
                        [[(7950, 120), (8050, 120), (8050, 180), (7950, 180)]])

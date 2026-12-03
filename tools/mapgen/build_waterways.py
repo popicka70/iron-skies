@@ -56,11 +56,12 @@ def water_kind(tags):
 
 
 def read_extracts(entries, extent, work):
-    w, s, e, n = extent.bounds
+    coast_extent = extent.buffer(TILE)
+    w, s, e, n = coast_extent.bounds
     geographic = box(*transform_bounds(
         CRS, "EPSG:4326", w + ORIGIN_EASTING, s + ORIGIN_NORTHING,
         e + ORIGIN_EASTING, n + ORIGIN_NORTHING))
-    ways, nodes, areas = {}, {}, {}
+    ways, nodes, areas, coastlines = {}, {}, {}, {}
     for path in entries:
         print(f"Reading {path.name}", flush=True)
         with tempfile.TemporaryDirectory(dir=work, prefix="locations-") as scratch:
@@ -70,6 +71,14 @@ def read_extracts(entries, extent, work):
                          .with_filter(osmium.filter.KeyFilter("natural", "waterway")))
             for obj in processor:
                 tags = obj.tags
+                if obj.is_way() and tags.get("natural") == "coastline":
+                    coordinates = [(node.lon, node.lat) for node in obj.nodes
+                                   if node.location.valid()]
+                    if len(coordinates) >= 2 and geographic.intersects(LineString(coordinates)):
+                        line = LineString(project(coordinates))
+                        if coast_extent.intersects(line):
+                            coastlines.setdefault(obj.id, line)
+                    continue
                 year = parse_year(tags.get("start_date") or tags.get("opening_date"))
                 if year is not None and year > 1944:
                     continue
@@ -115,7 +124,7 @@ def read_extracts(entries, extent, work):
                         areas[obj.id] = parts
             del processor
     return nodes, [w for key in sorted(ways) for w in ways[key]], [
-        a for key in sorted(areas) for a in areas[key]]
+        a for key in sorted(areas) for a in areas[key]], list(coastlines.values())
 
 
 def build_profiles(nodes, ways, lakes, sample):
@@ -160,23 +169,40 @@ def build_profiles(nodes, ways, lakes, sample):
     return chains, heights, [heights[i] for i in lake_stations]
 
 
-def connectivity(chains, names):
-    """Report source components and nearest gap from each disconnected component."""
+def connectivity(chains, names, banks=()):
+    """Report components through real nodes, lakes and contiguous bank polygons."""
+    if not names:
+        return {}
+    groups = {}
+
+    def root(key):
+        while key in groups:
+            if groups[key] in groups:
+                groups[key] = groups[groups[key]]
+            key = groups[key]
+        return key
+
+    def join(a, b):
+        ra, rb = root(a), root(b)
+        if ra != rb:
+            groups[rb] = ra
+
+    tree = STRtree(banks)
+    for k, bank in enumerate(banks):
+        for other in tree.query(bank, predicate="intersects"):
+            if other > k:
+                join(("bank", k), ("bank", int(other)))
+    for _, _, a, b, line, _, lakes in chains:
+        join(a, b)
+        for k in sorted(lakes):
+            join(a, ("lake", k))
+        for k in tree.query(LineString(line), predicate="intersects"):
+            join(a, ("bank", int(k)))
+
     report = {}
     for name in names:
-        selected = [c for c in chains if c[0].casefold() == name.casefold()]
-        groups = {}
-
-        def root(key):
-            while key in groups:
-                key = groups[key]
-            return key
-
-        for _, _, a, b, _, _, lakes in selected:
-            for other in [b, *[("lake", k) for k in sorted(lakes)]]:
-                ra, rb = root(a), root(other)
-                if ra != rb:
-                    groups[rb] = ra
+        aliases = {token.strip().casefold() for token in name.split("|")}
+        selected = [c for c in chains if c[0].strip().casefold() in aliases]
         points = defaultdict(dict)
         for _, _, a, b, line, _, _ in selected:
             points[root(a)].update({a: line[0], b: line[-1]})
@@ -260,6 +286,7 @@ def main():
     parser.add_argument("--bounds", type=float, nargs=4, action="append", metavar=("W", "S", "E", "N"),
                         help="optional subset in local metres on the 8 km grid")
     parser.add_argument("--river", action="append", default=[], help="OSM name for connectivity report")
+    parser.add_argument("--topology-only", action="store_true", help="report connectivity without writing mesh tiles")
     parser.add_argument("--cache", type=Path, default=CACHE / "osm")
     args = parser.parse_args()
     regions = [load_theatre(name) for name in args.region]
@@ -286,19 +313,29 @@ def main():
             parser.error(f"missing or incorrect pinned extract: {path}")
         paths.append(path)
     args.output.mkdir(parents=True, exist_ok=False)
-    nodes, ways, areas = read_extracts(paths, extent.buffer(3000), args.output)
-    dem = HeightSource("europe-1944")
+    nodes, ways, areas, coastlines = read_extracts(paths, extent.buffer(3000), args.output)
+    # Unlike a local region DEM, Europe's 2 km overview must be the last fallback.
+    dem = HeightSource("europe-1944", include_region=False)
     if not dem.sources:
         parser.error("no installed Europe DEM")
     print(f"Height sources: {dem.describe()}", flush=True)
     lakes = [p for kind, p in areas if kind == "lake"]
     banks = [p for kind, p in areas if kind == "bank"]
     chains, heights, lake_heights = build_profiles(nodes, ways, lakes, dem)
+    topology = connectivity(chains, args.river, banks)
+    if args.topology_only:
+        (args.output / "connectivity.json").write_text(json.dumps(topology, indent=2) + "\n")
+        print(json.dumps(topology))
+        return
     tiles, size = write_tiles(args.output, extent, banks, lakes, lake_heights, chains, heights, dem)
+    coast = STRtree(coastlines)
+    inland = [[x, y] for x, y in tiles if not coast.query(
+        box((x - 1) * TILE, (y - 1) * TILE, (x + 2) * TILE, (y + 2) * TILE),
+        predicate="intersects").size]
     manifest = {
         "version": 1, "crs": CRS, "origin": [ORIGIN_EASTING, ORIGIN_NORTHING],
-        "tileSize": TILE, "tiles": tiles, "sources": list(entries.values()),
-        "connectivity": connectivity(chains, args.river),
+        "tileSize": TILE, "tiles": tiles, "inlandTiles": inland, "sources": list(entries.values()),
+        "connectivity": topology,
     }
     (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     (args.output / "LICENSE-DATA.txt").write_text(

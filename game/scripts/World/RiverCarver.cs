@@ -24,9 +24,11 @@ public sealed class RiverCarver
     }
 
     private readonly Dictionary<long, List<Segment>> _cells = new();
+    internal WaterwayData? Waterways { get; }
 
     public RiverCarver(RiverData data)
     {
+        Waterways = data.Waterways;
         foreach (RiverData.Line line in data.Lines)
         {
             double half = line.Width * 0.5;
