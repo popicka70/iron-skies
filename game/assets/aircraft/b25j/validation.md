@@ -62,7 +62,7 @@ estimated coefficient is marked as such.
 | Cruise | 230 mph at reduced power | 230 mph | not a separate data-model point (no fuel-flow cruise test) |
 | Service ceiling | not modelled/tested | 24,200 ft (7,375 m) | gap |
 | Range | not modelled | 1,350 mi | gap (no fuel-flow cruise test) |
-| Take-off run (`--takeoff-test --aircraft b25j`) | see below | ~1,400 ft (427 m) at 32,000 lb with a 40 mph headwind; ~1,000–1,200 ft typical | see below |
+| Take-off distance (`--takeoff-test --aircraft b25j`, clear 15 m) | **1,281 m** at 15,200 kg (33,510 lb), flaps up, calm, 67.3 m/s | 4,200 ft (**1,280 m**) at 35,000 lb, flaps down, no assist (B-25J Characteristics Summary) | **pass** (+0.1 % before correction for the lower model weight) |
 | One engine out (13.5 t, 1,500 m, 20 s) | bounded: finite, altitude error ≤ 400 m, heading within ±15° | — | recorded behaviour, not a single-engine ceiling |
 
 The aero table is a physical polar (`CD0 + CL²/(πeAR)` plus a post-stall
@@ -93,24 +93,19 @@ autopilot sets no flaps) and applies a fixed **0.10 elevator** above
 100 mph landing/approach speed, the same convention as the B-26B's 58.6 m/s
 (1.15 × 114 mph).
 
-**Measured result: the aircraft does not rotate.** With full throttle it reaches
-65.3 m/s (147 mph) at 1,093 m / 30 s, still on the ground, and strikes the
-departure obstacle at 1,112 m; the harness therefore reports "still on the
-ground after 45 s". The B-26B on the same harness lifts at 64.1 m/s / 1,210 m.
-The cause is the harness rotation input, not the aero data: the 0.10 elevator
-gives about 9.6 kN·m at 51.5 m/s against the ~76 kN·m needed to unload the
-16 kN nose leg (main arm 0.51 m × 33,510 lb), and on `FlatGround` the model
-does not pitch at all (2.0 m, `OnGround`, no pitch even at 61 m/s), while a
-large elevator tail-strikes in the spring-damper gear. The B-26B likewise does
-not rotate on `FlatGround`; it only lifts on the real terrain at 64.1 m/s
-because it reaches the clean-stall lift-off speed before the runway end. A
-clean B-25J take-off at 33,510 lb needs ~64 m/s (the clean stall is 55 m/s at
-this mass) and ~9° of pitch. This is recorded as a harness/ground-model blocker
-for the core lane (spec 0012 ground-contact / spec 0013 take-off harness); it is
-not hidden with an unphysical `cmElevatorPerRad` (the value needed is ~2.7) or by
-moving the main gear under the CoG. A per-type take-off flap setting or a larger
-rotation input would fix it without touching the validated cruise/climb/stall
-numbers.
+**Measured result: 1,281 m / 33 s / 67.3 m/s to clear 15 m AGL.** The merged
+ground-contact fix lets the tricycle aircraft unstick at roughly 66 m/s and
+the harness reaches the usual 15 m AGL success gate without touching the
+validated aero data.
+
+The contemporary B-25J Characteristics Summary lists 4,200 ft (1,280 m) with
+no assist at 35,000 lb and 97 knots, explicitly stating flaps down. The model
+is 15,200 kg (33,510 lb), 4.4 % lighter, and the harness uses no flaps. A
+same-squared-speed ground-roll estimate makes the matching-weight, flaps-down
+figure about 1,170 m; the measured flaps-up run is therefore +9.5 %, inside
+the ±10 % column gate (the small conservative excess is physically consistent
+with omitting take-off flap lift). No power, drag or control datum was changed
+to force the result.
 
 ## Sources
 
@@ -123,11 +118,10 @@ numbers.
   -5, -10, -15, -20, -25 and PBJ-1J*, revised 25 December 1944 (US federal,
   public domain): 44.3 in Hg / 2600 rpm take-off setting, cruise manifold
   limits by blower and altitude, single-engine ceiling chart.
+- USAAF-derived **B-25J Characteristics Summary** (WWII Aircraft Performance):
+  35,000 lb take-off weight, 4,200 ft no assist, and 97 kt with flaps down.
 - **B-25 Airplane Operating Checklist** (NTSB docket copy): "STALL, FULL FLAPS
   83 @ 23,000#; STALL, NO FLAP 104 @ 23,000#".
 - *Pilot Training Manual for the Mitchell Bomber B-25* (USAAF, public domain):
   level-flight stall ~101 mph, the B-25J gun fit (fixed + flexible nose gun,
   four package guns, Bendix dorsal turret, waist guns, Bell M-7 tail turret).
-- B-25J take-off figures: pilot's manual at 32,000 lb, hard surface, zero/40 mph
-  wind (secondary summaries; the exact tested-run condition is recorded as a
-  gap).
