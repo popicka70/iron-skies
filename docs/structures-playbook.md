@@ -424,8 +424,12 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    the runtime uses the three named LOD children. Record citations/licences,
    triangle and texture budgets, plan IoU and centroid error in
    [landmark references](art/landmark-references.md). Run the landmark loop above;
-   verify a cold start at skyline range and an intentionally missing model as
-   well as both close views. Use `flock /tmp/iron-skies-gpu.lock` for GPU review.
+   check the rebuilt cells for overlapping generic records before capture.
+   If a manual box replaces a concave OSM footprint for suppression, use a
+   scratch copy of `landmarks.json` with the original OSM ring substituted
+   (leave the runtime transform intact) when measuring fit. Verify a cold
+   start at skyline range and an intentionally missing model as well as both
+   close views. Use `flock /tmp/iron-skies-gpu.lock` for GPU review.
 
 9. **A civic belfry** uses `kind = "belfry"` on the tower footprint (closed way,
    relation or manual box). `height_m` is the top of the roof/spire; optional `shaft_m`
@@ -908,6 +912,8 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   and preserve surveyed proportions inside the fitted plan.
 - Authored landmark visibility is independent of the legacy 12 km creation
   radius. Check a distant spawn, not only a flight that already loaded the model.
+  Record the camera FOV and weather: Eiffel's far mesh loads at 28–39 km, but
+  the taper and open feet read at 28 km only with magnification in the test haze.
 - The minimum perimeter height buried Notre-Dame's west portals; the maximum
   exposed a tall, blank foundation. Ground the rigid mesh at the west entrance
   with an authored `Grade` point. Inspect the base from both sides.
@@ -915,6 +921,17 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   An installed bundle alone is not a warm cache; for render-only changes without
   footprint or suppression edits, the guarded `--landmarks-only` path can validate
   the placement in that bundle without rewriting its cells or blocks.
+- Check the existing cell and block geometry before choosing `replace_generic`.
+  The Arc's old solid building filled the new vault, and Garnier's generic shell
+  covered its loggia. Fix those overlaps in the normal build, not in the GLB or
+  by editing an installed cell.
+- A `replace_generic` ring can miss its own generic record if its centroid
+  falls in an exterior notch. For Invalides, inspect the surviving record
+  centres, use a measured manual box that excludes neighbouring records, and
+  verify the OSM fit with the original relation ring and the final transform.
+- Report the enclosure being measured. The Arc's ring includes the apron;
+  Invalides' ring encloses service courts, so the exterior-ring score also
+  penalizes the open space intentionally left by the authored ranges.
 - A concave footprint's centroid can lie outside the polygon (L-shape notch): never use
   the centroid for point-in-polygon membership; use `representative_point()` (fixed in
   `build_blocks`).

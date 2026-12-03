@@ -108,7 +108,7 @@ Distances are 3D camera distances, so altitude naturally pushes everything outwa
 | **L0** | 0–1.7 km | instanced roof-kit meshes with shader facades (windows, shutters, colombage); extruded complex meshes | ≈ cells × roof types | yes |
 | **L1** | 1.7–5 km | the same instances; windows fade out by 1.6 km, shadows off | (shared with L0) | no |
 | **L2** | 5–20 km | pre-merged block prisms per 8 km block cell + church towers | 1–2 per block cell | no |
-| **L3** | 20 km+ | landmark impostors only; towns are carried by the ortho | 1 per landmark | no |
+| **L3** | 20 km+ | coarse landmark geometry only; towns are carried by the ortho | 1 mesh per visible landmark | no |
 
 - **Cells:** 2 km instance cells (L0/L1) and 8 km block cells (L2) on the theatre grid;
   one `MultiMeshInstance3D` per cell × roof type (≈ 7 per cell) plus one baked mesh.
@@ -116,8 +116,8 @@ Distances are 3D camera distances, so altitude naturally pushes everything outwa
   (instance uniform `fade`), so L1→L2 hands off along a sphere around the camera rather
   than per cell; node `visibility_range_end` only culls whole cells beyond the band.
   No engine alpha fade and no transparent pass.
-- **Landmarks** carry authored LOD0/LOD1 plus an octahedral impostor, visible to 40 km
-  so spires and keeps work as navigation references.
+- **Landmarks** use near/coarse procedural meshes or three authored mesh LODs.
+  The far mesh survives to 40 km; atmosphere and projection still govern readability.
 
 ### Budgets (GTX 1060 6 GB, 1080p, "high"; within the global budget in `rendering.md`)
 
@@ -314,6 +314,14 @@ shadows, within the existing 3 km shadow range. Authored landmarks can first
 load out to 42 km, including on a distant spawn. Missing or invalid assets use
 the original `kind` and log a warning. Collision and suppression keep using the
 procedural data; the fitted mesh does not become a collision mesh.
+
+An authored override alone is merge-only data. If a new or enlarged footprint
+replaces generic buildings, the cell and block products must also be rebuilt.
+Paris uses this for the Arc de Triomphe, Invalides, Panthéon and Palais Garnier;
+leaving the old generic geometry would close the Arc's vault and conceal façades.
+At Invalides the generic campus centroid falls outside its own concave outline.
+The deployment uses a manual suppression box on the surveyed OSM axis; the
+mesh is normalized to that box without changing its surveyed world-space plan.
 
 **Pipeline** — the builder resolves each landmark's footprint (or manual box), writes
 `structures/landmarks.json` (id, kind, style, params, footprint ring in local metres,
