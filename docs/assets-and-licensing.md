@@ -53,6 +53,16 @@ ODbL 1.0 and carries the OSM attribution.
 | Cockpit instruments | in-house | CC BY 4.0 | no third-party trademarked logos |
 | Music | in-house / CC0 | CC BY 4.0 / CC0 | no "epic trailer" library music |
 
+### Authored landmarks
+
+| Path | Source | Licence | Ships |
+| --- | --- | --- | --- |
+| `game/assets/landmarks/tour-eiffel.glb` | Original Blender geometry and colour-only PBR; Eiffel's 1900 plates are public domain. The operator's chronology and dimensions are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/notre-dame-de-paris.glb` | Original Blender geometry and colour-only PBR; Viollet-le-Duc's 1856 plan is public domain. Cathedral and Ministry of Culture dimensions and dates are facts only. | CC BY 4.0 | yes |
+
+See [landmark references](art/landmark-references.md) for plate, plan, chronology
+and placement citations. No external image or texture ships with either model.
+
 ### Aircraft asset bundles
 
 The aircraft art bundles are original in-house work. Each ships a glTF model and
