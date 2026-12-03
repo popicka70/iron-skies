@@ -411,6 +411,12 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
    plan dimensions the exporter should normalize to one unit on each horizontal
    axis. Keep the three meshes centred on the same origin. Use original PBR
    materials, a readable reduced silhouette, and under 150k LOD0 triangles.
+   `bridge_bascule` accepts the override too. Its generic deck suppression is
+   still keyed from the landmark footprint in the offline network builder; the
+   GLB only replaces the rendered recipe. For a compound monument with a named
+   detached tower, keep separate landmark entries/assets rather than duplicating
+   the tower in both authored meshes, so either missing model still has a
+   coherent procedural fallback.
 
    ```bash
    free -g
@@ -961,3 +967,8 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
 - **Tiled is the default now; `--force` is not a change detector.** The keys rebuild
   exactly the affected tiles and print why. Use `--force` only after a new PBF pin or an
   `OUTPUT_VERSION` bump, never for an ordinary edit.
+- **Bridge model overrides do not own bridge suppression.** Tower Bridge proved that
+  the offline `landmark_ring_bridge_ways` decision must stay independent of the
+  `model` field; a missing GLB must remove only the authored render, never re-enable
+  the generic deck. Compound sites likewise need separate placements when their
+  fallback recipes are separate.
