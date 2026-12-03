@@ -27,14 +27,14 @@ geometry; the finish shader derives micro-normal detail from procedural relief.
 `AircraftVisual` loads that asset on entry to cockpit view. `SpitfireCockpit`
 binds the instruments, glass and reflector. Single player accepts
 `--cockpit-overlay` to restore the overlay and `--legacy-cockpit` for A/B review.
-The Bf 109 G-6 uses the same visibility and overlay switches for its own
-Erla cockpit. Unconverted aircraft use their existing interiors and overlays.
+The Bf 109 G-6 and Fw 190 A-8 use the same visibility and overlay switches for
+their own cockpits. Unconverted aircraft retain their existing interiors and overlays.
 
 | Type | Detailed fit | Review |
 | --- | --- | --- |
 | Spitfire LF Mk IX | High-back, Mk II reflector | Round 2 accepted by owner |
 | Bf 109 G-6 | Erla Haube, clear rear armour, Revi 16 B; 119,764 triangles, 41 GLB surfaces (3 shadow-only), one 2K atlas | Render and runtime checks passed |
-| Fw 190 A-8 | — | Not started |
+| Fw 190 A-8 | Late blown canopy, opaque head armour, Revi 16 B; 71,446 triangles, 38 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 | P-51D-25 | — | Not started |
 | P-47D-25 | — | Not started |
 | Typhoon Mk Ib | — | Not started |
@@ -59,7 +59,7 @@ Erla cockpit. Unconverted aircraft use their existing interiors and overlays.
 4. [x] Refine canopy, structure, controls and materials; capture and measure
    the revised fit. The owner accepted round 2 on 2026-12-03 as the fighter
    cockpit bar.
-5. [ ] Apply that bar in order to the Bf 109 G-6 (implemented), Fw 190 A-8,
+5. [ ] Apply that bar in order to the Bf 109 G-6 and Fw 190 A-8 (implemented),
    P-51D-25, P-47D-25 and Typhoon Mk Ib. Verify and record each fit before
    starting the next.
 
@@ -108,6 +108,20 @@ The ground frame shows gear-down lamps; the close panel shows the raised
 starboard instruments clear of the sill. The side views show the paired port
 wheels and starboard fuel line and breaker box. Backlight still reduces
 legibility of fine markings; rear light brings out the painted frames and fittings.
+In the banked view the horizon and attitude indicator tilt together while the
+reflector remains fixed relative to the aircraft.
+
+**Fw 190 A-8, 2026-12-03:** The matched locked-GPU 1280×720 Normandy
+benchmark measures **0.76 → 0.83 ms** median (**+9.21%**). Whole-frame peaks
+are **432 → 410** draws, **520,624 → 579,106** primitives,
+**408.3 → 413.6 MiB** texture and **567.0 → 576.8 MiB** video memory.
+Relative and absolute budgets, A-8 cockpit smoke, 467 unit tests, game
+build and licence check passed. The ground and air views show different
+gear lamps, the close panel shows the split dash, the side views show
+the single lever and electric buttons versus the breaker console, and the
+banked view shows the attitude response. The Revi image stays in the glass;
+the housing can mask its lower edge, and fine dial marks remain dark when
+backlit.
 
 ## Risks and decisions
 
@@ -143,6 +157,17 @@ contact detail across the visible structure. Passive glazing uses a simpler
 shader than the reflector, and the G-6 paint skips the fine procedural normal
 layer to stay within the frame-time budget.
 
+The A-8 follows the shipped blown hood without changing the exterior mesh.
+Its panel follows the upper/lower arrangement and its left console carries
+a single Kommandogerät power lever and electric gear, flap and trim buttons.
+Live readings include indicated km/h, MSL metres, vertical m/s, true heading,
+shaft RPM, absolute ata, oil °C and gear/flap positions. The fuel face is
+parked on the nominal 232 L forward scale using the simulator's total fuel
+fraction; individual tanks and the selector are not simulated. The combined
+horizon/slip face uses the shared sideslip proxy. Pressure, oxygen, radio
+navigation, propeller angle, the clock and individual SZKK counters are
+marked `INOP` rather than estimated.
+
 Diffuse sky bounce is restricted to cockpit meshes; structural shadows still
 come from the sun, and the dials do not emit light.
 
@@ -161,8 +186,7 @@ come from the sun, and the dials do not emit light.
    heart-shaped dial in the close panel view against AP 1565 (no Spitfire instrument
    has that outline).
 2. Bind actual pressure readings when the flight model exposes them.
-3. Apply the recipe to the Fw 190 A-8 next, followed by the P-51D-25,
-   P-47D-25 and Typhoon Mk Ib.
+3. Apply the recipe to the P-51D-25 next, followed by the P-47D-25 and Typhoon Mk Ib.
 
 ## Changelog
 
@@ -178,3 +202,5 @@ come from the sun, and the dials do not emit light.
   casters and live metric panel; add locked pilot-eye capture framing.
 - 2026-12-03 — G-6 render pass — simplify passive glazing and paint, clear
   the starboard sightlines and pass the matched frame-time gate at +17.39%.
+- 2026-12-03 — A-8 cockpit — add the blown-hood fit and live metric panel;
+  verify the pilot-eye views and pass the matched frame-time gate at +9.21%.

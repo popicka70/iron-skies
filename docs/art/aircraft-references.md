@@ -357,6 +357,20 @@ before a full side overlay can be composed.
 
 ## Focke-Wulf Fw 190 A-8
 
+### Hero cockpit (spec 0016)
+
+The hero fit follows the shipped late blown sliding hood, with opaque head
+armour and Revi 16 B. The cockpit references inform the authored layout;
+no photographs or manual textures are reproduced.
+
+| Source | Use | Ships |
+| --- | --- | --- |
+| Luftwaffe, [*Fw 190 A-1 bis A-8 (Bedienungsvorschrift-Fl)*](https://www.mlrsbooks.co.uk/bookstore/product/item599.html) | Period pilot's handbook bibliographic reference | no |
+| Eagle Dynamics, [*Fw 190 A-8 Flight Manual*](https://cdn.akamai.steamstatic.com/steam/apps/1101970/manuals/DCS_Fw_190_A-8_Flight_Manual_EN.pdf), figs. 29–30 and cockpit controls section | Secondary panel and console diagrams: five primary faces across the dash, upper counters and separate lower service instruments | no |
+| USAAF 404th Fighter Group, [captured A-8 W.Nr. 681497](https://commons.wikimedia.org/wiki/File:Fw_190_A-8.jpg), January 1945 | Period A-8 windscreen/cowl proportions; not used as the late hood loft | no |
+
+### Exterior
+
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
 | US War Department FM 30-30 / Navy Department BUAER 3, *Recognition Pictorial Manual — Aircraft*, April 1943, page 116 ("Focke-Wulf F.W. 190", labelled F.W.190A-3) — <https://www.ibiblio.org/hyperwar/NHC/NewPDFs/USN/ONI%20Recognition%20Manuals%20and%20other%20material/ONI%20FM%2030-30.Recognition.Pictorial.Manual.Aircraft.pdf> | 3-view recognition card (front, top, side) traced into `profiles.json` | **Public domain** (US federal government work) | drawing committed in `docs/art/reference/fw190-a8/FW190_A-3_FM30-30_p116.png`; models CC BY 4.0 | 1976×1177 grayscale scan at ~200 ppi; solid silhouettes. The card is an A-3; the profiles are stretched +0.15 m ahead of the wing to the A-8's 9.00 m (the A-5+ forward-fuselage lengthening). |

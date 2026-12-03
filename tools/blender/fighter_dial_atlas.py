@@ -39,7 +39,29 @@ BF109 = {
     "Sight": ("Revi 16 B", ""),
     "FuelLine": ("KRAFTSTOFF", "400 L"),
 }
-FITS = {"bf109-g6": BF109}
+FW190 = {
+    **{key: BF109[key] for key in ("Airspeed", "Altitude", "AltitudeThousands", "Horizon",
+                                 "Direction", "Compass", "Climb", "Boost", "Sight", "Power", "Radio")},
+    "Airspeed": ("FAHRT", "km/h", (0, 100, 200, 300, 400, 500, 600, 700),
+                 (0, 48, 96, 144, 192, 240, 288, 336)),
+    "Rpm": ("DREHZAHL", "U/min x100", (5, 10, 15, 20, 25, 30), (-135, -81, -27, 27, 81, 135)),
+    "OilTemp": ("SCHMIERSTOFF", "°C", (0, 20, 40, 60, 80, 100, 120, 130),
+                tuple(-135 + 270*v/130 for v in (0, 20, 40, 60, 80, 100, 120, 130))),
+    "Fuel": ("VORN / HINTEN", "Liter", (0, 50, 100, 150, 200, 232),
+             tuple(-135 + 270*v/232 for v in (0, 50, 100, 150, 200, 232))),
+    "Pressure": ("KRAFTST. / OEL", "INOP", (0, 3, 6, 9, 12, 15), (-135, -81, -27, 27, 81, 135)),
+    "PropPitch": ("Luftschraube", "INOP", tuple(range(1, 13)), tuple(range(30, 361, 30))),
+    "Oxygen": BF109["Oxygen"],
+    "Clock": BF109["Clock"],
+    "Homing": ("AFN 2", "INOP"),
+    "Szkk": ("SZKK 4", "INOP"),
+    "Gear": ("FAHRWERK", "EIN  /  AUS"),
+    "Flap": ("LANDEKLAPPEN", "EIN / START / LAND"),
+    "Trim": ("TRIMMUNG", "KOPF  /  HECK"),
+    "Electrical": BF109["Electrical"],
+    "Tank": ("KRAFTSTOFF", "VORN"),
+}
+FITS = {"bf109-g6": BF109, "fw190-a8": FW190}
 
 
 def slots(aircraft):
