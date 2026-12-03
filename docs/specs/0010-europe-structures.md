@@ -391,13 +391,13 @@ build exceeds 4 h or its bundle exceeds 600 MiB — split along the 8 km grid an
 
 #### R04 column 4 — authored London landmarks
 
-Seven authored placements now replace the procedural render for the priority London
-set while retaining every `kind` fallback: St Paul's, Palace of Westminster, Elizabeth
+The first pass authored seven placements for the priority London set while retaining
+every `kind` fallback: St Paul's, Palace of Westminster, Elizabeth
 Tower, Tower Bridge, Westminster Abbey, Tower of London and Battersea Power Station.
 The Palace is a 1944 bomb-damage state (the Commons roof/chamber remains the
 10–11 May 1941 shell until 1950), Tower Bridge still uses the existing generic-deck
-suppression, and Battersea is the best-supported three-stack 1944 B-station stage
-(A pair, one operating B stack; the fourth/full second stage is dated 1955). The
+suppression, and Battersea depicts the three-stack 1944 B-station stage
+(A pair and north B stack, standing by 1941; the fourth dates to 1955). The first-pass
 landmark-only merge wrote 11 entries with zero tile work, records/cells/blocks
 unchanged, checker 0 issues and digest `666928cc…` (7,406 files). Authored GLBs total
 8,382,424 B (8.0 MiB) with no textures; every LOD0 is below 24k triangles. Seventeen 1280×720 q82
@@ -405,6 +405,36 @@ GPU review JPEGs are recorded in the landmark reference page; the remaining opti
 London landmarks are intentionally deferred. The missing-GLB runtime test selected
 St Paul's procedural fallback (`1096 + 185` tris) without re-enabling any authored
 render data. No column tick or changelog entry is part of this worker step.
+
+**London detail pass:** St Paul's replaces the first-pass massing with a ribbed
+lead dome, round peristyle, lantern, two-storey west portico, and semicircular
+transept porches. LODs 96,570 / 40,592 / 16,044 triangles, 8,320,108 B, no
+textures; same OSM placement, 0.8224 plan IoU (was 0.7042). Two 300 m GPU
+views are recorded in the [landmark references](../art/landmark-references.md).
+The Palace now faces the Thames with the traced Perpendicular frontage,
+separate end pavilions, roof ranges and open courts, Victoria Tower's flat
+crown and the roofless Commons chamber. LODs 138,009 / 75,957 / 24,394,
+13,697,260 B, 0.7488 plan IoU (was 0.6856); river and land GPU views recorded.
+The separate Clock Tower uses its period name and unlit, black-painted dials.
+LODs 50,204 / 27,028 / 10,148, 4,621,684 B, 0.9001 plan IoU; two GPU views.
+The R04 landmark-only merge wrote 11 entries, without changing suppression
+rings or cell/block records. Checker: 0 issues; digest
+`8d26de9266e4cf212ba9b9dc3459b2ebe140da98bb4a8302972248956a486b7b` (7,406 files).
+Tower Bridge adds open tower passages, closed bascule leaves, twin high-level
+trusses and side-span suspension chains in battleship grey: 58,844 / 25,404 /
+12,340 triangles, 5,095,772 B, 0.8440 plan IoU; two GPU views. The same
+ring suppresses the generic bridge deck.
+The Tower of London adds the inner curtain and principal ward ranges,
+Traitors' Gate and the White Tower's differentiated turrets: 123,951 / 58,455 /
+15,649 triangles, 11,354,580 B, 0.9254 plan IoU against the enceinte; two GPU views.
+Westminster Abbey adds the west window, north rose, flying buttresses,
+short crossing lantern and Lady Chapel apse: 51,974 / 19,714 / 8,682
+triangles, 4,543,272 B, 0.8632 plan IoU (was 0.6382); two GPU views.
+Battersea differentiates Stations A and B, with stepped wash towers, buff fluted
+stacks and an incomplete south B range: 70,888 / 35,836 / 13,812 triangles,
+6,459,364 B, 0.7538 plan IoU (was 0.7062); two GPU views. The seven texture-free
+GLBs total 54,092,040 B (+45,709,616 B vs first pass); they are outside the
+generated R04 bundle and are not covered by its digest.
 
 ### Phase 3 — Tier B continent
 

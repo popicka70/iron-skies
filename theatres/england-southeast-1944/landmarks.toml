@@ -44,7 +44,7 @@ id = "palace-of-westminster"
 name = "Palace of Westminster"
 kind = "cathedral"
 model = "palace-of-westminster"
-model_heading_deg = 94.8 # +X points east; -X is the river facade.
+model_heading_deg = 94.8 # +X points toward the Thames facade, +Y toward the Clock Tower.
 source = "osm"
 # `building=government` + `historic=castle` + `castle_type=palace` multipolygon
 # relation, name "Palace of Westminster", wikidata Q62408, wikipedia
@@ -74,7 +74,7 @@ replace_generic = true
 
 [[landmark]]
 id = "elizabeth-tower"
-name = "Elizabeth Tower (Big Ben)"
+name = "Clock Tower (Big Ben)"
 kind = "belfry"
 model = "elizabeth-tower"
 model_heading_deg = 4.1 # square footprint; keep the tower's north face aligned.
@@ -83,7 +83,7 @@ source = "osm"
 # Ben, OSM height=96. The way is the tower footprint, 14.6 × 14.7 m, at the
 # north end of the Palace of Westminster.
 osm = "way/123557148"
-# Wikipedia en:Elizabeth Tower: the clock tower is 96 m to the tip of the
+# UK Parliament: the tower was called Clock Tower until 2012. It is 96 m to the tip of the
 # spire; the clock stage sits around 55–61 m, which is where the masonry gives
 # way to the belfry and spire. The `belfry` recipe builds the square shaft,
 # the set-back bell stage and an octagonal spire; it is small (≈45 near
@@ -165,13 +165,9 @@ source = "osm"
 # wikipedia en:Battersea Power Station, OSM height=30. The way is the whole
 # station building, 180 × 180 m.
 osm = "way/4965216"
-# The operator's official timeline says Station A's western pair was complete
-# in 1935 at 101 m from the ground, Station B began generating in 1944, and
-# the fourth chimney/full second stage completed in 1955. The authored June
-# best-supported 1944 silhouette therefore has three chimneys, not the brief's
-# inferred two: the fourth is omitted as demonstrably post-war. The exact third
-# stack erection date is not yet verified; the procedural fallback uses the same
-# three-stack count.
+# The Survey of London records the north Station B chimney standing by 1941.
+# June 1944 has the western A pair and this north B stack; the south B chimney
+# belongs to the stage completed in 1955. The fallback uses the same count.
 height_m = 30.0
 chimneys = 3
 chimney_m = 101.0
