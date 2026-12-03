@@ -151,6 +151,20 @@ continues to y = -1.78 m. The asset metadata now selects `Malcolm hood`.
 
 ## Messerschmitt Bf 109 G-6
 
+### Hero cockpit (spec 0016)
+
+Late G-6 with the side-hinged **Erla Haube**, rear clear armour and Revi 16 B.
+The installed exterior defines the canopy loft and bow positions; the detailed
+cockpit adds the inner flanges, glazing, hinges and armour without changing
+the exterior GLB. The museum R3 informs equipment shapes, not canopy geometry.
+
+| Source | Use | Ships |
+| --- | --- | --- |
+| Finnish Aviation Museum, [*Ohjeet MT-koneen käytöstä*](https://www.virtualpilots.fi/hist/pdf/bf109g6_finnish.pdf) (with [English translation](https://www.virtualpilots.fi/hist/pdf/bf109g6_english.pdf)) | G-6 pilot's guide; flight-instrument, engine-instrument and oxygen equipment lists | no |
+| Luftwaffe, [D. (Luft) T. 2109 G-6/U4, Teil 0, *Allgemeine Angaben*](https://www.deutsche-digitale-bibliothek.de/item/5U2CAXMZADT2NMW5RZWALWKKQNXEKR4T), February 1944; [handbook plates](https://archive.org/download/flugzeuchhandbucher/RLM%20Handbuch%20Bf%20109%20G6%20U4_text.pdf) | Supplemental cockpit installation reference only; the U4's different centreline installation is not copied | no |
+| [7./JG 108, summer 1944](https://www.worldwarphotos.info/gallery/germany/aircrafts-2/bf109/bf-109-g-canopy-erla-haube-7-jg-108-summer-1944/), wartime photograph | Erla perimeter, windscreen and rear armour relative to pilot; privately viewed | no |
+| Eric Long, NASM, [Bf 109 G-6/R3 A19600327000](https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_G-6R3_Cockpit.jpg), October 2014, CC0 | Panel groupings, Bakelite and painted metal, paired port wheels, starboard electrical enclosure and yellow fuel line; privately viewed | no |
+
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
 | Wikimedia Commons, `Category:Messerschmitt Bf 109 G` — https://commons.wikimedia.org/wiki/Category:Messerschmitt_Bf_109_G | walkaround, cowl bulges, canopy, radiator | varies | no | |
@@ -292,6 +306,19 @@ For every new image or drawing:
 
 ## North American P-51D-25 Mustang
 
+### Hero cockpit (spec 0016)
+
+Late P-51D panel, K-14A sight body and frameless sliding bubble matching the
+shipped exterior. The pilot notes establish the equipment layout; the museum
+panorama is a secondary shape and material reference, not a tracing source.
+
+| Source | Use | Ships |
+| --- | --- | --- |
+| USAAF/USAF, [AN 01-60JE-1, *Pilot's Flight Operating Instructions for P-51D and P-51K*](https://archive.org/details/01-60-jf-1-foi-p-51-h), figs. 2–4 and 21 | Period handbook photographs and diagrams of the forward dash, left quadrant and trim, right wall and late instrument installation; the copy includes post-war revisions | no |
+| Swedish Air Force Museum, [J 26 No. 26084 cockpit panorama](https://commons.wikimedia.org/wiki/File:J_26_North_American_P-51D_Mustang.jpg), also in `reference-photos/p51d-25/` | Museum check of cockpit volume and sidewall finishes | no |
+
+### Exterior
+
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
 | Wikimedia Commons, `Category:North American P-51 Mustang` — https://commons.wikimedia.org/wiki/Category:North_American_P-51_Mustang | walkaround reference for later detail passes | varies per file | no | reference-only; no image was used for this blockout |
@@ -344,6 +371,20 @@ before a full side overlay can be composed.
 
 ## Focke-Wulf Fw 190 A-8
 
+### Hero cockpit (spec 0016)
+
+The hero fit follows the shipped late blown sliding hood, with opaque head
+armour and Revi 16 B. The cockpit references inform the authored layout;
+no photographs or manual textures are reproduced.
+
+| Source | Use | Ships |
+| --- | --- | --- |
+| Luftwaffe, [*Fw 190 A-1 bis A-8 (Bedienungsvorschrift-Fl)*](https://www.mlrsbooks.co.uk/bookstore/product/item599.html) | Period pilot's handbook bibliographic reference | no |
+| Eagle Dynamics, [*Fw 190 A-8 Flight Manual*](https://cdn.akamai.steamstatic.com/steam/apps/1101970/manuals/DCS_Fw_190_A-8_Flight_Manual_EN.pdf), figs. 29–30 and cockpit controls section | Secondary panel and console diagrams: five primary faces across the dash, upper counters and separate lower service instruments | no |
+| USAAF 404th Fighter Group, [captured A-8 W.Nr. 681497](https://commons.wikimedia.org/wiki/File:Fw_190_A-8.jpg), January 1945 | Period A-8 windscreen/cowl proportions; not used as the late hood loft | no |
+
+### Exterior
+
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
 | US War Department FM 30-30 / Navy Department BUAER 3, *Recognition Pictorial Manual — Aircraft*, April 1943, page 116 ("Focke-Wulf F.W. 190", labelled F.W.190A-3) — <https://www.ibiblio.org/hyperwar/NHC/NewPDFs/USN/ONI%20Recognition%20Manuals%20and%20other%20material/ONI%20FM%2030-30.Recognition.Pictorial.Manual.Aircraft.pdf> | 3-view recognition card (front, top, side) traced into `profiles.json` | **Public domain** (US federal government work) | drawing committed in `docs/art/reference/fw190-a8/FW190_A-3_FM30-30_p116.png`; models CC BY 4.0 | 1976×1177 grayscale scan at ~200 ppi; solid silhouettes. The card is an A-3; the profiles are stretched +0.15 m ahead of the wing to the A-8's 9.00 m (the A-5+ forward-fuselage lengthening). |
@@ -390,6 +431,20 @@ the Bf 109), the wing tips are a little more tapered than the drawing, and the
 `...-cockpit.jpg`.
 
 ## Republic P-47D-25-RE Thunderbolt
+
+### Hero cockpit (spec 0016)
+
+Early bubble with the N-9 fixed reflector, not the later K-14 installation.
+The cabin and arched windscreen fit the shipped D-25 hood loft. The nearby
+D-30 diagrams inform layout where shared, not the sight selection.
+
+| Source | Use | Ships |
+| --- | --- | --- |
+| USAAF, [AN 01-65BC-1A, *Pilot's Flight Operating Instructions for P-47D-25 through D-35*](https://everyspec.com/ARMY/ARMY-General/P-47D-25--35_AIRCRAFT_PILOTS_OPERATING_INSTRUCTIONS_1945_57084/), 25 Jan 1945 | Block-specific pilot's handbook bibliographic reference | no |
+| Eagle Dynamics, [*P-47D Flight Manual*](https://cdn.akamai.steamstatic.com/steam/apps/1120304/manuals/DCS_P-47D_Flight_Manual_EN.pdf), fig. 43 and cockpit controls section | Secondary D-30 cross-check for the stepped dash, deep footwell and power and cooling controls | no |
+| USAAF/NARA, [Gabreski in the cockpit of his P-47D, 342-C-K2170](https://commons.wikimedia.org/wiki/File:Francis_S._Gabreski_in_cockpit_of_his_P-47_Thunderbolt,_July_1944_(342-C-K2170).jpg), July 1944 | Period bubble, windscreen framing and sight silhouette | no |
+
+### Exterior
 
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
@@ -454,6 +509,18 @@ shots: `docs/media/aircraft/snapshots/inflight/p47d-25-chase.jpg` and
 `...-cockpit.jpg` (N-3B sight, US panel, imperial HUD).
 
 ## Hawker Typhoon Mk Ib (late production, 1944)
+
+### Cockpit
+
+| Reference | Use | Committed? |
+| --- | --- | --- |
+| Air Ministry, [A.P.1804A, *Pilot's Notes for Typhoon Marks IA and IB*](https://www.spruemaster.com/wp-content/gallery/manual/Hawker-Typhoon-1A1B-Pilots-Manual.pdf), Part V figs. 1–3; [AIR 10/5966](https://discovery.nationalarchives.gov.uk/details/r/C3309765) | Nominal tank sizes, blind-flying panel, engine gauges, port quadrant and hydraulic selectors, starboard switchgear. Plates show the earlier door-type cabin; door hardware is not carried into the slider. | no |
+| F/O B. Bridge, [IWM CH 13344](https://www.iwm.org.uk/collections/item/object/205127004), Typhoon IB MN304 at Thorney Island, 1944 | Period sliding bubble and windscreen silhouette, not instrument layout. Low-resolution private review only, under the museum's non-commercial licence. | no |
+
+The cockpit uses the shipped sliding-hood loft and a representative RAF Mk II
+reflector, not a reconstruction of MN304. Geometry and dial art are original.
+
+### Exterior
 
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |

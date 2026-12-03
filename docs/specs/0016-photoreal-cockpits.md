@@ -27,12 +27,24 @@ geometry; the finish shader derives micro-normal detail from procedural relief.
 `AircraftVisual` loads that asset on entry to cockpit view. `SpitfireCockpit`
 binds the instruments, glass and reflector. Single player accepts
 `--cockpit-overlay` to restore the overlay and `--legacy-cockpit` for A/B review.
-Other aircraft use their existing interiors and overlays.
+The Bf 109 G-6, Fw 190 A-8, P-51D-25, P-47D-25 and Typhoon Mk Ib use the same visibility
+and overlay switches. Unconverted aircraft retain their existing interiors
+and overlays.
+
+| Type | Detailed fit | Review |
+| --- | --- | --- |
+| Spitfire LF Mk IX | High-back, Mk II reflector | Round 2 accepted by owner |
+| Bf 109 G-6 | Erla Haube, clear rear armour, Revi 16 B; 119,764 triangles, 41 GLB surfaces (3 shadow-only), one 2K atlas | Render and runtime checks passed |
+| Fw 190 A-8 | Late blown canopy, opaque head armour, Revi 16 B; 71,446 triangles, 38 GLB surfaces, one 2K atlas | Render and runtime checks passed |
+| P-51D-25 | Frameless sliding bubble, K-14A; 73,249 triangles, 40 GLB surfaces, one 2K atlas | Render and runtime checks passed |
+| P-47D-25 | Early bubble hood, N-9 fixed reflector; 72,634 triangles, 39 GLB surfaces, one 2K atlas | Render and runtime checks passed |
+| Typhoon Mk Ib | Late sliding bubble hood, RAF Mk II reflector; 48,239 triangles, 40 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 
 ## Requirements and constraints
 
-- Keep the Blender eye at `(0, -0.05, +0.72)` m and retain the canopy and
-  interior node contract. Select detailed interiors only in cockpit view.
+- Use the nominal Blender eye at `(0, -0.05, +0.72)` m unless the shipped
+  canopy requires a type-specific offset; retain the canopy and interior
+  node contract. Select detailed interiors only in cockpit view.
 - Author geometry and PBR textures from scratch. Use the type's pilot's notes
   and dated photos for layout, never as texture inputs or shipped images.
 - For the revised hero cockpit, target 150,000–300,000 triangles, 32 MiB
@@ -47,13 +59,18 @@ Other aircraft use their existing interiors and overlays.
 2. [x] Bind the live panel and keep the overlay optional.
 3. [x] Capture and measure the result.
 4. [x] Refine canopy, structure, controls and materials; capture and measure
-   the revised fit. Owner art acceptance remains open.
+   the revised fit. The owner accepted round 2 on 2026-12-03 as the fighter
+   cockpit bar.
+5. [x] Apply that bar in order to the Bf 109 G-6, Fw 190 A-8, P-51D-25,
+   P-47D-25 and Typhoon Mk Ib. Verify and record each fit before starting the next.
 
 ## Acceptance and verification
 
 - At 1280×720, capture ground, straight flight, banked flight, sun ahead and
   behind, and close-ups of the panel and both sidewalls. Review downscaled
   copies and compare with a period reference in the private report only.
+  `--lock-cockpit-look` freezes the review angles set by `--look-yaw` and
+  `--look-pitch` (radians); `--cockpit-fov` sets the lens in degrees.
 - Compare like-for-like render telemetry with
   `python3 tools/check_render_perf.py --max-regression-pct 20 --baseline-dir "$scratch/round2/before" "$scratch/round2/revised/straight.log"`.
   Capture both sorties with `--disable-vsync --max-fps 0 --resolution 1280x720`,
@@ -82,6 +99,68 @@ views. The private CH 3349 comparison is an approximate match; the photographed
 cockpit shows denser fittings and more tonal variation. The panel remains
 usable in backlight, but fine ticks and placards are hard to read there.
 
+**Bf 109 G-6, 2026-12-03:** The matched locked-GPU 1280×720 Normandy
+benchmark measures **0.69 → 0.81 ms** median (**+17.39%** against the +20%
+budget). Whole-frame peaks are **297 → 273** draws, **280,844 → 388,196**
+primitives, **268.7 → 274.1 MiB** texture memory, and **426.8 → 439.5 MiB**
+video memory. Absolute render budgets, Bf 109 and Spitfire cockpit smoke,
+467 unit tests, game build, licence check and the 686 m Spitfire takeoff passed.
+The ground frame shows gear-down lamps; the close panel shows the raised
+starboard instruments clear of the sill. The side views show the paired port
+wheels and starboard fuel line and breaker box. Backlight still reduces
+legibility of fine markings; rear light brings out the painted frames and fittings.
+In the banked view the horizon and attitude indicator tilt together while the
+reflector remains fixed relative to the aircraft.
+
+**Fw 190 A-8, 2026-12-03:** The matched locked-GPU 1280×720 Normandy
+benchmark measures **0.76 → 0.83 ms** median (**+9.21%**). Whole-frame peaks
+are **432 → 410** draws, **520,624 → 579,106** primitives,
+**408.3 → 413.6 MiB** texture and **567.0 → 576.8 MiB** video memory.
+Relative and absolute budgets, A-8 cockpit smoke, 467 unit tests, game
+build and licence check passed. The ground and air views show different
+gear lamps, the close panel shows the split dash, the side views show
+the single lever and electric buttons versus the breaker console, and the
+banked view shows the attitude response. The Revi image stays in the glass;
+the housing can mask its lower edge, and fine dial marks remain dark when
+backlit.
+
+**P-51D-25, 2026-12-03:** The matched locked-GPU 1280×720 Normandy
+benchmark measures **0.69 → 0.78 ms** median (**+13.04%**). Whole-frame peaks
+are **306 → 280** draws, **284,142 → 342,805** primitives,
+**477.6 → 483.0 MiB** texture and **636.3 → 646.0 MiB** video memory.
+Relative and absolute budgets, Mustang cockpit smoke, 467 unit tests, game
+build and licence check passed. The ground and level views show the gear
+lamp change and K-14A pattern; the banked view shows the attitude response.
+The close panel shows the flight cluster and lower fuel faces. The port
+view shows the quadrant/trim and the starboard view the electrical/radio
+boxes; sun ahead obscures fine dial markings, while rear light shows the
+green liner and black panel contrast.
+
+**P-47D-25, 2026-12-03:** The locked-GPU 1280×720 Normandy benchmark measures
+**0.74 → 0.80 ms** median (**+8.11%**) with each cockpit's default eye.
+Whole-frame peaks are **307 → 282** draws, **512,866 → 571,540** primitives,
+**397.6 → 403.0 MiB** texture and **555.8 → 565.4 MiB** video memory.
+Relative and absolute budgets, Thunderbolt cockpit smoke, 467 unit tests,
+game build and licence check passed. The bow clears the panel and the reticle
+stays framed through level flight and bank. The ground and air views show
+the different gear lamps. The close panel includes the lower dials and
+pedals; the side views show the four-lever quadrant and trim, and the cooling
+controls and switch box. Backlight reduces dial legibility; rear light brings
+out the green cabin finish.
+
+**Typhoon Mk Ib, 2026-12-03:** The locked-GPU 1280×720 Normandy benchmark
+measures **0.83 → 0.83 ms** median (**0.00%**) with each cockpit's default
+eye. Whole-frame peaks are **316 → 283** draws, **523,168 → 547,215**
+primitives, **392.3 → 397.6 MiB** texture and **549.8 → 557.9 MiB** video
+memory. Relative and absolute budgets, Typhoon cockpit smoke, 467 unit tests,
+game build, licence check and the 686 m Spitfire takeoff passed. The level
+and banked views put the reticle in the open gap under the windscreen bow;
+the attitude indicator follows the bank. Ground and flight show different
+gear lamps. The close panel separates the blind-flying cluster from the
+engine gauges, and the side views expose the quadrant and switch box.
+Sun ahead darkens the dial markings; sun behind shows the green liner and
+adds a reflection at the lower edge of the sight glass.
+
 ## Risks and decisions
 
 Restored aircraft may mix equipment from different marks. Record the chosen
@@ -99,6 +178,63 @@ The extra stand-alone fuel-pressure dial is an interpretive addition to the
 warning lamp shown in A.P.1565 Part V fig. 1. Dial scales are authored
 approximations, not calibration data.
 
+The G-6 fits the shipped Erla canopy without re-exporting the exterior. The
+pilot panel shows dynamic-pressure IAS in km/h, MSL height in metres, vertical
+speed in m/s, true heading, shaft RPM, absolute technical atmospheres (ata),
+fluid temperatures in °C, and fuel as a fraction of a nominal 400 L tank.
+The turn indication uses body yaw rate; the slip ball is a sideslip proxy.
+The inboard indicators show gear endpoint status only. Oil and fuel pressure,
+oxygen, the clock and the per-gun SZKK windows are marked `INOP`: the sim
+does not supply those readings or expose an individual rounds count for each
+window. The panel and dial face scales interpret the late fit, not a particular
+restored airframe or a set of calibration specifications.
+The cabin's low-poly shadow casters preserve shade from the principal cabin
+surfaces without drawing rivets and instrument detail into the shadow map.
+The exterior Erla bows still cast their original shadows; UV2 retains local
+contact detail across the visible structure. Passive glazing uses a simpler
+shader than the reflector, and the G-6 paint skips the fine procedural normal
+layer to stay within the frame-time budget.
+
+The A-8 follows the shipped blown hood without changing the exterior mesh.
+Its panel follows the upper/lower arrangement and its left console carries
+a single Kommandogerät power lever and electric gear, flap and trim buttons.
+Live readings include indicated km/h, MSL metres, vertical m/s, true heading,
+shaft RPM, absolute ata, oil °C and gear/flap positions. The fuel face is
+parked on the nominal 232 L forward scale using the simulator's total fuel
+fraction; individual tanks and the selector are not simulated. The combined
+horizon/slip face uses the shared sideslip proxy. Pressure, oxygen, radio
+navigation, propeller angle, the clock and individual SZKK counters are
+marked `INOP` rather than estimated.
+
+The P-51D-25 follows the late panel and frameless bubble, and depicts a
+K-14A with a collimated diamond pattern, not a lead-computation model.
+The live faces use indicated MPH, MSL feet, vertical feet/minute, true
+heading, shaft RPM, absolute inHg and engine fluid temperatures in °C.
+The two wing gauges show the available fraction on nominal 92 US gal
+scales; separate tank quantities, the aft tank, fluid pressures, oxygen,
+vacuum, carburettor-air temperature and the clock are not simulated.
+
+The P-47D-25 has the early bubble and N-9 fixed reflector, the stepped
+instrument panel and the turbo lever next to the throttle and propeller
+controls. The hero eye is at +0.47 m and the panel sits below the shipped
+windscreen bow; neither the exterior nor the legacy eye was changed.
+It shows live US-unit flight instruments, shaft RPM, absolute
+inHg, oil temperature and load factor. Fuel uses the single sim store's
+fraction on the 270 US gal main-tank scale. The displayed turbo lever is
+static and the turbo RPM, CHT, carb-air temperature, oxygen, vacuum,
+ammeter, clock and pressure subscales are marked `INOP`.
+
+The Typhoon Mk Ib uses the late sliding bubble and an RAF Mk II reflector
+rather than a gyro sight. The pilot's notes show earlier door hardware;
+the hood, inner tracks and catch instead follow the shipped slider. Its
+hero eye is +0.656 m. The blind-flying panel and right-hand engine instruments
+use indicated MPH, MSL feet, feet/minute, true heading, shaft RPM, gauge
+boost in lb/in² and temperatures in °C. Fuel maps the single store's
+fraction to a nominal 40 imperial gallon main-tank scale; the selector is
+static. The flap needle follows physical flap travel and gear lamps show
+the end states. Clock, oil pressure, pneumatic pressure, voltage and oxygen
+are marked `INOP`.
+
 Diffuse sky bounce is restricted to cockpit meshes; structural shadows still
 come from the sun, and the dials do not emit light.
 
@@ -107,7 +243,8 @@ come from the sun, and the dials do not emit light.
 1. Close the remaining gap to the Paris landmark art bar: improve equipment
    shapes and material variation, especially in the lower cockpit and in
    backlight. No dedicated raster normal atlas has been baked for this
-   revision. Obtain owner sign-off before promoting this as the visual target.
+   revision. The owner accepted this visual target on 2026-12-03; a later
+   Spitfire texture pass is separate from the fighter rollout.
    Orchestrator review (2026-12-03, round 2 merged): clearly better than round 1 and
    than the 2D overlay, but it still reads as a well-made game cockpit, not a photo.
    The next pass should be texture-led: a baked high-to-low normal/AO atlas for the
@@ -119,7 +256,6 @@ come from the sun, and the dials do not emit light.
    accepted bar; apply the recipe to the Bf 109 G-6, Fw 190 A-8, P-51D, P-47D and Typhoon
    before any texture-led pass.
 2. Bind actual pressure readings when the flight model exposes them.
-3. Apply the recipe to the Bf 109 G-6 with Revi 16B and German units.
 
 ## Changelog
 
@@ -130,4 +266,16 @@ come from the sun, and the dials do not emit light.
 - 2026-12-03 — `7da1141`, `563da6e`, `1c1fe9e` — replace the canopy frame
   in hero view, remodel the canopy and interior, and close the cutaway skins.
 - 2026-12-03 — round 2 review — record locked-GPU captures and the +15.79%
-  matched frame-time result; leave art acceptance open.
+  matched frame-time result; owner accepts round 2 as the rollout bar.
+- 2026-12-03 — G-6 implementation — add the Erla interior, local cabin shadow
+  casters and live metric panel; add locked pilot-eye capture framing.
+- 2026-12-03 — G-6 render pass — simplify passive glazing and paint, clear
+  the starboard sightlines and pass the matched frame-time gate at +17.39%.
+- 2026-12-03 — A-8 cockpit — add the blown-hood fit and live metric panel;
+  verify the pilot-eye views and pass the matched frame-time gate at +9.21%.
+- 2026-12-03 — P-51D-25 cockpit — add the late panel, sliding bubble and K-14A
+  sight picture; pass the matched frame-time gate at +13.04%.
+- 2026-12-03 — P-47D-25 cockpit — fit the stepped dash, N-9 and turbo quadrant
+  under the shipped bow; pass the frame-time gate at +8.11%.
+- 2026-12-03 — Typhoon Mk Ib cockpit — fit the RAF Mk II and live British
+  panel under the sliding bubble; pass the frame-time gate at 0.00%.

@@ -31,6 +31,7 @@ public sealed partial class AircraftVisual : Node3D
     private Node3D? _fuselageCentre;
     private Node3D? _cockpitInterior;
     private IHeroCockpit? _heroCockpit;
+    private FighterCockpit? _fighterCockpit;
     private bool _heroCockpitTried;
     private readonly Dictionary<string, Node3D> _needles = new();
     private DamageDecals? _damageDecals;
@@ -41,7 +42,7 @@ public sealed partial class AircraftVisual : Node3D
     private Sprite3D? _imposter;
     private bool _cockpitView;
 
-    public bool HasActiveHeroCockpit => _heroCockpit?.Root.Visible == true;
+    public bool HasActiveHeroCockpit => _heroCockpit?.Root.Visible == true || _fighterCockpit?.Root.Visible == true;
 
     public void Build(string aircraftId, Color? tint = null)
     {
@@ -389,6 +390,10 @@ public sealed partial class AircraftVisual : Node3D
         {
             heroCockpit.UpdateFrom(sim);
         }
+        else if (_fighterCockpit is { Root.Visible: true } fighterCockpit)
+        {
+            fighterCockpit.UpdateFrom(sim, delta);
+        }
         else if (_cockpitView)
         {
             UpdateNeedles(sim);
@@ -525,19 +530,31 @@ public sealed partial class AircraftVisual : Node3D
         {
             _canopy.Visible = !active;
         }
-        if (active && useHeroCockpit && !_heroCockpitTried
-            && (_aircraftId == "spitfire-mk9" || _aircraftId == "tempest-v"))
+        if (active && useHeroCockpit && !_heroCockpitTried)
         {
             _heroCockpitTried = true;
-            _heroCockpit = _aircraftId == "spitfire-mk9"
-                ? SpitfireCockpit.Load(
-                    this, "res://assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb")
-                : TempestCockpit.Load(
+            if (_aircraftId == "spitfire-mk9")
+            {
+                _heroCockpit = SpitfireCockpit.Load(
+                    this, "res://assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb");
+            }
+            else if (_aircraftId == "tempest-v")
+            {
+                _heroCockpit = TempestCockpit.Load(
                     this, "res://assets/aircraft/tempest-v/model/tempest-v_cockpit.glb");
+            }
+            else if (_aircraftId is "bf109-g6" or "fw190-a8" or "p51d-25" or "p47d-25" or "typhoon-1b")
+            {
+                _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
+            }
         }
         if (_heroCockpit is not null)
         {
             _heroCockpit.Root.Visible = active && useHeroCockpit;
+        }
+        if (_fighterCockpit is not null)
+        {
+            _fighterCockpit.Root.Visible = active && useHeroCockpit;
         }
         if (_legacyCanopyFrame is not null)
         {

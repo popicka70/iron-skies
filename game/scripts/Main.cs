@@ -368,6 +368,8 @@ public partial class Main : Node3D
     private bool _prevCameraKey;
     private float _lookYaw;
     private float _lookPitch = -0.10f;
+    private bool _lockCockpitLook;
+    private float _cockpitFov = 72.0f;
     private float _chaseYaw;
     private float _chasePitch = 15.0f;
     private float _chaseDistance = 26.0f;
@@ -615,6 +617,7 @@ public partial class Main : Node3D
         }
         _forceCockpitOverlay = HasUserFlag("--cockpit-overlay");
         _useHeroCockpit = !HasUserFlag("--legacy-cockpit");
+        _lockCockpitLook = HasUserFlag("--lock-cockpit-look");
 
         if (float.TryParse(ReadUserOption("--look-yaw"), out float lookYaw))
         {
@@ -624,6 +627,11 @@ public partial class Main : Node3D
         if (float.TryParse(ReadUserOption("--look-pitch"), out float lookPitch))
         {
             _lookPitch = Mathf.Clamp(lookPitch, -0.9f, 0.9f);
+        }
+
+        if (float.TryParse(ReadUserOption("--cockpit-fov"), out float cockpitFov) && float.IsFinite(cockpitFov))
+        {
+            _cockpitFov = Mathf.Clamp(cockpitFov, 30.0f, 90.0f);
         }
 
         if (float.TryParse(ReadUserOption("--seat-height"), out float seatHeight))
@@ -4536,10 +4544,13 @@ public partial class Main : Node3D
         {
             if (_cameraMode == CameraMode.Cockpit)
             {
-                _lookYaw = Mathf.Clamp(
-                    _lookYaw - motion.Relative.X * 0.0025f, -1.35f, 1.35f);
-                _lookPitch = Mathf.Clamp(
-                    _lookPitch - motion.Relative.Y * 0.0025f, -0.9f, 0.9f);
+                if (!_lockCockpitLook)
+                {
+                    _lookYaw = Mathf.Clamp(
+                        _lookYaw - motion.Relative.X * 0.0025f, -1.35f, 1.35f);
+                    _lookPitch = Mathf.Clamp(
+                        _lookPitch - motion.Relative.Y * 0.0025f, -0.9f, 0.9f);
+                }
             }
             else if (_cameraMode == CameraMode.Chase)
             {
@@ -4555,8 +4566,11 @@ public partial class Main : Node3D
 
     private void ResetView()
     {
-        _lookYaw = 0.0f;
-        _lookPitch = _cameraMode == CameraMode.Cockpit ? -0.10f : 0.0f;
+        if (!_lockCockpitLook || _cameraMode != CameraMode.Cockpit)
+        {
+            _lookYaw = 0.0f;
+            _lookPitch = _cameraMode == CameraMode.Cockpit ? -0.10f : 0.0f;
+        }
         _chaseYaw = 0.0f;
         _chasePitch = 15.0f;
         _chaseDistance = 26.0f;
@@ -4567,6 +4581,10 @@ public partial class Main : Node3D
     {
         if (_cameraMode == CameraMode.Cockpit)
         {
+            if (_lockCockpitLook)
+            {
+                return;
+            }
             _lookYaw = Mathf.Clamp(
                 _lookYaw + (float)(yaw * 1.5 * PhysicsDt), -1.35f, 1.35f);
             _lookPitch = Mathf.Clamp(
@@ -4691,7 +4709,7 @@ public partial class Main : Node3D
             return;
         }
 
-        _camera.Fov = 72.0f;
+        _camera.Fov = cockpit ? _cockpitFov : 72.0f;
 
         if (_cameraMode == CameraMode.Top)
         {
@@ -4706,7 +4724,14 @@ public partial class Main : Node3D
             var cockpitBasis = SimBridge.ToGodot(_sim.State.Orientation);
             Vector3 aircraft = SimBridge.ToGodot(
                 _sim.State.Position, _renderOrigin);
-            Vector3 eye = aircraft + cockpitBasis.Y * _seatHeight
+            // These windscreen bows sit lower in their exterior lofts.
+            float seatDrop = !heroCockpit ? 0.0f : _definition.Id switch
+            {
+                "p47d-25" => 0.25f,
+                "typhoon-1b" => 0.064f,
+                _ => 0.0f,
+            };
+            Vector3 eye = aircraft + cockpitBasis.Y * (_seatHeight - seatDrop)
                 + cockpitBasis.Z * (heroCockpit ? 0.05f : -0.05f);
             Basis look = cockpitBasis.Rotated(Vector3.Up, _lookYaw);
             look = look.Rotated(look.X, _lookPitch);

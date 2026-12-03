@@ -4,6 +4,7 @@ render_mode cull_disabled, shadows_disabled;
 uniform vec3 tint : source_color = vec3(0.62, 0.76, 0.68);
 uniform float opacity = 0.025;
 uniform bool reflector = false;
+uniform bool gyro_pattern = false;
 
 varying vec3 vertex_local;
 varying vec3 eye_local;
@@ -29,7 +30,19 @@ void fragment() {
 		float ring = 1.0 - smoothstep(0.0008, 0.0008 + aa, abs(radius - 0.024));
 		float cross = (1.0 - smoothstep(0.0007, 0.0007 + aa, min(abs(angular.x), abs(angular.y))))
 			* (1.0 - smoothstep(0.011, 0.013, radius));
-		mark = max(ring, cross) * (1.0 - edge);
+		if (gyro_pattern) {
+			// A virtual sight-picture pattern only; it does not calculate lead.
+			float sector = PI / 3.0;
+			float theta = atan(angular.y, angular.x);
+			theta = mod(theta + sector * 0.5, sector) - sector * 0.5;
+			vec2 local = radius * vec2(cos(theta), sin(theta)) - vec2(0.030, 0.0);
+			float diamond = abs(abs(local.x) + 1.4 * abs(local.y) - 0.0026);
+			mark = max(1.0 - smoothstep(0.00055, 0.00055 + aa, diamond),
+				1.0 - smoothstep(0.0015, 0.0015 + aa, radius));
+		} else {
+			mark = max(ring, cross);
+		}
+		mark *= 1.0 - edge;
 	}
 	ALBEDO = tint;
 	METALLIC = 0.12;

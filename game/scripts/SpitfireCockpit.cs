@@ -91,7 +91,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         return new SpitfireCockpit(root, moving, horizon);
     }
 
-    private static void AddSkyBounce(Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector)
+    internal static void AddSkyBounce(Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector)
     {
         foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
         {
@@ -114,7 +114,8 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         });
     }
 
-    private static void SetGlass(MeshInstance3D mesh, float opacity, bool reflector, int priority)
+    internal static void SetGlass(MeshInstance3D mesh, float opacity, bool reflector, int priority,
+        bool gyroPattern = false)
     {
         var material = new ShaderMaterial
         {
@@ -123,11 +124,12 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         };
         material.SetShaderParameter("opacity", opacity);
         material.SetShaderParameter("reflector", reflector);
+        material.SetShaderParameter("gyro_pattern", gyroPattern);
         mesh.MaterialOverride = material;
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
-    private static void SetFinishes(MeshInstance3D structure)
+    internal static void SetFinishes(MeshInstance3D structure, bool microNormal = true)
     {
         Shader shader = GD.Load<Shader>("res://assets/shaders/cockpit_finish.gdshader");
         for (int i = 0; i < structure.Mesh.GetSurfaceCount(); i++)
@@ -138,6 +140,8 @@ internal sealed class SpitfireCockpit : IHeroCockpit
                 "CockpitBlind" => (new Color("#1c1e1d"), new Color("#76786c"), 0.72f, 0.04f, 0.41f),
                 "CockpitPaint" => (new Color("#717b52"), new Color("#b4b1a0"), 0.58f, 0.12f, 0.19f),
                 "CockpitFrame" => (new Color("#606949"), new Color("#aba998"), 0.49f, 0.18f, 0.19f),
+                "CockpitRlm66" => (new Color("#545959"), new Color("#a5a496"), 0.57f, 0.12f, 0.20f),
+                "CockpitRlm66Frame" => (new Color("#474d50"), new Color("#939995"), 0.49f, 0.22f, 0.21f),
                 "CockpitBakelite" => (new Color("#332e28"), new Color("#675440"), 0.46f, 0.00f, 0.29f),
                 "CockpitResin" => (new Color("#623924"), new Color("#9c7860"), 0.47f, 0.03f, 0.27f),
                 "CockpitWebbing" => (new Color("#958460"), new Color("#c7b58a"), 0.83f, 0.00f, 0.45f),
@@ -153,6 +157,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             material.SetShaderParameter("roughness", finish.Item3);
             material.SetShaderParameter("metalness", finish.Item4);
             material.SetShaderParameter("wrinkle", finish.Item5);
+            material.SetShaderParameter("micro_normal", microNormal);
             structure.SetSurfaceOverrideMaterial(i, material);
         }
     }
