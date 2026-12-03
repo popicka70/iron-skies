@@ -188,7 +188,7 @@ public static class HotasInput
             HotasAxisBinding binding = Axes[action];
             binding.Bound = true;
             binding.DeviceGuid = (string)config.GetValue(section, "guid", "");
-            binding.DeviceName = (string)config.GetValue(section, "name", "");
+            binding.DeviceName = RepairUtf8Mojibake((string)config.GetValue(section, "name", ""));
             binding.DeviceIndex = (int)config.GetValue(section, "device", -1);
             binding.AxisIndex = (int)config.GetValue(section, "axis", 0);
             binding.Invert = (bool)config.GetValue(section, "invert", false);
@@ -209,7 +209,7 @@ public static class HotasInput
             HotasButtonBinding binding = Buttons[action];
             binding.Bound = true;
             binding.DeviceGuid = (string)config.GetValue(section, "guid", "");
-            binding.DeviceName = (string)config.GetValue(section, "name", "");
+            binding.DeviceName = RepairUtf8Mojibake((string)config.GetValue(section, "name", ""));
             binding.DeviceIndex = (int)config.GetValue(section, "device", -1);
             binding.ButtonIndex = (int)config.GetValue(section, "button", 0);
         }
