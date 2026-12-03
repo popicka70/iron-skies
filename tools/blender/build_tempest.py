@@ -55,7 +55,6 @@ from aircraft_common import (  # noqa: E402
 )
 from aircraft_blueprint import Blueprint, Planform, egg_section, span_stations  # noqa: E402
 from aircraft_paint import (  # noqa: E402
-    atlas_unwrap,
     bake_atlas_ao,
     bake_atlas_normal,
     bake_paint,
@@ -935,6 +934,71 @@ def build_panel_lines(exterior, mats):
                              resolution=0)
 
 
+def grid_unwrap(objects, columns: int = 4) -> None:
+    """Unwrap each painted mesh into its own atlas cell.
+
+    The shared multi-object `bpy.ops.uv.pack_islands` in this Blender build
+    packed the Tempest's islands into an 18 %-wide strip, leaving the 4K
+    atlas mostly black. A deterministic object grid gives every mesh a full
+    cell instead; the bake projects by world position, so the layout is only
+    a resolution choice.
+    """
+    meshes = [obj for obj in objects if obj.type == "MESH"]
+    if not meshes:
+        return
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in meshes:
+        obj.hide_set(False)
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.0,
+                                 area_weight=0.0, correct_aspect=True,
+                                 scale_to_bounds=False)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        bpy.ops.object.select_all(action="DESELECT")
+    rows = max(1, int(math.ceil(len(meshes) / float(columns))))
+    margin = 0.004
+    for index, obj in enumerate(meshes):
+        col, row = index % columns, index // columns
+        sx = 1.0 / columns
+        sy = 1.0 / rows
+        ox = col * sx + margin
+        oy = (rows - 1 - row) * sy + margin
+        uv = obj.data.uv_layers[0].data
+        for item in uv:
+            item.uv[0] = ox + item.uv[0] * (sx - 2.0 * margin)
+            item.uv[1] = oy + item.uv[1] * (sy - 2.0 * margin)
+
+
+def set_side_paint(obj, value):
+    """Tag a mesh for the side-view paint projection (1 = fuselage/fin only)."""
+    if obj.type != "MESH":
+        return
+    attr = obj.data.color_attributes.get("paint_side")
+    if attr is None:
+        attr = obj.data.color_attributes.new(
+            name="paint_side", type="FLOAT_COLOR", domain="CORNER")
+    colour = (float(value), float(value), float(value), 1.0)
+    for item in attr.data:
+        item.color = colour
+
+
+def tag_side_paint(objects):
+    """Keep side codes/stripes on the fuselage and fin, not the tailplane.
+
+    The side projection is two-dimensional in (y, z); without the tag the
+    rear-fuselage invasion stripes and serial also land on the tailplane and
+    wing-root faces at the same (y, z) (playbook lesson 27)."""
+    for obj in objects:
+        set_side_paint(obj, 0.0)
+    for name in ("FuselageFront", "FuselageCenter", "FuselageRear", "Fin", "Rudder"):
+        obj = bpy.data.objects.get(name)
+        if obj is not None:
+            set_side_paint(obj, 1.0)
+
+
 def consolidate(exterior, cockpit):
     protected = set()
     roots = ["Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
@@ -1046,6 +1110,7 @@ def main():
             parent_keep(obj, cockpit_root)
     empty("DamageSmokeAnchor", (0.0, _y(1.35), _z(0.10)), exterior)
 
+    tag_side_paint(collection_objects(exterior))
     consolidate(exterior, cockpit)
 
     if os.environ.get("AIRCRAFT_FAST"):
@@ -1057,7 +1122,7 @@ def main():
     detail = split_detail(bpy.data.objects.get("ExteriorStatic"))
     painted = [obj for obj in textured_objects(collection_objects(exterior))
                if obj is not detail]
-    atlas_unwrap(painted)
+    grid_unwrap(painted)
     others = [obj for obj in collection_objects(exterior) + collection_objects(cockpit)
               if obj.type == "MESH" and obj not in painted and obj is not detail]
     uv_unwrap_all(others)
