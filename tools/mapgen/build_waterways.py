@@ -169,6 +169,19 @@ def build_profiles(nodes, ways, lakes, sample):
     return chains, heights, [heights[i] for i in lake_stations]
 
 
+def chain_names(chains):
+    """Named chains by total length: ``[(metres, chain count, name), ...]``."""
+    summary = defaultdict(lambda: [0, 0.0])
+    for name, _, _, _, points, _, _ in chains:
+        if not name:
+            continue
+        entry = summary[name]
+        entry[0] += 1
+        entry[1] += sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+    return sorted(((round(length), count, name)
+                   for name, (count, length) in summary.items()), reverse=True)
+
+
 def connectivity(chains, names, banks=()):
     """Report components through real nodes, lakes and contiguous bank polygons."""
     if not names:
@@ -286,6 +299,8 @@ def main():
     parser.add_argument("--bounds", type=float, nargs=4, action="append", metavar=("W", "S", "E", "N"),
                         help="optional subset in local metres on the 8 km grid")
     parser.add_argument("--river", action="append", default=[], help="OSM name for connectivity report")
+    parser.add_argument("--list-names", type=int, metavar="N",
+                        help="print the N named channels with the most mapped length")
     parser.add_argument("--topology-only", action="store_true", help="report connectivity without writing mesh tiles")
     parser.add_argument("--cache", type=Path, default=CACHE / "osm")
     args = parser.parse_args()
@@ -322,6 +337,9 @@ def main():
     lakes = [p for kind, p in areas if kind == "lake"]
     banks = [p for kind, p in areas if kind == "bank"]
     chains, heights, lake_heights = build_profiles(nodes, ways, lakes, dem)
+    if args.list_names:
+        for metres, count, name in chain_names(chains)[:args.list_names]:
+            print(f"name {metres:>8} m {count:>4}  {name}")
     topology = connectivity(chains, args.river, banks)
     if args.topology_only:
         (args.output / "connectivity.json").write_text(json.dumps(topology, indent=2) + "\n")

@@ -4,12 +4,15 @@ import struct
 import sys
 import tempfile
 import unittest
+from argparse import ArgumentTypeError
 
 from shapely import Polygon, Point, box
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "mapgen"))
 
-from build_waterways import build_profiles, connectivity, water_kind, write_tiles
+from build_waterways import (build_profiles, chain_names, connectivity,
+                             water_kind, write_tiles)
+from review_water import parse_point
 from river_geometry import channel_width, merge_ways, smooth_line, smooth_profile
 
 
@@ -82,3 +85,20 @@ class HydrographyTests(unittest.TestCase):
         self.assertEqual(channel_width({"waterway": "canal", "width": "variable"}), 12)
         self.assertEqual(water_kind({"natural": "water", "water": "river"}), "bank")
         self.assertEqual(water_kind({"natural": "water", "water": "lake"}), "lake")
+
+    def test_chain_names_aggregate_mapped_length_and_ignore_unnamed(self):
+        chains = [
+            ("L'Orne", 24, 1, 2, [(0, 0), (0, 100)], [], set()),
+            ("L'Orne", 24, 2, 3, [(0, 100), (0, 300)], [], set()),
+            ("La Dives", 24, 4, 5, [(0, 0), (0, 50)], [], set()),
+            ("", 24, 6, 7, [(0, 0), (0, 200)], [], set()),
+        ]
+        self.assertEqual(chain_names(chains),
+                         [(300, 2, "L'Orne"), (50, 1, "La Dives")])
+
+    def test_custom_review_point_parses_and_rejects_bad_names(self):
+        self.assertEqual(parse_point("seine-melun:2.66:48.4"),
+                         ("seine-melun", 2.66, 48.4))
+        for value in ("seine:2.66", "a:b:48.4", "two words:2:48", "a:2:91"):
+            with self.assertRaises(ArgumentTypeError):
+                parse_point(value)
