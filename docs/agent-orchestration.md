@@ -227,7 +227,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Forests (new spec 0017) | `iron-skies-wt/forests` / `feature/0017-forests` | C deepseek | `forests.md` | forest data per region + near meshes / mid impostors / far canopy layer, deterministic placement. (R19 east merged `c8258b5`, digest 368b6c10 installed) |
 | Water rollout (spec 0014) | `iron-skies-wt/water-rollout` / `feature/0014-water-rollout` | C deepseek | `water-rollout.md` | water packs for every region (owner priority) |
 | Spitfire XIV (W2-02) | `iron-skies-wt/spitfire-mk14` / `feature/0011-spitfire-mk14` | C deepseek | `spitfire-mk14.md` | all 8 columns; cockpit from the Spitfire IX hero cockpit. (Tempest V merged `abe7ba7`: columns 1–4/6/8; 5 unstick 66.9 m/s; 7 cockpit reuses the Spitfire panel → add to the fighter-cockpit lane) |
-| Fighter cockpits (spec 0016) | `iron-skies-wt/cockpits-fighters` / `feature/0016-cockpits-fighters` | P+ Sol (cap 1500) | `cockpits-fighters.md` | owner accepted the Spitfire round-2 cockpit as the bar (2026-12-03): Bf 109 G-6, then Fw 190 A-8, P-51D, P-47D, Typhoon |
+| Cockpit fix round (spec 0016) | `iron-skies-wt/cockpits-r2` / `feature/0016-cockpits-r2` | P+ Sol (cap 800) | `cockpits-round2.md` | Bf 109 angular hood, consistent eye points (matched-FOV sheet of all seven), Tempest V cockpit to the fighter level. (Five fighter cockpits merged `9ff8558`) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
