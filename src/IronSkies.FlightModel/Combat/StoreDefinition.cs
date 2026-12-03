@@ -62,6 +62,15 @@ public sealed class StoreDefinition
     /// <summary>Rocket motor burn time (s); 0 for bombs and drop tanks.</summary>
     public double MotorBurnSeconds { get; init; }
 
+    /// <summary>
+    /// Rocket propellant mass (kg); 0 for bombs and drop tanks. During the burn the
+    /// rocket's mass falls linearly from <see cref="MassKg"/> to
+    /// <c>MassKg − PropellantMassKg</c>, so the same thrust gives a rising acceleration
+    /// (constant-thrust, linearly-decreasing-mass model — the standard solid-motor
+    /// approximation). The total impulse is <c>MotorThrustN · MotorBurnSeconds</c>.
+    /// </summary>
+    public double PropellantMassKg { get; init; }
+
     /// <summary>Drop-tank fuel capacity (kg); 0 for bombs and rockets.</summary>
     public double FuelCapacityKg { get; init; }
 
@@ -107,6 +116,16 @@ public sealed class StoreDefinition
         if (Kind == StoreKind.Rocket && (MotorThrustN <= 0.0 || MotorBurnSeconds <= 0.0))
         {
             throw new InvalidOperationException($"{storeId}: a rocket needs motorThrustN and motorBurnSeconds > 0.");
+        }
+
+        if (Kind == StoreKind.Rocket && PropellantMassKg <= 0.0)
+        {
+            throw new InvalidOperationException($"{storeId}: a rocket needs propellantMassKg > 0.");
+        }
+
+        if (Kind == StoreKind.Rocket && PropellantMassKg >= MassKg)
+        {
+            throw new InvalidOperationException($"{storeId}: propellantMassKg must be < massKg.");
         }
     }
 }

@@ -338,10 +338,28 @@ public sealed class StoreSystem
 
             store.Age += dt;
 
+            // Current mass: constant before the burn, linearly decreasing during the burn
+            // (constant-thrust, linearly-decreasing-mass model — the standard solid-motor
+            // approximation), constant at the burnout value after.
+            double currentMass = store.Store.MassKg;
+            if (store.Store.IsRocket)
+            {
+                if (store.BurnRemaining > 0.0)
+                {
+                    double burnElapsed = store.Store.MotorBurnSeconds - store.BurnRemaining;
+                    currentMass = store.Store.MassKg
+                        - store.Store.PropellantMassKg * burnElapsed / store.Store.MotorBurnSeconds;
+                }
+                else
+                {
+                    currentMass = store.Store.MassKg - store.Store.PropellantMassKg;
+                }
+            }
+
             // Rocket motor: thrust along the launch direction during the burn, then coast.
             if (store.Store.IsRocket && store.BurnRemaining > 0.0)
             {
-                double accel = store.Store.MotorThrustN / store.Store.MassKg;
+                double accel = store.Store.MotorThrustN / currentMass;
                 store.Velocity += store.ThrustDir * (accel * dt);
                 store.BurnRemaining -= dt;
             }
@@ -358,7 +376,7 @@ public sealed class StoreSystem
             {
                 AtmosphereSample atm = Isa.Sample(DeterministicMath.Max(store.Position.Z, 0.0));
                 double dragAccel = 0.5 * atm.DensityKgM3 * speed * speed
-                    * store.Store.CdFreeFall * store.Store.ReferenceAreaM2 / store.Store.MassKg;
+                    * store.Store.CdFreeFall * store.Store.ReferenceAreaM2 / currentMass;
                 double factor = DeterministicMath.Max(0.0, 1.0 - dragAccel * dt / speed);
                 store.Velocity *= factor;
             }

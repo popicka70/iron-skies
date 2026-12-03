@@ -66,6 +66,7 @@ public static class StoreLoader
                 FuzeDelaySeconds = row.FuzeDelaySeconds,
                 MotorThrustN = row.MotorThrustN,
                 MotorBurnSeconds = row.MotorBurnSeconds,
+                PropellantMassKg = row.PropellantMassKg,
                 FuelCapacityKg = row.FuelCapacityKg,
                 Source = row.Source ?? "",
             };
@@ -115,6 +116,7 @@ internal sealed class StoreDto
     public double FuzeDelaySeconds { get; init; }
     public double MotorThrustN { get; init; }
     public double MotorBurnSeconds { get; init; }
+    public double PropellantMassKg { get; init; }
     public double FuelCapacityKg { get; init; }
     public string? Source { get; init; }
 }

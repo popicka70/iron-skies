@@ -179,23 +179,65 @@ public sealed class StoreReleaseTests
         sim.Step(new Controls(Release: true), Dt);
         Assert.Equal(1, sim.Stores.FallingCount);
         double burnOutSpeed = 0.0;
-        for (int i = 0; i < 240; i++)
+        for (int i = 0; i < 480; i++)
         {
             sim.Step(Controls.Neutral, Dt);
-            if (sim.Stores.FallingCount > 0 && sim.Stores.FallingAgeAt(0) >= 0.5)
+            if (sim.Stores.FallingCount > 0 && sim.Stores.FallingAgeAt(0) >= 1.6)
             {
                 burnOutSpeed = sim.Stores.FallingVelocityAt(0).Length;
                 break;
             }
         }
 
-        // The 5.3 kN motor on a 27.7 kg rocket gives ~191 m/s² for 0.5 s (~95 m/s ideal);
-        // drag and the gravity component along the dive reduce that, so the burn-out speed
-        // must be clearly above the release speed but below the ideal sum.
-        Assert.True(burnOutSpeed > releaseSpeed + 20.0,
-            $"burn-out {burnOutSpeed:F1} must exceed release {releaseSpeed:F1} by the motor");
-        Assert.True(burnOutSpeed < releaseSpeed + 95.0,
-            $"burn-out {burnOutSpeed:F1} must stay below the ideal {releaseSpeed + 95.0:F1}");
+        // RP-3 60 lb: 44.6 kg complete, 5.2 kg cordite, 7,800 N for 1.6 s (total impulse
+        // 12,480 N·s). Published maximum velocity 230 m/s (750 ft/s) with the 60 lb head
+        // (Wikipedia RP-3, citing AP 2802/2804). In a 30° dive the gravity component along
+        // the flight path adds ~7.9 m/s over the 1.6 s burn, and drag subtracts a similar
+        // amount, so the measured Δv should be within ±10% of the published 230 m/s.
+        double deltaV = burnOutSpeed - releaseSpeed;
+        const double publishedDeltaV = 230.0;
+        const double tolerance = 0.10;
+        Assert.InRange(deltaV, publishedDeltaV * (1.0 - tolerance), publishedDeltaV * (1.0 + tolerance));
+    }
+
+    [Fact]
+    public void HVAR_DiveRelease_MatchesPublishedVelocityIncrement()
+    {
+        AircraftDefinition d = Load("p47d-25");
+        var loadout = SingleStore("hvar-5in", new Vec3(0.3, 0.0, 0.9), ReleaseMode.Salvo);
+        var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 2000.0, 150.0),
+            loadout: loadout, storeCatalogue: Catalogue());
+
+        // Put the aircraft in a 30° nose-down dive, velocity along the nose.
+        double dive = 30.0 * DeterministicMath.DegToRad;
+        Quat level = Quat.FromHeading(0.0);
+        Quat attitude = (level * Quat.FromAxisAngle(Vec3.UnitY, dive)).Normalized();
+        sim.State.Orientation = attitude;
+        sim.State.VelocityEnu = attitude.Rotate(new Vec3(150.0, 0.0, 0.0));
+
+        double releaseSpeed = sim.State.VelocityEnu.Length;
+        sim.Step(new Controls(Release: true), Dt);
+        Assert.Equal(1, sim.Stores.FallingCount);
+        double burnOutSpeed = 0.0;
+        for (int i = 0; i < 240; i++)
+        {
+            sim.Step(Controls.Neutral, Dt);
+            if (sim.Stores.FallingCount > 0 && sim.Stores.FallingAgeAt(0) >= 1.0)
+            {
+                burnOutSpeed = sim.Stores.FallingVelocityAt(0).Length;
+                break;
+            }
+        }
+
+        // HVAR: 61 kg complete, 10.8 kg Ballistite, 23,500 N for 1.0 s (total impulse
+        // 23,500 N·s, Isp ~220 s). Published velocity increment 420 m/s (1,400 ft/s)
+        // above launch speed (Wikipedia HVAR, citing Caltech/NOTS data). In a 30° dive
+        // the gravity component adds ~4.9 m/s over the 1.0 s burn; the body-frontal-area
+        // drag is small, so the measured Δv should be within ±10% of 420 m/s.
+        double deltaV = burnOutSpeed - releaseSpeed;
+        const double publishedDeltaV = 420.0;
+        const double tolerance = 0.10;
+        Assert.InRange(deltaV, publishedDeltaV * (1.0 - tolerance), publishedDeltaV * (1.0 + tolerance));
     }
 
     // --- goal 5: Lancaster Cookie release -------------------------------------

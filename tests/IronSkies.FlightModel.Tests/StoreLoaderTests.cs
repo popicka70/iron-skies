@@ -70,6 +70,8 @@ public sealed class StoreLoaderTests
             Assert.Equal(StoreKind.Rocket, s.Kind);
             Assert.True(s.MotorThrustN > 0.0, $"{id} thrust");
             Assert.True(s.MotorBurnSeconds > 0.0, $"{id} burn");
+            Assert.True(s.PropellantMassKg > 0.0, $"{id} propellant");
+            Assert.True(s.PropellantMassKg < s.MassKg, $"{id} propellant < mass");
             Assert.Equal(0.0, s.FuelCapacityKg, 2);
         }
     }
@@ -94,8 +96,11 @@ public sealed class StoreLoaderTests
         StoreDefinition[] stores = Load();
         foreach (StoreDefinition s in stores)
         {
-            double expected = DeterministicMath.Pi * 0.25 * s.DiameterM * s.DiameterM;
-            Assert.Equal(expected, s.ReferenceAreaM2, 0.002);
+            double bodyArea = DeterministicMath.Pi * 0.25 * s.DiameterM * s.DiameterM;
+            // The reference area must be at least the body frontal area; rockets may use a
+            // larger area (including the fin span) for the tumbling free-fall drag.
+            Assert.True(s.ReferenceAreaM2 >= bodyArea - 0.002,
+                $"{s.Id} reference area {s.ReferenceAreaM2} must be >= body area {bodyArea}");
         }
     }
 
