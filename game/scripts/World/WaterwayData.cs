@@ -1,0 +1,321 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using Godot;
+using FileAccess = Godot.FileAccess;
+
+namespace IronSkies.Game.World;
+
+/// <summary>Optional local hydrography; one immutable tile is shared by the mesh and bed.</summary>
+internal sealed class WaterwayData
+{
+    internal const int TileSize = 8000;
+    internal const double MaxBankShoulder = 36;
+    private const int CacheSize = 64;
+
+    internal sealed class Tile
+    {
+        private const int BinSize = 250;
+        private const int BinsPerSide = TileSize / BinSize;
+        private readonly List<int>?[] _bins = new List<int>?[BinsPerSide * BinsPerSide];
+        internal Vector3[] Vertices { get; }
+        internal int[] Indices { get; }
+
+        internal Tile(Vector3[] vertices, int[] indices)
+        {
+            Vertices = vertices;
+            Indices = indices;
+            for (int i = 0; i < indices.Length; i += 3)
+            {
+                Vector3 a = vertices[indices[i]], b = vertices[indices[i + 1]],
+                    c = vertices[indices[i + 2]];
+                int minX = Bin(Math.Min(a.X, Math.Min(b.X, c.X)) - MaxBankShoulder);
+                int maxX = Bin(Math.Max(a.X, Math.Max(b.X, c.X)) + MaxBankShoulder);
+                int minY = Bin(-Math.Max(a.Z, Math.Max(b.Z, c.Z)) - MaxBankShoulder);
+                int maxY = Bin(-Math.Min(a.Z, Math.Min(b.Z, c.Z)) + MaxBankShoulder);
+                for (int y = minY; y <= maxY; y++)
+                for (int x = minX; x <= maxX; x++)
+                    (_bins[y * BinsPerSide + x] ??= new List<int>()).Add(i);
+            }
+        }
+
+        private static int Bin(double metres) =>
+            Math.Clamp((int)(metres / BinSize), 0, BinsPerSide - 1);
+
+        internal double SurfaceAt(double east, double north, ref double nearest)
+        {
+            List<int>? list = _bins[Bin(north) * BinsPerSide + Bin(east)];
+            if (list is null)
+                return double.NaN;
+            double height = double.NaN;
+            double best = nearest;
+            foreach (int i in list)
+            {
+                Vector3 a = Vertices[Indices[i]], b = Vertices[Indices[i + 1]],
+                    c = Vertices[Indices[i + 2]];
+                double dx = east - a.X, dn = north + a.Z;
+                double bx = b.X - a.X, bn = a.Z - b.Z;
+                double cx = c.X - a.X, cn = a.Z - c.Z;
+                double determinant = bx * cn - bn * cx;
+                if (determinant <= 0)
+                    continue;
+                double u = (dx * cn - dn * cx) / determinant;
+                double v = (bx * dn - bn * dx) / determinant;
+                if (u >= 0 && v >= 0 && u + v <= 1)
+                {
+                    nearest = 0;
+                    return a.Y + u * (b.Y - a.Y) + v * (c.Y - a.Y);
+                }
+                if (best > 0)
+                {
+                    TestEdge(a, b);
+                    TestEdge(b, c);
+                    TestEdge(c, a);
+                }
+            }
+            nearest = best;
+            return height;
+
+            void TestEdge(Vector3 a, Vector3 b)
+            {
+                double dx = east - a.X, dn = north + a.Z;
+                double de = b.X - a.X, db = a.Z - b.Z;
+                double t = Math.Clamp((dx * de + dn * db) / (de * de + db * db), 0, 1);
+                double x = dx - t * de, y = dn - t * db;
+                double distance = x * x + y * y;
+                if (distance < best)
+                {
+                    best = distance;
+                    height = a.Y + t * (b.Y - a.Y);
+                }
+            }
+        }
+    }
+
+    private readonly Dictionary<Vector2I, string> _paths = new();
+    private readonly HashSet<Vector2I> _inland = new();
+    private readonly Dictionary<Vector2I, Tile?> _cache = new();
+    private readonly Queue<Vector2I> _order = new();
+    private readonly object _gate = new();
+
+    internal static WaterwayData? Discover(ITerrainSource terrain)
+    {
+        TerrainMeta meta = terrain.Meta;
+        if (meta.Id != TheatreCatalog.EuropeId)
+            return null;
+        var result = new WaterwayData();
+        const string root = "res://assets/terrain";
+        string[] directories = DirAccess.GetDirectoriesAt(root);
+        Array.Sort(directories, StringComparer.Ordinal);
+        foreach (string id in directories)
+        {
+            if (!id.StartsWith("water-", StringComparison.Ordinal))
+                continue;
+            string directory = $"{root}/{id}/water";
+            string path = $"{directory}/manifest.json";
+            if (!FileAccess.FileExists(path))
+                continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(FileAccess.GetFileAsString(path));
+                JsonElement manifest = doc.RootElement;
+                JsonElement origin = manifest.GetProperty("origin");
+                if (manifest.GetProperty("version").GetInt32() != 1
+                    || manifest.GetProperty("tileSize").GetInt32() != TileSize
+                    || manifest.GetProperty("crs").GetString() != meta.Crs
+                    || origin[0].GetDouble() != meta.Origin.Easting
+                    || origin[1].GetDouble() != meta.Origin.Northing)
+                {
+                    GD.PushError($"Water: incompatible pack {path}");
+                    continue;
+                }
+                var tiles = new List<Vector2I>();
+                foreach (JsonElement tile in manifest.GetProperty("tiles").EnumerateArray())
+                {
+                    Vector2I key = new(tile[0].GetInt32(), tile[1].GetInt32());
+                    double limit = Math.Ceiling(meta.HalfExtentMeters / TileSize);
+                    if (key.X < -limit || key.X >= limit || key.Y < -limit || key.Y >= limit)
+                        throw new FormatException($"tile {key} is outside the theatre");
+                    tiles.Add(key);
+                }
+                var inland = new HashSet<Vector2I>();
+                if (manifest.TryGetProperty("inlandTiles", out JsonElement noSea))
+                    foreach (JsonElement tile in noSea.EnumerateArray())
+                        inland.Add(new Vector2I(tile[0].GetInt32(), tile[1].GetInt32()));
+                foreach (Vector2I key in tiles)
+                {
+                    string tilePath = $"{directory}/{key.X}_{key.Y}.water";
+                    if (!FileAccess.FileExists(tilePath))
+                        GD.PushError($"Water: missing tile {tilePath}");
+                    else if (result._paths.TryAdd(key, tilePath) && inland.Contains(key))
+                        result._inland.Add(key);
+                }
+            }
+            catch (Exception error) when (error is JsonException or InvalidOperationException
+                or KeyNotFoundException or FormatException or IndexOutOfRangeException)
+            {
+                GD.PushError($"Water: invalid manifest {path}: {error.Message}");
+            }
+        }
+        if (result._paths.Count == 0)
+            return null;
+        GD.Print($"Water: {result._paths.Count} optional hydrography tiles");
+        return result;
+    }
+
+    internal static Vector2I Key(double east, double north) =>
+        new((int)Math.Floor(east / TileSize), (int)Math.Floor(north / TileSize));
+
+    internal bool Covers(double east, double north) => Contains(Key(east, north));
+    internal bool Contains(Vector2I key) => _paths.ContainsKey(key);
+    internal bool IsInland(double east, double north) => _inland.Contains(Key(east, north));
+
+    internal (ImageTexture Texture, Vector4 Rect)? CreateInlandMask()
+    {
+        if (_inland.Count == 0)
+            return null;
+        Vector2I min = new(int.MaxValue, int.MaxValue), max = new(int.MinValue, int.MinValue);
+        foreach (Vector2I key in _inland)
+        {
+            min = new Vector2I(Math.Min(min.X, key.X), Math.Min(min.Y, key.Y));
+            max = new Vector2I(Math.Max(max.X, key.X), Math.Max(max.Y, key.Y));
+        }
+        int width = max.X - min.X + 1, height = max.Y - min.Y + 1;
+        var pixels = new byte[width * height];
+        foreach (Vector2I key in _inland)
+            pixels[(max.Y - key.Y) * width + key.X - min.X] = 255;
+        var image = Image.CreateFromData(width, height, false, Image.Format.R8, pixels);
+        return (ImageTexture.CreateFromImage(image),
+            new Vector4(min.X * TileSize, -(max.Y + 1) * TileSize, width * TileSize, height * TileSize));
+    }
+
+    internal IEnumerable<(double Start, double End)> LegacyIntervals(
+        double east, double north, double de, double dn)
+    {
+        double start = 0;
+        double x = NextBoundary(east, de), y = NextBoundary(north, dn);
+        double stepX = TileSize / Math.Abs(de), stepY = TileSize / Math.Abs(dn);
+        while (start < 1)
+        {
+            double end = Math.Min(1, Math.Min(x, y));
+            double mid = (start + end) / 2;
+            if (end > start && !Covers(east + mid * de, north + mid * dn))
+                yield return (start, end);
+            if (x == end)
+                x += stepX;
+            if (y == end)
+                y += stepY;
+            start = end;
+        }
+    }
+
+    private static double NextBoundary(double value, double delta)
+    {
+        if (delta == 0)
+            return double.PositiveInfinity;
+        double cell = value / TileSize;
+        double boundary = delta > 0 ? Math.Floor(cell) + 1 : Math.Ceiling(cell) - 1;
+        return (boundary * TileSize - value) / delta;
+    }
+
+    internal double SurfaceAt(double east, double north) =>
+        SurfaceAt(east, north, 0, out _);
+
+    internal double SurfaceAt(double east, double north, double shoulder, out double distance)
+    {
+        distance = 0;
+        if (Airfield.IsInClearZone(east, north, 40))
+            return double.NaN;
+        Vector2I key = Key(east, north);
+        double closest = shoulder * shoulder;
+        double x = east - key.X * (double)TileSize, y = north - key.Y * (double)TileSize;
+        double height = Get(key)?.SurfaceAt(x, y, ref closest) ?? double.NaN;
+        if (shoulder > 0 && closest > 0)
+        {
+            int dx = x < shoulder ? -1 : TileSize - x < shoulder ? 1 : 0;
+            int dy = y < shoulder ? -1 : TileSize - y < shoulder ? 1 : 0;
+            if (dx != 0)
+                UseNeighbour(dx, 0);
+            if (dy != 0)
+                UseNeighbour(0, dy);
+            if (dx != 0 && dy != 0)
+                UseNeighbour(dx, dy);
+        }
+        distance = Math.Sqrt(closest);
+        return height;
+
+        void UseNeighbour(int dx, int dy)
+        {
+            double candidate = Get(key + new Vector2I(dx, dy))?.SurfaceAt(
+                x - dx * TileSize, y - dy * TileSize, ref closest) ?? double.NaN;
+            if (double.IsFinite(candidate))
+                height = candidate;
+        }
+    }
+
+    internal Tile? Get(Vector2I key)
+    {
+        if (!_paths.TryGetValue(key, out string? path))
+            return null;
+        lock (_gate)
+        {
+            if (_cache.TryGetValue(key, out Tile? tile))
+                return tile;
+        }
+        Tile? decoded = ReadTile(path);
+        lock (_gate)
+        {
+            if (_cache.TryGetValue(key, out Tile? tile))
+                return tile;
+            if (_order.Count == CacheSize)
+                _cache.Remove(_order.Dequeue());
+            _order.Enqueue(key);
+            _cache.Add(key, decoded);
+            return decoded;
+        }
+    }
+
+    private static Tile? ReadTile(string path)
+    {
+        byte[] bytes = FileAccess.GetFileAsBytes(path);
+        if (bytes.Length < 12)
+        {
+            GD.PushError($"Water: missing or invalid tile {path}");
+            return null;
+        }
+        using var reader = new BinaryReader(new MemoryStream(bytes, writable: false));
+        uint magic = reader.ReadUInt32(), count = reader.ReadUInt32(), numIndices = reader.ReadUInt32();
+        if (magic != 0x31305357 || count == 0 || count > 1_000_000 || numIndices == 0
+            || numIndices > 6_000_000 || numIndices % 3 != 0
+            || bytes.LongLength != 12L + 12L * count + 4L * numIndices)
+        {
+            GD.PushError($"Water: invalid tile length {path}");
+            return null;
+        }
+        var vertices = new Vector3[count];
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            float east = reader.ReadSingle(), north = reader.ReadSingle(), altitude = reader.ReadSingle();
+            if (!(east >= 0 && east <= TileSize && north >= 0 && north <= TileSize)
+                || !float.IsFinite(altitude))
+            {
+                GD.PushError($"Water: invalid vertex in {path}");
+                return null;
+            }
+            vertices[i] = new Vector3(east, altitude, -north);
+        }
+        var indices = new int[numIndices];
+        for (int i = 0; i < indices.Length; i++)
+        {
+            uint index = reader.ReadUInt32();
+            if (index >= count)
+            {
+                GD.PushError($"Water: invalid vertex index in {path}");
+                return null;
+            }
+            indices[i] = (int)index;
+        }
+        return new Tile(vertices, indices);
+    }
+}

@@ -182,18 +182,15 @@ public sealed partial class MultiplayerMain : Node3D
                 theatreId, out _terrainDirectory, out _terrainOsmPath);
         _patchManager = _map as MountainPatchManager;
         _riverData = RiverData.Load(
-            "res://assets/water/europe-rivers.json", _terrainOsmPath);
-        if (_riverData.Lines.Count > 0)
+            "res://assets/water/europe-rivers.json", _terrainOsmPath, _map);
+        if (_riverData.Lines.Count > 0 || _riverData.Waterways is not null)
         {
             _map = new CarvedTerrain(_map, new RiverCarver(_riverData));
         }
 
         GD.Print($"Theatre: {theatreId}");
         _waterMask = WaterMaskLoader.Load(_map.Meta.WaterMaskFile);
-        IGroundSurface groundSurface = _waterMask is null
-            ? _map
-            : new WaterGround(_map, _waterMask);
-        _ground = new AirfieldSurface(groundSurface);
+        _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask));
         _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"));
         _definitions = new[] { LoadAircraft("spitfire-mk9"), LoadAircraft("bf109-g6") };
         string requestedAircraft = ReadOption("--aircraft") ?? GameSettings.PlayerAircraft;

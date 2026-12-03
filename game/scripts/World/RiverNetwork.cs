@@ -52,46 +52,51 @@ public sealed partial class RiverNetwork : Node3D
                     continue;
                 }
 
-                double height = map.HeightAt(centerE, centerN);
-                if (!double.IsFinite(height))
-                {
-                    continue;
-                }
-
                 double ue = de / length;
                 double un = dn / length;
                 double pe = -un;
                 double pn = ue;
-                float v0 = (float)(distance / 12.0);
-                float v1 = (float)((distance + length) / 12.0);
-                float y = (float)height + 1.2f;
-                int baseIndex = vertices.Count;
-
-                AddVertex(vertices, normals, uvs,
-                    new Vector3((float)(p0.X + pe * halfWidth), y,
-                        (float)-(p0.Y + pn * halfWidth)),
-                    new Vector2(0.0f, v0));
-                AddVertex(vertices, normals, uvs,
-                    new Vector3((float)(p0.X - pe * halfWidth), y,
-                        (float)-(p0.Y - pn * halfWidth)),
-                    new Vector2(1.0f, v0));
-                AddVertex(vertices, normals, uvs,
-                    new Vector3((float)(p1.X + pe * halfWidth), y,
-                        (float)-(p1.Y + pn * halfWidth)),
-                    new Vector2(0.0f, v1));
-                AddVertex(vertices, normals, uvs,
-                    new Vector3((float)(p1.X - pe * halfWidth), y,
-                        (float)-(p1.Y - pn * halfWidth)),
-                    new Vector2(1.0f, v1));
-
-                indices.Add(baseIndex);
-                indices.Add(baseIndex + 1);
-                indices.Add(baseIndex + 2);
-                indices.Add(baseIndex + 1);
-                indices.Add(baseIndex + 3);
-                indices.Add(baseIndex + 2);
-
+                if (data.Waterways is { } waterways)
+                {
+                    foreach ((double start, double end) in waterways.LegacyIntervals(
+                        p0.X, p0.Y, de, dn))
+                        AddSegment(start, end);
+                }
+                else
+                {
+                    AddSegment(0, 1);
+                }
                 distance += length;
+
+                void AddSegment(double start, double end)
+                {
+                    double t = (start + end) / 2;
+                    double height = map.HeightAt(p0.X + t * de, p0.Y + t * dn);
+                    if (!double.IsFinite(height))
+                        return;
+                    float y = (float)height + 1.2f;
+                    int baseIndex = vertices.Count;
+                    AddEdge(start, y);
+                    AddEdge(end, y);
+                    indices.Add(baseIndex);
+                    indices.Add(baseIndex + 1);
+                    indices.Add(baseIndex + 2);
+                    indices.Add(baseIndex + 1);
+                    indices.Add(baseIndex + 3);
+                    indices.Add(baseIndex + 2);
+                }
+
+                void AddEdge(double t, float y)
+                {
+                    double e = p0.X + t * de, n = p0.Y + t * dn;
+                    float v = (float)((distance + t * length) / 12.0);
+                    AddVertex(vertices, normals, uvs,
+                        new Vector3((float)(e + pe * halfWidth), y, (float)-(n + pn * halfWidth)),
+                        new Vector2(0.0f, v));
+                    AddVertex(vertices, normals, uvs,
+                        new Vector3((float)(e - pe * halfWidth), y, (float)-(n - pn * halfWidth)),
+                        new Vector2(1.0f, v));
+                }
             }
 
             lines++;

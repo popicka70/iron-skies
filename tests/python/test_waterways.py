@@ -1,0 +1,84 @@
+import math
+from pathlib import Path
+import struct
+import sys
+import tempfile
+import unittest
+
+from shapely import Polygon, Point, box
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "mapgen"))
+
+from build_waterways import build_profiles, connectivity, water_kind, write_tiles
+from river_geometry import channel_width, merge_ways, smooth_line, smooth_profile
+
+
+class HydrographyTests(unittest.TestCase):
+    def test_merge_preserves_a_split_at_an_interior_confluence(self):
+        merged = merge_ways([
+            ([1, 2, 3], "Main", 80), ([3, 4], "Main", 80), ([5, 2], "Tributary", 20),
+        ])
+        self.assertCountEqual([c[0] for c in merged], [[1, 2], [2, 3, 4], [5, 2]])
+
+    def test_smoothing_keeps_junctions_and_bounds_corner_displacement(self):
+        points = smooth_line([(0, 0), (100, 0), (100, 100)], 20)
+        self.assertEqual((points[0], points[-1]), ((0, 0), (100, 100)))
+        self.assertTrue(all(math.dist(a, b) <= 40.01 for a, b in zip(points, points[1:])))
+        self.assertTrue(all(min(abs(y), abs(100 - x)) < 5 for x, y in points))
+        self.assertFalse(any(x == 100 and y == 0 for x, y in points))
+
+    def test_profile_rejects_spike_and_never_rises_downstream(self):
+        profile = smooth_profile([20, 19, 18, 19, 110, 16, 15, 13, 12])
+        self.assertEqual(profile, sorted(profile, reverse=True))
+        self.assertLess(max(profile), 21)
+        self.assertGreater(profile[0], profile[-1])
+
+    def test_lake_binds_disconnected_ends_to_the_same_level(self):
+        nodes = {1: (0, 0), 2: (110, 0), 3: (190, 0), 4: (300, 0),
+                 5: (500, 0), 6: (600, 0)}
+        ways = [([1, 2], "Main", 25), ([3, 4], "Main", 25), ([5, 6], "Main", 25)]
+        lake = box(100, -100, 200, 100)
+        chains, heights, lakes = build_profiles(nodes, ways, [lake], lambda x, y: 30 - x / 100)
+        self.assertEqual(heights[chains[0][5][-1]], lakes[0])
+        self.assertEqual(heights[chains[1][5][0]], lakes[0])
+        result = connectivity(chains, ["Main"])["Main"]
+        self.assertEqual(result["components"], 2)
+        self.assertEqual([gap["metres"] for gap in result["gapsOver50m"]], [200.0])
+
+    def test_components_follow_unnamed_reaches_and_touching_banks(self):
+        nodes = {1: (0, 0), 2: (100, 0), 3: (200, 0), 4: (300, 0),
+                 5: (400, 0), 6: (500, 0)}
+        ways = [([1, 2], "A", 25), ([2, 3], "", 25), ([3, 4], "", 25),
+                ([5, 6], "B", 25)]
+        chains, _, _ = build_profiles(nodes, ways, [], lambda x, y: 1)
+        banks = [box(290, -10, 350, 10), box(350, -10, 410, 10)]
+        self.assertEqual(connectivity(chains, ["A|B"], banks)["A|B"]["components"], 1)
+        self.assertEqual(connectivity(chains, ["A|B"])["A|B"]["components"], 2)
+
+    def test_bank_tiles_do_not_fill_island_and_match_boundary(self):
+        bank = Polygon([(7900, 100), (8100, 100), (8100, 200), (7900, 200)],
+                       [[(7950, 120), (8050, 120), (8050, 180), (7950, 180)]])
+        boundaries = []
+        with tempfile.TemporaryDirectory() as output:
+            path = Path(output)
+            tiles, _ = write_tiles(path, box(0, 0, 16000, 8000), [bank], [], [], [], [],
+                                   lambda x, y: x / 1000)
+            self.assertEqual(tiles, [[0, 0], [1, 0]])
+            for x, y in tiles:
+                data = (path / f"{x}_{y}.water").read_bytes()
+                magic, v_count, i_count = struct.unpack_from("<4sII", data)
+                self.assertEqual(magic, b"WS01")
+                vertices = list(struct.iter_unpack("<fff", data[12:12 + v_count * 12]))
+                indices = struct.unpack_from(f"<{i_count}I", data, 12 + v_count * 12)
+                boundaries.append({(py, h) for px, py, h in vertices if px + x * 8000 == 8000})
+                island = Point((7975 if x == 0 else 8025) - x * 8000, 150)
+                for i in range(0, i_count, 3):
+                    tri = Polygon([vertices[j][:2] for j in indices[i:i + 3]])
+                    self.assertFalse(tri.covers(island))
+        self.assertEqual(boundaries[0], boundaries[1])
+
+    def test_width_units_and_bank_tags(self):
+        self.assertAlmostEqual(channel_width({"waterway": "river", "width": "100 ft"}), 30.48)
+        self.assertEqual(channel_width({"waterway": "canal", "width": "variable"}), 12)
+        self.assertEqual(water_kind({"natural": "water", "water": "river"}), "bank")
+        self.assertEqual(water_kind({"natural": "water", "water": "lake"}), "lake")

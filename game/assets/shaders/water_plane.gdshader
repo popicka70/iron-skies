@@ -1,4 +1,4 @@
-// Flat sea/river surface for the continental theatre.
+// Flat sea surface for the continental theatre.
 //
 // The plane is larger than the map so the horizon is always hidden. A polder
 // (negative land) must not be covered by it, so the shared sea/water mask
@@ -10,6 +10,9 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
 uniform sampler2D mask_tex : filter_nearest_mipmap, repeat_disable;
 uniform vec4 mask_rect = vec4(-100000.0, -600000.0, 1.0, 1.0);
 uniform float mask_enabled = 0.0;
+uniform sampler2D inland_tex : filter_nearest, repeat_disable;
+uniform vec4 inland_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform bool inland_enabled = false;
 
 varying vec3 world_pos;
 
@@ -18,13 +21,22 @@ void vertex() {
 }
 
 void fragment() {
+    bool era_water = false;
     if (mask_enabled > 0.5) {
         vec2 mask_uv = (world_pos.xz - mask_rect.xy) / mask_rect.zw;
         float mask_inside = step(0.0, mask_uv.x) * step(mask_uv.x, 1.0)
             * step(0.0, mask_uv.y) * step(mask_uv.y, 1.0);
         vec3 mask = texture(mask_tex, clamp(mask_uv, vec2(0.0), vec2(1.0))).rgb;
+        era_water = mask_inside > 0.5 && mask.g > 0.5;
         if (mask_inside > 0.5 && mask.r > 0.5 && mask.g < 0.5) {
             discard;
+        }
+        if (inland_enabled && !era_water) {
+            vec2 uv_inland = (world_pos.xz - inland_rect.xy) / inland_rect.zw;
+            if (all(greaterThanEqual(uv_inland, vec2(0.0))) && all(lessThan(uv_inland, vec2(1.0)))
+                && texture(inland_tex, uv_inland).r > 0.5) {
+                discard;
+            }
         }
     }
 

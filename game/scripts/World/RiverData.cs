@@ -45,10 +45,11 @@ public sealed class RiverData
     };
 
     public List<Line> Lines { get; } = new();
+    internal WaterwayData? Waterways { get; private init; }
 
-    public static RiverData Load(string naturalEarthPath, string osmPath)
+    public static RiverData Load(string naturalEarthPath, string osmPath, ITerrainSource terrain)
     {
-        var data = new RiverData();
+        var data = new RiverData { Waterways = WaterwayData.Discover(terrain) };
         LoadNatural(data, naturalEarthPath);
         LoadOsm(data, osmPath);
         return data;

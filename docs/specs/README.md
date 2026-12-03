@@ -98,4 +98,6 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0013 — Formation AI and bomber stream](0013-formation-ai.md) | **done** | flight-model (AI) | System S4 of spec 0011: combat box and bomber stream, station keeping, succession, headless formation test. |
 | [0012 — Flight-model realism pass](0012-flight-model-realism.md) | **active** | flight-model | Wind/turbulence, adverse yaw, propeller gyroscopics, fuel-dependent inertia, propwash/ground effect and weapon recoil — the effects the architecture doc claims but the core lacked. |
 
-Next number: `0014` (0012 is the flight-model realism pass on `feature/0012-flight-model-realism`; do not create until the work starts).
+| [0014 — Water and rivers](0014-water-and-rivers.md) | **done** | terrain, rendering, tools, packaging | Connected, bank-bounded and profiled waterways in four reviewed regional packs. |
+
+Next number: `0015`.

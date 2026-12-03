@@ -1,4 +1,6 @@
-using Godot;
+using System;
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
@@ -7,6 +9,7 @@ public sealed class CarvedTerrain : ITerrainSource
 {
     private readonly ITerrainSource _base;
     private readonly RiverCarver _carver;
+    internal WaterwayData? Waterways => _carver.Waterways;
 
     public CarvedTerrain(ITerrainSource baseTerrain, RiverCarver carver)
     {
@@ -21,7 +24,53 @@ public sealed class CarvedTerrain : ITerrainSource
     public double HalfExtent => _base.HalfExtent;
     public System.Collections.Generic.IReadOnlyList<TerrainLayer> Layers => _base.Layers;
 
+    internal double UncarvedHeightAt(double east, double north) => _base.HeightAt(east, north);
+
     public double HeightAt(double eastMeters, double northMeters) =>
-        _base.HeightAt(eastMeters, northMeters)
-        + _carver.Carve(eastMeters, northMeters);
+        HeightAt(eastMeters, northMeters, 0, out _);
+
+    internal double HeightAt(double eastMeters, double northMeters, double bankShoulder, out double raw)
+    {
+        raw = _base.HeightAt(eastMeters, northMeters);
+        if (Waterways?.Covers(eastMeters, northMeters) == true)
+        {
+            if (bankShoulder < 0)
+                return raw;
+            double surface = Waterways.SurfaceAt(eastMeters, northMeters, bankShoulder, out double distance);
+            if (!double.IsFinite(surface))
+                return raw;
+            if (distance == 0)
+                return Math.Min(raw, surface - 1.5);
+            // A small render-only shoulder keeps the coarse mesh from poking
+            // through the precise shoreline. Never enlarge the water footprint.
+            double fade = Math.Clamp((1 - distance / bankShoulder) * 3, 0, 1);
+            return raw - Math.Clamp(raw - surface + 1.5, 0, 6) * fade;
+        }
+        return raw + _carver.Carve(eastMeters, northMeters);
+    }
+
+    internal static IGroundSurface GroundSurface(ITerrainSource terrain, WaterMask? mask)
+    {
+        if (terrain is CarvedTerrain carved && carved.Waterways is { } waterways)
+            return new DetailedGround(carved, waterways, mask);
+        return mask is null ? terrain : new WaterGround(terrain, mask);
+    }
+
+    private sealed class DetailedGround(CarvedTerrain map, WaterwayData waterways, WaterMask? mask)
+        : IGroundSurface
+    {
+        public double HeightAt(double east, double north)
+        {
+            double ground = map.HeightAt(east, north);
+            if (!waterways.Covers(east, north))
+                return mask?.IsWater(east, north, ground) == true ? Math.Max(0, ground) : ground;
+            double river = waterways.SurfaceAt(east, north);
+            if (double.IsFinite(river))
+                ground = Math.Max(ground, river);
+            bool sea = waterways.IsInland(east, north)
+                ? mask?.ClassAt(east, north) == WaterClass.Water
+                : mask?.IsWater(east, north, map.UncarvedHeightAt(east, north)) == true;
+            return sea ? Math.Max(0, ground) : ground;
+        }
+    }
 }
