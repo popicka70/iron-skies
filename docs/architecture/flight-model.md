@@ -308,8 +308,20 @@ feeds the resulting `Controls` to each `AircraftSimulator`.
   airspeed control. `FormationSlotPilot` keeps station in the leader frame with separate
   longitudinal, lateral and vertical loops plus turn-geometry speed feed-forward.
 - `Formation` owns stable slot assignment, deputy succession, squadron-local close-up and
-  deterministic separation target offsets. Geometry, pilots and scratch buffers are
-  allocated at construction; `Compute` is allocation-free.
+  deterministic separation target offsets. Combat-box close-up stays within lateral lanes,
+  begins from each survivor's current leader-relative station and interpolates to the
+  compacted target while the new leader commands 80% route speed for 30 s. Close pairs
+  receive separation-aware vertical target clearance; controls remain bounded pilot
+  commands.
+- A stream is a route-following column rather than a rigid leader-frame shape. `Formation`
+  preallocates a 300 s historical leader-track ring and samples it by metres along track,
+  with a succession graft while the promoted leader records its own path. This avoids
+  rotating a kilometre-scale longitudinal offset during turns.
+- The C-47 formation profile uses a 15-degree leader bank, stronger slot roll response and
+  temporary recovery gain because its outer slots otherwise reach full throttle. The
+  profile is scoped to formation controls; aircraft FDM data is unchanged.
+- Geometry, pilots, track history and scratch buffers are allocated at construction;
+  `Compute` is allocation-free.
 - The authoritative simulation runs the same formation tick in single-player and on the
   server. Clients only present interpolated states; no formation wire messages are added.
 - The headless formation test injects only ordinary damage at leader loss. AI never sets

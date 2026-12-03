@@ -59,7 +59,7 @@ public class FormationTests
         formation.Compute(states, destroyed, controls, Dt);
 
         Assert.Equal(0, formation.SlotIndexFor(1));
-        Assert.Equal(1, formation.SlotIndexFor(2));
+        Assert.Equal(2, formation.SlotIndexFor(2));
         Assert.Equal(7, formation.SlotIndexFor(7));
         Assert.Equal(14, formation.SlotIndexFor(14));
     }
