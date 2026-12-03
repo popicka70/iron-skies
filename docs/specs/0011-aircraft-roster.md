@@ -273,7 +273,16 @@ merge.
   782 m / 56.5 m/s lift-off and 1,179 m / 32 s to 15 m, retaining column 5 on
   distance while recording the +13.2 % speed gap. B-26B remains 1,177 m versus
   ~869 m published; its existing tick is not changed.
-- 2026-12-03 — orchestrator note (tricycle harness merge): the closed-loop rotation puts the B-26B run at 1,177 m, ~35 % longer than the published 869 m, while its column 5 is ticked from the old harness. Re-validate the B-26B take-off (weight, flaps, published source) before relying on that tick; not unticked yet.
+- 2026-12-03 — B-26B take-off re-validation: the cited 2,850 ft / 869 m is unsupported.
+  AAF *Tactical Planning Characteristics & Performance Chart* (20 July 1943, B-26
+  chart 4, PDF p. 9) gives the B-26B-20/C-20 at 36,000 lb **2,950 ft ground run /
+  4,000 ft to 50 ft**, hard surface/no wind, with no flap setting printed. The shipped
+  13,500 kg / flaps-up pilot run remains 1,177 m to 15 m AGL (lift-off 1,087 m). A
+  temporary 36,000 lb / flaps-up run lifts off at 1,131 m (56.9 m/s), **25.8 %** over
+  the 899 m published ground run, and does not establish a clean 50 ft climb. No data
+  changed: the chart does not match the profile's flap state and tuning power/lift
+  would regress the speed/climb/stall anchors. Column 5 remains ticked as a scope
+  decision, with the unsupported 869 m figure retired.
 - 2026-12-03 — piston take-off ratings added as defaults-off per-engine data. He 111:
   1,340 PS / 2,600 rpm / 1.40 ata for 60 s; 14 t, flaps-up run 1,144 → 897 m
   (247 m shorter), but column 5 stays open because no matching H-16 run was found
