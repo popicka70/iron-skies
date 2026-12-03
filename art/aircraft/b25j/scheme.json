@@ -4748,6 +4748,27 @@
    "tracking_m": 0.05
   },
   {
+   "view": "side_starboard",
+   "text": "J",
+   "at": [
+    -6.52,
+    0.42
+   ],
+   "height_m": 0.5,
+   "color": "code_grey"
+  },
+  {
+   "view": "side_starboard",
+   "text": "HD358",
+   "at": [
+    -8.3,
+    2.18
+   ],
+   "height_m": 0.155,
+   "color": "code_grey",
+   "tracking_m": 0.012
+  },
+  {
    "view": "side_port",
    "text": "NO",
    "at": [
@@ -4760,16 +4781,6 @@
    "mirror": true
   },
   {
-   "view": "side_starboard",
-   "text": "J",
-   "at": [
-    -6.52,
-    0.42
-   ],
-   "height_m": 0.5,
-   "color": "code_grey"
-  },
-  {
    "view": "side_port",
    "text": "J",
    "at": [
@@ -4779,17 +4790,6 @@
    "height_m": 0.5,
    "color": "code_grey",
    "mirror": true
-  },
-  {
-   "view": "side_starboard",
-   "text": "HD358",
-   "at": [
-    -8.3,
-    2.18
-   ],
-   "height_m": 0.155,
-   "color": "code_grey",
-   "tracking_m": 0.012
   },
   {
    "view": "side_port",

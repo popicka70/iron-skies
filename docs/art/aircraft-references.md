@@ -913,11 +913,11 @@ Shape notes and drawing deltas:
   two waist guns and the Bell M-7 tail turret (both turrets and the flexible
   guns wait for S2). Engines: the drawing is a generic B-25J; the -92 engine and
   1,700 hp take-off rating are the late-J fit cited in the published specs.
-- **Scores.** Side **0.937**, top **0.945**, front **0.286** (front reported
+- **Scores.** Side **0.939**, top **0.946**, front **0.286** (front reported
   only: the drawing's front elevation draws the propeller discs as closed
   circles and the gear down, and truncates the port wing, so it is schematic
   and is not used to bend the model). Masks 16.13 × 4.06 m (side) and
-  16.13 × 20.60 m (top); model LOD0 22,860 tris, GLB 3.76 MB, textures 4.6 MB,
+  16.13 × 20.60 m (top); model LOD0 23,356 tris, GLB 3.76 MB, textures 4.6 MB,
   package directory 8.0 MB. Fuselage 1.94 m wide, wings 20.60 m span, fins
   0.10 m thick, nacelles 1.35 m, dorsal turret 1.20 m, tail turret 1.00 m.
   The model's overall height (gear to fin top) is 4.99 m against the published

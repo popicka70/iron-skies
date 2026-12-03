@@ -20,7 +20,7 @@
   },
   "expected_span_m": 20.6,
   "expected_length_m": 16.13,
-  "triangles": 22860,
+  "triangles": 23356,
   "objects": 31,
   "meshes": 23,
   "materials": [
@@ -34,6 +34,7 @@
   ],
   "images": [
     "b25j_camo_ao",
+    "b25j_camo_normal",
     "b25j_paint_albedo"
   ],
   "nodes": [

@@ -755,16 +755,26 @@ def build_turrets(exterior, mats):
 
 def build_guns(exterior, mats):
     dark = mats["dark"]
-    # Four fixed .50 package guns in fuselage blisters, two per side, pilot
-    # fired (the B-25J fit; turrets and flexible guns wait for S2).
+    # Four fixed .50 package guns in conformal blisters, two per side, pilot
+    # fired (the B-25J fit; turrets and flexible guns wait for S2). The
+    # blister is a short streamlined pod lofted on the fuselage side, not a
+    # flat box stacked on the curved skin.
     for side in (-1.0, 1.0):
         for k, zz in enumerate((0.62, 0.24)):
-            sy = _y(4.35 + 0.34 * k)
-            x = fuselage_side_x(sy, zz, side, offset=0.02)
-            box(f"PackageBlister{side:+.0f}{k}", (x, sy, zz), (0.16, 0.62, 0.24),
-                exterior, mats["airframe"])
-            cylinder_between(f"PackageGun{side:+.0f}{k}", (x + side * 0.16, sy, zz),
-                             (x + side * 0.28, _y(3.55), zz - 0.02), 0.024,
+            sts = [(4.02, 0.02, 0.03), (4.18, 0.09, 0.08), (4.45, 0.12, 0.11),
+                   (4.70, 0.09, 0.08), (4.86, 0.02, 0.03)]
+            rings = []
+            for st, w, d in sts:
+                y = _y(st)
+                xc = fuselage_side_x(y, zz, side, offset=0.0)
+                rings.append([(xc + side * (0.02 + w * math.cos(2 * math.pi * i / 14)), y,
+                               zz + d * math.sin(2 * math.pi * i / 14)) for i in range(14)])
+            loft(f"PackageBlister{side:+.0f}{k}", rings, exterior, mats["airframe"],
+                 cap_start=True, cap_end=True, split_angle_deg=50.0)
+            sy = _y(4.18)
+            xb = fuselage_side_x(sy, zz, side, offset=0.02) + side * 0.10
+            cylinder_between(f"PackageGun{side:+.0f}{k}", (xb, sy, zz),
+                             (xb + side * 0.04, _y(3.55), zz - 0.02), 0.024,
                              exterior, dark, vertices=8)
     # One fixed .50 in the nose, pilot fired (barrel kept inside the drawn
     # nose envelope; lesson 34).
