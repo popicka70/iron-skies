@@ -58,6 +58,7 @@ public sealed partial class MultiplayerMain : Node3D
     private DamageSmoke _playerSmoke = null!;
     private EngineAudio _audio = null!;
     private CombatVisual _combat = null!;
+    private StoreVisual _storeVisual = null!;
     private Camera3D _camera = null!;
     private Label _hud = null!;
 
@@ -296,6 +297,9 @@ public sealed partial class MultiplayerMain : Node3D
             _localSim.State.Orientation, _localSim.State.Position,
             _renderOrigin);
         _playerVisual.UpdateFrom(_localSim, delta);
+        _storeVisual?.Update(
+            _localSim, _playerVisual.GlobalTransform, _renderOrigin, delta,
+            _storeHud.StationRemaining);
         _playerSmoke.Update(_localSim.Damage.Smoke, _localSim.Damage.Fire);
         _audio.UpdateFrom(_localSim, _throttle);
         _terrain.SetFocus(SimBridge.ToGodot(_localSim.State.Position));
@@ -420,6 +424,9 @@ public sealed partial class MultiplayerMain : Node3D
         if (!_headlessClient)
         {
             _playerVisual.Visible = true;
+            _storeVisual = new StoreVisual();
+            _storeVisual.Build(_loadout, StoreCatalog.Catalogue, _definition.Id);
+            AddChild(_storeVisual);
             UpdateRenderOrigin(force: true);
             _playerVisual.GlobalTransform = SimBridge.ToGodot(
                 state.Orientation, state.Position, _renderOrigin);

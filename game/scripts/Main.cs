@@ -60,6 +60,7 @@ public partial class Main : Node3D
     private DamageSmoke _playerSmoke = null!;
     private EngineAudio _audio = null!;
     private CombatVisual _combat = null!;
+    private StoreVisual _storeVisual = null!;
     private CockpitPanel _cockpitPanel = null!;
     private Label _crosshair = null!;
     private Label _message = null!;
@@ -897,6 +898,9 @@ public partial class Main : Node3D
         _aircraft.GlobalTransform = SimBridge.ToGodot(
             _sim.State.Orientation, _sim.State.Position, _renderOrigin);
         _aircraft.UpdateFrom(_sim, delta);
+        _storeVisual.Update(
+            _sim, _aircraft.GlobalTransform, _renderOrigin, delta,
+            _storeHud.StationRemaining);
         _playerSmoke.Update(_sim.Damage.Smoke, _sim.Damage.Fire);
         foreach (Enemy enemy in _enemies)
         {
@@ -3456,6 +3460,12 @@ public partial class Main : Node3D
         _playerSmoke = new DamageSmoke();
         _aircraft.GetSmokeAnchor().AddChild(_playerSmoke);
         _playerSmoke.Build();
+
+        // Procedural stores (spec 0011 S5b goal 3): attached at the loadout stations
+        // and released following the sim projectiles. World-space (scene-root child).
+        _storeVisual = new StoreVisual();
+        _storeVisual.Build(_loadout, StoreCatalog.Catalogue, _definition.Id);
+        AddChild(_storeVisual);
 
         _audio = new EngineAudio();
         AddChild(_audio);

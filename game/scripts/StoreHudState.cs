@@ -25,6 +25,9 @@ public sealed class StoreHudState
 
     public bool HasLoadout => _loadout is not null;
 
+    /// <summary>Per-station remaining counts (mirrors the loadout station order).</summary>
+    public int[] StationRemaining => _station;
+
     public int TotalRemaining
     {
         get
