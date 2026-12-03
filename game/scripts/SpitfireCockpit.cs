@@ -9,6 +9,7 @@ namespace IronSkies.Game;
 /// <summary>Render-only sensors and material bindings for the LF IX instrument fit.</summary>
 internal sealed class SpitfireCockpit
 {
+    private const uint CockpitBounceLayer = 1u << 19;
     private static readonly double[] AirspeedMarks = [40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480];
     private static readonly float[] AirspeedAngles = [-144, -129, -110, -82, -51, -19, 13, 44, 75, 103, 128, 150];
     private const double FeetPerMeter = 3.280839895;
@@ -75,10 +76,34 @@ internal sealed class SpitfireCockpit
         SetGlass(armour, 0.045f, false, 1);
         SetGlass(reflector, 0.06f, true, 2);
         SetFinishes(structure);
+        AddSkyBounce(root, hood, armour, reflector);
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print("[cockpit] Spitfire LF IX 3D panel active");
         return new SpitfireCockpit(root, moving, horizon);
+    }
+
+    private static void AddSkyBounce(Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector)
+    {
+        foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is MeshInstance3D mesh && mesh != hood && mesh != armour && mesh != reflector)
+            {
+                mesh.Layers |= CockpitBounceLayer;
+            }
+        }
+
+        // Approximate diffuse daylight entering through the rear of the hood.
+        // Keep the small fill off the airframe and glass, and let the sun cast real shadows.
+        root.AddChild(new OmniLight3D
+        {
+            Position = new Vector3(0, 0.83f, 0.17f),
+            LightColor = new Color("#dde8fd"),
+            LightEnergy = 0.20f,
+            LightSpecular = 0.0f,
+            LightCullMask = CockpitBounceLayer,
+            OmniRange = 1.55f,
+        });
     }
 
     private static void SetGlass(MeshInstance3D mesh, float opacity, bool reflector, int priority)
