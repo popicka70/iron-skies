@@ -60,6 +60,8 @@ public sealed partial class MultiplayerMain : Node3D
     private CombatVisual _combat = null!;
     private StoreVisual _storeVisual = null!;
     private Camera3D _camera = null!;
+    private Godot.Environment _environment = null!;
+    private ViewRangeController _viewRange = null!;
     private Label _hud = null!;
 
     // See Main.MaxViewDistance: keep the float depth range valid in cockpit view.
@@ -241,6 +243,13 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
+        // Keep the far terrain, far plane and haze in step with the local aircraft
+        // (spec 0015); the preset arrives with the weather message.
+        if (_weatherReceived)
+        {
+            _viewRange.Tick(delta);
+        }
+
         if (_obstacles is StructureObstacleField obstacleField)
         {
             obstacleField.Prewarm(_localSim.State.Position.X, _localSim.State.Position.Y,
@@ -388,6 +397,15 @@ public sealed partial class MultiplayerMain : Node3D
             + $"from {_weatherPreset.SurfaceWindDirectionDeg:F0} deg "
             + $"turbulence={_weatherPreset.SurfaceTurbulence:F2} "
             + $"visibility={visibility}");
+
+        // Apply the received visibility to the far terrain / haze now (spec 0015) so the
+        // client logs the same [view] line as the single-player client. The local
+        // simulator may not exist yet (weather can precede the welcome); the periodic
+        // tick then applies it once it does.
+        if (_localSim is not null)
+        {
+            _viewRange.UpdateViewRange(force: true);
+        }
     }
 
     private void OnWelcome(byte playerId, NetPlayerState state)
@@ -420,6 +438,12 @@ public sealed partial class MultiplayerMain : Node3D
             state.ControlDamage / 255.0,
             state.FuelDamage / 255.0);
         _localSim.Damage.SetFire(state.Fire / 255.0);
+        if (_weatherReceived)
+        {
+            // Weather arrived before the welcome: apply the range now that the local
+            // simulator exists (spec 0015).
+            _viewRange.UpdateViewRange(force: true);
+        }
         if (!_headlessClient)
         {
             _playerVisual.Visible = true;
@@ -708,23 +732,32 @@ public sealed partial class MultiplayerMain : Node3D
             SunCurve = 0.12f,
         };
 
-        AddChild(new WorldEnvironment
+        var environment = new Godot.Environment
         {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Sky,
-                Sky = new Sky { SkyMaterial = sky },
-                AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-                AmbientLightSkyContribution = 0.8f,
-                TonemapMode = Godot.Environment.ToneMapper.Aces,
-                SsaoEnabled = true,
-                GlowEnabled = true,
-                GlowIntensity = 0.35f,
-                FogEnabled = true,
-                FogLightColor = new Color(0.65f, 0.72f, 0.80f),
-                FogDensity = 0.000035f,
-            },
-        });
+            BackgroundMode = Godot.Environment.BGMode.Sky,
+            Sky = new Sky { SkyMaterial = sky },
+            AmbientLightSource = Godot.Environment.AmbientSource.Sky,
+            AmbientLightSkyContribution = 0.8f,
+            TonemapMode = Godot.Environment.ToneMapper.Aces,
+            SsaoEnabled = true,
+            GlowEnabled = true,
+            GlowIntensity = 0.35f,
+            FogEnabled = true,
+            FogLightColor = new Color(0.65f, 0.72f, 0.80f),
+            // Depth fog + aerial perspective (spec 0015), matching Main.BuildEnvironment:
+            // clear near the aircraft, opaque at the altitude/weather outer range.
+            // ViewRangeController moves the band once the weather message arrives.
+            FogMode = Godot.Environment.FogModeEnum.Depth,
+            FogDensity = 1.0f,
+            FogAerialPerspective = 0.65f,
+            FogSkyAffect = 0.30f,
+            FogDepthCurve = 2.0f,
+            FogDepthBegin =
+                (float)(TerrainWorld.DefaultViewRangeMeters * 0.55),
+            FogDepthEnd = (float)TerrainWorld.DefaultViewRangeMeters,
+        };
+        _environment = environment;
+        AddChild(new WorldEnvironment { Environment = environment });
 
         AddChild(new DirectionalLight3D
         {
@@ -784,6 +817,15 @@ public sealed partial class MultiplayerMain : Node3D
         _camera.GlobalPosition = new Vector3(0.0f, 2000.0f, 3000.0f);
         _camera.LookAt(new Vector3(0.0f, 1400.0f, -3000.0f));
         _camera.MakeCurrent();
+
+        _viewRange = new ViewRangeController(
+            _environment, _camera, _terrain,
+            () => _localSim is null
+                ? double.NaN
+                : _localSim.State.Position.Z
+                    - _ground.HeightAt(
+                        _localSim.State.Position.X, _localSim.State.Position.Y),
+            () => _weatherPreset);
 
         var layer = new CanvasLayer();
         AddChild(layer);
