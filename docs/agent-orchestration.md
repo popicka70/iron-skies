@@ -223,7 +223,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | --- | --- | --- | --- | --- |
 | Spec 0012 data pass | `iron-skies-wt/fm-data` / `feature/0012-data-pass` | L ernie | `fm-data-rework-full.md` | round 2: re-measure on the new gear (3 tests failed after the main merge) |
 | S2a gunners | `iron-skies-wt/s2a` / `feature/0011-s2a-gunners` | L ernie | `s2a-rework3-full.md` | round 3: per-burst correlated lead bias + slow aim wobble (round 2 aggregate calibration accepted: 17.2/9.8 hits per 1,000, tail fires) |
-| Bomber takeoffs | `iron-skies-wt/takeoffs` / `feature/0011-bomber-takeoffs` | P `mai-code-2` | `takeoffs.md` | resumed (session `0b54562a…`) after a 600 s background-wait timeout; He 111 fix + B-25J column 5. Next: A-20G column 5 against a published run |
+| Take-off rating | `iron-skies-wt/takeoff-rating` / `feature/0011-takeoff-rating` | P `mai-code-2` (cap 300) | `takeoff-rating.md` | optional piston take-off rating (absent = bit-identical); He 111 + A-20G column 5. (Bomber takeoffs merged `462d126`: He 111 1,144 m, B-25J column 5 ticked) |
 | London detail | `iron-skies-wt/london-detail` / `feature/0010-london-detail` | P+ Sol | `london-detail.md` | resumed (session `0c8c6a50…`) after the water lane finished |
 | R19 east | `iron-skies-wt/r19-east` / `feature/0010-r19-east` | C deepseek | `r19-east-full.md` | extend R19 to the North Yorkshire coast |
 | Water rollout (spec 0014) | `iron-skies-wt/water-rollout` / `feature/0014-water-rollout` | C deepseek | `water-rollout.md` | water packs for every region (owner priority) |
