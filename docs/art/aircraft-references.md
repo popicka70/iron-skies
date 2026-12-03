@@ -641,7 +641,12 @@ Shape notes and the drawing delta:
   painted metal from there back to the stepped flush windscreen; cabin roof
   1.135 m above the thrust line, dorsal-turret ring at
   s = 8.55, astrodome at s = 12.0, tall rounded fin whose top is 3.72 m above
-  the thrust line (well above the cabin roof).
+  the thrust line (well above the cabin roof). The 2026-12-03 mask correction
+  removes the 258.134 in top-extension band, 64.041 in fin leaders/arrowheads,
+  tail/overall-length stubs, sloped/90° nose leaders, the `THRUST`/`FUSELAGE`
+  callout stub, and remaining cabin callout ink; four short cap arcs rejoin the
+  drawing's rounded outline. Nose, belly and nacelle extensions were
+  rechecked and do not seal new mask regions.
 - Wing: 71 ft span, 658 ft² (61.1 m²), root chord 4.235 m from the printed
   166.749 in, leading edge from s 5.40 at the centreline to 7.55 at the tip,
   trailing edge 9.64 to 7.72; nacelles on the **plan's measured axes ±3.68 m**
@@ -667,6 +672,13 @@ Shape notes and the drawing delta:
   0.23 m, so the model uses the largest complete 0.32 m letter), and the IWM
   American Air Museum record for 41-31773. No group tail band is painted
   because none is documented for the 322nd BG.
+
+The corrected AN side mask scores **0.932** with the old merged model and
+**0.932** after rebuilding the fin from the cleaned profile; top is **0.944**
+and the front is **0.763** reported. The fin bound is 0.300 m wide × 3.027 m
+long × 2.770 m high; the rudder is 0.331 × 2.656 × 2.000 m. In-engine port
+and starboard fin crops retain complete yellow `131773`, and the rear view
+shows the rounded thin fin without the former dimension trapezoid.
 
 ## Boeing B-17G Flying Fortress
 

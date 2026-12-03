@@ -766,7 +766,11 @@ is **31 MB**.
     Erase those drafting lines, ink the intended outline interior if internal
     detail leaves it open, and inspect `mask-on-source` plus the tail/cap
     overlay before accepting a score. Repeat the check on the plan for
-    extension lines that can close bays or move tips.
+    extension lines that can close bays or move tips. The B-26B AN side showed
+    the same defect more subtly: its 258.134 in cap extension and 64.041 in
+    leaders formed a small trapezoid above the fin, with extra nose/cabin
+    callout stubs that changed the mask edge. Restore only short arcs of the
+    drawn cap after the erase; do not fill a broad hand-authored polygon.
 
 38. **A tier-B tricycle take-off result is a harness result, not an aero one.**
     The headless autopilot (`Main.cs`) rolls the aircraft **clean** (no flap
