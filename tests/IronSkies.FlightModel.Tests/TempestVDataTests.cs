@@ -37,6 +37,27 @@ public sealed class TempestVDataTests
     }
 
     [Fact]
+    public void FourHispanoMkV_At150RoundsPerGun_OnTheDrawnAxes()
+    {
+        AircraftDefinition d = Load();
+        Assert.Equal(4, d.Weapons.Length);
+        Assert.All(d.Weapons, w =>
+        {
+            Assert.Contains("Hispano Mk V", w.Name);
+            Assert.Equal(150, w.Ammo);
+            Assert.Equal(750.0, w.RoundsPerMinute, 0.1);
+            Assert.Equal(840.0, w.MuzzleVelocityMs, 0.1);
+            Assert.Equal(10.0, w.Damage, 0.1);
+        });
+        // The plan card puts the barrels at |x| 2.60 and 2.90 m; the inner
+        // pair's forward station is 0.26 m behind the outer pair because the
+        // wing leading edge sweeps back inboard.
+        Assert.Equal(2, d.Weapons.Count(w => System.Math.Abs(w.MuzzleOffsetBody.Y) < 2.75));
+        Assert.Equal(2, d.Weapons.Count(w => System.Math.Abs(w.MuzzleOffsetBody.Y) > 2.75));
+        Assert.All(d.Weapons, w => Assert.InRange(w.MuzzleOffsetBody.X, 2.3, 2.8));
+    }
+
+    [Fact]
     public void MaxLevelSpeed_AtSeaLevel_IsWithinThreePercentOf608Kmh()
     {
         double speed = EquilibriumSpeed(Load(), 0.0) * KmhPerMs;
