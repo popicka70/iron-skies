@@ -1079,6 +1079,123 @@ class EraDefaultsTests(unittest.TestCase):
             net.classify_way({"bridge": "yes", "highway": "motorway"},
                              era, 145174269)[2], "drop:motorway")
 
+    def test_r16_modern_river_ships_are_dropped(self):
+        # Prague/Wrocław/Szczecin map modern cruise ships and botels as
+        # `building=ship|boat|houseboat` polygons on the river; the review
+        # showed one as a large white hull at Prague. They are not 1944
+        # structures and the large_modern entry drops every area size.
+        import copy
+        for era_name in ("czech", "polishwest"):
+            with self.subTest(era=era_name):
+                era = copy.deepcopy(sc.load_era(era_name))
+                for building in ("ship", "boat", "houseboat"):
+                    fp = footprint(rect(0, 0, 30, 8),
+                                   {"building": building, "name": "Botel"},
+                                   ghsl=1.0)
+                    self.assertEqual(bs.drop_reason(fp, era),
+                                     f"modern:{building}")
+
+    def test_czech_and_polishwest_eras_cover_the_r16_bundles(self):
+        # R16 is split by extract and palette (spec 0010 split rule): R16a
+        # Czechia uses `czech`, R16b western Poland uses `polishwest`. Both
+        # have the full archetype defaults, eight palette variants and the
+        # diagnosis-driven estate/airport tables; the unnamed works halls are
+        # pinned in `keep.osm_ids` (the R19 escape, absent = off).
+        for era_name, palette_name, sites, airports in (
+                ("czech", "czech",
+                 {"Prague Jižní Město", "Prague Černý Most", "Brno Líšeň",
+                  "Brno Bohunice", "Ostrava-Poruba", "Temelín", "Dukovany"},
+                 {"Prague Václav Havel", "Brno Tuřany", "Ostrava Mošnov"}),
+                ("polishwest", "polishwest",
+                 {"Wrocław Kozanów", "Wrocław Nowy Dwór",
+                  "Poznań Winogrady", "Poznań Rataje",
+                  "Szczecin Pogodno", "Szczecin Słoneczne",
+                  "Katowice Tysiąclecia", "Gdańsk Przymorze"},
+                 {"Katowice Pyrzowice", "Wrocław Strachowice",
+                  "Gdańsk Rębiechowo"})):
+            with self.subTest(era=era_name):
+                era = sc.load_era(era_name)
+                defaults, roof_tags = bs.archetype_defaults(era)
+                self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+                self.assertTrue(roof_tags)
+                self.assertEqual(era["palette"], palette_name)
+                self.assertEqual(era["drop"]["max_levels"], 6)
+                self.assertTrue(era["keep"]["osm_ids"])
+                estate_names = {site["name"]
+                                for site in era["drop"]["post_war_estates"]["site"]}
+                self.assertTrue(sites <= estate_names)
+                airport_names = {site["name"]
+                                 for site in era["drop"]["post_war_airports"]["site"]}
+                self.assertTrue(airports <= airport_names)
+                for table in (era["drop"]["post_war_estates"],
+                              era["drop"]["post_war_airports"]):
+                    for site in table["site"]:
+                        with self.subTest(site=site["name"]):
+                            self.assertGreater(site["radius_m"], 0)
+                            self.assertGreaterEqual(
+                                site["radius_m"], site.get("keep_core_m", 0))
+                self.assertIn("aeroway",
+                              era["drop"]["modern_halls"]["keep_tags"])
+                palette = json.loads(
+                    (ROOT / f"game/assets/structures/palettes/{palette_name}.json")
+                    .read_text())
+                self.assertEqual(sorted(palette["archetypes"]),
+                                 sorted(sc.ARCHETYPES))
+                self.assertGreaterEqual(len(palette["walls"]), 12)
+                self.assertGreaterEqual(len(palette["roofs"]), 8)
+                for archetype, entry in palette["archetypes"].items():
+                    with self.subTest(archetype=archetype):
+                        self.assertEqual(len(entry["walls"]), 8)
+                        self.assertEqual(len(entry["roofs"]), 8)
+                        self.assertTrue(all(0 <= i < len(palette["walls"])
+                                            for i in entry["walls"]))
+                        self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                            for i in entry["roofs"]))
+                        self.assertIn(entry["style"], range(8))
+
+    def test_r16_unnamed_works_halls_are_pinned(self):
+        # Blechhammer, Monowitz, the Stettin shipyard and Danzig Schichau have
+        # no start_date on their large halls. `keep.osm_ids` keeps the pinned
+        # 1944 stand-ins; absent/empty = off, so the same hall falls to the
+        # modern-hall rule (the R19 lesson).
+        import copy
+        for era_name, osm_id in (("czech", 86317710),
+                                 ("polishwest", 877882334)):
+            with self.subTest(era=era_name):
+                era = copy.deepcopy(sc.load_era(era_name))
+                fp = footprint(rect(0, 0, 90, 60),
+                               {"building": "yes", "building:levels": "1"},
+                               ghsl=1.0, landuse_kinds=("industrial",))
+                fp.id = osm_id << 3
+                self.assertIsNone(bs.drop_reason(fp, era))
+                without = copy.deepcopy(era)
+                without["keep"]["osm_ids"] = []
+                self.assertEqual(bs.drop_reason(fp, without), "halls")
+                without["keep"].pop("osm_ids")
+                self.assertEqual(bs.drop_reason(fp, without), "halls")
+
+    def test_r16_bridge_drop_lists(self):
+        # R16a: the 1964 Zbraslavský most deck has no date; the period Vltava
+        # decks (Charles 1402) are not listed. R16b: the 1970s Trasa Zamkowa
+        # decks over the Stettin Oder are undated secondary; the period Oder
+        # decks are not listed. Absent lists = off for earlier regions.
+        czech = sc.load_era("czech")
+        self.assertIn(1410999032, czech["bridges"]["drop"])
+        self.assertNotIn(4053134, czech["bridges"]["drop"])
+        polish = sc.load_era("polishwest")
+        self.assertIn(23472484, polish["bridges"]["drop"])
+        self.assertNotIn(160082728, polish["bridges"]["drop"])
+        self.assertEqual(
+            net.classify_way({"bridge": "yes", "highway": "secondary"},
+                             czech, 1410999032)[2], "bridge_drop")
+        self.assertEqual(
+            net.classify_way({"bridge": "yes", "highway": "secondary"},
+                             polish, 23472484)[2], "bridge_drop")
+        self.assertEqual(
+            net.classify_way({"bridge": "yes", "highway": "pedestrian",
+                              "start_date": "1402"}, czech, 4053134),
+            ("minor", 0, "bridge_keep"))
+
     def test_schottisch_bridge_drop_list(self):
         # R19 post-war crossings with no usable date/structure on the deck:
         # Skye (1995, undated trunk viaduct) is dropped by id, as are the Tay

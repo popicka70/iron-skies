@@ -1,0 +1,62 @@
+# World structures inputs for czechia-1944 (spec 0010 row R16, split R16a).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R16 covers Czechia, western Poland and Silesia (lat 49.0-54.5 N, lon
+# 12.0-19.5 E; spec 0010 region table). The full row is split into two bundles
+# by extract so each has one coherent palette (playbook 4.2 step 3 and spec
+# 0010's split rule):
+#   R16a czechia-1944      -- the Czechia extract: Bohemian/Moravian baroque
+#                             and stucco towns, Czech village houses, the
+#                             Sudeten German timber/stone mountain villages.
+#   R16b poland-west-1944  -- the western Polish voivodeships: Silesian,
+#                             Pomeranian and Prussian-German brick towns and
+#                             Gründerzeit (Breslau, Stettin, Gleiwitz, Danzig),
+#                             Upper-Silesian industrial brick, Polish brick and
+#                             wooden villages east of the 1939 border.
+# Both are Tier A, `ownership = "extracts"`, and R22 (germany-central-1944)
+# is earlier in the registry, so Saxony (Görlitz, Dresden) stays R22's. The
+# two bundles share no extract, so the registry order only settles an object
+# that appears in both a Czech and a Polish extract (none at this border).
+#
+# The region rectangle is the R16 geographic box sampled along the whole edge
+# and snapped outward to the 8 km block grid. It reaches south of 49.0 N at
+# eastern longitudes (grid convergence); the ownership area is the extract
+# outline, so no Austrian/Slovak object is taken. Southern Bohemia (České
+# Budějovice, Český Krumlov) is south of the 49.0 N row bound and stays
+# unowned; the R16 Notes in the spec record the gap.
+#
+# The 30 m height set (europe-30m-tiles-1944) and the carpathians-west-1944
+# 50 m patch cover this rectangle; the R16 Notes report the checked tile gap.
+
+era = "czech"                         # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km
+# block grid. The geographic extent (lat 49.0-51.06 N, lon 12.09-18.86 E, the
+# Czechia extract inside the R16 box) projects to east 863,296...1,401,117 m
+# and north 82,912...432,304 m sampled along the whole edge. structures.toml is
+# the only authority for a region's bounds (spec 0010 P2).
+bounds_m = [856000, 80000, 1408000, 440000]   # west, south, east, north
+tier = "A"
+palette = "czech"                     # game/assets/structures/palettes/czech.json
+# Ownership follows the Czechia extract outline inside bounds_m (spec 0010
+# P7 follow-up): R22 keeps the Saxon objects across the Erzgebirge border and
+# the R16b Polish objects are not in this extract.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# One extract: Czechia. The country outline is the ownership area.
+extracts = ["europe/czech-republic"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

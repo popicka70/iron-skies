@@ -1,0 +1,130 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C19": "927bbf40ce1535b21fed7617fbf65213ec120ff57326d7321104c66b1897d70c",
+      "R3_C20": "0589bb265cc11eb93eadcaa70c52d27c48ed408228622c8bfb6dd318d9e381a7",
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289",
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2"
+    },
+    "tiles": [
+      "R3_C19",
+      "R3_C20",
+      "R4_C19",
+      "R4_C20"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 182869306,
+      "file": "dolnoslaskie-261201.osm.pbf",
+      "region": "europe/poland/dolnoslaskie",
+      "sha256": "a3811504f580ff811a12f04c21937937d32f02100627fe913c9e8a1838083404"
+    },
+    {
+      "bytes": 55272719,
+      "file": "opolskie-261201.osm.pbf",
+      "region": "europe/poland/opolskie",
+      "sha256": "531e116415eed5df0ea8205b7c7f9248d600e2654688594efff4167e76ad9c5b"
+    },
+    {
+      "bytes": 187392032,
+      "file": "slaskie-261201.osm.pbf",
+      "region": "europe/poland/slaskie",
+      "sha256": "9a801c43edfa07a913653325cbaa49e07fdeac7241ba4b3a2e51164ab10bc509"
+    },
+    {
+      "bytes": 63357733,
+      "file": "lubuskie-261201.osm.pbf",
+      "region": "europe/poland/lubuskie",
+      "sha256": "cd2009acba0d14449300a7a567fefc2be8dc604370289444fcec878852247dfc"
+    },
+    {
+      "bytes": 98316588,
+      "file": "zachodniopomorskie-261201.osm.pbf",
+      "region": "europe/poland/zachodniopomorskie",
+      "sha256": "f2981471fdac0888064483e46064f0cb311364cac2a1b197a53ee2d0b6cd16f0"
+    },
+    {
+      "bytes": 160076407,
+      "file": "wielkopolskie-261201.osm.pbf",
+      "region": "europe/poland/wielkopolskie",
+      "sha256": "08326fef180b523f6b72ec2b91835a36ed3902961c6283f6e45b1b056c9934b3"
+    },
+    {
+      "bytes": 118880888,
+      "file": "pomorskie-261201.osm.pbf",
+      "region": "europe/poland/pomorskie",
+      "sha256": "e8aad22c362250c0ca3bb891c8a810fb822aed59c44f482b0d821f34ebfeb656"
+    },
+    {
+      "bytes": 106044045,
+      "file": "kujawsko-pomorskie-261201.osm.pbf",
+      "region": "europe/poland/kujawsko-pomorskie",
+      "sha256": "9156ca7bbda86eb1f0c3a13d0e2d1263cf16832c2cde6569bd38e412ed9ef09c"
+    },
+    {
+      "bytes": 204325068,
+      "file": "malopolskie-261201.osm.pbf",
+      "region": "europe/poland/malopolskie",
+      "sha256": "65af2e2c9bc0268045ce39827c1fe3a87d5144a29cc6dd0751ed4ab9a27da82e"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 5130,
+      "file": "dolnoslaskie.poly",
+      "region": "europe/poland/dolnoslaskie",
+      "sha256": "c47802b61535a3550d558aa8b4e2b95d2832a6dc06a285df797cf1d4c7e99521"
+    },
+    {
+      "bytes": 5316,
+      "file": "opolskie.poly",
+      "region": "europe/poland/opolskie",
+      "sha256": "d99dcf244bdaa715dced1e20e609573516b70d6e75345a6932063750c0c64d8c"
+    },
+    {
+      "bytes": 4572,
+      "file": "slaskie.poly",
+      "region": "europe/poland/slaskie",
+      "sha256": "f78d091219f861740d82b840feb9718cf60d29a1dc506f3ed785fe8568338e84"
+    },
+    {
+      "bytes": 3301,
+      "file": "lubuskie.poly",
+      "region": "europe/poland/lubuskie",
+      "sha256": "04143d0053705b8f9d513b4130ff9176934ee2636f7a00efe36d6f57ec744feb"
+    },
+    {
+      "bytes": 5223,
+      "file": "zachodniopomorskie.poly",
+      "region": "europe/poland/zachodniopomorskie",
+      "sha256": "0acf3bd49ad3cb18d93bdf3b7361aa1fb95316104b91235b4c6dfc56d1814466"
+    },
+    {
+      "bytes": 3363,
+      "file": "wielkopolskie.poly",
+      "region": "europe/poland/wielkopolskie",
+      "sha256": "1715cb8d1438060fc08337988e7aee4e52a47e62e389a525777a99934b9e8cc1"
+    },
+    {
+      "bytes": 3828,
+      "file": "pomorskie.poly",
+      "region": "europe/poland/pomorskie",
+      "sha256": "d8fcc27489d9fcbf74ba2e8ba5ba77b9edf7cac304885de0d7c39275c7e9bcdb"
+    },
+    {
+      "bytes": 5347,
+      "file": "kujawsko-pomorskie.poly",
+      "region": "europe/poland/kujawsko-pomorskie",
+      "sha256": "392b7fa03a11ee2abe689c01edf187a60c21bae4198a14e416f2d16b1325652b"
+    },
+    {
+      "bytes": 4454,
+      "file": "malopolskie.poly",
+      "region": "europe/poland/malopolskie",
+      "sha256": "07ddd608cb8b42993860621eab7d225a37dc0da6369094755a45d94063bc7fa7"
+    }
+  ]
+}

@@ -626,6 +626,15 @@ Motorways and dual carriageways; supermarkets, retail parks, warehouses > 2,500 
 high-speed rail; trams/light rail built after 1945 (check the city — Amsterdam, Lisbon,
 Vienna, Milan, Rome kept trams in 1944: set `railways.keep` to include `tram` there).
 
+**Modern river ships and botels (R16).** OSM maps river cruise ships, botels and
+houseboats as building footprints on the water (`building=ship`, `boat` or
+`houseboat`; Prague has `Bukanýr`, `Botel Admirál`, `Klára restaurační loď`,
+`Botel Racek`, `Botel Marina`, `Botel Vodník`). They are not 1944 structures and
+read as a large white hull from the air. Add the three classes to
+`[drop] large_modern` with `area_m2 = 0` in a river city; the rule catches a
+`building=yes` botel only when it is tagged as one of those classes, so do not add
+a broad name rule for "Botel" (it would catch a period hotel).
+
 Two data-driven rules cover the post-war suburbs and business parks that the GHSL 1975
 mask cannot see (spec 0009 item 5). **Both are opt-in: without the table a region keeps
 the previous output byte for byte.** The OSM reader always carries
@@ -989,3 +998,10 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   `model` field; a missing GLB must remove only the authored render, never re-enable
   the generic deck. Compound sites likewise need separate placements when their
   fallback recipes are separate.
+- **A ship is not a building.** OSM maps modern river cruise ships, botels and
+  houseboats as `building=ship|boat|houseboat` polygons on the water; the generic
+  pipeline draws the hull as a white-roofed building. Add the three classes to
+  `[drop] large_modern` with `area_m2 = 0` (R16 Prague/Wrocław, 93 hulls). The R16
+  review caught it as a large white slab at the Vltava; inspect the river in a city
+  pose before accepting a region.
+
