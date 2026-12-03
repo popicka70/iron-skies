@@ -168,8 +168,10 @@ height (fin top 3.71 to wheel bottom -2.03) is 5.74 m.
 - The GA side view is 5.74 m tall against the published 17 ft 7 in (5.36 m);
   the GA prints the 82 in fuselage height and 82 1/2 in ref-line-to-ground but
   no overall height, and its front view measures ~5.5 m. The variant-matched GA
-  side view governs the shape; enforcing 5.36 would need a uniform vertical
-  rescale of the mask, not one part.
+  side view governs the shape. Cutting the fin 0.38 m to reach 5.36 m drops the
+  side IoU from 0.934 to 0.916 (0.930 at a 0.10 m cut), so the published figure
+  cannot govern without failing the silhouette gate; the CoG shift is a pure
+  translation and does not change the height.
 - One power curve cannot represent take-off, military and war-emergency
   ratings; the sea-level value is a climb compromise and the take-off run is
   expected to be long.
