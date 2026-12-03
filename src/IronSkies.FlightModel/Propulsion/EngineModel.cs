@@ -20,6 +20,7 @@ public sealed class EngineModel : IEngineModel
     private double _coolantC;
     private double _oilC;
     private double _boostSeconds;
+    private double _takeoffSeconds;
 
     public EngineModel(EngineDefinition config, double ambientC = 15.0)
     {
@@ -35,6 +36,7 @@ public sealed class EngineModel : IEngineModel
     public double CoolantC => _coolantC;
     public double OilC => _oilC;
     public double BoostSeconds => _boostSeconds;
+    public double TakeoffSeconds => _takeoffSeconds;
     public double PowerWatts { get; private set; }
     public double FuelBurnKgPerSecond { get; private set; }
 
@@ -81,12 +83,20 @@ public sealed class EngineModel : IEngineModel
         in AtmosphereSample atmosphere, double dt, double fuelKg)
     {
         double ambientC = atmosphere.TemperatureK - 273.15;
-        double maxPowerW = MaxPowerWatts(atmosphere.AltitudeMeters);
-
         double throttle = fuelKg > 0.0 ? throttleInput : 0.0;
+        bool takeoffRatingActive = _config.TakeoffPowerW > 0.0
+            && throttle >= 1.0
+            && atmosphere.AltitudeMeters < _config.TakeoffAltitudeLimitM
+            && _takeoffSeconds < _config.TakeoffTimeLimitS;
+        double maxPowerW = takeoffRatingActive
+            ? _config.TakeoffPowerW
+            : MaxPowerWatts(atmosphere.AltitudeMeters);
         double rpmScale = 0.55 + 0.45 * PowerScale;
+        double ratedMaxRpm = takeoffRatingActive && _config.TakeoffRpm > 0.0
+            ? _config.TakeoffRpm
+            : _config.MaxRpm;
         double targetRpm = (_config.IdleRpm
-            + (_config.MaxRpm - _config.IdleRpm) * throttle) * rpmScale;
+            + (ratedMaxRpm - _config.IdleRpm) * throttle) * rpmScale;
         double rpmBlend = _config.RpmLagSeconds > 0.0
             ? DeterministicMath.Clamp(dt / _config.RpmLagSeconds, 0.0, 1.0)
             : 1.0;
@@ -105,7 +115,11 @@ public sealed class EngineModel : IEngineModel
 
         _rpm += (targetRpm - _rpm) * rpmBlend;
 
-        ManifoldPressureInHg = 8.0 + throttle * (_config.MaxManifoldPressureInHg - 8.0);
+        double maxManifoldPressureInHg =
+            takeoffRatingActive && _config.TakeoffManifoldPressureInHg > 0.0
+                ? _config.TakeoffManifoldPressureInHg
+                : _config.MaxManifoldPressureInHg;
+        ManifoldPressureInHg = 8.0 + throttle * (maxManifoldPressureInHg - 8.0);
 
         if (ManifoldPressureInHg > 55.0)
         {
@@ -135,6 +149,11 @@ public sealed class EngineModel : IEngineModel
 
         FuelBurnKgPerSecond =
             _config.FuelBurnKgPerSecondAtFullThrottle * (0.05 + 0.95 * heat);
+
+        if (takeoffRatingActive)
+        {
+            _takeoffSeconds += dt;
+        }
     }
 
     private double MaxPowerWatts(double altitudeMeters)

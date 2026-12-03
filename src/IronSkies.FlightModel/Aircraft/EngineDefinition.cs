@@ -66,6 +66,21 @@ public sealed class EngineDefinition
 
     public EnginePowerTable? EnginePower { get; init; }
 
+    /// <summary>Optional full-throttle take-off shaft power. 0 disables the rating.</summary>
+    public double TakeoffPowerW { get; init; }
+
+    /// <summary>Optional take-off RPM override. 0 keeps <see cref="MaxRpm"/>.</summary>
+    public double TakeoffRpm { get; init; }
+
+    /// <summary>Optional take-off manifold pressure override in inHg. 0 keeps the normal value.</summary>
+    public double TakeoffManifoldPressureInHg { get; init; }
+
+    /// <summary>Altitude in metres below which the take-off rating is available.</summary>
+    public double TakeoffAltitudeLimitM { get; init; }
+
+    /// <summary>Accumulated full-throttle seconds for which the take-off rating is available.</summary>
+    public double TakeoffTimeLimitS { get; init; }
+
     public double RotationSign => Rotation switch
     {
         EngineRotation.Clockwise => 1.0,
@@ -108,6 +123,28 @@ public sealed class EngineDefinition
         {
             throw new InvalidOperationException(
                 $"{aircraftId}: engine '{Id}' has invalid RPM/thermal limits.");
+        }
+
+        if (TakeoffPowerW > 0.0)
+        {
+            if (TakeoffAltitudeLimitM <= 0.0 || TakeoffTimeLimitS <= 0.0)
+            {
+                throw new InvalidOperationException(
+                    $"{aircraftId}: engine '{Id}' takeoffPowerW needs positive "
+                    + "takeoffAltitudeLimitM and takeoffTimeLimitS.");
+            }
+
+            if (TakeoffRpm < 0.0 || TakeoffManifoldPressureInHg < 0.0)
+            {
+                throw new InvalidOperationException(
+                    $"{aircraftId}: engine '{Id}' has negative take-off RPM/manifold data.");
+            }
+        }
+        else if (TakeoffRpm > 0.0 || TakeoffManifoldPressureInHg > 0.0
+            || TakeoffAltitudeLimitM > 0.0 || TakeoffTimeLimitS > 0.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' take-off options require takeoffPowerW.");
         }
 
         if (PropellerDiameterM < 0.0 || PropellerDiameterM > 10.0)

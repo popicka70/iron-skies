@@ -151,6 +151,12 @@ public sealed class AircraftDefinition
     public double CoolantMaxC { get; init; } = 135.0;
     public double OilMaxC { get; init; } = 95.0;
 
+    public double TakeoffPowerW { get; init; }
+    public double TakeoffRpm { get; init; }
+    public double TakeoffManifoldPressureInHg { get; init; }
+    public double TakeoffAltitudeLimitM { get; init; }
+    public double TakeoffTimeLimitS { get; init; }
+
     /// <summary>Structural hit points used by the damage model.</summary>
     public double StructuralHealth { get; init; } = 1000.0;
 
@@ -215,6 +221,11 @@ public sealed class AircraftDefinition
                 CoolantMaxC = CoolantMaxC,
                 OilMaxC = OilMaxC,
                 EnginePower = EnginePower,
+                TakeoffPowerW = TakeoffPowerW,
+                TakeoffRpm = TakeoffRpm,
+                TakeoffManifoldPressureInHg = TakeoffManifoldPressureInHg,
+                TakeoffAltitudeLimitM = TakeoffAltitudeLimitM,
+                TakeoffTimeLimitS = TakeoffTimeLimitS,
             },
         };
     }
