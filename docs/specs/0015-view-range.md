@@ -22,7 +22,7 @@ Done means:
   150 km at 6,000 m+); the camera far plane follows while cockpit depth precision
   stays inside the documented bound.
 - Matched captures prove the Alps from Munich, Monte Rosa from the Po plain, the
-  Pyrenees from Toulouse and an unchanged Normandy coast at low level.
+  Pyrenees from south of Toulouse and an unchanged Normandy coast at low level.
 - Low-level Normandy frame time is within 10 % of the legacy base-mesh build.
 
 ## Current state
