@@ -1,7 +1,7 @@
 # 0012 — Flight-model realism pass
 
 **Status:** active
-**Updated:** 2026-12-02
+**Updated:** 2026-12-03
 **Area:** flight-model
 
 ## Goal
@@ -155,9 +155,20 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 - **Multiplayer + turbulence.** The gust state is not in the network snapshot. Before
   turbulence is enabled in multiplayer the server must own it (or send the seed and
   params), otherwise client predictions will drift from the server.
-- **Flaky Ju 88 takeoff.** The Ju 88 takeoff has been observed to be intermittent;
-  record it here so it is investigated separately (not a regression from this spec —
-  the new terms default off).
+- **Ground-roll prerequisite.** The Ju 88/Bf 109 rollovers were gear contact
+  transients, not a reason to suppress engine torque. See
+  [spec 0011](0011-aircraft-roster.md) and
+  [the ground contact force budget](../architecture/flight-model.md#6-ground-contact).
+  This worker branch predates the pending data-pass loader for single-engine `rotation`
+  and `propellerInertiaKgM2`. Test those values in an isolated compatibility build;
+  copying the JSON into the old loader silently leaves both effects off. The pending
+  data sets `rotation: none` on the Spitfire and Typhoon, which disables both effects
+  despite the inertia values. The Typhoon's 53 kg·m² also needs the pending branch's
+  increased validation cap (100 rather than 50).
+  All six passed the stricter climb gate with the pending data: Bf 109 846 m
+  (`cw`, 18 kg·m²), Fw 190 1,138 m (`cw`, 21), P-47 1,187 m (`cw`, 37),
+  P-51 703 m (`cw`, 27), Spitfire 686 m (`none`, 25) and Typhoon 880 m
+  (`none`, 53). The last two reproduced the shipped-data state hashes.
 
 ## Changelog
 

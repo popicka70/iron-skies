@@ -197,17 +197,62 @@ replace the gust later without touching the integrator (spec 0012 remaining work
 
 ## 6. Ground contact
 
-Each gear leg is a spring-damper against the terrain heightfield with:
+Each extended wheel uses a unilateral spring-damper, like the
+[JSBSim ground reaction model](https://wiki.flightgear.org/JSBSim_GroundReactions).
+The wheel's depth into the sampled terrain plane is the suspension displacement `x`.
+The damping rate is `ẋ = −n·(V + ω×r)`, with `n` the terrain normal, not the
+banked body axis. The data do not define articulated strut axes; this model
+uses a terrain-normal guide and puts the tyre force at the compressed patch.
+Damping ramps in over the first tenth of travel so a millimetre-deep contact
+does not transmit the full dashpot force in one tick. The last quarter of
+travel adds a [progressive elastomer bump stop](https://qks.cqu.edu.cn/cqdxzren/article/abstract/20201202)
+(quadratic spring force) and additional jounce damping.
+Beyond nominal stroke the spring retains the stop's terminal tangent; another
+quarter of nominal travel is available for elastic stop/tyre deformation.
+Support is `max(0, spring + damping)`: a light/rebounding wheel cannot pull
+against the runway or generate tyre grip from a tensile load.
 
-- suspension travel and progressive spring rate,
-- tyre friction (rolling vs. lateral, slip-angle based),
-- brake torque with lock-up (implemented as a rolling-friction coefficient),
-- tail-wheel steering from rudder input while the wheel is loaded,
-- retraction state (no contact force when retracted).
+Rolling resistance and braking oppose wheel-frame longitudinal motion. Cornering
+force is linear in `tan(slip angle)` up to a shared saturation near 7 degrees,
+with a low-speed regularisation. Normalised braking and cornering demands share
+a [friction ellipse](https://doi.org/10.4271/2011-01-0094); rolling resistance is
+separate. Rudder rotates the steerable wheel frame rather than injecting a lateral
+force even at zero slip; a nosewheel steers opposite to a tailwheel for the same
+yaw command. Propeller torque remains in the angular equation; gear reacts it
+through load transfer, never by cancelling it.
 
-Fuselage/prop strikes are proximity checks against the heightfield and static geometry;
-they trigger the damage model rather than rigid-body collision. A last-resort guard keeps
-the CoG above the terrain if the gear collapses.
+The terrain guard projects a wheel vertically only when its new burial exceeds
+both elastic travel and its previous burial by more than the wheel's measured
+3-D sweep that tick. A gradual bottom-out is not a tunnel event. It also recovers
+a CoG below the surface beyond its vertical sweep. An externally replaced pose
+has no valid sweep; remove impossible burial before evaluating spring loads on it.
+None of these recoveries scale horizontal or angular velocity. Static geometry
+retains its separate swept collision path.
+
+At 240 Hz, `dt = 4.17 ms`. Linearising upright simultaneous heave, roll and
+pitch at the maximum stop tangent (`9k`) and empty-fuel mass gives a worst
+spring frequency of 54.5 rad/s (P-47), so `2/ω = 36.7 ms`. Even the upper
+bound using the same model's maximum jounce damping eigenvalue (176/s) gives
+`(ω·dt)² + 2·(c/m)·dt = 1.52 < 4` for semi-implicit Euler. At small bank the
+world-vertical versus body-axis projection differs by under 0.1%; it could
+not explain the original load spike.
+
+**Validation lesson:** log the previous tick's wheel clearance and point velocity
+alongside the current tick's normal, lateral, engine and aero moments. At the old
+Ju 88 first contact (tick 4686), a 1 mm overlap at 2.4° bank preceded a 205 kN
+normal load: about 205 kN from 4.55 m/s closing speed through the dashpot, under
+1 kN from the spring. With the new engagement ramp, the same flat-plane inputs
+give about 5.6 kN normal load. At 11.1 m/s lateral slip the old pulse produced +319 kN·m of tyre
+roll moment in addition to +364 kN·m normal roll, against −6.7 kN·m prop torque.
+At tick 4700 (1.59° bank), the same event was still producing +487 kN·m net gear
+roll (+263 normal, +226 lateral, about −2 longitudinal) against −150 aero.
+The Bf 109 at tick 4694 generated +184 kN·m tyre roll from 1.4–1.5 m/s lateral
+slip; one main wheel was only 6 mm into the surface, and engine torque was zero.
+Both pulses started before bottoming. The old tyre law already saturated, but
+at 0.33 m/s regardless of rolling speed (0.36° slip at 53 m/s), on a normal load
+that also incorrectly included the absolute value of rebound tension. Tally
+forces and reconstruct their application points before trying to tune a track
+width or an engine torque.
 
 ## 7. Damage model
 

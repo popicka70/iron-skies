@@ -215,6 +215,7 @@ public partial class Main : Node3D
     private bool _takeoffTrace;
     private int _takeoffTraceEvery = 1;
     private double _takeoffRotateSpeedMs = 45.0;
+    private double _takeoffGroundPitch;
     private string? _structuresTestPath;
     private bool _structuresTest;
     private double _structuresAgl = 150.0;
@@ -575,54 +576,35 @@ public partial class Main : Node3D
             double bank = horizonUp.LengthSquared > 0.5
                 ? System.Math.Atan2(right.Dot(horizonUp), up.Dot(horizonUp))
                 : 0.0;
-            double mainTrack = 0.0;
-            double minMain = double.PositiveInfinity;
-            double maxMain = double.NegativeInfinity;
-            foreach (GearLeg leg in _definition.GearLegs)
+            double aileron = System.Math.Clamp(
+                bank * 3.0 - _sim.State.AngularVelocityBody.X * 0.8, -1.0, 1.0);
+            double pitch = System.Math.Atan2(forward.Z,
+                System.Math.Sqrt(forward.X * forward.X + forward.Y * forward.Y));
+            double pitchRate = _sim.State.AngularVelocityBody.Y;
+            double speed = _sim.Telemetry.SpeedMs;
+            bool rotate = speed > _takeoffRotateSpeedMs;
+            double takeoffElevator = rotate ? 0.14 : 0.0;
+            if (_tick == 0)
             {
-                if (System.Math.Abs(leg.ContactBody.Y) < 0.1)
-                {
-                    continue;
-                }
-
-                minMain = System.Math.Min(minMain, leg.ContactBody.Y);
-                maxMain = System.Math.Max(maxMain, leg.ContactBody.Y);
-            }
-            if (minMain <= maxMain)
-            {
-                mainTrack = maxMain - minMain;
+                _takeoffGroundPitch = 0.0;
             }
 
-            // Narrow twin taildraggers need early correction for prop-torque
-            // load transfer; the 2.4 m Bf 109 track is the matching single-engine case.
-            double bankLimit = _sim.EngineCount > 1 && mainTrack < 4.5
-                ? 0.0175
-                : _sim.EngineCount == 1 && mainTrack >= 2.0 && mainTrack <= 3.0
-                    ? 0.0175
-                    : double.PositiveInfinity;
-            double emergencyBankError =
-                bank - System.Math.Clamp(bank, -bankLimit, bankLimit);
-            double aileron = emergencyBankError == 0.0
-                ? 0.0
-                : System.Math.Clamp(
-                    emergencyBankError * (_sim.EngineCount > 1 ? 20.0 : 3.0)
-                    - _sim.State.AngularVelocityBody.X
-                    * (_sim.EngineCount > 1 ? 3.0 : 0.8), -1.0, 1.0);
-            double takeoffElevator = _sim.Telemetry.SpeedMs > _takeoffRotateSpeedMs
-                ? 0.10
-                : 0.0;
-            // Keep the Ju 88's recovered rotation at a stable climb attitude instead
-            // of holding the initial rotation deflection through the next contact.
-            if (_sim.EngineCount > 1 && mainTrack < 4.5
-                && !_sim.Telemetry.OnGround)
+            if (_tick < 2 * 240 && _sim.Telemetry.OnGround)
             {
-                double pitch = System.Math.Atan2(
-                    forward.Z, System.Math.Sqrt(
-                        forward.X * forward.X + forward.Y * forward.Y));
+                _takeoffGroundPitch += (pitch - _takeoffGroundPitch) * 0.025;
+            }
+
+            if (!_sim.Telemetry.OnGround && TakeoffGearClearance() > 0.15)
+            {
+                // Fly the attitude through bounces too; a descending airframe still needs pitch control.
                 takeoffElevator = System.Math.Clamp(
-                    (0.15 - pitch) * 3.0
-                    - _sim.State.AngularVelocityBody.Y * 0.5,
-                    -0.3, 0.5);
+                    ((rotate ? 0.20 : 0.08) - pitch) * 4.0 - pitchRate * 0.8, -1.0, 1.0);
+            }
+            else if (!rotate && _tick >= 2 * 240)
+            {
+                // Keep a runway bump from starting rotation before there is flying speed.
+                takeoffElevator = System.Math.Clamp(
+                    (_takeoffGroundPitch + 0.025 - pitch) * 8.0 - pitchRate * 1.5, -1.0, 0.0);
             }
             playerControls = new Controls(
                 Elevator: takeoffElevator,
@@ -900,10 +882,13 @@ public partial class Main : Node3D
                          $"ground={_sim.Telemetry.OnGround}");
             }
 
-            if (!_sim.Telemetry.OnGround && agl > 15.0)
+            // A terrain step can toss a slow aircraft above 15 m without a takeoff.
+            if (!_sim.Telemetry.OnGround && agl > 15.0
+                && _sim.Telemetry.SpeedMs >= _takeoffRotateSpeedMs && _sim.State.VelocityEnu.Z > 0.0)
             {
                 GD.Print($"[takeoff] success at {_sim.State.Position.Y - (Airfield.SouthThreshold + 120.0):F0} m " +
                          $"({seconds}s, {_sim.Telemetry.SpeedMs:F1} m/s)");
+                GD.Print($"[takeoff] finish tick={_tick} hash={_sim.State.StateHash():X16}");
                 GetTree().Quit();
             }
             else if (_sim.Telemetry.OnGround
@@ -1999,6 +1984,19 @@ public partial class Main : Node3D
         GD.Print($"[structures-test] path {path.Name} start length={path.Length:F0} m");
     }
 
+    private double TakeoffGearClearance()
+    {
+        double clearance = double.PositiveInfinity;
+        foreach (GearLeg leg in _definition.GearLegs)
+        {
+            Vec3 point = _sim.State.Position + _sim.State.Orientation.Rotate(leg.ContactBody);
+            clearance = System.Math.Min(clearance,
+                point.Z - _ground.HeightAt(point.X, point.Y));
+        }
+
+        return clearance;
+    }
+
     private void TraceTakeoffTick(Controls controls, double frameDt, int stepInFrame)
     {
         var gear = new StringBuilder();
@@ -2050,6 +2048,7 @@ public partial class Main : Node3D
                 "R", CultureInfo.InvariantCulture)},"
             + $"{_sim.LastGearLateralRollMoment.ToString("R", CultureInfo.InvariantCulture)},"
             + $"{_sim.LastGearSteeringRollMoment.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"tunnel={_sim.LastTunnelCorrectionMeters.ToString("R", CultureInfo.InvariantCulture)} "
             + $"gear={gear} obstacleQueries={_takeoffObstacles?.Queries ?? 0} "
             + $"obstacleHits={_takeoffObstacles?.Hits ?? 0} "
             + $"crashed={_sim.Crashed} hash={_sim.State.StateHash():X16}");

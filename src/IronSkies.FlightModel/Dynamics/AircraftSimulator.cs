@@ -37,6 +37,8 @@ public sealed class AircraftSimulator
     private const double GustStdAtFullIntensity = 5.0;
 
     private readonly IGroundSurface _ground;
+    private Vec3 _lastStepPosition;
+    private Quat _lastStepOrientation;
     private readonly IObstacleField _obstacles;
     private readonly EngineModel[] _engineModels;
     private readonly EngineDefinition[] _engineConfigs;
@@ -208,6 +210,7 @@ public sealed class AircraftSimulator
     public double LastGearLateralRollMoment { get; private set; }
     public double LastGearSteeringRollMoment { get; private set; }
     public double LastGyroRollMoment { get; private set; }
+    public double LastTunnelCorrectionMeters { get; private set; }
 
     public void AddTarget(DamageTarget target) => _weapons.AddTarget(target);
 
@@ -222,6 +225,8 @@ public sealed class AircraftSimulator
         definition.Validate();
         Definition = definition;
         State = initialState ?? AircraftState.CreateAirborne(definition);
+        _lastStepPosition = State.Position;
+        _lastStepOrientation = State.Orientation;
         _ground = ground ?? FlatGround.Instance;
         _obstacles = obstacles ?? NoObstacles.Instance;
         _engineConfigs = definition.EngineUnits;
@@ -265,6 +270,13 @@ public sealed class AircraftSimulator
 
         _flapPosition = MoveToward(_flapPosition, c.Flaps, dt, d.FlapTravelSeconds);
         _gearPosition = MoveToward(_gearPosition, c.GearDown, dt, d.GearTravelSeconds);
+        LastTunnelCorrectionMeters = 0.0;
+        if (!Crashed && (State.Position != _lastStepPosition || !State.Orientation.Equals(_lastStepOrientation)))
+        {
+            // A caller can replace the pose without a physical sweep (reset/reconciliation).
+            // Recover invalid overlap before handing it to the spring.
+            PreventTunnel(State.Position, State.Orientation, externalPose: true);
+        }
 
         double authority = Damage.ControlScale;
         double elevatorInput = Damage.ElevatorJammed ? 0.05 : c.Elevator;
@@ -473,23 +485,6 @@ public sealed class AircraftSimulator
 
         double momentBeforeGear = momentBody.X;
         bool onGround = ApplyGearForces(ref forceBody, ref momentBody, c.Brake, rudder, q, omega);
-        bool hasTailwheel = false;
-        foreach (GearLeg leg in Definition.GearLegs)
-        {
-            if (leg.Steerable && leg.ContactBody.X < 0.0)
-            {
-                hasTailwheel = true;
-                break;
-            }
-        }
-        double mainTrack = MainGearTrack();
-        if (onGround && hasTailwheel && Definition.EngineCount > 1
-            && mainTrack < 4.5)
-        {
-            // Loaded tyres react the propeller roll torque through the gear.
-            // Yaw and pitch couples remain; only pure roll is constrained.
-            momentBody += new Vec3(-engineMomentBody.X, 0.0, 0.0);
-        }
         LastGearRollMoment = momentBody.X - momentBeforeGear;
 
         // Translational acceleration in the body frame (including ω × v).
@@ -519,7 +514,12 @@ public sealed class AircraftSimulator
         CheckObstacles(previousPosition, q, State.Orientation);
 
         BurnFuel(dt);
-        PreventTunnel();
+        if (!Crashed)
+        {
+            PreventTunnel(previousPosition, q);
+        }
+        _lastStepPosition = State.Position;
+        _lastStepOrientation = State.Orientation;
         _weapons.Step(c.Fire, State.Orientation, State.Position, State.VelocityEnu, _ground, dt);
 
         // Weapon recoil: the fired projectiles carry momentum forward, so the airframe is
@@ -637,6 +637,8 @@ public sealed class AircraftSimulator
             + _turbulenceRandom.NextDouble()
             + _turbulenceRandom.NextDouble() - 1.5) * 2.0;
 
+    private const double BumpStopTravelFraction = 0.25;
+
     /// <summary>
     /// Spring-damper gear contacts against the terrain heightfield. Each leg produces a
     /// normal force and a moment, plus rolling/lateral friction and tail-wheel steering.
@@ -654,13 +656,6 @@ public sealed class AircraftSimulator
 
         Vec3 omegaWorld = q.Rotate(omega);
         Vec3 bodyForward = q.Rotate(Vec3.UnitX);
-        Vec3 forward = new Vec3(bodyForward.X, bodyForward.Y, 0.0).NormalizedOrZero();
-        if (forward.LengthSquared < 0.5)
-        {
-            forward = Vec3.UnitY;
-        }
-
-        Vec3 right = new Vec3(forward.Y, -forward.X, 0.0);
         bool anyContact = false;
 
         foreach (GearLeg leg in Definition.GearLegs)
@@ -668,67 +663,95 @@ public sealed class AircraftSimulator
             Vec3 rWorld = q.Rotate(leg.ContactBody);
             Vec3 point = State.Position + rWorld;
             double ground = _ground.HeightAt(point.X, point.Y);
-            double penetration = ground - point.Z;
-            if (penetration <= 0.0)
+            double depth = ground - point.Z;
+            if (depth <= 0.0)
             {
                 continue;
             }
 
+            Vec3 up = GearSurfaceNormal(point);
+            double penetration = depth * up.Z;
+            double travel = leg.MaxCompressionMeters;
+            double stopStroke = BumpStopTravelFraction * travel;
+            double stopCompression = DeterministicMath.Max(0.0, penetration - (travel - stopStroke));
+            double ramp = DeterministicMath.Min(stopCompression, stopStroke);
+            // Quadratic bump rubber, continued at its terminal tangent for numerical overtravel.
+            double bump = 4.0 * ramp * ramp / stopStroke + 8.0 * (stopCompression - ramp);
+            double compressionRate = -(State.VelocityEnu + Vec3.Cross(omegaWorld, rWorld)).Dot(up);
+            double engagement = DeterministicMath.Min(penetration / (0.1 * travel), 1.0);
+            // Jounce rubber dissipates additional energy as it compresses.
+            double jounceDamping = compressionRate > 0.0 ? 1.0 + ramp / stopStroke : 1.0;
+            double normalLoad = leg.SpringNPerMeter * (penetration + bump)
+                + engagement * jounceDamping * leg.DampingNsPerMeter * compressionRate;
+            if (normalLoad <= 0.0)
+            {
+                continue;
+            }
+
+            // Friction acts at the compressed contact, not at the buried reference point.
+            rWorld += up * penetration;
             Vec3 velocityPoint = State.VelocityEnu + Vec3.Cross(omegaWorld, rWorld);
-            double compression = DeterministicMath.Min(penetration, leg.MaxCompressionMeters);
-            double springForce = leg.SpringNPerMeter * compression;
-            double normalForce = springForce - leg.DampingNsPerMeter * velocityPoint.Z;
-
-            // A real strut's rebound damping pulls the aircraft down as the spring
-            // extends; without that, every touchdown becomes an elastic bounce.
-            double minimumForce = -0.6 * springForce;
-            if (normalForce < minimumForce)
-            {
-                normalForce = minimumForce;
-            }
-
-            if (normalForce == 0.0)
-            {
-                continue;
-            }
-
-            double normalLoad = DeterministicMath.Abs(normalForce);
-            Vec3 normal = new(0.0, 0.0, normalForce);
+            Vec3 normal = up * normalLoad;
             LastGearVerticalRollMoment += q.InverseRotate(
                 Vec3.Cross(rWorld, normal)).X;
-            Vec3 force = normal;
 
-            double vForward = velocityPoint.Dot(forward);
-            double vLateral = velocityPoint.Dot(right);
-            double forwardMu = leg.RollingFriction + (leg.Braked ? brake * 0.60 : 0.0);
-
-            double fForward = -DeterministicMath.Sign(vForward)
-                * DeterministicMath.Min(DeterministicMath.Abs(vForward) * 1.5, 1.0)
-                * forwardMu * normalLoad;
-            double fLateral = -DeterministicMath.Sign(vLateral)
-                * DeterministicMath.Min(DeterministicMath.Abs(vLateral) * 3.0, 1.0)
-                * leg.LateralFriction * normalLoad;
-
-            Vec3 lateral = right * fLateral;
-            LastGearLateralRollMoment += q.InverseRotate(
-                Vec3.Cross(rWorld, lateral)).X;
-            force += forward * fForward + lateral;
-
-            Vec3 steering = Vec3.Zero;
-            if (leg.Steerable && rudder != 0.0)
+            Vec3 forward = (bodyForward - up * bodyForward.Dot(up)).NormalizedOrZero();
+            if (forward.LengthSquared < 0.5)
             {
-                steering = right * (-rudder * 0.8 * normalLoad);
-                LastGearSteeringRollMoment += q.InverseRotate(
-                    Vec3.Cross(rWorld, steering)).X;
-                force += steering;
+                forward = Vec3.Cross(up, q.Rotate(Vec3.UnitY)).NormalizedOrZero();
             }
 
+            Vec3 right = Vec3.Cross(forward, up);
+            // Aft and forward wheels steer opposite ways for the same yaw command.
+            double steer = leg.Steerable
+                ? DeterministicMath.Sign(leg.ContactBody.X) * rudder * 0.6
+                : 0.0;
+            double sinSteer = DeterministicMath.Sin(steer);
+            double cosSteer = DeterministicMath.Cos(steer);
+            Vec3 wheelForward = forward * cosSteer + right * sinSteer;
+            Vec3 wheelRight = right * cosSteer - forward * sinSteer;
+            double vForward = velocityPoint.Dot(wheelForward);
+            double vLateral = velocityPoint.Dot(wheelRight);
+            double longitudinal = DeterministicMath.Clamp(-vForward * 1.5, -1.0, 1.0);
+            // Linear cornering stiffness in tan(slip angle), saturated near 7 degrees.
+            // Regularisation at zero speed gives a continuous, passive force.
+            double slipSpeed = DeterministicMath.Max(1.0 / 3.0,
+                0.12 * DeterministicMath.Abs(vForward));
+            double cornering = DeterministicMath.Clamp(-vLateral / slipSpeed, -1.0, 1.0);
+            double braking = leg.Braked ? longitudinal * brake : 0.0;
+            // Rolling resistance is not a brake demand on the friction ellipse.
+            double demandSquared = braking * braking + cornering * cornering;
+            double scale = demandSquared > 1.0 ? 1.0 / DeterministicMath.Sqrt(demandSquared) : 1.0;
+            double dragForce = (longitudinal * leg.RollingFriction + braking * 0.60 * scale)
+                * normalLoad;
+            double sideForce = cornering * leg.LateralFriction * normalLoad * scale;
+            Vec3 tyre = wheelForward * dragForce + wheelRight * sideForce;
+            Vec3 lateral = right * sideForce;
+            LastGearLateralRollMoment += q.InverseRotate(
+                Vec3.Cross(rWorld, lateral)).X;
+            if (steer != 0.0)
+            {
+                LastGearSteeringRollMoment += q.InverseRotate(
+                    Vec3.Cross(rWorld, tyre - forward * dragForce - lateral)).X;
+            }
+
+            Vec3 force = normal + tyre;
             forceBody += q.InverseRotate(force);
             momentBody += q.InverseRotate(Vec3.Cross(rWorld, force));
             anyContact = true;
         }
 
         return anyContact;
+    }
+
+    private Vec3 GearSurfaceNormal(Vec3 point)
+    {
+        const double halfSample = 0.5;
+        double eastRise = _ground.HeightAt(point.X + halfSample, point.Y)
+            - _ground.HeightAt(point.X - halfSample, point.Y);
+        double northRise = _ground.HeightAt(point.X, point.Y + halfSample)
+            - _ground.HeightAt(point.X, point.Y - halfSample);
+        return new Vec3(-eastRise, -northRise, 2.0 * halfSample).NormalizedOrZero();
     }
 
     /// <summary>
@@ -739,24 +762,6 @@ public sealed class AircraftSimulator
     /// </summary>
     private static bool SlipstreamReachesTail(EngineDefinition engine) =>
         DeterministicMath.Abs(engine.PositionBody.Y) <= 0.5 * engine.PropellerDiameterM;
-
-    private double MainGearTrack()
-    {
-        double min = double.PositiveInfinity;
-        double max = double.NegativeInfinity;
-        foreach (GearLeg leg in Definition.GearLegs)
-        {
-            if (DeterministicMath.Abs(leg.ContactBody.Y) < 0.1)
-            {
-                continue;
-            }
-
-            min = DeterministicMath.Min(min, leg.ContactBody.Y);
-            max = DeterministicMath.Max(max, leg.ContactBody.Y);
-        }
-
-        return min <= max ? max - min : 0.0;
-    }
 
     private static double MoveToward(double current, double target, double dt, double seconds)
     {
@@ -781,45 +786,54 @@ public sealed class AircraftSimulator
     }
 
     /// <summary>
-    /// Last-resort guard: if the CoG ends up inside the terrain (gear collapsed, inverted
-    /// crash), stop it instead of letting it fall through the world.
+    /// Recover an unexpected terrain crossing. Continuous compression (including
+    /// bottoming out on a hard landing) is left to the suspension.
     /// </summary>
-    private void PreventTunnel()
+    private void PreventTunnel(Vec3 previousPosition, Quat previousOrientation, bool externalPose = false)
     {
         double correction = 0.0;
-        double mainTrack = MainGearTrack();
-        double wheelTolerance = Definition.EngineCount > 1 && mainTrack < 4.5
-            ? 0.50
-            : Definition.EngineCount == 1 && mainTrack >= 2.0 && mainTrack <= 3.0
-                ? 0.25
-                : double.PositiveInfinity;
-        if (double.IsFinite(wheelTolerance))
+        if (_gearPosition > 0.95 && State.Orientation.Rotate(Vec3.UnitZ).Z < 0.0)
         {
             foreach (GearLeg leg in Definition.GearLegs)
             {
                 Vec3 point = State.Position + State.Orientation.Rotate(leg.ContactBody);
-                double contactGround = _ground.HeightAt(point.X, point.Y);
-                correction = DeterministicMath.Max(
-                    correction,
-                    contactGround - point.Z - leg.MaxCompressionMeters - wheelTolerance);
+                double depth = _ground.HeightAt(point.X, point.Y) - point.Z;
+                // The stop is elastic: the nominal strut travel is not a rigid boundary.
+                double hardTravel = (1.0 + BumpStopTravelFraction) * leg.MaxCompressionMeters;
+                if (depth <= hardTravel)
+                {
+                    continue;
+                }
+
+                if (externalPose)
+                {
+                    correction = DeterministicMath.Max(correction, depth - hardTravel);
+                    continue;
+                }
+
+                Vec3 previousPoint = previousPosition + previousOrientation.Rotate(leg.ContactBody);
+                double sweep = (point - previousPoint).Length;
+                double previousDepth = _ground.HeightAt(previousPoint.X, previousPoint.Y) - previousPoint.Z;
+                if (depth > hardTravel + sweep && depth > previousDepth + sweep)
+                {
+                    // Use the compliance depth, not the slope between opposite sides of a cliff.
+                    correction = DeterministicMath.Max(correction, depth - hardTravel);
+                }
             }
+        }
+
+        double bodyDepth = _ground.HeightAt(State.Position.X, State.Position.Y) - State.Position.Z;
+        if (bodyDepth > DeterministicMath.Max(0.0, previousPosition.Z - State.Position.Z))
+        {
+            correction = DeterministicMath.Max(correction, bodyDepth);
+            State.VelocityEnu = new Vec3(State.VelocityEnu.X, State.VelocityEnu.Y,
+                DeterministicMath.Max(0.0, State.VelocityEnu.Z));
         }
 
         if (correction > 0.0)
         {
-            State.Position += new Vec3(0.0, 0.0, correction);
-            return;
+            LastTunnelCorrectionMeters += correction;
+            State.Position += Vec3.UnitZ * correction;
         }
-
-        double ground = _ground.HeightAt(State.Position.X, State.Position.Y);
-        if (State.Position.Z >= ground + 0.30)
-        {
-            return;
-        }
-
-        State.Position = new Vec3(State.Position.X, State.Position.Y, ground + 0.30);
-        State.VelocityEnu = new Vec3(
-            State.VelocityEnu.X * 0.5, State.VelocityEnu.Y * 0.5, 0.0);
-        State.AngularVelocityBody *= 0.5;
     }
 }

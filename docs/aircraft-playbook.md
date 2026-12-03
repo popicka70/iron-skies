@@ -661,6 +661,12 @@ is **31 MB**.
    is only 0.23 m, so the first 0.50 m pass lost its top to the shoulder and
    its foot to the nacelle. Use the largest height that fits and move the
    national insignia aft of the wing trailing edge, not over the wing root.
+28. **A runway bounce is not a takeoff validation.** Check the tick-level bank,
+   airspeed, vertical speed and wheel clearances, not just the first reported
+   15 m AGL. Reconstruct prior-tick strut motion and split normal, tyre, aero
+   and engine moments before changing gear geometry. Use a flat drop/roll to
+   isolate the model and repeat the real runway test for terrain effects.
+   See [ground contact](architecture/flight-model.md#6-ground-contact).
 
 ---
 

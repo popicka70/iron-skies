@@ -1,4 +1,5 @@
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Tests;
 
@@ -70,5 +71,22 @@ public class GearSupportTests
         Assert.True(sim.State.IsFinite);
         Assert.True(sim.State.VelocityEnu.Length > 10.0,
             $"{id} reached only {sim.State.VelocityEnu.Length:F1} m/s after 10 s at full throttle");
+    }
+
+    [Fact]
+    public void Ju88_FirstContactDoesNotSpikeOrCancelEngineTorque()
+    {
+        AircraftDefinition d = Load("ju88-a4");
+        AircraftState state = AircraftState.CreateOnGround(d, 0.0);
+        state.Position -= Vec3.UnitZ * 0.051; // Symmetric 1 mm main-wheel compression.
+        state.VelocityEnu = -Vec3.UnitZ * 4.55;
+        var sim = new AircraftSimulator(d, state);
+
+        sim.Step(new Controls(Throttle: 1.0), Dt);
+
+        Assert.True(sim.Telemetry.OnGround);
+        Assert.True(state.VelocityEnu.Z < -4.55, "One millimetre of contact should not transmit full damping.");
+        Assert.True(sim.LastEngineRollMoment < -1000.0);
+        Assert.Equal(sim.LastEngineRollMoment * Dt / d.IxxKgM2, state.AngularVelocityBody.X, 9);
     }
 }
