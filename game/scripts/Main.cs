@@ -42,6 +42,9 @@ public partial class Main : Node3D
     private AircraftDefinition _aiDefinition = null!;
     private LoadoutDefinition? _loadout;
     private string _loadoutName = "";
+    private readonly StoreHudState _storeHud = new();
+    private bool _prevReleaseKey;
+    private bool _prevJettisonKey;
     private ITerrainSource _heightmap = null!;
     private IGroundSurface _ground = null!;
     private IObstacleField _obstacles = NoObstacles.Instance;
@@ -1510,6 +1513,8 @@ public partial class Main : Node3D
         }
 
         _hudText.Append("   Wingmen ").Append(_wingmen.Count).Append('\n');
+        _storeHud.AppendTo(_hudText);
+
         if (_bombers.Count > 0)
         {
             _hudText.Append("Bombers   ").Append(_bombers.Count - BombersDown())
@@ -1582,7 +1587,7 @@ public partial class Main : Node3D
         _hudText.Append("Chunks    ").Append(_terrain.ResidentChunks).Append("   FPS ")
             .Append(Engine.GetFramesPerSecond()).Append('\n');
         _hudText.Append("Tick      ").Append(_tick).Append("\n\n");
-        _hudText.Append("W/S throttle  B brakes  SPACE fire  C view  RMB look  PgUp/PgDn seat  F flaps  G gear  K/L radiator  , . trim  X extinguish  ↑/↓ pitch  ←/→ roll  A/D rudder");
+        _hudText.Append("W/S throttle  B brakes  SPACE fire  C view  RMB look  PgUp/PgDn seat  F flaps  G gear  K/L radiator  , . trim  X extinguish  T release  Y jettison  ↑/↓ pitch  ←/→ roll  A/D rudder");
         _hud.Text = _hudText.ToString();
     }
 
@@ -1605,6 +1610,13 @@ public partial class Main : Node3D
             text.Append(value.ToString(format.ToString(), CultureInfo.CurrentCulture));
         }
     }
+
+    /// <summary>
+    /// Rebuilds the per-kind HUD remaining counts from the loadout (spec 0011 S5b
+    /// goal 4). The shared <see cref="StoreHudState"/> mirrors the
+    /// <see cref="StoreSystem"/> release order so the counts stay in step.
+    /// </summary>
+    private void BuildStoreHud() => _storeHud.Build(_loadout);
 
     private static MissionState CreateStrikeMission() => new()
     {
@@ -1931,6 +1943,21 @@ public partial class Main : Node3D
         _elevator += (pitch - _elevator) * k;
         _aileron += (roll - _aileron) * k;
         _rudder += (yaw - _rudder) * k;
+        // Store HUD remaining: apply the release/jettison edges once per press so the
+        // per-kind counts stay in step with the StoreSystem (which edge-triggers too).
+        if (_release && !_prevReleaseKey)
+        {
+            _storeHud.ApplyRelease();
+        }
+
+        if (_jettison && !_prevJettisonKey)
+        {
+            _storeHud.Clear();
+        }
+
+        _prevReleaseKey = _release;
+        _prevJettisonKey = _jettison;
+
         if (FlightInput.Pressed(FlightAction.Reset)
             || HotasInput.JustPressed(HotasButton.Reset))
         {
@@ -2240,6 +2267,8 @@ public partial class Main : Node3D
         {
             _sim.SetGearAndFlaps(0.0, 0.0);
         }
+
+        BuildStoreHud();
 
         if (structuresStart)
         {

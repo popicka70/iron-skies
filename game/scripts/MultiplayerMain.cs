@@ -41,6 +41,9 @@ public sealed partial class MultiplayerMain : Node3D
     private byte _localType;
     private string _loadoutName = "";
     private LoadoutDefinition? _loadout;
+    private readonly StoreHudState _storeHud = new();
+    private bool _prevRelease;
+    private bool _prevJettison;
 
     private TerrainWorld _terrain = null!;
     private OsmDetail _osm = null!;
@@ -391,6 +394,7 @@ public sealed partial class MultiplayerMain : Node3D
         byte type = (byte)System.Math.Clamp((int)state.AircraftType, 0, _definitions.Length - 1);
         _definition = _definitions[type];
         _loadout = StoreCatalog.Find(_definition.Id, _loadoutName);
+        _storeHud.Build(_loadout);
 
         var localState = new AircraftState
         {
@@ -939,6 +943,20 @@ public sealed partial class MultiplayerMain : Node3D
             ResetView();
         }
 
+        // Keep the local HUD remaining counts in step with the predicted release.
+        if (_release && !_prevRelease)
+        {
+            _storeHud.ApplyRelease();
+        }
+
+        if (_jettison && !_prevJettison)
+        {
+            _storeHud.Clear();
+        }
+
+        _prevRelease = _release;
+        _prevJettison = _jettison;
+
         bool hudKey = Input.IsPhysicalKeyPressed(Key.H);
         if (hudKey && !_prevHudKey)
         {
@@ -1165,6 +1183,7 @@ public sealed partial class MultiplayerMain : Node3D
             .Append(" ft\n");
         _hudText.Append("Health    ").Append(_localSim.Health.ToString("F0")).Append("   ")
             .Append(_localSim.Telemetry.OnGround ? "ON GROUND" : "AIRBORNE").Append('\n');
+        _storeHud.AppendTo(_hudText);
 
         DamageModel damage = _localSim.Damage;
         if (damage.EnginePowerScale < 0.99 || damage.ControlScale < 0.99
@@ -1210,7 +1229,7 @@ public sealed partial class MultiplayerMain : Node3D
                 .Append(": ").Append(remote.Current.Health.ToString("F0")).Append("   ");
         }
 
-        _hudText.Append("\n\nW/S throttle  Space fire  C view  F flaps  G gear  B brakes");
+        _hudText.Append("\n\nW/S throttle  Space fire  C view  F flaps  G gear  B brakes  T release  Y jettison");
         _hud.Text = _hudText.ToString();
 
         bool dead = _localSim.Health <= 0.0;
