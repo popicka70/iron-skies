@@ -33,7 +33,7 @@ sources checked, table below).
 | Propellers | VDM three-blade, 3.50 m | published summaries |
 | Wing | elliptical, root chord 5.0 m, 6° dihedral outboard of the ±3.0 m nacelle axes, 2° incidence | drawing; front view |
 | Tailplane | 8.1 m span, 2.67 m root chord, single thin fin 0.16 m full thickness | drawing |
-| Fuselage | 2.20 m maximum width | drawing |
+| Fuselage | 2.20 m maximum width, 2.23 m maximum depth at the cabin; the whole fuselage outside the nose glazing is lofted through smooth hand anchors every 0.5-1.0 m (2026-12-03 rework) | drawing; published width |
 
 ## Frame and centre of gravity
 
