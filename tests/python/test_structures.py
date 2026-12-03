@@ -1079,6 +1079,22 @@ class EraDefaultsTests(unittest.TestCase):
             net.classify_way({"bridge": "yes", "highway": "motorway"},
                              era, 145174269)[2], "drop:motorway")
 
+    def test_r16_modern_river_ships_are_dropped(self):
+        # Prague/Wrocław/Szczecin map modern cruise ships and botels as
+        # `building=ship|boat|houseboat` polygons on the river; the review
+        # showed one as a large white hull at Prague. They are not 1944
+        # structures and the large_modern entry drops every area size.
+        import copy
+        for era_name in ("czech", "polishwest"):
+            with self.subTest(era=era_name):
+                era = copy.deepcopy(sc.load_era(era_name))
+                for building in ("ship", "boat", "houseboat"):
+                    fp = footprint(rect(0, 0, 30, 8),
+                                   {"building": building, "name": "Botel"},
+                                   ghsl=1.0)
+                    self.assertEqual(bs.drop_reason(fp, era),
+                                     f"modern:{building}")
+
     def test_czech_and_polishwest_eras_cover_the_r16_bundles(self):
         # R16 is split by extract and palette (spec 0010 split rule): R16a
         # Czechia uses `czech`, R16b western Poland uses `polishwest`. Both

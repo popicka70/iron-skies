@@ -92,6 +92,14 @@ large_modern = [
   { building = "garage", area_m2 = 0 },
   { building = "garages", area_m2 = 0 },
   { building = "roof", area_m2 = 0 },
+  # Modern river cruise ships, houseboats and botels are mapped as building
+  # footprints on the Vltava/Oder (Prague `Bukanýr`, `Botel Admirál`,
+  # `Klára restaurační loď`, `Botel Racek`; the same mapping occurs in the
+  # Polish ports). They are not 1944 structures; drop every area whatever its
+  # size. This is the only new structure class the 2026-12-03 review added.
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
 ]
 min_area_m2 = 25             # sheds and kiosks below this are noise from the air
 # Playbook §5.2 dense old towns (Czech lands are close to the German case): the
