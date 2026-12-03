@@ -33,23 +33,29 @@ public sealed partial class StoreVisual : Node3D
     {
         public Node3D Root = null!;
         public MeshInstance3D Flash = null!;
+        public MeshInstance3D FlashCore = null!;
+        public OmniLight3D FlashLight = null!;
+        public CpuParticles3D Dust = null!;
         public CpuParticles3D Smoke = null!;
+        public CpuParticles3D Embers = null!;
         public double Age;
         public bool Alive;
     }
 
     private Node3D _attachedRoot = null!;
-    private readonly List<MeshInstance3D> _released = new();
+    private readonly List<Node3D> _released = new();
     private readonly List<MeshInstance3D> _flares = new();
     private readonly List<Effect> _effects = new();
+    private readonly List<MeshInstance3D> _scorches = new();
     private readonly List<StoreKind> _releasedKinds = new();
+    private readonly List<StoreDefinition> _releasedDefs = new();
     private IReadOnlyDictionary<string, StoreDefinition>? _catalogue;
     private LoadoutDefinition? _loadout;
     private StandardMaterial3D _bodyMaterial = null!;
+    private StandardMaterial3D _bandMaterial = null!;
     private StandardMaterial3D _flareMaterial = null!;
-    private Mesh _bombMesh = null!;
-    private Mesh _rocketMesh = null!;
-    private Mesh _tankMesh = null!;
+    private StandardMaterial3D? _scorchMaterial;
+    private Mesh? _scorchMesh;
     private int _seenDetonations;
 
     public void Build(
@@ -60,23 +66,33 @@ public sealed partial class StoreVisual : Node3D
         _loadout = loadout;
         _catalogue = catalogue;
         Color tint = IsAxis(aircraftId)
-            ? new Color(0.24f, 0.27f, 0.22f)
-            : new Color(0.20f, 0.27f, 0.17f);
+            ? new Color(0.26f, 0.29f, 0.24f)
+            : new Color(0.24f, 0.30f, 0.19f);
         _bodyMaterial = new StandardMaterial3D
         {
             AlbedoColor = tint,
             Roughness = 0.7f,
             Metallic = 0.15f,
         };
+        // US/British GP bombs carried a yellow band near the nose; it also makes the
+        // released pair readable against the terrain at the release camera range.
+        _bandMaterial = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.82f, 0.66f, 0.12f),
+            Roughness = 0.55f,
+            Metallic = 0.10f,
+        };
         _flareMaterial = new StandardMaterial3D
         {
             AlbedoColor = new Color(1.0f, 0.55f, 0.15f, 0.9f),
+            AlbedoTexture = SoftCircle(),
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
         };
-
-        BuildReleasedPrototypes();
+        BuildScorchResources();
         BuildAttached();
         BuildPool();
     }
@@ -199,6 +215,20 @@ public sealed partial class StoreVisual : Node3D
         nose.Position = new Vector3(0.0f, 0.0f, -(bodyLen * 0.5f + len * 0.16f));
         root.AddChild(nose);
 
+        // Yellow HE band just behind the nose (authentic US/UK GP marking).
+        var band = new MeshInstance3D
+        {
+            Mesh = new CylinderMesh
+            {
+                TopRadius = r * 1.04f, BottomRadius = r * 1.04f,
+                Height = Mathf.Max(0.06f, len * 0.07f), RadialSegments = 12,
+            },
+            MaterialOverride = _bandMaterial,
+        };
+        band.RotationDegrees = new Vector3(90.0f, 0.0f, 0.0f);
+        band.Position = new Vector3(0.0f, 0.0f, -bodyLen * 0.5f + len * 0.16f);
+        root.AddChild(band);
+
         // Fin cross at the aft (+Z) end.
         float finLen = len * 0.22f;
         float finSpan = r * 2.6f;
@@ -307,39 +337,19 @@ public sealed partial class StoreVisual : Node3D
 
     // --- released stores ------------------------------------------------------
 
-    private void BuildReleasedPrototypes()
-    {
-        _bombMesh = new SphereMesh
-        {
-            Radius = 0.16f, Height = 0.9f, RadialSegments = 8, Rings = 4,
-        };
-        _rocketMesh = new CylinderMesh
-        {
-            TopRadius = 0.05f, BottomRadius = 0.05f, Height = 1.4f, RadialSegments = 6,
-        };
-        _tankMesh = new SphereMesh
-        {
-            Radius = 0.18f, Height = 1.2f, RadialSegments = 8, Rings = 4,
-        };
-    }
-
     private void BuildPool()
     {
-        for (int i = 0; i < MaxReleased; i++)
+        RebuildReleasedKinds();
+        for (int i = 0; i < _releasedKinds.Count; i++)
         {
-            var mesh = new MeshInstance3D
-            {
-                Mesh = _bombMesh,
-                MaterialOverride = _bodyMaterial,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                Visible = false,
-            };
-            AddChild(mesh);
-            _released.Add(mesh);
+            Node3D node = BuildStoreNode(_releasedDefs[i]);
+            node.Visible = false;
+            AddChild(node);
+            _released.Add(node);
 
             var flare = new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new Vector2(0.6f, 0.6f) },
+                Mesh = new QuadMesh { Size = new Vector2(1.6f, 1.6f) },
                 MaterialOverride = _flareMaterial,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 Visible = false,
@@ -354,10 +364,11 @@ public sealed partial class StoreVisual : Node3D
         }
     }
 
-    /// <summary>Builds the release-order kind list (station order, count expanded).</summary>
+    /// <summary>Builds the release-order kind and definition lists (station order).</summary>
     private void RebuildReleasedKinds()
     {
         _releasedKinds.Clear();
+        _releasedDefs.Clear();
         if (_loadout is null)
         {
             return;
@@ -365,13 +376,19 @@ public sealed partial class StoreVisual : Node3D
 
         foreach (StoreStation station in _loadout.Stations)
         {
-            StoreKind kind = _catalogue != null
-                && _catalogue.TryGetValue(station.StoreId, out StoreDefinition? store)
-                ? store.Kind
-                : StoreKind.Bomb;
+            StoreDefinition? store = _catalogue != null
+                && _catalogue.TryGetValue(station.StoreId, out StoreDefinition? found)
+                ? found
+                : null;
+            if (store is null)
+            {
+                continue;
+            }
+
             for (int n = 0; n < station.Count; n++)
             {
-                _releasedKinds.Add(kind);
+                _releasedKinds.Add(store.Kind);
+                _releasedDefs.Add(store);
             }
         }
     }
@@ -398,20 +415,15 @@ public sealed partial class StoreVisual : Node3D
 
     private void UpdateReleased(AircraftSimulator sim, RenderOrigin origin)
     {
-        if (_releasedKinds.Count == 0)
-        {
-            RebuildReleasedKinds();
-        }
-
-        int count = sim.Stores.FallingCount;
-        for (int i = 0; i < MaxReleased; i++)
+        int count = Math.Min(sim.Stores.FallingCount, _released.Count);
+        for (int i = 0; i < _released.Count; i++)
         {
             bool active = i < count;
-            MeshInstance3D mesh = _released[i];
+            Node3D node = _released[i];
             MeshInstance3D flare = _flares[i];
             if (!active)
             {
-                mesh.Visible = false;
+                node.Visible = false;
                 flare.Visible = false;
                 continue;
             }
@@ -420,18 +432,12 @@ public sealed partial class StoreVisual : Node3D
             Vec3 vel = sim.Stores.FallingVelocityAt(i);
             double age = sim.Stores.FallingAgeAt(i);
             StoreKind kind = i < _releasedKinds.Count ? _releasedKinds[i] : StoreKind.Bomb;
-            mesh.Mesh = kind switch
-            {
-                StoreKind.Rocket => _rocketMesh,
-                StoreKind.DropTank => _tankMesh,
-                _ => _bombMesh,
-            };
-            mesh.Visible = true;
+            node.Visible = true;
             Vector3 gpos = SimBridge.ToGodot(pos, origin);
             Vector3 dir = vel.Length > 0.5
                 ? SimBridge.ToGodot(vel).Normalized()
                 : Vector3.Down;
-            mesh.GlobalTransform = new Transform3D(BasisLooking(dir), gpos);
+            node.GlobalTransform = new Transform3D(BasisLooking(dir), gpos);
 
             // Rocket exhaust flare during the motor burn (first second of flight).
             bool burning = kind == StoreKind.Rocket && age < 1.0;
@@ -443,6 +449,15 @@ public sealed partial class StoreVisual : Node3D
             }
         }
     }
+
+    // Detonation effect (spec 0011 S5b rework 3): the 500 lb GP bomb effect is a short
+    // bright flash (~13 m, 0.15 s), a dark dust/debris fountain and a rising smoke column
+    // (rising tens of metres and fading over ~15 s), plus a ground scorch. It is entirely
+    // presentation: no sim state is touched, so determinism is unchanged.
+    private const float FlashSeconds = 0.15f;
+    private const float FlashDiameterM = 13.0f;
+    private const float SmokeEmitSeconds = 5.0f;
+    private const float EffectLifeSeconds = 18.0f;
 
     private void UpdateEffects(AircraftSimulator sim, RenderOrigin origin, double delta)
     {
@@ -468,13 +483,35 @@ public sealed partial class StoreVisual : Node3D
             }
 
             e.Age += delta;
-            // A 500 lb bomb throws a large, short-lived fireball: expand to ~60 m radius
-            // over half a second so it dominates the 150 m detonation camera, then fade.
-            float t = (float)Math.Clamp(e.Age / 0.5, 0.0, 1.0);
-            e.Flash.Scale = Vector3.One * (1.0f + t * 59.0f);
-            e.Flash.Transparency = t * 0.5f;
-            if (e.Age > 5.0)
+            double t = e.Age;
+            if (t < FlashSeconds)
             {
+                float k = (float)(t / FlashSeconds);
+                e.Flash.Visible = true;
+                e.Flash.Scale = Vector3.One * (0.65f + k * 0.55f);
+                e.Flash.Transparency = k * 0.62f;
+                e.FlashCore.Visible = true;
+                e.FlashCore.Scale = Vector3.One * (0.7f + k * 0.7f);
+                e.FlashCore.Transparency = k * k * 0.85f;
+                e.FlashLight.LightEnergy = 7.0f * (1.0f - k);
+            }
+            else if (e.Flash.Visible)
+            {
+                e.Flash.Visible = false;
+                e.FlashCore.Visible = false;
+                e.FlashLight.LightEnergy = 0.0f;
+            }
+
+            if (t > SmokeEmitSeconds && e.Smoke.Emitting)
+            {
+                e.Smoke.Emitting = false;
+            }
+
+            if (t > EffectLifeSeconds)
+            {
+                e.Smoke.Emitting = false;
+                e.Dust.Emitting = false;
+                e.Embers.Emitting = false;
                 e.Root.Visible = false;
                 e.Alive = false;
             }
@@ -495,7 +532,15 @@ public sealed partial class StoreVisual : Node3D
 
         if (slot is null)
         {
-            return;
+            // All slots busy: reuse the oldest so a long pass still shows the latest hits.
+            slot = _effects[0];
+            for (int i = 1; i < _effects.Count; i++)
+            {
+                if (_effects[i].Age > slot.Age)
+                {
+                    slot = _effects[i];
+                }
+            }
         }
 
         if (slot.Root is null)
@@ -509,10 +554,21 @@ public sealed partial class StoreVisual : Node3D
         root.Visible = true;
         slot.Age = 0.0;
         slot.Alive = true;
+        slot.Flash.Visible = true;
         slot.Flash.Transparency = 0.0f;
-        slot.Flash.Scale = Vector3.One;
+        slot.Flash.Scale = Vector3.One * 0.65f;
+        slot.FlashCore.Visible = true;
+        slot.FlashCore.Transparency = 0.0f;
+        slot.FlashCore.Scale = Vector3.One * 0.7f;
+        slot.FlashLight.LightEnergy = 7.0f;
+        slot.Dust.Emitting = true;
+        slot.Dust.Restart();
         slot.Smoke.Emitting = true;
         slot.Smoke.Restart();
+        slot.Embers.Emitting = true;
+        slot.Embers.Restart();
+
+        SpawnScorch(pos, evt.Radius);
     }
 
     private void BuildEffectNode(Effect slot)
@@ -522,52 +578,231 @@ public sealed partial class StoreVisual : Node3D
 
         slot.Flash = new MeshInstance3D
         {
-            Mesh = new SphereMesh { Radius = 1.0f, Height = 2.0f, RadialSegments = 12, Rings = 6 },
-            MaterialOverride = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(1.0f, 0.75f, 0.35f, 1.0f),
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-            },
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
-        slot.Root.AddChild(slot.Flash);
-
-        slot.Smoke = new CpuParticles3D
-        {
-            Amount = 80,
-            Lifetime = 5.0f,
-            Emitting = false,
-            LocalCoords = false,
-            Direction = new Vector3(0.0f, 1.0f, 0.0f),
-            Spread = 12.0f,
-            InitialVelocityMin = 3.0f,
-            InitialVelocityMax = 7.0f,
-            Gravity = new Vector3(0.0f, 2.5f, 0.0f),
-            ScaleAmountMin = 2.0f,
-            ScaleAmountMax = 6.0f,
             Mesh = new QuadMesh
             {
+                Size = new Vector2(FlashDiameterM, FlashDiameterM),
                 Material = new StandardMaterial3D
                 {
                     AlbedoTexture = SoftCircle(),
-                    AlbedoColor = new Color(0.12f, 0.12f, 0.12f, 0.7f),
+                    AlbedoColor = new Color(1.0f, 0.70f, 0.32f),
                     BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
-                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                     ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                    VertexColorUseAsAlbedo = true,
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                    CullMode = BaseMaterial3D.CullModeEnum.Disabled,
                 },
-                Size = new Vector2(2.0f, 2.0f),
             },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
+        slot.Flash.Position = new Vector3(0.0f, 5.0f, 0.0f);
+        slot.Root.AddChild(slot.Flash);
+
+        slot.FlashCore = new MeshInstance3D
+        {
+            Mesh = new QuadMesh
+            {
+                Size = new Vector2(6.0f, 6.0f),
+                Material = new StandardMaterial3D
+                {
+                    AlbedoTexture = SoftCircle(),
+                    AlbedoColor = new Color(1.0f, 0.88f, 0.62f),
+                    BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                    CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                },
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = new Vector3(0.0f, 5.0f, 0.0f),
+        };
+        slot.Root.AddChild(slot.FlashCore);
+
+        slot.FlashLight = new OmniLight3D
+        {
+            LightColor = new Color(1.0f, 0.66f, 0.30f),
+            OmniRange = 45.0f,
+            LightEnergy = 0.0f,
+            ShadowEnabled = false,
+        };
+        slot.FlashLight.Position = new Vector3(0.0f, 4.0f, 0.0f);
+        slot.Root.AddChild(slot.FlashLight);
+
+        // Dust/debris fountain: 120 one-shot particles, thrown out and up at 10-26 m/s,
+        // falling back under gravity; brown, soft alpha billboards.
+        slot.Dust = MakeEmitter(
+            amount: 240, lifetime: 3.4f, oneShot: true, explosiveness: 1.0f,
+            velocityMin: 10.0f, velocityMax: 26.0f, spread: 64.0f,
+            gravity: new Vector3(0.0f, -7.0f, 0.0f), scaleMin: 1.5f, scaleMax: 3.8f,
+            scaleCurve: new[] { 0.3f, 0.85f, 1.05f, 1.2f },
+            color: new Color(0.30f, 0.25f, 0.20f),
+            ramp: new[] { (0.0f, 0.0f), (0.08f, 0.92f), (0.55f, 0.72f), (1.0f, 0.0f) },
+            additive: false);
+        slot.Dust.Position = new Vector3(0.0f, 0.8f, 0.0f);
+
+        // Smoke column: 600 particles over a 5 s emission, 10 s lifetime, rising at
+        // 2.5-5 m/s and growing to 8-13 m; this is the column visible in the aftermath.
+        slot.Smoke = MakeEmitter(
+            amount: 600, lifetime: 10.0f, oneShot: false, explosiveness: 0.0f,
+            velocityMin: 6.0f, velocityMax: 11.0f, spread: 7.0f,
+            gravity: new Vector3(0.3f, 0.20f, 0.0f), scaleMin: 4.0f, scaleMax: 7.0f,
+            scaleCurve: new[] { 0.30f, 0.80f, 1.40f, 1.90f },
+            color: new Color(0.17f, 0.16f, 0.15f),
+            ramp: new[] { (0.0f, 0.0f), (0.05f, 0.65f), (0.65f, 0.55f), (1.0f, 0.0f) },
+            additive: false, dampingMin: 0.05f, dampingMax: 0.10f);
+        slot.Smoke.Position = new Vector3(0.0f, 1.2f, 0.0f);
+
+        // Embers: 12 short additive sparks thrown with the dust.
+        slot.Embers = MakeEmitter(
+            amount: 12, lifetime: 0.9f, oneShot: true, explosiveness: 1.0f,
+            velocityMin: 14.0f, velocityMax: 30.0f, spread: 58.0f,
+            gravity: new Vector3(0.0f, -13.0f, 0.0f), scaleMin: 0.05f, scaleMax: 0.12f,
+            scaleCurve: new[] { 0.0f, 1.0f, 0.6f, 0.2f },
+            color: new Color(1.0f, 0.42f, 0.10f),
+            ramp: new[] { (0.0f, 0.90f), (0.5f, 0.7f), (1.0f, 0.0f) },
+            additive: true);
+        slot.Embers.Position = new Vector3(0.0f, 1.0f, 0.0f);
+
+        slot.Root.AddChild(slot.Dust);
         slot.Root.AddChild(slot.Smoke);
+        slot.Root.AddChild(slot.Embers);
+    }
+
+    private CpuParticles3D MakeEmitter(
+        int amount, float lifetime, bool oneShot, float explosiveness,
+        float velocityMin, float velocityMax, float spread, Vector3 gravity,
+        float scaleMin, float scaleMax, float[] scaleCurve,
+        Color color, (float At, float Alpha)[] ramp, bool additive,
+        float dampingMin = 0.15f, float dampingMax = 0.45f)
+    {
+        var material = new StandardMaterial3D
+        {
+            AlbedoTexture = PuffTexture(),
+            // Tint/alpha live on the material: CpuParticles3D.Color is not multiplied
+            // into an unshaded StandardMaterial3D vertex color in this build, so relying
+            // on it rendered the dust/smoke white (spec 0011 S5b rework 3).
+            AlbedoColor = new Color(color.R, color.G, color.B, PeakAlpha(ramp)),
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            VertexColorUseAsAlbedo = false,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            BlendMode = additive
+                ? BaseMaterial3D.BlendModeEnum.Add
+                : BaseMaterial3D.BlendModeEnum.Mix,
+        };
+
+        return new CpuParticles3D
+        {
+            Amount = amount,
+            Lifetime = lifetime,
+            OneShot = oneShot,
+            Explosiveness = explosiveness,
+            Emitting = false,
+            LocalCoords = false,
+            Direction = new Vector3(0.0f, 1.0f, 0.0f),
+            Spread = spread,
+            InitialVelocityMin = velocityMin,
+            InitialVelocityMax = velocityMax,
+            Gravity = gravity,
+            DampingMin = dampingMin,
+            DampingMax = dampingMax,
+            ScaleAmountMin = scaleMin,
+            ScaleAmountMax = scaleMax,
+            ScaleAmountCurve = BuildCurve(scaleCurve),
+            Color = Colors.White,
+            AngleMin = 0.0f,
+            AngleMax = 360.0f,
+            Mesh = new QuadMesh { Size = Vector2.One, Material = material },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+    }
+
+    private static float PeakAlpha((float At, float Alpha)[] stops)
+    {
+        float peak = 0.0f;
+        for (int i = 0; i < stops.Length; i++)
+        {
+            peak = Mathf.Max(peak, stops[i].Alpha);
+        }
+
+        return peak;
+    }
+
+    private static Curve BuildCurve(float[] values)
+    {
+        var curve = new Curve();
+        for (int i = 0; i < values.Length; i++)
+        {
+            curve.AddPoint(new Vector2((float)i / (values.Length - 1), values[i]));
+        }
+
+        return curve;
+    }
+
+    // --- ground scorch --------------------------------------------------------
+
+    private void BuildScorchResources()
+    {
+        const string path = "res://assets/aircraft/damage/scorch.png";
+        if (!ResourceLoader.Exists(path))
+        {
+            return;
+        }
+
+        Texture2D? texture = ResourceLoader.Load<Texture2D>(path);
+        if (texture is null)
+        {
+            return;
+        }
+
+        _scorchMaterial = new StandardMaterial3D
+        {
+            AlbedoTexture = texture,
+            AlbedoColor = new Color(0.18f, 0.16f, 0.14f, 0.88f),
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
+        };
+        _scorchMesh = new QuadMesh
+        {
+            Size = new Vector2(16.0f, 14.0f),
+            Material = _scorchMaterial,
+        };
+    }
+
+    private void SpawnScorch(Vector3 ground, double blastRadius)
+    {
+        if (_scorchMesh is null)
+        {
+            return;
+        }
+
+        // Light ground scorch at the crater, sized from the blast radius (~15 m for the
+        // AN-M64), kept for the rest of the flight.
+        while (_scorches.Count >= 16)
+        {
+            _scorches[0].QueueFree();
+            _scorches.RemoveAt(0);
+        }
+
+        var node = new MeshInstance3D
+        {
+            Mesh = _scorchMesh,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            RotationDegrees = new Vector3(-90.0f, 0.0f, 0.0f),
+            Scale = Vector3.One * (float)Math.Clamp(blastRadius / 14.0, 0.7, 1.4),
+        };
+        node.Position = new Vector3(ground.X, ground.Y + 0.12f, ground.Z);
+        AddChild(node);
+        _scorches.Add(node);
     }
 
     private static GradientTexture2D? _softCircle;
+    private static GradientTexture2D? _puff;
 
-    private static GradientTexture2D SoftCircle()
+    public static GradientTexture2D SoftCircle()
     {
         if (_softCircle is not null)
         {
@@ -588,6 +823,38 @@ public sealed partial class StoreVisual : Node3D
             FillTo = new Vector2(0.5f, 0.0f),
         };
         return _softCircle;
+    }
+
+    /// <summary>
+    /// Softer puff gradient for dust/smoke: a broad core with a long soft edge, so
+    /// overlapping billboards merge into a cloud instead of reading as separate discs.
+    /// </summary>
+    public static GradientTexture2D PuffTexture()
+    {
+        if (_puff is not null)
+        {
+            return _puff;
+        }
+
+        _puff = new GradientTexture2D
+        {
+            Gradient = new Gradient
+            {
+                Colors = new[]
+                {
+                    new Color(1.0f, 1.0f, 1.0f, 0.80f),
+                    new Color(1.0f, 1.0f, 1.0f, 0.55f),
+                    new Color(1.0f, 1.0f, 1.0f, 0.0f),
+                },
+                Offsets = new[] { 0.0f, 0.45f, 1.0f },
+            },
+            Width = 64,
+            Height = 64,
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(0.5f, 0.0f),
+        };
+        return _puff;
     }
 
     /// <summary>Body-frame offset (+X fwd, +Y right, +Z down) to Godot local (child of the aircraft).</summary>

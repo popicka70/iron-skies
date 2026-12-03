@@ -282,7 +282,7 @@ public partial class Main : Node3D
     // Procedural supply-truck visuals at the strike targets (spec 0011 S5b rework goal 2):
     // a 1944 6.0 x 2.3 x 2.7 m truck (Opel Blitz class) so the ground cluster reads at the
     // detonation/aftermath camera range. Static world objects, repositioned with the origin.
-    private readonly List<(Node3D Node, Vec3 Position)> _strikeTrucks = new();
+    private readonly List<StrikeTruck> _strikeTrucks = new();
     // Strike-test screenshot sequence (spec 0011 S5b rework goal 2): four framed captures
     // (release / falling / detonation / aftermath) at scripted ticks with scripted cameras.
     private string? _strikeShotsDir;
@@ -291,6 +291,7 @@ public partial class Main : Node3D
     private int _strikeReportTick = -1;
     private Vector3? _camPosOverride;
     private Vector3? _camTargetOverride;
+    private float? _camFovOverride;
 
     private enum StrikeShotKind { Release, Falling, Detonation, Aftermath }
 
@@ -300,6 +301,23 @@ public partial class Main : Node3D
         public required string File;
         public int Tick;
         public bool Captured;
+    }
+
+    /// <summary>
+    /// A supply truck at a strike target. The body/canvas materials and the smoke emitter
+    /// let the wreck read (darkened, tilted, burning) once the sim target is destroyed.
+    /// </summary>
+    private sealed class StrikeTruck
+    {
+        public required Node3D Node;
+        public required Vec3 Position;
+        public required DamageTarget Target;
+        public required StandardMaterial3D Body;
+        public required StandardMaterial3D Canvas;
+        public DamageSmoke? Smoke;
+        public MeshInstance3D? Fire;
+        public bool Wrecked;
+        public float Yaw;
     }
     private bool _damageTest;
     private bool _takeoffTest;
@@ -990,8 +1008,10 @@ public partial class Main : Node3D
                     _strikeDetonationTick = _tick;
                     if (_strikeShotsDir is not null)
                     {
-                        // detonation.jpg 0.2 s after impact; aftermath.jpg 5 s later.
-                        ScheduleStrikeShot(StrikeShotKind.Detonation, _strikeDetonationTick + 48);
+                        // detonation.jpg 0.1 s after impact, while the 0.15 s flash is
+                        // still bright and the dust fountain has started; aftermath.jpg
+                        // 5 s later (smoke column, wrecks).
+                        ScheduleStrikeShot(StrikeShotKind.Detonation, _strikeDetonationTick + 24);
                         int aftermath = _strikeDetonationTick + 1200;
                         ScheduleStrikeShot(StrikeShotKind.Aftermath, aftermath);
                         if (aftermath + 60 > _strikeReportTick)
@@ -1957,6 +1977,7 @@ public partial class Main : Node3D
     {
         _camPosOverride = null;
         _camTargetOverride = null;
+        _camFovOverride = null;
         if (_strikeShotsDir is null || _strikeShots.Count == 0)
         {
             return;
@@ -2000,9 +2021,24 @@ public partial class Main : Node3D
     {
         Vector3 planePos = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
         Basis basis = SimBridge.ToGodot(_sim.State.Orientation);
-        // 15 m behind, 5 m below and 4 m to the right: both bombs visible under the wings.
-        _camPosOverride = planePos + basis.Z * 15.0f - Vector3.Up * 5.0f + basis.X * 4.0f;
-        _camTargetOverride = planePos;
+        // 13 m behind, 6 m below and 8 m to the right of the P-47, looking at the bomb
+        // pair just after release so both 500 lb bombs read against the sky (a camera
+        // directly on the tail axis sees them end-on and they disappear into the fuselage).
+        Vector3 bombMid = planePos - Vector3.Up * 1.5f;
+        if (_sim.Stores.FallingCount > 0)
+        {
+            Vec3 b0 = _sim.Stores.FallingPositionAt(0);
+            Vec3 b1 = _sim.Stores.FallingCount > 1
+                ? _sim.Stores.FallingPositionAt(1) : b0;
+            bombMid = SimBridge.ToGodot(
+                new Vec3((b0.X + b1.X) * 0.5, (b0.Y + b1.Y) * 0.5,
+                    (b0.Z + b1.Z) * 0.5), _renderOrigin);
+        }
+
+        _camPosOverride = planePos + basis.Z * 13.0f + basis.X * 8.0f
+            - Vector3.Up * 6.0f;
+        _camTargetOverride = bombMid;
+        _camFovOverride = 55.0f;
     }
 
     private void ComputeFallingCamera()
@@ -2013,19 +2049,23 @@ public partial class Main : Node3D
             (b0.X + b1.X) * 0.5, (b0.Y + b1.Y) * 0.5, (b0.Z + b1.Z) * 0.5);
         Vector3 bombG = SimBridge.ToGodot(bombMid, _renderOrigin);
         Vector3 clusterG = SimBridge.ToGodot(ClusterCenter(), _renderOrigin);
-        // 60 m to the side (east) and 220 m back (south) of the bombs at their altitude,
-        // looking between the bombs and the ground cluster so both are in frame.
-        _camPosOverride = bombG + new Vector3(60.0f, 0.0f, 220.0f);
-        _camTargetOverride = (bombG + clusterG) * 0.5f;
+        // 17 m from the bomb pair (10 m abeam, 13 m astern, 5 m above), seen ~37 deg
+        // off the tail so the AN-M64s are side-on (~23 px) with the ground cluster still
+        // in the same frame. A 60 m abeam camera puts the cluster ~90 deg off the eye line.
+        _camPosOverride = bombG + new Vector3(-10.0f, 5.0f, 13.0f);
+        _camTargetOverride = clusterG + new Vector3(0.0f, 8.0f, 0.0f);
+        _camFovOverride = 72.0f;
     }
 
     private void ComputeGroundCamera()
     {
         Vector3 clusterG = SimBridge.ToGodot(ClusterCenter(), _renderOrigin);
-        // 150 m south of the cluster, 40 m above the ground, looking at it: the flash and
-        // smoke column dominate the frame (and the destroyed trucks in the aftermath).
-        _camPosOverride = clusterG + new Vector3(0.0f, 40.0f, 150.0f);
-        _camTargetOverride = clusterG;
+        // ~150 m from the cluster, 40 m up, from the south-east so the trucks are seen
+        // three-quarter (length and width) rather than end-on. A 42 deg lens (screenshot
+        // only) makes the 6 m trucks, the 13 m flash and the smoke column dominate.
+        _camPosOverride = clusterG + new Vector3(70.0f, 40.0f, 140.0f);
+        _camTargetOverride = clusterG + new Vector3(0.0f, 6.0f, 0.0f);
+        _camFovOverride = 42.0f;
     }
 
     private Vec3 ClusterCenter()
@@ -3545,15 +3585,16 @@ public partial class Main : Node3D
         // Three supply trucks parked together on open ground east of the airfield and
         // north of the runway clear zone (spec 0011 S5b goal 5). The tight cluster lets
         // a single well-placed pair of 500 lb bombs (15 m blast radius) destroy the dump.
-        (double East, double North)[] positions =
+        (double East, double North, float Yaw)[] positions =
         {
-            (200.0, 400.0),
-            (206.0, 401.0),
-            (212.0, 399.0),
+            (198.0, 400.0, -12.0f),
+            (206.0, 403.0, 6.0f),
+            (214.0, 399.0, 15.0f),
         };
 
-        foreach ((double east, double north) in positions)
+        for (int t = 0; t < positions.Length; t++)
         {
+            (double east, double north, float yaw) = positions[t];
             double e = 700.0 + east;
             double n = 6750.0 + north;
             (e, n) = ClearSpot(e, n);
@@ -3571,40 +3612,70 @@ public partial class Main : Node3D
                 _missionTargets.Add(target);
                 // A visible truck at the target so the cluster reads at camera range
                 // (spec 0011 S5b rework goal 2). The 1.5 m target height is the aim point.
-                Node3D truck = BuildTruck();
-                AddChild(truck);
-                _strikeTrucks.Add((truck, new Vec3(e, n, ground)));
+                StrikeTruck truck = BuildTruck(target, new Vec3(e, n, ground), yaw);
+                AddChild(truck.Node);
+                _strikeTrucks.Add(truck);
             }
         }
     }
 
     /// <summary>
-    /// A simple procedural 1944 supply truck (Opel Blitz class, 6.0 x 2.3 x 2.7 m): a
-    /// chassis, a front cab and a rear cargo bed on six wheels, in military olive. No new
+    /// A procedural 1944 supply truck (Opel Blitz class, 6.0 x 2.3 x 2.7 m): chassis,
+    /// front cab with windscreen and roof, canvas-covered cargo bed and six wheels, in
+    /// military olive with a lighter cab and a dark canvas (so it reads at ~150 m). No new
     /// art files (spec 0011 S5b rework goal 2). The local origin is the ground contact
     /// point; the caller sets the world position.
     /// </summary>
-    private Node3D BuildTruck()
+    private static StrikeTruck BuildTruck(DamageTarget target, Vec3 position, float yaw)
     {
-        var root = new Node3D { Name = "SupplyTruck" };
-        var material = new StandardMaterial3D
+        var body = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.32f, 0.34f, 0.27f),
+            AlbedoColor = new Color(0.34f, 0.37f, 0.26f),
             Roughness = 0.85f,
             Metallic = 0.05f,
         };
+        var cab = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.40f, 0.42f, 0.31f),
+            Roughness = 0.80f,
+            Metallic = 0.05f,
+        };
+        var canvas = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.20f, 0.21f, 0.17f),
+            Roughness = 0.95f,
+        };
+        var glass = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.10f, 0.12f, 0.12f),
+            Roughness = 0.25f,
+            Metallic = 0.30f,
+        };
         var tyre = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.08f, 0.08f, 0.08f),
+            AlbedoColor = new Color(0.06f, 0.06f, 0.06f),
             Roughness = 0.95f,
         };
 
-        // Chassis rail (length along Z, 5.8 m).
-        AddBox(root, material, new Vector3(2.2f, 0.35f, 5.8f), new Vector3(0.0f, 0.55f, 0.0f));
-        // Front cab (z -3.0..-1.2), 2.2 wide, up to 2.7 m.
-        AddBox(root, material, new Vector3(2.2f, 2.2f, 1.8f), new Vector3(0.0f, 1.5f, -2.1f));
-        // Rear cargo bed (z -1.0..3.0), 2.3 wide, 1.6 tall.
-        AddBox(root, material, new Vector3(2.3f, 1.6f, 4.0f), new Vector3(0.0f, 1.5f, 1.0f));
+        var root = new Node3D
+        {
+            Name = "SupplyTruck",
+            RotationDegrees = new Vector3(0.0f, yaw, 0.0f),
+        };
+
+        // Chassis rail (length along Z, 5.8 m) and front bumper.
+        AddBox(root, body, new Vector3(2.2f, 0.35f, 5.8f), new Vector3(0.0f, 0.55f, 0.0f));
+        AddBox(root, body, new Vector3(2.35f, 0.25f, 0.25f), new Vector3(0.0f, 0.60f, -3.05f));
+        // Front cab (z -3.0..-1.2), 2.2 wide, up to 2.7 m; roof and windscreen.
+        AddBox(root, cab, new Vector3(2.2f, 1.7f, 1.8f), new Vector3(0.0f, 1.45f, -2.1f));
+        AddBox(root, cab, new Vector3(2.25f, 0.16f, 1.85f), new Vector3(0.0f, 2.38f, -2.1f));
+        AddBox(root, glass, new Vector3(1.95f, 0.55f, 0.06f), new Vector3(0.0f, 1.85f, -3.01f));
+        AddBox(root, glass, new Vector3(0.06f, 0.50f, 1.20f), new Vector3(-1.11f, 1.85f, -2.1f));
+        AddBox(root, glass, new Vector3(0.06f, 0.50f, 1.20f), new Vector3(1.11f, 1.85f, -2.1f));
+        // Rear cargo bed (z -1.0..3.0) with a dark canvas tilt over the load.
+        AddBox(root, body, new Vector3(2.3f, 1.0f, 4.0f), new Vector3(0.0f, 1.20f, 1.0f));
+        AddBox(root, canvas, new Vector3(2.28f, 1.05f, 3.6f), new Vector3(0.0f, 2.05f, 0.9f));
+        AddBox(root, canvas, new Vector3(2.20f, 0.18f, 3.7f), new Vector3(0.0f, 2.62f, 0.9f));
 
         // Six wheels (radius 0.5, width 0.3), axles along X.
         float[] axles = { -2.1f, 1.1f, 2.2f };
@@ -3622,12 +3693,52 @@ public partial class Main : Node3D
                     MaterialOverride = tyre,
                 };
                 wheel.RotationDegrees = new Vector3(0.0f, 0.0f, 90.0f);
-                wheel.Position = new Vector3(s * 1.05f, 0.5f, axles[a]);
+                wheel.Position = new Vector3(s * 1.08f, 0.5f, axles[a]);
                 root.AddChild(wheel);
             }
         }
 
-        return root;
+        DamageSmoke smoke = new();
+        root.AddChild(smoke);
+        smoke.Build();
+        smoke.Position = new Vector3(0.0f, 2.3f, -1.4f);
+        smoke.Visible = false;
+
+        // A small additive flame over the cargo bed so a wreck reads as burning at
+        // ~150 m (the 0.2-0.5 m fire particles in DamageSmoke are only a few pixels).
+        var fire = new MeshInstance3D
+        {
+            Mesh = new QuadMesh
+            {
+                Size = new Vector2(4.0f, 4.0f),
+                Material = new StandardMaterial3D
+                {
+                    AlbedoTexture = StoreVisual.SoftCircle(),
+                    AlbedoColor = new Color(1.0f, 0.46f, 0.12f, 0.85f),
+                    BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                    CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                },
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = new Vector3(0.0f, 2.6f, 0.8f),
+            Visible = false,
+        };
+        root.AddChild(fire);
+
+        return new StrikeTruck
+        {
+            Node = root,
+            Position = position,
+            Target = target,
+            Body = body,
+            Canvas = canvas,
+            Smoke = smoke,
+            Fire = fire,
+            Yaw = yaw,
+        };
     }
 
     private static void AddBox(Node3D root, Material material, Vector3 size, Vector3 pos)
@@ -3645,8 +3756,34 @@ public partial class Main : Node3D
     {
         for (int i = 0; i < _strikeTrucks.Count; i++)
         {
-            (Node3D node, Vec3 position) = _strikeTrucks[i];
-            node.GlobalPosition = SimBridge.ToGodot(position, _renderOrigin);
+            StrikeTruck truck = _strikeTrucks[i];
+            truck.Node.GlobalPosition = SimBridge.ToGodot(truck.Position, _renderOrigin);
+            if (!truck.Wrecked && !truck.Target.Alive)
+            {
+                // The sim destroyed this truck: darken and tilt the wreck and light the
+                // fire/smoke so the aftermath shows burning vehicles (goal 3).
+                truck.Wrecked = true;
+                truck.Body.AlbedoColor = new Color(0.10f, 0.10f, 0.09f);
+                truck.Canvas.AlbedoColor = new Color(0.07f, 0.07f, 0.06f);
+                truck.Node.Rotation = new Vector3(0.06f, truck.Yaw, 0.13f);
+                if (truck.Smoke is not null)
+                {
+                    truck.Smoke.Visible = true;
+                    truck.Smoke.Update(1.0, 1.0);
+                }
+
+                if (truck.Fire is not null)
+                {
+                    truck.Fire.Visible = true;
+                }
+            }
+
+            if (truck.Wrecked && truck.Fire is not null)
+            {
+                // Cheap flicker so the flame is not a static disc (visual only).
+                float pulse = 0.85f + 0.22f * Mathf.Sin((float)_tick * 0.19f + i * 1.7f);
+                truck.Fire.Scale = Vector3.One * pulse;
+            }
         }
     }
 
@@ -4174,10 +4311,13 @@ public partial class Main : Node3D
         UpdateStrikeShotCamera();
         if (_camPosOverride is not null && _camTargetOverride is not null)
         {
+            _camera.Fov = _camFovOverride ?? 72.0f;
             _camera.GlobalPosition = _camPosOverride.Value;
             _camera.LookAt(_camTargetOverride.Value, Vector3.Up);
             return;
         }
+
+        _camera.Fov = 72.0f;
 
         if (_cameraMode == CameraMode.Top)
         {
