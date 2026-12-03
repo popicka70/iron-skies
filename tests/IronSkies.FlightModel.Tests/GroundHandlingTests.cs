@@ -62,6 +62,84 @@ public class GroundHandlingTests
     }
 
     [Fact]
+    public void B17g_SettlesOnItsGearNoseUp()
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "b17g"));
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+
+        for (int i = 0; i < 5 * 240; i++)
+        {
+            sim.Step(Controls.Neutral, Dt);
+        }
+
+        Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
+        double pitchDegrees = System.Math.Asin(forward.Z) * 57.2957795;
+
+        // Published B-17 three-point ground angle ~6.5 deg nose-high (Schiff,
+        // AOPA Pilot 2012; EAA B-17 training manual). The spring compression
+        // shifts the equilibrium by a few tenths of a degree.
+        Assert.True(sim.State.IsFinite);
+        Assert.InRange(pitchDegrees, 5.0, 9.0);
+        Assert.True(sim.State.VelocityEnu.Length < 0.2);
+        Assert.True(sim.Telemetry.OnGround);
+    }
+
+    [Fact]
+    public void LancasterB1_SettlesOnItsGearNoseUp()
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "lancaster-b1"));
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+
+        for (int i = 0; i < 5 * 240; i++)
+        {
+            sim.Step(Controls.Neutral, Dt);
+        }
+
+        Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
+        double pitchDegrees = System.Math.Asin(forward.Z) * 57.2957795;
+
+        // Three-point stance from the model gear (main contact 2.54 m below the
+        // datum at s 6.75, tail 1.70 m below at s 17.75, wheelbase 11.0 m):
+        // atan(0.84 / 11.0) = 4.4 deg nose-high; spring compression shifts the
+        // equilibrium by a few tenths.
+        Assert.True(sim.State.IsFinite);
+        Assert.InRange(pitchDegrees, 3.0, 6.5);
+        Assert.True(sim.State.VelocityEnu.Length < 0.2);
+        Assert.True(sim.Telemetry.OnGround);
+    }
+
+    [Fact]
+    public void He111_SettlesOnItsGearNoseUp()
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "he111-h16"));
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+
+        for (int i = 0; i < 5 * 240; i++)
+        {
+            sim.Step(Controls.Neutral, Dt);
+        }
+
+        Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
+        double pitchDegrees = System.Math.Asin(forward.Z) * 57.2957795;
+
+        // Taildragger stance from the model gear (main contact 2.88 m below the
+        // datum at s 3.90, tail 1.38 m below at s 14.60, wheelbase 10.70 m):
+        // atan(1.50 / 10.70) = 8.0 deg nose-high. Spring compression shifts the
+        // equilibrium by a few tenths of a degree. The published 4.00 m height
+        // is the independent check (fin top 2.72 m above the datum).
+        Assert.True(sim.State.IsFinite);
+        Assert.InRange(pitchDegrees, 6.5, 9.5);
+        Assert.True(sim.State.VelocityEnu.Length < 0.2);
+        Assert.True(sim.Telemetry.OnGround);
+    }
+
+    [Fact]
     public void B26b_SettlesLevelOnItsTricycleGear()
     {
         AircraftDefinition d = AircraftLoader.LoadFromDirectory(
@@ -99,6 +177,31 @@ public class GroundHandlingTests
         steered.Step(new Controls(Rudder: 0.3), Dt);
 
         Assert.True(steered.State.AngularVelocityBody.Z > neutral.State.AngularVelocityBody.Z + 0.001);
+    }
+
+    [Fact]
+    public void B25j_SettlesLevelOnItsTricycleGear()
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "b25j"));
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+
+        for (int i = 0; i < 5 * 240; i++)
+        {
+            sim.Step(Controls.Neutral, Dt);
+        }
+
+        Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
+        double pitchDegrees = System.Math.Asin(forward.Z) * 57.2957795;
+
+        // All three contacts sit on the same ground line (z 2.21 below the
+        // origin), so the tricycle stance is level; the drawing is a level
+        // arrangement too.
+        Assert.True(sim.State.IsFinite);
+        Assert.InRange(pitchDegrees, -1.5, 1.5);
+        Assert.True(sim.State.VelocityEnu.Length < 0.2);
+        Assert.True(sim.Telemetry.OnGround);
     }
 
     [Fact]

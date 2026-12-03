@@ -27,6 +27,10 @@ published dimensions. They override any drawing or photo measurement.
 | Hawker Typhoon Mk Ib (late 1944) | 12.67 m (41 ft 7 in) | 9.73 m (31 ft 11½ in) | 4.66 m published (15 ft 4 in) | 25.92 m² (279 ft²) | Napier Sabre IIA/IIB H-24, 2,180–2,200 hp; four-blade de Havilland 4.27 m (14 ft) prop; chin radiator; bubble canopy; enlarged Tempest-type tailplane |
 | Douglas C-47A-DL/-DK Skytrain | 29.11 m (95 ft 6 in) | 19.43 m (63 ft 9 in) | 5.16 m (16 ft 11 in) | 91.70 m² (987 ft²) | two Pratt & Whitney R-1830-92 Twin Wasp, 1,200 hp take-off; Hamilton Standard three-blade constant-speed prop, 3.505 m (11 ft 6 in); C-47A = 24 V electrical system (external airframe unchanged from the C-47) |
 | Martin B-26B-55-MA Marauder | 21.64 m (71 ft 0 in) | 17.75 m (58 ft 3 in); drawing 17.726 m (697.892 in) | 6.55 m (21 ft 6 in); drawing 258.134 in = 6.557 m to the ground | 61.2 m² (659 ft²) | two Pratt & Whitney R-2800-43 Double Wasp, 2,000 hp take-off; Curtiss Electric four-blade prop, 4.11 m (13 ft 6 in); long wing (71 ft) from B-26B-10, tall fin, tricycle gear |
+| Boeing B-17G-30-BO Flying Fortress | 31.62 m (103 ft 9 in) | 22.78 m (74 ft 9 in) with the standard (stinger) tail turret; 22.66 m (74 ft 4 in) with the later Cheyenne turret | 5.82 m (19 ft 1 in) to the fin top in the three-point stance | 131.9 m² (1,420 ft²) | four Wright R-1820-97 Cyclone, 1,200 hp take-off, turbosupercharged; Hamilton Standard three-blade 3.53 m (11 ft 7 in); Bendix chin turret; standard tail turret on the -30-BO (Cheyenne from the -80-BO); three-point ground angle ~6.5° nose-high |
+| Avro Lancaster B.I | 31.09 m (102 ft 0 in) | 21.18 m (69 ft 6 in); some summaries quote 21.13 m (69 ft 4 in) | 6.25 m (20 ft 6 in) to the fin top in the three-point stance | 120.5 m² (1,297 ft²) gross including the centre section; 111.9 m² (1,205 ft²) nett | four Rolls-Royce Merlin XX/22/24, 1,460–1,640 hp take-off; de Havilland Hydromatic three-blade 3.96 m (13 ft 0 in); FN5 nose, FN50 mid-upper and FN20 tail turrets; fixed tail wheel, mains retract into the inboard nacelles |
+| Heinkel He 111 H-16 | 22.60 m (74 ft 2 in) | 16.40 m (53 ft 10 in) | 4.00 m (13 ft 1 in) to the fin top in the three-point stance | 87.6 m² (943 ft²) | two Junkers Jumo 211F-2, 1,340 PS (986 kW) take-off; VDM three-blade 3.50 m prop; glazed "Bugkanzel" nose with the offset MG FF, dorsal MG 131, ventral Bola gondola with MG 81Z; single thin fin |
+| North American B-25J-25-NC Mitchell | 20.60 m (67 ft 7 in) | 16.13 m (52 ft 11 in) — glazed-nose tip to the tail-gun muzzles | 4.98 m (16 ft 4 in) to the fin top on the tricycle gear | 56.7 m² (610 ft²) gross including the centre section; the drawn planform (nett) is ≈54 m² | two Wright R-2600-92 Double Cyclone, 1,700 hp take-off; Hamilton Standard three-blade 3.84 m (12 ft 7 in) prop; gull wing (±5° inboard dihedral, flat outboard), glazed nose, forward Bendix dorsal turret, twin fins on the tailplane tips, Bell M-7 tail turret; four fixed fuselage package guns + one fixed and one flexible nose gun |
 
 Body origin is the CoG in `aircraft.json` gear geometry, not the ground. In Blender:
 nose **+Y**, up **+Z**, right **+X**, metres. Export converts to Godot **−Z forward**.
@@ -638,7 +642,12 @@ Shape notes and the drawing delta:
   painted metal from there back to the stepped flush windscreen; cabin roof
   1.135 m above the thrust line, dorsal-turret ring at
   s = 8.55, astrodome at s = 12.0, tall rounded fin whose top is 3.72 m above
-  the thrust line (well above the cabin roof).
+  the thrust line (well above the cabin roof). The 2026-12-03 mask correction
+  removes the 258.134 in top-extension band, 64.041 in fin leaders/arrowheads,
+  tail/overall-length stubs, sloped/90° nose leaders, the `THRUST`/`FUSELAGE`
+  callout stub, and remaining cabin callout ink; four short cap arcs rejoin the
+  drawing's rounded outline. Nose, belly and nacelle extensions were
+  rechecked and do not seal new mask regions.
 - Wing: 71 ft span, 658 ft² (61.1 m²), root chord 4.235 m from the printed
   166.749 in, leading edge from s 5.40 at the centreline to 7.55 at the tip,
   trailing edge 9.64 to 7.72; nacelles on the **plan's measured axes ±3.68 m**
@@ -664,6 +673,129 @@ Shape notes and the drawing delta:
   0.23 m, so the model uses the largest complete 0.32 m letter), and the IWM
   American Air Museum record for 41-31773. No group tail band is painted
   because none is documented for the 322nd BG.
+
+The corrected AN side mask scores **0.932** with the old merged model and
+**0.932** after rebuilding the fin from the cleaned profile; top is **0.944**
+and the front is **0.763** reported. The fin bound is 0.300 m wide × 3.027 m
+long × 2.770 m high; the rudder is 0.331 × 2.656 × 2.000 m. In-engine port
+and starboard fin crops retain complete yellow `131773`, and the rear view
+shows the rounded thin fin without the former dimension trapezoid.
+
+## Boeing B-17G Flying Fortress
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| US Army Air Forces, Technical Order No. 01-20EF-2, page 2, B-17F general arrangement — Commons file page <https://commons.wikimedia.org/wiki/File:Boeing_B-17F_Flying_Fortress_3-view_line_drawing.png> | **side and plan mask source** (dimensioned general arrangement; internal cutaways inked) | **Public domain** (US federal work, 17 U.S.C. § 105; Commons records "Public domain", author "U.S. Military", source T.O. 01-20EF-2) | drawing committed in `docs/art/reference/b17g/b17g-TO01-20EF-2-3view.png` with sibling `.LICENSE`; model CC BY 4.0 | 1718 × 2391 px thin-line general arrangement at c. 55 px/m. Prints span 103'-9.36", length 74'-8.90", height 19'-1". |
+| US Departments of the Army, Navy and Air Force, FM 30-30 / OPNAV 32P-1200 / AFM 50-40, June 1954, p. 153, B-17G (June 1950) recognition card — <https://bits.de/NRANEU/others/amd-us-archive/FM30-30%281954%29.pdf> | variant/paint cross-check only; the halftone card is **not** a mask source | **Public domain** (US federal work, 17 U.S.C. § 105) | drawing committed in `docs/art/reference/b17g/b17g-FM30-30-1950-p153.png` with sibling `.LICENSE`; model CC BY 4.0 | 3522 × 4423 px at 400 dpi. Solid B-17G silhouettes (B-17G and B-17H/PB-1), chin turret included; the card prints span 103 ft 10 in and length 74 ft 9 in. The side is a solid in-flight silhouette (no gear/ground), the plan is a solid top view with all four nacelles. |
+| US Air Force, Air Materiel Command, *Standard Aircraft Characteristics: B-17G Flying Fortress*, 27 April 1949, page 2 — <https://wwiiaircraftperformance.org/B-17/B-17G_Standard_Aircraft_Characteristics.pdf> | **B-17G chin-turret outline**, front-view cross-check and performance figures | **Public domain** (US federal work, 17 U.S.C. § 105) | page committed in `docs/art/reference/b17g/b17g-SAC-1949-page2.jpg` with sibling `.LICENSE`; model CC BY 4.0 | 2282 × 1712 px page scan (200 dpi). The three-view is only c. 22 px/m, so it is not the mask source; it identifies the G's Bendix chin turret and supplies wing area 1,420 ft², AR 7.58, 67,860 lb take-off, 89.0 kn power-off stall, 3,780 ft ground run and 630 ft/min initial climb. |
+
+Shape notes and the drawing delta:
+
+- **Why the T.O. general arrangement, not the card, is the mask source.** The
+  T.O. 01-20EF-2 page is a dimensioned general arrangement with internal
+  arrangement detail, but its outer skin is continuous on all three views.
+  The cockpit, engine-bay, waist-window and tailplane cutaways are inked
+  solid inside their own drawn outlines, the wing-root belly skin is re-inked
+  where the cutaway leaves it open, and the flood fill then gives an honest
+  silhouette. The FM 30-30 card is the unusable source: it is a halftone
+  photograph-like silhouette whose white star and codes punch through the
+  black fill; the first B-17G pass traced it and got a side mask with the fin
+  and tailplane missing (IoU 0.543). The card is kept only as a variant/paint
+  cross-check. The side clean removes the diagonal 19'-1" height leader, the
+  48'-2.92"/16'-2" cap-extension line, the 51'/48'/74' tail extension stubs
+  and the sloped ground line; the true fin/fillet interior is inked inside its
+  open drawn outline. The plan proof was rechecked after the change and its
+  existing dimension erases leave both rounded tips, all four nacelles and the
+  fuselage outline intact. Masks: side 22.78 x 6.15 m, plan
+  22.78 x 31.63 m; **side IoU 0.932, top 0.949** (front 0.392, reported
+  only because the sheet draws four propeller discs and the gear down).
+- **Attitude: measured, not assumed.** The side elevation is drawn on the
+  **fuselage datum**, not in the three-point stance: the dash-dot datum runs
+  horizontally through the nose (least-squares fit over the nose and cabin:
+  slope within 0.6° of horizontal, scan skew) and the sloped line below it is
+  the printed **6°33' ground line**. **No `rotate_deg` is applied**; the gear
+  and wheels are dashed/retracted below a level airframe. The published
+  three-point stance is **6.5° nose-high** (Barry Schiff, "Flying the Fort",
+  AOPA Pilot, June 2012; the EAA B-17 flight training manual); the model's
+  gear is sized to that stance, not to the drawing.
+- **Nose and glazing.** The B-17G bombardier nose is a **one-piece Plexiglas
+  cone** with flush frames, not a ribbed cage: on the side elevation the glazed
+  cone runs from the nose tip to the aft frame at s ≈ 1.90 m, with solid
+  painted metal aft to the stepped flush windscreen. The Bendix chin turret
+  sits below the nose from s ≈ 1.4 to 2.4 m, c. 0.96 m across and 0.20 m deep
+  below the skin, with two .50s; it is the only silhouette addition over the
+  F drawing (no exclusion band is needed at the measured IoU).
+- **Fuselage.** Long, almost cylindrical; plan half-width 1.15 m at the cabin
+  (2.30 m full on the drawing; the published 2.44 m includes the skin fairings),
+  narrowing to a rounded tail cone. The rear fuselage top rises into a long,
+  thin dorsal fin/fillet: the corrected drawing has an S-curved fairing into
+  a rounded cap, not the straight diagonal that the height leader previously
+  sealed into the mask. Fin top is c. 3.74 m above the thrust line, with the
+  tailplane near the datum (z c. 0.75 m). The T.O. front view does not
+  dimension its section, so the loft uses a 0.18–0.36 m physical thickness
+  (0.35 m at the root; 0.356 m measured full-width bound), not a percentage of
+  the 10.9 m long side-view chord. The side drawing is windowed over the fin,
+  nacelles, turrets, glazing frames and ground/leader ink; the plan half-width
+  is windowed over the wing and tailplane so it cannot follow the span.
+- **Wing and nacelles.** Span 31.62 m, area 131.9 m², AR 7.58, root NACA 0018,
+  tip NACA 0010, MAC 177.5 in (4.51 m). The plan measures the wing root chord
+  **s 4.55–10.62 m**, leading-edge sweepback **8.2°** (printed 8°9') and the
+  trailing edge swept **5°** forward, with the last metre rounded into the
+  tip. The printed nacelle axes are 21'-1.52" (6.44 m) for the inner pair and
+  11'-5.82" (3.50 m) to the outers, i.e. **±3.22 / ±6.72 m**, with the outer
+  pair 0.5 m further aft on the swept axes. Hamilton Standard three-blade
+  propellers, 3.53 m diameter. The previous card pass had the wing root at
+  s 8.8–13.7 and the nacelles at ±2.72/±8.10, which was 4 m aft and 1.4 m too
+  wide.
+- **Paint.** **"Nine-O-Nine"**, Boeing B-17G-30-BO 42-31909, 323rd Bomb
+  Squadron, 91st Bomb Group (1st Bomb Division, 8th Air Force), RAF
+  Bassingbourn, June 1944. Olive Drab 41 over Neutral Gray 43 (one of the last
+  B-17s delivered in factory camouflage), 91st BG "Triangle-A" group marking on
+  the fin and upper starboard wing, squadron code **OR** forward of the
+  star-and-bar and individual letter **R** aft, fin serial **231909** in USAAF
+  form. The 0.55 m codes have approximately 0.5 m clear gaps from the star's
+  bars on both sides, matching the cited period photographs without touching
+  or punching a dark rectangle through the bar field. Sources: IWM American
+  Air Museum record for 42-31909; *The B-17 Flying
+  Fortress Story* (Freeman) via b17flyingfortress.de; the 91st BG association
+  marking notes. No invasion stripes: the 6 June 1944 AEAF order applied to
+  tactical aircraft, and RAF/8th AF four-engine heavies were exempt (IWM,
+  "Invasion stripes", and the 91st BG history) — Nine-O-Nine's period
+  photographs show none.
+- **CoG frame.** Tier B has no cockpit camera, so the model origin is the real
+  CoG rather than the rejected 10.50 m cockpit-era station. The T.O. places the
+  177.5 in MAC leading edge at s ≈ 5.07 m; assuming 25 % MAC gives
+  `s_CoG = 5.07 + 0.25 × 4.5085 = 6.20 m`. Inner/outer engine body arms become
+  +2.60/+2.38 m, main contacts `[+0.10, ±3.22, 3.75]` at drawing
+  s 6.10 m, and the tail `[-14.80, 0, 2.05]` at s 21.0 m. The main wheel is
+  back under the inboard nacelle instead of at the wing trailing edge. Inertia
+  is unchanged because it was authored about the CoG, not about the old
+  origin. `GearSupportTests` pass; the 14.90 m wheelbase and 1.70 m wheel
+  height difference give a 6.51° geometric stance before spring deflection.
+- **Measured model (2026-12-03 fin-mask correction).** LOD0 **30,474 tris**, 5.9 MB GLB,
+  5.2 MB textures, bundle about 17 MB. The honest T.O. flood-fill masks score
+  **side 0.932 / top 0.949**; front **0.392** is reported only because the
+  drawing includes four propeller discs and extended gear. Bounding sizes:
+  fuselage 2.300 m wide, four separate nacelles 1.520/1.440 m wide, wing
+  31.620 m, tailplane 13.100 m, fin 0.356 m full width × 10.100 m long ×
+  3.640 m high, rudder 0.369 m full width. The old model scored **0.835**
+  against this corrected mask, so the previous 0.940 represented the
+  self-consistent leaked wedge rather than the drawn airframe.
+
+In-engine review (2026-12-03 fin-mask correction): the rear and both high 3/4
+views show the dorsal fin and fillet as a concave S-curve into a rounded cap,
+while the long side
+outline remains unchanged. Zoomed port and starboard crops keep the 0.55 m
+`OR`/`R` complete and approximately 0.5 m clear of the star-and-bar; the
+Triangle-A and `231909` are legible on the port fin. The top view preserves
+the straight-taper plan and separate cowl outlines, the rear confirms the
+0.356 m fin instead of the former full-width wedge, and the lit lower 3/4 view
+shows the chin/ball turrets and inboard main wheels without underside clipping.
+The air-start chase image is
+`docs/media/aircraft/snapshots/inflight/b17g-air-start.png`.
+- **Weapons.** No pilot-fired guns. The 13 × .50 are the Bendix chin (2), cheek
+  (2), dorsal (2), ball (2), waist (2), radio-room hatch (1) and tail (2); they
+  wait for S2, and bombs wait for S5, so column 6 stays unticked.
 
 ## In-engine snapshot review (2026-11-28)
 
@@ -702,3 +834,130 @@ Drawings are downloaded into the git-ignored `reference-photos/<id>/blueprints/`
 | `Junkers_Ju_88_A_3sd_NAN15Aug1943.jpg` | Ju 88 | Public domain | U.S. Navy (NAN, 15 Aug 1943) | traced profiles (low resolution) |
 | `Junkers_Ju_88_A-4.svg` | Ju 88 | CC BY-SA 3.0 | Kaboldy | visual cross-check only |
 | `Messerschmitt_Bf_109_G-5_3-seiten_neu.jpg` | Bf 109 | CC BY-SA 2.0 de | B. Huber | visual cross-check; tracing needs an owner decision |
+
+## Avro Lancaster B.I (2026-12-03)
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| US War Department FM 30-30 / Navy Department BUAER 3, April 1943, sheet 233, "LANCASTER" (R.A.F. Lancaster I), from the consolidated AN-OPNAV-P24-100 scan — <https://www.maritime.org/doc/id/fm30-30-air/sheet233.htm> | **front, plan and side mask source** | **Public domain** (US federal work, 17 U.S.C. § 105) | drawing committed in `docs/art/reference/lancaster-b1/lancaster-b1-FM30-30-1943-card.jpg` with sibling `.LICENSE`; model CC BY 4.0 | 1000 × 624 px scan; the airframe is at about **9.7 px/m**, so the views are upsampled 6× before cropping. The card is a **solid ink** silhouette (not a halftone photograph): no white national markings are punched through the fill. Prints span 102 ft and length 69 ft 6 in. |
+| J. H. Clark, *The Avro Lancaster I*, cut-away, "The Aeroplane", Ministry of Aircraft Production, c. 1943 — NARA 44266126 — <https://commons.wikimedia.org/wiki/File:Avro_Lancaster_B.I_cutaway_drawing,_circa_1943_(44266126).png> | internal layout, 1944 fit cross-check (ventral turret removed, FN50 position, H2S bay) | **Public domain** (PD-UKGov / PD-USGov; Commons records both) | **not committed**; the drawing is an isometric cut-away, not a mask source | 5968 × 3237 px. Used only to confirm that the card's 1943 ventral fairing is the FN.64 turret (removed by 1944) and that R5868's fit had no H2S blister. |
+
+Shape notes and drawing deltas:
+
+- **Masks.** Flood fills of the card's own lines, no typed `silhouette_polygon`.
+  The card's rear-fuselage white lines (fin/rudder and tailplane hinge gaps)
+  connect to the page border, so `close_px: 14` (post-upsample px) seals them;
+  without it the flood carved a wedge out of the rear fuselage (side IoU 0.761).
+  All four nacelles are drawn in the plan and included in the mask. Orientation
+  checked on the mask-on-source overlay: plan drawn nose-UP, `rotate: -90`
+  (clockwise) makes it nose-right and `flip_y` puts starboard at the top; side
+  drawn nose-LEFT, `flip_x: true`.
+- **Attitude.** The card's side elevation is drawn with the fuselage top line
+  level within ~2° (no ground line is printed), so **no `rotate_deg`** is
+  applied. The drawn fin-top-to-belly is 35 px where the published three-point
+  height (6.25 m) needs 61 px at the length scale: the card is vertically
+  compressed, so `views.side.span_m: 5.21` restores `sy` (lesson 29). The
+  5.21 m is the published 6.25 m less the 1.04 m belly clearance measured on the
+  drawing's wheel/ground line. **Three-point ground angle: 4.4°**, computed
+  from the model gear (main contact 2.54 m below the datum at s 6.75, tail
+  contact 1.70 m below at s 17.75, wheelbase 11.0 m); no published figure was
+  found, so it is stated rather than cited and is verified by the stance test.
+- **CoG.** Plan root chord 4.86 m (published 16 ft 0 in = 4.87 m), tip chord
+  2.39 m; mean aerodynamic chord 3.765 m, MAC leading edge at s 6.06 m. Origin
+  at a **stated 30 % MAC**, s_CoG = 6.06 + 0.30 × 3.765 = **7.19 m** (tier B:
+  no cockpit camera). The main wheels sit at s 6.75, 0.44 m ahead of the CoG,
+  so the taildragger stance is stable. Gear, nacelle, turret, tailplane and
+  every body-frame position are derived in that frame.
+- **Planform.** The card's plan matches the printed **nett** wing area
+  (1,205 ft² = 111.9 m²); the gross 1,297 ft² (120.5 m²) includes the centre
+  section through the fuselage. Model wing area from the traced LE/TE is
+  ≈113 m², span 31.09 m. Nacelle axes ±3.50 m and ±7.65 m on the drawn plan;
+  fuselage 1.82 m wide (published 1.8 m diameter); twin fins 0.19 m maximum
+  thickness at the tailplane tips ±4.93 m. The 1943 card's ventral FN.64
+  turret is not built (removed by 1944) and its bump falls inside the traced
+  belly band.
+- **Variant/fit.** Lancaster B.I, four Merlin XX/22/24, FN5 nose, FN50
+  mid-upper, FN20 tail. **No H2S blister is modelled**: no H2S set is recorded
+  for R5868 in the June 1944 period used here (the aircraft is documented as a
+  standard B.I; the 467 Sqn H2S aircraft were a separate fit), and the brief
+  allows the blister to be omitted with a statement. If a period photograph of
+  R5868 shows one, it is a small delta on the rear fuselage.
+- **Scores.** Side **0.945**, top **0.958**, front **0.818** (front reported
+  only: the card draws the propellers edge-on and the gear down, and the score
+  renders with blades and gear hidden). Masks 21.18 × 5.21 m and
+  21.18 × 31.09 m; overlay mean outline error 7.0 cm (side) and 24.4 cm (top).
+
+## North American B-25J Mitchell (2026-12-03)
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| Wikimedia Commons, `North American B-25J Mitchell 3-view line drawing.svg`, by MLWatts (5 February 2012) — <https://commons.wikimedia.org/wiki/File:North_American_B-25J_Mitchell_3-view_line_drawing.svg> | **side, plan and front mask source** | **CC0 1.0 Universal** (public domain dedication, as stated on the file page) | drawing committed in `docs/art/reference/b25j/b25j-3view.svg` and its 300 dpi raster `b25j-3view.png`, with sibling `.LICENSE`; model CC BY 4.0 | vector line drawing (SVG, nominal 1024 × 768), not a halftone. Side (nose left), plan (nose left, span vertical, all four nacelles drawn) and front. Rasterised at 300 dpi to 3200 × 2400 for tracing. |
+| USAAF **AN 01-60GE-1**, *Pilot's Flight Operating Instructions for B-25J-1, -5, -10, -15, -20, -25 and PBJ-1J*, revised 25 December 1944 (Internet Archive item `AN_01-60GE-1`, CC Public Domain Mark) | variant/fit cross-check (glazed nose, forward Bendix turret, waist windows, Bell tail turret), power settings and single-engine data | **Public domain** (US federal work, 17 U.S.C. § 105) | **not committed** (revision packet, isometric arrangement figures, not a mask source) | Section I figures confirm the J fit; text gives the 44.3 in Hg / 2600 rpm take-off setting, the highest allowable cruise manifold pressures by blower and altitude, and the single-engine ceiling vs gross weight chart. |
+| Imperial War Museums **CH 20598**, "North American Mitchell Mark IIs of No. 320 (Dutch) Squadron RAF lined up at Dunsfold", photographer Stanley Arthur Devon — <https://commons.wikimedia.org/wiki/File:Royal_Air_Force-_2nd_Tactical_Air_Force,_1943-1945._CH20598.jpg> | **serial-placement reference**: 320 Sqn Mitchell II FR209's serial is on the rear fuselage aft of the roundel and ahead of the tailplane, in dark characters; the fin carries only the flash | **Public domain** (Crown copyright expired 50 years after creation; IWM non-commercial licence page, Commons PD-UKGov) | **not committed** (reference photograph, not a mask source) | Used only to place HD358; the B-25J paint stays in the February 1945 2nd TAF fit. The photograph is a Mitchell II, not a J, and is not used for shape. |
+
+Shape notes and drawing deltas:
+
+- **Masks.** Flood fills of the drawing's own lines, no typed
+  `silhouette_polygon`. Side drawn nose-LEFT → `flip_x`; plan drawn nose-LEFT
+  with starboard up → `flip_x` (span already vertical). `close_px` 8 (side) and
+  4 (plan) seal the panel/hinge lines. The plan crop also contains the side
+  view's forward fuselage and the front view's truncated port wing, both erased
+  from a separate plan source in `clean_sources` (the same clean list cannot be
+  applied to the shared page because it would erase the side view too — a
+  per-view source, as lesson 20). The protruding traversable nose gun is cropped
+  out of the side and plan masks: the published 52 ft 11 in is the glazing tip
+  to the tail-gun muzzles, and the drawing puts the nose gun ahead of that.
+- **Attitude.** The side elevation is a level flying-attitude view (the gear is
+  retracted; the wheels are drawn as detached circles below). The fuselage
+  datum/belly lines are horizontal within 0.5°, so **no `rotate_deg`**. The
+  drawing is vertically compressed (lesson 29): the drawn fin-top-to-ground is
+  540 px = 4.46 m at the horizontal length scale, while the published height is
+  4.98 m; `views.side.span_m: 4.06` restores the vertical scale so the drawn
+  540 px becomes 4.98 m. The front elevation independently draws 4.76 m from
+  the prop-tip line to the wheel bottoms at the span scale. With the correction
+  the detached main-wheel circle implies a ground line at model z −2.19 m, and
+  the published height puts it at −2.21 m: consistent.
+- **CoG.** Plan root chord 3.77 m, tip chord 1.48 m (linear LE/TE fits of the
+  spanwise runs), mean aerodynamic chord 2.79 m with its leading edge at
+  s = 5.01 m aft of the nose tip. Origin at a **stated 25 % MAC** (the B-25
+  weight-and-balance manual T.O. 01-1B-40 is not available online; the pilot's
+  training manual only says the CG range is "near the leading edge of the wing",
+  so 25 % is stated, not cited), s_CoG = 5.01 + 0.25 × 2.79 = **5.71 m**. Tier B:
+  no cockpit camera. Gear, engine, nacelle, turret and tail positions are
+  derived in that frame; the main wheels (s 6.22) sit 0.51 m behind the CoG and
+  the nose wheel (s 1.48) 4.23 m ahead, a stable tricycle.
+- **Planform.** The drawn nett wing area is ≈54 m² vs the published gross
+  56.7 m² (the gross includes the centre section through the fuselage, as on the
+  Lancaster). Nacelle axes ±2.85 m on the drawn plan (the front view's wheel
+  centres imply ±2.98 m — recorded disagreement, plan used as the honest view).
+  Tailplane half-span 3.40 m, twin fins at the tips (±3.3 m). Fuselage 1.92 m
+  wide on the plan.
+- **Variant.** B-25J glazed-nose (bombardier) with four fixed .50 package guns in
+  fuselage blisters (two per side, pilot-fired), one or two fixed nose guns
+  (pilot-fired) and one flexible nose gun (bombardier), Bendix dorsal turret,
+  two waist guns and the Bell M-7 tail turret (both turrets and the flexible
+  guns wait for S2). Engines: the drawing is a generic B-25J; the -92 engine and
+  1,700 hp take-off rating are the late-J fit cited in the published specs.
+- **Scores.** Side **0.939**, top **0.946**, front **0.286** (front reported
+  only: the drawing's front elevation draws the propeller discs as closed
+  circles and the gear down, and truncates the port wing, so it is schematic
+  and is not used to bend the model). Masks 16.13 × 4.06 m (side) and
+  16.13 × 20.60 m (top); model LOD0 23,356 tris, GLB 6.0 MB, packed textures 5.4 MB
+  (4K albedo 1.8, 4K normal 2.3, 2K AO 1.3), model directory 18 MB including
+  the Godot-extracted copies and masters. Fuselage 1.94 m wide, wings 20.60 m span, fins
+  0.10 m thick, nacelles 1.35 m, dorsal turret 1.20 m, tail turret 1.00 m.
+  The model's overall height (gear to fin top) is 4.99 m against the published
+  4.98 m.
+
+## Heinkel He 111 H-16
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| US War Department FM 30-30 / Navy Department BUAER 3, *Aircraft Recognition Pictorial Manual*, 1 April 1943, p. 124 — `docs/art/reference/he111-h16/he111-h16-FM30-30-1943-p124.png` | front, plan and side masks; printed span 73 ft 11 in, length 53 ft 8 in | **Public domain** (US federal work) | no (reference) | solid ink recognition card at 600 dpi; committed with a sibling `.LICENSE`. The card is the H-6/K series (same airframe and glazing as the H-16); it prints span 22.53 m and length 16.36 m. The plan is nose-up and the side nose-left; masks are flood fills of the drawing's own lines, with separate clean sources for the neighbouring views and per-view closing/`fill_holes`. The card is stylised: its side view draws a high, shallow wing-root/wheel fairing and no separate nacelle outline, and its plan places the wing about 0.2 m aft of the side, so the honest IoU is side 0.899 / top 0.911 (front 0.856 reported only), below the 0.93 gate; the model is built to the side (playbook lesson 30) and the shortfall is recorded rather than hidden. |
+| US Army photograph 342-FH-3A17816, "Wreck of a Heinkel He 111H of KG 53 in France, in November 1944" (Wikimedia Commons) | paint: unit A1+AF, night wave-mirror scheme; fin swastika omitted per repo rule | **Public domain** (US federal work) | no (reference) | caption reads A1+AF or +AR; the photograph is the citation for the unit/date and the documented markings, not a shape source. The wave-mirror camouflage is interpreted as RLM 65 over RLM 70/71 with RLM 22 sides/undersides. |
+| Profile Publications, *The Heinkel He 111H*, Aircraft No. 15 (colour profiles) | unit/colour cross-check (KG 26, KG 4, KG 53, KG 51, KG 100) | copyrighted; reference only | no | not committed and not traced; the period photographs and the public-domain card are the shipped sources. |
+| Flugzeug-Handbuch / Kurzbetriebsanleitung He 111 H (period manual, facts cited only), via the IL-2 forum transcription | stall 135 km/h clean, 115 km/h with gear/flaps; handling limits | facts not copyrightable; the German manual itself is not a mask source | no | the manual is not assumed public domain; only the numeric facts (stall speeds, limits) are cited in `validation.md`. |
+| Secondary published summaries (Wikipedia, airpages.ru, flugzeuginfo.net, luftarchiv.de, IL-2 museum) | dimensions 22.60 × 16.40 × 4.00 m, 87.6 m², empty 8,680 kg, max 14,000 kg, 1,340 PS Jumo 211F-2, 435 km/h at 6,000 m, 4.6 m/s climb, ceiling ~6,500 m | facts, no asset copied | no | used for the validation table; the primary geometry remains the committed card. |
+
+Measured model: span 22.60 m, length 16.3825 m (glazed nose to rudder trailing edge), fuselage 2.20 m wide, exposed plan wing area 87.2 m² (published 87.6 m² gross), root chord 5.0 m, tailplane 8.1 m, fin 0.16 m thick. Origin at 30 % of the drawn 4.15 m MAC (LE s 3.56 → s_CoG 4.80). The paint is data in `art/aircraft/he111-h16/scheme.json`; the shape is `tools/blender/build_he111.py`.
+

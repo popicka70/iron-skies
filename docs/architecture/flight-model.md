@@ -75,12 +75,41 @@ between samples, clamped outside the table):
 | --- | --- | --- |
 | `C_L` | α, Mach | base curve, flap delta, gear delta, propwash, ground-effect lift increment (Mach tuck pending) |
 | `C_D` | α, Mach | parasite + induced (ground-effect reduced) + compressibility + flap/gear/radiator deltas |
-| `C_m` | α, Mach, q̂ | static stability, elevator, trim, power effects |
+| `C_m` | α, Mach, q̂ | static stability, elevator, trim, power effects, buffet (above stall) |
 | `C_Y` | β | sideslip |
-| `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron, roll due to rudder |
+| `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron, roll due to rudder, buffet + wing drop (above stall) |
 | `C_n` | β, p̂, r̂ | weathercock stability, yaw damping, rudder, adverse yaw (aileron) |
 
 `p̂ = p b / 2V`, `q̂ = q c̄ / 2V`, `r̂ = r b / 2V`.
+
+**Mach dimension (spec 0012 step 6).** `aero.csv` may be 1-D (alpha only, the original
+format) or 2-D (alpha × Mach). A 2-D file has the header `alpha_deg,mach,cl,cd,cm` and a
+rectangular grid: the same strictly-increasing Mach set for every alpha, and strictly-
+increasing alpha. `AeroTable` then interpolates **bilinearly** in (alpha, Mach), exactly at
+the grid nodes and clamped outside both axes; a 1-D table ignores the Mach argument, so the
+same call sites work for both and the 1-D path is bit-for-bit unchanged. The simulator
+computes the free-stream Mach before the coefficient build-up and passes it to `C_L`/`C_D`/
+`C_m`; the 1-D and linear paths ignore it. The export path (spec 0008) packs `aero.csv`
+verbatim, so the 2-D format needs no packaging change.
+
+**Compressibility (spec 0012 step 6 goal 2)** is an opt-in model for aircraft **without** a
+2-D table (it is skipped when one is present, since the table already carries the Mach
+variation). Three terms, all default-off, all onset at the **critical Mach** `M_cr`:
+- **Wave drag** above `M_cr` (Korn/Lock fourth-power law):
+  `ΔC_D = WaveDragFactor · (M − M_cr)⁴` for `M > M_cr`, zero at/below. `WaveDragFactor`
+  defaults to 20 (Lock's constant). The fourth-power law is an *onset* model: the
+  drag-divergence Mach `M_dd` (where `dC_D/dM = 0.1`) follows as
+  `M_dd = M_cr + (0.1 / (4·K))^(1/3) ≈ M_cr + 0.108`; the law is valid up to about
+  `M_dd + 0.05–0.1`, beyond which a 2-D (alpha × Mach) table is needed for the steeper rise.
+- **Lift-slope loss** above `M_cr`: the attached `C_L` is scaled by
+  `1 − (M − M_cr)` floored at 0.5 (the lift slope peaks near `M_cr`, then falls as the
+  shock forms).
+- **Mach tuck** above `M_cr`: a nose-down `ΔC_m = −MachTuckFactor · (M − M_cr)`.
+
+`M_cr` defaults to 0 (off), so the pre-spec path is byte-identical. Sources:
+Anderson, *Fundamentals of Aerodynamics* (ch. 7 lift slope, ch. 11 compressibility);
+Hoerner, *Fluid-Dynamic Drag*; NACA ACR/WR reports on the P-38/P-47 dive compressibility
+(public domain).
 
 **Stall and post-stall.** Below `α_stall` the table is authoritative. Above it, the
 model blends (over a 3° band) into a flat-plate model:
@@ -89,8 +118,16 @@ model blends (over a 3° band) into a flat-plate model:
 C_L = 2 sin α cos α        C_D = 2 sin² α
 ```
 
-with a hysteresis term for buffet and asymmetric wing drop driven by a per-aircraft
-`wing_drop_bias` and a deterministic pseudo-random stream seeded per sortie.
+with an opt-in **buffet and wing drop** (spec 0012 step 6 goal 3): above the stall a
+deterministic buffet (a small pitch/roll moment oscillation, a sum of incommensurate
+sinusoids of the simulation time — reproducible, allocation-free, no unseeded randomness)
+and an asymmetric **wing drop** (a steady roll moment that grows past the stall, its sign
+chosen deterministically from the sideslip angle β) are added, both bounded by their
+per-aircraft strength (`BuffetStrength` / `WingDropStrength`, default 0 = off) and vanishing
+below the stall. These apply **with or without** a 2-D (alpha × Mach) table — a Mach table
+carries the stall C_L/C_D/C_m, not the buffet oscillation or the wing drop, so only the
+compressibility terms are redundant with a Mach table. The buffet envelope is exposed as
+`FlightTelemetry.BuffetIntensity` so the game can later shake the camera from it.
 
 **Propwash** adds `Δq̄ = factor · T / S` over the wing (the slipstream dynamic pressure,
 with `T` the previous-step thrust), so lift and drag rise with power; this is what makes
@@ -183,6 +220,37 @@ feathered windmills with disc drag `½ρV²(πD²/4)·0.12`; feathering drops it
 (estimates). Combat hits map to the nearest engine by body position; the single-engine
 zone rule is unchanged when the aircraft has no `engines`.
 
+### Turbojet (spec 0011 S3, Jumo 004B class)
+
+An engine with `engines[].type: "jet"` uses `Propulsion/JetEngineModel.cs` instead of the
+piston `EngineModel`; absent `type` (or `"piston"`) is the pre-S3 path, byte-identical. Both
+implement `IEngineModel`, so the simulator never branches on the concrete type in the hot
+path. The turbojet is a spool model, not a thermodynamic one (Jumo 004B data, cited in the
+source; estimates marked):
+
+- **Spool.** `RPM → idle + (max−idle)·throttle` through a first-order lag whose time constant
+  is longer at low rpm (9 s at idle → 3 s at max, derived from the published idle→full time of
+  ~15 s) plus a 500 rpm/s acceleration cap. Measured idle→full (95 %) is **15.3 s**.
+- **Thrust.** `T = T_static·(rpm/max)² · σ · g(M)`, `T_static` and idle/max rpm from the data
+  (8.8 kN at 8,700 rpm, idle 3,000 rpm), `σ = ρ/ρ₀` (mass flow ∝ density), `g(M) = max(0,
+  1 − 0.5·M)` (linear ram-drag estimate). Measured static 8,800 N; vs altitude 8,800 / 6,531 /
+  4,739 / 3,350 N at 0 / 3 / 6 / 9 km; vs Mach 8,800 / 7,920 / 7,040 / 6,160 / 5,280 N at
+  M = 0 / 0.2 / 0.4 / 0.6 / 0.8.
+- **Handling.** Advancing the throttle faster than 0.1/s below 6,000 rpm, or above 6,000 m,
+  flames the engine out (Me 262 manual: the control unit only operates above 6,000 rpm; key.aero:
+  above ~6,000 m any throttle change can flame out). A flamed-out engine makes no thrust, spools
+  to the windmill rpm and makes only windmill drag; it relights only below 4,000 m and above
+  50 m/s after a 3 s delay (key.aero: relight only below ~4,000 m).
+- **Abuse.** Sustained over-temperature (EGT > 750 °C, turbine limit ~775 °C = 1,427 °F) or
+  overspeed (rpm > max) for 60 s seizes the engine through the existing `Seized` hook — no new
+  damage system.
+- **Fuel.** `burn = TSFC·thrust + idle flow`, TSFC = 1.43 kg/(daN·h) (Deutsches Museum 143 kg/kNh)
+  derived from the data's full-throttle flow and static thrust, plus a small idle flow (estimate).
+  Full static thrust burns 0.352 kg/s (0.342 from TSFC + 0.01 idle).
+
+Per-engine state (RPM, flamed-out) is carried by the existing multi-engine snapshot block
+(ADR-0012 addendum: the feathered byte's bit 1 is the flamed-out flag, byte-compatible).
+
 ## 5. Atmosphere and turbulence
 
 ISA up to 20 km: temperature lapse, pressure, density, speed of sound. The
@@ -194,6 +262,47 @@ Ornstein–Uhlenbeck process with a 2 s correlation time and a seeded, allocatio
 noise source, so it is deterministic and identical on every client; multiplayer sends
 the weather seed and parameters, not per-frame wind. A full 2-D Dryden spectrum can
 replace the gust later without touching the integrator (spec 0012 remaining work).
+
+**Weather presets (spec 0012 step 7)** drive that wind/turbulence field from data
+(`game/assets/weather/presets.json`, loaded and validated by the engine-free
+`Atmosphere/Weather.cs`; the default `calm` is zero wind/turbulence, so the pre-spec
+trajectory is byte-identical). Each preset supplies:
+
+- a **surface wind** at the 10 m reference height: a speed and a meteorological
+  *from* direction (degrees clockwise from true north; the wind vector is the
+  direction the air moves *toward*, `east = −speed·sin θ`, `north = −speed·cos θ`);
+- a **Hellmann wind-shear** power law `V(h) = V₁₀·(h/10)^α` with the exponent
+  `α ≈ 1/7` over open terrain, held constant above a per-preset **gradient height**
+  (the gradient wind; no Ekman veer);
+- a **turbulence-intensity** profile `I(h) = floor + (surface − floor)·exp(−h/scale)`,
+  strongest in the surface boundary layer and fading to a free-air floor with height
+  (the qualitative shape of the MIL-HDBK-1797 / MIL-F-8785C low-altitude curve).
+
+The game layer samples the preset **once per tick** at each aircraft's height above
+ground level and sets `WindVelocityEnu = preset.WindAt(agl)` and
+`TurbulenceIntensity = preset.TurbulenceAt(agl)` on every aircraft (player, wingmen,
+bandits, bombers, formation members). The evaluation is allocation-free and
+**deterministic**: the power law uses `DeterministicMath.Pow` and the turbulence decay
+uses `DeterministicMath.Exp` — project-owned polynomial implementations (Cody–Waite
+ln2 reduction + Taylor for `Exp`, mantissa split + 2·atanh series for `Log`,
+`Exp(y·Log x)` for `Pow`; ≤ 3e-16 relative vs `System.Math`, no FMA, no libm) — so a
+Linux server and a Windows client compute the same wind from the same preset and the
+predicted sim does not drift. The AGL is `MSL altitude − IGroundSurface.HeightAt(x,y)`;
+both the server and the client use the same `AirfieldSurface` height source, so for the
+same position they compute the same AGL (the wind stays a boundary-layer quantity
+referenced to the surface). Single player selects a preset with `--weather <preset>`
+(default `calm`) plus optional `--wind <kmh>@<deg>` and `--turbulence <0..1>` manual
+overrides.
+
+**Multiplayer (server-owned).** The server picks the preset and a per-session
+turbulence seed and sends both in a new reliable `TypeWeather` message after the
+welcome (the existing welcome/snapshot layouts are byte-identical). The per-aircraft
+gust seed is `WeatherSeed.DeriveAircraftSeed(sessionSeed, playerId)`, so the client's
+predicted aircraft uses the same gust stream as the server's authoritative copy and
+prediction does not drift (guarded by a bit-identical prediction test and a
+different-seed negative test). Because the wind evaluation is deterministic and both
+sides sample at the same AGL from the same height source, the server and the
+client-predicted sim stay bit-identical for the same inputs.
 
 ## 6. Ground contact
 
@@ -290,8 +399,9 @@ One directory per aircraft under `game/assets/aircraft/<id>/`:
 
 ```
 aircraft.json     mass, inertia, geometry (S, b, c̄), gear, limits, engine ref,
-                  optional per-engine engines[] (position, axis, rotation, power)
-aero.csv          alpha, mach, CL, CD, Cm, ...
+                  optional per-engine engines[] (position, axis, rotation, power,
+                  type: "piston" default | "jet")
+aero.csv          alpha, mach, CL, CD, Cm, ...   (1-D: alpha,cl,cd,cm; 2-D: alpha,mach,cl,cd,cm)
 prop.csv          J, beta, CT, CP   (optional)
 engine.json       power curve, boost limits, temperatures, fuel burn
 validation.md     targets, sources, measured results
@@ -309,3 +419,35 @@ the alpha-indexed `aero.csv` and the altitude power table.
 3. Compare against the targets table in `validation.md`; output a diff report.
 4. Optionally cross-check the same conditions in JSBSim and inspect divergence.
 5. CI runs the validation suite and fails on tolerance regressions.
+
+## 11. Formation AI
+
+Formation planning is engine-free under `src/IronSkies.FlightModel/Ai/`; gameplay only
+feeds the resulting `Controls` to each `AircraftSimulator`.
+
+- `formations.json` owns validated slot layouts. Combat-box slot spacing is scaled from
+  the aircraft wingspan; stream scatter uses the explicit `DeterministicRandom` seed.
+- `FormationLeaderPilot` follows route waypoints with bounded bank/climb and throttle
+  airspeed control. `FormationSlotPilot` keeps station in the leader frame with separate
+  longitudinal, lateral and vertical loops plus turn-geometry speed feed-forward.
+- `Formation` owns stable slot assignment, deputy succession, squadron-local close-up and
+  deterministic separation target offsets. Combat-box close-up stays within lateral lanes,
+  begins from each survivor's current leader-relative station and interpolates to the
+  compacted target while the new leader commands 80% route speed for 30 s. Close pairs
+  receive separation-aware vertical target clearance; controls remain bounded pilot
+  commands.
+- A stream is a route-following column rather than a rigid leader-frame shape. `Formation`
+  preallocates a 300 s historical leader-track ring and samples it by metres along track,
+  with a succession graft while the promoted leader records its own path. This avoids
+  rotating a kilometre-scale longitudinal offset during turns.
+- The C-47 formation profile uses a 15-degree leader bank, stronger slot roll response and
+  temporary recovery gain because its outer slots otherwise reach full throttle. The
+  profile is loaded from `formations.json` by aircraft id; an absent profile defaults to
+  20 degrees, 3.5 roll gain, 1.0 recovery gain and zero extra clearance. The loader
+  validates every authored value, and aircraft FDM data is unchanged.
+- Geometry, pilots, track history and scratch buffers are allocated at construction;
+  `Compute` is allocation-free.
+- The authoritative simulation runs the same formation tick in single-player and on the
+  server. Clients only present interpolated states; no formation wire messages are added.
+- The headless formation test injects only ordinary damage at leader loss. AI never sets
+  aircraft position, orientation, velocity or acceleration directly.

@@ -117,8 +117,22 @@ Little-endian, float32 payloads, type-tagged:
   it before or after the auth response.
 - `Input` (client → server, unreliable): sequence, acked snapshot tick + 12 control
   values (including fire and extinguisher).
+- `InputStores` (client → server, unreliable, **new** — spec 0011 S5): the `Input` layout
+  plus two flag bytes (`Release`, `Jettison`). A new type (12) keeps the 57-byte `Input`
+  packet byte-identical; the server's `TryDecodeInputStores` also accepts a legacy `Input`
+  (release/jettison = false), so old clients and new servers interoperate. The release is
+  server-owned (the server steps the deterministic `StoreSystem`), so no new snapshot field
+  is needed — clients render the server's result.
 - `AuthRequest` / `AuthResponse` / `AuthFailed` (reliable): password challenge and result.
 - `Welcome` (server → client, reliable): player id + spawn state.
+- `Weather` (server → client, reliable, **new** — spec 0012 step 7): the session's
+  weather preset (full parameters as 7 doubles, so the client rebuilds bit-identical
+  values) plus the per-session turbulence seed. Sent once immediately after the
+  `Welcome`; the existing welcome/snapshot message layouts are byte-identical (the new
+  type is 11, following the type-9/10 precedent). The client's predicted aircraft uses
+  the same preset and the same per-aircraft gust seed
+  (`WeatherSeed.DeriveAircraftSeed(sessionSeed, playerId)`), so client prediction does
+  not drift from the server's authoritative gust stream.
 - `Snapshot` (server → client, unreliable): tick + up to 255 player states
   (id, aircraft type, health, engine/control/fuel damage, fire, pose, velocity, rates,
   RPM, flap, gear). Full keyframe.
@@ -161,6 +175,19 @@ On each snapshot it compares the server pose with the prediction:
 
 Remote aircraft are rendered between the previous and current snapshot over the
 snapshot interval.
+
+**Weather is server-owned (spec 0012 step 7).** The server picks the weather preset
+(`--weather <preset>`, default `calm`) and a per-session turbulence seed and sends both
+in the reliable `Weather` message after the `Welcome`. The client rebuilds the identical
+preset from the wire doubles and, together with the same per-aircraft gust seed, feeds
+the same `WindVelocityEnu`/`TurbulenceIntensity` to its predicted aircraft as the server
+feeds its authoritative copy, so the gust stream is identical and prediction does not
+drift. The wind evaluation is **deterministic** (`DeterministicMath.Pow`/`Exp`, no libm,
+no FMA) and both sides sample at the same AGL (`MSL altitude − IGroundSurface.HeightAt`,
+the same `AirfieldSurface` source), so for the same position they compute the same wind.
+A different seed (a bug, or a client that missed the message) makes the two gust streams
+diverge — the covered negative test. The default `calm` preset is zero wind/turbulence,
+so a calm server is byte-identical to the pre-weather path.
 
 ## Lag-compensated hitboxes
 

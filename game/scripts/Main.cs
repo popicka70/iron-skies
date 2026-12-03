@@ -6,7 +6,9 @@ using System.Runtime;
 using System.Text;
 using System.Text.Json;
 using Godot;
+using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Mission;
@@ -183,10 +185,40 @@ public partial class Main : Node3D
     private int _wingmanCount;
     private AircraftDefinition? _bomberDefinition;
     private bool _bomberStart;
+    private string? _formationId;
+    private string _formationTypeId = "b26b";
+    private int _formationSize = 18;
+    private bool _formationTest;
+    private Formation? _bomberFormation;
+    private AircraftState[] _bomberStates = Array.Empty<AircraftState>();
+    private bool[] _bomberDestroyed = Array.Empty<bool>();
+    private Controls[] _bomberControls = Array.Empty<Controls>();
+    private double[] _formationLevelErrors = Array.Empty<double>();
+    private double[] _formationTurnErrors = Array.Empty<double>();
+    private int _formationLevelErrorCount;
+    private int _formationTurnErrorCount;
+    private double _formationMinimumSeparation = double.MaxValue;
+    private double _formationMinimumSeparationSeconds;
+    private int _formationMinimumSeparationFirst = -1;
+    private int _formationMinimumSeparationSecond = -1;
+    private double _formationFrameMsTotal;
+    private double _formationMinimumAgl = double.MaxValue;
+    private double _formationMaximumAlphaDeg;
+    private int _formationFrameCount;
+    private int _formationInitialLeader = -1;
+    private double _formationSuccessionSeconds = -1.0;
+    private double _formationReformedSeconds = -1.0;
+    private double _formationReformedMeanError = -1.0;
+    private int _formationReformedStableSamples;
+    private bool _formationSafe = true;
+    private bool _formationTrace;
+    private bool _formationTestFinished;
     private double _downTimer;
 
     private bool _quitAfterInit;
     private bool _telemetryEnabled;
+    private WeatherLibrary _weatherLibrary = null!;
+    private WeatherPreset _weatherPreset = null!;
     private TimeSpan _telemetryGcPause;
     private long _telemetryAllocatedBytes;
     private int _telemetryGen0;
@@ -319,6 +351,28 @@ public partial class Main : Node3D
         _missionTest = HasUserFlag("--mission-test") || HasUserFlag("--hunt-test");
         _damageTest = HasUserFlag("--damage-test");
         _takeoffTest = HasUserFlag("--takeoff-test");
+        _formationTest = HasUserFlag("--formation-test");
+        _formationTrace = _formationTest && HasUserFlag("--formation-trace");
+        _formationId = ReadUserOption("--formation");
+        if (_formationTest && _formationId is null)
+        {
+            _formationId = "combat-box";
+        }
+
+        if (_formationId is not null)
+        {
+            if (int.TryParse(ReadUserOption("--formation-size"), out int formationSize))
+            {
+                _formationSize = System.Math.Clamp(formationSize, 1, 36);
+            }
+
+            string? formationType = ReadUserOption("--formation-type");
+            if (!string.IsNullOrWhiteSpace(formationType))
+            {
+                _formationTypeId = formationType;
+            }
+        }
+
         _takeoffTrace = _takeoffTest && HasUserFlag("--takeoff-trace");
         if (_takeoffTrace
             && int.TryParse(ReadUserOption("--takeoff-trace-every"),
@@ -349,6 +403,7 @@ public partial class Main : Node3D
             _missionKind = MissionKind.Hunt;
         }
         else if (HasUserFlag("--bombers") || HasUserFlag("--bomber-test")
+            || _formationId is not null
             || LaunchConfig.Mission == "bombers")
         {
             _missionKind = MissionKind.Bomber;
@@ -373,7 +428,8 @@ public partial class Main : Node3D
         _missionTest = _missionTest || HasUserFlag("--bomber-test");
         if (_bomberStart)
         {
-            _bomberDefinition = LoadAircraft("ju88-a4");
+            _bomberDefinition = LoadAircraft(
+                _formationId is null ? "ju88-a4" : _formationTypeId);
         }
 
         if (_replaying)
@@ -416,6 +472,14 @@ public partial class Main : Node3D
             _duel = false;
             _banditCount = 0;
             _wingmanCount = 0;
+        }
+
+        if (_formationTest)
+        {
+            _missionTest = false;
+            _banditCount = 0;
+            _wingmanCount = 0;
+            _airStart = true;
         }
 
         string? cameraOption = ReadUserOption("--camera");
@@ -493,6 +557,8 @@ public partial class Main : Node3D
             _wingmanCount = 0;
         }
 
+        LoadWeather();
+
         BuildEnvironment();
         BuildTerrain();
         string playerAircraft = _replayData?.AircraftId
@@ -530,6 +596,12 @@ public partial class Main : Node3D
         if (_quitAfterInit)
         {
             return;
+        }
+
+        if (_formationTest)
+        {
+            _formationFrameMsTotal += delta * 1000.0;
+            _formationFrameCount++;
         }
 
         HotasInput.Update();
@@ -646,6 +718,28 @@ public partial class Main : Node3D
             _accumulator += delta;
         }
         int steps = 0;
+
+        // Weather (spec 0012 step 7): sample the preset wind/turbulence at each
+        // aircraft's height above the terrain once per frame (the field varies over
+        // minutes, so per-frame is ample) and feed the air-relative airflow. Calm (the
+        // default) leaves wind and turbulence at zero, so the pre-spec path is
+        // byte-identical.
+        ApplyWeather(_sim);
+        foreach (Enemy enemy in _enemies)
+        {
+            ApplyWeather(enemy.Sim);
+        }
+
+        foreach (Bomber bomber in _bombers)
+        {
+            ApplyWeather(bomber.Sim);
+        }
+
+        foreach (Wingman wingman in _wingmen)
+        {
+            ApplyWeather(wingman.Sim);
+        }
+
         while (_accumulator >= PhysicsDt && steps < 8)
         {
             if (_structuresTest)
@@ -718,6 +812,27 @@ public partial class Main : Node3D
                 enemy.Target.Orientation = enemy.Sim.State.Orientation;
             }
 
+            if (_bomberFormation is not null)
+            {
+                if (_formationTest && _tick == 120 * 240)
+                {
+                    DestroyFormationLeader();
+                }
+
+                for (int i = 0; i < _bombers.Count; i++)
+                {
+                    _bomberStates[i] = _bombers[i].Sim.State;
+                    _bomberDestroyed[i] = _bombers[i].Sim.Destroyed;
+                }
+
+                _bomberFormation.Compute(
+                    _bomberStates,
+                    _bomberDestroyed,
+                    _bomberControls,
+                    PhysicsDt);
+            }
+
+            int bomberIndex = 0;
             foreach (Bomber bomber in _bombers)
             {
                 bomber.Target.Position = bomber.Sim.State.Position;
@@ -752,7 +867,10 @@ public partial class Main : Node3D
                 bomber.Sim.Damage.SetEngineComponents(bomber.Target.EngineDamageByEngine);
                 Controls bomberControls = bomber.Sim.Destroyed
                     ? new Controls(GearDown: 0.0, Mixture: 0.9)
-                    : bomber.Pilot.Compute(bomber.Sim.State, bomber.Waypoint, PhysicsDt);
+                    : _bomberFormation is not null
+                        ? _bomberControls[bomberIndex]
+                        : bomber.Pilot.Compute(
+                            bomber.Sim.State, bomber.Waypoint, PhysicsDt);
                 bomber.Sim.Step(bomberControls, PhysicsDt);
                 bomber.Target.Health = DeterministicMath.Clamp(
                     bomber.Target.Health
@@ -761,6 +879,7 @@ public partial class Main : Node3D
                 bomber.Sim.Health = bomber.Target.Health;
                 bomber.Target.Position = bomber.Sim.State.Position;
                 bomber.Target.Orientation = bomber.Sim.State.Orientation;
+                bomberIndex++;
             }
 
             foreach (Wingman wingman in _wingmen)
@@ -786,6 +905,11 @@ public partial class Main : Node3D
 
             _accumulator -= PhysicsDt;
             _tick++;
+            if (_formationTest)
+            {
+                UpdateFormationTestMetrics();
+            }
+
             if (_takeoffTrace && (_tick % _takeoffTraceEvery) == 0)
             {
                 TraceTakeoffTick(playerControls, delta, steps);
@@ -1585,13 +1709,13 @@ public partial class Main : Node3D
         },
     };
 
-    private static MissionState CreateBomberMission() => new()
+    private static MissionState CreateBomberMission(int bomberCount) => new()
     {
         Name = "Bomber Intercept",
         Brief = "Shoot down the bomber formation, then land at the airfield.",
         Objectives = new[]
         {
-            new MissionObjective { Label = "Destroy the bombers", Required = 3 },
+            new MissionObjective { Label = "Destroy the bombers", Required = bomberCount },
             new MissionObjective { Label = "Land safely" },
         },
     };
@@ -2193,7 +2317,8 @@ public partial class Main : Node3D
         {
             MissionKind.Strike => CreateStrikeMission(),
             MissionKind.Hunt => CreateHuntMission(),
-            MissionKind.Bomber => CreateBomberMission(),
+            MissionKind.Bomber => CreateBomberMission(
+                _formationId is null ? 3 : _formationSize),
             _ => null,
         };
         AddTargets(_sim);
@@ -2253,8 +2378,15 @@ public partial class Main : Node3D
         }
 
         _bombers.Clear();
+        _bomberFormation = null;
         if (!_bomberStart || _bomberDefinition is null)
         {
+            return;
+        }
+
+        if (_formationId is not null)
+        {
+            CreateFormationBombers(playerEast, playerNorth, playerAltitude);
             return;
         }
 
@@ -2304,6 +2436,159 @@ public partial class Main : Node3D
         }
     }
 
+    private void CreateFormationBombers(
+        double playerEast,
+        double playerNorth,
+        double playerAltitude)
+    {
+        try
+        {
+            const double speed = 85.0;
+            string json = FileAccess.GetFileAsString("res://assets/ai/formations.json");
+            FormationCatalog catalog = FormationCatalog.Parse(json);
+            FormationGeometry geometry = catalog.CreateGeometry(
+                _formationId!,
+                _formationSize,
+                _bomberDefinition!.WingSpanM,
+                0xA11CE51UL);
+            FormationTypeProfile typeProfile = catalog.TypeProfileFor(_formationTypeId);
+            _formationSize = geometry.Slots.Length;
+
+            double altitude = playerAltitude + 500.0;
+            var leader = AircraftState.CreateAirborne(
+                _bomberDefinition,
+                altitude,
+                speed,
+                System.Math.PI,
+                playerEast,
+                playerNorth + 4200.0);
+            Vec3 forward = leader.Orientation.Rotate(Vec3.UnitX);
+            Vec3 right = leader.Orientation.Rotate(Vec3.UnitY);
+            Vec3 down = leader.Orientation.Rotate(Vec3.UnitZ);
+            var route = new[]
+            {
+                new FormationRouteWaypoint(
+                    leader.Position + forward * 9000.0, 85.0, 4.0),
+                new FormationRouteWaypoint(
+                    leader.Position + forward * 10_500.0 + right * 402.0,
+                    85.0,
+                    4.0),
+                new FormationRouteWaypoint(
+                    leader.Position + forward * 12_098.0 + right * 1500.0,
+                    85.0,
+                    4.0),
+                new FormationRouteWaypoint(
+                    leader.Position + forward * 12_000.0 + right * 3000.0,
+                    85.0,
+                    4.0),
+                new FormationRouteWaypoint(
+                    leader.Position + forward * 12_000.0 + right * 9000.0,
+                    85.0,
+                    4.0),
+            };
+
+            for (int i = 0; i < geometry.Slots.Length; i++)
+            {
+                FormationSlot slot = geometry.Slots[i];
+                Vec3 position = leader.Position
+                    + right * slot.RightMeters
+                    - forward * slot.BackMeters
+                    + down * slot.DownMeters;
+                AircraftState state = AircraftState.CreateAirborne(
+                    _bomberDefinition,
+                    position.Z,
+                    speed,
+                    System.Math.PI,
+                    position.X,
+                    position.Y);
+                var sim = new AircraftSimulator(
+                    _bomberDefinition,
+                    state,
+                    _ground,
+                    0xF02A7A110001UL + (ulong)i * 0x9E3779B9UL,
+                    _obstacles);
+                var target = new DamageTarget
+                {
+                    Position = state.Position,
+                    Orientation = state.Orientation,
+                    Radius = 10.0,
+                    MaxHealth = _bomberDefinition.StructuralHealth,
+                    Health = _bomberDefinition.StructuralHealth,
+                    Static = false,
+                };
+                target.ConfigureEngines(_bomberDefinition.EngineUnits);
+                sim.AddTarget(target);
+                _sim.AddTarget(target);
+
+                var visual = new AircraftVisual();
+                visual.Build(_formationTypeId, new Color(0.32f, 0.34f, 0.31f));
+                AddChild(visual);
+                var smoke = new DamageSmoke();
+                visual.GetSmokeAnchor().AddChild(smoke);
+                smoke.Build();
+                visual.GlobalTransform = SimBridge.ToGodot(
+                    state.Orientation, state.Position, _renderOrigin);
+
+                _bombers.Add(new Bomber
+                {
+                    Sim = sim,
+                    Target = target,
+                    Visual = visual,
+                    Smoke = smoke,
+                    Pilot = new BomberPilot(),
+                    Waypoint = route[0].Position,
+                });
+            }
+
+            _bomberFormation = new Formation(
+                geometry,
+                route,
+                waypointPassRadiusMeters: 3000.0,
+                turnLookAheadScale: 0.20,
+                leaderBankLimitRad: typeProfile.LeaderBankLimitDeg
+                    * DeterministicMath.DegToRad,
+                slotAileronGain: typeProfile.SlotAileronGain,
+                stationRecoveryGain: typeProfile.StationRecoveryGain,
+                recoveryClearanceMeters: typeProfile.RecoveryClearanceMeters);
+            _bomberStates = new AircraftState[_bombers.Count];
+            _bomberDestroyed = new bool[_bombers.Count];
+            _bomberControls = new Controls[_bombers.Count];
+            for (int i = 0; i < _bombers.Count; i++)
+            {
+                _bomberStates[i] = _bombers[i].Sim.State;
+            }
+
+            int errorCapacity = _bombers.Count * 300;
+            _formationLevelErrors = new double[errorCapacity];
+            _formationTurnErrors = new double[errorCapacity];
+            _formationLevelErrorCount = 0;
+            _formationTurnErrorCount = 0;
+            _formationMinimumSeparation = double.MaxValue;
+            _formationMinimumSeparationSeconds = 0.0;
+            _formationMinimumSeparationFirst = -1;
+            _formationMinimumSeparationSecond = -1;
+            _formationInitialLeader = _bomberFormation.LeaderIndex;
+            _formationSuccessionSeconds = -1.0;
+            _formationReformedSeconds = -1.0;
+            _formationReformedMeanError = -1.0;
+            _formationReformedStableSamples = 0;
+            _formationSafe = true;
+            _formationTestFinished = false;
+            _formationFrameMsTotal = 0.0;
+            _formationFrameCount = 0;
+            _formationMinimumAgl = double.MaxValue;
+            _formationMaximumAlphaDeg = 0.0;
+        }
+        catch (Exception error)
+        {
+            GD.PushError($"Could not create {_formationId} formation: {error.Message}");
+            _bomberFormation = null;
+            _bombers.Clear();
+            _quitAfterInit = true;
+            GetTree().Quit(1);
+        }
+    }
+
     private int BombersDown()
     {
         int down = 0;
@@ -2316,6 +2601,338 @@ public partial class Main : Node3D
         }
 
         return down;
+    }
+
+    private void DestroyFormationLeader()
+    {
+        if (_bomberFormation is null)
+        {
+            return;
+        }
+
+        int leader = _bomberFormation.LeaderIndex;
+        if (leader < 0 || leader >= _bombers.Count)
+        {
+            _formationSafe = false;
+            return;
+        }
+
+        _bombers[leader].Target.Health = 0.0;
+        _bombers[leader].Sim.Health = 0.0;
+    }
+
+    private void UpdateFormationTestMetrics()
+    {
+        if (_bomberFormation is null || _formationTestFinished)
+        {
+            return;
+        }
+
+        int leader = _bomberFormation.LeaderIndex;
+        if (_formationSuccessionSeconds < 0.0
+            && _tick > 120 * 240
+            && leader != _formationInitialLeader
+            && leader >= 0)
+        {
+            _formationSuccessionSeconds = (_tick - 120 * 240) * PhysicsDt;
+        }
+
+        if (_tick % 60 == 0)
+        {
+            UpdateFormationSeparation();
+        }
+
+        if (_tick % 240 == 0)
+        {
+            double meanError = SampleFormationErrors();
+            CheckFormationSafety();
+            double reformLimit = string.Equals(
+                _formationId, "stream", StringComparison.OrdinalIgnoreCase)
+                ? 100.0
+                : 25.0;
+            if (_formationTrace)
+            {
+                TraceFormationMetrics();
+            }
+
+            if (_formationSuccessionSeconds >= 0.0
+                && _formationReformedSeconds < 0.0
+                && _bomberFormation.SuccessionSecondsRemaining <= 0.0
+                && (_tick - 120 * 240) * PhysicsDt <= 60.0)
+            {
+                _formationReformedStableSamples = meanError <= reformLimit
+                    ? _formationReformedStableSamples + 1
+                    : 0;
+                if (_formationReformedStableSamples >= 2)
+                {
+                    _formationReformedSeconds =
+                        (_tick - 120 * 240) * PhysicsDt;
+                    _formationReformedMeanError = meanError;
+                }
+            }
+
+            if (_tick == 180 * 240 && _formationReformedSeconds < 0.0)
+            {
+                _formationReformedMeanError = meanError;
+            }
+        }
+
+        if (_tick >= 210 * 240)
+        {
+            FinishFormationTest();
+        }
+    }
+
+    private void UpdateFormationSeparation()
+    {
+        if (_bomberFormation is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            if (_bombers[i].Sim.Destroyed)
+            {
+                continue;
+            }
+
+            for (int j = i + 1; j < _bombers.Count; j++)
+            {
+                if (_bombers[j].Sim.Destroyed)
+                {
+                    continue;
+                }
+
+                double distance = (
+                    _bombers[i].Sim.State.Position
+                    - _bombers[j].Sim.State.Position).Length;
+                if (distance < _formationMinimumSeparation)
+                {
+                    _formationMinimumSeparation = distance;
+                    _formationMinimumSeparationSeconds = _tick * PhysicsDt;
+                    _formationMinimumSeparationFirst = i;
+                    _formationMinimumSeparationSecond = j;
+                }
+            }
+        }
+    }
+
+    private void TraceFormationMetrics()
+    {
+        if (_bomberFormation is null)
+        {
+            return;
+        }
+
+        var line = new StringBuilder(1024);
+        line.Append("[formation-trace] t=")
+            .Append((_tick * PhysicsDt).ToString("F1", CultureInfo.InvariantCulture))
+            .Append(" leader=")
+            .Append(_bomberFormation.LeaderIndex)
+            .Append(" bank=")
+            .Append((_bomberFormation.LeaderDesiredBankRad
+                * 180.0 / DeterministicMath.Pi)
+                .ToString("F2", CultureInfo.InvariantCulture));
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            if (_bombers[i].Sim.Destroyed)
+            {
+                line.Append(" m").Append(i).Append("=lost");
+                continue;
+            }
+
+            double nearest = double.MaxValue;
+            int nearestMember = -1;
+            for (int j = 0; j < _bombers.Count; j++)
+            {
+                if (i == j || _bombers[j].Sim.Destroyed)
+                {
+                    continue;
+                }
+
+                double distance = (
+                    _bombers[i].Sim.State.Position
+                    - _bombers[j].Sim.State.Position).Length;
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    nearestMember = j;
+                }
+            }
+
+            line.Append(" m").Append(i)
+                .Append(":s").Append(_bomberFormation.SlotIndexFor(i))
+                .Append(":e")
+                .Append(_bomberFormation.StationErrorFor(i)
+                    .ToString("F1", CultureInfo.InvariantCulture))
+                .Append(":v")
+                .Append(_bombers[i].Sim.State.VelocityEnu.Length
+                    .ToString("F1", CultureInfo.InvariantCulture))
+                .Append(":th")
+                .Append(_bomberControls[i].Throttle
+                    .ToString("F2", CultureInfo.InvariantCulture))
+                .Append(":n").Append(nearestMember)
+                .Append(":d").Append(nearest.ToString("F1", CultureInfo.InvariantCulture));
+        }
+
+        GD.Print(line.ToString());
+    }
+
+    private double SampleFormationErrors()
+    {
+        if (_bomberFormation is null)
+        {
+            return double.MaxValue;
+        }
+
+        double sum = 0.0;
+        int count = 0;
+        double bank = DeterministicMath.Abs(
+            _bomberFormation.LeaderDesiredBankRad);
+        double seconds = _tick * PhysicsDt;
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            if (_bombers[i].Sim.Destroyed)
+            {
+                continue;
+            }
+
+            double error = _bomberFormation.StationErrorFor(i);
+            if (i == _bomberFormation.LeaderIndex)
+            {
+                continue;
+            }
+
+            sum += error;
+            count++;
+            if (seconds >= 60.0 && seconds < 120.0
+                && bank < 2.0 * DeterministicMath.DegToRad
+                && _formationLevelErrorCount < _formationLevelErrors.Length)
+            {
+                _formationLevelErrors[_formationLevelErrorCount++] = error;
+            }
+            else if (seconds >= 60.0 && seconds < 120.0
+                && bank >= 2.0 * DeterministicMath.DegToRad
+                && _formationTurnErrorCount < _formationTurnErrors.Length)
+            {
+                _formationTurnErrors[_formationTurnErrorCount++] = error;
+            }
+        }
+
+        return count > 0 ? sum / count : double.MaxValue;
+    }
+
+    private void CheckFormationSafety()
+    {
+        if (_bomberDefinition is null)
+        {
+            _formationSafe = false;
+            return;
+        }
+
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            Bomber bomber = _bombers[i];
+            if (bomber.Sim.Destroyed)
+            {
+                continue;
+            }
+
+            double agl = bomber.Sim.State.Position.Z - _ground.HeightAt(
+                bomber.Sim.State.Position.X, bomber.Sim.State.Position.Y);
+            _formationMinimumAgl = System.Math.Min(_formationMinimumAgl, agl);
+            _formationMaximumAlphaDeg = System.Math.Max(
+                _formationMaximumAlphaDeg,
+                DeterministicMath.Abs(bomber.Sim.Telemetry.AlphaRad)
+                    * 180.0 / DeterministicMath.Pi);
+            if (agl < 300.0
+                || DeterministicMath.Abs(bomber.Sim.Telemetry.AlphaRad)
+                    >= _bomberDefinition.AlphaStallRad
+                || bomber.Sim.Crashed)
+            {
+                _formationSafe = false;
+            }
+        }
+    }
+
+    private void FinishFormationTest()
+    {
+        if (_bomberFormation is null || _formationTestFinished)
+        {
+            return;
+        }
+
+        _formationTestFinished = true;
+        double levelMean = Mean(_formationLevelErrors, _formationLevelErrorCount);
+        double levelP95 = Percentile95(
+            _formationLevelErrors, _formationLevelErrorCount);
+        double turnP95 = Percentile95(
+            _formationTurnErrors, _formationTurnErrorCount);
+        double averageFrameMs = _formationFrameCount > 0
+            ? _formationFrameMsTotal / _formationFrameCount
+            : double.NaN;
+        bool stream = string.Equals(
+            _formationId, "stream", StringComparison.OrdinalIgnoreCase);
+        double levelMeanLimit = stream ? 50.0 : 15.0;
+        double levelP95Limit = stream ? 120.0 : 35.0;
+        double turnP95Limit = stream ? 100.0 : 60.0;
+        double reformLimit = stream ? 100.0 : 25.0;
+        bool pass = levelMean <= levelMeanLimit
+            && levelP95 <= levelP95Limit
+            && turnP95 <= turnP95Limit
+            && _formationMinimumSeparation
+                >= _bomberFormation.MinimumSeparationMeters
+            && _formationSuccessionSeconds >= 0.0
+            && _formationSuccessionSeconds <= 1.0
+            && _formationReformedSeconds >= 0.0
+            && _formationReformedSeconds <= 60.0
+            && _formationReformedMeanError <= reformLimit
+            && _formationSafe;
+        GD.Print(
+            $"[formation-test] formation={_formationId} type={_formationTypeId} "
+            + $"size={_bombers.Count} levelMean={levelMean:F2}m "
+            + $"levelP95={levelP95:F2}m turnP95={turnP95:F2}m "
+            + $"minSeparation={_formationMinimumSeparation:F2}m "
+            + $"closestPair={_formationMinimumSeparationFirst}/"
+            + $"{_formationMinimumSeparationSecond} at "
+            + $"{_formationMinimumSeparationSeconds:F1}s "
+            + $"succession={_formationSuccessionSeconds:F3}s "
+            + $"reformedMean={_formationReformedMeanError:F2}m "
+            + $"reformedAt={_formationReformedSeconds:F1}s "
+            + $"safe={_formationSafe} avgFrameMs={averageFrameMs:F2} "
+            + $"minAgl={_formationMinimumAgl:F1}m "
+            + $"maxAlpha={_formationMaximumAlphaDeg:F2}deg "
+            + $"pass={pass}");
+        GetTree().Quit(pass ? 0 : 1);
+    }
+
+    private static double Mean(double[] values, int count)
+    {
+        if (count == 0)
+        {
+            return double.PositiveInfinity;
+        }
+
+        double sum = 0.0;
+        for (int i = 0; i < count; i++)
+        {
+            sum += values[i];
+        }
+
+        return sum / count;
+    }
+
+    private static double Percentile95(double[] values, int count)
+    {
+        if (count == 0)
+        {
+            return double.PositiveInfinity;
+        }
+
+        System.Array.Sort(values, 0, count);
+        int index = (int)(0.95 * (count - 1));
+        return values[index];
     }
 
     private void CreateWingmen()
@@ -2708,6 +3325,107 @@ public partial class Main : Node3D
             GD.PushError($"Could not load {id} data: {error.Message}");
             return AircraftDefinition.TrainingAircraft;
         }
+    }
+
+    /// <summary>
+    /// Loads the weather presets and selects one (spec 0012 step 7). Default
+    /// <c>calm</c>; <c>--weather</c> picks another, <c>--wind</c>/<c>--turbulence</c>
+    /// override the surface wind/turbulence. A calm preset leaves the wind and
+    /// turbulence at zero, so the pre-spec trajectory is byte-identical.
+    /// </summary>
+    private void LoadWeather()
+    {
+        try
+        {
+            _weatherLibrary = WeatherLibrary.Load(
+                FileAccess.GetFileAsString("res://assets/weather/presets.json"));
+        }
+        catch (Exception error)
+        {
+            GD.PushError($"Could not load weather presets: {error.Message}; using calm");
+            _weatherLibrary = new WeatherLibrary(new[] { CalmPreset() });
+            _weatherPreset = _weatherLibrary.Default;
+            return;
+        }
+
+        string name = ReadUserOption("--weather") ?? "calm";
+        if (!_weatherLibrary.TryResolve(name, out WeatherPreset preset))
+        {
+            GD.PushError($"Unknown weather preset '{name}'; using calm");
+            preset = _weatherLibrary.Default;
+        }
+
+        _weatherPreset = ApplyWeatherOverrides(preset);
+        GD.Print($"Weather: {_weatherPreset.Name} "
+            + $"wind={_weatherPreset.SurfaceWindSpeedMs * 3.6:F0} km/h "
+            + $"from {_weatherPreset.SurfaceWindDirectionDeg:F0} deg "
+            + $"turbulence={_weatherPreset.SurfaceTurbulence:F2}");
+    }
+
+    /// <summary>Applies the optional <c>--wind &lt;kmh&gt;@&lt;deg&gt;</c> and <c>--turbulence</c> overrides.</summary>
+    private static WeatherPreset ApplyWeatherOverrides(WeatherPreset preset)
+    {
+        double? windSpeed = null;
+        double? windDirection = null;
+        double? turbulence = null;
+
+        string? wind = ReadUserOption("--wind");
+        if (wind is not null)
+        {
+            string[] parts = wind.Split('@');
+            if (parts.Length == 2
+                && double.TryParse(parts[0], NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out double kmh)
+                && double.TryParse(parts[1], NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out double degrees))
+            {
+                windSpeed = kmh / 3.6;
+                windDirection = degrees;
+            }
+            else
+            {
+                GD.PushError($"Invalid --wind '{wind}' (expected <kmh>@<deg>); ignoring");
+            }
+        }
+
+        if (double.TryParse(ReadUserOption("--turbulence"), NumberStyles.Float,
+                CultureInfo.InvariantCulture, out double turbulenceValue))
+        {
+            turbulence = DeterministicMath.Clamp(turbulenceValue, 0.0, 1.0);
+        }
+
+        if (windSpeed is null && turbulence is null)
+        {
+            return preset;
+        }
+
+        double surfaceTurbulence = turbulence ?? preset.SurfaceTurbulence;
+        double floor = DeterministicMath.Min(preset.TurbulenceFloor, surfaceTurbulence);
+        return new WeatherPreset(
+            preset.Name,
+            windSpeed ?? preset.SurfaceWindSpeedMs,
+            windDirection ?? preset.SurfaceWindDirectionDeg,
+            preset.ShearExponent,
+            preset.GradientHeightM,
+            surfaceTurbulence,
+            preset.TurbulenceScaleHeightM,
+            floor);
+    }
+
+    private static WeatherPreset CalmPreset() =>
+        new("calm", 0.0, 0.0, 1.0 / 7.0, 200.0, 0.0, 100.0, 0.0);
+
+    /// <summary>
+    /// Samples the selected preset at the aircraft's height above the terrain and feeds
+    /// the air-relative airflow (spec 0012 step 7). Calm leaves both at zero.
+    /// </summary>
+    private void ApplyWeather(AircraftSimulator sim)
+    {
+        double agl = WeatherPreset.WindAltitudeAgl(
+            sim.State.AltitudeMeters,
+            _ground.HeightAt(sim.State.Position.X, sim.State.Position.Y));
+        sim.WindVelocityEnu = _weatherPreset.WindAt(agl);
+        sim.TurbulenceIntensity = _weatherPreset.TurbulenceAt(agl);
     }
 
     private static double LoadTakeoffRotateSpeed(string id)

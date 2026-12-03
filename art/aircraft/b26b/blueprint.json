@@ -93,12 +93,83 @@
       },
       {
         "rect": [
-          1255,
-          1982,
-          1512,
-          1986
+          1180,
+          1968,
+          1518,
+          1992
         ],
-        "why": "side: 258.134 height-dimension top extension line above the fin"
+        "why": "side: 258.134 height-dimension extension, arrowheads and 64.041 leaders above the rounded fin cap; the erase stops before the drawn cap at y~1994"
+      },
+      {
+        "rect": [
+          110,
+          2186,
+          188,
+          2232
+        ],
+        "why": "side: exterior 90-degree nose leader and callout stub; the erase ends before the nose skin"
+      },
+      {
+        "rect": [
+          188,
+          2184,
+          355,
+          2210
+        ],
+        "why": "side: THRUST/FUSELAGE datum leader above the nose outline, not glazing or skin"
+      },
+      {
+        "rect": [
+          560,
+          2048,
+          735,
+          2108
+        ],
+        "why": "side: remaining cabin/SHIP callout stubs above the fuselage roof"
+      },
+      {
+        "line": [
+          1264,
+          1992,
+          1285,
+          1990
+        ],
+        "width": 4,
+        "value": 0,
+        "why": "side: restore the left arc of the rounded fin cap after erasing the extension band"
+      },
+      {
+        "line": [
+          1285,
+          1990,
+          1310,
+          1990
+        ],
+        "width": 4,
+        "value": 0,
+        "why": "side: restore the crown of the rounded fin cap"
+      },
+      {
+        "line": [
+          1310,
+          1990,
+          1332,
+          1990
+        ],
+        "width": 4,
+        "value": 0,
+        "why": "side: restore the upper-right cap arc"
+      },
+      {
+        "line": [
+          1332,
+          1990,
+          1352,
+          1992
+        ],
+        "width": 4,
+        "value": 0,
+        "why": "side: reconnect the cap to the drawn rudder trailing edge"
       },
       {
         "rect": [

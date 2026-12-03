@@ -645,8 +645,15 @@ class Footprint:
     order_key: tuple = (0, 0)        # (100 m cell first source index, position)
 
 
-def keep_reason(tags: dict, era: dict) -> str | None:
+def keep_reason(tags: dict, era: dict, footprint_id: int | None = None) -> str | None:
     keep = era["keep"]
+    # R19: a few genuine 1944 hangars/technical buildings have no `building`
+    # class, name, date or heritage tag in OSM (RAF Drem's five C-type sheds,
+    # Leuchars's main hangars). The pinned PBF ids are the only data handle;
+    # the list is opt-in (absent = off) and must be re-checked on a repin.
+    ids = keep.get("osm_ids")
+    if ids and footprint_id is not None and (footprint_id >> 3) in ids:
+        return "osm_id"
     for key in keep.get("tags", []):
         if key in tags and tags[key] != "no":
             return f"tag:{key}"
@@ -917,6 +924,15 @@ def is_modern_slab(fp: Footprint, era: dict) -> bool:
     building = tags.get("building", "yes")
     if building not in slabs.get("building", []):
         return False
+    # R19 escape hatch (data-driven, absent = off): a long period hangar or
+    # works mapped `building=yes` is not a post-war slab. The same tag/name
+    # escapes as `modern_halls`; the airport circles still drop modern hangars.
+    if any(key in tags and tags[key] != "no"
+           for key in slabs.get("keep_tags", [])):
+        return False
+    name = tags.get("name", "").lower()
+    if any(word.lower() in name for word in slabs.get("keep_name_contains", [])):
+        return False
     if set(fp.landuse_kinds) & {"industrial", "railway", "port", "harbour"}:
         return False
     if not _outside_core(fp, slabs):
@@ -1008,7 +1024,7 @@ def drop_reason(fp: Footprint, era: dict) -> str | None:
     heritage = post_war_heritage_reason(fp, era)
     if heritage:
         return heritage
-    if keep_reason(tags, era):
+    if keep_reason(tags, era, fp.id):
         return None
     year = parse_year(tags.get("start_date") or tags.get("building:start_date"))
     if year is not None and year >= drop.get("min_start_date", 1945):
@@ -1038,6 +1054,19 @@ def drop_reason(fp: Footprint, era: dict) -> str | None:
     if site_reason:
         return site_reason
     ghsl = era["ghsl"]
+    # R19 data-driven escapes for period airfield/works buildings outside the
+    # 1975 built-up mask (RAF Leuchars/Kinloss hangars, Rosyth/Clydebank works,
+    # East Fortune's control tower). Absent keys = off, so earlier regions are
+    # byte-identical; the post-war airport circles above still drop the modern
+    # terminals/hangars before this point.
+    if any(key in tags and tags[key] != "no"
+           for key in ghsl.get("keep_tags", [])):
+        return None
+    if tags.get("building") in ghsl.get("keep_building", []):
+        return None
+    name = tags.get("name", "").lower()
+    if any(word.lower() in name for word in ghsl.get("keep_name_contains", [])):
+        return None
     if fp.ghsl >= ghsl.get("built_fraction", 0.15):
         return None
     if fp.settlement != "rural":
@@ -1816,7 +1845,7 @@ def apply_era(footprints: list[Footprint], era: dict, landmark_rings) -> tuple:
     for fp in footprints:
         why = drop_reason(fp, era)
         if why is None:
-            fp.reason = "keep:" + (keep_reason(fp.tags, era) or "rules")
+            fp.reason = "keep:" + (keep_reason(fp.tags, era, fp.id) or "rules")
             kept.append(fp)
         else:
             fp.reason = why
@@ -2273,8 +2302,11 @@ LANDMARK_BRIDGE_KINDS = ("bridge_bascule", "bridge_arch")
 
 def landmark_cache_payload(landmark) -> dict:
     """Canonical landmark data a tile's cells/blocks can depend on."""
+    spec = asdict(landmark.spec)
+    # Authored placement is merge-only; keep the procedural tile keys unchanged.
+    del spec["model"], spec["model_heading_deg"]
     return {
-        "spec": asdict(landmark.spec),
+        "spec": spec,
         "ring": [[round(e, 3), round(n, 3)] for e, n in landmark.ring],
         "centre": [round(landmark.centre[0], 3), round(landmark.centre[1], 3)],
         "linear": landmark.linear,

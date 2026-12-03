@@ -150,6 +150,15 @@ opens the *filled* mask so thin callouts go but the drawn outline stays) and
 `views.<name>.mask_blob_min_px` (drops the remaining glyph islands), and crop to
 the airframe's own extreme points so no callout sets the bounding box.
 
+**`views.<name>.fill_holes`** (default false) fills background islands that are
+completely enclosed by the silhouette. A solid recognition card carries white
+panel/glazing/fairing lines inside the skin; if one is closed, the flood fill
+leaves it as a hole and the model (which is solid there) is penalised for a
+drawing detail. It does **not** fill a white region that leaks to the outside
+through a gap — seal that gap with `close_px` or a `clean` ink op first. The
+He 111 side needed `close_px: 30` on the cropped view (the global 12 px could
+not seal the wing-root fairing outline without welding the neighbouring plan).
+
 ### 2.2 Run
 
 ```bash
@@ -306,9 +315,17 @@ Rules:
 2. Codes read correctly from **both** sides (mirror the port text).
 3. The order is right (squadron code ahead of / behind the insignia per the
    air force). USAAF: squadron code **ahead of** the star, individual letter
-   **behind** it.
-4. The serial/Werknummer is on the correct surface (fin for Luftwaffe, fin for
-   a USAAF serial) and readable.
+   **behind** it. Luftwaffe codes read **left-to-right on both sides** (the
+   Verbandskennzeichen and the individual/Staffel letters are not mirrored
+   nose-first): the Geschwader code sits left of the cross, the
+   individual+Staffel right, so the code is forward on the port side and aft on
+   the starboard side. USAAF/RAF codes put the unit code forward on both sides.
+4. The serial/Werknummer is on the correct surface and readable: **fin** for a
+   Luftwaffe Werknummer, **rear fuselage aft of the roundel** for an RAF serial
+   (period photographs: IWM CH 20598 shows 320 Sqn Mitchell II FR209's serial
+   there), fin or rear fuselage for a USAAF serial as the type's photographs
+   show. A serial on a tapered fin is easily clipped by the fin outline; check
+   the complete string on both sides.
 5. No tail swastika; generic Balkenkreuz only.
 6. The mottle is sprayed, not ~85 opaque blobs (use `type: "mottle"`).
 7. The underside is not a dark spine patch: check the lower cowl/wing in a
@@ -376,14 +393,12 @@ sim.x = blender.y,  sim.y = blender.x,  sim.z = -blender.z
 ```
 
 Gear contacts are `[x forward, y right, z down]`; the visual wheels must sit on
-them. The sim origin is the fixed cockpit eye, which on a long-cockpit type is
-well **behind** the real CoG (the P-47's eye is ~2 m aft of the real CoG). The
-static load split follows the sim origin, not the real CoG: put the main
-contacts close to the origin (the P-47 uses x = +0.55 m, like the Fw 190) or the
-tail carries too much weight, the aircraft pitches on the springs and hops
-before flying speed. The visual gear then sits under the wing's mid-chord,
-about 0.9 m aft of the real station; that is the documented compromise. Check
-the ground angle and the takeoff trace, not just the silhouette.
+them. Tier A models use the fixed cockpit eye as their visual frame, which on a
+long-cockpit type can be well behind the real CoG (the P-47's eye is ~2 m aft);
+document and test that frame-specific gear compromise. Tier B has no cockpit
+anchor: put the origin at the real CoG and derive engine arms, contacts and all
+other body-frame positions directly from the drawing (the Ju 88, C-47 and B-26B
+precedent). Check the ground angle and takeoff trace, not just the silhouette.
 
 ### 5.2 Aero table
 
@@ -522,9 +537,11 @@ is **31 MB**.
    coordinates must be multiplied.
 5. **`planform` ranges are model Y**, not stations aft of the nose. Convert
    with `nose_y - s` or the wing chord comes out as a sliver.
-6. **The cockpit eye point drives the frame.** Pick `SPINNER_TIP_Y` from the
-   windscreen/canopy stations, not from the real CoG. The sim origin is a
-   visual anchor; the real CoG offset is documented, not bent into the shape.
+6. **The frame anchor depends on tier.** Tier A models use the fixed cockpit
+   eye as the visual/sim anchor, so pick `SPINNER_TIP_Y` from the
+   windscreen/canopy stations and document the real-CoG offset. Tier B has no
+   cockpit camera: place its origin at the real CoG, as the Ju 88, C-47 and
+   B-26B do.
 7. **Wheel radius must match the gear contact.** A 2 cm mismatch shows as
    floating/sunk wheels and breaks the takeoff stance.
 8. **One power curve cannot do everything.** Match the published speed/climb
@@ -557,10 +574,15 @@ is **31 MB**.
     PD source for a D-25; build the bubble/cut-down spine from the target
     arrangement, exclude the variant band and say so. Do not trace a CC BY-SA
     profile to get the canopy.
-18. **The cockpit anchor moves the gear arms.** On a long-cockpit type the sim
-    origin is behind the real CoG, so the real main-gear station gives a
-    20 % tail load and a hopping takeoff. Move the contacts near the origin and
-    accept the visual gear shift; verify with `--takeoff-test`.
+18. **Do not use the tier-A cockpit workaround for tier B.** A tier-A aircraft
+     can use the fixed cockpit eye as its visual frame and therefore needs gear
+     contacts re-derived for that anchor, with the real-CoG offset documented.
+     Tier B has no cockpit: put the origin at the real CoG and place every
+     engine, gear contact, damage anchor and other body-frame position at its
+     measured drawing station. Moving the tier-B model's visual gear to make the
+     old cockpit-based arms pass support tests hides the frame error and makes
+     the aircraft pivot around the wrong point in flight. Verify the new arms
+     with `GearSupportTests`, the static stance and `--takeoff-test`.
 19. **A visible-line 3-view is not a plan silhouette.** A thin general
     arrangement draws only visible edges: the wing-root fairing and some nacelle
     outlines disappear from the plan, so the model's honest top silhouette (which
@@ -667,6 +689,154 @@ is **31 MB**.
    and engine moments before changing gear geometry. Use a flat drop/roll to
    isolate the model and repeat the real runway test for terrain effects.
    See [ground contact](architecture/flight-model.md#6-ground-contact).
+
+
+28. **Internal arrangement detail is not the same as an open outline.** The
+    B-17G rework first rejected the B-17F T.O. 01-20EF-2 general arrangement as
+    a "cutaway" and fell back to the 1950 FM 30-30 card. That was the wrong
+    call: the card is a halftone photograph-like silhouette whose white star
+    and codes punch holes in the mask (the side mask lost the fin and
+    tailplane and scored 0.543). The T.O. sheet is a **dimensioned general
+    arrangement with internal detail**, but its outer skin line is continuous
+    on all three views, so it is the better mask source (side 0.939, plan
+    0.954 after the rebuild). What makes a sheet unusable is not cutaway
+    detail *inside* the skin; it is (a) a **halftone/photo fill** with white
+    markings punched through the silhouette, (b) **open skin lines** where the
+    flood fill escapes through a hatch, door or wheel well, and (c) views that
+    disagree with each other or with the printed dimensions. Treat the
+    internal cutaways as holes: ink each one solid *inside its own drawn
+    outline* (cockpit, engine bay, waist window, tailplane section), and
+    re-ink the belly/skin line where the cutaway leaves it open. Do not type a
+    `silhouette_polygon`. Check the flood-fill result on the mask-on-source at
+    native scale before believing an IoU.
+
+29. **A recognition-card side is often vertically compressed.** The B-17G
+    card's drawn fin-top-to-belly height is 3.5 m; the published height is
+    5.82 m. The extractor uses `sy = span_m / height_px` for a non-front view
+    when `span_m` is present, and `sy = sx` otherwise. Set
+    `views.<side>.span_m` to the published height (6.42 m here, including the
+    turrets below the belly) to restore the vertical scale; the mask then
+    scores against the model at the right aspect ratio. Record the correction:
+    it is a card stylisation, not a shape edit.
+
+30. **A card's own views can still disagree; measure the wing station in
+    both.** The B-17G card's side puts the wing LE at s ≈ 8.8 m and its plan
+    at s ≈ 10.5 m (a 1.7 m disagreement). A model cannot match both at 0.93.
+    Build to the side (the primary elevation) and report both IoUs; do not
+    slide the plan's wing and call the shifted mask the drawing. The same rule
+    applies when a high-resolution sheet's plan disagrees with its side (the
+    B-26 AN sheet): record the disagreement and use the view that agrees with
+    the printed dimensions.
+
+31. **Four engines need four prop contract nodes and a four-RPM visual.** Name
+    them `PropellerL1`, `PropellerR1`, `PropellerL2`, `PropellerR2` and extend
+    `AircraftVisual` (node list, `UpdateEngines` rpm3, prop-disc radius,
+    impostor length). The `engines[]` array order must match the node order,
+    because the visual maps index to node. Do not reuse `PropellerL`/`R` for
+    two of the four and leave the outers static.
+
+32. **Scheme `ppm` is the raster resolution, not the atlas size.** The shipped
+    schemes use 100–150 ppm; 1024 ppm on a 22 m aircraft allocates a
+    23k × 6k canvas and the paint generator is OOM-killed (SIGKILL 9) inside
+    the Blender bake. Match the existing types.
+
+33. **Revert terrain `.import` files after any Godot import.** The import
+    touches `game/assets/terrain/*.import`; they are not part of an aircraft
+    change. `git checkout --` them before the commit and keep the generated
+    aircraft `.import` files.
+
+34. **A thin protrusion the drawing does not carry shifts the score's global
+    alignment.** `blueprint_score.py` aligns each view by one translation for
+    the whole silhouette. The Lancaster's four tail-gun barrels stuck 0.45 m
+    past the drawn tail cone; the model's bbox grew from 21.13 to 21.59 m and
+    the best alignment moved 0.22 m aft, which put the whole wing chord in the
+    red/blue and cost ~6 top-IoU points (0.897) even though the wing matched.
+    Keep gun barrels, pitots and aerials inside the drawn envelope (or accept
+    that the score is measuring the protrusion, not the airframe), and check
+    the reported `offset_m` before blaming the shape.
+
+35. **The vertical compression of a recognition card applies to every view.**
+    The Lancaster card's side and front elevations are both squashed by the
+    same factor (~0.68): its front view is 4.42 m tall for a 6.25 m aircraft.
+    Measure the *published height against the drawn ground line* once and use
+    it for `views.side.span_m` and the front-view report. Do not "restore" the
+    side by the wheel diameter alone: on this card the main wheels are retracted
+    and the only ground reference is the tail wheel. A white hinge/panel line
+    that reaches the page border can also open the flood fill through the rear
+    fuselage; `close_px` 8 was not enough and 14 sealed it (side IoU 0.761 →
+    0.916 before the shape fixes).
+
+36. **Twin fins and four nacelles need explicit contract/geometry notes.**
+    The `Rudder` contract node is one object; for a twin-fin type make it an
+    empty at the mean hinge and parent `RudderL`/`RudderR` to it, and add both
+    meshes to `REQUIRED_NODES` beside `Rudder`. On a dihedral wing the two
+    nacelle pairs do not share a z: place the inner pair on the flat centre
+    section and the outer pair on the raised panel (the Lancaster's outers sit
+    0.42 m higher at 7°), or the outer engines float below the wing in the front
+    view. Four props use `PropellerL1/R1/L2/R2` in the same order as
+    `engines[]` (lesson 31).
+
+37. **Re-check the source overlay after every mask cleanup change.** Dimension
+    and extension lines can seal a real region against the aircraft and look
+    like a valid flood-fill outline. On the B-17G T.O. sheet, the diagonal
+    19'-1" leader closed a wedge above the concave dorsal fillet, while the
+    top extension line flattened the rounded fin cap; the resulting 0.940 IoU
+    was inflated because the leaked mask and model matched the same wedge.
+    Erase those drafting lines, ink the intended outline interior if internal
+    detail leaves it open, and inspect `mask-on-source` plus the tail/cap
+    overlay before accepting a score. Repeat the check on the plan for
+    extension lines that can close bays or move tips. The B-26B AN side showed
+    the same defect more subtly: its 258.134 in cap extension and 64.041 in
+    leaders formed a small trapezoid above the fin, with extra nose/cabin
+    callout stubs that changed the mask edge. Restore only short arcs of the
+    drawn cap after the erase; do not fill a broad hand-authored polygon.
+
+38. **A tier-B tricycle take-off result is a harness result, not an aero one.**
+    The headless autopilot (`Main.cs`) rolls the aircraft **clean** (no flap
+    selection) and applies a fixed **0.10 elevator** above `rotateSpeedMs`. On a
+    tricycle the elevator must unload the nose leg before the aircraft can
+    rotate: the required moment is `main_arm · W` (the CoG is that far ahead of
+    the main contact). The B-25J's 0.10 elevator gives about 9.6 kN·m at
+    51.5 m/s against the 76 kN·m needed for its 4.23 m nose arm, so it never
+    rotates (checked on `FlatGround`: flat, `OnGround` at 2.0 m, no pitch even
+    at 61 m/s), while a large elevator tail-strikes in the spring-damper gear.
+    Do not "fix" this with an absurd `cmElevatorPerRad` (the value needed here
+    is ~2.7, which would loop the aircraft in flight) or by moving the main gear
+    under the CoG. Re-run the B-26B on `FlatGround` before trusting a
+    comparison; its real-terrain run lifts at 64.1 m/s only because it reaches
+    the clean-stall lift-off speed before the runway end. The fix belongs in the
+    harness (a per-type take-off flap setting or a larger rotation input), which
+    is the spec 0013 lane, not in the aircraft data. Report the blocker with the
+    numbers instead of shipping a fake pass.
+
+39. **A stencil font's O can read as Q at gallery distance.** Black Ops One
+    (the shared code font) cuts a vertical slot through the top and bottom of
+    its O; at 0.5 m cap height on a fuselage the lower slot reads as a Q tail.
+    Close the glyph with a same-colour outline (`"outline": "<same colour>"`,
+    `"outline_m": 0.02` for a 0.5 m code, 0.01 m for a 0.16 m serial) or use a
+    closed-O font. Check the O on **both** sides: the port view is mirrored, and
+    a panel-line groove crossing the lower-right of the O can look like a Q even
+    when the albedo glyph is closed — move the code clear of the max-breadth
+    panel line (the B-25J's NO sits at z +0.55 m, above the z +0.22 m groove).
+
+40. **RAF serials go on the rear fuselage, not the fins.** A tapered fin clips
+    the string and the fin already carries the flash. Put the serial aft of the
+    roundel and ahead of (or below) the tailplane leading edge, at 6–8 in
+    (0.15–0.20 m) cap height, in the colour the photographs show; on the B-25J
+    the individual letter sits between the roundel and the serial, so check the
+    horizontal fit before choosing the font size. Cite the photograph in
+    `codes_note` (IWM CH 20598 for 320 Sqn Mitchells).
+
+
+41. **A solid card still leaks through its own white panel lines.** The He 111
+    FM 30-30 side view is a solid ink silhouette, but the wing-root fairing is
+    drawn as a thin white oval that opens to the background at its lower edge;
+    the flood fill ate the oval and the model's solid fairing was scored as
+    model-only over the hole. Per-view `close_px` (30 post-upsample px on the
+    side crop, not the whole page) sealed it; `fill_holes` handles genuinely
+    enclosed white detail but cannot help a leak. Check the mask-on-source for
+    white notches inside the skin, and keep the global closing small so
+    neighbouring views never weld.
 
 ---
 

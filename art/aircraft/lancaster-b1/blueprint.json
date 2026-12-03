@@ -1,0 +1,57 @@
+{
+  "source": "docs/art/reference/lancaster-b1/lancaster-b1-FM30-30-1943-card.jpg",
+  "source_url": "https://www.maritime.org/doc/id/fm30-30-air/sheet233.htm",
+  "author": "US War Department FM 30-30 / Navy Department BUAER 3, April 1943, sheet 233 (LANCASTER, R.A.F.)",
+  "license": "Public domain",
+  "note": "Public-domain US War Department recognition card (FM 30-30 / BUAER 3, April 1943; the scan is sheet 233 of the consolidated AN-OPNAV-P24-100 manual). Three solid silhouettes: front (top), plan (middle, nose UP the page) and side (bottom, nose LEFT). The card is a solid fill, not a halftone photograph: its black silhouettes carry no white national markings, so the flood fill of the drawing's own lines gives a closed mask. The page is a 1000 x 624 scan (about 9.7 px/m on the airframe), so the views are upsampled 6x before cropping. Crop coordinates are post-upsample pixels. The card's side elevation is vertically compressed (fin top to tail-wheel bottom is 48 px where the 6.25 m published height needs 61 px at the plan's scale), so views.side.span_m carries the published height and the extractor restores sy. The card's plan is drawn nose-up: rotate -90 (clockwise) makes it nose-right and flip_y puts starboard at the top. No typed silhouette_polygon.",
+  "threshold": 145,
+  "upsample": 6,
+  "close_px": 14,
+  "blob_min_px": 0,
+  "clean": {
+    "input": "docs/art/reference/lancaster-b1/lancaster-b1-FM30-30-1943-card.jpg",
+    "ops": []
+  },
+  "views": {
+    "side": {
+      "crop": [
+        4272,
+        2748,
+        5580,
+        3036
+      ],
+      "flip_x": true,
+      "length_m": 21.18,
+      "span_m": 5.21,
+      "close_px": 14,
+      "mask_blob_min_px": 800,
+      "note": "FM 30-30 side elevation, nose left, flipped to the canonical nose-right frame. Drawn with the undercarriage down and the fuselage top line level within 2 deg (the printed card has no ground line), so no rotate_deg. The card's side is vertically compressed; span_m = 6.25 m (published three-point height) restores the vertical scale (lesson 29)."
+    },
+    "top": {
+      "crop": [
+        3960,
+        1230,
+        5880,
+        2520
+      ],
+      "rotate": -90,
+      "flip_y": true,
+      "length_m": 21.18,
+      "span_m": 31.09,
+      "mask_blob_min_px": 800,
+      "note": "FM 30-30 plan, drawn nose-UP, rotated -90 (clockwise) to nose-right and flip_y to put starboard at the top. All four nacelles are drawn; the propeller blades are small edge-on slivers at the spinners. Span 102 ft 0 in and length 69 ft 6 in are printed on the card."
+    },
+    "front": {
+      "crop": [
+        3972,
+        636,
+        5868,
+        960
+      ],
+      "span_m": 31.09,
+      "close_px": 14,
+      "mask_blob_min_px": 800,
+      "note": "FM 30-30 front elevation, reported only. The card draws the propellers edge-on and the gear down; the score renders with blades and gear hidden, so the raw IoU is reported and explained."
+    }
+  }
+}

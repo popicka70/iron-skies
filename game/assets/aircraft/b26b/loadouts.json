@@ -1,0 +1,19 @@
+{
+  "loadouts": [
+    {
+      "name": "8x500lb-bay",
+      "releaseMode": "salvo",
+      "source": "B-26B Marauder medium-bomber fit: 4,000 lb of 500 lb GP bombs in the internal bomb bay (8 x 500 lb = 4,000 lb), two columns of four on the bay's internal stations. 449th BS/322nd BG B-26B-25-MA 'Flak-Bait' (the aircraft's paint) carried 500/1,000 lb GP bombs in the bay. Stations are body-frame estimates (origin at the CoG, +X forward, +Y right, +Z down); all stations are internal (bomb-bay, no drag while carried).",
+      "stations": [
+        { "store": "an-m64-500", "count": 1, "position": [1.2, -0.8, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [0.4, -0.8, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-0.4, -0.8, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-1.2, -0.8, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [1.2, 0.8, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [0.4, 0.8, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-0.4, 0.8, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-1.2, 0.8, 1.50], "internal": true }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,536 @@
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.Combat;
+
+/// <summary>
+/// One detonation, exposed so the game layer can render a blast (S5b). The list is a
+/// fixed ring reused every step, so <see cref="StoreSystem.Step"/> never allocates.
+/// </summary>
+public readonly record struct DetonationEvent(Vec3 Position, double Radius, double ExplosiveKg);
+
+/// <summary>
+/// Deterministic external-store simulation (spec 0011 S5 goals 3-4). It owns the stores
+/// still attached to the aircraft (mass and drag added to the airframe, CoG moment from
+/// each station's offset) and the stores already released (free projectiles: bombs fall
+/// with drag, rockets accelerate during the motor burn then coast). A store that reaches
+/// the ground detonates and damages every <see cref="DamageTarget"/> within its radius
+/// with a linear falloff; a drop tank is inert (it never explodes). Structures are not
+/// <see cref="DamageTarget"/>s yet, so they are not destructible (stated, S5b).
+///
+/// <para>Determinism: only <see cref="DeterministicMath"/> is used in
+/// <see cref="Step"/> (no <c>System.Math</c> transcendentals, no <c>float</c>, no FMA);
+/// the projectile pool and the event ring are preallocated, so a step allocates nothing.
+/// In multiplayer the server owns this system; clients render its results.</para>
+/// </summary>
+public sealed class StoreSystem
+{
+    private const int MaxFallingStores = 96;
+    private const int MaxEvents = 16;
+
+    /// <summary>Blast damage at the centre per kg of explosive (game parameter).</summary>
+    private const double DamagePerKgExplosive = 12.0;
+
+    private sealed class Station
+    {
+        public required StoreDefinition Store { get; init; }
+        public int Remaining;
+        public double FuelRemainingKg;
+        public Vec3 PositionBody;
+        public bool Internal;
+    }
+
+    private sealed class FallingStore
+    {
+        public bool Active;
+        public StoreDefinition Store = null!;
+        public Vec3 Position;
+        public Vec3 Velocity;
+        public double Age;
+        public double BurnRemaining;
+        public Vec3 ThrustDir;
+        public double FuzeDelay;
+        public bool Armed;
+        public bool Inert;
+    }
+
+    private readonly List<Station> _stations = new();
+    private readonly FallingStore[] _pool = new FallingStore[MaxFallingStores];
+    private readonly DetonationEvent[] _events = new DetonationEvent[MaxEvents];
+    private readonly List<DamageTarget> _targets = new();
+    private readonly ReleaseMode _mode;
+    private int _eventCount;
+    private bool _lastRelease;
+    private bool _lastJettison;
+
+    /// <summary>Number of stations still carrying at least one store.</summary>
+    public int RemainingStations
+    {
+        get
+        {
+            int n = 0;
+            for (int i = 0; i < _stations.Count; i++)
+            {
+                if (_stations[i].Remaining > 0)
+                {
+                    n++;
+                }
+            }
+
+            return n;
+        }
+    }
+
+    /// <summary>Total stores still attached (bombs + rockets + drop tanks).</summary>
+    public int RemainingStores
+    {
+        get
+        {
+            int n = 0;
+            for (int i = 0; i < _stations.Count; i++)
+            {
+                n += _stations[i].Remaining;
+            }
+
+            return n;
+        }
+    }
+
+    /// <summary>Mass of everything still attached (kg): each store plus drop-tank fuel.</summary>
+    public double AttachedMassKg
+    {
+        get
+        {
+            double mass = 0.0;
+            for (int i = 0; i < _stations.Count; i++)
+            {
+                Station s = _stations[i];
+                if (s.Remaining <= 0)
+                {
+                    continue;
+                }
+
+                mass += s.Remaining * s.Store.MassKg;
+                if (s.Store.IsDropTank)
+                {
+                    mass += s.FuelRemainingKg;
+                }
+            }
+
+            return mass;
+        }
+    }
+
+    /// <summary>
+    /// Extra drag area while carried (m²): the sum of <c>CdAttached·referenceArea</c>
+    /// over the external stations still loaded. Internal (bomb-bay) stations add no drag
+    /// (the bay doors are not modelled, so an internal store is simply shielded from the
+    /// airstream until released — stated, not hidden).
+    /// </summary>
+    public double AttachedDragArea
+    {
+        get
+        {
+            double area = 0.0;
+            for (int i = 0; i < _stations.Count; i++)
+            {
+                Station s = _stations[i];
+                if (s.Remaining > 0 && !s.Internal)
+                {
+                    area += s.Remaining * s.Store.CdAttached * s.Store.ReferenceAreaM2;
+                }
+            }
+
+            return area;
+        }
+    }
+
+    /// <summary>Fuel still held in the attached drop tanks (kg); 0 when none.</summary>
+    public double DropTankFuelKg
+    {
+        get
+        {
+            double fuel = 0.0;
+            for (int i = 0; i < _stations.Count; i++)
+            {
+                Station s = _stations[i];
+                if (s.Remaining > 0 && s.Store.IsDropTank)
+                {
+                    fuel += s.FuelRemainingKg;
+                }
+            }
+
+            return fuel;
+        }
+    }
+
+    /// <summary>Detonations produced by the most recent <see cref="Step"/> (for the game).</summary>
+    public int DetonationCount => _eventCount;
+
+    public DetonationEvent DetonationAt(int index) => _events[index];
+
+    /// <summary>Number of stores currently in free fall (for the game and the release test).</summary>
+    public int FallingCount
+    {
+        get
+        {
+            int n = 0;
+            for (int i = 0; i < MaxFallingStores; i++)
+            {
+                if (_pool[i].Active)
+                {
+                    n++;
+                }
+            }
+
+            return n;
+        }
+    }
+
+    private FallingStore? FallingAt(int index)
+    {
+        if (index < 0)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < MaxFallingStores; i++)
+        {
+            if (_pool[i].Active && index-- == 0)
+            {
+                return _pool[i];
+            }
+        }
+
+        return null;
+    }
+
+    public Vec3 FallingPositionAt(int index) => FallingAt(index)?.Position ?? Vec3.Zero;
+    public Vec3 FallingVelocityAt(int index) => FallingAt(index)?.Velocity ?? Vec3.Zero;
+    public double FallingAgeAt(int index) => FallingAt(index)?.Age ?? 0.0;
+
+    public StoreSystem(LoadoutDefinition? loadout, IReadOnlyDictionary<string, StoreDefinition>? catalogue)
+    {
+        _mode = loadout?.ReleaseMode ?? ReleaseMode.Single;
+        for (int i = 0; i < MaxFallingStores; i++)
+        {
+            _pool[i] = new FallingStore();
+        }
+
+        if (loadout is null || catalogue is null)
+        {
+            return;
+        }
+
+        foreach (StoreStation station in loadout.Stations)
+        {
+            if (!catalogue.TryGetValue(station.StoreId, out StoreDefinition? store))
+            {
+                throw new InvalidOperationException(
+                    $"loadout '{loadout.Name}': unknown store '{station.StoreId}'.");
+            }
+
+            _stations.Add(new Station
+            {
+                Store = store,
+                Remaining = station.Count,
+                FuelRemainingKg = store.IsDropTank ? station.Count * store.FuelCapacityKg : 0.0,
+                PositionBody = station.PositionBody,
+                Internal = station.Internal,
+            });
+        }
+    }
+
+    public void AddTarget(DamageTarget target) => _targets.Add(target);
+
+    /// <summary>
+    /// Draws up to <paramref name="requestedKg"/> from the attached drop tanks first
+    /// (spec 0011 S5 goal 3: drop tanks feed the engines first). Returns the mass taken;
+    /// the caller draws the remainder from the airframe's main tank.
+    /// </summary>
+    public double ConsumeFuel(double requestedKg)
+    {
+        if (requestedKg <= 0.0)
+        {
+            return 0.0;
+        }
+
+        double need = requestedKg;
+        for (int i = 0; i < _stations.Count && need > 0.0; i++)
+        {
+            Station s = _stations[i];
+            if (s.Remaining <= 0 || !s.Store.IsDropTank || s.FuelRemainingKg <= 0.0)
+            {
+                continue;
+            }
+
+            double take = DeterministicMath.Min(need, s.FuelRemainingKg);
+            s.FuelRemainingKg -= take;
+            need -= take;
+        }
+
+        return requestedKg - need;
+    }
+
+    /// <summary>
+    /// The gravitational moment of the attached stores about the CoG (body N·m), from
+    /// each station's mass offset <c>r × (0, 0, m·g)</c>. The CoG reference point itself
+    /// is not shifted (spec 0012 defers CoG travel); this applies the pitch/roll moment of
+    /// the offset mass so the aircraft noses toward a heavy forward or asymmetric load.
+    /// </summary>
+    public Vec3 AttachedGravityMomentBody()
+    {
+        Vec3 moment = Vec3.Zero;
+        for (int i = 0; i < _stations.Count; i++)
+        {
+            Station s = _stations[i];
+            if (s.Remaining <= 0)
+            {
+                continue;
+            }
+
+            double mass = s.Remaining * s.Store.MassKg;
+            if (s.Store.IsDropTank)
+            {
+                mass += s.FuelRemainingKg;
+            }
+
+            // r × (0, 0, m·g) = (y·m·g, −x·m·g, 0).
+            moment = new Vec3(
+                moment.X + s.PositionBody.Y * mass * Isa.Gravity,
+                moment.Y - s.PositionBody.X * mass * Isa.Gravity,
+                moment.Z);
+        }
+
+        return moment;
+    }
+
+    public void Step(
+        bool release, bool jettison,
+        Quat orientation, Vec3 position, Vec3 velocity,
+        IGroundSurface ground, double dt)
+    {
+        _eventCount = 0;
+
+        // Edge-triggered release so holding the button does not empty the aircraft in one
+        // tick (deterministic: the same input sequence gives the same result).
+        if (release && !_lastRelease)
+        {
+            Release(_mode, orientation, position, velocity);
+        }
+
+        if (jettison && !_lastJettison)
+        {
+            Jettison(orientation, position, velocity);
+        }
+
+        _lastRelease = release;
+        _lastJettison = jettison;
+
+        for (int i = 0; i < MaxFallingStores; i++)
+        {
+            FallingStore store = _pool[i];
+            if (!store.Active)
+            {
+                continue;
+            }
+
+            store.Age += dt;
+
+            // Current mass: constant before the burn, linearly decreasing during the burn
+            // (constant-thrust, linearly-decreasing-mass model — the standard solid-motor
+            // approximation), constant at the burnout value after.
+            double currentMass = store.Store.MassKg;
+            if (store.Store.IsRocket)
+            {
+                if (store.BurnRemaining > 0.0)
+                {
+                    double burnElapsed = store.Store.MotorBurnSeconds - store.BurnRemaining;
+                    currentMass = store.Store.MassKg
+                        - store.Store.PropellantMassKg * burnElapsed / store.Store.MotorBurnSeconds;
+                }
+                else
+                {
+                    currentMass = store.Store.MassKg - store.Store.PropellantMassKg;
+                }
+            }
+
+            // Rocket motor: thrust along the launch direction during the burn, then coast.
+            if (store.Store.IsRocket && store.BurnRemaining > 0.0)
+            {
+                double accel = store.Store.MotorThrustN / currentMass;
+                store.Velocity += store.ThrustDir * (accel * dt);
+                store.BurnRemaining -= dt;
+            }
+
+            // Gravity (ENU z is up).
+            store.Velocity = new Vec3(
+                store.Velocity.X,
+                store.Velocity.Y,
+                store.Velocity.Z - Isa.Gravity * dt);
+
+            // Free-fall drag: a = ½ρV²·CdFreeFall·A / m, opposing the velocity.
+            double speed = store.Velocity.Length;
+            if (speed > 0.1)
+            {
+                AtmosphereSample atm = Isa.Sample(DeterministicMath.Max(store.Position.Z, 0.0));
+                double dragAccel = 0.5 * atm.DensityKgM3 * speed * speed
+                    * store.Store.CdFreeFall * store.Store.ReferenceAreaM2 / currentMass;
+                double factor = DeterministicMath.Max(0.0, 1.0 - dragAccel * dt / speed);
+                store.Velocity *= factor;
+            }
+
+            store.Position += store.Velocity * dt;
+
+            double groundHeight = ground.HeightAt(store.Position.X, store.Position.Y);
+            if (store.Position.Z <= groundHeight)
+            {
+                if (store.Inert)
+                {
+                    store.Active = false;
+                    continue;
+                }
+
+                if (store.Store.FuzeDelaySeconds > 0.0 && !store.Armed)
+                {
+                    // Delayed fuze: the store comes to rest on the ground and burns the delay.
+                    store.Position = new Vec3(store.Position.X, store.Position.Y, groundHeight);
+                    store.Velocity = Vec3.Zero;
+                    store.Armed = true;
+                    store.FuzeDelay = store.Store.FuzeDelaySeconds;
+                }
+                else
+                {
+                    Detonate(store);
+                    store.Active = false;
+                }
+
+                continue;
+            }
+
+            if (store.Armed)
+            {
+                store.FuzeDelay -= dt;
+                if (store.FuzeDelay <= 0.0)
+                {
+                    Detonate(store);
+                    store.Active = false;
+                }
+            }
+        }
+    }
+
+    private void Release(ReleaseMode mode, Quat orientation, Vec3 position, Vec3 velocity)
+    {
+        if (mode == ReleaseMode.Salvo)
+        {
+            for (int i = 0; i < _stations.Count; i++)
+            {
+                Station s = _stations[i];
+                while (s.Remaining > 0)
+                {
+                    Spawn(s, orientation, position, velocity);
+                    s.Remaining--;
+                }
+            }
+
+            return;
+        }
+
+        int toRelease = mode == ReleaseMode.Pairs ? 2 : 1;
+        for (int i = 0; i < _stations.Count && toRelease > 0; i++)
+        {
+            Station s = _stations[i];
+            while (s.Remaining > 0 && toRelease > 0)
+            {
+                Spawn(s, orientation, position, velocity);
+                s.Remaining--;
+                toRelease--;
+            }
+        }
+    }
+
+    private void Jettison(Quat orientation, Vec3 position, Vec3 velocity)
+    {
+        for (int i = 0; i < _stations.Count; i++)
+        {
+            Station s = _stations[i];
+            while (s.Remaining > 0)
+            {
+                Spawn(s, orientation, position, velocity);
+                s.Remaining--;
+            }
+        }
+    }
+
+    private void Spawn(Station station, Quat orientation, Vec3 position, Vec3 velocity)
+    {
+        FallingStore? slot = FindFreeSlot();
+        if (slot is null)
+        {
+            return;
+        }
+
+        slot.Active = true;
+        slot.Store = station.Store;
+        slot.Position = position + orientation.Rotate(station.PositionBody);
+        slot.Velocity = velocity;
+        slot.Age = 0.0;
+        slot.BurnRemaining = station.Store.MotorBurnSeconds;
+        slot.ThrustDir = orientation.Rotate(Vec3.UnitX);
+        slot.FuzeDelay = 0.0;
+        slot.Armed = false;
+        slot.Inert = station.Store.IsDropTank;
+    }
+
+    private FallingStore? FindFreeSlot()
+    {
+        for (int i = 0; i < MaxFallingStores; i++)
+        {
+            if (!_pool[i].Active)
+            {
+                return _pool[i];
+            }
+        }
+
+        return null;
+    }
+
+    private void Detonate(FallingStore store)
+    {
+        double radius = store.Store.DamageRadiusM;
+        double maxDamage = store.Store.ExplosiveMassKg * DamagePerKgExplosive;
+        for (int i = 0; i < _targets.Count; i++)
+        {
+            DamageTarget target = _targets[i];
+            if (!target.Alive)
+            {
+                continue;
+            }
+
+            double dx = target.Position.X - store.Position.X;
+            double dy = target.Position.Y - store.Position.Y;
+            double dz = target.Position.Z - store.Position.Z;
+            double distance = DeterministicMath.Sqrt(dx * dx + dy * dy + dz * dz);
+            if (distance >= radius)
+            {
+                continue;
+            }
+
+            // Linear falloff: full damage at the centre, zero at the radius.
+            double falloff = 1.0 - distance / radius;
+            target.Health -= maxDamage * falloff;
+            if (target.Health < 0.0)
+            {
+                target.Health = 0.0;
+            }
+        }
+
+        if (_eventCount < MaxEvents)
+        {
+            _events[_eventCount++] = new DetonationEvent(
+                store.Position, radius, store.Store.ExplosiveMassKg);
+        }
+    }
+}

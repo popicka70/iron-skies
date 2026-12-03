@@ -1,0 +1,936 @@
+# Era rules for England outside the south-east and for Wales, June 1944
+# (spec 0010 region R11 england-wales-1944).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Copied from era/england.toml (R04 south-east England) so the R04 rules stay
+# byte-identical; the key structure is identical and every deviation is
+# commented below. One era and one palette cover the whole bundle: the
+# palette's eight variants per archetype carry the regional range (Midlands
+# red brick, Pennine stone, Cotswold limestone, East Anglian flint/pantile,
+# Welsh stone/slate), because the era format has no latitude-dependent
+# archetype defaults.
+#
+# Cities heavily bombed and rebuilt (Coventry, Plymouth, Bristol, Hull,
+# Liverpool, Birmingham, Swansea) keep their post-war rebuilding of the old
+# street pattern as stand-ins, exactly like Caen and R09/R10: there is no ruin
+# rule. The rules below remove only clear post-war new towns, estates,
+# airports, power stations and motorway service areas outside the historic
+# cores.
+
+region = "englisch"          # era key (year-less), spec 0010 region id is england-wales-1944
+year = 1944
+palette = "englisch"         # game/assets/structures/palettes/englisch.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = ["lighthouse", "water_tower", "windmill", "chimney"]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 Britain: 5 storeys. Inner London's period mansion blocks and
+# City warehouses are 6-8 storeys, so the City/West End core raises the cap to
+# 8 (`levels_core` below); everywhere else 5 applies, which also removes the
+# post-war 6+ storey town-centre blocks in Canterbury, Oxford and the suburbs.
+max_levels = 5
+# Only retail zones drop outright. The City of London is mapped
+# landuse=commercial over most of its blocks: the diagnosis box at 51.514,-0.092
+# keeps 861 footprints with `retail, commercial`, 2,123 with `retail` only. The
+# controls move by 0.0 % (Canterbury), +0.3 % (Clapham), +0.2 % (Edgware) and
+# +1.2 % of a 285-building village (Chilham). Modern offices still fall to
+# `large_modern` (office > 2,000 m²), `modern_halls` (industrial/commercial
+# halls > 2,500 m²), `modern_slabs` and the levels cap; retail parks stay
+# dropped by `retail`.
+landuse = ["retail"]
+# Industrial landuse is deliberately *not* dropped here: 1944 works, docks and
+# railway buildings sit in it. Modern halls there are handled by `modern_halls`.
+
+[drop.levels_core]
+# The storey cap inside the historic core of the named city, keyed by the
+# nearest place=city|town node's OSM name so it does not leak to the region's
+# other cathedral cities (Canterbury, Chichester, Winchester, Oxford all have
+# `place=city` nodes). 3,000 m from the London node (Charing Cross) covers the
+# City, Westminster, Holborn, Marylebone and Southwark — the 1944 6-8 storey
+# stock: County Hall 6-7, Unilever House 6, the City's 1930s office blocks.
+# Absent table = off (other regions byte-identical).
+max_levels = 8
+radius_m = 3000
+names = ["London", "City of London", "City of Westminster"]
+
+[drop.modern_slabs]
+# Post-war apartment bars and office towers (playbook §5.3). Diagnosed 2 km
+# boxes: Thamesmead (51.500,0.120) and the Aylesbury Estate (51.485,-0.085) are
+# 1960s-70s estate bars 60-120 m long, mostly `building=yes`/`residential` with
+# no `building:levels`; Canary Wharf's towers are 20-40 storeys. The City/West
+# End core keeps period blocks through `levels_core`; outside it a 60 m bar is
+# post-war. Industrial/railway/port zones are excluded (a long goods shed is a
+# hall, not a slab).
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest Thamesmead/Aylesbury bar measured
+min_levels = 5               # 5 storeys: the lowest 1960s slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 60     # a 60 m building=yes/residential bar outside the core
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# city 3000 m = the `levels_core` radius (the 1944 core); town 600 m keeps the
+# old high street of a suburban town (Woolwich, Kingston, Richmond) while the
+# 1960s estates around it go — the Paris figure, because a British post-war
+# estate sits around its own modern place=town node just like Sarcelles.
+core_radius_m = { city = 3000, town = 600 }
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the Heathrow perimeter sheds and the Thames Gateway
+# distribution parks are 3,000-20,000 m² `building=industrial`/`warehouse` in
+# landuse=industrial; period docks, railway goods sheds and named mills stay.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+# R11: `aeroway` protects every mapped hangar/apron building from the hall rule
+# while the post-war airport circles still remove modern terminals; the name
+# list keeps the period works the brief names (Rolls-Royce Derby, Castle
+# Bromwich, the Don Valley steelworks, Barrow shipyard, Liverpool docks) even
+# when they are mapped as plain `building=industrial` with no `man_made`.
+keep_tags = ["railway", "aeroway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Mill", "Station", "Works", "Maltings", "Brewery",
+  # R11 1944 works and yards named in the brief:
+  "Rolls-Royce", "Rolls Royce", "Castle Bromwich", "Fort Dunlop", "Longbridge",
+  "Don Valley", "Steelworks", "Steel Works", "Forgemasters", "Shipyard", "Docks", "Dockyard",
+  "Albert Dock", "Barrow", "Vickers", "Armstrong", "Whitworth", "Ruston",
+  "English Electric", "Metropolitan-Vickers", "Avro", "Handley Page",
+  "De Havilland", "Supermarine", "Rootes", "Morris", "Austin", "Wolseley",
+  "Riley", "Daimler", "BSA", "Cadbury", "Bournville", "Bass", "Worthington",
+  "Marston", "Mitchells", "Airfield", "Aerodrome", "RAF", "Hangar",
+]
+
+[drop.new_towns]
+# The Mark I/II new towns are the one thing the 1975 GHSL mask and the storey
+# cap cannot see: they are low-rise, in the 1975 built-up mask, and OSM almost
+# never carries `start_date` on their houses (diagnosis: 0.0-0.3 % of footprints
+# in the Crawley/Harlow/Stevenage/Basildon/Bracknell 2 km boxes). Each entry is
+# the *old* settlement around which the new town was built: a footprint inside
+# `radius_m` of it is post-war unless it is inside `keep_core_m` (the pre-war
+# high street/village). Entries are lat/lon and are projected once per build
+# (`prepare_era_sites`), like the OSM geometry. Absent table = rule off (other
+# regions byte-identical).
+#
+# 2 km box kept before -> after: Crawley 5,321 -> 1,005 (old High Street core),
+# Harlow 1,481 -> 17 (the box is all new town; the 17 are heritage-listed),
+# Stevenage 4,950 -> 352, Basildon 1,056 -> 10, Bracknell 704 -> 35,
+# Hemel Hempstead 2,717 -> 386, Hatfield 5,281 -> 801. Control: Welwyn Garden
+# City (not listed, built 1920) 4,181 -> 4,163 (generic rules only).
+#
+# Deliberately absent: Welwyn Garden City — designated in 1948 but built from
+# 1920, so its fabric is period; Letchworth (1903) likewise.
+[[drop.new_towns.site]]
+name = "Crawley"
+lat = 51.1150
+lon = -0.1905              # old Crawley High Street
+radius_m = 3200
+keep_core_m = 450
+
+# Core-only entries: radius_m == keep_core_m, so the entry drops nothing of its
+# own but protects the pre-war village core it names from the wide circle above.
+[[drop.new_towns.site]]
+name = "Crawley (Ifield)"
+lat = 51.1235
+lon = -0.2015              # Ifield village, absorbed by the new town
+radius_m = 400
+keep_core_m = 400
+
+[[drop.new_towns.site]]
+name = "Crawley (Three Bridges)"
+lat = 51.1170
+lon = -0.1610              # Three Bridges, absorbed by the new town
+radius_m = 400
+keep_core_m = 400
+
+[[drop.new_towns.site]]
+name = "Harlow"
+lat = 51.7830
+lon = 0.1330               # Old Harlow (the pre-war market village)
+radius_m = 4400
+keep_core_m = 450
+
+[[drop.new_towns.site]]
+name = "Stevenage"
+lat = 51.9055
+lon = -0.2020              # Old Stevenage High Street
+radius_m = 3000
+keep_core_m = 450
+
+[[drop.new_towns.site]]
+name = "Hemel Hempstead"
+lat = 51.7520
+lon = -0.4720              # Old Town (High Street)
+radius_m = 3500
+keep_core_m = 450
+
+[[drop.new_towns.site]]
+name = "Hatfield"
+lat = 51.7630
+lon = -0.2230              # old town centre
+radius_m = 2500
+keep_core_m = 400
+
+[[drop.new_towns.site]]
+name = "Basildon"
+lat = 51.5725
+lon = 0.4225               # old Basildon village (St Martin's); Laindon is 500 m away
+radius_m = 5200
+keep_core_m = 650
+
+[[drop.new_towns.site]]
+name = "Basildon (Pitsea)"
+lat = 51.5645
+lon = 0.5075               # old Pitsea village core
+radius_m = 1800
+keep_core_m = 400
+
+[[drop.new_towns.site]]
+name = "Bracknell"
+lat = 51.4155
+lon = -0.7530              # old Bracknell village
+radius_m = 2800
+keep_core_m = 400
+
+# --- R11 additions (England outside the south-east and Wales) -----------------
+# The same Mark I/II new-town fabric as R04's Crawley/Harlow. Coordinates and
+# before -> after counts are from the R11 2 km diagnosis boxes; the old
+# settlement cores are core-only entries so the pre-war high street survives.
+#
+# Milton Keynes falls inside R04's snapped rectangle (local north 312,614 m,
+# R04's north edge 320,000 m), so R04 owns its cells and these entries are
+# inert in R11. They stay so an R04 rebuild on era/englisch applies the same
+# new-town rule; the R11 diagnosis reports zero owned footprints in its box.
+[[drop.new_towns.site]]
+name = "Milton Keynes"
+lat = 52.0400
+lon = -0.7600              # central Milton Keynes, designated 1967
+radius_m = 7000
+keep_core_m = 0
+
+[[drop.new_towns.site]]
+name = "Milton Keynes (Bletchley)"
+lat = 51.9940
+lon = -0.7350              # old Bletchley town core
+radius_m = 700
+keep_core_m = 700
+
+[[drop.new_towns.site]]
+name = "Milton Keynes (Wolverton)"
+lat = 52.0630
+lon = -0.8200              # railway town core
+radius_m = 600
+keep_core_m = 600
+
+[[drop.new_towns.site]]
+name = "Milton Keynes (Stony Stratford)"
+lat = 52.0570
+lon = -0.8530              # old market town
+radius_m = 500
+keep_core_m = 500
+
+[[drop.new_towns.site]]
+name = "Milton Keynes (Newport Pagnell)"
+lat = 52.0870
+lon = -0.7220              # old market town
+radius_m = 600
+keep_core_m = 600
+
+[[drop.new_towns.site]]
+name = "Milton Keynes (Woburn Sands)"
+lat = 52.0150
+lon = -0.6500              # old village on the sandy ridge
+radius_m = 400
+keep_core_m = 400
+
+[[drop.new_towns.site]]
+name = "Telford"
+lat = 52.6760
+lon = -2.4470              # central Telford, designated 1968
+radius_m = 4500
+keep_core_m = 0
+
+[[drop.new_towns.site]]
+name = "Telford (Wellington)"
+lat = 52.7010
+lon = -2.5170              # old market town
+radius_m = 600
+keep_core_m = 600
+
+[[drop.new_towns.site]]
+name = "Telford (Oakengates)"
+lat = 52.6950
+lon = -2.4500              # old mining town
+radius_m = 500
+keep_core_m = 500
+
+[[drop.new_towns.site]]
+name = "Telford (Dawley)"
+lat = 52.6640
+lon = -2.4670              # old mining town
+radius_m = 500
+keep_core_m = 500
+
+[[drop.new_towns.site]]
+name = "Telford (Madeley)"
+lat = 52.6390
+lon = -2.4480              # old mining town
+radius_m = 500
+keep_core_m = 500
+
+[[drop.new_towns.site]]
+name = "Telford (Ironbridge)"
+lat = 52.6280
+lon = -2.4850              # 18th-century iron town, period fabric
+radius_m = 500
+keep_core_m = 500
+
+[[drop.new_towns.site]]
+name = "Warrington (Birchwood)"
+lat = 53.4250
+lon = -2.5300              # 1960s new town east of Warrington
+radius_m = 1700
+keep_core_m = 0
+
+[[drop.new_towns.site]]
+name = "Warrington old town"
+lat = 53.3900
+lon = -2.5900              # pre-war market town core
+radius_m = 800
+keep_core_m = 800
+
+[drop.post_war_estates]
+# London County Council overspill estates with no old settlement to keep: the
+# same circle mechanism as `new_towns`, but there is no pre-war core inside the
+# site, so `keep_core_m = 0`. Thamesmead (1967) was Erith marshes in 1944; the
+# diagnosis box kept 3,350 footprints under the generic rules, of which 2,489
+# were low-rise 1970s houses classified as farmhouses; with this table 3,350 ->
+# 253, the survivors being Abbey Wood's pre-war houses. The Aylesbury Estate
+# needs no site: its long 1960s bars are already `slab` (164 in the box) and
+# its period Walworth terraces must stay (3,027 kept of 3,726).
+[[drop.post_war_estates.site]]
+name = "Thamesmead"
+lat = 51.4995
+lon = 0.1150
+radius_m = 1800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Thamesmead East"
+lat = 51.5035
+lon = 0.1400
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Abbey Wood"
+lat = 51.4907
+lon = 0.1077              # pre-war Abbey Wood village core
+radius_m = 400
+keep_core_m = 400
+
+# --- R11 additions ------------------------------------------------------------
+# Peterborough's 1960s-70s township estates on the city's outskirts; the old
+# cathedral city and its Victorian terraces are not in these circles.
+[[drop.post_war_estates.site]]
+name = "Peterborough Orton"
+lat = 52.5480
+lon = -0.3000
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Peterborough Bretton"
+lat = 52.5900
+lon = -0.2850
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Peterborough Paston"
+lat = 52.5980
+lon = -0.2450
+radius_m = 800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Peterborough Ravensthorpe"
+lat = 52.5820
+lon = -0.2750
+radius_m = 600
+keep_core_m = 0
+
+# Sheffield Park Hill (1957-61), the first British deck-access council estate.
+# The brief's 53.379,-1.461 is the OSM "Park Hill" place node, which sits
+# between the station and the flats; the estate itself is at 53.379,-1.4551.
+# A 450 m circle there drops the flats but leaves the 1870s station (470 m
+# west) and the town hall (970 m west) outside; the original 600 m circle at
+# -1.461 caught both (diag1 detail: Sheffield Town Hall and Sheffield Station
+# were dropped as `estate`).
+[[drop.post_war_estates.site]]
+name = "Sheffield Park Hill"
+lat = 53.3790
+lon = -1.4551
+radius_m = 450
+keep_core_m = 0
+
+# Period buildings inside the Park Hill circle: the 19th-century Shrewsbury
+# Hospital (5 storeys) and Hyde Park Terrace (4-storey terrace) are 177-233 m
+# from the estate centre. Core-only entries protect them; the station (637 m)
+# and town hall (974 m) are outside the 450 m circle after the move from the
+# brief's -1.461 node (diag1 had dropped all four).
+[[drop.post_war_estates.site]]
+name = "Sheffield (Shrewsbury Hospital)"
+lat = 53.377293
+lon = -1.457021
+radius_m = 200
+keep_core_m = 200
+
+[[drop.post_war_estates.site]]
+name = "Sheffield (Hyde Park Terrace)"
+lat = 53.380510
+lon = -1.454169
+radius_m = 200
+keep_core_m = 200
+
+# Birmingham Bull Ring (1964) and Spaghetti Junction (1972). The interchange
+# ground is mostly road, so the circle only catches the post-war buildings.
+[[drop.post_war_estates.site]]
+name = "Birmingham Bull Ring"
+lat = 52.4770
+lon = -1.8940
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Birmingham Spaghetti Junction"
+lat = 52.5120
+lon = -1.8610
+radius_m = 600
+keep_core_m = 0
+
+# Cardiff Bay redevelopment (1980s-2000s) on the old Bute docks. Butetown's
+# pre-war streets are a core-only entry; the dock warehouses are period.
+[[drop.post_war_estates.site]]
+name = "Cardiff Bay"
+lat = 51.4620
+lon = -3.1650
+radius_m = 1400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Cardiff Bay (Butetown)"
+lat = 51.4680
+lon = -3.1720              # pre-war Butetown/Tiger Bay streets
+radius_m = 600
+keep_core_m = 600
+
+# Post-war power stations. They are large industrial masses that the generic
+# hall rule can see only when OSM tags the building; the circles also remove
+# the turbine halls, coal plant and ancillary buildings that carry no tag.
+[[drop.post_war_estates.site]]
+name = "Sizewell nuclear power station"
+lat = 52.2140
+lon = 1.6200               # Sizewell A, 1960s; Sizewell B, 1990s
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Hinkley Point nuclear power station"
+lat = 51.2090
+lon = -3.1300              # Hinkley Point A 1965, B 1970s
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Wylfa nuclear power station"
+lat = 53.4160
+lon = -4.4820              # Wylfa, 1963-71, Anglesey
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Drax power station"
+lat = 53.7360
+lon = -0.9960              # Drax, 1967-74
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Ratcliffe power station"
+lat = 52.8650
+lon = -1.2550              # Ratcliffe-on-Soar, 1963-70
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Didcot power station"
+lat = 51.6240
+lon = -1.2640              # Didcot A, 1964-70
+radius_m = 1000
+keep_core_m = 0
+# Didcot also falls inside R04's rectangle (E -71,337 m, N 265,405 m), so this
+# circle is inert in R11; it stays for an R04 rebuild with era/englisch.
+
+# Motorway service areas built with the M1/M6/M4 after 1958. The motorway
+# carriageways and slip roads already fall to the `[roads] drop` class, so the
+# interchange geometry disappears; the service buildings (hotels, restaurants,
+# filling stations, lodges) are ordinary `building=...` masses that no generic
+# rule can separate from period roadside development. These tight circles use
+# the same post-war-site mechanism as the estates (the manifest reason is
+# `estate`; the pipeline has no separate service kind). Sites inside R04's
+# rectangle (Newport Pagnell, Toddington, Reading, Heston, Winchester) are not
+# listed here because R04 owns them.
+[[drop.post_war_estates.site]]
+name = "Watford Gap services (M1)"
+lat = 52.3077
+lon = -1.1205
+radius_m = 450
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Leicester Forest East services (M1)"
+lat = 52.6220
+lon = -1.2050
+radius_m = 450
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Woodall services (M1)"
+lat = 53.315577
+lon = -1.283290
+radius_m = 500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Woolley Edge services (M1)"
+lat = 53.621215
+lon = -1.548068
+radius_m = 500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Keele services (M6)"
+lat = 52.9930
+lon = -2.2900
+radius_m = 450
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Charnock Richard services (M6)"
+lat = 53.631105
+lon = -2.691046
+radius_m = 500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Sandbach services (M6)"
+lat = 53.142070
+lon = -2.401904
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Knutsford services (M6)"
+lat = 53.3000
+lon = -2.4000
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Corley services (M6)"
+lat = 52.471374
+lon = -1.545956
+radius_m = 500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Leigh Delamere services (M4)"
+lat = 51.509602
+lon = -2.159533
+radius_m = 500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Magor services (M4)"
+lat = 51.587768
+lon = -2.836050
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Sarn services (M4)"
+lat = 51.534773
+lon = -3.576497
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Pont Abraham services (M4)"
+lat = 51.746563
+lon = -4.065444
+radius_m = 400
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports that did not exist (or were farmland) in 1944. The rule is narrower
+# than the new-town one: it drops only `aeroway=terminal|hangar` footprints
+# inside the site, because the wartime RAF stations are the game's bases and
+# must survive (Biggin Hill, Kenley, Northolt, Hornchurch, Southend, Stansted,
+# Luton, Manston, Tangmere, Westhampnett are *not* listed). The villages
+# around Heathrow (Longford, Harmondsworth, Sipson) are not aeroway-tagged and
+# stay. Gatwick's 1936 Beehive terminal is the one genuine airport building in
+# the region: it carries heritage=yes (kept by [keep]) and no aeroway tag, so
+# `keep_name_contains` is only a second line of defence if that ever changes.
+aeroway = ["terminal", "hangar"]
+
+[[drop.post_war_airports.site]]
+name = "Heathrow"
+lat = 51.4700
+lon = -0.4543              # opened 1946 as London Airport; 1944 = Fairey's Great West Aerodrome
+radius_m = 4000
+
+[[drop.post_war_airports.site]]
+name = "Gatwick"
+lat = 51.1537
+lon = -0.1821              # 1950s airport around the 1936 Beehive; the racecourse field was there in 1944
+radius_m = 2200
+keep_name_contains = ["Beehive"]
+
+[[drop.post_war_airports.site]]
+name = "London City"
+lat = 51.5048
+lon = 0.0492               # 1987, on the King George V Dock
+radius_m = 1200
+
+# --- R11 additions ------------------------------------------------------------
+# Only the post-war terminal buildings drop. Manchester Ringway, Birmingham
+# Elmdon and RAF Castle Donington (East Midlands) all had wartime airfield
+# fabric, so these sites list `terminal` alone and leave the period hangars
+# and technical buildings for the airfield keep rules.
+[[drop.post_war_airports.site]]
+name = "Manchester Airport terminal"
+lat = 53.3650
+lon = -2.2720              # Ringway 1938; the modern terminals are 1960s-90s
+radius_m = 2200
+aeroway = ["terminal"]
+building = ["terminal", "transportation", "hangar"]
+
+[[drop.post_war_airports.site]]
+name = "East Midlands Airport terminal"
+lat = 52.8310
+lon = -1.3280              # RAF Castle Donington 1943; airport 1965
+radius_m = 2200
+aeroway = ["terminal"]
+building = ["terminal", "transportation", "hangar"]
+
+[[drop.post_war_airports.site]]
+name = "Birmingham Airport terminal"
+lat = 52.4540
+lon = -1.7480              # Elmdon 1939; the modern terminal is post-war
+radius_m = 1800
+aeroway = ["terminal"]
+building = ["terminal", "transportation", "hangar"]
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. London's trams ran
+# until 1952 (playbook §5.3: check the city), so `tram` is kept here; the
+# Underground is mostly tunnel=yes and its surface sections are `subway`,
+# which stays out of `keep` (a tube line drawn as a surface ribbon would be
+# wrong where OSM omits the tunnel tag).
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The Queen Elizabeth II Bridge (1991, cable-stayed, no deck start_date) is
+# dropped through its man_made=bridge area; the Dartford tunnel is a tunnel.
+drop_structures = ["cable-stayed", "extradosed"]
+# R11 named crossings, verified against the pinned England/Wales extracts
+# (2026-12-01). The deck way ids and the tags that justify each decision:
+# * Clifton Suspension Bridge (1864) way 3578235: `bridge=yes`,
+#   `bridge:structure=suspension`, no date; kept.
+# * Royal Albert Bridge, Saltash (1859): relation 9127200 (`type=bridge`,
+#   heritage) and deck ways 181477791/259080038/259080039/703397865
+#   (`bridge=viaduct|yes`, `railway=rail`, `bridge:name=Royal Albert Bridge`);
+#   undated and kept.
+# * Britannia Bridge (1850; rebuilt 1972-80 on the same piers): the modern
+#   road deck is way 36934852 (`bridge=yes`, `highway=primary`) and the
+#   `man_made=bridge` area 180761465 carries `bridge:structure=arch`; the id
+#   is listed in `keep` so the same-site rebuild is explicit.
+# * The Iron Bridge, Ironbridge (1781): ways 33181114 (pedestrian, wikidata
+#   Q99200) and 8606066 (footway). Pedestrian/footway decks are not drawn by
+#   the generic road class, so the id is listed in `keep` to draw a period
+#   minor deck.
+# * Ribblehead Viaduct (1874): the named `man_made=bridge` area is 672053667;
+#   the Settle-Carlisle rail deck is the line way (kept; `bridge=viaduct`,
+#   `bridge:structure=arch`). No date.
+# * Tamar road bridge (1961): ways 155866686 (suspension, trunk, oneway=no),
+#   169351127 and 187533272 (cantilever links). Undated in OSM, so `drop`
+#   lists them; the 1859 Royal Albert rail bridge alongside stays.
+# * Silver Jubilee Bridge, Runcorn-Widnes (1961): ways 5007045, 105572903,
+#   105572904, 132451826, 606427389, 1050368106, 1181415437, all undated
+#   suspension/primary or footway; `drop`. The 1868 Runcorn railway bridge
+#   (St Helens & Runcorn Gap Railway, `bridge=yes`, `railway=abandoned`) stays.
+# * Severn Bridge (1966) ways 3390433/28124022 and the Second Severn/Prince of
+#   Wales Bridge (1996) ways 2954403/2954405/3391373/22978997 are motorway or
+#   motorway_link decks and drop with the road class; the 1996 decks also carry
+#   `start_date=1996-06-05`.
+# * Humber Bridge (1981) ways 3996808/4063883 are `highway=trunk`, oneway=yes
+#   suspension decks; they drop with `drop_oneway_trunk`, and are listed in
+#   `drop` for the record. Way 975649537 is the service/footway deck.
+# * Menai Suspension Bridge (1826): OSM maps the deck ways named "Menai Bridge"
+#   (948627593, 1152365992, 1152365994, 1152366000) as `highway=primary`
+#   **without** `bridge=yes`, and the `man_made=bridge` area 562754411 is
+#   metadata only, so the generic network draws no deck. There is no
+#   suspension landmark kind; this needs a landmark recipe or an OSM deck fix
+#   (R11 follow-up), and is not in these lists.
+keep = [
+  # Clifton Suspension Bridge (1864).
+  3578235,
+  # Royal Albert Bridge, Saltash (1859).
+  181477791, 259080038, 259080039, 703397865,
+  # Britannia Bridge: 1972-80 rebuild on the 1850 site.
+  36934852,
+  # The Iron Bridge (1781): pedestrian/footway decks.
+  33181114, 8606066,
+]
+drop = [
+  # Tamar road bridge (1961).
+  155866686, 169351127, 187533272,
+  # Silver Jubilee Bridge, Runcorn-Widnes (1961).
+  5007045, 105572903, 105572904, 132451826, 606427389, 1050368106, 1181415437,
+  # Humber Bridge (1981) suspension decks.
+  3996808, 4063883, 975649537,
+]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 Britain (250/500/1000/3000, London 8000). The rank radii are
+# 3,000 m for every city; the London node gets 8,000 m by name below, because
+# the inner suburbs (Clapham, Camberwell, the Isle of Dogs) must classify as a
+# city rather than rural, while 8,000 m for every city would treat the villages
+# within 8 km of Canterbury, Chichester and Winchester as town fabric.
+settlement_radius_m = { hamlet = 250, village = 500, town = 1000, city = 3000 }
+# Playbook §5.2's London radius, applied to the place=city node *named* London
+# only. R04 owns London's objects, but the line stays so the R11 file is a
+# faithful extension of R04 and any object on the seam classifies identically.
+# R11's regional centres get the same treatment by name: the 19th-century
+# belts of Birmingham, Manchester, Liverpool, Leeds, Sheffield, Bristol,
+# Cardiff, Nottingham, Leicester, Coventry, Hull, Stoke, Derby, Southampton,
+# Portsmouth and Plymouth are continuous fabric beyond the 3 km rank radius.
+# Every entry only *raises* a radius; the cathedral cities (York, Chester,
+# Lincoln, Bath, Oxford, Cambridge, Salisbury, Norwich, Gloucester, Worcester,
+# Exeter) keep the rank city radius so their surrounding villages do not
+# classify as town fabric.
+settlement_radius_names = { London = 8000, Birmingham = 5000, Manchester = 5000, Liverpool = 4000, Leeds = 4000, Sheffield = 3500, Bristol = 3500, Nottingham = 3500, Cardiff = 3500, Leicester = 3500, Coventry = 3500, "Stoke-on-Trent" = 3500, Wolverhampton = 3500, Derby = 3500, Southampton = 3500, Portsmouth = 3500, Plymouth = 3500, Swansea = 3500, Newport = 3500, Exeter = 3500, Gloucester = 3500, Worcester = 3500, "Merthyr Tydfil" = 2500, Pontypridd = 2500, Wrexham = 2000, Shrewsbury = 2000, Chesterfield = 2000, Doncaster = 2000, Grimsby = 2000, Scunthorpe = 2000, Aberystwyth = 1500, Rhyl = 1500, Llandudno = 1500 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# Opt-in settlement class from the 1975 built-up *density* around a footprint,
+# so continuous urban fabric is urban whatever its distance from a `place`
+# node (R04 follow-up). The 8,000 m London radius reaches Clapham but not the
+# 1944 conurbation at Edgware, Kingston, Bromley and Ilford; those boxes
+# classified as rural (farmhouse/barn) and the settlement/density cap followed
+# the wrong class. The mean GHS-BUILT-S fraction over a 3×3 grid of ±400 m
+# samples is 0.40–0.50 at every outer-London box and 0.02–0.09 at the rural
+# controls (Chilham, Shere, Turville), so 0.30 is a clean town threshold;
+# 0.50 promotes the densest boxes (Ilford, Croydon) to city. Only raises the
+# class, never lowers it. Absent table = off (other regions byte-identical).
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 Britain: 55/35/20/6 per hectare; the smallest go first.
+max_per_ha = { city = 55, town = 35, village = 20, rural = 6 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# Playbook §6: 35-45° pitch, clay tile dominant with slate; the 1930s semi and
+# inter-war detached are pre-war and stay. 5.2 m eave = two storeys.
+eave_m = 5.2
+roofs = ["gable", "hip", "gable"]
+pitch = [35, 45]
+
+[archetypes.townhouse]
+# Playbook §6: the Victorian/Edwardian brick terrace, 2-3 storeys (7.5 m eave),
+# slate gable roofs; bay windows are the style 2 window grid's job, not a box.
+eave_m = 7.5
+roofs = ["gable", "gable", "gable", "hip"]
+pitch = [35, 45]
+
+[archetypes.apartment]
+# London mansion block, 5-6 storeys (15 m eave), slate/mansard; `levels_core`
+# keeps the 6-8 storey City/West End blocks that `max_levels` would remove.
+eave_m = 15.0
+roofs = ["mansard", "hip", "hip", "gable"]
+pitch = [35, 45]
+
+[archetypes.farmhouse]
+# Kent/Sussex farmhouse: steep clay tile or thatch roof, half-hipped gables.
+eave_m = 4.8
+roofs = ["gable", "half_hip", "gable"]
+pitch = [45, 55]
+
+[archetypes.barn]
+eave_m = 5.0
+roofs = ["gable", "gable", "half_hip"]
+pitch = [40, 50]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# English parish church: low-pitched lead/slate nave roof, embattled or tiled.
+eave_m = 11.0
+roofs = ["gable"]
+pitch = [40, 50]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [40, 50]
+
+[archetypes.church_tower]
+# Square tower with a very steep spire or a flat parapet (pyramid).
+eave_m = 24.0
+roofs = ["spire", "pyramid"]
+pitch = [65, 75]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.castle]
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [40, 55]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["hip", "mansard"]
+pitch = [40, 55]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [40, 55]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+eave_m = 8.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+# RAF Bellman/Blister hangars have curved roofs; the 1930s C-type sheds gable.
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+eave_m = 10.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+eave_m = 35.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

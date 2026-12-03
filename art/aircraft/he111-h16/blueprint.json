@@ -1,0 +1,129 @@
+{
+  "source": "build/blueprint-src/he111-h16/he111-h16-side.png",
+  "source_url": "https://www.ibiblio.org/hyperwar/NHC/NewPDFs/USN/ONI%20Recognition%20Manuals%20and%20other%20material/ONI%20FM%2030-30.Recognition.Pictorial.Manual.Aircraft.pdf",
+  "author": "US War Department FM 30-30 / Navy Department BUAER 3, Aircraft Recognition Pictorial Manual, 1 April 1943, p. 124",
+  "license": "Public domain",
+  "note": "US federal recognition card, 600 dpi scan. Solid ink silhouettes (not a halftone): white interior panel lines are enclosed by the black skin and the flood fill keeps them solid. The card prints span 73 ft 11 in (22.53 m) and length 53 ft 8 in (16.36 m); the target H-16 is 22.60 x 16.40 m, so each view is scaled to the published 16.40/22.60 m. The plan is drawn nose-up and longitudinally compressed (its nose-to-tail run is 950 px vs the side's 1356 px), so `rotate: -90` puts the nose right and the independent length/span scales restore the published plan dimensions; both nacelles are drawn and the mask includes them. The side is nose-left (`flip_x`) and in flight (gear up; the main-wheel/radiator fairings are part of the nacelle silhouette), measured level within 1 deg, so no rotate_deg. Crops stop at the airframe's own extreme ink: the neighbouring plan/side views are erased in separate clean sources (clean_sources), not by a mask polygon. No typed silhouette_polygon is used.",
+  "threshold": 150,
+  "upsample": 2,
+  "close_px": 12,
+  "blob_min_px": 64,
+  "clean": {
+    "input": "docs/art/reference/he111-h16/he111-h16-FM30-30-1943-p124.png",
+    "output": "build/blueprint-src/he111-h16/he111-h16-side.png",
+    "ops": [
+      {
+        "rect": [
+          0,
+          0,
+          2690,
+          2375
+        ],
+        "why": "side source: erase the title, front and plan above the side elevation; the plan tailplane bottom is y 2355 and the side fin top is y 2380"
+      },
+      {
+        "rect": [
+          0,
+          2725,
+          2690,
+          3950
+        ],
+        "why": "side source: erase the printed data text below the side elevation"
+      }
+    ]
+  },
+  "clean_sources": [
+    {
+      "input": "docs/art/reference/he111-h16/he111-h16-FM30-30-1943-p124.png",
+      "output": "build/blueprint-src/he111-h16/he111-h16-top.png",
+      "ops": [
+        {
+          "rect": [
+            0,
+            2365,
+            2690,
+            3950
+          ],
+          "why": "plan source: erase the side elevation and printed text below the plan; the plan tailplane bottom is y 2355"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            2690,
+            1015
+          ],
+          "why": "plan source: erase the title, rule and front elevation above the plan nose at y 1040"
+        }
+      ]
+    },
+    {
+      "input": "docs/art/reference/he111-h16/he111-h16-FM30-30-1943-p124.png",
+      "output": "build/blueprint-src/he111-h16/he111-h16-front.png",
+      "ops": [
+        {
+          "rect": [
+            0,
+            920,
+            2690,
+            3950
+          ],
+          "why": "front source: erase the plan, side and printed text below the front elevation"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            2690,
+            500
+          ],
+          "why": "front source: erase the title above the front elevation"
+        }
+      ]
+    }
+  ],
+  "views": {
+    "side": {
+      "source": "build/blueprint-src/he111-h16/he111-h16-side.png",
+      "crop": [
+        1040,
+        4750,
+        3920,
+        5440
+      ],
+      "flip_x": true,
+      "length_m": 16.4,
+      "fill_holes": true,
+      "close_px": 30
+    },
+    "top": {
+      "source": "build/blueprint-src/he111-h16/he111-h16-top.png",
+      "crop": [
+        560,
+        2040,
+        4240,
+        4730
+      ],
+      "rotate": -90,
+      "length_m": 16.4,
+      "span_m": 22.6,
+      "fill_holes": true,
+      "close_px": 20
+    },
+    "front": {
+      "source": "build/blueprint-src/he111-h16/he111-h16-front.png",
+      "crop": [
+        600,
+        1080,
+        4220,
+        1820
+      ],
+      "span_m": 22.6,
+      "exclude_m": 1.4,
+      "tolerance_m": 0.05,
+      "note": "Front view reported only: the card draws the propellers and nacelle fronts as closed discs and the centre fuselage carries the glazing; the score excludes the central propeller band and is not used to bend the model.",
+      "fill_holes": true,
+      "close_px": 14
+    }
+  }
+}

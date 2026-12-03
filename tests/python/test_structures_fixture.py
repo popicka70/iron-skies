@@ -1020,6 +1020,21 @@ class TiledResumeTests(unittest.TestCase):
         self.assertTrue(all(status == "skipped" for status in statuses.values()),
                         statuses)
 
+    def test_authored_override_is_merge_only_and_removal_restores_bundle_bytes(self):
+        extra = manual_landmark("cache-castle", "castle", 600.0, 600.0)
+        plain = self.write_landmarks("plain.toml", extra)
+        authored = self.write_landmarks("authored.toml", extra +
+                                        'model = "castle"\nmodel_heading_deg = 90\n')
+        manifest, _ = self.build_landmarks(plain)
+        legacy = cs.digest(manifest)[0]
+        manifest, _ = self.build_landmarks(authored)
+        self.assertEqual(self.last_statuses(read_build_log(self.cache)),
+                         {name: "skipped" for name in TILE_NAMES})
+        self.assertEqual(cs.check(manifest), [])
+        self.assertNotEqual(cs.digest(manifest)[0], legacy)
+        manifest, _ = self.build_landmarks(plain)
+        self.assertEqual(cs.digest(manifest)[0], legacy)
+
     def test_moving_a_landmark_across_a_tile_edge_rebuilds_both_tiles(self):
         here = self.write_landmarks(
             "here.toml", manual_landmark("cache-castle", "castle", 600.0, 600.0))

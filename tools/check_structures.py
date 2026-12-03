@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -105,6 +106,26 @@ def landmark_issues(manifest_path: Path, size: float,
 
         if entry["kind"] not in LANDMARK_KINDS:
             issue(f"{label}: kind {entry['kind']!r} is not a landmark kind")
+
+        if "model" in entry:
+            model = entry["model"]
+
+            def real(value):
+                return type(value) in (float, int) and math.isfinite(value)
+
+            def pair(field, positive=False):
+                values = model.get(field)
+                return (isinstance(values, list) and len(values) == 2
+                        and all(real(x) and (not positive or x > 0) for x in values))
+
+            if (not isinstance(model, dict)
+                    or not isinstance(model.get("id"), str)
+                    or not re.fullmatch(r"[a-z0-9-]+", model["id"])
+                    or not real(model.get("heading_deg"))
+                    or not 0 <= model["heading_deg"] < 360
+                    or not pair("size_m", positive=True)
+                    or not pair("offset_m")):
+                issue(f"{label}: invalid authored model placement")
 
         ring = entry["ring"]
         polygon = None

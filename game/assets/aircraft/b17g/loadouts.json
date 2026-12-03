@@ -1,0 +1,36 @@
+{
+  "loadouts": [
+    {
+      "name": "12x500lb",
+      "releaseMode": "salvo",
+      "source": "B-17G Flying Fortress heavy-bomber fit: 12 x 500 lb GP bombs in the internal bomb bay (two columns of six, 6,000 lb). 323rd BS/91st BG B-17G-30-BO 'Nine-O-Nine' (the aircraft's paint) carried 500/1,000 lb GP bombs. Stations are body-frame estimates (origin at the CoG, +X forward, +Y right, +Z down); all stations are internal (bomb-bay, no drag while carried).",
+      "stations": [
+        { "store": "an-m64-500", "count": 1, "position": [1.5, -0.7, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [0.9, -0.7, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [0.3, -0.7, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-0.3, -0.7, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-0.9, -0.7, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-1.5, -0.7, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [1.5, 0.7, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [0.9, 0.7, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [0.3, 0.7, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-0.3, 0.7, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-0.9, 0.7, 1.50], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-1.5, 0.7, 1.50], "internal": true }
+      ]
+    },
+    {
+      "name": "6x1000lb",
+      "releaseMode": "salvo",
+      "source": "B-17G Flying Fortress heavy-bomber fit: 6 x 1,000 lb GP bombs in the internal bomb bay (two columns of three, 6,000 lb). 323rd BS/91st BG B-17G-30-BO 'Nine-O-Nine' (the aircraft's paint). Stations are body-frame estimates (origin at the CoG); all stations are internal (bomb-bay, no drag while carried).",
+      "stations": [
+        { "store": "an-m65-1000", "count": 1, "position": [1.0, -0.7, 1.50], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [0.0, -0.7, 1.50], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [-1.0, -0.7, 1.50], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [1.0, 0.7, 1.50], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [0.0, 0.7, 1.50], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [-1.0, 0.7, 1.50], "internal": true }
+      ]
+    }
+  ]
+}

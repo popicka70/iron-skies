@@ -1,0 +1,61 @@
+# World structures inputs for england-wales-1944 (spec 0010 region R11).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R11 covers England outside the earlier south-east region and the whole of
+# Wales: the Midlands, East Anglia, the North West, Yorkshire and the North
+# East, the South West, and Wales from the Severn to Anglesey. The brief's
+# lat/lon box is 50.0-54.0 N, 5.8 W-1.8 E. North of 54.0 N is R19
+# (scotland-north-england-1944, not built): the cut runs just north of York,
+# through the southern Yorkshire Dales and the Forest of Bowland, and leaves
+# Lancaster, Morecambe, the North York Moors, Scarborough and Whitby to R19.
+# See the R11 Notes in the spec for the ownership map and the town list.
+#
+# R04 england-southeast-1944 keeps its rectangle and is earlier in the
+# registry; R11's England objects inside that rectangle stay R04's. R11 writes
+# only cells/blocks that contain at least one object it owns (ownership =
+# extracts), so the R04 rectangle's cells are skipped (the build prints the
+# count) and a shared border cell carries disjoint contents.
+#
+# The 30 m height set (europe-30m-tiles-1944) covers the region; the
+# wales-lake-district-1944 50 m layer gives the Welsh and Lake District relief
+# for the in-game terrain. See the R11 Notes for the exact tile coverage.
+
+era = "englisch"                      # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km
+# block grid. The geographic extent (lat 50.0-54.0 N, lon 5.8 W-1.8 E)
+# projects to local east -392,160...152,426 m and north 83,389...538,949 m,
+# sampled along the whole rectangle edge (grid convergence moves the corners).
+# structures.toml is the only authority for a region's bounds (spec 0010 P2).
+bounds_m = [-400000, 80000, 160000, 544000]   # west, south, east, north
+tier = "A"
+palette = "englisch"                  # game/assets/structures/palettes/englisch.json
+# Ownership follows the two extract outlines, not the rectangle (spec 0010
+# P7 follow-up): the Irish Sea, the Bristol Channel and the North Sea are
+# inside the rectangle but emit no objects. The Isle of Man is part of the
+# England extract and is therefore owned by R11 if Geofabrik keeps it there.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# Two extracts in priority order (spec 0010 P3). England and Wales touch along
+# the Severn/Offa's Dyke border; the first occurrence of an object wins, so a
+# border bridge or building is never duplicated. Geofabrik renamed the
+# sub-region paths in 2026: `great-britain/england` now lives at
+# `europe/united-kingdom/england` (R04's note), and Wales at
+# `europe/united-kingdom/wales`. R04 pinned england-261128; that snapshot is no
+# longer the current one, so R11 pins the 2026-12-01 snapshots of both.
+extracts = ["europe/united-kingdom/england", "europe/united-kingdom/wales"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

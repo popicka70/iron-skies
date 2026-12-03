@@ -40,6 +40,10 @@ public sealed partial class DamageDecals : Node3D
             "ju88-a4" => Ju88Anchors(),
             "c47" => C47Anchors(),
             "b26b" => B26bAnchors(),
+            "b25j" => B25jAnchors(),
+            "b17g" => B17gAnchors(),
+            "lancaster-b1" => LancasterB1Anchors(),
+            "he111-h16" => He111Anchors(),
             "fw190-a8" => Fw190Anchors(),
             "p47d-25" => P47Anchors(),
             "typhoon-1b" => TyphoonAnchors(),
@@ -232,6 +236,66 @@ public sealed partial class DamageDecals : Node3D
         new Anchor(new Vector3(5.80f, 0.10f, 4.00f), Vector3.Up, 0.22f),
         new Anchor(new Vector3(0.00f, 1.20f, 9.50f), Vector3.Up, 0.18f),
         new Anchor(new Vector3(0.00f, -1.10f, 4.00f), Vector3.Down, 0.20f),
+    };
+
+    private static Anchor[] B17gAnchors() => new[]
+    {
+        new Anchor(new Vector3(-1.05f, 0.30f, -1.70f), Vector3.Left, 0.20f),
+        new Anchor(new Vector3(1.05f, 0.30f, -1.70f), Vector3.Right, 0.20f),
+        new Anchor(new Vector3(-1.15f, 0.20f, 4.30f), Vector3.Left, 0.20f),
+        new Anchor(new Vector3(1.15f, 0.20f, 4.30f), Vector3.Right, 0.20f),
+        new Anchor(new Vector3(-0.70f, 0.10f, 10.80f), Vector3.Left, 0.18f),
+        new Anchor(new Vector3(0.70f, 0.10f, 10.80f), Vector3.Right, 0.18f),
+        new Anchor(new Vector3(-5.00f, 0.00f, 3.30f), Vector3.Up, 0.24f),
+        new Anchor(new Vector3(5.00f, 0.00f, 3.30f), Vector3.Up, 0.24f),
+        new Anchor(new Vector3(-8.00f, 0.10f, 2.30f), Vector3.Up, 0.20f),
+        new Anchor(new Vector3(8.00f, 0.10f, 2.30f), Vector3.Up, 0.20f),
+        new Anchor(new Vector3(0.00f, -2.20f, 4.30f), Vector3.Down, 0.22f),
+    };
+
+    private static Anchor[] He111Anchors() => new[]
+    {
+        new Anchor(new Vector3(-1.05f, 0.45f, -2.70f), Vector3.Left, 0.17f),
+        new Anchor(new Vector3(1.05f, 0.45f, -2.70f), Vector3.Right, 0.17f),
+        new Anchor(new Vector3(-1.10f, 0.20f, 0.00f), Vector3.Left, 0.16f),
+        new Anchor(new Vector3(1.10f, 0.20f, 0.00f), Vector3.Right, 0.16f),
+        new Anchor(new Vector3(-0.85f, 0.35f, 7.00f), Vector3.Left, 0.16f),
+        new Anchor(new Vector3(0.85f, 0.35f, 7.00f), Vector3.Right, 0.16f),
+        new Anchor(new Vector3(-6.00f, 0.10f, -0.50f), Vector3.Up, 0.20f),
+        new Anchor(new Vector3(6.00f, 0.10f, -0.50f), Vector3.Up, 0.20f),
+        new Anchor(new Vector3(-6.00f, -1.20f, -0.50f), Vector3.Down, 0.20f),
+        new Anchor(new Vector3(6.00f, -1.20f, -0.50f), Vector3.Down, 0.20f),
+        new Anchor(new Vector3(0.00f, 2.00f, 10.40f), Vector3.Left, 0.14f),
+    };
+
+    private static Anchor[] LancasterB1Anchors() => new[]
+    {
+        new Anchor(new Vector3(-0.90f, 0.45f, -2.70f), Vector3.Left, 0.20f),
+        new Anchor(new Vector3(0.90f, 0.45f, -2.70f), Vector3.Right, 0.20f),
+        new Anchor(new Vector3(-0.92f, 0.30f, 2.80f), Vector3.Left, 0.20f),
+        new Anchor(new Vector3(0.92f, 0.30f, 2.80f), Vector3.Right, 0.20f),
+        new Anchor(new Vector3(-0.80f, 0.35f, 8.80f), Vector3.Left, 0.18f),
+        new Anchor(new Vector3(0.80f, 0.35f, 8.80f), Vector3.Right, 0.18f),
+        new Anchor(new Vector3(-6.00f, 0.40f, 0.50f), Vector3.Up, 0.24f),
+        new Anchor(new Vector3(6.00f, 0.40f, 0.50f), Vector3.Up, 0.24f),
+        new Anchor(new Vector3(-10.50f, 0.30f, 0.00f), Vector3.Up, 0.20f),
+        new Anchor(new Vector3(10.50f, 0.30f, 0.00f), Vector3.Up, 0.20f),
+        new Anchor(new Vector3(0.00f, -1.40f, 1.80f), Vector3.Down, 0.22f),
+    };
+
+    private static Anchor[] B25jAnchors() => new[]
+    {
+        new Anchor(new Vector3(-0.95f, 0.45f, -3.60f), Vector3.Left, 0.20f),
+        new Anchor(new Vector3(0.95f, 0.45f, -3.60f), Vector3.Right, 0.20f),
+        new Anchor(new Vector3(-0.95f, 0.30f, 0.60f), Vector3.Left, 0.20f),
+        new Anchor(new Vector3(0.95f, 0.30f, 0.60f), Vector3.Right, 0.20f),
+        new Anchor(new Vector3(-0.70f, 0.35f, 5.20f), Vector3.Left, 0.18f),
+        new Anchor(new Vector3(0.70f, 0.35f, 5.20f), Vector3.Right, 0.18f),
+        new Anchor(new Vector3(-5.20f, 0.35f, 0.60f), Vector3.Up, 0.24f),
+        new Anchor(new Vector3(5.20f, 0.35f, 0.60f), Vector3.Up, 0.24f),
+        new Anchor(new Vector3(-3.30f, 0.10f, 2.80f), Vector3.Left, 0.18f),
+        new Anchor(new Vector3(3.30f, 0.10f, 2.80f), Vector3.Right, 0.18f),
+        new Anchor(new Vector3(0.00f, -0.95f, 1.20f), Vector3.Down, 0.22f),
     };
 
     private static Anchor[] B26bAnchors() => new[]

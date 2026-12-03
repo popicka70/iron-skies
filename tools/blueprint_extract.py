@@ -275,6 +275,25 @@ def open_mask(mask: np.ndarray, open_px: float) -> np.ndarray:
     return np.asarray(image) >= 128
 
 
+def fill_holes(mask: np.ndarray) -> np.ndarray:
+    """Fill background islands enclosed by the silhouette.
+
+    A solid recognition-card silhouette carries white panel lines and
+    fairing/glazing outlines inside the skin.  If one of those lines touches
+    the outside through a scan gap, the flood fill reaches it and the saved
+    mask has a hole.  The model is solid there, so the hole costs IoU for a
+    drawing detail that is not background.  Flood the outside from the border
+    and keep every unreached background pixel as aircraft.
+    """
+    h, w = mask.shape
+    padded = np.zeros((h + 2, w + 2), bool)
+    padded[1:-1, 1:-1] = mask
+    image = Image.fromarray((padded * 255).astype("uint8")).copy()
+    ImageDraw.floodfill(image, (0, 0), 128, thresh=0)
+    arr = np.asarray(image)
+    return mask | (arr[1:-1, 1:-1] == 0)
+
+
 def drop_small_mask_blobs(mask: np.ndarray, min_px: int) -> np.ndarray:
     """Drop mask islands smaller than min_px (post-upsample px).
 
@@ -368,6 +387,8 @@ def extract_views(config: dict, ppm: float, work: Path) -> dict[str, np.ndarray]
             mask = mask[::-1, :]
         mask = open_mask(mask, float(spec.get("open_mask_px", 0.0)))
         mask = drop_small_mask_blobs(mask, int(spec.get("mask_blob_min_px", 0)))
+        if spec.get("fill_holes"):
+            mask = fill_holes(mask)
         height_px, width_px = mask.shape
         if name == "front":
             sx = spec["span_m"] / width_px
