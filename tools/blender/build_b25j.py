@@ -636,7 +636,7 @@ def build_glazing(exterior, glass, frame, dark):
     # glazed, framed by thin bows and longerons on the glass (not tubes 12 mm
     # proud). A dark inner shell keeps the cavity reading as glazing.
     nose_sts = stations(0.06, NOSE_GLASS_S, 0.10)
-    loft("NoseGlazingInner", [section_ring(_y(st), 0.995, count=22) for st in nose_sts],
+    loft("NoseGlazingInner", [section_ring(_y(st), 1.004, count=22) for st in nose_sts],
          exterior, dark, cap_start=True, cap_end=False, split_angle_deg=55.0)
     loft("NoseGlazing", [section_ring(_y(st), 1.008, count=22) for st in nose_sts],
          exterior, glass, cap_start=True, cap_end=False, split_angle_deg=55.0)
