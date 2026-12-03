@@ -420,7 +420,7 @@ def build_fin(exterior, mat):
     for i, z in enumerate(levels):
         le_s, te_s = at(z)
         chord = max(te_s - le_s, 0.08)
-        thickness = 0.11 + (0.07 - 0.11) * (i / 12.0)
+        thickness = 0.08 + (0.06 - 0.08) * (i / 12.0)
         xs = [0.5 * (1.0 - math.cos(math.pi * k / 12.0)) for k in range(13)]
         fin_rings.append(
             [(naca_offset(0.0, 0.4, thickness, xc)[1] * chord, _y(le_s + xc * chord), z)
@@ -440,7 +440,7 @@ def build_fin(exterior, mat):
         chord = max(te_s - le_s, 0.08)
         hinge = min(max(hinge_s, le_s + 0.10), te_s - 0.06)
         xs = [1.0 - (1.0 - (hinge - le_s) / chord) * i / 8.0 for i in range(9)]
-        thickness = 0.09
+        thickness = 0.07
         pts = ([(naca_offset(0.0, 0.4, thickness, xc)[1] * chord + 0.006,
                  _y(le_s + xc * chord), z) for xc in xs]
                + [(-naca_offset(0.0, 0.4, thickness, xc)[1] * chord - 0.006,
