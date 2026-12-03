@@ -687,9 +687,14 @@ Shape notes and the drawing delta:
   photograph-like silhouette whose white star and codes punch through the
   black fill; the first B-17G pass traced it and got a side mask with the fin
   and tailplane missing (IoU 0.543). The card is kept only as a variant/paint
-  cross-check. Masks: side 22.78 x 6.04 m, plan 22.78 x 31.63 m; **side IoU
-  0.940, top 0.949** (front 0.395, reported only because the sheet draws four
-  propeller discs and the gear down).
+  cross-check. The side clean removes the diagonal 19'-1" height leader, the
+  48'-2.92"/16'-2" cap-extension line, the 51'/48'/74' tail extension stubs
+  and the sloped ground line; the true fin/fillet interior is inked inside its
+  open drawn outline. The plan proof was rechecked after the change and its
+  existing dimension erases leave both rounded tips, all four nacelles and the
+  fuselage outline intact. Masks: side 22.78 x 6.15 m, plan
+  22.78 x 31.63 m; **side IoU 0.932, top 0.949** (front 0.392, reported
+  only because the sheet draws four propeller discs and the gear down).
 - **Attitude: measured, not assumed.** The side elevation is drawn on the
   **fuselage datum**, not in the three-point stance: the dash-dot datum runs
   horizontally through the nose (least-squares fit over the nose and cabin:
@@ -709,7 +714,9 @@ Shape notes and the drawing delta:
 - **Fuselage.** Long, almost cylindrical; plan half-width 1.15 m at the cabin
   (2.30 m full on the drawing; the published 2.44 m includes the skin fairings),
   narrowing to a rounded tail cone. The rear fuselage top rises into a long,
-  thin dorsal fin/fillet: fin top c. 3.72 m above the thrust line, with the
+  thin dorsal fin/fillet: the corrected drawing has an S-curved fairing into
+  a rounded cap, not the straight diagonal that the height leader previously
+  sealed into the mask. Fin top is c. 3.74 m above the thrust line, with the
   tailplane near the datum (z c. 0.75 m). The T.O. front view does not
   dimension its section, so the loft uses a 0.18–0.36 m physical thickness
   (0.35 m at the root; 0.356 m measured full-width bound), not a percentage of
@@ -751,15 +758,19 @@ Shape notes and the drawing delta:
   is unchanged because it was authored about the CoG, not about the old
   origin. `GearSupportTests` pass; the 14.90 m wheelbase and 1.70 m wheel
   height difference give a 6.51° geometric stance before spring deflection.
-- **Measured model (2026-12-02 rework 2).** LOD0 **30,374 tris**, 5.9 MB GLB,
+- **Measured model (2026-12-03 fin-mask correction).** LOD0 **30,474 tris**, 5.9 MB GLB,
   5.2 MB textures, bundle about 17 MB. The honest T.O. flood-fill masks score
-  **side 0.940 / top 0.949**; front **0.395** is reported only because the
+  **side 0.932 / top 0.949**; front **0.392** is reported only because the
   drawing includes four propeller discs and extended gear. Bounding sizes:
   fuselage 2.300 m wide, four separate nacelles 1.520/1.440 m wide, wing
-  31.620 m, tailplane 13.100 m, fin 0.356 m full width, rudder 0.370 m.
+  31.620 m, tailplane 13.100 m, fin 0.356 m full width × 10.100 m long ×
+  3.640 m high, rudder 0.369 m full width. The old model scored **0.835**
+  against this corrected mask, so the previous 0.940 represented the
+  self-consistent leaked wedge rather than the drawn airframe.
 
-In-engine review (2026-12-02 rework 2): the rear and both high 3/4 views show
-the dorsal fin and fillet as the intended thin spine, while the long side
+In-engine review (2026-12-03 fin-mask correction): the rear and both high 3/4
+views show the dorsal fin and fillet as a concave S-curve into a rounded cap,
+while the long side
 outline remains unchanged. Zoomed port and starboard crops keep the 0.55 m
 `OR`/`R` complete and approximately 0.5 m clear of the star-and-bar; the
 Triangle-A and `231909` are legible on the port fin. The top view preserves
