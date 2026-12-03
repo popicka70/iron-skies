@@ -62,9 +62,9 @@ Measured (`tools/blueprint_score.py`, best alignment, 0.6 m search):
 
 | View | IoU | outline mean | p95 | model bbox | drawing bbox |
 | --- | --- | --- | --- | --- | --- |
-| side | **0.941** | 1.7 cm | 7.0 cm | 10.17 × 2.44 m | 10.20 × 2.46 m |
-| top | **0.949** | 22.1 cm | 194 cm | 10.15 × 10.50 m | 10.25 × 10.51 m |
-| front | 0.613 (reported only) | 26.4 cm | 75 cm | 10.49 × 2.33 m | 10.50 × 2.78 m |
+| side | **0.943** | 1.6 cm | 7.0 cm | 10.17 × 2.42 m | 10.20 × 2.46 m |
+| top | **0.950** | 21.8 cm | 194 cm | 10.15 × 10.50 m | 10.25 × 10.51 m |
+| front | 0.595 (reported only) | 27.2 cm | 76 cm | 10.49 × 2.30 m | 10.50 × 2.78 m |
 
 Both gated views are **above 0.93** on honest masks. The top view's p95 outline
 error is the A-3 card's own undercarriage/callout hairlines at the wing root (four
@@ -248,5 +248,5 @@ recorded so a later pass can compare it against a cited sheet.
   FDM uses the published area.
 * One power curve cannot reproduce both the MW 50 speed and the sheet climb time;
   the speed was matched and the climb time is 4 % quick.
-* The front IoU (0.613) is reported only: the head-on drawing carries the propeller
+* The front IoU (0.595) is reported only: the head-on drawing carries the propeller
   and the extended gear that the model is not scored with.
