@@ -128,6 +128,22 @@ public sealed class NetWeather
 }
 
 /// <summary>
+/// One defensive-gun fire event (spec 0011 S2b goal 4): the firing aircraft, the mount and
+/// the round's muzzle position and direction, so a client can draw the tracer and muzzle
+/// flash for a bomber it does not simulate. The gunner AI is server-owned; this is the only
+/// new wire message S2b adds, and it leaves every existing layout byte-identical (a new type
+/// constant, the <see cref="NetProtocol.TypeInputStores"/> precedent). Full doubles keep the
+/// muzzle/direction bit-identical to the server's.
+/// </summary>
+public sealed class NetGunnerFire
+{
+    public byte ShooterId;
+    public byte MountIndex;
+    public Vec3 MuzzlePosition;
+    public Vec3 Direction;
+}
+
+/// <summary>
 /// Little-endian wire format shared by client and server. Inputs and snapshots are
 /// unreliable; the welcome is reliable. All values are float32 on the wire and widened
 /// back to double in the simulation.
@@ -166,6 +182,17 @@ public static class NetProtocol
     /// (release/jettison = false), so an old client and a new server interoperate.
     /// </summary>
     public const byte TypeInputStores = 12;
+
+    /// <summary>
+    /// Server → client defensive-gun fire event (spec 0011 S2b goal 4): the firing
+    /// aircraft, mount and the round's muzzle position/direction, so a client can draw the
+    /// tracer and muzzle flash for a bomber it does not simulate. A new type constant only —
+    /// every existing message layout stays byte-identical (the <see cref="TypeInputStores"/>
+    /// precedent). The gunner AI is server-owned; this carries the result, not the AI.
+    /// </summary>
+    public const byte TypeGunnerFire = 13;
+
+    private const int GunnerFireSize = 1 + 1 + 1 + 3 * 8 + 3 * 8;
 
     private const int InputSize = 1 + 4 + 4 + 12 * 4;
     private const int PlayerStateSize = 1 + 1 + 4 + 4 + 3 * 4 + 4 * 4 + 3 * 4 + 3 * 4 + 3 * 4;
@@ -337,6 +364,45 @@ public static class NetProtocol
         }
 
         aircraftType = data[1];
+        return true;
+    }
+
+    /// <summary>Encodes one defensive-gun fire event (spec 0011 S2b goal 4), full doubles.</summary>
+    public static byte[] EncodeGunnerFire(in NetGunnerFire fire)
+    {
+        byte[] data = new byte[GunnerFireSize];
+        Span<byte> span = data;
+        span[0] = TypeGunnerFire;
+        span[1] = fire.ShooterId;
+        span[2] = fire.MountIndex;
+        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(3), fire.MuzzlePosition.X);
+        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(11), fire.MuzzlePosition.Y);
+        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(19), fire.MuzzlePosition.Z);
+        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(27), fire.Direction.X);
+        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(35), fire.Direction.Y);
+        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(43), fire.Direction.Z);
+        return data;
+    }
+
+    public static bool TryDecodeGunnerFire(byte[] data, out NetGunnerFire fire)
+    {
+        fire = new NetGunnerFire();
+        if (data.Length != GunnerFireSize || data[0] != TypeGunnerFire)
+        {
+            return false;
+        }
+
+        Span<byte> span = data;
+        fire.ShooterId = span[1];
+        fire.MountIndex = span[2];
+        fire.MuzzlePosition = new Vec3(
+            BinaryPrimitives.ReadDoubleLittleEndian(span.Slice(3)),
+            BinaryPrimitives.ReadDoubleLittleEndian(span.Slice(11)),
+            BinaryPrimitives.ReadDoubleLittleEndian(span.Slice(19)));
+        fire.Direction = new Vec3(
+            BinaryPrimitives.ReadDoubleLittleEndian(span.Slice(27)),
+            BinaryPrimitives.ReadDoubleLittleEndian(span.Slice(35)),
+            BinaryPrimitives.ReadDoubleLittleEndian(span.Slice(43)));
         return true;
     }
 
