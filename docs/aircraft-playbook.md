@@ -193,7 +193,11 @@ used to build a bubble-canopy block): cover only the changed canopy/spine band,
 from the windscreen base to the fin root, above the target variant's fuselage
 line, at most ~5.0 x 0.5 m. State the band size and report both the raw and the
 band-excluded IoU; the band-excluded number is the acceptance figure. It is not
-a way to hide a mis-modelled wing, tail or fuselage.
+a way to hide a mis-modelled wing, tail or fuselage. A drawn propeller/spinner
+disc is also a valid exclusion (it is not a variant delta and every other
+aircraft excludes it): use a small band around each propeller centre only, applied
+to both silhouettes, as on the A-20G plan (`[10.50, 4.90, 11.50, 8.55]` and
+`[10.50, 9.95, 11.50, 13.65]` at 100 px/m), and report the raw and banded scores.
 
 `blueprint_extract.py` pads the flood-fill border with **white**, never with the
 surrounding page: a dimension line running through the 12 px pad otherwise seals
