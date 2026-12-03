@@ -34,11 +34,12 @@ and overlays.
 | Type | Detailed fit | Review |
 | --- | --- | --- |
 | Spitfire LF Mk IX | High-back, Mk II reflector | Round 2 accepted by owner |
-| Bf 109 G-6 | Erla Haube, clear rear armour, Revi 16 B; 119,764 triangles, 41 GLB surfaces (3 shadow-only), one 2K atlas | Render and runtime checks passed |
+| Bf 109 G-6 | Flat Erla Haube, clear rear armour, Revi 16 B; 105,066 triangles, 42 GLB surfaces (4 shadow-only), one 2K atlas | Round 2 review |
 | Fw 190 A-8 | Late blown canopy, opaque head armour, Revi 16 B; 71,446 triangles, 38 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 | P-51D-25 | Frameless sliding bubble, K-14A; 73,249 triangles, 40 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 | P-47D-25 | Early bubble hood, N-9 fixed reflector; 72,634 triangles, 39 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 | Typhoon Mk Ib | Late sliding bubble hood, RAF Mk II reflector; 48,239 triangles, 40 GLB surfaces, one 2K atlas | Render and runtime checks passed |
+| Tempest V | Sliding bubble hood, flat windscreen, Hawker panel and Gyro Gunsight Mk II; 253,702 triangles, 40 GLB surfaces, one 2K atlas | Round 2 review |
 
 ## Requirements and constraints
 
@@ -63,6 +64,10 @@ and overlays.
    cockpit bar.
 5. [x] Apply that bar in order to the Bf 109 G-6, Fw 190 A-8, P-51D-25,
    P-47D-25 and Typhoon Mk Ib. Verify and record each fit before starting the next.
+6. [x] Review round 2: replace the G-6 hoop with Erla flat
+   framing, fit the Mustang, Thunderbolt and Typhoon eye positions to their
+   seats and reflectors, and revise the Tempest V panel and hood. Compare
+   all seven at a common lens and benchmark changed types against current main.
 
 ## Acceptance and verification
 
@@ -79,7 +84,39 @@ and overlays.
 - Run `tools/cockpit_smoke_test.sh spitfire-mk9`, `dotnet test`,
   `dotnet build game/IronSkies.Game.csproj`, and `python3 tools/check_licenses.py`.
 - Run `godot --headless --path game scenes/Main.tscn -- --takeoff-test` and
-  verify the unchanged 686 m reference.
+  verify the distance, finish tick and state hash against the baseline. The
+  686 m result below is historical.
+
+**Cockpit fix round, 2026-12-03:** Compared the existing hero cockpits at
+the branch point `9ff8558` (render-equivalent to main at capture time) with
+the revised cockpits. Both were reimported and run on the locked GPU at
+1280×720 in Normandy, uncapped, with a 72° vertical FOV and the same air
+start and look angles. `tools/check_render_perf.py --max-regression-pct 20`
+passed for all five changed types:
+
+| Type | Baseline → revised median frame time | Change |
+| --- | ---: | ---: |
+| Bf 109 G-6 | 0.83 → 0.76 ms | −8.43% |
+| P-51D-25 | 0.83 → 0.80 ms | −3.61% |
+| P-47D-25 | 1.04 → 0.86 ms | −17.31% |
+| Typhoon Mk Ib | 0.76 → 0.76 ms | 0.00% |
+| Tempest V | 0.93 → 0.86 ms | −7.53% |
+
+Reviewed pilot-eye level, bank and close-panel captures for all five, and
+the seven-type comparison (`~/.cache/iron-skies/cockpits-r2/cockpits-72deg.jpg`).
+The G-6 has straight Erla framing around a clear sight picture. The Mustang
+panel is larger in view, the Thunderbolt's reticle centre clears the bow
+with little margin at the top of the ring, and the Typhoon has more room
+around its panel. The Tempest shows the smooth hood, distinct service ledge
+and right-hand engine instruments, with the gyro pattern on the horizon.
+The bank shots show the tilted horizon against the aircraft-fixed reticles.
+Fine markings are still hard to read in backlight; gauges remain non-emissive.
+
+`tools/cockpit_smoke_test.sh <id>` passed for `spitfire-mk9`, `tempest-v`,
+`bf109-g6`, `fw190-a8`, `p51d-25`, `p47d-25` and `typhoon-1b`. The game build,
+all 518 .NET tests and licence check passed. The headless Spitfire takeoff
+matched the baseline at **634 m**, finish tick **5210**, and state hash
+**`C7B136CFC8D29BA9`**.
 
 **Round 1, 2026-12-03:** Reviewed the ground, straight, bank, panel,
 sun-ahead/behind, and raised-eye captures. The 1280×720 Normandy A/B run
@@ -178,7 +215,10 @@ The extra stand-alone fuel-pressure dial is an interpretive addition to the
 warning lamp shown in A.P.1565 Part V fig. 1. Dial scales are authored
 approximations, not calibration data.
 
-The G-6 fits the shipped Erla canopy without re-exporting the exterior. The
+The G-6 cockpit uses the shipped sill and crown stations, but replaces the
+rounded silhouette loft in pilot view with straight bows, flat Erla glazing,
+and a heavy flat armour windscreen. The exterior frame is split out as
+`CanopyFrameLegacy`, visible in exterior and legacy cockpit views. The
 pilot panel shows dynamic-pressure IAS in km/h, MSL height in metres, vertical
 speed in m/s, true heading, shaft RPM, absolute technical atmospheres (ata),
 fluid temperatures in °C, and fuel as a fraction of a nominal 400 L tank.
@@ -189,9 +229,9 @@ does not supply those readings or expose an individual rounds count for each
 window. The panel and dial face scales interpret the late fit, not a particular
 restored airframe or a set of calibration specifications.
 The cabin's low-poly shadow casters preserve shade from the principal cabin
-surfaces without drawing rivets and instrument detail into the shadow map.
-The exterior Erla bows still cast their original shadows; UV2 retains local
-contact detail across the visible structure. Passive glazing uses a simpler
+surfaces and straight bows without drawing rivets and instrument detail into
+the shadow map. UV2 retains local contact detail across the visible structure.
+Passive glazing uses a simpler
 shader than the reflector, and the G-6 paint skips the fine procedural normal
 layer to stay within the frame-time budget.
 
@@ -216,7 +256,7 @@ vacuum, carburettor-air temperature and the clock are not simulated.
 
 The P-47D-25 has the early bubble and N-9 fixed reflector, the stepped
 instrument panel and the turbo lever next to the throttle and propeller
-controls. The hero eye is at +0.47 m and the panel sits below the shipped
+controls. The panel sits below the shipped
 windscreen bow; neither the exterior nor the legacy eye was changed.
 It shows live US-unit flight instruments, shaft RPM, absolute
 inHg, oil temperature and load factor. Fuel uses the single sim store's
@@ -226,14 +266,36 @@ ammeter, clock and pressure subscales are marked `INOP`.
 
 The Typhoon Mk Ib uses the late sliding bubble and an RAF Mk II reflector
 rather than a gyro sight. The pilot's notes show earlier door hardware;
-the hood, inner tracks and catch instead follow the shipped slider. Its
-hero eye is +0.656 m. The blind-flying panel and right-hand engine instruments
+the hood, inner tracks and catch instead follow the shipped slider.
+The blind-flying panel and right-hand engine instruments
 use indicated MPH, MSL feet, feet/minute, true heading, shaft RPM, gauge
 boost in lb/in² and temperatures in °C. Fuel maps the single store's
 fraction to a nominal 40 imperial gallon main-tank scale; the selector is
 static. The flap needle follows physical flap travel and gear lamps show
 the end states. Clock, oil pressure, pneumatic pressure, voltage and oxygen
 are marked `INOP`.
+
+The Tempest V follows A.P. 2458C-P.N. fig. 1: a low six-instrument flight
+cluster below the service ledge, engine dials to the right, and the main
+fuel gauge beneath the inter-spar/nose instrument. The separate tanks are not
+simulated, so those windows are marked `INOP`; the main gauge shows the sim
+fuel fraction on its 76 imp gal scale. The Mk II optic renders a fixed
+collimated gyro pattern, not a lead calculation. The high-resolution bubble
+follows the shipped outline; the flat central windscreen and clear quarters
+replace the legacy loft and its frame only in hero view.
+
+Hero eye datums are estimates in the authored Blender model (forward, up),
+not factory seat-adjustment measurements. Use the seat cushion/back and the
+reflector clear aperture as the datums, then check the zero-elevation ray in
+the common 72° vertical lens. No tilt is added to level the gunsights in a
+climb, descent or bank.
+
+| Type | Nominal eye (m) | Geometry basis |
+| --- | --- | --- |
+| P-51D-25 | −0.10, +0.748 | AN 01-60JE-1 panel/seat arrangement; cushion centre −0.351, K-14A aperture +0.690–0.801; dash and sight moved 0.18 m aft to close the original reach |
+| P-47D-25 | −0.16, +0.485 | AN 01-65BC-1A bubble arrangement; cushion centre −0.302, fitted N-9 aperture +0.446–0.533; the bow limits the upper line of sight |
+| Typhoon Mk Ib | −0.27, +0.660 | A.P.1804A seating arrangement with the shipped slider; cushion centre −0.420, RAF Mk II aperture +0.631–0.698; the aim ray clears the underside of the bow |
+| Tempest V | −0.18, +0.737 | A.P.2458C-P.N. fig. 1 and EJ693 cockpit structure; cushion centre −0.331, Mk II aperture +0.683–0.791 |
 
 Diffuse sky bounce is restricted to cockpit meshes; structural shadows still
 come from the sun, and the dials do not emit light.
@@ -253,8 +315,8 @@ come from the sun, and the dials do not emit light.
    heart-shaped dial in the close panel view against AP 1565 (no Spitfire instrument
    has that outline).
    **Owner decision 2026-12-03:** the round-2 Spitfire cockpit "looks good" and is the
-   accepted bar; apply the recipe to the Bf 109 G-6, Fw 190 A-8, P-51D, P-47D and Typhoon
-   before any texture-led pass.
+   accepted bar. The five-fighter rollout and Tempest fit refresh are complete;
+   the texture-led pass remains separate.
 2. Bind actual pressure readings when the flight model exposes them.
 
 ## Changelog
@@ -279,3 +341,6 @@ come from the sun, and the dials do not emit light.
   under the shipped bow; pass the frame-time gate at +8.11%.
 - 2026-12-03 — Typhoon Mk Ib cockpit — fit the RAF Mk II and live British
   panel under the sliding bubble; pass the frame-time gate at 0.00%.
+- 2026-12-03 — `bf2fc90`, `509f06f`, `f6b9d8b`, `ad542ba` — share hero
+  materials, fit the angular G-6 framing and pilot eye datums, and rebuild
+  the Tempest V; record seven-type visual proof and the five render budgets.
