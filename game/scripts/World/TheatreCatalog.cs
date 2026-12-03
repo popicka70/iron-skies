@@ -30,8 +30,34 @@ public static class TheatreCatalog
         new(DefaultId, "Normandy — 40 km detail"),
     };
 
+    /// <summary>
+    /// A single-player start. <see cref="LayerId"/> names the terrain layer that must be
+    /// installed (empty = the selected theatre's airfield). Capital starts carry a fixed
+    /// point (<see cref="East"/>/<see cref="North"/>, metres in the Europe theatre's
+    /// EPSG:32630 frame relative to its origin) instead of a mountain patch.
+    /// </summary>
     public sealed record StartLocation(
-        string Id, string Label, string LayerId);
+        string Id, string Label, string LayerId, double? East = null, double? North = null);
+
+    /// <summary>
+    /// Airborne starts over European capitals that have world structures (spec 0010),
+    /// for testing regions and authored landmarks. Coordinates are the city centres
+    /// transformed from WGS84 to EPSG:32630 minus the Europe origin (691506.364,
+    /// 5455241.9) with rasterio, the same transform the structures pipeline uses.
+    /// </summary>
+    public static readonly StartLocation[] CapitalStarts =
+    {
+        new("capital-london", "London — start airborne over the city", EuropeId, 7810, 254922),
+        new("capital-paris", "Paris — start airborne over the city", EuropeId, 201013, -29902),
+        new("capital-berlin", "Berlin — start airborne over the city", EuropeId, 917480, 491144),
+        new("capital-brussels", "Brussels — start airborne over the city", EuropeId, 325824, 203340),
+        new("capital-amsterdam", "Amsterdam — start airborne over the city", EuropeId, 345444, 376637),
+        new("capital-luxembourg", "Luxembourg — start airborne over the city", EuropeId, 467752, 80379),
+        new("capital-vienna", "Vienna — start airborne over the city", EuropeId, 1244330, 68519),
+        new("capital-prague", "Prague — start airborne over the city", EuropeId, 1051102, 240090),
+        new("capital-edinburgh", "Edinburgh — start airborne over the city", EuropeId, -203264, 745656),
+        new("capital-cardiff", "Cardiff — start airborne over the city", EuropeId, -203943, 248156),
+    };
 
     public static readonly StartLocation[] MountainPatches =
     {
@@ -62,6 +88,7 @@ public static class TheatreCatalog
         {
             new("airfield", "Airfield — take off from the runway", ""),
         };
+        list.AddRange(CapitalStarts);
         list.AddRange(MountainPatches);
         return list.ToArray();
     }
