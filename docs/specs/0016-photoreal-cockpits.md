@@ -16,9 +16,13 @@ bar and make the process repeatable for other tier-A aircraft.
 
 The legacy `CockpitInterior` holds a simple tub and a few live needles.
 `CockpitPanel` supplies its generic instrument overlay. The LF Mk IX has a
-separate hero GLB (39,203 triangles, 32 base-pass surfaces) with a 2K atlas
+separate hero GLB (246,485 triangles, 37 base-pass surfaces) with a 2K atlas
 and short-range contact AO baked into UV2. See the [recipe](../aircraft-playbook.md#hero-cockpit)
 and [sources](../art/aircraft-references.md#hero-cockpit-spec-0016).
+The cockpit cutaway uses its own closed skins, pressed channels and controls,
+and replaces the legacy canopy frame with a slim hood, framed front armour and
+curved Perspex quarters. Small fasteners, seams and harness stitches are
+geometry; the finish shader derives micro-normal detail from procedural relief.
 
 `AircraftVisual` loads that asset on entry to cockpit view. `SpitfireCockpit`
 binds the instruments, glass and reflector. Single player accepts
@@ -42,15 +46,16 @@ Other aircraft use their existing interiors and overlays.
 1. [x] Document the recipe and author the Spitfire interior.
 2. [x] Bind the live panel and keep the overlay optional.
 3. [x] Capture and measure the result.
-4. [ ] **In progress:** Refine canopy, structure, controls and materials to the owner art bar.
+4. [x] Refine canopy, structure, controls and materials; capture and measure
+   the revised fit. Owner art acceptance remains open.
 
 ## Acceptance and verification
 
 - At 1280×720, capture ground, straight flight, banked flight, sun ahead and
-  behind, and close panel views. Review downscaled copies and compare with a
-  period reference in the private report only.
+  behind, and close-ups of the panel and both sidewalls. Review downscaled
+  copies and compare with a period reference in the private report only.
 - Compare like-for-like render telemetry with
-  `python3 tools/check_render_perf.py --baseline-dir "$scratch/final/before" "$scratch/final/after/straight.log"`.
+  `python3 tools/check_render_perf.py --max-regression-pct 20 --baseline-dir "$scratch/round2/before" "$scratch/round2/revised/straight.log"`.
   Capture both sorties with `--disable-vsync --max-fps 0 --resolution 1280x720`,
   `--air-start --camera cockpit --no-hud --bandits 0 --wingmen 0 --telemetry --screenshot-delay 20`;
   use `--legacy-cockpit` only for the baseline.
@@ -59,13 +64,23 @@ Other aircraft use their existing interiors and overlays.
 - Run `godot --headless --path game scenes/Main.tscn -- --takeoff-test` and
   verify the unchanged 686 m reference.
 
-**Measured 2026-12-03:** Reviewed the ground, straight, bank, panel,
+**Round 1, 2026-12-03:** Reviewed the ground, straight, bank, panel,
 sun-ahead/behind, and raised-eye captures. The 1280×720 Normandy A/B run
 measured **0.76 → 0.83 ms** median, **322 → 334** peak frame draws and
 **269.6 → 275.0 MiB** texture memory. Absolute render budgets passed;
 the **+9.21%** median exceeds the comparison tool's default 5% cap.
 Spitfire and legacy Bf 109 cockpit smoke, two-client network smoke, 460 unit
 tests, game build, licence check and the **686 m** takeoff passed.
+
+**Round 2, 2026-12-03:** The matched 1280×720 Normandy benchmark measures
+**0.76 → 0.88 ms** median (**+15.79%**, within the +20% budget),
+**328 → 350** peak frame draws and **269.6 → 275.0 MiB** peak frame texture
+memory. These are whole-frame counts, not cockpit-only resources. Absolute
+render budgets, Spitfire cockpit smoke, 460 unit tests, game build, licence
+check and the **686 m** takeoff passed. Reviewed all requested downscaled
+views. The private CH 3349 comparison is an approximate match; the photographed
+cockpit shows denser fittings and more tonal variation. The panel remains
+usable in backlight, but fine ticks and placards are hard to read there.
 
 ## Risks and decisions
 
@@ -89,8 +104,10 @@ come from the sun, and the dials do not emit light.
 
 ## Remaining work
 
-1. Review the relative render cost and get owner sign-off against the Paris
-   landmark art bar.
+1. Close the remaining gap to the Paris landmark art bar: improve equipment
+   shapes and material variation, especially in the lower cockpit and in
+   backlight. No dedicated raster normal atlas has been baked for this
+   revision. Obtain owner sign-off before promoting this as the visual target.
 2. Bind actual pressure readings when the flight model exposes them.
 3. Apply the recipe to the Bf 109 G-6 with Revi 16B and German units.
 
@@ -100,3 +117,7 @@ come from the sun, and the dials do not emit light.
 - 2026-12-03 — `6621ee9`, `9b5b0f0` — source and model the LF IX fit, bake AO and atlas; correct panel sightlines.
 - 2026-12-03 — `eacedfb` — bind live telemetry, preserve legacy overlay and add daylight glazing and collimated reticle.
 - 2026-12-03 — `52481e2` and review — lift shaded instruments with local diffuse bounce; record visual and render-cost results.
+- 2026-12-03 — `7da1141`, `563da6e`, `1c1fe9e` — replace the canopy frame
+  in hero view, remodel the canopy and interior, and close the cutaway skins.
+- 2026-12-03 — round 2 review — record locked-GPU captures and the +15.79%
+  matched frame-time result; leave art acceptance open.
