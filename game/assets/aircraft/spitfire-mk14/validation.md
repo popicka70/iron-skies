@@ -142,3 +142,30 @@ keep the shared scale (Hispano 10, .50 M2 4).
 A single 500 lb British MC bomb on the centre-section carrier is available as
 `loadouts.json` (`1x500lb`); the XIVe's 2 × 250 lb wing stations are not offered
 because no British 250 lb store exists in the shared library. No rockets.
+
+## Cockpit (column 7, tier A)
+
+Separate hero GLB `model/spitfire-mk14_cockpit.glb`: **247,373 triangles**, one
+embedded 2048² instrument atlas, 11.3 MB. It is the accepted Spitfire IX hero
+cockpit (seat, harness, column, pedals, quadrant, trim, blind-flying panel,
+sidewall structure, baked contact AO) with the XIVe changes:
+
+- **Gyro Gunsight Mk II** — the deeper sight body, range drum and rectangular
+  collimated reflector from the Tempest V cockpit, replacing the IX's Mk II
+  reflector sight; the reticle is angular and clipped by the physical aperture.
+- **Clear-view hood** — the wider, longer XIVe hood from the exterior builder's
+  `canopy_profile`/`canopy_ring` on the cut-down spine (sill z 0.565), with the
+  same round-2 alloy bow, seal, slide track, Perspex quarter panes and armoured
+  windscreen as the IX.
+- **Panel** — the Griffon placards and 500 mph ASI / 96 imp gal fuel dial from
+  `spitfire_mk14_dial_atlas.py`; the live needles bind to the existing
+  telemetry (IAS, altitude, climb, true heading, turn, slip proxy, RPM, boost,
+  coolant, oil, fuel). Oil/fuel pressure, brakes and oxygen are INOP.
+- The 2D overlay is off while the hero cockpit is active (`AircraftVisual`),
+  and the legacy `CockpitInterior`/`Canopy` stay for exterior LODs.
+
+This is the round-2 geometry/material level match, not the photoreal
+texture/AO/wear pass; the atlas is the shared 2K dial artwork with the
+Griffon labels. The cockpit GLB is instantiated only in cockpit view. The
+matched sortie frame-time comparison and the pilot-eye captures are recorded
+in the snapshot step below.

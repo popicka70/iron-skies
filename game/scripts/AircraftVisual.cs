@@ -528,14 +528,19 @@ public sealed partial class AircraftVisual : Node3D
             _canopy.Visible = !active;
         }
         if (active && useHeroCockpit && !_heroCockpitTried
-            && (_aircraftId == "spitfire-mk9" || _aircraftId == "tempest-v"))
+            && (_aircraftId == "spitfire-mk9" || _aircraftId == "tempest-v"
+                || _aircraftId == "spitfire-mk14"))
         {
             _heroCockpitTried = true;
-            _heroCockpit = _aircraftId == "spitfire-mk9"
-                ? SpitfireCockpit.Load(
-                    this, "res://assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb")
-                : TempestCockpit.Load(
-                    this, "res://assets/aircraft/tempest-v/model/tempest-v_cockpit.glb");
+            _heroCockpit = _aircraftId switch
+            {
+                "spitfire-mk9" => SpitfireCockpit.Load(
+                    this, "res://assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb"),
+                "tempest-v" => TempestCockpit.Load(
+                    this, "res://assets/aircraft/tempest-v/model/tempest-v_cockpit.glb"),
+                _ => SpitfireMk14Cockpit.Load(
+                    this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb"),
+            };
         }
         if (_heroCockpit is not null)
         {
