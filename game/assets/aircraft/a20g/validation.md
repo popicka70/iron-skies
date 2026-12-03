@@ -116,12 +116,13 @@ dimension source, but its flood fill leaks through the wing-root/nacelle
 and glazing lines and leaves large holes in the lower fuselage; the model
 follows its measured stations and the printed dimensions instead. This is
 recorded as an open column-2 item, not a claimed pass. LOD0 17,584 tris,
-GLB 4.4 MB, packed textures 3.9 MB (4K normal, 4K albedo, 2K AO), model
+GLB 4.7 MB, packed textures 4.3 MB (4K normal, 4K albedo, 2K AO), model
 directory 7.1 MB including the Godot-extracted copies.
 
 Part bounds (model metres): fuselage 1.40 m wide, 1.68 m deep; fin
-0.43 m x 3.95 m x 2.62 m (x, y, z bounds), 0.11 m maximum thickness;
-nacelles 1.56 m x 7.0 m x 1.47 m; turret 1.16 m x 0.58 m x 0.34 m;
+0.24 m x 3.95 m x 2.67 m (x, y, z bounds), 0.08 t/c maximum thickness;
+nacelles 1.16 m x 4.0 m x 1.09 m (the spinner and blades add ahead of the cowl);
+turret 1.16 m x 0.58 m x 0.34 m;
 tailplane 6.452 m span, 2.00 m chord.
 
 ## Sources
