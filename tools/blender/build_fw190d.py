@@ -144,7 +144,7 @@ WING_ROOT_THICKNESS = 0.155
 WING_TIP_THICKNESS = 0.11
 WING_CAMBER = 0.02
 WING_ROOT_X = 0.50
-WING = Planform(BP.planform(y_min=_y(5.12), y_max=_y(2.50), x_min=WING_ROOT_X),
+WING = Planform(BP.planform(y_min=_y(4.95), y_max=_y(2.50), x_min=WING_ROOT_X),
                 WING_ROOT_X, SPAN_HALF)
 
 # Tailplane: low on the fin, rectangular planform with rounded tips (unchanged
@@ -164,7 +164,7 @@ MAIN_GEAR_Y = 4.35 - 3.55
 MAIN_GEAR_X = 1.65
 MAIN_WHEEL_Z = -2.17 + 0.32
 TAIL_GEAR_Y = 4.35 - 9.02
-TAIL_WHEEL_Z = -2.17 + 0.15 + 0.48
+TAIL_WHEEL_Z = -1.02 + 0.15
 
 
 # ---------------------------------------------------------------------------
@@ -967,6 +967,44 @@ def consolidate(exterior, cockpit):
             bevel.angle_limit = math.radians(40.0)
 
 
+def grid_unwrap(objects, columns: int = 4) -> None:
+    """Unwrap each painted mesh into its own atlas cell (playbook lessons 43/47).
+
+    The shared multi-object `bpy.ops.uv.pack_islands` in Blender 4.5.17 packs a
+    many-island mesh into a narrow strip; the 4K albedo then bakes mostly black
+    (measured on the first D-9 build: 0.092 non-black fraction). A deterministic
+    per-object grid gives every mesh a full cell; the bake projects by world
+    position, so the layout only costs resolution.
+    """
+    meshes = [obj for obj in objects if obj.type == "MESH"]
+    if not meshes:
+        return
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in meshes:
+        obj.hide_set(False)
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.0,
+                                 area_weight=0.0, correct_aspect=True,
+                                 scale_to_bounds=False)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        bpy.ops.object.select_all(action="DESELECT")
+    rows = max(1, int(math.ceil(len(meshes) / float(columns))))
+    margin = 0.004
+    for index, obj in enumerate(meshes):
+        col, row = index % columns, index // columns
+        sx = 1.0 / columns
+        sy = 1.0 / rows
+        ox = col * sx + margin
+        oy = (rows - 1 - row) * sy + margin
+        uv = obj.data.uv_layers[0].data
+        for item in uv:
+            item.uv[0] = ox + item.uv[0] * (sx - 2.0 * margin)
+            item.uv[1] = oy + item.uv[1] * (sy - 2.0 * margin)
+
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     model_dir = os.path.join(root, "game", "assets", "aircraft", "fw190-d9", "model")
@@ -1066,7 +1104,7 @@ def main():
     detail = split_detail(bpy.data.objects.get("ExteriorStatic"))
     painted = [obj for obj in textured_objects(collection_objects(exterior))
                if obj is not detail]
-    atlas_unwrap(painted)
+    grid_unwrap(painted)
     others = [obj for obj in collection_objects(exterior) + collection_objects(cockpit)
               if obj.type == "MESH" and obj not in painted and obj is not detail]
     uv_unwrap_all(others)
