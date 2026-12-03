@@ -72,6 +72,64 @@ public class FormationGeometryTests
     }
 
     [Fact]
+    public void Catalog_TypeProfileDefaultsWhenAircraftTypeIsAbsent()
+    {
+        FormationTypeProfile profile = Load().TypeProfileFor("b26b");
+
+        Assert.Equal(20.0, profile.LeaderBankLimitDeg);
+        Assert.Equal(3.5, profile.SlotAileronGain);
+        Assert.Equal(1.0, profile.StationRecoveryGain);
+        Assert.Equal(0.0, profile.RecoveryClearanceMeters);
+    }
+
+    [Fact]
+    public void Catalog_LoadsAircraftTypeProfileCaseInsensitively()
+    {
+        FormationTypeProfile profile = Load().TypeProfileFor("C47");
+
+        Assert.Equal(15.0, profile.LeaderBankLimitDeg);
+        Assert.Equal(6.0, profile.SlotAileronGain);
+        Assert.Equal(1.5, profile.StationRecoveryGain);
+        Assert.Equal(30.0, profile.RecoveryClearanceMeters);
+    }
+
+    [Theory]
+    [InlineData("\"leaderBankLimitDeg\": 15.0", "\"leaderBankLimitDeg\": 0")]
+    [InlineData("\"slotAileronGain\": 6.0", "\"slotAileronGain\": 9")]
+    [InlineData("\"stationRecoveryGain\": 1.5", "\"stationRecoveryGain\": 0.5")]
+    [InlineData("\"recoveryClearanceMeters\": 30.0", "\"recoveryClearanceMeters\": 101")]
+    public void Catalog_RejectsInvalidTypeProfiles(string validField, string invalidField)
+    {
+        string json = """
+            {
+              "version": 1,
+              "minimumSeparationM": 30,
+              "typeProfiles": {
+                "c47": {
+                  "leaderBankLimitDeg": 15.0,
+                  "slotAileronGain": 6.0,
+                  "stationRecoveryGain": 1.5,
+                  "recoveryClearanceMeters": 30.0
+                }
+              },
+              "formations": [
+                {
+                  "id": "vic",
+                  "referenceWingSpanM": 11.2,
+                  "closeUpGroupSize": 1,
+                  "source": { "name": "test" },
+                  "slots": [[0, 0, 0]]
+                }
+              ]
+            }
+            """;
+
+        Assert.Contains(validField, json);
+        Assert.Throws<InvalidDataException>(
+            () => FormationCatalog.Parse(json.Replace(validField, invalidField)));
+    }
+
+    [Fact]
     public void Catalog_RejectsDuplicateIds()
     {
         const string json = """

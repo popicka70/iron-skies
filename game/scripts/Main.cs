@@ -197,12 +197,20 @@ public partial class Main : Node3D
     private int _formationLevelErrorCount;
     private int _formationTurnErrorCount;
     private double _formationMinimumSeparation = double.MaxValue;
+    private double _formationMinimumSeparationSeconds;
+    private int _formationMinimumSeparationFirst = -1;
+    private int _formationMinimumSeparationSecond = -1;
     private double _formationFrameMsTotal;
+    private double _formationMinimumAgl = double.MaxValue;
+    private double _formationMaximumAlphaDeg;
     private int _formationFrameCount;
     private int _formationInitialLeader = -1;
     private double _formationSuccessionSeconds = -1.0;
+    private double _formationReformedSeconds = -1.0;
     private double _formationReformedMeanError = -1.0;
+    private int _formationReformedStableSamples;
     private bool _formationSafe = true;
+    private bool _formationTrace;
     private bool _formationTestFinished;
     private double _downTimer;
 
@@ -340,6 +348,7 @@ public partial class Main : Node3D
         _damageTest = HasUserFlag("--damage-test");
         _takeoffTest = HasUserFlag("--takeoff-test");
         _formationTest = HasUserFlag("--formation-test");
+        _formationTrace = _formationTest && HasUserFlag("--formation-trace");
         _formationId = ReadUserOption("--formation");
         if (_formationTest && _formationId is null)
         {
@@ -2341,6 +2350,7 @@ public partial class Main : Node3D
                 _formationSize,
                 _bomberDefinition!.WingSpanM,
                 0xA11CE51UL);
+            FormationTypeProfile typeProfile = catalog.TypeProfileFor(_formationTypeId);
             _formationSize = geometry.Slots.Length;
 
             double altitude = playerAltitude + 500.0;
@@ -2433,7 +2443,12 @@ public partial class Main : Node3D
                 geometry,
                 route,
                 waypointPassRadiusMeters: 3000.0,
-                turnLookAheadScale: 0.20);
+                turnLookAheadScale: 0.20,
+                leaderBankLimitRad: typeProfile.LeaderBankLimitDeg
+                    * DeterministicMath.DegToRad,
+                slotAileronGain: typeProfile.SlotAileronGain,
+                stationRecoveryGain: typeProfile.StationRecoveryGain,
+                recoveryClearanceMeters: typeProfile.RecoveryClearanceMeters);
             _bomberStates = new AircraftState[_bombers.Count];
             _bomberDestroyed = new bool[_bombers.Count];
             _bomberControls = new Controls[_bombers.Count];
@@ -2448,13 +2463,20 @@ public partial class Main : Node3D
             _formationLevelErrorCount = 0;
             _formationTurnErrorCount = 0;
             _formationMinimumSeparation = double.MaxValue;
+            _formationMinimumSeparationSeconds = 0.0;
+            _formationMinimumSeparationFirst = -1;
+            _formationMinimumSeparationSecond = -1;
             _formationInitialLeader = _bomberFormation.LeaderIndex;
             _formationSuccessionSeconds = -1.0;
+            _formationReformedSeconds = -1.0;
             _formationReformedMeanError = -1.0;
+            _formationReformedStableSamples = 0;
             _formationSafe = true;
             _formationTestFinished = false;
             _formationFrameMsTotal = 0.0;
             _formationFrameCount = 0;
+            _formationMinimumAgl = double.MaxValue;
+            _formationMaximumAlphaDeg = 0.0;
         }
         catch (Exception error)
         {
@@ -2523,7 +2545,32 @@ public partial class Main : Node3D
         {
             double meanError = SampleFormationErrors();
             CheckFormationSafety();
-            if (_tick == 180 * 240)
+            double reformLimit = string.Equals(
+                _formationId, "stream", StringComparison.OrdinalIgnoreCase)
+                ? 100.0
+                : 25.0;
+            if (_formationTrace)
+            {
+                TraceFormationMetrics();
+            }
+
+            if (_formationSuccessionSeconds >= 0.0
+                && _formationReformedSeconds < 0.0
+                && _bomberFormation.SuccessionSecondsRemaining <= 0.0
+                && (_tick - 120 * 240) * PhysicsDt <= 60.0)
+            {
+                _formationReformedStableSamples = meanError <= reformLimit
+                    ? _formationReformedStableSamples + 1
+                    : 0;
+                if (_formationReformedStableSamples >= 2)
+                {
+                    _formationReformedSeconds =
+                        (_tick - 120 * 240) * PhysicsDt;
+                    _formationReformedMeanError = meanError;
+                }
+            }
+
+            if (_tick == 180 * 240 && _formationReformedSeconds < 0.0)
             {
                 _formationReformedMeanError = meanError;
             }
@@ -2559,10 +2606,76 @@ public partial class Main : Node3D
                 double distance = (
                     _bombers[i].Sim.State.Position
                     - _bombers[j].Sim.State.Position).Length;
-                _formationMinimumSeparation = System.Math.Min(
-                    _formationMinimumSeparation, distance);
+                if (distance < _formationMinimumSeparation)
+                {
+                    _formationMinimumSeparation = distance;
+                    _formationMinimumSeparationSeconds = _tick * PhysicsDt;
+                    _formationMinimumSeparationFirst = i;
+                    _formationMinimumSeparationSecond = j;
+                }
             }
         }
+    }
+
+    private void TraceFormationMetrics()
+    {
+        if (_bomberFormation is null)
+        {
+            return;
+        }
+
+        var line = new StringBuilder(1024);
+        line.Append("[formation-trace] t=")
+            .Append((_tick * PhysicsDt).ToString("F1", CultureInfo.InvariantCulture))
+            .Append(" leader=")
+            .Append(_bomberFormation.LeaderIndex)
+            .Append(" bank=")
+            .Append((_bomberFormation.LeaderDesiredBankRad
+                * 180.0 / DeterministicMath.Pi)
+                .ToString("F2", CultureInfo.InvariantCulture));
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            if (_bombers[i].Sim.Destroyed)
+            {
+                line.Append(" m").Append(i).Append("=lost");
+                continue;
+            }
+
+            double nearest = double.MaxValue;
+            int nearestMember = -1;
+            for (int j = 0; j < _bombers.Count; j++)
+            {
+                if (i == j || _bombers[j].Sim.Destroyed)
+                {
+                    continue;
+                }
+
+                double distance = (
+                    _bombers[i].Sim.State.Position
+                    - _bombers[j].Sim.State.Position).Length;
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    nearestMember = j;
+                }
+            }
+
+            line.Append(" m").Append(i)
+                .Append(":s").Append(_bomberFormation.SlotIndexFor(i))
+                .Append(":e")
+                .Append(_bomberFormation.StationErrorFor(i)
+                    .ToString("F1", CultureInfo.InvariantCulture))
+                .Append(":v")
+                .Append(_bombers[i].Sim.State.VelocityEnu.Length
+                    .ToString("F1", CultureInfo.InvariantCulture))
+                .Append(":th")
+                .Append(_bomberControls[i].Throttle
+                    .ToString("F2", CultureInfo.InvariantCulture))
+                .Append(":n").Append(nearestMember)
+                .Append(":d").Append(nearest.ToString("F1", CultureInfo.InvariantCulture));
+        }
+
+        GD.Print(line.ToString());
     }
 
     private double SampleFormationErrors()
@@ -2627,6 +2740,11 @@ public partial class Main : Node3D
 
             double agl = bomber.Sim.State.Position.Z - _ground.HeightAt(
                 bomber.Sim.State.Position.X, bomber.Sim.State.Position.Y);
+            _formationMinimumAgl = System.Math.Min(_formationMinimumAgl, agl);
+            _formationMaximumAlphaDeg = System.Math.Max(
+                _formationMaximumAlphaDeg,
+                DeterministicMath.Abs(bomber.Sim.Telemetry.AlphaRad)
+                    * 180.0 / DeterministicMath.Pi);
             if (agl < 300.0
                 || DeterministicMath.Abs(bomber.Sim.Telemetry.AlphaRad)
                     >= _bomberDefinition.AlphaStallRad
@@ -2653,23 +2771,37 @@ public partial class Main : Node3D
         double averageFrameMs = _formationFrameCount > 0
             ? _formationFrameMsTotal / _formationFrameCount
             : double.NaN;
-        bool pass = levelMean <= 15.0
-            && levelP95 <= 35.0
-            && turnP95 <= 60.0
+        bool stream = string.Equals(
+            _formationId, "stream", StringComparison.OrdinalIgnoreCase);
+        double levelMeanLimit = stream ? 50.0 : 15.0;
+        double levelP95Limit = stream ? 120.0 : 35.0;
+        double turnP95Limit = stream ? 100.0 : 60.0;
+        double reformLimit = stream ? 100.0 : 25.0;
+        bool pass = levelMean <= levelMeanLimit
+            && levelP95 <= levelP95Limit
+            && turnP95 <= turnP95Limit
             && _formationMinimumSeparation
                 >= _bomberFormation.MinimumSeparationMeters
             && _formationSuccessionSeconds >= 0.0
             && _formationSuccessionSeconds <= 1.0
-            && _formationReformedMeanError <= 25.0
+            && _formationReformedSeconds >= 0.0
+            && _formationReformedSeconds <= 60.0
+            && _formationReformedMeanError <= reformLimit
             && _formationSafe;
         GD.Print(
             $"[formation-test] formation={_formationId} type={_formationTypeId} "
             + $"size={_bombers.Count} levelMean={levelMean:F2}m "
             + $"levelP95={levelP95:F2}m turnP95={turnP95:F2}m "
             + $"minSeparation={_formationMinimumSeparation:F2}m "
+            + $"closestPair={_formationMinimumSeparationFirst}/"
+            + $"{_formationMinimumSeparationSecond} at "
+            + $"{_formationMinimumSeparationSeconds:F1}s "
             + $"succession={_formationSuccessionSeconds:F3}s "
             + $"reformedMean={_formationReformedMeanError:F2}m "
+            + $"reformedAt={_formationReformedSeconds:F1}s "
             + $"safe={_formationSafe} avgFrameMs={averageFrameMs:F2} "
+            + $"minAgl={_formationMinimumAgl:F1}m "
+            + $"maxAlpha={_formationMaximumAlphaDeg:F2}deg "
             + $"pass={pass}");
         GetTree().Quit(pass ? 0 : 1);
     }

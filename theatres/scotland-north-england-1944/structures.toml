@@ -1,0 +1,58 @@
+# World structures inputs for scotland-north-england-1944 (spec 0010 region R19).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R19 covers Scotland and northern England from the R11 seam north: the
+# Highlands and Islands inside the rectangle, the Central Belt, the Southern
+# Uplands, the Scottish Borders, Northumberland, Durham, Cumbria and the
+# Yorkshire Dales/North York Moors. The brief's lat/lon box is 54.0-58.7 N,
+# 6.5 W-1.0 E. R11 (england-wales-1944) is earlier in the registry and keeps
+# every object it owns; its north edge is 544,000 m local, 16 km north of this
+# region's south edge, so the two bundles share a border band of cells with
+# disjoint contents. See the R19 Notes in the spec for the ownership map.
+#
+# North of 58.7 N (Orkney, Shetland and the far north coast) and west of
+# 6.5 W (the Outer Hebrides) are outside this row: the rectangle cuts them even
+# though the Scotland extract contains them. A later row can take them.
+#
+# The 30 m height set (europe-30m-tiles-1944) covers the region; the
+# uk-highlands-1944 and wales-lake-district-1944 50 m sets give the Highland,
+# Southern Upland, Pennine and Lake District relief for the in-game terrain.
+# See the R19 Notes for the exact tile coverage.
+
+era = "schottisch"                    # tools/mapgen/era/<era>.toml (extends englisch)
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km
+# block grid. The geographic extent (lat 54.0-58.7 N, lon 6.5 W-1.0 E)
+# projects to local east -420,886...-60,415 m and north 528,280...1,056,700 m,
+# sampled along the whole rectangle edge (grid convergence moves the corners).
+# structures.toml is the only authority for a region's bounds (spec 0010 P2).
+bounds_m = [-424000, 528000, -56000, 1064000]   # west, south, east, north
+tier = "A"
+palette = "schottisch"                # game/assets/structures/palettes/schottisch.json
+# Ownership follows the two extract outlines, not the rectangle (spec 0010
+# P7 follow-up): the North Sea, the Irish Sea and the Minch are inside the
+# rectangle but emit no objects. The England extract also carries the Isle of
+# Man, which R11 owns (earlier registry row), so no object there is R19's.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# Two extracts in priority order (spec 0010 P3). The England and Scotland
+# extracts touch along the Border; the first occurrence of an object wins, so a
+# border bridge or building is never duplicated. R11 pinned the current
+# 2026-12-01 England snapshot (261201, SHA-256 70e56a85...); R19 reuses that
+# same file and pin rather than repinning it, and adds the Scotland snapshot.
+extracts = ["europe/united-kingdom/england", "europe/united-kingdom/scotland"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

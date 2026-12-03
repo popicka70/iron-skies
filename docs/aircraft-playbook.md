@@ -757,7 +757,18 @@ is **31 MB**.
     view. Four props use `PropellerL1/R1/L2/R2` in the same order as
     `engines[]` (lesson 31).
 
-37. **A tier-B tricycle take-off result is a harness result, not an aero one.**
+37. **Re-check the source overlay after every mask cleanup change.** Dimension
+    and extension lines can seal a real region against the aircraft and look
+    like a valid flood-fill outline. On the B-17G T.O. sheet, the diagonal
+    19'-1" leader closed a wedge above the concave dorsal fillet, while the
+    top extension line flattened the rounded fin cap; the resulting 0.940 IoU
+    was inflated because the leaked mask and model matched the same wedge.
+    Erase those drafting lines, ink the intended outline interior if internal
+    detail leaves it open, and inspect `mask-on-source` plus the tail/cap
+    overlay before accepting a score. Repeat the check on the plan for
+    extension lines that can close bays or move tips.
+
+38. **A tier-B tricycle take-off result is a harness result, not an aero one.**
     The headless autopilot (`Main.cs`) rolls the aircraft **clean** (no flap
     selection) and applies a fixed **0.10 elevator** above `rotateSpeedMs`. On a
     tricycle the elevator must unload the nose leg before the aircraft can
@@ -775,7 +786,7 @@ is **31 MB**.
     is the spec 0013 lane, not in the aircraft data. Report the blocker with the
     numbers instead of shipping a fake pass.
 
-38. **A stencil font's O can read as Q at gallery distance.** Black Ops One
+39. **A stencil font's O can read as Q at gallery distance.** Black Ops One
     (the shared code font) cuts a vertical slot through the top and bottom of
     its O; at 0.5 m cap height on a fuselage the lower slot reads as a Q tail.
     Close the glyph with a same-colour outline (`"outline": "<same colour>"`,
@@ -785,7 +796,7 @@ is **31 MB**.
     when the albedo glyph is closed — move the code clear of the max-breadth
     panel line (the B-25J's NO sits at z +0.55 m, above the z +0.22 m groove).
 
-39. **RAF serials go on the rear fuselage, not the fins.** A tapered fin clips
+40. **RAF serials go on the rear fuselage, not the fins.** A tapered fin clips
     the string and the fin already carries the flash. Put the serial aft of the
     roundel and ahead of (or below) the tailplane leading edge, at 6–8 in
     (0.15–0.20 m) cap height, in the colour the photographs show; on the B-25J

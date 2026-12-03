@@ -17,7 +17,8 @@ public readonly record struct FlightTelemetry(
     double DynamicPressurePa,
     double SpeedMs,
     double DensityKgM3,
-    bool OnGround);
+    bool OnGround,
+    double BuffetIntensity = 0.0);
 
 /// <summary>
 /// Integrated 6-DOF aircraft. The caller advances it with a fixed timestep
@@ -54,6 +55,10 @@ public sealed class AircraftSimulator
     // Total propeller thrust from the previous step, used for the propwash dynamic
     // pressure (step 5, spec 0012). One step of lag at 240 Hz is negligible.
     private double _lastThrust;
+
+    // Elapsed simulation time, used to drive the deterministic buffet oscillation
+    // (step 6 goal 3, spec 0012). A single double, so the step stays allocation-free.
+    private double _simTime;
 
     public AircraftDefinition Definition { get; }
     public AircraftState State { get; }
@@ -248,6 +253,7 @@ public sealed class AircraftSimulator
         }
 
         Controls c = rawControls.Clamped();
+        _simTime += dt;
         if (Destroyed)
         {
             c = c with { Throttle = 0.0, Fire = false };
@@ -322,6 +328,12 @@ public sealed class AircraftSimulator
 
         double qbar = 0.5 * atm.DensityKgM3 * airspeed * airspeed;
 
+        // Free-stream Mach number. Computed here (not at the end of the step) so the
+        // aerodynamic coefficients can use it: a 2-D (alpha × Mach) table interpolates in
+        // Mach, and the compressibility model (spec 0012 step 6) needs it too. In calm air
+        // this is identical to the pre-spec value; the default 1-D path ignores it.
+        double mach = airspeed / atm.SpeedOfSoundMs;
+
         // Propwash: the slipstream adds dynamic pressure over the wing, so lift and drag
         // use a higher effective q̄ at high power (spec 0012 step 5). Default factor 0
         // leaves qbarWing == qbar, so existing behaviour is unchanged.
@@ -344,9 +356,9 @@ public sealed class AircraftSimulator
             heightOverSpan = wingHeight / d.WingSpanM;
         }
 
-        double cl = AeroModel.LiftCoefficient(d, alpha, elevator, _flapPosition, heightOverSpan);
+        double cl = AeroModel.LiftCoefficient(d, alpha, elevator, _flapPosition, heightOverSpan, mach);
         double cd = AeroModel.DragCoefficient(
-            d, alpha, elevator, _flapPosition, _gearPosition, c.Radiator, heightOverSpan);
+            d, alpha, elevator, _flapPosition, _gearPosition, c.Radiator, heightOverSpan, mach);
         double cy = AeroModel.SideCoefficient(d, beta);
 
         double lift = qbarWing * d.WingAreaM2 * cl;
@@ -441,11 +453,46 @@ public sealed class AircraftSimulator
         double phat = airspeed > MinSpeedForAero ? omega.X * d.WingSpanM / (2.0 * airspeed) : 0.0;
         double rhat = airspeed > MinSpeedForAero ? omega.Z * d.WingSpanM / (2.0 * airspeed) : 0.0;
 
-        double cm = AeroModel.PitchMomentCoefficient(d, alpha, elevator, qhat);
+        double cm = AeroModel.PitchMomentCoefficient(d, alpha, elevator, qhat, mach);
         double rollCoef = d.ClBetaPerRad * beta + d.ClAileronPerRad * aileron
             + d.ClRudderPerRad * rudder + d.ClP * phat;
         double yawCoef = d.CnBetaPerRad * beta + d.CnRudderPerRad * rudder
             + d.CnAileronPerRad * aileron + d.CnR * rhat;
+
+        // Buffet and wing drop (spec 0012 step 6 goal 3). Above the stall (the same blend
+        // band the flat-plate model uses) an opt-in deterministic buffet (a small pitch/roll
+        // moment oscillation) and an asymmetric wing drop (a steady roll moment) appear; both
+        // vanish below the stall and are bounded by their strength. Defaults 0 leave the
+        // pre-spec path byte-identical (the whole block is skipped).
+        double buffetIntensity = 0.0;
+        double stallBlend = DeterministicMath.Clamp(
+            (DeterministicMath.Abs(alpha) - d.AlphaStallRad) / d.StallBlendRad, 0.0, 1.0);
+        if (stallBlend > 0.0 && (d.BuffetStrength > 0.0 || d.WingDropStrength > 0.0))
+        {
+            if (d.BuffetStrength > 0.0)
+            {
+                // Deterministic pseudo-random oscillation: a sum of incommensurate sinusoids
+                // of the simulation time, bounded by BuffetStrength. No unseeded randomness,
+                // no allocation; identical on every client for the same time history.
+                double t = _simTime;
+                double oscPitch = 0.6 * DeterministicMath.Sin(t * 37.0)
+                    + 0.4 * DeterministicMath.Sin(t * 61.0 + 1.3);
+                double oscRoll = 0.6 * DeterministicMath.Sin(t * 43.0 + 2.1)
+                    + 0.4 * DeterministicMath.Sin(t * 71.0 + 0.7);
+                cm += d.BuffetStrength * stallBlend * oscPitch;
+                rollCoef += d.BuffetStrength * stallBlend * oscRoll;
+                buffetIntensity = d.BuffetStrength * stallBlend;
+            }
+
+            if (d.WingDropStrength > 0.0)
+            {
+                // Asymmetric wing drop: a steady roll moment that grows past the stall, its
+                // sign chosen deterministically from the state (the sideslip angle β; +1 when
+                // β ≈ 0). Bounded by WingDropStrength, zero below the stall.
+                double dropSign = beta > 0.0 ? 1.0 : beta < 0.0 ? -1.0 : 1.0;
+                rollCoef -= d.WingDropStrength * stallBlend * dropSign;
+            }
+        }
 
         // Pitch and yaw moments. The propwash increment (if any) adds dynamic pressure to
         // the elevator and rudder control terms only, not the stability derivatives.
@@ -508,10 +555,10 @@ public sealed class AircraftSimulator
                 recoil.AngularBody.Z / d.IzzKgM2);
         }
 
-        double mach = airspeed / atm.SpeedOfSoundMs;
         double loadFactor = State.MassKg > 0.0 ? lift / (State.MassKg * Isa.Gravity) : 0.0;
         Telemetry = new FlightTelemetry(
-            alpha, beta, mach, loadFactor, thrust, qbar, airspeed, atm.DensityKgM3, onGround);
+            alpha, beta, mach, loadFactor, thrust, qbar, airspeed, atm.DensityKgM3, onGround,
+            buffetIntensity);
     }
 
     /// <summary>

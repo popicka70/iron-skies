@@ -75,12 +75,41 @@ between samples, clamped outside the table):
 | --- | --- | --- |
 | `C_L` | α, Mach | base curve, flap delta, gear delta, propwash, ground-effect lift increment (Mach tuck pending) |
 | `C_D` | α, Mach | parasite + induced (ground-effect reduced) + compressibility + flap/gear/radiator deltas |
-| `C_m` | α, Mach, q̂ | static stability, elevator, trim, power effects |
+| `C_m` | α, Mach, q̂ | static stability, elevator, trim, power effects, buffet (above stall) |
 | `C_Y` | β | sideslip |
-| `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron, roll due to rudder |
+| `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron, roll due to rudder, buffet + wing drop (above stall) |
 | `C_n` | β, p̂, r̂ | weathercock stability, yaw damping, rudder, adverse yaw (aileron) |
 
 `p̂ = p b / 2V`, `q̂ = q c̄ / 2V`, `r̂ = r b / 2V`.
+
+**Mach dimension (spec 0012 step 6).** `aero.csv` may be 1-D (alpha only, the original
+format) or 2-D (alpha × Mach). A 2-D file has the header `alpha_deg,mach,cl,cd,cm` and a
+rectangular grid: the same strictly-increasing Mach set for every alpha, and strictly-
+increasing alpha. `AeroTable` then interpolates **bilinearly** in (alpha, Mach), exactly at
+the grid nodes and clamped outside both axes; a 1-D table ignores the Mach argument, so the
+same call sites work for both and the 1-D path is bit-for-bit unchanged. The simulator
+computes the free-stream Mach before the coefficient build-up and passes it to `C_L`/`C_D`/
+`C_m`; the 1-D and linear paths ignore it. The export path (spec 0008) packs `aero.csv`
+verbatim, so the 2-D format needs no packaging change.
+
+**Compressibility (spec 0012 step 6 goal 2)** is an opt-in model for aircraft **without** a
+2-D table (it is skipped when one is present, since the table already carries the Mach
+variation). Three terms, all default-off, all onset at the **critical Mach** `M_cr`:
+- **Wave drag** above `M_cr` (Korn/Lock fourth-power law):
+  `ΔC_D = WaveDragFactor · (M − M_cr)⁴` for `M > M_cr`, zero at/below. `WaveDragFactor`
+  defaults to 20 (Lock's constant). The fourth-power law is an *onset* model: the
+  drag-divergence Mach `M_dd` (where `dC_D/dM = 0.1`) follows as
+  `M_dd = M_cr + (0.1 / (4·K))^(1/3) ≈ M_cr + 0.108`; the law is valid up to about
+  `M_dd + 0.05–0.1`, beyond which a 2-D (alpha × Mach) table is needed for the steeper rise.
+- **Lift-slope loss** above `M_cr`: the attached `C_L` is scaled by
+  `1 − (M − M_cr)` floored at 0.5 (the lift slope peaks near `M_cr`, then falls as the
+  shock forms).
+- **Mach tuck** above `M_cr`: a nose-down `ΔC_m = −MachTuckFactor · (M − M_cr)`.
+
+`M_cr` defaults to 0 (off), so the pre-spec path is byte-identical. Sources:
+Anderson, *Fundamentals of Aerodynamics* (ch. 7 lift slope, ch. 11 compressibility);
+Hoerner, *Fluid-Dynamic Drag*; NACA ACR/WR reports on the P-38/P-47 dive compressibility
+(public domain).
 
 **Stall and post-stall.** Below `α_stall` the table is authoritative. Above it, the
 model blends (over a 3° band) into a flat-plate model:
@@ -89,8 +118,16 @@ model blends (over a 3° band) into a flat-plate model:
 C_L = 2 sin α cos α        C_D = 2 sin² α
 ```
 
-with a hysteresis term for buffet and asymmetric wing drop driven by a per-aircraft
-`wing_drop_bias` and a deterministic pseudo-random stream seeded per sortie.
+with an opt-in **buffet and wing drop** (spec 0012 step 6 goal 3): above the stall a
+deterministic buffet (a small pitch/roll moment oscillation, a sum of incommensurate
+sinusoids of the simulation time — reproducible, allocation-free, no unseeded randomness)
+and an asymmetric **wing drop** (a steady roll moment that grows past the stall, its sign
+chosen deterministically from the sideslip angle β) are added, both bounded by their
+per-aircraft strength (`BuffetStrength` / `WingDropStrength`, default 0 = off) and vanishing
+below the stall. These apply **with or without** a 2-D (alpha × Mach) table — a Mach table
+carries the stall C_L/C_D/C_m, not the buffet oscillation or the wing drop, so only the
+compressibility terms are redundant with a Mach table. The buffet envelope is exposed as
+`FlightTelemetry.BuffetIntensity` so the game can later shake the camera from it.
 
 **Propwash** adds `Δq̄ = factor · T / S` over the wing (the slipstream dynamic pressure,
 with `T` the previous-step thrust), so lift and drag rise with power; this is what makes
@@ -278,7 +315,7 @@ One directory per aircraft under `game/assets/aircraft/<id>/`:
 aircraft.json     mass, inertia, geometry (S, b, c̄), gear, limits, engine ref,
                   optional per-engine engines[] (position, axis, rotation, power,
                   type: "piston" default | "jet")
-aero.csv          alpha, mach, CL, CD, Cm, ...
+aero.csv          alpha, mach, CL, CD, Cm, ...   (1-D: alpha,cl,cd,cm; 2-D: alpha,mach,cl,cd,cm)
 prop.csv          J, beta, CT, CP   (optional)
 engine.json       power curve, boost limits, temperatures, fuel burn
 validation.md     targets, sources, measured results
@@ -308,8 +345,22 @@ feeds the resulting `Controls` to each `AircraftSimulator`.
   airspeed control. `FormationSlotPilot` keeps station in the leader frame with separate
   longitudinal, lateral and vertical loops plus turn-geometry speed feed-forward.
 - `Formation` owns stable slot assignment, deputy succession, squadron-local close-up and
-  deterministic separation target offsets. Geometry, pilots and scratch buffers are
-  allocated at construction; `Compute` is allocation-free.
+  deterministic separation target offsets. Combat-box close-up stays within lateral lanes,
+  begins from each survivor's current leader-relative station and interpolates to the
+  compacted target while the new leader commands 80% route speed for 30 s. Close pairs
+  receive separation-aware vertical target clearance; controls remain bounded pilot
+  commands.
+- A stream is a route-following column rather than a rigid leader-frame shape. `Formation`
+  preallocates a 300 s historical leader-track ring and samples it by metres along track,
+  with a succession graft while the promoted leader records its own path. This avoids
+  rotating a kilometre-scale longitudinal offset during turns.
+- The C-47 formation profile uses a 15-degree leader bank, stronger slot roll response and
+  temporary recovery gain because its outer slots otherwise reach full throttle. The
+  profile is loaded from `formations.json` by aircraft id; an absent profile defaults to
+  20 degrees, 3.5 roll gain, 1.0 recovery gain and zero extra clearance. The loader
+  validates every authored value, and aircraft FDM data is unchanged.
+- Geometry, pilots, track history and scratch buffers are allocated at construction;
+  `Compute` is allocation-free.
 - The authoritative simulation runs the same formation tick in single-player and on the
   server. Clients only present interpolated states; no formation wire messages are added.
 - The headless formation test injects only ordinary damage at leader loss. AI never sets

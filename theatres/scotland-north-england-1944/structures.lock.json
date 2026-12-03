@@ -1,0 +1,42 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C18": "928f53bc29414638ecf809daa17fbfa95a3ff4dee66b11bb721bcd49f5770fae",
+      "R3_C19": "927bbf40ce1535b21fed7617fbf65213ec120ff57326d7321104c66b1897d70c"
+    },
+    "tiles": [
+      "R3_C18",
+      "R3_C19"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 1721073984,
+      "file": "england-261201.osm.pbf",
+      "region": "europe/united-kingdom/england",
+      "sha256": "70e56a851137d4cb495e570d68a1fc6e12655f86a09c3b619e483c5a4dfecb32"
+    },
+    {
+      "bytes": 330941086,
+      "file": "scotland-261201.osm.pbf",
+      "region": "europe/united-kingdom/scotland",
+      "sha256": "8022f11e71f0437b4b046f9a59cee7c33eae5bae5b407344acad89c3ab147ef4"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 11945,
+      "file": "england.poly",
+      "region": "europe/united-kingdom/england",
+      "sha256": "2a3f3f0b6716d52990a973835789227a190e2c1770e33acacb15241685e96b53"
+    },
+    {
+      "bytes": 4204,
+      "file": "scotland.poly",
+      "region": "europe/united-kingdom/scotland",
+      "sha256": "21a760a04939c3facdc4a99e7ea8cfa5d2e1180b936230fb5801c85f1732455b"
+    }
+  ]
+}
