@@ -81,4 +81,67 @@ public class RecoilTests
         Assert.True(firing < calm,
             $"recoil should slow the aircraft: calm={calm:F4} firing={firing:F4}");
     }
+
+    [Fact]
+    public void GasFactor_ScalesTheRecoilImpulse()
+    {
+        // The propellant gases add momentum: the recoil impulse is
+        // RecoilGasFactor · mass · muzzleVelocity. A factor of 2.0 must double the
+        // impulse of the same gun at 1.0 (spec 0012 data pass).
+        static double ImpulsePerShot(double gasFactor)
+        {
+            AircraftDefinition d = new()
+            {
+                Id = "gas",
+                DisplayName = "Gas factor test",
+                Weapons = new[]
+                {
+                    new WeaponDefinition
+                    {
+                        Name = "cannon",
+                        ProjectileMassKg = 0.1,
+                        RecoilGasFactor = gasFactor,
+                        MuzzleVelocityMs = 880.0,
+                        RoundsPerMinute = 600.0,
+                        Ammo = 1000,
+                    },
+                },
+            };
+            var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 2000.0, 120.0));
+            sim.Step(new Controls(Fire: true), Dt);
+            return -sim.Weapons.Recoil.LinearBody.X;
+        }
+
+        double one = ImpulsePerShot(1.0);
+        double two = ImpulsePerShot(2.0);
+        Assert.True(one > 0.0);
+        Assert.Equal(2.0 * one, two, 1e-9);
+    }
+
+    [Fact]
+    public void DefaultGasFactor_IsOne_ProjectileMomentumOnly()
+    {
+        // Omitting recoilGasFactor must default to 1.0 (the pre-spec behaviour).
+        AircraftDefinition d = new()
+        {
+            Id = "defaultgas",
+            DisplayName = "Default gas factor",
+            Weapons = new[]
+            {
+                new WeaponDefinition
+                {
+                    Name = "cannon",
+                    ProjectileMassKg = 0.1,
+                    MuzzleVelocityMs = 880.0,
+                    RoundsPerMinute = 600.0,
+                    Ammo = 1000,
+                    DispersionRad = 0.0,
+                },
+            },
+        };
+        var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 2000.0, 120.0));
+        sim.Step(new Controls(Fire: true), Dt);
+        double expected = 0.1 * 880.0; // mass · muzzle velocity, no gas
+        Assert.Equal(expected, -sim.Weapons.Recoil.LinearBody.X, 1e-6);
+    }
 }

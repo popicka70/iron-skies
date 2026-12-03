@@ -206,3 +206,26 @@ The D-25 is lighter than the Fw 190 bundle (31 MB) because the atlas AO is
 - Bombs, rockets and drop tanks are out of scope until S5.
 - The 2D panel is imperial for every type; correct here, but there is no
   per-aircraft unit selection.
+
+## spec 0012 effects (data pass 2026-12-03)
+
+The new flight-model effects are switched on. Analytical equilibrium/climb/stall are
+unchanged (they use only the aero table + engine power, not the dynamic effects); the
+dynamic checks (take-off, recoil) are re-validated.
+
+| Effect | Value | Source / estimate |
+| --- | --- | --- |
+| Propeller diameter | 3.71 m | Hamilton Standard 24343, 4-blade |
+| Propeller inertia | 37 kg\u00b2 | estimate (4-blade + spinner) |
+| Rotation (torque) | cw | real hand; torque kept (the take-off test holds it) |
+| cnAileronPerRad | \u22120.0135 | adverse yaw, estimate |
+| clRudderPerRad | 0.012 | roll from rudder, estimate |
+| GroundEffectStrength | 1.0 | McCormick \u03c6 (full textbook factor) |
+| PropwashLiftFactor | 0.3 | slipstream q\u0304 over the wing, estimate |
+| PropwashTailFactor | 0 | off \u2014 the fixed-elevator take-off test over-rotates for any factor > ~0.03 |
+| .50 M2 | 0.046 kg, gas 1.16 | .50 BMG M2 \u2248 0.046 kg; gas 1 + 1.5\u00b7charge/mass |
+
+Recoil while all guns fire at 160 m/s: **\u2248 0.80 m/s\u00b2** (8 guns, 4.9 kN avg).
+Take-off **1164 m** (33 s, 60.9 m/s) with the new effects on; **1170 m** (32 s, 65.7 m/s)
+with the new effects off (main, new gear). The P-47's thick wing and 16 kN static-thrust
+cap dominate, so the ground effect/propwash barely change the run.

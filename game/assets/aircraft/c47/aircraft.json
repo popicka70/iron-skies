@@ -39,6 +39,10 @@
   "maxStaticThrustN": 12000.0,
   "fuelBurnKgPerSecondAtFullThrottle": 0.22,
   "propellerEfficiency": 0.8,
+  "cnAileronPerRad": -0.009,
+  "clRudderPerRad": 0.003,
+  "groundEffectStrength": 1.0,
+  "propwashLiftFactor": 0.24,
   "idleRpm": 600,
   "maxRpm": 2700,
   "rpmLagSeconds": 1.8,
@@ -61,6 +65,7 @@
       ],
       "rotation": "cw",
       "propellerDiameterM": 3.505,
+      "propellerInertiaKgM2": 24.0,
       "enginePowerHp": [
         [
           0,
@@ -116,6 +121,7 @@
       ],
       "rotation": "cw",
       "propellerDiameterM": 3.505,
+      "propellerInertiaKgM2": 24.0,
       "enginePowerHp": [
         [
           0,

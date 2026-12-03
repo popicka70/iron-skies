@@ -18,12 +18,12 @@ public sealed class MultiEngineTests
     // --- absent engines = today -------------------------------------------------
 
     [Theory]
-    [InlineData("spitfire-mk9", 0xE2B3DF71AA6BC716UL)]
-    [InlineData("bf109-g6", 0xCC87E0CD0566D7FDUL)]
-    [InlineData("p51d-25", 0x41308123DEBF5893UL)]
-    [InlineData("fw190-a8", 0x6FD0C0D868C226B8UL)]
-    [InlineData("p47d-25", 0xD6C2FBEA43EBE75AUL)]
-    [InlineData("typhoon-1b", 0x8F05BFBE8532FB64UL)]
+    [InlineData("spitfire-mk9", 0xB18D679A4D8BCE58UL)]
+    [InlineData("bf109-g6", 0x66EE3896C14C5FDDUL)]
+    [InlineData("p51d-25", 0xF38930D1D5535952UL)]
+    [InlineData("fw190-a8", 0xE9FA4B19091110EFUL)]
+    [InlineData("p47d-25", 0x0A80BAA8975B6AE7UL)]
+    [InlineData("typhoon-1b", 0x5F0B6E752E5CBE35UL)]
     public void ShippedSingleEngineAircraft_KeepTheRecordedTrajectory(
         string id, ulong expectedHash)
     {

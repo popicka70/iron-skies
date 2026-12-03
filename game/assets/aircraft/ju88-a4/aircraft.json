@@ -39,6 +39,10 @@
   "maxStaticThrustN": 30000.0,
   "fuelBurnKgPerSecondAtFullThrottle": 0.5,
   "propellerEfficiency": 0.82,
+  "cnAileronPerRad": -0.012,
+  "clRudderPerRad": 0.004,
+  "groundEffectStrength": 1.0,
+  "propwashLiftFactor": 0.34,
   "idleRpm": 500,
   "maxRpm": 2400,
   "rpmLagSeconds": 1.6,
@@ -49,11 +53,53 @@
   "engines": [
     {
       "id": "left",
-      "positionM": [3.14, -2.72, -0.86],
-      "thrustAxis": [1, 0, 0],
+      "positionM": [
+        3.14,
+        -2.72,
+        -0.86
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
       "rotation": "cw",
       "propellerDiameterM": 3.4,
-      "enginePowerHp": [[0, 1230], [1500, 1150], [3000, 930], [4500, 1010], [5300, 1000], [6000, 706], [7000, 560], [8200, 380]],
+      "propellerInertiaKgM2": 22.0,
+      "enginePowerHp": [
+        [
+          0,
+          1230
+        ],
+        [
+          1500,
+          1150
+        ],
+        [
+          3000,
+          930
+        ],
+        [
+          4500,
+          1010
+        ],
+        [
+          5300,
+          1000
+        ],
+        [
+          6000,
+          706
+        ],
+        [
+          7000,
+          560
+        ],
+        [
+          8200,
+          380
+        ]
+      ],
       "maxStaticThrustN": 15000,
       "fuelBurnKgPerSecondAtFullThrottle": 0.25,
       "propellerEfficiency": 0.82,
@@ -67,11 +113,53 @@
     },
     {
       "id": "right",
-      "positionM": [3.14, 2.72, -0.86],
-      "thrustAxis": [1, 0, 0],
+      "positionM": [
+        3.14,
+        2.72,
+        -0.86
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
       "rotation": "cw",
       "propellerDiameterM": 3.4,
-      "enginePowerHp": [[0, 1230], [1500, 1150], [3000, 930], [4500, 1010], [5300, 1000], [6000, 706], [7000, 560], [8200, 380]],
+      "propellerInertiaKgM2": 22.0,
+      "enginePowerHp": [
+        [
+          0,
+          1230
+        ],
+        [
+          1500,
+          1150
+        ],
+        [
+          3000,
+          930
+        ],
+        [
+          4500,
+          1010
+        ],
+        [
+          5300,
+          1000
+        ],
+        [
+          6000,
+          706
+        ],
+        [
+          7000,
+          560
+        ],
+        [
+          8200,
+          380
+        ]
+      ],
       "maxStaticThrustN": 15000,
       "fuelBurnKgPerSecondAtFullThrottle": 0.25,
       "propellerEfficiency": 0.82,

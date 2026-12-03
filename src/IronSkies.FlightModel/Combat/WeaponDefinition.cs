@@ -16,12 +16,21 @@ public sealed class WeaponDefinition
     /// <summary>
     /// Projectile mass (kg) used for the recoil impulse the firing aircraft feels
     /// (momentum = mass · muzzle velocity). Default 0 disables recoil: the real mass
-    /// per gun type is set in a later data pass (e.g. MG 151/20 ≈ 0.10 kg, .50 M2
-    /// ≈ 0.046 kg, MK 108 ≈ 0.33 kg, .303 ≈ 0.011 kg). The propellant-gas recoil — a
-    /// further ~30–50 % of the shell momentum depending on the gun — is a separate
-    /// factor to add with that data.
+    /// per gun type is set in the spec 0012 data pass (e.g. MG 151/20 M-Geschoss
+    /// ≈ 0.092 kg, MG 131 ≈ 0.036 kg, .50 M2 ≈ 0.046 kg, Hispano Mk II ≈ 0.130 kg).
     /// </summary>
     public double ProjectileMassKg { get; init; }
+
+    /// <summary>
+    /// Propellant-gas recoil factor: the total recoil impulse is
+    /// <c>RecoilGasFactor · ProjectileMassKg · MuzzleVelocityMs</c>. 1.0 (default) is
+    /// the projectile momentum alone (the pre-spec path); the propellant gases add
+    /// momentum as they leave the muzzle, so the factor is &gt; 1. It is the ratio of
+    /// the propellant-gas momentum to the projectile momentum plus one, estimated per
+    /// cartridge as <c>1 + gasVelocityFactor · chargeMass / projectileMass</c> with the
+    /// gas leaving at ~1.5× the muzzle velocity (spec 0012 data pass). Valid 1.0–2.0.
+    /// </summary>
+    public double RecoilGasFactor { get; init; } = 1.0;
 
     /// <summary>Muzzle position in body coordinates (origin at the CoG).</summary>
     public Vec3 MuzzleOffsetBody { get; init; } = new Vec3(1.4, 2.0, -0.05);
@@ -37,6 +46,12 @@ public sealed class WeaponDefinition
         {
             throw new InvalidOperationException(
                 $"{aircraftId}: weapon {index} projectileMassKg must be 0…5.");
+        }
+
+        if (RecoilGasFactor < 1.0 || RecoilGasFactor > 2.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: weapon {index} recoilGasFactor must be 1.0…2.0.");
         }
     }
 }

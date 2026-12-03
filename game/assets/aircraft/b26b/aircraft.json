@@ -39,6 +39,10 @@
   "maxStaticThrustN": 16000.0,
   "fuelBurnKgPerSecondAtFullThrottle": 0.31,
   "propellerEfficiency": 0.8,
+  "cnAileronPerRad": -0.009,
+  "clRudderPerRad": 0.003,
+  "groundEffectStrength": 1.0,
+  "propwashLiftFactor": 0.38,
   "idleRpm": 700,
   "maxRpm": 2600,
   "rpmLagSeconds": 2.0,
@@ -61,6 +65,7 @@
       ],
       "rotation": "cw",
       "propellerDiameterM": 4.11,
+      "propellerInertiaKgM2": 49.0,
       "enginePowerHp": [
         [
           0,
@@ -116,6 +121,7 @@
       ],
       "rotation": "cw",
       "propellerDiameterM": 4.11,
+      "propellerInertiaKgM2": 49.0,
       "enginePowerHp": [
         [
           0,
@@ -213,6 +219,8 @@
       "ammo": 200,
       "damage": 4,
       "dispersion": 0.0035,
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzle": [
         1.45,
         -1.02,
@@ -226,6 +234,8 @@
       "ammo": 200,
       "damage": 4,
       "dispersion": 0.0035,
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzle": [
         1.55,
         -1.07,
@@ -239,6 +249,8 @@
       "ammo": 200,
       "damage": 4,
       "dispersion": 0.0035,
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzle": [
         1.45,
         1.02,
@@ -252,6 +264,8 @@
       "ammo": 200,
       "damage": 4,
       "dispersion": 0.0035,
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzle": [
         1.55,
         1.07,

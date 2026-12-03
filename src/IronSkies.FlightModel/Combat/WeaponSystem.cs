@@ -178,10 +178,13 @@ public sealed class WeaponSystem
         });
 
         // Recoil: the airframe feels the opposite momentum, applied at the muzzle offset
-        // (so an off-centre gun also yaws/rolls the aircraft). Body frame, N·s.
+        // (so an off-centre gun also yaws/rolls the aircraft). Body frame, N·s. The
+        // propellant gases add momentum as they leave the muzzle, so the impulse is scaled
+        // by RecoilGasFactor (1.0 = projectile only; spec 0012 data pass).
         if (weapon.ProjectileMassKg > 0.0)
         {
-            Vec3 linear = bodyDirection * (-weapon.ProjectileMassKg * weapon.MuzzleVelocityMs);
+            Vec3 linear = bodyDirection
+                * (-weapon.RecoilGasFactor * weapon.ProjectileMassKg * weapon.MuzzleVelocityMs);
             Vec3 angular = Vec3.Cross(weapon.MuzzleOffsetBody, linear);
             _recoil = new RecoilImpulse(
                 _recoil.LinearBody + linear,

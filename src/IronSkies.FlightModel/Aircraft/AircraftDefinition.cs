@@ -60,6 +60,30 @@ public sealed class AircraftDefinition
     public double PropwashTailFactor { get; init; }
 
     /// <summary>
+    /// Propeller diameter (m) for the synthesized single engine (no <c>engines</c> array).
+    /// 0 (default) leaves the pre-S1 synthesized engine unchanged (no windmill/feather
+    /// drag and no propwash-on-tail, which both need a disc area). Set it to the real
+    /// propeller diameter so the single-engine propwash-on-tail and windmill drag apply
+    /// (spec 0012 data pass).
+    /// </summary>
+    public double PropellerDiameterM { get; init; }
+
+    /// <summary>
+    /// Propeller + spinner moment of inertia (kg·m²) for the synthesized single engine.
+    /// 0 (default) disables the gyroscopic precession moment. Set it (with a
+    /// <see cref="Rotation"/>) to switch the propeller gyroscopics on for a single-engine
+    /// aircraft (spec 0012 step 2 / data pass).
+    /// </summary>
+    public double PropellerInertiaKgM2 { get; init; }
+
+    /// <summary>
+    /// Propeller rotation for the synthesized single engine (seen from behind). None
+    /// (default) keeps the pre-S1 path (no torque reaction, no gyroscopic precession);
+    /// set it to the real hand to enable both (spec 0012 data pass).
+    /// </summary>
+    public EngineRotation Rotation { get; init; }
+
+    /// <summary>
     /// Lock fourth-power wave-drag constant <c>K</c> in <c>ΔC_D = K · (M − M_cr)⁴</c>.
     /// Default 20 (Lock's fourth-power law, a typical transport/fighter value); only used
     /// when <see cref="CriticalMach"/> &gt; 0. The fourth-power law is an <em>onset</em>
@@ -208,8 +232,9 @@ public sealed class AircraftDefinition
                 Id = "engine-1",
                 PositionBody = Vec3.Zero,
                 ThrustAxisBody = Vec3.UnitX,
-                Rotation = EngineRotation.None,
-                PropellerDiameterM = 0.0,
+                Rotation = Rotation,
+                PropellerDiameterM = PropellerDiameterM,
+                PropellerInertiaKgM2 = PropellerInertiaKgM2,
                 MaxStaticThrustN = MaxStaticThrustN,
                 FuelBurnKgPerSecondAtFullThrottle = FuelBurnKgPerSecondAtFullThrottle,
                 PropellerEfficiency = PropellerEfficiency,

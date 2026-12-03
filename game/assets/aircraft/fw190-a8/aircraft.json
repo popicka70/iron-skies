@@ -5,13 +5,13 @@
   "aeroTable": "aero.csv",
   "emptyMassKg": 3490.0,
   "fuelMassKg": 910.0,
-  "wingAreaM2": 18.30,
+  "wingAreaM2": 18.3,
   "wingSpanM": 10.51,
   "meanChordM": 1.741,
   "cl0": 0.22,
   "clAlphaPerRad": 4.6,
   "clElevatorPerRad": 0.15,
-  "clFlapsPerUnit": 0.40,
+  "clFlapsPerUnit": 0.4,
   "alphaStallDeg": 15.0,
   "stallBlendDeg": 2.5,
   "cd0": 0.0215,
@@ -19,14 +19,14 @@
   "cdGear": 0.024,
   "cdFlapsPerUnit": 0.034,
   "cdRadiator": 0.004,
-  "cyBetaPerRad": 0.30,
+  "cyBetaPerRad": 0.3,
   "cm0": 0.0,
   "cmAlphaPerRad": -0.55,
   "cmElevatorPerRad": 0.34,
   "cmQ": -14.0,
   "clBetaPerRad": -0.07,
-  "clAileronPerRad": 0.050,
-  "clP": -0.90,
+  "clAileronPerRad": 0.05,
+  "clP": -0.9,
   "cnBetaPerRad": 0.12,
   "cnRudderPerRad": 0.055,
   "cnR": -0.18,
@@ -36,6 +36,14 @@
   "maxStaticThrustN": 16500.0,
   "fuelBurnKgPerSecondAtFullThrottle": 0.131,
   "propellerEfficiency": 0.83,
+  "propellerDiameterM": 3.3,
+  "propellerInertiaKgM2": 21.0,
+  "rotation": "none",
+  "cnAileronPerRad": -0.015,
+  "clRudderPerRad": 0.012,
+  "groundEffectStrength": 1.0,
+  "propwashLiftFactor": 0.31,
+  "propwashTailFactor": 0.0,
   "idleRpm": 500,
   "maxRpm": 2700,
   "rpmLagSeconds": 1.5,
@@ -50,7 +58,11 @@
   "gearTravelSeconds": 11.0,
   "gear": [
     {
-      "contact": [0.55, -1.75, 1.55],
+      "contact": [
+        0.55,
+        -1.75,
+        1.55
+      ],
       "spring": 72000,
       "damping": 23000,
       "maxCompression": 0.42,
@@ -59,7 +71,11 @@
       "braked": true
     },
     {
-      "contact": [0.55, 1.75, 1.55],
+      "contact": [
+        0.55,
+        1.75,
+        1.55
+      ],
       "spring": 72000,
       "damping": 23000,
       "maxCompression": 0.42,
@@ -68,7 +84,11 @@
       "braked": true
     },
     {
-      "contact": [-4.55, 0.0, 0.45],
+      "contact": [
+        -4.55,
+        0.0,
+        0.45
+      ],
       "spring": 50000,
       "damping": 12000,
       "maxCompression": 0.45,
@@ -79,15 +99,42 @@
     }
   ],
   "enginePowerHp": [
-    [0, 1700],
-    [1500, 1600],
-    [3000, 1500],
-    [4500, 1450],
-    [5700, 1430],
-    [6200, 1410],
-    [7000, 1180],
-    [8500, 780],
-    [10000, 420]
+    [
+      0,
+      1700
+    ],
+    [
+      1500,
+      1600
+    ],
+    [
+      3000,
+      1500
+    ],
+    [
+      4500,
+      1450
+    ],
+    [
+      5700,
+      1430
+    ],
+    [
+      6200,
+      1410
+    ],
+    [
+      7000,
+      1180
+    ],
+    [
+      8500,
+      780
+    ],
+    [
+      10000,
+      420
+    ]
   ],
   "weapons": [
     {
@@ -97,7 +144,13 @@
       "ammo": 475,
       "damage": 3,
       "dispersion": 0.015,
-      "muzzle": [3.05, -0.19, -0.58]
+      "projectileMassKg": 0.036,
+      "recoilGasFactor": 1.37,
+      "muzzle": [
+        3.05,
+        -0.19,
+        -0.58
+      ]
     },
     {
       "name": "MG 131 (right cowl, synchronised)",
@@ -106,7 +159,13 @@
       "ammo": 475,
       "damage": 3,
       "dispersion": 0.015,
-      "muzzle": [3.05, 0.19, -0.58]
+      "projectileMassKg": 0.036,
+      "recoilGasFactor": 1.37,
+      "muzzle": [
+        3.05,
+        0.19,
+        -0.58
+      ]
     },
     {
       "name": "MG 151/20 (inner left, synchronised)",
@@ -114,8 +173,14 @@
       "rpm": 600,
       "ammo": 250,
       "damage": 10,
-      "dispersion": 0.010,
-      "muzzle": [2.05, -1.15, 0.30]
+      "dispersion": 0.01,
+      "projectileMassKg": 0.092,
+      "recoilGasFactor": 1.41,
+      "muzzle": [
+        2.05,
+        -1.15,
+        0.3
+      ]
     },
     {
       "name": "MG 151/20 (inner right, synchronised)",
@@ -123,8 +188,14 @@
       "rpm": 600,
       "ammo": 250,
       "damage": 10,
-      "dispersion": 0.010,
-      "muzzle": [2.05, 1.15, 0.30]
+      "dispersion": 0.01,
+      "projectileMassKg": 0.092,
+      "recoilGasFactor": 1.41,
+      "muzzle": [
+        2.05,
+        1.15,
+        0.3
+      ]
     },
     {
       "name": "MG 151/20 (outer left)",
@@ -132,8 +203,14 @@
       "rpm": 700,
       "ammo": 140,
       "damage": 10,
-      "dispersion": 0.010,
-      "muzzle": [1.93, -2.55, 0.34]
+      "dispersion": 0.01,
+      "projectileMassKg": 0.092,
+      "recoilGasFactor": 1.41,
+      "muzzle": [
+        1.93,
+        -2.55,
+        0.34
+      ]
     },
     {
       "name": "MG 151/20 (outer right)",
@@ -141,8 +218,14 @@
       "rpm": 700,
       "ammo": 140,
       "damage": 10,
-      "dispersion": 0.010,
-      "muzzle": [1.93, 2.55, 0.34]
+      "dispersion": 0.01,
+      "projectileMassKg": 0.092,
+      "recoilGasFactor": 1.41,
+      "muzzle": [
+        1.93,
+        2.55,
+        0.34
+      ]
     }
   ],
   "structuralHealth": 1100.0
