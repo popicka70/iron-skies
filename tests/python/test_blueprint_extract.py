@@ -225,5 +225,40 @@ class PostCropMaskTest(unittest.TestCase):
         self.assertEqual(cropped.shape, (50, 100))
 
 
+class PerViewStretchTest(unittest.TestCase):
+    """A view may override the config-wide stretch list (lesson 20)."""
+
+    def _views(self, views: dict, extra: dict | None = None) -> dict:
+        image = Image.new("L", (240, 120), 255)
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((20, 40, 219, 79), fill=0)  # 200 px bar, 10 m long at 20 px/m
+        tmp = Path(__file__).resolve().parent / "_stretch_fixture.png"
+        image.save(tmp)
+        try:
+            config = {"source": str(tmp), "threshold": 160, "views": views}
+            config.update(extra or {})
+            return be.extract_views(config, 20.0, tmp.parent)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+    def test_per_view_stretch_does_not_reach_the_other_view(self) -> None:
+        views = {
+            "side": {"crop": [0, 0, 240, 120], "length_m": 10.0, "stretch": []},
+            "top": {"crop": [0, 0, 240, 120], "length_m": 10.0,
+                    "stretch": [{"from_m": 0.0, "to_m": 10.0, "add_m": 2.0}]},
+        }
+        masks = self._views(views)
+        # 20 px/m: side stays 10.0 m, top grows to the 12.0 m stretch result.
+        self.assertEqual(masks["side"].shape[1], 200)
+        self.assertEqual(masks["top"].shape[1], 240)
+
+    def test_absent_per_view_key_falls_back_to_the_config_list(self) -> None:
+        views = {"side": {"crop": [0, 0, 240, 120], "length_m": 10.0}}
+        masks = self._views(views, {"stretch": [{"from_m": 0.0, "to_m": 10.0,
+                                                 "add_m": 2.0}]})
+        self.assertEqual(masks["side"].shape[1], 240)
+
+
+
 if __name__ == "__main__":
     unittest.main()
