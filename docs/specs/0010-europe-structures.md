@@ -391,13 +391,13 @@ build exceeds 4 h or its bundle exceeds 600 MiB — split along the 8 km grid an
 
 #### R04 column 4 — authored London landmarks
 
-Seven authored placements now replace the procedural render for the priority London
-set while retaining every `kind` fallback: St Paul's, Palace of Westminster, Elizabeth
+The first pass authored seven placements for the priority London set while retaining
+every `kind` fallback: St Paul's, Palace of Westminster, Elizabeth
 Tower, Tower Bridge, Westminster Abbey, Tower of London and Battersea Power Station.
 The Palace is a 1944 bomb-damage state (the Commons roof/chamber remains the
 10–11 May 1941 shell until 1950), Tower Bridge still uses the existing generic-deck
-suppression, and Battersea is the best-supported three-stack 1944 B-station stage
-(A pair, one operating B stack; the fourth/full second stage is dated 1955). The
+suppression, and Battersea depicts the three-stack 1944 B-station stage
+(A pair and north B stack, standing by 1941; the fourth dates to 1955). The first-pass
 landmark-only merge wrote 11 entries with zero tile work, records/cells/blocks
 unchanged, checker 0 issues and digest `666928cc…` (7,406 files). Authored GLBs total
 8,382,424 B (8.0 MiB) with no textures; every LOD0 is below 24k triangles. Seventeen 1280×720 q82
@@ -430,6 +430,11 @@ Traitors' Gate and the White Tower's differentiated turrets: 123,951 / 58,455 /
 Westminster Abbey adds the west window, north rose, flying buttresses,
 short crossing lantern and Lady Chapel apse: 51,974 / 19,714 / 8,682
 triangles, 4,543,272 B, 0.8632 plan IoU (was 0.6382); two GPU views.
+Battersea differentiates Stations A and B, with stepped wash towers, buff fluted
+stacks and an incomplete south B range: 70,888 / 35,836 / 13,812 triangles,
+6,459,364 B, 0.7538 plan IoU (was 0.7062); two GPU views. The seven texture-free
+GLBs total 54,092,040 B (+45,709,616 B vs first pass); they are outside the
+generated R04 bundle and are not covered by its digest.
 
 ### Phase 3 — Tier B continent
 
