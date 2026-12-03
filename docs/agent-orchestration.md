@@ -196,6 +196,8 @@ existing region's structures gets a **local copy** of that one region's `structu
 M=/home/pavel/GitHub/iron-skies; W=/home/pavel/GitHub/iron-skies-wt/<lane>
 git -C $M worktree add -q -b <branch> $W main
 (cd $W/game/assets/terrain && for d in $M/game/assets/terrain/*/; do n=$(basename $d); [ -e "$n" ] || ln -s "$d" "$n"; done)
+# tracked region dirs (e.g. europe-1944) exist in the worktree, so link their git-ignored content too
+for g in forests structures water osm; do for d in $M/game/assets/terrain/*/$g; do r=$(basename $(dirname $d)); t=$W/game/assets/terrain/$r; [ -d "$t" ] && [ ! -L "$t" ] && [ ! -e "$t/$g" ] && ln -s "$d" "$t/$g"; done; done
 cp -a $M/game/.godot $W/game/; ln -s $M/reference-photos $W/reference-photos; mkdir -p ~/.cache/iron-skies/<lane>
 ```
 
@@ -224,7 +226,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Supercharger gears | `iron-skies-wt/supercharger` / `feature/0012-supercharger-gears` | L ernie | `supercharger.md` | optional two-speed/two-stage gear curves (absent = bit-identical); Spitfire XIV climb back inside ±5 %. (MP view range merged `a65febc`) |
 | S2b gunners in the game | `iron-skies-wt/s2b` / `feature/0011-s2b-gunners-game` | L ernie | `s2b.md` | gunners run on bombers in SP/MP, tracers, `--gunner-test`; orchestrator reviews the framed shots. (S2a merged `6cb4d69`) |
 | Take-off validation | `iron-skies-wt/takeoff-val` / `feature/0011-takeoff-validation` | P `mai-code-2` (cap 300) | `takeoff-validation.md` | column 5 for B-26B (unticked), A-20G, He 111, Tempest V against cited runs. (Torque pilot merged `000159b`: default golden 612 m; torque on for Spitfire/Typhoon/Bf 109) |
-| Terrain stream patch (bug) | `iron-skies-wt/spawn-patch` / `fix/terrain-stream-patch` | C deepseek | `spawn-patch.md` | owner: pale grey/blue patch under the aircraft that fades; reproduced on main at 3,000 m over the Black Forest (t 2–6 s), pre-dates forests. (Forests merged `70eb3c3`; bundles installed locally) |
+| Terrain stream patch (bug) | `iron-skies-wt/spawn-patch` / `fix/terrain-stream-patch` | C deepseek | `spawn-patch.md` | round 2: the forest canopy 4 km cut causes the disc; round-1 fix buried roads/buildings under the canopy height offset — rework. Owner: pale grey/blue patch under the aircraft that fades; reproduced on main at 3,000 m over the Black Forest (t 2–6 s), pre-dates forests. (Forests merged `70eb3c3`; bundles installed locally) |
 | Water rollout (spec 0014) | `iron-skies-wt/water-rollout` / `feature/0014-water-rollout` | C deepseek | `water-rollout.md` | water packs for every region (owner priority) |
 | Fw 190 D-9 (W2-06) | `iron-skies-wt/fw190-d9` / `feature/0011-fw190-d9` | C deepseek | `fw190-d9.md` | all 8 columns; cockpit from the A-8 with a measured frame-to-glazing gate (≤ 1 cm). (Spitfire XIV merged `cd0dd9d`: columns 1–4/6/8; 5 climb +7.7 % and prop clearance 0.06 m; 7 crude windscreen) |
 
