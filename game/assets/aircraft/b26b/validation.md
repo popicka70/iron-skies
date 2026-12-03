@@ -59,7 +59,7 @@ marked as such.
 | Clean stall, 16,783 kg | **183.5 km/h** (114 mph) | 114 mph landing speed (flaps) | matched to the landing figure; clean stall not published separately |
 | Service ceiling | not modelled/tested | 21,700 ft | gap |
 | Range | not modelled | 1,150 mi at 214 mph | gap (no fuel-flow cruise test) |
-| Take-off run (`--takeoff-test --aircraft b26b`) | **1,175 m** (34 s) | ~869 m (2,850 ft at 36,000 lb) | +35 % (shared constant-efficiency propeller and the 16 kN static-thrust cap; the level-speed/climb/stall anchors are unaffected) |
+| Take-off run (`--takeoff-test --aircraft b26b`) | **1,210 m** (35 s) | ~869 m (2,850 ft at 36,000 lb) | +39 % (shared constant-efficiency propeller and the 16 kN static-thrust cap; the level-speed/climb/stall anchors are unaffected) |
 | One engine out (14.5 t, 1,500 m, 20 s) | bounded: altitude error ≤ 260 m, heading within ±12° | — | recorded behaviour, not a single-engine ceiling |
 
 The aero table is a physical polar (`CD0 + CL²/(πeAR)` plus a post-stall
@@ -89,6 +89,20 @@ the aircraft rolls > 10 m/s in 10 s at full throttle).
 
 Bombs (up to 4,000 lb) wait for S5. Column 7 is n/a (tier B, no 3D cockpit);
 the gallery/data integration follows the C-47/Ju 88 pattern.
+
+## Side-mask and fin check
+
+The AN 01-35E-2 side flood fill now erases the 258.134 in top-extension
+band, the 64.041 in fin leaders/arrowheads, the tail 74 ft/height extension
+stubs, the nose 90°/`THRUST`/`FUSELAGE` leaders, and the remaining cabin
+callouts. The rounded cap is re-inked with four short arcs on the drawing's
+own outline; no typed silhouette is used. Nose, belly and nacelle extension
+lines were rechecked in the mask-on-source after the change and do not seal a
+new region. The old merged model scores **0.932 side / 0.944 top / 0.763
+front** against this corrected mask; the fin rebuild scores **0.932 /
+0.944 / 0.763**. The fin is 0.300 m wide × 3.027 m long × 2.770 m high and
+the rudder is 0.331 m wide × 2.656 m long × 2.000 m high. Yellow `131773`
+remains at `y=-8.60, z=2.45`, inside both side views' fin surface.
 
 ## Sources
 
