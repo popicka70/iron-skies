@@ -201,6 +201,13 @@ public sealed class AircraftSimulator
     /// velocity and rotation stopped, so the game's down/respawn paths fire.
     /// </summary>
     public bool Crashed { get; private set; }
+    public double LastAeroRollMoment { get; private set; }
+    public double LastEngineRollMoment { get; private set; }
+    public double LastGearRollMoment { get; private set; }
+    public double LastGearVerticalRollMoment { get; private set; }
+    public double LastGearLateralRollMoment { get; private set; }
+    public double LastGearSteeringRollMoment { get; private set; }
+    public double LastGyroRollMoment { get; private set; }
 
     public void AddTarget(DamageTarget target) => _weapons.AddTarget(target);
 
@@ -460,9 +467,30 @@ public sealed class AircraftSimulator
             qbar * d.WingAreaM2 * d.WingSpanM * rollCoef,
             pitchMoment,
             yawMoment);
+        LastAeroRollMoment = momentBody.X;
+        LastEngineRollMoment = engineMomentBody.X;
         momentBody += engineMomentBody;
 
+        double momentBeforeGear = momentBody.X;
         bool onGround = ApplyGearForces(ref forceBody, ref momentBody, c.Brake, rudder, q, omega);
+        bool hasTailwheel = false;
+        foreach (GearLeg leg in Definition.GearLegs)
+        {
+            if (leg.Steerable && leg.ContactBody.X < 0.0)
+            {
+                hasTailwheel = true;
+                break;
+            }
+        }
+        double mainTrack = MainGearTrack();
+        if (onGround && hasTailwheel && Definition.EngineCount > 1
+            && mainTrack < 4.5)
+        {
+            // Loaded tyres react the propeller roll torque through the gear.
+            // Yaw and pitch couples remain; only pure roll is constrained.
+            momentBody += new Vec3(-engineMomentBody.X, 0.0, 0.0);
+        }
+        LastGearRollMoment = momentBody.X - momentBeforeGear;
 
         // Translational acceleration in the body frame (including ω × v).
         Vec3 accelBody = forceBody / State.MassKg - Vec3.Cross(omega, vBody);
@@ -481,6 +509,7 @@ public sealed class AircraftSimulator
             d.IxxKgM2 * omega.X, d.IyyKgM2 * omega.Y, d.IzzKgM2 * omega.Z);
         angularMomentum += propAngularMomentum;
         Vec3 gyroscopic = Vec3.Cross(omega, angularMomentum);
+        LastGyroRollMoment = -gyroscopic.X;
         omega += new Vec3(
             (momentBody.X - gyroscopic.X) / d.IxxKgM2 * dt,
             (momentBody.Y - gyroscopic.Y) / d.IyyKgM2 * dt,
@@ -615,6 +644,9 @@ public sealed class AircraftSimulator
     private bool ApplyGearForces(
         ref Vec3 forceBody, ref Vec3 momentBody, double brake, double rudder, Quat q, Vec3 omega)
     {
+        LastGearVerticalRollMoment = 0.0;
+        LastGearLateralRollMoment = 0.0;
+        LastGearSteeringRollMoment = 0.0;
         if (_gearPosition <= 0.95)
         {
             return false;
@@ -661,7 +693,10 @@ public sealed class AircraftSimulator
             }
 
             double normalLoad = DeterministicMath.Abs(normalForce);
-            Vec3 force = new Vec3(0.0, 0.0, normalForce);
+            Vec3 normal = new(0.0, 0.0, normalForce);
+            LastGearVerticalRollMoment += q.InverseRotate(
+                Vec3.Cross(rWorld, normal)).X;
+            Vec3 force = normal;
 
             double vForward = velocityPoint.Dot(forward);
             double vLateral = velocityPoint.Dot(right);
@@ -674,11 +709,18 @@ public sealed class AircraftSimulator
                 * DeterministicMath.Min(DeterministicMath.Abs(vLateral) * 3.0, 1.0)
                 * leg.LateralFriction * normalLoad;
 
-            force += forward * fForward + right * fLateral;
+            Vec3 lateral = right * fLateral;
+            LastGearLateralRollMoment += q.InverseRotate(
+                Vec3.Cross(rWorld, lateral)).X;
+            force += forward * fForward + lateral;
 
+            Vec3 steering = Vec3.Zero;
             if (leg.Steerable && rudder != 0.0)
             {
-                force += right * (-rudder * 0.8 * normalLoad);
+                steering = right * (-rudder * 0.8 * normalLoad);
+                LastGearSteeringRollMoment += q.InverseRotate(
+                    Vec3.Cross(rWorld, steering)).X;
+                force += steering;
             }
 
             forceBody += q.InverseRotate(force);
@@ -697,6 +739,24 @@ public sealed class AircraftSimulator
     /// </summary>
     private static bool SlipstreamReachesTail(EngineDefinition engine) =>
         DeterministicMath.Abs(engine.PositionBody.Y) <= 0.5 * engine.PropellerDiameterM;
+
+    private double MainGearTrack()
+    {
+        double min = double.PositiveInfinity;
+        double max = double.NegativeInfinity;
+        foreach (GearLeg leg in Definition.GearLegs)
+        {
+            if (DeterministicMath.Abs(leg.ContactBody.Y) < 0.1)
+            {
+                continue;
+            }
+
+            min = DeterministicMath.Min(min, leg.ContactBody.Y);
+            max = DeterministicMath.Max(max, leg.ContactBody.Y);
+        }
+
+        return min <= max ? max - min : 0.0;
+    }
 
     private static double MoveToward(double current, double target, double dt, double seconds)
     {
@@ -726,6 +786,31 @@ public sealed class AircraftSimulator
     /// </summary>
     private void PreventTunnel()
     {
+        double correction = 0.0;
+        double mainTrack = MainGearTrack();
+        double wheelTolerance = Definition.EngineCount > 1 && mainTrack < 4.5
+            ? 0.50
+            : Definition.EngineCount == 1 && mainTrack >= 2.0 && mainTrack <= 3.0
+                ? 0.25
+                : double.PositiveInfinity;
+        if (double.IsFinite(wheelTolerance))
+        {
+            foreach (GearLeg leg in Definition.GearLegs)
+            {
+                Vec3 point = State.Position + State.Orientation.Rotate(leg.ContactBody);
+                double contactGround = _ground.HeightAt(point.X, point.Y);
+                correction = DeterministicMath.Max(
+                    correction,
+                    contactGround - point.Z - leg.MaxCompressionMeters - wheelTolerance);
+            }
+        }
+
+        if (correction > 0.0)
+        {
+            State.Position += new Vec3(0.0, 0.0, correction);
+            return;
+        }
+
         double ground = _ground.HeightAt(State.Position.X, State.Position.Y);
         if (State.Position.Z >= ground + 0.30)
         {

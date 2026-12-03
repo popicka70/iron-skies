@@ -103,6 +103,51 @@ public class GroundHandlingTests
     }
 
     [Fact]
+    public void Bf109_FullThrottleRoll_HoldsWingsLevel()
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "bf109-g6"));
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+        double maximumBank = 0.0;
+
+        for (int i = 0; i < 35 * 240; i++)
+        {
+            Vec3 right = sim.State.Orientation.Rotate(Vec3.UnitY);
+            Vec3 up = -sim.State.Orientation.Rotate(Vec3.UnitZ);
+            Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
+            Vec3 horizonUp = (new Vec3(0.0, 0.0, 1.0)
+                - forward * forward.Z).NormalizedOrZero();
+            double bank = horizonUp.LengthSquared > 0.5
+                ? System.Math.Atan2(right.Dot(horizonUp), up.Dot(horizonUp))
+                : 0.0;
+            double bankError = bank - System.Math.Clamp(bank, -0.0175, 0.0175);
+            double aileron = bankError == 0.0
+                ? 0.0
+                : System.Math.Clamp(
+                    bankError * 3.0 - sim.State.AngularVelocityBody.X * 0.8,
+                    -1.0, 1.0);
+            double heading = System.Math.Atan2(forward.X, forward.Y);
+            double rudder = System.Math.Clamp(
+                -heading * 0.8 - sim.State.AngularVelocityBody.Z * 0.3, -0.6, 0.6);
+            sim.Step(new Controls(Elevator: sim.Telemetry.SpeedMs > 45.0 ? 0.10 : 0.0,
+                Aileron: aileron, Rudder: rudder, Throttle: 1.0, Mixture: 0.9), Dt);
+
+            Vec3 nextRight = sim.State.Orientation.Rotate(Vec3.UnitY);
+            Vec3 nextUp = -sim.State.Orientation.Rotate(Vec3.UnitZ);
+            Vec3 nextForward = sim.State.Orientation.Rotate(Vec3.UnitX);
+            Vec3 nextHorizonUp = (new Vec3(0.0, 0.0, 1.0)
+                - nextForward * nextForward.Z).NormalizedOrZero();
+            maximumBank = System.Math.Max(maximumBank, System.Math.Abs(
+                System.Math.Atan2(
+                    nextRight.Dot(nextHorizonUp), nextUp.Dot(nextHorizonUp))));
+        }
+
+        Assert.True(maximumBank <= 0.26,
+            $"Bf 109 reached {maximumBank * 180.0 / System.Math.PI:F1} degrees bank");
+    }
+
+    [Fact]
     public void Brakes_HoldTheAircraftAgainstThrottle()
     {
         AircraftDefinition d = AircraftDefinition.TrainingAircraft;
