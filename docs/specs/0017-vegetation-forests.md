@@ -29,7 +29,9 @@ spruce/pine/fir uplands and the north, poplar rows in France, birch/pine in Pola
 - `game/assets/shaders/terrain.gdshader`: additive `canopy_tex` layer (coverage R,
   height G, conifer B) with a height offset for far vertices, canopy tint and edge
   falloff; `TerrainWorld.CreateMaterial` binds `canopy.png.bin` where the landcover is
-  bound. `--no-forests` disables the streamer and the canopy for the before runs.
+  bound. `--no-forests` disables the streamer and the canopy for the before runs. The
+  ≤4 km near cut (height and tint) is removed above ~2 km AGL, where the tree tiers
+  are empty and the canopy is the whole forest (see Risks, `terrain-stream-patch`).
 - `tools/mapgen/build_forests.py` reads the structures-pipeline Geofabrik PBFs once
   (disk-backed location index), assigns leaf/species, subtracts major roads, rivers and
   runways, clips to 16 km tiles and writes gzip tiles plus the canopy; region builds are
@@ -143,6 +145,18 @@ hidden.
 - **Canopy shading starts at 450 m AGL and 4–9 km at altitude.** At 150 m the near/mid
   trees and the ortho carry the forest; this saves the full-screen canopy sample in the
   low-level budget. The vertex height offset is only applied beyond 4 km horizontally.
+- **The near canopy cut caused a pale semicircle at altitude (`terrain-stream-patch`,
+  2026-12-03).** The 4 km near cut was justified by the near/mid trees, but
+  `ForestStreamer` clears those tiers above 2 km AGL, so the raw ortho inside the ring
+  was never tinted: at 3,000 m over the Black Forest it read as a pale grey/blue
+  semicircle under the aircraft against the darker canopy beyond 4–9 km, and the
+  height offset stepped the ground by up to 22 m on a 4 km arc. The tint and offset are
+  now continuous under the camera where the trees are gone (`smoothstep(1800, 2400)`
+  m AGL), and the low-level surface behaviour is unchanged. The coarse 488 m regional
+  ortho is already bound before the streamed 3×3 detail ring arrives, so the first
+  frames are plausible; only the near canopy was missing. The gate is per pixel (camera
+  AGL above the local ground), so a high peak seen from a valley can keep the cut on
+  its own slopes; no artifact was seen at the Black Forest/Ardennes review sites.
 - **The 3,000 m view is limited by the available imagery.** Outside the 30 m ortho
   insets the Ardennes uses the 120 m Sentinel-2 mosaic, so the 3,000 m shots are soft;
   the canopy darkening is present but subtle against that background. The 150/600 m
@@ -185,3 +199,9 @@ hidden.
 - 2026-12-03 — initial — spec, index entry and baseline captures.
 - 2026-12-03 — build — OSM forest bundle, six procedural species, three-tier streamer,
   canopy shader, tests, 150/3,000 m perf gates and review shots.
+- 2026-12-03 — `terrain-stream-patch` — the canopy near cut (tint and 22 m height step)
+  is removed above 1,800–2,400 m AGL, where the near/mid tree tiers are empty. The
+  3,000 m Black Forest/Ardennes near field drops from 59.8 to 46.8 mean brightness inside
+  the old 4 km ring (mid/far unchanged), the pale semicircle is gone, and the low-level
+  expressions are unchanged. 7-frame before/after in `docs/media/terrain-patch/`;
+  render 6.25 ms (+0.00 % against baseline), 529 tests, takeoff 634 m, mission landed=1.
