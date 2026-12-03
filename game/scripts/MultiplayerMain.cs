@@ -382,10 +382,12 @@ public sealed partial class MultiplayerMain : Node3D
                 WeatherSeed.DeriveAircraftSeed(_weatherSessionSeed, _localId));
         }
 
+        string visibility = _weatherPreset.VisibilityKm is double v ? $"{v:0} km" : "alt";
         GD.Print($"[mp] weather: {_weatherPreset.Name} "
             + $"wind={_weatherPreset.SurfaceWindSpeedMs * 3.6:F0} km/h "
             + $"from {_weatherPreset.SurfaceWindDirectionDeg:F0} deg "
-            + $"turbulence={_weatherPreset.SurfaceTurbulence:F2}");
+            + $"turbulence={_weatherPreset.SurfaceTurbulence:F2} "
+            + $"visibility={visibility}");
     }
 
     private void OnWelcome(byte playerId, NetPlayerState state)
@@ -1345,10 +1347,12 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         WeatherPreset resolved = ApplyWeatherOverrides(preset);
+        string visibility = resolved.VisibilityKm is double v ? $"{v:0} km" : "alt";
         GD.Print($"Weather: {resolved.Name} "
             + $"wind={resolved.SurfaceWindSpeedMs * 3.6:F0} km/h "
             + $"from {resolved.SurfaceWindDirectionDeg:F0} deg "
-            + $"turbulence={resolved.SurfaceTurbulence:F2}");
+            + $"turbulence={resolved.SurfaceTurbulence:F2} "
+            + $"visibility={visibility}");
         return resolved;
     }
 
@@ -1357,6 +1361,7 @@ public sealed partial class MultiplayerMain : Node3D
         double? windSpeed = null;
         double? windDirection = null;
         double? turbulence = null;
+        double? visibility = null;
 
         string? wind = ReadOption("--wind");
         if (wind is not null)
@@ -1383,7 +1388,23 @@ public sealed partial class MultiplayerMain : Node3D
             turbulence = DeterministicMath.Clamp(turbulenceValue, 0.0, 1.0);
         }
 
-        if (windSpeed is null && turbulence is null)
+        string? visibilityArg = ReadOption("--visibility");
+        if (visibilityArg is not null)
+        {
+            if (double.TryParse(visibilityArg, System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double visibilityKm)
+                && visibilityKm > 0.0)
+            {
+                visibility = visibilityKm;
+            }
+            else
+            {
+                GD.PushError(
+                    $"Invalid --visibility '{visibilityArg}' (expected a positive km); ignoring");
+            }
+        }
+
+        if (windSpeed is null && turbulence is null && visibility is null)
         {
             return preset;
         }
@@ -1398,7 +1419,9 @@ public sealed partial class MultiplayerMain : Node3D
             preset.GradientHeightM,
             surfaceTurbulence,
             preset.TurbulenceScaleHeightM,
-            floor);
+            floor,
+            visibility ?? preset.VisibilityKm,
+            preset.HazeTopM);
     }
 
     private static WeatherPreset CalmPreset() =>

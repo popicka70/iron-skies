@@ -4143,7 +4143,8 @@ public partial class Main : Node3D
         GD.Print($"Weather: {_weatherPreset.Name} "
             + $"wind={_weatherPreset.SurfaceWindSpeedMs * 3.6:F0} km/h "
             + $"from {_weatherPreset.SurfaceWindDirectionDeg:F0} deg "
-            + $"turbulence={_weatherPreset.SurfaceTurbulence:F2}");
+            + $"turbulence={_weatherPreset.SurfaceTurbulence:F2} "
+            + $"visibility={(_weatherPreset.VisibilityKm is double v ? $"{v:0} km" : "alt")}");
     }
 
     /// <summary>Applies the optional <c>--wind &lt;kmh&gt;@&lt;deg&gt;</c> and <c>--turbulence</c> overrides.</summary>
@@ -4152,6 +4153,7 @@ public partial class Main : Node3D
         double? windSpeed = null;
         double? windDirection = null;
         double? turbulence = null;
+        double? visibility = null;
 
         string? wind = ReadUserOption("--wind");
         if (wind is not null)
@@ -4178,7 +4180,23 @@ public partial class Main : Node3D
             turbulence = DeterministicMath.Clamp(turbulenceValue, 0.0, 1.0);
         }
 
-        if (windSpeed is null && turbulence is null)
+        string? visibilityArg = ReadUserOption("--visibility");
+        if (visibilityArg is not null)
+        {
+            if (double.TryParse(visibilityArg, NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out double visibilityKm)
+                && visibilityKm > 0.0)
+            {
+                visibility = visibilityKm;
+            }
+            else
+            {
+                GD.PushError(
+                    $"Invalid --visibility '{visibilityArg}' (expected a positive km); ignoring");
+            }
+        }
+
+        if (windSpeed is null && turbulence is null && visibility is null)
         {
             return preset;
         }
@@ -4193,7 +4211,9 @@ public partial class Main : Node3D
             preset.GradientHeightM,
             surfaceTurbulence,
             preset.TurbulenceScaleHeightM,
-            floor);
+            floor,
+            visibility ?? preset.VisibilityKm,
+            preset.HazeTopM);
     }
 
     private static WeatherPreset CalmPreset() =>
@@ -4482,6 +4502,28 @@ public partial class Main : Node3D
         return 125_000.0 + (aglMeters - 3_000.0) / 3_000.0 * 25_000.0;
     }
 
+    /// <summary>
+    /// Clear-weather altitude range (spec 0015 remaining work 1): 100 km at ≤500 m AGL
+    /// rising to 200 km at 6,000 m, so a clear preset can render distant mountains at
+    /// altitude. Used only when the preset carries a visibility; the pre-spec
+    /// <see cref="ViewRangeForAltitude"/> (100–150 km) is used when it does not, so an
+    /// absent visibility key is bit-identical to the pre-spec behaviour.
+    /// </summary>
+    private static double ClearViewRangeForAltitude(double aglMeters)
+    {
+        if (aglMeters <= 500.0)
+        {
+            return 100_000.0;
+        }
+
+        if (aglMeters >= 6_000.0)
+        {
+            return 200_000.0;
+        }
+
+        return 100_000.0 + (aglMeters - 500.0) / 5_500.0 * 100_000.0;
+    }
+
     private void UpdateViewRange(bool force = false)
     {
         if (_sim is null || _terrain is null || _legacyFar)
@@ -4491,7 +4533,34 @@ public partial class Main : Node3D
 
         double ground = _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y);
         double agl = Math.Max(0.0, _sim.State.Position.Z - ground);
-        double outer = ViewRangeForAltitude(agl);
+
+        // The outer band and the fog come from the preset visibility when it is set
+        // (spec 0015 remaining work 3); without it the altitude-only curve is used
+        // (bit-identical to the pre-spec behaviour). The visibility is visual only.
+        double outer;
+        double sigma = double.NaN;
+        double effectiveVisibilityKm = double.NaN;
+        if (_weatherPreset.VisibilityKm is double visibilityKm)
+        {
+            // Koschmieder extinction at the camera AGL, thinned above the haze top.
+            sigma = WeatherVisibility.ExtinctionAtAgl(
+                visibilityKm, _weatherPreset.HazeTopM, agl);
+            effectiveVisibilityKm =
+                WeatherVisibility.KoschmiederConstant / sigma / 1000.0;
+            // Render 1.5x the effective visibility (a smooth fade past the 5 % contrast
+            // distance), capped by the clear-weather altitude range and the 200 km far-mesh
+            // limit, and never below the near-mesh minimum.
+            double clearRange = ClearViewRangeForAltitude(agl);
+            double visRange = 1.5 * effectiveVisibilityKm * 1000.0;
+            outer = DeterministicMath.Clamp(
+                DeterministicMath.Min(clearRange, visRange),
+                FarTerrainLod.MinOuterRadiusMeters, FarTerrainLod.MaxOuterRadiusMeters);
+        }
+        else
+        {
+            outer = ViewRangeForAltitude(agl);
+        }
+
         if (!force && Math.Abs(outer - _viewOuterMeters) < 750.0)
         {
             return;
@@ -4503,15 +4572,38 @@ public partial class Main : Node3D
         _camera.Far = Mathf.Max(MaxViewDistance, (float)outer + 15_000.0f);
         if (!_legacyFar)
         {
-            _environment.FogDepthBegin = (float)(outer * 0.55);
-            _environment.FogDepthEnd = (float)outer;
+            if (!double.IsNaN(sigma))
+            {
+                // Koschmieder fog: clear to a quarter of the range, then ramping to the
+                // Koschmieder opacity over the rest so the far-mesh edge is hidden. The
+                // 0.9 floor keeps the edge >= 90 % hazed even in clear air at altitude.
+                double begin = outer * 0.25;
+                double density = 1.0 - DeterministicMath.Exp(-sigma * (outer - begin));
+                _environment.FogDepthBegin = (float)begin;
+                _environment.FogDepthEnd = (float)outer;
+                _environment.FogDepthCurve = 2.0f;
+                _environment.FogDensity =
+                    (float)DeterministicMath.Clamp(density, 0.9, 1.0);
+            }
+            else
+            {
+                // No visibility data: today's altitude-curve fog (bit-identical).
+                _environment.FogDepthBegin = (float)(outer * 0.55);
+                _environment.FogDepthEnd = (float)outer;
+                _environment.FogDepthCurve = 2.0f;
+                _environment.FogDensity = 1.0f;
+            }
         }
 
         _viewRangeUpdates++;
         if (force || _viewRangeUpdates <= 2 || _viewRangeUpdates % 5 == 0)
         {
-            GD.Print($"[view] agl {agl:0} m, outer {outer / 1000.0:0.0} km, "
-                     + $"far {_camera.Far / 1000.0:0.0} km");
+            string visibility = double.IsNaN(effectiveVisibilityKm)
+                ? "alt"
+                : $"{effectiveVisibilityKm:0}";
+            string fog = double.IsNaN(sigma) ? "alt" : $"{_environment.FogDensity:0.00}";
+            GD.Print($"[view] preset={_weatherPreset.Name} visibility={visibility} km "
+                     + $"fog={fog} outer={outer / 1000.0:0.0} km agl={agl:0}");
         }
     }
 
