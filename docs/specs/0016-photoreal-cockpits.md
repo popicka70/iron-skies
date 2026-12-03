@@ -27,7 +27,7 @@ geometry; the finish shader derives micro-normal detail from procedural relief.
 `AircraftVisual` loads that asset on entry to cockpit view. `SpitfireCockpit`
 binds the instruments, glass and reflector. Single player accepts
 `--cockpit-overlay` to restore the overlay and `--legacy-cockpit` for A/B review.
-The Bf 109 G-6, Fw 190 A-8, P-51D-25 and P-47D-25 use the same visibility
+The Bf 109 G-6, Fw 190 A-8, P-51D-25, P-47D-25 and Typhoon Mk Ib use the same visibility
 and overlay switches. Unconverted aircraft retain their existing interiors
 and overlays.
 
@@ -38,7 +38,7 @@ and overlays.
 | Fw 190 A-8 | Late blown canopy, opaque head armour, Revi 16 B; 71,446 triangles, 38 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 | P-51D-25 | Frameless sliding bubble, K-14A; 73,249 triangles, 40 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 | P-47D-25 | Early bubble hood, N-9 fixed reflector; 72,634 triangles, 39 GLB surfaces, one 2K atlas | Render and runtime checks passed |
-| Typhoon Mk Ib | — | Not started |
+| Typhoon Mk Ib | Late sliding bubble hood, RAF Mk II reflector; 48,239 triangles, 40 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 
 ## Requirements and constraints
 
@@ -61,9 +61,8 @@ and overlays.
 4. [x] Refine canopy, structure, controls and materials; capture and measure
    the revised fit. The owner accepted round 2 on 2026-12-03 as the fighter
    cockpit bar.
-5. [ ] Apply that bar in order to the Bf 109 G-6, Fw 190 A-8 and P-51D-25
-   (implemented), then P-47D-25 and Typhoon Mk Ib. Verify and record each fit before
-   starting the next.
+5. [x] Apply that bar in order to the Bf 109 G-6, Fw 190 A-8, P-51D-25,
+   P-47D-25 and Typhoon Mk Ib. Verify and record each fit before starting the next.
 
 ## Acceptance and verification
 
@@ -149,6 +148,19 @@ pedals; the side views show the four-lever quadrant and trim, and the cooling
 controls and switch box. Backlight reduces dial legibility; rear light brings
 out the green cabin finish.
 
+**Typhoon Mk Ib, 2026-12-03:** The locked-GPU 1280×720 Normandy benchmark
+measures **0.83 → 0.83 ms** median (**0.00%**) with each cockpit's default
+eye. Whole-frame peaks are **316 → 283** draws, **523,168 → 547,215**
+primitives, **392.3 → 397.6 MiB** texture and **549.8 → 557.9 MiB** video
+memory. Relative and absolute budgets, Typhoon cockpit smoke, 467 unit tests,
+game build, licence check and the 686 m Spitfire takeoff passed. The level
+and banked views put the reticle in the open gap under the windscreen bow;
+the attitude indicator follows the bank. Ground and flight show different
+gear lamps. The close panel separates the blind-flying cluster from the
+engine gauges, and the side views expose the quadrant and switch box.
+Sun ahead darkens the dial markings; sun behind shows the green liner and
+adds a reflection at the lower edge of the sight glass.
+
 ## Risks and decisions
 
 Restored aircraft may mix equipment from different marks. Record the chosen
@@ -212,6 +224,17 @@ fraction on the 270 US gal main-tank scale. The displayed turbo lever is
 static and the turbo RPM, CHT, carb-air temperature, oxygen, vacuum,
 ammeter, clock and pressure subscales are marked `INOP`.
 
+The Typhoon Mk Ib uses the late sliding bubble and an RAF Mk II reflector
+rather than a gyro sight. The pilot's notes show earlier door hardware;
+the hood, inner tracks and catch instead follow the shipped slider. Its
+hero eye is +0.656 m. The blind-flying panel and right-hand engine instruments
+use indicated MPH, MSL feet, feet/minute, true heading, shaft RPM, gauge
+boost in lb/in² and temperatures in °C. Fuel maps the single store's
+fraction to a nominal 40 imperial gallon main-tank scale; the selector is
+static. The flap needle follows physical flap travel and gear lamps show
+the end states. Clock, oil pressure, pneumatic pressure, voltage and oxygen
+are marked `INOP`.
+
 Diffuse sky bounce is restricted to cockpit meshes; structural shadows still
 come from the sun, and the dials do not emit light.
 
@@ -230,7 +253,6 @@ come from the sun, and the dials do not emit light.
    heart-shaped dial in the close panel view against AP 1565 (no Spitfire instrument
    has that outline).
 2. Bind actual pressure readings when the flight model exposes them.
-3. Apply the recipe to the Typhoon Mk Ib next.
 
 ## Changelog
 
@@ -252,3 +274,5 @@ come from the sun, and the dials do not emit light.
   sight picture; pass the matched frame-time gate at +13.04%.
 - 2026-12-03 — P-47D-25 cockpit — fit the stepped dash, N-9 and turbo quadrant
   under the shipped bow; pass the frame-time gate at +8.11%.
+- 2026-12-03 — Typhoon Mk Ib cockpit — fit the RAF Mk II and live British
+  panel under the sliding bubble; pass the frame-time gate at 0.00%.

@@ -509,6 +509,18 @@ shots: `docs/media/aircraft/snapshots/inflight/p47d-25-chase.jpg` and
 
 ## Hawker Typhoon Mk Ib (late production, 1944)
 
+### Cockpit
+
+| Reference | Use | Committed? |
+| --- | --- | --- |
+| Air Ministry, [A.P.1804A, *Pilot's Notes for Typhoon Marks IA and IB*](https://www.spruemaster.com/wp-content/gallery/manual/Hawker-Typhoon-1A1B-Pilots-Manual.pdf), Part V figs. 1–3; [AIR 10/5966](https://discovery.nationalarchives.gov.uk/details/r/C3309765) | Nominal tank sizes, blind-flying panel, engine gauges, port quadrant and hydraulic selectors, starboard switchgear. Plates show the earlier door-type cabin; door hardware is not carried into the slider. | no |
+| F/O B. Bridge, [IWM CH 13344](https://www.iwm.org.uk/collections/item/object/205127004), Typhoon IB MN304 at Thorney Island, 1944 | Period sliding bubble and windscreen silhouette, not instrument layout. Low-resolution private review only, under the museum's non-commercial licence. | no |
+
+The cockpit uses the shipped sliding-hood loft and a representative RAF Mk II
+reflector, not a reconstruction of MN304. Geometry and dial art are original.
+
+### Exterior
+
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
 | US War Department FM 30-30 / Navy Department BUAER 3, *Recognition Pictorial Manual — Aircraft*, April 1943, page 85 ("TYPHOON", R.A.F. F.A.A.: Typhoon I, Hawker) — <https://www.ibiblio.org/hyperwar/NHC/NewPDFs/USN/ONI%20Recognition%20Manuals%20and%20other%20material/ONI%20FM%2030-30.Recognition.Pictorial.Manual.Aircraft.pdf> | front/top/side recognition card traced into `profiles.json` | **Public domain** (US federal government work, 17 U.S.C. § 105) | drawing committed in `docs/art/reference/typhoon-1b/FM30-30_p85_typhoon.png` with sibling `.LICENSE`; model CC BY 4.0 | The 1969×1189 @200 ppi scan's right-hand page, a solid-silhouette recognition card. Its own figures: span 41 ft 7 in, length 31 ft 8½ in (9.665 m), April 1943 "Typhoon I". |

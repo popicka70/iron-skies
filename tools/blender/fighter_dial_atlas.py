@@ -126,7 +126,33 @@ P47 = {
     "TurboControl": ("TURBO LEVER", "INOP"),
     "FuelSelector": ("FUEL SELECTOR", "MAIN / AUX"),
 }
-FITS = {"bf109-g6": BF109, "fw190-a8": FW190, "p51d-25": P51, "p47d-25": P47}
+TYPHOON = {
+    **{key: US_FLIGHT[key] for key in ("Altitude", "AltitudeThousands", "Horizon",
+                                     "Turn", "Direction", "Compass", "OilTemp", "Clock")},
+    "Airspeed": ("AIR SPEED", "M.P.H.", tuple(range(40, 481, 40)),
+                 (-144, -129, -110, -82, -51, -19, 13, 44, 75, 103, 128, 150)),
+    "Climb": ("CLIMB / DESCENT", "1000 FT / MIN", (3, 2, 1, 0, 1, 2, 3),
+              (-135, -90, -45, 0, 45, 90, 135)),
+    "Boost": ("BOOST", "LB / SQ IN", (-4, 0, 4, 8, 12, 16, 20), tuple(range(-135, 136, 45))),
+    "Rpm": ("ENGINE SPEED", "R.P.M. x100", tuple(range(0, 41, 5)),
+            tuple(-135 + 270*v/40 for v in range(0, 41, 5))),
+    "Coolant": ("RADIATOR TEMP", "°C", (0, 30, 60, 90, 120, 150), (-135, -81, -27, 27, 81, 135)),
+    "Fuel": ("PETROL CONTENTS", "IMP GAL", (0, 10, 20, 30, 40), (-135, -67.5, 0, 67.5, 135)),
+    "Flap": ("FLAPS", "", ("UP", 1, 2, 3, "DOWN"), (-135, -67.5, 0, 67.5, 135)),
+    "OilPressure": ("OIL PRESSURE", "INOP", (0, 30, 60, 90, 120), (-135, -67.5, 0, 67.5, 135)),
+    "AirPressure": ("AIR PRESSURE", "INOP", (0, 100, 200, 300, 400), (-135, -67.5, 0, 67.5, 135)),
+    "Volts": ("VOLTS", "INOP", (0, 10, 20, 30), (-135, -45, 45, 135)),
+    "Tank": ("TANK SELECTOR", "MAIN / NOSE"),
+    "Gear": ("UNDERCARRIAGE", "DOWN   UP   DOWN"),
+    "Power": ("ENGINE CONTROLS", "THROTTLE / R.P.M."),
+    "Hydraulic": ("HYDRAULICS", "U/C  /  FLAPS  /  RAD."),
+    "Trim": ("TRIMMING TABS", "RUDDER  /  ELEVATOR"),
+    "Radio": ("RADIO REMOTE", "A / B / C / D"),
+    "Electrical": ("SWITCH BOX", "LIGHTS  /  HEAT"),
+    "Oxygen": ("OXYGEN", "INOP"),
+    "Sight": ("REFLECTOR", "MK II"),
+}
+FITS = {"bf109-g6": BF109, "fw190-a8": FW190, "p51d-25": P51, "p47d-25": P47, "typhoon-1b": TYPHOON}
 
 
 def slots(aircraft):

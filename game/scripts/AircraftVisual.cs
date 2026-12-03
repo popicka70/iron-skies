@@ -536,7 +536,7 @@ public sealed partial class AircraftVisual : Node3D
                 _heroCockpit = SpitfireCockpit.Load(
                     this, "res://assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb");
             }
-            else if (_aircraftId is "bf109-g6" or "fw190-a8" or "p51d-25" or "p47d-25")
+            else if (_aircraftId is "bf109-g6" or "fw190-a8" or "p51d-25" or "p47d-25" or "typhoon-1b")
             {
                 _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
             }

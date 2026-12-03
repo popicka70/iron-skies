@@ -9,13 +9,15 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt }
+    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
     private static readonly double[] ClimbMarks = [-30, -20, -10, -5, 0, 5, 10, 20, 30];
     private static readonly float[] ClimbAngles = [-139, -107, -71, -43, 0, 43, 71, 107, 139];
     private static readonly double[] UsClimbMarks = [-6000, -4000, -2000, -1000, 0, 1000, 2000, 4000, 6000];
+    private static readonly double[] RafSpeedMarks = [40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480];
+    private static readonly float[] RafSpeedAngles = [-144, -129, -110, -82, -51, -19, 13, 44, 75, 103, 128, 150];
     private static readonly string[] CommonMovingNodes =
     [
         "NeedleAirspeed", "NeedleAltitude", "NeedleAltitudeThousands", "NeedleClimb",
@@ -24,6 +26,7 @@ internal sealed class FighterCockpit
     private static readonly string[] Bf109MovingNodes = ["NeedleTurn", "CompassCard", "NeedleCoolant"];
     private static readonly string[] MustangMovingNodes = [.. Bf109MovingNodes, "NeedleFuelRight"];
     private static readonly string[] ThunderboltMovingNodes = ["NeedleTurn", "CompassCard", "NeedleLoad"];
+    private static readonly string[] TyphoonMovingNodes = [.. Bf109MovingNodes, "NeedleFlap"];
     private static readonly string[] Fw190FlapNodes = ["FlapRetracted", "FlapTakeoff", "FlapLanding"];
     private static readonly string[] ShadowNodes = ["CabinShadowTub", "CabinShadowPanel", "CabinShadowHeadPlate"];
 
@@ -59,6 +62,7 @@ internal sealed class FighterCockpit
             "fw190-a8" => (Fit.Fw190, "Fw 190 A-8"),
             "p51d-25" => (Fit.Mustang, "P-51D-25"),
             "p47d-25" => (Fit.Thunderbolt, "P-47D-25"),
+            "typhoon-1b" => (Fit.Typhoon, "Typhoon Mk Ib"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_cockpit.glb";
@@ -75,6 +79,7 @@ internal sealed class FighterCockpit
             Fit.Bf109 => [.. CommonMovingNodes, .. Bf109MovingNodes],
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
+            Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             _ => CommonMovingNodes,
         };
         foreach (string name in required)
@@ -180,21 +185,27 @@ internal sealed class FighterCockpit
         _untilNextSample = Math.Max(0, _untilNextSample + 1.0 / 120.0);
 
         bool us = _fit is Fit.Mustang or Fit.Thunderbolt;
+        bool typhoon = _fit == Fit.Typhoon;
         bool fw190 = _fit == Fit.Fw190;
         double ias = Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3);
         SetAngle("NeedleAirspeed", _fit switch
         {
             Fit.Mustang or Fit.Thunderbolt => Linear(ias * 2.23693629, 0, 600, -144, 144),
+            Fit.Typhoon => Interpolate(ias * 2.23693629, RafSpeedMarks, RafSpeedAngles),
             Fit.Fw190 => Linear(ias * 3.6, 0, 900, 0, 432),
             _ => Interpolate(ias * 3.6, SpeedMarks, SpeedAngles),
         });
         const double FeetPerMetre = 3.280839895;
-        double altitude = sim.State.AltitudeMeters * (us ? FeetPerMetre : 1.0);
+        double altitude = sim.State.AltitudeMeters * (us || typhoon ? FeetPerMetre : 1.0);
         SetAngle("NeedleAltitude", (float)(altitude % 1000 / 1000 * 360));
         SetAngle("NeedleAltitudeThousands", (float)(altitude % 10000 / 10000 * 360));
-        SetAngle("NeedleClimb", us
-            ? Interpolate(sim.State.VelocityEnu.Z * FeetPerMetre * 60, UsClimbMarks, ClimbAngles)
-            : Interpolate(sim.State.VelocityEnu.Z, ClimbMarks, ClimbAngles));
+        double fpm = sim.State.VelocityEnu.Z * FeetPerMetre * 60;
+        SetAngle("NeedleClimb", _fit switch
+        {
+            Fit.Mustang or Fit.Thunderbolt => Interpolate(fpm, UsClimbMarks, ClimbAngles),
+            Fit.Typhoon => Linear(fpm, -3000, 3000),
+            _ => Interpolate(sim.State.VelocityEnu.Z, ClimbMarks, ClimbAngles),
+        });
 
         Basis basis = SimBridge.ToGodot(sim.State.Orientation);
         float heading = Mathf.RadToDeg(Mathf.Atan2(-basis.Z.X, basis.Z.Z));
@@ -206,15 +217,20 @@ internal sealed class FighterCockpit
         float slip = (float)Math.Clamp(sim.Telemetry.BetaRad / 0.14, -1.0, 1.0);
         _moving["SlipBall"].Position = _slipCenter + new Vector3(slip * 0.014f, slip * slip * 0.003f, 0);
 
-        SetAngle("NeedleRpm", Linear(sim.EngineRpm, us ? 0 : 500, _fit switch
+        SetAngle("NeedleRpm", Linear(sim.EngineRpm, us || typhoon ? 0 : 500, _fit switch
         {
             Fit.Fw190 => 3000,
             Fit.Thunderbolt => 4500,
+            Fit.Typhoon => 4000,
             _ => 3500,
         }));
         // ata is absolute technical atmospheres (1 kgf/cm²), not gauge pressure.
-        SetAngle("NeedleBoost", us ? Linear(sim.ManifoldPressureInHg, 10, 80)
-            : Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.6, 1.8));
+        SetAngle("NeedleBoost", _fit switch
+        {
+            Fit.Mustang or Fit.Thunderbolt => Linear(sim.ManifoldPressureInHg, 10, 80),
+            Fit.Typhoon => Linear((sim.ManifoldPressureInHg - 29.92126) * 0.491154, -4, 20),
+            _ => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.6, 1.8),
+        });
         SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, fw190 ? 130 : 120));
         float fuelAngle = Linear(sim.State.FuelKg / sim.Definition.FuelMassKg, 0, 1);
         SetAngle("NeedleFuel", fuelAngle);
@@ -225,6 +241,11 @@ internal sealed class FighterCockpit
         else if (_fit == Fit.Thunderbolt)
         {
             SetAngle("NeedleLoad", Linear(sim.Telemetry.LoadFactorG, -5, 12));
+        }
+        else if (typhoon)
+        {
+            SetAngle("NeedleFlap", Linear(sim.FlapPosition, 0, 1));
+            SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0, 150));
         }
         _gearUp.EmissionEnabled = sim.GearPosition <= 0.005;
         _gearDown.EmissionEnabled = sim.GearPosition >= 0.995;
