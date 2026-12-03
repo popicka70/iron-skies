@@ -1,3 +1,4 @@
+using IronSkies.FlightModel.Aero;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
 
@@ -180,5 +181,65 @@ public sealed class BuffetTests
         double omega = sim.State.AngularVelocityBody.X;
         Assert.True(DeterministicMath.Abs(omega) < 0.05,
             $"only dihedral roll, no wing drop: {omega:F6}");
+    }
+
+    [Fact]
+    public void Buffet_IsPresentWithA2DAble()
+    {
+        // A 2-D (alpha × Mach) table carries the stall C_L/C_D/C_m, not the buffet
+        // oscillation or the asymmetric wing drop, so those two terms must apply with or
+        // without a 2-D table (only the compressibility terms are redundant with a Mach
+        // table). Build a 2-D table covering the stalled alpha and check the buffet is
+        // present (intensity > 0).
+        var table = new AeroTable(
+            new[] { 0.0, 0.3, 0.6 },
+            new[] { 0.4, 0.8 },
+            new[,] { { 0.5, 0.4 }, { 1.0, 0.8 }, { 1.5, 1.2 } },
+            new[,] { { 0.03, 0.04 }, { 0.04, 0.06 }, { 0.08, 0.12 } },
+            new[,] { { 0.0, 0.0 }, { 0.0, 0.0 }, { 0.0, 0.0 } });
+        var d = new AircraftDefinition
+        {
+            Id = "buffet2d",
+            DisplayName = "Buffet with 2-D table",
+            BuffetStrength = 0.7,
+            Table = table,
+        };
+
+        var sim = new AircraftSimulator(d, StalledState(d, 0.5, 0.0)); // alpha 0.5 >> stall
+        sim.Step(Controls.Neutral, Dt);
+
+        // The buffet envelope is BuffetStrength * stallBlend; well above the stall the blend
+        // is 1, so the intensity equals the strength (the 2-D table does not suppress it).
+        Assert.Equal(0.7, sim.Telemetry.BuffetIntensity, 12);
+        Assert.True(sim.Telemetry.BuffetIntensity > 0.0,
+            "buffet must be present with a 2-D table");
+    }
+
+    [Fact]
+    public void WingDrop_IsPresentWithA2DAble()
+    {
+        // The wing drop must also apply with a 2-D table (the table carries C_L/C_D/C_m,
+        // not the asymmetric wing drop). With only the wing drop enabled (no buffet to mask
+        // the roll), β > 0 must roll negative.
+        var table = new AeroTable(
+            new[] { 0.0, 0.3, 0.6 },
+            new[] { 0.4, 0.8 },
+            new[,] { { 0.5, 0.4 }, { 1.0, 0.8 }, { 1.5, 1.2 } },
+            new[,] { { 0.03, 0.04 }, { 0.04, 0.06 }, { 0.08, 0.12 } },
+            new[,] { { 0.0, 0.0 }, { 0.0, 0.0 }, { 0.0, 0.0 } });
+        var d = new AircraftDefinition
+        {
+            Id = "wingdrop2d",
+            DisplayName = "Wing drop with 2-D table",
+            WingDropStrength = 0.5,
+            Table = table,
+        };
+
+        var sim = new AircraftSimulator(d, StalledState(d, 0.5, 0.05)); // alpha 0.5 >> stall
+        sim.Step(Controls.Neutral, Dt);
+
+        // The wing drop rolls negative for β > 0 (the 2-D table does not suppress it).
+        Assert.True(sim.State.AngularVelocityBody.X < 0.0,
+            $"wing drop must roll with a 2-D table: {sim.State.AngularVelocityBody.X:F6}");
     }
 }

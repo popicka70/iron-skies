@@ -124,8 +124,10 @@ sinusoids of the simulation time — reproducible, allocation-free, no unseeded 
 and an asymmetric **wing drop** (a steady roll moment that grows past the stall, its sign
 chosen deterministically from the sideslip angle β) are added, both bounded by their
 per-aircraft strength (`BuffetStrength` / `WingDropStrength`, default 0 = off) and vanishing
-below the stall. The buffet envelope is exposed as `FlightTelemetry.BuffetIntensity` so the
-game can later shake the camera from it.
+below the stall. These apply **with or without** a 2-D (alpha × Mach) table — a Mach table
+carries the stall C_L/C_D/C_m, not the buffet oscillation or the wing drop, so only the
+compressibility terms are redundant with a Mach table. The buffet envelope is exposed as
+`FlightTelemetry.BuffetIntensity` so the game can later shake the camera from it.
 
 **Propwash** adds `Δq̄ = factor · T / S` over the wing (the slipstream dynamic pressure,
 with `T` the previous-step thrust), so lift and drag rise with power; this is what makes
