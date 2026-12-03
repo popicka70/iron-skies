@@ -134,6 +134,10 @@ The orchestrator never merges on the report alone. Per branch:
 2. **Re-run the numbers** that gate the work, in the worktree: `dotnet build && dotnet test`,
    `python3 -m unittest discover -s tests/python`, `check_licenses.py`, plus the lane's own gate
    (blueprint score, takeoff tests, structures checker + digest, dry-run byte comparison).
+   **Any merge that touches aircraft data, the flight model or `Main.cs` runs the whole game gate set on the merged
+   tree** — `--takeoff-test`, `--mission-test`, `--formation-test`, `--strike-test`, `--gunner-test` (once merged),
+   `net_smoke_test.sh` — not only the lane's own gate (the spec 0012 data pass silently broke the strike test to 1/3
+   because only take-offs were re-run).
    Compare with `main` where behaviour must not change (golden takeoffs; run the same test
    twice if a result looks flaky — the Ju 88 takeoff is).
 3. **Look** at the evidence: masks-on-source and overlays **regenerated from the branch's final
@@ -224,7 +228,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
 | Supercharger gears | `iron-skies-wt/supercharger` / `feature/0012-supercharger-gears` | L ernie | `supercharger.md` | optional two-speed/two-stage gear curves (absent = bit-identical); Spitfire XIV climb back inside ±5 %. (MP view range merged `a65febc`) |
-| S2b gunners in the game | `iron-skies-wt/s2b` / `feature/0011-s2b-gunners-game` | L ernie | `s2b.md` | gunners run on bombers in SP/MP, tracers, `--gunner-test`; orchestrator reviews the framed shots. (S2a merged `6cb4d69`) |
+| S2b gunners in the game | `iron-skies-wt/s2b` / `feature/0011-s2b-gunners-game` | L ernie | `s2b-rework-full.md` | round 2: FPS 20–24 with gunner fire (target ≤ +10 %), opaque orange hit disc → small additive spark, re-frame tail/box shots. (Strike test fixed on main `46c145e`) |
 | Take-off validation | `iron-skies-wt/takeoff-val` / `feature/0011-takeoff-validation` | P `mai-code-2` (cap 300) | `takeoff-validation.md` | column 5 for B-26B (unticked), A-20G, He 111, Tempest V against cited runs. (Torque pilot merged `000159b`: default golden 612 m; torque on for Spitfire/Typhoon/Bf 109) |
 | Terrain stream patch (bug) | `iron-skies-wt/spawn-patch` / `fix/terrain-stream-patch` | C deepseek | `spawn-patch.md` | round 2: the forest canopy 4 km cut causes the disc; round-1 fix buried roads/buildings under the canopy height offset — rework. Owner: pale grey/blue patch under the aircraft that fades; reproduced on main at 3,000 m over the Black Forest (t 2–6 s), pre-dates forests. (Forests merged `70eb3c3`; bundles installed locally) |
 | Water rollout (spec 0014) | `iron-skies-wt/water-rollout` / `feature/0014-water-rollout` | C deepseek | `water-rollout.md` | water packs for every region (owner priority) |
