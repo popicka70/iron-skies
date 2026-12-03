@@ -27,9 +27,9 @@ geometry; the finish shader derives micro-normal detail from procedural relief.
 `AircraftVisual` loads that asset on entry to cockpit view. `SpitfireCockpit`
 binds the instruments, glass and reflector. Single player accepts
 `--cockpit-overlay` to restore the overlay and `--legacy-cockpit` for A/B review.
-The Bf 109 G-6, Fw 190 A-8 and P-51D-25 use the same visibility and overlay
-switches for their own cockpits. Unconverted aircraft retain their existing
-interiors and overlays.
+The Bf 109 G-6, Fw 190 A-8, P-51D-25 and P-47D-25 use the same visibility
+and overlay switches. Unconverted aircraft retain their existing interiors
+and overlays.
 
 | Type | Detailed fit | Review |
 | --- | --- | --- |
@@ -37,13 +37,14 @@ interiors and overlays.
 | Bf 109 G-6 | Erla Haube, clear rear armour, Revi 16 B; 119,764 triangles, 41 GLB surfaces (3 shadow-only), one 2K atlas | Render and runtime checks passed |
 | Fw 190 A-8 | Late blown canopy, opaque head armour, Revi 16 B; 71,446 triangles, 38 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 | P-51D-25 | Frameless sliding bubble, K-14A; 73,249 triangles, 40 GLB surfaces, one 2K atlas | Render and runtime checks passed |
-| P-47D-25 | — | Not started |
+| P-47D-25 | Early bubble hood, N-9 fixed reflector; 72,634 triangles, 39 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 | Typhoon Mk Ib | — | Not started |
 
 ## Requirements and constraints
 
-- Keep the Blender eye at `(0, -0.05, +0.72)` m and retain the canopy and
-  interior node contract. Select detailed interiors only in cockpit view.
+- Use the nominal Blender eye at `(0, -0.05, +0.72)` m unless the shipped
+  canopy requires a type-specific offset; retain the canopy and interior
+  node contract. Select detailed interiors only in cockpit view.
 - Author geometry and PBR textures from scratch. Use the type's pilot's notes
   and dated photos for layout, never as texture inputs or shipped images.
 - For the revised hero cockpit, target 150,000–300,000 triangles, 32 MiB
@@ -136,6 +137,18 @@ view shows the quadrant/trim and the starboard view the electrical/radio
 boxes; sun ahead obscures fine dial markings, while rear light shows the
 green liner and black panel contrast.
 
+**P-47D-25, 2026-12-03:** The locked-GPU 1280×720 Normandy benchmark measures
+**0.74 → 0.80 ms** median (**+8.11%**) with each cockpit's default eye.
+Whole-frame peaks are **307 → 282** draws, **512,866 → 571,540** primitives,
+**397.6 → 403.0 MiB** texture and **555.8 → 565.4 MiB** video memory.
+Relative and absolute budgets, Thunderbolt cockpit smoke, 467 unit tests,
+game build and licence check passed. The bow clears the panel and the reticle
+stays framed through level flight and bank. The ground and air views show
+the different gear lamps. The close panel includes the lower dials and
+pedals; the side views show the four-lever quadrant and trim, and the cooling
+controls and switch box. Backlight reduces dial legibility; rear light brings
+out the green cabin finish.
+
 ## Risks and decisions
 
 Restored aircraft may mix equipment from different marks. Record the chosen
@@ -189,6 +202,16 @@ The two wing gauges show the available fraction on nominal 92 US gal
 scales; separate tank quantities, the aft tank, fluid pressures, oxygen,
 vacuum, carburettor-air temperature and the clock are not simulated.
 
+The P-47D-25 has the early bubble and N-9 fixed reflector, the stepped
+instrument panel and the turbo lever next to the throttle and propeller
+controls. The hero eye is at +0.47 m and the panel sits below the shipped
+windscreen bow; neither the exterior nor the legacy eye was changed.
+It shows live US-unit flight instruments, shaft RPM, absolute
+inHg, oil temperature and load factor. Fuel uses the single sim store's
+fraction on the 270 US gal main-tank scale. The displayed turbo lever is
+static and the turbo RPM, CHT, carb-air temperature, oxygen, vacuum,
+ammeter, clock and pressure subscales are marked `INOP`.
+
 Diffuse sky bounce is restricted to cockpit meshes; structural shadows still
 come from the sun, and the dials do not emit light.
 
@@ -207,7 +230,7 @@ come from the sun, and the dials do not emit light.
    heart-shaped dial in the close panel view against AP 1565 (no Spitfire instrument
    has that outline).
 2. Bind actual pressure readings when the flight model exposes them.
-3. Apply the recipe to the P-47D-25 next, followed by the Typhoon Mk Ib.
+3. Apply the recipe to the Typhoon Mk Ib next.
 
 ## Changelog
 
@@ -227,3 +250,5 @@ come from the sun, and the dials do not emit light.
   verify the pilot-eye views and pass the matched frame-time gate at +9.21%.
 - 2026-12-03 — P-51D-25 cockpit — add the late panel, sliding bubble and K-14A
   sight picture; pass the matched frame-time gate at +13.04%.
+- 2026-12-03 — P-47D-25 cockpit — fit the stepped dash, N-9 and turbo quadrant
+  under the shipped bow; pass the frame-time gate at +8.11%.

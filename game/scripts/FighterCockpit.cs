@@ -9,7 +9,7 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Fw190, Mustang }
+    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -23,6 +23,7 @@ internal sealed class FighterCockpit
     ];
     private static readonly string[] Bf109MovingNodes = ["NeedleTurn", "CompassCard", "NeedleCoolant"];
     private static readonly string[] MustangMovingNodes = [.. Bf109MovingNodes, "NeedleFuelRight"];
+    private static readonly string[] ThunderboltMovingNodes = ["NeedleTurn", "CompassCard", "NeedleLoad"];
     private static readonly string[] Fw190FlapNodes = ["FlapRetracted", "FlapTakeoff", "FlapLanding"];
     private static readonly string[] ShadowNodes = ["CabinShadowTub", "CabinShadowPanel", "CabinShadowHeadPlate"];
 
@@ -57,6 +58,7 @@ internal sealed class FighterCockpit
             "bf109-g6" => (Fit.Bf109, "Bf 109 G-6"),
             "fw190-a8" => (Fit.Fw190, "Fw 190 A-8"),
             "p51d-25" => (Fit.Mustang, "P-51D-25"),
+            "p47d-25" => (Fit.Thunderbolt, "P-47D-25"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_cockpit.glb";
@@ -72,6 +74,7 @@ internal sealed class FighterCockpit
         {
             Fit.Bf109 => [.. CommonMovingNodes, .. Bf109MovingNodes],
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
+            Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             _ => CommonMovingNodes,
         };
         foreach (string name in required)
@@ -176,12 +179,12 @@ internal sealed class FighterCockpit
         }
         _untilNextSample = Math.Max(0, _untilNextSample + 1.0 / 120.0);
 
-        bool us = _fit == Fit.Mustang;
+        bool us = _fit is Fit.Mustang or Fit.Thunderbolt;
         bool fw190 = _fit == Fit.Fw190;
         double ias = Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3);
         SetAngle("NeedleAirspeed", _fit switch
         {
-            Fit.Mustang => Linear(ias * 2.23693629, 0, 600, -144, 144),
+            Fit.Mustang or Fit.Thunderbolt => Linear(ias * 2.23693629, 0, 600, -144, 144),
             Fit.Fw190 => Linear(ias * 3.6, 0, 900, 0, 432),
             _ => Interpolate(ias * 3.6, SpeedMarks, SpeedAngles),
         });
@@ -203,16 +206,25 @@ internal sealed class FighterCockpit
         float slip = (float)Math.Clamp(sim.Telemetry.BetaRad / 0.14, -1.0, 1.0);
         _moving["SlipBall"].Position = _slipCenter + new Vector3(slip * 0.014f, slip * slip * 0.003f, 0);
 
-        SetAngle("NeedleRpm", Linear(sim.EngineRpm, us ? 0 : 500, fw190 ? 3000 : 3500));
+        SetAngle("NeedleRpm", Linear(sim.EngineRpm, us ? 0 : 500, _fit switch
+        {
+            Fit.Fw190 => 3000,
+            Fit.Thunderbolt => 4500,
+            _ => 3500,
+        }));
         // ata is absolute technical atmospheres (1 kgf/cm²), not gauge pressure.
         SetAngle("NeedleBoost", us ? Linear(sim.ManifoldPressureInHg, 10, 80)
             : Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.6, 1.8));
         SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, fw190 ? 130 : 120));
         float fuelAngle = Linear(sim.State.FuelKg / sim.Definition.FuelMassKg, 0, 1);
         SetAngle("NeedleFuel", fuelAngle);
-        if (us)
+        if (_fit == Fit.Mustang)
         {
             SetAngle("NeedleFuelRight", fuelAngle);
+        }
+        else if (_fit == Fit.Thunderbolt)
+        {
+            SetAngle("NeedleLoad", Linear(sim.Telemetry.LoadFactorG, -5, 12));
         }
         _gearUp.EmissionEnabled = sim.GearPosition <= 0.005;
         _gearDown.EmissionEnabled = sim.GearPosition >= 0.995;
@@ -226,7 +238,10 @@ internal sealed class FighterCockpit
         {
             SetAngle("CompassCard", -heading);
             SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
-            SetAngle("NeedleCoolant", Linear(sim.CoolantC, us ? 0 : 40, 140));
+            if (_fit is Fit.Bf109 or Fit.Mustang)
+            {
+                SetAngle("NeedleCoolant", Linear(sim.CoolantC, us ? 0 : 40, 140));
+            }
         }
     }
 

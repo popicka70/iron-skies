@@ -4572,7 +4572,9 @@ public partial class Main : Node3D
             var cockpitBasis = SimBridge.ToGodot(_sim.State.Orientation);
             Vector3 aircraft = SimBridge.ToGodot(
                 _sim.State.Position, _renderOrigin);
-            Vector3 eye = aircraft + cockpitBasis.Y * _seatHeight
+            // The early Thunderbolt's windscreen sits lower in its exterior loft.
+            float seatHeight = _seatHeight - (heroCockpit && _definition.Id == "p47d-25" ? 0.25f : 0.0f);
+            Vector3 eye = aircraft + cockpitBasis.Y * seatHeight
                 + cockpitBasis.Z * (heroCockpit ? 0.05f : -0.05f);
             Basis look = cockpitBasis.Rotated(Vector3.Up, _lookYaw);
             look = look.Rotated(look.X, _lookPitch);

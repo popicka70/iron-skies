@@ -102,7 +102,31 @@ P51 = {
     "Limits": ("FLIGHT LIMITS", "P-51D"),
     "Release": ("CANOPY", "EMERGENCY RELEASE"),
 }
-FITS = {"bf109-g6": BF109, "fw190-a8": FW190, "p51d-25": P51}
+P47 = {
+    **US_FLIGHT,
+    "Rpm": ("TACHOMETER", "RPM x100", tuple(range(0, 46, 5)), tuple(range(-135, 136, 30))),
+    "Fuel": ("MAIN FUEL", "US GAL", (0, 50, 100, 150, 200, 250, 270),
+             tuple(-135 + 270*v/270 for v in (0, 50, 100, 150, 200, 250, 270))),
+    "Turbo": ("TURBO SPEED", "INOP", (0, 5, 10, 15, 20, 25), (-135, -81, -27, 27, 81, 135)),
+    "HeadTemp": ("CYLINDER HEAD", "INOP", (0, 100, 200, 300, 400), (-135, -67.5, 0, 67.5, 135)),
+    "Carb": P51["Carb"],
+    "Suction": P51["Suction"],
+    "Hydraulic": P51["Hydraulic"],
+    "Water": ("WATER PRESS", "INOP", (0, 20, 40, 60), (-135, -45, 45, 135)),
+    "Amps": ("AMPERES", "INOP", (0, 50, 100, 150, 200), (-135, -67.5, 0, 67.5, 135)),
+    "Load": ("ACCELERATION", "G", (-5, -2, 0, 2, 4, 6, 8, 10, 12),
+             tuple(-135 + 270*(v+5)/17 for v in (-5, -2, 0, 2, 4, 6, 8, 10, 12))),
+    "Sight": ("N-9", "REFLECTOR"),
+    "Gear": P51["Gear"],
+    "Trim": P51["Trim"],
+    "Power": ("POWER QUADRANT", "THROTTLE / PROP / TURBO"),
+    "Cooling": ("COOLING CONTROLS", "OIL / INTERCOOLER"),
+    "Electrical": P51["Electrical"],
+    "Radio": P51["Radio"],
+    "TurboControl": ("TURBO LEVER", "INOP"),
+    "FuelSelector": ("FUEL SELECTOR", "MAIN / AUX"),
+}
+FITS = {"bf109-g6": BF109, "fw190-a8": FW190, "p51d-25": P51, "p47d-25": P47}
 
 
 def slots(aircraft):

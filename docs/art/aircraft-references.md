@@ -431,6 +431,20 @@ the Bf 109), the wing tips are a little more tapered than the drawing, and the
 
 ## Republic P-47D-25-RE Thunderbolt
 
+### Hero cockpit (spec 0016)
+
+Early bubble with the N-9 fixed reflector, not the later K-14 installation.
+The cabin and arched windscreen fit the shipped D-25 hood loft. The nearby
+D-30 diagrams inform layout where shared, not the sight selection.
+
+| Source | Use | Ships |
+| --- | --- | --- |
+| USAAF, [AN 01-65BC-1A, *Pilot's Flight Operating Instructions for P-47D-25 through D-35*](https://everyspec.com/ARMY/ARMY-General/P-47D-25--35_AIRCRAFT_PILOTS_OPERATING_INSTRUCTIONS_1945_57084/), 25 Jan 1945 | Block-specific pilot's handbook bibliographic reference | no |
+| Eagle Dynamics, [*P-47D Flight Manual*](https://cdn.akamai.steamstatic.com/steam/apps/1120304/manuals/DCS_P-47D_Flight_Manual_EN.pdf), fig. 43 and cockpit controls section | Secondary D-30 cross-check for the stepped dash, deep footwell and power and cooling controls | no |
+| USAAF/NARA, [Gabreski in the cockpit of his P-47D, 342-C-K2170](https://commons.wikimedia.org/wiki/File:Francis_S._Gabreski_in_cockpit_of_his_P-47_Thunderbolt,_July_1944_(342-C-K2170).jpg), July 1944 | Period bubble, windscreen framing and sight silhouette | no |
+
+### Exterior
+
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
 | USAAF, AN 01-65BC-2, *Erection and Maintenance Instructions for Army Models P-47 Series Airplanes; British Model Thunderbolt*, page 3 (revised 25 Nov 1944) — <https://commons.wikimedia.org/wiki/File:Republic_P-47_Thunderbolt_3-view_line_drawing.png> | side/top/front general arrangement traced into `profiles.json` | **Public domain** (US federal work, PD-USGov-Military) | drawing committed in `docs/art/reference/p47d-25/P47D_AN01-65BC-2_p3.png`; model CC BY 4.0 | 1724×2525 grayscale line drawing (~116 px/m on the fuselage). The sheet is the P-47B/C/D **razorback** arrangement; the D-25 delta is the bubble canopy and cut-down rear fuselage (see below). |
