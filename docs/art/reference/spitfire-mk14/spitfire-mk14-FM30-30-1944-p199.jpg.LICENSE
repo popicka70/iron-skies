@@ -1,0 +1,39 @@
+SPITFIRE XIV recognition card
+
+Source: US War Department, FM 30-30 (with Navy Department BUAER 3),
+"Aircraft Recognition Pictorial Manual", AN-OPNAV-P24-100, Supplement Two,
+August 1944, sheet 199, card "SPITFIRE XIV" (R.A.F., Supermarine, England).
+The card prints the front (head-on), plan (nose-up) and side (nose-left)
+silhouettes, the dimensions "SPAN 36 ft 10 in" and "LENGTH 32 ft 8 in", and the
+service-ceiling / max-speed headings.
+
+URL of the scan:
+https://www.maritime.org/doc/id/fm30-30-air/img/sheet199.jpg
+(the sheet is linked from https://www.maritime.org/doc/id/fm30-30-air/sheet199.htm)
+
+Retrieved: 2026-12-03. The file is the Maritime Park Association's 1000 x 652
+grey JPEG scan of the sheet (History on CD ROM scan), saved unchanged as
+`spitfire-mk14-FM30-30-1944-p199.jpg`.
+
+Licence: Public domain. The manual is a work of the United States federal
+government (Army/Navy), published in 1944 without copyright notice; US federal
+works are not subject to copyright (17 U.S.C. § 105). The card's own imprint
+reads "RESTRICTED" and "AUGUST, 1944 / FROM DATA CURRENTLY AVAILABLE /
+SUPPLEMENT TWO / WAR DEPARTMENT FM 30-30 / NAVY DEPARTMENT BUAER 3". The scan is
+a faithful reproduction of that public-domain two-dimensional work; the model
+uses only the silhouette. The scan provider's page thanks History on CD ROM for
+a non-profit-use scan, which this free/open-source project satisfies. The scan is
+a provenance record only and is not shipped with the game.
+
+Variant drawn: the early production F Mk XIV (razorback fuselage, C wing,
+two 20 mm Hispano plus four .303 Brownings) as known in August 1944: the Griffon
+65 nose with the two cylinder-bank cowl blisters, the five-blade Rotol propeller,
+the enlarged broad fin and rudder, and the two enlarged symmetric under-wing
+radiators. Published dimensions used for scale: span 36 ft 10 in (11.23 m),
+length 32 ft 8 in (9.96 m), height 12 ft 8 in (3.86 m) in the three-point stance.
+
+Target variant: the F Mk XIVe (cut-down rear fuselage, clear-view bubble hood,
+E wing with two 20 mm Hispano in the outer bay and two .50 M2 in the inner bay,
+full span). The canopy/spine band is the only documented variant delta; its
+`exclude_regions_m` size is recorded in `art/aircraft/spitfire-mk14/blueprint.json`.
+See `docs/art/aircraft-references.md` for the provenance table.
