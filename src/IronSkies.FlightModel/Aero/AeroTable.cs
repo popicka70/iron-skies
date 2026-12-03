@@ -64,6 +64,18 @@ public sealed class AeroTable
         ValidateAlphaAxis(alphaRad);
         ValidateMachAxis(mach);
 
+        // Sane range: an angle of attack beyond ±90° is not a meaningful attached-flow
+        // table (the flat-plate model covers the post-stall region). 1-D tables are not
+        // range-checked, so the pre-spec path is unchanged.
+        for (int i = 0; i < alphaRad.Length; i++)
+        {
+            if (!double.IsFinite(alphaRad[i]) || DeterministicMath.Abs(alphaRad[i]) >= DeterministicMath.HalfPi)
+            {
+                throw new ArgumentException(
+                    "Aero table alpha values must be finite and within ±90°.");
+            }
+        }
+
         int na = alphaRad.Length;
         int nm = mach.Length;
         if (cl.GetLength(0) != na || cl.GetLength(1) != nm
@@ -97,6 +109,14 @@ public sealed class AeroTable
 
     private static void ValidateMachAxis(double[] mach)
     {
+        for (int i = 0; i < mach.Length; i++)
+        {
+            if (!double.IsFinite(mach[i]) || mach[i] < 0.0)
+            {
+                throw new ArgumentException("Aero table Mach values must be finite and non-negative.");
+            }
+        }
+
         for (int i = 1; i < mach.Length; i++)
         {
             if (mach[i] <= mach[i - 1])

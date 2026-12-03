@@ -206,6 +206,31 @@ public sealed class MachTableTests
             new[,] { { 0.0, 0.0 }, { 0.0, 0.0 } }));
     }
 
+    [Fact]
+    public void FromCsv_RejectsNegativeMach()
+    {
+        const string csv = """
+            alpha_deg,mach,cl,cd,cm
+            0,0.4,1,0.1,0
+            0,-0.2,2,0.2,0
+            10,0.4,3,0.3,0
+            10,-0.2,4,0.4,0
+            """;
+        Assert.Throws<ArgumentException>(() => AeroTable.FromCsv(csv));
+    }
+
+    [Fact]
+    public void Constructor_RejectsAlphaOutOfRange()
+    {
+        // An alpha beyond ±90° is not a meaningful attached-flow table.
+        Assert.Throws<ArgumentException>(() => new AeroTable(
+            new[] { 0.0, 2.0 }, // 2 rad > 90 deg
+            new[] { 0.4, 0.6 },
+            new[,] { { 1.0, 2.0 }, { 3.0, 4.0 } },
+            new[,] { { 0.1, 0.2 }, { 0.3, 0.4 } },
+            new[,] { { 0.0, 0.0 }, { 0.0, 0.0 } }));
+    }
+
     private const double DeterministicMath_DegToRad = System.Math.PI / 180.0;
 
     private static ulong TableHash(AeroTable t)
