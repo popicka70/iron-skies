@@ -29,6 +29,8 @@ public sealed partial class AircraftVisual : Node3D
     private Node3D? _canopy;
     private Node3D? _fuselageCentre;
     private Node3D? _cockpitInterior;
+    private SpitfireCockpit? _heroCockpit;
+    private bool _heroCockpitTried;
     private readonly Dictionary<string, Node3D> _needles = new();
     private DamageDecals? _damageDecals;
     private readonly List<Node3D> _lods = new();
@@ -37,6 +39,8 @@ public sealed partial class AircraftVisual : Node3D
     private readonly Dictionary<string, Material> _lodOverrides = new();
     private Sprite3D? _imposter;
     private bool _cockpitView;
+
+    public bool HasActiveHeroCockpit => _heroCockpit?.Root.Visible == true;
 
     public void Build(string aircraftId, Color? tint = null)
     {
@@ -377,7 +381,14 @@ public sealed partial class AircraftVisual : Node3D
         double rpm2 = sim.EngineCount > 2 ? sim.EngineRpmAt(2) : rpm1;
         double rpm3 = sim.EngineCount > 3 ? sim.EngineRpmAt(3) : rpm2;
         UpdateEngines(rpm0, rpm1, rpm2, rpm3, sim.FlapPosition, sim.GearPosition, delta);
-        UpdateNeedles(sim);
+        if (_heroCockpit is { Root.Visible: true } heroCockpit)
+        {
+            heroCockpit.UpdateFrom(sim);
+        }
+        else if (_cockpitView)
+        {
+            UpdateNeedles(sim);
+        }
         _damageDecals?.Update(sim.Damage);
     }
 
@@ -449,6 +460,7 @@ public sealed partial class AircraftVisual : Node3D
             if (i < _propDiscs.Count)
             {
                 _propDiscs[i].Visible = rpm > 350.0;
+                _propellers[i].Visible = !HasActiveHeroCockpit || !_propDiscs[i].Visible;
             }
         }
 
@@ -483,7 +495,7 @@ public sealed partial class AircraftVisual : Node3D
     public void SetExternalTransform(FlightModel.Math.Vec3 position, FlightModel.Math.Quat orientation) =>
         GlobalTransform = SimBridge.ToGodot(orientation, position);
 
-    public void SetCockpitView(bool active)
+    public void SetCockpitView(bool active, bool useHeroCockpit = true)
     {
         if (_cockpitView == active)
         {
@@ -509,9 +521,19 @@ public sealed partial class AircraftVisual : Node3D
         {
             _canopy.Visible = !active;
         }
+        if (active && useHeroCockpit && !_heroCockpitTried && _aircraftId == "spitfire-mk9")
+        {
+            _heroCockpitTried = true;
+            _heroCockpit = SpitfireCockpit.Load(
+                this, "res://assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb");
+        }
+        if (_heroCockpit is not null)
+        {
+            _heroCockpit.Root.Visible = active && useHeroCockpit;
+        }
         if (_cockpitInterior is not null)
         {
-            _cockpitInterior.Visible = active;
+            _cockpitInterior.Visible = active && !HasActiveHeroCockpit;
         }
         if (_damageDecals is not null)
         {

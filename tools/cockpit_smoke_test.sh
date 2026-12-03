@@ -6,7 +6,7 @@
 # float frustum and leaves the 3D view blank. The test runs one non-headless
 # cockpit sortie, greps stderr for the engine error and requires a screenshot.
 #
-# Usage: ./tools/cockpit_smoke_test.sh [aircraft]
+# Usage: [COCKPIT_SHOT=/path/to/shot.png] ./tools/cockpit_smoke_test.sh [aircraft]
 #
 # Needs a renderer. Uses xvfb-run when present, otherwise $DISPLAY; exits 0
 # with a "skipped" message when neither is available (e.g. a minimal CI box).
@@ -17,9 +17,12 @@ cd "$root"
 
 aircraft="${1:-spitfire-mk9}"
 log="$(mktemp)"
-shot="$(mktemp --suffix=.png)"
+shot="${COCKPIT_SHOT:-$(mktemp --suffix=.png)}"
 cleanup() {
-  rm -f "$log" "$shot"
+  rm -f "$log"
+  if [ -z "${COCKPIT_SHOT:-}" ]; then
+    rm -f "$shot"
+  fi
 }
 trap cleanup EXIT
 
@@ -34,7 +37,7 @@ else
 fi
 
 set +e
-timeout 120 "${runner[@]}" godot --path game scenes/Main.tscn -- \
+timeout 120 "${runner[@]}" godot --path game --resolution 1280x720 scenes/Main.tscn -- \
   --air-start --aircraft "$aircraft" --camera cockpit \
   --screenshot "$shot" --screenshot-delay 3 >"$log" 2>&1
 status=$?
@@ -52,7 +55,16 @@ if grep -q "create_frustum_points" "$log"; then
   exit 1
 fi
 
-if [ ! -s "$shot" ]; then
+if [ "$aircraft" = spitfire-mk9 ]; then
+  if ! grep -Fq '[cockpit] Spitfire LF IX 3D panel active' "$log" \
+     || grep -Eq 'Shader compilation failed|SHADER ERROR' "$log"; then
+    echo "hero cockpit or its shaders did not load" >&2
+    tail -40 "$log" >&2
+    exit 1
+  fi
+fi
+
+if [ ! -s "$shot" ] || ! grep -Fq "Screenshot written to $shot" "$log"; then
   echo "cockpit screenshot was not written" >&2
   tail -40 "$log" >&2
   exit 1

@@ -366,6 +366,8 @@ public partial class Main : Node3D
     private float _chaseDistance = 26.0f;
     private bool _prevHudKey;
     private bool _hudVisible = true;
+    private bool _forceCockpitOverlay;
+    private bool _useHeroCockpit = true;
     private double _hudTimer;
     private int _tick;
 
@@ -587,6 +589,8 @@ public partial class Main : Node3D
         {
             _cameraMode = CameraMode.Top;
         }
+        _forceCockpitOverlay = HasUserFlag("--cockpit-overlay");
+        _useHeroCockpit = !HasUserFlag("--legacy-cockpit");
 
         if (float.TryParse(ReadUserOption("--look-yaw"), out float lookYaw))
         {
@@ -1144,8 +1148,6 @@ public partial class Main : Node3D
 
         _audio.UpdateFrom(_sim, _throttle);
         _hud.Visible = _hudVisible;
-        _crosshair.Visible = _hudVisible;
-        _cockpitPanel.Visible = _hudVisible && _cameraMode == CameraMode.Cockpit;
         _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
         long osmStart = Stopwatch.GetTimestamp();
         _osm.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
@@ -4386,10 +4388,14 @@ public partial class Main : Node3D
     private void UpdateCamera()
     {
         _camera.Near = _cameraMode == CameraMode.Cockpit ? 0.05f : 1.0f;
-        _aircraft.SetCockpitView(_cameraMode == CameraMode.Cockpit);
+        bool cockpit = _cameraMode == CameraMode.Cockpit;
+        _aircraft.SetCockpitView(cockpit, _useHeroCockpit);
+        bool heroCockpit = _aircraft.HasActiveHeroCockpit;
+        _crosshair.Visible = _hudVisible && !heroCockpit;
+        _cockpitPanel.Visible = _hudVisible && cockpit && (!heroCockpit || _forceCockpitOverlay);
         if (_cockpitLight is not null)
         {
-            _cockpitLight.Visible = _cameraMode == CameraMode.Cockpit;
+            _cockpitLight.Visible = cockpit && !heroCockpit;
         }
 
         // A scripted strike-test shot overrides the chase camera in the half second before
@@ -4419,7 +4425,7 @@ public partial class Main : Node3D
             Vector3 aircraft = SimBridge.ToGodot(
                 _sim.State.Position, _renderOrigin);
             Vector3 eye = aircraft + cockpitBasis.Y * _seatHeight
-                - cockpitBasis.Z * 0.05f;
+                + cockpitBasis.Z * (heroCockpit ? 0.05f : -0.05f);
             Basis look = cockpitBasis.Rotated(Vector3.Up, _lookYaw);
             look = look.Rotated(look.X, _lookPitch);
             _camera.GlobalTransform = new Transform3D(look, eye);
