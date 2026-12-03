@@ -64,17 +64,6 @@ public sealed class FormationSlotPilot
             - leaderForward * slot.BackMeters
             + leaderDown * slot.DownMeters;
 
-        Vec3 error = DesiredPosition - self.Position;
-        StationErrorMeters = error.Length;
-        Vec3 forward = self.Orientation.Rotate(Vec3.UnitX);
-        Vec3 right = self.Orientation.Rotate(Vec3.UnitY);
-        Vec3 up = -self.Orientation.Rotate(Vec3.UnitZ);
-        double heading = DeterministicMath.Atan2(forward.X, forward.Y);
-        double pitch = DeterministicMath.Atan2(
-            forward.Z,
-            DeterministicMath.Sqrt(forward.X * forward.X + forward.Y * forward.Y));
-        double bank = DeterministicMath.Atan2(-right.Z, up.Z);
-
         double leaderSpeed = leader.VelocityEnu.Length;
         double cosLeaderBank = DeterministicMath.Cos(leaderBankRad);
         double turnRate = DeterministicMath.Abs(cosLeaderBank) > 1e-6
@@ -84,6 +73,67 @@ public sealed class FormationSlotPilot
         Vec3 slotVelocity = leaderForward
                 * (leaderSpeed - turnRate * slot.RightMeters)
             - leaderRight * (turnRate * slot.BackMeters);
+        return ComputeTarget(
+            self,
+            DesiredPosition,
+            slotVelocity,
+            leaderSpeed - turnRate * slot.RightMeters,
+            leaderThrottle,
+            leaderBankRad,
+            dt);
+    }
+
+    /// <summary>
+    /// Computes controls toward a point sampled from the leader's historical track.
+    /// </summary>
+    public Controls ComputeTrack(
+        AircraftState self,
+        Vec3 desiredPosition,
+        Vec3 desiredVelocity,
+        double leaderThrottle,
+        double dt)
+    {
+        if (dt <= 0.0 || !double.IsFinite(dt))
+        {
+            throw new ArgumentOutOfRangeException(nameof(dt), "Tick duration must be positive.");
+        }
+
+        if (!desiredPosition.IsFinite || !desiredVelocity.IsFinite)
+        {
+            throw new ArgumentException("Track target position and velocity must be finite.");
+        }
+
+        DesiredPosition = desiredPosition;
+        double trackSpeed = DeterministicMath.Max(desiredVelocity.Length, 35.0);
+        return ComputeTarget(
+            self,
+            desiredPosition,
+            desiredVelocity,
+            trackSpeed,
+            leaderThrottle,
+            0.0,
+            dt);
+    }
+
+    private Controls ComputeTarget(
+        AircraftState self,
+        Vec3 desiredPosition,
+        Vec3 slotVelocity,
+        double baseAirspeedMs,
+        double leaderThrottle,
+        double leaderBankRad,
+        double dt)
+    {
+        Vec3 error = desiredPosition - self.Position;
+        StationErrorMeters = error.Length;
+        Vec3 forward = self.Orientation.Rotate(Vec3.UnitX);
+        Vec3 right = self.Orientation.Rotate(Vec3.UnitY);
+        Vec3 up = -self.Orientation.Rotate(Vec3.UnitZ);
+        double heading = DeterministicMath.Atan2(forward.X, forward.Y);
+        double pitch = DeterministicMath.Atan2(
+            forward.Z,
+            DeterministicMath.Sqrt(forward.X * forward.X + forward.Y * forward.Y));
+        double bank = DeterministicMath.Atan2(-right.Z, up.Z);
         double desiredVelocityX = slotVelocity.X
             + error.X * 0.65
             + (slotVelocity.X - self.VelocityEnu.X) * 0.80;
@@ -100,9 +150,9 @@ public sealed class FormationSlotPilot
         double selfSpeed = self.VelocityEnu.Length;
         double forwardError = error.Dot(forward);
         DesiredAirspeedMs = DeterministicMath.Clamp(
-            leaderSpeed - turnRate * slot.RightMeters + forwardError * 0.65,
+            baseAirspeedMs + forwardError * 0.65,
             35.0,
-            leaderSpeed * 1.25);
+            baseAirspeedMs * 1.25);
         double speedError = DesiredAirspeedMs - selfSpeed;
         _throttleIntegral = DeterministicMath.Clamp(
             _throttleIntegral + (speedError + forwardError * 0.04) * dt,

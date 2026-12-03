@@ -10,6 +10,9 @@ namespace IronSkies.FlightModel.Ai;
 /// </summary>
 public sealed class Formation
 {
+    private const double TrackSampleSeconds = 0.25;
+    private const int TrackCapacity = 1200;
+
     private readonly FormationGeometry _geometry;
     private readonly FormationLeaderPilot _leaderPilot;
     private readonly FormationSlotPilot[] _slotPilots;
@@ -20,6 +23,14 @@ public sealed class Formation
     private readonly double[] _avoidBack;
     private readonly double[] _avoidDown;
     private readonly FormationSlot[] _successionStartSlots;
+    private readonly bool _isStream;
+    private readonly Vec3[] _trackPositions;
+    private readonly Vec3[] _trackVelocities;
+    private int _trackHead;
+    private double _trackSampleAccumulator;
+    private double _trackLeaderGapMeters;
+    private double _trackNewLeaderMeters;
+    private bool _trackInitialized;
     private double _successionSecondsRemaining;
     private double _successionProgress;
 
@@ -43,6 +54,10 @@ public sealed class Formation
         _avoidBack = new double[geometry.Slots.Length];
         _avoidDown = new double[geometry.Slots.Length];
         _successionStartSlots = new FormationSlot[geometry.Slots.Length];
+        _isStream = string.Equals(
+            geometry.Id, "stream", StringComparison.OrdinalIgnoreCase);
+        _trackPositions = _isStream ? new Vec3[TrackCapacity] : Array.Empty<Vec3>();
+        _trackVelocities = _isStream ? new Vec3[TrackCapacity] : Array.Empty<Vec3>();
         for (int i = 0; i < geometry.Slots.Length; i++)
         {
             _slotPilots[i] = new FormationSlotPilot();
@@ -108,6 +123,13 @@ public sealed class Formation
         if (destroyed[LeaderIndex])
         {
             LeaderIndex = FirstActiveMember();
+            if (_isStream && LeaderIndex >= 0)
+            {
+                _trackLeaderGapMeters = _geometry.Slots[
+                    _slotIndices[LeaderIndex]].BackMeters;
+                _trackNewLeaderMeters = 0.0;
+            }
+
             _successionSecondsRemaining = 30.0;
             _successionProgress = 0.0;
             CaptureSuccessionStartSlots(states);
@@ -132,6 +154,7 @@ public sealed class Formation
             states[LeaderIndex],
             dt,
             leaderSpeedScale);
+        UpdateLeaderTrack(states[LeaderIndex], dt);
         _successionSecondsRemaining = DeterministicMath.Max(
             0.0,
             _successionSecondsRemaining - dt);
@@ -154,13 +177,50 @@ public sealed class Formation
                 continue;
             }
 
-            controls[i] = _slotPilots[i].Compute(
-                states[i],
-                states[LeaderIndex],
-                _adjustedSlots[i],
-                leaderThrottle,
-                leaderBank,
-                dt);
+            if (_isStream)
+            {
+                StreamTarget(
+                    _adjustedSlots[i],
+                    out Vec3 targetPosition,
+                    out Vec3 targetVelocity);
+                if (_successionSecondsRemaining > 0.0)
+                {
+                    Vec3 leaderForward = states[LeaderIndex]
+                        .Orientation.Rotate(Vec3.UnitX);
+                    Vec3 leaderRight = states[LeaderIndex]
+                        .Orientation.Rotate(Vec3.UnitY);
+                    Vec3 leaderDown = states[LeaderIndex]
+                        .Orientation.Rotate(Vec3.UnitZ);
+                    FormationSlot slot = _adjustedSlots[i];
+                    Vec3 framePosition = states[LeaderIndex].Position
+                        + leaderRight * slot.RightMeters
+                        - leaderForward * slot.BackMeters
+                        + leaderDown * slot.DownMeters;
+                    double blend = SmoothStep(_successionProgress);
+                    targetPosition = framePosition * (1.0 - blend)
+                        + targetPosition * blend;
+                    targetVelocity = states[LeaderIndex].VelocityEnu
+                        * (1.0 - blend)
+                        + targetVelocity * blend;
+                }
+
+                controls[i] = _slotPilots[i].ComputeTrack(
+                    states[i],
+                    targetPosition,
+                    targetVelocity,
+                    leaderThrottle,
+                    dt);
+            }
+            else
+            {
+                controls[i] = _slotPilots[i].Compute(
+                    states[i],
+                    states[LeaderIndex],
+                    _adjustedSlots[i],
+                    leaderThrottle,
+                    leaderBank,
+                    dt);
+            }
         }
 
     }
@@ -223,6 +283,22 @@ public sealed class Formation
     private int CloseUpSlotFor(int member, int groupStart, int groupEnd)
     {
         FormationSlot memberSlot = _geometry.Slots[member];
+        if (_isStream && groupStart == 0)
+        {
+            int streamRank = 1;
+            for (int i = groupStart; i < member; i++)
+            {
+                if (_active[i] && i != LeaderIndex)
+                {
+                    streamRank++;
+                }
+            }
+
+            return streamRank < groupEnd
+                ? streamRank
+                : groupEnd - 1;
+        }
+
         int activeRank = 0;
         for (int i = groupStart; i < groupEnd; i++)
         {
@@ -252,6 +328,102 @@ public sealed class Formation
         }
 
         return member;
+    }
+
+    private void UpdateLeaderTrack(AircraftState leader, double dt)
+    {
+        if (!_isStream)
+        {
+            return;
+        }
+
+        if (!_trackInitialized)
+        {
+            Vec3 speed = leader.VelocityEnu;
+            for (int i = 0; i < TrackCapacity; i++)
+            {
+                double age = (TrackCapacity - 1 - i) * TrackSampleSeconds;
+                _trackPositions[i] = leader.Position - speed * age;
+                _trackVelocities[i] = speed;
+            }
+
+            _trackHead = TrackCapacity - 1;
+            _trackInitialized = true;
+            _trackSampleAccumulator = 0.0;
+            return;
+        }
+
+        _trackSampleAccumulator += dt;
+        if (_trackLeaderGapMeters > 0.0)
+        {
+            _trackNewLeaderMeters += leader.VelocityEnu.Length * dt;
+        }
+
+        if (_trackSampleAccumulator < TrackSampleSeconds)
+        {
+            return;
+        }
+
+        _trackSampleAccumulator -= TrackSampleSeconds;
+        _trackHead++;
+        if (_trackHead >= TrackCapacity)
+        {
+            _trackHead = 0;
+        }
+
+        _trackPositions[_trackHead] = leader.Position;
+        _trackVelocities[_trackHead] = leader.VelocityEnu;
+    }
+
+    private void StreamTarget(
+        FormationSlot slot,
+        out Vec3 position,
+        out Vec3 velocity)
+    {
+        double remaining = DeterministicMath.Max(slot.BackMeters, 0.0);
+        if (remaining > _trackNewLeaderMeters
+            && _trackLeaderGapMeters > 0.0)
+        {
+            remaining += _trackLeaderGapMeters;
+        }
+
+        int newer = _trackHead;
+        int older = TrackIndex(newer - 1);
+        double fraction = 0.0;
+        for (int sample = 0; sample < TrackCapacity - 1; sample++)
+        {
+            Vec3 segment = _trackPositions[newer] - _trackPositions[older];
+            double length = segment.Length;
+            if (length >= remaining && length > 1e-6)
+            {
+                fraction = remaining / length;
+                break;
+            }
+
+            remaining -= length;
+            newer = older;
+            older = TrackIndex(older - 1);
+        }
+
+        Vec3 trackPosition = _trackPositions[newer] * (1.0 - fraction)
+            + _trackPositions[older] * fraction;
+        velocity = _trackVelocities[newer] * (1.0 - fraction)
+            + _trackVelocities[older] * fraction;
+        double horizontalSpeed = DeterministicMath.Sqrt(
+            velocity.X * velocity.X + velocity.Y * velocity.Y);
+        Vec3 forward = horizontalSpeed > 1e-6
+            ? new Vec3(velocity.X / horizontalSpeed, velocity.Y / horizontalSpeed, 0.0)
+            : Vec3.UnitY;
+        Vec3 right = new Vec3(forward.Y, -forward.X, 0.0);
+        position = trackPosition
+            + right * slot.RightMeters
+            + new Vec3(0.0, 0.0, slot.DownMeters);
+    }
+
+    private static int TrackIndex(int index)
+    {
+        int wrapped = index % TrackCapacity;
+        return wrapped < 0 ? wrapped + TrackCapacity : wrapped;
     }
 
     private bool SameLane(FormationSlot first, FormationSlot second) =>

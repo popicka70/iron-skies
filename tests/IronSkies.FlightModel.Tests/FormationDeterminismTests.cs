@@ -31,6 +31,39 @@ public class FormationDeterminismTests
     }
 
     [Fact]
+    public void StreamFormationCompute_DoesNotAllocate()
+    {
+        FormationGeometry geometry = Catalog().CreateGeometry(
+            "stream", 36, 21.64, 123UL);
+        var formation = new Formation(
+            geometry,
+            [
+                new(new Vec3(0.0, 20_000.0, 1_400.0), 105.0, 4.0),
+            ]);
+        var states = new AircraftState[36];
+        for (int i = 0; i < states.Length; i++)
+        {
+            FormationSlot slot = geometry.Slots[i];
+            states[i] = CreateStreamState(slot);
+        }
+
+        var destroyed = new bool[36];
+        var controls = new Controls[36];
+        for (int i = 0; i < 1_000; i++)
+        {
+            formation.Compute(states, destroyed, controls, Dt);
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 10_000; i++)
+        {
+            formation.Compute(states, destroyed, controls, Dt);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
     public void EighteenShipFormation_TwoMinuteRunsMatchBitForBit()
     {
         AircraftState[] first = RunForTwoMinutes();
@@ -119,6 +152,15 @@ public class FormationDeterminismTests
 
         return states;
     }
+
+    private static AircraftState CreateStreamState(FormationSlot slot) => new()
+    {
+        Position = new Vec3(slot.RightMeters, -slot.BackMeters, 1400.0 + slot.DownMeters),
+        VelocityEnu = new Vec3(0.0, 105.0, 0.0),
+        Orientation = Quat.FromHeading(0.0),
+        MassKg = 15_000.0,
+        FuelKg = 2_000.0,
+    };
 
     private static FormationCatalog Catalog() =>
         FormationCatalog.Load(Path.Combine(
