@@ -753,6 +753,17 @@ is **31 MB**.
     view. Four props use `PropellerL1/R1/L2/R2` in the same order as
     `engines[]` (lesson 31).
 
+37. **Re-check the source overlay after every mask cleanup change.** Dimension
+    and extension lines can seal a real region against the aircraft and look
+    like a valid flood-fill outline. On the B-17G T.O. sheet, the diagonal
+    19'-1" leader closed a wedge above the concave dorsal fillet, while the
+    top extension line flattened the rounded fin cap; the resulting 0.940 IoU
+    was inflated because the leaked mask and model matched the same wedge.
+    Erase those drafting lines, ink the intended outline interior if internal
+    detail leaves it open, and inspect `mask-on-source` plus the tail/cap
+    overlay before accepting a score. Repeat the check on the plan for
+    extension lines that can close bays or move tips.
+
 
 ---
 
