@@ -168,3 +168,64 @@ that claim a gate passed when it did not run.
   the decision needed; ask for a short answer with reasons; no edits. Record the answer in the
   spec's "Risks and decisions".
 - Licence questions, uploads, releases, destructive or production-affecting steps → the owner.
+
+## Machine setup (what a restart needs)
+
+Nothing below is secret; credentials live in each tool's own config and are never copied into the
+repo.
+
+| Piece | Where / how | Check after a reboot |
+| --- | --- | --- |
+| Main checkout | `/home/pavel/GitHub/iron-skies` (branch `main`) | `git status` clean |
+| Worker worktrees | `/home/pavel/GitHub/iron-skies-wt/<lane>` (one per lane, see below) | `git worktree list` |
+| Generated content | `game/assets/terrain/<region>/…` in the main checkout (not in git; ADR-0013) | `python3 tools/check_structures.py --digest game/assets/terrain/<region>/structures/manifest.json` |
+| Durable orchestration files | `~/.cache/iron-skies/orchestration/briefs/` (every brief) and `…/logs/` (worker logs, Copilot usage/session exports). The orchestrator's live scratchpad under `/tmp` is lost on reboot — briefs are copied here | `ls ~/.cache/iron-skies/orchestration/briefs` |
+| Worker scratch | `~/.cache/iron-skies/<lane>/`; structures tile cache `~/.cache/iron-skies/tiles/<region>`; backups of replaced bundles `~/.cache/iron-skies/backup/` | — |
+| opencode (tiers L/C) | `/usr/local/bin/opencode`; providers in `~/.config/opencode/opencode.jsonc`: `atomik` (LAN host `http://atomik:9000/v1`, local models) and `ollama-cloud` | `opencode models \| grep -E "atomik/ernie-5.5\|ollama-cloud/deepseek-v4.1-flash"`; `curl -s http://atomik:9000/v1/models` |
+| Copilot CLI (tiers P/A) | `/usr/local/bin/copilot`, logged in (`copilot login`); sessions in `~/.copilot/session-state/<id>/` (resumable with `--resume=<id>`) | `copilot --version` |
+| GitHub | `gh auth status` (push, CI watch, releases) | `gh auth status` |
+| GPU lock | `flock /tmp/iron-skies-gpu.lock <cmd>` (file is recreated on demand) | — |
+| Godot / Blender / .NET | `godot` 4.7.2 .NET, `blender` 4.5, `dotnet` 10 on `PATH` | `godot --version; blender --version \| head -1; dotnet --version` |
+
+New worktree for a lane (terrain sets are symlinks into the main checkout; a lane that rebuilds an
+existing region's structures gets a **local copy** of that one region's `structures/` instead):
+
+```bash
+M=/home/pavel/GitHub/iron-skies; W=/home/pavel/GitHub/iron-skies-wt/<lane>
+git -C $M worktree add -q -b <branch> $W main
+(cd $W/game/assets/terrain && for d in $M/game/assets/terrain/*/; do n=$(basename $d); [ -e "$n" ] || ln -s "$d" "$n"; done)
+cp -a $M/game/.godot $W/game/; ln -s $M/reference-photos $W/reference-photos; mkdir -p ~/.cache/iron-skies/<lane>
+```
+
+## Resume after a restart
+
+1. Check the setup table above. `pgrep -fa "opencode run|copilot "` must be empty after a reboot.
+2. For each lane below: `git -C <worktree> log --oneline main..HEAD` and `git -C <worktree> status
+   --short`. Uncommitted changes of an interrupted worker are **kept** — the resume brief tells the
+   worker to inspect them, commit what is sound and continue (never restart over uncommitted work).
+3. Relaunch an interrupted lane with its brief from `~/.cache/iron-skies/orchestration/briefs/` plus a
+   short resume note ("your previous session was interrupted by a reboot; inspect `git status`/`git log
+   main..HEAD`, commit what is sound, continue the brief"). Copilot lanes can instead be resumed in their
+   own session: `copilot --resume=<id> -C <worktree> -p "<resume note>" --model <model> …` with the
+   same deny rules and credit cap as in [Launching a worker](#launching-a-worker).
+4. Finished lanes: review per [Evaluation](#evaluation), merge, then remove the worktree.
+
+## Lanes in flight (resume point, updated 2026-12-03)
+
+| Lane | Worktree / branch | Model | Brief(s) | State at the reboot request |
+| --- | --- | --- | --- | --- |
+| R16 Czechia + west Poland structures | `iron-skies-wt/r16` / `feature/0010-r16-czech-poland-west` | C `ollama-cloud/deepseek-v4.1-flash` | `r16.md` | building (may be split R16a/R16b); review per spec 0010 |
+| A-20G Havoc rework (trace the AN 01-40AL-2 GA, gate 0.93) | `iron-skies-wt/a20g` / `feature/0011-a20g` | C deepseek | `a20g-rework-full.md` | running; **do not merge main into it**; at merge renumber its playbook lesson after main's (He 111 took 41) |
+| S5b stores in the game, rework (player-path strike test, framed screenshots) | `iron-skies-wt/s5b` / `feature/0011-s5b-stores-game` | L `atomik/ernie-5.5-flash-exl3` | `s5b-rework-full.md` | running; the orchestrator must look at the new images (ERNIE has no image input) |
+| S2a defensive gunners (core + `gunners.json`) | `iron-skies-wt/s2a` / `feature/0011-s2a-gunners` | L ernie | `s2a.md` | running |
+| London authored landmarks (St Paul's first) | `iron-skies-wt/london-landmarks` / `feature/0010-london-landmarks`; local copy of `england-southeast-1944/structures` | P `mai-code-2` (Copilot session `0a159599-c2e4-4df6-81d3-c0d3af72298a`) | `london-landmarks.md` | running; the **Sol vs MAI Code 2** comparison for detailed landmarks is decided after this lane (Sol data: Paris 7 landmarks, 963 credits, accepted first pass) |
+| Gear roll physics without per-aircraft thresholds (escalated) | `iron-skies-wt/takeoff-det` / `fix/ground-contact-tunnel` | P `gpt-6.2-sol` (Copilot session `d80e9fdf-9a75-4a4c-a8e5-e8c759449dd6`) | `gear-physics.md` | running; branch carries the rejected threshold commit `e422971` that this lane must remove |
+| Spec 0012 data pass (effects on for 9 aircraft) | `iron-skies-wt/fm-data` / `feature/0012-data-pass` | L ernie | `fm-data-pass.md` | **on hold**: fighters fail takeoff with torque on until the gear-physics lane lands; then rework with measured numbers on current main (main merged in once by the orchestrator) |
+
+Queued after these (not started): S2b gunners in the game; R19 extension east to the North Yorkshire
+coast; London/Paris optional landmarks; tier-A wave 2 fighters (Tempest V, Spitfire XIV, Fw 190 D-9,
+Bf 109 K-4 — cockpits); W2 bombers Ju 52/3m, Bf 110 G-4, B-24J, Halifax; content release with the new
+regions (ADR-0013 incremental packs; the first sharded upload is ~8 GiB once — needs owner approval).
+
+Leftover worktrees safe to remove (merged): `iron-skies-wt/0013-formation-ai`,
+`iron-skies-wt/fm-realism` (the owner's earlier sessions).
