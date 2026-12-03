@@ -122,7 +122,7 @@ dotnet build game/IronSkies.Game.csproj
 python3 tools/check_licenses.py
 
 # Gameplay smoke tests (Godot 4.7.2 .NET on PATH)
-godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 832 m
+godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 686 m (Spitfire; gear model of 2026-12-03)
 godot --headless --path game scenes/Main.tscn -- --mission-test   # landed=1
 ./tools/net_smoke_test.sh 7801                                    # server + 2 clients
 ```
@@ -200,7 +200,7 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
   `docs/media/aircraft/snapshots/`. GLB edits require
   `godot --headless --path game --import` before an in-engine check — a plain game run
   uses the cached import.
-- Tests: 115 unit tests, 832 m Spitfire takeoff (810 m P-51D), mission lands,
+- Tests: 115 unit tests, 686 m Spitfire takeoff (707 m P-51D; gear model of 2026-12-03), mission lands,
   multiplayer smoke test, `--precision-test` PASS.
 - World structures (ADR-0011): the Normandy region (`normandy-1944`, ±24 km, 434 cells)
   has 1944-filtered buildings (192k kept of 276k, instanced roof kit, procedural
