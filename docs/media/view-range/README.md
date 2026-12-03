@@ -14,7 +14,7 @@ altitude-dependent range and depth fog with aerial perspective). Rendered at
 | `monte-rosa-3000-compare.jpg` | 649724, −408613, 3,250 m (3,001 m AGL) | 351°, Turin / Po plain | Monte Rosa massif silhouette at 102 km, snow along the ridge. |
 | `pyrenees-3000-compare.jpg` | 167178, −647669, 3,150 m (2,908 m AGL) | 208°, south of Toulouse | Pyrenees ridge at ~100 km, before is flat haze. |
 | `normandy-low-compare.jpg` | 5572, −13158, 350 m (264 m AGL) | 340°, Normandy airfield | Unchanged low-level fields, clouds and coast; the horizon is slightly clearer. |
-| `normandy-coast-compare.jpg` | −36875, 13528, 330 m (~300 m AGL) | 0°, Omaha beach | Unchanged beach, sea and horizon; the curved sea plane adds the wave texture without a step at the shore. |
+| `normandy-coast-compare.jpg` | −36875, 13528, 330 m (267 m AGL) | 0°, Omaha beach | Unchanged beach, sea and horizon; the curved sea plane adds the wave texture without a step at the shore. |
 
 ## Reproduce
 
