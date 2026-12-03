@@ -337,6 +337,17 @@ built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
 settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
 settlement_radius_names = { Leipzig = 5000, Dresden = 5000, Halle = 3500, "Halle (Saale)" = 3500, Chemnitz = 3500, Erfurt = 3500, Kassel = 3500, Darmstadt = 3500, Jena = 2500, Gera = 2500, Zwickau = 2500, "Weimar" = 2500, "Fulda" = 2000, "Marburg" = 2000, "Meißen" = 2000, "Meissen" = 2000, "Görlitz" = 2000, "Goerlitz" = 2000, "Bautzen" = 2000, "Quedlinburg" = 1500, "Eisenach" = 2000, "Nordhausen" = 2000, "Halberstadt" = 2000, "Merseburg" = 2000, "Naumburg" = 1500, "Zeitz" = 1500, "Dessau" = 2500, "Bitterfeld" = 2000, "Wittenberg" = 2000, "Lutherstadt Wittenberg" = 2000 }
 farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes, reused here for the 1944 airfields and works
+# outside the 1975 built-up mask (the period hangars at Erla/Mockau, the
+# Erzgebirge flak/airship sites and the works whose successors are rural in
+# 1975). Absent keys = off, so earlier regions are byte-identical.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+keep_name_contains = [
+  "Hangar", "Airfield", "Aerodrome", "Werk", "Works",
+  "Leuna", "Buna", "Brabag", "Böhlen", "Tröglitz", "Erla", "ATG",
+  "Junkers", "Henschel", "Fieseler", "Merck", "Zeiss", "Schott",
+]
 # Opt-in settlement class from the 1975 built-up density around a footprint
 # (R04's mechanism). The Leipzig-Halle and Dresden conurbations are continuous
 # fabric beyond every `place=city` radius; without this the outer suburbs
