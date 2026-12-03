@@ -1,0 +1,74 @@
+{
+  "id": "he111-h16",
+  "source": "he111-h16_lod0.glb",
+  "bounds": {
+    "min": [
+      -11.3,
+      -11.595,
+      -2.88
+    ],
+    "max": [
+      11.3,
+      4.7875,
+      2.72
+    ],
+    "size": [
+      22.6,
+      16.3825,
+      5.6
+    ]
+  },
+  "expected_span_m": 22.6,
+  "expected_length_m": 16.4,
+  "triangles": 23186,
+  "objects": 29,
+  "meshes": 22,
+  "materials": [
+    "airframe",
+    "dark",
+    "frame",
+    "glass",
+    "metal",
+    "spinner",
+    "tyre"
+  ],
+  "images": [
+    "he111-h16_camo_ao",
+    "he111-h16_camo_normal",
+    "he111-h16_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "GearAxleL",
+    "GearAxleR",
+    "GearHubL",
+    "GearHubR",
+    "GearLegL",
+    "GearLegR",
+    "GearMainL",
+    "GearMainR",
+    "GearTail",
+    "GearTailAxle",
+    "GearTailHub",
+    "GearTailLeg",
+    "GearTailWheel",
+    "GearWheelL",
+    "GearWheelR",
+    "PropellerBladesL",
+    "PropellerBladesR",
+    "PropellerL",
+    "PropellerR",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}

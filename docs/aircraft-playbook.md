@@ -150,6 +150,15 @@ opens the *filled* mask so thin callouts go but the drawn outline stays) and
 `views.<name>.mask_blob_min_px` (drops the remaining glyph islands), and crop to
 the airframe's own extreme points so no callout sets the bounding box.
 
+**`views.<name>.fill_holes`** (default false) fills background islands that are
+completely enclosed by the silhouette. A solid recognition card carries white
+panel/glazing/fairing lines inside the skin; if one is closed, the flood fill
+leaves it as a hole and the model (which is solid there) is penalised for a
+drawing detail. It does **not** fill a white region that leaks to the outside
+through a gap — seal that gap with `close_px` or a `clean` ink op first. The
+He 111 side needed `close_px: 30` on the cropped view (the global 12 px could
+not seal the wing-root fairing outline without welding the neighbouring plan).
+
 ### 2.2 Run
 
 ```bash
@@ -306,7 +315,11 @@ Rules:
 2. Codes read correctly from **both** sides (mirror the port text).
 3. The order is right (squadron code ahead of / behind the insignia per the
    air force). USAAF: squadron code **ahead of** the star, individual letter
-   **behind** it.
+   **behind** it. Luftwaffe codes read **left-to-right on both sides** (the
+   Verbandskennzeichen and the individual/Staffel letters are not mirrored
+   nose-first): the Geschwader code sits left of the cross, the
+   individual+Staffel right, so the code is forward on the port side and aft on
+   the starboard side. USAAF/RAF codes put the unit code forward on both sides.
 4. The serial/Werknummer is on the correct surface and readable: **fin** for a
    Luftwaffe Werknummer, **rear fuselage aft of the roundel** for an RAF serial
    (period photographs: IWM CH 20598 shows 320 Sqn Mitchell II FR209's serial
@@ -808,6 +821,16 @@ is **31 MB**.
     horizontal fit before choosing the font size. Cite the photograph in
     `codes_note` (IWM CH 20598 for 320 Sqn Mitchells).
 
+
+41. **A solid card still leaks through its own white panel lines.** The He 111
+    FM 30-30 side view is a solid ink silhouette, but the wing-root fairing is
+    drawn as a thin white oval that opens to the background at its lower edge;
+    the flood fill ate the oval and the model's solid fairing was scored as
+    model-only over the hole. Per-view `close_px` (30 post-upsample px on the
+    side crop, not the whole page) sealed it; `fill_holes` handles genuinely
+    enclosed white detail but cannot help a leak. Check the mask-on-source for
+    white notches inside the skin, and keep the global closing small so
+    neighbouring views never weld.
 
 ---
 

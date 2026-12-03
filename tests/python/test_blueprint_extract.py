@@ -54,6 +54,31 @@ class DropSmallBlobsTest(unittest.TestCase):
         self.assertTrue(cleaned[5:16, 10:31].all())
 
 
+class FillHolesTest(unittest.TestCase):
+    def test_fills_an_enclosed_background_island(self) -> None:
+        mask = np.zeros((10, 10), bool)
+        mask[2:8, 2:8] = True
+        mask[4:6, 4:6] = False
+        filled = be.fill_holes(mask)
+        self.assertTrue(filled[4:6, 4:6].all())
+        self.assertEqual(int(filled.sum()), 36)
+
+    def test_does_not_fill_a_notch_open_to_the_border(self) -> None:
+        mask = np.zeros((10, 10), bool)
+        mask[2:8, 2:8] = True
+        mask[6:8, 4:6] = False          # notch reaches the bottom border
+        filled = be.fill_holes(mask)
+        self.assertFalse(filled[6:8, 4:6].any())
+
+    def test_trimmed_mask_corner_is_handled(self) -> None:
+        # The mask is trimmed to the ink bbox, so (0, 0) can be aircraft;
+        # the helper pads with a background border before flooding.
+        mask = np.ones((5, 5), bool)
+        mask[1:4, 1:4] = False
+        filled = be.fill_holes(mask)
+        self.assertTrue(filled[1:4, 1:4].all())
+
+
 class RotateViewTest(unittest.TestCase):
     def test_zero_and_absent_are_byte_identical(self) -> None:
         image = Image.new("L", (60, 40), 255)
