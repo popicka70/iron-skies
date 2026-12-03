@@ -179,6 +179,16 @@ public sealed class GunnerSystem
     public int MountCount => _mounts.Length;
     public string MountName(int index) => _mounts[index].Def.Name;
     public int MountAmmo(int index) => _mounts[index].Ammo;
+
+    /// <summary>Round capacity of a mount (per trigger pull; the mount fires <see cref="MountGunCount"/> rounds per pull).</summary>
+    public int MountInitialAmmo(int index) => _mounts[index].Def.Gun.Ammo;
+
+    /// <summary>Mount pivot in the body frame (m) — the muzzle-flash origin (spec 0011 S2b visuals).</summary>
+    public Vec3 MountPivotBody(int index) => _mounts[index].Def.PivotBody;
+
+    /// <summary>Current mount aim direction in the body frame (unit) — the turret/gun facing (spec 0011 S2b visuals).</summary>
+    public Vec3 MountAimDirBody(int index) =>
+        FromAzEl(_mounts[index].AzimuthDeg, _mounts[index].ElevationDeg);
     public GunnerState MountCrewState(int index) => _mounts[index].Crew;
     public int MountTargetIndex(int index) => _mounts[index].TargetIndex;
     public double MountAimErrorDeg(int index) => _mounts[index].LastAimErrorDeg;
