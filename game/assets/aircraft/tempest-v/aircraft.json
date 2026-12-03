@@ -1,0 +1,210 @@
+{
+  "id": "tempest-v",
+  "displayName": "Hawker Tempest V",
+  "notes": "Engineering data set, not a flight-test model. Geometry, weights, engine ratings and performance anchors are public (A&AEE Boscombe Down JN.731 trial, 1 May 1944; Pilot's Notes A.P. 2458C, July 1944; Hawker/Sabre data); aero coefficients are estimates. The single power curve is the Sabre IIA +9 lb normal/combat fit, with fitted bumps at 2,000 m (MS gear FTH) and 5,600 m (FS gear) to represent the two-speed supercharger in one curve; the sim has no separate take-off/climb/combat rating and the +9 lb boost is about 48 inHg, below the 55 inHg over-boost timer. See validation.md.",
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 4128.0,
+  "fuelMassKg": 1043.0,
+  "wingAreaM2": 28.06,
+  "wingSpanM": 12.50,
+  "meanChordM": 2.245,
+  "cl0": 0.20,
+  "clAlphaPerRad": 4.6,
+  "clElevatorPerRad": 0.16,
+  "clFlapsPerUnit": 0.45,
+  "alphaStallDeg": 15.0,
+  "stallBlendDeg": 2.5,
+  "cd0": 0.0115,
+  "oswaldEfficiency": 0.72,
+  "cdGear": 0.026,
+  "cdFlapsPerUnit": 0.04,
+  "cdRadiator": 0.006,
+  "cyBetaPerRad": 0.3,
+  "cm0": 0.0,
+  "cmAlphaPerRad": -0.55,
+  "cmElevatorPerRad": 0.34,
+  "cmQ": -14.0,
+  "clBetaPerRad": -0.07,
+  "clAileronPerRad": 0.045,
+  "clP": -0.9,
+  "cnBetaPerRad": 0.12,
+  "cnRudderPerRad": 0.055,
+  "cnR": -0.18,
+  "ixxKgM2": 5200.0,
+  "iyyKgM2": 12000.0,
+  "izzKgM2": 16000.0,
+  "maxStaticThrustN": 21000.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.12,
+  "propellerEfficiency": 0.85,
+  "idleRpm": 600,
+  "maxRpm": 3700,
+  "rpmLagSeconds": 1.5,
+  "maxManifoldPressureInHg": 49.0,
+  "boostLimitSeconds": 300,
+  "coolantMaxC": 260,
+  "oilMaxC": 95,
+  "trimElevatorAuthority": 0.3,
+  "trimAileronAuthority": 0.1,
+  "trimRudderAuthority": 0.2,
+  "flapTravelSeconds": 7.0,
+  "gearTravelSeconds": 11.0,
+  "gear": [
+    {
+      "contact": [
+        0.65,
+        -2.44,
+        2.55
+      ],
+      "spring": 80000,
+      "damping": 25000,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        0.65,
+        2.44,
+        2.55
+      ],
+      "spring": 80000,
+      "damping": 25000,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        -4.05,
+        0.0,
+        1.52
+      ],
+      "spring": 50000,
+      "damping": 12000,
+      "maxCompression": 0.45,
+      "rollingFriction": 0.05,
+      "lateralFriction": 0.5,
+      "braked": false,
+      "steerable": true
+    }
+  ],
+  "enginePowerHp": [
+    [
+      0,
+      2180
+    ],
+    [
+      1000,
+      2180
+    ],
+    [
+      2000,
+      2300
+    ],
+    [
+      3000,
+      1980
+    ],
+    [
+      4000,
+      1980
+    ],
+    [
+      5000,
+      1960
+    ],
+    [
+      5600,
+      1950
+    ],
+    [
+      6000,
+      1780
+    ],
+    [
+      7000,
+      1650
+    ],
+    [
+      8000,
+      1540
+    ],
+    [
+      9000,
+      1320
+    ],
+    [
+      10000,
+      1100
+    ],
+    [
+      11000,
+      850
+    ],
+    [
+      12000,
+      600
+    ],
+    [
+      13000,
+      380
+    ]
+  ],
+  "weapons": [
+    {
+      "muzzleVelocity": 840,
+      "rpm": 750,
+      "ammo": 150,
+      "damage": 10,
+      "dispersion": 0.003,
+      "name": "Hispano Mk V (inner left)",
+      "muzzle": [
+        2.45,
+        -2.60,
+        0.18
+      ]
+    },
+    {
+      "muzzleVelocity": 840,
+      "rpm": 750,
+      "ammo": 150,
+      "damage": 10,
+      "dispersion": 0.003,
+      "name": "Hispano Mk V (inner right)",
+      "muzzle": [
+        2.45,
+        2.60,
+        0.18
+      ]
+    },
+    {
+      "muzzleVelocity": 840,
+      "rpm": 750,
+      "ammo": 150,
+      "damage": 10,
+      "dispersion": 0.003,
+      "name": "Hispano Mk V (outer left)",
+      "muzzle": [
+        2.71,
+        -2.90,
+        0.20
+      ]
+    },
+    {
+      "muzzleVelocity": 840,
+      "rpm": 750,
+      "ammo": 150,
+      "damage": 10,
+      "dispersion": 0.003,
+      "name": "Hispano Mk V (outer right)",
+      "muzzle": [
+        2.71,
+        2.90,
+        0.20
+      ]
+    }
+  ],
+  "structuralHealth": 1200.0
+}
