@@ -1,0 +1,507 @@
+# Era rules for Central Germany, June 1944 (spec 0010 region R22).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Copied from era/sueddeutsch.toml; the key structure is identical (TOML 1.0:
+# inline tables stay on one line) and every deviation is commented below.
+#
+# Playbook §6 central/south Germany plus the R22 brief. One era and one palette
+# cover the bundle; the palette's variants carry the regional range:
+# * Hesse/Thuringia: Hessian and Thuringian Fachwerk villages (whitewash/ochre
+#   infill, dark timber), slate roofs on the Thuringian Forest and Rhön.
+# * Saxony/Erzgebirge: Saxon and Thuringian slate (Schiefer) roofs and
+#   slate-hung walls, Erzgebirge mountain houses with a dark timber upper
+#   storey, wide low eaves.
+# * Leipzig/Dresden/Chemnitz/Halle: 4-5 storey Gründerzeit stucco blocks,
+#   Saxon baroque pale stucco in Dresden, red-brick industrial halls in
+#   Halle/Merseburg.
+# * The farmhouse mix is the central-German farm (not the alpine low pitch):
+#   a 2-storey house/barn range under a 40-52° tile or slate roof.
+#
+# Leipzig, Dresden, Chemnitz, Kassel, Darmstadt, Halle and Erfurt were heavily
+# bombed and rebuilt; their rebuilt old-street fabric stays as a stand-in
+# (Caen/R09/R10), and there is no ruin rule. Only the clear post-war Plattenbau
+# estates, the post-war airport terminals and the 1990s Leuna refinery are
+# dropped; the 1944 works and the GDR's rebuilt old cores stay.
+
+region = "mitteldeutsch"      # era key (year-less), spec 0010 region id is germany-central-1944
+year = 1944
+palette = "mitteldeutsch"     # game/assets/structures/palettes/mitteldeutsch.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The 1944
+# synthetic-fuel works (Leuna, Buna/Schkopau, Böhlen, Tröglitz), the aircraft
+# works (Erla, ATG, Junkers) and the Kassel/Darmstadt plants are targets, not
+# modern clutter: OSM tags them `man_made=works|chimney`, `building=industrial`
+# or (rarely) `historic`.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker", "flak_tower", "hall",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "mineshaft", "headframe", "blast_furnace", "gasometer", "crane",
+]
+# A 1944 bunker or flak tower is a huge concrete mass that the modern-hall and
+# slab rules would otherwise remove. The list is opt-in (the code reads it;
+# absent = off), so earlier regions are unaffected.
+military = ["bunker", "flak_tower"]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (DE): 6 storeys. The Leipzig/Dresden/Chemnitz
+# Gründerzeit blocks are 4-5 storeys; GDR Plattenbau (> 6) goes.
+max_levels = 6
+# Only retail zones drop outright. The rebuilt Leipzig/Dresden/Chemnitz cores
+# are mapped `landuse=commercial` in places; dropping commercial would erase the
+# stand-in cores (the R04 City of London lesson).
+landuse = ["retail"]
+# Industrial landuse is deliberately not dropped: the 1944 works, refineries,
+# railway yards and river harbours sit in it. Modern halls there are handled by
+# `modern_halls`.
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# The GDR Plattenbau estates are long `building=apartments|residential|yes` bars
+# with few `building:levels`; the Gründerzeit blocks are 4-5 storeys and tagged
+# `house`/`apartments` with levels, so the level-implied branch must not catch
+# them. The named works are mapped as long `building=yes` halls inside the
+# 1944 plants and must not be read as slabs.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# City 2,500 m covers the Leipzig/Dresden Gründerzeit belt initially and the
+# diagnosis tests the old-town controls; town 600 m keeps the old high street
+# of a small town while the 1960s estates around it go.
+core_radius_m = { city = 2500, town = 600 }
+keep_tags = ["railway", "aeroway"]
+keep_name_contains = [
+  "Werk", "Hütte", "Schacht", "Kokerei", "Kraftwerk", "Hafen", "Speicher",
+  "Mühle", "Bahnhof", "Gasometer", "Werft", "Zeche", "Halle", "Hangar",
+  # The 1944 works named in the R22 brief (see the diagnosis boxes):
+  "Leuna", "Buna", "Brabag", "Böhlen", "Tröglitz", "Erla", "ATG", "Junkers",
+  "Henschel", "Fieseler", "Merck", "Zeiss", "Schott", "Waggon", "Lokomotiv",
+  "Flugzeug", "Flugmotoren", "Rüstung", "Maschinenfabrik", "Gießerei",
+]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the Leipzig/Halle logistics parks, the post-war halls inside
+# the Leuna/Buna/Böhlen chemical sites and the Halle/Merseburg industrial belt
+# are 3,000-30,000 m² `building=industrial`/`warehouse`. The 1944 works carry
+# `man_made=works`, a railway tag, a port/harbour landuse or a period name and
+# are protected by the named escapes below.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway", "aeroway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Werk", "Hütte", "Schacht", "Kokerei", "Kraftwerk", "Hafen", "Speicher",
+  "Mühle", "Bahnhof", "Gasometer", "Werft", "Zeche", "Halle", "Hangar",
+  # R22's 1944 synthetic-fuel and aircraft works. OSM names the post-war
+  # successors too (Dow, TotalEnergies, UPM, Innospec), so the period names are
+  # the stable handle; the post-war refinery itself is a dated 1997 footprint
+  # and the separate circle below removes its annexe.
+  "Leuna", "Buna", "Brabag", "Böhlen", "Tröglitz", "Erla", "ATG", "Junkers",
+  "Henschel", "Fieseler", "Merck", "Zeiss", "Schott", "Waggon", "Lokomotiv",
+  "Flugzeugwerk", "Flugmotorenwerk", "Rüstung", "Maschinenfabrik", "Gießerei",
+  "Stahl", "Walzwerk", "Hochofen", "Reichsbahn", "Raw", "Mibrag", "Brikett",
+]
+
+[drop.new_towns]
+# Post-war new towns and growth centres that the 1975 GHSL mask and the storey
+# cap cannot see (R04's mechanism; absent table = off). Central Germany has no
+# Mark I/II new town; the GDR estates are in `post_war_estates`. Present and
+# empty keeps the behaviour identical to an absent table.
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Diagnosed 2 km boxes (2026-12-03). The GDR Plattenbau estates
+# are the clean case: built on open farmland or cleared suburbs after 1945,
+# long bars/towers with levels or `apartments`, and outside the old core.
+# * Leipzig-Grünau (1970s-80s), the largest GDR estate in Saxony.
+# * Halle-Neustadt (1960s-80s), the "chemical workers' town" west of Halle.
+# * Dresden-Gorbitz (1970s-80s) and Dresden-Prohlis (1970s-80s).
+# * Erfurt-Herrenberg and Erfurt-Südost (1960s-80s).
+# * Chemnitz Fritz-Heckert (1970s-80s).
+# * Jena-Lobeda (1960s-80s), the Zeiss workers' estate.
+# * The 1997 TotalEnergies Raffinerie Mitteldeutschland built inside the Leuna
+#   works south of the 1944 plant (way/30768397, start_date 1997). The circle
+#   is tight so the period Leuna works north of 51.295 N stay.
+# * GSI Helmholtzzentrum (1969+) north of Darmstadt and ESOC (1967) west of
+#   Darmstadt, both on open ground outside the old city.
+# The old village cores survive through core-only entries where the circle
+# reaches them (Alt-Grünau, Altgorbitz, Altprohlis, Altlobeda).
+[[drop.post_war_estates.site]]
+name = "Leipzig-Grünau"
+lat = 51.3150
+lon = 12.2850
+radius_m = 2500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Alt-Grünau"
+lat = 51.3170
+lon = 12.2630               # pre-war village west of the Plattenbau estate
+radius_m = 400
+keep_core_m = 400
+
+[[drop.post_war_estates.site]]
+name = "Halle-Neustadt"
+lat = 51.4800
+lon = 11.9230
+radius_m = 2000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Dresden-Gorbitz"
+lat = 51.0430
+lon = 13.6550
+radius_m = 1800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Altgorbitz"
+lat = 51.0450
+lon = 13.6600
+radius_m = 350
+keep_core_m = 350
+
+[[drop.post_war_estates.site]]
+name = "Dresden-Prohlis"
+lat = 50.9980
+lon = 13.7950
+radius_m = 1800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Altprohlis"
+lat = 50.9980
+lon = 13.7840
+radius_m = 300
+keep_core_m = 300
+
+[[drop.post_war_estates.site]]
+name = "Erfurt-Herrenberg"
+lat = 50.9530
+lon = 11.0220
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Erfurt-Südost"
+lat = 50.9500
+lon = 11.0860
+radius_m = 1400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Chemnitz Fritz-Heckert"
+lat = 50.7830
+lon = 12.9080
+radius_m = 1800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Jena-Lobeda"
+lat = 50.8820
+lon = 11.6040
+radius_m = 2000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Altlobeda"
+lat = 50.8850
+lon = 11.6140               # pre-war Lobeda village
+radius_m = 350
+keep_core_m = 350
+
+[[drop.post_war_estates.site]]
+name = "Leuna refinery 1997"
+lat = 51.2880
+lon = 11.9980
+radius_m = 800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Darmstadt GSI"
+lat = 49.9320
+lon = 8.6820               # GSI Helmholtzzentrum, north of the old city
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Darmstadt ESOC"
+lat = 49.8710
+lon = 8.6220               # European Space Operations Centre
+radius_m = 500
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose terminal/hangar fabric is post-war (R04's mechanism).
+# * Leipzig/Halle (Schkeuditz) existed as a 1927 airfield and kept wartime
+#   hangars; only the post-war terminal and modern hangars go. The 1930s
+#   airship/terminal buildings are outside the terminal ring or kept by name.
+# * Halle-Oppin and the wartime airfields are not listed.
+aeroway = ["terminal", "hangar"]
+keep_name_contains = []
+
+[[drop.post_war_airports.site]]
+name = "Leipzig/Halle airport"
+lat = 51.4210
+lon = 12.2300
+radius_m = 2500
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Leipzig, Dresden,
+# Halle, Erfurt, Chemnitz, Kassel, Darmstadt and Jena still ran trams in 1944
+# (playbook §5.3); the modern Stadtbahn/U-Bahn tunnels are `subway` and stay
+# out of `keep`, while the historical street alignments are drawn as period
+# lines.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# Dated post-war decks drop by `classify_way`'s start_date and the post-war
+# Autobahn viaducts disappear with the motorway road class. Named crossings
+# diagnosed on the 2026-12-03 bucket cache (tools/mapgen/diagnose_rules.py):
+# * Dresden Blaues Wunder / Loschwitzer Brücke (1893) and Augustusbrücke
+#   (1910 rebuild of the 1731 bridge) carry start_date and stay.
+# * Göltzschtal Viaduct (1846-51) and Elstertal Viaduct (1846-51) inherit the
+#   date from their `man_made=bridge` area and stay.
+# * Dresden Waldschlößchenbrücke (2013): the deck ways are undated and the
+#   structure is a beam/tied arch, not cable-stayed, so the deck ids are
+#   listed in `drop`.
+# * The A9 Saale bridge at Hirschberg/Rudolphstein (1936 Reichsautobahn) and
+#   the Teufelstalbrücke are `highway=motorway` decks: they drop with the
+#   motorway class, exactly as R09/R10 did, and are not listed.
+drop_structures = ["cable-stayed", "extradosed"]
+keep = []
+drop = [
+  # Dresden Waldschlößchenbrücke (2013), all deck ways; the area
+  # way/376265022 is metadata and the decks carry no date.
+  27114933, 132572494, 277710970, 277710971,
+]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. Leipzig and Dresden are the two Saxon
+# metropolises; the Gründerzeit belts of Halle, Chemnitz, Erfurt, Kassel,
+# Darmstadt, Magdeburg (R09) and Jena get their radii by name, while the
+# Erzgebirge/Thuringian Forest villages keep the rank radii so they do not
+# swallow the valleys. The heavily bombed centres stay stand-ins.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Leipzig = 5000, Dresden = 5000, Halle = 3500, "Halle (Saale)" = 3500, Chemnitz = 3500, Erfurt = 3500, Kassel = 3500, Darmstadt = 3500, Jena = 2500, Gera = 2500, Zwickau = 2500, "Weimar" = 2500, "Fulda" = 2000, "Marburg" = 2000, "Meißen" = 2000, "Meissen" = 2000, "Görlitz" = 2000, "Goerlitz" = 2000, "Bautzen" = 2000, "Quedlinburg" = 1500, "Eisenach" = 2000, "Nordhausen" = 2000, "Halberstadt" = 2000, "Merseburg" = 2000, "Naumburg" = 1500, "Zeitz" = 1500, "Dessau" = 2500, "Bitterfeld" = 2000, "Wittenberg" = 2000, "Lutherstadt Wittenberg" = 2000 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). The Leipzig-Halle and Dresden conurbations are continuous
+# fabric beyond every `place=city` radius; without this the outer suburbs
+# classify as rural and render as farmhouse/barn even though the 1975 mask
+# keeps every footprint. Thresholds are R04's clean separation (0.30 town /
+# 0.50 city); only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# The Hessian/Thuringian Fachwerk village house and the Erzgebirge mountain
+# house: two storeys under a steep 45-58° tile or slate roof.
+eave_m = 5.5
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [45, 58]
+
+[archetypes.townhouse]
+# The 4-5 storey Gründerzeit stucco block of Leipzig, Dresden, Chemnitz and
+# Halle: stucco or brick, 12 m to the eaves, gable/hip with dark tile or slate.
+eave_m = 12.0
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [40, 50]
+
+[archetypes.apartment]
+# The 4-5 storey Gründerzeit block; grey-ochre stucco, shallow hip/gable or
+# flat roof.
+eave_m = 14.0
+roofs = ["hip", "gable", "flat", "mansard"]
+pitch = [30, 45]
+
+[archetypes.farmhouse]
+# The central-German farm: a 2-storey house/barn range under a 40-52° tile or
+# slate roof, not the alpine low pitch. The Erzgebirge variant carries a dark
+# timber upper storey.
+eave_m = 4.8
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [40, 52]
+
+[archetypes.barn]
+# The separate barn/hay shed of a central-German farm; tile, slate or shingle.
+eave_m = 4.5
+roofs = ["gable", "gable", "half_hip"]
+pitch = [40, 52]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# Thuringian/Saxon romanesque, gothic and baroque parish churches; steep slate
+# or tile nave roof.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.church_tower]
+# The Saxon baroque tower crown and the Erzgebirge slate spire; `spire`/
+# `pyramid` give the octagonal crown.
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [70, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.castle]
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [40, 55]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [45, 60]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [45, 58]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# Synthetic-fuel works, aircraft plants, gasworks and harbour warehouses: long
+# brick or concrete sheds, sawtooth or gable. The works' `man_made` identity is
+# kept by `[keep]`; this table draws the works buildings.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+eave_m = 11.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+# The Leuna/Buna/Böhlen works and refinery chimneys: the central-German
+# industrial skyline.
+eave_m = 38.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"
