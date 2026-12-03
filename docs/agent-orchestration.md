@@ -226,12 +226,12 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Tricycle take-off harness | `iron-skies-wt/tricycle-harness` / `feature/0011-tricycle-harness` | P `mai-code-2` (cap 250) | `tricycle-harness.md` | closed-loop rotation for tricycle types (lesson 38), tail-draggers bit-identical; A-20G column 5. (Take-off rating merged `3baeacd`: He 111 897 m, A-20G 1,184 m at 67.7 m/s) |
 | Forests (new spec 0017) | `iron-skies-wt/forests` / `feature/0017-forests` | C deepseek | `forests.md` | forest data per region + near meshes / mid impostors / far canopy layer, deterministic placement. (R19 east merged `c8258b5`, digest 368b6c10 installed) |
 | Water rollout (spec 0014) | `iron-skies-wt/water-rollout` / `feature/0014-water-rollout` | C deepseek | `water-rollout.md` | water packs for every region (owner priority) |
-| View range (new spec 0015) | `iron-skies-wt/view-range` / `feature/0015-view-range` | C deepseek | `view-range.md` | far-terrain LOD rings replacing the single ~20 km-per-quad base mesh (lowered 50 m) beyond the 10 km near ring; altitude-dependent range/fog; 80–100 km mountains |
+| Tempest V (W2-01) | `iron-skies-wt/tempest-v` / `feature/0011-tempest-v` | C deepseek | `tempest-v.md` | wave-2 fighter, all 8 columns; cockpit via the spec 0016 pipeline. (View range merged `c99d31a`: Alps at 92 km, Monte Rosa 102 km) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
 Queued after these (not started, in order): S2b gunners in the game (after S2a merges); London/Paris optional
-landmarks; tier-A wave 2 fighters (Tempest V, Spitfire XIV, Fw 190 D-9, Bf 109 K-4 — cockpits); W2 bombers
+landmarks; tier-A wave 2 fighters (Tempest V started; Spitfire XIV, Fw 190 D-9, Bf 109 K-4 — cockpits); W2 bombers
 Ju 52/3m, Bf 110 G-4, B-24J, Halifax; content release with the new regions (ADR-0013 incremental packs; the
 first sharded upload is ~8 GiB once — needs owner approval).
 
@@ -243,7 +243,7 @@ first sharded upload is ~8 GiB once — needs owner approval).
 - **Photorealistic cockpits** — spec 0016 rounds 1–2 merged `56a8396` (3D Spitfire IX, 246k tris, live gauges); not yet photoreal — texture-led pass 3 waits for the owner's look; the current cockpits are generic. Per-type cockpits from manuals and reference
   photos (instrument layout, PBR wear, readable gauges driven by the sim), hero types first (Spitfire IX,
   Bf 109 G-6, P-51D, Fw 190 A-8), Sol for the art. New spec.
-- **View range grows with altitude** — started (spec 0015 lane above); today the near terrain chunks end at 10 km (`TerrainWorld.NearRadiusMeters`)
+- **View range grows with altitude** — spec 0015 merged `c99d31a` (100 km low, 150 km at 6,000 m; follow-ups: weather fog hook, 200 km clear band); today the near terrain chunks end at 10 km (`TerrainWorld.NearRadiusMeters`)
   and the owner sees mountains only ~10 km away; wanted: 80–100 km distant mountains, simplified, at altitude
   (far terrain rings/clipmap from the 90/250/500 m sets, altitude-dependent radius and fog, horizon
   silhouettes). New spec.
