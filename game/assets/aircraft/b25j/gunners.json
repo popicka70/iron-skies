@@ -1,5 +1,5 @@
 {
-  "notes": "B-25J Mitchell defensive gun mounts (spec 0011 S2 goal 1). Body frame +X forward, +Y right, +Z down, origin at the CoG (sim origin at s 5.71 m from the nose, 25 % MAC). The published B-25J fit is a forward Bendix dorsal turret (2 x .50), a Bell tail turret (2 x .50), two hand-held waist guns (1 x .50 each) and a hand-held flexible nose gun (1 x .50); the four fixed package guns and the fixed nose gun stay in aircraft.json. Stations estimated from the CC0 MLWatts 3-view / AN 01-60GE-1 (dorsal forward of the wing, tail, waist windows). Arcs and own-airframe occlusion cones are engineering estimates (no gunner's manual available): the dorsal cannot fire down through the fuselage (down cone); the waist guns cover their own hemisphere. Gun data: .50 M2 (870 m/s, 800 rpm, 0.046 kg, 4 dmg) is the standard US heavy machine gun.",
+  "notes": "B-25J Mitchell defensive gun mounts (spec 0011 S2 goal 1). Body frame +X forward, +Y right, +Z down, origin at the CoG (sim origin at s 5.71 m from the nose, 25 % MAC). The published B-25J fit is a forward Bendix dorsal turret (2 x .50), a Bell tail turret (2 x .50), two hand-held waist guns (1 x .50 each) and a hand-held flexible nose gun (1 x .50); the four fixed package guns and the fixed nose gun stay in aircraft.json. Stations estimated from the CC0 MLWatts 3-view / AN 01-60GE-1 (dorsal forward of the wing, tail, waist windows). Arcs and own-airframe occlusion cones are engineering estimates (no gunner's manual available): the dorsal cannot fire down through the fuselage (down cone); the waist guns cover their own hemisphere. Gun data: .50 M2 (870 m/s, 800 rpm, 0.046 kg, 4 dmg) is the standard US heavy machine gun. computingSight=true on the powered Bendix dorsal turret (K-series); the hand-held tail/waist/nose mounts use the larger ring-sight lead error.",
   "mounts": [
     {
       "name": "top",
@@ -11,6 +11,7 @@
       "traverse": 90,
       "elevationRate": 90,
       "powered": true,
+      "computingSight": true,
       "crew": [-0.8, 0.0, -1.1],
       "occlusion": [{ "direction": [0, 0, 1], "halfAngle": 55 }],
       "source": "Bendix forward dorsal turret (2 x .50, powered); 360 deg azimuth, cannot fire down through the fuselage (down cone); station/arc estimated."

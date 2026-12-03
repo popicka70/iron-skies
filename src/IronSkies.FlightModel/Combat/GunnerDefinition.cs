@@ -84,6 +84,15 @@ public sealed class GunMountDefinition
     /// <summary>True for a powered turret (fast slew); false for a hand-held flexible mount.</summary>
     public bool Powered { get; init; }
 
+    /// <summary>
+    /// True if the mount has a computing (gyroscopic) sight — the US K-series — that
+    /// solves the lead for the gunner (spec 0011 S2 goal 2, lead-estimation error). Only
+    /// some turrets had one (the B-17G chin and top turrets); the ring-and-bead and the
+    /// reflector (N-6A) sights do not compute lead, so the gunner estimates it by eye and
+    /// the lead error is several times larger. Default <c>false</c> (ring/reflector sight).
+    /// </summary>
+    public bool ComputingSight { get; init; }
+
     /// <summary>Gunner crew station in the body frame (m); a hit near it can wound/kill the gunner.</summary>
     public Vec3 CrewStationBody { get; init; }
 

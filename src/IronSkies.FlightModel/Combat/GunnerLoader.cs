@@ -78,6 +78,7 @@ public static class GunnerLoader
                 TraverseRateDegPerSec = row.Traverse <= 0.0 ? 60.0 : row.Traverse,
                 ElevationRateDegPerSec = row.ElevationRate <= 0.0 ? 60.0 : row.ElevationRate,
                 Powered = row.Powered,
+                ComputingSight = row.ComputingSight,
                 CrewStationBody = new Vec3(crew[0], crew[1], crew[2]),
                 Occlusion = ParseOcclusion(name, row.Occlusion),
                 Source = row.Source ?? "",
@@ -155,6 +156,7 @@ internal sealed class MountDto
     public double Traverse { get; init; }
     public double ElevationRate { get; init; }
     public bool Powered { get; init; }
+    public bool ComputingSight { get; init; }
     public double[]? Crew { get; init; }
     public OcclusionDto[]? Occlusion { get; init; }
     public string? Source { get; init; }

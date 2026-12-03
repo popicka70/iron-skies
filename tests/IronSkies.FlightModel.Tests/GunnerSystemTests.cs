@@ -189,11 +189,13 @@ public sealed class GunnerSystemTests
     [Fact]
     public void Projectiles_DamageTheTarget()
     {
+        // Close target (120 m) and a longer burst: this test checks the projectile->damage
+        // mechanism, not the (deliberately poor) gunnery accuracy, so it must hit reliably.
         var gunner = new GunnerSystem(new[] { ForwardMount(ammo: 500) }, 12345);
-        DamageTarget target = Target(new Vec3(400.0, 0.0, 0.0), Vec3.Zero);
+        DamageTarget target = Target(new Vec3(120.0, 0.0, 0.0), Vec3.Zero);
         gunner.AddTarget(target);
 
-        for (int i = 0; i < 240 * 4; i++)
+        for (int i = 0; i < 240 * 6; i++)
         {
             gunner.Step(Quat.Identity, Vec3.Zero, Vec3.Zero, FlatGround.Instance, Dt);
         }

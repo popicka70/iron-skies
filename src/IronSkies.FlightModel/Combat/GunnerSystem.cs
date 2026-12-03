@@ -24,9 +24,18 @@ public sealed class GunnerFriend
 /// gravity drop, slews the mount toward the aim point at its traverse/elevation rate, and
 /// fires bursts only when the aim error is within the skill tolerance, the line is inside
 /// the mount's arc and no friendly is in the line of fire. Skill (novice/average/veteran)
-/// scales the aim noise (seeded <see cref="DeterministicRandom"/>), the reaction delay and
-/// the burst discipline; ammunition runs out. A hit near a crew station can wound or kill
-/// the gunner (<see cref="ApplyCrewHit"/>); a killed gunner stops firing.
+/// scales the reaction delay and the burst discipline; ammunition runs out. A hit near a
+/// crew station can wound or kill the gunner (<see cref="ApplyCrewHit"/>); a killed
+/// gunner stops firing.
+///
+/// <para>Accuracy (spec 0011 S2 goal 2, rework): the projectile direction carries three
+/// independent error sources, not one fudge factor — the gunner's aim steadiness (angular,
+/// per skill), the lead-estimation error (large for a ring/reflector sight, a quarter for a
+/// K-series computing sight, <see cref="GunMountDefinition.ComputingSight"/>), and the
+/// gun's own dispersion cone (<see cref="WeaponDefinition.DispersionRad"/>). The finite
+/// traverse/elevation rate adds the tracking lag on a crossing target. The result is the
+/// few-per-1,000-rounds hit rate of operational WWII flexible gunnery (the 1943 Eglin AAF
+/// tests measured ~0.5 % for aimed fire), not the near-100 % of a perfect lead.</para>
 ///
 /// <para>Determinism: only <see cref="DeterministicMath"/> is used in <see cref="Step"/>
 /// (no <c>System.Math</c> transcendentals, no <c>float</c>, no FMA); the projectile pool
@@ -43,6 +52,13 @@ public sealed class GunnerSystem
     private const double GunLateralSpacingM = 0.3;
     private const double MinShootRangeM = 30.0;
     private const int MaxHitsPerTick = 32;
+
+    /// <summary>
+    /// Lead-estimation error multiplier for a computing (K-series) sight (spec 0011 S2
+    /// goal 2). The sight solves the lead, so the residual lead error is a fraction of the
+    /// ring/reflector value; the aim steadiness and the gun dispersion are unchanged.
+    /// </summary>
+    private const double ComputingSightLeadFactor = 0.25;
 
     private sealed class MountState
     {
@@ -284,7 +300,12 @@ public sealed class GunnerSystem
         UpdateBurst(m, dt);
 
         GunnerSkill skill = EffectiveSkill(m.Crew);
-        (double noise, _, _, _, double tol) = SkillParams(skill);
+        (double aimNoise, double leadError, _, _, _, double tol) = SkillParams(skill);
+        if (m.Def.ComputingSight)
+        {
+            leadError *= ComputingSightLeadFactor;
+        }
+
         bool canFire = m.Ammo > 0 && m.Cooldown <= 0.0 && m.InBurst
             && m.ReactionTimer <= 0.0
             && aimErrorRad <= tol
@@ -296,7 +317,7 @@ public sealed class GunnerSystem
             return;
         }
 
-        Fire(mountIndex, m, orientation, position, velocity, curDir, noise);
+        Fire(mountIndex, m, orientation, position, velocity, curDir, aimNoise, leadError);
     }
 
     private void SelectTarget(MountState m, Vec3 shooterPos, Vec3 shooterVel)
@@ -347,7 +368,7 @@ public sealed class GunnerSystem
         if (m.TargetIndex != best)
         {
             m.TargetIndex = best;
-            (double _, double reaction, _, _, _) = SkillParams(EffectiveSkill(m.Crew));
+            (double _, _, double reaction, _, _, _) = SkillParams(EffectiveSkill(m.Crew));
             m.ReactionTimer = reaction;
             m.InBurst = false;
             m.PauseTimer = 0.0;
@@ -380,7 +401,7 @@ public sealed class GunnerSystem
 
     private void UpdateBurst(MountState m, double dt)
     {
-        (double _, _, double burst, double pause, _) = SkillParams(EffectiveSkill(m.Crew));
+        (double _, _, _, double burst, double pause, _) = SkillParams(EffectiveSkill(m.Crew));
         if (m.InBurst)
         {
             m.BurstTimer -= dt;
@@ -403,17 +424,23 @@ public sealed class GunnerSystem
 
     private void Fire(
         int mountIndex, MountState m, Quat orientation, Vec3 position, Vec3 velocity,
-        Vec3 curDirBody, double aimNoise)
+        Vec3 curDirBody, double aimNoise, double leadError)
     {
         Vec3 worldDir = orientation.Rotate(curDirBody);
-        double sigma = m.Def.Gun.DispersionRad + aimNoise;
+        double dispersion = m.Def.Gun.DispersionRad;
         int count = m.Def.GunCount;
         for (int g = 0; g < count; g++)
         {
             double lateral = (g - (count - 1) * 0.5) * GunLateralSpacingM;
             Vec3 gunOffset = new Vec3(0.0, lateral, 0.0);
             Vec3 muzzle = position + orientation.Rotate(m.Def.PivotBody + gunOffset);
-            Vec3 dir = ApplyNoise(worldDir, sigma, ref m.Random);
+            // Three independent angular error sources (spec 0011 S2 goal 2): the gunner's
+            // aim steadiness, the lead-estimation error (the sight's, already scaled by the
+            // computing-sight factor) and the gun's own dispersion cone. Each round draws
+            // all three, so the rounds of a burst scatter independently.
+            Vec3 dir = ApplyNoise(worldDir, aimNoise, ref m.Random);
+            dir = ApplyNoise(dir, leadError, ref m.Random);
+            dir = ApplyNoise(dir, dispersion, ref m.Random);
             Vec3 vel = velocity + dir * m.Def.Gun.MuzzleVelocityMs;
             SpawnProjectile(mountIndex, muzzle, vel, m.Def.Gun.Damage);
         }
@@ -580,11 +607,23 @@ public sealed class GunnerSystem
         _ => GunnerSkill.Novice,
     };
 
-    private static (double AimNoiseRad, double ReactionSeconds, double BurstSeconds, double PauseSeconds, double FireToleranceRad) SkillParams(GunnerSkill skill) => skill switch
+    /// <summary>
+    /// Per-skill gunnery parameters (spec 0011 S2 goal 2). <c>AimNoiseRad</c> is the
+    /// gunner's pointing steadiness (angular half-range, applied per round); <c>LeadErrorRad</c>
+    /// is the lead-estimation error for a ring/reflector sight (a computing sight scales it
+    /// by <see cref="ComputingSightLeadFactor"/>); <c>ReactionSeconds</c> is the delay
+    /// before a newly acquired target is fired at; <c>BurstSeconds</c>/<c>PauseSeconds</c>
+    /// are the burst discipline; <c>FireToleranceRad</c> is the aim error within which the
+    /// mount may fire. The aim noise and lead error are the dominant accuracy terms: a
+    /// novice's total cone is several degrees (a few hits per 1,000 rounds), a veteran's is
+    /// about half that (about twice the hits) — the operational WWII range, not a perfect
+    /// lead.
+    /// </summary>
+    private static (double AimNoiseRad, double LeadErrorRad, double ReactionSeconds, double BurstSeconds, double PauseSeconds, double FireToleranceRad) SkillParams(GunnerSkill skill) => skill switch
     {
-        GunnerSkill.Novice => (3.0e-3, 1.5, 0.5, 1.5, 5.0e-3),
-        GunnerSkill.Veteran => (0.6e-3, 0.3, 1.5, 0.6, 1.5e-3),
-        _ => (1.5e-3, 0.8, 1.0, 1.0, 3.0e-3),
+        GunnerSkill.Novice => (75.0e-3, 100.0e-3, 1.5, 0.5, 1.5, 5.0e-3),
+        GunnerSkill.Veteran => (37.0e-3, 50.0e-3, 0.3, 1.5, 0.6, 1.5e-3),
+        _ => (52.0e-3, 70.0e-3, 0.8, 1.0, 1.0, 3.0e-3),
     };
 
     /// <summary>
