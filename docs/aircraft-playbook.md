@@ -973,6 +973,59 @@ is **31 MB**.
     separate detail. A low-resolution card can still pass the gate with the
     strip, but report it rather than calling the LE perfect.
 
+46. **A recognition card's plan can be short in one axis, not only compressed in
+    height.** The FM 30-30 Spitfire XIV card's side and front elevations are
+    honest (2.38–2.44 m fin-top-to-belly), but its plan is 220 px long against a
+    266 px span: at the printed 11.23 m span the plan implies 9.29 m, 7.6 %
+    short of the printed 9.96 m. Set `views.top.length_m` to the published length
+    (the extractor stretches the mask along that axis) and record the
+    correction, exactly as a vertically compressed side uses `span_m`. Do not
+    shrink the model to the short plan: the wing chord and every longitudinal
+    station come out 7 % small and the fuselage/wing overlap moves.
+47. **The deterministic UV grid does not repair a collapsed `smart_project`.**
+    Lesson 43's per-object grid assumes `smart_project` gives each object a
+    full 0..1 box. On a many-island mesh (the consolidated `ExteriorStatic`
+    with panel lines, rivets and the airframe) Blender 4.5.17 packed the islands
+    into a **0.6 %-wide strip**, and the grid then placed that strip in a cell:
+    the 4K albedo was 96 % black and the model rendered unpainted. Normalise
+    each object's UV bounds to 0..1 **before** the grid placement
+    (`u' = (u-min)/(max-min)`), then check that the non-black fraction of the
+    albedo is ~0.5–0.7, not < 0.1. The grid only chooses the cell; it does not
+    choose the scale.
+48. **Drawing-frame z anchors need `BP.dz`, not the thrust-line z.** Anchors
+    copied from `profiles.json` are in the drawing's own z frame (the view
+    centre line). The model frame is `z_model = z_drawing + BP.dz` (the P-47
+    builder's `_pz`). Writing `THRUST_Z - 0.90` instead of `BP.dz - 0.90` when
+    the spinner centre is not exactly on the thrust line dropped the XIV's
+    whole belly 0.315 m, which the top view and the numbers barely noticed but
+    the side overlay and every rear view showed. The same trap applies to hand
+    anchors for the wing root, tailplane and fin.
+49. **Treat a drawn extended landing gear like the propeller disc.** Recognition
+    cards often draw the aircraft in a level attitude with the main gear down
+    (the Spitfire XIV card shows the wheel, leg and open door below the belly).
+    The silhouette score renders the model gear-up and every other type is
+    scored that way, so erase the hanging wheel/leg/door below the belly with a
+    `clean.ops` rect, state it in the blueprint note, and keep the erase below
+    the fuselage/wing skin so the belly outline stays the drawn line. Do not
+    window the belly to hide the gear: the belly mask is also the fuselage
+    anchor source.
+50. **A card can disagree with its own photograph; build to the drawing.** The
+    Spitfire XIV card's side silhouette draws a low domed hood on a cut-down
+    spine, while the photograph printed on the same card is the early
+    high-back XIV. The drawing is the shape authority (it is what the IoU
+    scores), so build the silhouette it draws and record the photograph
+    disagreement in `validation.md`; do not add a variant band for a canopy
+    the mask already matches. Only when the drawing really is the other
+    variant (the P-47D razorback sheet) do you build the delta and exclude its
+    band.
+51. **Paint national markings in the scheme, not as 3-D discs, for a new type.**
+    The older Mk IX builder put 3-D roundel discs on the skin. A new type that
+    derives from it should drop those and paint the roundels, stripes and
+    serial from `scheme.json` (with `paint_side` so the 2-D side projection does
+    not also paint the tailplane, lesson 27). Otherwise the discs and the
+    painted markings double up, and the discs cannot carry a Type B/C
+    hierarchy or a masked serial panel.
+
 ---
 
 ## 10. References

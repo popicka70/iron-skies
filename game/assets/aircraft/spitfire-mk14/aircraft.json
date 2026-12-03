@@ -1,0 +1,202 @@
+{
+  "id": "spitfire-mk14",
+  "displayName": "Supermarine Spitfire F Mk XIVe",
+  "notes": "Engineering data set, not a flight-test model. Geometry and performance anchors are public (FM 30-30 Supplement Two sheet 199 dimensions, Griffon 65 ratings, A&AEE/AFDU XIV figures); aero coefficients are estimates. See validation.md.",
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 2984.0,
+  "fuelMassKg": 716.0,
+  "wingAreaM2": 22.49,
+  "wingSpanM": 11.23,
+  "meanChordM": 2.0,
+  "cl0": 0.28,
+  "clAlphaPerRad": 4.39,
+  "clElevatorPerRad": 0.18,
+  "clFlapsPerUnit": 0.42,
+  "alphaStallDeg": 16.0,
+  "stallBlendDeg": 3.0,
+  "cd0": 0.0215,
+  "oswaldEfficiency": 0.8,
+  "cdGear": 0.02,
+  "cdFlapsPerUnit": 0.03,
+  "cdRadiator": 0.004,
+  "cyBetaPerRad": 0.3,
+  "cm0": 0.0,
+  "cmAlphaPerRad": -0.55,
+  "cmElevatorPerRad": 0.35,
+  "cmQ": -12.0,
+  "clBetaPerRad": -0.08,
+  "clAileronPerRad": 0.045,
+  "clP": -0.8,
+  "cnBetaPerRad": 0.12,
+  "cnRudderPerRad": 0.05,
+  "cnR": -0.15,
+  "ixxKgM2": 5600.0,
+  "iyyKgM2": 13000.0,
+  "izzKgM2": 17500.0,
+  "maxStaticThrustN": 13500.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.145,
+  "propellerEfficiency": 0.85,
+  "propellerDiameterM": 3.18,
+  "propellerInertiaKgM2": 32.0,
+  "rotation": "ccw",
+  "cnAileronPerRad": -0.0135,
+  "clRudderPerRad": 0.012,
+  "groundEffectStrength": 1.0,
+  "propwashLiftFactor": 0.29,
+  "propwashTailFactor": 0.0,
+  "idleRpm": 700,
+  "maxRpm": 2750,
+  "rpmLagSeconds": 1.4,
+  "maxManifoldPressureInHg": 67,
+  "boostLimitSeconds": 300,
+  "coolantMaxC": 135,
+  "oilMaxC": 95,
+  "trimElevatorAuthority": 0.3,
+  "trimAileronAuthority": 0.1,
+  "trimRudderAuthority": 0.2,
+  "flapTravelSeconds": 8.0,
+  "gearTravelSeconds": 12.0,
+  "gear": [
+    {
+      "contact": [
+        0.98,
+        -0.85,
+        1.5
+      ],
+      "spring": 78000,
+      "damping": 24000,
+      "maxCompression": 0.4,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        0.98,
+        0.85,
+        1.5
+      ],
+      "spring": 78000,
+      "damping": 24000,
+      "maxCompression": 0.4,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        -4.9,
+        0.0,
+        0.41
+      ],
+      "spring": 52000,
+      "damping": 13000,
+      "maxCompression": 0.45,
+      "rollingFriction": 0.05,
+      "lateralFriction": 0.5,
+      "braked": false,
+      "steerable": true
+    }
+  ],
+  "enginePowerHp": [
+    [
+      0,
+      1980
+    ],
+    [
+      2134,
+      2035
+    ],
+    [
+      4000,
+      1980
+    ],
+    [
+      6400,
+      1860
+    ],
+    [
+      7742,
+      1790
+    ],
+    [
+      9144,
+      1420
+    ],
+    [
+      10668,
+      1050
+    ],
+    [
+      12192,
+      700
+    ],
+    [
+      13716,
+      380
+    ]
+  ],
+  "weapons": [
+    {
+      "name": "Hispano Mk II (L)",
+      "muzzleVelocity": 860,
+      "rpm": 600,
+      "ammo": 120,
+      "damage": 10,
+      "dispersion": 0.0025,
+      "projectileMassKg": 0.13,
+      "recoilGasFactor": 1.37,
+      "muzzle": [
+        2.62,
+        -2.3,
+        0.1
+      ]
+    },
+    {
+      "name": "Hispano Mk II (R)",
+      "muzzleVelocity": 860,
+      "rpm": 600,
+      "ammo": 120,
+      "damage": 10,
+      "dispersion": 0.0025,
+      "projectileMassKg": 0.13,
+      "recoilGasFactor": 1.37,
+      "muzzle": [
+        2.62,
+        2.3,
+        0.1
+      ]
+    },
+    {
+      "name": ".50 M2 (L)",
+      "muzzleVelocity": 880,
+      "rpm": 800,
+      "ammo": 250,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
+      "muzzle": [
+        2.26,
+        -1.15,
+        0.22
+      ]
+    },
+    {
+      "name": ".50 M2 (R)",
+      "muzzleVelocity": 880,
+      "rpm": 800,
+      "ammo": 250,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
+      "muzzle": [
+        2.26,
+        1.15,
+        0.22
+      ]
+    }
+  ],
+  "structuralHealth": 1000.0
+}

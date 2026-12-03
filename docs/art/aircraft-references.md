@@ -19,6 +19,7 @@ published dimensions. They override any drawing or photo measurement.
 | Aircraft | Span | Length | Height | Wing area | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Spitfire LF Mk IX | 11.23 m | 9.47 m | 3.86 m | 22.49 m² | four-blade prop; LF = low-altitude Merlin 66 |
+| Spitfire F Mk XIVe | 11.23 m (36 ft 10 in) | 9.96 m (32 ft 8 in) | 3.86 m (12 ft 8 in) three-point tail-down; 2.43 m level silhouette | 22.49 m² | Griffon 65, 2,035 hp; five-blade Rotol 3.18 m (10 ft 5 in); enlarged fin/rudder; 2 × 20 mm + 2 × .50; full-span E wing |
 | Bf 109 G-6 | 9.92 m | 9.02 m | 2.60 m | 16.10 m² | Erla canopy on late G-6; MG 131 bulges |
 | Ju 88 A-4 | 20.10 m | 14.36 m | 5.07 m | 54.70 m² | twin Jumo 211J; shortened wings vs A-1 |
 | P-51D-25 Mustang | 11.28 m | 9.83 m | 4.08 m | 21.83 m² | Packard V-1650-7; laminar wing; bubble canopy |
@@ -1097,3 +1098,34 @@ Shape notes:
   centre to rudder); no `rotate_deg`. The card has no ground line (gear retracted),
   so the three-point stance comes from the published gear and a stated
   origin-height compromise; see `validation.md`.
+
+## Supermarine Spitfire F Mk XIV (2026-12-03)
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| US War Department FM 30-30 / Navy Department BUAER 3, *Aircraft Recognition Pictorial Manual*, AN-OPNAV-P24-100, **Supplement Two, August 1944, sheet 199**, card "SPITFIRE XIV" (R.A.F., Supermarine, England) — <https://www.maritime.org/doc/id/fm30-30-air/sheet199.htm>, scan <https://www.maritime.org/doc/id/fm30-30-air/img/sheet199.jpg> | front, plan and side masks; printed span 36 ft 10 in (11.23 m) and length 32 ft 8 in (9.96 m) | **Public domain** (US federal work, 17 U.S.C. § 105) | committed as `docs/art/reference/spitfire-mk14/spitfire-mk14-FM30-30-1944-p199.jpg` with a sibling `.LICENSE`; model CC BY 4.0 | The card is the early **F Mk XIV** as known in August 1944: Griffon 65 nose with the cylinder-bank blisters, five-blade Rotol propeller, enlarged broad fin/rudder, two enlarged symmetric radiators, high-back fuselage. The target variant is the **F Mk XIVe** (cut-down rear fuselage, clear-view hood, E wing, full span). The card's own side view draws a low domed hood on a cut-down spine (the photograph on the same card shows the framed high-back hood of the early XIV); the model follows the drawn silhouette, so no `exclude_regions_m` variant band is used — see `validation.md` for the photograph/drawing disagreement. Solid ink silhouettes, flood-filled with per-view `close_px` 10 (side/top), 8 (front), `fill_holes`, one ink polygon for the hood glazing, and one erase rect for the drawn extended main wheel/leg/door (the score renders the model gear-up). No typed `silhouette_polygon`. |
+| US War Department FM 30-30 / BUAER 3, Supplement Two (August 1944), sheet 199, printed dimensions "SPAN 36 ft 10 in", "LENGTH 32 ft 8 in" | authoritative span and length | public domain | committed with the card | The published height 12 ft 8 in (3.86 m) is the three-point tail-down height; the drawn side view is a level silhouette whose fin-top-to-belly height is 2.38 m. The card's plan is drawn 7.6 % shorter than its span implies; `views.top.length_m` is the published 9.96 m so the plan is stretched to the published length. |
+| Air Ministry, *Pilot's Notes for Spitfire XIV* (A.P. 1565J, Griffon 65), 2nd edition 1944–45; A&AEE Boscombe Down XIV performance measurements transcribed at wwiiaircraftperformance.org | weights, engine ratings, boost/rev limits, stall and climb figures | UK Crown Copyright expired (published 1944–45; 50-year term ended 1994–95) | no (facts cited in `validation.md`) | No committed scan; the figures used are the ones repeated in the published summaries. |
+| RAF official photographs, 41 Squadron in Germany May 1945 (cut-down rear fuselage and clear-view hood) and 610 Squadron at Friston, 3 July 1944 (RB159 DW-D); IWM CH 13815 (public domain, via Wikimedia Commons) | variant identification and the 41 Sqn EB / 610 Sqn DW code practice | public domain (Crown, published 1944–45) | no | Markings authority; see `validation.md`. |
+
+Shape notes:
+
+- **Drawing scale.** The card views are ~23.8 px/m. The side mask is 9.96 × 2.38 m,
+  the plan 9.96 × 11.23 m and the front 11.23 × 2.44 m after extraction. The plan's
+  drawn length (220 px) is 7.6 % shorter than its span implies; it is stretched to
+  the published 9.96 m (a card stylisation, not a shape edit).
+- **Variant.** The model is the **F Mk XIVe**: cut-down rear fuselage, clear-view
+  bubble hood, E wing (2 × 20 mm Hispano in the outer bay, 2 × .50 M2 in the inner
+  bay), full span 11.23 m (not clipped). The card's side draws the low hood and
+  cut-down spine already, so the silhouette is used without a variant band; the
+  razorback photograph on the same card is recorded as a disagreement, not copied.
+- **Attitude.** The side silhouette is level on the fuselage datum; no
+  `rotate_deg`. The drawing shows the main gear extended; the gear is erased from
+  the side mask below the belly and the model is scored gear-up like every other
+  type.
+- **Fuselage windows.** `FUSELAGE_TOP` is windowed over the hood and fin;
+  `FUSELAGE_BOTTOM` over the chin intake and the whole wing/radiator run
+  (2.30–6.70 m); `FUSELAGE_HALF_WIDTH` over the wing (2.50–5.40 m) and tailplane
+  (8.35–9.80 m). Anchors every 0.3–0.7 m. The first pass followed the raw bottom
+  and lofted a belly 0.3 m too deep; the part bounding boxes and the rear
+  snapshot caught it before the score did.
