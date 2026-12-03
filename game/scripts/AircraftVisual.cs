@@ -27,6 +27,7 @@ public sealed partial class AircraftVisual : Node3D
     private Node3D? _gearMainRight;
     private Node3D? _gearTail;
     private Node3D? _canopy;
+    private Node3D? _legacyCanopyFrame;
     private Node3D? _fuselageCentre;
     private Node3D? _cockpitInterior;
     private SpitfireCockpit? _heroCockpit;
@@ -107,6 +108,7 @@ public sealed partial class AircraftVisual : Node3D
         _gearMainRight = FindChild("GearMainR", true, false) as Node3D;
         _gearTail = FindChild("GearTail", true, false) as Node3D;
         _canopy = FindChild("Canopy", true, false) as Node3D;
+        _legacyCanopyFrame = FindChild("CanopyFrameLegacy", true, false) as Node3D;
         _fuselageCentre = FindChild("FuselageCenter", true, false) as Node3D;
         _cockpitInterior = FindChild("CockpitInterior", true, false) as Node3D;
 
@@ -530,6 +532,10 @@ public sealed partial class AircraftVisual : Node3D
         if (_heroCockpit is not null)
         {
             _heroCockpit.Root.Visible = active && useHeroCockpit;
+        }
+        if (_legacyCanopyFrame is not null)
+        {
+            _legacyCanopyFrame.Visible = !HasActiveHeroCockpit;
         }
         if (_cockpitInterior is not null)
         {

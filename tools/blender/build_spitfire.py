@@ -697,6 +697,8 @@ def build_canopy(exterior, glass, frame, airframe):
         points = [(side * canopy_profile(y)[0], y, FUSELAGE_TOP(y) - 0.02) for y in ys]
         tube_from_points(f"CanopyRail{'L' if side < 0 else 'R'}", points, 0.014,
                          exterior, frame)
+    join_meshes("CanopyFrameLegacy", [obj for obj in exterior.objects
+                if obj.name.startswith(("CanopyFrame", "CanopyRail"))], exterior)
 
     # Solid headrest fairing: follows the drawing's top line from the rear bow
     # down to the spine, overlapping the bow so no gap shows.
@@ -1121,7 +1123,7 @@ def consolidate(exterior, cockpit):
     roots = [
         "Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
         "ElevatorL", "ElevatorR", "Rudder",
-        "GearMainL", "GearMainR", "GearTail", "Canopy",
+        "GearMainL", "GearMainR", "GearTail", "Canopy", "CanopyFrameLegacy",
         "FuselageFront", "FuselageCenter", "FuselageRear",
     ]
     for name in roots:
