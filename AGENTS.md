@@ -197,6 +197,11 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
   6,000 m), 256 angular columns, one draw call, 0.9–1.1 MB, sampled from the same
   height stack as the 10 km chunks. Earth curvature (785 m at 100 km) and depth fog
   with aerial perspective; matched before/after captures in `docs/media/view-range/`.
+  The weather preset (spec 0012 step 7) now also drives visibility: an optional
+  per-preset `visibilityKm` + `hazeTopM` (Koschmieder σ = 3.912/V, haze thinning)
+  sets the fog density and the far-mesh outer band (up to 200 km in clear air at
+  altitude; 30 km in a storm); `--visibility <km>` overrides it; an absent key keeps
+  the altitude-only curve bit-identical.
 - Packaging: minimal/full Linux+Windows presets, optional terrain `.tar.xz` bundles with
   a SHA-256 manifest and a verified `fetch_terrain_bundle.py` installer path.
 - Telemetry: per-second JSONL (`--telemetry`) and a CI budget check on the takeoff run.
