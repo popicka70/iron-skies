@@ -95,7 +95,7 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0009 — World structures: Normandy slice](0009-world-structures-normandy.md) | **active** | terrain, rendering, tools, art | 1940s settlements, railways, bridges and landmarks from era-filtered OSM, instanced archetypes and pre-computed distance LOD (ADR-0011). |
 | [0010 — World structures across Europe](0010-europe-structures.md) | **proposed** | tools, terrain, rendering, packaging | Tier A regions R01–R20 and a Tier B continental pass; pipeline at scale (P1–P12). Recipes in [`../structures-playbook.md`](../structures-playbook.md). |
 | [0011 — Aircraft roster](0011-aircraft-roster.md) | **proposed** | flight-model, rendering, art, tools | All major European-theatre types 1943–45 in three waves (44 types, tiers A/B/C) and the systems they need (multi-engine, gunners, jets, formations, loadouts). |
-| [0013 — Formation AI and bomber stream](0013-formation-ai.md) | **active** | flight-model (AI) | System S4 of spec 0011: combat box and bomber stream, station keeping, succession, headless formation test. |
+| [0013 — Formation AI and bomber stream](0013-formation-ai.md) | **done** | flight-model (AI) | System S4 of spec 0011: combat box and bomber stream, station keeping, succession, headless formation test. |
 | [0012 — Flight-model realism pass](0012-flight-model-realism.md) | **active** | flight-model | Wind/turbulence, adverse yaw, propeller gyroscopics, fuel-dependent inertia, propwash/ground effect and weapon recoil — the effects the architecture doc claims but the core lacked. |
 
 Next number: `0014` (0012 is the flight-model realism pass on `feature/0012-flight-model-realism`; do not create until the work starts).
