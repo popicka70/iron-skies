@@ -131,7 +131,7 @@ def build(atlas: str, output: Path):
         return obj
 
     def placard(key, x, y, z, width, height):
-        block(key+" plate", (x,y+.002,z), (width+.005,.004,height+.004), steel, .001)
+        block(key+" plate", (x,y+.003,z), (width+.005,.004,height+.004), steel, .001)
         obj = mesh(key, [(x-width/2,y,z-height/2), (x+width/2,y,z-height/2),
                          (x+width/2,y,z+height/2), (x-width/2,y,z+height/2)], [(0,1,2,3)], dial)
         uv = obj.data.uv_layers.new().data
@@ -228,7 +228,7 @@ def build(atlas: str, output: Path):
 
     # Compass below the panel, tilt the mounting bracket toward the pilot.
     x, y, z = 0, .493, .189
-    block("Compass bracket", (0, .536, .193), (.121, .100, .035), rail)
+    block("Compass bracket", (0, .551, .173), (.121, .098, .035), rail)
     rim("Compass case", x, y, z, .049)
     live.append(face("CompassCard", x, y-.006, z, .043, SLOTS["Compass"]))
     block("Compass lubber", (0, y-.012, z+.031), (.002, .002, .013), ink, .0005)
