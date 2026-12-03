@@ -22,7 +22,7 @@ project (2026-12); re-rate when a model surprises in either direction.
 
 | Tier | CLI and model id | Cost | Strengths seen | Weaknesses seen | Use for |
 | --- | --- | --- | --- | --- | --- |
-| **L — local** | `opencode run -m atomik/ernie-5.5-flash-exl3` (served by the LAN host `atomik:9000`; other local models there: `glm-5.3-flash-exl3`, `qwen3.8-27b`, `minimax-m3.1-flash-exl3`) | free | clean, well-scoped C# changes with tests (spec 0012 flight-model realism: five steps, defaults-off discipline, docs in step) | one heavy session at a time on the host; untested on vision-heavy art work | engine-free code (`src/IronSkies.FlightModel`), tests, docs, tooling with a crisp spec — **first choice for code** |
+| **L — local** | `opencode run -m atomik/ernie-5.5-flash-exl3` (served by the LAN host `atomik:9000`; other local models there: `glm-5.3-flash-exl3`, `qwen3.8-27b`, `minimax-m3.1-flash-exl3`) | free | clean, well-scoped C# changes with tests (spec 0012 flight-model realism: five steps, defaults-off discipline, docs in step) | **no image input** (cannot look at renders, masks or screenshots — it checks them by statistics); the host serves two sessions | engine-free code (`src/IronSkies.FlightModel`), tests, docs, tooling with a crisp spec — **first choice for code** |
 | **C — cloud flash** | `opencode run -m ollama-cloud/deepseek-v4.1-flash` (alternatives: `ollama-cloud/glm-5.3-flash`, `ollama-cloud/kimi-k2.7-code`; harder: `ollama-cloud/deepseek-v4-pro`) | low | long autonomous pipelines (structures regions R01–R10, aircraft P-47…B-26B), follows playbooks, runs builds for hours | over-claims in reports; misses visual defects (masks, paint, glazing) until shown; dismissed a good drawing; **session dies on images > ~1,700 px** | world-structures regions, aircraft art/FDM pipelines, packaging tooling — **first choice for long pipelines** |
 | **P — Copilot, code** | `copilot -p … --model mai-code-2` (lighter: `mai-code-2-flash`; alternatives `gpt-5.3-codex`, `gpt-6.2-sol`) | Copilot credits | stronger reasoning on code/maths | metered; not yet rated in this repo | a task a tier-L/C worker failed **twice** in review, or one that needs careful reasoning from the start (net protocol, determinism, numerical methods) |
 | **A — arbiter** | `copilot -p … --model gpt-6.2-astra` | **expensive** (draws credits fast) | — | — | **decisions only**, read-only, time-boxed, when tiers L/C/P and the orchestrator disagree or are stuck (see Escalation) |
@@ -35,8 +35,9 @@ Copilot). Treat it like any other lane: it gets a branch, a spec and an orchestr
 1. **Code with a crisp spec** (flight model, AI, net, tests, small tools) → **L**.
 2. **Long, tool-heavy pipelines** (structures regions, aircraft roster entries, content packing)
    → **C** (`deepseek-v4.1-flash`).
-3. **Needs judgement on images** (masks, overlays, snapshots) → C works, but the orchestrator
-   **always** looks at the images itself during evaluation.
+3. **Needs judgement on images** (masks, overlays, snapshots) → C or P, never L alone (tier L has no
+   image input); the orchestrator **always** looks at the images itself during evaluation and, when an
+   L worker produces images, writes exact camera framings into the brief and reviews them itself.
 4. **Second failed review round** on the same defect → re-run the rework on **P** (`mai-code-2`)
    with the review history attached, or the orchestrator fixes it directly if it is small
    (< ~1 h, a few files: the C-47 paint, the B-26B nose).
