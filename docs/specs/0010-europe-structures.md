@@ -415,6 +415,11 @@ The Palace now faces the Thames with the traced Perpendicular frontage,
 separate end pavilions, roof ranges and open courts, Victoria Tower's flat
 crown and the roofless Commons chamber. LODs 138,009 / 75,957 / 24,394,
 13,697,260 B, 0.7488 plan IoU (was 0.6856); river and land GPU views recorded.
+The separate Clock Tower uses its period name and unlit, black-painted dials.
+LODs 50,204 / 27,028 / 10,148, 4,621,684 B, 0.9001 plan IoU; two GPU views.
+The R04 landmark-only merge wrote 11 entries, without changing suppression
+rings or cell/block records. Checker: 0 issues; digest
+`8d26de9266e4cf212ba9b9dc3459b2ebe140da98bb4a8302972248956a486b7b` (7,406 files).
 
 ### Phase 3 — Tier B continent
 

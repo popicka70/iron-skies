@@ -44,7 +44,7 @@ id = "palace-of-westminster"
 name = "Palace of Westminster"
 kind = "cathedral"
 model = "palace-of-westminster"
-model_heading_deg = 94.8 # +X points east; -X is the river facade.
+model_heading_deg = 94.8 # +X points toward the Thames facade, +Y toward the Clock Tower.
 source = "osm"
 # `building=government` + `historic=castle` + `castle_type=palace` multipolygon
 # relation, name "Palace of Westminster", wikidata Q62408, wikipedia
@@ -74,7 +74,7 @@ replace_generic = true
 
 [[landmark]]
 id = "elizabeth-tower"
-name = "Elizabeth Tower (Big Ben)"
+name = "Clock Tower (Big Ben)"
 kind = "belfry"
 model = "elizabeth-tower"
 model_heading_deg = 4.1 # square footprint; keep the tower's north face aligned.
@@ -83,7 +83,7 @@ source = "osm"
 # Ben, OSM height=96. The way is the tower footprint, 14.6 × 14.7 m, at the
 # north end of the Palace of Westminster.
 osm = "way/123557148"
-# Wikipedia en:Elizabeth Tower: the clock tower is 96 m to the tip of the
+# UK Parliament: the tower was called Clock Tower until 2012. It is 96 m to the tip of the
 # spire; the clock stage sits around 55–61 m, which is where the masonry gives
 # way to the belfry and spire. The `belfry` recipe builds the square shaft,
 # the set-back bell stage and an octagonal spire; it is small (≈45 near
