@@ -23,6 +23,52 @@ def build(m, lod):
     r,spring = 7.31,22.11
     side_r,side_spring = 4.22,14.46
 
+    def carved_figure(frame, u, z, h, depth, pose):
+        lean = (.09 if pose % 2 else -.10)
+        gesture = (-1 if pose % 2 else 1)
+
+        def at(x, y, p):
+            return frame(u+x*h,z+y*h,depth+p*h)
+
+        def volume(levels, *, folds=0):
+            n = 12
+            rings = []
+            for x,y,p,rx,rp in levels:
+                ring = []
+                for i in range(n):
+                    a=i*math.tau/n
+                    ripple=1+folds*math.cos(5*a+3*y)
+                    ring.append(at(x+rx*ripple*math.cos(a),y,p-rp*ripple*math.sin(a)))
+                rings.append(ring)
+            for a,b in zip(rings,rings[1:]):
+                m.prism(a,b,carving)
+
+        volume(((0,.28,.05,.18,.074),(.02,.42,.09,.16,.098),
+                (lean*.38,.53,.105,.114,.092),(lean*.75,.67,.118,.165,.099),
+                (lean,.756,.116,.147,.079),(lean,.79,.112,.054,.047)),folds=.09)
+        volume(((lean,.76,.116,.048,.045),(lean,.80,.123,.062,.060),
+                (lean,.825,.142,.085,.075),(lean,.87,.157,.091,.077),
+                (lean,.929,.144,.082,.062),(lean,.958,.14,.038,.036)))
+        m.beam(at(lean,.862,.22),at(lean,.835,.242),h*.042,carving,sides=8)
+        for side in (-1,1):
+            knee=(side*.066+gesture*.065,.219,.12)
+            foot=(side*.125+gesture*.054,.048,.08)
+            hip=(side*.087,.431,.073)
+            m.beam(at(*hip),at(*knee),h*.143,carving,sides=10,end_width=h*.104)
+            m.beam(at(*knee),at(*foot),h*.106,carving,sides=10,end_width=h*.060)
+            m.beam(at(*foot),at(foot[0]+side*.044,.043,.144),h*.079,carving,sides=8)
+            shoulder=(lean+side*.126,.711,.11)
+            elbow=(lean+side*.251,.647+.134*(side==gesture),.17)
+            palm=(lean+side*.313,.607+.304*(side==gesture),.19)
+            m.beam(at(*shoulder),at(*elbow),h*.111,carving,sides=10,end_width=h*.073)
+            m.beam(at(*elbow),at(*palm),h*.079,carving,sides=10,end_width=h*.046)
+            m.beam(at(*palm),at(palm[0]+side*.035,palm[1]+.012,.194),h*.058,carving,sides=8)
+        for pleat in (-.115,-.06,.02,.08,.134):
+            mid=at(pleat+lean*.48,.474,.196-abs(pleat)*.29)
+            m.beam(at(pleat+lean,.67,.195-abs(pleat)*.34),
+                   mid,h*.029,carving,sides=6)
+            m.beam(mid,at(pleat*1.52-lean*.22,.28,.119),h*.031,carving,sides=6)
+
     def lintel(frame, radius, base, peak, ztop, mat, *, trim=False):
         arch = [(radius*math.cos(i*math.pi/n),base+radius*math.sin(i*math.pi/n))
                 for i in range(n+1)]
@@ -121,14 +167,19 @@ def build(m, lod):
             m.block(c,side*(b+.24),3.7,8.65,.55,.79,pale)
             m.block(c,side*(b+.13),4.49,8.03,.36,14.5,wall)
             group = (side,sign)
+            winged = group in ((1,-1),(-1,1))
             for i,(u,z,h,p) in enumerate((
-                (-2.2,5.1,5.25,.25), (2.1,5.35,5.7,.29),
-                (-.45,5.3,6.65,.47), (1.7,8.0,5.5,.38),
-                (-1.9,9.3,5.45,.34), (.21,11.0,6.77,.5))):
+                (-2.24,5.1,5.25,.28), (2.18,5.38,5.69,.30),
+                (-.55,5.48,6.65,.54), (1.63,8.11,5.62,.37),
+                (-2.02,9.35,5.06,.41), (.28,11.29 if winged else 10.02,6.32,.56))):
                 if lod == 2 and i%2 == 0:
                     continue
-                figure(m,scene,u,z,h,carving,lod,i+(group[0]*group[1]>0),p)
-            if group in ((1,-1),(-1,1)):
+                pose=i+(group[0]*group[1]>0)
+                if lod == 0:
+                    carved_figure(scene,u,z,h,p,pose)
+                else:
+                    figure(m,scene,u,z,h,carving,lod,pose,p)
+            if winged:
                 for wing in (-1,1):
                     pts = [scene(0,15,.9),scene(wing*1.5,18.1,.69),
                            scene(wing*4.17,19.1,.46),scene(wing*2.7,16,.48)]
