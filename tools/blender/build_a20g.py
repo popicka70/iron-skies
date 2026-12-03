@@ -77,7 +77,7 @@ LENGTH = 14.630
 # M.A.C. is 100.23 in (2.546 m); the wing leading edge is at s 4.55 m at the
 # root, so 25 % MAC is s = 4.55 + 0.25 * 2.546 = 5.19 m. The A-20G-20's
 # published empty/gross weights put the design point near 25 % MAC; the main
-# wheels at s 5.45 are then 0.26 m behind the origin and the nose leg at
+# wheels at s 5.60 are then 0.41 m behind the origin and the nose leg at
 # s 1.25 is 3.94 m ahead, a stable tricycle stance.
 COG_S = 5.19
 SPINNER_TIP_Y = COG_S
@@ -217,7 +217,7 @@ SPINNER_TIP_S = 3.75
 PROP_S = 3.78
 PROP_RADIUS = 3.51 / 2.0
 
-# Tricycle gear: main wheels under the nacelles at s 5.45, nose leg at s 1.25.
+# Tricycle gear: main wheels under the nacelles at s 5.60, nose leg at s 1.25.
 # All three contacts are on the same ground line 2.24 m below the prop hubs.
 MAIN_WHEEL_S = 5.60
 MAIN_WHEEL_RADIUS = 0.559
