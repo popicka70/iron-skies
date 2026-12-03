@@ -83,7 +83,7 @@ class Mesh:
         return len(mesh.loop_triangles)
 
 
-def export(default_id, size, build):
+def export(default_id, size, build, *, grade=None):
     root = Path(__file__).resolve().parents[3]
     args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     out = Path(args[0]) if args else root / "game/assets/landmarks" / f"{default_id}.glb"
@@ -96,6 +96,10 @@ def export(default_id, size, build):
         counts.append(mesh.finish(f"LOD{lod}", size))
     if not 0 < counts[2] < counts[1] < counts[0] < 150_000:
         raise ValueError(f"{default_id}: invalid LOD triangle counts {counts}")
+    if grade is not None:
+        marker = bpy.data.objects.new("Grade", None)
+        marker.location = (grade[0]/size[0], grade[1]/size[1], 0)
+        bpy.context.collection.objects.link(marker)
     bpy.ops.export_scene.gltf(filepath=str(out), export_format="GLB",
                              export_animations=False, export_cameras=False)
     print(f"{default_id}: LOD0/1/2 {counts} triangles; {out.stat().st_size} bytes; no textures")

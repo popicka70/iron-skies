@@ -1268,13 +1268,17 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         long start = Stopwatch.GetTimestamp();
+        if (landmark.Model is { } model && TryBuildLandmarkModel(landmark, model))
+        {
+            return;
+        }
+
         // Node origin: the lowest ground under the footprint (sampled at every
         // vertex and at most every 10 m along each edge) minus the wall footing.
         // Every element then grounds itself locally against the same sampler
         // (spec 0009 step 13b: the castle's north wall and keep used to sit under
         // the promontory because the whole landmark shared one base).
         float minGround = float.MaxValue;
-        float maxGround = float.MinValue;
         for (int i = 0; i < landmark.Ring.Length; i++)
         {
             Vector2 a = landmark.Ring[i];
@@ -1283,27 +1287,17 @@ public sealed partial class StructureStreamer : Node3D
             for (int k = 0; k < steps; k++)
             {
                 Vector2 point = a.Lerp(b, k / (float)steps);
-                float height = (float)_map.HeightAt(
-                    landmark.Centre.X + point.X, landmark.Centre.Y + point.Y);
-                minGround = Math.Min(minGround, height);
-                maxGround = Math.Max(maxGround, height);
+                minGround = Math.Min(minGround, (float)_map.HeightAt(
+                    landmark.Centre.X + point.X, landmark.Centre.Y + point.Y));
             }
         }
 
         if (minGround == float.MaxValue)
         {
             minGround = (float)_map.HeightAt(landmark.Centre.X, landmark.Centre.Y);
-            maxGround = minGround;
         }
 
         float baseY = minGround - LandmarkKit.WallFooting;
-        // The GLB is rigid. Keep doors above grade and let its foundation span
-        // the relief down from the highest perimeter sample.
-        if (landmark.Model is { } model && TryBuildLandmarkModel(landmark, model, maxGround))
-        {
-            return;
-        }
-
         Vector2 centre = landmark.Centre;
         LandmarkKit.GroundHeight ground = (east, north) =>
             (float)_map.HeightAt(centre.X + east, centre.Y + north) - baseY;
@@ -1387,7 +1381,7 @@ public sealed partial class StructureStreamer : Node3D
         GD.Print($"  coarse parts: {Describe(coarseParts)}");
     }
 
-    private bool TryBuildLandmarkModel(Landmark landmark, LandmarkModel model, float groundY)
+    private bool TryBuildLandmarkModel(Landmark landmark, LandmarkModel model)
     {
         if (string.IsNullOrEmpty(model.Id)
             || !System.Text.RegularExpressions.Regex.IsMatch(model.Id, @"\A[a-z0-9-]+\z")
@@ -1404,8 +1398,9 @@ public sealed partial class StructureStreamer : Node3D
         var scene = ResourceLoader.Exists(path, "PackedScene")
             ? ResourceLoader.Load<PackedScene>(path) : null;
         Node3D? root = scene?.Instantiate<Node3D>();
+        Node3D? grade = root?.GetNodeOrNull<Node3D>("Grade");
         if (root is null
-            || root.GetChildCount() != 3
+            || root.GetChildCount() != (grade is null ? 3 : 4)
             || root.GetNodeOrNull<MeshInstance3D>("LOD0") is not { Mesh: ArrayMesh nearMesh } near
             || root.GetNodeOrNull<MeshInstance3D>("LOD1") is not { Mesh: ArrayMesh midMesh } mid
             || root.GetNodeOrNull<MeshInstance3D>("LOD2") is not { Mesh: ArrayMesh farMesh } far)
@@ -1416,10 +1411,15 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         root.Name = $"Landmark_{landmark.Id}";
-        root.Position = new Vector3(landmark.Centre.X + model.Offset[0], groundY,
+        root.Position = new Vector3(landmark.Centre.X + model.Offset[0], 0,
             -landmark.Centre.Y - model.Offset[1]);
         root.RotationDegrees = new Vector3(0, 90 - model.Heading, 0);
         root.Scale = new Vector3(model.Size[0], 1, model.Size[1]);
+        // A rigid model should meet the terrain at its main entrance or foot,
+        // not at an unrelated terrain extremum elsewhere in the ring.
+        Vector3 contact = root.Transform * (grade?.Position ?? Vector3.Zero);
+        float groundY = (float)_map.HeightAt(contact.X, -contact.Z);
+        root.Position += Vector3.Up * (groundY - contact.Y);
 
         const float midBegin = 1000.0f;
         ConfigureModelLod(near, 0, midBegin);

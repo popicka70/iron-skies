@@ -227,4 +227,4 @@ def build(m, lod):
 
 
 if __name__ == "__main__":
-    export("notre-dame-de-paris", (135.91,79.39), build)
+    export("notre-dame-de-paris", (135.91,79.39), build, grade=(-68,AXIS))
