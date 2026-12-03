@@ -85,9 +85,9 @@ public static class AeroModel
         double tableFlap = d.CdFlapsPerUnit * flaps;
 
         // Compressibility wave drag (spec 0012 step 6 goal 2): a Korn/Lock fourth-power rise
-        // above the drag-divergence Mach. Exactly 0 (no change) when off (the default
-        // DragDivergenceMach 0), when a 2-D (alpha × Mach) table already carries the Mach
-        // variation, or at/below M_dd, so the default path is byte-identical.
+        // above the critical Mach. Exactly 0 (no change) when off (the default
+        // CriticalMach 0), when a 2-D (alpha × Mach) table already carries the Mach
+        // variation, or at/below M_cr, so the default path is byte-identical.
         double waveDrag = WaveDragIncrement(d, mach);
 
         // Ground effect reduces only the induced part of the drag. The factor is 1 (no
@@ -187,20 +187,25 @@ public static class AeroModel
 
     /// <summary>
     /// Wave-drag increment from the Korn/Lock fourth-power law
-    /// <c>ΔC_D = WaveDragFactor · (M − M_dd)⁴</c> above the drag-divergence Mach
-    /// <c>M_dd</c>. Exactly 0 when off (default <see cref="AircraftDefinition.DragDivergenceMach"/> 0),
-    /// when a 2-D table is present, or at/below <c>M_dd</c>. See Lock's fourth-power law;
-    /// Anderson, <em>Fundamentals of Aerodynamics</em>; Hoerner, <em>Fluid-Dynamic Drag</em>.
+    /// <c>ΔC_D = WaveDragFactor · (M − M_cr)⁴</c> above the critical Mach
+    /// <c>M_cr</c>. Exactly 0 when off (default <see cref="AircraftDefinition.CriticalMach"/> 0),
+    /// when a 2-D table is present, or at/below <c>M_cr</c>. The fourth-power law is an
+    /// <em>onset</em> model: the drag-divergence Mach <c>M_dd</c> (where <c>dC_D/dM = 0.1</c>)
+    /// follows from it as <c>M_dd = M_cr + (0.1 / (4·K))^(1/3) ≈ M_cr + 0.108</c> for the
+    /// default <c>K = 20</c>; the law is valid up to about <c>M_dd + 0.05–0.1</c>, beyond
+    /// which a 2-D (alpha × Mach) table is needed for the steeper rise. See Lock's
+    /// fourth-power law; Anderson, <em>Fundamentals of Aerodynamics</em>; Hoerner,
+    /// <em>Fluid-Dynamic Drag</em>.
     /// </summary>
     private static double WaveDragIncrement(AircraftDefinition d, double mach)
     {
-        if (d.DragDivergenceMach <= 0.0 || mach <= d.DragDivergenceMach
+        if (d.CriticalMach <= 0.0 || mach <= d.CriticalMach
             || d.Table is { HasMach: true })
         {
             return 0.0;
         }
 
-        double dm = mach - d.DragDivergenceMach;
+        double dm = mach - d.CriticalMach;
         double dm2 = dm * dm;
         return d.WaveDragFactor * dm2 * dm2;
     }

@@ -60,26 +60,22 @@ public sealed class AircraftDefinition
     public double PropwashTailFactor { get; init; }
 
     /// <summary>
-    /// Drag-divergence Mach <c>M_dd</c>, 0 (default) = off. Above <c>M_dd</c> the wave
-    /// drag rises by the Korn/Lock fourth-power law <c>ΔC_D = WaveDragFactor · (M − M_dd)⁴</c>
-    /// (zero at and below <c>M_dd</c>). Only used when the aircraft has no 2-D (alpha × Mach)
-    /// <see cref="AeroTable"/> — a 2-D table already carries the Mach variation. See
-    /// <see cref="Aero.AeroModel"/> and Anderson, <em>Fundamentals of Aerodynamics</em>.
-    /// </summary>
-    public double DragDivergenceMach { get; init; }
-
-    /// <summary>
-    /// Lock fourth-power wave-drag constant <c>K</c> in <c>ΔC_D = K · (M − M_dd)⁴</c>.
+    /// Lock fourth-power wave-drag constant <c>K</c> in <c>ΔC_D = K · (M − M_cr)⁴</c>.
     /// Default 20 (Lock's fourth-power law, a typical transport/fighter value); only used
-    /// when <see cref="DragDivergenceMach"/> &gt; 0.
+    /// when <see cref="CriticalMach"/> &gt; 0. The fourth-power law is an <em>onset</em>
+    /// model: the drag-divergence Mach <c>M_dd</c> (where <c>dC_D/dM = 0.1</c>) follows as
+    /// <c>M_dd = M_cr + (0.1 / (4·K))^(1/3) ≈ M_cr + 0.108</c>; the law is valid up to
+    /// about <c>M_dd + 0.05–0.1</c>, beyond which a 2-D (alpha × Mach) table is needed.
     /// </summary>
     public double WaveDragFactor { get; init; } = 20.0;
 
     /// <summary>
     /// Critical Mach <c>M_cr</c>, 0 (default) = off. Above <c>M_cr</c> the lift-curve slope
-    /// falls (lift-slope loss) and a nose-down pitching-moment shift (Mach tuck) appears:
-    /// <c>ΔC_m = −MachTuckFactor · (M − M_cr)</c>. Only used when the aircraft has no 2-D
-    /// (alpha × Mach) <see cref="AeroTable"/>. See <see cref="Aero.AeroModel"/>.
+    /// falls (lift-slope loss), a nose-down pitching-moment shift (Mach tuck) appears
+    /// (<c>ΔC_m = −MachTuckFactor · (M − M_cr)</c>), and the wave drag rises by the
+    /// Korn/Lock fourth-power law (<c>ΔC_D = WaveDragFactor · (M − M_cr)⁴</c>). Only used
+    /// when the aircraft has no 2-D (alpha × Mach) <see cref="AeroTable"/>. See
+    /// <see cref="Aero.AeroModel"/>.
     /// </summary>
     public double CriticalMach { get; init; }
 

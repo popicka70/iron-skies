@@ -94,16 +94,19 @@ verbatim, so the 2-D format needs no packaging change.
 
 **Compressibility (spec 0012 step 6 goal 2)** is an opt-in model for aircraft **without** a
 2-D table (it is skipped when one is present, since the table already carries the Mach
-variation). Three terms, all default-off:
-- **Wave drag** above the drag-divergence Mach `M_dd` (Korn/Lock fourth-power law):
-  `ΔC_D = WaveDragFactor · (M − M_dd)⁴` for `M > M_dd`, zero at/below. `WaveDragFactor`
-  defaults to 20 (Lock's constant).
-- **Lift-slope loss** above the critical Mach `M_cr`: the attached `C_L` is scaled by
+variation). Three terms, all default-off, all onset at the **critical Mach** `M_cr`:
+- **Wave drag** above `M_cr` (Korn/Lock fourth-power law):
+  `ΔC_D = WaveDragFactor · (M − M_cr)⁴` for `M > M_cr`, zero at/below. `WaveDragFactor`
+  defaults to 20 (Lock's constant). The fourth-power law is an *onset* model: the
+  drag-divergence Mach `M_dd` (where `dC_D/dM = 0.1`) follows as
+  `M_dd = M_cr + (0.1 / (4·K))^(1/3) ≈ M_cr + 0.108`; the law is valid up to about
+  `M_dd + 0.05–0.1`, beyond which a 2-D (alpha × Mach) table is needed for the steeper rise.
+- **Lift-slope loss** above `M_cr`: the attached `C_L` is scaled by
   `1 − (M − M_cr)` floored at 0.5 (the lift slope peaks near `M_cr`, then falls as the
   shock forms).
 - **Mach tuck** above `M_cr`: a nose-down `ΔC_m = −MachTuckFactor · (M − M_cr)`.
 
-`M_dd` and `M_cr` default to 0 (off), so the pre-spec path is byte-identical. Sources:
+`M_cr` defaults to 0 (off), so the pre-spec path is byte-identical. Sources:
 Anderson, *Fundamentals of Aerodynamics* (ch. 7 lift slope, ch. 11 compressibility);
 Hoerner, *Fluid-Dynamic Drag*; NACA ACR/WR reports on the P-38/P-47 dive compressibility
 (public domain).
