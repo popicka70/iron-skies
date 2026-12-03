@@ -38,7 +38,7 @@ fi
 
 set +e
 timeout 120 "${runner[@]}" godot --path game --resolution 1280x720 scenes/Main.tscn -- \
-  --air-start --aircraft "$aircraft" --camera cockpit \
+  --air-start --aircraft "$aircraft" --camera cockpit --lock-cockpit-look \
   --screenshot "$shot" --screenshot-delay 3 >"$log" 2>&1
 status=$?
 set -e
@@ -55,8 +55,13 @@ if grep -q "create_frustum_points" "$log"; then
   exit 1
 fi
 
-if [ "$aircraft" = spitfire-mk9 ]; then
-  if ! grep -Fq '[cockpit] Spitfire LF IX 3D panel active' "$log" \
+hero=""
+case "$aircraft" in
+  spitfire-mk9) hero="Spitfire LF IX" ;;
+  bf109-g6) hero="Bf 109 G-6" ;;
+esac
+if [ -n "$hero" ]; then
+  if ! grep -Fq "[cockpit] $hero 3D panel active" "$log" \
      || grep -Eq 'Shader compilation failed|SHADER ERROR' "$log"; then
     echo "hero cockpit or its shaders did not load" >&2
     tail -40 "$log" >&2

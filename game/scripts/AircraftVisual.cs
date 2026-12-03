@@ -31,6 +31,7 @@ public sealed partial class AircraftVisual : Node3D
     private Node3D? _fuselageCentre;
     private Node3D? _cockpitInterior;
     private SpitfireCockpit? _heroCockpit;
+    private FighterCockpit? _fighterCockpit;
     private bool _heroCockpitTried;
     private readonly Dictionary<string, Node3D> _needles = new();
     private DamageDecals? _damageDecals;
@@ -41,7 +42,7 @@ public sealed partial class AircraftVisual : Node3D
     private Sprite3D? _imposter;
     private bool _cockpitView;
 
-    public bool HasActiveHeroCockpit => _heroCockpit?.Root.Visible == true;
+    public bool HasActiveHeroCockpit => _heroCockpit?.Root.Visible == true || _fighterCockpit?.Root.Visible == true;
 
     public void Build(string aircraftId, Color? tint = null)
     {
@@ -387,6 +388,10 @@ public sealed partial class AircraftVisual : Node3D
         {
             heroCockpit.UpdateFrom(sim);
         }
+        else if (_fighterCockpit is { Root.Visible: true } fighterCockpit)
+        {
+            fighterCockpit.UpdateFrom(sim);
+        }
         else if (_cockpitView)
         {
             UpdateNeedles(sim);
@@ -523,15 +528,26 @@ public sealed partial class AircraftVisual : Node3D
         {
             _canopy.Visible = !active;
         }
-        if (active && useHeroCockpit && !_heroCockpitTried && _aircraftId == "spitfire-mk9")
+        if (active && useHeroCockpit && !_heroCockpitTried)
         {
             _heroCockpitTried = true;
-            _heroCockpit = SpitfireCockpit.Load(
-                this, "res://assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb");
+            if (_aircraftId == "spitfire-mk9")
+            {
+                _heroCockpit = SpitfireCockpit.Load(
+                    this, "res://assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb");
+            }
+            else if (_aircraftId == "bf109-g6")
+            {
+                _fighterCockpit = FighterCockpit.LoadBf109(this);
+            }
         }
         if (_heroCockpit is not null)
         {
             _heroCockpit.Root.Visible = active && useHeroCockpit;
+        }
+        if (_fighterCockpit is not null)
+        {
+            _fighterCockpit.Root.Visible = active && useHeroCockpit;
         }
         if (_legacyCanopyFrame is not null)
         {

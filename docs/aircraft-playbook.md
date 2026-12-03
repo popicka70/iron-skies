@@ -518,6 +518,12 @@ flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
 godot --headless --path game --import
 ```
 
+For the Bf 109 G-6, run `python3 tools/blender/fighter_dial_atlas.py bf109-g6
+"$scratch/dials.png"` and use `tools/blender/build_bf109_cockpit.py` in the
+same Blender command. Its hood uses the exterior profile and keeps the
+existing Erla bows in `ExteriorStatic`, with new inner seals and armour in
+the cockpit GLB. No exterior export is needed.
+
 ---
 
 ## 8. Integration + snapshots (column 8)

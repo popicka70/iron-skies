@@ -1,0 +1,103 @@
+"""Paint original fighter cockpit instrument faces with Pillow."""
+
+import argparse
+import math
+import random
+
+SIZE, CELL, COLS = 2048, 320, 6
+
+# Dial marks are clockwise from twelve o'clock. Match the live sweeps in FighterCockpit.cs.
+BF109 = {
+    "Airspeed": ("FAHRT", "km/h", (100, 150, 200, 300, 400, 500, 600, 700, 750),
+                 (-144, -132, -110, -60, -8, 44, 94, 132, 150)),
+    "Horizon": ("", "", (), ()),
+    "Turn": ("WENDEZEIGER", "L                 R", (), ()),
+    "Altitude": ("HOEHE", "100 m", tuple(range(10)), tuple(range(0, 360, 36))),
+    "AltitudeThousands": ("", "km", (0, 2, 4, 6, 8), (0, 72, 144, 216, 288)),
+    "Direction": ("", "", (), ()),
+    "Climb": ("STEIGT / SINKT", "m/s", (30, 20, 10, 5, 0, 5, 10, 20, 30),
+              (-139, -107, -71, -43, 0, 43, 71, 107, 139)),
+    "Rpm": ("DREHZAHL", "U/min x100", (5, 10, 15, 20, 25, 30, 35),
+            tuple(range(-135, 136, 45))),
+    "Boost": ("LADERDRUCK", "ata", ("0.6", "0.8", "1.0", "1.2", "1.4", "1.6", "1.8"),
+              tuple(range(-135, 136, 45))),
+    "Coolant": ("KUEHLSTOFF", "°C", (40, 60, 80, 100, 120, 140), tuple(range(-135, 136, 54))),
+    "OilTemp": ("SCHMIERSTOFF", "°C", (0, 20, 40, 60, 80, 100, 120), tuple(range(-135, 136, 45))),
+    "Fuel": ("KRAFTSTOFF", "Liter", (0, 100, 200, 300, 400), (-135, -67.5, 0, 67.5, 135)),
+    "OilPressure": ("OELDRUCK", "INOP", (0, 3, 6, 9, 12), (-135, -67.5, 0, 67.5, 135)),
+    "FuelPressure": ("KRAFTSTOFFDRUCK", "INOP", (0, 1, 2, 3), (-135, -45, 45, 135)),
+    "Compass": ("", "", ("N", 3, 6, "O", 12, 15, "S", 21, 24, "W", 30, 33), tuple(range(0, 360, 30))),
+    "Oxygen": ("SAUERSTOFF", "INOP", (0, 50, 100, 150), (-135, -45, 45, 135)),
+    "Clock": ("BORDUHR", "INOP", tuple(range(1, 13)), tuple(range(30, 361, 30))),
+    "Szkk": ("SZKK", "MG 131  /  INOP"),
+    "Gear": ("FAHRWERK", "EIN  /  AUS"),
+    "Trim": ("HOEHENFLOSSE", "VERSTELLUNG"),
+    "Flap": ("LANDEKLAPPEN", "AUF  /  ZU"),
+    "Electrical": ("BORDNETZ", "SELBSTSCHALTER"),
+    "Power": ("GASHEBEL", "LEERLAUF  /  VOLL"),
+    "Radio": ("FuG 16 Z", "BORDSPRECHFUNK"),
+    "Sight": ("Revi 16 B", ""),
+    "FuelLine": ("KRAFTSTOFF", "400 L"),
+}
+FITS = {"bf109-g6": BF109}
+
+
+def slots(aircraft):
+    return {name: index for index, name in enumerate(FITS[aircraft])}
+
+
+def write_atlas(aircraft, path):
+    from PIL import Image, ImageDraw, ImageFont
+
+    atlas = Image.new("RGB", (SIZE, SIZE), "#191a18")
+    ink, muted = "#ded9c6", "#a9a68e"
+    fonts = {size: ImageFont.load_default(size=size) for size in (12, 15, 17, 20, 24, 28, 32, 38)}
+    for i, (name, spec) in enumerate(FITS[aircraft].items()):
+        rng = random.Random(i)
+        grain = Image.new("L", (48, 48))
+        grain.putdata([rng.randrange(17, 27) for _ in range(48 * 48)])
+        tile = grain.resize((CELL, CELL), Image.Resampling.BILINEAR).convert("RGB")
+        draw = ImageDraw.Draw(tile)
+
+        def text(point, value, size, color=ink):
+            draw.text(point, str(value), font=fonts[size], fill=color, anchor="mm")
+
+        def point(deg, radius):
+            a = math.radians(deg)
+            return 160 + radius * math.sin(a), 160 - radius * math.cos(a)
+
+        if len(spec) == 2:
+            draw.rounded_rectangle((13, 30, 306, 290), radius=13, outline=muted, width=3)
+            text((160, 115), spec[0], 32 if len(spec[0]) > 10 else 38)
+            text((160, 211), spec[1], 28, muted)
+        else:
+            label, unit, marks, angles = spec
+            for j, (mark, angle) in enumerate(zip(marks, angles)):
+                draw.line((point(angle, 141), point(angle, 123)), fill=ink, width=3)
+                text(point(angle, 104), mark, 24 if len(marks) < 10 else 20)
+                end = angles[j+1] if j+1 < len(angles) else (
+                    angles[0]+360 if name in {"Altitude", "AltitudeThousands", "Compass", "Clock"} else angle)
+                if end > angle:
+                    for k in range(1, 5):
+                        a = angle + (end-angle)*k/5
+                        draw.line((point(a, 140), point(a, 132)), fill=muted, width=2)
+            text((160, 115), label, 12 if len(label) > 12 else 15, muted)
+            text((160, 201), unit, 17, "#d5a967" if unit == "INOP" else ink)
+            if name in {"Coolant", "OilTemp", "Boost", "Rpm"}:
+                # Coloured limit index on the bezel edge, outside the scale.
+                draw.arc((11, 11, 309, 309), 17, 41, fill="#983831", width=5)
+            if name == "Turn":
+                draw.arc((62, 109, 258, 228), 37, 143, fill=muted, width=6)
+            if name == "Horizon":
+                for a in range(-60, 61, 15):
+                    draw.line((point(a, 140), point(a, 126)), fill=ink, width=3)
+        atlas.paste(tile, ((i % COLS) * CELL, (i // COLS) * CELL))
+    atlas.save(path)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("aircraft", choices=FITS)
+    parser.add_argument("output")
+    args = parser.parse_args()
+    write_atlas(args.aircraft, args.output)

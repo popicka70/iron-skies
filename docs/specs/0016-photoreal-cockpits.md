@@ -27,7 +27,17 @@ geometry; the finish shader derives micro-normal detail from procedural relief.
 `AircraftVisual` loads that asset on entry to cockpit view. `SpitfireCockpit`
 binds the instruments, glass and reflector. Single player accepts
 `--cockpit-overlay` to restore the overlay and `--legacy-cockpit` for A/B review.
-Other aircraft use their existing interiors and overlays.
+The Bf 109 G-6 uses the same visibility and overlay switches for its own
+Erla cockpit. Unconverted aircraft use their existing interiors and overlays.
+
+| Type | Detailed fit | Review |
+| --- | --- | --- |
+| Spitfire LF Mk IX | High-back, Mk II reflector | Round 2 accepted by owner |
+| Bf 109 G-6 | Erla Haube, clear rear armour, Revi 16 B; 147,528 triangles, 41 GLB surfaces (3 shadow-only), one 2K atlas | In review |
+| Fw 190 A-8 | — | Not started |
+| P-51D-25 | — | Not started |
+| P-47D-25 | — | Not started |
+| Typhoon Mk Ib | — | Not started |
 
 ## Requirements and constraints
 
@@ -47,13 +57,19 @@ Other aircraft use their existing interiors and overlays.
 2. [x] Bind the live panel and keep the overlay optional.
 3. [x] Capture and measure the result.
 4. [x] Refine canopy, structure, controls and materials; capture and measure
-   the revised fit. Owner art acceptance remains open.
+   the revised fit. The owner accepted round 2 on 2026-12-03 as the fighter
+   cockpit bar.
+5. [ ] Apply that bar in order to the Bf 109 G-6 (in progress), Fw 190 A-8,
+   P-51D-25, P-47D-25 and Typhoon Mk Ib. Verify and record each fit before
+   starting the next.
 
 ## Acceptance and verification
 
 - At 1280×720, capture ground, straight flight, banked flight, sun ahead and
   behind, and close-ups of the panel and both sidewalls. Review downscaled
   copies and compare with a period reference in the private report only.
+  `--lock-cockpit-look` freezes the review angles set by `--look-yaw` and
+  `--look-pitch` (radians); `--cockpit-fov` sets the lens in degrees.
 - Compare like-for-like render telemetry with
   `python3 tools/check_render_perf.py --max-regression-pct 20 --baseline-dir "$scratch/round2/before" "$scratch/round2/revised/straight.log"`.
   Capture both sorties with `--disable-vsync --max-fps 0 --resolution 1280x720`,
@@ -99,6 +115,21 @@ The extra stand-alone fuel-pressure dial is an interpretive addition to the
 warning lamp shown in A.P.1565 Part V fig. 1. Dial scales are authored
 approximations, not calibration data.
 
+The G-6 fits the shipped Erla canopy without re-exporting the exterior. The
+pilot panel shows dynamic-pressure IAS in km/h, MSL height in metres, vertical
+speed in m/s, true heading, shaft RPM, absolute technical atmospheres (ata),
+fluid temperatures in °C, and fuel as a fraction of a nominal 400 L tank.
+The turn indication uses body yaw rate; the slip ball is a sideslip proxy.
+The inboard indicators show gear endpoint status only. Oil and fuel pressure,
+oxygen, the clock and the per-gun SZKK windows are marked `INOP`: the sim
+does not supply those readings or expose an individual rounds count for each
+window. The panel and dial face scales interpret the late fit, not a particular
+restored airframe or a set of calibration specifications.
+The cabin's low-poly shadow casters preserve shade from the principal cabin
+surfaces without drawing rivets and instrument detail into the shadow map.
+The exterior Erla bows still cast their original shadows; UV2 retains local
+contact detail across the visible structure.
+
 Diffuse sky bounce is restricted to cockpit meshes; structural shadows still
 come from the sun, and the dials do not emit light.
 
@@ -107,7 +138,8 @@ come from the sun, and the dials do not emit light.
 1. Close the remaining gap to the Paris landmark art bar: improve equipment
    shapes and material variation, especially in the lower cockpit and in
    backlight. No dedicated raster normal atlas has been baked for this
-   revision. Obtain owner sign-off before promoting this as the visual target.
+   revision. The owner accepted this visual target on 2026-12-03; a later
+   Spitfire texture pass is separate from the fighter rollout.
    Orchestrator review (2026-12-03, round 2 merged): clearly better than round 1 and
    than the 2D overlay, but it still reads as a well-made game cockpit, not a photo.
    The next pass should be texture-led: a baked high-to-low normal/AO atlas for the
@@ -127,4 +159,6 @@ come from the sun, and the dials do not emit light.
 - 2026-12-03 — `7da1141`, `563da6e`, `1c1fe9e` — replace the canopy frame
   in hero view, remodel the canopy and interior, and close the cutaway skins.
 - 2026-12-03 — round 2 review — record locked-GPU captures and the +15.79%
-  matched frame-time result; leave art acceptance open.
+  matched frame-time result; owner accepts round 2 as the rollout bar.
+- 2026-12-03 — G-6 implementation — add the Erla interior, local cabin shadow
+  casters and live metric panel; add locked pilot-eye capture framing.

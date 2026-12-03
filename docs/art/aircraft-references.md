@@ -150,6 +150,20 @@ continues to y = -1.78 m. The asset metadata now selects `Malcolm hood`.
 
 ## Messerschmitt Bf 109 G-6
 
+### Hero cockpit (spec 0016)
+
+Late G-6 with the side-hinged **Erla Haube**, rear clear armour and Revi 16 B.
+The installed exterior defines the canopy loft and bow positions; the detailed
+cockpit adds the inner flanges, glazing, hinges and armour without changing
+the exterior GLB. The museum R3 informs equipment shapes, not canopy geometry.
+
+| Source | Use | Ships |
+| --- | --- | --- |
+| Finnish Aviation Museum, [*Ohjeet MT-koneen käytöstä*](https://www.virtualpilots.fi/hist/pdf/bf109g6_finnish.pdf) (with [English translation](https://www.virtualpilots.fi/hist/pdf/bf109g6_english.pdf)) | G-6 pilot's guide; flight-instrument, engine-instrument and oxygen equipment lists | no |
+| Luftwaffe, [D. (Luft) T. 2109 G-6/U4, Teil 0, *Allgemeine Angaben*](https://www.deutsche-digitale-bibliothek.de/item/5U2CAXMZADT2NMW5RZWALWKKQNXEKR4T), February 1944; [handbook plates](https://archive.org/download/flugzeuchhandbucher/RLM%20Handbuch%20Bf%20109%20G6%20U4_text.pdf) | Supplemental cockpit installation reference only; the U4's different centreline installation is not copied | no |
+| [7./JG 108, summer 1944](https://www.worldwarphotos.info/gallery/germany/aircrafts-2/bf109/bf-109-g-canopy-erla-haube-7-jg-108-summer-1944/), wartime photograph | Erla perimeter, windscreen and rear armour relative to pilot; privately viewed | no |
+| Eric Long, NASM, [Bf 109 G-6/R3 A19600327000](https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_G-6R3_Cockpit.jpg), October 2014, CC0 | Panel groupings, Bakelite and painted metal, paired port wheels, starboard electrical enclosure and yellow fuel line; privately viewed | no |
+
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
 | Wikimedia Commons, `Category:Messerschmitt Bf 109 G` — https://commons.wikimedia.org/wiki/Category:Messerschmitt_Bf_109_G | walkaround, cowl bulges, canopy, radiator | varies | no | |
