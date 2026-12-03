@@ -152,6 +152,7 @@ with their `.LICENSE` files; they are not included in exports.
 | Forest bundles (`<theatre>/forests/`) | ODbL 1.0 (OSM); generated locally, never committed |
 | Structure kit, shaders and palettes (`StructureKit.cs`, `StructureNetwork.cs`, `structure.gdshader`, `network.gdshader`, `game/assets/structures/palettes/`) | MIT (code-generated geometry, no external assets) |
 | Structure review snapshots (`docs/media/structures/`) | CC BY 4.0; depict © OpenStreetMap contributors data and Copernicus Sentinel imagery |
+| Forest review shots (`docs/media/forests/`) | CC BY 4.0; depict © OpenStreetMap contributors data and Copernicus Sentinel-2 imagery |
 | Builds | inherit all of the above; `THIRD_PARTY_NOTICES.txt` is bundled |
 
 ## Process
