@@ -5,8 +5,8 @@ namespace IronSkies.FlightModel.Aircraft;
 /// <summary>
 /// One landing-gear leg. <see cref="ContactBody"/> is the wheel contact point in body
 /// coordinates at full extension (+X forward, +Y right, +Z down, origin at the CoG).
-/// The spring is compressed along world up at the contact point, which produces both
-/// a support force and a pitch/roll moment.
+/// The extended wheel's signed depth into the local terrain plane determines
+/// compression along the plane's normal.
 /// </summary>
 public sealed class GearLeg
 {
@@ -24,7 +24,7 @@ public sealed class GearLeg
 
     public bool Braked { get; init; } = true;
 
-    /// <summary>Tail wheel: rudder input steers it while it is on the ground.</summary>
+    /// <summary>Rudder input steers this nose or tail wheel while it is loaded.</summary>
     public bool Steerable { get; init; }
 
     public void Validate(string aircraftId, int index)

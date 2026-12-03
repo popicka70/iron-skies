@@ -1,7 +1,7 @@
 # 0011 — Aircraft roster: all major European-theatre types
 
 **Status:** proposed (systems S1–S2 and wave 1 may start once spec 0006's follow-ups merge)
-**Updated:** 2026-12-01
+**Updated:** 2026-12-03
 **Area:** flight-model, rendering, art, tools
 
 ## Goal
@@ -166,6 +166,11 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
    - [x] Add per-aircraft rotate speed and record before/after distances.
      `takeoff.rotateSpeedMs` is optional in aircraft JSON and absent means 45 m/s;
      the Ju 88, B-26B and C-47 use 1.15× their take-off-weight/flap stall speeds.
+10. [ ] Resolve takeoff roll/contact tunnelling with a shared gear model. The model
+    and pilot are implemented; the legacy distance tolerance remains an acceptance check.
+    - [x] Trace engine torque, gear normal/lateral/steering moments, aero damping and gyro.
+    - [x] Replace track/engine-count exceptions with unilateral suspension and combined-slip tyres.
+    - [x] Verify all takeoffs with a common horizon-based pilot, and exercise the pending propulsion data.
 
 ## Acceptance and verification
 
@@ -174,8 +179,11 @@ LODs, import, gallery snapshots, `dotnet test`, `check_licenses.py`) plus:
 `validation.md` measured-vs-published table within the tolerances of the existing four
 (top speed ±3 %, climb ±5 %, stall ±5 %), and an in-game review screenshot set. Systems
 S1–S6 each ship unit tests and keep existing aircraft byte-compatible (absent key = today).
-The takeoff harness must produce identical result lines for ten consecutive runs of the
-Spitfire, Ju 88, B-26B and C-47 with the Spitfire's 832 m distance unchanged.
+For step 10, compare the completion tick and physical state hash in ten runs each
+of the Ju 88 and Bf 109 and three of every other shipped type. The test only accepts
+15 m AGL while climbing at or above the configured rotation speed. Compare previously
+valid distances against the 2 % tolerance; a below-speed hop or uncontrolled
+departure is not a distance reference.
 
 Takeoff distance table from this branch (before → after):
 
@@ -191,6 +199,46 @@ Takeoff distance table from this branch (before → after):
 | B-26B | 58.6 m/s | 1,175 m / 34 s | 1,210 m / 35 s |
 | C-47 | 36.8 m/s | 783 m / 29 s | 720 m / 28 s |
 
+Rejected round-2 ground-roll experiment (historical comparison):
+
+| Aircraft | Before experiment | With track/engine-count exceptions |
+| --- | ---: | ---: |
+| Spitfire Mk IX | 832 m / 24 s | 832 m / 24 s |
+| P-51D | 810 m / 22 s | 808 m / 21 s |
+| Bf 109 G-6 | ground fail at 45 s | 1,202 m / 30 s |
+| Fw 190 A-8 | 880 m / 23 s | 880 m / 23 s |
+| P-47D | 569 m / 22 s | 569 m / 22 s |
+| Typhoon Mk Ib | 658 m / 20 s | 658 m / 20 s |
+| Ju 88 A-4 | ground fail at 45 s | 1,188 m / 32 s |
+| B-26B | 1,210 m / 35 s | 1,210 m / 35 s |
+| C-47 | 720 m / 28 s | 720 m / 28 s |
+
+Shared contact and pilot, measured to 15 m AGL while climbing at rotation speed or above.
+Completion ticks and physical state hashes matched in all 41 runs (10 each for
+the Bf 109 and Ju 88, three each for the other types). The traced run for every
+type recorded zero tunnel corrections:
+
+| Aircraft | Distance | Completion tick | Physical state hash |
+| --- | ---: | ---: | --- |
+| Spitfire Mk IX | 686 m | 5428 | `A0E1D7AC00984729` |
+| P-51D | 707 m | 5011 | `532FBD92BACA240D` |
+| Bf 109 G-6 | 805 m | 5931 | `81CA34F8A568D670` |
+| Fw 190 A-8 | 1,154 m | 6700 | `E9F2358BF5616AB9` |
+| P-47D | 1,170 m | 7894 | `D2CDB1D33B56EFF0` |
+| Typhoon Mk Ib | 880 m | 5656 | `55D01D05B9655A49` |
+| Ju 88 A-4 | 1,170 m | 7686 | `CE49AC1CCCA52746` |
+| B-26B | 1,179 m | 8487 | `2E56221098CA3E4B` |
+| C-47 | 760 m | 7283 | `3718AA3790584DA7` |
+
+The old P-47 result was a below-rotation-speed hop (40.8 m/s with a 45 m/s
+rotation gate, 29° bank). The Fw 190 and Typhoon crossed the threshold at 65°
+and 44° bank, respectively, and are not comparable wings-level takeoffs.
+The Spitfire briefly reached 47° but recovered to 6° at the gate; the P-51,
+B-26B and C-47 also reached it while climbing above rotation speed. Their
+distance differences against the latest legacy references are not waived:
+Spitfire −17.5 %, P-51 −12.5 %, B-26B −2.6 % (though within 0.4 % of its
+older 1,175 m result), and C-47 +5.6 %.
+
 ## Risks and decisions
 
 - **Drawings are the bottleneck.** Not every type has a PD/CC0 3-view; such aircraft stay in
@@ -201,6 +249,13 @@ Takeoff distance table from this branch (before → after):
   plan beyond it. The SPEC open question "third aircraft" is answered by the P-51D already
   built; Fw 190 A-8 is the first new type.
 - Pacific and carrier aircraft are out of scope (the world is Europe).
+- **Takeoff roll budget:** a millimetre of Ju 88 wheel overlap engaged the full dashpot
+  under 4.55 m/s closing speed. The old tyre law then requested full side force
+  regardless of rolling speed. At 1.59° bank the gear still produced +487 kN·m,
+  against −150 kN·m aerodynamic and −6.7 kN·m engine roll. In the Bf 109 the tyre
+  pulse occurred without propeller torque. The [shared gear law](../architecture/flight-model.md#6-ground-contact)
+  removes both track/engine-count exceptions. The pilot estimates the actual settled
+  pitch and applies the same bank, pitch-rate and climb controls to every aircraft.
 
 ## Remaining work
 
@@ -209,6 +264,15 @@ merge.
 
 ## Changelog
 
+- 2026-12-03 — replaced the narrow-track exceptions with unilateral suspension, a
+  progressive stop, combined-slip tyres and a sweep-based terrain guard. The common
+  scripted pilot and stricter climb acceptance no longer count a low-speed terrain hop
+  as takeoff; the legacy distance tolerance remains open for some types.
+- 2026-12-03 — rejected round-2 ground-roll experiment: narrow twin tyres cancel propeller roll
+  torque; deep-wheel correction precedes the legacy CoG guard without touching normal
+  contact. The takeoff pilot uses pitch-independent bank plus roll/pitch rate feedback.
+  Bf 109 1,202 m and Ju 88 1,188 m are successful; every unchanged aircraft stays within
+  2 % and Spitfire remains 832 m. New Bf 109 core roll test caps bank at 15°.
 - 2026-12-03 — S5 core (external stores and loadouts, `feature/0011-s5a-stores`): `stores.json` (15 cited types) + `StoreLoader`, per-aircraft `loadouts.json` (7 aircraft) + `LoadoutLoader`, `StoreSystem` (carried mass/drag/CoG moment, drop-tank fuel-first + jettison, deterministic free projectiles with rocket burn and ground falloff damage), `Controls.Release`/`Jettison` + net type 12 (ADR-0012 addendum). 10 `StoreReleaseTests` + 8 `StoreLoaderTests` + 9 `LoadoutLoaderTests` + 2 net tests; 426 unit tests pass; P-47 500 lb 15.0 s/1,442 m, RP-3 150→243 m/s, Cookie salvo, mass/drag deltas, determinism, zero-alloc. Roster column 6 stays unticked (S5b visuals/HUD/mission). 15 new `StoreLoaderTests`/`LoadoutLoaderTests`/`StoreReleaseTests` + 2 net.
 - 2026-12-02 — per-aircraft takeoff rotation: optional `takeoff.rotateSpeedMs`
   leaves missing aircraft at 45 m/s; 10/10 identical Spitfire (832 m), B-26B

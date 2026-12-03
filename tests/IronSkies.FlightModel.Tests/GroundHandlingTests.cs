@@ -164,6 +164,22 @@ public class GroundHandlingTests
     }
 
     [Fact]
+    public void B26b_NosewheelSteersInTheCommandedYawDirection()
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "b26b"));
+        AircraftState state = AircraftState.CreateOnGround(d, 0.0, speedMs: 10.0);
+        state.Position -= Vec3.UnitZ * 0.20;
+        var neutral = new AircraftSimulator(d, state.Clone());
+        var steered = new AircraftSimulator(d, state);
+
+        neutral.Step(Controls.Neutral, Dt);
+        steered.Step(new Controls(Rudder: 0.3), Dt);
+
+        Assert.True(steered.State.AngularVelocityBody.Z > neutral.State.AngularVelocityBody.Z + 0.001);
+    }
+
+    [Fact]
     public void B25j_SettlesLevelOnItsTricycleGear()
     {
         AircraftDefinition d = AircraftLoader.LoadFromDirectory(
@@ -203,6 +219,193 @@ public class GroundHandlingTests
         Assert.True(sim.State.VelocityEnu.Length > 15.0);
         Assert.InRange(sim.State.Position.Z, 1.0, 1.6);
         Assert.True(sim.Telemetry.OnGround);
+    }
+
+    [Theory]
+    [InlineData("bf109-g6", 45.0, false)]
+    [InlineData("ju88-a4", 51.75, true)]
+    public void FullThrottleRoll_HoldsWingsLevel(string id, double rotateSpeed, bool hasTorque)
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", id));
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+        double maximumBank = 0.0;
+        double maximumGroundTorque = 0.0;
+        double maximumGroundSpeed = 0.0;
+        double groundPitch = 0.0;
+        string? firstExcessBank = null;
+
+        for (int i = 0; i < 35 * 240; i++)
+        {
+            Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
+            double aileron = System.Math.Clamp(
+                Bank(sim.State.Orientation) * 3.0 - sim.State.AngularVelocityBody.X * 0.8,
+                -1.0, 1.0);
+            double heading = System.Math.Atan2(forward.X, forward.Y);
+            double rudder = System.Math.Clamp(
+                -heading * 0.8 - sim.State.AngularVelocityBody.Z * 0.3, -0.6, 0.6);
+            double speed = sim.Telemetry.SpeedMs;
+            bool rotate = speed > rotateSpeed;
+            double pitch = System.Math.Asin(forward.Z);
+            double pitchRate = sim.State.AngularVelocityBody.Y;
+            double elevator = rotate ? 0.14 : 0.0;
+            if (i < 2 * 240 && sim.Telemetry.OnGround)
+            {
+                groundPitch += (pitch - groundPitch) * 0.025;
+            }
+
+            if (!sim.Telemetry.OnGround
+                && sim.State.Position.Z > 0.15
+                    - d.GearLegs.Min(leg => sim.State.Orientation.Rotate(leg.ContactBody).Z))
+            {
+                elevator = System.Math.Clamp(
+                    ((rotate ? 0.20 : 0.08) - pitch) * 4.0 - pitchRate * 0.8, -1.0, 1.0);
+            }
+            else if (!rotate && i >= 2 * 240)
+            {
+                elevator = System.Math.Clamp((groundPitch + 0.025 - pitch) * 8.0 - pitchRate * 1.5,
+                    -1.0, 0.0);
+            }
+
+            sim.Step(new Controls(Elevator: elevator,
+                Aileron: aileron, Rudder: rudder, Throttle: 1.0, Mixture: 0.9), Dt);
+
+            double bank = System.Math.Abs(Bank(sim.State.Orientation));
+            maximumBank = System.Math.Max(maximumBank, bank);
+            if (bank > 15.0 * DeterministicMath.DegToRad)
+            {
+                firstExcessBank ??= $"t={i * Dt:F2}s, speed={sim.Telemetry.SpeedMs:F1} m/s, "
+                    + $"ground={sim.Telemetry.OnGround}, Z={sim.State.Position.Z:F2} m, "
+                    + $"moments gear/aero={sim.LastGearRollMoment:F0}/{sim.LastAeroRollMoment:F0} N m, "
+                    + $"heading={heading / DeterministicMath.DegToRad:F1} deg, "
+                    + $"v={sim.State.VelocityEnu}";
+            }
+            if (sim.Telemetry.OnGround)
+            {
+                maximumGroundSpeed = System.Math.Max(maximumGroundSpeed, sim.Telemetry.SpeedMs);
+                maximumGroundTorque = System.Math.Max(maximumGroundTorque,
+                    System.Math.Abs(sim.LastEngineRollMoment));
+            }
+        }
+
+        Assert.True(sim.State.IsFinite);
+        Assert.True(maximumGroundSpeed > 0.95 * rotateSpeed, $"{id}: {maximumGroundSpeed:F1} m/s");
+        Assert.Equal(hasTorque, maximumGroundTorque > 1000.0);
+        Assert.True(maximumBank <= 15.0 * DeterministicMath.DegToRad,
+            $"{id} reached {maximumBank * 180.0 / System.Math.PI:F1} degrees bank; {firstExcessBank}");
+    }
+
+    [Theory]
+    [InlineData("bf109-g6")]
+    [InlineData("ju88-a4")]
+    public void CrabbedSingleWheelTouchdown_FromOneMeterDoesNotRollOver(string id)
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", id));
+        AircraftState state = AircraftState.CreateAirborne(d, 0.0, 60.0);
+        state.Orientation *= Quat.FromAxisAngle(Vec3.UnitX, 3.0 * DeterministicMath.DegToRad);
+        state.Position = new Vec3(0.0, 0.0,
+            1.0 - d.GearLegs.Min(leg => state.Orientation.Rotate(leg.ContactBody).Z));
+        state.VelocityEnu = new Vec3(3.0, System.Math.Sqrt(60.0 * 60.0 - 9.0), 0.0);
+        var sim = new AircraftSimulator(d, state, FlatGround.Instance);
+        bool touched = false;
+        double maximumBank = 0.0;
+        double minimumForwardSpeed = 60.0;
+
+        for (int i = 0; i < 3 * 240; i++)
+        {
+            sim.Step(Controls.Neutral, Dt);
+            Assert.True(sim.LastTunnelCorrectionMeters == 0.0,
+                $"{id}: {sim.LastTunnelCorrectionMeters:F3} m correction at {i * Dt:F3}s");
+            touched |= sim.Telemetry.OnGround;
+            maximumBank = System.Math.Max(maximumBank, System.Math.Abs(Bank(state.Orientation)));
+            minimumForwardSpeed = System.Math.Min(minimumForwardSpeed, state.VelocityEnu.Y);
+            foreach (GearLeg leg in d.GearLegs)
+            {
+                double height = state.Position.Z + state.Orientation.Rotate(leg.ContactBody).Z;
+                Assert.True(height >= -1.25 * leg.MaxCompressionMeters,
+                    $"{id}: wheel depth {-height:F3} m at {i * Dt:F3}s exceeds elastic travel");
+            }
+        }
+
+        Assert.True(touched);
+        Assert.True(state.IsFinite);
+        Assert.True(maximumBank < 15.0 * DeterministicMath.DegToRad,
+            $"{id} banked {maximumBank * 180.0 / System.Math.PI:F1} degrees");
+        Assert.True(minimumForwardSpeed > 45.0, $"{id} slowed to {minimumForwardSpeed:F1} m/s");
+    }
+
+    [Fact]
+    public void ReboundingWheels_DoNotPullOnTheSurface()
+    {
+        AircraftDefinition d = AircraftDefinition.TrainingAircraft;
+        var state = AircraftState.CreateOnGround(d, 0.0);
+        state.Position -= Vec3.UnitZ * 0.06;
+        state.VelocityEnu = Vec3.UnitZ * 3.0;
+        var sim = new AircraftSimulator(d, state);
+
+        sim.Step(Controls.Neutral, Dt);
+
+        Assert.False(sim.Telemetry.OnGround);
+        Assert.InRange((3.0 - state.VelocityEnu.Z) / Dt, 9.0, 11.0);
+    }
+
+    [Fact]
+    public void TerrainStep_DoesNotHalveRollingSpeed()
+    {
+        AircraftDefinition d = AircraftDefinition.TrainingAircraft;
+        AircraftState state = AircraftState.CreateOnGround(d, 0.0, northMeters: -2.0);
+        state.VelocityEnu = new Vec3(0.0, 50.0, 0.0);
+        var sim = new AircraftSimulator(d, state, new RaisedGround());
+
+        for (int i = 0; i < 10 && sim.LastTunnelCorrectionMeters == 0.0; i++)
+        {
+            sim.Step(Controls.Neutral, Dt);
+        }
+
+        Assert.True(sim.LastTunnelCorrectionMeters > 0.4,
+            $"Expected step recovery, got {sim.LastTunnelCorrectionMeters:F2} m");
+        Assert.True(state.Position.Z > 1.5);
+        Assert.InRange(state.VelocityEnu.Y, 49.0, 51.0);
+    }
+
+    [Fact]
+    public void ReplacedPose_DoesNotLaunchFromBuriedGear()
+    {
+        AircraftDefinition d = AircraftDefinition.TrainingAircraft;
+        AircraftState state = AircraftState.CreateAirborne(d, 30.0, 40.0);
+        var sim = new AircraftSimulator(d, state);
+        var controls = new Controls(Brake: 1.0);
+        sim.Step(controls, Dt);
+        state.Position = new Vec3(0.0, 0.0, 0.05);
+        state.VelocityEnu = Vec3.Zero;
+        state.AngularVelocityBody = Vec3.Zero;
+        state.Orientation = Quat.FromHeading(0.0);
+
+        sim.Step(controls, Dt);
+
+        Assert.True(sim.LastTunnelCorrectionMeters > 0.75);
+        Assert.InRange(state.VelocityEnu.Length, 0.0, 2.0);
+        for (int i = 0; i < 2 * 240; i++)
+        {
+            sim.Step(controls, Dt);
+        }
+        Assert.True(sim.Telemetry.OnGround);
+        Assert.InRange(state.VelocityEnu.Length, 0.0, 1.0);
+    }
+
+    private sealed class RaisedGround : IGroundSurface
+    {
+        public double HeightAt(double eastMeters, double northMeters) => northMeters >= 0.0 ? 1.5 : 0.0;
+    }
+
+    private static double Bank(Quat orientation)
+    {
+        Vec3 forward = orientation.Rotate(Vec3.UnitX);
+        Vec3 horizonUp = Vec3.UnitZ - forward * forward.Z;
+        return System.Math.Atan2(orientation.Rotate(Vec3.UnitY).Dot(horizonUp),
+            -orientation.Rotate(Vec3.UnitZ).Dot(horizonUp));
     }
 
     [Fact]

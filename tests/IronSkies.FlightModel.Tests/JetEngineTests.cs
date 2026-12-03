@@ -464,13 +464,19 @@ public sealed class JetEngineTests
         AircraftDefinition d = TwinJet();
         var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 1000.0, 100.0));
         sim.SetEngineThrottle(1, 0.0); // right engine idle
-        // Spool both to max first so the left engine makes full thrust.
-        for (int i = 0; i < 30 * 240; i++)
+        // Spool the left engine to full thrust (~15 s idle to max), then read the yaw rate
+        // while the fixture is still in free air: an uncontrolled 30 s run ends in a dive
+        // near the ground, where gear contact, not the thrust asymmetry, sets the yaw.
+        double yawRate = 0.0;
+        double altitude = 0.0;
+        for (int i = 0; i < 16 * 240; i++)
         {
             sim.Step(new Controls(Throttle: 1.0, Mixture: 1.0, GearDown: 0.0), Dt);
         }
 
-        double yawRate = sim.State.AngularVelocityBody.Z;
+        yawRate = sim.State.AngularVelocityBody.Z;
+        altitude = sim.State.Position.Z;
+        Assert.True(altitude > 500.0, $"the fixture must still be in free air, z={altitude:F1}");
         Assert.True(yawRate > 0.0, $"one jet out must yaw right, got {yawRate:F6}");
     }
 }

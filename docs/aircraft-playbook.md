@@ -19,7 +19,7 @@ The Fw 190 A-8 (`fw190-a8`) is the reference for a new single-engine fighter:
   6 weapons, 7 cockpit, 8 integration + snapshots.
 - **Do not weaken determinism or physics.** No `System.Math` transcendentals,
   `float`, FMA or parallelism in the sim step. The takeoff test of existing
-  aircraft stays **832 m**.
+  aircraft stays unchanged (Spitfire **686 m** since the 2026-12-03 gear model; was 832 m).
 - **CC0/public-domain drawings only** for traced profiles. CC BY-SA is a visual
   reference and needs an owner decision (Bf 109 precedent); unknown licence = stop.
 - **A line drawing is not a recognition silhouette.** The `solid_mask` flood fill
@@ -492,7 +492,7 @@ dotnet test
 python3 -m unittest discover -s tests/python
 python3 tools/check_licenses.py
 godot --headless --path game --import
-godot --headless --path game scenes/Main.tscn -- --takeoff-test          # 832 m
+godot --headless --path game scenes/Main.tscn -- --takeoff-test          # 686 m
 godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft <id>
 ```
 
@@ -683,6 +683,12 @@ is **31 MB**.
    is only 0.23 m, so the first 0.50 m pass lost its top to the shoulder and
    its foot to the nacelle. Use the largest height that fits and move the
    national insignia aft of the wing trailing edge, not over the wing root.
+28. **A runway bounce is not a takeoff validation.** Check the tick-level bank,
+   airspeed, vertical speed and wheel clearances, not just the first reported
+   15 m AGL. Reconstruct prior-tick strut motion and split normal, tyre, aero
+   and engine moments before changing gear geometry. Use a flat drop/roll to
+   isolate the model and repeat the real runway test for terrain effects.
+   See [ground contact](architecture/flight-model.md#6-ground-contact).
 
 
 28. **Internal arrangement detail is not the same as an open outline.** The

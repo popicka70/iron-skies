@@ -119,7 +119,7 @@ string and the exported game silently flew with the default aero table (spec 000
 The aircraft `aero.csv.import` files therefore select Godot's **Keep File** importer
 (`importer="keep"`), which packs the raw CSV. Keep those `.import` files tracked, and
 verify an export with the takeoff test: the exported run must match the editor's
-distance (currently 832 m for the Spitfire).
+distance (currently 686 m for the Spitfire, since the 2026-12-03 gear model).
 
 ### Minimal package
 

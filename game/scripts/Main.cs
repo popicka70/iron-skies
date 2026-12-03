@@ -247,6 +247,7 @@ public partial class Main : Node3D
     private bool _takeoffTrace;
     private int _takeoffTraceEvery = 1;
     private double _takeoffRotateSpeedMs = 45.0;
+    private double _takeoffGroundPitch;
     private string? _structuresTestPath;
     private bool _structuresTest;
     private double _structuresAgl = 150.0;
@@ -640,8 +641,46 @@ public partial class Main : Node3D
             double heading = System.Math.Atan2(forward.X, forward.Y);
             double rudder = System.Math.Clamp(
                 -heading * 0.8 - _sim.State.AngularVelocityBody.Z * 0.3, -0.6, 0.6);
+            Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
+            Vec3 up = -_sim.State.Orientation.Rotate(Vec3.UnitZ);
+            Vec3 horizonUp = (new Vec3(0.0, 0.0, 1.0)
+                - forward * forward.Z).NormalizedOrZero();
+            double bank = horizonUp.LengthSquared > 0.5
+                ? System.Math.Atan2(right.Dot(horizonUp), up.Dot(horizonUp))
+                : 0.0;
+            double aileron = System.Math.Clamp(
+                bank * 3.0 - _sim.State.AngularVelocityBody.X * 0.8, -1.0, 1.0);
+            double pitch = System.Math.Atan2(forward.Z,
+                System.Math.Sqrt(forward.X * forward.X + forward.Y * forward.Y));
+            double pitchRate = _sim.State.AngularVelocityBody.Y;
+            double speed = _sim.Telemetry.SpeedMs;
+            bool rotate = speed > _takeoffRotateSpeedMs;
+            double takeoffElevator = rotate ? 0.14 : 0.0;
+            if (_tick == 0)
+            {
+                _takeoffGroundPitch = 0.0;
+            }
+
+            if (_tick < 2 * 240 && _sim.Telemetry.OnGround)
+            {
+                _takeoffGroundPitch += (pitch - _takeoffGroundPitch) * 0.025;
+            }
+
+            if (!_sim.Telemetry.OnGround && TakeoffGearClearance() > 0.15)
+            {
+                // Fly the attitude through bounces too; a descending airframe still needs pitch control.
+                takeoffElevator = System.Math.Clamp(
+                    ((rotate ? 0.20 : 0.08) - pitch) * 4.0 - pitchRate * 0.8, -1.0, 1.0);
+            }
+            else if (!rotate && _tick >= 2 * 240)
+            {
+                // Keep a runway bump from starting rotation before there is flying speed.
+                takeoffElevator = System.Math.Clamp(
+                    (_takeoffGroundPitch + 0.025 - pitch) * 8.0 - pitchRate * 1.5, -1.0, 0.0);
+            }
             playerControls = new Controls(
-                Elevator: _sim.Telemetry.SpeedMs > _takeoffRotateSpeedMs ? 0.10 : 0.0,
+                Elevator: takeoffElevator,
+                Aileron: aileron,
                 Rudder: rudder,
                 Throttle: 1.0,
                 GearDown: 1.0,
@@ -967,10 +1006,13 @@ public partial class Main : Node3D
                          $"ground={_sim.Telemetry.OnGround}");
             }
 
-            if (!_sim.Telemetry.OnGround && agl > 15.0)
+            // A terrain step can toss a slow aircraft above 15 m without a takeoff.
+            if (!_sim.Telemetry.OnGround && agl > 15.0
+                && _sim.Telemetry.SpeedMs >= _takeoffRotateSpeedMs && _sim.State.VelocityEnu.Z > 0.0)
             {
                 GD.Print($"[takeoff] success at {_sim.State.Position.Y - (Airfield.SouthThreshold + 120.0):F0} m " +
                          $"({seconds}s, {_sim.Telemetry.SpeedMs:F1} m/s)");
+                GD.Print($"[takeoff] finish tick={_tick} hash={_sim.State.StateHash():X16}");
                 GetTree().Quit();
             }
             else if (_sim.Telemetry.OnGround
@@ -2066,6 +2108,19 @@ public partial class Main : Node3D
         GD.Print($"[structures-test] path {path.Name} start length={path.Length:F0} m");
     }
 
+    private double TakeoffGearClearance()
+    {
+        double clearance = double.PositiveInfinity;
+        foreach (GearLeg leg in _definition.GearLegs)
+        {
+            Vec3 point = _sim.State.Position + _sim.State.Orientation.Rotate(leg.ContactBody);
+            clearance = System.Math.Min(clearance,
+                point.Z - _ground.HeightAt(point.X, point.Y));
+        }
+
+        return clearance;
+    }
+
     private void TraceTakeoffTick(Controls controls, double frameDt, int stepInFrame)
     {
         var gear = new StringBuilder();
@@ -2099,6 +2154,25 @@ public partial class Main : Node3D
             + $"{controls.Radiator.ToString("R", CultureInfo.InvariantCulture)},"
             + $"{controls.Brake.ToString("R", CultureInfo.InvariantCulture)},"
             + $"{controls.Mixture.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"vel={_sim.State.VelocityEnu.X.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.VelocityEnu.Y.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.VelocityEnu.Z.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"att={_sim.State.Orientation.X.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.Orientation.Y.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.Orientation.Z.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.Orientation.W.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"omega={_sim.State.AngularVelocityBody.X.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.AngularVelocityBody.Y.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.State.AngularVelocityBody.Z.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"moments={_sim.LastEngineRollMoment.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.LastGearRollMoment.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.LastAeroRollMoment.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.LastGyroRollMoment.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"gearMoments={_sim.LastGearVerticalRollMoment.ToString(
+                "R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.LastGearLateralRollMoment.ToString("R", CultureInfo.InvariantCulture)},"
+            + $"{_sim.LastGearSteeringRollMoment.ToString("R", CultureInfo.InvariantCulture)} "
+            + $"tunnel={_sim.LastTunnelCorrectionMeters.ToString("R", CultureInfo.InvariantCulture)} "
             + $"gear={gear} obstacleQueries={_takeoffObstacles?.Queries ?? 0} "
             + $"obstacleHits={_takeoffObstacles?.Hits ?? 0} "
             + $"crashed={_sim.Crashed} hash={_sim.State.StateHash():X16}");
