@@ -55,6 +55,11 @@ Implemented state on this branch:
   `--heading` sets the spawn heading; `--legacy-far` reproduces the old base mesh
   and exponential fog for matched captures; `--no-fullscreen` renders evidence at
   the requested `--resolution` without touching the saved user setting.
+- `game/scripts/World/ViewRangeController.cs` — the altitude/weather range logic
+  (both altitude curves, Koschmieder fog, far plane, `[view]` log) shared by
+  `Main.cs` and the multiplayer `MultiplayerMain.cs` client, so the MP client gets
+  the same far terrain, outer band and haze (it no longer uses the legacy
+  exponential fog / fixed 120 km far plane).
 - `tools/view_range_review.gd` — static evidence camera in the floating-origin frame.
 - `docs/media/view-range/*-compare.jpg` — matched before/after captures.
 
@@ -238,3 +243,11 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
   weather message carries the visibility (old layouts parse). Absent key = altitude curve
   bit-identical. 485 tests; takeoff 634 m; mission landed=1; calm outer 100 km / stormy
   30 km; 200 km at 6,000 m AGL in calm.
+- 2026-12-03 — multiplayer client (this branch) — the MP client reuses the extracted
+  `ViewRangeController` (game/scripts/World/ViewRangeController.cs): camera-centred far
+  LOD, altitude/weather outer band, far plane and depth haze now follow the local
+  aircraft and the received preset instead of the fixed 120 km far plane and legacy
+  0.000035 exponential fog. The `[view]` line is logged after the weather message
+  (stormy: visibility 9 km / outer 30 km; calm: 80 km / 118 km at 1,500 m AGL). The SP
+  `[view]` log is bit-identical before/after the refactor (calm/stormy/6,000 m).
+  529 tests; takeoff 634 m; mission landed=1; net smoke 2 clients.
