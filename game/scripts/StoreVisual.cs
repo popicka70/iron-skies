@@ -468,10 +468,12 @@ public sealed partial class StoreVisual : Node3D
             }
 
             e.Age += delta;
-            float t = (float)Math.Clamp(e.Age / 0.4, 0.0, 1.0);
-            e.Flash.Scale = Vector3.One * (1.0f + t * 6.0f);
-            e.Flash.Transparency = t;
-            if (e.Age > 4.0)
+            // A 500 lb bomb throws a large, short-lived fireball: expand to ~60 m radius
+            // over half a second so it dominates the 150 m detonation camera, then fade.
+            float t = (float)Math.Clamp(e.Age / 0.5, 0.0, 1.0);
+            e.Flash.Scale = Vector3.One * (1.0f + t * 59.0f);
+            e.Flash.Transparency = t * 0.5f;
+            if (e.Age > 5.0)
             {
                 e.Root.Visible = false;
                 e.Alive = false;
@@ -534,8 +536,8 @@ public sealed partial class StoreVisual : Node3D
 
         slot.Smoke = new CpuParticles3D
         {
-            Amount = 48,
-            Lifetime = 4.0f,
+            Amount = 80,
+            Lifetime = 5.0f,
             Emitting = false,
             LocalCoords = false,
             Direction = new Vector3(0.0f, 1.0f, 0.0f),
@@ -543,8 +545,8 @@ public sealed partial class StoreVisual : Node3D
             InitialVelocityMin = 3.0f,
             InitialVelocityMax = 7.0f,
             Gravity = new Vector3(0.0f, 2.5f, 0.0f),
-            ScaleAmountMin = 1.5f,
-            ScaleAmountMax = 4.5f,
+            ScaleAmountMin = 2.0f,
+            ScaleAmountMax = 6.0f,
             Mesh = new QuadMesh
             {
                 Material = new StandardMaterial3D

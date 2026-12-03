@@ -279,6 +279,28 @@ public partial class Main : Node3D
     private string _strikeStoresBefore = "";
     private string _strikeStoresAfter = "";
     private bool _strikeAfterCaptured;
+    // Procedural supply-truck visuals at the strike targets (spec 0011 S5b rework goal 2):
+    // a 1944 6.0 x 2.3 x 2.7 m truck (Opel Blitz class) so the ground cluster reads at the
+    // detonation/aftermath camera range. Static world objects, repositioned with the origin.
+    private readonly List<(Node3D Node, Vec3 Position)> _strikeTrucks = new();
+    // Strike-test screenshot sequence (spec 0011 S5b rework goal 2): four framed captures
+    // (release / falling / detonation / aftermath) at scripted ticks with scripted cameras.
+    private string? _strikeShotsDir;
+    private readonly List<StrikeShot> _strikeShots = new();
+    private int _strikeDetonationTick = -1;
+    private int _strikeReportTick = -1;
+    private Vector3? _camPosOverride;
+    private Vector3? _camTargetOverride;
+
+    private enum StrikeShotKind { Release, Falling, Detonation, Aftermath }
+
+    private sealed class StrikeShot
+    {
+        public required StrikeShotKind Kind;
+        public required string File;
+        public int Tick;
+        public bool Captured;
+    }
     private bool _damageTest;
     private bool _takeoffTest;
     private bool _takeoffTrace;
@@ -385,7 +407,14 @@ public partial class Main : Node3D
         _airStart = HasUserFlag("--air-start");
         _telemetryEnabled = HasUserFlag("--telemetry");
         _missionTest = HasUserFlag("--mission-test") || HasUserFlag("--hunt-test");
-        _strikeTest = HasUserFlag("--strike-test");
+        _strikeShotsDir = ReadUserOption("--strike-shots");
+        if (_strikeShotsDir is not null)
+        {
+            string shotsDir = ProjectSettings.GlobalizePath(_strikeShotsDir);
+            System.IO.Directory.CreateDirectory(shotsDir);
+        }
+
+        _strikeTest = HasUserFlag("--strike-test") || _strikeShotsDir is not null;
         _damageTest = HasUserFlag("--damage-test");
         _takeoffTest = HasUserFlag("--takeoff-test");
         _formationTest = HasUserFlag("--formation-test");
@@ -954,6 +983,23 @@ public partial class Main : Node3D
                 {
                     _strikeDetonations.Add(_sim.Stores.DetonationAt(i).Position);
                 }
+
+                // Schedule the detonation/aftermath shots off the first detonation tick.
+                if (detonations > 0 && _strikeDetonationTick < 0)
+                {
+                    _strikeDetonationTick = _tick;
+                    if (_strikeShotsDir is not null)
+                    {
+                        // detonation.jpg 0.2 s after impact; aftermath.jpg 5 s later.
+                        ScheduleStrikeShot(StrikeShotKind.Detonation, _strikeDetonationTick + 48);
+                        int aftermath = _strikeDetonationTick + 1200;
+                        ScheduleStrikeShot(StrikeShotKind.Aftermath, aftermath);
+                        if (aftermath + 60 > _strikeReportTick)
+                        {
+                            _strikeReportTick = aftermath + 60;
+                        }
+                    }
+                }
             }
             _playerTarget.Health = DeterministicMath.Clamp(
                 _playerTarget.Health - _sim.Damage.StructuralBurnPerSecond * PhysicsDt,
@@ -978,6 +1024,7 @@ public partial class Main : Node3D
         _aircraft.GlobalTransform = SimBridge.ToGodot(
             _sim.State.Orientation, _sim.State.Position, _renderOrigin);
         _aircraft.UpdateFrom(_sim, delta);
+        UpdateStrikeTrucks();
         _storeVisual.Update(
             _sim, _aircraft.GlobalTransform, _renderOrigin, delta,
             _storeHud.StationRemaining);
@@ -1259,6 +1306,12 @@ public partial class Main : Node3D
             return;
         }
 
+        // Strike-test shots must be checked every frame, before the 10 Hz HUD early-return.
+        if (_strikeShotsDir is not null)
+        {
+            UpdateStrikeShots();
+        }
+
         EmitTelemetry(delta);
 
         // The HUD is not a hot path: update it at 10 Hz and reuse one builder.
@@ -1451,7 +1504,7 @@ public partial class Main : Node3D
         }
     }
 
-    private async void CaptureScreenshot(string path)
+    private async void CaptureScreenshot(string path, bool quit = true)
     {
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         Image image = GetViewport().GetTexture().GetImage();
@@ -1465,7 +1518,10 @@ public partial class Main : Node3D
             GD.Print($"Screenshot written to {path}");
         }
 
-        GetTree().Quit();
+        if (quit)
+        {
+            GetTree().Quit();
+        }
     }
 
     private void UpdateHud()
@@ -1806,6 +1862,14 @@ public partial class Main : Node3D
             _strikeReleased = true;
             _strikeReleaseTick = _tick;
             _strikeReleaseEast = _sim.State.Position.X;
+            _strikeReportTick = _strikeReleaseTick + StrikeReportDelayTicks;
+            if (_strikeShotsDir is not null)
+            {
+                // release.jpg 0.3 s after release; falling.jpg halfway down the ~7.3 s fall.
+                ScheduleStrikeShot(StrikeShotKind.Release, _strikeReleaseTick + 72);
+                ScheduleStrikeShot(StrikeShotKind.Falling, _strikeReleaseTick + 876);
+            }
+
             GD.Print($"[strike-test] release tick={_tick} north={north:F1} "
                 + $"alt={_sim.State.Position.Z:F1} speed={_sim.Telemetry.SpeedMs:F1} "
                 + $"stores_before='{_strikeStoresBefore}'");
@@ -1818,9 +1882,7 @@ public partial class Main : Node3D
             GD.Print($"[strike-test] stores_after='{_strikeStoresAfter}'");
         }
 
-        bool releasedAndSettled = _strikeReleaseTick >= 0
-            && _tick >= _strikeReleaseTick + StrikeReportDelayTicks;
-        if (!_strikeReported && (releasedAndSettled || _tick >= 4800))
+        if (!_strikeReported && _strikeReportTick >= 0 && _tick >= _strikeReportTick)
         {
             _strikeReported = true;
             int hits = 0;
@@ -1872,6 +1934,143 @@ public partial class Main : Node3D
         _storeHud.AppendTo(sb);
         string line = sb.ToString();
         return line.Length > 0 ? line.TrimEnd('\n') : "(no stores)";
+    }
+
+    private void ScheduleStrikeShot(StrikeShotKind kind, int tick)
+    {
+        string file = kind switch
+        {
+            StrikeShotKind.Release => "release.jpg",
+            StrikeShotKind.Falling => "falling.jpg",
+            StrikeShotKind.Detonation => "detonation.jpg",
+            _ => "aftermath.jpg",
+        };
+        _strikeShots.Add(new StrikeShot { Kind = kind, File = file, Tick = tick });
+        GD.Print($"[strike-shots] scheduled {file} tick={tick}");
+    }
+
+    /// <summary>
+    /// Sets the scripted camera for the next strike-test shot (spec 0011 S5b rework goal 2)
+    /// in the half second before its tick, so the capture at the tick uses the framed view.
+    /// </summary>
+    private void UpdateStrikeShotCamera()
+    {
+        _camPosOverride = null;
+        _camTargetOverride = null;
+        if (_strikeShotsDir is null || _strikeShots.Count == 0)
+        {
+            return;
+        }
+
+        StrikeShot? next = null;
+        for (int i = 0; i < _strikeShots.Count; i++)
+        {
+            StrikeShot s = _strikeShots[i];
+            if (s.Captured)
+            {
+                continue;
+            }
+
+            if (next is null || s.Tick < next.Tick)
+            {
+                next = s;
+            }
+        }
+
+        if (next is null || _tick < next.Tick - 120 || _tick > next.Tick + 20)
+        {
+            return;
+        }
+
+        switch (next.Kind)
+        {
+            case StrikeShotKind.Release:
+                ComputeReleaseCamera();
+                break;
+            case StrikeShotKind.Falling:
+                ComputeFallingCamera();
+                break;
+            default:
+                ComputeGroundCamera();
+                break;
+        }
+    }
+
+    private void ComputeReleaseCamera()
+    {
+        Vector3 planePos = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
+        Basis basis = SimBridge.ToGodot(_sim.State.Orientation);
+        // 15 m behind, 5 m below and 4 m to the right: both bombs visible under the wings.
+        _camPosOverride = planePos + basis.Z * 15.0f - Vector3.Up * 5.0f + basis.X * 4.0f;
+        _camTargetOverride = planePos;
+    }
+
+    private void ComputeFallingCamera()
+    {
+        Vec3 b0 = _sim.Stores.FallingPositionAt(0);
+        Vec3 b1 = _sim.Stores.FallingCount > 1 ? _sim.Stores.FallingPositionAt(1) : b0;
+        Vec3 bombMid = new Vec3(
+            (b0.X + b1.X) * 0.5, (b0.Y + b1.Y) * 0.5, (b0.Z + b1.Z) * 0.5);
+        Vector3 bombG = SimBridge.ToGodot(bombMid, _renderOrigin);
+        Vector3 clusterG = SimBridge.ToGodot(ClusterCenter(), _renderOrigin);
+        // 60 m to the side (east) and 220 m back (south) of the bombs at their altitude,
+        // looking between the bombs and the ground cluster so both are in frame.
+        _camPosOverride = bombG + new Vector3(60.0f, 0.0f, 220.0f);
+        _camTargetOverride = (bombG + clusterG) * 0.5f;
+    }
+
+    private void ComputeGroundCamera()
+    {
+        Vector3 clusterG = SimBridge.ToGodot(ClusterCenter(), _renderOrigin);
+        // 150 m south of the cluster, 40 m above the ground, looking at it: the flash and
+        // smoke column dominate the frame (and the destroyed trucks in the aftermath).
+        _camPosOverride = clusterG + new Vector3(0.0f, 40.0f, 150.0f);
+        _camTargetOverride = clusterG;
+    }
+
+    private Vec3 ClusterCenter()
+    {
+        if (_missionTargets.Count == 0)
+        {
+            return new Vec3(906.0, 7150.0, 0.0);
+        }
+
+        double x = 0.0;
+        double y = 0.0;
+        double z = 0.0;
+        for (int i = 0; i < _missionTargets.Count; i++)
+        {
+            Vec3 p = _missionTargets[i].Position;
+            x += p.X;
+            y += p.Y;
+            z += p.Z;
+        }
+
+        int n = _missionTargets.Count;
+        return new Vec3(x / n, y / n, z / n);
+    }
+
+    private void UpdateStrikeShots()
+    {
+        for (int i = 0; i < _strikeShots.Count; i++)
+        {
+            StrikeShot s = _strikeShots[i];
+            // Capture on the first frame at or after the shot tick (a frame hitch can make
+            // the fixed step jump by two, so an exact-equality test would miss the shot).
+            if (s.Captured || s.Tick > _tick)
+            {
+                continue;
+            }
+
+            s.Captured = true;
+            string path = System.IO.Path.Combine(_strikeShotsDir!, s.File);
+            Vector3 cam = _camera.GlobalPosition;
+            string target = _camTargetOverride is { } t
+                ? $"({t.X:F1},{t.Y:F1},{t.Z:F1})" : "(chase)";
+            GD.Print($"[strike-shots] capture {s.File} tick={_tick} "
+                + $"cam=({cam.X:F1},{cam.Y:F1},{cam.Z:F1}) target={target}");
+            CaptureScreenshot(path, quit: false);
+        }
     }
 
     private MissionState CreateHuntMission() => new()
@@ -2464,6 +2663,11 @@ public partial class Main : Node3D
         _strikeStoresBefore = "";
         _strikeStoresAfter = "";
         _strikeDetonations.Clear();
+        _strikeDetonationTick = -1;
+        _strikeReportTick = -1;
+        _strikeShots.Clear();
+        _camPosOverride = null;
+        _camTargetOverride = null;
 
         BuildStoreHud();
 
@@ -3330,6 +3534,14 @@ public partial class Main : Node3D
 
     private void AddTargets(AircraftSimulator sim)
     {
+        // Free any trucks from a previous reset before rebuilding the cluster.
+        for (int i = 0; i < _strikeTrucks.Count; i++)
+        {
+            _strikeTrucks[i].Node.QueueFree();
+        }
+
+        _strikeTrucks.Clear();
+
         // Three supply trucks parked together on open ground east of the airfield and
         // north of the runway clear zone (spec 0011 S5b goal 5). The tight cluster lets
         // a single well-placed pair of 500 lb bombs (15 m blast radius) destroy the dump.
@@ -3357,7 +3569,84 @@ public partial class Main : Node3D
             if (_strikeStart)
             {
                 _missionTargets.Add(target);
+                // A visible truck at the target so the cluster reads at camera range
+                // (spec 0011 S5b rework goal 2). The 1.5 m target height is the aim point.
+                Node3D truck = BuildTruck();
+                AddChild(truck);
+                _strikeTrucks.Add((truck, new Vec3(e, n, ground)));
             }
+        }
+    }
+
+    /// <summary>
+    /// A simple procedural 1944 supply truck (Opel Blitz class, 6.0 x 2.3 x 2.7 m): a
+    /// chassis, a front cab and a rear cargo bed on six wheels, in military olive. No new
+    /// art files (spec 0011 S5b rework goal 2). The local origin is the ground contact
+    /// point; the caller sets the world position.
+    /// </summary>
+    private Node3D BuildTruck()
+    {
+        var root = new Node3D { Name = "SupplyTruck" };
+        var material = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.32f, 0.34f, 0.27f),
+            Roughness = 0.85f,
+            Metallic = 0.05f,
+        };
+        var tyre = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.08f, 0.08f, 0.08f),
+            Roughness = 0.95f,
+        };
+
+        // Chassis rail (length along Z, 5.8 m).
+        AddBox(root, material, new Vector3(2.2f, 0.35f, 5.8f), new Vector3(0.0f, 0.55f, 0.0f));
+        // Front cab (z -3.0..-1.2), 2.2 wide, up to 2.7 m.
+        AddBox(root, material, new Vector3(2.2f, 2.2f, 1.8f), new Vector3(0.0f, 1.5f, -2.1f));
+        // Rear cargo bed (z -1.0..3.0), 2.3 wide, 1.6 tall.
+        AddBox(root, material, new Vector3(2.3f, 1.6f, 4.0f), new Vector3(0.0f, 1.5f, 1.0f));
+
+        // Six wheels (radius 0.5, width 0.3), axles along X.
+        float[] axles = { -2.1f, 1.1f, 2.2f };
+        for (int a = 0; a < axles.Length; a++)
+        {
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var wheel = new MeshInstance3D
+                {
+                    Mesh = new CylinderMesh
+                    {
+                        TopRadius = 0.5f, BottomRadius = 0.5f, Height = 0.3f,
+                        RadialSegments = 12,
+                    },
+                    MaterialOverride = tyre,
+                };
+                wheel.RotationDegrees = new Vector3(0.0f, 0.0f, 90.0f);
+                wheel.Position = new Vector3(s * 1.05f, 0.5f, axles[a]);
+                root.AddChild(wheel);
+            }
+        }
+
+        return root;
+    }
+
+    private static void AddBox(Node3D root, Material material, Vector3 size, Vector3 pos)
+    {
+        var box = new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = size },
+            MaterialOverride = material,
+        };
+        box.Position = pos;
+        root.AddChild(box);
+    }
+
+    private void UpdateStrikeTrucks()
+    {
+        for (int i = 0; i < _strikeTrucks.Count; i++)
+        {
+            (Node3D node, Vec3 position) = _strikeTrucks[i];
+            node.GlobalPosition = SimBridge.ToGodot(position, _renderOrigin);
         }
     }
 
@@ -3878,6 +4167,16 @@ public partial class Main : Node3D
         if (_cockpitLight is not null)
         {
             _cockpitLight.Visible = _cameraMode == CameraMode.Cockpit;
+        }
+
+        // A scripted strike-test shot overrides the chase camera in the half second before
+        // its capture tick (spec 0011 S5b rework goal 2).
+        UpdateStrikeShotCamera();
+        if (_camPosOverride is not null && _camTargetOverride is not null)
+        {
+            _camera.GlobalPosition = _camPosOverride.Value;
+            _camera.LookAt(_camTargetOverride.Value, Vector3.Up);
+            return;
         }
 
         if (_cameraMode == CameraMode.Top)
