@@ -24,18 +24,23 @@ Godot 4.7 Vulkan Forward+ with:
 - physically based sky shader with sun/moon and atmospheric scattering,
 - shadow cascades + contact shadows for cockpit detail,
 - TAA and FSR 2.2 upscaling; MSAA off in favour of post AA.
-- Camera depth range: 0.05 m near in the cockpit, 1.0 m externally, both against a
-  120 km far plane. Keep far/near below roughly 3×10⁶: the clustered light culler
-  intersects the frustum planes in float, and the former 6,000 km far plane (1.2×10⁸
-  with a 0.05 m near) degenerated it (`create_frustum_points`) and blanked cockpit view.
-  `tools/cockpit_smoke_test.sh` is the guard.
+- Camera depth range: 0.05 m near in the cockpit, 1.0 m externally. The far plane
+  follows the altitude-dependent view range (spec 0015): at least 120 km and
+  `outerRange + 15 km`, i.e. 165 km at 6,000 m. Keep far/near below roughly 3.3×10⁶:
+  the clustered light culler intersects the frustum planes in float, and the former
+  6,000 km far plane (1.2×10⁸ with a 0.05 m near) degenerated it
+  (`create_frustum_points`) and blanked cockpit view. `tools/cockpit_smoke_test.sh`
+  is the guard; it passes at the 165 km / 0.05 m worst case.
 
 ## 3. Atmosphere and weather
 
 - **Sky:** Preetham/Hosek-style scattering; sun/moon driven by date and theatre
   coordinates; stars and Milky Way at night.
 - **Aerial perspective:** distance/height fog tuned per weather preset, tinted by sun
-  direction; haze density from humidity.
+  direction; haze density from humidity. The default clear preset uses Godot depth
+  fog (begin at 55 % of the view range, end at the range, curve exponent 2) plus
+  aerial perspective, so the near field stays clear and ridges at 80–150 km turn
+  blue-grey rather than being cut off.
 - **Clouds:** two systems:
   1. a raymarched volumetric layer (custom shader), ~64 steps, blue-noise offset,
      temporal reprojection — for cumulus decks and overcast;

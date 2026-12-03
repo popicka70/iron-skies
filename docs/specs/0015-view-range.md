@@ -18,7 +18,7 @@ Done means:
 - The far mesh is seam-free against the 1 km near chunks, applies earth curvature
   (≈785 m at 100 km) and fades into aerial perspective rather than ending at a hard
   edge.
-- Outer range and fog follow altitude (≈40 km at 0–500 m AGL, 100 km at 3,000 m,
+- Outer range and fog follow altitude (100 km at 0–500 m AGL, 125 km at 3,000 m,
   150 km at 6,000 m+); the camera far plane follows while cockpit depth precision
   stays inside the documented bound.
 - Matched captures prove the Alps from Munich, Monte Rosa from the Po plain, the
@@ -27,19 +27,41 @@ Done means:
 
 ## Current state
 
-`game/scripts/World/TerrainWorld.cs` builds 1 km chunks only inside
+Baseline (main before this branch): `TerrainWorld.cs` builds 1 km chunks only inside
 `NearRadiusMeters = 10_000` (LOD steps 25–200 m) and covers everything beyond with
 one `TerrainBase` mesh of roughly 200 × 200 quads. On the 4,000 km Europe map that
-is a 20 km step, and the mesh is lowered 50 m (line ~116) and discarded inside a
-7.5 km cutout. Mountains further than ~10 km are therefore flattened away. A
+is a 20 km step, and the mesh is lowered 50 m and discarded inside a 7.5 km cutout.
+Mountains further than ~10 km are therefore flattened away. A
 `MountainPatchManager` streams 50 m mountain patches within 75 km and the height
 stack has 30/90 m tiles plus 250 m and 500 m continental layers, but none of that
-resolution reached the far mesh.
+resolution reached the far mesh. `Main.cs` uses a fixed 120 km far plane, a 0.000035
+exponential fog and no altitude dependence.
 
-`game/scripts/Main.cs` uses a 120 km far plane (`MaxViewDistance`), a 0.000035
-exponential fog and a fixed environment; there is no altitude dependence. The
-geometric horizon is 80 km at 500 m, 196 km at 3,000 m and 276 km at 6,000 m, so the
-current far plane and fog hide the ranges the owner asked for.
+Implemented state on this branch:
+
+- `game/scripts/World/FarTerrainLod.cs` — one camera-centred polar grid from 7 km to
+  the altitude range. 256 shared angular columns (seam-free), radial spacing ≈500 m
+  (7–25 km), 1.5 km (25–60 km) and 2.5 km+ (60–150 km). Height sampling is spread
+  over frames (2,048 vertices/frame) from `TerrainWorld`'s composed map; positions,
+  normals and the `ArrayMesh` are built on one background thread. Inner skirt plus an
+  8 m inner bias under the 10 km near chunks.
+- `game/assets/shaders/terrain.gdshader` / `water_plane.gdshader` — earth curvature
+  `drop = d²/2R` relative to the camera (785 m at 100 km), ramped in over 8–16 km so
+  the near field stays flat; the sea plane is subdivided 128 × 128.
+- `game/scripts/Main.cs` — altitude bands 100 km at ≤500 m AGL, 125 km at 3,000 m,
+  150 km at 6,000 m; depth fog + aerial perspective; far plane
+  `max(120 km, outer + 15 km)`; telemetry fields `viewOuterKm`, `farPlaneKm`,
+  `farVerts`, `farTris`, `farSampleMs`, `farBuildMs`, `farMb`, `farRebuilds`.
+  `--heading` sets the spawn heading; `--legacy-far` reproduces the old base mesh
+  and exponential fog for matched captures; `--no-fullscreen` renders evidence at
+  the requested `--resolution` without touching the saved user setting.
+- `tools/view_range_review.gd` — static evidence camera in the floating-origin frame.
+- `docs/media/view-range/*-compare.jpg` — matched before/after captures.
+
+Measured far mesh: 19,968 vertices / 39,424 triangles / 0.91 MB at 100 km;
+22,784 / 45,056 / 1.04 MB at 125 km; 24,064 / 47,616 / 1.10 MB at 150 km. Sampling
+31.9–41.3 ms spread over 10–12 frames (≤3.4 ms/frame); mesh build 4.4–6.1 ms on the
+worker. One draw call replaces the base mesh (low-level draw calls 1,462 → 1,458).
 
 ## Requirements and constraints
 
@@ -58,12 +80,15 @@ current far plane and fog hide the ranges the owner asked for.
 - Stream: height sampling is spread over frames (bounded samples per frame) and
   mesh/normal construction runs on one background thread. Bounded memory
   (≈1 MB mesh, one mesh resident), zero steady-state per-frame allocations.
-- Altitude bands: 40 km at ≤500 m AGL, 100 km at 3,000 m, 150 km at 6,000 m, linear
-  between. Render to 150 km, not the 276 km geometric horizon: at that distance the
+- Altitude bands: 100 km at ≤500 m AGL, 125 km at 3,000 m, 150 km at 6,000 m, linear
+  between. The brief's 40 km low band was illustrative; the Zugspitze is 92 km from
+  Munich and the owner asked for 80–100 km mountains from low level too, so the low
+  band starts at 100 km. Denser low-altitude haze keeps the near field unchanged.
+  Render to 150 km, not the 276 km geometric horizon: at that distance the
   fog/aerial perspective is effectively opaque, so more geometry buys nothing.
-- Camera far plane = outer range + 15 km (max 165 km); near plane stays 0.05 m in
-  the cockpit and 1 m outside. Keep far/near ≤ ~3.3×10⁶ and re-run
-  `tools/cockpit_smoke_test.sh`.
+- Camera far plane = max(120 km, outer range + 15 km), i.e. 165 km at 6,000 m; near
+  plane stays 0.05 m in the cockpit and 1 m outside. Keep far/near ≤ ~3.3×10⁶ and
+  re-run `tools/cockpit_smoke_test.sh` plus a 6,000 m cockpit capture.
 - Physics, determinism, multiplayer ground queries and package contents are
   untouched. No new data, so no licence or size change.
 - Do not modify the water lane files (`WaterwayData.cs`, `WaterwayStreamer.cs`,
@@ -73,15 +98,15 @@ current far plane and fog hide the ranges the owner asked for.
 
 1. [x] Write this spec, add it to the spec index and record the diagnosed current
    state.
-2. [ ] Replace the base mesh with the far LOD: `FarTerrainLod.cs`, TerrainWorld
+2. [x] Replace the base mesh with the far LOD: `FarTerrainLod.cs`, TerrainWorld
    integration, curvature in the terrain and sea shaders, inner skirt/bias,
    incremental sampling + background meshing, diagnostics and telemetry.
-3. [ ] Altitude-dependent view range: range mapping, depth fog + aerial
+3. [x] Altitude-dependent view range: range mapping, depth fog + aerial
    perspective, camera far plane, cockpit depth check.
-4. [ ] Evidence: matched before/after captures at 500/3,000/6,000 m AGL (Alps,
+4. [x] Evidence: matched before/after captures at 500/3,000/6,000 m AGL (Alps,
    Monte Rosa, Pyrenees) and the Normandy low-level regression, render-perf
    comparison, memory numbers.
-5. [ ] Update the architecture docs, AGENTS current state and the remaining work.
+5. [x] Update the architecture docs, AGENTS current state and the remaining work.
 
 ## Acceptance and verification
 
@@ -97,26 +122,53 @@ godot --headless --path game scenes/Main.tscn -- --mission-test   # landed=1
 Matched captures (GPU lock, 1280×720, downscale before looking):
 
 ```bash
-flock /tmp/iron-skies-gpu.lock godot --path game --resolution 1280x720 -- \
-  --theatre europe-1944 --air-start --spawn-east 892017 --spawn-north -20180 \
-  --altitude 1000 --heading 199 --screenshot <before-or-after>.png \
-  --screenshot-delay 8 --no-hud --legacy-far          # before only
+flock /tmp/iron-skies-gpu.lock \
+  godot --path game --resolution 1280x720 \
+    --script tools/view_range_review.gd -- \
+    --theatre europe-1944 --air-start --bandits 0 --wingmen 0 \
+    --spawn-east <e> --spawn-north <n> --altitude <msl> --heading <az> \
+    --no-hud --no-fullscreen --legacy-far \
+    --review <before.png> <e> <n> <msl> <az> <pitch> 60
 ```
 
-The same command without `--legacy-far` is the after capture. Sites: Munich
-(892017, −20180) → Zugspitze bearing 199°, Turin (649724, −408613) → Monte Rosa
-bearing 351°, Toulouse (167178, −617669) → Pyrenees bearing 208°, Normandy
-airfield (5572, −13158) low level. `--legacy-far` reproduces the old base mesh and
-exponential fog for a matched baseline; it is diagnostic and off by default.
+Remove `--legacy-far` for the after capture. Sites: west of Munich
+(884017, −20180) at 1,020 m MSL (493 m AGL) → Zugspitze bearing 199°; Munich
+(892017, −20180) at 3,520 / 6,520 m MSL (3,003 / 6,003 m AGL); Turin
+(649724, −408613) at 3,250 m MSL (3,001 m AGL) → Monte Rosa bearing 351°; south of
+Toulouse (167178, −647669) at 3,150 m MSL (2,908 m AGL) → Pyrenees bearing 208°;
+Normandy airfield (5572, −13158) at 350 m MSL (264 m AGL). Visible ridges:
+Zugspitze 92 km, Monte Rosa 102 km, Aneto/Pyrenees ~100 km. The after captures show
+the Alps/Pyrenees as snow-flecked blue-grey ridge lines; the matched before
+captures show a flat hazy plain.
 
-Frame time:
+Measured gates on this branch:
+
+- `dotnet test` — 460 passed / 0 failed.
+- `dotnet build game/IronSkies.Game.csproj` — 0 warnings, 0 errors.
+- `--takeoff-test` — `success at 686 m (22s, 58.8 m/s)`, hash `A0E1D7AC00984729`.
+- `--mission-test` — `complete=True failed=False objective0=3/3 landed=1`.
+- `./tools/net_smoke_test.sh 7871` — passed, 2 clients, 30 Hz snapshots.
+- `python3 tools/check_licenses.py` — all assets registered.
+- `tools/cockpit_smoke_test.sh` — passed; a 6,000 m cockpit capture at a 165 km far
+  plane wrote a 537 KB screenshot with zero `create_frustum_points` errors.
+
+Frame time (`--disable-vsync --max-fps 0`, 1280×720, same camera):
 
 ```bash
-python3 tools/check_render_perf.py --baseline-dir <before> <after>/normandy-low.log
+python3 tools/check_render_perf.py --baseline-dir <before> --max-regression-pct 10 \
+  <after>/normandy-low.log <after>/alps-6000.log
 ```
 
-Expect ≤10 % regression at the low-level Normandy start; report the high-altitude
-cost separately. Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`,
+- Normandy low level: before 1.52 ms / 638 fps, after 1.39 ms / 677 fps,
+  **−8.55 %** (budget ≤10 %); draws 1,462 → 1,458, primitives 706,935 → 675,090,
+  video memory 1,553.1 → 1,554.4 MB.
+- Alps 6,000 m: before 1.19 ms / 798 fps, after 1.19 ms / 778 fps, **0.00 %**;
+  draws 239 both, primitives 1.17 M → 1.14 M, video memory 1,943.9 → 1,944.9 MB.
+- A previous matched run on the same branch measured −1.35 % low and +9.62 % high:
+  run-to-run noise on this box is comparable to the far-field cost, and every run
+  stays inside the 10 % budget.
+
+Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
 `farSampleMs`, `farBuildMs`, `farMb`, `farRebuilds` and `agl`.
 
 ## Risks and decisions
@@ -140,6 +192,12 @@ cost separately. Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`,
 - **Render to 150 km, not the horizon.** At 6,000 m the geometric horizon is 276 km;
   fog at 150 km is already effectively opaque and the geometry/memory budget is
   better spent on near detail. Documented here rather than silently clipping.
+- **Low band 100 km, not 40 km.** The brief's numbers were illustrative. A 40 km
+  low-level range would leave the 92 km Zugspitze outside the mesh exactly in the
+  "500 m" proof and fail the owner's 80–100 km request at low level. The 100 km
+  band is hazed by the depth-fog band (begin 55 km, curve exponent 2), so the
+  Normandy near field is unchanged (matched capture; −8.55 % and −1.35 % frame
+  time in two runs).
 
 ## Remaining work
 
@@ -152,3 +210,10 @@ cost separately. Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`,
 ## Changelog
 
 - 2026-12-03 — spec written — diagnosed the 10 km near radius/20 km base mesh.
+- 2026-12-03 — far LOD implemented — polar mesh, curvature, incremental sampling,
+  background meshing; 0.91–1.10 MB, one draw call.
+- 2026-12-03 — altitude range + fog — 100/125/150 km AGL, depth fog with aerial
+  perspective, far plane to 165 km; low-level perf −8.55 % / −1.35 % (two runs),
+  high-altitude 0.00 % / +9.62 %.
+- 2026-12-03 — evidence and docs — matched captures in `docs/media/view-range/`,
+  review camera, architecture/AGENTS updates; all gates re-run.

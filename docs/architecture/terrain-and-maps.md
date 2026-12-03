@@ -64,9 +64,17 @@ fetch → clip/reproject → heightmap LOD pyramid → derivatives (normals, slo
 ## 5. Runtime terrain
 
 - **Chunked LOD** around the camera: 1 km tiles at 25/50/100/200 m spacing within
-  10 km, plus a coarse base mesh for the far field (roughly 200 × 200 quads regardless of
-  map size). Chunks are lifted 0.35 m above the base to avoid z-fighting; geomorphing and
-  skirts come in M2.
+  10 km, plus a camera-centred polar far mesh (`FarTerrainLod`) from 7 km to the
+  altitude-dependent outer range (100 km at ≤500 m AGL, 125 km at 3,000 m, 150 km at
+  6,000 m; see spec 0015). The far mesh has variable radial spacing (≈500 m /
+  1.5 km / 2.5 km+), 256 shared angular columns, one draw call and 0.9–1.1 MB.
+  Heights come from the same composed source as the chunks (30/90 m tiles, 50 m
+  mountain patches, 250/500 m layers), sampled over frames and meshed on a
+  background thread. Chunks are lifted 0.35 m above the far field; an inner skirt
+  and an 8 m inner bias hide the overlap. Earth curvature (`d²/2R`, 785 m at
+  100 km) is a vertex-shader displacement shared with the subdivided sea plane.
+  The legacy 20 km base mesh remains only behind the diagnostic `--legacy-far` flag
+  for matched captures.
 - **Data-driven extents:** the runtime derives map size, chunk count and base step from
   `meta.json`, so the same code serves the 40 km sample and a 400 km regional bundle.
 - **Textures:** a world-space orthophoto/landcover pair covers the whole theatre (4096²
