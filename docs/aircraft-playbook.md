@@ -32,7 +32,10 @@ The Fw 190 A-8 (`fw190-a8`) is the reference for a new single-engine fighter:
   with >=150 points taken from the image. The whole-page closing is deliberately
   small because a large radius welds neighbouring views and callouts together.
 - **No tail swastika** on any Luftwaffe scheme (repo rule). Generic
-  Balkenkreuz only.
+  Balkenkreuz only. The one exception is a type brief that explicitly requires
+  the documented 1944 marking (the He 111 H-16 W2-11 brief does): paint it
+  exactly as the cited photograph shows it, on the fin only, and record the
+  photograph/citation in `codes_note` and `validation.md`.
 - **Never commit** terrain bundles, `reference-photos/`, or generated `osm.json`.
   The one exception is a single drawing file whose licence you have recorded
   (this repo keeps it in `docs/art/reference/<id>/` with a sibling `LICENSE`).
@@ -149,6 +152,15 @@ lettering is not a speck: use `views.<name>.open_mask_px` (post-upsample px,
 opens the *filled* mask so thin callouts go but the drawn outline stays) and
 `views.<name>.mask_blob_min_px` (drops the remaining glyph islands), and crop to
 the airframe's own extreme points so no callout sets the bounding box.
+
+**`views.<name>.fill_holes`** (default false) fills background islands that are
+completely enclosed by the silhouette. A solid recognition card carries white
+panel/glazing/fairing lines inside the skin; if one is closed, the flood fill
+leaves it as a hole and the model (which is solid there) is penalised for a
+drawing detail. It does **not** fill a white region that leaks to the outside
+through a gap — seal that gap with `close_px` or a `clean` ink op first. The
+He 111 side needed `close_px: 30` on the cropped view (the global 12 px could
+not seal the wing-root fairing outline without welding the neighbouring plan).
 
 ### 2.2 Run
 
@@ -808,6 +820,16 @@ is **31 MB**.
     horizontal fit before choosing the font size. Cite the photograph in
     `codes_note` (IWM CH 20598 for 320 Sqn Mitchells).
 
+
+41. **A solid card still leaks through its own white panel lines.** The He 111
+    FM 30-30 side view is a solid ink silhouette, but the wing-root fairing is
+    drawn as a thin white oval that opens to the background at its lower edge;
+    the flood fill ate the oval and the model's solid fairing was scored as
+    model-only over the hole. Per-view `close_px` (30 post-upsample px on the
+    side crop, not the whole page) sealed it; `fill_holes` handles genuinely
+    enclosed white detail but cannot help a leak. Check the mask-on-source for
+    white notches inside the skin, and keep the global closing small so
+    neighbouring views never weld.
 
 ---
 
