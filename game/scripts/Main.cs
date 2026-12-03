@@ -8,6 +8,7 @@ using System.Text.Json;
 using Godot;
 using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Mission;
@@ -208,6 +209,8 @@ public partial class Main : Node3D
 
     private bool _quitAfterInit;
     private bool _telemetryEnabled;
+    private WeatherLibrary _weatherLibrary = null!;
+    private WeatherPreset _weatherPreset = null!;
     private TimeSpan _telemetryGcPause;
     private long _telemetryAllocatedBytes;
     private int _telemetryGen0;
@@ -544,6 +547,8 @@ public partial class Main : Node3D
             _wingmanCount = 0;
         }
 
+        LoadWeather();
+
         BuildEnvironment();
         BuildTerrain();
         string playerAircraft = _replayData?.AircraftId
@@ -665,6 +670,28 @@ public partial class Main : Node3D
             _accumulator += delta;
         }
         int steps = 0;
+
+        // Weather (spec 0012 step 7): sample the preset wind/turbulence at each
+        // aircraft's height above the terrain once per frame (the field varies over
+        // minutes, so per-frame is ample) and feed the air-relative airflow. Calm (the
+        // default) leaves wind and turbulence at zero, so the pre-spec path is
+        // byte-identical.
+        ApplyWeather(_sim);
+        foreach (Enemy enemy in _enemies)
+        {
+            ApplyWeather(enemy.Sim);
+        }
+
+        foreach (Bomber bomber in _bombers)
+        {
+            ApplyWeather(bomber.Sim);
+        }
+
+        foreach (Wingman wingman in _wingmen)
+        {
+            ApplyWeather(wingman.Sim);
+        }
+
         while (_accumulator >= PhysicsDt && steps < 8)
         {
             if (_structuresTest)
@@ -3092,6 +3119,106 @@ public partial class Main : Node3D
             GD.PushError($"Could not load {id} data: {error.Message}");
             return AircraftDefinition.TrainingAircraft;
         }
+    }
+
+    /// <summary>
+    /// Loads the weather presets and selects one (spec 0012 step 7). Default
+    /// <c>calm</c>; <c>--weather</c> picks another, <c>--wind</c>/<c>--turbulence</c>
+    /// override the surface wind/turbulence. A calm preset leaves the wind and
+    /// turbulence at zero, so the pre-spec trajectory is byte-identical.
+    /// </summary>
+    private void LoadWeather()
+    {
+        try
+        {
+            _weatherLibrary = WeatherLibrary.Load(
+                FileAccess.GetFileAsString("res://assets/weather/presets.json"));
+        }
+        catch (Exception error)
+        {
+            GD.PushError($"Could not load weather presets: {error.Message}; using calm");
+            _weatherLibrary = new WeatherLibrary(new[] { CalmPreset() });
+            _weatherPreset = _weatherLibrary.Default;
+            return;
+        }
+
+        string name = ReadUserOption("--weather") ?? "calm";
+        if (!_weatherLibrary.TryResolve(name, out WeatherPreset preset))
+        {
+            GD.PushError($"Unknown weather preset '{name}'; using calm");
+            preset = _weatherLibrary.Default;
+        }
+
+        _weatherPreset = ApplyWeatherOverrides(preset);
+        GD.Print($"Weather: {_weatherPreset.Name} "
+            + $"wind={_weatherPreset.SurfaceWindSpeedMs * 3.6:F0} km/h "
+            + $"from {_weatherPreset.SurfaceWindDirectionDeg:F0} deg "
+            + $"turbulence={_weatherPreset.SurfaceTurbulence:F2}");
+    }
+
+    /// <summary>Applies the optional <c>--wind &lt;kmh&gt;@&lt;deg&gt;</c> and <c>--turbulence</c> overrides.</summary>
+    private static WeatherPreset ApplyWeatherOverrides(WeatherPreset preset)
+    {
+        double? windSpeed = null;
+        double? windDirection = null;
+        double? turbulence = null;
+
+        string? wind = ReadUserOption("--wind");
+        if (wind is not null)
+        {
+            string[] parts = wind.Split('@');
+            if (parts.Length == 2
+                && double.TryParse(parts[0], NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out double kmh)
+                && double.TryParse(parts[1], NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out double degrees))
+            {
+                windSpeed = kmh / 3.6;
+                windDirection = degrees;
+            }
+            else
+            {
+                GD.PushError($"Invalid --wind '{wind}' (expected <kmh>@<deg>); ignoring");
+            }
+        }
+
+        if (double.TryParse(ReadUserOption("--turbulence"), NumberStyles.Float,
+                CultureInfo.InvariantCulture, out double turbulenceValue))
+        {
+            turbulence = DeterministicMath.Clamp(turbulenceValue, 0.0, 1.0);
+        }
+
+        if (windSpeed is null && turbulence is null)
+        {
+            return preset;
+        }
+
+        double surfaceTurbulence = turbulence ?? preset.SurfaceTurbulence;
+        double floor = DeterministicMath.Min(preset.TurbulenceFloor, surfaceTurbulence);
+        return new WeatherPreset(
+            preset.Name,
+            windSpeed ?? preset.SurfaceWindSpeedMs,
+            windDirection ?? preset.SurfaceWindDirectionDeg,
+            preset.ShearExponent,
+            preset.GradientHeightM,
+            surfaceTurbulence,
+            preset.TurbulenceScaleHeightM,
+            floor);
+    }
+
+    private static WeatherPreset CalmPreset() =>
+        new("calm", 0.0, 0.0, 1.0 / 7.0, 200.0, 0.0, 100.0, 0.0);
+
+    /// <summary>
+    /// Samples the selected preset at the aircraft's height above the terrain and feeds
+    /// the air-relative airflow (spec 0012 step 7). Calm leaves both at zero.
+    /// </summary>
+    private void ApplyWeather(AircraftSimulator sim)
+    {
+        double agl = sim.State.AltitudeMeters
+            - _ground.HeightAt(sim.State.Position.X, sim.State.Position.Y);
+        sim.WindVelocityEnu = _weatherPreset.WindAt(agl);
+        sim.TurbulenceIntensity = _weatherPreset.TurbulenceAt(agl);
     }
 
     private static double LoadTakeoffRotateSpeed(string id)
