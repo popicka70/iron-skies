@@ -335,6 +335,29 @@ def apply_stretch(mask: np.ndarray, ppm: float, stretches: list[dict]) -> np.nda
     return mask
 
 
+def post_crop_mask(mask: np.ndarray, spec: dict) -> np.ndarray:
+    """Crop a canonical mask to a metric box (x0,y0,x1,y1) before resampling.
+
+    Used for a recognition card whose drawn height is compressed: crop to the
+    drawn fin-top-to-belly extent and let `span_m` stretch it to the published
+    height (lesson 29). The box is in metres of the canonical view; absent key
+    returns the mask unchanged.
+    """
+    if not spec.get("post_crop_m"):
+        return mask
+    cx0, cy0, cx1, cy1 = (float(v) for v in spec["post_crop_m"])
+    mask_h, mask_w = mask.shape
+    span_ref = float(spec["span_m"]) if "span_m" in spec else (
+        spec["length_m"] * mask_h / max(1, mask_w))
+    px0 = max(0, min(mask_w, int(round(cx0 / spec["length_m"] * mask_w))))
+    px1 = max(0, min(mask_w, int(round(cx1 / spec["length_m"] * mask_w))))
+    py0 = max(0, min(mask_h, int(round(cy0 / span_ref * mask_h))))
+    py1 = max(0, min(mask_h, int(round(cy1 / span_ref * mask_h))))
+    if px1 > px0 and py1 > py0:
+        mask = mask[py0:py1, px0:px1]
+    return mask
+
+
 def extract_views(config: dict, ppm: float, work: Path) -> dict[str, np.ndarray]:
     views: dict[str, np.ndarray] = {}
     for name, spec in config["views"].items():
@@ -387,17 +410,7 @@ def extract_views(config: dict, ppm: float, work: Path) -> dict[str, np.ndarray]
         # *drawn* span and then stretching it to the published span restores
         # the aspect ratio. The box is in metres of the canonical view before
         # the final metric resample.
-        if spec.get("post_crop_m"):
-            cx0, cy0, cx1, cy1 = (float(v) for v in spec["post_crop_m"])
-            mask_h, mask_w = mask.shape
-            span_ref = float(spec["span_m"]) if "span_m" in spec else (
-                spec["length_m"] * mask_h / max(1, mask_w))
-            px0 = max(0, min(mask_w, int(round(cx0 / spec["length_m"] * mask_w))))
-            px1 = max(0, min(mask_w, int(round(cx1 / spec["length_m"] * mask_w))))
-            py0 = max(0, min(mask_h, int(round(cy0 / span_ref * mask_h))))
-            py1 = max(0, min(mask_h, int(round(cy1 / span_ref * mask_h))))
-            if px1 > px0 and py1 > py0:
-                mask = mask[py0:py1, px0:px1]
+        mask = post_crop_mask(mask, spec)
         height_px, width_px = mask.shape
         if name == "front":
             sx = spec["span_m"] / width_px
