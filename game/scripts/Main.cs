@@ -197,12 +197,16 @@ public partial class Main : Node3D
     private int _formationLevelErrorCount;
     private int _formationTurnErrorCount;
     private double _formationMinimumSeparation = double.MaxValue;
+    private double _formationMinimumSeparationSeconds;
+    private int _formationMinimumSeparationFirst = -1;
+    private int _formationMinimumSeparationSecond = -1;
     private double _formationFrameMsTotal;
     private int _formationFrameCount;
     private int _formationInitialLeader = -1;
     private double _formationSuccessionSeconds = -1.0;
     private double _formationReformedMeanError = -1.0;
     private bool _formationSafe = true;
+    private bool _formationTrace;
     private bool _formationTestFinished;
     private double _downTimer;
 
@@ -340,6 +344,7 @@ public partial class Main : Node3D
         _damageTest = HasUserFlag("--damage-test");
         _takeoffTest = HasUserFlag("--takeoff-test");
         _formationTest = HasUserFlag("--formation-test");
+        _formationTrace = _formationTest && HasUserFlag("--formation-trace");
         _formationId = ReadUserOption("--formation");
         if (_formationTest && _formationId is null)
         {
@@ -2448,6 +2453,9 @@ public partial class Main : Node3D
             _formationLevelErrorCount = 0;
             _formationTurnErrorCount = 0;
             _formationMinimumSeparation = double.MaxValue;
+            _formationMinimumSeparationSeconds = 0.0;
+            _formationMinimumSeparationFirst = -1;
+            _formationMinimumSeparationSecond = -1;
             _formationInitialLeader = _bomberFormation.LeaderIndex;
             _formationSuccessionSeconds = -1.0;
             _formationReformedMeanError = -1.0;
@@ -2523,6 +2531,11 @@ public partial class Main : Node3D
         {
             double meanError = SampleFormationErrors();
             CheckFormationSafety();
+            if (_formationTrace)
+            {
+                TraceFormationMetrics();
+            }
+
             if (_tick == 180 * 240)
             {
                 _formationReformedMeanError = meanError;
@@ -2559,10 +2572,70 @@ public partial class Main : Node3D
                 double distance = (
                     _bombers[i].Sim.State.Position
                     - _bombers[j].Sim.State.Position).Length;
-                _formationMinimumSeparation = System.Math.Min(
-                    _formationMinimumSeparation, distance);
+                if (distance < _formationMinimumSeparation)
+                {
+                    _formationMinimumSeparation = distance;
+                    _formationMinimumSeparationSeconds = _tick * PhysicsDt;
+                    _formationMinimumSeparationFirst = i;
+                    _formationMinimumSeparationSecond = j;
+                }
             }
         }
+    }
+
+    private void TraceFormationMetrics()
+    {
+        if (_bomberFormation is null)
+        {
+            return;
+        }
+
+        var line = new StringBuilder(1024);
+        line.Append("[formation-trace] t=")
+            .Append((_tick * PhysicsDt).ToString("F1", CultureInfo.InvariantCulture))
+            .Append(" leader=")
+            .Append(_bomberFormation.LeaderIndex)
+            .Append(" bank=")
+            .Append((_bomberFormation.LeaderDesiredBankRad
+                * 180.0 / DeterministicMath.Pi)
+                .ToString("F2", CultureInfo.InvariantCulture));
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            if (_bombers[i].Sim.Destroyed)
+            {
+                line.Append(" m").Append(i).Append("=lost");
+                continue;
+            }
+
+            double nearest = double.MaxValue;
+            int nearestMember = -1;
+            for (int j = 0; j < _bombers.Count; j++)
+            {
+                if (i == j || _bombers[j].Sim.Destroyed)
+                {
+                    continue;
+                }
+
+                double distance = (
+                    _bombers[i].Sim.State.Position
+                    - _bombers[j].Sim.State.Position).Length;
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    nearestMember = j;
+                }
+            }
+
+            line.Append(" m").Append(i)
+                .Append(":s").Append(_bomberFormation.SlotIndexFor(i))
+                .Append(":e")
+                .Append(_bomberFormation.StationErrorFor(i)
+                    .ToString("F1", CultureInfo.InvariantCulture))
+                .Append(":n").Append(nearestMember)
+                .Append(":d").Append(nearest.ToString("F1", CultureInfo.InvariantCulture));
+        }
+
+        GD.Print(line.ToString());
     }
 
     private double SampleFormationErrors()
@@ -2667,6 +2740,9 @@ public partial class Main : Node3D
             + $"size={_bombers.Count} levelMean={levelMean:F2}m "
             + $"levelP95={levelP95:F2}m turnP95={turnP95:F2}m "
             + $"minSeparation={_formationMinimumSeparation:F2}m "
+            + $"closestPair={_formationMinimumSeparationFirst}/"
+            + $"{_formationMinimumSeparationSecond} at "
+            + $"{_formationMinimumSeparationSeconds:F1}s "
             + $"succession={_formationSuccessionSeconds:F3}s "
             + $"reformedMean={_formationReformedMeanError:F2}m "
             + $"safe={_formationSafe} avgFrameMs={averageFrameMs:F2} "
