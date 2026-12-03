@@ -14,6 +14,7 @@ public sealed class TakeoffPilot
     private const double RotationTargetRad = 0.20;
     private readonly AircraftDefinition _definition;
     private readonly bool _tricycle;
+    private readonly double _singleEngineRotationSign;
     private readonly double _groundPitchTargetRad;
     private double _elapsedSeconds;
     private double _initialAltitudeM;
@@ -30,6 +31,9 @@ public sealed class TakeoffPilot
         _groundPitchTargetRad = _tricycle
             ? DeterministicMath.Atan2(
                 mainZ - nose.ContactBody.Z, nose.ContactBody.X - mainX)
+            : 0.0;
+        _singleEngineRotationSign = definition.EngineCount == 1
+            ? definition.EngineUnits[0].RotationSign
             : 0.0;
     }
 
@@ -82,9 +86,11 @@ public sealed class TakeoffPilot
 
         double aileron = DeterministicMath.Clamp(
             bank * 3.0 - state.AngularVelocityBody.X * 0.8, -1.0, 1.0);
-        double rudderLimit = telemetry.OnGround ? 0.6 : 1.0;
+        bool clockwiseSingle = _singleEngineRotationSign > 0.0;
+        double rudderLimit = telemetry.OnGround && !clockwiseSingle ? 0.6 : 1.0;
         double rudder = DeterministicMath.Clamp(
-            headingError * 0.8 - state.AngularVelocityBody.Z * 0.3,
+            headingError * (clockwiseSingle ? 1.0 : 0.8)
+                - state.AngularVelocityBody.Z * (clockwiseSingle ? 0.8 : 0.3),
             -rudderLimit, rudderLimit);
         double pitchRate = state.AngularVelocityBody.Y;
         double speed = telemetry.SpeedMs;

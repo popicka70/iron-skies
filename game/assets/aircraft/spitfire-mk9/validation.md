@@ -64,7 +64,7 @@ not the dynamic effects); the dynamic checks (take-off, recoil) are re-validated
 | --- | --- | --- |
 | Propeller diameter | 3.27 m | Rotol 4-blade, Spitfire IX |
 | Propeller inertia | 25 kg·m² | estimate (4-blade + spinner) |
-| Rotation (torque) | none | gyro/torque off — the 0.55-elevator take-off unit test can't hold the roll for the narrow-track Spitfire (needs a pilot model, spec 0013) |
+| Rotation (torque) | cw | Merlin propeller clockwise from the pilot's view; AP 1565J records the resulting left swing |
 | cnAileronPerRad | −0.0135 | adverse yaw, estimate |
 | clRudderPerRad | 0.012 | roll from rudder, estimate |
 | GroundEffectStrength | 1.0 | McCormick φ (full textbook factor) |
@@ -74,14 +74,12 @@ not the dynamic effects); the dynamic checks (take-off, recoil) are re-validated
 | .50 M2 | 0.046 kg, gas 1.16 | .50 BMG M2 ≈ 0.046 kg; gas 1 + 1.5·charge/mass |
 
 Recoil while all guns fire at 160 m/s: **≈ 1.29 m/s²** (4 guns, 4.3 kN avg).
-Take-off **634 m** (21 s, 56.5 m/s) with the new effects on; **686 m** (22 s, 58.8 m/s)
-with the new effects off (main, new gear). The ground effect + propwash shorten the run;
-the torque/gyro stay off (rotation none). **Torque/gyro trial (rework, new gear):** with
-rotation "cw" the headless full-pilot take-off is controlled (max bank 7.3°, heading
-4.2°, no ground loop, lifts off at 679 m), but the fixed-elevator
-`SpitfireTakeoff_RotatesAndLeavesTheGround` unit test rolls the aircraft over (180° bank,
-no aileron to hold the torque), so the torque/gyro stay off until a pilot model
-(spec 0013) can hold the roll.
+The final scripted-pilot take-off with torque and gyro enabled is **612 m** to 15 m
+AGL (21 s, 55.2 m/s; lift-off 278 m at 38.3 m/s). Maximum bank is **8.61°** and
+maximum heading error **5.88°**; no ground loop. The shared pilot now owns the
+`SpitfireTakeoff_RotatesAndLeavesTheGround` validation, so the old fixed-elevator
+rollover is no longer used to suppress real engine torque. Physical-state hash
+`CA807B7A96EA1777`.
 
 ## Sources
 
@@ -91,6 +89,10 @@ no aileron to hold the torque), so the torque/gyro stay off until a pilot model
 - IL-2 Sturmovik aircraft data — Merlin 66: 1,705 hp at 5,750 ft (MS), 1,580 hp at
   16,000 ft (FS), +18 lb boost.
 - Spitfire IX pilot's notes (AP 1565J) — stall warning and approach speeds.
+- [AP 1565J, printed p. 22](https://stephentaylorhistorian.com/wp-content/uploads/2020/04/spitfire-ix-xi-xvi.pdf)
+  — take-off setting and "tendency to swing to the left"; the Merlin rotation
+  direction is clockwise from the cockpit per
+  [Key.Aero](https://www.key.aero/article/purr-growl) (`cw` in the sim).
 - `wwiiaircraftperformance.com` — LF/HF Mk IX trial reports (for the next iteration).
 
 ## Known gaps

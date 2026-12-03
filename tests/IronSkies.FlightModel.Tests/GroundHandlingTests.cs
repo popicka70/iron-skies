@@ -248,9 +248,9 @@ public class GroundHandlingTests
     }
 
     [Theory]
-    [InlineData("bf109-g6", 45.0, false)]
-    [InlineData("spitfire-mk9", 45.0, false)]
-    [InlineData("typhoon-1b", 48.0, false)]
+    [InlineData("bf109-g6", 45.0, true)]
+    [InlineData("spitfire-mk9", 45.0, true)]
+    [InlineData("typhoon-1b", 48.0, true)]
     [InlineData("ju88-a4", 51.75, true)]
     public void FullThrottleRoll_HoldsWingsLevel(string id, double rotateSpeed, bool hasTorque)
     {
