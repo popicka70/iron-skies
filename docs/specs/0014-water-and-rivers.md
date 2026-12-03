@@ -312,7 +312,9 @@ Low Countries 73.8 MiB) and `fetch_terrain_bundle.py --force` round-tripped all
 20 packs: **20/20 byte-identical**. Forty review sheets (two places per region,
 300 m and 1,500 m aircraft starts, `review_water.py --at-altitude`) were captured
 and inspected downscaled. The 300 m shots are close-to-vertical; the 1,500 m shots
-show the reach in context.
+show the reach in context. Two low-altitude attempts at the Isar did not produce a
+usable close view (a blank frame at Landshut and a hung start at Munich), so that
+site is judged from 1,500 m.
 
 | region | review sites | observation |
 | --- | --- | --- |
@@ -334,7 +336,7 @@ show the reach in context.
 | czechia-1944 | Vltava at Prague; Oder at Odry | Vltava islands/weirs; Oder meander in the upper valley |
 | germany-central-1944 | Elbe at Dresden; Fulda at Kassel | Elbe channel; Fulda through Kassel |
 | england-wales-1944 | Mersey at Liverpool; Avon at Bristol | Mersey estuary/docks; Avon through Bristol |
-| germany-south-austria-1944 | Danube at Vienna; Isar at Munich | Danube band and New Danube; Isar through Munich at 1,500 m (the 300 m start hung twice at this site; no close capture) |
+| germany-south-austria-1944 | Danube at Vienna; Isar at Landshut | Danube band and New Danube; Isar through Landshut at 1,500 m (the 300 m close view is blank at this site; a Munich 300 m start hung twice) |
 | poland-west-1944 | Oder at Wrocław; Vistula at Toruń | Oder channels around the islands; Vistula bend under the bridge |
 
 ## Remaining work
