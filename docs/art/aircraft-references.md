@@ -33,6 +33,7 @@ published dimensions. They override any drawing or photo measurement.
 | Boeing B-17G-30-BO Flying Fortress | 31.62 m (103 ft 9 in) | 22.78 m (74 ft 9 in) with the standard (stinger) tail turret; 22.66 m (74 ft 4 in) with the later Cheyenne turret | 5.82 m (19 ft 1 in) to the fin top in the three-point stance | 131.9 m² (1,420 ft²) | four Wright R-1820-97 Cyclone, 1,200 hp take-off, turbosupercharged; Hamilton Standard three-blade 3.53 m (11 ft 7 in); Bendix chin turret; standard tail turret on the -30-BO (Cheyenne from the -80-BO); three-point ground angle ~6.5° nose-high |
 | Avro Lancaster B.I | 31.09 m (102 ft 0 in) | 21.18 m (69 ft 6 in); some summaries quote 21.13 m (69 ft 4 in) | 6.25 m (20 ft 6 in) to the fin top in the three-point stance | 120.5 m² (1,297 ft²) gross including the centre section; 111.9 m² (1,205 ft²) nett | four Rolls-Royce Merlin XX/22/24, 1,460–1,640 hp take-off; de Havilland Hydromatic three-blade 3.96 m (13 ft 0 in); FN5 nose, FN50 mid-upper and FN20 tail turrets; fixed tail wheel, mains retract into the inboard nacelles |
 | Heinkel He 111 H-16 | 22.60 m (74 ft 2 in) | 16.40 m (53 ft 10 in) | 4.00 m (13 ft 1 in) to the fin top in the three-point stance | 87.6 m² (943 ft²) | two Junkers Jumo 211F-2, 1,340 PS (986 kW) take-off; VDM three-blade 3.50 m prop; glazed "Bugkanzel" nose with the offset MG FF, dorsal MG 131, ventral Bola gondola with MG 81Z; single thin fin |
+| Junkers Ju 52/3m g4e/g7e | 29.25 m (96 ft 0 in) | 18.90 m (62 ft 0 in) | 4.50 m (14 ft 9 in) in the low published figure; 5.55 m (18 ft 3 in) and 6.10 m (20 ft 0 in) also published; the ONI drawing measures 6.10 m fin-top to main-wheel bottom | 110.5 m² (1,189 ft²) | three BMW 132 radials, 830 PS (610 kW) each in the g7e (BMW 132T), two-blade fixed-pitch props; corrugated duralumin skin; full-span "double wing" flaps/ailerons; fixed unspatted main gear and tailwheel; dorsal MG 15/MG 131 |
 | Douglas A-20G-20-DO Havoc | 18.694 m (61 ft 4 in) | 14.630 m (47 ft 11 7/8 in) | 5.36 m (17 ft 7 in) to the fin top in the tricycle stance | 43.18 m² (464.8 ft²) | two Wright R-2600-23 Cyclone 14, 1,600 hp take-off / 1,400 hp at 10,000 ft; Hamilton Standard three-blade 3.51 m (11 ft 6 in) prop; shoulder wing, tall single fin, tricycle gear; A-20G-20-DO with six fixed .50 nose guns and the Martin 250CE dorsal turret |
 | North American B-25J-25-NC Mitchell | 20.60 m (67 ft 7 in) | 16.13 m (52 ft 11 in) — glazed-nose tip to the tail-gun muzzles | 4.98 m (16 ft 4 in) to the fin top on the tricycle gear | 56.7 m² (610 ft²) gross including the centre section; the drawn planform (nett) is ≈54 m² | two Wright R-2600-92 Double Cyclone, 1,700 hp take-off; Hamilton Standard three-blade 3.84 m (12 ft 7 in) prop; gull wing (±5° inboard dihedral, flat outboard), glazed nose, forward Bendix dorsal turret, twin fins on the tailplane tips, Bell M-7 tail turret; four fixed fuselage package guns + one fixed and one flexible nose gun |
 
@@ -1056,6 +1057,43 @@ Shape notes and drawing deltas:
 
 Measured model: span 22.60 m, length 16.3825 m (glazed nose to rudder trailing edge), fuselage 2.20 m wide, exposed plan wing area 87.2 m² (published 87.6 m² gross), root chord 5.0 m, tailplane 8.1 m, fin 0.16 m thick. Origin at 30 % of the drawn 4.15 m MAC (LE s 3.56 → s_CoG 4.80). The paint is data in `art/aircraft/he111-h16/scheme.json`; the shape is `tools/blender/build_he111.py`.
 
+
+## Junkers Ju 52/3m g4e/g7e
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| Office of Naval Intelligence (US Navy), 1943, *Junkers Ju 52/3m three-view recognition drawing* — HathiTrust <http://babel.hathitrust.org/cgi/pt?id=uiug.30112071985060&seq=226>, Commons file page <https://commons.wikimedia.org/wiki/File:Junkers_Ju_52_3-view_line_drawing.png> | front, plan and side masks traced into `profiles.json`; front reported only | **Public domain** (PD-USGov-Military, 17 U.S.C. § 105) | drawing committed in `docs/art/reference/ju52-3m/ju52-oni-1943-3view.png` with sibling `.LICENSE`; model CC BY 4.0 | 1,975 × 2,623 px thin visible-line general arrangement at c. 67 px/m (plan span 1,964 px = 29.25 m; plan length 1,278 px = 19.03 m, 0.7 % long). The plan is nose-up and the side nose-left; the side is drawn in the three-point ground attitude and carries the fixed unspatted main gear and tailwheel. The plan draws both wing nacelles, the centre engine and the fixed wheels. Masks are flood fills of the drawing's own lines after the hinge/tail-cone gaps are inked and the propeller disc and drafting gaps are cleaned; no typed `silhouette_polygon`. |
+| Published summaries (flugzeuginfo.net, aviastar, ww2db, Lufthansa Group Hangar fact sheet; see `validation.md`) | dimensions, weights and performance anchors | facts, no asset copied | no | span 29.25 m, length 18.90 m, wing area 110.5 m². Height is inconsistent across sources: 4.50 m (ww2db), 5.55 m (flugzeuginfo/aviastar) and 6.10 m (Lufthansa fact sheet). The ONI drawing's fin-top-to-wheel-bottom extent measures 6.10 m at the plan scale, so the 4.50 m figure is not the overall ground height; the model follows the drawing and records the disagreement. |
+| Period photographs and handbooks (e.g. the preserved Ju 52/3m and the Luftwaffe transport literature) | paint, unit codes, corrugation pitch and gun positions | reference only; no asset committed | no | the corrugated skin pitch is modelled at ~40 mm from the Junkers practice; the scheme is a documented 1944 Luftwaffe transport (see `scheme.json` `codes_note`), not a specific airframe claim. |
+
+Variant and shape notes:
+
+- The target **Ju 52/3mg4e/g7e** uses three BMW 132 radials: one on the nose
+  and two in wing nacelles. The g7e's BMW 132T is rated at 830 PS (610 kW)
+  take-off. The drawing shows the three-engine layout but does not identify the
+  sub-variant; there is no external airframe delta, so no blueprint region is
+  excluded.
+- The **main gear is fixed and unspatted** (the field-standard transport fit;
+  the drawing shows the bare wheel, leg and fork, not the optional trouser
+  fairing). The tail unit has a fixed tailwheel, not a skid. This is the
+  variant choice for column 2 and is stated in `validation.md`.
+- The **corrugated duralumin skin** is modelled as a subtle geometric
+  corrugation where it reads in silhouette plus a normal-map detail on the
+  large panels. The Junkers corrugation pitch is about 40 mm; the drawing does
+  not carry it (the side view shows a few longitudinal lines only).
+- The **"double wing"** full-span Junkers flaps/ailerons hang below the wing
+  trailing edge. They are modelled as separate `FlapL/R` and `AileronL/R`
+  surfaces below the trailing edge, as the drawing shows.
+- The plan view is a **visible-line** drawing: it draws the wing, both
+  nacelles, the tailplane and the fixed wheels, but the engine cowl fronts are
+  drawn as circles/nacelle fairings and the propellers are only partly shown.
+  The masks include the nacelles and exclude the propeller blades; the
+  wing-root fairing is a separate model part and is not inked onto the drawing
+  (playbook lesson 19).
+- The side view is a **three-point ground attitude**. The fuselage datum is
+  de-rotated onto the body axis before lofting; the ground line and the fixed
+  wheels then tilt, as expected. The measured rotation is recorded in
+  `blueprint.json` and `validation.md`.
 
 ## Douglas A-20G-20-DO Havoc (2026-12-03)
 

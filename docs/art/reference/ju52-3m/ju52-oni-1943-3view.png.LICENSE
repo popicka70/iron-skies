@@ -1,0 +1,66 @@
+Junkers Ju 52/3m three-view recognition drawing
+
+Source
+------
+Office of Naval Intelligence, United States Navy, 1943: a three-view
+recognition drawing of the Junkers Ju 52/3m (front, plan and side
+elevations), scanned from a US Navy aircraft-recognition manual held by
+the University of Illinois and digitised by HathiTrust:
+
+  http://babel.hathitrust.org/cgi/pt?id=uiug.30112071985060&seq=226
+
+Wikimedia Commons file page (retrieved 2026-12-04):
+
+  https://commons.wikimedia.org/wiki/File:Junkers_Ju_52_3-view_line_drawing.png
+
+File
+----
+`ju52-oni-1943-3view.png`, 1,975 x 2,623 px 8-bit greyscale PNG, converted
+losslessly from the Commons PNG. The three views are stacked: the front
+elevation at the top (wings horizontal, gear down), the plan below it
+(nose up), and the side elevation at the bottom (nose left). The Commons
+uploader restored the outer wing tips that the original ONI scan cut off in
+the front and plan views, using a second copy of the same ONI plate
+(National Diet Library of Japan, pid/8318281/188); that restoration only
+adds the drawn outer wing tip lines and does not change the airframe
+outline elsewhere.
+
+Licence
+-------
+Public domain. The drawing is a work of an officer or employee of the
+United States armed forces, made as part of that person's official duties:
+a work of the United States federal government, not subject to copyright in
+the United States under 17 U.S.C. Sec. 105. The Commons file page carries
+the PD-USGov-Military licence tag. No CC BY-SA or other share-alike
+condition applies.
+
+What it is
+----------
+A thin visible-line general-arrangement drawing at c. 67 px/m (the drawn
+plan span is 1,964 px for the published 29.25 m span; the plan length is
+1,278 px for the published 18.90 m, about 0.7 % long). It is not a solid
+recognition-card silhouette: the flood fill needs the control-surface hinge
+gaps and the tail-cone interior sealed before it sees a solid planform.
+The plan draws both wing engine nacelles (with their pointed rear
+fairings), the centre engine, the fixed main wheels and the tailwheel, so
+it can be an honest full-plan mask. The side elevation is drawn in the
+Ju 52's three-point ground attitude and carries the fixed main gear and
+tailwheel; the front elevation is a thin outline with the propellers and
+the gear down and is reported, not used to bend the model.
+
+Variant
+-------
+The drawing is the three-engined Ju 52/3m transport (the ONI plate does not
+print a sub-variant). The target model is the Ju 52/3mg4e/g7e: three BMW 132
+radials (830 PS in the g7e), the same airframe, fixed unspatted main gear
+and a tailwheel. No external airframe delta is modelled or excluded: the
+engine installation and armament are added from the published g4e/g7e
+arrangement.
+
+Use in this repository
+----------------------
+Reference only; never shipped in the game. The front, plan and side
+silhouettes are the mask source for `art/aircraft/ju52-3m/blueprint.json`
+(`tools/blueprint_clean.py` + `tools/blueprint_extract.py`). The model
+geometry is in-house work released under CC BY 4.0 with the rest of the
+aircraft bundle.
