@@ -149,6 +149,9 @@ public sealed partial class StructureStreamer : Node3D
         [JsonPropertyName("kind")]
         public string Kind { get; set; } = "";
 
+        [JsonPropertyName("model")]
+        public LandmarkModel? Model { get; set; }
+
         [JsonPropertyName("style")]
         public string Style { get; set; } = "";
 
@@ -202,6 +205,21 @@ public sealed partial class StructureStreamer : Node3D
     }
 
     /// <summary>Per-kind recipe parameters (spec 0009 step 13c).</summary>
+    private sealed class LandmarkModel
+    {
+        [JsonPropertyName("id")]
+        public string Id { get; set; } = "";
+
+        [JsonPropertyName("heading_deg")]
+        public float Heading { get; set; }
+
+        [JsonPropertyName("size_m")]
+        public float[] Size { get; set; } = Array.Empty<float>();
+
+        [JsonPropertyName("offset_m")]
+        public float[] Offset { get; set; } = Array.Empty<float>();
+    }
+
     private sealed class LandmarkParams
     {
         [JsonPropertyName("chimneys")]
@@ -232,6 +250,8 @@ public sealed partial class StructureStreamer : Node3D
         public ulong Key { get; init; }
         public string Id { get; init; } = "";
         public string Kind { get; init; } = "";
+        public LandmarkModel? Model { get; init; }
+        public double BuildRadius => Model is null ? LandmarkBuildRadius : LandmarkFarRange;
         public string Style { get; init; } = "";
         public float Height { get; init; }
         public float? WestTowersMeters { get; init; }
@@ -258,6 +278,7 @@ public sealed partial class StructureStreamer : Node3D
         public PaletteSet Palette { get; init; } = null!;
         public Node3D? Node;
         public MeshInstance3D? Near;
+        public MeshInstance3D? Mid;
         public MeshInstance3D? NearDeck;
         public MeshInstance3D? Coarse;
         public MeshInstance3D? CoarseDeck;
@@ -956,7 +977,7 @@ public sealed partial class StructureStreamer : Node3D
         if (_pendingLandmarks.Count > 0 && Elapsed(start) < BudgetMilliseconds)
         {
             Landmark landmark = _pendingLandmarks.Peek();
-            if (landmark.Built || DistanceToFocus(landmark.Centre) > LandmarkBuildRadius + 2000.0)
+            if (landmark.Built || DistanceToFocus(landmark.Centre) > landmark.BuildRadius + 2000.0)
             {
                 _pendingLandmarks.Dequeue();
                 landmark.Queued = false;
@@ -1181,6 +1202,7 @@ public sealed partial class StructureStreamer : Node3D
                 Key = entry.Key,
                 Id = entry.Id,
                 Kind = entry.Kind,
+                Model = entry.Model,
                 Style = entry.Style,
                 Height = entry.HeightMeters,
                 WestTowersMeters = entry.WestTowersMeters,
@@ -1212,14 +1234,14 @@ public sealed partial class StructureStreamer : Node3D
     }
 
     /// <summary>
-    /// Queues landmarks whose centre came within 12 km (or builds them now for a
-    /// synchronous spawn/snapshot). Each landmark is built once and stays resident.
+    /// Queues landmarks within build range (or builds them now for a synchronous
+    /// spawn/snapshot). Authored silhouettes must also load for distant starts.
     /// </summary>
     private void RefreshLandmarks(bool immediate)
     {
         foreach (Landmark landmark in _landmarks)
         {
-            if (landmark.Built || DistanceToFocus(landmark.Centre) > LandmarkBuildRadius)
+            if (landmark.Built || DistanceToFocus(landmark.Centre) > landmark.BuildRadius)
             {
                 continue;
             }
@@ -1271,6 +1293,11 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         float baseY = minGround - LandmarkKit.WallFooting;
+        if (landmark.Model is { } model && TryBuildLandmarkModel(landmark, model, minGround))
+        {
+            return;
+        }
+
         Vector2 centre = landmark.Centre;
         LandmarkKit.GroundHeight ground = (east, north) =>
             (float)_map.HeightAt(centre.X + east, centre.Y + north) - baseY;
@@ -1345,16 +1372,90 @@ public sealed partial class StructureStreamer : Node3D
         landmark.Triangles = nearTris + coarseTris;
         landmark.Bytes = (near.Count + coarse.Count + nearDeck.Count
             + coarseDeck.Count) * 44L;
-        landmark.Built = true;
-        _landmarkBytes += landmark.Bytes;
-        ResidentGeometryInstances += landmark.GeometryInstances;
-        ResidentTrianglesBaked += landmark.Triangles;
+        RecordLandmarkBuild(landmark);
         GD.Print($"Landmark {landmark.Id} ({landmark.Kind}/{landmark.Style}): "
                  + $"{nearTris} near + {coarseTris} coarse tris in "
                  + $"{Elapsed(start):0.00} ms, {nearBottom:0.0}-{nearTop:0.0} m over the base"
                  + $", base {baseY:0.0} m MSL");
         GD.Print($"  parts: {Describe(nearParts)}");
         GD.Print($"  coarse parts: {Describe(coarseParts)}");
+    }
+
+    private bool TryBuildLandmarkModel(Landmark landmark, LandmarkModel model, float groundY)
+    {
+        if (string.IsNullOrEmpty(model.Id)
+            || !System.Text.RegularExpressions.Regex.IsMatch(model.Id, @"\A[a-z0-9-]+\z")
+            || model.Size is not [> 0, > 0] || !Array.TrueForAll(model.Size, float.IsFinite)
+            || model.Offset is not [_, _] || !Array.TrueForAll(model.Offset, float.IsFinite)
+            || !(model.Heading >= 0 && model.Heading < 360))
+        {
+            GD.PushWarning($"Structures: landmark {landmark.Id} has invalid model placement; using recipe");
+            return false;
+        }
+
+        // ResourceLoader (not FileAccess) resolves imported GLBs in exported PCKs.
+        string path = $"res://assets/landmarks/{model.Id}.glb";
+        var scene = ResourceLoader.Exists(path, "PackedScene")
+            ? ResourceLoader.Load<PackedScene>(path) : null;
+        Node3D? root = scene?.Instantiate<Node3D>();
+        if (root is null
+            || root.GetChildCount() != 3
+            || root.GetNodeOrNull<MeshInstance3D>("LOD0") is not { Mesh: ArrayMesh nearMesh } near
+            || root.GetNodeOrNull<MeshInstance3D>("LOD1") is not { Mesh: ArrayMesh midMesh } mid
+            || root.GetNodeOrNull<MeshInstance3D>("LOD2") is not { Mesh: ArrayMesh farMesh } far)
+        {
+            root?.Free();
+            GD.PushWarning($"Structures: landmark {landmark.Id} model {path} missing or invalid; using recipe");
+            return false;
+        }
+
+        root.Name = $"Landmark_{landmark.Id}";
+        root.Position = new Vector3(landmark.Centre.X + model.Offset[0], groundY,
+            -landmark.Centre.Y - model.Offset[1]);
+        root.RotationDegrees = new Vector3(0, 90 - model.Heading, 0);
+        root.Scale = new Vector3(model.Size[0], 1, model.Size[1]);
+
+        const float midBegin = 1000.0f;
+        ConfigureModelLod(near, 0, midBegin);
+        ConfigureModelLod(mid, midBegin, LandmarkNearFadeEnd);
+        ConfigureModelLod(far, LandmarkNearFadeEnd, LandmarkFarFadeEnd);
+        far.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        AddChild(root);
+        landmark.Node = root;
+        landmark.Near = near;
+        landmark.Mid = mid;
+        landmark.Coarse = far;
+        landmark.GeometryInstances = 3;
+        foreach (ArrayMesh mesh in new[] { nearMesh, midMesh, farMesh })
+        {
+            for (int i = 0; i < mesh.GetSurfaceCount(); i++)
+            {
+                int vertices = mesh.SurfaceGetArrayLen(i);
+                int indices = mesh.SurfaceGetArrayIndexLen(i);
+                landmark.Triangles += (indices > 0 ? indices : vertices) / 3;
+                landmark.Bytes += vertices * 32L + Math.Max(0, indices) * 4L;
+            }
+        }
+        RecordLandmarkBuild(landmark);
+        GD.Print($"Landmark {landmark.Id} (authored {model.Id}): {landmark.Triangles} resident tris, "
+                 + $"base {groundY:0.0} m MSL");
+        return true;
+    }
+
+    private static void ConfigureModelLod(MeshInstance3D instance, float begin, float end)
+    {
+        instance.VisibilityRangeBegin = begin;
+        instance.VisibilityRangeEnd = end;
+        instance.VisibilityRangeBeginMargin = begin > 0 ? 50 : 0;
+        instance.VisibilityRangeEndMargin = 50;
+    }
+
+    private void RecordLandmarkBuild(Landmark landmark)
+    {
+        landmark.Built = true;
+        _landmarkBytes += landmark.Bytes;
+        ResidentGeometryInstances += landmark.GeometryInstances;
+        ResidentTrianglesBaked += landmark.Triangles;
     }
 
     /// <summary>Vertical extent of a built mesh (node-local metres).</summary>
@@ -1445,6 +1546,10 @@ public sealed partial class StructureStreamer : Node3D
             if (landmark.NearDeck is not null && landmark.NearDeck.CastShadow != setting)
             {
                 landmark.NearDeck.CastShadow = setting;
+            }
+            if (landmark.Mid is not null && landmark.Mid.CastShadow != setting)
+            {
+                landmark.Mid.CastShadow = setting;
             }
         }
     }

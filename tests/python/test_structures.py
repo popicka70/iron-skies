@@ -2088,6 +2088,36 @@ class LandmarkSchemaTests(unittest.TestCase):
         self.assertEqual(lm.osm_area_id(spec.osm), 84)          # way 42 → 2×42
         self.assertEqual(lm.osm_area_id("relation/42"), 85)     # relation → 2n+1
 
+    def test_authored_model_fits_envelope_without_changing_procedural_bytes(self):
+        ring = ((0., 0.), (20., 0.), (20., 10.), (0., 10.))
+        centre = (9., 4.)
+        plain = lm.load_landmarks(self.write_toml(self.OSM_ENTRY))[0]
+        authored = lm.load_landmarks(self.write_toml(
+            self.OSM_ENTRY + 'model = "model-castle"\nmodel_heading_deg = 358\n'))[0]
+        legacy = lm.Landmark(plain, ring, centre)
+        override = lm.Landmark(authored, ring, centre)
+        with mock.patch.object(lm, "landmark_key", return_value=0xF000000000000001):
+            entry = lm.landmark_entry("fixture", legacy, (0, 0))
+            with_model = lm.landmark_entry("fixture", override, (0, 0))
+        self.assertEqual(json.dumps(entry).encode(), (
+            b'{"key": 17293822569102704641, "id": "a-castle", "name": "A Castle", '
+            b'"kind": "castle", "style": "", "height_m": 10.0, "replace_generic": true, '
+            b'"ring": [[0.0, 0.0], [20.0, 0.0], [20.0, 10.0], [0.0, 10.0]], '
+            b'"centre": [9.0, 4.0], "cell": [0, 0]}'))
+        self.assertEqual(with_model.pop("model"), {
+            "id": "model-castle", "heading_deg": 0.0,
+            "size_m": [10., 20.], "offset_m": [1., 1.],
+        })
+        self.assertEqual(json.dumps(with_model), json.dumps(entry))
+        self.assertEqual(bs.landmark_cache_payload(legacy), bs.landmark_cache_payload(override))
+
+    def test_authored_model_requires_safe_slug_and_direction_hint(self):
+        for extra in ('model = "../bad"\nmodel_heading_deg = 90\n',
+                      'model = "safe"\n', 'model_heading_deg = 90\n',
+                      'model = "safe"\nmodel_heading_deg = 360\n'):
+            with self.subTest(extra=extra), self.assertRaisesRegex(SystemExit, "model"):
+                lm.load_landmarks(self.write_toml(self.OSM_ENTRY + extra))
+
     def test_tower_fields_parsed(self):
         text = (
             self.MANUAL_ENTRY +
@@ -2550,6 +2580,15 @@ class LandmarkCheckerTests(unittest.TestCase):
 
     def test_valid_file(self):
         self.assertEqual(self.issues([self.entry()]), [])
+
+    def test_authored_model_placement(self):
+        model = {"id": "castle", "heading_deg": 90, "size_m": [10, 10], "offset_m": [0, 0]}
+        self.assertEqual(self.issues([self.entry(model=model)]), [])
+        for bad in (None, model | {"id": "../castle"}, model | {"heading_deg": 360},
+                    model | {"size_m": [0, 10]}, model | {"offset_m": [0, True]}):
+            with self.subTest(bad=bad):
+                self.assertIn("invalid authored model placement",
+                              " ".join(self.issues([self.entry(model=bad)])))
 
     def test_bad_version(self):
         self.assertTrue(any("version" in text for text in self.issues(

@@ -48,7 +48,7 @@ _FIELDS = {"id", "name", "kind", "source", "osm", "lat", "lon", "heading_deg",
            "crossing_spire", "west_spire", "west_tower_side", "crossing_dome",
            "keep_m", "chimney_m", "shaft_m", "top", "spans", "towers",
            "towers_m", "style", "replace_generic", "chimneys", "upstream_deg",
-           "roof_m", "bays", "water_deg"}
+           "roof_m", "bays", "water_deg", "model", "model_heading_deg"}
 # Optional tower fields only describe the assembly recipes that have towers.
 _TOWER_KINDS = ("abbey", "cathedral", "church")
 # Only the twin-front recipes have two west-façade towers to choose between.
@@ -93,6 +93,8 @@ class LandmarkSpec:
     roof_m: float | None = None
     bays: int | None = None
     water_deg: float | None = None
+    model: str | None = None
+    model_heading_deg: float | None = None
 
 
 @dataclass(frozen=True)
@@ -186,6 +188,17 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
         raise SystemExit(f"{where}: 'source' must be \"osm\" or \"manual\", got {source!r}")
 
     height = _number(entry, "height_m", where, positive=True)
+
+    model = entry.get("model")
+    if "model" in entry and (not isinstance(model, str) or not _SLUG.fullmatch(model)):
+        raise SystemExit(f"{where}: 'model' must be a slug matching [a-z0-9-]+")
+    if model is not None and kind in ("bridge_arch", "bridge_bascule", "dam", "pen"):
+        raise SystemExit(f"{where}: 'model' does not support kind {kind!r}")
+    if model is None and "model_heading_deg" in entry:
+        raise SystemExit(f"{where}: 'model_heading_deg' requires 'model'")
+    model_heading = _number(entry, "model_heading_deg", where, required=model is not None)
+    if model_heading is not None and not 0 <= model_heading < 360:
+        raise SystemExit(f"{where}: 'model_heading_deg' must be in [0, 360)")
 
     style = entry.get("style", "")
     if not isinstance(style, str):
@@ -437,7 +450,8 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
         west_spire=west_spire, west_tower_side=west_tower_side,
         crossing_dome=crossing_dome, keep_m=keep, chimney_m=chimney,
         shaft_m=shaft, top=top, spans=spans, towers=towers, towers_m=towers_m,
-        roof_m=roof, bays=bays, water_deg=water)
+        roof_m=roof, bays=bays, water_deg=water, model=model,
+        model_heading_deg=model_heading)
 
 
 def load_landmarks(path: Path) -> list[LandmarkSpec]:
@@ -755,6 +769,29 @@ def landmark_bridge_ways(landmarks: list[Landmark]) -> list[int]:
                    and landmark.osm_id is not None})
 
 
+def model_placement(landmark: Landmark) -> dict:
+    """Fit the unit plan to the ring's oriented envelope; heading chooses the +X edge."""
+    from shapely.geometry import Polygon
+
+    angle = math.radians(landmark.spec.model_heading_deg)
+    hint = (math.sin(angle), math.cos(angle))
+    envelope = Polygon(landmark.ring).minimum_rotated_rectangle
+    points = list(envelope.exterior.coords)
+    directions = [(b[0] - a[0], b[1] - a[1]) for a, b in zip(points, points[1:])]
+    axes = [(x / math.hypot(x, y), y / math.hypot(x, y)) for x, y in directions]
+    east, north = max(axes, key=lambda a: a[0] * hint[0] + a[1] * hint[1])
+    x = [east * e + north * n for e, n in points]
+    y = [-north * e + east * n for e, n in points]
+    centre = envelope.centroid
+    return {
+        "id": landmark.spec.model,
+        "heading_deg": round(math.degrees(math.atan2(east, north)), 4) % 360,
+        "size_m": [round(max(x) - min(x), 3), round(max(y) - min(y), 3)],
+        "offset_m": [round(centre.x - landmark.centre[0], 3),
+                     round(centre.y - landmark.centre[1], 3)],
+    }
+
+
 def landmark_entry(region_id: str, landmark: Landmark, cell: tuple[int, int]) -> dict:
     """One ``landmarks.json`` record in bundle format."""
     spec = landmark.spec
@@ -770,6 +807,8 @@ def landmark_entry(region_id: str, landmark: Landmark, cell: tuple[int, int]) ->
         "centre": [round(landmark.centre[0], 3), round(landmark.centre[1], 3)],
         "cell": [int(cell[0]), int(cell[1])],
     }
+    if spec.model is not None:
+        entry["model"] = model_placement(landmark)
     # Optional per-landmark tower heights (spec 0009 step 13e). Only present
     # keys are emitted, so landmarks without them keep their old bytes.
     if spec.west_towers_m is not None:
