@@ -36,6 +36,7 @@ public sealed partial class Gallery : Node3D
         new("p47d-25", "P-47D-25 Thunderbolt", "Republic P-47D-25-RE Thunderbolt"),
         new("typhoon-1b", "Typhoon Mk Ib", "Hawker Typhoon Mk Ib"),
         new("tempest-v", "Tempest V", "Hawker Tempest V"),
+        new("spitfire-mk14", "Spitfire F Mk XIVe", "Supermarine Spitfire F Mk XIVe"),
     };
 
     private readonly record struct ViewDefinition(string Name, float AzimuthDeg, float ElevationDeg);

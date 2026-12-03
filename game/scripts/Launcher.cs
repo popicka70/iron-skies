@@ -1167,6 +1167,8 @@ public sealed partial class Launcher : Control
         _aircraftOption.SetItemMetadata(5, "typhoon-1b");
         _aircraftOption.AddItem("Hawker Tempest V");
         _aircraftOption.SetItemMetadata(6, "tempest-v");
+        _aircraftOption.AddItem("Supermarine Spitfire F Mk XIVe");
+        _aircraftOption.SetItemMetadata(7, "spitfire-mk14");
         _aircraftOption.Selected = AircraftIndex(GameSettings.PlayerAircraft);
         _aircraftOption.ItemSelected += index =>
         {
@@ -1280,6 +1282,7 @@ public sealed partial class Launcher : Control
         "p47d-25" => 4,
         "typhoon-1b" => 5,
         "tempest-v" => 6,
+        "spitfire-mk14" => 7,
         _ => 0,
     };
 

@@ -4144,6 +4144,7 @@ public partial class Main : Node3D
         "p47d-25" => "bf109-g6",
         "typhoon-1b" => "fw190-a8",
         "tempest-v" => "fw190-a8",
+        "spitfire-mk14" => "fw190-a8",
         _ => "bf109-g6",
     };
 
