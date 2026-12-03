@@ -307,8 +307,12 @@ Rules:
 3. The order is right (squadron code ahead of / behind the insignia per the
    air force). USAAF: squadron code **ahead of** the star, individual letter
    **behind** it.
-4. The serial/Werknummer is on the correct surface (fin for Luftwaffe, fin for
-   a USAAF serial) and readable.
+4. The serial/Werknummer is on the correct surface and readable: **fin** for a
+   Luftwaffe Werknummer, **rear fuselage aft of the roundel** for an RAF serial
+   (period photographs: IWM CH 20598 shows 320 Sqn Mitchell II FR209's serial
+   there), fin or rear fuselage for a USAAF serial as the type's photographs
+   show. A serial on a tapered fin is easily clipped by the fin outline; check
+   the complete string on both sides.
 5. No tail swastika; generic Balkenkreuz only.
 6. The mottle is sprayed, not ~85 opaque blobs (use `type: "mottle"`).
 7. The underside is not a dark spine patch: check the lower cowl/wing in a
@@ -770,6 +774,24 @@ is **31 MB**.
     harness (a per-type take-off flap setting or a larger rotation input), which
     is the spec 0013 lane, not in the aircraft data. Report the blocker with the
     numbers instead of shipping a fake pass.
+
+38. **A stencil font's O can read as Q at gallery distance.** Black Ops One
+    (the shared code font) cuts a vertical slot through the top and bottom of
+    its O; at 0.5 m cap height on a fuselage the lower slot reads as a Q tail.
+    Close the glyph with a same-colour outline (`"outline": "<same colour>"`,
+    `"outline_m": 0.02` for a 0.5 m code, 0.01 m for a 0.16 m serial) or use a
+    closed-O font. Check the O on **both** sides: the port view is mirrored, and
+    a panel-line groove crossing the lower-right of the O can look like a Q even
+    when the albedo glyph is closed — move the code clear of the max-breadth
+    panel line (the B-25J's NO sits at z +0.55 m, above the z +0.22 m groove).
+
+39. **RAF serials go on the rear fuselage, not the fins.** A tapered fin clips
+    the string and the fin already carries the flash. Put the serial aft of the
+    roundel and ahead of (or below) the tailplane leading edge, at 6–8 in
+    (0.15–0.20 m) cap height, in the colour the photographs show; on the B-25J
+    the individual letter sits between the roundel and the serial, so check the
+    horizontal fit before choosing the font size. Cite the photograph in
+    `codes_note` (IWM CH 20598 for 320 Sqn Mitchells).
 
 
 ---
