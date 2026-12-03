@@ -231,7 +231,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | S2b gunners in the game | `iron-skies-wt/s2b` / `feature/0011-s2b-gunners-game` | L ernie | `s2b-rework-full.md` | round 2: FPS 20–24 with gunner fire (target ≤ +10 %), opaque orange hit disc → small additive spark, re-frame tail/box shots. (Strike test fixed on main `46c145e`) |
 | Take-off validation | `iron-skies-wt/takeoff-val` / `feature/0011-takeoff-validation` | P `mai-code-2` (cap 300) | `takeoff-validation.md` | column 5 for B-26B (unticked), A-20G, He 111, Tempest V against cited runs. (Torque pilot merged `000159b`: default golden 612 m; torque on for Spitfire/Typhoon/Bf 109) |
 | Terrain stream patch (bug) | `iron-skies-wt/spawn-patch` / `fix/terrain-stream-patch` | C deepseek | `spawn-patch.md` | round 2: the forest canopy 4 km cut causes the disc; round-1 fix buried roads/buildings under the canopy height offset — rework. Owner: pale grey/blue patch under the aircraft that fades; reproduced on main at 3,000 m over the Black Forest (t 2–6 s), pre-dates forests. (Forests merged `70eb3c3`; bundles installed locally) |
-| Water rollout (spec 0014) | `iron-skies-wt/water-rollout` / `feature/0014-water-rollout` | C deepseek | `water-rollout.md` | water packs for every region (owner priority) |
+| Water look (spec 0014) | `iron-skies-wt/water-look` / `feature/0014-water-look` | C deepseek | `water-look.md` | Fresnel/sky reflection, glint, flow-aligned normals, depth colour, soft shores, sea waves; ≤ +5 %. (Water rollout merged `28d28b4`: 20 region packs installed, review corridors retired) |
 | Fw 190 D-9 (W2-06) | `iron-skies-wt/fw190-d9` / `feature/0011-fw190-d9` | C deepseek | `fw190-d9.md` | all 8 columns; cockpit from the A-8 with a measured frame-to-glazing gate (≤ 1 cm). (Spitfire XIV merged `cd0dd9d`: columns 1–4/6/8; 5 climb +7.7 % and prop clearance 0.06 m; 7 crude windscreen) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
@@ -245,7 +245,7 @@ first sharded upload is ~8 GiB once — needs owner approval).
 - **Vegetation / forests** — spec 0017 merged `70eb3c3` (low level strong; 3,000 m canopy soft; packs/upload need the owner); real forests over the whole theatre (OSM `landuse=forest`/`natural=wood` plus a
   land-cover fallback), GPU-instanced trees with near meshes, mid billboards and a far canopy layer on the terrain
   (today `OsmDetail.cs` scatters ≤ 1,500 trees per tile near the camera only). New spec.
-- **Water surfaces and rivers** — spec 0014 merged; rollout lane above.
+- **Water surfaces and rivers** — geometry for all 20 regions merged `28d28b4`; shading ("looks like water") lane above; regions outside the 20 still legacy.
 - **Photorealistic cockpits** — spec 0016 rounds 1–2 merged `56a8396` (3D Spitfire IX, 246k tris, live gauges); owner: "the Spitfire cockpit looks good" — accepted as the bar; texture-led pass 3 deferred; fighter cockpits + fix round merged (`9ff8558`, `1caafc8`); owner: canopy frames and part placement still poor — no more Sol cockpit rounds until a geometric gate or human-made assets (owner asked to research Printables models: blocked by HTTP 403 and the licence rule, awaiting owner decision); the current cockpits are generic. Per-type cockpits from manuals and reference
   photos (instrument layout, PBR wear, readable gauges driven by the sim), hero types first (Spitfire IX,
   Bf 109 G-6, P-51D, Fw 190 A-8), Sol for the art. New spec.
