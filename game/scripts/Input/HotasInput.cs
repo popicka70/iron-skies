@@ -37,6 +37,8 @@ public enum HotasButton
     TrimUp,
     TrimDown,
     Extinguish,
+    Release,
+    Jettison,
     Reset,
 }
 
@@ -141,6 +143,8 @@ public static class HotasInput
         HotasButton.TrimUp => "Trim nose up",
         HotasButton.TrimDown => "Trim nose down",
         HotasButton.Extinguish => "Extinguish fire",
+        HotasButton.Release => "Release store",
+        HotasButton.Jettison => "Jettison stores",
         HotasButton.Reset => "Reset flight",
         _ => action.ToString(),
     };

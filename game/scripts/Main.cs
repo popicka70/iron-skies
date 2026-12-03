@@ -27,6 +27,18 @@ public partial class Main : Node3D
 {
     private const double PhysicsDt = 1.0 / 240.0;
 
+    // Scripted strike-test geometry (spec 0011 S5b rework goal 1). The P-47 starts at
+    // StrikeStartNorth on the StrikeEast line at StrikeAltitudeAgl, flies level north, and
+    // releases the 2x500lb pair at StrikeReleaseNorth. The 500 lb bomb falls ~617 m forward
+    // from 250 m AGL at 90 m/s (measured with the StoreSystem free-fall model), so the
+    // release point is that far south of the target cluster at north ~7150.
+    private const double StrikeStartNorth = 6000.0;
+    private const double StrikeReleaseNorth = 6508.0;
+    private const double StrikeEast = 900.0;
+    private const double StrikeAltitudeAgl = 250.0;
+    private const double StrikeSpeed = 90.0;
+    private const int StrikeReportDelayTicks = 2200;
+
     private sealed class Enemy
     {
         public required AircraftSimulator Sim { get; init; }
@@ -40,6 +52,11 @@ public partial class Main : Node3D
     private AircraftSimulator _sim = null!;
     private AircraftDefinition _definition = null!;
     private AircraftDefinition _aiDefinition = null!;
+    private LoadoutDefinition? _loadout;
+    private string _loadoutName = "";
+    private readonly StoreHudState _storeHud = new();
+    private bool _prevReleaseKey;
+    private bool _prevJettisonKey;
     private ITerrainSource _heightmap = null!;
     private IGroundSurface _ground = null!;
     private IObstacleField _obstacles = NoObstacles.Instance;
@@ -55,6 +72,7 @@ public partial class Main : Node3D
     private DamageSmoke _playerSmoke = null!;
     private EngineAudio _audio = null!;
     private CombatVisual _combat = null!;
+    private StoreVisual _storeVisual = null!;
     private CockpitPanel _cockpitPanel = null!;
     private Label _crosshair = null!;
     private Label _message = null!;
@@ -232,6 +250,8 @@ public partial class Main : Node3D
     private double _gearTarget = 1.0;
     private double _trimElevator;
     private bool _fire;
+    private bool _release;
+    private bool _jettison;
     private bool _prevFlapKey;
     private bool _prevGearKey;
     private bool _prevFeatherKey;
@@ -242,6 +262,63 @@ public partial class Main : Node3D
     private bool _autoFire;
     private bool _duel;
     private bool _missionTest;
+    private bool _strikeTest;
+    private int _strikeTestTick;
+    private double _strikeReleaseEast = -1.0;
+    private bool _strikeReleased;
+    private int _strikeHits;
+    private bool _strikeReported;
+    private readonly List<Vec3> _strikeDetonations = new();
+    // Strike-test scripted level pass (spec 0011 S5b rework goal 1): the P-47 flies the
+    // real simulator (scripted controls through the normal _sim.Step path) from a start
+    // well south of the target, holds the release altitude and a north heading, and
+    // releases the 2x500lb pair with Controls.Release. The state is a pure function of
+    // the fixed-step tick, so two runs are identical.
+    private double _strikeHoldAltitude;
+    private int _strikeReleaseTick = -1;
+    private string _strikeStoresBefore = "";
+    private string _strikeStoresAfter = "";
+    private bool _strikeAfterCaptured;
+    // Procedural supply-truck visuals at the strike targets (spec 0011 S5b rework goal 2):
+    // a 1944 6.0 x 2.3 x 2.7 m truck (Opel Blitz class) so the ground cluster reads at the
+    // detonation/aftermath camera range. Static world objects, repositioned with the origin.
+    private readonly List<StrikeTruck> _strikeTrucks = new();
+    // Strike-test screenshot sequence (spec 0011 S5b rework goal 2): four framed captures
+    // (release / falling / detonation / aftermath) at scripted ticks with scripted cameras.
+    private string? _strikeShotsDir;
+    private readonly List<StrikeShot> _strikeShots = new();
+    private int _strikeDetonationTick = -1;
+    private int _strikeReportTick = -1;
+    private Vector3? _camPosOverride;
+    private Vector3? _camTargetOverride;
+    private float? _camFovOverride;
+
+    private enum StrikeShotKind { Release, Falling, Detonation, Aftermath }
+
+    private sealed class StrikeShot
+    {
+        public required StrikeShotKind Kind;
+        public required string File;
+        public int Tick;
+        public bool Captured;
+    }
+
+    /// <summary>
+    /// A supply truck at a strike target. The body/canvas materials and the smoke emitter
+    /// let the wreck read (darkened, tilted, burning) once the sim target is destroyed.
+    /// </summary>
+    private sealed class StrikeTruck
+    {
+        public required Node3D Node;
+        public required Vec3 Position;
+        public required DamageTarget Target;
+        public required StandardMaterial3D Body;
+        public required StandardMaterial3D Canvas;
+        public DamageSmoke? Smoke;
+        public MeshInstance3D? Fire;
+        public bool Wrecked;
+        public float Yaw;
+    }
     private bool _damageTest;
     private bool _takeoffTest;
     private bool _takeoffTrace;
@@ -349,6 +426,14 @@ public partial class Main : Node3D
         _airStart = HasUserFlag("--air-start");
         _telemetryEnabled = HasUserFlag("--telemetry");
         _missionTest = HasUserFlag("--mission-test") || HasUserFlag("--hunt-test");
+        _strikeShotsDir = ReadUserOption("--strike-shots");
+        if (_strikeShotsDir is not null)
+        {
+            string shotsDir = ProjectSettings.GlobalizePath(_strikeShotsDir);
+            System.IO.Directory.CreateDirectory(shotsDir);
+        }
+
+        _strikeTest = HasUserFlag("--strike-test") || _strikeShotsDir is not null;
         _damageTest = HasUserFlag("--damage-test");
         _takeoffTest = HasUserFlag("--takeoff-test");
         _formationTest = HasUserFlag("--formation-test");
@@ -432,6 +517,17 @@ public partial class Main : Node3D
                 _formationId is null ? "ju88-a4" : _formationTypeId);
         }
 
+        // The strike test is a clean, scripted pass: strike mission, no bandits or
+        // wingmen to interfere with the release (spec 0011 S5b goal 5).
+        if (_strikeTest)
+        {
+            _missionKind = MissionKind.Strike;
+            _strikeStart = true;
+            _huntStart = false;
+            _bomberStart = false;
+            _missionTest = false;
+        }
+
         if (_replaying)
         {
             _missionKind = MissionKind.None;
@@ -446,7 +542,7 @@ public partial class Main : Node3D
         _banditCount = _replaying ? 0 : int.TryParse(
             ReadUserOption("--bandits"), out int bandits)
             ? System.Math.Clamp(bandits, 0, 6)
-            : _strikeStart || _huntStart ? 2 : 1;
+            : _strikeTest ? 0 : _strikeStart || _huntStart ? 2 : 1;
         if (_huntStart && _banditCount < 1)
         {
             _banditCount = 1;
@@ -458,7 +554,7 @@ public partial class Main : Node3D
         {
             _wingmanCount = int.TryParse(ReadUserOption("--wingmen"), out int wingmen)
                 ? System.Math.Clamp(wingmen, 0, 3)
-                : _duel ? 0 : 2;
+                : _duel || _strikeTest ? 0 : 2;
         }
 
         if (_takeoffTest)
@@ -568,9 +664,24 @@ public partial class Main : Node3D
             playerAircraft = "bf109-g6";
         }
 
+        // The strike test is a scripted P-47 fighter-bomber pass: force the airframe
+        // and the 2x500lb+108gal fit so the release is deterministic (spec 0011 S5b).
+        if (_strikeTest)
+        {
+            playerAircraft = "p47d-25";
+        }
+
         // Any data bundle under game/assets/aircraft/<id>/ is loadable; the
         // mission only needs to know which id to spawn.
         _definition = LoadAircraft(playerAircraft);
+        _loadoutName = _strikeTest
+            ? "2x500lb+108gal"
+            : ReadUserOption("--loadout") ?? GameSettings.PlayerLoadout ?? "";
+        _loadout = StoreCatalog.Find(playerAircraft, _loadoutName);
+        if (_loadout is not null)
+        {
+            GD.Print($"Loadout: {_loadout.Name} ({_loadout.Stations.Length} stations)");
+        }
         _takeoffRotateSpeedMs = _takeoffTest
             ? LoadTakeoffRotateSpeed(playerAircraft)
             : 45.0;
@@ -619,6 +730,11 @@ public partial class Main : Node3D
             ReadControls();
         }
 
+        if (_strikeTest)
+        {
+            RunStrikeTest();
+        }
+
         var playerControls = new Controls(
             Elevator: _elevator,
             Aileron: _aileron,
@@ -633,7 +749,9 @@ public partial class Main : Node3D
             TrimElevator: _trimElevator,
             Fire: _fire,
             Extinguish: FlightInput.Pressed(FlightAction.Extinguish)
-                || HotasInput.Pressed(HotasButton.Extinguish));
+                || HotasInput.Pressed(HotasButton.Extinguish),
+            Release: _release,
+            Jettison: _jettison);
 
         if (_takeoffTest)
         {
@@ -709,7 +827,7 @@ public partial class Main : Node3D
         // Godot normally calls _PhysicsProcess once per fixed tick, but feeding the
         // variable callback delta through an accumulator also permits stale controls
         // when it catches up more than one step. Keep the test at exactly one step.
-        if (_takeoffTest)
+        if (_takeoffTest || _strikeTest)
         {
             _accumulator = PhysicsDt;
         }
@@ -897,7 +1015,51 @@ public partial class Main : Node3D
                 _playerTarget.FuelDamage);
             _sim.Damage.SetEngineComponents(_playerTarget.EngineDamageByEngine);
             _takeoffObstacles?.Reset();
+            // Store HUD remaining: apply the release/jettison edges once per press so the
+            // per-kind counts stay in step with the StoreSystem (which edge-triggers too).
+            // This runs here (not in ReadControls) so a scripted release (strike test) and a
+            // keyboard release both update the HUD in lockstep with the sim step.
+            if (_release && !_prevReleaseKey)
+            {
+                _storeHud.ApplyRelease();
+            }
+
+            if (_jettison && !_prevJettisonKey)
+            {
+                _storeHud.Clear();
+            }
+
+            _prevReleaseKey = _release;
+            _prevJettisonKey = _jettison;
             _sim.Step(playerControls, PhysicsDt);
+            if (_strikeTest)
+            {
+                // Detonation events are per-step; accumulate them for the report.
+                int detonations = _sim.Stores.DetonationCount;
+                for (int i = 0; i < detonations; i++)
+                {
+                    _strikeDetonations.Add(_sim.Stores.DetonationAt(i).Position);
+                }
+
+                // Schedule the detonation/aftermath shots off the first detonation tick.
+                if (detonations > 0 && _strikeDetonationTick < 0)
+                {
+                    _strikeDetonationTick = _tick;
+                    if (_strikeShotsDir is not null)
+                    {
+                        // detonation.jpg 0.1 s after impact, while the 0.15 s flash is
+                        // still bright and the dust fountain has started; aftermath.jpg
+                        // 5 s later (smoke column, wrecks).
+                        ScheduleStrikeShot(StrikeShotKind.Detonation, _strikeDetonationTick + 24);
+                        int aftermath = _strikeDetonationTick + 1200;
+                        ScheduleStrikeShot(StrikeShotKind.Aftermath, aftermath);
+                        if (aftermath + 60 > _strikeReportTick)
+                        {
+                            _strikeReportTick = aftermath + 60;
+                        }
+                    }
+                }
+            }
             _playerTarget.Health = DeterministicMath.Clamp(
                 _playerTarget.Health - _sim.Damage.StructuralBurnPerSecond * PhysicsDt,
                 0.0, _playerTarget.MaxHealth);
@@ -921,6 +1083,10 @@ public partial class Main : Node3D
         _aircraft.GlobalTransform = SimBridge.ToGodot(
             _sim.State.Orientation, _sim.State.Position, _renderOrigin);
         _aircraft.UpdateFrom(_sim, delta);
+        UpdateStrikeTrucks();
+        _storeVisual.Update(
+            _sim, _aircraft.GlobalTransform, _renderOrigin, delta,
+            _storeHud.StationRemaining);
         _playerSmoke.Update(_sim.Damage.Smoke, _sim.Damage.Fire);
         foreach (Enemy enemy in _enemies)
         {
@@ -1202,6 +1368,12 @@ public partial class Main : Node3D
             return;
         }
 
+        // Strike-test shots must be checked every frame, before the 10 Hz HUD early-return.
+        if (_strikeShotsDir is not null)
+        {
+            UpdateStrikeShots();
+        }
+
         EmitTelemetry(delta);
 
         // The HUD is not a hot path: update it at 10 Hz and reuse one builder.
@@ -1394,7 +1566,7 @@ public partial class Main : Node3D
         }
     }
 
-    private async void CaptureScreenshot(string path)
+    private async void CaptureScreenshot(string path, bool quit = true)
     {
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         Image image = GetViewport().GetTexture().GetImage();
@@ -1408,7 +1580,10 @@ public partial class Main : Node3D
             GD.Print($"Screenshot written to {path}");
         }
 
-        GetTree().Quit();
+        if (quit)
+        {
+            GetTree().Quit();
+        }
     }
 
     private void UpdateHud()
@@ -1540,6 +1715,8 @@ public partial class Main : Node3D
         }
 
         _hudText.Append("   Wingmen ").Append(_wingmen.Count).Append('\n');
+        _storeHud.AppendTo(_hudText);
+
         if (_bombers.Count > 0)
         {
             _hudText.Append("Bombers   ").Append(_bombers.Count - BombersDown())
@@ -1612,7 +1789,7 @@ public partial class Main : Node3D
         _hudText.Append("Chunks    ").Append(_terrain.ResidentChunks).Append("   FPS ")
             .Append(Engine.GetFramesPerSecond()).Append('\n');
         _hudText.Append("Tick      ").Append(_tick).Append("\n\n");
-        _hudText.Append("W/S throttle  B brakes  SPACE fire  C view  RMB look  PgUp/PgDn seat  F flaps  G gear  K/L radiator  , . trim  X extinguish  ↑/↓ pitch  ←/→ roll  A/D rudder");
+        _hudText.Append("W/S throttle  B brakes  SPACE fire  C view  RMB look  PgUp/PgDn seat  F flaps  G gear  K/L radiator  , . trim  X extinguish  T release  Y jettison  ↑/↓ pitch  ←/→ roll  A/D rudder");
         _hud.Text = _hudText.ToString();
     }
 
@@ -1635,6 +1812,13 @@ public partial class Main : Node3D
             text.Append(value.ToString(format.ToString(), CultureInfo.CurrentCulture));
         }
     }
+
+    /// <summary>
+    /// Rebuilds the per-kind HUD remaining counts from the loadout (spec 0011 S5b
+    /// goal 4). The shared <see cref="StoreHudState"/> mirrors the
+    /// <see cref="StoreSystem"/> release order so the counts stay in step.
+    /// </summary>
+    private void BuildStoreHud() => _storeHud.Build(_loadout);
 
     private static MissionState CreateStrikeMission() => new()
     {
@@ -1691,6 +1875,283 @@ public partial class Main : Node3D
                      $"bombers={_bombers.Count} " +
                      $"elapsed={_mission?.ElapsedText()}");
             GetTree().Quit();
+        }
+    }
+
+    /// <summary>
+    /// Scripted strike-test pass (spec 0011 S5b rework goal 1): the P-47 flies the real
+    /// simulator with a level-flight autopilot (scripted controls through the normal
+    /// <see cref="AircraftSimulator.Step"/> path, exactly like <c>--takeoff-test</c> — not a
+    /// kinematic pose). It holds the release altitude and a north heading, releases the
+    /// 2x500lb pair with <c>Controls.Release</c> at <see cref="StrikeReleaseNorth"/>, and the
+    /// report logs the stores before/after, each detonation position and the hits. The state
+    /// is a pure function of the fixed-step tick, so two runs are identical.
+    /// </summary>
+    private void RunStrikeTest()
+    {
+        _strikeTestTick++;
+
+        // Level-flight autopilot (the BomberPilot law without its low-altitude pitch-up):
+        // hold the release altitude and a north heading with shallow corrections. It is a
+        // pure function of the current state, so the pass is deterministic.
+        Vec3 forward = _sim.State.Orientation.Rotate(Vec3.UnitX);
+        Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
+        Vec3 up = -_sim.State.Orientation.Rotate(Vec3.UnitZ);
+        double heading = DeterministicMath.Atan2(forward.X, forward.Y);
+        double pitch = DeterministicMath.Atan2(forward.Z, DeterministicMath.Sqrt(
+            forward.X * forward.X + forward.Y * forward.Y));
+        double bank = DeterministicMath.Atan2(-right.Z, up.Z);
+        double headingError = NormalizeAngle(-heading);
+        double altitudeError = _strikeHoldAltitude - _sim.State.Position.Z;
+        double desiredPitch = DeterministicMath.Clamp(altitudeError * 0.008, -0.11, 0.11);
+        _aileron = DeterministicMath.Clamp(
+            (headingError * 1.1 - bank) * 1.4 - _sim.State.AngularVelocityBody.X * 0.30,
+            -1.0, 1.0);
+        _elevator = DeterministicMath.Clamp(
+            (desiredPitch - pitch) * 2.2 - _sim.State.AngularVelocityBody.Y * 0.45,
+            -1.0, 1.0);
+        _rudder = DeterministicMath.Clamp(
+            headingError * 0.12 - _sim.State.AngularVelocityBody.Z * 0.30, -0.5, 0.5);
+        _throttle = 0.70;
+
+        double north = _sim.State.Position.Y;
+        if (!_strikeReleased && north >= StrikeReleaseNorth)
+        {
+            // Capture the HUD line before the release step (full loadout) and release the
+            // pair through the normal Controls.Release path into _sim.Step.
+            _strikeStoresBefore = StoreLine();
+            _release = true;
+            _strikeReleased = true;
+            _strikeReleaseTick = _tick;
+            _strikeReleaseEast = _sim.State.Position.X;
+            _strikeReportTick = _strikeReleaseTick + StrikeReportDelayTicks;
+            if (_strikeShotsDir is not null)
+            {
+                // release.jpg 0.3 s after release; falling.jpg halfway down the ~7.3 s fall.
+                ScheduleStrikeShot(StrikeShotKind.Release, _strikeReleaseTick + 72);
+                ScheduleStrikeShot(StrikeShotKind.Falling, _strikeReleaseTick + 876);
+            }
+
+            GD.Print($"[strike-test] release tick={_tick} north={north:F1} "
+                + $"alt={_sim.State.Position.Z:F1} speed={_sim.Telemetry.SpeedMs:F1} "
+                + $"stores_before='{_strikeStoresBefore}'");
+        }
+        else if (_strikeReleased && !_strikeAfterCaptured)
+        {
+            // The next tick the HUD mirror has applied the release: capture the after line.
+            _strikeStoresAfter = StoreLine();
+            _strikeAfterCaptured = true;
+            GD.Print($"[strike-test] stores_after='{_strikeStoresAfter}'");
+        }
+
+        if (!_strikeReported && _strikeReportTick >= 0 && _tick >= _strikeReportTick)
+        {
+            _strikeReported = true;
+            int hits = 0;
+            foreach (DamageTarget target in _missionTargets)
+            {
+                if (!target.Alive)
+                {
+                    hits++;
+                }
+            }
+
+            _strikeHits = hits;
+            var text = new System.Text.StringBuilder();
+            text.Append($"[strike-test] hits={hits}/{_missionTargets.Count} " +
+                        $"detonations={_strikeDetonations.Count} " +
+                        $"remaining={_sim.Stores.RemainingStores} " +
+                        $"stores_before='{_strikeStoresBefore}' " +
+                        $"stores_after='{_strikeStoresAfter}'");
+            for (int i = 0; i < _strikeDetonations.Count; i++)
+            {
+                Vec3 p = _strikeDetonations[i];
+                text.Append($" d{i}=({p.X:F0},{p.Y:F0})");
+            }
+
+            GD.Print(text.ToString());
+            GetTree().Quit();
+        }
+    }
+
+    private static double NormalizeAngle(double angle)
+    {
+        while (angle > DeterministicMath.Pi)
+        {
+            angle -= DeterministicMath.TwoPi;
+        }
+
+        while (angle < -DeterministicMath.Pi)
+        {
+            angle += DeterministicMath.TwoPi;
+        }
+
+        return angle;
+    }
+
+    /// <summary>The current "STORES ..." HUD line (or a placeholder when there is none).</summary>
+    private string StoreLine()
+    {
+        var sb = new System.Text.StringBuilder();
+        _storeHud.AppendTo(sb);
+        string line = sb.ToString();
+        return line.Length > 0 ? line.TrimEnd('\n') : "(no stores)";
+    }
+
+    private void ScheduleStrikeShot(StrikeShotKind kind, int tick)
+    {
+        string file = kind switch
+        {
+            StrikeShotKind.Release => "release.jpg",
+            StrikeShotKind.Falling => "falling.jpg",
+            StrikeShotKind.Detonation => "detonation.jpg",
+            _ => "aftermath.jpg",
+        };
+        _strikeShots.Add(new StrikeShot { Kind = kind, File = file, Tick = tick });
+        GD.Print($"[strike-shots] scheduled {file} tick={tick}");
+    }
+
+    /// <summary>
+    /// Sets the scripted camera for the next strike-test shot (spec 0011 S5b rework goal 2)
+    /// in the half second before its tick, so the capture at the tick uses the framed view.
+    /// </summary>
+    private void UpdateStrikeShotCamera()
+    {
+        _camPosOverride = null;
+        _camTargetOverride = null;
+        _camFovOverride = null;
+        if (_strikeShotsDir is null || _strikeShots.Count == 0)
+        {
+            return;
+        }
+
+        StrikeShot? next = null;
+        for (int i = 0; i < _strikeShots.Count; i++)
+        {
+            StrikeShot s = _strikeShots[i];
+            if (s.Captured)
+            {
+                continue;
+            }
+
+            if (next is null || s.Tick < next.Tick)
+            {
+                next = s;
+            }
+        }
+
+        if (next is null || _tick < next.Tick - 120 || _tick > next.Tick + 20)
+        {
+            return;
+        }
+
+        switch (next.Kind)
+        {
+            case StrikeShotKind.Release:
+                ComputeReleaseCamera();
+                break;
+            case StrikeShotKind.Falling:
+                ComputeFallingCamera();
+                break;
+            default:
+                ComputeGroundCamera();
+                break;
+        }
+    }
+
+    private void ComputeReleaseCamera()
+    {
+        Vector3 planePos = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
+        Basis basis = SimBridge.ToGodot(_sim.State.Orientation);
+        // 13 m behind, 6 m below and 8 m to the right of the P-47, looking at the bomb
+        // pair just after release so both 500 lb bombs read against the sky (a camera
+        // directly on the tail axis sees them end-on and they disappear into the fuselage).
+        Vector3 bombMid = planePos - Vector3.Up * 1.5f;
+        if (_sim.Stores.FallingCount > 0)
+        {
+            Vec3 b0 = _sim.Stores.FallingPositionAt(0);
+            Vec3 b1 = _sim.Stores.FallingCount > 1
+                ? _sim.Stores.FallingPositionAt(1) : b0;
+            bombMid = SimBridge.ToGodot(
+                new Vec3((b0.X + b1.X) * 0.5, (b0.Y + b1.Y) * 0.5,
+                    (b0.Z + b1.Z) * 0.5), _renderOrigin);
+        }
+
+        _camPosOverride = planePos + basis.Z * 13.0f + basis.X * 8.0f
+            - Vector3.Up * 6.0f;
+        _camTargetOverride = bombMid;
+        _camFovOverride = 55.0f;
+    }
+
+    private void ComputeFallingCamera()
+    {
+        Vec3 b0 = _sim.Stores.FallingPositionAt(0);
+        Vec3 b1 = _sim.Stores.FallingCount > 1 ? _sim.Stores.FallingPositionAt(1) : b0;
+        Vec3 bombMid = new Vec3(
+            (b0.X + b1.X) * 0.5, (b0.Y + b1.Y) * 0.5, (b0.Z + b1.Z) * 0.5);
+        Vector3 bombG = SimBridge.ToGodot(bombMid, _renderOrigin);
+        Vector3 clusterG = SimBridge.ToGodot(ClusterCenter(), _renderOrigin);
+        // 17 m from the bomb pair (10 m abeam, 13 m astern, 5 m above), seen ~37 deg
+        // off the tail so the AN-M64s are side-on (~23 px) with the ground cluster still
+        // in the same frame. A 60 m abeam camera puts the cluster ~90 deg off the eye line.
+        _camPosOverride = bombG + new Vector3(-10.0f, 5.0f, 13.0f);
+        _camTargetOverride = clusterG + new Vector3(0.0f, 8.0f, 0.0f);
+        _camFovOverride = 72.0f;
+    }
+
+    private void ComputeGroundCamera()
+    {
+        Vector3 clusterG = SimBridge.ToGodot(ClusterCenter(), _renderOrigin);
+        // ~150 m from the cluster, 40 m up, from the south-east so the trucks are seen
+        // three-quarter (length and width) rather than end-on. A 42 deg lens (screenshot
+        // only) makes the 6 m trucks, the 13 m flash and the smoke column dominate.
+        _camPosOverride = clusterG + new Vector3(70.0f, 40.0f, 140.0f);
+        _camTargetOverride = clusterG + new Vector3(0.0f, 6.0f, 0.0f);
+        _camFovOverride = 42.0f;
+    }
+
+    private Vec3 ClusterCenter()
+    {
+        if (_missionTargets.Count == 0)
+        {
+            return new Vec3(906.0, 7150.0, 0.0);
+        }
+
+        double x = 0.0;
+        double y = 0.0;
+        double z = 0.0;
+        for (int i = 0; i < _missionTargets.Count; i++)
+        {
+            Vec3 p = _missionTargets[i].Position;
+            x += p.X;
+            y += p.Y;
+            z += p.Z;
+        }
+
+        int n = _missionTargets.Count;
+        return new Vec3(x / n, y / n, z / n);
+    }
+
+    private void UpdateStrikeShots()
+    {
+        for (int i = 0; i < _strikeShots.Count; i++)
+        {
+            StrikeShot s = _strikeShots[i];
+            // Capture on the first frame at or after the shot tick (a frame hitch can make
+            // the fixed step jump by two, so an exact-equality test would miss the shot).
+            if (s.Captured || s.Tick > _tick)
+            {
+                continue;
+            }
+
+            s.Captured = true;
+            string path = System.IO.Path.Combine(_strikeShotsDir!, s.File);
+            Vector3 cam = _camera.GlobalPosition;
+            string target = _camTargetOverride is { } t
+                ? $"({t.X:F1},{t.Y:F1},{t.Z:F1})" : "(chase)";
+            GD.Print($"[strike-shots] capture {s.File} tick={_tick} "
+                + $"cam=({cam.X:F1},{cam.Y:F1},{cam.Z:F1}) target={target}");
+            CaptureScreenshot(path, quit: false);
         }
     }
 
@@ -1907,6 +2368,13 @@ public partial class Main : Node3D
             || HotasInput.Pressed(HotasButton.Fire)
             || Input.IsMouseButtonPressed(MouseButton.Left);
 
+        // Store release/jettison (spec 0011 S5b). Held state; StoreSystem edge-triggers
+        // so holding the key does not empty the aircraft in one tick.
+        _release = FlightInput.Pressed(FlightAction.Release)
+            || HotasInput.Pressed(HotasButton.Release);
+        _jettison = FlightInput.Pressed(FlightAction.Jettison)
+            || HotasInput.Pressed(HotasButton.Jettison);
+
         double radiatorDelta = (FlightInput.Pressed(FlightAction.RadiatorUp) ? 1.0 : 0.0)
             - (FlightInput.Pressed(FlightAction.RadiatorDown) ? 1.0 : 0.0)
             + (HotasInput.Pressed(HotasButton.RadiatorUp) ? 1.0 : 0.0)
@@ -1954,6 +2422,10 @@ public partial class Main : Node3D
         _elevator += (pitch - _elevator) * k;
         _aileron += (roll - _aileron) * k;
         _rudder += (yaw - _rudder) * k;
+        // Store HUD remaining is applied in the fixed step loop (below), not here, so a
+        // scripted release (strike test) and a keyboard release both update the per-kind
+        // counts in lockstep with the StoreSystem release that happens inside _sim.Step.
+
         if (FlightInput.Pressed(FlightAction.Reset)
             || HotasInput.JustPressed(HotasButton.Reset))
         {
@@ -2236,10 +2708,11 @@ public partial class Main : Node3D
         double east = _spawnSet ? _spawnEast
             : capitalStart ? startLocation!.East!.Value
             : mountainStart ? startPatch!.OffsetEast
-            : _strikeStart ? 900.0 : Airfield.East;
+            : _strikeTest ? StrikeEast : _strikeStart ? 900.0 : Airfield.East;
         double north = _spawnSet ? _spawnNorth
             : capitalStart ? startLocation!.North!.Value - CapitalApproachMeters
             : mountainStart ? startPatch!.OffsetNorth
+            : _strikeTest ? StrikeStartNorth
             : _strikeStart ? 7000.0 : Airfield.SouthThreshold + 120.0;
         bool structuresStart = _structuresTest && _structuresPaths.Count > 0;
         if (structuresStart)
@@ -2304,11 +2777,28 @@ public partial class Main : Node3D
         }
 
         _sim = new AircraftSimulator(
-            _definition, state, _ground, obstacles: playerObstacles);
+            _definition, state, _ground, obstacles: playerObstacles,
+            loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
         if (airborne)
         {
             _sim.SetGearAndFlaps(0.0, 0.0);
         }
+
+        // The strike test holds the release altitude for the whole level pass.
+        _strikeHoldAltitude = _strikeTest ? state.Position.Z : 0.0;
+        _strikeReleaseTick = -1;
+        _strikeReleased = false;
+        _strikeAfterCaptured = false;
+        _strikeStoresBefore = "";
+        _strikeStoresAfter = "";
+        _strikeDetonations.Clear();
+        _strikeDetonationTick = -1;
+        _strikeReportTick = -1;
+        _strikeShots.Clear();
+        _camPosOverride = null;
+        _camTargetOverride = null;
+
+        BuildStoreHud();
 
         if (structuresStart)
         {
@@ -3173,17 +3663,30 @@ public partial class Main : Node3D
 
     private void AddTargets(AircraftSimulator sim)
     {
-        (double East, double North)[] positions =
+        // Free any trucks from a previous reset before rebuilding the cluster.
+        for (int i = 0; i < _strikeTrucks.Count; i++)
         {
-            (200.0, 400.0),
-            (260.0, 380.0),
-            (320.0, 430.0),
+            _strikeTrucks[i].Node.QueueFree();
+        }
+
+        _strikeTrucks.Clear();
+
+        // Three supply trucks parked together on open ground east of the airfield and
+        // north of the runway clear zone (spec 0011 S5b goal 5). The tight cluster lets
+        // a single well-placed pair of 500 lb bombs (15 m blast radius) destroy the dump.
+        (double East, double North, float Yaw)[] positions =
+        {
+            (198.0, 400.0, -12.0f),
+            (206.0, 403.0, 6.0f),
+            (214.0, 399.0, 15.0f),
         };
 
-        foreach ((double east, double north) in positions)
+        for (int t = 0; t < positions.Length; t++)
         {
+            (double east, double north, float yaw) = positions[t];
             double e = 700.0 + east;
             double n = 6750.0 + north;
+            (e, n) = ClearSpot(e, n);
             double ground = _heightmap.HeightAt(e, n);
             var target = new DamageTarget
             {
@@ -3196,8 +3699,208 @@ public partial class Main : Node3D
             if (_strikeStart)
             {
                 _missionTargets.Add(target);
+                // A visible truck at the target so the cluster reads at camera range
+                // (spec 0011 S5b rework goal 2). The 1.5 m target height is the aim point.
+                StrikeTruck truck = BuildTruck(target, new Vec3(e, n, ground), yaw);
+                AddChild(truck.Node);
+                _strikeTrucks.Add(truck);
             }
         }
+    }
+
+    /// <summary>
+    /// A procedural 1944 supply truck (Opel Blitz class, 6.0 x 2.3 x 2.7 m): chassis,
+    /// front cab with windscreen and roof, canvas-covered cargo bed and six wheels, in
+    /// military olive with a lighter cab and a dark canvas (so it reads at ~150 m). No new
+    /// art files (spec 0011 S5b rework goal 2). The local origin is the ground contact
+    /// point; the caller sets the world position.
+    /// </summary>
+    private static StrikeTruck BuildTruck(DamageTarget target, Vec3 position, float yaw)
+    {
+        var body = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.34f, 0.37f, 0.26f),
+            Roughness = 0.85f,
+            Metallic = 0.05f,
+        };
+        var cab = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.40f, 0.42f, 0.31f),
+            Roughness = 0.80f,
+            Metallic = 0.05f,
+        };
+        var canvas = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.20f, 0.21f, 0.17f),
+            Roughness = 0.95f,
+        };
+        var glass = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.10f, 0.12f, 0.12f),
+            Roughness = 0.25f,
+            Metallic = 0.30f,
+        };
+        var tyre = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.06f, 0.06f, 0.06f),
+            Roughness = 0.95f,
+        };
+
+        var root = new Node3D
+        {
+            Name = "SupplyTruck",
+            RotationDegrees = new Vector3(0.0f, yaw, 0.0f),
+        };
+
+        // Chassis rail (length along Z, 5.8 m) and front bumper.
+        AddBox(root, body, new Vector3(2.2f, 0.35f, 5.8f), new Vector3(0.0f, 0.55f, 0.0f));
+        AddBox(root, body, new Vector3(2.35f, 0.25f, 0.25f), new Vector3(0.0f, 0.60f, -3.05f));
+        // Front cab (z -3.0..-1.2), 2.2 wide, up to 2.7 m; roof and windscreen.
+        AddBox(root, cab, new Vector3(2.2f, 1.7f, 1.8f), new Vector3(0.0f, 1.45f, -2.1f));
+        AddBox(root, cab, new Vector3(2.25f, 0.16f, 1.85f), new Vector3(0.0f, 2.38f, -2.1f));
+        AddBox(root, glass, new Vector3(1.95f, 0.55f, 0.06f), new Vector3(0.0f, 1.85f, -3.01f));
+        AddBox(root, glass, new Vector3(0.06f, 0.50f, 1.20f), new Vector3(-1.11f, 1.85f, -2.1f));
+        AddBox(root, glass, new Vector3(0.06f, 0.50f, 1.20f), new Vector3(1.11f, 1.85f, -2.1f));
+        // Rear cargo bed (z -1.0..3.0) with a dark canvas tilt over the load.
+        AddBox(root, body, new Vector3(2.3f, 1.0f, 4.0f), new Vector3(0.0f, 1.20f, 1.0f));
+        AddBox(root, canvas, new Vector3(2.28f, 1.05f, 3.6f), new Vector3(0.0f, 2.05f, 0.9f));
+        AddBox(root, canvas, new Vector3(2.20f, 0.18f, 3.7f), new Vector3(0.0f, 2.62f, 0.9f));
+
+        // Six wheels (radius 0.5, width 0.3), axles along X.
+        float[] axles = { -2.1f, 1.1f, 2.2f };
+        for (int a = 0; a < axles.Length; a++)
+        {
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var wheel = new MeshInstance3D
+                {
+                    Mesh = new CylinderMesh
+                    {
+                        TopRadius = 0.5f, BottomRadius = 0.5f, Height = 0.3f,
+                        RadialSegments = 12,
+                    },
+                    MaterialOverride = tyre,
+                };
+                wheel.RotationDegrees = new Vector3(0.0f, 0.0f, 90.0f);
+                wheel.Position = new Vector3(s * 1.08f, 0.5f, axles[a]);
+                root.AddChild(wheel);
+            }
+        }
+
+        DamageSmoke smoke = new();
+        root.AddChild(smoke);
+        smoke.Build();
+        smoke.Position = new Vector3(0.0f, 2.3f, -1.4f);
+        smoke.Visible = false;
+
+        // A small additive flame over the cargo bed so a wreck reads as burning at
+        // ~150 m (the 0.2-0.5 m fire particles in DamageSmoke are only a few pixels).
+        var fire = new MeshInstance3D
+        {
+            Mesh = new QuadMesh
+            {
+                Size = new Vector2(4.0f, 4.0f),
+                Material = new StandardMaterial3D
+                {
+                    AlbedoTexture = StoreVisual.SoftCircle(),
+                    AlbedoColor = new Color(1.0f, 0.46f, 0.12f, 0.85f),
+                    BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                    CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                },
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = new Vector3(0.0f, 2.6f, 0.8f),
+            Visible = false,
+        };
+        root.AddChild(fire);
+
+        return new StrikeTruck
+        {
+            Node = root,
+            Position = position,
+            Target = target,
+            Body = body,
+            Canvas = canvas,
+            Smoke = smoke,
+            Fire = fire,
+            Yaw = yaw,
+        };
+    }
+
+    private static void AddBox(Node3D root, Material material, Vector3 size, Vector3 pos)
+    {
+        var box = new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = size },
+            MaterialOverride = material,
+        };
+        box.Position = pos;
+        root.AddChild(box);
+    }
+
+    private void UpdateStrikeTrucks()
+    {
+        for (int i = 0; i < _strikeTrucks.Count; i++)
+        {
+            StrikeTruck truck = _strikeTrucks[i];
+            truck.Node.GlobalPosition = SimBridge.ToGodot(truck.Position, _renderOrigin);
+            if (!truck.Wrecked && !truck.Target.Alive)
+            {
+                // The sim destroyed this truck: darken and tilt the wreck and light the
+                // fire/smoke so the aftermath shows burning vehicles (goal 3).
+                truck.Wrecked = true;
+                truck.Body.AlbedoColor = new Color(0.10f, 0.10f, 0.09f);
+                truck.Canvas.AlbedoColor = new Color(0.07f, 0.07f, 0.06f);
+                truck.Node.Rotation = new Vector3(0.06f, truck.Yaw, 0.13f);
+                if (truck.Smoke is not null)
+                {
+                    truck.Smoke.Visible = true;
+                    truck.Smoke.Update(1.0, 1.0);
+                }
+
+                if (truck.Fire is not null)
+                {
+                    truck.Fire.Visible = true;
+                }
+            }
+
+            if (truck.Wrecked && truck.Fire is not null)
+            {
+                // Cheap flicker so the flame is not a static disc (visual only).
+                float pulse = 0.85f + 0.22f * Mathf.Sin((float)_tick * 0.19f + i * 1.7f);
+                truck.Fire.Scale = Vector3.One * pulse;
+            }
+        }
+    }
+
+    private static readonly (double East, double North)[] ClearOffsets =
+    {
+        (0.0, 0.0), (20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -20.0),
+        (20.0, 20.0), (-20.0, -20.0), (20.0, -20.0), (-20.0, 20.0),
+        (40.0, 0.0), (-40.0, 0.0), (0.0, 40.0), (0.0, -40.0),
+    };
+
+    /// <summary>
+    /// Returns the first offset position that is not inside a structure (spec 0011 S5b
+    /// goal 5: targets sit on open ground). With no obstacle field (tests, headless)
+    /// the first offset is always clear, so the layout is unchanged.
+    /// </summary>
+    private (double East, double North) ClearSpot(double east, double north)
+    {
+        for (int i = 0; i < ClearOffsets.Length; i++)
+        {
+            double e = east + ClearOffsets[i].East;
+            double n = north + ClearOffsets[i].North;
+            if (!_obstacles.Intersects(new Vec3(e, n, 0.0)))
+            {
+                return (e, n);
+            }
+        }
+
+        return (east, north);
     }
 
     private void BuildEnvironment()
@@ -3497,6 +4200,12 @@ public partial class Main : Node3D
         _aircraft.GetSmokeAnchor().AddChild(_playerSmoke);
         _playerSmoke.Build();
 
+        // Procedural stores (spec 0011 S5b goal 3): attached at the loadout stations
+        // and released following the sim projectiles. World-space (scene-root child).
+        _storeVisual = new StoreVisual();
+        _storeVisual.Build(_loadout, StoreCatalog.Catalogue, _definition.Id);
+        AddChild(_storeVisual);
+
         _audio = new EngineAudio();
         AddChild(_audio);
         _audio.Build();
@@ -3685,6 +4394,19 @@ public partial class Main : Node3D
         {
             _cockpitLight.Visible = _cameraMode == CameraMode.Cockpit;
         }
+
+        // A scripted strike-test shot overrides the chase camera in the half second before
+        // its capture tick (spec 0011 S5b rework goal 2).
+        UpdateStrikeShotCamera();
+        if (_camPosOverride is not null && _camTargetOverride is not null)
+        {
+            _camera.Fov = _camFovOverride ?? 72.0f;
+            _camera.GlobalPosition = _camPosOverride.Value;
+            _camera.LookAt(_camTargetOverride.Value, Vector3.Up);
+            return;
+        }
+
+        _camera.Fov = 72.0f;
 
         if (_cameraMode == CameraMode.Top)
         {

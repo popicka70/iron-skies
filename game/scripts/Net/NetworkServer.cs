@@ -62,6 +62,7 @@ public sealed partial class NetworkServer : Node
     private AircraftDefinition[] _definitions = null!;
     private WeatherPreset _weather = null!;
     private ulong _weatherSeed = WeatherSeed.DefaultSessionSeed;
+    private string _loadoutName = "";
 
     private static readonly WeatherPreset CalmWeather =
         new("calm", 0.0, 0.0, 1.0 / 7.0, 200.0, 0.0, 100.0, 0.0);
@@ -83,10 +84,12 @@ public sealed partial class NetworkServer : Node
         int port, IGroundSurface map, AircraftDefinition[] definitions, bool hosted = false,
         string name = "Iron Skies Server", int discoveryPort = DiscoveryProtocol.DefaultPort,
         string? password = null, IObstacleField? obstacles = null,
-        WeatherPreset? weather = null, ulong weatherSeed = WeatherSeed.DefaultSessionSeed)
+        WeatherPreset? weather = null, ulong weatherSeed = WeatherSeed.DefaultSessionSeed,
+        string? loadoutName = null)
     {
         _map = map;
         _obstacles = obstacles ?? NoObstacles.Instance;
+        _loadoutName = loadoutName ?? "";
         _definitions = definitions.Length > 0 ? definitions : throw new ArgumentException(
             "At least one aircraft definition is required.", nameof(definitions));
         _weather = weather ?? CalmWeather;
@@ -271,8 +274,10 @@ public sealed partial class NetworkServer : Node
         AircraftDefinition definition = _definitions[aircraftType];
         AircraftState spawn = SpawnState(playerId, definition);
         ulong aircraftSeed = WeatherSeed.DeriveAircraftSeed(_weatherSeed, playerId);
+        LoadoutDefinition? loadout = StoreCatalog.Find(definition.Id, _loadoutName);
         var sim = new AircraftSimulator(
-            definition, spawn, _map, aircraftSeed, _obstacles);
+            definition, spawn, _map, aircraftSeed, _obstacles,
+            loadout: loadout, storeCatalogue: StoreCatalog.Catalogue);
         var player = new ServerPlayer
         {
             Id = playerId,
@@ -556,9 +561,12 @@ public sealed partial class NetworkServer : Node
     private void Respawn(ServerPlayer player)
     {
         AircraftState spawn = SpawnState(player.Id, player.Definition);
+        LoadoutDefinition? loadout = StoreCatalog.Find(
+            player.Definition.Id, _loadoutName);
         var newSim = new AircraftSimulator(
             player.Definition, spawn, _map,
-            WeatherSeed.DeriveAircraftSeed(_weatherSeed, player.Id), _obstacles);
+            WeatherSeed.DeriveAircraftSeed(_weatherSeed, player.Id), _obstacles,
+            loadout: loadout, storeCatalogue: StoreCatalog.Catalogue);
         // Keep this player's damage against other aircraft; only the respawned
         // aircraft's own hitbox is reset below.
         foreach (DamageTarget target in player.Targets.Values)

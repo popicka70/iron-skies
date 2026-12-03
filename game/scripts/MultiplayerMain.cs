@@ -39,6 +39,11 @@ public sealed partial class MultiplayerMain : Node3D
     private AircraftDefinition[] _definitions = null!;
     private AircraftDefinition _definition = null!;
     private byte _localType;
+    private string _loadoutName = "";
+    private LoadoutDefinition? _loadout;
+    private readonly StoreHudState _storeHud = new();
+    private bool _prevRelease;
+    private bool _prevJettison;
 
     private TerrainWorld _terrain = null!;
     private OsmDetail _osm = null!;
@@ -53,6 +58,7 @@ public sealed partial class MultiplayerMain : Node3D
     private DamageSmoke _playerSmoke = null!;
     private EngineAudio _audio = null!;
     private CombatVisual _combat = null!;
+    private StoreVisual _storeVisual = null!;
     private Camera3D _camera = null!;
     private Label _hud = null!;
 
@@ -99,6 +105,8 @@ public sealed partial class MultiplayerMain : Node3D
     private double _trimElevator;
     private double _radiator = 0.5;
     private bool _fire;
+    private bool _release;
+    private bool _jettison;
     private bool _prevFlap;
     private bool _prevGear;
     private bool _prevCamera;
@@ -191,6 +199,10 @@ public sealed partial class MultiplayerMain : Node3D
         string requestedAircraft = ReadOption("--aircraft") ?? GameSettings.PlayerAircraft;
         _localType = requestedAircraft is "bf109" or "bf109-g6" ? (byte)1 : (byte)0;
         _definition = _definitions[_localType];
+        // The server owns the loadout (spec 0011 S5b goal 1): it is a per-aircraft
+        // data file both sides have, so the client reads the same --loadout for
+        // prediction and the server applies it authoritatively in AddPlayer.
+        _loadoutName = ReadOption("--loadout") ?? GameSettings.PlayerLoadout ?? "";
 
         if (_serverMode)
         {
@@ -199,7 +211,7 @@ public sealed partial class MultiplayerMain : Node3D
             WeatherPreset weather = LoadWeatherPreset();
             _server.Start(
                 _port, _ground, _definitions, hosted, serverName, discoveryPort, password,
-                _obstacles, weather);
+                _obstacles, weather, loadoutName: _loadoutName);
             return;
         }
 
@@ -251,7 +263,7 @@ public sealed partial class MultiplayerMain : Node3D
                 headlessSteps++;
             }
 
-            _client?.SendControls(aiControls, delta, _lastSnapshotTick);
+            _client?.SendControls(aiControls, delta, _lastSnapshotTick, hasStores: false);
             return;
         }
 
@@ -276,13 +288,18 @@ public sealed partial class MultiplayerMain : Node3D
             steps++;
         }
 
-        _client?.SendControls(controls, delta, _lastSnapshotTick);
+        _client?.SendControls(
+            controls, delta, _lastSnapshotTick,
+            hasStores: _localSim.Stores.RemainingStores > 0);
 
         UpdateRenderOrigin();
         _playerVisual.GlobalTransform = SimBridge.ToGodot(
             _localSim.State.Orientation, _localSim.State.Position,
             _renderOrigin);
         _playerVisual.UpdateFrom(_localSim, delta);
+        _storeVisual?.Update(
+            _localSim, _playerVisual.GlobalTransform, _renderOrigin, delta,
+            _storeHud.StationRemaining);
         _playerSmoke.Update(_localSim.Damage.Smoke, _localSim.Damage.Fire);
         _audio.UpdateFrom(_localSim, _throttle);
         _terrain.SetFocus(SimBridge.ToGodot(_localSim.State.Position));
@@ -380,6 +397,8 @@ public sealed partial class MultiplayerMain : Node3D
         _hasWelcome = true;
         byte type = (byte)System.Math.Clamp((int)state.AircraftType, 0, _definitions.Length - 1);
         _definition = _definitions[type];
+        _loadout = StoreCatalog.Find(_definition.Id, _loadoutName);
+        _storeHud.Build(_loadout);
 
         var localState = new AircraftState
         {
@@ -395,7 +414,7 @@ public sealed partial class MultiplayerMain : Node3D
             _weatherReceived
                 ? WeatherSeed.DeriveAircraftSeed(_weatherSessionSeed, playerId)
                 : 0xC0FFEE1234UL,
-            _obstacles);
+            _obstacles, loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
         _localSim.Health = state.Health;
         _localSim.Damage.SetComponents(
             state.EngineDamage / 255.0,
@@ -405,6 +424,9 @@ public sealed partial class MultiplayerMain : Node3D
         if (!_headlessClient)
         {
             _playerVisual.Visible = true;
+            _storeVisual = new StoreVisual();
+            _storeVisual.Build(_loadout, StoreCatalog.Catalogue, _definition.Id);
+            AddChild(_storeVisual);
             UpdateRenderOrigin(force: true);
             _playerVisual.GlobalTransform = SimBridge.ToGodot(
                 state.Orientation, state.Position, _renderOrigin);
@@ -868,6 +890,13 @@ public sealed partial class MultiplayerMain : Node3D
             || HotasInput.Pressed(HotasButton.Fire)
             || Input.IsMouseButtonPressed(MouseButton.Left);
 
+        // Store release/jettison (spec 0011 S5b). The server owns the release; the
+        // client only sends the held state and renders the server's result.
+        _release = FlightInput.Pressed(FlightAction.Release)
+            || HotasInput.Pressed(HotasButton.Release);
+        _jettison = FlightInput.Pressed(FlightAction.Jettison)
+            || HotasInput.Pressed(HotasButton.Jettison);
+
         double radiatorDelta = (FlightInput.Pressed(FlightAction.RadiatorUp) ? 1.0 : 0.0)
             - (FlightInput.Pressed(FlightAction.RadiatorDown) ? 1.0 : 0.0)
             + (HotasInput.Pressed(HotasButton.RadiatorUp) ? 1.0 : 0.0)
@@ -921,6 +950,20 @@ public sealed partial class MultiplayerMain : Node3D
             ResetView();
         }
 
+        // Keep the local HUD remaining counts in step with the predicted release.
+        if (_release && !_prevRelease)
+        {
+            _storeHud.ApplyRelease();
+        }
+
+        if (_jettison && !_prevJettison)
+        {
+            _storeHud.Clear();
+        }
+
+        _prevRelease = _release;
+        _prevJettison = _jettison;
+
         bool hudKey = Input.IsPhysicalKeyPressed(Key.H);
         if (hudKey && !_prevHudKey)
         {
@@ -953,7 +996,9 @@ public sealed partial class MultiplayerMain : Node3D
                 ? HotasInput.GetAxis(HotasAxis.Mixture) : 0.85,
             Fire: _fire,
             Extinguish: FlightInput.Pressed(FlightAction.Extinguish)
-                || HotasInput.Pressed(HotasButton.Extinguish));
+                || HotasInput.Pressed(HotasButton.Extinguish),
+            Release: _release,
+            Jettison: _jettison);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -1145,6 +1190,7 @@ public sealed partial class MultiplayerMain : Node3D
             .Append(" ft\n");
         _hudText.Append("Health    ").Append(_localSim.Health.ToString("F0")).Append("   ")
             .Append(_localSim.Telemetry.OnGround ? "ON GROUND" : "AIRBORNE").Append('\n');
+        _storeHud.AppendTo(_hudText);
 
         DamageModel damage = _localSim.Damage;
         if (damage.EnginePowerScale < 0.99 || damage.ControlScale < 0.99
@@ -1190,7 +1236,7 @@ public sealed partial class MultiplayerMain : Node3D
                 .Append(": ").Append(remote.Current.Health.ToString("F0")).Append("   ");
         }
 
-        _hudText.Append("\n\nW/S throttle  Space fire  C view  F flaps  G gear  B brakes");
+        _hudText.Append("\n\nW/S throttle  Space fire  C view  F flaps  G gear  B brakes  T release  Y jettison");
         _hud.Text = _hudText.ToString();
 
         bool dead = _localSim.Health <= 0.0;

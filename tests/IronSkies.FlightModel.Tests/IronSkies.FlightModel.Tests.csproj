@@ -38,6 +38,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The HUD store counter is a pure managed class (no Godot dependency); link it in so
+         the release/jettison mirror can be unit-tested against the real StoreSystem. -->
+    <Compile Include="..\..\game\scripts\StoreHudState.cs" Link="StoreHudState.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="..\data\structures\obstacle-fixture.bin"
              Link="structures\obstacle-fixture.bin"
              CopyToOutputDirectory="PreserveNewest" />

@@ -26,6 +26,8 @@ public enum FlightAction
     Camera,
     Extinguish,
     Feather,
+    Release,
+    Jettison,
     Reset,
 }
 
@@ -52,6 +54,10 @@ public static class FlightInput
         [FlightAction.Camera] = Key.C,
         [FlightAction.Extinguish] = Key.X,
         [FlightAction.Feather] = Key.J,
+        // B is the wheel brakes and J feathers a damaged engine, so the store
+        // release uses the next free keys (T/Y) rather than clashing (spec 0011 S5b).
+        [FlightAction.Release] = Key.T,
+        [FlightAction.Jettison] = Key.Y,
         [FlightAction.Reset] = Key.R,
     };
 
@@ -150,6 +156,8 @@ public static class FlightInput
         FlightAction.Camera => "Camera",
         FlightAction.Extinguish => "Extinguish fire",
         FlightAction.Feather => "Feather damaged engine",
+        FlightAction.Release => "Release store",
+        FlightAction.Jettison => "Jettison stores",
         FlightAction.Reset => "Reset flight",
         _ => action.ToString(),
     };
