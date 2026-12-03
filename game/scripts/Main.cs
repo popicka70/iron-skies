@@ -64,6 +64,7 @@ public partial class Main : Node3D
     private bool _structureCrashLogged;
     private TerrainWorld _terrain = null!;
     private OsmDetail _osm = null!;
+    private ForestStreamer _forests = null!;
     private StructureStreamer _structures = null!;
     private Node3D _worldRoot = null!;
     private readonly RenderOrigin _renderOrigin = new();
@@ -327,6 +328,7 @@ public partial class Main : Node3D
     private double _takeoffGroundPitch;
     private string? _structuresTestPath;
     private bool _structuresTest;
+    private bool _forestsTest;
     private double _structuresAgl = 150.0;
     private double _structuresSpeed = 120.0;
     private int _structuresPathIndex;
@@ -664,7 +666,9 @@ public partial class Main : Node3D
             _screenshotTicks = delaySeconds * 240;
         }
 
-        _structuresTestPath = ReadUserOption("--structures-test");
+        _forestsTest = HasUserFlag("--forests-test");
+        _structuresTestPath = ReadUserOption("--structures-test")
+            ?? (_forestsTest ? ReadUserOption("--forests-test") : null);
         if (_structuresTestPath is not null)
         {
             if (!TryLoadStructuresPaths(_structuresTestPath, out string error))
@@ -676,6 +680,11 @@ public partial class Main : Node3D
             }
 
             _structuresTest = true;
+            if (_forestsTest)
+            {
+                GD.Print("[forests-test] fixed-altitude forest flight");
+            }
+
             // A scripted performance run is meaningless without telemetry.
             _telemetryEnabled = true;
             _missionKind = MissionKind.None;
@@ -1228,6 +1237,8 @@ public partial class Main : Node3D
         _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
         long osmStart = Stopwatch.GetTimestamp();
         _osm.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        _forests.SetFocus(_sim.State.Position.X, _sim.State.Position.Y,
+            _sim.State.Position.Z);
         _structures.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
         double osmMilliseconds =
             (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;
@@ -1405,6 +1416,16 @@ public partial class Main : Node3D
             ["patchMb"] = Math.Round(patchMb, 1),
             ["osmTiles"] = _osm?.ResidentTiles ?? 0,
             ["osmMb"] = Math.Round(osmMb, 1),
+            ["forestTiles"] = _forests?.ResidentTiles ?? 0,
+            ["forestNear"] = _forests?.NearInstances ?? 0,
+            ["forestMid"] = _forests?.MidInstances ?? 0,
+            ["forestPending"] = _forests?.PendingCount ?? 0,
+            ["forestMb"] = Math.Round(_forests?.ResidentMegabytes ?? 0.0, 1),
+            ["forestBuildWorstMs"] = Math.Round(
+                _forests?.WorstBuildMilliseconds ?? 0.0, 2),
+            ["forestBuildAvgMs"] = Math.Round(
+                _forests?.AverageBuildMilliseconds ?? 0.0, 2),
+            ["forestWorkFrames"] = _forests?.WorkFrames ?? 0,
             ["structCells"] = _structures?.ResidentCells ?? 0,
             ["structBlocks"] = _structures?.ResidentBlocks ?? 0,
             ["structInstances"] = _structures?.ResidentInstances ?? 0,
@@ -2775,6 +2796,8 @@ public partial class Main : Node3D
             _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
             _osm.SetFocus(
                 _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+            _forests.Prewarm(_sim.State.Position.X, _sim.State.Position.Y,
+                _sim.State.Position.Z);
             _structures.SetFocus(
                 _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
             _combat.Bind(_sim);
@@ -2953,6 +2976,8 @@ public partial class Main : Node3D
         _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
         _osm.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+        _forests.Prewarm(_sim.State.Position.X, _sim.State.Position.Y,
+            _sim.State.Position.Z);
         _structures.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
         var fighters = new AircraftSimulator[
@@ -4098,7 +4123,11 @@ public partial class Main : Node3D
         // moves this node instead of touching every mesh or instance.
         _worldRoot = new Node3D { Name = "WorldRoot" };
         AddChild(_worldRoot);
-        _terrain = new TerrainWorld();
+        _terrain = new TerrainWorld
+        {
+            EnableForestCanopy = !HasUserFlag("--no-forests")
+                && !HasUserFlag("--no-canopy"),
+        };
         _terrain.Build(
             _heightmap, directory, _patchManager, waterMask, legacyFar: _legacyFar);
         _terrain.SetRenderOrigin(_renderOrigin);
@@ -4123,13 +4152,26 @@ public partial class Main : Node3D
             SkipRoads = _structures.HasNetwork,
         };
         _osm.Build(_heightmap, osmPath);
-        _worldRoot.AddChild(_osm);
+
+        // Forests (spec 0017) own the trees when a bundle is installed; the legacy
+        // OSM cone scatter stays for theatres without one.
+        _forests = new ForestStreamer { Name = "Forests" };
+        _forests.Build(_heightmap, directory, !HasUserFlag("--no-forests"));
+        _worldRoot.AddChild(_forests);
+        if (_forests.Enabled)
+        {
+            _osm.SkipWoods = true;
+        }
+
         var airfield = new Airfield();
         airfield.Build(_heightmap);
         _worldRoot.AddChild(airfield);
-        var clouds = new Cloudscape();
-        clouds.Build();
-        _worldRoot.AddChild(clouds);
+        if (!HasUserFlag("--no-clouds"))
+        {
+            var clouds = new Cloudscape();
+            clouds.Build();
+            _worldRoot.AddChild(clouds);
+        }
 
         var rivers = new RiverNetwork();
         _worldRoot.AddChild(rivers);

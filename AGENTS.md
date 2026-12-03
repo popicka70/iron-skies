@@ -224,14 +224,21 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
   committed, and are byte-reproducible (`check_structures.py --digest`; the current
   digest is recorded in spec 0010). Structure work is largely delegated to DeepSeek via
   OpenCode with Claude reviewing every change against the playbook.
+- Vegetation (spec 0017): forests stream from `game/assets/terrain/<theatre>/forests/`
+  (16 km tiles + canopy mask) built by `tools/mapgen/build_forests.py` from the pinned
+  OSM extracts. Six procedural species, near meshes/impostor LOD, mid billboards and an
+  additive canopy layer in `terrain.gdshader`; `--forests-test` and the `forests`
+  telemetry budget verify it. Local Europe bundle: 5,333 tiles, 4,175,682 polygons,
+  752 MB (git-ignored). Trees are visual only.
 - Active work and next step: specs 0001–0005 are **done or superseded**. Active:
   [`0006`](docs/specs/0006-blueprint-driven-aircraft.md) (blueprint-driven aircraft,
   ADR-0010), [`0009`](docs/specs/0009-world-structures-normandy.md) (structures,
   Normandy; next step 13 landmarks), the proposed
   [`0010`](docs/specs/0010-europe-structures.md) (Europe rollout; first sub-tasks P1
-  and P6) and [`0015`](docs/specs/0015-view-range.md) (altitude-dependent far terrain,
-  implemented on `feature/0015-view-range`, awaiting review). The external human art
-  sign-off recorded in spec 0002's remaining work is the only open process item.
+  and P6), [`0015`](docs/specs/0015-view-range.md) (altitude-dependent far terrain, merged)
+  and [`0017`](docs/specs/0017-vegetation-forests.md) (vegetation; canopy-aware crash, poplar
+  rows and seasonal variants remain). The external human art sign-off recorded in spec 0002's
+  remaining work is the only open process item.
 
 ## Tone for agents
 

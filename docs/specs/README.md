@@ -101,4 +101,6 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0015 — View range grows with altitude](0015-view-range.md) | **active** | terrain, rendering, streaming | Camera-centred far terrain sampled from the real height stack, altitude-dependent range and aerial perspective. |
 | [0016 — Photorealistic cockpits](0016-photoreal-cockpits.md) | **active** | aircraft art, rendering, tools | Repeatable tier-A cockpit pipeline and a live Spitfire LF Mk IX hero interior. |
 
-Next number: `0018` (`0017` reserved for vegetation/forests).
+| [0017 — Vegetation: real forests](0017-vegetation-forests.md) | **active** | terrain, rendering, tools, packaging | Forest data from the pinned OSM extracts for every region, three-tier instanced rendering (near meshes, mid billboards, far canopy), deterministic placement and a measured frame budget. |
+
+Next number: `0018`.

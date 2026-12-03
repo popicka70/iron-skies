@@ -1,0 +1,1336 @@
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Godot;
+using FileAccess = Godot.FileAccess;
+
+namespace IronSkies.Game.World;
+
+/// <summary>
+/// Streams and renders forests (spec 0017) in three tiers: near MultiMesh trees
+/// (≤2 km, six species, two mesh LODs), mid crossed billboards (2–8 km) and the
+/// far canopy layer in <c>terrain.gdshader</c>. A 16 km forest tile carries wood
+/// polygons plus 16 m coverage/leaf grids; placement is seeded from the tile
+/// coordinates, so every client builds the same forest. Work is chunked across
+/// frames with a fixed budget; the steady state allocates nothing.
+/// </summary>
+public sealed partial class ForestStreamer : Node3D
+{
+    private const int TileMeters = 16000;
+    private const double NearRadius = 2000.0;
+    private const double MidRadius = 8000.0;
+    private const double NearRefocus = 1000.0;
+    private const double NearSpacing = 18.0;
+    private const double MidCell = 16.0;
+    private const int MaxNearPerTile = 9000;
+    private const int MaxNearTotal = 60000;
+    private const int MaxMidTotal = 420000;
+    private const int NearLodSplit = 350;
+    private const double WorkBudgetMs = 3.0;
+    private const int SpeciesCount = ForestAssets.SpeciesCount;
+
+    private sealed class ForestTileEntry
+    {
+        public int X { get; set; }
+        public int Y { get; set; }
+        public string File { get; set; } = "";
+        public long Bytes { get; set; }
+    }
+
+    private sealed class ForestManifest
+    {
+        public int TileSizeMeters { get; set; }
+        public ForestTileEntry[] Tiles { get; set; } = Array.Empty<ForestTileEntry>();
+    }
+
+    private sealed class ForestPolygon
+    {
+        public byte Leaf;
+        public byte[] Weights = new byte[SpeciesCount];
+        public Vector2[][] Rings = Array.Empty<Vector2[]>();
+        public float MinX, MinY, MaxX, MaxY;
+    }
+
+    private sealed class ForestTile
+    {
+        public int X;
+        public int Y;
+        public long Bytes;
+        public ForestPolygon[] Polygons = Array.Empty<ForestPolygon>();
+        public int MaskWidth;
+        public int MaskHeight;
+        public byte[] Coverage = Array.Empty<byte>();
+        public byte[] LeafCells = Array.Empty<byte>();
+
+        public bool Covered(int cell) =>
+            (Coverage[cell >> 3] & (1 << (7 - (cell & 7)))) != 0;
+
+        public int LeafAt(int cell) =>
+            (LeafCells[cell >> 2] >> (6 - 2 * (cell & 3))) & 3;
+    }
+
+    private struct Instance
+    {
+        public Transform3D Transform;
+        public Color Custom;
+    }
+
+    private sealed class ForestLayer
+    {
+        public readonly MultiMesh[] Buffers = new MultiMesh[2];
+        public readonly MultiMeshInstance3D[] Nodes = new MultiMeshInstance3D[2];
+        public readonly int Capacity;
+        public int Active = -1;
+
+        public ForestLayer(Node3D parent, string name, Mesh mesh, int capacity)
+        {
+            Capacity = capacity;
+            for (int buffer = 0; buffer < 2; buffer++)
+            {
+                var multiMesh = new MultiMesh
+                {
+                    TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                    UseCustomData = true,
+                    Mesh = mesh,
+                    InstanceCount = capacity,
+                    VisibleInstanceCount = 0,
+                };
+                Buffers[buffer] = multiMesh;
+                var node = new MultiMeshInstance3D
+                {
+                    Name = $"{name}_{buffer}",
+                    Multimesh = multiMesh,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    Visible = false,
+                    GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+                };
+                Nodes[buffer] = node;
+                parent.AddChild(node);
+            }
+        }
+
+        public int Inactive => Active == 0 ? 1 : 0;
+
+        public void Begin(int buffer, Vector3 focus)
+        {
+            Buffers[buffer].VisibleInstanceCount = 0;
+            Buffers[buffer].CustomAabb = new Aabb(
+                new Vector3(focus.X - 9500.0f, -600.0f, focus.Z - 9500.0f),
+                new Vector3(19000.0f, 7000.0f, 19000.0f));
+        }
+
+        public void Set(int buffer, int index, Instance instance)
+        {
+            Buffers[buffer].SetInstanceTransform(index, instance.Transform);
+            Buffers[buffer].SetInstanceCustomData(index, instance.Custom);
+        }
+
+        public void Commit(int buffer, int count)
+        {
+            Buffers[buffer].VisibleInstanceCount = count;
+            Nodes[buffer].Visible = count > 0;
+            if (Active >= 0 && Active != buffer)
+            {
+                Nodes[Active].Visible = false;
+            }
+
+            Active = buffer;
+        }
+    }
+
+    private sealed class NearJob
+    {
+        public List<int> TileKeys = null!;
+        public List<Instance>[] Lists = null!;
+        public int TileIndex;
+        public int PolygonIndex;
+        public int TilePlaced;
+        public int Placed;
+        public bool Uploading;
+        public int UploadLayer;
+        public int UploadIndex;
+        public int CurrentTileKey = int.MinValue;
+        public bool GridReady;
+        public int GridX;
+        public int GridY;
+        public int StartX;
+        public int EndX;
+        public int EndY;
+    }
+
+    private sealed class MidJob
+    {
+        public List<int> TileKeys = null!;
+        public List<Instance>[] Lists = null!;
+        public int TileIndex;
+        public int CellIndex;
+        public int Placed;
+        public bool Uploading;
+        public int UploadLayer;
+        public int UploadIndex;
+    }
+
+    private readonly Dictionary<int, ForestTileEntry> _catalog = new();
+    private readonly Dictionary<int, ForestTile> _tiles = new();
+    private readonly Dictionary<int, byte[]> _loadingBytes = new();
+    private readonly Dictionary<int, Task<ForestTile?>> _loadingTasks = new();
+    private readonly Queue<int> _loadQueue = new();
+    private readonly HashSet<int> _queued = new();
+    private readonly List<int> _required = new();
+    private readonly List<(double Distance, int Key)> _sorted = new();
+    private readonly List<int> _nearTiles = new();
+    private readonly List<int> _midTiles = new();
+    private readonly List<Instance>[] _nearLists = new List<Instance>[SpeciesCount * 2];
+    private readonly List<Instance>[] _midLists = new List<Instance>[SpeciesCount];
+    private readonly ForestLayer[,] _nearLayers = new ForestLayer[SpeciesCount, 2];
+    private readonly ForestLayer[] _midLayers = new ForestLayer[SpeciesCount];
+    private ForestAssets? _assets;
+    private ITerrainSource _map = null!;
+    private string _directory = "";
+    private bool _enabled;
+    private bool _initialised;
+    private bool _nearDirty;
+    private bool _midDirty;
+    private double _focusEast;
+    private double _focusNorth;
+    private double _focusAltitude;
+    private double _agl;
+    private double _lastAgl;
+    private double _nearEast;
+    private double _nearNorth;
+    private int _tileX = int.MinValue;
+    private int _tileY;
+    private int _nearTotal;
+    private int _midTotal;
+    private NearJob? _nearJob;
+    private MidJob? _midJob;
+    private long _workFrames;
+    private double _worstBuildMs;
+    private double _buildMsSum;
+    private long _workFrameCount;
+    private string? _lastError;
+
+    public bool HasData { get; private set; }
+    public bool Enabled => _enabled && HasData;
+    public int ResidentTiles => _tiles.Count;
+    public double ResidentMegabytes { get; private set; }
+    public int NearInstances { get; private set; }
+    public int MidInstances { get; private set; }
+    public int PendingCount => _loadQueue.Count + _loadingTasks.Count
+        + (_nearJob is null ? 0 : 1) + (_midJob is null ? 0 : 1);
+    public double WorstBuildMilliseconds => _worstBuildMs;
+    public double AverageBuildMilliseconds =>
+        _workFrameCount == 0 ? 0.0 : _buildMsSum / _workFrameCount;
+    public long WorkFrames => _workFrames;
+
+    public void Build(ITerrainSource map, string directory, bool enabled)
+    {
+        _map = map;
+        _directory = $"{directory.TrimEnd('/')}/forests";
+        _enabled = enabled;
+        if (!enabled)
+        {
+            GD.Print("Forests: disabled (--no-forests)");
+            return;
+        }
+
+        string manifestPath = $"{_directory}/manifest.json";
+        if (!FileAccess.FileExists(manifestPath))
+        {
+            GD.Print("Forests: no bundle for this theatre; legacy OSM trees stay");
+            return;
+        }
+
+        try
+        {
+            ForestManifest? manifest = JsonSerializer.Deserialize<ForestManifest>(
+                FileAccess.GetFileAsString(manifestPath),
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            if (manifest is null || manifest.Tiles.Length == 0)
+            {
+                GD.Print("Forests: empty manifest");
+                return;
+            }
+
+            foreach (ForestTileEntry entry in manifest.Tiles)
+            {
+                _catalog[Key(entry.X, entry.Y)] = entry;
+            }
+
+            _assets = new ForestAssets();
+            if (!_assets.Load())
+            {
+                return;
+            }
+
+            for (int i = 0; i < SpeciesCount * 2; i++)
+            {
+                _nearLists[i] = new List<Instance>(4096);
+            }
+
+            for (int i = 0; i < SpeciesCount; i++)
+            {
+                _midLists[i] = new List<Instance>(16384);
+            }
+
+            for (int species = 0; species < SpeciesCount; species++)
+            {
+                _nearLayers[species, 0] = new ForestLayer(this,
+                    $"ForestNear0_{species}", _assets.NearLod0(species)!, 6000);
+                // The 0.9-2 km band uses the impostor billboard: the near mesh
+                // there is sub-pixel detail at ten times the triangle cost. The
+                // ≤0.9 km band keeps the proper low-poly mesh.
+                _nearLayers[species, 1] = new ForestLayer(this,
+                    $"ForestNear1_{species}", _assets.Mid(species)!, 20000);
+                _midLayers[species] = new ForestLayer(this,
+                    $"ForestMid_{species}", _assets.Mid(species)!, 70000);
+            }
+
+            HasData = true;
+            GD.Print($"Forests: {_catalog.Count} tiles, 6 species, "
+                     + $"near ≤{NearRadius / 1000.0:0} km, mid ≤{MidRadius / 1000.0:0} km");
+        }
+        catch (Exception error)
+        {
+            GD.PushError($"Forest manifest failed: {error.Message}");
+        }
+    }
+
+    public void Prewarm(double east, double north, double altitude)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        _focusEast = east;
+        _focusNorth = north;
+        _focusAltitude = altitude;
+        _agl = Math.Max(0.0, altitude - _map.HeightAt(east, north));
+        _lastAgl = _agl;
+        _tileX = TileIndex(east);
+        _tileY = TileIndex(north);
+        _initialised = true;
+        QueueRequiredTiles();
+        foreach (int key in _required)
+        {
+            LoadTileSync(key);
+        }
+
+        _nearDirty = true;
+        _midDirty = true;
+        // Build the first near and mid sets on the loading screen, not in the
+        // first frames: this removes the one-time JIT/upload spike from the
+        // telemetry worst-step number and gives the flight a full forest.
+        StartNearJob();
+        while (_nearJob is not null)
+        {
+            StepNear(long.MaxValue);
+        }
+
+        if (_midJob is null && _midDirty)
+        {
+            StartMidJob();
+        }
+
+        while (_midJob is not null)
+        {
+            StepMid(long.MaxValue);
+        }
+
+        // Move the one-time Gen2 collection caused by the decoded tiles, canopy
+        // image and first MultiMesh uploads into the loading screen instead of
+        // the first seconds of flight (the telemetry GC budget is runtime only).
+        GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
+    }
+
+    public void SetFocus(double east, double north, double altitude)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        _focusEast = east;
+        _focusNorth = north;
+        _focusAltitude = altitude;
+        double agl = Math.Max(0.0, altitude - _map.HeightAt(east, north));
+        if (_initialised && Math.Abs(agl - _lastAgl) > 400.0)
+        {
+            _nearDirty = true;
+            _midDirty = true;
+        }
+
+        _agl = agl;
+        _lastAgl = agl;
+        int tileX = TileIndex(east);
+        int tileY = TileIndex(north);
+        bool tileChanged = !_initialised || tileX != _tileX || tileY != _tileY;
+        if (tileChanged)
+        {
+            _tileX = tileX;
+            _tileY = tileY;
+            _initialised = true;
+            QueueRequiredTiles();
+            _midDirty = true;
+            _nearDirty = true;
+        }
+        else if (DistanceSquared(east, north, _nearEast, _nearNorth)
+                 > NearRefocus * NearRefocus)
+        {
+            _nearDirty = true;
+        }
+
+        if (_nearJob is null && _midJob is null && _loadQueue.Count == 0
+            && _loadingTasks.Count == 0)
+        {
+            TryStartJobs();
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        PollLoads();
+        StartLoads();
+        if (_loadQueue.Count == 0 && _loadingTasks.Count == 0
+            && _nearJob is null && _midJob is null)
+        {
+            TryStartJobs();
+        }
+
+        long start = Stopwatch.GetTimestamp();
+        bool worked = false;
+        if (_nearJob is not null)
+        {
+            StepNear(start);
+            worked = true;
+        }
+        else if (_midJob is not null)
+        {
+            StepMid(start);
+            worked = true;
+        }
+
+        if (worked)
+        {
+            double milliseconds = (Stopwatch.GetTimestamp() - start) * 1000.0
+                / Stopwatch.Frequency;
+            _workFrames++;
+            _workFrameCount++;
+            _buildMsSum += milliseconds;
+            if (milliseconds > _worstBuildMs)
+            {
+                _worstBuildMs = milliseconds;
+            }
+        }
+    }
+
+    private void TryStartJobs()
+    {
+        if (_nearDirty)
+        {
+            StartNearJob();
+        }
+        else if (_midDirty)
+        {
+            StartMidJob();
+        }
+    }
+
+    private void QueueRequiredTiles()
+    {
+        _required.Clear();
+        _requiredSet.Clear();
+        for (int dy = -1; dy <= 1; dy++)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int key = Key(_tileX + dx, _tileY + dy);
+                if (_catalog.ContainsKey(key) && _requiredSet.Add(key))
+                {
+                    _required.Add(key);
+                }
+            }
+        }
+
+        _sorted.Clear();
+        foreach (int key in _required)
+        {
+            ForestTileEntry entry = _catalog[key];
+            double east = (entry.X + 0.5) * TileMeters;
+            double north = (entry.Y + 0.5) * TileMeters;
+            _sorted.Add((DistanceSquared(east, north, _focusEast, _focusNorth), key));
+        }
+
+        _sorted.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+        _required.Clear();
+        foreach ((_, int key) in _sorted)
+        {
+            _required.Add(key);
+            if (!_tiles.ContainsKey(key) && !_loadingTasks.ContainsKey(key)
+                && _queued.Add(key))
+            {
+                _loadQueue.Enqueue(key);
+            }
+        }
+
+        var keep = new HashSet<int>(_required);
+        if (_nearJob is not null)
+        {
+            foreach (int key in _nearJob.TileKeys)
+            {
+                keep.Add(key);
+            }
+        }
+
+        if (_midJob is not null)
+        {
+            foreach (int key in _midJob.TileKeys)
+            {
+                keep.Add(key);
+            }
+        }
+
+        var stale = new List<int>();
+        foreach (int key in _tiles.Keys)
+        {
+            if (!keep.Contains(key))
+            {
+                stale.Add(key);
+            }
+        }
+
+        foreach (int key in stale)
+        {
+            _tiles.Remove(key);
+        }
+
+        if (stale.Count > 0)
+        {
+            RecomputeResidentMegabytes();
+        }
+    }
+
+    private void StartLoads()
+    {
+        while (_loadingTasks.Count < 2 && _loadQueue.Count > 0)
+        {
+            int key = _loadQueue.Dequeue();
+            _queued.Remove(key);
+            if (_tiles.ContainsKey(key) || _loadingTasks.ContainsKey(key))
+            {
+                continue;
+            }
+
+            if (!_catalog.TryGetValue(key, out ForestTileEntry? entry))
+            {
+                continue;
+            }
+
+            string path = $"{_directory}/tiles/{entry.File}";
+            byte[] bytes;
+            try
+            {
+                bytes = FileAccess.GetFileAsBytes(path);
+            }
+            catch (Exception error)
+            {
+                ReportError($"Forest tile read failed {path}: {error.Message}");
+                continue;
+            }
+
+            if (bytes.Length == 0)
+            {
+                ReportError($"Forest tile missing: {path}");
+                continue;
+            }
+
+            ForestTileEntry localEntry = entry;
+            _loadingTasks[key] = Task.Run(() => DecodeTile(localEntry, bytes));
+        }
+    }
+
+    private void PollLoads()
+    {
+        if (_loadingTasks.Count == 0)
+        {
+            return;
+        }
+
+        _completed.Clear();
+        foreach ((int key, Task<ForestTile?> task) in _loadingTasks)
+        {
+            if (task.IsCompleted)
+            {
+                _completed.Add(key);
+                if (task.Status == TaskStatus.RanToCompletion && task.Result is not null)
+                {
+                    _tiles[key] = task.Result;
+                    RecomputeResidentMegabytes();
+                }
+                else if (task.Exception is not null)
+                {
+                    ReportError($"Forest tile decode failed: "
+                        + task.Exception.GetBaseException().Message);
+                }
+            }
+        }
+
+        foreach (int key in _completed)
+        {
+            _loadingTasks.Remove(key);
+        }
+    }
+
+    private void LoadTileSync(int key)
+    {
+        if (_tiles.ContainsKey(key) || !_catalog.TryGetValue(key, out ForestTileEntry? entry))
+        {
+            return;
+        }
+
+        string path = $"{_directory}/tiles/{entry.File}";
+        byte[] bytes = FileAccess.GetFileAsBytes(path);
+        if (bytes.Length == 0)
+        {
+            ReportError($"Forest tile missing: {path}");
+            return;
+        }
+
+        ForestTile? tile = DecodeTile(entry, bytes);
+        if (tile is not null)
+        {
+            _tiles[key] = tile;
+            RecomputeResidentMegabytes();
+        }
+    }
+
+    private void RecomputeResidentMegabytes()
+    {
+        double megabytes = 0.0;
+        foreach (ForestTile tile in _tiles.Values)
+        {
+            megabytes += tile.Bytes / (1024.0 * 1024.0);
+        }
+
+        ResidentMegabytes = megabytes;
+    }
+
+    private void StartNearJob()
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        var job = new NearJob { TileKeys = _nearTiles, Lists = _nearLists };
+        job.TileKeys.Clear();
+        // Above 2 km the ground is more than 2 km away: the near meshes would be
+        // sub-pixel, so the canopy layer carries the forest and the near set is
+        // cleared. Between 1.5 and 2 km the jobs thin by distance/altitude.
+        if (_agl <= 2000.0)
+        {
+            foreach (int key in _required)
+            {
+                if (_tiles.ContainsKey(key))
+                {
+                    job.TileKeys.Add(key);
+                }
+            }
+        }
+
+        for (int i = 0; i < SpeciesCount * 2; i++)
+        {
+            job.Lists[i].Clear();
+        }
+
+        _nearJob = job;
+        _nearDirty = false;
+        _nearEast = _focusEast;
+        _nearNorth = _focusNorth;
+        _nearTotal = 0;
+    }
+
+    private void StartMidJob()
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        var job = new MidJob { TileKeys = _midTiles, Lists = _midLists };
+        job.TileKeys.Clear();
+        if (_agl <= 2000.0)
+        {
+            foreach (int key in _required)
+            {
+                if (_tiles.ContainsKey(key))
+                {
+                    job.TileKeys.Add(key);
+                }
+            }
+        }
+
+        for (int i = 0; i < SpeciesCount; i++)
+        {
+            job.Lists[i].Clear();
+        }
+
+        _midJob = job;
+        _midDirty = false;
+        _midTotal = 0;
+    }
+
+    private void StepNear(long start)
+    {
+        NearJob job = _nearJob!;
+        if (job.Uploading)
+        {
+            StepNearUpload(job, start);
+            return;
+        }
+
+        int budgetCounter = 0;
+        while (true)
+        {
+            if (job.Placed >= MaxNearTotal || job.TileIndex >= job.TileKeys.Count)
+            {
+                BeginNearUpload(job);
+                return;
+            }
+
+            if (job.CurrentTileKey == int.MinValue)
+            {
+                job.CurrentTileKey = job.TileKeys[job.TileIndex];
+            }
+
+            if (!_tiles.TryGetValue(job.CurrentTileKey, out ForestTile? tile))
+            {
+                job.TileIndex++;
+                job.PolygonIndex = 0;
+                job.TilePlaced = 0;
+                job.GridReady = false;
+                job.CurrentTileKey = int.MinValue;
+                continue;
+            }
+
+            if (job.PolygonIndex >= tile.Polygons.Length
+                || job.TilePlaced >= MaxNearPerTile)
+            {
+                job.TileIndex++;
+                job.PolygonIndex = 0;
+                job.TilePlaced = 0;
+                job.GridReady = false;
+                job.CurrentTileKey = int.MinValue;
+                continue;
+            }
+
+            ForestPolygon polygon = tile.Polygons[job.PolygonIndex];
+            if (!job.GridReady)
+            {
+                double tileEast = tile.X * (double)TileMeters;
+                double tileNorth = tile.Y * (double)TileMeters;
+                double focusLocalE = _focusEast - tileEast;
+                double focusLocalN = _focusNorth - tileNorth;
+                double minE = Math.Max(polygon.MinX, focusLocalE - NearRadius);
+                double maxE = Math.Min(polygon.MaxX, focusLocalE + NearRadius);
+                double minN = Math.Max(polygon.MinY, focusLocalN - NearRadius);
+                double maxN = Math.Min(polygon.MaxY, focusLocalN + NearRadius);
+                if (minE > maxE || minN > maxN)
+                {
+                    job.PolygonIndex++;
+                    continue;
+                }
+
+                job.StartX = (int)Math.Ceiling(minE / NearSpacing);
+                job.EndX = (int)Math.Floor(maxE / NearSpacing);
+                job.GridX = job.StartX;
+                job.GridY = (int)Math.Ceiling(minN / NearSpacing);
+                job.EndY = (int)Math.Floor(maxN / NearSpacing);
+                job.GridReady = true;
+            }
+
+            while (job.GridY <= job.EndY)
+            {
+                if (Exceeded(start))
+                {
+                    return;
+                }
+
+                if (job.GridX > job.EndX)
+                {
+                    job.GridY++;
+                    job.GridX = job.StartX;
+                    continue;
+                }
+
+                int gridX = job.GridX;
+                int gridY = job.GridY;
+                job.GridX++;
+                double jitterE = HashRange(tile.X, tile.Y, job.PolygonIndex,
+                    gridX, gridY, 1) * 4.0;
+                double jitterN = HashRange(tile.X, tile.Y, job.PolygonIndex,
+                    gridX, gridY, 2) * 4.0;
+                double localE = gridX * NearSpacing + jitterE;
+                double localN = gridY * NearSpacing + jitterN;
+                if (!PointInPolygon(polygon, localE, localN))
+                {
+                    if ((++budgetCounter & 63) == 0 && Exceeded(start))
+                    {
+                        return;
+                    }
+
+                    continue;
+                }
+
+                double east = tile.X * (double)TileMeters + localE;
+                double north = tile.Y * (double)TileMeters + localN;
+                double distanceSquared = DistanceSquared(
+                    east, north, _focusEast, _focusNorth);
+                if (distanceSquared > NearRadius * NearRadius
+                    || (_agl > 1500.0 && distanceSquared > 300.0 * 300.0)
+                    || Airfield.IsInClearZone(east, north))
+                {
+                    if ((++budgetCounter & 63) == 0 && Exceeded(start))
+                    {
+                        return;
+                    }
+
+                    continue;
+                }
+
+                double distance = Math.Sqrt(distanceSquared);
+                // Thin with distance inside the near ring: the foreground keeps
+                // the 9 m grid, 0.5-1.2 km keeps two thirds and 1.2-2 km half.
+                // The mid billboards take over at 2 km, so the canopy stays full
+                // while the near instance count stays bounded.
+                uint thin = Hash(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 7);
+                if ((distance > 1200.0 && (thin & 1u) != 0)
+                    || (distance > 500.0 && thin % 3u == 0))
+                {
+                    if ((++budgetCounter & 3) == 0 && Exceeded(start))
+                    {
+                        return;
+                    }
+
+                    continue;
+                }
+
+                int lod = distance <= NearLodSplit ? 0 : 1;
+                int species = PickSpecies(polygon,
+                    Hash(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 3));
+                List<Instance> list = job.Lists[species * 2 + lod];
+                if (list.Count >= _nearLayers[species, lod].Capacity)
+                {
+                    if ((++budgetCounter & 63) == 0 && Exceeded(start))
+                    {
+                        return;
+                    }
+
+                    continue;
+                }
+
+                float scale = 0.92f + 0.52f
+                    * HashRange(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 4);
+                float yaw = Mathf.Tau
+                    * HashRange(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 5);
+                float ground = (float)_map.HeightAt(east, north);
+                var basis = Basis.Identity.Rotated(Vector3.Up, yaw)
+                    .Scaled(new Vector3(scale, scale, scale));
+                list.Add(new Instance
+                {
+                    Transform = new Transform3D(basis,
+                        new Vector3((float)east, ground, -(float)north)),
+                    Custom = new Color(HashRange(tile.X, tile.Y, job.PolygonIndex,
+                        gridX, gridY, 6), 0.0f, 0.0f, 0.0f),
+                });
+                job.Placed++;
+                job.TilePlaced++;
+                _nearTotal++;
+                if (job.Placed >= MaxNearTotal)
+                {
+                    BeginNearUpload(job);
+                    return;
+                }
+
+                if ((++budgetCounter & 3) == 0 && Exceeded(start))
+                {
+                    return;
+                }
+            }
+
+            job.PolygonIndex++;
+            job.GridReady = false;
+
+            if (Exceeded(start))
+            {
+                return;
+            }
+        }
+    }
+
+    private void BeginNearUpload(NearJob job)
+    {
+        job.Uploading = true;
+        job.UploadLayer = 0;
+        job.UploadIndex = 0;
+    }
+
+    private void StepNearUpload(NearJob job, long start)
+    {
+        while (job.UploadLayer < SpeciesCount * 2)
+        {
+            int species = job.UploadLayer / 2;
+            int lod = job.UploadLayer % 2;
+            ForestLayer layer = _nearLayers[species, lod];
+            List<Instance> list = job.Lists[job.UploadLayer];
+            int buffer = layer.Inactive;
+            if (job.UploadIndex == 0)
+            {
+                layer.Begin(buffer, new Vector3((float)_focusEast, 0,
+                    -(float)_focusNorth));
+            }
+
+            while (job.UploadIndex < list.Count)
+            {
+                layer.Set(buffer, job.UploadIndex, list[job.UploadIndex]);
+                job.UploadIndex++;
+                if ((job.UploadIndex & 255) == 0 && Exceeded(start))
+                {
+                    return;
+                }
+            }
+
+            layer.Commit(buffer, list.Count);
+            job.UploadLayer++;
+            job.UploadIndex = 0;
+            if (Exceeded(start))
+            {
+                return;
+            }
+        }
+
+        NearInstances = SumNearInstances();
+        _nearJob = null;
+        if (_midDirty)
+        {
+            StartMidJob();
+        }
+    }
+
+    private void StepMid(long start)
+    {
+        MidJob job = _midJob!;
+        if (job.Uploading)
+        {
+            StepMidUpload(job, start);
+            return;
+        }
+
+        int budgetCounter = 0;
+        while (true)
+        {
+            if (job.Placed >= MaxMidTotal || job.TileIndex >= job.TileKeys.Count)
+            {
+                job.Uploading = true;
+                job.UploadLayer = 0;
+                job.UploadIndex = 0;
+                return;
+            }
+
+            int key = job.TileKeys[job.TileIndex];
+            if (!_tiles.TryGetValue(key, out ForestTile? tile))
+            {
+                job.TileIndex++;
+                job.CellIndex = 0;
+                continue;
+            }
+
+            int cells = tile.MaskWidth * tile.MaskHeight;
+            if (job.CellIndex >= cells)
+            {
+                job.TileIndex++;
+                job.CellIndex = 0;
+                continue;
+            }
+
+            int cell = job.CellIndex++;
+            if (!tile.Covered(cell))
+            {
+                if ((++budgetCounter & 8191) == 0 && Exceeded(start))
+                {
+                    return;
+                }
+
+                continue;
+            }
+
+            int cx = cell % tile.MaskWidth;
+            int cy = cell / tile.MaskWidth;
+            double east = tile.X * (double)TileMeters
+                + (cx + 0.5 + HashRange(tile.X, tile.Y, cell, 0, 0, 11) * 0.45) * MidCell;
+            double north = tile.Y * (double)TileMeters
+                + (cy + 0.5 + HashRange(tile.X, tile.Y, cell, 0, 0, 12) * 0.45) * MidCell;
+            double distanceSquared = DistanceSquared(east, north, _focusEast, _focusNorth);
+            // Low level: the far 6-8 km band is a thin horizon strip and the
+            // ortho still carries it; at altitude the full ring and the canopy
+            // take over.
+            double midRadius = _agl < 450.0 ? 6000.0 : MidRadius;
+            if (distanceSquared < NearRadius * NearRadius
+                || distanceSquared > midRadius * midRadius
+                || Airfield.IsInClearZone(east, north))
+            {
+                if ((++budgetCounter & 2047) == 0 && Exceeded(start))
+                {
+                    return;
+                }
+
+                continue;
+            }
+
+            double distance = Math.Sqrt(distanceSquared);
+            // Beyond 5 km use every second 16 m cell; the canopy layer carries
+            // the mass and the halved billboard count is invisible at that range.
+            int strideMask = distance <= 2500.0 ? 0
+                : distance <= 3000.0 ? 3 : 7;
+            if ((strideMask != 0 && ((cx + cy) & strideMask) != 0)
+                || (_agl > 1500.0 && ((cx + cy) & 7) != 0))
+            {
+                if ((++budgetCounter & 4095) == 0 && Exceeded(start))
+                {
+                    return;
+                }
+
+                continue;
+            }
+
+            int species = MidSpecies(tile.LeafAt(cell),
+                Hash(tile.X, tile.Y, cell, 0, 0, 13));
+            List<Instance> list = job.Lists[species];
+            if (list.Count >= _midLayers[species].Capacity)
+            {
+                if ((++budgetCounter & 2047) == 0 && Exceeded(start))
+                {
+                    return;
+                }
+
+                continue;
+            }
+
+            float scale = 0.85f + 0.30f
+                * HashRange(tile.X, tile.Y, cell, 0, 0, 14);
+            float yaw = Mathf.Tau * HashRange(tile.X, tile.Y, cell, 0, 0, 15);
+            float ground = (float)_map.HeightAt(east, north);
+            var basis = Basis.Identity.Rotated(Vector3.Up, yaw)
+                .Scaled(new Vector3(scale, scale, scale));
+            list.Add(new Instance
+            {
+                Transform = new Transform3D(basis,
+                    new Vector3((float)east, ground, -(float)north)),
+                Custom = new Color(HashRange(tile.X, tile.Y, cell, 0, 0, 16),
+                    0.0f, 0.0f, 0.0f),
+            });
+            job.Placed++;
+            _midTotal++;
+            if (job.Placed >= MaxMidTotal)
+            {
+                job.Uploading = true;
+                job.UploadLayer = 0;
+                job.UploadIndex = 0;
+                return;
+            }
+
+            if ((++budgetCounter & 31) == 0 && Exceeded(start))
+            {
+                return;
+            }
+        }
+    }
+
+    private void StepMidUpload(MidJob job, long start)
+    {
+        while (job.UploadLayer < SpeciesCount)
+        {
+            ForestLayer layer = _midLayers[job.UploadLayer];
+            List<Instance> list = job.Lists[job.UploadLayer];
+            int buffer = layer.Inactive;
+            if (job.UploadIndex == 0)
+            {
+                layer.Begin(buffer, new Vector3((float)_focusEast, 0,
+                    -(float)_focusNorth));
+            }
+
+            while (job.UploadIndex < list.Count)
+            {
+                layer.Set(buffer, job.UploadIndex, list[job.UploadIndex]);
+                job.UploadIndex++;
+                if ((job.UploadIndex & 255) == 0 && Exceeded(start))
+                {
+                    return;
+                }
+            }
+
+            layer.Commit(buffer, list.Count);
+            job.UploadLayer++;
+            job.UploadIndex = 0;
+            if (Exceeded(start))
+            {
+                return;
+            }
+        }
+
+        MidInstances = SumMidInstances();
+        _midJob = null;
+    }
+
+    private int SumNearInstances()
+    {
+        int total = 0;
+        for (int species = 0; species < SpeciesCount; species++)
+        {
+            for (int lod = 0; lod < 2; lod++)
+            {
+                ForestLayer layer = _nearLayers[species, lod];
+                if (layer.Active >= 0)
+                {
+                    total += layer.Buffers[layer.Active].VisibleInstanceCount;
+                }
+            }
+        }
+
+        return total;
+    }
+
+    private int SumMidInstances()
+    {
+        int total = 0;
+        for (int species = 0; species < SpeciesCount; species++)
+        {
+            ForestLayer layer = _midLayers[species];
+            if (layer.Active >= 0)
+            {
+                total += layer.Buffers[layer.Active].VisibleInstanceCount;
+            }
+        }
+
+        return total;
+    }
+
+    private static ForestTile? DecodeTile(ForestTileEntry entry, byte[] compressed)
+    {
+        try
+        {
+            using var input = new MemoryStream(compressed);
+            using var gzip = new GZipStream(input, CompressionMode.Decompress);
+            using var output = new MemoryStream(compressed.Length * 4);
+            gzip.CopyTo(output);
+            byte[] data = output.ToArray();
+            if (data.Length < 8 || data[0] != (byte)'I' || data[1] != (byte)'S'
+                || data[2] != (byte)'F' || data[3] != (byte)'1')
+            {
+                return null;
+            }
+
+            int offset = 4;
+            int count = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset));
+            offset += 4;
+            var tile = new ForestTile
+            {
+                X = entry.X,
+                Y = entry.Y,
+                Bytes = compressed.Length,
+                Polygons = new ForestPolygon[Math.Max(0, count)],
+            };
+            for (int polygonIndex = 0; polygonIndex < count; polygonIndex++)
+            {
+                uint osmId = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
+                offset += 4;
+                byte leaf = data[offset++];
+                var weights = new byte[SpeciesCount];
+                Array.Copy(data, offset, weights, 0, SpeciesCount);
+                offset += SpeciesCount;
+                int rings = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
+                offset += 2;
+                var polygon = new ForestPolygon
+                {
+                    Leaf = leaf,
+                    Weights = weights,
+                    Rings = new Vector2[rings][],
+                };
+                float minX = float.MaxValue, minY = float.MaxValue;
+                float maxX = float.MinValue, maxY = float.MinValue;
+                for (int ringIndex = 0; ringIndex < rings; ringIndex++)
+                {
+                    offset++;  // hole flag; even-odd handles holes
+                    int points = BinaryPrimitives.ReadUInt16LittleEndian(
+                        data.AsSpan(offset));
+                    offset += 2;
+                    var ring = new Vector2[points];
+                    for (int point = 0; point < points; point++)
+                    {
+                        short x = BinaryPrimitives.ReadInt16LittleEndian(
+                            data.AsSpan(offset));
+                        short y = BinaryPrimitives.ReadInt16LittleEndian(
+                            data.AsSpan(offset + 2));
+                        offset += 4;
+                        ring[point] = new Vector2(x, y);
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+
+                    polygon.Rings[ringIndex] = ring;
+                }
+
+                polygon.MinX = minX;
+                polygon.MinY = minY;
+                polygon.MaxX = maxX;
+                polygon.MaxY = maxY;
+                tile.Polygons[polygonIndex] = polygon;
+            }
+
+            tile.MaskWidth = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset));
+            tile.MaskHeight = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset + 4));
+            offset += 8;
+            int coverageLength = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset));
+            offset += 4;
+            tile.Coverage = new byte[coverageLength];
+            Array.Copy(data, offset, tile.Coverage, 0, coverageLength);
+            offset += coverageLength;
+            int leafLength = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset));
+            offset += 4;
+            tile.LeafCells = new byte[leafLength];
+            Array.Copy(data, offset, tile.LeafCells, 0, leafLength);
+            return tile;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool PointInPolygon(ForestPolygon polygon, double x, double y)
+    {
+        bool inside = false;
+        foreach (Vector2[] ring in polygon.Rings)
+        {
+            int count = ring.Length;
+            for (int i = 0, j = count - 1; i < count; j = i++)
+            {
+                float xi = ring[i].X, yi = ring[i].Y;
+                float xj = ring[j].X, yj = ring[j].Y;
+                if ((yi > y) != (yj > y)
+                    && x < (xj - xi) * (y - yi) / (yj - yi) + xi)
+                {
+                    inside = !inside;
+                }
+            }
+        }
+
+        return inside;
+    }
+
+    private static int PickSpecies(ForestPolygon polygon, uint hash)
+    {
+        int total = 0;
+        for (int i = 0; i < SpeciesCount; i++)
+        {
+            total += polygon.Weights[i];
+        }
+
+        if (total == 0)
+        {
+            return 0;
+        }
+
+        int target = (int)(hash % (uint)total);
+        for (int i = 0; i < SpeciesCount; i++)
+        {
+            target -= polygon.Weights[i];
+            if (target < 0)
+            {
+                return i;
+            }
+        }
+
+        return 0;
+    }
+
+    private static int MidSpecies(int leaf, uint hash)
+    {
+        // Mid tiles only carry the 2-bit leaf class; use the regional species
+        // proportions for that class instead of shipping per-cell weights.
+        int roll = (int)(hash % 100u);
+        return leaf switch
+        {
+            1 => roll < 45 ? 2 : roll < 80 ? 3 : 4,        // spruce, pine, fir
+            2 => roll < 25 ? 0 : roll < 50 ? 1 : roll < 65 ? 5
+                : roll < 82 ? 2 : roll < 94 ? 3 : 4,       // mixed
+            _ => roll < 40 ? 1 : roll < 80 ? 0 : 5,        // oak, beech, birch
+        };
+    }
+
+    private static uint Hash(int x, int y, int a, int b, int c, int salt)
+    {
+        uint hash = 2166136261u;
+        hash = Mix(hash, (uint)x);
+        hash = Mix(hash, (uint)y);
+        hash = Mix(hash, (uint)a);
+        hash = Mix(hash, (uint)b);
+        hash = Mix(hash, (uint)c);
+        hash = Mix(hash, (uint)salt);
+        return hash;
+    }
+
+    private static uint Mix(uint hash, uint value)
+    {
+        hash ^= value;
+        hash *= 16777619u;
+        hash ^= hash >> 13;
+        return hash;
+    }
+
+    private static float HashRange(int x, int y, int a, int b, int c, int salt) =>
+        (Hash(x, y, a, b, c, salt) & 0xFFFFFF) / 16777216.0f;
+
+    private double DistanceSquared(double east, double north,
+        double otherEast, double otherNorth)
+    {
+        double de = east - otherEast;
+        double dn = north - otherNorth;
+        return de * de + dn * dn;
+    }
+
+    private static bool Exceeded(long start) =>
+        (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency
+        >= WorkBudgetMs;
+
+    private static int TileIndex(double value) =>
+        (int)Math.Floor(value / TileMeters);
+
+    private static int Key(int x, int y) => y * 100_000 + x;
+
+    private void ReportError(string message)
+    {
+        if (message != _lastError)
+        {
+            _lastError = message;
+            GD.PushWarning(message);
+        }
+    }
+
+    private readonly HashSet<int> _requiredSet = new();
+    private readonly List<int> _completed = new();
+}

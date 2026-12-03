@@ -142,6 +142,9 @@ public sealed partial class OsmDetail : Node3D
     /// <summary>Set when the structures bundle draws era-filtered roads and railways.</summary>
     public bool SkipRoads { get; set; }
 
+    /// <summary>Set when the forest bundle (spec 0017) owns the trees.</summary>
+    public bool SkipWoods { get; set; }
+
     public void Build(ITerrainSource map, string path)
     {
         _map = map;
@@ -630,7 +633,7 @@ public sealed partial class OsmDetail : Node3D
 
     private bool StepWoods(TileBuild build)
     {
-        if (build.Lod != Lod.Near || build.Features.Woods is null)
+        if (SkipWoods || build.Lod != Lod.Near || build.Features.Woods is null)
         {
             return NextStage(build);
         }
@@ -851,7 +854,7 @@ public sealed partial class OsmDetail : Node3D
             ? BuildBuildings(features.Buildings, parent)
             : 0;
         long buildingsAt = System.Diagnostics.Stopwatch.GetTimestamp();
-        int trees = lod == Lod.Near
+        int trees = lod == Lod.Near && !SkipWoods
             ? BuildWoods(features.Woods, parent, maxTrees)
             : 0;
         long treesAt = System.Diagnostics.Stopwatch.GetTimestamp();

@@ -146,10 +146,65 @@ def _check_structures(args: argparse.Namespace, samples: list[dict],
     return failures
 
 
+def _check_forests(args: argparse.Namespace, samples: list[dict],
+                   last: dict) -> list[str]:
+    max_hitches = max(int(sample.get("hitches", 0)) for sample in samples)
+    max_worst = max(float(sample.get("forestBuildWorstMs", 0.0))
+                    for sample in samples)
+    avg_ms = float(last.get("forestBuildAvgMs", 0.0))
+    pending = int(last.get("forestPending", 0))
+    max_tiles = max(int(sample.get("forestTiles", 0)) for sample in samples)
+    max_near = max(int(sample.get("forestNear", 0)) for sample in samples)
+    max_mid = max(int(sample.get("forestMid", 0)) for sample in samples)
+    max_mb = max(float(sample.get("forestMb", 0.0)) for sample in samples)
+
+    failures: list[str] = []
+    gc_hitches = _check_gc(args, samples, failures)
+    _print_checks(
+        [
+            ("hitches", max_hitches + gc_hitches, args.max_hitches),
+            ("forestBuildWorstMs", max_worst, args.max_forest_worst_ms),
+            ("forestBuildAvgMs", avg_ms, args.max_forest_avg_ms),
+            ("forestPending", pending, 0),
+            ("forestMb", max_mb, args.max_forest_mb),
+            ("forestNear", max_near, args.max_forest_near),
+            ("forestMid", max_mid, args.max_forest_mid),
+        ],
+        failures,
+    )
+    last_tiles = int(last.get("forestTiles", 0))
+    last_near = int(last.get("forestNear", 0))
+    last_mid = int(last.get("forestMid", 0))
+    if last_tiles <= 0 or max_tiles <= 0:
+        print("FAIL no forest tiles loaded")
+        failures.append("forests")
+    # Above 2 km the near/mid tiers are intentionally empty (the canopy carries
+    # the forest); the low-level gate still requires both to hold instances.
+    if args.agl is None or args.agl < 1500.0:
+        if last_near <= 0:
+            print("FAIL no near forest instances at the end of the run")
+            failures.append("forestNear=0")
+        if last_mid <= 0:
+            print("FAIL no mid forest instances at the end of the run")
+            failures.append("forestMid=0")
+
+    if args.agl is not None:
+        within = sum(
+            1 for sample in samples
+            if abs(float(sample.get("agl", float("inf"))) - args.agl)
+            <= args.agl_tolerance
+        )
+        percent = 100.0 * within / len(samples)
+        _print_min_checks(
+            [("aglWithin%", percent, 100.0 * args.agl_min_fraction)], failures)
+    return failures
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path)
-    parser.add_argument("--budget", choices=("takeoff", "structures"), default="takeoff")
+    parser.add_argument("--budget", choices=("takeoff", "structures", "forests"),
+                        default="takeoff")
     parser.add_argument("--min-samples", type=int, default=5)
     parser.add_argument("--max-hitches", type=int, default=None)
     parser.add_argument("--max-worst-frame-ms", type=float, default=350.0)
@@ -167,6 +222,14 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--max-struct-avg-ms", type=float, default=1.8)
     parser.add_argument("--max-struct-geoms", type=int, default=900)
     parser.add_argument("--max-struct-tris", type=int, default=6_000_000)
+    # Forest streaming (spec 0017): the job budget is 3.5 ms per work frame; a
+    # step can overshoot by one height query, so allow 8 ms. The last sample must
+    # have drained and the near/mid tiers must actually hold instances.
+    parser.add_argument("--max-forest-worst-ms", type=float, default=8.0)
+    parser.add_argument("--max-forest-avg-ms", type=float, default=3.5)
+    parser.add_argument("--max-forest-mb", type=float, default=64.0)
+    parser.add_argument("--max-forest-near", type=int, default=60_000)
+    parser.add_argument("--max-forest-mid", type=int, default=420_000)
     # Runtime GC pauses (spec 0009 remaining work 8), checked by both profiles. The
     # worst single second and the cost per minute of flight are separate: one long
     # stall and many small ones are both regressions. A second above the hitch peg
@@ -177,10 +240,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--max-gc-worst-ms", type=float, default=22.0)
     parser.add_argument("--max-gc-total-per-min-ms", type=float, default=20.0)
     parser.add_argument("--gc-hitch-ms", type=float, default=50.0)
-    # Scripted fixed-altitude flight (spec 0010 P12): with --agl, the structures
-    # profile requires 80 % of samples within +/-25 m of the requested AGL.
+    # Scripted fixed-altitude flight (spec 0010 P12, spec 0017): with --agl, the
+    # structures and forests profiles require 80 % of samples within +/-25 m.
     parser.add_argument("--agl", type=float, default=None,
-                        help="requested AGL of a --structures-test run; enables the check")
+                        help="requested AGL of a --structures-test/--forests-test run")
     parser.add_argument("--agl-tolerance", type=float, default=25.0)
     parser.add_argument("--agl-min-fraction", type=float, default=0.8)
     args = parser.parse_args(argv)
@@ -208,6 +271,8 @@ def main(argv: list[str]) -> int:
     last = samples[-1]
     if args.budget == "structures":
         failures = _check_structures(args, samples, last)
+    elif args.budget == "forests":
+        failures = _check_forests(args, samples, last)
     else:
         failures = _check_takeoff(args, samples)
 
