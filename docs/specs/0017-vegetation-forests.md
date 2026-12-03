@@ -166,14 +166,19 @@ hidden.
 
 ## Remaining work
 
-1. Build forest bundles for every remaining theatre (only the review regions and the
-   structures-region set are built on this branch) and measure the pack size.
+1. Pack the local `europe-1944/forests` bundle per ADR-0013 (a dry run, then the owner's
+   upload decision) and install it through `fetch_assets.py` for clients and the server.
+   The builder also supports the other theatre ids (`--theatre <region>`); measure their
+   pack sizes before publishing.
 2. Canopy-aware crash: treat `ground + canopyHeight` as a collision surface for an
    aircraft below tree-top height, with a suitable damage model.
 3. Poplar rows along French roads/rivers as a separate row-geometry pass.
 4. Season/weather variants (leaf-off winter) and a wind strength uniform driven by the
    weather system.
 5. Night lighting and shadow casting for near trees once the shadow budget allows.
+6. A 3,000 m visual pass: the Ardennes background is the 120 m Sentinel-2 mosaic
+   outside the 30 m insets, so the canopy darkening is soft at that height; the 30 m
+   inset coverage is the limiting factor, not the forest data.
 
 ## Changelog
 
