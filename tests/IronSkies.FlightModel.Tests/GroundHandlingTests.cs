@@ -87,6 +87,32 @@ public class GroundHandlingTests
     }
 
     [Fact]
+    public void LancasterB1_SettlesOnItsGearNoseUp()
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "lancaster-b1"));
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
+
+        for (int i = 0; i < 5 * 240; i++)
+        {
+            sim.Step(Controls.Neutral, Dt);
+        }
+
+        Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
+        double pitchDegrees = System.Math.Asin(forward.Z) * 57.2957795;
+
+        // Three-point stance from the model gear (main contact 2.54 m below the
+        // datum at s 6.75, tail 1.70 m below at s 17.75, wheelbase 11.0 m):
+        // atan(0.84 / 11.0) = 4.4 deg nose-high; spring compression shifts the
+        // equilibrium by a few tenths.
+        Assert.True(sim.State.IsFinite);
+        Assert.InRange(pitchDegrees, 3.0, 6.5);
+        Assert.True(sim.State.VelocityEnu.Length < 0.2);
+        Assert.True(sim.Telemetry.OnGround);
+    }
+
+    [Fact]
     public void B26b_SettlesLevelOnItsTricycleGear()
     {
         AircraftDefinition d = AircraftLoader.LoadFromDirectory(
