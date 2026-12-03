@@ -1,5 +1,5 @@
 {
-  "note": "He 111 H-16, A1+AF of Kampfgeschwader 53 'Legion Condor', France, late 1944. Night bomber scheme: RLM 70 Schwarzgr\u00fcn / RLM 71 Dunkelgr\u00fcn upper surfaces with an RLM 65 Hellblau Wellenmuster (wave mirror), RLM 22 Schwarz undersides and fuselage sides. The unit and the wave-mirror camouflage are recorded from the US 342-FH-3A17816 photograph of a KG 53 He 111H wreck in France, November 1944 (the caption reads A1+AF or +AR); the individual/Staffel letters are the documented A1 Geschwader code with A as the individual aircraft and F as the 6. Staffel letter. Full four-character code A1+AF, no theatre bands (none documented for KG 53 in France). Balkenkreuz with white outline on the fuselage sides and all four wing surfaces; the fin carries no swastika, per the repository rule (the cited photograph shows the documented marking, deliberately omitted here). The scheme is data in model metres (+X starboard, +Y nose, +Z up); u = x for the plan, y for the side; v = y for the plan, z for the side. Rasterised at 100 ppm by tools/textures/gen_paint_scheme.py.",
+  "note": "He 111 H-16, A1+AF of Kampfgeschwader 53 'Legion Condor', France, late 1944. Night bomber scheme: RLM 70 Schwarzgr\u00fcn / RLM 71 Dunkelgr\u00fcn upper surfaces with an RLM 65 Hellblau Wellenmuster (wave mirror), RLM 22 Schwarz undersides and fuselage sides. The unit and the wave-mirror camouflage are recorded from the US 342-FH-3A17816 photograph of a KG 53 He 111H wreck in France, November 1944 (the caption reads A1+AF or +AR); the codes are the documented A1 Geschwader code ahead of the Balkenkreuz and AF (individual letter A + 6. Staffel letter F) aft of it. Full four-character code A1+AF, no theatre bands (none documented for KG 53 in France). Balkenkreuz with white outline on the fuselage sides and all four wing surfaces; the fin carries no swastika, per the repository rule (the cited photograph shows the documented marking, deliberately omitted here). The scheme is data in model metres (+X starboard, +Y nose, +Z up); u = x for the plan, y for the side; v = y for the plan, z for the side. Rasterised at 100 ppm by tools/textures/gen_paint_scheme.py.",
   "ppm": 100,
   "colors": {
     "rlm70": [
@@ -863,7 +863,7 @@
     },
     {
       "view": "side_starboard",
-      "text": "F",
+      "text": "AF",
       "at": [
         -7.05,
         0.05
@@ -886,7 +886,7 @@
     },
     {
       "view": "side_port",
-      "text": "F",
+      "text": "AF",
       "at": [
         -7.05,
         0.05
@@ -897,5 +897,5 @@
       "mirror": true
     }
   ],
-  "codes_note": "A1+AF, Kampfgeschwader 53 'Legion Condor', France, late 1944. Unit and the wave-mirror night scheme from the US Army 342-FH-3A17816 photograph of a KG 53 He 111H wreck in France, November 1944 (caption: A1+AF or +AR), public domain. The individual letter A is ahead of the Balkenkreuz and the 6. Staffel letter F aft, at fuselage centre height below the canopy; the fin carries no swastika per the repository rule (the photograph shows the marking; it is deliberately omitted). No theatre bands: none are visible in the photograph."
+  "codes_note": "A1+AF, Kampfgeschwader 53 'Legion Condor', France, late 1944. Unit and the wave-mirror night scheme from the US Army 342-FH-3A17816 photograph of a KG 53 He 111H wreck in France, November 1944 (caption: A1+AF or +AR), public domain. The A1 Geschwader code is ahead of the Balkenkreuz and AF (individual letter A + 6. Staffel letter F) aft, at fuselage centre height below the canopy; the fin carries no swastika per the repository rule (the photograph shows the marking; it is deliberately omitted). No theatre bands: none are visible in the photograph."
 }

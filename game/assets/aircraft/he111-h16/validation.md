@@ -7,11 +7,15 @@ wing). The card's printed span is 73 ft 11 in (22.53 m) and length 53 ft 8 in
 (16.36 m); the model is scaled to the published H-16 figures below. The card is
 a solid ink silhouette, but its side view stylises the wing-root/wheel fairing
 and its plan places the wing about 0.2 m aft of the side, so the honest mask
-IoU is side 0.897 / top 0.911 / front 0.856 (front reported only; re-measured
-2026-12-03, the first pass recorded 0.899/0.911 on the same mask, within the
-rasteriser's run-to-run noise). The model is built to the side elevation
-(playbook lesson 30); the shortfall against the 0.93 gate is recorded rather
-than hidden.
+IoU is side 0.883 / top 0.910 / front 0.856 (front reported only) after the
+2026-12-03 fuselage rework (the first pass and the pre-rework model recorded
+0.897/0.911; the whole fuselage outside the nose glazing is now windowed and
+lofted through smooth hand anchors every 0.5-1.0 m, so the fair loft scores
+slightly lower against the lumpy traced mask - reported, not chased). The model
+is built to the side elevation (playbook lesson 30); the shortfall against the
+0.93 gate is recorded rather than hidden, and the card is **accepted below the
+gate by owner decision 2026-12-03** (reason: no better PD/CC0 drawing exists - 11
+sources checked, table below).
 
 ## Variant and dimensions
 
@@ -68,7 +72,7 @@ Schwarz sides and undersides, Balkenkreuz with white outline on the fuselage and
 all four wing surfaces; the fin carries no swastika, per the repository rule
 (`docs/aircraft-playbook.md` §0: no tail swastika on any Luftwaffe scheme,
 generic Balkenkreuz only). The photograph shows the documented marking; it is
-deliberately omitted. A1 ahead of the cross and F aft on both sides. No theatre
+deliberately omitted. A1 ahead of the cross and AF (individual letter A + 6. Staffel letter F) aft on both sides. No theatre
 bands (none in the photograph). The scheme is data in
 `art/aircraft/he111-h16/scheme.json`.
 
@@ -126,10 +130,11 @@ no usable replacement. Every source checked:
 | German wartime Flugzeug-Handbuch / Ersatzteilliste drawings | German copyright, status unclear | Rejected as a mask source per the brief; only numeric facts are cited. |
 
 **Outcome:** no better PD/CC0 drawing was found. The card remains the only
-solid public-domain side+plan source for this type; column 2 stays open for an
-owner decision (accept the low-resolution card, or commission/obtain a
-higher-resolution PD general arrangement). Do not bend the model to the card's
-plan at the side's expense.
+solid public-domain side+plan source for this type. **Owner decision
+2026-12-03:** the 1943 FM 30-30 card is accepted below the 0.93 gate as the
+He 111 drawing source (reason: no better PD/CC0 drawing exists - 11 sources
+checked, table above). Do not bend the model to the card's plan at the side's
+expense.
 
 ## Sources
 
@@ -152,11 +157,13 @@ plan at the side's expense.
 
 ## Known gaps
 
-- The side/top IoU is 0.897/0.911, below the 0.93 gate, on an honest mask of a
-  low-resolution 1943 recognition card (~79 px/m) whose side fairing and plan
-  wing station are stylised. The 2026-12-03 search found no better PD/CC0
-  general arrangement (table above); column 2 is left open for an owner
-  decision and the model is not bent to the card's plan at the side's expense.
+- The side/top IoU is 0.883/0.910 (was 0.897/0.911 before the 2026-12-03
+  fuselage rework), below the 0.93 gate, on an honest mask of a low-resolution
+  1943 recognition card (~79 px/m) whose side fairing and plan wing station are
+  stylised. The 2026-12-03 search found no better PD/CC0 general arrangement
+  (table above); the card is **accepted below the gate by owner decision
+  2026-12-03** and the model is not bent to the card's plan at the side's
+  expense.
 - One power curve stands in for take-off, climb and maximum speed; the
   constant-efficiency propeller and the static-thrust cap make the take-off run
   long.

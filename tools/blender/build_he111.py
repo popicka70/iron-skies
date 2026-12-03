@@ -103,46 +103,49 @@ FIN_LE_S = 13.45
 RUDDER_HINGE_S = 15.10
 FUSELAGE_END_S = 16.38
 
-# Fuselage curves. The side mask's top is the canopy at s 2.6-4.2, the dorsal
-# gun at 5.0-6.4 and the fin aft of 13.3; those bands are windowed. The bottom
-# is the gondola/wing root/wheel fairing at 3.2-7.6 and the tail wheel aft of
-# 14.0; the belly is bridged and the gondola is its own object.
+# Fuselage curves. The low-resolution card's traced profile is noisy (the rear
+# belly jumps 0.3-0.5 m between neighbouring 0.1 m samples and the current
+# anchors zigzagged -1.42/-1.60/-1.41/-1.43), so the whole fuselage outside the
+# nose glazing (s 2.05 -> tail) is windowed and lofted through hand anchors taken
+# every 0.5-1.0 m from the card AND the published 2.20 m maximum width / cabin
+# depth. The nose glazing (s 0-2.05) keeps the raw mask. Anchors are monotone
+# (pchip) so there is no overshoot between them; the nose -> cabin -> tail
+# transitions are checked for jumps. The canopy, dorsal gun, gondola, wing-root
+# fairing and fin are separate objects and are not part of these curves.
 FUSELAGE_TOP = BP.top_curve(
-    windows=[(_y(4.75), _y(6.55)), (_y(7.70), _y(8.85)),
-             (_y(13.15), _y(FUSELAGE_END_S + 0.4))],
-    anchors=[(_y(0.00), _z(-1.03)), (_y(0.45), _z(-0.36)),
-             (_y(1.00), _z(-0.02)), (_y(1.60), _z(0.16)),
-             (_y(2.05), _z(0.24)), (_y(2.55), _z(0.30)),
-             (_y(2.90), _z(0.36)), (_y(3.40), _z(0.42)),
-             (_y(4.20), _z(0.46)), (_y(4.75), _z(0.48)),
-             (_y(6.55), _z(0.42)), (_y(7.00), _z(0.36)),
-             (_y(7.70), _z(0.31)), (_y(8.85), _z(0.20)),
-             (_y(9.00), _z(0.10)), (_y(11.00), _z(-0.10)),
-             (_y(13.15), _z(-0.28)), (_y(14.20), _z(-0.42)),
-             (_y(15.20), _z(-0.57)), (_y(FUSELAGE_END_S), _z(-0.72))])
+    windows=[(_y(2.05), _y(FUSELAGE_END_S + 0.4))],
+    anchors=[(_y(2.05), _z(0.22)), (_y(2.60), _z(0.27)),
+             (_y(3.20), _z(0.33)), (_y(3.80), _z(0.39)),
+             (_y(4.20), _z(0.42)), (_y(4.75), _z(0.44)),
+             (_y(5.50), _z(0.42)), (_y(6.55), _z(0.36)),
+             (_y(7.20), _z(0.30)), (_y(8.00), _z(0.23)),
+             (_y(8.85), _z(0.17)), (_y(9.50), _z(0.10)),
+             (_y(10.50), _z(0.01)), (_y(11.50), _z(-0.09)),
+             (_y(12.50), _z(-0.21)), (_y(13.20), _z(-0.31)),
+             (_y(14.20), _z(-0.44)), (_y(15.20), _z(-0.58)),
+             (_y(16.00), _z(-0.69)), (_y(FUSELAGE_END_S), _z(-0.72))])
 FUSELAGE_BOTTOM = BP.bottom_curve(
-    windows=[(_y(3.05), _y(13.80)),
-             (_y(13.80), _y(FUSELAGE_END_S + 0.4))],
-    anchors=[(_y(0.00), _z(-1.05)), (_y(0.45), _z(-0.99)),
-             (_y(1.00), _z(-1.40)), (_y(1.60), _z(-1.60)),
-             (_y(2.20), _z(-1.66)), (_y(3.05), _z(-1.66)),
-             (_y(3.60), _z(-1.55)), (_y(5.00), _z(-1.45)),
-             (_y(6.50), _z(-1.60)), (_y(7.65), _z(-1.99)),
-             (_y(9.00), _z(-1.75)), (_y(10.00), _z(-1.42)),
-             (_y(11.00), _z(-1.60)), (_y(12.00), _z(-1.41)),
-             (_y(13.00), _z(-1.43)), (_y(13.80), _z(-1.37)),
-             (_y(14.60), _z(-1.32)), (_y(15.50), _z(-0.95)),
+    windows=[(_y(2.05), _y(FUSELAGE_END_S + 0.4))],
+    anchors=[(_y(2.05), _z(-1.66)), (_y(3.00), _z(-1.65)),
+             (_y(4.00), _z(-1.62)), (_y(5.00), _z(-1.60)),
+             (_y(6.00), _z(-1.62)), (_y(7.00), _z(-1.68)),
+             (_y(8.00), _z(-1.76)), (_y(8.85), _z(-1.80)),
+             (_y(9.50), _z(-1.78)), (_y(10.50), _z(-1.68)),
+             (_y(11.50), _z(-1.58)), (_y(12.50), _z(-1.49)),
+             (_y(13.20), _z(-1.43)), (_y(14.20), _z(-1.30)),
+             (_y(15.20), _z(-1.05)), (_y(16.00), _z(-0.78)),
              (_y(FUSELAGE_END_S), _z(-0.70))])
 FUSELAGE_HALF_WIDTH = BP.half_width_curve(
-    windows=[(_y(2.85), _y(8.80)), (_y(13.20), _y(FUSELAGE_END_S + 0.4))],
-    anchors=[(_y(0.00), 0.04), (_y(0.50), 0.34), (_y(1.00), 0.56),
-             (_y(1.50), 0.72), (_y(2.00), 0.86), (_y(2.85), 0.94),
-             (_y(4.00), 1.02), (_y(5.00), 1.08), (_y(6.00), 1.10),
-             (_y(7.00), 1.10), (_y(8.00), 1.06), (_y(8.80), 1.00),
-             (_y(9.50), 0.82), (_y(10.50), 0.76), (_y(11.50), 0.70),
-             (_y(12.50), 0.62), (_y(13.20), 0.54), (_y(14.20), 0.42),
-             (_y(15.20), 0.28), (_y(16.00), 0.13),
-             (_y(FUSELAGE_END_S), 0.05)])
+    windows=[(_y(2.05), _y(FUSELAGE_END_S + 0.4))],
+    anchors=[(_y(2.05), 0.87), (_y(2.60), 0.92),
+             (_y(3.20), 0.97), (_y(4.00), 1.03),
+             (_y(5.00), 1.08), (_y(6.00), 1.10),
+             (_y(7.00), 1.10), (_y(8.00), 1.06),
+             (_y(8.85), 1.00), (_y(9.50), 0.82),
+             (_y(10.50), 0.76), (_y(11.50), 0.70),
+             (_y(12.50), 0.63), (_y(13.20), 0.55),
+             (_y(14.20), 0.43), (_y(15.20), 0.29),
+             (_y(16.00), 0.14), (_y(FUSELAGE_END_S), 0.05)])
 
 FUSELAGE_SEGMENTS = 30
 
