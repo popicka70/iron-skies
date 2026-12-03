@@ -1,0 +1,289 @@
+{
+  "source": "build/blueprint-src/a20g/a20g-p4-cleaned.png",
+  "source_url": "https://paulbudzik.com/models/amt-a20-Havoc/a-20-havoc-tech-manual-info/Douglas-a-20-G-Havoc-Erection--Maintenance-manual.pdf",
+  "author": "U.S. Army Air Forces, AN 01-40AL-2 (1943), Section I Part 2, Figures 8-10",
+  "license": "Public domain",
+  "note": "USAAF AN 01-40AL-2, Erection and Maintenance Instructions for Army Model A-20G Airplane (1943), general arrangement: side and front on page 4, plan on page 5. US federal work, public domain; pages committed with sibling .LICENSE files. The drawing is the A-20G-1-DO (four 20 mm + two .50 nose, hand-held dorsal gun, 47 ft 4 in long, 49 in fuselage width, short fin). The target is the A-20G-20-DO (six .50 nose guns, Martin 250CE turret, ventral .50, 47 ft 11 7/8 in, fuselage widened 6 in, taller fin); the documented variant deltas are built from the published arrangement, not traced from a non-free drawing. Masks are flood fills of the drawing's own lines; no typed silhouette_polygon. Crop coordinates are native pixels (upsample 1).",
+  "threshold": 150,
+  "upsample": 1,
+  "blob_min_px": 24,
+  "clean": {
+    "input": "docs/art/reference/a20g/a20g-AN01-40AL-2-p4.png",
+    "output": "build/blueprint-src/a20g/a20g-p4-cleaned.png",
+    "ops": [
+      {
+        "rect": [
+          60,
+          2650,
+          2430,
+          2710
+        ],
+        "why": "side: static ground line, 2 deg 20 min note and tyre labels below the wheels"
+      },
+      {
+        "rect": [
+          122,
+          2470,
+          158,
+          2660
+        ],
+        "why": "side: 82 1/2 in height dimension line below the nose tip"
+      },
+      {
+        "rect": [
+          60,
+          2550,
+          140,
+          2660
+        ],
+        "why": "side: 82 1/2 height text left of the nose"
+      },
+      {
+        "rect": [
+          300,
+          2560,
+          420,
+          2710
+        ],
+        "why": "side: extended nose gear leg and 26 in wheel (the model scores with gear up)"
+      },
+      {
+        "rect": [
+          900,
+          2520,
+          1120,
+          2710
+        ],
+        "why": "side: extended main gear leg and 44 in wheel (the model scores with gear up)"
+      },
+      {
+        "rect": [
+          2385,
+          1885,
+          2430,
+          2650
+        ],
+        "why": "side: right-hand margin/rudder callout leaders beyond the rudder trailing edge"
+      },
+      {
+        "polygon": [
+          [
+            705,
+            2260
+          ],
+          [
+            720,
+            2225
+          ],
+          [
+            760,
+            2214
+          ],
+          [
+            810,
+            2216
+          ],
+          [
+            840,
+            2232
+          ],
+          [
+            850,
+            2260
+          ]
+        ],
+        "value": 0,
+        "why": "side: ink the cockpit canopy interior inside its drawn outline; the flood fill entered through the open base and left a hole"
+      },
+      {
+        "polygon": [
+          [
+            720,
+            2330
+          ],
+          [
+            800,
+            2310
+          ],
+          [
+            900,
+            2315
+          ],
+          [
+            1000,
+            2338
+          ],
+          [
+            1080,
+            2370
+          ],
+          [
+            1100,
+            2400
+          ],
+          [
+            1000,
+            2430
+          ],
+          [
+            900,
+            2442
+          ],
+          [
+            800,
+            2422
+          ],
+          [
+            730,
+            2380
+          ]
+        ],
+        "value": 0,
+        "why": "side: ink the wing-root/nacelle fairing interior inside the drawn outline; the dashed chord/leader lines let the flood fill into it"
+      }
+    ]
+  },
+  "clean_sources": [
+    {
+      "input": "docs/art/reference/a20g/a20g-FM30-30-1943-A20-plan.png",
+      "output": "build/blueprint-src/a20g/a20g-plan-cleaned.png",
+      "ops": [
+        {
+          "rect": [
+            700,
+            650,
+            904,
+            709
+          ],
+          "why": "plan: A-20A side-elevation fin at the bottom right, outside the plan tailplane"
+        },
+        {
+          "rect": [
+            330,
+            72,
+            378,
+            138
+          ],
+          "why": "plan: port propeller blade ahead of the nacelle; the score renders the model with blades hidden"
+        },
+        {
+          "rect": [
+            518,
+            72,
+            566,
+            138
+          ],
+          "why": "plan: starboard propeller blade ahead of the nacelle; the score renders the model with blades hidden"
+        },
+        {
+          "polygon": [
+            [
+              425,
+              45
+            ],
+            [
+              430,
+              25
+            ],
+            [
+              440,
+              10
+            ],
+            [
+              452,
+              2
+            ],
+            [
+              464,
+              5
+            ],
+            [
+              475,
+              15
+            ],
+            [
+              482,
+              30
+            ],
+            [
+              486,
+              48
+            ]
+          ],
+          "value": 0,
+          "why": "plan: ink the A-20A glazed-nose outline solid inside its own outline; the target A-20G-20 has a solid six-gun nose"
+        }
+      ]
+    }
+  ],
+  "views": {
+    "side": {
+      "source": "docs/art/reference/a20g/a20g-FM30-30-1943-A20-side.png",
+      "crop": [
+        0,
+        0,
+        595,
+        187
+      ],
+      "flip_x": true,
+      "length_m": 14.427,
+      "span_m": 4.83,
+      "upsample": 3,
+      "close_px": 8,
+      "mask_blob_min_px": 24,
+      "note": "FM 30-30 (April 1943) A-20A/Boston III side elevation, a solid recognition silhouette with no extended gear. Nose-left, flip_x makes it nose-right. The card side is vertically compressed: the drawn fin-top-to-belly height is 4.51 m at the length scale, so span_m 4.83 restores the model's 4.83 m airframe height (lesson 29). The A-20A glazed nose, the absent dorsal turret and the shorter fin are the documented A-20G-20 deltas and are excluded as variant bands; the AN 01-40AL-2 side elevation supplies the dimensions.",
+      "exclude_regions_m": [
+        [
+          11.8,
+          0.0,
+          14.63,
+          4.83
+        ],
+        [
+          9.35,
+          0.0,
+          10.45,
+          0.8
+        ],
+        [
+          0.0,
+          0.0,
+          3.8,
+          0.6
+        ]
+      ]
+    },
+    "top": {
+      "crop": [
+        0,
+        0,
+        904,
+        709
+      ],
+      "rotate": -90,
+      "flip_y": true,
+      "length_m": 14.427,
+      "span_m": 18.694,
+      "close_px": 8,
+      "source": "build/blueprint-src/a20g/a20g-plan-cleaned.png",
+      "note": "Plan view, drawn nose-down; rotate +90 makes it nose-right and flip_y puts starboard at the top. Dimension lines, callouts, propeller blades and the separate wheel ovals are erased. The drawing's nacelle axes are slightly asymmetric from scan skew; the printed front view gives 202 in (5.131 m) between propeller centres, so the model uses +/-2.565 m.",
+      "mask_blob_min_px": 5000,
+      "exclude_regions_m": [
+        [
+          9.1,
+          8.5,
+          10.35,
+          10.2
+        ]
+      ]
+    }
+  },
+  "stretch": [
+    {
+      "from_m": 0.45,
+      "to_m": 2.2,
+      "add_m": 0.2,
+      "why": "A-20G-1 to A-20G-20: the six-gun solid nose is 7.875 in (0.200 m) longer than the four-cannon nose (47 ft 4 in to 47 ft 11 7/8 in)."
+    }
+  ]
+}
