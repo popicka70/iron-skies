@@ -854,7 +854,7 @@
       "view": "side_starboard",
       "text": "A1",
       "at": [
-        -2.55,
+        -7.05,
         0.05
       ],
       "height_m": 0.52,
@@ -865,7 +865,7 @@
       "view": "side_starboard",
       "text": "AF",
       "at": [
-        -7.05,
+        -2.55,
         0.05
       ],
       "height_m": 0.52,
@@ -897,5 +897,5 @@
       "mirror": true
     }
   ],
-  "codes_note": "A1+AF, Kampfgeschwader 53 'Legion Condor', France, late 1944. Unit and the wave-mirror night scheme from the US Army 342-FH-3A17816 photograph of a KG 53 He 111H wreck in France, November 1944 (caption: A1+AF or +AR), public domain. The A1 Geschwader code is ahead of the Balkenkreuz and AF (individual letter A + 6. Staffel letter F) aft, at fuselage centre height below the canopy; the fin carries no swastika per the repository rule (the photograph shows the marking; it is deliberately omitted). No theatre bands: none are visible in the photograph."
+  "codes_note": "A1+AF, Kampfgeschwader 53 'Legion Condor', France, late 1944. Unit and the wave-mirror night scheme from the US Army 342-FH-3A17816 photograph of a KG 53 He 111H wreck in France, November 1944 (caption: A1+AF or +AR), public domain. The Verbandskennzeichen reads left-to-right on both fuselage sides (RAF Museum, Dornier 17 background information: the unit code '5K + AR' was 'carried either side of the fuselage crosses (reading left to right)'), so the A1 Geschwader code is on the left of the Balkenkreuz and AF (individual letter A + 6. Staffel letter F) on the right on both sides: forward on the port side, aft on the starboard side, at fuselage centre height below the canopy. The fin carries no swastika per the repository rule (the photograph shows the marking; it is deliberately omitted). No theatre bands: none are visible in the photograph."
 }

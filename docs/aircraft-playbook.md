@@ -315,7 +315,11 @@ Rules:
 2. Codes read correctly from **both** sides (mirror the port text).
 3. The order is right (squadron code ahead of / behind the insignia per the
    air force). USAAF: squadron code **ahead of** the star, individual letter
-   **behind** it.
+   **behind** it. Luftwaffe codes read **left-to-right on both sides** (the
+   Verbandskennzeichen and the individual/Staffel letters are not mirrored
+   nose-first): the Geschwader code sits left of the cross, the
+   individual+Staffel right, so the code is forward on the port side and aft on
+   the starboard side. USAAF/RAF codes put the unit code forward on both sides.
 4. The serial/Werknummer is on the correct surface and readable: **fin** for a
    Luftwaffe Werknummer, **rear fuselage aft of the roundel** for an RAF serial
    (period photographs: IWM CH 20598 shows 320 Sqn Mitchell II FR209's serial
