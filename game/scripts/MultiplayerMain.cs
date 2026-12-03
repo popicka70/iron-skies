@@ -244,8 +244,9 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         // Keep the far terrain, far plane and haze in step with the local aircraft
-        // (spec 0015); the preset arrives with the weather message.
-        if (_weatherReceived)
+        // (spec 0015); the preset arrives with the weather message. The headless
+        // client skips BuildWorld, so the controller may be absent.
+        if (_weatherReceived && _viewRange is not null)
         {
             _viewRange.Tick(delta);
         }
@@ -401,8 +402,8 @@ public sealed partial class MultiplayerMain : Node3D
         // Apply the received visibility to the far terrain / haze now (spec 0015) so the
         // client logs the same [view] line as the single-player client. The local
         // simulator may not exist yet (weather can precede the welcome); the periodic
-        // tick then applies it once it does.
-        if (_localSim is not null)
+        // tick then applies it once it does. The headless client has no world.
+        if (_localSim is not null && _viewRange is not null)
         {
             _viewRange.UpdateViewRange(force: true);
         }
@@ -438,10 +439,10 @@ public sealed partial class MultiplayerMain : Node3D
             state.ControlDamage / 255.0,
             state.FuelDamage / 255.0);
         _localSim.Damage.SetFire(state.Fire / 255.0);
-        if (_weatherReceived)
+        if (_weatherReceived && _viewRange is not null)
         {
             // Weather arrived before the welcome: apply the range now that the local
-            // simulator exists (spec 0015).
+            // simulator exists (spec 0015). The headless client has no world.
             _viewRange.UpdateViewRange(force: true);
         }
         if (!_headlessClient)
