@@ -848,23 +848,24 @@ is **31 MB**.
     callout stubs that changed the mask edge. Restore only short arcs of the
     drawn cap after the erase; do not fill a broad hand-authored polygon.
 
-38. **A tricycle take-off harness must close the rotation loop and protect the
-    tail.** Detect a tricycle from the gear definition (a steerable, unbraked
-    wheel ahead of the braked mains), never from an aircraft id. At
-    `takeoff.rotateSpeedMs`, ramp to the type's `takeoffPitchDeg` with full
-    elevator authority available, pitch-rate damping and a hard attitude/rate
-    cap; if the key is absent, derive the level/ground attitude from the gear
-    contacts and use a conservative 8° body rotation. Select flaps only from
-    `takeoffFlaps` when a published take-off configuration requires them.
-    Tail-draggers retain the original open-loop/airborne-attitude path
-    byte-for-byte. This fixes the original nose-leg physics, not the aero:
-    A-20G rotation begins at its 49.2 m/s pilot-account speed but sustained
-    clean lift remains 59.6 m/s; B-25J uses the Characteristics Summary's
-    97 kt/flaps-down case (782 m lift-off, 1,179 m to 15 m); B-26B's clean
-    fallback still needs 62.4 m/s and its 1,177 m run remains ~35 % over the
-    published ~869 m. Do not tune `cmElevatorPerRad`, move the mains, or inflate
-    power to hide those post-rotation low-speed-lift or thrust gaps. Column
-    decisions need the published weight/flap/speed/run stated together.
+38. **Aircraft take-off tests use the shared scripted pilot, not a fixed
+    control trace.** `Control/TakeoffPilot.cs` is engine-free, deterministic and
+    allocation-free: it advances throttle over four seconds, holds the initial
+    heading with rudder, levels the wings with aileron, eases a tail-dragger's
+    tail up, and rate-limits rotation. The tricycle branch detects a steerable,
+    unbraked wheel ahead of the braked mains from the gear definition, ramps at
+    `takeoff.rotateSpeedMs` to `takeoffPitchDeg`, derives an 8° body rotation
+    when the pitch key is absent, and selects published `takeoffFlaps` only.
+    A scalar brake model cannot provide differential braking; steerable-wheel
+    rudder is therefore the low-speed directional authority. Use the pilot in
+    `--takeoff-test` and in aircraft-validation unit tests. Keep a fixed-input
+    test only when the fixed input is the subject, such as
+    `GearSupportTests.FullThrottle_RollsOnTheGround` and first-contact torque
+    transmission; do not use it to evaluate whether an aircraft takes off.
+    This fixes the pilot limitation, not the aero: do not tune
+    `cmElevatorPerRad`, move the mains, or inflate power to hide a post-rotation
+    low-speed-lift or thrust gap. Column decisions need the published
+    weight/flap/speed/run stated together.
 
 39. **A stencil font's O can read as Q at gallery distance.** Black Ops One
     (the shared code font) cuts a vertical slot through the top and bottom of

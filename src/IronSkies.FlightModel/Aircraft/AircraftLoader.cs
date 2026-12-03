@@ -173,6 +173,7 @@ public static class AircraftLoader
             BoostLimitSeconds = dto.BoostLimitSeconds,
             CoolantMaxC = dto.CoolantMaxC,
             OilMaxC = dto.OilMaxC,
+            Takeoff = ParseTakeoffProfile(dto.Takeoff),
             TakeoffPowerW = dto.TakeoffPowerW ?? 0.0,
             TakeoffRpm = dto.TakeoffRpm ?? 0.0,
             TakeoffManifoldPressureInHg = dto.TakeoffManifoldInHg ?? 0.0,
@@ -304,6 +305,52 @@ public static class AircraftLoader
             _ => throw new InvalidDataException(
                 $"{field} must be 'cw', 'ccw' or 'none'"),
         };
+
+    private static TakeoffProfile ParseTakeoffProfile(TakeoffDto? dto)
+    {
+        if (dto is null)
+        {
+            return new TakeoffProfile();
+        }
+
+        double rotateSpeed = dto.RotateSpeedMs ?? 45.0;
+        double? pitchTarget = dto.TakeoffPitchDeg is { } pitchDegrees
+            ? pitchDegrees * DeterministicMath.DegToRad
+            : null;
+        double flaps = dto.TakeoffFlaps ?? 0.0;
+        double throttleRamp = dto.ThrottleRampSeconds ?? 4.0;
+        if (!double.IsFinite(rotateSpeed) || rotateSpeed <= 0.0)
+        {
+            throw new InvalidDataException("takeoff.rotateSpeedMs must be positive");
+        }
+
+        if (pitchTarget is not null
+            && (!double.IsFinite(pitchTarget.Value)
+                || pitchTarget.Value <= 0.0
+                || pitchTarget.Value >= 30.0 * DeterministicMath.DegToRad))
+        {
+            throw new InvalidDataException("takeoff.takeoffPitchDeg must be in (0, 30)");
+        }
+
+        if (!double.IsFinite(flaps) || flaps < 0.0 || flaps > 1.0)
+        {
+            throw new InvalidDataException("takeoff.takeoffFlaps must be in [0, 1]");
+        }
+
+        if (!double.IsFinite(throttleRamp) || throttleRamp <= 0.0 || throttleRamp > 30.0)
+        {
+            throw new InvalidDataException(
+                "takeoff.throttleRampSeconds must be in (0, 30]");
+        }
+
+        return new TakeoffProfile
+        {
+            RotateSpeedMs = rotateSpeed,
+            PitchTargetRad = pitchTarget,
+            Flaps = flaps,
+            ThrottleRampSeconds = throttleRamp,
+        };
+    }
 }
 
 internal sealed class AircraftDto
@@ -385,9 +432,18 @@ internal sealed class AircraftDto
     public double? TakeoffManifoldInHg { get; init; }
     public double? TakeoffAltitudeLimitM { get; init; }
     public double? TakeoffTimeLimitS { get; init; }
+    public TakeoffDto? Takeoff { get; init; }
     public double StructuralHealth { get; init; } = 1000.0;
     public WeaponDto[]? Weapons { get; init; }
     public EngineDto[]? Engines { get; init; }
+}
+
+internal sealed class TakeoffDto
+{
+    public double? RotateSpeedMs { get; init; }
+    public double? TakeoffPitchDeg { get; init; }
+    public double? TakeoffFlaps { get; init; }
+    public double? ThrottleRampSeconds { get; init; }
 }
 
 /// <summary>

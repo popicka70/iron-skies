@@ -180,6 +180,7 @@ public sealed class AircraftDefinition
     public double TakeoffManifoldPressureInHg { get; init; }
     public double TakeoffAltitudeLimitM { get; init; }
     public double TakeoffTimeLimitS { get; init; }
+    public TakeoffProfile Takeoff { get; init; } = new();
 
     /// <summary>Structural hit points used by the damage model.</summary>
     public double StructuralHealth { get; init; } = 1000.0;
@@ -340,6 +341,15 @@ public sealed class AircraftDefinition
         Id = "training-01",
         DisplayName = "Training Aircraft (placeholder)",
     };
+}
+
+/// <summary>Data-driven take-off technique shared by scripts and engine-free tests.</summary>
+public sealed record TakeoffProfile
+{
+    public double RotateSpeedMs { get; init; } = 45.0;
+    public double? PitchTargetRad { get; init; }
+    public double Flaps { get; init; }
+    public double ThrottleRampSeconds { get; init; } = 4.0;
 }
 
 /// <summary>Normalised pilot inputs, −1…+1 (throttle 0…+1).</summary>
