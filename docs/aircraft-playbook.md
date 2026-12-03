@@ -722,6 +722,38 @@ is **31 MB**.
     change. `git checkout --` them before the commit and keep the generated
     aircraft `.import` files.
 
+34. **A thin protrusion the drawing does not carry shifts the score's global
+    alignment.** `blueprint_score.py` aligns each view by one translation for
+    the whole silhouette. The Lancaster's four tail-gun barrels stuck 0.45 m
+    past the drawn tail cone; the model's bbox grew from 21.13 to 21.59 m and
+    the best alignment moved 0.22 m aft, which put the whole wing chord in the
+    red/blue and cost ~6 top-IoU points (0.897) even though the wing matched.
+    Keep gun barrels, pitots and aerials inside the drawn envelope (or accept
+    that the score is measuring the protrusion, not the airframe), and check
+    the reported `offset_m` before blaming the shape.
+
+35. **The vertical compression of a recognition card applies to every view.**
+    The Lancaster card's side and front elevations are both squashed by the
+    same factor (~0.68): its front view is 4.42 m tall for a 6.25 m aircraft.
+    Measure the *published height against the drawn ground line* once and use
+    it for `views.side.span_m` and the front-view report. Do not "restore" the
+    side by the wheel diameter alone: on this card the main wheels are retracted
+    and the only ground reference is the tail wheel. A white hinge/panel line
+    that reaches the page border can also open the flood fill through the rear
+    fuselage; `close_px` 8 was not enough and 14 sealed it (side IoU 0.761 →
+    0.916 before the shape fixes).
+
+36. **Twin fins and four nacelles need explicit contract/geometry notes.**
+    The `Rudder` contract node is one object; for a twin-fin type make it an
+    empty at the mean hinge and parent `RudderL`/`RudderR` to it, and add both
+    meshes to `REQUIRED_NODES` beside `Rudder`. On a dihedral wing the two
+    nacelle pairs do not share a z: place the inner pair on the flat centre
+    section and the outer pair on the raised panel (the Lancaster's outers sit
+    0.42 m higher at 7°), or the outer engines float below the wing in the front
+    view. Four props use `PropellerL1/R1/L2/R2` in the same order as
+    `engines[]` (lesson 31).
+
+
 ---
 
 ## 10. References
