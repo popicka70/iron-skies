@@ -35,6 +35,11 @@ uniform float water_wave_strength = 0.14;
 // grid is 20 km and its chords ride above valley floors, hiding the near terrain
 // and everything draped on it. 0 disables (near chunks).
 instance uniform float near_cutout = 0.0;
+// Earth curvature for the camera-centred far mesh (spec 0015). 0 keeps the near
+// chunks flat; 1 applies drop = d^2 / 2R relative to the camera. The ramp keeps the
+// un-curved 10 km near field from sinking below the far mesh.
+instance uniform float curvature = 0.0;
+const float EARTH_RADIUS = 6371000.0;
 varying vec3 world_pos;
 varying vec3 world_normal;
 
@@ -56,7 +61,16 @@ float value_noise(vec2 p) {
 }
 
 void vertex() {
-    world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    if (curvature > 0.0) {
+        vec2 delta = world.xz - CAMERA_POSITION_WORLD.xz;
+        float distance = length(delta);
+        float ramp = smoothstep(8000.0, 16000.0, distance);
+        float drop = dot(delta, delta) / (2.0 * EARTH_RADIUS) * ramp * curvature;
+        VERTEX.y -= drop;
+        world.y -= drop;
+    }
+    world_pos = world;
     world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 

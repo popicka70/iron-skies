@@ -339,6 +339,13 @@ public partial class Main : Node3D
     private double _spawnEast;
     private double _spawnNorth;
     private double _spawnAltitude = -1.0;
+    private double _spawnHeadingRad;
+    private bool _legacyFar;
+    private Godot.Environment _environment = null!;
+    private double _viewOuterMeters = TerrainWorld.DefaultViewRangeMeters;
+    private double _viewRangeAgl = double.NaN;
+    private double _viewRangeTimer;
+    private int _viewRangeUpdates;
     private int _missionTestTick;
     private double _accumulator;
 
@@ -391,6 +398,14 @@ public partial class Main : Node3D
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
         GameSettings.Load();
         GameSettings.ApplyAudio();
+        // Evidence captures run windowed even when the user normally plays fullscreen;
+        // --resolution then decides the render size instead of the monitor. The flag
+        // is read before ApplyDisplay and never saved back to settings.cfg.
+        if (HasUserFlag("--no-fullscreen"))
+        {
+            GameSettings.Fullscreen = false;
+        }
+
         GameSettings.ApplyDisplay();
         if (HasUserFlag("--precision-test"))
         {
@@ -480,6 +495,15 @@ public partial class Main : Node3D
         {
             _spawnAltitude = altitude;
         }
+
+        if (double.TryParse(ReadUserOption("--heading"), out double headingDegrees))
+        {
+            _spawnHeadingRad = Mathf.DegToRad(headingDegrees);
+        }
+
+        // Diagnostic baseline for spec 0015 captures: the pre-0015 base mesh and
+        // exponential fog, without the far LOD. Off by default.
+        _legacyFar = HasUserFlag("--legacy-far");
 
         if (HasUserFlag("--strike") || LaunchConfig.Mission == "strike")
         {
@@ -1148,6 +1172,13 @@ public partial class Main : Node3D
 
         _audio.UpdateFrom(_sim, _throttle);
         _hud.Visible = _hudVisible;
+        _viewRangeTimer += delta;
+        if (_viewRangeTimer >= 0.5)
+        {
+            _viewRangeTimer = 0.0;
+            UpdateViewRange();
+        }
+
         _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
         long osmStart = Stopwatch.GetTimestamp();
         _osm.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
@@ -1358,6 +1389,17 @@ public partial class Main : Node3D
             ["north"] = Math.Round(_sim.State.Position.Y, 1),
             ["altitude"] = Math.Round(_sim.State.AltitudeMeters, 1),
             ["agl"] = Math.Round(_sim.State.AltitudeMeters - ground, 1),
+            // Far terrain / view range (spec 0015).
+            ["viewOuterKm"] = Math.Round(_terrain.OuterViewMeters / 1000.0, 1),
+            ["farPlaneKm"] = Math.Round(_camera.Far / 1000.0, 1),
+            ["farVerts"] = _terrain.FarTerrain?.VertexCount ?? 0,
+            ["farTris"] = _terrain.FarTerrain?.TriangleCount ?? 0,
+            ["farSampleMs"] = Math.Round(
+                _terrain.FarTerrain?.LastSampleMilliseconds ?? 0.0, 1),
+            ["farBuildMs"] = Math.Round(
+                _terrain.FarTerrain?.LastBuildMilliseconds ?? 0.0, 1),
+            ["farMb"] = Math.Round(_terrain.FarTerrain?.ResidentMegabytes ?? 0.0, 2),
+            ["farRebuilds"] = _terrain.FarTerrain?.RebuildCount ?? 0,
             ["speedMs"] = Math.Round(_sim.Telemetry.SpeedMs, 1),
         };
         GD.Print("[telemetry] " + JsonSerializer.Serialize(sample));
@@ -2767,7 +2809,7 @@ public partial class Main : Node3D
                         : 2000.0),
                 speedMs: structuresStart ? _structuresSpeed
                     : _strikeStart ? 90.0 : 120.0,
-                headingRad: structuresHeading,
+                headingRad: structuresStart ? structuresHeading : _spawnHeadingRad,
                 eastMeters: east, northMeters: north)
             : AircraftState.CreateOnGround(
                 _definition, ground, eastMeters: east, northMeters: north);
@@ -2847,6 +2889,8 @@ public partial class Main : Node3D
         _rudder = 0.0;
         _tick = 0;
         _accumulator = 0.0;
+        // Set the far range before the prewarm builds the first far mesh.
+        UpdateViewRange(force: true);
         _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
         _osm.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
@@ -3933,10 +3977,32 @@ public partial class Main : Node3D
             GlowIntensity = 0.35f,
             FogEnabled = true,
             FogLightColor = new Color(0.65f, 0.72f, 0.80f),
-            FogDensity = 0.000035f,
             FogSkyAffect = 0.4f,
         };
 
+        if (_legacyFar)
+        {
+            // Pre-0015 baseline for matched captures.
+            environment.FogDensity = 0.000035f;
+        }
+        else
+        {
+            // Depth fog + aerial perspective: clear near the aircraft, opaque at the
+            // altitude-dependent outer range. UpdateViewRange moves the band. The
+            // curve exponent (2) keeps the first half of the range crisp and ramps
+            // only near the edge; the aerial perspective tints distant ridges
+            // blue-grey instead of cutting them off.
+            environment.FogMode = Godot.Environment.FogModeEnum.Depth;
+            environment.FogDensity = 1.0f;
+            environment.FogAerialPerspective = 0.65f;
+            environment.FogSkyAffect = 0.30f;
+            environment.FogDepthCurve = 2.0f;
+            environment.FogDepthBegin =
+                (float)(TerrainWorld.DefaultViewRangeMeters * 0.55);
+            environment.FogDepthEnd = (float)TerrainWorld.DefaultViewRangeMeters;
+        }
+
+        _environment = environment;
         AddChild(new WorldEnvironment { Environment = environment });
 
         var sun = new DirectionalLight3D
@@ -3974,7 +4040,8 @@ public partial class Main : Node3D
         _worldRoot = new Node3D { Name = "WorldRoot" };
         AddChild(_worldRoot);
         _terrain = new TerrainWorld();
-        _terrain.Build(_heightmap, directory, _patchManager, waterMask);
+        _terrain.Build(
+            _heightmap, directory, _patchManager, waterMask, legacyFar: _legacyFar);
         _terrain.SetRenderOrigin(_renderOrigin);
         _worldRoot.AddChild(_terrain);
 
@@ -4383,6 +4450,69 @@ public partial class Main : Node3D
         }
 
         _terrain?.SetRenderOrigin(_renderOrigin);
+    }
+
+    /// <summary>
+    /// Visible range by altitude above ground (spec 0015): 100 km at ≤500 m AGL,
+    /// 125 km at 3,000 m, 150 km at 6,000 m and above, linear between. The low
+    /// band is deliberately 100 km rather than the brief's illustrative 40 km:
+    /// the Zugspitze is 92 km from Munich and the owner's request is to see it
+    /// from low level too; denser low-altitude haze keeps the near field the same.
+    /// The far plane follows (never below the 120 km the rest of the scene
+    /// assumes), and the depth-fog band ends at the outer range so the mesh edge
+    /// is invisible.
+    /// </summary>
+    private static double ViewRangeForAltitude(double aglMeters)
+    {
+        if (aglMeters <= 500.0)
+        {
+            return 100_000.0;
+        }
+
+        if (aglMeters >= 6_000.0)
+        {
+            return 150_000.0;
+        }
+
+        if (aglMeters <= 3_000.0)
+        {
+            return 100_000.0 + (aglMeters - 500.0) / 2_500.0 * 25_000.0;
+        }
+
+        return 125_000.0 + (aglMeters - 3_000.0) / 3_000.0 * 25_000.0;
+    }
+
+    private void UpdateViewRange(bool force = false)
+    {
+        if (_sim is null || _terrain is null || _legacyFar)
+        {
+            return;
+        }
+
+        double ground = _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y);
+        double agl = Math.Max(0.0, _sim.State.Position.Z - ground);
+        double outer = ViewRangeForAltitude(agl);
+        if (!force && Math.Abs(outer - _viewOuterMeters) < 750.0)
+        {
+            return;
+        }
+
+        _viewOuterMeters = outer;
+        _viewRangeAgl = agl;
+        _terrain.SetViewRange(outer);
+        _camera.Far = Mathf.Max(MaxViewDistance, (float)outer + 15_000.0f);
+        if (!_legacyFar)
+        {
+            _environment.FogDepthBegin = (float)(outer * 0.55);
+            _environment.FogDepthEnd = (float)outer;
+        }
+
+        _viewRangeUpdates++;
+        if (force || _viewRangeUpdates <= 2 || _viewRangeUpdates % 5 == 0)
+        {
+            GD.Print($"[view] agl {agl:0} m, outer {outer / 1000.0:0.0} km, "
+                     + $"far {_camera.Far / 1000.0:0.0} km");
+        }
     }
 
     private void UpdateCamera()

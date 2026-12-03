@@ -192,6 +192,11 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
   rebasing (`RenderOrigin`/`WorldRoot`, ADR-0006); streamed OSM 16 km tiles on a 3×3 ring
   with near/mid/far LOD (33 tiles / 19.2 MiB, 100 km corridor); bounded mountain patches
   and server 128-tile LRU.
+- View range (spec 0015): a camera-centred polar far mesh from 7 km to the
+  altitude-dependent range (100 km at ≤500 m AGL, 125 km at 3,000 m, 150 km at
+  6,000 m), 256 angular columns, one draw call, 0.9–1.1 MB, sampled from the same
+  height stack as the 10 km chunks. Earth curvature (785 m at 100 km) and depth fog
+  with aerial perspective; matched before/after captures in `docs/media/view-range/`.
 - Packaging: minimal/full Linux+Windows presets, optional terrain `.tar.xz` bundles with
   a SHA-256 manifest and a verified `fetch_terrain_bundle.py` installer path.
 - Telemetry: per-second JSONL (`--telemetry`) and a CI budget check on the takeoff run.
@@ -217,10 +222,11 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
 - Active work and next step: specs 0001–0005 are **done or superseded**. Active:
   [`0006`](docs/specs/0006-blueprint-driven-aircraft.md) (blueprint-driven aircraft,
   ADR-0010), [`0009`](docs/specs/0009-world-structures-normandy.md) (structures,
-  Normandy; next step 13 landmarks) and the proposed
+  Normandy; next step 13 landmarks), the proposed
   [`0010`](docs/specs/0010-europe-structures.md) (Europe rollout; first sub-tasks P1
-  and P6). The external human art sign-off recorded in spec 0002's remaining work is
-  the only open process item.
+  and P6) and [`0015`](docs/specs/0015-view-range.md) (altitude-dependent far terrain,
+  implemented on `feature/0015-view-range`, awaiting review). The external human art
+  sign-off recorded in spec 0002's remaining work is the only open process item.
 
 ## Tone for agents
 
