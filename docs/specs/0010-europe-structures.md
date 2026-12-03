@@ -424,6 +424,9 @@ Tower Bridge adds open tower passages, closed bascule leaves, twin high-level
 trusses and side-span suspension chains in battleship grey: 58,844 / 25,404 /
 12,340 triangles, 5,095,772 B, 0.8440 plan IoU; two GPU views. The same
 ring suppresses the generic bridge deck.
+The Tower of London adds the inner curtain and principal ward ranges,
+Traitors' Gate and the White Tower's differentiated turrets: 123,951 / 58,455 /
+15,649 triangles, 11,354,580 B, 0.9254 plan IoU against the enceinte; two GPU views.
 
 ### Phase 3 — Tier B continent
 
