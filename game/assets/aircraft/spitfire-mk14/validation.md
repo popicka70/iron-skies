@@ -169,5 +169,7 @@ sidewall structure, baked contact AO) with the XIVe changes:
 This is the round-2 geometry/material level match, not the photoreal
 texture/AO/wear pass; the atlas is the shared 2K dial artwork with the
 Griffon labels. The cockpit GLB is instantiated only in cockpit view. The
-matched sortie frame-time comparison and the pilot-eye captures are recorded
-in the snapshot step below.
+pilot-eye capture is `docs/media/aircraft/spitfire-mk14-cockpit.jpg`; the
+matched `--telemetry` frame-time comparison against the legacy cockpit
+(`tools/check_render_perf.py --max-regression-pct 20`) is **not** run in this
+pass and remains a follow-up for the spec 0016 photoreal pass.
