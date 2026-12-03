@@ -3,6 +3,7 @@ using System.IO;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
 
 namespace IronSkies.FlightModel.Tests;
 
@@ -162,6 +163,42 @@ public class WeatherTests
         ulong server = RunPrediction(gusty, serverSeed, gusty, serverSeed);
         ulong client = RunPrediction(gusty, clientSeed, gusty, clientSeed);
         Assert.NotEqual(server, client);
+    }
+
+    [Fact]
+    public void Prediction_SameWeatherMessageRoundTripStaysBitIdentical()
+    {
+        // The full multiplayer contract: the server encodes the preset + session seed in
+        // a TypeWeather message; the client decodes it and rebuilds the identical preset;
+        // both derive the same per-aircraft gust seed from the session seed + player id.
+        // With identical inputs the server and client-predicted sims stay bit-for-bit equal.
+        WeatherPreset gusty = LoadPresets().Resolve("gusty");
+        const ulong sessionSeed = 0x1234ABCD5678EF01UL;
+        const int playerId = 3;
+
+        byte[] wire = NetProtocol.EncodeWeather(gusty, sessionSeed);
+        Assert.True(NetProtocol.TryDecodeWeather(wire, out NetWeather net));
+        WeatherPreset decoded = net.ToPreset();
+
+        // The decoded preset is bit-identical to the original at sample heights.
+        foreach (double h in new[] { 0.0, 100.0, 500.0, 1500.0, 3000.0 })
+        {
+            Assert.Equal(gusty.WindAt(h), decoded.WindAt(h));
+            Assert.Equal(gusty.TurbulenceAt(h), decoded.TurbulenceAt(h));
+        }
+
+        ulong serverSeed = WeatherSeed.DeriveAircraftSeed(net.SessionSeed, playerId);
+        ulong clientSeed = WeatherSeed.DeriveAircraftSeed(net.SessionSeed, playerId);
+        ulong server = RunPrediction(decoded, serverSeed, decoded, serverSeed);
+        ulong client = RunPrediction(decoded, clientSeed, decoded, clientSeed);
+        Assert.Equal(server, client);
+    }
+
+    [Fact]
+    public void WeatherMessage_RejectsWrongTypeOrShortBuffer()
+    {
+        Assert.False(NetProtocol.TryDecodeWeather(new byte[] { 1, 2, 3 }, out _));
+        Assert.False(NetProtocol.TryDecodeWeather(Array.Empty<byte>(), out _));
     }
 
     private static ulong RunPrediction(

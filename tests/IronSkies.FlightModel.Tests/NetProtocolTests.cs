@@ -1,4 +1,5 @@
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
 
@@ -6,6 +7,34 @@ namespace IronSkies.FlightModel.Tests;
 
 public class NetProtocolTests
 {
+    [Fact]
+    public void WeatherMessage_PreservesFullDoublePrecision()
+    {
+        // The weather message must carry the preset as full doubles, not float32, so the
+        // client rebuilds bit-identical parameters (a float would round the shear/scale).
+        var preset = new WeatherPreset(
+            "gusty", 9.0, 270.0, 1.0 / 7.0, 400.0, 0.45, 200.0, 0.05);
+        const ulong seed = 0xDEADBEEFCAFEF00DUL;
+
+        byte[] data = NetProtocol.EncodeWeather(preset, seed);
+        Assert.True(NetProtocol.TryDecodeWeather(data, out NetWeather net));
+
+        Assert.Equal("gusty", net.PresetName);
+        Assert.Equal(9.0, net.SurfaceWindSpeedMs, 0.0);
+        Assert.Equal(270.0, net.SurfaceWindDirectionDeg, 0.0);
+        Assert.Equal(1.0 / 7.0, net.ShearExponent, 0.0);
+        Assert.Equal(400.0, net.GradientHeightM, 0.0);
+        Assert.Equal(0.45, net.SurfaceTurbulence, 0.0);
+        Assert.Equal(200.0, net.TurbulenceScaleHeightM, 0.0);
+        Assert.Equal(0.05, net.TurbulenceFloor, 0.0);
+        Assert.Equal(seed, net.SessionSeed);
+
+        // The rebuilt preset evaluates identically to the original.
+        WeatherPreset rebuilt = net.ToPreset();
+        Assert.Equal(preset.WindAt(1234.5), rebuilt.WindAt(1234.5));
+        Assert.Equal(preset.TurbulenceAt(1234.5), rebuilt.TurbulenceAt(1234.5));
+    }
+
     [Fact]
     public void InputFrame_RoundTrips()
     {

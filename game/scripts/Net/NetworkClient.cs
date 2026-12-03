@@ -15,6 +15,9 @@ public sealed partial class NetworkClient : Node
     public event Action<byte[]>? SnapshotPacketReceived;
     public event Action<string>? AuthenticationFailed;
 
+    /// <summary>Raised when the server's weather preset + session seed arrive (spec 0012 step 7).</summary>
+    public event Action<NetWeather>? WeatherReceived;
+
     public bool Connected { get; private set; }
     public bool Failed { get; private set; }
     public bool Joined { get; private set; }
@@ -139,6 +142,11 @@ public sealed partial class NetworkClient : Node
                 packet, out byte playerId, out NetPlayerState state):
                 Joined = true;
                 WelcomeReceived?.Invoke(playerId, state);
+                break;
+
+            case NetProtocol.TypeWeather when NetProtocol.TryDecodeWeather(
+                packet, out NetWeather weather):
+                WeatherReceived?.Invoke(weather);
                 break;
 
             case NetProtocol.TypeSnapshot:

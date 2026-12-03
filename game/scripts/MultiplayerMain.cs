@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
@@ -66,6 +67,13 @@ public sealed partial class MultiplayerMain : Node3D
     private AircraftSimulator? _localSim;
     private byte _localId;
     private bool _hasWelcome;
+
+    // Weather (spec 0012 step 7): the server owns the preset + session seed and sends
+    // them after the welcome; the client applies the same preset and the same
+    // per-aircraft gust seed so prediction does not drift. Null until the message lands.
+    private WeatherPreset? _weatherPreset;
+    private ulong _weatherSessionSeed;
+    private bool _weatherReceived;
     private byte[]? _pendingSnapshotPacket;
     private readonly Dictionary<uint, NetSnapshot> _snapshotHistory = new();
     private uint _lastSnapshotTick;
@@ -188,9 +196,10 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _server = new NetworkServer();
             AddChild(_server);
+            WeatherPreset weather = LoadWeatherPreset();
             _server.Start(
                 _port, _ground, _definitions, hosted, serverName, discoveryPort, password,
-                _obstacles);
+                _obstacles, weather);
             return;
         }
 
@@ -205,6 +214,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client.WelcomeReceived += OnWelcome;
         _client.SnapshotPacketReceived += OnSnapshotPacket;
         _client.AuthenticationFailed += OnAuthenticationFailed;
+        _client.WeatherReceived += OnWeather;
         _client.Start(_serverAddress, _port, password, _localType);
     }
 
@@ -235,6 +245,7 @@ public sealed partial class MultiplayerMain : Node3D
             int headlessSteps = 0;
             while (_accumulator >= PhysicsDt && headlessSteps < 8)
             {
+                ApplyLocalWeather();
                 _localSim.Step(aiControls, PhysicsDt);
                 _accumulator -= PhysicsDt;
                 headlessSteps++;
@@ -258,6 +269,7 @@ public sealed partial class MultiplayerMain : Node3D
                 }
             }
 
+            ApplyLocalWeather();
             _localSim.Step(controls, PhysicsDt);
             _accumulator -= PhysicsDt;
             _tick++;
@@ -342,6 +354,26 @@ public sealed partial class MultiplayerMain : Node3D
         GetTree().ChangeSceneToFile("res://scenes/Launcher.tscn");
     }
 
+    private void OnWeather(NetWeather weather)
+    {
+        _weatherPreset = weather.ToPreset();
+        _weatherSessionSeed = weather.SessionSeed;
+        _weatherReceived = true;
+
+        // If the predicted simulator already exists (weather arrived just after the
+        // welcome), re-seed its gust stream so it matches the server's copy from here on.
+        if (_localSim is not null)
+        {
+            _localSim.SetTurbulenceSeed(
+                WeatherSeed.DeriveAircraftSeed(_weatherSessionSeed, _localId));
+        }
+
+        GD.Print($"[mp] weather: {_weatherPreset.Name} "
+            + $"wind={_weatherPreset.SurfaceWindSpeedMs * 3.6:F0} km/h "
+            + $"from {_weatherPreset.SurfaceWindDirectionDeg:F0} deg "
+            + $"turbulence={_weatherPreset.SurfaceTurbulence:F2}");
+    }
+
     private void OnWelcome(byte playerId, NetPlayerState state)
     {
         _localId = playerId;
@@ -360,7 +392,10 @@ public sealed partial class MultiplayerMain : Node3D
         };
 
         _localSim = new AircraftSimulator(_definition, localState, _ground,
-            0xC0FFEE1234UL, _obstacles);
+            _weatherReceived
+                ? WeatherSeed.DeriveAircraftSeed(_weatherSessionSeed, playerId)
+                : 0xC0FFEE1234UL,
+            _obstacles);
         _localSim.Health = state.Health;
         _localSim.Damage.SetComponents(
             state.EngineDamage / 255.0,
@@ -1235,6 +1270,111 @@ public sealed partial class MultiplayerMain : Node3D
             GD.PushError($"Could not load {id} data: {error.Message}");
             return AircraftDefinition.TrainingAircraft;
         }
+    }
+
+    /// <summary>
+    /// Loads the weather presets and selects one for the server (spec 0012 step 7).
+    /// Default <c>calm</c>; <c>--weather</c> picks another, <c>--wind</c>/<c>--turbulence</c>
+    /// override the surface wind/turbulence. The client never calls this — it takes the
+    /// preset from the server's <see cref="NetProtocol.TypeWeather"/> message.
+    /// </summary>
+    private WeatherPreset LoadWeatherPreset()
+    {
+        WeatherLibrary library;
+        try
+        {
+            library = WeatherLibrary.Load(
+                FileAccess.GetFileAsString("res://assets/weather/presets.json"));
+        }
+        catch (Exception error)
+        {
+            GD.PushError($"Could not load weather presets: {error.Message}; using calm");
+            return CalmPreset();
+        }
+
+        string name = ReadOption("--weather") ?? "calm";
+        if (!library.TryResolve(name, out WeatherPreset preset))
+        {
+            GD.PushError($"Unknown weather preset '{name}'; using calm");
+            preset = library.Default;
+        }
+
+        WeatherPreset resolved = ApplyWeatherOverrides(preset);
+        GD.Print($"Weather: {resolved.Name} "
+            + $"wind={resolved.SurfaceWindSpeedMs * 3.6:F0} km/h "
+            + $"from {resolved.SurfaceWindDirectionDeg:F0} deg "
+            + $"turbulence={resolved.SurfaceTurbulence:F2}");
+        return resolved;
+    }
+
+    private static WeatherPreset ApplyWeatherOverrides(WeatherPreset preset)
+    {
+        double? windSpeed = null;
+        double? windDirection = null;
+        double? turbulence = null;
+
+        string? wind = ReadOption("--wind");
+        if (wind is not null)
+        {
+            string[] parts = wind.Split('@');
+            if (parts.Length == 2
+                && double.TryParse(parts[0], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double kmh)
+                && double.TryParse(parts[1], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double degrees))
+            {
+                windSpeed = kmh / 3.6;
+                windDirection = degrees;
+            }
+            else
+            {
+                GD.PushError($"Invalid --wind '{wind}' (expected <kmh>@<deg>); ignoring");
+            }
+        }
+
+        if (double.TryParse(ReadOption("--turbulence"), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double turbulenceValue))
+        {
+            turbulence = DeterministicMath.Clamp(turbulenceValue, 0.0, 1.0);
+        }
+
+        if (windSpeed is null && turbulence is null)
+        {
+            return preset;
+        }
+
+        double surfaceTurbulence = turbulence ?? preset.SurfaceTurbulence;
+        double floor = DeterministicMath.Min(preset.TurbulenceFloor, surfaceTurbulence);
+        return new WeatherPreset(
+            preset.Name,
+            windSpeed ?? preset.SurfaceWindSpeedMs,
+            windDirection ?? preset.SurfaceWindDirectionDeg,
+            preset.ShearExponent,
+            preset.GradientHeightM,
+            surfaceTurbulence,
+            preset.TurbulenceScaleHeightM,
+            floor);
+    }
+
+    private static WeatherPreset CalmPreset() =>
+        new("calm", 0.0, 0.0, 1.0 / 7.0, 200.0, 0.0, 100.0, 0.0);
+
+    /// <summary>
+    /// Samples the server-sent preset at the predicted aircraft's height above the
+    /// terrain and feeds the air-relative airflow (spec 0012 step 7). No-op until the
+    /// weather message arrives (calm is the default anyway).
+    /// </summary>
+    private void ApplyLocalWeather()
+    {
+        if (_localSim is null || _weatherPreset is null)
+        {
+            return;
+        }
+
+        double agl = _localSim.State.AltitudeMeters
+            - _ground.HeightAt(_localSim.State.Position.X, _localSim.State.Position.Y);
+        _localSim.WindVelocityEnu = _weatherPreset.WindAt(agl);
+        _localSim.TurbulenceIntensity = _weatherPreset.TurbulenceAt(agl);
     }
 
     private static string? ReadOption(string name)
