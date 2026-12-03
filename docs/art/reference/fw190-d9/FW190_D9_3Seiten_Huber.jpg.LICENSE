@@ -1,0 +1,26 @@
+Focke-Wulf Fw 190 D-9 three-view drawing (side, plan, front), B. Huber.
+
+Source page:
+https://commons.wikimedia.org/wiki/File:FW190_D9_3Seiten_Wiki.JPG
+File: FW190_D9_3Seiten_Wiki.JPG, 8041 x 5571 px, 2.23 MB
+Retrieved 2026-12-03. SHA-256 of this file:
+581a943f22fa2a3fa4304eb42a99a81ff950f769b62b53c656635cac29388b60
+
+Licence: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)
+https://creativecommons.org/licenses/by-sa/3.0
+Author: B. Huber ("Own work", per the Commons file page).
+Changes: the drawing is cropped, retouched (propeller blades, extended
+landing gear, aerial wire and neighbouring views erased; glazing and the
+blade-occluded cowl section re-inked) by `tools/blueprint_clean.py` before the
+silhouette is traced. The traced profiles ship in `art/aircraft/fw190-d9/`.
+
+This is the **recorded licence exception** for the Fw 190 D-9 (spec 0011
+W2-06): no public-domain or CC0 three-view of the D-9 exists. The PD sources
+checked and rejected are listed in `game/assets/aircraft/fw190-d9/validation.md`
+(section 1) and in `docs/art/aircraft-references.md`. Because the model is
+traced from a CC BY-SA drawing, the Fw 190 D-9 aircraft bundle ships under
+CC BY-SA 4.0, exactly like the Bf 109 G-6 (spec 0006, owner decision
+2026-11-28).
+
+The drawing is kept here as the traced source and is not shipped with the
+game.
