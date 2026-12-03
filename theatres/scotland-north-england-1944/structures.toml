@@ -5,12 +5,19 @@
 #
 # R19 covers Scotland and northern England from the R11 seam north: the
 # Highlands and Islands inside the rectangle, the Central Belt, the Southern
-# Uplands, the Scottish Borders, Northumberland, Durham, Cumbria and the
-# Yorkshire Dales/North York Moors. The brief's lat/lon box is 54.0-58.7 N,
-# 6.5 W-1.0 E. R11 (england-wales-1944) is earlier in the registry and keeps
-# every object it owns; its north edge is 544,000 m local, 16 km north of this
-# region's south edge, so the two bundles share a border band of cells with
-# disjoint contents. See the R19 Notes in the spec for the ownership map.
+# Uplands, the Scottish Borders, Northumberland, Durham, Cumbria, the
+# Yorkshire Dales and the North York Moors. The original lat/lon box was
+# 54.0-58.7 N, 6.5 W-1.0 E; the east edge was later extended to 0 m local so
+# the North Yorkshire coast (Whitby, Robin Hood's Bay, Scarborough, Filey,
+# Flamborough Head) is inside. The easternmost land in the box is Flamborough
+# Head at local east -861 m (0.083 W, N 545,231), snapped outward to the 8 km
+# grid at 0 m; the projected east edge reaches 0.31 E at 58.75 N and 0.08 W at
+# 53.96 N because it is a UTM line, not a meridian. R11 (england-wales-1944)
+# is earlier in the registry and keeps every object it owns; its north edge is
+# 544,000 m local, 16 km north of this region's south edge, so the two bundles
+# share a border band of cells with disjoint contents. R11 owns Bridlington
+# (N 542,278, inside its rectangle) and the whole 16 km band; R19 owns the
+# coast north of 544,000 m. See the R19 Notes in the spec for the ownership map.
 #
 # North of 58.7 N (Orkney, Shetland and the far north coast) and west of
 # 6.5 W (the Outer Hebrides) are outside this row: the rectangle cuts them even
@@ -27,11 +34,14 @@ block_size_m = 8000                   # L2 block cells
 
 [region]
 # Local metres from the shared UTM 30N origin, snapped outward to the 8 km
-# block grid. The geographic extent (lat 54.0-58.7 N, lon 6.5 W-1.0 E)
-# projects to local east -420,886...-60,415 m and north 528,280...1,056,700 m,
+# block grid. The geographic extent (lat 54.0-58.7 N, lon 6.5 W-0.08 E at the
+# south edge) projects to local east -424,000...0 m and north 528,000...1,064,000 m,
 # sampled along the whole rectangle edge (grid convergence moves the corners).
-# structures.toml is the only authority for a region's bounds (spec 0010 P2).
-bounds_m = [-424000, 528000, -56000, 1064000]   # west, south, east, north
+# The east edge was extended from -56,000 m (about 1.0 W) to 0 m for the North
+# Yorkshire coast; 0 m is the first 8 km grid line east of Flamborough Head
+# (local east -861 m). structures.toml is the only authority for a region's
+# bounds (spec 0010 P2).
+bounds_m = [-424000, 528000, 0, 1064000]   # west, south, east, north
 tier = "A"
 palette = "schottisch"                # game/assets/structures/palettes/schottisch.json
 # Ownership follows the two extract outlines, not the rectangle (spec 0010
