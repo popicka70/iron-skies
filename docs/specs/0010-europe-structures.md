@@ -411,6 +411,10 @@ lead dome, round peristyle, lantern, two-storey west portico, and semicircular
 transept porches. LODs 96,570 / 40,592 / 16,044 triangles, 8,320,108 B, no
 textures; same OSM placement, 0.8224 plan IoU (was 0.7042). Two 300 m GPU
 views are recorded in the [landmark references](../art/landmark-references.md).
+The Palace now faces the Thames with the traced Perpendicular frontage,
+separate end pavilions, roof ranges and open courts, Victoria Tower's flat
+crown and the roofless Commons chamber. LODs 138,009 / 75,957 / 24,394,
+13,697,260 B, 0.7488 plan IoU (was 0.6856); river and land GPU views recorded.
 
 ### Phase 3 — Tier B continent
 

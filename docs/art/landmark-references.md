@@ -33,7 +33,7 @@ with attribution to OpenStreetMap contributors.
 | Panthéon | 38,190 / 17,058 / 6,926 | 3,241,416 / none | `way/16407465` | 104.2549° / 112.579 × 85.029 m | 0.8863 / (−0.169, +0.026) m |
 | Palais Garnier | 58,353 / 31,359 / 14,562 | 5,477,472 / none | `way/54667456` | 340.1479° / 148.891 × 101.110 m | 0.7670 / (−0.682, +1.790) m |
 | St Paul's Cathedral | 96,570 / 40,592 / 16,044 | 8,320,108 / none | `way/369161987` | 70.9070° / 157.363 × 85.342 m | 0.8224 / (−5.474, +0.301) m |
-| Palace of Westminster | 23,163 / 9,476 / 1,116 | 1,782,448 / none | `relation/1567699` | 94.8441° / 102.447 × 273.186 m | 0.6856 / (−1.056, +3.335) m |
+| Palace of Westminster | 138,009 / 75,957 / 24,394 | 13,697,260 / none | `relation/1567699` | 94.8441° / 102.447 × 273.186 m | 0.7488 / (+5.461, +2.954) m |
 | Elizabeth Tower | 13,548 / 4,348 / 772 | 977,524 / none | `way/123557148` | 4.0842° / 13.962 × 13.889 m | 0.9413 / (+0.035, +0.078) m |
 | Tower Bridge | 6,456 / 4,144 / 3,016 | 705,480 / none | `way/378541210` | 200.3583° / 321.107 × 19.675 m | 0.8640 / (−0.087, −0.334) m |
 | Westminster Abbey | 17,683 / 8,177 / 1,129 | 1,430,968 / none | `way/364313092` | 92.9830° / 160.715 × 70.933 m | 0.6382 / (−1.248, +0.017) m |
@@ -84,7 +84,7 @@ theatre (Forward+, Radeon RX 9060 XT). Camera distances are horizontal.
 | --- | --- |
 | `st-pauls-west`, `st-pauls-south` (~300 m, first pass) | Superseded close views, retained as a massing comparison. |
 | `st-pauls-1km`, `st-pauls-10km` | At 1 km the dome and west towers hold their proportions. At 10 km only the dome/lantern and a very small pale mass read through haze; the LOD2 is a skyline cue, not a close architectural view. |
-| `palace-river`, `palace-land` (~300 m) | The long river range, Victoria Tower and separate Elizabeth Tower align as distinct masses. The 1941 Commons roofless/blackened block is only subtly readable at aerial scale; the simplified windows and broad roof planes make the palace less detailed than the Cathedral. |
+| `palace-river`, `palace-land` (~300 m, first pass) | Superseded close views, retained as a massing comparison. |
 | `elizabeth-river`, `elizabeth-land` (~300 m) | The four clock faces, set-back bell stage and tapering spire are readable against the Palace. The small OSM footprint and nearby Palace roofs make the lower clock-tower shaft merge into the complex from the landward view. |
 | `tower-bridge-north`, `tower-bridge-south` (~300 m) | Both 65 m towers, high-level walkways, lowered bascules and the open roadway read clearly; generic bridge decks remain suppressed. Fine suspension/masonry detail and the blue-black steel are clearer than in the procedural fallback, although the road/river context dominates the north view. |
 | `westminster-abbey-west`, `westminster-abbey-east` (~300 m) | The twin 69 m west towers, long nave and transept/chapel mass read from both sides. Gothic windows and the tower tracery are simplified original geometry; the wartime-dark glazing is visible but not photographic. |
@@ -95,3 +95,4 @@ theatre (Forward+, Radeon RX 9060 XT). Camera distances are horizontal.
 | Detail-pass images (`r04-detail-*.jpg`, 1200 × 675) | Observed result at 300 m horizontal |
 | --- | --- |
 | `st-pauls-west`, `st-pauls-south` | West: the two portico orders, relief, three openings, louvred belfries and ogee crowns. South: the drum reads as a colonnade under a round cornice, with visible lead rolls, lantern and the curved transept porch and east apse. The lower west corner is partly hidden by a generic neighbour. |
+| `palace-river`, `palace-land` | River: continuous Perpendicular bay rhythm, traceried windows and three distinct tower silhouettes. Land: Westminster Hall and the court roofscape separate from the river range; a tall generic building still partly occludes Victoria Tower. The small roofless Commons chamber is not prominent from 300 m. |
