@@ -30,8 +30,10 @@ spruce/pine/fir uplands and the north, poplar rows in France, birch/pine in Pola
   height G, conifer B) with a height offset for far vertices, canopy tint and edge
   falloff; `TerrainWorld.CreateMaterial` binds `canopy.png.bin` where the landcover is
   bound. `--no-forests` disables the streamer and the canopy for the before runs. The
-  ≤4 km near cut (height and tint) is removed above ~2 km AGL, where the tree tiers
-  are empty and the canopy is the whole forest (see Risks, `terrain-stream-patch`).
+  ≤4 km near *tint* cut is removed above ~2 km AGL, where the tree tiers are empty and
+  the canopy is the whole forest; the 22 m height offset stays outside 4 km at every
+  altitude so draped OSM detail and structure bases are not buried (see Risks,
+  `terrain-stream-patch`).
 - `tools/mapgen/build_forests.py` reads the structures-pipeline Geofabrik PBFs once
   (disk-backed location index), assigns leaf/species, subtracts major roads, rivers and
   runways, clips to 16 km tiles and writes gzip tiles plus the canopy; region builds are
@@ -134,6 +136,26 @@ no-forest baseline shows as well (terrain/structure streaming, not the forest fi
 near 17,167, mid 60,067, build 4.2/3.1 ms all inside budget). Reported rather than
 hidden.
 
+### Verification (2026-12-03, `terrain-stream-patch` rework)
+
+| Check | Result |
+| --- | --- |
+| `dotnet test` | 529 passed |
+| `dotnet build game/IronSkies.Game.csproj` | 0 warnings, 0 errors |
+| `python3 -m unittest discover -s tests/python` | 415 passed |
+| `python3 tools/check_licenses.py` | all assets registered |
+| `--takeoff-test` | 634 m, 21 s, 56.5 m/s |
+| `--mission-test` | complete=True landed=1 |
+| `./tools/net_smoke_test.sh 7801` | multiplayer smoke test passed (2 clients, 30 Hz) |
+| `check_render_perf --baseline-dir` 3,000 m Black Forest top-down | 6.25 ms vs 6.25 ms, **+0.00 %**, PASS at a 0 % gate |
+| before/after review | roads and village buildings visible in main and fix; the 77c2da0 middle frame buried them |
+
+Framing: 3,000 m top-down `--chase-distance 8 --chase-pitch 85` at 6 s and 3/4
+`--chase-distance 40 --chase-pitch 25` at 2/6/14 s, over 635591,-50752 (Black Forest)
+and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --wingmen 0
+--no-hud`. Valley town: 631100,-49300 at `--altitude 828` (600 m AGL) and 378
+(150 m AGL), top-down 8/85 and 3/4 30/30 at 6 s.
+
 ## Risks and decisions
 
 - **Measured near/mid layout differs slightly from the first sketch.** The proper near
@@ -150,13 +172,24 @@ hidden.
   `ForestStreamer` clears those tiers above 2 km AGL, so the raw ortho inside the ring
   was never tinted: at 3,000 m over the Black Forest it read as a pale grey/blue
   semicircle under the aircraft against the darker canopy beyond 4–9 km, and the
-  height offset stepped the ground by up to 22 m on a 4 km arc. The tint and offset are
-  now continuous under the camera where the trees are gone (`smoothstep(1800, 2400)`
-  m AGL), and the low-level surface behaviour is unchanged. The coarse 488 m regional
-  ortho is already bound before the streamed 3×3 detail ring arrives, so the first
-  frames are plausible; only the near canopy was missing. The gate is per pixel (camera
-  AGL above the local ground), so a high peak seen from a valley can keep the cut on
-  its own slopes; no artifact was seen at the Black Forest/Ardennes review sites.
+  height offset stepped the ground by up to 22 m on a 4 km arc. The tint now reaches
+  under the camera where the trees are gone (`smoothstep(1800, 2400)` m AGL), and the
+  3,000 m near field went from 59.8 to 46.8 mean brightness (mid/far unchanged).
+  The first patch also removed the 4 km gate on the height offset; that lifted the
+  terrain under the camera while OSM roads, streams, hedges and structure bases stay on
+  the CPU height sample, so the 3,000 m top-down review lost the roads and village
+  buildings (the middle frame of `docs/media/terrain-patch/before-after-topdown.jpg`).
+  The rework keeps the tint continuous (colour only) and restores the 4 km gate for the
+  height offset at every altitude; the far canopy volume beyond 4 km is unchanged. The
+  fixed top-down frame keeps the roads and buildings visible in a 3-way main / 77c2da0 /
+  fix comparison, and the before/after 3/4 series over the Black Forest and Ardennes
+  plus the Black Forest valley town at 600 m and 150 m
+  (`docs/media/terrain-patch/{before-after-topdown,bf-3000-34-series,ardennes-3000-topdown,ardennes-3000-34-series,black-forest-town-600m,black-forest-town-150m}.jpg`)
+  show roads and buildings in every after frame. The low-level before/after frames are
+  near-identical (tint is inactive below 450 m AGL; the height gate was already 4 km),
+  only shifted by up to ~20 m of flight distance at the screenshot. The gate is per
+  pixel (camera AGL above the local ground), so a high peak seen from a valley can keep
+  the cut on its own slopes; no artifact was seen at the review sites.
 - **The 3,000 m view is limited by the available imagery.** Outside the 30 m ortho
   insets the Ardennes uses the 120 m Sentinel-2 mosaic, so the 3,000 m shots are soft;
   the canopy darkening is present but subtle against that background. The 150/600 m
@@ -205,3 +238,12 @@ hidden.
   the old 4 km ring (mid/far unchanged), the pale semicircle is gone, and the low-level
   expressions are unchanged. 7-frame before/after in `docs/media/terrain-patch/`;
   render 6.25 ms (+0.00 % against baseline), 529 tests, takeoff 634 m, mission landed=1.
+- 2026-12-03 — `terrain-stream-patch` rework — the first patch also removed the 4 km
+  height-offset gate and buried the OSM roads/streams/hedges and structure bases under
+  the raised terrain at 3,000 m. Keep the altitude tint continuous (colour only) and
+  gate the 22 m offset to >4 km again; the far canopy volume is unchanged. New 3,000 m
+  top-down/3/4 over the Black Forest and Ardennes and 600/150 m over the Black Forest
+  valley town, before (main)/after, show roads and buildings in every after frame;
+  the 77c2da0 regression is the middle frame of `before-after-topdown.jpg`. Top-down
+  bottom-third mean brightness 54.7→45.1 (Black Forest) and 60.9→46.4 (Ardennes);
+  render 6.25 ms (+0.00 % vs main, 0 % gate), 529 tests, takeoff 634 m, mission landed=1.
