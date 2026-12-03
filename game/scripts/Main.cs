@@ -344,10 +344,7 @@ public partial class Main : Node3D
     private double _spawnHeadingRad;
     private bool _legacyFar;
     private Godot.Environment _environment = null!;
-    private double _viewOuterMeters = TerrainWorld.DefaultViewRangeMeters;
-    private double _viewRangeAgl = double.NaN;
-    private double _viewRangeTimer;
-    private int _viewRangeUpdates;
+    private ViewRangeController _viewRange = null!;
     private int _missionTestTick;
     private double _accumulator;
 
@@ -737,6 +734,14 @@ public partial class Main : Node3D
         _combat.Build();
         _worldRoot.AddChild(_combat);
         BuildCamera();
+        _viewRange = new ViewRangeController(
+            _environment, _camera, _terrain,
+            () => _sim is null
+                ? double.NaN
+                : _sim.State.Position.Z
+                    - _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y),
+            () => _weatherPreset,
+            _legacyFar);
         BuildHud();
         _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
         ResetFlight();
@@ -1227,12 +1232,7 @@ public partial class Main : Node3D
 
         _audio.UpdateFrom(_sim, _throttle);
         _hud.Visible = _hudVisible;
-        _viewRangeTimer += delta;
-        if (_viewRangeTimer >= 0.5)
-        {
-            _viewRangeTimer = 0.0;
-            UpdateViewRange();
-        }
+        _viewRange.Tick(delta);
 
         _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
         long osmStart = Stopwatch.GetTimestamp();
@@ -2972,7 +2972,7 @@ public partial class Main : Node3D
         _tick = 0;
         _accumulator = 0.0;
         // Set the far range before the prewarm builds the first far mesh.
-        UpdateViewRange(force: true);
+        _viewRange.UpdateViewRange(force: true);
         _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
         _osm.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
@@ -4683,141 +4683,6 @@ public partial class Main : Node3D
         }
 
         _terrain?.SetRenderOrigin(_renderOrigin);
-    }
-
-    /// <summary>
-    /// Visible range by altitude above ground (spec 0015): 100 km at ≤500 m AGL,
-    /// 125 km at 3,000 m, 150 km at 6,000 m and above, linear between. The low
-    /// band is deliberately 100 km rather than the brief's illustrative 40 km:
-    /// the Zugspitze is 92 km from Munich and the owner's request is to see it
-    /// from low level too; denser low-altitude haze keeps the near field the same.
-    /// The far plane follows (never below the 120 km the rest of the scene
-    /// assumes), and the depth-fog band ends at the outer range so the mesh edge
-    /// is invisible.
-    /// </summary>
-    private static double ViewRangeForAltitude(double aglMeters)
-    {
-        if (aglMeters <= 500.0)
-        {
-            return 100_000.0;
-        }
-
-        if (aglMeters >= 6_000.0)
-        {
-            return 150_000.0;
-        }
-
-        if (aglMeters <= 3_000.0)
-        {
-            return 100_000.0 + (aglMeters - 500.0) / 2_500.0 * 25_000.0;
-        }
-
-        return 125_000.0 + (aglMeters - 3_000.0) / 3_000.0 * 25_000.0;
-    }
-
-    /// <summary>
-    /// Clear-weather altitude range (spec 0015 remaining work 1): 100 km at ≤500 m AGL
-    /// rising to 200 km at 6,000 m, so a clear preset can render distant mountains at
-    /// altitude. Used only when the preset carries a visibility; the pre-spec
-    /// <see cref="ViewRangeForAltitude"/> (100–150 km) is used when it does not, so an
-    /// absent visibility key is bit-identical to the pre-spec behaviour.
-    /// </summary>
-    private static double ClearViewRangeForAltitude(double aglMeters)
-    {
-        if (aglMeters <= 500.0)
-        {
-            return 100_000.0;
-        }
-
-        if (aglMeters >= 6_000.0)
-        {
-            return 200_000.0;
-        }
-
-        return 100_000.0 + (aglMeters - 500.0) / 5_500.0 * 100_000.0;
-    }
-
-    private void UpdateViewRange(bool force = false)
-    {
-        if (_sim is null || _terrain is null || _legacyFar)
-        {
-            return;
-        }
-
-        double ground = _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y);
-        double agl = Math.Max(0.0, _sim.State.Position.Z - ground);
-
-        // The outer band and the fog come from the preset visibility when it is set
-        // (spec 0015 remaining work 3); without it the altitude-only curve is used
-        // (bit-identical to the pre-spec behaviour). The visibility is visual only.
-        double outer;
-        double sigma = double.NaN;
-        double effectiveVisibilityKm = double.NaN;
-        if (_weatherPreset.VisibilityKm is double visibilityKm)
-        {
-            // Koschmieder extinction at the camera AGL, thinned above the haze top.
-            sigma = WeatherVisibility.ExtinctionAtAgl(
-                visibilityKm, _weatherPreset.HazeTopM, agl);
-            effectiveVisibilityKm =
-                WeatherVisibility.KoschmiederConstant / sigma / 1000.0;
-            // Render 1.5x the effective visibility (a smooth fade past the 5 % contrast
-            // distance), capped by the clear-weather altitude range and the 200 km far-mesh
-            // limit, and never below the near-mesh minimum.
-            double clearRange = ClearViewRangeForAltitude(agl);
-            double visRange = 1.5 * effectiveVisibilityKm * 1000.0;
-            outer = DeterministicMath.Clamp(
-                DeterministicMath.Min(clearRange, visRange),
-                FarTerrainLod.MinOuterRadiusMeters, FarTerrainLod.MaxOuterRadiusMeters);
-        }
-        else
-        {
-            outer = ViewRangeForAltitude(agl);
-        }
-
-        if (!force && Math.Abs(outer - _viewOuterMeters) < 750.0)
-        {
-            return;
-        }
-
-        _viewOuterMeters = outer;
-        _viewRangeAgl = agl;
-        _terrain.SetViewRange(outer);
-        _camera.Far = Mathf.Max(MaxViewDistance, (float)outer + 15_000.0f);
-        if (!_legacyFar)
-        {
-            if (!double.IsNaN(sigma))
-            {
-                // Koschmieder fog: clear to a quarter of the range, then ramping to the
-                // Koschmieder opacity over the rest so the far-mesh edge is hidden. The
-                // 0.9 floor keeps the edge >= 90 % hazed even in clear air at altitude.
-                double begin = outer * 0.25;
-                double density = 1.0 - DeterministicMath.Exp(-sigma * (outer - begin));
-                _environment.FogDepthBegin = (float)begin;
-                _environment.FogDepthEnd = (float)outer;
-                _environment.FogDepthCurve = 2.0f;
-                _environment.FogDensity =
-                    (float)DeterministicMath.Clamp(density, 0.9, 1.0);
-            }
-            else
-            {
-                // No visibility data: today's altitude-curve fog (bit-identical).
-                _environment.FogDepthBegin = (float)(outer * 0.55);
-                _environment.FogDepthEnd = (float)outer;
-                _environment.FogDepthCurve = 2.0f;
-                _environment.FogDensity = 1.0f;
-            }
-        }
-
-        _viewRangeUpdates++;
-        if (force || _viewRangeUpdates <= 2 || _viewRangeUpdates % 5 == 0)
-        {
-            string visibility = double.IsNaN(effectiveVisibilityKm)
-                ? "alt"
-                : $"{effectiveVisibilityKm:0}";
-            string fog = double.IsNaN(sigma) ? "alt" : $"{_environment.FogDensity:0.00}";
-            GD.Print($"[view] preset={_weatherPreset.Name} visibility={visibility} km "
-                     + $"fog={fog} outer={outer / 1000.0:0.0} km agl={agl:0}");
-        }
     }
 
     private void UpdateCamera()
