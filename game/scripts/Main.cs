@@ -250,6 +250,13 @@ public partial class Main : Node3D
     private bool _autoFire;
     private bool _duel;
     private bool _missionTest;
+    private bool _strikeTest;
+    private int _strikeTestTick;
+    private double _strikeReleaseEast = -1.0;
+    private bool _strikeReleased;
+    private int _strikeHits;
+    private bool _strikeReported;
+    private readonly List<Vec3> _strikeDetonations = new();
     private bool _damageTest;
     private bool _takeoffTest;
     private bool _takeoffTrace;
@@ -356,6 +363,7 @@ public partial class Main : Node3D
         _airStart = HasUserFlag("--air-start");
         _telemetryEnabled = HasUserFlag("--telemetry");
         _missionTest = HasUserFlag("--mission-test") || HasUserFlag("--hunt-test");
+        _strikeTest = HasUserFlag("--strike-test");
         _damageTest = HasUserFlag("--damage-test");
         _takeoffTest = HasUserFlag("--takeoff-test");
         _formationTest = HasUserFlag("--formation-test");
@@ -439,6 +447,17 @@ public partial class Main : Node3D
                 _formationId is null ? "ju88-a4" : _formationTypeId);
         }
 
+        // The strike test is a clean, scripted pass: strike mission, no bandits or
+        // wingmen to interfere with the release (spec 0011 S5b goal 5).
+        if (_strikeTest)
+        {
+            _missionKind = MissionKind.Strike;
+            _strikeStart = true;
+            _huntStart = false;
+            _bomberStart = false;
+            _missionTest = false;
+        }
+
         if (_replaying)
         {
             _missionKind = MissionKind.None;
@@ -453,7 +472,7 @@ public partial class Main : Node3D
         _banditCount = _replaying ? 0 : int.TryParse(
             ReadUserOption("--bandits"), out int bandits)
             ? System.Math.Clamp(bandits, 0, 6)
-            : _strikeStart || _huntStart ? 2 : 1;
+            : _strikeTest ? 0 : _strikeStart || _huntStart ? 2 : 1;
         if (_huntStart && _banditCount < 1)
         {
             _banditCount = 1;
@@ -465,7 +484,7 @@ public partial class Main : Node3D
         {
             _wingmanCount = int.TryParse(ReadUserOption("--wingmen"), out int wingmen)
                 ? System.Math.Clamp(wingmen, 0, 3)
-                : _duel ? 0 : 2;
+                : _duel || _strikeTest ? 0 : 2;
         }
 
         if (_takeoffTest)
@@ -575,10 +594,19 @@ public partial class Main : Node3D
             playerAircraft = "bf109-g6";
         }
 
+        // The strike test is a scripted P-47 fighter-bomber pass: force the airframe
+        // and the 2x500lb+108gal fit so the release is deterministic (spec 0011 S5b).
+        if (_strikeTest)
+        {
+            playerAircraft = "p47d-25";
+        }
+
         // Any data bundle under game/assets/aircraft/<id>/ is loadable; the
         // mission only needs to know which id to spawn.
         _definition = LoadAircraft(playerAircraft);
-        _loadoutName = ReadUserOption("--loadout") ?? GameSettings.PlayerLoadout ?? "";
+        _loadoutName = _strikeTest
+            ? "2x500lb+108gal"
+            : ReadUserOption("--loadout") ?? GameSettings.PlayerLoadout ?? "";
         _loadout = StoreCatalog.Find(playerAircraft, _loadoutName);
         if (_loadout is not null)
         {
@@ -630,6 +658,11 @@ public partial class Main : Node3D
         else
         {
             ReadControls();
+        }
+
+        if (_strikeTest)
+        {
+            RunStrikeTest();
         }
 
         var playerControls = new Controls(
@@ -875,6 +908,15 @@ public partial class Main : Node3D
             _sim.Damage.SetEngineComponents(_playerTarget.EngineDamageByEngine);
             _takeoffObstacles?.Reset();
             _sim.Step(playerControls, PhysicsDt);
+            if (_strikeTest)
+            {
+                // Detonation events are per-step; accumulate them for the report.
+                int detonations = _sim.Stores.DetonationCount;
+                for (int i = 0; i < detonations; i++)
+                {
+                    _strikeDetonations.Add(_sim.Stores.DetonationAt(i).Position);
+                }
+            }
             _playerTarget.Health = DeterministicMath.Clamp(
                 _playerTarget.Health - _sim.Damage.StructuralBurnPerSecond * PhysicsDt,
                 0.0, _playerTarget.MaxHealth);
@@ -1676,6 +1718,74 @@ public partial class Main : Node3D
                      $"landed={_mission?.Objectives[1].Progress} " +
                      $"bombers={_bombers.Count} " +
                      $"elapsed={_mission?.ElapsedText()}");
+            GetTree().Quit();
+        }
+    }
+
+    /// <summary>
+    /// Scripted strike-test pass (spec 0011 S5b goal 5): a level P-47 pass at a fixed
+    /// altitude and speed releases the 2x500lb+108gal pair at a fixed point, then the
+    /// report counts the destroyed targets and the bomb detonations. The aircraft state
+    /// is a pure function of the fixed-step tick, so two runs are identical.
+    /// </summary>
+    private void RunStrikeTest()
+    {
+        _strikeTestTick++;
+
+        const double speed = 80.0;
+        const double startNorth = 6700.0;
+        // The 500 lb bomb falls ~386 m forward from 120 m AGL at 80 m/s (measured),
+        // so release 386 m before the target cluster at north 7150.
+        const double releaseNorth = 6764.0;
+        const double capNorth = 7300.0;
+        const double east = 906.0;
+
+        double north = startNorth + speed * (_tick * PhysicsDt);
+        if (north > capNorth)
+        {
+            north = capNorth;
+        }
+
+        double ground = _ground.HeightAt(east, north);
+        double altitude = ground + 120.0;
+        _sim.State.Position = new Vec3(east, north, altitude);
+        _sim.State.VelocityEnu = new Vec3(0.0, speed, 0.0);
+        _sim.State.Orientation = Quat.FromHeading(0.0);
+        _sim.State.AngularVelocityBody = Vec3.Zero;
+
+        if (!_strikeReleased && north >= releaseNorth)
+        {
+            _release = true;
+            _strikeReleased = true;
+            _strikeReleaseEast = east;
+            GD.Print($"[strike-test] release tick={_tick} north={north:F1} " +
+                     $"alt={altitude:F1} speed={speed:F0}");
+        }
+
+        if (!_strikeReported && _tick >= 4800)
+        {
+            _strikeReported = true;
+            int hits = 0;
+            foreach (DamageTarget target in _missionTargets)
+            {
+                if (!target.Alive)
+                {
+                    hits++;
+                }
+            }
+
+            _strikeHits = hits;
+            var text = new System.Text.StringBuilder();
+            text.Append($"[strike-test] hits={hits}/{_missionTargets.Count} " +
+                        $"detonations={_strikeDetonations.Count} " +
+                        $"remaining={_sim.Stores.RemainingStores}");
+            for (int i = 0; i < _strikeDetonations.Count; i++)
+            {
+                Vec3 p = _strikeDetonations[i];
+                text.Append($" d{i}=({p.X:F0},{p.Y:F0})");
+            }
+
+            GD.Print(text.ToString());
             GetTree().Quit();
         }
     }
@@ -3137,17 +3247,21 @@ public partial class Main : Node3D
 
     private void AddTargets(AircraftSimulator sim)
     {
+        // Three supply trucks parked together on open ground east of the airfield and
+        // north of the runway clear zone (spec 0011 S5b goal 5). The tight cluster lets
+        // a single well-placed pair of 500 lb bombs (15 m blast radius) destroy the dump.
         (double East, double North)[] positions =
         {
             (200.0, 400.0),
-            (260.0, 380.0),
-            (320.0, 430.0),
+            (206.0, 401.0),
+            (212.0, 399.0),
         };
 
         foreach ((double east, double north) in positions)
         {
             double e = 700.0 + east;
             double n = 6750.0 + north;
+            (e, n) = ClearSpot(e, n);
             double ground = _heightmap.HeightAt(e, n);
             var target = new DamageTarget
             {
@@ -3162,6 +3276,33 @@ public partial class Main : Node3D
                 _missionTargets.Add(target);
             }
         }
+    }
+
+    private static readonly (double East, double North)[] ClearOffsets =
+    {
+        (0.0, 0.0), (20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -20.0),
+        (20.0, 20.0), (-20.0, -20.0), (20.0, -20.0), (-20.0, 20.0),
+        (40.0, 0.0), (-40.0, 0.0), (0.0, 40.0), (0.0, -40.0),
+    };
+
+    /// <summary>
+    /// Returns the first offset position that is not inside a structure (spec 0011 S5b
+    /// goal 5: targets sit on open ground). With no obstacle field (tests, headless)
+    /// the first offset is always clear, so the layout is unchanged.
+    /// </summary>
+    private (double East, double North) ClearSpot(double east, double north)
+    {
+        for (int i = 0; i < ClearOffsets.Length; i++)
+        {
+            double e = east + ClearOffsets[i].East;
+            double n = north + ClearOffsets[i].North;
+            if (!_obstacles.Intersects(new Vec3(e, n, 0.0)))
+            {
+                return (e, n);
+            }
+        }
+
+        return (east, north);
     }
 
     private void BuildEnvironment()

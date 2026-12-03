@@ -967,12 +967,12 @@ public sealed partial class Launcher : Control
         content.AddChild(title);
         content.AddChild(new Label
         {
-            Text = "Supply Dump Strike — destroy the trucks, then land.",
+            Text = "Strike — destroy the targets, then land.",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         });
         var strike = new Button
         {
-            Text = "Start Supply Dump Strike",
+            Text = "Start Strike",
             CustomMinimumSize = new Vector2(0.0f, 40.0f),
         };
         strike.Pressed += () => StartMission("strike");
