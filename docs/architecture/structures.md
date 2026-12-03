@@ -305,8 +305,9 @@ override is not supported on bridges, dams or pens.
 
 The GLB contains three root mesh children `LOD0`/`LOD1`/`LOD2`. The transform maps
 its unit horizontal plan to the fitted rectangle and retains authored heights in
-metres above Y=0, pinned to the same lowest perimeter sample as the kit's base
-(with below-grade footing authored into the mesh). Imported PBR meshes switch at
+metres above Y=0, pinned to the highest terrain sample on the perimeter to keep
+entrances above grade. The rigid meshes need below-grade footings deep enough to
+cover the footprint's terrain relief. Imported PBR meshes switch at
 1 and 3 km and stop at 40 km (50 m hysteresis); only the first two LODs can cast
 shadows, within the existing 3 km shadow range. Authored landmarks can first
 load out to 42 km, including on a distant spawn. Missing or invalid assets use

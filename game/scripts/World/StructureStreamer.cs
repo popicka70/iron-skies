@@ -1274,6 +1274,7 @@ public sealed partial class StructureStreamer : Node3D
         // (spec 0009 step 13b: the castle's north wall and keep used to sit under
         // the promontory because the whole landmark shared one base).
         float minGround = float.MaxValue;
+        float maxGround = float.MinValue;
         for (int i = 0; i < landmark.Ring.Length; i++)
         {
             Vector2 a = landmark.Ring[i];
@@ -1282,18 +1283,23 @@ public sealed partial class StructureStreamer : Node3D
             for (int k = 0; k < steps; k++)
             {
                 Vector2 point = a.Lerp(b, k / (float)steps);
-                minGround = Math.Min(minGround, (float)_map.HeightAt(
-                    landmark.Centre.X + point.X, landmark.Centre.Y + point.Y));
+                float height = (float)_map.HeightAt(
+                    landmark.Centre.X + point.X, landmark.Centre.Y + point.Y);
+                minGround = Math.Min(minGround, height);
+                maxGround = Math.Max(maxGround, height);
             }
         }
 
         if (minGround == float.MaxValue)
         {
             minGround = (float)_map.HeightAt(landmark.Centre.X, landmark.Centre.Y);
+            maxGround = minGround;
         }
 
         float baseY = minGround - LandmarkKit.WallFooting;
-        if (landmark.Model is { } model && TryBuildLandmarkModel(landmark, model, minGround))
+        // The GLB is rigid. Keep doors above grade and let its foundation span
+        // the relief down from the highest perimeter sample.
+        if (landmark.Model is { } model && TryBuildLandmarkModel(landmark, model, maxGround))
         {
             return;
         }
