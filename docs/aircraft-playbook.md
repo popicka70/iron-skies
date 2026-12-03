@@ -32,10 +32,7 @@ The Fw 190 A-8 (`fw190-a8`) is the reference for a new single-engine fighter:
   with >=150 points taken from the image. The whole-page closing is deliberately
   small because a large radius welds neighbouring views and callouts together.
 - **No tail swastika** on any Luftwaffe scheme (repo rule). Generic
-  Balkenkreuz only. The one exception is a type brief that explicitly requires
-  the documented 1944 marking (the He 111 H-16 W2-11 brief does): paint it
-  exactly as the cited photograph shows it, on the fin only, and record the
-  photograph/citation in `codes_note` and `validation.md`.
+  Balkenkreuz only.
 - **Never commit** terrain bundles, `reference-photos/`, or generated `osm.json`.
   The one exception is a single drawing file whose licence you have recorded
   (this repo keeps it in `docs/art/reference/<id>/` with a sibling `LICENSE`).
