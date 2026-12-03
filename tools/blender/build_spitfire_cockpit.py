@@ -82,6 +82,11 @@ def build(atlas: str, output: Path):
         mod.width, mod.segments = width, segments
         return obj
 
+    def skin_thickness(obj, thickness):
+        mod = obj.modifiers.new("Skin thickness", "SOLIDIFY")
+        mod.thickness = thickness
+        mod.offset = 0
+
     def block(name, pos, size, mat, edge=.003, rotation=(0, 0, 0)):
         return bevel(box(name, pos, size, collection, mat, rotation), edge)
 
@@ -267,13 +272,16 @@ def build(atlas: str, output: Path):
     def wall_x(y,z):
         return .406 - .045*((z-.43)/.60)**2 - .079*max(0, -.10-y) - .075*max(0,y-.30)
 
+    block("Lower fuselage skin", (0, -.013, -.120), (.748, 1.354, .025), paint, .011)
+    block("Forward footwell bulkhead", (0, .654, .193), (.736, .023, .619), paint, .009)
     for s in (-1, 1):
         ny,nz = 39,23
         verts = [(s*wall_x(y,z),y,z) for y in (-.69+i*1.35/(ny-1) for i in range(ny))
                  for z in (-.13+i*.625/(nz-1) for i in range(nz))]
         faces = [(i*nz+j, i*nz+j+1, (i+1)*nz+j+1, (i+1)*nz+j)
                  for i in range(ny-1) for j in range(nz-1)]
-        mesh("Rolled side skin", verts, faces if s > 0 else [f[::-1] for f in faces], paint, True)
+        skin_thickness(mesh("Rolled side skin", verts, faces if s > 0 else [f[::-1] for f in faces],
+                            paint, True), .004)
         block("Footboard", (s*.173, .222, -.080), (.193, .827, .025), rail)
         for i in range(8):
             block("Anti-slip tread", (s*.173, .392+i*.022, -.065), (.166, .009, .004), rubber, .001)
@@ -499,9 +507,10 @@ def build(atlas: str, output: Path):
     for s in (-1,1):
         top = Vector(corners[2 if s > 0 else 3])
         foot = Vector(corners[1 if s > 0 else 0])
-        end = [Vector(p) for p in (rings[-1] if s<0 else rings[-1][::-1])[:49]]
+        side_ring = rings[-1] if s > 0 else rings[-1][::-1]
+        end = [Vector(p) for p in side_ring[:len(side_ring)//2+1]]
         # Loft a curved quarter pane from the armoured flat edge to the windscreen bow.
-        upper = min(range(49), key=lambda k: abs(abs(end[k].x)-abs(top.x)))
+        upper = min(range(len(end)), key=lambda k: abs(end[k].x-top.x))
         end = end[:upper+1]
         start = [foot.lerp(top, i/(len(end)-1)) for i in range(len(end))]
         ribs = []
@@ -512,7 +521,12 @@ def build(atlas: str, output: Path):
         quarters.append(skin("Perspex quarter",ribs))
         for edge in ([row[0] for row in ribs], [row[-1] for row in ribs]):
             pipe("Windscreen quarter extrusion",edge,.009,rail,3)
-        pipe("Canopy slide track", [ring[-1 if s<0 else 0] for ring in rings], .008,rail,3)
+        pipe("Canopy slide track", [ring[0 if s > 0 else -1] for ring in rings], .008,rail,3)
+        base = [row[0] for row in ribs]
+        wall_top = [(s*wall_x(p.y,.486), min(p.y,.66), .486) for p in base]
+        skin_thickness(mesh("Windscreen sill fairing", [*base, *wall_top],
+                            [(i, i+1, len(base)+i+1, len(base)+i)
+                             for i in range(len(base)-1)], rail, True), .004)
     live.append(join_meshes("QuarterPanes", quarters, collection))
     live.append(join_meshes("GaugeGlazing", glazing, collection))
 

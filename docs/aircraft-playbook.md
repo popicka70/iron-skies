@@ -495,10 +495,13 @@ exterior views by `AircraftVisual`.
    view in shade without lighting the dials by emission. A reflector sight's
    reticle is angular, clipped by the physical reflector aperture, not painted
    on the glass. It follows the aircraft axis, not the world horizon in a bank.
-5. Reimport, capture pilot-eye ground and air, bank and opposite sun headings,
-   and a downward panel close-up at 1280×720. Review images downscaled to
-   ≤1200 px and compare privately with the period source. Compare matched
-   `--telemetry` sorties using `tools/check_render_perf.py --baseline-dir ...`;
+5. Reimport and capture the pilot eye on the ground, in straight and banked
+   flight, and with the sun ahead and behind. Include close-ups of the panel
+   and both sidewalls at 1280×720. Check that the wing and terrain are not
+   visible through opaque skin where the legacy centre fuselage is hidden.
+   Review images downscaled to ≤1200 px and compare privately with the period
+   source. Compare matched `--telemetry` sorties using
+   `tools/check_render_perf.py --max-regression-pct 20 --baseline-dir ...`;
    `--legacy-cockpit` restores the old model and `--cockpit-overlay` opts into
    the 2D overlay with the hero model.
 
