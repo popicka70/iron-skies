@@ -92,7 +92,7 @@ the linear keys.
 | Initial climb, sea level, 75 m/s | **4.59 m/s** | 4.6 m/s | ±5 % | pass (−0.2 %) |
 | Clean stall, 14,000 kg | **155.4 km/h** | 156 km/h (scaled from the 135 km/h clean stall at about 10.5 t) | ±5 % | pass (−0.4 %) |
 | One-engine-out, 20 s | finite, bounded drift | — | bounded | pass |
-| Take-off run, 14,000 kg | **not completed** | about 500–800 m (secondary summaries; no single cited H-16 run at 14 t) | — | **blocked** |
+| Take-off run, 14,000 kg, flaps up, calm, to 15 m AGL | **897 m / 26 s / 55.8 m/s** | about 500–800 m (secondary summaries; no single cited H-16 run at matching weight and flaps) | ±10 % | **not accepted** (+12.1 % against the 800 m upper bound; source gate still open) |
 
 The original 9,600 N per-engine static cap was a fit to the 4.6 m/s climb
 anchor, not a propeller estimate, and undercut the 1,340 PS take-off rating.
@@ -114,13 +114,18 @@ take-off defect, not the ground model. The trace changed from failure at
 complete `--takeoff-test` result of 1,144 m / 31 s / 55.1 m/s (15 m AGL,
 14,000 kg, calm, gear down, no flaps).
 
-The 1,340 PS take-off rating, 1,100 PS climb rating and 1,050 PS 6,000 m rating
-cannot all be represented by the current one-curve piston model. The data fix
-preserves the validated speed and climb anchors, but the 15 m-A GL distance is
-still a compromise: the 1-minute take-off rating is represented by the static
-cap rather than by a separate shaft-power mode. This is a shared-propulsion
-limitation; column 5 stays open until a take-off-power field can be added
-without changing aircraft that omit it. No shared propulsion code was changed.
+The shared piston model now has an opt-in take-off rating. Each Jumo 211F-2
+uses 985,568.325 W (1,340 PS) at 2,600 rpm / 40.54 inHg absolute
+(1.40 ata), below 1,000 m and for 60 accumulated full-throttle seconds; the
+normal 1,100 PS climb and 6,000 m curve remains authoritative outside that
+window. Omitting the keys leaves every other aircraft byte-identical. With the
+rating the H-16 clears 15 m AGL at **897 m / 26 s / 55.8 m/s** at 14,000 kg,
+flaps up, versus **1,144 m / 31 s / 55.1 m/s** on `462d126`.
+The lift-off speed is within the published H-16 170–210 km/h take-off-speed
+band (47.2–58.3 m/s). The distance is 12.1 % above even the 800 m upper end of
+the available secondary range, and no published H-16 run states the same
+14,000 kg / flaps-up condition, so column 5 remains open rather than claiming
+the ±10 % gate.
 
 ## Drawing-source search (2026-12-03)
 
@@ -179,10 +184,12 @@ expense.
   (table above); the card is **accepted below the gate by owner decision
   2026-12-03** and the model is not bent to the card's plan at the side's
   expense.
-- One power curve still stands in for take-off, climb and maximum speed. The
-  corrected static cap fixes the former 9.6 kN low-speed choke, but the shared
-  piston model has no separate 1-minute/1,340 PS rating, so the 15 m take-off
-  distance remains conservative relative to the published light-weight figure.
+- The separate take-off rating fixes the one-curve power limitation. The 897 m
+  flaps-up run still lacks a primary published H-16 comparison at 14,000 kg
+  and misses the loose 500–800 m secondary band by 12.1 % at its upper end.
+- The 1,000 m altitude cutoff is the shared model's ground/initial-climb
+  envelope for this data set, not a cited engine-performance cutoff; the
+  one-minute duration and power/RPM/manifold limits are cited.
 - The 8.0° three-point angle is computed from the published height and the
   drawing's gear geometry, not a cited numeric angle.
 - Column 6 waits for S2 (all guns are flexible/turret) and S5 (bombs); no

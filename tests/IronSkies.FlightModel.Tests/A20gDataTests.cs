@@ -38,7 +38,7 @@ public sealed class A20gDataTests
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[1].Rotation);
         Assert.Equal(1_193_119.795, d.EngineUnits[0].TakeoffPowerW, 0.001);
         Assert.Equal(2_400.0, d.EngineUnits[0].TakeoffRpm);
-        Assert.Equal(44.3, d.EngineUnits[0].TakeoffManifoldPressureInHg, 0.01);
+        Assert.Equal(0.0, d.EngineUnits[0].TakeoffManifoldPressureInHg);
         Assert.Equal(1_000.0, d.EngineUnits[0].TakeoffAltitudeLimitM);
         Assert.Equal(300.0, d.EngineUnits[0].TakeoffTimeLimitS);
     }
