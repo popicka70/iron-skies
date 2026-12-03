@@ -5,6 +5,13 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D ortho_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D landcover_tex : filter_linear_mipmap, repeat_disable;
+// Forest canopy (spec 0017), additive: R = coverage, G = canopy height,
+// B = conifer share. Sampled through the same map_rect as the landcover, so the
+// far-field/LOD ring code is untouched. Height fades in past 4 km.
+uniform sampler2D canopy_tex : filter_linear_mipmap, repeat_disable;
+uniform float canopy_enabled = 0.0;
+uniform float canopy_height_m = 16.0;
+uniform float canopy_slope = 2.2;
 // Sea/water correction mask (spec 0010): R = land below sea level,
 // G = 1944 water override. Nearest filtering keeps classes from blending.
 uniform sampler2D mask_tex : filter_nearest_mipmap, repeat_disable;
@@ -58,6 +65,15 @@ float value_noise(vec2 p) {
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+    if (canopy_enabled > 0.5) {
+        vec2 canopy_uv = clamp((world_pos.xz - map_rect.xy) / map_rect.zw,
+            vec2(0.0), vec2(1.0));
+        vec4 canopy = textureLod(canopy_tex, canopy_uv, 0.0);
+        float distance_to_camera = length(world_pos.xz - CAMERA_POSITION_WORLD.xz);
+        float canopy_fade = smoothstep(3500.0, 8500.0, distance_to_camera);
+        VERTEX.y += canopy.r * (0.55 + 0.45 * canopy.g)
+            * canopy_height_m * canopy_fade;
+    }
 }
 
 void fragment() {
@@ -100,6 +116,17 @@ void fragment() {
     albedo = mix(albedo, local_color, local_enabled * local_inside * local_fade);
 
     vec4 landcover = texture(landcover_tex, uv);
+
+    // Forest canopy (spec 0017): darken the ground under woodland and give the
+    // edge a soft falloff. The height offset is applied in vertex().
+    float canopy_edge = 0.0;
+    if (canopy_enabled > 0.5) {
+        vec4 canopy = texture(canopy_tex, uv);
+        canopy_edge = smoothstep(0.03, 0.60, canopy.r);
+        vec3 canopy_tint = mix(vec3(0.66, 0.78, 0.54), vec3(0.44, 0.57, 0.43),
+            canopy.b);
+        albedo = mix(albedo, albedo * canopy_tint, canopy_edge * 0.78);
+    }
 
     // Break up the satellite texture at close range without destroying it.
     float macro_detail = value_noise(world_pos.xz * 0.25);
@@ -144,6 +171,20 @@ void fragment() {
     float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(-VERTEX)), 0.0, 1.0), 4.0);
     albedo = mix(albedo, vec3(0.48, 0.60, 0.70), fresnel * water * 0.55);
 
+    // Canopy volume: a coverage gradient tilts the shading normal so the
+    // woodland mass reads from altitude and its edge is not a flat decal.
+    if (canopy_enabled > 0.5 && canopy_edge > 0.01) {
+        vec2 canopy_texel = 1.0 / vec2(textureSize(canopy_tex, 0));
+        float gradient_x = texture(canopy_tex, uv + vec2(canopy_texel.x, 0.0)).r
+            - texture(canopy_tex, uv - vec2(canopy_texel.x, 0.0)).r;
+        float gradient_y = texture(canopy_tex, uv + vec2(0.0, canopy_texel.y)).r
+            - texture(canopy_tex, uv - vec2(0.0, canopy_texel.y)).r;
+        vec3 canopy_normal = normalize(world_normal
+            + vec3(-gradient_x, 0.0, -gradient_y) * canopy_slope * canopy_edge);
+        NORMAL = normalize((VIEW_MATRIX * vec4(
+            normalize(mix(world_normal, canopy_normal, canopy_edge)), 0.0)).xyz);
+    }
+
     // Vegetation: gentle green push.
     albedo = mix(albedo, albedo * vec3(0.93, 1.07, 0.88), landcover.g * 0.30);
     // Bare soil / urban: slightly desaturate.
@@ -152,5 +193,6 @@ void fragment() {
 
     ALBEDO = albedo;
     ROUGHNESS = mix(ROUGHNESS, 0.25, water);
+    ROUGHNESS = mix(ROUGHNESS, 0.96, canopy_edge);
     SPECULAR = mix(SPECULAR, 0.15, water);
 }

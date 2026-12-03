@@ -568,6 +568,15 @@ public sealed partial class TerrainWorld : Node3D
             material.SetShaderParameter("landcover_tex", landcover);
         }
 
+        // Far forest canopy (spec 0017): the forest bundle writes a mask over the
+        // same map rect as the landcover. Absent bundle = canopy stays disabled.
+        Texture2D? canopy = LoadTexture($"{directory}/forests/canopy.png.bin");
+        if (canopy is not null)
+        {
+            material.SetShaderParameter("canopy_tex", canopy);
+            material.SetShaderParameter("canopy_enabled", 1.0f);
+        }
+
         material.SetShaderParameter("map_rect", MapRect());
         ApplyWaterMask(material);
         return material;
