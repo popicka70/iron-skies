@@ -7,7 +7,7 @@ namespace IronSkies.Game.World;
 /// <summary>
 /// Builds the engine-free obstacle field from the installed structure bundles
 /// (spec 0009 step 15). Discovery lives in the flight model; only the bundle path,
-/// the airfield clear zone and the log line are game concerns.
+/// the airfield clear zone, authored precincts and logging are game concerns.
 /// </summary>
 public static class StructureObstacleBootstrap
 {
@@ -22,8 +22,10 @@ public static class StructureObstacleBootstrap
         }
 
         string root = ProjectSettings.GlobalizePath("res://assets/terrain");
+        LandmarkPrecincts precincts = StructureStreamer.LoadObstaclePrecincts();
         StructureObstacleField? field = StructureObstacleField.Discover(
-            root, terrain, (east, north) => Airfield.IsInClearZone(east, north, AirfieldMargin));
+            root, terrain, (east, north) => Airfield.IsInClearZone(east, north, AirfieldMargin),
+            precincts.Count == 0 ? null : precincts);
         if (field is null)
         {
             GD.Print("Obstacles: no structure bundle installed");
@@ -31,6 +33,8 @@ public static class StructureObstacleBootstrap
         }
 
         GD.Print(field.Describe());
+        if (precincts.Count > 0)
+            GD.Print($"Obstacles: {precincts.Count} authored precinct(s)");
         return field;
     }
 }

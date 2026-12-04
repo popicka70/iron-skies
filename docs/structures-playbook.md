@@ -938,6 +938,16 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   radius. Check a distant spawn, not only a flight that already loaded the model.
   Record the camera FOV and weather: Eiffel's far mesh loads at 28–39 km, but
   the taper and open feet read at 28 km only with magnification in the test haze.
+- Build skyline LODs from the silhouette, not from small decorative parts.
+  At 720p/70° a 2 m chord covers 0.21 px at 5 km and 0.05 px at 20 km.
+  Close sub-pixel openwork into the main taper, keep meaningful negative spaces,
+  and compare at full flight framing. Pixel measurements or enlarged insets
+  diagnose missing features; they do not count as recognition at normal FOV.
+- For generic buildings or trees inside an authored precinct, use a tight opt-in polygon in
+  `game/assets/landmarks/precincts.tres`. Coordinates are Blender plan metres
+  divided by the same two extents used in the GLB exporter. This requires no
+  terrain rebuild: matching buildings disappear from both rendering and collision.
+  Trees are visual only.
 - The minimum perimeter height buried Notre-Dame's west portals; the maximum
   exposed a tall, blank foundation. Ground the rigid mesh at the west entrance
   with an authored `Grade` point. Inspect the base from both sides.

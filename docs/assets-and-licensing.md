@@ -89,6 +89,7 @@ ODbL 1.0 and carries the OSM attribution.
 | `game/assets/landmarks/brussels-hotel-de-ville.glb` | Original geometry and colour-only PBR; Photoglob's late 19th-century photochrom is public domain. | CC BY 4.0 | yes |
 | `game/assets/landmarks/abbaye-aux-hommes.glb` | Original church and convent geometry and colour-only PBR; University of Michigan historical plan is CC0. | CC BY 4.0 | yes |
 | `game/assets/landmarks/chambord.glb` | Original château and revetment geometry and colour-only PBR; Du Cerceau's plan and the pre-1907 Photoglob photochrom are public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/precincts.tres` | Original visual exclusion polygons traced around the authored models above, including the Dover curtain geometry. | CC BY 4.0 | yes |
 
 See [landmark references](art/landmark-references.md) for plate, plan, chronology
 and placement citations. No external image or texture ships with the models.
