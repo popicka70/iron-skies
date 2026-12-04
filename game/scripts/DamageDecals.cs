@@ -50,6 +50,7 @@ public sealed partial class DamageDecals : Node3D
             "mosquito-fb6" => MosquitoFb6Anchors(),
             "ar234-b2" => Ar234Anchors(),
             "me262-a1a" => Me262Anchors(),
+            "p38j" => P38jAnchors(),
             "he111-h16" => He111Anchors(),
             "bf110-g4" => Bf110Anchors(),
             "ju52-3m" => Ju52Anchors(),
@@ -513,4 +514,21 @@ public sealed partial class DamageDecals : Node3D
         new Anchor(new Vector3(-0.50f, 0.60f, 3.00f), Vector3.Left, 0.20f),
         new Anchor(new Vector3(0.50f, 0.60f, 3.00f), Vector3.Right, 0.20f),
     };
+    private static Anchor[] P38jAnchors() => new[]
+    {
+        // Tier-A fallback frame: model origin at the CoG (s 3.70 m), Godot
+        // coordinates +X right, +Y up, -Z forward (Blender y -> -Z).
+        new Anchor(new Vector3(0.52f, 0.42f, -1.05f), Vector3.Right, 0.18f),
+        new Anchor(new Vector3(-0.52f, 0.42f, -1.05f), Vector3.Left, 0.18f),
+        new Anchor(new Vector3(2.86f, 0.30f, 1.30f), Vector3.Right, 0.16f),
+        new Anchor(new Vector3(-2.86f, 0.30f, 1.30f), Vector3.Left, 0.16f),
+        new Anchor(new Vector3(2.70f, 0.32f, 4.30f), Vector3.Right, 0.16f),
+        new Anchor(new Vector3(-2.70f, 0.32f, 4.30f), Vector3.Left, 0.16f),
+        new Anchor(new Vector3(2.55f, 0.16f, -0.70f), Vector3.Right, 0.15f),
+        new Anchor(new Vector3(-2.55f, 0.16f, -0.70f), Vector3.Left, 0.15f),
+        new Anchor(new Vector3(5.10f, 0.48f, 0.55f), Vector3.Up, 0.18f),
+        new Anchor(new Vector3(-5.10f, 0.48f, 0.55f), Vector3.Up, 0.18f),
+    };
+
+
 }

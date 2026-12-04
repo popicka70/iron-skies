@@ -269,5 +269,20 @@ class PerViewStretchTest(unittest.TestCase):
 
 
 
+class MaskEraseRegionsTest(unittest.TestCase):
+    def test_clears_only_the_box(self) -> None:
+        mask = np.ones((20, 30), bool)
+        out = be.erase_mask_regions(mask, 10.0, [[1.0, 1.0, 2.0, 3.0]])
+        self.assertFalse(out[10:30, 10:20].any())
+        self.assertTrue(out[0:10, :].all())
+        self.assertTrue(out[:, 0:10].all())
+        self.assertTrue(out[:, 20:].all())
+
+    def test_absent_regions_is_a_no_op(self) -> None:
+        mask = np.ones((20, 30), bool)
+        self.assertEqual(be.erase_mask_regions(mask, 10.0, []).tobytes(),
+                         mask.tobytes())
+
+
 if __name__ == "__main__":
     unittest.main()

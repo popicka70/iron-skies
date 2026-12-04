@@ -1,0 +1,20 @@
+Lockheed P-38L Lightning 3-view line drawing.
+
+Source: AN 01-75FF-2, page 2, "Erection and Maintenance Instructions for
+Airplanes: Army Models P-38 Series Through P-38G-15, F-4 Series, F-5A Series",
+1945; scanned by the National Museum of the United States Air Force, Dayton,
+Ohio. File: https://commons.wikimedia.org/wiki/File:Lockheed_P-38L_Lightning_3-view_line_drawing.png
+Retrieved 2026-12-04.
+
+Licence: Public domain (PD-USGov-Military; a work of a U.S. military or
+Department of Defense employee made in the course of official duties). The
+Commons page carries the PD-USGov-Military and PD-scan tags.
+
+Target variant note: the sheet is the P-38L general arrangement and is the
+shape authority (side and plan masks) for the P-38J-25-LO, which is externally
+the same airframe (the L added aileron boost, an improved landing light and
+rocket stubs; the J-25 introduced the under-wing dive-recovery flaps, which are
+modelled as separate objects). The drawing's own dimensions (52 ft 0 in span,
+37 ft 9-15/16 in length) agree with the published P-38J figures. Masks are
+flood fills of its own lines; the leaders and annotation are opened away and
+one plan bay is erased (see art/aircraft/p38j/blueprint.json).
