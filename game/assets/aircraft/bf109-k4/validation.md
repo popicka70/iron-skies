@@ -24,6 +24,44 @@ Model data: `emptyMassKg 2,880 + fuelMassKg 482 = 3,362 kg`, span 9.92 m,
 area 16.08 m², mean chord 1.62 m; gear main contacts `[1.0, ±1.2, 1.5]`, tail
 `[-4.0, 0, 0.35]`; propeller 3.0 m, inertia 7 kg·m², efficiency 0.72.
 
+## Canopy, cockpit and surface detail
+
+The K-4 carries the Erla-Haube: a panelled sliding hood with flat side panels,
+a crowned flat roof, the heavy armoured-windscreen bow, the hood rear bow and
+the sill rails. The five-bar G-6 birdcage and the fixed rear glazing are gone;
+the metal rear fairing starts at the hood rear bow at full canopy height and
+slopes to the spine, as the drawing's side view shows. The cockpit frames use
+the same exterior canopy ring: HoodPane and ArmourPane sit within **2.50 mm**
+of the LOD0 canopy surface (`tools/blender/check_cockpit_fit.py`, BVH;
+target ≤ 10 mm), with a **0.00 mm** windscreen pane mount gap (target ≤ 5 mm).
+The internal rear armour pane is 106.6–114.4 mm inboard by design, not a
+glazing edge.
+
+The windscreen's first pass paired the starboard quarter pane's foot with the
+port sill (and the port outer with the starboard ring); the two base channels
+crossed behind the windscreen and read as an X-brace. Each pane now uses its
+own side's sill/outer point and the X is gone. The windscreen, hood and rear
+bow are the only transverse frames; there is no roof seam or intermediate
+hoop.
+
+The K-4 MW 50 feed-pressure gauge is added on the panel's upper left. The
+surviving-panel/DCS evidence puts it on the left; the K-4 handbook's Part 9A
+places it on "the upper right of the instrument panel frame", so the two
+positions conflict and the left is modelled. The needle is parked at the
+0.7 kg/cm² normal reading because no MW 50 feed pressure is simulated (INOP).
+The panel is otherwise the shared G-6/K-4 fit; other late K-4 panel
+differences may remain.
+
+Fuselage panel lines are deliberately omitted (the brief's "or none"): the
+frame-ring and waterline tubes, plus the full-span wing lines, produced a false
+diagonal X across the rear fuselage that does not match any Bf 109 seam. The
+wing/tail panel lines remain. The drawing's frame spacing is recorded in
+`docs/art/aircraft-references.md`. A normal-map-free copy of the airframe
+material is used on the three fuselage lofts (paint, AO and ORM remain): the
+fuselage smart-project normal islands carried a tangent/seam X that survived
+removing every fuselage panel line, so the fuselage deliberately has no
+normal-map detail. The normal bake uses a 2 cm cage / 3 cm ray.
+
 ## Measured vs published
 
 Measured with the engine-free helpers in
@@ -77,6 +115,13 @@ compromise and its two failure modes are recorded here rather than hidden.
   source and are not used).
 - B. Huber three-view, `docs/art/reference/bf109-k4/` (CC BY-SA 2.0 de,
   recorded exception).
+- Bf 109 K-4 Flugzeug-Handbuch, Part 9A (General Equipment), §I.10,
+  English translation,
+  <https://aviationarchaeology.gr/wp-content/uploads/2014/07/Bf-109k-4_english.pdf>
+  (MW 50 feed-pressure gauge; the cockpit equipment list).
+- Wikimedia Commons, `File:Messerschmitt Bf-109G-10 Full Scale Mockup.jpg`
+  (Eric Friedebach, CC BY 2.0), visual reference for the Erla hood framing and
+  rear metal fairing.
 
 ## Known gaps
 
@@ -87,4 +132,8 @@ compromise and its two failure modes are recorded here rather than hidden.
 - The aero table, gear spring rates and control derivatives are estimates.
 - The shared take-off pilot and ground model produce a conservative 753 m run;
   no primary K-4 run-to-50-ft figure was found to compare.
-- The cockpit is a G-6-derived fit (column 7), not a full K-4 panel survey.
+- The MW 50 pressure gauge is a static/INOP instrument (no feed-pressure
+  telemetry in the sim); its left-hand position conflicts with the handbook's
+  "upper right of the instrument panel frame" and follows the surviving panel.
+- The cockpit is a K-4 fit from the G-6 panel geometry, not a full late-K-4
+  panel survey; other panel differences may remain.

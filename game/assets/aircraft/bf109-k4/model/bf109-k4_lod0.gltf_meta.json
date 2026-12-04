@@ -20,11 +20,12 @@
   },
   "expected_span_m": 9.92,
   "expected_length_m": 9.02,
-  "triangles": 18544,
+  "triangles": 18184,
   "objects": 48,
   "meshes": 42,
   "materials": [
     "airframe",
+    "airframe_flat",
     "dark",
     "gauge_face",
     "glass",
