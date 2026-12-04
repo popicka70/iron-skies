@@ -63,6 +63,26 @@ def build(m, lod):
     trim = material("Pavilion glazing bars", (.57,.48,.30), .73)
     steel = (paint, light, dark)
 
+    if lod == 2:
+        # Lattice samples leave holes larger than their sub-pixel chords. Keep
+        # open air between the legs, but represent each truss as a closed mass.
+        silhouette = material("Distant iron silhouette", (.072,.041,.019), .94)
+        stations = [(-3, 49.75, 17), *PIERS[::2]]
+        for sx, sy in FACES:
+            rings = [[(sx*c+dx*max(16,w)/2, sy*c+dy*max(16,w)/2, z)
+                      for dx,dy in FACES] for z,c,w in stations]
+            for a,b in zip(rings, rings[1:]):
+                m.prism(a, b, silhouette)
+        rings = [[(dx*max(9.5,r),dy*max(9.5,r),z) for dx,dy in FACES]
+                 for z,r in SHAFT[::2]]
+        for a,b in zip(rings, rings[1:]):
+            m.prism(a,b,silhouette)
+        for z,w,h in ((53,72,6),(112,41,6),(275,19,10)):
+            m.block(0,0,z,w,w,h,silhouette)
+        m.block(0,0,284,19,19,15,silhouette,top=(15,15))
+        m.block(0,0,299,15,15,13,silhouette,top=(6,6))
+        return
+
     stride = 2 if lod == 2 else 1
     for sx, sy in FACES:
         x, y = sx*49.75, sy*49.75

@@ -34,6 +34,8 @@ model_heading_deg = 53.79
 
 [[landmark]]
 id = "metz-cathedral"
+model = "metz-cathedral"
+model_heading_deg = 33.42
 name = "Cathédrale Saint-Étienne de Metz"
 kind = "cathedral"
 source = "osm"
@@ -78,6 +80,8 @@ style = "romanesque"
 
 [[landmark]]
 id = "laon-cathedral"
+model = "laon-cathedral"
+model_heading_deg = 88.50
 name = "Cathédrale Notre-Dame de Laon"
 kind = "cathedral"
 source = "osm"

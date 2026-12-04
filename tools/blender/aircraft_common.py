@@ -16,11 +16,16 @@ from __future__ import annotations
 
 import math
 import os
+import json
+from pathlib import Path
 from typing import Iterable, Sequence
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+
+_COCKPIT_PART_NAMES: dict[int, str] = {}
+_COCKPIT_PART_IDS: dict[str, int] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -31,6 +36,8 @@ from mathutils import Matrix, Vector
 def reset_scene() -> None:
     """Start from an empty scene with metric units."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    _COCKPIT_PART_NAMES.clear()
+    _COCKPIT_PART_IDS.clear()
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
     scene.unit_settings.scale_length = 1.0
@@ -463,11 +470,22 @@ def join_meshes(
     name: str,
     objects: Sequence[bpy.types.Object],
     collection: bpy.types.Collection,
+    provenance: bool = False,
 ) -> bpy.types.Object | None:
     """Join mesh objects into one object, preserving the active object's parent."""
     meshes = [obj for obj in objects if obj.type == "MESH"]
     if not meshes:
         return None
+    if provenance:
+        for obj in meshes:
+            if "_PART_ID" in obj.data.attributes:
+                continue
+            part_id = _COCKPIT_PART_IDS.setdefault(obj.name, len(_COCKPIT_PART_IDS) + 1)
+            attr = obj.data.attributes.new("_PART_ID", "INT", "POINT")
+            values = [part_id] * len(obj.data.vertices)
+            attr.data.foreach_set("value", values)
+            obj["_PART_ID_NAME"] = obj.name
+            _COCKPIT_PART_NAMES[part_id] = obj.name
     bpy.ops.object.select_all(action="DESELECT")
     for obj in meshes:
         obj.hide_set(False)
@@ -483,6 +501,15 @@ def join_meshes(
         modifier.use_edge_angle = True
         modifier.use_edge_sharp = True
     return active
+
+
+def join_cockpit_meshes(
+    name: str,
+    objects: Sequence[bpy.types.Object],
+    collection: bpy.types.Collection,
+) -> bpy.types.Object | None:
+    """Join cockpit geometry while preserving each authored object's point ID."""
+    return join_meshes(name, objects, collection, provenance=True)
 
 
 def uv_unwrap_all(objects: Sequence[bpy.types.Object], margin: float = 0.015) -> None:
@@ -724,7 +751,32 @@ def export_glb(
         export_cameras=False,
         export_lights=False,
         export_extras=True,
+        export_attributes=True,
     )
+    sidecar_meshes = set()
+    for obj in objects:
+        if obj.type != "MESH" or "_PART_ID" not in obj.data.attributes:
+            continue
+        attribute = obj.data.attributes["_PART_ID"]
+        values = [0] * len(attribute.data)
+        attribute.data.foreach_get("value", values)
+        sidecar_meshes.add(obj.name)
+    if sidecar_meshes:
+        path_obj = Path(path)
+        part_names = {}
+        # IDs survive joins; only the final active object retains custom
+        # properties, so recover names deterministically from scene objects and
+        # authored IDs captured on the joined mesh attributes.
+        part_names.update({str(key): value for key, value in _COCKPIT_PART_NAMES.items()})
+        sidecar = {
+            "format": 1,
+            "meshes": sorted(sidecar_meshes),
+            "parts": part_names,
+        }
+        path_obj.with_name(path_obj.name.replace(".glb", "_parts.json")).write_text(
+            json.dumps(sidecar, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
 
 
 def rivet_strip(

@@ -199,6 +199,8 @@ model_heading_deg = 88.45
 
 [[landmark]]
 id = "rochester-castle"
+model = "rochester-castle"
+model_heading_deg = 318.05
 name = "Rochester Castle"
 kind = "castle"
 source = "osm"
@@ -213,6 +215,21 @@ height_m = 11.0
 keep_m = 34.0
 style = "medieval"
 replace_generic = true
+
+[[landmark]]
+id = "rochester-cathedral"
+name = "Rochester Cathedral"
+kind = "church"
+source = "osm"
+osm = "way/94653456"
+# Roof and spire heights are estimates from the historic elevation and scale.
+height_m = 30.0
+style = "romanesque"
+west_towers_m = 0.0
+crossing_m = 50.0
+replace_generic = false
+model = "rochester-cathedral"
+model_heading_deg = 120.81
 
 [[landmark]]
 id = "windsor-castle"

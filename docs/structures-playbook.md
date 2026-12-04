@@ -938,6 +938,16 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   radius. Check a distant spawn, not only a flight that already loaded the model.
   Record the camera FOV and weather: Eiffel's far mesh loads at 28–39 km, but
   the taper and open feet read at 28 km only with magnification in the test haze.
+- Build skyline LODs from the silhouette, not from small decorative parts.
+  At 720p/70° a 2 m chord covers 0.21 px at 5 km and 0.05 px at 20 km.
+  Close sub-pixel openwork into the main taper, keep meaningful negative spaces,
+  and compare at full flight framing. Pixel measurements or enlarged insets
+  diagnose missing features; they do not count as recognition at normal FOV.
+- For generic buildings or trees inside an authored precinct, use a tight opt-in polygon in
+  `game/assets/landmarks/precincts.tres`. Coordinates are Blender plan metres
+  divided by the same two extents used in the GLB exporter. This requires no
+  terrain rebuild: matching buildings disappear from both rendering and collision.
+  Trees are visual only.
 - The minimum perimeter height buried Notre-Dame's west portals; the maximum
   exposed a tall, blank foundation. Ground the rigid mesh at the west entrance
   with an authored `Grade` point. Inspect the base from both sides.
@@ -945,6 +955,19 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   An installed bundle alone is not a warm cache; for render-only changes without
   footprint or suppression edits, the guarded `--landmarks-only` path can validate
   the placement in that bundle without rewriting its cells or blocks.
+- A tower ring can anchor the entire hall without fitting the hall: Bruges and
+  Brussels use that envelope as a unit conversion, then lay out their wings in
+  metres. Check the adjoining installed cell footprints before placing those
+  wings. Report the full-plan IoU against the pinned ring as measured, and say
+  which precincts lie outside it; don't expand the suppression ring just to
+  improve the score.
+- Judge masonry palettes in the engine, not by reading the material RGB alone.
+  Amiens's first pass read like clean white stone under the clear-weather sun.
+  Compare the sunny and shaded sides, and distinguish monochrome tonal evidence,
+  period colour evidence, and a material-based colour estimate in the record.
+- Review a precinct against the actual streamed water. An authored flat canal
+  surface at Chambord made a second disconnected patch beside the hydrography.
+  Keep the masonry revetment in the GLB and leave the water to the terrain.
 - Check the existing cell and block geometry before choosing `replace_generic`.
   The Arc's old solid building filled the new vault, and Garnier's generic shell
   covered its loggia. Fix those overlaps in the normal build, not in the GLB or
@@ -1018,6 +1041,18 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   `model` field; a missing GLB must remove only the authored render, never re-enable
   the generic deck. Compound sites likewise need separate placements when their
   fallback recipes are separate.
+- **Compare like footprints.** A Belfort tower ring or a castle curtain ring is
+  not the plan of the attached hall or the keep and ward. Report the measured
+  ensemble-vs-anchor IoU and identify the other rings used for placement. Do
+  not enlarge a suppression footprint to make the metric pass.
+- **Inspect open water crossings from both banks.** Chenonceau's piers and
+  arches let streamed water show through; a shaded or tree-blocked reverse
+  view alone cannot verify that. Review from a higher second pose if needed,
+  without adding a water surface to the GLB or clearing unrelated trees.
+- **Framing is part of a skyline check.** Record the approach bearing and
+  camera altitude as well as range and FOV. A ridge silhouette reads differently
+  against the sky and against the ground. Judge recognisability at the normal
+  frame size; use crops only to diagnose what was drawn.
 - **A ship is not a building.** OSM maps modern river cruise ships, botels and
   houseboats as `building=ship|boat|houseboat` polygons on the water; the generic
   pipeline draws the hull as a white-roofed building. Add the three classes to
