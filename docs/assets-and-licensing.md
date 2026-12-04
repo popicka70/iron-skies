@@ -74,9 +74,11 @@ ODbL 1.0 and carries the OSM attribution.
 | `game/assets/landmarks/westminster-abbey.glb` | Original Blender geometry and colour-only PBR; W. J. Loftie's 1897 survey is public domain and not embedded. Abbey wartime and dimension references are facts only. | CC BY 4.0 | yes |
 | `game/assets/landmarks/tower-of-london.glb` | Original Blender geometry and colour-only PBR; historical/1911 plans are public domain and not embedded. Historic Royal Palaces/Britannica state and dimensions are facts only. | CC BY 4.0 | yes |
 | `game/assets/landmarks/battersea-power-station.glb` | Original Blender geometry and colour-only PBR from the OSM placement ring and factual dimensions. The *Survey of London* is a chronology and design reference only; no external art or texture is embedded. | CC BY 4.0 | yes |
+| `game/assets/landmarks/cologne-cathedral.glb` | Original Blender geometry and colour-only PBR. Boisserée's 1821–23 plates are public domain; cathedral chapter dimensions, material history and damage chronology are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/reims-cathedral.glb` | Original Blender geometry and colour-only PBR. The 1894 Leblanc plan and c.1826 Schinkel elevation and plan are public domain; published measurements and chronology are facts only. | CC BY 4.0 | yes |
 
 See [landmark references](art/landmark-references.md) for plate, plan, chronology
-and placement citations. No external image or texture ships with either model.
+and placement citations. No external image or texture ships with the models.
 
 ### Aircraft asset bundles
 
