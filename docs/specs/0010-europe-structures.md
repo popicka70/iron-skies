@@ -479,6 +479,16 @@ budgets, plan/grade checks and close and skyline views. The normal-FOV
 recognition. The guarded update also leaves some generic buildings
 overlapping the authored precincts.
 
+#### Authored landmarks batch 5
+
+The Laon–Rochester pass adds 12 three-LOD meshes for eight ensembles, each
+with precinct exclusion and skyline data. The five guarded catalogue updates
+keep nine existing fallback anchors and add three non-suppressing companions.
+Nine meshes meet .85 plan IoU; the three ensemble comparisons that fall below
+it retain their original anchors. Laon and Utrecht loaded at 10 km but were
+not identifiable at normal framing. See the [sources, placement measurements,
+bundle digests, and GPU review](../art/landmark-references.md#authored-landmarks-batch-5).
+
 #### Authored landmark visibility follow-up
 
 - [x] Measure the authored far silhouettes and add skyline LODs and bounded

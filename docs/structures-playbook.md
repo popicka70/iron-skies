@@ -1041,6 +1041,18 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   `model` field; a missing GLB must remove only the authored render, never re-enable
   the generic deck. Compound sites likewise need separate placements when their
   fallback recipes are separate.
+- **Compare like footprints.** A Belfort tower ring or a castle curtain ring is
+  not the plan of the attached hall or the keep and ward. Report the measured
+  ensemble-vs-anchor IoU and identify the other rings used for placement. Do
+  not enlarge a suppression footprint to make the metric pass.
+- **Inspect open water crossings from both banks.** Chenonceau's piers and
+  arches let streamed water show through; a shaded or tree-blocked reverse
+  view alone cannot verify that. Review from a higher second pose if needed,
+  without adding a water surface to the GLB or clearing unrelated trees.
+- **Framing is part of a skyline check.** Record the approach bearing and
+  camera altitude as well as range and FOV. A ridge silhouette reads differently
+  against the sky and against the ground. Judge recognisability at the normal
+  frame size; use crops only to diagnose what was drawn.
 - **A ship is not a building.** OSM maps modern river cruise ships, botels and
   houseboats as `building=ship|boat|houseboat` polygons on the water; the generic
   pipeline draws the hull as a white-roofed building. Add the three classes to

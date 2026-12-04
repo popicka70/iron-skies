@@ -36,6 +36,14 @@ with attribution to OpenStreetMap contributors.
 | Hôtel de Ville de Bruxelles | Samuel Prout and E. J. Roberts, [1831 street elevation print](https://www.loc.gov/item/2003677521/); Photoglob, [*L'Hôtel de Ville*, c.1890](https://www.loc.gov/item/2017659127/), Library of Congress, public domain. | The [building summary](https://en.wikipedia.org/wiki/Brussels_Town_Hall) gives the 96 m apex and the square-base/octagonal-lantern structure. The [IWM September 1944 film catalogue](https://www.iwm.org.uk/collections/item/object/1060021409) records the town hall balcony and square in use immediately after liberation. The slate and weathered grey-beige masonry are a prewar tonal interpretation, not a reconstruction of wartime flags or a verified 1944 colour match. |
 | Abbaye aux Hommes, Caen | [Saint-Étienne plan, University of Michigan](https://quod.lib.umich.edu/h/hiaaic/x-BF276D/BF276D), CC0 collection. | The [building summary](https://fr.wikipedia.org/wiki/%C3%89glise_Saint-%C3%89tienne_de_Caen) gives 20.8 m under the nave vault and 80/82 m west spires. The [National Army Museum's 1944 catalogue](https://collection.nam.ac.uk/detail.php?acc=1975-03-63-18-144) records Saint-Étienne in bombed Caen; the [civilian refuge account](https://france3-regions.franceinfo.fr/normandie/calvados/caen/quand-bataille-caen-poussait-habitants-se-refugier-abbaye-aux-hommes-1480293.html) documents the church and reused convent/lycée sheltering civilians in June–July. [Normandy Tourism](https://en.normandie-tourisme.fr/discover/heritage-architecture/architecture-in-normandy/golden-caen-stone/) identifies the abbey's warm Caen limestone. The model shows the standing complex in weathered stone and dark slate; surrounding destruction and shelter markings are not reconstructed. |
 | Château de Chambord | Jacques Androuet du Cerceau, [plan c.1560, BnF](https://passerelles.essentiels.bnf.fr/fr/explorer/ace2ef51-2853-4c6b-b191-34e2ce19708a-chambord-un-plan-sous-signe-4), and [Photoglob photochrom, 1890–1906, LOC](https://www.loc.gov/item/2017659781/), public domain. | The BnF gives the 44 m keep square and 20 m corner towers; the [published summary](https://www.wikiwand.com/en/articles/Chateau_of_Chambord) gives the 56 m highest point. The [Domaine's 1939–45 history](https://www.chambord.org/en/le-domaine/histoire-et-patrimoine/histoire-de-chambord/chambord-1939-1945) records the art depot and the château being spared in August 1944. The photochrom shows muted cream-grey stone, very dark roofs and the canal-side revetment; those are not exact 1944 colours. The canal edge is modelled, not a speculative wet moat around all four sides. |
+| Notre-Dame de Laon | Villard de Honnecourt, [tower plan and elevation, 13th century, BnF](https://essentiels.bnf.fr/fr/image/23fe62a9-7a39-4520-81a2-8c86a52c4f3b-eglise-laon-plan-la-tour-detail-un-clocheton-figure-barbue-1), and [anonymous west-front photograph, c.1911](https://commons.wikimedia.org/wiki/File:Laon.Cath%C3%A9drale_Notre-Dame_de_Laon,_vers_1911.jpg), public domain. | The [survey dimensions](https://de.wikipedia.org/wiki/Kathedrale_von_Laon) give 110.5 m church length, 56 m transept, 56 m west and north towers, 60.5 m south tower, 42 m lantern and a 24 m nave vault. The dark recesses and mottled stone of the historic west front inform the weathered tan-grey and dark slate rather than clean cream stone. The [survival account](https://museedupatrimoine.fr/voir-patrimoine?id=320&lang=en) records the cathedral being saved in 1944. The oxen, two south ranges and northern retaining wall are simplified; the plateau comes from terrain, not a raised mesh plinth. |
+| Saint-Étienne de Metz | [Dehio and von Bezold's plan, 1902](https://commons.wikimedia.org/wiki/File:MetzDB364.jpg), and [anonymous hand-coloured photograph c.1900, private collection](https://commons.wikimedia.org/wiki/File:Cath%C3%A9rale_Metz_1900.jpg), public domain. | The [architectural survey](https://monumentshistoriques.free.fr/cathedrales/metz/architecture.html) gives 136 m exterior length, a 41 m nave vault, 88 m Mutte and 69 m Chapitre, the latter without a tall spire. The shell rises above the interior vault. [Images de Lorraine](https://www.imagesdelorraine.org/cathedrale-metz/) identifies yellow Jaumont limestone. The coloured print is tonal guidance for darkened ochre walls against slate and deep glazing, not a measured wartime swatch. No speculative raid damage or wartime glazing pattern. |
+| Notre-Dame de Bayeux | [Archives nationales restoration plan, 1881](https://picryl.com/media/plan-de-la-cathedrale-bayeux-1881-archives-nationales-france-376d66), [Photoglob photochrom c.1890–1900, LOC](https://www.loc.gov/item/2001697569/), and [Jim Christie's 27 June 1944 photograph B6058](https://commons.wikimedia.org/wiki/File:British_troops_marching_through_Bayeux_in_Normandy,_27_June_1944._B6058.jpg) (expired UK Crown copyright), public domain. | The [published measurements](https://www.wikiwand.com/fr/articles/Cath%C3%A9drale_de_Bayeux) give a 23.3 m vault and west spires up to 76.6 m; the [restoration chronology](https://monumentshistoriques.free.fr/cathedrales/bayeux/chronologie.html) identifies the 1866 octagonal upper stage and copper dome. The model rounds the central apex to 75 m. The [museum's liberation history](https://www.bayeuxmuseum.com/en/memorial-museum-battle-of-normandy/your-visit/niveau-3/bayeux-liberated-7-june-1944/) and B6058 confirm the intact skyline. Warm weathered stone is based on the photochrom's tone and the darker 1944 photograph; muted green copper is a material inference. |
+| Utrecht Domtoren and Domkerk | S. Muller Fz., [*De Dom van Utrecht*, plate I, 1906, HUA 214423](https://picryl.com/media/hua-214423-plattegrond-van-de-domkerk-de-domtoren-de-kloostergang-en-het-kapittelhuis-d78856), and [anonymous Zadelstraat view, 1925–35, Het Utrechts Archief](https://hetutrechtsarchief.nl/beeldmateriaal/detail/17cc45b7-c373-5b90-8294-698cde3b4662), public domain; A. van de Pol, [Domplein and Servetstraat, c.1930, Het Utrechts Archief 55880](https://archive.org/details/het-utrechts-archief-55880), CC BY 4.0, streetscape only. | The operator's [timeline](https://www.domtoren.nl/en/the-story/timeline/) records the 1674 loss of the nave and the 1901–1930 restoration to 112.32 m. The church is placed separately from the tower with its own ground datum. Its ~40 m roof and small flèche are estimates. The Zadelstraat photograph shows relatively pale tracery and ledges against dark recesses. Red-brown brick, buff dressings and dark roof are material interpretations, not exact 1944 colour values. |
+| Gent Belfort, Lakenhalle, Sint-Baafs and Sint-Niklaas | Jules De Bruycker, [*Placing the Dragon atop the Ghent Belfry*, 1914, MSK Gent 1914-Q](https://www.mskgent.be/en/collection/1914-Q); Pierre François de Noter, [*La Cathédrale Saint-Bavon et le Reep*, 1831, MSK Gent 1975-U](https://www.mskgent.be/fr/collection/1975-u); [Photoglob view of Sint-Niklaas, c.1890–1900](https://commons.wikimedia.org/wiki/File:Sint-Niklaaskerk,_Gent2.jpg), public domain. The older photograph predates the 1913 Belfort crown and is used only for Sint-Niklaas. | The [91 m Belfort height](https://en.wikipedia.org/wiki/Belfry_of_Ghent), [Visit Gent](https://visit.gent.be/en/see-do/ghent-belfry) dragon and attached hall, and [heritage inventory](https://inventaris.onroerenderfgoed.be/erfgoedobjecten/24556) eleven-bay hall establish the three-volume ensemble. St Bavo's tower is [89 m](https://gentmania.be/de-3-torens-van-gent/); St Nicholas's 61 m apex is an estimate, with the crossing lantern and Tournai bluestone confirmed by [Visit Gent](https://visit.gent.be/en/see-do/st-nicholas-church). The individual weathered warm-grey, buff and darker bluestone palettes follow the period views and fabric; not calibrated 1944 hues. |
+| Sint-Rombout, Mechelen | [Neurdein postcard of the exterior after the 1914 bombardment](https://commons.wikimedia.org/wiki/File:La_Cath%C3%A9drale_de_Malines_apr%C3%A8s_le_bombardement,_1914.jpg), and [1914 pre-damage clock photograph, LOC](https://www.loc.gov/item/2019632016/), public domain. | [Visit Mechelen](https://www.visitmechelen.be/de/st-romboutskathedrale) gives 97 m for the unfinished tower. The [heritage inventory](https://inventaris.onroerenderfgoed.be/aanduidingsobjecten/5121) identifies the medieval west tower and nave. The warm grey-brown, dark roof and standing masonry follow the tonal separation in the old view; the model does not import the 1914 rubble foreground, modern skywalk or reconstruct the damaged clock remnants. |
+| Château de Chenonceau | Jacques Androuet du Cerceau, [main-block engraving and plan, 1579](https://www.wga.hu/html_m/a/androuet/jacques/chenonc1.html), public-domain original; Séraphin-Médéric Mieusement, [c.1875 albumen print, Getty 107GGH](https://www.getty.edu/art/collection/object/107GGH), public-domain original / Getty Open Content. | The [château](https://www.chenonceau.com/chateau-renaissance/pieces/) identifies the five arches, main block and detached Tour des Marques; the [gallery](https://www.worldhistory.org/image/18771/gallery-of-the-chateau-de-chenonceau/) is 60 × 6 m internally, not the outer deck width. The ~22 m ridges are exterior estimates. Aged warm stone and dark slate are inferred from the fabric and historic tonal contrast, not the albumen tint. The [wartime account](https://actu.fr/histoire-patrimoine/monuments/le-role-secret-et-meconnu-joue-par-le-chateau-de-chenonceau-pendant-la-seconde-guerre-mondiale_63484230.html) records limited 1940 roof/stair damage and loss of chapel glass in July 1944; the standing outline is modelled, not the individual damaged panes. |
+| Rochester Castle and Cathedral | [Castle photochrom, LOC 2002708076](https://www.loc.gov/item/2002708076/) and [cathedral photochrom, LOC 2002708075](https://www.loc.gov/item/2002708075/), c.1890–1900; G. H. Palmer, [*The Cathedral Church of Rochester*, plan and plates](https://www.gutenberg.org/files/25084/25084-h/25084-h.htm), public domain. | The [castle description](https://www.english-heritage.org.uk/visit/places/rochester-castle/history/description/) establishes a roofless keep and surviving wall; published heights [differ between 34 m and 38 m](https://architect-atlas.com/buildings/rochester-castle/). The model uses the brief's 34 m apex and the ~21 m main square. The cathedral's [spire history](https://www.rochestercathedral.org/spire) supersedes the older photochrom's pinnacle-only crown: the 1904 spire is represented at an estimated 50 m. The two prints show the subdued grey-buff rubble/dressings distinction; the model does not reproduce exact wartime staining. |
 
 | Round-one rework | Additional source and how it was used |
 | --- | --- |
@@ -296,6 +304,109 @@ from the roofs; Caen's paired spires did not read as a pair; and
 Chambord's keep and enclosure did not separate from the estate.
 The far LODs are present in all eight GLBs, but recognisability at
 5–10 km remains unverified beyond these failed views.
+
+### Authored landmarks batch 5
+
+The twelve GLBs use colour-only PBR (zero textures, 44,709,036 bytes total).
+`tools/blender/landmarks/check_fit.py` measures LOD0 plan intersection over union
+against the catalogue OSM ring. Δ is the mesh centroid minus the ring centroid
+in metres (east, north). Base elevations are from the streamed game logs, not
+survey altitudes; footings are the deepest mesh points below those bases.
+
+| Asset | LOD0 / LOD1 / LOD2 tris | GLB bytes | IoU / Δ (m) | Base MSL / footing (m) |
+| --- | ---: | ---: | --- | ---: |
+| Laon | 77,271 / 35,709 / 14,366 | 7,133,356 | .8584 / −1.464, +1.785 | 181.5 / 15 |
+| Metz | 60,038 / 25,292 / 9,581 | 5,331,644 | .8936 / −2.000, −2.175 | 183.2 / 12 |
+| Bayeux | 62,165 / 26,163 / 9,468 | 5,493,248 | .9074 / +.619, −.665 | 50.8 / 11 |
+| Utrecht Domtoren | 9,248 / 5,752 / 3,396 | 980,660 | .9385 / −.001, −.022 | 9.0 / 3 |
+| Utrecht Domkerk | 34,097 / 13,251 / 3,870 | 2,727,168 | .8812 / −.610, +.489 | 16.2 / 10 |
+| Gent Belfort + Lakenhalle | 22,346 / 11,626 / 6,000 | 2,140,756 | .2289 / +13.506, +3.960 | 9.8 / 6 |
+| Gent Sint-Baafs | 53,040 / 21,990 / 7,515 | 4,657,504 | .9112 / +.359, +.020 | 13.6 / 8 |
+| Gent Sint-Niklaas | 42,494 / 17,208 / 5,699 | 3,701,320 | .9133 / +.503, −.366 | 8.6 / 7 |
+| Mechelen | 53,118 / 22,164 / 7,737 | 4,684,308 | .9300 / +.814, −.277 | 5.5 / 8 |
+| Chenonceau | 17,971 / 14,199 / 9,251 | 2,217,304 | .7433 / −1.502, +1.693 | 52.9 / 9 |
+| Rochester Castle | 12,121 / 9,093 / 4,469 | 1,379,724 | .2473 / −1.532, −20.657 | 15.5 / 15 |
+| Rochester Cathedral | 49,348 / 19,614 / 6,273 | 4,262,044 | .9055 / +.170, −.638 | 13.1 / 10 |
+
+Nine models meet .85. Gent's denominator is the tower ring, not the attached
+Lakenhalle (`way/501469592`). Rochester compares the keep and ward to the
+curtain relation (`relation/3174519`); the keep is placed from
+`relation/11949698`. The offsets in those two rows are for the whole model, not
+tower displacement. Chenonceau's ring includes the gallery and main block but
+not the detached Marques tower and approach; the simplified apron, chapel and
+piers also contribute. These three scores are not passes.
+
+| Ensemble | Precinct cleared of generic buildings, trees and corresponding obstacles | Far-profile cue |
+| --- | --- | --- |
+| Laon | Ridge close, episcopal ranges and north retaining edge | Five tower crowns and flat east end |
+| Metz | Cathedral terrace and forecourt | Mutte spire, square Chapitre and high nave |
+| Bayeux | Cathedral close and west approach | Paired west spires and copper lantern |
+| Utrecht | Tower base and former nave plaza; separate Domkerk footprint and close | Tall stepped Domtoren and lower choir/transept; no invented nave |
+| Gent | Belfort and hall square; separate Sint-Baafs and Sint-Niklaas closes | Belfry crown, square west tower and shorter crossing lantern |
+| Mechelen | Tower square and church margins | Wide, flat-topped unfinished tower over the nave |
+| Chenonceau | Approach and apron, tower forecourt and gallery crossing | Roofed bridge/gallery and roof masses; no water proxy |
+| Rochester | Curtain and interior ward; separate cathedral close | Roofless keep and turrets against a separate pointed spire |
+
+The existing procedural landmark obstacles remain; the authored GLBs are not
+collision meshes. Laon's north wall and Rochester's curtain use below-grade
+extensions against the actual slopes, rather than flattening the terrain. At
+Chenonceau the river occupies the open arches; the terrain patch and streamed
+water still determine the bank line.
+
+#### Guarded local bundle updates
+
+`build_structures.py --landmarks-only` followed by `check_structures.py --digest`
+reported zero issues in every region. Records and meshes below are the checker's
+totals. Removing the nine new `model` fields and the three new non-suppressing
+anchors from the final catalogues reproduces all five pre-update catalogues
+byte-for-byte using the writer's JSON format.
+
+| Region | Cells / blocks | Records / meshes | Landmarks before → after | Digest (SHA-256) / files |
+| --- | ---: | ---: | ---: | --- |
+| Champagne–Lorraine | 13,653 / 967 | 3,002,434 / 38,750 | 11 → 11 | `b9d255cbe9ab4b89d0376851bb3fb87c09c64bb771d5217ec94542eb7a071f95` / 14,622 |
+| Seine–Cotentin | 9,792 / 648 | 3,122,166 / 35,998 | 9 → 9 | `c9cb8dba668ee518b53c55311114b043d9d6376fb26588d27c32acf94fd40737` / 10,442 |
+| Low Countries | 14,440 / 1,019 | 7,390,412 / 97,686 | 22 → 24 | `9877fb6b96f2e141ffd17e25a8a471a81e209ced78f6e0a8eaf4abc755ee3741` / 15,461 |
+| Loire | 23,067 / 1,487 | 6,428,434 / 103,896 | 23 → 23 | `7686e223eadf090992c76499fca14a316cf9476ec6d67f347c987139de5bb862` / 24,556 |
+| England Southeast | 6,941 / 463 | 4,128,448 / 31,335 | 11 → 12 | `560191b8a6c3af63cc9882e9201a18f41c8fbfa695eb874497da1b351dafbc31` / 7,406 |
+
+#### Close and skyline review
+
+These are real-GPU captures (Godot 4.7.2 Mono, Vulkan Forward+, Radeon RX
+9060 XT) at 1280 × 720, JPEG quality 82, and 70° gameplay FOV. Close poses
+start at 300 m horizontal range. To reproduce them, use
+`tools/capture_landmark_visibility.py after <scratch> --close-side front`
+and repeat with `reverse`. For the far pair use
+`--landmarks laon-cathedral utrecht-dom --ranges 5 10` instead.
+
+| Ensemble | Close review |
+| --- | --- |
+| Laon | [West](../media/structures/w5-laon-cathedral-front.jpg): rose window and paired open crowns rise above the surrounding roofs. [Reverse](../media/structures/w5-laon-cathedral-reverse.jpg): the lantern, transept towers and retaining edge explain the ridge setting, but the close is partly shaded and meets simplified city buildings. The oxen are small accents, not individually legible at this range. |
+| Metz | [Front](../media/structures/w5-metz-cathedral-front.jpg): Jaumont-toned wall, tall dark glazing, flyers and taller Mutte are distinct. [Reverse](../media/structures/w5-metz-cathedral-reverse.jpg): the high nave still reads; shade reduces window contrast. |
+| Bayeux | [West](../media/structures/w5-bayeux-cathedral-front.jpg): paired spires frame the copper lantern. [Reverse](../media/structures/w5-bayeux-cathedral-reverse.jpg): lantern and spires separate clearly; neighbouring roofs partly screen lower walls. |
+| Utrecht | [Front](../media/structures/w5-utrecht-dom-front.jpg): detached tower stands above the square. [Reverse](../media/structures/w5-utrecht-dom-reverse.jpg): the former nave reads as open ground between the tower and Domkerk choir/transept; surrounding generic buildings obscure parts of the low perimeter. |
+| Gent | [Front](../media/structures/w5-ghent-belfort-front.jpg): three masses separate but the shadowed Lakenhalle is subdued. [Reverse](../media/structures/w5-ghent-belfort-reverse.jpg): lantern, belfry and cathedral tower form the three-height skyline; the dragon is too small to identify in the full frame. There is also a small unrelated-looking bright streak in the sky whose source was not diagnosed. |
+| Mechelen | [Front](../media/structures/w5-mechelen-st-rumbold-front.jpg): the broad flat crown, buttressed tower and open square read clearly. [Reverse](../media/structures/w5-mechelen-st-rumbold-reverse.jpg): the nave sits low beside the tower; the untextured square looks plain. |
+| Chenonceau | [Front](../media/structures/w5-chenonceau-front.jpg): the gallery spans visibly open arches with moving river water; the main block and detached tower read beyond the apron. [Higher reverse](../media/structures/w5-chenonceau-reverse.jpg): clears the foreground canopy and shows the crossing and forecourt, but the shaded arches are less distinct. |
+| Rochester | [River side](../media/structures/w5-rochester-castle-front.jpg): roofless keep and turrets rise from the curtain and slope above the Medway. [Reverse](../media/structures/w5-rochester-castle-reverse.jpg): the cathedral's pointed spire is visibly separate; the castle ward and parts of the curtain are simplified. |
+
+Both authored sites loaded on cold starts at 5 and 10 km. From 172° and
+135 m MSL, Laon at 5 km is a small, dark multi-tower mass on the ridge; at
+[10 km](../media/structures/w5-laon-cathedral-10km.jpg) the group is barely
+above the horizon and cannot be identified as Laon without knowing where to
+look. From 70° and 65 m MSL, Utrecht at 5 km is a fine vertical mark above
+the roofs, not an identifiable Domtoren. At
+[10 km](../media/structures/w5-utrecht-dom-10km.jpg) it is lost in the skyline
+at normal framing. Crops helped locate the silhouettes but do not clear the
+5–10 km recognition gate. Profiles were added for all twelve assets, but no
+far recognition claim is made for the six other ensembles.
+
+The missing-GLB cold-start probe changed only Laon's model ID in a local
+catalogue and logged the expected warning and procedural cathedral (700 near,
+109 coarse triangles); the catalogue was then restored byte-for-byte.
+The structure Python suite passed 258 tests, including no-model byte stability;
+the separate visual/obstacle precinct-parity test also passed. `dotnet test`
+passed 635 tests, the game project built with no warnings or errors, licensing
+passed, and the isolated Normandy takeoff smoke test succeeded at 612 m.
 
 ### Visibility follow-up: 720p flight framing
 
