@@ -74,9 +74,16 @@ ODbL 1.0 and carries the OSM attribution.
 | `game/assets/landmarks/westminster-abbey.glb` | Original Blender geometry and colour-only PBR; W. J. Loftie's 1897 survey is public domain and not embedded. Abbey wartime and dimension references are facts only. | CC BY 4.0 | yes |
 | `game/assets/landmarks/tower-of-london.glb` | Original Blender geometry and colour-only PBR; historical/1911 plans are public domain and not embedded. Historic Royal Palaces/Britannica state and dimensions are facts only. | CC BY 4.0 | yes |
 | `game/assets/landmarks/battersea-power-station.glb` | Original Blender geometry and colour-only PBR from the OSM placement ring and factual dimensions. The *Survey of London* is a chronology and design reference only; no external art or texture is embedded. | CC BY 4.0 | yes |
+| `game/assets/landmarks/cologne-cathedral.glb` | Original Blender geometry and colour-only PBR. Boisserée's 1821–23 plates and the 24 April 1945 U.S. Army aerial photograph (NARA 531287, tone reference only) are public domain. No image is shipped. | CC BY 4.0 | yes |
+| `game/assets/landmarks/reims-cathedral.glb` | Original Blender geometry and colour-only PBR. The 1894 Leblanc plan and c.1826 Schinkel elevation and plan are public domain; published measurements and chronology are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/mont-saint-michel-abbey.glb` | Original Blender architecture, rock, and colour-only PBR; Corroyer and Gaucherel's 1877 plans and plates are public domain. Published heights and dates are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/rouen-cathedral.glb` | Original Blender geometry and colour-only PBR. Viollet-le-Duc's 1856 plan is public domain; the cathedral and Ministry of Culture measurements and chronology are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/canterbury-cathedral.glb` | Original Blender geometry and colour-only PBR; Withers's 1897 plan and plates are public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/dover-castle.glb` | Original Blender geometry and colour-only PBR. Layout reference: Ordnance Survey Kent LXVIII.14 (1898), public-domain original, CC BY digitization by the National Library of Scotland; no raster incorporated. | CC BY 4.0 | yes |
+| `game/assets/landmarks/strasbourg-cathedral.glb` | Original Blender geometry and colour-only PBR; the 1894 BnF plan and Viollet-le-Duc spire drawing are public domain. Fondation de l'Œuvre Notre-Dame dimensions and chronology are facts only. | CC BY 4.0 | yes |
 
 See [landmark references](art/landmark-references.md) for plate, plan, chronology
-and placement citations. No external image or texture ships with either model.
+and placement citations. No external image or texture ships with the models.
 
 ### Aircraft asset bundles
 
@@ -87,7 +94,7 @@ packages.
 
 | Path | What | Licence | Notes |
 | --- | --- | --- | --- |
-| `game/assets/aircraft/spitfire-mk9/model/` | Spitfire LF Mk IX LOD0, weathered camo, 4K normal/AO, ORM | CC BY 4.0 | in-house blockout, packed UV atlas |
+| `game/assets/aircraft/spitfire-mk9/model/` | Spitfire LF Mk IXc, MK392 JE-J: exterior, LODs, billboard, 4K albedo and normal, 2K packed ORM | CC BY 4.0 | Original geometry and paint; outline from [Marek Cel's CC0 Mk Vb drawing](https://commons.wikimedia.org/wiki/File:Supermarine_Spitfire_Mk_Vb_3-view.svg), adjusted for the Merlin 66. [Eduard 8281, p. 18](https://www.eduard.com/out/media/8281.pdf) consulted for IXc cover station, panel and walkway layout; no scans, decal art or photo pixels distributed. Lettering rasterized from the bundled OFL Black Ops One font. |
 | `game/assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb` | Spitfire LF Mk IX hero cockpit, original geometry and 2K instrument atlas | CC BY 4.0 | authored by the project; atlas labels rasterize [Aileron Regular](https://dotcolon.net/fonts/aileron/) (CC0) through Pillow; no font binary, pilot notes or reference photos shipped |
 | `game/assets/aircraft/bf109-g6/model/` | Bf 109 G-6 LOD0, RLM 74/75/76 paint, 4K normal, 2K AO, ORM | **CC BY-SA 4.0** | outlines traced from B. Huber's G-5 3-view (CC BY-SA 2.0 de); `bf109-g6/LICENSE` |
 | `game/assets/aircraft/bf109-g6/model/bf109-g6_cockpit.glb` | Bf 109 G-6 Erla hero cockpit, original geometry and 2K dial atlas | **CC BY-SA 4.0** | matches the exterior loft; labels rasterize Pillow's bundled Aileron Regular (CC0); no source photos, scans or font binary ship |
