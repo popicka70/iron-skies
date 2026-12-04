@@ -1,0 +1,24 @@
+Iron Skies Messerschmitt Me 262 A-1a model and textures
+=======================================================
+
+The glTF models, textures and Blender source under
+game/assets/aircraft/me262-a1a/ and art/aircraft/me262-a1a/ are original
+in-house geometry. Their outlines are traced from the public-domain
+three-view in
+
+  "U.S. Army-Navy Journal of Recognition", September-December 1944, page 11,
+  published by the Bureau of Aeronautics of the U.S. Navy for the U.S. War
+  and Navy Departments; Internet Archive identifier USANJOR194409.
+  Public domain in the United States (17 U.S.C. 105).
+
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Attribution: "Iron Skies contributors, CC BY 4.0; outlines after the
+public-domain U.S. Army-Navy Journal of Recognition (1944)."
+
+The reference drawing itself is kept in docs/art/reference/me262-a1a/ with its
+own .LICENSE and is not shipped. Paint is original data
+(art/aircraft/me262-a1a/scheme.json) for Me 262 A-1a/R7 W.Nr. 500071
+"White 3", 9./JG 7, April 1945; generic Balkenkreuz only, no tail swastika
+(repo rule).
