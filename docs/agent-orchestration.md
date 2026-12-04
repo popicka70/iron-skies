@@ -231,6 +231,8 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
+| Grey patches + mid ring | `iron-skies-wt/grey-fix` / `fix/terrain-grey-patches` | P+ Sol (cap 1500) | `grey-fix.md` | owner screenshot: grey land near water (blocky, persistent; not the 30 m tiles), blurry mid ring (120 m imagery; 30 m needs faster ring streaming) |
+| R14 Provence | `iron-skies-wt/r14` / `feature/0010-r14-provence` | **L local DeepSeek V4.1 Flash** | `r14.md` | Operation Dragoon region: structures + `water-provence-1944` pack |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
