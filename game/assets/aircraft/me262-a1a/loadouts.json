@@ -1,0 +1,35 @@
+{
+  "loadouts": [
+    {
+      "name": "24xr4m",
+      "releaseMode": "salvo",
+      "source": "Me 262 A-1a/R7 W.Nr. 500071 Rüstsatz 7: 24 R4M 'Orkan' 55 mm rockets on two wooden under-wing racks, 12 per wing (6 x 2), outboard of the nacelles. The Deutsches Museum record for 500071 states the aircraft received the wooden 24-rocket racks at Erding in April 1945; the racks are S5 stores, not fixed airframe geometry. Stations are body-frame estimates (origin at the CoG, +X forward, +Y right, +Z down).",
+      "stations": [
+        { "store": "r4m-orkan", "count": 1, "position": [0.10, -2.60, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [0.10, -2.90, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [0.10, -3.20, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [0.10, -3.50, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.30, -2.60, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.30, -2.90, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.30, -3.20, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.30, -3.50, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.70, -2.60, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.70, -2.90, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.70, -3.20, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.70, -3.50, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [0.10, 2.60, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [0.10, 2.90, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [0.10, 3.20, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [0.10, 3.50, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.30, 2.60, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.30, 2.90, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.30, 3.20, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.30, 3.50, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.70, 2.60, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.70, 2.90, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.70, 3.20, 0.95], "internal": false },
+        { "store": "r4m-orkan", "count": 1, "position": [-0.70, 3.50, 0.95], "internal": false }
+      ]
+    }
+  ]
+}

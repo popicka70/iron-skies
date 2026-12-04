@@ -8,7 +8,7 @@ namespace IronSkies.Game.World;
 /// Builds river ribbon meshes from the shared river data. The terrain has already been
 /// carved along the same lines, so the water sits a little above the channel bottom and
 /// the depth test keeps the banks in front naturally. UV carries the local width and
-/// flow speed, UV2 the downstream direction (spec 0014 shading pass).
+/// flow speed, UV2 the downstream velocity (spec 0014 shading pass).
 /// </summary>
 public sealed partial class RiverNetwork : Node3D
 {
@@ -77,9 +77,15 @@ public sealed partial class RiverNetwork : Node3D
                     if (!double.IsFinite(height))
                         return;
                     float y = (float)height + 1.2f;
+                    Vector3 a = Edge(start, y, 1), b = Edge(start, y, -1);
+                    Vector3 c = Edge(end, y, 1), d = Edge(end, y, -1);
+                    if (data.Waterways?.ClipLegacyRibbon(a, b, c, d, AddClipped) == true)
+                        return;
                     int baseIndex = vertices.Count;
-                    AddEdge(start, y);
-                    AddEdge(end, y);
+                    Add(a);
+                    Add(b);
+                    Add(c);
+                    Add(d);
                     indices.Add(baseIndex);
                     indices.Add(baseIndex + 1);
                     indices.Add(baseIndex + 2);
@@ -88,15 +94,24 @@ public sealed partial class RiverNetwork : Node3D
                     indices.Add(baseIndex + 2);
                 }
 
-                void AddEdge(double t, float y)
+                Vector3 Edge(double t, float y, int side)
                 {
                     double e = p0.X + t * de, n = p0.Y + t * dn;
-                    AddVertex(vertices, normals, uvs, uvs2,
-                        new Vector3((float)(e + pe * halfWidth), y, (float)-(n + pn * halfWidth)),
-                        width, flow);
-                    AddVertex(vertices, normals, uvs, uvs2,
-                        new Vector3((float)(e - pe * halfWidth), y, (float)-(n - pn * halfWidth)),
-                        width, flow);
+                    return new Vector3((float)(e + side * pe * halfWidth), y,
+                        (float)-(n + side * pn * halfWidth));
+                }
+
+                void Add(Vector3 position) =>
+                    AddVertex(vertices, normals, uvs, uvs2, position, width, flow);
+
+                void AddClipped(Vector3 a, Vector3 b, Vector3 c)
+                {
+                    indices.Add(vertices.Count);
+                    indices.Add(vertices.Count + 1);
+                    indices.Add(vertices.Count + 2);
+                    Add(a);
+                    Add(b);
+                    Add(c);
                 }
             }
 
@@ -134,7 +149,7 @@ public sealed partial class RiverNetwork : Node3D
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             ExtraCullMargin = 4_000_000.0f,
         });
-        GD.Print($"Rivers: {lines} lines, {vertices.Count / 4} ribbon segments (carved)");
+        GD.Print($"Rivers: {lines} lines, {indices.Count / 3} legacy ribbon triangles");
     }
 
     private static void AddVertex(
@@ -144,6 +159,6 @@ public sealed partial class RiverNetwork : Node3D
         vertices.Add(vertex);
         normals.Add(Vector3.Up);
         uvs.Add(new Vector2(width, 0.85f));
-        uvs2.Add(flow);
+        uvs2.Add(flow * 0.85f);
     }
 }

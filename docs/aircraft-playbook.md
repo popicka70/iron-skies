@@ -1234,6 +1234,63 @@ is **31 MB**.
     view's drawn extended nose wheel is erased the same way (the score renders
     gear-up). Record the rect, its size and both silhouettes.
 
+64. **A single jet altitude exponent cannot fit both the 6 km speed and the
+    ceiling; add the curvature parameter.** The Ar 234's σ^0.70 fit the 6,000 m
+    speed but over-predicted the 0.5 m/s ceiling by ~1,650 m (lesson 61).
+    `jetThrustAltitudeCurvature` c makes the exponent `k + c·(1 − σ)`; the
+    default 0 keeps the single exponent byte-identical (the Ar 234 take-off
+    hash `311F34BFFDD72841` and the fixture tests unchanged), while k ≈ 0.375 /
+    c ≈ 0.75 fits the Me 262's 830 km/h at sea level, 860 km/h at 6,000 m and
+    the 11,450 m ceiling. The effective exponent is ~0.72 at 6 km and ~0.97 at
+    the ceiling, so it stays in the measured 0.7–0.8 band where it matters.
+    Fit the sea-level speed with the ram slope (0.444 here), then k/c with the
+    6 km speed and the ceiling; do not lower the wing drag to chase the ceiling
+    (it breaks the speed). Add a fixture test for c = 0 and a data test for the
+    fitted type.
+65. **A solid card's panel frame is not the airframe.** The Army-Navy Journal
+    page has a black border around the whole recognition panel. A crop that
+    includes it leaves a full-height line in the mask, sets the metric bounding
+    box and shrinks the aircraft in the final resample (the Me 262 top mask
+    first came out 7.56 m long with 3 m of empty margin before the frame was
+    cropped out). Crop 2–3 px inside the frame, or erase the frame in a
+    per-view clean source, and check that the mask's first and last ink
+    row/column are the wing tip, nose and tail, not the frame — the same test
+    as the callout version in lesson 24.
+66. **A tier-A airframe with the hero cockpit deferred needs a visible
+    fallback panel, not just a tub.** The Me 262's canopy is glass over a
+    closed metal fuselage top, so a dark tub under the skin is invisible from
+    the cockpit eye: the first shot showed the brown nose and no panel. Put the
+    simple panel and a coaming above the metal top (model z 0.30–0.46 here),
+    keep the origin at the real CoG with a per-id `Main.cs` eye, and look at the
+    shot; keep the `Canopy`/`CockpitInterior` contract for the later hero fit.
+    This is the tier-B fallback with the contract nodes, not a tier-A hero
+    frame.
+
+67. **A recognition card can be too stylised to be the shape authority; measure the
+    drawing itself against the published angles first.** The Me 262 A-1a was first
+    lofted from a public-domain *army-navy recognition* panel and scored 0.932/0.936 -
+    and still read as a straight, constant-chord plank, because the card itself draws a
+    ~15 deg outer leading edge (0.92 m over 3.4 m; 9 deg root-to-tip), short nacelle
+    pods and a rectangular tailplane against the published 18.5 deg, 3.9 m nacelle with
+    a 1.5 m forward lip and tapered 3.8 m tail. **A high IoU against a bad drawing is
+    not acceptance.** Before lofting, measure on the mask: outer leading-edge sweep,
+    trailing-edge sweep, root/tip chord, nacelle length and forward lip, tailplane span
+    and taper, and the drawn span/length ratio; compare each with the published figures
+    (Radinger & Schick 1996; the Kookaburra technical manual dimensions table). If two
+    or more disagree by more than a few percent, find another drawing - a recorded
+    CC BY-SA general arrangement (ADR-0010 exception, as for the Bf 109 G-6 and Ar 234)
+    beats an honest model of a dishonest drawing. Record the measured numbers and the
+    licence search (what was checked and rejected) in `aircraft-references.md` and the
+    sibling `.LICENSE`.
+68. **A `Curve` anchor at a station that still has a raw sample is silently ignored
+    when the raw value is larger.** `aircraft_blueprint.Curve` sorts `(y, value)` pairs,
+    so an anchor written at the same y as a retained raw sample competes by value, not
+    by intent: `(3.85, 0.03)` followed by `(3.85, 0.138)` keeps 0.138. That is why the
+    Me 262's nose half-width stayed at the smoothed mask value instead of the hand
+    anchor. Put anchors **inside** a `windows` range (the window removes the raw samples)
+    or at a station with no raw sample; when an anchor and a sample disagree, check the
+    curve's own `ys`/`vs` tail, not just the final IoU.
+
 ---
 
 ## 10. References

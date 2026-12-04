@@ -68,6 +68,7 @@ public sealed partial class TerrainWorld : Node3D
     private CarvedTerrain? _profiledTerrain;
     private WaterwayData? _waterwayData;
     private WaterwayStreamer? _waterways;
+    private FarWaterMask? _farWater;
     private Vector3 _sunDirection = new(-0.426f, 0.669f, 0.609f);
     private Color _sunColour = new(1.0f, 0.94f, 0.82f);
     private float _sunEnergy = 1.4f;
@@ -124,7 +125,16 @@ public sealed partial class TerrainWorld : Node3D
         if (_waterways is not null && _waterwayData is not null)
         {
             _riverMaterial = CreateWaterMaterial();
-            _waterways.Build(_waterwayData, _riverMaterial);
+            bool useMask = !_legacyFar && DisplayServer.GetName() != "headless";
+            if (useMask)
+            {
+                _farWater = new FarWaterMask { Name = "FarWaterMask" };
+                AddChild(_farWater);
+                _farWater.Build(_waterwayData, _material);
+                if (_renderOrigin is { } origin)
+                    _farWater.SetRenderOrigin(origin);
+            }
+            _waterways.Build(_waterwayData, _riverMaterial, useMask);
         }
         ConfigureInsets();
         GD.Print($"Terrain: {_mapSizeMeters / 1000} km, {_chunksPerAxis}×{_chunksPerAxis} "
@@ -206,6 +216,7 @@ public sealed partial class TerrainWorld : Node3D
     {
         _focus = focus;
         _waterways?.SetFocus(focus.X, -focus.Z);
+        _farWater?.SetFocus(focus.X, -focus.Z, _outerViewMeters);
 
         if (_patchManager is not null)
         {
@@ -720,6 +731,7 @@ public sealed partial class TerrainWorld : Node3D
         material.SetShaderParameter("normal_b", broad);
         ApplyWaterEnvironment(material);
         ApplyWaterOrtho(material);
+        ApplyRiverOrigin(material);
         return material;
     }
 
@@ -732,11 +744,7 @@ public sealed partial class TerrainWorld : Node3D
 
     private void ApplyWaterEnvironment(ShaderMaterial material)
     {
-        material.SetShaderParameter("sun_direction", _sunDirection);
-        material.SetShaderParameter("sun_color", _sunColour);
-        material.SetShaderParameter("sun_energy", _sunEnergy);
-        material.SetShaderParameter("sky_top", _skyTop);
-        material.SetShaderParameter("sky_horizon", _skyHorizon);
+        ApplyWaterLighting(material);
         double rad = _windFromDegrees * Math.PI / 180.0;
         // Meteorological "from" direction -> world XZ direction the air moves to.
         material.SetShaderParameter("wind_dir", new Vector2(
@@ -751,9 +759,16 @@ public sealed partial class TerrainWorld : Node3D
             material.SetShaderParameter("ortho_enabled", 0.0f);
             return;
         }
+
         material.SetShaderParameter("ortho_tex", _orthoTexture);
         material.SetShaderParameter("ortho_rect", MapRect());
         material.SetShaderParameter("ortho_enabled", 1.0f);
+    }
+
+    private void ApplyRiverOrigin(ShaderMaterial material)
+    {
+        material.SetShaderParameter("river_render_origin", new Vector2(
+            (float)(_renderOrigin?.East ?? 0), (float)-(_renderOrigin?.North ?? 0)));
     }
 
     /// <summary>
@@ -771,8 +786,19 @@ public sealed partial class TerrainWorld : Node3D
         _skyHorizon = skyHorizon;
         if (_riverMaterial is not null)
             ApplyWaterEnvironment(_riverMaterial);
+        if (_farWater is not null)
+            ApplyWaterLighting(_material);
         if (_seaMaterial is not null)
             ApplyWaterEnvironment(_seaMaterial);
+    }
+
+    private void ApplyWaterLighting(ShaderMaterial material)
+    {
+        material.SetShaderParameter("sun_direction", _sunDirection);
+        material.SetShaderParameter("sun_color", _sunColour);
+        material.SetShaderParameter("sun_energy", _sunEnergy);
+        material.SetShaderParameter("sky_top", _skyTop);
+        material.SetShaderParameter("sky_horizon", _skyHorizon);
     }
 
     /// <summary>Surface wind for wind-driven lake and sea ripples (visual only).</summary>
@@ -817,6 +843,7 @@ public sealed partial class TerrainWorld : Node3D
     public void SetRenderOrigin(RenderOrigin origin)
     {
         _renderOrigin = origin;
+        _farWater?.SetRenderOrigin(origin);
         if (_material is null)
         {
             return;
@@ -829,7 +856,10 @@ public sealed partial class TerrainWorld : Node3D
         if (_seaMaterial is not null)
             ApplyWaterOrtho(_seaMaterial);
         if (_riverMaterial is not null)
+        {
             ApplyWaterOrtho(_riverMaterial);
+            ApplyRiverOrigin(_riverMaterial);
+        }
         // Force the inset pass to re-apply its rects instead of early-returning on
         // the unchanged inset key.
         _insetKey = "";
