@@ -481,8 +481,12 @@ overlapping the authored precincts.
 
 #### Authored landmark visibility follow-up
 
-- [ ] In progress: measure the authored far silhouettes at normal FOV and preserve
-  their identifying features at distance.
+- [x] Measure the authored far silhouettes and add skyline LODs and bounded
+  viewport-aware emphasis (`16b60db`). See the
+  [720p/70° captures and measurements](../art/landmark-references.md#visibility-follow-up-720p-flight-framing).
+- [ ] Meet the full 5–30 km type-recognition matrix. The 5 km Eiffel result
+  improves clearly, but the long-range views and several shorter approaches
+  still lack a distinctive shape at normal framing.
 - [x] Clear eight authored precincts in the visual streamers without rewriting
   installed bundles or changing the authoritative obstacle field. See
   [architecture](../architecture/structures.md#landmarks-design-for-spec-0009-step-13).
@@ -579,6 +583,8 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 - 2026-12-04 — visual precincts — eight opt-in model polygons filter structure
   and forest instances without rebuilding bundles or changing obstacle data.
+- 2026-12-04 — `16b60db` — six far silhouettes rebuilt, both close LODs preserved;
+  measured Paris and Cologne frame times and recorded the remaining recognition gap.
 
 - 2026-11-28 — `20f6730` — spec created: tiers, pipeline sub-tasks P1–P12, regions
   R01–R20, Tier B C1–C4, playbook.

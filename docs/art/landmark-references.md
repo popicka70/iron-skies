@@ -296,3 +296,146 @@ from the roofs; Caen's paired spires did not read as a pair; and
 Chambord's keep and enclosure did not separate from the estate.
 The far LODs are present in all eight GLBs, but recognisability at
 5–10 km remains unverified beyond these failed views.
+
+### Visibility follow-up: 720p flight framing
+
+The fixed-camera pass uses the active Forward+ renderer at 1280×720, 70°
+vertical FOV, calm weather, windowed, VSync off. Camera and target coordinates
+are fixed before and after; the named distances are horizontal. Reproduce from
+the corresponding base / changed revision, with the installed structures
+bundles left in place:
+
+```sh
+scratch="$HOME/.cache/iron-skies/landmark-vis"
+python3 tools/capture_landmark_visibility.py before "$scratch"
+python3 tools/capture_landmark_visibility.py after "$scratch"
+python3 tools/capture_landmark_visibility.py before "$scratch" --landmarks dover-castle --ranges 0.75
+python3 tools/capture_landmark_visibility.py after "$scratch" --landmarks dover-castle --ranges 0.75
+```
+
+**What was lost.** Every requested 5–30 km view uses the authored `LOD2`, not the
+procedural near/far fade or an automatically decimated import. Resident meshes
+were confirmed in the capture logs. At 720p/70°, the focal length is
+`360/tan(35°) = 514.13 px`; multiply a face-on feature's metre width by this
+number and divide by range in metres. Eiffel's 1.92 m upper chords covered
+0.20/0.10/0.05 px at 5/10/20 km. Amiens's 0.17 m spire ribs covered 0.009 px at
+10 km. Cologne's 0.42–1.52 m main ribs covered 0.007–0.026 px at 30 km, and the
+33.9 m gap between spire axes projected to at most 0.58 px at that distance
+before widening. The project uses FXAA with 3D MSAA off and no TAA; post-process
+AA cannot restore a sample a sliver never covered.
+
+The far authored surfaces use their imported PBR materials, not the
+procedural baked material. The calm run reported 80 km visibility, an outer
+range of 100 km and fog density 0.97, so the weather depth band starts at
+25 km. Fog cannot account for the disappearance at 5–20 km. The visible
+contrast also depended on the background: an interrupted dark Eiffel lattice
+blended into bright Parisian roofs in the 5 km view. The solid far mass uses
+dark matte iron and retains the standard environment fog. At (639, 357) in
+that pair, JPEG luma changes from 234 to 94 while a roof sample at (646, 357)
+changes from 234 to 228 (8-bit Pillow `L` conversion). A 100 m line sample
+from the continental detail stack (`HeightSource(..., include_region=False)`,
+before curvature and excluding trees/buildings) puts the minimum clear target
+height at 30.8 m MSL for Eiffel at 10 km, versus the 38.0 m model datum, but
+at 65.9/120.4 m MSL at 20/30 km. Low features can therefore be screened even
+when the apex is unobstructed. Reconstructing the far-only mesh from the
+polar grid, terrain bias and shader curvature ramp gives lower Eiffel cutoffs:
+26.2/63.5 m at 20/30 km. In this approximation the far mesh does not screen
+the 20 km shaft or 30 km apex. Amiens at 10 km and Cologne's spire tips at
+30 km also clear the bare-DEM test. These are terrain-only samples, not GPU
+depth measurements; foreground buildings and canopy can still screen detail.
+
+| Landmark | LOD2 triangles, before → after | Native height at 20 km (px) |
+| --- | ---: | ---: |
+| Eiffel | 8,188 → 420 | 8.02 |
+| Notre-Dame | 12,825 → 10,237 | 2.47 |
+| St Paul's | 16,044 → 16,044 | 2.85 |
+| Elizabeth Tower | 10,148 → 10,148 | 2.48 |
+| Cologne | 21,413 → 10,629 | 4.04 |
+| Mont-Saint-Michel | 19,468 → 19,468 | 4.03 |
+| Amiens | 15,208 → 14,048 | 2.90 |
+| Antwerp | 24,562 → 22,998 | 3.16 |
+| Chambord | 30,698 → 30,698 | 1.44 |
+| Strasbourg | 19,659 → 11,591 | 3.65 |
+
+Triangle counts are the `LOD2` GLB index counts divided by three, summed
+across primitives. The six revised GLBs shrink by 1,717,900 bytes total; their
+near and mid vertex attributes, indices and material payloads are unchanged.
+Native heights are GLB maximum Y above grade, without skyline scaling or
+occlusion. Close geometry and weather are unchanged.
+
+**Frame time.** On the Radeon RX 9060 XT (Forward+/Vulkan), median `frameMs`
+from the capture logs (`[telemetry]`, `tick >= 480`, `structPending == 0`):
+
+| Range | Paris / Eiffel (ms) | Cologne / Dom (ms) |
+| ---: | ---: | ---: |
+| 5 km | 4.585 → 4.315 (−0.270) | 2.60 → 2.46 (−0.14) |
+| 10 km | 3.790 → 3.805 (+0.015) | 2.27 → 2.31 (+0.04) |
+| 20 km | 2.65 → 2.65 (0.00) | 1.89 → 1.91 (+0.02) |
+| 30 km | 1.870 → 1.985 (+0.115) | 1.52 → 1.52 (0.00) |
+
+These are two or three settled once-per-second samples per view, not a
+worst-frame or percentile benchmark. None indicates a material steady-state
+cost on the tested views; small differences are not statistically resolved.
+
+**Visual verdict.** The full type-recognition matrix did not pass. Small
+centre insets were used to distinguish a changed pixel from background
+clutter, not to count recognition at normal framing. Sky dots away from the
+target are aircraft, not spires.
+
+| Landmark | 5 km, before → after | 10 km, before → after | 20 km (and 30 km), before → after |
+| --- | --- | --- | --- |
+| Eiffel | Broken lattice → continuous shaft, flare and open feet; recognisable. | Hard to locate → distinct dark taper; feet no longer separate confidently. | At 20 km, near-invisible → dark upright without the feet. At 30 km, both are weak skyline marks. |
+| Notre-Dame | Pale building mass → slightly stronger centre roof/spire; still blends into the city. | Roof clutter dominates both frames. | The stronger tower off-centre is Eiffel, not Notre-Dame; no reliable cathedral type read at the aim point. |
+| St Paul's | Pale dome and drum stand apart from the red roofs in both; little change. | Pale mark → slightly larger mark, no reliable dome. | Small pale roof-height mark in both. |
+| Elizabeth Tower | Low-contrast vertical loses its base in the Palace roofscape in both. | Narrow pale stroke remains, with no clock-tower crown read. | Slightly broader bright mark; type still ambiguous. |
+| Cologne | Dark cathedral → clearer paired points over the body. | Darker central mass; the two peaks do not separate reliably. | At 20 km both blend into the city. At 30 km two strokes separate in the after inset, not confidently at normal framing. |
+| Mont-Saint-Michel | Island cone and water gap read in both; the summit changes little. | Small island shape remains visible; the abbey does not resolve separately. | The mount blends into the shoreline band at 20 and 30 km despite the raised silhouette. |
+| Amiens | Pale mass → slightly stronger central projection, but the roofscape still wins. | Both show a town band, not a clear flèche. | No reliable tower or church type read in either. |
+| Antwerp | Small light feature over the red roofs in both; asymmetry is not clear. | The central mark changes little against the riverfront roofs. | A faint vertical is stronger after; neither frame establishes the cathedral type. |
+| Chambord | Dark keep roofs are screened by woodland in both. | Thin dark roof band; corner towers do not separate. | Both are dominated by the estate and terrain bands. |
+| Strasbourg | Brighter central projection after, but the single Gothic spire is not clearly isolated. | Pale spire/roof mark against green relief; changes are subtle. | A narrow light mark remains, without a distinctive crown in either. |
+
+The Dover pair keeps the same model and disables only the precinct resource
+for the before shot. The after view has fewer trees against the curtain
+and in the enclosure, while trees outside remain. Settled telemetry counts
+1,782 → 1,755 near trees (−27); mid instances stay at 7,407. This is a
+visual-only filter, not an obstacle-field change.
+
+**Matched frames.** Each row links to the original 1280×720 JPEGs (quality 82).
+
+| Landmark and range | Before | After |
+| --- | --- | --- |
+| Eiffel, 5 km | ![Before](../media/structures/vis-tour-eiffel-5km-before.jpg) | ![After](../media/structures/vis-tour-eiffel-5km-after.jpg) |
+| Eiffel, 10 km | ![Before](../media/structures/vis-tour-eiffel-10km-before.jpg) | ![After](../media/structures/vis-tour-eiffel-10km-after.jpg) |
+| Eiffel, 20 km | ![Before](../media/structures/vis-tour-eiffel-20km-before.jpg) | ![After](../media/structures/vis-tour-eiffel-20km-after.jpg) |
+| Eiffel, 30 km | ![Before](../media/structures/vis-tour-eiffel-30km-before.jpg) | ![After](../media/structures/vis-tour-eiffel-30km-after.jpg) |
+| Notre-Dame, 5 km | ![Before](../media/structures/vis-notre-dame-de-paris-5km-before.jpg) | ![After](../media/structures/vis-notre-dame-de-paris-5km-after.jpg) |
+| Notre-Dame, 10 km | ![Before](../media/structures/vis-notre-dame-de-paris-10km-before.jpg) | ![After](../media/structures/vis-notre-dame-de-paris-10km-after.jpg) |
+| Notre-Dame, 20 km | ![Before](../media/structures/vis-notre-dame-de-paris-20km-before.jpg) | ![After](../media/structures/vis-notre-dame-de-paris-20km-after.jpg) |
+| St Paul's, 5 km | ![Before](../media/structures/vis-st-pauls-cathedral-5km-before.jpg) | ![After](../media/structures/vis-st-pauls-cathedral-5km-after.jpg) |
+| St Paul's, 10 km | ![Before](../media/structures/vis-st-pauls-cathedral-10km-before.jpg) | ![After](../media/structures/vis-st-pauls-cathedral-10km-after.jpg) |
+| St Paul's, 20 km | ![Before](../media/structures/vis-st-pauls-cathedral-20km-before.jpg) | ![After](../media/structures/vis-st-pauls-cathedral-20km-after.jpg) |
+| Elizabeth Tower, 5 km | ![Before](../media/structures/vis-elizabeth-tower-5km-before.jpg) | ![After](../media/structures/vis-elizabeth-tower-5km-after.jpg) |
+| Elizabeth Tower, 10 km | ![Before](../media/structures/vis-elizabeth-tower-10km-before.jpg) | ![After](../media/structures/vis-elizabeth-tower-10km-after.jpg) |
+| Elizabeth Tower, 20 km | ![Before](../media/structures/vis-elizabeth-tower-20km-before.jpg) | ![After](../media/structures/vis-elizabeth-tower-20km-after.jpg) |
+| Cologne, 5 km | ![Before](../media/structures/vis-cologne-cathedral-5km-before.jpg) | ![After](../media/structures/vis-cologne-cathedral-5km-after.jpg) |
+| Cologne, 10 km | ![Before](../media/structures/vis-cologne-cathedral-10km-before.jpg) | ![After](../media/structures/vis-cologne-cathedral-10km-after.jpg) |
+| Cologne, 20 km | ![Before](../media/structures/vis-cologne-cathedral-20km-before.jpg) | ![After](../media/structures/vis-cologne-cathedral-20km-after.jpg) |
+| Cologne, 30 km | ![Before](../media/structures/vis-cologne-cathedral-30km-before.jpg) | ![After](../media/structures/vis-cologne-cathedral-30km-after.jpg) |
+| Mont-Saint-Michel, 5 km | ![Before](../media/structures/vis-mont-saint-michel-abbey-5km-before.jpg) | ![After](../media/structures/vis-mont-saint-michel-abbey-5km-after.jpg) |
+| Mont-Saint-Michel, 10 km | ![Before](../media/structures/vis-mont-saint-michel-abbey-10km-before.jpg) | ![After](../media/structures/vis-mont-saint-michel-abbey-10km-after.jpg) |
+| Mont-Saint-Michel, 20 km | ![Before](../media/structures/vis-mont-saint-michel-abbey-20km-before.jpg) | ![After](../media/structures/vis-mont-saint-michel-abbey-20km-after.jpg) |
+| Mont-Saint-Michel, 30 km | ![Before](../media/structures/vis-mont-saint-michel-abbey-30km-before.jpg) | ![After](../media/structures/vis-mont-saint-michel-abbey-30km-after.jpg) |
+| Amiens, 5 km | ![Before](../media/structures/vis-amiens-cathedral-5km-before.jpg) | ![After](../media/structures/vis-amiens-cathedral-5km-after.jpg) |
+| Amiens, 10 km | ![Before](../media/structures/vis-amiens-cathedral-10km-before.jpg) | ![After](../media/structures/vis-amiens-cathedral-10km-after.jpg) |
+| Amiens, 20 km | ![Before](../media/structures/vis-amiens-cathedral-20km-before.jpg) | ![After](../media/structures/vis-amiens-cathedral-20km-after.jpg) |
+| Antwerp, 5 km | ![Before](../media/structures/vis-antwerp-cathedral-5km-before.jpg) | ![After](../media/structures/vis-antwerp-cathedral-5km-after.jpg) |
+| Antwerp, 10 km | ![Before](../media/structures/vis-antwerp-cathedral-10km-before.jpg) | ![After](../media/structures/vis-antwerp-cathedral-10km-after.jpg) |
+| Antwerp, 20 km | ![Before](../media/structures/vis-antwerp-cathedral-20km-before.jpg) | ![After](../media/structures/vis-antwerp-cathedral-20km-after.jpg) |
+| Chambord, 5 km | ![Before](../media/structures/vis-chambord-5km-before.jpg) | ![After](../media/structures/vis-chambord-5km-after.jpg) |
+| Chambord, 10 km | ![Before](../media/structures/vis-chambord-10km-before.jpg) | ![After](../media/structures/vis-chambord-10km-after.jpg) |
+| Chambord, 20 km | ![Before](../media/structures/vis-chambord-20km-before.jpg) | ![After](../media/structures/vis-chambord-20km-after.jpg) |
+| Strasbourg, 5 km | ![Before](../media/structures/vis-strasbourg-cathedral-5km-before.jpg) | ![After](../media/structures/vis-strasbourg-cathedral-5km-after.jpg) |
+| Strasbourg, 10 km | ![Before](../media/structures/vis-strasbourg-cathedral-10km-before.jpg) | ![After](../media/structures/vis-strasbourg-cathedral-10km-after.jpg) |
+| Strasbourg, 20 km | ![Before](../media/structures/vis-strasbourg-cathedral-20km-before.jpg) | ![After](../media/structures/vis-strasbourg-cathedral-20km-after.jpg) |
+| Dover precinct, 750 m | ![Before](../media/structures/vis-dover-castle-0.75km-before.jpg) | ![After](../media/structures/vis-dover-castle-0.75km-after.jpg) |

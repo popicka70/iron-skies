@@ -54,9 +54,9 @@ def main():
             east = target_e - km * 1000 * math.sin(angle)
             north = target_n - km * 1000 * math.cos(angle)
             stem = scratch / f"vis-{name}-{km:g}km-{args.phase}"
-            png = stem.with_suffix(".png")
+            png = Path(f"{stem}.png")
             print(stem.name, flush=True)
-            with stem.with_suffix(".log").open("w") as log:
+            with Path(f"{stem}.log").open("w") as log:
                 subprocess.run(["pgrep", "-fa", "godot.*europe-1944"],
                                stdout=subprocess.DEVNULL, check=False)
                 subprocess.run([
@@ -71,7 +71,7 @@ def main():
                 ], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True,
                     timeout=180)
             subprocess.run(["magick", str(png), "-quality", "82",
-                            str(stem.with_suffix(".jpg"))], check=True)
+                            f"{stem}.jpg"], check=True)
             png.unlink()
 
 
