@@ -352,6 +352,11 @@ only the matching cell building boxes; procedural landmark hulls, bridges and th
 existing airfield clear zone are unchanged. Forest instances are not obstacle
 solids. An absent polygon leaves both rendering and collisions unchanged.
 
+The same resource's `Silhouettes` dictionary independently opts an authored
+`LOD2` into viewport-aware scaling. Each entry is `Vector2(feature width in
+metres, maximum scale)`: use the width of the identifying tower, shaft or dome,
+not the footprint. A missing entry leaves the far mesh at its normal scale.
+
 **Pipeline** — the builder resolves each landmark's footprint (or manual box), writes
 `structures/landmarks.json` (id, kind, style, params, footprint ring in local metres,
 owner cell), sets `FLAG_LANDMARK` and drops generic records whose centroid falls inside

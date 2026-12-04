@@ -20,6 +20,7 @@ Silhouettes = Dictionary[String, Vector2]({
 "chambord": Vector2(19, 2.8),
 "cologne-cathedral": Vector2(19, 3.8),
 "elizabeth-tower": Vector2(12, 3),
+"les-invalides": Vector2(35, 1.65),
 "mont-saint-michel-abbey": Vector2(66, 1.35),
 "notre-dame-de-paris": Vector2(14, 2.7),
 "st-pauls-cathedral": Vector2(29, 2.4),

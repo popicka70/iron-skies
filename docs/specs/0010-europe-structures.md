@@ -588,6 +588,8 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
   measured Paris and Cologne frame times and recorded the remaining recognition gap.
 - 2026-12-04 — precinct parity — share the eight authored precincts with the client
   and server obstacle field, without masking bridge or landmark hulls.
+- 2026-12-04 — data-driven skyline profiles — retain the original ten and add
+  Les Invalides (35 m dome, 1.65× cap); the matched capture matrix is unchanged.
 
 - 2026-11-28 — `20f6730` — spec created: tiers, pipeline sub-tasks P1–P12, regions
   R01–R20, Tier B C1–C4, playbook.
