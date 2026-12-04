@@ -18,15 +18,15 @@ CROSSING = 6.3
 
 
 def build(m, lod):
-    wall = material("Weathered Obernkirchen sandstone", (.277, .247, .200), .94)
-    choir = material("Weathered Drachenfels trachyte", (.245, .232, .215), .93)
-    trim = material("Exposed honey-grey dressings", (.386, .337, .267), .91)
-    web = material("Pale pierced spire webs", (.352, .303, .244), .91, double_sided=True)
-    shadow = material("Sheltered stone", (.158, .142, .119), .96, double_sided=True)
+    wall = material("Soot-darkened Obernkirchen sandstone", (.026, .023, .019), .94)
+    choir = material("Soot-darkened Drachenfels trachyte", (.019, .018, .017), .93)
+    trim = material("Weathered grey-brown dressings", (.045, .038, .031), .91)
+    web = material("Soot-darkened pierced spire webs", (.033, .029, .024), .91, double_sided=True)
+    shadow = material("Sheltered stone", (.010, .009, .008), .96, double_sided=True)
     glass = material("Unlit stained glass", (.044, .052, .065), .38, .08, double_sided=True)
     indigo = material("Ultramarine stained glass", (.049, .066, .116), .38, .08, double_sided=True)
-    roof = material("Weathered lead roofs", (.175, .189, .194), .79, .15)
-    seam = material("Lead rolls and ridge", (.237, .246, .246), .82, .13)
+    roof = material("Weathered lead roofs", (.060, .067, .071), .79, .15)
+    seam = material("Lead rolls and ridge", (.086, .091, .093), .82, .13)
     iron = material("Oxidized crossing ironwork", (.126, .173, .157), .79, .38)
 
     def base(x1, x2, y, w, top, stone):
