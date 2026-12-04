@@ -1480,36 +1480,36 @@ The date precedes the invasion stripes. Use RAF Dark Green/Ocean Grey over
 Medium Sea Grey; the historical photograph is a reference, not a texture.
 ## Lockheed P-38J-25-LO Lightning (`p38j`, W2-04)
 
-**Column 1 source and licence.** The side and plan masks are traced from the
-**MLWatts P-38F three-view** (Wikimedia Commons, 2012, **CC0 1.0**), committed
-as `docs/art/reference/p38j/P-38F_CC0_3view.png` (5303 × 3321, 300 dpi raster
-of the SVG) with a sibling `.LICENSE`. The public-domain **AN 01-75FF-2 page 2
-P-38L general arrangement** (`P-38L_AN01-75FF-2_p2.png`, US Army Air Forces,
-1945) is committed beside it as the variant and dimension cross-check. No
-CC BY-SA drawing is traced. The target P-38J-25 is externally the L airframe;
-the J-25 introduced the dive-recovery flaps (separate surfaces in the model),
-the J chin intercooler/radiator intakes, and the larger boom radiator scoops.
-The CC0 F drawing supplies the wing/boom/tail geometry; the J deltas are built
-from the published J arrangement and the L GA, and only the chin band
-(2.23 × 0.49 m at the nose bottom) is excluded from the side score as a
-documented variant delta.
+**Column 1 source and licence.** The side and plan masks are now traced from
+the **public-domain AN 01-75FF-2 page 2 P-38L general arrangement**
+(`P-38L_AN01-75FF-2_p2.png`, US Army Air Forces, 1945, 1929 × 2362 scan),
+committed with a sibling `.LICENSE`. The P-38J-25 is externally the L airframe:
+the L added aileron boost and a landing light; the J-25 introduced the
+dive-recovery flaps (separate surfaces), the deep chin
+intercooler/radiator intakes and the larger boom radiator scoops. The earlier
+**MLWatts P-38F three-view** (Wikimedia Commons, 2012, **CC0 1.0**) remains
+committed as the variant cross-check but is **no longer traced**: its fin was
+0.38 m short and its tailplane/boom plan was stylised. No CC BY-SA drawing is
+traced.
 
 **Measured on the drawing before lofting.** Span 15.85 m, length 11.53 m,
-wing area 30.5 m² on the mask (published 30.43), root chord 2.97 m (the AN plan
-prints 117 in), tip chord 0.87 m, mean chord 1.92 m, AR 8.26, outer-panel LE
-sweep 5.7°, TE forward 15°, dihedral 5°40′ (AN note), boom centres ±2.48 m
-(4.96 m track), boom length 10.0 m, tailplane span 5.40 m, fins ±2.92 m and
-0.60 m tall, chin delta +0.27 m. The published span/length/wing area are all
-within 0.2 % of the drawing; the drawing is accepted for the wing planform.
-The plan is a clean vector whose **enclosed bay between the booms behind the
-wing** (bounded by the wing, booms and tailplane and crossed by two
-construction lines) is counted as aircraft by the flood fill; the new
-`views.top.mask_erase_m` key removes only that open bay (two documented boxes),
-and the model's top IoU against the honest, bay-erased mask is **0.815**,
-below the 0.93 gate because the drawing also stylises the tailplane/boom
-planform. The side is **0.936 band-excluded / 0.925 raw**. This is reported as
-an open column-2 item, not hidden; the authentic AN 01-75FF-2 plan is committed
-for a future top-source round.
+root chord 3.07 m (LE s 2.95, TE s 6.02) against the AN plan's 117 in 2.97 m,
+a 0.20 m closing cap at the blunt rounded tip (1.16 m chord at 7.0 m),
+chord-integrated planform 32.5 m² against the published 30.43 m² (+6.8 %, the
+L GA's rounder tip), boom centres ±2.46 m at the front (4.92 m track) drifting
+to 2.29 m at the tail, boom length 10.2 m, tailplane span 6.70 m, fins ±2.43 m
+with a 1.48 m base chord and top at z 1.80, dihedral 5°40′ (AN note). The FDM
+keeps the published 30.43 m². The L GA is the shape authority for both views;
+its plan is asymmetric by ~0.21 m longitudinally between halves, and
+`Blueprint.planform` averages both halves.
+
+**Gates.** Side **0.9721 raw** (outline mean 1.5 cm, p95 8.0 cm) and top
+**0.9346 raw** (14.1 cm, p95 47.0 cm); both pass 0.93 with no variant band and
+no `score_hide`. The plan's open bay behind the wing is erased by one
+documented `views.top.mask_erase_m` box `[1.30, 6.02, 5.50, 9.83]`; the
+remaining top error is the drawing's own asymmetry (~0.1 m inherent), reported
+rather than hidden. Proof:
+`build/blueprint/p38j/p38j-mask-on-source-{side,top}.png`.
 
 **Signature features drawn and modelled.** Twin booms carrying the Allison
 V-1710-89/91s with the turbo-supercharger fairing on top of each boom behind

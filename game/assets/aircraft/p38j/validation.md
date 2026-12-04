@@ -9,89 +9,96 @@ and [`docs/assets-and-licensing.md`](../../../docs/assets-and-licensing.md).
 
 ## 1. Drawing, licence and measured geometry
 
-* **Drawing:** the MLWatts P-38F three-view (Wikimedia Commons, 2012, **CC0
-  1.0**), rasterised at 300 dpi (5303 × 3321) and committed with a sibling
-  `.LICENSE`; **public-domain** AN 01-75FF-2 page 2 P-38L general arrangement
-  committed beside it as the variant/dimension cross-check. The P-38J-25 is
-  externally the L airframe (the L added aileron boost and a landing light; the
-  J-25 introduced the dive-recovery flaps, modelled as separate surfaces). The
-  J deltas from the F drawing are the **deep chin intercooler/radiator intakes**
-  (0.27 m deeper under the nose over s 0.55–2.25), the larger boom
-  radiator/oil-cooler scoops and the dive flaps. No CC BY-SA drawing is traced.
+* **Drawing:** the **public-domain AN 01-75FF-2 page 2 P-38L general
+  arrangement** (`P-38L_AN01-75FF-2_p2.png`, US Army Air Forces, 1945,
+  1929 × 2362 scan) is the shape authority for both the side and the plan.
+  The P-38J-25 is externally the L airframe (the L added aileron boost and a
+  landing light; the J-25 introduced the under-wing dive-recovery flaps,
+  modelled as separate surfaces). The earlier **MLWatts P-38F three-view**
+  (CC0 1.0) stays committed as the variant cross-check but is **no longer
+  traced**: its fin was 0.38 m short and its tailplane/boom plan was stylised.
+  No CC BY-SA drawing is traced.
 * **Masks:** flood fills of the drawing's own lines; no typed
-  `silhouette_polygon`. The plan is a clean CC0 vector, but it draws an
-  *enclosed* open bay between the booms behind the wing (bounded by the wing,
-  booms and tailplane, crossed by two construction lines); the flood fill
-  correctly counts the enclosed pockets as aircraft, so two documented
-  `views.top.mask_erase_m` boxes (4.77 × 1.10 m and 4.77 × 1.50 m) remove only
-  that open bay on each side of the central-nacelle tail. The erases are a new
-  extractor key (`mask_erase_m`); the neighbouring views are erased with clean
-  rects and the canopy-to-fin aerial wire is removed. Proof:
-  `build/blueprint/p38j/p38j-mask-on-source-{side,top}.png`.
-* **IoU:** side **0.936 band-excluded / 0.925 raw** (outline mean 10.0 cm) —
-  the band is the documented F→J chin delta (2.23 × 0.49 m at the nose bottom);
-  top **0.815** (27.6 cm). The side acceptance figure passes 0.93; the **top is
-  below the 0.93 gate and is reported, not hidden**. The loss is the drawing's
-  stylised plan: its tailplane/fin planform is drawn as a thin outline with the
-  central surface open to the bay, and its booms/tailplane are ~8 % smaller in
-  plan than the published arrangement; the model's solid tailplane and larger
-  boom tails are model-only. The authentic AN 01-75FF-2 plan is committed as
-  the cross-check but is a dimensioned GA that needs its own cleaning round;
-  it is not substituted at the end of the build.
-* **Measured on the drawing (pre-loft table):**
+  `silhouette_polygon`. The scan's dimension/leader lines are opened away or
+  dropped as small blobs; the canopy-to-fin aerial wire is removed and the
+  canopy top was cleaned with one documented source rect. The plan's open bay
+  between the booms behind the wing is erased with one documented
+  `views.top.mask_erase_m` box `[1.30, 6.02, 5.50, 9.83]` (x metres from the
+  tail edge, s from the nose): it clears s 6.02-10.22 between ±1.905 m while
+  the booms, tailplane and fins stay. Proof:
+  `build/blueprint/p38j/p38j-mask-on-source-{side,top}.png` (inspected).
+* **IoU, final (raw, no variant band, no `score_hide`):** side **0.9721**
+  (outline mean 1.5 cm, p95 8.0 cm), top **0.9346** (mean 14.1 cm, p95
+  47.0 cm); both pass the 0.93 gate. Model 11.57 × 2.71 m in side and
+  11.57 × 15.84 m in plan against the 11.53 m drawing. The top residual is
+  the drawn plan's own left/right asymmetry (one half is offset ~0.21 m
+  longitudinally from the other; `Blueprint.planform` averages both halves
+  and the model is symmetric), so about 0.1 m of the top outline error is
+  inherent to the source and is not chased by fabricating a symmetric mask.
+* **Measured on the drawing before lofting:**
 
   | Quantity | Drawing | Published | Delta |
   | --- | ---: | ---: | ---: |
   | Span | 15.85 m (set) | 15.85 m (52 ft 0 in) | 0 % |
   | Length | 11.53 m (set) | 11.53 m (37 ft 10 in) | 0 % |
-  | Wing area (mask) | 30.5 m² (outboard x>3 m doubled) | 30.43 m² (327.5 ft²) | +0.2 % |
-  | Root chord | 2.97 m (117 in, AN plan annotation) | 2.97 m (117 in) | 0 % |
-  | Tip chord | 0.87 m | 0.87 m (derived from area/taper) | 0 % |
-  | Mean chord / AR | 1.92 m / 8.26 | 1.919 m / 8.26 | 0 % |
-  | Boom centres | ±2.48 m (4.96 m track) | front view ±2.48 m | 0 % |
-  | Boom length | 10.0 m (engine front to tail) | — | — |
-  | Tailplane span | 5.40 m | 5.4 m | 0 % |
-  | Fins | ±2.92 m, 0.60 m tall | ±2.9 m | +0.7 % |
-  | Chin delta (F→J) | +0.27 m deep | J/L deep chin | documented |
+  | Root chord | 3.07 m (LE s 2.95, TE s 6.02) | 2.97 m (117 in, AN note) | +3.4 % |
+  | Tip chord | 0.20 m closing cap at 7.925; 1.16 m at 7.0 m | 0.87 m nominal | rounded-tip plan |
+  | Planform area (chord integral) | 32.5 m² | 30.43 m² (327.5 ft²) | +6.8 % |
+  | Boom centres | ±2.46 m front (4.92 m track), 2.29 m at the tail | ±2.48 m front view | −0.8 % |
+  | Boom length | 10.2 m (s 1.10-11.30) | — | — |
+  | Boom envelope | 1.10-1.26 m wide, 1.0 m deep at the cowling | — | — |
+  | Tailplane span | 6.70 m (plan) | — | — |
+  | Fins | ±2.43 m, z 0.56-1.80, 1.48 m base chord | — | — |
   | Dihedral | 5°40′ (AN note) | 5°40′ | 0 % |
 
-  The drawn outer-wing leading edge sweeps 5.7° and the trailing edge forward
-  15°; the planform area is 30.5 m² against the 30.43 m² published, so the
-  drawing is accepted for the wing planform.
-* **Airframe (part bounding boxes, `P38J_BOUNDS=1`):**
-  - Central nacelle: `-0.525..0.525 / -2.250..3.680 / -0.935..0.816` = 1.05 m
-    wide, 5.93 m long, 1.75 m deep; rounded superellipse section.
-  - Wing: `-7.925..7.925 / -2.370..0.613 / -0.184..0.823` = 15.85 m span,
-    2.97 m root chord, 0.87 m tip chord, NACA 23016/4412, 5°40′ dihedral.
-  - Boom L/R: `±1.970..±2.990 / -7.550..2.480 / -0.755..1.555` = 1.02 m wide,
-    10.0 m long; engine cowling forward, turbo fairing and radiator scoop aft.
-  - Tailplane: `-2.700..2.700 / -7.875..-6.550 / 0.994..1.106` = 5.40 m span,
-    1.33 m root chord; one surface between the booms.
-  - Fins/rudders: `±2.870..±2.970 / -7.580..-6.250 / 0.950..1.550` = 0.60 m
-    tall; the `Rudder` empty at the mean hinge with `RudderL/R` children
-    (lesson 36).
-  - Canopy: `-0.410..0.410 / -0.750..1.580 / 0.337..0.820` = 0.82 m wide,
-    2.33 m long; framed shell with windscreen/rear/mid bows and side rails.
-  - Chin intake: `-0.310..0.310 / 1.425..3.175 / -0.980..-0.720` = 0.62 m
-    wide, 1.75 m long, 0.26 m deep (J fit).
-* **LOD0** 28,516 triangles, GLB **3.29 MB**, 67 objects, 4K albedo (1.39 MB) +
-  2K AO (1.07 MB); LOD1 427 KB, LOD2 205 KB; 951 px impostor 16 KB; package
-  directory 8.5 MB including the Godot-extracted copies and masters.
+  The L GA draws a fuller, rounder tip than the published trapezoid:
+  chord-integrated planform **32.5 m²** against the published **30.43 m²**
+  (+6.8 %), with a 3.07 m root chord and a 0.20 m closing cap. The silhouette
+  is the gate and passes; the **FDM keeps the published 30.43 m²** in
+  `aircraft.json`, so the visual chord is not fed back into the aero table.
+  The earlier F-drawing measurements (30.5 m², 2.97 m root chord, 0.87 m tip,
+  5.40 m tailplane, ±2.92 m fins) are superseded.
+* **Airframe (part bounding boxes from a pre-consolidation build):**
+  - Central nacelle: `-0.593..0.593 / -2.250..3.680 / -0.905..0.675` = 1.19 m
+    wide, 5.93 m long, 1.58 m deep; rounded superellipse section.
+  - Wing: `-7.925..7.925 / -2.320..0.750 / -0.190..0.827` = 15.85 m span,
+    3.07 m root chord, 0.20 m closing cap, NACA 23016/4412, 5°40′ dihedral.
+  - Boom L/R: `±1.820..±3.080 / -7.600..2.600 / -0.740..0.560` = 1.10-1.26 m
+    wide outer envelope, 10.2 m long; the turbo fairing and radiator scoop
+    are folded into this single loft envelope.
+  - Tailplane: `-3.350..3.350 / -7.575..-6.397 / 0.441..0.559` = 6.70 m span,
+    1.03 m root chord; one surface between the booms.
+  - Fins/rudders: `±2.383..±2.477 / -7.820..-6.340 / 0.560..1.800` = 1.24 m
+    tall, 1.48 m base chord; the `Rudder` empty at the mean hinge with
+    `RudderL/R` children (lesson 36).
+  - Canopy: `-0.400..0.400 / -1.100..1.250 / 0.490..0.885` = 0.80 m wide,
+    2.35 m long; framed shell with windscreen/rear/mid bows and side rails.
+  - Chin intakes: two shallow `0.20 × 0.30 × 0.03` slots on the drawn belly
+    at s 0.70 (z −0.725..−0.695); the L belly carries the deep chin itself,
+    so no separate chin box is added.
+* **LOD0** 29,140 triangles, GLB **3.38 MB**, 57 meshes, 4K albedo (1.46 MB)
+  + 2K AO (1.08 MB); LOD1 431 KB, LOD2 204 KB; 951 px impostor 89 KB; package
+  directory 8.9 MB including the Godot-extracted copies and masters.
 
 ## 2. Model frame, gear and take-off stance
 
-The origin is the real CoG at s 3.70 m (wing root LE s 3.10 m, root chord
-2.97 m, MAC 1.79 m with its LE at s 3.72 m, so the origin is **-1 % MAC**; the
-station was kept from the gear/eye fit, and the model is not pivoted around a
-cockpit eye). The published 3.91 m height is to the fin top/prop arc; the fin
-top is z +1.55 and the ground z −2.2975, 3.85 m, with the prop tip at 3.99 m.
+The origin is the FDM CoG station s 3.70 m kept from the accepted model (the
+gear, eye and take-off were fitted to it; the re-loft did not re-pivot the
+airframe). The re-lofted planform's area-weighted MAC is 2.31 m with its
+leading edge at s 3.27 m, so the origin sits at **18.6 % MAC** — a plausible
+static margin, and the reason the accepted FDM was left alone. The model's
+overall height is 4.10 m (fin top z +1.80, wheel contact z −2.2975), 4.8 %
+above the published 3.91 m: the P-38L GA's fin outline, scaled to the 11.53 m
+length, is 0.19 m taller than the published height at this gear stance. The
+prop tip is z +1.51, below the fin. The published 3.91 m is kept as the
+reference figure, not forced onto the drawing.
 
 | Leg | Body x (m) | y (m) | z down (m) | spring N/m | braked |
 | --- | ---: | ---: | ---: | ---: | --- |
-| Main L/R | −0.95 | ±2.48 | 2.30 | 350 000 | yes |
+| Main L/R | −0.95 | ±2.43 | 2.30 | 350 000 | yes |
 | Nose (steerable, unbraked) | +1.75 | 0.0 | 2.30 | 220 000 | no |
 
-The main wheel track is 4.96 m (boom centres); the P-38's main gear retracts
+The main wheel track is 4.86 m (boom centres); the P-38's main gear retracts
 into the booms. The nose wheel retracts aft into the central nacelle.
 
 ## 3. Flight model — measured vs published
@@ -113,9 +120,14 @@ modelled.
 | Climb | 3,000 m, 125 m/s | 11.50 m/s | 11.5 m/s | 0.0 % | IL-2 museum |
 | Climb | 6,000 m, 140 m/s | 9.47 m/s | 9.4 m/s | +0.7 % | IL-2 museum (combat) |
 | Clean stall | 7,938 kg | 187.1 km/h | 185 km/h (115 mph) | +1.1 % | P-38J clean-stall figure; 105 mph is the flaps/landing figure |
-| Take-off lift-off | 7,938 kg, 50 % flap | 599 m, 54.6 m/s | 610 m ground roll | −1.8 % | type data sheet / IL-2 (2,000 ft) |
-| Take-off to 15 m AGL | 7,938 kg | 1,153 m | — | — | `--takeoff-test` success |
+| Take-off to 15 m AGL | 7,938 kg, 50 % flap | 1,153 m / 30 s / 70.5 m/s | no matched run-to-50-ft figure | — | `--takeoff-test` success, hash `8DB3F3D61461D2C6` |
 
+* **Take-off metric:** the harness (main, 2026-12-03) reports the *sustained*
+  departure, not the first hop. The first unstick candidate is at 599 m /
+  54.6 m/s; the sustained lift-off is 915 m / 65.8 m/s and the 15 m gate is
+  1,153 m / 30 s / 70.5 m/s. The 599 m figure matches the 610 m published
+  ground roll (−1.8 %) but is only the transient hop, so that comparison is
+  withdrawn; the accepted trajectory and hash are unchanged.
 * **Aero table:** `tools/gen_p38j_aero.py` prints the table from a physical
   polar: CLmax 1.55, CD0 **0.0268** (published drag area 8.78 ft² / 327.5 ft²),
   e **0.74** (estimate), stall break 16°. `aircraft.json` carries the same
@@ -168,28 +180,53 @@ tanks on the under-wing shackles at y ±3.15 m; the P-38J's documented 1,000 lb
 | Framed canopy with side glazing and rails | `starboard-side.jpg`, `port-side.jpg` |
 | Wing taper and J-25 dive-recovery flaps | `top.jpg`, `front-3-4-low.jpg` |
 
+The nine round-3 gallery views plus the in-flight and cockpit captures were
+inspected. What reads correctly: the twin booms and spinner cones, the single
+tailplane joined by two fins/rudders, the rounded wing plan and tip dihedral,
+the invasion stripes and star-and-bar on the wings and booms, the tricycle
+gear, the turbo/radiator hump on each boom and the chin slots. What still
+looks wrong: the fins/rudders read as rounded paddles rather than the P-38's
+more angular rounded tip; the turbo fairing and radiator scoops are smooth
+bulges (folded into the boom envelope) without crisp scoop lips; the nose gun
+ports are effectively invisible at gallery distance; and the canopy glazing
+is dark with no visible interior beyond the fallback tub.
+
 ## 6. Cockpit (column 7, open)
 
 The hero cockpit is deferred. The fallback is a dark tub (floor, walls,
 bulkhead, seat), a panel above the coaming at z +0.44..+0.58 and the exterior
-canopy frames/rails; the per-id eye is `(aft −0.80 m, height +0.55 m)` in
-`Main.cs` (eye at s 2.90, 0.26 m under the canopy top). No void: the central
-nacelle top is closed under the glass. The `Canopy` and `CockpitInterior`
-contract nodes exist for the later gate-driven fit.
+canopy frames/rails. The re-lofted canopy is tallest at s 3.4-3.8, so the
+per-id eye in `Main.cs` was moved from `(aft −0.80 m, height +0.55 m)` to
+`(aft −0.25 m, height +0.70 m)` (s 3.45, 0.185 m under the glass, above the
+side rails); the old eye sat under the sloping windscreen and looked through
+the windscreen bow. The round-3 cockpit shot now shows the plain fallback
+panel, both prop discs, the windscreen bow below the sightline and terrain
+over the nose. No void: the central nacelle top is closed under the glass. The
+`Canopy` and `CockpitInterior` contract nodes exist for the later
+gate-driven fit; the panel is a featureless slab because column 7 is open.
 
 ## 7. Known gaps
 
-1. **Top IoU 0.815 is below the 0.93 gate** (side passes at 0.936
-   band-excluded). The CC0 P-38F plan stylises the tailplane/boom planform and
-   leaves the tailplane interior open; the model is built to the published
-   arrangement. A future round should clean the authentic AN 01-75FF-2 P-38L
-   plan (committed) as the top source.
-2. The canopy is the exterior framed shell; the side-window glazing reads dark
-   at gallery distance and the cockpit is the fallback, not the hero fit.
-3. The propellers are visual 3-blade blades; the sim's prop efficiency is a
+1. **Shape residual:** side 0.9721 and top 0.9346 both pass the gate. The
+   remaining top error is the L GA plan's own left/right asymmetry, about
+   0.1 m inherent; the model is symmetric. The drawn wing is fuller than the
+   published 30.43 m² (+6.8 %) and the fin, scaled to the 11.53 m length,
+   makes the model 4.10 m tall against the published 3.91 m (+4.8 %). Both
+   are source/gear-stance deltas, reported rather than forced.
+2. **Detail level:** the turbo fairing and radiator scoops are folded into the
+   boom loft as smooth bulges with no crisp scoop lip; the chin intakes are
+   shallow dark slots and the nose gun ports are nearly invisible at gallery
+   distance. The fins/rudders read as rounded paddles in the rear views.
+3. The canopy is the exterior framed shell; the side-window glazing reads dark
+   at gallery distance and the cockpit is the fallback, not the hero fit. The
+   fallback panel is a plain slab (no gauges) and the cockpit eye is a
+   per-id integration datum, not a designed seat.
+4. The propellers are visual 3-blade blades; the sim's prop efficiency is a
    constant (no η(J) schedule).
-4. The P-38J's dive-recovery flaps are geometry only; compressibility/Mach
+5. The P-38J's dive-recovery flaps are geometry only; compressibility/Mach
    tuck is out of scope.
+6. The serial 42-68131 is on the rear boom both sides but is not legible at
+   the 1600 px gallery framing; nose art is deliberately not reproduced.
 
 ## 8. Sources
 

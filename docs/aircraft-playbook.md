@@ -1322,10 +1322,10 @@ is **31 MB**.
 71. **An accurate drawing can still be the wrong *view* for a sub-part.** The
     P-38F plan's tailplane is drawn as a thin outline with its interior open to
     the bay, and its boom/tail planform is ~8 % smaller than the published
-    arrangement; the solid model then scores 0.815 top even with the bay
-    erased. A high side IoU (0.936) does not excuse the top; report the number
-    and either clean the authentic variant's plan or leave column 2 open - do
-    not shrink the real tailplane to the sketch.
+    arrangement; the solid model then scored 0.815 top even with the bay
+    erased. A high side IoU (0.936) did not excuse the top; the round-3 fix
+    cleaned the authentic PD P-38L GA plan and re-lofted to both views, passing
+    at 0.935 top / 0.972 side. Do not shrink the real tailplane to a sketch.
 
 ---
 
