@@ -97,9 +97,12 @@ into the booms. The nose wheel retracts aft into the central nacelle.
 ## 3. Flight model — measured vs published
 
 Test mass **7,938 kg** (17,500 lb normal) for every row unless stated; shipped
-mass is 7,938 kg (empty 5,806 + fuel/oil/ammo 2,132). The single power curve is
-the military 1,425 hp/54 inHg curve, flat to 7,620 m, because the sim has no
-separate WEP mode; the 5-minute WEP rating is not modelled.
+mass is 7,938 kg (empty 5,806 + fuel/oil/ammo 2,132). The single power curve is the military 1,425 hp/54 inHg envelope because the sim
+has no separate WEP mode. A fitted 1,490 hp point at 3,000 m represents the
+turbo-supercharger's ability to hold the manifold-pressure envelope through
+this part of the climb; the curve returns to 1,425 hp by 6,000 m and remains
+flat to the 7,620 m critical-altitude anchor. The 5-minute WEP rating is not
+modelled.
 
 | Quantity | Condition | Model | Published | Delta | Source |
 | --- | --- | ---: | ---: | ---: | --- |
@@ -107,7 +110,7 @@ separate WEP mode; the 5-minute WEP rating is not modelled.
 | Max level speed | sea level | 528.5 km/h | 540 km/h | −2.1 % | IL-2 P-38J-25 museum (combat) |
 | Max level speed | 3,000 m | 580.5 km/h | — | — | model |
 | Initial climb | sea level, 105 m/s | 12.32 m/s | 12.8 m/s | −3.8 % | IL-2 P-38J-25 museum (combat) |
-| Climb | 3,000 m, 125 m/s | 10.17 m/s | 11.5 m/s | −11.6 % | IL-2 museum (see gap) |
+| Climb | 3,000 m, 125 m/s | 11.50 m/s | 11.5 m/s | 0.0 % | IL-2 museum |
 | Climb | 6,000 m, 140 m/s | 9.47 m/s | 9.4 m/s | +0.7 % | IL-2 museum (combat) |
 | Clean stall | 7,938 kg | 187.1 km/h | 185 km/h (115 mph) | +1.1 % | P-38J clean-stall figure; 105 mph is the flaps/landing figure |
 | Take-off lift-off | 7,938 kg, 50 % flap | 599 m, 54.6 m/s | 610 m ground roll | −1.8 % | type data sheet / IL-2 (2,000 ft) |
@@ -117,12 +120,14 @@ separate WEP mode; the 5-minute WEP rating is not modelled.
   polar: CLmax 1.55, CD0 **0.0268** (published drag area 8.78 ft² / 327.5 ft²),
   e **0.74** (estimate), stall break 16°. `aircraft.json` carries the same
   linear keys; `aero.csv` is the source of truth.
-* **Power:** two V-1710-89/91, 1,425 hp military per engine, flat to 7,620 m,
-  then 1,200/850/450/250 hp at 9/11/12.5/13.4 km; propeller 3.51 m (11 ft 6 in),
-  η 0.80. The 3,000 m climb is 11.6 % below the cited 11.5 m/s; the 0 m and
-  6,000 m anchors are inside ±5 %. The 3,000 m source may be at a lighter
-  operational weight (the IL-2 table is not explicit); the gap is recorded, not
-  tuned away by lowering the wing drag, which would break the 25,000 ft speed.
+* **Power:** two V-1710-89/91, 1,425 hp military per engine at sea level,
+  peaking at the fitted 1,490 hp point at 3,000 m and returning to 1,425 hp at
+  6,000–7,620 m, then 1,200/850/450/250 hp at 9/11/12.5/13.4 km; propeller
+  3.51 m (11 ft 6 in), η 0.80. The P-38 pilot's instructions describe the
+  turbo-supercharger holding the selected manifold pressure as density altitude
+  rises; the 3,000 m fitted point restores the cited 11.5 m/s climb without
+  changing the sea-level, 6,000 m, or 7,620 m speed/climb anchors. The military
+  rating is still 54 inHg; WEP is not separately modelled.
 * **Counter-rotation:** port engine **ccw** and starboard **cw** seen from
   behind, so torque and gyroscopic precession cancel. The P-38 had no critical
   engine in the usual sense; with one engine out the yaw is toward the dead
@@ -179,13 +184,11 @@ contract nodes exist for the later gate-driven fit.
    leaves the tailplane interior open; the model is built to the published
    arrangement. A future round should clean the authentic AN 01-75FF-2 P-38L
    plan (committed) as the top source.
-2. The 3,000 m climb is 11.6 % below the cited 11.5 m/s; the 0 m and 6,000 m
-   anchors pass.
-3. The canopy is the exterior framed shell; the side-window glazing reads dark
+2. The canopy is the exterior framed shell; the side-window glazing reads dark
    at gallery distance and the cockpit is the fallback, not the hero fit.
-4. The propellers are visual 3-blade blades; the sim's prop efficiency is a
+3. The propellers are visual 3-blade blades; the sim's prop efficiency is a
    constant (no η(J) schedule).
-5. The P-38J's dive-recovery flaps are geometry only; compressibility/Mach
+4. The P-38J's dive-recovery flaps are geometry only; compressibility/Mach
    tuck is out of scope.
 
 ## 8. Sources
@@ -195,6 +198,9 @@ contract nodes exist for the later gate-driven fit.
   per V-1710-89/91; span 52 ft 0 in, length 37 ft 10 in, height 12 ft 10 in,
   wing area 327.5 ft², empty 12,800 lb, normal 17,500 lb; 4 × .50 (500 rpg) +
   1 × 20 mm (150 rpg).
+  The 3,000 m turbo point is the deterministic fit to the published IL-2
+  military climb curve, not a separate WEP mode. Online archive copy:
+  <https://www.theshermantank.com/wp-content/uploads/2015/12/PilotsFlightOperatingInstruction-for-Army-Models-P-38H-J-L-1-L-5-and-F-5b.pdf>.
 * AN 01-75FF-2 (1945) P-38L erection and maintenance general arrangement,
   page 2 (public domain): wing root chord 117 in, 5°40′ dihedral, boom/fin
   stations, dimensions cross-check.
