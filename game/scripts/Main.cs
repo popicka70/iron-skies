@@ -5878,6 +5878,7 @@ public partial class Main : Node3D
                 // Tier B has no interior. Place the fallback eye just ahead of the opaque glazing.
                 "b24j" => (-4.35f, 1.39f),
                 "halifax-b3" => (-5.14f, 1.37f),
+                "mosquito-fb6" => (-1.17f, 0.87f),
                 // Ar 234 B-2: the glazed nose cockpit sits ~3.55 m ahead of the CoG.
                 "ar234-b2" => (-3.55f, 0.55f),
                 // Me 262 A-1a: tier-A airframe with column 7 deferred; the fallback
@@ -5893,6 +5894,10 @@ public partial class Main : Node3D
             };
             Vector3 eye = aircraft + cockpitBasis.Y * (eyeHeight + (_seatHeight - 0.72f))
                 + cockpitBasis.Z * aft;
+            if (_definition.Id == "mosquito-fb6")
+            {
+                eye -= cockpitBasis.X * 0.24f;
+            }
             Basis look = cockpitBasis.Rotated(Vector3.Up, _lookYaw);
             look = look.Rotated(look.X, _lookPitch);
             _camera.GlobalTransform = new Transform3D(look, eye);
