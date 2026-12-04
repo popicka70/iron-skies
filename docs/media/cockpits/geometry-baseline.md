@@ -1,13 +1,13 @@
 # Cockpit geometry calibration baseline — 2026-12-04 (round 2)
 
-Generated after the orchestrator's main merge and Astra's rebuilt Spitfire IX exterior. The gate now reports authored parts, not connected GLB islands: every red overlay belongs to one of the ranked defects below, and every aircraft has at most 20 crop links. `tools/check_all_cockpits.sh` completes all ten and exits 1 because this is a defect baseline, not an art fix.
+Generated after the orchestrator's main merge and Astra's rebuilt Spitfire IX exterior. The gate reports authored parts, not connected GLB islands: every red overlay belongs to one of the ranked historical defects below, and every aircraft has at most 20 crop links. The original calibration was a failing baseline; resolved row summaries and the preserved ranked evidence now show the subsequent measured fixes.
 
 ## Calibrated fleet table
 
 | Aircraft | Authored-part defects | Glazing | Frames | Floating | Skin visibility | Pilot/view |
 | --- | ---: | --- | --- | --- | --- | --- |
-| spitfire-mk9 | 8 | FAIL 37.62 mm | FAIL 3 | FAIL 4 parts | PASS | PASS |
-| spitfire-mk14 | 20 | FAIL 65.13 mm | FAIL 3 | FAIL 9 parts | FAIL 3 parts | PASS |
+| spitfire-mk9 | **0 (8 baseline)** | PASS 4.61 mm | PASS 5.56 mm | PASS | PASS | PASS |
+| spitfire-mk14 | **0 (20 baseline)** | PASS 9.07 mm | PASS 5.56 mm | PASS | PASS | PASS |
 | tempest-v | **0 (19 baseline)** | PASS 5.62 mm | PASS 6.18 mm | PASS | PASS | PASS 23.19° |
 | bf109-g6 | **0 (10 baseline)** | PASS 2.38 mm | PASS 7.73 mm | PASS | PASS | PASS |
 | bf109-k4 | **0 (2 baseline)** | PASS 2.50 mm | PASS 9.28 mm | PASS | PASS | PASS |
@@ -20,7 +20,7 @@ Generated after the orchestrator's main merge and Astra's rebuilt Spitfire IX ex
 ## What changed from round 1
 
 - Export keeps an `_PART_ID` glTF vertex attribute and a compact `<id>_cockpit_parts.json` sidecar. The checker restores the pre-join authored name, then applies every gate per part. Rivets, screws, labels, needles and other TOML-declared detail are not standalone support failures.
-- All ten rebuilt cockpit GLBs have identical pre/post `POSITION` and index accessor bytes. `python3 tools/check_cockpit_parts.py <before> <after>` prints `_PART_ID present`, identical SHA-256 values and zero unknown part names. After the US geometry fix, authored-part counts are 1,610 (IX), 1,605 (XIV), 1,621 (Tempest), 1,260/1,528 (G-6/K-4), 813 (A-8), 773 (D-9), 720 (P-51D), 694 (P-47D) and 483 (Typhoon).
+- All ten rebuilt cockpit GLBs have identical pre/post `POSITION` and index accessor bytes. `python3 tools/check_cockpit_parts.py <before> <after>` prints `_PART_ID present`, identical SHA-256 values and zero unknown part names. After the Spitfire geometry fix, authored-part counts are 1,631 (IX), 1,628 (XIV), 1,621 (Tempest), 1,260/1,528 (G-6/K-4), 813 (A-8), 773 (D-9), 720 (P-51D), 694 (P-47D) and 483 (Typhoon).
 - Glazing classification now follows the authored builder: A-8/D-9 `ArmourPane` is **internal** and measured to `Windscreen armour rebate`, while hood and quarter panes remain measured to LOD0 `Canopy`. The D-9 90.60 mm result is therefore the pane's real 100 mm offset from its own rebate, not a 104 mm canopy false positive.
 - Skin tests no longer use parity on the open shells. Twenty-four exterior viewpoints (12 azimuths × two elevations) ray-cast to part samples; hits through `Canopy` are excluded and a view is a penetration only when the part remains visibly unoccluded outside the shell by >5 mm. The configured inner cockpit volume avoids treating the intended cutaway interior as an exterior sample. Frame/glazing objects are de-duplicated into their own gates.
 - The console and JSON now report `defect_count` in authored parts. Red overlays are created only for the ranked defects. The refreshed crops use the authored-part bounding box from the forward/aft pilot eye, then dim everything except the red defect.
@@ -32,7 +32,14 @@ Generated after the orchestrator's main merge and Astra's rebuilt Spitfire IX ex
 
 ## Calibration acceptance
 
-- **Spitfire IX:** glazing-to-hood now measures **4.61 mm**, matching the rebuilt accepted exterior. It does not pass the complete gate. Its eight remaining named defects are intentionally left visible in the crops: the 37.62 mm hood/armour mount, three armour extrusion gaps, and four loose supports. Pilot eye, sight, head clearance, panel and skin visibility pass. None of the eight is whole-cockpit noise.
+- **Spitfire IX:** resolved 2026-12-04 at **0 defects**. The accepted
+  exterior remains at **4.61 mm** glazing fit; the hood/armour bridge closes
+  the historical 37.62 mm mount gap, the frame worst is **5.56 mm**, and all
+  four control/support gaps now pass without a colour or layout change.
+- **Spitfire XIVe:** resolved 2026-12-04 at **0 defects**. The retained
+  clear-view exterior now fits armour/hood/quarters at **9.07 mm** worst, the
+  mount gap is **0.00 mm**, frame worst is **5.56 mm**, and floating/skin gates
+  pass. The former rectangular windscreen members are one swept bow.
 - **D-9 armour false positive:** gone. `ArmourPane` is targeted at its own rebate, and frame-to-pane distance passes. The remaining 90.60 mm value is a real frame/glass displacement visible in the crop; the exterior-canopy comparison no longer exists.
 - **Bf 109 G-6/K-4 fix round:** the two rows are now resolved with zero
   authored-part defects. G-6 glazing is 2.38 mm worst case and the armour
@@ -43,9 +50,12 @@ Generated after the orchestrator's main merge and Astra's rebuilt Spitfire IX ex
 
 ## Ranked defects and reviewed crops
 
-### spitfire-mk9 — 8 authored-part defects
+### spitfire-mk9 — 0 authored-part defects (8 baseline)
 
-The merged exterior reduces pane-to-hood distance to 4.61 mm. Eight remaining crops show real placement checks: the 37.62 mm hood/armour edge gap, three armour-frame gaps, and four control/sight support gaps. The pilot eye, sight, panel and skin gates pass; the crop sheet is actionable rather than a whole-cockpit alarm.
+**Resolved 2026-12-04.** The owner-accepted look is unchanged. The
+hood/armour bridge closes 37.62 → 0.00 mm, the armour extrusions close
+21.03/15.72/15.72 → 5.56 mm worst, and the boot/brake/compass/radio supports
+all pass. Historical crops remain below; the final gate has zero defects.
 
 [pilot](geometry/spitfire-mk9-pilot.jpg) · [top](geometry/spitfire-mk9-top.jpg) · [side](geometry/spitfire-mk9-side.jpg)
 
@@ -60,9 +70,13 @@ The merged exterior reduces pane-to-hood distance to 4.61 mm. Eight remaining cr
 | 7 | `Windscreen armour extrusion.001` | `frames_hug_glass` | 15.72 mm | 10.00 mm | [view](geometry/spitfire-mk9-defects/07-windscreen-armour-extrusion-001.jpg) |
 | 8 | `Braided radio lead` | `floating_parts` | 5.62 mm | 5.00 mm | [view](geometry/spitfire-mk9-defects/08-braided-radio-lead.jpg) |
 
-### spitfire-mk14 — 20 authored-part defects
+### spitfire-mk14 — 0 authored-part defects (20 baseline)
 
-The top crops show the 65.13 mm hood/armour mount separation, 64.38 mm armour glazing gap, quarter-pane offsets, shoulder-strap and column supports, and three boundary penetrations. The eye, sight and panel checks pass.
+**Resolved 2026-12-04.** Exterior-sampled armour and quarter panes reduce
+the 65.13 mm mount and 64.38/64.22 mm glazing failures to 0.00 mm mount and
+9.07 mm worst glazing. One continuous bow replaces the flat top beam and
+pillars, frame worst is 5.56 mm, and all support/skin defects pass. Historical
+crops remain below; the final gate has zero defects.
 
 [pilot](geometry/spitfire-mk14-pilot.jpg) · [top](geometry/spitfire-mk14-top.jpg) · [side](geometry/spitfire-mk14-side.jpg)
 

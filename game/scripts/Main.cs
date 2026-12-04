@@ -465,6 +465,11 @@ public partial class Main : Node3D
     private bool _takeoffLiftOffReported;
     private string? _structuresTestPath;
     private bool _structuresTest;
+    // --autopilot: scripted captures fly wings-level at the spawn heading and altitude
+    // (BomberPilot). Off by default; never used by the gated tests.
+    private bool _autopilot;
+    private double _autopilotAltitude;
+    private readonly IronSkies.FlightModel.Combat.BomberPilot _levelPilot = new();
     private bool _forestsTest;
     private double _structuresAgl = 150.0;
     private double _structuresSpeed = 120.0;
@@ -486,7 +491,8 @@ public partial class Main : Node3D
     private Color _skyHorizon = new(0.68f, 0.76f, 0.84f);
     private ViewRangeController _viewRange = null!;
     private int _missionTestTick;
-    private double _accumulator;
+    private readonly FixedStepClock _stepClock = new();
+    private InGameMenu _inGameMenu = null!;
 
     private enum MissionKind
     {
@@ -738,6 +744,8 @@ public partial class Main : Node3D
             _spawnHeadingRad = Mathf.DegToRad(headingDegrees);
         }
 
+        _autopilot = HasUserFlag("--autopilot");
+
         // Diagnostic baseline for spec 0015 captures: the pre-0015 base mesh and
         // exponential fog, without the far LOD. Off by default.
         _legacyFar = HasUserFlag("--legacy-far");
@@ -983,7 +991,7 @@ public partial class Main : Node3D
         BuildEnvironment();
         BuildTerrain();
         string playerAircraft = _replayData?.AircraftId
-            ?? ReadUserOption("--aircraft") ?? GameSettings.PlayerAircraft;
+            ?? ReadUserOption("--aircraft") ?? LaunchConfig.CurrentAircraft;
         if (playerAircraft == "bf109")
         {
             playerAircraft = "bf109-g6";
@@ -1016,7 +1024,9 @@ public partial class Main : Node3D
         _definition = LoadAircraft(playerAircraft);
         _loadoutName = _strikeTest
             ? "2x500lb+108gal"
-            : ReadUserOption("--loadout") ?? GameSettings.PlayerLoadout ?? "";
+            : ReadUserOption("--loadout") ?? LaunchConfig.CurrentLoadout;
+        LaunchConfig.Aircraft = playerAircraft;
+        LaunchConfig.Loadout = _loadoutName;
         _loadout = StoreCatalog.Find(playerAircraft, _loadoutName);
         if (_loadout is not null)
         {
@@ -1043,6 +1053,7 @@ public partial class Main : Node3D
             _legacyFar);
         BuildHud();
         _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
+        BuildInGameMenu();
         // Pre-build the types this sortie can show (opponents, bomber/formation, perf-box
         // escort) so the first real instance is a cache hit, not a mid-flight hitch. The
         // player's own type is already built by BuildAircraft. --no-warmup skips it.
@@ -1053,6 +1064,10 @@ public partial class Main : Node3D
 
         GD.Print($"Iron Skies — {_definition.DisplayName} over {_heightmap.Meta.Name}");
         GD.Print("WASD throttle/rudder, arrows pitch/roll, R to reset.");
+        if (ReadUserOption("--menu-shot") is { } menuShot)
+        {
+            CaptureInGameMenu(menuShot, HasUserFlag("--menu-confirm"));
+        }
     }
 
     public override void _PhysicsProcess(double delta)
@@ -1124,6 +1139,32 @@ public partial class Main : Node3D
                 Mixture: 0.9);
         }
 
+        if (_autopilot && !_structuresTest)
+        {
+            // Hold the spawn heading and the altitude at the first autopilot tick with
+            // the gentle bomber autopilot, so screenshots see a level aircraft.
+            if (_autopilotAltitude <= 0.0)
+            {
+                _autopilotAltitude = _sim.State.Position.Z;
+            }
+
+            var ahead = new Vec3(
+                _sim.State.Position.X + 50_000.0 * System.Math.Sin(_spawnHeadingRad),
+                _sim.State.Position.Y + 50_000.0 * System.Math.Cos(_spawnHeadingRad),
+                _autopilotAltitude);
+            Controls level = _levelPilot.Compute(_sim.State, ahead, PhysicsDt);
+            playerControls = playerControls with
+            {
+                Elevator = level.Elevator,
+                Aileron = level.Aileron,
+                Rudder = level.Rudder,
+                Throttle = System.Math.Max(level.Throttle, 0.8),
+                GearDown = 0.0,
+                Flaps = 0.0,
+                Fire = false,
+            };
+        }
+
         if (_obstacles is StructureObstacleField obstacleField)
         {
             obstacleField.Prewarm(_sim.State.Position.X, _sim.State.Position.Y, 1000.0);
@@ -1133,14 +1174,8 @@ public partial class Main : Node3D
         // Godot normally calls _PhysicsProcess once per fixed tick, but feeding the
         // variable callback delta through an accumulator also permits stale controls
         // when it catches up more than one step. Keep the test at exactly one step.
-        if (_takeoffTest || _strikeTest || _gunnerTest)
-        {
-            _accumulator = PhysicsDt;
-        }
-        else
-        {
-            _accumulator += delta;
-        }
+        bool forceSingleStep = _takeoffTest || _strikeTest || _gunnerTest;
+        _stepClock.BeginFrame(delta, PhysicsDt, forceSingleStep);
         int steps = 0;
 
         // Weather (spec 0012 step 7): sample the preset wind/turbulence at each
@@ -1169,12 +1204,11 @@ public partial class Main : Node3D
             _perfBoxSimStart = Stopwatch.GetTimestamp();
         }
 
-        while (_accumulator >= PhysicsDt && steps < 8)
+        while (steps < 8 && _stepClock.TryTakeStep(PhysicsDt))
         {
             if (_structuresTest)
             {
                 AdvanceStructuresTest(PhysicsDt);
-                _accumulator -= PhysicsDt;
                 _tick++;
                 steps++;
                 continue;
@@ -1208,7 +1242,6 @@ public partial class Main : Node3D
                 _brake = frame.Brake;
                 _fire = frame.Fire;
                 _sim.Step(frame, PhysicsDt);
-                _accumulator -= PhysicsDt;
                 _tick++;
                 steps++;
                 continue;
@@ -1388,7 +1421,6 @@ public partial class Main : Node3D
             // and allocation-free; an aircraft with no gunners is skipped (byte-identical).
             StepGunners(PhysicsDt);
 
-            _accumulator -= PhysicsDt;
             _tick++;
             if (_formationTest)
             {
@@ -3659,7 +3691,7 @@ public partial class Main : Node3D
             _brake = 0.0;
             _fire = false;
             _tick = 0;
-            _accumulator = 0.0;
+            _stepClock.Reset();
             _playerDown = false;
             _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
             _osm.SetFocus(
@@ -3845,7 +3877,7 @@ public partial class Main : Node3D
         _aileron = 0.0;
         _rudder = 0.0;
         _tick = 0;
-        _accumulator = 0.0;
+        _stepClock.Reset();
         // Set the far range before the prewarm builds the first far mesh.
         _viewRange.UpdateViewRange(force: true);
         _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
@@ -5254,7 +5286,7 @@ public partial class Main : Node3D
             return;
         }
 
-        string name = ReadUserOption("--weather") ?? "calm";
+        string name = ReadUserOption("--weather") ?? LaunchConfig.Weather;
         if (!_weatherLibrary.TryResolve(name, out WeatherPreset preset))
         {
             GD.PushError($"Unknown weather preset '{name}'; using calm");
@@ -5262,6 +5294,7 @@ public partial class Main : Node3D
         }
 
         _weatherPreset = ApplyWeatherOverrides(preset);
+        LaunchConfig.Weather = _weatherPreset.Name;
         GD.Print($"Weather: {_weatherPreset.Name} "
             + $"wind={_weatherPreset.SurfaceWindSpeedMs * 3.6:F0} km/h "
             + $"from {_weatherPreset.SurfaceWindDirectionDeg:F0} deg "
@@ -5691,6 +5724,102 @@ public partial class Main : Node3D
         layer.AddChild(_message);
     }
 
+    private void BuildInGameMenu()
+    {
+        _inGameMenu = new InGameMenu();
+        AddChild(_inGameMenu);
+        _inGameMenu.Configure(
+            InGameMenu.MenuKind.SinglePlayer,
+            RestartMission,
+            ChangeMissionOrAircraft,
+            BackToMainMenu,
+            BackToMainMenu,
+            ExitGame);
+        _inGameMenu.Opened += PauseForMenu;
+        _inGameMenu.Continued += ResumeFromMenu;
+    }
+
+    private void PauseForMenu()
+    {
+        _stepClock.SetPaused(true);
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        GetTree().Paused = true;
+    }
+
+    private void ResumeFromMenu()
+    {
+        GetTree().Paused = false;
+        _stepClock.SetPaused(false);
+        Input.MouseMode = Input.MouseModeEnum.Captured;
+    }
+
+    private void ResumeBeforeTransition()
+    {
+        GetTree().Paused = false;
+        _stepClock.SetPaused(false);
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+    }
+
+    private void RestartMission()
+    {
+        ResumeBeforeTransition();
+        GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
+    }
+
+    private void ChangeMissionOrAircraft()
+    {
+        ResumeBeforeTransition();
+        LaunchConfig.OpenSinglePlayerSetup = true;
+        GetTree().ChangeSceneToFile("res://scenes/Launcher.tscn");
+    }
+
+    private void BackToMainMenu()
+    {
+        ResumeBeforeTransition();
+        GetTree().ChangeSceneToFile("res://scenes/Launcher.tscn");
+    }
+
+    private static bool IsMenuOpenEvent(InputEvent @event)
+    {
+        if (@event is InputEventKey key && key.Pressed && !key.Echo)
+        {
+            return key.Keycode == Key.Escape || key.PhysicalKeycode == Key.Escape;
+        }
+
+        return @event is InputEventJoypadButton button && button.Pressed
+            && button.ButtonIndex == JoyButton.Start;
+    }
+
+    private void ExitGame()
+    {
+        ResumeBeforeTransition();
+        GetTree().Quit();
+    }
+
+    private async void CaptureInGameMenu(string path, bool confirmation)
+    {
+        _inGameMenu.Open();
+        if (confirmation)
+        {
+            _inGameMenu.ShowConfirmationForScreenshot();
+        }
+
+        await ToSignal(
+            GetTree().CreateTimer(0.5, processAlways: true),
+            SceneTreeTimer.SignalName.Timeout);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        Image image = GetViewport().GetTexture().GetImage();
+        string directory = System.IO.Path.GetDirectoryName(path) ?? ".";
+        DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(directory));
+        Error error = image.SavePng(path);
+        if (error != Error.Ok)
+        {
+            GD.PushError($"Menu screenshot failed: {error}");
+        }
+
+        GetTree().Quit();
+    }
+
     public override void _Notification(int what)
     {
         // Never leave the desktop cursor captured if the window loses focus
@@ -5703,6 +5832,17 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (IsMenuOpenEvent(@event))
+        {
+            if (!_inGameMenu.IsOpen)
+            {
+                _inGameMenu.Open();
+            }
+
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (@event is InputEventMouseButton button)
         {
             if (button.ButtonIndex == MouseButton.Right)

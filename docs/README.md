@@ -46,6 +46,7 @@ current.
 | [`missions.md`](missions.md) | Mission content and scripting. |
 | [`replay.md`](replay.md) | Replay format and determinism. |
 | [`damage.md`](damage.md) | Damage model details. |
+| [`ui.md`](ui.md) | Screen graph and Back/Escape navigation targets. |
 | [`assets-and-licensing.md`](assets-and-licensing.md) | Asset/data licences and attribution. |
 | [`art/aircraft-references.md`](art/aircraft-references.md) | Aircraft reference provenance and the in-engine snapshot review. |
 
