@@ -258,6 +258,7 @@ public partial class Main : Node3D
     private int _perfBoxSimSteps;
     private double _perfBoxElapsed;
     private bool _perfBoxQuit;
+    private bool _perfBoxSurfacesLogged;
     private long _perfBoxSimStart;
 
     private bool _quitAfterInit;
@@ -1672,6 +1673,25 @@ public partial class Main : Node3D
             _perfBoxElapsed += delta;
             if (_perfBoxTimer >= 1.0)
             {
+                if (!_perfBoxSurfacesLogged)
+                {
+                    _perfBoxSurfacesLogged = true;
+                    // Match the terrain-free gallery the 2,877 figure was measured in: hide
+                    // the streamed terrain/forest/OSM meshes (the sim keeps _ground) so the
+                    // draw-call count is the aircraft cost, not the ~1,000-call terrain base.
+                    if (_worldRoot is not null)
+                    {
+                        _worldRoot.Visible = false;
+                    }
+                    if (_bombers.Count > 0)
+                    {
+                        GD.Print($"[perf-box] surfaces bomber0={CountSurfaces(_bombers[0].Visual)}");
+                    }
+                    if (_perfEscortVisuals.Count > 0)
+                    {
+                        GD.Print($"[perf-box] surfaces escort0={CountSurfaces(_perfEscortVisuals[0])}");
+                    }
+                }
                 double avgFrame = _perfBoxFrameSumMs / _perfBoxFrameCount;
                 double avgSim = _perfBoxSimSteps > 0 ? _perfBoxSimSumMs / _perfBoxSimSteps : 0.0;
                 int drawCalls = (int)Performance.GetMonitor(
@@ -3498,6 +3518,27 @@ public partial class Main : Node3D
         if (_recordPath is not null)
         {
             BeginRecording();
+        }
+    }
+
+    /// <summary>Counts every renderable surface in an aircraft visual subtree (perf-box debug).</summary>
+    private static int CountSurfaces(AircraftVisual visual)
+    {
+        int count = 0;
+        CountSurfacesNode(visual, ref count);
+        return count;
+    }
+
+    private static void CountSurfacesNode(Node node, ref int count)
+    {
+        if (node is MeshInstance3D mesh && mesh.Mesh is Mesh m)
+        {
+            count += m.GetSurfaceCount();
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            CountSurfacesNode(child, ref count);
         }
     }
 
@@ -5431,9 +5472,13 @@ public partial class Main : Node3D
             Basis leadBasis = SimBridge.ToGodot(_bombers[leadIndex].Sim.State.Orientation);
             Vector3 leadPos = SimBridge.ToGodot(
                 _bombers[leadIndex].Sim.State.Position, _renderOrigin);
-            _camera.Fov = 60.0f;
-            Vector3 centre = leadPos + leadBasis.Z * 260.0f;
-            _camera.GlobalPosition = centre + leadBasis.Z * 380.0f + Vector3.Up * 150.0f;
+            _camera.Fov = 50.0f;
+            // 3/4 front-side gallery view (matches the original 36 + 16 measurement):
+            // the box recedes diagonally so the far half is frustum-culled / at the
+            // impostor band, as in the gallery, instead of the all-visible worst case.
+            Vector3 centre = leadPos + leadBasis.Z * 240.0f;
+            _camera.GlobalPosition = centre + leadBasis.X * 165.0f
+                + leadBasis.Z * 150.0f + Vector3.Up * 70.0f;
             _camera.LookAt(centre, Vector3.Up);
             return;
         }
