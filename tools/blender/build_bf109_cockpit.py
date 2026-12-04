@@ -33,25 +33,26 @@ def canopy(c):
     front, rear = _y(WINDSCREEN_S+.32), _y(CANOPY_REAR_S-.01)
     # The K-4 geometry gate proved that tracing the exterior ring at each bow
     # keeps the hero frames on the actual Erla glass, including the quarter seams.
-    fore_bow = [tuple(point) for point in section(front, samples=19)]
-    rear_bow = [tuple(point) for point in section(rear, samples=19)]
+    fore_bow = [tuple(point) for point in section(front, samples=65)]
+    rear_bow = [tuple(point) for point in section(rear, samples=65)]
     glazing = [c.skin("Erla glazing", [rear_bow, fore_bow], "glass", smooth=False)]
     shadows = []
-    for bow, width, screws in ((fore_bow, .026, (.16, .40, .64, .86)),
-                               (rear_bow, .016, (.25, .75))):
-        for a,b in zip(bow, bow[1:]):
-            c.strip("Straight Erla bow", a, b, width, .027, "frame")
-            shadows.append(c.rod("Bow shadow", a, b, width*.42, "frame", 6))
-            c.rod("Bow seal", (a[0], a[1]+.01, a[2]), (b[0], b[1]+.01, b[2]), .004, "rubber")
-            for t in screws:
-                x, y, z = (p+(q-p)*t for p,q in zip(a,b))
-                c.screw((x, y-.015, z), .0031)
-    for i in (0, 18):
+    for bow, radius, screw_indices in (
+            (fore_bow, .013, (5, 13, 21, 43, 51, 59)),
+            (rear_bow, .008, (12, 52))):
+        c.tube("Straight Erla bow", bow, radius, "frame", 5)
+        shadows.append(c.tube("Bow shadow", bow, radius * .42, "frame", 3))
+        c.tube("Bow seal", [(x, y+.01, z) for x, y, z in bow],
+               .004, "rubber", 3)
+        for index in screw_indices:
+            x, y, z = bow[index]
+            c.screw((x, y-.015, z), .0031)
+    for i in (0, 64):
         a, b = rear_bow[i], fore_bow[i]
         c.strip("Erla sill rail", a, b, .032, .020, "frame")
 
-    left_front = ring_point(front, -.116, 19)
-    right_front = ring_point(front, .116, 19)
+    left_front = ring_point(front, -.116, 65)
+    right_front = ring_point(front, .116, 65)
     corners = [(-.142, .641, ring_z(.641, -.142)), (.142, .641, ring_z(.641, .142)),
                right_front, left_front]
     c.pane("ArmourPane", corners)
@@ -173,7 +174,7 @@ def tub(c):
     for ring, y in ((rings[0], ys[0]), (rings[-1], ys[-1])):
         c.plate("Tub closure", [(p[0], p[2]) for p in reversed(ring)], y, .012, "paint")
     c.plate("Forward footwell firewall", [(-.27, .16), (.27, .16), (.24, .526), (-.24, .526)],
-            .633, .015, "frame")
+            .612, .015, "frame")
     c.box("Rudder heelboard", (0, .344, .019), (.43, .46, .040), "frame", .012)
     for side in (-1, 1):
         for y in (-.526, -.382, -.228, -.067, .104, .268, .423):

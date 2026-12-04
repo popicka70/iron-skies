@@ -9,7 +9,7 @@ Generated after the orchestrator's main merge and Astra's rebuilt Spitfire IX ex
 | spitfire-mk9 | 8 | FAIL 37.62 mm | FAIL 3 | FAIL 4 parts | PASS | PASS |
 | spitfire-mk14 | 20 | FAIL 65.13 mm | FAIL 3 | FAIL 9 parts | FAIL 3 parts | PASS |
 | tempest-v | 19 | FAIL 32.14 mm | FAIL 1 | FAIL 9 parts | FAIL 4 parts | FAIL 1 |
-| bf109-g6 | **0 (10 baseline)** | PASS 2.38 mm | PASS 5.04/8.82 mm | PASS | PASS | PASS |
+| bf109-g6 | **0 (10 baseline)** | PASS 2.38 mm | PASS 7.73 mm | PASS | PASS | PASS |
 | bf109-k4 | **0 (2 baseline)** | PASS 2.50 mm | PASS 9.28 mm | PASS | PASS | PASS |
 | fw190-a8 | 18 | PASS | FAIL 4 | FAIL 12 parts | FAIL 1 parts | FAIL 1 |
 | fw190-d9 | 18 | FAIL 90.60 mm | PASS | FAIL 15 parts | PASS | FAIL 1 |
@@ -121,9 +121,10 @@ The crops localize mirror/runner and hood-seal visibility, quarter/armour glazin
 
 The crops show the G-6 flat canopy defect directly: 61.99 mm quarter glazing, a 101.81 mm Erla/armour mount gap, a 22.22 mm bow gap, fuel line and rear-armour support offsets. The 36 mm sight error is the sight casting at x=+0.036 m; Main.cs supplies x=0.
 
-**Resolved:** the 19-point exterior ring is now shared by the glass, bows and
-quarters. The final gate reports 2.38 mm worst glazing, 0.00 mm mount gap,
-5.04 mm worst frame gap and zero floating/pilot defects.
+**Resolved:** the 65-point panelled Erla exterior ring is now shared by the
+glass, bows and quarters. The final gate reports 2.38 mm worst glazing,
+0.00 mm mount gap, 0.69 mm worst bow gap, 0.14 mm seal gap and zero
+floating/pilot defects.
 
 [pilot](geometry/bf109-g6-pilot.jpg) · [top](geometry/bf109-g6-top.jpg) · [side](geometry/bf109-g6-side.jpg)
 
