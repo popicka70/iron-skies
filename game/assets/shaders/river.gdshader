@@ -58,13 +58,6 @@ float value_noise(vec2 p) {
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-vec3 sky_reflection(vec3 reflected) {
-    vec3 colour = river_sky(reflected);
-    float sun = max(dot(reflected, normalize(sun_direction)), 0.0);
-    colour += sun_color * (pow(sun, 1400.0) * 26.0 + pow(sun, 36.0) * 0.22);
-    return colour;
-}
-
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -146,6 +139,10 @@ void fragment() {
     float bank_distance = min(bank_edges.x, min(bank_edges.y, bank_edges.z));
     float natural_shore = mapped_surface
         ? 1.0 - smoothstep(0.0, clamp(width * 0.08, 0.65, 3.0), bank_distance) : 0.0;
+    // The interpolated edge distances describe only real natural banks, not
+    // tile cuts or quays. Integrate their coverage over the projected pixel.
+    float bank_softness = clamp(fwidth(bank_distance), 0.65, 12.0);
+    float bank_coverage = mapped_surface ? smoothstep(0.0, bank_softness, bank_distance) : 1.0;
 
     float deep = smoothstep(1.0, 4.5, water_depth);
     body *= mix(1.0, 0.76, deep);
@@ -158,7 +155,7 @@ void fragment() {
     float wind_chop = smoothstep(30.0, 220.0, width) * 0.35;
 
     vec3 reflected = reflect(-view_dir, world_normal_mapped);
-    vec3 reflection = sky_reflection(reflected) * fresnel;
+    vec3 reflection = river_sky(reflected) * fresnel;
 
     // Blinn glint on the rippled normal; broad and soft on a choppy surface.
     vec3 light = normalize(sun_direction);
@@ -170,7 +167,9 @@ void fragment() {
     // A broad, low-power sheen keeps the sun's side of the water from going
     // completely matte when the sharp glint is out of frame.
     glint += pow(ndh, 24.0) * 0.12;
-    glint *= (0.35 + 0.65 * fresnel) * (0.4 + wind_chop);
+    // One sun lobe, with Fresnel at the reflecting facet. A second hard
+    // sun disc in the sky term used to wash out whole bends near the glint.
+    glint *= river_fresnel(dot(view_dir, half_vector)) * (0.4 + wind_chop);
     vec3 glint_colour = sun_color * glint * sun_energy * 3.2;
 
     // Fade far water to the orthophoto so it matches the photo imagery.
@@ -200,7 +199,7 @@ void fragment() {
     float alpha = surface_alpha * mix(0.10, 1.0, shore) * (1.0 - 0.42 * natural_shore);
     // Still water reflects more sky and reads slightly more transparent.
     float geometry = fade_to_bank_mask ? 1.0 - smoothstep(4500.0, 7800.0, horizontal) : 1.0;
-    ALPHA = clamp(alpha * mix(0.94, 1.0, fresnel) * geometry, 0.0, 1.0);
+    ALPHA = clamp(alpha * mix(0.94, 1.0, fresnel) * geometry * bank_coverage, 0.0, 1.0);
     if (lod_debug) {
         ALBEDO = vec3(0.0);
         EMISSION = vec3(0.03, 0.15, 0.95);

@@ -101,6 +101,10 @@ fetch → clip/reproject → heightmap LOD pyramid → derivatives (normals, slo
   `WaterwayStreamer` follows the terrain focus with at most a 5×5 ring. The same
   triangles supply the channel bed and collision water level. A narrow, render-only
   bank shoulder reduces mesh stair-steps without expanding the surface.
+  At natural banks the river shader integrates that outline over the projected
+  pixel using the baked bank-edge distances; quays and internal tile cuts keep
+  their mapped geometry. The near reflection uses one Fresnel-weighted sun
+  glint rather than a second sun disc that can wash out a whole reach.
   Inland tiles with no mapped coastline nearby suppress the negative-height sea
   fallback, but explicit 1944 polder-water overrides remain authoritative.
 - **Composite height:** a continental base with independently offset 400 km layers
