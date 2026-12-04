@@ -236,7 +236,7 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
    weather system.
 5. Night lighting and shadow casting for near trees once the shadow budget allows.
 6. [in review] Sharpen the canopy at 1,000–4,000 m from the installed forest
-   polygons; complete the matched capture and frame-time review.
+   polygons; see the [matched capture and frame-time review](../media/forests/from-altitude/).
 
 ## Changelog
 
@@ -262,3 +262,6 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
   polygon holes and exclusions, and shade mipmapped coverage and crown relief on
   the existing near/far surface. `--no-forest-detail` retains the coarse canopy,
   photo and tree instances for matched review.
+- 2026-12-04 — `5b4b273` — skip the redundant coarse canopy fetch under full-weight
+  pages and substitute crown grain for the two fine ground-noise octaves. The
+  35-second 4,000 m Fontainebleau comparison measured 1.19 → 1.19 ms after tuning.
