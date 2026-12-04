@@ -1175,6 +1175,8 @@ public sealed partial class Launcher : Control
         _aircraftOption.SetItemMetadata(9, "bf109-k4");
         _aircraftOption.AddItem("Messerschmitt Bf 110 G-4");
         _aircraftOption.SetItemMetadata(10, "bf110-g4");
+        _aircraftOption.AddItem("Arado Ar 234 B-2 Blitz");
+        _aircraftOption.SetItemMetadata(11, "ar234-b2");
         _aircraftOption.Selected = AircraftIndex(GameSettings.PlayerAircraft);
         _aircraftOption.ItemSelected += index =>
         {
@@ -1292,6 +1294,7 @@ public sealed partial class Launcher : Control
         "tempest-v" => 6,
         "spitfire-mk14" => 7,
         "bf109-k4" => 9,
+        "ar234-b2" => 11,
         _ => 0,
     };
 

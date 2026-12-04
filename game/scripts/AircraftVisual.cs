@@ -18,6 +18,14 @@ public sealed partial class AircraftVisual : Node3D
     private SpitfireVisual? _fallbackPlane;
     private BomberVisual? _fallbackBomber;
     private string _aircraftId = "";
+    private bool _isJet;
+
+    // Turbojet types: their PropellerL/R contract nodes are static compressor
+    // faces, not propellers, so no translucent propeller disc is built.
+    private static readonly HashSet<string> JetAircraft = new(StringComparer.Ordinal)
+    {
+        "ar234-b2",
+    };
 
     private readonly List<Node3D> _propellers = new();
     private readonly List<MeshInstance3D> _propDiscs = new();
@@ -37,6 +45,7 @@ public sealed partial class AircraftVisual : Node3D
     private DamageDecals? _damageDecals;
     private readonly List<Node3D> _lods = new();
     private readonly List<LiberatorMechanisms> _liberatorMechanisms = new();
+    private readonly List<HalifaxGear> _halifaxGear = new();
     private readonly Dictionary<string, Material> _lodMaterials = new();
     private Material? _airframeMaterial;
     private readonly Dictionary<string, Material> _lodOverrides = new();
@@ -51,6 +60,7 @@ public sealed partial class AircraftVisual : Node3D
     public void Build(string aircraftId, Color? tint = null)
     {
         _aircraftId = aircraftId;
+        _isJet = JetAircraft.Contains(aircraftId);
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb";
         if (ResourceLoader.Exists(path))
         {
@@ -63,6 +73,10 @@ public sealed partial class AircraftVisual : Node3D
                 if (_aircraftId == "b24j")
                 {
                     BindLiberatorMechanisms(_model);
+                }
+                else if (_aircraftId == "halifax-b3")
+                {
+                    BindHalifaxGear(_model);
                 }
 
                 ConfigureMaterials();
@@ -407,6 +421,10 @@ public sealed partial class AircraftVisual : Node3D
             {
                 BindLiberatorMechanisms(lod);
             }
+            else if (_aircraftId == "halifax-b3")
+            {
+                BindHalifaxGear(lod);
+            }
 
             float begin = level == 1 ? 140.0f : 500.0f;
             float end = level == 1 ? 520.0f : 1600.0f;
@@ -501,6 +519,7 @@ public sealed partial class AircraftVisual : Node3D
             "b17g" => 22.78f,
             "b24j" => 20.47f,
             "lancaster-b1" => 21.18f,
+            "halifax-b3" => 21.82f,
             "he111-h16" => 16.40f,
             "bf110-g4" => 13.05f,
             "ju52-3m" => 18.88f,
@@ -511,6 +530,7 @@ public sealed partial class AircraftVisual : Node3D
             "typhoon-1b" => 9.732f,
             "tempest-v" => 10.26f,
             "spitfire-mk14" => 9.96f,
+            "ar234-b2" => 12.64f,
             _ => 9.55f,
         };
         _imposter = new Sprite3D
@@ -534,6 +554,10 @@ public sealed partial class AircraftVisual : Node3D
 
     private void BuildPropDisc()
     {
+        if (_isJet)
+        {
+            return;
+        }
         float radius = _aircraftId switch
         {
             "bf109-g6" => 1.54f,
@@ -546,6 +570,7 @@ public sealed partial class AircraftVisual : Node3D
             "b17g" => 1.765f,
             "b24j" => 1.765f,
             "lancaster-b1" => 1.98f,
+            "halifax-b3" => 1.98f,
             "he111-h16" => 1.75f,
             "bf110-g4" => 1.70f,
             "ju52-3m" => 1.45f,
@@ -556,6 +581,7 @@ public sealed partial class AircraftVisual : Node3D
             "typhoon-1b" => 2.135f,
             "tempest-v" => 2.135f,
             "spitfire-mk14" => 1.59f,
+            "ar234-b2" => 0.0f,
             _ => 1.65f,
         };
 
@@ -711,6 +737,15 @@ public sealed partial class AircraftVisual : Node3D
                 }
             }
         }
+        else if (_aircraftId == "halifax-b3")
+        {
+            foreach (var (left, right, tail) in _halifaxGear)
+            {
+                SetHalifaxMainGear(left, gearDown, gearPosition);
+                SetHalifaxMainGear(right, gearDown, gearPosition);
+                SetGearLeg(tail, gearDown, gearScale);
+            }
+        }
         else
         {
             SetGearLeg(_gearMainLeft, gearDown, gearScale);
@@ -721,6 +756,22 @@ public sealed partial class AircraftVisual : Node3D
 
     private readonly record struct LiberatorMechanisms(
         Node3D? Left, Node3D? Right, Node3D? Nose, Node3D? Ball, float BallRestY);
+    private readonly record struct HalifaxGear(Node3D? Left, Node3D? Right, Node3D? Tail);
+
+    private void BindHalifaxGear(Node3D model) => _halifaxGear.Add(new HalifaxGear(
+        model.FindChild("GearMainL", true, false) as Node3D,
+        model.FindChild("GearMainR", true, false) as Node3D,
+        model.FindChild("GearTail", true, false) as Node3D));
+
+    private static void SetHalifaxMainGear(Node3D? leg, bool visible, double extension)
+    {
+        if (leg is not null)
+        {
+            // Fold aft about the nacelle trunnion; the fully stowed wheel is behind the skin.
+            leg.Rotation = new Vector3(Mathf.Lerp(-1.68f, 0.0f, (float)extension), 0.0f, 0.0f);
+            leg.Visible = visible;
+        }
+    }
 
     private void BindLiberatorMechanisms(Node3D model)
     {

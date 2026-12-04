@@ -1106,13 +1106,12 @@ is **31 MB**.
     take-off corridor itself is forced to the airfield; pass
     `--start-location airfield` on the run and check `[start] airfield` in the
     log. Do not edit, restore or commit the shared `settings.cfg`.
-58. **The gallery batch always captures every aircraft.** `--gallery-aircraft`
-    selects the starting type but `--gallery-shot-all` loops the whole list; a
-    full run is 17 x 9 shots and will time out on a shared machine. For a
-    one-type review use the single-view path instead of editing the loop:
-    `--gallery-aircraft <id> --gallery-view <view> --gallery-shot <png>` is one
-    run per view and never touches the fleet. If you do change `Gallery.cs`,
-    rebuild the C# assembly or Godot runs the stale loop.
+58. **Filter the gallery batch to the type under review.** After a forced import,
+    use `--gallery-aircraft <id> --gallery-shot-all <dir>` for that aircraft's
+    nine standard views; the fleet batch is only the default when no id is
+    supplied. Use `--gallery-view <view> --gallery-shot <png>` (with the same
+    id) for targeted views and explicit camera overrides. Rebuild the C#
+    assembly after changing `Gallery.cs`.
 59. **A mirrored index pair can read as an X-brace.** The K-4 cockpit's quarter
     panes paired the starboard foot with the port sill (and the port outer with
     the starboard ring); the two base channels crossed behind the windscreen and
@@ -1178,6 +1177,43 @@ is **31 MB**.
     B-24J the box reported 23.76 m for an approximately 20.48 m model. Compare
     the validator's vertex bounds with the silhouette dimensions before
     changing the loft to fit a suspect bounding-box warning.
+
+61. **A jet has no propeller; name the compressor, skip the disc, and give a
+    tier-B cockpit an eye.** The contract `PropellerL/R` nodes can hold the two
+    compressor faces (a small disc at the intake) so `AircraftVisual` still finds
+    a spinner, but the translucent propeller disc must not be built: add the id to
+    the `JetAircraft` set in `AircraftVisual.cs` (`BuildPropDisc` returns early).
+    A tier-B model's origin is the CoG, so the shared `(0, -0.05, +0.72)` cockpit
+    eye lands metres aft of a nose cockpit; add a per-id `(aft, eyeHeight)` entry
+    in `Main.cs` (the Ar 234 B-2 is `(-3.55, 0.55)`) and build a simple dark tub
+    (floor, walls, bulkhead, panel, seat) under a `CockpitInterior` empty so the
+    glazed-nose view is not a see-through void. The first jet (Ar 234 B-2,
+    W2-13) also added the per-engine S3 data parameters
+    `jetThrustAltitudeExponent` (default 1.0), `jetRamThrustSlope` (0.5) and
+    `jetFlameoutThrottleRatePerSec` (0.1); the defaults are byte-identical, and
+    the Ar 234 uses 0.70 / 0.5 / 0.5 so the 0.35/s keyboard throttle ramp does
+    not flame out while a slam still does. The single σ^0.70 fit matches the
+    6,000 m speed (−0.1 %) and the sea-level climb (+3.9 %) but over-predicts the
+    0.5 m/s ceiling by ~1,650 m; a two-point speed + ceiling fit is still needed
+    (see `game/assets/aircraft/ar234-b2/validation.md`).
+62. **A clean rect that removes ink moves the side view's vertical frame.**
+    `solid_mask` trims to the ink bbox and the profiles are measured from that
+    bbox centre, so erasing a drawn store from the bottom of the side view moves
+    the centre down and shifts every raw `top`/`bottom`/`z` value (0.21 m on the
+    Ar 234 after removing the bomb). Hand anchors measured on the pre-clean frame
+    then sit 0.21 m too high while the raw samples move, and the curve is a blend
+    of two frames. Either re-measure every anchor from the cleaned profiles, or
+    keep a `z_old(raw) = z(raw + ZSHIFT)` wrapper that maps the old-frame anchors
+    to the same physical point; check a part bounding box and the fin top against
+    the published height after the clean, not just the IoU.
+63. **A drawn external store is not the airframe.** The Ar 234 B-2 sheet draws an
+    under-nacelle bomb and rack and a centreline store. A bare-airframe LOD0
+    (stores are runtime S5 objects) must not include them, so erase the drawn
+    store below the nacelle with a documented `clean` rect (2.97 x 0.84 m here)
+    exactly as lesson 49 erases an extended wheel; do not keep the store in the
+    mask and model it, or the bomb doubles with the runtime loadout. The front
+    view's drawn extended nose wheel is erased the same way (the score renders
+    gear-up). Record the rect, its size and both silhouettes.
 
 ---
 

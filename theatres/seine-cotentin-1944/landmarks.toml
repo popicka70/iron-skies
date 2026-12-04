@@ -57,6 +57,8 @@ crossing_m = 151.0
 west_towers_m = 82.0
 style = "gothic"
 replace_generic = true
+model = "rouen-cathedral"
+model_heading_deg = 114.44
 
 [[landmark]]
 id = "rouen-saint-ouen"
@@ -129,8 +131,8 @@ source = "osm"
 # wikidata Q651388, wikipedia fr:Abbaye du Mont-Saint-Michel (the abbey church
 # footprint inside the abbey complex way/322436985). OSM `height=78.5` is the
 # altitude of the building on the rock, not its height above ground. Footprint
-# 64 × 42 m (1,566 m²); the nave is 70 m long. The island village stays
-# generic; only the abbey church is replaced.
+# 64 × 42 m (1,566 m²); this ring suppresses only the abbey church.
+# The authored override adds the bedrock, ramparts and village roofs visually.
 osm = "way/322437078"
 # The Romanesque nave is 70 m long with 17 m walls and a 25 m vault
 # (foyers-ardents.org, "Le Mont-Saint-Michel au fil de sa construction").
@@ -146,6 +148,8 @@ west_towers_m = 0.0
 crossing_m = 74.5
 style = "gothic"
 replace_generic = true
+model = "mont-saint-michel-abbey"
+model_heading_deg = 89.54
 
 [[landmark]]
 id = "cherbourg-fort-du-roule"

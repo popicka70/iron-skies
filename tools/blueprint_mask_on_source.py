@@ -71,6 +71,16 @@ def transform(image: Image.Image, mask: np.ndarray, spec: dict) -> tuple[Image.I
     if spec.get("flip_y"):
         image = image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
         mask = mask[::-1, :]
+    # Match `blueprint_extract.extract_views` exactly: the proof must show the
+    # mask that is actually saved, not only up to the flood fill (lesson 26).
+    # Open the filled mask, drop annotation islands and fill enclosed holes.
+    # The metric re-trim and `post_crop_m` only change the saved mask's frame,
+    # not the drawn edge, so they are deliberately not applied here (cropping
+    # the mask without the image would move the red edge off the drawing).
+    mask = extract.open_mask(mask, float(spec.get("open_mask_px", 0.0)))
+    mask = extract.drop_small_mask_blobs(mask, int(spec.get("mask_blob_min_px", 0)))
+    if spec.get("fill_holes"):
+        mask = extract.fill_holes(mask)
     return image, mask
 
 
