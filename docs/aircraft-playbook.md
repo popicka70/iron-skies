@@ -247,12 +247,11 @@ Copy the nearest worked builder (`build_fw190.py` for a radial single, or
 Frame rules:
 
 - Blender: **+Y nose, +Z up**, metres, origin at the sim CoG.
-- The fixed cockpit eye is `(0, −0.05, +0.72)` m in the Blender frame
-  (`Main.cs`: `+0.72` up, `−0.05` forward along the fuselage). Choose
-  `SPINNER_TIP_Y` so the eye sits under the canopy; choose `THRUST_Z` so the
-  canopy top is ~0.2–0.3 m above the eye. `Blueprint.dz` shifts the drawing's
-  profile frame onto the thrust line: hand-written anchors taken from
-  `profiles.json` must add `BP.dz` (the P-47 builder's `_pz`).
+- The generic eye is near the origin in `Main.cs`, not a loft datum. On a
+  CoG-centred airframe, measure the eye under the canopy and set it separately.
+  `Blueprint.dz` shifts the drawing's profile frame onto the thrust line:
+  hand-written anchors taken from `profiles.json` must add `BP.dz` (the P-47
+  builder's `_pz`).
 - The visual wheels must sit on the `aircraft.json` gear contacts. If you move
   a wheel radius, update the contact `z` to match the wheel bottom.
 - Contract nodes (validate will fail without them): `Propeller` (or
@@ -280,6 +279,10 @@ low-resolution drawing), no systematic overlay offset, LOD0 ≤ 22k tris
 origin inside the bounds). Report the front IoU where the drawing has a front
 view; a schematic/almost-flat front view is reported, not used to bend the
 model (Bf 109 precedent).
+
+Name propeller blade and tip meshes with `Blades` in the name, separately
+from the spinner. The scorer excludes blade position, not the spinner; a
+singular `Blade` name leaves the parked propeller in the scored silhouette.
 
 **Variant deltas:** when the only PD drawing is an earlier block whose canopy,
 spine or engine is different, do not bend the target variant back to it. Build
