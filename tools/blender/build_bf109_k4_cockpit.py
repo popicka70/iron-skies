@@ -28,7 +28,7 @@ def placard(c, key, x, y, z, w, h):
 def canopy(c):
     # Same sill and crown stations as LOD0, with planar sides and roof instead
     # of its silhouette loft. The armour top is the middle of the forward bow.
-    front, rear = _y(WINDSCREEN_S+.32), _y(CANOPY_REAR_S-.01)
+    front, rear = _y(WINDSCREEN_S+.32), _y(CANOPY_REAR_S)
     fw, _, fz = section(front)[0]
     rw, _, rz = section(rear)[0]
     ft, rt = canopy_profile(front)[1], canopy_profile(rear)[1]
@@ -39,18 +39,18 @@ def canopy(c):
     rear_bow = [tuple(p) for p in section(rear, samples=19)]
     glazing = [c.skin("Erla glazing", [rear_bow, fore_bow], "glass", smooth=False)]
     shadows = []
-    for bow, width in ((fore_bow, .028), (rear_bow, .023)):
+    for bow, width, screws in ((fore_bow, .026, (.16, .40, .64, .86)),
+                               (rear_bow, .016, (.25, .75))):
         for a,b in zip(bow, bow[1:]):
             c.strip("Straight Erla bow", a, b, width, .027, "frame")
             shadows.append(c.rod("Bow shadow", a, b, width*.42, "frame", 6))
             c.rod("Bow seal", (a[0], a[1]+.01, a[2]), (b[0], b[1]+.01, b[2]), .004, "rubber")
-            for t in (.16, .40, .64, .86):
+            for t in screws:
                 x, y, z = (p+(q-p)*t for p,q in zip(a,b))
                 c.screw((x, y-.015, z), .0031)
-    for i in (0, 9, 18):
+    for i in (0, 18):
         a, b = rear_bow[i], fore_bow[i]
-        c.strip("Erla sill rail" if i in (0,18) else "Roof seam", a, b,
-                .032 if i in (0,18) else .009, .020 if i in (0,18) else .008, "frame")
+        c.strip("Erla sill rail", a, b, .032, .020, "frame")
 
     corners = [(-.142, .641, ring_z(.641, -.142)), (.142, .641, ring_z(.641, .142)),
                (.116, front, ring_z(front, .116)), (-.116, front, ring_z(front, -.116))]
@@ -62,10 +62,14 @@ def canopy(c):
             x, y, z = [p+(q-p)*t for p, q in zip(a, b)]
             c.screw((x, y-.013, z), .0031)
     for side in (-1, 1):
+        # The quarter pane must use the sill and outer point on its own side;
+        # the first pass paired the starboard foot with the port sill (and the
+        # port outer with the starboard ring), which crossed the two base
+        # channels into a false X-brace behind the windscreen.
         foot = corners[1 if side > 0 else 0]
         shoulder = corners[2 if side > 0 else 3]
-        sill = fore_bow[-1 if side > 0 else 0]
-        outer = fore_bow[2 if side > 0 else 1]
+        sill = fore_bow[0 if side > 0 else -1]
+        outer = fore_bow[1 if side > 0 else -2]
         glazing.append(c.mesh("Flat windscreen quarter", [foot, sill, outer, shoulder],
                               [(0, 1, 2), (0, 2, 3)], "glass"))
         c.strip("Windscreen quarter base", foot, sill, .020, .025, "frame")
@@ -102,6 +106,7 @@ def panel(c):
         ("Direction", -.133, .489, .043, "card"), ("Horizon", -.013, .490, .048, "horizon"),
         ("Altitude", -.130, .369, .042, None), ("Airspeed", -.015, .363, .043, "needle"),
         ("Boost", .133, .487, .041, "needle"), ("Turn", .219, .463, .028, "needle"),
+        ("MW50", -.265, .455, .022, None),
         ("Rpm", .116, .367, .042, "needle"), ("Climb", .211, .367, .030, "needle"),
         ("Coolant", .201, .286, .027, "needle"), ("OilTemp", .135, .266, .026, "needle"),
         ("Fuel", .203, .219, .028, "needle"), ("OilPressure", .149, .183, .024, None),
@@ -116,6 +121,12 @@ def panel(c):
         for dx in (-.90, .90):
             c.screw((x+dx*radius,y-.005,z+radius*.85), .0027)
         c.instrument(name, x, y, z, radius, action)
+    # K-4 MW 50 pressure gauge: the handbook puts it on the instrument panel
+    # frame (upper right); the surviving panel and the modern manuals show it on
+    # the left, where this panel mounts it. No MW 50 feed pressure is simulated,
+    # so the needle is parked at the 0.7 kg/cm2 normal reading (INOP).
+    c.needle("NeedleMW50", (-.265, .577, .455), .020)
+    c.live[-1].rotation_euler = (0, math.radians(45), 0)
     c.face("Altimeter inner kilometre scale", (-.130,.552,.354), .013, "AltitudeThousands")
     c.needle("NeedleAltitudeThousands", (-.130,.548,.354), .012, .0008)
     c.needle("NeedleAltitude", (-.130,.545,.369), .038)

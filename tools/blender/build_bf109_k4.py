@@ -550,19 +550,62 @@ def build_propeller(exterior, metal, dark):
     parent_keep(muzzle, prop)
 
 
-def canopy_ring(y, width, top, base, count=19, exponent=3.0):
-    """Erla hood section: near-flat side panels and a flat roof panel."""
-    power = 2.0 / exponent
-    ring = []
+def _resample_polyline(points, count):
+    """Resample an open (x, z) polyline to *count* points by arc length."""
+    lengths = [0.0]
+    for a, b in zip(points, points[1:]):
+        lengths.append(lengths[-1] + math.dist(a, b))
+    total = lengths[-1]
+    out = []
+    j = 0
     for i in range(count):
-        theta = math.pi * i / (count - 1)
-        c, s = math.cos(theta), math.sin(theta)
-        # Sides lean in towards the roof (the hood is a truncated wedge).
-        lean = 1.0 - 0.28 * (abs(s) ** 2.0)
-        x = width * lean * math.copysign(abs(c) ** power, c)
-        z = base + (top - base) * (abs(s) ** power)
-        ring.append((x, y, z))
-    return ring
+        target = total * i / (count - 1)
+        while j + 1 < len(lengths) - 1 and lengths[j + 1] < target:
+            j += 1
+        span = lengths[j + 1] - lengths[j]
+        t = 0.0 if span < 1e-9 else (target - lengths[j]) / span
+        out.append(tuple(a + (b - a) * t for a, b in zip(points[j], points[j + 1])))
+    return out
+
+
+def _canopy_half(width, top, base):
+    """Starboard half of the Erla section, sill to roof centre, as (x, z)."""
+    height = max(top - base, 1e-4)
+    roof_x = 0.70 * width
+    crown = min(0.018, 0.06 * height)
+    corner = min(0.035, 0.10 * height, 0.16 * width)
+    edge_z = top - crown
+    # Flat side panel from the sill up to the rounded roof corner.
+    corner_start = (roof_x + (width - roof_x) * corner / height, edge_z - corner)
+    corner_end = (roof_x - 0.55 * corner, edge_z)
+    points = [(width, base), corner_start]
+    for t in (0.5, 1.0):
+        x = ((1 - t) ** 2 * corner_start[0] + 2 * (1 - t) * t * roof_x
+             + t * t * corner_end[0])
+        z = ((1 - t) ** 2 * corner_start[1] + 2 * (1 - t) * t * edge_z
+             + t * t * corner_end[1])
+        points.append((x, z))
+    # Gently crowned roof panel.
+    for t in (0.34, 0.67, 1.0):
+        x = (1 - t) ** 2 * corner_end[0] + 2 * (1 - t) * t * 0.45 * corner_end[0]
+        z = ((1 - t) ** 2 * corner_end[1] + 2 * (1 - t) * t * top
+             + t * t * top)
+        points.append((x, z))
+    return points
+
+
+def canopy_ring(y, width, top, base, count=19, exponent=3.0):
+    """Erla-Haube section: flat side panels, a crowned roof and small corners.
+
+    `exponent` is kept for the old call signature; the Erla hood is a panelled
+    shell, not the earlier superellipse dome. Every caller passes an odd
+    `count`, so the roof centre is a sampled point and the ring stays symmetric.
+    """
+    half = _canopy_half(width, top, base)
+    n = (count + 1) // 2
+    starboard = _resample_polyline(half, n)
+    port = [(-x, z) for x, z in reversed(starboard[:-1])]
+    return [(x, y, z) for x, z in starboard + port]
 
 
 def canopy_profile(y):
@@ -574,6 +617,14 @@ def canopy_profile(y):
     rear = max(0.0, (s - (CANOPY_REAR_S - 0.30)) / 0.30)
     width -= 0.10 * min(1.0, rear)
     return width, top
+
+
+def canopy_ring_z(y, x, count=41):
+    """Z of the exterior canopy ring at a given x (a glazing/frame edge)."""
+    width, top = canopy_profile(y)
+    base = min(FUSELAGE_TOP(y), SILL_Z + 0.02) - 0.03
+    return min(canopy_ring(y, width, top, base, count=count),
+               key=lambda p: abs(p[0] - x))[2]
 
 
 def build_canopy(exterior, glass, frame, airframe):
@@ -589,14 +640,14 @@ def build_canopy(exterior, glass, frame, airframe):
         [v for ring in rings for v in ring],
         [(i * count + j, i * count + j + 1, (i + 1) * count + j + 1, (i + 1) * count + j)
          for i in range(len(rings) - 1) for j in range(count - 1)],
-        exterior, glass, smooth=True, split_angle_deg=55.0,
+        exterior, glass, smooth=True, split_angle_deg=28.0,
     )
-    # Erla hood: windscreen foot, windscreen bow, hood front/rear frames and the
-    # rear armour-glass frame — heavy frames, no longitudinal top spine.
+    # Erla hood: the heavy armoured-windscreen frame (foot and top bow), the
+    # sliding hood's rear bow and the lower sill rails. The hood between the
+    # bows is a clear panelled shell with no intermediate hoops; the earlier
+    # five-bar birdcage was the G-6 hood, not this fit.
     for name, s, radius in (("Foot", WINDSCREEN_S + 0.02, 0.020),
                             ("Windscreen", WINDSCREEN_S + 0.32, 0.024),
-                            ("HoodMid", WINDSCREEN_S + 0.72, 0.018),
-                            ("HoodRear", CANOPY_REAR_S - 0.22, 0.024),
                             ("Rear", CANOPY_REAR_S - 0.01, 0.020)):
         y = _y(s)
         width, top = canopy_profile(y)
@@ -615,20 +666,27 @@ def build_canopy(exterior, glass, frame, airframe):
     # K-4 armoured windscreen: a sloped front pane from the windscreen foot to
     # the hood front bow. The exterior loft's first ring is vertical, which
     # leaves the drawing's raked windscreen as a triangular gap in side view.
+    # The pane matches the cockpit ArmourPane width (0.28 m) and its lower edge
+    # sits on the coaming, not on the high side panel.
     y0, y1 = _y(WINDSCREEN_S), _y(WINDSCREEN_S + 0.24)
     z0 = min(FUSELAGE_TOP(y0), SILL_Z + 0.02) + 0.02
-    z1 = CANOPY_TOP(y1) - 0.015
-    w0, w1 = 0.205, 0.185
+    z1 = canopy_ring_z(y1, 0.116) - 0.002
+    w0, w1 = 0.142, 0.116
     mesh_object("WindscreenArmour",
                 [(-w0, y0, z0), (w0, y0, z0), (w1, y1, z1), (-w1, y1, z1)],
                 [(0, 1, 2), (0, 2, 3)], exterior, glass, smooth=False, split_angle_deg=60.0)
-    # Raised headrest/rear fairing behind the hood (the drawing's step at s 4.1).
+    # Metal rear fairing behind the sliding hood. It starts at the hood's rear
+    # bow at full canopy height and slopes to the spine; the earlier low headrest
+    # hump left the drawing's rear canopy slope empty (a red triangle at s 4.1).
     rings = []
-    for f, half_w, rise in ((0.0, 0.15, 0.02), (0.35, 0.16, 0.055), (0.75, 0.12, 0.035),
-                            (1.0, 0.05, 0.005)):
-        y = _y(CANOPY_REAR_S + 0.02 + 0.20 * f)
-        top = FUSELAGE_TOP(y)
-        rings.append(superellipse(y, half_w, top + rise, top - 0.03, count=12, exponent=2.2))
+    for s, half_w, top in ((CANOPY_REAR_S, 0.20, canopy_profile(_y(CANOPY_REAR_S))[1]),
+                           (CANOPY_REAR_S + 0.075, 0.185, 0.86),
+                           (CANOPY_REAR_S + 0.15, 0.15, 0.76),
+                           (CANOPY_REAR_S + 0.225, 0.11, 0.66),
+                           (CANOPY_REAR_S + 0.30, 0.05, FUSELAGE_TOP(_y(CANOPY_REAR_S + 0.30)) + 0.02)):
+        y = _y(s)
+        rings.append(superellipse(y, half_w, top, FUSELAGE_TOP(y) - 0.03,
+                                  count=12, exponent=2.2))
     loft("RearFairing", rings, exterior, frame, cap_start=True, cap_end=True,
          split_angle_deg=40.0)
 
@@ -895,7 +953,11 @@ def build_panel_lines(exterior, mats):
 
     y_values = [_y(SPINNER_BACK_S + 0.08 + 0.18 * i) for i in range(44)
                 if SPINNER_BACK_S + 0.08 + 0.18 * i < FUSELAGE_END_S - 0.1]
-    for angle in (0.0, math.pi, math.pi * 1.5, math.pi * 1.25, math.pi * 1.75):
+    # Longitudinal seams along the waterline (both sides), the spine and the
+    # belly, as the drawing's rivet rows run. The lower-side lines at 225/315
+    # degrees rose across the rear fuselage and baked as a crude diagonal X, so
+    # they are not used: the K-4 has no diagonal skin seam there.
+    for angle in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5):
         points = [fuselage_surface_point(y, angle) for y in y_values]
         tube_from_points(f"PanelLongitude{angle:.2f}", points, 0.010, exterior, line,
                          resolution=0)

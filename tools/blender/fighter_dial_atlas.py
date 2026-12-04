@@ -156,7 +156,12 @@ FITS = {"bf109-g6": BF109, "fw190-a8": FW190, "p51d-25": P51, "p47d-25": P47, "t
 
 
 
-FITS["bf109-k4"] = FITS["bf109-g6"]  # K-4 panel shares the G-6 instrument fit
+FITS["bf109-k4"] = {
+    **FITS["bf109-g6"],
+    # The K-4 handbook lists an MW 50 feed-pressure gauge on the panel; the
+    # G-6 fit has no slot for it. Normal injection pressure is 0.6-0.7 kg/cm2.
+    "MW50": ("MW 50", "kg/cm²", (0, 0.4, 0.7, 1.0), (-135, -45, 45, 135)),
+}
 
 def slots(aircraft):
     return {name: index for index, name in enumerate(FITS[aircraft])}
