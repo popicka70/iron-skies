@@ -45,10 +45,27 @@ n = 0.4 FS — the two-stage second stage keeps boosting well above the nominal
 full-throttle height, so the FS decay is gentle). The automatic gear change is at
 the crossover where the FS gear gives more power (≈ 10,600 ft, in the A&AEE
 8,000–10,000 ft band), with a short linear blend. There is still no separate
-take-off, climb and combat rating. The initial climb is thrust-limited at sea
-level, so the power curve does not change it; with a constant propeller
-efficiency of 0.85 the model over-predicts the initial climb by 7.7 % (see the
-table) — the constant-efficiency propeller is the remaining cause.
+take-off, climb and combat rating.
+
+The propeller efficiency is a schedule η(J) over the advance ratio J = V/(n·D)
+(`propellerEfficiencySchedule`), not a constant. The initial climb is thrust-limited
+at sea level and the constant 0.85 over-predicted it by 7.7 % because the real
+Rotol five-blade is nearer 0.76 at the low climbing advance ratio (J ≈ 0.62 at
+90 m/s, 2,750 rpm). The schedule is the rising branch of a generic constant-speed
+propeller efficiency curve (peak η = 0.85 at the design J ≈ 0.9, held above it —
+the constant-speed governor holds the efficient J), shaped from the published NACA
+propeller-efficiency charts (NACA TR 640 / TR 1040) and typical Rotol/Hamilton
+constant-speed data; the exact Rotol five-blade chart is not in the public data
+set, so this is a generic curve with stated assumptions:
+
+| J | 0.00 | 0.25 | 0.45 | 0.62 | 0.78 | 0.90 | 2.00 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| η | 0.01 | 0.46 | 0.67 | 0.76 | 0.82 | 0.85 | 0.85 |
+
+The schedule is blended smoothly into the static-thrust cap below 45 m/s, so the
+take-off roll (below ~85 m/s, thrust-capped) is unchanged. It brings the initial
+climb to +0.2 % (was +7.7 %) while leaving the 25,400 ft and 20,000 ft speeds
+unchanged (both at J > 0.9, where η = 0.85).
 
 ## Aero model
 
@@ -70,8 +87,8 @@ the other data tests.
 | Max level speed, sea level | 574.5 km/h (357 mph) | 566.7 km/h | −1.4 % | ±3 % |
 | Max level speed, 25,400 ft (7,742 m) | 717.8 km/h (446 mph) | 702.7 km/h | −2.1 % | ±3 % |
 | Speed at 20,000 ft (6,096 m) | ~660 km/h (410 mph) | 672.8 km/h | +1.9 % | reported |
-| Initial climb, sea level | 4,580 ft/min (23.3 m/s) | 4,933 ft/min | +7.7 % | **fails ±5 %** (spec 0011 tolerance; cause: constant propeller efficiency 0.85 vs ~0.78 at climb speed — needs a propeller-efficiency schedule) |
-| Climb at 6,000 m | not separately published | 4,555 ft/min | — | regression band 3,000–5,000 |
+| Initial climb, sea level | 4,580 ft/min (23.3 m/s) | 4,588 ft/min | +0.2 % | ±5 % (was +7.7 % with constant η = 0.85; η(J) schedule) |
+| Climb at 6,000 m | not separately published | 4,169 ft/min | — | regression band 3,000–5,000 |
 | Clean stall, 3,700 kg | ~94 mph (151 km/h) | 152.9 km/h (95 mph) | +1.1 % | ±5 % |
 | Lift-limited turn, 280 km/h | not published | 15.4 s period | — | recorded, not a target |
 | Golden trajectory hash | — | `0x399BB9A2FA29D0C8` | — | `MultiEngineTests` |
@@ -104,11 +121,11 @@ torque-pilot lane's branch, which this branch does not touch).
   7,000 ft, FS 1,820 hp at 22,000 ft) with a computed crossover; the 20,000 ft
   speed is now +1.9 % (was +3.0 %) and the 25,400 ft speed −2.1 % (was
   −0.9 %), both within ±3 %.
-- The constant propeller efficiency 0.85 over-predicts the initial climb by
-  7.7 % at the low climbing speed (the real prop is nearer 0.78 there) while
-  matching the top speed; the climb is thrust-limited at sea level, so the power
-  curve does not change it — the constant-efficiency propeller is the remaining
-  cause. The same compromise is recorded for the Mk IX and Tempest.
+- The propeller efficiency is now a schedule η(J) (rising to the 0.85 peak at the
+  design J ≈ 0.9, held above it), which brings the initial climb inside ±5 %
+  (+0.2 %) while leaving the 25,400 ft and 20,000 ft speeds unchanged. The same
+  constant-η compromise is still recorded for the Mk IX and Tempest (not yet
+  migrated to a schedule).
 - The aero table is an estimate; CLmax and e are not measured.
 - The aircraft's `rotation: "ccw"` gives the right-hand swing, but the
   open-loop headless take-off still needs the full runway centreline correction
