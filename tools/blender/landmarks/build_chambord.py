@@ -19,7 +19,6 @@ def build(m,lod):
     darkslate = material("Slate inlaid in tuffeau",(.124,.142,.144),.9)
     paving = material("Weathered terrace paving",(.385,.342,.254),.98)
     bank = material("Shadowed limestone revetment",(.318,.298,.228),.94)
-    water = material("Canal water",(.102,.157,.133),.32,.19)
 
     def stage(x,y,z,levels,mat,sides=None):
         a.round_stage(x,y,[(z+h,r) for h,r in levels],mat,sides or (32,20,12)[lod],0)
@@ -151,12 +150,10 @@ def build(m,lod):
     a.body(30.97,44.1,0,8.05,9.75,bottom=5.1)
     a.gable(-5.09,5.09,37.54,13.34,9.75,14.54,cross=True)
 
-    # The canal side only: keep the south approach and forecourt dry.
+    # The terrain hydrography supplies the canal water.
     for s in (-1,1):
         m.block(-63.7,s*38,-10,2.8,76,8.63,bank)
         m.block(-63.7,s*38,-1.47,3.05,76,.24,a.trim)
-    m.add([(-82,-76,-3.43),(-65,-76,-3.43),(-65,76,-3.43),(-82,76,-3.43)],
-          [(0,1,2,3)],water)
     m.block(-56.85,0,-8.8,15.5,6.7,7.58,paving)
 
 
