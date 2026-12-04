@@ -230,14 +230,14 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Formation performance | `iron-skies-wt/formation-perf` / `fix/formation-perf` | L ernie | `formation-perf.md` | 36+16 scene 2,877 draw calls (cap 2,500); 36-ship formation run timeout. (Propeller η(J) merged `40201de`: XIV climb +0.2 %) |
 | Startup streaming stall | `iron-skies-wt/stream-stall` / `fix/stream-stall` | L ernie | `stream-stall.md` | seconds 5–9 and 13–18 after a spawn at 33 ms (vsync 30 fps) while streaming; per-subsystem trace, global streaming budget. (S2b gunners merged `3a421fe`: gunner visuals cost 0 ms) |
 | Take-off validation | `iron-skies-wt/takeoff-val` / `feature/0011-takeoff-validation` | P `mai-code-2` (cap 300) | `takeoff-validation.md` | column 5 for B-26B (unticked), A-20G, He 111, Tempest V against cited runs. (Torque pilot merged `000159b`: default golden 612 m; torque on for Spitfire/Typhoon/Bf 109) |
-| Halifax B.III (W2-10) | `iron-skies-wt/halifax-b3` / `feature/0011-halifax-b3` | P+ Sol (cap 800) | `halifax-b3.md` | tier B, signature checklist (Hercules radials, D-type twin fins, Perspex nose, BP turrets). (B-24J merged `0fefec8`: columns 1–4/6/8; draw-call follow-up) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
-Queued after these (not started, in order): S2b gunners in the game (after S2a merges); London/Paris optional
-landmarks; tier-A wave 2 fighters (Tempest V started; Spitfire XIV, Fw 190 D-9, Bf 109 K-4 — cockpits); W2 bombers
-Ju 52/3m, Bf 110 G-4, B-24J, Halifax; content release with the new regions (ADR-0013 incremental packs; the
-first sharded upload is ~8 GiB once — needs owner approval).
+Queued after these: the original queue is done (London/Paris optional landmarks remain, low priority). Remaining wave-2 roster
+not started: W2-03 Mosquito FB VI, W2-04 P-38J, W2-07 Me 262 A-1a (tier A — cockpits wait for the owner's cockpit decision), W2-13 Ar 234
+B-2 (tier B). Open follow-ups: Spitfire XIV prop clearance 0.06 m; B-24J column 5 sources; A-20G/He 111/B-26B/Tempest take-off sources;
+S5b smoke puffs; forest canopy soft at 3,000 m; regions outside the 20 structures regions (Iberia, Italy, Scandinavia, Balkans,
+eastern Poland) for water/structures. DeepSeek (tier C) is at the Ollama weekly limit (2026-12-04) — Sol is covering art lanes.
 
 **Owner requests, 2026-12-03 (on the list; order of the queue above unchanged):**
 - **Vegetation / forests** — spec 0017 merged `70eb3c3` (low level strong; 3,000 m canopy soft; packs/upload need the owner); real forests over the whole theatre (OSM `landuse=forest`/`natural=wood` plus a
