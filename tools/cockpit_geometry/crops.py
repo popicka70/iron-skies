@@ -10,18 +10,48 @@ import re
 from PIL import Image
 
 
-VIEW = {
-    "glazing_fit": "pilot",
-    "frames_hug_glass": "pilot",
-    "floating_parts": "side",
-    "skin_penetration": "side",
-    "pilot_clearance_view": "pilot",
-    "symmetry": "top",
-}
+OUTPUT_SIZE = (560, 420)
 
 
 def slug(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")[:70] or "defect"
+
+
+def crop_box(
+    image_size: tuple[int, int],
+    bounds: tuple[float, float, float, float],
+    output_size: tuple[int, int] = OUTPUT_SIZE,
+) -> tuple[int, int, int, int]:
+    image_width, image_height = image_size
+    left, top, right, bottom = bounds
+    centre_x, centre_y = (left + right) * 0.5, (top + bottom) * 0.5
+    part_width, part_height = max(1.0, right - left), max(1.0, bottom - top)
+    aspect = output_size[0] / output_size[1]
+    width = max(180.0, part_width * 1.9)
+    height = max(160.0, part_height * 1.9)
+    if width / height < aspect:
+        width = height * aspect
+    else:
+        height = width / aspect
+    width, height = min(float(image_width), width), min(float(image_height), height)
+    if width / height < aspect:
+        height = min(float(image_height), width / aspect)
+    else:
+        width = min(float(image_width), height * aspect)
+    left = max(0.0, min(float(image_width) - width, centre_x - width * 0.5))
+    top = max(0.0, min(float(image_height) - height, centre_y - height * 0.5))
+    return round(left), round(top), round(left + width), round(top + height)
+
+
+def dim_non_highlighted(image: Image.Image) -> Image.Image:
+    pixels = image.load()
+    for y in range(image.height):
+        for x in range(image.width):
+            red, green, blue = pixels[x, y][:3]
+            highlighted = red > 95 and red > green * 1.45 and red > blue * 1.45
+            if not highlighted:
+                pixels[x, y] = (round(red * 0.34), round(green * 0.34), round(blue * 0.34))
+    return image
 
 
 def main() -> None:
@@ -37,18 +67,19 @@ def main() -> None:
         stale.unlink()
     renders = {
         view: Image.open(render_dir / f"{view}.png").convert("RGB")
-        for view in ("pilot", "top", "side")
+        for view in ("pilot", "pilot_aft", "top", "side")
     }
-    width, height = 560, 420
     for rank, defect in enumerate(report.get("ranked_defects", []), start=1):
-        view = VIEW.get(defect["check"], "side")
+        view = defect.get("crop_view", "pilot")
         image = renders[view]
         projection = defect.get("projections", {}).get(view)
         centre_x, centre_y = projection or (image.width / 2, image.height / 2)
-        # Crop in render pixels, preserving a worker-sized local context.
-        left = max(0, min(image.width - width, round(centre_x - width / 2)))
-        top = max(0, min(image.height - height, round(centre_y - height / 2)))
-        crop = image.crop((left, top, left + width, top + height))
+        bounds = defect.get("bounds", {}).get(view)
+        if bounds is None:
+            bounds = (centre_x - 90, centre_y - 70, centre_x + 90, centre_y + 70)
+        crop = image.crop(crop_box(image.size, tuple(bounds))).resize(
+            OUTPUT_SIZE, Image.Resampling.LANCZOS)
+        crop = dim_non_highlighted(crop)
         output = crop_dir / f"{rank:02d}-{slug(defect['part'])}.jpg"
         crop.save(output, quality=82, optimize=True)
         defect["crop"] = str(output)
