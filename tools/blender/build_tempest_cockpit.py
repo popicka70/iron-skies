@@ -12,7 +12,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from aircraft_common import (
-    box, cylinder, cylinder_between, export_glb, image_material, join_cockpit_meshes,
+    box, cylinder, cylinder_between, export_glb, image_material, join_cockpit_meshes, join_meshes,
     material, mesh_object, new_collection, reset_scene, tube_from_points,
 )
 from build_tempest import WINDSCREEN_S, CANOPY_REAR_S, FUSELAGE_TOP, SILL_Z, _y, canopy_profile, canopy_ring
@@ -55,6 +55,7 @@ def build(atlas: str, output: Path):
     reset_scene()
     collection = new_collection("HeroCockpit")
     panel = material("CockpitCrackle", (.026, .027, .025), .66)
+    panel_face = material("CockpitPanelFace", (.026, .027, .025), .66)
     blind = material("CockpitBlind", (.014, .015, .014), .72)
     paint = material("CockpitPaint", (.144, .182, .095), .56, .12)
     rail = material("CockpitFrame", (.101, .132, .080), .47, .28)
@@ -183,6 +184,8 @@ def build(atlas: str, output: Path):
             (.351,.235), (.359,.455), (.307,.533), (.210,.596), (.108,.623),
             (-.066,.621), (-.228,.591), (-.314,.533), (-.354,.455)]
     plate("Instrument bulkhead", arch, .583, .030, panel)
+    mesh("Instrument panel face", [(x,.580,z) for x,z in arch],
+         [tuple(range(len(arch)))], panel_face)
     blind_outline = [(-.176,.276), (.174,.276), (.178,.459), (.161,.493),
                      (-.163,.493), (-.178,.458)]
     plate("Hawker blind-flying panel", blind_outline, .553, .029, blind)
@@ -338,6 +341,9 @@ def build(atlas: str, output: Path):
         for i in range(5):
             disk("Pedal fastener", s*.178+(i-2)*.025,.549,-.025,.003,.006,steel)
     rod("Rudder pedal crossbar", (-.254,.583,-.038), (.254,.583,-.038), .018, steel, 32)
+    for s in (-1,1):
+        rod("Rudder crossbar clevis", (s*.178,.550,-.024),
+            (s*.254,.583,-.038), .012, steel, 20)
 
     # Port throttle/propeller quadrant and trim wheels; starboard gear gate and map case.
     for idx, x in enumerate((-.334, -.310, -.286)):
@@ -392,8 +398,10 @@ def build(atlas: str, output: Path):
         rod("Radio preset collar", (.290,y,.364),(.278,y,.364),.0075,steel,16)
         rod("Radio preset", (.278,y,.364),(.270,y,.364),.005,black,16)
     for y in (-.157,-.076):
-        pipe("Braided radio lead", [(.321,y,.306),(.307,y,.281),(.318,y+.015,.250),
-                                  (.356,y+.045,.223),(.376,y+.14,.200)],.0045,rubber,2)
+        lead = pipe("Braided radio lead", [(.287,y,.306),(.307,y,.281),(.318,y+.015,.250),
+                                         (.356,y+.045,.223),(.376,y+.14,.200)],.0045,rubber,2)
+        saddle = block("Radio lead saddle", (.291,y,.306), (.016,.022,.030), steel, .004)
+        join_meshes("Braided radio lead",[lead,saddle],collection)
     rod("Signal pistol port collar", (.331,-.340,.374),(.371,-.340,.374),.034,steel,40)
     rod("Signal pistol port plug", (.326,-.340,.374),(.335,-.340,.374),.025,black,32)
     block("Pump bracket", (.347,.255,.125), (.07,.131,.062), rail,.008)
@@ -413,13 +421,16 @@ def build(atlas: str, output: Path):
     block("Head pad", (0,-.512,.546), (.169,.081,.099), pad, .022)
     for s in (-1,1):
         block("Seat bucket flange", (s*.181,-.323,.062), (.038,.322,.113), seat, .017)
+        anchor = rod("Sutton lower anchor", (s*.127,-.274,.077),
+                     (s*.181,-.274,.062), .008, steel, 16)
         pipe("Seat height rail", [(s*.195,-.566,.439),(s*.195,-.551,.099),(s*.195,-.296,-.032)], .013, steel)
         w = s*.095
         path = [(w,-.555,.488), (w,-.455,.443), (w+s*.017,-.451,.199),
                 (w+s*.033,-.373,.105), (w+s*.032,-.274,.077)]
         verts = [(xx+off, yy, zz) for xx,yy,zz in path for off in (-.020,.020)]
-        mesh("Sutton shoulder strap", verts,
-             [(i,i+1,i+3,i+2) for i in range(0,len(verts)-2,2)], webbing)
+        strap = mesh("Sutton shoulder strap", verts,
+                     [(i,i+1,i+3,i+2) for i in range(0,len(verts)-2,2)], webbing)
+        join_meshes("Sutton shoulder strap",[strap,anchor],collection)
         for a,b in zip(path,path[1:]):
             for off in (-.016,.016):
                 line = [(a[0]+off+f*(b[0]-a[0]),a[1]+.001+f*(b[1]-a[1]),
@@ -433,6 +444,7 @@ def build(atlas: str, output: Path):
         block("Sutton buckle", (w+s*.019,-.443,.197), (.046,.009,.027), steel)
     rod("Control column", (0,.266,-.054), (0,.217,.254), .024, steel, 24)
     block("Column boot", (0,.266,-.045), (.128,.127,.067), rubber, .021)
+    block("Column boot flange", (0,.266,-.083), (.170,.150,.018), rail, .004)
     grip_y, grip_z = .204, .319
     pipe("Spade grip casting", [(x,grip_y,z+grip_z) for x,_,z in circular(.069,0)] +
          [(.069,grip_y,grip_z)], .012, black, 2)
@@ -440,7 +452,7 @@ def build(atlas: str, output: Path):
     disk("Spade grip centre", 0, grip_y-.013, .346, .023, .017, black)
     disk("Grip button guard", 0, grip_y-.025, .346, .014, .012, steel)
     disk("Grip button", 0, grip_y-.034, .346, .009, .011, red)
-    rod("Brake hand lever", (-.047,grip_y-.022,.295), (.031,grip_y-.031,.316), .006, silver)
+    rod("Brake hand lever", (-.047,grip_y,.295), (.031,grip_y,.316), .006, silver)
 
     # Gyro Gunsight Mk II: a deeper sight body and a rectangular collimated
     # reflector, the Tempest V's 1944 fit.
@@ -474,9 +486,17 @@ def build(atlas: str, output: Path):
         strip("Gyro reflector side clip", [sight[i], sight[3-i]], .007,.010,black)
     block("Gyro lower shade", (0,.403,.689), (.141,.027,.014), black, .004)
     front, bow, rear = _y(WINDSCREEN_S), _y(WINDSCREEN_S+.28), _y(CANOPY_REAR_S)
-    corners = [(-.154,front,.654),(.154,front,.654),(.113,bow,.881),(-.113,bow,.881)]
+    def section_at(y):
+        base = min(FUSELAGE_TOP(y),SILL_Z+.02)-.03
+        return canopy_ring(y,*canopy_profile(y),base,count=97)
+
+    def ring_point(y, x):
+        return min(section_at(y),key=lambda p: abs(p[0]-x))
+
+    corners = [ring_point(front,-.154),ring_point(front,.154),
+               ring_point(bow,.113),ring_point(bow,-.113)]
     pane("ArmourPane", corners)
-    offset = Vector((0,.020,.032))
+    offset = Vector((0,.004,.005))
     inner = [Vector(v) - offset for v in corners]
     armour_edge = material("CockpitArmourEdge", (.072,.17,.13),.18,alpha=.39,double_sided=True)
     mesh("Armour polished edges", [*corners,*inner],
@@ -492,10 +512,10 @@ def build(atlas: str, output: Path):
         for s in (-1,1):
             rod("Armour mount bolt", (x,front-.010,.654+s*.008),
                 (x,front-.022,.654+s*.008),.0042,silver,10)
-    rod("Mirror mounting stem", (0,bow-.009,.883),(0,bow-.017,.940),.008,steel,28)
-    block("Mirror casting", (0,bow-.017,.938), (.115,.029,.048),black,.015)
+    rod("Mirror mounting stem", (0,bow-.009,.846),(0,bow-.017,.877),.008,steel,28)
+    block("Mirror casting", (0,bow-.017,.878), (.115,.029,.048),black,.015)
     reflector_metal = material("CockpitMirror", (.35,.39,.39),.11,.94)
-    block("Mirror silvered face", (0,bow-.034,.939), (.102,.010,.036),reflector_metal,.011)
+    block("Mirror silvered face", (0,bow-.034,.879), (.102,.010,.036),reflector_metal,.011)
 
     def skin(name, rings):
         n = len(rings[0])
@@ -509,7 +529,6 @@ def build(atlas: str, output: Path):
     live.append(skin("HoodPane", rings))
     for section in (rings[0], rings[-1]):
         pipe("Hood slim alloy bow", section,.009,black,3)
-        pipe("Hood seal", [(x*.989,y-.007,z-.005) for x,y,z in section],.003,rubber,2)
         for i in range(3,len(section)-3,7):
             x,y,z=section[i]
             rivet("Hood bow fastening",(x,y-.008,z),(0,-1,0),.0025,silver)
@@ -518,23 +537,28 @@ def build(atlas: str, output: Path):
     for s in (-1,1):
         top = Vector(corners[2 if s > 0 else 3])
         foot = Vector(corners[1 if s > 0 else 0])
-        side_ring = rings[-1] if s > 0 else rings[-1][::-1]
-        end = [Vector(p) for p in side_ring[:len(side_ring)//2+1]]
-        # Curved side glazing meets the flat laminated centre pane at its frame.
-        upper = min(range(len(end)), key=lambda k: abs(end[k].x-top.x))
-        end = end[:upper+1]
-        start = [foot.lerp(top, i/(len(end)-1)) for i in range(len(end))]
         ribs = []
-        for k in range(33):
-            t=k/32
-            ribs.append([a.lerp(b,t) + Vector((s*.039*math.sin(math.pi*t)*math.sin(math.pi*j/(len(end)-1)),0,0))
-                         for j,(a,b) in enumerate(zip(start,end))])
+        for k in range(17):
+            t = k/16
+            y = foot.y + (top.y-foot.y)*t
+            width, crown = canopy_profile(y)
+            base = min(FUSELAGE_TOP(y),SILL_Z+.02)-.03
+            ring = [Vector(p) for p in canopy_ring(y,width,crown,base,count=25)]
+            edge_x = foot.x + (top.x-foot.x)*t
+            boundary = min(range(len(ring)),key=lambda i: abs(ring[i].x-edge_x))
+            points = ring[:boundary+1] if s > 0 else list(reversed(ring[boundary:]))
+            sampled = []
+            for i in range(33):
+                position = (len(points)-1)*i/32
+                low = min(len(points)-2,int(position))
+                fraction = position-low
+                sampled.append(points[low].lerp(points[low+1],fraction))
+            ribs.append(sampled)
         quarters.append(skin("Perspex quarter",ribs))
         pipe("Windscreen quarter sill", [row[0] for row in ribs], .008,black,3)
         pipe("Windscreen quarter shoulder", [row[-1] for row in ribs], .005,black,3)
         track = [ring[0 if s > 0 else -1] for ring in rings]
         pipe("Canopy slide track", track, .010,black,3)
-        pipe("Sliding runner", [(x*.963,y,z-.015) for x,y,z in track], .006,steel,2)
         base = [row[0] for row in ribs]
         wall_top = [(s*wall_x(p.y,.486), min(p.y,.66), .486) for p in base]
         skin_thickness(mesh("Windscreen sill fairing", [*base, *wall_top],
