@@ -143,6 +143,16 @@ worker. One draw call replaces the base mesh (low-level draw calls 1,462 → 1,4
    sharper middle distance and no apparent missing-terrain wedge, but visible
    building-to-photo transitions and angular quay edges remain. The uncapped
    +5% gate failed in both London cameras and in Paris chase.
+8. [x] Fill missing near-terrain coverage over London and the Thames estuary.
+   The terrain tint left the grey patch uncoloured; removing the sea plane and,
+   separately, the mapped-river underlay did not remove it. At the 55 s estuary
+   capture, uploading all nine imagery cells did not help. Instead, the old
+   eight-build cap per 0.75 s refresh spent its quota on stale chunks ahead of
+   missing chunks. Behind the moving far-mesh inner edge this exposed the sky
+   background. Prioritize missing chunks and drain the queue on the shared
+   per-frame budget. Keep old meshes visible while refreshing their heights.
+9. [ ] Verify a bounded sharper mid-range imagery ring with matching crops,
+   frame timing and a local-only London/Paris rollout.
 
 ## Acceptance and verification
 

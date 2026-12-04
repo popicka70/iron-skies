@@ -120,8 +120,11 @@ fetch → clip/reproject → heightmap LOD pyramid → derivatives (normals, slo
   Europe base; the Single Player dialog lists each installed range as an airborne start.
   All patches together are ~2.1 GB of heightmaps. `MountainPatchManager` streams them:
   at most three are resident, loading within half extent + 75 km and unloading beyond
-  +125 km; `TerrainWorld` refreshes ortho insets and invalidates only chunks that overlap
-  a changed patch. The multiplayer server uses the full composite for determinism.
+  +125 km; `TerrainWorld` refreshes ortho insets and marks only chunks that overlap
+  a changed patch as stale. Stale meshes stay visible until replaced. The near
+  ring refreshes its work list every 0.75 s but spends the shared budget each
+  frame, filling missing ground before re-LOD or height rebuilds. The multiplayer
+  server uses the full composite for determinism.
 - **Continental 500 m layer:** a generated 4,000 km GLO-90 heightmap (8,001², 128 MB)
   and 8,192² Blue Marble ortho sit between the 2 km base and the 50 m ranges; the
   lowlands and medium hills now have 500 m relief. An optional 250 m layer (16,001²,
