@@ -228,6 +228,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
 | Aircraft visual warm-up | `iron-skies-wt/merge-warmup` / `fix/merge-warmup` | L ernie | `merge-warmup.md` | pre-build each sortie type's GLB/LOD/merge cache at load (B-24J first appearance ~60 ms) |
+| Forests from altitude | `iron-skies-wt/forest-alt` / `feature/0017-forests-from-altitude` | P+ Sol (cap 1100) | `forest-alt.md` | crisp OSM forest edges + procedural canopy detail at 1,000–4,000 m (120 m Sentinel background) |
 | Cockpit fix — Fw 190 A-8/D-9 | `iron-skies-wt/cockpit-fix-fw190` / `feature/0016-cockpit-fix-fw190` | P `mai-code-2` (cap 450) | `cockpit-fix-fw190.md` | 18 + 18 defects to 0; check the blown hood shape on the exterior first (G-6 lesson) |
 | P-38J Lightning | `iron-skies-wt/p38j` / `feature/0011-p38j` | C deepseek | `p38j.md` | W2-04 exterior/FDM/weapons, pre-loft drawing measurement (Me 262 lesson), column 7 deferred |
 
