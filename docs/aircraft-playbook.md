@@ -1171,6 +1171,14 @@ is **31 MB**.
     paint projection as the fuselage, and that aft serials clear the belly in
     both side crops.
 
+60. **Measure GLB extents from transformed vertices, not transformed local
+    bounding boxes.** A joined trim mesh can inherit a rotated object frame
+    from a small original part. Its local bounding box then encloses empty
+    space that extends past the aircraft when rotated into world space. On the
+    B-24J the box reported 23.76 m for an approximately 20.48 m model. Compare
+    the validator's vertex bounds with the silhouette dimensions before
+    changing the loft to fit a suspect bounding-box warning.
+
 ---
 
 ## 10. References

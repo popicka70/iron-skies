@@ -1,0 +1,71 @@
+{
+  "source": "build/blueprint-src/b24j/b24j-clean.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Consolidated_B-24J_Liberator_3-view_line_drawing.png",
+  "author": "U.S. military, AN 01-5E-3, p. ix",
+  "license": "Public domain (U.S. federal work)",
+  "note": "Nominal 20.47 m length and 33.53 m span; drawing is the nose-and-ball-turret fit. Retracted gear is dashed; remove ground/dimension ink and propeller blades, not airframe parts.",
+  "threshold": 155,
+  "upsample": 1,
+  "close_px": 0,
+  "blob_min_px": 12,
+  "clean": {
+    "input": "docs/art/reference/b24j/b24j-AN01-5E-3.png",
+    "ops": [
+      {"rect": [0, 100, 765, 342], "why": "Plan: tailplane dimension and note to left of fin."},
+      {"rect": [765, 65, 782, 120], "why": "Plan: the remnant of the left-fin dimension lead, above its leading end on the sheet."},
+      {"rect": [1242, 65, 1260, 128], "why": "Plan: the equivalent dimension extension over the opposite fin."},
+      {"rect": [1420, 65, 2031, 333], "why": "Plan: printed areas table, outside tailplane."},
+      {"rect": [0, 600, 945, 678], "why": "Plan: spanwise flap dimension above the wing trailing edge."},
+      {"polygon": [[0, 676], [70, 676], [70, 762], [60, 765], [0, 768]], "why": "Plan: left dimension extension ending above wing skin."},
+      {"rect": [430, 675, 453, 726], "why": "Plan: central flap dimension extensions."},
+      {"rect": [930, 675, 941, 686], "why": "Plan: root-side dimension extension."},
+      {"rect": [1318, 924, 1430, 1050], "why": "Plan: printed chord and leader between the right nacelles."},
+      {"rect": [450, 1005, 641, 1026], "why": "Plan: left outboard propeller swept profile."},
+      {"rect": [725, 1019, 916, 1040], "why": "Plan: left inboard propeller swept profile."},
+      {"rect": [1128, 1019, 1318, 1040], "why": "Plan: right inboard propeller swept profile."},
+      {"rect": [1390, 1005, 1580, 1025], "why": "Plan: right outboard propeller swept profile."},
+      {"rect": [300, 2043, 439, 2166], "why": "Side: remove the height and length leaders to the left of the fin cap."},
+      {"rect": [293, 2159, 376, 2345], "why": "Side: height annotation to left of the tail."},
+      {"rect": [394, 2046, 487, 2056], "why": "Side: remove the horizontal height extension up to the curved skin."},
+      {"rect": [980, 2045, 1640, 2095], "why": "Side: remove longitudinal dimensions above wing and nose."},
+      {"rect": [988, 2088, 997, 2207], "why": "Side: aft MAC dimension drop line above its wing trailing edge."},
+      {"line": [982, 2160, 1003, 2160], "width": 4, "value": 0, "why": "Side: reconnect roof where the aft MAC leader crossed it."},
+      {"rect": [1242, 2085, 1253, 2128], "why": "Side: forward MAC dimension drop line above the cowl."},
+      {"line": [1424, 2150, 1740, 2141], "width": 10, "why": "Side: 10 ft 5 in fuselage depth leader above the nose."},
+      {"rect": [1631, 2044, 1644, 2238], "why": "Side: forward length dimension above the turret barrel."},
+      {"rect": [1631, 2255, 1643, 2349], "why": "Side: forward length dimension below the turret barrel."},
+      {"rect": [1663, 2150, 1840, 2349], "why": "Side: remaining fuselage depth annotation outside the nose."},
+      {"line": [1628, 2209, 1630, 2229], "width": 5, "value": 0, "why": "Side: reconnect the front edge of the turret at the removed extension."},
+      {"line": [1430, 2339, 1720, 2328], "width": 9, "why": "Side: lower fuselage-depth extension, below the skin."},
+      {"rect": [1308, 2098, 1348, 2179], "why": "Side: blades above the propeller hub."},
+      {"rect": [1308, 2202, 1348, 2255], "why": "Side: blades below the propeller hub."},
+      {"line": [1305, 2153, 1352, 2153], "width": 4, "value": 0, "why": "Side: reconnect the original roof line across the erased propeller."},
+      {"line": [[1301, 2134], [1309, 2136], [1317, 2142], [1320, 2152]], "width": 4, "value": 0, "why": "Side: reconnect the short drawn nacelle shoulder at the erased propeller."},
+      {"rect": [1077, 2342, 1172, 2356], "why": "Side: dashed main tyre below the belly skin."},
+      {"rect": [1385, 2333, 1449, 2356], "why": "Side: dashed nose tyre below the belly skin."},
+      {"line": [1070, 2343, 1181, 2343], "width": 4, "value": 0, "why": "Side: reconnect the belly line at the main tyre crossings."},
+      {"line": [1377, 2337, 1473, 2330], "width": 4, "value": 0, "why": "Side: reconnect the belly line over the erased nose tyre."}
+    ]
+  },
+  "views": {
+    "side": {
+      "crop": [350, 2043, 1660, 2348],
+      "length_m": 20.47,
+      "close_px": 5,
+      "open_mask_px": 2,
+      "mask_blob_min_px": 110,
+      "fill_holes": true
+    },
+    "top": {
+      "crop": [0, 65, 2032, 1354],
+      "rotate": 90,
+      "flip_y": true,
+      "length_m": 20.47,
+      "span_m": 33.53,
+      "close_px": 5,
+      "open_mask_px": 2,
+      "mask_blob_min_px": 110,
+      "fill_holes": true
+    }
+  }
+}

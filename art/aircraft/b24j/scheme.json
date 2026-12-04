@@ -1,0 +1,90 @@
+{
+  "aircraft": "b24j",
+  "ppm": 110,
+  "colors": {
+    "aluminum": [191, 197, 200],
+    "sheet_light": [205, 209, 210],
+    "sheet_dark": [177, 182, 183],
+    "fabric": [172, 178, 181],
+    "antiglare": [77, 77, 58],
+    "black": [30, 30, 29],
+    "white": [244, 241, 229],
+    "blue": [27, 47, 86]
+  },
+  "views": {
+    "side_starboard": {
+      "u_range": [-12.8, 8.0], "v_range": [-2.7, 3.1], "base": "aluminum",
+      "shapes": [
+        {"color": "sheet_dark", "smooth": false, "opacity": 0.3, "points": [[-12.5,-1.7],[7.9,-1.7],[7.9,-1.11],[-12.5,-1.11]]},
+        {"color": "sheet_light", "smooth": false, "opacity": 0.5, "points": [[-11.9,0.51],[-2.8,0.51],[-2.8,0.99],[-11.9,0.99]]},
+        {"color": "blue", "smooth": false, "soft": 0.005, "points": [[-8.92,-0.39],[-8.24,-0.39],[-8.24,-0.02],[-8.92,-0.02]]},
+        {"color": "blue", "smooth": false, "soft": 0.005, "points": [[-7.06,-0.39],[-6.38,-0.39],[-6.38,-0.02],[-7.06,-0.02]]},
+        {"color": "blue", "soft": 0.006, "points": [[-6.99,-0.205],[-7.078,0.125],[-7.32,0.367],[-7.65,0.455],[-7.98,0.367],[-8.222,0.125],[-8.31,-0.205],[-8.222,-0.535],[-7.98,-0.777],[-7.65,-0.865],[-7.32,-0.777],[-7.078,-0.535]]},
+        {"color": "white", "smooth": false, "soft": 0.005, "points": [[-8.866,-0.355],[-8.19,-0.355],[-8.19,-0.055],[-8.866,-0.055]]},
+        {"color": "white", "smooth": false, "soft": 0.005, "points": [[-7.11,-0.355],[-6.434,-0.355],[-6.434,-0.055],[-7.11,-0.055]]},
+        {"color": "white", "smooth": false, "soft": 0.005, "points": [[-7.65,0.40],[-7.792,-0.009],[-8.225,-0.018],[-7.877,-0.278],[-8.005,-0.695],[-7.65,-0.443],[-7.295,-0.695],[-7.423,-0.278],[-7.075,-0.018],[-7.508,-0.009]]}
+      ]
+    },
+    "side_port": {
+      "u_range": [-12.8, 8.0], "v_range": [-2.7, 3.1], "base": "aluminum",
+      "shapes": [
+        {"color": "sheet_dark", "smooth": false, "opacity": 0.3, "points": [[-12.5,-1.7],[7.9,-1.7],[7.9,-1.11],[-12.5,-1.11]]},
+        {"color": "sheet_light", "smooth": false, "opacity": 0.5, "points": [[-11.9,0.51],[-2.8,0.51],[-2.8,0.99],[-11.9,0.99]]},
+        {"color": "blue", "smooth": false, "soft": 0.005, "points": [[-8.92,-0.39],[-8.24,-0.39],[-8.24,-0.02],[-8.92,-0.02]]},
+        {"color": "blue", "smooth": false, "soft": 0.005, "points": [[-7.06,-0.39],[-6.38,-0.39],[-6.38,-0.02],[-7.06,-0.02]]},
+        {"color": "blue", "soft": 0.006, "points": [[-6.99,-0.205],[-7.078,0.125],[-7.32,0.367],[-7.65,0.455],[-7.98,0.367],[-8.222,0.125],[-8.31,-0.205],[-8.222,-0.535],[-7.98,-0.777],[-7.65,-0.865],[-7.32,-0.777],[-7.078,-0.535]]},
+        {"color": "white", "smooth": false, "soft": 0.005, "points": [[-8.866,-0.355],[-8.19,-0.355],[-8.19,-0.055],[-8.866,-0.055]]},
+        {"color": "white", "smooth": false, "soft": 0.005, "points": [[-7.11,-0.355],[-6.434,-0.355],[-6.434,-0.055],[-7.11,-0.055]]},
+        {"color": "white", "smooth": false, "soft": 0.005, "points": [[-7.65,0.40],[-7.792,-0.009],[-8.225,-0.018],[-7.877,-0.278],[-8.005,-0.695],[-7.65,-0.443],[-7.295,-0.695],[-7.423,-0.278],[-7.075,-0.018],[-7.508,-0.009]]}
+      ]
+    },
+    "plan_upper": {
+      "u_range": [-17,17], "v_range": [-12.8,8.0], "base": "aluminum",
+      "shapes": [
+        {"color": "fabric", "smooth": false, "opacity": 0.7, "points": [[-16.3,-1.14],[-9.26,-1.24],[-9.26,-2.16],[-16.3,-2.16]]},
+        {"color": "fabric", "smooth": false, "opacity": 0.7, "points": [[16.3,-1.14],[9.26,-1.24],[9.26,-2.16],[16.3,-2.16]]},
+        {"color": "sheet_light", "smooth": false, "opacity": 0.5, "points": [[-17,0.55],[17,0.55],[17,-0.08],[-17,-0.08]]},
+        {"color": "antiglare", "smooth": false, "soft": 0.03, "points": [[-0.44,6.53],[0.44,6.53],[0.70,4.23],[-0.70,4.23]]},
+        {"color": "blue", "smooth": false, "soft": 0.006, "points": [[-13.25,-0.98],[-10.15,-0.98],[-10.15,-0.53],[-13.25,-0.53]]},
+        {"color": "white", "smooth": false, "soft": 0.006, "points": [[-13.19,-0.92],[-10.21,-0.92],[-10.21,-0.59],[-13.19,-0.59]]},
+        {"color": "blue", "soft": 0.007, "points": [[-10.89,-0.755],[-10.998,-0.35],[-11.295,-0.053],[-11.7,0.055],[-12.105,-0.053],[-12.402,-0.35],[-12.51,-0.755],[-12.402,-1.16],[-12.105,-1.457],[-11.7,-1.565],[-11.295,-1.457],[-10.998,-1.16]]},
+        {"color": "white", "smooth": false, "soft": 0.006, "points": [[-11.7,-0.01],[-11.864,-0.528],[-12.409,-0.525],[-11.965,-0.842],[-12.138,-1.357],[-11.7,-1.034],[-11.262,-1.357],[-11.435,-0.842],[-10.991,-0.525],[-11.536,-0.528]]},
+        {"color": "black", "soft": 0.01, "points": [[10.86,-0.74],[10.732,-0.26],[10.38,0.092],[9.9,0.22],[9.42,0.092],[9.068,-0.26],[8.94,-0.74],[9.068,-1.22],[9.42,-1.572],[9.9,-1.7],[10.38,-1.572],[10.732,-1.22]]}
+      ]
+    },
+    "plan_lower": {
+      "u_range": [-17,17], "v_range": [-12.8,8.0], "base": "aluminum",
+      "shapes": [
+        {"color": "sheet_dark", "smooth": false, "opacity": 0.45, "points": [[-17,-1.85],[17,-1.85],[17,-2.5],[-17,-2.5]]},
+        {"color": "blue", "smooth": false, "soft": 0.006, "points": [[10.15,-0.98],[13.25,-0.98],[13.25,-0.53],[10.15,-0.53]]},
+        {"color": "white", "smooth": false, "soft": 0.006, "points": [[10.21,-0.92],[13.19,-0.92],[13.19,-0.59],[10.21,-0.59]]},
+        {"color": "blue", "soft": 0.007, "points": [[12.51,-0.755],[12.402,-0.35],[12.105,-0.053],[11.7,0.055],[11.295,-0.053],[10.998,-0.35],[10.89,-0.755],[10.998,-1.16],[11.295,-1.457],[11.7,-1.565],[12.105,-1.457],[12.402,-1.16]]},
+        {"color": "white", "smooth": false, "soft": 0.006, "points": [[11.7,-0.01],[11.536,-0.528],[10.991,-0.525],[11.435,-0.842],[11.262,-1.357],[11.7,-1.034],[12.138,-1.357],[11.965,-0.842],[12.409,-0.525],[11.864,-0.528]]}
+      ]
+    },
+    "fin_outer": {
+      "u_range": [-12,-8.4], "v_range": [-0.5,3.2], "base": "black",
+      "shapes": [
+        {"color": "white", "smooth": false, "soft": 0.008, "points": [[-12,0.87],[-8.4,0.87],[-8.4,1.52],[-12,1.52]]}
+      ]
+    },
+    "fin_inner_starboard": {
+      "u_range": [-12,-8.4], "v_range": [-0.5,3.2], "base": "aluminum"
+    },
+    "fin_inner_port": {
+      "u_range": [-12,-8.4], "v_range": [-0.5,3.2], "base": "aluminum"
+    }
+  },
+  "side_outboard": {"attribute": "paint_side", "demarc_z_m": -0.75},
+  "codes": [
+    {"view": "side_starboard", "text": "RN", "at": [-5.64,-0.19], "height_m": 0.49, "tracking_m": 0.04, "color": "black"},
+    {"view": "side_port", "text": "RN", "at": [-5.64,-0.19], "height_m": 0.49, "tracking_m": 0.04, "color": "black", "mirror": true},
+    {"view": "side_starboard", "text": "O", "at": [-9.36,-0.19], "height_m": 0.49, "color": "black", "outline": "black", "outline_m": 0.023},
+    {"view": "side_port", "text": "O", "at": [-9.36,-0.19], "height_m": 0.49, "color": "black", "outline": "black", "outline_m": 0.023, "mirror": true},
+    {"view": "fin_outer", "text": "O", "at": [-10.12,1.25], "height_m": 0.43, "color": "black", "outline": "black", "outline_m": 0.021},
+    {"view": "fin_inner_starboard", "text": "440250", "at": [-10.16,2.25], "height_m": 0.22, "color": "black", "tracking_m": 0.015, "outline": "black", "outline_m": 0.010},
+    {"view": "fin_inner_port", "text": "440250", "at": [-10.16,2.25], "height_m": 0.22, "color": "black", "tracking_m": 0.015, "outline": "black", "outline_m": 0.010, "mirror": true},
+    {"view": "plan_upper", "text": "F", "at": [9.9,-0.66], "height_m": 1.0, "color": "aluminum"}
+  ],
+  "codes_note": "B-24J-155-CO 44-40250, RN-O, 703rd BS / 445th BG, 2nd Air Division, 8th Air Force, RAF Tibenham, December 1944. IWM American Archive aircraft record 44-40250, NARA UPL 57465. Bare metal with Circle-F on the starboard upper wing, black outer fins bisected by a white stripe and black O, outline-free black squadron markings near the waist windows, and 440250 on the silver inner fin faces (not on the fuselage). No invasion stripes."
+}

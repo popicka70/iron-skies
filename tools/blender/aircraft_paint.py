@@ -336,6 +336,21 @@ def bake_paint(targets: Sequence[bpy.types.Object], aircraft: str, output_path: 
         side = _mix(nodes, links, side, plain, outboard_socket)
     colour = _mix(nodes, links, side, upper, top)
     colour = _mix(nodes, links, colour, lower, bottom)
+    if "fin_outer" in views:
+        # A twin fin's inboard and outboard faces can carry different markings.
+        fin_outer = _projection(nodes, links, position, views["fin_outer"], ("Y", "Z"))
+        fin_starboard = _projection(nodes, links, position, views["fin_inner_starboard"], ("Y", "Z"))
+        fin_port = _projection(nodes, links, position, views["fin_inner_port"], ("Y", "Z"))
+        inner = _mix(nodes, links, fin_starboard, fin_port, port)
+        coordinates = nodes.new("ShaderNodeSeparateXYZ")
+        links.new(position, coordinates.inputs["Vector"])
+        positive_x = _math(nodes, links, "GREATER_THAN", coordinates.outputs["X"], 0.0)
+        facing_out = _mix(nodes, links, port,
+                          _math(nodes, links, "SUBTRACT", 1.0, port), positive_x)
+        fin = nodes.new("ShaderNodeAttribute")
+        fin.attribute_name = "paint_fin"
+        colour = _mix(nodes, links, colour, _mix(nodes, links, inner, fin_outer, facing_out),
+                      fin.outputs["Fac"])
     if side_fluting is not None:
         colour = _flute_sides(nodes, links, colour, position, normal, *side_fluting)
 
