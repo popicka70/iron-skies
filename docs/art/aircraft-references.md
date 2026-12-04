@@ -1271,3 +1271,17 @@ length difference as a variant to exclude from scoring.
 - **Gear.** The main wheels retract into the nacelles; the fixed tail wheel is
   erased from the side mask below the belly (a `clean` rect) and modelled on the
   sim's tail contact.
+
+## Handley Page Halifax B.III (2026-12-04)
+
+| Source | Use | Licence | Shipped |
+| --- | --- | --- | --- |
+| [Air Ministry AP 1480A, Section D, A.L. 111](https://reddoorposters.com/product/aircraft-recognition-halifax-ii-small/), Issue 2 (March 1944) | Side, underside plan and front outlines of the four-Hercules B.III with rounded tips and D-type fins | Public domain; as a published 1944 Crown work, copyright expired 31 December 1994 | No; [sheet and licence](reference/halifax-b3/) |
+| [Halifax III Aircraft Data Sheet, card 6, 15 January 1945](https://www.wwiiaircraftperformance.org/Halifax/Halifax_III_ADS.jpg) and [Aviation Gazetteer, Halifax B.III](https://airmuseums.co.uk/hangar/handley-page-halifax) | Dimensions, gross wing area, weights and performance | Factual reference only | No |
+
+The recognition sheet labels the drawn rounded-tip configuration **104 ft 0 in**
+(31.70 m), and notes square-cut tips at **98 ft 8 in** (30.07 m). The roster uses
+the published rounded-tip dimensions **31.75 m span, 21.82 m length, 6.32 m
+height** (ground to tail in the three-point stance), rather than the early
+approximately 30.12 m span. The sheet prints **71 ft 7 in** (21.82 m) length;
+the later data card lists 70.1 ft without specifying its measurement endpoints.
