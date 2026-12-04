@@ -33,7 +33,8 @@ and overlays.
 
 | Type | Detailed fit | Review |
 | --- | --- | --- |
-| Spitfire LF Mk IX | High-back, Mk II reflector | Round 2 accepted by owner |
+| Spitfire LF Mk IX | High-back, Mk II reflector | Round 2 look accepted; geometry fix 0 defects, owner-eye unchanged |
+| Spitfire F Mk XIVe | Low clear-view hood, Gyro Gunsight Mk II | Continuous swept bow; geometry fix 0 defects; owner-eye reviewed |
 | Bf 109 G-6 | Angular Erla Haube, clear rear armour, centreline Revi 16 B; 110,816 triangles, 42 GLB surfaces (4 shadow-only), one 2K atlas | Geometry look rework: 0 defects; owner-eye and gallery reviewed |
 | Bf 109 K-4 | Ring-fitted Erla Haube, K-4 MW 50 panel, centreline Revi 16 B; 120,371 triangles, 43 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; visual proof reviewed |
 | Fw 190 A-8 | Late blown canopy, flat internal armoured windscreen, opaque head armour, centreline Revi 16 B; 80,486 triangles, 38 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
@@ -82,7 +83,7 @@ and overlays.
 10. [x] Drive the Typhoon Mk Ib/Tempest V geometry-fix round from the ranked
    gate: preserve both cited bubble lofts, fit every pane/frame/mount and
    correct both panel classifications, then re-run the owner-eye review.
-11. [ ] Drive the Spitfire LF Mk IX/F Mk XIVe geometry-fix round from the
+11. [x] Drive the Spitfire LF Mk IX/F Mk XIVe geometry-fix round from the
    2026-12-04 ranked gate: preserve the IX's owner-accepted look, fit every
    remaining pane/frame/mount within its existing proportions, replace the
    XIVe hard-coded flat windscreen members with a continuous ring-following
@@ -381,6 +382,50 @@ front, front-3/4 and starboard side views confirm unchanged bubble canopies;
 they do not prove a historical finish or replace the cited AP/FM 30-30 fit
 records.
 
+### Spitfire LF Mk IX / F Mk XIVe geometry-fix round — 2026-12-04
+
+The IX exterior rebuilt after calibration is retained: glazing remains
+**4.61 mm** from the accepted exterior. Its 8 ranked defects are now zero.
+The `ArmourPane` gains an exterior-matching hood bridge so the old
+**37.62 mm** mount gap becomes **0.00 mm**; the three windscreen armour
+extrusions improve **21.03/15.72/15.72 → 5.56 mm worst**. Hidden mounting
+flanges/pivots support the boot, compass bracket, brake lever and braided
+radio leads (**21.23/11.17/8.39/5.62 mm → PASS**) without moving the panel,
+sight, controls, colours or cockpit proportions.
+
+The XIVe clear-view exterior is also retained. `ArmourPane` and both quarter
+panes are sampled on the 21-point exterior windscreen surface: the
+**65.13 mm** hood/armour mount and **64.38/64.22 mm** glazing offsets become
+**0.00 mm** mount and **9.07 mm** worst glazing. The flat hard-coded top beam
+and separated pillars are removed in favour of one continuous swept bow
+around the low clear-view crown; the rear/front bows, quarter extrusions and
+seals are sampled on the same ring. Frame worst is **5.56 mm**. Seat anchors,
+column/sill flanges, brake and range-drum links, radio saddles and quarter
+supports close every floating failure; the three former skin penetrations
+are now inside the frame/glazing volume. The final gate reports **0 defects**.
+
+No threshold changed and no geometry exception was added. The XIVe polished
+armour edge remains `CockpitArmourEdge`, now explicitly classified and
+measured as a frame rather than exempted. The parent/final `_PART_ID` material
+audit found **zero existing-part material assignment changes** for IX or XIVe;
+new brackets/ties use existing frame, steel or rail materials.
+
+The matched 1280×720 owner-eye sheets in
+[`spitfire-fix/`](../media/cockpits/spitfire-fix/) cover ground, straight,
+25° replay bank and sun-ahead/behind. IX is visually unchanged in all five
+views. XIVe keeps its panel, sight, seat and clear-view proportions while the
+rectangular beam/pillars become a smooth continuous crown. Exterior front,
+front-3/4 and starboard-side captures confirm that neither exterior builder,
+LODs, blueprint or impostor changed.
+
+Both 1280×720 matched telemetry runs stayed at **6.25 → 6.25 ms (0.00%)**,
+draws **482/577** and primitives **1,858,777/2,101,389** for IX/XIVe; the
+5% relative cap and absolute render budgets pass. Both cockpit smoke tests,
+665 .NET tests, 439 Python tests, the game build and licence check pass.
+Takeoff is byte-identical: IX **612 m**, tick **5136**, hash
+**CA807B7A96EA1777 → CA807B7A96EA1777**; XIVe **626 m**, tick **5113**,
+hash **F11290E35B735CA0 → F11290E35B735CA0**.
+
 ## Acceptance and verification
 
 - At 1280×720, capture ground, straight flight, banked flight, sun ahead and
@@ -637,11 +682,10 @@ come from the sun, and the dials do not emit light.
    accepted bar. The five-fighter rollout and Tempest fit refresh are complete;
    the texture-led pass remains separate.
 2. Bind actual pressure readings when the flight model exposes them.
-3. Continue the all-cockpit geometry baseline for the remaining aircraft;
-   use the JSON centroids and inside-cockpit part crops rather than visual
-   confidence alone. Bf 109 G-6/K-4 and Fw 190 A-8/D-9 are closed at zero
-   defects; P-51D-25, P-47D-25, Typhoon Mk Ib and Tempest V are closed at
-   zero. Continue with Spitfire Mk XIV's ranked 20-defect baseline.
+3. Continue fleet visual/texture work from the now-zero Spitfire geometry
+   baseline; use the JSON centroids and inside-cockpit part crops rather than
+   visual confidence alone for any new cockpit. Bf 109, Fw 190, P-51D, P-47D,
+   Hawker and both Spitfires are closed at zero geometry defects.
 
 ## Changelog
 
@@ -696,3 +740,6 @@ come from the sun, and the dials do not emit light.
 - 2026-12-04 — `ce0cd73` — replace Tempest's sampled quarter shoulder with a
   continuous analytic bubble sweep after owner-eye review found a faceted
   seam; restore the sill fairing to the outer edge and keep the zero gate.
+- 2026-12-04 — `622f791`, `6e6f4f9`, `4eed547` — plan and close the
+  Spitfire IX/XIVe geometry round at zero defects, sweep the XIVe bow,
+  preserve the IX owner-eye look and retain the tracked Mk XIVe dial atlas.
