@@ -1037,10 +1037,12 @@ is **31 MB**.
     curved ring, not a flat roof. Sample the exterior `canopy_ring` at the bow
     station (19 points, the same count as the exterior loft) for the cockpit
     bows and sill rails, and take the windscreen armour corners' z from the
-    ring at their x. The measured frame/pane-to-exterior-surface distance fell
-    to 4.8 mm (target <= 10 mm). Measure with a BVH against the exterior canopy
+    ring at their x. Keep the cockpit bow stations on the exterior loft's ring
+    stations, or the interpolated surface reads 10+ mm even when the ring is
+    sampled correctly. Measure with a BVH against the exterior canopy
     *surface*, not vertex-to-vertex, and report the max; a vertex KD-tree reads
-    cm because the exterior mesh is coarse.
+    cm because the exterior mesh is coarse. `tools/blender/check_cockpit_fit.py`
+    does this gate. The revised K-4 (Erla panelled hood) max is **2.50 mm**.
 53. **A drawn control-surface gap can split a fin/rudder mask.** The K-4 side
     view draws the rudder as a separate outline; the flood fill left a white
     hinge gap and the model (a continuous fin/rudder) scored blue there.
@@ -1052,17 +1054,31 @@ is **31 MB**.
     the fin top was 8 cm low and the fin cap was red in the overlay. Put the
     hinge forward of the top trailing edge (8.30 m here) and check the fin bbox
     and the rendered height, not only the side IoU.
-55. **A take-off test inherits the user's `start_location`.** The first K-4
-    run started at `capital-paris` (shared Godot user settings left by another
-    lane) and drove across the apron. Check `[start] airfield` in the log, set
-    `start_location="airfield"` for the run, and restore the user file
-    afterwards; never commit it.
+55. **A take-off test inherits the user's `start_location`; override it per run.**
+    The first K-4 run started at `capital-paris` (shared Godot user settings left
+    by another lane) and drove across the apron. `Main.cs` already accepts
+    `--start-location <id>` (`ReadUserOption("--start-location")`), and the
+    take-off corridor itself is forced to the airfield; pass
+    `--start-location airfield` on the run and check `[start] airfield` in the
+    log. Do not edit, restore or commit the shared `settings.cfg`.
 56. **The gallery batch always captures every aircraft.** `--gallery-aircraft`
     selects the starting type but `--gallery-shot-all` loops the whole list; a
     full run is 17 x 9 shots and will time out on a shared machine. For a
-    one-type review, limit the loop (temporarily) and **rebuild the C# assembly**
-    after editing `Gallery.cs`: Godot otherwise runs the stale loop and writes
-    every type.
+    one-type review use the single-view path instead of editing the loop:
+    `--gallery-aircraft <id> --gallery-view <view> --gallery-shot <png>` is one
+    run per view and never touches the fleet. If you do change `Gallery.cs`,
+    rebuild the C# assembly or Godot runs the stale loop.
+57. **A mirrored index pair can read as an X-brace.** The K-4 cockpit's quarter
+    panes paired the starboard foot with the port sill (and the port outer with
+    the starboard ring); the two base channels crossed behind the windscreen and
+    read as a structural X that does not exist. Pair each pane's sill and outer
+    point on its own side. The same pass removes the five-bar G-6 hoops from the
+    exterior (the Erla hood is clear between the windscreen bow and the rear
+    bow). The fuselage "X" had two causes: the 225/315° lower-side longitudinal
+    lines rise across the rear taper, and the full-span wing lines run through
+    the fuselage so the port/starboard dihedral slopes bake onto its side.
+    Remove or omit the fuselage lines (the K-4 ships none), stop the wing span
+    lines at the root, and keep the normal-bake cage short (2 cm / 3 cm here).
 
 ---
 
