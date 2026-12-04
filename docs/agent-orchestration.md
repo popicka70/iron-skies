@@ -227,7 +227,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
-| Supercharger gears | `iron-skies-wt/supercharger` / `feature/0012-supercharger-gears` | L ernie | `supercharger.md` | optional two-speed/two-stage gear curves (absent = bit-identical); Spitfire XIV climb back inside ±5 %. (MP view range merged `a65febc`) |
+| Propeller efficiency | `iron-skies-wt/prop-eff` / `feature/0012-prop-efficiency` | L ernie | `prop-efficiency.md` | optional η(J) schedule (absent = bit-identical); Spitfire XIV climb inside ±5 %. (Supercharger gearbox merged `90f063a`; XIV climb tolerance restored to ±5 % — failing at +7.7 %) |
 | S2b gunners in the game | `iron-skies-wt/s2b` / `feature/0011-s2b-gunners-game` | L ernie | `s2b-rework-full.md` | round 2: FPS 20–24 with gunner fire (target ≤ +10 %), opaque orange hit disc → small additive spark, re-frame tail/box shots. (Strike test fixed on main `46c145e`) |
 | Take-off validation | `iron-skies-wt/takeoff-val` / `feature/0011-takeoff-validation` | P `mai-code-2` (cap 300) | `takeoff-validation.md` | column 5 for B-26B (unticked), A-20G, He 111, Tempest V against cited runs. (Torque pilot merged `000159b`: default golden 612 m; torque on for Spitfire/Typhoon/Bf 109) |
 | B-24J (W2-09) | `iron-skies-wt/b24j` / `feature/0011-b24j` | — (parked) | `b24j.md` | **parked**: DeepSeek hit the Ollama weekly usage limit before it started; relaunch when the limit resets or credits are added (owner) |
