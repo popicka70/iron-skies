@@ -35,6 +35,7 @@ published dimensions. They override any drawing or photo measurement.
 | Heinkel He 111 H-16 | 22.60 m (74 ft 2 in) | 16.40 m (53 ft 10 in) | 4.00 m (13 ft 1 in) to the fin top in the three-point stance | 87.6 m² (943 ft²) | two Junkers Jumo 211F-2, 1,340 PS (986 kW) take-off; VDM three-blade 3.50 m prop; glazed "Bugkanzel" nose with the offset MG FF, dorsal MG 131, ventral Bola gondola with MG 81Z; single thin fin |
 | Douglas A-20G-20-DO Havoc | 18.694 m (61 ft 4 in) | 14.630 m (47 ft 11 7/8 in) | 5.36 m (17 ft 7 in) to the fin top in the tricycle stance | 43.18 m² (464.8 ft²) | two Wright R-2600-23 Cyclone 14, 1,600 hp take-off / 1,400 hp at 10,000 ft; Hamilton Standard three-blade 3.51 m (11 ft 6 in) prop; shoulder wing, tall single fin, tricycle gear; A-20G-20-DO with six fixed .50 nose guns and the Martin 250CE dorsal turret |
 | North American B-25J-25-NC Mitchell | 20.60 m (67 ft 7 in) | 16.13 m (52 ft 11 in) — glazed-nose tip to the tail-gun muzzles | 4.98 m (16 ft 4 in) to the fin top on the tricycle gear | 56.7 m² (610 ft²) gross including the centre section; the drawn planform (nett) is ≈54 m² | two Wright R-2600-92 Double Cyclone, 1,700 hp take-off; Hamilton Standard three-blade 3.84 m (12 ft 7 in) prop; gull wing (±5° inboard dihedral, flat outboard), glazed nose, forward Bendix dorsal turret, twin fins on the tailplane tips, Bell M-7 tail turret; four fixed fuselage package guns + one fixed and one flexible nose gun |
+| Messerschmitt Bf 110 G-4/R6 | 16.27 m (53 ft 4¾ in) | 12.07 m (39 ft 7¼ in) airframe; 13.05 m over the FuG 220 SN-2 array | 4.18 m (13 ft 9 in) tail-down to the fin top | 38.4 m² (413 ft²) | two Daimler-Benz DB 605B-1 inverted V-12, 1,475 PS take-off; VDM three-blade prop; two-seat C-1 planform with the G-4 three-crew greenhouse, single fin/rudder (not twin fins), flame-damper exhausts, SN-2 "Hirschgeweih" nose array and 2 × MG 151/20 + 2 × MK 108 (G-4/R6) plus rear MG 81Z |
 
 Body origin is the CoG in `aircraft.json` gear geometry, not the ground. In Blender:
 nose **+Y**, up **+Z**, right **+X**, metres. Export converts to Godot **−Z forward**.
@@ -1163,3 +1164,30 @@ decision 2026-11-28), and the aircraft bundle ships **CC BY-SA 4.0**.
   gear-up like every other type.
 - **Windows.** See `game/assets/aircraft/fw190-d9/validation.md` for the
   fuselage `windows`/`anchors` and the printed part bounding boxes.
+
+## Messerschmitt Bf 110 G-4 (2026-12-04)
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| U.S. Navy, *Naval Aviation News*, 15 June 1943, "Messerschmitt Me 110C drawings" — <https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_110C_drawings_1943.PNG> | **side, plan and front mask source** | **Public domain** (US federal work, 17 U.S.C. § 105) | committed at `docs/art/reference/bf110-g4/bf110c-1943.png` with a sibling `.LICENSE`; model CC BY 4.0 | 528 × 687 px 8-bit greyscale recognition plate, solid ink silhouettes (front, plan nose-up, side nose-left). Three views, no halftone. The drawing is the C-1; the G-4 airframe planform is the same, the deltas are the DB 605 nacelles, three-crew canopy, exhausts, enlarged tail and the radar/armament fit. |
+| Royal Air Force Museum, *Individual History: Messerschmitt Bf110G-4/R6 W/Nr.730301* — <https://www.rafmuseum.org.uk/documents/collections/78-AF-954-Bf-110G.pdf> | **variant, fit and markings authority**: G-4/R6, FuG 220b SN-2, code D5+RL, 1./NJG 3, Grove (Karup), May 1945 | public museum document, reference only | no | Confirms the R6 fit, the SN-2 radar, the absence of Schräge Musik on this airframe and the original D5+RL codes. The museum repaint is recorded as "blue/grey" with light-blue undersurfaces; the scheme is built as RLM 76 over RLM 76 with a 74/75 mottle. |
+| Bundesarchiv / period photographs of Bf 110 G-4 night fighters (NJG 1, NJG 3, NJG 4), 1944 — cross-check only | canopy framing, exhaust flame dampers, SN-2 array mounting, mottle density | varies (Bundesarchiv CC BY-SA 3.0 on Commons; reference only) | no | Used to check the model's G-4 details, never as a tracing source. |
+
+### Shape notes
+
+- **Single fin, not twin.** The Bf 110 has one vertical fin and one rudder;
+  the 1943 plate's plan and side both draw it that way. The brief's "twin fins"
+  is a type error and is not followed.
+- **Variant delta.** Side and plan airframe from the C-1 plate at 12.07 m; the
+  G-4's FuG 220 SN-2 array extends the overall length to 13.05 m. The array is
+  modelled as a separate `Radar` object and is hidden from the silhouette score
+  (declared, see `blueprint.json`), because the drawing predates it; the raw
+  score with the array is reported in `validation.md`.
+- **Canopy.** The plate already draws the long multi-frame greenhouse; the
+  model follows it and adds the G-4 rear gunner's station and the upper
+  armour/hatch.
+- **Attitude.** The plate is drawn in flight with the fixed tail wheel visible
+  but no main gear hanging, so the side elevation is level (no `rotate_deg`).
+- **Gear.** The main wheels retract into the nacelles; the fixed tail wheel is
+  erased from the side mask below the belly (a `clean` rect) and modelled on the
+  sim's tail contact.

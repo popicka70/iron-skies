@@ -1,0 +1,47 @@
+Messerschmitt Me 110C three-view silhouette, U.S. Navy recognition plate, 1943
+(public domain)
+
+Source
+------
+File page: https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_110C_drawings_1943.PNG
+Original file: https://upload.wikimedia.org/wikipedia/commons/1/15/Messerschmitt_Me_110C_drawings_1943.PNG
+Published in: U.S. Navy, *Naval Aviation News*, 15 June 1943.
+Retrieved 2026-12-04.
+
+Description: 528 x 687 pixel 8-bit greyscale plate with three solid ink
+silhouettes: front elevation (top), plan (middle, nose up, both engine
+nacelles and the single fin/tailplane) and side elevation (bottom, nose left,
+in-flight attitude with the fixed tail wheel). It is a solid recognition
+silhouette, not a halftone photograph, so a flood fill of its own outline
+gives a closed mask.
+
+Licence
+-------
+Public domain. The plate is a work of the U.S. federal government (U.S. Navy,
+Naval Aviation News, 1943) and is not subject to copyright in the United
+States (17 U.S.C. § 105). The Wikimedia Commons file page carries the
+"Public domain" tag with the source "U.S. Navy Naval Aviation News 15 June
+1943".
+
+Variant / dimensions cross-check
+--------------------------------
+The drawing is the Bf 110 C-1 (two-seat day fighter, DB 601 engines). The
+target is the Bf 110 G-4/R6 night fighter (three crew, DB 605B engines, long
+greenhouse canopy, flame-damper exhausts, FuG 220b SN-2 "Hirschgeweih" radar
+and enlarged tail). Published target dimensions used for scale: span 16.27 m,
+length 12.07 m without the radar antennas (13.05 m over the SN-2 array),
+height 4.18 m tail-down, wing area 38.4 m2. The C-1 and G-4 airframe planforms
+are nearly identical (the G-4 keeps the C-1 wing, tailplane and single fin);
+the G-4 deltas are the nacelle/cooling installation, canopy, exhausts, radar
+and armament. The model is built to the drawing's airframe and records the
+G-4 deltas in art/aircraft/bf110-g4/blueprint.json and
+game/assets/aircraft/bf110-g4/validation.md. The drawing does NOT show a
+second fin: the Bf 110 has one vertical fin and one rudder throughout.
+
+Use in this repository
+----------------------
+The three views are the mask source for art/aircraft/bf110-g4/blueprint.json
+(side, plan, front). Masks are flood fills of the drawing's own lines; no
+typed silhouette_polygon is used. The model geometry is in-house work released
+under CC BY 4.0 with the rest of the aircraft bundle. Reference drawings are
+not shipped with the game.
