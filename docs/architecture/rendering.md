@@ -59,6 +59,11 @@ Godot 4.7 Vulkan Forward+ with:
 - Distance-based normal fading and a subtle screen-space curvature/AO term.
 - Colour layer from Sentinel-2 (10 m) with hand-authored detail near airfields; a
   low-frequency colour-corrected base prevents the "satellite mosaic" look.
+- Forests at altitude add render-only 16 m coverage and species pages rasterized
+  from the streamed forest polygons. Mipmapped coverage and world-space crown
+  relief modulate the photograph without displacing the ground. Beyond 14.5 km,
+  or wherever no page is available, the theatre-wide canopy still carries into
+  the fog; see [vegetation](../specs/0017-vegetation-forests.md).
 - Rivers use near bank geometry and a far mask rasterized from the same banks.
   The far shader retains partial pixel coverage and shares the near Fresnel sky
   response, but uses broad glint instead of unresolved ripples. Both use the

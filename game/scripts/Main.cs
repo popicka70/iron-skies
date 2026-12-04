@@ -261,6 +261,22 @@ public partial class Main : Node3D
     private bool _perfBoxSurfacesLogged;
     private long _perfBoxSimStart;
 
+    // --warmup-test (this branch): a scripted measurement scene (no enemies) that spawns
+    // each of the five probe types ~20 s into a straight flight and logs the
+    // first-appearance frame time (build ms + the frame ms that paid the build), then
+    // quits. --no-warmup disables the load-time warm-up so the same scene measures the
+    // pre-warm (cold) first-appearance cost. The warm-up itself (WarmAircraftVisuals)
+    // pre-builds the sortie's types at load so the first real instance is a cache hit.
+    private bool _warmupTest;
+    private bool _noWarmup;
+    private double _warmupTimer;
+    private int _warmupSpawnIndex;
+    private readonly List<AircraftVisual> _warmupProbes = new();
+    private static readonly string[] WarmupProbeTypes =
+        { "b24j", "b17g", "lancaster-b1", "spitfire-mk9", "p51d-25" };
+    private const double WarmupSpawnStartSeconds = 20.0;
+    private const double WarmupSpawnIntervalSeconds = 1.5;
+
     private bool _quitAfterInit;
     private bool _telemetryEnabled;
     private WeatherLibrary _weatherLibrary = null!;
@@ -531,6 +547,8 @@ public partial class Main : Node3D
         }
 
         GameSettings.ApplyDisplay();
+        if (HasUserFlag("--fixed-window"))
+            GetWindow().Unresizable = true;
         if (HasUserFlag("--precision-test"))
         {
             GD.Print(RenderOrigin.PrecisionReport());
@@ -649,6 +667,11 @@ public partial class Main : Node3D
         // --no-merge disables the AircraftVisual static-surface merge (spec 0011 W2-09
         // follow-up) so the pre-merge draw-call baseline can be measured on this branch.
         AircraftVisual.MergeEnabled = !HasUserFlag("--no-merge");
+
+        // --warmup-test / --no-warmup: the first-appearance measurement scene and the
+        // switch that disables the load-time warm-up (the pre-warm baseline).
+        _warmupTest = HasUserFlag("--warmup-test");
+        _noWarmup = HasUserFlag("--no-warmup");
         if (_perfBox)
         {
             if (int.TryParse(ReadUserOption("--perf-size"), out int perfSize))
@@ -810,10 +833,24 @@ public partial class Main : Node3D
             _wingmanCount = 0;
         }
 
+        // --warmup-test: a clean straight flight (no enemies/bombers/wingmen) so the only
+        // aircraft builds are the five scripted probes; the load-time warm-up (or its
+        // absence with --no-warmup) is the only difference between the before/after runs.
+        if (_warmupTest)
+        {
+            _missionKind = MissionKind.None;
+            _strikeStart = false;
+            _huntStart = false;
+            _bomberStart = false;
+            _missionTest = false;
+            _airStart = true;
+        }
+
         _banditCount = _replaying ? 0 : int.TryParse(
             ReadUserOption("--bandits"), out int bandits)
             ? System.Math.Clamp(bandits, 0, 6)
-            : _strikeTest || _gunnerTest ? 0 : _strikeStart || _huntStart ? 2 : 1;
+            : _strikeTest || _gunnerTest || _warmupTest ? 0
+            : _strikeStart || _huntStart ? 2 : 1;
         if (_huntStart && _banditCount < 1)
         {
             _banditCount = 1;
@@ -825,7 +862,7 @@ public partial class Main : Node3D
         {
             _wingmanCount = int.TryParse(ReadUserOption("--wingmen"), out int wingmen)
                 ? System.Math.Clamp(wingmen, 0, 3)
-                : _duel || _strikeTest || _gunnerTest ? 0 : 2;
+                : _duel || _strikeTest || _gunnerTest || _warmupTest ? 0 : 2;
         }
 
         if (_takeoffTest)
@@ -964,6 +1001,14 @@ public partial class Main : Node3D
             playerAircraft = "bf109-g6";
         }
 
+        // --warmup-test flies a type that is NOT one of the five probed types, so every
+        // probe is a first build of its type (the player's own type is already cached by
+        // BuildAircraft and would otherwise make one probe a free cache hit).
+        if (_warmupTest)
+        {
+            playerAircraft = "bf109-g6";
+        }
+
         // Any data bundle under game/assets/aircraft/<id>/ is loadable; the
         // mission only needs to know which id to spawn.
         _definition = LoadAircraft(playerAircraft);
@@ -996,6 +1041,10 @@ public partial class Main : Node3D
             _legacyFar);
         BuildHud();
         _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
+        // Pre-build the types this sortie can show (opponents, bomber/formation, perf-box
+        // escort) so the first real instance is a cache hit, not a mid-flight hitch. The
+        // player's own type is already built by BuildAircraft. --no-warmup skips it.
+        WarmAircraftVisuals();
         ResetFlight();
         WarmUp(_definition);
         ResetTelemetryCounters();
@@ -1841,6 +1890,14 @@ public partial class Main : Node3D
                     + $"escorts={_perfEscortVisuals.Count}");
                 GetTree().Quit();
             }
+        }
+
+        // --warmup-test: spawn the five probe types ~20 s in and log each first-appearance
+        // frame (the frame that paid the build). Runs before the HUD early-return so it
+        // sees every frame.
+        if (_warmupTest)
+        {
+            RunWarmupTest(delta);
         }
 
         EmitTelemetry(delta);
@@ -3004,6 +3061,122 @@ public partial class Main : Node3D
                 Throttle: 0.8), PhysicsDt);
             _ = SimBridge.ToGodot(sim.State.Orientation, sim.State.Position);
         }
+    }
+
+    /// <summary>
+    /// Pre-builds every aircraft type this sortie can show so the GLB load, the LOD build
+    /// and the static-surface merge run at load, not on the frame the first real instance
+    /// appears (a one-off 10-60 ms hitch per type). The player's own type is already built
+    /// by <see cref="BuildAircraft"/>, so only the opponent, the bomber/formation type and
+    /// the perf-box escort are warmed. <c>--no-warmup</c> skips it (the pre-warm baseline);
+    /// <c>--warmup-test</c> warms the five probe types instead. The hidden build is freed
+    /// immediately; the merged meshes and LOD material copies are static and stay cached.
+    /// </summary>
+    private void WarmAircraftVisuals()
+    {
+        if (_noWarmup)
+        {
+            return;
+        }
+
+        var types = new List<string>();
+        if (_warmupTest)
+        {
+            types.AddRange(WarmupProbeTypes);
+        }
+        else
+        {
+            // The bandits (CreateEnemies) use the AI opponent type.
+            if (_banditCount > 0)
+            {
+                types.Add(_aiDefinition.Id);
+            }
+
+            // The bomber/formation (CreateBombers) uses the bomber definition's type.
+            if (_bomberStart && _bomberDefinition is not null)
+            {
+                types.Add(_bomberDefinition.Id);
+            }
+
+            // The perf-box escorts (CreatePerfEscorts) are always P-51D.
+            if (_perfBox)
+            {
+                types.Add("p51d-25");
+            }
+        }
+
+        var sw = Stopwatch.StartNew();
+        int warmed = 0;
+        foreach (string type in types)
+        {
+            if (AircraftVisual.IsWarmed(type))
+            {
+                continue;
+            }
+
+            long start = Stopwatch.GetTimestamp();
+            AircraftVisual.Warm(type);
+            double ms = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
+            warmed++;
+            GD.Print($"[warmup] type={type} buildMs={ms:F2}");
+        }
+
+        GD.Print($"[warmup] warmed {warmed} type(s) in {sw.Elapsed.TotalMilliseconds:F1} ms");
+    }
+
+    /// <summary>
+    /// <c>--warmup-test</c>: once the flight is ~20 s in, spawn each of the five probe
+    /// types in turn (one every <see cref="WarmupSpawnIntervalSeconds"/>) and log the
+    /// first-appearance cost: the build time (stopwatch) and the main-thread time of the
+    /// spawn frame (PerfTrace.FrameElapsedMs, which includes the build). The scene then
+    /// quits. Run with <c>--no-warmup</c> for the cold (pre-warm) baseline.
+    /// </summary>
+    private void RunWarmupTest(double delta)
+    {
+        _warmupTimer += delta;
+        if (_warmupSpawnIndex < WarmupProbeTypes.Length)
+        {
+            double next = WarmupSpawnStartSeconds
+                + _warmupSpawnIndex * WarmupSpawnIntervalSeconds;
+            if (_warmupTimer >= next)
+            {
+                SpawnWarmupProbe(WarmupProbeTypes[_warmupSpawnIndex]);
+                _warmupSpawnIndex++;
+            }
+
+            return;
+        }
+
+        double done = WarmupSpawnStartSeconds
+            + WarmupProbeTypes.Length * WarmupSpawnIntervalSeconds + 2.0;
+        if (_warmupTimer >= done)
+        {
+            GD.Print("[warmup-test] done");
+            GetTree().Quit();
+        }
+    }
+
+    /// <summary>Builds one probe visual of <paramref name="type"/> in front of the player
+    /// and logs the build time and the spawn frame's main-thread time (which includes the
+    /// build).</summary>
+    private void SpawnWarmupProbe(string type)
+    {
+        var visual = new AircraftVisual();
+        long start = Stopwatch.GetTimestamp();
+        visual.Build(type);
+        double buildMs =
+            (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
+        AddChild(visual);
+        _warmupProbes.Add(visual);
+
+        // Show it in front of the player so the type is actually rendered.
+        Vec3 forward = _sim.State.Orientation.Rotate(Vec3.UnitX);
+        Vec3 position = _sim.State.Position + forward * 150.0;
+        visual.GlobalTransform = SimBridge.ToGodot(
+            _sim.State.Orientation, position, _renderOrigin);
+
+        GD.Print($"[warmup-test] type={type} buildMs={buildMs:F2} "
+            + $"frameMs={PerfTrace.FrameElapsedMs:F2}");
     }
 
     /// <summary>
@@ -4888,9 +5061,18 @@ public partial class Main : Node3D
         _environment = environment;
         AddChild(new WorldEnvironment { Environment = environment });
 
+        float sunElevation = 42.0f;
+        if (ReadUserOption("--sun-elevation") is { } elevation)
+        {
+            if (float.TryParse(elevation, CultureInfo.InvariantCulture, out float degrees)
+                && degrees is > 0.0f and <= 90.0f)
+                sunElevation = degrees;
+            else
+                GD.PushError("--sun-elevation requires degrees in (0, 90]");
+        }
         var sun = new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-42.0f, -35.0f, 0.0f),
+            RotationDegrees = new Vector3(-sunElevation, -35.0f, 0.0f),
             LightEnergy = 1.4f,
             ShadowEnabled = true,
             DirectionalShadowMaxDistance = 8000.0f,
@@ -4964,6 +5146,8 @@ public partial class Main : Node3D
         // Forests (spec 0017) own the trees when a bundle is installed; the legacy
         // OSM cone scatter stays for theatres without one.
         _forests = new ForestStreamer { Name = "Forests" };
+        if (!HasUserFlag("--no-forest-detail"))
+            _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial);
         _forests.Build(_heightmap, directory, !HasUserFlag("--no-forests"));
         _worldRoot.AddChild(_forests);
         if (_forests.Enabled)
@@ -5694,6 +5878,7 @@ public partial class Main : Node3D
                 // Tier B has no interior. Place the fallback eye just ahead of the opaque glazing.
                 "b24j" => (-4.35f, 1.39f),
                 "halifax-b3" => (-5.14f, 1.37f),
+                "mosquito-fb6" => (-1.17f, 0.87f),
                 // Ar 234 B-2: the glazed nose cockpit sits ~3.55 m ahead of the CoG.
                 "ar234-b2" => (-3.55f, 0.55f),
                 // Me 262 A-1a: tier-A airframe with column 7 deferred; the fallback
@@ -5709,6 +5894,10 @@ public partial class Main : Node3D
             };
             Vector3 eye = aircraft + cockpitBasis.Y * (eyeHeight + (_seatHeight - 0.72f))
                 + cockpitBasis.Z * aft;
+            if (_definition.Id == "mosquito-fb6")
+            {
+                eye -= cockpitBasis.X * 0.24f;
+            }
             Basis look = cockpitBasis.Rotated(Vector3.Up, _lookYaw);
             look = look.Rotated(look.X, _lookPitch);
             _camera.GlobalTransform = new Transform3D(look, eye);

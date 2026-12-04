@@ -94,6 +94,9 @@ public sealed partial class TerrainWorld : Node3D
     /// <summary>False when <c>--no-forests</c> asks for the pre-spec-0017 view.</summary>
     public bool EnableForestCanopy { get; set; } = true;
 
+    internal ShaderMaterial? ForestCanopyMaterial =>
+        EnableForestCanopy && DisplayServer.GetName() != "headless" ? _material : null;
+
     public void Build(
         ITerrainSource map, string textureDirectory,
         MountainPatchManager? patchManager = null, WaterMask? waterMask = null,
@@ -850,6 +853,8 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         _material.SetShaderParameter("map_rect", MapRect());
+        _material.SetShaderParameter("forest_page_origin",
+            new Vector2((float)origin.East, (float)-origin.North));
         ApplyWaterMask(_material);
         if (_seaNode?.MaterialOverride is ShaderMaterial seaMaterial)
             ApplyWaterMask(seaMaterial);

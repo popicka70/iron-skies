@@ -1,0 +1,36 @@
+{
+  "source": "build/blueprint-src/mosquito-fb6/mosquito-fb6-map-336-clean.png",
+  "source_url": "https://www.historicflyingclothing.com/en-GB/ww2-raf-documents/raf-recognition-poster---mosquito-vi/prod_19673",
+  "author": "UK Ministry of Aircraft Production",
+  "license": "Public domain (expired UK Crown copyright)",
+  "note": "MAP No. 336 issue 1, November 1944. The clean configuration uses the underside view as the plan; the two tank tips are removed where they extend beyond the drawn leading edge. The profile is nose-left. The masks measure airframe skin, not individual nose-gun projections.",
+  "threshold": 112,
+  "upsample": 1,
+  "close_px": 0,
+  "blob_min_px": 0,
+  "clean": {
+    "input": "docs/art/reference/mosquito-fb6/mosquito-fb6-map-336.png",
+    "output": "build/blueprint-src/mosquito-fb6/mosquito-fb6-map-336-clean.png",
+    "ops": [
+      {"rect": [870, 658, 950, 710], "why": "Remove plan nose-gun hairlines before the skin tip."},
+      {"rect": [285, 2197, 344, 2225], "why": "Remove side nose-gun hairlines before the skin tip."},
+      {"polygon": [[396, 887], [463, 887], [463, 951], [396, 955]], "why": "Remove the port drop-tank tip above the adjacent drawn wing leading edge."},
+      {"polygon": [[1374, 887], [1434, 887], [1434, 952], [1374, 949]], "why": "Remove the starboard drop-tank tip above the adjacent drawn wing leading edge."},
+      {"line": [[396, 956], [463, 952]], "width": 3, "value": 0, "why": "Close the short leading-edge interruption at the removed tank silhouette."},
+      {"line": [[1374, 950], [1434, 953]], "width": 3, "value": 0, "why": "Close the short leading-edge interruption at the removed tank silhouette."},
+      {"rect": [408, 393, 471, 431], "why": "Remove the detached front-view fuel tank."},
+      {"rect": [1367, 391, 1426, 431], "why": "Remove the detached front-view fuel tank."}
+    ]
+  },
+  "views": {
+    "side": {"crop": [308, 1935, 1550, 2320], "flip_x": true,
+             "length_m": 12.47, "pad_white": true, "close_px": 7,
+             "mask_blob_min_px": 110, "fill_holes": true},
+    "top": {"crop": [88, 665, 1755, 1927], "rotate": -90, "rotate_deg": 0.1,
+            "length_m": 12.47, "span_m": 16.51, "pad_white": true,
+            "close_px": 6, "mask_blob_min_px": 155, "fill_holes": true},
+    "front": {"crop": [106, 130, 1735, 538], "span_m": 16.51,
+              "pad_white": true, "close_px": 5, "mask_blob_min_px": 85,
+              "fill_holes": true}
+  }
+}

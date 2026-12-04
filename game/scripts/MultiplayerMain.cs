@@ -23,8 +23,10 @@ public sealed partial class MultiplayerMain : Node3D
 
     private sealed class RemotePlayer
     {
-        public required AircraftVisual Visual { get; init; }
-        public required DamageSmoke Smoke { get; init; }
+        // Null until ProcessWarmQueue has warmed the type and built the visual, so the
+        // first-appearance hitch is not on the frame the peer is first shown.
+        public AircraftVisual? Visual { get; set; }
+        public DamageSmoke? Smoke { get; set; }
         public byte AircraftType;
         public double MaxHealth = 1000.0;
         public NetPlayerState Previous = new();
@@ -88,6 +90,11 @@ public sealed partial class MultiplayerMain : Node3D
     private uint _lastSnapshotTick;
     private readonly Dictionary<byte, RemotePlayer> _remotes = new();
     private readonly Dictionary<byte, DamageTarget> _remoteTargets = new();
+    // Remote aircraft types whose GLB/LOD/merge has not been warmed yet (one per frame,
+    // inside the shared StreamBudget). A type is warmed when the first peer of that type
+    // is seen; the visual is built on a later frame, so the first-appearance frame is a
+    // cache hit, not the warm.
+    private readonly List<string> _pendingWarmTypes = new();
 
     private double _accumulator;
     private double _hudTimer;
@@ -347,12 +354,25 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
+        // Stream-stall contract, same as Main._Process: reset the shared per-frame
+        // streaming budget before any streamer runs. Godot calls a node's _Process
+        // before its children's, and every streamer (terrain, OSM, far mesh) is a
+        // child of _worldRoot under this node, so this really runs first. Without
+        // the reset the static budget drains to 0 after the first frames and stays
+        // there: terrain chunks (UpdateChunks stops below 0.5 ms remaining),
+        // structures, forests, OSM and water streaming starve for the whole session.
+        StreamBudget.BeginFrame();
+
         if (_headlessClient)
         {
             TickNetTest(delta);
             return;
         }
 
+        // Warm any newly seen remote aircraft type (one per frame, inside the shared
+        // per-frame budget), so the first real remote visual of a type is a cache hit,
+        // not the warm.
+        ProcessWarmQueue();
         UpdateRemotes(delta);
         RemoveStaleRemotes();
 
@@ -625,25 +645,22 @@ public sealed partial class MultiplayerMain : Node3D
     {
         if (!_remotes.TryGetValue(state.PlayerId, out RemotePlayer? remote))
         {
-            var visual = new AircraftVisual();
-            visual.Build(state.AircraftType == 1 ? "bf109-g6" : "spitfire-mk9",
-                state.AircraftType == 1
-                ? new Color(0.42f, 0.44f, 0.42f)
-                : new Color(0.20f, 0.27f, 0.17f));
-            AddChild(visual);
-            var smoke = new DamageSmoke();
-            visual.GetSmokeAnchor().AddChild(smoke);
-            smoke.Build();
+            // Defer the visual: queue the type for the warm-up (ProcessWarmQueue builds it
+            // on a later frame), so the first-appearance frame is not the warm.
             remote = new RemotePlayer
             {
-                Visual = visual,
-                Smoke = smoke,
                 AircraftType = state.AircraftType,
                 MaxHealth = _definitions[
                     System.Math.Clamp((int)state.AircraftType, 0, _definitions.Length - 1)]
                     .StructuralHealth,
             };
             _remotes[state.PlayerId] = remote;
+            string typeName = RemoteTypeName(state.AircraftType);
+            if (!AircraftVisual.IsWarmed(typeName) && !_pendingWarmTypes.Contains(typeName))
+            {
+                _pendingWarmTypes.Add(typeName);
+            }
+
             GD.Print($"[mp] remote player {state.PlayerId} appeared " +
                      $"(type {state.AircraftType})");
         }
@@ -677,6 +694,51 @@ public sealed partial class MultiplayerMain : Node3D
         }
     }
 
+    /// <summary>
+    /// Builds the visual for any remote whose type is already warmed (from an earlier
+    /// frame), then warms one still-pending type inside the shared stream budget. The
+    /// warm and the visual build are on different frames, so the first-appearance frame
+    /// is a cache hit, not the warm.
+    /// </summary>
+    private void ProcessWarmQueue()
+    {
+        foreach (RemotePlayer remote in _remotes.Values)
+        {
+            if (remote.Visual is null
+                && AircraftVisual.IsWarmed(RemoteTypeName(remote.AircraftType)))
+            {
+                CreateRemoteVisual(remote, remote.AircraftType);
+                break; // one visual per frame (each is a cache-hit Build, ~10 ms)
+            }
+        }
+
+        if (_pendingWarmTypes.Count > 0 && StreamBudget.RemainingMilliseconds > 0.0)
+        {
+            string type = _pendingWarmTypes[0];
+            _pendingWarmTypes.RemoveAt(0);
+            AircraftVisual.Warm(type);
+            GD.Print($"[warmup] mp warmed type={type}");
+        }
+    }
+
+    private void CreateRemoteVisual(RemotePlayer remote, byte aircraftType)
+    {
+        var visual = new AircraftVisual();
+        visual.Build(RemoteTypeName(aircraftType),
+            aircraftType == 1
+                ? new Color(0.42f, 0.44f, 0.42f)
+                : new Color(0.20f, 0.27f, 0.17f));
+        AddChild(visual);
+        var smoke = new DamageSmoke();
+        visual.GetSmokeAnchor().AddChild(smoke);
+        smoke.Build();
+        remote.Visual = visual;
+        remote.Smoke = smoke;
+    }
+
+    private static string RemoteTypeName(byte aircraftType) =>
+        aircraftType == 1 ? "bf109-g6" : "spitfire-mk9";
+
     private void RemoveStaleRemotes()
     {
         double now = Time.GetTicksMsec() / 1000.0;
@@ -692,8 +754,12 @@ public sealed partial class MultiplayerMain : Node3D
         foreach (byte id in stale)
         {
             RemotePlayer remote = _remotes[id];
-            RemoveChild(remote.Visual);
-            remote.Visual.QueueFree();
+            if (remote.Visual is not null)
+            {
+                RemoveChild(remote.Visual);
+                remote.Visual.QueueFree();
+            }
+
             _remotes.Remove(id);
             if (_remoteTargets.TryGetValue(id, out DamageTarget? target))
             {
@@ -711,7 +777,10 @@ public sealed partial class MultiplayerMain : Node3D
 
         foreach (RemotePlayer remote in _remotes.Values)
         {
-            if (!remote.HasState)
+            // The visual is built on a later frame than the first snapshot (ProcessWarmQueue).
+            AircraftVisual? visual = remote.Visual;
+            DamageSmoke? smoke = remote.Smoke;
+            if (!remote.HasState || visual is null || smoke is null)
             {
                 continue;
             }
@@ -722,9 +791,9 @@ public sealed partial class MultiplayerMain : Node3D
             double flap = remote.Previous.Flap + (remote.Current.Flap - remote.Previous.Flap) * alpha;
             double gear = remote.Previous.Gear + (remote.Current.Gear - remote.Previous.Gear) * alpha;
 
-            remote.Visual.GlobalTransform = SimBridge.ToGodot(
+            visual.GlobalTransform = SimBridge.ToGodot(
                 orientation, position, _renderOrigin);
-            remote.Visual.UpdateExternal(rpm, flap, gear, delta);
+            visual.UpdateExternal(rpm, flap, gear, delta);
 
             double healthFraction = remote.MaxHealth > 0.0
                 ? remote.Current.Health / remote.MaxHealth
@@ -732,7 +801,7 @@ public sealed partial class MultiplayerMain : Node3D
             double engine = remote.Current.EngineDamage / 255.0;
             double structural = 1.0 - healthFraction;
             double fire = remote.Current.Fire / 255.0;
-            remote.Smoke.Update(
+            smoke.Update(
                 System.Math.Max(System.Math.Max(engine * 1.1, structural * 0.8), fire),
                 fire);
         }
@@ -1361,6 +1430,14 @@ public sealed partial class MultiplayerMain : Node3D
             GD.Print($"[net-test] aircraft={_definition.Id} " +
                      $"health={_localSim!.Health:F0} pos={_localSim.State.Position}");
         }
+
+        // Stream-budget proof (rework): the shared per-frame budget must be reset in
+        // multiplayer too, or the terrain/OSM streamers starve after the first frames.
+        // The smoke test asserts minimum counts, so a missing BeginFrame fails it.
+        // Null on the --headless-client (no world), hence the ?. — the smoke test
+        // clients build the world and report real counts.
+        GD.Print($"[stream-count] terrainChunks={_terrain?.ResidentChunks ?? 0} " +
+                 $"osmTiles={_osm?.ResidentTiles ?? 0} osmBuilt={_osm?.BuiltTiles ?? 0}");
 
         ServerProcessManager.Instance?.Stop();
         GetTree().Quit();
