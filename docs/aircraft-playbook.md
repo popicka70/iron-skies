@@ -165,6 +165,13 @@ side is the D-9 (no stretch) and the plan is the A-3 card (`+0.85 m` ahead of th
 wing, `+0.55 m` in the aft plug, both bands ending outside the wing and tailplane
 chords).
 
+**`views.<name>.mask_erase_m`** (optional) clears open-air regions that the
+drawing encloses with its own lines (a twin-boom bay, a wheel well drawn as a
+closed outline) after the metric resample; each box is `[x0, y0, x1, y1]` in
+canonical metres. It removes internal open space only, never the silhouette;
+state every box size and mirror the erases in the proof. Do not use it to hide
+a wing, tail, fuselage or canopy.
+
 **`views.<name>.fill_holes`** (default false) fills background islands that are
 completely enclosed by the silhouette. A solid recognition card carries white
 panel/glazing/fairing lines inside the skin; if one is closed, the flood fill
@@ -1290,6 +1297,33 @@ is **31 MB**.
     anchor. Put anchors **inside** a `windows` range (the window removes the raw samples)
     or at a station with no raw sample; when an anchor and a sample disagree, check the
     curve's own `ys`/`vs` tail, not just the final IoU.
+
+69. **An open bay enclosed by the outline is not aircraft.** A twin-boom plan
+    draws the wing, booms and tailplane as a closed ring, so the real open space
+    between them is an enclosed background island: the flood fill counts it as
+    aircraft and no `fill_holes`/`open_mask` setting can tell it from a real
+    surface. The P-38F plan also crosses the bay with two construction lines,
+    splitting it into pockets. Add `views.<name>.mask_erase_m`: a list of
+    `[x0, y0, x1, y1]` boxes in canonical metres, applied **after the metric
+    resample** (before it the mask is still at the drawing's pixel scale; the
+    first P-38 pass multiplied metres by 100 against a 224 px/m raster and
+    erased nothing). It removes only the open bay, never the silhouette; state
+    each box size, apply the same erases in `blueprint_mask_on_source.py`
+    (lesson 26) and add a unit test. The mask-on-source proof must show the
+    saved bay, not the pre-erase one.
+70. **Mix drawing-frame and model-frame z in one builder and a part floats.**
+    The P-38 boom profile was written in model z, but the spinner, blades,
+    exhausts and gear top were written as `z(raw)` (+0.31 m); the spinner sat
+    0.31 m above the boom and the model height grew to 4.30 m. Use one frame
+    wrapper for every station and check the part bounding boxes (spinner z,
+    wheel bottom, fin top) against the published height, not only the side IoU.
+71. **An accurate drawing can still be the wrong *view* for a sub-part.** The
+    P-38F plan's tailplane is drawn as a thin outline with its interior open to
+    the bay, and its boom/tail planform is ~8 % smaller than the published
+    arrangement; the solid model then scores 0.815 top even with the bay
+    erased. A high side IoU (0.936) does not excuse the top; report the number
+    and either clean the authentic variant's plan or leave column 2 open - do
+    not shrink the real tailplane to the sketch.
 
 ---
 
