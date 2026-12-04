@@ -36,6 +36,7 @@ uniform float ripple_scale_b = 0.09;
 uniform float ripple_strength = 0.38;
 uniform float surface_alpha = 0.90;
 uniform float shore_fade_depth = 0.65;
+instance uniform bool fade_to_bank_mask = false;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -71,6 +72,10 @@ void vertex() {
 }
 
 void fragment() {
+    float horizontal = distance(CAMERA_POSITION_WORLD.xz, world_pos.xz);
+    if (fade_to_bank_mask && horizontal >= 7800.0) {
+        discard;
+    }
     vec2 flow = UV2;
     float flow_length = length(flow);
     if (flow_length < 0.01) {
@@ -166,7 +171,7 @@ void fragment() {
 
     // Fade far water to the orthophoto so it matches the photo imagery.
     float fade = 0.0;
-    if (ortho_enabled > 0.5) {
+    if (!fade_to_bank_mask && ortho_enabled > 0.5) {
         fade = smoothstep(ortho_fade_start, ortho_fade_end, camera_distance);
         if (fade > 0.001) {
             vec2 uv = clamp((world_pos.xz - ortho_rect.xy) / ortho_rect.zw,
@@ -187,5 +192,6 @@ void fragment() {
     float shore = smoothstep(0.02, shore_fade_depth, water_depth);
     float alpha = surface_alpha * mix(0.10, 1.0, shore);
     // Still water reflects more sky and reads slightly more transparent.
-    ALPHA = clamp(alpha * mix(0.94, 1.0, fresnel), 0.0, 1.0);
+    float geometry = fade_to_bank_mask ? 1.0 - smoothstep(4500.0, 7800.0, horizontal) : 1.0;
+    ALPHA = clamp(alpha * mix(0.94, 1.0, fresnel) * geometry, 0.0, 1.0);
 }

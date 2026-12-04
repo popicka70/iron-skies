@@ -8,7 +8,8 @@ namespace IronSkies.Game.World;
 /// <summary>Render the water-tile neighbourhood in the same frame as the terrain.</summary>
 internal sealed partial class WaterwayStreamer : Node3D
 {
-    private const int Radius = 2;
+    private int _radius;
+    private bool _fadeToMask;
     private const int BankBin = 128;
     private const int BankBins = WaterwayData.TileSize / BankBin;
     private const int HeightCell = 100;
@@ -38,10 +39,12 @@ internal sealed partial class WaterwayStreamer : Node3D
         public required int[] Indices { get; init; }
     }
 
-    internal void Build(WaterwayData data, ShaderMaterial material)
+    internal void Build(WaterwayData data, ShaderMaterial material, bool fadeToMask)
     {
         _data = data;
         _material = material;
+        _fadeToMask = fadeToMask;
+        _radius = fadeToMask ? 1 : 2;
         SetProcess(false);
     }
 
@@ -65,7 +68,7 @@ internal sealed partial class WaterwayStreamer : Node3D
     }
 
     private bool InRange(Vector2I key) =>
-        System.Math.Abs(key.X - _focus.X) <= Radius && System.Math.Abs(key.Y - _focus.Y) <= Radius;
+        System.Math.Abs(key.X - _focus.X) <= _radius && System.Math.Abs(key.Y - _focus.Y) <= _radius;
 
     public override void _Process(double delta)
     {
@@ -110,7 +113,7 @@ internal sealed partial class WaterwayStreamer : Node3D
                 return;
         }
 
-        for (int ring = 0; ring <= Radius; ring++)
+        for (int ring = 0; ring <= _radius; ring++)
         for (int y = -ring; y <= ring; y++)
         for (int x = -ring; x <= ring; x++)
         {
@@ -303,6 +306,8 @@ internal sealed partial class WaterwayStreamer : Node3D
             MaterialOverride = _material,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
+        if (_fadeToMask)
+            node.SetInstanceShaderParameter("fade_to_bank_mask", true);
         AddChild(node);
         _meshes.Add(key, node);
     }
