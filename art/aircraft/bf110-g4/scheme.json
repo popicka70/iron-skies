@@ -1,6 +1,6 @@
 {
   "aircraft": "bf110-g4",
-  "note": "Messerschmitt Bf 110 G-4/R6 night fighter, 1./NJG 3, Grove (Karup), Denmark, May 1945: overall RLM 76 with a sprayed RLM 74/75 mottle on the upper fuselage, fin and wing upper surfaces. The aircraft is the RAF Museum's W.Nr. 730301, coded D5+RL, fitted with FuG 220b SN-2 and no Schrage Musik; the museum's post-war repaint is recorded as a blue-grey mottle over light-blue undersides, and this scheme is an original approximation of that documented airframe, not a paint-chip match. Codes read left-to-right on both sides: D5 (Geschwader) is forward of the Balkenkreuz on the port side and aft on the starboard side, RL aft/forward. Werknummer 730301 on the fin per the repo's Luftwaffe rule. No tail swastika. Model metres (+X starboard, +Y nose, +Z up), rasterised by tools/textures/gen_paint_scheme.py.",
+  "note": "Messerschmitt Bf 110 G-4/R6 night fighter, 1./NJG 3, Grove (Karup), Denmark, May 1945: overall RLM 76 with a soft, sparse sprayed RLM 74/75 mottle on the upper fuselage, fin and wing upper surfaces (30 and 16 spottings/m2, 0.10-0.30 m, 0.40/0.30 opacity, 0.07 m feather, fading outboard and below). The aircraft is the RAF Museum's W.Nr. 730301, coded D5+RL, fitted with FuG 220b SN-2 and no Schrage Musik; the museum's post-war repaint is recorded as a blue-grey mottle over light-blue undersides, and this scheme is an original approximation of that documented airframe, not a paint-chip match. Codes read left-to-right on both sides: D5 (Geschwader) is forward of the Balkenkreuz on the port side and aft on the starboard side, RL aft/forward. Werknummer 730301 on the outer faces of the twin fins per the repo's Luftwaffe rule. No tail swastika. Model metres (+X starboard, +Y nose, +Z up), rasterised by tools/textures/gen_paint_scheme.py.",
   "ppm": 120,
   "colors": {
     "rlm74": [
@@ -50,14 +50,14 @@
           "type": "mottle",
           "color": "rlm75",
           "seed": 2201,
-          "density": 68,
-          "density_bottom": 6,
+          "density": 30,
+          "density_bottom": 4,
           "size": [
-            0.08,
-            0.2
+            0.12,
+            0.3
           ],
-          "opacity": 0.65,
-          "soft": 0.03,
+          "opacity": 0.4,
+          "soft": 0.07,
           "points": [
             [
               -8.1,
@@ -81,14 +81,14 @@
           "type": "mottle",
           "color": "rlm74",
           "seed": 2202,
-          "density": 49,
-          "density_bottom": 2,
+          "density": 16,
+          "density_bottom": 1,
           "size": [
-            0.07,
-            0.18
+            0.1,
+            0.24
           ],
-          "opacity": 0.55,
-          "soft": 0.03,
+          "opacity": 0.3,
+          "soft": 0.07,
           "points": [
             [
               -8.1,
@@ -112,14 +112,14 @@
           "type": "mottle",
           "color": "rlm75",
           "seed": 2203,
-          "density": 87,
-          "density_bottom": 20,
+          "density": 38,
+          "density_bottom": 10,
           "size": [
-            0.08,
-            0.2
+            0.1,
+            0.26
           ],
-          "opacity": 0.65,
-          "soft": 0.03,
+          "opacity": 0.4,
+          "soft": 0.07,
           "points": [
             [
               -6.8,
@@ -143,14 +143,14 @@
           "type": "mottle",
           "color": "rlm75",
           "seed": 2204,
-          "density": 56,
-          "density_bottom": 6,
+          "density": 26,
+          "density_bottom": 4,
           "size": [
-            0.08,
-            0.2
+            0.1,
+            0.26
           ],
-          "opacity": 0.65,
-          "soft": 0.03,
+          "opacity": 0.4,
+          "soft": 0.07,
           "points": [
             [
               -0.75,
@@ -174,14 +174,14 @@
           "type": "mottle",
           "color": "rlm74",
           "seed": 2205,
-          "density": 42,
-          "density_bottom": 2,
+          "density": 14,
+          "density_bottom": 1,
           "size": [
-            0.07,
-            0.18
+            0.09,
+            0.22
           ],
-          "opacity": 0.55,
-          "soft": 0.03,
+          "opacity": 0.3,
+          "soft": 0.07,
           "points": [
             [
               -2.4,
@@ -599,14 +599,14 @@
           "type": "mottle",
           "color": "rlm75",
           "seed": 2301,
-          "density": 68,
+          "density": 30,
           "density_bottom": 4,
           "size": [
-            0.07,
-            0.18
+            0.1,
+            0.24
           ],
-          "opacity": 0.65,
-          "soft": 0.03,
+          "opacity": 0.4,
+          "soft": 0.07,
           "points": [
             [
               -8.0,
@@ -654,14 +654,14 @@
           "type": "mottle",
           "color": "rlm74",
           "seed": 2302,
-          "density": 44,
+          "density": 16,
           "density_bottom": 2,
           "size": [
-            0.06,
-            0.16
+            0.09,
+            0.22
           ],
-          "opacity": 0.55,
-          "soft": 0.03,
+          "opacity": 0.3,
+          "soft": 0.07,
           "points": [
             [
               -8.0,
@@ -709,14 +709,14 @@
           "type": "mottle",
           "color": "rlm75",
           "seed": 2303,
-          "density": 100,
+          "density": 45,
           "density_bottom": 10,
           "size": [
-            0.07,
-            0.18
+            0.1,
+            0.24
           ],
-          "opacity": 0.65,
-          "soft": 0.025,
+          "opacity": 0.42,
+          "soft": 0.07,
           "points": [
             [
               -8.0,
@@ -845,14 +845,14 @@
           "type": "mottle",
           "color": "rlm75",
           "seed": 2311,
-          "density": 68,
+          "density": 30,
           "density_bottom": 4,
           "size": [
-            0.07,
-            0.18
+            0.1,
+            0.24
           ],
-          "opacity": 0.65,
-          "soft": 0.03,
+          "opacity": 0.4,
+          "soft": 0.07,
           "points": [
             [
               -8.0,
@@ -900,14 +900,14 @@
           "type": "mottle",
           "color": "rlm74",
           "seed": 2312,
-          "density": 44,
+          "density": 16,
           "density_bottom": 2,
           "size": [
-            0.06,
-            0.16
+            0.09,
+            0.22
           ],
-          "opacity": 0.55,
-          "soft": 0.03,
+          "opacity": 0.3,
+          "soft": 0.07,
           "points": [
             [
               -8.0,
@@ -955,14 +955,14 @@
           "type": "mottle",
           "color": "rlm75",
           "seed": 2313,
-          "density": 100,
+          "density": 45,
           "density_bottom": 10,
           "size": [
-            0.07,
-            0.18
+            0.1,
+            0.24
           ],
-          "opacity": 0.65,
-          "soft": 0.025,
+          "opacity": 0.42,
+          "soft": 0.07,
           "points": [
             [
               -8.0,
@@ -1136,24 +1136,28 @@
       "view": "side_starboard",
       "text": "730301",
       "at": [
-        -7.35,
-        1.12
+        -7.36,
+        0.88
       ],
-      "height_m": 0.12,
+      "height_m": 0.11,
       "color": "black",
-      "tracking_m": 0.012
+      "tracking_m": 0.01,
+      "outline": "black",
+      "outline_m": 0.008
     },
     {
       "view": "side_port",
       "text": "730301",
       "at": [
-        -7.35,
-        1.12
+        -7.36,
+        0.88
       ],
-      "height_m": 0.12,
+      "height_m": 0.11,
       "color": "black",
-      "tracking_m": 0.012,
-      "mirror": true
+      "tracking_m": 0.01,
+      "mirror": true,
+      "outline": "black",
+      "outline_m": 0.008
     }
   ],
   "codes_note": "Bf 110 G-4/R6 W.Nr. 730301, coded D5+RL, 1./NJG 3, surrendered at Grove (Karup), Denmark, May 1945; RAF Museum London, museum accession 78/AF/954. The RAF Museum individual-history sheet records the R6 fit, FuG 220b Liechtenstein SN-2, the original D5+RL codes and the absence of Schrage Musik on this airframe; it also records the post-war repaint as a blue-grey mottle over light-blue undersides. The scheme is an original approximation of that documented airframe (RLM 76 base, 74/75 sprayed mottle), not a claim of exact paint chips. Codes read left-to-right on both sides: D5 is forward of the cross on the port side and aft on the starboard side, RL opposite; the Werknummer 730301 is on the fin (repo rule 4). Generic Balkenkreuz only, no tail swastika."
