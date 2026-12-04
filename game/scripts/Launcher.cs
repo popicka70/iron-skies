@@ -1171,6 +1171,8 @@ public sealed partial class Launcher : Control
         _aircraftOption.SetItemMetadata(7, "spitfire-mk14");
         _aircraftOption.AddItem("Focke-Wulf Fw 190 D-9");
         _aircraftOption.SetItemMetadata(8, "fw190-d9");
+        _aircraftOption.AddItem("Messerschmitt Bf 110 G-4");
+        _aircraftOption.SetItemMetadata(9, "bf110-g4");
         _aircraftOption.Selected = AircraftIndex(GameSettings.PlayerAircraft);
         _aircraftOption.ItemSelected += index =>
         {
@@ -1282,6 +1284,7 @@ public sealed partial class Launcher : Control
         "p51d-25" => 2,
         "fw190-a8" => 3,
         "fw190-d9" => 8,
+        "bf110-g4" => 9,
         "p47d-25" => 4,
         "typhoon-1b" => 5,
         "tempest-v" => 6,
