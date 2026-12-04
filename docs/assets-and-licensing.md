@@ -90,6 +90,8 @@ packages.
 | `game/assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb` | Spitfire LF Mk IX hero cockpit, original geometry and 2K instrument atlas | CC BY 4.0 | authored by the project; atlas labels rasterize [Aileron Regular](https://dotcolon.net/fonts/aileron/) (CC0) through Pillow; no font binary, pilot notes or reference photos shipped |
 | `game/assets/aircraft/bf109-g6/model/` | Bf 109 G-6 LOD0, RLM 74/75/76 paint, 4K normal, 2K AO, ORM | **CC BY-SA 4.0** | outlines traced from B. Huber's G-5 3-view (CC BY-SA 2.0 de); `bf109-g6/LICENSE` |
 | `game/assets/aircraft/bf109-g6/model/bf109-g6_cockpit.glb` | Bf 109 G-6 Erla hero cockpit, original geometry and 2K dial atlas | **CC BY-SA 4.0** | matches the exterior loft; labels rasterize Pillow's bundled Aileron Regular (CC0); no source photos, scans or font binary ship |
+| `game/assets/aircraft/bf109-k4/model/` | Bf 109 K-4 LOD0, RLM 81/82/76 paint, 4K normal, 2K AO, ORM | **CC BY-SA 4.0** | outlines traced from B. Huber's K-4 3-view (CC BY-SA 2.0 de); `bf109-k4/LICENSE` |
+| `game/assets/aircraft/bf109-k4/model/bf109-k4_cockpit.glb` | Bf 109 K-4 Erla hero cockpit (G-6 fit), original geometry and 2K dial atlas | **CC BY-SA 4.0** | frames sampled from the exterior canopy ring (max 4.8 mm); labels rasterize Pillow's CC0 Aileron Regular; no photos, scans or font binary ship |
 | `game/assets/aircraft/ju88-a4/model/` | Ju 88 A-4 LOD0, weathered RLM 70/71 camo, 4K normal/AO, ORM | CC BY 4.0 | in-house blockout, packed UV atlas, greenhouse and gondola |
 | `game/assets/aircraft/p51d-25/model/` | P-51D-25 LOD0, weathered olive drab camo, 4K normal/AO, ORM | CC BY 4.0 | in-house blockout, packed UV atlas, star-and-bar markings |
 | `game/assets/aircraft/p51d-25/model/p51d-25_cockpit.glb` | P-51D-25 hero cockpit, original geometry and 2K dial atlas | CC BY 4.0 | labels rasterize Pillow's CC0 Aileron Regular; no photos, scans or font binary ship |
@@ -134,7 +136,7 @@ packages.
 | `tools/textures/gen_*_textures.py`, `texture_common.py`, `curvature_from_normal.py` | camo/ORM/normal/wear/curvature generators | MIT | code; output is CC BY 4.0 |
 
 `game/assets/aircraft/LICENSE` carries the CC BY 4.0 notice for the bundles;
-`game/assets/aircraft/bf109-g6/LICENSE` carries the CC BY-SA 4.0 exception.
+`game/assets/aircraft/bf109-g6/LICENSE` and `game/assets/aircraft/bf109-k4/LICENSE` carry the CC BY-SA 4.0 exceptions.
 Reference photographs and drawings are **not** shipped with the game; every source
 is recorded in [art/aircraft-references.md](art/aircraft-references.md). The single
 exceptions are the public-domain FM 30-30 Fw 190 card, the public-domain FM 30-30
