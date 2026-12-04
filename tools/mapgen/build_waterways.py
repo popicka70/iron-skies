@@ -14,7 +14,7 @@ import numpy as np
 import osmium
 from rasterio.warp import transform, transform_bounds
 from shapely import (LineString, Point, Polygon, STRtree, box,
-                     constrained_delaunay_triangles, make_valid, union_all)
+                     constrained_delaunay_triangles, make_valid, prepare, union_all)
 
 from height_source import HeightSource
 from network import parse_year
@@ -45,6 +45,8 @@ def polygons(geometry):
 
 
 def water_kind(tags):
+    if tags.get("waterway") == "dock" or tags.get("water") == "dock":
+        return "dock"
     if tags.get("natural") != "water" and tags.get("waterway") != "riverbank":
         return None
     kind = tags.get("water")
@@ -55,20 +57,44 @@ def water_kind(tags):
     return None
 
 
+def engineered_edge(tags):
+    return (tags.get("man_made") == "quay" or tags.get("barrier") == "retaining_wall"
+            or tags.get("embankment") in ("yes", "dyke")
+            or tags.get("man_made") == "embankment"
+            or tags.get("barrier") == "wall")
+
+
+def round_dock(dock):
+    # Round protruding and recessed corners, not long straight berth faces.
+    # Limit the fillet by basin size and keep narrow entrances/components.
+    radius = min(3.0, dock.minimum_clearance / 2)
+    if radius < 0.25:
+        return dock
+    rounded = dock.buffer(-radius, quad_segs=3).buffer(radius, quad_segs=3)
+    rounded = rounded.buffer(radius, quad_segs=3).buffer(-radius, quad_segs=3)
+    if (rounded.geom_type != "Polygon" or len(rounded.interiors) != len(dock.interiors)
+            or dock.boundary.hausdorff_distance(rounded.boundary) > radius):
+        return dock
+    return rounded
+
+
 def read_extracts(entries, extent, work):
     coast_extent = extent.buffer(TILE)
     w, s, e, n = coast_extent.bounds
     geographic = box(*transform_bounds(
         CRS, "EPSG:4326", w + ORIGIN_EASTING, s + ORIGIN_NORTHING,
         e + ORIGIN_EASTING, n + ORIGIN_NORTHING))
-    ways, nodes, areas, coastlines = {}, {}, {}, {}
+    ways, nodes, areas, coastlines, edges, cities = {}, {}, {}, {}, {}, {}
     for path in entries:
         print(f"Reading {path.name}", flush=True)
         with tempfile.TemporaryDirectory(dir=work, prefix="locations-") as scratch:
             processor = (osmium.FileProcessor(path)
                          .with_locations(f"sparse_file_array,{scratch}/nodes")
-                         .with_areas(osmium.filter.KeyFilter("natural", "waterway"))
-                         .with_filter(osmium.filter.KeyFilter("natural", "waterway")))
+                         .with_areas(osmium.filter.KeyFilter("natural", "waterway", "water",
+                                                            "landuse", "industrial", "man_made"))
+                         .with_filter(osmium.filter.KeyFilter("natural", "waterway", "water",
+                                                             "landuse", "industrial", "man_made", "barrier",
+                                                             "embankment", "place")))
             for obj in processor:
                 tags = obj.tags
                 if obj.is_way() and tags.get("natural") == "coastline":
@@ -82,6 +108,20 @@ def read_extracts(entries, extent, work):
                 year = parse_year(tags.get("start_date") or tags.get("opening_date"))
                 if year is not None and year > 1944:
                     continue
+                if obj.is_node() and tags.get("place") == "city":
+                    if geographic.covers(Point(obj.lon, obj.lat)):
+                        city = Point(project([(obj.lon, obj.lat)])[0]).buffer(4000)
+                        if city.intersects(extent):
+                            cities.setdefault(obj.id, city)
+                    continue
+                if obj.is_way() and engineered_edge(tags):
+                    coordinates = [(node.lon, node.lat) for node in obj.nodes
+                                   if node.location.valid()]
+                    if len(coordinates) >= 2 and geographic.intersects(LineString(coordinates)):
+                        line = LineString(project(coordinates))
+                        if extent.intersects(line):
+                            margin = 3 if tags.get("barrier") == "wall" and not tags.get("wall") else 7
+                            edges.setdefault(obj.id, line.buffer(margin, cap_style="flat"))
                 if (obj.is_way()
                         and tags.get("waterway") in ("river", "canal")
                         and tags.get("tunnel", "no") == "no" and tags.get("covered") != "yes"):
@@ -109,7 +149,16 @@ def read_extracts(entries, extent, work):
                     if kept and sum(len(run[0]) for run in kept) > sum(
                             len(run[0]) for run in ways.get(obj.id, ())):
                         ways[obj.id] = kept
-                elif obj.is_area() and obj.id not in areas and (kind := water_kind(tags)):
+                elif obj.is_area() and obj.id not in areas:
+                    kind = water_kind(tags)
+                    if kind is None and (tags.get("landuse") in ("port", "harbour")
+                                         or tags.get("industrial") == "port"
+                                         or tags.get("man_made") == "quay"):
+                        kind = "port"
+                    if kind is None and tags.get("natural") in ("sand", "shingle"):
+                        kind = "bar"
+                    if kind is None:
+                        continue
                     parts = []
                     for outer in obj.outer_rings():
                         ring = [(node.lon, node.lat) for node in outer]
@@ -123,8 +172,9 @@ def read_extracts(entries, extent, work):
                     if parts:
                         areas[obj.id] = parts
             del processor
-    return nodes, [w for key in sorted(ways) for w in ways[key]], [
-        a for key in sorted(areas) for a in areas[key]], list(coastlines.values())
+    return (nodes, [w for key in sorted(ways) for w in ways[key]],
+            [a for key in sorted(areas) for a in areas[key]], list(coastlines.values()),
+            [edges[k] for k in sorted(edges)], [cities[k] for k in sorted(cities)])
 
 
 def build_profiles(nodes, ways, lakes, sample):
@@ -235,7 +285,17 @@ def connectivity(chains, names, banks=()):
     return report
 
 
-def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sample):
+def exposed_bars(banks, bars):
+    """Dry out mapped sediment only where it overlaps a mapped channel."""
+    index = STRtree(banks)
+    for bar in bars:
+        overlaps = index.query(bar, predicate="intersects")
+        if overlaps.size:
+            yield from polygons(bar.intersection(union_all([banks[i] for i in overlaps])))
+
+
+def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sample,
+                *, docks=(), engineered=(), cities=(), bars=()):
     bank_index = STRtree(banks)
     lake_index = STRtree(lakes)
     segments, lines, ribbons = [], [], []
@@ -252,6 +312,8 @@ def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sam
                 ribbons.append(line.buffer(width / 2, quad_segs=3))
     surfaces = banks + lakes + ribbons
     surface_index, line_index = STRtree(surfaces), STRtree(lines)
+    bank_context = [*engineered, *(dock.buffer(1) for dock in docks)]
+    context_index, city_index, bar_index = STRtree(bank_context), STRtree(cities), STRtree(bars)
     w, s, e, n = extent.bounds
     tiles = []
     written = 0
@@ -263,8 +325,25 @@ def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sam
             if not candidates or tile.area == 0:
                 continue
             footprint = union_all([surfaces[i].intersection(tile) for i in candidates])
+            sediments = bar_index.query(tile, predicate="intersects")
+            if sediments.size:
+                wet_banks = union_all([banks[i].intersection(tile)
+                                      for i in bank_index.query(tile, predicate="intersects")])
+                footprint = footprint.difference(
+                    union_all([bars[i].intersection(wet_banks) for i in sediments]))
             boundary = tile.boundary
             vertices, indices = {}, []
+            quay_edges = []
+            contexts = [bank_context[i] for i in context_index.query(tile, predicate="intersects")]
+            urban = city_index.query(tile, predicate="intersects")
+            if urban.size:
+                # The city-centre fallback only classifies mapped riverbanks,
+                # not park lakes, centreline ribbons, or new sediment cutouts.
+                mapped_edges = union_all([banks[i].exterior.buffer(2) for i in
+                                          bank_index.query(tile, predicate="intersects")])
+                contexts.extend(cities[i].intersection(mapped_edges) for i in urban)
+            context = union_all(contexts)
+            prepare(context)
             for polygon in polygons(footprint):
                 # Simplifying *after* clipping can erase a long, shallow
                 # sliver on only one side of the border. Keep exact crossings.
@@ -275,6 +354,21 @@ def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sam
                     if not triangle.exterior.is_ccw:
                         coords.reverse()
                     indices.extend(vertices.setdefault(p, len(vertices)) for p in coords)
+                if not context.is_empty:
+                    # CCW exterior / CW holes puts land on the right of each edge.
+                    rings = [geometry.exterior, *geometry.interiors]
+                    for j, ring in enumerate(rings):
+                        coords = list(ring.coords)
+                        if ring.is_ccw != (j == 0):
+                            coords.reverse()
+                        for a, b in zip(coords, coords[1:]):
+                            if a not in vertices or b not in vertices or a == b:
+                                continue
+                            edge = LineString((a, b))
+                            if (not boundary.covers(edge) and context.intersects(edge)
+                                    and (context.covers(edge)
+                                         or context.intersection(edge).length >= edge.length * 0.6)):
+                                quay_edges.extend((vertices[a], vertices[b]))
             if not indices:
                 continue
             points = [Point(p) for p in vertices]
@@ -291,9 +385,21 @@ def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sam
                 payload.extend(struct.pack("<fff", p[0] - ox, p[1] - oy, h))
             payload.extend(np.asarray(indices, dtype="<u4").tobytes())
             (output / f"{x}_{y}.water").write_bytes(payload)
+            if quay_edges:
+                quay = struct.pack("<4sI", b"WQ01", len(quay_edges))
+                quay += np.asarray(quay_edges, dtype="<u4").tobytes()
+                (output / f"{x}_{y}.quays").write_bytes(quay)
+                written += len(quay)
             tiles.append([x, y])
             written += len(payload)
     return tiles, written
+
+
+def inland_tiles(tiles, coastlines, margin):
+    coast = STRtree(coastlines)
+    return [[x, y] for x, y in tiles if not coast.query(
+        box(x * TILE - margin, y * TILE - margin, (x + 1) * TILE + margin, (y + 1) * TILE + margin),
+        predicate="intersects").size]
 
 
 def main():
@@ -308,7 +414,11 @@ def main():
     parser.add_argument("--topology-only", action="store_true", help="report connectivity without writing mesh tiles")
     parser.add_argument("--cache", type=Path, default=CACHE / "osm")
     parser.add_argument("--scratch", type=Path, help="directory for temporary OSM node indexes")
+    parser.add_argument("--coast-buffer-m", type=int, default=TILE,
+                        help="coastline uncertainty margin before marking a tile inland (default: 8000)")
     args = parser.parse_args()
+    if not 0 <= args.coast_buffer_m <= TILE:
+        parser.error("--coast-buffer-m must be in [0, 8000]")
     regions = [load_theatre(name) for name in args.region]
     entries = {}
     for region in regions:
@@ -335,7 +445,8 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     if args.scratch is not None:
         args.scratch.mkdir(parents=True, exist_ok=True)
-    nodes, ways, areas, coastlines = read_extracts(paths, extent.buffer(3000), args.scratch or args.output)
+    nodes, ways, areas, coastlines, engineered, cities = read_extracts(
+        paths, extent.buffer(3000), args.scratch or args.output)
     # Unlike a local region DEM, Europe's 2 km overview must be the last fallback.
     dem = HeightSource("europe-1944", include_region=False)
     if not dem.sources:
@@ -343,6 +454,10 @@ def main():
     print(f"Height sources: {dem.describe()}", flush=True)
     lakes = [p for kind, p in areas if kind == "lake"]
     banks = [p for kind, p in areas if kind == "bank"]
+    docks = [round_dock(p) for kind, p in areas if kind == "dock"]
+    ports = [p.buffer(10) for kind, p in areas if kind == "port"]
+    bars = [p for kind, p in areas if kind == "bar"]
+    lakes.extend(docks)
     chains, heights, lake_heights = build_profiles(nodes, ways, lakes, dem)
     if args.list_names:
         for metres, count, name in chain_names(chains)[:args.list_names]:
@@ -352,14 +467,14 @@ def main():
         (args.output / "connectivity.json").write_text(json.dumps(topology, indent=2) + "\n")
         print(json.dumps(topology))
         return
-    tiles, size = write_tiles(args.output, extent, banks, lakes, lake_heights, chains, heights, dem)
-    coast = STRtree(coastlines)
-    inland = [[x, y] for x, y in tiles if not coast.query(
-        box((x - 1) * TILE, (y - 1) * TILE, (x + 2) * TILE, (y + 2) * TILE),
-        predicate="intersects").size]
+    tiles, size = write_tiles(args.output, extent, banks, lakes, lake_heights, chains, heights,
+                              dem, docks=docks, engineered=[*engineered, *ports], cities=cities,
+                              bars=bars)
     manifest = {
         "version": 1, "crs": CRS, "origin": [ORIGIN_EASTING, ORIGIN_NORTHING],
-        "tileSize": TILE, "tiles": tiles, "inlandTiles": inland, "sources": list(entries.values()),
+        "tileSize": TILE, "tiles": tiles,
+        "inlandTiles": inland_tiles(tiles, coastlines, args.coast_buffer_m),
+        "sources": list(entries.values()),
         "connectivity": topology,
     }
     (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
@@ -370,6 +485,10 @@ def main():
         f"DEM inputs: {dem.describe()}. See the terrain packs' LICENSE-DATA.txt files.\n")
     print(f"{len(chains)} chains, {len(banks)} banks, {len(lakes)} lakes; "
           f"{len(tiles)} tiles, {size} bytes")
+    cutouts = [p.intersection(extent).area for p in exposed_bars(banks, bars)]
+    print(f"{len(docks)} dock polygons, {len(ports)} port areas, "
+          f"{sum(area > 0 for area in cutouts)} sediment cutouts ({sum(cutouts):.0f} m²), "
+          f"{sum(1 for _ in args.output.glob('*.quays'))} quay tiles")
     print(json.dumps(manifest["connectivity"]))
 
 
