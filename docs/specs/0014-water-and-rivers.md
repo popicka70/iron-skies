@@ -37,10 +37,11 @@ also affects ground queries.
 3. [x] Stream and render profiled, bank-bounded water and keep carving aligned with the surface.
 4. [x] Compare captures and data sizes; verify connectivity, performance and unchanged bridges.
 5. [x] Roll out one water pack per structures region and retire the four review-only corridors.
-6. [ ] Retire the legacy ribbons from the covered regions (keep them as the missing-pack fallback).
+6. [x] Retire legacy ribbons inside installed coverage (keep the missing-pack fallback).
 7. [x] Make river, lake and sea surfaces read as water at 150, 600 and 2,000 m
    (shading pass: flow-aligned ripples, Fresnel sky, sun glint, depth/width colour,
    soft shores, far fade to the orthophoto).
+8. [ ] In progress: verify the near-to-far transition, remaining pack seams and the cockpit distance target.
 
 ## Rollout layout
 
@@ -69,11 +70,33 @@ The natural unit is the **structures region**, because its OSM extracts, pins an
   tile.
 - **Coverage is per water tile.** `RiverData`/`OsmDetail` suppress the legacy
   Natural Earth ribbons only on tiles a pack provides (`LegacyIntervals`). A
+  second clip removes even the parts of a fallback ribbon's *banks* that
+  would otherwise project into a covered tile at an oblique boundary. A
   region is therefore "covered" where its generated tiles exist; a stretch with
   no mapped `waterway=river|canal` or water area still shows the legacy ribbon.
   The rollout reports any such stretch per region instead of inventing water.
 - Generated packs are local (ADR-0013): archives under
   `~/.cache/iron-skies/water/archives`, never committed.
+
+## In-flight water LOD
+
+The original detail ring was five 8 km tiles across: its cardinal edge was
+16–24 km from the aircraft, depending on position within its tile. Even before
+that edge, the level water geometry could be hidden by the coarse far terrain,
+or float above it when curvature lowered the far terrain. Its photo fade also
+sampled the continental overview rather than the Sentinel-2 inset.
+
+`WaterwayStreamer` now draws the exact height-profiled surface in a 3×3 ring,
+fading onto the terrain between 4.5 and 7.8 km. `FarWaterMask` rasterizes the
+same accepted bank triangles into 62.5 m, mipmapped 32 km pages with a shared
+border apron. The terrain shader paints that footprint onto the actual near
+and far meshes, retaining the existing curvature, depth occlusion and fog
+without another draw call. Near banks get a photo-aware underlay; from a
+distance the filtered footprint retains contrast without an enlarged ribbon.
+At most 196 pages reside in the texture array (about 67 MiB including mips);
+one worker reads/rasterizes, and one page at a time is applied through
+`StreamBudget` and `PerfTrace`. The far decoder bypasses the ground-query
+cache. No data-format, sea level, flight model or server sampling change.
 
 
 ## Shading pass (2026-12-04)

@@ -68,6 +68,7 @@ public sealed partial class TerrainWorld : Node3D
     private CarvedTerrain? _profiledTerrain;
     private WaterwayData? _waterwayData;
     private WaterwayStreamer? _waterways;
+    private FarWaterMask? _farWater;
     private Vector3 _sunDirection = new(-0.426f, 0.669f, 0.609f);
     private Color _sunColour = new(1.0f, 0.94f, 0.82f);
     private float _sunEnergy = 1.4f;
@@ -124,7 +125,16 @@ public sealed partial class TerrainWorld : Node3D
         if (_waterways is not null && _waterwayData is not null)
         {
             _riverMaterial = CreateWaterMaterial();
-            _waterways.Build(_waterwayData, _riverMaterial);
+            bool useMask = !_legacyFar && DisplayServer.GetName() != "headless";
+            if (useMask)
+            {
+                _farWater = new FarWaterMask { Name = "FarWaterMask" };
+                AddChild(_farWater);
+                _farWater.Build(_waterwayData, _material);
+                if (_renderOrigin is { } origin)
+                    _farWater.SetRenderOrigin(origin);
+            }
+            _waterways.Build(_waterwayData, _riverMaterial, useMask);
         }
         ConfigureInsets();
         GD.Print($"Terrain: {_mapSizeMeters / 1000} km, {_chunksPerAxis}×{_chunksPerAxis} "
@@ -206,6 +216,7 @@ public sealed partial class TerrainWorld : Node3D
     {
         _focus = focus;
         _waterways?.SetFocus(focus.X, -focus.Z);
+        _farWater?.SetFocus(focus.X, -focus.Z, _outerViewMeters);
 
         if (_patchManager is not null)
         {
@@ -817,6 +828,7 @@ public sealed partial class TerrainWorld : Node3D
     public void SetRenderOrigin(RenderOrigin origin)
     {
         _renderOrigin = origin;
+        _farWater?.SetRenderOrigin(origin);
         if (_material is null)
         {
             return;

@@ -274,7 +274,8 @@ internal sealed class WaterwayData
             if (_cache.TryGetValue(key, out Tile? tile))
                 return tile;
         }
-        Tile? decoded = ReadTile(path);
+        var geometry = ReadGeometryFile(path);
+        Tile? decoded = geometry is { } mesh ? new Tile(mesh.Vertices, mesh.Indices) : null;
         lock (_gate)
         {
             if (_cache.TryGetValue(key, out Tile? tile))
@@ -287,7 +288,11 @@ internal sealed class WaterwayData
         }
     }
 
-    private static Tile? ReadTile(string path)
+    // The render-only far mask must not churn the ground-query tile cache.
+    internal (Vector3[] Vertices, int[] Indices)? ReadGeometry(Vector2I key) =>
+        _paths.TryGetValue(key, out string? path) ? ReadGeometryFile(path) : null;
+
+    private static (Vector3[] Vertices, int[] Indices)? ReadGeometryFile(string path)
     {
         byte[] bytes = FileAccess.GetFileAsBytes(path);
         if (bytes.Length < 12)
@@ -327,6 +332,6 @@ internal sealed class WaterwayData
             }
             indices[i] = (int)index;
         }
-        return new Tile(vertices, indices);
+        return (vertices, indices);
     }
 }
