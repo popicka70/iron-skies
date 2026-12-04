@@ -36,6 +36,7 @@ public sealed partial class AircraftVisual : Node3D
     private readonly Dictionary<string, Node3D> _needles = new();
     private DamageDecals? _damageDecals;
     private readonly List<Node3D> _lods = new();
+    private readonly List<LiberatorMechanisms> _liberatorMechanisms = new();
     private readonly Dictionary<string, Material> _lodMaterials = new();
     private Material? _airframeMaterial;
     private readonly Dictionary<string, Material> _lodOverrides = new();
@@ -56,6 +57,11 @@ public sealed partial class AircraftVisual : Node3D
                 _model = scene.Instantiate<Node3D>();
                 AddChild(_model);
                 ResolveNodes();
+                if (_aircraftId == "b24j")
+                {
+                    BindLiberatorMechanisms(_model);
+                }
+
                 ConfigureMaterials();
                 BuildPropDisc();
                 _damageDecals = new DamageDecals();
@@ -210,6 +216,11 @@ public sealed partial class AircraftVisual : Node3D
             Node3D lod = scene.Instantiate<Node3D>();
             AddChild(lod);
             _lods.Add(lod);
+            if (_aircraftId == "b24j")
+            {
+                BindLiberatorMechanisms(lod);
+            }
+
             float begin = level == 1 ? 140.0f : 500.0f;
             float end = level == 1 ? 520.0f : 1600.0f;
             foreach (Node node in lod.FindChildren("*", "MeshInstance3D", true, false))
@@ -301,6 +312,7 @@ public sealed partial class AircraftVisual : Node3D
             "b25j" => 16.13f,
             "a20g" => 14.655f,
             "b17g" => 22.78f,
+            "b24j" => 20.47f,
             "lancaster-b1" => 21.18f,
             "he111-h16" => 16.40f,
             "bf110-g4" => 13.05f,
@@ -345,6 +357,7 @@ public sealed partial class AircraftVisual : Node3D
             "b25j" => 1.92f,
             "a20g" => 1.755f,
             "b17g" => 1.765f,
+            "b24j" => 1.765f,
             "lancaster-b1" => 1.98f,
             "he111-h16" => 1.75f,
             "bf110-g4" => 1.70f,
@@ -496,9 +509,53 @@ public sealed partial class AircraftVisual : Node3D
 
         bool gearDown = gearPosition > 0.04;
         float gearScale = (float)Math.Max(0.05, gearPosition);
-        SetGearLeg(_gearMainLeft, gearDown, gearScale);
-        SetGearLeg(_gearMainRight, gearDown, gearScale);
-        SetGearLeg(_gearTail, gearDown, gearScale);
+        if (_aircraftId == "b24j")
+        {
+            foreach (var (left, right, nose, ball, ballRestY) in _liberatorMechanisms)
+            {
+                SetLiberatorMainGear(left, gearPosition, -1.0f);
+                SetLiberatorMainGear(right, gearPosition, 1.0f);
+                SetGearLeg(nose, gearDown, gearScale);
+                if (ball is not null)
+                {
+                    // Stow for landing; there is no separate player-operated turret lift.
+                    ball.Position = new Vector3(ball.Position.X,
+                        ballRestY + Mathf.Lerp(-0.33f, 0.55f, (float)gearPosition), ball.Position.Z);
+                }
+            }
+        }
+        else
+        {
+            SetGearLeg(_gearMainLeft, gearDown, gearScale);
+            SetGearLeg(_gearMainRight, gearDown, gearScale);
+            SetGearLeg(_gearTail, gearDown, gearScale);
+        }
+    }
+
+    private readonly record struct LiberatorMechanisms(
+        Node3D? Left, Node3D? Right, Node3D? Nose, Node3D? Ball, float BallRestY);
+
+    private void BindLiberatorMechanisms(Node3D model)
+    {
+        var ball = model.FindChild("BallTurretLift", true, false) as Node3D;
+        _liberatorMechanisms.Add(new LiberatorMechanisms(
+            model.FindChild("GearMainL", true, false) as Node3D,
+            model.FindChild("GearMainR", true, false) as Node3D,
+            model.FindChild("GearTail", true, false) as Node3D,
+            ball, ball?.Position.Y ?? 0.0f));
+    }
+
+    private static void SetLiberatorMainGear(Node3D? leg, double extension, float side)
+    {
+        if (leg is null)
+        {
+            return;
+        }
+
+        float folding = 1.0f - (float)extension;
+        // The leg shortens into the well as it swings outboard.
+        leg.Rotation = new Vector3(0.0f, 0.0f, side * folding * Mathf.Pi * 0.5f);
+        leg.Scale = new Vector3(1.0f, 1.0f - 0.24f * folding, 1.0f);
     }
 
     private static void SetGearLeg(Node3D? leg, bool down, float scale)
