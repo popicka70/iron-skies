@@ -1079,6 +1079,7 @@ public sealed partial class TerrainWorld : Node3D
         _material.SetShaderParameter("detail_tex", _patchManager.DetailOrthoTexture);
         _material.SetShaderParameter(
             "detail_rect", new Vector4(rect.X - ox, rect.Y + oz, rect.Z, rect.W));
+        _material.SetShaderParameter("ortho_tile_coverage", _patchManager.DetailOrthoCoverage);
         _material.SetShaderParameter("detail_enabled", 1.0f);
     }
 

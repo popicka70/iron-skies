@@ -123,7 +123,7 @@ worker. One draw call replaces the base mesh (low-level draw calls 1,462 → 1,4
    layouts still parse) so multiplayer clients derive the same value. An absent visibility
    key keeps the altitude-only curve and today's fog bit-identical. Logged per change:
    `[view] preset=... visibility=... km fog=... outer=... km agl=...`.
-7. [ ] In progress: diagnose and smooth London-altitude terrain, city and water
+7. [ ] Visual acceptance pending: smooth London-altitude terrain, city and water
    transitions; compare the same views over London, Paris and the Normandy bocage.
    `--lod-debug` colours the 25/50/100/200 m meshes green/yellow/orange/red, the polar
    mesh violet, the sea cyan and the near river blue. At London, 2,743 m MSL,
@@ -132,6 +132,14 @@ worker. One draw call replaces the base mesh (low-level draw calls 1,462 → 1,4
    the mapped river surface, not a missing terrain chunk.
    `--lod-debug-ortho`, `--lod-debug-photo` and `--lod-debug-canopy` isolate
    the imagery blend, unlit photograph and canopy coverage respectively.
+   The bright west-facing smears also appear in the unlit photograph and with
+   clouds disabled. The near chunks and the polar mesh both sample the same
+   535 px (120 m) Sentinel-2 tile there; the smears are not a separate mid
+   texture. The real detail band is the change in overlays over that photo.
+   Use five 30 m tiles from the same S2GM quarter/exposure curve around the
+   review locations; no height, water or structures bundles need rebuilding.
+   The replacement textures add 6.04 MiB to the optional local bundle.
+   See [local install and capture results](../media/terrain/lod-transitions/README.md).
 
 ## Acceptance and verification
 
@@ -260,3 +268,10 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
   (stormy: visibility 9 km / outer 30 km; calm: 80 km / 118 km at 1,500 m AGL). The SP
   `[view]` log is bit-identical before/after the refactor (calm/stormy/6,000 m).
   529 tests; takeoff 634 m; mission landed=1; net smoke 2 clients.
+- 2026-12-04 — `031912c`, `d7083c3`, `fa20c76` — identified the London wedge as
+  river glint, not terrain; preserved near water colour and antialiased natural
+  banks; widened the building handoff to 4–6 km with complementary dithering.
+- 2026-12-04 — London ortho follow-up — partial imagery rings retain ready cells
+  and feather to the coarser imagery, with anisotropic filtering. The takeoff
+  run bound a 7/9 ring (`0x1FC`), finished at 612 m with hash
+  `CA807B7A96EA1777`; mission landed=1 and two-client smoke passed.

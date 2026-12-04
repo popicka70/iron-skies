@@ -146,13 +146,16 @@ fetch → clip/reproject → heightmap LOD pyramid → derivatives (normals, slo
   mosaic (10 m, 2024 Q3) through its anonymous Source Cooperative mirror; the source
   evaluation and batch procedure are in [`ortho-sources.md`](ortho-sources.md) and
   [ADR-0008](../adr/0008-ortho-imagery-source.md). Mixed 30 m and 120 m tiles are
-  stitched at the finest resolution present, so a 120 m fallback ring blends into the
-  30 m regional set.
+  stitched at the finest resolution present and filtered anisotropically. A 9-bit
+  mask records which cells decoded. Each edge bordering a gap feathers to the
+  next coarser imagery, rather than dropping the whole inset.
   On the client, one background thread reads and decompresses height tiles and
   stitches the ortho inset; finished work is applied on the main thread. The next
   ring's tiles are prefetched within 8 km of a tile boundary, in the direction of
   travel, so crossing a 64 km boundary does not start a cold read. The last ortho
-  texture stays bound until its replacement is ready; the 117 MB texture is created
+  texture stays bound until its replacement is ready, including when a request
+  has no usable tiles; the texture's world rect still bounds its coverage.
+  The 117 MB texture is created
   on the loader thread and the main thread only rebinds it.
 - **OSM detail:** `tools/mapgen/fetch_osm_tiles.py` fetches 16 km tiles plus a manifest
   from Overpass. `OsmDetail` streams a 3×3 ring and applies near/mid/far LOD: near
