@@ -77,7 +77,8 @@ public sealed partial class AircraftVisual : Node3D
     {
         if (_aircraftId.StartsWith("ju88", StringComparison.Ordinal)
             || _aircraftId.StartsWith("c47", StringComparison.Ordinal)
-            || _aircraftId.StartsWith("b26", StringComparison.Ordinal))
+            || _aircraftId.StartsWith("b26", StringComparison.Ordinal)
+            || _aircraftId.StartsWith("bf110", StringComparison.Ordinal))
         {
             var bomber = new BomberVisual();
             bomber.Build(tint);
@@ -302,6 +303,7 @@ public sealed partial class AircraftVisual : Node3D
             "b17g" => 22.78f,
             "lancaster-b1" => 21.18f,
             "he111-h16" => 16.40f,
+            "bf110-g4" => 13.05f,
             "p51d-25" => 9.83f,
             "fw190-a8" => 9.00f,
             "fw190-d9" => 10.20f,
@@ -344,6 +346,7 @@ public sealed partial class AircraftVisual : Node3D
             "b17g" => 1.765f,
             "lancaster-b1" => 1.98f,
             "he111-h16" => 1.75f,
+            "bf110-g4" => 1.70f,
             "p51d-25" => 1.70f,
             "fw190-a8" => 1.65f,
             "fw190-d9" => 1.75f,

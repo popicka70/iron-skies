@@ -1,0 +1,92 @@
+{
+  "id": "bf110-g4",
+  "source": "bf110-g4_lod0.glb",
+  "bounds": {
+    "min": [
+      -8.135,
+      -8.02,
+      -1.75
+    ],
+    "max": [
+      8.135,
+      5.0355,
+      1.525
+    ],
+    "size": [
+      16.27,
+      13.0555,
+      3.275
+    ]
+  },
+  "expected_span_m": 16.27,
+  "expected_length_m": 12.07,
+  "triangles": 26086,
+  "objects": 45,
+  "meshes": 37,
+  "materials": [
+    "airframe",
+    "dark",
+    "frame",
+    "glass",
+    "metal",
+    "spinner",
+    "tyre"
+  ],
+  "images": [
+    "bf110_g4_camo_ao",
+    "bf110_g4_camo_normal",
+    "bf110_g4_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "GearAxleL",
+    "GearAxleR",
+    "GearHubL",
+    "GearHubR",
+    "GearLegL",
+    "GearLegR",
+    "GearMainL",
+    "GearMainR",
+    "GearTail",
+    "GearTailLeg",
+    "GearTailWheel",
+    "GearWheelL",
+    "GearWheelR",
+    "PropellerBladesL",
+    "PropellerBladesR",
+    "PropellerL",
+    "PropellerR",
+    "Radar",
+    "RadarDipole135+1",
+    "RadarDipole135-1",
+    "RadarDipole225+1",
+    "RadarDipole225-1",
+    "RadarDipole315+1",
+    "RadarDipole315-1",
+    "RadarDipole45+1",
+    "RadarDipole45-1",
+    "RadarMast135",
+    "RadarMast225",
+    "RadarMast315",
+    "RadarMast45",
+    "RadarStrut135",
+    "RadarStrut225",
+    "RadarStrut315",
+    "RadarStrut45",
+    "Rudder",
+    "RudderL",
+    "RudderR"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [
+    "length 13.06 m differs from 12.07 m by 8.2%"
+  ],
+  "failures": []
+}

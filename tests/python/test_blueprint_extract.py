@@ -23,6 +23,15 @@ def ink_mask(image: Image.Image) -> np.ndarray:
     return np.asarray(image) < 128
 
 
+class ScoreHideTest(unittest.TestCase):
+    def test_declared_variant_protrusion_is_copied(self) -> None:
+        config = {"score_hide": ["Radar", "FuG212"]}
+        self.assertEqual(be.score_hide_names(config), ["Radar", "FuG212"])
+
+    def test_absent_key_is_empty(self) -> None:
+        self.assertEqual(be.score_hide_names({}), [])
+
+
 class CloseInkTest(unittest.TestCase):
     def test_closes_a_thin_white_gap(self) -> None:
         # Black bar split by a 2 px white line: closing must seal the line.

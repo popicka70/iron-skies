@@ -32,6 +32,7 @@ public sealed partial class Gallery : Node3D
         new("b17g", "B-17G Flying Fortress", "Boeing B-17G Flying Fortress"),
         new("lancaster-b1", "Lancaster B.I", "Avro Lancaster B.I"),
         new("he111-h16", "He 111 H-16", "Heinkel He 111 H-16"),
+        new("bf110-g4", "Bf 110 G-4", "Messerschmitt Bf 110 G-4/R6"),
         new("p51d-25", "P-51D-25 Mustang", "North American P-51D-25 Mustang"),
         new("fw190-a8", "Fw 190 A-8", "Focke-Wulf Fw 190 A-8"),
         new("fw190-d9", "Fw 190 D-9", "Focke-Wulf Fw 190 D-9"),
@@ -714,8 +715,18 @@ public sealed partial class Gallery : Node3D
 
             string directory = ProjectSettings.GlobalizePath(_shotAllDirectory!);
             DirAccess.MakeDirRecursiveAbsolute(directory);
+            // `--gallery-aircraft <id>` limits the batch to one type, so a review
+            // pass can refresh its own snapshots without rewriting every other
+            // aircraft's (and without a long visible window).
+            string? only = ReadOption("--gallery-aircraft");
             for (int aircraft = 0; aircraft < Aircraft.Length; aircraft++)
             {
+                if (only is not null
+                    && !string.Equals(Aircraft[aircraft].Id, only, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 SelectAircraft(aircraft, resetView: true);
                 for (int view = 0; view < Views.Length; view++)
                 {
