@@ -32,6 +32,7 @@ public sealed partial class Gallery : Node3D
         new("b17g", "B-17G Flying Fortress", "Boeing B-17G Flying Fortress"),
         new("b24j", "B-24J Liberator", "Consolidated B-24J-155-CO Liberator"),
         new("lancaster-b1", "Lancaster B.I", "Avro Lancaster B.I"),
+        new("halifax-b3", "Halifax B.III", "Handley Page Halifax B.III"),
         new("he111-h16", "He 111 H-16", "Heinkel He 111 H-16"),
         new("bf110-g4", "Bf 110 G-4", "Messerschmitt Bf 110 G-4/R6"),
         new("ju52-3m", "Ju 52/3m", "Junkers Ju 52/3m g4e/g7e"),

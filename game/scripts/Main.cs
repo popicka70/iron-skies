@@ -5226,6 +5226,7 @@ public partial class Main : Node3D
             {
                 // Tier B has no interior. Place the fallback eye just ahead of the opaque glazing.
                 "b24j" => (-4.35f, 1.39f),
+                "halifax-b3" => (-5.14f, 1.37f),
                 "p51d-25" when heroCockpit => (0.10f, 0.748f),
                 "p47d-25" when heroCockpit => (0.16f, 0.485f),
                 "typhoon-1b" when heroCockpit => (0.27f, 0.660f),
