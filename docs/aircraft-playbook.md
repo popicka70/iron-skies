@@ -144,6 +144,12 @@ is split at the flap/aileron hinge and the recorded chord is ~half the true
 chord. Start at 10–12 post-upsample px; increase if the mask still has holes,
 decrease if adjacent views merge.
 
+**`score_hide`** (optional, top-level list of object-name prefixes) hides
+declared variant protrusions that the drawing predates from the silhouette
+render only, e.g. `["Radar"]` for a late radar array; the model still ships
+them, the raw score is reported, and this is never used for a wing, tail,
+fuselage or canopy (lesson 54).
+
 **`blob_min_px`** drops scan specks. On a thin general arrangement the
 lettering is not a speck: use `views.<name>.open_mask_px` (post-upsample px,
 opens the *filled* mask so thin callouts go but the drawn outline stays) and
@@ -1060,6 +1066,27 @@ is **31 MB**.
     18.30 m² (+6.5 %, the card's ink is ~1.5 px thick on each edge at 52 px/m);
     report that number rather than bending the wing to the published area — the
     aero table uses 18.30 m².
+
+54. **A variant protrusion the drawing predates can be declared out of the
+    silhouette score.** The Bf 110 G-4's FuG 220 SN-2 array extends 0.95 m ahead
+    of the 1943 C-1 nose; left in the model bbox it shifts the whole airframe by
+    about half that and costs the side/top score while hiding nothing about the
+    airframe. Model it as a separate object (a `Radar` empty with mesh children)
+    and add `"score_hide": ["Radar"]` to `blueprint.json`. The extractor copies
+    the list into the score record, `render_silhouette.py --hide-name` hides the
+    named object and its children, and the report must give **both** the raw
+    with-protrusion score and the airframe score. This is the same principle as
+    the drawn-propeller-disc exclusion: the drawing is the airframe authority, not
+    a veto on a documented later fit. Never use it to hide a wing, tail, fuselage
+    or canopy.
+55. **One published performance anchor can be at a different weight from
+    another.** The Bf 110 G-4 clean-speed figure is quoted at the normal fighter
+    load, while the 11 m/s initial climb is at the 9,390 kg night-fighter
+    operational weight; comparing both with one data-set mass silently fails the
+    climb gate. State the mass on every row of the measured-vs-published table
+    (the Ju 88 precedent uses a 12,500 kg test mass above its shipped 10,100 kg),
+    keep the shipped `aircraft.json` mass separate, and give the climb test its
+    documented mass. The take-off test still uses the shipped mass.
 
 ---
 
