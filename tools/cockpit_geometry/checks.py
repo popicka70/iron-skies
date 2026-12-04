@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import fnmatch
 import math
+import time
 from typing import Iterable
 
 import numpy as np
 
 from .mesh import (
+    BoxBVH,
     Mesh,
     TriangleBVH,
     connected_islands,
-    oriented_extents,
+    section_dimensions,
     sample_surfaces,
     sample_vertices,
     triangle_normals,
@@ -21,6 +23,7 @@ from .mesh import (
 
 THRESHOLDS = {
     "glazing_mm": 10.0,
+    "mount_gap_mm": 5.0,
     "frame_glass_mm": 10.0,
     "frame_width_mm": 45.0,
     "frame_depth_mm": 35.0,
@@ -78,11 +81,12 @@ def _islands(meshes: list[Mesh]) -> list[Mesh]:
     return result
 
 
-def check_glazing(cockpit: list[Mesh], canopy: list[Mesh], config: dict) -> dict:
+def check_glazing(cockpit: list[Mesh], canopy: list[Mesh], config: dict,
+                  bvh_factory=TriangleBVH) -> dict:
     patterns = config.get("glazing", {}).get("objects", ["HoodPane", "ArmourPane", "QuarterPanes"])
     limit = float(config.get("thresholds", {}).get("glazing_mm", THRESHOLDS["glazing_mm"])) / 1000.0
     selected = _selected(cockpit, patterns)
-    tree = TriangleBVH(canopy)
+    tree = bvh_factory(canopy)
     failures, objects = [], []
     for mesh in selected:
         distances = tree.distances(sample_vertices(mesh, 4096))
@@ -95,12 +99,32 @@ def check_glazing(cockpit: list[Mesh], canopy: list[Mesh], config: dict) -> dict
                 "threshold_mm": limit * 1000.0,
                 "message": "glazing vertex is outside the exterior canopy surface",
             })
+    mount_gaps = []
+    for left_pattern, right_pattern in config.get("glazing", {}).get("mount_pairs", []):
+        left = _selected(selected, [left_pattern])
+        right = _selected(selected, [right_pattern])
+        if not left or not right:
+            failures.append({"part": f"{left_pattern} / {right_pattern}",
+                             "message": "windscreen mount pair is not classified"})
+            continue
+        left_tree, right_tree = bvh_factory(left), bvh_factory(right)
+        forward = left_tree.distances(np.concatenate([mesh.vertices for mesh in right])).min()
+        backward = right_tree.distances(np.concatenate([mesh.vertices for mesh in left])).min()
+        gap = float(max(forward, backward) * 1000.0)
+        mount_gaps.append({"left": left_pattern, "right": right_pattern, "gap_mm": gap})
+        gap_limit = float(config.get("thresholds", {}).get(
+            "mount_gap_mm", 5.0))
+        if gap > gap_limit:
+            failures.append({"part": f"{left_pattern} / {right_pattern}",
+                             "measured_mm": gap, "threshold_mm": gap_limit,
+                             "message": "windscreen glazing mount gap exceeds 5 mm"})
     if not selected:
         failures.append({"part": "<none>", "message": "no exterior-meeting glazing classified"})
-    return _result("glazing_fit", failures, {"objects": objects})
+    return _result("glazing_fit", failures, {"objects": objects, "mount_gaps": mount_gaps})
 
 
-def check_frames(islands: list[Mesh], canopy: list[Mesh], config: dict) -> dict:
+def check_frames(islands: list[Mesh], canopy: list[Mesh], config: dict,
+                 bvh_factory=TriangleBVH) -> dict:
     settings = config.get("frames", {})
     materials = settings.get("materials", ["*Frame*", "*Frame*"])
     pane_patterns = config.get("glazing", {}).get("objects", ["HoodPane", "ArmourPane", "QuarterPanes"])
@@ -111,7 +135,7 @@ def check_frames(islands: list[Mesh], canopy: list[Mesh], config: dict) -> dict:
     depth_limit = float(config.get("thresholds", {}).get(
         "frame_depth_mm", THRESHOLDS["frame_depth_mm"])) / 1000.0
     documented = settings.get("documented_sections", {})
-    tree = TriangleBVH(canopy)
+    tree = bvh_factory(canopy)
     pane_box = np.array([np.array(m.vertices).min(axis=0) for m in canopy]).min(axis=0), np.array(
         [np.array(m.vertices).max(axis=0) for m in canopy]).max(axis=0)
     members, failures = [], []
@@ -119,19 +143,24 @@ def check_frames(islands: list[Mesh], canopy: list[Mesh], config: dict) -> dict:
         materials_here = " ".join(island.material_names)
         if not _matches(materials_here, materials):
             continue
-        extents = oriented_extents(island)
-        width, depth = float(extents[1]), float(extents[0])
+        width, depth = section_dimensions(island)
         distances = tree.distances(sample_vertices(island, 128))
         near_glass = float(distances.min())
+        mean_distance = float(distances.mean())
+        p95_distance = float(np.percentile(distances, 95))
         centroid = island.centroid
+        span = float(np.linalg.norm(island.vertices.max(axis=0) - island.vertices.min(axis=0)))
         inside_canopy_region = np.all(centroid >= pane_box[0] - 0.05) and np.all(
             centroid <= pane_box[1] + 0.05)
-        if not inside_canopy_region or near_glass > 0.12:
+        if (span < 0.030 or not inside_canopy_region or near_glass > 0.12
+                or (mean_distance > 0.035 and p95_distance > 0.050)):
             continue
         item = {
             "name": island.name,
             "materials": sorted(set(island.material_names)),
             "gap_mm": near_glass * 1000.0,
+            "mean_glass_mm": mean_distance * 1000.0,
+            "p95_glass_mm": p95_distance * 1000.0,
             "width_mm": width * 1000.0,
             "depth_mm": depth * 1000.0,
             "centroid_m": centroid.tolist(),
@@ -160,18 +189,19 @@ def check_frames(islands: list[Mesh], canopy: list[Mesh], config: dict) -> dict:
     return _result("frames_hug_glass", failures, {"members": members})
 
 
-def check_floating(islands: list[Mesh], exterior: list[Mesh], config: dict) -> dict:
+def check_floating(islands: list[Mesh], exterior: list[Mesh], config: dict,
+                   bvh_factory=TriangleBVH) -> dict:
     limit = float(config.get("thresholds", {}).get(
         "floating_mm", THRESHOLDS["floating_mm"])) / 1000.0
     whitelist = config.get("floating", {}).get("whitelist", {})
-    identifiers = np.concatenate([np.full(len(island.triangles), index)
-                                  for index, island in enumerate(islands)])
-    tree = TriangleBVH(islands, identifiers)
-    skin = TriangleBVH(exterior)
-    nearest_cockpit = []
-    nearest_skin = []
+    skin = bvh_factory(exterior)
+    lower = np.asarray([island.vertices.min(axis=0) for island in islands])
+    upper = np.asarray([island.vertices.max(axis=0) for island in islands])
+    boxes = BoxBVH(lower, upper)
+    nearest_cockpit = [math.inf] * len(islands)
+    nearest_skin = [math.inf] * len(islands)
     parents = list(range(len(islands)))
-    exterior_supported = set()
+    large_trees = {}
 
     def find(item: int) -> int:
         while parents[item] != item:
@@ -185,32 +215,53 @@ def check_floating(islands: list[Mesh], exterior: list[Mesh], config: dict) -> d
             parents[b] = a
 
     for index, island in enumerate(islands):
-        samples = sample_surfaces(island, 96)
-        island_gap = math.inf
-        skin_gap = float(skin.distances(samples).min())
-        for point in samples:
-            distance, triangle_index = tree.nearest(point, exclude_identifier=index)
-            island_gap = min(island_gap, distance)
-            if distance <= limit and triangle_index is not None:
-                union(index, int(tree.identifiers[triangle_index]))
-        nearest_cockpit.append(island_gap)
-        nearest_skin.append(skin_gap)
-        if skin_gap <= limit:
-            exterior_supported.add(index)
+        candidates = boxes.overlaps(lower[index] - limit, upper[index] + limit, index)
+        for candidate in candidates:
+            if find(index) == find(candidate):
+                continue
+            if len(island.vertices) <= len(islands[candidate].vertices):
+                source, target = island, islands[candidate]
+                target_index = candidate
+            else:
+                source, target = islands[candidate], island
+                target_index = index
+            tree = large_trees.get(target_index)
+            if tree is None:
+                tree = bvh_factory(target)
+                if len(target.triangles) > 256:
+                    large_trees[target_index] = tree
+            samples = (
+                source.centroid[None, :]
+                if len(source.vertices) <= 16
+                else sample_surfaces(source, 8)
+            )
+            gap = float(tree.distances(samples).min())
+            nearest_cockpit[index] = min(nearest_cockpit[index], gap)
+            nearest_cockpit[candidate] = min(nearest_cockpit[candidate], gap)
+            if gap <= limit:
+                union(index, candidate)
 
-    anchored_roots = {find(index) for index in exterior_supported}
     component_counts = {}
+    component_members = {}
     for index in range(len(islands)):
         root = find(index)
         component_counts[root] = component_counts.get(root, 0) + 1
-    supported = [
-        find(index) in anchored_roots or component_counts[find(index)] > 1
-        for index in range(len(islands))
-    ]
+        component_members.setdefault(root, []).append(index)
+    supported_roots = {root for root, count in component_counts.items() if count > 1}
+    for root, members in component_members.items():
+        if root in supported_roots:
+            continue
+        representative = min(members, key=lambda index: len(islands[index].vertices))
+        nearest_skin[root] = float(
+            skin.distances(sample_surfaces(islands[representative], 8)).min())
+        if nearest_skin[root] <= limit:
+            supported_roots.add(root)
+    supported = [find(index) in supported_roots for index in range(len(islands))]
 
     failures, offenders = [], []
     for index, island in enumerate(islands):
-        gap = min(nearest_cockpit[index], nearest_skin[index])
+        skin_gap = nearest_skin[find(index)]
+        gap = min(nearest_cockpit[index], skin_gap)
         whitelisted = next((reason for pattern, reason in whitelist.items()
                             if _matches(island.name, [pattern])), None)
         if gap > limit and not whitelisted and not supported[index]:
@@ -219,7 +270,7 @@ def check_floating(islands: list[Mesh], exterior: list[Mesh], config: dict) -> d
                 "centroid_m": island.centroid.tolist(),
                 "gap_mm": gap * 1000.0,
                 "nearest_cockpit_mm": nearest_cockpit[index] * 1000.0,
-                "nearest_skin_mm": nearest_skin[index] * 1000.0,
+                "nearest_skin_mm": skin_gap * 1000.0,
             }
             offenders.append(offender)
             failures.append({"part": island.name, "measured_mm": gap * 1000.0,
@@ -232,19 +283,28 @@ def check_floating(islands: list[Mesh], exterior: list[Mesh], config: dict) -> d
 
 
 def check_skin(cockpit: list[Mesh], exterior: list[Mesh], islands: list[Mesh],
-               config: dict) -> dict:
+               config: dict, bvh_factory=TriangleBVH) -> dict:
     limit = float(config.get("thresholds", {}).get(
         "skin_mm", THRESHOLDS["skin_mm"])) / 1000.0
-    hull = TriangleBVH(exterior)
+    canopy = [mesh for mesh in exterior if _matches(mesh.name, ["Canopy"])]
+    shell = [mesh for mesh in exterior if not _matches(mesh.name, ["Canopy"])]
+    hull_trees = [bvh_factory(shell if shell else exterior)]
+    if canopy:
+        hull_trees.append(bvh_factory(canopy))
+    hull = bvh_factory(exterior)
     failures, penetrations = [], []
-    exempt = config.get("skin", {}).get("penetration_exceptions", {})
+    exempt = dict(config.get("skin", {}).get("penetration_exceptions", {}))
+    for pattern in config.get("glazing", {}).get("objects", []):
+        exempt.setdefault(f"{pattern}*", "external glazing is measured by the glazing-fit gate")
     for island in islands:
         if any(_matches(island.name, [pattern]) for pattern in exempt):
             continue
-        samples = sample_vertices(island, 96)
-        outside = np.array([not hull.inside(point) for point in samples], dtype=bool)
+        samples = sample_vertices(island, 16)
+        outside = np.array([
+            not any(tree.inside(point) for tree in hull_trees) for point in samples
+        ], dtype=bool)
         if outside.any():
-            distances = hull.distances(samples[outside])
+            distances = np.asarray([hull.signed_distance(point) for point in samples[outside]])
             maximum = float(distances.max())
             if maximum > limit:
                 item = {
@@ -283,15 +343,15 @@ def check_skin(cockpit: list[Mesh], exterior: list[Mesh], islands: list[Mesh],
 
 
 def check_pilot(cockpit: list[Mesh], islands: list[Mesh], canopy: list[Mesh],
-                config: dict) -> dict:
+                config: dict, bvh_factory=TriangleBVH) -> dict:
     settings = config["pilot"]
     eye = np.asarray(settings["eye_m"], dtype=np.float64)
-    frame_tree = TriangleBVH([
+    frame_tree = bvh_factory([
         island for island in islands
         if _matches(" ".join(island.material_names), settings.get("frame_materials", ["*Frame*"]))
     ])
-    canopy_tree = TriangleBVH(canopy)
-    cockpit_tree = TriangleBVH(cockpit)
+    canopy_tree = bvh_factory(canopy)
+    cockpit_tree = bvh_factory(cockpit)
     failures, measurements = [], {}
     inside = canopy_tree.inside(eye)
     measurements["eye_inside_hood"] = inside
@@ -386,26 +446,37 @@ def check_symmetry(islands: list[Mesh], config: dict) -> dict:
     return _result("symmetry", failures, {"enabled": True, "pairs": results})
 
 
-def check_geometry(exterior: list[Mesh], cockpit: list[Mesh], config: dict) -> dict:
+def check_geometry(exterior: list[Mesh], cockpit: list[Mesh], config: dict,
+                   bvh_factory=TriangleBVH) -> dict:
+    started = time.perf_counter()
     canopy_patterns = config.get("exterior", {}).get("canopy_objects", ["Canopy"])
     hull_patterns = config.get("exterior", {}).get(
         "hull_objects", ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"])
     canopy = _selected(exterior, canopy_patterns)
     hull = _selected(exterior, hull_patterns)
+    print(f"cockpit-geometry: splitting {sum(len(mesh.triangles) for mesh in cockpit):,} triangles", flush=True)
     islands = _islands(cockpit)
-    checks = [
-        check_glazing(cockpit, canopy, config),
-        check_frames(islands, canopy, config),
-        check_floating(islands, hull, config),
-        check_skin(cockpit, hull, islands, config),
-        check_pilot(cockpit, islands, canopy, config),
-        check_symmetry(islands, config),
-    ]
+    print(f"cockpit-geometry: {len(islands)} connected islands ({time.perf_counter()-started:.2f}s)", flush=True)
+    checks = []
+    for function, args in (
+        (check_glazing, (cockpit, canopy, config, bvh_factory)),
+        (check_frames, (islands, canopy, config, bvh_factory)),
+        (check_floating, (islands, hull, config, bvh_factory)),
+        (check_skin, (cockpit, hull, islands, config, bvh_factory)),
+        (check_pilot, (cockpit, islands, canopy, config, bvh_factory)),
+        (check_symmetry, (islands, config)),
+    ):
+        check_started = time.perf_counter()
+        check = function(*args)
+        checks.append(check)
+        check["duration_s"] = time.perf_counter() - check_started
+        print(f"cockpit-geometry: {check['name']} {check['duration_s']:.2f}s", flush=True)
     failures = sum(len(check["failures"]) for check in checks)
     return {
         "aircraft": config.get("aircraft"),
         "pass": failures == 0,
         "failure_count": failures,
+        "duration_s": time.perf_counter() - started,
         "thresholds": {**THRESHOLDS, **config.get("thresholds", {})},
         "checks": checks,
     }

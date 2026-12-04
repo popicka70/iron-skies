@@ -1,0 +1,27 @@
+aircraft = "bf109-g6"
+
+[exterior]
+canopy_objects = ["Canopy"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"]
+
+[glazing]
+objects = ["HoodPane", "ArmourPane"]
+mount_pairs = [["HoodPane", "ArmourPane"]]
+
+[frames]
+materials = ["*Frame*"]
+
+[floating]
+whitelist = { "ReflectorPane*" = "reflector glass is carried by the Revi posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
+
+[skin]
+intrusion_objects = ["ExteriorStatic"]
+intrusion_box = { min_m = [-0.34, -0.64, 0.00], max_m = [0.34, 0.73, 0.86] }
+penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
+
+[pilot]
+eye_m = [0.0, -0.05, 0.72]
+windscreen_bow_z_m = 0.82
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*Crackle*", "*Blind*"]

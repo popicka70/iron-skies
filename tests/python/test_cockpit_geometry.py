@@ -55,6 +55,23 @@ class GlazingFitTests(unittest.TestCase):
         self.assertTrue(check_glazing([good], canopy, config)["pass"])
         self.assertFalse(check_glazing([bad], canopy, config)["pass"])
 
+    def test_windscreen_mount_pair_gap_pass_and_fail(self):
+        canopy = [quad("Canopy", [(-1, 0, 0), (1, 0, 0), (1, 1, 0), (-1, 1, 0)])]
+        hood = quad("HoodPane", [(-1, 0, .001), (-.01, 0, .001),
+                                 (-.01, 1, .001), (-1, 1, .001)], "Glass")
+        touching = quad("ArmourPane", [(-.01, 0, .001), (1, 0, .001),
+                                       (1, 1, .001), (-.01, 1, .001)], "Glass")
+        floating = quad("ArmourPane", [(0.01, 0, .001), (1, 0, .001),
+                                       (1, 1, .001), (.01, 1, .001)], "Glass")
+        config = {
+            "glazing": {
+                "objects": ["HoodPane", "ArmourPane"],
+                "mount_pairs": [["HoodPane", "ArmourPane"]],
+            },
+        }
+        self.assertTrue(check_glazing([hood, touching], canopy, config)["pass"])
+        self.assertFalse(check_glazing([hood, floating], canopy, config)["pass"])
+
 
 class FrameTests(unittest.TestCase):
     def test_sections_are_measured_and_gated(self):

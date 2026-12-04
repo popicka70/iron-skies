@@ -92,6 +92,14 @@ def point_triangle_distance(point: np.ndarray, triangle: np.ndarray) -> float:
     """Closest distance to a filled 3-D triangle (Real-Time Collision Detection)."""
     a, b, c = triangle
     ab, ac, ap = b - a, c - a, point - a
+    if np.linalg.norm(np.cross(ab, ac)) <= 1e-20:
+        distances = []
+        for start, end in ((a, b), (b, c), (c, a)):
+            edge = end - start
+            denominator = float(np.dot(edge, edge))
+            t = 0.0 if denominator == 0.0 else float(np.dot(point - start, edge) / denominator)
+            distances.append(float(np.linalg.norm(point - (start + np.clip(t, 0.0, 1.0) * edge))))
+        return min(distances)
     d1, d2 = np.dot(ab, ap), np.dot(ac, ap)
     if d1 <= 0.0 and d2 <= 0.0:
         return float(np.linalg.norm(ap))
@@ -103,7 +111,7 @@ def point_triangle_distance(point: np.ndarray, triangle: np.ndarray) -> float:
 
     vc = d1 * d4 - d3 * d2
     if vc <= 0.0 and d1 >= 0.0 and d3 <= 0.0:
-        v = d1 / (d1 - d3)
+        v = 0.0 if d1 == d3 else d1 / (d1 - d3)
         return float(np.linalg.norm(point - (a + v * ab)))
 
     cp = point - c
@@ -113,7 +121,7 @@ def point_triangle_distance(point: np.ndarray, triangle: np.ndarray) -> float:
 
     vb = d5 * d2 - d1 * d6
     if vb <= 0.0 and d2 >= 0.0 and d6 <= 0.0:
-        w = d2 / (d2 - d6)
+        w = 0.0 if d2 == d6 else d2 / (d2 - d6)
         return float(np.linalg.norm(point - (a + w * ac)))
 
     va = d3 * d6 - d5 * d4
@@ -208,6 +216,19 @@ class TriangleBVH:
             stack.extend(children)
         return best, best_index
 
+    def signed_distance(self, point: np.ndarray) -> float:
+        distance, triangle_index = self.nearest(point)
+        if triangle_index is None:
+            return math.inf
+        triangle = self.triangles[triangle_index]
+        normal = np.cross(triangle[1] - triangle[0], triangle[2] - triangle[0])
+        length = float(np.linalg.norm(normal))
+        if length == 0.0:
+            return distance
+        normal /= length
+        projection = float(np.dot(np.asarray(point) - triangle[0], normal))
+        return abs(projection) if projection >= 0.0 else -distance
+
     def distances(self, points: np.ndarray, exclude_identifier: int | None = None) -> np.ndarray:
         return np.asarray([
             self.nearest(point, exclude_identifier)[0] for point in np.asarray(points)
@@ -219,7 +240,32 @@ class TriangleBVH:
         direction /= np.linalg.norm(direction)
         origin = np.asarray(origin, dtype=np.float64)
         intersections = []
-        for triangle in self.triangles:
+
+        def hits_box(lower: np.ndarray, upper: np.ndarray) -> bool:
+            inverse = np.divide(
+                1.0, direction, out=np.full(3, np.inf), where=direction != 0.0)
+            near = (lower - origin) * inverse
+            far = (upper - origin) * inverse
+            enter = np.minimum(near, far).max()
+            leave = np.maximum(near, far).min()
+            return leave >= max(enter, 1e-9)
+
+        candidates = []
+        stack = [self.root] if self.root is not None else []
+        while stack:
+            node = stack.pop()
+            lower, upper, leaves, left, right = self.nodes[node]
+            if not hits_box(lower, upper):
+                continue
+            if leaves is not None:
+                candidates.extend(leaves)
+            else:
+                if left is not None:
+                    stack.append(left)
+                if right is not None:
+                    stack.append(right)
+        for index in candidates:
+            triangle = self.triangles[index]
             edge1, edge2 = triangle[1] - triangle[0], triangle[2] - triangle[0]
             cross = np.cross(direction, edge2)
             determinant = np.dot(edge1, cross)
@@ -241,6 +287,59 @@ class TriangleBVH:
 
     def inside(self, point: np.ndarray) -> bool:
         return self.ray_intersections(point) % 2 == 1
+
+
+class BoxBVH:
+    """BVH for broad-phase intersection of mesh bounding boxes."""
+
+    def __init__(self, lower: np.ndarray, upper: np.ndarray, leaf_size: int = 12) -> None:
+        self.lower = np.asarray(lower, dtype=np.float64)
+        self.upper = np.asarray(upper, dtype=np.float64)
+        self.leaf_size = leaf_size
+        self.nodes: list[tuple[np.ndarray, np.ndarray, np.ndarray | None, int | None, int | None]] = []
+        self.root = self._build(np.arange(len(lower), dtype=np.int64))
+
+    def _build(self, indices: np.ndarray) -> int | None:
+        if not len(indices):
+            return None
+        lower = self.lower[indices].min(axis=0)
+        upper = self.upper[indices].max(axis=0)
+        node = len(self.nodes)
+        self.nodes.append((lower, upper, None, None, None))
+        if len(indices) <= self.leaf_size:
+            self.nodes[node] = (lower, upper, indices, None, None)
+            return node
+        axis = int(np.argmax(upper - lower))
+        centres = (self.lower[indices, axis] + self.upper[indices, axis]) * 0.5
+        order = np.argsort(centres)
+        middle = len(order) // 2
+        left = self._build(indices[order[:middle]])
+        right = self._build(indices[order[middle:]])
+        self.nodes[node] = (lower, upper, None, left, right)
+        return node
+
+    def overlaps(self, query_lower: np.ndarray, query_upper: np.ndarray,
+                 exclude: int | None = None) -> list[int]:
+        if self.root is None:
+            return []
+        found = []
+        stack = [self.root]
+        while stack:
+            node = stack.pop()
+            lower, upper, leaves, left, right = self.nodes[node]
+            if np.any(upper < query_lower) or np.any(lower > query_upper):
+                continue
+            if leaves is not None:
+                found.extend(int(index) for index in leaves
+                             if index != exclude
+                             and np.all(self.upper[index] >= query_lower)
+                             and np.all(self.lower[index] <= query_upper))
+            else:
+                if left is not None:
+                    stack.append(left)
+                if right is not None:
+                    stack.append(right)
+        return found
 
 
 def sample_vertices(mesh: Mesh, maximum: int = 128) -> np.ndarray:
@@ -282,3 +381,22 @@ def oriented_extents(mesh: Mesh) -> np.ndarray:
     _, axes = np.linalg.eigh(covariance)
     projected = centred @ axes
     return np.sort(projected.max(axis=0) - projected.min(axis=0))
+
+
+def section_dimensions(mesh: Mesh) -> tuple[float, float]:
+    """Estimate local rectangular/tube section from short mesh edges."""
+    edges = {
+        (min(int(a), int(b)), max(int(a), int(b)))
+        for triangle in mesh.triangles for a, b in
+        ((triangle[0], triangle[1]), (triangle[1], triangle[2]), (triangle[2], triangle[0]))
+    }
+    lengths = sorted(
+        float(np.linalg.norm(mesh.vertices[b] - mesh.vertices[a]))
+        for a, b in edges if np.any(mesh.vertices[b] != mesh.vertices[a])
+    )
+    if len(lengths) < 2:
+        extents = oriented_extents(mesh)
+        return float(extents[0]), float(extents[1])
+    width = float(np.percentile(lengths, 10))
+    depth = float(np.percentile(lengths, 30))
+    return min(width, depth), max(width, depth)
