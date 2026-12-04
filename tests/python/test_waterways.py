@@ -11,8 +11,8 @@ from shapely import Polygon, Point, box
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "mapgen"))
 
 from build_waterways import (build_profiles, chain_names, connectivity,
-                             water_kind, write_tiles)
-from check_water_seams import edges, seam, spans
+                             engineered_edge, round_dock, water_kind, write_tiles)
+from check_water_seams import edges, read_tile, seam, spans
 from review_water import parse_point
 from river_geometry import channel_width, merge_ways, smooth_line, smooth_profile
 
@@ -109,6 +109,44 @@ class HydrographyTests(unittest.TestCase):
         self.assertEqual(channel_width({"waterway": "canal", "width": "variable"}), 12)
         self.assertEqual(water_kind({"natural": "water", "water": "river"}), "bank")
         self.assertEqual(water_kind({"natural": "water", "water": "lake"}), "lake")
+        self.assertEqual(water_kind({"waterway": "dock"}), "dock")
+        self.assertTrue(engineered_edge({"barrier": "wall", "wall": "seawall"}))
+        self.assertFalse(engineered_edge({"man_made": "pier"}))
+
+    def test_rounding_keeps_berths_and_does_not_close_a_narrow_dock_entrance(self):
+        dock = box(0, 0, 100, 50)
+        curved = round_dock(dock)
+        self.assertLess(curved.area, dock.area)
+        self.assertLess(curved.boundary.distance(Point(50, 0)), 0.01)
+        narrow_entrance = dock.union(box(100, 24, 120, 26)).union(box(120, 0, 200, 50))
+        self.assertTrue(round_dock(narrow_entrance).covers(Point(110, 25)))
+
+    def test_quays_end_at_the_riverbank_and_do_not_wall_off_tile_seams(self):
+        river = box(7940, 100, 8060, 160)
+        lake = box(7900, 220, 7960, 280)
+        bar = box(7955, 120, 7975, 140)
+        city = box(7800, 0, 8200, 300)
+        with tempfile.TemporaryDirectory() as output:
+            path = Path(output)
+            write_tiles(path, box(0, 0, 16000, 8000), [river], [lake], [1], [], [],
+                        lambda x, y: 1, cities=[city], bars=[bar, lake])
+            for x in (0, 1):
+                vertices, triangles = read_tile(path / f"{x}_0.water")
+                sidecar = (path / f"{x}_0.quays").read_bytes()
+                magic, count = struct.unpack_from("<4sI", sidecar)
+                self.assertEqual(magic, b"WQ01")
+                self.assertGreater(count, 0)
+                for a, b in struct.iter_unpack("<II", sidecar[8:]):
+                    ax, ay = vertices[a, :2]
+                    bx, by = vertices[b, :2]
+                    self.assertTrue(ay in (100, 160) or ax + x * 8000 in (7940, 8060))
+                    self.assertFalse(ax == bx == (8000 if x == 0 else 0))
+                    if ay == by == 100:
+                        self.assertLess(ax, bx)  # Water lies to the left.
+                polygons = [Polygon(vertices[tri, :2]) for tri in triangles]
+                if x == 0:
+                    self.assertFalse(any(p.covers(Point(7965, 130)) for p in polygons))
+                    self.assertTrue(any(p.covers(Point(7930, 250)) for p in polygons))
 
     def test_chain_names_aggregate_mapped_length_and_ignore_unnamed(self):
         chains = [

@@ -42,6 +42,8 @@ also affects ground queries.
    (shading pass: flow-aligned ripples, Fresnel sky, sun glint, depth/width colour,
    soft shores, far fade to the orthophoto).
 8. [ ] In progress: verify the near-to-far transition, remaining pack seams and the cockpit distance target.
+9. [ ] In progress: review quay and natural-bank treatments, Loire haze and mapped bars,
+   and the Orne and Saint-Quentin canal at flight altitude.
 9. [ ] Grazing reflections, exterior evidence and the two largest investigated border repairs are in place. Uninterrupted 40 km cockpit visibility for all four rivers remains unverified.
 
 ## Rollout layout

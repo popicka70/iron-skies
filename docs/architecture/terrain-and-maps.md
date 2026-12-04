@@ -92,7 +92,12 @@ fetch → clip/reproject → heightmap LOD pyramid → derivatives (normals, slo
   optional `water-*/water/` bundles replace the fallback within their 8 km cells.
   The generator uses the structures locks' OSM extracts, the theatre's UTM frame,
   and the finest installed DEM. Mapped banks and islands bound the triangulated
-  surface; connected centrelines supply downhill levels and lake levels.
+  surface; connected centrelines supply downhill levels and lake levels. Tagged
+  dock outlines have bounded corner fillets, and mapped exposed sediment cuts
+  holes only where it overlaps mapped channels. Optional `.quays` sidecars
+  classify directed shoreline edges in the existing `WS01` mesh; the
+  boundaries use OSM quay, retaining wall, embankment, dock, port, and mapped
+  riverbanks near city centres as evidence. Older packs still load without walls.
   `WaterwayStreamer` follows the terrain focus with at most a 5×5 ring. The same
   triangles supply the channel bed and collision water level. A narrow, render-only
   bank shoulder reduces mesh stair-steps without expanding the surface.
