@@ -229,8 +229,8 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | --- | --- | --- | --- | --- |
 | Formation performance (round 2) | `iron-skies-wt/formation-perf` / `fix/formation-perf` | L ernie | `formation-perf.md` + `formation-perf-rework.md` | 36+16 scene 2,877 draw calls (cap 2,500); 36-ship formation run timeout. (Propeller η(J) merged `40201de`: XIV climb +0.2 %) |
 | Render stall | `iron-skies-wt/render-stall` / `fix/render-stall` | L ernie | `render-stall.md` | residual 33 ms frames after spawn (not main-thread); hypothesis: first-use pipeline compilation — prove with Performance monitors, warm pipelines at load |
-| Cockpit fix — Bf 109 G-6/K-4 | `iron-skies-wt/cockpit-fix-bf109` / `feature/0016-cockpit-fix-bf109` | P `mai-code-2` (cap 400) | `cockpit-fix-bf109.md` | first gate-driven fix round: G-6 10 + K-4 2 defects to 0, Revi to centreline, better defect crops |
-| Me 262 A-1a | `iron-skies-wt/me262` / `feature/0011-me262-a1a` | C deepseek | `me262.md` | W2-07 exterior/FDM/weapons; column 7 deferred to the geometry gate; close the Ar 234 jet-model gaps (ceiling, ram) with defaults byte-identical |
+| Cockpit fix — Bf 109 G-6/K-4 (round 2: G-6 hood shape) | `iron-skies-wt/cockpit-fix-bf109` / `feature/0016-cockpit-fix-bf109` | P `mai-code-2` (cap 450) | `cockpit-fix-bf109.md` + `-rework.md` | first gate-driven fix round: G-6 10 + K-4 2 defects to 0, Revi to centreline, better defect crops |
+| Me 262 A-1a (round 2: shape) | `iron-skies-wt/me262` / `feature/0011-me262-a1a` | C deepseek | `me262.md` + `me262-rework.md` | W2-07 exterior/FDM/weapons; column 7 deferred to the geometry gate; close the Ar 234 jet-model gaps (ceiling, ram) with defaults byte-identical |
 | Landmarks batch 5 | `iron-skies-wt/landmarks-w5` / `feature/0010-landmarks-batch5` | P+ Sol (cap 1000) | `landmarks-w5.md` | Laon, Metz, Bayeux, Utrecht Domtoren, Gent belfry + St Bavo, Mechelen, Chenonceau, Rochester; precincts + skyline profiles |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
