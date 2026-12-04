@@ -215,6 +215,7 @@ def render_diagnostics(
     eye_target = eye + np.array((0.0, 2.0, 0.0))
     cameras = {
         "pilot": point_camera("Geometry pilot eye", eye, eye_target),
+        "pilot_aft": point_camera("Geometry pilot eye aft", eye, eye - np.array((0.0, 2.0, 0.0))),
         "top": point_camera("Geometry top", (centre[0], centre[1], upper[2] + span * 0.9), centre),
         "side": point_camera("Geometry side", (lower[0] - span * 0.9, centre[1], centre[2]), centre),
     }
@@ -234,12 +235,34 @@ def render_diagnostics(
             continue
         defect["centroid_m"] = centroid
         defect["projections"] = {}
+        part_names = [name.strip() for name in defect["part"].split(" / ")]
+        members = [by_name[name] for name in part_names if name in by_name]
+        if defect["part"] in by_name:
+            members = [by_name[defect["part"]]]
+        vertices = np.concatenate([part.vertices for part in members]) if members else None
+        crop_view = "pilot_aft" if centroid[1] < eye[1] - 0.05 else "pilot"
+        defect["crop_view"] = crop_view
+        defect["bounds"] = {}
         for view, camera in cameras.items():
-            projected = world_to_camera_view(
-                scene, camera, Vector(centroid))
-            defect["projections"][view] = [
-                float(projected.x * scene.render.resolution_x),
-                float((1.0 - projected.y) * scene.render.resolution_y),
+            projected = world_to_camera_view(scene, camera, Vector(centroid))
+            x = float(projected.x * scene.render.resolution_x)
+            y = float((1.0 - projected.y) * scene.render.resolution_y)
+            defect["projections"][view] = [x, y]
+            if vertices is None:
+                continue
+            lower_point, upper_point = vertices.min(axis=0), vertices.max(axis=0)
+            projected_corners = [
+                world_to_camera_view(scene, camera, Vector((
+                    upper_point[0] if x_index else lower_point[0],
+                    upper_point[1] if y_index else lower_point[1],
+                    upper_point[2] if z_index else lower_point[2],
+                )))
+                for x_index in (0, 1) for y_index in (0, 1) for z_index in (0, 1)
+            ]
+            xs = [point.x * scene.render.resolution_x for point in projected_corners]
+            ys = [(1.0 - point.y) * scene.render.resolution_y for point in projected_corners]
+            defect["bounds"][view] = [
+                float(min(xs)), float(min(ys)), float(max(xs)), float(max(ys))
             ]
     paths = []
     original_visibility = {
@@ -250,7 +273,7 @@ def render_diagnostics(
     for view, camera in cameras.items():
         scene.camera = camera
         for name in original_visibility:
-            if view == "pilot":
+            if view in {"pilot", "pilot_aft"}:
                 bpy.data.objects[name].hide_render = original_visibility[name]
             else:
                 bpy.data.objects[name].hide_render = (
