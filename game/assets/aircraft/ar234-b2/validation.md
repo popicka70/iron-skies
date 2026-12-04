@@ -150,7 +150,31 @@ at 2,000 m / 140 m/s with a −0.16 rudder trim stays finite and within a 900 m
 altitude band for 20 s; it settles into a shallow descent. The asymmetric thrust
 (yaw arm 2.0 m) needs a small rudder trim, which the test applies.
 
-## 8. Sources and known gaps
+## 8. Weapons and loadout
+
+The chosen airframe is the surviving NASM B-2 (W.Nr. 140312), flown by 8./9. KG 76 in
+1945. It is a bomber fit with **no defensive guns**: most Ar 234 B-2s did not carry
+the two rearward-firing MG 151/20 (that was a field modification on some aircraft),
+and 140312 has none, so `weapons` is empty and there is no `gunners.json` (the S2
+gunner system is not used). This is stated rather than silently omitted.
+
+Bomb loads in `loadouts.json`:
+
+| Loadout | Stores | Release | Note |
+| --- | --- | --- | --- |
+| `3xsc500` | 3 × SC 500 | salvo | one under each nacelle + one on the semi-recessed centreline station (standard KG 76 bomber load) |
+| `2xsc500` | 2 × SC 500 | pairs | under the nacelles only |
+
+Stations are body-frame estimates matching the drawing's under-nacelle bomb/rack and
+the bottom-plan centreline cradle; the airframe model is the bare aircraft and the
+bombs are S5 `StoreVisual` objects, so the LOD0 silhouette is unchanged. With the
+three-bomb load (8,600 kg) and the S5 attached drag (3 × 0.32 × 0.1735 m²), the
+6,000 m speed is **~643 km/h** — the published 692 km/h with bombs is −7 % away,
+but its exact load and mass are unspecified and the clean 742 km/h anchor is the
+gated figure. The SC 1000 single-bomb option is not in `stores.json` yet (no
+`sc-1000` store exists); the brief's SC 500 × 3 option is used.
+
+## 9. Sources and known gaps
 
 * **Speed / ceiling / climb:** [Wikipedia, *Arado Ar 234 Blitz*, Specifications
   (Ar 234B-2)](https://en.wikipedia.org/wiki/Arado_Ar_234_Blitz) (742 km/h at
@@ -160,9 +184,9 @@ altitude band for 20 s; it settles into a shallow descent. The asymmetric thrust
   as a secondary comparison. The IL-2 figures are a simulator's, not a primary
   test report.
 * **With-bombs speed.** 692 km/h at 6,000 m is quoted with a bomb load; the
-  airframe aero table gives 734.5 km/h at 8,600 kg *without* external-store drag.
-  The SC 500 store drag is applied by the S5 `StoreSystem` at runtime (column 6);
-  the clean figure is the hard-gated one.
+  airframe aero table gives 734.5 km/h at 8,600 kg *without* external-store drag,
+  and ~643 km/h with the three SC 500 attached drag. The clean figure is the
+  hard-gated one.
 * **Ceiling** is over-predicted by ~1,650 m (§5); the single σ^k fit is the cause.
 * **Turn** 34.5 s vs the IL-2 22.4 s (lift-limited at 270 km/h; see §4).
 * **RATO** not modelled; the no-RATO take-off run is reported.

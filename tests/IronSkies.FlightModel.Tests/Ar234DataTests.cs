@@ -1,6 +1,7 @@
 using IronSkies.FlightModel.Aero;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Tests;
@@ -136,6 +137,23 @@ public sealed class Ar234DataTests
 
         Assert.False(sim.EngineFlamedOutAt(0), "the 0.35/s keyboard ramp must not flame out");
         Assert.False(sim.EngineFlamedOutAt(1), "the 0.35/s keyboard ramp must not flame out");
+    }
+
+    [Fact]
+    public void Loadouts_CarryThreeAndTwoSc500BombsWithoutDefensiveGuns()
+    {
+        LoadoutDefinition[] loadouts = LoadoutLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "ar234-b2"));
+
+        Assert.Equal(2, loadouts.Length);
+        LoadoutDefinition three = Assert.Single(loadouts, l => l.Name == "3xsc500");
+        Assert.Equal(3, three.Stations.Length);
+        Assert.All(three.Stations, station => Assert.Equal("sc-500", station.StoreId));
+        Assert.All(three.Stations, station => Assert.False(station.Internal));
+        Assert.Equal(2, loadouts.Single(l => l.Name == "2xsc500").Stations.Length);
+
+        // The chosen B-2 (W.Nr. 140312, KG 76) had no rear MG 151/20 and no fixed guns.
+        Assert.Empty(Load().Weapons);
     }
 
     private static double JetEquilibriumSpeed(
