@@ -34,8 +34,9 @@ and [`docs/assets-and-licensing.md`](../../../docs/assets-and-licensing.md).
   view draws the extended gear, which the score renders gear-up). Both gate
   views pass 0.93. Before this rework: 0.936 / 0.932 against the sketch.
 * **Dimensions measured on the drawing.** Outer-panel leading-edge sweep
-  **19.0 deg** (published 18.5 = 18 deg 35'), trailing edge 3.8 deg (nearly
-  straight: 5.34 m at the nacelle station to 5.66 m at the tip), root chord
+  **19.0 deg** outboard and ~12 deg inboard (published 18.5 = 18 deg 35'),
+  trailing edge 3.8 deg (nearly straight: 5.34 m at the nacelle station to
+  5.66 m at the tip), root chord
   2.57 m, tip chord 0.96 m, drawn planform area 22.1 m² (+2 % on the published
   21.7 m²), dihedral 5.75 deg (5 deg 45'); nacelle 3.97 m long (s 2.14-6.11)
   with the intake lip **1.55 m ahead** of the wing leading edge; horizontal
@@ -51,9 +52,11 @@ and [`docs/assets-and-licensing.md`](../../../docs/assets-and-licensing.md).
     bottom at 0.42 of the depth (superellipse exponents 2.55 upper / 3.10
     lower).
   - Wing: `-6.300..6.300 / -1.819..0.920 / -0.818..-0.053` = 12.60 m span,
-    root chord 2.57 m at the drawing's root station, tip chord 0.96 m, LE
-    19.0 deg outboard and 19.8 deg inboard (the A-1a's leading-edge extension),
-    NACA 00011 root / 00009 tip thickness (0.11 / 0.09), 5.75 deg dihedral.
+    root chord 2.57 m at the drawing's root station, tip chord 0.96 m, outer
+    panel leading edge 19.0 deg, inner panel (root fairing to the nacelle)
+    ~12 deg - the A-1a's extended inner leading edge, i.e. the brief's
+    "inboard straighter section"; NACA 00011 root / 00009 tip thickness
+    (0.11 / 0.09), 5.75 deg dihedral.
   - Tailplane: `-1.910..1.910 / -6.350..-4.970 / 0.418..0.542` = 3.82 m span,
     1.38 m root chord, rounded tips, at z +0.48 (high on the fin root).
   - Fin: `-0.208..0.208 / -6.690..-4.380 / 0.137..1.810` = 2.31 m chord at the

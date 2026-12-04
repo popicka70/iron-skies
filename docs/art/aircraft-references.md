@@ -1379,9 +1379,14 @@ bundle ships CC BY-SA 4.0.
 
 **Measured on the drawing** (`profiles.json`, `build/blueprint/me262-a1a/`):
 outer-panel leading-edge sweep **19.0°** (published 18.5° = 18°35', Radinger &
-Schick) from the tip to the nacelle; the inboard panel between the nacelle and
-the fuselage is swept to the same angle (19.8°), which is the production wing
-after the leading-edge extension; trailing edge 5.3°-ish, i.e. nearly straight
+Schick) from the tip to the nacelle; the inboard panel from the wing-root
+fairing to the nacelle is **straighter, ~12°** (LE 3.02 m at |x| 1.0 to 3.39 m
+at |x| 2.75), i.e. the A-1a's extended inner leading edge - the brief's
+"inboard straighter section"; the mask has no usable wing stations under the
+nacelle pod (x 1.85-2.74), so the loft interpolates the LE across it and the
+outer panel reappears at 3.65 m on the nacelle's outboard edge (the 0.26 m
+overlap is the drawn pod outline, hidden by the nacelle on the model);
+trailing edge 5.3°-ish, i.e. nearly straight
 (5.34 m at the nacelle station to 5.66 m at the tip); wing root chord 2.57 m,
 tip chord 0.96 m, drawn planform area 22.1 m² (+2 % against the published
 21.7 m², the ink is ~2 px thick on each edge); nacelle front 2.14 m, rear
