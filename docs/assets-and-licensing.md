@@ -94,7 +94,7 @@ packages.
 
 | Path | What | Licence | Notes |
 | --- | --- | --- | --- |
-| `game/assets/aircraft/spitfire-mk9/model/` | Spitfire LF Mk IX LOD0, weathered camo, 4K normal/AO, ORM | CC BY 4.0 | in-house blockout, packed UV atlas |
+| `game/assets/aircraft/spitfire-mk9/model/` | Spitfire LF Mk IXc, MK392 JE-J: exterior, LODs, billboard, 4K albedo and normal, 2K packed ORM | CC BY 4.0 | Original geometry and paint; outline from [Marek Cel's CC0 Mk Vb drawing](https://commons.wikimedia.org/wiki/File:Supermarine_Spitfire_Mk_Vb_3-view.svg), adjusted for the Merlin 66. [Eduard 8281, p. 18](https://www.eduard.com/out/media/8281.pdf) consulted for IXc cover station, panel and walkway layout; no scans, decal art or photo pixels distributed. Lettering rasterized from the bundled OFL Black Ops One font. |
 | `game/assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb` | Spitfire LF Mk IX hero cockpit, original geometry and 2K instrument atlas | CC BY 4.0 | authored by the project; atlas labels rasterize [Aileron Regular](https://dotcolon.net/fonts/aileron/) (CC0) through Pillow; no font binary, pilot notes or reference photos shipped |
 | `game/assets/aircraft/bf109-g6/model/` | Bf 109 G-6 LOD0, RLM 74/75/76 paint, 4K normal, 2K AO, ORM | **CC BY-SA 4.0** | outlines traced from B. Huber's G-5 3-view (CC BY-SA 2.0 de); `bf109-g6/LICENSE` |
 | `game/assets/aircraft/bf109-g6/model/bf109-g6_cockpit.glb` | Bf 109 G-6 Erla hero cockpit, original geometry and 2K dial atlas | **CC BY-SA 4.0** | matches the exterior loft; labels rasterize Pillow's bundled Aileron Regular (CC0); no source photos, scans or font binary ship |
