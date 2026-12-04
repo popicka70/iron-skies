@@ -7,11 +7,12 @@ namespace IronSkies.Game.World;
 /// <summary>
 /// Builds river ribbon meshes from the shared river data. The terrain has already been
 /// carved along the same lines, so the water sits a little above the channel bottom and
-/// the depth test keeps the banks in front naturally. UV.y runs downstream.
+/// the depth test keeps the banks in front naturally. UV carries the local width and
+/// flow speed, UV2 the downstream direction (spec 0014 shading pass).
 /// </summary>
 public sealed partial class RiverNetwork : Node3D
 {
-    public void Build(ITerrainSource map, RiverData data)
+    public void Build(ITerrainSource map, RiverData data, Material? material = null)
     {
         if (data.Lines.Count == 0)
         {
@@ -21,6 +22,7 @@ public sealed partial class RiverNetwork : Node3D
         var vertices = new List<Vector3>();
         var normals = new List<Vector3>();
         var uvs = new List<Vector2>();
+        var uvs2 = new List<Vector2>();
         var indices = new List<int>();
         int lines = 0;
 
@@ -32,7 +34,6 @@ public sealed partial class RiverNetwork : Node3D
             }
 
             float halfWidth = Mathf.Max(2.0f, river.Width * 0.5f);
-            double distance = 0.0;
             for (int i = 0; i < river.Points.Length - 1; i++)
             {
                 Vector2 p0 = river.Points[i];
@@ -56,6 +57,8 @@ public sealed partial class RiverNetwork : Node3D
                 double un = dn / length;
                 double pe = -un;
                 double pn = ue;
+                var flow = new Vector2((float)ue, (float)-un);
+                float width = (float)river.Width;
                 if (data.Waterways is { } waterways)
                 {
                     foreach ((double start, double end) in waterways.LegacyIntervals(
@@ -66,7 +69,6 @@ public sealed partial class RiverNetwork : Node3D
                 {
                     AddSegment(0, 1);
                 }
-                distance += length;
 
                 void AddSegment(double start, double end)
                 {
@@ -89,13 +91,12 @@ public sealed partial class RiverNetwork : Node3D
                 void AddEdge(double t, float y)
                 {
                     double e = p0.X + t * de, n = p0.Y + t * dn;
-                    float v = (float)((distance + t * length) / 12.0);
-                    AddVertex(vertices, normals, uvs,
+                    AddVertex(vertices, normals, uvs, uvs2,
                         new Vector3((float)(e + pe * halfWidth), y, (float)-(n + pn * halfWidth)),
-                        new Vector2(0.0f, v));
-                    AddVertex(vertices, normals, uvs,
+                        width, flow);
+                    AddVertex(vertices, normals, uvs, uvs2,
                         new Vector3((float)(e - pe * halfWidth), y, (float)-(n - pn * halfWidth)),
-                        new Vector2(1.0f, v));
+                        width, flow);
                 }
             }
 
@@ -112,15 +113,19 @@ public sealed partial class RiverNetwork : Node3D
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
         arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
         arrays[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV2] = uvs2.ToArray();
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
 
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
 
-        var material = new ShaderMaterial
+        if (material is null)
         {
-            Shader = GD.Load<Shader>("res://assets/shaders/river.gdshader"),
-        };
+            material = new ShaderMaterial
+            {
+                Shader = GD.Load<Shader>("res://assets/shaders/river.gdshader"),
+            };
+        }
         AddChild(new MeshInstance3D
         {
             Name = "RiverSurfaces",
@@ -134,10 +139,11 @@ public sealed partial class RiverNetwork : Node3D
 
     private static void AddVertex(
         List<Vector3> vertices, List<Vector3> normals, List<Vector2> uvs,
-        Vector3 vertex, Vector2 uv)
+        List<Vector2> uvs2, Vector3 vertex, float width, Vector2 flow)
     {
         vertices.Add(vertex);
         normals.Add(Vector3.Up);
-        uvs.Add(uv);
+        uvs.Add(new Vector2(width, 0.85f));
+        uvs2.Add(flow);
     }
 }

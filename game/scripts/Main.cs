@@ -346,6 +346,9 @@ public partial class Main : Node3D
     private double _spawnHeadingRad;
     private bool _legacyFar;
     private Godot.Environment _environment = null!;
+    private DirectionalLight3D? _sun;
+    private Color _skyTop = new(0.15f, 0.32f, 0.62f);
+    private Color _skyHorizon = new(0.68f, 0.76f, 0.84f);
     private ViewRangeController _viewRange = null!;
     private int _missionTestTick;
     private double _accumulator;
@@ -3980,8 +3983,8 @@ public partial class Main : Node3D
     {
         var skyMaterial = new ProceduralSkyMaterial
         {
-            SkyTopColor = new Color(0.15f, 0.32f, 0.62f),
-            SkyHorizonColor = new Color(0.68f, 0.76f, 0.84f),
+            SkyTopColor = _skyTop,
+            SkyHorizonColor = _skyHorizon,
             // Terrain bounce, consistent with the gallery apron. The old
             // near-black ground hemisphere left every underside in shadow and
             // a wing seen edge-on from a low chase angle rendered black.
@@ -4039,6 +4042,7 @@ public partial class Main : Node3D
             ShadowEnabled = true,
             DirectionalShadowMaxDistance = 8000.0f,
         };
+        _sun = sun;
         AddChild(sun);
     }
 
@@ -4074,6 +4078,14 @@ public partial class Main : Node3D
         _terrain.Build(
             _heightmap, directory, _patchManager, waterMask, legacyFar: _legacyFar);
         _terrain.SetRenderOrigin(_renderOrigin);
+        if (_sun is not null)
+        {
+            _terrain.SetSkyAndSun(
+                _sun.GlobalTransform.Basis.Z.Normalized(),
+                new Color(1.0f, 0.94f, 0.82f), 1.4f, _skyTop, _skyHorizon);
+        }
+        _terrain.SetWind(
+            _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
         _worldRoot.AddChild(_terrain);
 
         // World structures (spec 0009) are discovered from every installed region
@@ -4118,7 +4130,7 @@ public partial class Main : Node3D
 
         var rivers = new RiverNetwork();
         _worldRoot.AddChild(rivers);
-        rivers.Build(_heightmap, riverData);
+        rivers.Build(_heightmap, riverData, _terrain.WaterMaterial);
 
         timer.Stop();
         GD.Print($"Terrain: {_heightmap.Width}×{_heightmap.Height} @ {_heightmap.Spacing:0} m, " +

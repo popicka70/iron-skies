@@ -1,8 +1,8 @@
 # 0014 — Water and rivers
 
-**Status:** in progress — tooling, runtime and the 20 structures regions merged; unowned areas remain
+**Status:** in progress — tooling, runtime, the 20 structures regions and the shading pass; unowned areas remain
 
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-04\
 **Area:** terrain, rendering, tools, packaging
 
 ## Goal
@@ -38,6 +38,9 @@ also affects ground queries.
 4. [x] Compare captures and data sizes; verify connectivity, performance and unchanged bridges.
 5. [x] Roll out one water pack per structures region and retire the four review-only corridors.
 6. [ ] Retire the legacy ribbons from the covered regions (keep them as the missing-pack fallback).
+7. [x] Make river, lake and sea surfaces read as water at 150, 600 and 2,000 m
+   (shading pass: flow-aligned ripples, Fresnel sky, sun glint, depth/width colour,
+   soft shores, far fade to the orthophoto).
 
 ## Rollout layout
 
@@ -73,7 +76,75 @@ The natural unit is the **structures region**, because its OSM extracts, pins an
   `~/.cache/iron-skies/water/archives`, never committed.
 
 
-## Acceptance and verification
+## Shading pass (2026-12-04)
+
+The accepted pack geometry carries only positions and heights. `WaterwayStreamer`
+derives the missing shading attributes from that geometry on the CPU when a tile
+loads: the distance to the nearest real bank (ignoring the artificial 8 km tile
+border) gives the local width, a 100 m surface-height grid gives the downhill
+flow direction and a speed, and still water (lakes) is left to the weather wind.
+The legacy ribbons pass the same attributes per segment in `RiverNetwork`.
+
+`river.gdshader` and `water_plane.gdshader` share one lighting family:
+
+- two scrolling, flow-aligned normal maps (generated procedurally in
+  `WaterNormals.cs`, 2 × 256², no imported asset), with the second layer offset
+  across the flow to break up streaking;
+- Fresnel sky reflection against the procedural sky colours, plus a sun glint on
+  the rippled normal;
+- water colour from width and depth (green-brown and turbid in narrow channels,
+  blue-green in broad reaches, lighter on the shelf), with a slow spatial tint;
+- soft shores from the opaque depth buffer (water thickness), fading the alpha and
+  turning the colour shallow instead of ending on a hard blue edge;
+- a distance fade to the orthophoto colour so far water matches the imagery;
+- the sea plane additionally takes wind direction/speed from the weather preset
+  for its wave normals (a small residual wind keeps calm water from being a
+  mirror).
+
+The frame-time budget is the same 5 % gate as the geometry pass. Two small
+normal maps are the only new textures; both are generated in code, so
+`check_licenses.py` sees no new asset file.
+
+### Results (2026-12-04)
+
+Matched captures were taken at the six review sites at 150, 600 and 2,000 m
+(3/4 chase view) plus the brief's exact Kehl point and sun-ahead/sun-behind
+views at Kehl (150 m) and the Normandy coast (600 m): 23 pairs, 1280 x 720.
+The baseline is commit `28d28b4` in a detached worktree; the after pass is this
+branch.
+
+- **Rhine at Kehl/Strasbourg** — at 150 m the surface is a rippled blue-green
+  sheet with a green shallow rim and no hard blue border; the wooded island
+  banks read as banks. At 600 m the reach has visible flow-aligned texture and a
+  lighter sky reflection toward the far bank, against a flat dark ribbon in the
+  baseline. At 2,000 m the near reach keeps a fine texture and the far reach
+  fades into the orthophoto colour. The sun-behind view shows a bright glitter
+  path on the water; the sun-ahead view replaces it with a broad sky sheen.
+- **Seine at Rouen** — teal-green water inside the quays and dock basins, with
+  the shallow edges turning green rather than ending on a blue line; at 2,000 m
+  the reach merges into the photo imagery.
+- **Loire at Tours** — the braided reach with islands and sandbars reads as
+  shallow around the bars and deeper blue-green in the main channel, with gentle
+  ripples; the 2,000 m view keeps the broad band visible without a flat edge.
+- **Orne at Caen** — the narrow channel is darker and greener (turbid, narrow
+  class), with a soft shallow rim; a nearby pond reads as still water with wind
+  ripples.
+- **Windermere** — a dark blue lake with wind ripples and soft shores; the
+  mountains and shoreline are unchanged.
+- **Normandy coast** — the sea plane has the same lighting family, a teal
+  shallow shelf, wind ripples and a soft waterline; the sun-ahead view is a
+  bright sky-lit sea, the sun-behind view a darker coast with the shelf visible.
+
+Frame time (matched 10 s runs, `check_render_perf.py --baseline-dir`): all six
+perf views (Rhine 150/600, Rouen 150/600, coast 150/600) are **6.25 ms before
+and 6.25 ms after (0.00 %)**, PASS at the 160 fps cap; the comparison therefore
+does not measure uncapped throughput. No frame stall over 50 ms was recorded
+while the water tiles loaded.
+
+Gates on the final tree: 545 .NET tests pass, the game builds with 0 warnings,
+`check_licenses.py` passes, `--takeoff-test` succeeds at **612 m (55.2 m/s)** and
+`--mission-test` reports `landed=1`.
+
 
 - Run `python3 tools/mapgen/review_water.py <output> --at-altitude` before and after
   installing the runtime and packs. It captures the same 300 m and 1,500 m aircraft
@@ -356,3 +427,4 @@ site is judged from 1,500 m.
 - 2026-12-03 — `d5fe6b0`, `2b3ddb4` — add matched-altitude captures, ortho overlays and the relative frame-time check.
 - 2026-12-03 — evidence closeout — document the matched views, five topology checks and local pack sizes.
 - 2026-12-03 — rollout — 20 region packs (23,919 tiles, 1,056.3 MiB unpacked, 396.5 MiB archives); 0 uncovered legacy points in owned areas, 40 review sheets, 20/20 byte-identical round-trips, frame-time PASS.
+- 2026-12-04 — shading pass — river/lake/sea Fresnel sky, two flow-aligned normal maps, sun glint, depth/width colour, soft shores, ortho fade; 23 matched captures, frame time 6.25 ms before/after, 612 m take-off, `landed=1`.
