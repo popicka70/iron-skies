@@ -174,8 +174,7 @@ def main(args: argparse.Namespace) -> int:
 
     points = []
     for obj in meshes:
-        for corner in obj.bound_box:
-            points.append(obj.matrix_world @ Vector(corner))
+        points.extend(obj.matrix_world @ vertex.co for vertex in obj.data.vertices)
     low = Vector((min(p.x for p in points), min(p.y for p in points), min(p.z for p in points)))
     high = Vector((max(p.x for p in points), max(p.y for p in points), max(p.z for p in points)))
     size = high - low
