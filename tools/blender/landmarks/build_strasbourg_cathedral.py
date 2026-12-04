@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gothic import face, lancet, pinnacle
 from landmark_mesh import export, material
-from masonry import figure, panel, pediment, section
+from masonry import figure, panel, pediment, section, silhouette_spire
 
 
 SIZE = (112.353, 80.095)
@@ -157,6 +157,10 @@ def build(m, lod):
 
     # Hültz's northern octagon and continuous open spiral stairs in the spire.
     x,y = -43.0,AXIS+13.15
+    if lod == 2:
+        section(m,x,y,[(65.7,9.8),(72.35,8.95),(101.37,8.21)],wall,8,math.pi/8)
+        silhouette_spire(m, x, y, 100, 142.11, 8.45, 5.1, wall)
+        return
     section(m,x,y,[(65.7,9.8),(69.05,9.15),(72.35,8.95)],wall,8,math.pi/8)
     section(m,x,y,[(99.0,8.22),(100.28,8.5),(101.37,8.21)],trim,8,math.pi/8)
     for i in range(8):

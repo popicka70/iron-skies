@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from batch4_masonry import Masonry
 from gothic import face, pinnacle
 from landmark_mesh import export
-from masonry import figure, pediment
+from masonry import figure, pediment, silhouette_spire
 
 
 SIZE = (147.98, 70.59)
@@ -103,6 +103,9 @@ def build(m, lod):
                 pinnacle(m,cx+xx,sy+yy,top-3,1.68,3,a.trim,lod)
 
     x = .6
+    if lod == 2:
+        silhouette_spire(m, x, y, 53.2, 112.7, 5.9, 4.2, a.roof)
+        return
     a.round_stage(x,y,[(53.2,4.65),(58.4,4.55),(62.2,3.61)],a.roof)
     a.cage(x,y,[(61.1,3.51,.79),(68.8,3.50,.65),(75,3.38,.50)],mat=a.seam)
     a.round_stage(x,y,[(73.65,3.86),(78,3.20),(84.6,2.32),(100.4,1.03),(110.3,.24)],a.roof)

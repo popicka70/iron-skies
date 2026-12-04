@@ -228,6 +228,12 @@ public sealed partial class ForestStreamer : Node3D
     public int PendingCount => _loadQueue.Count + _loadingTasks.Count
         + (_nearJob is null ? 0 : 1) + (_midJob is null ? 0 : 1);
     public double WorstBuildMilliseconds => _worstBuildMs;
+    private LandmarkPrecincts? _precincts;
+
+    public override void _Ready()
+    {
+        _precincts = GetParent().GetNodeOrNull<StructureStreamer>("Structures")?.Precincts;
+    }
     public double AverageBuildMilliseconds =>
         _workFrameCount == 0 ? 0.0 : _buildMsSum / _workFrameCount;
     public long WorkFrames => _workFrames;
@@ -809,7 +815,8 @@ public sealed partial class ForestStreamer : Node3D
                     east, north, _focusEast, _focusNorth);
                 if (distanceSquared > NearRadius * NearRadius
                     || (_agl > 1500.0 && distanceSquared > 300.0 * 300.0)
-                    || Airfield.IsInClearZone(east, north))
+                    || Airfield.IsInClearZone(east, north)
+                    || _precincts?.Contains(east, north) == true)
                 {
                     if ((++budgetCounter & 63) == 0 && Exceeded(start))
                     {
@@ -998,7 +1005,8 @@ public sealed partial class ForestStreamer : Node3D
             double midRadius = _agl < 450.0 ? 6000.0 : MidRadius;
             if (distanceSquared < NearRadius * NearRadius
                 || distanceSquared > midRadius * midRadius
-                || Airfield.IsInClearZone(east, north))
+                || Airfield.IsInClearZone(east, north)
+                || _precincts?.Contains(east, north) == true)
             {
                 if ((++budgetCounter & 2047) == 0 && Exceeded(start))
                 {

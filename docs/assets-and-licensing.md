@@ -89,6 +89,15 @@ ODbL 1.0 and carries the OSM attribution.
 | `game/assets/landmarks/brussels-hotel-de-ville.glb` | Original geometry and colour-only PBR; Photoglob's late 19th-century photochrom is public domain. | CC BY 4.0 | yes |
 | `game/assets/landmarks/abbaye-aux-hommes.glb` | Original church and convent geometry and colour-only PBR; University of Michigan historical plan is CC0. | CC BY 4.0 | yes |
 | `game/assets/landmarks/chambord.glb` | Original château and revetment geometry and colour-only PBR; Du Cerceau's plan and the pre-1907 Photoglob photochrom are public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/laon-cathedral.glb` | Original church and close geometry, colour-only PBR; Villard's tower drawing and the 1911 exterior are public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/metz-cathedral.glb` | Original geometry and colour-only PBR; the Dehio/von Bezold plan and c.1900 coloured print are public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/bayeux-cathedral.glb` | Original geometry and colour-only PBR; public-domain 1881 plan, photochrom and June 1944 Crown photograph. | CC BY 4.0 | yes |
+| `game/assets/landmarks/utrecht-dom.glb`, `game/assets/landmarks/utrecht-domkerk.glb` | Original geometry and colour-only PBR; Muller plan (public domain) and van de Pol photograph (CC BY 4.0) referenced, not incorporated. | CC BY 4.0 | yes |
+| `game/assets/landmarks/ghent-belfort.glb`, `game/assets/landmarks/ghent-st-bavo.glb`, `game/assets/landmarks/ghent-st-nicholas.glb` | Original geometry and colour-only PBR; public-domain De Bruycker, de Noter and Photoglob references. | CC BY 4.0 | yes |
+| `game/assets/landmarks/mechelen-st-rumbold.glb` | Original geometry and colour-only PBR; public-domain 1914 photographs as references only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/chenonceau.glb` | Original geometry and colour-only PBR; public-domain Du Cerceau plan and Mieusement photograph, no raster, no water proxy. | CC BY 4.0 | yes |
+| `game/assets/landmarks/rochester-castle.glb`, `game/assets/landmarks/rochester-cathedral.glb` | Original geometry and colour-only PBR; public-domain Palmer plan and LOC photochroms used as references. | CC BY 4.0 | yes |
+| `game/assets/landmarks/precincts.tres` | Original visual exclusion polygons traced around the authored models above, including the Dover curtain geometry. | CC BY 4.0 | yes |
 
 See [landmark references](art/landmark-references.md) for plate, plan, chronology
 and placement citations. No external image or texture ships with the models.

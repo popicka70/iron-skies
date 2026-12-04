@@ -447,6 +447,7 @@ public partial class Main : Node3D
     private int _tick;
 
     private string? _screenshotPath;
+    private Vec3? _screenshotTarget;
     private bool _screenshotStarted;
     private int _screenshotTicks = 480;
 
@@ -484,6 +485,22 @@ public partial class Main : Node3D
         }
 
         _screenshotPath = ReadUserOption("--screenshot");
+        if (_screenshotPath is not null && ReadUserOption("--screenshot-target") is { } framing)
+        {
+            string[] coordinates = framing.Split(',');
+            if (coordinates.Length != 3
+                || !double.TryParse(coordinates[0], System.Globalization.CultureInfo.InvariantCulture, out double e)
+                || !double.TryParse(coordinates[1], System.Globalization.CultureInfo.InvariantCulture, out double n)
+                || !double.TryParse(coordinates[2], System.Globalization.CultureInfo.InvariantCulture, out double h)
+                || !double.IsFinite(e) || !double.IsFinite(n) || !double.IsFinite(h))
+            {
+                GD.PushError("--screenshot-target requires east,north,altitude (metres MSL)");
+                _quitAfterInit = true;
+                GetTree().Quit(2);
+                return;
+            }
+            _screenshotTarget = new Vec3(e, n, h);
+        }
         _recordPath = ReadUserOption("--record");
         _replayPath = ReadUserOption("--replay");
         if (_replayPath is not null)
@@ -5243,6 +5260,14 @@ public partial class Main : Node3D
         UpdateStrikeShotCamera();
         // A scripted gunner-test shot overrides it the same way (spec 0011 S2b goal 4).
         UpdateGunnerShotCamera();
+        if (_screenshotTarget is { } fixedTarget && _spawnSet && _spawnAltitude > 0)
+        {
+            _camera.Fov = 70.0f;
+            _camera.GlobalPosition = SimBridge.ToGodot(
+                new Vec3(_spawnEast, _spawnNorth, _spawnAltitude), _renderOrigin);
+            _camera.LookAt(SimBridge.ToGodot(fixedTarget, _renderOrigin), Vector3.Up);
+            return;
+        }
         if (_camPosOverride is not null && _camTargetOverride is not null)
         {
             _camera.Fov = _camFovOverride ?? 72.0f;
