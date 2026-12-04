@@ -17,7 +17,7 @@ from cockpit_geometry.checks import (  # noqa: E402
     check_symmetry,
     game_eye_to_blender,
 )
-from cockpit_geometry.mesh import Mesh, connected_islands  # noqa: E402
+from cockpit_geometry.mesh import Mesh, authored_parts, connected_islands  # noqa: E402
 
 
 def box(name, centre=(0, 0, 0), size=(1, 1, 1), material="Frame"):
@@ -72,6 +72,30 @@ class GlazingFitTests(unittest.TestCase):
         self.assertTrue(check_glazing([hood, touching], canopy, config)["pass"])
         self.assertFalse(check_glazing([hood, floating], canopy, config)["pass"])
 
+    def test_internal_armour_is_measured_to_its_mount_not_exterior(self):
+        exterior = [quad("Canopy", [(-1, 1, 0), (1, 1, 0),
+                                    (1, 2, 0), (-1, 2, 0)])]
+        armour = quad("ArmourPane", [(-.1, 0, .1), (.1, 0, .1),
+                                     (.1, .01, .1), (-.1, .01, .1)], "Glass")
+        mount = quad("Windscreen armour rebate", [
+            (-.1, 0, .105), (.1, 0, .105),
+            (.1, .01, .105), (-.1, .01, .105),
+        ])
+        report = check_glazing([armour, mount], exterior, {
+            "glazing": {
+                "objects": ["ArmourPane"],
+                "internal_objects": ["ArmourPane"],
+                "mount_objects": ["Windscreen armour rebate*"],
+            },
+        })
+        self.assertTrue(report["pass"])
+
+    def test_authored_parts_preserve_pre_join_names(self):
+        combined = box("CockpitStructure", material="Frame")
+        combined.vertex_part_ids = np.array([4] * len(combined.vertices))
+        parts = authored_parts([combined], {4: "Seat support"})
+        self.assertEqual([part.name for part in parts], ["Seat support"])
+
 
 class FrameTests(unittest.TestCase):
     def test_sections_are_measured_and_gated(self):
@@ -88,7 +112,7 @@ class FrameTests(unittest.TestCase):
 class FloatingTests(unittest.TestCase):
     def test_connected_islands_pass_only_when_supported(self):
         first = box("Panel", material="Steel")
-        touching = box("Switch", centre=(0, .502, 0), size=(.02, .004, .02), material="Steel")
+        touching = box("Switch", centre=(0, .502, 0), size=(.02, .04, .04), material="Steel")
         floating = box("Switch", centre=(0, .55, 0), size=(.02, .004, .02), material="Steel")
         exterior = [box("Skin", centre=(0, 0, -2), size=(4, 4, .1))]
         self.assertTrue(check_floating(connected_islands(first) + connected_islands(touching),
@@ -103,9 +127,15 @@ class FloatingTests(unittest.TestCase):
         })
         self.assertTrue(report["pass"])
 
+    def test_subdetail_is_not_an_independent_part_failure(self):
+        detail = connected_islands(box("Screw.001", centre=(0, 0, 0)))
+        self.assertTrue(check_floating(detail, [], {
+            "floating": {"detail_objects": ["*screw*"]},
+        })["pass"])
+
 
 class SkinTests(unittest.TestCase):
-    def test_cockpit_penetration_uses_ray_parity(self):
+    def test_cockpit_penetration_uses_exterior_visibility(self):
         hull = [box("Fuselage", size=(2, 2, 2))]
         inside = connected_islands(box("Seat", size=(.1, .1, .1)))
         outside = connected_islands(box("Seat", centre=(1.1, 0, 0), size=(.1, .1, .1)))

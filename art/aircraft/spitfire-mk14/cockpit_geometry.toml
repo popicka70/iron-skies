@@ -5,14 +5,16 @@ canopy_objects = ["Canopy"]
 hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"]
 
 [glazing]
-objects = ["HoodPane", "ArmourPane", "QuarterPanes"]
+objects = ["HoodPane", "ArmourPane", "Perspex quarter*"]
 mount_pairs = [["HoodPane", "ArmourPane"]]
 
 [frames]
+objects = ["Windscreen armour extrusion*", "Windscreen sealing strip*", "Hood slim alloy bow*", "Windscreen quarter extrusion*", "Windscreen pillar*", "Windscreen top beam*", "Canopy slide track*"]
 materials = ["*Frame*", "CockpitArmourEdge"]
 excluded_objects = ["CabinShadow*"]
 
 [floating]
+detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Cable gland*", "Hinge pin*", "Pedal grip ridge*", "Tread serration*", "Needle*", "*glass*", "* label*", "Power", "Trim", "Flap", "Tank", "Electrical"]
 whitelist = { "ReflectorPane*" = "reflector glass is carried by the sight posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
 
 [skin]

@@ -6,6 +6,51 @@ import json
 from pathlib import Path
 
 
+def ranked_defects(report: dict, limit: int = 20) -> list[dict]:
+    defects: dict[tuple[str, str], dict] = {}
+    for check in report["checks"]:
+        details = check["details"]
+        detail_lookup = {}
+        if check["name"] == "glazing_fit":
+            detail_lookup = {item["name"]: item for item in details.get("objects", [])}
+        elif check["name"] == "frames_hug_glass":
+            detail_lookup = {item["name"]: item for item in details.get("members", [])}
+        elif check["name"] == "floating_parts":
+            detail_lookup = {item["name"]: item for item in details.get("offenders", [])}
+        elif check["name"] == "skin_penetration":
+            detail_lookup = {
+                item["name"]: item for item in details.get("cockpit_penetrations", [])
+            }
+        for failure in check["failures"]:
+            part = failure["part"]
+            item = detail_lookup.get(part, {})
+            unit = "mm"
+            value = float(failure.get(
+                "measured_mm", failure.get("measured_deg", failure.get("measured_m", 0.0))))
+            threshold = float(failure.get(
+                "threshold_mm", failure.get("threshold_deg", failure.get("threshold_m", 1.0))))
+            if "measured_deg" in failure:
+                unit = "deg"
+            elif "measured_m" in failure:
+                unit = "m"
+            defect = {
+                "part": part,
+                "check": check["name"],
+                "value": value,
+                "unit": unit,
+                "threshold": threshold,
+                "severity": value / threshold if threshold else 0.0,
+                "message": failure["message"],
+                "centroid_m": item.get("centroid_m"),
+                "viewpoint_m": failure.get("viewpoint_m", item.get("viewpoint_m")),
+            }
+            key = (check["name"], part)
+            if key not in defects or defect["severity"] > defects[key]["severity"]:
+                defects[key] = defect
+    return sorted(defects.values(), key=lambda item: (
+        -item["severity"], -item["value"], item["part"]))[:limit]
+
+
 def write_json(report: dict, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -48,4 +93,4 @@ def print_table(report: dict) -> None:
             print(f"  - {failure['part']}{measured}: {failure['message']}")
         if len(check["failures"]) > 8:
             print(f"  - ... {len(check['failures']) - 8} more")
-    print(f"gate failures: {report['failure_count']}")
+    print(f"authored-part defects: {report.get('defect_count', report['failure_count'])}")

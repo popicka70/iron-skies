@@ -7,7 +7,10 @@ implemented in ``tools/cockpit_geometry`` so it can be tested without Blender.
 from __future__ import annotations
 
 import argparse
+from bpy_extras.object_utils import world_to_camera_view
 from pathlib import Path
+import json
+import os
 import sys
 
 import bpy
@@ -20,8 +23,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from cockpit_geometry.checks import check_geometry  # noqa: E402
 from cockpit_geometry.config import load_config  # noqa: E402
-from cockpit_geometry.mesh import Mesh, connected_islands  # noqa: E402
-from cockpit_geometry.report import print_table, write_json  # noqa: E402
+from cockpit_geometry.mesh import Mesh, authored_parts  # noqa: E402
+from cockpit_geometry.report import print_table, ranked_defects, write_json  # noqa: E402
 
 
 AIRCRAFT = (
@@ -59,6 +62,11 @@ class BlenderBVH:
         point_vector = Vector(tuple(point))
         sign = 1.0 if (point_vector - location).dot(normal) >= 0.0 else -1.0
         return sign * float(distance)
+
+    def ray_distance(self, origin, direction):
+        hit, _, _, distance = self.tree.ray_cast(
+            Vector(tuple(origin)), Vector(tuple(direction)).normalized())
+        return float("inf") if hit is None else float(distance)
 
     def inside(self, point) -> bool:
         direction = Vector((1.0, 0.371, 0.157)).normalized()
@@ -117,7 +125,13 @@ def extract(names: set[str]) -> list[Mesh]:
             # Material slots may be sparse; keep the slot order expected by indices.
             if len(materials) < len(evaluated.data.materials):
                 materials = tuple(material.name if material else "" for material in evaluated.data.materials)
-            meshes.append(Mesh(name, vertices, triangles, materials, material_indices, normals))
+            part_ids = None
+            if "_PART_ID" in mesh.attributes:
+                attribute = mesh.attributes["_PART_ID"]
+                part_ids = np.empty(len(attribute.data), dtype=np.int64)
+                attribute.data.foreach_get("value", part_ids)
+            meshes.append(Mesh(
+                name, vertices, triangles, materials, material_indices, normals, part_ids))
         finally:
             if temporary:
                 evaluated.to_mesh_clear()
@@ -169,6 +183,7 @@ def render_diagnostics(
     cockpit_names: set[str],
     config: dict,
     render_dir: Path,
+    registry: dict[int, str],
 ) -> list[Path]:
     render_dir.mkdir(parents=True, exist_ok=True)
     scene = bpy.context.scene
@@ -187,23 +202,10 @@ def render_diagnostics(
     green = make_material("Frame <= 5 mm", (0.05, 0.85, 0.20), 0.15)
     amber = make_material("Frame 5-10 mm", (1.0, 0.55, 0.02), 0.15)
     hot = make_material("Frame > 10 mm", (1.0, 0.02, 0.0), 0.2)
-    islands = []
-    for mesh in cockpit:
-        islands.extend(connected_islands(mesh))
-    offenders = {
-        failure["part"] for check in report["checks"] for failure in check["failures"]
-        if failure.get("part")
-    }
-    for island in islands:
-        if island.name in offenders:
-            add_overlay(island, red, diagnostics)
-        frame = next((
-            item for check in report["checks"] if check["name"] == "frames_hug_glass"
-            for item in check["details"]["members"] if item["name"] == island.name
-        ), None)
-        if frame:
-            material = green if frame["gap_mm"] <= 5 else amber if frame["gap_mm"] <= 10 else hot
-            add_overlay(island, material, diagnostics)
+    offenders = {defect["part"] for defect in report.get("ranked_defects", [])}
+    for part in authored_parts(cockpit, registry):
+        if part.name in offenders:
+            add_overlay(part, red, diagnostics)
 
     bounds = np.concatenate([mesh.vertices for mesh in cockpit])
     lower, upper = bounds.min(axis=0), bounds.max(axis=0)
@@ -216,6 +218,29 @@ def render_diagnostics(
         "top": point_camera("Geometry top", (centre[0], centre[1], upper[2] + span * 0.9), centre),
         "side": point_camera("Geometry side", (lower[0] - span * 0.9, centre[1], centre[2]), centre),
     }
+    bpy.context.view_layer.update()
+    parts = authored_parts(cockpit, registry)
+    by_name = {part.name: part for part in parts}
+    for defect in report.get("ranked_defects", []):
+        centroid = defect.get("centroid_m")
+        if centroid is None and " / " in defect["part"]:
+            names = [name.strip() for name in defect["part"].split(" / ")]
+            positions = [by_name[name].centroid for name in names if name in by_name]
+            if positions:
+                centroid = np.mean(positions, axis=0).tolist()
+        if centroid is None and defect["part"] in by_name:
+            centroid = by_name[defect["part"]].centroid.tolist()
+        if centroid is None:
+            continue
+        defect["centroid_m"] = centroid
+        defect["projections"] = {}
+        for view, camera in cameras.items():
+            projected = world_to_camera_view(
+                scene, camera, Vector(centroid))
+            defect["projections"][view] = [
+                float(projected.x * scene.render.resolution_x),
+                float((1.0 - projected.y) * scene.render.resolution_y),
+            ]
     paths = []
     original_visibility = {
         name: bpy.data.objects[name].hide_render
@@ -273,7 +298,18 @@ def main() -> None:
     exterior = extract(exterior_names)
     cockpit_names = import_glb(cockpit_path)
     cockpit = extract(cockpit_names)
-    report = check_geometry(exterior, cockpit, config, BlenderBVH)
+    parts_path = cockpit_path.with_name(
+        cockpit_path.name.replace(".glb", "_parts.json"))
+    registry = {}
+    if parts_path.is_file():
+        with parts_path.open("r", encoding="utf-8") as stream:
+            parts = json.load(stream)
+        registry = {int(key): value for key, value in parts.get("parts", {}).items()}
+    else:
+        raise SystemExit(f"missing durable part provenance sidecar {parts_path}")
+    report = check_geometry(exterior, cockpit, config, BlenderBVH, registry)
+    report["ranked_defects"] = ranked_defects(report)
+    report["defect_count"] = len(ranked_defects(report, limit=100_000))
     report["files"] = {
         "exterior": str(exterior_path.relative_to(ROOT)) if exterior_path.is_relative_to(ROOT)
         else str(exterior_path),
@@ -281,17 +317,24 @@ def main() -> None:
         else str(cockpit_path),
         "config": str(config_path.relative_to(ROOT)) if config_path.is_relative_to(ROOT)
         else str(config_path),
+        "parts": str(parts_path.relative_to(ROOT)) if parts_path.is_relative_to(ROOT)
+        else str(parts_path),
     }
     print_table(report)
     json_path, render_dir = output_paths(aircraft, options.output)
     if not options.no_render:
         renders = render_diagnostics(
-            report, cockpit, exterior_names, cockpit_names, config, render_dir)
+            report, cockpit, exterior_names, cockpit_names, config, render_dir, registry)
         report["renders"] = [
             str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
             for path in renders
         ]
     write_json(report, json_path)
+    if not options.no_render:
+        import subprocess
+        subprocess.run([
+            "python3", str(ROOT / "tools/cockpit_geometry/crops.py"), str(json_path)
+        ], check=True, env={"PATH": os.environ["PATH"]})
     print(f"wrote {json_path}")
     if not report["pass"]:
         raise SystemExit(1)

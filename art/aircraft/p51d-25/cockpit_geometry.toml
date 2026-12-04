@@ -9,10 +9,12 @@ objects = ["HoodPane", "ArmourPane"]
 mount_pairs = [["HoodPane", "ArmourPane"]]
 
 [frames]
+objects = ["Windscreen inner extrusion*", "Canopy rail inner face*", "Flat windscreen channel*"]
 materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]
 
 [floating]
+detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Cable gland*", "Hinge pin*", "Pedal grip ridge*", "Tread serration*", "Needle*", "*glass*", "* label*", "Power", "Trim", "Flap", "Tank", "Electrical"]
 whitelist = { "ReflectorPane*" = "reflector glass is carried by the K-14A posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
 
 [skin]

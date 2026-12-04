@@ -16,6 +16,7 @@ class Mesh:
     materials: tuple[str, ...] = ()
     material_indices: np.ndarray | None = None
     normals: np.ndarray | None = None
+    vertex_part_ids: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         self.vertices = np.asarray(self.vertices, dtype=np.float64).reshape((-1, 3))
@@ -26,6 +27,8 @@ class Mesh:
             self.material_indices = np.asarray(self.material_indices, dtype=np.int64)
         if self.normals is not None:
             self.normals = np.asarray(self.normals, dtype=np.float64).reshape((-1, 3))
+        if self.vertex_part_ids is not None:
+            self.vertex_part_ids = np.asarray(self.vertex_part_ids, dtype=np.int64)
 
     @property
     def material_names(self) -> tuple[str, ...]:
@@ -86,6 +89,32 @@ def connected_islands(mesh: Mesh, prefix: str | None = None) -> list[Mesh]:
         ))
     islands.sort(key=lambda island: tuple(island.centroid.tolist()))
     return islands
+
+
+def authored_parts(meshes: list[Mesh], registry: dict[int, str]) -> list[Mesh]:
+    """Partition joined export nodes by their stable pre-join provenance IDs."""
+    parts = []
+    for mesh in meshes:
+        if mesh.vertex_part_ids is None or not len(mesh.vertex_part_ids):
+            parts.append(mesh)
+            continue
+        triangle_ids = mesh.vertex_part_ids[mesh.triangles]
+        face_ids = np.median(triangle_ids, axis=1).astype(np.int64)
+        for part_id in np.unique(face_ids):
+            face_indices = np.flatnonzero(face_ids == part_id)
+            old_vertices = np.unique(mesh.triangles[face_indices])
+            remap = np.full(len(mesh.vertices), -1, dtype=np.int64)
+            remap[old_vertices] = np.arange(len(old_vertices))
+            parts.append(Mesh(
+                registry.get(int(part_id), f"part-{part_id}"),
+                mesh.vertices[old_vertices],
+                remap[mesh.triangles[face_indices]],
+                mesh.materials,
+                mesh.material_indices[face_indices],
+                mesh.normals[face_indices] if mesh.normals is not None else None,
+                np.full(len(old_vertices), int(part_id), dtype=np.int64),
+            ))
+    return parts
 
 
 def point_triangle_distance(point: np.ndarray, triangle: np.ndarray) -> float:
@@ -287,6 +316,34 @@ class TriangleBVH:
 
     def inside(self, point: np.ndarray) -> bool:
         return self.ray_intersections(point) % 2 == 1
+
+    def ray_distance(self, origin: np.ndarray, direction: np.ndarray) -> float:
+        direction = np.asarray(direction, dtype=np.float64)
+        length = float(np.linalg.norm(direction))
+        if length == 0.0:
+            return math.inf
+        direction /= length
+        origin = np.asarray(origin, dtype=np.float64)
+        nearest = math.inf
+        for triangle in self.triangles:
+            edge1, edge2 = triangle[1] - triangle[0], triangle[2] - triangle[0]
+            cross = np.cross(direction, edge2)
+            determinant = np.dot(edge1, cross)
+            if abs(determinant) < 1e-12:
+                continue
+            inverse = 1.0 / determinant
+            offset = origin - triangle[0]
+            u = inverse * np.dot(offset, cross)
+            if u < 0.0 or u > 1.0:
+                continue
+            q = np.cross(offset, edge1)
+            v = inverse * np.dot(direction, q)
+            if v < 0.0 or u + v > 1.0:
+                continue
+            distance = inverse * np.dot(edge2, q)
+            if distance > 1e-7:
+                nearest = min(nearest, float(distance))
+        return nearest
 
 
 class BoxBVH:
