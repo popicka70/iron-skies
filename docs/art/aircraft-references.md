@@ -1232,6 +1232,18 @@ decision 2026-11-28), and the aircraft bundle ships **CC BY-SA 4.0**.
 - **Windows.** See `game/assets/aircraft/fw190-d9/validation.md` for the
   fuselage `windows`/`anchors` and the printed part bounding boxes.
 
+## Consolidated B-24J Liberator (2026-12-04)
+
+| Source | Used for | Licence | Shipped |
+| --- | --- | --- | --- |
+| [U.S. military AN 01-5E-3, p. ix](https://commons.wikimedia.org/wiki/File:Consolidated_B-24J_Liberator_3-view_line_drawing.png) | B-24J general arrangement, with nose and ball turrets; side and plan outlines, front sections/engine axes | Public domain, U.S. federal work | No; [drawing and licence](reference/b24j/) |
+| [National Museum of the USAF: B-24 Liberator](https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196285/consolidated-b-24d-liberator/) and [B-24J dimensions and variant notes](https://www.historyofwar.org/articles/weapons_B-24J.html) | Nominal span 110 ft (33.53 m), length 67 ft 2 in (20.47 m), height 18 ft (5.49 m); the AN sheet draws 67 ft 7⅝ in and 17 ft 11 in for its illustrated configuration | Factual reference only | No |
+
+The plan is nose-down and the side is nose-right. The AN sheet prints 7 ft 5 in
+(2.26 m) across the fuselage in front elevation and 26 ft (7.92 m) across the
+twin-fin tail. The tracing uses the nominal length rather than taking the small
+length difference as a variant to exclude from scoring.
+
 ## Messerschmitt Bf 110 G-4 (2026-12-04)
 
 | Source | Use | Licence | Shipped | Notes |
