@@ -104,9 +104,10 @@ internal sealed partial class WaterwayStreamer : Node3D
                 _build = Task.Run(() => ComputeTileMesh(t));
             }
 
-            if (_build is null)
-                SetProcess(false);
-            return;
+            // A failed or out-of-range tile must not stop the queue: fall through
+            // and pick the next tile this frame (the original behaviour).
+            if (_build is not null)
+                return;
         }
 
         for (int ring = 0; ring <= Radius; ring++)
