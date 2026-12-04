@@ -524,6 +524,7 @@ def bake_detail_normal(
     cage_extrusion: float = 0.08,
     max_ray_distance: float = 0.2,
     blur_px: float = 0.0,
+    downscale_to: int = 0,
 ) -> str | None:
     """Bake the detail geometry into a tangent-space normal map and remove it.
 
@@ -665,6 +666,15 @@ def bake_detail_normal(
             "Image.open(p).filter(ImageFilter.GaussianBlur(float(sys.argv[2]))).save(p)",
             output_path, str(blur_px)], check=True)
         image.reload()
+
+    if downscale_to and downscale_to < size:
+        subprocess.run([
+            "python3", "-c",
+            "import sys; from PIL import Image; p=sys.argv[1]; n=int(sys.argv[2]); "
+            "im=Image.open(p); im.resize((n, n), Image.LANCZOS).save(p, optimize=True)",
+            output_path, str(downscale_to)], check=True)
+        image.reload()
+        print(f"bake: downscaled {output_path} {size}² -> {downscale_to}²")
 
     # Point the material's Normal Map node at the bake and pack it for export.
     normal_source = None
