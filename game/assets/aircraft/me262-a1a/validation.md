@@ -96,9 +96,12 @@ glass and showed it as a dark slab).
 | Main L/R | -0.63 | ±1.16 | 2.015 | 420 000 | yes |
 | Nose (steerable, unbraked) | +3.30 | 0.0 | 2.015 | 200 000 | no |
 
-The 2.32 m *Spurweite* is from *Messerschmitt Me 262 Described, Part 1*
-(Kookaburra Technical Publications, 1972, dimension table). The accepted
-side drawing locates the main and nose axles 4.48 and 0.55 m aft of the nose.
+The model uses the requested 2.32 m *Spurweite*. The nearest verified published
+dimension is **7 ft 9 in (2.36 m)** in Kenneth A. Merrick,
+[*Messerschmitt Me 262 Described, Part 1*](https://www.cuttersguide.com/pdf/ww2/KTP%20-%20Messerschmitt%20Me262%20Part%201.pdf#page=24)
+(Kookaburra, 1972, p. 21), 42 mm wider than the model. The printed table
+does not substantiate 2.32 m exactly. The accepted side drawing locates the
+main and nose axles 4.48 and 0.55 m aft of the nose.
 The contacts and all three visual LODs share those stations. The main legs
 hinge inward; in the reimported [gallery front view](../../../../docs/media/aircraft/snapshots/me262-a1a/front.jpg)
 the tyres are visibly inboard of the nacelles. Side and quarter views show the
@@ -202,8 +205,10 @@ bands are unchanged. The final run reached 15 m at tick 9,208 (38 s), max bank
 (A.I.2(g) Report 2357, 25 May 1945, §2) gives 190–200 km/h IAS at 6,700 kg and
 an 8,500 rpm brake run-up. The sim uses 20° flap (July 1946 USAAF handbook),
 a 50 m/s rotation threshold and 14° target pitch. The model's low-altitude
-speed falls in the historical band, but its load/run-up differ and the 983 m
-distance is not a matched historical obstacle clearance test.
+speed falls in the historical band, but the load/run-up differ. Merrick p. 21
+lists **1,093 yd (999 m) to clear 50 ft** for the A-1a, with no specific
+loading, flap, wind or runway conditions for that figure. The sim's 983 m
+to 15 m is about 1.6% shorter, but is not a matched distance comparison.
 
 ## 7. One-engine-out
 

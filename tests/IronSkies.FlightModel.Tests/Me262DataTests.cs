@@ -52,7 +52,7 @@ public sealed class Me262DataTests
     }
 
     [Fact]
-    public void Takeoff_WithPublishedMainTrack_LiftsOffInWendelsSpeedBand()
+    public void Takeoff_WithNarrowMainTrack_LiftsOffInWendelsSpeedBand()
     {
         AircraftDefinition d = Load();
         GearLeg[] mains = d.GearLegs.Where(leg => leg.Braked).ToArray();
