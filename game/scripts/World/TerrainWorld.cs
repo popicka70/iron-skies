@@ -447,11 +447,7 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         _updateTimer = 0.0;
-        long chunkStart = Stopwatch.GetTimestamp();
-        UpdateChunks();
-        double chunkMs = ElapsedMilliseconds(chunkStart);
-        StreamBudget.Consume(chunkMs);
-        PerfTrace.AddTerrain(chunkMs);
+        UpdateChunks(); // each ApplyChunk consumes and traces its own time
     }
 
     private void UpdateChunks()
