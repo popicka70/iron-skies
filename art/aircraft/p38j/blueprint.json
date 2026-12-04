@@ -1,0 +1,123 @@
+{
+  "source": "docs/art/reference/p38j/P-38F_CC0_3view.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Lockheed_P-38_Lightning_3-view.svg",
+  "author": "MLWatts (Wikimedia Commons, 2012, CC0 1.0)",
+  "license": "CC0 1.0",
+  "note": "P-38F side and plan elevations (clean CC0 vector, rasterised 300 dpi) are the mask source; the P-38J-25 deltas (deep chin intercoolers, larger boom radiator scoops, dive-recovery flaps, late hood) are built from the published J arrangement and the public-domain AN 01-75FF-2 P-38L GA cross-check. Masks are flood fills of the drawing's own lines with the neighbouring views erased and the canopy-to-fin aerial wire removed; no typed silhouette_polygon.",
+  "threshold": 160,
+  "upsample": 1,
+  "close_px": 0,
+  "blob_min_px": 0,
+  "clean": {
+    "input": "docs/art/reference/p38j/P-38F_CC0_3view.png",
+    "output": "build/blueprint-src/p38j/p38f-base.png",
+    "ops": []
+  },
+  "clean_sources": [
+    {
+      "input": "docs/art/reference/p38j/P-38F_CC0_3view.png",
+      "output": "build/blueprint-src/p38j/p38f-top-clean.png",
+      "ops": [
+        {
+          "rect": [
+            2750,
+            560,
+            3700,
+            1260
+          ],
+          "why": "erase the front view (x 2900-5300, y 200-1250) that intrudes into the plan crop's top-right; the plan's starboard wing is at y >= 1300"
+        },
+        {
+          "rect": [
+            2600,
+            1850,
+            3700,
+            3160
+          ],
+          "why": "erase the side view (x 2600-5300, y 1900-2900) that intrudes into the plan crop's bottom-right; the plan's starboard wing ends at y ~1800 and its tailplane is inboard of x 2500"
+        },
+        {
+          "rect": [
+            1836,
+            2880,
+            1852,
+            3160
+          ],
+          "why": "open the real bay between the booms behind the wing to the page background through the full tailplane chord at x 1836-1852 (0.07 m wide, y 2880-3160, the plan is nose-up). Without it the flood fill counts the open bay as aircraft. The model solid tailplane covers the notch; the mask-on-source shows it at the tail."
+        }
+      ]
+    },
+    {
+      "input": "docs/art/reference/p38j/P-38F_CC0_3view.png",
+      "output": "build/blueprint-src/p38j/p38f-side-clean.png",
+      "ops": [
+        {
+          "line": [
+            3160,
+            2130,
+            5070,
+            2060
+          ],
+          "width": 12,
+          "why": "erase the canopy-to-fin aerial wire (the flood fill treated the triangle as aircraft); the endpoints stop at the canopy top and fin top"
+        }
+      ]
+    }
+  ],
+  "views": {
+    "side": {
+      "source": "build/blueprint-src/p38j/p38f-side-clean.png",
+      "crop": [
+        2570,
+        2030,
+        5230,
+        2665
+      ],
+      "flip_x": true,
+      "length_m": 11.53,
+      "open_mask_px": 7,
+      "mask_blob_min_px": 300,
+      "fill_holes": true,
+      "exclude_regions_m": [
+        [
+          9.3,
+          2.0,
+          11.53,
+          2.49
+        ]
+      ],
+      "exclude_note": "The drawing is the P-38F; the J-25 deep chin intercooler/radiator intakes add 0.27 m below the F nose over s 0.55-2.25 (a 2.23 x 0.49 m band at the nose bottom). This is the only variant band; raw and band-excluded side IoU are both reported, the band-excluded number is the acceptance figure. The top has no variant band."
+    },
+    "top": {
+      "source": "build/blueprint-src/p38j/p38f-top-clean.png",
+      "crop": [
+        40,
+        560,
+        3700,
+        3160
+      ],
+      "rotate": -90,
+      "length_m": 11.53,
+      "span_m": 15.85,
+      "open_mask_px": 7,
+      "mask_blob_min_px": 300,
+      "fill_holes": true,
+      "mask_erase_m": [
+        [
+          1.15,
+          6.1,
+          5.92,
+          7.2
+        ],
+        [
+          1.15,
+          8.65,
+          5.92,
+          10.15
+        ]
+      ],
+      "mask_erase_note": "The P-38's open bay between the booms, behind the wing, is enclosed in the plan by the wing, booms and tailplane and is crossed by two drawing construction lines; the flood fill counts the enclosed pockets as aircraft. These two 4.77 x 1.40 m boxes remove only the open bay on each side of the central-nacelle tail (the nacelle, booms and tailplane stay).",
+      "close_px": 5
+    }
+  }
+}
