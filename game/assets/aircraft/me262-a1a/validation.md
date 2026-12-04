@@ -247,10 +247,9 @@ added to `game/assets/stores/stores.json`.
   tailplane span, fuselage width, dihedral, wheel track).
 * **Estimates:** `CD0`, `e`, `CLmax`, the static margin, the inertias and the
   ram slope are estimates shaped to the anchors and marked as such above.
-* **Gaps:** the ground run is 25 % shorter than the commonly quoted 1,000 m
-  (the 15 m figure is +0.5 %); the main wheel track is the accepted 3.60 m
-  against the published 2.32 m (see section 2); the turn is reported, not
-  gated; the ram curve is still first-order; the ceiling is a 0.5 m/s
+* **Gaps:** no matched historical run or 50 ft distance is established
+  for the take-off conditions in section 6; the turn is reported, not gated;
+  the ram curve is still first-order; the ceiling is a 0.5 m/s
   definition; the drawing's side view draws the tailplane as a planform oval
   at the fin root, so ~0.3 m² of the side mask (the oval band) has no
   counterpart in a true side silhouette and shows as red in the overlay; the
