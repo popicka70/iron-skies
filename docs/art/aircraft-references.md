@@ -1368,8 +1368,8 @@ extractor needs no `rotate`/`flip` keys.
 height 3.83 m to the fin top on the tricycle gear, wing area 21.7 m², empty
 3,795 kg, normal loaded 6,473 kg, maximum 7,130 kg. The plan is symmetric and
 its drawn span/length ratio is within 2 % of the published figures; the side is
-a level in-flight elevation (gear up). The model's side score is 0.933 and the
-top 0.930 on the honest masks (`build/blueprint/me262-a1a/`).
+a level in-flight elevation (gear up). The model's side score is 0.936 and the
+top 0.932 on the honest masks (`build/blueprint/me262-a1a/`).
 
 **Signature features drawn and modelled.** Triangular-section ("shark")
 fuselage with the flat bottom widening into the wing root; the A-1a production

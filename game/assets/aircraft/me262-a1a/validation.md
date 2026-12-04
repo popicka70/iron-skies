@@ -20,8 +20,8 @@ and [`docs/assets-and-licensing.md`](../../../docs/assets-and-licensing.md).
   crop (50 × 30 px = 0.35 × 0.21 m at 141 px/m). The plan is de-rotated +1.1°
   to remove the drawing's slight port/starboard skew. Proof images:
   `build/blueprint/me262-a1a/me262-a1a-mask-on-source-{side,top}.png`.
-* **IoU (honest masks):** side **0.933** (outline mean 3.8 cm, p95 25 cm), top
-  **0.930** (11.0 cm, p95 22 cm). Both gate views pass 0.93.
+* **IoU (honest masks):** side **0.936** (outline mean 3.2 cm, p95 16 cm), top
+  **0.932** (10.8 cm, p95 22 cm). Both gate views pass 0.93.
 * **Dimensions (published).** Span 12.51–12.65 m (the 1944 sheet prints 40 ft
   3 in = 12.27 m; the model uses the published 12.60 m), length 10.60 m,
   height 3.83 m to the fin top on the tricycle gear, wing area 21.7 m², empty
@@ -35,7 +35,7 @@ and [`docs/assets-and-licensing.md`](../../../docs/assets-and-licensing.md).
   nacelles on ±2.00 m axes, intake bullet (Riedel starter cone) and exhaust
   cone with the variable-nozzle bullet. Tailplane ±2.36 m set high on the fin
   root (z +0.40 m); fin top z +1.81 m with the horn-balanced rudder. LOD0
-  25,964 triangles, GLB 3.76 MB, 4K albedo 2.0 MB + 2K AO 1.0 MB.
+  26,176 triangles, GLB 3.76 MB, 4K albedo 2.0 MB + 2K AO 1.0 MB.
 
 ## 2. Model frame, gear and take-off stance
 

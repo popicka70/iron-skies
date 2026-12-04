@@ -292,6 +292,29 @@ def build_wing(exterior, mats):
             obj.location = hinge
 
 
+def build_slats(exterior, mats):
+    """Automatic leading-edge slats on the outer panels (x 2.5-6.0 m).
+
+    The real slats hang extended on the ground; the strip sits on the wing
+    leading edge so the silhouette is unchanged (the drawing's slat line is
+    inside the planform) while the front/three-quarter views show the step.
+    """
+    for sign, side in ((-1, "L"), (1, "R")):
+        xs = [2.5 + (6.0 - 2.5) * i / 12.0 for i in range(13)]
+        rings = []
+        for x0 in xs:
+            x = sign * x0
+            le, te = WING.edges(x)
+            chord = max(le - te, 0.004)
+            z0 = wing_z(x)
+            t = max(0.010, 0.006 * chord)
+            rings.append([
+                (x, le, z0 + t), (x, le - 0.10 * chord, z0 + t),
+                (x, le - 0.10 * chord, z0 - t), (x, le, z0 - t)])
+        loft("Slat" + side, rings, exterior, mats["skin"], cap_start=True,
+             cap_end=True, split_angle_deg=40.0)
+
+
 def tail_z(x: float) -> float:
     return TAIL_ROOT_Z + math.tan(TAIL_DIHEDRAL) * abs(x)
 
@@ -738,6 +761,7 @@ def main():
     }
     build_fuselage(exterior, mats)
     build_wing(exterior, mats)
+    build_slats(exterior, mats)
     build_tail(exterior, mats)
     build_nacelles(exterior, mats)
     build_canopy(exterior, mats)
