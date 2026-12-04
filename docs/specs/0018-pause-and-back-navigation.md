@@ -55,6 +55,8 @@ controls to the server.
 - Mission, formation, strike and gunner gates keep their existing verdicts.
 - `tools/net_smoke_test.sh <port>` passes with a client menu open/close interval when
   practical.
+- Headless test flags route through the launcher, and every test mode takes a fixed
+  simulation step within 30 process frames.
 - Each screen/menu has a reviewed 1280×720 PNG under `docs/media/ui/`, captured with an
   isolated `user://` path and without changing the owner's settings.
 
@@ -82,4 +84,6 @@ controls to the server.
 - 2026-12-04 — 7f1fb03 — add pause-aware fixed-step and launcher navigation state.
 - 2026-12-04 — 7be86ad — add the deterministic single-player pause menu.
 - 2026-12-04 — 1ead8d0 — add the non-pausing multiplayer menu and held controls.
-- 2026-12-04 — uncommitted — make launcher Back and Escape follow the actual screen history.
+- 2026-12-04 — 080f354 — make launcher Back and Escape follow the actual screen history.
+- 2026-12-04 — uncommitted — route all headless modes through Main and preserve
+  cumulative fixed-step progress for forced single-step test frames.

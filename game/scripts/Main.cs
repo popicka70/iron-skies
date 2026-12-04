@@ -1137,14 +1137,8 @@ public partial class Main : Node3D
         // Godot normally calls _PhysicsProcess once per fixed tick, but feeding the
         // variable callback delta through an accumulator also permits stale controls
         // when it catches up more than one step. Keep the test at exactly one step.
-        if (_takeoffTest || _strikeTest || _gunnerTest)
-        {
-            _stepClock.Reset(PhysicsDt);
-        }
-        else
-        {
-            _stepClock.AddDelta(delta);
-        }
+        bool forceSingleStep = _takeoffTest || _strikeTest || _gunnerTest;
+        _stepClock.BeginFrame(delta, PhysicsDt, forceSingleStep);
         int steps = 0;
 
         // Weather (spec 0012 step 7): sample the preset wind/turbulence at each

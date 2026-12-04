@@ -86,17 +86,7 @@ public sealed partial class Launcher : Control
         }
 
         if (!HasFlag("--host")
-            && (HasFlag("--screenshot") || HasFlag("--air-start") || HasFlag("--strike")
-                || HasFlag("--hunt") || HasFlag("--bombers") || HasFlag("--duel")
-                || HasFlag("--autofire") || HasFlag("--mission-test")
-                || HasFlag("--hunt-test") || HasFlag("--bomber-test")
-                || HasFlag("--damage-test") || HasFlag("--takeoff-test")
-                || HasFlag("--strike-test")
-                || ReadOption("--aircraft") is not null
-                || ReadOption("--loadout") is not null
-                || ReadOption("--theatre") is not null
-                || ReadOption("--record") is not null
-                || ReadOption("--replay") is not null))
+            && LauncherCommandLine.StartsMainScene(OS.GetCmdlineUserArgs()))
         {
             GetTree().CallDeferred("change_scene_to_file", "res://scenes/Main.tscn");
             return;

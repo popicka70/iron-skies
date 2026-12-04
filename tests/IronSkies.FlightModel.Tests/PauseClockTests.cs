@@ -27,6 +27,29 @@ public sealed class PauseClockTests
         Assert.Equal(2, clock.StepCount);
     }
 
+    [Theory]
+    [InlineData("--takeoff-test", true)]
+    [InlineData("--strike-test", true)]
+    [InlineData("--formation-test", false)]
+    [InlineData("--gunner-test", true)]
+    [InlineData("--mission-test", false)]
+    [InlineData("--perf-box", false)]
+    [InlineData("--structures-test", false)]
+    [InlineData("--forests-test", false)]
+    [InlineData("--record", false)]
+    [InlineData("--replay", false)]
+    public void HeadlessTestModesAdvanceSimulationTicks(string mode, bool forceSingleStep)
+    {
+        var clock = new FixedStepClock();
+        for (int frame = 0; frame < 30; frame++)
+        {
+            clock.BeginFrame(forceSingleStep ? 0.0 : Dt, Dt, forceSingleStep);
+            Assert.True(clock.TryTakeStep(Dt), mode);
+        }
+
+        Assert.Equal(30, clock.StepCount);
+    }
+
     [Fact]
     public void PauseDoesNotChangeReplayStateHash()
     {

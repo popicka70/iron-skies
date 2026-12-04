@@ -14,6 +14,23 @@ public sealed class FixedStepClock
         Paused = paused;
     }
 
+    public void BeginFrame(double delta, double stepSeconds, bool forceSingleStep)
+    {
+        if (Paused)
+        {
+            return;
+        }
+
+        if (forceSingleStep)
+        {
+            Accumulator = stepSeconds;
+        }
+        else
+        {
+            Accumulator += delta;
+        }
+    }
+
     public void AddDelta(double delta)
     {
         if (!Paused)
