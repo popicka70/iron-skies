@@ -5010,6 +5010,7 @@ public partial class Main : Node3D
         "typhoon-1b" => "fw190-a8",
         "tempest-v" => "fw190-a8",
         "spitfire-mk14" => "fw190-a8",
+        "p38j" => "fw190-a8",
         _ => "bf109-g6",
     };
 
@@ -5701,6 +5702,10 @@ public partial class Main : Node3D
                 // top there is z +0.845 m and the sill +0.62 m, so the eye sits
                 // +0.76 m (0.09 m under the glass, above the panel top +0.655 m).
                 "me262-a1a" => (0.55f, 0.76f),
+                // P-38J-25: tier-A airframe with column 7 deferred. The origin is
+                // the CoG at s 3.70 m; the cockpit eye is at s 2.90 m (0.80 m
+                // ahead) and z +0.55, with the fallback panel at +0.44..+0.58.
+                "p38j" => (-0.80f, 0.55f),
                 "p51d-25" when heroCockpit => (0.10f, 0.748f),
                 "p47d-25" when heroCockpit => (0.16f, 0.485f),
                 "typhoon-1b" when heroCockpit => (0.27f, 0.660f),

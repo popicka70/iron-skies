@@ -624,6 +624,7 @@ public sealed partial class AircraftVisual : Node3D
             "spitfire-mk14" => 9.96f,
             "ar234-b2" => 12.64f,
             "me262-a1a" => 10.535f,
+            "p38j" => 11.53f,
             _ => 9.55f,
         };
         _imposter = new Sprite3D
@@ -676,6 +677,7 @@ public sealed partial class AircraftVisual : Node3D
             "spitfire-mk14" => 1.59f,
             "ar234-b2" => 0.0f,
             "me262-a1a" => 0.0f,
+            "p38j" => 1.755f,
             _ => 1.65f,
         };
 
