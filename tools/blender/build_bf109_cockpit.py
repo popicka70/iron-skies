@@ -15,40 +15,45 @@ def section(y, samples=41):
     return canopy_ring(y, *canopy_profile(y), min(FUSELAGE_TOP(y), SILL_Z+.02)-.03, count=samples)
 
 
+def ring_z(y, x, samples=41):
+    """Z of the exterior canopy ring at a given x."""
+    return ring_point(y, x, samples)[2]
+
+
+def ring_point(y, x, samples=41):
+    return min(section(y, samples=samples), key=lambda point: abs(point[0]-x))
+
+
 def placard(c, key, x, y, z, w, h):
     c.badge(key, [(x-w/2, y, z-h/2), (x+w/2, y, z-h/2),
                   (x+w/2, y, z+h/2), (x-w/2, y, z+h/2)])
 
 
 def canopy(c):
-    # Same sill and crown stations as LOD0, with planar sides and roof instead
-    # of its silhouette loft. The armour top is the middle of the forward bow.
     front, rear = _y(WINDSCREEN_S+.32), _y(CANOPY_REAR_S-.01)
-    fw, _, fz = section(front)[0]
-    rw, _, rz = section(rear)[0]
-    ft, rt = canopy_profile(front)[1], canopy_profile(rear)[1]
-    fore_bow = [(-fw, front, fz), (-.218, front, ft), (.218, front, ft), (fw, front, fz)]
-    # Scale the rear trapezoid about the sill so the two side sheets stay planar.
-    rear_shoulder = rw-(fw-.218)*(rt-rz)/(ft-fz)
-    rear_bow = [(-rw, rear, rz), (-rear_shoulder, rear, rt),
-                (rear_shoulder, rear, rt), (rw, rear, rz)]
+    # The K-4 geometry gate proved that tracing the exterior ring at each bow
+    # keeps the hero frames on the actual Erla glass, including the quarter seams.
+    fore_bow = [tuple(point) for point in section(front, samples=19)]
+    rear_bow = [tuple(point) for point in section(rear, samples=19)]
     glazing = [c.skin("Erla glazing", [rear_bow, fore_bow], "glass", smooth=False)]
     shadows = []
-    for bow, width in ((fore_bow, .028), (rear_bow, .023)):
+    for bow, width, screws in ((fore_bow, .026, (.16, .40, .64, .86)),
+                               (rear_bow, .016, (.25, .75))):
         for a,b in zip(bow, bow[1:]):
             c.strip("Straight Erla bow", a, b, width, .027, "frame")
             shadows.append(c.rod("Bow shadow", a, b, width*.42, "frame", 6))
             c.rod("Bow seal", (a[0], a[1]+.01, a[2]), (b[0], b[1]+.01, b[2]), .004, "rubber")
-            for t in (.16, .40, .64, .86):
+            for t in screws:
                 x, y, z = (p+(q-p)*t for p,q in zip(a,b))
                 c.screw((x, y-.015, z), .0031)
-    for i in (0, 1, 2, 3):
+    for i in (0, 18):
         a, b = rear_bow[i], fore_bow[i]
-        c.strip("Erla sill rail" if i in (0,3) else "Roof seam", a, b,
-                .032 if i in (0,3) else .009, .020 if i in (0,3) else .008, "frame")
+        c.strip("Erla sill rail", a, b, .032, .020, "frame")
 
-    corners = [(-.142, .641, .610), (.142, .641, .610),
-               (.116, front, ft), (-.116, front, ft)]
+    left_front = ring_point(front, -.116, 19)
+    right_front = ring_point(front, .116, 19)
+    corners = [(-.142, .641, ring_z(.641, -.142)), (.142, .641, ring_z(.641, .142)),
+               right_front, left_front]
     c.pane("ArmourPane", corners)
     for i, a in enumerate(corners):
         b = corners[(i+1) % 4]
@@ -59,8 +64,8 @@ def canopy(c):
     for side in (-1, 1):
         foot = corners[1 if side > 0 else 0]
         shoulder = corners[2 if side > 0 else 3]
-        sill = fore_bow[-1 if side > 0 else 0]
-        outer = fore_bow[2 if side > 0 else 1]
+        sill = fore_bow[0 if side > 0 else -1]
+        outer = fore_bow[1 if side > 0 else -2]
         glazing.append(c.mesh("Flat windscreen quarter", [foot, sill, outer, shoulder],
                               [(0, 1, 2), (0, 2, 3)], "glass"))
         c.strip("Windscreen quarter base", foot, sill, .020, .025, "frame")
@@ -71,6 +76,7 @@ def canopy(c):
     c.pane("RearArmourPane", back)
     for i in range(4):
         c.strip("Rear armour carrier", back[i], back[(i+1) % 4], .027, .023, "frame")
+    c.box("Rear armour centre mount", (0, -.4955, .727), (.222, .018, .018), "frame", .002)
     c.plate("Rear head-plate", [(-.183, .378), (.183, .378), (.163, .645), (-.163, .645)],
             -.52, .028, "frame", .008)
     c.box("Headrest", (0, -.484, .614), (.148, .049, .072), "leather", .019)
@@ -140,13 +146,14 @@ def panel(c):
     c.disk("Magneto rotary knob", (-.198, .537, .192), .017, .024, "red")
     c.box("Ignition grip", (-.198, .522, .192), (.034, .012, .009), "black", .0025)
 
-    c.box("Revi foot", (.068, .548, .619), (.081, .114, .026), "frame", .009)
-    c.box("Revi 16 B casting", (.071, .495, .661), (.079, .102, .079), "black", .014,
+    c.box("Revi foot", (0, .548, .619), (.081, .114, .026), "frame", .009)
+    c.box("Revi 16 B casting", (0, .495, .661), (.079, .102, .079), "black", .014,
           (math.radians(-18), 0, 0))
-    placard(c, "Sight", .071, .435, .653, .054, .023)
-    c.disk("Collimator rim", (.071, .497, .699), .031, .012, "steel", 40, (0, 0, 1))
-    c.disk("Collimator lens", (.071, .497, .707), .025, .007, "blue", 40, (0, 0, 1))
-    reflector = [(-.039, .483, .705), (.111, .483, .705), (.111, .541, .774), (-.039, .541, .774)]
+    placard(c, "Sight", 0, .435, .653, .054, .023)
+    c.disk("Collimator rim", (0, .497, .699), .031, .012, "steel", 40, (0, 0, 1))
+    c.disk("Collimator lens", (0, .497, .707), .025, .007, "blue", 40, (0, 0, 1))
+    reflector = [(-.075, .483, .705), (.075, .483, .705),
+                 (.075, .541, .774), (-.075, .541, .774)]
     c.pane("ReflectorPane", reflector)
     for i in (0, 1):
         c.strip("Revi glass clamp", reflector[i], reflector[3-i], .009, .009, "frame")
@@ -310,7 +317,8 @@ def sidewalls(c):
                                    (x,.490,.060),(x,.348,.052)], .009,"rubber")
         for z in (.105,.127,.149,.171):
             c.disk("Cable gland", (x,y,z), .013,.013, "frame", 32, (0,0,1))
-    c.badge("FuelLine", [(.248,.433,.320),(.248,.313,.320),(.248,.313,.345),(.248,.433,.345)])
+    c.badge("FuelLine", [(.248,.330,.320),(.248,.210,.320),
+                         (.248,.210,.345),(.248,.330,.345)])
 
 
 def shadow_proxy(c):
