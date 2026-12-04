@@ -31,10 +31,10 @@ def build(m, lod):
     glass = material("Dark stained glazing", (.057, .078, .090), .38, .08,
                      double_sided=True)
     rocks = [material(f"Granite exposure {i}", color, .98) for i, color in enumerate(
-        ((.220, .206, .180), (.267, .251, .215), (.313, .286, .236),
-         (.342, .323, .279), (.283, .273, .245)))]
+        ((.132, .120, .109), (.155, .145, .131), (.170, .154, .138),
+         (.185, .169, .151), (.159, .148, .136)))]
     grass = [material(f"Coastal grass {i}", color, .99) for i, color in enumerate(
-        ((.166, .191, .112), (.214, .228, .128), (.249, .246, .147)))]
+        ((.085, .111, .049), (.100, .123, .054), (.116, .133, .061)))]
 
     def gabled(a, b, y, w, low, high, roof=slate, *, rolls=False):
         def end(x):
@@ -76,23 +76,25 @@ def build(m, lod):
     for j, (r, z) in enumerate(profile):
         ring = []
         for i in range(n):
-            t = math.tau*i/n
+            t = math.tau*(i+.22*(j%2))/n
             x, y = rock_angle(r, t, j)
             wobble = 0 if j == 0 else (3.4*r*math.sin(t-.7)
                                        + r*1.65*math.cos(6*t+.6*j)
                                        + r*.81*math.sin(19*t+.9*j))
             ring.append((x, y, z+wobble))
         rings.append(ring)
-    for j, (low, high) in enumerate(zip(rings, rings[1:])):
+    start = len(m.verts)
+    m.verts.extend(point for ring in rings for point in ring)
+    for j in range(len(rings)-1):
         for i in range(n):
             k = (i+1)%n
             t = math.tau*i/n
             grassy = j >= 2 and (math.cos(4*t+.64*j)+.44*math.sin(9*t+j)>-.31)
             palette = grass if grassy else rocks
-            shade = (j*7+(i*24)//n+(int(8*math.sin(7*t))))%len(palette)
-            m.add((low[i], low[k], high[k], high[i]),
-                  [(0, 1, 2), (0, 2, 3)] if (i+j)%2 else [(0, 1, 3), (1, 2, 3)],
-                  palette[shade])
+            shade = (j*7+(i*24)//n+int(8*math.sin(7*t)))%len(palette)
+            a,b,c,d = j*n+i,j*n+k,(j+1)*n+k,(j+1)*n+i
+            m.add_faces(start, [(a,b,c),(a,c,d)] if (i+j)%2 else [(a,b,d),(b,c,d)],
+                        palette[shade], smooth=True)
     m.add(rings[-1], [tuple(range(n))], rocks[0])
 
     def ground(x, y):
