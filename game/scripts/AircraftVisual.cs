@@ -181,6 +181,36 @@ public sealed partial class AircraftVisual : Node3D
     /// <summary>Total milliseconds the last Build spent merging (0 when disabled).</summary>
     public static double LastMergeMilliseconds { get; private set; }
 
+    /// <summary>
+    /// Types already pre-built by <see cref="Warm"/> this process. The merged-mesh cache
+    /// and the LOD material copies are static, so a warmed type's first real
+    /// <see cref="Build"/> is a cache hit: no GLB parse, no static-surface merge.
+    /// </summary>
+    private static readonly HashSet<string> _warmedTypes = new(StringComparer.Ordinal);
+
+    /// <summary>True when <see cref="Warm"/> has already built this type this process.</summary>
+    public static bool IsWarmed(string aircraftId) => _warmedTypes.Contains(aircraftId);
+
+    /// <summary>
+    /// Pre-builds one hidden instance of <paramref name="aircraftId"/> so the GLB load,
+    /// the LOD build and the static-surface merge run at load (single-player) or when the
+    /// type first becomes possible (multiplayer), not on the frame the first real instance
+    /// is shown. The hidden node is freed immediately; the merged meshes and the LOD
+    /// material copies are static and stay cached, so the next real Build is a cache hit.
+    /// Idempotent (a second call for the same type is a no-op).
+    /// </summary>
+    public static void Warm(string aircraftId)
+    {
+        if (!_warmedTypes.Add(aircraftId))
+        {
+            return;
+        }
+
+        var warm = new AircraftVisual();
+        warm.Build(aircraftId);
+        warm.Free();
+    }
+
     private void MergeNode(Node3D node, int lodLevel, string path)
     {
         for (int i = node.GetChildCount() - 1; i >= 0; i--)

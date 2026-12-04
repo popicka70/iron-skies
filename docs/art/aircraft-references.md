@@ -420,7 +420,7 @@ no photographs or manual textures are reproduced.
 | Source | Use | Ships |
 | --- | --- | --- |
 | Luftwaffe, [*Fw 190 A-1 bis A-8 (Bedienungsvorschrift-Fl)*](https://www.mlrsbooks.co.uk/bookstore/product/item599.html) | Period pilot's handbook bibliographic reference | no |
-| Eagle Dynamics, [*Fw 190 A-8 Flight Manual*](https://cdn.akamai.steamstatic.com/steam/apps/1101970/manuals/DCS_Fw_190_A-8_Flight_Manual_EN.pdf), figs. 29–30 and cockpit controls section | Secondary panel and console diagrams: five primary faces across the dash, upper counters and separate lower service instruments | no |
+| Eagle Dynamics, [*Fw 190 A-8 Flight Manual*](https://cdn.akamai.steamstatic.com/steam/apps/1101970/manuals/DCS_Fw_190_A-8_Flight_Manual_EN.pdf), figs. 29–30 and cockpit controls section | Secondary panel and console diagrams: five primary faces across the dash, upper counters and separate lower service instruments; the Revi body/reflector is centred over the control column and pilot eye | no |
 | USAAF 404th Fighter Group, [captured A-8 W.Nr. 681497](https://commons.wikimedia.org/wiki/File:Fw_190_A-8.jpg), January 1945 | Period A-8 windscreen/cowl proportions; not used as the late hood loft | no |
 
 ### Exterior

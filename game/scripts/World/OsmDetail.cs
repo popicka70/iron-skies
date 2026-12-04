@@ -117,6 +117,12 @@ public sealed partial class OsmDetail : Node3D
     private long _clock;
 
     public int ResidentTiles => _tiles.Count;
+
+    /// <summary>
+    /// Streamed tiles whose 5-stage build has completed (the streaming proof: a
+    /// starved <see cref="StreamBudget"/> leaves this at the frame-1 count).
+    /// </summary>
+    public int BuiltTiles { get; private set; }
     public double ResidentMegabytes
     {
         get
@@ -450,8 +456,14 @@ public sealed partial class OsmDetail : Node3D
                 _activeBuild = _buildQueue.Dequeue();
             }
 
-            if (!_tiles.ContainsKey(_activeBuild.Key))
+            if (!_tiles.TryGetValue(_activeBuild.Key, out LoadedTile? resident)
+                || resident.Node != _activeBuild.Node)
             {
+                // The tile was unloaded (node freed) and possibly re-loaded (a new
+                // node): this build belongs to the old load, so drop it instead of
+                // calling AddChild on the disposed node (ObjectDisposedException in
+                // AddMesh). A plain ContainsKey check is not enough -- after a reload
+                // the key is resident again with a different node.
                 _activeBuild = null;
                 continue;
             }
@@ -478,6 +490,7 @@ public sealed partial class OsmDetail : Node3D
                     GD.Print($"[stream] OSM tile build {elapsed:0} ms");
                 }
 
+                BuiltTiles++;
                 _activeBuild = null;
             }
 

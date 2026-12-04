@@ -11,8 +11,8 @@ Generated after the orchestrator's main merge and Astra's rebuilt Spitfire IX ex
 | tempest-v | 19 | FAIL 32.14 mm | FAIL 1 | FAIL 9 parts | FAIL 4 parts | FAIL 1 |
 | bf109-g6 | **0 (10 baseline)** | PASS 2.38 mm | PASS 7.73 mm | PASS | PASS | PASS |
 | bf109-k4 | **0 (2 baseline)** | PASS 2.50 mm | PASS 9.28 mm | PASS | PASS | PASS |
-| fw190-a8 | 18 | PASS | FAIL 4 | FAIL 12 parts | FAIL 1 parts | FAIL 1 |
-| fw190-d9 | 18 | FAIL 90.60 mm | PASS | FAIL 15 parts | PASS | FAIL 1 |
+| fw190-a8 | **0 (18 baseline)** | PASS 8.42 mm | PASS 17.56 mm | PASS | PASS | PASS 0.00/17.50 mm |
+| fw190-d9 | **0 (18 baseline)** | PASS 0.00 mm | PASS 29.99 mm | PASS | PASS | PASS 0.00/17.50 mm |
 | p51d-25 | 18 | FAIL 29.03 mm | FAIL 3 | FAIL 9 parts | FAIL 3 parts | PASS |
 | p47d-25 | 11 | FAIL 12.61 mm | FAIL 2 | FAIL 4 parts | FAIL 3 parts | FAIL 1 |
 | typhoon-1b | 15 | FAIL 14.99 mm | PASS | FAIL 8 parts | FAIL 3 parts | FAIL 1 |
@@ -20,7 +20,7 @@ Generated after the orchestrator's main merge and Astra's rebuilt Spitfire IX ex
 ## What changed from round 1
 
 - Export keeps an `_PART_ID` glTF vertex attribute and a compact `<id>_cockpit_parts.json` sidecar. The checker restores the pre-join authored name, then applies every gate per part. Rivets, screws, labels, needles and other TOML-declared detail are not standalone support failures.
-- All ten rebuilt cockpit GLBs have identical pre/post `POSITION` and index accessor bytes. `python3 tools/check_cockpit_parts.py <before> <after>` prints `_PART_ID present`, identical SHA-256 values and zero unknown part names. Part counts are 1,610 (IX), 1,605 (XIV), 1,621 (Tempest), 1,260/1,528 (G-6/K-4), 731 (each Fw 190), 738 (P-51D), 734 (P-47D) and 483 (Typhoon).
+- All ten rebuilt cockpit GLBs have identical pre/post `POSITION` and index accessor bytes. `python3 tools/check_cockpit_parts.py <before> <after>` prints `_PART_ID present`, identical SHA-256 values and zero unknown part names. After the Fw geometry fix, authored-part counts are 1,610 (IX), 1,605 (XIV), 1,621 (Tempest), 1,260/1,528 (G-6/K-4), 813 (A-8), 773 (D-9), 738 (P-51D), 734 (P-47D) and 483 (Typhoon).
 - Glazing classification now follows the authored builder: A-8/D-9 `ArmourPane` is **internal** and measured to `Windscreen armour rebate`, while hood and quarter panes remain measured to LOD0 `Canopy`. The D-9 90.60 mm result is therefore the pane's real 100 mm offset from its own rebate, not a 104 mm canopy false positive.
 - Skin tests no longer use parity on the open shells. Twenty-four exterior viewpoints (12 azimuths × two elevations) ray-cast to part samples; hits through `Canopy` are excluded and a view is a penetration only when the part remains visibly unoccluded outside the shell by >5 mm. The configured inner cockpit volume avoids treating the intended cutaway interior as an exterior sample. Frame/glazing objects are de-duplicated into their own gates.
 - The console and JSON now report `defect_count` in authored parts. Red overlays are created only for the ranked defects. The refreshed crops use the authored-part bounding box from the forward/aft pilot eye, then dim everything except the red defect.
@@ -156,9 +156,18 @@ floating or pilot-view defects.
 | 1 | `FuelLine` | `floating_parts` | 34.79 mm | 5.00 mm | [view](geometry/bf109-k4-defects/01-fuelline.jpg) |
 | 2 | `ReflectorPane` | `pilot_clearance_view` | 36.00 mm | 25.00 mm | [view](geometry/bf109-k4-defects/02-reflectorpane.jpg) |
 
-### fw190-a8 — 18 authored-part defects
+### fw190-a8 — 0 authored-part defects (18 baseline)
 
 The internal ArmourPane now passes at 0.00 mm to its own rebate (the old exterior false positive is gone). Ranked crops show the 66 mm Power label/support issue, cable saddle gaps, a 25.52 mm liner outside view, 35.13 mm sliding sill frame sections, and the 17.50 mm reflector offset.
+
+The fix narrows the liner to remove the 25.52 mm exterior intrusion, carries
+the internal armour on measured retainer straps, places the hydraulic conduit
+on its seat rail and clamps every saddle on the tube, attaches the grip guard
+and tank selector, densifies the continuous sill/track members to a 17.56 mm
+section, and centres the Revi assembly. Final glazing is 8.42 mm, floating and
+skin checks pass, and the reflector is 0.00 mm lateral / 17.50 mm vertical.
+No TOML exception or threshold change was added. The historical ranked rows
+below preserve the calibration evidence.
 
 [pilot](geometry/fw190-a8-pilot.jpg) · [top](geometry/fw190-a8-top.jpg) · [side](geometry/fw190-a8-side.jpg)
 
@@ -183,9 +192,19 @@ The internal ArmourPane now passes at 0.00 mm to its own rebate (the old exterio
 | 17 | `Canopy track.001` | `frames_hug_glass` | 35.00 mm | 35.00 mm | [view](geometry/fw190-a8-defects/17-canopy-track-001.jpg) |
 | 18 | `ReflectorPane` | `pilot_clearance_view` | 17.50 mm | 25.00 mm | [view](geometry/fw190-a8-defects/18-reflectorpane.jpg) |
 
-### fw190-d9 — 18 authored-part defects
+### fw190-d9 — 0 authored-part defects (18 baseline)
 
 ArmourPane is no longer compared to the exterior: its 90.60 mm distance is measured to its own `Windscreen armour rebate`. The crop shows a real 100 mm aft-shifted pane/frame mismatch; the frame members themselves pass the glass fit after target correction. Other crops localize dial and support placement plus the 17.50 mm reflector offset.
+
+The D-9 translation wrapper now shifts `strip`, screw and instrument helper
+output exactly once; the armour and rebate use the unshifted D-9 canopy
+coordinate. The hood samples the exterior's 16×21 ring grid, while continuous
+frame rings remain dense enough to hold a 29.99 mm section. Dials, bracing,
+controls, conduit and starboard looms are attached to their structure. The
+90.60 mm armour fit and 11.26 mm hood fit are both 0.00 mm; floating/skin checks
+pass and the Revi is 0.00 mm lateral / 17.50 mm vertical. No exception or
+threshold change was added. The historical ranked rows below preserve the
+calibration evidence.
 
 [pilot](geometry/fw190-d9-pilot.jpg) · [top](geometry/fw190-d9-top.jpg) · [side](geometry/fw190-d9-side.jpg)
 
