@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cy0m23btq4m2u"
-path="res://.godot/imported/bf109-k4_cockpit_dials-k4.png-10ccde573180e6edf5f2e0e7da242001.ctex"
+uid="uid://cr0h6v5f5mmev"
+path="res://.godot/imported/fw190-d9_cockpit_fw190-d9.png-17329f2114d4712ff6c4ae5a42e9c201.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "d01c89e3e0326d1e3a81c6a7bf9461a4"
+"md5": "f1954f4f1699a1902a913e8b5ba40069"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/bf109-k4/model/bf109-k4_cockpit_dials-k4.png"
-dest_files=["res://.godot/imported/bf109-k4_cockpit_dials-k4.png-10ccde573180e6edf5f2e0e7da242001.ctex"]
+source_file="res://assets/aircraft/fw190-d9/model/fw190-d9_cockpit_fw190-d9.png"
+dest_files=["res://.godot/imported/fw190-d9_cockpit_fw190-d9.png-17329f2114d4712ff6c4ae5a42e9c201.ctex"]
 
 [params]
 

@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dhwxjynkfarrd"
-path="res://.godot/imported/fw190-d9_cockpit_dials.png-460dfb07ee729a78cbba084f500c1194.ctex"
+uid="uid://b63qxcrwwqta6"
+path="res://.godot/imported/spitfire-mk14_cockpit_spitfire-mk14.png-a5e3a81a8de3d869d139bd0659251435.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "f1954f4f1699a1902a913e8b5ba40069"
+"md5": "7374b3a6946c468c991feb8958af5aef"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/fw190-d9/model/fw190-d9_cockpit_dials.png"
-dest_files=["res://.godot/imported/fw190-d9_cockpit_dials.png-460dfb07ee729a78cbba084f500c1194.ctex"]
+source_file="res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit_spitfire-mk14.png"
+dest_files=["res://.godot/imported/spitfire-mk14_cockpit_spitfire-mk14.png-a5e3a81a8de3d869d139bd0659251435.ctex"]
 
 [params]
 
