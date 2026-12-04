@@ -117,17 +117,17 @@ def build_body(exterior, mats):
         tube("VentralDoorSeam", [skin(s, offset=.004)[i] for s in
              (2.85, 3.0, 3.4, 3.9, 4.4, 4.9, 5.25)], .008, exterior, mats["seam"])
     for sign in (-1, 1):
-        for x, station, h in ((.09, .09, .085), (.21, .19, .035)):
-            tube("NoseGunPort", [(sign * x, y(station - .025), h),
-                                 (sign * x, y(station + .14), h)],
-                 .026, exterior, mats["seam"])
-        for x in (.12, .26):
-            tube("BellyGunPort", [(sign * x, y(1.02), -.49),
-                                  (sign * x, y(1.62), -.63)],
-                 .032, exterior, mats["seam"])
+        for x, station, h in ((.09, .04, .085), (.21, .125, .035)):
+            cylinder_between("NoseGunPort", (sign * x, y(station), h),
+                             (sign * x, y(station + .18), h), .026,
+                             exterior, mats["seam"], vertices=16)
+        for x, h in ((.12, -.615), (.26, -.56)):
+            cylinder_between("BellyGunPort", (sign * x, y(1.02), h),
+                             (sign * x, y(1.62), h + .025), .032,
+                             exterior, mats["seam"], vertices=16)
         x = sign * 3.76
         tube("WingRack", [(x, y(s), h) for s, h in
-             ((2.93, .035), (3.17, -.095), (3.86, -.095), (4.11, -.02))],
+             ((2.93, .22), (3.17, -.095), (3.86, -.095), (4.11, .26))],
              .060, exterior, mats["metal"])
 
     canopy = empty("Canopy", (0, y(2.42), .72), exterior)
