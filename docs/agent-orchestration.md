@@ -227,11 +227,11 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
-| Formation performance | `iron-skies-wt/formation-perf` / `fix/formation-perf` | L ernie | `formation-perf.md` | 36+16 scene 2,877 draw calls (cap 2,500); 36-ship formation run timeout. (Propeller η(J) merged `40201de`: XIV climb +0.2 %) |
+| Formation performance (round 2) | `iron-skies-wt/formation-perf` / `fix/formation-perf` | L ernie | `formation-perf.md` + `formation-perf-rework.md` | 36+16 scene 2,877 draw calls (cap 2,500); 36-ship formation run timeout. (Propeller η(J) merged `40201de`: XIV climb +0.2 %) |
 | Render stall | `iron-skies-wt/render-stall` / `fix/render-stall` | L ernie | `render-stall.md` | residual 33 ms frames after spawn (not main-thread); hypothesis: first-use pipeline compilation — prove with Performance monitors, warm pipelines at load |
-| Cockpit geometry gate | `iron-skies-wt/cockpit-geom` / `feature/0016-cockpit-geometry-gate` | P `mai-code-2` (cap 300) | `cockpit-geom.md` | measured checker (glazing fit, frames hug glass, floating islands, skin penetration, eye clearance, symmetry) + baseline for all 10 cockpits; no cockpit fixes |
+| Cockpit fix — Bf 109 G-6/K-4 | `iron-skies-wt/cockpit-fix-bf109` / `feature/0016-cockpit-fix-bf109` | P `mai-code-2` (cap 400) | `cockpit-fix-bf109.md` | first gate-driven fix round: G-6 10 + K-4 2 defects to 0, Revi to centreline, better defect crops |
 | Me 262 A-1a | `iron-skies-wt/me262` / `feature/0011-me262-a1a` | C deepseek | `me262.md` | W2-07 exterior/FDM/weapons; column 7 deferred to the geometry gate; close the Ar 234 jet-model gaps (ceiling, ram) with defaults byte-identical |
-| Landmarks batch 4 | `iron-skies-wt/landmarks-w4` / `feature/0010-landmarks-batch4` | P+ Sol (cap 1000) | `landmarks-w4.md` | Amiens, Beauvais, Aachen, Antwerpen, Brugge belfry, Brussels town hall, Caen Saint-Étienne, Chambord; local bundles of 5 regions |
+| Landmark visibility | `iron-skies-wt/landmark-vis` / `feature/0010-landmark-visibility` | P+ Sol (cap 900) | `landmark-vis.md` | far recognition of the 29 authored landmarks at 5–30 km (measured cause, silhouette far LOD, contrast/fog) + runtime precinct suppression of generic buildings/trees |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
@@ -239,7 +239,7 @@ Queued after these: the original queue is done (London/Paris optional landmarks 
 not started: W2-03 Mosquito FB VI, W2-04 P-38J, W2-07 Me 262 A-1a (tier A — cockpits wait for the owner's cockpit decision), W2-13 Ar 234
 B-2 (tier B). Open follow-ups: Spitfire XIV prop clearance 0.06 m; B-24J column 5 sources; A-20G/He 111/B-26B/Tempest take-off sources;
 S5b smoke puffs; forest canopy soft at 3,000 m; regions outside the 20 structures regions (Iberia, Italy, Scandinavia, Balkans,
-eastern Poland) for water/structures. Owner added Ollama and Copilot credits (2026-12-04): DeepSeek back in use. Spitfire IX Astra probe merged `3421ae2` (2 rounds). Stream-stall merged `f48fefb` (budget + trace + off-thread water; >30 ms frames 16 → 7; 2 orchestrator fixes). Ar 234 merged `53699a1` (DeepSeek, one pass, full gate). Landmarks batch 3 merged `15a3ca6` (Sol, 2 rounds, 625 credits; bundles of 5 regions installed locally, backups in `~/.cache/iron-skies/backup/`); follow-up: generic buildings/trees partly obscure landmarks (needs normal region rebuilds).
+eastern Poland) for water/structures. Owner added Ollama and Copilot credits (2026-12-04): DeepSeek back in use. Spitfire IX Astra probe merged `3421ae2` (2 rounds). Cockpit geometry gate merged `a8b4a04` (MAI, 2 rounds, 391 credits; 2–20 ranked defects per cockpit). Landmarks batch 4 merged `8fbe7e1` (Sol, one pass, 342 credits; bundles installed). Stream-stall merged `f48fefb` (budget + trace + off-thread water; >30 ms frames 16 → 7; 2 orchestrator fixes). Ar 234 merged `53699a1` (DeepSeek, one pass, full gate). Landmarks batch 3 merged `15a3ca6` (Sol, 2 rounds, 625 credits; bundles of 5 regions installed locally, backups in `~/.cache/iron-skies/backup/`); follow-up: generic buildings/trees partly obscure landmarks (needs normal region rebuilds).
 
 **Owner requests, 2026-12-03 (on the list; order of the queue above unchanged):**
 - **Vegetation / forests** — spec 0017 merged `70eb3c3` (low level strong; 3,000 m canopy soft; packs/upload need the owner); real forests over the whole theatre (OSM `landuse=forest`/`natural=wood` plus a

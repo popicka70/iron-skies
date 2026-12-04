@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from aircraft_common import join_meshes
+from aircraft_common import join_cockpit_meshes
 from build_bf109 import CANOPY_REAR_S, FUSELAGE_TOP, SILL_Z, WINDSCREEN_S, _y, canopy_profile, canopy_ring
 from fighter_cockpit_geometry import Cockpit
 
@@ -64,8 +64,8 @@ def canopy(c):
         glazing.append(c.mesh("Flat windscreen quarter", [foot, sill, outer, shoulder],
                               [(0, 1, 2), (0, 2, 3)], "glass"))
         c.strip("Windscreen quarter base", foot, sill, .020, .025, "frame")
-    c.live.append(join_meshes("HoodPane", glazing, c.group))
-    c.live.append(join_meshes("CabinShadowCanopy", shadows, c.group))
+    c.live.append(join_cockpit_meshes("HoodPane", glazing, c.group))
+    c.live.append(join_cockpit_meshes("CabinShadowCanopy", shadows, c.group))
     back = [(-.125, -.486, .637), (.125, -.486, .637),
             (.098, -.523, .817), (-.098, -.523, .817)]
     c.pane("RearArmourPane", back)
