@@ -20,6 +20,22 @@ def section(y,n=37):
     return canopy_ring(y,*canopy_profile(y),min(FUSELAGE_TOP(y),SILL_Z+.02)-.03,count=n)
 
 
+def exterior_section(y):
+    rear, front = _y(CANOPY_REAR_S), _y(WINDSCREEN_S)
+    stations = [rear+(front-rear)*i/17 for i in range(18)]
+    rings = [section(station,23) for station in stations]
+    if y <= stations[0]:
+        return rings[0]
+    if y >= stations[-1]:
+        return rings[-1]
+    for i in range(len(stations)-1):
+        if stations[i] <= y <= stations[i+1]:
+            t = (y-stations[i])/(stations[i+1]-stations[i])
+            return [tuple(a+(b-a)*t for a,b in zip(left,right))
+                    for left,right in zip(rings[i],rings[i+1])]
+    raise AssertionError("unreachable")
+
+
 def label(c,key,x,y,z,w,h,top=False):
     if top:
         corners = [(x-w/2,y-h/2,z),(x+w/2,y-h/2,z),(x+w/2,y+h/2,z),(x-w/2,y+h/2,z)]
@@ -30,31 +46,38 @@ def label(c,key,x,y,z,w,h,top=False):
 
 def hood(c):
     rear,front = _y(CANOPY_REAR_S),_y(WINDSCREEN_S)
-    rings = [section(rear+(front-rear)*i/48) for i in range(49)]
+    rings = [section(rear+(front-rear)*i/17,23) for i in range(18)]
     c.live.append(c.skin("HoodPane",rings,"glass"))
-    for s in (WINDSCREEN_S+.02,WINDSCREEN_S+.30,CANOPY_REAR_S-.02):
+    for i,s in enumerate((WINDSCREEN_S+.02,WINDSCREEN_S+.30,CANOPY_REAR_S-.06)):
         y = _y(s)
-        edge = [(x*.958,y-.012,z-.012) for x,y,z in section(y)]
+        edge = [(x*.958,y-.012,z-.012) for x,y,z in section(y,23)]
         c.tube("Inner flange",edge,.012,"frame",3)
-        c.tube("Glazing seal",[(x*.980,y-.013,z-.008) for x,y,z in edge],.004,"rubber")
+        if i < 2:
+            c.tube("Glazing seal",[(x*.990,y,z+.006) for x,y,z in edge[2:-2]],
+                   .004,"rubber")
         for x,y,z in edge[2:-2:3]:
             c.screw((x,y-.012,z),.0029)
     for side in (-1,1):
         edge = [ring[0 if side > 0 else -1] for ring in rings]
-        inner = [(x*.90,y,z-.030) for x,y,z in edge]
-        c.skin("Canopy rail inner face",list(zip(edge,inner)),"frame",.007)
-        c.tube("Sliding track",[(x*.982,y,z+.003) for x,y,z in edge],.007,"steel")
-        c.tube("Rolled inside edge",inner,.009,"paint",3)
+        inner = [(x*.985,y,z+.004) for x,y,z in edge]
+        c.tube("Canopy rail inner face",inner,.009,"frame",4)
+        c.tube("Sliding track",[(x*.990,y,z+.012) for x,y,z in edge],.007,"steel")
+        c.tube("Rolled inside edge",[(x*.99,y,z+.003) for x,y,z in edge],.009,"paint",3)
         for x,y,z in inner[2:-2:4]:
             c.screw((x,y,z+.007),.0033,(0,0,1))
     bow_y = _y(WINDSCREEN_S+.30)
-    x,_,z = min(section(bow_y),key=lambda p: abs(p[0]-.135))
+    upper_l = min(exterior_section(bow_y),key=lambda p: abs(p[0]+.135))
+    upper_r = min(exterior_section(bow_y),key=lambda p: abs(p[0]-.135))
     # Keep the upper corners seated inside the shipped bow.
     foot_y = .855
-    _,_,foot_z = min(section(foot_y),key=lambda p: abs(p[0]-.129))
-    corners = [(-.129,foot_y,foot_z),(.129,foot_y,foot_z),
-               (x*.958,bow_y-.012,z-.012),(-x*.958,bow_y-.012,z-.012)]
-    c.pane("ArmourPane",corners)
+    lower_l = min(exterior_section(foot_y),key=lambda p: abs(p[0]+.129))
+    lower_r = min(exterior_section(foot_y),key=lambda p: abs(p[0]-.129))
+    corners = [lower_l,lower_r,upper_r,upper_l]
+    lower = [min(exterior_section(foot_y),key=lambda p: abs(p[0]-(-.129+.258*i/10)))
+             for i in range(11)]
+    upper = [min(exterior_section(bow_y),key=lambda p: abs(p[0]-(-.135+.270*i/10)))
+             for i in range(11)]
+    c.live.append(c.skin("ArmourPane",[lower,upper],"glass"))
     for a,b in zip(corners,corners[1:]+corners[:1]):
         c.strip("Windscreen armour rebate",a,b,.020,.019,"frame")
         for t in (.20,.40,.60,.80):
@@ -69,13 +92,16 @@ def hood(c):
 
 def instruments(c):
     cabin_objects = set(c.group.objects)
-    c.plate("Forged instrument support",PANEL,.679,.033,"blind",.006)
+    c.plate("Forged instrument support",PANEL,.679,.033,"paint",.006)
     c.tube("Laminated padded brow",[(x,.666,z) for x,z in PANEL[2:]+PANEL[:1]],.011,"black",4)
     c.skin("Upper deck under windscreen",[[(x,.681,z+.008),(x,.806,min(z+.011,.644))]
-                                         for x,z in PANEL[2:9]],"panel",.008)
+                                         for x,z in PANEL[2:9]],"paint",.008)
     main = [(-.284,.311),(.291,.311),(.294,.524),(.218,.529),(.168,.633),
             (.084,.633),(.068,.519),(-.079,.519),(-.099,.632),(-.198,.632),(-.236,.519),(-.284,.517)]
-    c.plate("Shock-mounted stepped instrument panel",main,.652,.021,"panel",.006)
+    c.plate("Shock-mounted stepped instrument support",main,.652,.021,"paint",.006)
+    c.mesh("Shock-mounted stepped instrument panel",
+           [(x,.658,z) for x,z in main],
+           [tuple(range(len(main)))],"panel")
     for x,z in ((-.267,.320),(.277,.320),(.275,.516),(-.267,.503),(-.103,.598),(.088,.610)):
         c.disk("Resilient mount washer",(x,.651,z),.008,.010,"rubber",18)
         c.screw((x,.644,z),.0038)
@@ -97,6 +123,8 @@ def instruments(c):
         if name in {"Amps","Clock","Airspeed","Turbo","Carb","OilTemp"}:
             y = .668
         c.instrument(name,x,y,z,r,action)
+        if action == "horizon":
+            c.live[-1].data.materials[0] = c.mat["dial"]
     c.face("Altimeter thousands inset",(-.223,.635,.407),.013,"AltitudeThousands")
     c.needle("NeedleAltitudeThousands",(-.223,.631,.407),.013,.0008)
     c.live.append(c.face("CompassCard",(.041,.637,.426),.025,"Compass"))
@@ -141,9 +169,9 @@ def ring(y,n):
 def cabin(c):
     ys = [-.91+1.77*i/40 for i in range(41)]
     c.skin("Deep contoured fuselage liner",[ring(y,41) for y in ys],"paint",.007)
-    for y in (ys[0],ys[-1]):
-        c.plate("Cockpit closure",[(x,z) for x,_,z in reversed(ring(y,29))],y,.013,"paint")
-    c.box("Deep heelboard",(0,.194,-.172),(.491,1.14,.046),"panel",.008)
+    for y in (ys[0]+.020,ys[-1]-.020):
+        c.plate("Cockpit closure",[(x*.94,z) for x,_,z in reversed(ring(y,29))],y,.013,"paint")
+    c.box("Deep heelboard",(0,.194,-.172),(.491,1.14,.046),"paint",.008)
     c.box("Pilot bucket",(0,-.322,.066),(.446,.409,.098),"frame",.034)
     c.box("Cushion",(0,-.302,.115),(.357,.318,.074),"leather",.028)
     c.box("Pilot seat back",(0,-.489,.254),(.392,.057,.342),"paint",.023,(.13,0,0))
@@ -194,6 +222,7 @@ def consoles(c):
                                     (-.272,.292,.388,"black"),(-.239,.306,.354,"red"))):
         c.box("Lever slot",(x,.320,.328),(.012,.174,.008),"black",.002)
         c.tube("Offset quadrant lever",[(x,.330,.327),(x,.304,.345),(x,y,z)],.008,"steel",3)
+        c.rod("Quadrant lever spindle",(x-.021,y,z),(x+.021,y,z),.014,"steel",20)
         c.rod("Quadrant handle",(x-.013,y,z),(x+.017,y,z),.017-i*.0016,mat,28)
     c.box("Turbo INOP plaque block",(-.260,.167,.267),(.132,.017,.041),"frame",.005)
     label(c,"TurboControl",-.261,.157,.269,.111,.027)
@@ -231,9 +260,14 @@ def consoles(c):
                           (.282,-.141,.121),(.261,-.316,.177)],.008,"blue",3)
     for side in (-1,1):
         for i in range(3):
-            c.tube("Braced lower wiring",[(side*.265,-.595,.067+i*.019),(side*.287,-.244,.027+i*.019),
-                                          (side*.300,.202,.048+i*.019),(side*.266,.581,.132+i*.019)],
-                   .0043,"rubber")
+            wire = [(side*.265,-.595,.067+i*.019),(side*.287,-.244,.027+i*.019),
+                    (side*.300,.202,.048+i*.019),(side*.266,.581,.132+i*.019)]
+            c.tube("Braced lower wiring",wire,.0043,"rubber")
+            anchor = wire[2]
+            c.box("Lower wiring saddle",(side*.321,anchor[1],anchor[2]),(.047,.020,.018),
+                  "frame",.003)
+            c.rod("Lower wiring clamp",(side*.298,anchor[1],anchor[2]),
+                  (side*.345,anchor[1],anchor[2]),.003,"steel",16)
 
 
 def shadow(c):
