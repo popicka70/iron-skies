@@ -334,7 +334,7 @@ At Invalides the generic campus centroid falls outside its own concave outline.
 The deployment uses a manual suppression box on the surveyed OSM axis; the
 mesh is normalized to that box without changing its surveyed world-space plan.
 
-**Visual precincts** (spec 0010) are optional per-model polygons in
+**Authored precincts** (spec 0010) are optional per-model polygons in
 `game/assets/landmarks/precincts.tres`, in the normalized Blender plan (+X, +Y).
 They follow the same fitted size, heading and offset as the model, and are indexed
 once on the absolute 512 m grid. Structure cells and simplified blocks skip a
@@ -346,11 +346,11 @@ disabled whenever structure bundles supply buildings. An absent polygon changes
 neither the input bytes nor the emitted instance data for an otherwise unchanged
 tile; the map generator does not read this resource.
 
-Precincts are **render-only**. The client and server still build the same
-`StructureObstacleField` from original cell records, meshes and procedural
-landmark hulls. A hidden generic building can still collide: keep precincts
-tight to authored structures and use offline `replace_generic` where obstacle
-removal is required. Forest instances are not obstacle solids.
+The client and headless server use the same resource, ordered bundle placements,
+polygon transform and centre tests for `StructureObstacleField`. Precincts remove
+only the matching cell building boxes; procedural landmark hulls, bridges and the
+existing airfield clear zone are unchanged. Forest instances are not obstacle
+solids. An absent polygon leaves both rendering and collisions unchanged.
 
 **Pipeline** — the builder resolves each landmark's footprint (or manual box), writes
 `structures/landmarks.json` (id, kind, style, params, footprint ring in local metres,

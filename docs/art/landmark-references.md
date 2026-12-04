@@ -398,8 +398,8 @@ target are aircraft, not spires.
 The Dover pair keeps the same model and disables only the precinct resource
 for the before shot. The after view has fewer trees against the curtain
 and in the enclosure, while trees outside remain. Settled telemetry counts
-1,782 → 1,755 near trees (−27); mid instances stay at 7,407. This is a
-visual-only filter, not an obstacle-field change.
+1,782 → 1,755 near trees (−27); mid instances stay at 7,407. Trees are visual
+only; the precinct filter also removes the hidden generic building obstacles.
 
 **Matched frames.** Each row links to the original 1280×720 JPEGs (quality 82).
 

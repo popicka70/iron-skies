@@ -943,11 +943,11 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   Close sub-pixel openwork into the main taper, keep meaningful negative spaces,
   and compare at full flight framing. Pixel measurements or enlarged insets
   diagnose missing features; they do not count as recognition at normal FOV.
-- For visual overlap inside an authored model, use a tight opt-in polygon in
+- For generic buildings or trees inside an authored precinct, use a tight opt-in polygon in
   `game/assets/landmarks/precincts.tres`. Coordinates are Blender plan metres
   divided by the same two extents used in the GLB exporter. This requires no
-  terrain rebuild and leaves collisions unchanged; use `replace_generic`
-  if a generic obstacle must also be removed.
+  terrain rebuild: matching buildings disappear from both rendering and collision.
+  Trees are visual only.
 - The minimum perimeter height buried Notre-Dame's west portals; the maximum
   exposed a tall, blank foundation. Ground the rigid mesh at the west entrance
   with an authored `Grade` point. Inspect the base from both sides.

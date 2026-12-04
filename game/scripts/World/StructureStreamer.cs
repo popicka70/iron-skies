@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using Godot;
 using FileAccess = Godot.FileAccess;
+using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
@@ -578,12 +579,11 @@ public sealed partial class StructureStreamer : Node3D
             WarnConflictingSharedKey(pair.Value, "block");
         }
 
-        const string precinctPath = "res://assets/landmarks/precincts.tres";
-        _landmarkData = ResourceLoader.Exists(precinctPath)
-            ? ResourceLoader.Load<LandmarkPrecinctData>(precinctPath) : null;
+        _landmarkData = LandmarkPrecinctData.Load();
         foreach (Region region in regions)
         {
-            LoadLandmarks(region, _landmarkData);
+            LoadLandmarks(region.Directory, _landmarkData, _landmarkKeys, Precincts, _landmarks,
+                region.Palette);
         }
         if (Precincts.Count > 0)
             GD.Print($"Structures: {Precincts.Count} authored visual precinct(s)");
@@ -1155,9 +1155,11 @@ public sealed partial class StructureStreamer : Node3D
     /// 0010 P7). The file is written by build_structures.py next to manifest.json;
     /// a region without landmarks simply has no file.
     /// </summary>
-    private void LoadLandmarks(Region region, LandmarkPrecinctData? precinctData)
+    private static void LoadLandmarks(string directory, LandmarkPrecinctData? precinctData,
+        HashSet<ulong> landmarkKeys, LandmarkPrecincts precincts,
+        List<Landmark>? landmarks = null, PaletteSet? palette = null)
     {
-        string path = $"{region.Directory}/landmarks.json";
+        string path = $"{directory}/landmarks.json";
         if (!FileAccess.FileExists(path))
         {
             return;
@@ -1188,7 +1190,7 @@ public sealed partial class StructureStreamer : Node3D
                 continue;
             }
 
-            if (!_landmarkKeys.Add(entry.Key))
+            if (!landmarkKeys.Add(entry.Key))
             {
                 GD.PushWarning($"Structures: landmark {entry.Id} is also in an earlier "
                                + "region; keeping the earlier one");
@@ -1211,7 +1213,7 @@ public sealed partial class StructureStreamer : Node3D
 
             if (!valid)
             {
-                _landmarkKeys.Remove(entry.Key);
+                landmarkKeys.Remove(entry.Key);
                 GD.PushWarning($"Structures: landmark {entry.Id} has a malformed ring");
                 continue;
             }
@@ -1220,8 +1222,8 @@ public sealed partial class StructureStreamer : Node3D
                 && precinctData.Polygons.TryGetValue(model.Id, out Vector2[]? polygon) && polygon is not null
                 && ResourceLoader.Exists($"res://assets/landmarks/{model.Id}.glb", "PackedScene"))
             {
-                double angle = (90.0 - model.Heading) * Math.PI / 180.0;
-                double c = Math.Cos(angle), s = Math.Sin(angle);
+                double angle = (90.0 - model.Heading) * DeterministicMath.DegToRad;
+                double c = DeterministicMath.Cos(angle), s = DeterministicMath.Sin(angle);
                 double e = (double)entry.Centre[0] + model.Offset[0];
                 double n = (double)entry.Centre[1] + model.Offset[1];
                 var precinct = new (double E, double N)[polygon.Length];
@@ -1231,11 +1233,14 @@ public sealed partial class StructureStreamer : Node3D
                     double y = polygon[i].Y * model.Size[1];
                     precinct[i] = (e + x * c - y * s, n + x * s + y * c);
                 }
-                if (!Precincts.Add(precinct))
-                    GD.PushWarning($"Structures: landmark {entry.Id} has an invalid visual precinct");
+                if (!precincts.Add(precinct))
+                    GD.PushWarning($"Structures: landmark {entry.Id} has an invalid precinct");
             }
 
-            _landmarks.Add(new Landmark
+            if (landmarks is null || palette is null)
+                continue;
+
+            landmarks.Add(new Landmark
             {
                 Key = entry.Key,
                 Id = entry.Id,
@@ -1264,11 +1269,25 @@ public sealed partial class StructureStreamer : Node3D
                 Centre = new Vector2(entry.Centre[0], entry.Centre[1]),
                 Ring = ring,
                 Chimneys = entry.Params?.Chimneys ?? 2,
-                Palette = region.Palette,
+                Palette = palette,
             });
         }
 
-        GD.Print($"Structures: {file.Landmarks.Count} landmark(s) from {region.Id}");
+        if (landmarks is not null)
+            GD.Print($"Structures: {file.Landmarks.Count} landmark(s) from {directory}");
+    }
+
+    internal static LandmarkPrecincts LoadObstaclePrecincts()
+    {
+        var precincts = new LandmarkPrecincts();
+        LandmarkPrecinctData? data = LandmarkPrecinctData.Load();
+        if (data is null || data.Polygons.Count == 0)
+            return precincts;
+
+        var keys = new HashSet<ulong>();
+        foreach (Bundle bundle in OrderBundles(DiscoverBundles()))
+            LoadLandmarks(bundle.Directory, data, keys, precincts);
+        return precincts;
     }
 
     /// <summary>

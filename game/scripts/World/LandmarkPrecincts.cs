@@ -2,9 +2,10 @@ namespace IronSkies.Game.World;
 
 using System;
 using System.Collections.Generic;
+using IronSkies.FlightModel.World;
 
-// Visual exclusions, indexed in the unre-based simulation grid.
-internal sealed class LandmarkPrecincts
+// Exclusions indexed in the unre-based simulation grid.
+internal sealed class LandmarkPrecincts : IStructureBuildingFilter
 {
     private const double CellSize = 512.0;
     private readonly Dictionary<(int, int), List<(double E, double N)[]>> _cells = new();

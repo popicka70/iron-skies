@@ -351,6 +351,15 @@ public sealed class ObstacleIndex : IObstacleField
 }
 
 /// <summary>
+/// Optional building exclusions shared with the renderer; does not affect bridges or landmark recipes.
+/// </summary>
+public interface IStructureBuildingFilter
+{
+    bool Contains(double east, double north);
+    bool ContainsFootprintCentre(float[] points, int outerCount, double east, double north);
+}
+
+/// <summary>
 /// Builds obstacle boxes from decoded cell data and landmark recipes, using the
 /// renderer's numbers (spec 0009 step 15, architecture "Gameplay hooks").
 /// </summary>
@@ -390,17 +399,22 @@ public static class StructureObstacles
     /// the streamer's airfield clear-zone filter.
     /// </summary>
     public static ObstacleBox[] FromCell(StructureCell.Data data, double originEast,
-        double originNorth, IGroundSurface ground, Func<double, double, bool>? excluded = null)
+        double originNorth, IGroundSurface ground, Func<double, double, bool>? excluded = null) =>
+        FromCell(data, originEast, originNorth, ground, excluded, null);
+
+    internal static ObstacleBox[] FromCell(StructureCell.Data data, double originEast,
+        double originNorth, IGroundSurface ground, Func<double, double, bool>? excluded,
+        IStructureBuildingFilter? buildingFilter)
     {
         var boxes = new List<ObstacleBox>(data.Records.Length + data.Meshes.Length + 64);
         foreach (StructureCell.Record record in data.Records)
         {
-            AddRecord(boxes, record, originEast, originNorth, ground, excluded);
+            AddRecord(boxes, record, originEast, originNorth, ground, excluded, buildingFilter);
         }
 
         foreach (StructureCell.Mesh mesh in data.Meshes)
         {
-            AddMesh(boxes, mesh, originEast, originNorth, ground, excluded);
+            AddMesh(boxes, mesh, originEast, originNorth, ground, excluded, buildingFilter);
         }
 
         foreach (StructureCell.Line line in data.Lines)
@@ -413,7 +427,7 @@ public static class StructureObstacles
 
     private static void AddRecord(List<ObstacleBox> boxes, in StructureCell.Record record,
         double originEast, double originNorth, IGroundSurface ground,
-        Func<double, double, bool>? excluded)
+        Func<double, double, bool>? excluded, IStructureBuildingFilter? buildingFilter)
     {
         if (!(record.Length > 0.1) || !(record.Width > 0.1) || record.Eave <= 0.0)
         {
@@ -422,7 +436,7 @@ public static class StructureObstacles
 
         double east = originEast + record.East;
         double north = originNorth + record.North;
-        if (excluded is not null && excluded(east, north))
+        if (excluded?.Invoke(east, north) == true || buildingFilter?.Contains(east, north) == true)
         {
             return;
         }
@@ -448,10 +462,11 @@ public static class StructureObstacles
     /// <summary>Extruded footprints become their 2D hull's minimum-area rectangle × height.</summary>
     private static void AddMesh(List<ObstacleBox> boxes, StructureCell.Mesh mesh,
         double originEast, double originNorth, IGroundSurface ground,
-        Func<double, double, bool>? excluded)
+        Func<double, double, bool>? excluded, IStructureBuildingFilter? buildingFilter)
     {
         int outer = mesh.RingSizes.Length > 0 ? mesh.RingSizes[0] : mesh.Points.Length / 2;
-        if (outer < 3)
+        if (outer < 3
+            || buildingFilter?.ContainsFootprintCentre(mesh.Points, outer, originEast, originNorth) == true)
         {
             return;
         }

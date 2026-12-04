@@ -1,5 +1,6 @@
 """Exercise the actual runtime precinct index and the absent-data no-op."""
 
+import json
 import shutil
 import subprocess
 import tempfile
@@ -22,5 +23,15 @@ class VisualPrecinctTests(unittest.TestCase):
         checks = ROOT / "tests/data/structures/check_visual_precincts.cs"
         with tempfile.TemporaryDirectory() as work:
             program = Path(work) / "CheckVisualPrecincts.cs"
-            program.write_text(implementation.read_text() + "\n" + checks.read_text())
-            subprocess.run([dotnet, "run", "--file", str(program)], check=True)
+            project = ROOT / "src/IronSkies.FlightModel/IronSkies.FlightModel.csproj"
+            program.write_text(f"#:project {project}\n#:property PublishAot=false\n"
+                               + implementation.read_text() + "\n" + checks.read_text())
+            terrain = Path(work) / "terrain"
+            bundle = terrain / "fixture" / "structures"
+            bundle.mkdir(parents=True)
+            shutil.copyfile(checks.with_name("obstacle-fixture.bin"), bundle / "cell.bin")
+            (bundle / "manifest.json").write_text(json.dumps({
+                "version": 2, "cellSizeMeters": 2000,
+                "cells": [{"x": 3, "y": -4, "file": "cell.bin"}],
+            }))
+            subprocess.run([dotnet, "run", "--file", str(program), "--", str(terrain)], check=True)
