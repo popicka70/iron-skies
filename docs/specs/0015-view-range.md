@@ -1,7 +1,7 @@
 # 0015 — View range grows with altitude
 
 **Status:** active
-**Updated:** 2026-12-03
+**Updated:** 2026-12-04
 **Area:** terrain, rendering, streaming
 
 ## Goal
@@ -151,8 +151,55 @@ worker. One draw call replaces the base mesh (low-level draw calls 1,462 → 1,4
    missing chunks. Behind the moving far-mesh inner edge this exposed the sky
    background. Prioritize missing chunks and drain the queue on the shared
    per-frame budget. Keep old meshes visible while refreshing their heights.
-9. [ ] Verify a bounded sharper mid-range imagery ring with matching crops,
-   frame timing and a local-only London/Paris rollout.
+9. [x] Bound the streamed atlas to 60 m when sharper imagery is available.
+   The same material covers the 3–15 km band across the near/polar geometry
+   handoff: around the review spawns it samples London cells `(31,26)` /
+   `(31,27)` and Paris cell `(34,31)`. Those were 120 m stock; with the optional
+   tiles they sample 60 m. The estuary still crosses into stock 120 m cells.
+   There is no extra shader pass or sharpening filter.
+
+### Owner play-test round 2
+
+At the same 55 s estuary tick, a terrain LOD tint replaced 6,978 of 7,005
+exact-grey pixels in the left-side test region with the 200 m near-mesh tint
+after prioritizing coverage. The sea-plane, terrain correction-mask and
+river-underlay ablations each left the hole intact. The staircase in the
+remaining **water outline** is distinct and is not a missing-ground patch.
+
+For the London/Paris visual review, use the [five existing 30 m inputs](../media/terrain/lod-transitions/README.md#optional-30-m-ortho-upgrade)
+in a local overlay only. The five files add 6.04 MiB over stock. The same 12 km
+source crops show mean absolute horizontal luma steps (8-bit levels) of
+**1.75 / 3.39 / 4.50 / 8.75** in London and **1.43 / 2.85 / 3.45 / 8.17**
+in Paris (stock 120 m, 120 m unsharp mask, 30 m resampled to 60 m, native 30 m,
+all displayed on the same pixel grid). Mean absolute error to the native photo
+fell from 11.72 to 6.23 in London and 10.28 to 6.11 in Paris with the 60 m
+resample; sharpening the stock photo only reduced it to 11.34 and 10.10. Fine
+imagery improves real texture rather than adding noise or emphasizing existing
+smears. Runtime resampling keeps the optional data format and single atlas bind.
+
+The London spawn on stock 120 m took 42 ms to prepare and 139 ms to bind
+(7.4 MiB RGB, 9.8 MiB with mips). With the same optional tiles, native and
+capped builds took 924 and 333 ms to prepare, 8,728 and 8,575 ms from request to
+bind, and 117.5 and 29.4 MiB RGB (156.7 and 39.2 MiB with mips), respectively.
+These are CPU image payloads, not driver allocations. Spawn handoff includes
+prewarming the world and is not an 8 s in-flight frame stall: the capped
+estuary prefetch for the next ring took 318 ms to prepare and 357 ms to bind,
+versus 38 and 59 ms for the stock estuary capture.
+
+The 20 structure bounds intersect 485 distinct 64,080 m ortho cells, of which
+38 already have imagery at least as fine as 60 m, 402 have coarser imagery and
+45 have no local file. For the 447 potential replacements/additions, five 60 m
+JPEG Q90 re-encodes estimate **184 MiB of new files / 155 MiB net growth**; the
+30 m source files imply 579 MiB / 551 MiB net at the same tile count. These are
+projections, not measured regional bundles; water-only cells can be excluded.
+For rollout, deduplicate the region bounds on the height grid, keep existing
+60 m-or-finer files, filter land/coverage, dry-run `tools/build_ortho_batch.py
+--source s2gm --quarter 2024/Q3 --resolution 60 --tile X,Y …`, build to scratch
+and check with `tools/check_ortho_tiles.py` before staging optional data. No
+rollout data was built or installed into the shared terrain. Native 30 m
+beyond this atlas would need a separate paged/BCn or ETC2 design with verified
+seams, mip chains and GPU residency; compression on the whole stitched atlas
+does not remove decode/upscale churn.
 
 ## Acceptance and verification
 
@@ -302,3 +349,6 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
 - 2026-12-04 — matrix evidence — completed 18 review sheets at 1,000, 2,743
   and 4,000 m, with 72 baseline/final pairs. A resized timing window was
   excluded and replaced at 1280×720; the gate result is unchanged.
+- 2026-12-04 — `370f444`, `a9dca60` — reproduce the grey ground as missing near
+  chunks rather than water shading; prioritize coverage and cap the optional
+  sharper imagery ring at 60 m.
