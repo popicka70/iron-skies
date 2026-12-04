@@ -26,7 +26,7 @@ project (2026-12); re-rate when a model surprises in either direction.
 | **C — cloud flash** (weekly usage limit on the Ollama account — hit 2026-12-04; plan for it) | `opencode run -m ollama-cloud/deepseek-v4.1-flash` (alternatives: `ollama-cloud/glm-5.3-flash`, `ollama-cloud/kimi-k2.7-code`; harder: `ollama-cloud/deepseek-v4-pro`) | low | long autonomous pipelines (structures regions R01–R10, aircraft P-47…B-26B), follows playbooks, runs builds for hours | over-claims in reports; misses visual defects (masks, paint, glazing) until shown; dismissed a good drawing; **session dies on images > ~1,700 px** | world-structures regions, aircraft art/FDM pipelines, packaging tooling — **first choice for long pipelines** |
 | **P — Copilot, code** | `copilot -p … --model mai-code-2` (lighter: `mai-code-2-flash`; alternatives `gpt-5.3-codex`, `gpt-6.2-sol`) | Copilot credits | well-specified code and data at ~¼ of Sol's cost (takeoff determinism, formation gates, B-17G CoG fix) | failed a hard physics bug twice with threshold hacks; landmark art is massing-level (London: LOD0 4.5k–23k tris, far review shots) | a task a tier-L/C worker failed **twice** in review, or one that needs careful reasoning from the start (net protocol, determinism, numerical methods) |
 | **P+ — Copilot, Sol** | `copilot -p … --model gpt-6.2-sol` | ~3–4× MAI Code 2 per task | **showpiece art and hard reasoning**: Paris authored landmarks (7, LOD0 38k–107k, accepted first pass twice), the gear-physics root cause in 21 min after two failed MAI rounds | cost (Paris 963 credits, gear 398); ran a structures build next to another (enforce the one-build rule in the brief) |
-| **A — arbiter** | `copilot -p … --model gpt-6.2-astra` | **expensive** (draws credits fast) | — | — | **decisions only**, read-only, time-boxed, when tiers L/C/P and the orchestrator disagree or are stuck (see Escalation) |
+| **A — arbiter** | `copilot -p … --model gpt-6.2-astra` | **expensive** (Spitfire IX exterior probe: 961 credits / 29 min round 1, 1,417 total after one rework) | precise geometry and fit (cockpit pane fit 80 → 4.7 mm, IoU up, honest measured report, fast); took a rework list cleanly | round 1 traded surface detail for clean geometry (panel lines lost, camo soft) — texture work no better than Sol | **decisions only**, read-only, time-boxed, when tiers L/C/P and the orchestrator disagree or are stuck (see Escalation) |
 
 The owner may also run a worker in a separate interactive session (for example spec 0013 in
 Copilot). Treat it like any other lane: it gets a branch, a spec and an orchestrator review.
@@ -218,7 +218,7 @@ cp -a $M/game/.godot $W/game/; ln -s $M/reference-photos $W/reference-photos; mk
    same deny rules and credit cap as in [Launching a worker](#launching-a-worker).
 4. Finished lanes: review per [Evaluation](#evaluation), merge, then remove the worktree.
 
-## Lanes in flight (resume point, updated 2026-12-03 evening)
+## Lanes in flight (resume point, updated 2026-12-04)
 
 Merged today after review: A-20G (`eb02075`, columns 1–4/6/8; 5 waits for a published take-off run — 1,177 m on
 current main), S5b stores in the game (`7946adb`), spec 0014 water tooling + runtime (`51092ee`; four review packs
@@ -227,17 +227,19 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
-| Propeller efficiency | `iron-skies-wt/prop-eff` / `feature/0012-prop-efficiency` | L ernie | `prop-efficiency.md` | optional η(J) schedule (absent = bit-identical); Spitfire XIV climb inside ±5 %. (Supercharger gearbox merged `90f063a`; XIV climb tolerance restored to ±5 % — failing at +7.7 %) |
-| S2b gunners in the game | `iron-skies-wt/s2b` / `feature/0011-s2b-gunners-game` | L ernie | `s2b-rework-full.md` | round 2: FPS 20–24 with gunner fire (target ≤ +10 %), opaque orange hit disc → small additive spark, re-frame tail/box shots. (Strike test fixed on main `46c145e`) |
-| Take-off validation | `iron-skies-wt/takeoff-val` / `feature/0011-takeoff-validation` | P `mai-code-2` (cap 300) | `takeoff-validation.md` | column 5 for B-26B (unticked), A-20G, He 111, Tempest V against cited runs. (Torque pilot merged `000159b`: default golden 612 m; torque on for Spitfire/Typhoon/Bf 109) |
-| B-24J (W2-09) | `iron-skies-wt/b24j` / `feature/0011-b24j` | P+ Sol (cap 800) | `b24j.md` | moved to Sol while DeepSeek is at the Ollama weekly limit; signature-feature checklist. (Ju 52 merged `28221b5`: Sol round 2, columns 1–6/8) |
+| Formation performance | `iron-skies-wt/formation-perf` / `fix/formation-perf` | L ernie | `formation-perf.md` | 36+16 scene 2,877 draw calls (cap 2,500); 36-ship formation run timeout. (Propeller η(J) merged `40201de`: XIV climb +0.2 %) |
+| Startup streaming stall | `iron-skies-wt/stream-stall` / `fix/stream-stall` | L ernie | `stream-stall.md` | seconds 5–9 and 13–18 after a spawn at 33 ms (vsync 30 fps) while streaming; per-subsystem trace, global streaming budget. (S2b gunners merged `3a421fe`: gunner visuals cost 0 ms) |
+| Cockpit geometry gate | `iron-skies-wt/cockpit-geom` / `feature/0016-cockpit-geometry-gate` | P `mai-code-2` (cap 300) | `cockpit-geom.md` | measured checker (glazing fit, frames hug glass, floating islands, skin penetration, eye clearance, symmetry) + baseline for all 10 cockpits; no cockpit fixes |
+| Me 262 A-1a | `iron-skies-wt/me262` / `feature/0011-me262-a1a` | C deepseek | `me262.md` | W2-07 exterior/FDM/weapons; column 7 deferred to the geometry gate; close the Ar 234 jet-model gaps (ceiling, ram) with defaults byte-identical |
+| Landmarks batch 4 | `iron-skies-wt/landmarks-w4` / `feature/0010-landmarks-batch4` | P+ Sol (cap 1000) | `landmarks-w4.md` | Amiens, Beauvais, Aachen, Antwerpen, Brugge belfry, Brussels town hall, Caen Saint-Étienne, Chambord; local bundles of 5 regions |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
-Queued after these (not started, in order): S2b gunners in the game (after S2a merges); London/Paris optional
-landmarks; tier-A wave 2 fighters (Tempest V started; Spitfire XIV, Fw 190 D-9, Bf 109 K-4 — cockpits); W2 bombers
-Ju 52/3m, Bf 110 G-4, B-24J, Halifax; content release with the new regions (ADR-0013 incremental packs; the
-first sharded upload is ~8 GiB once — needs owner approval).
+Queued after these: the original queue is done (London/Paris optional landmarks remain, low priority). Remaining wave-2 roster
+not started: W2-03 Mosquito FB VI, W2-04 P-38J, W2-07 Me 262 A-1a (tier A — cockpits wait for the owner's cockpit decision), W2-13 Ar 234
+B-2 (tier B). Open follow-ups: Spitfire XIV prop clearance 0.06 m; B-24J column 5 sources; A-20G/He 111/B-26B/Tempest take-off sources;
+S5b smoke puffs; forest canopy soft at 3,000 m; regions outside the 20 structures regions (Iberia, Italy, Scandinavia, Balkans,
+eastern Poland) for water/structures. Owner added Ollama and Copilot credits (2026-12-04): DeepSeek back in use. Spitfire IX Astra probe merged `3421ae2` (2 rounds). Ar 234 merged `53699a1` (DeepSeek, one pass, full gate). Landmarks batch 3 merged `15a3ca6` (Sol, 2 rounds, 625 credits; bundles of 5 regions installed locally, backups in `~/.cache/iron-skies/backup/`); follow-up: generic buildings/trees partly obscure landmarks (needs normal region rebuilds).
 
 **Owner requests, 2026-12-03 (on the list; order of the queue above unchanged):**
 - **Vegetation / forests** — spec 0017 merged `70eb3c3` (low level strong; 3,000 m canopy soft; packs/upload need the owner); real forests over the whole theatre (OSM `landuse=forest`/`natural=wood` plus a

@@ -47,6 +47,8 @@ public static class AircraftLoader
         AeroTable? table = string.IsNullOrWhiteSpace(aeroCsv) ? null : AeroTable.FromCsv(aeroCsv);
         EnginePowerTable? enginePower = ParsePowerTable(dto.EnginePowerHp, "enginePowerHp");
         SuperchargerGear[]? superchargerGears = ParseGears(dto.SuperchargerGears, "superchargerGears");
+        PropellerEfficiencySchedule? propellerSchedule =
+            ParseSchedule(dto.PropellerEfficiencySchedule, "propellerEfficiencySchedule");
 
         GearLeg[] gear;
         if (dto.Gear is { Length: > 0 })
@@ -162,6 +164,7 @@ public static class AircraftLoader
             Table = table,
             EnginePower = enginePower,
             SuperchargerGears = superchargerGears,
+            PropellerEfficiencySchedule = propellerSchedule,
             GearLegs = gear,
             TrimElevatorAuthority = dto.TrimElevatorAuthority,
             TrimAileronAuthority = dto.TrimAileronAuthority,
@@ -245,6 +248,29 @@ public static class AircraftLoader
         return gears;
     }
 
+    private static PropellerEfficiencySchedule? ParseSchedule(double[][]? rows, string field)
+    {
+        if (rows is not { Length: > 0 })
+        {
+            return null;
+        }
+
+        var advanceRatio = new double[rows.Length];
+        var efficiency = new double[rows.Length];
+        for (int i = 0; i < rows.Length; i++)
+        {
+            if (rows[i].Length < 2)
+            {
+                throw new InvalidDataException($"{field} rows must be [J, eta]");
+            }
+
+            advanceRatio[i] = rows[i][0];
+            efficiency[i] = rows[i][1];
+        }
+
+        return new PropellerEfficiencySchedule(advanceRatio, efficiency);
+    }
+
     private static EngineDefinition[] ParseEngines(AircraftDto dto)
     {
         if (dto.Engines is null)
@@ -297,6 +323,10 @@ public static class AircraftLoader
                     engine.FuelBurnKgPerSecondAtFullThrottle
                     ?? dto.FuelBurnKgPerSecondAtFullThrottle,
                 PropellerEfficiency = engine.PropellerEfficiency ?? dto.PropellerEfficiency,
+                JetThrustAltitudeExponent = engine.JetThrustAltitudeExponent ?? 1.0,
+                JetRamThrustSlope = engine.JetRamThrustSlope ?? 0.5,
+                JetFlameoutThrottleRatePerSec =
+                    engine.JetFlameoutThrottleRatePerSec ?? 0.1,
                 IdleRpm = engine.IdleRpm ?? dto.IdleRpm,
                 MaxRpm = engine.MaxRpm ?? dto.MaxRpm,
                 RpmLagSeconds = engine.RpmLagSeconds ?? dto.RpmLagSeconds,
@@ -311,6 +341,11 @@ public static class AircraftLoader
                 SuperchargerGears = engine.SuperchargerGears is null
                     ? ParseGears(dto.SuperchargerGears, "superchargerGears")
                     : ParseGears(engine.SuperchargerGears, $"engines[{i}].superchargerGears"),
+                PropellerEfficiencySchedule = engine.PropellerEfficiencySchedule is null
+                    ? ParseSchedule(dto.PropellerEfficiencySchedule, "propellerEfficiencySchedule")
+                    : ParseSchedule(
+                        engine.PropellerEfficiencySchedule,
+                        $"engines[{i}].propellerEfficiencySchedule"),
                 TakeoffPowerW = engine.TakeoffPowerW ?? dto.TakeoffPowerW ?? 0.0,
                 TakeoffRpm = engine.TakeoffRpm ?? dto.TakeoffRpm ?? 0.0,
                 TakeoffManifoldPressureInHg =
@@ -447,6 +482,7 @@ internal sealed class AircraftDto
 
     public double[][]? EnginePowerHp { get; init; }
     public SuperchargerGearDto[]? SuperchargerGears { get; init; }
+    public double[][]? PropellerEfficiencySchedule { get; init; }
     public GearDto[]? Gear { get; init; }
     public double TrimElevatorAuthority { get; init; } = 0.30;
     public double TrimAileronAuthority { get; init; } = 0.10;
@@ -495,9 +531,13 @@ internal sealed class EngineDto
     public double? PropellerInertiaKgM2 { get; init; }
     public double[][]? EnginePowerHp { get; init; }
     public SuperchargerGearDto[]? SuperchargerGears { get; init; }
+    public double[][]? PropellerEfficiencySchedule { get; init; }
     public double? MaxStaticThrustN { get; init; }
     public double? FuelBurnKgPerSecondAtFullThrottle { get; init; }
     public double? PropellerEfficiency { get; init; }
+    public double? JetThrustAltitudeExponent { get; init; }
+    public double? JetRamThrustSlope { get; init; }
+    public double? JetFlameoutThrottleRatePerSec { get; init; }
     public double? IdleRpm { get; init; }
     public double? MaxRpm { get; init; }
     public double? RpmLagSeconds { get; init; }

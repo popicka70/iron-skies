@@ -166,6 +166,15 @@ public sealed class AircraftDefinition
     public double FuelBurnKgPerSecondAtFullThrottle { get; init; } = 0.05;
     public double PropellerEfficiency { get; init; } = 0.85;
 
+    /// <summary>
+    /// Optional propeller efficiency schedule <c>η(J)</c> for the synthesized single engine
+    /// (no <c>engines</c> array). When present it replaces the constant
+    /// <see cref="PropellerEfficiency"/> (smooth blend into the static cap at low speed);
+    /// absent (null) the constant is used, byte-identical. Per-engine
+    /// <c>engines[].propellerEfficiencySchedule</c> overrides it.
+    /// </summary>
+    public PropellerEfficiencySchedule? PropellerEfficiencySchedule { get; init; }
+
     // Engine behaviour
     public double IdleRpm { get; init; } = 700.0;
     public double MaxRpm { get; init; } = 3000.0;
@@ -249,6 +258,7 @@ public sealed class AircraftDefinition
                 MaxStaticThrustN = MaxStaticThrustN,
                 FuelBurnKgPerSecondAtFullThrottle = FuelBurnKgPerSecondAtFullThrottle,
                 PropellerEfficiency = PropellerEfficiency,
+                PropellerEfficiencySchedule = PropellerEfficiencySchedule,
                 IdleRpm = IdleRpm,
                 MaxRpm = MaxRpm,
                 RpmLagSeconds = RpmLagSeconds,

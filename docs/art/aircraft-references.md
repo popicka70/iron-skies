@@ -1232,6 +1232,19 @@ decision 2026-11-28), and the aircraft bundle ships **CC BY-SA 4.0**.
 - **Windows.** See `game/assets/aircraft/fw190-d9/validation.md` for the
   fuselage `windows`/`anchors` and the printed part bounding boxes.
 
+## Consolidated B-24J Liberator (2026-12-04)
+
+| Source | Used for | Licence | Shipped |
+| --- | --- | --- | --- |
+| [U.S. military AN 01-5E-3, p. ix](https://commons.wikimedia.org/wiki/File:Consolidated_B-24J_Liberator_3-view_line_drawing.png) | B-24J general arrangement, with nose and ball turrets; side and plan outlines, front sections/engine axes | Public domain, U.S. federal work | No; [drawing and licence](reference/b24j/) |
+| [Warbirds Resource Group B-24J specifications](https://www.warbirdsresourcegroup.org/URG/b24liberator_specifications.html) | Nominal span 110 ft (33.53 m), length 67 ft 2 in (20.47 m), height 18 ft (5.49 m); the AN sheet draws 67 ft 7⅝ in and 17 ft 11 in for its illustrated configuration | Factual reference only | No |
+| [IWM American Archive, 44-40250 and NARA photo UPL 57465](https://americanarchive.iwm.org.uk/archive/aircraft/44-40250), [B-24J production notes](https://www.historyofwar.org/articles/weapons_B-24J.html) | Natural-metal B-24J-155-CO RN-O (703rd BS, 445th BG, Tibenham, December 1944); A-6 nose turret, Circle-F upper starboard wing, black outer fins with white band and `O`, USAAF serial `440250` on the inner fins | Factual/visual reference only | No |
+
+The plan is nose-down and the side is nose-right. The AN sheet prints 7 ft 5 in
+(2.26 m) across the fuselage in front elevation and 26 ft (7.92 m) across the
+twin-fin tail. The tracing uses the nominal length rather than taking the small
+length difference as a variant to exclude from scoring.
+
 ## Messerschmitt Bf 110 G-4 (2026-12-04)
 
 | Source | Use | Licence | Shipped | Notes |
@@ -1258,3 +1271,76 @@ decision 2026-11-28), and the aircraft bundle ships **CC BY-SA 4.0**.
 - **Gear.** The main wheels retract into the nacelles; the fixed tail wheel is
   erased from the side mask below the belly (a `clean` rect) and modelled on the
   sim's tail contact.
+
+## Handley Page Halifax B.III (2026-12-04)
+
+| Source | Use | Licence | Shipped |
+| --- | --- | --- | --- |
+| [Air Ministry AP 1480A, Section D, A.L. 111](https://reddoorposters.com/product/aircraft-recognition-halifax-ii-small/), Issue 2 (March 1944) | Side, underside plan and front outlines of the four-Hercules B.III with rounded tips and D-type fins | Public domain; as a published 1944 Crown work, copyright expired 31 December 1994 | No; [sheet and licence](reference/halifax-b3/) |
+| [Halifax III Aircraft Data Sheet, card 6, 15 January 1945](https://www.wwiiaircraftperformance.org/Halifax/Halifax_III_ADS.jpg) and [Aviation Gazetteer, Halifax B.III](https://airmuseums.co.uk/hangar/handley-page-halifax) | Dimensions, gross wing area, weights and performance | Factual reference only | No |
+
+The recognition sheet labels the drawn rounded-tip configuration **104 ft 0 in**
+(31.70 m), and notes square-cut tips at **98 ft 8 in** (30.07 m). The roster uses
+the published rounded-tip dimensions **31.75 m span, 21.82 m length, 6.32 m
+height** (ground to tail in the three-point stance), rather than the early
+approximately 30.12 m span. The sheet prints **71 ft 7 in** (21.82 m) length;
+the later data card lists 70.1 ft without specifying its measurement endpoints.
+
+**Paint.** [IWM CH 14589](https://www.iwm.org.uk/collections/item/object/205210655)
+identifies Halifax III LV907, **NP-F**, No. 158 Squadron at Lissett; the
+[RAF Museum](https://collections.rafmuseum.org.uk/collection/object/object-57184/)
+holds the original nose art and records 1944 service. The scheme represents
+the squadron markings, not the later nose art or sortie tally. Upper Dark Earth
+and Dark Green over Night follow the [Air Ministry markings orders transcribed
+by Air of Authority](https://www.rafweb.org/Squadrons/Sqn%20Markings/Sqn_codes1.htm);
+the high, gently wavy shoulder line is representative of the Halifax night
+scheme. Upper wings carry Type B; both sides carry Type C1 and Dull Red codes
+and rear-fuselage serial. The Elvington composite has a different identity on
+the starboard side and its radome is not evidence that LV907 carried one in
+1944. IWM [CH 12532](https://www.iwm.org.uk/collections/item/object/205126992)
+does establish the fit on a different B.III, but LV907's fit is unconfirmed;
+the model leaves the aft belly clean.
+
+## Arado Ar 234 B-2 (2026-12-04)
+
+| Source | Use | Licence | Shipped |
+| --- | --- | --- | --- |
+| [Joy Cohn, *Arado Ar 234 B 3-view*](https://commons.wikimedia.org/wiki/File:Arado_Ar_234_B_3-view.svg) (Wikimedia Commons, 6 April 2008, SVG 1000 × 800) | Side, plan and front silhouettes: shoulder straight-tapered wing, two under-wing Jumo 004B nacelles with intake bullet and exhaust cone, tall narrow fin, tricycle gear, glazed stepped-less nose with the dorsal periscope | **CC BY-SA 4.0** (dual GFDL 1.2+); recorded licence exception, [`.LICENSE`](reference/ar234-b2/ar234-b2-3view.svg.LICENSE) | No |
+| [USAAF FE-1010 / NASM Ar 234 B-2 140312](https://www.indianamilitary.org/FreemanAAF/Aircraft%20-%20German/FE%201010-Ar234B2/1010.htm), Freeman/Wright Field 1945–47; [NASM object A19600312000](https://airandspace.si.edu/collection-objects/arado-ar-234-b-2-blitz-lightning/nasm_A19600312000) | Published dimensions (span 14.44 m, length 12.64 m, height 4.29 m, empty 5,200 kg), B-2 fit and KG 76 history | Public domain (US federal work) / factual | No |
+
+**Drawing licence.** No public-domain or CC0 dimensioned Ar 234 B three-view
+could be found. The US War Department FM 30-30 / Navy BUAER 3 *Aircraft
+Recognition Pictorial Manual* and its four supplements (April 1946) contain no
+Ar 234, Me 262, Do 335 or He 162 sheet — the German section ends at the Ju 290 —
+and the Wikimedia Commons "Arado Ar 234 drawings" category otherwise holds
+only CC BY-SA files and four Greg Goebel public-domain silhouettes at
+412–429 px (~30 px/m) of the A/C/V prototypes. The owner's brief for this type
+therefore permits this one record as a CC BY-SA exception (the Bf 109 K-4 and
+Fw 190 D-9 precedent, ADR-0010); the model bundle ships as **CC BY-SA 4.0**
+with the attribution above.
+
+**Dimensions used for scale.** Published span 14.41 m (47 ft 3 in; the NASM
+object record prints 14.44 m / 46 ft 3½ in), length 12.64 m (41 ft 6 in),
+height 4.29 m (14 ft 1½ in) to the fin top on the tricycle gear, wing area
+26.4 m², empty 5,200 kg, maximum take-off 9,800 kg with RATO. The sheet's side
+and plan are both scaled to the published length/span, so the drawn
+span/length ratio (plan 1.115 vs published 1.140) is not carried into the
+model.
+
+**Signature features drawn and modelled.** Fully glazed stepped-less nose with
+the single-seat pilot in it (the nose glazing is the canopy); the dorsal
+periscope above the cockpit (the B-2 used the RF 2C and the later PV 1B
+periscopic sight — the model draws the fairing only); shoulder-mounted
+straight tapered wing; two Jumo 004B nacelles slung under the wing with the
+intake bullet (Riedel starter cone) and the exhaust cone; tricycle gear with
+the nose wheel retracting aft and the narrow main gear retracting into the
+fuselage (B-series — no A-series take-off trolley or skids); tall narrow fin;
+bombs under the nacelles and fuselage per the chosen load.
+
+**Paint.** RLM 81/82 over RLM 76, 8./KG 76, late 1944 (the Ardennes/Remagen
+period); the unit and representative airframe are recorded in the scheme file's
+`codes_note`, not claimed as a specific surviving airframe. Generic
+Balkenkreuz only; no tail swastika (repo rule). The FM 30-30 supplements do not
+carry the type, so there is no period recognition card for a colour cross-check;
+the RLM 81/82/76 scheme is the documented late-war bomber scheme and the codes
+follow 8./KG 76 practice.

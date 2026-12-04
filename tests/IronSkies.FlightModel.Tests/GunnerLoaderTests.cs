@@ -51,6 +51,17 @@ public sealed class GunnerLoaderTests
     }
 
     [Fact]
+    public void B24J_LoadsFourTwinTurretsAndTwoSingleWaistGuns()
+    {
+        GunMountDefinition[] mounts = Load("b24j");
+        Assert.Equal(6, mounts.Length);
+        foreach (string station in new[] { "nose", "top", "ball", "tail" })
+            Assert.Equal(2, Get(mounts, station).GunCount);
+        foreach (string station in new[] { "waist_l", "waist_r" })
+            Assert.Equal(1, Get(mounts, station).GunCount);
+    }
+
+    [Fact]
     public void Lancaster_LoadsThreeFnTurretsWithEight303s()
     {
         GunMountDefinition[] mounts = Load("lancaster-b1");

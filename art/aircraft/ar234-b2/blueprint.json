@@ -1,0 +1,68 @@
+{
+  "source": "build/blueprint-src/ar234-b2/ar234-b2-clean.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Arado_Ar_234_B_3-view.svg",
+  "author": "Joy Cohn (Wikimedia Commons, 2008)",
+  "license": "CC BY-SA 4.0 (recorded licence exception; see docs/art/reference/ar234-b2/ar234-b2-3view.svg.LICENSE)",
+  "note": "Six-view B-series sheet (SVG rasterised at 300 dpi). Side is a level in-flight elevation (nose right, gear up). The plan is drawn nose-up and is rotated -90; the front view is reported only. Masks are flood fills of the drawing's own lines; no typed silhouette_polygon. The two clean rects erase non-airframe ink that is not part of the shipped bare airframe: the drawn external bomb and rack under the nacelle (stores are runtime S5 objects) and the drawn extended nose wheel in the front view (the score renders gear up, lesson 49). Size stated in the report.",
+  "threshold": 128,
+  "upsample": 1,
+  "close_px": 0,
+  "blob_min_px": 0,
+  "clean": {
+    "input": "docs/art/reference/ar234-b2/ar234-b2-3view.png",
+    "output": "build/blueprint-src/ar234-b2/ar234-b2-clean.png",
+    "ops": [
+      {
+        "rect": [
+          640,
+          2213,
+          940,
+          2298
+        ],
+        "why": "Erase the drawn under-nacelle bomb and its rack below the nacelle (drawn external store; the LOD0 is the bare airframe, stores are runtime S5 objects). Band 300 x 85 px = 2.97 x 0.84 m at 101 px/m."
+      },
+      {
+        "rect": [
+          775,
+          1752,
+          870,
+          1800
+        ],
+        "why": "Erase the drawn extended nose wheel below the front view's belly (the silhouette score renders the model gear-up, lesson 49). Band 95 x 48 px = 0.94 x 0.47 m."
+      }
+    ]
+  },
+  "views": {
+    "side": {
+      "crop": [
+        60,
+        1875,
+        1420,
+        2295
+      ],
+      "length_m": 12.64,
+      "mask_blob_min_px": 5000,
+      "fill_holes": true
+    },
+    "top": {
+      "crop": [
+        60,
+        40,
+        1515,
+        1340
+      ],
+      "rotate": -90,
+      "length_m": 12.64,
+      "span_m": 14.41
+    },
+    "front": {
+      "crop": [
+        70,
+        1400,
+        1570,
+        1800
+      ],
+      "span_m": 14.41
+    }
+  }
+}

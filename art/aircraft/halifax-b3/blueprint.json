@@ -1,0 +1,30 @@
+{
+  "source": "build/blueprint-src/halifax-b3/halifax-b3-ap1480a-clean.png",
+  "source_url": "https://reddoorposters.com/product/aircraft-recognition-halifax-ii-small/",
+  "author": "UK Air Ministry",
+  "license": "Public domain (expired UK Crown copyright)",
+  "note": "AP 1480A Section D, A.L. 111, issue 2 (March 1944). The card shows the extended rounded tips, printed 104 ft; scaled to the roster's 31.75 m span and 21.82 m length. The plan is an underside view (bomb bay and wheel wells); its fuselage centreline is de-skewed by 1.2 degrees before rotating nose-right. Side is a level flight elevation.",
+  "threshold": 125,
+  "upsample": 3,
+  "close_px": 0,
+  "blob_min_px": 0,
+  "clean": {
+    "input": "docs/art/reference/halifax-b3/halifax-b3-ap1480a.png",
+    "output": "build/blueprint-src/halifax-b3/halifax-b3-ap1480a-clean.png",
+    "ops": [
+      {"rect": [375, 1050, 405, 1066], "why": "Remove the aerial projecting above the side-view spine."},
+      {"rect": [237, 1141, 246, 1151], "why": "Remove the short ventral aerial below the nose."},
+      {"polygon": [[698, 1113], [705, 1112], [711, 1109], [715, 1104], [720, 1102], [725, 1106], [729, 1136], [698, 1136]], "why": "Remove the exposed tailwheel and strut below the fin's drawn contour."},
+      {"rect": [463, 213, 468, 221], "why": "Remove the tailwheel trace below the front-view fuselage."}
+    ]
+  },
+  "views": {
+    "side": {"crop": [570, 3000, 2370, 3510], "flip_x": true, "length_m": 21.82,
+             "rotate_deg": -0.35, "pad_white": true, "close_px": 3, "mask_blob_min_px": 70, "fill_holes": true},
+    "top": {"crop": [195, 1035, 2670, 2790], "rotate_deg": 1.2, "rotate": -90,
+            "length_m": 21.82, "span_m": 31.75, "pad_white": true, "close_px": 10,
+            "mask_blob_min_px": 70, "fill_holes": true},
+    "front": {"crop": [135, 246, 2625, 717], "span_m": 31.75, "pad_white": true,
+              "close_px": 3, "mask_blob_min_px": 70, "fill_holes": true}
+  }
+}

@@ -61,17 +61,51 @@ public sealed class EngineModel : IEngineModel
     /// <summary>A piston engine never flames out.</summary>
     public bool FlamedOut => false;
 
+    /// <summary>Speed (m/s) below which the schedule thrust is fully blended to the static cap.</summary>
+    private const double StaticBlendLowMs = 10.0;
+
+    /// <summary>Speed (m/s) above which the schedule thrust is used unblended.</summary>
+    private const double StaticBlendHighMs = 45.0;
+
     /// <summary>
     /// Power-limited propeller thrust: <c>T = clamp(η·P / V_eff, 0, T_static)</c>, with the
     /// airspeed clamped to 10…450 m/s exactly as the pre-S3 simulator did, so the piston
     /// trajectory is byte-identical.
+    ///
+    /// When the engine declares a <see cref="PropellerEfficiencySchedule"/> the constant
+    /// efficiency is replaced by <c>η(J)</c> at <c>J = V/(n·D)</c> (n the current rpm, D the
+    /// propeller diameter), with a smooth (C1) blend into the static-thrust cap below
+    /// <see cref="StaticBlendHighMs"/> so a schedule whose η→0 at J→0 still gives the static
+    /// thrust at the start of the take-off roll. Absent the schedule this method is the
+    /// pre-spec constant-efficiency path, byte-identical.
     /// </summary>
     public double ThrustN(double airspeedMs, in AtmosphereSample atmosphere)
     {
         double effectiveSpeed = DeterministicMath.Clamp(airspeedMs, 10.0, 450.0);
-        double availablePower = PowerWatts * _config.PropellerEfficiency;
-        return DeterministicMath.Clamp(
-            availablePower / effectiveSpeed, 0.0, _config.MaxStaticThrustN);
+
+        if (_config.PropellerEfficiencySchedule is not { } schedule
+            || _config.PropellerDiameterM <= 0.0)
+        {
+            double availablePower = PowerWatts * _config.PropellerEfficiency;
+            return DeterministicMath.Clamp(
+                availablePower / effectiveSpeed, 0.0, _config.MaxStaticThrustN);
+        }
+
+        // Schedule path: η(J) at the current rpm, then a smooth blend into the static cap
+        // at low speed (the schedule is faded out below the blend band, so the static thrust
+        // is used at the start of the roll and the schedule takes over as speed builds).
+        double revPerSecond = DeterministicMath.Max(_rpm, 1.0) / 60.0;
+        double advanceRatio = effectiveSpeed / (revPerSecond * _config.PropellerDiameterM);
+        double efficiency = schedule.EfficiencyAt(advanceRatio);
+        double scheduleThrust = efficiency * PowerWatts / effectiveSpeed;
+
+        double t = DeterministicMath.Clamp(
+            (effectiveSpeed - StaticBlendLowMs) / (StaticBlendHighMs - StaticBlendLowMs),
+            0.0, 1.0);
+        t = t * t * (3.0 - 2.0 * t);
+        double blended = _config.MaxStaticThrustN
+            + (scheduleThrust - _config.MaxStaticThrustN) * t;
+        return DeterministicMath.Clamp(blended, 0.0, _config.MaxStaticThrustN);
     }
 
     /// <summary>
