@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cr0h6v5f5mmev"
-path="res://.godot/imported/fw190-d9_cockpit_fw190-d9.png-17329f2114d4712ff6c4ae5a42e9c201.ctex"
+uid="uid://dw47m3br1rtw6"
+path="res://.godot/imported/fw190-d9_cockpit_fw190-d9-dials.png-81d9cad2433d3d658e9922b1703eefd4.ctex"
 metadata={
 "vram_texture": false
 }
@@ -13,8 +13,8 @@ generator_parameters={
 
 [deps]
 
-source_file="res://assets/aircraft/fw190-d9/model/fw190-d9_cockpit_fw190-d9.png"
-dest_files=["res://.godot/imported/fw190-d9_cockpit_fw190-d9.png-17329f2114d4712ff6c4ae5a42e9c201.ctex"]
+source_file="res://assets/aircraft/fw190-d9/model/fw190-d9_cockpit_fw190-d9-dials.png"
+dest_files=["res://.godot/imported/fw190-d9_cockpit_fw190-d9-dials.png-81d9cad2433d3d658e9922b1703eefd4.ctex"]
 
 [params]
 
