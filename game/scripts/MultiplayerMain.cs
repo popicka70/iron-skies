@@ -71,6 +71,7 @@ public sealed partial class MultiplayerMain : Node3D
     private Controls _heldControls = Controls.Neutral;
     private long _menuOpenedTick;
     private bool _menuTest;
+    private bool _menuConfirmTest;
     private double _menuTestElapsed;
     private bool _menuTestOpened;
     private bool _menuTestClosed;
@@ -187,6 +188,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         _screenshotPath = ReadOption("--screenshot");
         _menuTest = HasFlag("--menu-test");
+        _menuConfirmTest = HasFlag("--menu-confirm");
         if (int.TryParse(ReadOption("--screenshot-delay"), out int screenshotDelay))
         {
             _screenshotTicks = screenshotDelay * 240;
@@ -1291,8 +1293,13 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _menuTestOpened = true;
             _inGameMenu.Open();
+            if (_menuConfirmTest)
+            {
+                _inGameMenu.ShowConfirmationForScreenshot();
+            }
         }
-        else if (_menuTestOpened && _menuTestElapsed >= 3.0)
+        else if (_menuTestOpened && _menuTestElapsed >= 3.0
+                 && _screenshotPath is null)
         {
             _menuTestClosed = true;
             _inGameMenu.Continue();

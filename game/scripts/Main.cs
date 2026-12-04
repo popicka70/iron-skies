@@ -1057,6 +1057,10 @@ public partial class Main : Node3D
 
         GD.Print($"Iron Skies — {_definition.DisplayName} over {_heightmap.Meta.Name}");
         GD.Print("WASD throttle/rudder, arrows pitch/roll, R to reset.");
+        if (ReadUserOption("--menu-shot") is { } menuShot)
+        {
+            CaptureInGameMenu(menuShot, HasUserFlag("--menu-confirm"));
+        }
     }
 
     public override void _PhysicsProcess(double delta)
@@ -5755,6 +5759,30 @@ public partial class Main : Node3D
     private void ExitGame()
     {
         ResumeBeforeTransition();
+        GetTree().Quit();
+    }
+
+    private async void CaptureInGameMenu(string path, bool confirmation)
+    {
+        _inGameMenu.Open();
+        if (confirmation)
+        {
+            _inGameMenu.ShowConfirmationForScreenshot();
+        }
+
+        await ToSignal(
+            GetTree().CreateTimer(0.5, processAlways: true),
+            SceneTreeTimer.SignalName.Timeout);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        Image image = GetViewport().GetTexture().GetImage();
+        string directory = System.IO.Path.GetDirectoryName(path) ?? ".";
+        DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(directory));
+        Error error = image.SavePng(path);
+        if (error != Error.Ok)
+        {
+            GD.PushError($"Menu screenshot failed: {error}");
+        }
+
         GetTree().Quit();
     }
 

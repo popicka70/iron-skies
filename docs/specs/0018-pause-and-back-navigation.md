@@ -39,7 +39,7 @@ controls to the server.
 3. [x] Add the single-player pause menu, restart and preselected launcher return.
 4. [x] Add the multiplayer menu, held controls and clean disconnect.
 5. [x] Complete the launcher/gallery Back audit and document `docs/ui.md`.
-6. [ ] Capture all screens at 1280×720 and run the required gates.
+6. [x] Capture all screens at 1280×720 and run the required gates.
 
 ## Acceptance and verification
 
@@ -73,9 +73,7 @@ controls to the server.
 
 ## Remaining work
 
-1. Implement and test the shared pause/navigation state.
-2. Wire and capture the single-player and multiplayer menus.
-3. Finish the launcher audit and run all gates.
+None.
 
 ## Changelog
 
@@ -85,5 +83,7 @@ controls to the server.
 - 2026-12-04 — 7be86ad — add the deterministic single-player pause menu.
 - 2026-12-04 — 1ead8d0 — add the non-pausing multiplayer menu and held controls.
 - 2026-12-04 — 080f354 — make launcher Back and Escape follow the actual screen history.
-- 2026-12-04 — uncommitted — route all headless modes through Main and preserve
+- 2026-12-04 — 89be001 — route all headless modes through Main and preserve
   cumulative fixed-step progress for forced single-step test frames.
+- 2026-12-04 — uncommitted — add menu capture hooks, fit Settings Back at 720 px and
+  commit the reviewed UI evidence.

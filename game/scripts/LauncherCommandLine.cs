@@ -33,6 +33,7 @@ public static class LauncherCommandLine
         "--forests-test",
         "--gunner-shots",
         "--loadout",
+        "--menu-shot",
         "--record",
         "--replay",
         "--screenshot",

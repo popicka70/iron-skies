@@ -19,8 +19,10 @@ public sealed partial class InGameMenu : CanvasLayer
     private Control _buttons = null!;
     private Control _confirmation = null!;
     private Button _continueButton = null!;
+    private Button _confirmYesButton = null!;
     private Label _confirmationText = null!;
     private Action? _pendingAction;
+    private MenuKind _kind;
 
     public bool IsOpen => _root is not null && _root.Visible;
 
@@ -34,6 +36,7 @@ public sealed partial class InGameMenu : CanvasLayer
     {
         ProcessMode = ProcessModeEnum.Always;
         Layer = 100;
+        _kind = kind;
 
         _root = new Control();
         _root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -196,6 +199,7 @@ public sealed partial class InGameMenu : CanvasLayer
         };
         yes.Pressed += ConfirmAction;
         row.AddChild(yes);
+        _confirmYesButton = yes;
         var no = new Button
         {
             Text = "No",
@@ -243,13 +247,25 @@ public sealed partial class InGameMenu : CanvasLayer
         }
     }
 
+    public void ShowConfirmationForScreenshot()
+    {
+        if (IsOpen)
+        {
+            Confirm(
+                _kind == MenuKind.SinglePlayer
+                    ? "Restart the current mission?"
+                    : "Leave the current server?",
+                () => { });
+        }
+    }
+
     private void Confirm(string message, Action action)
     {
         _pendingAction = action;
         _confirmationText.Text = message;
         _buttons.Visible = false;
         _confirmation.Visible = true;
-        _confirmation.GetNode<Button>("PanelContainer/VBoxContainer/HBoxContainer/Button").GrabFocus();
+        _confirmYesButton.GrabFocus();
     }
 
     private void ConfirmAction()

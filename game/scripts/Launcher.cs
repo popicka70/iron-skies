@@ -1117,9 +1117,9 @@ public sealed partial class Launcher : Control
             AnchorRight = 0.5f,
             AnchorBottom = 0.5f,
             OffsetLeft = -240.0f,
-            OffsetTop = -240.0f,
+            OffsetTop = -320.0f,
             OffsetRight = 250.0f,
-            OffsetBottom = 240.0f,
+            OffsetBottom = 320.0f,
         };
         var style = new StyleBoxFlat
         {
@@ -1138,7 +1138,7 @@ public sealed partial class Launcher : Control
         _settingsOverlay.AddChild(panel);
 
         var content = new VBoxContainer();
-        content.AddThemeConstantOverride("separation", 14);
+        content.AddThemeConstantOverride("separation", 6);
         panel.AddChild(content);
 
         var title = new Label

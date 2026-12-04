@@ -13,9 +13,10 @@ public sealed class LauncherCommandLineTests
     [InlineData("--warmup-test")]
     [InlineData("--record")]
     [InlineData("--replay")]
+    [InlineData("--menu-shot")]
     public void HeadlessModesRouteToMainScene(string mode)
     {
-        string[] arguments = mode is "--structures-test" or "--record" or "--replay"
+        string[] arguments = mode is "--structures-test" or "--record" or "--replay" or "--menu-shot"
             ? new[] { mode, "path" }
             : new[] { mode };
 

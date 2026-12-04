@@ -27,3 +27,23 @@ parts of the root screen rather than separate dialogs.
 - Scene transitions unpause the single-player tree before changing scenes.
 - The launcher stores actual history, so Settings opened from single-player setup
   returns there instead of always returning to the main menu.
+
+## Visual review
+
+The 1280×720 captures under `docs/media/ui/` use isolated user-data directories.
+Review copies were downscaled before inspection; the committed PNGs retain the
+1280×720 dimensions.
+
+| Capture | Review |
+| --- | --- |
+| `main-menu.png` | Root actions, LAN browser, join fields, Settings and explicit Quit fit in a consistent dark panel over the launcher background. |
+| `single-player.png` | Aircraft/start/weather summary, current start marker, scrollable starts, configuration action and Back are visible. |
+| `missions.png` | All three mission choices and Back remain visible above the dimmed root screen. |
+| `settings.png` | Controls and selectors fit within the panel; Joystick/HOTAS, Key bindings and Back are visible at 720 px height. |
+| `key-bindings.png` | Scrollable bindings plus Reset defaults and Back fit without clipping. |
+| `hotas.png` | Device refresh, axis/button binding list, Reset HOTAS and Back remain visible. |
+| `gallery.png` | Aircraft controls, view snapshots, zoom strip and Back to Menu remain legible over the gallery scene. |
+| `pause-menu.png` | Centred pause panel clearly lists Continue, Restart, Change mission/aircraft, Main menu and Exit game over a dimmed frozen cockpit. |
+| `pause-confirmation.png` | The restart confirmation has a clear Yes/No choice over the dimmed pause screen. |
+| `multiplayer-menu.png` | Live terrain remains visible behind the non-pausing in-game menu; the subtitle states that the server and flight continue. |
+| `multiplayer-confirmation.png` | Leave-server confirmation has a visible Yes/No return path over the live multiplayer view. |
