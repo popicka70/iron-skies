@@ -1,19 +1,7 @@
 [remap]
 
-importer="csv_translation"
-type="Translation"
-uid="uid://bcxpofc65hyjb"
+importer="keep"
 
 [deps]
 
-files=["res://assets/aircraft/mosquito-fb6/aero.cl.translation", "res://assets/aircraft/mosquito-fb6/aero.cd.translation", "res://assets/aircraft/mosquito-fb6/aero.cm.translation"]
-
 source_file="res://assets/aircraft/mosquito-fb6/aero.csv"
-dest_files=["res://assets/aircraft/mosquito-fb6/aero.cl.translation", "res://assets/aircraft/mosquito-fb6/aero.cd.translation", "res://assets/aircraft/mosquito-fb6/aero.cm.translation"]
-
-[params]
-
-compress=1
-delimiter=0
-unescape_keys=false
-unescape_translations=true
