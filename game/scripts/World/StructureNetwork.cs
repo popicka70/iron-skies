@@ -337,7 +337,10 @@ public static class StructureNetwork
 
         for (int j = 0; j <= spans; j++)
         {
-            double at = Math.Clamp(length * j / spans, 1.5, length - 1.5);
+            // Same Clamp hazard for a line shorter than 3 m: keep the pier inside the line.
+            double at = length >= 3.0
+                ? Math.Clamp(length * j / spans, 1.5, length - 1.5)
+                : length * 0.5;
             Sample p = At(s, at);
             double groundY = map.HeightAt(p.East, p.North);
             double top = p.Y - thickness;
@@ -488,7 +491,11 @@ public static class StructureNetwork
             }
 
             double span = s1 - s0;
-            double rise = Math.Clamp(clearance - 0.4, 0.8, span * (viaduct ? 0.5 : 0.38));
+            // Math.Clamp throws when the span cap falls below the 0.8 m floor (spans of
+            // 2.0-2.1 m with the 0.38 ratio); min(max()) is identical whenever the bounds are
+            // valid and lets the cap win on very short spans instead of aborting the bridge.
+            double rise = Math.Min(
+                Math.Max(clearance - 0.4, 0.8), span * (viaduct ? 0.5 : 0.38));
             double crown = deckBottom - 0.35;
             double spring = crown - rise;
             Vector3 prevL = default, prevR = default, prevTopL = default, prevTopR = default;
