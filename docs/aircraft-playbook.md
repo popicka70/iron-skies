@@ -1215,6 +1215,38 @@ is **31 MB**.
     view's drawn extended nose wheel is erased the same way (the score renders
     gear-up). Record the rect, its size and both silhouettes.
 
+64. **A single jet altitude exponent cannot fit both the 6 km speed and the
+    ceiling; add the curvature parameter.** The Ar 234's σ^0.70 fit the 6,000 m
+    speed but over-predicted the 0.5 m/s ceiling by ~1,650 m (lesson 61).
+    `jetThrustAltitudeCurvature` c makes the exponent `k + c·(1 − σ)`; the
+    default 0 keeps the single exponent byte-identical (the Ar 234 take-off
+    hash `311F34BFFDD72841` and the fixture tests unchanged), while k ≈ 0.375 /
+    c ≈ 0.75 fits the Me 262's 830 km/h at sea level, 860 km/h at 6,000 m and
+    the 11,450 m ceiling. The effective exponent is ~0.72 at 6 km and ~0.97 at
+    the ceiling, so it stays in the measured 0.7–0.8 band where it matters.
+    Fit the sea-level speed with the ram slope (0.444 here), then k/c with the
+    6 km speed and the ceiling; do not lower the wing drag to chase the ceiling
+    (it breaks the speed). Add a fixture test for c = 0 and a data test for the
+    fitted type.
+65. **A solid card's panel frame is not the airframe.** The Army-Navy Journal
+    page has a black border around the whole recognition panel. A crop that
+    includes it leaves a full-height line in the mask, sets the metric bounding
+    box and shrinks the aircraft in the final resample (the Me 262 top mask
+    first came out 7.56 m long with 3 m of empty margin before the frame was
+    cropped out). Crop 2–3 px inside the frame, or erase the frame in a
+    per-view clean source, and check that the mask's first and last ink
+    row/column are the wing tip, nose and tail, not the frame — the same test
+    as the callout version in lesson 24.
+66. **A tier-A airframe with the hero cockpit deferred needs a visible
+    fallback panel, not just a tub.** The Me 262's canopy is glass over a
+    closed metal fuselage top, so a dark tub under the skin is invisible from
+    the cockpit eye: the first shot showed the brown nose and no panel. Put the
+    simple panel and a coaming above the metal top (model z 0.30–0.46 here),
+    keep the origin at the real CoG with a per-id `Main.cs` eye, and look at the
+    shot; keep the `Canopy`/`CockpitInterior` contract for the later hero fit.
+    This is the tier-B fallback with the contract nodes, not a tier-A hero
+    frame.
+
 ---
 
 ## 10. References
