@@ -230,9 +230,9 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Supercharger gears | `iron-skies-wt/supercharger` / `feature/0012-supercharger-gears` | L ernie | `supercharger.md` | optional two-speed/two-stage gear curves (absent = bit-identical); Spitfire XIV climb back inside ±5 %. (MP view range merged `a65febc`) |
 | S2b gunners in the game | `iron-skies-wt/s2b` / `feature/0011-s2b-gunners-game` | L ernie | `s2b-rework-full.md` | round 2: FPS 20–24 with gunner fire (target ≤ +10 %), opaque orange hit disc → small additive spark, re-frame tail/box shots. (Strike test fixed on main `46c145e`) |
 | Take-off validation | `iron-skies-wt/takeoff-val` / `feature/0011-takeoff-validation` | P `mai-code-2` (cap 300) | `takeoff-validation.md` | column 5 for B-26B (unticked), A-20G, He 111, Tempest V against cited runs. (Torque pilot merged `000159b`: default golden 612 m; torque on for Spitfire/Typhoon/Bf 109) |
-| Bf 109 K-4 (W2-05) | `iron-skies-wt/bf109-k4` / `feature/0011-bf109-k4` | C deepseek | `bf109-k4.md` | all 8 columns from the G-6; measured cockpit frame gate; tolerances are hard. (Forest-disc fix merged `ac9e6a2`) |
-| Bf 110 G-4 (W2-08) | `iron-skies-wt/bf110-g4` / `feature/0011-bf110-g4` | C deepseek | `bf110-g4.md` | tier B night fighter, SN-2 array, rear gunner; hard tolerances. (Water look merged `896d228`; content dry run content-2026.12.04: 62 packs, 10.44 GiB, 0 mismatches — upload waits for the owner) |
-| Ju 52/3m (W2-12) | `iron-skies-wt/ju52-3m` / `feature/0011-ju52-3m` | C deepseek | `ju52-3m.md` | tier B tri-motor, corrugated skin; hard tolerances. (Fw 190 D-9 merged `a4cfcf0`: columns 1–6/8; first cockpit through the measured frame gate) |
+| Bf 109 K-4 (W2-05) | `iron-skies-wt/bf109-k4` / `feature/0011-bf109-k4` | C deepseek | `bf109-k4-rework-full.md` | round 2: Erla hood (exterior was a 5-bar birdcage dome), cockpit X-brace, fake X panel lines; FDM in tolerance (IL-2/DCS secondary sources) |
+| Bf 110 G-4 (W2-08) | `iron-skies-wt/bf110-g4` / `feature/0011-bf110-g4` | C deepseek | `bf110-rework-full.md` | round 2: twin fins (worker built one central fin), SN-2 array on the nose tip (floated), softer mottle. (Bridge arch clamp fixed on main `9c2dac7`: 1,332 exceptions → 0) |
+| Ju 52/3m (W2-12) | `iron-skies-wt/ju52-3m` / `feature/0011-ju52-3m` | C deepseek | `ju52-rework-full.md` | round 2: boxy fuselage/thick wing/corrugation (read as a sleek airliner), static thrust ~2× too high (lift-off 105 m) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
