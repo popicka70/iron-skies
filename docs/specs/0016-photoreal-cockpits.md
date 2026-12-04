@@ -36,7 +36,8 @@ and overlays.
 | Spitfire LF Mk IX | High-back, Mk II reflector | Round 2 accepted by owner |
 | Bf 109 G-6 | Angular Erla Haube, clear rear armour, centreline Revi 16 B; 110,816 triangles, 42 GLB surfaces (4 shadow-only), one 2K atlas | Geometry look rework: 0 defects; owner-eye and gallery reviewed |
 | Bf 109 K-4 | Ring-fitted Erla Haube, K-4 MW 50 panel, centreline Revi 16 B; 120,371 triangles, 43 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; visual proof reviewed |
-| Fw 190 A-8 | Late blown canopy, opaque head armour, Revi 16 B; 71,446 triangles, 38 GLB surfaces, one 2K atlas | Render and runtime checks passed |
+| Fw 190 A-8 | Late blown canopy, flat internal armoured windscreen, opaque head armour, centreline Revi 16 B; 80,486 triangles, 38 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
+| Fw 190 D-9 | Late blown canopy, D-9 interior offset, flat internal armoured windscreen, centreline Revi 16 B; 70,766 triangles, 38 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | P-51D-25 | Frameless sliding bubble, K-14A; 73,249 triangles, 40 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 | P-47D-25 | Early bubble hood, N-9 fixed reflector; 72,634 triangles, 39 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 | Typhoon Mk Ib | Late sliding bubble hood, RAF Mk II reflector; 48,239 triangles, 40 GLB surfaces, one 2K atlas | Render and runtime checks passed |
@@ -72,7 +73,7 @@ and overlays.
 7. [x] Drive the Bf 109 G/K geometry-fix round from the ranked gate: fit every
    pane, frame and mount, centre the Revi on the eye datum, preserve the
    thresholds, and re-run the owner-eye review.
-8. [ ] Drive the Fw 190 A-8/D-9 geometry-fix round from the ranked gate: fit
+8. [x] Drive the Fw 190 A-8/D-9 geometry-fix round from the ranked gate: fit
    every pane, frame and mount, put both Revi 16 B assemblies on the pilot-eye
    centreline, retain the shipped exterior loft, and re-run the owner-eye review.
 
@@ -186,6 +187,51 @@ front-3/4 and starboard-side captures are included: the hood has an angular
 flat-panel profile with no intermediate birdcage hoops. The canopy is still
 stylised by the shared dark glass shader, so the roof panel transitions are
 less visible in the dark gallery side view than in the seat.
+
+### Fw 190 A-8/D-9 geometry-fix round — 2026-12-04
+
+The shipped A-8 and D-9 exterior lofts already have the late blown hood
+cross-section: broad rounded sliding glass, a flattened crowned top, sill
+rails, heavy windscreen framing and rear head armour. The captured Huber
+and FM 30-30 cross-checks in the source record do not justify an exterior
+rewrite, so `build_fw190.py`, `build_fw190d.py`, the LODs, blueprint data and
+aircraft data remain unchanged. The A-8 hero view retains the separate flat
+internal armoured windscreen pane behind the exterior windscreen; the D-9
+uses the same installation at its aft canopy station.
+
+The A-8's 18 ranked defects are now **0**. Continuous sill/track sweeps
+improved from 35.13/35.00 mm to a 17.56 mm worst section, the 25.52 mm liner
+intrusion is inside skin, the armour retainer/conduit saddles/grip/tank selector
+are supported and glazing is 8.42 mm to the exterior. The D-9's 18 defects are
+also **0**. Removing double translation from strip/instrument export puts its
+armour exactly in the rebate (**90.60 → 0.00 mm**), the 11.26 mm hood becomes
+0.00 mm on the 16×21 exterior grid, and all dial, bracing, loom and control
+failures are supported. Both frame, floating, skin and pilot checks pass with
+no TOML exception or threshold change.
+
+The DCS *Fw 190 A-8 Flight Manual* cockpit diagrams used in the source record
+put the Revi 16 B body/reflection plane over the control column
+([source record](../art/aircraft-references.md#focke-wulf-fw-190-a-8)).
+The model eye is already x=0, so both complete sight assemblies now have
+0.00 mm lateral error (from 17.00 mm; the reported sight-line defect magnitude
+was 17.50 mm) and 17.50 mm vertical error, inside the 25 mm allowance.
+
+Original-main/final pairs in [`fw190-fix/`](../media/cockpits/fw190-fix/)
+cover ground, straight, banked, sun-ahead and sun-behind for both types.
+Exterior front, front-3/4 and starboard-side captures show that the A-8 and
+D-9 still read as bulged Fw 190 hoods. The geometry correction is most visible
+in the D-9: instruments are seated on their panel, the internal glass meets
+its rebate and the Revi aperture is on the eye ray. In the A-8 the visible
+change is subtler: the continuous bows stay in place while the unsupported
+small fittings and 1–3 cm sight offset disappear. Banked and backlit views
+show no detached panes or hopping frame segments.
+
+Matched 1280×720 cockpit telemetry against the parent GLBs measured A-8
+**5.21 → 5.21 ms (+0.00%)** and D-9 **5.09 → 4.86 ms (−4.52%)**, both below
+the +5% comparison cap. G-6/K-4 cockpit smoke, 635 .NET tests, 437 Python
+tests, the game build and licence check passed. Takeoff remained byte-identical:
+A-8 **812 m**, tick **5658**, hash **182EE44946A04D0F**; D-9 **724 m**, tick
+**5191**, hash **F6CA00E3C826E558**.
 
 ## Acceptance and verification
 
@@ -445,8 +491,8 @@ come from the sun, and the dials do not emit light.
 2. Bind actual pressure readings when the flight model exposes them.
 3. Continue the all-cockpit geometry baseline for the other eight aircraft;
    use the JSON centroids and inside-cockpit part crops rather than visual
-   confidence alone. The Bf 109 G-6/K-4 row is closed at zero defects; the
-   Fw 190 A-8/D-9 geometry-fix round is in progress from 18 defects each.
+   confidence alone. Bf 109 G-6/K-4 and Fw 190 A-8/D-9 are closed at zero
+   defects; continue with the next ranked fighter.
 
 ## Changelog
 
@@ -490,3 +536,5 @@ come from the sun, and the dials do not emit light.
 - 2026-12-04 — `68452e7` — replace the round/faceted G-6 canopy and
   segmented hero bow with the K-4-derived angular Erla section and continuous
   sweeps; regenerate LOD0/1/2 and impostor without changing blueprint IoU.
+- 2026-12-04 — `3ed0b73`, `db82036` — fit all 18 A-8 and 18 D-9 geometry
+  defects, centre the Revi assemblies, and pass both final gates at zero.
