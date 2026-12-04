@@ -33,16 +33,16 @@ style = "renaissance"
 
 [[landmark]]
 id = "chenonceau"
+model = "chenonceau"
+model_heading_deg = 153.36
 name = "Château de Chenonceau"
 kind = "chateau"
 source = "osm"
 # `way/694211490` (building=castel, castle_type=palace, wikidata Q193215), the
-# château on the right bank.
+# main block and the attached gallery over the Cher.
 osm = "way/694211490"
-# Corps de logis ≈ 20 m (reasoned); the five-arch gallery bridge over the Cher
-# (`way/119210170`, bridge=yes, name "Château de Chenonceau") is a separate
-# structure and is NOT modelled by the chateau recipe: this is the closest
-# available silhouette. The 1944 château stood.
+# Corps de logis ≈ 20 m (reasoned). The authored mesh has an open five-arch
+# gallery; the 1944 château stood.
 height_m = 20.0
 style = "renaissance"
 

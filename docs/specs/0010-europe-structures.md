@@ -479,6 +479,12 @@ budgets, plan/grade checks and close and skyline views. The normal-FOV
 recognition. The guarded update also leaves some generic buildings
 overlapping the authored precincts.
 
+#### Authored landmarks batch 5
+
+The Laon–Rochester pass retains the existing fallback anchors and reviews both
+close approaches and the Laon/Utrecht 10 km skyline. Sources, fit and review
+evidence belong in [landmark references](../art/landmark-references.md).
+
 #### Authored landmark visibility follow-up
 
 - [x] Measure the authored far silhouettes and add skyline LODs and bounded
