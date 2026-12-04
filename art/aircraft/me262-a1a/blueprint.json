@@ -1,68 +1,78 @@
 {
-  "source": "build/blueprint-src/me262-a1a/me262-a1a-top-clean.png",
-  "source_url": "https://commons.wikimedia.org/wiki/File:U.S._Army-Navy_Journal_Of_Recognition_-_1944_September,_October,_November,_December_(IA_USANJOR194409).pdf",
-  "author": "U.S. Army-Navy Journal of Recognition, September-December 1944, p. 11 (U.S. War and Navy Departments, Bureau of Aeronautics)",
-  "license": "Public domain (U.S. Government work)",
-  "note": "Solid three-view silhouette from the U.S. Army-Navy Journal of Recognition (September-December 1944, page 11); the panel prints span 40 ft 3 in and length 35 ft 5 in. The committed view crops are exact subsets of the committed panel: the plan is rotated to nose-right/span-up, the side is mirrored to nose-right, so no extractor rotate/flip is needed. Masks are flood fills of the drawing's own solid ink (no typed silhouette_polygon, no variant band). The side source erases the top plan's tail cone that protrudes into its crop (50 x 30 px = 0.35 x 0.21 m at 141 px/m). Source crop is page 11 at 300 dpi; upsample 2 gives ~120-140 px/m.",
+  "source": "docs/art/reference/me262-a1a/me262-voytek-schwalbe-3view.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_262_Schwalbe_3d_drawing.svg",
+  "author": "Voytek S (Wikimedia Commons, 2006; CC BY-SA 3.0)",
+  "license": "CC BY-SA 3.0 (recorded exception; no usable public-domain dimensioned three-view exists)",
+  "licence_flag": "CC BY-SA 3.0 drawing traced into profiles; model bundle ships CC BY-SA 4.0 (Bf 109 G-6 and Ar 234 B-2 precedent)",
+  "note": "Three-view (side, plan, front) of the Me 262 A-1a, rasterised from the CC BY-SA 3.0 Voytek S SVG at 5600 x 3960 and thresholded to a 2-colour PNG. The previous public-domain U.S. Army-Navy Journal of Recognition (1944) panel is retired as the mask source: measured on its own mask its outer wing leading edge is ~14-15 deg and the model built from it reads as a straight plank (the orchestrator's round-1 review), against the published 18.5 deg. This sheet measures 18.8 deg on the outer panel, a nearly straight trailing edge, a 3.9 m nacelle whose intake lip is 1.5 m ahead of the wing leading edge, and a tapered, rounded tailplane, i.e. it agrees with the published geometry (Radinger & Schick 1996; the type's 18.5 deg outer-panel sweep and the A-1a inner leading-edge extension). Masks are flood fills of the drawing's own closed outlines: no typed silhouette_polygon and no variant band. The only clean ops erase ink from the *other* views of the same sheet (the front view's port wing tip and the side view's nose inside the plan crop; the plan's tail in the side crop) and the drawn extended landing gear below the belly (the score renders gear-up, playbook lesson 49). Drawing length 10.60 m, span 12.60 m (published); the drawn plan is 1.7 % short in span, so views.top.span_m restores it (lesson 46).",
   "threshold": 150,
-  "upsample": 2,
+  "upsample": 1,
   "close_px": 0,
   "blob_min_px": 0,
   "clean": {
-    "input": "docs/art/reference/me262-a1a/me262-a1a-top.png",
-    "output": "build/blueprint-src/me262-a1a/me262-a1a-top-clean.png",
-    "ops": [
-      {
-        "rect": [
-          0,
-          702,
-          628,
-          705
-        ],
-        "why": "erase the panel's right border that lands on the rotated top view's bottom edge"
-      },
-      {
-        "rect": [
-          625,
-          0,
-          628,
-          705
-        ],
-        "why": "erase the panel's crop frame at the top view's right edge"
-      }
-    ]
+    "input": "docs/art/reference/me262-a1a/me262-voytek-schwalbe-3view.png",
+    "output": "build/blueprint-src/me262-a1a/me262-a1a-sheet.png",
+    "ops": []
   },
   "clean_sources": [
     {
-      "input": "docs/art/reference/me262-a1a/me262-a1a-side.png",
+      "input": "docs/art/reference/me262-a1a/me262-voytek-schwalbe-3view.png",
+      "output": "build/blueprint-src/me262-a1a/me262-a1a-top-clean.png",
+      "ops": [
+        {
+          "rect": [2120, 500, 2810, 680],
+          "why": "erase the front view's port wing tip (x 2150-2778, y 534-626) that protrudes into the plan crop"
+        },
+        {
+          "rect": [2500, 2400, 2810, 3012],
+          "why": "erase the side view's nose and nose-gear leg (x 2526-2778, y 2436-2986) inside the plan crop"
+        }
+      ]
+    },
+    {
+      "input": "docs/art/reference/me262-a1a/me262-voytek-schwalbe-3view.png",
       "output": "build/blueprint-src/me262-a1a/me262-a1a-side-clean.png",
       "ops": [
         {
-          "rect": [
-            310,
-            0,
-            360,
-            30
-          ],
-          "why": "erase the top plan's tail cone that protrudes into the side crop; 50 x 30 px = 0.35 x 0.21 m at 141 px/m"
+          "rect": [2450, 2000, 2630, 2160],
+          "why": "erase the plan view's tail cone/fin fragment (x 2480-2604, y 2020-2134) at the side crop's top-left corner"
         },
         {
-          "rect": [
-            0,
-            200,
-            705,
-            203
-          ],
-          "why": "erase the panel frame/label line at the side view's bottom edge"
+          "rect": [2560, 2648, 2790, 2990],
+          "why": "erase the drawn extended nose-wheel leg and tyre below the nose belly (0.94 x 1.39 m at 246 px/m); the rect starts 6 px below the drawn belly line so the belly stays the drawn line (lesson 49)"
         },
         {
-          "rect": [
-            702,
-            0,
-            705,
-            203
-          ],
-          "why": "erase the panel frame at the side view's right edge"
+          "rect": [3470, 2850, 3740, 3010],
+          "why": "erase the drawn main-wheel leg and tyre below the nacelle belly (1.10 x 0.65 m); the nacelle bottom line (y 2839-2844) stays the drawn line"
+        },
+        {
+          "rect": [4160, 2670, 4210, 2725],
+          "why": "erase the thin under-fuselage pitot/probe stub (0.2 x 0.2 m) that the model carries on the wing instead (lesson 34)"
+        },
+        {
+          "polygon": [[3400, 2362], [3450, 2331], [3490, 2307], [3560, 2298], [3625, 2300], [3668, 2315], [3672, 2350], [3660, 2390], [3500, 2392], [3430, 2390]],
+          "value": 0,
+          "why": "ink the canopy glazing interior (windscreen and hood, measured inside the drawn frames: top 2293, windscreen edge 2365-2302, sill 2396); the glazing outline has a drafting gap at the sill and the flood fill otherwise reads the hood as background (playbook lesson 3)"
+        },
+        {
+          "line": [3665, 2316, 3760, 2303],
+          "width": 6,
+          "why": "erase the sagging aerial wire from the canopy top (measured y 2315 at x 3660) to the fin top, segment 1 of 3"
+        },
+        {
+          "line": [3755, 2303, 4300, 2197],
+          "width": 6,
+          "why": "aerial wire segment 2 of 3 (measured y 2300 at x 3780, 2256 at x 4000, 2197 at x 4300); the wire closes a 1.2 m tall triangle against the spine and the flood fill treated that whole area as aircraft"
+        },
+        {
+          "line": [4295, 2197, 4955, 2066],
+          "width": 6,
+          "why": "aerial wire segment 3 of 3, stopping 25 px short of the fin top so the drawn fin outline is untouched"
+        },
+        {
+          "line": [4450, 2100, 4450, 2440],
+          "width": 9,
+          "why": "erase the thin vertical antenna stay below the wire at x 4460 (y 2159-2376) that would otherwise re-seal the triangle's inner edge"
         }
       ]
     }
@@ -70,30 +80,23 @@
   "views": {
     "side": {
       "source": "build/blueprint-src/me262-a1a/me262-a1a-side-clean.png",
-      "crop": [
-        0,
-        0,
-        1410,
-        406
-      ],
+      "crop": [2460, 2010, 5190, 3030],
+      "flip_x": true,
       "length_m": 10.6,
-      "close_px": 10,
-      "fill_holes": true,
-      "mask_blob_min_px": 400
+      "fill_holes": true
     },
     "top": {
-      "crop": [
-        0,
-        0,
-        1256,
-        1410
-      ],
+      "source": "build/blueprint-src/me262-a1a/me262-a1a-top-clean.png",
+      "crop": [60, 120, 2800, 3230],
+      "flip_x": true,
       "length_m": 10.6,
       "span_m": 12.6,
-      "close_px": 8,
-      "fill_holes": true,
-      "mask_blob_min_px": 400,
-      "rotate_deg": 1.1
+      "fill_holes": true
+    },
+    "front": {
+      "crop": [2100, 20, 5220, 1060],
+      "span_m": 12.6,
+      "fill_holes": true
     }
   }
 }
