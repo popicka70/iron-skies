@@ -315,6 +315,17 @@ load out to 42 km, including on a distant spawn. Missing or invalid assets use
 the original `kind` and log a warning. Collision and suppression keep using the
 procedural data; the fitted mesh does not become a collision mesh.
 
+Selected `LOD2` meshes are authored for the skyline rather than the near
+construction: solid tapered profiles replace sub-pixel lattice or tracery, and
+the spaces between the main members stay open. The streamer uses active
+perspective FOV and viewport size to estimate metres per pixel. It ramps from
+3.5 to 7.5 km into bounded plan widening (targeting 1.25 pixels for the model's
+characteristic member width) and height emphasis (targeting a 4.5-pixel overall
+rise). The cap limits silhouette distortion; it is not a guarantee for every
+spire tip or angle. `LOD0`/`LOD1`, fit, depth testing, weather fog and the authored
+visibility ranges stay unchanged. These are world meshes, not overlays; relief
+or foreground buildings can still hide them.
+
 An authored override alone is merge-only data. If a new or enlarged footprint
 replaces generic buildings, the cell and block products must also be rebuilt.
 Paris uses this for the Arc de Triomphe, Invalides, Panthéon and Palais Garnier;

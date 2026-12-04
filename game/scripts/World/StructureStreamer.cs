@@ -40,6 +40,24 @@ public sealed partial class StructureStreamer : Node3D
     private const float LandmarkFarFadeEnd = 40000.0f;
     private const float LandmarkNearRange = 3200.0f;
     private const float LandmarkFarRange = 42000.0f;
+    private const float SilhouetteMinHeightPixels = 4.5f;
+    private const float SilhouetteMinFeaturePixels = 1.25f;
+
+    // Approximate core widths, not the footprint: widening the whole footprint
+    // based on its AABB would leave the recognisable tower or shaft sub-pixel.
+    private static readonly Dictionary<string, (float Width, float MaxScale)> SilhouetteProfiles = new()
+    {
+        ["amiens-cathedral"] = (12, 3.2f),
+        ["antwerp-cathedral"] = (12, 3.2f),
+        ["chambord"] = (19, 2.8f),
+        ["cologne-cathedral"] = (19, 3.8f),
+        ["elizabeth-tower"] = (12, 3.0f),
+        ["mont-saint-michel-abbey"] = (66, 1.35f),
+        ["notre-dame-de-paris"] = (14, 2.7f),
+        ["st-pauls-cathedral"] = (29, 2.4f),
+        ["strasbourg-cathedral"] = (16, 2.8f),
+        ["tour-eiffel"] = (18, 2.8f),
+    };
     private const double RefocusDistance = 200.0;
     private const double BudgetMilliseconds = 1.5;
     private const double AirfieldMargin = 25.0;
@@ -380,6 +398,7 @@ public sealed partial class StructureStreamer : Node3D
     private readonly Dictionary<long, Node3D> _buildNodes = new();
     private readonly Dictionary<long, Resident> _resident = new();
     private readonly List<Landmark> _landmarks = new();
+    private readonly List<(MeshInstance3D Mesh, float Width, float Height, float MaxScale)> _silhouettes = new();
     internal LandmarkPrecincts Precincts { get; } = new();
     private readonly HashSet<ulong> _landmarkKeys = new();
     private readonly Queue<Landmark> _pendingLandmarks = new();
@@ -951,6 +970,8 @@ public sealed partial class StructureStreamer : Node3D
             return;
         }
 
+        UpdateSilhouettes();
+
         while (_results.TryDequeue(out Decoded? decoded))
         {
             long key = Key(decoded.Request.Kind, decoded.Request.X, decoded.Request.Y);
@@ -1461,6 +1482,10 @@ public sealed partial class StructureStreamer : Node3D
         ConfigureModelLod(far, LandmarkNearFadeEnd, LandmarkFarFadeEnd);
         far.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         AddChild(root);
+        if (SilhouetteProfiles.TryGetValue(model.Id, out var profile))
+        {
+            _silhouettes.Add((far, profile.Width, farMesh.GetAabb().End.Y, profile.MaxScale));
+        }
         landmark.Node = root;
         landmark.Near = near;
         landmark.Mid = mid;
@@ -1480,6 +1505,35 @@ public sealed partial class StructureStreamer : Node3D
         GD.Print($"Landmark {landmark.Id} (authored {model.Id}): {landmark.Triangles} resident tris, "
                  + $"base {groundY:0.0} m MSL");
         return true;
+    }
+
+    private void UpdateSilhouettes()
+    {
+        if (_silhouettes.Count == 0 || GetViewport().GetCamera3D() is not
+            { Projection: Camera3D.ProjectionType.Perspective } camera)
+        {
+            return;
+        }
+
+        Vector2 viewport = GetViewport().GetVisibleRect().Size;
+        float focalPixels = (camera.KeepAspect == Camera3D.KeepAspectEnum.Height
+            ? viewport.Y : viewport.X) / (2 * Mathf.Tan(Mathf.DegToRad(camera.Fov * 0.5f)));
+        if (focalPixels <= 0)
+            return;
+
+        Vector3 eye = camera.GlobalPosition;
+        foreach (var (mesh, width, height, maxScale) in _silhouettes)
+        {
+            float distance = eye.DistanceTo(mesh.GlobalPosition);
+            float ramp = Mathf.SmoothStep(3500, 7500, distance);
+            float metresPerPixel = distance / focalPixels;
+            float wide = Mathf.Clamp(SilhouetteMinFeaturePixels * metresPerPixel / width, 1, maxScale);
+            float tall = Mathf.Clamp(SilhouetteMinHeightPixels * metresPerPixel / height, 1, 2.5f);
+            Vector3 scale = new(Mathf.Lerp(1, wide, ramp), Mathf.Lerp(1, tall, ramp),
+                Mathf.Lerp(1, wide, ramp));
+            if (!mesh.Scale.IsEqualApprox(scale))
+                mesh.Scale = scale;
+        }
     }
 
     private static void ConfigureModelLod(MeshInstance3D instance, float begin, float end)

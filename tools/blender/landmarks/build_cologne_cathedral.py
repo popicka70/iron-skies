@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gothic import face, pinnacle
 from landmark_mesh import export, material
-from masonry import figure, pediment, section
+from masonry import figure, pediment, section, silhouette_spire
 
 
 SIZE = (146.252, 86.809)
@@ -220,7 +220,10 @@ def build(m, lod):
                        2.02, trim, lod, i, depth=.83)
 
     def spire(x, y, apex):
-        # Solid ribs and stone tracery only: no opaque cone behind the openings.
+        if lod == 2:
+            silhouette_spire(m, x, y, 97.5, apex, 10.35, 5.4, wall)
+            return
+        # Close and middle views retain solid ribs and the open stone tracery.
         levels = ((97.5, 10.35), (105.4, 9.13), (114.2, 7.60), (122.8, 6.06),
                   (131.5, 4.58), (140.7, 3.02), (149.6, 1.45), (154.45, .57))
         for i in range(8):
