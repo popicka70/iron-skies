@@ -156,13 +156,14 @@ def panel(c):
     c.disk("Magneto rotary knob", (-.198, .537, .192), .017, .024, "red")
     c.box("Ignition grip", (-.198, .522, .192), (.034, .012, .009), "black", .0025)
 
-    c.box("Revi foot", (.068, .548, .619), (.081, .114, .026), "frame", .009)
-    c.box("Revi 16 B casting", (.071, .495, .661), (.079, .102, .079), "black", .014,
+    c.box("Revi foot", (0, .548, .619), (.081, .114, .026), "frame", .009)
+    c.box("Revi 16 B casting", (0, .495, .661), (.079, .102, .079), "black", .014,
           (math.radians(-18), 0, 0))
-    placard(c, "Sight", .071, .435, .653, .054, .023)
-    c.disk("Collimator rim", (.071, .497, .699), .031, .012, "steel", 40, (0, 0, 1))
-    c.disk("Collimator lens", (.071, .497, .707), .025, .007, "blue", 40, (0, 0, 1))
-    reflector = [(-.039, .483, .705), (.111, .483, .705), (.111, .541, .774), (-.039, .541, .774)]
+    placard(c, "Sight", 0, .435, .653, .054, .023)
+    c.disk("Collimator rim", (0, .497, .699), .031, .012, "steel", 40, (0, 0, 1))
+    c.disk("Collimator lens", (0, .497, .707), .025, .007, "blue", 40, (0, 0, 1))
+    reflector = [(-.075, .483, .705), (.075, .483, .705),
+                 (.075, .541, .774), (-.075, .541, .774)]
     c.pane("ReflectorPane", reflector)
     for i in (0, 1):
         c.strip("Revi glass clamp", reflector[i], reflector[3-i], .009, .009, "frame")
@@ -326,7 +327,8 @@ def sidewalls(c):
                                    (x,.490,.060),(x,.348,.052)], .009,"rubber")
         for z in (.105,.127,.149,.171):
             c.disk("Cable gland", (x,y,z), .013,.013, "frame", 32, (0,0,1))
-    c.badge("FuelLine", [(.248,.433,.320),(.248,.313,.320),(.248,.313,.345),(.248,.433,.345)])
+    c.badge("FuelLine", [(.248,.330,.320),(.248,.210,.320),
+                         (.248,.210,.345),(.248,.330,.345)])
 
 
 def shadow_proxy(c):

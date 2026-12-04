@@ -540,19 +540,55 @@ def build_propeller(exterior, metal, dark):
     parent_keep(root, prop)
 
 
-def canopy_ring(y, width, top, base, count=19, exponent=3.0):
-    """Erla hood section: near-flat side panels and a flat roof panel."""
-    power = 2.0 / exponent
-    ring = []
+def _resample_polyline(points, count):
+    """Resample an open (x, z) polyline to *count* points by arc length."""
+    lengths = [0.0]
+    for a, b in zip(points, points[1:]):
+        lengths.append(lengths[-1] + math.dist(a, b))
+    total = lengths[-1]
+    out = []
+    j = 0
     for i in range(count):
-        theta = math.pi * i / (count - 1)
-        c, s = math.cos(theta), math.sin(theta)
-        # Sides lean in towards the roof (the hood is a truncated wedge).
-        lean = 1.0 - 0.28 * (abs(s) ** 2.0)
-        x = width * lean * math.copysign(abs(c) ** power, c)
-        z = base + (top - base) * (abs(s) ** power)
-        ring.append((x, y, z))
-    return ring
+        target = total * i / (count - 1)
+        while j + 1 < len(lengths) - 1 and lengths[j + 1] < target:
+            j += 1
+        span = lengths[j + 1] - lengths[j]
+        t = 0.0 if span < 1e-9 else (target - lengths[j]) / span
+        out.append(tuple(a + (b - a) * t for a, b in zip(points[j], points[j + 1])))
+    return out
+
+
+def _canopy_half(width, top, base):
+    """Starboard half of the Erla section, sill to roof centre, as (x, z)."""
+    height = max(top - base, 1e-4)
+    roof_x = 0.70 * width
+    crown = min(0.018, 0.06 * height)
+    corner = min(0.035, 0.10 * height, 0.16 * width)
+    edge_z = top - crown
+    corner_start = (roof_x + (width - roof_x) * corner / height, edge_z - corner)
+    corner_end = (roof_x - 0.55 * corner, edge_z)
+    points = [(width, base), corner_start]
+    for t in (0.5, 1.0):
+        x = ((1 - t) ** 2 * corner_start[0] + 2 * (1 - t) * t * roof_x
+             + t * t * corner_end[0])
+        z = ((1 - t) ** 2 * corner_start[1] + 2 * (1 - t) * t * edge_z
+             + t * t * corner_end[1])
+        points.append((x, z))
+    for t in (0.34, 0.67, 1.0):
+        x = (1 - t) ** 2 * corner_end[0] + 2 * (1 - t) * t * 0.45 * corner_end[0]
+        z = ((1 - t) ** 2 * corner_end[1] + 2 * (1 - t) * t * top
+             + t * t * top)
+        points.append((x, z))
+    return points
+
+
+def canopy_ring(y, width, top, base, count=19, exponent=3.0):
+    """Erla-Haube section: flat side panels, a crowned roof and small corners."""
+    half = _canopy_half(width, top, base)
+    n = (count + 1) // 2
+    starboard = _resample_polyline(half, n)
+    port = [(-x, z) for x, z in reversed(starboard[:-1])]
+    return [(x, y, z) for x, z in starboard + port]
 
 
 def canopy_profile(y):
@@ -567,7 +603,7 @@ def canopy_profile(y):
 
 
 def build_canopy(exterior, glass, frame, airframe):
-    count = 19
+    count = 65
     ys = [_y(WINDSCREEN_S + (CANOPY_REAR_S - WINDSCREEN_S) * i / 13.0) for i in range(14)]
     rings = []
     for y in ys:
@@ -579,20 +615,19 @@ def build_canopy(exterior, glass, frame, airframe):
         [v for ring in rings for v in ring],
         [(i * count + j, i * count + j + 1, (i + 1) * count + j + 1, (i + 1) * count + j)
          for i in range(len(rings) - 1) for j in range(count - 1)],
-        exterior, glass, smooth=True, split_angle_deg=55.0,
+        exterior, glass, smooth=True, split_angle_deg=28.0,
     )
-    # Erla hood: windscreen foot, windscreen bow, hood front/rear frames and the
-    # rear armour-glass frame — heavy frames, no longitudinal top spine.
+    # The selected late G-6 carries the Erla sliding hood: armoured windscreen,
+    # hood rear bow and sill rails, not the earlier five-bar birdcage.
     for name, s, radius in (("Foot", WINDSCREEN_S + 0.02, 0.020),
                             ("Windscreen", WINDSCREEN_S + 0.32, 0.024),
-                            ("HoodMid", WINDSCREEN_S + 0.72, 0.018),
-                            ("HoodRear", CANOPY_REAR_S - 0.22, 0.024),
                             ("Rear", CANOPY_REAR_S - 0.01, 0.020)):
         y = _y(s)
         width, top = canopy_profile(y)
         tube_from_points(f"CanopyFrame{name}",
                          canopy_ring(y, width + 0.004, top + 0.004,
-                                     base=min(FUSELAGE_TOP(y), SILL_Z + 0.02) - 0.03, count=13),
+                                     base=min(FUSELAGE_TOP(y), SILL_Z + 0.02) - 0.03,
+                                     count=count),
                          radius, exterior, frame)
     for side in (-1.0, 1.0):
         points = [(side * canopy_profile(y)[0], y, min(FUSELAGE_TOP(y), SILL_Z + 0.02) - 0.02)

@@ -31,19 +31,29 @@ public static class PerfTrace
         Osm = 3,
         Forest = 4,
         Water = 5,
-        Count = 6,
+        Aircraft = 6,
+        Count = 7,
     }
 
     private static readonly double[] _accum = new double[(int)Subsystem.Count];
     private static bool _enabled;
     private static long _frameStart;
     private static bool _hasFrameStart;
+    private static double _totalSeconds;
+
+    /// <summary>Total elapsed seconds since the first frame (for correlating the
+    /// per-frame [frame] and per-second [pipe] lines). Only advances with --perf-trace.</summary>
+    public static double TotalSeconds => _totalSeconds;
 
     /// <summary>Starts the main-thread frame stopwatch (Main._Process, first line).</summary>
-    public static void MarkFrameStart()
+    public static void MarkFrameStart(double delta)
     {
         _frameStart = System.Diagnostics.Stopwatch.GetTimestamp();
         _hasFrameStart = true;
+        if (_enabled)
+        {
+            _totalSeconds += delta;
+        }
     }
 
     /// <summary>Main-thread milliseconds since <see cref="MarkFrameStart"/> (all _Process).</summary>
@@ -79,6 +89,13 @@ public static class PerfTrace
     public static void AddWater(double ms) => Add(Subsystem.Water, ms);
 
     /// <summary>
+    /// Reports the main-thread milliseconds the aircraft static-surface merge spent
+    /// (the first, cache-miss build of a type; the merge runs inside Build, which
+    /// also happens when an AI aircraft spawns mid-flight).
+    /// </summary>
+    public static void AddAircraftMerge(double ms) => Add(Subsystem.Aircraft, ms);
+
+    /// <summary>
     /// Logs the per-subsystem breakdown of the frame that just ended when it was slow.
     /// Call at the start of <c>Main._Process</c> (before <see cref="BeginFrame"/>), so
     /// the accumulation still holds the frame that just ended.
@@ -109,7 +126,8 @@ public static class PerfTrace
             + $" struct={_accum[(int)Subsystem.Struct]:F2}"
             + $" osm={_accum[(int)Subsystem.Osm]:F2}"
             + $" forest={_accum[(int)Subsystem.Forest]:F2}"
-            + $" water={_accum[(int)Subsystem.Water]:F2}");
+            + $" water={_accum[(int)Subsystem.Water]:F2}"
+            + $" aircraft={_accum[(int)Subsystem.Aircraft]:F2}");
     }
 
     /// <summary>Clears the per-subsystem accumulation for the new frame.</summary>

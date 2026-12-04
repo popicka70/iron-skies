@@ -17,6 +17,7 @@ from cockpit_geometry.checks import (  # noqa: E402
     check_symmetry,
     game_eye_to_blender,
 )
+from cockpit_geometry.crops import crop_box  # noqa: E402
 from cockpit_geometry.mesh import Mesh, authored_parts, connected_islands  # noqa: E402
 
 
@@ -202,6 +203,24 @@ class SymmetryTests(unittest.TestCase):
         config = {"symmetry": {"pairs": [{"left": "rail_left*", "right": "rail_right*"}]}}
         self.assertTrue(check_symmetry(connected_islands(good) + connected_islands(match), config)["pass"])
         self.assertFalse(check_symmetry(connected_islands(good) + connected_islands(bad), config)["pass"])
+
+
+class CropTests(unittest.TestCase):
+    def test_crop_is_centred_on_part_bbox_and_keeps_output_aspect(self):
+        bounds = (900, 500, 920, 530)
+        crop = crop_box((1280, 720), bounds)
+        left, top, right, bottom = crop
+        self.assertGreater(right, left)
+        self.assertGreater(bottom, top)
+        self.assertAlmostEqual((right - left) / (bottom - top), 4 / 3, delta=.01)
+        self.assertLessEqual(left, 900)
+        self.assertGreaterEqual(right, 920)
+
+    def test_crop_never_exceeds_render(self):
+        self.assertEqual(
+            crop_box((1280, 720), (1200, 650, 1280, 720)),
+            (1067, 560, 1280, 720),
+        )
 
 
 if __name__ == "__main__":
