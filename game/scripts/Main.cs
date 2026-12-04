@@ -332,6 +332,25 @@ public partial class Main : Node3D
 
     private enum GunnerShotKind { TailFire, BoxFire, Hit }
 
+    /// <summary>
+    /// Stream-stall diagnostic: runs last each frame (process_priority 1000) and logs
+    /// the true main-thread time (Main + every streamer _Process) next to the frame
+    /// delta, so a 33 ms frame with a small main-thread time is provably render-bound.
+    /// Only active with --perf-trace.
+    /// </summary>
+    private sealed partial class FrameTimer : Node
+    {
+        public override void _Process(double delta)
+        {
+            if (!PerfTrace.Enabled)
+                return;
+            double frameMs = delta * 1000.0;
+            if (frameMs < 16.7)
+                return;
+            GD.Print($"[frame] main={PerfTrace.FrameElapsedMs:F2} ms frame={frameMs:F2} ms");
+        }
+    }
+
     private sealed class GunnerShot
     {
         public required GunnerShotKind Kind;
@@ -528,6 +547,10 @@ public partial class Main : Node3D
         // Rework goal 1: --gunner-no-visuals runs the same scripted scene without binding
         // the gunner tracers/flashes, so the frame cost of the visuals is measurable.
         _gunnerNoVisuals = HasUserFlag("--gunner-no-visuals");
+
+        // Stream-stall: --perf-trace logs the per-subsystem main-thread breakdown of any
+        // frame longer than 16.7 ms (zero cost when off). See PerfTrace.
+        PerfTrace.Enabled = HasUserFlag("--perf-trace");
 
         _gunnerTest = HasUserFlag("--gunner-test") || _gunnerShotsDir is not null;
 
@@ -1525,6 +1548,15 @@ public partial class Main : Node3D
             return;
         }
 
+        // Stream-stall: reset the shared per-frame streaming budget and log the
+        // per-subsystem breakdown of the frame that just ended (one frame of lag: the
+        // streamers run after Main in the same idle frame). Both are no-ops when
+        // --perf-trace is off, except the budget reset which is always needed.
+        PerfTrace.MarkFrameStart();
+        PerfTrace.LogSlowFrame(delta * 1000.0);
+        StreamBudget.BeginFrame();
+        PerfTrace.BeginFrame();
+
         // Strike-test shots must be checked every frame, before the 10 Hz HUD early-return.
         if (_strikeShotsDir is not null)
         {
@@ -1565,7 +1597,13 @@ public partial class Main : Node3D
                 double avg = _perfFrameSumMs / _perfFrameCount;
                 int drawCalls = (int)Performance.GetMonitor(
                     Performance.Monitor.RenderTotalDrawCallsInFrame);
-                GD.Print($"[perf] frameMs={avg:F2} tracers={_combat.TracerCount} "
+                // Stream-stall diagnostic: main-thread process time (all _Process
+                // callbacks) vs the frame delta. When frameMs is 33 but processMs is
+                // ~6 the frame is GPU/vsync-bound, not main-thread streaming.
+                double processMs = Performance.GetMonitor(
+                    Performance.Monitor.TimeProcess) * 1000.0;
+                GD.Print($"[perf] frameMs={avg:F2} processMs={processMs:F2} "
+                    + $"tracers={_combat.TracerCount} "
                     + $"flashes={_gunnerVisual.ActiveFlashCount} drawCalls={drawCalls}");
                 _perfTimer = 0.0;
                 _perfFrameSumMs = 0.0;
@@ -4543,6 +4581,12 @@ public partial class Main : Node3D
         {
             _osm.SkipWoods = true;
         }
+
+        // Stream-stall diagnostic: process last (after every streamer) and log the
+        // true main-thread frame time. No-op when --perf-trace is off.
+        var frameTimer = new FrameTimer { Name = "FrameTimer" };
+        frameTimer.ProcessPriority = 1000;
+        AddChild(frameTimer);
 
         var airfield = new Airfield();
         airfield.Build(_heightmap);
