@@ -65,14 +65,18 @@ public class GearSupportTests
             d, AircraftState.CreateOnGround(d, 0.0), FlatGround.Instance);
         var pilot = new TakeoffPilot(d);
 
-        for (int i = 0; i < 10 * 240; i++)
+        // A turbojet spools idle -> full over ~15 s (spec 0011 S3), so it needs
+        // longer than a piston type to show a ground roll; the 10 m/s assertion
+        // is unchanged.
+        int seconds = d.EngineUnits.Any(engine => engine.IsJet) ? 20 : 10;
+        for (int i = 0; i < seconds * 240; i++)
         {
             sim.Step(pilot.Compute(sim.State, sim.Telemetry, Dt), Dt);
         }
 
         Assert.True(sim.State.IsFinite);
         Assert.True(sim.State.VelocityEnu.Length > 10.0,
-            $"{id} reached only {sim.State.VelocityEnu.Length:F1} m/s after 10 s "
+            $"{id} reached only {sim.State.VelocityEnu.Length:F1} m/s after {seconds} s "
             + "with the take-off pilot");
     }
 
