@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import math
 import os
+import subprocess
 import sys
+import tempfile
 
 import bpy
 from mathutils import Vector
@@ -47,6 +49,7 @@ from aircraft_common import (  # noqa: E402
     uv_unwrap_all,
 )
 from aircraft_blueprint import Blueprint, Planform, span_stations  # noqa: E402
+from build_spitfire_skin import sample_layout  # noqa: E402
 from aircraft_paint import (  # noqa: E402
     atlas_unwrap,
     bake_atlas_ao,
@@ -503,26 +506,30 @@ def build_gear(exterior, metal, tyre, dark):
             exterior,
             metal,
         ))
-        scissor_a = (side * 0.92, 0.97, -0.78)
-        scissor_b = (side * 0.955, 1.015, -0.94)
-        scissor_c = (side * 0.965, 1.02, -1.08)
+        scissor_a = (side * 0.90, 0.955, -0.64)
+        scissor_b = (side * 0.91, 1.065, -0.75)
+        scissor_c = (side * 0.927, 0.975, -0.88)
         parts.append(cylinder_between(f"GearScissorUpper{suffix}", scissor_a, scissor_b,
-                                      0.011, exterior, metal, vertices=10))
+                                      0.018, exterior, metal, vertices=12))
         parts.append(cylinder_between(f"GearScissorLower{suffix}", scissor_b, scissor_c,
-                                      0.011, exterior, metal, vertices=10))
+                                      0.018, exterior, metal, vertices=12))
+        parts.append(cylinder("OleoKnuckle"+suffix, scissor_b, .026, .057, exterior,
+                              metal, axis=(1,0,0), vertices=16))
+        parts.append(cylinder_between("OleoGland"+suffix, (side*.908,.929,-.83),
+                                      (side*.913,.934,-.87), .049, exterior, dark))
         parts.append(tube_from_points(
             f"GearBrakeLine{suffix}",
-            [(side * 0.875, 0.82, top_z - 0.04), (side * 0.91, 0.89, -0.77),
-             (side * 0.94, 0.94, -1.01), (side * 0.96, 0.96, -1.15)],
-            0.006, exterior, dark, resolution=0))
+            [(side*.809,.82,top_z-.04),(side*.837,.87,-.66),(side*.843,.865,-.81),
+             (side*.817,.885,-.9),(side*.811,.939,-1.02),(side*.829,.98,-1.15)],
+            .009, exterior, dark, resolution=1))
 
         wheel_center = (side * 0.95, 0.98, -1.17)
         tyre_rings = []
         for dx, r in ((-.098,.174),(-.104,.219),(-.099,.267),(-.080,.306),
                       (-.050,.325),(-.023,.330),(.023,.330),(.050,.325),
                       (.080,.306),(.099,.267),(.104,.219),(.098,.174)):
-            tyre_rings.append([(wheel_center[0] + dx, .98 + r*math.cos(a*math.tau/40),
-                                -1.17 + r*math.sin(a*math.tau/40)) for a in range(40)])
+            tyre_rings.append([(wheel_center[0] + dx, .98 + r*math.cos(a*math.tau/80),
+                                -1.17 + r*math.sin(a*math.tau/80)) for a in range(80)])
         parts.append(loft(f"GearWheel{suffix}", tyre_rings, exterior, tyre))
         rows = []
         for x,y,z,w in ((.88,.85,top_z,.12),(.91,.89,-.62,.13),
@@ -533,7 +540,12 @@ def build_gear(exterior, metal, tyre, dark):
         parts.append(loft(f"LegCover{suffix}",rows,exterior,bpy.data.materials["underside"]))
         parts.append(cylinder(
             f"GearHub{suffix}", wheel_center, 0.19, 0.206, exterior, metal,
-            axis=(1.0, 0.0, 0.0), vertices=24))
+            axis=(1.0, 0.0, 0.0), vertices=64))
+        # Inboard brake drum, the face seen from below the opposite wing.
+        for dx, rad, depth, finish in ((-.108,.145,.016,dark),(-.12,.112,.018,metal),
+                                       (-.135,.069,.018,dark),(-.147,.045,.02,metal)):
+            parts.append(cylinder("BrakeDrum"+suffix,(side*(.95+dx),.98,-1.17),
+                                  rad,depth,exterior,finish,axis=(1,0,0),vertices=40))
         parts.append(cylinder(
             f"GearHubCentre{suffix}", wheel_center, 0.072, 0.220, exterior, dark,
             axis=(1.0, 0.0, 0.0), vertices=16))
@@ -547,6 +559,9 @@ def build_gear(exterior, metal, tyre, dark):
             bolt = (side*1.064,.98+.081*math.cos(angle),-1.17+.081*math.sin(angle))
             parts.append(cylinder(f"GearHubBolt{suffix}{index}",bolt,.011,.014,exterior,
                                   metal,axis=(1.,0.,0.),vertices=6))
+            parts.append(cylinder("DrumNut"+suffix,(side*.818,.98+.09*math.cos(angle),
+                                  -1.17+.09*math.sin(angle)),.014,.016,exterior,
+                                  dark,axis=(1,0,0),vertices=6))
         parts.append(cylinder(f"GearDustCap{suffix}",(side*1.069,.98,-1.17),.053,.023,
                               exterior,metal,axis=(1.,0.,0.),vertices=24))
         parent_keep(join_meshes(f"GearAssembly{suffix}", parts, exterior), pivot)
@@ -1121,8 +1136,8 @@ def build_details(exterior, mats):
             row = []
             for j in range(13):
                 a = math.pi*j/12
-                x = side*(1.12+.128*envelope*math.cos(a))
-                px,py,pz = wing_point(x/SPAN_HALF,.30+.31*u,True)
+                x = side*(2.08+.128*envelope*math.cos(a))
+                px,py,pz = wing_point(x/SPAN_HALF,.29+.39*u,True)
                 row.append((px,py,pz-.004+.074*envelope*math.sin(a)))
             rows.append(row)
         mesh_object("WingCover", [p for row in rows for p in row],
@@ -1360,10 +1375,9 @@ def main():
     for node in (coords,noise,ripple):
         tree.nodes.remove(node)
     tree.links.new(normal.outputs["Normal"],bsdf.inputs["Normal"])
-    normal.inputs["Strength"].default_value = .45
+    normal.inputs["Strength"].default_value = .85
     ao_path = os.path.join(texture_dir, "spitfire_camo_ao.png")
     bake_atlas_ao(painted, ao_path)
-    attach_occlusion(mats["airframe"], ao_path)
     albedo_path = os.path.join(texture_dir, "spitfire_paint_albedo.png")
     bake_paint(painted, "spitfire-mk9", albedo_path, size=4096)
     for obj in painted:
@@ -1371,6 +1385,18 @@ def main():
         if attr:
             obj.data.color_attributes.remove(attr)
     weather(albedo_path)
+    cache_dir = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")),
+                             "iron-skies", "spitfire-astra")
+    os.makedirs(cache_dir, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=cache_dir, suffix=".npy") as samples:
+        sample_layout(painted, wing_point, fuselage_surface_point, SPAN_HALF, samples.name)
+        subprocess.run(["python3", os.path.join(os.path.dirname(__file__), "build_spitfire_skin.py"),
+                        texture_dir, samples.name], check=True)
+    relief = normal.inputs["Color"].links[0].from_node.image
+    relief.unpack(method="REMOVE")
+    relief.reload()
+    relief.pack()
+    attach_occlusion(mats["airframe"], ao_path)
     albedo = bpy.data.images.get(os.path.basename(albedo_path))
     if albedo is not None:
         albedo.unpack(method="REMOVE")
