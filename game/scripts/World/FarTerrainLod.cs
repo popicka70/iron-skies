@@ -255,12 +255,25 @@ public sealed partial class FarTerrainLod : Node3D
         Job job = _activeJob!;
         int columns = AngularSegments;
         int budget = SamplesPerFrame;
+        // Stream-stall: sampling is main-thread. Cap it both by the per-frame column
+        // count and by the shared per-frame budget (nearest work first), and report the
+        // main-thread time so --perf-trace shows the far mesh's share of a slow frame.
+        long sampleStart = Stopwatch.GetTimestamp();
         while (budget >= columns && _nextRow < job.Radii.Length)
         {
+            if (StreamBudget.RemainingMilliseconds < 0.5)
+            {
+                break;
+            }
+
             SampleRow(job, _nextRow);
             _nextRow++;
             budget -= columns;
         }
+
+        double sampleMs = ElapsedMilliseconds(sampleStart);
+        StreamBudget.Consume(sampleMs);
+        PerfTrace.AddFar(sampleMs);
 
         if (_nextRow < job.Radii.Length)
         {

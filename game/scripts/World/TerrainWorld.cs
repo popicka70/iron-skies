@@ -213,6 +213,11 @@ public sealed partial class TerrainWorld : Node3D
             bool changed = _patchManager.SetFocus(
                 focus.X, -focus.Z, immediatePatches);
             double elapsedMs = ElapsedMilliseconds(start);
+            // Stream-stall: the patch-manager focus update (mountain patch loads) is
+            // main-thread; count it against the shared budget and trace it so a focus
+            // hitch names the terrain in --perf-trace.
+            StreamBudget.Consume(elapsedMs);
+            PerfTrace.AddTerrain(elapsedMs);
             if (elapsedMs > _worstFocusUpdateMs)
             {
                 _worstFocusUpdateMs = elapsedMs;
@@ -442,7 +447,11 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         _updateTimer = 0.0;
+        long chunkStart = Stopwatch.GetTimestamp();
         UpdateChunks();
+        double chunkMs = ElapsedMilliseconds(chunkStart);
+        StreamBudget.Consume(chunkMs);
+        PerfTrace.AddTerrain(chunkMs);
     }
 
     private void UpdateChunks()
@@ -467,7 +476,10 @@ public sealed partial class TerrainWorld : Node3D
             _chunks.Remove(key);
         }
 
-        // Build or re-LOD a bounded number per update to avoid hitches.
+        // Build or re-LOD a bounded number per update to avoid hitches. Stream-stall:
+        // also stop when the shared per-frame budget is used up, so the near chunks do
+        // not blow the frame the far mesh and other streamers already filled (the
+        // per-subsystem budgets used to sum past 16.7 ms after a spawn).
         int built = 0;
         foreach ((Vector2I key, int lod) in _desired)
         {
@@ -476,7 +488,16 @@ public sealed partial class TerrainWorld : Node3D
                 continue;
             }
 
+            if (StreamBudget.RemainingMilliseconds < 0.5)
+            {
+                break;
+            }
+
+            long buildStart = Stopwatch.GetTimestamp();
             ApplyChunk(key, lod);
+            double buildMs = ElapsedMilliseconds(buildStart);
+            StreamBudget.Consume(buildMs);
+            PerfTrace.AddTerrain(buildMs);
             if (++built >= BuildsPerUpdate)
             {
                 break;
