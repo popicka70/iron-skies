@@ -971,10 +971,14 @@ public sealed partial class StructureStreamer : Node3D
 
         long start = Stopwatch.GetTimestamp();
         TimeSpan pauseAtStart = GC.GetTotalPauseDuration();
+        // Stream-stall: draw this frame's work from the shared per-frame budget so the
+        // structure streamer cannot add to a frame the terrain/far streamers already
+        // filled (the per-subsystem budgets used to sum past 16.7 ms after a spawn).
+        double budget = StreamBudget.Clamp(BudgetMilliseconds);
         bool worked = _jobs.Count > 0;
         // One landmark per frame at most (its near and coarse recipes), logged
         // like a cell job so a slow landmark cannot hide behind the budget.
-        if (_pendingLandmarks.Count > 0 && Elapsed(start) < BudgetMilliseconds)
+        if (_pendingLandmarks.Count > 0 && Elapsed(start) < budget)
         {
             Landmark landmark = _pendingLandmarks.Peek();
             if (landmark.Built || DistanceToFocus(landmark.Centre) > landmark.BuildRadius + 2000.0)
@@ -994,13 +998,13 @@ public sealed partial class StructureStreamer : Node3D
         while (_jobs.Count > 0)
         {
             double spent = Elapsed(start);
-            if (spent >= BudgetMilliseconds)
+            if (spent >= budget)
             {
                 break;
             }
 
             Job job = _jobs.Peek();
-            if (StepJob(job, BudgetMilliseconds - spent))
+            if (StepJob(job, budget - spent))
             {
                 _jobs.Dequeue();
             }
@@ -1011,6 +1015,8 @@ public sealed partial class StructureStreamer : Node3D
         // work rather than a global GC hitch (spec 0009 step 16c).
         double pause = (GC.GetTotalPauseDuration() - pauseAtStart).TotalMilliseconds;
         double frame = Math.Max(0.0, Elapsed(start) - pause);
+        StreamBudget.Consume(frame);
+        PerfTrace.AddStruct(frame);
         if (worked)
         {
             WorkFrames++;
