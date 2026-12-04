@@ -34,9 +34,11 @@ uniform float surface_alpha = 0.90;
 uniform float shore_fade_depth = 0.65;
 uniform vec2 river_render_origin;
 instance uniform bool fade_to_bank_mask = false;
+instance uniform bool mapped_surface = false;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
+varying vec3 bank_edges;
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -65,6 +67,7 @@ vec3 sky_reflection(vec3 reflected) {
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+    bank_edges = CUSTOM0.xyz;
 }
 
 void fragment() {
@@ -129,18 +132,26 @@ void fragment() {
         float scene_depth = -view.z / view.w;
         water_depth = max(0.0, scene_depth + VERTEX.z);
     }
+    // At a grazing angle a shallow shelf can be many metres thick along
+    // the sight ray. Blend the mapped bank by vertical depth instead.
+    float bank_depth = mapped_surface && camera_distance < 9000.0
+        ? water_depth * clamp(abs(view_dir.y), 0.15, 1.0) : water_depth;
 
     float wide = smoothstep(18.0, 180.0, width);
     vec3 narrow_colour = vec3(0.020, 0.040, 0.027); // green-brown, turbid
     vec3 broad_colour = vec3(0.009, 0.030, 0.042);  // blue-green, clearer
     vec3 body = mix(narrow_colour, broad_colour, wide);
     body *= 0.88 + 0.24 * tint;
+    float bank_distance = min(bank_edges.x, min(bank_edges.y, bank_edges.z));
+    float natural_shore = mapped_surface
+        ? 1.0 - smoothstep(0.0, clamp(width * 0.08, 0.65, 3.0), bank_distance) : 0.0;
 
     float deep = smoothstep(1.0, 4.5, water_depth);
     body *= mix(1.0, 0.76, deep);
-    float shallow = 1.0 - smoothstep(0.12, 1.7, water_depth);
+    float shallow = 1.0 - smoothstep(0.12, 1.7, bank_depth);
     body = mix(body, mix(vec3(0.11, 0.12, 0.085), vec3(0.085, 0.12, 0.105), wide),
         shallow * 0.5);
+    body = mix(body, vec3(0.065, 0.10, 0.046), 0.22 * natural_shore);
 
     // A little wind chop on still water so lakes are not mirror-flat.
     float wind_chop = smoothstep(30.0, 220.0, width) * 0.35;
@@ -181,8 +192,11 @@ void fragment() {
     SPECULAR = 0.0;
     EMISSION = reflection + glint_colour;
 
-    float shore = smoothstep(0.02, shore_fade_depth, water_depth);
-    float alpha = surface_alpha * mix(0.10, 1.0, shore);
+    // Keep narrow centreline rivers legible even when the terrain beneath
+    // them is coarser than their width.
+    float blend_depth = mapped_surface ? mix(0.35, 1.10, wide) : shore_fade_depth;
+    float shore = smoothstep(0.02, blend_depth, bank_depth);
+    float alpha = surface_alpha * mix(0.10, 1.0, shore) * (1.0 - 0.42 * natural_shore);
     // Still water reflects more sky and reads slightly more transparent.
     float geometry = fade_to_bank_mask ? 1.0 - smoothstep(4500.0, 7800.0, horizontal) : 1.0;
     ALPHA = clamp(alpha * mix(0.94, 1.0, fresnel) * geometry, 0.0, 1.0);
