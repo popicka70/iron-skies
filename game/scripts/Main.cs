@@ -461,6 +461,8 @@ public partial class Main : Node3D
     private bool _takeoffTrace;
     private int _takeoffTraceEvery = 1;
     private TakeoffPilot? _takeoffPilot;
+    private (int Tick, double DistanceM, double SpeedMs)? _takeoffLiftOffCandidate;
+    private bool _takeoffLiftOffReported;
     private string? _structuresTestPath;
     private bool _structuresTest;
     private bool _forestsTest;
@@ -1497,17 +1499,9 @@ public partial class Main : Node3D
             double agl = _sim.State.Position.Z
                 - _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y);
             int seconds = _tick / 240;
-            if (_takeoffPilot is not null
-                && !HasMeta("_takeoffLiftOffReported")
-                && !_sim.Telemetry.OnGround
-                && _sim.Telemetry.SpeedMs >= _takeoffPilot.RotateSpeedMs * 0.8
-                && _sim.State.VelocityEnu.Z > 0.0
-                && TakeoffGearClearance() > 0.05)
+            if (!_takeoffLiftOffReported && _takeoffPilot is { } pilot)
             {
-                GD.Print(
-                    $"[takeoff] lift-off at {_sim.State.Position.Y - (Airfield.SouthThreshold + 120.0):F0} m "
-                    + $"({_sim.Telemetry.SpeedMs:F1} m/s)");
-                SetMeta("_takeoffLiftOffReported", true);
+                TrackTakeoffLiftOff(pilot.RotateSpeedMs);
             }
 
             if (_tick % 240 == 0)
@@ -3564,6 +3558,31 @@ public partial class Main : Node3D
         }
 
         return clearance;
+    }
+
+    private void TrackTakeoffLiftOff(double rotateSpeedMs)
+    {
+        double clearance = _sim.Telemetry.OnGround ? 0.0 : TakeoffGearClearance();
+        if (clearance <= 0.0)
+        {
+            _takeoffLiftOffCandidate = null;
+        }
+        else if (_takeoffLiftOffCandidate is { } candidate)
+        {
+            // Report the departure, not a hop over a runway height discontinuity.
+            if ((_tick - candidate.Tick) * PhysicsDt >= 1.0)
+            {
+                GD.Print($"[takeoff] lift-off at {candidate.DistanceM:F0} m ({candidate.SpeedMs:F1} m/s)");
+                _takeoffLiftOffReported = true;
+            }
+        }
+        else if (_sim.Telemetry.SpeedMs >= rotateSpeedMs * 0.8
+                 && _sim.State.VelocityEnu.Z > 0.0
+                 && clearance > 0.05)
+        {
+            double distance = _sim.State.Position.Y - (Airfield.SouthThreshold + 120.0);
+            _takeoffLiftOffCandidate = (_tick, distance, _sim.Telemetry.SpeedMs);
+        }
     }
 
     private void TraceTakeoffTick(Controls controls, double frameDt, int stepInFrame)

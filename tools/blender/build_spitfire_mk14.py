@@ -82,8 +82,8 @@ LENGTH = 9.96
 # The fixed cockpit eye is (0, -0.05, +0.72) m (Main.cs). The XIVe cut-down
 # spine puts the canopy sill at z 0.665 and the hood top at z 0.995, i.e. the
 # eye sits 0.055 m above the sill and 0.275 m below the hood. The thrust line is
-# at z 0.15; the spinner centre is 1.65 m above the wheel bottoms and the 1.59 m
-# propeller tip clears them by 0.06 m.
+# at z 0.15. The propeller clears the uncompressed main-wheel datum by 0.06 m
+# with the fuselage level; pitching back onto the tailwheel raises the disc.
 SPINNER_TIP_Y = 4.86
 THRUST_Z = 0.15
 BP = Blueprint("spitfire-mk14", nose_y=SPINNER_TIP_Y, thrust_z=THRUST_Z)

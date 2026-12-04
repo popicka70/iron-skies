@@ -115,13 +115,23 @@ public sealed class TakeoffPilot
                     (speed - rotateSpeed) / 1.0, 0.0, 1.0);
                 targetPitch = _groundPitchRad
                     + (pitchTarget - _groundPitchRad) * progress;
-                double targetPitchRate = DeterministicMath.Clamp(
-                    (targetPitch - pitch) * 2.0, -0.12, 0.12);
-                targetPitchRate = DeterministicMath.Clamp(
-                    targetPitchRate, -0.12,
-                    DeterministicMath.Max(0.0, (pitchTarget - pitch) * 2.0));
-                elevator = DeterministicMath.Clamp(
-                    (targetPitchRate - pitchRate) * 8.0, -1.0, 1.0);
+                if (_tricycle && _definition.Takeoff.DirectRotation)
+                {
+                    // Track pitch directly so the pull persists while the mains
+                    // still carry weight, rather than fading at the rate limit.
+                    elevator = DeterministicMath.Clamp(
+                        (targetPitch - pitch) * 12.0 - pitchRate * 3.0, -1.0, 1.0);
+                }
+                else
+                {
+                    double targetPitchRate = DeterministicMath.Clamp(
+                        (targetPitch - pitch) * 2.0, -0.12, 0.12);
+                    targetPitchRate = DeterministicMath.Clamp(
+                        targetPitchRate, -0.12,
+                        DeterministicMath.Max(0.0, (targetPitch - pitch) * 2.0));
+                    elevator = DeterministicMath.Clamp(
+                        (targetPitchRate - pitchRate) * 8.0, -1.0, 1.0);
+                }
             }
         }
         else if (!telemetry.OnGround)

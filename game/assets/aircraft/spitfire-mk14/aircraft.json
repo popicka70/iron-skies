@@ -60,7 +60,7 @@
     {
       "contact": [
         0.98,
-        -0.85,
+        -0.95,
         1.5
       ],
       "spring": 78000,
@@ -73,7 +73,7 @@
     {
       "contact": [
         0.98,
-        0.85,
+        0.95,
         1.5
       ],
       "spring": 78000,
@@ -100,14 +100,14 @@
   ],
   "superchargerGears": [
     {
-      "ratedPowerHp": 2035,
-      "fullThrottleHeightM": 2134,
+      "ratedPowerHp": 2050,
+      "fullThrottleHeightM": 2438.4,
       "decayExponent": 1
     },
     {
-      "ratedPowerHp": 1820,
-      "fullThrottleHeightM": 6700,
-      "decayExponent": 0.4
+      "ratedPowerHp": 1780,
+      "fullThrottleHeightM": 6400.8,
+      "decayExponent": 0.25
     }
   ],
   "propellerEfficiencySchedule": [

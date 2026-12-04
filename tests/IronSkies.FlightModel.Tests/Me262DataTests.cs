@@ -2,7 +2,9 @@ using IronSkies.FlightModel.Aero;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.FlightModel.Tests;
 
@@ -47,6 +49,43 @@ public sealed class Me262DataTests
         Assert.Equal(12.60, d.WingSpanM, 0.01);
         Assert.Equal(21.7, d.WingAreaM2, 0.01);
         Assert.Equal(6_473.0, d.EmptyMassKg + d.FuelMassKg, 0.1);
+    }
+
+    [Fact]
+    public void Takeoff_WithNarrowMainTrack_LiftsOffInWendelsSpeedBand()
+    {
+        AircraftDefinition d = Load();
+        GearLeg[] mains = d.GearLegs.Where(leg => leg.Braked).ToArray();
+        Assert.Equal(2, mains.Length);
+        Assert.Equal(2.32, mains[1].ContactBody.Y - mains[0].ContactBody.Y, 3);
+
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateOnGround(d, 0), FlatGround.Instance);
+        var pilot = new TakeoffPilot(d);
+        int airborneTicks = 0;
+        double liftOffKmh = 0;
+        for (int tick = 0; tick < 45 * 240; tick++)
+        {
+            sim.Step(pilot.Compute(sim.State, sim.Telemetry, Dt), Dt);
+            if (sim.Telemetry.OnGround || sim.Telemetry.SpeedMs < pilot.RotateSpeedMs)
+            {
+                airborneTicks = 0;
+                continue;
+            }
+
+            if (airborneTicks++ == 0)
+            {
+                liftOffKmh = sim.Telemetry.SpeedMs * KmhPerMs;
+            }
+
+            if (airborneTicks == 240)
+            {
+                Assert.InRange(liftOffKmh, 190, 200);
+                return;
+            }
+        }
+
+        Assert.Fail("The Me 262 did not sustain flight for one second after rotation.");
     }
 
     [Fact]
