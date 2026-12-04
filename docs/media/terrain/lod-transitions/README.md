@@ -37,7 +37,7 @@ python3 tools/mapgen/review_lod_transitions.py --project game \
 `--mode banks` instead captures fixed Thames and Seine views at 300 and 1,000 m,
 and `--mode perf` captures the 2,743 m west-facing chase and cockpit views for
 each site with VSync disabled, reporting the median of the last five `mspf`
-samples per view. Pass `--project` for the frozen before project and use distinct
+samples before the screenshot marker per view. Pass `--project` for the frozen before project and use distinct
 `--out` paths for each version and mode. To isolate the tile upgrade, use the
 same after code with an unchanged ortho bundle and `--site london --altitude
 2743 --heading 270 --camera chase`.
@@ -118,22 +118,40 @@ marks but does not remove the photo's bright patches.
 | [270°, west](london-2743-chase-west.jpg) | The pale surface on the left resolves as dark water; visible ripples remain. The middle distance gains recognizable streets and fields rather than broad smears. There is still a visible handoff between near geometry and the photo, and some photographed roofs remain bright. |
 | [90°, east](london-2743-chase-east.jpg) | The ground texture carries through more of the middle distance and the distant pink roof band is less saturated. Near and mid Thames shading still differ; the far reach is bluer than the foreground. |
 
-These are previews from before the final procedural ground-grain filter. The
-median of the logged `--perf-trace` `[pipe] frameMs` samples from 5 through 9 s
-was **6.28 → 6.26 ms (−0.32%)** on each paired view, with VSync still enabled.
-That measures delivered frame cadence, not uncapped render cost, so it does not
-establish the +5% performance gate. For an uncapped rerun, add
-`--disable-vsync --print-fps` before `scenes/Main.tscn` and compare the steady-state
-milliseconds per frame at the same camera, heading and altitude.
+## Wings-level matrix
 
-The wings-level queues remain blocked. On the latest attempt `fuser -v`
-identified `flock` PID `1962744` and headless Godot PID `1963057`
-(`--formation-test`). The before, after, uncapped and unchanged-ortho queues
-all reached the 180 s acquisition timeout before opening a window. The two
-London pairs above are still the only matched in-engine previews; the full
-matrix, close banks, uncapped frame times and in-engine imagery A/B remain
-unverified. A headless London start did decode and bind both
-resolutions (`coverage 0x1FF`, `coarse 0x1ED`: two fine and seven coarse cells).
+Each sheet pairs `aca9386` plus autopilot with the final renderer and the five
+30 m tiles. Rows are north, east, south and west. The cockpit masks much of
+the foreground; chase is the more useful view for judging the near handoff.
+
+| Site / MSL | Chase, north / east / south / west | Cockpit, north / east / south / west |
+| --- | --- | --- |
+| London / 2,743 m | [Sheet](autopilot-london-2743-chase.jpg): finer street texture around the northern lakes / Thames bends read more continuously but switch from dark to blue / suburbs carry beyond the foreground roofs, with a dark strip still visible to the right / sharper western river and field shapes, with bright roads and photo patches still visible. | [Sheet](autopilot-london-2743-cockpit.jpg): sharper land around the right-side lake / clearer texture through the pink city band / less blurred green fringe, with a dark roof line on the right / western detail carries farther but a bright patch remains by the right wing. |
+
+## Frame time and gate status
+
+**The +5% gate did not pass:** London chase, London cockpit and Paris chase
+exceeded it. Three uncapped passes used Godot 4.7.2 .NET, Vulkan Forward+,
+Radeon RX 9060 XT, 1280×720, 2,743 m MSL and heading 270. Each sample below is
+the median of the last five FPS reports before the screenshot marker.
+Pass 1 ran the baseline suite then the final suite; passes 2 and 3 paired
+individual views, with the final renderer first in pass 3. The aggregate
+compares the two medians across the three passes; all values are ms/frame.
+The 120 m control was measured once in pass 2 with the same final code.
+
+| View | Pass 1 | Pass 2 | Pass 3 | Aggregate | Final, original tiles |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| London chase | 2.65 → 2.74 | 2.57 → 2.70 | 2.57 → 2.74 | 2.57 → 2.74 (**+6.61%**) | 2.71 |
+| London cockpit | 2.65 → 2.81 | 2.59 → 3.02 | 2.64 → 2.80 | 2.64 → 2.81 (**+6.44%**) | 2.68 |
+| Paris chase | 3.31 → 3.54 | 3.27 → 3.42 | 3.16 → 3.48 | 3.27 → 3.48 (**+6.42%**) | 3.41 |
+| Paris cockpit | 3.04 → 3.23 | 3.01 → 3.16 | 3.59 → 3.19 | 3.04 → 3.19 (+4.93%) | 3.15 |
+| Bocage chase | 0.99 → 1.06 | 0.97 → 0.98 | 1.26 → 1.03 | 0.99 → 1.03 (+4.04%) | 1.01 |
+| Bocage cockpit | 1.17 → 1.25 | 1.16 → 1.16 | 1.16 → 1.17 | 1.16 → 1.17 (+0.86%) | 1.15 |
+
+Individual runs vary. The original-ortho control was close to the upgraded
+renderer in five of six views in its pass, so these results do not isolate
+the regression to the new tiles. Do not compare this result with the earlier
+London previews' VSync-limited 6.28 → 6.26 ms delivered cadence.
 
 Other gates on this branch: game build, 665 .NET tests, 442 Python tests, licence
 audit, floating-origin precision (0.0252 mm worst), takeoff 612 m with hash
