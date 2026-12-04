@@ -1432,3 +1432,49 @@ Balkenkreuz only, **no tail swastika** (repo rule; the real airframe carried a
 fin swastika, deliberately omitted). The R4M "Orkan" racks are part of the
 chosen airframe's Rüstsatz 7 and are offered as an S5 loadout, not as fixed
 airframe geometry.
+
+## de Havilland Mosquito FB Mk VI (2026-12-04)
+
+**Drawing.** UK Ministry of Aircraft Production, recognition sheet No. 336,
+issue 1 (November 1944), explicitly marked *Mosquito VI (2-Merlin), Fighter-Bomber*.
+The [facsimile](reference/mosquito-fb6/mosquito-fb6-map-336.png) is public domain
+(Crown copyright expired in 1994; see sibling licence for the dealer's image URL).
+It shows front, underside, and profile, with gear retracted and optional
+underwing fuel tanks. The tanks are not part of the clean-wing outline. The
+1943 US Navy [ARP-049](https://archive.org/details/ARP-049) shows wash drawings
+in perspective, not usable orthographic elevations. The
+[FB.6 Pilot's Notes](https://stephentaylorhistorian.com/wp-content/uploads/2020/04/mosqito-fb-6.pdf)
+have configuration and handling data but no exterior three-view; the available
+Commons Mk IX three-view is a bomber variant, not the FB VI.
+
+**Pre-loft measurements.** At native resolution the plan span is 1,608 px
+at the wing tips (x = 656–2264), giving 97.4 px/m at 54 ft 2 in. Measure the
+body skin, not the gun projections. On the raw facsimile the plan and side
+lengths differ by 12 px; measure feature ratios along the same axis before
+converting to metres. The plate labels the length 40 ft 6 in (12.34 m);
+the roster uses 12.47 m for the full FB VI. The difference is 1.0%.
+
+| Feature | Measured on 336 | Published comparison | Difference |
+|---|---:|---|---:|
+| Plan span | 16.51 m (scale datum) | 16.51 m, MAP 336 and RAAF Pub. 390 | — |
+| Profile length, uniform span scale | 12.16 m (1,184 px) | 12.47 m, [FB VI dimensions](https://www.flugzeuginfo.net/acdata_php/acdata_dh98_en.php) | −2.51% |
+| Plan length, uniform span scale | 12.28 m (1,196 px) | 12.47 m, same | −1.53% |
+| Nacelle axis spacing | 5.02 m (489 px) | 4.96 m, 233 px of 776 px span in [Rickard's FB VI plan](https://www.historyofwar.org/Pictures/pictures_mosquito_FBVI_top.html); 4.98 m Mk 40 main track is a cross-check, not an engine station | +1.28% vs plan |
+| Wing taper, at published stations | 0.287 (mean chords 112.5 / 392 px) | 0.284 (46/162 in), RAAF Pub. 390, p. 1, ±25 ft and ±25 in | +1.07% |
+| Tailplane span | 6.26 m (610 px) | 6.32 m (20 ft 9 in), RAAF Pub. 390, p. 1 | −0.97% |
+| Nacelle length, spinner tip to aft point, relative to nose–tail skin length | 0.4574 (547/1196 px; 5.70 m at 12.47 m) | 0.4683 (273.5/584 px; 5.84 m) in Rickard's plan; 0.4591 (230/501 px; 5.72 m) in the [underside photo](https://www.historyofwar.org/Pictures/pictures_mosquito_below.html) | −2.34% vs plan; −0.38% vs photo |
+
+[RAAF Publication 390](https://www.enginehistory.org/members/articles/Manuals/PackardMerlin31MosquitoMk40.pdf),
+*Leading Particulars*, pp. 1–2, describes the Australian Mk 40 derivative,
+not the Merlin 25 installation. No factory nacelle-length dimension was located.
+The longitudinal ratio uses two distances parallel to each other on each
+reproduction, not an across-axis pixel scale. For completeness, applying the
+wing-span scale to those raw nacelle lengths yields 5.62 m vs 5.82 m (−3.48%);
+this does not isolate reproduction aspect from longitudinal geometry. The modern
+plan and published photograph are proportional cross-checks, not tracing sources.
+
+**Paint reference.** No. 487 Squadron RNZAF, **MM417 “EG-T”**, photographed
+on 28 February 1944 from starboard by RAF photographer S. A. Devon,
+[IWM 205126988](https://www.iwm.org.uk/collections/item/object/205126988).
+The date precedes the invasion stripes. Use RAF Dark Green/Ocean Grey over
+Medium Sea Grey; the historical photograph is a reference, not a texture.

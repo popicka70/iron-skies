@@ -48,7 +48,7 @@ public sealed partial class AircraftVisual : Node3D
     private DamageDecals? _damageDecals;
     private readonly List<Node3D> _lods = new();
     private readonly List<LiberatorMechanisms> _liberatorMechanisms = new();
-    private readonly List<HalifaxGear> _halifaxGear = new();
+    private readonly List<AftFoldingGear> _aftFoldingGear = new();
     private readonly Dictionary<string, Material> _lodMaterials = new();
     private Material? _airframeMaterial;
     // Shared across instances (rework defect 2): the decimated-LOD material copies
@@ -80,9 +80,9 @@ public sealed partial class AircraftVisual : Node3D
                 {
                     BindLiberatorMechanisms(_model);
                 }
-                else if (_aircraftId == "halifax-b3")
+                else if (_aircraftId is "halifax-b3" or "mosquito-fb6")
                 {
-                    BindHalifaxGear(_model);
+                    BindAftFoldingGear(_model);
                 }
 
                 ConfigureMaterials();
@@ -542,9 +542,9 @@ public sealed partial class AircraftVisual : Node3D
             {
                 BindLiberatorMechanisms(lod);
             }
-            else if (_aircraftId == "halifax-b3")
+            else if (_aircraftId is "halifax-b3" or "mosquito-fb6")
             {
-                BindHalifaxGear(lod);
+                BindAftFoldingGear(lod);
             }
 
             float begin = level == 1 ? 140.0f : 500.0f;
@@ -642,6 +642,7 @@ public sealed partial class AircraftVisual : Node3D
             "b24j" => 20.47f,
             "lancaster-b1" => 21.18f,
             "halifax-b3" => 21.82f,
+            "mosquito-fb6" => 12.47f,
             "he111-h16" => 16.40f,
             "bf110-g4" => 13.05f,
             "ju52-3m" => 18.88f,
@@ -694,6 +695,7 @@ public sealed partial class AircraftVisual : Node3D
             "b24j" => 1.765f,
             "lancaster-b1" => 1.98f,
             "halifax-b3" => 1.98f,
+            "mosquito-fb6" => 1.905f,
             "he111-h16" => 1.75f,
             "bf110-g4" => 1.70f,
             "ju52-3m" => 1.45f,
@@ -861,12 +863,12 @@ public sealed partial class AircraftVisual : Node3D
                 }
             }
         }
-        else if (_aircraftId == "halifax-b3")
+        else if (_aftFoldingGear.Count > 0)
         {
-            foreach (var (left, right, tail) in _halifaxGear)
+            foreach (var (left, right, tail) in _aftFoldingGear)
             {
-                SetHalifaxMainGear(left, gearDown, gearPosition);
-                SetHalifaxMainGear(right, gearDown, gearPosition);
+                SetAftFoldingMainGear(left, gearDown, gearPosition);
+                SetAftFoldingMainGear(right, gearDown, gearPosition);
                 SetGearLeg(tail, gearDown, gearScale);
             }
         }
@@ -880,14 +882,14 @@ public sealed partial class AircraftVisual : Node3D
 
     private readonly record struct LiberatorMechanisms(
         Node3D? Left, Node3D? Right, Node3D? Nose, Node3D? Ball, float BallRestY);
-    private readonly record struct HalifaxGear(Node3D? Left, Node3D? Right, Node3D? Tail);
+    private readonly record struct AftFoldingGear(Node3D? Left, Node3D? Right, Node3D? Tail);
 
-    private void BindHalifaxGear(Node3D model) => _halifaxGear.Add(new HalifaxGear(
+    private void BindAftFoldingGear(Node3D model) => _aftFoldingGear.Add(new AftFoldingGear(
         model.FindChild("GearMainL", true, false) as Node3D,
         model.FindChild("GearMainR", true, false) as Node3D,
         model.FindChild("GearTail", true, false) as Node3D));
 
-    private static void SetHalifaxMainGear(Node3D? leg, bool visible, double extension)
+    private static void SetAftFoldingMainGear(Node3D? leg, bool visible, double extension)
     {
         if (leg is not null)
         {
@@ -958,7 +960,7 @@ public sealed partial class AircraftVisual : Node3D
         }
         if (_canopy is not null)
         {
-            _canopy.Visible = !active;
+            _canopy.Visible = !active || _aircraftId == "mosquito-fb6";
         }
         if (active && useHeroCockpit && !_heroCockpitTried)
         {
