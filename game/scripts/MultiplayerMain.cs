@@ -91,11 +91,10 @@ public sealed partial class MultiplayerMain : Node3D
     private readonly Dictionary<byte, RemotePlayer> _remotes = new();
     private readonly Dictionary<byte, DamageTarget> _remoteTargets = new();
     // Remote aircraft types whose GLB/LOD/merge has not been warmed yet (one per frame,
-    // inside a local per-frame budget). A type is warmed when the first peer of that type
+    // inside the shared StreamBudget). A type is warmed when the first peer of that type
     // is seen; the visual is built on a later frame, so the first-appearance frame is a
     // cache hit, not the warm.
     private readonly List<string> _pendingWarmTypes = new();
-    private double _warmupBudget;
 
     private double _accumulator;
     private double _hudTimer;
@@ -355,17 +354,24 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
+        // Stream-stall contract, same as Main._Process: reset the shared per-frame
+        // streaming budget before any streamer runs. Godot calls a node's _Process
+        // before its children's, and every streamer (terrain, OSM, far mesh) is a
+        // child of _worldRoot under this node, so this really runs first. Without
+        // the reset the static budget drains to 0 after the first frames and stays
+        // there: terrain chunks (UpdateChunks stops below 0.5 ms remaining),
+        // structures, forests, OSM and water streaming starve for the whole session.
+        StreamBudget.BeginFrame();
+
         if (_headlessClient)
         {
             TickNetTest(delta);
             return;
         }
 
-        // Warm any newly seen remote aircraft type (one per frame, inside a local per-frame
-        // budget), so the first real remote visual of a type is a cache hit, not the warm.
-        // The global StreamBudget is not reset in multiplayer (the terrain/OSM streamers
-        // have their own pre-existing behaviour), so the warm queue uses its own budget.
-        _warmupBudget = StreamBudget.FrameBudgetMilliseconds;
+        // Warm any newly seen remote aircraft type (one per frame, inside the shared
+        // per-frame budget), so the first real remote visual of a type is a cache hit,
+        // not the warm.
         ProcessWarmQueue();
         UpdateRemotes(delta);
         RemoveStaleRemotes();
@@ -706,7 +712,7 @@ public sealed partial class MultiplayerMain : Node3D
             }
         }
 
-        if (_pendingWarmTypes.Count > 0 && _warmupBudget > 0.0)
+        if (_pendingWarmTypes.Count > 0 && StreamBudget.RemainingMilliseconds > 0.0)
         {
             string type = _pendingWarmTypes[0];
             _pendingWarmTypes.RemoveAt(0);
@@ -1424,6 +1430,14 @@ public sealed partial class MultiplayerMain : Node3D
             GD.Print($"[net-test] aircraft={_definition.Id} " +
                      $"health={_localSim!.Health:F0} pos={_localSim.State.Position}");
         }
+
+        // Stream-budget proof (rework): the shared per-frame budget must be reset in
+        // multiplayer too, or the terrain/OSM streamers starve after the first frames.
+        // The smoke test asserts minimum counts, so a missing BeginFrame fails it.
+        // Null on the --headless-client (no world), hence the ?. — the smoke test
+        // clients build the world and report real counts.
+        GD.Print($"[stream-count] terrainChunks={_terrain?.ResidentChunks ?? 0} " +
+                 $"osmTiles={_osm?.ResidentTiles ?? 0} osmBuilt={_osm?.BuiltTiles ?? 0}");
 
         ServerProcessManager.Instance?.Stop();
         GetTree().Quit();
