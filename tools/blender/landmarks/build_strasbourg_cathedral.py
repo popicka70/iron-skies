@@ -122,7 +122,7 @@ def build(m, lod):
 
     # The west screen, including the 13.6 m wheel and open gallery.
     base(-52.3,-35.15,AXIS,50.2,48.4)
-    m.block(-44.1,AXIS,48.0,17.1,48.9,17.9,wall)
+    m.block(-43.75,AXIS,48.0,17.1,48.9,17.9,wall)
     for z in (14.3,20.3,42.1,47.2,62.6,65.60):
         m.block(-44.05,AXIS,z,17.5,50.85,.64,trim)
     f = face(-52.37,AXIS,0,-1,0)
@@ -145,6 +145,13 @@ def build(m, lod):
         for i in range(n):
             u = 46.7*((i+.5)/n-.5)
             window(f,u,z,46.7*.77/n,h,dark,2 if lod == 0 else 1)
+    upper_screen = face(-52.71,AXIS,0,-1,0)
+    pediment(m, upper_screen, 6.8, 41.9, 14.2, wall, trim, .78)
+    rose(upper_screen, 0, 46.7, 2.26)
+    for u in (-22.0,-11.4,11.4,22.0):
+        x1,y1,_ = upper_screen(u,0,.24)
+        m.beam((x1,y1,42.2),(x1,y1,62.52),.4,trim)
+        pinnacle(m,x1,y1,62.52,.79,3.36,trim,lod)
     for u in range(-23,25,2 if lod < 2 else 4):
         m.block(-52.5,AXIS+u,66.1,1.05,.86,1.76,trim)
 
