@@ -61,7 +61,7 @@ loss. The array is a separate `Radar` object and is hidden from the blueprint
 silhouette score (`score_hide` in `art/aircraft/bf110-g4/blueprint.json`) because
 the 1943 C-1 drawing predates it; the raw silhouette with the array is
 12.99 × 2.38 m and scores side 0.961 / top 0.949, while the accepted airframe
-score (array hidden) is side **0.964** / top **0.954**.
+score (array hidden) is side **0.968** (outline mean 1.8 cm, p95 6.0 cm) / top **0.954**.
 
 ## Measured vs published
 
