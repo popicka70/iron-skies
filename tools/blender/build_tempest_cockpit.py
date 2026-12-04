@@ -543,23 +543,26 @@ def build(atlas: str, output: Path):
             y = foot.y + (top.y-foot.y)*t
             width, crown = canopy_profile(y)
             base = min(FUSELAGE_TOP(y),SILL_Z+.02)-.03
-            ring = [Vector(p) for p in canopy_ring(y,width,crown,base,count=25)]
             edge_x = foot.x + (top.x-foot.x)*t
-            boundary = min(range(len(ring)),key=lambda i: abs(ring[i].x-edge_x))
-            points = ring[:boundary+1] if s > 0 else list(reversed(ring[boundary:]))
-            sampled = []
-            for i in range(33):
-                position = (len(points)-1)*i/32
-                low = min(len(points)-2,int(position))
-                fraction = position-low
-                sampled.append(points[low].lerp(points[low+1],fraction))
-            ribs.append(sampled)
+            shoulder = math.acos(min(1.0,(abs(edge_x)/width)**(2.1/2.0)))
+            start = shoulder if s > 0 else math.pi-shoulder
+            end = 0.0 if s > 0 else math.pi
+            power = 2.0/2.1
+            ribs.append([
+                Vector((
+                    width*math.copysign(abs(math.cos(start+(end-start)*i/32))**power,
+                                        math.cos(start+(end-start)*i/32)),
+                    y,
+                    base+(crown-base)*abs(math.sin(start+(end-start)*i/32))**power,
+                ))
+                for i in range(33)
+            ])
         quarters.append(skin("Perspex quarter",ribs))
-        pipe("Windscreen quarter sill", [row[0] for row in ribs], .008,black,3)
-        pipe("Windscreen quarter shoulder", [row[-1] for row in ribs], .005,black,3)
+        pipe("Windscreen quarter sill", [row[-1] for row in ribs], .008,black,3)
+        pipe("Windscreen quarter shoulder", [row[0] for row in ribs], .005,black,3)
         track = [ring[0 if s > 0 else -1] for ring in rings]
         pipe("Canopy slide track", track, .010,black,3)
-        base = [row[0] for row in ribs]
+        base = [row[-1] for row in ribs]
         wall_top = [(s*wall_x(p.y,.486), min(p.y,.66), .486) for p in base]
         skin_thickness(mesh("Windscreen sill fairing", [*base, *wall_top],
                             [(i, i+1, len(base)+i+1, len(base)+i)
