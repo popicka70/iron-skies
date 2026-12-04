@@ -21,6 +21,7 @@ published dimensions. They override any drawing or photo measurement.
 | Spitfire LF Mk IX | 11.23 m | 9.47 m | 3.86 m | 22.49 m² | four-blade prop; LF = low-altitude Merlin 66 |
 | Spitfire F Mk XIVe | 11.23 m (36 ft 10 in) | 9.96 m (32 ft 8 in) | 3.86 m (12 ft 8 in) three-point tail-down; 2.43 m level silhouette | 22.49 m² | Griffon 65, 2,035 hp; five-blade Rotol 3.18 m (10 ft 5 in); enlarged fin/rudder; 2 × 20 mm + 2 × .50; full-span E wing |
 | Bf 109 G-6 | 9.92 m | 9.02 m | 2.60 m | 16.10 m² | Erla canopy on late G-6; MG 131 bulges |
+| Bf 109 K-4 | 9.92 m | 9.02 m | 2.35 m published tail-down (2.6 m in some summaries); 3.27 m model with the prop/gear | 16.08 m² | DB 605 DB with MW 50; tall wooden fin/rudder; retractable long tail wheel; no G-6 Beulen |
 | Ju 88 A-4 | 20.10 m | 14.36 m | 5.07 m | 54.70 m² | twin Jumo 211J; shortened wings vs A-1 |
 | P-51D-25 Mustang | 11.28 m | 9.83 m | 4.08 m | 21.83 m² | Packard V-1650-7; laminar wing; bubble canopy |
 | Fw 190 A-8 | 10.51 m | 9.00 m | 3.95 m published; 3.05 m modelled over the wheels with the prop disc | 18.30 m² | BMW 801 D-2 radial; bubble canopy; ETC 501 rack |
@@ -231,6 +232,32 @@ raked frames, and the pitot/mast/gear geometry were corrected. Remaining accepte
 deviations: bulges are teardrop lofts (true teardrop cross-section), the tail cone
 sheds into the rudder slightly ahead of the drawing's hinge line, and the model
 keeps the blockout tailplane incidence.
+
+## Messerschmitt Bf 109 K-4
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| Wikimedia Commons, `File:Messerschmitt Bf 109 K-4 3-seiten neu.jpg` — https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg | side, plan and front silhouette; tall wooden fin/rudder, Erla hood, retractable tail wheel, broad main wheels | **CC BY-SA 2.0 de** (Björn Huber) | yes, `docs/art/reference/bf109-k4/` with `.LICENSE` | recorded exception: no public-domain/CC0 K-4 3-view exists (FM 30-30 carries the G only); owner accepted CC BY-SA for the Bf 109 family 2026-11-28. Drawing 6340 × 4457 px. |
+| `File:Bf109K-4 Gelbe1 JG3 kl96.jpg` — https://commons.wikimedia.org/wiki/File:Bf109K-4_Gelbe1_JG3_kl96.jpg | paint reference: 11./JG 3 "Gelbe 1", Uffz. Martin Deskau, Pasewalk, April 1945, RLM 81/82/76 | CC BY-SA 3.0 (Herbert Ringlstetter) | no | reference-only; the scheme is data, not traced artwork. The tail swastika shown in the profile is omitted per repo rule. |
+| DCS Bf 109 K-4 manual pp. 26–28 | dimensions, weights, engine ratings, armament | publisher copyright | no | cited in `game/assets/aircraft/bf109-k4/validation.md` |
+| IL-2 Sturmovik K-4 data sheet — https://il2sturmovik.com/museum/fighters/bf-109-k-4 | speed/climb/stall/turn anchors | site copyright | no | cited in validation.md |
+| Bf 109 K-4 Flugzeug-Handbuch, Part 9A (General Equipment), §I.10 — English translation, https://aviationarchaeology.gr/wp-content/uploads/2014/07/Bf-109k-4_english.pdf | cockpit equipment: MW 50 feed-pressure gauge on the instrument panel frame | primary source (translation; site copyright) | no | "Pressure Gauge for MW Installation ... positioned on the upper right of the instrument panel frame"; the surviving panel and DCS place it on the left, so the model uses the left and records the conflict. |
+| Wikimedia Commons, `File:Messerschmitt Bf-109G-10 Full Scale Mockup.jpg` — https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf-109G-10_Full_Scale_Mockup.jpg | Erla hood framing and rear metal fairing on a late 109 | CC BY 2.0 (Eric Friedebach) | no | visual reference only; the K-4 drawing remains the shape authority. |
+
+Measured (2026-12-04): model span 9.92 m, length 9.02 m, height 3.27 m to
+the fin top with the gear and prop; blueprint side/top IoU **0.940/0.947**
+(front 0.988 reported only); fuselage 0.84 m wide; fin/rudder z 0.25–1.77 m.
+The K-4 is not a re-badged G-6: the taller wooden fin/rudder, smooth K-series
+cowl without Beulen, larger main wheels and fairings, retractable long tail
+wheel, relocated radio hatch/DF loop and MK 108 muzzle are modelled from the
+drawing and the published variant arrangement. The exterior is the Erla
+panelled hood (flat sides, crowned roof, windscreen bow, hood rear bow and sill
+rails; no birdcage) with the metal rear fairing; the cockpit uses the same ring
+(2.50 mm frame/pane gate) and the MW 50 gauge is on the panel's upper left.
+The drawing's fuselage frame stations are ~0.5–0.6 m apart; the model omits the
+baked fuselage panel lines because the bake produced a false diagonal X, uses a
+normal-map-free airframe material on the three fuselage lofts, and keeps the
+wing/tail surface lines.
 
 ## Junkers Ju 88 A-4
 

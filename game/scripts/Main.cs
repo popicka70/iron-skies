@@ -3561,7 +3561,7 @@ public partial class Main : Node3D
             }
 
             var visual = new AircraftVisual();
-            visual.Build(_definition.Id, _definition.Id == "bf109-g6"
+            visual.Build(_definition.Id, _definition.Id is "bf109-g6" or "bf109-k4"
                 ? new Color(0.42f, 0.44f, 0.42f)
                 : new Color(0.20f, 0.27f, 0.17f));
             AddChild(visual);
@@ -3693,7 +3693,7 @@ public partial class Main : Node3D
             };
 
             var visual = new AircraftVisual();
-            visual.Build(_aiDefinition.Id, _aiDefinition.Id == "bf109-g6"
+            visual.Build(_aiDefinition.Id, _aiDefinition.Id is "bf109-g6" or "bf109-k4"
                 ? new Color(0.42f, 0.44f, 0.42f)
                 : new Color(0.20f, 0.27f, 0.17f));
             AddChild(visual);
@@ -4144,7 +4144,7 @@ public partial class Main : Node3D
     /// </summary>
     private static string EnemyAircraftFor(string playerAircraft) => playerAircraft switch
     {
-        "bf109-g6" or "fw190-a8" or "fw190-d9" => "spitfire-mk9",
+        "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" => "spitfire-mk9",
         "p51d-25" => "fw190-a8",
         "p47d-25" => "bf109-g6",
         "typhoon-1b" => "fw190-a8",
@@ -4293,7 +4293,7 @@ public partial class Main : Node3D
     private void BuildAircraft()
     {
         _aircraft = new AircraftVisual();
-        _aircraft.Build(_definition.Id, _definition.Id == "bf109-g6"
+        _aircraft.Build(_definition.Id, _definition.Id is "bf109-g6" or "bf109-k4"
             ? new Color(0.42f, 0.44f, 0.42f)
             : new Color(0.20f, 0.27f, 0.17f));
         AddChild(_aircraft);

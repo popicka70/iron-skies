@@ -58,6 +58,10 @@ missing.
 
 *Bf 109 G-6: squared wingtips, Erla canopy, MG 131 cowl bulges, RLM 74/75/76.*
 
+![Bf 109 K-4 art pass](docs/media/aircraft/bf109-k4.jpg)
+
+*Bf 109 K-4: tall wooden fin, Erla hood, retractable tail wheel, RLM 81/82/76 and 11./JG 3 markings.*
+
 ![Ju 88 A-4 art pass](docs/media/aircraft/ju88-a4.jpg)
 
 *Ju 88 A-4: twin Jumo nacelles, greenhouse nose, Bola gondola, RLM 70/71/65.*

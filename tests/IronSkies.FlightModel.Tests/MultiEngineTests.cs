@@ -20,6 +20,7 @@ public sealed class MultiEngineTests
     [Theory]
     [InlineData("spitfire-mk9", 0xBD4D90F7D30AAA90UL)]
     [InlineData("bf109-g6", 0x52BE228123B69758UL)]
+    [InlineData("bf109-k4", 0x7D32084B2731BB61UL)]
     [InlineData("p51d-25", 0xF38930D1D5535952UL)]
     [InlineData("fw190-a8", 0xE9FA4B19091110EFUL)]
     [InlineData("p47d-25", 0x0A80BAA8975B6AE7UL)]

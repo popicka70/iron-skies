@@ -37,6 +37,7 @@ public sealed partial class DamageDecals : Node3D
         _anchors.AddRange(aircraftId switch
         {
             "bf109-g6" => Bf109Anchors(),
+            "bf109-k4" => Bf109K4Anchors(),
             "ju88-a4" => Ju88Anchors(),
             "c47" => C47Anchors(),
             "b26b" => B26bAnchors(),
@@ -208,6 +209,22 @@ public sealed partial class DamageDecals : Node3D
         new Anchor(new Vector3(0.36f, 0.38f, 0.00f), Vector3.Right, 0.17f),
         new Anchor(new Vector3(-0.25f, 0.48f, 1.90f), Vector3.Left, 0.14f),
         new Anchor(new Vector3(0.25f, 0.48f, 1.90f), Vector3.Right, 0.14f),
+        new Anchor(new Vector3(-1.35f, 0.05f, -0.40f), Vector3.Up, 0.18f),
+        new Anchor(new Vector3(1.35f, 0.05f, -0.40f), Vector3.Up, 0.18f),
+        new Anchor(new Vector3(-0.65f, 0.08f, -0.30f), Vector3.Up, 0.15f),
+        new Anchor(new Vector3(0.65f, 0.08f, -0.30f), Vector3.Up, 0.15f),
+    };
+
+    private static Anchor[] Bf109K4Anchors() => new[]
+    {
+        // K-4: same 0.84 m-wide fuselage; the longer nose and taller fin move
+        // the forward/aft anchors slightly. Godot +X right, +Y up, -Z forward.
+        new Anchor(new Vector3(-0.34f, 0.30f, -2.75f), Vector3.Left, 0.15f),
+        new Anchor(new Vector3(0.34f, 0.30f, -2.75f), Vector3.Right, 0.15f),
+        new Anchor(new Vector3(-0.38f, 0.38f, 0.00f), Vector3.Left, 0.17f),
+        new Anchor(new Vector3(0.38f, 0.38f, 0.00f), Vector3.Right, 0.17f),
+        new Anchor(new Vector3(-0.26f, 0.50f, 1.95f), Vector3.Left, 0.14f),
+        new Anchor(new Vector3(0.26f, 0.50f, 1.95f), Vector3.Right, 0.14f),
         new Anchor(new Vector3(-1.35f, 0.05f, -0.40f), Vector3.Up, 0.18f),
         new Anchor(new Vector3(1.35f, 0.05f, -0.40f), Vector3.Up, 0.18f),
         new Anchor(new Vector3(-0.65f, 0.08f, -0.30f), Vector3.Up, 0.15f),

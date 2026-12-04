@@ -293,6 +293,7 @@ public sealed partial class AircraftVisual : Node3D
         float length = _aircraftId switch
         {
             "bf109-g6" => 9.07f,
+            "bf109-k4" => 9.02f,
             "ju88-a4" => 14.36f,
             "c47" => 19.43f,
             "b26b" => 17.726f,
@@ -334,6 +335,7 @@ public sealed partial class AircraftVisual : Node3D
         float radius = _aircraftId switch
         {
             "bf109-g6" => 1.54f,
+            "bf109-k4" => 1.52f,
             "ju88-a4" => 1.70f,
             "c47" => 1.7525f,
             "b26b" => 2.055f,
@@ -552,7 +554,7 @@ public sealed partial class AircraftVisual : Node3D
                 _heroCockpit = SpitfireMk14Cockpit.Load(
                     this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb");
             }
-            else if (_aircraftId is "bf109-g6" or "fw190-a8" or "fw190-d9" or "p51d-25" or "p47d-25" or "typhoon-1b")
+            else if (_aircraftId is "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "p51d-25" or "p47d-25" or "typhoon-1b")
             {
                 _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
             }
