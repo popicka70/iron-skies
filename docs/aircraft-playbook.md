@@ -412,12 +412,12 @@ sim.x = blender.y,  sim.y = blender.x,  sim.z = -blender.z
 ```
 
 Gear contacts are `[x forward, y right, z down]`; the visual wheels must sit on
-them. Tier A models use the fixed cockpit eye as their visual frame, which on a
-long-cockpit type can be well behind the real CoG (the P-47's eye is ~2 m aft);
-document and test that frame-specific gear compromise. Tier B has no cockpit
-anchor: put the origin at the real CoG and derive engine arms, contacts and all
-other body-frame positions directly from the drawing (the Ju 88, C-47 and B-26B
-precedent). Check the ground angle and takeoff trace, not just the silhouette.
+them. Keep the model origin at the CoG for new airframes and derive the engine
+arms, contacts and other body-frame positions there. For Tier A with column 7
+deferred, set the fallback eye separately in `Main.cs` (Me 262 and Mosquito).
+Some older Tier A models use the fixed eye as their visual datum (the P-47's eye
+is ~2 m aft of the CoG); document and test any such frame-specific compromise.
+Check the ground angle and takeoff trace, not just the silhouette.
 
 ### 5.2 Aero table
 
@@ -429,12 +429,12 @@ source of truth. Do **not** copy another aircraft's table.
 
 ### 5.3 Power curve
 
-Use published power by altitude. One curve is often a compromise: the sim has
-no separate take-off/climb/combat rating and its over-boost timer only engages
-above 55 inHg. Pick the curve that matches the documented speed/climb for the
-same rating, and record the compromise in `validation.md`. For a take-off/emergency
-rating below 55 inHg (e.g. BMW 801 1.42 ata = 42 inHg, C3 1.65 ata = 48.7 inHg),
-the C3 increase is **not** modelled.
+Use published power by altitude. Piston engines can specify `superchargerGears`
+and an optional, altitude/time-limited `takeoffPowerW`. There is no independent
+climb-rating curve: match the documented boost, RPM and supercharger gear in
+comparisons, and record any power scaling or other compromises in `validation.md`.
+The separate over-boost timer only engages above 55 inHg; a lower manifold
+pressure does not by itself enable a distinct emergency rating.
 
 ### 5.4 `validation.md`
 
