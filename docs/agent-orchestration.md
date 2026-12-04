@@ -230,7 +230,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Propeller efficiency | `iron-skies-wt/prop-eff` / `feature/0012-prop-efficiency` | L ernie | `prop-efficiency.md` | optional η(J) schedule (absent = bit-identical); Spitfire XIV climb inside ±5 %. (Supercharger gearbox merged `90f063a`; XIV climb tolerance restored to ±5 % — failing at +7.7 %) |
 | Startup streaming stall | `iron-skies-wt/stream-stall` / `fix/stream-stall` | L ernie | `stream-stall.md` | seconds 5–9 and 13–18 after a spawn at 33 ms (vsync 30 fps) while streaming; per-subsystem trace, global streaming budget. (S2b gunners merged `3a421fe`: gunner visuals cost 0 ms) |
 | Take-off validation | `iron-skies-wt/takeoff-val` / `feature/0011-takeoff-validation` | P `mai-code-2` (cap 300) | `takeoff-validation.md` | column 5 for B-26B (unticked), A-20G, He 111, Tempest V against cited runs. (Torque pilot merged `000159b`: default golden 612 m; torque on for Spitfire/Typhoon/Bf 109) |
-| B-24J (W2-09) | `iron-skies-wt/b24j` / `feature/0011-b24j` | P+ Sol (cap 800) | `b24j.md` | moved to Sol while DeepSeek is at the Ollama weekly limit; signature-feature checklist. (Ju 52 merged `28221b5`: Sol round 2, columns 1–6/8) |
+| Halifax B.III (W2-10) | `iron-skies-wt/halifax-b3` / `feature/0011-halifax-b3` | P+ Sol (cap 800) | `halifax-b3.md` | tier B, signature checklist (Hercules radials, D-type twin fins, Perspex nose, BP turrets). (B-24J merged `0fefec8`: columns 1–4/6/8; draw-call follow-up) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
