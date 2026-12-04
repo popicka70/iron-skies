@@ -125,6 +125,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         public int TargetSize { get; init; }
         public int Size { get; init; }
         public int Coverage { get; init; }
+        public int CoarseCoverage { get; init; }
         public double PrepareMilliseconds { get; init; }
         public long QueuedTimestamp { get; init; }
     }
@@ -260,6 +261,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
     public Texture2D? DetailOrthoTexture { get; private set; }
     public Vector4 DetailOrthoRect { get; private set; }
     public int DetailOrthoCoverage { get; private set; }
+    public int DetailOrthoCoarseCoverage { get; private set; }
     public bool DetailOrthoChanged { get; private set; }
     public int LandTileCount => _catalogByKey.Count;
     public HeightTileCatalog Catalog => _catalog;
@@ -628,12 +630,13 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
 
     private bool TryDecodeOrtho(
         int tileX, int tileY, out Image? stitched, out int target, out int size,
-        out int coverage)
+        out int coverage, out int coarseCoverage)
     {
         stitched = null;
         target = 0;
         size = 0;
         coverage = 0;
+        coarseCoverage = 0;
 
         var images = new Image?[9];
         for (int oy = -1; oy <= 1; oy++)
@@ -680,6 +683,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                 continue;
             if (tile.GetWidth() != target)
             {
+                coarseCoverage |= 1 << i;
                 tile.Resize(target, target, Image.Interpolation.Bilinear);
             }
 
@@ -700,6 +704,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         long applyStart = Stopwatch.GetTimestamp();
         DetailOrthoTexture = result.Texture;
         DetailOrthoCoverage = result.Coverage;
+        DetailOrthoCoarseCoverage = result.CoarseCoverage;
         _orthoAppliedX = result.TileX;
         _orthoAppliedY = result.TileY;
 
@@ -715,7 +720,8 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
 
         GD.Print($"ortho 3×3: {result.TileX},{result.TileY} ({result.TargetSize} px/tile, {result.Size}², "
                  + $"{result.Size * (double)result.Size * 3.0 / (1024.0 * 1024.0):0.0} MB, "
-                 + $"coverage 0x{result.Coverage:X3}) prepare {result.PrepareMilliseconds:0} ms, "
+                 + $"coverage 0x{result.Coverage:X3}, coarse 0x{result.CoarseCoverage:X3}) "
+                 + $"prepare {result.PrepareMilliseconds:0} ms, "
                  + $"apply {ElapsedMilliseconds(applyStart):0} ms, "
                  + $"latency {ElapsedMilliseconds(result.QueuedTimestamp):0} ms");
     }
@@ -872,7 +878,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         try
         {
             if (TryDecodeOrtho(work.TileX, work.TileY, out Image? image,
-                    out int target, out int size, out int coverage))
+                    out int target, out int size, out int coverage, out int coarseCoverage))
             {
                 Texture2D texture = CreateOrthoTexture(image!);
                 _orthoResults.Enqueue(new OrthoResult
@@ -884,6 +890,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                     TargetSize = target,
                     Size = size,
                     Coverage = coverage,
+                    CoarseCoverage = coarseCoverage,
                     PrepareMilliseconds = ElapsedMilliseconds(start),
                     QueuedTimestamp = work.QueuedTimestamp,
                 });

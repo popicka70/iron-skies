@@ -148,7 +148,9 @@ fetch → clip/reproject → heightmap LOD pyramid → derivatives (normals, slo
   [ADR-0008](../adr/0008-ortho-imagery-source.md). Mixed 30 m and 120 m tiles are
   stitched at the finest resolution present and filtered anisotropically. A 9-bit
   mask records which cells decoded. Each edge bordering a gap feathers to the
-  next coarser imagery, rather than dropping the whole inset.
+  next coarser imagery, rather than dropping the whole inset. At a mixed-resolution
+  edge, only the fine side feathers its mip footprint toward the 120 m imagery
+  over the last 9% of the tile; the interior keeps its native detail.
   On the client, one background thread reads and decompresses height tiles and
   stitches the ortho inset; finished work is applied on the main thread. The next
   ring's tiles are prefetched within 8 km of a tile boundary, in the direction of

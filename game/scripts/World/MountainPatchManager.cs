@@ -156,6 +156,7 @@ public sealed class MountainPatchManager : ITerrainSource
     public Texture2D? DetailOrthoTexture => _detail?.DetailOrthoTexture;
     public Vector4 DetailOrthoRect => _detail?.DetailOrthoRect ?? Vector4.Zero;
     public int DetailOrthoCoverage => _detail?.DetailOrthoCoverage ?? 0;
+    public int DetailOrthoCoarseCoverage => _detail?.DetailOrthoCoarseCoverage ?? 0;
     public int ResidentDetailTileCount => _detail?.ResidentTileCount ?? 0;
     public double ResidentDetailMegabytes => _detail?.ResidentMegabytes ?? 0.0;
     public TiledDetailTerrain? Detail => _detail;

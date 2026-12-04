@@ -44,6 +44,7 @@ uniform sampler2D detail_tex : source_color, filter_linear_mipmap_anisotropic, r
 uniform vec4 detail_rect = vec4(-32000.0, -32000.0, 64000.0, 64000.0);
 uniform float detail_enabled = 0.0;
 uniform int ortho_tile_coverage = 0;
+uniform int ortho_coarse_tiles = 0;
 uniform sampler2D local_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 local_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
 uniform float local_enabled = 0.0;
@@ -101,25 +102,42 @@ float inset_weight(vec2 uv, float feather) {
     return weight.x * weight.y;
 }
 
-bool detail_present(ivec2 cell) {
+bool detail_in_mask(ivec2 cell, int mask) {
     if (any(lessThan(cell, ivec2(0))) || any(greaterThan(cell, ivec2(2))))
         return false;
-    return (ortho_tile_coverage & (1 << (cell.y * 3 + cell.x))) != 0;
+    return (mask & (1 << (cell.y * 3 + cell.x))) != 0;
 }
 
 float detail_tile_weight(vec2 uv) {
     vec2 grid = uv * 3.0;
     ivec2 cell = ivec2(floor(grid));
-    if (!detail_present(cell))
+    if (!detail_in_mask(cell, ortho_tile_coverage))
         return 0.0;
     vec2 inner = fract(grid);
     ivec2 side = ivec2(inner.x < 0.5 ? -1 : 1, inner.y < 0.5 ? -1 : 1);
     vec2 edge = min(inner, 1.0 - inner);
     vec2 feather = smoothstep(vec2(0.0), vec2(0.09), edge);
-    float x = detail_present(cell + ivec2(side.x, 0)) ? 1.0 : feather.x;
-    float y = detail_present(cell + ivec2(0, side.y)) ? 1.0 : feather.y;
-    float corner = detail_present(cell + side) ? 1.0 : max(feather.x, feather.y);
+    float x = detail_in_mask(cell + ivec2(side.x, 0), ortho_tile_coverage) ? 1.0 : feather.x;
+    float y = detail_in_mask(cell + ivec2(0, side.y), ortho_tile_coverage) ? 1.0 : feather.y;
+    float corner = detail_in_mask(cell + side, ortho_tile_coverage) ? 1.0 : max(feather.x, feather.y);
     return min(min(x, y), corner);
+}
+
+float detail_coarse_edge(vec2 uv) {
+    vec2 grid = uv * 3.0;
+    vec2 inner = fract(grid);
+    vec2 edge = min(inner, 1.0 - inner);
+    if (min(edge.x, edge.y) >= 0.09)
+        return 0.0;
+    ivec2 cell = ivec2(floor(grid));
+    if (detail_in_mask(cell, ortho_coarse_tiles))
+        return 0.0;
+    ivec2 side = ivec2(inner.x < 0.5 ? -1 : 1, inner.y < 0.5 ? -1 : 1);
+    vec2 feather = 1.0 - smoothstep(vec2(0.0), vec2(0.09), edge);
+    float x = detail_in_mask(cell + ivec2(side.x, 0), ortho_coarse_tiles) ? feather.x : 0.0;
+    float y = detail_in_mask(cell + ivec2(0, side.y), ortho_coarse_tiles) ? feather.y : 0.0;
+    float corner = detail_in_mask(cell + side, ortho_coarse_tiles) ? min(feather.x, feather.y) : 0.0;
+    return max(max(x, y), corner);
 }
 
 void vertex() {
@@ -189,7 +207,20 @@ void fragment() {
         albedo = mix(albedo, mid, mid_weight);
     }
     if (local_weight < 1.0 && detail_weight > 0.0) {
-        vec3 detail = textureGrad(detail_tex, detail_uv, dx / detail_rect.zw, dy / detail_rect.zw).rgb;
+        vec2 detail_dx = dx / detail_rect.zw;
+        vec2 detail_dy = dy / detail_rect.zw;
+        // The native 120 m neighbour already has lower bandwidth. Fade the
+        // 30 m side to that bandwidth without adding a second texture sample.
+        if (ortho_coarse_tiles != 0) {
+            float feather = detail_coarse_edge(detail_uv);
+            if (feather > 0.0) {
+                float footprint = sqrt(max(dot(dx, dx), dot(dy, dy)));
+                float bias = mix(1.0, max(1.0, 120.0 / max(footprint, 1.0)), feather);
+                detail_dx *= bias;
+                detail_dy *= bias;
+            }
+        }
+        vec3 detail = textureGrad(detail_tex, detail_uv, detail_dx, detail_dy).rgb;
         albedo = mix(albedo, detail, detail_weight);
     }
     if (local_weight > 0.0) {
