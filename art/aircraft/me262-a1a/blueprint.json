@@ -1,0 +1,99 @@
+{
+  "source": "build/blueprint-src/me262-a1a/me262-a1a-top-clean.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:U.S._Army-Navy_Journal_Of_Recognition_-_1944_September,_October,_November,_December_(IA_USANJOR194409).pdf",
+  "author": "U.S. Army-Navy Journal of Recognition, September-December 1944, p. 11 (U.S. War and Navy Departments, Bureau of Aeronautics)",
+  "license": "Public domain (U.S. Government work)",
+  "note": "Solid three-view silhouette from the U.S. Army-Navy Journal of Recognition (September-December 1944, page 11); the panel prints span 40 ft 3 in and length 35 ft 5 in. The committed view crops are exact subsets of the committed panel: the plan is rotated to nose-right/span-up, the side is mirrored to nose-right, so no extractor rotate/flip is needed. Masks are flood fills of the drawing's own solid ink (no typed silhouette_polygon, no variant band). The side source erases the top plan's tail cone that protrudes into its crop (50 x 30 px = 0.35 x 0.21 m at 141 px/m). Source crop is page 11 at 300 dpi; upsample 2 gives ~120-140 px/m.",
+  "threshold": 150,
+  "upsample": 2,
+  "close_px": 0,
+  "blob_min_px": 0,
+  "clean": {
+    "input": "docs/art/reference/me262-a1a/me262-a1a-top.png",
+    "output": "build/blueprint-src/me262-a1a/me262-a1a-top-clean.png",
+    "ops": [
+      {
+        "rect": [
+          0,
+          702,
+          628,
+          705
+        ],
+        "why": "erase the panel's right border that lands on the rotated top view's bottom edge"
+      },
+      {
+        "rect": [
+          625,
+          0,
+          628,
+          705
+        ],
+        "why": "erase the panel's crop frame at the top view's right edge"
+      }
+    ]
+  },
+  "clean_sources": [
+    {
+      "input": "docs/art/reference/me262-a1a/me262-a1a-side.png",
+      "output": "build/blueprint-src/me262-a1a/me262-a1a-side-clean.png",
+      "ops": [
+        {
+          "rect": [
+            310,
+            0,
+            360,
+            30
+          ],
+          "why": "erase the top plan's tail cone that protrudes into the side crop; 50 x 30 px = 0.35 x 0.21 m at 141 px/m"
+        },
+        {
+          "rect": [
+            0,
+            200,
+            705,
+            203
+          ],
+          "why": "erase the panel frame/label line at the side view's bottom edge"
+        },
+        {
+          "rect": [
+            702,
+            0,
+            705,
+            203
+          ],
+          "why": "erase the panel frame at the side view's right edge"
+        }
+      ]
+    }
+  ],
+  "views": {
+    "side": {
+      "source": "build/blueprint-src/me262-a1a/me262-a1a-side-clean.png",
+      "crop": [
+        0,
+        0,
+        1410,
+        406
+      ],
+      "length_m": 10.6,
+      "close_px": 10,
+      "fill_holes": true,
+      "mask_blob_min_px": 400
+    },
+    "top": {
+      "crop": [
+        0,
+        0,
+        1256,
+        1410
+      ],
+      "length_m": 10.6,
+      "span_m": 12.6,
+      "close_px": 8,
+      "fill_holes": true,
+      "mask_blob_min_px": 400,
+      "rotate_deg": 1.1
+    }
+  }
+}

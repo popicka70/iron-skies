@@ -162,6 +162,16 @@ REQUIRED_NODES = {
         "GearMainL", "GearMainR", "GearTail",
         "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
     ],
+    "me262-a1a": [
+        # Jet fighter, tier A with column 7 deferred: PropellerL/R are the
+        # compressor faces, the canopy/fixed glazing is exterior geometry and
+        # the fallback CockpitInterior is the open hero-cockpit hook.
+        "PropellerL", "PropellerR",
+        "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
 }
 
 
