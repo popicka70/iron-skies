@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Capture fixed flight routes from the normal cockpit, with matched telemetry."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+
+from rasterio.warp import transform
+
+from structures_common import CRS, ORIGIN_EASTING, ORIGIN_NORTHING, ROOT
+
+# Start and bearing of the existing deterministic AGL fly-through.
+ROUTES = {
+    "seine": ((2.28, 48.91), (1.09, 49.435)),
+    "rhine": ((6.99, 50.902), (6.81, 51.07)),
+    "thames": ((-0.090, 51.498), (0.32, 51.52)),
+    "loire": ((0.79, 47.411), (0.25, 47.296)),
+    "meuse": ((4.82, 49.894), (4.72, 50.116)),
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--project", type=Path, default=ROOT / "game")
+    parser.add_argument("--route", choices=ROUTES, action="append")
+    parser.add_argument("--altitude", type=int, choices=(300, 1000, 3000), action="append")
+    args = parser.parse_args()
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, XDG_DATA_HOME=str(output / "user-data"))
+    for route in args.route or ROUTES:
+        start, target = ROUTES[route]
+        x, y = transform("EPSG:4326", CRS, [start[0], target[0]], [start[1], target[1]])
+        points = [[e - ORIGIN_EASTING, n - ORIGIN_NORTHING] for e, n in zip(x, y)]
+        for altitude in args.altitude or (300, 1000, 3000):
+            stem = output / f"{route}-{altitude}"
+            path = stem.with_suffix(".json")
+            path.write_text(json.dumps({
+                "theatre": "europe-1944", "agl_m": altitude, "speed_ms": 120,
+                "paths": [{"name": route, "points": points}],
+            }))
+            subprocess.run(["pgrep", "-fa", r"^([^ ]*/)?godot.*europe-1944"], check=False)
+            with stem.with_suffix(".log").open("w") as log:
+                subprocess.run([
+                    "flock", "/tmp/iron-skies-gpu.lock", "timeout", "180", "godot",
+                    "--path", str(args.project.resolve()), "--resolution", "1280x720",
+                    "--disable-vsync",
+                    "scenes/Main.tscn", "--", "--no-fullscreen", "--theatre", "europe-1944",
+                    "--structures-test", str(path), "--start-location", "airfield",
+                    "--camera", "cockpit", "--lock-cockpit-look", "--look-pitch", "-0.14",
+                    "--no-hud", "--telemetry", "--screenshot", str(stem.with_suffix(".png")),
+                    "--screenshot-delay", "12",
+                ], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+            if not stem.with_suffix(".png").is_file():
+                raise RuntimeError(f"No screenshot written; see {stem.with_suffix('.log')}")
+
+
+if __name__ == "__main__":
+    main()
