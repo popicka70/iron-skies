@@ -4570,7 +4570,8 @@ public partial class Main : Node3D
     /// </summary>
     private static string EnemyAircraftFor(string playerAircraft) => playerAircraft switch
     {
-        "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4" => "spitfire-mk9",
+        "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
+            or "ar234-b2" => "spitfire-mk9",
         "p51d-25" => "fw190-a8",
         "p47d-25" => "bf109-g6",
         "typhoon-1b" => "fw190-a8",
@@ -5227,6 +5228,8 @@ public partial class Main : Node3D
                 // Tier B has no interior. Place the fallback eye just ahead of the opaque glazing.
                 "b24j" => (-4.35f, 1.39f),
                 "halifax-b3" => (-5.14f, 1.37f),
+                // Ar 234 B-2: the glazed nose cockpit sits ~3.55 m ahead of the CoG.
+                "ar234-b2" => (-3.55f, 0.55f),
                 "p51d-25" when heroCockpit => (0.10f, 0.748f),
                 "p47d-25" when heroCockpit => (0.16f, 0.485f),
                 "typhoon-1b" when heroCockpit => (0.27f, 0.660f),
