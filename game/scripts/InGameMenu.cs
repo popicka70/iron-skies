@@ -235,6 +235,14 @@ public sealed partial class InGameMenu : CanvasLayer
         Continued?.Invoke();
     }
 
+    public void Continue()
+    {
+        if (IsOpen && !_confirmation.Visible)
+        {
+            ContinueFlight();
+        }
+    }
+
     private void Confirm(string message, Action action)
     {
         _pendingAction = action;
