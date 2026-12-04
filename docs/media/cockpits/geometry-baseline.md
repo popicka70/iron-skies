@@ -13,14 +13,14 @@ Generated after the orchestrator's main merge and Astra's rebuilt Spitfire IX ex
 | bf109-k4 | **0 (2 baseline)** | PASS 2.50 mm | PASS 9.28 mm | PASS | PASS | PASS |
 | fw190-a8 | **0 (18 baseline)** | PASS 8.42 mm | PASS 17.56 mm | PASS | PASS | PASS 0.00/17.50 mm |
 | fw190-d9 | **0 (18 baseline)** | PASS 0.00 mm | PASS 29.99 mm | PASS | PASS | PASS 0.00/17.50 mm |
-| p51d-25 | 18 | FAIL 29.03 mm | FAIL 3 | FAIL 9 parts | FAIL 3 parts | PASS |
-| p47d-25 | 11 | FAIL 12.61 mm | FAIL 2 | FAIL 4 parts | FAIL 3 parts | FAIL 1 |
+| p51d-25 | **0 (18 baseline)** | PASS 1.90 mm | PASS 5.56 mm | PASS | PASS | PASS 10.00/2.50 mm |
+| p47d-25 | **0 (11 baseline)** | PASS 0.00 mm | PASS 7.42 mm | PASS | PASS | PASS 16.88 deg |
 | typhoon-1b | 15 | FAIL 14.99 mm | PASS | FAIL 8 parts | FAIL 3 parts | FAIL 1 |
 
 ## What changed from round 1
 
 - Export keeps an `_PART_ID` glTF vertex attribute and a compact `<id>_cockpit_parts.json` sidecar. The checker restores the pre-join authored name, then applies every gate per part. Rivets, screws, labels, needles and other TOML-declared detail are not standalone support failures.
-- All ten rebuilt cockpit GLBs have identical pre/post `POSITION` and index accessor bytes. `python3 tools/check_cockpit_parts.py <before> <after>` prints `_PART_ID present`, identical SHA-256 values and zero unknown part names. After the Fw geometry fix, authored-part counts are 1,610 (IX), 1,605 (XIV), 1,621 (Tempest), 1,260/1,528 (G-6/K-4), 813 (A-8), 773 (D-9), 738 (P-51D), 734 (P-47D) and 483 (Typhoon).
+- All ten rebuilt cockpit GLBs have identical pre/post `POSITION` and index accessor bytes. `python3 tools/check_cockpit_parts.py <before> <after>` prints `_PART_ID present`, identical SHA-256 values and zero unknown part names. After the US geometry fix, authored-part counts are 1,610 (IX), 1,605 (XIV), 1,621 (Tempest), 1,260/1,528 (G-6/K-4), 813 (A-8), 773 (D-9), 720 (P-51D), 694 (P-47D) and 483 (Typhoon).
 - Glazing classification now follows the authored builder: A-8/D-9 `ArmourPane` is **internal** and measured to `Windscreen armour rebate`, while hood and quarter panes remain measured to LOD0 `Canopy`. The D-9 90.60 mm result is therefore the pane's real 100 mm offset from its own rebate, not a 104 mm canopy false positive.
 - Skin tests no longer use parity on the open shells. Twenty-four exterior viewpoints (12 azimuths × two elevations) ray-cast to part samples; hits through `Canopy` are excluded and a view is a penetration only when the part remains visibly unoccluded outside the shell by >5 mm. The configured inner cockpit volume avoids treating the intended cutaway interior as an exterior sample. Frame/glazing objects are de-duplicated into their own gates.
 - The console and JSON now report `defect_count` in authored parts. Red overlays are created only for the ranked defects. The refreshed crops use the authored-part bounding box from the forward/aft pilot eye, then dim everything except the red defect.
@@ -229,11 +229,15 @@ calibration evidence.
 | 17 | `Loom behind console.004` | `floating_parts` | 5.34 mm | 5.00 mm | [view](geometry/fw190-d9-defects/17-loom-behind-console-004.jpg) |
 | 18 | `ReflectorPane` | `pilot_clearance_view` | 17.50 mm | 25.00 mm | [view](geometry/fw190-d9-defects/18-reflectorpane.jpg) |
 
-### p51d-25 — 18 authored-part defects
+### p51d-25 — 0 defects (18 baseline)
 
 The crops isolate trim/release/control support gaps, the windscreen seal/rail skin view, 29.03 mm armour glazing, 48.21 mm rail sections and the 50.60 mm instrument visor. Pilot clearance, sight and panel checks pass.
 
 [pilot](geometry/p51d-25-pilot.jpg) · [top](geometry/p51d-25-top.jpg) · [side](geometry/p51d-25-side.jpg)
+
+**Resolved 2026-12-04.** The final gate has zero failures: glazing 1.90 mm,
+frame section worst 5.56 mm, floating/skin PASS, sight 10.00/2.50 mm. The
+historical ranking remains below with the exact source of each fix.
 
 | Rank | Part | Check | Measured | Threshold | Crop |
 | ---: | --- | --- | ---: | ---: | --- |
@@ -256,11 +260,30 @@ The crops isolate trim/release/control support gaps, the windscreen seal/rail sk
 | 17 | `Rudder pedal rib.001` | `floating_parts` | 5.52 mm | 5.00 mm | [view](geometry/p51d-25-defects/17-rudder-pedal-rib-001.jpg) |
 | 18 | `Console wire bundle.003` | `floating_parts` | 5.09 mm | 5.00 mm | [view](geometry/p51d-25-defects/18-console-wire-bundle-003.jpg) |
 
-### p47d-25 — 11 authored-part defects
+| Rank(s) | What was wrong / change | Final |
+| --- | --- | --- |
+| 1 | Visor reached outside the shell; shorten its sweep (`build_p51d_cockpit.py:78`) | 0 skin failures |
+| 2 | Rubber seal was double-offset at the windscreen sill; seat and terminate it above the sill (`:34`) | 0 skin failures |
+| 3, 4, 8 | Coarse smooth hood and flat armour corners were not on the same 18 loft stations; sample exact ring corners (`:34`) | mount 17.53 → 1.57 mm; armour 29.03 → 1.90 mm; hood 22.66 → 0.00 mm |
+| 5, 6 | Release badge/lever were unsupported; add a boss, pin and link (`:236`) | 12.94 mm gap → 0 floating offenders |
+| 7 | Sliding track sat outside the shell; move the continuous swept member to the glass edge (`:34`) | 11.45 mm penetration → 0 skin failures |
+| 9 | Hose was detached from the starboard wall; add a saddle/pin (`:242`) | 10.27 mm gap → 0 floating offenders |
+| 10 | Flat channel missed the curved glazing; sample the exact ring (`:34`) | 18.98 → 0.68 mm worst frame gap |
+| 11 | Armour pane was unsupported; sample it on and connect the perimeter channels (`:34`) | 8.62 mm gap → 0 floating offenders |
+| 12, 13 | Control knobs stopped short of their levers; enlarge the crossing spindles (`:201`) | 8.29/7.25 mm gaps → 0 floating offenders |
+| 14, 15 | Deep rail sheets exceeded the section budget; replace with continuous swept members (`:34`) | 48.21/48.19 → 4.66 mm depth |
+| 16, 17 | Pedal ribs only grazed the plate; overlap the rib and plate depth (`:169`) | 5.52 mm gaps → 0 floating offenders |
+| 18 | Console loom had no saddle; add six sidewall saddles/clamps (`:252`) | 5.09 mm gap → 0 floating offenders |
+
+### p47d-25 — 0 defects (11 baseline)
 
 The crops show inner flange/seal/closure visibility, detached pedal and wiring pieces, a 12.61 mm hood offset and 41.70 mm canopy-rail sections. The 55.14° panel angle is visible in the eye crop.
 
 [pilot](geometry/p47d-25-pilot.jpg) · [top](geometry/p47d-25-top.jpg) · [side](geometry/p47d-25-side.jpg)
+
+**Resolved 2026-12-04.** The final gate has zero failures: glazing 0.00 mm,
+frame section worst 7.42 mm, floating/skin PASS, panel normal 16.88°. The
+historical ranking remains below with the exact source of each fix.
 
 | Rank | Part | Check | Measured | Threshold | Crop |
 | ---: | --- | --- | ---: | ---: | --- |
@@ -275,6 +298,27 @@ The crops show inner flange/seal/closure visibility, detached pedal and wiring p
 | 9 | `Canopy rail inner face` | `frames_hug_glass` | 41.70 mm | 35.00 mm | [view](geometry/p47d-25-defects/09-canopy-rail-inner-face.jpg) |
 | 10 | `Canopy rail inner face.001` | `frames_hug_glass` | 41.70 mm | 35.00 mm | [view](geometry/p47d-25-defects/10-canopy-rail-inner-face-001.jpg) |
 | 11 | `Quadrant handle` | `floating_parts` | 5.37 mm | 5.00 mm | [view](geometry/p47d-25-defects/11-quadrant-handle.jpg) |
+
+| Rank(s) | What was wrong / change | Final |
+| --- | --- | --- |
+| 1 | Rear flange protruded at the bubble closure; move it inward and classify the real `Inner flange*` (`build_p47d_cockpit.py:47`) | 13.73 mm penetration → 0.01 mm frame gap |
+| 2 | Floorboard, horizon ball and upper deck contaminated the panel normal; separate structure from a single forward panel face (`:101`) | 55.14 → 16.88° |
+| 3, 5, 8 | Lower wiring looms lacked clips; add saddles and crossing clamps (`:267`) | 10.61/9.60/6.15 mm gaps → 0 floating offenders |
+| 4 | Rear rubber seal was duplicated and the front seal was double-offset; remove the rear duplicate and seat the remaining seal (`:47`) | 10.60 mm penetration → 0 skin failures |
+| 6 | Hood and flat armour chord missed the coarse bubble triangles; interpolate the pane between exterior stations (`:23`) | 12.61 → 0.00 mm |
+| 7 | Rear closure projected through the shell; inset the closure laterally (`:173`) | 6.25 mm penetration → 0 skin failures |
+| 9, 10 | Deep rail sheets exceeded the section budget; replace with continuous swept members (`:47`) | 41.70 → 4.66 mm depth |
+| 11 | Quadrant handle stopped short of its lever; add a larger crossing spindle (`:225`) | 5.37 mm gap → 0 floating offenders |
+
+**Round-1 material rework.** The first zero-defect P-47 export placed the new
+black one-sided face behind an olive support. `build_p47d_cockpit.py:101-106`
+now carries a black `CockpitCrackle` face on a 2 mm support web in front of the
+green backing. All five owner-eye pairs were regenerated and show the panel
+black with gauges seated ahead of it. The parent/final `_PART_ID` material audit
+found no P-51D shared-part colour changes. The only P-47D shared changes are
+`Deep heelboard` (Crackle → Paint), `Forged instrument support` (Blind → Paint)
+and `Upper deck under windscreen` (Crackle → Paint); the stepped black panel is
+the restored visible finish.
 
 ### typhoon-1b — 15 authored-part defects
 
