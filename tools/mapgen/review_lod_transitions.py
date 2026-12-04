@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Capture matched terrain LOD views, with one lock per windowed Godot run."""
+
+import argparse
+import os
+from pathlib import Path
+import re
+import statistics
+import subprocess
+
+
+SITES = {
+    "london": (7810, 254922),
+    "paris": (201013, -29902),
+    "bocage": (-19300, -10600),
+}
+BANKS = {
+    "thames": (-850, 251280, 90, "-322,251280,2"),
+    "seine": (191535, -33578, 90, "192136,-33578,28"),
+}
+FPS = re.compile(r"(?:Project|Editor) FPS:.*?\(([0-9.]+) mspf\)")
+
+
+def capture(project, out, env, name, east, north, alt, heading, camera, extra,
+            perf=False):
+    screenshot = out / f"{name}.png"
+    log = out / f"{name}.log"
+    if screenshot.is_file() and screenshot.stat().st_size and log.is_file() and valid_log(log):
+        return log
+    print(name, flush=True)
+    window_options = ["--disable-vsync", "--print-fps"] if perf else []
+    with log.open("w") as stream:
+        result = subprocess.run(["flock", "-E", "75", "-w", "180", "/tmp/iron-skies-gpu.lock",
+                        "timeout", "110s", "godot", "--path", str(project),
+                        "--resolution", "1280x720", *window_options, "scenes/Main.tscn",
+                        "--", "--theatre", "europe-1944", "--air-start", "--autopilot",
+                        "--spawn-east", str(east), "--spawn-north", str(north),
+                        "--altitude", str(alt), "--heading", str(heading),
+                        "--camera", camera, "--bandits", "0", "--no-hud",
+                        "--screenshot", str(screenshot), "--screenshot-delay", "10",
+                        *extra], check=False, env=env, stdout=stream, stderr=subprocess.STDOUT)
+    if result.returncode == 75:
+        raise SystemExit(f"{name}: GPU lock unavailable after 180 s; no window started")
+    if result.returncode or not screenshot.is_file() or not screenshot.stat().st_size or not valid_log(log):
+        raise SystemExit(f"{name}: no valid capture (exit {result.returncode}); see {log}")
+    return log
+
+
+def valid_log(log):
+    text = log.read_text()
+    return "Screenshot written" in text and "SHADER ERROR" not in text
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", required=True, type=Path)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--data-home", required=True, type=Path)
+    parser.add_argument("--mode", choices=("matrix", "banks", "perf"), default="matrix")
+    parser.add_argument("--site", choices=SITES, action="append")
+    parser.add_argument("--altitude", type=int, choices=(1000, 2743, 4000), action="append")
+    parser.add_argument("--heading", type=int, choices=(0, 90, 180, 270), action="append")
+    parser.add_argument("--camera", choices=("chase", "cockpit"), action="append")
+    args = parser.parse_args()
+    project = args.project.resolve()
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    args.data_home.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, XDG_DATA_HOME=str(args.data_home.resolve()))
+    subprocess.run(["pgrep", "-fa", r"^([^ ]*/)?godot .*europe-1944"], check=False)
+    if args.mode == "banks":
+        for name, (east, north, heading, target) in BANKS.items():
+            for alt in (300, 1000):
+                capture(project, out, env, f"{name}-{alt}", east, north, alt, heading,
+                        "chase", ["--screenshot-target", target])
+        return
+    altitudes = args.altitude or ((2743, 1000, 4000) if args.mode == "matrix" else (2743,))
+    headings = args.heading or ((270, 90, 0, 180) if args.mode == "matrix" else (270,))
+    for alt in altitudes:
+        for site in args.site or SITES:
+            east, north = SITES[site]
+            for camera in args.camera or ("chase", "cockpit"):
+                for heading in headings:
+                    name = f"{site}-{alt}-{camera}-{heading:03}"
+                    perf = args.mode == "perf"
+                    log = capture(project, out, env, name, east, north, alt, heading,
+                                  camera, [], perf=perf)
+                    if perf:
+                        rows = [float(ms) for ms in FPS.findall(log.read_text())]
+                        if len(rows) < 6:
+                            raise RuntimeError(f"Too few uncapped timing samples: {log}")
+                        print(f"{name}: {statistics.median(rows[-5:]):.3f} ms",
+                              flush=True)
+
+
+if __name__ == "__main__":
+    main()

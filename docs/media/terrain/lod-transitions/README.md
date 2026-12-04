@@ -2,8 +2,9 @@
 
 ## Reproduce the comparison
 
-Use the worker branch for after and `aca9386` with the original 120 m ortho tiles
-for before. Both use the same height, hydrography, forest and structures bundles.
+Use the worker branch for after and `aca9386` plus autopilot commit `639f855`
+with the original 120 m ortho tiles for before. Both use the same height,
+hydrography, forest and structures bundles.
 The positions below are local east/north metres in `europe-1944`. Altitudes are
 MSL, not AGL.
 
@@ -17,7 +18,7 @@ MSL, not AGL.
 lane="$HOME/.cache/iron-skies/lod-london"
 pgrep -fa 'godot.*europe-1944'
 XDG_DATA_HOME="$lane/xdg" flock /tmp/iron-skies-gpu.lock godot --path game \
-  --resolution 1280x720 scenes/Main.tscn -- --theatre europe-1944 --air-start \
+  --resolution 1280x720 scenes/Main.tscn -- --theatre europe-1944 --air-start --autopilot \
   --spawn-east 7810 --spawn-north 254922 --altitude 2743 --heading 270 \
   --camera chase --bandits 0 --no-hud --screenshot "$lane/review.png" --screenshot-delay 10
 ```
@@ -26,6 +27,20 @@ The review grid uses altitudes 1000, 2743 and 4000, headings 0/90/180/270, and
 chase and cockpit cameras. For diagnostics, `--lod-debug` tints the terrain
 geometry and water separately; `--lod-debug-ortho`, `--lod-debug-photo`,
 `--lod-debug-canopy` and `--lod-debug-structures` isolate other contributors.
+To run the grid per version with isolated data and one GPU lock per window:
+
+```bash
+python3 tools/mapgen/review_lod_transitions.py --project game \
+  --out "$lane/ap-after" --data-home "$lane/ap-xdg"
+```
+
+`--mode banks` instead captures fixed Thames and Seine views at 300 and 1,000 m,
+and `--mode perf` captures the 2,743 m west-facing chase and cockpit views for
+each site with VSync disabled, reporting the median of the last five `mspf`
+samples per view. Pass `--project` for the frozen before project and use distinct
+`--out` paths for each version and mode. To isolate the tile upgrade, use the
+same after code with an unchanged ortho bundle and `--site london --altitude
+2743 --heading 270 --camera chase`.
 
 ## Optional 30 m ortho upgrade
 
@@ -50,6 +65,15 @@ The matching-source 30 m tiles, box-resampled to 535×535, differed from the
 installed originals by at most 0.14/255 mean luma and 0.77/255 median luma.
 The mean exposure already matches, so no additional gain was applied.
 
+**Install all five tiles for the sharper mid band.** In the [matched 12 km source
+crops](ortho-120m-vs-30m.jpg), the London photo resolves street and river shapes,
+Paris resolves its street grid and Seine banks, and Normandy resolves individual
+fields. The mean absolute horizontal luma step on the displayed 540×310 crops
+rose from 1.06 to 5.85/255 in London, 0.91 to 5.30/255 in Paris, and 1.42 to
+3.77/255 in Normandy. Each crop's mean luma changed by less than 0.45/255.
+This isolates the imagery difference; it is not an in-engine A/B. The lighting,
+structure, and imagery fallback fixes still work with the 120 m bundle.
+
 ## What the captures show
 
 [The west-facing layer diagnostics](london-2743-layer-diagnostics.jpg) put the
@@ -71,9 +95,12 @@ establish the +5% performance gate. For an uncapped rerun, add
 `--disable-vsync --print-fps` before `scenes/Main.tscn` and compare the steady-state
 milliseconds per frame at the same camera, heading and altitude.
 
-The shared GPU lock remained held by another lane. The two London pairs above
-are the only matched previews; the rest of the 72-view comparison, the 20/40 s
-rechecks, the 300 m bank check and uncapped performance remain unverified.
+In round two, the shared lock remained held by another lane's headless
+`--gunner-test`. The wings-level before, after and uncapped queues timed out
+before their first window. The two London pairs above are still the only
+matched in-engine previews; the full matrix, close banks and uncapped frame
+times remain unverified. A headless London start did decode and bind both
+resolutions (`coverage 0x1FF`, `coarse 0x1ED`: two fine and seven coarse cells).
 
 Other gates on this branch: game build, 665 .NET tests, 442 Python tests, licence
 audit, floating-origin precision (0.0252 mm worst), takeoff 612 m with hash

@@ -275,3 +275,8 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
   and feather to the coarser imagery, with anisotropic filtering. The takeoff
   run bound a 7/9 ring (`0x1FC`), finished at 612 m with hash
   `CA807B7A96EA1777`; mission landed=1 and two-client smoke passed.
+- 2026-12-04 — `547776d` — mixed 30/120 m edges feather the fine-side mip
+  footprint without an additional texture sample. London accepted two 30 m and
+  seven 120 m tiles in its ring. Source crops establish the case for the optional
+  30 m set; the wings-level capture matrix, near banks and uncapped +5% gate
+  remain pending the shared GPU lock.
