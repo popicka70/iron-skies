@@ -27,6 +27,7 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly HashSet<string> JetAircraft = new(StringComparer.Ordinal)
     {
         "ar234-b2",
+        "me262-a1a",
     };
 
     private readonly List<Node3D> _propellers = new();
@@ -652,6 +653,7 @@ public sealed partial class AircraftVisual : Node3D
             "tempest-v" => 10.26f,
             "spitfire-mk14" => 9.96f,
             "ar234-b2" => 12.64f,
+            "me262-a1a" => 10.535f,
             _ => 9.55f,
         };
         _imposter = new Sprite3D
@@ -703,6 +705,7 @@ public sealed partial class AircraftVisual : Node3D
             "tempest-v" => 2.135f,
             "spitfire-mk14" => 1.59f,
             "ar234-b2" => 0.0f,
+            "me262-a1a" => 0.0f,
             _ => 1.65f,
         };
 

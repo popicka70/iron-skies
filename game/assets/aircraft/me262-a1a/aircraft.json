@@ -1,0 +1,229 @@
+{
+  "id": "me262-a1a",
+  "displayName": "Messerschmitt Me 262 A-1a Schwalbe",
+  "notes": "Twin Jumo 004B-1 jet fighter. Published geometry and weights (span 12.60 m, length 10.60 m, height 3.83 m, wing area 21.7 m2, empty 3,795 kg, normal loaded 6,473 kg, maximum 7,130 kg). The aero coefficients, inertia and the two-parameter jet thrust lapse are engineering estimates shaped to the published anchors (830 km/h at sea level, 870 km/h at 6,000 m, 20 m/s initial climb, 11,450 m ceiling); see validation.md. Tier-A airframe with column 7 deferred: the origin is the real CoG at a stated 26.5 % MAC (s 3.85 m), so the cockpit is a fallback tub and Main.cs supplies the per-id eye.",
+  "takeoff": {
+    "rotateSpeedMs": 52.0,
+    "takeoffPitchDeg": 14.0,
+    "takeoffFlaps": 0.4
+  },
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 3795.0,
+  "fuelMassKg": 2678.0,
+  "wingAreaM2": 21.7,
+  "wingSpanM": 12.6,
+  "meanChordM": 1.722,
+  "cl0": 0.1,
+  "clAlphaPerRad": 4.5,
+  "clElevatorPerRad": 0.1,
+  "clFlapsPerUnit": 0.3,
+  "alphaStallDeg": 15.0,
+  "stallBlendDeg": 3.0,
+  "cd0": 0.017,
+  "oswaldEfficiency": 0.8,
+  "cdGear": 0.025,
+  "cdFlapsPerUnit": 0.05,
+  "cdRadiator": 0.0,
+  "cyBetaPerRad": 0.35,
+  "cm0": 0.02,
+  "cmAlphaPerRad": -0.58,
+  "cmElevatorPerRad": 0.38,
+  "cmQ": -14.0,
+  "clBetaPerRad": -0.07,
+  "clAileronPerRad": 0.03,
+  "clP": -0.65,
+  "cnBetaPerRad": 0.12,
+  "cnRudderPerRad": 0.05,
+  "cnR": -0.15,
+  "ixxKgM2": 20000.0,
+  "iyyKgM2": 60000.0,
+  "izzKgM2": 75000.0,
+  "maxStaticThrustN": 8800.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.342,
+  "propellerEfficiency": 1.0,
+  "cnAileronPerRad": -0.008,
+  "clRudderPerRad": 0.003,
+  "groundEffectStrength": 1.0,
+  "propwashLiftFactor": 0.0,
+  "idleRpm": 3000,
+  "maxRpm": 8700,
+  "rpmLagSeconds": 2.0,
+  "maxManifoldPressureInHg": 36,
+  "boostLimitSeconds": 300,
+  "coolantMaxC": 150,
+  "oilMaxC": 120,
+  "engines": [
+    {
+      "id": "left",
+      "type": "jet",
+      "positionM": [
+        0.55,
+        -2.0,
+        0.86
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
+      "rotation": "none",
+      "propellerDiameterM": 0.0,
+      "propellerInertiaKgM2": 0.0,
+      "maxStaticThrustN": 8800.0,
+      "fuelBurnKgPerSecondAtFullThrottle": 0.342,
+      "propellerEfficiency": 1.0,
+      "idleRpm": 3000,
+      "maxRpm": 8700,
+      "rpmLagSeconds": 2.0,
+      "maxManifoldPressureInHg": 36,
+      "boostLimitSeconds": 300,
+      "coolantMaxC": 150,
+      "oilMaxC": 120,
+      "jetThrustAltitudeExponent": 0.375,
+      "jetThrustAltitudeCurvature": 0.75,
+      "jetRamThrustSlope": 0.444,
+      "jetFlameoutThrottleRatePerSec": 0.5
+    },
+    {
+      "id": "right",
+      "type": "jet",
+      "positionM": [
+        0.55,
+        2.0,
+        0.86
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
+      "rotation": "none",
+      "propellerDiameterM": 0.0,
+      "propellerInertiaKgM2": 0.0,
+      "maxStaticThrustN": 8800.0,
+      "fuelBurnKgPerSecondAtFullThrottle": 0.342,
+      "propellerEfficiency": 1.0,
+      "idleRpm": 3000,
+      "maxRpm": 8700,
+      "rpmLagSeconds": 2.0,
+      "maxManifoldPressureInHg": 36,
+      "boostLimitSeconds": 300,
+      "coolantMaxC": 150,
+      "oilMaxC": 120,
+      "jetThrustAltitudeExponent": 0.375,
+      "jetThrustAltitudeCurvature": 0.75,
+      "jetRamThrustSlope": 0.444,
+      "jetFlameoutThrottleRatePerSec": 0.5
+    }
+  ],
+  "trimElevatorAuthority": 0.3,
+  "trimAileronAuthority": 0.1,
+  "trimRudderAuthority": 0.22,
+  "flapTravelSeconds": 12.0,
+  "gearTravelSeconds": 10.0,
+  "gear": [
+    {
+      "contact": [
+        -0.95,
+        -1.8,
+        2.015
+      ],
+      "spring": 420000,
+      "damping": 42000,
+      "maxCompression": 0.45,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        -0.95,
+        1.8,
+        2.015
+      ],
+      "spring": 420000,
+      "damping": 42000,
+      "maxCompression": 0.45,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true
+    },
+    {
+      "contact": [
+        2.5,
+        0.0,
+        2.015
+      ],
+      "spring": 200000,
+      "damping": 20000,
+      "maxCompression": 0.45,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.7,
+      "braked": false,
+      "steerable": true
+    }
+  ],
+  "weapons": [
+    {
+      "name": "MK 108 (L upper)",
+      "muzzleVelocity": 540,
+      "rpm": 650,
+      "ammo": 100,
+      "damage": 24,
+      "dispersion": 0.014,
+      "projectileMassKg": 0.33,
+      "recoilGasFactor": 1.35,
+      "muzzle": [
+        3.65,
+        -0.14,
+        0.1
+      ]
+    },
+    {
+      "name": "MK 108 (R upper)",
+      "muzzleVelocity": 540,
+      "rpm": 650,
+      "ammo": 100,
+      "damage": 24,
+      "dispersion": 0.014,
+      "projectileMassKg": 0.33,
+      "recoilGasFactor": 1.35,
+      "muzzle": [
+        3.65,
+        0.14,
+        0.1
+      ]
+    },
+    {
+      "name": "MK 108 (L lower)",
+      "muzzleVelocity": 540,
+      "rpm": 650,
+      "ammo": 80,
+      "damage": 24,
+      "dispersion": 0.014,
+      "projectileMassKg": 0.33,
+      "recoilGasFactor": 1.35,
+      "muzzle": [
+        3.65,
+        -0.26,
+        0.14
+      ]
+    },
+    {
+      "name": "MK 108 (R lower)",
+      "muzzleVelocity": 540,
+      "rpm": 650,
+      "ammo": 80,
+      "damage": 24,
+      "dispersion": 0.014,
+      "projectileMassKg": 0.33,
+      "recoilGasFactor": 1.35,
+      "muzzle": [
+        3.65,
+        0.26,
+        0.14
+      ]
+    }
+  ],
+  "structuralHealth": 3000.0
+}

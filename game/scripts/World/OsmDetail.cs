@@ -1264,10 +1264,14 @@ public sealed partial class OsmDetail : Node3D
                     Vector3 b = new((float)(ea - px), ya, (float)-(na - py));
                     Vector3 c = new((float)(eb + px), yb, (float)-(nb + py));
                     Vector3 d = new((float)(eb - px), yb, (float)-(nb - py));
+                    if (waterways?.ClipLegacyRibbon(a, b, c, d, AddClipped) == true)
+                        continue;
                     AddTriangle(tool, a, b, c);
                     AddTriangle(tool, b, d, c);
                 }
             }
+
+            void AddClipped(Vector3 a, Vector3 b, Vector3 c) => AddTriangle(tool, a, b, c);
         }
     }
 

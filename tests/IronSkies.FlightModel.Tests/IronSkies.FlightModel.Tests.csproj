@@ -41,6 +41,7 @@
     <!-- The HUD store counter is a pure managed class (no Godot dependency); link it in so
          the release/jettison mirror can be unit-tested against the real StoreSystem. -->
     <Compile Include="..\..\game\scripts\StoreHudState.cs" Link="StoreHudState.cs" />
+    <Compile Include="..\..\game\scripts\World\LegacyRibbonClip.cs" Link="LegacyRibbonClip.cs" />
   </ItemGroup>
 
   <ItemGroup>

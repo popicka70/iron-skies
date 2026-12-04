@@ -12,11 +12,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "mapgen")
 
 from build_waterways import (build_profiles, chain_names, connectivity,
                              water_kind, write_tiles)
+from check_water_seams import edges, seam, spans
 from review_water import parse_point
 from river_geometry import channel_width, merge_ways, smooth_line, smooth_profile
 
 
 class HydrographyTests(unittest.TestCase):
+    def test_seam_distinguishes_a_missing_bank_from_mismatched_heights(self):
+        sections = list(seam([(10, 30, 2, 4), (30, 70, 4, 8)],
+                            [(20, 50, 3, 6), (50, 55, 6, 8)], [(0, 80)]))
+        unmatched = spans((a, b) for a, b, status, _ in sections if status[0] != status[1])
+        self.assertEqual(unmatched, [10, 15])
+        self.assertAlmostEqual(max(dz for _, _, _, dz in sections), 1.5)
+
     def test_merge_preserves_a_split_at_an_interior_confluence(self):
         merged = merge_ways([
             ([1, 2, 3], "Main", 80), ([3, 4], "Main", 80), ([5, 2], "Tributary", 20),
@@ -79,6 +87,22 @@ class HydrographyTests(unittest.TestCase):
                     tri = Polygon([vertices[j][:2] for j in indices[i:i + 3]])
                     self.assertFalse(tri.covers(island))
         self.assertEqual(boundaries[0], boundaries[1])
+
+    def test_clipping_preserves_a_shallow_sliver_at_the_tile_boundary(self):
+        # A long shallow bay barely enters the east tile. Simplifying the
+        # clipped polygon can replace its waterline with a diagonal.
+        bank = Polygon([(7950, 100), (8000.25, 100), (8000.10, 220), (7999.75, 300),
+                        (8000.25, 310), (8050, 320), (8050, 400), (7950, 400)])
+        with tempfile.TemporaryDirectory() as output:
+            path = Path(output)
+            write_tiles(path, box(0, 0, 16000, 8000), [bank], [], [], [], [],
+                        lambda x, y: 1)
+            left = edges(path / "0_0.water")[0, 8000]
+            right = edges(path / "1_0.water")[0, 0]
+            sections = list(seam(left, right, [(99, 401)]))
+            self.assertAlmostEqual(sum(b - a for a, b, status, _ in sections if all(status)),
+                                   237.857, places=2)
+            self.assertFalse(any(status[0] != status[1] for _, _, status, _ in sections))
 
     def test_width_units_and_bank_tags(self):
         self.assertAlmostEqual(channel_width({"waterway": "river", "width": "100 ft"}), 30.48)

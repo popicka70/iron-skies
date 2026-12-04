@@ -3,7 +3,7 @@
 // Geometry provides two attributes per vertex:
 //   UV.x  = local water width in metres (2 x distance to the bank)
 //   UV.y  = estimated flow speed in metres/second (0 = still water)
-//   UV2   = downstream direction in world XZ (unit, zero = use the wind)
+//   UV2   = downstream velocity in world XZ (zero = use the wind)
 //
 // The surface is lit from two scrolling tiling normal maps, the procedural sky
 // is reflected with a Fresnel term, the directional sun produces a glint, the
@@ -22,11 +22,7 @@ uniform float ortho_enabled = 0.0;
 uniform float ortho_fade_start = 4500.0;
 uniform float ortho_fade_end = 22000.0;
 
-uniform vec3 sun_direction = vec3(-0.426, 0.669, 0.609);
-uniform vec3 sun_color : source_color = vec3(1.0, 0.94, 0.82);
-uniform float sun_energy = 1.4;
-uniform vec3 sky_top : source_color = vec3(0.16, 0.34, 0.66);
-uniform vec3 sky_horizon : source_color = vec3(0.68, 0.76, 0.84);
+#include "river_light.gdshaderinc"
 
 uniform vec2 wind_dir = vec2(-0.707, 0.707);
 uniform float wind_speed = 2.5;
@@ -36,6 +32,8 @@ uniform float ripple_scale_b = 0.09;
 uniform float ripple_strength = 0.38;
 uniform float surface_alpha = 0.90;
 uniform float shore_fade_depth = 0.65;
+uniform vec2 river_render_origin;
+instance uniform bool fade_to_bank_mask = false;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -58,8 +56,7 @@ float value_noise(vec2 p) {
 }
 
 vec3 sky_reflection(vec3 reflected) {
-    float h = clamp(reflected.y, 0.0, 1.0);
-    vec3 colour = mix(sky_horizon, sky_top, pow(h, 0.45));
+    vec3 colour = river_sky(reflected);
     float sun = max(dot(reflected, normalize(sun_direction)), 0.0);
     colour += sun_color * (pow(sun, 1400.0) * 26.0 + pow(sun, 36.0) * 0.22);
     return colour;
@@ -71,6 +68,10 @@ void vertex() {
 }
 
 void fragment() {
+    float horizontal = distance(CAMERA_POSITION_WORLD.xz, world_pos.xz);
+    if (fade_to_bank_mask && horizontal >= 7800.0) {
+        discard;
+    }
     vec2 flow = UV2;
     float flow_length = length(flow);
     if (flow_length < 0.01) {
@@ -78,47 +79,43 @@ void fragment() {
     } else {
         flow /= flow_length;
     }
-    vec2 across = vec2(-flow.y, flow.x);
-
     float width = max(UV.x, 1.0);
     float speed = max(UV.y, 0.0);
     // Slow turbidity variation so a long reach is not one flat colour.
-    float tint = 0.5 + 0.5 * value_noise(world_pos.xz * 0.0035);
+    vec2 p = world_pos.xz + river_render_origin;
+    float tint = 0.5 + 0.5 * value_noise(p * 0.0035);
 
-    // The surface plane is horizontal; build a tangent frame from the flow
-    // direction and sum the two ripple layers into a world-space normal.
-    float drift = speed * 0.75 + wind_speed * 0.08;
-    vec2 p = world_pos.xz;
-    vec2 base = vec2(dot(p, across), dot(p, flow) - TIME * drift);
-    // The second layer travels slightly across the flow, which breaks up the
-    // regular downstream streaks and reads as wind-driven chop.
-    vec2 flow_b = normalize(flow + across * 0.45);
-    vec2 across_b = vec2(-flow_b.y, flow_b.x);
-    vec2 uv_b = vec2(dot(p, across_b), dot(p, flow_b) - TIME * drift * 0.6)
-        * ripple_scale_b;
+    // Keep the texture frame fixed while flow varies across the bank. Rotating
+    // the world coordinates by the local flow made ripples jump at triangles.
+    vec2 drift = UV2 * 0.75 + wind_dir * wind_speed * 0.08;
+    float phase_a = fract(TIME / 6.0);
+    float phase_b = fract(phase_a + 0.5);
+    float flow_blend = 1.0 - abs(2.0 * phase_a - 1.0);
+    vec2 base = p - (6.0 * phase_a) * drift;
+    vec2 uv_b = (p - (6.0 * phase_b) * (drift * 0.65 + wind_dir * 0.12)) * ripple_scale_b;
     vec3 n_b = texture(normal_b, uv_b).xyz * 2.0 - 1.0;
 
-    // Domain-warp the fine layer with the broad one so the tiling pattern does
-    // not read as a woven grid, and add a third, very broad swell from the same
-    // fine map at a much larger scale.
-    vec2 uv_a = (base + n_b.xy * 0.8) * ripple_scale_a;
+    // Two staggered advected layers crossfade at their resets, so a varying
+    // velocity field cannot accumulate minutes of distortion. The swell stays
+    // wind-driven underneath them.
+    vec2 uv_a = base * ripple_scale_a;
     vec3 n_a = texture(normal_a, uv_a).xyz * 2.0 - 1.0;
-    vec2 uv_c = (base + n_b.xy * 2.0) * ripple_scale_a * 0.16;
+    vec2 uv_c = (p - TIME * wind_dir * 0.12) * ripple_scale_a * 0.16;
     vec3 n_c = texture(normal_a, uv_c).xyz * 2.0 - 1.0;
 
     float strength = ripple_strength * mix(1.35, 0.75, smoothstep(30.0, 220.0, width))
         * (0.65 + 0.35 * clamp(wind_speed / 6.0, 0.0, 1.0))
         * (0.55 + 0.9 * tint);
-    vec2 slope = (n_a.xy + n_b.xy * 0.75 + n_c.xy * 0.85) * strength;
+    vec2 slope = (mix(n_b.xy, n_a.xy, flow_blend) * 1.55 + n_c.xy * 0.85) * strength;
+    slope -= flow * dot(slope, flow) * (0.25 * smoothstep(0.1, 0.8, speed));
     vec3 world_normal_mapped = normalize(
-        world_normal + vec3(across.x, 0.0, across.y) * slope.x
-        + vec3(flow.x, 0.0, flow.y) * slope.y);
+        world_normal + vec3(slope.x, 0.0, slope.y));
     NORMAL = normalize((VIEW_MATRIX * vec4(world_normal_mapped, 0.0)).xyz);
 
     vec3 view_dir = normalize(CAMERA_POSITION_WORLD - world_pos);
     float camera_distance = length(CAMERA_POSITION_WORLD - world_pos);
     float view_dot = clamp(dot(world_normal_mapped, view_dir), 0.0, 1.0);
-    float fresnel = 0.02 + 0.98 * pow(1.0 - view_dot, 5.0);
+    float fresnel = river_fresnel(view_dot);
 
     // Water depth from the opaque scene; near the bank it approaches zero,
     // which softens the edge and turns the colour shallow/green.
@@ -166,7 +163,7 @@ void fragment() {
 
     // Fade far water to the orthophoto so it matches the photo imagery.
     float fade = 0.0;
-    if (ortho_enabled > 0.5) {
+    if (!fade_to_bank_mask && ortho_enabled > 0.5) {
         fade = smoothstep(ortho_fade_start, ortho_fade_end, camera_distance);
         if (fade > 0.001) {
             vec2 uv = clamp((world_pos.xz - ortho_rect.xy) / ortho_rect.zw,
@@ -187,5 +184,6 @@ void fragment() {
     float shore = smoothstep(0.02, shore_fade_depth, water_depth);
     float alpha = surface_alpha * mix(0.10, 1.0, shore);
     // Still water reflects more sky and reads slightly more transparent.
-    ALPHA = clamp(alpha * mix(0.94, 1.0, fresnel), 0.0, 1.0);
+    float geometry = fade_to_bank_mask ? 1.0 - smoothstep(4500.0, 7800.0, horizontal) : 1.0;
+    ALPHA = clamp(alpha * mix(0.94, 1.0, fresnel) * geometry, 0.0, 1.0);
 }

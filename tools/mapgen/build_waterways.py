@@ -263,9 +263,13 @@ def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sam
             if not candidates or tile.area == 0:
                 continue
             footprint = union_all([surfaces[i].intersection(tile) for i in candidates])
+            boundary = tile.boundary
             vertices, indices = {}, []
             for polygon in polygons(footprint):
-                geometry = polygon.simplify(1.0, preserve_topology=True).segmentize(40.0)
+                # Simplifying *after* clipping can erase a long, shallow
+                # sliver on only one side of the border. Keep exact crossings.
+                geometry = (polygon if polygon.intersects(boundary)
+                            else polygon.simplify(1.0, preserve_topology=True)).segmentize(40.0)
                 for triangle in constrained_delaunay_triangles(geometry).geoms:
                     coords = list(triangle.exterior.coords)[:3]
                     if not triangle.exterior.is_ccw:
@@ -303,6 +307,7 @@ def main():
                         help="print the N named channels with the most mapped length")
     parser.add_argument("--topology-only", action="store_true", help="report connectivity without writing mesh tiles")
     parser.add_argument("--cache", type=Path, default=CACHE / "osm")
+    parser.add_argument("--scratch", type=Path, help="directory for temporary OSM node indexes")
     args = parser.parse_args()
     regions = [load_theatre(name) for name in args.region]
     entries = {}
@@ -328,7 +333,9 @@ def main():
             parser.error(f"missing or incorrect pinned extract: {path}")
         paths.append(path)
     args.output.mkdir(parents=True, exist_ok=False)
-    nodes, ways, areas, coastlines = read_extracts(paths, extent.buffer(3000), args.output)
+    if args.scratch is not None:
+        args.scratch.mkdir(parents=True, exist_ok=True)
+    nodes, ways, areas, coastlines = read_extracts(paths, extent.buffer(3000), args.scratch or args.output)
     # Unlike a local region DEM, Europe's 2 km overview must be the last fallback.
     dem = HeightSource("europe-1944", include_region=False)
     if not dem.sources:

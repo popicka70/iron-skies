@@ -50,7 +50,7 @@ class D9Cockpit(Cockpit):
         return super().plate(name, xz, y + (DY if self.shift else 0.0), depth, mat, edge)
 
     def strip(self, name, a, b, width, depth, mat):
-        return super().strip(name, self._p(a), self._p(b), width, depth, mat)
+        return super().strip(name, a, b, width, depth, mat)
 
     def skin(self, name, rings, mat, thickness=0, smooth=True):
         return super().skin(name, [self._ps(r) for r in rings], mat, thickness, smooth)
@@ -68,10 +68,16 @@ class D9Cockpit(Cockpit):
         return super().needle(name, self._p(xyz), r, width)
 
     def instrument(self, name, x, y, z, r, action=None):
-        return super().instrument(name, x, y + (DY if self.shift else 0.0), z, r, action)
+        shifted = self.shift
+        self.shift = False
+        try:
+            return super().instrument(name, x, y + (DY if shifted else 0.0),
+                                      z, r, action)
+        finally:
+            self.shift = shifted
 
     def screw(self, p, r=.0038, axis=(0, -1, 0), mat="zinc"):
-        return super().screw(self._p(p), r, axis, mat)
+        return super().screw(p, r, axis, mat)
 
 
 def section(y, count=37):
@@ -95,8 +101,9 @@ def canopy(c):
     # Section-built parts already sit on the D-9's own canopy rings.
     c.shift = False
     rear, front = _y(CANOPY_REAR_S), _y(WINDSCREEN_S)
-    rings = [section(rear+(front-rear)*i/40) for i in range(41)]
+    rings = [section(rear+(front-rear)*i/15, count=21) for i in range(16)]
     c.live.append(c.skin("HoodPane", rings, "glass"))
+    frame_rings = [section(rear+(front-rear)*i/40) for i in range(41)]
     for s in (WINDSCREEN_S+.02, WINDSCREEN_S+.26, CANOPY_REAR_S-.02):
         y = _y(s)
         edge = [(x*.995,y-.004,z-.010) for x,y,z in section(y)]
@@ -105,27 +112,35 @@ def canopy(c):
         for x,y,z in edge[2:-2:3]:
             c.screw((x,y-.012,z), .0027)
     for side in (-1, 1):
-        edge = [ring[0 if side > 0 else -1] for ring in rings]
+        edge = [ring[0 if side > 0 else -1] for ring in frame_rings]
         inner = [(x*.955,y,z-.022) for x,y,z in edge]
         c.skin("Sliding canopy sill", list(zip(edge,inner)), "frame", .007)
         c.tube("Canopy track", [(x*.997,y,z+.002) for x,y,z in edge], .007, "steel")
         c.tube("Sill bead", inner, .010, "paint")
         for x,y,z in inner[2:-2:4]:
             c.screw((x,y,z+.007), .0036, (0,0,1))
-    c.shift = True
+    c.shift = False
     corners = [(-.136,.607,.619), (.136,.607,.619), (.136,.372,.838), (-.136,.372,.838)]
     c.pane("ArmourPane", corners)
     for a,b in zip(corners, corners[1:]+corners[:1]):
-        c.shift = False
         c.strip("Windscreen armour rebate", a, b, .019, .018, "frame")
-        c.shift = True
         for i in (1, 2, 3):
             c.screw(tuple(p+(q-p)*i/4+off for p,q,off in zip(a,b,(0,-.010,0))), .003)
+    keepers = (
+        ((.136, .4895, .7285), (.0453, .528667, .692)),
+        ((-.136, .4895, .7285), (-.0453, .450333, .765)),
+    )
+    for a, b in keepers:
+        c.mesh("Armour retainer strap",
+               [(a[0],a[1]-.002,a[2]-.002),
+                (a[0],a[1]+.002,a[2]+.002),
+                (b[0],b[1]+.002,b[2]+.002),
+                (b[0],b[1]-.002,b[2]-.002)],
+               [(0,1,2),(0,2,3)], "steel")
     for side in (-1,1):
         shoulder = min(section(.49), key=lambda p: abs(p[0]-side*.15))
-        c.shift = False
         c.strip("Windscreen shoulder", (side*.135,.372,.838), shoulder, .018, .020, "frame")
-        c.shift = True
+    c.shift = True
     c.plate("Head armour", ARMOUR, -.461, .025, "frame", .008)
     c.plate("Armour reinforcing pad", [(-.161,.573), (.161,.573), (.115,.756),(-.115,.756)],
             -.432, .012, "paint", .006)
@@ -180,13 +195,14 @@ def dash(c):
         c.disk("Switch nut", (x,y,z), .008,.006,"steel",16)
         c.rod("Switch toggle", (x,y-.004,z),(x,y-.022,z+.005), .0032,"black",14)
     label(c,"Tank",.170,.570,.319,.053,.019)
-    c.strip("Tank selector", (.171,.567,.348),(.149,.550,.371), .010,.010,"yellow")
+    c.strip("Tank selector", (.171,.575,.348),(.149,.556,.371), .010,.010,"yellow")
+    c.rod("Tank selector stem", (.171,.591,.348),(.171,.569,.348), .005, "steel")
 
-    c.box("Revi mounting shoe", (.033,.524,.674), (.090,.103,.023), "frame", .007)
-    c.box("Revi 16 B casting", (.036,.508,.690), (.078,.093,.049), "black", .011, (.10,0,0))
-    label(c,"Sight",.036,.459,.686,.054,.018)
-    c.disk("Collimator rim", (.036,.507,.715), .028,.009,"steel",32,(0,0,1))
-    reflector = [(-.061,.490,.699),(.095,.490,.699),(.095,.552,.776),(-.061,.552,.776)]
+    c.box("Revi mounting shoe", (0,.524,.674), (.090,.103,.023), "frame", .007)
+    c.box("Revi 16 B casting", (0,.508,.690), (.078,.093,.049), "black", .011, (.10,0,0))
+    label(c,"Sight",0,.459,.686,.054,.018)
+    c.disk("Collimator rim", (0,.507,.715), .028,.009,"steel",32,(0,0,1))
+    reflector = [(-.078,.490,.699),(.078,.490,.699),(.078,.552,.776),(-.078,.552,.776)]
     c.pane("ReflectorPane", reflector)
     for i in (0,1):
         c.strip("Reflector glass support", reflector[i],reflector[3-i], .009,.009,"frame")
@@ -215,7 +231,8 @@ def tub(c):
                 c.screw((x*.925,y,z+.015), .0036, (-side,0,.4))
         for j in range(3):
             c.tube("Loom behind console", [(side*.271,.51,.223+j*.015),
-                                          (side*.295,.20,.168+j*.016),
+                                          (side*.295,.20,(.300+j*.015) if side > 0
+                                                        else (.168+j*.016)),
                                           (side*.302,-.23,.145+j*.014),
                                           (side*.232,-.54,.146+j*.014)], .004,"rubber")
         x = .149*side
@@ -254,7 +271,7 @@ def tub(c):
     c.box("Control grip",(-.018,.091,.357),(.057,.061,.118),"black",.021,(.12,0,-.15))
     c.box("Grip switch head",(-.012,.093,.414),(.067,.058,.040),"frame",.010)
     c.disk("Grip red button",(-.027,.061,.391),.010,.010,"red")
-    c.rod("Grip guard",(.012,.053,.350),(.015,.056,.398),.0045,"steel")
+    c.rod("Grip guard",(-.002,.070,.350),(.015,.056,.398),.0045,"steel")
 
 
 def consoles(c):
@@ -307,10 +324,21 @@ def consoles(c):
     c.rod("Hood drive crank",(x,y,z),(x+.023,y-.024,z+.022),.005,"steel")
     c.disk("Hood crank grip",(x+.023,y-.024,z+.028),.008,.019,"black",20,(0,0,1))
     for side in (-1,1):
-        c.tube("Seat rail hydraulic conduit",[(side*.215,-.442,.035),(side*.216,-.136,.002),
-                                              (side*.221,.233,-.015),(side*.217,.538,.135)],.007,"steel")
+        conduit = [(side*.190,-.442,.035),(side*.191,-.136,-.005),
+                   (side*.202,.040,-.036),(side*.192,.233,-.015),
+                   (side*.190,.538,.135)]
+        c.tube("Seat rail hydraulic conduit", conduit, .007, "steel")
         for i in range(8):
-            c.box("Cable saddle",(side*.219,-.396+i*.10,.007),(.030,.016,.019),"paint",.004)
+            y = -.396+i*.10
+            for a, b in zip(conduit, conduit[1:]):
+                if a[1] <= y <= b[1]:
+                    t = (y-a[1])/(b[1]-a[1])
+                    x = a[0]+(b[0]-a[0])*t
+                    z = a[2]+(b[2]-a[2])*t
+                    break
+            c.box("Cable saddle",(x,y,z),(.030,.016,.010),"paint",.004)
+            c.rod("Cable saddle clamp", (x-.020,y,z), (x+.020,y,z),
+                  .0028, "steel")
 
 
 def shadow(c):

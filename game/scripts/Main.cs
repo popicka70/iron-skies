@@ -5175,7 +5175,7 @@ public partial class Main : Node3D
     private static string EnemyAircraftFor(string playerAircraft) => playerAircraft switch
     {
         "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
-            or "ar234-b2" => "spitfire-mk9",
+            or "ar234-b2" or "me262-a1a" => "spitfire-mk9",
         "p51d-25" => "fw190-a8",
         "p47d-25" => "bf109-g6",
         "typhoon-1b" => "fw190-a8",
@@ -5867,6 +5867,11 @@ public partial class Main : Node3D
                 "halifax-b3" => (-5.14f, 1.37f),
                 // Ar 234 B-2: the glazed nose cockpit sits ~3.55 m ahead of the CoG.
                 "ar234-b2" => (-3.55f, 0.55f),
+                // Me 262 A-1a: tier-A airframe with column 7 deferred; the fallback
+                // tub sits under the low canopy ~0.55 m aft of the CoG. The canopy
+                // top there is z +0.845 m and the sill +0.62 m, so the eye sits
+                // +0.76 m (0.09 m under the glass, above the panel top +0.655 m).
+                "me262-a1a" => (0.55f, 0.76f),
                 "p51d-25" when heroCockpit => (0.10f, 0.748f),
                 "p47d-25" when heroCockpit => (0.16f, 0.485f),
                 "typhoon-1b" when heroCockpit => (0.27f, 0.660f),

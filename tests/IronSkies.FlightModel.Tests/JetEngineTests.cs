@@ -27,7 +27,8 @@ public sealed class JetEngineTests
 
     // --- fixtures ---------------------------------------------------------------
 
-    private static EngineDefinition Jet(double y = 0.0, double x = 3.0) => new()
+    private static EngineDefinition Jet(
+        double y = 0.0, double x = 3.0, double exponent = 1.0, double curvature = 0.0) => new()
     {
         Id = y < 0.0 ? "left" : "right",
         Type = "jet",
@@ -44,6 +45,8 @@ public sealed class JetEngineTests
         MaxManifoldPressureInHg = 36.0,
         CoolantMaxC = 150.0,
         OilMaxC = 120.0,
+        JetThrustAltitudeExponent = exponent,
+        JetThrustAltitudeCurvature = curvature,
     };
 
     private static AircraftDefinition SingleJet() => new()
@@ -479,4 +482,23 @@ public sealed class JetEngineTests
         Assert.True(altitude > 500.0, $"the fixture must still be in free air, z={altitude:F1}");
         Assert.True(yawRate > 0.0, $"one jet out must yaw right, got {yawRate:F6}");
     }
+    [Fact]
+    public void AltitudeCurvature_IsOffByDefault_AndSteepensTheLapseAtAltitude()
+    {
+        // Default 0 must reproduce the single-exponent model exactly; the
+        // second parameter only lowers thrust as σ falls (Me 262 fit).
+        JetEngineModel flat = SpoolToMax(new JetEngineModel(Jet(exponent: 0.70)));
+        JetEngineModel curved = SpoolToMax(new JetEngineModel(
+            Jet(exponent: 0.375, curvature: 0.75)));
+
+        AtmosphereSample sea = Isa.Sample(0.0);
+        AtmosphereSample sixKm = Isa.Sample(6_000.0);
+        AtmosphereSample ceiling = Isa.Sample(11_450.0);
+
+        Assert.InRange(System.Math.Abs(flat.ThrustN(150.0, sea) - curved.ThrustN(150.0, sea)),
+            0.0, 0.01);
+        Assert.True(curved.ThrustN(240.0, sixKm) < flat.ThrustN(240.0, sixKm));
+        Assert.True(curved.ThrustN(200.0, ceiling) < flat.ThrustN(200.0, ceiling));
+    }
+
 }

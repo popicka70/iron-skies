@@ -1,0 +1,60 @@
+Me 262 A-1a three-view drawing
+===============================
+
+File:   me262-voytek-schwalbe-3view.png
+Size:   5600 x 3960 px (2-colour PNG, rasterised from the SVG at 5600 px width)
+Title:  "Messerschmitt Me 262 Schwalbe 3D drawing"
+
+Source
+------
+Wikimedia Commons, File:Messerschmitt_Me_262_Schwalbe_3d_drawing.svg
+  https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_262_Schwalbe_3d_drawing.svg
+Author: Voytek S, uploaded 17 June 2006, "own work".
+Also published from Openclipart-style vector sources; the Commons file page
+carries the GFDL 1.2+ / CC BY-SA 3.0 / CC BY-SA 2.5 / 2.0 / 1.0 multi-licence.
+
+Licence
+-------
+CC BY-SA 3.0 (chosen from the multi-licence set), attribution "Voytek S,
+Wikimedia Commons, CC BY-SA 3.0". The raster committed here is a derivative
+(rasterised and thresholded), distributed under the same licence.
+
+Why a CC BY-SA drawing (recorded exception, ADR-0010)
+-----------------------------------------------------
+No public-domain dimensioned three-view of the Me 262 A-1a was found that
+describes the production airframe:
+
+* U.S. Army-Navy Journal of Recognition, Sept-Dec 1944, p. 11 (the previous
+  source, public domain): a crude wartime recognition sketch. Measured on its
+  own flood-filled mask, its outer wing leading edge is ~14-15 deg (the outer
+  panel sweeps 0.92 m over 3.4 m; the root-to-tip line is 9 deg over the
+  5.6 m semi-span), its nacelles are short pods and its tailplane is a
+  rectangle. A model built from it reads as a straight-winged plank.
+* Polish recognition card "Samoloty mysliwskie" (1945, public domain via
+  Polona): also a sketch, and it prints span 12.27 m / length 10.87 m, i.e.
+  2.5 % wrong in length.
+* U.S. Army Air Forces "Me-262 A-1 Pilot's Handbook" F-SU-1111-ND (Wright
+  Field, 10 January 1946, public domain): text and cockpit figures only, no
+  general-arrangement three-view.
+* Air Materiel Command T-2 "Evaluation of the Me-262", F-TR-1133-ND, Project
+  NAD-29 (Feb 1947, public domain): the DTIC scan (ADA800524) is not
+  retrievable (the DTIC server returns an HTML consent page) and the report is
+  text/dimension tables only as far as it is described.
+* German Flugzeug-Handbuch / Bedienungsvorschrift drawings (1944-45) are not
+  public domain in the United States (URAA restoration; the project's
+  licensing rules do not cover German wartime corporate/government works), so
+  they were not used.
+
+This sheet measures: outer wing leading edge 19.0 deg (published 18.5 deg =
+18 deg 35'), trailing edge 3.8 deg (nearly straight), wing root chord 2.57 m
+and tip chord 0.96 m, nacelle 3.97 m long with the intake lip 1.55 m ahead of
+the wing leading edge, horizontal tail 3.82 m span with rounded tips, i.e. it
+agrees with the published geometry within 2 % where the old card did not.
+
+Use
+---
+The mask source for the Me 262 A-1a blueprint (spec 0011 W2-07 columns 1-2):
+side, plan and front views are flood filled from their own closed outlines in
+`tools/blueprint_extract.py`. Reference only; not shipped in the game. The
+model bundle ships CC BY-SA 4.0 because this drawing is traced into
+`profiles.json` (see `game/assets/aircraft/me262-a1a/LICENSE`).

@@ -171,6 +171,17 @@ internal sealed class WaterwayData
     internal bool Contains(Vector2I key) => _paths.ContainsKey(key);
     internal bool IsInland(double east, double north) => _inland.Contains(Key(east, north));
 
+    internal bool ClipLegacyRibbon(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
+        Action<Vector3, Vector3, Vector3> emit)
+    {
+        return LegacyRibbonClip.EmitIfClipped(Convert(a), Convert(b), Convert(c), Convert(d),
+            TileSize, (x, y) => Contains(new Vector2I(x, y)),
+            (p, q, r) => emit(new Vector3(p.X, p.Y, p.Z), new Vector3(q.X, q.Y, q.Z),
+                new Vector3(r.X, r.Y, r.Z)));
+
+        static System.Numerics.Vector3 Convert(Vector3 v) => new(v.X, v.Y, v.Z);
+    }
+
     internal (ImageTexture Texture, Vector4 Rect)? CreateInlandMask()
     {
         if (_inland.Count == 0)
@@ -263,7 +274,8 @@ internal sealed class WaterwayData
             if (_cache.TryGetValue(key, out Tile? tile))
                 return tile;
         }
-        Tile? decoded = ReadTile(path);
+        var geometry = ReadGeometryFile(path);
+        Tile? decoded = geometry is { } mesh ? new Tile(mesh.Vertices, mesh.Indices) : null;
         lock (_gate)
         {
             if (_cache.TryGetValue(key, out Tile? tile))
@@ -276,7 +288,11 @@ internal sealed class WaterwayData
         }
     }
 
-    private static Tile? ReadTile(string path)
+    // The render-only far mask must not churn the ground-query tile cache.
+    internal (Vector3[] Vertices, int[] Indices)? ReadGeometry(Vector2I key) =>
+        _paths.TryGetValue(key, out string? path) ? ReadGeometryFile(path) : null;
+
+    private static (Vector3[] Vertices, int[] Indices)? ReadGeometryFile(string path)
     {
         byte[] bytes = FileAccess.GetFileAsBytes(path);
         if (bytes.Length < 12)
@@ -316,6 +332,6 @@ internal sealed class WaterwayData
             }
             indices[i] = (int)index;
         }
-        return new Tile(vertices, indices);
+        return (vertices, indices);
     }
 }

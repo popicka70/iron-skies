@@ -324,6 +324,7 @@ public static class AircraftLoader
                     ?? dto.FuelBurnKgPerSecondAtFullThrottle,
                 PropellerEfficiency = engine.PropellerEfficiency ?? dto.PropellerEfficiency,
                 JetThrustAltitudeExponent = engine.JetThrustAltitudeExponent ?? 1.0,
+                JetThrustAltitudeCurvature = engine.JetThrustAltitudeCurvature ?? 0.0,
                 JetRamThrustSlope = engine.JetRamThrustSlope ?? 0.5,
                 JetFlameoutThrottleRatePerSec =
                     engine.JetFlameoutThrottleRatePerSec ?? 0.1,
@@ -536,6 +537,7 @@ internal sealed class EngineDto
     public double? FuelBurnKgPerSecondAtFullThrottle { get; init; }
     public double? PropellerEfficiency { get; init; }
     public double? JetThrustAltitudeExponent { get; init; }
+    public double? JetThrustAltitudeCurvature { get; init; }
     public double? JetRamThrustSlope { get; init; }
     public double? JetFlameoutThrottleRatePerSec { get; init; }
     public double? IdleRpm { get; init; }

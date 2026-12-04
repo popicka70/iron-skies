@@ -66,6 +66,14 @@ public sealed class EngineDefinition
     public double JetThrustAltitudeExponent { get; init; } = 1.0;
 
     /// <summary>
+    /// Optional second altitude-lapse parameter c: the exponent becomes
+    /// <c>k + c·(1 − σ)</c>, so the curve is the measured ~σ^0.7 near 6 km but
+    /// steepens towards the tropopause (<c>T ∝ σ^(k+c(1−σ))</c>). Default 0 is
+    /// the single-exponent model, byte-identical for an absent key.
+    /// </summary>
+    public double JetThrustAltitudeCurvature { get; init; } = 0.0;
+
+    /// <summary>
     /// Turbojet ram-thrust slope: <c>g(M) = 1 − slope·M</c> (spec 0011 S3). Default
     /// 0.5 is the original first-order estimate, so an absent key is unchanged.
     /// </summary>
@@ -219,6 +227,7 @@ public sealed class EngineDefinition
         }
 
         if (JetThrustAltitudeExponent <= 0.0 || JetThrustAltitudeExponent > 2.0
+            || JetThrustAltitudeCurvature < 0.0 || JetThrustAltitudeCurvature > 2.0
             || JetRamThrustSlope < 0.0 || JetRamThrustSlope > 1.0
             || JetFlameoutThrottleRatePerSec < 0.0)
         {

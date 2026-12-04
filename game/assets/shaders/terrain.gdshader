@@ -19,6 +19,12 @@ uniform float mask_enabled = 0.0;
 uniform sampler2D inland_tex : filter_nearest, repeat_disable;
 uniform vec4 inland_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform bool inland_enabled = false;
+uniform sampler2DArray river_mask_pages : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D river_mask_lookup : filter_nearest, repeat_disable;
+uniform vec2 river_mask_first_page;
+uniform vec2 river_mask_origin;
+uniform bool river_mask_enabled = false;
+#include "river_light.gdshaderinc"
 // x, z origin then width, height (Godot world space).
 uniform vec4 map_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
 // Optional insets layered over the base: a 400 km regional field and the
@@ -144,6 +150,7 @@ void fragment() {
         * (1.0 - smoothstep(0.94, 1.0, local_uv.y));
     vec3 local_color = texture(local_tex, clamp(local_uv, vec2(0.0), vec2(1.0))).rgb;
     albedo = mix(albedo, local_color, local_enabled * local_inside * local_fade);
+    vec3 photo = albedo;
 
     vec4 landcover = texture(landcover_tex, uv);
 
@@ -229,6 +236,67 @@ void fragment() {
     // Bare soil / urban: slightly desaturate.
     float grey = dot(albedo, vec3(0.299, 0.587, 0.114));
     albedo = mix(albedo, vec3(grey), landcover.b * 0.22);
+
+    // Sample the pack's bank footprint on the actual terrain surface, so it
+    // cannot float over, or be buried by, the coarser curved far mesh.
+    if (river_mask_enabled) {
+        vec2 map_pos = (world_pos.xz + river_mask_origin) * vec2(1.0, -1.0) / 32000.0;
+        vec2 grad_x = dFdx(map_pos) * (512.0 / 520.0);
+        vec2 grad_y = dFdy(map_pos) * (512.0 / 520.0);
+        vec2 page = floor(map_pos);
+        vec2 page_offset = page - river_mask_first_page;
+        if (all(greaterThanEqual(page_offset, vec2(0.0))) && all(lessThan(page_offset, vec2(14.0)))) {
+            ivec2 slot = ivec2(mod(page, vec2(14.0)));
+            if (texelFetch(river_mask_lookup, slot, 0).r > 0.5) {
+                vec2 page_uv = (fract(map_pos) * 512.0 + 4.0) / 520.0;
+                vec3 bank_uv = vec3(page_uv, float(slot.x + slot.y * 14));
+                float channel = textureGrad(river_mask_pages, bank_uv, grad_x, grad_y).r;
+                vec3 to_camera = CAMERA_POSITION_WORLD - world_pos;
+                float horizontal = length(to_camera.xz);
+                float far_blend = smoothstep(4000.0, 7800.0, horizontal);
+                if (horizontal > 12000.0 && channel > 0.0 && channel < 0.64) {
+                    // A roughly one-pixel footprint along the foreshortened
+                    // axis, capped at 125 m on either bank. The shared apron
+                    // covers both taps even at a page edge.
+                    vec2 major = dot(grad_x, grad_x) > dot(grad_y, grad_y) ? grad_x : grad_y;
+                    vec2 spread = major * min(0.55, (125.0 / 32500.0) / max(length(major), 0.000001));
+                    float side_a = textureGrad(river_mask_pages, bank_uv + vec3(spread, 0.0), grad_x, grad_y).r;
+                    float side_b = textureGrad(river_mask_pages, bank_uv - vec3(spread, 0.0), grad_x, grad_y).r;
+                    channel = max(channel, max(side_a, side_b) * 0.58
+                        * smoothstep(12000.0, 24000.0, horizontal));
+                }
+                if (channel > 0.0) {
+                    // The near underlay shades only dark, non-green-dominant
+                    // photo pixels near a mapped bank, not the adjacent fields.
+                    float photo_luma = dot(photo, vec3(0.299, 0.587, 0.114));
+                    float photo_water = (1.0 - smoothstep(0.045, 0.11, photo_luma))
+                        * (1.0 - smoothstep(0.012, 0.044, photo.g - photo.b));
+                    if (far_blend < 1.0) {
+                        albedo = mix(albedo, vec3(grey) * vec3(0.63, 0.76, 0.80),
+                            photo_water * smoothstep(0.02, 0.35, channel) * 0.45 * (1.0 - far_blend));
+                    }
+                    float floor_weight = smoothstep(22000.0, 36000.0, horizontal);
+                    float pixel_coverage = max(sqrt(channel),
+                        0.42 * floor_weight * smoothstep(0.012, 0.07, channel));
+                    float amount = far_blend * pixel_coverage;
+                    vec3 view_dir = normalize(to_camera);
+                    vec3 up = normalize(vec3(-to_camera.x * curvature / EARTH_RADIUS,
+                        1.0, -to_camera.z * curvature / EARTH_RADIUS));
+                    float reflectance = river_fresnel(dot(up, view_dir));
+                    vec3 reflected = reflect(-view_dir, up);
+                    // Integrate unresolved ripples into a broad glint rather than
+                    // aliasing the near normal maps across subpixel channels.
+                    vec3 half_vector = normalize(view_dir + sun_direction);
+                    float glint = pow(max(dot(up, half_vector), 0.0), 32.0) * 0.26;
+                    vec3 body = vec3(0.018, 0.042, 0.049) + vec3(photo_luma * 0.06);
+                    albedo = mix(albedo, body * (1.0 - reflectance), amount);
+                    EMISSION = amount * (river_sky(reflected) * reflectance * 0.85
+                        + sun_color * glint * sun_energy);
+                    ROUGHNESS = mix(ROUGHNESS, 0.45, amount);
+                }
+            }
+        }
+    }
 
     ALBEDO = albedo;
     ROUGHNESS = mix(ROUGHNESS, 0.25, water);
