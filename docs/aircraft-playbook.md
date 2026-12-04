@@ -1080,6 +1080,18 @@ is **31 MB**.
     went 0.507 → 0.942 after the fill; no typed `silhouette_polygon` and no
     hand-inked interior were needed.
 
+55. **A passing silhouette does not validate sections or skin relief.** Check
+    the fuselage cross-section and wing thickness against references, then
+    inspect the front, rear and three-quarter views from a fresh import. At
+    gallery distance the Ju 52's 40 mm corrugation may cover only one pixel in
+    a resized preview. Review both the full framing and crops from the original
+    render. Two different pitches in the normal and albedo can make large
+    moiré bands; keep fine relief in one source on each panel, using the
+    existing loft for raised flutes where the bake does not read. Count those
+    triangles before generating LODs. Check that fitted doors carry the same
+    paint projection as the fuselage, and that aft serials clear the belly in
+    both side crops.
+
 ---
 
 ## 10. References
