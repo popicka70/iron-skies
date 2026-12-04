@@ -1,6 +1,7 @@
 using IronSkies.FlightModel.Aero;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using Xunit.Abstractions;
 
@@ -44,6 +45,20 @@ public sealed class Bf110DataTests
         Assert.Equal(38.4, d.WingAreaM2, 0.01);
         Assert.Equal(4, d.Weapons.Length);
         Assert.Equal(3, d.GearLegs.Length);
+    }
+
+    [Fact]
+    public void RearGunner_LoadsTheMg81ZMount()
+    {
+        GunMountDefinition[] mounts = GunnerLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "bf110-g4"));
+
+        GunMountDefinition rear = Assert.Single(mounts);
+        Assert.Equal("rear", rear.Name);
+        Assert.Equal(2, rear.GunCount);
+        Assert.Equal("MG 81Z", rear.Gun.Name);
+        Assert.Equal(1700, rear.Gun.Ammo);
+        Assert.Equal(130.0, rear.AzimuthMinDeg, 0.1);
     }
 
     [Fact]
