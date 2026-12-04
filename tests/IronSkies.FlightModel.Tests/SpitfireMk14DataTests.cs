@@ -81,10 +81,12 @@ public sealed class SpitfireMk14DataTests
     }
 
     [Fact]
-    public void InitialClimb_IsWithinTenPercentOf4580FeetPerMinute()
+    public void InitialClimb_IsWithinFivePercentOf4580FeetPerMinute()
     {
+        // spec 0011 tolerance is ±5 %; the eta(J) schedule brings the constant-0.85 result
+        // (+7.7 %) to +0.2 % (see validation.md).
         double climb = ClimbRate(Load(), 0.0, 90.0) * MsToFtMin;
-        Assert.InRange(climb, 4580.0 * 0.90, 4580.0 * 1.10);
+        Assert.InRange(climb, 4580.0 * 0.95, 4580.0 * 1.05);
     }
 
     [Fact]
@@ -125,8 +127,6 @@ public sealed class SpitfireMk14DataTests
     {
         AtmosphereSample atm = Isa.Sample(altitudeMeters);
         double weight = TestMassKg * Isa.Gravity;
-        double power = TotalPowerWatts(d, altitudeMeters);
-        double thrustCap = TotalStaticThrust(d);
         double lo = 30.0;
         double hi = 260.0;
         for (int i = 0; i < 100; i++)
@@ -136,7 +136,7 @@ public sealed class SpitfireMk14DataTests
             double cl = weight / (qbar * d.WingAreaM2);
             double alpha = AlphaForLift(d.Table!, cl);
             double drag = qbar * d.WingAreaM2 * d.Table!.CdAt(alpha);
-            double thrust = DeterministicMath.Clamp(power / v, 0.0, thrustCap);
+            double thrust = ThrustAt(d, altitudeMeters, v);
             if (thrust > drag)
             {
                 lo = v;
@@ -158,32 +158,33 @@ public sealed class SpitfireMk14DataTests
         double cl = weight / (qbar * d.WingAreaM2);
         double alpha = AlphaForLift(d.Table!, cl);
         double drag = qbar * d.WingAreaM2 * d.Table!.CdAt(alpha);
-        double thrust = DeterministicMath.Clamp(
-            TotalPowerWatts(d, altitudeMeters) / speedMs, 0.0, TotalStaticThrust(d));
+        double thrust = ThrustAt(d, altitudeMeters, speedMs);
         return (thrust - drag) * speedMs / weight;
     }
 
-    private static double TotalPowerWatts(AircraftDefinition d, double altitudeMeters)
+    // Total propeller thrust (N) at the given speed: per engine the shaft power times the
+    // propeller efficiency (the schedule eta(J) at the rated rpm when present, else the
+    // constant), capped by the static thrust, summed over the engines. Mirrors
+    // EngineModel.ThrustN so the analytic data checks use the same efficiency the sim does.
+    private static double ThrustAt(AircraftDefinition d, double altitudeMeters, double speedMs)
     {
         double sigma = Isa.Density(altitudeMeters) / Isa.SeaLevelDensityKgM3;
-        double power = 0.0;
+        double thrust = 0.0;
         foreach (EngineDefinition engine in d.EngineUnits)
         {
             double shaft = engine.Gearbox?.PowerWattsAt(altitudeMeters, sigma)
                 ?? engine.EnginePower?.PowerWattsAt(altitudeMeters)
                 ?? 0.0;
-            power += shaft * engine.PropellerEfficiency;
-        }
+            double efficiency = engine.PropellerEfficiency;
+            if (engine.PropellerEfficiencySchedule is { } schedule && engine.PropellerDiameterM > 0.0)
+            {
+                double revPerSecond = engine.MaxRpm / 60.0;
+                double advanceRatio = speedMs / (revPerSecond * engine.PropellerDiameterM);
+                efficiency = schedule.EfficiencyAt(advanceRatio);
+            }
 
-        return power;
-    }
-
-    private static double TotalStaticThrust(AircraftDefinition d)
-    {
-        double thrust = 0.0;
-        foreach (EngineDefinition engine in d.EngineUnits)
-        {
-            thrust += engine.MaxStaticThrustN;
+            thrust += DeterministicMath.Clamp(
+                efficiency * shaft / speedMs, 0.0, engine.MaxStaticThrustN);
         }
 
         return thrust;

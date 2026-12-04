@@ -57,6 +57,15 @@ public sealed class EngineDefinition
     public double FuelBurnKgPerSecondAtFullThrottle { get; init; } = 0.05;
     public double PropellerEfficiency { get; init; } = 0.85;
 
+    /// <summary>
+    /// Optional propeller efficiency schedule <c>η(J)</c> over the advance ratio
+    /// <c>J = V/(n·D)</c> (constant-speed propeller). When present it replaces the constant
+    /// <see cref="PropellerEfficiency"/> in <see cref="Propulsion.EngineModel.ThrustN"/>,
+    /// with a smooth blend into the static-thrust cap at low speed. Absent (null) the
+    /// constant efficiency is used, byte-identical (spec 0012).
+    /// </summary>
+    public PropellerEfficiencySchedule? PropellerEfficiencySchedule { get; init; }
+
     public double IdleRpm { get; init; } = 700.0;
     public double MaxRpm { get; init; } = 3000.0;
     public double RpmLagSeconds { get; init; } = 1.0;
