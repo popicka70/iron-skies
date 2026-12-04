@@ -1095,6 +1095,8 @@ Variant and shape notes:
   wheels then tilt, as expected. The measured rotation is recorded in
   `blueprint.json` and `validation.md`.
 
+Measured model: span 29.25 m, length 18.88 m, height 5.88 m (fin top to main-wheel bottom; the 4.50 m published figure is the low reference, 5.55 m and 6.10 m are the other published heights), fuselage 1.80 m wide x 2.76 m tall, drawn plan area 96.6 m2 against the published 110.5 m2 (recognition-plan stylisation), MAC 3.916 m with the 25 % CoG at s 5.00 m, main contact 2.655 m below the CoG and tail contact 0.125 m below; paint in `art/aircraft/ju52-3m/scheme.json`, shape in `tools/blender/build_ju52.py`.
+
 ## Douglas A-20G-20-DO Havoc (2026-12-03)
 
 | Source | Use | Licence | Shipped | Notes |

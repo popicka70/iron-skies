@@ -76,7 +76,7 @@ LENGTH = 18.90
 # spinner axis is model z +0.45 m and the main-wheel contact z -2.505 m.
 COG_S = 5.00
 NOSE_Y = COG_S
-THRUST_Z = 0.45
+THRUST_Z = 0.30
 BP = Blueprint("ju52-3m", nose_y=NOSE_Y, thrust_z=THRUST_Z)
 SIDE_DZ = BP.dz
 
@@ -220,10 +220,10 @@ CENTRE_PROP_S = 0.02
 MAIN_GEAR_X = 2.00
 MAIN_WHEEL_S = 4.45
 MAIN_WHEEL_RADIUS = 0.38
-MAIN_CONTACT_Z = -2.505
+MAIN_CONTACT_Z = -2.655
 TAIL_WHEEL_S = 17.70
 TAIL_WHEEL_RADIUS = 0.19
-TAIL_CONTACT_Z = 0.035
+TAIL_CONTACT_Z = -0.125
 MAIN_AXLE_Z = MAIN_CONTACT_Z + MAIN_WHEEL_RADIUS
 TAIL_AXLE_Z = TAIL_CONTACT_Z + TAIL_WHEEL_RADIUS
 
@@ -769,7 +769,7 @@ def build_corrugation(exterior, mats):
             z = z0 + i * pitch
             pts = [(fuselage_side_x(_y(st), z, side, offset=0.004),
                     _y(st), z) for st in stations(2.0, 15.2, 0.35)]
-            tube_from_points(f"Corrugation{side:+.0f}{i:03d}", pts, 0.003,
+            tube_from_points(f"Corrugation{side:+.0f}{i:03d}", pts, 0.0012,
                              exterior, line, resolution=0)
     # Wing panels: chordwise corrugations at ~40-55 mm pitch, spanwise ridges.
     for upper in (True, False):
@@ -778,7 +778,7 @@ def build_corrugation(exterior, mats):
             if c > 0.96:
                 break
             pts = [wing_point(-0.97 + 1.94 * k / 28.0, c, upper) for k in range(29)]
-            tube_from_points(f"WingCorrugation{upper}{i:02d}", pts, 0.003,
+            tube_from_points(f"WingCorrugation{upper}{i:02d}", pts, 0.0012,
                              exterior, line, resolution=0)
 
 
@@ -908,7 +908,7 @@ def main():
         uv_unwrap_all(others)
         bake_atlas_normal(painted, detail,
                           os.path.join(texture_dir, "ju52-3m_camo_normal.png"),
-                          size=2048, cage_extrusion=0.015, max_ray_distance=0.03)
+                          size=4096, cage_extrusion=0.015, max_ray_distance=0.03)
         ao_path = os.path.join(texture_dir, "ju52-3m_camo_ao.png")
         bake_atlas_ao(painted, ao_path)
         attach_occlusion(mats["airframe"], ao_path)
