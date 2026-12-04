@@ -19,6 +19,7 @@ internal sealed partial class WaterwayStreamer : Node3D
     private readonly List<Vector2I> _remove = new();
     private WaterwayData _data = null!;
     private ShaderMaterial _material = null!;
+    private StandardMaterial3D? _quayMaterial;
     private Vector2I _focus;
     private bool _hasFocus;
     private Task<WaterwayData.Tile?>? _read;
@@ -37,7 +38,11 @@ internal sealed partial class WaterwayStreamer : Node3D
         public required Vector2[] Uv { get; init; }
         public required Vector2[] Uv2 { get; init; }
         public required int[] Indices { get; init; }
+        public required float[] BankDistances { get; init; }
+        public QuayMesh? Quays { get; init; }
     }
+
+    private sealed record QuayMesh(Vector3[] Vertices, Vector3[] Normals, Color[] Colours);
 
     internal void Build(WaterwayData data, ShaderMaterial material, bool fadeToMask)
     {
@@ -103,8 +108,8 @@ internal sealed partial class WaterwayStreamer : Node3D
             {
                 // Hand the heavy shading-array computation to a worker thread.
                 _building = _reading;
-                WaterwayData.Tile t = tile;
-                _build = Task.Run(() => ComputeTileMesh(t));
+                Vector2I key = _building;
+                _build = Task.Run(() => ComputeTileMesh(tile, _data.ReadQuays(key, tile.Vertices.Length)));
             }
 
             // A failed or out-of-range tile must not stop the queue: fall through
@@ -129,12 +134,10 @@ internal sealed partial class WaterwayStreamer : Node3D
     }
 
     /// <summary>
-    /// Builds the render mesh and adds the shading attributes the geometry does
-    /// not carry: distance to the nearest bank (width), the flow direction and
-    /// a flow speed from the surface's downhill gradient. The pack format is
-    /// untouched; everything here is derived from the accepted triangles.
+    /// Builds the render mesh with the bank distance and flow derived from the
+    /// water triangles, and a separate wall mesh for classified quay edges.
     /// </summary>
-    private static TileMesh ComputeTileMesh(WaterwayData.Tile tile)
+    private static TileMesh ComputeTileMesh(WaterwayData.Tile tile, int[] quays)
     {
         Vector3[] vertices = tile.Vertices;
         int[] indices = tile.Indices;
@@ -148,6 +151,10 @@ internal sealed partial class WaterwayStreamer : Node3D
             AddEdge(indices[i + 2], indices[i]);
         }
 
+        var engineered = new HashSet<long>();
+        for (int i = 0; i < quays.Length; i += 2)
+            engineered.Add(EdgeKey(quays[i], quays[i + 1]));
+        var natural = new HashSet<long>();
         var bankA = new List<int>();
         var bankB = new List<int>();
         var bankBins = new List<int>?[BankBins * BankBins];
@@ -159,6 +166,8 @@ internal sealed partial class WaterwayStreamer : Node3D
             int b = (int)(packed & 0xFFFFFFFF);
             if (OnTileBorder(vertices[a], vertices[b]))
                 continue;
+            if (!engineered.Contains(packed))
+                natural.Add(packed);
             int edge = bankA.Count;
             bankA.Add(a);
             bankB.Add(b);
@@ -197,42 +206,21 @@ internal sealed partial class WaterwayStreamer : Node3D
         // Per-triangle shading attributes. Width is averaged over a few hundred
         // metres afterwards: a raw per-triangle distance to the bank steps at every
         // large triangle and reads as facets on a broad river.
-        var triEast = new float[triangleCount];
-        var triNorth = new float[triangleCount];
-        var triWidth = new float[triangleCount];
-        var triSpeed = new float[triangleCount];
-        var triFlow = new Vector2[triangleCount];
+        var widthGrid = new float[HeightCells * HeightCells];
+        var widthCounts = new int[widthGrid.Length];
+        var widthFilled = new bool[widthGrid.Length];
         for (int t = 0; t < triangleCount; t++)
         {
             int ia = indices[t * 3], ib = indices[t * 3 + 1], ic = indices[t * 3 + 2];
             Vector3 a = vertices[ia], b = vertices[ib], c = vertices[ic];
             float east = (a.X + b.X + c.X) / 3.0f;
             float north = -(a.Z + b.Z + c.Z) / 3.0f;
-            triEast[t] = east;
-            triNorth[t] = north;
-
             NearestBank(east, north, vertices, bankA, bankB, bankBins,
                 out float bankDistance);
-            triWidth[t] = Mathf.Clamp(bankDistance * 2.0f, 1.0f, 4000.0f);
-
-            SampleGradient(height, east, north, out float gradEast, out float gradNorth);
-            float slope = Mathf.Sqrt(gradEast * gradEast + gradNorth * gradNorth);
-            if (slope > 0.0012f)
-            {
-                triFlow[t] = new Vector2(-gradEast, gradNorth).Normalized();
-                triSpeed[t] = Mathf.Clamp(0.4f + 85.0f * slope, 0.35f, 2.2f);
-            }
-        }
-
-        var widthGrid = new float[HeightCells * HeightCells];
-        var widthCounts = new int[widthGrid.Length];
-        var widthFilled = new bool[widthGrid.Length];
-        for (int t = 0; t < triangleCount; t++)
-        {
-            int x = Math.Clamp((int)(triEast[t] / HeightCell), 0, HeightCells - 1);
-            int y = Math.Clamp((int)(triNorth[t] / HeightCell), 0, HeightCells - 1);
+            int x = Math.Clamp((int)(east / HeightCell), 0, HeightCells - 1);
+            int y = Math.Clamp((int)(north / HeightCell), 0, HeightCells - 1);
             int cell = y * HeightCells + x;
-            widthGrid[cell] += triWidth[t];
+            widthGrid[cell] += Mathf.Clamp(bankDistance * 2.0f, 1.0f, 4000.0f);
             widthCounts[cell]++;
             widthFilled[cell] = true;
         }
@@ -242,45 +230,133 @@ internal sealed partial class WaterwayStreamer : Node3D
         FillHeightGaps(widthGrid, widthFilled);
         BoxBlur(widthGrid, radius: 2, passes: 3);
 
-        var outVertices = new Vector3[triangleCount * 3];
-        var outNormals = new Vector3[triangleCount * 3];
-        var outUv = new Vector2[triangleCount * 3];
-        var outUv2 = new Vector2[triangleCount * 3];
-        var outIndices = new int[triangleCount * 3];
-
-        Vector3 up = Vector3.Up;
+        var bankFlags = new byte[triangleCount];
+        int extra = 0;
         for (int t = 0; t < triangleCount; t++)
         {
-            int ia = indices[t * 3], ib = indices[t * 3 + 1], ic = indices[t * 3 + 2];
-            float width = SampleScalar(widthGrid, triEast[t], triNorth[t]);
-            for (int corner = 0; corner < 3; corner++)
+            int i = t * 3;
+            for (int e = 0; e < 3; e++)
+                if (natural.Contains(EdgeKey(indices[i + e], indices[i + (e + 1) % 3])))
+                    bankFlags[t] |= (byte)(1 << e);
+            if (bankFlags[t] != 0)
+                extra += 3;
+        }
+
+        var renderVertices = new Vector3[vertices.Length + extra];
+        Array.Copy(vertices, renderVertices, vertices.Length);
+        var renderIndices = (int[])indices.Clone();
+        var outNormals = new Vector3[renderVertices.Length];
+        Array.Fill(outNormals, Vector3.Up);
+        var outUv = new Vector2[renderVertices.Length];
+        var outUv2 = new Vector2[renderVertices.Length];
+        var bankDistances = new float[renderVertices.Length * 3];
+        Array.Fill(bankDistances, 16.0f);
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            Vector3 p = vertices[i];
+            float width = SampleScalar(widthGrid, p.X, -p.Z);
+            SampleGradient(height, p.X, -p.Z, out float gradEast, out float gradNorth);
+            var downhill = new Vector2(-gradEast, gradNorth);
+            float slope = downhill.Length();
+            float speed = Mathf.SmoothStep(0.0007f, 0.0025f, slope)
+                * Mathf.Min(0.4f + 85.0f * slope, 2.2f);
+            outUv[i] = new Vector2(width, speed);
+            if (slope > 0)
             {
-                int source = corner == 0 ? ia : corner == 1 ? ib : ic;
-                int target = t * 3 + corner;
-                outVertices[target] = vertices[source];
-                outNormals[target] = up;
-                outUv[target] = new Vector2(width, triSpeed[t]);
-                outUv2[target] = triFlow[t];
-                outIndices[target] = target;
+                outUv2[i] = downhill / slope * speed;
+            }
+        }
+        // Only boundary triangles need their own vertices. For each of their
+        // bank edges, interpolate the perpendicular distance in metres.
+        int next = vertices.Length;
+        for (int t = 0; t < triangleCount; t++)
+        {
+            byte flags = bankFlags[t];
+            if (flags == 0)
+                continue;
+            int i = t * 3, start = next;
+            for (int j = 0; j < 3; j++, next++)
+            {
+                int source = indices[i + j];
+                renderVertices[next] = vertices[source];
+                outUv[next] = outUv[source];
+                outUv2[next] = outUv2[source];
+                renderIndices[i + j] = next;
+            }
+            for (int e = 0; e < 3; e++)
+            {
+                if ((flags & (1 << e)) == 0)
+                    continue;
+                int b = (e + 1) % 3, c = (e + 2) % 3;
+                Vector3 edge = renderVertices[start + b] - renderVertices[start + e];
+                Vector3 opposite = renderVertices[start + c] - renderVertices[start + e];
+                float length = new Vector2(edge.X, edge.Z).Length();
+                if (length <= 0.001f)
+                    continue;
+                bankDistances[(start + e) * 3 + e] = 0;
+                bankDistances[(start + b) * 3 + e] = 0;
+                bankDistances[(start + c) * 3 + e] =
+                    Mathf.Abs(edge.X * opposite.Z - edge.Z * opposite.X) / length;
             }
         }
 
         return new TileMesh
         {
-            Vertices = outVertices,
+            Vertices = renderVertices,
             Normals = outNormals,
             Uv = outUv,
             Uv2 = outUv2,
-            Indices = outIndices,
+            Indices = renderIndices,
+            BankDistances = bankDistances,
+            Quays = quays.Length == 0 ? null : BuildQuays(vertices, quays),
         };
 
         void AddEdge(int a, int b)
         {
-            long packed = a < b
-                ? ((long)a << 32) | (uint)b
-                : ((long)b << 32) | (uint)a;
+            long packed = EdgeKey(a, b);
             edgeUse[packed] = edgeUse.TryGetValue(packed, out int uses) ? uses + 1 : 1;
         }
+    }
+
+    private static long EdgeKey(int a, int b) =>
+        ((long)Math.Min(a, b) << 32) | (uint)Math.Max(a, b);
+
+    private static QuayMesh BuildQuays(Vector3[] surface, int[] edges)
+    {
+        var vertices = new List<Vector3>(edges.Length * 15);
+        var normals = new List<Vector3>(vertices.Capacity);
+        var colours = new List<Color>(vertices.Capacity);
+        for (int i = 0; i < edges.Length; i += 2)
+        {
+            Vector3 a = surface[edges[i]], b = surface[edges[i + 1]];
+            Vector3 along = b - a;
+            Vector3 landward = new Vector3(-along.Z, 0, along.X).Normalized();
+            if (landward == Vector3.Zero)
+                continue;
+            Row(-0.45f, 0.45f, 0, 0, -landward, new Color(0.26f, 0.24f, 0.20f));
+            Row(0.45f, 2.25f, 0, 0, -landward, new Color(0.48f, 0.44f, 0.38f));
+            Row(2.25f, 2.55f, 0, 0, -landward, new Color(0.61f, 0.58f, 0.51f));
+            Row(2.55f, 2.55f, 0, 1.20f, Vector3.Up, new Color(0.66f, 0.63f, 0.56f));
+            Row(2.55f, -0.45f, 1.20f, 1.20f, landward, new Color(0.42f, 0.38f, 0.33f));
+
+            void Row(float h0, float h1, float w0, float w1, Vector3 normal, Color colour)
+            {
+                Vector3 p = Vector3.Up * h0 + landward * w0;
+                Vector3 q = Vector3.Up * h1 + landward * w1;
+                vertices.Add(a + p);
+                vertices.Add(b + p);
+                vertices.Add(b + q);
+                vertices.Add(a + p);
+                vertices.Add(b + q);
+                vertices.Add(a + q);
+                for (int j = 0; j < 6; j++)
+                {
+                    normals.Add(normal);
+                    colours.Add(colour);
+                }
+            }
+        }
+        return new QuayMesh(vertices.ToArray(), normals.ToArray(), colours.ToArray());
     }
 
     /// <summary>
@@ -295,9 +371,12 @@ internal sealed partial class WaterwayStreamer : Node3D
         arrays[(int)Mesh.ArrayType.Normal] = data.Normals;
         arrays[(int)Mesh.ArrayType.TexUV] = data.Uv;
         arrays[(int)Mesh.ArrayType.TexUV2] = data.Uv2;
+        arrays[(int)Mesh.ArrayType.Custom0] = data.BankDistances;
         arrays[(int)Mesh.ArrayType.Index] = data.Indices;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        var bankFormat = (Mesh.ArrayFormat)((ulong)Mesh.ArrayCustomFormat.RgbFloat
+            << (int)Mesh.ArrayFormat.FormatCustom0Shift);
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: bankFormat);
         var node = new MeshInstance3D
         {
             Name = $"Water_{key.X}_{key.Y}",
@@ -306,8 +385,34 @@ internal sealed partial class WaterwayStreamer : Node3D
             MaterialOverride = _material,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
+        node.SetInstanceShaderParameter("mapped_surface", true);
         if (_fadeToMask)
             node.SetInstanceShaderParameter("fade_to_bank_mask", true);
+        if (data.Quays is { Vertices.Length: > 0 } quay)
+        {
+            _quayMaterial ??= new StandardMaterial3D
+            {
+                VertexColorUseAsAlbedo = true,
+                VertexColorIsSrgb = true,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                Roughness = 0.89f,
+            };
+            var wallArrays = new Godot.Collections.Array();
+            wallArrays.Resize((int)Mesh.ArrayType.Max);
+            wallArrays[(int)Mesh.ArrayType.Vertex] = quay.Vertices;
+            wallArrays[(int)Mesh.ArrayType.Normal] = quay.Normals;
+            wallArrays[(int)Mesh.ArrayType.Color] = quay.Colours;
+            var walls = new ArrayMesh();
+            walls.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, wallArrays);
+            node.AddChild(new MeshInstance3D
+            {
+                Name = "QuayWalls",
+                Mesh = walls,
+                MaterialOverride = _quayMaterial,
+                VisibilityRangeEnd = 9000.0f,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+        }
         AddChild(node);
         _meshes.Add(key, node);
     }

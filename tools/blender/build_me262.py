@@ -210,14 +210,14 @@ NACELLE_REAR_S = 6.11
 NACELLE_RADIUS = 0.44
 COMPRESSOR_S = 3.30
 
-# Tricycle gear, unchanged from the accepted take-off/FDM (aircraft.json
-# contacts [-0.95, +/-1.80, 2.015] and [2.50, 0, 2.015]).
+# The side drawing sets the axle stations; the published track sets MAIN_X.
 GROUND_Z = -2.015
-MAIN_S = 4.80
-MAIN_X = 1.80   # accepted FDM track 3.60 m; published Spurweite is 2.32 m (open gap, validation.md)
+MAIN_S = 4.48
+MAIN_X = 1.16
 MAIN_WHEEL_RADIUS = 0.42
 MAIN_WHEEL_WIDTH = 0.22
-NOSE_S = 1.35
+NOSE_S = 0.55
+NOSE_PIVOT_S = 0.78
 NOSE_WHEEL_RADIUS = 0.28
 NOSE_WHEEL_WIDTH = 0.16
 
@@ -603,7 +603,10 @@ def build_gear(exterior, mats):
     for sign, side in ((-1, "L"), (1, "R")):
         x = sign * MAIN_X
         axle_z = GROUND_Z + MAIN_WHEEL_RADIUS
-        top = (x, y(MAIN_S), belly_z(MAIN_S) + 0.10)
+        le, te = WING.edges(x)
+        chord_fraction = (le - y(MAIN_S)) / (le - te)
+        _, _, lower_z = wing_point(x, chord_fraction, upper=False)
+        top = (x, y(MAIN_S), lower_z + 0.04)
         node = bpy.data.objects.new("GearMain" + side, None)
         exterior.objects.link(node)
         node.location = top
@@ -620,7 +623,7 @@ def build_gear(exterior, mats):
         for part in parts:
             _parent(part, node)
     axle_z = GROUND_Z + NOSE_WHEEL_RADIUS
-    top = (0.0, y(NOSE_S), belly_z(NOSE_S) + 0.06)
+    top = (0.0, y(NOSE_PIVOT_S), belly_z(NOSE_PIVOT_S) + 0.06)
     nose = bpy.data.objects.new("GearTail", None)
     exterior.objects.link(nose)
     nose.location = top

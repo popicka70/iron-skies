@@ -48,7 +48,8 @@ public sealed partial class AircraftVisual : Node3D
     private DamageDecals? _damageDecals;
     private readonly List<Node3D> _lods = new();
     private readonly List<LiberatorMechanisms> _liberatorMechanisms = new();
-    private readonly List<HalifaxGear> _halifaxGear = new();
+    private readonly List<AftFoldingGear> _aftFoldingGear = new();
+    private readonly List<(Node3D? Left, Node3D? Right, Node3D? Nose)> _me262Gear = new();
     private readonly Dictionary<string, Material> _lodMaterials = new();
     private Material? _airframeMaterial;
     // Shared across instances (rework defect 2): the decimated-LOD material copies
@@ -80,9 +81,13 @@ public sealed partial class AircraftVisual : Node3D
                 {
                     BindLiberatorMechanisms(_model);
                 }
-                else if (_aircraftId == "halifax-b3")
+                else if (_aircraftId is "halifax-b3" or "mosquito-fb6")
                 {
-                    BindHalifaxGear(_model);
+                    BindAftFoldingGear(_model);
+                }
+                else if (_aircraftId == "me262-a1a")
+                {
+                    BindMe262Gear(_model);
                 }
 
                 ConfigureMaterials();
@@ -180,6 +185,36 @@ public sealed partial class AircraftVisual : Node3D
 
     /// <summary>Total milliseconds the last Build spent merging (0 when disabled).</summary>
     public static double LastMergeMilliseconds { get; private set; }
+
+    /// <summary>
+    /// Types already pre-built by <see cref="Warm"/> this process. The merged-mesh cache
+    /// and the LOD material copies are static, so a warmed type's first real
+    /// <see cref="Build"/> is a cache hit: no GLB parse, no static-surface merge.
+    /// </summary>
+    private static readonly HashSet<string> _warmedTypes = new(StringComparer.Ordinal);
+
+    /// <summary>True when <see cref="Warm"/> has already built this type this process.</summary>
+    public static bool IsWarmed(string aircraftId) => _warmedTypes.Contains(aircraftId);
+
+    /// <summary>
+    /// Pre-builds one hidden instance of <paramref name="aircraftId"/> so the GLB load,
+    /// the LOD build and the static-surface merge run at load (single-player) or when the
+    /// type first becomes possible (multiplayer), not on the frame the first real instance
+    /// is shown. The hidden node is freed immediately; the merged meshes and the LOD
+    /// material copies are static and stay cached, so the next real Build is a cache hit.
+    /// Idempotent (a second call for the same type is a no-op).
+    /// </summary>
+    public static void Warm(string aircraftId)
+    {
+        if (!_warmedTypes.Add(aircraftId))
+        {
+            return;
+        }
+
+        var warm = new AircraftVisual();
+        warm.Build(aircraftId);
+        warm.Free();
+    }
 
     private void MergeNode(Node3D node, int lodLevel, string path)
     {
@@ -512,9 +547,13 @@ public sealed partial class AircraftVisual : Node3D
             {
                 BindLiberatorMechanisms(lod);
             }
-            else if (_aircraftId == "halifax-b3")
+            else if (_aircraftId is "halifax-b3" or "mosquito-fb6")
             {
-                BindHalifaxGear(lod);
+                BindAftFoldingGear(lod);
+            }
+            else if (_aircraftId == "me262-a1a")
+            {
+                BindMe262Gear(lod);
             }
 
             float begin = level == 1 ? 140.0f : 500.0f;
@@ -612,6 +651,7 @@ public sealed partial class AircraftVisual : Node3D
             "b24j" => 20.47f,
             "lancaster-b1" => 21.18f,
             "halifax-b3" => 21.82f,
+            "mosquito-fb6" => 12.47f,
             "he111-h16" => 16.40f,
             "bf110-g4" => 13.05f,
             "ju52-3m" => 18.88f,
@@ -665,6 +705,7 @@ public sealed partial class AircraftVisual : Node3D
             "b24j" => 1.765f,
             "lancaster-b1" => 1.98f,
             "halifax-b3" => 1.98f,
+            "mosquito-fb6" => 1.905f,
             "he111-h16" => 1.75f,
             "bf110-g4" => 1.70f,
             "ju52-3m" => 1.45f,
@@ -833,12 +874,21 @@ public sealed partial class AircraftVisual : Node3D
                 }
             }
         }
-        else if (_aircraftId == "halifax-b3")
+        else if (_me262Gear.Count > 0)
         {
-            foreach (var (left, right, tail) in _halifaxGear)
+            foreach (var (left, right, nose) in _me262Gear)
             {
-                SetHalifaxMainGear(left, gearDown, gearPosition);
-                SetHalifaxMainGear(right, gearDown, gearPosition);
+                SetMe262MainGear(left, gearDown, gearPosition, 1.0f);
+                SetMe262MainGear(right, gearDown, gearPosition, -1.0f);
+                SetGearLeg(nose, gearDown, gearScale);
+            }
+        }
+        else if (_aftFoldingGear.Count > 0)
+        {
+            foreach (var (left, right, tail) in _aftFoldingGear)
+            {
+                SetAftFoldingMainGear(left, gearDown, gearPosition);
+                SetAftFoldingMainGear(right, gearDown, gearPosition);
                 SetGearLeg(tail, gearDown, gearScale);
             }
         }
@@ -852,19 +902,33 @@ public sealed partial class AircraftVisual : Node3D
 
     private readonly record struct LiberatorMechanisms(
         Node3D? Left, Node3D? Right, Node3D? Nose, Node3D? Ball, float BallRestY);
-    private readonly record struct HalifaxGear(Node3D? Left, Node3D? Right, Node3D? Tail);
+    private readonly record struct AftFoldingGear(Node3D? Left, Node3D? Right, Node3D? Tail);
 
-    private void BindHalifaxGear(Node3D model) => _halifaxGear.Add(new HalifaxGear(
+    private void BindAftFoldingGear(Node3D model) => _aftFoldingGear.Add(new AftFoldingGear(
         model.FindChild("GearMainL", true, false) as Node3D,
         model.FindChild("GearMainR", true, false) as Node3D,
         model.FindChild("GearTail", true, false) as Node3D));
 
-    private static void SetHalifaxMainGear(Node3D? leg, bool visible, double extension)
+    private static void SetAftFoldingMainGear(Node3D? leg, bool visible, double extension)
     {
         if (leg is not null)
         {
             // Fold aft about the nacelle trunnion; the fully stowed wheel is behind the skin.
             leg.Rotation = new Vector3(Mathf.Lerp(-1.68f, 0.0f, (float)extension), 0.0f, 0.0f);
+            leg.Visible = visible;
+        }
+    }
+
+    private void BindMe262Gear(Node3D model) => _me262Gear.Add((
+        model.FindChild("GearMainL", true, false) as Node3D,
+        model.FindChild("GearMainR", true, false) as Node3D,
+        model.FindChild("GearTail", true, false) as Node3D));
+
+    private static void SetMe262MainGear(Node3D? leg, bool visible, double extension, float side)
+    {
+        if (leg is not null)
+        {
+            leg.Rotation = new Vector3(0.0f, 0.0f, side * (1.0f - (float)extension) * Mathf.Pi * 0.5f);
             leg.Visible = visible;
         }
     }
@@ -930,7 +994,7 @@ public sealed partial class AircraftVisual : Node3D
         }
         if (_canopy is not null)
         {
-            _canopy.Visible = !active;
+            _canopy.Visible = !active || _aircraftId == "mosquito-fb6";
         }
         if (active && useHeroCockpit && !_heroCockpitTried)
         {

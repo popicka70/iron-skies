@@ -130,7 +130,9 @@ keep, and is concatenated with the original brief. Work goes on in new commits o
 The orchestrator never merges on the report alone. Per branch:
 
 1. `git log main..HEAD`, `git diff --stat main...HEAD`; is the branch on current `main`, does it
-   merge cleanly (`git merge-tree --write-tree main HEAD`)?
+   merge cleanly (`git merge-tree --write-tree main HEAD`)? After `git merge main` into the branch, **check for conflicts before
+   running any test** (`git diff --name-only --diff-filter=U`) — a conflicted `Main.cs` fails the build and the gate then runs the old
+   binary (happened twice on 2026-12-04).
 2. **Re-run the numbers** that gate the work, in the worktree: `dotnet build && dotnet test`,
    `python3 -m unittest discover -s tests/python`, `check_licenses.py`, plus the lane's own gate
    (blueprint score, takeoff tests, structures checker + digest, dry-run byte comparison).
@@ -148,7 +150,9 @@ The orchestrator never merges on the report alone. Per branch:
 4. **Read the diff** of shared code for correctness: determinism, allocations, defaults-off,
    physical plausibility, security (no secrets, safe extraction), absent key = unchanged output.
 5. **Verdict**:
-   - **accept** → tick the spec row, changelog line, merge `--no-ff`, push, watch CI
+   - **accept** → tick the spec row, changelog line, merge `--no-ff`, push, **then in the main checkout `dotnet build game` and
+     `godot --headless --import`** (headless runs and the owner's local game use the compiled assembly in `game/.godot/mono` — on
+     2026-12-04 it went stale for a day of merges and `--aircraft ar234-b2` silently fell back to another type), watch CI
      (`gh run list --commit <sha>` → `gh run watch <id> --exit-status`), clean the worktree;
    - **fix** small defects directly (orchestrator commit with numbers in the body);
    - **rework** with a rework brief (same worker, or escalate per Routing);
@@ -227,10 +231,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
-| Aircraft visual warm-up | `iron-skies-wt/merge-warmup` / `fix/merge-warmup` | L ernie | `merge-warmup.md` | pre-build each sortie type's GLB/LOD/merge cache at load (B-24J first appearance ~60 ms) |
-| Cockpit fix — Fw 190 A-8/D-9 | `iron-skies-wt/cockpit-fix-fw190` / `feature/0016-cockpit-fix-fw190` | P `mai-code-2` (cap 450) | `cockpit-fix-fw190.md` | 18 + 18 defects to 0; check the blown hood shape on the exterior first (G-6 lesson) |
-| Me 262 A-1a (round 2: shape) | `iron-skies-wt/me262` / `feature/0011-me262-a1a` | C deepseek | `me262.md` + `me262-rework.md` | W2-07 exterior/FDM/weapons; column 7 deferred to the geometry gate; close the Ar 234 jet-model gaps (ceiling, ram) with defaults byte-identical |
-| Rivers in flight (round 2) | `iron-skies-wt/rivers` / `feature/0014-rivers-in-flight` | P+ Sol (cap 1100) | `rivers.md` + `rivers-r2.md` | round 1 merged `fac85ad`; now: visibility to 40 km at 3,000 m, external near views and fixes, largest seams |
+| Cockpit fix — Spitfire IX/XIV | `iron-skies-wt/cockpit-fix-spit` / `feature/0016-cockpit-fix-spitfire` | P `mai-code-2` (cap 450) | `cockpit-fix-spit.md` | IX 8 defects (accepted look — fit only), XIV 20 + crude windscreen frame |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
@@ -238,7 +239,7 @@ Queued after these: the original queue is done (London/Paris optional landmarks 
 not started: W2-03 Mosquito FB VI, W2-04 P-38J, W2-07 Me 262 A-1a (tier A — cockpits wait for the owner's cockpit decision), W2-13 Ar 234
 B-2 (tier B). Open follow-ups: Spitfire XIV prop clearance 0.06 m; B-24J column 5 sources; A-20G/He 111/B-26B/Tempest take-off sources;
 S5b smoke puffs; forest canopy soft at 3,000 m; regions outside the 20 structures regions (Iberia, Italy, Scandinavia, Balkans,
-eastern Poland) for water/structures. Owner added Ollama and Copilot credits (2026-12-04): DeepSeek back in use. Spitfire IX Astra probe merged `3421ae2` (2 rounds). Rivers round 1 merged `fac85ad` (Sol, 289 credits; rebuilt Meuse pack `water-champagne-lorraine-1944` installed locally, backup kept). Render-stall monitors merged `9686e19` (pipeline compilation ruled out; residual 33 ms frames GPU-bound during initial streaming — needs GPU timestamp profiling, open). Bf 109 G-6/K-4 cockpits fixed `8962968` (MAI, 2 rounds, 289 credits). Formation performance merged `6715041` (ERNIE, 2 rounds). Landmarks batch 5 merged `8ba2331` (Sol, 302 credits; installed). Landmark visibility merged `d26dfc1` (Sol, 2 rounds, 692 credits; far silhouettes, precincts incl. obstacle field). Cockpit geometry gate merged `a8b4a04` (MAI, 2 rounds, 391 credits; 2–20 ranked defects per cockpit). Landmarks batch 4 merged `8fbe7e1` (Sol, one pass, 342 credits; bundles installed). Stream-stall merged `f48fefb` (budget + trace + off-thread water; >30 ms frames 16 → 7; 2 orchestrator fixes). Ar 234 merged `53699a1` (DeepSeek, one pass, full gate). Landmarks batch 3 merged `15a3ca6` (Sol, 2 rounds, 625 credits; bundles of 5 regions installed locally, backups in `~/.cache/iron-skies/backup/`); follow-up: generic buildings/trees partly obscure landmarks (needs normal region rebuilds).
+eastern Poland) for water/structures. Owner added Ollama and Copilot credits (2026-12-04): DeepSeek back in use. Spitfire IX Astra probe merged `3421ae2` (2 rounds). MP streaming-budget regression fixed + visual warm-up merged (ERNIE, 2 rounds; net smoke now asserts OSM streaming). Rivers round 3 merged `5c0851d` (Sol, 372 credits; packs england-southeast, loire, normandy reinstalled locally, backups kept). **Parked: P-38J** (`iron-skies-wt/p38j`, `feature/0011-p38j`, unmerged): FDM/weapons/paint/integration/snapshots green, but top IoU 0.815 (CC0 F plan stylised; PD P-38L GA floods to 0.56 with annotations) and booms/nacelle read crude — next: a recorded CC BY-SA three-view re-loft on Sol or DeepSeek. Typhoon/Tempest cockpits fixed `edef562` (MAI, 160 credits). Roster follow-ups merged `cbe1a19` (Me 262 track + lift-off, XIV Griffon ratings; XIV and Mosquito column 5 still need matched take-off sources). P-51D/P-47D cockpits fixed `ea70c9a` (MAI 2 rounds + orchestrator material fix). Mosquito merged `337e231` (Sol, 485 credits; columns 1–4, 6, 8). Forests from altitude merged `79daceb` (Sol, 365 credits; crisp OSM edges + crown relief, no bundle rebuild). Fw 190 A-8/D-9 cockpits fixed `a3c09a9` (MAI, 133 credits; D-9 gauges were translated twice). Rivers round 2 merged `8e68404` (Sol, 690 credits; `water-low-countries-1944` reinstalled locally; open: Loire haze at 40 km, sharp engineered banks, blocky docks). Me 262 merged `019a754` (DeepSeek, 2 rounds; gear-track gap follow-up). Rivers round 1 merged `fac85ad` (Sol, 289 credits; rebuilt Meuse pack `water-champagne-lorraine-1944` installed locally, backup kept). Render-stall monitors merged `9686e19` (pipeline compilation ruled out; residual 33 ms frames GPU-bound during initial streaming — needs GPU timestamp profiling, open). Bf 109 G-6/K-4 cockpits fixed `8962968` (MAI, 2 rounds, 289 credits). Formation performance merged `6715041` (ERNIE, 2 rounds). Landmarks batch 5 merged `8ba2331` (Sol, 302 credits; installed). Landmark visibility merged `d26dfc1` (Sol, 2 rounds, 692 credits; far silhouettes, precincts incl. obstacle field). Cockpit geometry gate merged `a8b4a04` (MAI, 2 rounds, 391 credits; 2–20 ranked defects per cockpit). Landmarks batch 4 merged `8fbe7e1` (Sol, one pass, 342 credits; bundles installed). Stream-stall merged `f48fefb` (budget + trace + off-thread water; >30 ms frames 16 → 7; 2 orchestrator fixes). Ar 234 merged `53699a1` (DeepSeek, one pass, full gate). Landmarks batch 3 merged `15a3ca6` (Sol, 2 rounds, 625 credits; bundles of 5 regions installed locally, backups in `~/.cache/iron-skies/backup/`); follow-up: generic buildings/trees partly obscure landmarks (needs normal region rebuilds).
 
 **Owner requests, 2026-12-03 (on the list; order of the queue above unchanged):**
 - **Vegetation / forests** — spec 0017 merged `70eb3c3` (low level strong; 3,000 m canopy soft; packs/upload need the owner); real forests over the whole theatre (OSM `landuse=forest`/`natural=wood` plus a

@@ -19,6 +19,10 @@ def section(y, n=37):
     return canopy_ring(y, *canopy_profile(y), base=sill_z(y)-.03, count=n)
 
 
+def ring_point(y, x, n=21):
+    return min(section(y, n), key=lambda point: abs(point[0]-x))
+
+
 def tag(c, key, xyz, wh, top=False):
     x,y,z = xyz
     w,h = wh
@@ -29,27 +33,28 @@ def tag(c, key, xyz, wh, top=False):
 
 def canopy(c):
     rear,front = _y(CANOPY_END_S),_y(WINDSCREEN_S)
-    rings = [section(rear+(front-rear)*i/56) for i in range(57)]
+    rings = [section(rear+(front-rear)*i/17, 21) for i in range(18)]
     c.live.append(c.skin("HoodPane",rings,"glass"))
-    for y in (_y(WINDSCREEN_S+.01),_y(HOOD_FRONT_S)):
+    for y in (_y(WINDSCREEN_S+.04),_y(HOOD_FRONT_S)):
         edge = [(x*.970,y-.011,z-.008) for x,y,z in section(y)]
         c.tube("Windscreen inner extrusion",edge,.009,"frame",3)
-        c.tube("Windscreen rubber seal",[(x*.977,y-.011,z-.005) for x,y,z in edge],.004,"rubber")
+        c.tube("Windscreen rubber seal",[(x*.985,y,z+.008) for x,y,z in edge[2:-2]],.004,"rubber")
         for x,y,z in edge[2:-2:3]:
             c.screw((x,y-.012,z),.0026)
     for side in (-1,1):
         edge = [ring[0 if side > 0 else -1] for ring in rings[9:]]
-        inside = [(x*.88,y,z-.033) for x,y,z in edge]
-        c.skin("Canopy rail inner face",list(zip(edge,inside)),"frame",.007)
-        c.tube("Sliding track",[(x*.965,y,z+.003) for x,y,z in edge],.006,"steel")
-        c.tube("Sill flange",inside,.009,"paint",3)
+        inside = [(x*.985,y,z+.004) for x,y,z in edge]
+        c.tube("Canopy rail inner face",inside,.009,"frame",4)
+        c.tube("Sliding track",[(x*.995,y,z+.006) for x,y,z in edge],.006,"steel")
         for x,y,z in inside[2:-2:4]:
             c.screw((x,y,z+.008),.0032,(0,0,1))
     bow_y = _y(HOOD_FRONT_S)
-    x,_,z = min(section(bow_y),key=lambda p: abs(p[0]-.154))
-    shoulder = (x*.969,bow_y-.011,z-.008)
-    x,y,z = shoulder
-    corners = [(-.164,1.31,.611),(.164,1.31,.611),(x,y,z),(-x,y,z)]
+    foot_y = _y(WINDSCREEN_S+.01)
+    lower_l = ring_point(foot_y, -.164)
+    lower_r = ring_point(foot_y, .164)
+    upper_l = ring_point(bow_y, -.154)
+    upper_r = ring_point(bow_y, .154)
+    corners = [lower_l, lower_r, upper_r, upper_l]
     c.pane("ArmourPane",corners)
     for a,b in zip(corners,corners[1:]+corners[:1]):
         c.strip("Flat windscreen channel",a,b,.019,.017,"frame")
@@ -70,7 +75,7 @@ def dash(c):
     preexisting = set(c.group.objects)
     c.plate("Black instrument panel",PANEL,.793,.024,"panel",.005)
     c.tube("Padded instrument coaming",[(x,.784,z) for x,z in PANEL[2:]+PANEL[:1]],.011,"black",4)
-    c.skin("Instrument visor", [[(x,.799,z+.008),(x,1.03+DASH_SETBACK,min(z+.024,.668))]
+    c.skin("Instrument visor", [[(x,.799,z+.008),(x,.84+DASH_SETBACK,min(z+.018,.665))]
                                 for x,z in PANEL[2:9]],"panel",.011)
     c.plate("Blind flying mount",[(-.280,.297),(.128,.297),(.128,.558),(-.280,.558)],.774,.013,"blind",.006)
     for x,z in ((-.273,.307),(-.272,.548),(.115,.308),(.114,.547),(-.080,.305),(-.080,.548)):
@@ -161,7 +166,7 @@ def cabin(c):
         c.plate("Cast rudder pedal",[(x-.047,.170),(x+.047,.170),(x+.051,.253),(x+.037,.299),
                                      (x-.037,.299),(x-.051,.253)],.622,.021,"frame",.007)
         for i in range(8):
-            c.box("Rudder pedal rib",(x,.608,.184+i*.013),(.084,.013,.005),"steel",.002)
+            c.box("Rudder pedal rib",(x,.614,.184+i*.013),(.084,.024,.005),"steel",.002)
         c.tube("Rudder pedal loop",[(x-.045,.621,.243),(x-.035,.584,.243),
                                    (x+.035,.584,.243),(x+.045,.621,.243)],.006,"steel",3)
         c.tube("Brake pipe",[(side*.234,-.394,-.025),(side*.233,.069,-.027),
@@ -193,6 +198,7 @@ def sides(c):
                                     (-.262,.435,.428,"red"))):
         c.box("Curved lever gate",(x,.426,.386),(.014,.226,.007),"black",.003)
         c.tube("Quadrant lever",[(x,.448,.376),(x,.405,.414),(x,y,z)],.008,"steel",3)
+        c.rod("Quadrant lever spindle",(x-.021,y,z),(x+.021,y,z),.014,"steel",20)
         c.rod("Quadrant control knob",(x-.013,y,z),(x+.016,y,z),.016-i*.002,mat,28)
     c.box("Port trim box",(-.281,.026,.228),(.166,.316,.134),"frame",.016)
     tag(c,"Trim",(-.280,.081,.301),(.133,.033),True)
@@ -227,14 +233,26 @@ def sides(c):
     c.rod("Hood handcrank handle",(.319,.021,.375),(.286,.021,.375),.010,"black",20)
     tag(c,"Release",(.325,.502,.375),(.083,.051),True)
     c.strip("Emergency hood release",(.339,.558,.374),(.317,.512,.392),.013,.015,"red")
-    c.tube("Oxygen hose",[(.306,-.285,.188),(.280,-.168,.167),(.276,.083,.155),
-                          (.295,.268,.150),(.292,.505,.205),(.278,.729,.263)],.008,"blue",3)
+    c.box("Hood release mounting boss",(.325,.520,.375),(.026,.072,.026),"frame",.004)
+    c.rod("Release badge pin",(.325,.502,.350),(.325,.502,.400),.0035,"steel",18)
+    c.rod("Release link",(.317,.512,.392),(.325,.520,.375),.005,"steel",18)
+    hose = [(.306,-.285,.188),(.280,-.168,.167),(.276,.083,.155),
+            (.295,.268,.150),(.292,.505,.205),(.278,.729,.263)]
+    c.tube("Oxygen hose",hose,.008,"blue",3)
+    c.box("Oxygen hose saddle",(.306,.083,.153),(.060,.026,.024),"frame",.004)
+    c.rod("Oxygen hose saddle pin",(.276,.070,.155),(.276,.096,.155),.010,"steel",20)
     for side in (-1,1):
         for j in range(3):
-            c.tube("Console wire bundle",[(side*.324,-.528,.116+j*.019),
-                                          (side*.350,-.208,.103+j*.015),
-                                          (side*.334,.205,.117+j*.019),
-                                          (side*.304,.545,.120+j*.022)],.0042,"rubber")
+            wire = [(side*.324,-.528,.116+j*.019),
+                    (side*.350,-.208,.103+j*.015),
+                    (side*.334,.205,.117+j*.019),
+                    (side*.304,.545,.120+j*.022)]
+            c.tube("Console wire bundle",wire,.0042,"rubber")
+            anchor = wire[2]
+            c.box("Console wire saddle",(side*.353,anchor[1],anchor[2]),(.044,.020,.018),
+                  "frame",.003)
+            c.rod("Console wire clamp",(side*.331,anchor[1],anchor[2]),
+                  (side*.375,anchor[1],anchor[2]),.003,"steel",16)
 
 
 def shadow(c):

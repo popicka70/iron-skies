@@ -93,19 +93,19 @@ glass and showed it as a dark slab).
 
 | Leg | Body x (m) | y (m) | z down (m) | spring N/m | braked |
 | --- | ---: | ---: | ---: | ---: | --- |
-| Main L/R | -0.95 | ±1.80 | 2.015 | 420 000 | yes |
-| Nose (steerable, unbraked) | +2.50 | 0.0 | 2.015 | 200 000 | no |
+| Main L/R | -0.63 | ±1.16 | 2.015 | 420 000 | yes |
+| Nose (steerable, unbraked) | +3.30 | 0.0 | 2.015 | 200 000 | no |
 
-**Known gap - main wheel track.** The accepted FDM gear has the mains at
-y ±1.80 (3.60 m track) and the visual wheels sit on those contacts. The
-published Spurweite is 2.32 m and the drawing's front view measures ~2.6 m;
-the rework tried both (contacts and visual gear at ±1.16 and ±1.34): the
-15 m take-off distance stays 1,309-1,311 m, but the lift-off moves from
-749 m / 55.3 m/s to 926-927 m / 61.4 m/s (10 % above the Pilot's Notes
-190-200 km/h band) because the narrower track makes the sim's lateral tyre
-scrub dominate the scripted pilot's corrections. Since the take-off is
-accepted, the contacts, the visual wheels and the take-off are left unchanged
-and the track is recorded here as an open item for a ground-model pass.
+The model uses the requested 2.32 m *Spurweite*. The nearest verified published
+dimension is **7 ft 9 in (2.36 m)** in Kenneth A. Merrick,
+[*Messerschmitt Me 262 Described, Part 1*](https://www.cuttersguide.com/pdf/ww2/KTP%20-%20Messerschmitt%20Me262%20Part%201.pdf#page=24)
+(Kookaburra, 1972, p. 21), 42 mm wider than the model. The printed table
+does not substantiate 2.32 m exactly. The accepted side drawing locates the
+main and nose axles 4.48 and 0.55 m aft of the nose.
+The contacts and all three visual LODs share those stations. The main legs
+hinge inward; in the reimported [gallery front view](../../../../docs/media/aircraft/snapshots/me262-a1a/front.jpg)
+the tyres are visibly inboard of the nacelles. Side and quarter views show the
+forward-raked nose leg and the mains attached at the wing roots.
 
 ## 3. Weights
 
@@ -182,27 +182,33 @@ discrepancy is recorded rather than averaged away.
 
 ## 6. Take-off
 
-`--takeoff-test --aircraft me262-a1a --start-location airfield`, tricycle
-harness, 6,473 kg, rotate 52 m/s, 14° target pitch, take-off flaps 0.4:
+`--takeoff-test --aircraft me262-a1a --start-location airfield`, Normandy,
+6,473 kg, calm, 54 m runway elevation:
 
-| Event | Distance | Speed | Time |
-| --- | ---: | ---: | ---: |
-| Lift-off | 749 m | 55.3 m/s (199 km/h) | ~33 s |
-| 15 m AGL | **1,306 m** | 69.6 m/s | 43 s |
+| Setup | First reported airborne | 15 m AGL | State hash |
+| --- | --- | --- | --- |
+| 3.60 m track, original rotation | 749 m / 55.3 m/s (hop) | 1,306 m / 69.6 m/s | `DC3B9A2939A8E814` |
+| 2.32 m track only | 927 m / 61.4 m/s (hop) | 1,311 m | `80E5BA3F8739D166` |
+| 2.32 m, corrected axle stations and rotation | **747 m / 54.8 m/s (197 km/h)** | **983 m / 60.0 m/s** | `0C67CA521E2FE7AB` |
 
-Finish tick 10,357, state hash `DC3B9A2939A8E814`, max bank 7.09°, heading
-error 3.06°. Re-run after the round-1 shape rebuild (new drawing, wing, tail,
-nacelles): identical 749 m / 1,306 m / 43 s and the same hash - the visual
-geometry does not touch the flight model. The default (Spitfire) take-off is
-also unchanged at 612 m, hash `CA807B7A96EA1777`. The **Pilot's Notes on Me 262** (Flugkapitän Wendel, A.I.2(g),
-25 May 1945) give the lift-off speed as 190–200 km/h at 6,700 kg — the model's
-199 km/h matches. The commonly quoted **~1,000 m** is the ground run; the
-model's ground run is 749 m (−25 %), while the **15 m** distance is 1,306 m
-against the ~1,300 m run-to-50-ft class of figure (+0.5 %). The short ground
-run is reported as a known gap: the shared harness starts at 50 % throttle and
-the fixed-tick model cannot reproduce the pilot's 8,500 rpm brake run-up, yet
-the jet still accelerates off the ground sooner than the period grass-field
-run; the 15 m gate is the comparable figure and passes.
+The trace showed recontact after both original readouts. Applying the same
+one-second airborne criterion to their traces puts sustained departure at
+about 66.2 m/s in both cases; track width did not meaningfully change it.
+The older pitch-rate target unloaded the elevator before the mains unloaded.
+The shorter main-axle moment arm and opt-in pitch-error feedback retain
+rotation authority; the FDM also estimates flap lift and elevator strength
+for this airframe. The jet thrust and clean speed, climb, ceiling and stall
+bands are unchanged. The final run reached 15 m at tick 9,208 (38 s), max bank
+2.88°, heading error 1.46°.
+
+[Wendel, *Pilot's Notes on Me 262*](https://www.aviatorsdatabase.com/wp-content/uploads/2013/07/ME262WendeL.pdf)
+(A.I.2(g) Report 2357, 25 May 1945, §2) gives 190–200 km/h IAS at 6,700 kg and
+an 8,500 rpm brake run-up. The sim uses 20° flap (July 1946 USAAF handbook),
+a 50 m/s rotation threshold and 14° target pitch. The model's low-altitude
+speed falls in the historical band, but the load/run-up differ. Merrick p. 21
+lists **1,093 yd (999 m) to clear 50 ft** for the A-1a, with no specific
+loading, flap, wind or runway conditions for that figure. The sim's 983 m
+to 15 m is about 1.6% shorter, but is not a matched distance comparison.
 
 ## 7. One-engine-out
 
@@ -246,10 +252,9 @@ added to `game/assets/stores/stores.json`.
   tailplane span, fuselage width, dihedral, wheel track).
 * **Estimates:** `CD0`, `e`, `CLmax`, the static margin, the inertias and the
   ram slope are estimates shaped to the anchors and marked as such above.
-* **Gaps:** the ground run is 25 % shorter than the commonly quoted 1,000 m
-  (the 15 m figure is +0.5 %); the main wheel track is the accepted 3.60 m
-  against the published 2.32 m (see section 2); the turn is reported, not
-  gated; the ram curve is still first-order; the ceiling is a 0.5 m/s
+* **Gaps:** no matched historical run or 50 ft distance is established
+  for the take-off conditions in section 6; the turn is reported, not gated;
+  the ram curve is still first-order; the ceiling is a 0.5 m/s
   definition; the drawing's side view draws the tailplane as a planform oval
   at the fin root, so ~0.3 m² of the side mask (the oval band) has no
   counterpart in a true side silhouette and shows as red in the overlay; the

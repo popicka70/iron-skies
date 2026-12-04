@@ -1179,8 +1179,10 @@ public sealed partial class Launcher : Control
         _aircraftOption.SetItemMetadata(11, "ar234-b2");
         _aircraftOption.AddItem("Messerschmitt Me 262 A-1a");
         _aircraftOption.SetItemMetadata(12, "me262-a1a");
+        _aircraftOption.AddItem("de Havilland Mosquito FB Mk VI");
+        _aircraftOption.SetItemMetadata(13, "mosquito-fb6");
         _aircraftOption.AddItem("P-38J-25 Lightning");
-        _aircraftOption.SetItemMetadata(13, "p38j");
+        _aircraftOption.SetItemMetadata(14, "p38j");
         _aircraftOption.Selected = AircraftIndex(GameSettings.PlayerAircraft);
         _aircraftOption.ItemSelected += index =>
         {
@@ -1300,7 +1302,8 @@ public sealed partial class Launcher : Control
         "bf109-k4" => 9,
         "ar234-b2" => 11,
         "me262-a1a" => 12,
-        "p38j" => 13,
+        "mosquito-fb6" => 13,
+        "p38j" => 14,
         _ => 0,
     };
 

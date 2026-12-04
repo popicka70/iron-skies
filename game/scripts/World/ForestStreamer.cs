@@ -37,6 +37,10 @@ public sealed partial class ForestStreamer : Node3D
     // summed with the other streamers' budgets past 16.7 ms after a spawn).
     private static double _frameBudgetMs = WorkBudgetMs;
     private const int SpeciesCount = ForestAssets.SpeciesCount;
+    private const int CanopySide = 3;
+    private const int CanopyPixels = TileMeters / 16;
+    private const int CanopySampleMeters = 8;
+    private const int CanopySamples = TileMeters / CanopySampleMeters;
 
     private sealed class ForestTileEntry
     {
@@ -70,6 +74,7 @@ public sealed partial class ForestStreamer : Node3D
         public int MaskHeight;
         public byte[] Coverage = Array.Empty<byte>();
         public byte[] LeafCells = Array.Empty<byte>();
+        public bool CanopyPageFailed;
 
         public bool Covered(int cell) =>
             (Coverage[cell >> 3] & (1 << (7 - (cell & 7)))) != 0;
@@ -218,6 +223,20 @@ public sealed partial class ForestStreamer : Node3D
     private double _buildMsSum;
     private long _workFrameCount;
     private string? _lastError;
+    private ShaderMaterial? _canopyMaterial;
+    private Texture2DArray? _canopyPages;
+    private readonly Vector2I?[] _canopyResidents = new Vector2I?[CanopySide * CanopySide];
+    private Task<Image?>? _canopyWorker;
+    private ForestTile? _canopyPending;
+    private float _canopyStrength;
+    private int _canopyVisible;
+
+    internal void SetCanopyMaterial(ShaderMaterial? material) => _canopyMaterial = material;
+
+    public override void _ExitTree()
+    {
+        _canopyWorker?.GetAwaiter().GetResult()?.Dispose();
+    }
 
     public bool HasData { get; private set; }
     public bool Enabled => _enabled && HasData;
@@ -226,7 +245,8 @@ public sealed partial class ForestStreamer : Node3D
     public int NearInstances { get; private set; }
     public int MidInstances { get; private set; }
     public int PendingCount => _loadQueue.Count + _loadingTasks.Count
-        + (_nearJob is null ? 0 : 1) + (_midJob is null ? 0 : 1);
+        + (_nearJob is null ? 0 : 1) + (_midJob is null ? 0 : 1)
+        + (_canopyWorker is null ? 0 : 1);
     public double WorstBuildMilliseconds => _worstBuildMs;
     private LandmarkPrecincts? _precincts;
 
@@ -332,6 +352,22 @@ public sealed partial class ForestStreamer : Node3D
             LoadTileSync(key);
         }
 
+        UpdateCanopyStrength();
+        if (_canopyStrength > 0 && EnsureCanopyPages())
+        {
+            foreach (int key in _required)
+            {
+                if (_tiles.TryGetValue(key, out ForestTile? tile) && NeedsCanopyPage(tile))
+                {
+                    using Image? page = BuildCanopyPage(tile);
+                    tile.CanopyPageFailed = page is null;
+                    if (page is not null)
+                        UploadCanopyPage(tile, page);
+                }
+            }
+            UpdateCanopyWindow();
+        }
+
         _nearDirty = true;
         _midDirty = true;
         // Build the first near and mid sets on the loading screen, not in the
@@ -378,6 +414,7 @@ public sealed partial class ForestStreamer : Node3D
         }
 
         _agl = agl;
+        UpdateCanopyStrength();
         _lastAgl = agl;
         int tileX = TileIndex(east);
         int tileY = TileIndex(north);
@@ -411,11 +448,16 @@ public sealed partial class ForestStreamer : Node3D
             return;
         }
 
-        // Stream-stall: clamp this frame's work to the shared per-frame budget.
-        _frameBudgetMs = StreamBudget.Clamp(WorkBudgetMs);
-
         PollLoads();
         StartLoads();
+        if (_canopyMaterial is not null && (_canopyStrength > 0 || _canopyWorker is not null)
+            && StreamBudget.RemainingMilliseconds >= 0.5)
+        {
+            long canopyStart = Stopwatch.GetTimestamp();
+            if (StepCanopy())
+                RecordWork(canopyStart);
+        }
+        _frameBudgetMs = StreamBudget.Clamp(WorkBudgetMs);
         if (_loadQueue.Count == 0 && _loadingTasks.Count == 0
             && _nearJob is null && _midJob is null)
         {
@@ -436,19 +478,18 @@ public sealed partial class ForestStreamer : Node3D
         }
 
         if (worked)
-        {
-            double milliseconds = (Stopwatch.GetTimestamp() - start) * 1000.0
-                / Stopwatch.Frequency;
-            StreamBudget.Consume(milliseconds);
-            PerfTrace.AddForest(milliseconds);
-            _workFrames++;
-            _workFrameCount++;
-            _buildMsSum += milliseconds;
-            if (milliseconds > _worstBuildMs)
-            {
-                _worstBuildMs = milliseconds;
-            }
-        }
+            RecordWork(start);
+    }
+
+    private void RecordWork(long start)
+    {
+        double milliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        StreamBudget.Consume(milliseconds);
+        PerfTrace.AddForest(milliseconds);
+        _workFrames++;
+        _workFrameCount++;
+        _buildMsSum += milliseconds;
+        _worstBuildMs = Math.Max(_worstBuildMs, milliseconds);
     }
 
     private void TryStartJobs()
@@ -530,12 +571,196 @@ public sealed partial class ForestStreamer : Node3D
         {
             _tiles.Remove(key);
         }
+        UpdateCanopyWindow();
 
         if (stale.Count > 0)
         {
             RecomputeResidentMegabytes();
         }
     }
+
+    private static int CanopySlot(ForestTile tile) =>
+        Mathf.PosMod(tile.X, CanopySide) + CanopySide * Mathf.PosMod(tile.Y, CanopySide);
+
+    private bool NeedsCanopyPage(ForestTile tile) => !tile.CanopyPageFailed
+        && _canopyResidents[CanopySlot(tile)] != new Vector2I(tile.X, tile.Y);
+
+    private bool InCanopyWindow(int x, int y) =>
+        Math.Abs(x - _tileX) <= 1 && Math.Abs(y - _tileY) <= 1;
+
+    private void UpdateCanopyStrength()
+    {
+        if (_canopyMaterial is null)
+            return;
+        float strength = Mathf.SmoothStep(700.0f, 1000.0f, (float)_agl);
+        if (strength == _canopyStrength)
+            return;
+        _canopyStrength = strength;
+        _canopyMaterial.SetShaderParameter("forest_page_strength", strength);
+    }
+
+    private void UpdateCanopyWindow()
+    {
+        if (_canopyPages is null || _canopyMaterial is null)
+            return;
+        int visible = 0;
+        for (int i = 0; i < _canopyResidents.Length; i++)
+        {
+            if (_canopyResidents[i] is { } tile && InCanopyWindow(tile.X, tile.Y))
+                visible |= 1 << i;
+        }
+        _canopyMaterial.SetShaderParameter("forest_page_center", new Vector2(_tileX, _tileY));
+        if (visible != _canopyVisible)
+        {
+            _canopyVisible = visible;
+            _canopyMaterial.SetShaderParameter("forest_page_visible", visible);
+        }
+    }
+
+    private bool EnsureCanopyPages()
+    {
+        if (_canopyPages is not null)
+            return true;
+        using var empty = Image.CreateEmpty(CanopyPixels, CanopyPixels, true, Image.Format.Rg8);
+        var layers = new Godot.Collections.Array<Image>();
+        for (int i = 0; i < _canopyResidents.Length; i++)
+            layers.Add(empty);
+        var pages = new Texture2DArray();
+        Error error = pages.CreateFromImages(layers);
+        if (error != Error.Ok)
+        {
+            GD.PushError($"Forests: cannot allocate canopy pages: {error}");
+            pages.Dispose();
+            _canopyMaterial = null;
+            return false;
+        }
+        _canopyPages = pages;
+        _canopyMaterial!.SetShaderParameter("forest_pages", pages);
+        return true;
+    }
+
+    private bool StepCanopy()
+    {
+        if (_canopyWorker is { } worker)
+        {
+            if (!worker.IsCompleted)
+                return false;
+            using Image? page = worker.GetAwaiter().GetResult();
+            ForestTile tile = _canopyPending!;
+            _canopyWorker = null;
+            _canopyPending = null;
+            tile.CanopyPageFailed = page is null;
+            if (page is not null && InCanopyWindow(tile.X, tile.Y) && EnsureCanopyPages())
+            {
+                UploadCanopyPage(tile, page);
+                UpdateCanopyWindow();
+            }
+            return true;
+        }
+
+        foreach (int key in _required)
+        {
+            if (!_tiles.TryGetValue(key, out ForestTile? tile) || !NeedsCanopyPage(tile))
+                continue;
+            _canopyPending = tile;
+            _canopyWorker = Task.Run(() => BuildCanopyPage(tile));
+            return true;
+        }
+        return false;
+    }
+
+    private void UploadCanopyPage(ForestTile tile, Image page)
+    {
+        int slot = CanopySlot(tile);
+        _canopyPages!.UpdateLayer(page, slot);
+        _canopyResidents[slot] = new Vector2I(tile.X, tile.Y);
+    }
+
+    private static Image? BuildCanopyPage(ForestTile tile)
+    {
+        byte[] data = RasterizeCanopy(tile);
+        var page = Image.CreateFromData(CanopyPixels, CanopyPixels, false, Image.Format.Rg8, data);
+        Error error = page.GenerateMipmaps();
+        if (error != Error.Ok)
+        {
+            GD.PushWarning($"Forests: cannot mipmap canopy tile {tile.X},{tile.Y}: {error}");
+            page.Dispose();
+            return null;
+        }
+        return page;
+    }
+
+    private static byte[] RasterizeCanopy(ForestTile tile)
+    {
+        // Four centre samples per texel preserve thin polygon gaps without the
+        // inclusive edge fill of ISF1's binary placement grid.
+        var samples = new byte[CanopySamples * CanopySamples];
+        var crossings = new List<double>?[CanopySamples];
+        foreach (ForestPolygon polygon in tile.Polygons)
+        {
+            int first = Math.Clamp(CanopySampleIndex(polygon.MinY), 0, CanopySamples);
+            int end = Math.Clamp(CanopySampleIndex(polygon.MaxY), 0, CanopySamples);
+            foreach (Vector2[] ring in polygon.Rings)
+            {
+                for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
+                {
+                    Vector2 a = ring[j], b = ring[i];
+                    if (a.Y > b.Y)
+                        (a, b) = (b, a);
+                    int lo = Math.Max(first, CanopySampleIndex(a.Y));
+                    int hi = Math.Min(end, CanopySampleIndex(b.Y));
+                    if (lo >= hi)
+                        continue;
+                    double slope = (double)(b.X - a.X) / (b.Y - a.Y);
+                    for (int row = lo; row < hi; row++)
+                    {
+                        double y = (row + 0.5) * CanopySampleMeters;
+                        (crossings[row] ??= new List<double>())
+                            .Add(a.X + (y - a.Y) * slope);
+                    }
+                }
+            }
+
+            // Species order: beech, oak, spruce, pine, fir, birch. 0 is uncovered.
+            byte[] w = polygon.Weights;
+            int needles = w[2] + w[3] + w[4];
+            int total = needles + w[0] + w[1] + w[5];
+            byte sample = (byte)(1 + (total > 0 ? (needles * 254 + total / 2) / total : 127));
+            for (int row = first; row < end; row++)
+            {
+                if (crossings[row] is not { Count: > 0 } xs)
+                    continue;
+                xs.Sort();
+                for (int i = 1; i < xs.Count; i += 2)
+                {
+                    int left = Math.Clamp(CanopySampleIndex(xs[i - 1]), 0, CanopySamples);
+                    int right = Math.Clamp(CanopySampleIndex(xs[i]), 0, CanopySamples);
+                    samples.AsSpan(row * CanopySamples + left, right - left).Fill(sample);
+                }
+                xs.Clear();
+            }
+        }
+
+        var data = new byte[CanopyPixels * CanopyPixels * 2];
+        for (int y = 0; y < CanopyPixels; y++)
+        {
+            for (int x = 0; x < CanopyPixels; x++)
+            {
+                int src = y * 2 * CanopySamples + x * 2;
+                int a = samples[src], b = samples[src + 1];
+                int c = samples[src + CanopySamples], d = samples[src + CanopySamples + 1];
+                int count = (a != 0 ? 1 : 0) + (b != 0 ? 1 : 0)
+                    + (c != 0 ? 1 : 0) + (d != 0 ? 1 : 0);
+                int dst = (y * CanopyPixels + x) * 2;
+                data[dst] = (byte)((count * 255 + 2) / 4);
+                data[dst + 1] = (byte)((a + b + c + d - count + 2) / 4);
+            }
+        }
+        return data;
+    }
+
+    private static int CanopySampleIndex(double position) =>
+        (int)Math.Ceiling(position / CanopySampleMeters - 0.5);
 
     private void StartLoads()
     {

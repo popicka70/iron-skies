@@ -24,7 +24,7 @@ AIRCRAFT = ("spitfire-mk9", "bf109-g6", "ju88-a4", "p51d-25", "fw190-a8", "p47d-
             "typhoon-1b", "c47", "b26b", "b17g", "lancaster-b1", "b25j",
             "he111-h16", "a20g", "tempest-v", "spitfire-mk14", "fw190-d9", "bf109-k4",
             "bf110-g4", "ju52-3m", "b24j", "halifax-b3", "ar234-b2", "me262-a1a",
-            "p38j")
+            "mosquito-fb6", "p38j")
 RATIOS = {1: 0.45, 2: 0.16}
 
 

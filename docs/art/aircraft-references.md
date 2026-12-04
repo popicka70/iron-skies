@@ -420,7 +420,7 @@ no photographs or manual textures are reproduced.
 | Source | Use | Ships |
 | --- | --- | --- |
 | Luftwaffe, [*Fw 190 A-1 bis A-8 (Bedienungsvorschrift-Fl)*](https://www.mlrsbooks.co.uk/bookstore/product/item599.html) | Period pilot's handbook bibliographic reference | no |
-| Eagle Dynamics, [*Fw 190 A-8 Flight Manual*](https://cdn.akamai.steamstatic.com/steam/apps/1101970/manuals/DCS_Fw_190_A-8_Flight_Manual_EN.pdf), figs. 29–30 and cockpit controls section | Secondary panel and console diagrams: five primary faces across the dash, upper counters and separate lower service instruments | no |
+| Eagle Dynamics, [*Fw 190 A-8 Flight Manual*](https://cdn.akamai.steamstatic.com/steam/apps/1101970/manuals/DCS_Fw_190_A-8_Flight_Manual_EN.pdf), figs. 29–30 and cockpit controls section | Secondary panel and console diagrams: five primary faces across the dash, upper counters and separate lower service instruments; the Revi body/reflector is centred over the control column and pilot eye | no |
 | USAAF 404th Fighter Group, [captured A-8 W.Nr. 681497](https://commons.wikimedia.org/wiki/File:Fw_190_A-8.jpg), January 1945 | Period A-8 windscreen/cowl proportions; not used as the late hood loft | no |
 
 ### Exterior
@@ -480,7 +480,7 @@ D-30 diagrams inform layout where shared, not the sight selection.
 
 | Source | Use | Ships |
 | --- | --- | --- |
-| USAAF, [AN 01-65BC-1A, *Pilot's Flight Operating Instructions for P-47D-25 through D-35*](https://everyspec.com/ARMY/ARMY-General/P-47D-25--35_AIRCRAFT_PILOTS_OPERATING_INSTRUCTIONS_1945_57084/), 25 Jan 1945 | Block-specific pilot's handbook bibliographic reference | no |
+| USAAF, [AN 01-65BC-1A, *Pilot's Flight Operating Instructions for P-47D-25 through D-35*](https://everyspec.com/ARMY/ARMY-General/P-47D-25--35_AIRCRAFT_PILOTS_OPERATING_INSTRUCTIONS_1945_57084/), 25 Jan 1945 | Block-specific pilot's handbook reference; cockpit diagrams establish the dark, black instrument-panel face against the green interior | no |
 | Eagle Dynamics, [*P-47D Flight Manual*](https://cdn.akamai.steamstatic.com/steam/apps/1120304/manuals/DCS_P-47D_Flight_Manual_EN.pdf), fig. 43 and cockpit controls section | Secondary D-30 cross-check for the stepped dash, deep footwell and power and cooling controls | no |
 | USAAF/NARA, [Gabreski in the cockpit of his P-47D, 342-C-K2170](https://commons.wikimedia.org/wiki/File:Francis_S._Gabreski_in_cockpit_of_his_P-47_Thunderbolt,_July_1944_(342-C-K2170).jpg), July 1944 | Period bubble, windscreen framing and sight silhouette | no |
 
@@ -1433,6 +1433,51 @@ fin swastika, deliberately omitted). The R4M "Orkan" racks are part of the
 chosen airframe's Rüstsatz 7 and are offered as an S5 loadout, not as fixed
 airframe geometry.
 
+## de Havilland Mosquito FB Mk VI (2026-12-04)
+
+**Drawing.** UK Ministry of Aircraft Production, recognition sheet No. 336,
+issue 1 (November 1944), explicitly marked *Mosquito VI (2-Merlin), Fighter-Bomber*.
+The [facsimile](reference/mosquito-fb6/mosquito-fb6-map-336.png) is public domain
+(Crown copyright expired in 1994; see sibling licence for the dealer's image URL).
+It shows front, underside, and profile, with gear retracted and optional
+underwing fuel tanks. The tanks are not part of the clean-wing outline. The
+1943 US Navy [ARP-049](https://archive.org/details/ARP-049) shows wash drawings
+in perspective, not usable orthographic elevations. The
+[FB.6 Pilot's Notes](https://stephentaylorhistorian.com/wp-content/uploads/2020/04/mosqito-fb-6.pdf)
+have configuration and handling data but no exterior three-view; the available
+Commons Mk IX three-view is a bomber variant, not the FB VI.
+
+**Pre-loft measurements.** At native resolution the plan span is 1,608 px
+at the wing tips (x = 656–2264), giving 97.4 px/m at 54 ft 2 in. Measure the
+body skin, not the gun projections. On the raw facsimile the plan and side
+lengths differ by 12 px; measure feature ratios along the same axis before
+converting to metres. The plate labels the length 40 ft 6 in (12.34 m);
+the roster uses 12.47 m for the full FB VI. The difference is 1.0%.
+
+| Feature | Measured on 336 | Published comparison | Difference |
+|---|---:|---|---:|
+| Plan span | 16.51 m (scale datum) | 16.51 m, MAP 336 and RAAF Pub. 390 | — |
+| Profile length, uniform span scale | 12.16 m (1,184 px) | 12.47 m, [FB VI dimensions](https://www.flugzeuginfo.net/acdata_php/acdata_dh98_en.php) | −2.51% |
+| Plan length, uniform span scale | 12.28 m (1,196 px) | 12.47 m, same | −1.53% |
+| Nacelle axis spacing | 5.02 m (489 px) | 4.96 m, 233 px of 776 px span in [Rickard's FB VI plan](https://www.historyofwar.org/Pictures/pictures_mosquito_FBVI_top.html); 4.98 m Mk 40 main track is a cross-check, not an engine station | +1.28% vs plan |
+| Wing taper, at published stations | 0.287 (mean chords 112.5 / 392 px) | 0.284 (46/162 in), RAAF Pub. 390, p. 1, ±25 ft and ±25 in | +1.07% |
+| Tailplane span | 6.26 m (610 px) | 6.32 m (20 ft 9 in), RAAF Pub. 390, p. 1 | −0.97% |
+| Nacelle length, spinner tip to aft point, relative to nose–tail skin length | 0.4574 (547/1196 px; 5.70 m at 12.47 m) | 0.4683 (273.5/584 px; 5.84 m) in Rickard's plan; 0.4591 (230/501 px; 5.72 m) in the [underside photo](https://www.historyofwar.org/Pictures/pictures_mosquito_below.html) | −2.34% vs plan; −0.38% vs photo |
+
+[RAAF Publication 390](https://www.enginehistory.org/members/articles/Manuals/PackardMerlin31MosquitoMk40.pdf),
+*Leading Particulars*, pp. 1–2, describes the Australian Mk 40 derivative,
+not the Merlin 25 installation. No factory nacelle-length dimension was located.
+The longitudinal ratio uses two distances parallel to each other on each
+reproduction, not an across-axis pixel scale. For completeness, applying the
+wing-span scale to those raw nacelle lengths yields 5.62 m vs 5.82 m (−3.48%);
+this does not isolate reproduction aspect from longitudinal geometry. The modern
+plan and published photograph are proportional cross-checks, not tracing sources.
+
+**Paint reference.** No. 487 Squadron RNZAF, **MM417 “EG-T”**, photographed
+on 28 February 1944 from starboard by RAF photographer S. A. Devon,
+[IWM 205126988](https://www.iwm.org.uk/collections/item/object/205126988).
+The date precedes the invasion stripes. Use RAF Dark Green/Ocean Grey over
+Medium Sea Grey; the historical photograph is a reference, not a texture.
 ## Lockheed P-38J-25-LO Lightning (`p38j`, W2-04)
 
 **Column 1 source and licence.** The side and plan masks are traced from the

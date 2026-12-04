@@ -292,6 +292,40 @@ internal sealed class WaterwayData
     internal (Vector3[] Vertices, int[] Indices)? ReadGeometry(Vector2I key) =>
         _paths.TryGetValue(key, out string? path) ? ReadGeometryFile(path) : null;
 
+    // Optional visual-only edges; don't load them in the ground or far-mask path.
+    internal int[] ReadQuays(Vector2I key, int vertexCount)
+    {
+        if (!_paths.TryGetValue(key, out string? path))
+            return [];
+        path = Path.ChangeExtension(path, ".quays");
+        if (!FileAccess.FileExists(path))
+            return [];
+        byte[] bytes = FileAccess.GetFileAsBytes(path);
+        using var reader = new BinaryReader(new MemoryStream(bytes, writable: false));
+        if (bytes.Length >= 8 && reader.ReadUInt32() == 0x31305157)
+        {
+            uint count = reader.ReadUInt32();
+            if (count > 0 && count % 2 == 0 && count <= 6L * vertexCount
+                && bytes.LongLength == 8L + 4L * count)
+            {
+                var indices = new int[count];
+                for (int i = 0; i < indices.Length; i++)
+                {
+                    uint index = reader.ReadUInt32();
+                    if (index >= vertexCount)
+                    {
+                        GD.PushError($"Water: invalid quay vertex index in {path}");
+                        return [];
+                    }
+                    indices[i] = (int)index;
+                }
+                return indices;
+            }
+        }
+        GD.PushError($"Water: invalid quay edges {path}");
+        return [];
+    }
+
     private static (Vector3[] Vertices, int[] Indices)? ReadGeometryFile(string path)
     {
         byte[] bytes = FileAccess.GetFileAsBytes(path);

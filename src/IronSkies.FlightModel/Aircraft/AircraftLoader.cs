@@ -417,6 +417,7 @@ public static class AircraftLoader
             PitchTargetRad = pitchTarget,
             Flaps = flaps,
             ThrottleRampSeconds = throttleRamp,
+            DirectRotation = dto.DirectRotation,
         };
     }
 }
@@ -514,6 +515,7 @@ internal sealed class TakeoffDto
     public double? TakeoffPitchDeg { get; init; }
     public double? TakeoffFlaps { get; init; }
     public double? ThrottleRampSeconds { get; init; }
+    public bool DirectRotation { get; init; }
 }
 
 /// <summary>

@@ -27,4 +27,4 @@ eye_m = [0.0, -0.18, 0.737]
 windscreen_bow_z_m = 0.881
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*", "CockpitArmourEdge"]
-panel_materials = ["*Crackle*", "*Blind*"]
+panel_materials = ["*CockpitPanelFace*"]

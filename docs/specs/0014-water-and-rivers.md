@@ -1,6 +1,6 @@
 # 0014 — Water and rivers
 
-**Status:** in progress — cockpit water LOD and legacy clipping implemented; data seams and visual distance still under review
+**Status:** active — round 3 reviewed; remaining pack seams and cockpit range continuity are open
 
 **Updated:** 2026-12-04\
 **Area:** terrain, rendering, tools, packaging
@@ -41,7 +41,9 @@ also affects ground queries.
 7. [x] Make river, lake and sea surfaces read as water at 150, 600 and 2,000 m
    (shading pass: flow-aligned ripples, Fresnel sky, sun glint, depth/width colour,
    soft shores, far fade to the orthophoto).
-8. [ ] In progress: verify the near-to-far transition, remaining pack seams and the cockpit distance target.
+8. [ ] Verify remaining pack seams and uninterrupted 40–60 km cockpit visibility for the main rivers.
+9. [x] Review quay and natural-bank treatments, Loire haze and mapped bars,
+   and the Orne and Saint-Quentin canal at flight altitude.
 
 ## Rollout layout
 
@@ -542,14 +544,322 @@ site is judged from 1,500 m.
 | germany-south-austria-1944 | Danube at Vienna; Isar at Landshut | Danube band and New Danube; Isar through Landshut at 1,500 m (the 300 m close view is blank at this site; a Munich 300 m start hung twice) |
 | poland-west-1944 | Oder at Wrocław; Vistula at Toruń | Oder channels around the islands; Vistula bend under the bridge |
 
+## In-flight review, round 2
+
+The far mask now retains contrast from weak but nonzero coverage. It expands the
+screen footprint by at most 0.55 px and 125 m on either side of the sample, then
+raises partial coverage at grazing distance without painting zero-coverage land.
+The far material shares the near sky and Fresnel curve, uses the curved terrain
+normal and a broad sun glint, and leaves fog to the normal spec 0015 material path.
+Near triangles share indexed vertices with interpolated flow and bank width.
+The ripples advect in a fixed world frame (including across rebases), with two
+staggered scroll phases instead of a different tangent frame on each facet.
+These shading changes do not change the surface or ground queries.
+
+`python3 tools/mapgen/measure_river_visibility.py`, 3,000 m, 1280×720, 72° vertical
+FOV. Values are the best/worst orientations of representative measured bank
+widths, not an assurance of a one-pixel rendered line:
+
+| horizontal range | Seine (px) | Rhine (px) | Loire (px) | Thames (px) | Fresnel |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10 km | 7.42 / 2.12 | 16.64 / 4.76 | 12.51 / 3.58 | 13.92 / 3.98 | 0.202 |
+| 30 km | 2.57 / 0.25 | 5.76 / 0.56 | 4.33 / 0.42 | 4.82 / 0.47 | 0.608 |
+| 40 km | 1.93 / 0.14 | 4.33 / 0.31 | 3.26 / 0.23 | 3.62 / 0.26 | 0.696 |
+| 60 km | 1.29 / 0.06 | 2.89 / 0.13 | 2.17 / 0.10 | 2.42 / 0.11 | 0.798 |
+
+This explains why distance alone is not the limiting factor: bends foreshorten
+below a pixel even as the physically available sky reflection strengthens.
+Projected Seine bank triangles identify the following approximate range bands.
+The probes use the final, fogged screenshots (calm, 156 km visibility at altitude,
+145.5 km far terrain); numbers are signed water-minus-nearby-land luma in 8-bit
+image units. Use `measure_river_visibility.py --image <before.png> --image
+<after.png> --river-pixel x,y --land-pixel x,y --land-pixel x,y`:
+
+| approximate range | water and land pixels | before → after |
+| --- | --- | ---: |
+| 10 km | `380,452` / `380,448` `380,460` | −33.3 → −33.4 |
+| 30 km | `480,341` / `480,338` `480,345` | +1.1 → +39.3 |
+| 40 km | `425,329` / `425,325` `425,334` | +14.5 → +37.8 |
+| 60 km | `507,322` / `507,318` `507,324` | +36.6 → +43.8 |
+
+These are individual visible anchors, not mean contrast or proof of a continuous
+trace. At 60 km the line overlaps other water, haze and cockpit framing.
+
+### Flight images
+
+The [round 2 pairs](../media/water/in-flight/round-2/) are labelled before/after;
+the original 1280×720 frames were captured with normal FOV, after 12 simulation
+seconds, using isolated settings and the GPU lock. `review_rivers_in_flight.py
+--altitude 3000 --route <river>` reproduces the cockpit view; `--exterior`
+selects the Rouen, Köln and Tower Bridge chase routes and the 1,000 m look-downs.
+The images use the shipped ortho, not a 1944 aerial photograph.
+
+| Pair | What the pilot sees |
+| --- | --- |
+| Seine, 3,000 m | The distant bends left of the sight are brighter and easier to follow around 40 km; the strut and sight still hide parts of the trace. |
+| Rhine, 3,000 m | The Köln bends are stronger, with thin reaches continuing above and to the right of the sight; distant side water also brightens, so not every glint can be assigned to the Rhine. |
+| Loire, 3,000 m | The meanders left of the panel stand out more strongly than before, but become hard to distinguish from adjacent bright texture toward the haze. |
+| Thames, 3,000 m | The wider estuary is clearer to the right; the sight and right strut block several links to the city reach. |
+| Rouen, 150 m | Continuous channel and a clean bridge crossing. The dry quay is clearly separate from the water, but the transition is abrupt at straight embankments. |
+| Rouen, 300 m | Both sides of the port island read as water. The shallow strip does not expose a second channel; low-angle glare still makes the southern reach look mottled. |
+| Rouen, 1,000 m look-down | The bank geometry follows the port/island footprint without an obvious parallel photo edge; hard engineered quays and occasional terrain colour changes are still visible. |
+| Köln, 150 m | Both banks are continuous in frame, with no evident floating edge. The deep blue surface looks uniform and the grass-side edge is sharp; fine ripples remain visible. |
+| Köln, 300 m | The main stem and parallel side water are distinct. Ripples are less visibly patterned in the foreground, but the main banks still look uniformly sharp. |
+| Köln, 1,000 m look-down | The bank runs under the bridge without an obvious second photo edge; the surface is dark and nearly uniform from above. |
+| Tower Bridge, 150 m | The dark green channel joins the brighter reach beneath the bridge. The near ripples are less busy; the straight quays still have an abrupt edge. |
+| Tower Bridge, 300 m | The main bend and side docks read separately. The side basins still look blocky against the surrounding city. |
+| Tower Bridge, 1,000 m look-down | The channel follows the quays through the bend without doubling. One side basin has a noticeably different colour from the main stem. |
+
+These views do not establish uninterrupted 40 km visibility for all four rivers.
+The best distant evidence is the projected Seine cross-section near 40 km;
+isolated highlights and reaches hidden by the cockpit are not counted as proof.
+
+### Uncapped frame time
+
+`python3 tools/check_render_perf.py --baseline-dir <before-dir> <after-dir>/*.log`
+uses the median of steady telemetry frame samples, excluding load and capture.
+The four 3,000 m cockpit runs all met the +5% budget:
+
+| Cockpit run | before → after | change |
+| --- | ---: | ---: |
+| Seine | 2.56 → 2.50 ms | −2.34% |
+| Rhine (rebuilt pack) | 2.27 → 2.27 ms | 0.00% |
+| Loire | 1.52 → 1.52 ms | 0.00% |
+| Thames | 2.98 → 2.89 ms | −3.02% |
+
+All nine final exterior comparisons also met the budget (worst +1.97%).
+
+| Exterior run | 150 m | 300 m | 1,000 m look-down |
+| --- | ---: | ---: | ---: |
+| Rouen | 2.27 → 2.08 ms | 2.27 → 2.18 ms | 1.52 → 1.55 ms |
+| Köln (rebuilt pack) | 2.60 → 2.50 ms | 2.60 → 2.58 ms | 1.49 → 1.50 ms |
+| Tower Bridge | 4.17 → 4.11 ms | 4.17 → 4.17 ms | 2.76 → 2.78 ms |
+
+Rouen's first look-down measured 1.56 → 1.67 ms (+7.05%); the table uses the
+independent matched repeat, not the first run.
+
+### Tile seams and install
+
+The Meuse's largest mismatch was a tile-boundary sliver, not a missing junction
+or inlet. Ten millimetres from border `(43,38)`–`(44,38)`, the two tiles had
+194.5 m and 5.0 m of wet width in the affected span; at one metre they had
+191.5 m and 207.2 m. Simplifying polygons *after clipping* removed the narrow
+sliver on one side. `build_waterways.py` now preserves the clipped geometry at
+tile boundaries; the regression fixture retains the full 237.86 m in both tiles.
+
+The 2,037.06 m Rhine mismatch `(56,39)`–`(56,40)` was a separate case: the
+Low Countries pin set lacked the German bank geometry and the dry tile won over
+the adjacent Rhine-Ruhr provider. Keeping the old southern tile and replacing
+only the northern one would leave a 7.23 m profile step. The rebuilt pack fits
+both tiles from the same five pinned extracts and wins on both sides; the two
+named borders now have zero unmatched width and zero height mismatch.
+
+`python3 tools/mapgen/check_water_seams.py` checks all tile borders in the complete
+6 km Natural Earth corridors, including side water. Width is the largest
+unmatched interval along a border, not the length of a gap along the river.
+
+| Corridor | unmatched spans >1 m | maximum width | height seams >1 m | maximum height |
+| --- | ---: | ---: | ---: | ---: |
+| Seine | 15 → 15 | 61.61 → 61.61 m | 3 → 3 | 6.73 → 6.73 m |
+| Rhine | 60 → 25 | 2,037.06 → 435.63 m | 2 → 1 | 5.53 → 3.74 m |
+| Thames | 11 → 11 | 94.49 → 94.49 m | 1 → 1 | 4.35 → 4.35 m |
+| Loire | 16 → 16 | 52.53 → 52.53 m | 1 → 1 | 15.38 → 15.38 m |
+| Meuse | 60 → 8 | 194.57 → 106.76 m | 0 → 0 | 0.17 → 0.00 m |
+
+Across the rebuilt footprint and adjoining tiles (160000,152000 to
+544000,536000), unmatched widths >1 m dropped from 1,026 to 61 and height
+seams >1 m from 35 to 4. The remaining Rhine width maximum is at the
+Saar-Pfalz/Germany-South-Austria border, not the repaired Low Countries border.
+
+Reinstall **only `water-low-countries-1944/water`** from the rivers worktree on
+both server and client. The pack holds 1,329 tiles and 249.87 MiB of mesh payload
+(was 1,063 tiles and 202.65 MiB, +47.22 MiB). It adds eight previously uncovered
+tiles and takes precedence over 247 existing tiles within the overlapping region
+bounds. Other regional packs and the WS01 format are unchanged.
+
+```bash
+python3 tools/mapgen/build_waterways.py \
+  --region low-countries-1944 --region rhine-ruhr-1944 \
+  --bounds 168000 160000 536000 528000 \
+  --river 'Rijn|De Rijn|Rhein|Rhine' --river 'Maas|De Maas|Meuse' \
+  --scratch "$HOME/.cache/iron-skies/rivers/r2-osm-scratch" \
+  --output game/assets/terrain/rivers-low-countries-rebuild-1944/water
+```
+
+Server and client already load the same winning tiles for the surface and terrain
+carve. No ground-query plumbing or flight-model changes were needed.
+With the replacement installed locally, `--takeoff-test` remained 612 m /
+`CA807B7A96EA1777`, `--mission-test` reported `landed=1`, and
+`./tools/net_smoke_test.sh 7834` passed. The solution and Godot game builds,
+637 .NET tests, 439 Python tests and the licence check passed.
+
+## In-flight review, round 3
+
+The water generator classifies edges where OSM maps a quay, retaining wall or
+embankment, a dock or port, or a mapped riverbank in a city centre. Rounded dock
+corners move by at most 3 m and retain narrow entrances. The optional `WQ01`
+sidecar points into the unchanged `WS01` triangle format; a bank running through
+an 8 km clip edge does not acquire a wall across the stream. The near mesh uses
+stone faces with a darker band at water level and a coping strip. Other edges
+blend with the underlay by depth and distance to the mapped shoreline, with a
+shorter blend on narrow channels.
+
+The Loire's old cockpit heading hides the projected main stem near 40 km under
+the gunsight. `loire-clear` starts at the same point but points farther north,
+moving the reach into the left windscreen. At 3,000 m, a cross-channel footprint
+at 40 km can still be well below a pixel when it runs across the sightline.
+The far pass retains more of that partial coverage and uses a cooler sheen
+over pale, warm imagery, without shading zero-coverage land. Mapped sand and
+shingle that overlaps bank water becomes a dry cutout; existing islands are
+not filled, and unmapped bars are not invented from pale imagery alone.
+Forest coverage pages and crown relief remain on the same terrain shader.
+
+### Flight images and contrast
+
+The [round 3 pairs](../media/water/in-flight/round-3/) show before on the left,
+after on the right. Raw 1280×720 frames and logs are under
+`~/.cache/iron-skies/rivers3/{before,final}`. The review script locks the GPU and
+uses an isolated user-data directory, the same route, and a 12-second capture.
+Use `--exterior` for the chase and 1,000 m look-down views; omit it for the
+cockpit views.
+
+| Pair | What the pilot sees |
+| --- | --- |
+| Tower Bridge, 150 and 300 m | Pale coping traces the main quays on both sides of the bridge; the cropped dock view shows shorter walls at the entrances and less abrupt basin corners. Long berth faces remain straight, and the coping does not extend around every dock edge. The wet band is easier to distinguish at 150 m than at 300 m. |
+| Loire clear, 3,000 m | The main stem is visible left of the sight in both matched views; weaker parts show a clearer blue-white line after the change. The most distant links still disappear into haze. |
+| Loire bars, 1,000 m | Existing islands are visible in both views; the largest bar left of the aircraft has a more irregular exposed edge in the rebuild. Two newly dry patches in the pictured reach measure 11,801 and 11,011 m² in the mesh difference. The installed ortho renders them muted, not bright sand. |
+| Seine, 3,000 m | The thin bends left of the sight brighten; woodland away from the mapped water remains visible. |
+| Orne at Caen, 300 and 1,000 m | The chase and look-down views show one bank-bounded channel without the detached cyan wedges. The crop shows where grass replaces false sea. In the 300 m cockpit view, the nose hides the near crossing, leaving the port reach on the right visible. |
+| Saint-Quentin, 300 and 1,000 m | The canal is a narrow dark strip beside the wetland and trees; the look-down shows it trace the woodland edge and turn through the built-up reach. In the cockpit, tree cover and the nose obscure part of the near channel. The seam audit is stronger evidence of tile-to-tile continuity than these individual frames. |
+
+Use `python3 tools/mapgen/measure_river_visibility.py --image <before.png>
+--image <after.png> --river-pixel x,y --land-pixel x,y --land-pixel x,y`.
+These signed, post-fog luma differences are individual anchors, not a measure
+of continuous visibility:
+
+| Projected reach | Water / land pixels | Before → after |
+| --- | --- | ---: |
+| Loire, about 40 km | `344,347` / `344,343` `344,349` | +56.7 → +63.5 |
+| Loire, next bend | `336,342` / `346,342` `336,349` | +82.2 → +82.8 |
+| Seine control, about 40 km | `425,329` / `425,325` `425,334` | +37.8 → +53.5 |
+
+For example, reproduce the two Loire views with:
+
+```bash
+lane="$HOME/.cache/iron-skies/rivers3"
+python3 tools/mapgen/review_rivers_in_flight.py "$lane/final/cockpit" \
+  --project "$lane/final-project" --route loire-clear --altitude 3000
+python3 tools/mapgen/review_rivers_in_flight.py "$lane/final/chase" \
+  --project "$lane/final-project" --route loire-bars --exterior --altitude 1000
+```
+
+### Small-waterway seams
+
+Only the selected Orne and Saint-Quentin corridors were audited here, not all
+the waterways in their packs. Neither needed a seam repair. The matched wet
+spans below are lengths along the tile border, not perpendicular channel widths;
+the canal corridor includes side water and lock channels.
+
+| Corridor | Wet seams | Max unmatched span | Max height step | Missing neighbour |
+| --- | ---: | ---: | ---: | ---: |
+| Orne at Caen | 4 | 0.000 m | 0.000 m | 0 |
+| Canal de Saint-Quentin | 5 | 0.000 m | 0.000 m | 0 |
+
+The Orne's four shared spans are 46.011, 81.124, 80.914 and 158.552 m, unchanged
+by the rebuild. The canal has a single 35.376 m shared span on `(31,9)`–`(32,9)`;
+other audited borders include multiple channels.
+
+Detached blue wedges beside the Orne were sea-plane leakage in Caen, not
+waterway vertices floating outside the banks. The old 8 km coast margin marked
+the inland Caen tile `(0,-1)` as coastal. The Normandy water rebuild uses a
+1 km margin; it removes the blue wedges without shifting the four audited
+wet spans or water levels. River/sea classification still uses the default
+8 km margin for other packs.
+
+The continental scan (`check_water_seams.py`, default 6 km corridors) found
+16 unmatched spans over 1 m and one level jump over 1 m on the old Loire pack
+versus zero of either on the replacement. This does not close known seams in
+other regions.
+
+Run the corridor commands once against the original terrain and once with
+`--terrain "$lane/final-project/assets/terrain"` for the three replacements.
+
+```bash
+python3 tools/mapgen/check_water_seams.py --corridor-km 0.18 \
+  --line='-1896,-9267;-1840,-8852;-1736,-7586;-1253,-7341;-319,-7675;-136,-7593;368,-5940;496,-5434;1257,-4738;1943,-4392;3139,-4282;4102,-3652;4298,-1890;4695,-1292;5365,-852;5611,-170;6497,647;8582,4785'
+python3 tools/mapgen/check_water_seams.py --corridor-km 0.125 \
+  --line='254271,76749;254865,77187;255273,78469;255445,79565;256009,79778;256277,80368;256507,80599;257080,81533;257423,81835;257522,82236;258098,82567;258244,82887;258661,83217;259006,83835;260162,84242;261087,84817;261517,85441;261998,85997;261992,86696;261854,87446;261780,88000;262152,88418;262144,89307;262094,90852;261999,91299;260750,92051;259699,92753;258363,92762;257127,92741;256328,93429;256611,94298;256308,95344;255706,96569'
+```
+
+### Pack installation
+
+Replace only `water-england-southeast-1944/water`, `water-loire-1944/water`, and
+`water-normandy-1944/water` on both server and client. No change to
+`water-champagne-lorraine-1944` (Saint-Quentin), structures, forests, height or
+ortho bundles. Old water packs still load, but without the rebuilt bank data,
+sediment cutouts, or Caen sea mask. Rebuild into fresh directories; the lane
+used `~/.cache/iron-skies/rivers3/final-packs` rather than editing the installed
+terrain symlinks.
+
+| Water pack | Tiles | `.water` + `.quays` payload, before → after | Quay sidecars |
+| --- | ---: | ---: | ---: |
+| England Southeast | 460 | 26.116 → 33.961 MiB | 214 |
+| Loire | 2,179 | 133.722 → 169.505 MiB | 396 |
+| Normandy | 29 | 1.119 → 1.800 MiB | 8 |
+
+England Southeast contains 125 mapped dock polygons. The Loire pack contains
+45 mapped sediment cutouts totalling 898,829 m² across the whole pack, not all
+in the main stem. Each pack kept its tile count.
+
+```bash
+scratch="$HOME/.cache/iron-skies/rivers3/osm"
+out="$HOME/.cache/iron-skies/rivers3/final-packs"
+python3 tools/mapgen/build_waterways.py --region england-southeast-1944 \
+  --river 'River Thames|Thames' --scratch "$scratch" --output "$out/water-england-southeast-1944/water"
+python3 tools/mapgen/build_waterways.py --region loire-1944 \
+  --river 'Loire|La Loire' --scratch "$scratch" --output "$out/water-loire-1944/water"
+python3 tools/mapgen/build_waterways.py --region normandy-1944 --coast-buffer-m 1000 \
+  --river "L'Orne|Orne" --scratch "$scratch" --output "$out/water-normandy-1944/water"
+```
+
+### Gates
+
+`tools/check_render_perf.py --baseline-dir "$lane/before/<camera>"
+"$lane/final/<camera>/"*.log` compares the median steady frame time, excluding
+the first two and last telemetry samples. Orne images were captured after the
+Normandy and England packs were mounted, before mounting the Loire pack.
+
+| View | Before → after |
+| --- | ---: |
+| Tower Bridge chase, 150 and 300 m | 4.17 → 4.17 ms each |
+| Loire cockpit, 3,000 m | 1.39 → 1.45 ms (+4.32%) |
+| Loire bars look-down, 1,000 m | 0.99 → 1.04 ms (+5.05%); repeat 1.01 → 1.01 ms |
+| Seine cockpit, 3,000 m | 2.50 → 2.48 ms |
+| Orne chase / look-down / cockpit | 1.85 → 1.89 / 1.39 → 1.39 / 1.99 → 2.00 ms |
+| Saint-Quentin chase / look-down | 1.65 → 1.60 / 1.04 → 1.04 ms |
+| Saint-Quentin cockpit, 300 m | 1.70 → 1.79 ms (+5.29%); repeat 1.72 → 1.74 ms (+1.16%) |
+
+Two first runs narrowly exceeded the 5% budget. Independent before/after
+repeats passed for both, with the same visible bar outline and canal framing
+as in the first captures. The worst passing result was +4.32% at 3,000 m
+over the Loire. First and repeat logs are retained separately.
+
+The solution and game builds, `dotnet test` (665 tests), Python suite (442 tests)
+and `python3 tools/check_licenses.py` passed. With all three replacement packs
+mounted in the isolated project, takeoff on `europe-1944` finished at 612 m,
+tick 5136, hash `CA807B7A96EA1777`; the mission test reported `landed=1`.
+`tools/net_smoke_test.sh 7855` passed with two clients, 30 Hz snapshots and
+OSM streaming.
+
 ## Remaining work
 
 1. **Unowned areas:** the 20 structures regions are covered (see Rollout). The remaining legacy
    ribbons are in areas with no structures region or pinned extract: Iberia, Italy, Scandinavia, the
    Danube/Balkan basins, the Dnieper/Dniester/Bug, central/eastern Poland, Switzerland, the NRW
    Minden–Nienburg strip and Franche-Comté. Covering them needs new region rows and extract pins.
-2. Resolve remaining pack/profile discontinuities, starting with the Rhine-Ruhr/Low Countries
-   provider seam; do not snap disconnected source channels merely to close a report gap.
+2. Resolve remaining pack/profile discontinuities, starting with the largest remaining
+   Rhine width mismatch at the Saar-Pfalz/Germany-South-Austria border; do not snap disconnected
+   source channels merely to close a report gap.
 3. Verify recognizable 40–60 km continuity from the cockpit rather than treating atlas
    coverage or a source-topology count as proof that the pilot can see the channel.
 
@@ -563,3 +873,6 @@ site is judged from 1,500 m.
 - 2026-12-03 — rollout — 20 region packs (23,919 tiles, 1,056.3 MiB unpacked, 396.5 MiB archives); 0 uncovered legacy points in owned areas, 40 review sheets, 20/20 byte-identical round-trips, frame-time PASS.
 - 2026-12-04 — shading pass — river/lake/sea Fresnel sky, two flow-aligned normal maps, sun glint, depth/width colour, soft shores, ortho fade; 23 matched captures, frame time 6.25 ms before/after, 612 m take-off, `landed=1`.
 - 2026-12-04 — `cd705ca`, `d985cc3`, `f481091` — clip legacy fallback banks at coverage edges, paint the far terrain from pack banks, and add cockpit, seam and native-ortho probes.
+- 2026-12-04 — `6579d54`, `6d630e9`, `80a36c0`, `33dec1f` — preserve tile-edge crossings, retain grazing reflections and add matched exterior review.
+- 2026-12-04 — `ffb5642`, `8bfc9f7`, `7c4053f`, `a7eba7b`, `15cd5c3` — classify and render quays, keep mapped Loire sediment dry, remove Caen sea leakage, and add local flight and seam probes.
+- 2026-12-04 — round 3 evidence closeout — record matched flights, pack replacements, frame-time repeats and gameplay gates.

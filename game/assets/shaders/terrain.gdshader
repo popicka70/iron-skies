@@ -11,6 +11,12 @@ uniform sampler2D landcover_tex : filter_linear_mipmap, repeat_disable;
 uniform sampler2D canopy_tex : filter_linear_mipmap, repeat_disable;
 uniform float canopy_enabled = 0.0;
 uniform float canopy_height_m = 16.0;
+// Detailed forest pages: R = coverage, G = coverage times needleleaf share.
+uniform sampler2DArray forest_pages : filter_linear_mipmap, repeat_disable;
+uniform vec2 forest_page_origin;
+uniform vec2 forest_page_center;
+uniform int forest_page_visible = 0;
+uniform float forest_page_strength = 0.0;
 // Sea/water correction mask (spec 0010): R = land below sea level,
 // G = 1944 water override. Nearest filtering keeps classes from blending.
 uniform sampler2D mask_tex : filter_nearest_mipmap, repeat_disable;
@@ -24,6 +30,7 @@ uniform sampler2D river_mask_lookup : filter_nearest, repeat_disable;
 uniform vec2 river_mask_first_page;
 uniform vec2 river_mask_origin;
 uniform bool river_mask_enabled = false;
+#include "river_light.gdshaderinc"
 // x, z origin then width, height (Godot world space).
 uniform vec4 map_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
 // Optional insets layered over the base: a 400 km regional field and the
@@ -69,6 +76,20 @@ float value_noise(vec2 p) {
     float c = hash12(i + vec2(0.0, 1.0));
     float d = hash12(i + vec2(1.0, 1.0));
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Value and analytic slope of the same crown-height field.
+vec3 crown_noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    vec2 du = 6.0 * f * (1.0 - f);
+    float a = hash12(i);
+    float b = hash12(i + vec2(1.0, 0.0));
+    float c = hash12(i + vec2(0.0, 1.0));
+    float d = hash12(i + vec2(1.0, 1.0));
+    return vec3(mix(mix(a, b, u.x), mix(c, d, u.x), u.y),
+        du.x * mix(b - a, d - c, u.y), du.y * mix(c - a, d - b, u.x));
 }
 
 void vertex() {
@@ -156,40 +177,88 @@ void fragment() {
     // Forest canopy (spec 0017): darken the ground under woodland and give the
     // edge a soft falloff. The height offset is applied in vertex().
     float canopy_edge = 0.0;
-    float canopy_coverage = 0.0;
+    vec2 crown_slope = vec2(0.0);
+    float crown_grain = 0.0;
+    vec2 forest_map = vec2(0.0);
+    vec2 forest_dx = vec2(0.0);
+    vec2 forest_dy = vec2(0.0);
+    bool forest_detail = forest_page_visible != 0 && forest_page_strength > 0.0;
+    float forest_blend = 0.0;
+    if (forest_detail) {
+        forest_map = (world_pos.xz + forest_page_origin) * vec2(1.0, -1.0) / 16000.0;
+        forest_dx = dFdx(forest_map);
+        forest_dy = dFdy(forest_map);
+        vec2 delta = world_pos.xz - CAMERA_POSITION_WORLD.xz;
+        forest_blend = forest_page_strength
+            * (1.0 - smoothstep(72250000.0, 210250000.0, dot(delta, delta)));
+    }
     // Below ~450 m the near/mid trees and the ortho carry the forest; skipping
     // the canopy shading there keeps the low-level frame budget.
     float canopy_camera_agl = max(0.0,
         CAMERA_POSITION_WORLD.y - world_pos.y);
     if (canopy_enabled > 0.5 && canopy_camera_agl > 450.0) {
-        vec4 canopy = texture(canopy_tex, uv);
-        canopy_coverage = canopy.r;
-        // Near trees already draw the forest within a few kilometres; fading the
-        // canopy shading there saves five texture samples per foreground pixel
-        // and leaves the mass to the far tier. Above ~2 km AGL the tree tiers are
-        // cleared and the canopy is the whole forest, so the near fade is removed
-        // there as well: otherwise the raw ortho inside the 4 km ring reads as a
-        // pale grey/blue semicircle under the aircraft against the tinted forest
-        // all around it. Tint is colour only, so unlike the height offset it can
-        // reach under the camera without moving the surface the draped OSM detail
-        // and structures are grounded on.
-        float canopy_distance = distance(world_pos, CAMERA_POSITION_WORLD);
-        float camera_agl = max(0.0, CAMERA_POSITION_WORLD.y - world_pos.y);
-        float high = smoothstep(400.0, 1500.0, camera_agl);
-        float altitude = smoothstep(1800.0, 2400.0, camera_agl);
-        float fade_start = mix(mix(3000.0, 4000.0, high), 0.0, altitude);
-        float fade_end = mix(mix(7000.0, 9000.0, high), 2200.0, altitude);
-        canopy_edge = smoothstep(0.03, 0.60, canopy.r)
-            * smoothstep(fade_start, fade_end, canopy_distance);
-        vec3 canopy_tint = mix(vec3(0.50, 0.64, 0.40), vec3(0.30, 0.44, 0.30),
-            canopy.b);
-        albedo = mix(albedo, albedo * canopy_tint, canopy_edge * 0.90);
+        float detail_weight = 0.0;
+        float detail_coverage = 0.0;
+        vec3 detailed = albedo;
+        if (forest_blend > 0.0) {
+            vec2 page = floor(forest_map);
+            vec2 slot = mod(page, vec2(3.0));
+            int layer = int(slot.x + slot.y * 3.0);
+            if (all(lessThanEqual(abs(page - forest_page_center), vec2(1.0)))
+                    && (forest_page_visible & (1 << layer)) != 0) {
+                vec2 forest = textureGrad(forest_pages, vec3(fract(forest_map), float(layer)),
+                    forest_dx, forest_dy).rg;
+                float coverage = smoothstep(0.15, 0.85, forest.r);
+                detail_weight = forest_blend;
+                detail_coverage = coverage;
+                if (coverage > 0.0) {
+                    float needles = clamp(forest.g / forest.r, 0.0, 1.0);
+                    vec3 tint = mix(vec3(0.55, 0.71, 0.43), vec3(0.36, 0.54, 0.37), needles);
+                    // Keep the underlying photograph's colour and higher-resolution detail.
+                    detailed = mix(albedo, albedo * tint, coverage);
+                    float footprint2 = max(dot(forest_dx, forest_dx), dot(forest_dy, forest_dy))
+                        * (16000.0 * 16000.0 / (14.0 * 14.0));
+                    float crown_weight = coverage * (1.0 - smoothstep(0.20, 2.10, footprint2));
+                    if (crown_weight > 0.0) {
+                        vec3 crown = crown_noise((world_pos.xz + forest_page_origin) / 14.0);
+                        detailed *= 1.0 + (crown.x - 0.5) * 0.44 * crown_weight;
+                        crown_slope = crown.yz * (-0.55 * forest_blend * crown_weight);
+                    }
+                    crown_grain = smoothstep(0.35, 0.90, coverage * forest_blend);
+                }
+            }
+        }
+        // A fully weighted page also describes its clearings. Only sample the
+        // coarse mask in the distance/altitude blend or where pages are absent.
+        if (detail_weight < 1.0) {
+            vec4 canopy;
+            if (forest_detail) {
+                vec2 scale = vec2(16000.0, -16000.0) / map_rect.zw;
+                canopy = textureGrad(canopy_tex, uv, forest_dx * scale, forest_dy * scale);
+            } else {
+                canopy = texture(canopy_tex, uv);
+            }
+            // Near trees carry the tint at low altitude. Above ~2 km AGL the
+            // tree tiers disappear, so allow coarse tint under the camera too.
+            float high = smoothstep(400.0, 1500.0, canopy_camera_agl);
+            float altitude = smoothstep(1800.0, 2400.0, canopy_camera_agl);
+            float fade_start = mix(mix(3000.0, 4000.0, high), 0.0, altitude);
+            float fade_end = mix(mix(7000.0, 9000.0, high), 2200.0, altitude);
+            canopy_edge = smoothstep(0.03, 0.60, canopy.r)
+                * smoothstep(fade_start, fade_end, distance(world_pos, CAMERA_POSITION_WORLD));
+            vec3 tint = mix(vec3(0.50, 0.64, 0.40), vec3(0.30, 0.44, 0.30), canopy.b);
+            albedo = mix(albedo, albedo * tint, canopy_edge * 0.90);
+        }
+        albedo = mix(albedo, detailed, detail_weight);
+        canopy_edge = mix(canopy_edge, detail_coverage, detail_weight);
     }
 
-    // Break up the satellite texture at close range without destroying it.
-    float macro_detail = value_noise(world_pos.xz * 0.25);
-    float fine_detail = value_noise(world_pos.xz * 1.7);
-    albedo *= 0.93 + 0.10 * macro_detail + 0.04 * fine_detail;
+    // Crown detail replaces the much finer ground grain inside resolved stands.
+    if (crown_grain < 1.0) {
+        float macro_detail = value_noise(world_pos.xz * 0.25);
+        float fine_detail = value_noise(world_pos.xz * 1.7);
+        albedo *= mix(0.93 + 0.10 * macro_detail + 0.04 * fine_detail, 1.0, crown_grain);
+    }
 
     // The height-derived landcover marks a -5 m polder as water. The mask
     // restores dry land and forces the 1944 IJsselmeer back to water.
@@ -215,6 +284,10 @@ void fragment() {
     }
     water = max(water * (1.0 - mask_land), mask_water);
     albedo = mix(albedo, albedo * vec3(0.30, 0.55, 0.75), water * 0.75);
+    if (water <= 0.01 && dot(crown_slope, crown_slope) > 0.0) {
+        vec3 slope = (VIEW_MATRIX * vec4(crown_slope.x, 0.0, crown_slope.y, 0.0)).xyz;
+        NORMAL = normalize(NORMAL + slope);
+    }
     if (water > 0.01) {
         vec2 p = world_pos.xz;
         float h1 = value_noise(p * 0.015 + vec2(TIME * 0.020, 0.0));
@@ -248,26 +321,57 @@ void fragment() {
             ivec2 slot = ivec2(mod(page, vec2(14.0)));
             if (texelFetch(river_mask_lookup, slot, 0).r > 0.5) {
                 vec2 page_uv = (fract(map_pos) * 512.0 + 4.0) / 520.0;
-                float channel = textureGrad(river_mask_pages, vec3(page_uv, float(slot.x + slot.y * 14)),
-                    grad_x, grad_y).r;
-                float horizontal = distance(CAMERA_POSITION_WORLD.xz, world_pos.xz);
+                vec3 bank_uv = vec3(page_uv, float(slot.x + slot.y * 14));
+                float channel = textureGrad(river_mask_pages, bank_uv, grad_x, grad_y).r;
+                vec3 to_camera = CAMERA_POSITION_WORLD - world_pos;
+                float horizontal = length(to_camera.xz);
                 float far_blend = smoothstep(4000.0, 7800.0, horizontal);
+                if (horizontal > 12000.0 && channel > 0.0 && channel < 0.64) {
+                    // A roughly one-pixel footprint along the foreshortened
+                    // axis, capped at 125 m on either bank. The shared apron
+                    // covers both taps even at a page edge.
+                    vec2 major = dot(grad_x, grad_x) > dot(grad_y, grad_y) ? grad_x : grad_y;
+                    vec2 spread = major * min(0.55, (125.0 / 32500.0) / max(length(major), 0.000001));
+                    float side_a = textureGrad(river_mask_pages, bank_uv + vec3(spread, 0.0), grad_x, grad_y).r;
+                    float side_b = textureGrad(river_mask_pages, bank_uv - vec3(spread, 0.0), grad_x, grad_y).r;
+                    channel = max(channel, max(side_a, side_b) * 0.58
+                        * smoothstep(12000.0, 24000.0, horizontal));
+                }
                 if (channel > 0.0) {
                     // The near underlay shades only dark, non-green-dominant
                     // photo pixels near a mapped bank, not the adjacent fields.
                     float photo_luma = dot(photo, vec3(0.299, 0.587, 0.114));
                     float photo_water = (1.0 - smoothstep(0.045, 0.11, photo_luma))
                         * (1.0 - smoothstep(0.012, 0.044, photo.g - photo.b));
-                    vec3 underlay = mix(albedo, vec3(grey) * vec3(0.63, 0.76, 0.80),
-                        photo_water * smoothstep(0.02, 0.35, channel) * 0.45);
-                    albedo = mix(underlay, albedo, far_blend);
-                    // Foreshortening averages a narrow channel into the land.
-                    // Retain some subpixel contrast without drawing a wider ribbon.
-                    float amount = far_blend * sqrt(channel);
-                    float grazing = 1.0 - clamp(normalize(CAMERA_POSITION_WORLD - world_pos).y, 0.0, 1.0);
-                    vec3 bank_water = mix(vec3(0.018, 0.042, 0.049), vec3(0.085, 0.145, 0.168),
-                        grazing * grazing * grazing);
-                    albedo = mix(albedo, bank_water + vec3(photo_luma * 0.06), amount);
+                    if (far_blend < 1.0) {
+                        albedo = mix(albedo, vec3(grey) * vec3(0.63, 0.76, 0.80),
+                            photo_water * smoothstep(0.02, 0.35, channel) * 0.45 * (1.0 - far_blend));
+                    }
+                    float floor_weight = smoothstep(22000.0, 36000.0, horizontal);
+                    // Pale, warm imagery (exposed sediment, fields) can sit at
+                    // the same brightness as the fogged sheen. Keep a cooler
+                    // hue and a little more partial coverage there, without
+                    // expanding into texels with no mapped water.
+                    float pale = smoothstep(0.035, 0.13, photo_luma)
+                        * smoothstep(0.005, 0.048, photo.r - photo.b) * floor_weight;
+                    float pixel_coverage = max(sqrt(channel),
+                        (0.50 * floor_weight + 0.14 * pale) * smoothstep(0.01, 0.07, channel));
+                    float amount = far_blend * pixel_coverage;
+                    vec3 view_dir = normalize(to_camera);
+                    vec3 up = normalize(vec3(-to_camera.x * curvature / EARTH_RADIUS,
+                        1.0, -to_camera.z * curvature / EARTH_RADIUS));
+                    float reflectance = river_fresnel(dot(up, view_dir));
+                    vec3 reflected = reflect(-view_dir, up);
+                    // Integrate unresolved ripples into a broad glint rather than
+                    // aliasing the near normal maps across subpixel channels.
+                    vec3 half_vector = normalize(view_dir + sun_direction);
+                    float glint = pow(max(dot(up, half_vector), 0.0), 32.0) * 0.26;
+                    vec3 body = vec3(0.018, 0.042, 0.049) + vec3(photo_luma * 0.06);
+                    albedo = mix(albedo, body * (1.0 - reflectance), amount);
+                    vec3 sky = river_sky(reflected) * (1.0 + 0.10 * floor_weight)
+                        * mix(vec3(1.0), vec3(0.82, 1.03, 1.20), pale);
+                    EMISSION = amount * (sky * reflectance * 0.85
+                        + sun_color * glint * sun_energy);
                     ROUGHNESS = mix(ROUGHNESS, 0.45, amount);
                 }
             }

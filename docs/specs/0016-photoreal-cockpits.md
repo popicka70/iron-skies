@@ -36,11 +36,12 @@ and overlays.
 | Spitfire LF Mk IX | High-back, Mk II reflector | Round 2 accepted by owner |
 | Bf 109 G-6 | Angular Erla Haube, clear rear armour, centreline Revi 16 B; 110,816 triangles, 42 GLB surfaces (4 shadow-only), one 2K atlas | Geometry look rework: 0 defects; owner-eye and gallery reviewed |
 | Bf 109 K-4 | Ring-fitted Erla Haube, K-4 MW 50 panel, centreline Revi 16 B; 120,371 triangles, 43 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; visual proof reviewed |
-| Fw 190 A-8 | Late blown canopy, opaque head armour, Revi 16 B; 71,446 triangles, 38 GLB surfaces, one 2K atlas | Render and runtime checks passed |
-| P-51D-25 | Frameless sliding bubble, K-14A; 73,249 triangles, 40 GLB surfaces, one 2K atlas | Render and runtime checks passed |
-| P-47D-25 | Early bubble hood, N-9 fixed reflector; 72,634 triangles, 39 GLB surfaces, one 2K atlas | Render and runtime checks passed |
-| Typhoon Mk Ib | Late sliding bubble hood, RAF Mk II reflector; 48,239 triangles, 40 GLB surfaces, one 2K atlas | Render and runtime checks passed |
-| Tempest V | Sliding bubble hood, flat windscreen, Hawker panel and Gyro Gunsight Mk II; 253,702 triangles, 40 GLB surfaces, one 2K atlas | Round 2 review |
+| Fw 190 A-8 | Late blown canopy, flat internal armoured windscreen, opaque head armour, centreline Revi 16 B; 80,486 triangles, 38 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
+| Fw 190 D-9 | Late blown canopy, D-9 interior offset, flat internal armoured windscreen, centreline Revi 16 B; 70,766 triangles, 38 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
+| P-51D-25 | Frameless sliding bubble, K-14A; 67,345 triangles, 40 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
+| P-47D-25 | Early bubble hood, N-9 fixed reflector; 65,658 triangles, 38 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
+| Typhoon Mk Ib | Late sliding bubble hood, RAF Mk II reflector; 40,971 triangles, 41 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
+| Tempest V | Sliding bubble hood, flat windscreen, Hawker panel and Gyro Gunsight Mk II; 244,726 triangles, 41 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 
 ## Requirements and constraints
 
@@ -72,6 +73,15 @@ and overlays.
 7. [x] Drive the Bf 109 G/K geometry-fix round from the ranked gate: fit every
    pane, frame and mount, centre the Revi on the eye datum, preserve the
    thresholds, and re-run the owner-eye review.
+8. [x] Drive the Fw 190 A-8/D-9 geometry-fix round from the ranked gate: fit
+   every pane, frame and mount, put both Revi 16 B assemblies on the pilot-eye
+   centreline, retain the shipped exterior loft, and re-run the owner-eye review.
+9. [x] Drive the P-51D-25/P-47D-25 geometry-fix round from the ranked gate:
+   preserve the shipped bubble-canopy lofts, fit every pane/frame/mount and
+   correct the P-47 panel orientation, then re-run the owner-eye review.
+10. [x] Drive the Typhoon Mk Ib/Tempest V geometry-fix round from the ranked
+   gate: preserve both cited bubble lofts, fit every pane/frame/mount and
+   correct both panel classifications, then re-run the owner-eye review.
 
 ## Geometry gate
 
@@ -183,6 +193,188 @@ front-3/4 and starboard-side captures are included: the hood has an angular
 flat-panel profile with no intermediate birdcage hoops. The canopy is still
 stylised by the shared dark glass shader, so the roof panel transitions are
 less visible in the dark gallery side view than in the seat.
+
+### Fw 190 A-8/D-9 geometry-fix round — 2026-12-04
+
+The shipped A-8 and D-9 exterior lofts already have the late blown hood
+cross-section: broad rounded sliding glass, a flattened crowned top, sill
+rails, heavy windscreen framing and rear head armour. The captured Huber
+and FM 30-30 cross-checks in the source record do not justify an exterior
+rewrite, so `build_fw190.py`, `build_fw190d.py`, the LODs, blueprint data and
+aircraft data remain unchanged. The A-8 hero view retains the separate flat
+internal armoured windscreen pane behind the exterior windscreen; the D-9
+uses the same installation at its aft canopy station.
+
+The A-8's 18 ranked defects are now **0**. Continuous sill/track sweeps
+improved from 35.13/35.00 mm to a 17.56 mm worst section, the 25.52 mm liner
+intrusion is inside skin, the armour retainer/conduit saddles/grip/tank selector
+are supported and glazing is 8.42 mm to the exterior. The D-9's 18 defects are
+also **0**. Removing double translation from strip/instrument export puts its
+armour exactly in the rebate (**90.60 → 0.00 mm**), the 11.26 mm hood becomes
+0.00 mm on the 16×21 exterior grid, and all dial, bracing, loom and control
+failures are supported. Both frame, floating, skin and pilot checks pass with
+no TOML exception or threshold change.
+
+The DCS *Fw 190 A-8 Flight Manual* cockpit diagrams used in the source record
+put the Revi 16 B body/reflection plane over the control column
+([source record](../art/aircraft-references.md#focke-wulf-fw-190-a-8)).
+The model eye is already x=0, so both complete sight assemblies now have
+0.00 mm lateral error (from 17.00 mm; the reported sight-line defect magnitude
+was 17.50 mm) and 17.50 mm vertical error, inside the 25 mm allowance.
+
+Original-main/final pairs in [`fw190-fix/`](../media/cockpits/fw190-fix/)
+cover ground, straight, banked, sun-ahead and sun-behind for both types.
+Exterior front, front-3/4 and starboard-side captures show that the A-8 and
+D-9 still read as bulged Fw 190 hoods. The geometry correction is most visible
+in the D-9: instruments are seated on their panel, the internal glass meets
+its rebate and the Revi aperture is on the eye ray. In the A-8 the visible
+change is subtler: the continuous bows stay in place while the unsupported
+small fittings and 1–3 cm sight offset disappear. Banked and backlit views
+show no detached panes or hopping frame segments.
+
+Matched 1280×720 cockpit telemetry against the parent GLBs measured A-8
+**5.21 → 5.21 ms (+0.00%)** and D-9 **5.09 → 4.86 ms (−4.52%)**, both below
+the +5% comparison cap. G-6/K-4 cockpit smoke, 635 .NET tests, 437 Python
+tests, the game build and licence check passed. Takeoff remained byte-identical:
+A-8 **812 m**, tick **5658**, hash **182EE44946A04D0F**; D-9 **724 m**, tick
+**5191**, hash **F6CA00E3C826E558**.
+
+### P-51D-25/P-47D-25 geometry-fix round — 2026-12-04
+
+The exterior checks kept both builders unchanged. The Mustang still has the
+low, frameless sliding bubble with the separate flat armoured front pane, and
+the Thunderbolt retains the broad early bubble and swept windscreen. The cited
+pilot's-manual/source record in
+[`aircraft-references.md`](../art/aircraft-references.md#north-american-p-51d-25-mustang)
+and the P-47 D-25 bubble confirmation did not justify a canopy-object rewrite;
+only the cockpit GLBs were changed.
+
+The P-51's 18 defects are now **0**. Its hood and armour use the exterior's
+exact 18 stations, the armoured pane is sampled at the windscreen/bow ring,
+and the rail is a continuous swept member rather than a deep sheet
+(`build_p51d_cockpit.py:34`). Armour glazing improves **29.03 → 1.90 mm** and
+the hood/armour mount **17.53 → 1.57 mm**. The visor is moved back inside the
+shell, the rubber seal stops above the sill, and the visor, seal and track
+penetrations are gone (`:78`). Rail section depth is **48.21 → 4.66 mm**.
+Release bosses/pins, lever spindles, pedal ribs, hose saddles and console clamps
+provide physical support for every formerly floating part (`:169`, `:201`,
+`:236`, `:242`, `:252`). The K-14A remains within the eye line at
+**10.00 mm lateral / 2.50 mm vertical**. There is no TOML exception.
+
+The P-47's 11 defects are now **0**. Interpolating every armoured-pane vertex
+between the exterior's 18 canopy stations removes the flat-chord mismatch
+(`build_p47d_cockpit.py:23,47`); glazing is **12.61 → 0.00 mm** and the
+hood/armour mount is **3.35 mm**. The 55.14° panel reading was not a real
+55° rotation: the floorboard, horizon ball and horizontal upper deck were
+classified as panel material and dominated the normal sum. The backing is now
+structure and the black forward instrument-panel face is carried on a broad
+2 mm mounting web (`:101-106`), giving **55.14 → 16.88°**. The first implementation
+put that face behind its olive support and regressed the pilot view; the
+reworked face is now ahead of the support while the gauges remain ahead of both.
+The black finish is cited to the period AN 01-65BC-1A cockpit diagrams,
+cross-checked against the registered DCS figure 43
+([source record](../art/aircraft-references.md#republic-p-47d-25-re-thunderbolt)).
+Flanges/rails are continuous sweeps,
+the rear seal is not duplicated, the closure is inset, and wiring/handles have
+real spindles and saddles (`:173`, `:225`, `:267`). Rail depth is
+**41.70 → 4.66 mm**. The revised TOML corrects the flange name from
+`Inner perimeter flange*` to `Inner flange*`; thresholds and exceptions are
+unchanged.
+
+The parent/final authored-part material audit found **zero shared P-51D
+colour assignments changed**. P-47D has exactly three intentional shared
+material changes, all to prevent non-panel structure from contaminating the
+normal: `Deep heelboard` `CockpitCrackle → CockpitPaint`,
+`Forged instrument support` `CockpitBlind → CockpitPaint`, and
+`Upper deck under windscreen` `CockpitCrackle → CockpitPaint`. The original
+black stepped panel was split into an olive structural support plus a new
+black `CockpitCrackle` front face and mounting web. All other P-47D shared
+parts retained their material assignments; added brackets/saddles are new
+geometry rather than recolours.
+
+The left/right owner-eye pairs in
+[`us-fix/`](../media/cockpits/us-fix/) show the parent and final at ground,
+straight, 25° bank and sun-ahead/behind headings. The Mustang's panel remains
+readable and its frames are smooth and seated; the visor and rails no longer
+project through the skin. The Thunderbolt's panel changes most visibly: the
+dash faces the eye squarely rather than reading as a skewed set of good
+components, and the top bow/side rails stay continuous in bank. Fine dark
+gauge marks remain the accepted daylight/backlight limitation. Exterior
+front, front-3/4 and starboard-side captures show the unchanged bubble
+canopies; no exterior builder, LOD, blueprint or impostor changed.
+
+Matched 1280×720 hero-cockpit telemetry against `9ccd240` measured
+P-51 **6.25 → 6.25 ms (0.00%)**, **448 draws**, primitives
+**761,817 → 751,824**; P-47 **6.25 → 6.25 ms (0.00%)**, draws
+**461 → 460**, primitives **808,373 → 801,397**. Both pass the brief's
+5% cap. Both cockpit smoke tests passed. Takeoff remained byte-identical:
+P-51 **600 m**, tick **4623**, hash **AE27AF53C150EA0C**; P-47
+**1169 m**, tick **8068**, hash **70A87CAE539A105F**. The final proof ran
+651 .NET tests, 439 Python tests, the game build and licence check.
+
+### Typhoon Mk Ib / Tempest V geometry-fix round — 2026-12-04
+
+The exterior review retained both shipped Hawker bubble lofts. Typhoon is the
+late sliding-bubble configuration (not the FM 30-30 car-door source), while
+Tempest is the Series-2 bubble documented by the August-1944 recognition card.
+Neither `build_typhoon.py` nor `build_tempest.py`, their LODs, blueprint data,
+aircraft data or impostors changed.
+
+Typhoon's 15 authored-part defects are now zero. The hero hood uses the
+exterior's exact 20 stations and 25-point rings; armour glazing and the hood
+mount are sampled on those same vertices (`build_typhoon_cockpit.py:24,41`).
+Armour/hood/mount measure **14.99/10.28/5.81 mm → 0.01/0.00/0.00 mm**.
+Continuous swept rail webs replace the deep rail/sill sheets and the duplicate
+runner is removed because the exterior `CanopyRail*` remains the physical
+runner. The worst classified frame section is **6.80 mm**. Rudder, column,
+sight, lever and line retainers attach the eight formerly floating ranked
+parts; skin penetration is zero. The RAF Mk II remains on the eye line at
+**4.50 mm lateral / 4.50 mm vertical**, and a black forward mounting web
+separates the readable panel normal from its beveled carrier:
+**35.09 → 19.65°**.
+
+Tempest's 19 defects are now zero. The armoured windscreen uses the exact
+exterior ring at its front/bow stations and both quarter panes are sampled
+along the 25-point bubble cross-sections rather than a straight interpolation
+chord (`build_tempest_cockpit.py:489,536`). Quarter glazing improves
+**31.99/32.14 → 3.21/3.07 mm**, armour **25.74 → 0.59 mm**, the
+hood/armour mount **10.17 → 0.00 mm**, and the worst frame section
+**6.18 mm**. The windscreen extrusion is only 4/5 mm inside its pane edge;
+mirror, pedal clevises, column flange, harness anchors and radio lead saddles
+are physically attached. The redundant hood seal/runner objects are removed in
+favour of the continuous bows and exterior tracks. The Gyro Gunsight Mk II is
+centred at **0.00 mm lateral / 0.00 mm vertical** and the dedicated black
+panel face changes **84.67 → 23.19°**.
+
+Neither threshold nor exemption changed. The `_PART_ID` material audit found
+no existing Typhoon or Tempest part recoloured. Each new panel face uses the
+exact parent crackle RGB under a distinct `CockpitPanelFace` name; new mounts
+use existing frame/steel materials. Joined line/strap/lead parts gain only
+their newly authored connector's existing frame/steel slot. Typhoon's
+duplicate `Rail runner*`, `Cabin sill roll*` and unused rail screws are
+removed, as are Tempest's duplicate `Hood seal*` and `Sliding runner*`.
+
+Matched 1280×720 telemetry against the saved parent GLBs measured Typhoon
+**6.82 → 6.60 ms (−3.23%)**, with draws **1,003 → 989** and primitives
+**4,804,652 → 4,739,014**; Tempest measured **6.77 → 6.67 ms (−1.48%)**,
+with draws **832 → 829** and primitives **4,554,390 → 4,503,429**. Both pass
+the brief's +5% cap. Both `cockpit_smoke_test.sh` runs pass. Takeoff remains
+byte-identical: Typhoon **647 m**, tick **4948**, hash
+**785DDC72173EC74A → 785DDC72173EC74A**; Tempest **667 m**, tick **4911**,
+hash **F3170B661EEFC090 → F3170B661EEFC090**.
+
+The parent/final pilot-eye sheets in
+[`hawker-fix/`](../media/cockpits/hawker-fix/) cover ground, straight, a
+25° replay bank, and sun-ahead/behind headings. Typhoon's final sheet is
+deliberately subtle: the bubble, RAF Mk II aperture and readable panel stay
+where they were, while lower rail/column fittings no longer project as loose
+objects; the exterior late bubble is unchanged. Tempest's displaced mirror and
+frame pieces are now on the smooth bubble boundary, the side glass remains
+transparent, and the 25° horizon tilt does not move either sight relative to
+the aircraft. Both retain dark, non-emissive dials in backlight. The exterior
+front, front-3/4 and starboard side views confirm unchanged bubble canopies;
+they do not prove a historical finish or replace the cited AP/FM 30-30 fit
+records.
 
 ## Acceptance and verification
 
@@ -440,9 +632,11 @@ come from the sun, and the dials do not emit light.
    accepted bar. The five-fighter rollout and Tempest fit refresh are complete;
    the texture-led pass remains separate.
 2. Bind actual pressure readings when the flight model exposes them.
-3. Continue the all-cockpit geometry baseline for the other eight aircraft;
+3. Continue the all-cockpit geometry baseline for the remaining aircraft;
    use the JSON centroids and inside-cockpit part crops rather than visual
-   confidence alone. The Bf 109 G-6/K-4 row is closed at zero defects.
+   confidence alone. Bf 109 G-6/K-4 and Fw 190 A-8/D-9 are closed at zero
+   defects; P-51D-25, P-47D-25, Typhoon Mk Ib and Tempest V are closed at
+   zero. Continue with Spitfire Mk XIV's ranked 20-defect baseline.
 
 ## Changelog
 
@@ -486,3 +680,14 @@ come from the sun, and the dials do not emit light.
 - 2026-12-04 — `68452e7` — replace the round/faceted G-6 canopy and
   segmented hero bow with the K-4-derived angular Erla section and continuous
   sweeps; regenerate LOD0/1/2 and impostor without changing blueprint IoU.
+- 2026-12-04 — `3ed0b73`, `db82036` — fit all 18 A-8 and 18 D-9 geometry
+  defects, centre the Revi assemblies, and pass both final gates at zero.
+- 2026-12-04 — `a4557ce`, `4a52d13` — fit all 18 P-51D-25 and 11
+  P-47D-25 geometry defects, correct the P-47 panel normal, preserve both
+  exterior bubbles and close both final gates at zero.
+- 2026-12-04 — `6c09594`, `03e6d8f` — fit all 15 Typhoon and 19 Tempest
+  defects to their retained bubble lofts, continuous frames and eye-line
+  sights; both final authored-part gates report zero defects.
+- 2026-12-04 — `ce0cd73` — replace Tempest's sampled quarter shoulder with a
+  continuous analytic bubble sweep after owner-eye review found a faceted
+  seam; restore the sill fairing to the outer edge and keep the zero gate.

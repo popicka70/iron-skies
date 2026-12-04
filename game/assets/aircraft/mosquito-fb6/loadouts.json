@@ -1,0 +1,15 @@
+{
+  "loadouts": [
+    {
+      "name": "4x500lb-bay-and-wings",
+      "releaseMode": "pairs",
+      "source": "A.P. 2019E & F Series 2 bomb load; simulated attachment coordinates are estimated from the exterior model. No claim that MM417 carried this fit in the reference photograph.",
+      "stations": [
+        { "store": "uk-mc-500", "count": 1, "position": [-1.12, -0.26, 0.73], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [-1.12, 0.26, 0.73], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [-0.05, -3.76, 0.17] },
+        { "store": "uk-mc-500", "count": 1, "position": [-0.05, 3.76, 0.17] }
+      ]
+    }
+  ]
+}

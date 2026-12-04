@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from aircraft_common import join_meshes, material
 from build_typhoon import CANOPY_REAR_S, FUSELAGE_TOP, SILL_Z, WINDSCREEN_S, _y, canopy_profile, canopy_ring
 from fighter_cockpit_geometry import Cockpit
 
@@ -20,6 +21,15 @@ def section(y, n=33):
     return canopy_ring(y, *canopy_profile(y), base, count=n)
 
 
+def exterior_rings():
+    front, rear = _y(WINDSCREEN_S), _y(CANOPY_REAR_S)
+    return [section(rear+(front-rear)*i/19, n=25) for i in range(20)]
+
+
+def ring_point(y, x):
+    return min(section(y, n=25), key=lambda point: abs(point[0]-x))
+
+
 def label(c, key, x, y, z, w, h, top=False):
     if top:
         points = [(x-w/2,y-h/2,z), (x+w/2,y-h/2,z), (x+w/2,y+h/2,z), (x-w/2,y+h/2,z)]
@@ -30,26 +40,27 @@ def label(c, key, x, y, z, w, h, top=False):
 
 def hood(c):
     front, rear = _y(WINDSCREEN_S), _y(CANOPY_REAR_S)
-    rings = [section(rear+(front-rear)*i/48) for i in range(49)]
+    rings = exterior_rings()
     c.live.append(c.skin("HoodPane", rings, "glass"))
     for s in (WINDSCREEN_S+.02, WINDSCREEN_S+.28, CANOPY_REAR_S-.02):
         y = _y(s)
-        edge = [(x*.971,y-.009,z-.009) for x,y,z in section(y)]
+        edge = [(x*.971,y+.008,z-.009) for x,y,z in section(y, n=25)]
         c.tube("Glazing flange", edge, .011, "black", 3)
         c.tube("Compression seal", [(x*.976,y,z-.007) for x,y,z in edge], .004, "rubber")
         for x,y,z in edge[2:-2:4]:
             c.screw((x,y-.011,z), .003)
     for side in (-1,1):
-        rail = [ring[0 if side > 0 else -1] for ring in rings]
-        lip = [(x*.91,y,z-.025) for x,y,z in rail]
-        c.skin("Sliding rail web", list(zip(rail,lip)), "frame", .007)
-        c.tube("Rail runner", [(x*.988,y,z+.004) for x,y,z in rail], .008, "steel")
-        c.tube("Cabin sill roll", lip, .009, "paint", 3)
-        for x,y,z in lip[2:-2:4]:
-            c.screw((x,y,z+.006), .0035, (0,0,1))
-    bx,by,bz = min(section(_y(WINDSCREEN_S+.28)), key=lambda p: abs(p[0]-.135))
-    fx,fy,fz = min(section(front-.045), key=lambda p: abs(p[0]-.125))
-    pane = [(-fx,fy,fz), (fx,fy,fz), (bx*.96,by-.008,bz-.012), (-bx*.96,by-.008,bz-.012)]
+        rail = [ring[0 if side > 0 else -1] for ring in rings[7:]]
+        web = [(x*.985,y+.008,z-.008) for x,y,z in rail]
+        c.tube("Sliding rail web", web, .008, "frame", 3)
+        for x,y,z in web[2:-2:4]:
+            c.screw((x,y,z+.002), .0035, (0,0,1))
+    bow = _y(WINDSCREEN_S+.28)
+    left_front = ring_point(front, -.125)
+    right_front = ring_point(front, .125)
+    left_bow = ring_point(bow, -.135)
+    right_bow = ring_point(bow, .135)
+    pane = [left_front, right_front, right_bow, left_bow]
     c.pane("ArmourPane", pane)
     for a,b in zip(pane, pane[1:]+pane[:1]):
         c.strip("Windscreen armour rebate", a, b, .019, .018, "frame")
@@ -65,6 +76,9 @@ def hood(c):
 
 def instruments(c):
     c.plate("Instrument panel carrier", PANEL, .330, .029, "panel", .005)
+    c.mat["panel_face"] = material("CockpitPanelFace", (.029,.032,.030), .67)
+    c.mesh("Instrument panel face",[(x,.328,z) for x,z in PANEL],
+           [tuple(range(len(PANEL)))],"panel_face")
     brow = [(x,.322,z+.004) for x,z in PANEL[2:]]
     c.tube("Padded rolled brow", brow, .010, "black", 4)
     c.skin("Dished coaming", [[(x,y+.01,z),(x*.70,.450,min(z-.12,.403))]
@@ -103,6 +117,7 @@ def instruments(c):
     c.live.append(c.face("CompassCard",(0,.211,.214),.040,"Compass"))
     c.strip("Compass lubber index",(0,.210,.242),(0,.210,.253),.0025,.0025,"ink")
     c.box("Reflector bracket",(.026,.287,.591),(.105,.061,.025),"frame",.006)
+    c.rod("Reflector pedestal",(.026,.372,.571),(.026,.255,.591),.009,"frame",20)
     c.disk("RAF Mk II reflector body",(.027,.271,.602),.040,.072,"black",36,(0,0,1))
     c.disk("Projector lens",(.027,.271,.637),.030,.007,"blue",36,(0,0,1))
     label(c,"Sight",.028,.229,.601,.062,.025)
@@ -142,8 +157,10 @@ def cabin(c):
         for z in (-.099,-.078,-.057,-.036):
             c.box("Cast pedal rib",(x,.227,z),(.068,.010,.006),"steel",.002)
     c.disk("Rudder reach adjuster",(0,.237,-.121),.033,.013,"black",26)
+    c.rod("Rudder adjuster spindle",(0,.237,-.121),(0,.237,-.210),.011,"steel",20)
     c.tube("Bent control column",[(0,-.020,-.198),(0,-.020,-.093),(.011,.013,.081),(0,.015,.176)],
            .017,"steel",4)
+    c.box("Column base",(0,-.020,-.202),(.170,.160,.006),"frame",.001)
     grip = [(math.sin(a)*.066,.013,.221+math.cos(a)*.062) for a in (math.tau*i/32 for i in range(33))]
     c.tube("Spade grip",grip,.012,"black",4)
     c.disk("Grip button flange",(-.028,.004,.248),.012,.013,"steel",22)
@@ -158,7 +175,8 @@ def sidewalls(c):
                       (-.246,.239,.052,"red"),(-.216,.230,.135,"black")):
         c.box("Power gate",(x,.096,.204),(.012,.116,.008),"black",.004)
         c.tube("Power control lever",[(x,.121,.160),(x,.108,.223),(x,y,z)],.0078,"steel",3)
-        c.rod("Lever handle",(x-.016,y,z),(x+.014,y,z),.012,mat,20)
+        c.rod("Lever handle",(x-.028,y,z),(x+.028,y,z),.014,mat,20)
+        c.disk("Lever spindle",(x,y,z),.014,.025,"steel",22)
     c.box("Sloping hydraulic selector bank",(-.258,.274,.101),(.094,.144,.082),"black",.010)
     label(c,"Hydraulic",-.258,.294,.144,.085,.043,True)
     for y,mat in ((.224,"red"),(.261,"black"),(.309,"steel")):
@@ -194,11 +212,17 @@ def sidewalls(c):
     c.rod("Hood latch grip",(.279,-.202,.157),(.249,-.222,.177),.011,"red",20)
     for side in (-1,1):
         for i in range(3):
-            c.tube("Clipped control and fluid line",[(side*.296,-.625,-.020+i*.024),
-                                                    (side*.298,-.374,-.063+i*.024),
-                                                    (side*.279,.118,-.098+i*.024),
-                                                    (side*.238,.367,-.052+i*.024)],
-                   .0045,"steel" if i==0 else "rubber",3)
+            line = c.tube("Clipped control and fluid line",
+                          [(side*.296,-.625,-.020+i*.024),
+                           (side*.298,-.374,-.063+i*.024),
+                           (side*.279,.118,-.098+i*.024),
+                           (side*.238,.367,-.052+i*.024)],
+                          .0045,"steel" if i==0 else "rubber",3)
+            foot = c.rod("Line retainer foot",(side*.279,.118,-.098+i*.024),
+                         min(cabin_ring(.118,21),
+                             key=lambda p: abs(p[0]-side*.279)+abs(p[2]-(-.098+i*.024))),
+                         .009,"frame",20)
+            join_meshes("Clipped control and fluid line",[line,foot],c.group)
 
 
 if __name__ == "__main__":

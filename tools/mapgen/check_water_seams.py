@@ -90,11 +90,13 @@ def spans(gaps):
     return [b - a for a, b in merged]
 
 
-def audit(tiles, corridor):
+def audit(tiles, corridor, *, include_crossings=False):
     w, s, e, n = corridor.bounds
     counts = {"wetSeams": 0, "crossProviderSeams": 0, "widthMismatchCountOver1m": 0,
               "maxWidthMismatchM": 0.0, "heightMismatchSeamsOver1m": 0,
               "maxHeightMismatchM": 0.0, "openSeamsWithoutNeighbour": 0}
+    if include_crossings:
+        counts["crossings"] = []
     for x in range(math.floor(w / TILE), math.floor(e / TILE) + 1):
         for y in range(math.floor(s / TILE), math.floor(n / TILE) + 1):
             path = tiles.get((x, y))
@@ -122,6 +124,12 @@ def audit(tiles, corridor):
                 counts["wetSeams"] += 1
                 counts["crossProviderSeams"] += path.parent != other.parent
                 gaps = spans((a, b) for a, b, status, _ in sections if status[0] != status[1])
+                if include_crossings:
+                    widths = spans((a, b) for a, b, status, _ in sections if all(status))
+                    counts["crossings"].append({
+                        "tiles": [[x, y], list(key)],
+                        "sharedWetSpansM": [round(width, 3) for width in widths],
+                    })
                 counts["widthMismatchCountOver1m"] += sum(gap > 1 for gap in gaps)
                 widest = max(gaps, default=0.0)
                 if widest > counts["maxWidthMismatchM"]:
@@ -172,12 +180,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--terrain", type=Path, default=TERRAIN_ROOT)
     parser.add_argument("--corridor-km", type=float, default=6)
+    parser.add_argument("--line", metavar="E,N;E,N;...",
+                        help="audit a local-metre polyline instead of the continental rivers")
     args = parser.parse_args()
     if not math.isfinite(args.corridor_km) or args.corridor_km <= 0:
         parser.error("--corridor-km must be positive and finite")
     tiles, topology = discover(args.terrain)
     if not tiles:
         parser.error("no installed water tiles")
+    if args.line is not None:
+        try:
+            points = [tuple(map(float, item.split(","))) for item in args.line.split(";")]
+            if (len(set(points)) < 2 or any(len(p) != 2 or not all(map(math.isfinite, p))
+                                            for p in points)):
+                raise ValueError
+        except ValueError:
+            parser.error("--line requires at least two distinct finite E,N pairs")
+        print(json.dumps(audit(tiles, LineString(points).buffer(args.corridor_km * 1000),
+                               include_crossings=True)))
+        return
     rivers = json.loads((ROOT / "game/assets/water/europe-rivers.json").read_text())["rivers"]
     for name, label in RIVERS.items():
         lines = [r for r in rivers if r["name"] == label]

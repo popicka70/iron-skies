@@ -3,9 +3,10 @@
   "displayName": "Messerschmitt Me 262 A-1a Schwalbe",
   "notes": "Twin Jumo 004B-1 jet fighter. Published geometry and weights (span 12.60 m, length 10.60 m, height 3.83 m, wing area 21.7 m2, empty 3,795 kg, normal loaded 6,473 kg, maximum 7,130 kg). The aero coefficients, inertia and the two-parameter jet thrust lapse are engineering estimates shaped to the published anchors (830 km/h at sea level, 870 km/h at 6,000 m, 20 m/s initial climb, 11,450 m ceiling); see validation.md. Tier-A airframe with column 7 deferred: the origin is the real CoG at a stated 26.5 % MAC (s 3.85 m), so the cockpit is a fallback tub and Main.cs supplies the per-id eye.",
   "takeoff": {
-    "rotateSpeedMs": 52.0,
+    "rotateSpeedMs": 50.0,
     "takeoffPitchDeg": 14.0,
-    "takeoffFlaps": 0.4
+    "takeoffFlaps": 0.4,
+    "directRotation": true
   },
   "aeroTable": "aero.csv",
   "emptyMassKg": 3795.0,
@@ -16,7 +17,7 @@
   "cl0": 0.1,
   "clAlphaPerRad": 4.5,
   "clElevatorPerRad": 0.1,
-  "clFlapsPerUnit": 0.3,
+  "clFlapsPerUnit": 0.9,
   "alphaStallDeg": 15.0,
   "stallBlendDeg": 3.0,
   "cd0": 0.017,
@@ -27,7 +28,7 @@
   "cyBetaPerRad": 0.35,
   "cm0": 0.02,
   "cmAlphaPerRad": -0.58,
-  "cmElevatorPerRad": 0.38,
+  "cmElevatorPerRad": 0.55,
   "cmQ": -14.0,
   "clBetaPerRad": -0.07,
   "clAileronPerRad": 0.03,
@@ -124,8 +125,8 @@
   "gear": [
     {
       "contact": [
-        -0.95,
-        -1.8,
+        -0.63,
+        -1.16,
         2.015
       ],
       "spring": 420000,
@@ -137,8 +138,8 @@
     },
     {
       "contact": [
-        -0.95,
-        1.8,
+        -0.63,
+        1.16,
         2.015
       ],
       "spring": 420000,
@@ -150,7 +151,7 @@
     },
     {
       "contact": [
-        2.5,
+        3.30,
         0.0,
         2.015
       ],

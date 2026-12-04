@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cr0h6v5f5mmev"
-path="res://.godot/imported/fw190-d9_cockpit_fw190-d9.png-17329f2114d4712ff6c4ae5a42e9c201.ctex"
+uid="uid://cxgcvrbq8qbuo"
+path="res://.godot/imported/mosquito_paint_albedo.png-3ee01ca94bc3ac83e1ecdd5931a87ec4.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "f1954f4f1699a1902a913e8b5ba40069"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/fw190-d9/model/fw190-d9_cockpit_fw190-d9.png"
-dest_files=["res://.godot/imported/fw190-d9_cockpit_fw190-d9.png-17329f2114d4712ff6c4ae5a42e9c201.ctex"]
+source_file="res://assets/aircraft/mosquito-fb6/model/textures/mosquito_paint_albedo.png"
+dest_files=["res://.godot/imported/mosquito_paint_albedo.png-3ee01ca94bc3ac83e1ecdd5931a87ec4.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
