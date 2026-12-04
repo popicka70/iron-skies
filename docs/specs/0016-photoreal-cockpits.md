@@ -483,6 +483,6 @@ come from the sun, and the dials do not emit light.
 - 2026-12-04 — `75d657f` — fit all 10 G-6 ranked defects plus both K-4 defects:
   ring-fit Erla glass/quarters/bows, attach the fuel and rear-armour parts,
   centre the Revi assemblies and pass both final geometry reports at zero.
-- 2026-12-04 — G-6 hood look rework — replace the round/faceted canopy and
+- 2026-12-04 — `68452e7` — replace the round/faceted G-6 canopy and
   segmented hero bow with the K-4-derived angular Erla section and continuous
   sweeps; regenerate LOD0/1/2 and impostor without changing blueprint IoU.
