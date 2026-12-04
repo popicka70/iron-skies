@@ -278,6 +278,10 @@ public partial class Main : Node3D
     private const double WarmupSpawnIntervalSeconds = 1.5;
 
     private bool _quitAfterInit;
+    private double _quitAfterSeconds;
+    private double _quitAfterElapsed;
+    private string _startLocationId = "airfield";
+    private string _theatreRequest = "";
     private bool _telemetryEnabled;
     private WeatherLibrary _weatherLibrary = null!;
     private WeatherPreset _weatherPreset = null!;
@@ -734,6 +738,18 @@ public partial class Main : Node3D
             _spawnNorth = spawnNorth;
         }
 
+        // --quit-after <seconds>: wall-clock quit for headless probes of a normal
+        // sortie (the test flags quit on their own verdict). Default off.
+        if (double.TryParse(ReadUserOption("--quit-after"), out double quitAfter)
+            && quitAfter > 0.0)
+        {
+            _quitAfterSeconds = quitAfter;
+        }
+        else if (ReadUserOption("--quit-after") is not null)
+        {
+            GD.PushError("--quit-after requires seconds > 0");
+        }
+
         if (double.TryParse(ReadUserOption("--altitude"), out double altitude))
         {
             _spawnAltitude = altitude;
@@ -987,6 +1003,38 @@ public partial class Main : Node3D
         }
 
         LoadWeather();
+
+        // Spawn location and theatre, resolved once so BuildTerrain and ResetFlight
+        // agree: --spawn-* > --start-location > launcher selection > saved default.
+        // A capital/mountain start (a location with a layer id) carries coordinates
+        // in the Europe theatre frame, so it raises the default theatre to Europe —
+        // the launcher's single-player flow does the same — unless --theatre is
+        // explicit, in which case the explicit theatre wins and the start is
+        // dropped with a note instead of silently spawning at the airfield.
+        _startLocationId = StartLocationResolver.SelectStartId(
+            ReadUserOption("--start-location"),
+            LaunchConfig.StartLocation,
+            GameSettings.StartLocation,
+            "airfield").Id;
+        if (TheatreCatalog.FindStartLocation(_startLocationId) is null)
+        {
+            GD.PushWarning(
+                $"[start] unknown start location '{_startLocationId}'; "
+                + "spawning at the airfield");
+        }
+
+        StartLocationResolver.TheatreSelection theatreSelection =
+            StartLocationResolver.SelectTheatre(
+                ReadUserOption("--theatre"),
+                LaunchConfig.CurrentTheatre,
+                TheatreCatalog.FindStartLocation(_startLocationId)
+                    is { LayerId.Length: > 0 },
+                TheatreCatalog.EuropeId);
+        _theatreRequest = theatreSelection.Theatre;
+        if (theatreSelection.Note is { } theatreNote)
+        {
+            GD.Print($"[start] {_startLocationId}: {theatreNote}");
+        }
 
         BuildEnvironment();
         BuildTerrain();
@@ -1764,6 +1812,20 @@ public partial class Main : Node3D
         if (_quitAfterInit)
         {
             return;
+        }
+
+        // --quit-after <s>: wall-clock quit so a headless probe of a normal sortie
+        // ends cleanly (the test flags quit on their own verdict). Default off.
+        if (_quitAfterSeconds > 0.0)
+        {
+            _quitAfterElapsed += delta;
+            if (_quitAfterElapsed >= _quitAfterSeconds)
+            {
+                GD.Print($"[quit-after] {_quitAfterElapsed:F1} s elapsed; quitting");
+                _quitAfterInit = true;
+                GetTree().Quit();
+                return;
+            }
         }
 
         // Stream-stall: reset the shared per-frame streaming budget and log the
@@ -3706,9 +3768,10 @@ public partial class Main : Node3D
             return;
         }
 
+        // _startLocationId was resolved in _Ready: --start-location > launcher
+        // selection > saved default (StartLocationResolver.SelectStartId).
         TheatreCatalog.StartLocation? startLocation =
-            TheatreCatalog.FindStartLocation(
-                ReadUserOption("--start-location") ?? LaunchConfig.CurrentStartLocation);
+            TheatreCatalog.FindStartLocation(_startLocationId);
         MountainPatch? startPatch = null;
         bool mountainStart = startLocation is not null
             && startLocation.LayerId.Length > 0
@@ -3730,16 +3793,42 @@ public partial class Main : Node3D
             && !_structuresTest
             && !_strikeStart && !_huntStart && !_bomberStart && !_duel
             && _patchManager is not null;
+        // A capital/mountain start requested for a normal sortie but not applicable
+        // (conflicting explicit --theatre, or a missing bundle) must never spawn
+        // silently at the airfield.
+        bool startRequested = startLocation is { LayerId.Length: > 0 };
+        if (startRequested
+            && !capitalStart && !mountainStart
+            && !_spawnSet
+            && _missionKind == MissionKind.None
+            && !_takeoffTest && !_missionTest && !_damageTest
+            && !_structuresTest
+            && !_strikeStart && !_huntStart && !_bomberStart && !_duel)
+        {
+            string reason = _patchManager is null
+                ? $"requires the {TheatreCatalog.EuropeId} theatre"
+                : $"terrain layer '{startLocation!.LayerId}' is not installed";
+            GD.PushWarning(
+                $"[start] {startLocation!.Id} ignored: {reason}; spawning at the airfield");
+        }
+
         const double CapitalApproachMeters = 6000.0;
-        double east = _spawnSet ? _spawnEast
-            : capitalStart ? startLocation!.East!.Value
-            : mountainStart ? startPatch!.OffsetEast
-            : _strikeTest ? StrikeEast : _strikeStart ? 900.0 : Airfield.East;
-        double north = _spawnSet ? _spawnNorth
-            : capitalStart ? startLocation!.North!.Value - CapitalApproachMeters
-            : mountainStart ? startPatch!.OffsetNorth
-            : _strikeTest ? StrikeStartNorth
-            : _strikeStart ? 7000.0 : Airfield.SouthThreshold + 120.0;
+        // Precedence: --spawn-* > an applicable capital/mountain start > the sortie
+        // fallback (StartLocationResolver.SelectCoordinates).
+        StartLocationResolver.CoordinateSelection spawn =
+            StartLocationResolver.SelectCoordinates(
+                _spawnSet, _spawnEast, _spawnNorth,
+                capitalStart || mountainStart,
+                capitalStart ? startLocation!.East!.Value
+                    : mountainStart ? startPatch!.OffsetEast : 0.0,
+                capitalStart
+                    ? startLocation!.North!.Value - CapitalApproachMeters
+                    : mountainStart ? startPatch!.OffsetNorth : 0.0,
+                _strikeTest ? StrikeEast : _strikeStart ? 900.0 : Airfield.East,
+                _strikeTest ? StrikeStartNorth
+                    : _strikeStart ? 7000.0 : Airfield.SouthThreshold + 120.0);
+        double east = spawn.East;
+        double north = spawn.North;
         bool structuresStart = _structuresTest && _structuresPaths.Count > 0;
         if (structuresStart)
         {
@@ -3842,7 +3931,14 @@ public partial class Main : Node3D
         // wingmen are created, so their first transforms are already relative.
         UpdateRenderOrigin(force: true);
 
-        GD.Print($"[start] {startLocation?.Id ?? "custom"} east={east:0} north={north:0} "
+        // Report the location actually applied, not the requested id: a dropped
+        // capital/mountain start spawns at the airfield (with a warning above).
+        string appliedStartId = capitalStart || mountainStart
+            ? startLocation!.Id
+            : spawn.Source == StartLocationResolver.CoordinateSource.Spawn
+                ? "spawn"
+                : "airfield";
+        GD.Print($"[start] {appliedStartId} east={east:0} north={north:0} "
                  + $"airborne={airborne} gear={_sim.GearPosition:0.00}");
 
         _cockpitPanel.Bind(_sim);
@@ -5134,8 +5230,9 @@ public partial class Main : Node3D
 
     private void BuildTerrain()
     {
-        string theatreId = TheatreCatalog.Resolve(
-            ReadUserOption("--theatre") ?? LaunchConfig.CurrentTheatre);
+        // _theatreRequest was resolved in _Ready (--theatre > launcher/saved default,
+        // raised to Europe for a capital/mountain start unless --theatre is explicit).
+        string theatreId = TheatreCatalog.Resolve(_theatreRequest);
         string osmPath;
         _heightmap = TheatreCatalog.LoadTerrain(
             theatreId, out string directory, out osmPath);
