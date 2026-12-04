@@ -531,6 +531,8 @@ public partial class Main : Node3D
         }
 
         GameSettings.ApplyDisplay();
+        if (HasUserFlag("--fixed-window"))
+            GetWindow().Unresizable = true;
         if (HasUserFlag("--precision-test"))
         {
             GD.Print(RenderOrigin.PrecisionReport());

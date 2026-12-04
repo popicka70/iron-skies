@@ -78,7 +78,7 @@ def main():
                             subprocess.run([
                                 "flock", "/tmp/iron-skies-gpu.lock", "timeout", "180", "godot",
                                 "--path", "game", "--resolution", "1280x720", "--disable-vsync",
-                                "scenes/Main.tscn", "--", "--no-fullscreen",
+                                "scenes/Main.tscn", "--", "--no-fullscreen", "--fixed-window",
                                 "--theatre", "europe-1944", "--start-location", "airfield",
                                 "--forests-test", str(route), "--no-hud", "--telemetry",
                                 "--sun-elevation", "62" if sun == "high" else "15",
