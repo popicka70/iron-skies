@@ -229,7 +229,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | --- | --- | --- | --- | --- |
 | Forests from altitude | `iron-skies-wt/forest-alt` / `feature/0017-forests-from-altitude` | P+ Sol (cap 1100) | `forest-alt.md` | crisp OSM forest edges + procedural canopy detail at 1,000–4,000 m (120 m Sentinel background) |
 | Cockpit fix — P-51D/P-47D | `iron-skies-wt/cockpit-fix-us` / `feature/0016-cockpit-fix-us` | P `mai-code-2` (cap 450) | `cockpit-fix-us.md` | 18 + 11 defects to 0; P-47D panel 55° off the eye |
-| P-38J Lightning | `iron-skies-wt/p38j` / `feature/0011-p38j` | C deepseek | `p38j.md` | W2-04 exterior/FDM/weapons, pre-loft drawing measurement (Me 262 lesson), column 7 deferred |
+| P-38J Lightning (round 2 on MAI — DeepSeek hit the Ollama weekly limit again 2026-12-04 14:10) | `iron-skies-wt/p38j` / `feature/0011-p38j` | P `mai-code-2` (cap 450) | `p38j-rework-full.md` | W2-04 exterior/FDM/weapons, pre-loft drawing measurement (Me 262 lesson), column 7 deferred |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
