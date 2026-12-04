@@ -3640,11 +3640,34 @@ public partial class Main : Node3D
             const double speed = 85.0;
             string json = FileAccess.GetFileAsString("res://assets/ai/formations.json");
             FormationCatalog catalog = FormationCatalog.Parse(json);
-            FormationGeometry geometry = catalog.CreateGeometry(
-                _formationId!,
-                _formationSize,
-                _bomberDefinition!.WingSpanM,
-                0xA11CE51UL);
+            FormationGeometry geometry;
+            if (_perfBox)
+            {
+                // The combat-box template caps at 21 slots; the perf scene needs up to 54.
+                // Lay the box out as a roughly square grid (spacing ~1.5 wingspans) so every
+                // aircraft stays in front of the fixed camera. Draw calls depend on the
+                // aircraft count and LOD, not the slot shape, so this is a faithful measure.
+                double wingSpan = _bomberDefinition!.WingSpanM;
+                int cols = (int)System.Math.Ceiling(System.Math.Sqrt(_formationSize));
+                double step = wingSpan * 1.5;
+                var slots = new FormationSlot[_formationSize];
+                for (int i = 0; i < _formationSize; i++)
+                {
+                    int col = i % cols;
+                    int row = i / cols;
+                    slots[i] = new FormationSlot(col * step, row * step, 0.0);
+                }
+                geometry = new FormationGeometry(
+                    "perf-box", 30.0, wingSpan, 1, slots);
+            }
+            else
+            {
+                geometry = catalog.CreateGeometry(
+                    _formationId!,
+                    _formationSize,
+                    _bomberDefinition!.WingSpanM,
+                    0xA11CE51UL);
+            }
             FormationTypeProfile typeProfile = catalog.TypeProfileFor(_formationTypeId);
             _formationSize = geometry.Slots.Length;
 
