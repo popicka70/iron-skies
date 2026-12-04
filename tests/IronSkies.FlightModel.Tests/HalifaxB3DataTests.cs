@@ -1,6 +1,7 @@
 using IronSkies.FlightModel.Aero;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using Xunit.Abstractions;
 
@@ -14,6 +15,29 @@ public sealed class HalifaxB3DataTests(ITestOutputHelper output)
 
     private static AircraftDefinition Load() => AircraftLoader.LoadFromDirectory(
         Path.Combine(AppContext.BaseDirectory, "aircraft", "halifax-b3"));
+
+    [Fact]
+    public void DefensiveFitHasFlexibleNoseAndTwoFourGunTurrets()
+    {
+        var mounts = GunnerLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "halifax-b3"));
+        Assert.Collection(mounts,
+            nose =>
+            {
+                Assert.Equal("nose", nose.Name);
+                Assert.Equal(1, nose.GunCount);
+            },
+            dorsal =>
+            {
+                Assert.Equal("dorsal", dorsal.Name);
+                Assert.Equal(4, dorsal.GunCount);
+            },
+            tail =>
+            {
+                Assert.Equal("tail", tail.Name);
+                Assert.Equal(4, tail.GunCount);
+            });
+    }
 
     [Theory]
     [InlineData(6000, 278)]
