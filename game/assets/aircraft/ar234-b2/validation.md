@@ -24,7 +24,7 @@ no cockpit camera; lessons 6 and 18). Engine: two Junkers Jumo 004B-1 turbojets,
   the drawn extended nose wheel in the front view (0.94 × 0.47 m). Proof images:
   `build/blueprint/ar234-b2/ar234-b2-mask-on-source-{side,top,front}.png`.
 * **IoU (honest masks):** side **0.937** (outline mean 4.2 cm, p95 21 cm), top
-  **0.981** (13.8 cm / 139 cm), front **0.770** (reported only; gear-down schematic).
+  **0.979** (14.0 cm / 139 cm), front **0.770** (reported only; gear-down schematic).
   Both gate views pass 0.93.
 * **Dimensions (published).** Span 14.41 m (47 ft 3 in; NASM object record prints
   14.44 m), length 12.64 m (41 ft 6 in), height 4.29 m (14 ft 1½ in) fin-top to
