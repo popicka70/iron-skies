@@ -1734,9 +1734,19 @@ public partial class Main : Node3D
                 double avgSim = _perfBoxSimSteps > 0 ? _perfBoxSimSumMs / _perfBoxSimSteps : 0.0;
                 int drawCalls = (int)Performance.GetMonitor(
                     Performance.Monitor.RenderTotalDrawCallsInFrame);
+                // VRAM for the merge-on vs --no-merge comparison (rework defect 2:
+                // per-instance merged meshes would multiply the buffer memory).
+                long videoMem = (long)Performance.GetMonitor(
+                    Performance.Monitor.RenderVideoMemUsed);
+                long textureMem = (long)Performance.GetMonitor(
+                    Performance.Monitor.RenderTextureMemUsed);
+                long bufferMem = (long)Performance.GetMonitor(
+                    Performance.Monitor.RenderBufferMemUsed);
                 GD.Print($"[perf-box] t={_perfBoxElapsed:F1} size={_bombers.Count} "
                     + $"escorts={_perfEscortVisuals.Count} drawCalls={drawCalls} "
-                    + $"frameMs={avgFrame:F2} simMs={avgSim:F3} simSteps={_perfBoxSimSteps}");
+                    + $"frameMs={avgFrame:F2} simMs={avgSim:F3} simSteps={_perfBoxSimSteps} "
+                    + $"vram={videoMem / 1048576.0:F1}MiB tex={textureMem / 1048576.0:F1}MiB "
+                    + $"buf={bufferMem / 1048576.0:F1}MiB");
                 _perfBoxTimer = 0.0;
                 _perfBoxFrameSumMs = 0.0;
                 _perfBoxFrameCount = 0;
