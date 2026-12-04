@@ -72,6 +72,9 @@ and overlays.
 7. [x] Drive the Bf 109 G/K geometry-fix round from the ranked gate: fit every
    pane, frame and mount, centre the Revi on the eye datum, preserve the
    thresholds, and re-run the owner-eye review.
+8. [ ] Drive the Fw 190 A-8/D-9 geometry-fix round from the ranked gate: fit
+   every pane, frame and mount, put both Revi 16 B assemblies on the pilot-eye
+   centreline, retain the shipped exterior loft, and re-run the owner-eye review.
 
 ## Geometry gate
 
@@ -442,7 +445,8 @@ come from the sun, and the dials do not emit light.
 2. Bind actual pressure readings when the flight model exposes them.
 3. Continue the all-cockpit geometry baseline for the other eight aircraft;
    use the JSON centroids and inside-cockpit part crops rather than visual
-   confidence alone. The Bf 109 G-6/K-4 row is closed at zero defects.
+   confidence alone. The Bf 109 G-6/K-4 row is closed at zero defects; the
+   Fw 190 A-8/D-9 geometry-fix round is in progress from 18 defects each.
 
 ## Changelog
 
