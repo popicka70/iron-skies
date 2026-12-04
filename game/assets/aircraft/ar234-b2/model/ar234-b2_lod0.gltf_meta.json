@@ -1,0 +1,84 @@
+{
+  "id": "ar234-b2",
+  "source": "ar234-b2_lod0.glb",
+  "bounds": {
+    "min": [
+      -7.205,
+      -7.58,
+      -1.8577
+    ],
+    "max": [
+      7.205,
+      5.03,
+      2.43
+    ],
+    "size": [
+      14.41,
+      12.61,
+      4.2877
+    ]
+  },
+  "expected_span_m": 14.41,
+  "expected_length_m": 12.64,
+  "triangles": 21336,
+  "objects": 39,
+  "meshes": 31,
+  "materials": [
+    "airframe",
+    "cockpit",
+    "dark",
+    "exhaust",
+    "frame",
+    "metal",
+    "perspex",
+    "tyre"
+  ],
+  "images": [
+    "ar234_camo_ao",
+    "ar234_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "CockpitBulkhead",
+    "CockpitFloor",
+    "CockpitInterior",
+    "CockpitPanel",
+    "CockpitSeatBack",
+    "CockpitSeatPan",
+    "CockpitWallL",
+    "CockpitWallR",
+    "CompressorL",
+    "CompressorR",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorDark",
+    "ExteriorExhaust",
+    "ExteriorFrame",
+    "ExteriorGlass",
+    "ExteriorMetal",
+    "ExteriorSkin",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "GearAxleL",
+    "GearAxleR",
+    "GearLegL",
+    "GearLegR",
+    "GearMainL",
+    "GearMainR",
+    "GearNoseAxle",
+    "GearNoseLeg",
+    "GearNoseWheel",
+    "GearTail",
+    "GearWheelL",
+    "GearWheelR",
+    "PropellerL",
+    "PropellerR",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}

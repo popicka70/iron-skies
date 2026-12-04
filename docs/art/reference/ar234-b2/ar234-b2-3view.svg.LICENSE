@@ -1,0 +1,39 @@
+Arado Ar 234 B 3-view drawing
+=============================
+
+File: Arado_Ar_234_B_3-view.svg (1000 x 800, vector, 283 KB)
+
+Source page:
+https://commons.wikimedia.org/wiki/File:Arado_Ar_234_B_3-view.svg
+
+Author: Joy Cohn (uploaded as "Oshiri"), own work, 6 April 2008.
+Licence: Creative Commons Attribution-ShareAlike 4.0 International
+         (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
+         Dual-licensed with the GNU Free Documentation License 1.2 or later.
+
+Retrieved 2026-12-04. SHA-256 of this file:
+a49567ef3f630dde1ad1693f75a7e96d93b9185fb1b8877e480c9ab7ea0839e5
+
+This is a recorded licence exception, not the public-domain default. No
+public-domain or CC0 Ar 234 B three-view could be found:
+
+* The US War Department FM 30-30 / Navy BUAER 3 *Aircraft Recognition
+  Pictorial Manual* and its four supplements (April 1946) carry no Ar 234,
+  Me 262, Do 335 or He 162 sheet; the German section ends at the Ju 290.
+* The Wikimedia Commons "Arado Ar 234 drawings" category holds this SVG and
+  the CC BY-SA "Arado AR 234 B.png" (2,000 x 1,584) plus four Greg Goebel
+  public-domain silhouettes that are only 412-429 px wide (~30 px/m) and
+  show the A-series / C / V prototypes, not a dimensioned B-2.
+* The USAAF Freeman Field / Wright Field FE-1010 evaluation pages and the
+  NASM object record are public-domain but carry photographs, no 3-view.
+
+The exception follows the Bf 109 K-4 and Fw 190 D-9 precedent (ADR-0010):
+the owner's instruction for this type permits a CC BY-SA drawing only as a
+recorded exception. The model bundle therefore ships as CC BY-SA 4.0 with the
+attribution above, and the drawing is the traced source for
+art/aircraft/ar234-b2/profiles.json. It is reference only and is not shipped
+inside the game build.
+
+The drawing is a six-view B-series sheet. Canonical orientation in
+blueprint.json: the side elevation is nose-right; the plan is drawn nose-up
+and is rotated -90; the drawn front view is used for reporting only.

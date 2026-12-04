@@ -18,6 +18,14 @@ public sealed partial class AircraftVisual : Node3D
     private SpitfireVisual? _fallbackPlane;
     private BomberVisual? _fallbackBomber;
     private string _aircraftId = "";
+    private bool _isJet;
+
+    // Turbojet types: their PropellerL/R contract nodes are static compressor
+    // faces, not propellers, so no translucent propeller disc is built.
+    private static readonly HashSet<string> JetAircraft = new(StringComparer.Ordinal)
+    {
+        "ar234-b2",
+    };
 
     private readonly List<Node3D> _propellers = new();
     private readonly List<MeshInstance3D> _propDiscs = new();
@@ -49,6 +57,7 @@ public sealed partial class AircraftVisual : Node3D
     public void Build(string aircraftId, Color? tint = null)
     {
         _aircraftId = aircraftId;
+        _isJet = JetAircraft.Contains(aircraftId);
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb";
         if (ResourceLoader.Exists(path))
         {
@@ -334,6 +343,7 @@ public sealed partial class AircraftVisual : Node3D
             "typhoon-1b" => 9.732f,
             "tempest-v" => 10.26f,
             "spitfire-mk14" => 9.96f,
+            "ar234-b2" => 12.64f,
             _ => 9.55f,
         };
         _imposter = new Sprite3D
@@ -357,6 +367,10 @@ public sealed partial class AircraftVisual : Node3D
 
     private void BuildPropDisc()
     {
+        if (_isJet)
+        {
+            return;
+        }
         float radius = _aircraftId switch
         {
             "bf109-g6" => 1.54f,
@@ -380,6 +394,7 @@ public sealed partial class AircraftVisual : Node3D
             "typhoon-1b" => 2.135f,
             "tempest-v" => 2.135f,
             "spitfire-mk14" => 1.59f,
+            "ar234-b2" => 0.0f,
             _ => 1.65f,
         };
 

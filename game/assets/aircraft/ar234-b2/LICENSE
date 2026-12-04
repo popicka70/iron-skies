@@ -1,0 +1,25 @@
+Iron Skies Arado Ar 234 B-2 model and textures
+================================================
+
+The glTF models, textures and Blender source under
+game/assets/aircraft/ar234-b2/ and art/aircraft/ar234-b2/ are an adaptation:
+their outlines are traced from
+
+  "Arado Ar 234 B 3-view" by Joy Cohn (Oshiri), 6 April 2008,
+  https://commons.wikimedia.org/wiki/File:Arado_Ar_234_B_3-view.svg
+  licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+  and dual-licensed GFDL 1.2 or later.
+
+Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Attribution: "Iron Skies contributors, CC BY-SA 4.0; outlines after Joy Cohn,
+CC BY-SA 4.0."
+
+This is a recorded licence exception (brief for W2-13): no public-domain or
+CC0 dimensioned Ar 234 B three-view was available. The US War Department
+FM 30-30 / Navy BUAER 3 manual and its four supplements (April 1946) carry no
+Ar 234 sheet, and the Wikimedia Commons "Arado Ar 234 drawings" category holds
+only CC BY-SA files plus four public-domain Greg Goebel silhouettes at ~30 px/m
+of the A/C/V prototypes. The reference drawing itself is kept in
+docs/art/reference/ar234-b2/ with its own .LICENSE and is not shipped.

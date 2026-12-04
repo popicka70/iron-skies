@@ -58,6 +58,28 @@ public sealed class EngineDefinition
     public double PropellerEfficiency { get; init; } = 0.85;
 
     /// <summary>
+    /// Turbojet thrust altitude exponent k in <c>T ∝ σ^k</c> (spec 0011 S3). The
+    /// pre-S3 model uses k = 1 (mass flow ∝ density); real single-spool turbojets
+    /// measured nearer σ^0.7–0.8, so a data set may override it. Default 1.0 keeps
+    /// the original jet behaviour byte-identical.
+    /// </summary>
+    public double JetThrustAltitudeExponent { get; init; } = 1.0;
+
+    /// <summary>
+    /// Turbojet ram-thrust slope: <c>g(M) = 1 − slope·M</c> (spec 0011 S3). Default
+    /// 0.5 is the original first-order estimate, so an absent key is unchanged.
+    /// </summary>
+    public double JetRamThrustSlope { get; init; } = 0.5;
+
+    /// <summary>
+    /// Fastest throttle advance (fraction/second) a turbojet accepts below the stall
+    /// rpm before it flames out. Default 0.1 is the original S3 handling limit; a
+    /// data set raises it for an aircraft whose normal keyboard/HOTAS ramp would
+    /// otherwise flame the engine out (a normal player input must not).
+    /// </summary>
+    public double JetFlameoutThrottleRatePerSec { get; init; } = 0.1;
+
+    /// <summary>
     /// Optional propeller efficiency schedule <c>η(J)</c> over the advance ratio
     /// <c>J = V/(n·D)</c> (constant-speed propeller). When present it replaces the constant
     /// <see cref="PropellerEfficiency"/> in <see cref="Propulsion.EngineModel.ThrustN"/>,
@@ -194,6 +216,14 @@ public sealed class EngineDefinition
         {
             throw new InvalidOperationException(
                 $"{aircraftId}: engine '{Id}' type must be 'piston' or 'jet'.");
+        }
+
+        if (JetThrustAltitudeExponent <= 0.0 || JetThrustAltitudeExponent > 2.0
+            || JetRamThrustSlope < 0.0 || JetRamThrustSlope > 1.0
+            || JetFlameoutThrottleRatePerSec < 0.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' has invalid jet thrust-lapse/ram/flame-out data.");
         }
 
         if (SuperchargerGears is { Length: > 0 } gears)

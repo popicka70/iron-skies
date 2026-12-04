@@ -16,8 +16,9 @@ namespace IronSkies.FlightModel.Propulsion;
 /// <item>Thrust: <c>T = T_static·(rpm/max)^n · σ^k · g(M)</c> with <c>T_static</c> and the
 ///   idle/max rpm from the data (8.8 kN at 8,700 rpm, idle 3,000 rpm — Deutsches Museum;
 ///   Wikipedia 109-004B), <c>n = 2</c> (thrust ∝ (rpm/max)² near the top), <c>k = 1</c>
-///   (mass flow ∝ density, σ = ρ/ρ₀), <c>g(M) = max(0, 1 − 0.5·M)</c> (linear ram-drag
-///   estimate, see <see cref="ThrustN"/>).</item>
+///   (mass flow ∝ density, σ = ρ/ρ₀) and <c>g(M) = max(0, 1 − 0.5·M)</c> (linear ram-drag
+///   estimate) by default. The Ar 234 B-2 data overrides k to the measured turbojet
+///   0.70 (spec 0011 S3 parameter, defaults-off: absent = the pre-parameter model).</item>
 /// <item>Handling: advancing the throttle faster than 0.1/s below 6,000 rpm, or above
 ///   6,000 m, flames the engine out (Me 262 manual: the control unit only operates above
 ///   6,000 rpm; key.aero: above ~6,000 m any throttle change can flame out). A flamed-out
@@ -43,13 +44,11 @@ public sealed class JetEngineModel : IEngineModel
     private const double WindmillRpmFraction = 0.25; // windmilling spool, fraction of idle (est.)
 
     // --- thrust curve ---
-    // T ∝ (rpm/max)^2 near the top (n = 2) and ∝ σ^1 (mass flow ∝ density, k = 1); the
-    // constant exponents are plain multiplications in ThrustN (no transcendental).
-    private const double MachThrustSlope = 0.5;      // g(M) = 1 − 0.5·M (ram drag, est.)
+    // T ∝ (rpm/max)^2 near the top (n = 2); the altitude exponent and ram slope
+    // are per-engine data (defaults k = 1, slope = 0.5 = the pre-parameter model).
     private const double WindmillDragAreaM2 = 0.1;   // lumped effective windmill area (est.)
 
     // --- handling limits (Me 262 manual / key.aero) ---
-    private const double MaxThrottleRatePerSec = 0.1; // below the stall rpm the throttle must be slower
     private const double StallRpmThreshold = 6000.0;  // control unit only above 6,000 rpm
     private const double StallAltitudeThreshold = 6000.0; // above ~6,000 m any throttle change flames out
     private const double RelightMaxAltitudeM = 4000.0;   // relight only below ~4,000 m
@@ -132,7 +131,7 @@ public sealed class JetEngineModel : IEngineModel
         double rate = _started ? (throttle - _prevThrottle) / dt : 0.0;
         _prevThrottle = throttle;
         _started = true;
-        bool fastAdvance = rate > MaxThrottleRatePerSec;
+        bool fastAdvance = rate > _config.JetFlameoutThrottleRatePerSec;
         bool dangerZone = _rpm < StallRpmThreshold || altitude > StallAltitudeThreshold;
         if (fastAdvance && dangerZone && !_flamedOut && !_selfSeized && hasFuel)
         {
@@ -206,12 +205,18 @@ public sealed class JetEngineModel : IEngineModel
         }
 
         double rpmRatio = DeterministicMath.Clamp(_rpm / _config.MaxRpm, 0.0, 1.0);
-        // n = 2 (thrust ∝ (rpm/max)²) and k = 1 (mass flow ∝ density) are constants, so
-        // the powers are plain multiplications — no transcendental, determinism preserved.
+        // n = 2 (thrust ∝ (rpm/max)²) is a constant, so the power is a plain
+        // multiplication — no transcendental, determinism preserved.
         double staticThrust = _config.MaxStaticThrustN * rpmRatio * rpmRatio;
-        double altitudeFactor = atmosphere.DensityRatio;
+        // k = 1 keeps the pre-parameter mass-flow lapse as a plain multiply
+        // (byte-identical); a data set may use the measured turbojet σ^0.7–0.8.
+        double altitudeFactor = _config.JetThrustAltitudeExponent == 1.0
+            ? atmosphere.DensityRatio
+            : DeterministicMath.Pow(atmosphere.DensityRatio,
+                                    _config.JetThrustAltitudeExponent);
         double mach = airspeedMs / atmosphere.SpeedOfSoundMs;
-        double machFactor = DeterministicMath.Max(0.0, 1.0 - MachThrustSlope * mach);
+        double machFactor = DeterministicMath.Max(
+            0.0, 1.0 - _config.JetRamThrustSlope * mach);
         return staticThrust * altitudeFactor * machFactor * PowerScale;
     }
 
