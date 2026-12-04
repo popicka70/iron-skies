@@ -315,6 +315,17 @@ load out to 42 km, including on a distant spawn. Missing or invalid assets use
 the original `kind` and log a warning. Collision and suppression keep using the
 procedural data; the fitted mesh does not become a collision mesh.
 
+Selected `LOD2` meshes are authored for the skyline rather than the near
+construction: solid tapered profiles replace sub-pixel lattice or tracery, and
+the spaces between the main members stay open. The streamer uses active
+perspective FOV and viewport size to estimate metres per pixel. It ramps from
+3.5 to 7.5 km into bounded plan widening (targeting 1.25 pixels for the model's
+characteristic member width) and height emphasis (targeting a 4.5-pixel overall
+rise). The cap limits silhouette distortion; it is not a guarantee for every
+spire tip or angle. `LOD0`/`LOD1`, fit, depth testing, weather fog and the authored
+visibility ranges stay unchanged. These are world meshes, not overlays; relief
+or foreground buildings can still hide them.
+
 An authored override alone is merge-only data. If a new or enlarged footprint
 replaces generic buildings, the cell and block products must also be rebuilt.
 Paris uses this for the Arc de Triomphe, Invalides, Panthéon and Palais Garnier;
@@ -322,6 +333,29 @@ leaving the old generic geometry would close the Arc's vault and conceal façade
 At Invalides the generic campus centroid falls outside its own concave outline.
 The deployment uses a manual suppression box on the surveyed OSM axis; the
 mesh is normalized to that box without changing its surveyed world-space plan.
+
+**Authored precincts** (spec 0010) are optional per-model polygons in
+`game/assets/landmarks/precincts.tres`, in the normalized Blender plan (+X, +Y).
+They follow the same fitted size, heading and offset as the model, and are indexed
+once on the absolute 512 m grid. Structure cells and simplified blocks skip a
+generic instance if its OBB centre or outer footprint centroid is inside. Roads,
+rails, procedural landmarks and render LODs are not filtered. Forest near meshes
+and mid billboards apply the same point test to the final jittered tree positions;
+the distant terrain canopy mask is unchanged. The legacy OSM building path is
+disabled whenever structure bundles supply buildings. An absent polygon changes
+neither the input bytes nor the emitted instance data for an otherwise unchanged
+tile; the map generator does not read this resource.
+
+The client and headless server use the same resource, ordered bundle placements,
+polygon transform and centre tests for `StructureObstacleField`. Precincts remove
+only the matching cell building boxes; procedural landmark hulls, bridges and the
+existing airfield clear zone are unchanged. Forest instances are not obstacle
+solids. An absent polygon leaves both rendering and collisions unchanged.
+
+The same resource's `Silhouettes` dictionary independently opts an authored
+`LOD2` into viewport-aware scaling. Each entry is `Vector2(feature width in
+metres, maximum scale)`: use the width of the identifying tower, shaft or dome,
+not the footprint. A missing entry leaves the far mesh at its normal scale.
 
 **Pipeline** — the builder resolves each landmark's footprint (or manual box), writes
 `structures/landmarks.json` (id, kind, style, params, footprint ring in local metres,

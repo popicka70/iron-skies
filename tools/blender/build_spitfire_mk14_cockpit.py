@@ -18,7 +18,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from aircraft_common import (
-    box, cylinder, cylinder_between, export_glb, image_material, join_meshes,
+    box, cylinder, cylinder_between, export_glb, image_material, join_cockpit_meshes,
     material, mesh_object, new_collection, reset_scene, tube_from_points,
 )
 from build_spitfire_mk14 import (HOOD_FRONT_S, HOOD_REAR_S, SILL_Z, WINDSCREEN_S, _y,
@@ -562,8 +562,8 @@ def build(atlas: str, output: Path):
         skin_thickness(mesh("Windscreen sill fairing", [*base, *wall_top],
                             [(i, i+1, len(base)+i+1, len(base)+i)
                              for i in range(len(base)-1)], rail, True), .004)
-    live.append(join_meshes("QuarterPanes", quarters, collection))
-    live.append(join_meshes("GaugeGlazing", glazing, collection))
+    live.append(join_cockpit_meshes("QuarterPanes", quarters, collection))
+    live.append(join_cockpit_meshes("GaugeGlazing", glazing, collection))
 
     # Bake edge geometry before batching; preserve each moving part's pivot.
     for obj in list(collection.objects):
@@ -571,7 +571,7 @@ def build(atlas: str, output: Path):
         for mod in list(obj.modifiers):
             bpy.ops.object.modifier_apply(modifier=mod.name)
     static = [obj for obj in collection.objects if obj not in live]
-    structure = join_meshes("CockpitStructure", static, collection)
+    structure = join_cockpit_meshes("CockpitStructure", static, collection)
     bake_contact_ao(structure)
     output.parent.mkdir(parents=True, exist_ok=True)
     export_glb(str(output), list(collection.objects))

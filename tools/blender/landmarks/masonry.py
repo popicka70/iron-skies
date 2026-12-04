@@ -16,6 +16,14 @@ def section(mesh, x, y, levels, material, sides=32, phase=0):
     mesh.add([p for ring in rings for p in ring], faces, material)
 
 
+def silhouette_spire(mesh, x, y, z, apex, base_radius, crown_radius, material):
+    """Close the openwork at skyline scale, retaining the taper and apex."""
+    h = apex-z
+    section(mesh, x, y, ((z, base_radius), (z+.32*h, base_radius*.77),
+                        (z+.82*h, crown_radius), (apex, crown_radius*.42)),
+            material, 8, math.pi/8)
+
+
 def roof(mesh, x, y, width, length, z, height, material, *, ridge=.6):
     mesh.block(x, y, z, width, length, height, material,
                top=(width*ridge, max(.08,length*.018)))

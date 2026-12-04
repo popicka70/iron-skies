@@ -1,0 +1,30 @@
+aircraft = "p47d-25"
+
+[exterior]
+canopy_objects = ["Canopy"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"]
+
+[glazing]
+objects = ["HoodPane", "ArmourPane"]
+mount_pairs = [["HoodPane", "ArmourPane"]]
+
+[frames]
+objects = ["Inner perimeter flange*", "Canopy rail inner face*", "Windscreen armour rebate*"]
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*"]
+
+[floating]
+detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Cable gland*", "Hinge pin*", "Pedal grip ridge*", "Tread serration*", "Needle*", "*glass*", "* label*", "Power", "Trim", "Flap", "Tank", "Electrical"]
+whitelist = { "ReflectorPane*" = "reflector glass is carried by the N-9 posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
+
+[skin]
+intrusion_objects = ["ExteriorStatic"]
+intrusion_box = { min_m = [-0.38, -0.73, -0.08], max_m = [0.38, 0.88, 0.84] }
+penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
+
+[pilot]
+eye_m = [0.0, -0.16, 0.485]
+windscreen_bow_z_m = 0.80
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*Crackle*", "*Blind*"]

@@ -12,7 +12,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from aircraft_common import (
-    box, cylinder, cylinder_between, export_glb, image_material, join_meshes,
+    box, cylinder, cylinder_between, export_glb, image_material, join_cockpit_meshes,
     material, mesh_object, new_collection, reset_scene, tube_from_points,
 )
 from build_tempest import WINDSCREEN_S, CANOPY_REAR_S, FUSELAGE_TOP, SILL_Z, _y, canopy_profile, canopy_ring
@@ -540,8 +540,8 @@ def build(atlas: str, output: Path):
         skin_thickness(mesh("Windscreen sill fairing", [*base, *wall_top],
                             [(i, i+1, len(base)+i+1, len(base)+i)
                              for i in range(len(base)-1)], rail, True), .004)
-    live.append(join_meshes("QuarterPanes", quarters, collection))
-    live.append(join_meshes("GaugeGlazing", glazing, collection))
+    live.append(join_cockpit_meshes("QuarterPanes", quarters, collection))
+    live.append(join_cockpit_meshes("GaugeGlazing", glazing, collection))
 
     shadow = [plate("Panel shadow", arch, .584, .015, panel),
               box("Armour shadow", (0,-.55,.31), (.38,.03,.49), collection, rail)]
@@ -550,7 +550,7 @@ def build(atlas: str, output: Path):
                                       ((-1,.53),(-1,.11),(1,.11),(1,.53))],
                        [(i+j,i+j+1,i+j+5,i+j+4) for i in (0,4) for j in range(3)], rail))
     shadow.append(pipe("Windscreen bow shadow", rings[-1][::8], .010,black,0))
-    live.append(join_meshes("CabinShadow", shadow, collection))
+    live.append(join_cockpit_meshes("CabinShadow", shadow, collection))
 
     # Bake edge geometry before batching; preserve each moving part's pivot.
     for obj in list(collection.objects):
@@ -558,7 +558,7 @@ def build(atlas: str, output: Path):
         for mod in list(obj.modifiers):
             bpy.ops.object.modifier_apply(modifier=mod.name)
     static = [obj for obj in collection.objects if obj not in live]
-    structure = join_meshes("CockpitStructure", static, collection)
+    structure = join_cockpit_meshes("CockpitStructure", static, collection)
     bake_contact_ao(structure)
     for obj in collection.objects:
         obj.data.calc_loop_triangles()

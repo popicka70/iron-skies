@@ -20,6 +20,8 @@
 
 [[landmark]]
 id = "bruges-belfort"
+model = "bruges-belfort"
+model_heading_deg = 137.73
 name = "Belfort van Brugge"
 kind = "belfry"
 source = "osm"
@@ -37,6 +39,8 @@ replace_generic = true
 
 [[landmark]]
 id = "ghent-belfort"
+model = "ghent-belfort"
+model_heading_deg = 121.31
 name = "Belfort van Gent"
 kind = "belfry"
 source = "osm"
@@ -45,7 +49,7 @@ source = "osm"
 # roof); the way is the free-standing tower.
 osm = "way/501472628"
 # Wikipedia nl:Belfort van Gent: 91 m to the tip of the slate spire. The
-# belfry stands free of the Lakenhalle, so the hall stays a generic record.
+# procedural fallback is tower-only; the authored precinct replaces the Lakenhalle.
 height_m = 91.0
 shaft_m = 70.0
 top = "spire"
@@ -54,6 +58,8 @@ replace_generic = true
 
 [[landmark]]
 id = "brussels-hotel-de-ville"
+model = "brussels-hotel-de-ville"
+model_heading_deg = 226.10
 name = "Hôtel de Ville de Bruxelles (tour)"
 kind = "belfry"
 source = "osm"
@@ -71,6 +77,8 @@ replace_generic = true
 
 [[landmark]]
 id = "utrecht-dom"
+model = "utrecht-dom"
+model_heading_deg = 65.09
 name = "Domtoren"
 kind = "belfry"
 source = "osm"
@@ -90,6 +98,8 @@ replace_generic = true
 
 [[landmark]]
 id = "mechelen-st-rumbold"
+model = "mechelen-st-rumbold"
+model_heading_deg = 79.15
 name = "Sint-Romboutskathedraal (toren)"
 kind = "church"
 source = "osm"
@@ -110,6 +120,8 @@ replace_generic = true
 
 [[landmark]]
 id = "antwerp-cathedral"
+model = "antwerp-cathedral"
+model_heading_deg = 93.02
 name = "Onze-Lieve-Vrouwekathedraal"
 kind = "cathedral"
 source = "osm"
@@ -131,6 +143,8 @@ replace_generic = true
 
 [[landmark]]
 id = "ghent-st-bavo"
+model = "ghent-st-bavo"
+model_heading_deg = 99.40
 name = "Sint-Baafskathedraal"
 kind = "church"
 source = "osm"
@@ -145,6 +159,36 @@ west_towers_m = 89.0
 west_spire = false
 style = "gothic"
 replace_generic = true
+
+[[landmark]]
+id = "utrecht-domkerk"
+name = "Domkerk"
+kind = "church"
+source = "osm"
+osm = "way/1159618262"
+# Reasoned exterior eaves; the detached 112 m tower is a separate landmark.
+height_m = 30.0
+style = "gothic"
+west_towers_m = 0.0
+# The authored precinct replaces the generic fabric; the lost nave stays open.
+replace_generic = false
+model = "utrecht-domkerk"
+model_heading_deg = 69.18
+
+[[landmark]]
+id = "ghent-st-nicholas"
+name = "Sint-Niklaaskerk"
+kind = "church"
+source = "osm"
+osm = "way/591005766"
+# Reasoned exterior eaves and crossing apex; Visit Gent identifies the lantern.
+height_m = 24.0
+style = "gothic"
+west_towers_m = 0.0
+crossing_m = 61.0
+replace_generic = false
+model = "ghent-st-nicholas"
+model_heading_deg = 97.05
 
 [[landmark]]
 id = "bruges-onze-lieve-vrouw"

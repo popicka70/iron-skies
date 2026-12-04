@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from landmark_mesh import export, material
+from masonry import silhouette_spire
 
 
 AXIS = 12.4  # Main nave north of the OSM envelope centre (the sacristy is south).
@@ -188,6 +189,9 @@ def build(m, lod):
             buttress(40+11*math.cos(a),AXIS+8.7*math.sin(a),
                      40+26*math.cos(a),AXIS+20.5*math.sin(a))
 
+    if lod == 2:
+        silhouette_spire(m, crossing, AXIS, 40, 96, 7.6, 4.4, lead)
+        return
     # Octagonal spire base, open lancets, needle, copper figures and finial.
     for z,r,h,next_radius,mat in ((40,5.1,5,4.85,lead),(45,4.85,1.05,4.4,seam),
                                   (64.3,3.35,1.4,2.95,lead),(65.7,2.95,28.45,.24,lead)):

@@ -20,6 +20,8 @@
 
 [[landmark]]
 id = "amiens-cathedral"
+model = "amiens-cathedral"
+model_heading_deg = 109.8
 name = "Cathédrale Notre-Dame d'Amiens"
 kind = "cathedral"
 source = "osm"
@@ -43,6 +45,8 @@ replace_generic = true
 
 [[landmark]]
 id = "beauvais-cathedral"
+model = "beauvais-cathedral"
+model_heading_deg = 101.08
 name = "Cathédrale Saint-Pierre de Beauvais"
 kind = "abbey"
 source = "osm"
