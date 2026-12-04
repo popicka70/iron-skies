@@ -18,23 +18,23 @@ CHURCH = 78.60
 
 
 def build(m, lod):
-    granite = material("Mont granite ashlar", (.378, .352, .303), .94)
-    trim = material("Pale granite dressings", (.494, .451, .382), .92)
-    substructure = material("Dark footings and ramparts", (.292, .266, .218), .97)
-    slate = material("Normandy blue-grey slate", (.126, .151, .158), .86)
-    tile = material("Mottled reddish clay tile", (.284, .155, .112), .94)
-    plaster = material("Limewashed village plaster", (.550, .485, .379), .94)
-    lead = material("Weathered lead of the Petitgrand spire", (.191, .218, .214), .77, .23)
+    granite = material("Mont granite ashlar", (.235, .204, .169), .94)
+    trim = material("Pale granite dressings", (.322, .272, .217), .92)
+    substructure = material("Dark footings and ramparts", (.168, .143, .116), .97)
+    slate = material("Normandy blue-grey slate", (.052, .063, .073), .86)
+    tile = material("Mottled reddish clay tile", (.175, .080, .050), .94)
+    plaster = material("Limewashed village plaster", (.385, .328, .245), .94)
+    lead = material("Weathered lead of the Petitgrand spire", (.082, .092, .086), .77, .23)
     gilding = material("Weathered gilded Saint Michael", (.526, .372, .130), .62, .55)
     recess = material("Darkened architectural recesses", (.048, .052, .043), .79,
                       double_sided=True)
     glass = material("Dark stained glazing", (.057, .078, .090), .38, .08,
                      double_sided=True)
     rocks = [material(f"Granite exposure {i}", color, .98) for i, color in enumerate(
-        ((.132, .120, .109), (.155, .145, .131), (.170, .154, .138),
-         (.185, .169, .151), (.159, .148, .136)))]
-    grass = [material(f"Coastal grass {i}", color, .99) for i, color in enumerate(
-        ((.085, .111, .049), (.100, .123, .054), (.116, .133, .061)))]
+        ((.107, .095, .081), (.119, .108, .094), (.134, .119, .102),
+         (.154, .139, .120), (.124, .113, .102)))]
+    foliage = [material("Woodland shadow", (.029, .042, .022), .99),
+               material("Woodland crown", (.050, .070, .030), .98)]
 
     def gabled(a, b, y, w, low, high, roof=slate, *, rolls=False):
         def end(x):
@@ -58,29 +58,27 @@ def build(m, lod):
         else:
             panel(m, f, w, 0, h, glazing, trim, lod)
 
-    # The granite dome has cliff shelves at the north and west and lower
-    # terraces toward the old village. The lowest ring sits below the DEM.
+    # A narrow, jointed summit with steep shoulders and a buried tidal skirt.
     rings = []
-    n = (96, 48, 24)[lod]
-    profile = ((1.08, -3.1), (1.0, 10.1), (.85, 23), (.70, 38),
-               (.56, 49.6), (.42, 63.2), (.32, 71.2), (.23, 76.1), (.10, 78.4))
+    n = (64, 40, 24)[lod]
+    profile = ((1.08, -3.1), (.98, 9.5), (.88, 23), (.72, 39),
+               (.57, 55), (.45, 70), (.34, 79), (.23, 85), (.09, 91.5))
 
-    def rock_angle(r, t, j):
-        nx, ny = math.cos(t), math.sin(t)
-        shore = 1+.08*math.cos(3*t-.2)+.052*math.sin(5*t+.9)
-        grain = 1+.018*math.sin(13*t+j*.81)+.022*math.cos(21*t+.92*j)
-        x = (1-r)*2.5+r*135*nx*shore*grain
-        y = (1-r)*1.5+r*128*ny*shore*grain
-        return x, y
+    def shore(t):
+        return 1+.08*math.cos(3*t-.2)+.052*math.sin(5*t+.9)
 
     for j, (r, z) in enumerate(profile):
         ring = []
         for i in range(n):
             t = math.tau*(i+.22*(j%2))/n
-            x, y = rock_angle(r, t, j)
-            wobble = 0 if j == 0 else (3.4*r*math.sin(t-.7)
-                                       + r*1.65*math.cos(6*t+.6*j)
-                                       + r*.81*math.sin(19*t+.9*j))
+            grain = 1+.058*math.sin(11*t+j*.68)+.037*math.cos(17*t-j*.54)
+            rr = r*shore(t)*grain
+            x, y = 135*rr*math.cos(t), 128*rr*math.sin(t)
+            wobble = 0 if j == 0 else r*(3.3*math.sin(6*t+.9*j)+2.4*math.cos(11*t-j))
+            # The nave occupies a cut platform; the higher natural core is inside
+            # the abbey fabric, not a second peak showing through the nave.
+            if j >= 6 and abs(y) > 8:
+                wobble -= (z-77)*min(1, (abs(y)-8)/11)
             ring.append((x, y, z+wobble))
         rings.append(ring)
     start = len(m.verts)
@@ -89,17 +87,15 @@ def build(m, lod):
         for i in range(n):
             k = (i+1)%n
             t = math.tau*i/n
-            grassy = j >= 2 and (math.cos(4*t+.64*j)+.44*math.sin(9*t+j)>-.31)
-            palette = grass if grassy else rocks
-            shade = (j*7+(i*24)//n+int(8*math.sin(7*t)))%len(palette)
+            shade = (j*7+(i*24)//n+int(8*math.sin(7*t)))%len(rocks)
             a,b,c,d = j*n+i,j*n+k,(j+1)*n+k,(j+1)*n+i
             m.add_faces(start, [(a,b,c),(a,c,d)] if (i+j)%2 else [(a,b,d),(b,c,d)],
-                        palette[shade], smooth=True)
+                        rocks[shade])
     m.add(rings[-1], [tuple(range(n))], rocks[0])
 
     def ground(x, y):
         t = math.atan2(y/128, x/135)
-        r = math.hypot(x/135, y/128)/(1+.08*math.cos(3*t-.2)+.052*math.sin(5*t+.9))
+        r = math.hypot(x/135, y/128)/shore(t)
         for (r1, z1), (r2, z2) in zip(profile, profile[1:]):
             if r >= r2:
                 return z1+(z2-z1)*min(1, (r1-r)/(r1-r2))
@@ -138,35 +134,35 @@ def build(m, lod):
                 arched(face(x+(r+.045)*nx, y+(r+.045)*ny, z+h-3.85, nx, ny),
                        .61, 1.3, glazing=recess)
 
-    curtain([(-37, -114), (-8, -119), (25, -108), (57, -92), (88, -71),
-             (110, -42), (125, -17), (119, 17), (116, 48), (101, 65)], 3.22, 6.0)
+    curtain([(-59, -100), (-37, -114), (-8, -119), (25, -108), (57, -92), (88, -71),
+             (110, -42), (125, -17), (119, 17), (116, 48), (101, 65)], 4.0, 8.0)
     for x, y, r, h, covered in ((-10, -118, 5.2, 9.1, True), (37, -102, 4.65, 9.0, False),
                                  (78, -78, 4.7, 8.6, False), (113, -38, 5.15, 11.1, True),
                                  (125, -12, 5.9, 10.3, False), (117, 43, 4.91, 8.1, False)):
         round_tower(x, y, r, h, covered)
-    curtain([(-48, -59), (-39, -38), (-32, -25), (-14, -20)], 2.45, 4.5)
-    curtain([(46, 60), (25, 75), (5, 76), (-19, 62), (-43, 49)], 2.75, 4.8)
+    curtain([(74, 47), (52, 48), (33, 39), (16, 35)], 3.1, 5.2)
 
     # Terraced village streets wrap the southeast slope below the abbey.
-    rows = ([(5, -103), (33,-91), (65,-74), (89,-55), (107,-30), (111,-4)],
-            [(4,-78), (26,-74), (52,-59), (73,-43), (88,-18), (94,8), (92,30)],
-            [(5,-55), (25,-48), (47,-35), (62,-19), (71,1), (73,23)])
+    rows = ([(-47,-88),(-21,-98),(5,-103),(33,-91),(65,-74),(89,-55),(107,-30),(111,-4),(108,34)],
+            [(-51,-65),(-26,-74),(4,-78),(26,-74),(52,-59),(73,-43),(88,-18),(94,8),(92,30)],
+            [(-47,-47),(-20,-53),(5,-55),(25,-48),(47,-35),(62,-19),(71,1),(73,23)],
+            [(-41,-33),(-19,-38),(4,-39),(29,-33),(47,-21),(53,0),(57,21)])
     rng = random.Random(78)
     for row in rows:
         for a, b in zip(row, row[1:]):
             d = math.dist(a, b)
             dx, dy = (b[0]-a[0])/d, (b[1]-a[1])/d
-            count = max(2, round(d/(6.1 if lod < 2 else 9.1)))
+            count = max(2, round(d/(6.1 if lod < 2 else 7.2)))
             for i in range(count):
                 t = (i+.47)*d/count
                 x, y = a[0]+dx*t, a[1]+dy*t
                 w, dep = rng.uniform(4.5, 7.6), rng.uniform(5.2, 9.7)
-                z = ground(x, y)-2.5
-                h = rng.uniform(7.5, 11.9)
+                z = ground(x, y)-.65
+                h = rng.uniform(8.7, 13.2)
                 mat = plaster if rng.randrange(3) == 0 else granite
                 roof = tile if rng.randrange(8) == 0 else slate
                 start = len(m.verts)
-                wall(0, 0, z-4, w, dep, h+4, mat)
+                wall(0, 0, z-8, w, dep, h+8, mat)
                 gabled(-w*.54, w*.54, 0, dep+.54, z+h, z+h+dep*.48, roof=roof)
                 if lod < 2:
                     m.block(-w*.27, .6, z+h+dep*.24, .69, .76, 2.95, trim)
@@ -182,30 +178,47 @@ def build(m, lod):
     # Western terrace and uphill ranges: compact construction, not a second church.
     wall(-35, -8, 55, 24, 25, CHURCH-55, substructure)
     wall(-39, -13, CHURCH-.61, 23, 23, .79, trim)
-    for x, y, z, w, d, h in ((-28,-17,61,14,12,17), (-14,-21,56,19,10,19),
-                              (12,-21,56,15,12,16), (26,-12,49,15,15,25),
-                              (31,20,56,14,13,22), (-25,16,63,18,14,15)):
-        wall(x, y, z-9, w, d, h+9)
+    for x, y, z, w, d, h in ((-49,-11,48,20,24,24),(-42,-25,54,23,17,25),
+                              (-28,-22,61,18,17,24), (-12,-25,56,21,15,25),
+                              (12,-24,56,19,15,23), (29,-14,49,18,17,32),
+                              (36,16,56,17,15,26), (-29,18,63,20,16,19),
+                              (-59,5,39,19,17,21),(-29,-42,44,21,14,21),
+                              (-7,-45,42,19,15,25),(13,-39,48,19,14,24)):
+        wall(x, y, z-9, w, d, h+9, substructure)
         gabled(x-w*.52, x+w*.52, y, d+.4, z+h, z+h+d*.49)
         for i in range(2 if lod < 2 else 1):
             for u in (-w*.29, 0, w*.29):
                 arched(face(x+u, y-d/2-.025, z+h-5-5*i, 0, -1),
                        1.45, 2.21, glazing=recess)
 
-    # La Merveille: two stepped north ranges over a tall retaining facade.
-    for x, w, top in ((-11.8, 22.8, 80.4), (13.7, 28.7, 81.7)):
-        y = 24.7+(x+12)*.215
-        wall(x, y, 42, w, 15.0, top-42)
-        gabled(x-w*.53, x+w*.53, y, 15.55, top-.1, top+6.65, rolls=True)
-        for u in (-w*.39, -w*.14, w*.14, w*.39):
+    # La Merveille: a sheer north elevation with two ranges and three levels.
+    for x, w, y, top in ((-14.4, 29.0, 37.5, 88.0), (15.5, 30.8, 39.1, 89.2)):
+        wall(x, y, 42, w, 22.0, top-42)
+        gabled(x-w*.51, x+w*.51, y, 22.45, top-.1, top+7.35, rolls=True)
+        for i in range(8):
+            u = w*((i+.5)/8-.5)
             px = x+u
-            m.block(px, y+8.08, 43.5, 1.75, 2.7, top-43.9,
-                    substructure, top=(1.03, 1.15))
-        for u in (-w*.275, 0, w*.275):
-            for z, h in ((53.8, 5.3), (63.7, 7.54), (74, 5.4)):
-                arched(face(x+u, y+7.54, z, 0, 1), w*.132, h, gothic=True)
+            m.block(px, y+11.85, 46, 1.47, 3.8, top-46.4,
+                    substructure, top=(.95, 1.45))
+        for i in range(7):
+            u = w*((i+1)/8-.5)
+            for z, h in ((55.0, 4.2), (65.5, 7.0), (77.4, 8.35)):
+                arched(face(x+u, y+11.035, z, 0, 1), 2.42, h, gothic=True)
+        for zz in (63, 75, top-.65):
+            m.block(x, y+11.13, zz, w, .46, .26, trim)
         section(m, x+w*.44, y-6.15, [(62, 1.69), (top+3.1, 1.65),
                                       (top+5.25, 1.64), (top+8.1, .13)], granite, 8)
+
+    rng = random.Random(19)
+    for _ in range((38, 22, 13)[lod]):
+        x, y = rng.uniform(-92, -38), rng.uniform(27, 74)
+        z = ground(x, y)
+        if not 19 < z < 64:
+            continue
+        h = rng.uniform(4.1, 8.3)
+        m.beam((x,y,z-4),(x,y,z+h*.7),.38,substructure,sides=5)
+        section(m,x,y,[(z+h*.34,h*.24),(z+h*.65,h*.45),
+                        (z+h*.95,h*.30),(z+h*1.15,.2)],foliage[rng.randrange(2)],7)
 
     # Church coordinates follow the axis through the angled OSM envelope.
     start = len(m.verts)
