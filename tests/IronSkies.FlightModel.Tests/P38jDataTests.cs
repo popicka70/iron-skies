@@ -62,6 +62,13 @@ public sealed class P38jDataTests
     }
 
     [Fact]
+    public void ClimbAt3000Metres_IsWithinFivePercentOfElevenPointFive()
+    {
+        double climb = ClimbRate(Load(), 3000.0, 125.0);
+        Assert.InRange(climb, 11.5 * 0.95, 11.5 * 1.05);
+    }
+
+    [Fact]
     public void ClimbAt6000Metres_IsWithinFivePercentOfNinePointFour()
     {
         double climb = ClimbRate(Load(), 6000.0, 140.0);
