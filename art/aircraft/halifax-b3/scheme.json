@@ -67,10 +67,10 @@
   },
   "codes": [
     {"view":"side_port","text":"NP","at":[-4.68,0.14],"height_m":0.91,"tracking_m":0.09,"color":"red","mirror":true},
-    {"view":"side_port","text":"F","at":[-7.55,0.14],"height_m":0.91,"color":"red","mirror":true},
+    {"view":"side_port","text":"F","at":[-7.77,0.14],"height_m":0.84,"color":"red","mirror":true},
     {"view":"side_port","text":"LV907","at":[-9.35,0.20],"height_m":0.24,"tracking_m":0.03,"color":"red","mirror":true},
     {"view":"side_starboard","text":"NP","at":[-4.68,0.14],"height_m":0.91,"tracking_m":0.09,"color":"red"},
-    {"view":"side_starboard","text":"F","at":[-7.55,0.14],"height_m":0.91,"color":"red"},
+    {"view":"side_starboard","text":"F","at":[-7.77,0.14],"height_m":0.84,"color":"red"},
     {"view":"side_starboard","text":"LV907","at":[-9.35,0.20],"height_m":0.24,"tracking_m":0.03,"color":"red"}
   ]
 }
