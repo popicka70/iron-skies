@@ -3,7 +3,7 @@
   "source_url": "https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_110C_drawings_1943.PNG",
   "author": "U.S. Navy, Naval Aviation News, 15 June 1943",
   "license": "Public domain",
-  "note": "C-1 recognition plate at 4x upsample; masks are flood fills of the drawing's own solid silhouettes (no typed polygon). The side's thin whip aerial above the canopy and its fixed tail wheel are erased below/above the skin; the front view's two drawn propeller blades are erased above the nacelles so the head-on report is the airframe. The G-4 adds the FuG 220 SN-2 array, modelled as the separate 'Radar' object and hidden from the blueprint render (score_hide) because the 1943 drawing predates it; the raw score with the array is reported in validation.md.",
+  "note": "C-1 recognition plate at 4x upsample; masks are flood fills of the drawing's own solid silhouettes (no typed polygon). The side's thin whip aerial above the canopy and its fixed tail wheel are erased below/above the skin so the gear-up score is the airframe. The front view's two vertical posts at the tailplane tips (+/-2.33 m, tailplane span 4.66 m) are the twin fin/rudder endplates and are kept in the mask: the Bf 110 is an H-tail type, and the posts are 3-4 px wide and 27 px tall with the tailplane bar running exactly between their roots, not propeller blades (a 3.4 m prop disc would reach 1.7 m above the hub). The G-4 adds the FuG 220 SN-2 array, modelled as the separate 'Radar' object and hidden from the blueprint render (score_hide) because the 1943 drawing predates it; the raw score with the array is reported in validation.md.",
   "threshold": 150,
   "upsample": 4,
   "close_px": 10,
@@ -34,21 +34,21 @@
       },
       {
         "rect": [
-          187,
-          42,
-          207,
-          72
+          218,
+          62,
+          221,
+          69
         ],
-        "why": "erase the port propeller blade drawn above the port nacelle in the front view"
+        "why": "open the front view's enclosed air pocket between the tailplane bar (ink y 64-67) and the wing top (y 80) to the flood seed; the pocket is air on the aircraft, not a drawn surface"
       },
       {
         "rect": [
-          327,
-          42,
-          349,
-          73
+          312,
+          62,
+          315,
+          69
         ],
-        "why": "erase the starboard propeller blade drawn above the starboard nacelle in the front view"
+        "why": "same slot on the starboard pocket"
       }
     ]
   },
@@ -87,7 +87,7 @@
       "span_m": 16.27,
       "exclude_m": 1.2,
       "tolerance_m": 0.05,
-      "fill_holes": true
+      "fill_holes": false
     }
   }
 }

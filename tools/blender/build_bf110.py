@@ -1,8 +1,16 @@
 """Build the Messerschmitt Bf 110 G-4/R6 night-fighter blockout.
 
-Tier-B AI aircraft: two DB 605B nacelles, long three-crew greenhouse, single fin
-and rudder (the Bf 110 never had the brief's "twin fins"), flame-damper
+Tier-B AI aircraft: two DB 605B nacelles, long three-crew greenhouse, twin
+fin/rudder endplates on the tailplane tips (the Bf 110's H-tail), flame-damper
 exhausts, FuG 220 SN-2 "Hirschgeweih" nose array and the G-4/R6 forward armament.
+
+The twin fins are read from the same 1943 plate: its front view draws two
+vertical posts at the tailplane tips (+/-2.33 m) with the tailplane bar running
+between their roots, and the side view draws the oval fin. The first pass read
+the posts as propeller blades, erased them from the front mask and built one
+central fin; the posts are 3-4 px wide and 27 px tall (0.10 x 0.88 m), far too
+small for a 3.4 m prop disc, and the plan view's tail strips sit at the same
+span station.
 
 The airframe silhouette is lofted from the public-domain 1943 U.S. Navy
 three-view (`art/aircraft/bf110-g4/blueprint.json`). Frame: Blender +Y nose,
@@ -118,8 +126,14 @@ WING_TIP_THICKNESS = 0.10
 
 TAIL_ROOT_X = 0.35
 TAIL_SPAN_HALF = 2.33
-TAIL_Z0 = 0.46
+TAIL_Z0 = 0.60                  # tailplane sits on the rear-fuselage top line
 TAIL_THICKNESS = 0.09
+
+# Twin fins: the drawing's oval, mounted as endplates at the tailplane tips.
+FIN_ROOT_Z = 0.55               # buried in the tailplane section
+FIN_MID_X = TAIL_SPAN_HALF - 0.05   # outer face flush with the tailplane tip
+FIN_SECTION_RATIO = 0.10
+FIN_HINGE_FRACTION = 0.70
 
 FUSELAGE_SEGMENTS = 30
 
@@ -136,9 +150,11 @@ def stations(s0, s1, step):
 # ---------------------------------------------------------------------------
 
 # The side mask's upper line is the canopy/greenhouse over 0.9-5.5 m and the fin
-# over 10.3-12.0 m; the lower line is the nacelle/radiator over 0.9-5.5 m. The
+# over 10.8-12.0 m; the lower line is the nacelle/radiator over 0.9-5.5 m. The
 # fuselage spine and belly are bridged under those windows and the canopy and
-# nacelles are built as separate shells (playbook lesson 21).
+# nacelles are built as separate shells (playbook lesson 21). Aft of the canopy
+# the raw line is the fuselage spine (0.84 m at s 6.0, 0.66 m at s 10.35), so
+# the fin window continues that spine instead of following the fin's own LE rise.
 FUSELAGE_TOP = Curve(
     BP.side_top_samples(),
     windows=[(_y(NOSE_END_S), _y(CANOPY_END_S)), (_y(FIN_LE_S), _y(FUSELAGE_END_S + 0.1))],
@@ -146,8 +162,8 @@ FUSELAGE_TOP = Curve(
         (_y(NOSE_END_S), 0.55), (_y(1.5), 0.62), (_y(2.0), 0.70),
         (_y(3.0), 0.78), (_y(4.0), 0.79), (_y(5.0), 0.79),
         (_y(CANOPY_END_S), 0.85),
-        (_y(FIN_LE_S), 0.96), (_y(11.0), 0.88), (_y(11.7), 0.78),
-        (_y(FUSELAGE_END_S), 0.70),
+        (_y(FIN_LE_S), 0.66), (_y(11.0), 0.645), (_y(11.7), 0.63),
+        (_y(FUSELAGE_END_S), 0.60),
     ],
 )
 FUSELAGE_BOTTOM = Curve(
@@ -552,55 +568,83 @@ def build_tail(exterior, mat):
                    cap_end=True, split_angle_deg=32.0)
         obj.location = hinge
 
-    build_fin(exterior, mat)
+    build_fins(exterior, mat)
 
 
-def build_fin(exterior, mat):
-    hinge_y = _y(RUDDER_HINGE_S)
-    root_z = float(FUSELAGE_TOP(_y(11.0))) - 0.02
-    outline = BP.fin_outline(y_min=_y(12.4), y_max=_y(10.2), z_min=root_z - 0.05, radius=1)
+def fin_outline():
+    """The drawing's fin oval in the side view: (z, le_y, te_y), root -> tip.
+
+    Only rows above the rear-fuselage spine are read (below it the side-view run
+    is the tail cone, which would give the fin the fuselage's leading edge). The
+    lowest drawn row is the fin's root chord; a synthetic station below it embeds
+    the fin in the tailplane section so the junction has no floating gap.
+    """
+    rows = []
+    for row in BP.data["side"]["rows"]:
+        z = row["z"] + SIDE_DZ
+        if z < 0.63:
+            continue
+        for s_le, s_te in row["runs"]:
+            le, te = BP.y(s_le), BP.y(s_te)
+            if le <= _y(10.70) + 0.02 and te >= _y(12.05) - 0.02 and le - te > 0.03:
+                rows.append((z, le, te))
+                break
+    rows.sort()
+    le = smooth([(z, a) for z, a, _ in rows], 1)
+    te = smooth([(z, b) for z, _, b in rows], 1)
+    rows = [(z, le[i][1], te[i][1]) for i, (z, _, _) in enumerate(rows)]
+    return [(FIN_ROOT_Z, rows[0][1], rows[0][2])] + rows
+
+
+def fin_station(outline, z):
+    if z <= outline[0][0]:
+        return outline[0][1], outline[0][2]
+    for (z0, le0, te0), (z1, le1, te1) in zip(outline, outline[1:]):
+        if z <= z1:
+            f = (z - z0) / max(z1 - z0, 1e-6)
+            return le0 + (le1 - le0) * f, te0 + (te1 - te0) * f
+    return outline[-1][1], outline[-1][2]
+
+
+def build_fins(exterior, mat):
+    """Two fin/rudder endplates on the tailplane tips (Bf 110 H-tail).
+
+    The oval is the drawing's own side-view outline: root chord s 10.78-11.99 at
+    z 0.645, tip s 11.46-11.55 at z 1.525, 0.10 t/c section. The plate's outer
+    face is flush with the tailplane tip (x +/-2.33 m); the front view's posts
+    are 3-4 px wide (0.10-0.13 m) at the same span station.
+    """
+    outline = fin_outline()
     top_z = outline[-1][0]
-    zs = [z for z, _, _ in outline]
-    levels = [root_z + (top_z - root_z) * math.sin(0.5 * math.pi * i / 16.0)
-              for i in range(17)]
-    sts = []
-    for z in levels[:-1]:
-        if z <= zs[0]:
-            sts.append((z, hinge_y + 0.40, hinge_y - 0.30))
-        else:
-            i = max(0, min(len(zs) - 2,
-                           next((k for k, v in enumerate(zs) if v >= z), 1) - 1))
-            f = (z - zs[i]) / max(zs[i + 1] - zs[i], 1e-6)
-            le = outline[i][1] + (outline[i + 1][1] - outline[i][1]) * f
-            te = outline[i][2] + (outline[i + 1][2] - outline[i][2]) * f
-            sts.append((z, le, te))
-    sts.append((top_z, hinge_y + 0.04, hinge_y - 0.04))
+    hinge_z = 0.5 * (FIN_ROOT_Z + top_z)
+    hinge = empty("Rudder", (0.0, _y(RUDDER_HINGE_S), hinge_z), exterior)
+    for side, suffix in ((-1.0, "L"), (1.0, "R")):
+        x = side * FIN_MID_X
+        levels = [FIN_ROOT_Z + (top_z - FIN_ROOT_Z)
+                  * math.sin(0.5 * math.pi * i / 16.0) for i in range(17)]
+        fin_rings, rudder_rings = [], []
+        for z in levels:
+            le_y, te_y = fin_station(outline, z)
+            chord = max(le_y - te_y, 0.02)
+            hf = FIN_HINGE_FRACTION
 
-    hinge_z = 0.5 * (root_z + top_z)
-    fin_rings, rudder_rings = [], []
-    for z, le_y, te_y in sts:
-        le_y = max(le_y, hinge_y + 0.03)
-        te_y = min(te_y, hinge_y - 0.03)
-        chord = le_y - te_y
-        hf = (le_y - hinge_y) / chord
-        thickness = 0.10
+            def point(xc, sign, le=le_y, c=chord, zz=z):
+                return (x + sign * naca_offset(0.0, 0.4, FIN_SECTION_RATIO, xc)[1] * c,
+                        le - xc * c, zz)
 
-        def point(xc, sign):
-            return (sign * naca_offset(0.0, 0.4, thickness, xc)[1] * chord,
-                    le_y - xc * chord, z)
-
-        fin_xs = [hf * 0.5 * (1.0 - math.cos(math.pi * i / 14.0)) for i in range(15)]
-        rud_xs = [hf + (1.0 - hf) * i / 10.0 for i in range(11)]
-        fin_rings.append([point(xc, 1.0) for xc in fin_xs]
-                         + [point(xc, -1.0) for xc in reversed(fin_xs[1:])])
-        rudder_rings.append([(p[0], p[1] - hinge_y, p[2] - hinge_z)
-                             for p in ([point(xc, 1.0) for xc in rud_xs]
-                                       + [point(xc, -1.0) for xc in reversed(rud_xs[:-1])])])
-    loft("Fin", fin_rings, exterior, mat, cap_start=True, cap_end=True,
-         split_angle_deg=32.0)
-    rudder = loft("Rudder", rudder_rings, exterior, mat, cap_start=True, cap_end=True,
-                  split_angle_deg=32.0)
-    rudder.location = (0.0, hinge_y, hinge_z)
+            fin_xs = [hf * 0.5 * (1.0 - math.cos(math.pi * i / 12.0)) for i in range(13)]
+            rud_xs = [hf + (1.0 - hf) * i / 8.0 for i in range(9)]
+            fin_rings.append([point(xc, 1.0) for xc in fin_xs]
+                             + [point(xc, -1.0) for xc in reversed(fin_xs[1:])])
+            rudder_rings.append([(p[0], p[1] - _y(RUDDER_HINGE_S), p[2] - hinge_z)
+                                 for p in ([point(xc, 1.0) for xc in rud_xs]
+                                           + [point(xc, -1.0) for xc in reversed(rud_xs[:-1])])])
+        loft(f"Fin{suffix}", fin_rings, exterior, mat, cap_start=True, cap_end=True,
+             split_angle_deg=32.0)
+        rudder = loft(f"Rudder{suffix}", rudder_rings, exterior, mat,
+                      cap_start=True, cap_end=True, split_angle_deg=32.0)
+        rudder.location = hinge.location
+        parent_keep(rudder, hinge)
 
 
 # ---------------------------------------------------------------------------
@@ -647,34 +691,70 @@ def build_gear(exterior, metal, tyre):
 # ---------------------------------------------------------------------------
 
 
+RADAR_ROOT_S = 0.18             # nose-cone station of the four mast roots
+RADAR_STRUT_FORWARD = 0.20      # short strut from the skin to the nose tip
+RADAR_MAST_FORWARD = 0.83       # mast projection ahead of the strut base
+RADAR_MAST_RADIAL = 0.42        # 45 deg splay in the front view
+RADAR_DIPOLE_LEN = 0.19
+RADAR_DIPOLE_SPLAY_DEG = 18.0
+
+
+def radar_roots():
+    """The four mast roots on the nose skin, at 45/135/225/315 deg."""
+    y = _y(RADAR_ROOT_S)
+    return [fuselage_surface_point(y, math.radians(a), offset=0.999)
+            for a in (45.0, 135.0, 225.0, 315.0)]
+
+
 def build_radar(exterior, mats):
-    """FuG 220b SN-2 'Hirschgeweih' array: 4 vertical dipoles on a crossbar,
-    projecting 0.95 m ahead of the nose (13.02 m overall, published 13.05).
-    No FuG 212 C-1 centre set on 730301 (RAF Museum fit)."""
-    root = empty("Radar", (0.0, _y(0.0), 0.86), exterior)
+    """FuG 220b SN-2 'Hirschgeweih': four masts in two pairs (upper/lower),
+    splayed 45 deg in the front view, on short struts from the nose cone, with
+    the dipole forks ahead of the nose tip.
+
+    The array mounts on the nose tip, not at canopy height: the four roots sit
+    on the fuselage skin at s 0.18 m, the struts run forward to the nose-tip
+    station and the 0.83 m masts carry the dipoles 1.03 m ahead of the nose
+    (overall length 13.05 m, published 13.05 m over the array). No FuG 212 C-1
+    centre set on 730301 (RAF Museum fit).
+    """
+    root = empty("Radar", (0.0, NOSE_Y, NOSE_Z), exterior)
     parts = []
-    bar_y = _y(0.0) + 0.95
-    parts.append(cylinder_between("RadarCrossbar", (-0.78, bar_y, 0.86),
-                                  (0.78, bar_y, 0.86), 0.022, exterior,
-                                  mats["metal"], vertices=10))
-    for x in (-0.72, -0.36, 0.36, 0.72):
-        parts.append(cylinder_between(f"RadarDipole{x:+.2f}",
-                                      (x, bar_y, 0.46), (x, bar_y, 1.26),
-                                      0.016, exterior, mats["metal"], vertices=8))
-    for x in (-0.36, 0.36):
-        parts.append(cylinder_between(f"RadarStrut{x:+.2f}",
-                                      (x, _y(0.02), 0.86), (x, bar_y, 0.86),
-                                      0.020, exterior, mats["metal"], vertices=8))
+    for angle_deg, p0 in zip((45.0, 135.0, 225.0, 315.0), radar_roots()):
+        ang = math.radians(angle_deg)
+        radial = (math.cos(ang), math.sin(ang))
+        base = (p0[0] + 0.02 * radial[0],
+                p0[1] + RADAR_STRUT_FORWARD,
+                p0[2] + 0.02 * radial[1])
+        parts.append(cylinder_between(f"RadarStrut{angle_deg:.0f}", p0, base,
+                                      0.018, exterior, mats["metal"], vertices=8))
+        tip = (base[0] + RADAR_MAST_RADIAL * radial[0],
+               base[1] + RADAR_MAST_FORWARD,
+               base[2] + RADAR_MAST_RADIAL * radial[1])
+        parts.append(cylinder_between(f"RadarMast{angle_deg:.0f}", base, tip,
+                                      0.014, exterior, mats["metal"], vertices=8))
+        tangent = (-radial[1], radial[0])
+        splayed = math.radians(RADAR_DIPOLE_SPLAY_DEG)
+        for sign in (-1.0, 1.0):
+            end = (tip[0] + sign * math.sin(splayed) * RADAR_DIPOLE_LEN * tangent[0],
+                   tip[1] + math.cos(splayed) * RADAR_DIPOLE_LEN,
+                   tip[2] + sign * math.sin(splayed) * RADAR_DIPOLE_LEN * tangent[1])
+            parts.append(cylinder_between(f"RadarDipole{angle_deg:.0f}{sign:+.0f}",
+                                          tip, end, 0.011, exterior,
+                                          mats["metal"], vertices=8))
     for part in parts:
         parent_keep(part, root)
 
 
 def build_guns(exterior, mats):
     # G-4/R6: 2 x MG 151/20 above, 2 x MK 108 below, fused into the nose.
-    for i, (dx, dz, r) in enumerate(((-0.20, 0.36, 0.030), (0.20, 0.36, 0.030),
-                                     (-0.26, 0.08, 0.045), (0.26, 0.08, 0.045))):
-        y0 = _y(0.10)
-        y1 = _y(-0.18)
+    # Barrels start inside the fuselage (s 0.85) and reach 0.14 m past the nose
+    # tip, so the four muzzles sit in the nose cone's front face; the first pass
+    # put them at +/-0.20..0.26 m, outside the 0.09 m nose half-width, and the
+    # barrels floated beside the nose (seen in the nose close-up).
+    for i, (dx, dz, r) in enumerate(((-0.11, 0.18, 0.030), (0.11, 0.18, 0.030),
+                                     (-0.13, -0.02, 0.045), (0.13, -0.02, 0.045))):
+        y0 = _y(0.85)
+        y1 = _y(-0.14)
         cylinder_between(f"NoseGun{i}", (dx, y0, dz), (dx, y1, dz), r,
                          exterior, mats["dark"], vertices=10)
     # Rear MG 81Z in the gunner's station, firing aft over the canopy.
@@ -778,7 +858,7 @@ def set_side_paint(obj, value):
 def tag_side_paint(objects):
     for obj in objects:
         set_side_paint(obj, 0.0)
-    for name in ("Fuselage", "Fin", "Rudder"):
+    for name in ("Fuselage", "FinL", "FinR", "RudderL", "RudderR"):
         obj = bpy.data.objects.get(name)
         if obj is not None:
             set_side_paint(obj, 1.0)
@@ -787,8 +867,8 @@ def tag_side_paint(objects):
 def consolidate(exterior):
     protected = set()
     roots = ["PropellerL", "PropellerR", "AileronL", "AileronR", "FlapL", "FlapR",
-             "ElevatorL", "ElevatorR", "Rudder", "GearMainL", "GearMainR", "GearTail",
-             "Radar"]
+             "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR",
+             "GearMainL", "GearMainR", "GearTail", "Radar"]
     for name in roots:
         obj = bpy.data.objects.get(name)
         if obj is not None:
@@ -798,10 +878,25 @@ def consolidate(exterior):
     join_meshes("ExteriorStatic", static, exterior)
 
 
+def report_radar_roots():
+    """Distance from each mast root to the built fuselage skin (BVH, mm)."""
+    import mathutils
+    from mathutils.bvhtree import BVHTree
+    obj = bpy.data.objects.get("Fuselage")
+    if obj is None:
+        return
+    bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+    for angle_deg, p in zip((45.0, 135.0, 225.0, 315.0), radar_roots()):
+        loc, normal, index, dist = bvh.find_nearest(mathutils.Vector(p))
+        print(f"RADAR root {angle_deg:5.0f} deg ({p[0]:+.3f}, {p[1]:+.3f}, {p[2]:+.3f}) m: "
+              f"fuselage skin gap {dist * 1000.0:.2f} mm")
+
+
 def print_bounds():
     import mathutils
     for name in ("Fuselage", "Canopy", "Wing", "NacelleL", "NacelleR",
-                 "Tailplane", "Fin", "Rudder", "PropellerL", "PropellerR",
+                 "Tailplane", "FinL", "FinR", "RudderL", "RudderR",
+                 "PropellerL", "PropellerR",
                  "GearMainL", "GearMainR", "GearTail", "Radar"):
         obj = bpy.data.objects.get(name)
         if obj is None or obj.type != "MESH":
@@ -868,6 +963,7 @@ def main():
 
     if os.environ.get("BF110_BOUNDS"):
         print_bounds()
+    report_radar_roots()
 
     tag_side_paint(collection_objects(exterior))
     consolidate(exterior)
@@ -903,7 +999,7 @@ def main():
     scene["aircraft_id"] = "bf110-g4"
     scene["display_name"] = "Messerschmitt Bf 110 G-4/R6"
     scene["frame"] = "Blender +Y nose, +Z up, metres, origin at sim CoG"
-    scene["model_variant"] = ("G-4/R6, DB 605B, three-crew greenhouse, single fin, "
+    scene["model_variant"] = ("G-4/R6, DB 605B, three-crew greenhouse, twin fins, "
                               "FuG 220b SN-2, no Schrage Musik")
 
     bpy.context.preferences.filepaths.save_version = 0

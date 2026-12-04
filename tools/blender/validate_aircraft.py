@@ -101,7 +101,7 @@ REQUIRED_NODES = {
     "bf110-g4": [
         "PropellerL", "PropellerR",
         "AileronL", "AileronR", "FlapL", "FlapR",
-        "ElevatorL", "ElevatorR", "Rudder",
+        "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR",
         "GearMainL", "GearMainR", "GearTail",
         "Radar", "DamageSmokeAnchor",
     ],
