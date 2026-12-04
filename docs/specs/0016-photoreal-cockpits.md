@@ -86,8 +86,14 @@ measures them with `tools/cockpit_geometry/`:
 Each fit's explicit names, materials, eye, measured bow and reasoned exceptions
 live in `art/aircraft/<id>/cockpit_geometry.toml`. The wrapper prints a human
 table, writes `build/cockpit_geometry/<id>.json`, and renders 1280×720
-pilot/top/side diagnostics. The pure numpy core is covered without Blender by
-`tests/python/test_cockpit_geometry.py`.
+pilot/top/side diagnostics. Cockpit joins preserve a pre-join `_PART_ID` glTF
+vertex attribute plus `<id>_cockpit_parts.json`; every check and every red
+overlay is therefore per authored part, not per tiny connected island.
+Rivets, screws, labels and needles stay detail of their authored fit and are
+not counted as independent floating components. Skin penetration uses 24
+exterior viewpoint rays, excluding glancing through the canopy; it does not
+apply ray parity to the open fuselage shell. The pure numpy core is covered
+without Blender by `tests/python/test_cockpit_geometry.py`.
 
 ```bash
 flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
@@ -96,9 +102,11 @@ flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
 ```
 
 Run all ten with `tools/check_all_cockpits.sh`; it continues after failures so
-every JSON and render is produced, then exits 1. The 2026-12-04 measured
-baseline is [geometry-baseline.md](../media/cockpits/geometry-baseline.md).
-A cockpit merges only with zero failures or physical TOML exceptions.
+every JSON, three diagnostic views and at-most-20 ranked 560×420 crops are
+produced, then exits 1. The 2026-12-04 calibrated baseline is
+[geometry-baseline.md](../media/cockpits/geometry-baseline.md). A cockpit merges
+only with zero authored-part failures or a physical TOML exception whose
+diagnostic crop demonstrates why the exception is not hiding placement.
 
 ## Acceptance and verification
 
@@ -381,3 +389,8 @@ come from the sun, and the dials do not emit light.
 - 2026-12-04 — `7dfc983`, `ad77eee` — add the synthetic-tested numpy geometry
   core, Blender wrapper, ten TOML classifications, diagnostics and measured
   baseline. This establishes the gate but does not change cockpit art.
+- 2026-12-04 — calibration round — preserve authored part provenance through
+  the export join, prove byte-identical position/index geometry for all ten
+  GLBs, classify internal Fw 190 armour at its own rebate, replace open-shell
+  parity with exterior-view visibility, and rank at most 20 crop-backed defects
+  per cockpit. The merged Spitfire IX pane now measures 4.61 mm to the hood.

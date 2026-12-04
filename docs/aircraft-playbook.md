@@ -527,9 +527,12 @@ exterior views by `AircraftVisual`.
    ```
    It assembles the cockpit and LOD0 in the same identity frame as
    `AircraftVisual`, uses a canopy-surface BVH, and checks glazing, frame
-   sections, connected-island support, skin penetration, pilot clearance/view
-   and optional symmetry. Review the pilot/top/side diagnostics and JSON at
-   `build/cockpit_geometry/<id>.json`. A cockpit merges only with 0 gate
+   sections, authored-part support, exterior-viewpoint skin visibility, pilot
+   clearance/view and optional symmetry. The builder export must preserve
+   `_PART_ID` and `<id>_cockpit_parts.json`; `tools/check_cockpit_parts.py`
+   proves the added provenance did not change position/index geometry. Review
+   the pilot/top/side diagnostics, at most 20 ranked 560×420 crops and JSON at
+   `build/cockpit_geometry/<id>.json`. A cockpit merges only with 0 authored-part
    failures or a physical exception documented in
    `art/aircraft/<id>/cockpit_geometry.toml`; do not whitelist a measurement to
    hide an unresolved defect. `tools/check_all_cockpits.sh` is the fleet-wide
