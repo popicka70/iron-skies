@@ -38,6 +38,7 @@ published dimensions. They override any drawing or photo measurement.
 | Douglas A-20G-20-DO Havoc | 18.694 m (61 ft 4 in) | 14.630 m (47 ft 11 7/8 in) | 5.36 m (17 ft 7 in) to the fin top in the tricycle stance | 43.18 m² (464.8 ft²) | two Wright R-2600-23 Cyclone 14, 1,600 hp take-off / 1,400 hp at 10,000 ft; Hamilton Standard three-blade 3.51 m (11 ft 6 in) prop; shoulder wing, tall single fin, tricycle gear; A-20G-20-DO with six fixed .50 nose guns and the Martin 250CE dorsal turret |
 | North American B-25J-25-NC Mitchell | 20.60 m (67 ft 7 in) | 16.13 m (52 ft 11 in) — glazed-nose tip to the tail-gun muzzles | 4.98 m (16 ft 4 in) to the fin top on the tricycle gear | 56.7 m² (610 ft²) gross including the centre section; the drawn planform (nett) is ≈54 m² | two Wright R-2600-92 Double Cyclone, 1,700 hp take-off; Hamilton Standard three-blade 3.84 m (12 ft 7 in) prop; gull wing (±5° inboard dihedral, flat outboard), glazed nose, forward Bendix dorsal turret, twin fins on the tailplane tips, Bell M-7 tail turret; four fixed fuselage package guns + one fixed and one flexible nose gun |
 | Messerschmitt Bf 110 G-4/R6 | 16.27 m (53 ft 4¾ in) | 12.07 m (39 ft 7¼ in) airframe; 13.05 m over the FuG 220 SN-2 array | 4.18 m (13 ft 9 in) tail-down to the fin top | 38.4 m² (413 ft²) | two Daimler-Benz DB 605B-1 inverted V-12, 1,475 PS take-off; VDM three-blade prop; two-seat C-1 planform with the G-4 three-crew greenhouse, single fin/rudder (not twin fins), flame-damper exhausts, SN-2 "Hirschgeweih" nose array and 2 × MG 151/20 + 2 × MK 108 (G-4/R6) plus rear MG 81Z |
+| Messerschmitt Me 262 A-1a | 12.60 m (41 ft 4 in; published 12.51–12.65 m) | 10.60 m (34 ft 9 in) | 3.83 m (12 ft 7 in) to the fin top on the tricycle gear | 21.7 m² (234 ft²) | two Junkers Jumo 004B-1 turbojets, 8.8 kN static each; four MK 108 30 mm; W.Nr. 500071 "White 3", 9./JG 7, April 1945; R4M "Orkan" racks |
 
 Body origin is the CoG in `aircraft.json` gear geometry, not the ground. In Blender:
 nose **+Y**, up **+Z**, right **+X**, metres. Export converts to Godot **−Z forward**.
@@ -1350,3 +1351,84 @@ Balkenkreuz only; no tail swastika (repo rule). The FM 30-30 supplements do not
 carry the type, so there is no period recognition card for a colour cross-check;
 the RLM 81/82/76 scheme is the documented late-war bomber scheme and the codes
 follow 8./KG 76 practice.
+
+## Messerschmitt Me 262 A-1a (2026-12-04)
+
+| Source | Use | Licence | Shipped |
+| --- | --- | --- | --- |
+| [Wikimedia Commons, "Messerschmitt Me 262 Schwalbe 3D drawing"](https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_262_Schwalbe_3d_drawing.svg) (Voytek S, 2006) | Dimensioned three-view (side, plan, front): 18.5°-class swept outer leading edge, straight trailing edge, long under-wing nacelles, tapered rounded tailplane | **CC BY-SA 3.0 recorded exception** (rasterised/derived, same licence); committed with a sibling `.LICENSE` | Yes, `docs/art/reference/me262-a1a/` |
+| [Deutsches Museum, Me 262 A-1a W.Nr. 500071](https://digital.deutsches-museum.de/de/digital-catalogue/collection-object/73736) | Chosen airframe: "White 3", 9./JG 7, blue/red 9. Staffel fuselage band, RLM 81/82 over 76, four MK 108 and 24 R4M "Orkan" rockets; dimensions (12.56 m span, 10.60 m length, 3.60 m height, 6,100 kg take-off) | Factual/reference; museum record | No |
+| [Arma Hobby, W.Nr. 500071 history, camouflage and final flight](https://armahobbynews.pl/en/blog/2026/03/18/70083-messerschmitt-me-262-a-1a-wnr-500071-history-camouflage-and-final-flight) | The Regensburg/Obertraubling painting stages: RLM 81/82 upper pattern, wavy RLM 76 side demarcation, white Balkenkreuz, simplified lower cross; the airframe's R4M fit and 9./JG 7 band | Reference text; not shipped | No |
+| [W. Radinger & W. Schick, *Me 262* (1996)](https://en.wikipedia.org/wiki/Messerschmitt_Me_262) | The 18.5° outer-panel sweep, the V6-onward swept inner leading edge and the production leading-edge extension; the AVA Göttingen data behind it | Factual/reference | No |
+| Kookaburra Technical Publications, *Messerschmitt Me 262 Described, Part 1* (1972), dimensions table | Published dimensions used for scale: root chord 8 ft 4 in (2.54 m), tip chord 2 ft 9¾ in (0.855 m), tailplane span 12 ft 3¾ in (3.75 m), fuselage maximum width 5 ft 6 in (1.68 m), dihedral 6°, main wheel track 7 ft 9 in (2.36 m) | Factual/reference | No |
+
+**Drawing licence (recorded CC BY-SA exception).** No public-domain dimensioned
+three-view of the production A-1a was found. The previous source, the U.S.
+Army-Navy *Journal of Recognition* panel of September–December 1944, is public
+domain but a **crude wartime sketch**: measured on its own flood-filled mask its
+outer wing leading edge sweeps only 0.92 m over 3.4 m (15°) and the root-to-tip
+line 9° over the 5.6 m semi-span, and it draws short nacelles and a rectangular
+tailplane. The orchestrator's round-1 review rejected the model built from it
+("a straight, almost constant-chord plank"), and a 0.932 IoU against that
+drawing was not acceptance. The Polish 1945 recognition card is also public
+domain but prints a 12.27 m span / 10.87 m length (2.5 % long) and is equally
+stylised. The USAAF *Me-262 A-1 Pilot's Handbook* F-SU-1111-ND (Wright Field,
+10 January 1946) is public domain and has no general-arrangement three-view;
+the T-2 *Evaluation of the Me-262* F-TR-1133-ND (Project NAD-29, February 1947,
+public domain) is not retrievable (DTIC serves an HTML consent page for
+ADA800524). German *Flugzeug-Handbuch* drawings are not public domain in the US
+(URAA restoration) and the project's licence rules do not cover German wartime
+corporate/government works, so they were not used. The Voytek S three-view
+(Wikimedia Commons, CC BY-SA 3.0) is therefore the traced shape source, on the
+same recorded-exception footing as the Bf 109 G-6 and the Ar 234 B-2; the model
+bundle ships CC BY-SA 4.0.
+
+**Measured on the drawing** (`profiles.json`, `build/blueprint/me262-a1a/`):
+outer-panel leading-edge sweep **19.0°** (published 18.5° = 18°35', Radinger &
+Schick) from the tip to the nacelle; the inboard panel from the wing-root
+fairing to the nacelle is **straighter, ~12°** (LE 3.02 m at |x| 1.0 to 3.39 m
+at |x| 2.75), i.e. the A-1a's extended inner leading edge - the brief's
+"inboard straighter section"; the mask has no usable wing stations under the
+nacelle pod (x 1.85-2.74), so the loft interpolates the LE across it and the
+outer panel reappears at 3.65 m on the nacelle's outboard edge (the 0.26 m
+overlap is the drawn pod outline, hidden by the nacelle on the model);
+trailing edge 5.3°-ish, i.e. nearly straight
+(5.34 m at the nacelle station to 5.66 m at the tip); wing root chord 2.57 m,
+tip chord 0.96 m, drawn planform area 22.1 m² (+2 % against the published
+21.7 m², the ink is ~2 px thick on each edge); nacelle front 2.14 m, rear
+6.11 m aft of the nose tip = **3.97 m long**, intake lip **1.55 m ahead** of
+the wing leading edge at that station; horizontal tail semi-span 1.91 m
+(3.82 m, published 3.75 m) with a 1.38 m root chord and rounded tips.
+
+**Dimensions used for scale.** Span 12.60 m (12.51–12.65 m published), length
+10.60 m (34 ft 9 in), height 3.83 m to the fin top on the tricycle gear, wing
+area 21.7 m², empty 3,795 kg, normal loaded 6,473 kg, maximum 7,130 kg,
+dihedral 5.75° (5°45'). The side and plan views agree on length to 0.5 %; the
+drawn plan is 1.7 % short in span, so `views.top.span_m` restores the published
+span (lesson 46). The side sheet draws the landing gear extended; the wheels
+are erased below the belly for the score (gear-up render, lesson 49), as is the
+canopy-to-fin aerial wire that would otherwise close the spine triangle.
+
+**Signature features drawn and modelled.** Triangular-section ("shark")
+fuselage with the flat bottom widening into the wing root (front view: 1.50 m
+wide at the canopy sill, 1.84 m over the wing root, published maximum 1.68 m
+before the root fairing); the A-1a production wing with the extended inner
+leading edge swept to the same 18.5° as the outer panels; full-span automatic
+leading-edge slats on the outer panels; two Jumo 004B nacelles under the wing
+with the Riedel starter intake bullet and the exhaust cone with the
+variable-nozzle bullet; tricycle gear with the nose leg retracting forward and
+the mains inward; four MK 108 muzzles in the nose with the ejection chutes and
+the nose gun-bay fairing; one-piece hinged-to-starboard centre-section canopy,
+armoured windscreen and fixed rear glazing; tall fin with the horn-balanced
+rudder; tailplane set high on the fin root.
+
+**Paint.** Me 262 A-1a/R7 **W.Nr. 500071 "White 3"**, 9./JG 7,
+Fürstenfeldbruck, April 1945 (the aircraft flown by Oberfähnrich Hans-Guido
+Mutke to Dübendorf on 25 April 1945 and preserved at the Deutsches Museum):
+RLM 81/82 upper surfaces over RLM 76 sides/undersides with the wavy Regensburg
+demarcation and a soft side mottle; the blue/red 9. Staffel fuselage band;
+white "3" at fuselage centre height; **Werknummer 500071** on the fin; generic
+Balkenkreuz only, **no tail swastika** (repo rule; the real airframe carried a
+fin swastika, deliberately omitted). The R4M "Orkan" racks are part of the
+chosen airframe's Rüstsatz 7 and are offered as an S5 loadout, not as fixed
+airframe geometry.

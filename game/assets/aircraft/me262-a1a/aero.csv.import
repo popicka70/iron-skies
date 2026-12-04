@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bv4jj33jmcgsq"
+
+[deps]
+
+files=["res://assets/aircraft/me262-a1a/aero.cl.translation", "res://assets/aircraft/me262-a1a/aero.cd.translation", "res://assets/aircraft/me262-a1a/aero.cm.translation"]
+
+source_file="res://assets/aircraft/me262-a1a/aero.csv"
+dest_files=["res://assets/aircraft/me262-a1a/aero.cl.translation", "res://assets/aircraft/me262-a1a/aero.cd.translation", "res://assets/aircraft/me262-a1a/aero.cm.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

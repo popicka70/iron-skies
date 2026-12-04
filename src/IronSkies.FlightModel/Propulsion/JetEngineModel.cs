@@ -210,10 +210,26 @@ public sealed class JetEngineModel : IEngineModel
         double staticThrust = _config.MaxStaticThrustN * rpmRatio * rpmRatio;
         // k = 1 keeps the pre-parameter mass-flow lapse as a plain multiply
         // (byte-identical); a data set may use the measured turbojet σ^0.7–0.8.
-        double altitudeFactor = _config.JetThrustAltitudeExponent == 1.0
-            ? atmosphere.DensityRatio
-            : DeterministicMath.Pow(atmosphere.DensityRatio,
-                                    _config.JetThrustAltitudeExponent);
+        double altitudeFactor;
+        if (_config.JetThrustAltitudeCurvature == 0.0)
+        {
+            // Single-exponent path: unchanged for every existing data set
+            // (the Ar 234 and the fixture tests), byte-identical.
+            altitudeFactor = _config.JetThrustAltitudeExponent == 1.0
+                ? atmosphere.DensityRatio
+                : DeterministicMath.Pow(atmosphere.DensityRatio,
+                                        _config.JetThrustAltitudeExponent);
+        }
+        else
+        {
+            // Two-parameter lapse: the exponent rises with altitude, so the
+            // curve can match the sea-level/6 km speed and the ceiling at once
+            // (the Me 262 fit; see validation.md).
+            double exponent = _config.JetThrustAltitudeExponent
+                + _config.JetThrustAltitudeCurvature
+                * (1.0 - atmosphere.DensityRatio);
+            altitudeFactor = DeterministicMath.Pow(atmosphere.DensityRatio, exponent);
+        }
         double mach = airspeedMs / atmosphere.SpeedOfSoundMs;
         double machFactor = DeterministicMath.Max(
             0.0, 1.0 - _config.JetRamThrustSlope * mach);
