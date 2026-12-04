@@ -195,21 +195,46 @@ def build_nose_glazing(exterior, mats):
             ang = math.radians(a if sgn > 0 else 180 - a)
             return section(s, ang, 0.012)
         patch("NoseSide" + side, side_panel, exterior, mats, "glass")
-    # Simple cockpit interior (tier-B fallback): floor, panel and seat, so the
-    # glazed-nose pilot view is not an empty void.
+    # Tier-B fallback cockpit: a simple dark tub so the glazed-nose interior
+    # view is not an empty void (floor, sidewalls, rear bulkhead, instrument
+    # panel and seat). The exterior LODs hide it; cockpit view shows it.
     top = FUSELAGE_TOP(y(1.4))
     bottom = FUSELAGE_BOTTOM(y(1.4))
     floor_z = bottom + 0.55 * (top - bottom)
-    verts = [(0.55, y(0.8), floor_z), (-0.55, y(0.8), floor_z),
-             (-0.55, y(2.6), floor_z), (0.55, y(2.6), floor_z),
-             (0.5, y(1.15), floor_z + 0.12), (-0.5, y(1.15), floor_z + 0.12),
-             (-0.5, y(1.15), top - 0.18), (0.5, y(1.15), top - 0.18),
-             (0.30, y(2.45), floor_z), (-0.30, y(2.45), floor_z),
-             (-0.30, y(2.45), floor_z + 0.55), (0.30, y(2.45), floor_z + 0.55),
-             (0.30, y(2.05), floor_z + 0.02), (-0.30, y(2.05), floor_z + 0.02),
-             (-0.30, y(2.45), floor_z + 0.05), (0.30, y(2.45), floor_z + 0.05)]
-    faces = [(0, 1, 2, 3), (4, 5, 6, 7), (8, 9, 10, 11), (12, 13, 14, 15)]
-    mesh_object("CockpitInterior", verts, faces, exterior, mats["dark"])
+    sill_z = top - 0.08
+
+    def quad(name, a, b, c, d):
+        return mesh_object(name, [a, b, c, d], [(0, 1, 2, 3)], exterior,
+                           mats["cockpit"])
+
+    tub = [
+        quad("CockpitFloor",
+             (0.56, y(0.5), floor_z), (-0.56, y(0.5), floor_z),
+             (-0.56, y(2.7), floor_z), (0.56, y(2.7), floor_z)),
+        quad("CockpitWallL",
+             (-0.56, y(0.8), floor_z), (-0.56, y(2.7), floor_z),
+             (-0.56, y(2.7), sill_z), (-0.56, y(0.8), sill_z)),
+        quad("CockpitWallR",
+             (0.56, y(0.8), sill_z), (0.56, y(2.7), sill_z),
+             (0.56, y(2.7), floor_z), (0.56, y(0.8), floor_z)),
+        quad("CockpitBulkhead",
+             (-0.56, y(2.7), floor_z), (0.56, y(2.7), floor_z),
+             (0.56, y(2.7), sill_z), (-0.56, y(2.7), sill_z)),
+        quad("CockpitPanel",
+             (-0.50, y(1.15), floor_z + 0.12), (0.50, y(1.15), floor_z + 0.12),
+             (0.50, y(1.15), sill_z - 0.05), (-0.50, y(1.15), sill_z - 0.05)),
+        quad("CockpitSeatBack",
+             (-0.30, y(2.45), floor_z), (0.30, y(2.45), floor_z),
+             (0.30, y(2.45), floor_z + 0.55), (-0.30, y(2.45), floor_z + 0.55)),
+        quad("CockpitSeatPan",
+             (-0.30, y(2.05), floor_z + 0.02), (0.30, y(2.05), floor_z + 0.02),
+             (0.30, y(2.45), floor_z + 0.05), (-0.30, y(2.45), floor_z + 0.05)),
+    ]
+    cockpit = bpy.data.objects.new("CockpitInterior", None)
+    exterior.objects.link(cockpit)
+    cockpit.location = (0.0, 0.0, 0.0)
+    for obj in tub:
+        _parent(obj, cockpit)
 
 
 def build_fuselage(exterior, mats):
@@ -534,7 +559,8 @@ def consolidate(exterior, mats):
                                              domain="CORNER")
         fin = float(obj.name.startswith(("Fin", "Rudder")))
         attr.data.foreach_set("color", [fin, fin, fin, 1] * len(attr.data))
-    for key in ("skin", "metal", "frame", "glass", "dark", "tyre", "exhaust"):
+    for key in ("skin", "metal", "frame", "glass", "dark", "tyre", "exhaust",
+                "cockpit"):
         parts = [obj for obj in collection_objects(exterior) if obj.type == "MESH"
                  and obj not in protected and len(obj.material_slots) == 1
                  and obj.material_slots[0].material == mats[key]]
@@ -581,6 +607,8 @@ def main():
         "tyre": material("tyre", (.015, .015, .015), .78, .10),
         "glass": material("perspex", (.10, .16, .18), .12, .10, alpha=.55,
                           double_sided=True),
+        "cockpit": material("cockpit", (.03, .03, .03), .82, .10,
+                            double_sided=True),
     }
     build_fuselage(exterior, mats)
     build_wing(exterior, mats)
