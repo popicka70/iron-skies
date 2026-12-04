@@ -46,6 +46,7 @@ public static class AircraftLoader
 
         AeroTable? table = string.IsNullOrWhiteSpace(aeroCsv) ? null : AeroTable.FromCsv(aeroCsv);
         EnginePowerTable? enginePower = ParsePowerTable(dto.EnginePowerHp, "enginePowerHp");
+        SuperchargerGear[]? superchargerGears = ParseGears(dto.SuperchargerGears, "superchargerGears");
 
         GearLeg[] gear;
         if (dto.Gear is { Length: > 0 })
@@ -160,6 +161,7 @@ public static class AircraftLoader
             Rotation = ParseRotation(dto.Rotation, "rotation"),
             Table = table,
             EnginePower = enginePower,
+            SuperchargerGears = superchargerGears,
             GearLegs = gear,
             TrimElevatorAuthority = dto.TrimElevatorAuthority,
             TrimAileronAuthority = dto.TrimAileronAuthority,
@@ -214,6 +216,33 @@ public static class AircraftLoader
         }
 
         return new EnginePowerTable(altitudes, horsepower);
+    }
+
+    private static SuperchargerGear[]? ParseGears(SuperchargerGearDto[]? rows, string field)
+    {
+        if (rows is not { Length: > 0 })
+        {
+            return null;
+        }
+
+        var gears = new SuperchargerGear[rows.Length];
+        for (int i = 0; i < rows.Length; i++)
+        {
+            SuperchargerGearDto row = rows[i];
+            EnginePowerTable? table = row.PowerCurve is null
+                ? null
+                : ParsePowerTable(row.PowerCurve, $"{field}[{i}].powerCurve");
+            gears[i] = new SuperchargerGear
+            {
+                RatedPowerW = (row.RatedPowerHp ?? 0.0) * EnginePowerTable.WattsPerHorsepower,
+                FullThrottleHeightM = row.FullThrottleHeightM ?? 0.0,
+                DecayExponent = row.DecayExponent ?? 1.0,
+                PowerTable = table,
+                ChangeoverAltitudeM = row.ChangeoverAltitudeM ?? 0.0,
+            };
+        }
+
+        return gears;
     }
 
     private static EngineDefinition[] ParseEngines(AircraftDto dto)
@@ -279,6 +308,9 @@ public static class AircraftLoader
                 EnginePower = engine.EnginePowerHp is null
                     ? ParsePowerTable(dto.EnginePowerHp, "enginePowerHp")
                     : ParsePowerTable(engine.EnginePowerHp, $"engines[{i}].enginePowerHp"),
+                SuperchargerGears = engine.SuperchargerGears is null
+                    ? ParseGears(dto.SuperchargerGears, "superchargerGears")
+                    : ParseGears(engine.SuperchargerGears, $"engines[{i}].superchargerGears"),
                 TakeoffPowerW = engine.TakeoffPowerW ?? dto.TakeoffPowerW ?? 0.0,
                 TakeoffRpm = engine.TakeoffRpm ?? dto.TakeoffRpm ?? 0.0,
                 TakeoffManifoldPressureInHg =
@@ -414,6 +446,7 @@ internal sealed class AircraftDto
     public string? Rotation { get; init; }
 
     public double[][]? EnginePowerHp { get; init; }
+    public SuperchargerGearDto[]? SuperchargerGears { get; init; }
     public GearDto[]? Gear { get; init; }
     public double TrimElevatorAuthority { get; init; } = 0.30;
     public double TrimAileronAuthority { get; init; } = 0.10;
@@ -461,6 +494,7 @@ internal sealed class EngineDto
     public double? PropellerDiameterM { get; init; }
     public double? PropellerInertiaKgM2 { get; init; }
     public double[][]? EnginePowerHp { get; init; }
+    public SuperchargerGearDto[]? SuperchargerGears { get; init; }
     public double? MaxStaticThrustN { get; init; }
     public double? FuelBurnKgPerSecondAtFullThrottle { get; init; }
     public double? PropellerEfficiency { get; init; }
@@ -476,6 +510,15 @@ internal sealed class EngineDto
     public double? TakeoffManifoldInHg { get; init; }
     public double? TakeoffAltitudeLimitM { get; init; }
     public double? TakeoffTimeLimitS { get; init; }
+}
+
+internal sealed class SuperchargerGearDto
+{
+    public double? RatedPowerHp { get; init; }
+    public double? FullThrottleHeightM { get; init; }
+    public double? DecayExponent { get; init; }
+    public double[][]? PowerCurve { get; init; }
+    public double? ChangeoverAltitudeM { get; init; }
 }
 
 internal sealed class WeaponDto

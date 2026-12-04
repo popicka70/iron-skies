@@ -206,6 +206,16 @@ public sealed class AircraftDefinition
     public EnginePowerTable? EnginePower { get; init; }
 
     /// <summary>
+    /// Optional ordered list of supercharger gears for the synthesized single engine (no
+    /// <c>engines</c> array). When present the full-throttle power comes from a
+    /// <see cref="SuperchargerGearbox"/> (each gear's rated power + full-throttle height +
+    /// density-ratio decay, automatic change at the crossover) instead of the single
+    /// <see cref="EnginePower"/> curve. Absent (null/empty) the single curve is used,
+    /// byte-identical. Per-engine <c>engines[].superchargerGears</c> overrides it.
+    /// </summary>
+    public SuperchargerGear[]? SuperchargerGears { get; init; }
+
+    /// <summary>
     /// Optional per-engine installations. Empty means the legacy single-engine model:
     /// one engine at the origin, +X thrust, no torque reaction and no propeller drag,
     /// which keeps the pre-S1 simulation output byte-identical.
@@ -247,6 +257,7 @@ public sealed class AircraftDefinition
                 CoolantMaxC = CoolantMaxC,
                 OilMaxC = OilMaxC,
                 EnginePower = EnginePower,
+                SuperchargerGears = SuperchargerGears,
                 TakeoffPowerW = TakeoffPowerW,
                 TakeoffRpm = TakeoffRpm,
                 TakeoffManifoldPressureInHg = TakeoffManifoldPressureInHg,

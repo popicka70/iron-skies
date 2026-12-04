@@ -90,7 +90,7 @@ public sealed class EngineModel : IEngineModel
             && _takeoffSeconds < _config.TakeoffTimeLimitS;
         double maxPowerW = takeoffRatingActive
             ? _config.TakeoffPowerW
-            : MaxPowerWatts(atmosphere.AltitudeMeters);
+            : MaxPowerWatts(atmosphere.AltitudeMeters, atmosphere.DensityRatio);
         double rpmScale = 0.55 + 0.45 * PowerScale;
         double ratedMaxRpm = takeoffRatingActive && _config.TakeoffRpm > 0.0
             ? _config.TakeoffRpm
@@ -156,8 +156,17 @@ public sealed class EngineModel : IEngineModel
         }
     }
 
-    private double MaxPowerWatts(double altitudeMeters)
+    private double MaxPowerWatts(double altitudeMeters, double densityRatio)
     {
+        // A multi-speed supercharger (per-engine superchargerGears) replaces the single
+        // full-throttle curve: each gear holds its rated power to its full-throttle height
+        // and decays with the density ratio above it, with an automatic change at the
+        // crossover. Absent the key the single EnginePower curve is used, byte-identical.
+        if (_config.Gearbox is { } gearbox)
+        {
+            return gearbox.PowerWattsAt(altitudeMeters, densityRatio);
+        }
+
         if (_config.EnginePower is { } table)
         {
             return table.PowerWattsAt(altitudeMeters);

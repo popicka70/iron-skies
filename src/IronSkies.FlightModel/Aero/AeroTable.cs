@@ -430,7 +430,7 @@ public sealed class AeroTable
 /// <summary>Engine power as a function of altitude (supercharger included).</summary>
 public sealed class EnginePowerTable
 {
-    private const double WattsPerHorsepower = 745.6998715822702;
+    public const double WattsPerHorsepower = 745.6998715822702;
 
     private readonly double[] _altitudeM;
     private readonly double[] _powerW;

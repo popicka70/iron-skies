@@ -189,6 +189,20 @@ expired timer uses the normal curve immediately. The fields are available at
 aircraft level and per `engines[]` entry with normal inheritance; all default
 to absent/off, preserving the pre-rating trajectory byte-for-byte.
 
+An optional **multi-speed supercharger** (`superchargerGears`, aircraft level or
+per `engines[]` entry) models a two-stage two-speed supercharger (the Griffon 65
+MS/FS, the Merlin 66). Each gear holds a rated power to a full-throttle height and
+above it decays with the density ratio, `P = P_rated · (σ/σ_FTH)^n` (the standard
+mass-flow law; a two-stage second stage keeps boosting above the nominal
+full-throttle height, so the high gear uses a gentler `n`), or a full power curve
+(`powerCurve`) replaces the rated-power/decay pair. The gear change is automatic at
+the crossover where the higher gear gives more power (or at an explicit
+`changeoverAltitudeM`), with a short linear blend so the power stays continuous.
+The changeovers and full-throttle density ratios are precomputed once in the
+`SuperchargerGearbox`, so the run-time evaluation is allocation-free and
+deterministic. Absent the key the single `enginePowerHp` curve is used,
+byte-identical (every existing golden trajectory and take-off unchanged).
+
 ### Propeller
 
 Two fidelity levels, selected per aircraft:
