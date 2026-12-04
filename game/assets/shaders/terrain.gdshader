@@ -178,6 +178,7 @@ void fragment() {
     // edge a soft falloff. The height offset is applied in vertex().
     float canopy_edge = 0.0;
     vec2 crown_slope = vec2(0.0);
+    float crown_grain = 0.0;
     vec2 forest_map = vec2(0.0);
     vec2 forest_dx = vec2(0.0);
     vec2 forest_dy = vec2(0.0);
@@ -196,27 +197,9 @@ void fragment() {
     float canopy_camera_agl = max(0.0,
         CAMERA_POSITION_WORLD.y - world_pos.y);
     if (canopy_enabled > 0.5 && canopy_camera_agl > 450.0) {
-        vec4 canopy = texture(canopy_tex, uv);
-        // Near trees already draw the forest within a few kilometres; fading the
-        // canopy shading there saves five texture samples per foreground pixel
-        // and leaves the mass to the far tier. Above ~2 km AGL the tree tiers are
-        // cleared and the canopy is the whole forest, so the near fade is removed
-        // there as well: otherwise the raw ortho inside the 4 km ring reads as a
-        // pale grey/blue semicircle under the aircraft against the tinted forest
-        // all around it. Tint is colour only, so unlike the height offset it can
-        // reach under the camera without moving the surface the draped OSM detail
-        // and structures are grounded on.
-        float canopy_distance = distance(world_pos, CAMERA_POSITION_WORLD);
-        float camera_agl = max(0.0, CAMERA_POSITION_WORLD.y - world_pos.y);
-        float high = smoothstep(400.0, 1500.0, camera_agl);
-        float altitude = smoothstep(1800.0, 2400.0, camera_agl);
-        float fade_start = mix(mix(3000.0, 4000.0, high), 0.0, altitude);
-        float fade_end = mix(mix(7000.0, 9000.0, high), 2200.0, altitude);
-        canopy_edge = smoothstep(0.03, 0.60, canopy.r)
-            * smoothstep(fade_start, fade_end, canopy_distance);
-        vec3 canopy_tint = mix(vec3(0.50, 0.64, 0.40), vec3(0.30, 0.44, 0.30),
-            canopy.b);
-        vec3 coarse = mix(albedo, albedo * canopy_tint, canopy_edge * 0.90);
+        float detail_weight = 0.0;
+        float detail_coverage = 0.0;
+        vec3 detailed = albedo;
         if (forest_blend > 0.0) {
             vec2 page = floor(forest_map);
             vec2 slot = mod(page, vec2(3.0));
@@ -226,30 +209,56 @@ void fragment() {
                 vec2 forest = textureGrad(forest_pages, vec3(fract(forest_map), float(layer)),
                     forest_dx, forest_dy).rg;
                 float coverage = smoothstep(0.15, 0.85, forest.r);
-                float needles = clamp(forest.g / max(forest.r, 0.01), 0.0, 1.0);
-                vec3 tint = mix(vec3(0.55, 0.71, 0.43), vec3(0.36, 0.54, 0.37), needles);
-                // Keep the underlying photograph's colour and higher-resolution detail.
-                float footprint2 = max(dot(forest_dx, forest_dx), dot(forest_dy, forest_dy))
-                    * (16000.0 * 16000.0 / (14.0 * 14.0));
-                float crown_weight = coverage * (1.0 - smoothstep(0.20, 2.10, footprint2));
-                vec3 crown = vec3(0.5, 0.0, 0.0);
-                if (crown_weight > 0.0) {
-                    crown = crown_noise((world_pos.xz + forest_page_origin) / 14.0);
-                    crown_slope = crown.yz * (-0.55 * forest_blend * crown_weight);
+                detail_weight = forest_blend;
+                detail_coverage = coverage;
+                if (coverage > 0.0) {
+                    float needles = clamp(forest.g / forest.r, 0.0, 1.0);
+                    vec3 tint = mix(vec3(0.55, 0.71, 0.43), vec3(0.36, 0.54, 0.37), needles);
+                    // Keep the underlying photograph's colour and higher-resolution detail.
+                    detailed = mix(albedo, albedo * tint, coverage);
+                    float footprint2 = max(dot(forest_dx, forest_dx), dot(forest_dy, forest_dy))
+                        * (16000.0 * 16000.0 / (14.0 * 14.0));
+                    float crown_weight = coverage * (1.0 - smoothstep(0.20, 2.10, footprint2));
+                    if (crown_weight > 0.0) {
+                        vec3 crown = crown_noise((world_pos.xz + forest_page_origin) / 14.0);
+                        detailed *= 1.0 + (crown.x - 0.5) * 0.44 * crown_weight;
+                        crown_slope = crown.yz * (-0.55 * forest_blend * crown_weight);
+                    }
+                    crown_grain = smoothstep(0.35, 0.90, coverage * forest_blend);
                 }
-                vec3 detailed = mix(albedo, albedo * tint, coverage)
-                    * (1.0 + (crown.x - 0.5) * 0.44 * crown_weight);
-                coarse = mix(coarse, detailed, forest_blend);
-                canopy_edge = mix(canopy_edge, coverage, forest_blend);
             }
         }
-        albedo = coarse;
+        // A fully weighted page also describes its clearings. Only sample the
+        // coarse mask in the distance/altitude blend or where pages are absent.
+        if (detail_weight < 1.0) {
+            vec4 canopy;
+            if (forest_detail) {
+                vec2 scale = vec2(16000.0, -16000.0) / map_rect.zw;
+                canopy = textureGrad(canopy_tex, uv, forest_dx * scale, forest_dy * scale);
+            } else {
+                canopy = texture(canopy_tex, uv);
+            }
+            // Near trees carry the tint at low altitude. Above ~2 km AGL the
+            // tree tiers disappear, so allow coarse tint under the camera too.
+            float high = smoothstep(400.0, 1500.0, canopy_camera_agl);
+            float altitude = smoothstep(1800.0, 2400.0, canopy_camera_agl);
+            float fade_start = mix(mix(3000.0, 4000.0, high), 0.0, altitude);
+            float fade_end = mix(mix(7000.0, 9000.0, high), 2200.0, altitude);
+            canopy_edge = smoothstep(0.03, 0.60, canopy.r)
+                * smoothstep(fade_start, fade_end, distance(world_pos, CAMERA_POSITION_WORLD));
+            vec3 tint = mix(vec3(0.50, 0.64, 0.40), vec3(0.30, 0.44, 0.30), canopy.b);
+            albedo = mix(albedo, albedo * tint, canopy_edge * 0.90);
+        }
+        albedo = mix(albedo, detailed, detail_weight);
+        canopy_edge = mix(canopy_edge, detail_coverage, detail_weight);
     }
 
-    // Break up the satellite texture at close range without destroying it.
-    float macro_detail = value_noise(world_pos.xz * 0.25);
-    float fine_detail = value_noise(world_pos.xz * 1.7);
-    albedo *= 0.93 + 0.10 * macro_detail + 0.04 * fine_detail;
+    // Crown detail replaces the much finer ground grain inside resolved stands.
+    if (crown_grain < 1.0) {
+        float macro_detail = value_noise(world_pos.xz * 0.25);
+        float fine_detail = value_noise(world_pos.xz * 1.7);
+        albedo *= mix(0.93 + 0.10 * macro_detail + 0.04 * fine_detail, 1.0, crown_grain);
+    }
 
     // The height-derived landcover marks a -5 m polder as water. The mask
     // restores dry land and forces the 1944 IJsselmeer back to water.
