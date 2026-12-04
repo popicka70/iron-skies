@@ -37,13 +37,18 @@ and the hood top 0.275 m above it.
 | Propeller | 5-blade Jablo-Rotol, 3.18 m; **counter-clockwise from behind** | Griffon rotation is opposite the Merlin; the model declares `rotation: "ccw"` and swings right on take-off |
 | Fuel | 96 imp gal internal (plus 30/90 gal slipper tanks) | published XIV |
 
-The sim has one power curve (no MS/FS gear switch and no separate take-off,
-climb and combat ratings). The curve is fitted to the **published level speeds**
-(357 mph at sea level, 446 mph at 25,400 ft) and records the compromise: with a
-constant propeller efficiency of 0.85 the model over-predicts the initial climb
-by 7.7 % (see the table). The published MS/FS gear peaks are 2,035 hp at
-2,134 m and 1,820 hp at 6,400 m; the curve keeps 1,780 hp at 7,742 m so the
-25,400 ft speed lands at 442 mph.
+The sim models the Griffon 65's **two-speed two-stage** supercharger as two gears
+(`superchargerGears`): the **MS** gear holds 2,035 hp to 7,000 ft (2,134 m) and
+the **FS** gear holds 1,820 hp to 22,000 ft (6,700 m, the A&AEE full-throttle
+height), each decaying as (σ/σ_FTH)^n above its full-throttle height (n = 1 MS,
+n = 0.4 FS — the two-stage second stage keeps boosting well above the nominal
+full-throttle height, so the FS decay is gentle). The automatic gear change is at
+the crossover where the FS gear gives more power (≈ 10,600 ft, in the A&AEE
+8,000–10,000 ft band), with a short linear blend. There is still no separate
+take-off, climb and combat rating. The initial climb is thrust-limited at sea
+level, so the power curve does not change it; with a constant propeller
+efficiency of 0.85 the model over-predicts the initial climb by 7.7 % (see the
+table) — the constant-efficiency propeller is the remaining cause.
 
 ## Aero model
 
@@ -62,14 +67,14 @@ the other data tests.
 
 | Quantity | Published | Measured | Δ | Band |
 | --- | --- | --- | --- | --- |
-| Max level speed, sea level | 574.5 km/h (357 mph) | 561.5 km/h | −2.3 % | ±3 % |
-| Max level speed, 25,400 ft (7,742 m) | 717.8 km/h (446 mph) | 711.1 km/h | −0.9 % | ±3 % |
-| Speed at 20,000 ft (6,096 m) | ~660 km/h (410 mph) | 679.6 km/h | +3.0 % | reported |
+| Max level speed, sea level | 574.5 km/h (357 mph) | 566.7 km/h | −1.4 % | ±3 % |
+| Max level speed, 25,400 ft (7,742 m) | 717.8 km/h (446 mph) | 702.7 km/h | −2.1 % | ±3 % |
+| Speed at 20,000 ft (6,096 m) | ~660 km/h (410 mph) | 672.8 km/h | +1.9 % | reported |
 | Initial climb, sea level | 4,580 ft/min (23.3 m/s) | 4,933 ft/min | +7.7 % | ±10 % (constant-efficiency propeller, recorded) |
-| Climb at 6,000 m | not separately published | 4,615 ft/min | — | regression band 3,000–5,000 |
+| Climb at 6,000 m | not separately published | 4,555 ft/min | — | regression band 3,000–5,000 |
 | Clean stall, 3,700 kg | ~94 mph (151 km/h) | 152.9 km/h (95 mph) | +1.1 % | ±5 % |
 | Lift-limited turn, 280 km/h | not published | 15.4 s period | — | recorded, not a target |
-| Golden trajectory hash | — | `0x5DB65549946B62F1` | — | `MultiEngineTests` |
+| Golden trajectory hash | — | `0x399BB9A2FA29D0C8` | — | `MultiEngineTests` |
 
 The published 446 mph (718 km/h) is the F XIV prototype figure (JF 319); the
 production F XIV is often quoted at 439–448 mph. The 357 mph sea-level figure
@@ -81,13 +86,13 @@ is the standard +18 lb case, not the 1945 +25 lb / 150-octane 400 mph case.
 spitfire-mk14`:
 
 ```
-[takeoff] success at 658 m (21s, 57.1 m/s)
-[takeoff] finish tick=5220 hash=DB84840A1C632EA0
+[takeoff] success at 659 m (21s, 57.2 m/s)
+[takeoff] finish tick=5228 hash=57512F982B4D1463
 ```
 
 The Griffon turns opposite to the Merlin and the run drifts to the **right**
 (east 700 → 747 m over 21 s), the expected swing direction. No published
-run-to-50-ft figure matched to 3,700 kg was found; the 658 m is reported, not
+run-to-50-ft figure matched to 3,700 kg was found; the 659 m is reported, not
 claimed against a specific published distance. The run includes a brief
 wheel/ground bounce at 12–15 s as the tail comes up; the aircraft then climbs
 away normally. The default Spitfire Mk IX golden remains 686 m (634 m on the
@@ -95,11 +100,15 @@ torque-pilot lane's branch, which this branch does not touch).
 
 ## Known gaps
 
-- One power curve stands in for the Griffon 65's MS and FS supercharger gears;
-  the 20,000 ft speed is 3 % high and the initial climb 7.7 % high.
-- The constant propeller efficiency 0.85 over-predicts climb at the low
-  climbing speed (the real prop is nearer 0.78 there) while matching the top
-  speed; the same compromise is recorded for the Mk IX and Tempest.
+- The two-speed two-stage supercharger is modelled as two gears (MS 2,035 hp at
+  7,000 ft, FS 1,820 hp at 22,000 ft) with a computed crossover; the 20,000 ft
+  speed is now +1.9 % (was +3.0 %) and the 25,400 ft speed −2.1 % (was
+  −0.9 %), both within ±3 %.
+- The constant propeller efficiency 0.85 over-predicts the initial climb by
+  7.7 % at the low climbing speed (the real prop is nearer 0.78 there) while
+  matching the top speed; the climb is thrust-limited at sea level, so the power
+  curve does not change it — the constant-efficiency propeller is the remaining
+  cause. The same compromise is recorded for the Mk IX and Tempest.
 - The aero table is an estimate; CLmax and e are not measured.
 - The aircraft's `rotation: "ccw"` gives the right-hand swing, but the
   open-loop headless take-off still needs the full runway centreline correction

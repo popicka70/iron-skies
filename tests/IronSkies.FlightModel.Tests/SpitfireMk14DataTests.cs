@@ -165,11 +165,14 @@ public sealed class SpitfireMk14DataTests
 
     private static double TotalPowerWatts(AircraftDefinition d, double altitudeMeters)
     {
+        double sigma = Isa.Density(altitudeMeters) / Isa.SeaLevelDensityKgM3;
         double power = 0.0;
         foreach (EngineDefinition engine in d.EngineUnits)
         {
-            power += (engine.EnginePower?.PowerWattsAt(altitudeMeters) ?? 0.0)
-                * engine.PropellerEfficiency;
+            double shaft = engine.Gearbox?.PowerWattsAt(altitudeMeters, sigma)
+                ?? engine.EnginePower?.PowerWattsAt(altitudeMeters)
+                ?? 0.0;
+            power += shaft * engine.PropellerEfficiency;
         }
 
         return power;

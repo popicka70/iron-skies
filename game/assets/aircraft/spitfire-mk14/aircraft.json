@@ -98,43 +98,17 @@
       "steerable": true
     }
   ],
-  "enginePowerHp": [
-    [
-      0,
-      1980
-    ],
-    [
-      2134,
-      2035
-    ],
-    [
-      4000,
-      1980
-    ],
-    [
-      6400,
-      1860
-    ],
-    [
-      7742,
-      1790
-    ],
-    [
-      9144,
-      1420
-    ],
-    [
-      10668,
-      1050
-    ],
-    [
-      12192,
-      700
-    ],
-    [
-      13716,
-      380
-    ]
+  "superchargerGears": [
+    {
+      "ratedPowerHp": 2035,
+      "fullThrottleHeightM": 2134,
+      "decayExponent": 1
+    },
+    {
+      "ratedPowerHp": 1820,
+      "fullThrottleHeightM": 6700,
+      "decayExponent": 0.4
+    }
   ],
   "weapons": [
     {
