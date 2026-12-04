@@ -1,6 +1,6 @@
 # 0014 — Water and rivers
 
-**Status:** in progress — tooling, runtime, the 20 structures regions and the shading pass; unowned areas remain
+**Status:** in progress — cockpit water LOD and legacy clipping implemented; data seams and visual distance still under review
 
 **Updated:** 2026-12-04\
 **Area:** terrain, rendering, tools, packaging
@@ -64,15 +64,16 @@ The natural unit is the **structures region**, because its OSM extracts, pins an
   alphabetically first pack id wins for the whole tile. That rule feeds the
   rendered surface, terrain carving and ground queries alike, so the same
   installed pack set gives the same answer on every client and the dedicated
-  server. Install the same packs on all of them. Packs are generated from one
-  shared `EPSG:32630` frame, one DEM and shared pinned extracts, so a duplicated
-  tile is expected to be identical; the runtime never blends two packs inside a
-  tile.
+  server. Install the same pack versions on all of them. One shared `EPSG:32630`
+  frame and DEM do not make overlaps identical if the source extracts or
+  profile extents differ. A whole-tile winner in cross-border coverage must
+  include the neighbouring pinned extracts; the runtime never blends two
+  providers inside a tile.
 - **Coverage is per water tile.** `RiverData`/`OsmDetail` suppress the legacy
   Natural Earth ribbons only on tiles a pack provides (`LegacyIntervals`). A
   second clip removes even the parts of a fallback ribbon's *banks* that
   would otherwise project into a covered tile at an oblique boundary. A
-  region is therefore "covered" where its generated tiles exist; a stretch with
+  region is "covered" where its generated tiles exist; a stretch with
   no mapped `waterway=river|canal` or water area still shows the legacy ribbon.
   The rollout reports any such stretch per region instead of inventing water.
 - Generated packs are local (ADR-0013): archives under
@@ -97,6 +98,114 @@ At most 196 pages reside in the texture array (about 67 MiB including mips);
 one worker reads/rasterizes, and one page at a time is applied through
 `StreamBudget` and `PerfTrace`. The far decoder bypasses the ground-query
 cache. No data-format, sea level, flight model or server sampling change.
+
+### Measurements
+
+Run `python3 tools/mapgen/check_water_ortho.py` to compare the accepted bank
+centre with the native Sentinel-2 dark band (signed along each transect):
+Rouen **+40.1 m** (120 m imagery), Köln **+7.5 m** (30 m), London
+**−67.7 m** (120 m), Tours **+22.6 m** (120 m), Givet **−62.7 m** (120 m).
+These are local estimates, not survey offsets. They are smaller than a
+native pixel, with the coarse Meuse transect particularly susceptible to
+mixed land/water and shadow. They do not support shifting the vectors.
+The old photo fade used the 4,096 px overview for the 4,000 km map, about
+977 m per sample; the terrain underlay now uses the same composited photo
+as the bank pixels around it.
+
+Run `python3 tools/mapgen/check_water_seams.py` for all installed 8 km borders
+within 6 km of the complete named Natural Earth traces. It includes tributaries
+and does not treat an unmatched bank span along the border as a longitudinal
+gap in the named river. `sourceTopology` separately reads the pinned source
+connectivity checks recorded in the manifests. The old legacy strips spilled
+into a covered tile at one Seine border (30.03 m) and one Loire border
+(53.98 m) among the five named Natural Earth traces. The old centreline clip
+was already active in both renderers; this was a bank overlap, not two complete
+networks being rendered in the covered area.
+
+| Corridor | Wet seams | Unmatched spans >1 m (max m) | Height seams >1 m (max m) | No neighbour |
+|---|---:|---:|---:|---:|
+| Seine | 142 | 15 (61.61) | 3 (6.73) | 1 |
+| Rhine | 177 | 60 (2,037.06) | 2 (5.53) | 0 |
+| Thames | 84 | 11 (94.49) | 1 (4.35) | 0 |
+| Loire | 175 | 16 (52.53) | 1 (15.38) | 2 |
+| Meuse | 228 | 66 → 60 (194.57) | 0 (0.17) | 0 |
+
+The widest Rhine mismatch is at the Rhine-Ruhr/Low Countries provider boundary,
+not the Köln view. The Rhine, Thames, Loire, and Paris/Seine-Cotentin manifests
+report one component per named main river in their respective regions. Champagne
+still reports five Seine components (largest measured endpoint gap 2,556.4 m)
+and three Meuse components (62.6 m); the unmodified Wallonia-only manifest
+reports two Meuse components (17,759.9 m). These per-pack counts do not measure
+the whole-river continuity of the installed mosaic.
+
+### Meuse pack repair
+
+The active Champagne tiles had no bank geometry on the five Belgian transects
+at 50.220°, 50.244°, 50.250°, 50.260° and 50.270° N. The shadowed Wallonia
+tiles had the channel. The France-only Champagne rectangle won by pack id and
+overrode the Belgian water; disabling legacy overlaps cannot fix that.
+`python3 tools/mapgen/check_water_ortho.py --meuse-border` now finds vector water
+at all five transects. Rebuild only **`water-champagne-lorraine-1944`** from the
+same pinned France, Belgium and Luxembourg extracts, using the Champagne bounds:
+
+```bash
+python3 tools/mapgen/build_waterways.py \
+  --region champagne-lorraine-1944 --region wallonia-ardennes-1944 \
+  --bounds 248000 -128000 576000 160000 \
+  --river 'Meuse|La Meuse|Maas' --river 'Seine|La Seine' \
+  --scratch "$HOME/.cache/iron-skies/rivers/water-build-scratch" \
+  --output game/assets/terrain/rivers-champagne-rebuild-1944/water
+```
+
+Replace the `water/` payload of `water-champagne-lorraine-1944` on the server
+and clients together. The worktree has the rebuilt local pack; the original
+shared symlink target was not written. The mesh payload grew from 1,142 to
+1,307 tiles, 40,081,188 to 46,607,784 bytes (+6.2 MiB). No other pack or
+structures bundle needs reinstalling for this repair.
+
+### Cockpit review
+
+The [before/after pairs](../media/water/in-flight/) are from commit `8ba2331`
+and this branch. `tools/mapgen/review_rivers_in_flight.py` uses the deterministic
+AGL fly-through, stock cockpit and FOV, 1280×720, calm weather, isolated user data,
+and the shared GPU lock. The aircraft advances for 12 seconds before the shot;
+these are cockpit snapshots looking downstream, not overhead maps or full-leg
+recordings. Each pair is reduced for side-by-side review. The Meuse after
+captures use the rebuilt pack; the other four routes were captured before the
+local pack swap.
+
+| Route | 300 m | 1,000 m | 3,000 m |
+|---|---|---|---|
+| Seine, west Paris toward Rouen | The close city reach still crosses the windshield; modest change, and the next bend is masked by buildings and the cowl. | The left bend hangs together better; it still slips behind the coaming. | More traceable curves left of centre, but muted in the landscape before the horizon. |
+| Rhine, Köln | The close reach and quays remain clear, and the distant cyan beyond the first bend is stronger. | The right-hand bend remains blue where the baseline blended into land. | The right-hand meander and the next reach become legible; the cowl and haze still interrupt the visual trace. |
+| Thames, London toward the estuary | The near London reach is largely unchanged; the cowl and city hide parts of the next bends. | The downstream water threads read better to either side of the nose, not as one uninterrupted view. | The lower river and estuary add distinct blue traces, but the gunsight obscures the centre. |
+| Loire, Tours | The blue centre reach continues beyond the gunsight, which hides much of the near channel. | The diagonal channel on the left carries on into the mid-distance; low-resolution imagery still softens the banks. | More of the channel and side water appear on either side of the nose; the far thread is faint. |
+| Meuse, Givet toward the Belgian Ardennes | The left bend and wooded banks are already visible before; the next bend still disappears behind trees and relief. | Water now continues around the left-hand bend that faded into the terrain before. | The channel is visible beyond the first ridges on both sides of the nose; distant reaches are still thinner and less certain than on the Rhine. |
+
+The final 15 uncapped views pass `tools/check_render_perf.py --baseline-dir`
+on the RX 9060 XT (worst regression **+3.11%**, Thames at 3,000 m).
+Median sampled frame time in ms, before → after:
+
+| Route | 300 m | 1,000 m | 3,000 m |
+|---|---:|---:|---:|
+| Seine | 3.49 → 3.57 | 3.33 → 3.33 | 3.12 → 2.43 |
+| Rhine | 2.77 → 2.69 | 2.60 → 2.62 | 2.27 → 2.27 |
+| Thames | 4.03 → 4.05 | 3.71 → 3.70 | 2.89 → 2.98 |
+| Loire | 1.74 → 1.79 | 1.73 → 1.71 | 1.46 → 1.50 |
+| Meuse (Givet) | 1.47 → 1.39 | 1.52 → 1.52 | 1.19 → 1.14 |
+
+The initial Meuse route over forest was not useful at 300 m. At 3,000 m
+that route also produced a timing miss (0.96 → 1.11 ms with the rebuilt
+pack); a quiet repeat was 1.14 → 1.02 ms. The sub-millisecond timing
+variation is worth keeping in mind rather than reading the table as a
+throughput guarantee. The final images show that the mask preserves more of the
+downstream channel, especially on the Rhine and Meuse, but **do not establish
+uninterrupted 40–60 km visibility**. No visual acceptance sign-off is claimed.
+
+Verification: solution and game builds; 637 .NET tests; 436 Python tests;
+licence check. With the rebuilt pack installed, `--takeoff-test` still passed
+at 612 m with `CA807B7A96EA1777`, `--mission-test` printed `landed=1`, and
+`tools/net_smoke_test.sh 7834` passed with two clients.
 
 
 ## Shading pass (2026-12-04)
@@ -439,8 +548,10 @@ site is judged from 1,500 m.
    ribbons are in areas with no structures region or pinned extract: Iberia, Italy, Scandinavia, the
    Danube/Balkan basins, the Dnieper/Dniester/Bug, central/eastern Poland, Switzerland, the NRW
    Minden–Nienburg strip and Franche-Comté. Covering them needs new region rows and extract pins.
-2. Retire the legacy ribbons from the covered regions once the packs ship (keep them only as the
-   fallback for missing packs in unowned areas).
+2. Resolve remaining pack/profile discontinuities, starting with the Rhine-Ruhr/Low Countries
+   provider seam; do not snap disconnected source channels merely to close a report gap.
+3. Verify recognizable 40–60 km continuity from the cockpit rather than treating atlas
+   coverage or a source-topology count as proof that the pilot can see the channel.
 
 ## Changelog
 
@@ -451,3 +562,4 @@ site is judged from 1,500 m.
 - 2026-12-03 — evidence closeout — document the matched views, five topology checks and local pack sizes.
 - 2026-12-03 — rollout — 20 region packs (23,919 tiles, 1,056.3 MiB unpacked, 396.5 MiB archives); 0 uncovered legacy points in owned areas, 40 review sheets, 20/20 byte-identical round-trips, frame-time PASS.
 - 2026-12-04 — shading pass — river/lake/sea Fresnel sky, two flow-aligned normal maps, sun glint, depth/width colour, soft shores, ortho fade; 23 matched captures, frame time 6.25 ms before/after, 612 m take-off, `landed=1`.
+- 2026-12-04 — `cd705ca`, `d985cc3`, `f481091` — clip legacy fallback banks at coverage edges, paint the far terrain from pack banks, and add cockpit, seam and native-ortho probes.

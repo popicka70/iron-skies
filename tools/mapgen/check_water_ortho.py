@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Compare installed bank and native Sentinel-2 dark-band centres on fixed transects."""
+import argparse
 from functools import lru_cache
 import json
 import math
@@ -20,6 +21,8 @@ TRANSECTS = {
     "loire-tours": ((0.696, 47.384), (0.696, 47.417)),
     "meuse-givet": ((4.79, 50.16), (4.88, 50.16)),
 }
+MEUSE_BORDER = {f"meuse-{lat}": ((4.83, lat), (4.97, lat))
+                for lat in (50.22, 50.244, 50.25, 50.26, 50.27)}
 
 
 @lru_cache(maxsize=8)
@@ -59,10 +62,14 @@ def ortho_band(path, line, left, right, half, size):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--meuse-border", action="store_true",
+                        help="inspect the cross-border pack overlap downstream of Givet")
+    args = parser.parse_args()
     tiles, _ = discover(TERRAIN_ROOT)
     detail = TERRAIN_ROOT / "europe-30m-tiles-1944"
     cfg = json.loads((detail / "catalog.json").read_text())
-    for name, points in TRANSECTS.items():
+    for name, points in (MEUSE_BORDER if args.meuse_border else TRANSECTS).items():
         line = LineString(project(points))
         w, s, e, n = line.bounds
         wet = []

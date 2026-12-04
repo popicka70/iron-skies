@@ -16,7 +16,7 @@ ROUTES = {
     "rhine": ((6.99, 50.902), (6.81, 51.07)),
     "thames": ((-0.090, 51.498), (0.32, 51.52)),
     "loire": ((0.79, 47.411), (0.25, 47.296)),
-    "meuse": ((4.82, 49.894), (4.72, 50.116)),
+    "meuse": ((4.816, 50.135), (4.927, 50.22)),
 }
 
 
@@ -37,6 +37,8 @@ def main():
         for altitude in args.altitude or (300, 1000, 3000):
             stem = output / f"{route}-{altitude}"
             path = stem.with_suffix(".json")
+            screenshot = stem.with_suffix(".png")
+            screenshot.unlink(missing_ok=True)
             path.write_text(json.dumps({
                 "theatre": "europe-1944", "agl_m": altitude, "speed_ms": 120,
                 "paths": [{"name": route, "points": points}],
@@ -50,10 +52,10 @@ def main():
                     "scenes/Main.tscn", "--", "--no-fullscreen", "--theatre", "europe-1944",
                     "--structures-test", str(path), "--start-location", "airfield",
                     "--camera", "cockpit", "--lock-cockpit-look", "--look-pitch", "-0.14",
-                    "--no-hud", "--telemetry", "--screenshot", str(stem.with_suffix(".png")),
+                    "--no-hud", "--telemetry", "--screenshot", str(screenshot),
                     "--screenshot-delay", "12",
                 ], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
-            if not stem.with_suffix(".png").is_file():
+            if not screenshot.is_file():
                 raise RuntimeError(f"No screenshot written; see {stem.with_suffix('.log')}")
 
 
