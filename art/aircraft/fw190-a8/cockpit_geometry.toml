@@ -10,6 +10,7 @@ mount_pairs = [["HoodPane", "ArmourPane"]]
 
 [frames]
 materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*"]
 
 [floating]
 whitelist = { "ReflectorPane*" = "reflector glass is carried by the Revi posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }

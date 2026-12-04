@@ -519,6 +519,22 @@ exterior views by `AircraftVisual`.
    `tools/check_render_perf.py --max-regression-pct 20 --baseline-dir ...`;
    `--legacy-cockpit` restores the old model and `--cockpit-overlay` opts into
    the 2D overlay with the hero model.
+6. Run the geometric gate after the final GLB export:
+   ```bash
+   flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
+     --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- \
+     --aircraft <id>
+   ```
+   It assembles the cockpit and LOD0 in the same identity frame as
+   `AircraftVisual`, uses a canopy-surface BVH, and checks glazing, frame
+   sections, connected-island support, skin penetration, pilot clearance/view
+   and optional symmetry. Review the pilot/top/side diagnostics and JSON at
+   `build/cockpit_geometry/<id>.json`. A cockpit merges only with 0 gate
+   failures or a physical exception documented in
+   `art/aircraft/<id>/cockpit_geometry.toml`; do not whitelist a measurement to
+   hide an unresolved defect. `tools/check_all_cockpits.sh` is the fleet-wide
+   local/CI-style run. `check_cockpit_fit.py` remains the compatibility entry
+   point for the D-9/K-4 citations.
 
 Spitfire LF Mk IX source: `tools/blender/build_spitfire_cockpit.py`. Generate
 with Pillow and Blender, then reimport:

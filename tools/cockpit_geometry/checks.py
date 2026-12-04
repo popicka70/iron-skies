@@ -127,6 +127,7 @@ def check_frames(islands: list[Mesh], canopy: list[Mesh], config: dict,
                  bvh_factory=TriangleBVH) -> dict:
     settings = config.get("frames", {})
     materials = settings.get("materials", ["*Frame*", "*Frame*"])
+    excluded = settings.get("excluded_objects", [])
     pane_patterns = config.get("glazing", {}).get("objects", ["HoodPane", "ArmourPane", "QuarterPanes"])
     limit = float(config.get("thresholds", {}).get(
         "frame_glass_mm", THRESHOLDS["frame_glass_mm"])) / 1000.0
@@ -140,6 +141,8 @@ def check_frames(islands: list[Mesh], canopy: list[Mesh], config: dict,
         [np.array(m.vertices).max(axis=0) for m in canopy]).max(axis=0)
     members, failures = [], []
     for island in islands:
+        if _matches(island.name, excluded):
+            continue
         materials_here = " ".join(island.material_names)
         if not _matches(materials_here, materials):
             continue
