@@ -52,6 +52,14 @@ def valid_log(log):
     return "Screenshot written" in text and "SHADER ERROR" not in text
 
 
+def frame_time(log):
+    before_capture, _, _ = log.read_text().partition("Screenshot written")
+    rows = [float(ms) for ms in FPS.findall(before_capture)]
+    if len(rows) < 6:
+        raise RuntimeError(f"Too few uncapped timing samples: {log}")
+    return statistics.median(rows[-5:])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", required=True, type=Path)
@@ -87,11 +95,7 @@ def main():
                     log = capture(project, out, env, name, east, north, alt, heading,
                                   camera, [], perf=perf)
                     if perf:
-                        rows = [float(ms) for ms in FPS.findall(log.read_text())]
-                        if len(rows) < 6:
-                            raise RuntimeError(f"Too few uncapped timing samples: {log}")
-                        print(f"{name}: {statistics.median(rows[-5:]):.3f} ms",
-                              flush=True)
+                        print(f"{name}: {frame_time(log):.3f} ms", flush=True)
 
 
 if __name__ == "__main__":
