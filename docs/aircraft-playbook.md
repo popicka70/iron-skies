@@ -585,15 +585,16 @@ surface:
 | --- | --- |
 | `game/scripts/Gallery.cs` | `AircraftInfo` list |
 | `game/scripts/Launcher.cs` | `OptionButton` item + `SetItemMetadata` + `AircraftIndex` |
-| `game/scripts/Main.cs` | AI opponent selection (`EnemyAircraftFor`) and any tint switch |
+| `game/scripts/Main.cs` | Check `EnemyAircraftFor` (Allied types default to Bf 109 G-6); set any fallback eye or tint override |
 | `game/scripts/AircraftVisual.cs` | impostor length, prop-disc radius |
 | `game/scripts/DamageDecals.cs` | damage anchors |
 | `tools/blender/build_lods.py` | `AIRCRAFT` tuple |
 | `tools/blender/validate_aircraft.py` | `REQUIRED_NODES` |
-| `game/export_presets.cfg` | `include_filter` entries for `aircraft.json`/`aero.csv` |
+| `game/export_presets.cfg` | In every preset, include `aircraft.json`, `aero.csv`, and any `loadouts.json` or `gunners.json` |
+| `game/assets/aircraft/<id>/aero.csv.import` | Use `importer="keep"` so `FileAccess` can read the raw polar in exports |
 | `docs/assets-and-licensing.md` | model bundle row |
 | `docs/art/aircraft-references.md` | drawing/provenance row + measured dimensions |
-| `docs/specs/0011-aircraft-roster.md` | W1-xx Notes (orchestrator ticks) |
+| `docs/specs/0011-aircraft-roster.md` | Aircraft row's Notes (orchestrator ticks) |
 | `README.md` | hero art image if the other types have one |
 | tests | data tests + golden trajectory |
 
@@ -650,11 +651,9 @@ is **31 MB**.
    coordinates must be multiplied.
 5. **`planform` ranges are model Y**, not stations aft of the nose. Convert
    with `nose_y - s` or the wing chord comes out as a sliver.
-6. **The frame anchor depends on tier.** Tier A models use the fixed cockpit
-   eye as the visual/sim anchor, so pick `SPINNER_TIP_Y` from the
-   windscreen/canopy stations and document the real-CoG offset. Tier B has no
-   cockpit camera: place its origin at the real CoG, as the Ju 88, C-47 and
-   B-26B do.
+6. **The CoG and cockpit eye are separate datums.** Centre new airframes on
+   the CoG regardless of tier. Locate the eye from the canopy stations and
+   verify it in the engine; do not shift the airframe to fit the generic eye.
 7. **Wheel radius must match the gear contact.** A 2 cm mismatch shows as
    floating/sunk wheels and breaks the takeoff stance.
 8. **One power curve cannot do everything.** Match the published speed/climb
