@@ -66,6 +66,15 @@ public sealed partial class MultiplayerMain : Node3D
     private DirectionalLight3D? _sun;
     private ViewRangeController _viewRange = null!;
     private Label _hud = null!;
+    private InGameMenu _inGameMenu = null!;
+    private Controls _lastControls = Controls.Neutral;
+    private Controls _heldControls = Controls.Neutral;
+    private long _menuOpenedTick;
+    private bool _menuTest;
+    private bool _menuConfirmTest;
+    private double _menuTestElapsed;
+    private bool _menuTestOpened;
+    private bool _menuTestClosed;
 
     // See Main.MaxViewDistance: keep the float depth range valid in cockpit view.
     private const float MaxViewDistance = 120_000.0f;
@@ -178,6 +187,8 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _screenshotPath = ReadOption("--screenshot");
+        _menuTest = HasFlag("--menu-test");
+        _menuConfirmTest = HasFlag("--menu-confirm");
         if (int.TryParse(ReadOption("--screenshot-delay"), out int screenshotDelay))
         {
             _screenshotTicks = screenshotDelay * 240;
@@ -299,7 +310,16 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        Controls controls = ReadControls();
+        Controls controls;
+        if (_inGameMenu.IsOpen)
+        {
+            controls = _heldControls;
+        }
+        else
+        {
+            controls = ReadControls();
+            _lastControls = controls;
+        }
         _accumulator += delta;
         int steps = 0;
         while (_accumulator >= PhysicsDt && steps < 8)
@@ -366,6 +386,7 @@ public sealed partial class MultiplayerMain : Node3D
         if (_headlessClient)
         {
             TickNetTest(delta);
+            TickMenuTest(delta);
             return;
         }
 
@@ -389,6 +410,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         TickNetTest(delta);
+        TickMenuTest(delta);
 
         if (_screenshotPath is not null && !_screenshotStarted && _hasWelcome
             && _tick >= _screenshotTicks)
@@ -960,6 +982,59 @@ public sealed partial class MultiplayerMain : Node3D
         _message.AddThemeFontSizeOverride("font_size", 30);
         _message.AddThemeColorOverride("font_color", new Color(1.0f, 0.4f, 0.3f));
         layer.AddChild(_message);
+        BuildInGameMenu();
+    }
+
+    private void BuildInGameMenu()
+    {
+        _inGameMenu = new InGameMenu();
+        AddChild(_inGameMenu);
+        _inGameMenu.Configure(
+            InGameMenu.MenuKind.Multiplayer,
+            ResumeNoOp,
+            ResumeNoOp,
+            LeaveServer,
+            BackToMainMenu,
+            ExitGame);
+        _inGameMenu.Opened += OnInGameMenuOpened;
+        _inGameMenu.Continued += OnInGameMenuContinued;
+    }
+
+    private static void ResumeNoOp()
+    {
+    }
+
+    private void OnInGameMenuOpened()
+    {
+        _heldControls = _lastControls;
+        _menuOpenedTick = _tick;
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        GD.Print($"[menu] multiplayer opened paused={GetTree().Paused} " +
+                 "controlsHeld=True");
+    }
+
+    private void OnInGameMenuContinued()
+    {
+        Input.MouseMode = Input.MouseModeEnum.Captured;
+        GD.Print($"[menu] multiplayer closed ticksAdvanced={_tick - _menuOpenedTick}");
+    }
+
+    private void LeaveServer()
+    {
+        _client?.Disconnect();
+        GetTree().ChangeSceneToFile("res://scenes/Launcher.tscn");
+    }
+
+    private void BackToMainMenu()
+    {
+        _client?.Disconnect();
+        GetTree().ChangeSceneToFile("res://scenes/Launcher.tscn");
+    }
+
+    private void ExitGame()
+    {
+        _client?.Disconnect();
+        GetTree().Quit();
     }
 
     private Controls ReadControls()
@@ -1141,6 +1216,22 @@ public sealed partial class MultiplayerMain : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (_serverMode || _headlessClient || _inGameMenu is null)
+        {
+            return;
+        }
+
+        if (IsInGameMenuEvent(@event))
+        {
+            if (!_inGameMenu.IsOpen)
+            {
+                _inGameMenu.Open();
+            }
+
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (@event is InputEventMouseButton button && button.Pressed)
         {
             if (button.ButtonIndex == MouseButton.WheelUp)
@@ -1176,6 +1267,42 @@ public sealed partial class MultiplayerMain : Node3D
             }
 
             GetViewport().SetInputAsHandled();
+        }
+    }
+
+    private static bool IsInGameMenuEvent(InputEvent @event)
+    {
+        if (@event is InputEventKey key && key.Pressed && !key.Echo)
+        {
+            return key.Keycode == Key.Escape || key.PhysicalKeycode == Key.Escape;
+        }
+
+        return @event is InputEventJoypadButton button && button.Pressed
+            && button.ButtonIndex == JoyButton.Start;
+    }
+
+    private void TickMenuTest(double delta)
+    {
+        if (!_menuTest || _menuTestClosed || _inGameMenu is null)
+        {
+            return;
+        }
+
+        _menuTestElapsed += delta;
+        if (!_menuTestOpened && _menuTestElapsed >= 2.0)
+        {
+            _menuTestOpened = true;
+            _inGameMenu.Open();
+            if (_menuConfirmTest)
+            {
+                _inGameMenu.ShowConfirmationForScreenshot();
+            }
+        }
+        else if (_menuTestOpened && _menuTestElapsed >= 3.0
+                 && _screenshotPath is null)
+        {
+            _menuTestClosed = true;
+            _inGameMenu.Continue();
         }
     }
 

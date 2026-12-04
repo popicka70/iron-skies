@@ -24,8 +24,10 @@ Config (`art/aircraft/<id>/blueprint.json`, committed):
       # Per view, optional post-upsample keys: "open_mask_px",
       # "mask_blob_min_px" (the mask is re-trimmed after dropping the islands),
       # "post_crop_m" (x0,y0,x1,y1 in canonical metres, e.g. to crop a
-      # vertically compressed card to its drawn fin-top-to-belly height) and
-      # "stretch" (a per-view override of the config list above; [] = none).
+      # vertically compressed card to its drawn fin-top-to-belly height),
+      # "mask_erase_m" (open-air boxes in canonical metres, applied after the
+      # metric resample; a twin-boom bay enclosed by the drawing's own lines)
+      # and "stretch" (a per-view override of the config list above; [] = none).
       "front": {"crop": [...], "span_m": 9.92, "exclude_m": 2.0}
     }
 
@@ -310,6 +312,29 @@ def fill_holes(mask: np.ndarray) -> np.ndarray:
     return mask | (arr[1:-1, 1:-1] == 0)
 
 
+
+def erase_mask_regions(mask: np.ndarray, ppm: float,
+                       regions_m: list[list[float]]) -> np.ndarray:
+    """Clear rectangular regions of the finished mask, in canonical metres.
+
+    Some plans draw a closed outline around a region that is open air on the
+    real aircraft (the P-38's bay between the booms, behind the wing, is bounded
+    by the wing, booms and tailplane and is crossed by two construction lines).
+    The flood fill correctly sees an enclosed region and counts it as aircraft;
+    this removes only the documented open bay, not the silhouette. The regions
+    are (x0, y0, x1, y1) from the mask's top-left; absent key = unchanged.
+    """
+    out = mask.copy()
+    h, w = out.shape
+    for x0, y0, x1, y1 in regions_m:
+        c0 = max(0, int(round(float(x0) * ppm)))
+        c1 = min(w, int(round(float(x1) * ppm)))
+        r0 = max(0, int(round(float(y0) * ppm)))
+        r1 = min(h, int(round(float(y1) * ppm)))
+        if c1 > c0 and r1 > r0:
+            out[r0:r1, c0:c1] = False
+    return out
+
 def drop_small_mask_blobs(mask: np.ndarray, min_px: int) -> np.ndarray:
     """Drop mask islands smaller than min_px (post-upsample px).
 
@@ -453,6 +478,10 @@ def extract_views(config: dict, ppm: float, work: Path) -> dict[str, np.ndarray]
             sy = spec["span_m"] / height_px if "span_m" in spec else sx
         mask = resample(mask, int(round(width_px * sx * ppm)),
                         int(round(height_px * sy * ppm)))
+        if spec.get("mask_erase_m"):
+            # the regions are canonical metres, so clear them after the metric
+            # resample (before it the mask is still at the drawing's pixel scale)
+            mask = erase_mask_regions(mask, ppm, spec["mask_erase_m"])
         # `stretch` moves length between two stations to turn the drawing's
         # variant into the target one. A view can override it with its own
         # `stretch` list (an empty list means "none"), because two views of a
@@ -573,6 +602,8 @@ def main() -> None:
                 record["views"][name][key] = float(value) if key != "score_half" else value
         if config["views"][name].get("exclude_regions_m"):
             record["views"][name]["exclude_regions_m"] = config["views"][name]["exclude_regions_m"]
+        if config["views"][name].get("mask_erase_m"):
+            record["views"][name]["mask_erase_m"] = config["views"][name]["mask_erase_m"]
         if config["views"][name].get("rotate_deg"):
             record["views"][name]["rotate_deg"] = float(config["views"][name]["rotate_deg"])
             record["views"][name]["rotate_applied"] = True

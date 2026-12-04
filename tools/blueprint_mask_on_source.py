@@ -81,6 +81,11 @@ def transform(image: Image.Image, mask: np.ndarray, spec: dict) -> tuple[Image.I
     mask = extract.drop_small_mask_blobs(mask, int(spec.get("mask_blob_min_px", 0)))
     if spec.get("fill_holes"):
         mask = extract.fill_holes(mask)
+    if spec.get("mask_erase_m"):
+        # proof must show the saved mask, including the documented open bay
+        ref = spec.get("length_m") or spec.get("span_m")
+        ppm = mask.shape[1] / float(ref) if ref else 100.0
+        mask = extract.erase_mask_regions(mask, ppm, spec["mask_erase_m"])
     return image, mask
 
 

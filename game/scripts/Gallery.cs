@@ -46,6 +46,7 @@ public sealed partial class Gallery : Node3D
         new("ar234-b2", "Ar 234 B-2", "Arado Ar 234 B-2 Blitz"),
         new("me262-a1a", "Me 262 A-1a", "Messerschmitt Me 262 A-1a Schwalbe"),
         new("mosquito-fb6", "Mosquito FB Mk VI", "de Havilland Mosquito FB Mk VI"),
+        new("p38j", "P-38J-25", "Lockheed P-38J-25-LO Lightning"),
     };
 
     private readonly record struct ViewDefinition(string Name, float AzimuthDeg, float ElevationDeg);

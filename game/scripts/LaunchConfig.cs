@@ -9,6 +9,13 @@ public static class LaunchConfig
     public static int Port { get; set; } = DefaultPort;
     public static string Password { get; set; } = "";
     public static string Mission { get; set; } = "";
+    public static string Aircraft { get; set; } = "";
+    public static string CurrentAircraft =>
+        string.IsNullOrEmpty(Aircraft) ? GameSettings.PlayerAircraft : Aircraft;
+    public static string Loadout { get; set; } = "";
+    public static string CurrentLoadout =>
+        Loadout.Length == 0 ? GameSettings.PlayerLoadout ?? "" : Loadout;
+    public static string Weather { get; set; } = "calm";
     public static string Theatre { get; set; } = "";
     public static string CurrentTheatre =>
         string.IsNullOrEmpty(Theatre) ? GameSettings.Theatre : Theatre;
@@ -17,6 +24,7 @@ public static class LaunchConfig
         string.IsNullOrEmpty(StartLocation)
             ? GameSettings.StartLocation
             : StartLocation;
+    public static bool OpenSinglePlayerSetup { get; set; }
 
     public static void Reset()
     {
@@ -24,7 +32,11 @@ public static class LaunchConfig
         Port = DefaultPort;
         Password = "";
         Mission = "";
+        Aircraft = GameSettings.PlayerAircraft;
+        Loadout = GameSettings.PlayerLoadout ?? "";
+        Weather = "calm";
         Theatre = GameSettings.Theatre;
         StartLocation = GameSettings.StartLocation;
+        OpenSinglePlayerSetup = false;
     }
 }

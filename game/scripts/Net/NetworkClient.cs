@@ -64,6 +64,13 @@ public sealed partial class NetworkClient : Node
 
     public override void _ExitTree()
     {
+        Disconnect();
+    }
+
+    public void Disconnect()
+    {
+        Connected = false;
+        Joined = false;
         Multiplayer.MultiplayerPeer?.Close();
     }
 

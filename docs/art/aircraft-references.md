@@ -1478,3 +1478,54 @@ on 28 February 1944 from starboard by RAF photographer S. A. Devon,
 [IWM 205126988](https://www.iwm.org.uk/collections/item/object/205126988).
 The date precedes the invasion stripes. Use RAF Dark Green/Ocean Grey over
 Medium Sea Grey; the historical photograph is a reference, not a texture.
+## Lockheed P-38J-25-LO Lightning (`p38j`, W2-04)
+
+**Column 1 source and licence.** The side and plan masks are now traced from
+the **public-domain AN 01-75FF-2 page 2 P-38L general arrangement**
+(`P-38L_AN01-75FF-2_p2.png`, US Army Air Forces, 1945, 1929 × 2362 scan),
+committed with a sibling `.LICENSE`. The P-38J-25 is externally the L airframe:
+the L added aileron boost and a landing light; the J-25 introduced the
+dive-recovery flaps (separate surfaces), the deep chin
+intercooler/radiator intakes and the larger boom radiator scoops. The earlier
+**MLWatts P-38F three-view** (Wikimedia Commons, 2012, **CC0 1.0**) remains
+committed as the variant cross-check but is **no longer traced**: its fin was
+0.38 m short and its tailplane/boom plan was stylised. No CC BY-SA drawing is
+traced.
+
+**Measured on the drawing before lofting.** Span 15.85 m, length 11.53 m,
+root chord 3.07 m (LE s 2.95, TE s 6.02) against the AN plan's 117 in 2.97 m,
+a 0.20 m closing cap at the blunt rounded tip (1.16 m chord at 7.0 m),
+chord-integrated planform 32.5 m² against the published 30.43 m² (+6.8 %, the
+L GA's rounder tip), boom centres ±2.46 m at the front (4.92 m track) drifting
+to 2.29 m at the tail, boom length 10.2 m, tailplane span 6.70 m, fins ±2.43 m
+with a 1.48 m base chord and top at z 1.80, dihedral 5°40′ (AN note). The FDM
+keeps the published 30.43 m². The L GA is the shape authority for both views;
+its plan is asymmetric by ~0.21 m longitudinally between halves, and
+`Blueprint.planform` averages both halves.
+
+**Gates.** Side **0.9721 raw** (outline mean 1.5 cm, p95 8.0 cm) and top
+**0.9346 raw** (14.1 cm, p95 47.0 cm); both pass 0.93 with no variant band and
+no `score_hide`. The plan's open bay behind the wing is erased by one
+documented `views.top.mask_erase_m` box `[1.30, 6.02, 5.50, 9.83]`; the
+remaining top error is the drawing's own asymmetry (~0.1 m inherent), reported
+rather than hidden. Proof:
+`build/blueprint/p38j/p38j-mask-on-source-{side,top}.png`.
+
+**Signature features drawn and modelled.** Twin booms carrying the Allison
+V-1710-89/91s with the turbo-supercharger fairing on top of each boom behind
+the wing; the J's deep chin intercooler/radiator intakes under the central
+nacelle nose; the boom-side radiator/oil-cooler scoops; the central nacelle with
+the pilot and the nose battery (4 × .50 M2, 500 rpg + 1 × 20 mm Hispano M2,
+150 rpg); twin fins and rudders joined by the single tailplane; counter-rotating
+3-blade propellers (port ccw, starboard cw seen from behind, outward at the
+top); tricycle gear (nose wheel aft into the nacelle, mains into the booms); the
+framed canopy with side glazing; the tapered wing and the J-25 dive-recovery
+flaps.
+
+**Paint.** P-38J-15-LO **42-68131 KI-V "Murph III"**, 55th Fighter Squadron,
+20th Fighter Group, 8th Air Force, RAF Kings Cliffe, June 1944 (IWM FRE 2392):
+natural metal, olive-drab anti-glare panel, full June 1944 invasion stripes on
+the booms and wings, black KI ahead of the star-and-bar and V aft, serial
+42-68131 on a masked natural-metal panel on the rear boom. The star-and-bar
+proportions are the project's accepted P-47D-25 geometry; the nose art is not
+reproduced.
