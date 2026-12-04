@@ -70,6 +70,17 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PPM = 100.0
 
 
+def score_hide_names(config: dict) -> list[str]:
+    """Object-name prefixes hidden from the model silhouette during scoring.
+
+    A declared variant protrusion that the drawing predates (the Bf 110 G-4's
+    FuG 220 radar array) is modelled but excluded from the silhouette render, so
+    the score measures the airframe the drawing actually shows. Absent key =
+    nothing hidden (byte-identical for every existing type).
+    """
+    return [str(name) for name in config.get("score_hide", [])]
+
+
 def load_config(aircraft: str) -> dict:
     path = ROOT / "art" / "aircraft" / aircraft / "blueprint.json"
     return json.loads(path.read_text(encoding="utf-8"))
@@ -542,6 +553,8 @@ def main() -> None:
 
     record = {"aircraft": args.aircraft, "ppm": args.ppm, "license": config["license"],
               "source": config["source"], "views": {}}
+    if score_hide_names(config):
+        record["score_hide"] = score_hide_names(config)
     for name, mask in views.items():
         path = out / f"{args.aircraft}-{name}.png"
         Image.fromarray((mask * 255).astype(np.uint8)).save(path)

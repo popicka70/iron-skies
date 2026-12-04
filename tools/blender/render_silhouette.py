@@ -47,6 +47,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--hide-blades", action="store_true",
                         help="hide propeller blades (3-view drawings show only "
                              "the spinner); used by tools/blueprint_score.py")
+    parser.add_argument("--hide-name", action="append", default=[],
+                        help="hide every mesh whose object name starts with this "
+                             "prefix (a declared variant protrusion absent from "
+                             "the drawing, e.g. a radar array); repeatable")
     return parser.parse_args(argv)
 
 
@@ -73,6 +77,20 @@ def hide_blades() -> None:
         if obj.type == "MESH" and "Blades" in obj.name:
             obj.hide_render = True
             obj.hide_set(True)
+
+
+def hide_names(prefixes: list[str]) -> None:
+    """Hide declared variant protrusions (e.g. a radar array absent from the
+    drawing). An empty parent is hidden together with its mesh children."""
+    if not prefixes:
+        return
+    pending = [obj for obj in bpy.context.scene.objects
+               if any(obj.name.startswith(p) for p in prefixes)]
+    while pending:
+        obj = pending.pop()
+        pending.extend(obj.children)
+        obj.hide_render = True
+        obj.hide_set(True)
 
 
 def load_scene(args: argparse.Namespace) -> None:
@@ -163,6 +181,7 @@ def main(args: argparse.Namespace) -> None:
         hide_gear()
     if args.hide_blades:
         hide_blades()
+    hide_names(args.hide_name)
     meshes = visible_meshes()
     if not meshes:
         raise SystemExit("no exterior meshes to render")

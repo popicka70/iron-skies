@@ -37,13 +37,18 @@ import blueprint_extract as blueprint  # noqa: E402
 
 
 def render_model(aircraft: str, glb: Path, ppm: float, out: Path,
-                 views: list[str]) -> dict:
+                 views: list[str], hide_names: list[str] | None = None) -> dict:
+    command = [
+        "blender", "--background", "--threads", "6", "--python",
+        str(ROOT / "tools" / "blender" / "render_silhouette.py"), "--",
+        "--glb", str(glb), "--out", str(out), "--prefix", f"{aircraft}-model",
+        "--ppm", str(ppm), "--views", ",".join(views), "--hide-blades",
+        "--margin", "0.04",
+    ]
+    for name in hide_names or []:
+        command.extend(["--hide-name", name])
     subprocess.run(
-        ["blender", "--background", "--threads", "6", "--python",
-         str(ROOT / "tools" / "blender" / "render_silhouette.py"), "--",
-         "--glb", str(glb), "--out", str(out), "--prefix", f"{aircraft}-model",
-         "--ppm", str(ppm), "--views", ",".join(views), "--hide-blades",
-         "--margin", "0.04"],
+        command,
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     return json.loads((out / f"{aircraft}-model-silhouette.json").read_text())
@@ -159,9 +164,12 @@ def main() -> None:
     ppm = float(record["ppm"])
     glb = args.glb or ROOT / "game" / "assets" / "aircraft" / args.aircraft / "model" / f"{args.aircraft}_lod0.glb"
     views = [name for name in ("side", "top", "front") if name in record["views"]]
-    rendered = render_model(args.aircraft, glb, ppm, out, views)
+    hidden = record.get("score_hide", [])
+    rendered = render_model(args.aircraft, glb, ppm, out, views, hidden)
 
     scores = {"aircraft": args.aircraft, "glb": str(glb.relative_to(ROOT) if glb.is_relative_to(ROOT) else glb), "views": {}}
+    if hidden:
+        scores["score_hide"] = hidden
     for view, info in record["views"].items():
         if view not in rendered["views"]:
             continue
