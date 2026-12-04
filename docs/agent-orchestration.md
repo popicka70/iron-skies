@@ -218,7 +218,7 @@ cp -a $M/game/.godot $W/game/; ln -s $M/reference-photos $W/reference-photos; mk
    same deny rules and credit cap as in [Launching a worker](#launching-a-worker).
 4. Finished lanes: review per [Evaluation](#evaluation), merge, then remove the worktree.
 
-## Lanes in flight (resume point, updated 2026-12-03 evening)
+## Lanes in flight (resume point, updated 2026-12-04)
 
 Merged today after review: A-20G (`eb02075`, columns 1–4/6/8; 5 waits for a published take-off run — 1,177 m on
 current main), S5b stores in the game (`7946adb`), spec 0014 water tooling + runtime (`51092ee`; four review packs
@@ -229,7 +229,10 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | --- | --- | --- | --- | --- |
 | Formation performance | `iron-skies-wt/formation-perf` / `fix/formation-perf` | L ernie | `formation-perf.md` | 36+16 scene 2,877 draw calls (cap 2,500); 36-ship formation run timeout. (Propeller η(J) merged `40201de`: XIV climb +0.2 %) |
 | Startup streaming stall | `iron-skies-wt/stream-stall` / `fix/stream-stall` | L ernie | `stream-stall.md` | seconds 5–9 and 13–18 after a spawn at 33 ms (vsync 30 fps) while streaming; per-subsystem trace, global streaming budget. (S2b gunners merged `3a421fe`: gunner visuals cost 0 ms) |
-| Take-off validation | `iron-skies-wt/takeoff-val` / `feature/0011-takeoff-validation` | P `mai-code-2` (cap 300) | `takeoff-validation.md` | column 5 for B-26B (unticked), A-20G, He 111, Tempest V against cited runs. (Torque pilot merged `000159b`: default golden 612 m; torque on for Spitfire/Typhoon/Bf 109) |
+| Cockpit geometry gate | `iron-skies-wt/cockpit-geom` / `feature/0016-cockpit-geometry-gate` | P `mai-code-2` (cap 300) | `cockpit-geom.md` | measured checker (glazing fit, frames hug glass, floating islands, skin penetration, eye clearance, symmetry) + baseline for all 10 cockpits; no cockpit fixes |
+| Landmarks batch 3 | `iron-skies-wt/landmarks-w3` / `feature/0010-landmarks-cathedrals` | P+ Sol (cap 1200) | `landmarks-w3.md` | Kölner Dom, Reims, Mont-Saint-Michel, Rouen, Canterbury, Dover Castle, Strasbourg; local bundle copies of the 5 regions |
+| Spitfire IX exterior (Astra probe) | `iron-skies-wt/spitfire-astra` / `feature/0011-spitfire-mk9-astra` | **A `gpt-6.2-astra` as worker** (cap 1200; owner-authorised capability probe 2026-12-04) | `spitfire-astra.md` | showpiece exterior pass, cockpit untouched, flight data untouched; before/after pairs |
+| Ar 234 B-2 | `iron-skies-wt/ar234` / `feature/0011-ar234-b2` | C deepseek | `ar234.md` | W2-13, first jet on S3 (validate lapse/ram/throttle flame-out) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
@@ -237,7 +240,7 @@ Queued after these: the original queue is done (London/Paris optional landmarks 
 not started: W2-03 Mosquito FB VI, W2-04 P-38J, W2-07 Me 262 A-1a (tier A — cockpits wait for the owner's cockpit decision), W2-13 Ar 234
 B-2 (tier B). Open follow-ups: Spitfire XIV prop clearance 0.06 m; B-24J column 5 sources; A-20G/He 111/B-26B/Tempest take-off sources;
 S5b smoke puffs; forest canopy soft at 3,000 m; regions outside the 20 structures regions (Iberia, Italy, Scandinavia, Balkans,
-eastern Poland) for water/structures. DeepSeek (tier C) is at the Ollama weekly limit (2026-12-04) — Sol is covering art lanes.
+eastern Poland) for water/structures. Owner added Ollama and Copilot credits (2026-12-04): DeepSeek back in use.
 
 **Owner requests, 2026-12-03 (on the list; order of the queue above unchanged):**
 - **Vegetation / forests** — spec 0017 merged `70eb3c3` (low level strong; 3,000 m canopy soft; packs/upload need the owner); real forests over the whole theatre (OSM `landuse=forest`/`natural=wood` plus a
