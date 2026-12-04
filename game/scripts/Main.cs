@@ -238,6 +238,28 @@ public partial class Main : Node3D
     private bool _formationTestFinished;
     private double _downTimer;
 
+    // --perf-box (spec 0011 W2-09 follow-up): a fixed-camera measurement scene that
+    // spawns a combat box of _perfSize bombers of _perfType plus _perfEscorts kinematic
+    // escorts and logs draw calls / frame ms / sim ms once a second for _perfSeconds,
+    // then quits. It reuses the formation bomber path but never runs the verdict, so
+    // the standard --formation-test numbers are untouched. Draw calls need a real GPU
+    // (run windowed via the GPU lock); the sim ms is the accumulated fixed-step cost.
+    private bool _perfBox;
+    private int _perfSize = 36;
+    private int _perfEscorts = 16;
+    private double _perfSeconds = 10.0;
+    private string _perfType = "b24j";
+    private readonly List<AircraftVisual> _perfEscortVisuals = new();
+    private readonly List<Vector3> _perfEscortOffsets = new();
+    private double _perfBoxTimer;
+    private double _perfBoxFrameSumMs;
+    private int _perfBoxFrameCount;
+    private double _perfBoxSimSumMs;
+    private int _perfBoxSimSteps;
+    private double _perfBoxElapsed;
+    private bool _perfBoxQuit;
+    private long _perfBoxSimStart;
+
     private bool _quitAfterInit;
     private bool _telemetryEnabled;
     private WeatherLibrary _weatherLibrary = null!;
@@ -539,11 +561,42 @@ public partial class Main : Node3D
             _formationId = "combat-box";
         }
 
+        // --perf-box measurement scene (spec 0011 W2-09 follow-up): parse the box size,
+        // escort count, duration and bomber type up front so the mission setup below can
+        // use them. The draw-call measurement needs a real GPU (windowed run).
+        _perfBox = HasUserFlag("--perf-box");
+        // --no-merge disables the AircraftVisual static-surface merge (spec 0011 W2-09
+        // follow-up) so the pre-merge draw-call baseline can be measured on this branch.
+        AircraftVisual.MergeEnabled = !HasUserFlag("--no-merge");
+        if (_perfBox)
+        {
+            if (int.TryParse(ReadUserOption("--perf-size"), out int perfSize))
+            {
+                _perfSize = System.Math.Clamp(perfSize, 1, 54);
+            }
+
+            if (int.TryParse(ReadUserOption("--perf-escorts"), out int perfEscorts))
+            {
+                _perfEscorts = System.Math.Clamp(perfEscorts, 0, 32);
+            }
+
+            if (double.TryParse(ReadUserOption("--perf-seconds"), out double perfSeconds))
+            {
+                _perfSeconds = System.Math.Clamp(perfSeconds, 1.0, 120.0);
+            }
+
+            string? perfType = ReadUserOption("--perf-type");
+            if (!string.IsNullOrWhiteSpace(perfType))
+            {
+                _perfType = perfType;
+            }
+        }
+
         if (_formationId is not null)
         {
             if (int.TryParse(ReadUserOption("--formation-size"), out int formationSize))
             {
-                _formationSize = System.Math.Clamp(formationSize, 1, 36);
+                _formationSize = System.Math.Clamp(formationSize, 1, 54);
             }
 
             string? formationType = ReadUserOption("--formation-type");
@@ -645,6 +698,23 @@ public partial class Main : Node3D
             _formationTypeId = "b17g";
             _formationSize = 6;
             _bomberDefinition = LoadAircraft("b17g");
+            _airStart = true;
+        }
+
+        // --perf-box measurement scene (spec 0011 W2-09 follow-up): a combat box of
+        // _perfSize bombers of _perfType plus kinematic escorts, flown straight so the
+        // box stays in front of the fixed camera. No verdict, no mission test.
+        if (_perfBox)
+        {
+            _missionKind = MissionKind.Bomber;
+            _strikeStart = false;
+            _huntStart = false;
+            _bomberStart = true;
+            _missionTest = false;
+            _formationId = "combat-box";
+            _formationTypeId = _perfType;
+            _formationSize = _perfSize;
+            _bomberDefinition = LoadAircraft(_perfType);
             _airStart = true;
         }
 
@@ -962,6 +1032,11 @@ public partial class Main : Node3D
             ApplyWeather(wingman.Sim);
         }
 
+        if (_perfBox)
+        {
+            _perfBoxSimStart = Stopwatch.GetTimestamp();
+        }
+
         while (_accumulator >= PhysicsDt && steps < 8)
         {
             if (_structuresTest)
@@ -1193,6 +1268,16 @@ public partial class Main : Node3D
                 TraceTakeoffTick(playerControls, delta, steps);
             }
             steps++;
+        }
+
+        if (_perfBox)
+        {
+            // Accumulate the fixed-step cost for the per-second [perf-box] line. The
+            // stopwatch is only read in the measurement scene, so the normal path is
+            // untouched (no extra timestamp calls).
+            double simMs = (Stopwatch.GetTimestamp() - _perfBoxSimStart) * 1000.0 / Stopwatch.Frequency;
+            _perfBoxSimSumMs += simMs;
+            _perfBoxSimSteps += steps;
         }
 
         UpdateRenderOrigin();
@@ -1570,6 +1655,43 @@ public partial class Main : Node3D
                 _perfTimer = 0.0;
                 _perfFrameSumMs = 0.0;
                 _perfFrameCount = 0;
+            }
+        }
+
+        // --perf-box measurement scene (spec 0011 W2-09 follow-up): once a second log the
+        // draw calls, the mean frame time and the mean fixed-step sim cost, then quit after
+        // the requested duration. The escorts follow the leader so the 36 + 16 mix stays in
+        // the same LOD band. Draw calls are read from the previous frame (the same monitor
+        // the gunner [perf] line uses), so a real GPU window is required.
+        if (_perfBox)
+        {
+            UpdatePerfEscorts();
+            _perfBoxFrameSumMs += delta * 1000.0;
+            _perfBoxFrameCount++;
+            _perfBoxTimer += delta;
+            _perfBoxElapsed += delta;
+            if (_perfBoxTimer >= 1.0)
+            {
+                double avgFrame = _perfBoxFrameSumMs / _perfBoxFrameCount;
+                double avgSim = _perfBoxSimSteps > 0 ? _perfBoxSimSumMs / _perfBoxSimSteps : 0.0;
+                int drawCalls = (int)Performance.GetMonitor(
+                    Performance.Monitor.RenderTotalDrawCallsInFrame);
+                GD.Print($"[perf-box] t={_perfBoxElapsed:F1} size={_bombers.Count} "
+                    + $"escorts={_perfEscortVisuals.Count} drawCalls={drawCalls} "
+                    + $"frameMs={avgFrame:F2} simMs={avgSim:F3} simSteps={_perfBoxSimSteps}");
+                _perfBoxTimer = 0.0;
+                _perfBoxFrameSumMs = 0.0;
+                _perfBoxFrameCount = 0;
+                _perfBoxSimSumMs = 0.0;
+                _perfBoxSimSteps = 0;
+            }
+
+            if (_perfBoxElapsed >= _perfSeconds && !_perfBoxQuit)
+            {
+                _perfBoxQuit = true;
+                GD.Print($"[perf-box] done t={_perfBoxElapsed:F1} size={_bombers.Count} "
+                    + $"escorts={_perfEscortVisuals.Count}");
+                GetTree().Quit();
             }
         }
 
@@ -3318,6 +3440,10 @@ public partial class Main : Node3D
         CreateEnemies(east, north, _sim.State.Position.Z);
         CreateBombers(east, north, _sim.State.Position.Z);
         CreateWingmen();
+        if (_perfBox)
+        {
+            CreatePerfEscorts();
+        }
         _throttle = airborne ? 0.75 : 0.0;
         if (structuresStart)
         {
@@ -3372,6 +3498,68 @@ public partial class Main : Node3D
         if (_recordPath is not null)
         {
             BeginRecording();
+        }
+    }
+
+    /// <summary>
+    /// Spawns the --perf-box escort flight (spec 0011 W2-09 follow-up): a row of
+    /// kinematic fighter visuals near the box leader, so the measurement scene has the
+    /// 36 + 16 mix without running extra sims. They follow the leader each frame (no AI).
+    /// </summary>
+    private void CreatePerfEscorts()
+    {
+        foreach (AircraftVisual visual in _perfEscortVisuals)
+        {
+            visual.QueueFree();
+        }
+
+        _perfEscortVisuals.Clear();
+        _perfEscortOffsets.Clear();
+        if (_perfEscorts <= 0 || _bombers.Count == 0)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _perfEscorts; i++)
+        {
+            var visual = new AircraftVisual();
+            visual.Build("p51d-25", new Color(0.20f, 0.27f, 0.17f));
+            AddChild(visual);
+            _perfEscortVisuals.Add(visual);
+
+            // Four abreast, 60 m apart, in two rows just ahead of the leader so the
+            // escorts sit in the same LOD band as the box (a worst case for draw calls).
+            double lateral = ((i % 4) - 1.5) * 60.0;
+            double back = -40.0 - (i / 4) * 90.0;
+            _perfEscortOffsets.Add(new Vector3((float)lateral, 0.0f, (float)back));
+        }
+
+        UpdatePerfEscorts();
+    }
+
+    /// <summary>Places the --perf-box escorts relative to the current box leader (no sim).</summary>
+    private void UpdatePerfEscorts()
+    {
+        if (_perfEscortVisuals.Count == 0 || _bombers.Count == 0)
+        {
+            return;
+        }
+
+        int leader = _bomberFormation?.LeaderIndex is int index
+            && index >= 0 && index < _bombers.Count
+            ? index
+            : 0;
+        Bomber lead = _bombers[leader];
+        Basis basis = SimBridge.ToGodot(lead.Sim.State.Orientation);
+        Vector3 position = SimBridge.ToGodot(lead.Sim.State.Position, _renderOrigin);
+        for (int i = 0; i < _perfEscortVisuals.Count; i++)
+        {
+            Vector3 offset = _perfEscortOffsets[i];
+            Vector3 world = position
+                + basis.X * offset.X
+                + basis.Y * offset.Y
+                + basis.Z * offset.Z;
+            _perfEscortVisuals[i].GlobalTransform = new Transform3D(basis, world);
         }
     }
 
@@ -5203,6 +5391,27 @@ public partial class Main : Node3D
             _camera.Fov = _camFovOverride ?? 72.0f;
             _camera.GlobalPosition = _camPosOverride.Value;
             _camera.LookAt(_camTargetOverride.Value, Vector3.Up);
+            return;
+        }
+
+        // --perf-box: a fixed camera behind and above the box so every aircraft is in view
+        // (the draw-call measurement must see the whole formation). It follows the leader,
+        // so the box stays framed as it flies. The 640 m stand-off keeps all aircraft inside
+        // the LOD0/1/2 band (none reaches the 1,500 m impostor), matching the 36 + 16
+        // gallery measurement.
+        if (_perfBox && _bombers.Count > 0)
+        {
+            int leadIndex = _bomberFormation?.LeaderIndex is int li
+                && li >= 0 && li < _bombers.Count
+                ? li
+                : 0;
+            Basis leadBasis = SimBridge.ToGodot(_bombers[leadIndex].Sim.State.Orientation);
+            Vector3 leadPos = SimBridge.ToGodot(
+                _bombers[leadIndex].Sim.State.Position, _renderOrigin);
+            _camera.Fov = 60.0f;
+            Vector3 centre = leadPos + leadBasis.Z * 260.0f;
+            _camera.GlobalPosition = centre + leadBasis.Z * 380.0f + Vector3.Up * 150.0f;
+            _camera.LookAt(centre, Vector3.Up);
             return;
         }
 

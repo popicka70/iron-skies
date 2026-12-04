@@ -43,6 +43,9 @@ public sealed partial class AircraftVisual : Node3D
     private Sprite3D? _imposter;
     private bool _cockpitView;
 
+    /// <summary>Set false (--no-merge) to measure the pre-merge draw-call baseline.</summary>
+    public static bool MergeEnabled = true;
+
     public bool HasActiveHeroCockpit => _heroCockpit?.Root.Visible == true || _fighterCockpit?.Root.Visible == true;
 
     public void Build(string aircraftId, Color? tint = null)
@@ -71,12 +74,196 @@ public sealed partial class AircraftVisual : Node3D
                 LoadLods();
                 BuildImposter();
                 ApplyLodRangeToModel();
+                // Merge same-material sibling meshes (static parts) into one surface per
+                // material, per LOD (spec 0011 W2-09 follow-up). The contract nodes the
+                // runtime animates (propellers, gear, flaps, ball turret) stay separate
+                // parent nodes; only their static mesh children and the static airframe
+                // are merged, so animation is preserved and the draw calls drop.
+                if (MergeEnabled)
+                {
+                    MergeStaticSurfaces();
+                }
+
                 return;
             }
         }
 
         GD.Print($"[art] no model for {aircraftId}; using the primitive fallback");
         BuildFallback(tint);
+    }
+
+    // Contract nodes the runtime animates (UpdateEngines / SetCockpitView): these stay
+    // separate so the propellers, gear, flaps and ball turret still move. The control
+    // surfaces are included so a future animation pass can drive them without a rebuild.
+    private static readonly System.Collections.Generic.HashSet<string> ContractNodes =
+        new(StringComparer.Ordinal)
+        {
+            "Propeller", "PropellerL", "PropellerR", "PropellerL1", "PropellerR1",
+            "PropellerL2", "PropellerR2", "FlapL", "FlapR", "AileronL", "AileronR",
+            "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR", "GearMainL",
+            "GearMainR", "GearTail", "Canopy", "CanopyFrameLegacy", "FuselageCenter",
+            "CockpitInterior", "NeedleAirspeed", "NeedleAltimeter", "NeedleRpm",
+            "NeedleManifold", "NeedleCoolant", "NeedleFuel", "NeedleOil",
+            "BallTurretLift", "DamageSmokeAnchor",
+        };
+
+    /// <summary>
+    /// Merges same-material sibling mesh instances into one surface per material, per LOD
+    /// (spec 0011 W2-09 follow-up). The runtime finds and animates the contract parent
+    /// nodes (propellers, gear, flaps, ball turret) by name; only the static mesh children
+    /// under them and the static airframe are merged, so animation is preserved. The merge
+    /// bakes each child's local transform into the vertices and keeps the visibility range.
+    /// A group of one (a unique material) is left untouched.
+    /// </summary>
+    private void MergeStaticSurfaces()
+    {
+        if (_model is not null)
+        {
+            MergeNode(_model);
+        }
+
+        foreach (Node3D lod in _lods)
+        {
+            MergeNode(lod);
+        }
+    }
+
+    private static void MergeNode(Node3D node)
+    {
+        for (int i = node.GetChildCount() - 1; i >= 0; i--)
+        {
+            if (node.GetChild(i) is Node3D child)
+            {
+                MergeNode(child);
+            }
+        }
+
+        var groups = new Dictionary<Material, List<MeshInstance3D>>();
+        foreach (Node child in node.GetChildren())
+        {
+            if (child is not MeshInstance3D mesh
+                || mesh.Mesh is not Mesh source
+                || source.GetSurfaceCount() == 0)
+            {
+                continue;
+            }
+
+            // Keep the animated contract nodes and the runtime prop discs separate.
+            if (ContractNodes.Contains(mesh.Name)
+                || mesh.Name.ToString().StartsWith("PropDisc_", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            Material? material = mesh.GetActiveMaterial(0) as Material
+                ?? mesh.MaterialOverride;
+            if (material is null)
+            {
+                continue;
+            }
+
+            if (!groups.TryGetValue(material, out List<MeshInstance3D>? list))
+            {
+                list = new List<MeshInstance3D>();
+                groups[material] = list;
+            }
+
+            list.Add(mesh);
+        }
+
+        foreach (KeyValuePair<Material, List<MeshInstance3D>> group in groups)
+        {
+            if (group.Value.Count >= 2)
+            {
+                MergeGroup(node, group.Value, group.Key);
+            }
+        }
+    }
+
+    private static void MergeGroup(
+        Node3D parent, List<MeshInstance3D> meshes, Material material)
+    {
+        // Godot 4.7 surfaces are System arrays (Vector3[]/Vector4[]/Color[]/Vector2[]/int[]);
+        // read them with the Variant As*Array conversions (no packed-array type in the C# API).
+        var vertices = new List<Vector3>();
+        var normals = new List<Vector3>();
+        var tangents = new List<float>();
+        var colors = new List<Color>();
+        var uvs = new List<Vector2>();
+        var uvs2 = new List<Vector2>();
+        var indices = new List<int>();
+        int baseIndex = 0;
+
+        foreach (MeshInstance3D instance in meshes)
+        {
+            Mesh mesh = instance.Mesh!;
+            Transform3D xform = instance.Transform;
+            Basis basis = xform.Basis;
+            for (int surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+            {
+                Godot.Collections.Array arrays = mesh.SurfaceGetArrays(surface);
+                var v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                var n = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+                var t = arrays[(int)Mesh.ArrayType.Tangent].AsVector4Array();
+                var c = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
+                var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+                var uv2 = arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+                var idx = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+                for (int i = 0; i < v.Length; i++)
+                {
+                    vertices.Add(xform * v[i]);
+                    normals.Add((basis * n[i]).Normalized());
+                    Vector4 tan = t[i];
+                    Vector3 tanXyz = new Vector3(tan.X, tan.Y, tan.Z);
+                    tanXyz = basis * tanXyz;
+                    // The tangent slot is a packed float array (4 floats per vertex).
+                    tangents.Add(tanXyz.X);
+                    tangents.Add(tanXyz.Y);
+                    tangents.Add(tanXyz.Z);
+                    tangents.Add(tan.W);
+                    colors.Add(i < c.Length ? c[i] : Colors.White);
+                    uvs.Add(i < uv.Length ? uv[i] : Vector2.Zero);
+                    uvs2.Add(i < uv2.Length ? uv2[i] : Vector2.Zero);
+                }
+
+                for (int i = 0; i < idx.Length; i++)
+                {
+                    indices.Add(idx[i] + baseIndex);
+                }
+
+                baseIndex += v.Length;
+            }
+        }
+
+        var arraysOut = new Godot.Collections.Array();
+        arraysOut.Resize((int)Mesh.ArrayType.Max);
+        arraysOut[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arraysOut[(int)Mesh.ArrayType.Normal] = normals.ToArray();
+        arraysOut[(int)Mesh.ArrayType.Tangent] = tangents.ToArray();
+        arraysOut[(int)Mesh.ArrayType.Color] = colors.ToArray();
+        arraysOut[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
+        arraysOut[(int)Mesh.ArrayType.TexUV2] = uvs2.ToArray();
+        arraysOut[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        var mergedMesh = new ArrayMesh();
+        mergedMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arraysOut);
+        var merged = new MeshInstance3D
+        {
+            Name = meshes[0].Name + "_merged",
+            Mesh = mergedMesh,
+            MaterialOverride = material,
+            VisibilityRangeBegin = meshes[0].VisibilityRangeBegin,
+            VisibilityRangeEnd = meshes[0].VisibilityRangeEnd,
+            VisibilityRangeBeginMargin = meshes[0].VisibilityRangeBeginMargin,
+            VisibilityRangeEndMargin = meshes[0].VisibilityRangeEndMargin,
+            VisibilityRangeFadeMode = meshes[0].VisibilityRangeFadeMode,
+            CastShadow = meshes[0].CastShadow,
+        };
+        parent.AddChild(merged);
+        foreach (MeshInstance3D instance in meshes)
+        {
+            parent.RemoveChild(instance);
+            instance.QueueFree();
+        }
     }
 
     private void BuildFallback(Color? tint)
