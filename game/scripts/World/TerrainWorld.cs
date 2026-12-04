@@ -731,6 +731,7 @@ public sealed partial class TerrainWorld : Node3D
         material.SetShaderParameter("normal_b", broad);
         ApplyWaterEnvironment(material);
         ApplyWaterOrtho(material);
+        ApplyRiverOrigin(material);
         return material;
     }
 
@@ -743,11 +744,7 @@ public sealed partial class TerrainWorld : Node3D
 
     private void ApplyWaterEnvironment(ShaderMaterial material)
     {
-        material.SetShaderParameter("sun_direction", _sunDirection);
-        material.SetShaderParameter("sun_color", _sunColour);
-        material.SetShaderParameter("sun_energy", _sunEnergy);
-        material.SetShaderParameter("sky_top", _skyTop);
-        material.SetShaderParameter("sky_horizon", _skyHorizon);
+        ApplyWaterLighting(material);
         double rad = _windFromDegrees * Math.PI / 180.0;
         // Meteorological "from" direction -> world XZ direction the air moves to.
         material.SetShaderParameter("wind_dir", new Vector2(
@@ -762,9 +759,16 @@ public sealed partial class TerrainWorld : Node3D
             material.SetShaderParameter("ortho_enabled", 0.0f);
             return;
         }
+
         material.SetShaderParameter("ortho_tex", _orthoTexture);
         material.SetShaderParameter("ortho_rect", MapRect());
         material.SetShaderParameter("ortho_enabled", 1.0f);
+    }
+
+    private void ApplyRiverOrigin(ShaderMaterial material)
+    {
+        material.SetShaderParameter("river_render_origin", new Vector2(
+            (float)(_renderOrigin?.East ?? 0), (float)-(_renderOrigin?.North ?? 0)));
     }
 
     /// <summary>
@@ -782,8 +786,19 @@ public sealed partial class TerrainWorld : Node3D
         _skyHorizon = skyHorizon;
         if (_riverMaterial is not null)
             ApplyWaterEnvironment(_riverMaterial);
+        if (_farWater is not null)
+            ApplyWaterLighting(_material);
         if (_seaMaterial is not null)
             ApplyWaterEnvironment(_seaMaterial);
+    }
+
+    private void ApplyWaterLighting(ShaderMaterial material)
+    {
+        material.SetShaderParameter("sun_direction", _sunDirection);
+        material.SetShaderParameter("sun_color", _sunColour);
+        material.SetShaderParameter("sun_energy", _sunEnergy);
+        material.SetShaderParameter("sky_top", _skyTop);
+        material.SetShaderParameter("sky_horizon", _skyHorizon);
     }
 
     /// <summary>Surface wind for wind-driven lake and sea ripples (visual only).</summary>
@@ -841,7 +856,10 @@ public sealed partial class TerrainWorld : Node3D
         if (_seaMaterial is not null)
             ApplyWaterOrtho(_seaMaterial);
         if (_riverMaterial is not null)
+        {
             ApplyWaterOrtho(_riverMaterial);
+            ApplyRiverOrigin(_riverMaterial);
+        }
         // Force the inset pass to re-apply its rects instead of early-returning on
         // the unchanged inset key.
         _insetKey = "";

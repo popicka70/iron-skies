@@ -8,7 +8,7 @@ namespace IronSkies.Game.World;
 /// Builds river ribbon meshes from the shared river data. The terrain has already been
 /// carved along the same lines, so the water sits a little above the channel bottom and
 /// the depth test keeps the banks in front naturally. UV carries the local width and
-/// flow speed, UV2 the downstream direction (spec 0014 shading pass).
+/// flow speed, UV2 the downstream velocity (spec 0014 shading pass).
 /// </summary>
 public sealed partial class RiverNetwork : Node3D
 {
@@ -159,6 +159,6 @@ public sealed partial class RiverNetwork : Node3D
         vertices.Add(vertex);
         normals.Add(Vector3.Up);
         uvs.Add(new Vector2(width, 0.85f));
-        uvs2.Add(flow);
+        uvs2.Add(flow * 0.85f);
     }
 }
