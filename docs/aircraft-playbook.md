@@ -1106,13 +1106,12 @@ is **31 MB**.
     take-off corridor itself is forced to the airfield; pass
     `--start-location airfield` on the run and check `[start] airfield` in the
     log. Do not edit, restore or commit the shared `settings.cfg`.
-58. **The gallery batch always captures every aircraft.** `--gallery-aircraft`
-    selects the starting type but `--gallery-shot-all` loops the whole list; a
-    full run is 17 x 9 shots and will time out on a shared machine. For a
-    one-type review use the single-view path instead of editing the loop:
-    `--gallery-aircraft <id> --gallery-view <view> --gallery-shot <png>` is one
-    run per view and never touches the fleet. If you do change `Gallery.cs`,
-    rebuild the C# assembly or Godot runs the stale loop.
+58. **Filter the gallery batch to the type under review.** After a forced import,
+    use `--gallery-aircraft <id> --gallery-shot-all <dir>` for that aircraft's
+    nine standard views; the fleet batch is only the default when no id is
+    supplied. Use `--gallery-view <view> --gallery-shot <png>` (with the same
+    id) for targeted views and explicit camera overrides. Rebuild the C#
+    assembly after changing `Gallery.cs`.
 59. **A mirrored index pair can read as an X-brace.** The K-4 cockpit's quarter
     panes paired the starboard foot with the port sill (and the port outer with
     the starboard ring); the two base channels crossed behind the windscreen and
