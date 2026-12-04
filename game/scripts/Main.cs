@@ -4550,13 +4550,15 @@ public partial class Main : Node3D
             Vector3 aircraft = SimBridge.ToGodot(
                 _sim.State.Position, _renderOrigin);
             // Hero eye datums follow the authored seats and reflector apertures.
-            (float aft, float eyeHeight) = !heroCockpit ? (-0.05f, 0.72f) : _definition.Id switch
+            (float aft, float eyeHeight) = _definition.Id switch
             {
-                "p51d-25" => (0.10f, 0.748f),
-                "p47d-25" => (0.16f, 0.485f),
-                "typhoon-1b" => (0.27f, 0.660f),
-                "tempest-v" => (0.18f, 0.737f),
-                _ => (0.05f, 0.72f),
+                // Tier B has no interior. Place the fallback eye just ahead of the opaque glazing.
+                "b24j" => (-4.35f, 1.39f),
+                "p51d-25" when heroCockpit => (0.10f, 0.748f),
+                "p47d-25" when heroCockpit => (0.16f, 0.485f),
+                "typhoon-1b" when heroCockpit => (0.27f, 0.660f),
+                "tempest-v" when heroCockpit => (0.18f, 0.737f),
+                _ => (heroCockpit ? 0.05f : -0.05f, 0.72f),
             };
             Vector3 eye = aircraft + cockpitBasis.Y * (eyeHeight + (_seatHeight - 0.72f))
                 + cockpitBasis.Z * aft;

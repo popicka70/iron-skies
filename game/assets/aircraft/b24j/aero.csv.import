@@ -1,19 +1,7 @@
 [remap]
 
-importer="csv_translation"
-type="Translation"
-uid="uid://b5va6pmlqh417"
+importer="keep"
 
 [deps]
 
-files=["res://assets/aircraft/b24j/aero.cl.translation", "res://assets/aircraft/b24j/aero.cd.translation", "res://assets/aircraft/b24j/aero.cm.translation"]
-
 source_file="res://assets/aircraft/b24j/aero.csv"
-dest_files=["res://assets/aircraft/b24j/aero.cl.translation", "res://assets/aircraft/b24j/aero.cd.translation", "res://assets/aircraft/b24j/aero.cm.translation"]
-
-[params]
-
-compress=1
-delimiter=0
-unescape_keys=false
-unescape_translations=true
