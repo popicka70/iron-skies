@@ -231,6 +231,8 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
+| Pause menu + UI audit | `iron-skies-wt/pause-ui` / `feature/ui-pause-menu` | P `mai-code-2` (cap 450) | `pause-ui.md` | owner: Esc pause menu (SP: continue/restart/change mission/exit; MP: no pause, leave/exit), Back on every dialog |
+| LOD transitions (London 9,000 ft) | `iron-skies-wt/lod-london` / `feature/0015-lod-transitions` | P+ Sol (cap 1100) | `lod-london.md` | owner: awkward mid band, grey wedge left of the near ring, jagged near-ring river edges |
 | P-38J round 3 | `iron-skies-wt/p38j` / `feature/0011-p38j` | **L local DeepSeek V4.1 Flash** (`atomik/deepseek-v4.1-flash-exl3-sudosing`) | `p38j-r3.md` | re-loft from an accurate three-view (CC BY-SA exception allowed), IoU ≥ 0.93 raw |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).

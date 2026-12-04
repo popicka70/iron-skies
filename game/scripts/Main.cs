@@ -465,6 +465,11 @@ public partial class Main : Node3D
     private bool _takeoffLiftOffReported;
     private string? _structuresTestPath;
     private bool _structuresTest;
+    // --autopilot: scripted captures fly wings-level at the spawn heading and altitude
+    // (BomberPilot). Off by default; never used by the gated tests.
+    private bool _autopilot;
+    private double _autopilotAltitude;
+    private readonly IronSkies.FlightModel.Combat.BomberPilot _levelPilot = new();
     private bool _forestsTest;
     private double _structuresAgl = 150.0;
     private double _structuresSpeed = 120.0;
@@ -738,6 +743,8 @@ public partial class Main : Node3D
         {
             _spawnHeadingRad = Mathf.DegToRad(headingDegrees);
         }
+
+        _autopilot = HasUserFlag("--autopilot");
 
         // Diagnostic baseline for spec 0015 captures: the pre-0015 base mesh and
         // exponential fog, without the far LOD. Off by default.
@@ -1130,6 +1137,32 @@ public partial class Main : Node3D
                 Flaps: 0.0,
                 Radiator: 0.5,
                 Mixture: 0.9);
+        }
+
+        if (_autopilot && !_structuresTest)
+        {
+            // Hold the spawn heading and the altitude at the first autopilot tick with
+            // the gentle bomber autopilot, so screenshots see a level aircraft.
+            if (_autopilotAltitude <= 0.0)
+            {
+                _autopilotAltitude = _sim.State.Position.Z;
+            }
+
+            var ahead = new Vec3(
+                _sim.State.Position.X + 50_000.0 * System.Math.Sin(_spawnHeadingRad),
+                _sim.State.Position.Y + 50_000.0 * System.Math.Cos(_spawnHeadingRad),
+                _autopilotAltitude);
+            Controls level = _levelPilot.Compute(_sim.State, ahead, PhysicsDt);
+            playerControls = playerControls with
+            {
+                Elevator = level.Elevator,
+                Aileron = level.Aileron,
+                Rudder = level.Rudder,
+                Throttle = System.Math.Max(level.Throttle, 0.8),
+                GearDown = 0.0,
+                Flaps = 0.0,
+                Fire = false,
+            };
         }
 
         if (_obstacles is StructureObstacleField obstacleField)
