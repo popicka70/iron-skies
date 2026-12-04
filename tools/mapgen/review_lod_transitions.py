@@ -22,13 +22,15 @@ FPS = re.compile(r"(?:Project|Editor) FPS:.*?\(([0-9.]+) mspf\)")
 
 
 def capture(project, out, env, name, east, north, alt, heading, camera, extra,
-            perf=False):
+            perf=False, uncapped=False):
     screenshot = out / f"{name}.png"
     log = out / f"{name}.log"
     if screenshot.is_file() and screenshot.stat().st_size and log.is_file() and valid_log(log):
         return log
     print(name, flush=True)
-    window_options = ["--disable-vsync", "--print-fps"] if perf else []
+    window_options = ["--disable-vsync"] if perf or uncapped else []
+    if perf:
+        window_options.append("--print-fps")
     with log.open("w") as stream:
         result = subprocess.run(["flock", "-E", "75", "-w", "180", "/tmp/iron-skies-gpu.lock",
                         "timeout", "110s", "godot", "--path", str(project),
@@ -70,6 +72,7 @@ def main():
     parser.add_argument("--altitude", type=int, choices=(1000, 2743, 4000), action="append")
     parser.add_argument("--heading", type=int, choices=(0, 90, 180, 270), action="append")
     parser.add_argument("--camera", choices=("chase", "cockpit"), action="append")
+    parser.add_argument("--uncapped", action="store_true", help="Disable VSync for visual captures.")
     args = parser.parse_args()
     project = args.project.resolve()
     out = args.out.resolve()
@@ -81,7 +84,7 @@ def main():
         for name, (east, north, heading, target) in BANKS.items():
             for alt in (300, 1000):
                 capture(project, out, env, f"{name}-{alt}", east, north, alt, heading,
-                        "chase", ["--screenshot-target", target])
+                        "chase", ["--screenshot-target", target], uncapped=args.uncapped)
         return
     altitudes = args.altitude or ((2743, 1000, 4000) if args.mode == "matrix" else (2743,))
     headings = args.heading or ((270, 90, 0, 180) if args.mode == "matrix" else (270,))
@@ -93,7 +96,7 @@ def main():
                     name = f"{site}-{alt}-{camera}-{heading:03}"
                     perf = args.mode == "perf"
                     log = capture(project, out, env, name, east, north, alt, heading,
-                                  camera, [], perf=perf)
+                                  camera, [], perf=perf, uncapped=args.uncapped)
                     if perf:
                         print(f"{name}: {frame_time(log):.3f} ms", flush=True)
 

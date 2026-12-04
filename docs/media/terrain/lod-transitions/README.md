@@ -123,10 +123,15 @@ marks but does not remove the photo's bright patches.
 Each sheet pairs `aca9386` plus autopilot with the final renderer and the five
 30 m tiles. Rows are north, east, south and west. The cockpit masks much of
 the foreground; chase is the more useful view for judging the near handoff.
+At 2,743 m, London and Paris chase used the default VSync setting; the
+other matrix sheets used `--uncapped` on both sides to avoid display pacing
+slowing down the capture. All shots trigger at the same simulation tick.
 
 | Site / MSL | Chase, north / east / south / west | Cockpit, north / east / south / west |
 | --- | --- | --- |
 | London / 2,743 m | [Sheet](autopilot-london-2743-chase.jpg): finer street texture around the northern lakes / Thames bends read more continuously but switch from dark to blue / suburbs carry beyond the foreground roofs, with a dark strip still visible to the right / sharper western river and field shapes, with bright roads and photo patches still visible. | [Sheet](autopilot-london-2743-cockpit.jpg): sharper land around the right-side lake / clearer texture through the pink city band / less blurred green fringe, with a dark roof line on the right / western detail carries farther but a bright patch remains by the right wing. |
+| Paris / 2,743 m | [Sheet](autopilot-paris-2743-chase.jpg): clearer grain between the Seine and foreground roofs / sharper parks, but white rooftops remain heavy / the river now reads through the suburbs, with pale banks / the western parks and bend sharpen without hiding the glaring pale blocks. | [Sheet](autopilot-paris-2743-cockpit.jpg): river and outskirts better defined at left / bright city band barely changes at left / more detail around the river left of the nose / subtle gain above the pale blocks at right. |
+| Bocage / 2,743 m | [Sheet](autopilot-bocage-2743-chase.jpg): left fields now connect to the already crisp right side, but the sea is vivid blue / little change where fields were already sharp; pale flecks remain near the horizon / right-side terrain is less blurred, still softer than the left edge / individual fields are clear through the middle distance, with the blue coastal stripe still visible. | [Sheet](autopilot-bocage-2743-cockpit.jpg): fields sharpen left of the nose / already sharp fields change little, with blue water and horizon flecks in both / more legible fields at left and meanders at right / patches at left resolve into fields, with the bright coast still at right. |
 
 ## Frame time and gate status
 

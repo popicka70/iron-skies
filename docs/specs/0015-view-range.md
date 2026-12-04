@@ -123,7 +123,7 @@ worker. One draw call replaces the base mesh (low-level draw calls 1,462 → 1,4
    layouts still parse) so multiplayer clients derive the same value. An absent visibility
    key keeps the altitude-only curve and today's fog bit-identical. Logged per change:
    `[view] preset=... visibility=... km fog=... outer=... km agl=...`.
-7. [ ] Visual acceptance pending: smooth London-altitude terrain, city and water
+7. [ ] Visual acceptance not met: smooth London-altitude terrain, city and water
    transitions; compare the same views over London, Paris and the Normandy bocage.
    `--lod-debug` colours the 25/50/100/200 m meshes green/yellow/orange/red, the polar
    mesh violet, the sea cyan and the near river blue. At London, 2,743 m MSL,
@@ -278,5 +278,8 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
 - 2026-12-04 — `547776d` — mixed 30/120 m edges feather the fine-side mip
   footprint without an additional texture sample. London accepted two 30 m and
   seven 120 m tiles in its ring. Source crops establish the case for the optional
-  30 m set; the wings-level capture matrix, near banks and uncapped +5% gate
-  remain pending the shared GPU lock.
+  30 m set.
+- 2026-12-04 — `c932510`, `65f757f`, `2dc6da5` — confirmed the 30 m benefit in
+  engine. Close bank views show softer natural Thames edges, but angular quays
+  remain. The uncapped +5% gate failed in three of six views (worst +6.61%).
+  See the [LOD review](../media/terrain/lod-transitions/README.md).
