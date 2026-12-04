@@ -86,7 +86,18 @@ rose from 1.06 to 5.85/255 in London, 0.91 to 5.30/255 in Paris, and 1.42 to
 This isolates the imagery difference; it is not an in-engine A/B. The lighting,
 structure, and imagery fallback fixes still work with the 120 m bundle.
 
-## What the captures show
+## Close river banks
+
+These are autopilot, 10 s, 1280×720 captures. The overview sheets fix the
+camera target across versions. The detail sheets crop the original pixels
+without resizing.
+
+| River | 300 m MSL | 1,000 m MSL |
+| --- | --- | --- |
+| [Thames](bank-thames.jpg) ([detail](bank-thames-detail.jpg)) | The foreground natural bank's left-to-right curve has a less harsh pixel edge. The light angular strip on land still has the same corners; it is not the water edge. | The bend has the same outline. Water is darker and the finely stepped shoreline is less apparent, but the angular stretches along the built shore are still visible. |
+| [Seine](bank-seine.jpg) ([detail](bank-seine-detail.jpg)) | The pale strip inside the bend is there in both renders and is brighter with the new photo. The antialiasing does not remove its outline or straighten the built quays. | The bend and bridges still read cleanly. The inside strip and bright, segmented quay edges remain conspicuous; this is not a full fix for the owner's jagged-bank report. |
+
+## What the London previews show
 
 [The west-facing layer diagnostics](london-2743-layer-diagnostics.jpg) put the
 pale wedge on the blue near river, over an intact yellow terrain chunk. Much of
