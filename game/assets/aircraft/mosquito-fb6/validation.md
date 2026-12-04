@@ -33,6 +33,19 @@ validated. The takeoff trace shows an early bounce at about 11 s followed by
 ground contact; it is not counted as lift-off. Max bank is 2.29°, max heading
 error 1.41°, and the finish is tick 5,025, hash `375A4B1DF94FBA46`.
 
+The before/after Normandy run (`--start-location airfield`, calm, 54 m runway
+elevation, 8,150 kg, flaps up) produced the same distances and hash with
+sustained lift-off reporting. No take-off tuning was applied. A.P. 2019E & F
+§40 gives the flap settings and procedure but not a distance. A&AEE HJ679
+reports level speed and climb at 21,020 lb with tanks, 20,900 lb without them,
+and 21,985 lb overload; its take-off power limit is not a recorded take-off
+run. [A&AEE HX809](https://www.wwiiaircraftperformance.org/mosquito/hx809.pdf)
+gives 21,430 lb but measures level speed, and the Hatfield HJ679 report is
+also a speed check. The
+[AFDU tactical trial](https://wwiiaircraftperformance.org/mosquito/Mosquito-VI-tactical.pdf)
+does not supply a run with the distance, weight, flap, and conditions
+needed for the column 5 comparison. The ±10% distance gate remains open.
+
 The game's Series 2 fit uses the A.P. configuration: four upper-nose Brownings,
 four lower forward Hispanos, two internal and two wing-mounted 500 lb stores.
 The game's ammunition counts are 750/150 rounds per gun respectively. The
