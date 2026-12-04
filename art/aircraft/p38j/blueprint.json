@@ -1,123 +1,74 @@
 {
-  "source": "docs/art/reference/p38j/P-38F_CC0_3view.png",
-  "source_url": "https://commons.wikimedia.org/wiki/File:Lockheed_P-38_Lightning_3-view.svg",
-  "author": "MLWatts (Wikimedia Commons, 2012, CC0 1.0)",
-  "license": "CC0 1.0",
-  "note": "P-38F side and plan elevations (clean CC0 vector, rasterised 300 dpi) are the mask source; the P-38J-25 deltas (deep chin intercoolers, larger boom radiator scoops, dive-recovery flaps, late hood) are built from the published J arrangement and the public-domain AN 01-75FF-2 P-38L GA cross-check. Masks are flood fills of the drawing's own lines with the neighbouring views erased and the canopy-to-fin aerial wire removed; no typed silhouette_polygon.",
+  "source": "docs/art/reference/p38j/P-38L_AN01-75FF-2_p2.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Lockheed_P-38L_Lightning_3-view_line_drawing.png",
+  "author": "U.S. Army Air Forces, AN 01-75FF-2 P-38 general arrangement (public domain)",
+  "license": "public domain",
+  "note": "P-38L general-arrangement side and plan elevations from the AN 01-75FF-2 manual (public domain, 1929x2362 scan). The L airframe is the J-25 airframe: same nacelle, booms and tail, so it is the shape authority for the P-38J. Masks are flood fills of the drawing's own lines; annotation outside the airframe is dropped as small blobs and thin leaders are opened away, and the plan's open bay between the booms is erased by one mask_erase_m box. No typed silhouette_polygon.",
   "threshold": 160,
   "upsample": 1,
-  "close_px": 0,
   "blob_min_px": 0,
-  "clean": {
-    "input": "docs/art/reference/p38j/P-38F_CC0_3view.png",
-    "output": "build/blueprint-src/p38j/p38f-base.png",
-    "ops": []
-  },
-  "clean_sources": [
-    {
-      "input": "docs/art/reference/p38j/P-38F_CC0_3view.png",
-      "output": "build/blueprint-src/p38j/p38f-top-clean.png",
-      "ops": [
-        {
-          "rect": [
-            2750,
-            560,
-            3700,
-            1260
-          ],
-          "why": "erase the front view (x 2900-5300, y 200-1250) that intrudes into the plan crop's top-right; the plan's starboard wing is at y >= 1300"
-        },
-        {
-          "rect": [
-            2600,
-            1850,
-            3700,
-            3160
-          ],
-          "why": "erase the side view (x 2600-5300, y 1900-2900) that intrudes into the plan crop's bottom-right; the plan's starboard wing ends at y ~1800 and its tailplane is inboard of x 2500"
-        },
-        {
-          "rect": [
-            1836,
-            2880,
-            1852,
-            3160
-          ],
-          "why": "open the real bay between the booms behind the wing to the page background through the full tailplane chord at x 1836-1852 (0.07 m wide, y 2880-3160, the plan is nose-up). Without it the flood fill counts the open bay as aircraft. The model solid tailplane covers the notch; the mask-on-source shows it at the tail."
-        }
-      ]
-    },
-    {
-      "input": "docs/art/reference/p38j/P-38F_CC0_3view.png",
-      "output": "build/blueprint-src/p38j/p38f-side-clean.png",
-      "ops": [
-        {
-          "line": [
-            3160,
-            2130,
-            5070,
-            2060
-          ],
-          "width": 12,
-          "why": "erase the canopy-to-fin aerial wire (the flood fill treated the triangle as aircraft); the endpoints stop at the canopy top and fin top"
-        }
-      ]
-    }
-  ],
   "views": {
     "side": {
-      "source": "build/blueprint-src/p38j/p38f-side-clean.png",
+      "source": "build/blueprint-src/p38j/p38l-base.png",
       "crop": [
-        2570,
-        2030,
-        5230,
-        2665
+        140,
+        100,
+        1600,
+        600
       ],
       "flip_x": true,
       "length_m": 11.53,
       "open_mask_px": 7,
-      "mask_blob_min_px": 300,
-      "fill_holes": true,
-      "exclude_regions_m": [
-        [
-          9.3,
-          2.0,
-          11.53,
-          2.49
-        ]
-      ],
-      "exclude_note": "The drawing is the P-38F; the J-25 deep chin intercooler/radiator intakes add 0.27 m below the F nose over s 0.55-2.25 (a 2.23 x 0.49 m band at the nose bottom). This is the only variant band; raw and band-excluded side IoU are both reported, the band-excluded number is the acceptance figure. The top has no variant band."
+      "mask_blob_min_px": 800,
+      "fill_holes": true
     },
     "top": {
-      "source": "build/blueprint-src/p38j/p38f-top-clean.png",
+      "source": "build/blueprint-src/p38j/p38l-base.png",
       "crop": [
-        40,
-        560,
-        3700,
-        3160
+        190,
+        680,
+        1730,
+        1790
       ],
-      "rotate": -90,
+      "rotate": 90,
       "length_m": 11.53,
       "span_m": 15.85,
-      "open_mask_px": 7,
-      "mask_blob_min_px": 300,
+      "open_mask_px": 5,
+      "mask_blob_min_px": 400,
       "fill_holes": true,
       "mask_erase_m": [
         [
-          1.15,
-          6.1,
-          5.92,
-          7.2
-        ],
-        [
-          1.15,
-          8.65,
-          5.92,
-          10.15
+          1.3,
+          6.02,
+          5.5,
+          9.83
         ]
       ],
-      "mask_erase_note": "The P-38's open bay between the booms, behind the wing, is enclosed in the plan by the wing, booms and tailplane and is crossed by two drawing construction lines; the flood fill counts the enclosed pockets as aircraft. These two 4.77 x 1.40 m boxes remove only the open bay on each side of the central-nacelle tail (the nacelle, booms and tailplane stay).",
-      "close_px": 5
+      "mask_erase_note": "The P-38's bay between the booms behind the wing is open air: the wing trailing edge, the two booms and the tailplane leading edge close it on the drawing and the flood fill counts the enclosed pocket as aircraft. This one 4.20 x 3.81 m box clears the bay from the wing trailing edge (s 6.0) to the tailplane leading edge (s 10.2), between the boom inner edges (+-1.9 m); the booms, tailplane and fins stay. x is metres from the left (tail) edge."
     }
+  },
+  "clean": {
+    "input": "docs/art/reference/p38j/P-38L_AN01-75FF-2_p2.png",
+    "output": "build/blueprint-src/p38j/p38l-base.png",
+    "ops": [
+      {
+        "rect": [
+          700,
+          380,
+          785,
+          560
+        ],
+        "why": "erase the main landing-gear strut and wheel drawn below the nacelle at s 4.4-4.6 (this general arrangement shows the gear down; the model silhouette is rendered gear-up)"
+      },
+      {
+        "rect": [
+          623,
+          204,
+          653,
+          223
+        ],
+        "why": "erase the short M.A.C./dimension leader that touches the top of the canopy at s ~3.4-3.6; without it the flood fill climbs ~0.15 m above the canopy outline on the side view. The rect stops at y 223, above the canopy top line (y ~224), so the drawn canopy is untouched"
+      }
+    ]
   }
 }
