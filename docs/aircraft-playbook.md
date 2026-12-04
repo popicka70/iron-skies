@@ -1247,6 +1247,31 @@ is **31 MB**.
     This is the tier-B fallback with the contract nodes, not a tier-A hero
     frame.
 
+67. **A recognition card can be too stylised to be the shape authority; measure the
+    drawing itself against the published angles first.** The Me 262 A-1a was first
+    lofted from a public-domain *army-navy recognition* panel and scored 0.932/0.936 -
+    and still read as a straight, constant-chord plank, because the card itself draws a
+    ~15 deg outer leading edge (0.92 m over 3.4 m; 9 deg root-to-tip), short nacelle
+    pods and a rectangular tailplane against the published 18.5 deg, 3.9 m nacelle with
+    a 1.5 m forward lip and tapered 3.8 m tail. **A high IoU against a bad drawing is
+    not acceptance.** Before lofting, measure on the mask: outer leading-edge sweep,
+    trailing-edge sweep, root/tip chord, nacelle length and forward lip, tailplane span
+    and taper, and the drawn span/length ratio; compare each with the published figures
+    (Radinger & Schick 1996; the Kookaburra technical manual dimensions table). If two
+    or more disagree by more than a few percent, find another drawing - a recorded
+    CC BY-SA general arrangement (ADR-0010 exception, as for the Bf 109 G-6 and Ar 234)
+    beats an honest model of a dishonest drawing. Record the measured numbers and the
+    licence search (what was checked and rejected) in `aircraft-references.md` and the
+    sibling `.LICENSE`.
+68. **A `Curve` anchor at a station that still has a raw sample is silently ignored
+    when the raw value is larger.** `aircraft_blueprint.Curve` sorts `(y, value)` pairs,
+    so an anchor written at the same y as a retained raw sample competes by value, not
+    by intent: `(3.85, 0.03)` followed by `(3.85, 0.138)` keeps 0.138. That is why the
+    Me 262's nose half-width stayed at the smoothed mask value instead of the hand
+    anchor. Put anchors **inside** a `windows` range (the window removes the raw samples)
+    or at a station with no raw sample; when an anchor and a sample disagree, check the
+    curve's own `ys`/`vs` tail, not just the final IoU.
+
 ---
 
 ## 10. References
