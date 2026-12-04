@@ -27,6 +27,8 @@ west_towers_m = 142.0
 west_spire = true
 west_tower_side = "north"
 style = "gothic"
+model = "strasbourg-cathedral"
+model_heading_deg = 52.33
 
 [[landmark]]
 id = "freiburg-minster"

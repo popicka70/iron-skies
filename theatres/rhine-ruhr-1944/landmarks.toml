@@ -146,12 +146,14 @@ kind = "cathedral"
 source = "osm"
 # `way/4532022` (building=cathedral, height=157.38, wikidata Q4176).
 osm = "way/4532022"
-# Nave vault 43 m, roof ridge ≈ 61 m (reasoned); the twin west spires are
-# 157.38 m (OSM height tag, Wikipedia de:Kölner Dom). The cathedral stood,
-# damaged but with both spires, above the ruined city in 1944.
+# Cathedral chapter, Der Dom in Zahlen: vault 43.35 m; west spires 157.22
+# and 157.18 m. Roof ridge ≈ 61 m (estimate). Both spires stood in 1944.
 height_m = 61.0
-west_towers_m = 157.38
+west_towers_m = 157.22
+crossing_m = 109.12
 style = "gothic"
+model = "cologne-cathedral"
+model_heading_deg = 80.45
 
 [[landmark]]
 id = "aachen-cathedral"
