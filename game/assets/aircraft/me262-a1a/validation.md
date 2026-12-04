@@ -8,50 +8,101 @@ and [`docs/assets-and-licensing.md`](../../../docs/assets-and-licensing.md).
 
 ## 1. Drawing, licence and geometry
 
-* **Drawing:** *U.S. Army-Navy Journal of Recognition*, September–December 1944,
-  page 11, "ME-262" panel (U.S. War and Navy Departments, Bureau of
-  Aeronautics), **public domain** (17 U.S.C. § 105). Committed as a 300 dpi page
-  crop with a sibling `.LICENSE`; the plan is a symmetric solid silhouette and
-  the side a level gear-up elevation. No public-domain exception is needed.
-* **Masks:** flood fills of the drawing's own solid ink; no typed
-  `silhouette_polygon`, no variant band. Per-view `close_px` (side 10, top 8)
-  seals the white wing/canopy detail lines; `fill_holes` fills the enclosed
-  panel lines; the only clean op erases the top plan's tail cone from the side
-  crop (50 × 30 px = 0.35 × 0.21 m at 141 px/m). The plan is de-rotated +1.1°
-  to remove the drawing's slight port/starboard skew. Proof images:
-  `build/blueprint/me262-a1a/me262-a1a-mask-on-source-{side,top}.png`.
-* **IoU (honest masks):** side **0.936** (outline mean 3.2 cm, p95 16 cm), top
-  **0.932** (10.8 cm, p95 22 cm). Both gate views pass 0.93.
-* **Dimensions (published).** Span 12.51–12.65 m (the 1944 sheet prints 40 ft
-  3 in = 12.27 m; the model uses the published 12.60 m), length 10.60 m,
-  height 3.83 m to the fin top on the tricycle gear, wing area 21.7 m², empty
-  3,795 kg, normal loaded 6,473 kg, maximum 7,130 kg.
-* **Airframe.** Triangular-section ("shark") fuselage: flat wide bottom at
-  0.42 of the depth, superellipse exponents 2.55 upper / 3.10 lower; width
-  1.56 m over the wing (half-width windowed 1.0–6.0 m and 8.0–10.6 m), depth
-  1.36 m. A-1a production wing with the straighter inner leading edge and the
-  drawn outer leading-edge sweep (measured 19–20° between |x| 3.0 and 6.3 m,
-  the brief's 18.5°); root chord ~2.4 m, tip chord ~1.4 m. Two Jumo 004B
-  nacelles on ±2.00 m axes, intake bullet (Riedel starter cone) and exhaust
-  cone with the variable-nozzle bullet. Tailplane ±2.36 m set high on the fin
-  root (z +0.40 m); fin top z +1.81 m with the horn-balanced rudder. LOD0
-  26,176 triangles, GLB 3.76 MB, 4K albedo 2.0 MB + 2K AO 1.0 MB.
+* **Drawing (rework round 1):** the Voytek S three-view, *Messerschmitt Me 262
+  Schwalbe 3D drawing* (Wikimedia Commons, 2006), **CC BY-SA 3.0 recorded
+  exception** (the bundle ships CC BY-SA 4.0): committed as a 5600 x 3960
+  2-colour raster with a sibling `.LICENSE`. The previous U.S. Army-Navy
+  *Journal of Recognition* (1944) panel is public domain but a crude wartime
+  sketch - measured on its own flood-filled mask its outer wing leading edge
+  sweeps 0.92 m over 3.4 m (15 deg) against the published 18.5 deg, with short
+  nacelles and a rectangular tailplane - and the model built from it read as a
+  straight-winged plank. No usable public-domain dimensioned three-view of the
+  production A-1a exists (the 1945 Polish recognition card prints 12.27 m span
+  / 10.87 m length; the 1946 USAAF pilot's handbook has no GA drawing; the T-2
+  *Evaluation of the Me-262* F-TR-1133-ND, ADA800524, is not retrievable from
+  DTIC; German Flugzeug-Handbuch drawings are not PD in the US). The full
+  search and the licence reasoning are in `docs/art/aircraft-references.md`.
+* **Masks:** flood fills of the drawing's own closed outlines; no typed
+  `silhouette_polygon`, no variant band. Three documented clean sources erase
+  only the neighbouring views' ink from each crop, the drawn extended nose and
+  main gear below the belly (gear-up score, lesson 49), the under-fuselage
+  pitot stub, the canopy-to-fin aerial wire (which otherwise seals the spine
+  triangle) and ink the canopy glazing interior (lesson 3). Proof images:
+  `build/blueprint/me262-a1a/me262-a1a-mask-on-source-{side,top,front}.png`.
+* **IoU (honest masks):** side **0.968** (outline mean 2.1 cm, p95 8.0 cm),
+  top **0.974** (4.9 cm, p95 11.0 cm); front 0.677 reported only (the front
+  view draws the extended gear, which the score renders gear-up). Both gate
+  views pass 0.93. Before this rework: 0.936 / 0.932 against the sketch.
+* **Dimensions measured on the drawing.** Outer-panel leading-edge sweep
+  **19.0 deg** (published 18.5 = 18 deg 35'), trailing edge 3.8 deg (nearly
+  straight: 5.34 m at the nacelle station to 5.66 m at the tip), root chord
+  2.57 m, tip chord 0.96 m, drawn planform area 22.1 m² (+2 % on the published
+  21.7 m²), dihedral 5.75 deg (5 deg 45'); nacelle 3.97 m long (s 2.14-6.11)
+  with the intake lip **1.55 m ahead** of the wing leading edge; horizontal
+  tail 3.82 m span against the published 3.75 m (12 ft 3-3/4 in). The published
+  scale set: span 12.60 m (12.51-12.65), length 10.60 m, height 3.83 m, wing
+  area 21.7 m², root chord 2.54 m (8 ft 4 in), tip chord 0.855 m (2 ft 9-3/4
+  in), fuselage maximum width 1.68 m (5 ft 6 in), main wheel track 2.32 m
+  (Spurweite; the drawing's front view measures ~2.6 m).
+* **Airframe (part bounding boxes printed by `ME262_BOUNDS=1`).**
+  - Fuselage: `-0.853..0.853 / -6.700..3.830 / -0.850..0.745` = 1.71 m wide
+    (published 1.68; the drawn 1.96 m at s 3 is the wing-root fairing, modelled
+    by the wing), depth 1.60 m; triangular "shark" section with the flat wide
+    bottom at 0.42 of the depth (superellipse exponents 2.55 upper / 3.10
+    lower).
+  - Wing: `-6.300..6.300 / -1.819..0.920 / -0.818..-0.053` = 12.60 m span,
+    root chord 2.57 m at the drawing's root station, tip chord 0.96 m, LE
+    19.0 deg outboard and 19.8 deg inboard (the A-1a's leading-edge extension),
+    NACA 00011 root / 00009 tip thickness (0.11 / 0.09), 5.75 deg dihedral.
+  - Tailplane: `-1.910..1.910 / -6.350..-4.970 / 0.418..0.542` = 3.82 m span,
+    1.38 m root chord, rounded tips, at z +0.48 (high on the fin root).
+  - Fin: `-0.208..0.208 / -6.690..-4.380 / 0.137..1.810` = 2.31 m chord at the
+    base, top z +1.81 (3.825 m above the ground); rudder with the horn balance.
+  - Nacelle L: `-2.700..-1.820 / -2.260..1.710 / -1.444..-0.446` = 0.88 m
+    wide, 3.97 m long, axis |x| 2.26, centre z -0.945; Riedel starter intake
+    bullet and exhaust cone with the variable-nozzle bullet.
+  - Canopy: `-0.314..0.314 / -1.010..0.490 / 0.535..0.852` = 0.63 m wide,
+    1.50 m long, apex z +0.85.
+  - Nose gun-bay fairing 0.44 x 0.74 x 0.24 m under the nose (the drawing's
+    rectangular panel) with the four ejection chutes.
+* **LOD0** 26,148 triangles, GLB **3.49 MB**, 45 meshes, 4K albedo (4096²,
+  non-black 0.701) + 2K AO; LOD1/LOD2 0.38/0.18 MB; 951 px impostor (880 px
+  aircraft). Package directory 9.4 MB including the Godot-extracted copies.
 
 ## 2. Model frame, gear and take-off stance
 
-The model origin is the real CoG at a stated **26.5 % MAC** (s 3.85 m; the
-exposed root LE is s 2.59 m and the taper gives MAC 1.90 m). The published
-3.83 m height puts the ground 2.015 m below the origin; all three wheel bottoms
-sit on that line. Tier-A contract nodes (`Canopy`, `CockpitInterior`) exist;
-the cockpit is the simple fallback tub because column 7 is deferred.
+The model origin is the CoG station s 3.85 m, kept from the accepted
+flight-model data (the gear contacts and the validated take-off are defined in
+that frame). On the new planform that station is **15 % MAC** (MAC 1.89 m with
+its leading edge at s 3.57 m, from root chord 2.57 / tip 0.96 / 19 deg sweep),
+not the 26.5 % of the old, too-slender planform; the earlier 26.5 % note was
+for a MAC that the accurate drawing does not support. The origin was not moved
+because the FDM, gear contacts and take-off are accepted with this frame.
+The published 3.83 m height puts the ground at z -2.015; all three wheel
+bottoms sit on that line (`GROUND_Z = -2.015`).
+
+Tier-A contract nodes (`Canopy`, `CockpitInterior`) exist; the cockpit is the
+simple fallback panel/coaming + tub because column 7 is deferred. The per-id
+cockpit eye in `Main.cs` is `(0.55, 0.76)` - 0.55 m aft of the origin and at
+z +0.76, i.e. 0.09 m under the drawn canopy top and above the panel top - after
+the vertical frame moved (the old +0.55 eye sat inside the new canopy's front
+glass and showed it as a dark slab).
 
 | Leg | Body x (m) | y (m) | z down (m) | spring N/m | braked |
 | --- | ---: | ---: | ---: | ---: | --- |
-| Main L/R | −0.95 | ±1.80 | 2.015 | 420 000 | yes |
+| Main L/R | -0.95 | ±1.80 | 2.015 | 420 000 | yes |
 | Nose (steerable, unbraked) | +2.50 | 0.0 | 2.015 | 200 000 | no |
 
-`GearSupportTests` and the levelled tricycle stance are covered by the shared
-gear checks; the visual wheels sit on the same contacts.
+**Known gap - main wheel track.** The accepted FDM gear has the mains at
+y ±1.80 (3.60 m track) and the visual wheels sit on those contacts. The
+published Spurweite is 2.32 m and the drawing's front view measures ~2.6 m;
+the rework tried both (contacts and visual gear at ±1.16 and ±1.34): the
+15 m take-off distance stays 1,309-1,311 m, but the lift-off moves from
+749 m / 55.3 m/s to 926-927 m / 61.4 m/s (10 % above the Pilot's Notes
+190-200 km/h band) because the narrower track makes the sim's lateral tyre
+scrub dominate the scripted pilot's corrections. Since the take-off is
+accepted, the contacts, the visual wheels and the take-off are left unchanged
+and the track is recorded here as an open item for a ground-model pass.
 
 ## 3. Weights
 
@@ -137,7 +188,10 @@ harness, 6,473 kg, rotate 52 m/s, 14° target pitch, take-off flaps 0.4:
 | 15 m AGL | **1,306 m** | 69.6 m/s | 43 s |
 
 Finish tick 10,357, state hash `DC3B9A2939A8E814`, max bank 7.09°, heading
-error 3.06°. The **Pilot's Notes on Me 262** (Flugkapitän Wendel, A.I.2(g),
+error 3.06°. Re-run after the round-1 shape rebuild (new drawing, wing, tail,
+nacelles): identical 749 m / 1,306 m / 43 s and the same hash - the visual
+geometry does not touch the flight model. The default (Spitfire) take-off is
+also unchanged at 612 m, hash `CA807B7A96EA1777`. The **Pilot's Notes on Me 262** (Flugkapitän Wendel, A.I.2(g),
 25 May 1945) give the lift-off speed as 190–200 km/h at 6,700 kg — the model's
 199 km/h matches. The commonly quoted **~1,000 m** is the ground run; the
 model's ground run is 749 m (−25 %), while the **15 m** distance is 1,306 m
@@ -181,9 +235,20 @@ added to `game/assets/stores/stores.json`.
 * **Engine cross-check:** [IL-2 Sturmovik museum, Me 262 A](https://il2sturmovik.com/museum/fighters/me-262/)
   (Jumo 004B-1 810 / 530 / 385 kgf at 0 / 6 / 9 km; 20 / 11 / 5.5 m/s climb) —
   a simulator's engine table, used only as a secondary check.
+* **Shape sources:** Voytek S, *Messerschmitt Me 262 Schwalbe 3D drawing*
+  (Wikimedia Commons, 2006, CC BY-SA 3.0); W. Radinger & W. Schick, *Me 262*
+  (1996) for the 18.5 deg outer-panel sweep and the V6-onward swept inner
+  leading edge; Kookaburra Technical Publications, *Messerschmitt Me 262
+  Described, Part 1* (1972) for the published dimensions table (root/tip chord,
+  tailplane span, fuselage width, dihedral, wheel track).
 * **Estimates:** `CD0`, `e`, `CLmax`, the static margin, the inertias and the
   ram slope are estimates shaped to the anchors and marked as such above.
 * **Gaps:** the ground run is 25 % shorter than the commonly quoted 1,000 m
-  (the 15 m figure is +0.5 %); the turn is reported, not gated; the ram curve
-  is still first-order; the ceiling is a 0.5 m/s definition. Column 7 (hero
+  (the 15 m figure is +0.5 %); the main wheel track is the accepted 3.60 m
+  against the published 2.32 m (see section 2); the turn is reported, not
+  gated; the ram curve is still first-order; the ceiling is a 0.5 m/s
+  definition; the drawing's side view draws the tailplane as a planform oval
+  at the fin root, so ~0.3 m² of the side mask (the oval band) has no
+  counterpart in a true side silhouette and shows as red in the overlay; the
+  drawn front view's extended gear is likewise not scored. Column 7 (hero
   cockpit) is open by the brief.
