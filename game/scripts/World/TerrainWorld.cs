@@ -61,9 +61,20 @@ public sealed partial class TerrainWorld : Node3D
     private RenderOrigin? _renderOrigin;
     private WaterMask? _waterMask;
     private Texture2D? _waterMaskTexture;
+    private Texture2D? _orthoTexture;
     private MeshInstance3D? _seaNode;
+    private ShaderMaterial? _seaMaterial;
+    private ShaderMaterial? _riverMaterial;
     private CarvedTerrain? _profiledTerrain;
+    private WaterwayData? _waterwayData;
     private WaterwayStreamer? _waterways;
+    private Vector3 _sunDirection = new(-0.426f, 0.669f, 0.609f);
+    private Color _sunColour = new(1.0f, 0.94f, 0.82f);
+    private float _sunEnergy = 1.4f;
+    private Color _skyTop = new(0.15f, 0.32f, 0.62f);
+    private Color _skyHorizon = new(0.68f, 0.76f, 0.84f);
+    private double _windSpeedMs = 2.5;
+    private double _windFromDegrees = 225.0;
     private (ImageTexture Texture, Vector4 Rect)? _inlandMask;
     private string _textureDirectory = "";
     private Vector3 _focus;
@@ -98,9 +109,9 @@ public sealed partial class TerrainWorld : Node3D
         {
             _profiledTerrain = carved;
             _inlandMask = waterways.CreateInlandMask();
+            _waterwayData = waterways;
             _waterways = new WaterwayStreamer { Name = "Waterways" };
             AddChild(_waterways);
-            _waterways.Build(waterways);
         }
         _mapSizeMeters = (int)Math.Round(2.0 * map.HalfExtent);
         _mapHalfMeters = map.HalfExtent;
@@ -110,6 +121,11 @@ public sealed partial class TerrainWorld : Node3D
         _baseStepMeters = Math.Max(
             MinBaseStepMeters, (_mapSizeMeters + MaxBaseQuads - 1) / MaxBaseQuads);
         _material = CreateMaterial(map, _textureDirectory);
+        if (_waterways is not null && _waterwayData is not null)
+        {
+            _riverMaterial = CreateWaterMaterial();
+            _waterways.Build(_waterwayData, _riverMaterial);
+        }
         ConfigureInsets();
         GD.Print($"Terrain: {_mapSizeMeters / 1000} km, {_chunksPerAxis}×{_chunksPerAxis} "
                  + $"chunks, "
@@ -645,6 +661,7 @@ public sealed partial class TerrainWorld : Node3D
 
         Texture2D? ortho = LoadTexture($"{directory}/{map.Meta.OrthoFile}");
         Texture2D? landcover = LoadTexture($"{directory}/{map.Meta.LandcoverFile}");
+        _orthoTexture = ortho;
         if (ortho is not null)
         {
             material.SetShaderParameter("ortho_tex", ortho);
@@ -670,6 +687,86 @@ public sealed partial class TerrainWorld : Node3D
         material.SetShaderParameter("map_rect", MapRect());
         ApplyWaterMask(material);
         return material;
+    }
+
+    /// <summary>Water material shared by the pack surfaces and the legacy ribbons.</summary>
+    public ShaderMaterial? WaterMaterial => _riverMaterial;
+
+    private ShaderMaterial CreateWaterMaterial()
+    {
+        var material = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/river.gdshader"),
+        };
+        (Texture2D fine, Texture2D broad) = WaterNormals.Get();
+        material.SetShaderParameter("normal_a", fine);
+        material.SetShaderParameter("normal_b", broad);
+        ApplyWaterEnvironment(material);
+        ApplyWaterOrtho(material);
+        return material;
+    }
+
+    private static void ApplyWaterNormals(ShaderMaterial material)
+    {
+        (Texture2D fine, Texture2D broad) = WaterNormals.Get();
+        material.SetShaderParameter("normal_a", fine);
+        material.SetShaderParameter("normal_b", broad);
+    }
+
+    private void ApplyWaterEnvironment(ShaderMaterial material)
+    {
+        material.SetShaderParameter("sun_direction", _sunDirection);
+        material.SetShaderParameter("sun_color", _sunColour);
+        material.SetShaderParameter("sun_energy", _sunEnergy);
+        material.SetShaderParameter("sky_top", _skyTop);
+        material.SetShaderParameter("sky_horizon", _skyHorizon);
+        double rad = _windFromDegrees * Math.PI / 180.0;
+        // Meteorological "from" direction -> world XZ direction the air moves to.
+        material.SetShaderParameter("wind_dir", new Vector2(
+            (float)-Math.Sin(rad), (float)Math.Cos(rad)));
+        material.SetShaderParameter("wind_speed", (float)_windSpeedMs);
+    }
+
+    private void ApplyWaterOrtho(ShaderMaterial material)
+    {
+        if (_orthoTexture is null)
+        {
+            material.SetShaderParameter("ortho_enabled", 0.0f);
+            return;
+        }
+        material.SetShaderParameter("ortho_tex", _orthoTexture);
+        material.SetShaderParameter("ortho_rect", MapRect());
+        material.SetShaderParameter("ortho_enabled", 1.0f);
+    }
+
+    /// <summary>
+    /// Matches the water shading to the scene sky and sun (called by the game after
+    /// the environment is built).
+    /// </summary>
+    public void SetSkyAndSun(
+        Vector3 sunDirection, Color sunColour, float sunEnergy,
+        Color skyTop, Color skyHorizon)
+    {
+        _sunDirection = sunDirection.Normalized();
+        _sunColour = sunColour;
+        _sunEnergy = sunEnergy;
+        _skyTop = skyTop;
+        _skyHorizon = skyHorizon;
+        if (_riverMaterial is not null)
+            ApplyWaterEnvironment(_riverMaterial);
+        if (_seaMaterial is not null)
+            ApplyWaterEnvironment(_seaMaterial);
+    }
+
+    /// <summary>Surface wind for wind-driven lake and sea ripples (visual only).</summary>
+    public void SetWind(double speedMetresPerSecond, double fromDirectionDegrees)
+    {
+        _windSpeedMs = Math.Max(0.0, speedMetresPerSecond);
+        _windFromDegrees = fromDirectionDegrees;
+        if (_riverMaterial is not null)
+            ApplyWaterEnvironment(_riverMaterial);
+        if (_seaMaterial is not null)
+            ApplyWaterEnvironment(_seaMaterial);
     }
 
     private void ApplyWaterMask(ShaderMaterial material)
@@ -712,6 +809,10 @@ public sealed partial class TerrainWorld : Node3D
         ApplyWaterMask(_material);
         if (_seaNode?.MaterialOverride is ShaderMaterial seaMaterial)
             ApplyWaterMask(seaMaterial);
+        if (_seaMaterial is not null)
+            ApplyWaterOrtho(_seaMaterial);
+        if (_riverMaterial is not null)
+            ApplyWaterOrtho(_riverMaterial);
         // Force the inset pass to re-apply its rects instead of early-returning on
         // the unchanged inset key.
         _insetKey = "";
@@ -950,36 +1051,25 @@ public sealed partial class TerrainWorld : Node3D
 
     private void AddWaterPlane()
     {
-        Material material;
-        if (_waterMaskTexture is not null || _inlandMask is not null)
+        var shaderMaterial = new ShaderMaterial
         {
-            var shaderMaterial = new ShaderMaterial
-            {
-                Shader = GD.Load<Shader>("res://assets/shaders/water_plane.gdshader"),
-            };
-            ApplyWaterMask(shaderMaterial);
-            // Curvature matches the far terrain in the default mode. The legacy
-            // diagnostic keeps the old flat sea so before/after captures differ
-            // only by this workstream.
-            shaderMaterial.SetShaderParameter("curvature", _legacyFar ? 0.0f : 1.0f);
-            material = shaderMaterial;
-        }
-        else
-        {
-            material = new StandardMaterial3D
-            {
-                AlbedoColor = new Color(0.018f, 0.052f, 0.072f, 0.62f),
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                Roughness = 0.10f,
-                Metallic = 0.10f,
-            };
-        }
+            Shader = GD.Load<Shader>("res://assets/shaders/water_plane.gdshader"),
+        };
+        ApplyWaterNormals(shaderMaterial);
+        ApplyWaterMask(shaderMaterial);
+        ApplyWaterEnvironment(shaderMaterial);
+        ApplyWaterOrtho(shaderMaterial);
+        // Curvature matches the far terrain in the default mode. The legacy
+        // diagnostic keeps the old flat sea so before/after captures differ
+        // only by this workstream.
+        shaderMaterial.SetShaderParameter("curvature", _legacyFar ? 0.0f : 1.0f);
+        _seaMaterial = shaderMaterial;
 
         _seaNode = new MeshInstance3D
         {
             Name = "Sea",
             Mesh = BuildSeaMesh(),
-            MaterialOverride = material,
+            MaterialOverride = shaderMaterial,
             Position = new Vector3(0.0f, 0.3f, 0.0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };

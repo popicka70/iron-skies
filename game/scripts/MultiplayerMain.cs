@@ -61,6 +61,7 @@ public sealed partial class MultiplayerMain : Node3D
     private StoreVisual _storeVisual = null!;
     private Camera3D _camera = null!;
     private Godot.Environment _environment = null!;
+    private DirectionalLight3D? _sun;
     private ViewRangeController _viewRange = null!;
     private Label _hud = null!;
 
@@ -760,19 +761,28 @@ public sealed partial class MultiplayerMain : Node3D
         _environment = environment;
         AddChild(new WorldEnvironment { Environment = environment });
 
-        AddChild(new DirectionalLight3D
+        var sun = new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-42.0f, -35.0f, 0.0f),
             LightEnergy = 1.4f,
             ShadowEnabled = true,
             DirectionalShadowMaxDistance = 8000.0f,
-        });
+        };
+        _sun = sun;
+        AddChild(sun);
 
         _worldRoot = new Node3D { Name = "WorldRoot" };
         AddChild(_worldRoot);
         _terrain = new TerrainWorld();
         _terrain.Build(_map, _terrainDirectory, _patchManager, _waterMask);
         _terrain.SetRenderOrigin(_renderOrigin);
+        if (_sun is not null)
+        {
+            _terrain.SetSkyAndSun(
+                _sun.GlobalTransform.Basis.Z.Normalized(),
+                new Color(1.0f, 0.94f, 0.82f), 1.4f,
+                new Color(0.15f, 0.32f, 0.62f), new Color(0.68f, 0.76f, 0.84f));
+        }
         _worldRoot.AddChild(_terrain);
         _osm = new OsmDetail();
         _osm.Build(_map, _terrainOsmPath);
@@ -786,7 +796,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         var rivers = new RiverNetwork();
         _worldRoot.AddChild(rivers);
-        rivers.Build(_map, _riverData);
+        rivers.Build(_map, _riverData, _terrain.WaterMaterial);
         _terrain.Prewarm(new Vector3(0.0f, (float)_map.HeightAt(0, 6000) + 1500.0f, -6000.0f));
 
         _playerVisual = new AircraftVisual();
@@ -1487,6 +1497,9 @@ public sealed partial class MultiplayerMain : Node3D
             _ground.HeightAt(_localSim.State.Position.X, _localSim.State.Position.Y));
         _localSim.WindVelocityEnu = _weatherPreset.WindAt(agl);
         _localSim.TurbulenceIntensity = _weatherPreset.TurbulenceAt(agl);
+        // Water ripples follow the same surface wind (visual only).
+        _terrain.SetWind(
+            _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
     }
 
     private static string? ReadOption(string name)
