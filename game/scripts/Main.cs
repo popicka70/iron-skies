@@ -5231,8 +5231,10 @@ public partial class Main : Node3D
                 // Ar 234 B-2: the glazed nose cockpit sits ~3.55 m ahead of the CoG.
                 "ar234-b2" => (-3.55f, 0.55f),
                 // Me 262 A-1a: tier-A airframe with column 7 deferred; the fallback
-                // tub sits under the canopy ~0.55 m aft of the CoG.
-                "me262-a1a" => (0.55f, 0.55f),
+                // tub sits under the low canopy ~0.55 m aft of the CoG. The canopy
+                // top there is z +0.845 m and the sill +0.62 m, so the eye sits
+                // +0.76 m (0.09 m under the glass, above the panel top +0.655 m).
+                "me262-a1a" => (0.55f, 0.76f),
                 "p51d-25" when heroCockpit => (0.10f, 0.748f),
                 "p47d-25" when heroCockpit => (0.16f, 0.485f),
                 "typhoon-1b" when heroCockpit => (0.27f, 0.660f),
