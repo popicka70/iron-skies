@@ -531,7 +531,11 @@ For the Bf 109 G-6, run `python3 tools/blender/fighter_dial_atlas.py bf109-g6
 "$scratch/dials.png"` and use `tools/blender/build_bf109_cockpit.py` in the
 same Blender command. Its hood uses the exterior profile and keeps the
 existing Erla bows in `ExteriorStatic`, with new inner seals and armour in
-the cockpit GLB. No exterior export is needed.
+the cockpit GLB. No exterior export is needed. The K-4 starts from that fit
+(`build_bf109_k4_cockpit.py`); its bows sample the exterior canopy ring at 19
+points and the windscreen-armour corners take the ring z, which is the
+difference between the G-6's 11 cm-floating flat trapezoid and the K-4's
+4.8 mm frame gate (lesson 52).
 
 ---
 
@@ -1026,6 +1030,39 @@ is **31 MB**.
     not also paint the tailplane, lesson 27). Otherwise the discs and the
     painted markings double up, and the discs cannot carry a Type B/C
     hierarchy or a masked serial panel.
+
+52. **A flat canopy trapezoid floats off a curved exterior hood.** The K-4
+    cockpit first reused the G-6 four-corner windscreen/hood panes; the roof
+    corners sat 11 cm above the LOD0 canopy surface because the exterior is a
+    curved ring, not a flat roof. Sample the exterior `canopy_ring` at the bow
+    station (19 points, the same count as the exterior loft) for the cockpit
+    bows and sill rails, and take the windscreen armour corners' z from the
+    ring at their x. The measured frame/pane-to-exterior-surface distance fell
+    to 4.8 mm (target <= 10 mm). Measure with a BVH against the exterior canopy
+    *surface*, not vertex-to-vertex, and report the max; a vertex KD-tree reads
+    cm because the exterior mesh is coarse.
+53. **A drawn control-surface gap can split a fin/rudder mask.** The K-4 side
+    view draws the rudder as a separate outline; the flood fill left a white
+    hinge gap and the model (a continuous fin/rudder) scored blue there.
+    `views.side.close_px 8` sealed only that view and took side IoU from 0.925
+    to 0.935. Check the mask-on-source at the hinge and keep per-view closing.
+54. **The fin builder's hinge filter can truncate a tall fin.** `build_fin`
+    keeps only side rows whose trailing edge is aft of `RUDDER_HINGE_S+0.05`.
+    On the K-4 the top rows (TE 8.39-8.55 m) vanished behind a hinge at 8.50 m;
+    the fin top was 8 cm low and the fin cap was red in the overlay. Put the
+    hinge forward of the top trailing edge (8.30 m here) and check the fin bbox
+    and the rendered height, not only the side IoU.
+55. **A take-off test inherits the user's `start_location`.** The first K-4
+    run started at `capital-paris` (shared Godot user settings left by another
+    lane) and drove across the apron. Check `[start] airfield` in the log, set
+    `start_location="airfield"` for the run, and restore the user file
+    afterwards; never commit it.
+56. **The gallery batch always captures every aircraft.** `--gallery-aircraft`
+    selects the starting type but `--gallery-shot-all` loops the whole list; a
+    full run is 17 x 9 shots and will time out on a shared machine. For a
+    one-type review, limit the loop (temporarily) and **rebuild the C# assembly**
+    after editing `Gallery.cs`: Godot otherwise runs the stale loop and writes
+    every type.
 
 ---
 
