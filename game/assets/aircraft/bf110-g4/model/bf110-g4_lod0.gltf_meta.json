@@ -1,0 +1,78 @@
+{
+  "id": "bf110-g4",
+  "source": "bf110-g4_lod0.glb",
+  "bounds": {
+    "min": [
+      -8.135,
+      -8.02,
+      -1.75
+    ],
+    "max": [
+      8.135,
+      4.972,
+      1.525
+    ],
+    "size": [
+      16.27,
+      12.992,
+      3.275
+    ]
+  },
+  "expected_span_m": 16.27,
+  "expected_length_m": 13.05,
+  "triangles": 24694,
+  "objects": 34,
+  "meshes": 27,
+  "materials": [
+    "airframe",
+    "dark",
+    "frame",
+    "glass",
+    "metal",
+    "spinner",
+    "tyre"
+  ],
+  "images": [
+    "bf110_g4_camo_ao",
+    "bf110_g4_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "GearAxleL",
+    "GearAxleR",
+    "GearHubL",
+    "GearHubR",
+    "GearLegL",
+    "GearLegR",
+    "GearMainL",
+    "GearMainR",
+    "GearTail",
+    "GearTailLeg",
+    "GearTailWheel",
+    "GearWheelL",
+    "GearWheelR",
+    "PropellerBladesL",
+    "PropellerBladesR",
+    "PropellerL",
+    "PropellerR",
+    "Radar",
+    "RadarCrossbar",
+    "RadarDipole+0.36",
+    "RadarDipole+0.72",
+    "RadarDipole-0.36",
+    "RadarDipole-0.72",
+    "RadarStrut+0.36",
+    "RadarStrut-0.36",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}
