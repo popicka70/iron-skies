@@ -116,6 +116,19 @@ def build_body(exterior, mats):
         i = round(angle / 360 * 40)
         tube("VentralDoorSeam", [skin(s, offset=.004)[i] for s in
              (2.85, 3.0, 3.4, 3.9, 4.4, 4.9, 5.25)], .008, exterior, mats["seam"])
+    for sign in (-1, 1):
+        for x, station, h in ((.09, .09, .085), (.21, .19, .035)):
+            tube("NoseGunPort", [(sign * x, y(station - .025), h),
+                                 (sign * x, y(station + .14), h)],
+                 .026, exterior, mats["seam"])
+        for x in (.12, .26):
+            tube("BellyGunPort", [(sign * x, y(1.02), -.49),
+                                  (sign * x, y(1.62), -.63)],
+                 .032, exterior, mats["seam"])
+        x = sign * 3.76
+        tube("WingRack", [(x, y(s), h) for s, h in
+             ((2.93, .035), (3.17, -.095), (3.86, -.095), (4.11, -.02))],
+             .060, exterior, mats["metal"])
 
     canopy = empty("Canopy", (0, y(2.42), .72), exterior)
     # The windscreen is a separate, planar central panel between flat quarter
@@ -252,8 +265,8 @@ def build_engines(exterior, mats):
                     blade.append(ring)
                 if idx >= 5:
                     tip.append(ring)
-            blades += [loft("PropellerBlade", blade, exterior, mats["blade"], cap_end=False),
-                       loft("PropellerBladeTip", tip, exterior, mats["tip"], cap_start=False)]
+            blades += [loft("PropellerBlades", blade, exterior, mats["blade"], cap_end=False),
+                       loft("PropellerBladesTip", tip, exterior, mats["tip"], cap_start=False)]
         for blade in blades:
             parent_at(blade, prop)
 
