@@ -1067,6 +1067,19 @@ is **31 MB**.
     report that number rather than bending the wing to the published area — the
     aero table uses 18.30 m².
 
+54. **A visible-line side elevation can flood-fill as a hollow shell.** The ONI
+    Ju 52/3m side view looked solid in a thumbnail, but its mask was only the
+    ink outline: the profile returned three or four runs per station and the
+    mask area was **30.2 m²** for an aircraft whose solid side is **43.5 m²**.
+    The red mask-on-source edge follows the *inner* boundary of a hollow mask
+    too, so a quick look at the edge is not enough. Check an interior pixel
+    (mid-fuselage at z≈0) and the mask area against the bbox; if hollow, the
+    drawn outline has a drafting gap. A per-view `close_px` on the cropped view
+    seals it (36 post-upsample px at `upsample: 3` on the Ju 52 side), while the
+    same radius on the whole page would weld neighbouring views. The side IoU
+    went 0.507 → 0.942 after the fill; no typed `silhouette_polygon` and no
+    hand-inked interior were needed.
+
 ---
 
 ## 10. References
