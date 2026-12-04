@@ -216,6 +216,19 @@ Both produce thrust, torque (→ rolling moment on the airframe), slipstream, an
 `propellerInertiaKgM2` is declared — a gyroscopic precession moment `ω × L_prop` that
 couples pitch and yaw rate into a roll/yaw reaction (spec 0012 step 2).
 
+The power-limited model (`T = clamp(η·P/V_eff, 0, T_static)`, §4 *Multiple engines*)
+uses a constant propeller efficiency `η` by default. An optional per-engine
+**efficiency schedule** `propellerEfficiencySchedule` (rows `[J, η]` over the advance
+ratio `J = V/(n·D)`, linearly interpolated and clamped outside the table) replaces the
+constant with `η(J)` at the current rpm and propeller diameter, with a smooth (C1) blend
+into the static-thrust cap below 45 m/s so a schedule whose η→0 at J→0 still gives the
+static thrust at the start of the take-off roll. A real propeller's efficiency is zero at
+J=0, peaks near the design J and falls toward the windmill; a single constant (0.85)
+over-predicts the low-speed climb (the Spitfire XIV Griffon climbs at J≈0.62 where the
+Rotol five-blade is ~0.76, so the constant over-predicted the initial climb by 7.7 %).
+Absent the key the constant is used, byte-identical (every golden trajectory and take-off
+unchanged). The evaluation is deterministic and allocation-free.
+
 ### Multiple engines (spec 0011 S1, ADR-0012)
 
 `aircraft.json` may declare an optional `engines` array. Each entry has a body-frame
