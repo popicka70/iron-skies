@@ -380,6 +380,7 @@ public sealed partial class StructureStreamer : Node3D
     private readonly Dictionary<long, Node3D> _buildNodes = new();
     private readonly Dictionary<long, Resident> _resident = new();
     private readonly List<Landmark> _landmarks = new();
+    internal LandmarkPrecincts Precincts { get; } = new();
     private readonly HashSet<ulong> _landmarkKeys = new();
     private readonly Queue<Landmark> _pendingLandmarks = new();
     private readonly Dictionary<long, int> _requested = new();
@@ -572,10 +573,15 @@ public sealed partial class StructureStreamer : Node3D
             WarnConflictingSharedKey(pair.Value, "block");
         }
 
+        const string precinctPath = "res://assets/landmarks/precincts.tres";
+        var precinctData = ResourceLoader.Exists(precinctPath)
+            ? ResourceLoader.Load<LandmarkPrecinctData>(precinctPath) : null;
         foreach (Region region in regions)
         {
-            LoadLandmarks(region);
+            LoadLandmarks(region, precinctData);
         }
+        if (Precincts.Count > 0)
+            GD.Print($"Structures: {Precincts.Count} authored visual precinct(s)");
 
         _kit = StructureKit.BuildAll();
         _kitTriangles = new int[_kit.Length];
@@ -1142,7 +1148,7 @@ public sealed partial class StructureStreamer : Node3D
     /// 0010 P7). The file is written by build_structures.py next to manifest.json;
     /// a region without landmarks simply has no file.
     /// </summary>
-    private void LoadLandmarks(Region region)
+    private void LoadLandmarks(Region region, LandmarkPrecinctData? precinctData)
     {
         string path = $"{region.Directory}/landmarks.json";
         if (!FileAccess.FileExists(path))
@@ -1201,6 +1207,25 @@ public sealed partial class StructureStreamer : Node3D
                 _landmarkKeys.Remove(entry.Key);
                 GD.PushWarning($"Structures: landmark {entry.Id} has a malformed ring");
                 continue;
+            }
+
+            if (entry.Model is { } model && precinctData is not null && ValidModelPlacement(model)
+                && precinctData.Polygons.TryGetValue(model.Id, out Vector2[]? polygon) && polygon is not null
+                && ResourceLoader.Exists($"res://assets/landmarks/{model.Id}.glb", "PackedScene"))
+            {
+                double angle = (90.0 - model.Heading) * Math.PI / 180.0;
+                double c = Math.Cos(angle), s = Math.Sin(angle);
+                double e = (double)entry.Centre[0] + model.Offset[0];
+                double n = (double)entry.Centre[1] + model.Offset[1];
+                var precinct = new (double E, double N)[polygon.Length];
+                for (int i = 0; i < precinct.Length; i++)
+                {
+                    double x = polygon[i].X * model.Size[0];
+                    double y = polygon[i].Y * model.Size[1];
+                    precinct[i] = (e + x * c - y * s, n + x * s + y * c);
+                }
+                if (!Precincts.Add(precinct))
+                    GD.PushWarning($"Structures: landmark {entry.Id} has an invalid visual precinct");
             }
 
             _landmarks.Add(new Landmark
@@ -1387,13 +1412,16 @@ public sealed partial class StructureStreamer : Node3D
         GD.Print($"  coarse parts: {Describe(coarseParts)}");
     }
 
+    private static bool ValidModelPlacement(LandmarkModel model) =>
+        !string.IsNullOrEmpty(model.Id)
+        && System.Text.RegularExpressions.Regex.IsMatch(model.Id, @"\A[a-z0-9-]+\z")
+        && model.Size is [> 0, > 0] && Array.TrueForAll(model.Size, float.IsFinite)
+        && model.Offset is [_, _] && Array.TrueForAll(model.Offset, float.IsFinite)
+        && model.Heading >= 0 && model.Heading < 360;
+
     private bool TryBuildLandmarkModel(Landmark landmark, LandmarkModel model)
     {
-        if (string.IsNullOrEmpty(model.Id)
-            || !System.Text.RegularExpressions.Regex.IsMatch(model.Id, @"\A[a-z0-9-]+\z")
-            || model.Size is not [> 0, > 0] || !Array.TrueForAll(model.Size, float.IsFinite)
-            || model.Offset is not [_, _] || !Array.TrueForAll(model.Offset, float.IsFinite)
-            || !(model.Heading >= 0 && model.Heading < 360))
+        if (!ValidModelPlacement(model))
         {
             GD.PushWarning($"Structures: landmark {landmark.Id} has invalid model placement; using recipe");
             return false;
@@ -1962,7 +1990,7 @@ public sealed partial class StructureStreamer : Node3D
         float[] buffer = job.Buffers[roof];
         double east = originEast + record.East;
         double north = originNorth + record.North;
-        if (Airfield.IsInClearZone(east, north, AirfieldMargin))
+        if (Airfield.IsInClearZone(east, north, AirfieldMargin) || Precincts.Contains(east, north))
         {
             // Zero-scale instance: keeps buffer layout simple, draws nothing.
             Array.Clear(buffer, slot * FloatsPerInstance, FloatsPerInstance);
@@ -2028,6 +2056,11 @@ public sealed partial class StructureStreamer : Node3D
 
         // Ground: min/max over the outer ring (≤ 24 samples on big L2 prisms).
         int outer = mesh.RingSizes.Length > 0 ? mesh.RingSizes[0] : points;
+        if (outer >= 3 && Precincts.ContainsFootprintCentre(mesh.Points, outer, originEast, originNorth))
+        {
+            return;
+        }
+
         int step = Math.Max(1, outer / 24);
         double minGround = double.MaxValue, maxGround = double.MinValue;
         for (int i = 0; i < outer; i += step)
