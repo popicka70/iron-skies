@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Score an aircraft model's silhouettes against its blueprint masks.
 
-Renders the shipped LOD0 orthographically (gear up, propeller blades hidden),
-aligns each view with the matching blueprint mask from `blueprint_extract.py` by
-the best integer translation, and reports:
+Renders the shipped LOD0 orthographically (gear up, propeller blades hidden;
+a fixed-gear type opts into `show_gear` in `blueprint.json`), aligns each view
+with the matching blueprint mask from `blueprint_extract.py` by the best
+integer translation, and reports:
 
   * IoU — intersection over union of the two silhouettes;
   * outline error — mean and 95th-percentile distance (cm) between the upper and
@@ -37,7 +38,8 @@ import blueprint_extract as blueprint  # noqa: E402
 
 
 def render_model(aircraft: str, glb: Path, ppm: float, out: Path,
-                 views: list[str], hide_names: list[str] | None = None) -> dict:
+                 views: list[str], hide_names: list[str] | None = None,
+                 show_gear: bool = False) -> dict:
     command = [
         "blender", "--background", "--threads", "6", "--python",
         str(ROOT / "tools" / "blender" / "render_silhouette.py"), "--",
@@ -47,6 +49,11 @@ def render_model(aircraft: str, glb: Path, ppm: float, out: Path,
     ]
     for name in hide_names or []:
         command.extend(["--hide-name", name])
+    if show_gear:
+        # Fixed-gear types (the Ju 52, a glider) carry the gear in the drawn
+        # silhouette; every retractable-gear type keeps the default gear-up
+        # render, so the existing scores are unchanged.
+        command.append("--show-gear")
     subprocess.run(
         command,
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -165,7 +172,8 @@ def main() -> None:
     glb = args.glb or ROOT / "game" / "assets" / "aircraft" / args.aircraft / "model" / f"{args.aircraft}_lod0.glb"
     views = [name for name in ("side", "top", "front") if name in record["views"]]
     hidden = record.get("score_hide", [])
-    rendered = render_model(args.aircraft, glb, ppm, out, views, hidden)
+    rendered = render_model(args.aircraft, glb, ppm, out, views, hidden,
+                            show_gear=bool(record.get("show_gear")))
 
     scores = {"aircraft": args.aircraft, "glb": str(glb.relative_to(ROOT) if glb.is_relative_to(ROOT) else glb), "views": {}}
     if hidden:

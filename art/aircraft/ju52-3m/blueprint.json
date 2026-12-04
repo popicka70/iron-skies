@@ -1,0 +1,146 @@
+{
+  "source": "build/blueprint-src/ju52-3m/ju52-oni-1943-3view-cleaned.png",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Junkers_Ju_52_3-view_line_drawing.png",
+  "author": "Office of Naval Intelligence, US Navy, 1943 (PD-USGov-Military)",
+  "license": "Public domain (PD-USGov-Military)",
+  "show_gear": true,
+  "note": "Public-domain ONI 1943 three-view, committed with a sibling .LICENSE. The drawing is a thin visible-line general arrangement: the plan is nose-up and the side nose-left, and the side is drawn with the fixed unspatted main gear and tailwheel. Masks are flood fills of the drawing's own lines (no typed silhouette_polygon). The side clean erases the drawn propeller disc ahead of the nose and inks a short bridge from the spinner nub to the centre-engine cowl front so the nose is one solid run; the main wheel/leg gap is sealed by the global ink closing. close_px seals the control-surface hinge lines in the plan and the small wheel/leg gap. No variant band is excluded: the target g4e/g7e shares the drawn airframe (the engine and armament fit is added from the published arrangement).",
+  "threshold": 160,
+  "upsample": 3,
+  "close_px": 12,
+  "blob_min_px": 30,
+  "clean": {
+    "input": "docs/art/reference/ju52-3m/ju52-oni-1943-3view.png",
+    "ops": [
+      {
+        "rect": [
+          345,
+          2348,
+          388,
+          2474
+        ],
+        "why": "erase the drawn propeller disc (a tall narrow rounded outline ahead of the centre-engine cowl); the model renders with the blades hidden"
+      },
+      {
+        "line": [
+          340,
+          2410,
+          432,
+          2410
+        ],
+        "width": 10,
+        "value": 0,
+        "why": "ink the spinner-nub-to-cowl gap so the side silhouette is one continuous nose run after the disc is erased"
+      },
+      {
+        "polygon": [
+          [
+            1245,
+            1142
+          ],
+          [
+            1400,
+            1125
+          ],
+          [
+            1500,
+            1113
+          ],
+          [
+            1600,
+            1102
+          ],
+          [
+            1700,
+            1091
+          ],
+          [
+            1800,
+            1081
+          ],
+          [
+            1900,
+            1069
+          ],
+          [
+            1958,
+            1058
+          ],
+          [
+            1958,
+            1115
+          ],
+          [
+            1900,
+            1120
+          ],
+          [
+            1800,
+            1131
+          ],
+          [
+            1700,
+            1142
+          ],
+          [
+            1600,
+            1155
+          ],
+          [
+            1500,
+            1166
+          ],
+          [
+            1400,
+            1178
+          ],
+          [
+            1245,
+            1150
+          ]
+        ],
+        "value": 0,
+        "why": "ink the starboard outer-aileron surface between the drawn wing trailing edge and the detached aileron trailing-edge line; the port half is already one solid run, so the flood fill's starboard gap is a visible-line drafting gap, not a real hole (the model's aileron is hinged at the wing TE)"
+      }
+    ]
+  },
+  "views": {
+    "side": {
+      "crop": [
+        960,
+        6600,
+        4950,
+        7860
+      ],
+      "flip_x": true,
+      "length_m": 18.9,
+      "close_px": 36,
+      "note": "Nose-left ONI side elevation at c. 67 px/m. The cabin window tops are level within 0.9 deg, so the drawing is on the fuselage datum (no rotate_deg); it is not the three-point attitude. The fixed main gear/tailwheel are part of the silhouette and are kept."
+    },
+    "top": {
+      "crop": [
+        0,
+        1900,
+        5925,
+        5760
+      ],
+      "rotate": -90,
+      "flip_y": true,
+      "length_m": 18.9,
+      "span_m": 29.25,
+      "close_px": 12,
+      "note": "Plan drawn nose-up; rotate -90 puts the nose right. flip_y puts the starboard (+X) half on the canonical top rows. The plan draws both wing nacelles, the centre engine and the fixed wheels; the aileron/flap hinge lines are sealed by close_px."
+    },
+    "front": {
+      "crop": [
+        0,
+        0,
+        5925,
+        1290
+      ],
+      "span_m": 29.25,
+      "close_px": 12,
+      "note": "Thin front elevation with the propeller discs and the fixed gear down; reported only, not used to bend the model."
+    }
+  }
+}

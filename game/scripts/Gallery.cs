@@ -33,6 +33,7 @@ public sealed partial class Gallery : Node3D
         new("lancaster-b1", "Lancaster B.I", "Avro Lancaster B.I"),
         new("he111-h16", "He 111 H-16", "Heinkel He 111 H-16"),
         new("bf110-g4", "Bf 110 G-4", "Messerschmitt Bf 110 G-4/R6"),
+        new("ju52-3m", "Ju 52/3m", "Junkers Ju 52/3m g4e/g7e"),
         new("p51d-25", "P-51D-25 Mustang", "North American P-51D-25 Mustang"),
         new("fw190-a8", "Fw 190 A-8", "Focke-Wulf Fw 190 A-8"),
         new("fw190-d9", "Fw 190 D-9", "Focke-Wulf Fw 190 D-9"),

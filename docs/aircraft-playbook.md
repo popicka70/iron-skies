@@ -1028,7 +1028,13 @@ is **31 MB**.
     `clean.ops` rect, state it in the blueprint note, and keep the erase below
     the fuselage/wing skin so the belly outline stays the drawn line. Do not
     window the belly to hide the gear: the belly mask is also the fuselage
-    anchor source.
+    anchor source. **A fixed-gear type is the exception:** the Ju 52/3m's
+    unspatted main gear and tailwheel are part of the aircraft in flight and
+    in the drawing, so `blueprint.json` sets `"show_gear": true`,
+    `blueprint_extract.py` records it and `blueprint_score.py` passes
+    `--show-gear` to the silhouette render. Do not erase a fixed wheel from
+    the mask; the side score would then be measured against an aircraft with
+    its legs cut off.
 50. **A card can disagree with its own photograph; build to the drawing.** The
     Spitfire XIV card's side silhouette draws a low domed hood on a cut-down
     spine, while the photograph printed on the same card is the early
@@ -1139,6 +1145,31 @@ is **31 MB**.
     (the Ju 88 precedent uses a 12,500 kg test mass above its shipped 10,100 kg),
     keep the shipped `aircraft.json` mass separate, and give the climb test its
     documented mass. The take-off test still uses the shipped mass.
+
+54. **A visible-line side elevation can flood-fill as a hollow shell.** The ONI
+    Ju 52/3m side view looked solid in a thumbnail, but its mask was only the
+    ink outline: the profile returned three or four runs per station and the
+    mask area was **30.2 m²** for an aircraft whose solid side is **43.5 m²**.
+    The red mask-on-source edge follows the *inner* boundary of a hollow mask
+    too, so a quick look at the edge is not enough. Check an interior pixel
+    (mid-fuselage at z≈0) and the mask area against the bbox; if hollow, the
+    drawn outline has a drafting gap. A per-view `close_px` on the cropped view
+    seals it (36 post-upsample px at `upsample: 3` on the Ju 52 side), while the
+    same radius on the whole page would weld neighbouring views. The side IoU
+    went 0.507 → 0.942 after the fill; no typed `silhouette_polygon` and no
+    hand-inked interior were needed.
+
+55. **A passing silhouette does not validate sections or skin relief.** Check
+    the fuselage cross-section and wing thickness against references, then
+    inspect the front, rear and three-quarter views from a fresh import. At
+    gallery distance the Ju 52's 40 mm corrugation may cover only one pixel in
+    a resized preview. Review both the full framing and crops from the original
+    render. Two different pitches in the normal and albedo can make large
+    moiré bands; keep fine relief in one source on each panel, using the
+    existing loft for raised flutes where the bake does not read. Count those
+    triangles before generating LODs. Check that fitted doors carry the same
+    paint projection as the fuselage, and that aft serials clear the belly in
+    both side crops.
 
 ---
 

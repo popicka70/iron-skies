@@ -123,7 +123,8 @@ def bake_atlas_normal(targets: Sequence[bpy.types.Object], detail: bpy.types.Obj
                       output_path: str, size: int = 4096,
                       cage_extrusion: float = 0.03,
                       max_ray_distance: float = 0.05,
-                      blur_px: float = 0.0) -> None:
+                      blur_px: float = 0.0,
+                      downscale_to: int = 0) -> None:
     """Bake the panel-line tubes (`split_detail` output) onto the targets' atlas.
 
     The detail object is removed afterwards; the runtime carries the texture,
@@ -142,7 +143,8 @@ def bake_atlas_normal(targets: Sequence[bpy.types.Object], detail: bpy.types.Obj
         bake_detail_normal(proxy, output_path, size=size,
                            cage_extrusion=cage_extrusion,
                            max_ray_distance=max_ray_distance,
-                           blur_px=blur_px)
+                           blur_px=blur_px,
+                           downscale_to=downscale_to)
     bpy.data.objects.remove(proxy, do_unlink=True)
     bpy.data.objects.remove(detail, do_unlink=True)
 
@@ -214,6 +216,46 @@ def _weight(nodes, links, normal, axis: str, sign: float, lo: float, hi: float):
     return ramp.outputs["Result"]
 
 
+def _math(nodes, links, operation: str, a, b):
+    node = nodes.new("ShaderNodeMath")
+    node.operation = operation
+    if hasattr(a, "links"):
+        links.new(a, node.inputs[0])
+    else:
+        node.inputs[0].default_value = a
+    if hasattr(b, "links"):
+        links.new(b, node.inputs[1])
+    else:
+        node.inputs[1].default_value = b
+    return node.outputs[0]
+
+
+def _flute_sides(nodes, links, colour, position, normal, pitch_m: float, contrast: float):
+    """Keep the side-skin flutes visible when the baked normal mips away."""
+    coordinates = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(position, coordinates.inputs["Vector"])
+    phase = _math(nodes, links, "MULTIPLY", coordinates.outputs["Z"], math.tau / pitch_m)
+    sine = _math(nodes, links, "SINE", phase, 0.0)
+    side = _math(nodes, links, "ADD",
+                 _weight(nodes, links, normal, "X", 1.0, 0.55, 0.75),
+                 _weight(nodes, links, normal, "X", -1.0, 0.55, 0.75))
+    tagged = nodes.new("ShaderNodeAttribute")
+    tagged.attribute_name = "paint_side"
+    weight = _math(nodes, links, "MULTIPLY", tagged.outputs["Fac"], side)
+    amplitude = _math(nodes, links, "MULTIPLY", weight, contrast)
+    factor = _math(nodes, links, "ADD", 1.0, _math(nodes, links, "MULTIPLY", sine, amplitude))
+    grey = nodes.new("ShaderNodeCombineColor")
+    for channel in ("Red", "Green", "Blue"):
+        links.new(factor, grey.inputs[channel])
+    mix = nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.blend_type = "MULTIPLY"
+    mix.inputs["Factor"].default_value = 1.0
+    links.new(colour, mix.inputs["A"])
+    links.new(grey.outputs["Color"], mix.inputs["B"])
+    return mix.outputs["Result"]
+
+
 def _mix(nodes, links, a, b, factor):
     mix = nodes.new("ShaderNodeMix")
     mix.data_type = "RGBA"
@@ -224,7 +266,7 @@ def _mix(nodes, links, a, b, factor):
 
 
 def bake_paint(targets: Sequence[bpy.types.Object], aircraft: str, output_path: str,
-               size: int = 4096) -> str:
+               size: int = 4096, side_fluting: tuple[float, float] | None = None) -> str:
     """Bake the projected paint scheme into the shared atlas as the albedo."""
     scheme = generate_scheme(aircraft)
     views = scheme["views"]
@@ -294,6 +336,8 @@ def bake_paint(targets: Sequence[bpy.types.Object], aircraft: str, output_path: 
         side = _mix(nodes, links, side, plain, outboard_socket)
     colour = _mix(nodes, links, side, upper, top)
     colour = _mix(nodes, links, colour, lower, bottom)
+    if side_fluting is not None:
+        colour = _flute_sides(nodes, links, colour, position, normal, *side_fluting)
 
     emission = nodes.new("ShaderNodeEmission")
     links.new(colour, emission.inputs["Color"])

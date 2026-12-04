@@ -1,0 +1,78 @@
+{
+  "id": "ju52-3m",
+  "source": "ju52-3m_lod0.glb",
+  "bounds": {
+    "min": [
+      -14.625,
+      -13.892,
+      -2.6529
+    ],
+    "max": [
+      14.625,
+      5.0,
+      3.23
+    ],
+    "size": [
+      29.25,
+      18.892,
+      5.8829
+    ]
+  },
+  "expected_span_m": 29.25,
+  "expected_length_m": 18.9,
+  "triangles": 35760,
+  "objects": 33,
+  "meshes": 25,
+  "materials": [
+    "airframe",
+    "dark",
+    "frame",
+    "glass",
+    "metal",
+    "spinner",
+    "tyre"
+  ],
+  "images": [
+    "ju52-3m_camo_ao",
+    "ju52-3m_camo_normal",
+    "ju52-3m_paint_albedo"
+  ],
+  "nodes": [
+    "AileronL",
+    "AileronR",
+    "DamageSmokeAnchor",
+    "ElevatorL",
+    "ElevatorR",
+    "ExteriorStatic",
+    "FlapL",
+    "FlapR",
+    "FuselageCenter",
+    "GearFairingL",
+    "GearFairingR",
+    "GearForkL",
+    "GearForkR",
+    "GearHubL",
+    "GearHubR",
+    "GearLegL",
+    "GearLegR",
+    "GearMainL",
+    "GearMainR",
+    "GearTail",
+    "GearTailAxle",
+    "GearTailHub",
+    "GearTailLeg",
+    "GearTailWheel",
+    "GearWheelL",
+    "GearWheelR",
+    "Propeller",
+    "PropellerBlades",
+    "PropellerL",
+    "PropellerLBlades",
+    "PropellerR",
+    "PropellerRBlades",
+    "Rudder"
+  ],
+  "missing_contract_nodes": [],
+  "warnings": [],
+  "failures": []
+}

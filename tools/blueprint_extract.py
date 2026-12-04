@@ -555,6 +555,10 @@ def main() -> None:
               "source": config["source"], "views": {}}
     if score_hide_names(config):
         record["score_hide"] = score_hide_names(config)
+    if config.get("show_gear"):
+        # Fixed-gear types are part of the drawing's own silhouette; the model
+        # must render its gear when the score is compared with the mask.
+        record["show_gear"] = True
     for name, mask in views.items():
         path = out / f"{args.aircraft}-{name}.png"
         Image.fromarray((mask * 255).astype(np.uint8)).save(path)
