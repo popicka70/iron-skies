@@ -1397,10 +1397,10 @@
       "view": "side_starboard",
       "text": "330204",
       "at": [
-        -4.05,
-        0.06
+        -3.72,
+        0.2
       ],
-      "height_m": 0.15,
+      "height_m": 0.13,
       "color": "black",
       "tracking_m": 0.015
     },
@@ -1421,10 +1421,10 @@
       "view": "side_port",
       "text": "330204",
       "at": [
-        -4.05,
-        0.06
+        -3.72,
+        0.2
       ],
-      "height_m": 0.15,
+      "height_m": 0.13,
       "color": "black",
       "tracking_m": 0.015,
       "mirror": true
