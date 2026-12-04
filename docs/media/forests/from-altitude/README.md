@@ -7,6 +7,12 @@ meshes and billboards, terrain, rivers, orthophoto, and fog. Godot rendered at
 High sun is 62°; low sun is 15°. The paths hold the requested AGL over the
 terrain rather than a fixed altitude above sea level.
 
+The 17 sheets contain 37 matched pairs. The altitude matrix covers all four
+sites at 1,000, 2,000 and 4,000 m in
+high-sun chase and low-sun cockpit. Low-sun chase is included at 2,000 m,
+and high-sun chase at 150 and 600 m. This is not a full crossing of every
+camera and sun combination.
+
 ## What changed
 
 The 120 m imagery still supplies colour rather than deciding where trees end.
@@ -64,13 +70,19 @@ it is subpixel or missing from OSM; the rest of the imagery is no sharper.
 | [Ardennes: chase, high sun](ardennes-chase-high.jpg) | At 1,000 m, the existing trees gain a dark bed around the village and its roads. At 2,000 m, the clearings and scalloped stand edges next to the Meuse are visible between sparse billboard rows. At 4,000 m, the foreground breaks into parcels; the distant green backdrop is still soft. |
 | [Ardennes: cockpit, low sun](ardennes-cockpit-low.jpg) | The clearest change is the dark stand along the lower-left window at 1,000 m. At 2,000 and 4,000 m the difference is much less visible with the foreground below the instrument panel. The river and horizon remain continuous. |
 | [Ardennes: chase, low sun](ardennes-chase-low.jpg) | At 2,000 m the sunlit edges beyond the dark foreground become distinct. The pronounced foreground shadow and striping are visible on both sides. |
+| [Ardennes: 150 and 600 m](ardennes-low-level.jpg) | Near the lane at 150 m, the alternating broadleaf and needleleaf tree meshes are unchanged. At 600 m the distant billboards and village still have the same silhouette and colour. |
 | [Ardennes: 3,000 m gate framing](ardennes-perf.jpg) | The Meuse remains visible on both sides, with the largest difference in the foreground woods. Long runs farther along this route show an unrelated grey terrain patch in both variants, so the 10-second shot is used here. |
 | [Black Forest: chase, high sun](black-forest-chase-high.jpg) | At 1,000 m the tree instances still do most of the work; the canopy fills exposed vegetation underneath. At 2,000 m the pale gaps and tracks across the wooded hills stand out. At 4,000 m dark stands frame the lighter valley and settlements, though individual crowns are barely resolved. |
 | [Black Forest: chase, low sun](black-forest-chase-low.jpg) | The 2,000 m frame shows the strongest crown relief: lit hillsides are visibly stippled up to the shaded gaps, with the original deep valley shadows still present. |
 | [Black Forest: cockpit, low sun](black-forest-cockpit-low.jpg) | At 1,000 m the darker stand is visible below the side windows. The differences at 2,000 and 4,000 m are subtle; the camera looks toward the far canopy and the dash hides the near slope. |
+| [Black Forest: 150 and 600 m](black-forest-low-level.jpg) | At 150 m the open slope and trees beside the farm buildings look the same. At 600 m the existing tree rows and pale pasture tracks retain the same shape. |
 | [Fontainebleau: chase, high sun](fontainebleau-chase-high.jpg) | At 1,000 m there is a textured floor under the dense billboards. At 2,000 m the Seine-side stands and small open glades are easier to separate, although the billboard rows are still visible. At 4,000 m the woods look continuous except for the mapped glades, parcel boundaries and straight routes. |
 | [Fontainebleau: chase, low sun](fontainebleau-chase-low.jpg) | At 2,000 m the clearing near the sightline and the far woodland margin are distinct; deep foreground shade and billboard striping still obscure detail. The Seine is visible in both frames. |
+| [Fontainebleau: cockpit, low sun](fontainebleau-cockpit-low.jpg) | The wooded floor is more solid beneath the side windows at 1,000 m. At 2,000 m the Seine and woodland margin are visible, but at 4,000 m most visible ground is already in the distance blend. |
+| [Fontainebleau: 150 and 600 m](fontainebleau-low-level.jpg) | At 150 m, bright foreground crowns meet the same dark stand and open glade. At 600 m the track and large clearing have the same silhouette; billboard rows remain visible in both frames. |
 | [Normandy: chase, high sun](normandy-chase-high.jpg) | The 1,000 m view is dominated by fields and hedgerows. At 2,000 and 4,000 m the wooded gullies and thin stands cut through the background, but the improvement is local: broad fields still show the soft mosaic. |
+| [Normandy: chase, low sun](normandy-chase-low.jpg) | At 2,000 m the change is limited to a few dark gullies and small stands. Strong shadow striping, visible in both frames, dominates the foreground. |
+| [Normandy: cockpit, low sun](normandy-cockpit-low.jpg) | The near dark tree line is visible at 1,000 m. At 2,000 m and 4,000 m the canopy change is hard to distinguish; the coastline and hazy backdrop remain in place. |
 | [Normandy: 150 and 600 m](normandy-low-level.jpg) | No visible canopy change in these pairs. The same near trees, long hedgerows, farm buildings and roads remain, including the tree rows visible across the 600 m valley. |
 
 ## Spec performance gates
@@ -79,8 +91,10 @@ it is subpixel or missing from OSM; the rest of the imagery is no sharper.
 | --- | --- | --- |
 | Normandy, 150 m, 50 s | 1.25 → 1.04 ms (−16.80%; within gate) | 3.1 ms worst build step, 7.6 ms GC/min, 0 hitches; pass |
 | Normandy, 600 m, 10 s | 1.13 → 1.14 ms (+0.88%; within gate) | Render-cost check |
-| Ardennes, 3,000 m, 65 s | 1.04 → 1.04 ms (+0.48% before rounding; within gate) | 0.1 ms worst build step, 10.4 ms GC/min, 0 hitches; pass |
+| Ardennes, 3,000 m, 40 s, final shader | 1.04 → 1.07 ms (+2.88%; within gate) | 0.2 ms worst build step, 16.2 ms GC/min, 0 hitches; pass |
 | Fontainebleau, 4,000 m, 35 s, final shader | 1.19 → 1.19 ms (+0.00%; within gate) | Render-cost retest |
+| Black Forest, 2,000 m, cockpit, low sun, 30 s, final shader | 1.21 → 1.25 ms (+3.31%; within gate) | Render-cost retest |
+| Fontainebleau, 2,000 m, chase, low sun, 30 s, final shader | 1.39 → 1.39 ms (+0.00%; within gate) | Render-cost retest |
 
 Steady medians are from `check_render_perf.py`; the short 10-second passes
 failed the extrapolated GC/min gate on both sides at both sites. The long
@@ -95,11 +109,19 @@ same mask and crown shape, but still have the original subpixel ground grain.
 The low-sun cockpit pairs are useful for checking the horizon handoff, not
 for judging individual crowns behind the instrument panel.
 
-The 10-second frame samples are noisy. Black Forest at 4,000 m chase
-measured +20.19% in its image run, then −22.68% over 35 seconds. Normandy
-at 2,000 m chase measured +11.20%, then +0.00% over 35 seconds. These
+Five of the 37 original short frame comparisons exceeded +5%; each met
+the frame-time limit in a separate longer retest. Black Forest at 4,000 m chase
+measured +20.19% in its image run, then −22.68% over 35 seconds. The latter
+is a frame comparison only: that route's separate altitude tracking check
+reported 54.3% within tolerance. Normandy at 2,000 m chase measured
++11.20%, then +0.00% over 35 seconds. These
 are not evidence of a speedup. Fontainebleau at 4,000 m chase was +21.93%
 in the short run before shader tuning; the final longer result is above.
+Black Forest cockpit and Fontainebleau chase at 2,000 m in low sun
+initially measured +5.04% and +7.87%, respectively; both passed their
+longer final-shader runs. Two long Ardennes trials were discarded because
+the window resized to 3608×2030. The final gate used the runner's locked
+1280×720 window.
 
 ## Gameplay and content gates
 
@@ -119,8 +141,12 @@ python3 tools/mapgen/review_forests_from_altitude.py \
   "$HOME/.cache/iron-skies/forest-alt/polygons" \
   --agl 1000 --agl 2000 --agl 4000 --camera cockpit --sun low
 python3 tools/mapgen/review_forests_from_altitude.py \
-  "$HOME/.cache/iron-skies/forest-alt/long" \
-  --site ardennes --agl 3000 --camera chase --sun high --seconds 65
+  "$HOME/.cache/iron-skies/forest-alt/polygons" --agl 2000 --camera chase --sun low
+python3 tools/mapgen/review_forests_from_altitude.py \
+  "$HOME/.cache/iron-skies/forest-alt/polygons" --agl 150 --agl 600 --camera chase --sun high
+python3 tools/mapgen/review_forests_from_altitude.py \
+  "$HOME/.cache/iron-skies/forest-alt/fixed-gate" \
+  --site ardennes --agl 3000 --camera chase --sun high --seconds 40
 python3 tools/mapgen/review_forests_from_altitude.py \
   "$HOME/.cache/iron-skies/forest-alt/long" \
   --site normandy --agl 150 --camera chase --sun high --seconds 50
@@ -131,4 +157,5 @@ python3 tools/check_render_perf.py \
 
 The runner sets an isolated `XDG_DATA_HOME`, checks for other Godot runs,
 and takes the shared GPU lock for each capture. Use separate outputs for
-different capture delays.
+different capture delays. The last command reports the short-run outliers;
+compare their longer logs separately as described above.

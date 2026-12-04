@@ -235,8 +235,11 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
 4. Season/weather variants (leaf-off winter) and a wind strength uniform driven by the
    weather system.
 5. Night lighting and shadow casting for near trees once the shadow budget allows.
-6. [in review] Sharpen the canopy at 1,000–4,000 m from the installed forest
-   polygons; see the [matched capture and frame-time review](../media/forests/from-altitude/).
+6. [implemented; visual review pending] Sharpen the canopy at 1,000–4,000 m from the
+   installed forest polygons. The 150 m Normandy and 3,000 m Ardennes telemetry
+   gates passed; the final Ardennes frame-time delta was +2.88%. See the
+   [matched captures](../media/forests/from-altitude/) for the short-run outliers,
+   longer retests and limits of the camera/sun matrix.
 
 ## Changelog
 
