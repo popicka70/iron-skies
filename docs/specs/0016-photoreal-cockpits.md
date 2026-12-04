@@ -2,7 +2,7 @@
 
 **Status:** active
 
-**Updated:** 2026-12-03
+**Updated:** 2026-12-04
 
 **Area:** aircraft art, rendering, tools
 
@@ -34,7 +34,8 @@ and overlays.
 | Type | Detailed fit | Review |
 | --- | --- | --- |
 | Spitfire LF Mk IX | High-back, Mk II reflector | Round 2 accepted by owner |
-| Bf 109 G-6 | Flat Erla Haube, clear rear armour, Revi 16 B; 105,066 triangles, 42 GLB surfaces (4 shadow-only), one 2K atlas | Round 2 review |
+| Bf 109 G-6 | Ring-fitted Erla Haube, clear rear armour, centreline Revi 16 B; 119,620 triangles, 42 GLB surfaces (4 shadow-only), one 2K atlas | Geometry fix: 0 defects; visual proof reviewed |
+| Bf 109 K-4 | Ring-fitted Erla Haube, K-4 MW 50 panel, centreline Revi 16 B; 120,371 triangles, 43 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; visual proof reviewed |
 | Fw 190 A-8 | Late blown canopy, opaque head armour, Revi 16 B; 71,446 triangles, 38 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 | P-51D-25 | Frameless sliding bubble, K-14A; 73,249 triangles, 40 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 | P-47D-25 | Early bubble hood, N-9 fixed reflector; 72,634 triangles, 39 GLB surfaces, one 2K atlas | Render and runtime checks passed |
@@ -68,6 +69,9 @@ and overlays.
    framing, fit the Mustang, Thunderbolt and Typhoon eye positions to their
    seats and reflectors, and revise the Tempest V panel and hood. Compare
    all seven at a common lens and benchmark changed types against current main.
+7. [x] Drive the Bf 109 G/K geometry-fix round from the ranked gate: fit every
+   pane, frame and mount, centre the Revi on the eye datum, preserve the
+   thresholds, and re-run the owner-eye review.
 
 ## Geometry gate
 
@@ -86,7 +90,8 @@ measures them with `tools/cockpit_geometry/`:
 Each fit's explicit names, materials, eye, measured bow and reasoned exceptions
 live in `art/aircraft/<id>/cockpit_geometry.toml`. The wrapper prints a human
 table, writes `build/cockpit_geometry/<id>.json`, and renders 1280×720
-pilot/top/side diagnostics. Cockpit joins preserve a pre-join `_PART_ID` glTF
+pilot/top/side diagnostics plus forward/aft inside-cockpit crop views. Cockpit
+joins preserve a pre-join `_PART_ID` glTF
 vertex attribute plus `<id>_cockpit_parts.json`; every check and every red
 overlay is therefore per authored part, not per tiny connected island.
 Rivets, screws, labels and needles stay detail of their authored fit and are
@@ -103,10 +108,44 @@ flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
 
 Run all ten with `tools/check_all_cockpits.sh`; it continues after failures so
 every JSON, three diagnostic views and at-most-20 ranked 560×420 crops are
-produced, then exits 1. The 2026-12-04 calibrated baseline is
+produced, then exits 1. Defect crops use the projected authored-part bounds,
+from the forward or aft pilot eye, with the part red and the rest dimmed. The
+2026-12-04 calibrated baseline is
 [geometry-baseline.md](../media/cockpits/geometry-baseline.md). A cockpit merges
 only with zero authored-part failures or a physical TOML exception whose
 diagnostic crop demonstrates why the exception is not hiding placement.
+
+### Bf 109 geometry-fix round — 2026-12-04
+
+The G-6's 19-point Erla ring, armour corners and quarter panes now follow the
+same exterior sample as K-4. The G-6 glazing maximum is **2.38 mm** (from
+61.99/59.20 mm), the Erla/armour mount gap is **0.00 mm** (from 101.81 mm),
+and the failing bow/ seal are **5.04/0.01 mm** (from 22.22/33.21 mm).
+The rear armour has a physical centre mount, and the `FuelLine` placard is
+attached to the starboard enclosure. K-4 keeps its **2.50 mm** canopy fit and
+receives the same placard support fix. Both final reports contain **0 defects**.
+
+The complete Revi 16 B assemblies are on x=0, including the foot, casting,
+collimator, label, reflector and clamps. The measured lateral error is
+**0.00 mm** (from 36.00 mm) with a 19.50 mm vertical difference, inside the
+25 mm vertical allowance. `Main.cs` is unchanged: the eye was already at the
+centreline; the authored sight was displaced.
+
+The historical G-6/K-4 crops in `geometry-baseline.md` were regenerated with
+the new part-bounds renderer. The before/after owner-eye pairs are under
+[`bf109-fix/`](../media/cockpits/bf109-fix/). Ground and straight views show
+the G-6's old angular bow replaced by slim ring-following members and the
+quarter panes sitting on their own rails. The K-4 canopy is unchanged and
+already reads correctly; the visible change there is the centred sight.
+Sun-ahead and sun-behind do not introduce a floating frame or detached pane.
+In bank, the canopy and sight remain aircraft-fixed while the horizon tilts.
+
+Matched 1280×720 cockpit telemetry against the parent GLBs measured
+**5.21 → 5.21 ms (+0.00%)** for G-6 and **5.30 → 5.30 ms (+0.00%)** for
+K-4, both below the 5% comparison cap. Both `cockpit_smoke_test.sh` runs
+passed. The G-6 takeoff remained **728 m**, tick **5713**, hash
+**B470DA1E689D109F**; 635 .NET tests, 436 Python tests, the game build and
+the licence check passed.
 
 ## Acceptance and verification
 
@@ -329,6 +368,13 @@ reflector clear aperture as the datums, then check the zero-elevation ray in
 the common 72° vertical lens. No tilt is added to level the gunsights in a
 climb, descent or bank.
 
+For the Bf 109 G-6/K-4, the Smithsonian G-6/R3 CC0 cockpit photograph by
+Eric Long shows the Revi body and clear reflector aperture over the centre
+control column rather than 36–71 mm to starboard
+([source record](../art/aircraft-references.md#messerschmitt-bf-109-g-6)).
+That cross-check is the authority for centring the shared late-G/K sight
+assembly; no lateral eye offset is justified and the eye remains x=0.
+
 | Type | Nominal eye (m) | Geometry basis |
 | --- | --- | --- |
 | P-51D-25 | −0.10, +0.748 | AN 01-60JE-1 panel/seat arrangement; cushion centre −0.351, K-14A aperture +0.690–0.801; dash and sight moved 0.18 m aft to close the original reach |
@@ -357,8 +403,9 @@ come from the sun, and the dials do not emit light.
    accepted bar. The five-fighter rollout and Tempest fit refresh are complete;
    the texture-led pass remains separate.
 2. Bind actual pressure readings when the flight model exposes them.
-3. Fix the all-cockpit geometry baseline in targeted rounds; use the JSON
-   centroids and pilot/top/side overlays rather than visual confidence alone.
+3. Continue the all-cockpit geometry baseline for the other eight aircraft;
+   use the JSON centroids and inside-cockpit part crops rather than visual
+   confidence alone. The Bf 109 G-6/K-4 row is closed at zero defects.
 
 ## Changelog
 
@@ -394,3 +441,8 @@ come from the sun, and the dials do not emit light.
   GLBs, classify internal Fw 190 armour at its own rebate, replace open-shell
   parity with exterior-view visibility, and rank at most 20 crop-backed defects
   per cockpit. The merged Spitfire IX pane now measures 4.61 mm to the hood.
+- 2026-12-04 — `fb2af72` — crop geometry defects from inside-cockpit
+  authored-part bounds and dim non-highlighted geometry.
+- 2026-12-04 — `75d657f` — fit all 10 G-6 ranked defects plus both K-4 defects:
+  ring-fit Erla glass/quarters/bows, attach the fuel and rear-armour parts,
+  centre the Revi assemblies and pass both final geometry reports at zero.

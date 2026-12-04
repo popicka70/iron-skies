@@ -9,8 +9,8 @@ Generated after the orchestrator's main merge and Astra's rebuilt Spitfire IX ex
 | spitfire-mk9 | 8 | FAIL 37.62 mm | FAIL 3 | FAIL 4 parts | PASS | PASS |
 | spitfire-mk14 | 20 | FAIL 65.13 mm | FAIL 3 | FAIL 9 parts | FAIL 3 parts | PASS |
 | tempest-v | 19 | FAIL 32.14 mm | FAIL 1 | FAIL 9 parts | FAIL 4 parts | FAIL 1 |
-| bf109-g6 | 10 | FAIL 101.81 mm | FAIL 2 | FAIL 2 parts | PASS | FAIL 1 |
-| bf109-k4 | 2 | PASS | PASS | FAIL 1 parts | PASS | FAIL 1 |
+| bf109-g6 | **0 (10 baseline)** | PASS 2.38 mm | PASS 5.04/8.82 mm | PASS | PASS | PASS |
+| bf109-k4 | **0 (2 baseline)** | PASS 2.50 mm | PASS 9.28 mm | PASS | PASS | PASS |
 | fw190-a8 | 18 | PASS | FAIL 4 | FAIL 12 parts | FAIL 1 parts | FAIL 1 |
 | fw190-d9 | 18 | FAIL 90.60 mm | PASS | FAIL 15 parts | PASS | FAIL 1 |
 | p51d-25 | 18 | FAIL 29.03 mm | FAIL 3 | FAIL 9 parts | FAIL 3 parts | PASS |
@@ -23,17 +23,22 @@ Generated after the orchestrator's main merge and Astra's rebuilt Spitfire IX ex
 - All ten rebuilt cockpit GLBs have identical pre/post `POSITION` and index accessor bytes. `python3 tools/check_cockpit_parts.py <before> <after>` prints `_PART_ID present`, identical SHA-256 values and zero unknown part names. Part counts are 1,610 (IX), 1,605 (XIV), 1,621 (Tempest), 1,260/1,528 (G-6/K-4), 731 (each Fw 190), 738 (P-51D), 734 (P-47D) and 483 (Typhoon).
 - Glazing classification now follows the authored builder: A-8/D-9 `ArmourPane` is **internal** and measured to `Windscreen armour rebate`, while hood and quarter panes remain measured to LOD0 `Canopy`. The D-9 90.60 mm result is therefore the pane's real 100 mm offset from its own rebate, not a 104 mm canopy false positive.
 - Skin tests no longer use parity on the open shells. Twenty-four exterior viewpoints (12 azimuths × two elevations) ray-cast to part samples; hits through `Canopy` are excluded and a view is a penetration only when the part remains visibly unoccluded outside the shell by >5 mm. The configured inner cockpit volume avoids treating the intended cutaway interior as an exterior sample. Frame/glazing objects are de-duplicated into their own gates.
-- The console and JSON now report `defect_count` in authored parts. Red overlays are created only for the ranked defects, and each receives a 560×420 q82 crop.
+- The console and JSON now report `defect_count` in authored parts. Red overlays are created only for the ranked defects. The refreshed crops use the authored-part bounding box from the forward/aft pilot eye, then dim everything except the red defect.
 - Thresholds did not change. The calibration corrected provenance, target surfaces, detail classification and open-shell testing.
 
 ## Eye transform and reflector investigation
 
-`AircraftVisual` still instantiates the cockpit at identity. `Main.cs` supplies no lateral eye offset for any fighter, and the checker converts Godot aft/up to Blender `(0, -aft, up)` with the existing unit test. In G-6/K-4 the 36.00 mm lateral sight error comes from the authored reflector: the four corners are centred at x=+0.036 m, while the eye is x=0. It is the sight placement, not the eye datum. The Fw 190 reflector is similarly at x=+0.017 m. The P-51D and Typhoon reflectors remain within the configured lateral/vertical tolerances.
+`AircraftVisual` still instantiates the cockpit at identity. `Main.cs` supplies no lateral eye offset for any fighter, and the checker converts Godot aft/up to Blender `(0, -aft, up)` with the existing unit test. In G-6/K-4 the 36.00 mm lateral sight error came from the authored reflector: the four corners were centred at x=+0.036 m, while the eye is x=0. It was sight placement, not the eye datum. The fix centres the complete Revi 16 B assembly at x=0, reducing lateral error to 0.00 mm. The Smithsonian G-6/R3 CC0 cockpit photograph by Eric Long shows the sight over the centre control column ([source record](../../art/aircraft-references.md#messerschmitt-bf-109-g-6)). The Fw 190 reflector is similarly at x=+0.017 m. The P-51D and Typhoon reflectors remain within the configured lateral/vertical tolerances.
 
 ## Calibration acceptance
 
 - **Spitfire IX:** glazing-to-hood now measures **4.61 mm**, matching the rebuilt accepted exterior. It does not pass the complete gate. Its eight remaining named defects are intentionally left visible in the crops: the 37.62 mm hood/armour mount, three armour extrusion gaps, and four loose supports. Pilot eye, sight, head clearance, panel and skin visibility pass. None of the eight is whole-cockpit noise.
 - **D-9 armour false positive:** gone. `ArmourPane` is targeted at its own rebate, and frame-to-pane distance passes. The remaining 90.60 mm value is a real frame/glass displacement visible in the crop; the exterior-canopy comparison no longer exists.
+- **Bf 109 G-6/K-4 fix round:** the two rows are now resolved with zero
+  authored-part defects. G-6 glazing is 2.38 mm worst case and the armour
+  mount gap is 0.00 mm; K-4 remains at 2.50 mm. Their reflector lateral
+  error is 0.00 mm and every floating/frame gate passes. The links below are
+  the regenerated *baseline* evidence, not current failures.
 - **Human-agreement review:** each aircraft below names and links every top crop. Crops show specific rails, panes, supports, seals, dials or panel orientation. The gate no longer paints almost every frame and panel red.
 
 ## Ranked defects and reviewed crops
@@ -112,9 +117,13 @@ The crops localize mirror/runner and hood-seal visibility, quarter/armour glazin
 | 18 | `Sliding runner` | `floating_parts` | 6.20 mm | 5.00 mm | [view](geometry/tempest-v-defects/18-sliding-runner.jpg) |
 | 19 | `Braided radio lead` | `floating_parts` | 5.62 mm | 5.00 mm | [view](geometry/tempest-v-defects/19-braided-radio-lead.jpg) |
 
-### bf109-g6 — 10 authored-part defects
+### bf109-g6 — 10 authored-part defects in the pre-fix baseline (resolved: 0)
 
 The crops show the G-6 flat canopy defect directly: 61.99 mm quarter glazing, a 101.81 mm Erla/armour mount gap, a 22.22 mm bow gap, fuel line and rear-armour support offsets. The 36 mm sight error is the sight casting at x=+0.036 m; Main.cs supplies x=0.
+
+**Resolved:** the 19-point exterior ring is now shared by the glass, bows and
+quarters. The final gate reports 2.38 mm worst glazing, 0.00 mm mount gap,
+5.04 mm worst frame gap and zero floating/pilot defects.
 
 [pilot](geometry/bf109-g6-pilot.jpg) · [top](geometry/bf109-g6-top.jpg) · [side](geometry/bf109-g6-side.jpg)
 
@@ -131,9 +140,13 @@ The crops show the G-6 flat canopy defect directly: 61.99 mm quarter glazing, a 
 | 9 | `Straight Erla bow.004` | `frames_hug_glass` | 22.22 mm | 10.00 mm | [view](geometry/bf109-g6-defects/09-straight-erla-bow-004.jpg) |
 | 10 | `ReflectorPane` | `pilot_clearance_view` | 36.00 mm | 25.00 mm | [view](geometry/bf109-g6-defects/10-reflectorpane.jpg) |
 
-### bf109-k4 — 2 authored-part defects
+### bf109-k4 — 2 authored-part defects in the pre-fix baseline (resolved: 0)
 
 The K-4 canopy BVH reproduces 2.50 mm and every frame member passes. The only two ranked defects are the 34.79 mm FuelLine support gap and the 36 mm reflector lateral offset. The crop confirms that the sight, not the eye datum, is displaced.
+
+**Resolved:** the placard is on the starboard enclosure and the complete Revi
+assembly is on x=0. The final gate remains at 2.50 mm canopy fit with zero
+floating or pilot-view defects.
 
 [pilot](geometry/bf109-k4-pilot.jpg) · [top](geometry/bf109-k4-top.jpg) · [side](geometry/bf109-k4-side.jpg)
 
