@@ -38,12 +38,21 @@ public static class PerfTrace
     private static bool _enabled;
     private static long _frameStart;
     private static bool _hasFrameStart;
+    private static double _totalSeconds;
+
+    /// <summary>Total elapsed seconds since the first frame (for correlating the
+    /// per-frame [frame] and per-second [pipe] lines). Only advances with --perf-trace.</summary>
+    public static double TotalSeconds => _totalSeconds;
 
     /// <summary>Starts the main-thread frame stopwatch (Main._Process, first line).</summary>
-    public static void MarkFrameStart()
+    public static void MarkFrameStart(double delta)
     {
         _frameStart = System.Diagnostics.Stopwatch.GetTimestamp();
         _hasFrameStart = true;
+        if (_enabled)
+        {
+            _totalSeconds += delta;
+        }
     }
 
     /// <summary>Main-thread milliseconds since <see cref="MarkFrameStart"/> (all _Process).</summary>

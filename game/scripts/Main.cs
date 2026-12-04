@@ -330,6 +330,23 @@ public partial class Main : Node3D
     private double _perfFrameSumMs;
     private int _perfFrameCount;
 
+    // Render-stall: per-second pipeline-compilation monitor sampling (see PerfTrace).
+    // The five Performance.Monitor.PipelineCompilations* counters are read every frame
+    // and summarised once a second next to the frame time, so a 33 ms frame can be
+    // tied to a first-use pipeline compile. Zero cost when --perf-trace is off.
+    private double _pipeTimer;
+    private int _pipeFrameCount;
+    private double _pipeFrameSumMs;
+    private double _pipePrevRaw;
+
+    // Render-stall: --perf-respawn <seconds> triggers one extra ResetFlight() (a second
+    // spawn at the same point) after the given seconds, so the same spawn can be run
+    // twice in one process: the second spawn is clean if the 33 ms frames are first-use
+    // pipeline compilation (the pipelines stay compiled). 0 disables it.
+    private double _perfRespawnAt;
+    private bool _perfRespawnDone;
+    private double _perfRespawnTimer;
+
     private enum GunnerShotKind { TailFire, BoxFire, Hit }
 
     /// <summary>
@@ -347,7 +364,22 @@ public partial class Main : Node3D
             double frameMs = delta * 1000.0;
             if (frameMs < 16.7)
                 return;
-            GD.Print($"[frame] main={PerfTrace.FrameElapsedMs:F2} ms frame={frameMs:F2} ms");
+            // Render-stall: on a slow frame, log the render-side monitors so the stall
+            // can be tied to a change (texture/VRAM upload, draw-call or primitive spike)
+            // rather than guessed. The main-thread time alone does not explain a 33 ms
+            // frame; these show what the GPU/renderer was doing.
+            double videoMemMb = Performance.GetMonitor(
+                Performance.Monitor.RenderVideoMemUsed) / (1024.0 * 1024.0);
+            double textureMemMb = Performance.GetMonitor(
+                Performance.Monitor.RenderTextureMemUsed) / (1024.0 * 1024.0);
+            int drawCalls = (int)Performance.GetMonitor(
+                Performance.Monitor.RenderTotalDrawCallsInFrame);
+            int primitives = (int)Performance.GetMonitor(
+                Performance.Monitor.RenderTotalPrimitivesInFrame);
+            double processMs = Performance.GetMonitor(
+                Performance.Monitor.TimeProcess) * 1000.0;
+            GD.Print($"[frame] t={PerfTrace.TotalSeconds:F1}s main={PerfTrace.FrameElapsedMs:F2} ms frame={frameMs:F2} ms"
+                + $" processMs={processMs:F2} vram={videoMemMb:F0} tex={textureMemMb:F0} draws={drawCalls} prims={primitives}");
         }
     }
 
@@ -551,6 +583,14 @@ public partial class Main : Node3D
         // Stream-stall: --perf-trace logs the per-subsystem main-thread breakdown of any
         // frame longer than 16.7 ms (zero cost when off). See PerfTrace.
         PerfTrace.Enabled = HasUserFlag("--perf-trace");
+
+        // Render-stall: --perf-respawn <seconds> runs the same spawn a second time in the
+        // same process (one extra ResetFlight after the delay), so a first-use pipeline
+        // compile (which stays compiled) can be told apart from a per-spawn cost.
+        if (double.TryParse(ReadUserOption("--perf-respawn"), out double perfRespawn))
+        {
+            _perfRespawnAt = perfRespawn;
+        }
 
         _gunnerTest = HasUserFlag("--gunner-test") || _gunnerShotsDir is not null;
 
@@ -1552,7 +1592,7 @@ public partial class Main : Node3D
         // per-subsystem breakdown of the frame that just ended (one frame of lag: the
         // streamers run after Main in the same idle frame). Both are no-ops when
         // --perf-trace is off, except the budget reset which is always needed.
-        PerfTrace.MarkFrameStart();
+        PerfTrace.MarkFrameStart(delta);
         PerfTrace.LogSlowFrame(delta * 1000.0);
         StreamBudget.BeginFrame();
         PerfTrace.BeginFrame();
@@ -1608,6 +1648,29 @@ public partial class Main : Node3D
                 _perfTimer = 0.0;
                 _perfFrameSumMs = 0.0;
                 _perfFrameCount = 0;
+            }
+        }
+
+        // Render-stall: sample the five pipeline-compilation monitors every frame and
+        // log the per-second sum/max next to the frame time. A 33 ms frame that lines up
+        // with a non-zero pipeline count is a first-use pipeline compile (the orchestrator
+        // hypothesis); a zero count with the stall still present rules it out. The
+        // monitors are RenderingServer-wide, so this also covers the second spawn.
+        if (PerfTrace.Enabled)
+        {
+            SamplePipelineMonitors(delta);
+        }
+
+        // Render-stall: one extra ResetFlight (a second spawn at the same point) after
+        // --perf-respawn seconds, so the same spawn runs twice in one process.
+        if (_perfRespawnAt > 0.0 && !_perfRespawnDone)
+        {
+            _perfRespawnTimer += delta;
+            if (_perfRespawnTimer >= _perfRespawnAt)
+            {
+                _perfRespawnDone = true;
+                GD.Print($"[perf-respawn] second spawn at {_perfRespawnTimer:F1} s");
+                ResetFlight();
             }
         }
 
@@ -2773,6 +2836,53 @@ public partial class Main : Node3D
             _ = SimBridge.ToGodot(sim.State.Orientation, sim.State.Position);
         }
     }
+
+    /// <summary>
+    /// Render-stall: reads the five <c>Performance.Monitor.PipelineCompilations*</c>
+    /// counters every frame and, once a second, logs the per-second delta of each
+    /// (new pipeline compilations that second) next to the frame time and the elapsed
+    /// time. A 33 ms frame whose second has a non-zero delta is a first-use pipeline
+    /// compile; a stall with all-zero deltas rules the hypothesis out. The counters are
+    /// RenderingServer-wide (not per-node), so they also cover the second spawn from
+    /// <c>--perf-respawn</c>. Only called when <c>--perf-trace</c> is on.
+    /// </summary>
+    private void SamplePipelineMonitors(double delta)
+    {
+        double raw = 0.0;
+        for (int i = 0; i < 5; i++)
+        {
+            raw += PipelineMonitor(i);
+        }
+
+        _pipeFrameCount++;
+        _pipeFrameSumMs += delta * 1000.0;
+        _pipeTimer += delta;
+        if (_pipeTimer < 1.0)
+        {
+            return;
+        }
+
+        double frameMs = _pipeFrameSumMs / _pipeFrameCount;
+        // The counters are cumulative totals; the per-second delta is the number of new
+        // pipeline compilations in that second (the value that ties a stall to a compile).
+        double newPipelines = raw - _pipePrevRaw;
+        _pipePrevRaw = raw;
+        GD.Print($"[pipe] t={PerfTrace.TotalSeconds:F1}s frameMs={frameMs:F2}"
+            + $" new={newPipelines:F0} total={raw:F0}");
+        _pipeTimer = 0.0;
+        _pipeFrameCount = 0;
+        _pipeFrameSumMs = 0.0;
+    }
+
+    private static double PipelineMonitor(int index) => index switch
+    {
+        0 => Performance.GetMonitor(Performance.Monitor.PipelineCompilationsMesh),
+        1 => Performance.GetMonitor(Performance.Monitor.PipelineCompilationsSurface),
+        2 => Performance.GetMonitor(Performance.Monitor.PipelineCompilationsDraw),
+        3 => Performance.GetMonitor(Performance.Monitor.PipelineCompilationsCanvas),
+        4 => Performance.GetMonitor(Performance.Monitor.PipelineCompilationsSpecialization),
+        _ => 0.0,
+    };
 
     private double _elevator;
     private double _aileron;
