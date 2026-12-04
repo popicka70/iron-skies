@@ -76,6 +76,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
     public const double PreloadMarginMeters = 8_000.0;
 
     private const int MaxPreloadTiles = 6;
+    private const double MinOrthoRingSpacingMeters = 60.0;
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -126,6 +127,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         public int Size { get; init; }
         public int Coverage { get; init; }
         public int CoarseCoverage { get; init; }
+        public long ImageBytes { get; init; }
         public double PrepareMilliseconds { get; init; }
         public long QueuedTimestamp { get; init; }
     }
@@ -670,9 +672,9 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         if (coverage == 0)
             return false;
 
-        // 30 m regional tiles and 120 m continental tiles can meet in one ring.
-        // Stitch at the finest resolution present; coarser neighbours are
-        // upscaled and sit 64 km from the player.
+        // Use the finer source without promoting all nine tiles to 30 m. Keep
+        // the common border sample and leave all-coarse rings at native size.
+        target = Math.Min(target, (int)Math.Round(_strideMeters / MinOrthoRingSpacingMeters) + 1);
         int stride = target - 1;
         size = stride * 2 + target;
         var result = Image.CreateEmpty(size, size, false, Image.Format.Rgb8);
@@ -681,9 +683,13 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         {
             if (images[i] is not { } tile)
                 continue;
-            if (tile.GetWidth() != target)
+            int nativeSize = tile.GetWidth();
+            if (nativeSize < target)
             {
                 coarseCoverage |= 1 << i;
+            }
+            if (nativeSize != target)
+            {
                 tile.Resize(target, target, Image.Interpolation.Bilinear);
             }
 
@@ -720,6 +726,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
 
         GD.Print($"ortho 3×3: {result.TileX},{result.TileY} ({result.TargetSize} px/tile, {result.Size}², "
                  + $"{result.Size * (double)result.Size * 3.0 / (1024.0 * 1024.0):0.0} MB, "
+                 + $"{result.ImageBytes / (1024.0 * 1024.0):0.0} MiB RGB with mips, "
                  + $"coverage 0x{result.Coverage:X3}, coarse 0x{result.CoarseCoverage:X3}) "
                  + $"prepare {result.PrepareMilliseconds:0} ms, "
                  + $"apply {ElapsedMilliseconds(applyStart):0} ms, "
@@ -727,8 +734,8 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
     }
 
     /// <summary>
-    /// Creates the texture for a decoded inset on the loader thread. The 117 MB
-    /// upload then stays out of the main thread between simulation frames; the
+    /// Creates the texture for a decoded inset on the loader thread. Upload
+    /// stays out of the main thread between simulation frames; the
     /// main thread only binds the finished texture. Measured apply time is logged
     /// on every ring so a renderer that uploads synchronously is visible.
     /// </summary>
@@ -838,7 +845,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                     break;
                 case OrthoWork ortho:
                     // A newer focus has already requested a different ring; skip the
-                    // obsolete 117 MB stitch instead of decoding it.
+                    // obsolete stitch instead of decoding it.
                     if (ortho.Version == Volatile.Read(ref _orthoVersion))
                     {
                         DecodeOrtho(ortho);
@@ -880,7 +887,8 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
             if (TryDecodeOrtho(work.TileX, work.TileY, out Image? image,
                     out int target, out int size, out int coverage, out int coarseCoverage))
             {
-                Texture2D texture = CreateOrthoTexture(image!);
+                long imageBytes = image!.GetDataSize();
+                Texture2D texture = CreateOrthoTexture(image);
                 _orthoResults.Enqueue(new OrthoResult
                 {
                     TileX = work.TileX,
@@ -889,6 +897,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                     Texture = texture,
                     TargetSize = target,
                     Size = size,
+                    ImageBytes = imageBytes,
                     Coverage = coverage,
                     CoarseCoverage = coarseCoverage,
                     PrepareMilliseconds = ElapsedMilliseconds(start),

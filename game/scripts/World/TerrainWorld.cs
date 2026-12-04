@@ -47,6 +47,7 @@ public sealed partial class TerrainWorld : Node3D
 
     private readonly Dictionary<Vector2I, Chunk> _chunks = new();
     private readonly Dictionary<Vector2I, int> _desired = new(512);
+    private readonly List<Vector2I> _pendingChunks = new(512);
     private readonly List<Vector2I> _removals = new(64);
     private readonly List<Inset> _insets = new();
     private readonly Dictionary<string, Inset> _insetCache = new();
@@ -81,6 +82,7 @@ public sealed partial class TerrainWorld : Node3D
     private string _textureDirectory = "";
     private Vector3 _focus;
     private double _updateTimer;
+    private int _nextPendingChunk;
     private bool _ready;
     private int _mapSizeMeters = 40_000;
     private double _mapHalfMeters = 20_000.0;
@@ -209,6 +211,8 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         SetFocus(focus, immediatePatches: true);
+        _pendingChunks.Clear();
+        _nextPendingChunk = 0;
         ComputeDesired();
         foreach ((Vector2I key, int lod) in _desired)
         {
@@ -379,9 +383,7 @@ public sealed partial class TerrainWorld : Node3D
     }
 
     /// <summary>
-    /// Drops nearby chunks whose mesh overlaps a patch that just loaded or unloaded.
-    /// Chunks are rebuilt on the next update (or immediately by <see cref="Prewarm"/>),
-    /// which prevents stale heights without re-meshing the whole theatre.
+    /// Retains nearby meshes during a patch change until their replacements are ready.
     /// </summary>
     private void InvalidatePatchArea(MountainPatch patch)
     {
@@ -395,7 +397,6 @@ public sealed partial class TerrainWorld : Node3D
         double minNorth = patch.OffsetNorth - patch.HalfExtent - ChunkSizeMeters;
         double maxNorth = patch.OffsetNorth + patch.HalfExtent + ChunkSizeMeters;
 
-        _removals.Clear();
         foreach (Vector2I key in _chunks.Keys)
         {
             double east = -_mapHalfMeters + (key.X + 0.5) * ChunkSizeMeters;
@@ -405,15 +406,7 @@ public sealed partial class TerrainWorld : Node3D
                 continue;
             }
 
-            _removals.Add(key);
-        }
-
-        foreach (Vector2I key in _removals)
-        {
-            Chunk chunk = _chunks[key];
-            RemoveChild(chunk.Node);
-            chunk.Node.QueueFree();
-            _chunks.Remove(key);
+            _chunks[key].Lod = -1;
         }
     }
 
@@ -465,16 +458,16 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         _updateTimer += delta;
-        if (_updateTimer < 0.75)
+        if (_updateTimer >= 0.75)
         {
-            return;
+            _updateTimer = 0.0;
+            RefreshChunks();
         }
 
-        _updateTimer = 0.0;
         UpdateChunks(); // each ApplyChunk consumes and traces its own time
     }
 
-    private void UpdateChunks()
+    private void RefreshChunks()
     {
         ComputeDesired();
 
@@ -496,33 +489,51 @@ public sealed partial class TerrainWorld : Node3D
             _chunks.Remove(key);
         }
 
-        // Build or re-LOD a bounded number per update to avoid hitches. Stream-stall:
-        // also stop when the shared per-frame budget is used up, so the near chunks do
-        // not blow the frame the far mesh and other streamers already filled (the
-        // per-subsystem budgets used to sum past 16.7 ms after a spawn).
-        int built = 0;
+        _pendingChunks.Clear();
+        _nextPendingChunk = 0;
         foreach ((Vector2I key, int lod) in _desired)
         {
-            if (_chunks.TryGetValue(key, out Chunk? existing) && existing.Lod == lod)
-            {
-                continue;
-            }
+            if (!_chunks.TryGetValue(key, out Chunk? existing) || existing.Lod != lod)
+                _pendingChunks.Add(key);
+        }
+        // A stale mesh still covers the ground. Rebuilding it ahead of a missing
+        // chunk can starve the moving edge of the near field after a ring change.
+        _pendingChunks.Sort(ComparePendingChunks);
+    }
 
+    private void UpdateChunks()
+    {
+        // Refresh the desired ring on the slower timer, but spend the shared
+        // budget each frame so a full ring invalidation can drain during flight.
+        for (int built = 0;
+            built < BuildsPerUpdate && _nextPendingChunk < _pendingChunks.Count;
+            built++)
+        {
             if (StreamBudget.RemainingMilliseconds < 0.5)
             {
                 break;
             }
 
+            Vector2I key = _pendingChunks[_nextPendingChunk++];
             long buildStart = Stopwatch.GetTimestamp();
-            ApplyChunk(key, lod);
+            ApplyChunk(key, _desired[key]);
             double buildMs = ElapsedMilliseconds(buildStart);
             StreamBudget.Consume(buildMs);
             PerfTrace.AddTerrain(buildMs);
-            if (++built >= BuildsPerUpdate)
-            {
-                break;
-            }
         }
+    }
+
+    private int ComparePendingChunks(Vector2I a, Vector2I b)
+    {
+        int coverage = _chunks.ContainsKey(a).CompareTo(_chunks.ContainsKey(b));
+        return coverage != 0 ? coverage : ChunkDistanceSquared(a).CompareTo(ChunkDistanceSquared(b));
+    }
+
+    private double ChunkDistanceSquared(Vector2I key)
+    {
+        double dx = -_mapHalfMeters + (key.X + 0.5) * ChunkSizeMeters - _focus.X;
+        double dz = -_mapHalfMeters + (key.Y + 0.5) * ChunkSizeMeters + _focus.Z;
+        return dx * dx + dz * dz;
     }
 
     private void ApplyChunk(Vector2I key, int lod)
@@ -592,21 +603,18 @@ public sealed partial class TerrainWorld : Node3D
                     continue;
                 }
 
-                double east = -_mapHalfMeters + (cx + 0.5) * ChunkSizeMeters;
-                double north = -_mapHalfMeters + (cy + 0.5) * ChunkSizeMeters;
-                double dx = east - _focus.X;
-                double dz = north - (-_focus.Z);
-                double distance = Math.Sqrt(dx * dx + dz * dz);
-                if (distance > NearRadiusMeters)
+                var key = new Vector2I(cx, cy);
+                double distanceSquared = ChunkDistanceSquared(key);
+                if (distanceSquared > (double)NearRadiusMeters * NearRadiusMeters)
                 {
                     continue;
                 }
 
-                int lod = distance <= 2_500.0 ? 0
-                    : distance <= 5_000.0 ? 1
-                    : distance <= 8_000.0 ? 2
+                int lod = distanceSquared <= 2_500.0 * 2_500.0 ? 0
+                    : distanceSquared <= 5_000.0 * 5_000.0 ? 1
+                    : distanceSquared <= 8_000.0 * 8_000.0 ? 2
                     : 3;
-                _desired[new Vector2I(cx, cy)] = lod;
+                _desired[key] = lod;
             }
         }
     }

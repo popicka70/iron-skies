@@ -1,7 +1,7 @@
 # 0015 — View range grows with altitude
 
 **Status:** active
-**Updated:** 2026-12-03
+**Updated:** 2026-12-05
 **Area:** terrain, rendering, streaming
 
 ## Goal
@@ -143,6 +143,102 @@ worker. One draw call replaces the base mesh (low-level draw calls 1,462 → 1,4
    sharper middle distance and no apparent missing-terrain wedge, but visible
    building-to-photo transitions and angular quay edges remain. The uncapped
    +5% gate failed in both London cameras and in Paris chase.
+8. [x] Fill missing near-terrain coverage over London and the Thames estuary.
+   The terrain tint left the grey patch uncoloured; removing the sea plane and,
+   separately, the mapped-river underlay did not remove it. At the 55 s estuary
+   capture, uploading all nine imagery cells did not help. Instead, the old
+   eight-build cap per 0.75 s refresh spent its quota on stale chunks ahead of
+   missing chunks. Behind the moving far-mesh inner edge this exposed the sky
+   background. Prioritize missing chunks and drain the queue on the shared
+   per-frame budget. Keep old meshes visible while refreshing their heights.
+9. [x] Bound the streamed atlas to 60 m when sharper imagery is available.
+   The same material covers the 3–15 km band across the near/polar geometry
+   handoff: around the review spawns it samples London cells `(31,26)` /
+   `(31,27)` and Paris cell `(34,31)`. Those were 120 m stock; with the optional
+   tiles they sample 60 m. The estuary still crosses into stock 120 m cells.
+   There is no extra shader pass or sharpening filter.
+
+### Owner play-test round 2
+
+At the same 55 s estuary tick, a terrain LOD tint replaced 6,978 of 7,005
+exact-grey pixels in the left-side test region with the 200 m near-mesh tint
+after prioritizing coverage. In a fixed crop of the 90 s London chase image,
+the exact-grey pixel count fell from 13,545 to zero. The sea-plane, terrain
+correction-mask and river-underlay ablations each left the hole intact. The
+staircase in the remaining **water outline** is distinct and is not a
+missing-ground patch.
+
+For the London/Paris visual review, use the [five existing 30 m inputs](../media/terrain/lod-transitions/README.md#optional-30-m-ortho-upgrade)
+in a local overlay only. The five files add 6.04 MiB over stock. The same 12 km
+source crops show mean absolute horizontal luma steps (8-bit levels) of
+**1.75 / 3.39 / 4.50 / 8.75** in London and **1.43 / 2.85 / 3.45 / 8.17**
+in Paris (stock 120 m, 120 m unsharp mask, 30 m resampled to 60 m, native 30 m,
+all displayed on the same pixel grid). Mean absolute error to the native photo
+fell from 11.72 to 6.23 in London and 10.28 to 6.11 in Paris with the 60 m
+resample; sharpening the stock photo only reduced it to 11.34 and 10.10. Fine
+imagery improves real texture rather than adding noise or emphasizing existing
+smears. Runtime resampling keeps the optional data format and single atlas bind.
+
+Reviewed 24 matched autopilot pairs over London, the Thames estuary, Paris
+and Normandy at 1,000 / 2,400 / 4,000 m MSL, with chase and cockpit cameras.
+The foreground hole is gone on the 90 s London route and on the eastbound
+estuary crossing (including the separate 2,425 m captures at 30/55/80 s).
+The sharpest visible changes are the Thames-side texture in London and the
+field boundaries in Normandy; in Paris the park and riverside edges sharpen
+but the bright roofs remain. The cockpit hides much of the near handoff,
+and stock 120 m cells remain soft. The estuary still has a stepped shoreline
+and visible water-colour transitions. At 2,400 m, matched spot checks found
+no missing ground along the Seine meanders at Rouen, the developed Rhine
+banks at Köln, the Staines reservoirs, or the still-angular Dover coast.
+
+Six round-three river replays retain the Tower Bridge quays and dock openings,
+the continuous Orne canal, the Saint-Quentin canal and wetland outline, the
+low-contrast Loire bars, and the thin Loire/Seine bends in the distant cockpit
+views. The images are not pixel-identical; no water code or packs changed.
+Local evidence: `~/.cache/iron-skies/grey-fix/` (`matrix-*.jpg`, `perf-*.jpg`,
+`river-*.jpg`, and individual images and run logs under `baseline-stock/`
+and `after-hi/`).
+
+The London spawn on stock 120 m took 42 ms to prepare and 139 ms to bind
+(7.4 MiB RGB, 9.8 MiB with mips). With the same optional tiles, native and
+capped builds took 924 and 333 ms to prepare, 8,728 and 8,575 ms from request to
+bind, and 117.5 and 29.4 MiB RGB (156.7 and 39.2 MiB with mips), respectively.
+These are CPU image payloads, not driver allocations. Spawn handoff includes
+prewarming the world and is not an 8 s in-flight frame stall. On the matched
+2,400 m estuary crossing, the next ring took 38 ms to prepare and 59 ms to
+bind on stock, versus 327 ms and 367 ms capped, both with full coverage
+(`0x1FF`). The separate 2,425 m capped replay took 318 ms and 357 ms.
+
+The 20 structure bounds intersect 485 distinct 64,080 m ortho cells, of which
+38 already have imagery at least as fine as 60 m, 402 have coarser imagery and
+45 have no local file. For the 447 potential replacements/additions, five 60 m
+JPEG Q90 re-encodes estimate **184 MiB of new files / 155 MiB net growth**; the
+30 m source files imply 579 MiB / 551 MiB net at the same tile count. These are
+projections, not measured regional bundles; water-only cells can be excluded.
+For rollout, deduplicate the region bounds on the ortho grid, keep existing
+60 m-or-finer files, filter land/coverage, dry-run `tools/build_ortho_batch.py
+--source s2gm --quarter 2024/Q3 --resolution 60 --dry-run --tile X,Y …`, build to scratch
+and check with `tools/check_ortho_tiles.py` before staging optional data. No
+rollout data was built or installed into the shared terrain. Native 30 m
+beyond this atlas would need a separate paged/BCn or ETC2 design with verified
+seams, mip chains and GPU residency; compression on the whole stitched atlas
+does not remove decode/upscale churn.
+
+Frame-time gate: eight 1,152×648 Forward+ views at 2,400 m MSL, with VSync
+disabled and autopilot on. Each entry is the median of the last five Godot
+`--print-fps` reports before the 18 s screenshot (stock → final with optional
+imagery). The worst measured delta was **+2.44%**, under the +5% threshold.
+
+| Site | Chase, ms | Cockpit, ms |
+| --- | ---: | ---: |
+| London | 3.59 → 3.66 | 3.55 → 3.63 |
+| Thames estuary | 1.06 → 1.08 | 1.23 → 1.26 |
+| Paris | 3.21 → 3.24 | 3.25 → 3.25 |
+| Normandy | 0.92 → 0.94 | 1.08 → 1.07 |
+
+Round 2 gates: solution and game builds, 699 .NET tests, 444 Python tests,
+licence audit, five-tile ortho audit, takeoff 612 m / `CA807B7A96EA1777`,
+mission `landed=1`, and `./tools/net_smoke_test.sh 7961`.
 
 ## Acceptance and verification
 
@@ -246,9 +342,9 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
    sigma = 3.912/V, thinned above the haze top; outer = min(clear-weather range, 1.5x the
    effective visibility) up to 200 km. An absent visibility key keeps the altitude-only
    curve bit-identical.
-4. [ ] Profile the three step 7 city views over budget before promoting the
-   optional 30 m tiles. Recheck the city handoff and quay edges against the
-   existing review sheets without treating shoreline antialiasing as a geometry fix.
+4. [ ] Before distributing optional regional imagery, verify spawn prewarm
+   latency and native 60 m tile seams. The capped atlas passed the round 2
+   steady frame-time gate; it did not fix the slow mixed-ring spawn handoff.
 
 ## Changelog
 
@@ -292,3 +388,9 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
 - 2026-12-04 — matrix evidence — completed 18 review sheets at 1,000, 2,743
   and 4,000 m, with 72 baseline/final pairs. A resized timing window was
   excluded and replaced at 1280×720; the gate result is unchanged.
+- 2026-12-04 — `370f444`, `a9dca60` — reproduce the grey ground as missing near
+  chunks rather than water shading; prioritize coverage and cap the optional
+  sharper imagery ring at 60 m.
+- 2026-12-05 — round 2 acceptance — review 24 matched altitude/camera pairs,
+  four water-area spot checks and six river replays. Worst steady frame-time
+  delta at 2,400 m: +2.44%; takeoff, mission and multiplayer gates pass.
