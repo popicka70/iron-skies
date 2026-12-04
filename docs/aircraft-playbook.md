@@ -1018,7 +1018,13 @@ is **31 MB**.
     `clean.ops` rect, state it in the blueprint note, and keep the erase below
     the fuselage/wing skin so the belly outline stays the drawn line. Do not
     window the belly to hide the gear: the belly mask is also the fuselage
-    anchor source.
+    anchor source. **A fixed-gear type is the exception:** the Ju 52/3m's
+    unspatted main gear and tailwheel are part of the aircraft in flight and
+    in the drawing, so `blueprint.json` sets `"show_gear": true`,
+    `blueprint_extract.py` records it and `blueprint_score.py` passes
+    `--show-gear` to the silhouette render. Do not erase a fixed wheel from
+    the mask; the side score would then be measured against an aircraft with
+    its legs cut off.
 50. **A card can disagree with its own photograph; build to the drawing.** The
     Spitfire XIV card's side silhouette draws a low domed hood on a cut-down
     spine, while the photograph printed on the same card is the early
