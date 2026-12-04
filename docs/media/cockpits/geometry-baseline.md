@@ -8,14 +8,14 @@ Generated after the orchestrator's main merge and Astra's rebuilt Spitfire IX ex
 | --- | ---: | --- | --- | --- | --- | --- |
 | spitfire-mk9 | 8 | FAIL 37.62 mm | FAIL 3 | FAIL 4 parts | PASS | PASS |
 | spitfire-mk14 | 20 | FAIL 65.13 mm | FAIL 3 | FAIL 9 parts | FAIL 3 parts | PASS |
-| tempest-v | 19 | FAIL 32.14 mm | FAIL 1 | FAIL 9 parts | FAIL 4 parts | FAIL 1 |
+| tempest-v | **0 (19 baseline)** | PASS 5.62 mm | PASS 6.18 mm | PASS | PASS | PASS 23.19° |
 | bf109-g6 | **0 (10 baseline)** | PASS 2.38 mm | PASS 7.73 mm | PASS | PASS | PASS |
 | bf109-k4 | **0 (2 baseline)** | PASS 2.50 mm | PASS 9.28 mm | PASS | PASS | PASS |
 | fw190-a8 | **0 (18 baseline)** | PASS 8.42 mm | PASS 17.56 mm | PASS | PASS | PASS 0.00/17.50 mm |
 | fw190-d9 | **0 (18 baseline)** | PASS 0.00 mm | PASS 29.99 mm | PASS | PASS | PASS 0.00/17.50 mm |
 | p51d-25 | **0 (18 baseline)** | PASS 1.90 mm | PASS 5.56 mm | PASS | PASS | PASS 10.00/2.50 mm |
 | p47d-25 | **0 (11 baseline)** | PASS 0.00 mm | PASS 7.42 mm | PASS | PASS | PASS 16.88 deg |
-| typhoon-1b | 15 | FAIL 14.99 mm | PASS | FAIL 8 parts | FAIL 3 parts | FAIL 1 |
+| typhoon-1b | **0 (15 baseline)** | PASS 0.01 mm | PASS 6.80 mm | PASS | PASS | PASS 19.65° |
 
 ## What changed from round 1
 
@@ -89,9 +89,18 @@ The top crops show the 65.13 mm hood/armour mount separation, 64.38 mm armour gl
 | 19 | `Gyro sight range drum` | `floating_parts` | 6.00 mm | 5.00 mm | [view](geometry/spitfire-mk14-defects/19-gyro-sight-range-drum.jpg) |
 | 20 | `Braided radio lead` | `floating_parts` | 5.62 mm | 5.00 mm | [view](geometry/spitfire-mk14-defects/20-braided-radio-lead.jpg) |
 
-### tempest-v — 19 authored-part defects
+### tempest-v — 0 authored-part defects (19 baseline)
 
 The crops localize mirror/runner and hood-seal visibility, quarter/armour glazing offsets, loose controls/supports, and an 84.67° panel normal. The panel issue is visible as the face turned away from the eye, not a threshold ambiguity.
+
+**Resolved 2026-12-04.** The exterior Series-2 bubble remains unchanged and
+proved correct. Exact bubble-ring quarters reduce 32.14/31.99 mm to
+3.21/3.07 mm, armour glazing reduces 25.74 to 0.59 mm, the mount gap is
+0.00 mm and the worst classified frame section is 6.18 mm. Mirror, hood-seal,
+runner and control/strap/radio parts now stay inside supported structure.
+The isolated black panel face changes 84.67° to 23.19° and the Gyro Gunsight
+Mk II remains centred at 0.00 mm lateral / 0.00 mm vertical. The final gate
+has zero defects. Historical ranked rows remain below.
 
 [pilot](geometry/tempest-v-pilot.jpg) · [top](geometry/tempest-v-top.jpg) · [side](geometry/tempest-v-side.jpg)
 
@@ -320,9 +329,19 @@ found no P-51D shared-part colour changes. The only P-47D shared changes are
 and `Upper deck under windscreen` (Crackle → Paint); the stepped black panel is
 the restored visible finish.
 
-### typhoon-1b — 15 authored-part defects
+### typhoon-1b — 0 authored-part defects (15 baseline)
 
 The crops localize sliding rail/sill visibility, detached lines/control parts, 14.99 mm armour glazing and the 35.09° panel angle. The reflector itself remains on the eye line.
+
+**Resolved 2026-12-04.** The late sliding bubble was retained; no exterior
+builder or LOD changed. Exact 20-station hood glass and windscreen corners
+reduce 14.99 mm armour and 10.28 mm hood fit to 0.01/0.00 mm with a 0.00 mm
+mount gap. Continuous inner webs replace the deep duplicate rail/sill
+objects and the worst classified frame section is 6.80 mm. Spindles, the
+column base, sight pedestal, lever bosses and line retainers support all
+formerly floating parts. The isolated black panel face changes 35.09° to
+19.65°; the RAF Mk II stays at 4.50 mm lateral / 4.50 mm vertical. The final
+gate has zero defects. Historical ranked rows remain below.
 
 [pilot](geometry/typhoon-1b-pilot.jpg) · [top](geometry/typhoon-1b-top.jpg) · [side](geometry/typhoon-1b-side.jpg)
 
