@@ -153,6 +153,15 @@ REQUIRED_NODES = {
         "GearMainL", "GearMainR", "GearTail",
         "DamageSmokeAnchor", "FuselageCenter",
     ],
+    "ar234-b2": [
+        # Jet bomber, tier B: PropellerL/R are the compressor faces (no
+        # propeller), and the glazed nose carries a simple CockpitInterior.
+        "PropellerL", "PropellerR",
+        "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
 }
 
 
