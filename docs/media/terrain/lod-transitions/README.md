@@ -49,3 +49,35 @@ and no-data, and the two same-resolution seams averaged 6.76 and 7.69/255.
 The matching-source 30 m tiles, box-resampled to 535×535, differed from the
 installed originals by at most 0.14/255 mean luma and 0.77/255 median luma.
 The mean exposure already matches, so no additional gain was applied.
+
+## What the captures show
+
+[The west-facing layer diagnostics](london-2743-layer-diagnostics.jpg) put the
+pale wedge on the blue near river, over an intact yellow terrain chunk. Much of
+the bright smear survives in the unlit ortho; the detailed canopy mask follows
+woodland rather than the bright patches. Disabling structures removes the dark
+marks but does not remove the photo's bright patches.
+
+| London at 2,743 m, chase | Matched preview observation |
+| --- | --- |
+| [270°, west](london-2743-chase-west.jpg) | The pale surface on the left resolves as dark water; visible ripples remain. The middle distance gains recognizable streets and fields rather than broad smears. There is still a visible handoff between near geometry and the photo, and some photographed roofs remain bright. |
+| [90°, east](london-2743-chase-east.jpg) | The ground texture carries through more of the middle distance and the distant pink roof band is less saturated. Near and mid Thames shading still differ; the far reach is bluer than the foreground. |
+
+These are previews from before the final procedural ground-grain filter. The
+median of the logged `--perf-trace` `[pipe] frameMs` samples from 5 through 9 s
+was **6.28 → 6.26 ms (−0.32%)** on each paired view, with VSync still enabled.
+That measures delivered frame cadence, not uncapped render cost, so it does not
+establish the +5% performance gate. For an uncapped rerun, add
+`--disable-vsync --print-fps` before `scenes/Main.tscn` and compare the steady-state
+milliseconds per frame at the same camera, heading and altitude.
+
+The shared GPU lock remained held by another lane. The two London pairs above
+are the only matched previews; the rest of the 72-view comparison, the 20/40 s
+rechecks, the 300 m bank check and uncapped performance remain unverified.
+
+Other gates on this branch: game build, 665 .NET tests, 442 Python tests, licence
+audit, floating-origin precision (0.0252 mm worst), takeoff 612 m with hash
+`CA807B7A96EA1777`, mission `landed=1`, and `net_smoke_test.sh 7951`.
+
+Images contain modified Copernicus Sentinel data 2024 and OpenStreetMap data
+© OpenStreetMap contributors.
