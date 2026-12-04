@@ -24,6 +24,8 @@ replace_generic = true
 
 [[landmark]]
 id = "abbaye-aux-hommes"
+model = "abbaye-aux-hommes"
+model_heading_deg = 92.97
 name = "Abbaye aux Hommes / Église Saint-Étienne de Caen"
 kind = "abbey"
 source = "osm"

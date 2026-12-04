@@ -20,6 +20,8 @@
 
 [[landmark]]
 id = "bruges-belfort"
+model = "bruges-belfort"
+model_heading_deg = 137.73
 name = "Belfort van Brugge"
 kind = "belfry"
 source = "osm"
@@ -54,6 +56,8 @@ replace_generic = true
 
 [[landmark]]
 id = "brussels-hotel-de-ville"
+model = "brussels-hotel-de-ville"
+model_heading_deg = 226.10
 name = "Hôtel de Ville de Bruxelles (tour)"
 kind = "belfry"
 source = "osm"
@@ -110,6 +114,8 @@ replace_generic = true
 
 [[landmark]]
 id = "antwerp-cathedral"
+model = "antwerp-cathedral"
+model_heading_deg = 93.02
 name = "Onze-Lieve-Vrouwekathedraal"
 kind = "cathedral"
 source = "osm"

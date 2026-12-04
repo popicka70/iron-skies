@@ -2,7 +2,7 @@
 
 The landmark meshes and material palettes are original Iron Skies art, **CC BY 4.0**.
 No reference image, scan, or third-party texture is embedded or shipped. The pinned
-OSM footprints are placement data, not mesh source art; they remain under ODbL 1.0
+OSM footprints are placement and plan-check data, not mesh source art; they remain under ODbL 1.0
 with attribution to OpenStreetMap contributors.
 
 | Landmark | Public-domain art reference | Dimension and era checks (facts only) |
@@ -28,6 +28,14 @@ with attribution to OpenStreetMap contributors.
 | Canterbury Cathedral | Hartley Withers, [*The Cathedral Church of Canterbury*](https://www.gutenberg.org/ebooks/22832), plan and historic plates, public domain. | Withers gives 514 ft (156.7 m) length, 235 ft (71.6 m) for Bell Harry and 130 ft (39.6 m) for the west towers. The model rounds Bell Harry to 72 m and separates the nave, two transepts, and Trinity Chapel and Corona. It depicts the standing cathedral, [saved from extensive damage in the 1942 raids](https://www.canterbury-cathedral.org/visit/what-will-you-discover/the-archives-library/a-history-of-canterbury-cathedral-in-20-documents/18-the-cathedral-and-world-war-ii-the-bombing-of-the-library/). |
 | Dover Castle | [Ordnance Survey Kent LXVIII.14, 1898](https://maps.nls.uk/view/103683245), public-domain original, CC BY digitization by the National Library of Scotland; used as layout reference, no scan shipped. | The [Kent Historic Environment Record](https://heritage.kent.gov.uk/Monument/MKE26469) gives the Great Tower as about 30 m square and 25.3 m high. The [Historic England pharos listing](https://historicengland.org.uk/listing/the-list/list-entry/1258537) documents the surviving octagonal Roman lighthouse adjoining St Mary in Castro. The main wall circuits and visible service ranges are simplified; the underground works are not modelled. |
 | Notre-Dame de Strasbourg | [1894 *Münster – Grundriss*](https://commons.wikimedia.org/wiki/File:Muenster_-_Grundriss_-_btv1b10229207t.jpg), Bibliothèque nationale de France, and Viollet-le-Duc's [drawing of the spire](https://commons.wikimedia.org/wiki/File:Fleche.Strasbourg.png), public domain. | The [Fondation de l'Œuvre Notre-Dame](https://www.oeuvre-notre-dame.org/blog/cathedrale-strasbourg-en-quelques-chiffres/) gives a 142.11 m apex, 51.50 m west façade, 66 m platform and 13.60 m rose. Pink/red Vosges sandstone is distinct from Köln's greyer palette. Matte roofs represent the [wartime camouflage](https://www.oeuvre-notre-dame.org/page/la-cathedrale/1870-1944/) applied in December 1943–January 1944; the crossing lantern is depicted before the August 1944 damage. |
+| Notre-Dame d'Amiens | Georges Durand, [*Monographie*, 1901, survey and plates](https://archive.org/details/gri_33125013916800), and [Australian War Memorial SUK13374, November 1944](https://collection.awm.gov.au/C278311), both public domain. | The [CMN history](https://www.cathedrale-amiens.fr/en/decouvrir/history-of-the-monument) gives 145 m length and 42.30 m vault; [Riches Heures](http://www.richesheures.net/epoque-6-15/eglise/80amiens-description.htm) gives the 112.70 m flèche. The 62/66 m south/north crowns are approximate. AWM records an exterior showing no sign of damage. [INA's restoration interview](https://fresques.ina.fr/picardie/fiche-media/Picard00719/la-colorisation-de-la-cathedrale-d-amiens.html) documents removal of a dark layer from the stone; the warm grey limestone and dark lead are interpretations, not calibrated colour from the monochrome record. |
+| Saint-Pierre de Beauvais | Viollet-le-Duc, [choir plan, 1856](https://commons.wikimedia.org/wiki/File:Plan.cathedrale.Beauvais.png), and Agence Rol, [1927 press photograph, BnF](https://gallica.bnf.fr/ark:/12148/btv1b53189705z.item), public-domain originals. | The [architecture summary](https://en.wikipedia.org/wiki/Beauvais_Cathedral) records the roughly 48 m choir vault, 67.2 m transept and no replacement of the collapsed spire. The roughly 67 m roof ridge is an exterior estimate, not the vault measurement. [L'Armarium](https://www.armarium-hautsdefrance.fr/document/23812) documents the 1940 destruction of some roofing, vaults and glazing. The model shows the standing outline with muted stone, slate and unlit glazing; exact summer 1944 repairs and missing roof sections are not established. The small clay-roofed Basse-Œuvre is modelled separately against the west end. |
+| Aachener Dom | Georg Dehio, [1887 plan](https://commons.wikimedia.org/wiki/File:Aachen_Dehio_1887.jpg), public domain; [November 1944 oblique aerial](https://digitalcollections.museumofflight.org/nodes/view/7916), Museum of Flight, No Copyright–United States. | The [Dom chapter](https://www.aachenerdom.de/en/a-place-of-history/architecture-and-history-of-the-building/) gives a 31.4 m interior octagon apex, 16-sided ambulatory and 25 × 13 × 32 m Gothic hall with 25.55 m windows. The exterior roofs are modelled separately from the interior heights; the westwork is approximately 72 m. The [wartime account](https://www.militarytimes.com/veterans/military-history/2025/11/07/this-american-soldier-saved-charlemagnes-cathedral-in-world-war-ii/) documents repeated bombing and survival during the October battle. The grey-brown, dark-roofed exterior retains the skyline; dark panes suggest wartime glazing loss without claiming an exact damage map. |
+| Onze-Lieve-Vrouwekathedraal, Antwerpen | C. L. Wasson, [1905 stereograph](https://www.loc.gov/item/2019631632/) and [*Cathedral, Antwerp, Belgium*](https://www.loc.gov/resource/stereo.1s17313/), Library of Congress; public-domain period prints. | The [Flemish heritage inventory](https://inventaris.onroerenderfgoed.be/erfgoedobjecten/4092) gives 117 m length, 55 m nave and 65 m transept widths, seven aisles, and a restoration started in 1965. The [architectural summary](https://nl.wikipedia.org/wiki/Onze-Lieve-Vrouwekathedraal_(Antwerpen)) gives 123 m for the north spire and 65.3 m for the unfinished south tower. The darker pre-restoration limestone and slate are an interpretation; [Antwerp's liberation chronology](https://www.antwerpenherdenkt.be/oorlogsthemas/de-bevrijding-van-stad-en-haven-v1) supplies city context, not cathedral damage or colour evidence. No 1944 exterior colour photograph was verified. |
+| Belfort van Brugge | Photoglob, [*Canal et Beffroi*, c.1890, LOC](https://www.loc.gov/item/2016648921/), public domain. | The [Flemish heritage inventory](https://inventaris.onroerenderfgoed.be/erfgoedobjecten/29457) identifies the 83 m belfry, brick shaft, octagonal stage, and irregular four-range Halle. The [1940 occupation gallery captions](https://www.knack.be/nieuws/in-beeld-brugge-stad-in-oorlog-toen-en-nu/) place troops in front of the belfry on the Markt. Red-brown brick, muted stone and dark tile are an interpretation informed by the photochrom and the inventory, not measured 1944 colours. |
+| Hôtel de Ville de Bruxelles | Samuel Prout and E. J. Roberts, [1831 street elevation print](https://www.loc.gov/item/2003677521/); Photoglob, [*L'Hôtel de Ville*, c.1890](https://www.loc.gov/item/2017659127/), Library of Congress, public domain. | The [building summary](https://en.wikipedia.org/wiki/Brussels_Town_Hall) gives the 96 m apex and the square-base/octagonal-lantern structure. The [IWM September 1944 film catalogue](https://www.iwm.org.uk/collections/item/object/1060021409) records the town hall balcony and square in use immediately after liberation. The slate and weathered grey-beige masonry are a prewar tonal interpretation, not a reconstruction of wartime flags or a verified 1944 colour match. |
+| Abbaye aux Hommes, Caen | [Saint-Étienne plan, University of Michigan](https://quod.lib.umich.edu/h/hiaaic/x-BF276D/BF276D), CC0 collection. | The [building summary](https://fr.wikipedia.org/wiki/%C3%89glise_Saint-%C3%89tienne_de_Caen) gives 20.8 m under the nave vault and 80/82 m west spires. The [National Army Museum's 1944 catalogue](https://collection.nam.ac.uk/detail.php?acc=1975-03-63-18-144) records Saint-Étienne in bombed Caen; the [civilian refuge account](https://france3-regions.franceinfo.fr/normandie/calvados/caen/quand-bataille-caen-poussait-habitants-se-refugier-abbaye-aux-hommes-1480293.html) documents the church and reused convent/lycée sheltering civilians in June–July. [Normandy Tourism](https://en.normandie-tourisme.fr/discover/heritage-architecture/architecture-in-normandy/golden-caen-stone/) identifies the abbey's warm Caen limestone. The model shows the standing complex in weathered stone and dark slate; surrounding destruction and shelter markings are not reconstructed. |
+| Château de Chambord | Jacques Androuet du Cerceau, [plan c.1560, BnF](https://passerelles.essentiels.bnf.fr/fr/explorer/ace2ef51-2853-4c6b-b191-34e2ce19708a-chambord-un-plan-sous-signe-4), and [Photoglob photochrom, 1890–1906, LOC](https://www.loc.gov/item/2017659781/), public domain. | The BnF gives the 44 m keep square and 20 m corner towers; the [published summary](https://www.wikiwand.com/en/articles/Chateau_of_Chambord) gives the 56 m highest point. The [Domaine's 1939–45 history](https://www.chambord.org/en/le-domaine/histoire-et-patrimoine/histoire-de-chambord/chambord-1939-1945) records the art depot and the château being spared in August 1944. The photochrom shows muted cream-grey stone, very dark roofs and the canal-side revetment; those are not exact 1944 colours. The canal edge is modelled, not a speculative wet moat around all four sides. |
 
 | Round-one rework | Additional source and how it was used |
 | --- | --- |
@@ -186,3 +194,105 @@ test restored the original landmark JSON byte-for-byte.
 | Seine–Cotentin | 9,792 / 648 / 3,122,166 / 35,998 / 9 | `92ec0e94e7a29125c69fc50d255c1b9e98b96b26fcbb4a01f1dbd14eb0fbc464` (10,442) |
 | England Southeast | 6,941 / 463 / 4,128,448 / 31,335 / 11 | `0738ddb547f213cedbef6e1a7380f8532912805af122b9adf734163ca7ce5a1c` (7,406) |
 | Upper Rhine | 4,730 / 322 / 2,078,370 / 16,581 / 6 | `e0cc5aa856434852f4ac98202d6447a4249cb2c88e6567aeb8a6e133ff588f2a` (5,054) |
+
+### Picardy, Rhine, Flanders/Brabant, Normandy and Loire
+
+The eight GLBs total **69,042,184 bytes**. All use vertex geometry and
+colour-only PBR material factors: **zero textures** (no atlas or texture
+dimensions). The five installed region bundles were updated with
+`build_structures.py --theatre <region> --landmarks-only`. Counts and digests
+below are from `check_structures.py <bundle>/manifest.json --digest`; there
+were zero issues in each bundle. The GLBs are separate from these digests.
+
+| Landmark | LOD0 / LOD1 / LOD2 triangles | GLB bytes | Pinned OSM anchor | Grid heading / envelope (m) | `check_fit.py` IoU / mesh centroid delta E,N (m) |
+| --- | ---: | ---: | --- | --- | --- |
+| Amiens | 93,209 / 36,961 / 15,208 | 8,107,888 | `way/309089736` | 109.7987° / 147.974 × 70.693 | 0.8996 / +1.414, −0.924 |
+| Beauvais | 52,247 / 22,331 / 10,213 | 4,782,440 | `way/106241292` | 101.0780° / 89.579 × 67.717 | 0.8324 / −5.220, +0.598 |
+| Aachen | 49,493 / 22,621 / 12,949 | 4,806,188 | `way/20470246` | 84.2287° / 76.493 × 49.389 | 0.8614 / −0.931, +0.109 |
+| Antwerp | 131,953 / 50,655 / 24,562 | 11,831,216 | `way/26495164` | 93.0192° / 125.600 × 76.985 | 0.9244 / +0.096, −0.512 |
+| Bruges | 76,568 / 21,425 / 11,871 | 6,266,700 | `way/182727710` | 137.7315° / 14.204 × 14.336 | 0.0719 / +19.463, −25.454 |
+| Brussels | 63,757 / 35,875 / 10,704 | 6,072,860 | `way/721672322` | 226.1039° / 9.973 × 10.286 | 0.0329 / −12.954, −14.523 |
+| Caen | 122,726 / 84,956 / 44,204 | 14,731,448 | `way/155629129` | 92.9670° / 110.060 × 41.622 | 0.3941 / −15.989, −40.458 |
+| Chambord | 119,786 / 70,994 / 30,698 | 12,443,444 | `way/240990589` | 135.6822° / 112.419 × 156.753 | 0.8888 / −2.685, +2.335 |
+
+The scores compare **all** LOD0 triangles projected into plan with the
+**existing** ring, not an outer rectangle fitted around the completed asset.
+Beauvais projects the Basse-Œuvre west of the Gothic ring. In Bruges and
+Brussels the rings are only the belfry and tower, not the surrounding ranges.
+Caen uses Saint-Étienne's church ring and adds the convent ranges to the south.
+Chambord includes projecting roofs and a canal-side revetment outside its
+concave building ring. The overlap and centroid errors for those sites
+therefore include the built extensions; they are not position errors of the
+towers alone. The guarded update cannot remove surviving generic records:
+the existing Halle shell, town hall masses, Beauvais's western generic box and
+Caen's convent meshes must be checked for visible interference.
+
+| Installed bundle | Authored overrides added / landmark total | Cells / blocks / records / meshes | SHA-256 (files) |
+| --- | ---: | ---: | --- |
+| Pas-de-Calais/Picardy | 2 / 15 | 4,896 / 325 / 2,752,626 / 50,812 | `c258cb24f72632dea8741cc2e5f570cb6f307bf462dee70bbd0c6728323720e4` (5,223) |
+| Rhine–Ruhr | 1 / 33 | 12,180 / 783 / 8,079,575 / 58,520 | `2fb6a20137dadab3ef3a07e0cb9427cc0a820ecf1a681f8d4d45b86120e05e4e` (12,965) |
+| Low Countries | 3 / 22 | 14,440 / 1,019 / 7,390,412 / 97,686 | `c898e29d2d30da31f7bd3ebe1b776fb831b6e05c44780b361fa787ebb9791e86` (15,461) |
+| Normandy | 1 / 11 | 434 / 30 / 234,047 / 3,726 | `5ce4abde632edad2fdac2323c06c9031ede69d644a27802870a28983da807b86` (466) |
+| Loire | 1 / 23 | 23,067 / 1,487 / 6,428,434 / 103,896 | `30196d0f6f8182007cd4f9060efb3b5264609290a8435822490da90f96b49e88` (24,556) |
+
+#### Terrain contact
+
+The table gives the model origin's placement offset from the OSM centroid
+and offline terrain elevations in metres MSL. Samples follow the entrance
+`Grade` point plus the OSM perimeter and approximate outlying range
+perimeters at 2 m intervals (`tools/mapgen/height_source.py`, using the
+continental stack and the Normandy local layer at Caen). Footings extend
+below the grade datum, not below the highest part of the footprint.
+
+| Landmark | Placement offset E,N (m) | Entrance datum | Ring min–max / outlying min–max | Footing depth (m) |
+| --- | ---: | ---: | ---: | ---: |
+| Amiens | +3.535, −1.991 | 34.04 | 33.43–46.85 / — | 12 |
+| Beauvais | −1.396, −0.369 | 71.79 | 68.15–73.64 / 71.37–73.47 | 10 |
+| Aachen | +5.053, −0.178 | 174.77 | 172.01–175.10 / — | 9 |
+| Antwerp | +3.527, +1.670 | 7.33 | 6.73–15.68 / — | 9 |
+| Bruges | +0.057, +0.003 | 8.68 | 8.68–10.87 / 8.69–16.36 | 8 |
+| Brussels | −0.098, +0.025 | 25.34 | 25.12–26.73 / 25.35–29.99 | 9 |
+| Caen | −2.107, +0.239 | 18.91 | 10.92–20.88 / 7.02–19.95 | 13 |
+| Chambord | +2.194, −3.785 | 78.00 | 71.28–80.58 / 72.03–76.00 | 10 |
+
+The east end at Amiens slopes up to the lower walls. The Caen footings
+reach the lower convent ground without raising the church entrance.
+Chambord uses terrain hydrography for its canal water. Only the revetment
+and approach are authored; a separate plane produced a disconnected
+patch alongside the streamed canal and was removed.
+
+#### In-engine review
+
+The close pairs were captured in the merged Europe scene using the Vulkan
+renderer at 1280×720, JPEG quality 82. The captions refer to the `front` and
+`reverse` files in `docs/media/structures/w4-*.jpg`; “front” names the first
+camera, not necessarily a square-on view of the principal façade.
+
+| Landmark | Range, front / reverse (m) | Front | Reverse |
+| --- | ---: | --- | --- |
+| [Amiens](../media/structures/w4-amiens-front.jpg) | 306.0 / 302.7 | Rose, unequal crowns and high crossing flèche read against the roofs; the warm-grey front picks up strong sunlight. | Chevet and flyers read with the flèche above; dark relief and adjacent roofs hide some detail at ground level. |
+| [Beauvais](../media/structures/w4-beauvais-front.jpg) | 297.0 / 300.9 | Abrupt, nave-less transept silhouette. The low Basse-Œuvre shows, but an existing generic building and nearer roofs obscure part of it. | High apsidal choir and flying buttresses read; much of the east-end detailing is in shade. |
+| [Aachen](../media/structures/w4-aachen-front.jpg) | 297.5 / 302.9 | West tower, slate dome and the taller Gothic choir roof separate even with the base screened by town roofs. | The domed octagon and tall choir still read; shade and the adjoining buildings make the lower octagon hard to follow. |
+| [Antwerp](../media/structures/w4-antwerp-front.jpg) | 309.4 / 308.9 | Openwork north spire, truncated south tower and crossing lantern all read; light catches the masonry in spite of its darker base palette. | The spire remains distinct over the Scheldt; shade and houses hide much of the seven-aisled lower roof profile. |
+| [Bruges](../media/structures/w4-bruges-front.jpg) | 303.1 / 304.5 | Square shaft, flat-topped octagon and dark Halle frame the Markt. The neighbouring pointed church spire is visibly different. | Sun defines the stage changes and brick courtyard wings, but town roofs and the retained hall mass complicate the lower outline. |
+| [Brussels](../media/structures/w4-brussels-front.jpg) | 302.5 / 304.8 | Openwork tower and the long dormered frontage stand out; the Grand-Place façade is in shade, with a generic wall across its lower portion. | Pale sunlit tower and rear roof ranges read; generic foreground blocks hide most ground contact. |
+| [Caen](../media/structures/w4-caen-front.jpg) | 301.1 / 304.8 | The twin Romanesque-front spires and long convent range form one silhouette. The south range meets the slope, though its exposed lower wall is tall. | Cloister roofs and church volume read from behind; plain generic wings and the neighbouring freestanding spire compete with the intended ensemble. |
+| [Chambord](../media/structures/w4-chambord-front.jpg) | 297.6 / 295.9 | The round towers frame the central lantern and dense chimney roofscape. The revetment borders the streamed canal; the terrain water still cuts close to the outer walls. | The dry court, low wings and round enclosure towers separate from the tall keep; the outer water edge still follows the streamed polygon, not the model geometry. |
+
+Both 10 km captures used the normal 72° FOV and a camera about 385 m
+above the landmark datum. In [Amiens](../media/structures/w4-amiens-10km.jpg),
+the town reads as a thin line of roofs but the flèche does not resolve.
+In [Chambord](../media/structures/w4-chambord-10km.jpg), the estate's
+woodland and water dominate; neither the keep nor its corner towers
+are identifiable at full framing. The engine reported an authored
+instance resident in both cases; that is not a silhouette pass.
+
+The eight additional 5 km checks used the same 72° FOV, from about
+246 m above each datum. None passed type recognition on the sampled
+approach: Amiens's flèche and Beauvais's cut-off choir did not separate
+from their towns; Aachen's dome and Antwerp's spire did not resolve;
+Bruges's octagonal crown and Brussels's openwork tower did not separate
+from the roofs; Caen's paired spires did not read as a pair; and
+Chambord's keep and enclosure did not separate from the estate.
+The far LODs are present in all eight GLBs, but recognisability at
+5–10 km remains unverified beyond these failed views.
