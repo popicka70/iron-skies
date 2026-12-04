@@ -43,21 +43,7 @@ public sealed partial class StructureStreamer : Node3D
     private const float SilhouetteMinHeightPixels = 4.5f;
     private const float SilhouetteMinFeaturePixels = 1.25f;
 
-    // Approximate core widths, not the footprint: widening the whole footprint
-    // based on its AABB would leave the recognisable tower or shaft sub-pixel.
-    private static readonly Dictionary<string, (float Width, float MaxScale)> SilhouetteProfiles = new()
-    {
-        ["amiens-cathedral"] = (12, 3.2f),
-        ["antwerp-cathedral"] = (12, 3.2f),
-        ["chambord"] = (19, 2.8f),
-        ["cologne-cathedral"] = (19, 3.8f),
-        ["elizabeth-tower"] = (12, 3.0f),
-        ["mont-saint-michel-abbey"] = (66, 1.35f),
-        ["notre-dame-de-paris"] = (14, 2.7f),
-        ["st-pauls-cathedral"] = (29, 2.4f),
-        ["strasbourg-cathedral"] = (16, 2.8f),
-        ["tour-eiffel"] = (18, 2.8f),
-    };
+    private LandmarkPrecinctData? _landmarkData;
     private const double RefocusDistance = 200.0;
     private const double BudgetMilliseconds = 1.5;
     private const double AirfieldMargin = 25.0;
@@ -593,11 +579,11 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         const string precinctPath = "res://assets/landmarks/precincts.tres";
-        var precinctData = ResourceLoader.Exists(precinctPath)
+        _landmarkData = ResourceLoader.Exists(precinctPath)
             ? ResourceLoader.Load<LandmarkPrecinctData>(precinctPath) : null;
         foreach (Region region in regions)
         {
-            LoadLandmarks(region, precinctData);
+            LoadLandmarks(region, _landmarkData);
         }
         if (Precincts.Count > 0)
             GD.Print($"Structures: {Precincts.Count} authored visual precinct(s)");
@@ -1482,9 +1468,12 @@ public sealed partial class StructureStreamer : Node3D
         ConfigureModelLod(far, LandmarkNearFadeEnd, LandmarkFarFadeEnd);
         far.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         AddChild(root);
-        if (SilhouetteProfiles.TryGetValue(model.Id, out var profile))
+        if (_landmarkData is not null && _landmarkData.Silhouettes.TryGetValue(model.Id, out var profile))
         {
-            _silhouettes.Add((far, profile.Width, farMesh.GetAabb().End.Y, profile.MaxScale));
+            if (profile.IsFinite() && profile.X > 0 && profile.Y >= 1)
+                _silhouettes.Add((far, profile.X, farMesh.GetAabb().End.Y, profile.Y));
+            else
+                GD.PushWarning($"Structures: landmark {model.Id} has an invalid silhouette profile");
         }
         landmark.Node = root;
         landmark.Near = near;
