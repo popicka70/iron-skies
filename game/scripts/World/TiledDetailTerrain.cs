@@ -124,6 +124,8 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         public string? Error { get; init; }
         public int TargetSize { get; init; }
         public int Size { get; init; }
+        public int Coverage { get; init; }
+        public int CoarseCoverage { get; init; }
         public double PrepareMilliseconds { get; init; }
         public long QueuedTimestamp { get; init; }
     }
@@ -258,6 +260,8 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
     public bool IsFullMode => _full;
     public Texture2D? DetailOrthoTexture { get; private set; }
     public Vector4 DetailOrthoRect { get; private set; }
+    public int DetailOrthoCoverage { get; private set; }
+    public int DetailOrthoCoarseCoverage { get; private set; }
     public bool DetailOrthoChanged { get; private set; }
     public int LandTileCount => _catalogByKey.Count;
     public HeightTileCatalog Catalog => _catalog;
@@ -609,6 +613,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         {
             _orthoRequestedX = tileX;
             _orthoRequestedY = tileY;
+            _orthoVersion++;
             return;
         }
 
@@ -625,14 +630,15 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
 
     private bool TryDecodeOrtho(
         int tileX, int tileY, out Image? stitched, out int target, out int size,
-        out string? error)
+        out int coverage, out int coarseCoverage)
     {
         stitched = null;
         target = 0;
         size = 0;
-        error = null;
+        coverage = 0;
+        coarseCoverage = 0;
 
-        var images = new Image[9];
+        var images = new Image?[9];
         for (int oy = -1; oy <= 1; oy++)
         {
             for (int ox = -1; ox <= 1; ox++)
@@ -641,25 +647,28 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                     + $"{tileY + oy:00}.jpg.bin";
                 if (!FileAccess.FileExists(path))
                 {
-                    error = "no ortho coverage";
-                    return false;
+                    continue;
                 }
 
                 byte[] bytes = ReadFileBytes(path);
                 var tile = new Image();
                 if (bytes.Length == 0
                     || tile.LoadJpgFromBuffer(bytes) != Error.Ok
-                    || tile.GetWidth() != tile.GetHeight())
+                    || tile.GetWidth() < 2 || tile.GetWidth() != tile.GetHeight())
                 {
-                    error = $"could not decode {path}";
-                    return false;
+                    GD.PushError($"Terrain ortho tile could not be decoded: {path}");
+                    continue;
                 }
 
                 int index = (oy + 1) * 3 + ox + 1;
                 images[index] = tile;
+                coverage |= 1 << index;
                 target = Math.Max(target, tile.GetWidth());
             }
         }
+
+        if (coverage == 0)
+            return false;
 
         // 30 m regional tiles and 120 m continental tiles can meet in one ring.
         // Stitch at the finest resolution present; coarser neighbours are
@@ -670,9 +679,11 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         result.Fill(new Color(0.18f, 0.22f, 0.14f));
         for (int i = 0; i < images.Length; i++)
         {
-            Image tile = images[i];
+            if (images[i] is not { } tile)
+                continue;
             if (tile.GetWidth() != target)
             {
+                coarseCoverage |= 1 << i;
                 tile.Resize(target, target, Image.Interpolation.Bilinear);
             }
 
@@ -688,23 +699,18 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         return true;
     }
 
-    private void ApplyOrtho(
-        int tileX, int tileY, Texture2D texture, int target, int size, long version,
-        double prepareMilliseconds, double totalMilliseconds)
+    private void ApplyOrtho(OrthoResult result)
     {
-        if (version != _orthoVersion)
-        {
-            return;
-        }
-
         long applyStart = Stopwatch.GetTimestamp();
-        DetailOrthoTexture = texture;
-        _orthoAppliedX = tileX;
-        _orthoAppliedY = tileY;
+        DetailOrthoTexture = result.Texture;
+        DetailOrthoCoverage = result.Coverage;
+        DetailOrthoCoarseCoverage = result.CoarseCoverage;
+        _orthoAppliedX = result.TileX;
+        _orthoAppliedY = result.TileY;
 
-        double centerEast = -_catalog.HalfExtent + tileX * _strideMeters
+        double centerEast = -_catalog.HalfExtent + result.TileX * _strideMeters
             + _strideMeters * 0.5;
-        double centerNorth = _catalog.HalfExtent - tileY * _strideMeters
+        double centerNorth = _catalog.HalfExtent - result.TileY * _strideMeters
             - _strideMeters * 0.5;
         float half = (float)(_strideMeters * 1.5);
         DetailOrthoRect = new Vector4(
@@ -712,11 +718,12 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
             half * 2.0f, half * 2.0f);
         DetailOrthoChanged = true;
 
-        GD.Print($"ortho 3×3: {tileX},{tileY} ({target} px/tile, {size}², "
-                 + $"{size * (double)size * 3.0 / (1024.0 * 1024.0):0.0} MB) "
-                 + $"prepare {prepareMilliseconds:0} ms, "
+        GD.Print($"ortho 3×3: {result.TileX},{result.TileY} ({result.TargetSize} px/tile, {result.Size}², "
+                 + $"{result.Size * (double)result.Size * 3.0 / (1024.0 * 1024.0):0.0} MB, "
+                 + $"coverage 0x{result.Coverage:X3}, coarse 0x{result.CoarseCoverage:X3}) "
+                 + $"prepare {result.PrepareMilliseconds:0} ms, "
                  + $"apply {ElapsedMilliseconds(applyStart):0} ms, "
-                 + $"latency {totalMilliseconds:0} ms");
+                 + $"latency {ElapsedMilliseconds(result.QueuedTimestamp):0} ms");
     }
 
     /// <summary>
@@ -727,13 +734,6 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
     /// </summary>
     private static Texture2D CreateOrthoTexture(Image image) =>
         ImageTexture.CreateFromImage(image);
-
-    private void DisableOrtho(int tileX, int tileY, string reason)
-    {
-        DetailOrthoTexture = null;
-        DetailOrthoChanged = true;
-        GD.Print($"ortho 3×3: {tileX},{tileY} unavailable ({reason})");
-    }
 
     private void ApplyCompletedWork()
     {
@@ -804,15 +804,13 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
 
         if (applied.Texture is null)
         {
-            DisableOrtho(applied.TileX, applied.TileY,
-                applied.Error ?? "no ortho coverage");
+            // Keep the last ready ring wherever its rect still covers ground.
+            GD.Print($"ortho 3×3: {applied.TileX},{applied.TileY} unavailable "
+                + $"({applied.Error ?? "no ortho coverage"})");
             return;
         }
 
-        ApplyOrtho(
-            applied.TileX, applied.TileY, applied.Texture, applied.TargetSize,
-            applied.Size, applied.Version, applied.PrepareMilliseconds,
-            ElapsedMilliseconds(applied.QueuedTimestamp));
+        ApplyOrtho(applied);
     }
 
     private void WorkerLoop()
@@ -880,7 +878,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         try
         {
             if (TryDecodeOrtho(work.TileX, work.TileY, out Image? image,
-                    out int target, out int size, out string? error))
+                    out int target, out int size, out int coverage, out int coarseCoverage))
             {
                 Texture2D texture = CreateOrthoTexture(image!);
                 _orthoResults.Enqueue(new OrthoResult
@@ -891,6 +889,8 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                     Texture = texture,
                     TargetSize = target,
                     Size = size,
+                    Coverage = coverage,
+                    CoarseCoverage = coarseCoverage,
                     PrepareMilliseconds = ElapsedMilliseconds(start),
                     QueuedTimestamp = work.QueuedTimestamp,
                 });
@@ -902,7 +902,6 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                     TileX = work.TileX,
                     TileY = work.TileY,
                     Version = work.Version,
-                    Error = error,
                     PrepareMilliseconds = ElapsedMilliseconds(start),
                     QueuedTimestamp = work.QueuedTimestamp,
                 });

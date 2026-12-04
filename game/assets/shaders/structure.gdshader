@@ -17,8 +17,10 @@ uniform bool instanced = true;
 uniform vec3 wall_colors[16];
 uniform vec3 roof_colors[16];
 uniform float window_fade_distance = 1600.0;
+uniform bool lod_debug = false;
 // x,y: fade-in band (start, end); z,w: fade-out band (start, end), metres.
 instance uniform vec4 fade = vec4(-2.0, -1.0, 1.0e9, 2.0e9);
+instance uniform bool merged_block = false;
 
 varying vec2 facade;          // metres along the wall, metres above base
 varying flat float body_top;  // eave height above base, metres
@@ -64,10 +66,12 @@ void vertex() {
 
 void fragment() {
 	float d = length(world_pos - CAMERA_POSITION_WORLD);
-	float visible = smoothstep(fade.x, fade.y, d) * (1.0 - smoothstep(fade.z, fade.w, d));
+	float fade_in = smoothstep(fade.x, fade.y, d);
+	float fade_out = 1.0 - smoothstep(fade.z, fade.w, d);
 	// Interleaved gradient noise: stable, screen-space dither.
+	// Opposite sides of the threshold prevent correlated holes in overlapping LODs.
 	float dither = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
-	if (dither >= visible) {
+	if (dither < 1.0 - fade_in || dither >= fade_out) {
 		discard;
 	}
 
@@ -87,7 +91,13 @@ void fragment() {
 	vec3 colour;
 	float roughness = 0.92;
 
-	if (is_roof) {
+	if (merged_block) {
+		vec3 roof = srgb_to_linear(roof_colors[roof_index]);
+		vec3 wall = srgb_to_linear(wall_colors[wall_index]);
+		colour = mix(roof, wall, is_roof ? 0.16 : 0.42) * mix(0.91, 1.09, seed);
+		vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+		NORMAL = normalize(mix(n, up, 0.38));
+	} else if (is_roof) {
 		colour = srgb_to_linear(roof_colors[roof_index]);
 		// Courses of tile/slate and a little per-building weathering.
 		float course = step(0.55, fract(facade.y * 2.6));
@@ -142,4 +152,9 @@ void fragment() {
 	ALBEDO = colour;
 	ROUGHNESS = roughness;
 	SPECULAR = is_roof ? 0.18 : 0.12;
+	if (lod_debug) {
+		ALBEDO = vec3(0.0);
+		EMISSION = merged_block ? vec3(0.8, 0.08, 0.58)
+			: (fade.x > 0.0 ? vec3(0.5, 0.22, 0.03) : vec3(0.05, 0.66, 0.8));
+	}
 }

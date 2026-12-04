@@ -155,6 +155,9 @@ public sealed partial class FarTerrainLod : Node3D
     public int RebuildCount => _rebuildCount;
     public double LastSampleMilliseconds => _lastSampleMilliseconds;
     public double LastBuildMilliseconds => _lastBuildMilliseconds;
+
+    internal void SetLodTint() =>
+        _node?.SetInstanceShaderParameter("lod_tint", new Vector3(0.35f, 0.1f, 0.8f));
     public bool IsPending => _activeJob is not null || _workerBusy;
     public double ResidentMegabytes =>
         (_vertexCount * (sizeof(float) * 6) + _triangleCount * 3 * sizeof(int))

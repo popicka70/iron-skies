@@ -69,6 +69,8 @@ void vertex() {
     world_pos = world;
 }
 
+uniform bool lod_debug = false;
+
 void fragment() {
     bool era_water = false;
     if (mask_enabled > 0.5) {
@@ -162,4 +164,8 @@ void fragment() {
 
     float shore = smoothstep(0.02, shore_fade_depth, water_depth);
     ALPHA = clamp(surface_alpha * mix(0.08, 1.0, shore), 0.0, 1.0);
+    if (lod_debug) {
+        ALBEDO = vec3(0.0);
+        EMISSION = vec3(0.02, 0.85, 0.95);
+    }
 }

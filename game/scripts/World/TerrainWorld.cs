@@ -56,6 +56,7 @@ public sealed partial class TerrainWorld : Node3D
     private MeshInstance3D? _baseNode;
     private FarTerrainLod? _farTerrain;
     private bool _legacyFar;
+    private int _lodDebug;
     private double _outerViewMeters = DefaultViewRangeMeters;
     private MountainPatchManager? _patchManager;
     private RenderOrigin? _renderOrigin;
@@ -107,6 +108,11 @@ public sealed partial class TerrainWorld : Node3D
         _patchManager = patchManager;
         _waterMask = waterMask;
         _legacyFar = legacyFar;
+        string[] args = OS.GetCmdlineUserArgs();
+        _lodDebug = Array.IndexOf(args, "--lod-debug-ortho") >= 0 ? 2
+            : Array.IndexOf(args, "--lod-debug-canopy") >= 0 ? 3
+            : Array.IndexOf(args, "--lod-debug-photo") >= 0 ? 4
+            : Array.IndexOf(args, "--lod-debug") >= 0 ? 1 : 0;
         _waterMaskTexture = waterMask is null
             ? null : WaterMaskLoader.CreateTexture(waterMask);
         if (map is CarvedTerrain carved && carved.Waterways is { } waterways)
@@ -162,6 +168,8 @@ public sealed partial class TerrainWorld : Node3D
                     0.0f, _mapSizeMeters > 100_000 ? -50.0f : -20.0f, 0.0f),
             };
             _baseNode.SetInstanceShaderParameter("near_cutout", NearCutoutMeters);
+            if (_lodDebug == 1)
+                _baseNode.SetInstanceShaderParameter("lod_tint", new Vector3(0.9f, 0.1f, 0.6f));
             AddChild(_baseNode);
         }
         else
@@ -169,6 +177,8 @@ public sealed partial class TerrainWorld : Node3D
             _farTerrain = new FarTerrainLod { Name = "FarTerrainLod" };
             AddChild(_farTerrain);
             _farTerrain.Build(_material, _mapHalfMeters, FarMeshHeightAt);
+            if (_lodDebug == 1)
+                _farTerrain.SetLodTint();
             _farTerrain.SetOuterRadius(_outerViewMeters);
         }
 
@@ -527,6 +537,8 @@ public sealed partial class TerrainWorld : Node3D
         {
             chunk.Node.Mesh = mesh;
             chunk.Lod = lod;
+            if (_lodDebug == 1)
+                SetChunkLodTint(chunk.Node, lod);
             chunk.Node.CastShadow = lod <= 1
                 ? GeometryInstance3D.ShadowCastingSetting.On
                 : GeometryInstance3D.ShadowCastingSetting.Off;
@@ -544,7 +556,20 @@ public sealed partial class TerrainWorld : Node3D
             Position = new Vector3(0.0f, ChunkLiftMeters, 0.0f),
         };
         AddChild(node);
+        if (_lodDebug == 1)
+            SetChunkLodTint(node, lod);
         _chunks[key] = new Chunk { Node = node, Lod = lod };
+    }
+
+    private static void SetChunkLodTint(MeshInstance3D node, int lod)
+    {
+        node.SetInstanceShaderParameter("lod_tint", lod switch
+        {
+            0 => new Vector3(0.1f, 0.8f, 0.2f),
+            1 => new Vector3(0.7f, 0.8f, 0.1f),
+            2 => new Vector3(0.9f, 0.35f, 0.1f),
+            _ => new Vector3(0.8f, 0.1f, 0.1f),
+        });
     }
 
     private void ComputeDesired()
@@ -689,6 +714,7 @@ public sealed partial class TerrainWorld : Node3D
     {
         var shader = GD.Load<Shader>("res://assets/shaders/terrain.gdshader");
         var material = new ShaderMaterial { Shader = shader };
+        material.SetShaderParameter("lod_debug", _lodDebug);
 
         Texture2D? ortho = LoadTexture($"{directory}/{map.Meta.OrthoFile}");
         Texture2D? landcover = LoadTexture($"{directory}/{map.Meta.LandcoverFile}");
@@ -747,6 +773,7 @@ public sealed partial class TerrainWorld : Node3D
 
     private void ApplyWaterEnvironment(ShaderMaterial material)
     {
+        material.SetShaderParameter("lod_debug", _lodDebug == 1);
         ApplyWaterLighting(material);
         double rad = _windFromDegrees * Math.PI / 180.0;
         // Meteorological "from" direction -> world XZ direction the air moves to.
@@ -1052,6 +1079,8 @@ public sealed partial class TerrainWorld : Node3D
         _material.SetShaderParameter("detail_tex", _patchManager.DetailOrthoTexture);
         _material.SetShaderParameter(
             "detail_rect", new Vector4(rect.X - ox, rect.Y + oz, rect.Z, rect.W));
+        _material.SetShaderParameter("ortho_tile_coverage", _patchManager.DetailOrthoCoverage);
+        _material.SetShaderParameter("ortho_coarse_tiles", _patchManager.DetailOrthoCoarseCoverage);
         _material.SetShaderParameter("detail_enabled", 1.0f);
     }
 

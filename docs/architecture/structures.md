@@ -106,16 +106,19 @@ Distances are 3D camera distances, so altitude naturally pushes everything outwa
 | Band | Range (initial) | Product | Draw cost | Shadows |
 | --- | --- | --- | --- | --- |
 | **L0** | 0–1.7 km | instanced roof-kit meshes with shader facades (windows, shutters, colombage); extruded complex meshes | ≈ cells × roof types | yes |
-| **L1** | 1.7–5 km | the same instances; windows fade out by 1.6 km, shadows off | (shared with L0) | no |
-| **L2** | 5–20 km | pre-merged block prisms per 8 km block cell + church towers | 1–2 per block cell | no |
-| **L3** | 20 km+ | coarse landmark geometry only; towns are carried by the ortho | 1 mesh per visible landmark | no |
+| **L1** | 1.7–6 km | the same instances; windows fade out by 1.6 km, shadows off | (shared with L0) | no |
+| **L2** | 4–21 km | pre-merged block prisms per 8 km block cell + church towers | 1–2 per block cell | no |
+| **L3** | 21 km+ | coarse landmark geometry only; towns are carried by the ortho | 1 mesh per visible landmark | no |
 
 - **Cells:** 2 km instance cells (L0/L1) and 8 km block cells (L2) on the theatre grid;
   one `MultiMeshInstance3D` per cell × roof type (≈ 7 per cell) plus one baked mesh.
 - **Transitions:** per-pixel dithered fade by camera distance in `structure.gdshader`
-  (instance uniform `fade`), so L1→L2 hands off along a sphere around the camera rather
-  than per cell; node `visibility_range_end` only culls whole cells beyond the band.
-  No engine alpha fade and no transparent pass.
+  (instance uniform `fade`). At 4–6 km, the outgoing and incoming buildings use opposite
+  sides of the same dither threshold, avoiding a shared set of holes. Merged prisms
+  use roof-led colours and softer wall contrast, then fade into the photo at 14–21 km.
+  Node `visibility_range_end` only culls whole cells beyond the band. No transparent
+  pass. `--lod-debug-structures` tints cells cyan, merged blocks magenta and other
+  fading-in structure geometry amber.
 - **Landmarks** use near/coarse procedural meshes or three authored mesh LODs.
   The far mesh survives to 40 km; atmosphere and projection still govern readability.
 

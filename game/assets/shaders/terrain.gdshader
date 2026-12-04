@@ -35,15 +35,17 @@ uniform bool river_mask_enabled = false;
 uniform vec4 map_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
 // Optional insets layered over the base: a 400 km regional field and the
 // 40 km Normandy sample. rect is x, z origin then width, height.
-uniform sampler2D mid_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D mid_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 mid_rect = vec4(-200000.0, -200000.0, 400000.0, 400000.0);
 uniform float mid_enabled = 0.0;
 // Streamed Sentinel-2 tile (64 km at 30 m), applied between the regional and
 // local insets so the 10 m airfield still wins.
-uniform sampler2D detail_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D detail_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 detail_rect = vec4(-32000.0, -32000.0, 64000.0, 64000.0);
 uniform float detail_enabled = 0.0;
-uniform sampler2D local_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform int ortho_tile_coverage = 0;
+uniform int ortho_coarse_tiles = 0;
+uniform sampler2D local_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 local_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
 uniform float local_enabled = 0.0;
 uniform float water_wave_strength = 0.14;
@@ -57,6 +59,8 @@ instance uniform float near_cutout = 0.0;
 // chunks flat; 1 applies drop = d^2 / 2R relative to the camera. The ramp keeps the
 // un-curved 10 km near field from sinking below the far mesh.
 instance uniform float curvature = 0.0;
+instance uniform vec3 lod_tint = vec3(1.0, 0.0, 1.0);
+uniform int lod_debug = 0;
 const float EARTH_RADIUS = 6371000.0;
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -90,6 +94,50 @@ vec3 crown_noise(vec2 p) {
     float d = hash12(i + vec2(1.0, 1.0));
     return vec3(mix(mix(a, b, u.x), mix(c, d, u.x), u.y),
         du.x * mix(b - a, d - c, u.y), du.y * mix(c - a, d - b, u.x));
+}
+
+float inset_weight(vec2 uv, float feather) {
+    vec2 edge = min(uv, 1.0 - uv);
+    vec2 weight = smoothstep(vec2(0.0), vec2(feather), edge);
+    return weight.x * weight.y;
+}
+
+bool detail_in_mask(ivec2 cell, int mask) {
+    if (any(lessThan(cell, ivec2(0))) || any(greaterThan(cell, ivec2(2))))
+        return false;
+    return (mask & (1 << (cell.y * 3 + cell.x))) != 0;
+}
+
+float detail_tile_weight(vec2 uv) {
+    vec2 grid = uv * 3.0;
+    ivec2 cell = ivec2(floor(grid));
+    if (!detail_in_mask(cell, ortho_tile_coverage))
+        return 0.0;
+    vec2 inner = fract(grid);
+    ivec2 side = ivec2(inner.x < 0.5 ? -1 : 1, inner.y < 0.5 ? -1 : 1);
+    vec2 edge = min(inner, 1.0 - inner);
+    vec2 feather = smoothstep(vec2(0.0), vec2(0.09), edge);
+    float x = detail_in_mask(cell + ivec2(side.x, 0), ortho_tile_coverage) ? 1.0 : feather.x;
+    float y = detail_in_mask(cell + ivec2(0, side.y), ortho_tile_coverage) ? 1.0 : feather.y;
+    float corner = detail_in_mask(cell + side, ortho_tile_coverage) ? 1.0 : max(feather.x, feather.y);
+    return min(min(x, y), corner);
+}
+
+float detail_coarse_edge(vec2 uv) {
+    vec2 grid = uv * 3.0;
+    vec2 inner = fract(grid);
+    vec2 edge = min(inner, 1.0 - inner);
+    if (min(edge.x, edge.y) >= 0.09)
+        return 0.0;
+    ivec2 cell = ivec2(floor(grid));
+    if (detail_in_mask(cell, ortho_coarse_tiles))
+        return 0.0;
+    ivec2 side = ivec2(inner.x < 0.5 ? -1 : 1, inner.y < 0.5 ? -1 : 1);
+    vec2 feather = 1.0 - smoothstep(vec2(0.0), vec2(0.09), edge);
+    float x = detail_in_mask(cell + ivec2(side.x, 0), ortho_coarse_tiles) ? feather.x : 0.0;
+    float y = detail_in_mask(cell + ivec2(0, side.y), ortho_coarse_tiles) ? feather.y : 0.0;
+    float corner = detail_in_mask(cell + side, ortho_coarse_tiles) ? min(feather.x, feather.y) : 0.0;
+    return max(max(x, y), corner);
 }
 
 void vertex() {
@@ -137,39 +185,48 @@ void fragment() {
         discard;
     }
     vec2 uv = clamp((world_pos.xz - map_rect.xy) / map_rect.zw, vec2(0.0), vec2(1.0));
-    vec3 albedo = texture(ortho_tex, uv).rgb;
 
     // Blend the regional (400 km) and local (40 km) insets over the base, with
     // feathered edges so the transitions are invisible in flight.
     vec2 mid_uv = (world_pos.xz - mid_rect.xy) / mid_rect.zw;
-    float mid_inside = step(0.0, mid_uv.x) * step(mid_uv.x, 1.0)
-        * step(0.0, mid_uv.y) * step(mid_uv.y, 1.0);
-    float mid_fade = smoothstep(0.0, 0.06, mid_uv.x)
-        * smoothstep(0.0, 0.06, mid_uv.y)
-        * (1.0 - smoothstep(0.94, 1.0, mid_uv.x))
-        * (1.0 - smoothstep(0.94, 1.0, mid_uv.y));
-    vec3 mid = texture(mid_tex, clamp(mid_uv, vec2(0.0), vec2(1.0))).rgb;
-    albedo = mix(albedo, mid, mid_enabled * mid_inside * mid_fade);
-
     vec2 detail_uv = (world_pos.xz - detail_rect.xy) / detail_rect.zw;
-    float detail_inside = step(0.0, detail_uv.x) * step(detail_uv.x, 1.0)
-        * step(0.0, detail_uv.y) * step(detail_uv.y, 1.0);
-    float detail_fade = smoothstep(0.0, 0.03, detail_uv.x)
-        * smoothstep(0.0, 0.03, detail_uv.y)
-        * (1.0 - smoothstep(0.97, 1.0, detail_uv.x))
-        * (1.0 - smoothstep(0.97, 1.0, detail_uv.y));
-    vec3 detail_color = texture(detail_tex, clamp(detail_uv, vec2(0.0), vec2(1.0))).rgb;
-    albedo = mix(albedo, detail_color, detail_enabled * detail_inside * detail_fade);
-
     vec2 local_uv = (world_pos.xz - local_rect.xy) / local_rect.zw;
-    float local_inside = step(0.0, local_uv.x) * step(local_uv.x, 1.0)
-        * step(0.0, local_uv.y) * step(local_uv.y, 1.0);
-    float local_fade = smoothstep(0.0, 0.06, local_uv.x)
-        * smoothstep(0.0, 0.06, local_uv.y)
-        * (1.0 - smoothstep(0.94, 1.0, local_uv.x))
-        * (1.0 - smoothstep(0.94, 1.0, local_uv.y));
-    vec3 local_color = texture(local_tex, clamp(local_uv, vec2(0.0), vec2(1.0))).rgb;
-    albedo = mix(albedo, local_color, local_enabled * local_inside * local_fade);
+    float mid_weight = mid_enabled * inset_weight(mid_uv, 0.06);
+    float detail_weight = detail_enabled * inset_weight(detail_uv, 0.03);
+    float local_weight = local_enabled * inset_weight(local_uv, 0.06);
+    if (ortho_tile_coverage != 511 && detail_weight > 0.0)
+        detail_weight *= detail_tile_weight(detail_uv);
+
+    vec2 dx = dFdx(world_pos.xz);
+    vec2 dy = dFdy(world_pos.xz);
+    vec3 albedo = vec3(0.0);
+    if (max(max(mid_weight, detail_weight), local_weight) < 1.0)
+        albedo = textureGrad(ortho_tex, uv, dx / map_rect.zw, dy / map_rect.zw).rgb;
+    if (local_weight < 1.0 && detail_weight < 1.0 && mid_weight > 0.0) {
+        vec3 mid = textureGrad(mid_tex, mid_uv, dx / mid_rect.zw, dy / mid_rect.zw).rgb;
+        albedo = mix(albedo, mid, mid_weight);
+    }
+    if (local_weight < 1.0 && detail_weight > 0.0) {
+        vec2 detail_dx = dx / detail_rect.zw;
+        vec2 detail_dy = dy / detail_rect.zw;
+        // The native 120 m neighbour already has lower bandwidth. Fade the
+        // 30 m side to that bandwidth without adding a second texture sample.
+        if (ortho_coarse_tiles != 0) {
+            float feather = detail_coarse_edge(detail_uv);
+            if (feather > 0.0) {
+                float footprint = sqrt(max(dot(dx, dx), dot(dy, dy)));
+                float bias = mix(1.0, max(1.0, 120.0 / max(footprint, 1.0)), feather);
+                detail_dx *= bias;
+                detail_dy *= bias;
+            }
+        }
+        vec3 detail = textureGrad(detail_tex, detail_uv, detail_dx, detail_dy).rgb;
+        albedo = mix(albedo, detail, detail_weight);
+    }
+    if (local_weight > 0.0) {
+        vec3 local = textureGrad(local_tex, local_uv, dx / local_rect.zw, dy / local_rect.zw).rgb;
+        albedo = mix(albedo, local, local_weight);
+    }
     vec3 photo = albedo;
 
     vec4 landcover = texture(landcover_tex, uv);
@@ -197,7 +254,7 @@ void fragment() {
     float canopy_camera_agl = max(0.0,
         CAMERA_POSITION_WORLD.y - world_pos.y);
     if (canopy_enabled > 0.5 && canopy_camera_agl > 450.0) {
-        float detail_weight = 0.0;
+        float forest_weight = 0.0;
         float detail_coverage = 0.0;
         vec3 detailed = albedo;
         if (forest_blend > 0.0) {
@@ -209,7 +266,7 @@ void fragment() {
                 vec2 forest = textureGrad(forest_pages, vec3(fract(forest_map), float(layer)),
                     forest_dx, forest_dy).rg;
                 float coverage = smoothstep(0.15, 0.85, forest.r);
-                detail_weight = forest_blend;
+                forest_weight = forest_blend;
                 detail_coverage = coverage;
                 if (coverage > 0.0) {
                     float needles = clamp(forest.g / forest.r, 0.0, 1.0);
@@ -230,7 +287,7 @@ void fragment() {
         }
         // A fully weighted page also describes its clearings. Only sample the
         // coarse mask in the distance/altitude blend or where pages are absent.
-        if (detail_weight < 1.0) {
+        if (forest_weight < 1.0) {
             vec4 canopy;
             if (forest_detail) {
                 vec2 scale = vec2(16000.0, -16000.0) / map_rect.zw;
@@ -249,15 +306,22 @@ void fragment() {
             vec3 tint = mix(vec3(0.50, 0.64, 0.40), vec3(0.30, 0.44, 0.30), canopy.b);
             albedo = mix(albedo, albedo * tint, canopy_edge * 0.90);
         }
-        albedo = mix(albedo, detailed, detail_weight);
-        canopy_edge = mix(canopy_edge, detail_coverage, detail_weight);
+        albedo = mix(albedo, detailed, forest_weight);
+        canopy_edge = mix(canopy_edge, detail_coverage, forest_weight);
     }
 
-    // Crown detail replaces the much finer ground grain inside resolved stands.
+    // Crown detail replaces ground grain inside resolved stands. When the pixel
+    // spans several noise cells, use the noise's mean instead of aliasing it.
     if (crown_grain < 1.0) {
-        float macro_detail = value_noise(world_pos.xz * 0.25);
-        float fine_detail = value_noise(world_pos.xz * 1.7);
-        albedo *= mix(0.93 + 0.10 * macro_detail + 0.04 * fine_detail, 1.0, crown_grain);
+        float ground_footprint2 = max(dot(dx, dx), dot(dy, dy));
+        float macro_weight = 1.0 - smoothstep(1.0, 16.0, ground_footprint2);
+        float fine_weight = 1.0 - smoothstep(0.025, 0.35, ground_footprint2);
+        float grain = 0.0;
+        if (macro_weight > 0.0)
+            grain += (value_noise(world_pos.xz * 0.25) - 0.5) * 0.10 * macro_weight;
+        if (fine_weight > 0.0)
+            grain += (value_noise(world_pos.xz * 1.7) - 0.5) * 0.04 * fine_weight;
+        albedo *= 1.0 + grain * (1.0 - crown_grain);
     }
 
     // The height-derived landcover marks a -5 m polder as water. The mask
@@ -382,4 +446,19 @@ void fragment() {
     ROUGHNESS = mix(ROUGHNESS, 0.25, water);
     ROUGHNESS = mix(ROUGHNESS, 0.96, canopy_edge);
     SPECULAR = mix(SPECULAR, 0.15, water);
+    if (lod_debug != 0) {
+        vec3 debug_color = lod_tint;
+        if (lod_debug == 2) {
+            debug_color = mix(vec3(0.9, 0.1, 0.1), vec3(0.9, 0.7, 0.1), mid_weight);
+            debug_color = mix(debug_color, vec3(0.1, 0.8, 0.25), detail_weight);
+            debug_color = mix(debug_color, vec3(0.15, 0.35, 0.9), local_weight);
+        } else if (lod_debug == 3) {
+            debug_color = mix(vec3(0.25), vec3(0.05, 0.9, 0.1), canopy_edge);
+        } else if (lod_debug == 4) {
+            debug_color = photo;
+        }
+        ALBEDO = vec3(0.0);
+        EMISSION = debug_color;
+        SPECULAR = 0.0;
+    }
 }

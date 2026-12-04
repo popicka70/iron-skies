@@ -96,7 +96,7 @@ worker. One draw call replaces the base mesh (low-level draw calls 1,462 → 1,4
   re-run `tools/cockpit_smoke_test.sh` plus a 6,000 m cockpit capture.
 - Physics, determinism, multiplayer ground queries and package contents are
   untouched. No new data, so no licence or size change.
-- Do not modify the water lane files (`WaterwayData.cs`, `WaterwayStreamer.cs`,
+- For steps 1–6, do not modify the water lane files (`WaterwayData.cs`, `WaterwayStreamer.cs`,
   `tools/mapgen/*water*`, spec 0014), `OsmDetail.cs` tree code or structures code.
 
 ## Plan
@@ -123,6 +123,26 @@ worker. One draw call replaces the base mesh (low-level draw calls 1,462 → 1,4
    layouts still parse) so multiplayer clients derive the same value. An absent visibility
    key keeps the altitude-only curve and today's fog bit-identical. Logged per change:
    `[view] preset=... visibility=... km fog=... outer=... km agl=...`.
+7. [ ] Visual acceptance not met: smooth London-altitude terrain, city and water
+   transitions; compare the same views over London, Paris and the Normandy bocage.
+   `--lod-debug` colours the 25/50/100/200 m meshes green/yellow/orange/red, the polar
+   mesh violet, the sea cyan and the near river blue. At London, 2,743 m MSL,
+   heading 270, chase, 10 s, pixel (60, 344) in the 1,200 px capture was
+   RGB (195, 192, 175); the tint changed it to (134, 165, 230), identifying
+   the mapped river surface, not a missing terrain chunk.
+   `--lod-debug-ortho`, `--lod-debug-photo` and `--lod-debug-canopy` isolate
+   the imagery blend, unlit photograph and canopy coverage respectively.
+   The bright west-facing smears also appear in the unlit photograph and with
+   clouds disabled. The near chunks and the polar mesh both sample the same
+   535 px (120 m) Sentinel-2 tile there; the smears are not a separate mid
+   texture. The real detail band is the change in overlays over that photo.
+   Use five 30 m tiles from the same S2GM quarter/exposure curve around the
+   review locations; no height, water or structures bundles need rebuilding.
+   The replacement textures add 6.04 MiB to the optional local bundle.
+   The [72-view review](../media/terrain/lod-transitions/README.md) shows a
+   sharper middle distance and no apparent missing-terrain wedge, but visible
+   building-to-photo transitions and angular quay edges remain. The uncapped
+   +5% gate failed in both London cameras and in Paris chase.
 
 ## Acceptance and verification
 
@@ -226,6 +246,9 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
    sigma = 3.912/V, thinned above the haze top; outer = min(clear-weather range, 1.5x the
    effective visibility) up to 200 km. An absent visibility key keeps the altitude-only
    curve bit-identical.
+4. [ ] Profile the three step 7 city views over budget before promoting the
+   optional 30 m tiles. Recheck the city handoff and quay edges against the
+   existing review sheets without treating shoreline antialiasing as a geometry fix.
 
 ## Changelog
 
@@ -251,3 +274,21 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
   (stormy: visibility 9 km / outer 30 km; calm: 80 km / 118 km at 1,500 m AGL). The SP
   `[view]` log is bit-identical before/after the refactor (calm/stormy/6,000 m).
   529 tests; takeoff 634 m; mission landed=1; net smoke 2 clients.
+- 2026-12-04 — `031912c`, `d7083c3`, `fa20c76` — identified the London wedge as
+  river glint, not terrain; preserved near water colour and antialiased natural
+  banks; widened the building handoff to 4–6 km with complementary dithering.
+- 2026-12-04 — London ortho follow-up — partial imagery rings retain ready cells
+  and feather to the coarser imagery, with anisotropic filtering. The takeoff
+  run bound a 7/9 ring (`0x1FC`), finished at 612 m with hash
+  `CA807B7A96EA1777`; mission landed=1 and two-client smoke passed.
+- 2026-12-04 — `547776d` — mixed 30/120 m edges feather the fine-side mip
+  footprint without an additional texture sample. London accepted two 30 m and
+  seven 120 m tiles in its ring. Source crops establish the case for the optional
+  30 m set.
+- 2026-12-04 — `c932510`, `65f757f`, `2dc6da5` — confirmed the 30 m benefit in
+  engine. Close bank views show softer natural Thames edges, but angular quays
+  remain. The uncapped +5% gate failed in three of six views (worst +6.61%).
+  See the [LOD review](../media/terrain/lod-transitions/README.md).
+- 2026-12-04 — matrix evidence — completed 18 review sheets at 1,000, 2,743
+  and 4,000 m, with 72 baseline/final pairs. A resized timing window was
+  excluded and replaced at 1280×720; the gate result is unchanged.
