@@ -37,10 +37,11 @@ python3 tools/mapgen/review_lod_transitions.py --project game \
 `--mode banks` instead captures fixed Thames and Seine views at 300 and 1,000 m,
 and `--mode perf` captures the 2,743 m west-facing chase and cockpit views for
 each site with VSync disabled, reporting the median of the last five `mspf`
-samples before the screenshot marker per view. Pass `--project` for the frozen before project and use distinct
-`--out` paths for each version and mode. To isolate the tile upgrade, use the
-same after code with an unchanged ortho bundle and `--site london --altitude
-2743 --heading 270 --camera chase`.
+samples before the screenshot marker per view. Pass `--project` for the frozen
+before project and use distinct `--out` paths for each version and mode. To
+isolate the tile upgrade, run both versions of the bundle on the same after code
+with `--altitude 2743 --heading 270 --camera chase`, omitting `--site` to capture
+all three sites. Use the same VSync setting for both sets.
 
 Build the before/after review sheets once each render has finished:
 
@@ -50,7 +51,7 @@ python3 tools/mapgen/sheet_lod_transitions.py --before "$lane/ap-before" \
 ```
 
 For `--mode banks`, pass the two bank output directories. For `--mode ortho`,
-pass the unchanged-ortho control as `--before` and the after grid as `--after`.
+pass the unchanged-ortho set as `--before` and the upgraded set as `--after`.
 Each sheet is at most 1,200 px per side. The default rejects missing captures;
 `--partial` labels each missing panel explicitly.
 
@@ -120,21 +121,30 @@ marks but does not remove the photo's bright patches.
 
 ## Wings-level matrix
 
-Each sheet pairs `aca9386` plus autopilot with the final renderer and the five
-30 m tiles. Rows are north, east, south and west. The cockpit masks much of
-the foreground; chase is the more useful view for judging the near handoff.
-At 2,743 m, London and Paris chase used the default VSync setting; the
-other matrix sheets used `--uncapped` on both sides to avoid display pacing
-slowing down the capture. All shots trigger at the same simulation tick.
+The 18 sheets cover 72 matched views (144 frames) at 1280×720. Each sheet
+pairs `aca9386` plus autopilot with the final renderer and the five 30 m tiles.
+Rows are north, east, south and west. The cockpit masks much of the foreground;
+chase is more useful for judging the near handoff. At 2,743 m the two London
+sheets and Paris chase used default VSync. The other sheets used `--uncapped`
+on both sides to avoid slow display pacing; all shots trigger at the same
+simulation tick.
+
+No missing-terrain grey wedge is apparent in the final sheets. That does not
+make the handoff invisible: roof blocks still stand out at city edges, pale
+photo patches remain, and the foreground Thames and distant water still
+differ in colour.
 
 | Site / MSL | Chase, north / east / south / west | Cockpit, north / east / south / west |
 | --- | --- | --- |
 | London / 1,000 m | [Sheet](autopilot-london-1000-chase.jpg): more detail beyond the foreground roofs / near Thames stays dark, with blue water and bright banks farther on / dark water replaces the lighter foreground river, but the far dark roof strip stays / more clarity beyond the park, with a blurred tan patch inside it. | [Sheet](autopilot-london-1000-cockpit.jpg): greener cover behind the houses / detail fills the mid band but pale patches stay / greener left side, with a hard dark row still at right / less blurred streets beyond the immediate roofs. |
 | London / 2,743 m | [Sheet](autopilot-london-2743-chase.jpg): finer street texture around the northern lakes / Thames bends read more continuously but switch from dark to blue / suburbs carry beyond the foreground roofs, with a dark strip still visible to the right / sharper western river and field shapes, with bright roads and photo patches still visible. | [Sheet](autopilot-london-2743-cockpit.jpg): sharper land around the right-side lake / clearer texture through the pink city band / less blurred green fringe, with a dark roof line on the right / western detail carries farther but a bright patch remains by the right wing. |
+| London / 4,000 m | [Sheet](autopilot-london-4000-chase.jpg): block and lake edges are clearer, with a pink strip at right / bends line up more clearly but still change colour / sharper suburbs, with a dark row on the right / river and street shapes separate, but the diagonal pale strip on the left persists and is distinct from the glint wedge. | [Sheet](autopilot-london-4000-cockpit.jpg): slightly sharper green and red bands at the sides / similar distant coast, with less prominent red roof bands / dark line at lower right softens but is not gone / small gains around water and streets beneath the wings. |
 | Paris / 1,000 m | [Sheet](autopilot-paris-1000-chase.jpg): more texture along the rail corridor, but white rooftops still dominate / park outline improves behind the foreground blocks / more of the road grid reads through the shadowed suburbs / Seine edges are easier to follow but strips of bare-looking ground persist beside the water. | [Sheet](autopilot-paris-1000-cockpit.jpg): slight gain past the rail yards / greener and more defined park at right / fewer blurred gaps between the southern suburbs / improved riverside texture but the dark-to-white roof contrast stays. |
 | Paris / 2,743 m | [Sheet](autopilot-paris-2743-chase.jpg): clearer grain between the Seine and foreground roofs / sharper parks, but white rooftops remain heavy / the river now reads through the suburbs, with pale banks / the western parks and bend sharpen without hiding the glaring pale blocks. | [Sheet](autopilot-paris-2743-cockpit.jpg): river and outskirts better defined at left / bright city band barely changes at left / more detail around the river left of the nose / subtle gain above the pale blocks at right. |
+| Paris / 4,000 m | [Sheet](autopilot-paris-4000-chase.jpg): the loop of the Seine reads through a sharper street grid / park edges sharpen, but bright roof bands remain / riverbank and suburb texture reads more continuously / foreground park and bend no longer smear together, but white roofs still dominate the right. | [Sheet](autopilot-paris-4000-cockpit.jpg): slightly less blur below the right horizon / the white city at left still stands out / subtle extra grain around the left-side river / sharper riverside ground on the right, with similar distant texture. |
 | Bocage / 1,000 m | [Sheet](autopilot-bocage-1000-chase.jpg): sharper mid-distance fields at left, with large soft fields still close / almost unchanged on the already crisp east side / field detail carries farther to the right, but not as sharply as at left / clearer field boundaries behind the near trees, with pronounced softness in the foreground. | [Sheet](autopilot-bocage-1000-cockpit.jpg): fields at left resolve sooner, with a bright blue sea strip / little change across the already sharp ground / the right field band breaks into clearer patches / the western field pattern now reads on both sides of the nose. |
 | Bocage / 2,743 m | [Sheet](autopilot-bocage-2743-chase.jpg): left fields now connect to the already crisp right side, but the sea is vivid blue / little change where fields were already sharp; pale flecks remain near the horizon / right-side terrain is less blurred, still softer than the left edge / individual fields are clear through the middle distance, with the blue coastal stripe still visible. | [Sheet](autopilot-bocage-2743-cockpit.jpg): fields sharpen left of the nose / already sharp fields change little, with blue water and horizon flecks in both / more legible fields at left and meanders at right / patches at left resolve into fields, with the bright coast still at right. |
+| Bocage / 4,000 m | [Sheet](autopilot-bocage-4000-chase.jpg): the west half of the north-facing field mosaic sharpens; a colour boundary and blue shore remain / little change in the already crisp fields or white flecks / the fields and roads at right are much clearer, though a texture contrast remains / strong gain across the fields with little change to the bright coastline. | [Sheet](autopilot-bocage-4000-cockpit.jpg): more detail on the left but the blue sea dominates both / white flecks and saturated water persist near the left shore / right-side fields and river sharpen slightly / a small gain near the wings with much the same view to the horizon. |
 
 ## Frame time and gate status
 
@@ -146,6 +156,8 @@ Pass 1 ran the baseline suite then the final suite; passes 2 and 3 paired
 individual views, with the final renderer first in pass 3. The aggregate
 compares the two medians across the three passes; all values are ms/frame.
 The 120 m control was measured once in pass 2 with the same final code.
+The first bocage cockpit after window resized to 3608×2030 and was discarded;
+the first column for that view is a later replacement pair at 1280×720.
 
 | View | Pass 1 | Pass 2 | Pass 3 | Aggregate | Final, original tiles |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -154,7 +166,7 @@ The 120 m control was measured once in pass 2 with the same final code.
 | Paris chase | 3.31 → 3.54 | 3.27 → 3.42 | 3.16 → 3.48 | 3.27 → 3.48 (**+6.42%**) | 3.41 |
 | Paris cockpit | 3.04 → 3.23 | 3.01 → 3.16 | 3.59 → 3.19 | 3.04 → 3.19 (+4.93%) | 3.15 |
 | Bocage chase | 0.99 → 1.06 | 0.97 → 0.98 | 1.26 → 1.03 | 0.99 → 1.03 (+4.04%) | 1.01 |
-| Bocage cockpit | 1.17 → 1.25 | 1.16 → 1.16 | 1.16 → 1.17 | 1.16 → 1.17 (+0.86%) | 1.15 |
+| Bocage cockpit | 1.16 → 1.18 | 1.16 → 1.16 | 1.16 → 1.17 | 1.16 → 1.17 (+0.86%) | 1.15 |
 
 Individual runs vary. The original-ortho control was close to the upgraded
 renderer in five of six views in its pass, so these results do not isolate

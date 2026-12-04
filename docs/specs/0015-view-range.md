@@ -139,7 +139,10 @@ worker. One draw call replaces the base mesh (low-level draw calls 1,462 → 1,4
    Use five 30 m tiles from the same S2GM quarter/exposure curve around the
    review locations; no height, water or structures bundles need rebuilding.
    The replacement textures add 6.04 MiB to the optional local bundle.
-   See [local install and capture results](../media/terrain/lod-transitions/README.md).
+   The [72-view review](../media/terrain/lod-transitions/README.md) shows a
+   sharper middle distance and no apparent missing-terrain wedge, but visible
+   building-to-photo transitions and angular quay edges remain. The uncapped
+   +5% gate failed in both London cameras and in Paris chase.
 
 ## Acceptance and verification
 
@@ -243,6 +246,9 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
    sigma = 3.912/V, thinned above the haze top; outer = min(clear-weather range, 1.5x the
    effective visibility) up to 200 km. An absent visibility key keeps the altitude-only
    curve bit-identical.
+4. [ ] Profile the three step 7 city views over budget before promoting the
+   optional 30 m tiles. Recheck the city handoff and quay edges against the
+   existing review sheets without treating shoreline antialiasing as a geometry fix.
 
 ## Changelog
 
@@ -283,3 +289,6 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
   engine. Close bank views show softer natural Thames edges, but angular quays
   remain. The uncapped +5% gate failed in three of six views (worst +6.61%).
   See the [LOD review](../media/terrain/lod-transitions/README.md).
+- 2026-12-04 — matrix evidence — completed 18 review sheets at 1,000, 2,743
+  and 4,000 m, with 72 baseline/final pairs. A resized timing window was
+  excluded and replaced at 1280×720; the gate result is unchanged.

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import statistics
+import struct
 import subprocess
 
 
@@ -19,22 +20,33 @@ BANKS = {
     "seine": (191535, -33578, 90, "192136,-33578,28"),
 }
 FPS = re.compile(r"(?:Project|Editor) FPS:.*?\(([0-9.]+) mspf\)")
+RESOLUTION = (1280, 720)
+
+
+def screenshot_size(screenshot):
+    with screenshot.open("rb") as stream:
+        header = stream.read(24)
+    if len(header) != 24 or header[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
+        raise ValueError(f"{screenshot}: invalid PNG header")
+    return struct.unpack(">II", header[16:])
 
 
 def capture(project, out, env, name, east, north, alt, heading, camera, extra,
             perf=False, uncapped=False):
     screenshot = out / f"{name}.png"
     log = out / f"{name}.log"
-    if screenshot.is_file() and screenshot.stat().st_size and log.is_file() and valid_log(log):
+    if (screenshot.is_file() and log.is_file() and valid_log(log)
+            and screenshot_size(screenshot) == RESOLUTION):
         return log
     print(name, flush=True)
+    resolution = "%dx%d" % RESOLUTION
     window_options = ["--disable-vsync"] if perf or uncapped else []
     if perf:
         window_options.append("--print-fps")
     with log.open("w") as stream:
         result = subprocess.run(["flock", "-E", "75", "-w", "180", "/tmp/iron-skies-gpu.lock",
                         "timeout", "110s", "godot", "--path", str(project),
-                        "--resolution", "1280x720", *window_options, "scenes/Main.tscn",
+                        "--resolution", resolution, *window_options, "scenes/Main.tscn",
                         "--", "--theatre", "europe-1944", "--air-start", "--autopilot",
                         "--spawn-east", str(east), "--spawn-north", str(north),
                         "--altitude", str(alt), "--heading", str(heading),
@@ -46,6 +58,8 @@ def capture(project, out, env, name, east, north, alt, heading, camera, extra,
         raise SystemExit(f"{name}: GPU lock unavailable after 180 s; no window started")
     if result.returncode or not screenshot.is_file() or not screenshot.stat().st_size or not valid_log(log):
         raise SystemExit(f"{name}: no valid capture (exit {result.returncode}); see {log}")
+    if (size := screenshot_size(screenshot)) != RESOLUTION:
+        raise SystemExit(f"{name}: window capture was {size[0]}x{size[1]}, expected {resolution}; see {log}")
     return log
 
 
