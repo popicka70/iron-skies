@@ -47,6 +47,7 @@ public sealed partial class DamageDecals : Node3D
             "b24j" => B24jAnchors(),
             "lancaster-b1" => LancasterB1Anchors(),
             "halifax-b3" => HalifaxB3Anchors(),
+            "ar234-b2" => Ar234Anchors(),
             "he111-h16" => He111Anchors(),
             "bf110-g4" => Bf110Anchors(),
             "ju52-3m" => Ju52Anchors(),
@@ -421,6 +422,22 @@ public sealed partial class DamageDecals : Node3D
         new Anchor(new Vector3(5.4f, -0.02f, 0.48f), Vector3.Up, 0.18f),
         new Anchor(new Vector3(-11.0f, 0.36f, 1.10f), Vector3.Up, 0.17f),
         new Anchor(new Vector3(11.0f, 0.36f, 1.10f), Vector3.Up, 0.17f),
+    };
+
+    private static Anchor[] Ar234Anchors() => new[]
+    {
+        // Godot frame: +X right, +Y up, -Z forward; positions converted from the
+        // Blender model (x, z, -y) with the origin at the tier-B CoG.
+        new Anchor(new Vector3(-0.62f, 0.02f, -2.55f), Vector3.Left, 0.16f),
+        new Anchor(new Vector3(0.62f, 0.02f, -2.55f), Vector3.Right, 0.16f),
+        new Anchor(new Vector3(-0.72f, -0.18f, 0.95f), Vector3.Left, 0.18f),
+        new Anchor(new Vector3(0.72f, -0.18f, 0.95f), Vector3.Right, 0.18f),
+        new Anchor(new Vector3(-0.45f, 0.12f, 3.95f), Vector3.Left, 0.16f),
+        new Anchor(new Vector3(0.45f, 0.12f, 3.95f), Vector3.Right, 0.16f),
+        new Anchor(new Vector3(-2.00f, -0.28f, 0.98f), Vector3.Left, 0.16f),
+        new Anchor(new Vector3(2.00f, -0.28f, 0.98f), Vector3.Right, 0.16f),
+        new Anchor(new Vector3(-4.60f, 0.46f, -0.55f), Vector3.Up, 0.20f),
+        new Anchor(new Vector3(4.60f, 0.46f, -0.55f), Vector3.Up, 0.20f),
     };
 
     private static Anchor[] B25jAnchors() => new[]
