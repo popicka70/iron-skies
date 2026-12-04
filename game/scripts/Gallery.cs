@@ -714,8 +714,18 @@ public sealed partial class Gallery : Node3D
 
             string directory = ProjectSettings.GlobalizePath(_shotAllDirectory!);
             DirAccess.MakeDirRecursiveAbsolute(directory);
+            // `--gallery-aircraft <id>` limits the batch to one type, so a review
+            // pass can refresh its own snapshots without rewriting every other
+            // aircraft's (and without a long visible window).
+            string? only = ReadOption("--gallery-aircraft");
             for (int aircraft = 0; aircraft < Aircraft.Length; aircraft++)
             {
+                if (only is not null
+                    && !string.Equals(Aircraft[aircraft].Id, only, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 SelectAircraft(aircraft, resetView: true);
                 for (int view = 0; view < Views.Length; view++)
                 {
