@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3xwugf55nqrc"
-path="res://.godot/imported/bf109-k4_cockpit_dials.png-cdd73111b4d2e1f8582090cb52d27d96.ctex"
+uid="uid://dxvp264qbped3"
+path="res://.godot/imported/bf109-k4_cockpit_bf109-k4.png-e522dfd13e72ae63162cc27e27f2c010.ctex"
 metadata={
 "vram_texture": false
 }
@@ -13,8 +13,8 @@ generator_parameters={
 
 [deps]
 
-source_file="res://assets/aircraft/bf109-k4/model/bf109-k4_cockpit_dials.png"
-dest_files=["res://.godot/imported/bf109-k4_cockpit_dials.png-cdd73111b4d2e1f8582090cb52d27d96.ctex"]
+source_file="res://assets/aircraft/bf109-k4/model/bf109-k4_cockpit_bf109-k4.png"
+dest_files=["res://.godot/imported/bf109-k4_cockpit_bf109-k4.png-e522dfd13e72ae63162cc27e27f2c010.ctex"]
 
 [params]
 
