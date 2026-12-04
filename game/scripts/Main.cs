@@ -4888,9 +4888,18 @@ public partial class Main : Node3D
         _environment = environment;
         AddChild(new WorldEnvironment { Environment = environment });
 
+        float sunElevation = 42.0f;
+        if (ReadUserOption("--sun-elevation") is { } elevation)
+        {
+            if (float.TryParse(elevation, CultureInfo.InvariantCulture, out float degrees)
+                && degrees is > 0.0f and <= 90.0f)
+                sunElevation = degrees;
+            else
+                GD.PushError("--sun-elevation requires degrees in (0, 90]");
+        }
         var sun = new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-42.0f, -35.0f, 0.0f),
+            RotationDegrees = new Vector3(-sunElevation, -35.0f, 0.0f),
             LightEnergy = 1.4f,
             ShadowEnabled = true,
             DirectionalShadowMaxDistance = 8000.0f,
@@ -4964,6 +4973,8 @@ public partial class Main : Node3D
         // Forests (spec 0017) own the trees when a bundle is installed; the legacy
         // OSM cone scatter stays for theatres without one.
         _forests = new ForestStreamer { Name = "Forests" };
+        if (!HasUserFlag("--no-forest-detail"))
+            _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial);
         _forests.Build(_heightmap, directory, !HasUserFlag("--no-forests"));
         _worldRoot.AddChild(_forests);
         if (_forests.Enabled)

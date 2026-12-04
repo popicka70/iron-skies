@@ -1,7 +1,7 @@
 # 0017 — Vegetation: real forests over the theatre
 
 **Status:** active
-**Updated:** 2026-12-03
+**Updated:** 2026-12-04
 **Area:** terrain, rendering, tools, packaging
 
 ## Goal
@@ -34,6 +34,14 @@ spruce/pine/fir uplands and the north, poplar rows in France, birch/pine in Pola
   the canopy is the whole forest; the 22 m height offset stays outside 4 km at every
   altitude so draped OSM detail and structure bases are not buried (see Risks,
   `terrain-stream-patch`).
+- The altitude detail pass uses the same resident forest tiles. It rasterizes their
+  clipped polygon rings at four 8 m-spaced sample centres per 16 m texel, including
+  holes and roads/water cut from those rings. RG8 stores coverage and premultiplied
+  conifer share from the six species weights. `ForestStreamer` expands pages off the
+  main thread and uploads at most one per streaming step with `StreamBudget`;
+  loading-screen prewarm fills the initial pages for air starts. Nine mipmapped
+  1,000² layers cost 2.54 MiB each, 22.89 MiB total, and allocate only above 700 m
+  AGL. No bundle format or installation change.
 - `tools/mapgen/build_forests.py` reads the structures-pipeline Geofabrik PBFs once
   (disk-backed location index), assigns leaf/species, subtracts major roads, rivers and
   runways, clips to 16 km tiles and writes gzip tiles plus the canopy; region builds are
@@ -192,8 +200,12 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
   the cut on its own slopes; no artifact was seen at the review sites.
 - **The 3,000 m view is limited by the available imagery.** Outside the 30 m ortho
   insets the Ardennes uses the 120 m Sentinel-2 mosaic, so the 3,000 m shots are soft;
-  the canopy darkening is present but subtle against that background. The 150/600 m
-  shots are the useful visual evidence.
+  the old canopy darkening is present but subtle against that background. The
+  altitude detail pass separates coverage from photo colour, fades in at 700–1,000 m
+  AGL and falls back to the old canopy between 8.5 and 14.5 km horizontally. A
+  filtered 14 m world-space crown field varies albedo and lighting normals without
+  changing terrain heights. Unmapped cuts and sufficiently subpixel cuts still do
+  not read; the rest of the landscape retains its existing imagery.
 - **Trees are visual only.** No per-tree collision; the aircraft does not collide with
   trunks or canopy. A low-level crash into a forest therefore still ends at the terrain
   surface, not at the canopy. A cheap canopy-surface crash test using
@@ -223,9 +235,8 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
 4. Season/weather variants (leaf-off winter) and a wind strength uniform driven by the
    weather system.
 5. Night lighting and shadow casting for near trees once the shadow budget allows.
-6. A 3,000 m visual pass: the Ardennes background is the 120 m Sentinel-2 mosaic
-   outside the 30 m insets, so the canopy darkening is soft at that height; the 30 m
-   inset coverage is the limiting factor, not the forest data.
+6. [in review] Sharpen the canopy at 1,000–4,000 m from the installed forest
+   polygons; complete the matched capture and frame-time review.
 
 ## Changelog
 
@@ -247,3 +258,7 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
   the 77c2da0 regression is the middle frame of `before-after-topdown.jpg`. Top-down
   bottom-third mean brightness 54.7→45.1 (Black Forest) and 60.9→46.4 (Ardennes);
   render 6.25 ms (+0.00 % vs main, 0 % gate), 529 tests, takeoff 634 m, mission landed=1.
+- 2026-12-04 — altitude canopy — retain the installed tiles, supersample their
+  polygon holes and exclusions, and shade mipmapped coverage and crown relief on
+  the existing near/far surface. `--no-forest-detail` retains the coarse canopy,
+  photo and tree instances for matched review.
