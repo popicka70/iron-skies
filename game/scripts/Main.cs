@@ -318,6 +318,14 @@ public partial class Main : Node3D
     private MeshInstance3D _playerHitFlash = null!;
     private double _playerHitFlashTimer;
 
+    // Rework goal 1: --gunner-no-visuals isolates the gunner visuals' frame cost (the
+    // same scripted scene with the tracers/flashes bound or not), and the [perf] line
+    // logs the steady-state frame time, tracer/flash counts and draw calls once a second.
+    private bool _gunnerNoVisuals;
+    private double _perfTimer;
+    private double _perfFrameSumMs;
+    private int _perfFrameCount;
+
     private enum GunnerShotKind { TailFire, BoxFire, Hit }
 
     private sealed class GunnerShot
@@ -510,6 +518,10 @@ public partial class Main : Node3D
             string shotsDir = ProjectSettings.GlobalizePath(_gunnerShotsDir);
             System.IO.Directory.CreateDirectory(shotsDir);
         }
+
+        // Rework goal 1: --gunner-no-visuals runs the same scripted scene without binding
+        // the gunner tracers/flashes, so the frame cost of the visuals is measurable.
+        _gunnerNoVisuals = HasUserFlag("--gunner-no-visuals");
 
         _gunnerTest = HasUserFlag("--gunner-test") || _gunnerShotsDir is not null;
 
@@ -1524,14 +1536,39 @@ public partial class Main : Node3D
         }
 
         // The player hit flash (a gunner round hit the player) fades over a few frames.
-        if (_playerHitFlashTimer > 0.0)
+        // Guarded: it is not built with --gunner-no-visuals.
+        if (_playerHitFlash is not null)
         {
-            _playerHitFlashTimer -= delta;
-            _playerHitFlash.Visible = _playerHitFlashTimer > 0.0;
+            if (_playerHitFlashTimer > 0.0)
+            {
+                _playerHitFlashTimer -= delta;
+                _playerHitFlash.Visible = _playerHitFlashTimer > 0.0;
+            }
+            else if (_playerHitFlash.Visible)
+            {
+                _playerHitFlash.Visible = false;
+            }
         }
-        else if (_playerHitFlash.Visible)
+
+        // Rework goal 1: [perf] once a second in the gunner test — the steady-state frame
+        // time, the tracer/flash counts and the draw calls, so the gunner visuals' cost is
+        // measurable (run with and without --gunner-no-visuals for the comparison).
+        if (_gunnerTest)
         {
-            _playerHitFlash.Visible = false;
+            _perfFrameSumMs += delta * 1000.0;
+            _perfFrameCount++;
+            _perfTimer += delta;
+            if (_perfTimer >= 1.0)
+            {
+                double avg = _perfFrameSumMs / _perfFrameCount;
+                int drawCalls = (int)Performance.GetMonitor(
+                    Performance.Monitor.RenderTotalDrawCallsInFrame);
+                GD.Print($"[perf] frameMs={avg:F2} tracers={_combat.TracerCount} "
+                    + $"flashes={_gunnerVisual.ActiveFlashCount} drawCalls={drawCalls}");
+                _perfTimer = 0.0;
+                _perfFrameSumMs = 0.0;
+                _perfFrameCount = 0;
+            }
         }
 
         EmitTelemetry(delta);
@@ -2364,8 +2401,10 @@ public partial class Main : Node3D
                 ScheduleGunnerShot(GunnerShotKind.BoxFire, _tick + 30);
             }
 
-            if (!_gunnerTailShotScheduled && range <= 420.0)
+            if (!_gunnerTailShotScheduled && range <= 350.0)
             {
+                // 30 ticks (0.5 s) before the shot the fighter is ~350 m astern; the
+                // scripted 150 m/s closure puts it 250-300 m astern at the shot tick.
                 _gunnerTailShotScheduled = true;
                 ScheduleGunnerShot(GunnerShotKind.TailFire, _tick + 30);
             }
@@ -2475,12 +2514,14 @@ public partial class Main : Node3D
 
         Vec3 lead = _bombers[0].Sim.State.Position;
         Vec3 forward = _sim.State.Orientation.Rotate(Vec3.UnitX);
-        // 40 m astern and 10 m above the attacking fighter, looking at the lead B-17G, so
-        // the tail and top turrets are in frame and their tracers converge toward the eye.
-        Vec3 camSim = _sim.State.Position - forward * 40.0 + new Vec3(0.0, 0.0, 10.0);
+        // 30 m astern and 5 m above the attacking fighter, looking at the lead B-17G, so
+        // the bomber fills a good part of the frame and the tail/top-turret tracers come
+        // toward the eye (the fighter is 250-300 m astern at the shot tick). A 30 deg
+        // vertical FOV (~51 deg horizontal at 16:9) makes the 31.6 m lead read at 250-300 m.
+        Vec3 camSim = _sim.State.Position - forward * 30.0 + new Vec3(0.0, 0.0, 5.0);
         _camPosOverride = SimBridge.ToGodot(camSim, _renderOrigin);
         _camTargetOverride = SimBridge.ToGodot(lead, _renderOrigin);
-        _camFovOverride = 62.0f;
+        _camFovOverride = 30.0f;
     }
 
     private void ComputeGunnerBoxCamera()
@@ -2492,14 +2533,23 @@ public partial class Main : Node3D
 
         Bomber lead = _bombers[0];
         Vec3 right = lead.Sim.State.Orientation.Rotate(Vec3.UnitY);
-        Vec3 leadPos = lead.Sim.State.Position;
-        // 300 m to the box's right at the same altitude, looking at the attacking fighter:
-        // the bombers are in the foreground and their tracers converge on the fighter in the
-        // centre of the frame (several bombers firing at the fighter, seen broadside).
-        Vec3 camSim = leadPos + right * 300.0;
+        Vec3 forward = lead.Sim.State.Orientation.Rotate(Vec3.UnitX);
+        Vec3 centroid = _bombers[0].Sim.State.Position;
+        for (int i = 1; i < _bombers.Count; i++)
+        {
+            centroid += _bombers[i].Sim.State.Position;
+        }
+
+        centroid /= _bombers.Count;
+        // 200 m to the box's right, 300 m forward and 60 m above it, looking at the box:
+        // the 120 m x 170 m box fills the foreground (all six bombers) and the aft fighter
+        // comes into the lower frame. The forward offset aligns the view with the
+        // box-to-fighter line (a pure abeam camera puts the fighter ~64 deg off the eye
+        // line) and the 60 m height brings the below-and-aft fighter up into the frame.
+        Vec3 camSim = centroid + right * 200.0 + forward * 300.0 + new Vec3(0.0, 0.0, 60.0);
         _camPosOverride = SimBridge.ToGodot(camSim, _renderOrigin);
-        _camTargetOverride = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
-        _camFovOverride = 70.0f;
+        _camTargetOverride = SimBridge.ToGodot(centroid, _renderOrigin);
+        _camFovOverride = 82.0f;
     }
 
     private void UpdateGunnerShots()
@@ -2519,8 +2569,51 @@ public partial class Main : Node3D
                 ? $"({t.X:F1},{t.Y:F1},{t.Z:F1})" : "(chase)";
             GD.Print($"[gunner-shots] capture {s.File} tick={_tick} "
                 + $"cam=({cam.X:F1},{cam.Y:F1},{cam.Z:F1}) target={target}");
+            LogShotRects(s.Kind);
             CaptureScreenshot(path, quit: false);
         }
+    }
+
+    /// <summary>
+    /// Logs the projected screen rectangle of every bomber (and the player) for a shot, so
+    /// the framing is verifiable without image input (spec 0011 S2b rework goal 3): the
+    /// centre, the pixel width/height from the type's span/height, and whether the centre
+    /// is inside the camera frustum. <c>tail-fire</c> wants the lead large and centred;
+    /// <c>box-fire</c> wants at least three bombers in frame.
+    /// </summary>
+    private void LogShotRects(GunnerShotKind kind)
+    {
+        Vector2 viewport = GetViewport().GetVisibleRect().Size;
+        GD.Print($"[gunner-shots] rect viewport={viewport.X:F0}x{viewport.Y:F0} kind={kind}");
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            Vector3 world = _bombers[i].Visual.GlobalTransform.Origin;
+            LogProjectedRect($"bomber{i}", world, 31.6f, 5.0f, viewport);
+        }
+
+        LogProjectedRect("fighter", _aircraft.GlobalTransform.Origin, 9.9f, 3.0f, viewport);
+    }
+
+    private void LogProjectedRect(string tag, Vector3 world, float spanM, float heightM, Vector2 viewport)
+    {
+        Vector3 cam = _camera.GlobalPosition;
+        Vector3 forward = -_camera.GlobalTransform.Basis.Z;
+        bool inFront = (world - cam).Dot(forward) > 0.0f;
+        Vector3 right = _camera.GlobalTransform.Basis.X;
+        Vector3 up = _camera.GlobalTransform.Basis.Y;
+        Vector2 centre = _camera.UnprojectPosition(world);
+        Vector2 left = _camera.UnprojectPosition(world - right * (spanM * 0.5f));
+        Vector2 rightP = _camera.UnprojectPosition(world + right * (spanM * 0.5f));
+        Vector2 top = _camera.UnprojectPosition(world + up * (heightM * 0.5f));
+        Vector2 bottom = _camera.UnprojectPosition(world - up * (heightM * 0.5f));
+        float w = Mathf.Abs(rightP.X - left.X);
+        float h = Mathf.Abs(top.Y - bottom.Y);
+        bool inFrustum = inFront && _camera.IsPositionInFrustum(world);
+        bool onScreen = inFrustum
+            && centre.X >= 0.0f && centre.X <= viewport.X
+            && centre.Y >= 0.0f && centre.Y <= viewport.Y;
+        GD.Print($"[gunner-shots] rect {tag} centre=({centre.X:F0},{centre.Y:F0}) "
+            + $"size=({w:F0}x{h:F0}) inFront={inFront} inFrustum={inFrustum} onScreen={onScreen}");
     }
 
     private MissionState CreateHuntMission() => new()
@@ -4612,26 +4705,29 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// A brief emissive flash on the player's airframe so a defensive-gun hit is visible
-    /// (spec 0011 S2b goal 3, the <c>hit.jpg</c> capture). Hidden until a gunner round
-    /// damages the player; nothing here affects the simulation.
+    /// A brief, small, additive spark on the player's airframe so a defensive-gun hit is
+    /// visible (spec 0011 S2b goal 3, the <c>hit.jpg</c> capture). A .50 hit is a small,
+    /// very short spark (&lt; 1 m, &lt; 0.05 s), not an opaque dome — the damage itself
+    /// shows through the existing decals/smoke. Hidden until a gunner round damages the
+    /// player; nothing here affects the simulation. Skipped with --gunner-no-visuals.
     /// </summary>
     private void BuildPlayerHitFlash()
     {
-        var mesh = new SphereMesh
+        if (_gunnerNoVisuals)
         {
-            Radius = 1.2f,
-            Height = 2.4f,
-            RadialSegments = 8,
-            Rings = 4,
-        };
+            return;
+        }
+
+        var mesh = new QuadMesh { Size = new Vector2(0.6f, 0.6f) };
         var material = new StandardMaterial3D
         {
-            AlbedoColor = new Color(1.0f, 0.55f, 0.22f),
+            AlbedoColor = new Color(1.0f, 0.62f, 0.28f),
             EmissionEnabled = true,
-            Emission = new Color(1.0f, 0.48f, 0.14f),
+            Emission = new Color(1.0f, 0.52f, 0.18f),
             EmissionEnergyMultiplier = 4.0f,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
         };
         _playerHitFlash = new MeshInstance3D
         {
@@ -4735,6 +4831,13 @@ public partial class Main : Node3D
             }
         }
 
+        // Rework goal 1: --gunner-no-visuals keeps the sim (the gunners are still stepped)
+        // but binds no tracers/flashes, so the visuals' frame cost is measurable.
+        if (_gunnerNoVisuals)
+        {
+            return;
+        }
+
         _combat.BindGunners(gunners);
         _gunnerVisual.Bind(shooters);
     }
@@ -4831,15 +4934,15 @@ public partial class Main : Node3D
         if (hitsOnPlayer > 0)
         {
             _gunnerTotalHits += hitsOnPlayer;
-            _playerHitFlashTimer = 0.12;
+            _playerHitFlashTimer = 0.05;
             if (_gunnerFirstHitTick < 0)
             {
                 _gunnerFirstHitTick = _tick;
-                // The hit shot is the chase camera a few ticks after the first round lands,
-                // so the hit flash and the damage read (spec 0011 S2b goal 4).
+                // The hit shot is the chase camera 2 ticks after the first round lands, so
+                // the small additive spark is still lit and the damage reads (goal 4).
                 if (_gunnerShotsDir is not null)
                 {
-                    ScheduleGunnerShot(GunnerShotKind.Hit, _tick + 6);
+                    ScheduleGunnerShot(GunnerShotKind.Hit, _tick + 2);
                 }
             }
         }
