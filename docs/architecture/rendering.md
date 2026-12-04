@@ -65,9 +65,12 @@ Godot 4.7 Vulkan Forward+ with:
   or wherever no page is available, the theatre-wide canopy still carries into
   the fog; see [vegetation](../specs/0017-vegetation-forests.md).
 - Rivers use near bank geometry and a far mask rasterized from the same banks.
-  The far shader retains partial pixel coverage and shares the near Fresnel sky
-  response, but uses broad glint instead of unresolved ripples. Both use the
-  scene's distance fog; see [water and rivers](../specs/0014-water-and-rivers.md).
+  Boundary triangles blend natural shores by depth and distance to the edge.
+  Optional quay edges in the water pack render an opaque stone face, wet band,
+  and coping without adding walls to the ground-query surface. The far shader
+  retains partial pixel coverage and shares the near Fresnel sky response, with
+  broad glint instead of unresolved ripples and a cooler sheen over pale imagery.
+  Both use the scene's distance fog; see [water and rivers](../specs/0014-water-and-rivers.md).
 - Decals for craters, tyre tracks, runway wear, scorch marks.
 
 ## 5. Aircraft

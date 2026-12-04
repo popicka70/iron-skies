@@ -10,18 +10,27 @@ from rasterio.warp import transform
 
 from structures_common import CRS, ORIGIN_EASTING, ORIGIN_NORTHING, ROOT
 
+SMALL_ROUTES = {
+    "orne-caen": ((-0.372, 49.162), (-0.343, 49.191)),
+    "saint-quentin": ((3.270, 49.817), (3.275, 49.860)),
+}
+
 # Start and bearing of the existing deterministic AGL fly-through.
 ROUTES = {
     "seine": ((2.28, 48.91), (1.09, 49.435)),
     "rhine": ((6.99, 50.902), (6.81, 51.07)),
     "thames": ((-0.090, 51.498), (0.32, 51.52)),
     "loire": ((0.79, 47.411), (0.25, 47.296)),
+    "loire-clear": ((0.79, 47.411), (0.25, 47.46)),
     "meuse": ((4.816, 50.135), (4.927, 50.22)),
+    **SMALL_ROUTES,
 }
 NEAR_ROUTES = {
     "rouen": ((1.132, 49.432), (1.02, 49.445)),
     "rhine": ((6.99, 50.902), (6.81, 51.07)),
     "tower-bridge": ((-0.100, 51.5105), (-0.052, 51.5008)),
+    "loire-bars": ((0.878, 47.396), (0.810, 47.400)),
+    **SMALL_ROUTES,
 }
 
 

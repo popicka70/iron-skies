@@ -1,6 +1,6 @@
 # 0014 — Water and rivers
 
-**Status:** in progress — cockpit water LOD and legacy clipping implemented; data seams and visual distance still under review
+**Status:** active — round 3 reviewed; remaining pack seams and cockpit range continuity are open
 
 **Updated:** 2026-12-04\
 **Area:** terrain, rendering, tools, packaging
@@ -41,8 +41,9 @@ also affects ground queries.
 7. [x] Make river, lake and sea surfaces read as water at 150, 600 and 2,000 m
    (shading pass: flow-aligned ripples, Fresnel sky, sun glint, depth/width colour,
    soft shores, far fade to the orthophoto).
-8. [ ] In progress: verify the near-to-far transition, remaining pack seams and the cockpit distance target.
-9. [ ] Grazing reflections, exterior evidence and the two largest investigated border repairs are in place. Uninterrupted 40 km cockpit visibility for all four rivers remains unverified.
+8. [ ] Verify remaining pack seams and uninterrupted 40–60 km cockpit visibility for the main rivers.
+9. [x] Review quay and natural-bank treatments, Loire haze and mapped bars,
+   and the Orne and Saint-Quentin canal at flight altitude.
 
 ## Rollout layout
 
@@ -692,6 +693,164 @@ With the replacement installed locally, `--takeoff-test` remained 612 m /
 `./tools/net_smoke_test.sh 7834` passed. The solution and Godot game builds,
 637 .NET tests, 439 Python tests and the licence check passed.
 
+## In-flight review, round 3
+
+The water generator classifies edges where OSM maps a quay, retaining wall or
+embankment, a dock or port, or a mapped riverbank in a city centre. Rounded dock
+corners move by at most 3 m and retain narrow entrances. The optional `WQ01`
+sidecar points into the unchanged `WS01` triangle format; a bank running through
+an 8 km clip edge does not acquire a wall across the stream. The near mesh uses
+stone faces with a darker band at water level and a coping strip. Other edges
+blend with the underlay by depth and distance to the mapped shoreline, with a
+shorter blend on narrow channels.
+
+The Loire's old cockpit heading hides the projected main stem near 40 km under
+the gunsight. `loire-clear` starts at the same point but points farther north,
+moving the reach into the left windscreen. At 3,000 m, a cross-channel footprint
+at 40 km can still be well below a pixel when it runs across the sightline.
+The far pass retains more of that partial coverage and uses a cooler sheen
+over pale, warm imagery, without shading zero-coverage land. Mapped sand and
+shingle that overlaps bank water becomes a dry cutout; existing islands are
+not filled, and unmapped bars are not invented from pale imagery alone.
+Forest coverage pages and crown relief remain on the same terrain shader.
+
+### Flight images and contrast
+
+The [round 3 pairs](../media/water/in-flight/round-3/) show before on the left,
+after on the right. Raw 1280×720 frames and logs are under
+`~/.cache/iron-skies/rivers3/{before,final}`. The review script locks the GPU and
+uses an isolated user-data directory, the same route, and a 12-second capture.
+Use `--exterior` for the chase and 1,000 m look-down views; omit it for the
+cockpit views.
+
+| Pair | What the pilot sees |
+| --- | --- |
+| Tower Bridge, 150 and 300 m | Pale coping traces the main quays on both sides of the bridge; the cropped dock view shows shorter walls at the entrances and less abrupt basin corners. Long berth faces remain straight, and the coping does not extend around every dock edge. The wet band is easier to distinguish at 150 m than at 300 m. |
+| Loire clear, 3,000 m | The main stem is visible left of the sight in both matched views; weaker parts show a clearer blue-white line after the change. The most distant links still disappear into haze. |
+| Loire bars, 1,000 m | Existing islands are visible in both views; the largest bar left of the aircraft has a more irregular exposed edge in the rebuild. Two newly dry patches in the pictured reach measure 11,801 and 11,011 m² in the mesh difference. The installed ortho renders them muted, not bright sand. |
+| Seine, 3,000 m | The thin bends left of the sight brighten; woodland away from the mapped water remains visible. |
+| Orne at Caen, 300 and 1,000 m | The chase and look-down views show one bank-bounded channel without the detached cyan wedges. The crop shows where grass replaces false sea. In the 300 m cockpit view, the nose hides the near crossing, leaving the port reach on the right visible. |
+| Saint-Quentin, 300 and 1,000 m | The canal is a narrow dark strip beside the wetland and trees; the look-down shows it trace the woodland edge and turn through the built-up reach. In the cockpit, tree cover and the nose obscure part of the near channel. The seam audit is stronger evidence of tile-to-tile continuity than these individual frames. |
+
+Use `python3 tools/mapgen/measure_river_visibility.py --image <before.png>
+--image <after.png> --river-pixel x,y --land-pixel x,y --land-pixel x,y`.
+These signed, post-fog luma differences are individual anchors, not a measure
+of continuous visibility:
+
+| Projected reach | Water / land pixels | Before → after |
+| --- | --- | ---: |
+| Loire, about 40 km | `344,347` / `344,343` `344,349` | +56.7 → +63.5 |
+| Loire, next bend | `336,342` / `346,342` `336,349` | +82.2 → +82.8 |
+| Seine control, about 40 km | `425,329` / `425,325` `425,334` | +37.8 → +53.5 |
+
+For example, reproduce the two Loire views with:
+
+```bash
+lane="$HOME/.cache/iron-skies/rivers3"
+python3 tools/mapgen/review_rivers_in_flight.py "$lane/final/cockpit" \
+  --project "$lane/final-project" --route loire-clear --altitude 3000
+python3 tools/mapgen/review_rivers_in_flight.py "$lane/final/chase" \
+  --project "$lane/final-project" --route loire-bars --exterior --altitude 1000
+```
+
+### Small-waterway seams
+
+Only the selected Orne and Saint-Quentin corridors were audited here, not all
+the waterways in their packs. Neither needed a seam repair. The matched wet
+spans below are lengths along the tile border, not perpendicular channel widths;
+the canal corridor includes side water and lock channels.
+
+| Corridor | Wet seams | Max unmatched span | Max height step | Missing neighbour |
+| --- | ---: | ---: | ---: | ---: |
+| Orne at Caen | 4 | 0.000 m | 0.000 m | 0 |
+| Canal de Saint-Quentin | 5 | 0.000 m | 0.000 m | 0 |
+
+The Orne's four shared spans are 46.011, 81.124, 80.914 and 158.552 m, unchanged
+by the rebuild. The canal has a single 35.376 m shared span on `(31,9)`–`(32,9)`;
+other audited borders include multiple channels.
+
+Detached blue wedges beside the Orne were sea-plane leakage in Caen, not
+waterway vertices floating outside the banks. The old 8 km coast margin marked
+the inland Caen tile `(0,-1)` as coastal. The Normandy water rebuild uses a
+1 km margin; it removes the blue wedges without shifting the four audited
+wet spans or water levels. River/sea classification still uses the default
+8 km margin for other packs.
+
+The continental scan (`check_water_seams.py`, default 6 km corridors) found
+16 unmatched spans over 1 m and one level jump over 1 m on the old Loire pack
+versus zero of either on the replacement. This does not close known seams in
+other regions.
+
+Run the corridor commands once against the original terrain and once with
+`--terrain "$lane/final-project/assets/terrain"` for the three replacements.
+
+```bash
+python3 tools/mapgen/check_water_seams.py --corridor-km 0.18 \
+  --line='-1896,-9267;-1840,-8852;-1736,-7586;-1253,-7341;-319,-7675;-136,-7593;368,-5940;496,-5434;1257,-4738;1943,-4392;3139,-4282;4102,-3652;4298,-1890;4695,-1292;5365,-852;5611,-170;6497,647;8582,4785'
+python3 tools/mapgen/check_water_seams.py --corridor-km 0.125 \
+  --line='254271,76749;254865,77187;255273,78469;255445,79565;256009,79778;256277,80368;256507,80599;257080,81533;257423,81835;257522,82236;258098,82567;258244,82887;258661,83217;259006,83835;260162,84242;261087,84817;261517,85441;261998,85997;261992,86696;261854,87446;261780,88000;262152,88418;262144,89307;262094,90852;261999,91299;260750,92051;259699,92753;258363,92762;257127,92741;256328,93429;256611,94298;256308,95344;255706,96569'
+```
+
+### Pack installation
+
+Replace only `water-england-southeast-1944/water`, `water-loire-1944/water`, and
+`water-normandy-1944/water` on both server and client. No change to
+`water-champagne-lorraine-1944` (Saint-Quentin), structures, forests, height or
+ortho bundles. Old water packs still load, but without the rebuilt bank data,
+sediment cutouts, or Caen sea mask. Rebuild into fresh directories; the lane
+used `~/.cache/iron-skies/rivers3/final-packs` rather than editing the installed
+terrain symlinks.
+
+| Water pack | Tiles | `.water` + `.quays` payload, before → after | Quay sidecars |
+| --- | ---: | ---: | ---: |
+| England Southeast | 460 | 26.116 → 33.961 MiB | 214 |
+| Loire | 2,179 | 133.722 → 169.505 MiB | 396 |
+| Normandy | 29 | 1.119 → 1.800 MiB | 8 |
+
+England Southeast contains 125 mapped dock polygons. The Loire pack contains
+45 mapped sediment cutouts totalling 898,829 m² across the whole pack, not all
+in the main stem. Each pack kept its tile count.
+
+```bash
+scratch="$HOME/.cache/iron-skies/rivers3/osm"
+out="$HOME/.cache/iron-skies/rivers3/final-packs"
+python3 tools/mapgen/build_waterways.py --region england-southeast-1944 \
+  --river 'River Thames|Thames' --scratch "$scratch" --output "$out/water-england-southeast-1944/water"
+python3 tools/mapgen/build_waterways.py --region loire-1944 \
+  --river 'Loire|La Loire' --scratch "$scratch" --output "$out/water-loire-1944/water"
+python3 tools/mapgen/build_waterways.py --region normandy-1944 --coast-buffer-m 1000 \
+  --river "L'Orne|Orne" --scratch "$scratch" --output "$out/water-normandy-1944/water"
+```
+
+### Gates
+
+`tools/check_render_perf.py --baseline-dir "$lane/before/<camera>"
+"$lane/final/<camera>/"*.log` compares the median steady frame time, excluding
+the first two and last telemetry samples. Orne images were captured after the
+Normandy and England packs were mounted, before mounting the Loire pack.
+
+| View | Before → after |
+| --- | ---: |
+| Tower Bridge chase, 150 and 300 m | 4.17 → 4.17 ms each |
+| Loire cockpit, 3,000 m | 1.39 → 1.45 ms (+4.32%) |
+| Loire bars look-down, 1,000 m | 0.99 → 1.04 ms (+5.05%); repeat 1.01 → 1.01 ms |
+| Seine cockpit, 3,000 m | 2.50 → 2.48 ms |
+| Orne chase / look-down / cockpit | 1.85 → 1.89 / 1.39 → 1.39 / 1.99 → 2.00 ms |
+| Saint-Quentin chase / look-down | 1.65 → 1.60 / 1.04 → 1.04 ms |
+| Saint-Quentin cockpit, 300 m | 1.70 → 1.79 ms (+5.29%); repeat 1.72 → 1.74 ms (+1.16%) |
+
+Two first runs narrowly exceeded the 5% budget. Independent before/after
+repeats passed for both, with the same visible bar outline and canal framing
+as in the first captures. The worst passing result was +4.32% at 3,000 m
+over the Loire. First and repeat logs are retained separately.
+
+The solution and game builds, `dotnet test` (665 tests), Python suite (442 tests)
+and `python3 tools/check_licenses.py` passed. With all three replacement packs
+mounted in the isolated project, takeoff on `europe-1944` finished at 612 m,
+tick 5136, hash `CA807B7A96EA1777`; the mission test reported `landed=1`.
+`tools/net_smoke_test.sh 7855` passed with two clients, 30 Hz snapshots and
+OSM streaming.
+
 ## Remaining work
 
 1. **Unowned areas:** the 20 structures regions are covered (see Rollout). The remaining legacy
@@ -715,3 +874,5 @@ With the replacement installed locally, `--takeoff-test` remained 612 m /
 - 2026-12-04 — shading pass — river/lake/sea Fresnel sky, two flow-aligned normal maps, sun glint, depth/width colour, soft shores, ortho fade; 23 matched captures, frame time 6.25 ms before/after, 612 m take-off, `landed=1`.
 - 2026-12-04 — `cd705ca`, `d985cc3`, `f481091` — clip legacy fallback banks at coverage edges, paint the far terrain from pack banks, and add cockpit, seam and native-ortho probes.
 - 2026-12-04 — `6579d54`, `6d630e9`, `80a36c0`, `33dec1f` — preserve tile-edge crossings, retain grazing reflections and add matched exterior review.
+- 2026-12-04 — `ffb5642`, `8bfc9f7`, `7c4053f`, `a7eba7b`, `15cd5c3` — classify and render quays, keep mapped Loire sediment dry, remove Caen sea leakage, and add local flight and seam probes.
+- 2026-12-04 — round 3 evidence closeout — record matched flights, pack replacements, frame-time repeats and gameplay gates.

@@ -348,8 +348,14 @@ void fragment() {
                             photo_water * smoothstep(0.02, 0.35, channel) * 0.45 * (1.0 - far_blend));
                     }
                     float floor_weight = smoothstep(22000.0, 36000.0, horizontal);
+                    // Pale, warm imagery (exposed sediment, fields) can sit at
+                    // the same brightness as the fogged sheen. Keep a cooler
+                    // hue and a little more partial coverage there, without
+                    // expanding into texels with no mapped water.
+                    float pale = smoothstep(0.035, 0.13, photo_luma)
+                        * smoothstep(0.005, 0.048, photo.r - photo.b) * floor_weight;
                     float pixel_coverage = max(sqrt(channel),
-                        0.42 * floor_weight * smoothstep(0.012, 0.07, channel));
+                        (0.50 * floor_weight + 0.14 * pale) * smoothstep(0.01, 0.07, channel));
                     float amount = far_blend * pixel_coverage;
                     vec3 view_dir = normalize(to_camera);
                     vec3 up = normalize(vec3(-to_camera.x * curvature / EARTH_RADIUS,
@@ -362,7 +368,9 @@ void fragment() {
                     float glint = pow(max(dot(up, half_vector), 0.0), 32.0) * 0.26;
                     vec3 body = vec3(0.018, 0.042, 0.049) + vec3(photo_luma * 0.06);
                     albedo = mix(albedo, body * (1.0 - reflectance), amount);
-                    EMISSION = amount * (river_sky(reflected) * reflectance * 0.85
+                    vec3 sky = river_sky(reflected) * (1.0 + 0.10 * floor_weight)
+                        * mix(vec3(1.0), vec3(0.82, 1.03, 1.20), pale);
+                    EMISSION = amount * (sky * reflectance * 0.85
                         + sun_color * glint * sun_energy);
                     ROUGHNESS = mix(ROUGHNESS, 0.45, amount);
                 }
