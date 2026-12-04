@@ -82,6 +82,11 @@ and overlays.
 10. [x] Drive the Typhoon Mk Ib/Tempest V geometry-fix round from the ranked
    gate: preserve both cited bubble lofts, fit every pane/frame/mount and
    correct both panel classifications, then re-run the owner-eye review.
+11. [ ] Drive the Spitfire LF Mk IX/F Mk XIVe geometry-fix round from the
+   2026-12-04 ranked gate: preserve the IX's owner-accepted look, fit every
+   remaining pane/frame/mount within its existing proportions, replace the
+   XIVe hard-coded flat windscreen members with a continuous ring-following
+   bow, then re-run the owner-eye and performance review.
 
 ## Geometry gate
 
