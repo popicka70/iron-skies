@@ -92,7 +92,7 @@ def hood(c):
 
 def instruments(c):
     cabin_objects = set(c.group.objects)
-    c.plate("Forged instrument support",PANEL,.679,.033,"paint",.006)
+    c.plate("Forged instrument support",PANEL,.679,.033,"black",.006)
     c.tube("Laminated padded brow",[(x,.666,z) for x,z in PANEL[2:]+PANEL[:1]],.011,"black",4)
     c.skin("Upper deck under windscreen",[[(x,.681,z+.008),(x,.806,min(z+.011,.644))]
                                          for x,z in PANEL[2:9]],"paint",.008)
