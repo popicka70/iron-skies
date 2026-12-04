@@ -1,10 +1,10 @@
 {
   "id": "ju52-3m",
   "displayName": "Junkers Ju 52/3m g4e/g7e",
-  "notes": "Three BMW 132 radial transport data set (g4e/g7e). Published geometry (span 29.25 m, length 18.90 m, wing area 110.5 m2, empty 5,800 kg, loaded 9,200-9,500 kg, max take-off 10,500 kg) with estimated aero/inertia/power curves shaped to the published 290 km/h maximum speed, 3.3 m/s initial climb and 105-117 km/h clean stall; see validation.md. The 8,500 kg test mass is the published empty weight plus 2,700 kg fuel/crew/payload. The engine array is ordered centre, left, right to match the Propeller/PropellerL/PropellerR contract nodes.",
+  "notes": "Three BMW 132 radial transport data set (g4e/g7e). Published geometry (span 29.25 m, length 18.90 m, wing area 110.5 m2, empty 5,800 kg, loaded 9,200-9,500 kg, max take-off 10,500 kg) with estimated aero/inertia/power curves shaped to the published 290 km/h maximum speed, 3.3 m/s initial climb and 105-117 km/h clean stall. The 8,500 kg test mass is the published empty weight plus 2,700 kg fuel/crew/payload. The engine array is ordered centre, left, right to match the Propeller/PropellerL/PropellerR contract nodes. Installed static thrust is an 8.0 kN per-engine estimate for a 2.9 m propeller at the assumed static operating point, not the 15.0 kN momentum-theory bound at the full 830 PS rating; see validation.md. Take-off: 25 deg flaps (0.625 of the 40 deg travel) and 110 km/h (30.6 m/s).",
   "takeoff": {
-    "rotateSpeedMs": 33.5,
-    "takeoffFlaps": 0.0
+    "rotateSpeedMs": 30.6,
+    "takeoffFlaps": 0.625
   },
   "aeroTable": "aero.csv",
   "emptyMassKg": 5800.0,
@@ -37,7 +37,7 @@
   "ixxKgM2": 80000.0,
   "iyyKgM2": 220000.0,
   "izzKgM2": 260000.0,
-  "maxStaticThrustN": 16000.0,
+  "maxStaticThrustN": 8000.0,
   "fuelBurnKgPerSecondAtFullThrottle": 0.36,
   "propellerEfficiency": 0.83,
   "cnAileronPerRad": -0.009,
@@ -105,7 +105,7 @@
           100
         ]
       ],
-      "maxStaticThrustN": 16000.0,
+      "maxStaticThrustN": 8000.0,
       "fuelBurnKgPerSecondAtFullThrottle": 0.12,
       "propellerEfficiency": 0.83,
       "idleRpm": 500,
@@ -169,7 +169,7 @@
           100
         ]
       ],
-      "maxStaticThrustN": 16000.0,
+      "maxStaticThrustN": 8000.0,
       "fuelBurnKgPerSecondAtFullThrottle": 0.12,
       "propellerEfficiency": 0.83,
       "idleRpm": 500,
@@ -233,7 +233,7 @@
           100
         ]
       ],
-      "maxStaticThrustN": 16000.0,
+      "maxStaticThrustN": 8000.0,
       "fuelBurnKgPerSecondAtFullThrottle": 0.12,
       "propellerEfficiency": 0.83,
       "idleRpm": 500,

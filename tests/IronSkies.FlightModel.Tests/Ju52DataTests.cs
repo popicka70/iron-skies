@@ -2,6 +2,8 @@ using IronSkies.FlightModel.Aero;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Propulsion;
+using Xunit.Abstractions;
 
 namespace IronSkies.FlightModel.Tests;
 
@@ -11,7 +13,7 @@ namespace IronSkies.FlightModel.Tests;
 /// validation.md), so these are regression bands around the measured data-model
 /// result.
 /// </summary>
-public sealed class Ju52DataTests
+public sealed class Ju52DataTests(ITestOutputHelper output)
 {
     private const double Dt = 1.0 / 240.0;
     private const double TestMassKg = 8_500.0;
@@ -45,9 +47,28 @@ public sealed class Ju52DataTests
     }
 
     [Fact]
+    public void TakeoffPower_ProducesLessThanOneThirdWeightInStaticForwardThrust()
+    {
+        AircraftDefinition d = Load();
+        AtmosphereSample atmosphere = Isa.Sample(0.0);
+        double forwardThrust = 0.0;
+        foreach (EngineDefinition engine in d.EngineUnits)
+        {
+            var model = new EngineModel(engine);
+            model.Step(1.0, 0.85, 0.0, atmosphere, Dt, d.FuelMassKg);
+            forwardThrust += model.ThrustN(0.0, atmosphere) * engine.ThrustAxisBody.X;
+        }
+
+        double thrustToWeight = forwardThrust / (TestMassKg * Isa.Gravity);
+        output.WriteLine($"Static forward thrust: {forwardThrust:F0} N ({thrustToWeight:F3} of weight)");
+        Assert.InRange(thrustToWeight, 0.25, 1.0 / 3.0);
+    }
+
+    [Fact]
     public void MaxLevelSpeed_AtSeaLevel_IsWithinThreePercentOf290Kmh()
     {
         double speed = EquilibriumSpeed(Load(), 0.0) * KmhPerMs;
+        output.WriteLine($"Sea-level speed: {speed:F1} km/h");
         Assert.InRange(speed, 290.0 * 0.97, 290.0 * 1.03);
     }
 
@@ -55,6 +76,7 @@ public sealed class Ju52DataTests
     public void MaxLevelSpeed_At900Metres_IsWithinThreePercentOf276Point8Kmh()
     {
         double speed = EquilibriumSpeed(Load(), 900.0) * KmhPerMs;
+        output.WriteLine($"900 m speed: {speed:F1} km/h");
         Assert.InRange(speed, 276.8 * 0.97, 276.8 * 1.03);
     }
 
@@ -62,6 +84,7 @@ public sealed class Ju52DataTests
     public void InitialClimb_At75MetresPerSecond_IsWithinFivePercentOf3Point3()
     {
         double climb = ClimbRate(Load(), 0.0, 75.0);
+        output.WriteLine($"Climb: {climb:F3} m/s");
         Assert.InRange(climb, 3.30 * 0.95, 3.30 * 1.05);
     }
 
@@ -69,8 +92,19 @@ public sealed class Ju52DataTests
     public void CleanStall_At8500Kg_IsInsideThePublished105To117KmhBand()
     {
         AircraftDefinition d = Load();
-        double stall = StallSpeedKmh(d, MaxCl(d.Table!), TestMassKg);
+        double stall = StallSpeedKmh(d, MaxCl(d, 0.0), TestMassKg);
+        output.WriteLine($"Clean stall: {stall:F1} km/h");
         Assert.InRange(stall, 105.0 * 0.95, 117.0 * 1.05);
+    }
+
+    [Fact]
+    public void TakeoffFlapStall_At8500Kg_IsWithinFivePercentOf100Kmh()
+    {
+        AircraftDefinition d = Load();
+        double stall = StallSpeedKmh(d, MaxCl(d, d.Takeoff.Flaps), TestMassKg);
+        output.WriteLine($"Take-off flap stall: {stall:F1} km/h");
+        Assert.InRange(stall, 95.0, 105.0);
+        Assert.True(d.Takeoff.RotateSpeedMs * KmhPerMs > stall);
     }
 
     [Fact]
@@ -189,12 +223,13 @@ public sealed class Ju52DataTests
             2.0 * massKg * Isa.Gravity
             / (Isa.SeaLevelDensityKgM3 * d.WingAreaM2 * clMax)) * KmhPerMs;
 
-    private static double MaxCl(AeroTable table)
+    private static double MaxCl(AircraftDefinition d, double flaps)
     {
+        AeroTable table = d.Table!;
         double max = double.MinValue;
         for (double alpha = table.MinAlphaRad; alpha <= table.MaxAlphaRad; alpha += 0.001)
         {
-            max = System.Math.Max(max, table.ClAt(alpha));
+            max = System.Math.Max(max, AeroModel.LiftCoefficient(d, alpha, 0.0, flaps));
         }
 
         return max;
