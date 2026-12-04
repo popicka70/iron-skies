@@ -1,0 +1,29 @@
+{
+  "notes": "Junkers Ju 52/3m g4e defensive fit (spec 0011 W2-12 / S2). The published g3e/g4e transport fit is one hand-held dorsal MG 15 with 1,125 rounds (some g3e/g4e aircraft also carried a semi-retractable ventral 'dustbin' MG 15; the g7e replaced the dorsal gun with an MG 131 and added two beam MG 15s). This data set is the g4e dorsal fit: one MG 15 on the cabin-roof position. Body frame +X forward, +Y right, +Z down, origin at the CoG (s 5.00 m from the nose tip, 25 % MAC). The pivot is the drawn dorsal position at s 6.10 m, z +1.75 m above the origin. Arcs are engineering estimates (no g4e gunner's manual was available): 360 deg azimuth, +85 deg elevation, cannot fire down through the fuselage (down cone). All flexible mounts (no powered turret). Gun data: MG 15 7.92 mm, 760 m/s, 1,000 rpm, 1,125 rounds.",
+  "mounts": [
+    {
+      "name": "dorsal",
+      "pivot": [-1.10, 0.0, -1.75],
+      "gun": {
+        "name": "MG 15",
+        "muzzleVelocity": 760,
+        "rpm": 1000,
+        "ammo": 1125,
+        "damage": 2.5,
+        "dispersion": 0.004,
+        "projectileMass": 0.0115
+      },
+      "count": 1,
+      "azimuth": [-180, 180],
+      "elevation": [0, 85],
+      "traverse": 60,
+      "elevationRate": 60,
+      "powered": false,
+      "crew": [-1.10, 0.0, -1.75],
+      "occlusion": [
+        { "direction": [0, 0, 1], "halfAngle": 55 }
+      ],
+      "source": "g4e dorsal MG 15 (1 x 7.92 mm, 1,125 rounds); hand-held open position at the drawn cabin-roof dome, s 6.10 m. Fit from the g3e/g4e summary (IL-2 Sturmovik museum g4e, Wikipedia Ju 52); arc estimated, no g4e gunner's manual found."
+    }
+  ]
+}
