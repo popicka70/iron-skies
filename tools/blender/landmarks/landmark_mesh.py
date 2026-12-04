@@ -26,12 +26,18 @@ class Mesh:
         self.faces = []
         self.materials = {}
         self.slots = []
+        self.smooth_faces = set()
 
     def add(self, verts, faces, mat):
         start = len(self.verts)
         self.verts.extend(verts)
+        self.add_faces(start, faces, mat)
+
+    def add_faces(self, start, faces, mat, *, smooth=False):
         slot = self.materials.setdefault(mat, len(self.materials))
         for face in faces:
+            if smooth:
+                self.smooth_faces.add(len(self.faces))
             self.faces.append(tuple(start + i for i in face))
             self.slots.append(slot)
 
@@ -74,6 +80,7 @@ class Mesh:
             mesh.materials.append(mat)
         for face, slot in zip(mesh.polygons, self.slots):
             face.material_index = slot
+            face.use_smooth = face.index in self.smooth_faces
         if mesh.validate(verbose=True):
             raise ValueError(f"{name}: invalid authored mesh")
         mesh.update()

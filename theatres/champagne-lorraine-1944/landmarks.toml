@@ -29,6 +29,8 @@ height_m = 38.0
 west_towers_m = 81.0
 west_spire = false
 style = "gothic"
+model = "reims-cathedral"
+model_heading_deg = 53.79
 
 [[landmark]]
 id = "metz-cathedral"
