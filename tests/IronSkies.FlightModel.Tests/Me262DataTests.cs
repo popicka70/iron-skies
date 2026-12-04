@@ -50,6 +50,33 @@ public sealed class Me262DataTests
     }
 
     [Fact]
+    public void Weapons_AreFourMK108WithTheDocumentedRoundsPerGun()
+    {
+        AircraftDefinition d = Load();
+        Assert.Equal(4, d.Weapons.Length);
+        Assert.All(d.Weapons, w => Assert.StartsWith("MK 108", w.Name));
+        Assert.Equal(100, d.Weapons[0].Ammo);
+        Assert.Equal(100, d.Weapons[1].Ammo);
+        Assert.Equal(80, d.Weapons[2].Ammo);
+        Assert.Equal(80, d.Weapons[3].Ammo);
+        Assert.All(d.Weapons, w => Assert.Equal(540.0, w.MuzzleVelocityMs, 0.1));
+        Assert.All(d.Weapons, w => Assert.Equal(24.0, w.Damage, 0.1));
+    }
+
+    [Fact]
+    public void Loadout_CarriesTheChosenAirframesTwentyFourR4mRockets()
+    {
+        LoadoutDefinition[] loadouts = LoadoutLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "me262-a1a"));
+
+        LoadoutDefinition rockets = Assert.Single(loadouts);
+        Assert.Equal("24xr4m", rockets.Name);
+        Assert.Equal(24, rockets.Stations.Length);
+        Assert.All(rockets.Stations, station => Assert.Equal("r4m-orkan", station.StoreId));
+        Assert.All(rockets.Stations, station => Assert.False(station.Internal));
+    }
+
+    [Fact]
     public void MaxLevelSpeed_At6000Metres_IsWithinThreePercentOf870Kmh()
     {
         double speed = JetEquilibriumSpeed(Load(), 6_000.0, TestMassKg) * KmhPerMs;

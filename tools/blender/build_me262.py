@@ -624,17 +624,19 @@ def _parent(child, parent):
 # Details and weapons
 # ---------------------------------------------------------------------------
 def build_weapons(exterior, mats):
-    # Four MK 108 muzzles in the upper nose: two upper (z +0.08), two lower
-    # (z -0.08); the real gun pack has the lower pair slightly wider.
-    for k, (dx, dz) in enumerate(((-0.20, 0.07), (0.20, 0.07),
-                                  (-0.32, -0.04), (0.32, -0.04))):
-        cylinder_between(f"MK108Muzzle{k}", (dx, y(0.02), z(dz)),
-                         (dx, y(0.34), z(dz)), 0.045, exterior,
+    # Four MK 108 muzzles in the nose, two upper (model z -0.10) and two lower
+    # (model z -0.14), at the drawing's nose station. The barrels sit inside
+    # the nose skin; only the muzzle faces show. Sim body coordinates used by
+    # aircraft.json: x = 3.85 - s, y = +/-0.14 / +/-0.26, z down = 0.10 / 0.14.
+    for k, (dx, dz) in enumerate(((-0.14, -0.40), (0.14, -0.40),
+                                  (-0.26, -0.44), (0.26, -0.44))):
+        cylinder_between(f"MK108Muzzle{k}", (dx, y(0.20), z(dz)),
+                         (dx, y(0.60), z(dz)), 0.040, exterior,
                          mats["dark"], vertices=10)
-    # Ejection chutes under the nose.
-    for k, dx in enumerate((-0.22, 0.22)):
-        box(f"EjectionChute{k}", (dx, y(0.95), z(-0.42)),
-            (0.10, 0.38, 0.05), exterior, mats["dark"])
+    # Ejection chutes on the nose belly (model z ~ -0.62).
+    for k, dx in enumerate((-0.18, 0.18)):
+        box(f"EjectionChute{k}", (dx, y(0.95), z(-0.93)),
+            (0.10, 0.36, 0.05), exterior, mats["dark"])
 
 
 def build_details(exterior, mats):
