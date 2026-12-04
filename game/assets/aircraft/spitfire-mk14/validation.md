@@ -10,9 +10,12 @@ clear-view hood.
 (`Main.cs`: `(0, −0.05, +0.72)`). Tier A, so the visual/sim origin is the
 cockpit-eye frame; the real CoG is about 0.5 m ahead of it. Main wheel bottoms
 at z −1.50 m, tail wheel at −0.41 m; the static three-point stance is 10.5°
-nose-up. The spinner centre is 1.65 m above the wheel bottoms and the 1.59 m
-propeller tip clears them by 0.06 m; the canopy sill is 0.055 m below the eye
-and the hood top 0.275 m above it.
+nose-up. The 1.59 m propeller radius leaves 0.060 m over the uncompressed
+main-wheel plane **with the fuselage level**, not parked. Rotating the disc
+and contact geometry into the three-point attitude gives 0.673 m of static
+clearance on uncompressed gear. The FDM main track now matches the existing
+visual 1.90 m. The canopy sill is 0.055 m below the eye and the hood top
+0.275 m above it; neither the exterior mesh nor cockpit changed.
 
 ## Geometry and weights
 
@@ -32,20 +35,18 @@ and the hood top 0.275 m above it.
 
 | Item | Value | Source |
 | --- | --- | --- |
-| Engine | Rolls-Royce Griffon 65, two-speed two-stage, 2,050 hp at 8,000 ft | published Griffon 61/65 rating (2,035 hp at 7,000 ft, 1,820 hp at 21,000 ft) |
+| Engine | Rolls-Royce Griffon 65, two-speed two-stage | Aircraft Data Card No. 2, 28 September 1944 |
 | Take-off / climb rating | 2,750 rpm, +18 lb boost | Spitfire XIV pilot's notes |
 | Propeller | 5-blade Jablo-Rotol, 3.18 m; **counter-clockwise from behind** | Griffon rotation is opposite the Merlin; the model declares `rotation: "ccw"` and swings right on take-off |
 | Fuel | 96 imp gal internal (plus 30/90 gal slipper tanks) | published XIV |
 
-The sim models the Griffon 65's **two-speed two-stage** supercharger as two gears
-(`superchargerGears`): the **MS** gear holds 2,035 hp to 7,000 ft (2,134 m) and
-the **FS** gear holds 1,820 hp to 22,000 ft (6,700 m, the A&AEE full-throttle
-height), each decaying as (σ/σ_FTH)^n above its full-throttle height (n = 1 MS,
-n = 0.4 FS — the two-stage second stage keeps boosting well above the nominal
-full-throttle height, so the FS decay is gentle). The automatic gear change is at
-the crossover where the FS gear gives more power (≈ 10,600 ft, in the A&AEE
-8,000–10,000 ft band), with a short linear blend. There is still no separate
-take-off, climb and combat rating.
+The existing S-series `superchargerGears` holds **2,050 bhp at 8,000 ft in
+MS** and **1,780 bhp at 21,000 ft in FS**, following the September 1944 card.
+Above those heights power falls as (σ/σ_FTH)^n (MS 1.0; FS 0.25, a fitted
+estimate, not a measured compressor map). The modeled crossover is 12,486 ft
+with a short blend; this is a computed power crossover, not a documented
+pilot shift height. Take-off, climb and combat ratings are not modeled
+separately.
 
 The propeller efficiency is a schedule η(J) over the advance ratio J = V/(n·D)
 (`propellerEfficiencySchedule`), not a constant. The initial climb is thrust-limited
@@ -63,9 +64,9 @@ set, so this is a generic curve with stated assumptions:
 | η | 0.01 | 0.46 | 0.67 | 0.76 | 0.82 | 0.85 | 0.85 |
 
 The schedule is blended smoothly into the static-thrust cap below 45 m/s, so the
-take-off roll (below ~85 m/s, thrust-capped) is unchanged. It brings the initial
-climb to +0.2 % (was +7.7 %) while leaving the 25,400 ft and 20,000 ft speeds
-unchanged (both at J > 0.9, where η = 0.85).
+take-off roll is dominated by the static-thrust cap. The schedule had already
+brought the old +7.7 % climb error to +0.2 % before this pass; the new ratings
+retain the schedule and give +1.2 %.
 
 ## Aero model
 
@@ -78,54 +79,55 @@ at α = 0) makes the model climb about 40 % too well, which is playbook lesson 9
 
 ## Measured vs published
 
-Measured with `SpitfireMk14DataTests` at 3,700 kg (the sim's loaded mass) and
+Measured with `SpitfireMk14DataTests` at 3,700 kg unless stated otherwise, using
 `tools/gen_spitfire_mk14_aero.py`; the speeds use the same equilibrium solver as
 the other data tests.
 
 | Quantity | Published | Measured | Δ | Band |
 | --- | --- | --- | --- | --- |
-| Max level speed, sea level | 574.5 km/h (357 mph) | 566.7 km/h | −1.4 % | ±3 % |
-| Max level speed, 25,400 ft (7,742 m) | 717.8 km/h (446 mph) | 702.7 km/h | −2.1 % | ±3 % |
-| Speed at 20,000 ft (6,096 m) | ~660 km/h (410 mph) | 672.8 km/h | +1.9 % | reported |
-| Initial climb, sea level | 4,580 ft/min (23.3 m/s) | 4,588 ft/min | +0.2 % | ±5 % (was +7.7 % with constant η = 0.85; η(J) schedule) |
-| Climb at 6,000 m | not separately published | 4,169 ft/min | — | regression band 3,000–5,000 |
+| Max level speed, sea level | 359 mph (Ministry of Supply, +18 lb) | 568.1 km/h | −1.7 % | ±3 % |
+| Max level speed, 25,400 ft (7,742 m) | 446 mph (A&AEE JF319) | 699.2 km/h | −2.6 % | ±3 % |
+| Max level speed, 20,000 ft (6,096 m) | ~410 mph (Supermarine) | 667.8 km/h | +1.2 % | ±3 % |
+| Initial climb, sea level | 4,580 ft/min (Supermarine) | 4,634 ft/min | +1.2 % | ±5 % |
+| Climb, 20,000 ft, 8,500 lb, radiator open | ~3,550 ft/min (Supermarine); 3,600 ft/min (JF319) | 3,631 ft/min | +2.3 % vs. Supermarine | ±5 % |
 | Clean stall, 3,700 kg | ~94 mph (151 km/h) | 152.9 km/h (95 mph) | +1.1 % | ±5 % |
 | Lift-limited turn, 280 km/h | not published | 15.4 s period | — | recorded, not a target |
-| Golden trajectory hash | — | `0x399BB9A2FA29D0C8` | — | `MultiEngineTests` |
+| Golden trajectory hash | — | `0x00A461FEE8286451` | — | `MultiEngineTests` |
 
-The published 446 mph (718 km/h) is the F XIV prototype figure (JF 319); the
-production F XIV is often quoted at 439–448 mph. The 357 mph sea-level figure
-is the standard +18 lb case, not the 1945 +25 lb / 150-octane 400 mph case.
+JF319 had the prototype RG5SM, so its figures are a cross-check, not an
+exact Griffon 65 match. The production chart is for 8,500 lb with the .51
+reduction gear. The clean stall comparison uses the secondary 94 mph
+reference, not the uncorrected 87 mph ASI that A&AEE measured on RB141 at
+8,490 lb. RAE TN Aero.1501 tested RB176 at +19 and +25 lb, so its points
+are not the +18 lb sea-level target.
 
 ## Take-off
 
 `godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft
-spitfire-mk14`:
+spitfire-mk14 --start-location airfield` (Normandy, 3,700 kg):
 
 ```
-[takeoff] success at 659 m (21s, 57.2 m/s)
-[takeoff] finish tick=5228 hash=57512F982B4D1463
+[takeoff] lift-off at 341 m (41.6 m/s)
+[takeoff] success at 626 m (21s, 55.0 m/s)
+[takeoff] finish tick=5113 hash=F11290E35B735CA0
 ```
 
-The Griffon turns opposite to the Merlin and the run drifts to the **right**
-(east 700 → 747 m over 21 s), the expected swing direction. No published
-run-to-50-ft figure matched to 3,700 kg was found; the 659 m is reported, not
-claimed against a specific published distance. The run includes a brief
-wheel/ground bounce at 12–15 s as the tail comes up; the aircraft then climbs
-away normally. The default Spitfire Mk IX golden remains 686 m (634 m on the
-torque-pilot lane's branch, which this branch does not touch).
+Baseline: 344 m / 41.8 m/s reported airborne, 630 m to 15 m, tick 5,127,
+`0833A1F0B45AA9C3`. The track and power curve change the XIV trajectory and
+therefore its hash; the Griffon still swings right. The September 1944 card
+lists **590 yd (539.5 m) over 50 ft at 8,488 lb maximum weight**. Flap,
+wind and runway conditions are not given on the card, and the sim run is
+626 m to 15 m at 3,700 kg (8,157 lb); this is not a matched comparison.
 
 ## Known gaps
 
-- The two-speed two-stage supercharger is modelled as two gears (MS 2,035 hp at
-  7,000 ft, FS 1,820 hp at 22,000 ft) with a computed crossover; the 20,000 ft
-  speed is now +1.9 % (was +3.0 %) and the 25,400 ft speed −2.1 % (was
-  −0.9 %), both within ±3 %.
-- The propeller efficiency is now a schedule η(J) (rising to the 0.85 peak at the
-  design J ≈ 0.9, held above it), which brings the initial climb inside ±5 %
-  (+0.2 %) while leaving the 25,400 ft and 20,000 ft speeds unchanged. The same
-  constant-η compromise is still recorded for the Mk IX and Tempest (not yet
-  migrated to a schedule).
+- No dimensional source was found for 0.20–0.25 m **tail-down**. AFDU RB179
+  warns of slight clearance when the nose reaches the horizon, not in the
+  parked attitude. A [parked RM795 side photo](https://commons.wikimedia.org/wiki/File:Spitfire_F.R_MK_XIV.jpg)
+  shows a visible gap but is not a dimensional reference. The 3.18 m disc
+  and parked stance are retained pending a measured reference. Outline IoU
+  is unchanged (0.953 side / 0.964 top / 0.930 front); the cockpit check still
+  reports 20 pre-existing defects (5 glazing, 3 frame, 9 floating, 3 skin).
 - The aero table is an estimate; CLmax and e are not measured.
 - The aircraft's `rotation: "ccw"` gives the right-hand swing, but the
   open-loop headless take-off still needs the full runway centreline correction
@@ -140,17 +142,19 @@ torque-pilot lane's branch, which this branch does not touch).
 - US War Department FM 30-30 / Navy Department BUAER 3, Supplement Two
   (August 1944), sheet 199, "SPITFIRE XIV" recognition card — dimensions, plan
   and side silhouettes (public domain).
-- Rolls-Royce Griffon 61/65 ratings: 2,035 hp at 7,000 ft, 1,820 hp at
-  21,000 ft (published engine data sheets and Griffon articles).
+- [Aircraft Data Card No. 2, 28 September 1944](https://www.wwiiaircraftperformance.com/org/spitcom/mk14/spitmkXIV_Perf_Test_files/Spitfire_XIV_ADC.jpg):
+  Griffon 65 ratings and 590 yd obstacle take-off.
+- [Ministry of Supply, 20 July 1944](https://www.wwiiaircraftperformance.com/org/spitcom/mk14/spitmkXIV_Perf_Test_files/Speeds_Spitfire_XIV.jpg),
+  +18 lb sea-level figure; [Supermarine, October 1944](https://www.wwiiaircraftperformance.com/org/spitcom/mk14/spitmkXIV_Perf_Test_files/spit14climb-level.jpg),
+  production .51 reduction gear speed/climb traces.
+- [A&AEE JF319](https://www.wwiiaircraftperformance.com/org/spitcom/mk14/spitmkXIVJF319_Perf.html),
+  §2.2 (10 ft 5 in five-blade Rotol), Tables I–II (climb and speed);
+  [RAE TN Aero.1501](https://www.wwiiaircraftperformance.com/org/p-51/rae1501.html),
+  §5.3 (RB176 boost and surface-finish trials); [AFDU RB179](https://www.wwiiaircraftperformance.com/org/spitcom/mk14/spitmkXIV_AFDU_Tactical_Trials.html),
+  §7 (take-off swing and clearance).
 - Wikipedia, *Supermarine Spitfire (Griffon-powered variants)* — 9.96 m length,
   11.23 m span, 22.49 m², 2,984 kg empty, 3,594 kg gross, 3,810 kg max,
   2,050 hp at 8,000 ft, five-blade Jablo-Rotol; 446 mph at 25,400 ft.
-- Spitfire XIV performance summary (JF 319): 446 mph at 25,400 ft in FS gear,
-  best climb 175 mph ASI to 22,000 ft decreasing 3 mph/1,000 ft; 1,000 ft/min
-  at 38,900 ft.
-- Published XIV summaries: initial climb 4,580 ft/min; time to 20,000 ft
-  "just over five minutes"; service ceiling 43,000–44,500 ft; sea level
-  357 mph; armament 2 × 20 mm + 2 × .50 with 120/250 rpg.
 
 ## Weapons
 
