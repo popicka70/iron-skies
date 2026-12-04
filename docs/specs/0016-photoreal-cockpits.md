@@ -264,13 +264,30 @@ between the exterior's 18 canopy stations removes the flat-chord mismatch
 hood/armour mount is **3.35 mm**. The 55.14° panel reading was not a real
 55° rotation: the floorboard, horizon ball and horizontal upper deck were
 classified as panel material and dominated the normal sum. The backing is now
-structure and the single forward instrument-panel face is seated on it
-(`:101-105`), giving **55.14 → 16.88°**. Flanges/rails are continuous sweeps,
+structure and the black forward instrument-panel face is carried on a broad
+2 mm mounting web (`:101-106`), giving **55.14 → 16.88°**. The first implementation
+put that face behind its olive support and regressed the pilot view; the
+reworked face is now ahead of the support while the gauges remain ahead of both.
+The black finish is cited to the period AN 01-65BC-1A cockpit diagrams,
+cross-checked against the registered DCS figure 43
+([source record](../art/aircraft-references.md#republic-p-47d-25-re-thunderbolt)).
+Flanges/rails are continuous sweeps,
 the rear seal is not duplicated, the closure is inset, and wiring/handles have
 real spindles and saddles (`:173`, `:225`, `:267`). Rail depth is
 **41.70 → 4.66 mm**. The revised TOML corrects the flange name from
 `Inner perimeter flange*` to `Inner flange*`; thresholds and exceptions are
 unchanged.
+
+The parent/final authored-part material audit found **zero shared P-51D
+colour assignments changed**. P-47D has exactly three intentional shared
+material changes, all to prevent non-panel structure from contaminating the
+normal: `Deep heelboard` `CockpitCrackle → CockpitPaint`,
+`Forged instrument support` `CockpitBlind → CockpitPaint`, and
+`Upper deck under windscreen` `CockpitCrackle → CockpitPaint`. The original
+black stepped panel was split into an olive structural support plus a new
+black `CockpitCrackle` front face and mounting web. All other P-47D shared
+parts retained their material assignments; added brackets/saddles are new
+geometry rather than recolours.
 
 The left/right owner-eye pairs in
 [`us-fix/`](../media/cockpits/us-fix/) show the parent and final at ground,

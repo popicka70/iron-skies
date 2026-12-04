@@ -99,8 +99,10 @@ def instruments(c):
     main = [(-.284,.311),(.291,.311),(.294,.524),(.218,.529),(.168,.633),
             (.084,.633),(.068,.519),(-.079,.519),(-.099,.632),(-.198,.632),(-.236,.519),(-.284,.517)]
     c.plate("Shock-mounted stepped instrument support",main,.652,.021,"paint",.006)
+    c.plate("Instrument panel face web",[(x,z+.0027) for x,z in main],
+            .650,.002,"paint",.002)
     c.mesh("Shock-mounted stepped instrument panel",
-           [(x,.658,z) for x,z in main],
+           [(x,.649,z+.0027) for x,z in main],
            [tuple(range(len(main)))],"panel")
     for x,z in ((-.267,.320),(.277,.320),(.275,.516),(-.267,.503),(-.103,.598),(.088,.610)):
         c.disk("Resilient mount washer",(x,.651,z),.008,.010,"rubber",18)

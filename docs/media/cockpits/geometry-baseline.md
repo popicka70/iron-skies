@@ -310,6 +310,16 @@ historical ranking remains below with the exact source of each fix.
 | 9, 10 | Deep rail sheets exceeded the section budget; replace with continuous swept members (`:47`) | 41.70 → 4.66 mm depth |
 | 11 | Quadrant handle stopped short of its lever; add a larger crossing spindle (`:225`) | 5.37 mm gap → 0 floating offenders |
 
+**Round-1 material rework.** The first zero-defect P-47 export placed the new
+black one-sided face behind an olive support. `build_p47d_cockpit.py:101-106`
+now carries a black `CockpitCrackle` face on a 2 mm support web in front of the
+green backing. All five owner-eye pairs were regenerated and show the panel
+black with gauges seated ahead of it. The parent/final `_PART_ID` material audit
+found no P-51D shared-part colour changes. The only P-47D shared changes are
+`Deep heelboard` (Crackle → Paint), `Forged instrument support` (Blind → Paint)
+and `Upper deck under windscreen` (Crackle → Paint); the stepped black panel is
+the restored visible finish.
+
 ### typhoon-1b — 15 authored-part defects
 
 The crops localize sliding rail/sill visibility, detached lines/control parts, 14.99 mm armour glazing and the 35.09° panel angle. The reflector itself remains on the eye line.
