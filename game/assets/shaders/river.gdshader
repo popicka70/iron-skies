@@ -35,6 +35,7 @@ uniform float shore_fade_depth = 0.65;
 uniform vec2 river_render_origin;
 instance uniform bool fade_to_bank_mask = false;
 instance uniform bool mapped_surface = false;
+uniform bool lod_debug = false;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -200,4 +201,8 @@ void fragment() {
     // Still water reflects more sky and reads slightly more transparent.
     float geometry = fade_to_bank_mask ? 1.0 - smoothstep(4500.0, 7800.0, horizontal) : 1.0;
     ALPHA = clamp(alpha * mix(0.94, 1.0, fresnel) * geometry, 0.0, 1.0);
+    if (lod_debug) {
+        ALBEDO = vec3(0.0);
+        EMISSION = vec3(0.03, 0.15, 0.95);
+    }
 }

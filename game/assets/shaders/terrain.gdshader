@@ -57,6 +57,8 @@ instance uniform float near_cutout = 0.0;
 // chunks flat; 1 applies drop = d^2 / 2R relative to the camera. The ramp keeps the
 // un-curved 10 km near field from sinking below the far mesh.
 instance uniform float curvature = 0.0;
+instance uniform vec3 lod_tint = vec3(1.0, 0.0, 1.0);
+uniform int lod_debug = 0;
 const float EARTH_RADIUS = 6371000.0;
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -382,4 +384,19 @@ void fragment() {
     ROUGHNESS = mix(ROUGHNESS, 0.25, water);
     ROUGHNESS = mix(ROUGHNESS, 0.96, canopy_edge);
     SPECULAR = mix(SPECULAR, 0.15, water);
+    if (lod_debug != 0) {
+        vec3 debug_color = lod_tint;
+        if (lod_debug == 2) {
+            debug_color = mix(vec3(0.9, 0.1, 0.1), vec3(0.9, 0.7, 0.1), mid_enabled * mid_inside * mid_fade);
+            debug_color = mix(debug_color, vec3(0.1, 0.8, 0.25), detail_enabled * detail_inside * detail_fade);
+            debug_color = mix(debug_color, vec3(0.15, 0.35, 0.9), local_enabled * local_inside * local_fade);
+        } else if (lod_debug == 3) {
+            debug_color = mix(vec3(0.25), vec3(0.05, 0.9, 0.1), canopy_edge);
+        } else if (lod_debug == 4) {
+            debug_color = photo;
+        }
+        ALBEDO = vec3(0.0);
+        EMISSION = debug_color;
+        SPECULAR = 0.0;
+    }
 }

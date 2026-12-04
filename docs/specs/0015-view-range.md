@@ -96,7 +96,7 @@ worker. One draw call replaces the base mesh (low-level draw calls 1,462 → 1,4
   re-run `tools/cockpit_smoke_test.sh` plus a 6,000 m cockpit capture.
 - Physics, determinism, multiplayer ground queries and package contents are
   untouched. No new data, so no licence or size change.
-- Do not modify the water lane files (`WaterwayData.cs`, `WaterwayStreamer.cs`,
+- For steps 1–6, do not modify the water lane files (`WaterwayData.cs`, `WaterwayStreamer.cs`,
   `tools/mapgen/*water*`, spec 0014), `OsmDetail.cs` tree code or structures code.
 
 ## Plan
@@ -123,6 +123,15 @@ worker. One draw call replaces the base mesh (low-level draw calls 1,462 → 1,4
    layouts still parse) so multiplayer clients derive the same value. An absent visibility
    key keeps the altitude-only curve and today's fog bit-identical. Logged per change:
    `[view] preset=... visibility=... km fog=... outer=... km agl=...`.
+7. [ ] In progress: diagnose and smooth London-altitude terrain, city and water
+   transitions; compare the same views over London, Paris and the Normandy bocage.
+   `--lod-debug` colours the 25/50/100/200 m meshes green/yellow/orange/red, the polar
+   mesh violet, the sea cyan and the near river blue. At London, 2,743 m MSL,
+   heading 270, chase, 10 s, pixel (60, 344) in the 1,200 px capture was
+   RGB (195, 192, 175); the tint changed it to (134, 165, 230), identifying
+   the mapped river surface, not a missing terrain chunk.
+   `--lod-debug-ortho`, `--lod-debug-photo` and `--lod-debug-canopy` isolate
+   the imagery blend, unlit photograph and canopy coverage respectively.
 
 ## Acceptance and verification
 
