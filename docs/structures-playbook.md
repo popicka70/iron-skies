@@ -956,6 +956,13 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
 - Report the enclosure being measured. The Arc's ring includes the apron;
   Invalides' ring encloses service courts, so the exterior-ring score also
   penalizes the open space intentionally left by the authored ranges.
+- For a terrain-spanning landmark, a `Grade` marker supplies one vertical
+  datum, not a conforming ground surface. Sample the wall turns in world
+  coordinates and bury the skirt between those samples. A visual overlay does
+  not extend the OSM suppression ring: Mont-Saint-Michel's church ring cannot
+  suppress generic village roofs, and Dover's precinct ring is not its masonry
+  footprint. Check both effects in-engine rather than adjusting the mesh to
+  improve the whole-asset IoU.
 - A concave footprint's centroid can lie outside the polygon (L-shape notch): never use
   the centroid for point-in-polygon membership; use `representative_point()` (fixed in
   `build_blocks`).

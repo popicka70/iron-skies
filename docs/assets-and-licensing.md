@@ -76,6 +76,11 @@ ODbL 1.0 and carries the OSM attribution.
 | `game/assets/landmarks/battersea-power-station.glb` | Original Blender geometry and colour-only PBR from the OSM placement ring and factual dimensions. The *Survey of London* is a chronology and design reference only; no external art or texture is embedded. | CC BY 4.0 | yes |
 | `game/assets/landmarks/cologne-cathedral.glb` | Original Blender geometry and colour-only PBR. Boisserée's 1821–23 plates are public domain; cathedral chapter dimensions, material history and damage chronology are facts only. | CC BY 4.0 | yes |
 | `game/assets/landmarks/reims-cathedral.glb` | Original Blender geometry and colour-only PBR. The 1894 Leblanc plan and c.1826 Schinkel elevation and plan are public domain; published measurements and chronology are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/mont-saint-michel-abbey.glb` | Original Blender architecture, rock, and colour-only PBR; Corroyer and Gaucherel's 1877 plans and plates are public domain. Published heights and dates are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/rouen-cathedral.glb` | Original Blender geometry and colour-only PBR. Viollet-le-Duc's 1856 plan is public domain; the cathedral and Ministry of Culture measurements and chronology are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/canterbury-cathedral.glb` | Original Blender geometry and colour-only PBR; Withers's 1897 plan and plates are public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/dover-castle.glb` | Original Blender geometry and colour-only PBR. Layout reference: Ordnance Survey Kent LXVIII.14 (1898), public-domain original, CC BY digitization by the National Library of Scotland; no raster incorporated. | CC BY 4.0 | yes |
+| `game/assets/landmarks/strasbourg-cathedral.glb` | Original Blender geometry and colour-only PBR; the 1894 BnF plan and Viollet-le-Duc spire drawing are public domain. Fondation de l'Œuvre Notre-Dame dimensions and chronology are facts only. | CC BY 4.0 | yes |
 
 See [landmark references](art/landmark-references.md) for plate, plan, chronology
 and placement citations. No external image or texture ships with the models.

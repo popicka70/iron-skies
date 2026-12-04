@@ -436,6 +436,26 @@ stacks and an incomplete south B range: 70,888 / 35,836 / 13,812 triangles,
 GLBs total 54,092,040 B (+45,709,616 B vs first pass); they are outside the
 generated R04 bundle and are not covered by its digest.
 
+#### R07 / R21d / R02 / R04 / R21b — authored western landmarks
+
+Seven existing landmarks have authored LOD0/1/2 overrides: Kölner Dom,
+Reims, Mont-Saint-Michel, Rouen, Canterbury, Dover and Strasbourg. The
+placements keep their procedural fallbacks and existing suppression rings.
+The [source and review record](../art/landmark-references.md) includes historical
+dimensions, wartime choices, plan fit and terrain measurements. The original
+GLBs use colour-only materials, total 61,815,260 bytes, and ship separately
+from the terrain bundles. Köln's far mesh loads at 22 and 39 km; the twin
+spires read at 22 km with magnification but not reliably at normal FOV.
+
+The normal Rhine–Ruhr build entered a cold bucket pass and was stopped before
+the merge. The other regions did not have compatible tile caches either.
+Verification therefore uses the playbook's guarded `--landmarks-only` path
+against the pinned extracts and existing cells/blocks, not a normal rebuild.
+In particular, this does not change the generic village layer under the
+Mont-Saint-Michel overlay. All five installed bundles checked with zero
+issues. Regional digest results are recorded with the
+[review](../art/landmark-references.md#western-theatre-batch).
+
 ### Phase 3 — Tier B continent
 
 C1 [ ] Pilot Tier B on France; measure KiB/km² and draw calls at 3,000 m; adjust the
