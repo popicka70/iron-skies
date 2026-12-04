@@ -494,11 +494,14 @@ def build_cockpit(exterior, mats):
         quad("CockpitBulkhead",
              (-width, y(s1), bottom), (width, y(s1), bottom),
              (width, y(s1), sill), (-width, y(s1), sill)),
+        # The fallback panel sits on the coaming, above the metal fuselage
+        # top, so the cockpit camera sees it over the nose (the canopy is the
+        # only glazing; the fuselage top under it is closed).
         quad("CockpitPanel",
-             (-width + 0.02, y(3.45), bottom + 0.14),
-             (width - 0.02, y(3.45), bottom + 0.14),
-             (width - 0.02, y(3.45), sill - 0.02),
-             (-width + 0.02, y(3.45), sill - 0.02)),
+             (-0.25, y(3.45), 0.30), (0.25, y(3.45), 0.30),
+             (0.25, y(3.45), 0.46), (-0.25, y(3.45), 0.46)),
+        box("CockpitCoaming", (0.0, y(3.45), 0.335), (0.54, 0.06, 0.05),
+            exterior, mats["cockpit"]),
         quad("CockpitSeatBack",
              (-0.24, y(5.25), bottom), (0.24, y(5.25), bottom),
              (0.24, y(5.25), bottom + 0.52), (-0.24, y(5.25), bottom + 0.52)),
