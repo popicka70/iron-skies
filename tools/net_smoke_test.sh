@@ -70,6 +70,17 @@ for log in "$client1_log" "$client2_log"; do
     cat "$log" >&2
     fail=1
   fi
+  # Stream-budget proof (rework): the clients build the world, so the OSM 3x3 ring
+  # around the spawn must finish its 5-stage builds. The shared per-frame budget is
+  # only refilled by StreamBudget.BeginFrame in MultiplayerMain._Process; without it
+  # the budget drains to 0 after the first frames and osmBuilt stays 0 (measured:
+  # 0 before the fix, 6-11 after). A starved budget fails the smoke test.
+  osm_built="$(grep -Eo "osmBuilt=[0-9]+" "$log" | tail -1 | cut -d= -f2)"
+  if [ "${osm_built:-0}" -lt 4 ]; then
+    echo "client OSM streaming starved (osmBuilt=${osm_built:-0} < 4) -- StreamBudget.BeginFrame missing in MultiplayerMain._Process?" >&2
+    cat "$log" >&2
+    fail=1
+  fi
 done
 
 if ! grep -q "aircraft=spitfire-mk9" "$client1_log" \
@@ -96,4 +107,4 @@ if [ "$fail" -ne 0 ]; then
   exit 1
 fi
 
-echo "multiplayer smoke test passed (2 clients, 30 Hz snapshots)"
+echo "multiplayer smoke test passed (2 clients, 30 Hz snapshots, OSM streaming)"
