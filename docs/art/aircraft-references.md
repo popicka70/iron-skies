@@ -1237,7 +1237,8 @@ decision 2026-11-28), and the aircraft bundle ships **CC BY-SA 4.0**.
 | Source | Used for | Licence | Shipped |
 | --- | --- | --- | --- |
 | [U.S. military AN 01-5E-3, p. ix](https://commons.wikimedia.org/wiki/File:Consolidated_B-24J_Liberator_3-view_line_drawing.png) | B-24J general arrangement, with nose and ball turrets; side and plan outlines, front sections/engine axes | Public domain, U.S. federal work | No; [drawing and licence](reference/b24j/) |
-| [National Museum of the USAF: B-24 Liberator](https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196285/consolidated-b-24d-liberator/) and [B-24J dimensions and variant notes](https://www.historyofwar.org/articles/weapons_B-24J.html) | Nominal span 110 ft (33.53 m), length 67 ft 2 in (20.47 m), height 18 ft (5.49 m); the AN sheet draws 67 ft 7⅝ in and 17 ft 11 in for its illustrated configuration | Factual reference only | No |
+| [Warbirds Resource Group B-24J specifications](https://www.warbirdsresourcegroup.org/URG/b24liberator_specifications.html) | Nominal span 110 ft (33.53 m), length 67 ft 2 in (20.47 m), height 18 ft (5.49 m); the AN sheet draws 67 ft 7⅝ in and 17 ft 11 in for its illustrated configuration | Factual reference only | No |
+| [IWM American Archive, 44-40250 and NARA photo UPL 57465](https://americanarchive.iwm.org.uk/archive/aircraft/44-40250), [B-24J production notes](https://www.historyofwar.org/articles/weapons_B-24J.html) | Natural-metal B-24J-155-CO RN-O (703rd BS, 445th BG, Tibenham, December 1944); A-6 nose turret, Circle-F upper starboard wing, black outer fins with white band and `O`, USAAF serial `440250` on the inner fins | Factual/visual reference only | No |
 
 The plan is nose-down and the side is nose-right. The AN sheet prints 7 ft 5 in
 (2.26 m) across the fuselage in front elevation and 26 ft (7.92 m) across the

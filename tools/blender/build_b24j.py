@@ -158,6 +158,12 @@ def build_body(exterior, mats):
                       | {3.45, 3.60, 3.72, 3.92, 4.12, 4.35})
     loft("Fuselage", [[section_point(s, i * math.tau / 40) for i in range(40)]
                       for s in stations], exterior, mats["airframe"])
+    for a0, a1 in ((4, 36), (39, 72), (75, 105), (108, 141), (144, 176)):
+        glazed_patch("NoseTurretPane", lambda u, v: section_point(
+            0.49 + 0.65 * u, math.radians(a0 + v * (a1 - a0)), 0.019), exterior, mats)
+    front_pane = [section_point(0.47, math.radians(a), 0.018) for a in range(0, 181, 10)]
+    mesh_object("NoseTurretFront", front_pane, [tuple(range(len(front_pane)))],
+                exterior, mats["window"])
     for a0, a1 in ((28, 56), (58, 89), (91, 122), (124, 152)):
         glazed_patch("FrontWindscreen", lambda u, v: section_point(
             3.53 + 0.44 * u, math.radians(a0 + v * (a1 - a0)), 0.017), exterior, mats)
@@ -365,6 +371,7 @@ def build_turrets(exterior, mats):
     # A-6 nose, Martin A-3 upper, partially recessed Sperry and A-6 tail.
     turret("NoseTurret", .81, -.37, (.435, .38, .53), exterior, mats)
     turret("DorsalTurret", 5.94, .73, (.565, .565, .326), exterior, mats)
+    ball_lift = empty("BallTurretLift", (0, y(12.35), z(-1.98)), exterior)
     turret("BallTurret", 12.35, -1.98, (.505, .50, .40), exterior, mats)
     turret("TailTurret", 19.75, -.27, (.422, .355, .695), exterior, mats)
     for label, s0, s1, h, h1, spread in (
@@ -375,6 +382,9 @@ def build_turrets(exterior, mats):
             x = side * spread
             cylinder_between(label + "TurretBarrel", (x, y(s0), z(h)), (x, y(s1), z(h1)),
                              .023, exterior, mats["dark"], vertices=10)
+    for obj in collection_objects(exterior):
+        if obj != ball_lift and obj.name.startswith("BallTurret"):
+            parent_at(obj, ball_lift)
     cylinder("LoopAerial", (0, y(11.25), z(.68)), .065, .13, exterior, mats["trim"])
     loft("LoopFairing", [ellipse_ring(0, y(s), z(.74), r, r * .46) for s, r in
                          [(11.02, .014), (11.19, .165), (11.34, .18), (11.55, .018)]],
@@ -384,7 +394,7 @@ def build_turrets(exterior, mats):
 def consolidate(exterior, mats):
     objects = collection_objects(exterior)
     protected = {part for obj in objects if obj.name.startswith(
-        ("Propeller", "Gear", "Flap", "Aileron", "Rudder", "Elevator"))
+        ("Propeller", "Gear", "Flap", "Aileron", "Rudder", "Elevator", "BallTurretLift"))
                  for part in descendants(obj)}
     for obj in objects:
         if obj.type == "MESH":
