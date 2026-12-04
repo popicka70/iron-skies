@@ -945,6 +945,19 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   An installed bundle alone is not a warm cache; for render-only changes without
   footprint or suppression edits, the guarded `--landmarks-only` path can validate
   the placement in that bundle without rewriting its cells or blocks.
+- A tower ring can anchor the entire hall without fitting the hall: Bruges and
+  Brussels use that envelope as a unit conversion, then lay out their wings in
+  metres. Check the adjoining installed cell footprints before placing those
+  wings. Report the full-plan IoU against the pinned ring as measured, and say
+  which precincts lie outside it; don't expand the suppression ring just to
+  improve the score.
+- Judge masonry palettes in the engine, not by reading the material RGB alone.
+  Amiens's first pass read like clean white stone under the clear-weather sun.
+  Compare the sunny and shaded sides, and distinguish monochrome tonal evidence,
+  period colour evidence, and a material-based colour estimate in the record.
+- Review a precinct against the actual streamed water. An authored flat canal
+  surface at Chambord made a second disconnected patch beside the hydrography.
+  Keep the masonry revetment in the GLB and leave the water to the terrain.
 - Check the existing cell and block geometry before choosing `replace_generic`.
   The Arc's old solid building filled the new vault, and Garnier's generic shell
   covered its loggia. Fix those overlaps in the normal build, not in the GLB or

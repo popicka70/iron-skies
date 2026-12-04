@@ -463,6 +463,22 @@ digests because the rework changed assets, not placements. Regional results
 are recorded with the
 [review](../art/landmark-references.md#western-theatre-batch).
 
+#### R05 / R07 / R06 / Normandy / R08b — authored landmarks batch 4
+
+Amiens, Beauvais, Aachen, Antwerp, Bruges, Brussels, Saint-Étienne de Caen
+and Chambord have original three-LOD overrides. Beauvais includes the
+Basse-Œuvre, Bruges includes the Halle, Brussels includes the town hall
+wings, Caen includes the convent, and Chambord includes the enclosure and
+canal-side revetment. These larger plans are authored around the existing
+OSM anchors; existing cell and block suppression is intentionally unchanged.
+The eight texture-free GLBs total 69,042,184 bytes outside the terrain bundles.
+The [source and review record](../art/landmark-references.md#picardy-rhine-flanders-brabant-normandy-and-loire)
+separates wartime evidence from inferred colours, and records the model
+budgets, plan/grade checks and close and skyline views. The normal-FOV
+5 km checks, and the 10 km Amiens and Chambord checks, did not pass type
+recognition. The guarded update also leaves some generic buildings
+overlapping the authored precincts.
+
 ### Phase 3 — Tier B continent
 
 C1 [ ] Pilot Tier B on France; measure KiB/km² and draw calls at 3,000 m; adjust the
