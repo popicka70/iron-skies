@@ -69,6 +69,45 @@ and overlays.
    seats and reflectors, and revise the Tempest V panel and hood. Compare
    all seven at a common lens and benchmark changed types against current main.
 
+## Geometry gate
+
+`tools/blender/check_cockpit_geometry.py` imports `<id>_lod0.glb` and
+`<id>_cockpit.glb` in the same identity frame used by `AircraftVisual`, then
+measures them with `tools/cockpit_geometry/`:
+
+1. glazing and windscreen mount fit to the exterior canopy BVH (10 mm / 5 mm);
+2. frame-to-glass fit and local member width/depth (10 mm / 45×35 mm);
+3. connected cockpit island support (5 mm to another island or exterior skin);
+4. cockpit-to-skin penetration and exterior intrusion (5 mm);
+5. hood containment, 80 mm head and 100 mm eye clearance, sight-line
+   tolerances (15 mm lateral / 25 mm vertical), panel normal (25°) and bow;
+6. optional mirrored pairs (10 mm).
+
+Each fit's explicit names, materials, eye, measured bow and reasoned exceptions
+live in `art/aircraft/<id>/cockpit_geometry.toml`. The wrapper prints a human
+table, writes `build/cockpit_geometry/<id>.json`, and renders 1280×720
+pilot/top/side diagnostics. Cockpit joins preserve a pre-join `_PART_ID` glTF
+vertex attribute plus `<id>_cockpit_parts.json`; every check and every red
+overlay is therefore per authored part, not per tiny connected island.
+Rivets, screws, labels and needles stay detail of their authored fit and are
+not counted as independent floating components. Skin penetration uses 24
+exterior viewpoint rays, excluding glancing through the canopy; it does not
+apply ray parity to the open fuselage shell. The pure numpy core is covered
+without Blender by `tests/python/test_cockpit_geometry.py`.
+
+```bash
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
+  --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- \
+  --aircraft <id>
+```
+
+Run all ten with `tools/check_all_cockpits.sh`; it continues after failures so
+every JSON, three diagnostic views and at-most-20 ranked 560×420 crops are
+produced, then exits 1. The 2026-12-04 calibrated baseline is
+[geometry-baseline.md](../media/cockpits/geometry-baseline.md). A cockpit merges
+only with zero authored-part failures or a physical TOML exception whose
+diagnostic crop demonstrates why the exception is not hiding placement.
+
 ## Acceptance and verification
 
 - At 1280×720, capture ground, straight flight, banked flight, sun ahead and
@@ -318,6 +357,8 @@ come from the sun, and the dials do not emit light.
    accepted bar. The five-fighter rollout and Tempest fit refresh are complete;
    the texture-led pass remains separate.
 2. Bind actual pressure readings when the flight model exposes them.
+3. Fix the all-cockpit geometry baseline in targeted rounds; use the JSON
+   centroids and pilot/top/side overlays rather than visual confidence alone.
 
 ## Changelog
 
@@ -345,3 +386,11 @@ come from the sun, and the dials do not emit light.
   materials, fit the angular G-6 framing and pilot eye datums, and rebuild
   the Tempest V; record seven-type visual proof and the five render budgets.
 - 2026-12-03 — orchestrator review after the fix round (merged): improvements accepted (angular Bf 109 frames, Tempest Hawker panel and hood, eye points moved), but the owner reports that canopy frames are still a mess and some cockpits are good components misplaced in space; the seven-cockpit 72° sheet confirms it. Column 7 is not ticked for any type. Further Sol cockpit rounds are stopped until an automated geometric gate exists (parts attached to structure, inside the hull, canopy frames within ~1 cm of the exterior glazing edges, eye on the sight line) or human-made cockpit assets are sourced (owner decision).
+- 2026-12-04 — `7dfc983`, `ad77eee` — add the synthetic-tested numpy geometry
+  core, Blender wrapper, ten TOML classifications, diagnostics and measured
+  baseline. This establishes the gate but does not change cockpit art.
+- 2026-12-04 — calibration round — preserve authored part provenance through
+  the export join, prove byte-identical position/index geometry for all ten
+  GLBs, classify internal Fw 190 armour at its own rebate, replace open-shell
+  parity with exterior-view visibility, and rank at most 20 crop-backed defects
+  per cockpit. The merged Spitfire IX pane now measures 4.61 mm to the hood.
