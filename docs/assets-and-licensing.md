@@ -81,6 +81,14 @@ ODbL 1.0 and carries the OSM attribution.
 | `game/assets/landmarks/canterbury-cathedral.glb` | Original Blender geometry and colour-only PBR; Withers's 1897 plan and plates are public domain. | CC BY 4.0 | yes |
 | `game/assets/landmarks/dover-castle.glb` | Original Blender geometry and colour-only PBR. Layout reference: Ordnance Survey Kent LXVIII.14 (1898), public-domain original, CC BY digitization by the National Library of Scotland; no raster incorporated. | CC BY 4.0 | yes |
 | `game/assets/landmarks/strasbourg-cathedral.glb` | Original Blender geometry and colour-only PBR; the 1894 BnF plan and Viollet-le-Duc spire drawing are public domain. Fondation de l'Œuvre Notre-Dame dimensions and chronology are facts only. | CC BY 4.0 | yes |
+| `game/assets/landmarks/amiens-cathedral.glb` | Original geometry and colour-only PBR; Durand's 1901 survey and AWM SUK13374 are public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/beauvais-cathedral.glb` | Original geometry and colour-only PBR; Viollet-le-Duc's 1856 plan and Agence Rol's 1927 press photograph are public-domain references. | CC BY 4.0 | yes |
+| `game/assets/landmarks/aachen-cathedral.glb` | Original geometry and colour-only PBR; Dehio's 1887 survey and the Museum of Flight's November 1944 aerial record are public-domain references. | CC BY 4.0 | yes |
+| `game/assets/landmarks/antwerp-cathedral.glb` | Original geometry and colour-only PBR; Wasson's 1905 stereograph is public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/bruges-belfort.glb` | Original geometry and colour-only PBR; Photoglob's late 19th-century photochrom is public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/brussels-hotel-de-ville.glb` | Original geometry and colour-only PBR; Photoglob's late 19th-century photochrom is public domain. | CC BY 4.0 | yes |
+| `game/assets/landmarks/abbaye-aux-hommes.glb` | Original church and convent geometry and colour-only PBR; University of Michigan historical plan is CC0. | CC BY 4.0 | yes |
+| `game/assets/landmarks/chambord.glb` | Original château and revetment geometry and colour-only PBR; Du Cerceau's plan and the pre-1907 Photoglob photochrom are public domain. | CC BY 4.0 | yes |
 
 See [landmark references](art/landmark-references.md) for plate, plan, chronology
 and placement citations. No external image or texture ships with the models.
