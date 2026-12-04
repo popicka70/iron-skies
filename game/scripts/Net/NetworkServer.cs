@@ -50,6 +50,12 @@ public sealed partial class NetworkServer : Node
         public int InputsThisSecond;
         public double BurnDamage;
         public double DeadSeconds;
+
+        /// <summary>Defensive gunner (spec 0011 S2b); null when the aircraft has no gunners.json.</summary>
+        public GunnerSystem? Gunner;
+
+        /// <summary>Per-mount ammo last tick, to detect a mount firing (for the fire event).</summary>
+        public int[] LastAmmo = System.Array.Empty<int>();
     }
 
     private readonly Dictionary<long, ServerPlayer> _players = new();
@@ -240,6 +246,83 @@ public sealed partial class NetworkServer : Node
         _pending[peerId] = new PendingPeer { Authenticated = true };
     }
 
+    /// <summary>
+    /// Loads an aircraft's defensive mounts (<c>gunners.json</c>) for the server-owned gunner
+    /// (spec 0011 S2b). A missing/empty file returns null (no gunner, byte-identical). The
+    /// gunner AI is server-owned; the client only renders the fire events it broadcasts.
+    /// </summary>
+    private static GunnerSystem? CreateGunner(AircraftDefinition definition, ulong seed)
+    {
+        string path = $"res://assets/aircraft/{definition.Id}/gunners.json";
+        if (!FileAccess.FileExists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            GunMountDefinition[] mounts =
+                GunnerLoader.Parse(FileAccess.GetFileAsString(path));
+            return mounts.Length == 0 ? null : new GunnerSystem(mounts, seed);
+        }
+        catch (Exception error)
+        {
+            GD.PushError($"Could not load {definition.Id} gunners: {error.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Broadcasts one fire event per mount whose ammunition dropped this step (spec 0011 S2b
+    /// goal 4), so every client can draw the tracer and muzzle flash for a bomber it does not
+    /// simulate. The first step only seeds the per-mount ammo (no false fire). A player with
+    /// no gunner never calls this.
+    /// </summary>
+    private void SendGunnerFire(ServerPlayer player, GunnerSystem gunner)
+    {
+        if (player.LastAmmo.Length != gunner.MountCount)
+        {
+            player.LastAmmo = new int[gunner.MountCount];
+            for (int m = 0; m < gunner.MountCount; m++)
+            {
+                player.LastAmmo[m] = gunner.MountAmmo(m);
+            }
+
+            return;
+        }
+
+        for (int m = 0; m < gunner.MountCount; m++)
+        {
+            int ammo = gunner.MountAmmo(m);
+            if (ammo >= player.LastAmmo[m])
+            {
+                continue;
+            }
+
+            Vec3 pivot = gunner.MountPivotBody(m);
+            Vec3 muzzle = player.Sim.State.Position
+                + player.Sim.State.Orientation.Rotate(pivot);
+            Vec3 direction = player.Sim.State.Orientation.Rotate(gunner.MountAimDirBody(m));
+            byte[] data = NetProtocol.EncodeGunnerFire(new NetGunnerFire
+            {
+                ShooterId = player.Id,
+                MountIndex = (byte)m,
+                MuzzlePosition = muzzle,
+                Direction = direction,
+            });
+            foreach (long peerId in _players.Keys)
+            {
+                _multiplayer.SendBytes(
+                    data, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+            }
+        }
+
+        for (int m = 0; m < gunner.MountCount; m++)
+        {
+            player.LastAmmo[m] = gunner.MountAmmo(m);
+        }
+    }
+
     private void AddPlayer(long peerId, byte requestedType)
     {
         byte playerId = 0;
@@ -284,12 +367,22 @@ public sealed partial class NetworkServer : Node
             AircraftType = aircraftType,
             Definition = definition,
             Sim = sim,
+            Gunner = CreateGunner(definition, WeatherSeed.DeriveAircraftSeed(_weatherSeed, playerId)),
         };
 
         foreach (ServerPlayer other in _players.Values)
         {
             AttachTarget(player, other);
             AttachTarget(other, player);
+            // The gunner engages the same aircraft the fixed guns do (spec 0011 S2b): the
+            // new player's target joins the existing gunners and vice versa. A type with no
+            // gunners.json has no gunner, so this is a no-op for the current fighters.
+            if (player.Gunner is { } gunner)
+            {
+                gunner.AddTarget(player.Targets[other.Id]);
+            }
+
+            other.Gunner?.AddTarget(other.Targets[player.Id]);
         }
 
         _players[peerId] = player;
@@ -509,6 +602,17 @@ public sealed partial class NetworkServer : Node
 
                 ApplyWeather(player.Sim);
                 player.Sim.Step(player.Controls, 1.0 / 240.0);
+
+                // Defensive gunner (spec 0011 S2b): server-owned, stepped with the sim. The
+                // rounds damage the enemy targets' health (read by the damage pass below); the
+                // fire events are broadcast so clients draw the tracers. No gunner = no-op.
+                if (player.Gunner is { } gunner)
+                {
+                    gunner.Step(
+                        player.Sim.State.Orientation, player.Sim.State.Position,
+                        player.Sim.State.VelocityEnu, _map, 1.0 / 240.0);
+                    SendGunnerFire(player, gunner);
+                }
             }
 
             _simStep++;

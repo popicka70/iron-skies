@@ -337,4 +337,59 @@ public class NetProtocolTests
         Assert.Equal(121.0, decoded.Players[0].Velocity.Y, 0.1);
         Assert.True(data.Length < 150, $"delta too large: {data.Length} bytes");
     }
+
+    // --- S2b: the one new message (defensive-gun fire) keeps the old type ids ---
+
+    [Fact]
+    public void GunnerFireMessage_PreservesFullDoublePrecision()
+    {
+        // The muzzle/direction must survive the wire as full doubles (a float would round the
+        // direction), so the client's tracer matches the server's round exactly.
+        var fire = new NetGunnerFire
+        {
+            ShooterId = 3,
+            MountIndex = 7,
+            MuzzlePosition = new Vec3(1.5, -2.25, 3.125),
+            Direction = new Vec3(-0.5, 0.25, -0.8660254037844386),
+        };
+
+        byte[] data = NetProtocol.EncodeGunnerFire(fire);
+        Assert.True(NetProtocol.TryDecodeGunnerFire(data, out NetGunnerFire net));
+
+        Assert.Equal(3, net.ShooterId);
+        Assert.Equal(7, net.MountIndex);
+        Assert.Equal(1.5, net.MuzzlePosition.X, 0.0);
+        Assert.Equal(-2.25, net.MuzzlePosition.Y, 0.0);
+        Assert.Equal(3.125, net.MuzzlePosition.Z, 0.0);
+        Assert.Equal(-0.5, net.Direction.X, 0.0);
+        Assert.Equal(0.25, net.Direction.Y, 0.0);
+        Assert.Equal(-0.8660254037844386, net.Direction.Z, 0.0);
+    }
+
+    [Fact]
+    public void GunnerFireMessage_IsNewTypeOnly_OldTypeIdsUnchanged()
+    {
+        // S2b adds one new type constant; every existing id is unchanged, so old clients and
+        // new servers interoperate exactly as for S5's InputStores (the type-9/10 precedent).
+        Assert.Equal(1, NetProtocol.TypeInput);
+        Assert.Equal(2, NetProtocol.TypeWelcome);
+        Assert.Equal(3, NetProtocol.TypeSnapshot);
+        Assert.Equal(4, NetProtocol.TypeSnapshotDelta);
+        Assert.Equal(11, NetProtocol.TypeWeather);
+        Assert.Equal(12, NetProtocol.TypeInputStores);
+        Assert.Equal(13, NetProtocol.TypeGunnerFire);
+
+        // A gunner-fire packet is 51 bytes and is rejected by the other decoders (and vice
+        // versa), so the new type cannot be confused with an existing one.
+        byte[] fire = NetProtocol.EncodeGunnerFire(new NetGunnerFire
+        {
+            ShooterId = 1,
+            MountIndex = 0,
+            MuzzlePosition = Vec3.Zero,
+            Direction = Vec3.UnitX,
+        });
+        Assert.Equal(51, fire.Length);
+        Assert.False(NetProtocol.TryDecodeJoinRequest(fire, out _));
+        Assert.False(NetProtocol.TryDecodeInput(fire, out _));
+    }
 }

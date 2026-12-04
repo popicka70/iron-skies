@@ -179,6 +179,16 @@ public sealed class GunnerSystem
     public int MountCount => _mounts.Length;
     public string MountName(int index) => _mounts[index].Def.Name;
     public int MountAmmo(int index) => _mounts[index].Ammo;
+
+    /// <summary>Round capacity of a mount (per trigger pull; the mount fires <see cref="MountGunCount"/> rounds per pull).</summary>
+    public int MountInitialAmmo(int index) => _mounts[index].Def.Gun.Ammo;
+
+    /// <summary>Mount pivot in the body frame (m) — the muzzle-flash origin (spec 0011 S2b visuals).</summary>
+    public Vec3 MountPivotBody(int index) => _mounts[index].Def.PivotBody;
+
+    /// <summary>Current mount aim direction in the body frame (unit) — the turret/gun facing (spec 0011 S2b visuals).</summary>
+    public Vec3 MountAimDirBody(int index) =>
+        FromAzEl(_mounts[index].AzimuthDeg, _mounts[index].ElevationDeg);
     public GunnerState MountCrewState(int index) => _mounts[index].Crew;
     public int MountTargetIndex(int index) => _mounts[index].TargetIndex;
     public double MountAimErrorDeg(int index) => _mounts[index].LastAimErrorDeg;
@@ -276,6 +286,25 @@ public sealed class GunnerSystem
         }
 
         return -1;
+    }
+
+    /// <summary>Pool slot count (spec 0011 S2b visuals): the visuals iterate the slots once.</summary>
+    public int ProjectileCapacity => MaxProjectiles;
+
+    /// <summary>
+    /// Read-only pool-slot accessor for the visuals (spec 0011 S2b rework goal 1): returns
+    /// the slot's active flag and, when active, its id/position/velocity. The visuals walk
+    /// the slots once (O(capacity)) instead of rescanning the pool per projectile (the old
+    /// per-round <see cref="ProjectileIdAt"/>/<see cref="ProjectilePositionAt"/> calls were
+    /// O(n²) and cost ~6x frame time under a heavy burst). The simulation is untouched.
+    /// </summary>
+    public bool TryGetProjectile(int slot, out int id, out Vec3 position, out Vec3 velocity)
+    {
+        ProjectileSlot p = _pool[slot];
+        id = p.Id;
+        position = p.Position;
+        velocity = p.Velocity;
+        return p.Active;
     }
 
     public void AddTarget(DamageTarget target) => _targets.Add(target);

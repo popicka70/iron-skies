@@ -216,19 +216,23 @@ hitboxes occupy.
 
 The gunner AI is **server-owned**, like the rest of the damage model. The server steps the
 deterministic `GunnerSystem` (target selection, lead, slew, bursts, ammo, crew state) for
-every bomber; clients never run the AI. This needs **no new wire format**: the gunner only
-changes the same `DamageTarget` health the existing `Snapshot`/`SnapshotDelta` already carry,
-and the projectile path is the existing server-owned `WeaponSystem` (the same one the
-lag-compensated hitboxes rewind). The existing message layouts are byte-identical — S2 adds
-no field to `Input`, `Snapshot` or `SnapshotDelta`, so old clients and new servers
-interoperate exactly as for S5's `InputStores`.
+every bomber; clients never run the AI. The gunner only changes the same `DamageTarget` health
+the existing `Snapshot`/`SnapshotDelta` already carry, and the projectile path is the existing
+server-owned `WeaponSystem` (the same one the lag-compensated hitboxes rewind). The existing
+message layouts are byte-identical — S2 adds no field to `Input`, `Snapshot` or `SnapshotDelta`,
+so old clients and new servers interoperate exactly as for S5's `InputStores`.
 
-The gunner's per-tick hit events (`GunnerSystem.HitCount`/`HitRoundId`/`HitMount`) are the
-hook a future S2b uses to draw tracers and play hit sounds; they are local to the server
-(and to the engine-free core tests) and are not on the wire yet. S2b (visuals, HUD, tracers)
-may add a client-facing event message at that point; until then clients see the result only
-as the target's health change in the next snapshot, which is the same contract as every other
-server-owned damage source.
+**S2b (2026-12-03) adds the client-facing fire event.** The server broadcasts one
+`TypeGunnerFire` (type 13) per mount whose ammunition dropped that sim step: the shooter id,
+mount index, and the round's muzzle position and direction as full doubles (51 bytes). A client
+decodes it and draws a short-lived tracer streak (the same head+tail line as a fixed gun) at
+the muzzle — it never runs the AI. This is the **only** new wire message S2b adds; it is a new
+type constant only, so every existing layout stays byte-identical (the type-9/10/12 precedent),
+with a `NetProtocolTests` round-trip (full-double precision) and an old-ids-unchanged test. The
+per-mount hit events (`GunnerSystem.HitCount`/`HitRoundId`/`HitMount`) stay local to the server
+(and the engine-free core tests); the client sees a hit only as the target's health change in
+the next snapshot, the same contract as every other server-owned damage source. In single player
+the gunner is stepped locally and its projectiles are drawn from the pool (no wire).
 
 ## Boundaries
 

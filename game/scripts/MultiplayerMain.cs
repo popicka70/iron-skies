@@ -227,7 +227,24 @@ public sealed partial class MultiplayerMain : Node3D
         _client.SnapshotPacketReceived += OnSnapshotPacket;
         _client.AuthenticationFailed += OnAuthenticationFailed;
         _client.WeatherReceived += OnWeather;
+        _client.GunnerFireReceived += OnGunnerFire;
         _client.Start(_serverAddress, _port, password, _localType);
+    }
+
+    /// <summary>
+    /// A server-owned defensive-gun fire event (spec 0011 S2b goal 4): draw a tracer streak
+    /// at the round's muzzle. The client never runs the gunner AI; it only renders the event.
+    /// </summary>
+    private void OnGunnerFire(NetGunnerFire fire)
+    {
+        if (_combat is null)
+        {
+            return;
+        }
+
+        Vector3 head = SimBridge.ToGodot(fire.MuzzlePosition);
+        Vector3 tail = SimBridge.ToGodot(fire.MuzzlePosition - fire.Direction * 25.0);
+        _combat.SpawnGunnerTracer(head, tail);
     }
 
     public override void _PhysicsProcess(double delta)
