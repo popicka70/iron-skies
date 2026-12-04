@@ -263,7 +263,7 @@ def build(atlas: str, output: Path):
 
     # Compass below the panel, tilt the mounting bracket toward the pilot.
     x, y, z = 0, .493, .189
-    block("Compass bracket", (0, .551, .173), (.121, .098, .035), rail)
+    block("Compass bracket", (0, .551, .177), (.121, .098, .043), rail)
     rim("Compass case", x, y, z, .049)
     live.append(face("CompassCard", x, y-.006, z, .043, SLOTS["Compass"]))
     block("Compass lubber", (0, y-.012, z+.031), (.002, .002, .013), ink, .0005)
@@ -387,8 +387,10 @@ def build(atlas: str, output: Path):
         rod("Radio preset collar", (.290,y,.364),(.278,y,.364),.0075,steel,16)
         rod("Radio preset", (.278,y,.364),(.270,y,.364),.005,black,16)
     for y in (-.157,-.076):
-        pipe("Braided radio lead", [(.321,y,.306),(.307,y,.281),(.318,y+.015,.250),
+        pipe("Braided radio lead", [(.315,y,.306),(.307,y,.281),(.318,y+.015,.250),
                                   (.356,y+.045,.223),(.376,y+.14,.200)],.0045,rubber,2)
+        rod("Radio lead saddle", (.318, y+.015, .250),
+            (.297, y+.015, .301), .004, steel, 12)
     rod("Signal pistol port collar", (.331,-.340,.374),(.371,-.340,.374),.034,steel,40)
     rod("Signal pistol port plug", (.326,-.340,.374),(.335,-.340,.374),.025,black,32)
     block("Pump bracket", (.347,.255,.125), (.07,.131,.062), rail,.008)
@@ -428,6 +430,7 @@ def build(atlas: str, output: Path):
         block("Sutton buckle", (w+s*.019,-.443,.197), (.046,.009,.027), steel)
     rod("Control column", (0,.266,-.054), (0,.217,.254), .024, steel, 24)
     block("Column boot", (0,.266,-.045), (.128,.127,.067), rubber, .021)
+    block("Column boot mounting flange", (0, .266, -.092), (.164, .150, .031), rail, .004)
     grip_y, grip_z = .204, .319
     pipe("Spade grip casting", [(x,grip_y,z+grip_z) for x,_,z in circular(.069,0)] +
          [(.069,grip_y,grip_z)], .012, black, 2)
@@ -436,6 +439,8 @@ def build(atlas: str, output: Path):
     disk("Grip button guard", 0, grip_y-.025, .346, .014, .012, steel)
     disk("Grip button", 0, grip_y-.034, .346, .009, .011, red)
     rod("Brake hand lever", (-.047,grip_y-.022,.295), (.031,grip_y-.031,.316), .006, silver)
+    rod("Brake lever pivot arm", (0, grip_y-.010, .300),
+        (-.047, grip_y-.022, .295), .0045, steel, 12)
 
     # Mk II reflector housing, with a separate optical aperture and armoured windscreen.
     block("Sight deck", (0,.583,.626), (.168,.085,.026), rail, .006)
@@ -466,8 +471,7 @@ def build(atlas: str, output: Path):
     front = .735
     bow = _y(HOOD_FRONT_S)
     corners = [(-.157,front,.609),(.157,front,.609),(.113,bow+.031,.873),(-.113,bow+.031,.873)]
-    pane("ArmourPane", corners)
-    offset = Vector((0,.020,.032))
+    offset = Vector((0, .004, .004))
     inner = [Vector(v) - offset for v in corners]
     armour_edge = material("CockpitArmourEdge", (.072,.17,.13),.18,alpha=.39,double_sided=True)
     mesh("Armour polished edges", [*corners,*inner],
@@ -495,6 +499,16 @@ def build(atlas: str, output: Path):
 
     ys = [_y(HOOD_REAR_S)+i/52*(bow-_y(HOOD_REAR_S)) for i in range(53)]
     rings = [canopy_ring(y, *canopy_profile(y), base=.484, count=97, exponent=2.15) for y in ys]
+    armour_bow = [
+        min(rings[-1], key=lambda point: abs(point[0] + .113)),
+        min(rings[-1], key=lambda point: abs(point[0] - .113)),
+    ]
+    armour = mesh("ArmourPane", [*corners, *armour_bow],
+                  [(0, 1, 2, 3), (3, 2, 5, 4)], glass)
+    armour_uv = armour.data.uv_layers.new().data
+    for index, coord in enumerate(((0,0),(1,0),(1,1),(0,1),(0,1),(1,1))):
+        armour_uv[index].uv = coord
+    live.append(armour)
     live.append(skin("HoodPane", rings))
     for section in (rings[0], rings[-1]):
         pipe("Hood slim alloy bow", section,.0085,rail,3)

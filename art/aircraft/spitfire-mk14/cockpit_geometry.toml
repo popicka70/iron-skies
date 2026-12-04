@@ -9,7 +9,7 @@ objects = ["HoodPane", "ArmourPane", "Perspex quarter*"]
 mount_pairs = [["HoodPane", "ArmourPane"]]
 
 [frames]
-objects = ["Windscreen armour extrusion*", "Windscreen sealing strip*", "Hood slim alloy bow*", "Windscreen quarter extrusion*", "Windscreen pillar*", "Windscreen top beam*", "Canopy slide track*"]
+objects = ["Armour polished edges", "Windscreen armour extrusion*", "Windscreen sealing strip*", "Hood slim alloy bow*", "Windscreen quarter extrusion*", "Windscreen pillar*", "Windscreen top beam*", "Canopy slide track*"]
 materials = ["*Frame*", "CockpitArmourEdge"]
 excluded_objects = ["CabinShadow*"]
 

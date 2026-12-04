@@ -270,7 +270,7 @@ def build(atlas: str, output: Path):
 
     # Compass below the panel, tilt the mounting bracket toward the pilot.
     x, y, z = 0, .493, .189
-    block("Compass bracket", (0, .551, .173), (.121, .098, .035), rail)
+    block("Compass bracket", (0, .551, .177), (.121, .098, .043), rail)
     rim("Compass case", x, y, z, .049)
     live.append(face("CompassCard", x, y-.006, z, .043, SLOTS["Compass"]))
     block("Compass lubber", (0, y-.012, z+.031), (.002, .002, .013), ink, .0005)
@@ -316,6 +316,8 @@ def build(atlas: str, output: Path):
                       silver if i % 9 == 0 else paint)
         pipe("Cockpit sill", [(s*.337,-.52,.47), (s*.386,-.19,.490),
                              (s*.392,.31,.492), (s*.355,.54,.508)], .016, rail)
+        block("Cockpit sill end bracket", (s*.382, .540, .493),
+              (.065, .047, .031), rail, .004)
         for i in range(15):
             y = -.20+i*.046
             rod("Sill rivet", (s*.389,y,.498), (s*.389,y,.506), .0033, silver, 8)
@@ -394,8 +396,10 @@ def build(atlas: str, output: Path):
         rod("Radio preset collar", (.290,y,.364),(.278,y,.364),.0075,steel,16)
         rod("Radio preset", (.278,y,.364),(.270,y,.364),.005,black,16)
     for y in (-.157,-.076):
-        pipe("Braided radio lead", [(.321,y,.306),(.307,y,.281),(.318,y+.015,.250),
+        pipe("Braided radio lead", [(.315,y,.306),(.307,y,.281),(.318,y+.015,.250),
                                   (.356,y+.045,.223),(.376,y+.14,.200)],.0045,rubber,2)
+        rod("Radio lead saddle", (.318, y+.015, .250),
+            (.297, y+.015, .301), .004, steel, 12)
     rod("Signal pistol port collar", (.331,-.340,.374),(.371,-.340,.374),.034,steel,40)
     rod("Signal pistol port plug", (.326,-.340,.374),(.335,-.340,.374),.025,black,32)
     block("Pump bracket", (.347,.255,.125), (.07,.131,.062), rail,.008)
@@ -422,6 +426,10 @@ def build(atlas: str, output: Path):
         verts = [(xx+off, yy, zz) for xx,yy,zz in path for off in (-.020,.020)]
         mesh("Sutton shoulder strap", verts,
              [(i,i+1,i+3,i+2) for i in range(0,len(verts)-2,2)], webbing)
+        block("Harness shoulder anchor", (w, -.547, .489), (.043, .028, .030),
+              steel, .003)
+        rod("Harness buckle tie", (s*.1115, -.4234, .2574),
+            (w+s*.019, -.443, .197), .004, steel, 10)
         for a,b in zip(path,path[1:]):
             for off in (-.016,.016):
                 line = [(a[0]+off+f*(b[0]-a[0]),a[1]+.001+f*(b[1]-a[1]),
@@ -435,6 +443,7 @@ def build(atlas: str, output: Path):
         block("Sutton buckle", (w+s*.019,-.443,.197), (.046,.009,.027), steel)
     rod("Control column", (0,.266,-.054), (0,.217,.254), .024, steel, 24)
     block("Column boot", (0,.266,-.045), (.128,.127,.067), rubber, .021)
+    block("Column boot mounting flange", (0, .266, -.092), (.164, .150, .031), rail, .004)
     grip_y, grip_z = .204, .319
     pipe("Spade grip casting", [(x,grip_y,z+grip_z) for x,_,z in circular(.069,0)] +
          [(.069,grip_y,grip_z)], .012, black, 2)
@@ -443,6 +452,8 @@ def build(atlas: str, output: Path):
     disk("Grip button guard", 0, grip_y-.025, .346, .014, .012, steel)
     disk("Grip button", 0, grip_y-.034, .346, .009, .011, red)
     rod("Brake hand lever", (-.047,grip_y-.022,.295), (.031,grip_y-.031,.316), .006, silver)
+    rod("Brake lever pivot arm", (0, grip_y-.010, .300),
+        (-.047, grip_y-.022, .295), .0045, steel, 12)
 
     # Gyro Gunsight Mk II: a deeper sight body and a rectangular collimated
     # reflector, the Tempest V's 1944 fit.
@@ -450,7 +461,7 @@ def build(atlas: str, output: Path):
     rod("Sight mounting pedestal", (0,.567,.630), (0,.531,.656), .030, steel)
     block("Gyro sight body", (0,.492,.636), (.150,.182,.108), black, .016)
     block("Gyro sight body seam", (0,.491,.673), (.154,.183,.010), rail, .004)
-    block("Gyro sight range drum", (.061,.492,.636), (.028,.052,.052), steel, .006,
+    block("Gyro sight range drum", (.056,.492,.636), (.028,.052,.052), steel, .006,
           rotation=(0, 0, math.radians(90)))
     placard("Sight", 0,.398,.638,.080,.030)
     cylinder("Gyro projector barrel", (0,.452,.700), .030,.025,collection,black,vertices=36)
@@ -480,13 +491,24 @@ def build(atlas: str, output: Path):
     pane("ReflectorPane", [(-.066,.402,.668),(.066,.402,.668),(.066,.438,.772),(-.066,.438,.772)])
     front = _y(WINDSCREEN_S)
     bow = _y(HOOD_FRONT_S)
-    corners = [(-.157,front,.700),(.157,front,.700),(.113,bow+.031,.995),(-.113,bow+.031,.995)]
+    def ring_point(y, x):
+        ring = canopy_ring(y, *canopy_profile(y), base=SILL_Z - .02, count=21)
+        return min(ring, key=lambda point: abs(point[0] - x))
+    corners = [ring_point(front, -.157), ring_point(front, .157),
+               ring_point(bow, .113), ring_point(bow, -.113)]
     pane("ArmourPane", corners)
-    offset = Vector((0,.020,.032))
+    offset = Vector((0, .004, .004))
     inner = [Vector(v) - offset for v in corners]
     armour_edge = material("CockpitArmourEdge", (.072,.17,.13),.18,alpha=.39,double_sided=True)
-    mesh("Armour polished edges", [*corners,*inner],
+    edge_outer = [
+        Vector(v) - Vector((0, .001, .001))
+        for v in corners
+    ]
+    edge_inner = [v - Vector((0, .002, .003)) for v in edge_outer]
+    mesh("Armour polished edges", [*edge_outer,*edge_inner],
          [(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)], armour_edge)
+    for corner, edge in zip(corners, edge_outer):
+        rod("Armour edge retainer", corner, edge, .0022, rail, 10)
     for i in range(4):
         strip("Windscreen armour extrusion", [inner[i],inner[(i+1)%4]], .023,.020,rail)
         strip("Windscreen sealing strip", [corners[i],corners[(i+1)%4]], .012,.010,rubber)
@@ -508,54 +530,75 @@ def build(atlas: str, output: Path):
                     [(i*n+j,i*n+j+1,(i+1)*n+j+1,(i+1)*n+j)
                      for i in range(len(rings)-1) for j in range(n-1)],glass,True)
 
-    ys = [_y(HOOD_REAR_S)+i/52*(bow-_y(HOOD_REAR_S)) for i in range(53)]
-    rings = [canopy_ring(y, *canopy_profile(y), base=SILL_Z - .02, count=97, exponent=2.15) for y in ys]
+    ys = [_y(HOOD_REAR_S)+i/32*(bow-_y(HOOD_REAR_S)) for i in range(33)]
+    rings = [canopy_ring(y, *canopy_profile(y), base=SILL_Z - .02, count=21)
+             for y in ys]
     live.append(skin("HoodPane", rings))
-    for section in (rings[0],):
+    for section in (rings[0], rings[-1]):
         pipe("Hood slim alloy bow", section,.0085,rail,3)
         pipe("Hood seal", [(x*.995,y-.007,z-.004) for x,y,z in section],.0042,rubber,2)
         for i in range(3,len(section)-3,7):
             x,y,z=section[i]
             rivet("Hood bow fastening",(x,y-.008,z),(0,-1,0),.0025,silver)
 
-    # The XIVe clear-view windscreen is flat-topped, not the round hoop of a
-    # Malcolm hood: a straight top beam and two pillars close the bow ring so
-    # the pilot reads a windscreen frame from the eye (the IX round-2 bar).
-    bow_z = max(z for _, _, z in rings[-1])
-    bow_y = rings[-1][len(rings[-1]) // 2][1]
-    top_half = 0.300
-    pipe("Windscreen top beam",
-         [(-top_half, bow_y - .004, bow_z - .004),
-          (top_half, bow_y - .004, bow_z - .004)], .012, rail, 3)
+    # The clear-view bow is one continuous sweep around the exterior crown:
+    # no straight flat top, separate-box pillars or Malcolm-hood hoop styling.
+    pipe("Windscreen top bow",
+         [(x, y - .003, z) for x, y, z in rings[-1]], .0105, rail, 4)
     pipe("Windscreen top seal",
-         [(-top_half, bow_y + .002, bow_z - .012),
-          (top_half, bow_y + .002, bow_z - .012)], .0045, rubber, 2)
-    for s in (-1, 1):
-        pipe("Windscreen pillar",
-             [(s * .335, bow_y - .004, SILL_Z - .020),
-              (s * top_half, bow_y - .004, bow_z - .004)], .012, rail, 3)
-        pipe("Windscreen pillar seal",
-             [(s * .330, bow_y + .002, SILL_Z - .012),
-              (s * (top_half + .005), bow_y + .002, bow_z - .012)], .0045, rubber, 2)
+         [(x, y + .003, z - .004) for x, y, z in rings[-1]], .0042, rubber, 3)
 
     quarters = []
+    exterior_station_values = [
+        WINDSCREEN_S + (HOOD_REAR_S - WINDSCREEN_S) * index / 16.0
+        for index in range(17)
+    ]
+    exterior_ys = [_y(value) for value in exterior_station_values]
+    exterior_rings = [
+        canopy_ring(y, *canopy_profile(y), base=SILL_Z - .02, count=21)
+        for y in exterior_ys
+    ]
+
+    def surface_ring(station):
+        if station <= exterior_station_values[0]:
+            return exterior_rings[0]
+        if station >= exterior_station_values[-1]:
+            return exterior_rings[-1]
+        index = next(
+            index for index in range(len(exterior_station_values)-1)
+            if exterior_station_values[index+1] >= station
+        )
+        fraction = ((station - exterior_station_values[index])
+                    / (exterior_station_values[index+1] - exterior_station_values[index]))
+        return [
+            tuple(a + (b-a)*fraction for a, b in zip(left, right))
+            for left, right in zip(exterior_rings[index], exterior_rings[index+1])
+        ]
+
     for s in (-1,1):
         top = Vector(corners[2 if s > 0 else 3])
         foot = Vector(corners[1 if s > 0 else 0])
-        side_ring = rings[-1] if s > 0 else rings[-1][::-1]
-        end = [Vector(p) for p in side_ring[:len(side_ring)//2+1]]
-        # Loft a curved quarter pane from the armoured flat edge to the windscreen bow.
-        upper = min(range(len(end)), key=lambda k: abs(end[k].x-top.x))
-        end = end[:upper+1]
-        start = [foot.lerp(top, i/(len(end)-1)) for i in range(len(end))]
         ribs = []
-        for k in range(33):
-            t=k/32
-            ribs.append([a.lerp(b,t) + Vector((s*.039*math.sin(math.pi*t)*math.sin(math.pi*j/(len(end)-1)),0,0))
-                         for j,(a,b) in enumerate(zip(start,end))])
+        for k in range(25):
+            t = k / 24
+            station = WINDSCREEN_S + (HOOD_FRONT_S - WINDSCREEN_S) * t
+            ring = surface_ring(station)
+            armoured_edge = foot.lerp(top, t)
+            side = ring if s > 0 else list(reversed(ring))
+            boundary = min(range(len(side)//2+1),
+                           key=lambda index: (Vector(side[index])-armoured_edge).length_squared)
+            side_path = [Vector(point) for point in side[:boundary+1]]
+            row = []
+            for j in range(17):
+                target = j / 16 * (len(side_path)-1)
+                low = int(target)
+                high = min(low+1, len(side_path)-1)
+                row.append(side_path[low].lerp(side_path[high], target-low))
+            ribs.append(row)
         quarters.append(skin("Perspex quarter",ribs))
         for edge in ([row[0] for row in ribs], [row[-1] for row in ribs]):
             pipe("Windscreen quarter extrusion",edge,.009,rail,3)
+        pipe("Quarter extrusion saddle", [row[0] for row in ribs], .0095, rail, 3)
         pipe("Canopy slide track", [ring[0 if s > 0 else -1] for ring in rings], .008,rail,3)
         base = [row[0] for row in ribs]
         wall_top = [(s*wall_x(p.y,SILL_Z - .02), min(p.y,.66), SILL_Z - .02) for p in base]
