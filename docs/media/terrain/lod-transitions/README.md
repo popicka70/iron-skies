@@ -42,6 +42,18 @@ samples per view. Pass `--project` for the frozen before project and use distinc
 same after code with an unchanged ortho bundle and `--site london --altitude
 2743 --heading 270 --camera chase`.
 
+Build the before/after review sheets once each render has finished:
+
+```bash
+python3 tools/mapgen/sheet_lod_transitions.py --before "$lane/ap-before" \
+  --after "$lane/ap-after" --out docs/media/terrain/lod-transitions
+```
+
+For `--mode banks`, pass the two bank output directories. For `--mode ortho`,
+pass the unchanged-ortho control as `--before` and the after grid as `--after`.
+Each sheet is at most 1,200 px per side. The default rejects missing captures;
+`--partial` labels each missing panel explicitly.
+
 ## Optional 30 m ortho upgrade
 
 Build in separate scratch space, never over a shared terrain symlink:
@@ -95,11 +107,13 @@ establish the +5% performance gate. For an uncapped rerun, add
 `--disable-vsync --print-fps` before `scenes/Main.tscn` and compare the steady-state
 milliseconds per frame at the same camera, heading and altitude.
 
-In round two, the shared lock remained held by another lane's headless
-`--gunner-test`. The wings-level before, after and uncapped queues timed out
-before their first window. The two London pairs above are still the only
-matched in-engine previews; the full matrix, close banks and uncapped frame
-times remain unverified. A headless London start did decode and bind both
+The wings-level queues remain blocked. On the latest attempt `fuser -v`
+identified `flock` PID `1962744` and headless Godot PID `1963057`
+(`--formation-test`). The before, after, uncapped and unchanged-ortho queues
+all reached the 180 s acquisition timeout before opening a window. The two
+London pairs above are still the only matched in-engine previews; the full
+matrix, close banks, uncapped frame times and in-engine imagery A/B remain
+unverified. A headless London start did decode and bind both
 resolutions (`coverage 0x1FF`, `coarse 0x1ED`: two fine and seven coarse cells).
 
 Other gates on this branch: game build, 665 .NET tests, 442 Python tests, licence

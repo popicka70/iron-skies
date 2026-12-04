@@ -40,6 +40,7 @@ def capture(project, out, env, name, east, north, alt, heading, camera, extra,
                         "--screenshot", str(screenshot), "--screenshot-delay", "10",
                         *extra], check=False, env=env, stdout=stream, stderr=subprocess.STDOUT)
     if result.returncode == 75:
+        subprocess.run(["fuser", "-v", "/tmp/iron-skies-gpu.lock"], check=False)
         raise SystemExit(f"{name}: GPU lock unavailable after 180 s; no window started")
     if result.returncode or not screenshot.is_file() or not screenshot.stat().st_size or not valid_log(log):
         raise SystemExit(f"{name}: no valid capture (exit {result.returncode}); see {log}")
