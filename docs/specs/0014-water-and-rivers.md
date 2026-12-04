@@ -1,6 +1,6 @@
 # 0014 — Water and rivers
 
-**Status:** in progress — tooling, runtime and the 20 structures regions merged; unowned areas remain
+**Status:** in progress — tooling, runtime, the 20 structures regions and the shading pass; unowned areas remain
 
 **Updated:** 2026-12-04\
 **Area:** terrain, rendering, tools, packaging
