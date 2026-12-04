@@ -15,6 +15,12 @@ namespace IronSkies.Game;
 /// <para>No bomber model has named turret nodes (checked: only the gear-tail nodes match
 /// a turret name), so the mount is not slewed — the flash sits at the pivot and the
 /// tracer shows the aim. Slew is a model change (out of scope for S2b).</para>
+///
+/// <para>Rework (spec 0011 S2b goal 1): the flashes are a single pooled
+/// <see cref="MultiMesh"/> of camera-facing quads (one draw call, additive so overlapping
+/// flashes brighten) — no per-mount <see cref="MeshInstance3D"/> nodes and no per-frame
+/// allocation. An inactive mount is an instance scaled to zero (degenerate, draws
+/// nothing); <see cref="MultiMesh.VisibleInstanceCount"/> keeps the whole pool resident.</para>
 /// </summary>
 public sealed partial class GunnerVisual : Node3D
 {
@@ -23,36 +29,50 @@ public sealed partial class GunnerVisual : Node3D
         public required GunnerSystem Gunner { get; init; }
         public required Node3D Shooter { get; init; }
         public int[] LastAmmo = System.Array.Empty<int>();
-        public FlashMount[] Flashes = System.Array.Empty<FlashMount>();
-    }
-
-    private sealed class FlashMount
-    {
-        public required MeshInstance3D Node { get; init; }
-        public double Timer;
+        public double[] Timers = System.Array.Empty<double>();
+        public int BaseIndex;
     }
 
     private readonly List<Binding> _bindings = new();
-    private SphereMesh _flashMesh = null!;
-    private StandardMaterial3D _flashMaterial = null!;
+    private MultiMesh _flashes = null!;
+    private int _flashCount;
+    private int _activeFlashes;
+
+    /// <summary>Flashes lit on the last frame (the <c>[perf]</c> log).</summary>
+    public int ActiveFlashCount => _activeFlashes;
+
+    /// <summary>Flash billboard size (m) — small, a few frames at the pivot.</summary>
+    private const float FlashSize = 1.2f;
+
+    /// <summary>Flash lifetime (s) — a few frames at 60 Hz.</summary>
+    private const double FlashSeconds = 0.06;
 
     public void Build()
     {
-        _flashMesh = new SphereMesh
-        {
-            Radius = 0.35f,
-            Height = 0.7f,
-            RadialSegments = 6,
-            Rings = 3,
-        };
-        _flashMaterial = new StandardMaterial3D
+        var mesh = new QuadMesh { Size = new Vector2(1.0f, 1.0f) };
+        var material = new StandardMaterial3D
         {
             AlbedoColor = new Color(1.0f, 0.72f, 0.28f),
             EmissionEnabled = true,
             Emission = new Color(1.0f, 0.62f, 0.18f),
             EmissionEnergyMultiplier = 3.0f,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
         };
+        _flashes = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            InstanceCount = 0,
+            Mesh = mesh,
+        };
+        AddChild(new MultiMeshInstance3D
+        {
+            Name = "Flashes",
+            Multimesh = _flashes,
+            MaterialOverride = material,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
     }
 
     /// <summary>
@@ -62,15 +82,8 @@ public sealed partial class GunnerVisual : Node3D
     /// </summary>
     public void Bind(IReadOnlyList<(GunnerSystem Gunner, Node3D Shooter)> shooters)
     {
-        foreach (Binding binding in _bindings)
-        {
-            foreach (FlashMount flash in binding.Flashes)
-            {
-                flash.Node.QueueFree();
-            }
-        }
-
         _bindings.Clear();
+        _flashCount = 0;
         for (int s = 0; s < shooters.Count; s++)
         {
             (GunnerSystem gunner, Node3D shooter) = shooters[s];
@@ -79,29 +92,26 @@ public sealed partial class GunnerVisual : Node3D
                 Gunner = gunner,
                 Shooter = shooter,
                 LastAmmo = new int[gunner.MountCount],
-                Flashes = new FlashMount[gunner.MountCount],
+                Timers = new double[gunner.MountCount],
+                BaseIndex = _flashCount,
             };
             for (int m = 0; m < gunner.MountCount; m++)
             {
                 binding.LastAmmo[m] = gunner.MountAmmo(m);
-                var node = new MeshInstance3D
-                {
-                    Name = $"Flash_{gunner.MountName(m)}",
-                    Mesh = _flashMesh,
-                    MaterialOverride = _flashMaterial,
-                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                    Visible = false,
-                };
-                AddChild(node);
-                binding.Flashes[m] = new FlashMount { Node = node };
             }
 
+            _flashCount += gunner.MountCount;
             _bindings.Add(binding);
         }
+
+        _flashes.InstanceCount = _flashCount;
+        _flashes.VisibleInstanceCount = _flashCount;
+        HideAllFlashes();
     }
 
     public override void _Process(double delta)
     {
+        _activeFlashes = 0;
         for (int b = 0; b < _bindings.Count; b++)
         {
             Binding binding = _bindings[b];
@@ -111,30 +121,47 @@ public sealed partial class GunnerVisual : Node3D
             }
 
             Transform3D shooter = binding.Shooter.GlobalTransform;
-            for (int m = 0; m < binding.Flashes.Length; m++)
+            for (int m = 0; m < binding.Timers.Length; m++)
             {
-                FlashMount flash = binding.Flashes[m];
                 int ammo = binding.Gunner.MountAmmo(m);
                 if (ammo < binding.LastAmmo[m])
                 {
-                    // The mount fired this frame: place the flash at the pivot and light it.
-                    Vec3 pivot = binding.Gunner.MountPivotBody(m);
-                    Vector3 local = new((float)pivot.Y, (float)-pivot.Z, (float)pivot.X);
-                    flash.Node.GlobalPosition = shooter * local;
-                    flash.Timer = 0.06;
-                    flash.Node.Visible = true;
+                    // The mount fired this frame: light the flash at the pivot.
+                    binding.Timers[m] = FlashSeconds;
                 }
-                else if (flash.Timer > 0.0)
+                else if (binding.Timers[m] > 0.0)
                 {
-                    flash.Timer -= delta;
-                    if (flash.Timer <= 0.0)
-                    {
-                        flash.Node.Visible = false;
-                    }
+                    binding.Timers[m] -= delta;
                 }
 
                 binding.LastAmmo[m] = ammo;
+
+                int index = binding.BaseIndex + m;
+                if (binding.Timers[m] > 0.0)
+                {
+                    Vec3 pivot = binding.Gunner.MountPivotBody(m);
+                    Vector3 local = new((float)pivot.Y, (float)-pivot.Z, (float)pivot.X);
+                    Vector3 world = shooter * local;
+                    _flashes.SetInstanceTransform(index, new Transform3D(
+                        Basis.FromScale(Vector3.One * FlashSize), world));
+                    _activeFlashes++;
+                }
+                else
+                {
+                    // Hidden: a zero-scale instance draws nothing (no per-frame node).
+                    _flashes.SetInstanceTransform(index, new Transform3D(
+                        Basis.FromScale(Vector3.Zero), shooter.Origin));
+                }
             }
+        }
+    }
+
+    private void HideAllFlashes()
+    {
+        var hidden = new Transform3D(Basis.FromScale(Vector3.Zero), Vector3.Zero);
+        for (int i = 0; i < _flashCount; i++)
+        {
+            _flashes.SetInstanceTransform(i, hidden);
         }
     }
 }

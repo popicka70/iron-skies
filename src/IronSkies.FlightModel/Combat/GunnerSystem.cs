@@ -288,6 +288,25 @@ public sealed class GunnerSystem
         return -1;
     }
 
+    /// <summary>Pool slot count (spec 0011 S2b visuals): the visuals iterate the slots once.</summary>
+    public int ProjectileCapacity => MaxProjectiles;
+
+    /// <summary>
+    /// Read-only pool-slot accessor for the visuals (spec 0011 S2b rework goal 1): returns
+    /// the slot's active flag and, when active, its id/position/velocity. The visuals walk
+    /// the slots once (O(capacity)) instead of rescanning the pool per projectile (the old
+    /// per-round <see cref="ProjectileIdAt"/>/<see cref="ProjectilePositionAt"/> calls were
+    /// O(n²) and cost ~6x frame time under a heavy burst). The simulation is untouched.
+    /// </summary>
+    public bool TryGetProjectile(int slot, out int id, out Vec3 position, out Vec3 velocity)
+    {
+        ProjectileSlot p = _pool[slot];
+        id = p.Id;
+        position = p.Position;
+        velocity = p.Velocity;
+        return p.Active;
+    }
+
     public void AddTarget(DamageTarget target) => _targets.Add(target);
     public void AddFriend(GunnerFriend friend) => _friends.Add(friend);
 

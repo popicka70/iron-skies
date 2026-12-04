@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Math;
 
 namespace IronSkies.Game;
 
@@ -44,21 +45,54 @@ public sealed partial class CombatVisual : Node3D
         public double Timer;
     }
 
-    private ImmediateMesh _tracers = null!;
+    /// <summary>
+    /// Tracer streaks are drawn as one pooled <see cref="MultiMesh"/> (a single draw call):
+    /// each round is one stretched box instance, the transforms are rewritten in place and
+    /// <see cref="MultiMesh.VisibleInstanceCount"/> limits the drawn instances. Nothing is
+    /// allocated per frame (spec 0011 S2b rework goal 1: the old per-frame
+    /// <see cref="ImmediateMesh"/> rebuild + per-round pool rescans cost ~6x frame time).
+    /// </summary>
+    private MultiMesh _tracers = null!;
     private StandardMaterial3D _tracerMaterial = null!;
+    private int _tracerCount;
+
+    /// <summary>Tracers drawn on the last frame (the <c>[perf]</c> log).</summary>
+    public int TracerCount => _tracerCount;
+
+    /// <summary>Pool capacity (instances); the visible count is set per frame.</summary>
+    private const int MaxTracers = 4096;
+
+    /// <summary>Tracer streak thickness (m) — visible at the 250-300 m gunner-shot range.</summary>
+    private const float TracerThickness = 0.30f;
+
+    /// <summary>
+    /// Draw a tracer for every Nth round (period belt practice: USAAF .50 belts were
+    /// typically 1 tracer in 5, RAF .303 1 in 4-5; German MG 131 per belt). The rounds of
+    /// one burst share the id counter, so this is every Nth round of the stream.
+    /// </summary>
+    private const int TracerEveryNth = 5;
 
     public void Build()
     {
-        _tracers = new ImmediateMesh();
+        var mesh = new BoxMesh { Size = Vector3.One };
         _tracerMaterial = new StandardMaterial3D
         {
             AlbedoColor = new Color(1.0f, 0.62f, 0.18f),
+            EmissionEnabled = true,
+            Emission = new Color(1.0f, 0.55f, 0.15f),
+            EmissionEnergyMultiplier = 2.0f,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
         };
-        AddChild(new MeshInstance3D
+        _tracers = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            InstanceCount = MaxTracers,
+            Mesh = mesh,
+        };
+        AddChild(new MultiMeshInstance3D
         {
             Name = "Tracers",
-            Mesh = _tracers,
+            Multimesh = _tracers,
             MaterialOverride = _tracerMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
@@ -140,8 +174,6 @@ public sealed partial class CombatVisual : Node3D
 
     private void UpdateTracers(double delta)
     {
-        _tracers.ClearSurfaces();
-
         // Age the remote-fire streaks (spec 0011 S2b goal 4) and drop the expired ones.
         for (int t = _transients.Count - 1; t >= 0; t--)
         {
@@ -152,59 +184,45 @@ public sealed partial class CombatVisual : Node3D
             }
         }
 
-        bool any = _transients.Count > 0;
-        foreach (AircraftSimulator sim in _sims)
-        {
-            if (sim.Weapons.Projectiles.Count > 0)
-            {
-                any = true;
-                break;
-            }
-        }
+        int count = 0;
 
-        if (!any)
+        // Fixed-gun rounds (unchanged): every projectile is a head+tail streak.
+        for (int s = 0; s < _sims.Count; s++)
         {
-            for (int g = 0; g < _gunners.Count; g++)
+            AircraftSimulator sim = _sims[s];
+            for (int p = 0; p < sim.Weapons.Projectiles.Count; p++)
             {
-                if (_gunners[g].ActiveProjectileCount > 0)
-                {
-                    any = true;
-                    break;
-                }
-            }
-        }
-
-        if (!any)
-        {
-            return;
-        }
-
-        _tracers.SurfaceBegin(Mesh.PrimitiveType.Lines, _tracerMaterial);
-        foreach (AircraftSimulator sim in _sims)
-        {
-            foreach (Projectile projectile in sim.Weapons.Projectiles)
-            {
+                Projectile projectile = sim.Weapons.Projectiles[p];
                 Vector3 head = SimBridge.ToGodot(projectile.Position);
-                Vector3 tail = SimBridge.ToGodot(projectile.Position - projectile.Velocity * 0.02);
-                _tracers.SurfaceAddVertex(head);
-                _tracers.SurfaceAddVertex(tail);
+                Vector3 tail = SimBridge.ToGodot(
+                    projectile.Position - projectile.Velocity * 0.02);
+                AddTracer(head, tail, ref count);
             }
         }
 
-        // Defensive-gun rounds (spec 0011 S2b): the same head+tail streak as a fixed gun,
-        // so a bomber's tracers read identically. The projectile pool is authoritative
-        // (the server in multiplayer); this only reads it.
+        // Defensive-gun rounds (spec 0011 S2b): every Nth round is drawn as a tracer, per
+        // the period belt practice (USAAF .50 1 in 5, RAF .303 1 in 4-5). The projectile
+        // pool is authoritative (the server in multiplayer); this walks the slots once
+        // (O(capacity)) — the old per-round id/pos/vel rescans were O(n²) (rework goal 1).
         for (int g = 0; g < _gunners.Count; g++)
         {
             GunnerSystem gunner = _gunners[g];
-            int count = gunner.ActiveProjectileCount;
-            for (int p = 0; p < count; p++)
+            int capacity = gunner.ProjectileCapacity;
+            for (int slot = 0; slot < capacity; slot++)
             {
-                Vector3 head = SimBridge.ToGodot(gunner.ProjectilePositionAt(p));
-                Vector3 tail = SimBridge.ToGodot(
-                    gunner.ProjectilePositionAt(p) - gunner.ProjectileVelocityAt(p) * 0.02);
-                _tracers.SurfaceAddVertex(head);
-                _tracers.SurfaceAddVertex(tail);
+                if (!gunner.TryGetProjectile(slot, out int id, out Vec3 position, out Vec3 velocity))
+                {
+                    continue;
+                }
+
+                if (id % TracerEveryNth != 0)
+                {
+                    continue;
+                }
+
+                Vector3 head = SimBridge.ToGodot(position);
+                Vector3 tail = SimBridge.ToGodot(position - velocity * 0.02);
+                AddTracer(head, tail, ref count);
             }
         }
 
@@ -212,11 +230,40 @@ public sealed partial class CombatVisual : Node3D
         // each shot; the client draws the same head+tail streak from the event alone.
         for (int t = 0; t < _transients.Count; t++)
         {
-            _tracers.SurfaceAddVertex(_transients[t].Head);
-            _tracers.SurfaceAddVertex(_transients[t].Tail);
+            AddTracer(_transients[t].Head, _transients[t].Tail, ref count);
         }
 
-        _tracers.SurfaceEnd();
+        _tracers.VisibleInstanceCount = count;
+        _tracerCount = count;
+    }
+
+    /// <summary>
+    /// Writes one tracer instance (a box stretched from <paramref name="head"/> to
+    /// <paramref name="tail"/>) at slot <paramref name="count"/>; the transform is set in
+    /// place (no allocation). The instance is hidden by the caller through
+    /// <see cref="MultiMesh.VisibleInstanceCount"/>.
+    /// </summary>
+    private void AddTracer(Vector3 head, Vector3 tail, ref int count)
+    {
+        if (count >= MaxTracers)
+        {
+            return;
+        }
+
+        Vector3 d = tail - head;
+        float len = d.Length();
+        if (len < 0.01f)
+        {
+            return;
+        }
+
+        Vector3 z = d / len;
+        Vector3 helper = Mathf.Abs(z.Y) < 0.9f ? Vector3.Up : Vector3.Right;
+        Vector3 x = z.Cross(helper).Normalized();
+        Vector3 y = z.Cross(x);
+        var basis = new Basis(x * TracerThickness, y * TracerThickness, z * len);
+        _tracers.SetInstanceTransform(count, new Transform3D(basis, (head + tail) * 0.5f));
+        count++;
     }
 
     private void UpdateTargets()
