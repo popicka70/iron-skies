@@ -2,6 +2,8 @@ using IronSkies.FlightModel.Aero;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Propulsion;
+using Xunit.Abstractions;
 
 namespace IronSkies.FlightModel.Tests;
 
@@ -12,11 +14,13 @@ namespace IronSkies.FlightModel.Tests;
 /// engineering estimate, so these are regression bands around the measured
 /// data-model result.
 /// </summary>
-public sealed class SpitfireMk14DataTests
+public sealed class SpitfireMk14DataTests(ITestOutputHelper output)
 {
     private const double TestMassKg = 3700.0;
     private const double KmhPerMs = 3.6;
     private const double MsToFtMin = 196.8503937007874;
+    private const double MetresPerFoot = 0.3048;
+    private const double MsPerMph = 0.44704;
 
     private static AircraftDefinition Load() =>
         AircraftLoader.LoadFromDirectory(
@@ -67,35 +71,83 @@ public sealed class SpitfireMk14DataTests
     }
 
     [Fact]
-    public void MaxLevelSpeed_AtSeaLevel_IsWithinThreePercentOf357Mph()
+    public void Griffon65_HasTheTwoRatingsOnTheSeptember1944DataCard()
+    {
+        SuperchargerGearbox gearbox = Assert.Single(Load().EngineUnits).Gearbox!;
+        Assert.Equal(2, gearbox.GearCount);
+        output.WriteLine($"MS/FS crossover: {gearbox.ChangeoverAltitudeM(0) / MetresPerFoot:F0} ft.");
+        foreach (var (feet, horsepower) in new[] { (8000.0, 2050.0), (21000.0, 1780.0) })
+        {
+            double height = feet * MetresPerFoot;
+            double sigma = Isa.Density(height) / Isa.SeaLevelDensityKgM3;
+            Assert.Equal(horsepower, gearbox.PowerWattsAt(height, sigma) / EnginePowerTable.WattsPerHorsepower, 7);
+        }
+    }
+
+    [Fact]
+    public void RotolDisc_ClearanceUsesTheThreePointAttitude()
+    {
+        AircraftDefinition d = Load();
+        GearLeg[] mains = d.GearLegs.Where(leg => leg.Braked).ToArray();
+        Assert.Equal(2, mains.Length);
+        // The 0.95 m half-track and disc centre (4.35 m forward, 0.15 m up)
+        // are the wheel and propeller stations of the exterior asset.
+        Assert.Equal(1.90, mains[1].ContactBody.Y - mains[0].ContactBody.Y, 3);
+        Vec3 main = mains[0].ContactBody;
+        Vec3 tail = Assert.Single(d.GearLegs, leg => !leg.Braked).ContactBody;
+        double parkedPitch = System.Math.Atan2(main.Z - tail.Z, main.X - tail.X);
+        double levelClearance = main.Z + 0.15 - d.PropellerDiameterM * 0.5;
+        double parkedClearance = levelClearance * System.Math.Cos(parkedPitch)
+            + (4.35 - main.X) * System.Math.Sin(parkedPitch);
+        output.WriteLine($"Level {levelClearance:F3} m; three-point {parkedClearance:F3} m at "
+            + $"{parkedPitch / DeterministicMath.DegToRad:F2} degrees (uncompressed).");
+        Assert.True(levelClearance > 0.0 && parkedClearance > levelClearance);
+    }
+
+    [Fact]
+    public void MaxLevelSpeed_AtSeaLevel_IsWithinThreePercentOf359Mph()
     {
         double speed = EquilibriumSpeed(Load(), 0.0) * KmhPerMs;
-        Assert.InRange(speed, 574.5 * 0.97, 574.5 * 1.03);
+        const double target = 359.0 * MsPerMph * KmhPerMs; // Ministry of Supply, 20 July 1944
+        output.WriteLine($"Sea-level speed: {speed:F1} km/h.");
+        Assert.InRange(speed, target * 0.97, target * 1.03);
     }
 
     [Fact]
     public void MaxLevelSpeed_At25400Feet_IsWithinThreePercentOf446Mph()
     {
         double speed = EquilibriumSpeed(Load(), 7742.0) * KmhPerMs;
+        output.WriteLine($"25,400 ft speed: {speed:F1} km/h.");
         Assert.InRange(speed, 717.8 * 0.97, 717.8 * 1.03);
+    }
+
+    [Fact]
+    public void MaxLevelSpeed_At20000Feet_MatchesSupermarinesOctober1944Curve()
+    {
+        double speed = EquilibriumSpeed(Load(), 20000.0 * MetresPerFoot) * KmhPerMs;
+        const double target = 410.0 * MsPerMph * KmhPerMs; // read from the .51 reduction gear trace
+        output.WriteLine($"20,000 ft speed: {speed:F1} km/h.");
+        Assert.InRange(speed, target * 0.97, target * 1.03);
     }
 
     [Fact]
     public void InitialClimb_IsWithinFivePercentOf4580FeetPerMinute()
     {
-        // spec 0011 tolerance is ±5 %; the eta(J) schedule brings the constant-0.85 result
-        // (+7.7 %) to +0.2 % (see validation.md).
+        // Supermarine's October 1944 .51 reduction gear trace (see validation.md).
         double climb = ClimbRate(Load(), 0.0, 90.0) * MsToFtMin;
+        output.WriteLine($"Sea-level climb at {TestMassKg:F0} kg: {climb:F0} ft/min.");
         Assert.InRange(climb, 4580.0 * 0.95, 4580.0 * 1.05);
     }
 
     [Fact]
-    public void ClimbAt6000Metres_IsWithinTenPercentOfThePublishedCurve()
+    public void ClimbAt20000Feet_MatchesSupermarinesOctober1944Curve()
     {
-        // Time to 20,000 ft is "just over five minutes" (6,100 m); the curve at
-        // 6,000 m is a regression band around the measured model value.
-        double climb = ClimbRate(Load(), 6000.0, 105.0) * MsToFtMin;
-        Assert.InRange(climb, 3000.0, 5000.0);
+        const double altitude = 20000.0 * MetresPerFoot;
+        double speed = 175.0 * MsPerMph / System.Math.Sqrt(Isa.Density(altitude) / Isa.SeaLevelDensityKgM3);
+        double climb = ClimbRate(Load(), altitude, speed, 8500.0 * 0.45359237, radiator: 1.0) * MsToFtMin;
+        output.WriteLine($"20,000 ft climb at 8,500 lb: {climb:F0} ft/min.");
+        const double target = 3550.0; // .51 reduction gear trace, read to nearest 50 ft/min
+        Assert.InRange(climb, target * 0.95, target * 1.05);
     }
 
     [Fact]
@@ -103,6 +155,7 @@ public sealed class SpitfireMk14DataTests
     {
         AircraftDefinition d = Load();
         double stall = StallSpeedKmh(d, MaxCl(d.Table!), TestMassKg);
+        output.WriteLine($"Clean stall: {stall:F1} km/h.");
         Assert.InRange(stall, 151.3 * 0.95, 151.3 * 1.05);
     }
 
@@ -150,14 +203,15 @@ public sealed class SpitfireMk14DataTests
         return 0.5 * (lo + hi);
     }
 
-    private static double ClimbRate(AircraftDefinition d, double altitudeMeters, double speedMs)
+    private static double ClimbRate(
+        AircraftDefinition d, double altitudeMeters, double speedMs, double massKg = TestMassKg, double radiator = 0.0)
     {
         AtmosphereSample atm = Isa.Sample(altitudeMeters);
-        double weight = TestMassKg * Isa.Gravity;
+        double weight = massKg * Isa.Gravity;
         double qbar = 0.5 * atm.DensityKgM3 * speedMs * speedMs;
         double cl = weight / (qbar * d.WingAreaM2);
         double alpha = AlphaForLift(d.Table!, cl);
-        double drag = qbar * d.WingAreaM2 * d.Table!.CdAt(alpha);
+        double drag = qbar * d.WingAreaM2 * (d.Table!.CdAt(alpha) + d.CdRadiator * radiator);
         double thrust = ThrustAt(d, altitudeMeters, speedMs);
         return (thrust - drag) * speedMs / weight;
     }

@@ -49,6 +49,7 @@ public sealed partial class AircraftVisual : Node3D
     private readonly List<Node3D> _lods = new();
     private readonly List<LiberatorMechanisms> _liberatorMechanisms = new();
     private readonly List<AftFoldingGear> _aftFoldingGear = new();
+    private readonly List<(Node3D? Left, Node3D? Right, Node3D? Nose)> _me262Gear = new();
     private readonly Dictionary<string, Material> _lodMaterials = new();
     private Material? _airframeMaterial;
     // Shared across instances (rework defect 2): the decimated-LOD material copies
@@ -83,6 +84,10 @@ public sealed partial class AircraftVisual : Node3D
                 else if (_aircraftId is "halifax-b3" or "mosquito-fb6")
                 {
                     BindAftFoldingGear(_model);
+                }
+                else if (_aircraftId == "me262-a1a")
+                {
+                    BindMe262Gear(_model);
                 }
 
                 ConfigureMaterials();
@@ -546,6 +551,10 @@ public sealed partial class AircraftVisual : Node3D
             {
                 BindAftFoldingGear(lod);
             }
+            else if (_aircraftId == "me262-a1a")
+            {
+                BindMe262Gear(lod);
+            }
 
             float begin = level == 1 ? 140.0f : 500.0f;
             float end = level == 1 ? 520.0f : 1600.0f;
@@ -863,6 +872,15 @@ public sealed partial class AircraftVisual : Node3D
                 }
             }
         }
+        else if (_me262Gear.Count > 0)
+        {
+            foreach (var (left, right, nose) in _me262Gear)
+            {
+                SetMe262MainGear(left, gearDown, gearPosition, 1.0f);
+                SetMe262MainGear(right, gearDown, gearPosition, -1.0f);
+                SetGearLeg(nose, gearDown, gearScale);
+            }
+        }
         else if (_aftFoldingGear.Count > 0)
         {
             foreach (var (left, right, tail) in _aftFoldingGear)
@@ -895,6 +913,20 @@ public sealed partial class AircraftVisual : Node3D
         {
             // Fold aft about the nacelle trunnion; the fully stowed wheel is behind the skin.
             leg.Rotation = new Vector3(Mathf.Lerp(-1.68f, 0.0f, (float)extension), 0.0f, 0.0f);
+            leg.Visible = visible;
+        }
+    }
+
+    private void BindMe262Gear(Node3D model) => _me262Gear.Add((
+        model.FindChild("GearMainL", true, false) as Node3D,
+        model.FindChild("GearMainR", true, false) as Node3D,
+        model.FindChild("GearTail", true, false) as Node3D));
+
+    private static void SetMe262MainGear(Node3D? leg, bool visible, double extension, float side)
+    {
+        if (leg is not null)
+        {
+            leg.Rotation = new Vector3(0.0f, 0.0f, side * (1.0f - (float)extension) * Mathf.Pi * 0.5f);
             leg.Visible = visible;
         }
     }

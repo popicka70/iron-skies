@@ -371,6 +371,7 @@ public sealed record TakeoffProfile
     public double? PitchTargetRad { get; init; }
     public double Flaps { get; init; }
     public double ThrottleRampSeconds { get; init; } = 4.0;
+    public bool DirectRotation { get; init; }
 }
 
 /// <summary>Normalised pilot inputs, −1…+1 (throttle 0…+1).</summary>
