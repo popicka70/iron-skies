@@ -41,4 +41,15 @@ func capture():
         if root.get_texture().get_image().save_jpg(path,.93) != OK:
             quit(1)
             return
+    var ranges = OS.get_environment("RANGE_DIR")
+    if not ranges.is_empty():
+        var aim = air.to_global(Vector3(-.25, .18, -.4))
+        for metres in [5, 15]:
+            cam.global_position = aim + Vector3(-1, .52, .35).normalized() * metres
+            cam.look_at(aim)
+            await process_frame
+            await RenderingServer.frame_post_draw
+            if root.get_texture().get_image().save_jpg(ranges.path_join("skin-%dm.jpg" % metres), .93) != OK:
+                quit(1)
+                return
     quit()

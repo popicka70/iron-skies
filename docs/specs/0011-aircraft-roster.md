@@ -17,7 +17,7 @@ columns that any agent can resume from this file.
 
 | Id | Aircraft | Role | Status |
 | --- | --- | --- | --- |
-| `spitfire-mk9` | Supermarine Spitfire LF Mk IX | fighter | flyable (spec 0006); MK392 JE-J exterior, 32,405 triangles; side/top IoU 0.9687/0.9773, worst cockpit pane distance 4.662 mm. [Matched captures, measurements and remaining art work](../media/aircraft/spitfire-mk9-astra/README.md); owner sign-off pending. |
+| `spitfire-mk9` | Supermarine Spitfire LF Mk IX | fighter | flyable (spec 0006); MK392 JE-J exterior, 36,437 triangles; side/top IoU 0.9687/0.9773, worst cockpit pane distance 4.662 mm. [Matched captures, review rework and measurements](../media/aircraft/spitfire-mk9-astra/README.md); owner sign-off pending. |
 | `bf109-g6` | Messerschmitt Bf 109 G-6 | fighter | flyable (CC BY-SA 4.0 model) |
 | `p51d-25` | North American P-51D-25 | fighter | flyable |
 | `ju88-a4` | Junkers Ju 88 A-4 | bomber | model + data; single engine model, no gunners |
@@ -263,6 +263,8 @@ Start with step 1 (S1) and W1-01 (Fw 190 A-8 drawing search) after spec 0006's f
 merge.
 
 ## Changelog
+
+- 2026-12-04 — `303627c`, `ad306fa`, `f902f8b`: MK392 review rework; projected skin relief, 2.67 cm measured paint transition, revised walkway, 2.08 m cover station and detailed main gear. Preserved previous IoU/fit, 612 m takeoff; 36-ship median 6.20 ms. No ticks changed.
 
 - 2026-12-04 — `6151af5`, `26f7083`, `5eb51c1`: LF IX exterior and distance models rebuilt around the unchanged cockpit; 612 m takeoff retained. No roster ticks changed.
 
