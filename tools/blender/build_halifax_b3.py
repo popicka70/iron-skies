@@ -20,7 +20,7 @@ from aircraft_paint import atlas_unwrap, bake_atlas_ao, bake_paint, textured_obj
 
 ID = "halifax-b3"
 SPAN, LENGTH = 31.75, 21.82
-# Normal CoG is an estimate: about 26% MAC (planform MAC LE s ~= 7.2 m).
+# Normal CoG is an estimate: about 24% MAC (planform MAC LE s ~= 7.26 m).
 COG_S = 8.20
 BP = Blueprint(ID, nose_y=COG_S, thrust_z=-0.27)
 y = BP.y
@@ -258,6 +258,7 @@ def build_engines(exterior, mats):
                               ((.73,.63,-.26),(1.05,.72,-.29),(1.44,.69,-.32),(1.70,.57,-.27))],
                              .061, exterior, mats["exhaust"], resolution=1)
             prop = empty("Propeller" + tag, at(s), exterior)
+            blades = []
             for j in range(3):
                 a = math.pi / 2 + j * math.tau / 3
                 u, v = math.cos(a), math.sin(a)
@@ -268,8 +269,8 @@ def build_engines(exterior, mats):
                                    h + r * v + q * u)
                                   for b in (k * math.tau / 12 for k in range(12))
                                   for q, t in [(chord * .5 * math.cos(b), .025 * math.sin(b))]])
-                blade = loft("PropellerBlades" + tag, rings, exterior, mats["blade"])
-                parent_at(blade, prop)
+                blades.append(loft("PropellerBlades" + tag, rings, exterior, mats["blade"]))
+            parent_at(join_meshes("PropellerBlades" + tag, blades, exterior), prop)
 
 
 def build_gear(exterior, mats):
@@ -279,16 +280,17 @@ def build_gear(exterior, mats):
             ("Tail", 0, TAIL_S, -.35, TAIL_CONTACT_Z, .26, .19)):
         axle = contact + r
         node = empty("Gear" + tag, (x, y(s), top), exterior)
+        metal = []
         for delta in ((-.27, .27) if x else (0,)):
-            leg = cylinder_between("GearStrut" + tag, (x + delta, y(s - .28), top),
-                                   (x + delta * .74, y(s), axle), .079 if x else .05,
-                                   exterior, mats["metal"], vertices=16)
-            parent_at(leg, node)
-        for name, radius, depth, mat in (
-                ("GearTyre", r, width, mats["blade"]), ("GearHub", r * .52, width * 1.08, mats["metal"])):
-            wheel = cylinder(name + tag, (x, y(s), axle), radius, depth, exterior, mat,
-                             axis=(1, 0, 0), vertices=32)
-            parent_at(wheel, node)
+            metal.append(cylinder_between("GearStrut" + tag, (x + delta, y(s - .28), top),
+                                          (x + delta * .74, y(s), axle), .079 if x else .05,
+                                          exterior, mats["metal"], vertices=16))
+        metal.append(cylinder("GearHub" + tag, (x, y(s), axle), r * .52, width * 1.08,
+                              exterior, mats["metal"], axis=(1, 0, 0), vertices=32))
+        parent_at(join_meshes("GearMetal" + tag, metal, exterior), node)
+        wheel = cylinder("GearTyre" + tag, (x, y(s), axle), r, width,
+                         exterior, mats["blade"], axis=(1, 0, 0), vertices=32)
+        parent_at(wheel, node)
 
 
 def dome(name, s, base, size, exterior, mats):
@@ -325,6 +327,7 @@ def consolidate(exterior, mats):
     objects = collection_objects(exterior)
     protected = {part for obj in objects if obj.name.startswith(
         ("Propeller", "Gear", "Flap", "Aileron", "Rudder", "Elevator"))
+                 and not obj.name.startswith("PropellerHub")
                  for part in descendants(obj)}
     for obj in objects:
         if obj.type != "MESH":
@@ -366,7 +369,7 @@ def main():
     fast = os.getenv("AIRCRAFT_FAST") == "1"
     paint = textures / "halifax_paint_albedo.png"
     if not fast and not paint.exists():
-        image = bpy.data.images.new("halifax_placeholder", 8, 8)
+        image = bpy.data.images.new(paint.name, 8, 8)
         image.pixels = [.18, .19, .13, 1] * 64
         image.filepath_raw = str(paint)
         image.file_format = "PNG"
@@ -399,7 +402,8 @@ def main():
         uv_unwrap_all([obj for obj in objects if obj.type == "MESH" and obj not in painted])
         bake_paint(painted, ID, str(paint), size=4096)
         weather(str(paint))
-        albedo = bpy.data.images.get(paint.name)
+        albedo = next(node.image for node in skin_mat.node_tree.nodes if node.type == "TEX_IMAGE")
+        albedo.unpack(method="REMOVE")
         albedo.reload()
         albedo.pack()
         ao = str(textures / "halifax_camo_ao.png")

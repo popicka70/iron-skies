@@ -1285,3 +1285,18 @@ the published rounded-tip dimensions **31.75 m span, 21.82 m length, 6.32 m
 height** (ground to tail in the three-point stance), rather than the early
 approximately 30.12 m span. The sheet prints **71 ft 7 in** (21.82 m) length;
 the later data card lists 70.1 ft without specifying its measurement endpoints.
+
+**Paint.** [IWM CH 14589](https://www.iwm.org.uk/collections/item/object/205210655)
+identifies Halifax III LV907, **NP-F**, No. 158 Squadron at Lissett; the
+[RAF Museum](https://collections.rafmuseum.org.uk/collection/object/object-57184/)
+holds the original nose art and records 1944 service. The scheme represents
+the squadron markings, not the later nose art or sortie tally. Upper Dark Earth
+and Dark Green over Night follow the [Air Ministry markings orders transcribed
+by Air of Authority](https://www.rafweb.org/Squadrons/Sqn%20Markings/Sqn_codes1.htm);
+the high, gently wavy shoulder line is representative of the Halifax night
+scheme. Upper wings carry Type B; both sides carry Type C1 and Dull Red codes
+and rear-fuselage serial. The Elvington composite has a different identity on
+the starboard side and its radome is not evidence that LV907 carried one in
+1944. IWM [CH 12532](https://www.iwm.org.uk/collections/item/object/205126992)
+does establish the fit on a different B.III, but LV907's fit is unconfirmed;
+the model leaves the aft belly clean.
