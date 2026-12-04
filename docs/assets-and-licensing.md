@@ -52,6 +52,7 @@ ODbL 1.0 and carries the OSM attribution.
 | Aircraft models | in-house Blender | CC BY 4.0 (Bf 109: CC BY-SA 4.0) | lofted from traced 3-view drawings (ADR-0010) |
 | Camouflage textures | in-house procedural generators | CC BY 4.0 | deterministic scripts in `tools/textures/` |
 | Forest trees: species data, near meshes and leaf/impostor atlases (`game/assets/forest/`) | in-house procedural (C# mesh generator + `tools/textures/gen_forest_textures.py`) | CC BY 4.0 | six species, alpha-tested leaf cards, no third-party image; `game/assets/forest/LICENSE` |
+| Water ripple normal maps (two 256² tiling maps) | in-house procedural at runtime (`game/scripts/World/WaterNormals.cs`); no image file ships | CC BY 4.0 | used by `river.gdshader` and `water_plane.gdshader`; the only new water textures in the spec 0014 shading pass |
 | Cockpit instruments | in-house | CC BY 4.0 | no third-party trademarked logos |
 | Music | in-house / CC0 | CC BY 4.0 / CC0 | no "epic trailer" library music |
 
