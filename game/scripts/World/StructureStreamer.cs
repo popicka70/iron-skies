@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using Godot;
 using FileAccess = Godot.FileAccess;
+using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
@@ -40,6 +41,10 @@ public sealed partial class StructureStreamer : Node3D
     private const float LandmarkFarFadeEnd = 40000.0f;
     private const float LandmarkNearRange = 3200.0f;
     private const float LandmarkFarRange = 42000.0f;
+    private const float SilhouetteMinHeightPixels = 4.5f;
+    private const float SilhouetteMinFeaturePixels = 1.25f;
+
+    private LandmarkPrecinctData? _landmarkData;
     private const double RefocusDistance = 200.0;
     private const double BudgetMilliseconds = 1.5;
     private const double AirfieldMargin = 25.0;
@@ -380,6 +385,8 @@ public sealed partial class StructureStreamer : Node3D
     private readonly Dictionary<long, Node3D> _buildNodes = new();
     private readonly Dictionary<long, Resident> _resident = new();
     private readonly List<Landmark> _landmarks = new();
+    private readonly List<(MeshInstance3D Mesh, float Width, float Height, float MaxScale)> _silhouettes = new();
+    internal LandmarkPrecincts Precincts { get; } = new();
     private readonly HashSet<ulong> _landmarkKeys = new();
     private readonly Queue<Landmark> _pendingLandmarks = new();
     private readonly Dictionary<long, int> _requested = new();
@@ -572,10 +579,14 @@ public sealed partial class StructureStreamer : Node3D
             WarnConflictingSharedKey(pair.Value, "block");
         }
 
+        _landmarkData = LandmarkPrecinctData.Load();
         foreach (Region region in regions)
         {
-            LoadLandmarks(region);
+            LoadLandmarks(region.Directory, _landmarkData, _landmarkKeys, Precincts, _landmarks,
+                region.Palette);
         }
+        if (Precincts.Count > 0)
+            GD.Print($"Structures: {Precincts.Count} authored visual precinct(s)");
 
         _kit = StructureKit.BuildAll();
         _kitTriangles = new int[_kit.Length];
@@ -945,6 +956,8 @@ public sealed partial class StructureStreamer : Node3D
             return;
         }
 
+        UpdateSilhouettes();
+
         while (_results.TryDequeue(out Decoded? decoded))
         {
             long key = Key(decoded.Request.Kind, decoded.Request.X, decoded.Request.Y);
@@ -971,10 +984,14 @@ public sealed partial class StructureStreamer : Node3D
 
         long start = Stopwatch.GetTimestamp();
         TimeSpan pauseAtStart = GC.GetTotalPauseDuration();
+        // Stream-stall: draw this frame's work from the shared per-frame budget so the
+        // structure streamer cannot add to a frame the terrain/far streamers already
+        // filled (the per-subsystem budgets used to sum past 16.7 ms after a spawn).
+        double budget = StreamBudget.Clamp(BudgetMilliseconds);
         bool worked = _jobs.Count > 0;
         // One landmark per frame at most (its near and coarse recipes), logged
         // like a cell job so a slow landmark cannot hide behind the budget.
-        if (_pendingLandmarks.Count > 0 && Elapsed(start) < BudgetMilliseconds)
+        if (_pendingLandmarks.Count > 0 && Elapsed(start) < budget)
         {
             Landmark landmark = _pendingLandmarks.Peek();
             if (landmark.Built || DistanceToFocus(landmark.Centre) > landmark.BuildRadius + 2000.0)
@@ -994,13 +1011,13 @@ public sealed partial class StructureStreamer : Node3D
         while (_jobs.Count > 0)
         {
             double spent = Elapsed(start);
-            if (spent >= BudgetMilliseconds)
+            if (spent >= budget)
             {
                 break;
             }
 
             Job job = _jobs.Peek();
-            if (StepJob(job, BudgetMilliseconds - spent))
+            if (StepJob(job, budget - spent))
             {
                 _jobs.Dequeue();
             }
@@ -1011,6 +1028,8 @@ public sealed partial class StructureStreamer : Node3D
         // work rather than a global GC hitch (spec 0009 step 16c).
         double pause = (GC.GetTotalPauseDuration() - pauseAtStart).TotalMilliseconds;
         double frame = Math.Max(0.0, Elapsed(start) - pause);
+        StreamBudget.Consume(frame);
+        PerfTrace.AddStruct(frame);
         if (worked)
         {
             WorkFrames++;
@@ -1136,9 +1155,11 @@ public sealed partial class StructureStreamer : Node3D
     /// 0010 P7). The file is written by build_structures.py next to manifest.json;
     /// a region without landmarks simply has no file.
     /// </summary>
-    private void LoadLandmarks(Region region)
+    private static void LoadLandmarks(string directory, LandmarkPrecinctData? precinctData,
+        HashSet<ulong> landmarkKeys, LandmarkPrecincts precincts,
+        List<Landmark>? landmarks = null, PaletteSet? palette = null)
     {
-        string path = $"{region.Directory}/landmarks.json";
+        string path = $"{directory}/landmarks.json";
         if (!FileAccess.FileExists(path))
         {
             return;
@@ -1169,7 +1190,7 @@ public sealed partial class StructureStreamer : Node3D
                 continue;
             }
 
-            if (!_landmarkKeys.Add(entry.Key))
+            if (!landmarkKeys.Add(entry.Key))
             {
                 GD.PushWarning($"Structures: landmark {entry.Id} is also in an earlier "
                                + "region; keeping the earlier one");
@@ -1192,12 +1213,34 @@ public sealed partial class StructureStreamer : Node3D
 
             if (!valid)
             {
-                _landmarkKeys.Remove(entry.Key);
+                landmarkKeys.Remove(entry.Key);
                 GD.PushWarning($"Structures: landmark {entry.Id} has a malformed ring");
                 continue;
             }
 
-            _landmarks.Add(new Landmark
+            if (entry.Model is { } model && precinctData is not null && ValidModelPlacement(model)
+                && precinctData.Polygons.TryGetValue(model.Id, out Vector2[]? polygon) && polygon is not null
+                && ResourceLoader.Exists($"res://assets/landmarks/{model.Id}.glb", "PackedScene"))
+            {
+                double angle = (90.0 - model.Heading) * DeterministicMath.DegToRad;
+                double c = DeterministicMath.Cos(angle), s = DeterministicMath.Sin(angle);
+                double e = (double)entry.Centre[0] + model.Offset[0];
+                double n = (double)entry.Centre[1] + model.Offset[1];
+                var precinct = new (double E, double N)[polygon.Length];
+                for (int i = 0; i < precinct.Length; i++)
+                {
+                    double x = polygon[i].X * model.Size[0];
+                    double y = polygon[i].Y * model.Size[1];
+                    precinct[i] = (e + x * c - y * s, n + x * s + y * c);
+                }
+                if (!precincts.Add(precinct))
+                    GD.PushWarning($"Structures: landmark {entry.Id} has an invalid precinct");
+            }
+
+            if (landmarks is null || palette is null)
+                continue;
+
+            landmarks.Add(new Landmark
             {
                 Key = entry.Key,
                 Id = entry.Id,
@@ -1226,11 +1269,25 @@ public sealed partial class StructureStreamer : Node3D
                 Centre = new Vector2(entry.Centre[0], entry.Centre[1]),
                 Ring = ring,
                 Chimneys = entry.Params?.Chimneys ?? 2,
-                Palette = region.Palette,
+                Palette = palette,
             });
         }
 
-        GD.Print($"Structures: {file.Landmarks.Count} landmark(s) from {region.Id}");
+        if (landmarks is not null)
+            GD.Print($"Structures: {file.Landmarks.Count} landmark(s) from {directory}");
+    }
+
+    internal static LandmarkPrecincts LoadObstaclePrecincts()
+    {
+        var precincts = new LandmarkPrecincts();
+        LandmarkPrecinctData? data = LandmarkPrecinctData.Load();
+        if (data is null || data.Polygons.Count == 0)
+            return precincts;
+
+        var keys = new HashSet<ulong>();
+        foreach (Bundle bundle in OrderBundles(DiscoverBundles()))
+            LoadLandmarks(bundle.Directory, data, keys, precincts);
+        return precincts;
     }
 
     /// <summary>
@@ -1381,13 +1438,16 @@ public sealed partial class StructureStreamer : Node3D
         GD.Print($"  coarse parts: {Describe(coarseParts)}");
     }
 
+    private static bool ValidModelPlacement(LandmarkModel model) =>
+        !string.IsNullOrEmpty(model.Id)
+        && System.Text.RegularExpressions.Regex.IsMatch(model.Id, @"\A[a-z0-9-]+\z")
+        && model.Size is [> 0, > 0] && Array.TrueForAll(model.Size, float.IsFinite)
+        && model.Offset is [_, _] && Array.TrueForAll(model.Offset, float.IsFinite)
+        && model.Heading >= 0 && model.Heading < 360;
+
     private bool TryBuildLandmarkModel(Landmark landmark, LandmarkModel model)
     {
-        if (string.IsNullOrEmpty(model.Id)
-            || !System.Text.RegularExpressions.Regex.IsMatch(model.Id, @"\A[a-z0-9-]+\z")
-            || model.Size is not [> 0, > 0] || !Array.TrueForAll(model.Size, float.IsFinite)
-            || model.Offset is not [_, _] || !Array.TrueForAll(model.Offset, float.IsFinite)
-            || !(model.Heading >= 0 && model.Heading < 360))
+        if (!ValidModelPlacement(model))
         {
             GD.PushWarning($"Structures: landmark {landmark.Id} has invalid model placement; using recipe");
             return false;
@@ -1427,6 +1487,13 @@ public sealed partial class StructureStreamer : Node3D
         ConfigureModelLod(far, LandmarkNearFadeEnd, LandmarkFarFadeEnd);
         far.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         AddChild(root);
+        if (_landmarkData is not null && _landmarkData.Silhouettes.TryGetValue(model.Id, out var profile))
+        {
+            if (profile.IsFinite() && profile.X > 0 && profile.Y >= 1)
+                _silhouettes.Add((far, profile.X, farMesh.GetAabb().End.Y, profile.Y));
+            else
+                GD.PushWarning($"Structures: landmark {model.Id} has an invalid silhouette profile");
+        }
         landmark.Node = root;
         landmark.Near = near;
         landmark.Mid = mid;
@@ -1446,6 +1513,35 @@ public sealed partial class StructureStreamer : Node3D
         GD.Print($"Landmark {landmark.Id} (authored {model.Id}): {landmark.Triangles} resident tris, "
                  + $"base {groundY:0.0} m MSL");
         return true;
+    }
+
+    private void UpdateSilhouettes()
+    {
+        if (_silhouettes.Count == 0 || GetViewport().GetCamera3D() is not
+            { Projection: Camera3D.ProjectionType.Perspective } camera)
+        {
+            return;
+        }
+
+        Vector2 viewport = GetViewport().GetVisibleRect().Size;
+        float focalPixels = (camera.KeepAspect == Camera3D.KeepAspectEnum.Height
+            ? viewport.Y : viewport.X) / (2 * Mathf.Tan(Mathf.DegToRad(camera.Fov * 0.5f)));
+        if (focalPixels <= 0)
+            return;
+
+        Vector3 eye = camera.GlobalPosition;
+        foreach (var (mesh, width, height, maxScale) in _silhouettes)
+        {
+            float distance = eye.DistanceTo(mesh.GlobalPosition);
+            float ramp = Mathf.SmoothStep(3500, 7500, distance);
+            float metresPerPixel = distance / focalPixels;
+            float wide = Mathf.Clamp(SilhouetteMinFeaturePixels * metresPerPixel / width, 1, maxScale);
+            float tall = Mathf.Clamp(SilhouetteMinHeightPixels * metresPerPixel / height, 1, 2.5f);
+            Vector3 scale = new(Mathf.Lerp(1, wide, ramp), Mathf.Lerp(1, tall, ramp),
+                Mathf.Lerp(1, wide, ramp));
+            if (!mesh.Scale.IsEqualApprox(scale))
+                mesh.Scale = scale;
+        }
     }
 
     private static void ConfigureModelLod(MeshInstance3D instance, float begin, float end)
@@ -1956,7 +2052,7 @@ public sealed partial class StructureStreamer : Node3D
         float[] buffer = job.Buffers[roof];
         double east = originEast + record.East;
         double north = originNorth + record.North;
-        if (Airfield.IsInClearZone(east, north, AirfieldMargin))
+        if (Airfield.IsInClearZone(east, north, AirfieldMargin) || Precincts.Contains(east, north))
         {
             // Zero-scale instance: keeps buffer layout simple, draws nothing.
             Array.Clear(buffer, slot * FloatsPerInstance, FloatsPerInstance);
@@ -2022,6 +2118,11 @@ public sealed partial class StructureStreamer : Node3D
 
         // Ground: min/max over the outer ring (≤ 24 samples on big L2 prisms).
         int outer = mesh.RingSizes.Length > 0 ? mesh.RingSizes[0] : points;
+        if (outer >= 3 && Precincts.ContainsFootprintCentre(mesh.Points, outer, originEast, originNorth))
+        {
+            return;
+        }
+
         int step = Math.Max(1, outer / 24);
         double minGround = double.MaxValue, maxGround = double.MinValue;
         for (int i = 0; i < outer; i += step)

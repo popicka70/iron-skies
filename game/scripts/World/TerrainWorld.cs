@@ -68,6 +68,7 @@ public sealed partial class TerrainWorld : Node3D
     private CarvedTerrain? _profiledTerrain;
     private WaterwayData? _waterwayData;
     private WaterwayStreamer? _waterways;
+    private FarWaterMask? _farWater;
     private Vector3 _sunDirection = new(-0.426f, 0.669f, 0.609f);
     private Color _sunColour = new(1.0f, 0.94f, 0.82f);
     private float _sunEnergy = 1.4f;
@@ -124,7 +125,16 @@ public sealed partial class TerrainWorld : Node3D
         if (_waterways is not null && _waterwayData is not null)
         {
             _riverMaterial = CreateWaterMaterial();
-            _waterways.Build(_waterwayData, _riverMaterial);
+            bool useMask = !_legacyFar && DisplayServer.GetName() != "headless";
+            if (useMask)
+            {
+                _farWater = new FarWaterMask { Name = "FarWaterMask" };
+                AddChild(_farWater);
+                _farWater.Build(_waterwayData, _material);
+                if (_renderOrigin is { } origin)
+                    _farWater.SetRenderOrigin(origin);
+            }
+            _waterways.Build(_waterwayData, _riverMaterial, useMask);
         }
         ConfigureInsets();
         GD.Print($"Terrain: {_mapSizeMeters / 1000} km, {_chunksPerAxis}×{_chunksPerAxis} "
@@ -206,6 +216,7 @@ public sealed partial class TerrainWorld : Node3D
     {
         _focus = focus;
         _waterways?.SetFocus(focus.X, -focus.Z);
+        _farWater?.SetFocus(focus.X, -focus.Z, _outerViewMeters);
 
         if (_patchManager is not null)
         {
@@ -213,6 +224,11 @@ public sealed partial class TerrainWorld : Node3D
             bool changed = _patchManager.SetFocus(
                 focus.X, -focus.Z, immediatePatches);
             double elapsedMs = ElapsedMilliseconds(start);
+            // Stream-stall: the patch-manager focus update (mountain patch loads) is
+            // main-thread; count it against the shared budget and trace it so a focus
+            // hitch names the terrain in --perf-trace.
+            StreamBudget.Consume(elapsedMs);
+            PerfTrace.AddTerrain(elapsedMs);
             if (elapsedMs > _worstFocusUpdateMs)
             {
                 _worstFocusUpdateMs = elapsedMs;
@@ -442,7 +458,7 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         _updateTimer = 0.0;
-        UpdateChunks();
+        UpdateChunks(); // each ApplyChunk consumes and traces its own time
     }
 
     private void UpdateChunks()
@@ -467,7 +483,10 @@ public sealed partial class TerrainWorld : Node3D
             _chunks.Remove(key);
         }
 
-        // Build or re-LOD a bounded number per update to avoid hitches.
+        // Build or re-LOD a bounded number per update to avoid hitches. Stream-stall:
+        // also stop when the shared per-frame budget is used up, so the near chunks do
+        // not blow the frame the far mesh and other streamers already filled (the
+        // per-subsystem budgets used to sum past 16.7 ms after a spawn).
         int built = 0;
         foreach ((Vector2I key, int lod) in _desired)
         {
@@ -476,7 +495,16 @@ public sealed partial class TerrainWorld : Node3D
                 continue;
             }
 
+            if (StreamBudget.RemainingMilliseconds < 0.5)
+            {
+                break;
+            }
+
+            long buildStart = Stopwatch.GetTimestamp();
             ApplyChunk(key, lod);
+            double buildMs = ElapsedMilliseconds(buildStart);
+            StreamBudget.Consume(buildMs);
+            PerfTrace.AddTerrain(buildMs);
             if (++built >= BuildsPerUpdate)
             {
                 break;
@@ -800,6 +828,7 @@ public sealed partial class TerrainWorld : Node3D
     public void SetRenderOrigin(RenderOrigin origin)
     {
         _renderOrigin = origin;
+        _farWater?.SetRenderOrigin(origin);
         if (_material is null)
         {
             return;

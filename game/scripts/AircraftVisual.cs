@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.Game.World;
 
 namespace IronSkies.Game;
 
@@ -49,9 +51,15 @@ public sealed partial class AircraftVisual : Node3D
     private readonly List<HalifaxGear> _halifaxGear = new();
     private readonly Dictionary<string, Material> _lodMaterials = new();
     private Material? _airframeMaterial;
-    private readonly Dictionary<string, Material> _lodOverrides = new();
+    // Shared across instances (rework defect 2): the decimated-LOD material copies
+    // must be the same objects for every instance, or the merged-mesh cache keyed by
+    // material would never hit for LOD1/2.
+    private static readonly Dictionary<string, Material> _lodOverrides = new();
     private Sprite3D? _imposter;
     private bool _cockpitView;
+
+    /// <summary>Set false (--no-merge) to measure the pre-merge draw-call baseline.</summary>
+    public static bool MergeEnabled = true;
 
     public bool HasActiveHeroCockpit => _heroCockpit?.Root.Visible == true || _fighterCockpit?.Root.Visible == true;
 
@@ -86,12 +94,281 @@ public sealed partial class AircraftVisual : Node3D
                 LoadLods();
                 BuildImposter();
                 ApplyLodRangeToModel();
+                // Merge same-material sibling meshes (static parts) into one surface per
+                // material, per LOD (spec 0011 W2-09 follow-up). The contract nodes the
+                // runtime animates (propellers, gear, flaps, ball turret) stay separate
+                // parent nodes; only their static mesh children and the static airframe
+                // are merged, so animation is preserved and the draw calls drop.
+                if (MergeEnabled)
+                {
+                    MergeStaticSurfaces();
+                }
+
                 return;
             }
         }
 
         GD.Print($"[art] no model for {aircraftId}; using the primitive fallback");
         BuildFallback(tint);
+    }
+
+    // Contract nodes the runtime animates (UpdateEngines / SetCockpitView): these stay
+    // separate so the propellers, gear, flaps and ball turret still move. The control
+    // surfaces are included so a future animation pass can drive them without a rebuild.
+    private static readonly System.Collections.Generic.HashSet<string> ContractNodes =
+        new(StringComparer.Ordinal)
+        {
+            "Propeller", "PropellerL", "PropellerR", "PropellerL1", "PropellerR1",
+            "PropellerL2", "PropellerR2", "FlapL", "FlapR", "AileronL", "AileronR",
+            "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR", "GearMainL",
+            "GearMainR", "GearTail", "Canopy", "CanopyFrameLegacy", "FuselageCenter",
+            "CockpitInterior", "NeedleAirspeed", "NeedleAltimeter", "NeedleRpm",
+            "NeedleManifold", "NeedleCoolant", "NeedleFuel", "NeedleOil",
+            "BallTurretLift", "DamageSmokeAnchor",
+        };
+
+    /// <summary>
+    /// Merges the static sibling mesh surfaces of every LOD into one surface per
+    /// material (spec 0011 W2-09 follow-up, rework round 1). The runtime finds and
+    /// animates the contract parent nodes (propellers, gear, flaps, ball turret) by
+    /// name; only the static mesh children under them and the static airframe are
+    /// merged, so animation is preserved. The merge bakes each child's local
+    /// transform into the vertices and keeps the visibility range.
+    ///
+    /// Surfaces are grouped per (mesh, surface index) by that surface's own active
+    /// material (rework defect 1: a multi-surface mesh must not be grouped by
+    /// surface 0's material and have all its surfaces rendered with it). The merged
+    /// ArrayMesh is cached per (aircraft id, LOD, node path) and shared by every
+    /// instance (rework defect 2: 36-54 bombers must not each own private meshes --
+    /// VRAM xN -- and a mid-flight spawn must not re-merge on the main thread). The
+    /// first-merge (cache miss) cost is routed through StreamBudget/PerfTrace.
+    /// </summary>
+    private void MergeStaticSurfaces()
+    {
+        long start = Stopwatch.GetTimestamp();
+        if (_model is not null)
+        {
+            MergeNode(_model, 0, "");
+        }
+
+        for (int i = 0; i < _lods.Count; i++)
+        {
+            MergeNode(_lods[i], i + 1, "");
+        }
+
+        LastMergeMilliseconds =
+            (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
+        if (LastMergeMilliseconds > 0.0)
+        {
+            // The merge runs inside Build, which also happens when an AI aircraft
+            // spawns mid-flight: charge the first (cache miss) cost to the shared
+            // stream budget and the perf trace so a spawn stall names the merge.
+            StreamBudget.Consume(LastMergeMilliseconds);
+            PerfTrace.AddAircraftMerge(LastMergeMilliseconds);
+        }
+    }
+
+    /// <summary>
+    /// Shared merged-mesh cache (rework defect 2): the merged ArrayMesh for a
+    /// (aircraft id, LOD, node path) is built once and shared by every instance, so
+    /// instances share the same ArrayMesh resources (VRAM) and only the first
+    /// instance pays the merge cost. The MeshInstance3D nodes stay per-instance.
+    /// The tint is fallback-only (BuildFallback), so it is not part of the key.
+    /// </summary>
+    private static readonly Dictionary<(string Aircraft, int Lod, string Path), Mesh>
+        MergedMeshCache = new();
+
+    /// <summary>Total milliseconds the last Build spent merging (0 when disabled).</summary>
+    public static double LastMergeMilliseconds { get; private set; }
+
+    private void MergeNode(Node3D node, int lodLevel, string path)
+    {
+        for (int i = node.GetChildCount() - 1; i >= 0; i--)
+        {
+            if (node.GetChild(i) is Node3D child)
+            {
+                MergeNode(child, lodLevel, path + "/" + child.Name);
+            }
+        }
+
+        // Collect the static (mesh, surface) pairs grouped by the surface's own
+        // material. A multi-surface mesh contributes one entry per surface, so a
+        // surface with a different material is never merged under surface 0's.
+        var groups = new Dictionary<Material, List<(MeshInstance3D Mesh, int Surface)>>();
+        var staticMeshes = new List<MeshInstance3D>();
+        foreach (Node child in node.GetChildren())
+        {
+            if (child is not MeshInstance3D mesh
+                || mesh.Mesh is not Mesh source
+                || source.GetSurfaceCount() == 0)
+            {
+                continue;
+            }
+
+            // Keep the animated contract nodes and the runtime prop discs separate.
+            if (ContractNodes.Contains(mesh.Name)
+                || mesh.Name.ToString().StartsWith("PropDisc_", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            for (int surface = 0; surface < source.GetSurfaceCount(); surface++)
+            {
+                Material? material = mesh.GetActiveMaterial(surface) as Material
+                    ?? mesh.MaterialOverride;
+                if (material is null)
+                {
+                    continue;
+                }
+
+                if (!groups.TryGetValue(material, out List<(MeshInstance3D, int)>? list))
+                {
+                    list = new List<(MeshInstance3D, int)>();
+                    groups[material] = list;
+                }
+
+                list.Add((mesh, surface));
+            }
+
+            staticMeshes.Add(mesh);
+        }
+
+        if (staticMeshes.Count == 0)
+        {
+            return;
+        }
+
+        // Only merge when at least one material has 2+ surfaces (a real draw-call
+        // win); a set of single-surface materials is left untouched.
+        bool anyMerge = false;
+        foreach (List<(MeshInstance3D, int)> list in groups.Values)
+        {
+            if (list.Count >= 2)
+            {
+                anyMerge = true;
+                break;
+            }
+        }
+
+        if (!anyMerge)
+        {
+            return;
+        }
+
+        Mesh mergedMesh;
+        if (MergedMeshCache.TryGetValue((_aircraftId, lodLevel, path), out Mesh? cached))
+        {
+            mergedMesh = cached;
+        }
+        else
+        {
+            mergedMesh = BuildMergedMesh(groups);
+            MergedMeshCache[(_aircraftId, lodLevel, path)] = mergedMesh;
+        }
+
+        // Replace the static children with one merged node. The visibility range is
+        // uniform per LOD (ApplyLodRangeToModel / LoadLods set it on every mesh), so
+        // the first mesh's range is the merged node's range.
+        MeshInstance3D first = staticMeshes[0];
+        var merged = new MeshInstance3D
+        {
+            Name = first.Name + "_merged",
+            Mesh = mergedMesh,
+            VisibilityRangeBegin = first.VisibilityRangeBegin,
+            VisibilityRangeEnd = first.VisibilityRangeEnd,
+            VisibilityRangeBeginMargin = first.VisibilityRangeBeginMargin,
+            VisibilityRangeEndMargin = first.VisibilityRangeEndMargin,
+            VisibilityRangeFadeMode = first.VisibilityRangeFadeMode,
+            CastShadow = first.CastShadow,
+        };
+        node.AddChild(merged);
+        foreach (MeshInstance3D instance in staticMeshes)
+        {
+            node.RemoveChild(instance);
+            instance.QueueFree();
+        }
+    }
+
+    /// <summary>
+    /// Builds one surface per material from the grouped (mesh, surface) pairs, with
+    /// each child's local transform baked into the vertices and the surface's own
+    /// material set on the merged surface (so every merged surface keeps its
+    /// original material). Materials are ordered by instance id for a deterministic
+    /// cache image.
+    /// </summary>
+    private static Mesh BuildMergedMesh(
+        Dictionary<Material, List<(MeshInstance3D Mesh, int Surface)>> groups)
+    {
+        var materials = new List<Material>(groups.Keys);
+        materials.Sort((a, b) => a.GetInstanceId().CompareTo(b.GetInstanceId()));
+
+        var merged = new ArrayMesh();
+        for (int m = 0; m < materials.Count; m++)
+        {
+            // Godot 4.7 surfaces are System arrays (Vector3[]/Vector4[]/Color[]/
+            // Vector2[]/int[]); read them with the Variant As*Array conversions (no
+            // packed-array type in the C# API).
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var tangents = new List<float>();
+            var colors = new List<Color>();
+            var uvs = new List<Vector2>();
+            var uvs2 = new List<Vector2>();
+            var indices = new List<int>();
+            int baseIndex = 0;
+
+            foreach ((MeshInstance3D instance, int surface) in groups[materials[m]])
+            {
+                Mesh mesh = instance.Mesh!;
+                Transform3D xform = instance.Transform;
+                Basis basis = xform.Basis;
+                Godot.Collections.Array arrays = mesh.SurfaceGetArrays(surface);
+                var v = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                var n = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+                var t = arrays[(int)Mesh.ArrayType.Tangent].AsVector4Array();
+                var c = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
+                var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+                var uv2 = arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+                var idx = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+                for (int i = 0; i < v.Length; i++)
+                {
+                    vertices.Add(xform * v[i]);
+                    normals.Add((basis * n[i]).Normalized());
+                    Vector4 tan = t[i];
+                    Vector3 tanXyz = new Vector3(tan.X, tan.Y, tan.Z);
+                    tanXyz = basis * tanXyz;
+                    // The tangent slot is a packed float array (4 floats per vertex).
+                    tangents.Add(tanXyz.X);
+                    tangents.Add(tanXyz.Y);
+                    tangents.Add(tanXyz.Z);
+                    tangents.Add(tan.W);
+                    colors.Add(i < c.Length ? c[i] : Colors.White);
+                    uvs.Add(i < uv.Length ? uv[i] : Vector2.Zero);
+                    uvs2.Add(i < uv2.Length ? uv2[i] : Vector2.Zero);
+                }
+
+                for (int i = 0; i < idx.Length; i++)
+                {
+                    indices.Add(idx[i] + baseIndex);
+                }
+
+                baseIndex += v.Length;
+            }
+
+            var arraysOut = new Godot.Collections.Array();
+            arraysOut.Resize((int)Mesh.ArrayType.Max);
+            arraysOut[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+            arraysOut[(int)Mesh.ArrayType.Normal] = normals.ToArray();
+            arraysOut[(int)Mesh.ArrayType.Tangent] = tangents.ToArray();
+            arraysOut[(int)Mesh.ArrayType.Color] = colors.ToArray();
+            arraysOut[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
+            arraysOut[(int)Mesh.ArrayType.TexUV2] = uvs2.ToArray();
+            arraysOut[(int)Mesh.ArrayType.Index] = indices.ToArray();
+            merged.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arraysOut);
+            merged.SurfaceSetMaterial(m, materials[m]);
+        }
+
+        return merged;
     }
 
     private void BuildFallback(Color? tint)
@@ -266,9 +543,10 @@ public sealed partial class AircraftVisual : Node3D
     /// <summary>
     /// The decimated LOD meshes have inconsistent winding, so their shared
     /// material must not back-cull; duplicate it once per material and keep the
-    /// textures.
+    /// textures. The duplicates are shared across instances (static cache) so the
+    /// merged-mesh cache (keyed by material) hits for LOD1/2 too.
     /// </summary>
-    private Material LodMaterial(Material source)
+    private static Material LodMaterial(Material source)
     {
         string key = source.ResourceName;
         if (_lodOverrides.TryGetValue(key, out Material? cached))

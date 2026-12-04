@@ -8,7 +8,8 @@ namespace IronSkies.Game.World;
 /// <summary>Render the water-tile neighbourhood in the same frame as the terrain.</summary>
 internal sealed partial class WaterwayStreamer : Node3D
 {
-    private const int Radius = 2;
+    private int _radius;
+    private bool _fadeToMask;
     private const int BankBin = 128;
     private const int BankBins = WaterwayData.TileSize / BankBin;
     private const int HeightCell = 100;
@@ -22,11 +23,28 @@ internal sealed partial class WaterwayStreamer : Node3D
     private bool _hasFocus;
     private Task<WaterwayData.Tile?>? _read;
     private Vector2I _reading;
+    // Stream-stall: the heavy per-tile shading-array computation runs on a worker
+    // thread (it was 20-72 ms of synchronous main-thread work per tile, the dominant
+    // startup stall). Only the cheap ArrayMesh/node creation stays on the main thread.
+    private Task<TileMesh>? _build;
+    private Vector2I _building;
 
-    internal void Build(WaterwayData data, ShaderMaterial material)
+    /// <summary>The computed render arrays for one water tile (main-thread-independent).</summary>
+    private sealed class TileMesh
+    {
+        public required Vector3[] Vertices { get; init; }
+        public required Vector3[] Normals { get; init; }
+        public required Vector2[] Uv { get; init; }
+        public required Vector2[] Uv2 { get; init; }
+        public required int[] Indices { get; init; }
+    }
+
+    internal void Build(WaterwayData data, ShaderMaterial material, bool fadeToMask)
     {
         _data = data;
         _material = material;
+        _fadeToMask = fadeToMask;
+        _radius = fadeToMask ? 1 : 2;
         SetProcess(false);
     }
 
@@ -50,22 +68,52 @@ internal sealed partial class WaterwayStreamer : Node3D
     }
 
     private bool InRange(Vector2I key) =>
-        System.Math.Abs(key.X - _focus.X) <= Radius && System.Math.Abs(key.Y - _focus.Y) <= Radius;
+        System.Math.Abs(key.X - _focus.X) <= _radius && System.Math.Abs(key.Y - _focus.Y) <= _radius;
 
     public override void _Process(double delta)
     {
+        // Stream-stall: apply a finished worker build (cheap ArrayMesh/node creation
+        // only; the 20-72 ms shading-array computation already ran off-thread).
+        if (_build is not null)
+        {
+            if (!_build.IsCompleted)
+                return;
+
+            long createStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            TileMesh mesh = _build.GetAwaiter().GetResult();
+            _build = null;
+            if (InRange(_building))
+                CreateNode(_building, mesh);
+            double createMs = (System.Diagnostics.Stopwatch.GetTimestamp() - createStart)
+                * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            StreamBudget.Consume(createMs);
+            PerfTrace.AddWater(createMs);
+        }
+
         if (_read is not null)
         {
             if (!_read.IsCompleted)
                 return;
+
             WaterwayData.Tile? tile = _read.GetAwaiter().GetResult();
             _read = null;
             if (tile is null)
                 _failed.Add(_reading);
             else if (InRange(_reading))
-                AddTile(_reading, tile);
+            {
+                // Hand the heavy shading-array computation to a worker thread.
+                _building = _reading;
+                WaterwayData.Tile t = tile;
+                _build = Task.Run(() => ComputeTileMesh(t));
+            }
+
+            // A failed or out-of-range tile must not stop the queue: fall through
+            // and pick the next tile this frame (the original behaviour).
+            if (_build is not null)
+                return;
         }
-        for (int ring = 0; ring <= Radius; ring++)
+
+        for (int ring = 0; ring <= _radius; ring++)
         for (int y = -ring; y <= ring; y++)
         for (int x = -ring; x <= ring; x++)
         {
@@ -86,7 +134,7 @@ internal sealed partial class WaterwayStreamer : Node3D
     /// a flow speed from the surface's downhill gradient. The pack format is
     /// untouched; everything here is derived from the accepted triangles.
     /// </summary>
-    private void AddTile(Vector2I key, WaterwayData.Tile tile)
+    private static TileMesh ComputeTileMesh(WaterwayData.Tile tile)
     {
         Vector3[] vertices = tile.Vertices;
         int[] indices = tile.Indices;
@@ -217,13 +265,37 @@ internal sealed partial class WaterwayStreamer : Node3D
             }
         }
 
+        return new TileMesh
+        {
+            Vertices = outVertices,
+            Normals = outNormals,
+            Uv = outUv,
+            Uv2 = outUv2,
+            Indices = outIndices,
+        };
+
+        void AddEdge(int a, int b)
+        {
+            long packed = a < b
+                ? ((long)a << 32) | (uint)b
+                : ((long)b << 32) | (uint)a;
+            edgeUse[packed] = edgeUse.TryGetValue(packed, out int uses) ? uses + 1 : 1;
+        }
+    }
+
+    /// <summary>
+    /// Creates the ArrayMesh and node from the worker-computed arrays. Cheap; the
+    /// 20-72 ms shading-array computation already ran on a worker thread.
+    /// </summary>
+    private void CreateNode(Vector2I key, TileMesh data)
+    {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = outVertices;
-        arrays[(int)Mesh.ArrayType.Normal] = outNormals;
-        arrays[(int)Mesh.ArrayType.TexUV] = outUv;
-        arrays[(int)Mesh.ArrayType.TexUV2] = outUv2;
-        arrays[(int)Mesh.ArrayType.Index] = outIndices;
+        arrays[(int)Mesh.ArrayType.Vertex] = data.Vertices;
+        arrays[(int)Mesh.ArrayType.Normal] = data.Normals;
+        arrays[(int)Mesh.ArrayType.TexUV] = data.Uv;
+        arrays[(int)Mesh.ArrayType.TexUV2] = data.Uv2;
+        arrays[(int)Mesh.ArrayType.Index] = data.Indices;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         var node = new MeshInstance3D
@@ -234,16 +306,10 @@ internal sealed partial class WaterwayStreamer : Node3D
             MaterialOverride = _material,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
+        if (_fadeToMask)
+            node.SetInstanceShaderParameter("fade_to_bank_mask", true);
         AddChild(node);
         _meshes.Add(key, node);
-
-        void AddEdge(int a, int b)
-        {
-            long packed = a < b
-                ? ((long)a << 32) | (uint)b
-                : ((long)b << 32) | (uint)a;
-            edgeUse[packed] = edgeUse.TryGetValue(packed, out int uses) ? uses + 1 : 1;
-        }
     }
 
     private static void FillHeightGaps(float[] height, bool[] filled)

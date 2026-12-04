@@ -27,6 +27,7 @@ public sealed class StructureObstacleField : IObstacleField
     private readonly Dictionary<long, LinkedListNode<long>> _lruNodes = new();
     private readonly IGroundSurface _ground;
     private readonly Func<double, double, bool>? _excluded;
+    private readonly IStructureBuildingFilter? _buildingFilter;
     private readonly ObstacleIndex _landmarks;
     private readonly List<string> _regionOrder;
     private readonly int _landmarkCount;
@@ -165,13 +166,14 @@ public sealed class StructureObstacleField : IObstacleField
 
     private StructureObstacleField(Dictionary<string, Region> regions, List<string> order,
         Dictionary<long, List<CellEntry>> catalog, IGroundSurface ground,
-        Func<double, double, bool>? excluded)
+        Func<double, double, bool>? excluded, IStructureBuildingFilter? buildingFilter)
     {
         _regions = regions;
         _regionOrder = order;
         _catalog = catalog;
         _ground = ground;
         _excluded = excluded;
+        _buildingFilter = buildingFilter;
         CellSize = 2000.0;
         if (order.Count > 0)
         {
@@ -215,7 +217,11 @@ public sealed class StructureObstacleField : IObstacleField
     /// installed, so callers fall back to <see cref="NoObstacles"/>.
     /// </summary>
     public static StructureObstacleField? Discover(string terrainRoot, IGroundSurface ground,
-        Func<double, double, bool>? excluded = null)
+        Func<double, double, bool>? excluded = null) =>
+        Discover(terrainRoot, ground, excluded, null);
+
+    public static StructureObstacleField? Discover(string terrainRoot, IGroundSurface ground,
+        Func<double, double, bool>? excluded, IStructureBuildingFilter? buildingFilter)
     {
         if (!Directory.Exists(terrainRoot))
         {
@@ -311,7 +317,7 @@ public sealed class StructureObstacleField : IObstacleField
             order.Add(region.Id);
         }
 
-        return new StructureObstacleField(byId, order, catalog, ground, excluded);
+        return new StructureObstacleField(byId, order, catalog, ground, excluded, buildingFilter);
     }
 
     /// <summary>Loads the cells within <paramref name="radius"/> metres so the tick does no I/O.</summary>
@@ -420,7 +426,7 @@ public sealed class StructureObstacleField : IObstacleField
             double originEast = entry.X * CellSize;
             double originNorth = entry.Y * CellSize;
             boxes.AddRange(StructureObstacles.FromCell(data, originEast, originNorth,
-                _ground, _excluded));
+                _ground, _excluded, _buildingFilter));
         }
 
         var built = new ObstacleIndex(boxes.ToArray(), 32.0);

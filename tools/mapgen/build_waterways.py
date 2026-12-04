@@ -303,6 +303,7 @@ def main():
                         help="print the N named channels with the most mapped length")
     parser.add_argument("--topology-only", action="store_true", help="report connectivity without writing mesh tiles")
     parser.add_argument("--cache", type=Path, default=CACHE / "osm")
+    parser.add_argument("--scratch", type=Path, help="directory for temporary OSM node indexes")
     args = parser.parse_args()
     regions = [load_theatre(name) for name in args.region]
     entries = {}
@@ -328,7 +329,9 @@ def main():
             parser.error(f"missing or incorrect pinned extract: {path}")
         paths.append(path)
     args.output.mkdir(parents=True, exist_ok=False)
-    nodes, ways, areas, coastlines = read_extracts(paths, extent.buffer(3000), args.output)
+    if args.scratch is not None:
+        args.scratch.mkdir(parents=True, exist_ok=True)
+    nodes, ways, areas, coastlines = read_extracts(paths, extent.buffer(3000), args.scratch or args.output)
     # Unlike a local region DEM, Europe's 2 km overview must be the last fallback.
     dem = HeightSource("europe-1944", include_region=False)
     if not dem.sources:

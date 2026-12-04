@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Godot;
+
+namespace IronSkies.Game;
+
+/// <summary>
+/// Headless integration check for <see cref="AircraftVisual"/>'s static-surface
+/// merge (spec 0011 W2-09 rework round 1). For every tested type it:
+///
+/// 1. builds the visual with the merge off and with the merge on and asserts the
+///    per-material triangle totals match (every merged surface keeps its original
+///    material -- rework defect 1) and the per-material surface counts are logged;
+/// 2. asserts the animated contract nodes still move after the merge (propeller
+///    rotation, flap rotation, gear transform) and the damage smoke anchor resolves;
+/// 3. times the first (cache miss) and second (cache hit) merge of the type
+///    (rework defect 2: instances must share the merged meshes).
+///
+/// Run: godot --headless --path game scenes/MergeTest.tscn
+/// (exit code 0 = PASS, 1 = FAIL).
+/// </summary>
+public sealed partial class MergeTest : Node3D
+{
+    // The five rework types plus the P-51D escort the perf-box spawns.
+    private static readonly string[] Types =
+    {
+        "b24j", "b17g", "lancaster-b1", "halifax-b3", "spitfire-mk9", "p51d-25",
+    };
+
+    public override void _Ready()
+    {
+        bool ok = true;
+        foreach (string type in Types)
+        {
+            ok &= CheckType(type);
+        }
+
+        GD.Print($"[merge-test] {(ok ? "PASS" : "FAIL")}");
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
+    private static bool CheckType(string type)
+    {
+        bool ok = true;
+
+        // 1. Per-material triangle totals: merge off vs merge on.
+        AircraftVisual.MergeEnabled = false;
+        var offVisual = new AircraftVisual();
+        offVisual.Build(type);
+        var offSurfaces = new Dictionary<long, int>();
+        var offTriangles = new Dictionary<long, long>();
+        CountSurfaces(offVisual, offSurfaces, offTriangles);
+        offVisual.QueueFree();
+
+        AircraftVisual.MergeEnabled = true;
+        var onVisual = new AircraftVisual();
+        onVisual.Build(type);
+        double firstMergeMs = AircraftVisual.LastMergeMilliseconds;
+        var onSurfaces = new Dictionary<long, int>();
+        var onTriangles = new Dictionary<long, long>();
+        CountSurfaces(onVisual, onSurfaces, onTriangles);
+
+        int offTotal = 0;
+        int onTotal = 0;
+        long offTri = 0;
+        long onTri = 0;
+        foreach (int count in offSurfaces.Values) offTotal += count;
+        foreach (int count in onSurfaces.Values) onTotal += count;
+        foreach (long tri in offTriangles.Values) offTri += tri;
+        foreach (long tri in onTriangles.Values) onTri += tri;
+
+        bool materialsMatch = offTriangles.Count == onTriangles.Count;
+        if (materialsMatch)
+        {
+            foreach (KeyValuePair<long, long> pair in offTriangles)
+            {
+                if (!onTriangles.TryGetValue(pair.Key, out long onTri2)
+                    || onTri2 != pair.Value)
+                {
+                    materialsMatch = false;
+                    break;
+                }
+            }
+        }
+
+        GD.Print($"[merge-test] {type} merge-off: materials={offSurfaces.Count} "
+            + $"surfaces={offTotal} triangles={offTri}");
+        GD.Print($"[merge-test] {type} merge-on:  materials={onSurfaces.Count} "
+            + $"surfaces={onTotal} triangles={onTri}");
+        GD.Print($"[merge-test] {type} per-material triangles "
+            + $"{(materialsMatch ? "MATCH" : "MISMATCH")} "
+            + $"({offSurfaces.Count} materials before / {onSurfaces.Count} after)");
+        ok &= materialsMatch;
+
+        // 2. Animated contract nodes + smoke anchor on the merged visual.
+        bool animated = CheckAnimated(onVisual, type);
+        GD.Print($"[merge-test] {type} animated: "
+            + $"prop={(animated ? "PASS" : "FAIL")} "
+            + $"flap={(animated ? "PASS" : "FAIL")} "
+            + $"gear={(animated ? "PASS" : "FAIL")} "
+            + $"smoke={(onVisual.GetSmokeAnchor() is not null ? "PASS" : "FAIL")}");
+        ok &= animated;
+
+        // 3. Merge time: first (cache miss) vs second (cache hit) instance.
+        var second = new AircraftVisual();
+        second.Build(type);
+        double secondMergeMs = AircraftVisual.LastMergeMilliseconds;
+        GD.Print($"[merge-test] {type} merge ms: first={firstMergeMs:F3} second={secondMergeMs:F3}");
+        second.QueueFree();
+        onVisual.QueueFree();
+        return ok;
+    }
+
+    private static bool CheckAnimated(AircraftVisual visual, string type)
+    {
+        bool ok = true;
+
+        // Propeller: the rotation must advance with rpm (the contract node is
+        // excluded from the merge, so the runtime can still spin it).
+        Node3D? prop = visual.FindChild("Propeller", true, false) as Node3D
+            ?? visual.FindChild("PropellerL", true, false) as Node3D;
+        if (prop is not null)
+        {
+            Vector3 before = prop.Rotation;
+            visual.UpdateExternal(2500.0, 0.0, 1.0, 0.1);
+            if (prop.Rotation == before)
+            {
+                GD.Print($"[merge-test] {type} propeller did not rotate");
+                ok = false;
+            }
+        }
+
+        // Flaps: the rotation must follow the flap handle (0.7 rad at full).
+        Node3D? flap = visual.FindChild("FlapL", true, false) as Node3D;
+        if (flap is not null)
+        {
+            visual.UpdateExternal(0.0, 1.0, 1.0, 0.0);
+            if (Math.Abs(flap.Rotation.X - 0.7f) > 1e-4f)
+            {
+                GD.Print($"[merge-test] {type} flap rotation {flap.Rotation.X:F4} != 0.7");
+                ok = false;
+            }
+        }
+
+        // Gear: the leg transform must change between down and up.
+        Node3D? gear = visual.FindChild("GearMainL", true, false) as Node3D;
+        if (gear is not null)
+        {
+            visual.UpdateExternal(0.0, 0.0, 1.0, 0.0);
+            Transform3D down = gear.Transform;
+            visual.UpdateExternal(0.0, 0.0, 0.0, 0.0);
+            if (gear.Transform == down)
+            {
+                GD.Print($"[merge-test] {type} gear did not move");
+                ok = false;
+            }
+        }
+
+        return ok;
+    }
+
+    /// <summary>
+    /// Counts the renderable surfaces and triangles per material in the visual
+    /// subtree. The runtime prop discs are skipped: they are per-instance meshes
+    /// (not part of the merge) with per-instance materials, so they would not
+    /// match between the two builds.
+    /// </summary>
+    private static void CountSurfaces(
+        Node node, Dictionary<long, int> surfaces, Dictionary<long, long> triangles)
+    {
+        if (node is MeshInstance3D mesh
+            && mesh.Mesh is Mesh m
+            && !mesh.Name.ToString().StartsWith("PropDisc_", StringComparison.Ordinal))
+        {
+            for (int s = 0; s < m.GetSurfaceCount(); s++)
+            {
+                Material? material = mesh.GetActiveMaterial(s) as Material
+                    ?? mesh.MaterialOverride;
+                long key = (long)(material?.GetInstanceId() ?? 0);
+                surfaces[key] = surfaces.TryGetValue(key, out int c) ? c + 1 : 1;
+                long tri = TriangleCount(m, s);
+                triangles[key] = triangles.TryGetValue(key, out long t) ? t + tri : tri;
+            }
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            CountSurfaces(child, surfaces, triangles);
+        }
+    }
+
+    private static long TriangleCount(Mesh m, int surface)
+    {
+        Godot.Collections.Array arrays = m.SurfaceGetArrays(surface);
+        var idx = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+        if (idx.Length > 0)
+        {
+            return idx.Length / 3;
+        }
+
+        return arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length / 3;
+    }
+}

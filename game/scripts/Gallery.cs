@@ -90,6 +90,11 @@ public sealed partial class Gallery : Node3D
 
     public override void _Ready()
     {
+        // --no-merge renders the pre-merge baseline (spec 0011 W2-09 rework): the
+        // same camera and views with the static-surface merge disabled, so the
+        // merge-on/off renders can be compared per pixel.
+        AircraftVisual.MergeEnabled = !HasFlag("--no-merge");
+
         BuildEnvironment();
         BuildGround();
         BuildCamera();

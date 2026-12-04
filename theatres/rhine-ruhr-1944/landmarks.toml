@@ -157,6 +157,8 @@ model_heading_deg = 80.45
 
 [[landmark]]
 id = "aachen-cathedral"
+model = "aachen-cathedral"
+model_heading_deg = 84.23
 name = "Aachener Dom"
 kind = "church"
 source = "osm"

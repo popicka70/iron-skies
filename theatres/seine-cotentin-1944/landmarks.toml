@@ -13,6 +13,8 @@
 
 [[landmark]]
 id = "bayeux-cathedral"
+model = "bayeux-cathedral"
+model_heading_deg = 116.43
 name = "Cathédrale Notre-Dame de Bayeux"
 kind = "cathedral"
 source = "osm"

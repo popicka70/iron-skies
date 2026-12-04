@@ -7,7 +7,7 @@ import bpy
 from mathutils import Vector
 
 from aircraft_common import (
-    box, cylinder, cylinder_between, export_glb, image_material, join_meshes,
+    box, cylinder, cylinder_between, export_glb, image_material, join_cockpit_meshes,
     material, mesh_object, new_collection, reset_scene, tube_from_points,
 )
 from build_spitfire_cockpit import bake_contact_ao
@@ -162,12 +162,16 @@ class Cockpit:
     def export(self, output: Path):
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
-        self.live.append(join_meshes("GaugeGlazing", self.covers, self.group))
+        self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))
         for obj in list(self.group.objects):
             bpy.context.view_layer.objects.active = obj
             for mod in list(obj.modifiers):
                 bpy.ops.object.modifier_apply(modifier=mod.name)
-        structure = join_meshes("CockpitStructure", [o for o in self.group.objects if o not in self.live], self.group)
+        structure = join_cockpit_meshes(
+            "CockpitStructure",
+            [o for o in self.group.objects if o not in self.live],
+            self.group,
+        )
         bake_contact_ao(structure)
         triangles = 0
         surfaces = 0

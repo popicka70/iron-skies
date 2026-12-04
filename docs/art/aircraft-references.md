@@ -160,11 +160,17 @@ continues to y = -1.78 m. The asset metadata now selects `Malcolm hood`.
 ### Hero cockpit (spec 0016)
 
 Late G-6 with the side-hinged **Erla Haube**, rear clear armour and Revi 16 B.
-The installed exterior defines the sill and crown stations. The inside view
-uses flat roof/side panels, straight bows and a heavily framed windscreen
-instead of the exterior's silhouette loft; the exterior frame triangles are
-only split into a separate node. The museum R3 informs equipment shapes,
-not canopy geometry.
+The installed exterior defines the sill and crown stations and now uses the
+same panelled cross-section as the high-resolution inside view: flat roof/side
+panels, continuous straight bows and a heavily framed windscreen. The
+museum R3 primarily informs equipment shapes rather than overall dimensions.
+
+The selected canopy cross-section is angular: flat side panels leaning inward,
+a shallow nearly flat crown with small corner radii, and a flat armoured
+windscreen plus flat quarter panes. The 7./JG 108 wartime Erla-Haube photograph
+below is the period shape source; the Smithsonian Eric Long G-6/R3 cockpit
+photograph corroborates the internal trapezoid and corner transitions. The
+earlier framed/birdcage hood is not modelled by this late G-6 fit.
 
 | Source | Use | Ships |
 | --- | --- | --- |
