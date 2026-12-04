@@ -77,14 +77,22 @@ The matching-source 30 m tiles, box-resampled to 535×535, differed from the
 installed originals by at most 0.14/255 mean luma and 0.77/255 median luma.
 The mean exposure already matches, so no additional gain was applied.
 
-**Install all five tiles for the sharper mid band.** In the [matched 12 km source
-crops](ortho-120m-vs-30m.jpg), the London photo resolves street and river shapes,
-Paris resolves its street grid and Seine banks, and Normandy resolves individual
-fields. The mean absolute horizontal luma step on the displayed 540×310 crops
-rose from 1.06 to 5.85/255 in London, 0.91 to 5.30/255 in Paris, and 1.42 to
-3.77/255 in Normandy. Each crop's mean luma changed by less than 0.45/255.
-This isolates the imagery difference; it is not an in-engine A/B. The lighting,
-structure, and imagery fallback fixes still work with the 120 m bundle.
+**Use all five tiles for the sharper mid band; keep them optional.** The in-engine
+[imagery-only A/B](autopilot-ortho-control.jpg) uses the same final code, 2,743 m
+west-facing chase camera and autopilot on both sides. Over London, neighbourhood
+and field texture connects the foreground roofs to the Thames bends instead of
+melting into blur; bright blotches still stand out. Over Paris, more of the street
+pattern and riverside park texture carries into the distance, but the pale city
+blocks are still prominent. Over the bocage, the finer field pattern is obvious;
+the bright blue coastal strip at the right is present with either tile set.
+The lighting, structure and fallback fixes work without these tiles, but do not
+give the same mid-distance sharpness.
+
+The [matched 12 km source crops](ortho-120m-vs-30m.jpg) isolate imagery detail
+from the renderer. The mean absolute horizontal luma step on the displayed
+540×310 crops rose from 1.06 to 5.85/255 in London, 0.91 to 5.30/255 in Paris,
+and 1.42 to 3.77/255 in Normandy. Each crop's mean luma changed by less than
+0.45/255.
 
 ## Close river banks
 
