@@ -395,6 +395,13 @@ def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sam
     return tiles, written
 
 
+def inland_tiles(tiles, coastlines, margin):
+    coast = STRtree(coastlines)
+    return [[x, y] for x, y in tiles if not coast.query(
+        box(x * TILE - margin, y * TILE - margin, (x + 1) * TILE + margin, (y + 1) * TILE + margin),
+        predicate="intersects").size]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--region", action="append", required=True, help="structures lock to read")
@@ -407,7 +414,11 @@ def main():
     parser.add_argument("--topology-only", action="store_true", help="report connectivity without writing mesh tiles")
     parser.add_argument("--cache", type=Path, default=CACHE / "osm")
     parser.add_argument("--scratch", type=Path, help="directory for temporary OSM node indexes")
+    parser.add_argument("--coast-buffer-m", type=int, default=TILE,
+                        help="coastline uncertainty margin before marking a tile inland (default: 8000)")
     args = parser.parse_args()
+    if not 0 <= args.coast_buffer_m <= TILE:
+        parser.error("--coast-buffer-m must be in [0, 8000]")
     regions = [load_theatre(name) for name in args.region]
     entries = {}
     for region in regions:
@@ -459,13 +470,11 @@ def main():
     tiles, size = write_tiles(args.output, extent, banks, lakes, lake_heights, chains, heights,
                               dem, docks=docks, engineered=[*engineered, *ports], cities=cities,
                               bars=bars)
-    coast = STRtree(coastlines)
-    inland = [[x, y] for x, y in tiles if not coast.query(
-        box((x - 1) * TILE, (y - 1) * TILE, (x + 2) * TILE, (y + 2) * TILE),
-        predicate="intersects").size]
     manifest = {
         "version": 1, "crs": CRS, "origin": [ORIGIN_EASTING, ORIGIN_NORTHING],
-        "tileSize": TILE, "tiles": tiles, "inlandTiles": inland, "sources": list(entries.values()),
+        "tileSize": TILE, "tiles": tiles,
+        "inlandTiles": inland_tiles(tiles, coastlines, args.coast_buffer_m),
+        "sources": list(entries.values()),
         "connectivity": topology,
     }
     (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

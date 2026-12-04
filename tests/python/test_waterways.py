@@ -6,12 +6,12 @@ import tempfile
 import unittest
 from argparse import ArgumentTypeError
 
-from shapely import Polygon, Point, box
+from shapely import LineString, Polygon, Point, box
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "mapgen"))
 
 from build_waterways import (build_profiles, chain_names, connectivity,
-                             engineered_edge, round_dock, water_kind, write_tiles)
+                             engineered_edge, inland_tiles, round_dock, water_kind, write_tiles)
 from check_water_seams import edges, read_tile, seam, spans
 from review_water import parse_point
 from river_geometry import channel_width, merge_ways, smooth_line, smooth_profile
@@ -120,6 +120,12 @@ class HydrographyTests(unittest.TestCase):
         self.assertLess(curved.boundary.distance(Point(50, 0)), 0.01)
         narrow_entrance = dock.union(box(100, 24, 120, 26)).union(box(120, 0, 200, 50))
         self.assertTrue(round_dock(narrow_entrance).covers(Point(110, 25)))
+
+    def test_inland_margin_unmasks_only_a_tile_away_from_the_coast(self):
+        coastline = LineString([(0, 10000), (16000, 10000)])
+        tiles = [[0, 0], [0, 1]]
+        self.assertEqual(inland_tiles(tiles, [coastline], 8000), [])
+        self.assertEqual(inland_tiles(tiles, [coastline], 1000), [[0, 0]])
 
     def test_quays_end_at_the_riverbank_and_do_not_wall_off_tile_seams(self):
         river = box(7940, 100, 8060, 160)
