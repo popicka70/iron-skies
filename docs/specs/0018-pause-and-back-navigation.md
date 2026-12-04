@@ -36,7 +36,7 @@ controls to the server.
 
 1. [x] Specify the work and the verification gates.
 2. [x] Add testable fixed-step pause and UI back-navigation state.
-3. [ ] Add the single-player pause menu, restart and preselected launcher return.
+3. [x] Add the single-player pause menu, restart and preselected launcher return.
 4. [ ] Add the multiplayer menu, held controls and clean disconnect.
 5. [ ] Complete the launcher/gallery Back audit and document `docs/ui.md`.
 6. [ ] Capture all screens at 1280×720 and run the required gates.
@@ -79,4 +79,5 @@ controls to the server.
 
 - 2026-12-04 — uncommitted — define pause menus, back-navigation audit and proof gates.
 - 2026-12-04 — 021496d — define pause menus, back-navigation audit and proof gates.
-- 2026-12-04 — uncommitted — add pause-aware fixed-step and launcher navigation state.
+- 2026-12-04 — 7f1fb03 — add pause-aware fixed-step and launcher navigation state.
+- 2026-12-04 — uncommitted — add the deterministic single-player pause menu.

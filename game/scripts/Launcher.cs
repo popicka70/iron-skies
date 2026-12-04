@@ -110,7 +110,12 @@ public sealed partial class Launcher : Control
         BuildUi();
         StartScan();
 
-        if (HasFlag("--open-settings"))
+        if (LaunchConfig.OpenSinglePlayerSetup)
+        {
+            LaunchConfig.OpenSinglePlayerSetup = false;
+            ShowSinglePlayer();
+        }
+        else if (HasFlag("--open-settings"))
         {
             ShowSettings();
         }
