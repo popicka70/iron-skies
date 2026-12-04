@@ -38,8 +38,8 @@ and overlays.
 | Bf 109 K-4 | Ring-fitted Erla Haube, K-4 MW 50 panel, centreline Revi 16 B; 120,371 triangles, 43 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; visual proof reviewed |
 | Fw 190 A-8 | Late blown canopy, flat internal armoured windscreen, opaque head armour, centreline Revi 16 B; 80,486 triangles, 38 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Fw 190 D-9 | Late blown canopy, D-9 interior offset, flat internal armoured windscreen, centreline Revi 16 B; 70,766 triangles, 38 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
-| P-51D-25 | Frameless sliding bubble, K-14A; 73,249 triangles, 40 GLB surfaces, one 2K atlas | Render and runtime checks passed |
-| P-47D-25 | Early bubble hood, N-9 fixed reflector; 72,634 triangles, 39 GLB surfaces, one 2K atlas | Render and runtime checks passed |
+| P-51D-25 | Frameless sliding bubble, K-14A; 67,345 triangles, 40 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
+| P-47D-25 | Early bubble hood, N-9 fixed reflector; 65,658 triangles, 38 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Typhoon Mk Ib | Late sliding bubble hood, RAF Mk II reflector; 48,239 triangles, 40 GLB surfaces, one 2K atlas | Render and runtime checks passed |
 | Tempest V | Sliding bubble hood, flat windscreen, Hawker panel and Gyro Gunsight Mk II; 253,702 triangles, 40 GLB surfaces, one 2K atlas | Round 2 review |
 
@@ -76,6 +76,9 @@ and overlays.
 8. [x] Drive the Fw 190 A-8/D-9 geometry-fix round from the ranked gate: fit
    every pane, frame and mount, put both Revi 16 B assemblies on the pilot-eye
    centreline, retain the shipped exterior loft, and re-run the owner-eye review.
+9. [x] Drive the P-51D-25/P-47D-25 geometry-fix round from the ranked gate:
+   preserve the shipped bubble-canopy lofts, fit every pane/frame/mount and
+   correct the P-47 panel orientation, then re-run the owner-eye review.
 
 ## Geometry gate
 
@@ -232,6 +235,79 @@ the +5% comparison cap. G-6/K-4 cockpit smoke, 635 .NET tests, 437 Python
 tests, the game build and licence check passed. Takeoff remained byte-identical:
 A-8 **812 m**, tick **5658**, hash **182EE44946A04D0F**; D-9 **724 m**, tick
 **5191**, hash **F6CA00E3C826E558**.
+
+### P-51D-25/P-47D-25 geometry-fix round — 2026-12-04
+
+The exterior checks kept both builders unchanged. The Mustang still has the
+low, frameless sliding bubble with the separate flat armoured front pane, and
+the Thunderbolt retains the broad early bubble and swept windscreen. The cited
+pilot's-manual/source record in
+[`aircraft-references.md`](../art/aircraft-references.md#north-american-p-51d-25-mustang)
+and the P-47 D-25 bubble confirmation did not justify a canopy-object rewrite;
+only the cockpit GLBs were changed.
+
+The P-51's 18 defects are now **0**. Its hood and armour use the exterior's
+exact 18 stations, the armoured pane is sampled at the windscreen/bow ring,
+and the rail is a continuous swept member rather than a deep sheet
+(`build_p51d_cockpit.py:34`). Armour glazing improves **29.03 → 1.90 mm** and
+the hood/armour mount **17.53 → 1.57 mm**. The visor is moved back inside the
+shell, the rubber seal stops above the sill, and the visor, seal and track
+penetrations are gone (`:78`). Rail section depth is **48.21 → 4.66 mm**.
+Release bosses/pins, lever spindles, pedal ribs, hose saddles and console clamps
+provide physical support for every formerly floating part (`:169`, `:201`,
+`:236`, `:242`, `:252`). The K-14A remains within the eye line at
+**10.00 mm lateral / 2.50 mm vertical**. There is no TOML exception.
+
+The P-47's 11 defects are now **0**. Interpolating every armoured-pane vertex
+between the exterior's 18 canopy stations removes the flat-chord mismatch
+(`build_p47d_cockpit.py:23,47`); glazing is **12.61 → 0.00 mm** and the
+hood/armour mount is **3.35 mm**. The 55.14° panel reading was not a real
+55° rotation: the floorboard, horizon ball and horizontal upper deck were
+classified as panel material and dominated the normal sum. The backing is now
+structure and the black forward instrument-panel face is carried on a broad
+2 mm mounting web (`:101-106`), giving **55.14 → 16.88°**. The first implementation
+put that face behind its olive support and regressed the pilot view; the
+reworked face is now ahead of the support while the gauges remain ahead of both.
+The black finish is cited to the period AN 01-65BC-1A cockpit diagrams,
+cross-checked against the registered DCS figure 43
+([source record](../art/aircraft-references.md#republic-p-47d-25-re-thunderbolt)).
+Flanges/rails are continuous sweeps,
+the rear seal is not duplicated, the closure is inset, and wiring/handles have
+real spindles and saddles (`:173`, `:225`, `:267`). Rail depth is
+**41.70 → 4.66 mm**. The revised TOML corrects the flange name from
+`Inner perimeter flange*` to `Inner flange*`; thresholds and exceptions are
+unchanged.
+
+The parent/final authored-part material audit found **zero shared P-51D
+colour assignments changed**. P-47D has exactly three intentional shared
+material changes, all to prevent non-panel structure from contaminating the
+normal: `Deep heelboard` `CockpitCrackle → CockpitPaint`,
+`Forged instrument support` `CockpitBlind → CockpitPaint`, and
+`Upper deck under windscreen` `CockpitCrackle → CockpitPaint`. The original
+black stepped panel was split into an olive structural support plus a new
+black `CockpitCrackle` front face and mounting web. All other P-47D shared
+parts retained their material assignments; added brackets/saddles are new
+geometry rather than recolours.
+
+The left/right owner-eye pairs in
+[`us-fix/`](../media/cockpits/us-fix/) show the parent and final at ground,
+straight, 25° bank and sun-ahead/behind headings. The Mustang's panel remains
+readable and its frames are smooth and seated; the visor and rails no longer
+project through the skin. The Thunderbolt's panel changes most visibly: the
+dash faces the eye squarely rather than reading as a skewed set of good
+components, and the top bow/side rails stay continuous in bank. Fine dark
+gauge marks remain the accepted daylight/backlight limitation. Exterior
+front, front-3/4 and starboard-side captures show the unchanged bubble
+canopies; no exterior builder, LOD, blueprint or impostor changed.
+
+Matched 1280×720 hero-cockpit telemetry against `9ccd240` measured
+P-51 **6.25 → 6.25 ms (0.00%)**, **448 draws**, primitives
+**761,817 → 751,824**; P-47 **6.25 → 6.25 ms (0.00%)**, draws
+**461 → 460**, primitives **808,373 → 801,397**. Both pass the brief's
+5% cap. Both cockpit smoke tests passed. Takeoff remained byte-identical:
+P-51 **600 m**, tick **4623**, hash **AE27AF53C150EA0C**; P-47
+**1169 m**, tick **8068**, hash **70A87CAE539A105F**. The final proof ran
+651 .NET tests, 439 Python tests, the game build and licence check.
 
 ## Acceptance and verification
 
@@ -489,10 +565,11 @@ come from the sun, and the dials do not emit light.
    accepted bar. The five-fighter rollout and Tempest fit refresh are complete;
    the texture-led pass remains separate.
 2. Bind actual pressure readings when the flight model exposes them.
-3. Continue the all-cockpit geometry baseline for the other eight aircraft;
+3. Continue the all-cockpit geometry baseline for the remaining aircraft;
    use the JSON centroids and inside-cockpit part crops rather than visual
    confidence alone. Bf 109 G-6/K-4 and Fw 190 A-8/D-9 are closed at zero
-   defects; continue with the next ranked fighter.
+   defects; P-51D-25 and P-47D-25 are closed at zero; continue with the
+   next ranked fighter, Typhoon Mk Ib.
 
 ## Changelog
 
@@ -538,3 +615,6 @@ come from the sun, and the dials do not emit light.
   sweeps; regenerate LOD0/1/2 and impostor without changing blueprint IoU.
 - 2026-12-04 — `3ed0b73`, `db82036` — fit all 18 A-8 and 18 D-9 geometry
   defects, centre the Revi assemblies, and pass both final gates at zero.
+- 2026-12-04 — `a4557ce`, `4a52d13` — fit all 18 P-51D-25 and 11
+  P-47D-25 geometry defects, correct the P-47 panel normal, preserve both
+  exterior bubbles and close both final gates at zero.

@@ -480,7 +480,7 @@ D-30 diagrams inform layout where shared, not the sight selection.
 
 | Source | Use | Ships |
 | --- | --- | --- |
-| USAAF, [AN 01-65BC-1A, *Pilot's Flight Operating Instructions for P-47D-25 through D-35*](https://everyspec.com/ARMY/ARMY-General/P-47D-25--35_AIRCRAFT_PILOTS_OPERATING_INSTRUCTIONS_1945_57084/), 25 Jan 1945 | Block-specific pilot's handbook bibliographic reference | no |
+| USAAF, [AN 01-65BC-1A, *Pilot's Flight Operating Instructions for P-47D-25 through D-35*](https://everyspec.com/ARMY/ARMY-General/P-47D-25--35_AIRCRAFT_PILOTS_OPERATING_INSTRUCTIONS_1945_57084/), 25 Jan 1945 | Block-specific pilot's handbook reference; cockpit diagrams establish the dark, black instrument-panel face against the green interior | no |
 | Eagle Dynamics, [*P-47D Flight Manual*](https://cdn.akamai.steamstatic.com/steam/apps/1120304/manuals/DCS_P-47D_Flight_Manual_EN.pdf), fig. 43 and cockpit controls section | Secondary D-30 cross-check for the stepped dash, deep footwell and power and cooling controls | no |
 | USAAF/NARA, [Gabreski in the cockpit of his P-47D, 342-C-K2170](https://commons.wikimedia.org/wiki/File:Francis_S._Gabreski_in_cockpit_of_his_P-47_Thunderbolt,_July_1944_(342-C-K2170).jpg), July 1944 | Period bubble, windscreen framing and sight silhouette | no |
 
