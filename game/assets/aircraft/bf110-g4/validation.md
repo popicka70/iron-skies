@@ -15,8 +15,8 @@ accuracy.
 | Variant | Bf 110 G-4/R6, three-crew night fighter | RAF Museum individual history, W.Nr. 730301 |
 | Wing area | 38.4 m² | Wikipedia / valka (38.4 m²) |
 | Span | 16.27 m | gvsu / brief (53 ft 4 7/8 in) |
-| Length | 12.07 m airframe; 13.05 m over the FuG 220 SN-2 array | brief / valka (41 ft 6 3/4 in, 42 ft 9 3/4 in over the array) |
-| Height | 4.18 m tail-down | Migflug (13 ft 9 in tail down) |
+| Length | 12.07 m airframe; **13.06 m modelled** over the FuG 220 SN-2 array (published 13.05) | brief / valka (41 ft 6 3/4 in, 42 ft 9 3/4 in over the array) |
+| Height | Model 2.375 m fin-top to belly (the drawing's side height) and 3.275 m to the ground on the level gear; the published 4.18 m "tail down" is 0.9 m more than the drawing supports | Migflug (13 ft 9 in) quoted, drawing governs — see Shape |
 | Empty weight (published) | 5,093 kg | valka |
 | Fuel | 1,270 L ≈ 900 kg | valka / Migflug |
 | Normal operational weight | 9,390 kg | valka / Migflug |
@@ -51,6 +51,51 @@ Per-engine full-throttle power curve (PS per engine, altitude m):
 The curve uses the DB 605B take-off rating at sea level because the sim has no
 separate take-off/climb rating. `maxStaticThrustN` is 17,500 N per engine.
 
+## Shape and tail
+
+The 1943 U.S. Navy plate is an H-tail type and is the authority for both views:
+
+- **Twin fins, not one central fin.** The front view draws two vertical posts at
+  the tailplane tips, 3–4 px wide and 27 px tall (0.10–0.13 × 0.88 m at the
+  plate's 30.4 px/m) at ±2.30 m, with the tailplane bar running exactly between
+  their roots; the side view draws the oval fin (root chord s 10.78–11.99 at
+  z 0.645, tip s 11.46–11.55 at z 1.525). The plan view carries the tail strips
+  at the same span station. The model builds FinL/FinR + RudderL/RudderR there
+  (0.12 m thick at the root, 0.10 t/c, outer face flush with the tailplane tip
+  at ±2.33 m) and has no central fin. The first pass read the posts as
+  propeller blades, erased them from the front mask and built a central fin: a
+  3.4 m propeller disc would reach 1.7 m above its hub, the posts reach 0.66 m
+  above the tailplane bar.
+- **SN-2 array on the nose tip, one array.** Four masts in two pairs (45, 135,
+  225 and 315°) splayed 45° in the front view, on 0.20 m struts from the nose
+  cone at s 0.18 m, with the dipole forks 1.03 m ahead of the nose tip: overall
+  length 13.06 m against the published 13.05. The mast roots sit on the
+  fuselage skin: measured gap to the built fuselage surface (BVHTree) 0.67,
+  0.67, 0.69 and 0.69 mm. The first pass had a crossbar at canopy height
+  (z 0.86 m) 0.95 m ahead of the nose, i.e. floating above and behind the nose.
+  The dark second array in the old `top` gallery shot is the array's cast
+  shadow on the apron, not a duplicate mesh (one `Radar` empty, seven children
+  in the GLB node list).
+- **Nose armament.** The four barrels are clustered in the nose front (MG 151/20
+  at ±0.11 m, z +0.18 m; MK 108 at ±0.13 m, z −0.02 m; muzzles 0.14 m ahead of
+  the nose tip); `aircraft.json` muzzles `[4.14, ±0.11, −0.18]` and
+  `[4.14, ±0.13, +0.02]` in the sim body frame. The first pass put them at
+  ±0.20/±0.26 m, outside the 0.09 m nose half-width, so the barrels floated
+  beside the nose.
+- **Height.** The plate's side elevation is 2.38 m fin-top to belly (the model:
+  2.375 m), which puts the fin top 3.275 m above the ground on the 1.75 m
+  main-gear extension. The quoted 4.18 m "tail down" would need a 1.8 m
+  belly-to-ground clearance, roughly twice the drawing's; the drawing governs
+  and the published figure is recorded, not chased (the A-20G precedent).
+- **Front view.** The plate's front elevation puts the wing line ~0.2 m lower
+  relative to the nacelles than its own side view does, so the one-translation
+  front alignment drifts 0.28 m and the model's fin tops read red on the
+  overlay. The front IoU is reported, not chased (lesson 30); side and top are
+  the gated views. The front view's enclosed air pocket between the tailplane
+  bar and the wing (1.5 × 0.4 m per side) is opened with two 3 px slots in the
+  bar so the flood fill does not count it as aircraft, and `fill_holes` is off
+  for the front.
+
 ## Drag changes (including the SN-2 array)
 
 `aero.csv` uses CD0 = **0.0282**. The clean airframe estimate is 0.0245; the
@@ -60,8 +105,9 @@ drag and a 2.4–4 % speed loss, consistent with the cited 15–25 mph / 24–40
 loss. The array is a separate `Radar` object and is hidden from the blueprint
 silhouette score (`score_hide` in `art/aircraft/bf110-g4/blueprint.json`) because
 the 1943 C-1 drawing predates it; the raw silhouette with the array is
-12.99 × 2.38 m and scores side 0.961 / top 0.949, while the accepted airframe
-score (array hidden) is side **0.968** (outline mean 1.8 cm, p95 6.0 cm) / top **0.954**.
+13.06 × 2.38 m and scores side 0.975 / top 0.955, while the accepted airframe
+score (array hidden) is side **0.981** (outline mean 1.1 cm, p95 4.0 cm) / top
+**0.956** (13.9 cm / 34.0 cm) and front 0.877 (reported only).
 
 ## Measured vs published
 
@@ -139,13 +185,16 @@ model), so the distance is reported, not claimed as matched.
 
 | File | Size |
 | --- | ---: |
-| `model/bf110-g4_lod0.glb` | 7.33 MB |
-| `model/textures/bf110_g4_paint_albedo.png` (4K) | 3.81 MB |
-| `model/textures/bf110_g4_camo_normal.png` (4K) | 1.49 MB |
-| `model/textures/bf110_g4_camo_ao.png` (2K) | 1.25 MB |
-| `model/bf110-g4_lod1.glb` / `_lod2.glb` | 0.43 / 0.21 MB |
-| `model/imposter.png` (951 px) | 15 KB |
+| `model/bf110-g4_lod0.glb` | 7.54 MB |
+| `model/textures/bf110_g4_paint_albedo.png` (4K) | 2.80 MB |
+| `model/textures/bf110_g4_camo_normal.png` (4K) | 2.57 MB |
+| `model/textures/bf110_g4_camo_ao.png` (2K) | 1.33 MB |
+| `model/bf110-g4_lod1.glb` / `_lod2.glb` | 0.47 / 0.23 MB |
+| `model/imposter.png` (951 px) | 19 KB |
 | `game/assets/aircraft/bf110-g4/` total | 21 MB (includes the extracted texture copies Godot writes beside the GLB) |
+
+LOD0 is 26,086 triangles (the two fins add ~700, the four-masted array ~600
+against the old crossbar); the twin-engine types run 23–26k.
 
 ## Known gaps
 
@@ -159,10 +208,17 @@ model), so the distance is reported, not claimed as matched.
 - The take-off run is shorter than the published grass figure because of the
   simple propeller/static-thrust model; it is reported, not hidden.
 - The 1943 C-1 drawing is a two-seat day-fighter airframe with a shorter canopy
-  and smaller tail than the G-4; the G-4 canopy rear station, enlarged fin,
-  flame dampers, radar and armament are built from the published arrangement,
-  and the airframe silhouette is scored against the drawing's unchanged
-  wing/tail planform.
+  than the G-4; the G-4 canopy rear station, flame dampers, radar and armament
+  are built from the published arrangement, and the airframe silhouette is
+  scored against the drawing's unchanged wing/tail planform. The tail is no
+  longer a delta: the drawing draws the twin fin/rudder endplates and the model
+  builds them.
+- The drawing's front elevation disagrees with its own side elevation by ~0.2 m
+  in the wing height and ~0.25 m in the fin height, so the front IoU (0.877) is
+  reported and not used to bend the model; the front view also draws the wing
+  with a flatter dihedral than the model's 2.5°.
 - The Radar array is excluded from the blueprint render (declared
   `score_hide`), because the drawing predates it; the with-array raw score is
   reported above.
+- The published 4.18 m overall height is not reproduced (see Shape); the
+  drawing's 2.38 m fin-top-to-belly is.
