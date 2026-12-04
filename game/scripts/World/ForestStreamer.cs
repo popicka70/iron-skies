@@ -32,6 +32,10 @@ public sealed partial class ForestStreamer : Node3D
     private const int MaxMidTotal = 420000;
     private const int NearLodSplit = 350;
     private const double WorkBudgetMs = 3.0;
+    // Stream-stall: the per-frame budget actually used, clamped to the shared
+    // StreamBudget at the start of each _Process (was the fixed WorkBudgetMs, which
+    // summed with the other streamers' budgets past 16.7 ms after a spawn).
+    private static double _frameBudgetMs = WorkBudgetMs;
     private const int SpeciesCount = ForestAssets.SpeciesCount;
 
     private sealed class ForestTileEntry
@@ -401,6 +405,9 @@ public sealed partial class ForestStreamer : Node3D
             return;
         }
 
+        // Stream-stall: clamp this frame's work to the shared per-frame budget.
+        _frameBudgetMs = StreamBudget.Clamp(WorkBudgetMs);
+
         PollLoads();
         StartLoads();
         if (_loadQueue.Count == 0 && _loadingTasks.Count == 0
@@ -426,6 +433,8 @@ public sealed partial class ForestStreamer : Node3D
         {
             double milliseconds = (Stopwatch.GetTimestamp() - start) * 1000.0
                 / Stopwatch.Frequency;
+            StreamBudget.Consume(milliseconds);
+            PerfTrace.AddForest(milliseconds);
             _workFrames++;
             _workFrameCount++;
             _buildMsSum += milliseconds;
@@ -1315,7 +1324,7 @@ public sealed partial class ForestStreamer : Node3D
 
     private static bool Exceeded(long start) =>
         (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency
-        >= WorkBudgetMs;
+        >= _frameBudgetMs;
 
     private static int TileIndex(double value) =>
         (int)Math.Floor(value / TileMeters);

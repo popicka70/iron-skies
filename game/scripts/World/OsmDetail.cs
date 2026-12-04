@@ -434,6 +434,10 @@ public sealed partial class OsmDetail : Node3D
         }
 
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        // Stream-stall: draw this frame's build from the shared per-frame budget so the
+        // OSM detail streamer cannot add to a frame the terrain/far streamers already
+        // filled (the per-subsystem budgets used to sum past 16.7 ms after a spawn).
+        double budget = StreamBudget.Clamp(BuildBudgetMilliseconds);
         while (true)
         {
             if (_activeBuild is null)
@@ -479,12 +483,16 @@ public sealed partial class OsmDetail : Node3D
 
             double spent = (System.Diagnostics.Stopwatch.GetTimestamp() - start)
                 * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-            if (spent >= BuildBudgetMilliseconds)
+            if (spent >= budget)
             {
                 break;
             }
         }
 
+        double frameMs = (System.Diagnostics.Stopwatch.GetTimestamp() - start)
+            * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        StreamBudget.Consume(frameMs);
+        PerfTrace.AddOsm(frameMs);
     }
 
     private bool StepBuild(TileBuild build)
