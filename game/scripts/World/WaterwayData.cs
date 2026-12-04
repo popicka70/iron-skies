@@ -171,6 +171,17 @@ internal sealed class WaterwayData
     internal bool Contains(Vector2I key) => _paths.ContainsKey(key);
     internal bool IsInland(double east, double north) => _inland.Contains(Key(east, north));
 
+    internal bool ClipLegacyRibbon(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
+        Action<Vector3, Vector3, Vector3> emit)
+    {
+        return LegacyRibbonClip.EmitIfClipped(Convert(a), Convert(b), Convert(c), Convert(d),
+            TileSize, (x, y) => Contains(new Vector2I(x, y)),
+            (p, q, r) => emit(new Vector3(p.X, p.Y, p.Z), new Vector3(q.X, q.Y, q.Z),
+                new Vector3(r.X, r.Y, r.Z)));
+
+        static System.Numerics.Vector3 Convert(Vector3 v) => new(v.X, v.Y, v.Z);
+    }
+
     internal (ImageTexture Texture, Vector4 Rect)? CreateInlandMask()
     {
         if (_inland.Count == 0)
