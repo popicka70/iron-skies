@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "mapgen")
 
 from build_waterways import (build_profiles, chain_names, connectivity,
                              water_kind, write_tiles)
-from check_water_seams import seam, spans
+from check_water_seams import edges, seam, spans
 from review_water import parse_point
 from river_geometry import channel_width, merge_ways, smooth_line, smooth_profile
 
@@ -87,6 +87,22 @@ class HydrographyTests(unittest.TestCase):
                     tri = Polygon([vertices[j][:2] for j in indices[i:i + 3]])
                     self.assertFalse(tri.covers(island))
         self.assertEqual(boundaries[0], boundaries[1])
+
+    def test_clipping_preserves_a_shallow_sliver_at_the_tile_boundary(self):
+        # A long shallow bay barely enters the east tile. Simplifying the
+        # clipped polygon can replace its waterline with a diagonal.
+        bank = Polygon([(7950, 100), (8000.25, 100), (8000.10, 220), (7999.75, 300),
+                        (8000.25, 310), (8050, 320), (8050, 400), (7950, 400)])
+        with tempfile.TemporaryDirectory() as output:
+            path = Path(output)
+            write_tiles(path, box(0, 0, 16000, 8000), [bank], [], [], [], [],
+                        lambda x, y: 1)
+            left = edges(path / "0_0.water")[0, 8000]
+            right = edges(path / "1_0.water")[0, 0]
+            sections = list(seam(left, right, [(99, 401)]))
+            self.assertAlmostEqual(sum(b - a for a, b, status, _ in sections if all(status)),
+                                   237.857, places=2)
+            self.assertFalse(any(status[0] != status[1] for _, _, status, _ in sections))
 
     def test_width_units_and_bank_tags(self):
         self.assertAlmostEqual(channel_width({"waterway": "river", "width": "100 ft"}), 30.48)
