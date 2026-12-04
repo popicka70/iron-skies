@@ -230,7 +230,6 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Formation performance | `iron-skies-wt/formation-perf` / `fix/formation-perf` | L ernie | `formation-perf.md` | 36+16 scene 2,877 draw calls (cap 2,500); 36-ship formation run timeout. (Propeller η(J) merged `40201de`: XIV climb +0.2 %) |
 | Startup streaming stall | `iron-skies-wt/stream-stall` / `fix/stream-stall` | L ernie | `stream-stall.md` | seconds 5–9 and 13–18 after a spawn at 33 ms (vsync 30 fps) while streaming; per-subsystem trace, global streaming budget. (S2b gunners merged `3a421fe`: gunner visuals cost 0 ms) |
 | Cockpit geometry gate | `iron-skies-wt/cockpit-geom` / `feature/0016-cockpit-geometry-gate` | P `mai-code-2` (cap 300) | `cockpit-geom.md` | measured checker (glazing fit, frames hug glass, floating islands, skin penetration, eye clearance, symmetry) + baseline for all 10 cockpits; no cockpit fixes |
-| Landmarks batch 3 | `iron-skies-wt/landmarks-w3` / `feature/0010-landmarks-cathedrals` | P+ Sol (cap 1200) | `landmarks-w3.md` | Kölner Dom, Reims, Mont-Saint-Michel, Rouen, Canterbury, Dover Castle, Strasbourg; local bundle copies of the 5 regions |
 | Ar 234 B-2 | `iron-skies-wt/ar234` / `feature/0011-ar234-b2` | C deepseek | `ar234.md` | W2-13, first jet on S3 (validate lapse/ram/throttle flame-out) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
@@ -239,7 +238,7 @@ Queued after these: the original queue is done (London/Paris optional landmarks 
 not started: W2-03 Mosquito FB VI, W2-04 P-38J, W2-07 Me 262 A-1a (tier A — cockpits wait for the owner's cockpit decision), W2-13 Ar 234
 B-2 (tier B). Open follow-ups: Spitfire XIV prop clearance 0.06 m; B-24J column 5 sources; A-20G/He 111/B-26B/Tempest take-off sources;
 S5b smoke puffs; forest canopy soft at 3,000 m; regions outside the 20 structures regions (Iberia, Italy, Scandinavia, Balkans,
-eastern Poland) for water/structures. Owner added Ollama and Copilot credits (2026-12-04): DeepSeek back in use. Spitfire IX Astra probe merged `3421ae2` (2 rounds).
+eastern Poland) for water/structures. Owner added Ollama and Copilot credits (2026-12-04): DeepSeek back in use. Spitfire IX Astra probe merged `3421ae2` (2 rounds). Landmarks batch 3 merged `15a3ca6` (Sol, 2 rounds, 625 credits; bundles of 5 regions installed locally, backups in `~/.cache/iron-skies/backup/`); follow-up: generic buildings/trees partly obscure landmarks (needs normal region rebuilds).
 
 **Owner requests, 2026-12-03 (on the list; order of the queue above unchanged):**
 - **Vegetation / forests** — spec 0017 merged `70eb3c3` (low level strong; 3,000 m canopy soft; packs/upload need the owner); real forests over the whole theatre (OSM `landuse=forest`/`natural=wood` plus a
