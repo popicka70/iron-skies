@@ -263,9 +263,13 @@ def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sam
             if not candidates or tile.area == 0:
                 continue
             footprint = union_all([surfaces[i].intersection(tile) for i in candidates])
+            boundary = tile.boundary
             vertices, indices = {}, []
             for polygon in polygons(footprint):
-                geometry = polygon.simplify(1.0, preserve_topology=True).segmentize(40.0)
+                # Simplifying *after* clipping can erase a long, shallow
+                # sliver on only one side of the border. Keep exact crossings.
+                geometry = (polygon if polygon.intersects(boundary)
+                            else polygon.simplify(1.0, preserve_topology=True)).segmentize(40.0)
                 for triangle in constrained_delaunay_triangles(geometry).geoms:
                     coords = list(triangle.exterior.coords)[:3]
                     if not triangle.exterior.is_ccw:

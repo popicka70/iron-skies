@@ -59,6 +59,10 @@ Godot 4.7 Vulkan Forward+ with:
 - Distance-based normal fading and a subtle screen-space curvature/AO term.
 - Colour layer from Sentinel-2 (10 m) with hand-authored detail near airfields; a
   low-frequency colour-corrected base prevents the "satellite mosaic" look.
+- Rivers use near bank geometry and a far mask rasterized from the same banks.
+  The far shader retains partial pixel coverage and shares the near Fresnel sky
+  response, but uses broad glint instead of unresolved ripples. Both use the
+  scene's distance fog; see [water and rivers](../specs/0014-water-and-rivers.md).
 - Decals for craters, tyre tracks, runway wear, scorch marks.
 
 ## 5. Aircraft
