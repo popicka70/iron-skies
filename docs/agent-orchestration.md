@@ -231,6 +231,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
+| Rivers round 3 | `iron-skies-wt/rivers3` / `feature/0014-rivers-round3` | P+ Sol (cap 1000) | `rivers3.md` | quays/docks vs soft banks, Loire sandbanks/haze, canals and small rivers |
 | Cockpit fix — Typhoon/Tempest | `iron-skies-wt/cockpit-fix-hawker` / `feature/0016-cockpit-fix-hawker` | P `mai-code-2` (cap 450) | `cockpit-fix-hawker.md` | 15 + 19 defects; Tempest panel 84.7° off the eye |
 | P-38J Lightning (round 2 on MAI — DeepSeek hit the Ollama weekly limit again 2026-12-04 14:10) | `iron-skies-wt/p38j` / `feature/0011-p38j` | P `mai-code-2` (cap 450) | `p38j-rework-full.md` | W2-04 exterior/FDM/weapons, pre-loft drawing measurement (Me 262 lesson), column 7 deferred |
 
