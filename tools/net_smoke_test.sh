@@ -41,7 +41,7 @@ if ! grep -q "server listening" "$server_log"; then
 fi
 
 godot --headless --path game scenes/Multiplayer.tscn -- \
-  --connect 127.0.0.1 --port "$port" --net-test 12 >"$client1_log" 2>&1 &
+  --connect 127.0.0.1 --port "$port" --net-test 12 --menu-test >"$client1_log" 2>&1 &
 client1_pid=$!
 
 godot --headless --path game scenes/Multiplayer.tscn -- \
@@ -90,6 +90,13 @@ if ! grep -q "aircraft=spitfire-mk9" "$client1_log" \
   fail=1
 fi
 
+if ! grep -q "multiplayer opened paused=False controlsHeld=True" "$client1_log" \
+  || ! grep -Eq "multiplayer closed ticksAdvanced=[1-9][0-9]*" "$client1_log"; then
+  echo "client menu did not open and close while the simulation kept running:" >&2
+  cat "$client1_log" >&2
+  fail=1
+fi
+
 if ! grep -q "Player 1 joined" "$server_log" || ! grep -q "Player 2 joined" "$server_log"; then
   echo "server did not accept both players:" >&2
   cat "$server_log" >&2
@@ -107,4 +114,4 @@ if [ "$fail" -ne 0 ]; then
   exit 1
 fi
 
-echo "multiplayer smoke test passed (2 clients, 30 Hz snapshots, OSM streaming)"
+echo "multiplayer smoke test passed (2 clients, live in-game menu, 30 Hz snapshots, OSM streaming)"

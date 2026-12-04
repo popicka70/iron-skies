@@ -45,6 +45,8 @@ public sealed partial class Launcher : Control
     private readonly Dictionary<HotasAxis, CheckButton> _hotasInvertChecks = new();
     private readonly Dictionary<HotasAxis, Button> _hotasCalibrateButtons = new();
     private readonly Dictionary<HotasButton, Button> _hotasButtonButtons = new();
+    private readonly Dictionary<string, Button> _startButtons = new();
+    private readonly LauncherNavigation _navigation = new();
     private HotasAxis? _awaitingHotasAxis;
     private HotasButton? _awaitingHotasButton;
     private Button? _hotasBindingButton;
@@ -84,17 +86,7 @@ public sealed partial class Launcher : Control
         }
 
         if (!HasFlag("--host")
-            && (HasFlag("--screenshot") || HasFlag("--air-start") || HasFlag("--strike")
-                || HasFlag("--hunt") || HasFlag("--bombers") || HasFlag("--duel")
-                || HasFlag("--autofire") || HasFlag("--mission-test")
-                || HasFlag("--hunt-test") || HasFlag("--bomber-test")
-                || HasFlag("--damage-test") || HasFlag("--takeoff-test")
-                || HasFlag("--strike-test")
-                || ReadOption("--aircraft") is not null
-                || ReadOption("--loadout") is not null
-                || ReadOption("--theatre") is not null
-                || ReadOption("--record") is not null
-                || ReadOption("--replay") is not null))
+            && LauncherCommandLine.StartsMainScene(OS.GetCmdlineUserArgs()))
         {
             GetTree().CallDeferred("change_scene_to_file", "res://scenes/Main.tscn");
             return;
@@ -110,7 +102,12 @@ public sealed partial class Launcher : Control
         BuildUi();
         StartScan();
 
-        if (HasFlag("--open-settings"))
+        if (LaunchConfig.OpenSinglePlayerSetup)
+        {
+            LaunchConfig.OpenSinglePlayerSetup = false;
+            ShowSinglePlayer();
+        }
+        else if (HasFlag("--open-settings"))
         {
             ShowSettings();
         }
@@ -120,10 +117,12 @@ public sealed partial class Launcher : Control
         }
         else if (HasFlag("--open-keys"))
         {
+            ShowSettings();
             ShowKeys();
         }
         else if (HasFlag("--open-hotas"))
         {
+            ShowSettings();
             ShowHotas();
         }
         else if (HasFlag("--open-singleplayer"))
@@ -360,6 +359,7 @@ public sealed partial class Launcher : Control
             string id = start.Id;
             button.Pressed += () => StartSinglePlayer(id);
             startList.AddChild(button);
+            _startButtons[id] = button;
         }
 
         var note = new Label
@@ -372,12 +372,20 @@ public sealed partial class Launcher : Control
         note.AddThemeColorOverride("font_color", new Color(0.72f, 0.76f, 0.70f));
         content.AddChild(note);
 
+        var configure = new Button
+        {
+            Text = "Aircraft / loadout / theatre",
+            CustomMinimumSize = new Vector2(0.0f, 34.0f),
+        };
+        configure.Pressed += ShowSettings;
+        content.AddChild(configure);
+
         var back = new Button
         {
             Text = "Back",
             CustomMinimumSize = new Vector2(0.0f, 34.0f),
         };
-        back.Pressed += HideSinglePlayer;
+        back.Pressed += Back;
         content.AddChild(back);
     }
 
@@ -412,12 +420,29 @@ public sealed partial class Launcher : Control
 
     private void ShowSinglePlayer()
     {
-        HideSettings();
-        HideMissions();
-        HideKeys();
-        HideHotas();
-        _singleStatus.Text = $"Theatre: {TheatreCatalog.Name(GameSettings.Theatre)}";
-        _singleOverlay.Visible = true;
+        TheatreCatalog.StartLocation? start =
+            TheatreCatalog.FindStartLocation(LaunchConfig.CurrentStartLocation);
+        _singleStatus.Text =
+            $"Aircraft: {GameSettings.PlayerAircraft}  ·  " +
+            $"Loadout: {(string.IsNullOrEmpty(GameSettings.PlayerLoadout) ? "None" : GameSettings.PlayerLoadout)}\n" +
+            $"Weather: {LaunchConfig.Weather}  ·  " +
+            $"Theatre: {TheatreCatalog.Name(GameSettings.Theatre)}  ·  " +
+            $"Start: {start?.Label ?? LaunchConfig.CurrentStartLocation}";
+        foreach ((string id, Button button) in _startButtons)
+        {
+            button.Text = TheatreCatalog.FindStartLocation(id) is { } location
+                ? $"{location.Label}" +
+                  (button.Disabled ? " (not installed)" : "") +
+                  (id == LaunchConfig.CurrentStartLocation ? "  [current]" : "")
+                : id;
+            button.AddThemeColorOverride(
+                "font_color",
+                id == LaunchConfig.CurrentStartLocation
+                    ? new Color(0.85f, 0.93f, 0.78f)
+                    : new Color(0.92f, 0.94f, 0.88f));
+        }
+
+        NavigateTo(LauncherScreen.SinglePlayer);
     }
 
     private void HideSinglePlayer() => _singleOverlay.Visible = false;
@@ -614,11 +639,11 @@ public sealed partial class Launcher : Control
         bottom.AddChild(reset);
         var close = new Button
         {
-            Text = "Close",
+            Text = "Back",
             CustomMinimumSize = new Vector2(0.0f, 30.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
-        close.Pressed += HideHotas;
+        close.Pressed += Back;
         bottom.AddChild(close);
         RefreshHotas();
     }
@@ -728,13 +753,9 @@ public sealed partial class Launcher : Control
 
     private void ShowHotas()
     {
-        HideSettings();
-        HideMissions();
-        HideKeys();
-        HideSinglePlayer();
         CancelHotasCapture();
         RefreshHotas();
-        _hotasOverlay.Visible = true;
+        NavigateTo(LauncherScreen.Hotas);
     }
 
     private void HideHotas()
@@ -815,8 +836,8 @@ public sealed partial class Launcher : Control
         };
         content.AddChild(reset);
 
-        var close = new Button { Text = "Close", CustomMinimumSize = new Vector2(0.0f, 34.0f) };
-        close.Pressed += HideKeys;
+        var close = new Button { Text = "Back", CustomMinimumSize = new Vector2(0.0f, 34.0f) };
+        close.Pressed += Back;
         content.AddChild(close);
     }
 
@@ -830,10 +851,6 @@ public sealed partial class Launcher : Control
 
     private void ShowKeys()
     {
-        HideSettings();
-        HideMissions();
-        HideHotas();
-        HideSinglePlayer();
         foreach ((FlightAction action, Button button) in _keyButtons)
         {
             button.Text = FlightInput.KeyName(action);
@@ -842,7 +859,7 @@ public sealed partial class Launcher : Control
         _keysStatus!.Text = "";
         _rebindAction = null;
         _rebindButton = null;
-        _keysOverlay.Visible = true;
+        NavigateTo(LauncherScreen.Keys);
     }
 
     private void HideKeys()
@@ -942,6 +959,21 @@ public sealed partial class Launcher : Control
         GetViewport().SetInputAsHandled();
     }
 
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        bool back = @event is InputEventKey key && key.Pressed && !key.Echo
+            && (key.Keycode == Key.Escape || key.PhysicalKeycode == Key.Escape);
+        back |= @event is InputEventJoypadButton button && button.Pressed
+            && button.ButtonIndex == JoyButton.Back;
+        if (!back || _navigation.Current == LauncherScreen.MainMenu)
+        {
+            return;
+        }
+
+        Back();
+        GetViewport().SetInputAsHandled();
+    }
+
     private void CancelRebind()
     {
         if (_rebindAction is not null && _rebindButton is not null)
@@ -1003,8 +1035,8 @@ public sealed partial class Launcher : Control
         bomber.Pressed += () => StartMission("bombers");
         content.AddChild(bomber);
 
-        var close = new Button { Text = "Close", CustomMinimumSize = new Vector2(0.0f, 34.0f) };
-        close.Pressed += HideMissions;
+        var close = new Button { Text = "Back", CustomMinimumSize = new Vector2(0.0f, 34.0f) };
+        close.Pressed += Back;
         content.AddChild(close);
     }
 
@@ -1017,11 +1049,7 @@ public sealed partial class Launcher : Control
 
     private void ShowMissions()
     {
-        HideSettings();
-        HideKeys();
-        HideHotas();
-        HideSinglePlayer();
-        _missionsOverlay.Visible = true;
+        NavigateTo(LauncherScreen.Missions);
     }
 
     private void HideMissions()
@@ -1089,9 +1117,9 @@ public sealed partial class Launcher : Control
             AnchorRight = 0.5f,
             AnchorBottom = 0.5f,
             OffsetLeft = -240.0f,
-            OffsetTop = -240.0f,
+            OffsetTop = -320.0f,
             OffsetRight = 250.0f,
-            OffsetBottom = 240.0f,
+            OffsetBottom = 320.0f,
         };
         var style = new StyleBoxFlat
         {
@@ -1110,7 +1138,7 @@ public sealed partial class Launcher : Control
         _settingsOverlay.AddChild(panel);
 
         var content = new VBoxContainer();
-        content.AddThemeConstantOverride("separation", 14);
+        content.AddThemeConstantOverride("separation", 6);
         panel.AddChild(content);
 
         var title = new Label
@@ -1281,8 +1309,8 @@ public sealed partial class Launcher : Control
 
         content.AddChild(new Control { CustomMinimumSize = new Vector2(0.0f, 6.0f) });
 
-        var close = new Button { Text = "Close", CustomMinimumSize = new Vector2(0.0f, 38.0f) };
-        close.Pressed += HideSettings;
+        var close = new Button { Text = "Back", CustomMinimumSize = new Vector2(0.0f, 38.0f) };
+        close.Pressed += Back;
         content.AddChild(close);
     }
 
@@ -1337,11 +1365,6 @@ public sealed partial class Launcher : Control
 
     private void ShowSettings()
     {
-        HideMissions();
-        HideKeys();
-        HideHotas();
-        HideSinglePlayer();
-        _settingsOverlay.Visible = true;
         _volumeSlider.Value = GameSettings.MasterVolume;
         _fullscreenCheck.ButtonPressed = GameSettings.Fullscreen;
         _aircraftOption.Selected = AircraftIndex(GameSettings.PlayerAircraft);
@@ -1357,6 +1380,51 @@ public sealed partial class Launcher : Control
         }
 
         RefreshTheatreStatus();
+        NavigateTo(LauncherScreen.Settings);
+    }
+
+    private void NavigateTo(LauncherScreen screen)
+    {
+        _navigation.Navigate(screen);
+        ApplyScreen();
+    }
+
+    private void Back()
+    {
+        if (!_navigation.Back())
+        {
+            return;
+        }
+
+        ApplyScreen();
+    }
+
+    private void ApplyScreen()
+    {
+        HideSinglePlayer();
+        HideMissions();
+        HideSettings();
+        HideKeys();
+        HideHotas();
+
+        switch (_navigation.Current)
+        {
+            case LauncherScreen.SinglePlayer:
+                _singleOverlay.Visible = true;
+                break;
+            case LauncherScreen.Missions:
+                _missionsOverlay.Visible = true;
+                break;
+            case LauncherScreen.Settings:
+                _settingsOverlay.Visible = true;
+                break;
+            case LauncherScreen.Keys:
+                _keysOverlay.Visible = true;
+                break;
+            case LauncherScreen.Hotas:
+                _hotasOverlay.Visible = true;
+                break;
+        }
     }
 
     private void RefreshTheatreStatus()
