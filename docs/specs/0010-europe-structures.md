@@ -442,10 +442,15 @@ Seven existing landmarks have authored LOD0/1/2 overrides: Kölner Dom,
 Reims, Mont-Saint-Michel, Rouen, Canterbury, Dover and Strasbourg. The
 placements keep their procedural fallbacks and existing suppression rings.
 The [source and review record](../art/landmark-references.md) includes historical
-dimensions, wartime choices, plan fit and terrain measurements. The original
-GLBs use colour-only materials, total 61,815,260 bytes, and ship separately
-from the terrain bundles. Köln's far mesh loads at 22 and 39 km; the twin
-spires read at 22 km with magnification but not reliably at normal FOV.
+dimensions, wartime choices, plan fit and terrain measurements. Review rework
+rebuilt Mont-Saint-Michel's granite and tiered silhouette, detailed Dover's
+terrain-fitted wards and gatehouses, and darkened Köln to a soot-stained
+wartime palette without changing its geometry. The GLBs use colour-only
+materials, total 66,918,696 bytes, and ship separately from the terrain
+bundles. Mont reads at 10 km at 25° FOV; Dover's low Channel view shows the
+keep and parts of the outer curtain, not the cliff's chalk face. The new
+Köln palette was reviewed to 10 km; the original far views identified
+the twin spires at 22 km with magnification, not reliably at normal FOV.
 
 The normal Rhine–Ruhr build entered a cold bucket pass and was stopped before
 the merge. The other regions did not have compatible tile caches either.
@@ -453,7 +458,9 @@ Verification therefore uses the playbook's guarded `--landmarks-only` path
 against the pinned extracts and existing cells/blocks, not a normal rebuild.
 In particular, this does not change the generic village layer under the
 Mont-Saint-Michel overlay. All five installed bundles checked with zero
-issues. Regional digest results are recorded with the
+issues. The three reworked regions were checked again with unchanged bundle
+digests because the rework changed assets, not placements. Regional results
+are recorded with the
 [review](../art/landmark-references.md#western-theatre-batch).
 
 ### Phase 3 — Tier B continent

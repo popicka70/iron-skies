@@ -963,6 +963,10 @@ Window styles (palette `style`): 0 none, 1 house + shutters, 2 town (tall), 3 ch
   suppress generic village roofs, and Dover's precinct ring is not its masonry
   footprint. Check both effects in-engine rather than adjusting the mesh to
   improve the whole-asset IoU.
+- Review coastal navigation marks from low over water as well as from above.
+  At distance, terrain and vegetation can hide the lower walls even when
+  their DEM fit is correct. Record camera height and FOV with the capture;
+  a silhouette that reads at 25° does not establish visibility at normal FOV.
 - A concave footprint's centroid can lie outside the polygon (L-shape notch): never use
   the centroid for point-in-polygon membership; use `representative_point()` (fixed in
   `build_blocks`).

@@ -29,6 +29,12 @@ with attribution to OpenStreetMap contributors.
 | Dover Castle | [Ordnance Survey Kent LXVIII.14, 1898](https://maps.nls.uk/view/103683245), public-domain original, CC BY digitization by the National Library of Scotland; used as layout reference, no scan shipped. | The [Kent Historic Environment Record](https://heritage.kent.gov.uk/Monument/MKE26469) gives the Great Tower as about 30 m square and 25.3 m high. The [Historic England pharos listing](https://historicengland.org.uk/listing/the-list/list-entry/1258537) documents the surviving octagonal Roman lighthouse adjoining St Mary in Castro. The main wall circuits and visible service ranges are simplified; the underground works are not modelled. |
 | Notre-Dame de Strasbourg | [1894 *Münster – Grundriss*](https://commons.wikimedia.org/wiki/File:Muenster_-_Grundriss_-_btv1b10229207t.jpg), Bibliothèque nationale de France, and Viollet-le-Duc's [drawing of the spire](https://commons.wikimedia.org/wiki/File:Fleche.Strasbourg.png), public domain. | The [Fondation de l'Œuvre Notre-Dame](https://www.oeuvre-notre-dame.org/blog/cathedrale-strasbourg-en-quelques-chiffres/) gives a 142.11 m apex, 51.50 m west façade, 66 m platform and 13.60 m rose. Pink/red Vosges sandstone is distinct from Köln's greyer palette. Matte roofs represent the [wartime camouflage](https://www.oeuvre-notre-dame.org/page/la-cathedrale/1870-1944/) applied in December 1943–January 1944; the crossing lantern is depicted before the August 1944 damage. |
 
+| Round-one rework | Additional source and how it was used |
+| --- | --- |
+| Kölner Dom | [U.S. Army aerial photograph, 24 April 1945](https://commons.wikimedia.org/wiki/File:Koeln_1945.jpg) (NARA 531287, U.S. public domain) shows almost black towers against the city. [Graue et al.](https://doi.org/10.1007/s12665-012-2161-6) document combustion-related black crusts on Cologne's stone. The near-black warm greys are an interpretation of the tone, not exact colour values inferred from a monochrome print. The geometry is unchanged. |
+| Mont-Saint-Michel | [Destination Granville](https://en.tourisme-granville-terre-mer.com/impregnate/europes-highest-tides/mont-saint-michel-and-its-bay/) puts the granite islet at about 92 m, distinct from the 78.60 m church platform and 157.10 m statue apex. The [abbey's account of La Merveille](https://www.montsaintmichel.net/abbaye-mont-saint-michel.fr2023/en/Explore/The-Merveille/) identifies three levels, 35 m of elevation and sixteen buttresses. These are factual checks on the original geometry from the public-domain Corroyer plan. |
+| Dover Castle | [English Heritage](https://production.english-heritage.org.uk/visit/places/dover-castle/history-and-stories/history-dover/) places Constable's Gate on the west curtain. [Current Archaeology](https://archaeology.co.uk/articles/features/interpreting-dover-castles-great-tower.htm) documents the north King's Gate, east forebuilding, Caen stone courses and hilltop hierarchy. The [Kent HER Avranches record](https://heritage.kent.gov.uk/Monument/MKE111532) describes the semi-octagonal plan, stair turret and two levels of loops. The 1898 OS sheet remains the art/layout reference; later accounts supply facts only. |
+
 ## Measured asset and placement budgets
 
 | Landmark | LOD0 / LOD1 / LOD2 triangles | GLB bytes / textures | OSM ring | Grid heading / fit envelope | Plan IoU / mesh centroid delta (east, north) |
@@ -47,12 +53,12 @@ with attribution to OpenStreetMap contributors.
 | Westminster Abbey | 51,974 / 19,714 / 8,682 | 4,543,272 / none | `way/364313092` | 92.9830° / 160.715 × 70.933 m | 0.8632 / (−1.849, −0.217) m |
 | Tower of London | 123,951 / 58,455 / 15,649 | 11,354,580 / none | `way/370870741` | 279.4740° / 243.812 × 209.352 m | 0.9254 / (−1.568, −2.695) m |
 | Battersea Power Station (1944, 3 stacks) | 70,888 / 35,836 / 13,812 | 6,459,364 / none | `way/4965216` | 190.1346° / 169.798 × 160.416 m | 0.7538 / (−8.037, +13.894) m |
-| Kölner Dom | 125,430 / 49,792 / 21,413 | 10,821,532 / none | `way/4532022` | 80.4458° / 146.250 × 86.811 m | 0.9313 / (−0.496, −0.419) m |
+| Kölner Dom | 125,430 / 49,792 / 21,413 | 10,821,632 / none | `way/4532022` | 80.4458° / 146.250 × 86.811 m | 0.9313 / (−0.496, −0.419) m |
 | Notre-Dame de Reims | 123,513 / 50,719 / 18,614 | 10,958,680 / none | `way/92294792` | 53.7863° / 151.511 × 71.358 m | 0.9255 / (−1.032, −0.046) m |
-| Mont-Saint-Michel | 55,490 / 39,872 / 12,878 | 6,024,188 / none | `way/322437078` | 89.5382° / 64.237 × 42.003 m | 0.0246 / (−1.680, −1.960) m |
+| Mont-Saint-Michel | 82,494 / 62,404 / 19,468 | 9,547,324 / none | `way/322437078` | 89.5382° / 64.237 × 42.003 m | 0.0246 / (−1.474, −1.843) m |
 | Notre-Dame de Rouen | 110,162 / 46,543 / 20,727 | 9,882,632 / none | `way/63420359` | 114.4378° / 145.721 × 62.573 m | 0.9343 / (−0.342, +0.310) m |
 | Canterbury Cathedral | 84,929 / 34,837 / 17,835 | 7,742,352 / none | `way/28021345` | 88.4456° / 167.182 × 54.099 m | 0.8424 / (−0.464, −0.022) m |
-| Dover Castle | 92,753 / 37,661 / 20,363 | 8,531,096 / none | `way/26658038` | 66.5371° / 388.916 × 692.057 m | 0.0734 / (−37.804, +40.385) m |
+| Dover Castle | 108,473 / 48,021 / 21,915 | 10,111,296 / none | `way/26658038` | 66.5371° / 388.916 × 692.057 m | 0.1527 / (−27.518, +34.641) m |
 | Notre-Dame de Strasbourg | 83,116 / 37,294 / 19,659 | 7,854,780 / none | `relation/3541088` | 52.3364° / 112.353 × 80.094 m | 0.9150 / (−1.255, −0.734) m |
 
 `check_fit.py` compares the union of projected LOD0 triangles (including overhangs
@@ -83,7 +89,9 @@ Canterbury preserves the straight architectural nave axis inside the oblique
 OSM bounding rectangle, with chapel and buttress offsets behind the remaining
 0.0076 gap to the 0.85 target. Dover's ring covers the castle precinct,
 including empty ground between the circuits. Its score and centroid delta
-compare concentrated masonry to that larger, asymmetrical open area.
+compare projected masonry and the new earthwork strips to that larger,
+asymmetrical open area. The score is not a masonry-only comparison with the
+first pass.
 
 ## In-engine review
 
@@ -128,7 +136,7 @@ theatre (Forward+, Radeon RX 9060 XT). Camera distances are horizontal.
 
 ### Western theatre batch
 
-The 22 `w3-*.jpg` captures in [structures media](../media/structures/) are
+The 23 `w3-*.jpg` captures in [structures media](../media/structures/) are
 1280 × 720, JPEG quality 82, from cold starts on the Europe map (AMD Radeon RX
 9060 XT, Vulkan Forward+, calm preset). The cathedrals use a west entrance
 `Grade` marker; Mont uses the shore and Dover uses the Great Tower datum.
@@ -142,25 +150,29 @@ projected mesh centroid errors in the budget table.
 | Mont-Saint-Michel | −1.493 / −1.835 | Shore sample 0.16 m MSL (0.0 m at runtime in the close views). The lowest rock ring is 3.10 m below sea level; the DEM at the church ring is only 39.04–51.55 m MSL. The sculpted bedrock brings the church platform to its historical elevation. |
 | Rouen | +8.882 / −5.639 | Entrance 18.91 m MSL; ring 12.28–25.01 m; footing 13 m below datum. |
 | Canterbury | −0.223 / −1.048 | Entrance 9.34 m MSL; ring 9.00–24.71 m; footing 12 m below datum. Local grade hides some lower east wall. |
-| Dover | −10.486 / +75.751 | Keep datum 109.76 m MSL. Outer wall turns 58.52–102.13 m, inner 97.75–111.91 m. At 2 m intervals along the wall centrelines (880 outer and 221 inner samples), the largest sampled gap between the interpolated wall datum and the DEM is 2.93 m, within the 13 m footing. |
+| Dover | −10.486 / +75.751 | Keep datum 109.76 m MSL; crest 135.06 m. St Mary crossing 112.82 m at grade and 130.70 m at crest; pharos 111.25 m at grade and 130.57 m at crest. Constable's Gate, King's Gate and Avranches sit at 98.36, 101.14 and 85.13 m respectively. Outer wall turns 58.52–102.13 m, inner 97.75–111.91 m. At no more than 2 m intervals (851 outer and 210 inner samples), the maximum datum above the DEM is 3.20 m on the outer circuit and 0.16 m on the inner, both within the 13 m footings. |
 | Strasbourg | −3.279 / −4.439 | Entrance 146.41 m MSL; ring 146.28–157.29 m; footing 12 m below datum. |
 
 | Images (`w3-*.jpg`) | What reads, and what does not |
 | --- | --- |
-| `cologne-sw`, `cologne-ne` | Both 157 m spires show daylight through the tracery. The west view shows the three portals and narrow bays at the 54.27 m entrance; the east view shows the crossing turret and flyers. A neighbouring generic tower blocks part of the eastern elevation. |
-| `cologne-10km`, `cologne-22km`, `cologne-39km`, `cologne-22km-binocular`, `cologne-39km-binocular` | At 10 km (35°) the cathedral is a small pale break over the roofs. At 22 and 39 km LOD2 loads, but the normal 60° views do not give a reliable twin-spire identification. At 22 km and 11° the spires separate; at 39 km the small bright shape is visible with magnification but the twin tips are marginal. |
+| `cologne-sw`, `cologne-ne` | At 331 and 337 m both 157 m spires show daylight through the soot-dark tracery. The sunny west front still shows its portals and bays; the much darker east view loses fine relief and a neighbouring generic tower blocks part of the chevet. |
+| `cologne-10km` | At 10.00 km and 35°, the dark cathedral is visible above the orange roofs, but the twin tips do not separate reliably. |
+| `cologne-22km`, `cologne-39km`, `cologne-22km-binocular`, `cologne-39km-binocular` | These first-pass captures retain the old palette. At 22 and 39 km LOD2 loads, but the normal 60° views do not identify the twin spires reliably. At 22 km and 11° the spires separate; at 39 km the twin tips are marginal even with magnification. |
 | `reims-west`, `reims-ne` | The flat 81 m towers and west rose read over the parvis (82.32 m entrance), though direct light flattens the pale stone relief. From the east, the dark chevet, radiating chapels and double flying buttresses separate from the ridge and 87 m Angel belfry. |
-| `mont-sw`, `mont-ne`, `mont-10km` | The abbey and spire stand above the village and ramparts; La Merveille reads as a distinct block from the northeast. The rock reaches the shore, but grass and stone transitions remain stylized and generic roofs and trees compete with the authored village. At 10 km the island and summit read as one silhouette; the ramparts and village no longer separate. |
+| `mont-sw`, `mont-ne`, `mont-10km` | From the southwest (380 m) the granite facets, stepped abbey and summit spire separate in sunlight; from the northeast (336 m) the sheer La Merveille wall and village roofs contrast with the northwestern wood, but shade hides much of the buttress detail. Some bare rock facets are broad and the mapped causeway still appears abruptly truncated. At 10.00 km and 25°, the pointed island silhouette stands out on the bay; the individual buildings and thin spire tip are not reliable identifiers. |
 | `rouen-sw`, `rouen-ne` | The 151 m open iron flèche and green clochetons are visible from both sides. The west oblique shows the bare Saint-Romain crown and Tour de Beurre; a large neighbouring roof hides much of the lower chevet in the opposite view. |
 | `canterbury-sw`, `canterbury-ne` | Bell Harry stands apart from the two west towers in the southwest view. The northeast view separates Trinity Chapel and the Corona; a generic courtyard range blocks part of the lower nave. |
-| `dover-sw`, `dover-ne`, `dover-keep`, `dover-church` | The wider views show the outer circuit and bluff; trees hide some wall sections. The two closer views show the Great Tower and inner ward, and St Mary with the shorter pharos. Some service ranges are simplified and the terrain rounds off the cliff. |
+| `dover-sw`, `dover-ne`, `dover-keep`, `dover-church` | The obliques show the two wall circuits on separate levels; woods still interrupt the outer curtain. The keep view separates the forebuilding, corner turrets and square-towered ward; the church view separates the flint crossing and pharos. The banks and service ranges remain simplified. |
+| `dover-channel` | From 2.00 km at 55 m MSL and 26°, the keep and stretches of the outer curtain read above the sea, but vegetation breaks up the skyline. The 30 m DEM rises from sea level to about 110 m along this approach. The streamed terrain shows a rounded green escarpment, not an exposed white chalk face; gate detail and the inner circuit are not reliably legible at this angle. |
 | `strasbourg-west`, `strasbourg-ne` | The single 142 m pink spire, west rose, gable and flat south platform read from the west. The east view separates the low Klotz crossing from the open spire; generic roofs partly hide the Romanesque apse. |
 
 The installed bundles were updated with the guarded pinned-source landmark
 merge, not regenerated from a cold tile cache. `check_structures.py --digest`
 checks the complete installed bundles; the digests do not cover the separate
-GLBs (61,815,260 bytes total). All five checks reported zero issues. The
-existing cells contain boxes whose plans intersect the landmark rings by
+GLBs (66,918,696 bytes total). All five checks reported zero issues. The
+three reworked regions were refreshed again with zero issues and the same
+digests: placements did not change. The existing cells contain boxes whose
+plans intersect the landmark rings by
 more than 1 m² at Köln (two), Mont-Saint-Michel (two), Rouen (two), and
 Strasbourg (three). This is separate from view occlusion, and the guarded
 merge does not change it. With a deliberately missing Köln GLB id, Godot
