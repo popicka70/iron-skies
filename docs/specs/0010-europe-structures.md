@@ -481,9 +481,13 @@ overlapping the authored precincts.
 
 #### Authored landmarks batch 5
 
-The Laon–Rochester pass retains the existing fallback anchors and reviews both
-close approaches and the Laon/Utrecht 10 km skyline. Sources, fit and review
-evidence belong in [landmark references](../art/landmark-references.md).
+The Laon–Rochester pass adds 12 three-LOD meshes for eight ensembles, each
+with precinct exclusion and skyline data. The five guarded catalogue updates
+keep nine existing fallback anchors and add three non-suppressing companions.
+Nine meshes meet .85 plan IoU; the three ensemble comparisons that fall below
+it retain their original anchors. Laon and Utrecht loaded at 10 km but were
+not identifiable at normal framing. See the [sources, placement measurements,
+bundle digests, and GPU review](../art/landmark-references.md#authored-landmarks-batch-5).
 
 #### Authored landmark visibility follow-up
 
