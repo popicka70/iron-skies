@@ -25,10 +25,13 @@ public sealed partial class StructureStreamer : Node3D
 {
     // Distance bands (metres, 3D camera distance in the shader; 2D focus distance
     // for loading). See docs/architecture/structures.md "Level of detail".
-    private const float NearFadeStart = 4500.0f;
-    private const float NearFadeEnd = 5000.0f;
-    private const float FarFadeStart = 19000.0f;
+    private const float NearFadeStart = 4000.0f;
+    private const float NearFadeEnd = 6000.0f;
+    private const float FarFadeStart = 14000.0f;
     private const float FarFadeEnd = 21000.0f;
+    private const float NetworkNearFadeStart = 4500.0f;
+    private const float NetworkNearFadeEnd = 5000.0f;
+    private const float NetworkFarFadeStart = 19000.0f;
     private const double CellLoadRadius = 6200.0;
     private const double BlockLoadRadius = 22500.0;
     private const double UnloadHysteresis = 1500.0;
@@ -509,6 +512,7 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         var shader = GD.Load<Shader>("res://assets/shaders/structure.gdshader");
+        bool lodDebug = Array.IndexOf(OS.GetCmdlineUserArgs(), "--lod-debug-structures") >= 0;
         _networkMaterial = new ShaderMaterial
         {
             Shader = GD.Load<Shader>("res://assets/shaders/network.gdshader"),
@@ -525,6 +529,11 @@ public sealed partial class StructureStreamer : Node3D
                 palette = LoadPaletteSet(paletteName);
                 palette.InstancedMaterial = NewMaterial(shader, palette, instanced: true);
                 palette.BakedMaterial = NewMaterial(shader, palette, instanced: false);
+                if (lodDebug)
+                {
+                    palette.InstancedMaterial.SetShaderParameter("lod_debug", true);
+                    palette.BakedMaterial.SetShaderParameter("lod_debug", true);
+                }
                 _palettes.Add(paletteName, palette);
             }
 
@@ -2222,8 +2231,8 @@ public sealed partial class StructureStreamer : Node3D
         // Roads and railways stay visible from 0 m: minor roads (cells) to the L1
         // band, major roads and railways (blocks) to the far band.
         Vector4 networkFade = block
-            ? new Vector4(-2.0f, -1.0f, FarFadeStart, FarFadeEnd)
-            : new Vector4(-2.0f, -1.0f, NearFadeStart, NearFadeEnd);
+            ? new Vector4(-2.0f, -1.0f, NetworkFarFadeStart, FarFadeEnd)
+            : new Vector4(-2.0f, -1.0f, NetworkNearFadeStart, NetworkNearFadeEnd);
         float size = (float)(block ? _blockSize : _cellSize);
         float rangeEnd = (block ? FarFadeEnd : NearFadeEnd) + size * 0.75f;
 
@@ -2353,6 +2362,8 @@ public sealed partial class StructureStreamer : Node3D
                     Visible = false,
                 };
                 instance.SetInstanceShaderParameter("fade", fade);
+                if (!network && job.Decoded.Request.Kind == Kind.Block)
+                    instance.SetInstanceShaderParameter("merged_block", true);
                 job.Node!.AddChild(instance);
             });
 
