@@ -944,24 +944,11 @@ def build_details(exterior, mats):
 
 def build_panel_lines(exterior, mats):
     line = mats["panel_line"]
-    for s in (0.85, 1.35, 1.85, 2.35, 2.90, 3.50, 4.10, 4.70, 5.30, 5.90, 6.50, 7.10,
-              7.70, 8.20):
-        y = _y(s)
-        points = [fuselage_surface_point(y, 2.0 * math.pi * i / 24.0) for i in range(24)]
-        tube_from_points(f"PanelFrame{s:.2f}", points, 0.012, exterior, line, resolution=0)
-        rivet_strip(f"RivetsFrame{s:.2f}", points, exterior, line)
-
-    y_values = [_y(SPINNER_BACK_S + 0.08 + 0.18 * i) for i in range(44)
-                if SPINNER_BACK_S + 0.08 + 0.18 * i < FUSELAGE_END_S - 0.1]
-    # Longitudinal seams along the waterline (both sides), the spine and the
-    # belly, as the drawing's rivet rows run. The lower-side lines at 225/315
-    # degrees rose across the rear fuselage and baked as a crude diagonal X, so
-    # they are not used: the K-4 has no diagonal skin seam there.
-    for angle in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5):
-        points = [fuselage_surface_point(y, angle) for y in y_values]
-        tube_from_points(f"PanelLongitude{angle:.2f}", points, 0.010, exterior, line,
-                         resolution=0)
-        rivet_strip(f"RivetsLongitude{angle:.2f}", points, exterior, line)
+    # The fuselage panel lines are deliberately omitted (the brief's "or none"):
+    # the frame/waterline tubes and the atlas bake produced a false diagonal X
+    # across the rear fuselage that does not match any Bf 109 seam. The drawing's
+    # frame spacing is recorded in the reference notes; the wing and tail
+    # surface detail below is kept.
 
     for t in (-0.90, -0.70, -0.50, -0.30, -0.12, 0.12, 0.30, 0.50, 0.70, 0.90):
         for upper in (True, False):
@@ -971,10 +958,17 @@ def build_panel_lines(exterior, mats):
             rivet_strip(f"RivetsWingRib{t:+.2f}{upper}", points, exterior, line)
     for c in (0.22, 0.52, 0.80):
         for upper in (True, False):
-            points = [wing_point(-0.94 + 1.88 * i / 14.0, c, upper) for i in range(15)]
-            tube_from_points(f"WingSpan{c:.2f}{upper}", points, 0.010, exterior, line,
-                             resolution=0)
-            rivet_strip(f"RivetsWingSpan{c:.2f}{upper}", points, exterior, line)
+            for side in (-1.0, 1.0):
+                # Stop the span line at the wing root: the old full-span line ran
+                # through the fuselage and the port and starboard dihedral
+                # slopes baked onto the fuselage side as a false diagonal X.
+                root_t = (WING_ROOT_X + 0.05) / SPAN_HALF
+                points = [wing_point(side * (root_t + (0.94 - root_t) * i / 6.0),
+                                     c, upper) for i in range(7)]
+                tube_from_points(f"WingSpan{c:.2f}{upper}{side:+.0f}", points, 0.010,
+                                 exterior, line, resolution=0)
+                rivet_strip(f"RivetsWingSpan{c:.2f}{upper}{side:+.0f}", points,
+                            exterior, line)
 
 
 def consolidate(exterior, cockpit):
@@ -1085,8 +1079,12 @@ def main():
     others = [obj for obj in collection_objects(exterior) + collection_objects(cockpit)
               if obj.type == "MESH" and obj not in painted and obj is not detail]
     uv_unwrap_all(others)
+    # A short cage: the wing-root rib tubes sit within the default 5 cm ray of
+    # the fuselage side and baked as a false diagonal X across the rear
+    # fuselage. The aircraft's own panel tubes stand ~1.2 cm proud, so 2 cm /
+    # 3 cm still catches them.
     bake_atlas_normal(painted, detail, os.path.join(texture_dir, "bf109_camo_normal.png"),
-                      size=4096)
+                      size=4096, cage_extrusion=0.02, max_ray_distance=0.03)
     ao_path = os.path.join(texture_dir, "bf109_camo_ao.png")
     bake_atlas_ao(painted, ao_path)
     attach_occlusion(mats["airframe"], ao_path)
@@ -1096,6 +1094,22 @@ def main():
     if albedo is not None:
         albedo.reload()
         albedo.pack()
+
+    # The fuselage's smart-project normal-map islands carry a false diagonal X
+    # (a tangent/seam artefact that survived removing every fuselage panel line).
+    # The fuselage now has no baked panel lines, so give the three fuselage lofts
+    # a normal-map-free copy of the airframe material: paint, AO and ORM remain,
+    # the X does not. The wing/tail keep the normal-mapped material.
+    flat = mats["airframe"].copy()
+    flat.name = "airframe_flat"
+    for node in flat.node_tree.nodes:
+        if node.type == "NORMAL_MAP":
+            for link in list(node.outputs["Normal"].links):
+                flat.node_tree.links.remove(link)
+    for name in ("FuselageFront", "FuselageCenter", "FuselageRear"):
+        obj = bpy.data.objects.get(name)
+        if obj is not None:
+            obj.data.materials[0] = flat
 
     scene = bpy.context.scene
     scene["aircraft_id"] = "bf109-k4"
