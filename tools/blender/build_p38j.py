@@ -1,4 +1,4 @@
-"""Loft the Lockheed P-38J-25-LO Lightning from the CC0 P-38F side/plan.
+"""Loft the Lockheed P-38J-25-LO Lightning from the P-38L general arrangement.
 
 Run:
     blender --background --threads 6 --python tools/blender/build_p38j.py
@@ -7,13 +7,12 @@ Outputs:
     game/assets/aircraft/p38j/model/p38j_lod0.glb
     art/aircraft/p38j/p38j.blend
 
-The drawing is `docs/art/reference/p38j/P-38F_CC0_3view.png` (MLWatts, CC0,
-rasterised at 300 dpi), digitised into `art/aircraft/p38j/profiles.json`. It is
-a clean P-38F side and plan; the P-38J-25 deltas are built from the published J
-arrangement and the public-domain AN 01-75FF-2 P-38L general arrangement:
-the deep chin intercooler/radiator intakes under the central nacelle, the
-larger boom radiator/oil-cooler scoops, the dive-recovery flaps and the late
-hood. The planform, booms, tailplane and fin positions are the drawing's own.
+The drawing is the public-domain AN 01-75FF-2 P-38L general arrangement
+(`docs/art/reference/p38j/P-38L_AN01-75FF-2_p2.png`, 1929x2362), digitised into
+`art/aircraft/p38j/profiles.json`. The L airframe is the J-25 airframe: the same
+nacelle (deep chin intakes), booms (radiator/oil-cooler scoops), wing and tail,
+so it is the shape authority for the J. The earlier CC0 P-38F three-view had a
+fin ~0.38 m shorter and was superseded (see `validation.md`).
 
 Tier A airframe with column 7 (hero cockpit) deferred: the origin is the real
 CoG (a stated 25 % MAC station) and the cockpit is a simple dark fallback
@@ -68,16 +67,14 @@ ID = "p38j"
 SPAN = 15.85
 LENGTH = 11.53
 
-# The model origin is the real CoG. The F drawing's wing: root LE s 3.10,
-# root chord 2.97 m (117 in, the AN 01-75FF-2 plan's own annotation), tip chord
-# 0.87 m, mean chord 1.92 m (published wing area 30.43 m2, AR 8.26). MAC
-# 1.79 m with its LE at s 3.72 m; 25 % MAC is s 4.17 m. The station is kept at
-# 3.70 m so the fallback eye and the gear fit the drawing, and validation.md
-# records the 25 % MAC check.
+# The model origin is the real CoG. The L drawing's wing: root LE s 2.95,
+# root chord 3.07 m, tip chord ~0.5 m, mean chord 1.92 m (published wing area
+# 30.43 m2, AR 8.26). The station is kept at 3.70 m so the fallback eye and the
+# gear fit the drawing; validation.md records the 25 % MAC check.
 COG_S = 3.70
-# Drawing Z of the boom/engine centre (the side mask's z 0 is the nose-tip
-# column centre, z -0.64); the boom centre at s 4.5 is z -0.33, so dz = +0.31.
-THRUST_Z = -0.33
+# Drawing Z of the nose-tip column centre is raw z -0.69; the boom and wing
+# centre read 0 after dz, so the thrust line is raw -0.24 and dz = +0.45.
+THRUST_Z = -0.24
 BP = Blueprint(ID, nose_y=COG_S, thrust_z=THRUST_Z)
 
 
@@ -105,27 +102,24 @@ def anchors(points, convert=lambda value: value):
 # booms and wing are separate shells (lesson 21). The bottom is the nacelle
 # belly; it merges into the wing centre section aft of s 5.0.
 FUSELAGE_TOP = BP.top_curve(
-    windows((2.05, 4.45), (5.00, 5.95)),
+    windows((2.45, 4.60)),
     anchors([
-        # cockpit sill under the canopy (the drawn top line above it is glass)
-        (2.05, 0.020), (2.40, 0.100), (3.00, 0.150), (4.00, 0.160),
-        (4.45, 0.100),
-        # rear deck, bridged down to the wing centre section
-        (5.00, 0.050), (5.50, 0.020), (5.95, -0.100)], z))
+        # cockpit sill under the canopy (the canopy loft supplies the glass top)
+        # values are drawing frame; z() adds dz
+        (2.45, 0.040), (3.20, 0.050), (4.00, 0.050), (4.60, 0.130)], z))
 
-FUSELAGE_BOTTOM = BP.bottom_curve(
-    windows((5.00, 5.95)),
-    anchors([
-        # the nacelle belly merges into the wing centre section / chin fairing
-        (5.00, -1.065), (5.50, -0.900), (5.95, -0.550)], z))
+# The nacelle belly is the drawing's own lower outline; aft of s 5.0 the side
+# mask's lower line is the boom underside, which is where the nacelle merges
+# into the wing centre section, so the same curve serves both without a bridge.
+FUSELAGE_BOTTOM = BP.bottom_curve()
 
 FUSELAGE_HALF_WIDTH = BP.half_width_curve(
     windows((3.00, 5.95)),
     anchors([
-        # the drawn 1.05 m maximum is the central nacelle; the booms/wing start
-        # at |x| 2.48 and 3.0, so the half-width is windowed outboard of s 3.0
-        (3.00, 0.525), (3.50, 0.500), (4.00, 0.455), (4.50, 0.395),
-        (5.00, 0.330), (5.50, 0.260), (5.95, 0.160)]),
+        # the drawn 1.1 m nacelle maximum; the booms/wing start outboard of
+        # s 3.0, so the half-width is windowed there and tapers into the wing
+        (3.00, 0.560), (3.50, 0.520), (4.00, 0.470), (4.50, 0.400),
+        (5.00, 0.320), (5.50, 0.230), (5.95, 0.150)]),
     radius=2)
 
 FUSELAGE_END_S = 5.95
@@ -153,19 +147,45 @@ def ring(s: float, offset: float = 0.0, count: int = FUSELAGE_SEGMENTS):
 # Wing / tail / fins
 # ---------------------------------------------------------------------------
 def wing_planform():
-    """Drawing leading/trailing edges, root anchored to the 117 in chord.
+    """The drawing's plan outline: LE s 2.95, root chord 3.07 m, rounded tip.
 
-    `BP.planform` returns the clean outboard wing (x 2.98-7.9); the root is
-    extended to x 0 with the published 2.97 m chord (AN 01-75FF-2 'ROOT CHORD
-    117 NACA 23016'). The tip closes at 7.925 m (15.85 m span).
+    `BP.planform` returns both halves with near-duplicate x stations; bin them
+    at 2 cm and average so the lookup is monotone. The root station is carried
+    to the centre line and the tip closes at 7.925 m (15.85 m span).
     """
-    stations = BP.planform(y(5.9), y(2.9))
-    out = [(0.0, y(3.10), y(6.07))]
-    for x, le, te in stations:
-        if x > 2.9:
-            out.append((x, le, te))
-    out.append((7.925, y(4.15), y(4.15)))
+    binned: dict[float, list[tuple[float, float]]] = {}
+    for x, le, te in BP.planform(y(6.1), y(2.85)):
+        if x > 7.90:
+            continue
+        binned.setdefault(round(x * 50) / 50.0, []).append((le, te))
+    out = []
+    for key in sorted(binned):
+        values = binned[key]
+        le = sum(v[0] for v in values) / len(values)
+        te = sum(v[1] for v in values) / len(values)
+        out.append((key, le, te))
+    # The drawing's tip is a bluntly rounded cap ~0.2 m wide at 7.925, not a
+    # razor edge; the flat closing cap reads as the rounded tip in plan.
+    out.append((7.925, y(4.00), y(4.20)))
     return Planform(out, 0.0, SPAN / 2)
+
+
+def tail_planform():
+    """The drawing's tailplane outline: nearly constant chord to |x| 3.0, then
+    a rounded tip, instead of the linear root-to-tip taper that lost area."""
+    binned: dict[float, list[tuple[float, float]]] = {}
+    for x, le, te in BP.planform(y(11.65), y(9.85)):
+        if x > TAIL_SPAN_HALF - 0.02:
+            continue
+        binned.setdefault(round(x * 50) / 50.0, []).append((le, te))
+    out = []
+    for key in sorted(binned):
+        values = binned[key]
+        le = sum(v[0] for v in values) / len(values)
+        te = sum(v[1] for v in values) / len(values)
+        out.append((key, le, te))
+    out.append((TAIL_SPAN_HALF, y(10.40), y(10.84)))
+    return Planform(out, 0.0, TAIL_SPAN_HALF)
 
 
 WING = wing_planform()
@@ -177,27 +197,31 @@ WING_TIP_THICKNESS = 0.120           # NACA 4412
 WING_ROOT_CAMBER = 0.020
 WING_TIP_CAMBER = 0.030
 
-TAIL_SPAN_HALF = 2.70
-TAIL_ROOT_LE_S = 10.25
-TAIL_ROOT_TE_S = 11.38
-TAIL_TIP_LE_S = 10.60
-TAIL_TIP_TE_S = 11.25
-TAIL_ROOT_Z = 1.05
+# Tailplane: the drawing's span reaches |x| 3.35 (beyond the booms at 2.43),
+# root LE s 10.23, chord 1.03 m, mounted on the boom top at z 0.50.
+TAIL_SPAN_HALF = 3.35
+TAIL_ROOT_LE_S = 10.23
+TAIL_ROOT_TE_S = 11.26
+TAIL_TIP_LE_S = 10.40
+TAIL_TIP_TE_S = 10.84
+TAIL_ROOT_Z = 0.50
 TAIL_THICKNESS = 0.10
 
-FIN_X = 2.92
-FIN_BASE_Z = 0.95
-FIN_TOP_Z = 1.55
-FIN_BASE_LE_S = 9.95
-FIN_BASE_TE_S = 11.28
-FIN_TOP_LE_S = 10.55
-FIN_TOP_TE_S = 11.24
-FIN_THICKNESS = 0.100
+# Fins: on the booms at |x| 2.43, base z 0.56 on the boom top, top z 1.80;
+# the drawn fin is 1.48 m chord at the base tapering to 0.30 m at the top.
+FIN_X = 2.43
+FIN_BASE_Z = 0.56
+FIN_TOP_Z = 1.80
+FIN_BASE_LE_S = 10.04
+FIN_BASE_TE_S = 11.52
+FIN_TOP_LE_S = 10.60
+FIN_TOP_TE_S = 10.90
+FIN_THICKNESS = 0.090
 RUDDER_HINGE_FRACTION = 0.72
 
-BOOM_X = 2.48
-BOOM_FRONT_S = 1.22
-BOOM_TAIL_S = 11.25
+BOOM_X = 2.43
+BOOM_FRONT_S = 1.10
+BOOM_TAIL_S = 11.30
 
 GROUND_Z = -2.30
 MAIN_S = 4.65
@@ -309,22 +333,22 @@ def build_wing(exterior, mats):
 
 
 def build_tail(exterior, mats):
-    # Tailplane: one surface spanning the two booms, fins on its outer tips.
-    half = span_stations(TAIL_SPAN_HALF, 17)
+    # Tailplane: one surface spanning the booms, edges read from the drawing's
+    # plan outline (constant chord inboard, rounded tip), fins on the outer tips.
+    plan = tail_planform()
+    half = span_stations(TAIL_SPAN_HALF, 25)
     xs = [-x for x in reversed(half[1:])] + half
     rings = []
     for x in xs:
-        a = min(1.0, abs(x) / TAIL_SPAN_HALF)
-        le_s = TAIL_ROOT_LE_S + (TAIL_TIP_LE_S - TAIL_ROOT_LE_S) * a
-        te_s = TAIL_ROOT_TE_S + (TAIL_TIP_TE_S - TAIL_ROOT_TE_S) * a
-        le, te = y(le_s), y(te_s)
+        le, te = plan.edges(x)
         chord = max(le - te, 0.004)
-        # rounded tip
-        if a > 0.97:
+        a = min(1.0, abs(x) / TAIL_SPAN_HALF)
+        if a > 0.985:
             mid = 0.5 * (le + te)
-            f = max(0.0, (1.0 - a) / 0.03)
+            f = max(0.0, (1.0 - a) / 0.015)
             le = mid + (le - mid) * f
             te = mid + (te - mid) * f
+            chord = max(le - te, 0.004)
         rings.append([(x, le - cx * chord, TAIL_ROOT_Z + cz * chord)
                       for cx, cz in airfoil_loop(0.0, 0.4, TAIL_THICKNESS, count=16)])
     loft("Tailplane", rings, exterior, mats["skin"], cap_start=True, cap_end=True,
@@ -332,17 +356,14 @@ def build_tail(exterior, mats):
 
     for sign, side in ((-1, "L"), (1, "R")):
         x0, x1 = sign * 0.20, sign * (TAIL_SPAN_HALF - 0.20)
-        le0, te0 = sign * 0.0, sign * 0.0
-        # elevator hinge at 0.70 chord
-        hinge_y = y(TAIL_ROOT_LE_S - 0.70 * (TAIL_ROOT_LE_S - TAIL_ROOT_TE_S))
+        # elevator hinge at 0.70 chord at the root station
+        hinge_le, hinge_te = plan.edges(0.20)
+        hinge_y = hinge_le - 0.70 * (hinge_le - hinge_te)
         hinge = (x0, hinge_y, TAIL_ROOT_Z)
         rings = []
         for i in range(9):
             x = x0 + (x1 - x0) * i / 8
-            a = min(1.0, abs(x) / TAIL_SPAN_HALF)
-            le_s = TAIL_ROOT_LE_S + (TAIL_TIP_LE_S - TAIL_ROOT_LE_S) * a
-            te_s = TAIL_ROOT_TE_S + (TAIL_TIP_TE_S - TAIL_ROOT_TE_S) * a
-            le, te = y(le_s), y(te_s)
+            le, te = plan.edges(x)
             chord = max(le - te, 0.004)
             hy = le - 0.70 * chord
             hh = naca_offset(0.0, 0.4, TAIL_THICKNESS, 0.70)[1] * chord
@@ -357,25 +378,39 @@ def build_tail(exterior, mats):
     build_fins(exterior, mats)
 
 
-def fin_section(level_fraction: float):
-    le_s = FIN_BASE_LE_S + (FIN_TOP_LE_S - FIN_BASE_LE_S) * level_fraction
-    te_s = FIN_BASE_TE_S + (FIN_TOP_TE_S - FIN_BASE_TE_S) * level_fraction
-    return le_s, te_s
+def _fin_outline():
+    """The drawing's own fin side outline (z, leading edge y, trailing edge y)."""
+    return BP.fin_outline(y(11.6), y(10.0), FIN_BASE_Z - 0.02)
+
+
+def _outline_edges(outline, z):
+    if z <= outline[0][0]:
+        return outline[0][1], outline[0][2]
+    if z >= outline[-1][0]:
+        return outline[-1][1], outline[-1][2]
+    for (z0, le0, te0), (z1, le1, te1) in zip(outline, outline[1:]):
+        if z0 <= z <= z1:
+            f = (z - z0) / max(z1 - z0, 1e-9)
+            return le0 + (le1 - le0) * f, te0 + (te1 - te0) * f
+    return outline[-1][1], outline[-1][2]
 
 
 def build_fins(exterior, mats):
+    outline = _fin_outline()
+    base_z, top_z = outline[0][0], outline[-1][0]
+    hinge_y = hinge_z = 0.0
     for sign, side in ((-1, "L"), (1, "R")):
-        # fin outline in the (y,z) plane: rounded top, tapered chord
-        levels = [FIN_BASE_Z + (FIN_TOP_Z - FIN_BASE_Z) * math.sin(
+        # the fin's own side outline: nearly full chord up to z 1.3, then a
+        # sharply tapered rounded tip (the earlier linear taper was too narrow)
+        levels = [base_z + (top_z - base_z) * math.sin(
             0.5 * math.pi * i / 20.0) for i in range(21)]
-        levels[-1] = FIN_TOP_Z
+        levels[-1] = top_z
         rings = []
         for level in levels:
-            f = (level - FIN_BASE_Z) / max(FIN_TOP_Z - FIN_BASE_Z, 1e-6)
-            le_s, te_s = fin_section(f)
-            le, te = y(le_s), y(te_s)
+            f = (level - base_z) / max(top_z - base_z, 1e-6)
+            le, te = _outline_edges(outline, level)
             chord = max(le - te, 0.06)
-            thickness = FIN_THICKNESS * (0.75 + 0.25 * f)
+            thickness = FIN_THICKNESS * (0.70 + 0.30 * f)
             xs = [0.5 * (1.0 - math.cos(math.pi * k / 18.0)) for k in range(19)]
             rings.append(
                 [(sign * FIN_X + naca_offset(0.0, 0.4, thickness, xc)[1] * chord,
@@ -386,18 +421,15 @@ def build_fins(exterior, mats):
              cap_end=True, split_angle_deg=32.0)
 
         # rudder: the aft 28 % of each fin, hinged on the mean line
-        hinge_level = 0.55
-        le_s, te_s = fin_section(hinge_level)
-        hinge_y = y(le_s) + (1.0 - RUDDER_HINGE_FRACTION) * (y(te_s) - y(le_s))
-        hinge_z = FIN_BASE_Z + hinge_level * (FIN_TOP_Z - FIN_BASE_Z)
+        hinge_level = base_z + 0.55 * (top_z - base_z)
+        hinge_le, hinge_te = _outline_edges(outline, hinge_level)
+        hinge_y = hinge_le + (1.0 - RUDDER_HINGE_FRACTION) * (hinge_te - hinge_le)
+        hinge_z = hinge_level
         rudder_rings = []
         for i in range(13):
-            level = FIN_BASE_Z + 0.98 * (FIN_TOP_Z - FIN_BASE_Z) * i / 12.0
-            f = (level - FIN_BASE_Z) / max(FIN_TOP_Z - FIN_BASE_Z, 1e-6)
-            le_s, te_s = fin_section(f)
-            le, te = y(le_s), y(te_s)
+            level = base_z + 0.98 * (top_z - base_z) * i / 12.0
+            le, te = _outline_edges(outline, level)
             chord = max(le - te, 0.06)
-            hy = le - (1.0 - RUDDER_HINGE_FRACTION) * chord
             thickness = 0.055
             xs = [1.0 - (1.0 - RUDDER_HINGE_FRACTION) * k / 10.0 for k in range(11)]
             pts = ([(naca_offset(0.0, 0.4, thickness, xc)[1] * chord + 0.004,
@@ -412,9 +444,7 @@ def build_fins(exterior, mats):
     # Lesson 36: one Rudder contract empty at the mean hinge; both meshes parented.
     rudder = bpy.data.objects.new("Rudder", None)
     exterior.objects.link(rudder)
-    rudder.location = (0.0, y(FIN_BASE_LE_S - RUDDER_HINGE_FRACTION *
-                              (FIN_BASE_LE_S - FIN_BASE_TE_S)),
-                       FIN_BASE_Z + 0.55 * (FIN_TOP_Z - FIN_BASE_Z))
+    rudder.location = (0.0, hinge_y, hinge_z)
     for obj in list(exterior.objects):
         if obj.name in ("RudderL", "RudderR"):
             _parent(obj, rudder)
@@ -423,10 +453,13 @@ def build_fins(exterior, mats):
 # ---------------------------------------------------------------------------
 # Canopy and fallback cockpit
 # ---------------------------------------------------------------------------
-CANOPY_TOP_S = [(2.12, 0.10), (2.35, 0.28), (2.65, 0.43), (3.00, 0.50),
-                (3.40, 0.51), (3.80, 0.46), (4.20, 0.34), (4.45, 0.10)]
-CANOPY_WIDTH = [(2.12, 0.18), (2.35, 0.30), (2.65, 0.38), (3.00, 0.41),
-                (3.40, 0.41), (3.80, 0.38), (4.20, 0.30), (4.45, 0.16)]
+# Drawing-frame canopy top; build_canopy adds dz.
+CANOPY_TOP_S = [(2.45, 0.040), (2.60, 0.095), (2.80, 0.215), (3.00, 0.325),
+                (3.20, 0.415), (3.40, 0.435), (3.60, 0.435), (3.80, 0.435),
+                (4.00, 0.395), (4.20, 0.335), (4.40, 0.265), (4.60, 0.235),
+                (4.80, 0.175)]
+CANOPY_WIDTH = [(2.45, 0.18), (2.80, 0.30), (3.20, 0.40), (3.60, 0.40),
+                (4.00, 0.36), (4.40, 0.28), (4.80, 0.16)]
 
 
 def _interp(table, s):
@@ -449,7 +482,7 @@ def canopy_ring(y_value, width, top, base, count=21, exponent=2.5):
 
 
 def build_canopy(exterior, mats):
-    ss = [2.12 + (4.45 - 2.12) * i / 20.0 for i in range(21)]
+    ss = [2.45 + (4.80 - 2.45) * i / 22.0 for i in range(23)]
     rings = []
     for s in ss:
         top = z(_interp(CANOPY_TOP_S, s))
@@ -463,9 +496,9 @@ def build_canopy(exterior, mats):
         exterior, mats["glass"], smooth=True, split_angle_deg=58.0,
     )
     # windscreen bow, rear bow, side rails and the two side-window frames
-    for name, s, radius in (("Foot", 2.12, 0.018), ("Windscreen", 2.30, 0.020),
-                            ("Mid", 3.05, 0.014), ("Rear", 4.20, 0.016),
-                            ("RearFixed", 4.44, 0.014)):
+    for name, s, radius in (("Foot", 2.45, 0.018), ("Windscreen", 2.62, 0.020),
+                            ("Mid", 3.20, 0.014), ("Rear", 4.40, 0.016),
+                            ("RearFixed", 4.78, 0.014)):
         top = z(_interp(CANOPY_TOP_S, s))
         base = max(FUSELAGE_TOP(y(s)), top - 0.62)
         tube_from_points(f"CanopyFrame{name}",
@@ -479,7 +512,7 @@ def build_canopy(exterior, mats):
         tube_from_points(f"CanopyRail{'L' if side < 0 else 'R'}", points, 0.012,
                          exterior, mats["frame"])
     # windscreen armour glass
-    s0, s1 = 2.30, 2.55
+    s0, s1 = 2.62, 2.85
     top0 = z(_interp(CANOPY_TOP_S, s0))
     top1 = z(_interp(CANOPY_TOP_S, s1))
     pane = [(-_interp(CANOPY_WIDTH, s0) * 0.90, y(s0), top0 - 0.02),
@@ -543,66 +576,40 @@ def boom_ring(x: float, s: float, rx: float, rz: float, zc: float, count=24):
 def build_booms(exterior, mats):
     for sign, side in ((-1, "L"), (1, "R")):
         x = sign * BOOM_X
-        # (s, half-width, half-height, centre z)
-        # The forward engine cowling is the published boom section; aft of the
-        # wing the boom body follows the drawing's side envelope (the boom top
-        # rises to the high tailplane and its bottom carries the radiator
-        # fairing), so the side silhouette is the drawing's own outline.
+        # (s, half-width, half-height, centre z, |x| centre). The forward
+        # engine cowling is the spinner-to-cowl section; aft of the wing the
+        # values are read from the drawing's side envelope (top/bottom) and
+        # plan outer edge. The radiator/turbo fairing is part of the boom's own
+        # outboard bulge, so the plan outer edge already carries it.
         profile = [
-            (BOOM_FRONT_S, 0.10, 0.10, -0.06),
-            (1.32, 0.28, 0.28, -0.06),
-            (1.55, 0.44, 0.47, -0.06),
-            (2.05, 0.51, 0.55, -0.06),
-            (3.00, 0.50, 0.53, -0.06),
-            (4.00, 0.46, 0.50, -0.06),
-            (4.80, 0.46, 0.48, -0.04),
+            (BOOM_FRONT_S, 0.05, 0.05, -0.24, 2.43),
+            (1.25, 0.14, 0.13, -0.24, 2.43),
+            (1.50, 0.30, 0.27, -0.24, 2.43),
+            (1.80, 0.44, 0.40, -0.24, 2.43),
+            (2.10, 0.52, 0.50, -0.24, 2.42),
+            (2.60, 0.55, 0.50, -0.24, 2.43),
+            (3.20, 0.58, 0.50, -0.24, 2.40),
+            (4.20, 0.55, 0.47, -0.20, 2.42),
         ]
-        for s, rx in ((5.0, 0.42), (5.5, 0.40), (6.0, 0.38), (6.5, 0.35),
-                      (7.0, 0.32), (7.5, 0.29), (8.0, 0.25), (8.5, 0.21),
-                      (9.0, 0.21), (9.5, 0.17), (10.0, 0.13),
-                      (10.35, 0.10), (10.8, 0.07), (11.2, 0.05),
-                      (11.25, 0.04)):
-            top = side_top(s)
-            bottom = side_bottom(s)
-            zc = 0.5 * (top + bottom)
-            rz = max(0.18, 0.5 * (top - bottom))
-            profile.append((s, rx, rz, zc))
-        rings = [boom_ring(x, s, rx, rz, zc) for s, rx, rz, zc in profile]
+        # Aft of the wing root the boom's top and bottom are the drawing's own
+        # side envelope (the top is the boom/fuselage spine, the bottom the
+        # radiator fairing and the rounded boom tail). Cap the top at the fin
+        # base so the fin, not the boom, supplies the silhouette above it.
+        aft = [
+            (4.6, 0.52, 2.42), (5.0, 0.50, 2.42), (5.5, 0.47, 2.40),
+            (6.0, 0.47, 2.40), (6.5, 0.50, 2.41), (7.0, 0.56, 2.48),
+            (7.5, 0.58, 2.50), (8.0, 0.46, 2.37), (8.5, 0.42, 2.33),
+            (9.0, 0.40, 2.31), (9.5, 0.39, 2.30), (10.0, 0.38, 2.29),
+            (10.5, 0.30, 2.29), (11.0, 0.16, 2.30), (11.3, 0.06, 2.30),
+        ]
+        for s, rx, xc in aft:
+            top = min(side_top(s), FIN_BASE_Z)
+            bot = side_bottom(s)
+            profile.append((s, rx, 0.5 * (top - bot), 0.5 * (top + bot), xc))
+        rings = [boom_ring(sign * xc, s, rx, rz, zc)
+                 for s, rx, rz, zc, xc in profile]
         loft("Boom" + side, rings, exterior, mats["skin"], cap_start=True,
              cap_end=True, split_angle_deg=36.0)
-
-        # turbo-supercharger fairing on top of the boom behind the wing
-        turbo = [
-            (4.90, 0.16, 0.16, 0.34),
-            (5.30, 0.27, 0.25, 0.42),
-            (5.90, 0.30, 0.27, 0.48),
-            (6.80, 0.29, 0.26, 0.50),
-            (7.60, 0.24, 0.22, 0.46),
-            (8.10, 0.14, 0.14, 0.40),
-        ]
-        rings = [boom_ring(x, s, rx, rz, zc, count=18) for s, rx, rz, zc in turbo]
-        loft("TurboFairing" + side, rings, exterior, mats["skin"],
-             cap_start=True, cap_end=True, split_angle_deg=36.0)
-
-        # boom-side radiator/oil-cooler scoop (J fit: larger than the F's)
-        for outboard in (-1, 1):
-            scoops = [
-                (5.20, 0.08, 0.20, -0.10),
-                (5.55, 0.12, 0.30, -0.10),
-                (6.40, 0.13, 0.32, -0.08),
-                (7.10, 0.11, 0.27, -0.05),
-                (7.45, 0.06, 0.15, -0.02),
-            ]
-            rings = [boom_ring(x + outboard * 0.36, s, rx, rz, zc, count=14)
-                     for s, rx, rz, zc in scoops]
-            # place the scoop on the outboard side, not around the boom
-            for ring_ in rings:
-                for i in range(len(ring_)):
-                    ring_[i] = (ring_[i][0], ring_[i][1], ring_[i][2])
-            loft(f"BoomRadiator{side}{'O' if outboard > 0 else 'I'}", rings,
-                 exterior, mats["skin"], cap_start=True, cap_end=True,
-                 split_angle_deg=45.0)
-            break  # one outboard scoop per boom, the side facing away from the fuselage
 
         # exhaust stacks (three per side, on the outboard cowling)
         for k in range(3):
@@ -625,36 +632,42 @@ def build_engine_prop(x, sign, side, exterior, mats):
     """
     hub = bpy.data.objects.new("Propeller" + side, None)
     exterior.objects.link(hub)
-    hub.location = (x, y(1.30), -0.06)
-    # spinner cone: s 1.12 tip -> s 1.55 base
+    hub.location = (x, y(1.30), THRUST_Z)
+    # spinner cone: s 1.12 tip -> s 1.55 base, on the boom/thrust axis
     rings = []
     for s, r in ((1.12, 0.035), (1.22, 0.11), (1.35, 0.18), (1.55, 0.205)):
         rings.append([(x + r * math.cos(math.tau * i / 18), y(s),
-                       -0.06 + r * math.sin(math.tau * i / 18)) for i in range(18)])
+                       THRUST_Z + r * math.sin(math.tau * i / 18)) for i in range(18)])
     spinner = loft("Spinner" + side, rings, exterior, mats["metal"],
                    cap_start=True, cap_end=True, split_angle_deg=40.0)
     _parent(spinner, hub)
 
-    # 3 blades in the disc plane (XZ), chord tangential, thickness along Y.
+    # 3 twisted, tapered blades in the disc plane (XZ); chord tangential with
+    # a pitch rotation, thickness along Y. The tip closes to a narrow rounded
+    # station so the blade does not render as a flat rectangular paddle.
+    yy = y(1.46)
     for k in range(3):
         theta = math.radians(90.0 + 120.0 * k) * (1 if sign < 0 else -1)
         rx, rz = math.cos(theta), math.sin(theta)
         tx, tz = -rz, rx
-        r0, r1 = 0.22, 1.75
-        c0, c1 = 0.24, 0.15
-        yy = y(1.46)
-        verts = []
-        for r, c in ((r0, c0), (r1, c1)):
-            for ct in (-0.5, 0.5):
-                for yt in (-0.02, 0.02):
-                    verts.append((x + rx * r + tx * c * ct,
-                                  yy + yt,
-                                  -0.06 + rz * r + tz * c * ct))
-        # verts order: r0c- y-, r0c- y+, r0c+ y-, r0c+ y+, r1c- y-, ...
-        faces = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 2, 6, 4), (1, 5, 7, 3),
-                 (0, 4, 5, 1), (2, 3, 7, 6)]
-        blade = mesh_object(f"PropBlades{side}{k}", verts, faces, exterior,
-                            mats["frame"], smooth=False)
+        rings = []
+        for r, chord, pitch, thick in ((0.22, 0.20, 0.50, 0.055),
+                                       (0.85, 0.23, 0.42, 0.050),
+                                       (1.35, 0.19, 0.32, 0.040),
+                                       (1.62, 0.13, 0.26, 0.030),
+                                       (1.75, 0.025, 0.22, 0.018)):
+            cx = x + rx * r
+            cz = THRUST_Z + rz * r
+            cdir = (tx * math.cos(pitch), math.sin(pitch), tz * math.cos(pitch))
+            hdir = (-tx * math.sin(pitch), math.cos(pitch), -tz * math.sin(pitch))
+            ring_ = []
+            for sc, sh in ((-0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0.5, -0.5)):
+                ring_.append((cx + cdir[0] * chord * sc + hdir[0] * thick * sh,
+                              yy + cdir[1] * chord * sc + hdir[1] * thick * sh,
+                              cz + cdir[2] * chord * sc + hdir[2] * thick * sh))
+            rings.append(ring_)
+        blade = loft(f"PropBlades{side}{k}", rings, exterior, mats["frame"],
+                     cap_start=True, cap_end=True, split_angle_deg=48.0)
         _parent(blade, hub)
 
 
@@ -668,7 +681,9 @@ def _parent(child, parent):
 # Gear
 # ---------------------------------------------------------------------------
 def boom_bottom_z(s: float) -> float:
-    return -0.06 - 0.42
+    # The boom underside where the main gear attaches (s 4.65), from the
+    # drawing's side envelope; the gear leg is a fixed length below it.
+    return -0.62
 
 
 def build_gear(exterior, mats):
@@ -715,32 +730,35 @@ def build_gear(exterior, mats):
 # Weapons and details
 # ---------------------------------------------------------------------------
 def build_weapons(exterior, mats):
-    # 4 x .50 M2 + 1 x 20 mm M2 in the nose. Muzzles at s 0.42-0.55; the
-    # barrels run back into the nose. Sim body coordinates (x forward, y right,
-    # z down) are recorded in aircraft.json.
-    muzzles = [(-0.16, -0.10), (0.16, -0.10), (-0.30, -0.04), (0.30, -0.04)]
-    for k, (dx, dz) in enumerate(muzzles):
-        cylinder_between(f"M2Muzzle{k}", (dx, y(0.30), z(dz)),
-                         (dx, y(0.95), z(dz)), 0.030, exterior,
-                         mats["dark"], vertices=10)
-    cylinder_between("HispanoMuzzle", (0.0, y(0.28), z(-0.18)),
-                     (0.0, y(1.10), z(-0.18)), 0.045, exterior,
+    # 4 x .50 M2 + 1 x 20 mm M2 in the nacelle nose. The nose section at s 0.3
+    # is 0.68 m deep and 0.51 m wide, centred on z -0.245, so the cluster is
+    # placed around that centre (the earlier +0.27..+0.41 m heights were the
+    # old F-drawing frame and put the barrels above the nose skin). The sim
+    # body coordinates (x forward, y right, z down) live in aircraft.json.
+    cannon_z = -0.245
+    cylinder_between("HispanoMuzzle", (0.0, y(-0.05), cannon_z),
+                     (0.0, y(1.10), cannon_z), 0.042, exterior,
                      mats["dark"], vertices=12)
-    # gun-bay fairing and the four ejection chutes under the nose
-    box("GunBayFairing", (0.0, y(0.95), z(-0.92)), (0.42, 1.05, 0.20),
-        exterior, mats["skin"])
+    muzzles = [(-0.22, -0.14), (0.22, -0.14), (-0.22, -0.34), (0.22, -0.34)]
+    for k, (dx, dz) in enumerate(muzzles):
+        cylinder_between(f"M2Muzzle{k}", (dx, y(0.24), dz),
+                         (dx, y(1.15), dz), 0.026, exterior,
+                         mats["dark"], vertices=10)
+    # four ejection chutes on the nose belly (dark slots just proud of the skin)
     for k, dx in enumerate((-0.26, 0.10)):
-        box(f"EjectionChute{k}", (dx, y(0.95), z(-1.03)),
+        s_belly = 1.00
+        box(f"EjectionChute{k}", (dx, y(s_belly),
+                                  side_bottom(s_belly) + 0.005),
             (0.10, 0.30, 0.03), exterior, mats["dark"])
 
-    # J deep chin: intercooler/radiator intakes under the central nacelle nose.
-    # The F drawing's shallow nose bottom is at drawing z -1.02; the J chin
-    # reaches -1.27 (0.25 m deeper) over s 0.55-2.25.
-    box("ChinIntake", (0.0, y(1.40), z(-1.16)), (0.62, 1.75, 0.26),
-        exterior, mats["skin"])
-    for dx in (-0.22, 0.22):
-        box(f"ChinMouth{dx:+.0f}", (dx, y(0.56), z(-1.15)),
-            (0.20, 0.06, 0.20), exterior, mats["dark"])
+    # J chin: the L drawing's belly carries the deep intercooler/radiator
+    # intakes, so only the two dark intake mouths are added as shallow slots
+    # on the belly rather than a box hanging below the drawn outline.
+    for dx in (-0.24, 0.24):
+        s_mouth = 0.70
+        box(f"ChinMouth{dx:+.0f}", (dx, y(s_mouth),
+                                    side_bottom(s_mouth) + 0.005),
+            (0.20, 0.30, 0.03), exterior, mats["dark"])
 
 
 def build_details(exterior, mats):
