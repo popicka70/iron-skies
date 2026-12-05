@@ -102,5 +102,6 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0016 — Photorealistic cockpits](0016-photoreal-cockpits.md) | **active** | aircraft art, rendering, tools | Repeatable tier-A cockpit pipeline with a measured geometry gate; all ten cockpits closed at zero ranked defects on 2026-12-04. |
 | [0017 — Vegetation: real forests](0017-vegetation-forests.md) | **active** | terrain, rendering, tools, packaging | Forest data from the pinned OSM extracts for every region, three-tier instanced rendering (near meshes, mid billboards, far canopy), deterministic placement, altitude canopy layer and a measured frame budget. |
 | [0018 — Pause menus and Back navigation](0018-pause-and-back-navigation.md) | **active** | UI, input, multiplayer | Deterministic single-player pause, non-pausing multiplayer menu and a consistent Back/Escape screen graph. |
+| [0019 — Aileron and rudder trim](0019-all-axis-trim.md) | **done** | flight-model, input, net, UI | Historically fitted aileron/rudder trim with data-gated simulation, versioned replay/net carriage and bindings. |
 
-Next number: `0019`.
+Next number: `0020`.

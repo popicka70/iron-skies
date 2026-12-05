@@ -205,6 +205,13 @@ public static class NetProtocol
     /// </summary>
     public const byte TypeGunnerFire = 13;
 
+    /// <summary>
+    /// Client → server input carrying all three trim axes. A new type keeps the legacy
+    /// type-1 and type-12 layouts byte-identical; the decoder accepts both older types
+    /// with aileron and rudder trim defaulting to zero.
+    /// </summary>
+    public const byte TypeInputTrim = 14;
+
     private const int GunnerFireSize = 1 + 1 + 1 + 3 * 8 + 3 * 8;
 
     private const int InputSize = 1 + 4 + 4 + 12 * 4;
@@ -355,6 +362,89 @@ public static class NetProtocol
             || !double.IsFinite(c.Flaps) || !double.IsFinite(c.GearDown)
             || !double.IsFinite(c.Brake) || !double.IsFinite(c.Radiator)
             || !double.IsFinite(c.TrimElevator) || !double.IsFinite(c.Mixture))
+        {
+            return false;
+        }
+
+        frame = new NetControlFrame(sequence, ackTick, c.Clamped());
+        return true;
+    }
+
+    private const int InputTrimSize = 1 + 4 + 4 + 14 * 4 + 2;
+
+    /// <summary>
+    /// Encodes all three trim axes and store flags. Type 14 leaves both older input
+    /// layouts unchanged.
+    /// </summary>
+    public static byte[] EncodeInputTrim(in NetControlFrame frame)
+    {
+        byte[] data = new byte[InputTrimSize];
+        Span<byte> span = data;
+        span[0] = TypeInputTrim;
+        BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(1), frame.Sequence);
+        BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(5), frame.AckTick);
+
+        int offset = 9;
+        Controls c = frame.Controls;
+        Write(span, ref offset, c.Elevator);
+        Write(span, ref offset, c.Aileron);
+        Write(span, ref offset, c.Rudder);
+        Write(span, ref offset, c.Throttle);
+        Write(span, ref offset, c.Flaps);
+        Write(span, ref offset, c.GearDown);
+        Write(span, ref offset, c.Brake);
+        Write(span, ref offset, c.Radiator);
+        Write(span, ref offset, c.TrimElevator);
+        Write(span, ref offset, c.TrimAileron);
+        Write(span, ref offset, c.TrimRudder);
+        Write(span, ref offset, c.Mixture);
+        Write(span, ref offset, c.Fire ? 1.0 : 0.0);
+        Write(span, ref offset, c.Extinguish ? 1.0 : 0.0);
+        span[offset++] = c.Release ? (byte)1 : (byte)0;
+        span[offset] = c.Jettison ? (byte)1 : (byte)0;
+        return data;
+    }
+
+    /// <summary>
+    /// Decodes type 14, or a legacy type-1/type-12 input whose aileron and rudder trim
+    /// defaults to zero.
+    /// </summary>
+    public static bool TryDecodeInputTrim(byte[] data, out NetControlFrame frame)
+    {
+        frame = default;
+        if (data.Length != InputTrimSize || data[0] != TypeInputTrim)
+        {
+            return TryDecodeInputStores(data, out frame);
+        }
+
+        Span<byte> span = data;
+        uint sequence = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(1));
+        uint ackTick = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(5));
+        int offset = 9;
+        var c = new Controls(
+            Elevator: Read(span, ref offset),
+            Aileron: Read(span, ref offset),
+            Rudder: Read(span, ref offset),
+            Throttle: Read(span, ref offset),
+            Flaps: Read(span, ref offset),
+            GearDown: Read(span, ref offset),
+            Brake: Read(span, ref offset),
+            Radiator: Read(span, ref offset),
+            TrimElevator: Read(span, ref offset),
+            TrimAileron: Read(span, ref offset),
+            TrimRudder: Read(span, ref offset),
+            Mixture: Read(span, ref offset),
+            Fire: Read(span, ref offset) > 0.5,
+            Extinguish: Read(span, ref offset) > 0.5,
+            Release: span[offset] != 0,
+            Jettison: span[offset + 1] != 0);
+
+        if (!double.IsFinite(c.Elevator) || !double.IsFinite(c.Aileron)
+            || !double.IsFinite(c.Rudder) || !double.IsFinite(c.Throttle)
+            || !double.IsFinite(c.Flaps) || !double.IsFinite(c.GearDown)
+            || !double.IsFinite(c.Brake) || !double.IsFinite(c.Radiator)
+            || !double.IsFinite(c.TrimElevator) || !double.IsFinite(c.TrimAileron)
+            || !double.IsFinite(c.TrimRudder) || !double.IsFinite(c.Mixture))
         {
             return false;
         }

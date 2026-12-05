@@ -428,7 +428,7 @@ public sealed class JetEngineTests
         };
 
         byte[] encoded = ReplayCodec.Encode(replay);
-        Assert.Equal(2, encoded[4]);
+        Assert.Equal(4, encoded[4]);
         Assert.True(ReplayCodec.TryDecode(encoded, out ReplayData? decoded));
         Assert.NotNull(decoded);
 

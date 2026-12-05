@@ -23,6 +23,7 @@ public static class LauncherCommandLine
         "--strike",
         "--strike-test",
         "--takeoff-test",
+        "--trim-test",
         "--warmup-test",
     };
 

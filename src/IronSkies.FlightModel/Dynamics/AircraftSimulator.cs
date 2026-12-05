@@ -317,9 +317,9 @@ public sealed class AircraftSimulator
         double elevatorInput = Damage.ElevatorJammed ? 0.05 : c.Elevator;
         double aileronInput = Damage.AileronJammed ? 0.0 : c.Aileron;
         double rudderInput = Damage.RudderJammed ? 0.0 : c.Rudder;
-        double trimElevator = Damage.TrimJammed ? 0.0 : c.TrimElevator;
-        double trimAileron = Damage.TrimJammed ? 0.0 : c.TrimAileron;
-        double trimRudder = Damage.TrimJammed ? 0.0 : c.TrimRudder;
+        double trimElevator = Damage.TrimJammed || !d.Trim.Elevator ? 0.0 : c.TrimElevator;
+        double trimAileron = Damage.TrimJammed || !d.Trim.Aileron ? 0.0 : c.TrimAileron;
+        double trimRudder = Damage.TrimJammed || !d.Trim.Rudder ? 0.0 : c.TrimRudder;
 
         double elevator = DeterministicMath.Clamp(
             (elevatorInput + trimElevator * d.TrimElevatorAuthority) * authority,

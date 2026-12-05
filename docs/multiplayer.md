@@ -125,6 +125,10 @@ Little-endian, float32 payloads, type-tagged:
   is needed — clients render the server's result. A client sends type 12 only while its
   aircraft still carries stores (`Stores.RemainingStores > 0`) and the legacy type-1 frame
   otherwise, so the default path is byte-identical to the pre-S5 build.
+- `InputTrim` (client → server, unreliable, spec 0019): type 14 carries the same fields
+  as `InputStores` plus `TrimAileron` and `TrimRudder` float32 values. It is 67 bytes.
+  The server's decoder accepts types 14, 12 and 1; legacy packets set the two added trim
+  axes to zero. Replay encoders use v3/v4 while v1/v2 remain decodable.
 - **Loadout is server-owned (spec 0011 S5b goal 1).** The loadout is a per-aircraft data
   file (`assets/aircraft/<id>/loadouts.json`) plus the shared `assets/stores/stores.json`
   catalogue, so both sides already have the data and no new wire field is needed. The host

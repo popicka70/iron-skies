@@ -165,3 +165,23 @@ is used rather than widening the existing one (the type-9/10 precedent):
 - Replay is unchanged: the codec still writes the 14 original control fields, so a recorded
   release is not reproduced on replay (a known gap; the release is a one-shot edge the replay
   format does not yet carry — S5b can add a v3 block if a replayed release is needed).
+
+## Addendum (2026-12-05, spec 0019): all-axis trim input
+
+`Controls` already carried elevator, aileron and rudder trim values, and replay format
+1/2 already stored all three even though only elevator trim was collected by the game.
+Replay encoding therefore advances from v1/v2 to **v3/v4** (without/with per-engine
+frames) to mark the all-axis-trim semantic. The layouts remain unchanged and the decoder
+continues to accept v1/v2; neutral legacy frames contain zero for the new axes.
+
+Multiplayer uses a new `TypeInputTrim = 14` rather than widening type 1 or 12:
+
+- 14 float32 control values (the prior 12 plus aileron/rudder trim) followed by the two
+  store flag bytes; 67 bytes total.
+- `TryDecodeInputTrim` accepts type 14 and falls back to type 12 or type 1. Legacy
+  packets produce zero aileron/rudder trim, preserving old-client input on a new server.
+- Existing type 1 and type 12 bytes and IDs remain unchanged.
+
+The network architecture remains ADR-0004's authoritative/predicted model. A trim axis is
+ordinary pilot input; the server and client use the same data-gated deterministic FDM.
+No trim value is added to snapshots.

@@ -322,7 +322,7 @@ public sealed class MultiEngineTests
         };
 
         byte[] encoded = ReplayCodec.Encode(replay);
-        Assert.Equal(2, encoded[4]);
+        Assert.Equal(4, encoded[4]);
         Assert.True(ReplayCodec.TryDecode(encoded, out ReplayData? decoded));
         Assert.NotNull(decoded);
         Assert.NotNull(decoded!.EngineFrames);
@@ -342,7 +342,7 @@ public sealed class MultiEngineTests
     }
 
     [Fact]
-    public void ReplayV1_StillLoads()
+    public void ReplayV3_UsesTheTrimAwareVersion()
     {
         AircraftDefinition d = AircraftLoader.LoadFromDirectory(AircraftPath("spitfire-mk9"));
         var replay = new ReplayData
@@ -354,7 +354,7 @@ public sealed class MultiEngineTests
         };
 
         byte[] encoded = ReplayCodec.Encode(replay);
-        Assert.Equal(1, encoded[4]);
+        Assert.Equal(3, encoded[4]);
         Assert.True(ReplayCodec.TryDecode(encoded, out ReplayData? decoded));
         Assert.NotNull(decoded);
         Assert.Null(decoded!.EngineFrames);

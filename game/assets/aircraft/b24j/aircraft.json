@@ -60,6 +60,11 @@
     { "id": "left-outer",  "positionM": [2.40, -7.7978, -0.68], "rotation": "cw", "propellerDiameterM": 3.53 },
     { "id": "right-outer", "positionM": [2.40,  7.7978, -0.68], "rotation": "cw", "propellerDiameterM": 3.53 }
   ],
+  "trim": {
+    "elevator": true,
+    "aileron": true,
+    "rudder": true
+  },
   "trimElevatorAuthority": 0.30,
   "trimAileronAuthority": 0.23,
   "trimRudderAuthority": 0.33,
