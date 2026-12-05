@@ -11,7 +11,8 @@ from shapely import LineString, Polygon, Point, box
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "mapgen"))
 
 from build_waterways import (build_profiles, chain_names, connectivity,
-                             engineered_edge, inland_tiles, round_dock, water_kind, write_tiles)
+                             engineered_edge, inland_tiles, round_dock, triangulate,
+                             water_kind, write_tiles)
 from check_water_seams import edges, read_tile, seam, spans
 from review_water import parse_point
 from river_geometry import channel_width, merge_ways, smooth_line, smooth_profile
@@ -103,6 +104,15 @@ class HydrographyTests(unittest.TestCase):
             self.assertAlmostEqual(sum(b - a for a, b, status, _ in sections if all(status)),
                                    237.857, places=2)
             self.assertFalse(any(status[0] != status[1] for _, _, status, _ in sections))
+
+    def test_collinear_clipped_sliver_does_not_abort_a_tile(self):
+        # A zero-area spike left by clipping makes GEOS raise "Unable to find
+        # a convex corner" for the whole tile; it contributes no triangles.
+        collinear = Polygon([(0, 0), (100, 0), (200, 0), (0, 0)])
+        self.assertFalse(collinear.is_valid)
+        self.assertEqual(triangulate(collinear), [])
+        thin = Polygon([(0, 0), (100, 0), (100, 1), (0, 1)])
+        self.assertEqual(len(triangulate(thin)), 2)
 
     def test_width_units_and_bank_tags(self):
         self.assertAlmostEqual(channel_width({"waterway": "river", "width": "100 ft"}), 30.48)
