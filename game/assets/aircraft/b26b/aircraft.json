@@ -45,6 +45,7 @@
   "propwashLiftFactor": 0.38,
   "idleRpm": 700,
   "maxRpm": 2600,
+  "engineSound": { "layout": "radial18", "cylinders": 18, "displacementL": 46.0, "exhaust": "collector", "propRatio": 0.5, "blades": 4, "boostDrive": "gear", "boostStages": 1, "boostRatios": [7.6, 9.9], "boostVanes": 15, "shiftM": 3000 },
   "rpmLagSeconds": 2.0,
   "maxManifoldPressureInHg": 44,
   "boostLimitSeconds": 300,

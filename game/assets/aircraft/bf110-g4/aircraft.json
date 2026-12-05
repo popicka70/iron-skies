@@ -45,6 +45,7 @@
   "propwashLiftFactor": 0.34,
   "idleRpm": 500,
   "maxRpm": 2800,
+  "engineSound": { "layout": "v12", "cylinders": 12, "displacementL": 35.7, "firingOrder": [1, 8, 5, 10, 3, 7, 6, 11, 2, 9, 4, 12], "exhaust": "dampers", "propRatio": 0.593, "blades": 3, "boostDrive": "fluid", "boostStages": 1, "boostRatios": [6.0, 10.0], "boostVanes": 14 },
   "rpmLagSeconds": 1.4,
   "maxManifoldPressureInHg": 42,
   "boostLimitSeconds": 300,

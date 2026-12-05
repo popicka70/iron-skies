@@ -1611,7 +1611,7 @@ public partial class Main : Node3D
                      + $"speed={_sim.Telemetry.SpeedMs:F1}");
         }
 
-        _audio.UpdateFrom(_sim, _throttle);
+        _audio.UpdateFrom(_sim, _throttle, _cameraMode == CameraMode.Cockpit);
         _hud.Visible = _hudVisible;
         _viewRange.Tick(delta);
 
@@ -5615,7 +5615,8 @@ public partial class Main : Node3D
 
         _audio = new EngineAudio();
         AddChild(_audio);
-        _audio.Build();
+        _audio.Configure(_definition, HasUserFlag("--legacy-engine-audio"));
+        _audio.Build(HasUserFlag("--profile-engine-audio"));
     }
 
     /// <summary>
