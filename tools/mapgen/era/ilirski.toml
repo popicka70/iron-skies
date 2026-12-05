@@ -1,0 +1,527 @@
+# Era rules for Yugoslavia north-west (Slovenia, Croatia, Bosnia), June 1944
+# (spec 0010 region R25). Read by tools/mapgen/build_structures.py. See
+# docs/architecture/structures.md ("Era model"). Rules are applied in order:
+# keep → drop → GHSL mask → density. Values are heuristics for a *plausible*
+# period look, not an archival record.
+#
+# Derived from era/pannonian.toml (R24, the closest worked example); the key
+# structure is identical (TOML 1.0: inline tables stay on one line) and every
+# deviation is commented below.
+#
+# Playbook §6 and the R25 brief. One era and one palette cover the three
+# countries; the palette's variants carry the regional range:
+# * Zagreb and Ljubljana: Austro-Hungarian 3-5 storey stucco blocks in ochre,
+#   cream and grey under tile roofs; the 1880s-1910s ring is the period fabric.
+# * The Adriatic Venetian towns (Split, Dubrovnik, Zadar, Rijeka/Fiume, Istria):
+#   white limestone and pale render under red tile, 2-3 storeys, shutters.
+# * Ottoman Sarajevo and Mostar: low whitewashed houses, timber oriels, tiled
+#   or shingled roofs, mosques and minarets (drawn through the church/campanile
+#   archetypes: the pipeline has no separate minaret kind).
+# * Alpine Slovene villages: timber and stone, steep shingle/slate roofs and
+#   hayracks; the palette carries the timber and grey-shingle variants.
+# * The Pannonian Slavonian villages of the Sava/Drava plain: long whitewashed
+#   gable-to-street houses under tile or reed.
+#
+# The 1944 targets and Axis ports (the 15th Air Force campaign and the partisan
+# war) must survive: the Zagreb main station and yards and the Borongaj and
+# Lučko airfields, the Ljubljana old town and station, the Maribor
+# Flugmotorenwerke Ostmark works and station, the Slavonski Brod refinery and
+# Sava bridge site, the Sisak refinery, Rijeka/Fiume and Pula, Zadar, Split and
+# Šibenik harbours, Sarajevo Baščaršija and the Austro-Hungarian centre, Mostar,
+# Banja Luka and Drvar. They are kept by `man_made=works`, the named escapes
+# below, or (for an untagged hall) a pinned `keep.osm_ids` entry added after the
+# diagnosis. Nothing is invented: only the OSM fabric is drawn.
+
+region = "ilirski"              # era key (year-less), spec 0010 region id is yugoslavia-nw-1944
+year = 1944
+palette = "ilirski"             # game/assets/structures/palettes/ilirski.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The 1944
+# works, the harbour and railway fabric and the churches/mosques are targets,
+# not modern clutter.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker", "hall",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "mineshaft", "headframe", "blast_furnace", "gasometer", "crane",
+]
+military = ["bunker"]
+# Opt-in (absent = off); see era/schottisch.toml. Pinned OSM ids for genuine
+# 1944 works/hangars that carry neither a `building` class nor a name; the list
+# is filled only from the pinned PBF after the diagnosis and must be re-checked
+# on a repin.
+osm_ids = [
+]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  # Modern river cruise ships, houseboats and botels are mapped as building
+  # footprints on the Sava, Drava and the Adriatic marinas and are not 1944
+  # structures; drop every area whatever its size (playbook §5.3).
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 20             # playbook §5.2 Balkans; sheds/kiosks below are noise
+# Playbook §5.2 Balkans: 5 storeys in the cities. The Zagreb/Ljubljana
+# Austro-Hungarian ring is 3-5 storeys; the post-war towers and panel blocks go.
+max_levels = 5
+# Only retail zones drop outright: the rebuilt Zagreb/Ljubljana/Sarajevo cores
+# are mapped `landuse=commercial` in places and must stay (R04 City of London
+# lesson). Industrial landuse keeps the 1944 works; modern halls there are
+# handled by `modern_halls`.
+landuse = ["retail"]
+# Named period works inside a modern retail/commercial landuse polygon survive
+# the landuse drop (R13's escape; absent = off for earlier regions).
+landuse_keep_name_contains = [
+  "Rafinerija", "Raffineria", "Rafinerija nafte", "Uljanik",
+  "Brodogradilište",
+  "Brodogradiliste", "Tvornica", "Tvornice", "Ljevaonica", "Ljevaonice",
+  "Željezara", "Zeljezara", "Valjaonica", "Koksara", "Ciglana", "Cementara",
+  "Mlin", "Mlinovi", "Šećerana", "Secerana", "Pivovara", "Kožara", "Kozara",
+  "Duhana", "Radionica", "Remont", "Arsenal", "Hangar", "Aerodrom",
+  "Zračna luka", "Zracna luka", "Kolodvor", "Strojogradnja", "Strojarska",
+  "Luka", "Dok", "MAGMA", "Kraš", "Kras", "Končar", "Gredelj",
+  "Đuro Đaković", "Djuro Djakovic", "Vaso Miskin Crni",
+  "Vaso Miškin Crni", "Famos", "Iskra", "Litostroj", "Elan",
+]
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (playbook §5.3). The Yugoslav panel estates
+# are long `building=apartments|residential|yes` bars with few levels; the
+# 3-5 storey Austro-Hungarian and Adriatic cores are inside the city radius or
+# tagged `house`/`apartments` with levels. Named period works are long
+# `building=yes` halls and must not be read as slabs.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# City 2,500 m covers the Zagreb/Ljubljana/Sarajevo inner ring; town 300 m keeps
+# the old village high street while the 1960s estates around it go.
+core_radius_m = { city = 2500, town = 300 }
+keep_tags = ["railway", "aeroway"]
+keep_name_contains = [
+  "Rafinerija", "Raffineria", "Uljanik", "Brodogradilište",
+  "Brodogradiliste", "Tvornica",
+  "Tvornice", "Ljevaonica", "Ljevaonice", "Željezara", "Zeljezara",
+  "Valjaonica", "Koksara", "Ciglana", "Cementara", "Mlin", "Mlinovi",
+  "Šećerana", "Secerana", "Pivovara", "Kožara", "Kozara", "Duhana",
+  "Radionica", "Remont", "Arsenal", "Hangar", "Aerodrom", "Zračna luka",
+  "Zracna luka", "Kolodvor", "Strojogradnja", "Strojarska", "Luka", "Dok",
+  "MAGMA", "Kraš", "Kras", "Končar", "Gredelj",
+  "Đuro Đaković", "Djuro Djakovic", "Vaso Miskin Crni",
+  "Vaso Miškin Crni", "Famos", "Iskra", "Litostroj", "Elan",
+]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# The 1944 works carry `man_made=works`, a railway tag, a port/harbour landuse
+# or a period name and are protected by the escapes below.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway", "aeroway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Rafinerija", "Raffineria", "Uljanik", "Brodogradilište",
+  "Brodogradiliste", "Tvornica",
+  "Tvornice", "Ljevaonica", "Ljevaonice", "Željezara", "Zeljezara",
+  "Valjaonica", "Koksara", "Ciglana", "Cementara", "Mlin", "Mlinovi",
+  "Šećerana", "Secerana", "Pivovara", "Kožara", "Kozara", "Duhana",
+  "Radionica", "Remont", "Arsenal", "Hangar", "Aerodrom", "Zračna luka",
+  "Zracna luka", "Kolodvor", "Strojogradnja", "Strojarska", "Luka", "Dok",
+  "MAGMA", "Kraš", "Kras", "Končar", "Gredelj",
+  "Đuro Đaković", "Djuro Djakovic", "Vaso Miskin Crni",
+  "Vaso Miškin Crni", "Famos", "Iskra", "Litostroj", "Elan",
+]
+
+[drop.new_towns]
+# Post-war new towns (R04's mechanism; absent table = off). Yugoslavia has no
+# Mark I/II new town; the panel estates are in `post_war_estates`. Present and
+# empty keeps the behaviour identical to an absent table.
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Diagnosed 2 km boxes (see the R25 Notes). The Yugoslav panel
+# estates, the post-war tourist resorts/marinas and the post-war industrial
+# sites are the clean case: built on open ground or cleared suburbs after 1945,
+# long bars/towers with levels or `apartments`, outside the old core.
+[[drop.post_war_estates.site]]
+# Novi Zagreb (1960s+): the Sava left bank south of the old city. The 2,500 m
+# circle covers Siget, Zapruđe, Sopot, Utrine and Travno; the old Savski most
+# and the Sava embankment are outside it.
+name = "Zagreb Novi Zagreb"
+lat = 45.7750
+lon = 15.9750
+radius_m = 2000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# Dubrava estates (1960s-70s) east of the city; the old Dubrava village core is
+# a core-only entry so it survives inside the circle.
+name = "Zagreb Dubrava"
+lat = 45.8270
+lon = 16.0520
+radius_m = 1400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Zagreb Dubrava old core"
+lat = 45.8290
+lon = 16.0640
+radius_m = 350
+keep_core_m = 350
+
+[[drop.post_war_estates.site]]
+# Ljubljana BTC/Fužine (1960s+): the warehouse/industrial estate north-east of
+# the centre. The old Fužine village core is a core-only entry.
+name = "Ljubljana BTC/Fužine"
+lat = 46.0650
+lon = 14.5450
+radius_m = 1100
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Ljubljana Fužine old core"
+lat = 46.0570
+lon = 14.5580
+radius_m = 400
+keep_core_m = 400
+
+[[drop.post_war_estates.site]]
+# Split 3 (1970s-80s), the large panel estate east of the centre.
+name = "Split 3"
+lat = 43.5100
+lon = 16.4700
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# Sarajevo Novi Grad / Alipašino Polje (1960s-70s) on the flat right bank.
+name = "Sarajevo Novi Grad/Alipašino Polje"
+lat = 43.8450
+lon = 18.3550
+radius_m = 1800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The post-war coastal tourist resorts and marinas: not a 1944 built fabric.
+# Poreč Plava Laguna (1960s+) and the Zadar Borik/Falkensteiner belt.
+name = "Poreč Plava Laguna"
+lat = 45.2020
+lon = 13.5920
+radius_m = 1400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Zadar Borik tourism belt"
+lat = 44.1300
+lon = 15.2200
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The Krško nuclear plant (NEK, 1975-81): a clean post-war industrial site with
+# no old core. The reactor buildings and the halls inside the circle drop; the
+# cooling towers are not building footprints.
+name = "Krško NPP"
+lat = 45.9380
+lon = 15.5150
+radius_m = 1200
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose terminal/hangar fabric is post-war (R04's mechanism). Zagreb
+# Pleso opened in 1962, Ljubljana Brnik in 1963 and Split Kaštela in 1966; the
+# 1944 fields were Borongaj/Lučko, Ljubljana-Polje and Split-Divulje/Sinj. The
+# circles drop only `aeroway=terminal|hangar` and `building=hangar`; the
+# villages inside a circle and the runways (not structure records) survive.
+aeroway = ["terminal", "hangar"]
+keep_name_contains = []
+[[drop.post_war_airports.site]]
+name = "Zagreb Pleso (1962)"
+lat = 45.7430
+lon = 16.0690
+radius_m = 2500
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Ljubljana Brnik (1963)"
+lat = 46.2240
+lon = 14.4570
+radius_m = 2500
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Split Kaštela (1966)"
+lat = 43.5390
+lon = 16.2980
+radius_m = 2500
+keep_core_m = 0
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Zagreb, Ljubljana,
+# Osijek, Rijeka, Pula, Zadar, Split, Dubrovnik and Sarajevo still ran trams in
+# 1944 (playbook §5.3); the modern networks are a stand-in over the old
+# streets. Modern metros are `subway` and stay out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The Sava/Drava/Neretva/Una/Vrbas/Bosna crossings that stood in 1944 stay by
+# their undated period deck; the post-war Maslenica (1997), Krk (1980) and
+# Pelješac (2022) decks are listed by id in `drop`, and the motorway viaducts
+# drop with the motorway road class. Mostar's Stari Most was standing in 1944
+# and stays. Way ids are from the pinned extracts and must be re-checked on a
+# repin.
+drop_structures = ["cable-stayed", "extradosed"]
+# Same-site period crossings whose OSM deck is today mapped as a pedestrian way
+# or a post-war road class: Mostar's Stari Most (1566; the deck way 33924615 is
+# `highway=pedestrian`), and the two small old bridges on the Radobolja
+# (Jusovina 33924625, Kriva Ćuprija 33924632). `keep` makes them draw as minor
+# bridges (the 1944 crossing) instead of dropping as footways.
+keep = [33924615, 33924625, 33924632]
+# Undated post-war decks with no usable date or structure tag: the Krk bridge
+# (1980) main spans 93567081/24025835 and the 2022 Pelješac approach viaduct
+# 901227238. The dated Pelješac main decks and the 2005 Maslenica deck drop by
+# `start_date` without an id.
+drop = [93567081, 24025835, 901227238]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+# Playbook §5.2 Eastern Europe/Balkans: 0.10, so the sparse Dalmatian, Bosnian
+# and Slavonian villages are not erased by a dense-town threshold.
+built_fraction = 0.10
+# Playbook §5.2 Eastern Europe radii 300/600/1000/2500; the capitals and the
+# regional cities get their own radii by name. Zagreb's and Ljubljana's 1910s
+# rings and Sarajevo's Austro-Hungarian belt need more than the rank radius.
+settlement_radius_m = { hamlet = 300, village = 600, town = 1000, city = 2500 }
+settlement_radius_names = { "Zagreb" = 4500, "Ljubljana" = 3500, "Sarajevo" = 3200, "Split" = 2500, "Rijeka" = 2200, "Maribor" = 2200, "Osijek" = 2200, "Zadar" = 1800, "Mostar" = 2000, "Banja Luka" = 2000, "Tuzla" = 2000, "Zenica" = 1800, "Pula" = 1800, "Slavonski Brod" = 1800, "Karlovac" = 1600, "Sisak" = 1600, "Šibenik" = 1600, "Sibenik" = 1600, "Dubrovnik" = 1400, "Bihać" = 1400, "Bihac" = 1400, "Travnik" = 1200, "Varaždin" = 1600, "Varazdin" = 1600, "Koprivnica" = 1400, "Virovitica" = 1300, "Požega" = 1300, "Pozega" = 1300, "Nova Gradiška" = 1300, "Nova Gradiska" = 1300, "Vukovar" = 1500, "Vinkovci" = 1400, "Županja" = 1300, "Zupanja" = 1300, "Krapina" = 1200, "Čakovec" = 1400, "Cakovec" = 1400, "Kranj" = 1400, "Celje" = 1500, "Novo Mesto" = 1400, "Nova Gorica" = 1400, "Koper" = 1400, "Izola" = 1000, "Piran" = 1000, "Poreč" = 1200, "Porec" = 1200, "Rovinj" = 1200, "Labin" = 1000, "Pazin" = 1000, "Gospić" = 1200, "Gospic" = 1200, "Knin" = 1200, "Makarska" = 1200, "Trogir" = 1200, "Kaštela" = 1400, "Kastela" = 1400, "Solin" = 1400, "Omiš" = 1000, "Omis" = 1000, "Metković" = 1200, "Metkovic" = 1200, "Neum" = 800, "Trebinje" = 1200, "Jajce" = 1000, "Bugojno" = 1200, "Livno" = 1200, "Široki Brijeg" = 1200, "Siroki Brijeg" = 1200, "Konjic" = 1000, "Foča" = 1000, "Foca" = 1000, "Goražde" = 1000, "Gorazde" = 1000, "Visoko" = 1200, "Gradačac" = 1200, "Gradacac" = 1200, "Brčko" = 1400, "Brcko" = 1400, "Doboj" = 1400, "Prijedor" = 1600, "Bosanska Gradiška" = 1200, "Bosanska Gradiska" = 1200, "Bosanska Krupa" = 1000, "Cazin" = 1000, "Velika Kladuša" = 1000, "Velika Kladusa" = 1000 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes, reused for the 1944 airfields and works outside
+# the 1975 built-up mask (Borongaj, Lučko, the rural works annexes and the
+# scattered Dalmatian/Bosnian hamlets). Absent keys = off.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+keep_name_contains = [
+  "Aerodrom", "Zračna luka", "Zracna luka", "Hangar", "Borongaj", "Lučko",
+  "Lucko", "Rafinerija", "Raffineria", "Uljanik", "Tvornica",
+  "Ljevaonica", "Željezara",
+  "Zeljezara", "Valjaonica", "Koksara", "Mlin", "Mlinovi", "Šećerana",
+  "Secerana", "Pivovara", "Kožara", "Kozara", "Duhana", "Radionica",
+  "Remont", "Arsenal", "Kolodvor", "Strojogradnja", "Brodogradilište",
+  "Brodogradiliste",
+]
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). The Zagreb/Ljubljana/Sarajevo conurbations are continuous
+# fabric beyond every `place=city` radius; thresholds are R04's clean
+# separation (0.30 town / 0.50 city); only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 Eastern Europe/Balkans caps: 50/30/20/6 per hectare. Zagreb's
+# and Ljubljana's inner rings are cities and stay below 50.
+max_per_ha = { city = 50, town = 30, village = 20, rural = 6 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A
+# footprint without a usable roof:shape tag draws its roof from `roofs` with the
+# same seeded pick, so the list is ordered and repeating an entry changes the
+# frequencies. `pitch` is the inclusive range in degrees, picked with a second
+# seeded draw.
+
+[archetypes.house]
+# The Adriatic/Pannonian single-family house: whitewashed or stucco, 1-2
+# storeys, tile or shingle roof, 22-38 degrees (playbook §6 Balkans 20-30, the
+# Slovene Alpine villages steeper); the palette carries the limestone and
+# timber variants.
+eave_m = 4.2
+roofs = ["gable", "hip", "gable", "hip"]
+pitch = [22, 38]
+
+[archetypes.townhouse]
+# The Zagreb/Ljubljana Austro-Hungarian 3-5 storey stucco block and the
+# Adriatic town row: 11.5 m to the eaves, tile/slate/mansard, tall town windows.
+eave_m = 11.5
+roofs = ["gable", "hip", "mansard", "gable"]
+pitch = [30, 45]
+
+[archetypes.apartment]
+# The 3-5 storey interwar urban block; pale stucco, shallow hip/gable or flat.
+# The post-war panel bar is caught by `modern_slabs`, not by this table.
+eave_m = 14.0
+roofs = ["hip", "gable", "flat", "mansard"]
+pitch = [28, 40]
+
+[archetypes.farmhouse]
+# The long whitewashed Slavonian/Dalmatian house-barn range under a 30-45°
+# tile or reed roof; the alpine Slovene variant is steeper and shingled.
+eave_m = 3.8
+roofs = ["gable", "half_hip", "gable", "hip"]
+pitch = [30, 45]
+
+[archetypes.barn]
+# The separate hay barn/hayrack of a village farm; timber, stone or brick,
+# tile, reed or shingle.
+eave_m = 4.0
+roofs = ["gable", "half_hip", "gable"]
+pitch = [30, 45]
+
+[archetypes.shed]
+eave_m = 2.8
+roofs = ["shed", "gable", "flat"]
+pitch = [12, 25]
+
+[archetypes.church]
+# Catholic/Orthodox parish churches and the Ottoman mosques: whitewashed or
+# stone nave, steep tile or shingle roof, often a bell tower/minaret.
+eave_m = 11.0
+roofs = ["gable", "hip"]
+pitch = [40, 55]
+
+[archetypes.chapel]
+eave_m = 6.5
+roofs = ["gable"]
+pitch = [40, 55]
+
+[archetypes.church_tower]
+# The Adriatic campanile and the Ottoman minaret: a square/round tower with a
+# pyramidal or spire cap (the pipeline has no separate minaret kind).
+eave_m = 24.0
+roofs = ["pyramid", "spire", "pyramid", "flat"]
+pitch = [50, 70]
+
+[archetypes.cathedral]
+eave_m = 22.0
+roofs = ["gable"]
+pitch = [40, 55]
+
+[archetypes.abbey]
+eave_m = 14.0
+roofs = ["gable", "hip"]
+pitch = [38, 50]
+
+[archetypes.castle]
+eave_m = 11.0
+roofs = ["flat", "hip"]
+pitch = [25, 40]
+
+[archetypes.chateau]
+# The baroque mansion/manor of the Zagorje/Slavonian nobility: rendered stone,
+# hip or mansard tile.
+eave_m = 11.0
+roofs = ["hip", "mansard"]
+pitch = [35, 50]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [32, 45]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The Sisak/Slavonski Brod refineries, the Maribor Flugmotorenwerke and the
+# Adriatic shipyards/mills: long brick/concrete sheds, sawtooth, gable or flat.
+eave_m = 8.5
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [18, 30]
+
+[archetypes.hangar]
+eave_m = 9.5
+roofs = ["barrel", "gable"]
+pitch = [18, 30]
+
+[archetypes.station]
+# The Zagreb/Ljubljana/Maribor station: brick/stone train shed and offices, low
+# hip/tile roof.
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [25, 38]
+
+[archetypes.lighthouse]
+eave_m = 28.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.water_tower]
+eave_m = 17.0
+roofs = ["flat", "pyramid"]
+pitch = [25, 40]
+
+[archetypes.windmill]
+eave_m = 9.0
+roofs = ["pyramid", "flat"]
+pitch = [35, 50]
+
+[archetypes.chimney]
+eave_m = 32.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

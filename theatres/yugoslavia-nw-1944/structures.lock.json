@@ -1,0 +1,54 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2",
+      "R5_C20": "e1ce29d8754263e9d5ceb3c4c9c69a5b34f70eeeeebc2de94042b1c8b79ac1c8"
+    },
+    "tiles": [
+      "R4_C20",
+      "R5_C20"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 315055585,
+      "file": "slovenia-261204.osm.pbf",
+      "region": "europe/slovenia",
+      "sha256": "c83bb54ba5efe043e03b3ae0f58a5a91d311b1abfb5ca540a22637f20676acce"
+    },
+    {
+      "bytes": 202650821,
+      "file": "croatia-261204.osm.pbf",
+      "region": "europe/croatia",
+      "sha256": "5fd14bf2efde57250e38c487802c430ebc8eef0ce256fa1ed08907c1e3970133"
+    },
+    {
+      "bytes": 162903950,
+      "file": "bosnia-herzegovina-261204.osm.pbf",
+      "region": "europe/bosnia-herzegovina",
+      "sha256": "9b94c80acce04d8c4cfd740f92c486a2ed3f6c1b10d2beccc0b2520bee390538"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 10462,
+      "file": "slovenia.poly",
+      "region": "europe/slovenia",
+      "sha256": "f5813a8cda35bb54b0d3123e62701165e10068f532b0aa0fda70926f2d7ddc32"
+    },
+    {
+      "bytes": 17654,
+      "file": "croatia.poly",
+      "region": "europe/croatia",
+      "sha256": "ea8602553dd37ebcd37098e6b27923cb6a976a8f604f72efff576e7ad565ee6e"
+    },
+    {
+      "bytes": 12167,
+      "file": "bosnia-herzegovina.poly",
+      "region": "europe/bosnia-herzegovina",
+      "sha256": "c3e69fbb289a3211d0d981d3b6f25a2422520a4b0d6ed7d22913f222c10168be"
+    }
+  ]
+}
