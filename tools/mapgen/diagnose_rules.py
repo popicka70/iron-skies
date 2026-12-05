@@ -100,6 +100,7 @@ EXTRA_OPT_IN_KEYS = (
     "ghsl.keep_tags",
     "ghsl.keep_building",
     "ghsl.keep_name_contains",
+    "fill",
 )
 
 OPT_IN_HELP = {
@@ -123,6 +124,7 @@ OPT_IN_HELP = {
     "ghsl.keep_tags": "tag escape from the 1975 mask (aeroway)",
     "ghsl.keep_building": "building-class escape from the 1975 mask (hangar)",
     "ghsl.keep_name_contains": "name escape from the 1975 mask (works)",
+    "fill": "procedural housing (not part of the mapped-footprint comparison)",
 }
 
 # Tags worth showing in a --detail row; the whole dict would drown the line.
@@ -656,13 +658,14 @@ def load_bundle_cells(bundle: Path) -> dict:
 
 
 def bundle_cell_ids(bundle: Path, entries: dict, cell: tuple[int, int]) -> set[int]:
-    """Distinct footprint ids a built cell contains (record and mesh ids >> 3)."""
+    """Distinct mapped footprint IDs a built cell contains."""
     entry = entries.get(cell)
     if entry is None:
         return set()
     _x, _y, records, meshes, _lines = sc.decode_cell_full(
         (bundle / entry["file"]).read_bytes())
-    return {record.id >> 3 for record in records} | {mesh.id >> 3 for mesh in meshes}
+    return {item.id >> 3 for item in [*records, *meshes]
+            if not item.flags & sc.FLAG_PROCEDURAL}
 
 
 # ---------------------------------------------------------------------------
@@ -741,6 +744,10 @@ def diagnose(theatre: sc.Theatre, boxes: list[Box], *,
         bs.prepare_era_sites(baseline, theatre)
     baseline_keys = present_keys(era, stripped) if baseline is not None else ()
     baseline_digest = bs.value_hash(baseline) if baseline is not None else None
+    from structure_fill import settings as fill_settings
+
+    if fill := fill_settings(era, theatre.config):
+        era["_fill"] = fill
 
     # --- landmarks: the same suppression rings the build applies ----------
     t = time.time()

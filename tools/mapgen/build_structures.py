@@ -199,7 +199,7 @@ def grid_tile(grid: str, x: int, y: int, theatre: Theatre) -> tuple[int, int]:
 # structures_common, landmarks, height_source (through the sampler) and
 # water_mask (directly and through height_source).
 CODE_FILES = ("build_structures.py", "network.py", "structures_common.py",
-              "landmarks.py", "height_source.py", "water_mask.py")
+              "landmarks.py", "height_source.py", "water_mask.py", "structure_fill.py")
 
 # Bump for any output-format or semantic change that is not visible in the
 # CODE_FILES syntax trees (e.g. a change driven only by a data file this cache
@@ -1247,7 +1247,7 @@ def project(theatre: Theatre, lons: np.ndarray, lats: np.ndarray) -> tuple[np.nd
 
 
 def read_osm(theatre: Theatre, pbfs: Path | list[Path],
-             cache_dir: Path | None = None):
+             cache_dir: Path | None = None, *, fill: bool = False):
     """Collect buildings, places and relevant landuse polygons inside the bounds.
 
     ``pbfs`` is one extract or an ordered list (priority order). Objects present
@@ -1260,6 +1260,7 @@ def read_osm(theatre: Theatre, pbfs: Path | list[Path],
     build uses the streaming pass instead of this list-returning reader.
     """
     import osmium
+    from structure_fill import AREA_KEYS, excluded_area
 
     west, south, east, north = theatre.wgs84_bounds()
 
@@ -1276,11 +1277,11 @@ def read_osm(theatre: Theatre, pbfs: Path | list[Path],
         # FileProcessor, so one shared index lost nodes from the second PBF.
         storage, index_path = location_storage(cache, [pbf])
         try:
+            area_keys = ("building", *AREA_KEYS) if fill else ("building", "landuse")
             processor = (osmium.FileProcessor(str(pbf))
                          .with_locations(storage=storage)
-                         .with_areas(osmium.filter.KeyFilter("building", "landuse"))
-                         .with_filter(osmium.filter.KeyFilter(
-                             "building", "landuse", "place")))
+                         .with_areas(osmium.filter.KeyFilter(*area_keys))
+                         .with_filter(osmium.filter.KeyFilter(*area_keys, "place")))
             for obj in processor:
                 if obj.is_node():
                     if obj.id in seen_places:
@@ -1297,7 +1298,9 @@ def read_osm(theatre: Theatre, pbfs: Path | list[Path],
                 tags = dict(obj.tags)
                 is_building = "building" in tags and tags["building"] != "no"
                 kind = tags.get("landuse")
-                if not is_building and kind not in LANDUSE_KINDS:
+                if kind not in LANDUSE_KINDS:
+                    kind = excluded_area(tags) if fill else None
+                if not is_building and kind is None:
                     continue
                 if not is_building:
                     if obj.id in seen_landuse:
@@ -1376,7 +1379,7 @@ GHSL_NODATA = 65535
 
 
 def _ghsl_samples(theatre: Theatre, paths: list[Path], xs, ys,
-                  offsets=((0.0, 0.0),)) -> np.ndarray:
+                  offsets=((0.0, 0.0),), *, pixel_only: bool = False) -> np.ndarray:
     """Built-up fractions sampled at ``xs, ys`` plus every metre offset.
 
     Returns an array shaped ``(len(offsets), len(xs))``. A warp's approximation
@@ -1438,10 +1441,11 @@ def _ghsl_samples(theatre: Theatre, paths: list[Path], xs, ys,
                 rows = np.asarray(rows, dtype=np.int64)
                 cols = np.asarray(cols, dtype=np.int64)
                 tile = np.zeros(xs.shape, dtype=np.int64)
-                for dr in (-1, 0, 1):
+                neighbours = (0,) if pixel_only else (-1, 0, 1)
+                for dr in neighbours:
                     rr = rows + dr
                     row_ok = (rr >= row0) & (rr < row0 + data.shape[0])
-                    for dc in (-1, 0, 1):
+                    for dc in neighbours:
                         cc = cols + dc
                         valid = row_ok & (cc >= col0) & (cc < col0 + data.shape[1])
                         if not valid.any():
@@ -1454,9 +1458,10 @@ def _ghsl_samples(theatre: Theatre, paths: list[Path], xs, ys,
     return np.clip(result, 0.0, 1.0)
 
 
-def ghsl_fraction(theatre: Theatre, paths: list[Path], xs, ys) -> np.ndarray:
+def ghsl_fraction(theatre: Theatre, paths: list[Path], xs, ys, *,
+                  pixel_only: bool = False) -> np.ndarray:
     """Built-up fraction (0..1) at local points, sampled in the source raster."""
-    return _ghsl_samples(theatre, paths, xs, ys)[0]
+    return _ghsl_samples(theatre, paths, xs, ys, pixel_only=pixel_only)[0]
 
 
 def ghsl_neighbourhood_density(theatre: Theatre, paths: list[Path], xs, ys,
@@ -1832,6 +1837,7 @@ def build_footprints(theatre: Theatre, building_items, landuse_items, places,
             built.get("radius_m", 400.0), built.get("step_m", 400.0))
         assign_built_density(footprints, era, density)
     assign_core_distance(footprints, places, theatre)
+    landuse_items = [item for item in landuse_items if item[0] in LANDUSE_KINDS]
     landuse_polygons = polygons_from_rings(
         [[item[1], *item[2]] for item in landuse_items])
     mark_landuse(footprints, landuse_items, landuse_polygons)
@@ -2398,7 +2404,8 @@ def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
                  landmark_specs, era: dict, defaults: dict, roof_tags: dict) -> dict:
     """The reference single pass over the whole region."""
     t0 = time.time()
-    raw, landuse_raw, places = read_osm(theatre, osm_file)
+    fill = era.get("_fill")
+    raw, landuse_raw, places = read_osm(theatre, osm_file, fill=fill is not None)
     print(f"OSM: {len(raw)} buildings, {len(landuse_raw)} landuse, "
           f"{len(places)} places ({time.time() - t0:.0f} s)")
     landmarks = resolve_landmarks(theatre, landmark_specs, osm_file) if landmark_specs else []
@@ -2441,7 +2448,10 @@ def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
     t_net = time.time()
     landmark_bridges = set(landmark_bridge_ways(landmarks))
     bridge_rings = _bridge_rings(landmarks)
-    ways = read_ways(theatre, osm_file, era=era)
+    ways = read_ways(theatre, osm_file, era=era, fill=fill is not None)
+    fill_ways = ways
+    if fill:
+        ways = [way for way in ways if "highway" in way.tags or "railway" in way.tags]
     if theatre.ownership == "extracts":
         all_ways = len(ways)
         ways = owned_ways(ways, theatre, regions)
@@ -2449,6 +2459,12 @@ def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
               "region's extract outlines")
     network, network_stats = build_network(
         theatre, era, ways, sample_height, landmark_bridges, bridge_rings)
+    if fill:
+        from structure_fill import add_fill
+
+        count = add_fill(theatre, era, cells, footprints, kept, landuse_items,
+                         places, network, fill_ways, _landmark_rings(landmarks), ghsl_files,
+                         sample_height, defaults, roof_tags, regions)
     cell_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "cell"}
     block_lines = {(k[1], k[2]): v for k, v in network.items() if k[0] == "block"}
     print(f"Network: {network_stats['kept']} of {network_stats['ways']} ways; "
@@ -2486,6 +2502,8 @@ def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
         "blockBytes": sum(e["bytes"] for e in block_entries),
         "landmarks": len(landmark_entries),
     }
+    if fill:
+        counts["procedural"] = count
     manifest = assemble_manifest(theatre, registry, era, counts, entries,
                                  block_entries, out)
     print(f"Archetypes: {dict(archetypes.most_common())}")
@@ -2701,7 +2719,7 @@ def _project_points(theatre: Theatre, point_lists):
 
 def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
                    tiles: list[tuple[int, int]],
-                   max_rss_bytes: int) -> dict:
+                   max_rss_bytes: int, *, fill: bool = False) -> dict:
     """Pass 1: stream the PBF(s) into per-tile compact bucket files.
 
     One combined pass yields areas (building/landuse), place nodes and the
@@ -2714,6 +2732,7 @@ def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
     disk-backed for country-sized PBFs and deleted afterwards.
     """
     import osmium
+    from structure_fill import AREA_KEYS, WATERWAYS, excluded_area
 
     west, south, east, north = theatre.wgs84_bounds()
 
@@ -2822,11 +2841,12 @@ def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
         print(f"Node locations: {storage.split(',', 1)[0]} ({Path(pbf).name})"
               + (f" ({index_path})" if index_path else ""))
         try:
+            area_keys = ("building", *AREA_KEYS) if fill else ("building", "landuse")
             processor = (osmium.FileProcessor(str(pbf))
                          .with_locations(storage=storage)
-                         .with_areas(osmium.filter.KeyFilter("building", "landuse"))
+                         .with_areas(osmium.filter.KeyFilter(*area_keys))
                          .with_filter(osmium.filter.KeyFilter(
-                             "building", "landuse", "place", "highway", "railway",
+                             *area_keys, "place", "highway", "railway",
                              "man_made", "type")))
             for obj in processor:
                 if obj.is_node():
@@ -2844,7 +2864,9 @@ def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
                     tags = dict(obj.tags)
                     is_building = "building" in tags and tags["building"] != "no"
                     kind = tags.get("landuse")
-                    if not is_building and kind not in LANDUSE_KINDS:
+                    if kind not in LANDUSE_KINDS:
+                        kind = excluded_area(tags) if fill else None
+                    if not is_building and kind is None:
                         continue
                     if not is_building:
                         if obj.id in seen_landuse:
@@ -2886,8 +2908,9 @@ def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
                 elif obj.is_way():
                     tags = dict(obj.tags)
                     is_bridge_area = tags.get("man_made") == "bridge"
+                    is_waterway = fill and tags.get("waterway") in WATERWAYS
                     if "highway" not in tags and "railway" not in tags \
-                            and not is_bridge_area:
+                            and not is_bridge_area and not is_waterway:
                         continue
                     if obj.id in seen_ways:
                         continue
@@ -2903,7 +2926,7 @@ def _bucket_stream(theatre: Theatre, pbfs, cache_dir: Path,
                     if is_bridge_area and len(coords) >= 4 \
                             and coords[0] == coords[-1]:
                         bridge_area_raw.append((tags, coords))
-                    if "highway" not in tags and "railway" not in tags:
+                    if "highway" not in tags and "railway" not in tags and not is_waterway:
                         continue
                     chunk["ways"].append((way_index, obj.id, tags, coords))
                     way_index += 1
@@ -2946,6 +2969,7 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
     """Pass 2: build the cells, blocks and count aggregates owned by one tile."""
     from network import Way, inherit_bridge_dates, process_way
 
+    fill = era.get("_fill")
     footprints = build_footprints(theatre, payload["buildings"],
                                   payload["landuse"], payload["places"],
                                   ghsl_files, era, sample_height)
@@ -3010,6 +3034,11 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
     net_landmark_bridges: set[int] = set()
     tile_ways = [Way(way_id, tags, points)
                  for _index, _stats_tile, way_id, tags, points in payload["ways"]]
+    fill_ways = tile_ways
+    if fill:
+        tile_ways = [way for way in tile_ways if "highway" in way.tags or "railway" in way.tags]
+        payload = {**payload, "ways": [item for item in payload["ways"]
+                                       if "highway" in item[3] or "railway" in item[3]]}
     if theatre.ownership == "extracts":
         owned_way_list = owned_ways(tile_ways, theatre, regions)
         owned_ids = {way.id for way in owned_way_list}
@@ -3025,10 +3054,13 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
               "bridge date/structure", flush=True)
     suppressed_bridges = set(landmark_bridge_ids) | landmark_ring_bridge_ways(
         tile_ways, landmark_bridge_rings)
+    fill_network = defaultdict(list) if fill else None
     for (index, stats_tile, way_id, tags, points), way in zip(payload["ways"],
                                                               tile_ways):
         result = process_way(theatre, era, way, sample_height, suppressed_bridges)
         for grid, x, y, line in result.chunks:
+            if fill_network is not None:
+                fill_network[(grid, x, y)].append(line)
             if grid_tile(grid, x, y, theatre) == tile:
                 target = block_lines if grid == "block" else cell_lines
                 target[(x, y)].append(line)
@@ -3045,6 +3077,12 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
                 net_kinds[result.kind] += 1
                 if result.bridge is not None:
                     net_bridges[result.bridge] += 1
+    if fill:
+        from structure_fill import add_fill
+
+        count = add_fill(theatre, era, cells, footprints, kept_all, payload["landuse"],
+                         payload["places"], fill_network, fill_ways, landmark_rings,
+                         ghsl_files, sample_height, defaults, roof_tags, regions, tile=tile)
     for key in cell_lines:
         cells[key]   # defaultdict: cells with only roads still get a file
 
@@ -3081,6 +3119,9 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
                if net_street else {}),
         },
     }
+    if fill:
+        partial["procedural"] = count
+        print(f"Tile {tile[0]}_{tile[1]}: {count} procedural records", flush=True)
     with (cache_dir / f"{tile[0]}_{tile[1]}.json").open("w") as handle:
         json.dump(partial, handle, indent=1)
     return partial
@@ -3254,6 +3295,8 @@ def merge_partials(theatre: Theatre, registry: list[str], era: dict,
         "blockBytes": sum(e["bytes"] for e in block_entries),
         "landmarks": len(landmark_entries),
     }
+    if era.get("_fill"):
+        counts["procedural"] = sum(part["procedural"] for part in partials)
     manifest = assemble_manifest(theatre, registry, era, counts, entries,
                                  block_entries, out)
     removed = clean_stale_outputs(out, entries, block_entries)
@@ -3316,6 +3359,8 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         "bucketFormat": BUCKET_FORMAT_VERSION,
         "bridges": sha256_file(bridge_path) if bridge_path.is_file() else None,
     }
+    if era.get("_fill"):
+        bucket_key["fillInputs"] = True
 
     landmarks = resolve_landmarks(theatre, landmark_specs, osm_file) if landmark_specs else []
     landmark_rings = _landmark_rings(landmarks)
@@ -3335,7 +3380,8 @@ def build_tiled(theatre: Theatre, osm_file, ghsl_files, sample_height,
         # One streaming pass over the PBF(s): areas, place nodes and ways are
         # projected, bucketed and written chunk by chunk (spec 0010 P4c).
         stats = _bucket_stream(theatre, osm_file, cache, tiles,
-                               int(max_rss_gib * 1_073_741_824))
+                               int(max_rss_gib * 1_073_741_824),
+                               fill=bool(era.get("_fill")))
         # Bridge areas and relation tags are needed by every tile; a sidecar
         # keeps them available to a resumed build without another PBF pass.
         write_bridge_metadata(bridge_path, stats.pop("bridge_areas", []),
@@ -3626,6 +3672,7 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
     hook: its content hash keys the tiles like the era file does).
     """
     from fetch_structure_sources import ghsl_paths, osm_paths
+    from structure_fill import settings as fill_settings
 
     if registry is None:
         registry = load_registry()
@@ -3649,12 +3696,18 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
     landmark_specs = load_landmarks(landmarks_file)
     era_name = theatre.config.get("era", "normandy")
     if era_override is not None:
-        era = era_override
+        from copy import deepcopy
+
+        era = deepcopy(era_override)
         era_digest = value_hash(era_override)
     else:
         era = load_era(era_name)
         era_digest = file_hash(ERA_ROOT / f"{era_name}.toml")
     prepare_era_sites(era, theatre)
+    if fill := fill_settings(era, theatre.config):
+        if fill["mode"] == "sparse" and not ghsl_files:
+            raise ValueError("[fill] sparse mode requires GHSL 1975 raster inputs")
+        era["_fill"] = fill
     defaults, roof_tags = archetype_defaults(era)
     if tiled:
         config_path = theatre.lock_path.with_name("structures.toml")
@@ -3672,6 +3725,8 @@ def build(theatre: Theatre, args, *, osm_file: Path | list[Path] | None = None,
             "heights": value_hash(sample_height.describe()
                                   if hasattr(sample_height, "describe") else "custom"),
         }
+        if fill:
+            input_hashes["era"] = value_hash([era_digest, fill])
         return build_tiled(theatre, osm_file, ghsl_files, sample_height,
                            out_dir, registry, regions, landmark_specs, era,
                            defaults, roof_tags, tile_cache_dir, workers=workers,
