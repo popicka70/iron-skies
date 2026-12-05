@@ -609,6 +609,64 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Changelog
 
+- 2026-12-05 — `9fb4f82` — Pernštejn round 2: the round-1 talus frustum read as
+  one flat table; the cluster is now fifteen separate steep-roofed wing blocks
+  on a rock-coloured ground-following spur — six palace blocks on the notched
+  `way/379382680` band (eaves 14–20 m, five to seven storeys) and nine
+  ward/range rings (eaves 10.5–15 m), each with a steep 45–55° hip roof (dark
+  slate over the palace and the west/south wards, red tile over the east
+  annexes and the keep cap) and a dark window band — plus the gate tower
+  `way/532932223` with pointed corner turrets, machicolation and gate arches,
+  a taller keep, the round Barborka tower, an oriel and the wooden gallery
+  bridge. 3,240 / 2,042 / 580 triangles, 323,848 bytes; `check_fit` IoU .8593
+  (centroid Δ −2.891 / −1.225 m, footing 20 m). Re-captured in-game at 300 m.
+- 2026-12-05 — `9fb4f82` — Český Krumlov round 2: the flat 16 m podium is
+  dropped (its skirt stood above the ground on the low side); the hill is a
+  ground-following rock terrace whose cap sits 1 m below the sampled DEM so
+  the game terrain hides it and the hill keeps its grass, with only the cliff
+  skirt down the ring edge showing, and every range and the tower seats on the
+  DEM under its own footprint (10 m footings). The ring is filled with roofed
+  ranges — eaves raised to 12–19 m (the round-1 OSM storey tags under-read the
+  castle), fold-free red-tile hip roofs, a mid-spine and an east-approach
+  range added — the tower seats on its spur with a pastel-rendered shaft,
+  white renaissance loggia and green copper dome, and the Cloak Bridge becomes
+  three pier-and-deck tiers under a roofed gallery in the gorge notch north of
+  the ridge (the 30 m DEM cannot resolve the real gorge; simplified as the
+  brief allows). Courtyards stay open at grade. 9,406 / 3,222 / 1,654
+  triangles, 753,652 bytes; IoU .9275 (centroid Δ +3.141 / +1.631 m, footing
+  19 m). Full czechia-1944 rebuild (19 landmarks): digest `c9353ed2…`
+  (22,157 files, 0 issues); the round-1 rebuild digest `130838fd…` was
+  reproduced byte-identical before the rebuild. Re-captured in-game at 300 m.
+- 2026-12-05 — `e5f2741` — Krumlov podium lift: the game pins model z=0 to the
+  terrain at the ring centroid and the 250 m DEM rises 13.2 m across the
+  castle hill, so the first in-game capture showed the ranges buried to their
+  roofs; the podium now extrudes from BASE to +16 m and the ranges, cornices,
+  roofs and tower stand on the podium top. Plan IoU and triangle counts
+  unchanged; re-captured in-game after forcing a GLB reimport.
+- 2026-12-05 — `f88f23e` — Český Krumlov: the castle-hill ring `way/797155316`
+  (420.5 × 171.0 m, bearing 239.8°) is extruded as a rock podium carrying the
+  tower `way/39231600` (height 54.5, onion dome, OSM roof colour #6EBE9F) and
+  the pinned cuzk:kn courtyard ranges; far-west ranges, garden sheds and moat
+  bridges simplified to bare terraces as the brief allows. 3,810 / 3,506 /
+  2,478 triangles, 438,744 bytes, no textures; `check_fit` IoU .8871
+  (centroid Δ −5.421 / −4.418 m, the ring area centroid vs the envelope
+  centroid). Full czechia-1944 rebuild (19 landmarks);
+  `check_structures --digest`
+  `130838fd83d923c56dfe381f951ce0d008aab8cc1a3ec179977172adeb9cd04b`
+  (22,157 files, 0 issues).
+- 2026-12-05 — `7fc3fe6` — Bouzov: ring `way/331183877` (59.8 × 59.4 m,
+  bearing 72.8°) extruded as a smoothed ridge mass with crenellated curtain,
+  corbel table, four red-coned corner turrets and photo-placed interior
+  ranges; keep spire apex 44 m over the courtyard. 3,638 / 3,134 / 1,478
+  triangles, 416,896 bytes; IoU .8544 (Δ +0.363 / −0.063 m).
+- 2026-12-05 — `ff1535f` — Pernštejn: node `node/280082051` cluster with its
+  oriented envelope 99.4 × 90.2 m (bearing 68.4°) as a talus frustum with
+  corner aprons; crenellated square tower with corner turrets. 2,927 / 2,300 /
+  742 triangles, 320,724 bytes; IoU .8616 (Δ −3.146 / −1.673 m).
+- 2026-12-05 — `8d4e74b` — Kokořín: ridge-top ring `way/27389477` (78.2 ×
+  24.8 m, bearing 255.1°) with the curtain-wall band, sandstone outcrop,
+  red-tile palace range and 38 m round keep. 13,051 / 7,672 / 2,429 triangles,
+  1,241,264 bytes; IoU .9363 (Δ +0.142 / +0.008 m).
 - 2026-12-05 — `07e02a3` — Hluboká round 3: the flat ring slab is re-modelled
   as a 12 m wall band with a pitched roof (ridge at band mid-depth, ≥45°)
   around an open courtyard floor at grade, plus a crowded crenellated skyline
