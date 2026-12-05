@@ -41,6 +41,10 @@ public sealed partial class AircraftVisual : Node3D
     private Node3D? _legacyCanopyFrame;
     private Node3D? _fuselageCentre;
     private Node3D? _cockpitInterior;
+    private MeshInstance3D? _twinSkin;
+    private Mesh? _twinExteriorSkin;
+    private Mesh? _twinCockpitSkin;
+    private readonly List<Node3D> _lightningCanopyFittings = new();
     private IHeroCockpit? _heroCockpit;
     private FighterCockpit? _fighterCockpit;
     private bool _heroCockpitTried;
@@ -241,7 +245,7 @@ public sealed partial class AircraftVisual : Node3D
             }
 
             // Keep the animated contract nodes and the runtime prop discs separate.
-            if (ContractNodes.Contains(mesh.Name)
+            if (ContractNodes.Contains(mesh.Name) || mesh == _twinSkin || _lightningCanopyFittings.Contains(mesh)
                 || mesh.Name.ToString().StartsWith("PropDisc_", StringComparison.Ordinal))
             {
                 continue;
@@ -446,6 +450,19 @@ public sealed partial class AircraftVisual : Node3D
         _legacyCanopyFrame = FindChild("CanopyFrameLegacy", true, false) as Node3D;
         _fuselageCentre = FindChild("FuselageCenter", true, false) as Node3D;
         _cockpitInterior = FindChild("CockpitInterior", true, false) as Node3D;
+        if (_aircraftId == "p38j")
+        {
+            _twinSkin = _model?.FindChild("ExteriorSkin", true, false) as MeshInstance3D;
+            foreach (Node child in _canopy?.GetParent().GetChildren() ?? [])
+            {
+                string name = child.Name;
+                if (child is Node3D fitting && (name.StartsWith("CanopyFrame", StringComparison.Ordinal)
+                    || name is "CanopyRailL" or "CanopyRailR" or "ExteriorGlass"))
+                {
+                    _lightningCanopyFittings.Add(fitting);
+                }
+            }
+        }
 
         _needles.Clear();
         foreach (string name in new[]
@@ -1015,7 +1032,7 @@ public sealed partial class AircraftVisual : Node3D
                     this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb");
             }
             else if (_aircraftId is "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9"
-                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a")
+                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j")
             {
                 _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
             }
@@ -1027,6 +1044,14 @@ public sealed partial class AircraftVisual : Node3D
         if (_fighterCockpit is not null)
         {
             _fighterCockpit.Root.Visible = active && useHeroCockpit;
+        }
+        if (_aircraftId == "p38j")
+        {
+            foreach (Node3D fitting in _lightningCanopyFittings)
+            {
+                fitting.Visible = !HasActiveHeroCockpit;
+            }
+            SetTwinCockpitSkin(HasActiveHeroCockpit);
         }
         if (_legacyCanopyFrame is not null)
         {
@@ -1047,6 +1072,52 @@ public sealed partial class AircraftVisual : Node3D
         if (_imposter is not null)
         {
             _imposter.Visible = !active;
+        }
+    }
+
+    private void SetTwinCockpitSkin(bool active)
+    {
+        if (_twinSkin is null || _twinSkin.Mesh is not Mesh source)
+        {
+            if (active)
+            {
+                GD.PushError($"[cockpit] {_aircraftId} exterior is missing the cutaway skin mesh.");
+            }
+            return;
+        }
+        if (active && _twinCockpitSkin is null)
+        {
+            _twinExteriorSkin = source;
+            var cutaway = new ArrayMesh();
+            for (int surface = 0; surface < source.GetSurfaceCount(); surface++)
+            {
+                var arrays = source.SurfaceGetArrays(surface);
+                var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+                var retained = new List<int>(indices.Length);
+                for (int i = 0; i < indices.Length; i += 3)
+                {
+                    Vector3 center = (vertices[indices[i]] + vertices[indices[i + 1]] + vertices[indices[i + 2]]) / 3;
+                    // Only open the roof inside the hero liner. The extant external
+                    // model stays intact for chase, other players, and legacy views.
+                    if (Mathf.Abs(center.X) < 0.39f && center.Y > 0.14f
+                        && center.Z is > -0.66f and < 0.55f)
+                    {
+                        continue;
+                    }
+                    retained.Add(indices[i]);
+                    retained.Add(indices[i + 1]);
+                    retained.Add(indices[i + 2]);
+                }
+                arrays[(int)Mesh.ArrayType.Index] = retained.ToArray();
+                cutaway.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                cutaway.SurfaceSetMaterial(surface, source.SurfaceGetMaterial(surface));
+            }
+            _twinCockpitSkin = cutaway;
+        }
+        if (_twinExteriorSkin is not null)
+        {
+            _twinSkin.Mesh = active ? _twinCockpitSkin : _twinExteriorSkin;
         }
     }
 }

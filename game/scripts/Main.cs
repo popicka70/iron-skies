@@ -6249,6 +6249,7 @@ public partial class Main : Node3D
                 // and z +0.70 (0.185 m under the glass, above the side rails).
                 // The earlier s 2.90 / z +0.55 eye sat under the sloping
                 // windscreen and looked through the windscreen bow.
+                "p38j" when heroCockpit => (FighterCockpit.LightningEye.Z, FighterCockpit.LightningEye.Y),
                 "p38j" => (-0.25f, 0.70f),
                 "p51d-25" when heroCockpit => (0.10f, 0.748f),
                 "p47d-25" when heroCockpit => (0.16f, 0.485f),

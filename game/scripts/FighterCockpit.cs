@@ -9,10 +9,11 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon, Me262 }
+    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning }
 
     internal const float Me262EyeAft = 0.56f;
     internal const float Me262EyeHeight = 0.747f;
+    internal static readonly Vector3 LightningEye = new(0, 0.74f, -0.27f);
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -35,6 +36,13 @@ internal sealed class FighterCockpit
         "NeedleAirspeed", "NeedleAltitude", "NeedleAltitudeThousands", "NeedleClimb", "SlipBall",
         "DirectionCard", "NeedleRpmLeft", "NeedleRpmRight", "NeedleFuelFront", "NeedleFuelRear",
         "NeedleGasTempLeft", "NeedleGasTempRight", "NeedleStabiliser", "NeedleRudderTrim",
+    ];
+    private static readonly string[] PistonTwinMovingNodes =
+    [
+        "NeedleAirspeed", "NeedleAltitude", "NeedleAltitudeThousands", "NeedleClimb", "SlipBall",
+        "DirectionCard", "NeedleRpmLeft", "NeedleRpmRight", "NeedleBoostLeft", "NeedleBoostRight",
+        "NeedleCoolantLeft", "NeedleCoolantRight", "NeedleOilTempLeft", "NeedleOilTempRight",
+        "NeedlePitchTrim", "NeedleRollTrim", "NeedleYawTrim",
     ];
     private static readonly string[] Fw190FlapNodes = ["FlapRetracted", "FlapTakeoff", "FlapLanding"];
     private static readonly string[] ShadowNodes = ["CabinShadowTub", "CabinShadowPanel", "CabinShadowHeadPlate"];
@@ -75,6 +83,7 @@ internal sealed class FighterCockpit
             "p47d-25" => (Fit.Thunderbolt, "P-47D-25"),
             "typhoon-1b" => (Fit.Typhoon, "Typhoon Mk Ib"),
             "me262-a1a" => (Fit.Me262, "Me 262 A-1a"),
+            "p38j" => (Fit.Lightning, "P-38J-25"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_cockpit.glb";
@@ -93,6 +102,7 @@ internal sealed class FighterCockpit
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             Fit.Me262 => Me262MovingNodes,
+            Fit.Lightning => PistonTwinMovingNodes,
             _ => CommonMovingNodes,
         };
         foreach (string name in required)
@@ -205,13 +215,13 @@ internal sealed class FighterCockpit
         }
         _untilNextSample = Math.Max(0, _untilNextSample + 1.0 / 120.0);
 
-        bool us = _fit is Fit.Mustang or Fit.Thunderbolt;
+        bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning;
         bool typhoon = _fit == Fit.Typhoon;
         bool fw190 = _fit == Fit.Fw190;
         double ias = Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3);
         SetAngle("NeedleAirspeed", _fit switch
         {
-            Fit.Mustang or Fit.Thunderbolt => Linear(ias * 2.23693629, 0, 600, -144, 144),
+            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning => Linear(ias * 2.23693629, 0, 600, -144, 144),
             Fit.Typhoon => Interpolate(ias * 2.23693629, RafSpeedMarks, RafSpeedAngles),
             Fit.Fw190 => Linear(ias * 3.6, 0, 900, 0, 432),
             Fit.Me262 => Linear(ias * 3.6, 0, 1000, -150, 150),
@@ -224,7 +234,7 @@ internal sealed class FighterCockpit
         double fpm = sim.State.VelocityEnu.Z * FeetPerMetre * 60;
         SetAngle("NeedleClimb", _fit switch
         {
-            Fit.Mustang or Fit.Thunderbolt => Interpolate(fpm, UsClimbMarks, ClimbAngles),
+            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning => Interpolate(fpm, UsClimbMarks, ClimbAngles),
             Fit.Typhoon => Linear(fpm, -3000, 3000),
             _ => Interpolate(sim.State.VelocityEnu.Z, ClimbMarks, ClimbAngles),
         });
@@ -260,6 +270,16 @@ internal sealed class FighterCockpit
             SetAngle("NeedleFuelRear", fractionAngle);
             SetAngle("NeedleStabiliser", Linear(controls.TrimElevator, -1, 1, -65, 65));
             SetAngle("NeedleRudderTrim", Linear(controls.TrimRudder, -1, 1, -65, 65));
+            return;
+        }
+
+        if (_fit == Fit.Lightning)
+        {
+            UpdatePistonEngine(sim, 0, "Left");
+            UpdatePistonEngine(sim, 1, "Right");
+            SetAngle("NeedlePitchTrim", Linear(controls.TrimElevator, -1, 1, -65, 65));
+            SetAngle("NeedleRollTrim", Linear(controls.TrimAileron, -1, 1, -65, 65));
+            SetAngle("NeedleYawTrim", Linear(controls.TrimRudder, -1, 1, -65, 65));
             return;
         }
 
@@ -308,6 +328,14 @@ internal sealed class FighterCockpit
                 SetAngle("NeedleCoolant", Linear(sim.CoolantC, us ? 0 : 40, 140));
             }
         }
+    }
+
+    private void UpdatePistonEngine(AircraftSimulator sim, int index, string side)
+    {
+        SetAngle("NeedleRpm" + side, Linear(sim.EngineRpmAt(index), 0, 3500));
+        SetAngle("NeedleBoost" + side, Linear(sim.EngineManifoldPressureAt(index), 10, 80));
+        SetAngle("NeedleCoolant" + side, Linear(sim.EngineCoolantAt(index), 0, 140));
+        SetAngle("NeedleOilTemp" + side, Linear(sim.EngineOilAt(index), 0, 120));
     }
 
     private void SetAngle(string name, float clockwiseDegrees) =>

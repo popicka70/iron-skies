@@ -1422,10 +1422,15 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_cameraMode == CameraMode.Cockpit)
         {
-            (float aft, float height) = heroCockpit && _localSim.Definition.Id == "me262-a1a"
-                ? (FighterCockpit.Me262EyeAft, FighterCockpit.Me262EyeHeight)
-                : heroCockpit ? (0.05f, 0.72f) : (-0.05f, 0.66f);
-            Vector3 eye = position + up * height + basis.Z * aft;
+            Vector3 eyeOffset = (heroCockpit, _localSim.Definition.Id) switch
+            {
+                (true, "me262-a1a") => new(0, FighterCockpit.Me262EyeHeight, FighterCockpit.Me262EyeAft),
+                (true, "p38j") => FighterCockpit.LightningEye,
+                (false, "p38j") => new(0, 0.70f, -0.25f),
+                (true, _) => new(0, 0.72f, 0.05f),
+                _ => new(0, 0.66f, -0.05f),
+            };
+            Vector3 eye = position + basis * eyeOffset;
             Basis look = basis.Rotated(Vector3.Up, _lookYaw);
             look = look.Rotated(look.X, _lookPitch);
             _camera.GlobalTransform = new Transform3D(look, eye);

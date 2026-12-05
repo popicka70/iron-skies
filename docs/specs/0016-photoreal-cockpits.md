@@ -44,6 +44,7 @@ and overlays.
 | Typhoon Mk Ib | Late sliding bubble hood, RAF Mk II reflector; 40,971 triangles, 41 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Tempest V | Sliding bubble hood, flat windscreen, Hawker panel and Gyro Gunsight Mk II; 244,726 triangles, 41 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Me 262 A-1a | W.Nr. 500071 / R7 fit: faceted fixed windscreen, right-hinged centre hood, Revi 16 B and paired Jumo instruments; 62,362 triangles, 40 GLB surfaces, one 2K atlas | Geometry gate: 0 defects; frame time 1.04 → 1.04 ms; [pilot-eye and gallery proof](../media/cockpits/me262/README.md); owner review pending |
+| P-38J-25 | Central nacelle, open control wheel, N-3B reflector, paired Allison instruments, main switch box and three trim controls; 52,303 triangles, 41 surfaces, one 2K atlas | Geometry gate: 0 defects; renderer and owner review pending |
 
 ## Requirements and constraints
 
@@ -91,6 +92,8 @@ and overlays.
    bow, then re-run the owner-eye and performance review.
 12. [x] Fit and verify the Me 262 A-1a hero cockpit (spec 0011 W2-07);
     roster column 7 stays open pending owner review.
+13. [ ] Fit and verify the P-38J-25 and Mosquito FB VI hero cockpits
+    (spec 0011 W2-04 and W2-03); leave roster column 7 for owner review.
 
 ## Me 262 A-1a — 2026-12-05
 
@@ -141,6 +144,28 @@ the uncapped 1280×720 fallback/hero comparison measured **1.04 → 1.04 ms**
 (**0.00%**), and the Me 262 takeoff golden stayed at **983 m**, tick
 **9208**, hash `0C67CA521E2FE7AB`. All materials and the A/B recipe are
 listed in the [review notes](../media/cockpits/me262/README.md).
+
+## P-38J-25 — 2026-12-05
+
+The U.S. Army Air Forces [AN 01-75FF-1 flight operating instructions](https://www.theshermantank.com/wp-content/uploads/2015/12/PilotsFlightOperatingInstruction-for-Army-Models-P-38H-J-L-1-L-5-and-F-5b.pdf)
+provide the layout: fig. 4 (port cockpit and paired engine levers), fig. 5
+(main switch box), fig. 7 (starboard cockpit), fig. 8 (J-25 panel), and fig. 9
+(open wheel with the J-25 dive-flap switch). The switch is fitted as an inert
+cockpit detail. The fit uses an N-3B reflector and the two side-window cranks
+with a rear-hinged hood, modelled closed. The shape follows the unchanged roster
+[AN 01-75FF-2 loft](../art/aircraft-references.md#lockheed-p-38j-25-lo-lightning-p38j-w2-04),
+checked against the manual and the [Planes of Fame J-20](https://planesoffame.org/aircraft/plane-P-38J).
+It retains the roster loft's rounded screen approximation; the more faceted
+historic windscreen would require an exterior refit.
+
+The two engine stacks separately display RPM, manifold pressure, coolant and
+oil temperatures; pressure faces are INOP, not fed with substitute values.
+The window wells and low, aft controls leave the main board in view from the
+pilot station. All three trim indicators follow the rendered controls.
+For the player-only hero view, the renderer opens the original closed skin
+inside the liner and swaps the canopy and frames. Chase, gallery and
+`--legacy-cockpit` still use the original skin; there are no exterior asset
+or flight-data changes.
 
 ## Geometry gate
 
@@ -804,3 +829,5 @@ come from the sun, and the dials do not emit light.
   add the W.Nr. 500071 hero cockpit and its live Jumo instruments and trim
   indicators, preserve the fallback footwell, and verify zero geometry
   defects and no measured frame-time regression.
+- 2026-12-05 — fit the P-38J-25 cockpit and per-engine panel to the existing
+  Lightning exterior; close the authored-part geometry gate at zero defects.
