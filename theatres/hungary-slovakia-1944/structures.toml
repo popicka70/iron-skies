@@ -45,6 +45,35 @@ palette = "pannonian"                 # game/assets/structures/palettes/pannonia
 # Croatia and Slovenia stay unowned.
 ownership = "extracts"
 
+[water]
+# Opt-in water-pack inputs (tools/mapgen/build_waterways.py; absent table =
+# the previous behaviour, so every earlier pack is byte-identical).
+#
+# 1944 water only. Every post-war reservoir/lake is dropped: the 1992
+# Gabčíkovo scheme (Hrušov/Čunovo reservoir), Lake Tisza/Kisköre (1973),
+# Liptovská Mara (1975), Orava (1953), Zemplínska šírava (1965), Ružín,
+# Domaša, Nosice, Kráľová, Žilina, Kozmálovce, Želiezovce and Tiszalök. The
+# `[water]` table is shared with R18 (Mediterranean islands).
+# `drop_reservoirs` removes every `water=reservoir` area except the named
+# historical Banská Štiavnica tajchy (18th-century mining reservoirs, water in
+# 1944); `exclude_names` catches the ones mapped as plain lakes; the
+# `exclude_way_names` (R24 addition) drops the 1992 Gabčíkovo headrace and
+# tailrace, which OSM maps as `waterway=canal` with no start_date.
+drop_reservoirs = true
+keep_reservoir_names = ["Počúvadliansky tajch", "Veľký Richňavský tajch",
+                        "Malý Richňavský tajch"]
+exclude_names = [
+  "Tisza-tó", "Kiskörei", "Tiszalök", "Liptovská Mara", "Szentmáriai",
+  "Oravská priehrada", "Árvai", "Zemplínska šírava", "Zempléni Széles",
+  "Ružín", "Domaša", "Nosice", "Kozmálovce", "Želiezovce", "Kráľová",
+  "Žilina", "Zdrž Hrušov", "Vodná nádrž Hrušov", "Hrušov Reservoir",
+  "Körtvélyesi", "Malé Čunovo",
+]
+exclude_way_names = [
+  "Derivačný kanál", "Prívodný kanál", "Odpadový kanál",
+  "Gabčíkovské rameno",
+]
+
 [osm]
 provider = "geofabrik"
 # Hungary first, then Slovakia; every object is emitted once by its

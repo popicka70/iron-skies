@@ -83,6 +83,20 @@ def water_excluded(tags, config):
     return any(word.lower() in name for word in config.get("exclude_names", []))
 
 
+def waterway_excluded(tags, config):
+    """Is this mapped river/canal a post-war engineered waterway?
+
+    Opt-in through the same region ``[water]`` table (R24). The Gabčíkovo
+    headrace and its tailrace are mapped as ``waterway=canal`` with no
+    ``start_date``, so the date filter cannot see them and R18's lake-only
+    ``exclude_names`` never runs. ``exclude_way_names`` removes a named
+    river/canal way; absent key = nothing excluded, so earlier packs are
+    byte-identical. Names are case-insensitive substrings.
+    """
+    name = tags.get("name", "").lower()
+    return any(word.lower() in name for word in config.get("exclude_way_names", []))
+
+
 def engineered_edge(tags):
     return (tags.get("man_made") == "quay" or tags.get("barrier") == "retaining_wall"
             or tags.get("embankment") in ("yes", "dyke")
@@ -151,7 +165,8 @@ def read_extracts(entries, extent, work, water_config=None):
                             edges.setdefault(obj.id, line.buffer(margin, cap_style="flat"))
                 if (obj.is_way()
                         and tags.get("waterway") in ("river", "canal")
-                        and tags.get("tunnel", "no") == "no" and tags.get("covered") != "yes"):
+                        and tags.get("tunnel", "no") == "no" and tags.get("covered") != "yes"
+                        and not waterway_excluded(tags, water_config)):
                     runs = [[]]
                     for node in obj.nodes:
                         if node.location.valid():

@@ -12,7 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "mapgen")
 
 from build_waterways import (build_profiles, chain_names, connectivity,
                              engineered_edge, inland_tiles, round_dock, triangulate,
-                             water_excluded, water_kind, write_tiles)
+                             water_excluded, water_kind, waterway_excluded,
+                             write_tiles)
 from check_water_seams import edges, read_tile, seam, spans
 from review_water import parse_point
 from river_geometry import channel_width, merge_ways, smooth_line, smooth_profile
@@ -145,6 +146,22 @@ class HydrographyTests(unittest.TestCase):
         self.assertTrue(water_excluded({"water": "lake", "name": "Lago Pozzillo"}, config))
         self.assertFalse(water_excluded({"water": "lake", "name": "Lago di Pergusa"}, config))
         self.assertFalse(water_excluded({"water": "lake", "name": "Lago Pozzillo"}, {}))
+
+    def test_named_post_war_canal_is_opt_in(self):
+        # R24: the Gabčíkovo headrace/tailrace are `waterway=canal` with no
+        # start_date, so the date filter cannot see them. The opt-in
+        # `exclude_way_names` drops the named ways; absent key = off, so every
+        # earlier pack is byte-identical.
+        config = {"exclude_way_names": ["Derivačný kanál", "Odpadový kanál"]}
+        self.assertTrue(waterway_excluded(
+            {"waterway": "canal",
+             "name": "Derivačný kanál Vodného diela Gabčíkovo"}, config))
+        self.assertTrue(waterway_excluded(
+            {"waterway": "canal", "name": "Odpadový kanál Gabčíkovo"}, config))
+        self.assertFalse(waterway_excluded(
+            {"waterway": "river", "name": "Dunaj"}, config))
+        self.assertFalse(waterway_excluded(
+            {"waterway": "canal", "name": "Derivačný kanál"}, {}))
 
     def test_rounding_keeps_berths_and_does_not_close_a_narrow_dock_entrance(self):
         dock = box(0, 0, 100, 50)
