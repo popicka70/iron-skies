@@ -608,6 +608,18 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Changelog
 
+- 2026-12-05 — `023ed03` — Hluboká capability trial (smaller authored
+  landmarks): a 15th Czech placement extruded from its pinned OSM ring
+  (`relation/444348`, 4,816 m² solid plan), 1,188,320 GLB bytes with
+  13,807 / 7,955 / 2,333 triangles and no textures; precinct polygon and
+  silhouette profile added without a rebuild guard change. The
+  `replace_generic` ring forced a full Czech-only rebuild (54 tiles, 26 m at
+  8 workers); checker 0 issues, 20,759 cells, 1,396 blocks, 15 landmarks,
+  digest `ae747d0451052df67b91606fc01962b66ebddfb75f8e1d52ad9ade7cca283e5d`
+  (22,157 files). `check_fit` IoU .8913, centroid Δ −1.198/−1.587 m, footing
+  12 m. Three 1280×720 q82 review JPEGs (`hluboka-front/side/2km`); the game
+  log places the base at 446.7 m MSL. One CC BY-SA aerial was consulted and
+  excluded from the citations.
 - 2026-12-05 — `3965d53`, `826f94d` — R16a landmarks: 14 placements and three
   authored LODs apiece, 41,299,752 GLB bytes, no textures. The guarded refresh
   refused the first run because suppression changed; the full Czech-only
