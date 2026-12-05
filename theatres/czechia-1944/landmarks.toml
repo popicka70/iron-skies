@@ -164,3 +164,14 @@ west_towers_m = 68
 crossing_m = 100.65
 model = "olomouc-st-wenceslas"
 model_heading_deg = 95
+
+[[landmark]]
+id = "hluboka-castle"
+name = "Hluboká Castle"
+kind = "castle"
+source = "osm"
+osm = "relation/444348" # The whole castle ring; the model extrudes its outline.
+height_m = 18 # Range parapet walk with its merlons.
+keep_m = 52 # Main tower crown above the courtyard (cs.wikipedia tour routes).
+model = "hluboka-castle"
+model_heading_deg = 139 # +X along the ring's long edge (bearing 138.9 deg).
