@@ -166,6 +166,17 @@ model = "olomouc-st-wenceslas"
 model_heading_deg = 95
 
 [[landmark]]
+id = "kokorin-castle"
+name = "Kokořín Castle"
+kind = "castle"
+source = "osm"
+osm = "way/27389477" # The ridge-top castle ring; the model extrudes its outline.
+height_m = 18 # Palace range ridge above the rock plateau.
+keep_m = 38.5 # Round keep cone apex (cs.wikipedia / brief).
+model = "kokorin-castle"
+model_heading_deg = 255.1 # +X along the ring's long edge (bearing 255.1 deg).
+
+[[landmark]]
 id = "hluboka-castle"
 name = "Hluboká Castle"
 kind = "castle"
