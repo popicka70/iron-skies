@@ -65,7 +65,7 @@ recording, replay or starts outside the existing Europe bundle.
 
 | Production sub-task | Status |
 | --- | --- |
-| Phase 1 — exact continuous render meshes, far speed, horizon and uncapped baseline | In progress; see measurements and open gates below. |
+| Phase 1 — exact continuous render meshes, far speed, horizon and uncapped baseline | Baseline and visual review done; 2× far target and live vector topology proof remain open. |
 
 ## Acceptance and verification
 
@@ -201,6 +201,44 @@ stall. The arms use the same flags but some rendered layers differ:
 the legacy flat solo OSM node is not attached to the scene, and flat
 mapped water uses its far bank mask.
 
+All eleven pairs completed with `vsync=Disabled`, `maxFps=0` and at
+least 62.0 s of wall time each. Load is the 1-minute system load average
+before → after an arm; unmarked rows had no listed competitor at either
+boundary. **C** marks a competitor observed at the end (a queued windowed
+Godot for Normandy, another worktree's gates for Milan); use pair 4
+instead of pair 1 at those sites. All time fields are milliseconds.
+
+| Site / pair / arm | Load | Frame samples | Frame p50/p95/p99 | Cells | Cell load p50/p95/p99 | Cell commit p50/p95/p99 | Far mesh |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Normandy 1 flat | 0.98→2.58 | 60040 | 0.968/1.264/1.533 | 46 | 0.419/1.153/30.645 | 5.855/17.226/29.533 | 5.3 |
+| Normandy 1 globe | 2.58→2.92 C | 57545 | 0.973/1.276/1.790 | 46 | 0.352/0.953/1.710 | 8.074/24.379/39.269 | 19.0 |
+| Normandy 2 flat | 3.76→4.56 | 51361 | 1.111/1.521/2.046 | 46 | 0.507/1.406/34.204 | 6.647/18.488/32.217 | 5.5 |
+| Normandy 2 globe | 4.24→3.76 | 51531 | 1.071/1.450/2.531 | 46 | 0.371/1.013/1.726 | 8.650/25.584/40.397 | 20.1 |
+| Normandy 3 flat | 5.21→4.18 | 48380 | 1.116/1.867/3.327 | 46 | 0.458/1.268/33.095 | 6.209/17.836/31.266 | 5.4 |
+| Normandy 3 globe | 4.18→4.76 | 41425 | 1.308/2.127/4.964 | 46 | 0.369/1.019/1.829 | 9.061/27.130/42.755 | 21.0 |
+| Normandy 4 flat | 6.92→6.85 | 50143 | 1.122/1.638/2.345 | 46 | 0.469/1.818/36.499 | 6.590/19.071/32.474 | 5.4 |
+| Normandy 4 globe | 5.11→6.92 | 49171 | 1.115/1.577/3.146 | 46 | 0.367/1.033/1.815 | 9.151/26.329/42.628 | 20.5 |
+| Milan 1 flat | 0.74→1.82 | 7000 | 9.849/16.176/22.195 | 71 | 0.563/2.428/38.432 | 12.634/40.827/50.706 | 5.0 |
+| Milan 1 globe | 1.82→4.99 C | 4859 | 12.349/25.442/35.996 | 45 | 0.392/2.008/3.905 | 17.671/54.365/66.252 | 18.0 |
+| Milan 2 flat | 4.80→5.40 | 5854 | 11.169/19.875/26.925 | 66 | 0.607/2.149/47.246 | 13.045/43.871/55.022 | 5.5 |
+| Milan 2 globe | 4.56→4.80 | 4934 | 13.342/23.336/30.720 | 45 | 0.511/2.136/4.100 | 20.175/59.170/73.102 | 20.1 |
+| Milan 3 flat | 4.76→5.86 | 6025 | 10.551/20.203/28.309 | 66 | 0.566/2.222/42.154 | 13.036/43.147/56.383 | 5.5 |
+| Milan 3 globe | 5.86→6.04 | 4796 | 13.293/23.396/30.845 | 45 | 0.465/2.168/4.119 | 19.823/59.004/73.827 | 19.6 |
+| Milan 4 flat | 6.76→7.62 | 5763 | 10.731/20.691/28.575 | 60 | 0.599/2.223/48.013 | 13.067/46.601/57.694 | 6.1 |
+| Milan 4 globe | 6.85→6.76 | 4893 | 13.382/24.023/31.354 | 45 | 0.555/2.288/4.256 | 20.094/60.811/74.692 | 21.1 |
+| Poland 1 flat | 2.41→4.34 | 53286 | 1.000/1.819/3.173 | 72 | 0.071/0.279/40.290 | 0.681/2.056/3.085 | 5.5 |
+| Poland 1 globe | 4.34→4.24 | 54425 | 1.005/1.375/3.042 | 73 | 0.078/0.167/0.597 | 1.368/3.100/4.732 | 19.5 |
+| Poland 2 flat | 5.75→5.21 | 52884 | 1.057/1.554/2.268 | 72 | 0.071/0.309/0.638 | 0.681/2.238/38.632 | 6.4 |
+| Poland 2 globe | 5.40→5.75 | 50374 | 1.088/1.533/2.959 | 73 | 0.079/0.200/0.615 | 1.418/3.260/5.080 | 21.2 |
+| Poland 3 flat | 6.04→5.59 | 52574 | 1.060/1.563/2.354 | 72 | 0.068/0.368/40.352 | 0.699/2.127/3.518 | 5.8 |
+| Poland 3 globe | 5.59→5.20 | 51517 | 1.070/1.474/2.890 | 73 | 0.067/0.272/0.568 | 1.361/3.058/5.129 | 21.2 |
+
+Raw logs and poll histories: `~/.cache/iron-skies/globe-p1/pair-*`.
+The fast Normandy/Poland values measure process cadence, not display
+presentation latency. Milan's globe arm also completes fewer cell jobs
+despite higher commit cost per job. Far prewarm improved substantially relative to the prototype, but is still
+19.5–21.2 ms globe versus 5.4–6.4 ms flat in the retained pairs.
+
 The phase 1 captures used the windowed command above without
 `--disable-vsync --max-fps 0 --globe-profile --quit-after 62 --no-forests`;
 add `--globe --screenshot-delay 9 --screenshot "$scratch/$site-500m.png"`.
@@ -335,9 +373,10 @@ build, with approximately 2.36 MiB of land/sea geometry streams.
 roll out unit similarities for continuous surfaces or literal central gravity
 as production contact. Indicative developer-days, not measured duration:
 
-1. **In progress:** exact render projection and shared near LOD edges are in place.
-   Still required: verify live vector topology beyond mapped-water vertices, hit
-   the 2× far-build target, and finish the quiet uncapped paired baseline.
+1. **In progress:** exact render projection, shared near LOD edges, horizon review
+   and the uncapped paired baseline are in place. Still required: verify live
+   vector topology beyond mapped-water vertices, bound real discrete-object
+   extremities, and hit the 2× far-build target.
 2. **3–5 days:** pin and validate the shared EGM2008 grid, convert datum
    differences in the height stack, and align gear/ground normals, atmosphere
    and effective normal gravity before rebaselining globe take-offs.
@@ -362,3 +401,5 @@ as production contact. Indicative developer-days, not measured duration:
 - 2026-12-05 — `0d71875` — Match sky and sea at the globe horizon; review
   the high-altitude pair and three low-altitude scenes.
 - 2026-12-05 — `0ebaa42` — Explicitly disable VSync and the FPS cap in profiles.
+- 2026-12-05 — `5891297` and follow-up — Record the phase 1 seams, captures,
+  flat gates and quiet paired baseline; retain open performance and topology gates.
