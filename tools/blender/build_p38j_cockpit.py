@@ -106,7 +106,7 @@ def panel(c):
     dashboard(c,BOARD,PANEL_Y)
     flight_instruments(c,PANEL_Y,(-.094,.575,.049),(-.221,.574,.043),
                        (-.107,.447,.042),(-.221,.447,.037),(.016,.584,.041),
-                       (-.264,.316,.026))
+                       (-.198,.344,.026))
     for side,x in (("Left",.126),("Right",.220)):
         for key,h,radius in (("Rpm",.566,.044),("Boost",.454,.042),
                              ("Coolant",.355,.035),("OilTemp",.275,.025)):
