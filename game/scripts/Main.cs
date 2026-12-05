@@ -39,6 +39,7 @@ public partial class Main : Node3D
     private const double StrikeAltitudeAgl = 250.0;
     private const double StrikeSpeed = 90.0;
     private const int StrikeReportDelayTicks = 2200;
+    private const int GunnerFirstPassTick = 2640;
 
     private sealed class Enemy
     {
@@ -360,6 +361,7 @@ public partial class Main : Node3D
     private double _gunnerPlayerHealthStart;
     private int[] _gunnerMountHits = System.Array.Empty<int>();
     private bool _gunnerTest;
+    private bool _gunnerGlobeGate;
     private bool _gunnerParityTrace;
     private bool _gunnerFineTrace;
     private bool _gunnerGlobeFlatPhysics;
@@ -751,7 +753,10 @@ public partial class Main : Node3D
             _perfRespawnAt = perfRespawn;
         }
 
-        _gunnerTest = HasUserFlag("--gunner-test") || _gunnerShotsDir is not null;
+        _gunnerGlobeGate = HasUserFlag("--gunner-globe-gate");
+        _gunnerTest = HasUserFlag("--gunner-test")
+            || _gunnerGlobeGate
+            || _gunnerShotsDir is not null;
         _gunnerParityTrace = _gunnerTest && HasUserFlag("--gunner-parity-trace");
         _gunnerFineTrace = _gunnerTest && HasUserFlag("--gunner-fine-trace");
         _gunnerGlobeFlatPhysics = _gunnerTest
@@ -1786,6 +1791,8 @@ public partial class Main : Node3D
             _tick++;
             if (_gunnerParityTrace && _tick % 240 == 0)
                 TraceGunnerEncounter();
+            if (_gunnerGlobeGate && _tick == GunnerFirstPassTick)
+                ReportGunnerGlobeGate();
             if (_gunnerFineTrace)
                 TraceGunnerFine(_tick);
             if (_formationTest)
@@ -3309,17 +3316,42 @@ public partial class Main : Node3D
             return;
 
         Bomber lead = _bombers[0];
+        int rounds = GunnerRoundsFired();
+        Vec3 separation = lead.Sim.State.Position - _sim.State.Position;
+        GD.Print(FormattableString.Invariant(
+            $"[gunner-parity] tick={_tick} separation={separation} rounds={rounds} hits={_gunnerTotalHits} playerHealth={_playerTarget.Health:F1}"));
+    }
+
+    private void ReportGunnerGlobeGate()
+    {
+        Vec3 expectedSeparation = new(-32.857, -509.465, -34.386);
+        const int expectedRounds = 3256;
+        const int expectedHits = 15;
+        int rounds = GunnerRoundsFired();
+        Vec3 separation = _bombers[0].Sim.State.Position - _sim.State.Position;
+        double separationError = (separation - expectedSeparation).Length;
+        int roundDelta = System.Math.Abs(rounds - expectedRounds);
+        bool pass = _globe
+            && _gunnerTotalHits == expectedHits
+            && roundDelta <= expectedRounds / 100
+            && separationError <= 2.0;
+        GD.Print(FormattableString.Invariant(
+            $"[gunner-globe-gate] tick={_tick} rounds={rounds}/{expectedRounds} roundDelta={roundDelta} hits={_gunnerTotalHits}/{expectedHits} separationError={separationError:F3}m {(pass ? "PASS" : "FAIL")}"));
+        GetTree().Quit(pass ? 0 : 1);
+    }
+
+    private int GunnerRoundsFired()
+    {
         int rounds = 0;
         foreach (Bomber bomber in _bombers)
         {
             if (bomber.Gunner is not { } gunner)
                 continue;
             for (int mount = 0; mount < gunner.MountCount; mount++)
-                rounds += (gunner.MountInitialAmmo(mount) - gunner.MountAmmo(mount)) * gunner.MountGunCount(mount);
+                rounds += (gunner.MountInitialAmmo(mount) - gunner.MountAmmo(mount))
+                    * gunner.MountGunCount(mount);
         }
-        Vec3 separation = lead.Sim.State.Position - _sim.State.Position;
-        GD.Print(FormattableString.Invariant(
-            $"[gunner-parity] tick={_tick} separation={separation} rounds={rounds} hits={_gunnerTotalHits} playerHealth={_playerTarget.Health:F1}"));
+        return rounds;
     }
 
     private void TraceGunnerFine(int tick)
