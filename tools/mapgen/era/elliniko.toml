@@ -171,13 +171,30 @@ keep_name_contains = [
 # housing. The surviving street grid anchors one- and two-storey town houses.
 mode = "dropped"
 fill_after = ["estates", "levels"]
-frontage_m = [8, 14]
+frontage_m = [8, 12]
 depth_m = [10, 16]
-setback_m = [2, 4]
+setback_m = [1, 2]
 storeys = [1, 2]
 archetypes = ["house", "house", "townhouse"]
 max_cell_records = 10_000
 max_cell_triangles = 145_000
+block_coverage = 0.55
+keep_estate_streets = true
+
+# Today's commercial zoning is not evidence that these old mixed-use
+# neighbourhoods lacked buildings. Restore only locally dropped plots;
+# this does not reclassify parks, archaeological sites or the rail corridor.
+[[fill.landuse_sites]]
+name = "Psyrri and Monastiraki"
+lat = 37.9789
+lon = 23.7259
+radius_m = 510
+
+[[fill.landuse_sites]]
+name = "Historic market and lower Ermou"
+lat = 37.9779
+lon = 23.7305
+radius_m = 325
 
 [drop.post_war_estates]
 # Post-war development with no old core inside it (R04's circle rule, absent

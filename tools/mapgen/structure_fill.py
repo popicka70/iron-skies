@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 from shapely import STRtree
+from shapely import normalize, polygonize, union_all
 from shapely.geometry import LineString, Point, box
 
 from structures_common import (ARCHETYPE_ID, FLAG_DESTRUCTIBLE, FLAG_PROCEDURAL,
@@ -24,6 +25,7 @@ EXCLUDED_AREAS = frozenset({
     "construction", "aerodrome", "grass", "allotments", "farmland", "orchard",
 })
 AREA_KEYS = ("landuse", "natural", "leisure", "water", "waterway", "aeroway")
+MODERN_COMMERCIAL = frozenset({"retail", "commercial"})
 WATERWAYS = frozenset({"river", "stream", "canal", "drain", "ditch", "tidal_channel"})
 STREETS = frozenset(LINE_KIND_ID[kind] for kind in ("minor", "tertiary", "secondary"))
 # StructureKit.cs triangle counts, including the eight wall triangles.
@@ -56,6 +58,7 @@ def settings(era, region):
         "setback_m": [2, 5], "storeys": [1, 2], "archetypes": ["house"],
         "max_cell_records": 1500, "max_cell_triangles": 24000,
         "ghsl_fraction": 0.2, "osm_ratio": 0.2, "drop_distance_m": 35,
+        "block_coverage": None, "landuse_sites": [], "keep_estate_streets": False,
     }
     if unknown := configured.keys() - options.keys():
         raise ValueError(f"[fill] unknown keys: {', '.join(sorted(unknown))}")
@@ -83,8 +86,22 @@ def settings(era, region):
     if (not isinstance(rules, list) or any(
             not isinstance(rule, str) or rule not in FILL_REASONS for rule in rules)):
         raise ValueError("[fill] unknown fill_after drop rule")
-    if mode == "dropped" and not any(rule in SITE_RULES for rule in rules):
-        raise ValueError("[fill] dropped mode needs 'estates' or 'new_towns' in fill_after")
+    sites = options["landuse_sites"]
+    if not isinstance(sites, list) or any(
+            not isinstance(site, dict) or set(site) != {"name", "lat", "lon", "radius_m"}
+            or not isinstance(site["name"], str)
+            or any(type(site[key]) not in (float, int) or not lo < site[key] < hi
+                   for key, lo, hi in (("lat", -90, 90), ("lon", -180, 180),
+                                       ("radius_m", 0, 2000)))
+            for site in sites):
+        raise ValueError("[fill] invalid landuse_sites: expected named geographic circles")
+    if mode == "dropped" and not sites and not any(rule in SITE_RULES for rule in rules):
+        raise ValueError("[fill] dropped mode needs estate, new-town or land-use sites")
+    if mode == "sparse" and sites:
+        raise ValueError("[fill] landuse_sites is for dropped mode only")
+    if type(options["keep_estate_streets"]) is not bool or (
+            options["keep_estate_streets"] and (mode != "dropped" or "estates" not in rules)):
+        raise ValueError("[fill] keep_estate_streets requires dropped mode with estates")
     if mode == "sparse" and rules:
         raise ValueError("[fill] fill_after is for dropped mode only")
     for key, limit in (("max_cell_records", 12_000), ("max_cell_triangles", 180_000)):
@@ -97,6 +114,10 @@ def settings(era, region):
         raise ValueError("[fill] drop_distance_m must be in (0, 100]")
     if mode == "sparse" and era["ghsl"].get("epoch", 1975) != 1975:
         raise ValueError("[fill] sparse mode requires GHSL epoch 1975")
+    coverage = options["block_coverage"]
+    if coverage is not None and (mode != "dropped" or type(coverage) not in (int, float)
+                                 or not 0 < coverage <= 0.75):
+        raise ValueError("[fill] block_coverage must be in (0, 0.75] for dropped mode")
     return options
 
 
@@ -143,11 +164,15 @@ def _patches(theatre, centres, footprints, ghsl_files, options):
             continue
         half = GHSL_PATCH_M / 2
         patch = box(x - half, y - half, x + half, y + half)
-        mapped = sum(patch.intersection(footprints.geometries[i]).area
-                     for i in footprints.query(patch, predicate="intersects"))
+        mapped = _covered_area(footprints, patch)
         if mapped < options["osm_ratio"] * fraction * GHSL_PATCH_M ** 2:
             eligible.add(key)
     return eligible
+
+
+def _covered_area(footprints, area):
+    hits = footprints.query(area, predicate="intersects")
+    return union_all(footprints.geometries[hits]).intersection(area).area
 
 
 def _between(bounds, fraction):
@@ -158,7 +183,7 @@ def _key(x, y, size):
     return math.floor(x / size), math.floor(y / size)
 
 
-def _network_geometry(theatre, network, ways):
+def _network_geometry(theatre, network, ways, *, blocks=False):
     obstacles, streets = [], []
     for (grid, x, y), lines in network.items():
         size = theatre.cell_size if grid == "cell" else theatre.block_size
@@ -167,7 +192,7 @@ def _network_geometry(theatre, network, ways):
             if line.flags & LINE_BRIDGE:
                 continue
             obstacles.append(shape.buffer(line.width / 2 + 0.35))
-            if line.kind in STREETS:
+            if line.kind in STREETS or (blocks and line.kind == LINE_KIND_ID["primary"]):
                 streets.append((shape, line.width))
     for way in ways:
         tags = way.tags
@@ -178,6 +203,89 @@ def _network_geometry(theatre, network, ways):
             radius = 12 if waterway in ("river", "canal") else 5
             obstacles.append(LineString(way.points).buffer(radius))
     return obstacles, streets
+
+
+def _street_blocks(streets, domains):
+    nearby = [line for line, _ in streets
+              if len(domains.query(line, predicate="dwithin", distance=200))]
+    if not nearby:
+        return []
+    noded = union_all(nearby, grid_size=0.25)
+    lines = list(noded.geoms) if noded.geom_type == "MultiLineString" else [noded]
+    return sorted((normalize(p) for p in polygonize(lines).geoms
+                   if 350 <= p.area <= 40_000 and len(domains.query(p, predicate="intersects"))),
+                  key=lambda p: p.wkb)
+
+
+def _block_plots(block, streets, street_tree, options, seed):
+    from build_structures import mix64, unit
+
+    edge = block.simplify(0.35).exterior
+    for a, b in zip(edge.coords, list(edge.coords)[1:]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dy)
+        if length < options["frontage_m"][0]:
+            continue
+        dx, dy = dx / length, dy / length
+        mid = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        indices = street_tree.query(mid, predicate="dwithin", distance=0.5)
+        if not len(indices):
+            continue
+        half_road = max(streets[i][1] for i in indices) / 2
+        nx, ny = (dy, -dx) if not edge.is_ccw else (-dy, dx)
+        edge_seed = mix64(seed ^ 0xB10C)
+        for coordinate in (*a, *b):
+            edge_seed = mix64(edge_seed ^ round(coordinate * 4))
+        # Reserve space at corners for the intersecting frontage.
+        for row in range(2):
+            offset_along = half_road + 1 + row * 4
+            i = 0
+            while offset_along + options["frontage_m"][0] <= length - half_road - 1:
+                slot = mix64(edge_seed ^ mix64(2 * i + row))
+                front = min(_between(options["frontage_m"], unit(slot, 1)),
+                            length - half_road - 1 - offset_along)
+                depth = _between(options["depth_m"], unit(slot, 2))
+                setback = _between(options["setback_m"], unit(slot, 3))
+                inset = half_road + setback + depth / 2 + row * (options["depth_m"][1] + 2)
+                along = offset_along + front / 2
+                yield (slot, a[0] + along * dx + inset * nx, a[1] + along * dy + inset * ny,
+                       front, depth, math.atan2(dy, dx), row * 2)
+                offset_along += front + 1 + 2 * unit(slot, 8)
+                i += 1
+
+
+def _courtyard_plots(block, options, seed):
+    from build_structures import mix64, unit
+
+    # A single staggered lattice in the block's dominant orientation can fill
+    # short gaps the rear rows miss in angled or irregular blocks.
+    rectangle = block.minimum_rotated_rectangle
+    ring = list(rectangle.exterior.coords)
+    a, b = max(zip(ring, ring[1:]), key=lambda edge: math.dist(*edge))
+    length = math.dist(a, b)
+    dx, dy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+    width = rectangle.area / length
+    if width < 20:
+        return
+    nx, ny = -dy, dx
+    centre = block.centroid
+    if (centre.x - a[0]) * nx + (centre.y - a[1]) * ny < 0:
+        nx, ny = -nx, -ny
+    block_seed = mix64(seed ^ 0xC047)
+    for coordinate in (*a, *b):
+        block_seed = mix64(block_seed ^ round(coordinate * 4))
+    boundary = block.boundary
+    yaw = math.atan2(dy, dx)
+    for j, across in enumerate(range(10, int(width) - 9, 8)):
+        for i, along in enumerate(range(10 + 4 * (j % 2), int(length) - 9, 8)):
+            x = a[0] + along * dx + across * nx
+            y = a[1] + along * dy + across * ny
+            point = Point(x, y)
+            if not block.contains(point) or boundary.distance(point) < 10:
+                continue
+            slot = mix64(mix64(block_seed ^ i) ^ j)
+            yield (slot, x, y, _between(options["frontage_m"], unit(slot, 1)),
+                   _between(options["depth_m"], unit(slot, 2)), yaw)
 
 
 def add_fill(theatre, era, cells, footprints, kept, landuse, places, network,
@@ -194,10 +302,16 @@ def add_fill(theatre, era, cells, footprints, kept, landuse, places, network,
     if tile is not None:
         bounds = bounds.intersection(box(*tile_bounds(tile)))
     active, excluded = _options_for_area(era, bounds)
-    if not sparse and not active:
+    historic = []
+    for site in options["landuse_sites"]:
+        xs, ys = project(theatre, np.array([site["lon"]]), np.array([site["lat"]]))
+        centre = Point(xs[0], ys[0])
+        if bounds.distance(centre) <= site["radius_m"]:
+            historic.append(centre.buffer(site["radius_m"], quad_segs=32))
+    if not sparse and not active and not historic:
         return 0
 
-    domains = active
+    domains = active + historic
     if sparse:
         if not places:
             return 0
@@ -211,21 +325,34 @@ def add_fill(theatre, era, cells, footprints, kept, landuse, places, network,
             if radius > 0 and bounds.distance(Point(x, y)) <= radius:
                 domains.append(Point(x, y).buffer(radius))
     domains = STRtree(domains)
+    active_tree = STRtree(active) if historic else domains
+    historic_tree = STRtree(historic)
 
     reasons = {FILL_REASONS[rule] for rule in options["fill_after"]}
     removed = STRtree([fp.polygon for fp in footprints if fp.reason in reasons])
-    if not sparse and not len(removed):
+    commercial_drops = STRtree([fp.polygon for fp in footprints
+                                if historic and fp.reason == "landuse"
+                                and not MODERN_COMMERCIAL.isdisjoint(fp.landuse_kinds)])
+    if not sparse and not len(removed) and not len(commercial_drops):
         return 0
-    obstacles, streets = _network_geometry(theatre, network, ways)
+    coverage = options["block_coverage"]
+    obstacles, streets = _network_geometry(theatre, network, ways, blocks=coverage is not None)
     obstacles.extend(excluded)
     obstacles.extend(landmark_rings)
     obstacles.extend(fp.polygon for fp in kept)
+    kept_footprints = STRtree([fp.polygon for fp in kept]) if coverage is not None else None
     # Discarding modern features is not permission to populate them.
     if not sparse:
         obstacles.extend(fp.polygon for fp in footprints
-                         if not fp.reason.startswith("keep") and fp.reason not in reasons)
+                         if not fp.reason.startswith("keep") and fp.reason not in reasons
+                         and not (historic and fp.reason == "landuse"
+                                  and not MODERN_COMMERCIAL.isdisjoint(fp.landuse_kinds)))
+    commercial_rings = [[outer, *inners] for kind, outer, inners in landuse
+                        if historic and kind in MODERN_COMMERCIAL]
+    commercial = STRtree([p for p in polygons_from_rings(commercial_rings) if p is not None])
     area_rings = [[outer, *inners] for kind, outer, inners in landuse
-                  if kind in EXCLUDED_AREAS or kind in era["drop"].get("landuse", ())]
+                  if (kind in EXCLUDED_AREAS or kind in era["drop"].get("landuse", ()))
+                  and not (historic and kind in MODERN_COMMERCIAL)]
     obstacles.extend(p for p in polygons_from_rings(area_rings) if p is not None)
     obstacles = STRtree(obstacles)
 
@@ -235,6 +362,58 @@ def add_fill(theatre, era, cells, footprints, kept, landuse, places, network,
     candidates = defaultdict(list)
     reach = options["depth_m"][1] + options["setback_m"][1] + 8
     street_bounds = bounds.buffer(reach)
+    blocks = _street_blocks(streets, domains) if coverage is not None else []
+    block_tree = STRtree(blocks)
+
+    def candidate(slot, x, y, front, depth, yaw, *, block=None, row=0):
+        key = _key(x, y, size)
+        if tile is not None and grid_tile("cell", *key, theatre) != tile:
+            return
+        if output_reserved(theatre, key[0] * size, key[1] * size, regions):
+            return
+        length, breadth, angle = ((front, depth, yaw) if front >= depth
+                                  else (depth, front, yaw + math.pi / 2))
+        plot = Box(x, y, length, breadth, angle)
+        polygon = box_polygon(plot)
+        # Match across build tiles and absorb codec rounding.
+        guard = polygon.buffer(0.2)
+        if any(_key(px, py, size) != key
+               for px, py in zip(guard.bounds[::2], guard.bounds[1::2])):
+            return
+        if not bounds.covers(guard) or not len(domains.query(guard, predicate="within")):
+            return
+        if block is None:
+            hits = block_tree.query(Point(x, y), predicate="within")
+            if len(hits):
+                block, row = int(hits[0]), 1
+        if block is not None and not blocks[block].covers(guard):
+            return
+        if len(obstacles.query(guard, predicate="intersects")):
+            return
+        if not sparse:
+            props = {"predicate": "dwithin", "distance": options["drop_distance_m"]}
+            historic_plot = len(historic_tree.query(guard, predicate="within"))
+            if not historic_plot and len(commercial.query(guard, predicate="intersects")):
+                return
+            if not (len(active_tree.query(guard, predicate="within"))
+                    and len(removed.query(polygon, **props))) and not (
+                        historic_plot and len(commercial_drops.query(polygon, **props))):
+                return
+        if theatre.ownership == "extracts" and not all(
+                owns_point(theatre, px, py, regions)
+                for px, py in [(x, y), *polygon.exterior.coords[:-1]]):
+            return
+        candidates[key].append((row, slot, plot, polygon, guard, _key(x, y, GHSL_PATCH_M), block))
+
+    if blocks:
+        street_tree = STRtree([line for line, _ in streets])
+        for index, block in enumerate(blocks):
+            for slot, x, y, front, depth, yaw, row in _block_plots(block, streets, street_tree,
+                                                                  options, seed):
+                candidate(slot, x, y, front, depth, yaw, block=index, row=row)
+            for slot, x, y, front, depth, yaw in _courtyard_plots(block, options, seed):
+                candidate(slot, x, y, front, depth, yaw, block=index, row=3)
+
     for street, width in streets:
         if not street_bounds.intersects(street) or not len(
                 domains.query(street, predicate="dwithin", distance=reach)):
@@ -261,37 +440,10 @@ def add_fill(theatre, era, cells, footprints, kept, landuse, places, network,
                 offset = side * (width / 2 + setback + depth / 2)
                 x -= math.sin(yaw) * offset
                 y += math.cos(yaw) * offset
-                key = _key(x, y, size)
-                if tile is not None and grid_tile("cell", *key, theatre) != tile:
-                    continue
-                ox, oy = key[0] * size, key[1] * size
-                if output_reserved(theatre, ox, oy, regions):
-                    continue
-                length, breadth, angle = ((front, depth, yaw) if front >= depth
-                                          else (depth, front, yaw + math.pi / 2))
-                plot = Box(x, y, length, breadth, angle)
-                polygon = box_polygon(plot)
-                # Keep plots separated across independently processed cells;
-                # clearance also absorbs codec rounding of dimensions and yaw.
-                guard = polygon.buffer(0.2)
-                if any(_key(px, py, size) != key
-                       for px, py in zip(guard.bounds[::2], guard.bounds[1::2])):
-                    continue
-                if not bounds.covers(guard) or not len(domains.query(guard, predicate="within")):
-                    continue
-                if len(obstacles.query(guard, predicate="intersects")):
-                    continue
-                if not sparse and not len(removed.query(
-                        polygon, predicate="dwithin", distance=options["drop_distance_m"])):
-                    continue
-                if theatre.ownership == "extracts" and not all(
-                        owns_point(theatre, px, py, regions)
-                        for px, py in [(x, y), *polygon.exterior.coords[:-1]]):
-                    continue
-                candidates[key].append((slot, plot, polygon, guard, _key(x, y, GHSL_PATCH_M)))
+                candidate(slot, x, y, front, depth, yaw)
 
     if sparse and candidates:
-        patches = {candidate[4] for group in candidates.values() for candidate in group}
+        patches = {item[5] for group in candidates.values() for item in group}
         eligible = _patches(theatre, patches, STRtree([fp.polygon for fp in footprints]),
                             ghsl_files, options)
     mask = water_mask.load(WATER_MASK_PATH) if candidates else None
@@ -314,13 +466,19 @@ def add_fill(theatre, era, cells, footprints, kept, landuse, places, network,
         rendered = STRtree([box_polygon(Box(
             record.east + ox, record.north + oy, record.length, record.width, record.yaw))
             for record in cell.records])
-        for slot, plot, polygon, guard, patch in sorted(plots, key=lambda item: (
-                item[0], item[1].cx, item[1].cy, item[1].yaw)):
+        built_area = {}
+        for row, slot, plot, polygon, guard, patch, block in sorted(plots, key=lambda item: (
+                item[0], item[1], item[2].cx, item[2].cy, item[2].yaw)):
             if room == 0 or triangle_room < MIN_KIT_TRIANGLES:
                 break
             if sparse and patch not in eligible:
                 continue
             if len(rendered.query(guard, predicate="intersects")):
+                continue
+            if block is not None and block not in built_area:
+                piece = blocks[block].intersection(box(ox, oy, ox + size, oy + size))
+                built_area[block] = coverage * piece.area - _covered_area(kept_footprints, piece)
+            if row and built_area[block] < polygon.area / 2:
                 continue
             x, y = plot.cx, plot.cy
             w, s, e, n = guard.bounds
@@ -352,6 +510,8 @@ def add_fill(theatre, era, cells, footprints, kept, landuse, places, network,
                 int(unit(slot, 7) * VARIANTS), FLAG_PROCEDURAL | FLAG_DESTRUCTIBLE))
             for k in bins:
                 occupied[k].append(guard)
+            if block is not None:
+                built_area[block] -= polygon.area
             room -= 1
             triangle_room -= cost
             total += 1

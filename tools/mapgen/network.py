@@ -327,12 +327,15 @@ def post_war_street_reason(tags: dict, points, era: dict) -> tuple[str, str] | N
     if parse_year(tags.get("start_date") or tags.get("opening_date")) is not None:
         return None             # dated pre-war; post-war already dropped
     drop = era.get("drop", {})
+    fill = era.get("_fill") or {}
     sites = []
     for table, reason in (("new_towns", "new_town_street"),
                           ("post_war_estates", "estate_street")):
         entries = drop.get(table)
         if entries:
-            sites.extend((reason, site) for site in entries.get("site", []))
+            sites.extend((reason, site) for site in entries.get("site", [])
+                         if not (table == "post_war_estates" and fill.get("keep_estate_streets")
+                                 and site.get("fill", entries.get("fill", True))))
     if not sites:
         return None
     mx, my = line_midpoint(points)

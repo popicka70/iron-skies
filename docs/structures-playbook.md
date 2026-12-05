@@ -910,7 +910,7 @@ max_cell_records = 1500
 max_cell_triangles = 24000
 ```
 
-`dropped` requires `estates` (`drop.post_war_estates`) and/or `new_towns`
+`dropped` normally uses `estates` (`drop.post_war_estates`) and/or `new_towns`
 (`drop.new_towns`) to define where it is allowed. It needs an actual discard
 with a listed reason within `drop_distance_m` (default 35 m); `levels` and
 `start_date` are evidence inside the chosen circles, never global fill
@@ -919,11 +919,29 @@ table) and can override it. Set the table to `fill = false` and mark only
 reviewed sites `fill = true` when other sites represent airports, greenfields
 or rubble. Warsaw Muranów and Narva explicitly opt out. A protected old core
 or an excluded circle wins over any overlapping fill circle.
+Set `keep_estate_streets = true` only where the street layout predates the
+replacement buildings. It bypasses the estate street drop for enabled
+sites; dated modern roads and streets in overlapping excluded sites still
+follow the normal network rules.
+
+Use `[[fill.landuse_sites]]` (`name`, `lat`, `lon`, `radius_m`) only for
+reviewed historic mixed-use neighbourhoods mistakenly blanked by current
+retail/commercial zoning. The whole plot must lie in the circle near an
+actual commercial/retail land-use discard. This does not override parks,
+protected sites, industry or water. Do not add these sites to the estate drop
+rules: restoring houses must not remove the old streets or kept buildings.
+
+For urban districts, `block_coverage` enables perimeter plots on closed
+retained street blocks. Fit frontages with 1–3 m gaps on all usable edges,
+then continue into the interior only toward the specified total footprint
+fraction (including retained houses), leaving courtyards. Measure comparable
+nearby era-kept blocks to choose the target. Where the street graph does not
+close a block, use roadside plots instead.
 
 For `mode = "sparse"`, omit `fill_after`. A plot must lie within the era's
 settlement radius of a `city`, `town`, `village` or `hamlet` node. The 100 m
 local patch containing the plot must have a GHSL 1975 source pixel above
-`ghsl_fraction` (default 0.20) and total mapped OSM footprint area below
+`ghsl_fraction` (default 0.20) and unioned mapped OSM footprint area below
 `osm_ratio` (default 0.20) times that pixel's implied built area. Modern
 estate, new-town and other protected drop circles are not sparse candidates.
 

@@ -744,6 +744,10 @@ def diagnose(theatre: sc.Theatre, boxes: list[Box], *,
         bs.prepare_era_sites(baseline, theatre)
     baseline_keys = present_keys(era, stripped) if baseline is not None else ()
     baseline_digest = bs.value_hash(baseline) if baseline is not None else None
+    from structure_fill import settings as fill_settings
+
+    if fill := fill_settings(era, theatre.config):
+        era["_fill"] = fill
 
     # --- landmarks: the same suppression rings the build applies ----------
     t = time.time()

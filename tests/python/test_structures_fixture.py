@@ -389,6 +389,59 @@ class ProceduralFillTests(unittest.TestCase):
         _, limited = self.build("limited", tiled=True)
         self.assertEqual(len(limited), 1)
 
+    def test_perimeter_blocks_fill_all_edges_and_keep_a_courtyard(self):
+        from shapely.geometry import Point, box
+        from shapely.ops import unary_union
+
+        self.era["fill"] = {"mode": "dropped", "fill_after": ["estates"],
+                            "frontage_m": [8, 12], "setback_m": [1, 2],
+                            "block_coverage": 0.46, "keep_estate_streets": True}
+        lon, lat = mini.project([(150, 150)])[0]
+        self.era["drop"]["post_war_estates"] = {
+            "site": [{"name": "grid", "lat": lat, "lon": lon, "radius_m": 200}]}
+        for i in (100, 180, 260):
+            tags = {"highway": "residential"}
+            self.fixture.way([(90, i), (270, i)], tags)
+            self.fixture.way([(i, 90), (i, 270)], tags)
+        for x in range(110, 260, 20):
+            for y in range(110, 260, 20):
+                self.fixture.ring(mini.rect(x, y, 12, 12), {"building": "apartments"})
+
+        one, fill = self.build("block-one", tiled=True, workers=1)
+        two, _ = self.build("block-two", tiled=True, workers=2)
+        single, _ = self.build("block-single")
+        self.assertEqual(cs.digest(one), cs.digest(two))
+        self.assertEqual(cs.digest(one), cs.digest(single))
+        block = box(100, 100, 180, 180)
+        plots = [bs.box_polygon(bs.Box(x, y, r.length, r.width, r.yaw))
+                 for r, x, y in fill if block.contains(Point(x, y))]
+        fabric = unary_union(plots)
+        self.assertAlmostEqual(fabric.area / block.area, 0.46, delta=0.115)
+        for x, y in ((140, 109), (109, 140), (140, 171), (171, 140),
+                     (111, 111), (169, 111), (169, 169), (111, 169)):
+            self.assertLess(fabric.distance(Point(x, y)), 8)
+        self.assertGreater(box(130, 130, 150, 150).difference(fabric).area, 220)
+
+    def test_historic_landuse_opt_in_does_not_override_park_or_expand_region(self):
+        from shapely.geometry import box
+
+        lon, lat = mini.project([(130, 100)])[0]
+        self.era["drop"]["landuse"] = ["commercial", "retail"]
+        self.era["fill"] = {"mode": "dropped", "landuse_sites": [
+            {"name": "historic market", "lat": lat, "lon": lon, "radius_m": 120}]}
+        self.fixture.way([(10, 100), (470, 100)], {"highway": "residential"})
+        self.fixture.ring(mini.rect(240, 100, 450, 130), {"landuse": "commercial"})
+        self.fixture.ring(mini.rect(150, 100, 45, 65), {"leisure": "park"})
+        for x in range(30, 450, 20):
+            self.fixture.ring(mini.rect(x, 120, 10, 10), {"building": "apartments"})
+        _, fill = self.build("historic-market", tiled=True)
+        self.assertGreater(len(fill), 5)
+        park = box(128, 68, 172, 132)
+        for record, x, y in fill:
+            self.assertLess(x, 250)
+            self.assertFalse(bs.box_polygon(
+                bs.Box(x, y, record.length, record.width, record.yaw)).intersects(park))
+
     def test_sparse_requires_a_place_and_a_footprint_deficit(self):
         import numpy as np
         import rasterio
@@ -402,6 +455,9 @@ class ProceduralFillTests(unittest.TestCase):
         # does not itself obstruct either frontage row.
         self.fixture.ring(mini.rect(250, 155, 70, 40), {"building": "house"})
         self.fixture.ring(mini.rect(250, 45, 70, 40), {"building": "house"})
+        # Two overlapping mapped outlines cover 744 m², not 1,440 m².
+        for x in (448, 449):
+            self.fixture.ring(mini.rect(x, 155, 30, 24), {"building": "house"})
         mx, my = transform(sc.CRS, bs.GHSL_CRS, [ORIGIN_E], [ORIGIN_N])
         raster = self.root / "ghsl.tif"
         profile = dict(driver="GTiff", width=30, height=30, count=1, dtype="uint16",
@@ -411,6 +467,7 @@ class ProceduralFillTests(unittest.TestCase):
             dst.write(np.full((30, 30), 5000, dtype=np.uint16), 1)
         _, fill = self.build("sparse", tiled=True, ghsl_files=[raster])
         self.assertTrue(any(300 < x < 650 for _, x, _ in fill))
+        self.assertTrue(any(400 < x < 500 and y > 100 for _, x, y in fill))
         self.assertTrue(all(x < 700 and not 200 <= x < 300 for _, x, _ in fill))
 
         with rasterio.open(raster, "r+") as dst:

@@ -62,10 +62,14 @@ Imagery still shows today's towns. The first slice accepts that; a later step ti
 the ortho under dropped built-up areas toward the surrounding farmland.
 
 Spec 0010 P9 adds a separate, opt-in placement pass after the era decisions.
-It uses retained street frontage inside reviewed replacement districts or
-within settlements where 1975 GHSL indicates substantially more built area
-than OSM maps. Whole parcels avoid retained fabric, excluded sites, water and
-non-residential areas. Stable cell-seeded placement emits `FLAG_PROCEDURAL`
+It uses retained streets inside reviewed replacement districts or within
+settlements where 1975 GHSL indicates substantially more built area than OSM
+maps. The urban opt-in polygonizes the noded street graph into blocks and
+fills their edges before adding rear plots toward a coverage target. Named
+historic mixed-use sites can replace locally discarded commercial/retail
+footprints without changing the era's mapped-building decisions. Whole parcels
+still avoid retained fabric, protected sites, water and other incompatible
+land use. Stable placement emits `FLAG_PROCEDURAL`
 instances in the existing 2 km cell format, using the era roof and palette
 tables. Placement budgets include existing geometry; the 8 km far product
 continues to reflect mapped geometry only. See the
