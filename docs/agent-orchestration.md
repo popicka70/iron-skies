@@ -232,6 +232,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
+| R13 Italy north | `iron-skies-wt/r13` / `feature/0010-r13-italy-north` | **L local DeepSeek V4.1 Flash** | `r13.md` | Po valley (15th AF targets): structures + `water-italy-north-1944`; split R13a/b if > 4 h |
 | Stale docs + lighter cockpit GLBs | `iron-skies-wt/qwen-chores` / `chore/stale-docs-and-part-ids` | **L2 Qwen4 35B-A3B** | `qwen-chores.md` | refresh quoted take-off goldens; drop `_PART_ID` from shipped cockpit GLBs (gate from sidecar) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
