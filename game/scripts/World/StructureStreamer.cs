@@ -457,9 +457,8 @@ public sealed partial class StructureStreamer : Node3D
     public double WorstCommitMilliseconds { get; private set; }
     internal GlobeRender? Globe { get; set; }
     internal bool MeasureCells { get; set; }
-    internal int MeasuredCells { get; private set; }
-    internal double CellLoadMilliseconds { get; private set; }
-    internal double CellCommitMilliseconds { get; private set; }
+    internal List<double> CellLoadSamples { get; } = new();
+    internal List<double> CellCommitSamples { get; } = new();
 
     /// <summary>Frames that ran structure work (jobs or commits).</summary>
     public int WorkFrames { get; private set; }
@@ -1993,9 +1992,8 @@ public sealed partial class StructureStreamer : Node3D
         job.MainMilliseconds += Elapsed(started);
         if (finished)
         {
-            MeasuredCells++;
-            CellLoadMilliseconds += job.Decoded.LoadMilliseconds;
-            CellCommitMilliseconds += job.MainMilliseconds;
+            CellLoadSamples.Add(job.Decoded.LoadMilliseconds);
+            CellCommitSamples.Add(job.MainMilliseconds);
         }
         return finished;
     }

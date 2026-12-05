@@ -494,6 +494,7 @@ public partial class Main : Node3D
     private bool _globe;
     private GlobeFlight? _globeFlight;
     private List<double>? _globeProfileFrames;
+    private long _globeProfileTimestamp;
     private Godot.Environment _environment = null!;
     private DirectionalLight3D? _sun;
     private Color _skyTop = new(0.15f, 0.32f, 0.62f);
@@ -1932,7 +1933,17 @@ public partial class Main : Node3D
         // ends cleanly (the test flags quit on their own verdict). Default off.
         if (_quitAfterSeconds > 0.0 || _globeProfileFrames is not null)
         {
-            _quitAfterElapsed += delta;
+            double elapsed = delta;
+            if (_globeProfileFrames is not null)
+            {
+                long now = Stopwatch.GetTimestamp();
+                elapsed = _globeProfileTimestamp == 0 ? 0 :
+                    Stopwatch.GetElapsedTime(_globeProfileTimestamp, now).TotalSeconds;
+                _globeProfileTimestamp = now;
+            }
+            _quitAfterElapsed += elapsed;
+            if (_quitAfterElapsed >= 1.0)
+                _globeProfileFrames?.Add(elapsed * 1000);
             if (_quitAfterSeconds > 0 && _quitAfterElapsed >= _quitAfterSeconds)
             {
                 PrintGlobeProfile();
@@ -1941,9 +1952,6 @@ public partial class Main : Node3D
                 GetTree().Quit();
                 return;
             }
-
-            if (_quitAfterElapsed >= 1.0)
-                _globeProfileFrames?.Add(delta * 1000);
         }
 
         // Stream-stall: reset the shared per-frame streaming budget and log the
@@ -2323,14 +2331,19 @@ public partial class Main : Node3D
     {
         if (_globeProfileFrames is not { Count: > 0 } frames)
             return;
-        frames.Sort();
-        double Percentile(double p) => frames[(int)Math.Ceiling(p * frames.Count) - 1];
-        int cells = _structures.MeasuredCells;
-        string cellTimes = cells > 0 ? FormattableString.Invariant(
-            $"loadMean={_structures.CellLoadMilliseconds / cells:F3}ms commitMean={_structures.CellCommitMilliseconds / cells:F3}ms")
+        int cells = _structures.CellLoadSamples.Count;
+        string cellTimes = cells > 0 ?
+            $"load={Percentiles(_structures.CellLoadSamples)} commit={Percentiles(_structures.CellCommitSamples)}"
             : "no completed cell jobs";
         GD.Print(FormattableString.Invariant(
-            $"[globe-profile] frame samples={frames.Count} p50={Percentile(0.5):F3}ms p95={Percentile(0.95):F3}ms cell jobs={cells} {cellTimes}"));
+            $"[globe-profile] elapsed={_quitAfterElapsed:F3}s vsync={DisplayServer.WindowGetVsyncMode()} maxFps={Engine.MaxFps} frame samples={frames.Count} frame={Percentiles(frames)} cell jobs={cells} {cellTimes}"));
+
+        static string Percentiles(List<double> samples)
+        {
+            samples.Sort();
+            double At(double p) => samples[(int)Math.Ceiling(p * samples.Count) - 1];
+            return FormattableString.Invariant($"{At(0.50):F3}/{At(0.95):F3}/{At(0.99):F3}ms");
+        }
     }
 
     private void UpdateHud()
