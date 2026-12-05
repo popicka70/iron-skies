@@ -49,6 +49,13 @@ man_made = [
 ]
 military = ["bunker", "flak_tower"]
 max_start_date = 1944        # start_date / building:start_date ≤ this year
+# Pinned OSM area ids for the two R15 1944 targets whose modern OSM tags do not
+# keep them: the Shellhuset (Gestapo HQ, `building=apartments`, 55.67786,12.56183,
+# way 115727591) and Burmeister & Wain's B&W Hallerne on Refshaleøen
+# (`building=industrial`, 55.69262,12.61502, way 25607883). `keep` runs before
+# the apartment/hall area thresholds, so the pin is the reliable escape.
+# Opt-in (absent = off) and must be re-checked on a repin.
+osm_ids = [115727591, 25607883]
 
 [drop]
 min_start_date = 1945        # start_date > 1944 → dropped
@@ -198,10 +205,15 @@ radius_m = 2500
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
-name = "Esbjerg north harbour"
-lat = 55.4820
-lon = 8.4300
-radius_m = 1200
+# The first diagnosis centred this on 55.482,8.430, which is the post-war
+# sports park (Blue Water Arena, Rybners Gymnasium) and clipped 1944 harbour
+# buildings 1.9 km south. Moved to the `Esbjerg Business Park - Seaport`
+# (landuse=construction, 55.481,8.414) and tightened to 700 m: the 1944 harbour
+# box at 55.465,8.440 is outside, the sports park is outside.
+name = "Esbjerg Business Park (Seaport)"
+lat = 55.4810
+lon = 8.4140
+radius_m = 700
 keep_core_m = 0
 
 [drop.post_war_airports]
@@ -220,14 +232,16 @@ lat = 60.1940
 lon = 11.1000
 radius_m = 1200
 
-# Kastrup: the modern terminal complex (Terminal 2 1960 / Terminal 3 1998) is on
-# the west side; the 1939 period terminal and the wartime hangars stay outside
-# the tight circle. Only `aeroway=terminal` is dropped.
+# Kastrup: the modern terminal complex (Terminal 2 1960, the Finger piers and
+# CPH Go) is at 55.6287,12.6453. The 1939 terminal core is not separately mapped
+# in the pinned extract; the wartime hangars and cargo area stay by name. The
+# brief's 55.618,12.656 point is the south cargo apron, not a terminal.
 [[drop.post_war_airports.site]]
 name = "Copenhagen Kastrup post-war terminal"
-lat = 55.6180
-lon = 12.6500
+lat = 55.6275
+lon = 12.6480
 radius_m = 700
+keep_name_contains = ["Hangar", "Kastrup"]
 
 [roads]
 # Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
@@ -255,7 +269,12 @@ drop_tags = { highspeed = "yes" }
 # way ids are from the pinned extracts and must be re-checked on a repin.
 drop_structures = ["cable-stayed", "extradosed"]
 keep = []
-drop = []
+# Undated post-war crossings with no usable date/structure tag. Stavanger
+# Bybrua (1978 cable-stayed, mapped as an undated `secondary` girder) is the
+# one fjord-town deck the structure rule cannot see; all other checked
+# Norwegian post-war decks (Hardanger 2013, Drammensbrua, the 1996 rail decks)
+# carry dates and drop by `start_date`.
+drop = [42076632]
 
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up

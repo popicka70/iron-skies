@@ -842,6 +842,8 @@ class DenmarkNorwayEraTests(unittest.TestCase):
         era = self.drop_era()
         if table is None:
             era["drop"].pop(key, None)
+        elif table in era:
+            era[table].pop(key, None)
         else:
             era["drop"][table].pop(key, None)
         return era
@@ -861,10 +863,11 @@ class DenmarkNorwayEraTests(unittest.TestCase):
                       era["drop"]["modern_halls"]["keep_name_contains"])
         self.assertIn("Vemork",
                       era["drop"]["landuse_keep_name_contains"])
+        self.assertEqual(era["keep"]["osm_ids"], [115727591, 25607883])
         estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
         for site in ("Copenhagen Ørestad", "Høje Gladsaxe",
                      "Oslo Bjørvika/Barcode", "Oslo Groruddalen",
-                     "Stavanger Forus", "Esbjerg north harbour"):
+                     "Stavanger Forus", "Esbjerg Business Park (Seaport)"):
             self.assertIn(site, estates)
         airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
         for site in ("Oslo Gardermoen 1998 terminal",
@@ -927,6 +930,20 @@ class DenmarkNorwayEraTests(unittest.TestCase):
         self.assertEqual(bs.drop_reason(unnamed, era), "landuse")
         without = self.era_without(None, "landuse_keep_name_contains")
         self.assertEqual(bs.drop_reason(shellhus, without), "landuse")
+
+    def test_pinned_shellhuset_and_bw_hallerne_survive(self):
+        # The two pinned 1944 targets are `building=apartments`/industrial, so
+        # the apartment/hall area thresholds would remove them; `keep.osm_ids`
+        # runs before those rules. Absent list = they drop.
+        era = self.drop_era()
+        shellhus = footprint(
+            rect(0, 0, 50, 40),
+            {"building": "apartments", "name": "Shellhuset"},
+            id=115727591 * 8, ghsl=1.0, core_kind="city", core_distance=5000.0)
+        self.assertIsNone(bs.drop_reason(shellhus, era))
+        without = self.drop_era()
+        without["keep"].pop("osm_ids", None)
+        self.assertIsNotNone(bs.drop_reason(shellhus, without))
 
     def test_named_works_bar_is_not_a_modern_slab(self):
         # A long works/farm bar named Burmeister/Vemork is not a post-war slab;
