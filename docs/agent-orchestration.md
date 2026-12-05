@@ -253,6 +253,8 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
+| Globe phase 5 | `iron-skies-wt/globe-p5` / `feature/0021-globe-p5` | **P+ Sol** (cap 600) | `globe-p5.md` | versioned ECEF snapshots, globe server residency, replay/telemetry metadata, globe net smoke + replay round-trip |
+| Globe gunner gap | `iron-skies-wt/globe-gunner` / `feature/0021-gunner-gap` | **P MAI** (cap 200) | `globe-gunner-gap.md` | 91 vs 224 hits: chaos vs frame bug — first divergence tick, physics-equal switches, flat 1 mm sensitivity |
 | R23 Poland east | `iron-skies-wt/r23` / `feature/0010-r23-poland-east` | **C Ollama DeepSeek V4.1 Flash** | `r23.md` | new row: Warsaw (June 1944, Ghetto site empty), Kraków, Lublin, COP plants, Masuria as East Prussia; `water-poland-east-1944` |
 | R24 Hungary & Slovakia | `iron-skies-wt/r24` / `feature/0010-r24-hungary-slovakia` | **C Ollama DeepSeek V4.1 Flash** | `r24.md` | new row: Budapest (June 1944 bridges), Csepel, Danube oil targets, Slovak uprising; pre-Gabčíkovo Danube |
 | Czech castles batch | `iron-skies-wt/qwen-castles` / `feature/0010-landmarks-czech-castles` | **L2 Qwen4#high** | `qwen-castles.md` | Kokořín, Pernštejn, Bouzov, Český Krumlov with the Hluboká checklist + real-scale render self-review; czechia local copy |
