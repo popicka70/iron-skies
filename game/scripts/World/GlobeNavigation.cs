@@ -10,6 +10,8 @@ internal sealed class GlobeNavigation(TerrainOrigin origin) : IFlightNavigation
 {
     // Geodesic guidance runs at 60 Hz; all flight integration remains 240 Hz.
     internal const int FormationControlTicks = 4;
+    internal const string MilanAircraft = "b17g";
+    internal const double MilanCruiseMs = 105;
     internal static readonly Geodetic Milan = Geodetic.FromDegrees(45.46, 9.19, 6000);
 
     internal Geodetic FromGrid(Vec3 position) =>

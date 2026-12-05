@@ -22,6 +22,7 @@ public sealed class FormationLeaderPilot
     private readonly double _waypointPassRadiusMeters;
     private readonly double _turnLookAheadScale;
     private readonly IFlightNavigation? _navigation;
+    private readonly bool _controlFlightPathAngle;
     private double _throttleIntegral;
     private int _waypointIndex;
 
@@ -30,7 +31,8 @@ public sealed class FormationLeaderPilot
         double bankLimitRad = 20.0 * DeterministicMath.DegToRad,
         double waypointPassRadiusMeters = 300.0,
         double turnLookAheadScale = 1.0,
-        IFlightNavigation? navigation = null)
+        IFlightNavigation? navigation = null,
+        bool controlFlightPathAngle = false)
     {
         if (route is not { Length: > 0 })
         {
@@ -84,6 +86,7 @@ public sealed class FormationLeaderPilot
         _waypointPassRadiusMeters = waypointPassRadiusMeters;
         _turnLookAheadScale = turnLookAheadScale;
         _navigation = navigation;
+        _controlFlightPathAngle = controlFlightPathAngle;
     }
 
     public int WaypointIndex => _waypointIndex;
@@ -185,6 +188,13 @@ public sealed class FormationLeaderPilot
         double desiredPitch = DeterministicMath.Atan2(
             climbRate,
             DeterministicMath.Max(horizontalSpeed, 20.0));
+        if (_controlFlightPathAngle)
+        {
+            // A flight-path angle is not pitch. Preserve the observed lift
+            // angle in globe cruise instead of descending to establish it.
+            double flightPath = DeterministicMath.Atan2(self.VelocityEnu.Z, horizontalSpeed);
+            desiredPitch += pitch - flightPath;
+        }
 
         if (self.Position.Z < 300.0)
         {

@@ -854,6 +854,8 @@ public partial class Main : Node3D
                 return;
             }
             _milanRoute = true;
+            if (string.IsNullOrWhiteSpace(ReadUserOption("--formation-type")))
+                _formationTypeId = GlobeNavigation.MilanAircraft;
         }
         bool globeTerrainCheck = HasUserFlag("--globe-terrain-check");
         if ((globeTerrainCheck || HasUserFlag("--globe-horizon")) && !_globe)
@@ -4239,6 +4241,7 @@ public partial class Main : Node3D
                 _definition,
                 altitudeMeters: _spawnAltitude > 0.0
                     ? _spawnAltitude
+                    : _milanRoute ? GlobeNavigation.Milan.Height - 500
                     : ground + (structuresStart ? _structuresAgl
                         : mountainStart ? 2500.0
                         : capitalStart ? 600.0
@@ -4593,7 +4596,8 @@ public partial class Main : Node3D
             FormationTypeProfile typeProfile = catalog.TypeProfileFor(_formationTypeId);
             _formationSize = geometry.Slots.Length;
 
-            double altitude = playerAltitude + 500.0;
+            double altitude = _milanRoute ? GlobeNavigation.Milan.Height : playerAltitude + 500.0;
+            double cruiseSpeed = _milanRoute ? GlobeNavigation.MilanCruiseMs : speed;
             GlobeNavigation? navigation = _globeNavigation;
             double heading = Math.PI;
             var geodeticLeader = navigation?.FromGrid(new(playerEast, playerNorth + 4200.0, altitude));
@@ -4603,7 +4607,7 @@ public partial class Main : Node3D
             var leader = AircraftState.CreateAirborne(
                 _bomberDefinition,
                 altitude,
-                speed,
+                cruiseSpeed,
                 heading,
                 playerEast,
                 playerNorth + 4200.0);
@@ -4635,7 +4639,7 @@ public partial class Main : Node3D
             {
                 if (_milanRoute)
                 {
-                    route = [new FormationRouteWaypoint(GlobeNavigation.Encode(GlobeNavigation.Milan), 85, 4)];
+                    route = [new FormationRouteWaypoint(GlobeNavigation.Encode(GlobeNavigation.Milan), cruiseSpeed, 4)];
                 }
                 else
                 {
@@ -4667,7 +4671,7 @@ public partial class Main : Node3D
                 AircraftState state = AircraftState.CreateAirborne(
                     _bomberDefinition,
                     position.Z,
-                    speed,
+                    cruiseSpeed,
                     memberHeading,
                     position.X,
                     position.Y);
@@ -4728,7 +4732,8 @@ public partial class Main : Node3D
                 slotAileronGain: typeProfile.SlotAileronGain,
                 stationRecoveryGain: typeProfile.StationRecoveryGain,
                 recoveryClearanceMeters: typeProfile.RecoveryClearanceMeters,
-                navigation: navigation);
+                navigation: navigation,
+                controlFlightPathAngle: _milanRoute);
             _bomberStates = new AircraftState[_bombers.Count];
             _bomberDestroyed = new bool[_bombers.Count];
             _bomberControls = new Controls[_bombers.Count];

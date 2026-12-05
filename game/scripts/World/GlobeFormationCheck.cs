@@ -21,7 +21,8 @@ internal static class GlobeFormationCheck
 
     internal static bool Run(bool replay)
     {
-        const string aircraft = "b26b";
+        string aircraft = replay ? "b26b" : GlobeNavigation.MilanAircraft;
+        double cruiseSpeed = replay ? 85 : GlobeNavigation.MilanCruiseMs;
         string folder = $"res://assets/aircraft/{aircraft}";
         AircraftDefinition definition = AircraftLoader.Parse(FileAccess.GetFileAsString($"{folder}/aircraft.json"),
             FileAccess.GetFileAsString($"{folder}/aero.csv"));
@@ -35,9 +36,10 @@ internal static class GlobeFormationCheck
         FormationGeometry geometry = catalog.CreateGeometry("combat-box", 2, definition.WingSpanM, 0xA11CE51UL);
         FormationTypeProfile profile = catalog.TypeProfileFor(aircraft);
         var formation = new Formation(geometry,
-            [new FormationRouteWaypoint(GlobeNavigation.Encode(destination), 85, 4)],
+            [new FormationRouteWaypoint(GlobeNavigation.Encode(destination), cruiseSpeed, 4)],
             leaderBankLimitRad: profile.LeaderBankLimitDeg * Degrees,
-            slotAileronGain: profile.SlotAileronGain, navigation: navigation);
+            slotAileronGain: profile.SlotAileronGain, navigation: navigation,
+            controlFlightPathAngle: !replay);
 
         var sims = new AircraftSimulator[geometry.Slots.Length];
         var flights = new GlobeFlight[sims.Length];
@@ -54,7 +56,7 @@ internal static class GlobeFormationCheck
             double heading = GlobeNavigation.TrueToGrid(
                 route.InitialAzimuth + station.FinalAzimuth - station.InitialAzimuth, start);
             Vec3 grid = navigation.ToGrid(start);
-            AircraftState state = AircraftState.CreateAirborne(definition, grid.Z, 85, heading, grid.X, grid.Y);
+            AircraftState state = AircraftState.CreateAirborne(definition, grid.Z, cruiseSpeed, heading, grid.X, grid.Y);
             flights[i] = new GlobeFlight(origin, ground, state, definition, airborne: true);
             sims[i] = new AircraftSimulator(definition, state, flights[i]);
             states[i] = new AircraftState();
@@ -92,6 +94,9 @@ internal static class GlobeFormationCheck
             }
             if (replay)
                 GD.Print($"[globe-formation-tick] {ticks + 1} {rolling:X16}");
+            else if ((ticks + 1) % (600 * Hz) == 0)
+                GD.Print(FormattableString.Invariant(
+                    $"[globe-formation-progress] t={(ticks + 1) / Hz}s remaining={GlobeGeodesic.Inverse(flights[0].PositionMsl, destination).Metres / 1000:F1}km leader={sims[0].State.VelocityEnu.Length:F1}m/s/{sims[0].State.AltitudeMeters:F0}m/{sims[0].State.FuelKg:F0}kg wing={sims[1].State.VelocityEnu.Length:F1}m/s/{sims[1].State.AltitudeMeters:F0}m/{sims[1].State.FuelKg:F0}kg maxStation={maxStation:F1}m"));
         }
 
         double remaining = GlobeGeodesic.Inverse(flights[0].PositionMsl, destination).Metres;

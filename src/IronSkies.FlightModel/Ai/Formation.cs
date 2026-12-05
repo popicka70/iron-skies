@@ -48,7 +48,8 @@ public sealed class Formation
         double slotAileronGain = 3.5,
         double stationRecoveryGain = 1.0,
         double recoveryClearanceMeters = 0.0,
-        IFlightNavigation? navigation = null)
+        IFlightNavigation? navigation = null,
+        bool controlFlightPathAngle = false)
     {
         ArgumentNullException.ThrowIfNull(geometry);
         _geometry = geometry;
@@ -59,7 +60,8 @@ public sealed class Formation
             bankLimitRad: leaderBankLimitRad,
             waypointPassRadiusMeters: waypointPassRadiusMeters,
             turnLookAheadScale: turnLookAheadScale,
-            navigation: navigation);
+            navigation: navigation,
+            controlFlightPathAngle: controlFlightPathAngle);
         _slotPilots = new FormationSlotPilot[geometry.Slots.Length];
         _slotIndices = new int[geometry.Slots.Length];
         _active = new bool[geometry.Slots.Length];
