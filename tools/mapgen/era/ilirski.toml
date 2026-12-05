@@ -104,8 +104,8 @@ landuse = ["retail"]
 # Named period works inside a modern retail/commercial landuse polygon survive
 # the landuse drop (R13's escape; absent = off for earlier regions).
 landuse_keep_name_contains = [
-  "Rafinerija", "Raffineria", "Rafinerija nafte", "Sisak", "Brod",
-  "Rijeka", "Sušak", "Susak", "Pula", "Uljanik", "Brodogradilište",
+  "Rafinerija", "Raffineria", "Rafinerija nafte", "Uljanik",
+  "Brodogradilište",
   "Brodogradiliste", "Tvornica", "Tvornice", "Ljevaonica", "Ljevaonice",
   "Željezara", "Zeljezara", "Valjaonica", "Koksara", "Ciglana", "Cementara",
   "Mlin", "Mlinovi", "Šećerana", "Secerana", "Pivovara", "Kožara", "Kozara",
@@ -133,8 +133,8 @@ min_height_m = 30            # a mapped 30 m height outside the core is a tower
 core_radius_m = { city = 2500, town = 300 }
 keep_tags = ["railway", "aeroway"]
 keep_name_contains = [
-  "Rafinerija", "Raffineria", "Sisak", "Brod", "Rijeka", "Sušak", "Susak",
-  "Pula", "Uljanik", "Brodogradilište", "Brodogradiliste", "Tvornica",
+  "Rafinerija", "Raffineria", "Uljanik", "Brodogradilište",
+  "Brodogradiliste", "Tvornica",
   "Tvornice", "Ljevaonica", "Ljevaonice", "Željezara", "Zeljezara",
   "Valjaonica", "Koksara", "Ciglana", "Cementara", "Mlin", "Mlinovi",
   "Šećerana", "Secerana", "Pivovara", "Kožara", "Kozara", "Duhana",
@@ -156,8 +156,8 @@ keep_tags = ["railway", "aeroway"]
 keep_landuse = ["railway", "port", "harbour"]
 keep_man_made = ["works"]
 keep_name_contains = [
-  "Rafinerija", "Raffineria", "Sisak", "Brod", "Rijeka", "Sušak", "Susak",
-  "Pula", "Uljanik", "Brodogradilište", "Brodogradiliste", "Tvornica",
+  "Rafinerija", "Raffineria", "Uljanik", "Brodogradilište",
+  "Brodogradiliste", "Tvornica",
   "Tvornice", "Ljevaonica", "Ljevaonice", "Željezara", "Zeljezara",
   "Valjaonica", "Koksara", "Ciglana", "Cementara", "Mlin", "Mlinovi",
   "Šećerana", "Secerana", "Pivovara", "Kožara", "Kozara", "Duhana",
@@ -186,7 +186,7 @@ keep_name_contains = [
 name = "Zagreb Novi Zagreb"
 lat = 45.7750
 lon = 15.9750
-radius_m = 2500
+radius_m = 2000
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
@@ -195,7 +195,7 @@ keep_core_m = 0
 name = "Zagreb Dubrava"
 lat = 45.8270
 lon = 16.0520
-radius_m = 1700
+radius_m = 1400
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
@@ -241,9 +241,9 @@ keep_core_m = 0
 # The post-war coastal tourist resorts and marinas: not a 1944 built fabric.
 # Poreč Plava Laguna (1960s+) and the Zadar Borik/Falkensteiner belt.
 name = "Poreč Plava Laguna"
-lat = 45.2350
-lon = 13.5900
-radius_m = 900
+lat = 45.2020
+lon = 13.5920
+radius_m = 1400
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
@@ -251,6 +251,16 @@ name = "Zadar Borik tourism belt"
 lat = 44.1300
 lon = 15.2200
 radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The Krško nuclear plant (NEK, 1975-81): a clean post-war industrial site with
+# no old core. The reactor buildings and the halls inside the circle drop; the
+# cooling towers are not building footprints.
+name = "Krško NPP"
+lat = 45.9380
+lon = 15.5150
+radius_m = 1200
 keep_core_m = 0
 
 [drop.post_war_airports]
@@ -305,8 +315,17 @@ drop_tags = { highspeed = "yes" }
 # and stays. Way ids are from the pinned extracts and must be re-checked on a
 # repin.
 drop_structures = ["cable-stayed", "extradosed"]
-keep = []
-drop = []
+# Same-site period crossings whose OSM deck is today mapped as a pedestrian way
+# or a post-war road class: Mostar's Stari Most (1566; the deck way 33924615 is
+# `highway=pedestrian`), and the two small old bridges on the Radobolja
+# (Jusovina 33924625, Kriva Ćuprija 33924632). `keep` makes them draw as minor
+# bridges (the 1944 crossing) instead of dropping as footways.
+keep = [33924615, 33924625, 33924632]
+# Undated post-war decks with no usable date or structure tag: the Krk bridge
+# (1980) main spans 93567081/24025835 and the 2022 Pelješac approach viaduct
+# 901227238. The dated Pelješac main decks and the 2005 Maslenica deck drop by
+# `start_date` without an id.
+drop = [93567081, 24025835, 901227238]
 
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
@@ -328,8 +347,8 @@ keep_tags = ["aeroway"]
 keep_building = ["hangar", "bunker"]
 keep_name_contains = [
   "Aerodrom", "Zračna luka", "Zracna luka", "Hangar", "Borongaj", "Lučko",
-  "Lucko", "Rafinerija", "Raffineria", "Sisak", "Brod", "Rijeka", "Sušak",
-  "Susak", "Pula", "Uljanik", "Tvornica", "Ljevaonica", "Željezara",
+  "Lucko", "Rafinerija", "Raffineria", "Uljanik", "Tvornica",
+  "Ljevaonica", "Željezara",
   "Zeljezara", "Valjaonica", "Koksara", "Mlin", "Mlinovi", "Šećerana",
   "Secerana", "Pivovara", "Kožara", "Kozara", "Duhana", "Radionica",
   "Remont", "Arsenal", "Kolodvor", "Strojogradnja", "Brodogradilište",

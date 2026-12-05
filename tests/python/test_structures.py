@@ -4115,6 +4115,30 @@ class IlirskiR25Tests(unittest.TestCase):
         # R01's normandy era has the same hall rule without the R25 names.
         self.assertEqual(bs.drop_reason(hall, sc.load_era("normandy")), "halls")
 
+    def test_ilirski_bridge_keep_and_drop_lists(self):
+        # Mostar's Stari Most (1566) is a pedestrian deck today, so the generic
+        # rule would drop it as `highway:pedestrian`; `[bridges] keep` draws the
+        # 1944 crossing as a minor bridge. The undated Krk (1980) main spans and
+        # the Pelješac approach viaduct are listed in `[bridges] drop`; the
+        # dated Pelješac main decks and the 2005 Maslenica deck drop by
+        # `start_date` without an id. Absent lists = off (normandy keeps the
+        # same Krk deck as an ordinary primary road).
+        era = sc.load_era("ilirski")
+        self.assertIn(33924615, era["bridges"]["keep"])
+        for way_id in (93567081, 24025835, 901227238):
+            self.assertIn(way_id, era["bridges"]["drop"])
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "pedestrian", "name": "Stari most"},
+            era, 33924615)
+        self.assertEqual((kind, reason), ("minor", "bridge_keep"))
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, era, 93567081)
+        self.assertEqual((kind, reason), (None, "bridge_drop"))
+        old = sc.load_era("normandy")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, old, 93567081)
+        self.assertEqual((kind, reason), ("primary", "road"))
+
 
 if __name__ == "__main__":
     unittest.main()
