@@ -1,0 +1,292 @@
+"""Hluboka castle: the white neo-Gothic ring range, copper roofs, tower, terrace.
+
+The wall mass is an extrusion of the pinned OSM ring of relation/444348
+(outer way/51849028, 223 nodes, 4,816 m2 plan, oriented envelope 115.3 x
+66.0 m with the long edge at bearing 138.9 deg).  Model axes: +X along that
+edge (SE), +Y towards the NE garden side; the town and the west front face
+-Y.  The ring is modelled solid -- the checked aerial photo shows roofed
+inner courts, and the runtime landmark ring is the solid outer polygon
+anyway.  Heights: the main tower crown is 52 m above the courtyard
+(cs.wikipedia, tour routes: "Zamecka vez miri od nadvori 52 metru"); the
+range parapets sit at ~17.6 m.  Colours are read off the checked reference
+photos (white limewash, sandstone dressing, verdigris copper roofs, tan
+shutter panels) -- see docs/art/landmark-references.md.
+"""
+
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from czech_masonry import CzechMasonry
+from gothic import face, pinnacle
+from landmark_mesh import export, material
+
+SIZE = (115.3, 66.0)
+EAVE = 15.5
+BASE = -12                       # footings into the terrace slope
+
+# Outer ring of relation/444348 in model metres (origin = oriented-envelope
+# centre, +X along the long edge), rounded to 0.1 m; winding is clockwise,
+# so an edge (dx, dy) has its outward normal (-dy, dx).
+RING = [
+    (-42.0,-24.2), (-40.8,-22.9), (-41.2,-22.5), (-41.4,-22.8),
+    (-41.8,-22.4), (-41.5,-22.2), (-47.2,-16.3), (-47.4,-16.6),
+    (-47.8,-16.2), (-47.5,-16.0), (-48.7,-14.7), (-50.0,-16.0),
+    (-53.9,-16.1), (-56.7,-13.4), (-56.7,-9.5), (-54.1,-6.6),
+    (-52.1,-6.5), (-52.2,-5.7), (-55.0,-4.9), (-56.2,-6.2),
+    (-57.5,-5.0), (-57.5,-2.8), (-55.9,-2.8), (-55.9,-0.3),
+    (-56.0,2.0), (-57.6,2.0), (-57.6,4.1), (-56.4,5.5),
+    (-55.1,4.2), (-52.3,5.2), (-52.3,5.9), (-54.2,5.9),
+    (-57.1,8.5), (-57.2,12.4), (-54.6,15.2), (-50.7,15.3),
+    (-49.3,14.0), (-41.6,22.8), (-42.9,23.9), (-42.9,24.9),
+    (-43.4,24.8), (-43.3,24.6), (-44.5,24.0), (-45.2,25.3),
+    (-45.0,26.4), (-44.8,26.4), (-44.6,26.5), (-44.5,26.7),
+    (-44.4,26.9), (-44.4,27.1), (-44.5,27.2), (-44.7,27.4),
+    (-44.9,27.4), (-44.8,28.0), (-44.7,28.7), (-43.7,29.4),
+    (-43.0,28.3), (-43.0,29.1), (-39.4,32.8), (-34.2,33.0),
+    (-30.5,29.4), (-30.5,24.2), (-29.5,24.0), (-27.3,27.2),
+    (-28.4,29.0), (-27.2,29.8), (-25.9,27.8), (-18.6,27.1),
+    (-17.0,28.9), (-15.9,28.0), (-17.3,26.3), (-15.6,22.6),
+    (-13.4,22.6), (-13.4,21.2), (-15.7,21.2), (-16.2,20.3),
+    (-16.4,17.2), (-15.5,16.2), (-15.7,14.7), (-12.8,14.4),
+    (-12.8,14.8), (-12.3,14.7), (-12.3,14.4), (-10.5,14.2),
+    (-10.3,15.6), (-9.1,16.6), (-8.2,15.4), (-8.4,13.9),
+    (-2.2,13.2), (-2.1,14.7), (-0.9,15.6), (0.1,14.5),
+    (-0.1,13.0), (5.9,12.3), (6.1,13.8), (7.4,14.6),
+    (8.2,13.6), (8.0,11.5), (13.5,10.7), (13.5,10.9),
+    (15.0,12.1), (18.3,11.8), (19.7,10.5), (19.6,10.0),
+    (27.4,8.5), (29.3,7.8), (29.4,8.1), (31.1,8.7),
+    (34.5,7.3), (35.3,5.8), (35.2,5.6), (40.9,3.8),
+    (41.1,4.4), (41.3,5.0), (41.7,5.4), (42.1,5.9),
+    (42.5,6.3), (43.0,6.6), (45.7,7.4), (46.2,7.4),
+    (47.3,7.2), (47.8,7.0), (48.4,6.7), (48.9,6.3),
+    (49.4,5.9), (50.2,4.9), (50.4,4.4), (50.6,3.8),
+    (50.8,3.3), (50.8,2.1), (50.6,1.0), (53.6,-1.3),
+    (56.1,-3.4), (56.8,-2.7), (56.9,-2.7), (57.6,-3.4),
+    (57.6,-3.5), (56.9,-4.4), (56.7,-10.2), (57.3,-10.2),
+    (57.4,-10.3), (57.4,-11.2), (57.3,-11.3), (56.7,-11.3),
+    (56.6,-15.8), (57.2,-15.9), (57.3,-16.0), (57.3,-16.8),
+    (57.2,-16.9), (56.5,-16.9), (56.4,-20.7), (57.2,-21.6),
+    (57.2,-21.7), (56.5,-22.4), (56.3,-22.4), (55.7,-21.7),
+    (52.6,-23.9), (50.9,-25.2), (50.8,-29.7), (47.9,-32.8),
+    (43.4,-33.0), (40.1,-29.8), (40.1,-26.8), (29.3,-26.9),
+    (29.4,-27.6), (29.1,-27.6), (29.1,-29.0), (28.0,-29.0),
+    (27.9,-27.6), (27.6,-27.6), (27.6,-27.0), (24.0,-27.0),
+    (24.1,-29.3), (23.3,-30.2), (18.0,-30.2), (17.2,-29.4),
+    (17.1,-27.7), (15.1,-27.7), (15.3,-28.4), (15.1,-28.5),
+    (15.4,-29.8), (14.3,-30.1), (13.9,-28.8), (13.6,-28.9),
+    (13.3,-27.8), (8.9,-28.0), (8.9,-29.1), (7.7,-30.4),
+    (1.9,-30.6), (0.6,-29.4), (0.6,-28.3), (-3.8,-28.5),
+    (-4.0,-29.3), (-4.3,-29.2), (-4.6,-30.5), (-5.7,-30.3),
+    (-5.7,-28.9), (-6.0,-28.9), (-5.9,-28.7), (-7.6,-28.6),
+    (-7.5,-30.0), (-8.3,-30.8), (-13.2,-30.9), (-14.1,-30.0),
+    (-14.2,-28.2), (-16.1,-28.3), (-16.1,-28.5), (-16.3,-28.5),
+    (-16.3,-29.8), (-17.4,-29.9), (-17.5,-28.5), (-17.8,-28.5),
+    (-17.8,-28.3), (-23.5,-28.4), (-23.5,-28.8), (-24.0,-28.8),
+    (-24.0,-28.4), (-29.4,-28.5), (-29.4,-29.2), (-33.0,-32.9),
+    (-38.2,-33.0), (-41.9,-29.4), (-42.0,-24.2),
+]
+
+
+def dedupe(ring, min_gap=.35):
+    """Merge ring vertices closer than min_gap (0.1 m rounding leaves
+    near-duplicates whose sliver cap triangles render as stray lines)."""
+    out = []
+    for p in ring:
+        if not out or math.dist(p, out[-1]) >= min_gap:
+            out.append(p)
+    while len(out) > 1 and math.dist(out[0], out[-1]) < min_gap:
+        out.pop()
+    return out
+
+
+def simplify(ring, min_step):
+    """Drop ring points closer than min_step to the previous kept point."""
+    keep = [ring[0]]
+    for p in ring[1:]:
+        if math.dist(p, keep[-1]) >= min_step:
+            keep.append(p)
+    return keep if len(keep) >= 12 else ring
+
+
+def offset_ring(ring, d):
+    """Miter-offset every vertex of the clockwise ring by d metres outward."""
+    out = []
+    for i in range(len(ring)):
+        ax, ay = ring[i - 1]
+        px, py = ring[i]
+        bx, by = ring[(i + 1) % len(ring)]
+        e1x, e1y = px - ax, py - ay
+        e2x, e2y = bx - px, by - py
+        l1, l2 = math.hypot(e1x, e1y), math.hypot(e2x, e2y)
+        n1x, n1y = -e1y / l1, e1x / l1
+        n2x, n2y = -e2y / l2, e2x / l2
+        den = max(.3, 1 + n1x * n2x + n1y * n2y)
+        out.append((px + d * (n1x + n2x) / den, py + d * (n1y + n2y) / den))
+    return out
+
+
+def ring_merlons(m, ring, z, mat, *, pitch=2.6, height=1.25):
+    """Crenellation merlons along every outer edge of the ring."""
+    for i in range(len(ring)):
+        ax, ay = ring[i]
+        bx, by = ring[(i + 1) % len(ring)]
+        dx, dy = bx - ax, by - ay
+        length = math.hypot(dx, dy)
+        if length < pitch * .8:
+            continue
+        ux, uy = dx / length, dy / length
+        nx, ny = -uy, ux                      # outward for CW winding
+        count = max(1, round(length / pitch))
+        step = length / count
+        w = step * .46
+        for k in range(count):
+            t = (k + .5) * step
+            cx, cy = ax + ux * t + nx * .12, ay + uy * t + ny * .12
+            lower = [(cx + ux * s * w / 2 + nx * e * .25,
+                      cy + uy * s * w / 2 + ny * e * .25, z)
+                     for s, e in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            m.prism(lower, [(x, y, z + height) for x, y, _ in lower], mat)
+
+
+def ring_crown(m, cx, cy, radius, z, mat, count=10):
+    for i in range(count):
+        ang = math.tau * i / count
+        m.block(cx + radius * math.cos(ang), cy + radius * math.sin(ang), z,
+                .55, .55, 1.2, mat)
+
+
+def turret(m, a, cx, cy, radius, top, mat, lod, *, cone=None):
+    """Round turret: shaft, cornice band, crenellated or copper cone crown."""
+    sides = (12, 8, 6)[lod]
+    a.round_stage(cx, cy, [(BASE, radius), (top - 1.6, radius)], mat, sides)
+    a.round_stage(cx, cy, [(top - 1.6, radius + .35), (top - .8, radius + .35)],
+                  a.trim, sides)
+    if cone is not None and lod < 2:
+        a.round_stage(cx, cy, [(top - .8, radius + .1), (cone, .12)],
+                      a.copper, sides)
+    else:
+        a.round_stage(cx, cy, [(top - .8, radius + .05), (top, radius + .05)],
+                      mat, sides)
+        if lod < 2:
+            ring_crown(m, cx, cy, radius - .2, top, mat)
+
+
+def build(m, lod):
+    a = CzechMasonry(m, lod, base=BASE,
+                     stone=(.80, .775, .70), trim=(.70, .60, .44),
+                     roof=(.30, .46, .40))
+    a.copper = material("Verdigris copper roof", (.30, .46, .40), .62, .12)
+    render, dressing = a.wall, a.trim
+    tan = material("Hluboka shutter panels", (.60, .42, .24), .9)
+    terrace = material("Terrace ashlar", (.46, .43, .37), .95)
+
+    base_ring = dedupe(RING)
+    ring = (base_ring, simplify(base_ring, .8), simplify(base_ring, 2.6))[lod]
+
+    # ---- wall mass: the OSM ring extruded, cornice, parapet, crenellation --
+    m.prism([(x, y, BASE) for x, y in ring],
+            [(x, y, EAVE) for x, y in ring], render)
+    m.prism([(x, y, EAVE - .7) for x, y in offset_ring(ring, .3)],
+            [(x, y, EAVE + .05) for x, y in offset_ring(ring, .3)], dressing)
+    m.prism([(x, y, EAVE + .05) for x, y in offset_ring(ring, .18)],
+            [(x, y, EAVE + .9) for x, y in offset_ring(ring, .18)], render)
+    if lod < 2:
+        ring_merlons(m, offset_ring(ring, .18), EAVE + .9, render)
+
+    # ---- copper roof, stacked clear of the parapet slab ---------------------
+    m.prism([(x, y, EAVE + .9) for x, y in offset_ring(ring, -1.3)],
+            [(x, y, EAVE + 1.2) for x, y in offset_ring(ring, -1.3)], a.copper)
+    m.prism([(x, y, EAVE + 1.2) for x, y in offset_ring(ring, -1.3)],
+            [(x, y, EAVE + 3.2) for x, y in offset_ring(ring, -2.4)], a.copper)
+    if lod == 0:
+        for x in range(-40, 37, 12):          # front-slope dormers
+            m.block(x, -22.5, EAVE + 1.6, 1.7, 2.3, 1.9, a.copper,
+                    top=(1.2, 1.5))
+
+    # ---- end pavilions, corner turrets and the small copper spire ----------
+    turret(m, a, -50.5, -4, 7.2, 19.4, render, lod)
+    turret(m, a, 50, -6, 7.2, 19.4, render, lod)
+    turret(m, a, -35, 26, 4.6, 21.5, render, lod)
+    turret(m, a, 36, -2, 4.0, 20.5, render, lod, cone=27.0)
+    a.stage(-16, -13, 4.4, 4.4, EAVE - 2, 24, corners=False, stone=render)
+    a.round_stage(-16, -13, [(24, 2.5), (27.5, 1.9), (33.5, .1)], a.copper, 8)
+
+    # ---- the main tower: crenellated crown at 52 m -------------------------
+    tx, ty = 8, -14
+    a.round_stage(tx, ty, [(BASE, 5.6), (30, 5.4), (34, 5.0)], render, 8)
+    if lod < 2:
+        for i in range(8):                    # dressing shafts on the corners
+            ang = math.tau * i / 8 + math.pi / 8
+            m.block(tx + 5.1 * math.cos(ang), ty + 5.1 * math.sin(ang), 2,
+                    .8, .8, 31, dressing)
+    a.round_stage(tx, ty, [(34, 5.9), (35.6, 5.9)], dressing, 8)  # corbel band
+    a.round_stage(tx, ty, [(35.6, 4.7), (46, 4.6)], render, 8)
+    if lod == 0:
+        tower_face = face(tx, ty - 4.7, 0, 0, -1)
+        a.arch(tower_face, 0, 37.5, 1.5, 3.4)
+        a.arch(tower_face, 0, 42.5, 1.3, 2.6)
+        m.block(tx, ty - 5.15, 46.6, 2.6, .3, 2.6, dressing)   # clock surround
+        m.block(tx, ty - 5.4, 47.0, 1.9, .2, 1.9, a.dark)      # clock face
+    a.round_stage(tx, ty, [(46, 5.3), (47.4, 5.3)], dressing, 8)
+    a.round_stage(tx, ty, [(47.4, 5.0), (50.6, 5.0)], render, 8)
+    if lod < 2:
+        ring_crown(m, tx, ty, 4.7, 50.6, render, 8)
+        for i in (-1, 1):
+            for j in (-1, 1):
+                pinnacle(m, tx + i * 4.4, ty + j * 4.4, 50.6, .9, 3.4,
+                         dressing, lod)
+
+    # ---- west front: gate bay, portal, oriel, coat of arms -----------------
+    m.block(-5, -30.5, BASE, 14, 7, 21.5 - BASE, render)
+    m.block(-5, -30.5, 21.5, 14.4, 7.4, .85, render)
+    if lod < 2:
+        m.prism([(-12, -34.2, 22.35), (2, -34.2, 22.35), (2, -33.6, 22.35),
+                 (-12, -33.6, 22.35)],
+                [(-12, -34.2, 23.2), (2, -34.2, 23.2), (2, -33.6, 23.2),
+                 (-12, -33.6, 23.2)], render)
+        for x in range(-11, 2, 3):
+            m.block(x, -33.9, 23.2, 1.3, .5, 1.2, render)
+    gate = face(-5, -34.0, 0, 0, -1)
+    a.arch(gate, 0, .6, 3.6, 6.2, pane=a.dark)          # portal
+    m.block(-5, -35.2, 7.4, 5.2, 2.6, .5, dressing)      # oriel balcony
+    a.round_stage(-5, -35.4, [(7.9, 2.5), (14.2, 2.5)], render, 3, 0)
+    m.block(-5, -35.6, 14.2, 4.6, 2.2, .6, dressing)
+    m.block(-5, -34.2, 15.6, 2.8, .5, 3.2, dressing)     # coat-of-arms slab
+    m.block(-5, -34.4, 16.1, 2.0, .3, 2.2, a.dark)
+    if lod == 0:
+        for u in (-3.6, 3.6):
+            m.block(-5 + u, -34.15, 8.2, 1.5, .35, 2.6, tan)
+
+    # ---- window bays on the ring's outer front and rear faces --------------
+    if lod < 2:
+        for i in range(len(ring)):
+            ax, ay = ring[i]
+            bx, by = ring[(i + 1) % len(ring)]
+            dx, dy = bx - ax, by - ay
+            length = math.hypot(dx, dy)
+            nx, ny = -dy / length, dx / length     # outward
+            if ny > -.4 or length < 5:
+                continue
+            mx, my = (ax + bx) / 2, (ay + by) / 2
+            if abs(mx + 5) < 9 and my < -26:       # keep clear of the gate bay
+                continue
+            f = face(mx, my, 0, nx, ny)
+            bays = max(1, round(length / (4.0 if lod == 0 else 6.5)))
+            for k in range(bays):
+                u = length * ((k + .5) / bays - .5)
+                a.arch(f, u, 2.6, 1.5, 3.4, pane=a.glass)
+                if lod == 0:
+                    a.arch(f, u, 8.6, 1.3, 3.0, pane=a.glass)
+
+    # ---- terrace and steps in front of the gate ----------------------------
+    m.block(-2, -33.6, -10, 96, 3.4, 10.0, terrace)
+    m.block(-2, -33.6, 0, 96.6, 3.8, .5, dressing)
+    for i in range(3):
+        m.block(-5, -35.4 - i * 1.0, -10, 6 - i * 1.2, 1.0,
+                10.2 - i * 3.2, terrace)
+
+
+if __name__ == "__main__":
+    export("hluboka-castle", SIZE, build, grade=(-5, -30))
