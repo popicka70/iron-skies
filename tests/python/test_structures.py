@@ -1773,6 +1773,18 @@ class EraDefaultsTests(unittest.TestCase):
         for structure in ("cable-stayed", "extradosed"):
             self.assertIn(structure, era["bridges"]["drop_structures"])
         self.assertEqual(era["keep"]["osm_ids"], [])
+        # R24 bridges: the post-war Árpád and Most Apollo decks drop by id
+        # (no OSM date), the same-site Budapest/Esztergom/Komárom decks stay.
+        for way_id in (27834269, 46689592, 354070587, 114432157):
+            self.assertIn(way_id, era["bridges"]["drop"])
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, era, 27834269)[2],
+            "bridge_drop")
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, era, 26490814)[2],
+            "road")
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "railway": "rail"}, era, 251645252)[2], "rail")
 
         palette = json.loads(
             (ROOT / "game/assets/structures/palettes/pannonian.json").read_text())

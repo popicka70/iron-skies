@@ -112,9 +112,8 @@ landuse_keep_name_contains = [
   "Strojárne", "Strojarne", "Železiarne", "Zeleziarne", "Huty", "Baňa", "Bana",
   "Mlyny", "Cukrovar", "Pivovar", "Tehelňa", "Tehelna", "Píla", "Pila",
   "Drevárne", "Drevarne", "Celulózka", "Celulozka", "Papierne", "Elektrárne",
-  "Elektrarne", "Hangár", "Hangar", "Letisko", "Prístav", "Pristav",
-  "Lodenice", "Gyár", "Gyar", "Művek", "Muvek", "Üzem", "Uzem", "Malom",
-  "Raktár", "Raktar", "Kikötő", "Kikoto", "Hajógyár", "Hajogyar",
+  "Elektrarne", "Hangár", "Hangar", "Letisko", "Lodenice", "Hajógyár",
+  "Hajogyar", "Téglagyár", "Teglagyar", "Szeszgyár", "Szeszgyar",
 ]
 
 [drop.modern_slabs]
@@ -143,9 +142,8 @@ keep_name_contains = [
   "Strojárne", "Strojarne", "Železiarne", "Zeleziarne", "Huty", "Baňa", "Bana",
   "Mlyny", "Cukrovar", "Pivovar", "Tehelňa", "Tehelna", "Píla", "Pila",
   "Drevárne", "Drevarne", "Celulózka", "Celulozka", "Papierne", "Elektrárne",
-  "Elektrarne", "Hangár", "Hangar", "Letisko", "Prístav", "Pristav",
-  "Lodenice", "Gyár", "Gyar", "Művek", "Muvek", "Üzem", "Uzem", "Malom",
-  "Raktár", "Raktar", "Kikötő", "Kikoto", "Hajógyár", "Hajogyar",
+  "Elektrarne", "Hangár", "Hangar", "Letisko", "Lodenice", "Hajógyár",
+  "Hajogyar", "Téglagyár", "Teglagyar", "Szeszgyár", "Szeszgyar",
 ]
 
 [drop.modern_halls]
@@ -168,9 +166,8 @@ keep_name_contains = [
   "Strojárne", "Strojarne", "Železiarne", "Zeleziarne", "Huty", "Baňa", "Bana",
   "Mlyny", "Cukrovar", "Pivovar", "Tehelňa", "Tehelna", "Píla", "Pila",
   "Drevárne", "Drevarne", "Celulózka", "Celulozka", "Papierne", "Elektrárne",
-  "Elektrarne", "Hangár", "Hangar", "Letisko", "Prístav", "Pristav",
-  "Lodenice", "Gyár", "Gyar", "Művek", "Muvek", "Üzem", "Uzem", "Malom",
-  "Raktár", "Raktar", "Kikötő", "Kikoto", "Hajógyár", "Hajogyar",
+  "Elektrarne", "Hangár", "Hangar", "Letisko", "Lodenice", "Hajógyár",
+  "Hajogyar", "Téglagyár", "Teglagyar", "Szeszgyár", "Szeszgyar",
 ]
 
 [drop.new_towns]
@@ -279,8 +276,49 @@ drop_tags = { highspeed = "yes" }
 # their inherited date, or by id when no date is mapped. Way ids are from the
 # pinned extracts and must be re-checked on a repin.
 drop_structures = ["cable-stayed", "extradosed"]
-keep = []
-drop = []
+# Same-site pre-war crossings whose current OSM deck is undated or dated after
+# 1945 (every Budapest bridge was blown in January 1945; the game date is
+# before). Ids from the pinned extracts; re-check on a repin.
+keep = [
+  # Széchenyi Chain Bridge (1849)
+  6064697, 156974370, 172699280, 463836162, 463836166, 1360894869,
+  # Margaret Bridge (1876)
+  15011065, 19109629, 23997085, 54050597, 63792335, 108520174, 131450095,
+  # Liberty/Franz Joseph Bridge (1896)
+  4381354, 54236652, 1384399137,
+  # Elisabeth Bridge (1903; the 1964 deck is on the same site)
+  165691542, 293201859, 485689912, 581325727, 1346291144,
+  # Horthy/Petőfi Bridge (1937)
+  7988817, 24268940, 32897479, 370571473, 370571474, 662997155,
+  # Southern (Déli összekötő) rail bridge (1877)
+  8049436, 8049438, 8049440, 8049442, 8049444,
+  # Újpest rail bridge (1896)
+  14518589, 687182867, 954122915,
+  # Gubacsi Bridge (1924)
+  25827914, 25827937,
+  # Esztergom Mária Valéria (1895)
+  26490814, 30453541, 1331664071,
+  # Komárom road (Erzsébet, 1892) and rail bridges
+  27837457, 251645252, 836471515,
+  # Szolnok period Tisza crossings (1932 road and the rail bridge)
+  570503235, 113619407,
+  # Bratislava Starý most (1890, rebuilt 1946 on the same piers)
+  253693880, 309710782, 1147196261,
+]
+drop = [
+  # Árpád Bridge, Budapest (completed 1950; no OSM date)
+  27834269, 29268798, 58507826, 63792257, 63792325, 695757975,
+  131564193, 136226449, 503803715, 549803971, 554921377, 554921378,
+  813687068,
+  # Most Apollo, Bratislava (2005)
+  46689592, 59577497, 1147196265, 1194096017, 1194096018,
+  # Kiskörei Tisza-híd (Kisköre dam/lake, 1973)
+  354070587,
+  # Szolnok Szent István híd (post-war Route 4 crossing)
+  114432157,
+  # Dunaújváros Danube bridges (1960s; the steel town itself is dropped)
+  91784636, 1207647712,
+]
 
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
