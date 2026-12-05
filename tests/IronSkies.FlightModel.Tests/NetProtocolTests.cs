@@ -152,6 +152,57 @@ public class NetProtocolTests
     }
 
     [Fact]
+    public void InputTrim_RoundTripsAllAxesAndStores()
+    {
+        var frame = new NetControlFrame(12u, 8u, new Controls(
+            Elevator: 0.1, Aileron: -0.2, Rudder: 0.3,
+            TrimElevator: 0.4, TrimAileron: -0.5, TrimRudder: 0.6,
+            Throttle: 0.7, Mixture: 0.85,
+            Release: true, Jettison: true));
+
+        byte[] data = NetProtocol.EncodeInputTrim(frame);
+        Assert.Equal(NetProtocol.TypeInputTrim, data[0]);
+        Assert.Equal(67, data.Length);
+        Assert.True(NetProtocol.TryDecodeInputTrim(data, out NetControlFrame decoded));
+        Assert.Equal(0.4, decoded.Controls.TrimElevator, 1e-6);
+        Assert.Equal(-0.5, decoded.Controls.TrimAileron, 1e-6);
+        Assert.Equal(0.6, decoded.Controls.TrimRudder, 1e-6);
+        Assert.True(decoded.Controls.Release);
+        Assert.True(decoded.Controls.Jettison);
+    }
+
+    [Fact]
+    public void InputTrim_DecodesLegacyTypesWithRollAndYawTrimZero()
+    {
+        var frame = new NetControlFrame(
+            2u, 1u, new Controls(Throttle: 0.6, TrimElevator: 0.2, Release: true));
+
+        Assert.True(NetProtocol.TryDecodeInputTrim(
+            NetProtocol.EncodeInputStores(frame), out NetControlFrame stores));
+        Assert.True(stores.Controls.Release);
+        Assert.Equal(0.2, stores.Controls.TrimElevator, 1e-6);
+        Assert.Equal(0.0, stores.Controls.TrimAileron);
+        Assert.Equal(0.0, stores.Controls.TrimRudder);
+
+        Assert.True(NetProtocol.TryDecodeInputTrim(
+            NetProtocol.EncodeInput(frame), out NetControlFrame input));
+        Assert.Equal(0.0, input.Controls.TrimAileron);
+        Assert.Equal(0.0, input.Controls.TrimRudder);
+    }
+
+    [Fact]
+    public void InputTrim_RejectsNonFiniteNewAxes()
+    {
+        byte[] aileron = NetProtocol.EncodeInputTrim(
+            new NetControlFrame(1, 0, new Controls(TrimAileron: double.NaN)));
+        Assert.False(NetProtocol.TryDecodeInputTrim(aileron, out _));
+
+        byte[] rudder = NetProtocol.EncodeInputTrim(
+            new NetControlFrame(2, 0, new Controls(TrimRudder: double.PositiveInfinity)));
+        Assert.False(NetProtocol.TryDecodeInputTrim(rudder, out _));
+    }
+
+    [Fact]
     public void Welcome_RoundTrips()
     {
         var state = new NetPlayerState
@@ -378,6 +429,7 @@ public class NetProtocolTests
         Assert.Equal(11, NetProtocol.TypeWeather);
         Assert.Equal(12, NetProtocol.TypeInputStores);
         Assert.Equal(13, NetProtocol.TypeGunnerFire);
+        Assert.Equal(14, NetProtocol.TypeInputTrim);
 
         // A gunner-fire packet is 51 bytes and is rejected by the other decoders (and vice
         // versa), so the new type cannot be confused with an existing one.

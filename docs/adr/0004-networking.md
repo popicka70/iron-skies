@@ -34,3 +34,10 @@ trustworthy (no client-authoritative damage) and runnable on a cheap VPS.
   (M3) but is well-understood.
 - Deterministic FDM is a prerequisite, which ADR-0002 already provides.
 - Bandwidth target ≈ 16 KB/s per client at 64 players, comfortably server-friendly.
+
+## Addendum (2026-12-05): all-axis trim input versioning
+
+All-axis trim follows the protocol's type-tagged extension rule. Input type 14 carries
+the two additional float32 trim axes and store flags. A new server accepts legacy type 1
+and type 12 packets with aileron/rudder trim at zero. See the spec 0019 addendum in
+ADR-0012 for exact sizing and replay version compatibility.

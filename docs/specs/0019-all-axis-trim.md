@@ -39,7 +39,7 @@ that do not opt in to another trim axis.
 1. [x] Record the workstream, evidence convention and compatibility gates.
 2. [x] Add per-aircraft trim fit/authority data and deterministic simulator gating with
    tests.
-3. [ ] Version replay/network trim-axis carriage, preserve old decoders and update the
+3. [x] Version replay/network trim-axis carriage, preserve old decoders and update the
    networking ADR.
 4. [ ] Add keyboard/HOTAS bindings, reset, HUD values/help and settings-screen evidence.
 5. [ ] Run all requested gates and record measured outputs.
@@ -84,3 +84,5 @@ test reports `landed=1`; old and new replay/network fixtures round-trip.
 - 2026-12-05 — 3174492 — added active all-axis trim workstream.
 - 2026-12-05 — working tree — added per-aircraft fit gating, authoritative trim source
   table and deterministic roll/yaw tests; 26 aircraft definitions validated.
+- 2026-12-05 — working tree — added replay v3/v4 and input type 14 with legacy fallback;
+  23 replay/network protocol tests and the game build pass.

@@ -306,7 +306,7 @@ public sealed partial class MultiplayerMain : Node3D
                 headlessSteps++;
             }
 
-            _client?.SendControls(aiControls, delta, _lastSnapshotTick, hasStores: false);
+            _client?.SendControls(aiControls, delta, _lastSnapshotTick);
             return;
         }
 
@@ -340,9 +340,7 @@ public sealed partial class MultiplayerMain : Node3D
             steps++;
         }
 
-        _client?.SendControls(
-            controls, delta, _lastSnapshotTick,
-            hasStores: _localSim.Stores.RemainingStores > 0);
+        _client?.SendControls(controls, delta, _lastSnapshotTick);
 
         UpdateRenderOrigin();
         _playerVisual.GlobalTransform = SimBridge.ToGodot(

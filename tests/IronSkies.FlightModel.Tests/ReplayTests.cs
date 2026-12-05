@@ -24,7 +24,9 @@ public sealed class ReplayTests
                 Aileron: 0.08 * System.Math.Cos(t * 1.3),
                 Rudder: 0.03,
                 Throttle: 0.7,
-                TrimElevator: 0.05);
+                TrimElevator: 0.05,
+                TrimAileron: -0.15,
+                TrimRudder: 0.25);
             sim.Step(frames[i], Dt);
         }
 
@@ -42,6 +44,9 @@ public sealed class ReplayTests
         Assert.NotNull(decoded);
         Assert.Equal(d.Id, decoded!.AircraftId);
         Assert.Equal(frames.Length, decoded.Frames.Length);
+        Assert.Equal(-0.15, decoded.Frames[0].TrimAileron);
+        Assert.Equal(0.25, decoded.Frames[0].TrimRudder);
+        Assert.Equal(3, encoded[4]);
 
         var replayState = decoded.InitialState.Clone();
         var replayer = new AircraftSimulator(d, replayState);
@@ -60,5 +65,29 @@ public sealed class ReplayTests
     {
         Assert.False(ReplayCodec.TryDecode(Array.Empty<byte>(), out _));
         Assert.False(ReplayCodec.TryDecode(new byte[] { 1, 2, 3, 4, 5 }, out _));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ReplayCodec_LoadsLegacyVersions(byte version)
+    {
+        var replay = new ReplayData
+        {
+            AircraftId = "legacy",
+            InitialState = AircraftState.CreateAirborne(
+                AircraftDefinition.TrainingAircraft, 1000.0, 100.0),
+            Frames = new[] { new Controls(Throttle: 0.5) },
+            EngineFrames = version == 2
+                ? new[] { new[] { new EngineControlFrame(0.5, 0.8, false, false) } }
+                : null,
+        };
+
+        byte[] encoded = ReplayCodec.Encode(replay);
+        encoded[4] = version;
+
+        Assert.True(ReplayCodec.TryDecode(encoded, out ReplayData? decoded));
+        Assert.Equal(0.0, decoded!.Frames[0].TrimAileron);
+        Assert.Equal(0.0, decoded.Frames[0].TrimRudder);
     }
 }
