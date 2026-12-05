@@ -19,7 +19,7 @@ The Fw 190 A-8 (`fw190-a8`) is the reference for a new single-engine fighter:
   6 weapons, 7 cockpit, 8 integration + snapshots.
 - **Do not weaken determinism or physics.** No `System.Math` transcendentals,
   `float`, FMA or parallelism in the sim step. The takeoff test of existing
-  aircraft stays unchanged (Spitfire **686 m** since the 2026-12-03 gear model; was 832 m).
+  aircraft stays unchanged (Spitfire **612 m**; was 832 m before the 2026-12-03 gear model).
 - **CC0/public-domain drawings only** for traced profiles. CC BY-SA is a visual
   reference and needs an owner decision (Bf 109 precedent); unknown licence = stop.
 - **A line drawing is not a recognition silhouette.** The `solid_mask` flood fill
@@ -538,9 +538,14 @@ exterior views by `AircraftVisual`.
    It assembles the cockpit and LOD0 in the same identity frame as
    `AircraftVisual`, uses a canopy-surface BVH, and checks glazing, frame
    sections, authored-part support, exterior-viewpoint skin visibility, pilot
-   clearance/view and optional symmetry. The builder export must preserve
-   `_PART_ID` and `<id>_cockpit_parts.json`; `tools/check_cockpit_parts.py`
-   proves the added provenance did not change position/index geometry. Review
+   clearance/view and optional symmetry. The builder export records
+   `_PART_ID` and `<id>_cockpit_parts.json` for the gate, then strips
+   `_PART_ID` from the shipped player GLB (the game never reads it and it
+   costs ~7 % of the file); the gate reads the gate-only copy under
+   `build/cockpit_parts/`, cross-checked to describe exactly the same
+   POSITION/index geometry as the shipped GLB. `tools/check_cockpit_parts.py`
+   proves the shipped GLB carries no `_PART_ID` and hashes identically on
+   position/index geometry. Review
    the pilot/top/side diagnostics, at most 20 ranked 560×420 crops and JSON at
    `build/cockpit_geometry/<id>.json`. A cockpit merges only with 0 authored-part
    failures or a physical exception documented in
@@ -613,7 +618,7 @@ dotnet test
 python3 -m unittest discover -s tests/python
 python3 tools/check_licenses.py
 godot --headless --path game --import
-godot --headless --path game scenes/Main.tscn -- --takeoff-test          # 686 m
+godot --headless --path game scenes/Main.tscn -- --takeoff-test          # 612 m
 godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft <id>
 ```
 

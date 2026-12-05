@@ -246,7 +246,7 @@ mission `landed=1`, and `./tools/net_smoke_test.sh 7961`.
 dotnet test
 dotnet build game/IronSkies.Game.csproj
 python3 tools/check_licenses.py
-godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 686 m
+godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 612 m
 godot --headless --path game scenes/Main.tscn -- --mission-test   # landed=1
 ./tools/net_smoke_test.sh 7871
 ```

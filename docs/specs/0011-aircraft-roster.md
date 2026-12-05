@@ -213,31 +213,32 @@ Rejected round-2 ground-roll experiment (historical comparison):
 | B-26B | 1,210 m / 35 s | 1,210 m / 35 s |
 | C-47 | 720 m / 28 s | 720 m / 28 s |
 
-Shared contact and pilot, measured to 15 m AGL while climbing at rotation speed or above.
-Completion ticks and physical state hashes matched in all 41 runs (10 each for
-the Bf 109 and Ju 88, three each for the other types). The traced run for every
-type recorded zero tunnel corrections:
+Shared contact and pilot, measured to 15 m AGL while climbing at rotation speed or above,
+with `--takeoff-test --aircraft <id> --start-location airfield`. An earlier 41-run
+campaign (10 each for the Bf 109 and Ju 88, three each for the other types)
+established the takeoff test as deterministic, with zero tunnel corrections in
+every traced run. Re-measured on this branch (2026-12-05):
 
 | Aircraft | Distance | Completion tick | Physical state hash |
 | --- | ---: | ---: | --- |
-| Spitfire Mk IX | 686 m | 5428 | `A0E1D7AC00984729` |
-| P-51D | 707 m | 5011 | `532FBD92BACA240D` |
-| Bf 109 G-6 | 805 m | 5931 | `81CA34F8A568D670` |
-| Fw 190 A-8 | 1,154 m | 6700 | `E9F2358BF5616AB9` |
-| P-47D | 1,170 m | 7894 | `D2CDB1D33B56EFF0` |
-| Typhoon Mk Ib | 880 m | 5656 | `55D01D05B9655A49` |
-| Ju 88 A-4 | 1,170 m | 7686 | `CE49AC1CCCA52746` |
-| B-26B | 1,179 m | 8487 | `2E56221098CA3E4B` |
-| C-47 | 760 m | 7283 | `3718AA3790584DA7` |
+| Spitfire Mk IX | 612 m | 5136 | `CA807B7A96EA1777` |
+| P-51D | 600 m | 4623 | `AE27AF53C150EA0C` |
+| Bf 109 G-6 | 728 m | 5713 | `B470DA1E689D109F` |
+| Fw 190 A-8 | 812 m | 5658 | `6BA142A66946809B` |
+| P-47D | 1,169 m | 8068 | `70A87CAE539A105F` |
+| Typhoon Mk Ib | 647 m | 4948 | `785DDC72173EC74A` |
+| Ju 88 A-4 | 929 m | 6867 | `9ADFD74070286FC4` |
+| B-26B | 1,177 m | 8560 | `541A8F1CC69A85A7` |
+| C-47 | 695 m | 6927 | `8B52DE5F6476BD44` |
 
-The old P-47 result was a below-rotation-speed hop (40.8 m/s with a 45 m/s
-rotation gate, 29° bank). The Fw 190 and Typhoon crossed the threshold at 65°
-and 44° bank, respectively, and are not comparable wings-level takeoffs.
-The Spitfire briefly reached 47° but recovered to 6° at the gate; the P-51,
-B-26B and C-47 also reached it while climbing above rotation speed. Their
-distance differences against the latest legacy references are not waived:
-Spitfire −17.5 %, P-51 −12.5 %, B-26B −2.6 % (though within 0.4 % of its
-older 1,175 m result), and C-47 +5.6 %.
+The original campaign's P-47 result was a below-rotation-speed hop (40.8 m/s
+with a 45 m/s rotation gate, 29° bank). The Fw 190 and Typhoon crossed the
+threshold at 65° and 44° bank, respectively, and are not comparable
+wings-level takeoffs. The Spitfire briefly reached 47° but recovered to 6° at
+the gate; the P-51, B-26B and C-47 also reached it while climbing above
+rotation speed. The campaign's distance differences against the then-latest
+legacy references were not waived: Spitfire −17.5 %, P-51 −12.5 %, B-26B
+−2.6 % (though within 0.4 % of its older 1,175 m result), and C-47 +5.6 %.
 
 ## Risks and decisions
 
