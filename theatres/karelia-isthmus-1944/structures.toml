@@ -1,0 +1,76 @@
+# World structures inputs for karelia-isthmus-1944 (spec 0010 region R29,
+# companion bundle to finland-south-1944).
+#
+# The Karelian Isthmus was Finnish territory until the Soviet Vyborg-
+# Petrozavodsk offensive of June 1944; Viipuri (Vyborg) fell on 20 June 1944.
+# The game date is mid-June 1944, so the pre-war Finnish town, castle and
+# harbour stay. The objects come from Geofabrik's Russian north-western federal
+# district extract, because the modern Finnish extract stops at the 1944
+# border and contains no Vyborg fabric.
+#
+# Why a separate bundle: `ownership = "extracts"` intersects ONE
+# `ownership_clip_deg` with the union of every extract outline. A single clip
+# wide enough for Finnish Hanko (59.82 N) and Åland would also own Leningrad
+# (59.94 N) and the whole Karelian ASSR from the Russian outline; a clip narrow
+# enough for the isthmus would cut Finland west of 27.8 E (Helsinki, Turku,
+# Rauma). Splitting gives each outline the right clip and changes nothing in
+# the ownership algorithm. The Finnish bundle keeps its own registry entry and
+# the two bundles share the `suomi` era/palette and the UTM 30N origin.
+#
+# The clip is the Finnish-held side of the June 1944 front, a little beyond the
+# 1940 Moscow Peace line: lat 60.15-61.3 N, lon 27.8-30.6 E. It contains Viipuri
+# (60.712, 28.729), Tali-Ihantala (60.83, 28.80), the Vuoksi line, the Ladoga
+# west shore and the old ceded towns; it excludes Leningrad south of 60.15 N,
+# the eastern isthmus beyond the 1944 front and Lake Ladoga's open water east
+# of 30.6 E. The UTM bounds are the outward snap of that rectangle on the 8 km
+# block grid with structures_common.projected_region_bounds.
+#
+# Beyond the old +/-2,000 km square (Viipuri is ~1,500 km east of the origin),
+# so the region reads elevations from the geodetic GLO-90 catalog
+# (`height_source = "geodetic"`) and is authored for the globe (`--globe`)
+# only. The geodetic catalog covers the whole clip.
+#
+# Architectural region: the same `suomi` era/palette as finland-south-1944.
+# Viipuri's medieval castle, the Art Nouveau stone quarter and the Finnish
+# wooden suburbs use the granite/stone, stucco and board variants. Soviet-era
+# post-1944 panel estates (Vyborg, Svetogorsk, Priozersk) are the modern
+# problem and are dropped by the `suomi` era circles; the destroyed/rebuilt
+# Isthmus villages are left sparse (no P9 fill: the GHSL 1975 mask around them
+# is the post-war Russian settlement, not evidence of 1944 fabric).
+
+era = "suomi"                         # tools/mapgen/era/suomi.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid with structures_common.projected_region_bounds(27.8, 60.15, 30.6, 61.3):
+# before snapping east 1,413,164...1,615,707 m and north 1,615,629...1,808,050 m;
+# the outward snap gives [1,408,000, 1,608,000, 1,616,000, 1,816,000]
+# (208 x 208 km). structures.toml is the only authority for a region's
+# structure bounds (spec 0010 P2).
+bounds_m = [1408000, 1608000, 1616000, 1816000]   # west, south, east, north
+tier = "A"
+palette = "suomi"                     # game/assets/structures/palettes/suomi.json
+# Ownership follows the Geofabrik outline of the Russian extract inside bounds_m,
+# clipped to the Finnish-held side of the June 1944 front (see the header).
+ownership = "extracts"
+ownership_clip_deg = [27.8, 60.15, 30.6, 61.3]
+# Sample the GLO-90 geodetic catalog instead of a flat theatre layer (globe-only).
+height_source = "geodetic"
+
+[osm]
+provider = "geofabrik"
+# The whole north-western federal district is the only Geofabrik extract that
+# contains the isthmus; the clip above is what limits ownership to the
+# Finnish-held side. No other extract overlaps this clip, so the list has one
+# entry and the first-occurrence dedupe is trivial.
+extracts = ["russia/northwestern-fed-district"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

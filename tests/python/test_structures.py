@@ -4828,5 +4828,137 @@ class BalkansEraTests(unittest.TestCase):
             self.assertNotIn(lake, names)
 
 
+class SuomiEraTests(unittest.TestCase):
+    """R29 finland-south-1944 / karelia-isthmus-1944: suomi era, clips, circles."""
+
+    def theatre(self):
+        return sc.Theatre("finland-south-1944", sc.CRS, sc.ORIGIN_EASTING,
+                          sc.ORIGIN_NORTHING,
+                          (1016000.0, 1392000.0, 1664000.0, 1896000.0), "A", {},
+                          Path("/tmp/does-not-exist.lock"))
+
+    def test_suomi_era_and_palette_cover_the_r29_region(self):
+        era = sc.load_era("suomi")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "suomi")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertEqual(era["ghsl"]["built_fraction"], 0.10)
+        self.assertEqual(era["density"]["max_per_ha"],
+                         {"city": 40, "town": 25, "village": 15, "rural": 4})
+        for table in ("levels_core", "modern_slabs", "modern_halls",
+                      "post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Helsinki Itakeskus", "Helsinki Kontula", "Helsinki Pasila",
+                     "Espoo Tapiola", "Turku Varissuo",
+                     "Vyborg Soviet estates", "Vyborg old town (core only)",
+                     "Loviisa nuclear plant", "Olkiluoto nuclear site",
+                     "Kotka Mussalo container terminal",
+                     "Hamina container terminal"):
+            self.assertIn(site, estates)
+        airports = {site["name"]
+                    for site in era["drop"]["post_war_airports"]["site"]}
+        for site in ("Helsinki-Vantaa airport", "Turku airport terminal",
+                     "Tampere-Pirkkala airport"):
+            self.assertIn(site, airports)
+        for site in airports:
+            for keep in ("Malmi", "Utti", "Immola"):
+                self.assertNotIn(keep, site)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/suomi.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertEqual(len(palette["walls"]), 16)
+        self.assertEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_suomi_configs_split_the_isthmus_and_keep_the_62n_cut(self):
+        # One ownership clip is intersected with the union of every extract
+        # outline, so the Karelian Isthmus is a companion bundle with its own
+        # clip. The Finnish clip stops at 62 N even though the snapped UTM
+        # rectangle reaches ~64 N in the west (grid convergence).
+        finland = sc.load_theatre("finland-south-1944")
+        self.assertEqual(finland.bounds_m,
+                         (1016000.0, 1392000.0, 1664000.0, 1896000.0))
+        self.assertEqual(finland.config["region"]["ownership_clip_deg"],
+                         [20.5, 59.7, 31.0, 62.0])
+        self.assertEqual(finland.config["region"]["height_source"], "geodetic")
+        self.assertEqual(finland.config["osm"]["extracts"], ["europe/finland"])
+        isthmus = sc.load_theatre("karelia-isthmus-1944")
+        self.assertEqual(isthmus.bounds_m,
+                         (1408000.0, 1608000.0, 1616000.0, 1816000.0))
+        self.assertEqual(isthmus.config["region"]["ownership_clip_deg"],
+                         [27.8, 60.15, 30.6, 61.3])
+        self.assertEqual(isthmus.config["region"]["height_source"], "geodetic")
+        self.assertEqual(isthmus.config["osm"]["extracts"],
+                         ["russia/northwestern-fed-district"])
+        regions = sc.load_registry()
+        self.assertIn("finland-south-1944", regions)
+        self.assertIn("karelia-isthmus-1944", regions)
+        self.assertEqual(len(regions), len(set(regions)))
+
+    def test_suomi_levels_core_raises_only_the_helsinki_cap(self):
+        era = sc.load_era("suomi")
+        self.assertEqual(era["drop"]["levels_core"]["max_levels"], 7)
+        self.assertIn("Helsinki", era["drop"]["levels_core"]["names"])
+        era = copy.deepcopy(era)
+        bs.prepare_era_sites(era, self.theatre())
+        helsinki = footprint(rect(0, 0, 20, 15),
+                             {"building": "apartment", "building:levels": "7"},
+                             ghsl=1.0, core_name="Helsinki",
+                             core_distance=1000.0, core_kind="city")
+        self.assertIsNone(bs.drop_reason(helsinki, era))
+        turku = footprint(rect(0, 0, 20, 15),
+                          {"building": "apartment", "building:levels": "7"},
+                          ghsl=1.0, core_name="Turku",
+                          core_distance=1000.0, core_kind="city")
+        self.assertEqual(bs.drop_reason(turku, era), "levels")
+
+    def test_suomi_estate_and_airport_circles_are_opt_in(self):
+        era = sc.load_era("suomi")
+        bs.prepare_era_sites(era, self.theatre())
+        sites = {site["name"]: site
+                 for site in era["drop"]["post_war_estates"]["site"]}
+        tapiola = sites["Espoo Tapiola"]
+        house = footprint(rect(tapiola["east_m"] + 300.0,
+                               tapiola["north_m"], 12.0, 9.0),
+                          {"building": "house"}, ghsl=1.0)
+        self.assertEqual(bs.drop_reason(house, era), "estate")
+        old = sites["Vyborg old town (core only)"]
+        # The old town core survives even inside the wider Soviet-estate circle.
+        self.assertIsNone(bs.drop_reason(
+            footprint(rect(old["east_m"], old["north_m"], 12.0, 9.0),
+                      {"building": "house"}, ghsl=1.0), era))
+        airport = {site["name"]: site
+                   for site in era["drop"]["post_war_airports"]["site"]}
+        vantaa = airport["Helsinki-Vantaa airport"]
+        hangar = footprint(rect(vantaa["east_m"], vantaa["north_m"], 30.0, 20.0),
+                           {"building": "hangar", "aeroway": "hangar"}, ghsl=1.0)
+        self.assertEqual(bs.drop_reason(hangar, era), "airport")
+        without = copy.deepcopy(era)
+        without["drop"].pop("post_war_estates", None)
+        without["drop"].pop("post_war_airports", None)
+        self.assertIsNone(bs.drop_reason(house, without))
+        self.assertIsNone(bs.drop_reason(hangar, without))
+
+
 if __name__ == "__main__":
     unittest.main()
