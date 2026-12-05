@@ -1,0 +1,91 @@
+# World structures inputs for yugoslavia-nw-1944 (spec 0010 region R25).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R25 is Yugoslavia north-west in June 1944: Slovenia (Ljubljana, Maribor, the
+# Slovene Alpine villages), Croatia (Zagreb, the Slavonian Pannonian villages,
+# Rijeka/Fiume, Istria, Zadar/Zara, Split, Šibenik, Dubrovnik) and Bosnia and
+# Herzegovina (Sarajevo, Mostar, Banja Luka, Tuzla, Zenica, Drvar). The 15th Air
+# Force targets, the Axis ports and the partisan-war sites are here: the Zagreb
+# main and Borongaj/Lučko airfields, the Maribor Flugmotorenwerke Ostmark
+# (H linked works), the Slavonski Brod refinery and Sava bridge, the Sisak
+# refinery, the Rijeka refineries and port, the Pula naval arsenal, the Zadar,
+# Split and Šibenik harbours, the Sarajevo Baščaršija and the Austro-Hungarian
+# centre, the Mostar Old Bridge (standing until 1993) and the Drvar partisan HQ
+# (Operation Rösselsprung, May 1944).
+#
+# Extracts: Geofabrik's Slovenia, Croatia and Bosnia-Herzegovina PBFs, in that
+# order. Montenegro, Serbia, Hungary, Austria and Italy are separate outlines
+# and stay unowned, so `ownership = "extracts"` leaves them empty. The
+# structures rectangle necessarily reaches them through UTM zone-30
+# convergence; the extract outlines are what keeps their objects out.
+#
+# Architectural region (`ilirski`): Austro-Hungarian stucco blocks in Zagreb and
+# Ljubljana (ochre, cream and grey, tile roofs); Venetian Adriatic towns in
+# white limestone with red tile (Split, Dubrovnik, Zadar, Rijeka and Istria —
+# Istria, Rijeka/Fiume and Zadar/Zara were Italian in 1944); Ottoman-era
+# Sarajevo and Mostar (low houses, mosques/minarets, timber oriels); Alpine
+# Slovene villages (steep roofs and hayracks); and the Pannonian Slavonian
+# villages of the Sava/Drava plain. Era and palette keys are year-less:
+# `ilirski`.
+
+era = "ilirski"                       # tools/mapgen/era/ilirski.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. The target is lat 42.4-46.9 N, lon 13.3-19.7 E; the projected envelope
+# sampled along the whole rectangle edge with rasterio.warp.transform (300
+# samples per edge) is east 1,048,719...1,680,033 m and north
+# -630,392...-5,194 m. The 8 km outward snap reaches 12.09 E at the south-west
+# corner and 21.57 E at the north-east corner (grid convergence), but the
+# extract outlines leave Italy, Austria, Hungary, Serbia and Montenegro
+# unowned. structures.toml is the only authority for a region's structure
+# bounds (spec 0010 P2).
+bounds_m = [1048000, -632000, 1688000, 0]   # west, south, east, north
+tier = "A"
+palette = "ilirski"                   # game/assets/structures/palettes/ilirski.json
+# Ownership follows the Geofabrik outlines of the three extracts inside
+# bounds_m (spec 0010 P7 follow-up). The earlier R13 (Italy), R10 (Austria),
+# R24 (Hungary) and R17 (Serbia) regions are also extract-owned, so a border
+# cell or block can be shared with them and the contents are disjoint.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# Slovenia first (the smallest), then Croatia and Bosnia-Herzegovina. The
+# extracts are disjoint; the order only settles a border object that appears in
+# two extracts (the first occurrence wins).
+extracts = ["europe/slovenia",
+            "europe/croatia",
+            "europe/bosnia-herzegovina"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
+
+# Water pack (spec 0014): the Adriatic coast and islands, the Sava, Drava,
+# Kupa, Una, Vrbas, Bosna, Neretva and Krka, and Lakes Bled and Bohinj. The
+# post-war hydro reservoirs are modern water and their `water=reservoir`
+# polygons are dropped: the Drava chain (Varaždin 1975, Čakovec 1982, Dubrava
+# 1989), Jablaničko jezero on the Neretva (1955), Buško Blato (1973) and
+# Peruća on the Cetina (1960). `exclude_names` catches a reservoir mapped as
+# `water=lake` without the reservoir tag. This is an opt-in table; absent = no
+# change, so earlier packs are byte-identical.
+[water]
+drop_reservoirs = true
+keep_reservoir_names = []
+exclude_names = [
+  "Jablaničko", "Jablaničko jezero", "Jablanicko",
+  "Buško", "Buško Blato", "Busko",
+  "Peruća", "Perućko", "Peruca", "Perucko",
+  "Dubrava", "Dubravsko",
+  "Varaždin", "Varaždinsko", "Varazdin", "Varazdinsko",
+  "Čakovec", "Čakovečko", "Cakovec", "Cakovecko",
+]
