@@ -921,7 +921,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         _audio = new EngineAudio();
         AddChild(_audio);
-        _audio.Build();
+        _audio.Build(HasFlag("--profile-engine-audio"));
 
         _combat = new CombatVisual();
         _combat.Build();

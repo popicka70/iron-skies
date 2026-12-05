@@ -37,15 +37,17 @@ public sealed class EngineSoundTests
     }
 
     [Fact]
-    public void AbsentProfileUsesLegacyAndPerEngineProfileOverridesSharedProfile()
+    public void AbsentProfileUsesLegacyAndArrayLoadsSeparateEngines()
     {
         Assert.All(EngineSoundData.Parse("""{"engines":[{},{}]}""", 2), item => Assert.Null(item));
         var data = EngineSoundData.Parse("""
-            {"engineSound":{"layout":"jet","compressorStages":8,"turbineStages":1,"compressorBlades":32,"turbineBlades":61},
-             "engines":[{},{"engineSound":{"layout":"jet","compressorStages":7,"turbineStages":1,"compressorBlades":26,"turbineBlades":50}}]}
+            {"engineSound":[
+                {"layout":"jet","compressorStages":8,"turbineStages":1,"compressorBlades":32,"turbineBlades":61},
+                {"layout":"jet","compressorStages":7,"turbineStages":1,"compressorBlades":26,"turbineBlades":50}]}
             """, 2);
         Assert.Equal(32, data[0]?.CompressorBlades);
         Assert.Equal(26, data[1]?.CompressorBlades);
+        Assert.Throws<InvalidDataException>(() => EngineSoundData.Parse("""{"engineSound":[null]}""", 2));
         Assert.Throws<InvalidDataException>(() => EngineSoundData.Parse(
             """{"engineSound":{"layout":"v12","cylinders":12,"displacementL":27,"exhaust":"stubs","propRatio":0.5,"blades":3,"firingOrder":[1,2]}}""", 1));
     }
@@ -88,9 +90,18 @@ public sealed class EngineSoundTests
         Assert.True(running.Sum(x => x * x) > 5 * flameout.Sum(x => x * x));
     }
 
+    [Fact]
+    public void SabreFiresTwoPulsesAtEachSixtyDegreeEvent()
+    {
+        string json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "aircraft", "tempest-v", "aircraft.json"));
+        var data = EngineSoundData.Parse(json, 1);
+        var sound = Render(data, new(3000, 0.8));
+        Assert.True(Tone(sound, 300) > 10 * Tone(sound, 310));
+    }
+
     private static float[] Render(EngineSoundData?[] data, EngineSoundInput input, double altitude = 0, bool cockpit = false)
     {
-        var synth = new EngineSynth(data, [3.6], [0]);
+        var synth = new EngineSynth(data, [3.6], [0], [8700]);
         synth.SetEnvironment(0, cockpit, 1);
         synth.SetEngine(0, input, 0, altitude, 1);
         var result = new float[EngineSynth.Rate];

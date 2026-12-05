@@ -18,12 +18,12 @@ internal sealed class EngineSynth
     private uint _random = 0x9E3779B9u;
     private double _wind, _windGain, _cabinL, _cabinR, _inside;
 
-    public EngineSynth(EngineSoundData?[] data, double[] diameters, double[] pans)
+    public EngineSynth(EngineSoundData?[] data, double[] diameters, double[] pans, double[] ratedRpms)
     {
         _voices = new Voice[data.Length];
-        _level = 1 / Math.Sqrt(data.Length);
+        _level = 0.64 / Math.Sqrt(data.Length);
         for (int i = 0; i < data.Length; i++)
-            _voices[i] = new Voice(data[i], diameters[i], pans[i], i, data.Length);
+            _voices[i] = new Voice(data[i], diameters[i], pans[i], ratedRpms[i], i, data.Length);
     }
 
     public static double FiringHz(double rpm, int cylinders) => rpm * cylinders / 120;
@@ -67,12 +67,13 @@ internal sealed class EngineSynth
     {
         private readonly EngineSoundData? _data;
         private readonly float[]? _soft, _hard;
-        private readonly double _diameter, _detune, _size, _exhaust, _resonance, _radius2, _feed;
+        private readonly double _diameter, _ratedRpm, _detune, _size, _exhaust, _resonance, _radius2, _feed;
+        private readonly bool _exposedTwinRow, _isJet;
         private uint _random;
         private double _cycle, _prop, _rotor, _rotor2, _shaft;
         private double _cycleStep, _propStep, _rotorStep, _rotorStep2, _shaftStep;
         private double _rpm, _load, _burn, _rotorGain, _rotorGain2, _pistonGain, _propGain, _rasp;
-        private double _color, _band, _lowNoise, _fastNoise, _res1, _res2, _in1, _in2, _crackle;
+        private double _color, _band, _edge, _second, _lowNoise, _fastNoise, _res1, _res2, _in1, _in2, _crackle;
         private double _lastLoad, _afterfire, _turboRpm;
         private bool _highGear;
         private bool _initialised;
@@ -80,21 +81,24 @@ internal sealed class EngineSynth
         public double Left { get; }
         public double Right { get; }
 
-        public Voice(EngineSoundData? data, double diameter, double pan, int index, int count)
+        public Voice(EngineSoundData? data, double diameter, double pan, double ratedRpm, int index, int count)
         {
             _data = data;
+            _isJet = data is { IsJet: true };
             _diameter = data is { DiameterM: > 0 } ? data.DiameterM : diameter;
+            _ratedRpm = ratedRpm;
             _detune = count == 1 ? 1 : 1 + 0.006 * (index / (double)(count - 1) - 0.5);
             _random = unchecked(0x85EBCA77u + 0x9E3779B9u * (uint)index);
             _cycle = Wrap(0.381966 * index);
             _prop = Wrap(0.618034 * index);
             Left = Math.Sqrt(1 - pan);
             Right = Math.Sqrt(1 + pan);
-            if (data is null || data.IsJet)
+            if (data is null || _isJet)
                 return;
 
             (_soft, _hard) = BuildPulses(data);
             _size = Math.Clamp(Math.Sqrt(data.DisplacementL / 27), 0.65, 1.55);
+            _exposedTwinRow = data.Layout is "radial14" or "radial18" && data.Exhaust == "stubs";
             var (formant, decay, exhaust) = data.Exhaust switch
             {
                 "stubs" => (510.0, 0.0011, 0.48),
@@ -126,14 +130,14 @@ internal sealed class EngineSynth
                 return;
             }
 
-            if (d.IsJet)
+            if (_isJet)
             {
                 _rotorStep = revs * d.CompressorBlades / Rate;
                 _rotorStep2 = revs * d.TurbineBlades / Rate;
                 _rotorGain = (0.017 + 0.038 * _load) * running * (0.35 + 0.65 * _burn)
                     * Audible(_rotorStep);
-                _rotorGain2 = 0.026 * _burn * Audible(_rotorStep2);
-                double exhaustVelocity = Math.Clamp(_rpm / 8700, 0, 1.15);
+                _rotorGain2 = 0.018 * _burn * Audible(_rotorStep2);
+                double exhaustVelocity = Math.Clamp(_rpm / _ratedRpm, 0, 1.15);
                 // A steep, bounded source-pressure proxy, not a calibrated SPL law.
                 _band = _burn * (0.024 + 0.39 * Math.Pow(exhaustVelocity, 4) * (0.32 + 0.68 * _load));
                 _initialised = true;
@@ -149,7 +153,10 @@ internal sealed class EngineSynth
                 * (0.064 + 0.14 * _load * _burn + 0.095 * _rasp);
             _pistonGain = _burn * running * _size * (0.14 + 0.36 * _load);
             _color = Math.Clamp(_load + _rasp * 0.2, 0, 1);
-            _band = _propGain * (0.085 + 0.47 * _rasp);
+            // Rotating loading/thickness radiation need not favour the first blade order.
+            _second = (_exposedTwinRow ? 1.24 : d.Exhaust == "stubs" ? 0.74 : 0.49) + 0.14 * _rasp;
+            _band = _propGain * (0.14 + 0.56 * _rasp);
+            _edge = _pistonGain * (d.Exhaust == "stubs" ? 0.24 : 0.13) * (0.25 + 0.75 * _load);
 
             if (_initialised && _lastLoad - input.Load > 0.20 && _rpm > 1150
                 && input.Burning && d.Exhaust == "stubs")
@@ -178,8 +185,9 @@ internal sealed class EngineSynth
             _rotorStep = RotorHz(mechanicalRpm, d.BoostVanes) / Rate;
             _rotorGain = running * (0.003 + 0.019 * _load * _burn) * Audible(_rotorStep)
                 * (d.BoostStages == 2 ? 1.2 : 1);
-            _turboRpm += (d.TurboMaxRpm * (0.18 + 0.82 * _load) * _burn - _turboRpm)
-                * (1 - Math.Exp(-2.8 * seconds));
+            double turboDemand = Math.Clamp(0.11 + _load * (0.67 + 0.22 * altitude / 6500), 0, 1);
+            double turboTarget = d.TurboMaxRpm * turboDemand * _burn;
+            _turboRpm += (turboTarget - _turboRpm) * (_initialised ? 1 - Math.Exp(-2.8 * seconds) : 1);
             _rotorStep2 = RotorHz(_turboRpm, d.BoostVanes) / Rate;
             _rotorGain2 = (_turboRpm / 30_000) * (0.004 + 0.018 * _load) * Audible(_rotorStep2);
             _initialised = true;
@@ -191,7 +199,7 @@ internal sealed class EngineSynth
                 return 0;
             double white = Noise(ref _random);
             _lowNoise += 0.038 * (white - _lowNoise);
-            _fastNoise += 0.39 * (white - _fastNoise);
+            _fastNoise += (_isJet ? 0.19 : 0.39) * (white - _fastNoise);
             double noiseBand = _fastNoise - _lowNoise;
             if (_data is null)
             {
@@ -205,10 +213,10 @@ internal sealed class EngineSynth
             _rotor2 = Wrap(_rotor2 + _rotorStep2);
             _shaft = Wrap(_shaft + _shaftStep);
             double whine = _rotorGain * Sin(_rotor) + _rotorGain2 * Sin(_rotor2);
-            if (_data.IsJet)
+            if (_isJet)
             {
                 return whine * (0.91 + 0.09 * Sin(_shaft))
-                    + _band * (1.45 * _lowNoise + 0.82 * noiseBand);
+                    + _band * (1.45 * _lowNoise + 0.68 * noiseBand);
             }
 
             _cycle = Wrap(_cycle + _cycleStep);
@@ -226,11 +234,17 @@ internal sealed class EngineSynth
             _in1 = pulse;
             _res2 = _res1;
             _res1 = resonated;
-            double prop = Sin(_prop) + (0.27 + 0.14 * _load) * Sin(2 * _prop)
-                + (0.10 + 0.30 * _rasp) * Sin(3 * _prop)
-                + _rasp * (0.19 * Sin(4 * _prop) + 0.10 * Sin(5 * _prop));
+            double p1 = Lookup(Sine, _prop);
+            double twoCos = 2 * Sin(_prop + 0.25);
+            double p2 = twoCos * p1;
+            double p3 = twoCos * p2 - p1;
+            double p4 = twoCos * p3 - p2;
+            double p5 = twoCos * p4 - p3;
+            double prop = p1 + _second * p2 + (0.16 + 0.30 * _rasp) * p3
+                + (0.25 * _second + 0.16 * _rasp) * p4 + 0.13 * _rasp * p5;
             return _propGain * prop + (1 - _exhaust) * pulse + 0.24 * _exhaust * resonated
-                + _band * noiseBand * (0.88 + 0.12 * Sin(_prop)) + whine;
+                + _band * noiseBand * (0.88 + 0.12 * p1)
+                + _edge * (0.75 * noiseBand + 0.21 * white) * (0.65 + Math.Abs(pulse)) + whine;
         }
 
         private static (float[], float[]) BuildPulses(EngineSoundData d)
@@ -255,8 +269,10 @@ internal sealed class EngineSynth
 
                 double azimuth = Math.Tau * station / perRow;
                 double gain = radial
-                    ? (0.82 + 0.24 * Math.Cos(azimuth)) * (row == 0 ? 1.13 : 0.77)
+                    ? (0.82 + 0.24 * Math.Cos(azimuth) + 0.10 * Math.Cos(2 * azimuth)) * (row == 0 ? 1.13 : 0.77)
                     : (1 - 0.17 * row / Math.Max(1, rows - 1.0)) * (1 - 0.18 * station / Math.Max(1, perRow - 1.0));
+                if (d.Layout == "h24")
+                    gain *= 0.65;
                 double width = (0.8 + 0.17 * row + 0.09 * station / perRow) / d.Cylinders;
                 AddPulse(soft, phase, gain, width * 0.31);
                 AddPulse(hard, phase, gain, width * 0.16);

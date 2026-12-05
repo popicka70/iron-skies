@@ -37,28 +37,28 @@ internal sealed class EngineSoundData
     public static EngineSoundData?[] Parse(string json, int engineCount)
     {
         using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
-        var shared = Read(root);
         var result = new EngineSoundData?[engineCount];
-        Array.Fill(result, shared);
-        if (root.TryGetProperty("engines", out var engines))
+        if (!document.RootElement.TryGetProperty("engineSound", out var block))
+            return result;
+
+        if (block.ValueKind != JsonValueKind.Array)
         {
-            if (engines.GetArrayLength() != engineCount)
+            Array.Fill(result, Read(block));
+        }
+        else
+        {
+            if (block.GetArrayLength() != engineCount)
                 throw new InvalidDataException("Audio engine count differs from the simulator.");
             int index = 0;
-            foreach (var engine in engines.EnumerateArray())
-            {
-                result[index++] = Read(engine) ?? shared;
-            }
+            foreach (var engine in block.EnumerateArray())
+                result[index++] = engine.ValueKind == JsonValueKind.Null ? null : Read(engine);
         }
 
         return result;
     }
 
-    private static EngineSoundData? Read(JsonElement parent)
+    private static EngineSoundData Read(JsonElement block)
     {
-        if (!parent.TryGetProperty("engineSound", out var block))
-            return null;
         var data = block.Deserialize<EngineSoundData>(Options)
             ?? throw new InvalidDataException("engineSound must be an object.");
         data.Validate();
@@ -103,8 +103,8 @@ internal sealed class EngineSoundData
             double sum = 0;
             foreach (double interval in intervals)
             {
-                if (!(interval > 0))
-                    throw new InvalidDataException("Firing intervals must be positive.");
+                if (!(interval >= 0))
+                    throw new InvalidDataException("Firing intervals cannot be negative.");
                 sum += interval;
             }
             if (intervals.Length != Cylinders || Math.Abs(sum - 720) > 0.01)

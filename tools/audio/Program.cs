@@ -135,7 +135,8 @@ switch (args)
 
 static EngineSynth Create(EngineSoundData?[] data, AircraftDefinition aircraft) =>
     new(data, aircraft.EngineUnits.Select(e => e.PropellerDiameterM).ToArray(),
-        aircraft.EngineUnits.Select(e => Math.Clamp(e.PositionBody.Y / 13, -0.55, 0.55)).ToArray());
+        aircraft.EngineUnits.Select(e => Math.Clamp(e.PositionBody.Y / 13, -0.55, 0.55)).ToArray(),
+        aircraft.EngineUnits.Select(e => e.MaxRpm).ToArray());
 
 static void Set(EngineSynth synth, int count, double rpm, double load, double speed, double altitude)
 {

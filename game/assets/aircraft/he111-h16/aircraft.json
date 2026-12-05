@@ -41,7 +41,7 @@
   "propellerEfficiency": 0.82,
   "idleRpm": 500,
   "maxRpm": 2600,
-  "engineSound": { "layout": "v12", "cylinders": 12, "displacementL": 35.0, "exhaust": "collector", "propRatio": 0.645, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [6.0, 8.8], "boostVanes": 14, "shiftM": 2800 },
+  "engineSound": { "layout": "v12", "cylinders": 12, "displacementL": 35.0, "firingOrder": [1, 9, 4, 11, 2, 7, 6, 10, 3, 8, 5, 12], "exhaust": "collector", "propRatio": 0.645, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [6.0, 8.8], "boostVanes": 14, "shiftM": 2800 },
   "rpmLagSeconds": 1.6,
   "maxManifoldPressureInHg": 41.4,
   "boostLimitSeconds": 300,
