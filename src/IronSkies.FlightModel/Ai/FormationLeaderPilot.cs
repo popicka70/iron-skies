@@ -21,6 +21,8 @@ public sealed class FormationLeaderPilot
     private readonly double _commandBankLimitRad;
     private readonly double _waypointPassRadiusMeters;
     private readonly double _turnLookAheadScale;
+    private readonly IFlightNavigation? _navigation;
+    private readonly bool _controlFlightPathAngle;
     private double _throttleIntegral;
     private int _waypointIndex;
 
@@ -28,7 +30,9 @@ public sealed class FormationLeaderPilot
         FormationRouteWaypoint[] route,
         double bankLimitRad = 20.0 * DeterministicMath.DegToRad,
         double waypointPassRadiusMeters = 300.0,
-        double turnLookAheadScale = 1.0)
+        double turnLookAheadScale = 1.0,
+        IFlightNavigation? navigation = null,
+        bool controlFlightPathAngle = false)
     {
         if (route is not { Length: > 0 })
         {
@@ -81,6 +85,8 @@ public sealed class FormationLeaderPilot
             bankLimitRad * 0.5);
         _waypointPassRadiusMeters = waypointPassRadiusMeters;
         _turnLookAheadScale = turnLookAheadScale;
+        _navigation = navigation;
+        _controlFlightPathAngle = controlFlightPathAngle;
     }
 
     public int WaypointIndex => _waypointIndex;
@@ -119,25 +125,30 @@ public sealed class FormationLeaderPilot
             DeterministicMath.Sqrt(forward.X * forward.X + forward.Y * forward.Y));
         double bank = DeterministicMath.Atan2(-right.Z, up.Z);
 
-        while (!RouteComplete
-            && (CurrentWaypoint.Position - self.Position).Length
-                <= _waypointPassRadiusMeters)
+        Vec3 toWaypoint = Difference(self.Position,
+            (RouteComplete ? _route[^1] : CurrentWaypoint).Position);
+        while (!RouteComplete && toWaypoint.Length <= _waypointPassRadiusMeters)
         {
             _waypointIndex++;
+            if (!RouteComplete)
+                toWaypoint = Difference(self.Position, CurrentWaypoint.Position);
         }
 
         FormationRouteWaypoint waypoint = RouteComplete
             ? _route[_route.Length - 1]
             : CurrentWaypoint;
-        Vec3 toWaypoint = waypoint.Position - self.Position;
-        Vec3 aimPosition = waypoint.Position;
+        Vec3 toAim = toWaypoint;
         if (RouteComplete)
         {
             Vec3 finalDirection = _route.Length > 1
-                ? (_route[_route.Length - 1].Position
-                    - _route[_route.Length - 2].Position).NormalizedOrZero()
+                ? Difference(_route[_route.Length - 2].Position, _route[_route.Length - 1].Position)
+                    .NormalizedOrZero()
                 : self.Orientation.Rotate(Vec3.UnitX);
-            aimPosition = self.Position + finalDirection * 10_000.0;
+            toAim = _navigation is null
+                ? self.Position + finalDirection * 10_000.0 - self.Position
+                : (_route.Length > 1
+                    ? _navigation.Transport(_route[_route.Length - 2].Position, self.Position, finalDirection)
+                    : finalDirection) * 10_000.0;
         }
         else if (_waypointIndex + 1 < _route.Length)
         {
@@ -152,11 +163,12 @@ public sealed class FormationLeaderPilot
             {
                 double blend = (1.0 - distance / lookAheadMeters) * 0.35;
                 Vec3 next = _route[_waypointIndex + 1].Position;
-                aimPosition = waypoint.Position * (1.0 - blend) + next * blend;
+                toAim = _navigation is null
+                    ? waypoint.Position * (1.0 - blend) + next * blend - self.Position
+                    : toWaypoint * (1.0 - blend) + Difference(self.Position, next) * blend;
             }
         }
 
-        Vec3 toAim = aimPosition - self.Position;
         double desiredHeading = DeterministicMath.Atan2(toAim.X, toAim.Y);
         double headingError = NormalizeAngle(desiredHeading - heading);
         DesiredBankRad = DeterministicMath.Clamp(
@@ -176,6 +188,13 @@ public sealed class FormationLeaderPilot
         double desiredPitch = DeterministicMath.Atan2(
             climbRate,
             DeterministicMath.Max(horizontalSpeed, 20.0));
+        if (_controlFlightPathAngle)
+        {
+            // A flight-path angle is not pitch. Preserve the observed lift
+            // angle in globe cruise instead of descending to establish it.
+            double flightPath = DeterministicMath.Atan2(self.VelocityEnu.Z, horizontalSpeed);
+            desiredPitch += pitch - flightPath;
+        }
 
         if (self.Position.Z < 300.0)
         {
@@ -220,6 +239,8 @@ public sealed class FormationLeaderPilot
     }
 
     private FormationRouteWaypoint CurrentWaypoint => _route[_waypointIndex];
+
+    private Vec3 Difference(Vec3 from, Vec3 to) => _navigation?.Displacement(from, to) ?? (to - from);
 
     private static double NormalizeAngle(double angle)
     {

@@ -37,6 +37,7 @@ Usage::
     python3 tools/check_takeoffs.py                 # compare against goldens
     python3 tools/check_takeoffs.py --update        # rewrite the golden file
     python3 tools/check_takeoffs.py --only ju88-a4,p38j --jobs 2
+    python3 tools/check_takeoffs.py --globe          # pinned Normandy runway, ECEF hashes
     python3 tools/check_takeoffs.py --timeout 300 --jobs 4
 
 Exit status is non-zero on any difference (CHANGED/FAILED/MISSING) so CI and
@@ -59,6 +60,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 AIRCRAFT_DIR = ROOT / "game" / "assets" / "aircraft"
 GOLDEN_PATH = ROOT / "tests" / "data" / "takeoff_goldens.json"
+GLOBE_GOLDEN_PATH = ROOT / "tests" / "data" / "globe_takeoff_goldens.json"
+GLOBE_AIRCRAFT = ("spitfire-mk9", "c47", "p38j")
 GAME_PATH = ROOT / "game"
 # Isolated Godot user-data root (same style as tools/mapgen/review_*.py):
 # Godot resolves user:// under $XDG_DATA_HOME/godot/app_userdata/<project>,
@@ -69,6 +72,10 @@ SUCCESS_RE = re.compile(
     r"\[takeoff\] success at (\d+(?:\.\d+)?) m \((\d+)s, (\d+(?:\.\d+)?) m/s\)")
 FINISH_RE = re.compile(r"\[takeoff\] finish tick=(\d+) hash=([0-9A-Fa-f]+)")
 FAIL_RE = re.compile(r"\[takeoff\] fail: ([^;\n]+)")
+GLOBE_RE = re.compile(
+    r"\[globe-golden\] aircraft=(?P<aircraft>\S+) runway=(?P<runway>\S+) "
+    r"terrain=(?P<terrain_sha256>[a-f0-9]{64}) datum=(?P<datum_sha256>[a-f0-9]{64}) "
+    r"distance=(?P<distance_m>\d+\.\d+)m tick=(?P<tick>\d+) hash=(?P<hash>[A-F0-9]{16})")
 
 
 @dataclass
@@ -81,6 +88,9 @@ class TakeoffResult:
     tick: int | None = None
     hash: str | None = None
     fail: str | None = None
+    runway: str | None = None
+    terrain_sha256: str | None = None
+    datum_sha256: str | None = None
 
     @property
     def ran(self) -> bool:
@@ -135,10 +145,15 @@ def discover_aircraft(assets_dir: Path) -> tuple[list[str], list[tuple[str, str]
     return ids, skipped
 
 
-def build_command(godot: str, aircraft_id: str | None) -> list[str]:
+def build_command(godot: str, aircraft_id: str | None, globe: bool = False) -> list[str]:
     """The exact take-off smoke-test command for one aircraft (or the default)."""
-    cmd = [godot, "--headless", "--path", str(GAME_PATH), "scenes/Main.tscn",
-           "--", "--takeoff-test", "--start-location", "airfield"]
+    cmd = [godot, "--headless", "--path", str(GAME_PATH), "scenes/Main.tscn", "--"]
+    if globe:
+        if aircraft_id is None:
+            raise ValueError("globe takeoffs require a pinned aircraft")
+        cmd += ["--globe-takeoff-golden"]
+    else:
+        cmd += ["--takeoff-test", "--start-location", "airfield"]
     if aircraft_id is not None:
         cmd += ["--aircraft", aircraft_id]
     return cmd
@@ -157,18 +172,30 @@ def build_env(data_home: Path) -> dict:
     return env
 
 
-def run_one(godot: str, aircraft_id: str | None, timeout: float) -> tuple[TakeoffResult | None, str]:
+def run_one(
+    godot: str, aircraft_id: str | None, timeout: float, globe: bool = False,
+) -> tuple[TakeoffResult | None, str]:
     """Run one take-off test; return (parsed result or None, note)."""
-    cmd = build_command(godot, aircraft_id)
+    cmd = build_command(godot, aircraft_id, globe)
+    profile = os.environ.get("XDG_DATA_HOME") if globe else None
     try:
         proc = subprocess.run(
             cmd, capture_output=True, text=True, timeout=timeout,
-            cwd=str(ROOT), env=build_env(USER_DATA_HOME))
+            cwd=str(ROOT), env=build_env(Path(profile) if profile else USER_DATA_HOME))
     except subprocess.TimeoutExpired:
         return None, f"timeout after {timeout:g}s"
     except OSError as exc:
         return None, f"cannot start godot: {exc}"
-    result = parse_takeoff_log(proc.stdout + proc.stderr)
+    text = proc.stdout + proc.stderr
+    if globe:
+        match = GLOBE_RE.search(text)
+        if proc.returncode != 0 or not match or match["aircraft"] != aircraft_id:
+            return None, f"globe outcome missing or invalid (exit={proc.returncode}): {text.strip()[-1200:]}"
+        return TakeoffResult(
+            distance_m=float(match["distance_m"]), tick=int(match["tick"]), hash=match["hash"],
+            runway=match["runway"], terrain_sha256=match["terrain_sha256"],
+            datum_sha256=match["datum_sha256"]), ""
+    result = parse_takeoff_log(text)
     note = "" if proc.returncode == 0 else f"exit={proc.returncode}"
     return result, note
 
@@ -177,11 +204,15 @@ def golden_entry(result: TakeoffResult) -> dict:
     """The JSON object stored in the golden file for one observed result."""
     if result.fail is not None:
         return {"fail": result.fail}
-    return {
+    entry = {
         "distance_m": result.distance_m,
         "tick": result.tick,
         "hash": result.hash,
     }
+    if result.runway is not None:
+        entry.update(runway=result.runway, terrain_sha256=result.terrain_sha256,
+                     datum_sha256=result.datum_sha256)
+    return entry
 
 
 def compare(result: TakeoffResult | None, golden: dict | None) -> str:
@@ -195,9 +226,7 @@ def compare(result: TakeoffResult | None, golden: dict | None) -> str:
         return "OK" if result.fail == expected else "CHANGED"
     if "fail" in golden:
         return "CHANGED"
-    if (golden.get("distance_m") != result.distance_m
-            or golden.get("tick") != result.tick
-            or golden.get("hash") != result.hash):
+    if any(golden.get(key) != value for key, value in golden_entry(result).items()):
         return "CHANGED"
     return "OK"
 
@@ -215,10 +244,10 @@ def format_row(aircraft_id: str, result: TakeoffResult | None, status: str,
         distance = tick = hash_ = "-"
         detail = f"fail: {result.fail}"
     elif result is not None and result.ran:
-        distance = f"{result.distance_m:g}"
+        distance = f"{result.distance_m:.3f}" if result.runway else f"{result.distance_m:g}"
         tick = str(result.tick)
         hash_ = result.hash
-        detail = f"{result.seconds}s, {result.speed_ms:g} m/s"
+        detail = result.runway or f"{result.seconds}s, {result.speed_ms:g} m/s"
     else:
         distance = tick = hash_ = "-"
         detail = note or "no [takeoff] outcome in log"
@@ -237,9 +266,14 @@ def main(argv: list[str] | None = None) -> int:
                         help="per-run wall timeout in seconds (default 300)")
     parser.add_argument("--update", action="store_true",
                         help="rewrite the golden file from the observed results")
-    parser.add_argument("--goldens", type=Path, default=GOLDEN_PATH,
-                        help=f"golden file (default {GOLDEN_PATH.relative_to(ROOT)})")
+    parser.add_argument("--globe", action="store_true",
+                        help="check the three pinned Normandy globe takeoffs")
+    parser.add_argument("--goldens", type=Path,
+                        help="override the flat or globe golden file")
     args = parser.parse_args(argv)
+    args.goldens = args.goldens or (GLOBE_GOLDEN_PATH if args.globe else GOLDEN_PATH)
+    if args.globe and args.goldens.resolve() == GOLDEN_PATH.resolve():
+        parser.error("--globe cannot use the flat golden file")
 
     godot = shutil.which("godot")
     if godot is None:
@@ -247,6 +281,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     ids, skipped = discover_aircraft(AIRCRAFT_DIR)
+    if args.globe:
+        if missing := set(GLOBE_AIRCRAFT) - set(ids):
+            parser.error(f"missing globe aircraft: {', '.join(sorted(missing))}")
+        ids, skipped = list(GLOBE_AIRCRAFT), []
     if args.only:
         wanted = [item.strip() for item in args.only.split(",") if item.strip()]
         unknown = [item for item in wanted if item not in ids]
@@ -269,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
     # The default run (no --aircraft) is part of the full sweep; --only narrows
     # to the listed aircraft ids.
     runs: list[tuple[str, str | None]] = [(aircraft_id, aircraft_id) for aircraft_id in ids]
-    if not args.only:
+    if not args.only and not args.globe:
         runs.append(("default", None))
 
     results: dict[str, tuple[TakeoffResult | None, str]] = {}
@@ -278,6 +316,8 @@ def main(argv: list[str] | None = None) -> int:
 
     def worker(item: tuple[str, str | None]) -> tuple[str, tuple[TakeoffResult | None, str]]:
         label, aircraft_id = item
+        if args.globe:
+            return label, run_one(godot, aircraft_id, args.timeout, globe=True)
         return label, run_one(godot, aircraft_id, args.timeout)
 
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
@@ -320,6 +360,11 @@ def main(argv: list[str] | None = None) -> int:
                         "--takeoff-test --aircraft <id> --start-location airfield"),
             "aircraft": dict(aircraft_goldens),
         }
+        if args.globe:
+            updated["_comment"] = ("ECEF state and ellipsoid ground-track distance at takeoff finish "
+                                   "on the pinned Normandy runway. Rerun runway fixtures before updating.")
+            updated["command"] = ("godot --headless --path game scenes/Main.tscn -- "
+                                  "--globe-takeoff-golden --aircraft <id>")
         if "default" in golden:
             updated["default"] = golden["default"]
         missing_runs = []
@@ -339,8 +384,8 @@ def main(argv: list[str] | None = None) -> int:
             with args.goldens.open("w", encoding="utf-8") as handle:
                 json.dump(updated, handle, indent=2, sort_keys=False)
                 handle.write("\n")
-            print(f"\n--update: wrote {args.goldens.relative_to(ROOT)} "
-                  f"({len(updated['aircraft'])} aircraft + default)")
+            print(f"\n--update: wrote {args.goldens} "
+                  f"({len(updated['aircraft'])} aircraft{' + default' if 'default' in updated else ''})")
         return 1 if missing_runs else 0
 
     print(f"\n{bad} difference(s)" if bad else "\nall aircraft OK")

@@ -1,0 +1,104 @@
+# World structures inputs for poland-east-1944 (spec 0010 row R23).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R23 is eastern Poland in June 1944: Warsaw, Kraków, Lublin, the Central
+# Industrial Region (COP, 1937-39), the Masurian lakes and the Podlasie/Masovian
+# countryside. It starts where R16b poland-west-1944 ends and is appended after
+# the last region in theatres/structures-regions.toml, so R16b keeps every object
+# it already owns (its rectangle reaches east to 1,448,000 m local, which at the
+# southern latitudes is a little east of 19.5 E; see the R23 Notes and the
+# overlap check).
+#
+# Extract: the same Geofabrik Poland extract family R16b draws from, taken as one
+# whole-country PBF (Geofabrik `europe/poland`). R16b uses nine voivodeship
+# extracts; a new region may use either. The whole-country file is the simplest
+# way to own every Polish object inside bounds_m (mazowieckie, lubelskie,
+# podlaskie, warmińsko-mazurskie, świętokrzyskie, podkarpackie, łódzkie and the
+# eastern half of małopolskie) without a ten-file pin. R16b stays earlier and
+# keeps the objects it already owns; `ownership = "extracts"` makes the overlap
+# disjoint (0 duplicate object ids, checked with the registry).
+#
+# Lithuania, Belarus, Ukraine and the Kaliningrad oblast (Russia) are not in the
+# Polish extract, so `ownership = "extracts"` leaves them unowned even though the
+# UTM rectangle reaches into them (Brest, Lviv, Kaliningrad are inside the
+# rectangle). The Baltic Sea north-east of the coast is unowned too.
+#
+# Architectural region (era/palette `polisheast`, derived from `polishwest`,
+# which is not edited):
+#   * Warsaw and Kraków 4-6 storey stucco/brick tenements (kamienice), tin and
+#     tile roofs; Lublin and Zamość Renaissance/Renaissance-rebuilt towns with
+#     pale plaster and steep tile roofs.
+#   * Wooden Masovian and Podlasie village houses: log walls, painted boards,
+#     shingle or thatch roofs; small-town brick.
+#   * North of ~53.3 N and east of the 1939 border (Masuria/former East Prussia
+#     in 1944): red brick, steep tile roofs. The pipeline selects one palette
+#     per bundle and seeds a variant per record, so it cannot give only the
+#     Masurian zone the R09/norddeutsch variants without a separate region; the
+#     `polisheast` palette therefore carries the red-brick/steep-tile family and
+#     the Masurian towns read as German brick. Reported in the R23 Notes.
+
+era = "polisheast"                    # tools/mapgen/era/polisheast.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Target lat 49.0-54.5 N, lon 19.5-24.2 E sampled along the whole rectangle
+# edge with rasterio.warp.transform (PROJ grid convergence): before snapping the
+# edge spans east 1,252,578...1,784,880 m and north 221,031...930,604 m. The
+# outward 8 km snap gives [1,248,000, 216,000, 1,792,000, 936,000]
+# (544 x 720 km = 391,680 km²). The rectangle reaches Belarus (Brest), Ukraine
+# (Lviv), Lithuania and the Kaliningrad oblast at its edges; those are outside
+# the Polish extract and stay unowned. structures.toml is the only authority for
+# a region's structure bounds (spec 0010 P2).
+bounds_m = [1248000, 216000, 1792000, 936000]   # west, south, east, north
+tier = "A"
+palette = "polisheast"                # game/assets/structures/palettes/polisheast.json
+# Ownership follows the Geofabrik Poland outline inside bounds_m (spec 0010 P7
+# follow-up). R16b (earlier) keeps its objects; foreign territory stays unowned.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# The whole-country Geofabrik Poland extract: the same pinned extract family as
+# R16b's nine voivodeships, in one file.
+extracts = ["europe/poland"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[water]
+# Opt-in water-pack inputs for this region (tools/mapgen/build_waterways.py;
+# absent table = the previous behaviour, so every earlier pack is
+# byte-identical). Reuses R18's reservoir rule: every `water=reservoir` is a
+# suspect, `keep_reservoir_names` restores the ones that existed in 1944, and
+# `exclude_names` removes post-war reservoirs that OSM maps as plain lakes.
+#
+# 1944 reservoirs in and near eastern Poland: Rożnów on the Dunajec (dam
+# 1935-41) is the only large period one inside R23's ownership area; it stays.
+# The post-war reservoirs are Zegrze on the Narew (1963), Solina on the San
+# (1968), Dobczyce on the Raba (1986), Siemianówka on the Narew (1990),
+# Włocławek on the Vistula (1970), Czorsztyn/Niedzica on the Dunajec (1997),
+# Klimkówka on the Ropa (1994) and Jeziorsko on the Warta (1986; west of the
+# extract but listed for safety). Natural Masurian/Podlasie lakes
+# (Śniardwy, Mamry, Niegocin, Wigry, Hańcza) are `natural=water`, not
+# reservoirs, and stay.
+drop_reservoirs = true
+keep_reservoir_names = ["Rożnów", "Roznow", "Jezioro Rożnowskie"]
+exclude_names = [
+  "Zegrze", "Zegrzyńskie", "Zegrzynskie",
+  "Solina", "Jezioro Solińskie", "Solinskie",
+  "Dobczyce", "Dobczyckie",
+  "Siemianówka", "Siemianowka",
+  "Włocławek", "Wloclawek", "Włocławski", "Wloclawski",
+  "Czorsztyn", "Czorsztyńskie", "Czorsztynskie", "Niedzica",
+  "Klimkówka", "Klimkowka",
+  "Jeziorsko",
+]
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

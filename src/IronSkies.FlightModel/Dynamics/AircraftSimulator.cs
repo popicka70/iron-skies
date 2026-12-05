@@ -7,6 +7,10 @@ using IronSkies.FlightModel.World;
 
 namespace IronSkies.FlightModel.Aircraft;
 
+/// <summary>External inputs for a step in a moving Earth-fixed local frame.</summary>
+public readonly record struct LocalFlightEnvironment(
+    double GeopotentialAltitude, Vec3 Gravity, Vec3 Coriolis, double GravityMagnitude);
+
 /// <summary>Derived values for HUD, validation and telemetry.</summary>
 public readonly record struct FlightTelemetry(
     double AlphaRad,
@@ -280,8 +284,8 @@ public sealed class AircraftSimulator
     }
 
     /// <summary>Expresses the current pose in a new integration frame without a teleport sweep.
-    /// Use only at a tick boundary, before Step, and only when no world-space projectiles or
-    /// released stores are active. Ground, wind and obstacles must use the new frame as well.</summary>
+    /// Use only at a tick boundary, before Step. Ground, wind and obstacles must use the new
+    /// frame; active projectiles and released stores require a persistent combat frame.</summary>
     public void ReframePose(Vec3 position, Vec3 velocity, Quat orientation)
     {
         State.Position = _lastStepPosition = position;
@@ -289,7 +293,10 @@ public sealed class AircraftSimulator
         State.Orientation = _lastStepOrientation = orientation;
     }
 
-    public void Step(Controls rawControls, double dt)
+    public void Step(Controls rawControls, double dt) => Step(rawControls, dt, null);
+
+    public void Step(Controls rawControls, double dt, LocalFlightEnvironment? environment,
+        ICombatFrame? combatFrame = null)
     {
         if (dt <= 0.0)
         {
@@ -353,7 +360,7 @@ public sealed class AircraftSimulator
         Vec3 gustEnu = TurbulenceIntensity > 0.0 ? SampleGust(dt) : Vec3.Zero;
         Vec3 airVelocityBody = vBody - q.InverseRotate(WindVelocityEnu + gustEnu);
         double airspeed = airVelocityBody.Length;
-        AtmosphereSample atm = Isa.Sample(State.AltitudeMeters);
+        AtmosphereSample atm = Isa.Sample(environment?.GeopotentialAltitude ?? State.AltitudeMeters);
         for (int i = 0; i < _engineModels.Length; i++)
         {
             double throttle = _engineThrottleOverride[i] >= 0.0
@@ -401,8 +408,7 @@ public sealed class AircraftSimulator
         double heightOverSpan = double.PositiveInfinity;
         if (d.GroundEffectStrength > 0.0 && d.WingSpanM > 0.0)
         {
-            double groundHeight = _ground.HeightAt(State.Position.X, State.Position.Y);
-            double wingHeight = DeterministicMath.Max(State.Position.Z - groundHeight, 0.0);
+            double wingHeight = DeterministicMath.Max(HeightAboveSurface(State.Position), 0.0);
             heightOverSpan = wingHeight / d.WingSpanM;
         }
 
@@ -502,7 +508,10 @@ public sealed class AircraftSimulator
         }
 
         _lastThrust = thrust;
-        forceBody += q.InverseRotate(new Vec3(0.0, 0.0, -Isa.Gravity)) * State.MassKg;
+        Vec3 acceleration = environment is { } local ? local.Gravity + local.Coriolis
+            : new Vec3(0.0, 0.0, -Isa.Gravity);
+        double gravityMagnitude = environment?.GravityMagnitude ?? Isa.Gravity;
+        forceBody += q.InverseRotate(acceleration) * State.MassKg;
 
         Vec3 omega = State.AngularVelocityBody;
         double qhat = airspeed > MinSpeedForAero ? omega.Y * d.MeanChordM / (2.0 * airspeed) : 0.0;
@@ -573,9 +582,9 @@ public sealed class AircraftSimulator
         momentBody += engineMomentBody;
 
         // Keep the stores' existing separate gravity-moment approximation.
-        momentBody += _stores.AttachedGravityMomentBody();
+        momentBody += _stores.AttachedGravityMomentBody(gravityMagnitude);
         if (_fuelMassModel is not null && _stores.AttachedMassKg > 0.0)
-            momentBody -= Vec3.Cross(center, new Vec3(0.0, 0.0, _stores.AttachedMassKg * Isa.Gravity));
+            momentBody -= Vec3.Cross(center, new Vec3(0.0, 0.0, _stores.AttachedMassKg * gravityMagnitude));
 
         double momentBeforeGear = momentBody.X;
         bool onGround = ApplyGearForces(ref forceBody, ref momentBody, c.Brake, rudder, q, omega, center);
@@ -620,9 +629,9 @@ public sealed class AircraftSimulator
         }
         _lastStepPosition = State.Position;
         _lastStepOrientation = State.Orientation;
-        _weapons.Step(c.Fire, State.Orientation, State.Position, State.VelocityEnu, _ground, dt);
+        _weapons.Step(c.Fire, State.Orientation, State.Position, State.VelocityEnu, _ground, dt, combatFrame);
         _stores.Step(c.Release, c.Jettison, State.Orientation, State.Position,
-            State.VelocityEnu, _ground, dt);
+            State.VelocityEnu, _ground, dt, combatFrame);
 
         // Weapon recoil: the fired projectiles carry momentum forward, so the airframe is
         // pushed back and, for an off-centre gun, yawed/rolled (spec 0012 step 4).
@@ -649,7 +658,7 @@ public sealed class AircraftSimulator
             }
         }
 
-        double loadFactor = State.MassKg > 0.0 ? lift / (State.MassKg * Isa.Gravity) : 0.0;
+        double loadFactor = State.MassKg > 0.0 ? lift / (State.MassKg * gravityMagnitude) : 0.0;
         Telemetry = new FlightTelemetry(
             alpha, beta, mach, loadFactor, thrust, qbar, airspeed, atm.DensityKgM3, onGround,
             buffetIntensity);
@@ -731,7 +740,7 @@ public sealed class AircraftSimulator
 
     private Vec3 SampleGust(double dt)
     {
-        double agl = State.Position.Z - _ground.HeightAt(State.Position.X, State.Position.Y);
+        double agl = HeightAboveSurface(State.Position);
         Vec3 relative = State.VelocityEnu - WindVelocityEnu;
         Vec3 axis = new Vec3(WindVelocityEnu.X, WindVelocityEnu.Y, 0.0).NormalizedOrZero();
         if (axis == Vec3.Zero)
@@ -769,15 +778,25 @@ public sealed class AircraftSimulator
         {
             Vec3 rWorld = q.Rotate(leg.ContactBody);
             Vec3 point = State.Position + rWorld;
-            double ground = _ground.HeightAt(point.X, point.Y);
-            double depth = ground - point.Z;
-            if (depth <= 0.0)
+            double penetration;
+            Vec3 up;
+            if (_ground is ICurvedGroundSurface curved)
             {
-                continue;
+                GroundContact contact = curved.ContactAt(point);
+                penetration = contact.DepthAt(point);
+                if (penetration <= 0.0)
+                    continue;
+                up = contact.Normal;
             }
-
-            Vec3 up = GearSurfaceNormal(point);
-            double penetration = depth * up.Z;
+            else
+            {
+                double ground = _ground.HeightAt(point.X, point.Y);
+                double depth = ground - point.Z;
+                if (depth <= 0.0)
+                    continue;
+                up = GearSurfaceNormal(point);
+                penetration = depth * up.Z;
+            }
             double travel = leg.MaxCompressionMeters;
             double stopStroke = BumpStopTravelFraction * travel;
             double stopCompression = DeterministicMath.Max(0.0, penetration - (travel - stopStroke));
@@ -899,6 +918,12 @@ public sealed class AircraftSimulator
     /// </summary>
     private void PreventTunnel(Vec3 previousPosition, Quat previousOrientation, bool externalPose = false)
     {
+        if (_ground is ICurvedGroundSurface curved)
+        {
+            PreventCurvedTunnel(curved, previousPosition, previousOrientation, externalPose);
+            return;
+        }
+
         double correction = 0.0;
         if (_gearPosition > 0.95 && State.Orientation.Rotate(Vec3.UnitZ).Z < 0.0)
         {
@@ -942,6 +967,59 @@ public sealed class AircraftSimulator
         {
             LastTunnelCorrectionMeters += correction;
             State.Position += Vec3.UnitZ * correction;
+        }
+    }
+
+    private double HeightAboveSurface(Vec3 point) => _ground is ICurvedGroundSurface curved
+        ? -curved.ContactAt(point).DepthAt(point)
+        : point.Z - _ground.HeightAt(point.X, point.Y);
+
+    private void PreventCurvedTunnel(ICurvedGroundSurface ground, Vec3 previousPosition,
+        Quat previousOrientation, bool externalPose)
+    {
+        GroundContact body = ground.ContactAt(State.Position);
+        Vec3 normal = body.Normal;
+        double correction = 0;
+        if (_gearPosition > 0.95 && State.Orientation.Rotate(Vec3.UnitZ).Dot(normal) < 0)
+        {
+            foreach (GearLeg leg in Definition.GearLegs)
+            {
+                Vec3 point = State.Position + State.Orientation.Rotate(leg.ContactBody);
+                GroundContact contact = ground.ContactAt(point);
+                double depth = contact.DepthAt(point);
+                double hardTravel = (1 + BumpStopTravelFraction) * leg.MaxCompressionMeters;
+                if (depth <= hardTravel || depth - hardTravel <= correction)
+                    continue;
+                if (!externalPose)
+                {
+                    Vec3 previousPoint = previousPosition + previousOrientation.Rotate(leg.ContactBody);
+                    double sweep = (point - previousPoint).Length;
+                    if (depth <= hardTravel + sweep ||
+                        depth <= ground.ContactAt(previousPoint).DepthAt(previousPoint) + sweep)
+                        continue;
+                }
+                correction = depth - hardTravel;
+                normal = contact.Normal;
+            }
+        }
+
+        double bodyDepth = body.DepthAt(State.Position);
+        if (bodyDepth > DeterministicMath.Max(0.0, (previousPosition - State.Position).Dot(body.Normal)))
+        {
+            if (bodyDepth > correction)
+            {
+                correction = bodyDepth;
+                normal = body.Normal;
+            }
+            double inwardSpeed = State.VelocityEnu.Dot(body.Normal);
+            if (inwardSpeed < 0)
+                State.VelocityEnu -= body.Normal * inwardSpeed;
+        }
+
+        if (correction > 0)
+        {
+            LastTunnelCorrectionMeters += correction;
+            State.Position += normal * correction;
         }
     }
 }

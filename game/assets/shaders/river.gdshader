@@ -33,6 +33,7 @@ uniform float ripple_strength = 0.38;
 uniform float surface_alpha = 0.90;
 uniform float shore_fade_depth = 0.65;
 uniform vec2 river_render_origin;
+uniform bool globe_source = false;
 instance uniform bool fade_to_bank_mask = false;
 instance uniform bool mapped_surface = false;
 uniform bool lod_debug = false;
@@ -40,6 +41,7 @@ uniform bool lod_debug = false;
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying vec3 bank_edges;
+varying vec2 source_pos;
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -62,6 +64,7 @@ void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
     bank_edges = CUSTOM0.xyz;
+    source_pos = CUSTOM1.xy;
 }
 
 void fragment() {
@@ -79,7 +82,7 @@ void fragment() {
     float width = max(UV.x, 1.0);
     float speed = max(UV.y, 0.0);
     // Slow turbidity variation so a long reach is not one flat colour.
-    vec2 p = world_pos.xz + river_render_origin;
+    vec2 p = globe_source ? source_pos : world_pos.xz + river_render_origin;
     float tint = 0.5 + 0.5 * value_noise(p * 0.0035);
 
     // Keep the texture frame fixed while flow varies across the bank. Rotating
@@ -177,7 +180,8 @@ void fragment() {
     if (!fade_to_bank_mask && ortho_enabled > 0.5) {
         fade = smoothstep(ortho_fade_start, ortho_fade_end, camera_distance);
         if (fade > 0.001) {
-            vec2 uv = clamp((world_pos.xz - ortho_rect.xy) / ortho_rect.zw,
+            vec2 source_relative = globe_source ? source_pos - river_render_origin : world_pos.xz;
+            vec2 uv = clamp((source_relative - ortho_rect.xy) / ortho_rect.zw,
                 vec2(0.0), vec2(1.0));
             vec3 photo = texture(ortho_tex, uv).rgb;
             body = mix(body, photo * vec3(0.78, 0.95, 1.04), fade);

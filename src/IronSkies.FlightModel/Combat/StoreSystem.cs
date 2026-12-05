@@ -279,7 +279,7 @@ public sealed class StoreSystem
     /// is not shifted (spec 0012 defers CoG travel); this applies the pitch/roll moment of
     /// the offset mass so the aircraft noses toward a heavy forward or asymmetric load.
     /// </summary>
-    public Vec3 AttachedGravityMomentBody()
+    public Vec3 AttachedGravityMomentBody(double gravity = Isa.Gravity)
     {
         Vec3 moment = Vec3.Zero;
         for (int i = 0; i < _stations.Count; i++)
@@ -298,8 +298,8 @@ public sealed class StoreSystem
 
             // r × (0, 0, m·g) = (y·m·g, −x·m·g, 0).
             moment = new Vec3(
-                moment.X + s.PositionBody.Y * mass * Isa.Gravity,
-                moment.Y - s.PositionBody.X * mass * Isa.Gravity,
+                moment.X + s.PositionBody.Y * mass * gravity,
+                moment.Y - s.PositionBody.X * mass * gravity,
                 moment.Z);
         }
 
@@ -309,7 +309,7 @@ public sealed class StoreSystem
     public void Step(
         bool release, bool jettison,
         Quat orientation, Vec3 position, Vec3 velocity,
-        IGroundSurface ground, double dt)
+        IGroundSurface ground, double dt, ICombatFrame? frame = null)
     {
         _eventCount = 0;
 
@@ -317,12 +317,12 @@ public sealed class StoreSystem
         // tick (deterministic: the same input sequence gives the same result).
         if (release && !_lastRelease)
         {
-            Release(_mode, orientation, position, velocity);
+            Release(_mode, orientation, position, velocity, frame);
         }
 
         if (jettison && !_lastJettison)
         {
-            Jettison(orientation, position, velocity);
+            Jettison(orientation, position, velocity, frame);
         }
 
         _lastRelease = release;
@@ -337,6 +337,16 @@ public sealed class StoreSystem
             }
 
             store.Age += dt;
+            if (frame is not null && store.Armed)
+            {
+                store.FuzeDelay -= dt;
+                if (store.FuzeDelay <= 0.0)
+                {
+                    Detonate(store);
+                    store.Active = false;
+                }
+                continue;
+            }
 
             // Current mass: constant before the burn, linearly decreasing during the burn
             // (constant-thrust, linearly-decreasing-mass model — the standard solid-motor
@@ -364,17 +374,18 @@ public sealed class StoreSystem
                 store.BurnRemaining -= dt;
             }
 
-            // Gravity (ENU z is up).
-            store.Velocity = new Vec3(
-                store.Velocity.X,
-                store.Velocity.Y,
-                store.Velocity.Z - Isa.Gravity * dt);
+            double altitude = store.Position.Z;
+            if (frame is null)
+                store.Velocity = new Vec3(store.Velocity.X, store.Velocity.Y,
+                    store.Velocity.Z - Isa.Gravity * dt);
+            else
+                store.Velocity += frame.Acceleration(store.Position, store.Velocity, out altitude) * dt;
 
             // Free-fall drag: a = ½ρV²·CdFreeFall·A / m, opposing the velocity.
             double speed = store.Velocity.Length;
             if (speed > 0.1)
             {
-                AtmosphereSample atm = Isa.Sample(DeterministicMath.Max(store.Position.Z, 0.0));
+                AtmosphereSample atm = Isa.Sample(DeterministicMath.Max(altitude, 0.0));
                 double dragAccel = 0.5 * atm.DensityKgM3 * speed * speed
                     * store.Store.CdFreeFall * store.Store.ReferenceAreaM2 / currentMass;
                 double factor = DeterministicMath.Max(0.0, 1.0 - dragAccel * dt / speed);
@@ -383,8 +394,17 @@ public sealed class StoreSystem
 
             store.Position += store.Velocity * dt;
 
-            double groundHeight = ground.HeightAt(store.Position.X, store.Position.Y);
-            if (store.Position.Z <= groundHeight)
+            Vec3 contact;
+            bool onGround;
+            if (frame is null)
+            {
+                double height = ground.HeightAt(store.Position.X, store.Position.Y);
+                contact = new Vec3(store.Position.X, store.Position.Y, height);
+                onGround = store.Position.Z <= height;
+            }
+            else
+                onGround = frame.TryGroundContact(store.Position, out contact);
+            if (onGround)
             {
                 if (store.Inert)
                 {
@@ -395,7 +415,7 @@ public sealed class StoreSystem
                 if (store.Store.FuzeDelaySeconds > 0.0 && !store.Armed)
                 {
                     // Delayed fuze: the store comes to rest on the ground and burns the delay.
-                    store.Position = new Vec3(store.Position.X, store.Position.Y, groundHeight);
+                    store.Position = contact;
                     store.Velocity = Vec3.Zero;
                     store.Armed = true;
                     store.FuzeDelay = store.Store.FuzeDelaySeconds;
@@ -421,7 +441,7 @@ public sealed class StoreSystem
         }
     }
 
-    private void Release(ReleaseMode mode, Quat orientation, Vec3 position, Vec3 velocity)
+    private void Release(ReleaseMode mode, Quat orientation, Vec3 position, Vec3 velocity, ICombatFrame? frame)
     {
         if (mode == ReleaseMode.Salvo)
         {
@@ -430,7 +450,7 @@ public sealed class StoreSystem
                 Station s = _stations[i];
                 while (s.Remaining > 0)
                 {
-                    Spawn(s, orientation, position, velocity);
+                    Spawn(s, orientation, position, velocity, frame);
                     s.Remaining--;
                 }
             }
@@ -444,27 +464,27 @@ public sealed class StoreSystem
             Station s = _stations[i];
             while (s.Remaining > 0 && toRelease > 0)
             {
-                Spawn(s, orientation, position, velocity);
+                Spawn(s, orientation, position, velocity, frame);
                 s.Remaining--;
                 toRelease--;
             }
         }
     }
 
-    private void Jettison(Quat orientation, Vec3 position, Vec3 velocity)
+    private void Jettison(Quat orientation, Vec3 position, Vec3 velocity, ICombatFrame? frame)
     {
         for (int i = 0; i < _stations.Count; i++)
         {
             Station s = _stations[i];
             while (s.Remaining > 0)
             {
-                Spawn(s, orientation, position, velocity);
+                Spawn(s, orientation, position, velocity, frame);
                 s.Remaining--;
             }
         }
     }
 
-    private void Spawn(Station station, Quat orientation, Vec3 position, Vec3 velocity)
+    private void Spawn(Station station, Quat orientation, Vec3 position, Vec3 velocity, ICombatFrame? frame)
     {
         FallingStore? slot = FindFreeSlot();
         if (slot is null)
@@ -474,11 +494,13 @@ public sealed class StoreSystem
 
         slot.Active = true;
         slot.Store = station.Store;
-        slot.Position = position + orientation.Rotate(station.PositionBody);
-        slot.Velocity = velocity;
+        Vec3 releasePoint = position + orientation.Rotate(station.PositionBody);
+        slot.Position = frame?.ToWorldPoint(releasePoint) ?? releasePoint;
+        slot.Velocity = frame?.ToWorldVector(velocity) ?? velocity;
         slot.Age = 0.0;
         slot.BurnRemaining = station.Store.MotorBurnSeconds;
-        slot.ThrustDir = orientation.Rotate(Vec3.UnitX);
+        Vec3 forward = orientation.Rotate(Vec3.UnitX);
+        slot.ThrustDir = frame?.ToWorldVector(forward) ?? forward;
         slot.FuzeDelay = 0.0;
         slot.Armed = false;
         slot.Inert = station.Store.IsDropTank;

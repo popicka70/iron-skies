@@ -8,6 +8,7 @@ namespace IronSkies.Game.World;
 /// <summary>Render the water-tile neighbourhood in the same frame as the terrain.</summary>
 internal sealed partial class WaterwayStreamer : Node3D
 {
+    internal GlobeRender? Globe { get; init; }
     private int _radius;
     private bool _fadeToMask;
     private const int BankBin = 128;
@@ -39,6 +40,7 @@ internal sealed partial class WaterwayStreamer : Node3D
         public required Vector2[] Uv2 { get; init; }
         public required int[] Indices { get; init; }
         public required float[] BankDistances { get; init; }
+        public float[]? Grid { get; init; }
         public QuayMesh? Quays { get; init; }
     }
 
@@ -48,6 +50,8 @@ internal sealed partial class WaterwayStreamer : Node3D
     {
         _data = data;
         _material = material;
+        if (Globe is not null)
+            _material.SetShaderParameter("globe_source", true);
         _fadeToMask = fadeToMask;
         _radius = fadeToMask ? 1 : 2;
         SetProcess(false);
@@ -109,7 +113,7 @@ internal sealed partial class WaterwayStreamer : Node3D
                 // Hand the heavy shading-array computation to a worker thread.
                 _building = _reading;
                 Vector2I key = _building;
-                _build = Task.Run(() => ComputeTileMesh(tile, _data.ReadQuays(key, tile.Vertices.Length)));
+                _build = Task.Run(() => ComputeTileMesh(tile, _data.ReadQuays(key, tile.Vertices.Length), key));
             }
 
             // A failed or out-of-range tile must not stop the queue: fall through
@@ -137,7 +141,7 @@ internal sealed partial class WaterwayStreamer : Node3D
     /// Builds the render mesh with the bank distance and flow derived from the
     /// water triangles, and a separate wall mesh for classified quay edges.
     /// </summary>
-    private static TileMesh ComputeTileMesh(WaterwayData.Tile tile, int[] quays)
+    private TileMesh ComputeTileMesh(WaterwayData.Tile tile, int[] quays, Vector2I key)
     {
         Vector3[] vertices = tile.Vertices;
         int[] indices = tile.Indices;
@@ -300,6 +304,22 @@ internal sealed partial class WaterwayStreamer : Node3D
             }
         }
 
+        QuayMesh? quayMesh = quays.Length == 0 ? null : BuildQuays(vertices, quays);
+        float[]? grid = null;
+        if (Globe is { } globe)
+        {
+            double east = key.X * WaterwayData.TileSize, north = key.Y * WaterwayData.TileSize;
+            grid = new float[renderVertices.Length * 3];
+            for (int i = 0; i < renderVertices.Length; i++)
+            {
+                grid[i * 3] = (float)(east + renderVertices[i].X);
+                grid[i * 3 + 1] = (float)(-north + renderVertices[i].Z);
+            }
+            var anchor = globe.UnitAt(east, north).Basis;
+            globe.ProjectMesh(east, north, anchor, renderVertices, outNormals);
+            if (quayMesh is not null)
+                globe.ProjectMesh(east, north, anchor, quayMesh.Vertices, quayMesh.Normals);
+        }
         return new TileMesh
         {
             Vertices = renderVertices,
@@ -308,7 +328,8 @@ internal sealed partial class WaterwayStreamer : Node3D
             Uv2 = outUv2,
             Indices = renderIndices,
             BankDistances = bankDistances,
-            Quays = quays.Length == 0 ? null : BuildQuays(vertices, quays),
+            Grid = grid,
+            Quays = quayMesh,
         };
 
         void AddEdge(int a, int b)
@@ -376,6 +397,12 @@ internal sealed partial class WaterwayStreamer : Node3D
         var mesh = new ArrayMesh();
         var bankFormat = (Mesh.ArrayFormat)((ulong)Mesh.ArrayCustomFormat.RgbFloat
             << (int)Mesh.ArrayFormat.FormatCustom0Shift);
+        if (data.Grid is { } grid)
+        {
+            arrays[(int)Mesh.ArrayType.Custom1] = grid;
+            bankFormat |= (Mesh.ArrayFormat)((ulong)Mesh.ArrayCustomFormat.RgbFloat
+                << (int)Mesh.ArrayFormat.FormatCustom1Shift);
+        }
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: bankFormat);
         var node = new MeshInstance3D
         {
@@ -414,6 +441,7 @@ internal sealed partial class WaterwayStreamer : Node3D
             });
         }
         AddChild(node);
+        Globe?.Place(node, key.X * WaterwayData.TileSize, key.Y * WaterwayData.TileSize, exactMesh: true);
         _meshes.Add(key, node);
     }
 
