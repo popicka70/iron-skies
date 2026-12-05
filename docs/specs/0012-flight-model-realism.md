@@ -133,8 +133,10 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 - **Gust model.** Three translational Dryden filters replace the equal-axis
   Gauss–Markov gust. They model a time series along the flight path, not a shared
   spatial field or the separate MIL-F-8785C angular gust gradients.
-- **CoG travel is deferred.** Moving the CoG as fuel burns changes gear and aero geometry
-  and is out of this pass; only the inertia magnitude is scaled here.
+- **CoG travel uses a fixed airframe datum.** Tank point masses change the mass
+  centre and full symmetric tensor about it. The initial fuel load anchors the
+  published diagonal tensor and makes the initial CoG coincide with the existing
+  datum. Gear, weapons, visuals and net/replay poses retain that datum.
 
 ## Remaining work
 
@@ -175,7 +177,8 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
    value and never rises above it.
 3. **Centre of gravity + fuel/inertia:** per-tank mass and arm, moving CoG and the
    resulting inertia change. This is where the reverted step 3 belongs — a mass-ratio
-   inertia scale is wrong; the real effect needs the tank geometry.
+   inertia scale is wrong; the real effect needs the tank geometry. Engine support
+   is in; tank data and per-type verification are tracked below.
 4. ~~**Propwash on the tail:** the slipstream must also raise elevator and rudder
    authority (it matters most at low speed on the takeoff roll), not just wing lift.~~
    **Done** (remaining work 4): `PropwashTailFactor` (default 0) adds
@@ -312,6 +315,7 @@ which a 2-D table is needed for the steeper rise.
 ## Changelog
 
 - 2026-12-05 — remaining work 5: deterministic 240 Hz translational Dryden gust; calm path unchanged.
+- 2026-12-05 — remaining work 3: optional fuel loading, grouped drain order and parallel-axis inertia with products of inertia; types without tank data keep the legacy path.
 - 2026-12-02 — spec created; steps 1–5 planned, step 6 deferred.
 - 2026-12-02 — step 1: wind + Gauss–Markov turbulence; air-relative α/β/q̄/Mach/thrust.
 - 2026-12-02 — step 2: adverse yaw (CnAileron), roll due to rudder (ClRudder), propeller gyroscopic precession (PropellerInertiaKgM2).

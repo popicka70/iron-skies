@@ -117,6 +117,8 @@ public static class AircraftLoader
             DisplayName = Require(dto.DisplayName, "displayName"),
             EmptyMassKg = dto.EmptyMassKg,
             FuelMassKg = dto.FuelMassKg,
+            FixedPayloadKg = dto.FixedPayloadKg,
+            FuelTanks = ParseFuelTanks(dto.FuelTanks),
             WingAreaM2 = dto.WingAreaM2,
             WingSpanM = dto.WingSpanM,
             MeanChordM = dto.MeanChordM,
@@ -196,7 +198,25 @@ public static class AircraftLoader
         };
 
         definition.Validate();
+        if (definition.FuelTanks is not null)
+            _ = new FuelMassModel(definition);
         return definition;
+    }
+
+    private static FuelTank[]? ParseFuelTanks(FuelTankDto[]? rows)
+    {
+        if (rows is null)
+            return null;
+        var tanks = new FuelTank[rows.Length];
+        for (int i = 0; i < rows.Length; i++)
+        {
+            FuelTankDto? row = rows[i];
+            if (row?.Arm is not { Length: 3 } arm)
+                throw new InvalidDataException($"fuelTanks[{i}].arm must be [x, y, z] in metres");
+            tanks[i] = new FuelTank(Require(row.Name, $"fuelTanks[{i}].name"),
+                new Vec3(arm[0], arm[1], arm[2]), row.CapacityKg, row.InitialKg ?? row.CapacityKg, row.DrainGroup);
+        }
+        return tanks;
     }
 
     private static string Require(string? value, string field) =>
@@ -436,6 +456,8 @@ internal sealed class AircraftDto
 
     public double EmptyMassKg { get; init; } = 3000.0;
     public double FuelMassKg { get; init; } = 400.0;
+    public double FixedPayloadKg { get; init; }
+    public FuelTankDto[]? FuelTanks { get; init; }
     public double WingAreaM2 { get; init; } = 22.5;
     public double WingSpanM { get; init; } = 11.2;
     public double MeanChordM { get; init; } = 2.0;
@@ -514,6 +536,15 @@ internal sealed class AircraftDto
     public double StructuralHealth { get; init; } = 1000.0;
     public WeaponDto[]? Weapons { get; init; }
     public EngineDto[]? Engines { get; init; }
+}
+
+internal sealed class FuelTankDto
+{
+    public string? Name { get; init; }
+    public double[]? Arm { get; init; }
+    public double CapacityKg { get; init; }
+    public double? InitialKg { get; init; }
+    public int DrainGroup { get; init; }
 }
 
 internal sealed class TakeoffDto

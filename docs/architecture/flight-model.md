@@ -286,6 +286,23 @@ source; estimates marked):
 Per-engine state (RPM, flamed-out) is carried by the existing multi-engine snapshot block
 (ADR-0012 addendum: the feathered byte's bit 1 is the flamed-out flag, byte-compatible).
 
+### Internal fuel mass properties
+
+Optional `fuelTanks` declare `name`, `capacityKg`, `arm: [x, y, z]` (metres,
+forward/right/down), `initialKg` (defaults to capacity) and `drainGroup` (ascending,
+equal groups drain proportionally). Initial loads sum to `fuelMassKg`. Optional
+`fixedPayloadKg` is non-burning reference load, separate from empty mass. The existing
+drop-tank-first policy runs before internal drain groups. Tank loading is reconstructed
+from total internal fuel so it needs no extra per-tank replay state.
+
+The initial-load CoG coincides with the airframe datum and its tensor is the declared
+diagonal inertia. Subtract burned fuel point masses from that reference tensor, then
+use the parallel-axis theorem to move the complete tensor to the current CoG.
+Forces and recoil use current moment arms; translation is integrated at the
+CoG but the published pose remains at the fixed datum. External stores retain their
+separate gravity-moment approximation and do not enter this internal inertia tensor.
+Aircraft without tanks keep the legacy dynamics.
+
 ## 5. Atmosphere and turbulence
 
 ISA up to 20 km: temperature lapse, pressure, density, speed of sound. The
