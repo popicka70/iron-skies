@@ -1,0 +1,54 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C20": "0589bb265cc11eb93eadcaa70c52d27c48ed408228622c8bfb6dd318d9e381a7",
+      "R3_C21": "ecd0deca6aebb288d7d97898c38a5229e762bbd32a569b030cc92b966685a18e"
+    },
+    "tiles": [
+      "R3_C20",
+      "R3_C21"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 224735122,
+      "file": "lithuania-261204.osm.pbf",
+      "region": "europe/lithuania",
+      "sha256": "3c63787704e08a66457e23f1da94fc02510856e84da075f4f78669a71d647a09"
+    },
+    {
+      "bytes": 142044682,
+      "file": "latvia-261204.osm.pbf",
+      "region": "europe/latvia",
+      "sha256": "942b345587ba5435f6d51d27028570e2f27dbcbd7383651347adae3b4180b954"
+    },
+    {
+      "bytes": 124911497,
+      "file": "estonia-261204.osm.pbf",
+      "region": "europe/estonia",
+      "sha256": "57692e3639e0c7ec5682edf166191b96688ddbdd1b51233b59995d22fa50f3cc"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 8447,
+      "file": "lithuania.poly",
+      "region": "europe/lithuania",
+      "sha256": "e39eed51feb99a540263bd825787ce14fdb0207a4b62e5439f199b49abd20f26"
+    },
+    {
+      "bytes": 4696,
+      "file": "latvia.poly",
+      "region": "europe/latvia",
+      "sha256": "bb72540002e4818f7562512bda0e7629d5c7668205e0d005fe1685baf175b712"
+    },
+    {
+      "bytes": 4293,
+      "file": "estonia.poly",
+      "region": "europe/estonia",
+      "sha256": "b3b3cd600b60c5321b1fd2090ecd3266f7a9002e5ec3f3ff9281b9759d71d6ca"
+    }
+  ]
+}

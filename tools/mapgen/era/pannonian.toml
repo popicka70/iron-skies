@@ -1,0 +1,562 @@
+# Era rules for Hungary and Slovakia, June 1944 (spec 0010 region R24).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Derived from era/czech.toml (R16a, the closest worked example); the key
+# structure is identical (TOML 1.0: inline tables stay on one line) and every
+# deviation is commented below.
+#
+# Playbook §6 and the R24 brief. One era and one palette cover both countries;
+# the palette's variants carry the regional range:
+# * Budapest: eclectic/Secession 4-6 storey stucco blocks in ochre and grey,
+#   tile and slate roofs; the 1870s-1910s ring is the period fabric.
+# * Baroque market towns (Eger, Győr, Székesfehérvár, Kecskemét): 2-3 storey
+#   ochre/cream houses under red tile.
+# * Hungarian village long houses: whitewashed, gable to the street, reed or
+#   tile roofs; the puszta tanya is an isolated farmhouse/barn range.
+# * Slovak mountain villages: timber and stone, steep shingle roofs; the
+#   Baroque mining towns (Banská Štiavnica, Kremnica) are compact 3-4 storey.
+#
+# Budapest, Győr, Székesfehérvár, Szeged, Debrecen, Košice and Bratislava were
+# damaged and rebuilt; their post-war old-street fabric stays as a stand-in
+# (Caen/R09/R10/R22/R16) and there is no ruin rule. Only the clear post-war
+# panel estates, the 1950 Ferihegy airport, the 1950s steel town Dunaújváros,
+# Paks and the post-war Bratislava/Košice industrial sites are dropped.
+#
+# Works that must stay in 1944 (the 15th Air Force oil campaign and the Slovak
+# National Uprising): Manfréd Weiss/Csepel, the Ferencváros and Rákosrendező
+# yards, Budaörs airfield, Győr Rába, the Szőny/Almásfüzitő refineries,
+# Pétfürdő, Szolnok, Bratislava Apollo, Dubnica, Banská Bystrica and Tri Duby.
+# They are kept by `man_made=works`, the named escapes below, or (for an
+# untagged hall) a pinned `keep.osm_ids` entry added after the diagnosis.
+# Nothing is invented: only the OSM fabric is drawn.
+
+region = "pannonian"            # era key (year-less), spec 0010 region id is hungary-slovakia-1944
+year = 1944
+palette = "pannonian"           # game/assets/structures/palettes/pannonian.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The 1944
+# oil/arms works, the Danube/Tisza yards and the baroque churches are targets,
+# not modern clutter.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker", "hall",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "mineshaft", "headframe", "blast_furnace", "gasometer", "crane",
+]
+military = ["bunker"]
+# Opt-in (absent = off); see era/schottisch.toml. Pinned OSM ids for genuine
+# 1944 works/hangars that carry neither a `building` class nor a name; the list
+# is filled only from the pinned PBF after the diagnosis and must be re-checked
+# on a repin.
+osm_ids = [
+  # R24: the 23 large unnamed halls of the Dubnica arms works (ZŤS / Zbrojovka
+  # site, 48.967,18.201) that `modern_halls` would otherwise drop. Measured in
+  # the 2026-12-05 `diagnose_rules.py --baseline-strip all` run; re-check on a
+  # repin. Absent/empty = off, so earlier regions are unaffected.
+  117015236, 117015396, 117015026, 178625420, 384589066, 117015144,
+  639491948, 117015432, 178625474, 117015130, 117015076, 639491974,
+  639491750, 639491748, 117015250, 117015268, 2098749608, 639491944,
+  117014928, 2098752194, 117015168, 639491754, 117015368,
+]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  # Modern river cruise ships, houseboats and botels are mapped as building
+  # footprints on the Danube (Budapest, Bratislava) and are not 1944
+  # structures; drop every area whatever its size (playbook §5.3).
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2: Budapest's eclectic/Secession ring is 4-6 storeys, so the
+# capital needs 6; the rural long house is 1-2. Panel blocks above 6 go.
+max_levels = 6
+# Only retail zones drop outright: the rebuilt Budapest/Bratislava/Košice
+# cores are mapped `landuse=commercial` in places and must stay (R04 City of
+# London lesson). Industrial landuse keeps the 1944 works; modern halls there
+# are handled by `modern_halls`.
+landuse = ["retail"]
+# Named period works inside a modern retail/commercial landuse polygon survive
+# the landuse drop (R13's escape; absent = off for earlier regions).
+landuse_keep_name_contains = [
+  "Weiss", "Manfréd", "Manfred", "Csepel", "Rába", "Raba", "MÁVAG", "Mavag",
+  "Ganz", "Láng", "Lang", "Schlick", "Nicholson", "Hofherr", "Vasmű", "Vasmu",
+  "Acélmű", "Acelmu", "Hengerde", "Kohász", "Kohasz", "Kohó", "Koho",
+  "Bánya", "Banya", "Finomító", "Finomito", "Olaj", "Nitrogén", "Nitrogen",
+  "Pétfürdő", "Petfurdo", "Szőny", "Szony", "Almásfüzitő", "Almasfuzito",
+  "Apollo", "Zbrojovka", "Škoda", "Skoda", "Dubnica", "Považské", "Povazske",
+  "ZŤS", "ZTS", "Závody ťažkého strojárstva", "Zavody tazkeho strojarstva",
+  "Strojárne", "Strojarne", "Železiarne", "Zeleziarne", "Huty", "Baňa", "Bana",
+  "Mlyny", "Cukrovar", "Pivovar", "Tehelňa", "Tehelna", "Píla", "Pila",
+  "Drevárne", "Drevarne", "Celulózka", "Celulozka", "Papierne", "Elektrárne",
+  "Elektrarne", "Hangár", "Hangar", "Letisko", "Lodenice", "Hajógyár",
+  "Hajogyar", "Téglagyár", "Teglagyar", "Szeszgyár", "Szeszgyar",
+]
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (playbook §5.3). The Hungarian and Slovak
+# panel estates are long `building=apartments|residential|yes` bars with few
+# levels; the 4-6 storey Budapest Secession blocks are inside the city core or
+# tagged `house`/`apartments` with levels. Named period works are long
+# `building=yes` halls and must not be read as slabs.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# City 2,500 m covers the Budapest/Bratislava/Košice inner ring; town 300 m
+# keeps the old village high street while the 1960s estates around it go.
+core_radius_m = { city = 2500, town = 300 }
+keep_tags = ["railway", "aeroway"]
+keep_name_contains = [
+  "Weiss", "Manfréd", "Manfred", "Csepel", "Rába", "Raba", "MÁVAG", "Mavag",
+  "Ganz", "Láng", "Lang", "Schlick", "Nicholson", "Hofherr", "Vasmű", "Vasmu",
+  "Acélmű", "Acelmu", "Hengerde", "Kohász", "Kohasz", "Kohó", "Koho",
+  "Bánya", "Banya", "Finomító", "Finomito", "Olaj", "Nitrogén", "Nitrogen",
+  "Pétfürdő", "Petfurdo", "Szőny", "Szony", "Almásfüzitő", "Almasfuzito",
+  "Apollo", "Zbrojovka", "Škoda", "Skoda", "Dubnica", "Považské", "Povazske",
+  "ZŤS", "ZTS", "Závody ťažkého strojárstva", "Zavody tazkeho strojarstva",
+  "Strojárne", "Strojarne", "Železiarne", "Zeleziarne", "Huty", "Baňa", "Bana",
+  "Mlyny", "Cukrovar", "Pivovar", "Tehelňa", "Tehelna", "Píla", "Pila",
+  "Drevárne", "Drevarne", "Celulózka", "Celulozka", "Papierne", "Elektrárne",
+  "Elektrarne", "Hangár", "Hangar", "Letisko", "Lodenice", "Hajógyár",
+  "Hajogyar", "Téglagyár", "Teglagyar", "Szeszgyár", "Szeszgyar",
+]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# The 1944 works carry `man_made=works`, a railway tag, a port/harbour landuse
+# or a period name and are protected by the escapes below.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway", "aeroway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Weiss", "Manfréd", "Manfred", "Csepel", "Rába", "Raba", "MÁVAG", "Mavag",
+  "Ganz", "Láng", "Lang", "Schlick", "Nicholson", "Hofherr", "Vasmű", "Vasmu",
+  "Acélmű", "Acelmu", "Hengerde", "Kohász", "Kohasz", "Kohó", "Koho",
+  "Bánya", "Banya", "Finomító", "Finomito", "Olaj", "Nitrogén", "Nitrogen",
+  "Pétfürdő", "Petfurdo", "Szőny", "Szony", "Almásfüzitő", "Almasfuzito",
+  "Apollo", "Zbrojovka", "Škoda", "Skoda", "Dubnica", "Považské", "Povazske",
+  "ZŤS", "ZTS", "Závody ťažkého strojárstva", "Zavody tazkeho strojarstva",
+  "Strojárne", "Strojarne", "Železiarne", "Zeleziarne", "Huty", "Baňa", "Bana",
+  "Mlyny", "Cukrovar", "Pivovar", "Tehelňa", "Tehelna", "Píla", "Pila",
+  "Drevárne", "Drevarne", "Celulózka", "Celulozka", "Papierne", "Elektrárne",
+  "Elektrarne", "Hangár", "Hangar", "Letisko", "Lodenice", "Hajógyár",
+  "Hajogyar", "Téglagyár", "Teglagyar", "Szeszgyár", "Szeszgyar",
+]
+
+[drop.new_towns]
+# Post-war new towns and growth centres (R04's mechanism; absent table = off).
+# Hungary/Slovakia have no Mark I/II new town; the panel estates are in
+# `post_war_estates`. Present and empty keeps the behaviour identical to an
+# absent table.
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Diagnosed 2 km boxes (2026-12-05). The Hungarian and Slovak
+# panel estates, the 1950s steel town and the post-war industrial sites are the
+# clean case: built on open farmland or cleared suburbs after 1945, long
+# bars/towers with levels or `apartments`, outside the old core. The old
+# village cores survive through core-only entries where a circle reaches them.
+[[drop.post_war_estates.site]]
+# Centre corrected from the brief's 47.550,19.140 to the estate itself
+# (47.538,19.146); the 1,600 m circle then covers the southern blocks too.
+name = "Budapest Újpalota"
+lat = 47.5410
+lon = 19.1460
+radius_m = 1600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Budapest Békásmegyer"
+lat = 47.6000
+lon = 19.0500
+radius_m = 1800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# Havanna-lakótelep is at 47.4387,19.1669, not the brief's 47.420,19.190
+# (2.4 km SE in Kispest); the 1,200 m circle covers the estate.
+name = "Budapest Havanna"
+lat = 47.4387
+lon = 19.1669
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The small 1960s experimental estate at 47.5428,19.0329; the old Óbuda core
+# at 47.541,19.045 is outside the 700 m circle.
+name = "Budapest Óbuda panel"
+lat = 47.5428
+lon = 19.0329
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The main Óbuda-lakókert panel estate at 47.5718,19.0157 (the brief's
+# 47.540,19.040 point only reaches the experimental estate).
+name = "Budapest Óbuda lakótelep"
+lat = 47.5718
+lon = 19.0157
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Dunaújváros"
+lat = 46.9600
+lon = 18.9300
+radius_m = 2600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Paks"
+lat = 46.5700
+lon = 18.8500
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Bratislava Petržalka"
+lat = 48.1100
+lon = 17.1100
+radius_m = 3000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The U. S. Steel Košice / VSŽ plant is at 48.616,21.199 (the brief's
+# 48.650,21.180 is 4 km north in the city); the landuse carries
+# start_date 1959-04-01.
+name = "Košice VSŽ"
+lat = 48.6160
+lon = 21.1990
+radius_m = 2800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The 1950 Ferihegy airport: drop the whole terminal/hangar/office fabric,
+# not only the five aeroway-tagged footprints (the 1944 field was Budaörs).
+name = "Budapest Ferihegy (all)"
+lat = 47.4360
+lon = 19.2550
+radius_m = 2800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The post-war Slovnaft refinery (the 1944 Apollo refinery is a different site
+# at 48.145,17.137). The circle is centred east of the period Micherova
+# villas at 48.118,17.162 so they stay; the tank belt and halls inside drop.
+name = "Bratislava Slovnaft"
+lat = 48.1180
+lon = 17.1850
+radius_m = 1700
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose terminal/hangar fabric is post-war (R04's mechanism).
+# Ferihegy opened in 1950; the 1944 Budapest field was Budaörs, which is not
+# listed. The circle drops only `aeroway=terminal|hangar` and
+# `building=hangar`; the runways/fields are not structure records.
+aeroway = ["terminal", "hangar"]
+keep_name_contains = []
+[[drop.post_war_airports.site]]
+name = "Budapest Ferihegy"
+lat = 47.4360
+lon = 19.2550
+radius_m = 2800
+keep_core_m = 0
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Budapest, Bratislava,
+# Košice, Debrecen, Szeged, Miskolc, Pécs, Győr and Szolnok still ran trams in
+# 1944 (playbook §5.3); the modern networks are a stand-in over the old streets.
+# Modern metros are `subway` and stay out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The Danube/Tisza crossings are diagnosed against the pinned extracts; the
+# same-site rebuilt decks (Elisabeth, Liberty, Southern rail, Újpest rail,
+# Mária Valéria, Komárom) are listed in `keep` by way id because OSM dates the
+# current deck after 1945. The post-war Árpád/Rákóczi/Megyeri decks drop by
+# their inherited date, or by id when no date is mapped. Way ids are from the
+# pinned extracts and must be re-checked on a repin.
+drop_structures = ["cable-stayed", "extradosed"]
+# Same-site pre-war crossings whose current OSM deck is undated or dated after
+# 1945 (every Budapest bridge was blown in January 1945; the game date is
+# before). Ids from the pinned extracts; re-check on a repin.
+keep = [
+  # Széchenyi Chain Bridge (1849)
+  6064697, 156974370, 172699280, 463836162, 463836166, 1360894869,
+  # Margaret Bridge (1876)
+  15011065, 19109629, 23997085, 54050597, 63792335, 108520174, 131450095,
+  # Liberty/Franz Joseph Bridge (1896)
+  4381354, 54236652, 1384399137,
+  # Elisabeth Bridge (1903; the 1964 deck is on the same site)
+  165691542, 293201859, 485689912, 581325727, 1346291144,
+  # Horthy/Petőfi Bridge (1937)
+  7988817, 24268940, 32897479, 370571473, 370571474, 662997155,
+  # Southern (Déli összekötő) rail bridge (1877)
+  8049436, 8049438, 8049440, 8049442, 8049444,
+  # Újpest rail bridge (1896)
+  14518589, 687182867, 954122915,
+  # Gubacsi Bridge (1924)
+  25827914, 25827937,
+  # Esztergom Mária Valéria (1895)
+  26490814, 30453541, 1331664071,
+  # Komárom road (Erzsébet, 1892) and rail bridges
+  27837457, 251645252, 836471515,
+  # Szolnok period Tisza crossings (1932 road and the rail bridge)
+  570503235, 113619407,
+  # Bratislava Starý most (1890, rebuilt 1946 on the same piers)
+  253693880, 309710782, 1147196261,
+]
+drop = [
+  # Árpád Bridge, Budapest (completed 1950; no OSM date)
+  27834269, 29268798, 58507826, 63792257, 63792325, 695757975,
+  131564193, 136226449, 503803715, 549803971, 554921377, 554921378,
+  813687068,
+  # Most Apollo, Bratislava (2005)
+  46689592, 59577497, 1147196265, 1194096017, 1194096018,
+  # Kiskörei Tisza-híd (Kisköre dam/lake, 1973)
+  354070587,
+  # Szolnok Szent István híd (post-war Route 4 crossing)
+  114432157,
+  # Dunaújváros Danube bridges (1960s; the steel town itself is dropped)
+  91784636, 1207647712,
+]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+# Playbook §5.2 Eastern Europe: 0.10, so the sparse Great Plain villages and
+# the puszta tanya ranges are not erased by a dense-town threshold.
+built_fraction = 0.10
+# Playbook §5.2 Eastern Europe radii 300/600/1000/2500; the capitals and the
+# regional cities get their own radii by name. Budapest's 5 km covers the
+# 1870s-1910s ring; Bratislava and Košice likewise.
+settlement_radius_m = { hamlet = 300, village = 600, town = 1000, city = 2500 }
+settlement_radius_names = { Budapest = 5000, Debrecen = 2500, Szeged = 2500, Miskolc = 2500, "Pécs" = 2200, Pecs = 2200, "Győr" = 2200, Gyor = 2200, "Nyíregyháza" = 2000, Nyiregyhaza = 2000, "Kecskemét" = 2000, Kecskemet = 2000, "Székesfehérvár" = 2000, Szekesfehervar = 2000, Szombathely = 2000, Szolnok = 2000, "Tatabánya" = 2000, Tatabanya = 2000, "Kaposvár" = 1800, Kaposvar = 1800, "Békéscsaba" = 1800, Bekescsaba = 1800, "Veszprém" = 1800, Veszprem = 1800, Zalaegerszeg = 1800, Sopron = 1800, Eger = 1800, Nagykanizsa = 1600, "Dunaújváros" = 2000, Dunaujvaros = 2000, "Hódmezővásárhely" = 1600, Hodmezovasarhely = 1600, "Salgótarján" = 1600, Salgotarjan = 1600, "Baja" = 1500, Esztergom = 1500, "Szekszárd" = 1500, Szekszard = 1500, "Gyöngyös" = 1400, Gyongyos = 1400, "Bratislava" = 3500, "Košice" = 3000, Kosice = 3000, "Prešov" = 2200, Presov = 2200, "Žilina" = 2000, Zilina = 2000, Nitra = 2000, "Banská Bystrica" = 2000, "Banska Bystrica" = 2000, Trnava = 1800, Martin = 1800, "Trenčín" = 1800, Trencin = 1800, Poprad = 1800, Prievidza = 1600, Zvolen = 1600, "Považská Bystrica" = 1600, "Povazska Bystrica" = 1600, Michalovce = 1600, "Nové Zámky" = 1600, "Nove Zamky" = 1600, "Spišská Nová Ves" = 1600, "Spisska Nova Ves" = 1600, "Komárno" = 1600, Komarno = 1600, Levice = 1500, "Humenné" = 1500, Humenne = 1500, Bardejov = 1500, "Liptovský Mikuláš" = 1500, "Liptovsky Mikulas" = 1500, "Ružomberok" = 1500, Ruzomberok = 1500, "Piešťany" = 1500, Piestany = 1500, "Lučenec" = 1500, Lucenec = 1500, "Topoľčany" = 1500, Topolcany = 1500, "Dubnica nad Váhom" = 1500, "Banská Štiavnica" = 1500, "Banska Stiavnica" = 1500, "Kremnica" = 1400, "Levoča" = 1400, Levoca = 1400, "Kežmarok" = 1400, Kezmarok = 1400 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes, reused for the 1944 airfields and works outside
+# the 1975 built-up mask (Budaörs, Tri Duby, the rural works annexes and named
+# puszta tanya farmsteads). Absent keys = off.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+keep_name_contains = [
+  "Hangar", "Airfield", "Aerodrome", "Repülőtér", "Repuloter", "Letisko",
+  "Weiss", "Manfréd", "Manfred", "Csepel", "Rába", "Raba", "MÁVAG", "Mavag",
+  "Ganz", "Láng", "Lang", "Schlick", "Nicholson", "Hofherr", "Vasmű", "Vasmu",
+  "Acélmű", "Acelmu", "Hengerde", "Kohász", "Kohasz", "Kohó", "Koho",
+  "Bánya", "Banya", "Finomító", "Finomito", "Olaj", "Nitrogén", "Nitrogen",
+  "Pétfürdő", "Petfurdo", "Szőny", "Szony", "Almásfüzitő", "Almasfuzito",
+  "Apollo", "Zbrojovka", "Škoda", "Skoda", "Dubnica", "Považské", "Povazske",
+  "ZŤS", "ZTS", "Závody ťažkého strojárstva", "Zavody tazkeho strojarstva",
+  "Strojárne", "Strojarne", "Železiarne", "Zeleziarne", "Huty", "Baňa", "Bana",
+  "Tanya", "Puszta",
+]
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). The Budapest/Bratislava/Košice conurbations are continuous
+# fabric beyond every `place=city` radius; thresholds are R04's clean
+# separation (0.30 town / 0.50 city); only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 Eastern Europe caps: 50/30/20/6 per hectare. Budapest's dense
+# inner ring is a city and stays below 50; the Great Plain villages keep 20.
+max_per_ha = { city = 50, town = 30, village = 20, rural = 6 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here.
+
+[archetypes.house]
+# The Hungarian village long house: whitewashed stucco, gable to the street,
+# 35-50° tile or reed roof; the Slovak mountain variant is steeper and shingled
+# (the palette carries the timber/shingle variant).
+eave_m = 4.2
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [35, 50]
+
+[archetypes.townhouse]
+# The Budapest/Bratislava/Košice 4-6 storey eclectic/Secession block and the
+# baroque market-town row: stucco, 12 m to the eaves, tile/slate/mansard.
+eave_m = 12.0
+roofs = ["gable", "hip", "mansard", "gable"]
+pitch = [30, 45]
+
+[archetypes.apartment]
+# The 4-6 storey Secession/1930s urban block; pale stucco, shallow hip/gable or
+# flat. The post-war panel bar is caught by `modern_slabs`, not by this table.
+eave_m = 15.0
+roofs = ["hip", "gable", "flat", "mansard"]
+pitch = [30, 42]
+
+[archetypes.farmhouse]
+# The puszta tanya / Great Plain farm: a single-storey whitewashed house-barn
+# range under a 35-50° reed or tile roof, not the alpine low pitch.
+eave_m = 3.6
+roofs = ["gable", "half_hip", "gable", "hip"]
+pitch = [35, 50]
+
+[archetypes.barn]
+# The separate barn/hay shed of a tanya or village farm; tile, reed or shingle.
+eave_m = 4.0
+roofs = ["gable", "half_hip", "gable"]
+pitch = [35, 50]
+
+[archetypes.shed]
+eave_m = 2.8
+roofs = ["shed", "gable", "flat"]
+pitch = [15, 30]
+
+[archetypes.church]
+# Hungarian/Slovak parish churches: whitewashed or stone nave, steep tile or
+# shingle roof, often a baroque tower.
+eave_m = 12.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.church_tower]
+# The baroque tower crown and the Slovak shingle spire; `spire`/`pyramid` give
+# the octagonal crown.
+eave_m = 26.0
+roofs = ["spire", "pyramid", "spire", "flat"]
+pitch = [65, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.abbey]
+eave_m = 15.0
+roofs = ["gable", "hip"]
+pitch = [40, 50]
+
+[archetypes.castle]
+eave_m = 12.0
+roofs = ["flat", "hip"]
+pitch = [35, 50]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [40, 55]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [40, 52]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The Csepel/Rába/Apollo/Dubnica works, the Danube mills and the 1944
+# refineries: long brick/concrete sheds, sawtooth, gable or flat.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+# The Budapest/Bratislava station: brick/stone train shed and offices, low
+# hip/tile roof.
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 28.0
+roofs = ["pyramid", "flat"]
+pitch = [35, 45]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+# The Great Plain windmill: a tall timber/stone tower with a pyramidal cap.
+eave_m = 10.0
+roofs = ["pyramid", "flat"]
+pitch = [45, 60]
+
+[archetypes.chimney]
+eave_m = 38.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1).
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

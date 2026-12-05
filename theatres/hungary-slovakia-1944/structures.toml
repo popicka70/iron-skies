@@ -1,0 +1,90 @@
+# World structures inputs for hungary-slovakia-1944 (spec 0010 region R24).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R24 is Hungary and Slovakia in June 1944: Budapest and the 15th Air Force oil
+# campaign targets (Csepel/Manfréd Weiss, the Ferencváros and Rákosrendező
+# yards, Budaörs airfield, Buda Castle and the Pest inner city), the Danube
+# industrial towns (Győr Rába, Szőny and Almásfüzitő refineries, Pétfürdő),
+# Szolnok's Tisza crossing, Bratislava's Apollo refinery, the Dubnica arms
+# works, the Slovak National Uprising centres Banská Bystrica and Tri Duby, and
+# the Baroque market towns, Hungarian village long houses, puszta tanya
+# farmsteads and Slovak mountain/mining villages.
+#
+# Extracts: Geofabrik's Hungary and Slovakia extracts, in that order. Austria,
+# Czechia, Poland, Ukraine, Romania, Serbia, Croatia and Slovenia are not in
+# the extracts and stay unowned (reported in the R24 Notes).
+#
+# Architectural region: `pannonian` - Budapest eclectic/Secession 4-6 storey
+# stucco blocks in ochre and grey with tile and slate roofs; Baroque market
+# towns (Eger, Győr); Hungarian village long houses (whitewashed, gable to the
+# street, reed/tile roofs); puszta tanya farmsteads; Slovak mountain villages
+# (timber and stone, steep shingle roofs) and Baroque mining towns. Era and
+# palette keys are year-less: `pannonian`.
+
+era = "pannonian"                     # tools/mapgen/era/pannonian.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Covers lat 45.7-49.7 N, lon 16.1-22.9 E: the projected extent before
+# snapping is east 1,181,237...1,820,973 m, north -213,960...380,183 m, sampled
+# along the whole rectangle edge with rasterio.warp.transform (grid
+# convergence; 128 samples per edge). The snapped rectangle reaches 44.4060 N /
+# 24.8904 E at its south-east corner and 51.0394 N at its north edge; ownership
+# inside the extract outlines keeps the extra area empty.
+# structures.toml is the only authority for a region's structure bounds
+# (spec 0010 P2).
+bounds_m = [1176000, -216000, 1824000, 384000]   # west, south, east, north
+tier = "A"
+palette = "pannonian"                 # game/assets/structures/palettes/pannonian.json
+# Ownership follows the Geofabrik outlines of the extracts inside bounds_m (spec
+# 0010 P7 follow-up). Austria, Czechia, Poland, Ukraine, Romania, Serbia,
+# Croatia and Slovenia stay unowned.
+ownership = "extracts"
+
+[water]
+# Opt-in water-pack inputs (tools/mapgen/build_waterways.py; absent table =
+# the previous behaviour, so every earlier pack is byte-identical).
+#
+# 1944 water only. Every post-war reservoir/lake is dropped: the 1992
+# Gabčíkovo scheme (Hrušov/Čunovo reservoir), Lake Tisza/Kisköre (1973),
+# Liptovská Mara (1975), Orava (1953), Zemplínska šírava (1965), Ružín,
+# Domaša, Nosice, Kráľová, Žilina, Kozmálovce, Želiezovce and Tiszalök. The
+# `[water]` table is shared with R18 (Mediterranean islands).
+# `drop_reservoirs` removes every `water=reservoir` area except the named
+# historical Banská Štiavnica tajchy (18th-century mining reservoirs, water in
+# 1944); `exclude_names` catches the ones mapped as plain lakes; the
+# `exclude_way_names` (R24 addition) drops the 1992 Gabčíkovo headrace and
+# tailrace, which OSM maps as `waterway=canal` with no start_date.
+drop_reservoirs = true
+keep_reservoir_names = ["Počúvadliansky tajch", "Veľký Richňavský tajch",
+                        "Malý Richňavský tajch"]
+exclude_names = [
+  "Tisza-tó", "Kiskörei", "Tiszalök", "Liptovská Mara", "Szentmáriai",
+  "Oravská priehrada", "Árvai", "Zemplínska šírava", "Zempléni Széles",
+  "Ružín", "Domaša", "Nosice", "Kozmálovce", "Želiezovce", "Kráľová",
+  "Žilina", "Zdrž Hrušov", "Vodná nádrž Hrušov", "Hrušov Reservoir",
+  "Körtvélyesi", "Malé Čunovo",
+]
+exclude_way_names = [
+  "Derivačný kanál", "Prívodný kanál", "Odpadový kanál",
+  "Gabčíkovské rameno",
+]
+
+[osm]
+provider = "geofabrik"
+# Hungary first, then Slovakia; every object is emitted once by its
+# representative point inside these two outlines.
+extracts = ["europe/hungary",
+            "europe/slovakia"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
