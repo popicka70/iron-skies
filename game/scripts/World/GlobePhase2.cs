@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
 using static IronSkies.FlightModel.Math.DeterministicMath;
@@ -144,6 +145,168 @@ internal static class GlobePhase2
         GD.Print(FormattableString.Invariant(
             $"[globe-golden] aircraft={aircraft} runway={NormandyRunway} terrain={RunwayHash} datum={GlobeDatum.PayloadHash} distance={run.Flight.GroundTrackMetres:F3}m tick={run.Tick} hash={run.Flight.StateHash(run.Sim.State):X16}"));
         return true;
+    }
+
+    internal static bool TakeoffGap()
+    {
+        string directory = TheatreCatalog.Directory(TheatreCatalog.DefaultId);
+        VerifyFile($"{directory}/meta.json", MetaHash, normalizeNewlines: true);
+        VerifyFile($"{directory}/heightmap.r16", RunwayHash);
+        AircraftDefinition definition = LoadAircraft(Spitfire);
+        IGroundSurface ground = new AirfieldSurface(Heightmap.Load(directory));
+        double startHeight = ground.HeightAt(Airfield.East, StartNorth);
+        Geodetic ellipsoid = GlobeRender.Datum.ToEllipsoidal(
+            Unproject(Origin.Easting + Airfield.East, Origin.Northing + StartNorth, startHeight));
+        double undulation = GlobeRender.Datum.Undulation(
+            ellipsoid.Latitude, ellipsoid.Longitude);
+        double latitudeGravity = GlobeDatum.NormalGravity(ellipsoid.Latitude, ellipsoid.Height);
+        double latitude = ellipsoid.Latitude / Degrees;
+        double geopotential = GlobeDatum.GeopotentialAltitude(
+            ellipsoid.Latitude, startHeight, undulation);
+        AtmosphereSample flatIsa = Isa.Sample(startHeight);
+        AtmosphereSample globeIsa = Isa.Sample(geopotential);
+        double minimumHeight = startHeight, maximumHeight = startHeight;
+        double minimumGrade = double.PositiveInfinity, maximumGrade = double.NegativeInfinity;
+        double minimumCrossfall = double.PositiveInfinity, maximumCrossfall = double.NegativeInfinity;
+        for (double north = StartNorth; north <= StartNorth + 620; north += 10)
+        {
+            double h = ground.HeightAt(Airfield.East, north);
+            minimumHeight = Min(minimumHeight, h);
+            maximumHeight = Max(maximumHeight, h);
+            double grade = ground.HeightAt(Airfield.East, north + 0.5)
+                - ground.HeightAt(Airfield.East, north - 0.5);
+            double crossfall = ground.HeightAt(Airfield.East + 0.5, north)
+                - ground.HeightAt(Airfield.East - 0.5, north);
+            minimumGrade = Min(minimumGrade, grade);
+            maximumGrade = Max(maximumGrade, grade);
+            minimumCrossfall = Min(minimumCrossfall, crossfall);
+            maximumCrossfall = Max(maximumCrossfall, crossfall);
+        }
+        GD.Print(FormattableString.Invariant(
+            $"[globe-gap-input] east={Airfield.East:F0}m north={StartNorth:F0}m msl={startHeight:F6}m ellipsoid={ellipsoid.Height:F6}m geoid={undulation:F6}m latitude={latitude:F6}deg gravity={latitudeGravity:F9}m/s2 flatGravity={Isa.Gravity:F9}m/s2"));
+        GD.Print(FormattableString.Invariant(
+            $"[globe-gap-atmosphere] flatAltitude={flatIsa.AltitudeMeters:F9}m globeAltitude={globeIsa.AltitudeMeters:F9}m flatDensity={flatIsa.DensityKgM3:F12}kg/m3 globeDensity={globeIsa.DensityKgM3:F12}kg/m3 flatTemperature={flatIsa.TemperatureK:F9}K globeTemperature={globeIsa.TemperatureK:F9}K"));
+        GD.Print(FormattableString.Invariant(
+            $"[globe-gap-runway] heightMin={minimumHeight:F6}m heightMax={maximumHeight:F6}m gradeMin={minimumGrade:F9} gradeMax={maximumGrade:F9} crossfallMin={minimumCrossfall:F9} crossfallMax={maximumCrossfall:F9}"));
+        var contactSurface = new GlobeContactSurface(Origin.Easting, Origin.Northing,
+            ground, GlobeRender.Datum);
+        foreach (double north in new[] { StartNorth, StartNorth + 300, StartNorth + 615 })
+        {
+            double eastRise = ground.HeightAt(Airfield.East + 0.5, north)
+                - ground.HeightAt(Airfield.East - 0.5, north);
+            double northRise = ground.HeightAt(Airfield.East, north + 0.5)
+                - ground.HeightAt(Airfield.East, north - 0.5);
+            Geodetic point = GlobeRender.Datum.ToEllipsoidal(Unproject(
+                Origin.Easting + Airfield.East, Origin.Northing + north,
+                ground.HeightAt(Airfield.East, north)));
+            Utm grid = Project(point);
+            Frame frame = Tangent(point, grid.Convergence);
+            GroundContact contact = contactSurface.AtGrid(Airfield.East, north);
+            Vec3 curvedNormal = frame.ToLocalVector(contact.Normal);
+            Vec3 planeNormal = new Vec3(-eastRise, -northRise, 1).NormalizedOrZero();
+            GD.Print(FormattableString.Invariant(
+                $"[globe-gap-contact] north={north:F3}m pointError={(contact.Point - frame.Origin).Length:F9}m normalError={(curvedNormal - planeNormal).Length:F9} curvedNormal={curvedNormal} planeNormal={planeNormal}"));
+        }
+
+        RunGap("globe", definition, ground, new GlobeFlightDiagnostics(TrackGrid: true));
+        RunGap("globe-seed-0", definition, ground, new GlobeFlightDiagnostics(TrackGrid: true), 0);
+        RunGap("flat-gravity", definition, ground,
+            new GlobeFlightDiagnostics(FlatGravity: true, TrackGrid: true));
+        RunGap("no-coriolis", definition, ground,
+            new GlobeFlightDiagnostics(NoCoriolis: true, TrackGrid: true));
+        RunGap("flat-atmosphere", definition, ground,
+            new GlobeFlightDiagnostics(FlatAtmosphere: true, TrackGrid: true));
+        RunGap("flat-contact", definition, ground,
+            new GlobeFlightDiagnostics(FlatContact: true, TrackGrid: true));
+        RunGap("flat-spawn", definition, ground,
+            new GlobeFlightDiagnostics(FlatSpawn: true, TrackGrid: true));
+        RunGap("flat-g-no-coriolis", definition, ground, new GlobeFlightDiagnostics(
+            FlatGravity: true, NoCoriolis: true, TrackGrid: true));
+        RunGap("flat-g-no-coriolis-altitude", definition, ground, new GlobeFlightDiagnostics(
+            FlatGravity: true, NoCoriolis: true, FlatAtmosphere: true, TrackGrid: true));
+        RunGap("flat-g-no-coriolis-altitude-contact", definition, ground, new GlobeFlightDiagnostics(
+            FlatGravity: true, NoCoriolis: true, FlatAtmosphere: true,
+            FlatContact: true, TrackGrid: true));
+        RunGap("flat-environment", definition, ground, new GlobeFlightDiagnostics(
+            FlatGravity: true,
+            NoCoriolis: true,
+            FlatAtmosphere: true,
+            FlatContact: true,
+            FlatSpawn: true,
+            TrackGrid: true));
+        RunGap("flat-plane", definition, ground, diagnostics: null);
+        GD.Print("[globe-gap] COMPLETE");
+        return true;
+    }
+
+    private sealed record GapSnapshot(
+        int Tick, double PathM, double GridPathM, double GridProgressM, double EastM,
+        double NorthM, double AltitudeMsl, double AglM, double SpeedMs, double VerticalMs,
+        bool OnGround, ulong Hash);
+
+    private static void RunGap(
+        string name, AircraftDefinition definition, IGroundSurface ground,
+        GlobeFlightDiagnostics? diagnostics, ulong seed = 0x1F2E3D4C5B6A7988UL)
+    {
+        AircraftState state = AircraftState.CreateOnGround(
+            definition, ground.HeightAt(Airfield.East, StartNorth),
+            eastMeters: Airfield.East, northMeters: StartNorth);
+        GlobeFlight? flight = diagnostics is { } options
+            ? new GlobeFlight(Origin, ground, state, definition, airborne: false,
+                diagnostics: options)
+            : null;
+        var sim = new AircraftSimulator(
+            definition, state, flight ?? ground, randomSeed: seed);
+        var pilot = new TakeoffPilot(definition);
+        double path = 0;
+        GapSnapshot? finish = null;
+        GapSnapshot? tick5123 = null;
+        GapSnapshot? tick5141 = null;
+        double previousEast = state.Position.X, previousNorth = state.Position.Y;
+        for (int tick = 1; tick <= 5200; tick++)
+        {
+            Controls controls = pilot.Compute(state, sim.Telemetry, Dt);
+            if (flight is not null)
+                flight.Step(sim, controls, Dt);
+            else
+                sim.Step(controls, Dt);
+            path += Math.Sqrt(
+                (state.Position.X - previousEast) * (state.Position.X - previousEast)
+                + (state.Position.Y - previousNorth) * (state.Position.Y - previousNorth));
+            previousEast = state.Position.X;
+            previousNorth = state.Position.Y;
+            double agl = flight?.HeightAboveGround
+                ?? state.Position.Z - ground.HeightAt(state.Position.X, state.Position.Y);
+            GapSnapshot snapshot = new(
+                tick,
+                flight?.GroundTrackMetres ?? path,
+                flight?.GridTrackMetres ?? path,
+                state.Position.Y - StartNorth,
+                state.Position.X,
+                state.Position.Y,
+                state.Position.Z,
+                agl,
+                sim.Telemetry.SpeedMs,
+                state.VelocityEnu.Z,
+                sim.Telemetry.OnGround,
+                flight?.StateHash(state) ?? state.StateHash());
+            if (finish is null && !sim.Telemetry.OnGround && agl > 15
+                && sim.Telemetry.SpeedMs >= pilot.RotateSpeedMs && state.VelocityEnu.Z > 0)
+                finish = snapshot;
+            if (tick == 5123)
+                tick5123 = snapshot;
+            if (tick == 5141)
+                tick5141 = snapshot;
+        }
+        PrintGapSnapshot(name, finish is null ? "never" : "finish", finish ?? tick5141!);
+        PrintGapSnapshot(name, "tick-5123", tick5123!);
+        PrintGapSnapshot(name, "tick-5141", tick5141!);
+    }
+
+    private static void PrintGapSnapshot(string name, string point, GapSnapshot snapshot)
+    {
+        GD.Print(FormattableString.Invariant(
+            $"[globe-gap] variant={name} point={point} tick={snapshot.Tick} path={snapshot.PathM:F9}m gridPath={snapshot.GridPathM:F9}m gridProgress={snapshot.GridProgressM:F9}m east={snapshot.EastM:F6}m north={snapshot.NorthM:F6}m msl={snapshot.AltitudeMsl:F6}m agl={snapshot.AglM:F6}m speed={snapshot.SpeedMs:F6}m/s vertical={snapshot.VerticalMs:F6}m/s ground={snapshot.OnGround} hash={snapshot.Hash:X16}"));
     }
 
     private static void VerifyFile(string path, string hash, bool normalizeNewlines = false)

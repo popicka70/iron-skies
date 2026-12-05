@@ -600,7 +600,7 @@ public partial class Main : Node3D
         }
 
         if (HasUserFlag("--globe-phase2-check") || HasUserFlag("--globe-replay-hash")
-            || HasUserFlag("--globe-takeoff-golden"))
+            || HasUserFlag("--globe-takeoff-golden") || HasUserFlag("--globe-takeoff-gap"))
         {
             _quitAfterInit = true;
             bool pass = false;
@@ -608,7 +608,9 @@ public partial class Main : Node3D
             {
                 pass = HasUserFlag("--globe-phase2-check") ? GlobePhase2.Check()
                     : HasUserFlag("--globe-replay-hash") ? GlobePhase2.Replay()
-                    : GlobePhase2.Golden(ReadUserOption("--aircraft") ?? "spitfire-mk9");
+                    : HasUserFlag("--globe-takeoff-golden")
+                        ? GlobePhase2.Golden(ReadUserOption("--aircraft") ?? "spitfire-mk9")
+                        : GlobePhase2.TakeoffGap();
             }
             finally
             {
