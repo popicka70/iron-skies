@@ -1128,6 +1128,22 @@ class EraDefaultsTests(unittest.TestCase):
                      "Ajaccio"):
             self.assertGreaterEqual(
                 era["ghsl"]["settlement_radius_names"][name], 2000)
+        # R18 bridges: the A18/A19/A20 decks drop with the motorway class, the
+        # SS131 dual carriageways with the one-way-trunk rule, and the one
+        # undated Nuorese trunk-link ramp that OSM tags `oneway=no` is listed.
+        self.assertIn(27277867, era["bridges"]["drop"])
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "highway": "trunk_link", "oneway": "no"},
+            era, 27277867)[2], "bridge_drop")
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "highway": "trunk", "oneway": "yes"},
+            era, 1)[2], "dual_carriageway")
+        self.assertEqual(net.classify_way(
+            {"bridge": "viaduct", "highway": "motorway"}, era, 2)[2],
+            "drop:motorway")
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "railway": "narrow_gauge", "start_date": "C19"},
+            era, 3)[:1], ("narrow_gauge",))
 
         palette = json.loads(
             (ROOT / "game/assets/structures/palettes/insulare.json").read_text())

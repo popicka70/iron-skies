@@ -342,13 +342,18 @@ drop_tags = { highspeed = "yes" }
 
 [bridges]
 # See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
-# The period railway viaducts and the old road bridges stay; the post-war
-# motorway viaducts drop with the motorway class and the SS131 upgrades are
-# listed by id below. There is no Messina bridge; the 1955 Strait pylons are not
-# mapped as structures. Undated post-war decks with no predecessor are listed
-# by id (the inverse of `[bridges] keep`; absent = off).
+# There is no Messina bridge; the 1955 Strait pylons are not mapped as
+# structures (0 bridge ways in the 38.22,15.60 box). The A18/A19/A20 motorway
+# viaducts (Bordonaro, Camaro, Calorende, Saponara, Divieto, Racinazzi, ...)
+# drop with the motorway class, and the SS131 dual-carriageway viaducts drop
+# with the one-way-trunk rule. The period railway viaducts and the old stone
+# road bridges stay (Corsica's Pont du Vecchio, Pont Eiffel C19, Ponte Leccia
+# C17, the Sicilian rail viaducts and Ponte Camaro). One undated SS131
+# Diramazione Centrale Nuorese trunk-link deck at 40.72,9.67 is tagged
+# `oneway=no`, so the dual-carriageway rule misses it; it is an interchange
+# ramp with no 1944 predecessor and is listed by id.
 drop_structures = ["cable-stayed", "extradosed"]
-drop = []
+drop = [27277867]
 
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
