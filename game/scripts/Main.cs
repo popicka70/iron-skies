@@ -5451,7 +5451,7 @@ public partial class Main : Node3D
         if (_globe)
         {
             _renderOrigin.Globe = new GlobeRender(_heightmap.Meta.Origin, HasUserFlag("--globe-horizon"));
-            GD.Print("[globe] EPSG:32630 source, WGS84 ellipsoid; prototype assumes zero geoid undulation");
+            GD.Print($"[globe] EPSG:32630 source, WGS84 ellipsoid; EGM2008 payload {GlobeDatum.PayloadHash}");
         }
         // All static world geometry shares one parent. A floating-origin rebase
         // moves this node instead of touching every mesh or instance.

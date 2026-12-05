@@ -24,7 +24,7 @@ internal sealed class GlobeFlight : IGroundSurface
         _ground = ground;
         _normalGravity = normalGravity;
         var p = world.GeodeticAt(state.Position.X, state.Position.Y, state.Position.Z);
-        _height = p.Height;
+        _height = state.Position.Z;
         _position = ToEcef(p);
         _startSurface = ToEcef(p with { Height = 0 });
         _gridFrame = Tangent(p, Project(p).Convergence);
@@ -62,9 +62,9 @@ internal sealed class GlobeFlight : IGroundSurface
         _velocity = _integrationFrame.ToEcefVector(sim.State.VelocityEnu);
         StoreAttitude(_integrationFrame, sim.State.Orientation);
         var p = FromEcef(_position);
-        _height = p.Height;
         _gridFrame = Tangent(p, Project(p).Convergence);
         sim.State.Position = _world.GridAt(p);
+        _height = sim.State.Position.Z;
         sim.State.VelocityEnu = _gridFrame.ToLocalVector(_velocity);
         sim.State.Orientation = AttitudeIn(_gridFrame);
     }
@@ -79,7 +79,7 @@ internal sealed class GlobeFlight : IGroundSurface
             Geodetic p = FromEcef(_integrationFrame.ToEcef(new Vec3(east, north, up)));
             Vec3 grid = _world.GridAt(p);
             double height = _ground.HeightAt(grid.X, grid.Y);
-            up = _integrationFrame.ToLocal(ToEcef(p with { Height = height })).Z;
+            up = _integrationFrame.ToLocal(ToEcef(_world.GeodeticAt(grid.X, grid.Y, height))).Z;
         }
         return up;
     }

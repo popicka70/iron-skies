@@ -9,8 +9,8 @@ internal static class GlobeGeodesy
 {
     internal const double Degrees = Math.PI / 180;
     internal const double A = 6378137;
-    private const double F = 1 / 298.257223563;
-    private const double E2 = F * (2 - F);
+    internal const double F = 1 / 298.257223563;
+    internal const double E2 = F * (2 - F);
     private const double N = F / (2 - F);
     private const double N2 = N * N, N3 = N2 * N, N4 = N3 * N, N5 = N4 * N, N6 = N5 * N;
     private const double K0 = 0.9996;
@@ -19,10 +19,10 @@ internal static class GlobeGeodesy
     private const double GridRadius = K0 * A / (1 + N) * (1 + N2 / 4 + N4 / 64 + N6 / 256);
     private static readonly double E = Math.Sqrt(E2);
     private static readonly double SinMeridian = Math.Sin(Meridian), CosMeridian = Math.Cos(Meridian);
-    private static readonly double MaxLatitudeTangent = Math.Tan(85 * Degrees);
-    private static readonly double MaxLongitudeTangent = Math.Tan(55 * Degrees);
+    private const double MaxLatitudeTangent = 11.430052302761348;
+    private const double MaxLongitudeTangent = 1.4281480067421144;
 
-    // Sixth-order Krüger series (Karney, Transverse Mercator with an accuracy of a few nanometers).
+    // Sixth-order Krüger series (Karney, Transverse Mercator).
     private static readonly double[] Alpha =
     {
         N/2 - 2*N2/3 + 5*N3/16 + 41*N4/180 - 127*N5/288 + 7891*N6/37800,
@@ -60,8 +60,8 @@ internal static class GlobeGeodesy
 
     internal static Vec3 ToEcef(Geodetic p)
     {
-        var (sin, cos) = Math.SinCos(p.Latitude);
-        var (sinLon, cosLon) = Math.SinCos(p.Longitude);
+        var (sin, cos) = SinCos(p.Latitude);
+        var (sinLon, cosLon) = SinCos(p.Longitude);
         double radius = A / Math.Sqrt(1 - E2 * sin * sin);
         return new((radius + p.Height) * cos * cosLon,
             (radius + p.Height) * cos * sinLon, (radius * (1 - E2) + p.Height) * sin);
@@ -75,66 +75,72 @@ internal static class GlobeGeodesy
             if (p.Z == 0) throw new ArgumentOutOfRangeException(nameof(p), "ECEF centre has no local frame.");
             return new(Math.CopySign(Math.PI / 2, p.Z), 0, Math.Abs(p.Z) - A * (1 - F));
         }
-        double latitude = Math.Atan2(p.Z, horizontal * (1 - E2));
+        double latitude = Atan2(p.Z, horizontal * (1 - E2));
         for (int i = 0; i < 6; i++)
         {
-            double sin = Math.Sin(latitude);
+            double sin = DeterministicMath.Sin(latitude);
             double radius = A / Math.Sqrt(1 - E2 * sin * sin);
-            latitude = Math.Atan2(p.Z + E2 * radius * sin, horizontal);
+            latitude = Atan2(p.Z + E2 * radius * sin, horizontal);
         }
-        var (s, c) = Math.SinCos(latitude);
+        var (s, c) = SinCos(latitude);
         double height = horizontal * c + p.Z * s - A * Math.Sqrt(1 - E2 * s * s);
-        return new(latitude, Math.Atan2(p.Y, p.X), height);
+        return new(latitude, Atan2(p.Y, p.X), height);
     }
 
     internal static Frame Tangent(Geodetic p, double convergence = 0)
     {
-        var (s, c) = Math.SinCos(p.Latitude);
-        var (sl, cl) = Math.SinCos(p.Longitude);
+        var (s, c) = SinCos(p.Latitude);
+        var (sl, cl) = SinCos(p.Longitude);
         Vec3 east = new(-sl, cl, 0);
         Vec3 north = new(-s * cl, -s * sl, c);
-        var (sg, cg) = Math.SinCos(convergence);
+        var (sg, cg) = SinCos(convergence);
         return new(ToEcef(p), east * cg - north * sg, east * sg + north * cg, new(c * cl, c * sl, s));
     }
 
     internal static Utm Project(Geodetic p)
     {
-        double lam = Math.IEEERemainder(p.Longitude - Meridian, 2 * Math.PI);
+        double lam = p.Longitude - Meridian;
+        lam -= 2 * Math.PI * DeterministicMath.Floor(lam / (2 * Math.PI) + 0.5);
         CheckGridLatitudeLongitude(p.Latitude, lam);
-        var (sl, cl) = Math.SinCos(lam);
-        double tau = Math.Tan(p.Latitude);
-        double taup = ConformalTangent(tau);
+        var (sl, cl) = SinCos(lam);
+        var (sin, cos) = SinCos(p.Latitude);
+        double tau = sin / cos;
+        double taup = InverseConformalTangent(tau);
         double den = Math.Sqrt(taup * taup + cl * cl);
-        double xi0 = Math.Atan2(taup, cl);
-        double eta0 = Math.Asinh(sl / den);
+        double xi0 = Atan2(taup, cl);
+        double t = sl / den;
+        double eta0 = DeterministicMath.Sign(t) *
+            DeterministicMath.Log(DeterministicMath.Abs(t) + Math.Sqrt(1 + t * t));
         double xi = xi0, eta = eta0, real = 1, imag = 0;
+        var (s2, c2) = SinCos(2 * xi0);
+        var (sh2, ch2) = SinhCosh(2 * eta0);
+        double s = s2, c = c2, sh = sh2, ch = ch2;
         for (int i = 0; i < Alpha.Length; i++)
         {
             int j = 2 * (i + 1);
-            var (s, c) = Math.SinCos(j * xi0);
-            double sh = Math.Sinh(j * eta0), ch = Math.Cosh(j * eta0);
             xi += Alpha[i] * s * ch;
             eta += Alpha[i] * c * sh;
             real += j * Alpha[i] * c * ch;
             imag += j * Alpha[i] * s * sh;
+            (s, c) = (s * c2 + c * s2, c * c2 - s * s2);
+            (sh, ch) = (sh * ch2 + ch * sh2, ch * ch2 + sh * sh2);
         }
-        double sin = Math.Sin(p.Latitude);
         double scale = GridRadius / A * Math.Sqrt((1 - E2 * sin * sin) * (1 + tau * tau))
             / den * Math.Sqrt(real * real + imag * imag);
-        double gamma = Math.Atan2(sl * taup, cl * Math.Sqrt(1 + taup * taup)) + Math.Atan2(imag, real);
+        double gamma = Atan2(sl * taup, cl * Math.Sqrt(1 + taup * taup)) + Atan2(imag, real);
         return new(FalseEast + GridRadius * eta, GridRadius * xi, scale, gamma);
     }
 
     internal static Geodetic Unproject(double east, double north, double height = 0)
     {
         var (tau, sh, cx, _, _) = Inverse(east, north, false);
-        return new(Math.Atan(tau), Meridian + Math.Atan2(sh, cx), height);
+        return new(Atan2(tau, 1), Meridian + Atan2(sh, cx), height);
     }
 
     // The inverse series derivative gives grid convergence without a forward
     // projection. Return its sine/cosine directly for mesh tangent frames.
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    internal static Frame GridSurface(double east, double north)
+    internal static Frame GridSurface(double east, double north, GlobeDatum datum)
     {
         var (tau, sh, cx, sg, cg) = Inverse(east, north, true);
         double c = 1 / Math.Sqrt(1 + tau * tau), s = tau * c;
@@ -144,7 +150,8 @@ internal static class GlobeGeodesy
         double r = A / Math.Sqrt(1 - E2 * s * s);
         Vec3 up = new(c * cl, c * sl, s);
         Vec3 trueEast = new(-sl, cl, 0), trueNorth = new(-s * cl, -s * sl, c);
-        return new(new(r * c * cl, r * c * sl, r * (1 - E2) * s),
+        double h = datum.Undulation(Math.Atan(tau), Meridian + Math.Atan2(sh, cx), renderEdge: true);
+        return new(new((r + h) * c * cl, (r + h) * c * sl, (r * (1 - E2) + h) * s),
             trueEast * cg - trueNorth * sg, trueEast * sg + trueNorth * cg, up);
     }
 
@@ -156,8 +163,17 @@ internal static class GlobeGeodesy
         if (!double.IsFinite(xi) || !double.IsFinite(eta) || Math.Abs(xi) > Math.PI / 2 || Math.Abs(eta) > 1)
             throw new ArgumentOutOfRangeException(nameof(east), "Outside extended EPSG:32630 prototype domain.");
         double xi0 = xi, eta0 = eta;
-        var (sin2Xi, cos2Xi) = Math.SinCos(2 * xi);
-        double sinh2Eta = Math.Sinh(2 * eta), cosh2Eta = Math.Sqrt(1 + sinh2Eta * sinh2Eta);
+        var (sin2Xi, cos2Xi) = tangent ? Math.SinCos(2 * xi) : SinCos(2 * xi);
+        double sinh2Eta, cosh2Eta;
+        if (tangent)
+        {
+            sinh2Eta = Math.Sinh(2 * eta);
+            cosh2Eta = Math.Sqrt(1 + sinh2Eta * sinh2Eta);
+        }
+        else
+        {
+            (sinh2Eta, cosh2Eta) = SinhCosh(2 * eta);
+        }
         double s = sin2Xi, c = cos2Xi, sh = sinh2Eta, ch = cosh2Eta;
         double real = 1, imag = 0;
         for (int i = 0; i < Beta.Length; i++)
@@ -174,8 +190,8 @@ internal static class GlobeGeodesy
             (s, c) = (s * cos2Xi + c * sin2Xi, c * cos2Xi - s * sin2Xi);
             (sh, ch) = (sh * cosh2Eta + ch * sinh2Eta, ch * cosh2Eta + sh * sinh2Eta);
         }
-        var (sx, cx) = Math.SinCos(xi0);
-        sh = Math.Sinh(eta0);
+        var (sx, cx) = tangent ? Math.SinCos(xi0) : SinCos(xi0);
+        sh = tangent ? Math.Sinh(eta0) : SinhCosh(eta0).Sinh;
         double taup = sx / Math.Sqrt(sh * sh + cx * cx);
         double tau = taup / (1 - E2);
         for (int i = 0; i < 4; i++)
@@ -184,7 +200,7 @@ internal static class GlobeGeodesy
             double correction = (taup - estimate) * (1 + (1 - E2) * tau * tau)
                 / ((1 - E2) * Math.Sqrt(1 + tau * tau) * Math.Sqrt(1 + estimate * estimate));
             tau += correction;
-            if (Math.Abs(correction) <= 2e-15 * Math.Max(1, Math.Abs(tau)))
+            if (tangent && Math.Abs(correction) <= 2e-15 * Math.Max(1, Math.Abs(tau)))
                 break;
         }
         if (!(Math.Abs(tau) <= MaxLatitudeTangent && cx > 0 && Math.Abs(sh) <= cx * MaxLongitudeTangent))
@@ -196,11 +212,40 @@ internal static class GlobeGeodesy
         return (tau, sh, cx, (y * real + x * imag) * invLength, (x * real - y * imag) * invLength);
     }
 
-    private static double ConformalTangent(double tau)
+    private static (double Sin, double Cos) SinCos(double x) =>
+        (DeterministicMath.Sin(x), DeterministicMath.Cos(x));
+
+    private static (double Sinh, double Cosh) SinhCosh(double x)
     {
-        double hypot = Math.Sqrt(1 + tau * tau);
-        double sigma = Math.Sinh(E * Math.Atanh(E * tau / hypot));
-        return tau * Math.Sqrt(1 + sigma * sigma) - sigma * hypot;
+        double s = x, c = 1, st = x, ct = 1, x2 = x * x;
+        for (int i = 2; i <= 24; i += 2)
+        {
+            ct *= x2 / (i * (i - 1));
+            st *= x2 / (i * (i + 1));
+            c += ct;
+            s += st;
+        }
+        return (s, c);
+    }
+
+    private static double Atan2(double y, double x)
+    {
+        if (x == 0 && y == 0) return 0;
+        double ax = Math.Abs(x), ay = Math.Abs(y);
+        bool steep = ay > ax;
+        double t = steep ? ax / ay : ay / ax;
+        // Two half-angle reductions bound t by tan(pi/16).
+        t /= 1 + Math.Sqrt(1 + t * t);
+        t /= 1 + Math.Sqrt(1 + t * t);
+        double sum = t, term = t, t2 = -t * t;
+        for (int i = 3; i <= 23; i += 2)
+        {
+            term *= t2;
+            sum += term / i;
+        }
+        double angle = steep ? Math.PI / 2 - 4 * sum : 4 * sum;
+        if (x < 0) angle = Math.PI - angle;
+        return y < 0 ? -angle : angle;
     }
 
     private static double InverseConformalTangent(double tau)
