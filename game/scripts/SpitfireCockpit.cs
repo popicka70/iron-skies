@@ -162,7 +162,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         }
     }
 
-    public void UpdateFrom(AircraftSimulator sim)
+    public void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees)
     {
         // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
         SetAngle("NeedleAirspeed", AirspeedAngle(
@@ -174,7 +174,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         SetAngle("NeedleClimb", Linear(sim.State.VelocityEnu.Z * FeetPerMeter * 60, -3000, 3000));
 
         Basis basis = SimBridge.ToGodot(sim.State.Orientation);
-        float heading = Mathf.RadToDeg(Mathf.Atan2(-basis.Z.X, basis.Z.Z));
+        float heading = (float?)trueHeadingDegrees ?? Mathf.RadToDeg(Mathf.Atan2(-basis.Z.X, basis.Z.Z));
         SetAngle("DirectionCard", -heading);
         SetAngle("CompassCard", -heading);
         float pitch = Mathf.Asin(Mathf.Clamp(-basis.Z.Y, -1, 1));

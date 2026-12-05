@@ -207,7 +207,7 @@ internal sealed class FighterCockpit
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
-    public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls)
+    public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls, double? trueHeadingDegrees)
     {
         // Avoid resending instrument transforms to the renderer on every uncapped frame.
         _untilNextSample -= delta;
@@ -243,7 +243,7 @@ internal sealed class FighterCockpit
         });
 
         Basis basis = SimBridge.ToGodot(sim.State.Orientation);
-        float heading = Mathf.RadToDeg(Mathf.Atan2(-basis.Z.X, basis.Z.Z));
+        float heading = (float?)trueHeadingDegrees ?? Mathf.RadToDeg(Mathf.Atan2(-basis.Z.X, basis.Z.Z));
         SetAngle("DirectionCard", -heading);
         float pitch = Mathf.Asin(Mathf.Clamp(-basis.Z.Y, -1, 1));
         float roll = Mathf.Atan2(-basis.X.Y, basis.Y.Y);
