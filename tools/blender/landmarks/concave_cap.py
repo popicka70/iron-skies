@@ -45,6 +45,24 @@ def ear_clip(ring):
     return tris
 
 
+def hip_ring(m, lo, hi, z0, z1, mat):
+    """Sloped hip cap: quads from ring ``lo`` at ``z0`` to ring ``hi`` at
+    ``z1``, closed on top with an ear-clipped cap."""
+    n = len(lo)
+    v = [(x, y, z0) for x, y in lo] + [(x, y, z1) for x, y in hi]
+    f = [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)]
+    for a, b, c in ear_clip(hi):
+        f.append((a + n, b + n, c + n))
+    m.add(v, f, mat)
+
+
+def shrink(ring, f):
+    """Scale a ring towards its centroid (cheap uniform inset)."""
+    cx = sum(p[0] for p in ring) / len(ring)
+    cy = sum(p[1] for p in ring) / len(ring)
+    return [(cx + (x - cx) * f, cy + (y - cy) * f) for x, y in ring]
+
+
 def prism_ring(m, ring, z0, z1, mat):
     n = len(ring)
     v = [(x, y, z0) for x, y in ring] + [(x, y, z1) for x, y in ring]
