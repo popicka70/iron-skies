@@ -565,14 +565,35 @@ cells**, with all original records, lines, meshes and block files unchanged.
 The largest affected cells reach 9,673 records and an estimated 127,786
 triangles, below the original regional maxima of 11,882 and 158,746. Greece
 passes the checker with zero issues; digest `6692b493d88e769e5c6b94530f77059ed4653982f06cca605aa96c35ad32f10f`.
-Both opt-out control boxes match their installed bundles in all four cells;
-the pre-P9 golden fixture digest also matches in the automated test.
+Both opt-out control boxes match the mapped record IDs in their installed
+bundles in all four cells. The automated no-fill test matches the pre-P9
+fixture byte digest; whole-region byte digests were not rerun for the controls.
+
+The scratch-only Poland sparse demonstration selected a 32 km box around
+Chełm (east/north bounds `1624000,528000,1656000,560000`). The probe found 13
+roadside samples meeting the GHSL and OSM thresholds, including a 100 m
+sample with 21.6% GHSL built-up coverage and no mapped footprint. In-box
+records rose from **55,329 to 55,349**, adding 20 houses in three cells. The
+checker counted 55,350 records across the complete cells, with zero issues
+and digest `31f867265a9ef92280faf96c62814ca682d37e057ad094dca4c38fc714ab3d31`.
+The `poland-east-1944` opt-in was confined to this scratch bundle.
+
+```bash
+python3 "$P9/probe_sparse.py"                    # see $P9/poland-wide-probe.log
+python3 "$P9/review_fill.py" poland-east-1944 --centre 51.140 23.470
+python3 tools/check_structures.py "$P9/poland-1624000-528000/structures/manifest.json" --digest
+```
 
 Matched globe views: [Athens](../media/structures/r26-athens-fill.jpg) and
 [Piraeus](../media/structures/r26-piraeus-fill.jpg). Compared with the R26
 originals, the conspicuous pale Athens grids remain visible and the Piraeus
 harbor and open foreground are essentially unchanged. These wide views
 are not evidence that the new near-cell houses read at distance.
+The close overhead review in scratch (`$P9/nea-smyrni-top.jpg`, same
+command with `--camera top --spawn-lat 37.9415 --spawn-lon 23.712
+--altitude 320 --heading 0 --screenshot-delay 14`) does show rows of small
+red and pale roofs along both sides of the streets. Block interiors remain
+open and the new setback is visibly more uniform than the mapped blocks.
 
 ```bash
 # One windowed run at a time; LAT LON ALT HDG:
@@ -586,8 +607,21 @@ XDG_DATA_HOME="$P9/xdg" flock /tmp/iron-skies-gpu.lock godot --path game \
 `tools/structures_flight_paths.py --theatre greece-1944 --count 1 --manifest "$P9/athens-filled-cells.json"`
 selected `cell_1084_-448`. The headless `--globe --theatre europe-1944
 --structures-test "$P9/athens-paths.json"` run loaded the path then exited 2:
-the runtime does not allow `--structures-test` in globe mode. A matched
-windowed globe profile is diagnostic only, not a substitute for P12.
+the runtime does not allow `--structures-test` in globe mode. As a diagnostic,
+the same windowed command above was run before and after with
+`--spawn-lat 37.936 --spawn-lon 23.705 --altitude 172 --heading 0 --globe-profile
+--telemetry --quit-after 30` in place of the capture pose and screenshot flags.
+Frame p50/p95/p99 (ms) was **2.714/3.768/10.323 → 2.738/3.663/9.628**.
+The globe profile's per-job commit p50/p95/p99 (ms) was
+**54.525/115.270/130.610 → 55.661/113.060/130.563**.
+`tools/check_telemetry.py <log> --budget structures --agl 150` measured
+structure-work worst/mean (ms) **4.3/1.7 → 3.2/1.7** and peak resident triangles
+**4,892,738 → 4,958,222**. Neither normal sortie passed the fixed-altitude
+budget: both climbed out of the AGL band and ended with work pending.
+
+`tools/run_gates.sh` at `f715856` passed all 10 checks, including 831 .NET
+and 509 Python tests (`build/gates/20261205-205858`). This suite does not
+include the blocked Athens fixed-AGL comparison.
 
 **Valid today** (before P2): the playbook §4.1 recipe —
 
@@ -661,6 +695,10 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - [ ] Make Prague Castle and St Vitus reliably identifiable at normal framing
   from 10–20 km. The far models stream, but the native-size crowns compete
   with foreground relief, forest and urban roofs.
+- [ ] P9/R26: support fixed-AGL P12 paths in globe mode, then verify the same
+  Athens path with and without fill. Recheck whether filled blocks read in
+  the wide R26 views; the incremental overlay and overhead view confirm only
+  the near-cell result.
 
 1. Pipeline P1–P8 and P12 done; R01 + R02 stream together. Next: R02 columns 4–8
    (landmarks running), era tuning (modern industrial halls near Bayeux pass the
@@ -673,8 +711,10 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 - 2026-12-05 — `fc52732`, `c41391c`, `287436f` — P9 opt-in dropped and sparse
   housing, mapped-footprint verification and roof-kit triangle budgets.
-  R26 residential roll-in and review below the existing urban maxima;
-  globe P12 verification remains open.
+- 2026-12-05 — `f715856` — R26 residential roll-in below the existing urban
+  maxima.
+- 2026-12-05 — P9 review — Chełm sparse demo adds 20 records; matched Athens
+  globe profile recorded. Globe P12 verification remains open.
 - 2026-12-05 — R26 Greece (Athens/Piraeus, Salonika, the occupation airfields, the islands and Crete): columns 1–3 and 5. `greece-1944` from `europe/greece` (327.8 MiB, `ownership = "extracts"`), globe-only geodetic (`height_source = "geodetic"`; Gavdos 34.82 N confirmed). New `elliniko` era/palette from `insulare`: regional cap 5, Athens cap 4 within 9 km, five polykatoikia districts + OAKA/Faliro/Ellinikon/Aspropyrgos/Thessaloniki belt/resort strips, Spata/Heraklion/Chania terminals. 1.50 M footprints, 85.4 % kept (above band; investigated — sparse rural OSM and tiny/GHSL/estate drops), 1.46 M records, 31,306 cells, 3,003 blocks, 13,467 bridges, 72.0 MiB; tile pass 948 s at 2 workers, peak 1.7 GiB; digest `741cc336…`, 0 issues, 29 regions/0 duplicate ids; 8/8 controls 0.0 %. Water pack `water-greece-1944` (2,069 tiles, 36.8 MiB; 0 seam mismatches). Review `r26-{athens,piraeus,eleusis,salonika,maleme,heraklion,souda,island}.jpg`. Follow-ups: the wider Athens basin outside the five circles remains; Acropolis/Hellinikon/Souda period cores unmapped; terrain ortho washed out; no landmarks.
 - 2026-12-05 — `9fb4f82` — Pernštejn round 2: the round-1 talus frustum read as
   one flat table; the cluster is now fifteen separate steep-roofed wing blocks
