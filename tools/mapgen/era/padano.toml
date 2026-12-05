@@ -1,0 +1,433 @@
+# Era rules for the Po valley and northern Italy, 1944 (spec 0010 region R13).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Derived from era/provencal.toml (R14); the key structure is identical (TOML
+# 1.0: inline tables stay on one line) and every deviation is commented below.
+#
+# Playbook §6, the structures playbook and the R13 brief. Northern Italy is the
+# Padano tradition, not the Mediterranean one: Po-valley brick cascine and corti
+# farmsteads with low terracotta Roman-tile roofs, porticoed brick towns
+# (Bologna, Padua), Lombard/Piedmontese stucco city blocks of 4-6 storeys
+# (Milan, Turin), Venetian houses and campanili, and Alpine-foothill stone
+# villages with slate/stone roofs in the north. Roof pitches stay 18-25 degrees
+# for the plain (Italy/Provence row of §6) and rise to 30-40 in the Alps.
+#
+# The 1944 targets of the 15th Air Force and Operation Strangle are here: Fiat
+# Mirafiori and Lingotto in Turin, the Milan Lambrate/Centrale and Breda works,
+# the Brenner line yards at Verona Porta Nuova and Bolzano, Padua and Bologna
+# stations, the Aviano, Villafranca and Ghedi airfields, the Po crossings,
+# Venice and the Monfalcone shipyards. Their works are protected by tag/name
+# escapes, not by a whole-industrial-landuse keep (which would keep every
+# post-war business park).
+
+region = "padano"            # era key (year-less), spec 0010 region id is italy-north-1944
+year = 1944
+palette = "padano"           # game/assets/structures/palettes/padano.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The
+# churches, campanili, castles, cascine and the 1944 works are targets. The
+# Monfalcone shipyards and the port works carry `man_made=works`; the airfield
+# hangars carry `aeroway` and escape the hall rule instead (see below).
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "crane", "mineshaft", "headframe", "blast_furnace", "gasometer",
+]
+military = ["bunker"]
+# Opt-in (absent = off). The 3° Stormo north-base halls at Villafranca are
+# mapped as unnamed `building=yes` bars with no date, `aeroway` tag or military
+# landuse polygon, so the pinned area ids are the only handle (the R19 lesson).
+# Measured in the 2026-12-05 4 km Villafranca check: the buildings north of the
+# runway between 45.413 and 45.421 N. Re-check on a repin.
+osm_ids = [
+  2744560110, 283855790, 283853674, 283853490, 283853246, 2308560290,
+]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2. The thresholds are
+# R14's, with river cruise ships/botels added (playbook §5.3): none of the Po,
+# the Venetian lagoon or the Adriatic coast carried a 1944 building-sized hull.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (Italy): 6 storeys. The 3-4 storey Padano
+# townhouses and the 5-6 storey Milan/Turin port blocks are below it; post-war
+# towers go.
+max_levels = 6
+landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+# Named period works inside a modern retail/commercial landuse polygon survive
+# the landuse drop (Turin Lingotto is `building=retail` in `landuse=commercial`);
+# an unnamed post-war shop/commercial block in the same zone still drops. The
+# names are the same works escapes as `modern_halls`/`modern_slabs`.
+landuse_keep_name_contains = [
+  "Ex Fiat Lingotto", "Mirafiori", "Fiat", "Breda", "Falck", "Innocenti",
+  "Pirelli",
+  "Corpo", "Stabilimento", "Officine", "Acciaierie", "Fonderie", "Arsenale",
+  "Cantiere", "Dock", "Stazione", "Hangar", "Magazzino", "Silo", "Molino",
+  "Cotonificio", "Filatura", "Tintoria", "Cementificio", "Verreria",
+  "Cartiera", "Zuccherificio",
+]
+# Industrial landuse is deliberately *not* in this list: the 1944 works, port,
+# railway and river works sit in it. Modern halls there are handled by
+# `modern_halls`.
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R13 2 km boxes: Gratosoglio and Le Vallette are long
+# `building=apartments|residential|yes` bars with few `building:levels` tags;
+# the historic cores of Milan and Turin are short rows tagged `house` or sit
+# inside the city radius. The rule is length + modern-use tag + distance from
+# the core. The named period works (Fiat/Lingotto/Breda/Falck/Innocenti and
+# the Monfalcone yards) are escaped by name and by `aeroway`/`railway`.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+core_radius_m = { city = 2500, town = 300 }
+# Absent keys = off; these escapes are R13's works protection. `Corpo` is the
+# Fiat Mirafiori hall naming in OSM; the rest are the named 1944 works and the
+# shipyards. `aeroway` and `railway` keep airfield/rail buildings that are
+# mapped as long `building=yes` bars.
+keep_tags = ["aeroway", "railway"]
+keep_name_contains = [
+  "Mirafiori", "Lingotto", "Fiat", "Breda", "Falck", "Innocenti", "Pirelli",
+  "Corpo", "Stabilimento", "Officine", "Acciaierie", "Fonderie", "Arsenale",
+  "Cantiere", "Dock", "Stazione", "Hangar", "Magazzino", "Silo", "Molino",
+  "Cotonificio", "Filatura", "Tintoria", "Cementificio", "Verreria",
+  "Cartiera", "Zuccherificio",
+]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the post-war business parks around Milan (Fiera Rho), the
+# Malpensa/Linate cargo sheds and the Porto Marghera petrochemical expansion are
+# 3,000-30,000 m² `building=industrial`/`warehouse`. The 1944 works carry
+# `man_made=works`, `railway`, a port landuse or a period name and are
+# protected. `building=retail` is in the list so the Ex Fiat Lingotto hall
+# (51,558 m², `building=retail`) is tested and then escaped by name; the same
+# escape is what keeps the Fiat Mirafiori `Corpo` halls. Absent keys = off.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["aeroway", "railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Mirafiori", "Lingotto", "Fiat", "Breda", "Falck", "Innocenti", "Pirelli",
+  "Corpo", "Stabilimento", "Officine", "Acciaierie", "Fonderie", "Arsenale",
+  "Cantiere", "Dock", "Stazione", "Hangar", "Magazzino", "Silo", "Molino",
+  "Cotonificio", "Filatura", "Tintoria", "Cementificio", "Verreria",
+  "Cartiera", "Zuccherificio",
+]
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Diagnosed 2 km boxes:
+# * Gratosoglio (45.414 N, 9.177 E): the 1960s Milanese ZUP south of the city;
+#   the ex Cotonificio Cederna and ex riseria Gariboldi period works survive by
+#   name, the post-war bars drop.
+# * Le Vallette (45.103 N, 7.633 E): the 1960s Turin ZUP on the north-west
+#   edge; the ex mattatoio Comunale and the old Cascina core survive.
+# * Fiera Milano Rho (45.520 N, 9.083 E): the 2005 Rho-Pero exhibition centre
+#   and its industrial park; there is no 1944 core on the site.
+# Porto Marghera is deliberately *not* a circle: the 1944 port/chemical core
+# and the post-war petrochemical expansion overlap and cannot be separated by
+# a building tag or a circle. The period core is kept and the expansion stays
+# as a stand-in (see spec 0010 R13 Notes).
+[[drop.post_war_estates.site]]
+name = "Milano Gratosoglio"
+lat = 45.4140
+lon = 9.1770
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Torino Le Vallette"
+lat = 45.1030
+lon = 7.6330
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# Centred on the exhibition halls themselves (45.519 N, 9.075 E) rather than the
+# brief's 45.520/9.083 point, and 1,000 m: the 1,200 m circle reached Pero's old
+# core and the pre-war railway workshops `Officina 1`/`Officina 3` east of the
+# halls. The 1,000 m circle still holds every post-war hall/parking/station.
+name = "Fiera Milano Rho"
+lat = 45.5190
+lon = 9.0750
+radius_m = 1000
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose post-war terminal/hangar tags are modern (R04's mechanism).
+# The fields existed in 1944: Malpensa was a 1940s military/bomber field and
+# Linate opened in 1937. The circles drop only `aeroway=terminal|hangar` and
+# `building=hangar`; the field, the wartime buildings and the villages inside
+# survive.
+aeroway = ["terminal", "hangar"]
+keep_name_contains = ["Hangar 1938"]
+[[drop.post_war_airports.site]]
+name = "Milano Malpensa"
+lat = 45.6300
+lon = 8.7230
+radius_m = 2500
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Milano Linate"
+lat = 45.4490
+lon = 9.2780
+radius_m = 2000
+keep_core_m = 0
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Milan, Turin, Bologna
+# and the Veneto towns still ran trams in 1944 (playbook §5.3); the modern
+# networks are a stand-in over the old streets. Modern metros are `subway` and
+# stay out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The Po crossings at Piacenza, Cremona, Borgoforte, Ostiglia and
+# Pontelagoscuro are period or same-site replacements and stay; the Venice
+# Ponte della Libertà (1933), the Verona Ponte Pietra and the period rail
+# bridges stay; the modern motorway viaducts drop with the motorway road class.
+# Undated post-war decks with no predecessor are listed by id below (the
+# inverse of `[bridges] keep`; absent = off). Way ids are from the pinned
+# extracts and must be re-checked on a repin.
+drop_structures = ["cable-stayed", "extradosed"]
+# Same-site pre-war crossings whose current OSM deck is a modern road class.
+# Ponte della Libertà, Venice (1933): the trunk carriageway ways are one-way
+# and would otherwise drop as a post-war dual carriageway (the two primary
+# ways are kept by class). Ponte Pietra, Verona: a pedestrian deck on the
+# Roman/medieval piers, rebuilt on the same site after 1945. The Po crossings
+# at Piacenza, Cremona, Borgoforte, Ostiglia and Pontelagoscuro are undated
+# primary/secondary/rail decks and stay without an id list.
+keep = [21637465, 52132731, 52132734, 201102236,
+        23164367, 1525501040]
+drop = []
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. Milan and Turin are the metropolises;
+# Bologna, Venice, Verona and the regional capitals get their 19th-century
+# belts; the rank radius stays 2,500 m so the Padano villages do not swallow
+# their farmland. The minimum for a named city is 1,500 m so a small historic
+# centre (Aosta, Belluno, Sondrio) keeps its belt.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Milano = 5000, Torino = 4500, Genova = 4000, Bologna = 3000, Venezia = 2500, Verona = 2500, Padova = 2500, Brescia = 2500, Bergamo = 2500, Trieste = 3000, Parma = 2000, Modena = 2000, "Reggio Emilia" = 2000, Ferrara = 2000, Ravenna = 2000, Bolzano = 2000, Trento = 2000, Udine = 2000, Piacenza = 2000, Cremona = 2000, Mantova = 1500, Vicenza = 2000, Novara = 2000, Alessandria = 2000, Asti = 1500, Monfalcone = 1500, Pavia = 2000, Como = 1500, Varese = 1500, Lecco = 1500, Treviso = 2000, Rovigo = 1500, Sondrio = 1500, Belluno = 1500, Aosta = 1500, Savona = 2000, "La Spezia" = 2500, Massa = 1500, Carrara = 1500, Pordenone = 2000, Gorizia = 1500, Chioggia = 1500 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes, reused for the 1944 airfields outside the 1975
+# built-up mask: Aviano's and Villafranca's hangars sit in fields and would
+# otherwise drop as `ghsl`. Absent keys = off, so earlier regions are unchanged.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). Without this the outer suburbs of Milan, Turin and Bologna
+# classify as rural and render as farmhouse/barn even though the 1975 mask
+# keeps them. Thresholds are R04's clean separation (0.30 town / 0.50 city);
+# only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# The Padano village/town house: rendered ochre/cream or brick, low terracotta
+# Roman tile, 2 storeys, 18-25 degrees (playbook §6 Italy/Provence).
+eave_m = 4.8
+roofs = ["hip", "gable", "gable", "flat"]
+pitch = [18, 25]
+
+[archetypes.townhouse]
+# The 4-5 storey porticoed town block of Bologna, Padua and the Lombard
+# capitals: 10-12 m to the eaves, tile or flat roof, tall town windows.
+eave_m = 10.5
+roofs = ["gable", "hip", "flat"]
+pitch = [18, 25]
+
+[archetypes.apartment]
+# Lombard/Piedmontese stucco apartment block and the 1930s urban block: 4-6
+# storeys, flat or low tile roof.
+eave_m = 13.5
+roofs = ["flat", "hip", "gable"]
+pitch = [15, 25]
+
+[archetypes.farmhouse]
+# The cascina: long, low, brick or rendered, few small openings, low tile roof.
+eave_m = 4.2
+roofs = ["gable", "hip", "half_hip"]
+pitch = [18, 24]
+
+[archetypes.barn]
+eave_m = 4.8
+roofs = ["gable", "half_hip", "hip"]
+pitch = [18, 26]
+
+[archetypes.shed]
+eave_m = 2.8
+roofs = ["shed", "flat", "gable"]
+pitch = [10, 20]
+
+[archetypes.church]
+# Padano village churches: brick or stone nave, low tile roof, campanile tower.
+eave_m = 12.0
+roofs = ["gable", "hip"]
+pitch = [20, 30]
+
+[archetypes.chapel]
+eave_m = 6.5
+roofs = ["gable", "hip"]
+pitch = [20, 30]
+
+[archetypes.church_tower]
+# The campanile: a square brick/stone tower with a pyramidal tile cap or spire.
+eave_m = 24.0
+roofs = ["pyramid", "flat", "spire"]
+pitch = [30, 45]
+
+[archetypes.cathedral]
+eave_m = 22.0
+roofs = ["gable", "hip"]
+pitch = [25, 35]
+
+[archetypes.abbey]
+eave_m = 14.0
+roofs = ["gable", "hip"]
+pitch = [25, 35]
+
+[archetypes.castle]
+eave_m = 10.0
+roofs = ["flat", "hip"]
+pitch = [15, 25]
+
+[archetypes.chateau]
+# The Venetian villa / Padano château: rendered stone, low hip or mansard tile.
+eave_m = 10.0
+roofs = ["hip", "mansard"]
+pitch = [20, 30]
+
+[archetypes.manor]
+eave_m = 7.5
+roofs = ["hip", "gable"]
+pitch = [18, 26]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The Monfalcone yards, the Milan/Turin works, the mills and the 1944 cement
+# and sugar works: long brick/stone sheds, sawtooth, gable or flat.
+eave_m = 8.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [15, 25]
+
+[archetypes.hangar]
+eave_m = 9.0
+roofs = ["barrel", "gable"]
+pitch = [15, 25]
+
+[archetypes.station]
+# The Padano station: brick/stone train shed and offices, low hip/tile roof.
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [20, 30]
+
+[archetypes.lighthouse]
+eave_m = 28.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.water_tower]
+eave_m = 16.0
+roofs = ["flat", "pyramid"]
+pitch = [20, 30]
+
+[archetypes.windmill]
+eave_m = 9.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.chimney]
+eave_m = 30.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

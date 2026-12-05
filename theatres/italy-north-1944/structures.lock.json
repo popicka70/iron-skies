@@ -1,0 +1,42 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289",
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2"
+    },
+    "tiles": [
+      "R4_C19",
+      "R4_C20"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 596842087,
+      "file": "nord-ovest-261203.osm.pbf",
+      "region": "europe/italy/nord-ovest",
+      "sha256": "d0eac642347a5cb5b3ca3c3f089ad142964a4b62465e0b290d11c5363242e400"
+    },
+    {
+      "bytes": 628117301,
+      "file": "nord-est-261203.osm.pbf",
+      "region": "europe/italy/nord-est",
+      "sha256": "6d27900ef77cc94c1334efb25a83c301d699d81a4dd33183b9ae54e5b653c65a"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 15515,
+      "file": "nord-ovest.poly",
+      "region": "europe/italy/nord-ovest",
+      "sha256": "4d6962b497cca39705476917d3c1749f7bab138b9ec97306d8847ccceb836395"
+    },
+    {
+      "bytes": 28225,
+      "file": "nord-est.poly",
+      "region": "europe/italy/nord-est",
+      "sha256": "a7fb592a32b68e07f34a6fc90f04ad3566f8e73e346acc76d1d6ef36faac5e13"
+    }
+  ]
+}
