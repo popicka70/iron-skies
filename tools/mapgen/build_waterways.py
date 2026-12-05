@@ -471,6 +471,20 @@ def inland_tiles(tiles, coastlines, margin):
         predicate="intersects").size]
 
 
+def dem_source(regions):
+    """The height source for a pack.
+
+    A region whose ``[region] height_source = "geodetic"`` sits beyond the flat
+    ±2,000 km height sets (R17), so the pack samples that region's geodetic
+    catalog. Absent key = the legacy Europe stack, so every earlier pack is
+    byte-identical.
+    """
+    for region in regions:
+        if region.config.get("region", {}).get("height_source") == "geodetic":
+            return HeightSource(region.id)
+    return HeightSource("europe-1944", include_region=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--region", action="append", required=True, help="structures lock to read")
@@ -521,8 +535,9 @@ def main():
         args.scratch.mkdir(parents=True, exist_ok=True)
     nodes, ways, areas, coastlines, engineered, cities = read_extracts(
         paths, extent.buffer(3000), args.scratch or args.output, water_config)
-    # Unlike a local region DEM, Europe's 2 km overview must be the last fallback.
-    dem = HeightSource("europe-1944", include_region=False)
+    # A geodetic region samples its own catalog; every other region keeps the
+    # legacy Europe stack, where the 2 km overview must be the last fallback.
+    dem = dem_source(regions)
     if not dem.sources:
         parser.error("no installed Europe DEM")
     print(f"Height sources: {dem.describe()}", flush=True)

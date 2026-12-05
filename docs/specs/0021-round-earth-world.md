@@ -39,15 +39,12 @@ With the local globe catalog installed, the opt-in path reads shared-edge
 GLO-90 orthometric tiers and Sentinel-2 `2024/Q3` atlas pages rather than the
 legacy continental and mountain layers. See
 [terrain and maps](../architecture/terrain-and-maps.md#globe-raster-pages).
-The flat path has no reframe or external environment. Globe solo still excludes
-world-space combat and structure collision. Gust axes, cloud placement, network
-play, combat missions, general replay/recording and campaign start selection
-remain out of scope.
 
-The flat path has no reframe or external environment. Globe solo supports
-geodetic starts, true-north displays, formations, and solo combat. The Milan
-transit remains unarmed. Structure collision is not frame-aware.
-Gust axes, cloud placement, network play, general replay/recording
+The flat path has no reframe or external environment. Globe supports geodetic
+starts, true-north displays, formations, solo combat and opt-in authoritative
+multiplayer with versioned ECEF snapshots. Solo recordings carry globe frame
+and datum metadata. The Milan transit remains unarmed. Structure collision is
+not frame-aware. Gust axes, cloud placement, full-session multiplayer replay
 and starts outside the existing Europe bundle remain out of scope.
 
 ## Requirements and constraints
@@ -59,8 +56,9 @@ and starts outside the existing Europe bundle remain out of scope.
   for rendering. Convert orthometric GLO-30 EGM2008 heights with `h = H + N`
   before authoritative placement. An experiment using `N = 0` is not valid
   datum evidence and must not ship as a replacement.
-- No full world rebuild, new networking protocol, campaign, or replay conversion
-  in the experiment. Do not conflate grid north, true north and magnetic north.
+- The globe wire and replay versions are opt-in; do not convert the flat
+  protocol or legacy recordings. No full world rebuild or campaign in this
+  phase. Do not conflate grid north, true north and magnetic north.
 
 ## Plan
 
@@ -72,7 +70,7 @@ and starts outside the existing Europe bundle remain out of scope.
 | 2 carry-over — done | Explain the phase 2 globe/flat take-off gap with diagnostic-only factor switches | Reconstruct the flat trajectory on the same runway, account for definition and finish semantics, and retain both default goldens byte-identically. |
 | 4 | Tiled geodetic height/imagery, water, forests, OSM, structures and obstruction queries | Common edges, bounded caches, full eastern coverage; use exact edges for continuous roads/water; check offsets and datum per source; retain current mapgen inputs. |
 | 5 | Geodesic AI/navigation, waypoints, missions/spawns, map/HUD/compass | Geodesic distance and bearings on WGS84, local true north for instruments; end-to-end Normandy–Milan route and scenario conversions. |
-| 6 | Version multiplayer snapshots, telemetry, replays and metadata/tooling | ECEF references/quantisation and frame tags; reject mixed protocols, play legacy recordings, deterministic replay/hash per mode, isolated two-client headless run. |
+| 6 — implemented | Version multiplayer snapshots, telemetry, replays and metadata/tooling | ECEF references/quantisation and frame tags; reject mixed protocols, play legacy recordings, deterministic replay/hash per mode, isolated two-client headless run. |
 | 7 | Release gates and default decision | Validate all aircraft, terrains, seasons, starts and platforms; compare memory/frame budgets, contact and origin shifts; no default flip without review. |
 
 | Production sub-task | Status |
@@ -81,7 +79,8 @@ and starts outside the existing Europe bundle remain out of scope.
 | Phase 1 carry-over — render parity | Render optimizations in place; quiet parity verification remains open. |
 | Phase 2 — datum, gravity, ground contact and deterministic geodesy | Implemented; Linux fixtures, goldens and repeated replay verified. Windows replay parity remains a gate before promotion. |
 | Phase 3 — paged geodetic terrain and imagery | Implemented on Linux for the eastern European catalog; quiet performance and eastern vector build-out remain open. |
-| Phase 4 — geodetic navigation, missions, AI and instruments | Geodetic navigation and ECEF solo combat implemented. Short-pass parity, long strike and Linux replay verified; full-encounter gunner damage still diverges. |
+| Phase 4 — geodetic navigation, missions, AI and instruments | Geodetic navigation and ECEF solo combat implemented. Short-pass parity, long strike and Linux replay verified; whole-encounter gunner damage is chaotic and is not an acceptance metric. |
+| Phase 5 — multiplayer, replay files and telemetry | Implemented on Linux: versioned ECEF replication, authoritative paged contact, globe replay files and geodetic telemetry. Cross-platform and capacity release checks remain. |
 
 ## Acceptance and verification
 
@@ -112,6 +111,9 @@ godot --headless --path game scenes/Main.tscn -- --theatre europe-1944 \
 # For Milan substitute --spawn-east 761379 --spawn-north -351500.
 godot --headless --path game scenes/Main.tscn -- --theatre europe-1944 \
     --aircraft spitfire-mk9 --start-location airfield --takeoff-test --globe
+godot --headless --disable-render-loop --fixed-fps 240 --path game scenes/Main.tscn \
+    -- --globe --gunner-globe-gate --theatre europe-1944 \
+    --no-forests --no-structures --no-warmup --gunner-no-visuals
 # Optional A/B: append --globe-radial-gravity, then run again without either globe flag.
 godot --headless --path game scenes/Main.tscn -- --globe-takeoff-gap
 tools/run_gates.sh --jobs 2
@@ -151,6 +153,105 @@ Pose and velocity must be transformed together; subtracting an origin
 without rotating the basis is not a re-anchor.
 
 ## Findings
+
+### Phase 5: authoritative ECEF multiplayer and replay files
+
+See [networking](../architecture/networking.md#10-implemented-globe-transport-spec-0021)
+for the frame, quantisation, prediction, combat payload and residency contracts.
+The combat smoke stages opposing aircraft outside the Normandy inlay in
+paged terrain near Bucharest. Both clients use the actual render path,
+transition to the next camera cell, draw interpolated remotes and receive
+server-simulated rounds and released stores. The client's loadout comes from
+the server welcome; it is not also passed as a client option.
+
+```bash
+tools/net_globe_smoke_test.sh 7815 combat
+tools/net_globe_smoke_test.sh 7816 combat
+tools/net_globe_smoke_test.sh 7817 flat
+tools/net_globe_smoke_test.sh 7818 idle
+```
+
+In the combat arms the recipients respectively accepted **527/536** and
+**545/518** snapshots, dropping no packets for a missing baseline.
+They finished **+4,000/−4,000 m** from their initial render cells in both
+arms; each observed the other player's rounds, a released store and
+authoritative damage. Both server readers held **one fine page (2.75 MiB)**
+and no inset pages during each eastern run. The server received the client's
+mixed-frame join attempt and refused it without spawning a pilot.
+
+The maximum decoded page payload per peer with the installed inset is
+**45.846 MiB**, excluding shared data, page indices, the contact patch cache
+and transient decode buffers. Calculated from the actual inset catalog with:
+
+```bash
+python3 -c 'import json,pathlib; p=pathlib.Path("game/assets/terrain/europe-30m-tiles-1944/catalog.json"); s=json.loads(p.read_text())["tileSize"]; print(f"inset={s}^2, max decoded DEM MiB={(4*1201**2*2+4*s*s*2)/1048576:.3f}")'
+```
+
+Combat payload averaged **5,302.8/5,299.0 B/s** and
+**5,446.5/5,450.9 B/s** per recipient at **30 snapshots per simulation
+second**. The smoke computes each rate from cumulative bytes and packet
+counts between the reported server ticks, omitting joins and departures.
+The matched Normandy idle comparison (Spitfire IX and Bf 109 G-6, neither
+firing, ticks 60–362) was **2,115.9/2,125.7 B/s flat** vs.
+**2,248.0/2,251.2 B/s globe**. The flat benchmark also rejects a globe
+client without spawning it. Rates exclude ENet/UDP overhead; this is not a
+capacity or latency soak. The maximum reported interval-average server tick
+cost was **12.08 ms** and **14.08 ms**, respectively. To reproduce that
+metric, take the maximum `avgTick` on the `[server] players=2` lines in each
+combat run's `server.log`.
+
+The file gate records and plays an actual solo flight twice, with the
+playback selecting the frame from the file rather than `--globe`. The four
+flight streams matched for **1,440 ticks**: final `DCBBD475FFBE64BE`,
+rolling `2C8A68A08A9D9241`. Both ISRP files had SHA-256
+`4c7d7787f7e342dbfca60bd548d4b9e9ef68e1146c6ef10a007d87409afa16ec`.
+Solo, multiplayer client and multiplayer server telemetry expose
+latitude/longitude in degrees, orthometric altitude in metres, true
+heading in degrees, frame, geoid hash and origin epoch.
+
+```bash
+scratch="$HOME/.cache/iron-skies/globe-p5"
+export XDG_DATA_HOME="$scratch/xdg"
+for n in 1 2; do tools/globe_replay_roundtrip.sh; done
+for n in 1 2; do
+  timeout 90s godot --headless --path game scenes/Main.tscn -- --globe-replay-hash \
+    > "$scratch/legacy-replay-$n.log" 2>&1
+  grep -E '^\[globe-(combat-tick|combat-replay|tick|replay)\]' "$scratch/legacy-replay-$n.log" \
+    > "$scratch/legacy-replay-$n.hashes"
+done
+cmp "$scratch/legacy-replay-1.hashes" "$scratch/legacy-replay-2.hashes"
+wc -l "$scratch/legacy-replay-1.hashes"
+sha256sum "$scratch/legacy-replay-1.hashes"
+python3 tools/check_takeoffs.py --globe --jobs 1
+TMPDIR="$scratch" tools/run_gates.sh --jobs 2
+```
+
+The existing globe take-off and armed dive replay matched on all **20,761**
+lines, with the unchanged SHA-256
+`8652cf912d79d1dd20952e3e3e5f1792d75402c13ce54b85a748185cff3c6909`;
+all **three** globe take-off rows passed unchanged.
+The full unchanged flat gate passed all **10** checks: **831** .NET and
+**487** Python tests, **27** take-off rows (including the default), and the
+original multiplayer smoke. See `build/gates/20261205-160002/summary.tsv`.
+
+A separate runway-start file probe also matched at **1,440 ticks**, with
+final `4AC7ADDDCBC2E631` and rolling `5021398E0782B80A`. Under the same
+isolated profile, it used:
+
+```bash
+out="$(mktemp -d "$scratch/replay-ground.XXXXXX")"
+timeout 120s godot --headless --path game scenes/Main.tscn -- --globe \
+  --theatre europe-1944 --aircraft spitfire-mk9 --start-location airfield \
+  --takeoff-test --no-structures --no-forests --record "$out/ground.isrp" \
+  --globe-replay-check-ticks 1440 > "$out/record.log" 2>&1
+timeout 120s godot --headless --path game scenes/Main.tscn -- \
+  --start-location airfield --no-structures --no-forests \
+  --replay "$out/ground.isrp" --globe-replay-verify > "$out/play.log" 2>&1
+for arm in record play; do
+  grep -E '^\[globe-replay-file\] ticks=1440 ' "$out/$arm.log" > "$out/$arm.hash"
+done
+cmp "$out/record.hash" "$out/play.hash"
+```
 
 ### Phase 3: geodetic pages and eastern terrain
 
@@ -498,6 +599,43 @@ the north separation was **−305.319/−207.741 m**: the aircraft are no
 longer flying the same encounter geometry. The first-pass result does
 not establish whole-encounter hit-count parity. The two globe runs
 matched every sampled trace and every mount's final round and hit counts.
+
+The divergence is **chaotic sensitivity from physically legitimate globe
+state changes**, not a late combat-frame or re-anchor error. The opt-in
+per-tick trace (`--gunner-fine-trace`) first exceeds float-scale noise at
+tick 0: bomber 1's globe north offset is **+7.865007633 mm** and its east
+offset is **−0.050041796 mm** relative to the flat combat-box slot. Bomber
+2 differs by **+13.473381 mm north**. The player and bomber 0 agree within
+4 nm at that checkpoint. These offsets come from geodetic formation-slot
+placement, before the first integration, aim, target snapshot or projectile.
+The first sampled combat outcome difference is at tick 4560 (flat 17 hits,
+globe 15); before that both first passes retain 15 hits.
+
+The diagnostic A/B (`--globe-gunner-flat-physics`) disables Coriolis,
+uses fixed flat gravity/atmosphere/contact, and runs the globe formation
+with flat slot geometry and 240 Hz cadence. It produced **8,619 rounds /
+250 hits** versus the ordinary globe **12,965 / 91**. The flat sensitivity
+check moved one fighter's initial east position by 1 mm and 1 cm:
+0 mm, 1 mm and 1 cm produced **11,548/224**, **11,548/224** and
+**11,540/216** rounds/hits. Thus a centimetre-sized state change already
+changes late hits by 3.6%, while physical-mode changes bracket and can
+reverse the outcome. Default flat and globe traces stayed byte-identical
+before/after the diagnostics. No target-order, hit-test or damage defect was
+found; a full-encounter hit total is not stable enough to be a globe gate.
+
+Use the first closing pass as the robust globe combat acceptance metric:
+
+```bash
+timeout 180s godot --headless --disable-render-loop --fixed-fps 240 --path game \
+  scenes/Main.tscn -- --globe --gunner-globe-gate \
+  --theatre europe-1944 --no-forests --no-structures --no-warmup --gunner-no-visuals
+```
+
+The gate stops at tick 2640 and requires 15 hits, rounds within 1% of the
+flat 3,256 reference, and combat-box separation within 2 m of the flat
+checkpoint. On this worktree it reported **3,264/3,256 rounds, 15/15 hits,
+1.409 m separation error — PASS**. Full-encounter totals remain useful
+diagnostics only.
 
 ```bash
 timeout 900s godot --headless --path game scenes/Main.tscn -- --globe --globe-strike-route-test
@@ -1021,11 +1159,17 @@ as production contact. Indicative developer-days, not measured duration:
    truth, then port tile routing, rivers, forests, OSM, static structures and
    collision. Reuse licensed inputs and preserve repro provenance.
 4. **Implemented on Linux:** geodetic navigation, hunt, intercept, strike
-   and gunners are enabled on the globe. Assess late-encounter gunner
-   divergence and the cost of large live engagements before promotion.
+   and gunners are enabled on the globe. The robust gunner acceptance check
+   uses the first closing pass; assess the cost of large live engagements
+   before promotion.
 5. **5–10 days:** version ECEF anchored snapshots, replay metadata and telemetry,
    run globe determinism and multiplayer gates and cross-platform performance
    checks. Keep the flat goldens and default until release review.
+   and gunners are enabled on the globe. Assess late-encounter gunner
+   divergence and the cost of large live engagements before promotion.
+5. **Implemented on Linux:** ECEF multiplayer, replay files, geodetic telemetry
+   and repeatable multiplayer/replay gates. Cross-platform verification and a
+   sustained multi-area capacity test remain release work; keep flat the default.
 
 ## Changelog
 
@@ -1061,3 +1205,9 @@ as production contact. Indicative developer-days, not measured duration:
   separate B-26B formation replay evidence.
 - 2026-12-05 — `d6ef721`, `6bc744f` — Enable ECEF solo combat and verify
   short strike and fighter encounters, the long training strike and combat replay.
+- 2026-12-05 — `c76cb99`, `347b6ff` — Attribute whole-encounter gunner
+  divergence to physical chaotic sensitivity and add a first-pass globe gate.
+- 2026-12-05 — `d307edb` — Add globe protocol, authoritative paged contact,
+  client prediction/interpolation, server telemetry and the globe net smoke.
+- 2026-12-05 — `562e8c0` — Record/play exact ECEF solo flights with datum and
+  epoch metadata, emit solo geodetic telemetry and add a file round-trip gate.

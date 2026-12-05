@@ -34,6 +34,8 @@ public sealed partial class NetworkClient : Node
     private uint _sequence;
     private double _sendTimer;
     private double _timeSinceSend;
+    internal bool Globe { get; init; }
+    internal string GlobeLoadout { get; private set; } = "";
 
     public void Start(
         string address, int port, string? password = null, byte aircraftType = 0)
@@ -97,7 +99,8 @@ public sealed partial class NetworkClient : Node
     {
         Connected = true;
         _multiplayer.SendBytes(
-            NetProtocol.EncodeJoinRequest(_aircraftType), 1,
+            Globe ? GlobeNetProtocol.EncodeJoin(_aircraftType)
+                : NetProtocol.EncodeJoinRequest(_aircraftType), 1,
             MultiplayerPeer.TransferModeEnum.Reliable, 0);
         GD.Print($"Connected to {Address}:{Port} as peer {_multiplayer.GetUniqueId()}");
     }
@@ -117,7 +120,9 @@ public sealed partial class NetworkClient : Node
         }
         else if (!_authFailed)
         {
-            const string message = "Disconnected before joining (wrong password?)";
+            string message = Globe
+                ? "Disconnected before joining a compatible --globe server."
+                : "Disconnected before joining (wrong password?)";
             GD.PushError(message);
             AuthenticationFailed?.Invoke(message);
         }
@@ -146,17 +151,29 @@ public sealed partial class NetworkClient : Node
                 packet, out byte reason):
                 Failed = true;
                 _authFailed = true;
-                string message = reason == 1
-                    ? $"Incorrect password for {Address}:{Port}"
-                    : $"Authentication failed ({reason})";
+                string message = reason switch
+                {
+                    1 => $"Incorrect password for {Address}:{Port}",
+                    GlobeNetProtocol.RequiresGlobe => "World frame mismatch: server requires --globe.",
+                    GlobeNetProtocol.RequiresFlat => "World frame mismatch: connect without --globe.",
+                    GlobeNetProtocol.WrongVersion => "Incompatible globe protocol version.",
+                    _ => $"Authentication failed ({reason})",
+                };
                 GD.PushError(message);
                 AuthenticationFailed?.Invoke(message);
                 break;
 
-            case NetProtocol.TypeWelcome when NetProtocol.TryDecodeWelcome(
+            case NetProtocol.TypeWelcome when !Globe && NetProtocol.TryDecodeWelcome(
                 packet, out byte playerId, out NetPlayerState state):
                 Joined = true;
                 WelcomeReceived?.Invoke(playerId, state);
+                break;
+
+            case GlobeNetProtocol.TypeWelcome when Globe && GlobeNetProtocol.TryDecodeWelcome(
+                packet, out byte globeId, out NetPlayerState ecef, out string loadout):
+                GlobeLoadout = loadout;
+                Joined = true;
+                WelcomeReceived?.Invoke(globeId, ecef);
                 break;
 
             case NetProtocol.TypeWeather when NetProtocol.TryDecodeWeather(
@@ -171,6 +188,9 @@ public sealed partial class NetworkClient : Node
 
             case NetProtocol.TypeSnapshot:
             case NetProtocol.TypeSnapshotDelta:
+            case NetProtocol.TypeSnapshotMulti:
+            case NetProtocol.TypeSnapshotDeltaMulti:
+            case GlobeNetProtocol.TypeSnapshot:
                 SnapshotPacketReceived?.Invoke(packet);
                 break;
         }

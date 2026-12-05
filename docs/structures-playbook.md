@@ -553,6 +553,19 @@ the absent key must stay byte-identical. Prove a refactor with the fixture diges
 theatres/structures-regions.toml` cross-checks all installed bundles: shared keys are
 legal, but one object id emitted by two regions is an issue.
 
+**An ownership clip for far-eastern regions (R17).** A UTM rectangle cannot follow
+a latitude. At 27 E the zone-30 convergence makes the envelope of a 43.5–46.5 N /
+20–27 E target reach 41.95 N at the south-east corner and 48.11 N at the
+north-west corner, so `bounds_m` alone would own all of southern Bulgaria
+(Sofia, Plovdiv) and northern Transylvania (Cluj, Oradea) through their country
+outlines. `[region] ownership_clip_deg = [west, south, east, north]` intersects
+the extract-outline ownership area with that geographic rectangle, projected
+with densified edges (`structures_common.geographic_clip_geometry`). Ownership is
+still per object and the first registry region still wins; only the region whose
+config sets the key changes. Absent key = the old `bounds_m ∩ outlines` area, so
+every earlier region stays byte-identical. The R17 build reports its clipped
+ownership area in the spec row.
+
 ### 4.11 Diagnose era rules without a build (`diagnose_rules.py`)
 
 Tuning a rule used to mean writing a throwaway script that re-read the PBF and

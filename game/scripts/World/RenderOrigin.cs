@@ -22,6 +22,7 @@ public sealed class RenderOrigin
     public double East { get; private set; }
     public double North { get; private set; }
     internal GlobeRender? Globe { get; set; }
+    internal long Epoch { get; set; }
 
     /// <summary>
     /// Snaps the origin to the 4 km cell containing the given absolute position.
@@ -39,6 +40,7 @@ public sealed class RenderOrigin
 
         East = east;
         North = north;
+        Epoch++;
         return true;
     }
 
@@ -47,6 +49,7 @@ public sealed class RenderOrigin
     {
         East = 0.0;
         North = 0.0;
+        Epoch = 0;
     }
 
     /// <summary>Position for the single parent of all static world geometry.</summary>
