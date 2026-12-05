@@ -1,0 +1,94 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2",
+      "R4_C21": "3140ac92193baf0909c9ea290db64a201f4c0ff7fecf09b31654a7d4ed32c6c1",
+      "R5_C20": "e1ce29d8754263e9d5ceb3c4c9c69a5b34f70eeeeebc2de94042b1c8b79ac1c8",
+      "R5_C21": "3aec9edd08d6c7dc7facbbdab1e41f9a9f9b90607b52464f0e6a9dd7c9f42e27"
+    },
+    "tiles": [
+      "R4_C20",
+      "R4_C21",
+      "R5_C20",
+      "R5_C21"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 179276020,
+      "file": "bulgaria-261204.osm.pbf",
+      "region": "europe/bulgaria",
+      "sha256": "84ab19ae88e4502cb7a9e8f8e1921a694a90a8bb25e881b2419323effe96eb7f"
+    },
+    {
+      "bytes": 243649268,
+      "file": "serbia-261204.osm.pbf",
+      "region": "europe/serbia",
+      "sha256": "28f0fa5fb998113d6e2daf4285ecf410d5e14c6ed4341a6d34a41d981d9dbb9f"
+    },
+    {
+      "bytes": 30014277,
+      "file": "macedonia-261204.osm.pbf",
+      "region": "europe/macedonia",
+      "sha256": "b9705fa42a2ff680de7103a46be96996ceeca8a1868bc0a17532e686469b5cac"
+    },
+    {
+      "bytes": 54688590,
+      "file": "albania-261204.osm.pbf",
+      "region": "europe/albania",
+      "sha256": "5f2f4a09495ca15be78e86081e3c01a096059fc712ad40913b793e7b7fb00d8f"
+    },
+    {
+      "bytes": 34840029,
+      "file": "montenegro-261204.osm.pbf",
+      "region": "europe/montenegro",
+      "sha256": "cbf786cf1c5068256fcbda475acc68fad9dced8e9851426d042dc0f343cc27ac"
+    },
+    {
+      "bytes": 30900440,
+      "file": "kosovo-261204.osm.pbf",
+      "region": "europe/kosovo",
+      "sha256": "fb83bd215e6ca7632e32f218b99724403896fe37d4bc0d0f5f5dc5f36236b761"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 8633,
+      "file": "bulgaria.poly",
+      "region": "europe/bulgaria",
+      "sha256": "3b57c5073e24878406a2572135f845c1f89ac4c5a82d84ee01bdbfd467a4ea90"
+    },
+    {
+      "bytes": 14802,
+      "file": "serbia.poly",
+      "region": "europe/serbia",
+      "sha256": "ede8bc9e71f1e69c6b2f728f1614f0434cfcb1dd4d14832910d67f09718672be"
+    },
+    {
+      "bytes": 5626,
+      "file": "macedonia.poly",
+      "region": "europe/macedonia",
+      "sha256": "61883f3033f775e176d8bbbfd2f9874b5c9876b8182c9737c11d6f588964a60f"
+    },
+    {
+      "bytes": 9780,
+      "file": "albania.poly",
+      "region": "europe/albania",
+      "sha256": "2902604dc74bdfcd918a915223ef35541c11f62e54830e3190126be1dade0162"
+    },
+    {
+      "bytes": 5099,
+      "file": "montenegro.poly",
+      "region": "europe/montenegro",
+      "sha256": "5b8871aa68125e4918b9e9676e5f1d7578b88e6c0aa26971c1fbf162fabad92e"
+    },
+    {
+      "bytes": 4727,
+      "file": "kosovo.poly",
+      "region": "europe/kosovo",
+      "sha256": "b4c60ac384cb1c4fd9925feeb88718a5c95aa0b9c1cd25138cfb0c7f4a034170"
+    }
+  ]
+}
