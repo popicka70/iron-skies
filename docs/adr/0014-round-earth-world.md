@@ -74,6 +74,12 @@ collision and render origins independent. A rotating shared engagement origin
 would require rewriting every active point and vector and synchronizing all
 shooters and collision targets to that origin on each re-anchor.
 
+The opt-in multiplayer transport keeps these same ECEF positions and body
+axes, with a separate network version and quantisation anchor per recipient.
+The authoritative process uses bounded contact DEM residency independently
+of each client's render origin. See [networking](../architecture/networking.md#10-implemented-globe-transport-spec-0021)
+for the wire and replay contracts.
+
 This supersedes [ADR-0006](0006-floating-origin.md)'s absolute planar simulation
 frame and the assumption that changing origin only translates one static root,
 on the globe path only. It preserves the render cell, double-to-float conversion

@@ -3,6 +3,7 @@ using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Replay;
 using static IronSkies.Game.World.GlobeGeodesy;
 
 namespace IronSkies.Game.World;
@@ -67,6 +68,32 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
         : -_ground.AtEcef(_position).DepthAt(_position);
     internal Geodetic PositionMsl { get; private set; }
     internal Vec3 PositionEcef => _position;
+    internal Vec3 VelocityEcef => _velocity;
+    internal Quat OrientationEcef => AttitudeIn(new Frame(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ));
+
+    internal void SetNetworkPose(AircraftState state, Vec3 position, Vec3 velocity, Quat orientation)
+    {
+        _position = position;
+        _velocity = velocity;
+        StoreAttitude(new Frame(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ), orientation);
+        _geodetic = FromEcef(position);
+        _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        Publish(state);
+    }
+
+    internal GlobeReplayFrame CaptureReplay(long originEpoch, string terrainIdentity,
+        double gear, double flap, string loadout) => new(
+        GlobeReplayFrame.Ecef, GlobeReplayFrame.Egm2008, GlobeDatum.PayloadHash, terrainIdentity,
+        originEpoch, _position, _velocity, _forward, _right, _down, _radialGravity, gear, flap, loadout);
+
+    internal void RestoreReplayPose(AircraftState state, GlobeReplayFrame frame)
+    {
+        (_position, _velocity, _forward, _right, _down) =
+            (frame.Position, frame.Velocity, frame.Forward, frame.Right, frame.Down);
+        _geodetic = FromEcef(_position);
+        _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        Publish(state);
+    }
     internal Vec3 GridDirectionTo(Vec3 ecef) => _gridFrame.ToLocalVector(ecef - _position);
     internal Vec3 GridNavigationTo(Geodetic point) =>
         GlobeNavigation.RotateHeading(GlobeNavigation.Displacement(PositionMsl, point), -_convergence);

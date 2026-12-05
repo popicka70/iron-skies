@@ -1661,7 +1661,7 @@ public sealed partial class Launcher : Control
         GetTree().Root.AddChild(_serverProcess);
         ServerProcessManager.Instance = _serverProcess;
 
-        if (!_serverProcess.Start(port))
+        if (!_serverProcess.Start(port, HasFlag("--globe")))
         {
             if (_status is not null)
             {
