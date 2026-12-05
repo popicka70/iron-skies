@@ -1752,9 +1752,13 @@ class EraDefaultsTests(unittest.TestCase):
         estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
         for site in ("Budapest Újpalota", "Budapest Békásmegyer",
                      "Budapest Havanna", "Budapest Óbuda panel",
+                     "Budapest Óbuda lakótelep",
                      "Dunaújváros", "Paks", "Bratislava Petržalka",
+                     "Bratislava Slovnaft", "Budapest Ferihegy (all)",
                      "Košice VSŽ"):
             self.assertIn(site, estates)
+        for name in ("ZŤS", "Závody ťažkého strojárstva"):
+            self.assertIn(name, era["drop"]["modern_halls"]["keep_name_contains"])
         airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
         self.assertIn("Budapest Ferihegy", airports)
         for table in (era["drop"]["post_war_estates"],

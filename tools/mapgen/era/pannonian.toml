@@ -109,6 +109,7 @@ landuse_keep_name_contains = [
   "Bánya", "Banya", "Finomító", "Finomito", "Olaj", "Nitrogén", "Nitrogen",
   "Pétfürdő", "Petfurdo", "Szőny", "Szony", "Almásfüzitő", "Almasfuzito",
   "Apollo", "Zbrojovka", "Škoda", "Skoda", "Dubnica", "Považské", "Povazske",
+  "ZŤS", "ZTS", "Závody ťažkého strojárstva", "Zavody tazkeho strojarstva",
   "Strojárne", "Strojarne", "Železiarne", "Zeleziarne", "Huty", "Baňa", "Bana",
   "Mlyny", "Cukrovar", "Pivovar", "Tehelňa", "Tehelna", "Píla", "Pila",
   "Drevárne", "Drevarne", "Celulózka", "Celulozka", "Papierne", "Elektrárne",
@@ -139,6 +140,7 @@ keep_name_contains = [
   "Bánya", "Banya", "Finomító", "Finomito", "Olaj", "Nitrogén", "Nitrogen",
   "Pétfürdő", "Petfurdo", "Szőny", "Szony", "Almásfüzitő", "Almasfuzito",
   "Apollo", "Zbrojovka", "Škoda", "Skoda", "Dubnica", "Považské", "Povazske",
+  "ZŤS", "ZTS", "Závody ťažkého strojárstva", "Zavody tazkeho strojarstva",
   "Strojárne", "Strojarne", "Železiarne", "Zeleziarne", "Huty", "Baňa", "Bana",
   "Mlyny", "Cukrovar", "Pivovar", "Tehelňa", "Tehelna", "Píla", "Pila",
   "Drevárne", "Drevarne", "Celulózka", "Celulozka", "Papierne", "Elektrárne",
@@ -163,6 +165,7 @@ keep_name_contains = [
   "Bánya", "Banya", "Finomító", "Finomito", "Olaj", "Nitrogén", "Nitrogen",
   "Pétfürdő", "Petfurdo", "Szőny", "Szony", "Almásfüzitő", "Almasfuzito",
   "Apollo", "Zbrojovka", "Škoda", "Skoda", "Dubnica", "Považské", "Povazske",
+  "ZŤS", "ZTS", "Závody ťažkého strojárstva", "Zavody tazkeho strojarstva",
   "Strojárne", "Strojarne", "Železiarne", "Zeleziarne", "Huty", "Baňa", "Bana",
   "Mlyny", "Cukrovar", "Pivovar", "Tehelňa", "Tehelna", "Píla", "Pila",
   "Drevárne", "Drevarne", "Celulózka", "Celulozka", "Papierne", "Elektrárne",
@@ -184,9 +187,11 @@ keep_name_contains = [
 # bars/towers with levels or `apartments`, outside the old core. The old
 # village cores survive through core-only entries where a circle reaches them.
 [[drop.post_war_estates.site]]
+# Centre corrected from the brief's 47.550,19.140 to the estate itself
+# (47.538,19.146); the 1,600 m circle then covers the southern blocks too.
 name = "Budapest Újpalota"
-lat = 47.5500
-lon = 19.1400
+lat = 47.5410
+lon = 19.1460
 radius_m = 1600
 keep_core_m = 0
 
@@ -198,18 +203,31 @@ radius_m = 1800
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
+# Havanna-lakótelep is at 47.4387,19.1669, not the brief's 47.420,19.190
+# (2.4 km SE in Kispest); the 1,200 m circle covers the estate.
 name = "Budapest Havanna"
-lat = 47.4200
-lon = 19.1900
+lat = 47.4387
+lon = 19.1669
 radius_m = 1200
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
+# The small 1960s experimental estate at 47.5428,19.0329; the old Óbuda core
+# at 47.541,19.045 is outside the 700 m circle.
 name = "Budapest Óbuda panel"
-lat = 47.5400
-lon = 19.0400
+lat = 47.5428
+lon = 19.0329
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The main Óbuda-lakókert panel estate at 47.5718,19.0157 (the brief's
+# 47.540,19.040 point only reaches the experimental estate).
+name = "Budapest Óbuda lakótelep"
+lat = 47.5718
+lon = 19.0157
 radius_m = 1200
-keep_core_m = 450
+keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Dunaújváros"
@@ -233,10 +251,32 @@ radius_m = 3000
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
+# The U. S. Steel Košice / VSŽ plant is at 48.616,21.199 (the brief's
+# 48.650,21.180 is 4 km north in the city); the landuse carries
+# start_date 1959-04-01.
 name = "Košice VSŽ"
-lat = 48.6500
-lon = 21.1800
-radius_m = 2500
+lat = 48.6160
+lon = 21.1990
+radius_m = 2800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The 1950 Ferihegy airport: drop the whole terminal/hangar/office fabric,
+# not only the five aeroway-tagged footprints (the 1944 field was Budaörs).
+name = "Budapest Ferihegy (all)"
+lat = 47.4360
+lon = 19.2550
+radius_m = 2800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The post-war Slovnaft refinery (the 1944 Apollo refinery is a different site
+# at 48.145,17.137). The circle is centred east of the period Micherova
+# villas at 48.118,17.162 so they stay; the tank belt and halls inside drop.
+name = "Bratislava Slovnaft"
+lat = 48.1180
+lon = 17.1850
+radius_m = 1700
 keep_core_m = 0
 
 [drop.post_war_airports]
@@ -346,6 +386,7 @@ keep_name_contains = [
   "Bánya", "Banya", "Finomító", "Finomito", "Olaj", "Nitrogén", "Nitrogen",
   "Pétfürdő", "Petfurdo", "Szőny", "Szony", "Almásfüzitő", "Almasfuzito",
   "Apollo", "Zbrojovka", "Škoda", "Skoda", "Dubnica", "Považské", "Povazske",
+  "ZŤS", "ZTS", "Závody ťažkého strojárstva", "Zavody tazkeho strojarstva",
   "Strojárne", "Strojarne", "Železiarne", "Zeleziarne", "Huty", "Baňa", "Bana",
   "Tanya", "Puszta",
 ]
