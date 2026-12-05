@@ -74,7 +74,7 @@ def build_cabin(c):
         c.tube("Sill facing",[(s*.228,yy,.404) for yy in ys[:5]],.012,"paint",2)
         outside = (.277,.315,.325,.325,.325,.325,.315)
         c.skin("Formed window well",
-               [[(s*.230,yy,.409),(s*.169,yy,.465),(s*.088,yy,.497),
+               [[(s*.230,yy,.409),(s*.245,yy,.442),(s*(x-.024),yy,.502),
                  (s*x,yy,.528),(s*x,yy,.538)] for yy,x in zip(ys,outside)],
                "paint",.006)
         c.tube("Rolled window well edge",[(s*x,yy,.538) for yy,x in zip(ys,outside)],
@@ -133,20 +133,20 @@ def controls(c):
     trim(c,"Yaw",.291,-.104,.244,.031)
     trim(c,"Roll",.286,.287,.232,.031)
     console_switches(c,"Starboard breaker column",.286,.364,.136,.073,3,4)
-    c.box("Control column pivot",(0,.322,FLOOR+.055),(.120,.133,.109),"paint",.016)
-    c.tube("Lightning control column",[(0,.320,FLOOR+.065),(0,.316,.055),
-           (0,.274,.201),(0,.233,.353)],.023,"steel",3)
-    c.box("Lightning control wheel boss",(0,.220,.348),(.137,.069,.088),"black",.022)
+    c.box("Control column pivot",(0,.418,FLOOR+.055),(.120,.133,.109),"paint",.016)
+    c.tube("Lightning control column",[(0,.418,FLOOR+.065),(0,.412,.073),
+           (0,.377,.225),(0,.329,.408)],.023,"steel",3)
+    c.box("Lightning control wheel boss",(0,.316,.403),(.137,.069,.088),"black",.022)
     outline = [(.171,.390),(.179,.350),(.172,.306),(.143,.267),(.096,.240),
                (0,.228),(-.096,.240),(-.143,.267),(-.172,.306),(-.179,.350),(-.171,.390)]
-    c.tube("Open control wheel rim",[(x,.218,h) for x,h in outline],.018,"black",4)
+    c.tube("Open control wheel rim",[(x,.314,h+.055) for x,h in outline],.018,"black",4)
     for s in (-1,1):
-        c.tube("Control wheel cast spoke",[(s*.020,.218,.344),(s*.092,.218,.333),
-                                          (s*.177,.218,.338)],.014,"black",3)
-    c.disk("Dive recovery flap switch bezel",(-.138,.199,.337),.014,.009,"steel",22)
-    c.rod("Dive recovery flap switch",(-.138,.194,.337),(-.138,.181,.346),.0049,"black",16)
-    plaque(c,"Dive",-.057,.184,.352,.061,.025)
-    c.disk("Wheel grip insert",(-.169,.217,.390),.014,.025,"rubber",24,(0,0,1))
+        c.tube("Control wheel cast spoke",[(s*.020,.314,.399),(s*.092,.314,.388),
+                                          (s*.177,.314,.393)],.014,"black",3)
+    c.disk("Dive recovery flap switch bezel",(-.138,.295,.392),.014,.009,"steel",22)
+    c.rod("Dive recovery flap switch",(-.138,.290,.392),(-.138,.277,.401),.0049,"black",16)
+    plaque(c,"Dive",-.057,.280,.407,.061,.025)
+    c.disk("Wheel grip insert",(-.169,.313,.445),.014,.025,"rubber",24,(0,0,1))
 
 
 if __name__ == "__main__":
