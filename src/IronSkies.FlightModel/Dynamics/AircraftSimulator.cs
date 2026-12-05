@@ -121,6 +121,8 @@ public sealed class AircraftSimulator
         _engineModels[ClampEngineIndex(index)].ManifoldPressureInHg;
     public double EngineCoolantAt(int index) => _engineModels[ClampEngineIndex(index)].CoolantC;
     public double EngineOilAt(int index) => _engineModels[ClampEngineIndex(index)].OilC;
+    public double? EngineExhaustGasTempAt(int index) =>
+        _engineModels[ClampEngineIndex(index)] is JetEngineModel jet ? jet.ExhaustGasTempC : null;
     public double EnginePowerWattsAt(int index) =>
         _engineModels[ClampEngineIndex(index)].PowerWatts;
     public bool EngineFailedAt(int index) => _engineModels[ClampEngineIndex(index)].Seized;

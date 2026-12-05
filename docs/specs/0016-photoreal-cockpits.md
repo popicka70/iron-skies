@@ -2,7 +2,7 @@
 
 **Status:** active
 
-**Updated:** 2026-12-04
+**Updated:** 2026-12-05
 
 **Area:** aircraft art, rendering, tools
 
@@ -43,6 +43,7 @@ and overlays.
 | P-47D-25 | Early bubble hood, N-9 fixed reflector; 65,658 triangles, 38 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Typhoon Mk Ib | Late sliding bubble hood, RAF Mk II reflector; 40,971 triangles, 41 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Tempest V | Sliding bubble hood, flat windscreen, Hawker panel and Gyro Gunsight Mk II; 244,726 triangles, 41 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
+| Me 262 A-1a | W.Nr. 500071 / R7 fit: faceted fixed windscreen, right-hinged centre hood, Revi 16 B and paired Jumo instruments; 62,362 triangles, 40 GLB surfaces, one 2K atlas | Geometry gate: 0 defects; frame time 1.04 → 1.04 ms; [pilot-eye and gallery proof](../media/cockpits/me262/README.md); owner review pending |
 
 ## Requirements and constraints
 
@@ -88,6 +89,58 @@ and overlays.
    remaining pane/frame/mount within its existing proportions, replace the
    XIVe hard-coded flat windscreen members with a continuous ring-following
    bow, then re-run the owner-eye and performance review.
+12. [x] Fit and verify the Me 262 A-1a hero cockpit (spec 0011 W2-07);
+    roster column 7 stays open pending owner review.
+
+## Me 262 A-1a — 2026-12-05
+
+F. D. Van Wart's [Me-262 A-1 Pilot's Handbook, F-SU-1111-ND](https://zenoswarbirdvideos.com/Images/Me262/262PilotHandbook.pdf),
+sections 1–2 and references to figures 2–4, documents the electric stabiliser,
+fuel system, right-hand canopy hinge and left-hand controls. The German
+[Me 262 A-1 Bedienungsanleitung](https://www.manualslib.de/manual/1459114/Messerschmitt-Me-262-A-1-Serie.html),
+sections I.B and II.E–III.E, verifies the cockpit equipment and engine/fuel
+instruments. Gauge placement and finish follow Peter W. Cohausz's
+[drawing and apparatus list from period W.Nr. 500071 photographs](https://www.deutscheluftwaffe.de/cockpitprofil-me-262-a-1a):
+262.904-001 RLM 66 plywood main board, raised Fl 22000 blind-flight row,
+paired engine instruments at right, Revi 16 B above, SZKK controls and
+the fitted R4M control tray below. The type's period glazing arrangement
+was cross-checked against the [museum airframe view](https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_262.jpg)
+and the roster three-view before fitting: the original smooth bubble was
+replaced with the flat centre screen, side quarters, separate hood and aft
+glazing. The source scene keeps its paint atlas and non-cabin geometry.
+
+The hero model uses the same canopy station datum; the armour face is offset
+90 mm from the outer face, with a continuous rebate on the inner perimeter.
+The geometry gate measured 0 defects: 0.00 mm hood fit, 9.51 mm maximum
+inner armour-to-rebate vertex distance, 2.58 mm worst nearest frame-to-glass
+gap, 107.08 mm clearance, 24.06° panel angle and sight offset of 0.00 mm
+lateral / 2.50 mm vertical. The flat pane's floating-test exception is for
+its centre sample; its edges are checked against the actual rebate.
+
+The panel displays IAS, altitude, climb, attitude, heading, slip, RPM and
+exhaust temperature per engine, gear, elevator/stabiliser trim and rudder
+trim. Both fuel needles display the same **estimated fraction** from total
+fuel mass; the paired labels disclose this rather than implying separate
+tank telemetry. Pressure, oxygen, clock, starter, charging and R4M cockpit
+controls are not simulated here. The hero hides the generic instrument
+overlay; `--legacy-cockpit` still selects the fallback for A/B review.
+
+```bash
+scratch="$HOME/.cache/iron-skies/cockpit-me262"
+python3 tools/blender/fighter_dial_atlas.py me262-a1a "$scratch/dials.png"
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
+  --python-exit-code 1 --python tools/blender/build_me262_cockpit.py -- --atlas "$scratch/dials.png"
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
+  --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- --aircraft me262-a1a
+python3 tools/check_cockpit_parts.py build/cockpit_parts/me262-a1a_cockpit.glb \
+  game/assets/aircraft/me262-a1a/model/me262-a1a_cockpit.glb
+```
+
+The separate player GLB adds 4,520,948 bytes. The renderer smoke passed,
+the uncapped 1280×720 fallback/hero comparison measured **1.04 → 1.04 ms**
+(**0.00%**), and the Me 262 takeoff golden stayed at **983 m**, tick
+**9208**, hash `0C67CA521E2FE7AB`. All materials and the A/B recipe are
+listed in the [review notes](../media/cockpits/me262/README.md).
 
 ## Geometry gate
 
@@ -126,7 +179,7 @@ flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
   --aircraft <id>
 ```
 
-Run all ten with `tools/check_all_cockpits.sh`; it continues after failures so
+Run all eleven with `tools/check_all_cockpits.sh`; it continues after failures so
 every JSON, three diagnostic views and at-most-20 ranked 560×420 crops are
 produced, then exits 1. Defect crops use the projected authored-part bounds,
 from the forward or aft pilot eye, with the part red and the rest dimmed. The
@@ -747,3 +800,7 @@ come from the sun, and the dials do not emit light.
 - 2026-12-04 — `622f791`, `6e6f4f9`, `4eed547` — plan and close the
   Spitfire IX/XIVe geometry round at zero defects, sweep the XIVe bow,
   preserve the IX owner-eye look and retain the tracked Mk XIVe dial atlas.
+- 2026-12-05 — `452cedb`, `b98726e`, `2a42ad6` — refit the faceted Me 262 canopy,
+  add the W.Nr. 500071 hero cockpit and its live Jumo instruments and trim
+  indicators, preserve the fallback footwell, and verify zero geometry
+  defects and no measured frame-time regression.

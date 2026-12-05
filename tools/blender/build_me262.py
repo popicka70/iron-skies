@@ -17,13 +17,12 @@ The drawing is `docs/art/reference/me262-a1a/me262-voytek-schwalbe-3view.png`
 tailplane is tapered and rounded - the four features the previous recognition-
 card sketch got wrong.
 
-Tier A airframe with column 7 (hero cockpit) deferred: the model origin is the
-real CoG (a stated CoG station, like a tier-B type) and the cockpit is a simple
-dark fallback panel/tub under the canopy, so `Main.cs` supplies a per-id eye.
-The `Canopy` and `CockpitInterior` contract nodes exist for the later hero fit.
+The model origin is the accepted flight-model CoG. The exterior includes a
+fallback tub; the separately exported hero interior uses the same canopy datum.
 
 Fast iteration: `AIRCRAFT_FAST=1` skips the atlas and the bakes.
 ME262_BOUNDS=1 prints the part bounding boxes used in `validation.md`.
+Use `-- --refit-canopy` to update a baked source scene without rebaking the skin.
 """
 
 from __future__ import annotations
@@ -34,6 +33,7 @@ from pathlib import Path
 import sys
 
 import bpy
+import bmesh
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -412,78 +412,66 @@ def build_fin(exterior, mats):
 # ---------------------------------------------------------------------------
 # Canopy and fallback cockpit
 # ---------------------------------------------------------------------------
-# Windscreen base s 3.35 (z 0.33) to the rear glazing s 4.88; the drawing's
-# canopy apex is z 0.655 at s 4.2-4.4 and its side runs give 3.66-4.67 at the
-# top row, so the bubble is low and long.
-CANOPY_TOP_S = [(3.32, 0.330), (3.50, 0.380), (3.70, 0.470), (3.90, 0.550),
-                (4.10, 0.620), (4.30, 0.655), (4.50, 0.645), (4.70, 0.600),
-                (4.88, 0.545)]
-CANOPY_WIDTH = [(3.32, 0.110), (3.50, 0.180), (3.70, 0.250), (3.90, 0.290),
-                (4.10, 0.310), (4.30, 0.315), (4.50, 0.300), (4.70, 0.260),
-                (4.88, 0.200)]
+# Glass creases run from the corners of the flat central windscreen into the
+# fixed quarters. The W.Nr. 500071 photographs show a distinct opening hood
+# between that screen and the sloping fixed rear glazing, not a single bubble.
+WINDSCREEN_BOW = 1
+REAR_BOW = 5
+CANOPY_SECTIONS = (
+    # station, sill half-width, sill height, shoulder X/Z, crown X/Z (model m)
+    (3.34, .163, .535, .148, .542, .111, .547),
+    (3.91, .298, .572, .225, .725, .104, .805),
+    (4.01, .313, .581, .244, .760, .112, .833),
+    (4.19, .327, .599, .258, .789, .120, .855),
+    (4.43, .327, .624, .250, .789, .121, .854),
+    (4.63, .312, .646, .232, .775, .119, .832),
+    (4.84, .253, .675, .188, .748, .088, .786),
+    (5.00, .132, .688, .110, .708, .060, .727),
+)
 
 
-def _interp(table, s):
-    for (s0, v0), (s1, v1) in zip(table, table[1:]):
-        if s0 <= s <= s1:
-            return v0 + (v1 - v0) * (s - s0) / (s1 - s0)
-    return table[-1][1] if s > table[-1][0] else table[0][1]
+def canopy_sections():
+    return [[(-w, y(s), base), (-x, y(s), shoulder), (-t, y(s), top),
+             (t, y(s), top), (x, y(s), shoulder), (w, y(s), base)]
+            for s, w, base, x, shoulder, t, top in CANOPY_SECTIONS]
 
 
-def canopy_ring(y_value, width, top, base, count=21, exponent=2.7):
-    power = 2.0 / exponent
-    ring = []
-    for i in range(count):
-        theta = math.pi * i / (count - 1)
-        c, sn = math.cos(theta), math.sin(theta)
-        x = width * math.copysign(abs(c) ** power, c)
-        zz = base + (top - base) * (abs(sn) ** power)
-        ring.append((x, y_value, zz))
-    return ring
+def canopy_faces(count):
+    return [(i*6+j, i*6+j+1, (i+1)*6+j+1, (i+1)*6+j)
+            for i in range(count-1) for j in range(5)]
 
 
 def build_canopy(exterior, mats):
-    ss = [3.36 + (4.86 - 3.36) * i / 18.0 for i in range(19)]
-    rings = []
-    for s in ss:
-        top = z(_interp(CANOPY_TOP_S, s))
-        base = max(FUSELAGE_TOP(y(s)), top - 0.55)
-        rings.append(canopy_ring(y(s), _interp(CANOPY_WIDTH, s), top, base))
-    glass = mesh_object(
-        "Canopy",
-        [v for ring_ in rings for v in ring_],
-        [(i * 21 + j, i * 21 + j + 1, (i + 1) * 21 + j + 1, (i + 1) * 21 + j)
-         for i in range(len(rings) - 1) for j in range(20)],
-        exterior, mats["glass"], smooth=True, split_angle_deg=58.0,
-    )
-    # Windscreen bow, fixed-rear-glazing bow and sill rails.
-    for name, s, radius in (("Foot", 3.36, 0.018), ("Windscreen", 3.50, 0.020),
-                            ("Rear", 4.70, 0.018), ("RearFixed", 4.86, 0.014)):
-        top = z(_interp(CANOPY_TOP_S, s))
-        base = max(FUSELAGE_TOP(y(s)), top - 0.55)
-        tube_from_points(f"CanopyFrame{name}",
-                         canopy_ring(y(s), _interp(CANOPY_WIDTH, s) + 0.004,
-                                     top + 0.004, base, count=15),
-                         radius, exterior, mats["frame"])
-    for side in (-1.0, 1.0):
-        points = [(side * (_interp(CANOPY_WIDTH, s) + 0.002), y(s),
-                   max(FUSELAGE_TOP(y(s)), z(_interp(CANOPY_TOP_S, s)) - 0.55))
-                  for s in ss]
-        tube_from_points(f"CanopyRail{'L' if side < 0 else 'R'}", points, 0.012,
-                         exterior, mats["frame"])
-    # Windscreen armour glass (a thin tilted pane in the front bow).
-    s0, s1 = 3.50, 3.82
-    top0 = z(_interp(CANOPY_TOP_S, s0))
-    top1 = z(_interp(CANOPY_TOP_S, s1))
-    pane = [(-_interp(CANOPY_WIDTH, s0) * 0.92, y(s0), top0 - 0.02),
-            (_interp(CANOPY_WIDTH, s0) * 0.92, y(s0), top0 - 0.02),
-            (_interp(CANOPY_WIDTH, s1) * 0.86, y(s1), top1 - 0.05),
-            (-_interp(CANOPY_WIDTH, s1) * 0.86, y(s1), top1 - 0.05)]
-    mesh_object("WindscreenArmour", pane, [(0, 1, 2, 3)], exterior, mats["glass"])
+    sections = canopy_sections()
+    mesh_object("Canopy", [v for section in sections for v in section],
+                canopy_faces(len(sections)), exterior, mats["glass"], smooth=False)
+    frame = bpy.data.objects.new("CanopyFrameLegacy", None)
+    exterior.objects.link(frame)
+    for name, points, radius in canopy_members(sections):
+        member = tube_from_points(f"CanopyFrame{name}", points, radius, exterior, mats["frame"], 2)
+        _parent(member, frame)
+    for j in (0, 5):
+        sill = [ring[j] for ring in sections]
+        skin = [(x + math.copysign(.067, x), yy, min(zz-.025, FUSELAGE_TOP(yy)-.055))
+                for x,yy,zz in sill]
+        skirt = mesh_object("CanopySkirt", [p for pair in zip(sill, skin) for p in pair],
+                            [(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(sill)-1)],
+                            exterior, mats["frame"], smooth=True)
+        _parent(skirt, frame)
+
+
+def canopy_members(sections):
+    for name, i, radius in (("Foot", 0, .010), ("Windscreen", WINDSCREEN_BOW, .015),
+                            ("HoodRear", REAR_BOW, .014), ("Tail", len(sections)-1, .010)):
+        yield name, sections[i], radius
+    for j, side in ((0, "L"), (5, "R")):
+        yield f"Sill{side}", [r[j] for r in sections], .012
+    for j, side in ((2, "L"), (3, "R")):
+        yield f"WindscreenPost{side}", [r[j] for r in sections[:WINDSCREEN_BOW+1]], .012
 
 
 def build_cockpit(exterior, mats):
-    # Simple tier-B-style fallback tub; column 7 (hero cockpit) is deferred.
+    # Simple fallback tub for launches with --legacy-cockpit.
     # The drawn cockpit opening runs s 3.4-4.9 under the low canopy; the tub,
     # panel and coaming follow it (the panel sits on the coaming at s 3.92 so
     # the per-id eye in Main.cs sees it over the nose, lesson 66).
@@ -509,9 +497,7 @@ def build_cockpit(exterior, mats):
         quad("CockpitBulkhead",
              (-width, y(s1), bottom), (width, y(s1), bottom),
              (width, y(s1), sill), (-width, y(s1), sill)),
-        # The fallback panel sits on the coaming, above the metal fuselage
-        # top, so the cockpit camera sees it over the nose (the canopy is the
-        # only glazing; the fuselage top under it is closed).
+        # The fallback panel sits on the coaming so the eye sees it over the nose.
         quad("CockpitPanel",
              (-0.23, y(3.80), 0.565), (0.23, y(3.80), 0.565),
              (0.23, y(3.80), 0.655), (-0.23, y(3.80), 0.655)),
@@ -529,6 +515,24 @@ def build_cockpit(exterior, mats):
     cockpit.location = (0.0, 0.0, 0.0)
     for obj in tub:
         _parent(obj, cockpit)
+    close_fallback_footwell(exterior, cockpit)
+
+
+def close_fallback_footwell(exterior, cockpit):
+    if "CockpitFootwell" in bpy.data.objects:
+        return
+    floor = bpy.data.objects["CockpitFloor"]
+    front = max(v.co.y for v in floor.data.vertices)
+    width = max(v.co.x for v in floor.data.vertices)
+    bottom = min(v.co.z for v in floor.data.vertices)
+    # The hero cutaway removes the skin that used to close the legacy tub.
+    # Keep this bulkhead out of the exterior and hero views.
+    collection = exterior.children.get("COCKPIT") or new_collection("COCKPIT", exterior)
+    bulkhead = mesh_object("CockpitFootwell", [
+        (-width, front, bottom), (width, front, bottom),
+        (width, front, .580), (-width, front, .580),
+    ], [(0, 1, 2, 3)], collection, floor.data.materials[0], smooth=False)
+    _parent(bulkhead, cockpit)
 
 
 # ---------------------------------------------------------------------------
@@ -692,8 +696,24 @@ def build_details(exterior, mats):
 def build_fuselage(exterior, mats):
     stations = sorted({0.02 + i * (FUSELAGE_END_S - 0.02) / 130 for i in range(131)}
                       | {0.8, 1.0, 1.45, 2.2, 2.6, 3.45, 5.55, 8.35, 10.0})
-    loft("Fuselage", [ring(s) for s in stations], exterior, mats["skin"],
-         cap_start=False, cap_end=True, split_angle_deg=32.0)
+    hull = loft("Fuselage", [ring(s) for s in stations], exterior, mats["skin"],
+                cap_start=False, cap_end=True, split_angle_deg=32.0)
+    open_cabin(hull)
+
+
+def open_cabin(hull):
+    # The packed skin is joined to the wings. Remove just the top-skin faces
+    # behind the fixed windscreen, retaining the original atlas UVs.
+    mesh = bmesh.new()
+    mesh.from_mesh(hull.data)
+    opening = []
+    for face in mesh.faces:
+        x, yy, zz = face.calc_center_median()
+        if y(4.83) < yy < y(3.63) and abs(x) < .355 and zz > .48:
+            opening.append(face)
+    bmesh.ops.delete(mesh, geom=opening, context="FACES")
+    mesh.to_mesh(hull.data)
+    mesh.free()
 
 
 def consolidate(exterior, mats):
@@ -740,6 +760,22 @@ def main():
     model = root / "game/assets/aircraft" / ID / "model"
     textures = model / "textures"
     textures.mkdir(parents=True, exist_ok=True)
+    source = root / "art/aircraft" / ID / f"{ID}.blend"
+    if "--" in sys.argv and sys.argv[sys.argv.index("--")+1:] == ["--refit-canopy"]:
+        bpy.ops.wm.open_mainfile(filepath=str(source))
+        exterior = bpy.data.collections["EXTERIOR"]
+        frame = bpy.data.objects["CanopyFrameFoot"].data.materials[0]
+        glass = bpy.data.objects["Canopy"].data.materials[0]
+        for obj in list(exterior.objects):
+            if obj.name.startswith("Canopy") or obj.name == "ExteriorGlass":
+                bpy.data.objects.remove(obj, do_unlink=True)
+        open_cabin(bpy.data.objects["ExteriorSkin"])
+        build_canopy(exterior, {"glass": glass, "frame": frame})
+        close_fallback_footwell(exterior, bpy.data.objects["CockpitInterior"])
+        bpy.context.preferences.filepaths.save_version = 0
+        bpy.ops.wm.save_as_mainfile(filepath=str(source))
+        export_glb(str(model / f"{ID}_lod0.glb"), collection_objects(exterior))
+        return
     reset_scene()
     exterior = new_collection("EXTERIOR")
     fast = os.getenv("AIRCRAFT_FAST") == "1"
@@ -800,7 +836,7 @@ def main():
     bpy.context.scene["aircraft_id"] = ID
     bpy.context.scene["model_variant"] = "Me 262 A-1a, two Jumo 004B-1"
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=str(root / "art/aircraft" / ID / f"{ID}.blend"))
+    bpy.ops.wm.save_as_mainfile(filepath=str(source))
     export_glb(str(model / f"{ID}_lod0.glb"), objects)
 
 
