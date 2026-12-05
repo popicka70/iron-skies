@@ -107,9 +107,13 @@ Each fit's explicit names, materials, eye, measured bow and reasoned exceptions
 live in `art/aircraft/<id>/cockpit_geometry.toml`. The wrapper prints a human
 table, writes `build/cockpit_geometry/<id>.json`, and renders 1280×720
 pilot/top/side diagnostics plus forward/aft inside-cockpit crop views. Cockpit
-joins preserve a pre-join `_PART_ID` glTF
+joins record a pre-join `_PART_ID` glTF
 vertex attribute plus `<id>_cockpit_parts.json`; every check and every red
 overlay is therefore per authored part, not per tiny connected island.
+Provenance is gate-only: the shipped player GLB strips `_PART_ID` (the game
+never reads it and it costs ~7 % of the file), and the geometry gate reads a
+gate-only copy under `build/cockpit_parts/` that is cross-checked to describe
+exactly the same POSITION/index geometry as the shipped GLB.
 Rivets, screws, labels and needles stay detail of their authored fit and are
 not counted as independent floating components. Skin penetration uses 24
 exterior viewpoint rays, excluding glancing through the canopy; it does not

@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Verify cockpit provenance and byte-identical GLB position/index geometry."""
+"""Verify the shipped cockpit GLB carries no `_PART_ID` yet keeps byte-identical position/index geometry.
+
+`before` is the reference GLB (the previously shipped cockpit, which still has
+the gate-only `_PART_ID` attribute); `after` is the rebuilt player GLB. The two
+must hash identically on POSITION+indices, and the player GLB must no longer
+export `_PART_ID` (the geometry gate reads it from the gate-only copy under
+build/cockpit_parts/ instead).
+"""
 
 from __future__ import annotations
 
@@ -64,7 +71,7 @@ def main() -> None:
     print(f"after  geometry sha256 {after_hash}")
     print(f"_PART_ID {'present' if '_PART_ID' in attributes else 'missing'}")
     print(f"part names {len(registry.get('parts', {}))}, unknown {unknown}")
-    if before_hash != after_hash or "_PART_ID" not in attributes or unknown:
+    if before_hash != after_hash or "_PART_ID" in attributes or unknown:
         raise SystemExit(1)
 
 

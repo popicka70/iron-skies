@@ -731,12 +731,8 @@ def scale_uvs(objects: Sequence[bpy.types.Object], factor: float) -> None:
             loop.uv *= factor
 
 
-def export_glb(
-    path: str,
-    objects: Sequence[bpy.types.Object],
-    materials: str = "EXPORT",
-) -> None:
-    select_only(objects)
+def _export_gltf(path: str, materials: str) -> None:
+    """One glTF export of the current selection (used for the gate copy and the player GLB)."""
     bpy.ops.export_scene.gltf(
         filepath=path,
         export_format="GLB",
@@ -753,25 +749,39 @@ def export_glb(
         export_extras=True,
         export_attributes=True,
     )
-    sidecar_meshes = set()
-    for obj in objects:
-        if obj.type != "MESH" or "_PART_ID" not in obj.data.attributes:
-            continue
-        attribute = obj.data.attributes["_PART_ID"]
-        values = [0] * len(attribute.data)
-        attribute.data.foreach_get("value", values)
-        sidecar_meshes.add(obj.name)
-    if sidecar_meshes:
+
+
+def export_glb(
+    path: str,
+    objects: Sequence[bpy.types.Object],
+    materials: str = "EXPORT",
+) -> None:
+    select_only(objects)
+    # Cockpit provenance is gate-only. The shipped player GLB must not carry the
+    # _PART_ID vertex attribute: the game never reads it and it costs ~7 % of the
+    # file on every download. Export a gate copy that keeps the attribute under
+    # build/cockpit_parts/ (the geometry gate reads that), then strip the
+    # attribute and export the player GLB plus its sidecar without it.
+    provenance = [
+        obj for obj in objects
+        if obj.type == "MESH" and "_PART_ID" in obj.data.attributes
+    ]
+    if provenance:
+        gate_path = Path("build/cockpit_parts") / Path(path).name
+        gate_path.parent.mkdir(parents=True, exist_ok=True)
+        _export_gltf(str(gate_path), materials)
+    for obj in provenance:
+        obj.data.attributes.remove(obj.data.attributes["_PART_ID"])
+    _export_gltf(path, materials)
+    if provenance:
         path_obj = Path(path)
-        part_names = {}
         # IDs survive joins; only the final active object retains custom
-        # properties, so recover names deterministically from scene objects and
-        # authored IDs captured on the joined mesh attributes.
-        part_names.update({str(key): value for key, value in _COCKPIT_PART_NAMES.items()})
+        # properties, so recover names deterministically from the authored IDs
+        # captured during join_meshes.
         sidecar = {
             "format": 1,
-            "meshes": sorted(sidecar_meshes),
-            "parts": part_names,
+            "meshes": sorted(obj.name for obj in provenance),
+            "parts": {str(key): value for key, value in _COCKPIT_PART_NAMES.items()},
         }
         path_obj.with_name(path_obj.name.replace(".glb", "_parts.json")).write_text(
             json.dumps(sidecar, indent=2, sort_keys=True) + "\n",

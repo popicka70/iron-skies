@@ -538,9 +538,14 @@ exterior views by `AircraftVisual`.
    It assembles the cockpit and LOD0 in the same identity frame as
    `AircraftVisual`, uses a canopy-surface BVH, and checks glazing, frame
    sections, authored-part support, exterior-viewpoint skin visibility, pilot
-   clearance/view and optional symmetry. The builder export must preserve
-   `_PART_ID` and `<id>_cockpit_parts.json`; `tools/check_cockpit_parts.py`
-   proves the added provenance did not change position/index geometry. Review
+   clearance/view and optional symmetry. The builder export records
+   `_PART_ID` and `<id>_cockpit_parts.json` for the gate, then strips
+   `_PART_ID` from the shipped player GLB (the game never reads it and it
+   costs ~7 % of the file); the gate reads the gate-only copy under
+   `build/cockpit_parts/`, cross-checked to describe exactly the same
+   POSITION/index geometry as the shipped GLB. `tools/check_cockpit_parts.py`
+   proves the shipped GLB carries no `_PART_ID` and hashes identically on
+   position/index geometry. Review
    the pilot/top/side diagnostics, at most 20 ranked 560×420 crops and JSON at
    `build/cockpit_geometry/<id>.json`. A cockpit merges only with 0 authored-part
    failures or a physical exception documented in
