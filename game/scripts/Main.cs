@@ -39,6 +39,7 @@ public partial class Main : Node3D
     private const double StrikeAltitudeAgl = 250.0;
     private const double StrikeSpeed = 90.0;
     private const int StrikeReportDelayTicks = 2200;
+    private const int GunnerFirstPassTick = 2640;
 
     private sealed class Enemy
     {
@@ -360,7 +361,12 @@ public partial class Main : Node3D
     private double _gunnerPlayerHealthStart;
     private int[] _gunnerMountHits = System.Array.Empty<int>();
     private bool _gunnerTest;
+    private bool _gunnerGlobeGate;
     private bool _gunnerParityTrace;
+    private bool _gunnerFineTrace;
+    private bool _gunnerGlobeFlatPhysics;
+    private double _gunnerStartPerturbEast;
+    private GlobeFlightDiagnostics _globeCombatDiagnostics;
     private string? _gunnerShotsDir;
     private readonly List<GunnerShot> _gunnerShots = new();
     private bool _gunnerReported;
@@ -755,8 +761,26 @@ public partial class Main : Node3D
             _perfRespawnAt = perfRespawn;
         }
 
-        _gunnerTest = HasUserFlag("--gunner-test") || _gunnerShotsDir is not null;
+        _gunnerGlobeGate = HasUserFlag("--gunner-globe-gate");
+        _gunnerTest = HasUserFlag("--gunner-test")
+            || _gunnerGlobeGate
+            || _gunnerShotsDir is not null;
         _gunnerParityTrace = _gunnerTest && HasUserFlag("--gunner-parity-trace");
+        _gunnerFineTrace = _gunnerTest && HasUserFlag("--gunner-fine-trace");
+        _gunnerGlobeFlatPhysics = _gunnerTest
+            && HasUserFlag("--globe-gunner-flat-physics");
+        if (double.TryParse(ReadUserOption("--gunner-start-perturb-east"),
+                NumberStyles.Float, CultureInfo.InvariantCulture, out double perturb))
+        {
+            _gunnerStartPerturbEast = perturb;
+        }
+        _globeCombatDiagnostics = _gunnerGlobeFlatPhysics
+            ? new GlobeFlightDiagnostics(
+                FlatGravity: true,
+                NoCoriolis: true,
+                FlatAtmosphere: true,
+                FlatContact: true)
+            : default;
 
         _formationTest = HasUserFlag("--formation-test");
         _formationTrace = _formationTest && HasUserFlag("--formation-trace");
@@ -1651,7 +1675,9 @@ public partial class Main : Node3D
                 PublishCombatTarget(enemy.Target, enemy.Sim.State, enemy.Globe);
             }
 
-            if (_bomberFormation is not null && (!_globe || _tick % GlobeNavigation.FormationControlTicks == 0))
+            bool flatFormationTick = !_globe || _gunnerGlobeFlatPhysics;
+            if (_bomberFormation is not null
+                && (flatFormationTick || _tick % GlobeNavigation.FormationControlTicks == 0))
             {
                 if (_formationTest && _tick == 120 * 240)
                 {
@@ -1661,7 +1687,7 @@ public partial class Main : Node3D
                 for (int i = 0; i < _bombers.Count; i++)
                 {
                     Bomber bomber = _bombers[i];
-                    if (bomber.Globe is { } bomberFlight)
+                    if (bomber.Globe is { } bomberFlight && !_gunnerGlobeFlatPhysics)
                         bomberFlight.CopyNavigationState(bomber.Sim.State, _bomberStates[i]);
                     else
                         _bomberStates[i] = bomber.Sim.State;
@@ -1672,7 +1698,9 @@ public partial class Main : Node3D
                     _bomberStates,
                     _bomberDestroyed,
                     _bomberControls,
-                    _globe ? PhysicsDt * GlobeNavigation.FormationControlTicks : PhysicsDt);
+                    flatFormationTick
+                        ? PhysicsDt
+                        : PhysicsDt * GlobeNavigation.FormationControlTicks);
             }
 
             int bomberIndex = 0;
@@ -1820,6 +1848,10 @@ public partial class Main : Node3D
             _tick++;
             if (_gunnerParityTrace && _tick % 240 == 0)
                 TraceGunnerEncounter();
+            if (_gunnerGlobeGate && _tick == GunnerFirstPassTick)
+                ReportGunnerGlobeGate();
+            if (_gunnerFineTrace)
+                TraceGunnerFine(_tick);
             if (_formationTest)
             {
                 UpdateFormationTestMetrics();
@@ -3346,17 +3378,61 @@ public partial class Main : Node3D
             return;
 
         Bomber lead = _bombers[0];
+        int rounds = GunnerRoundsFired();
+        Vec3 separation = lead.Sim.State.Position - _sim.State.Position;
+        GD.Print(FormattableString.Invariant(
+            $"[gunner-parity] tick={_tick} separation={separation} rounds={rounds} hits={_gunnerTotalHits} playerHealth={_playerTarget.Health:F1}"));
+    }
+
+    private void ReportGunnerGlobeGate()
+    {
+        Vec3 expectedSeparation = new(-32.857, -509.465, -34.386);
+        const int expectedRounds = 3256;
+        const int expectedHits = 15;
+        int rounds = GunnerRoundsFired();
+        Vec3 separation = _bombers[0].Sim.State.Position - _sim.State.Position;
+        double separationError = (separation - expectedSeparation).Length;
+        int roundDelta = System.Math.Abs(rounds - expectedRounds);
+        bool pass = _globe
+            && _gunnerTotalHits == expectedHits
+            && roundDelta <= expectedRounds / 100
+            && separationError <= 2.0;
+        GD.Print(FormattableString.Invariant(
+            $"[gunner-globe-gate] tick={_tick} rounds={rounds}/{expectedRounds} roundDelta={roundDelta} hits={_gunnerTotalHits}/{expectedHits} separationError={separationError:F3}m {(pass ? "PASS" : "FAIL")}"));
+        GetTree().Quit(pass ? 0 : 1);
+    }
+
+    private int GunnerRoundsFired()
+    {
         int rounds = 0;
         foreach (Bomber bomber in _bombers)
         {
             if (bomber.Gunner is not { } gunner)
                 continue;
             for (int mount = 0; mount < gunner.MountCount; mount++)
-                rounds += (gunner.MountInitialAmmo(mount) - gunner.MountAmmo(mount)) * gunner.MountGunCount(mount);
+                rounds += (gunner.MountInitialAmmo(mount) - gunner.MountAmmo(mount))
+                    * gunner.MountGunCount(mount);
         }
-        Vec3 separation = lead.Sim.State.Position - _sim.State.Position;
+        return rounds;
+    }
+
+    private void TraceGunnerFine(int tick)
+    {
+        TraceGunnerFineState(tick, "player", _sim.State,
+            new Vec3(_elevator, _aileron, _rudder));
+        for (int i = 0; i < _bombers.Count; i++)
+            TraceGunnerFineState(tick, $"bomber-{i}", _bombers[i].Sim.State, Vec3.Zero);
+    }
+
+    private static void TraceGunnerFineState(
+        int tick, string entity, AircraftState state, Vec3 controls)
+    {
+        Vec3 p = state.Position;
+        Vec3 v = state.VelocityEnu;
+        Vec3 w = state.AngularVelocityBody;
+        Quat q = state.Orientation;
         GD.Print(FormattableString.Invariant(
-            $"[gunner-parity] tick={_tick} separation={separation} rounds={rounds} hits={_gunnerTotalHits} playerHealth={_playerTarget.Health:F1}"));
+            $"[gunner-fine] tick={tick} entity={entity} p=({p.X:F15},{p.Y:F15},{p.Z:F15}) v=({v.X:F15},{v.Y:F15},{v.Z:F15}) q=({q.X:F15},{q.Y:F15},{q.Z:F15},{q.W:F15}) w=({w.X:F15},{w.Y:F15},{w.Z:F15}) control=({controls.X:F15},{controls.Y:F15},{controls.Z:F15})"));
     }
 
     private void ScheduleGunnerShot(GunnerShotKind kind, int tick)
@@ -4447,7 +4523,7 @@ public partial class Main : Node3D
 
         _globeFlight = _globe
             ? new GlobeFlight(_heightmap.Meta.Origin, _ground, state, _definition, airborne,
-                HasUserFlag("--globe-radial-gravity")) : null;
+                HasUserFlag("--globe-radial-gravity"), _globeCombatDiagnostics) : null;
         _autopilotTrueHeading = _globeFlight?.TrueHeading ?? 0;
         _sim = new AircraftSimulator(
             _definition, state, _globeFlight ?? _ground,
@@ -4786,7 +4862,7 @@ public partial class Main : Node3D
 
             double altitude = _milanRoute ? GlobeNavigation.Milan.Height : playerAltitude + 500.0;
             double cruiseSpeed = _milanRoute ? GlobeNavigation.MilanCruiseMs : speed;
-            GlobeNavigation? navigation = _globeNavigation;
+            GlobeNavigation? navigation = _gunnerGlobeFlatPhysics ? null : _globeNavigation;
             double heading = Math.PI;
             var geodeticLeader = navigation?.FromGrid(new(playerEast, playerNorth + 4200.0, altitude));
             if (_milanRoute && geodeticLeader is { } routeStart)
@@ -5439,7 +5515,8 @@ public partial class Main : Node3D
 
     private GlobeFlight? CreateCombatFlight(AircraftState state, AircraftDefinition definition) =>
         _globe ? new GlobeFlight(_heightmap.Meta.Origin, _ground, state, definition, airborne: true,
-            radialGravity: HasUserFlag("--globe-radial-gravity")) : null;
+            radialGravity: HasUserFlag("--globe-radial-gravity"),
+            diagnostics: _globeCombatDiagnostics) : null;
 
     private static void PublishCombatTarget(DamageTarget target, AircraftState state, GlobeFlight? flight)
     {
@@ -6379,7 +6456,7 @@ public partial class Main : Node3D
         }
 
         Vec3 lead = _bombers[0].Sim.State.Position;
-        Vec3 start = lead + new Vec3(0.0, -2000.0, 500.0);
+        Vec3 start = lead + new Vec3(_gunnerStartPerturbEast, -2000.0, 500.0);
         Vec3 toLead = lead - start;
         double heading = DeterministicMath.Atan2(toLead.X, toLead.Y);
         _sim.State.Position = start;
@@ -6392,6 +6469,8 @@ public partial class Main : Node3D
         _gunnerPlayerHealthStart = _playerTarget.Health;
         GD.Print($"[gunner-test] start east={start.X:F0} north={start.Y:F0} alt={start.Z:F0} "
             + $"lead=({lead.X:F0},{lead.Y:F0},{lead.Z:F0}) skill={_gunnerSkill}");
+        if (_gunnerFineTrace)
+            TraceGunnerFine(0);
     }
 
     /// <summary>
