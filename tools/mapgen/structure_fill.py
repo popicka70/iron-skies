@@ -26,8 +26,12 @@ EXCLUDED_AREAS = frozenset({
 AREA_KEYS = ("landuse", "natural", "leisure", "water", "waterway", "aeroway")
 WATERWAYS = frozenset({"river", "stream", "canal", "drain", "ditch", "tidal_channel"})
 STREETS = frozenset(LINE_KIND_ID[kind] for kind in ("minor", "tertiary", "secondary"))
-# Upper bound for the largest StructureKit.cs roof, including the walls.
-KIT_TRIANGLES = 40
+# StructureKit.cs triangle counts, including the eight wall triangles.
+KIT_TRIANGLES = {ROOF_ID[name]: count for name, count in {
+    "flat": 10, "gable": 14, "hip": 14, "half_hip": 14, "mansard": 22,
+    "pyramid": 12, "spire": 12, "sawtooth": 32, "shed": 14, "barrel": 40,
+}.items()}
+MIN_KIT_TRIANGLES = min(KIT_TRIANGLES.values())
 GHSL_PATCH_M = 100
 
 
@@ -83,7 +87,7 @@ def settings(era, region):
         raise ValueError("[fill] dropped mode needs 'estates' or 'new_towns' in fill_after")
     if mode == "sparse" and rules:
         raise ValueError("[fill] fill_after is for dropped mode only")
-    for key, limit in (("max_cell_records", 12_000), ("max_cell_triangles", 120_000)):
+    for key, limit in (("max_cell_records", 12_000), ("max_cell_triangles", 180_000)):
         if type(options[key]) is not int or not 0 < options[key] <= limit:
             raise ValueError(f"[fill] {key} must be an integer in [1, {limit}]")
     for key in ("ghsl_fraction", "osm_ratio"):
@@ -296,12 +300,12 @@ def add_fill(theatre, era, cells, footprints, kept, landuse, places, network,
     for key, plots in sorted(candidates.items()):
         cell = cells[key]
         # Existing prisms cost two caps and two wall triangles per edge.
-        triangles = len(cell.records) * KIT_TRIANGLES + sum(
+        triangles = sum(KIT_TRIANGLES[record.roof] for record in cell.records) + sum(
             2 * (len(mesh.triangles) + sum(len(ring) for ring in mesh.rings))
             for mesh in cell.meshes)
-        room = min(options["max_cell_records"] - len(cell.records),
-                   (options["max_cell_triangles"] - triangles) // KIT_TRIANGLES)
-        if room <= 0:
+        room = options["max_cell_records"] - len(cell.records)
+        triangle_room = options["max_cell_triangles"] - triangles
+        if room <= 0 or triangle_room < MIN_KIT_TRIANGLES:
             if not cell.records and not cell.meshes:
                 del cells[key]
             continue
@@ -312,7 +316,7 @@ def add_fill(theatre, era, cells, footprints, kept, landuse, places, network,
             for record in cell.records])
         for slot, plot, polygon, guard, patch in sorted(plots, key=lambda item: (
                 item[0], item[1].cx, item[1].cy, item[1].yaw)):
-            if room == 0:
+            if room == 0 or triangle_room < MIN_KIT_TRIANGLES:
                 break
             if sparse and patch not in eligible:
                 continue
@@ -338,13 +342,18 @@ def add_fill(theatre, era, cells, footprints, kept, landuse, places, network,
             record_id = (1 << 63) | (slot >> 1)
             fp = Footprint(record_id, {"building:levels": str(storeys)}, polygon)
             eave, roof, pitch = heights_and_roof(fp, archetype, plot, defaults, roof_tags)
+            roof_id = ROOF_ID[roof]
+            cost = KIT_TRIANGLES[roof_id]
+            if cost > triangle_room:
+                continue
             cell.records.append(Record(
                 record_id, x - ox, y - oy, elevation, plot.yaw, plot.length, plot.width,
-                eave, ROOF_ID[roof], pitch, ARCHETYPE_ID[archetype],
+                eave, roof_id, pitch, ARCHETYPE_ID[archetype],
                 int(unit(slot, 7) * VARIANTS), FLAG_PROCEDURAL | FLAG_DESTRUCTIBLE))
             for k in bins:
                 occupied[k].append(guard)
             room -= 1
+            triangle_room -= cost
             total += 1
         if not cell.records and not cell.meshes:
             del cells[key]

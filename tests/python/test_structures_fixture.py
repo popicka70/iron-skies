@@ -385,7 +385,7 @@ class ProceduralFillTests(unittest.TestCase):
             self.assertFalse(any(plot.intersects(area) for area in excluded + plots))
             plots.append(plot)
 
-        self.era["fill"]["max_cell_triangles"] = 80  # includes the retained house
+        self.era["fill"]["max_cell_triangles"] = 28  # room for two gabled houses total
         _, limited = self.build("limited", tiled=True)
         self.assertEqual(len(limited), 1)
 
