@@ -12,3 +12,15 @@ height_m = 27 # Nave ridge of the 1874-96 Schulek rebuild.
 west_towers_m = 76.6 # Spired tower apex; OSM way/1547492585 height 76.57 m.
 model = "matthias-bastion"
 model_heading_deg = 52 # +X towards the apse (ring long edge bears 51.9 deg).
+
+[[landmark]]
+id = "esztergom-basilica"
+name = "Esztergom Basilica"
+kind = "cathedral"
+source = "osm"
+osm = "way/77102132"
+height_m = 17 # Nave and choir roof ridges of the 1822-1869 classicist build.
+crossing_m = 100 # Dome cross above the outside (Wikipedia infobox).
+crossing_dome = true # The 33.5 m dome sits on the tall crossing drum.
+model = "esztergom-basilica"
+model_heading_deg = 45 # +X towards the ENE facade (ring long edge 45.1 deg).
