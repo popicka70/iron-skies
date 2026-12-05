@@ -49,6 +49,7 @@
     <Compile Include="..\..\game\scripts\StartLocationResolver.cs" Link="StartLocationResolver.cs" />
     <Compile Include="..\..\game\scripts\World\LegacyRibbonClip.cs" Link="LegacyRibbonClip.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeGeodesy.cs" Link="GlobeGeodesy.cs" />
+    <Compile Include="..\..\game\scripts\World\GlobeGeodesic.cs" Link="GlobeGeodesic.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeDatum.cs" Link="GlobeDatum.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeContactSurface.cs" Link="GlobeContactSurface.cs" />
   </ItemGroup>

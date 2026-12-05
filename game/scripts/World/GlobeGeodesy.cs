@@ -212,7 +212,7 @@ internal static class GlobeGeodesy
         return (tau, sh, cx, (y * real + x * imag) * invLength, (x * real - y * imag) * invLength);
     }
 
-    private static (double Sin, double Cos) SinCos(double x)
+    internal static (double Sin, double Cos) SinCos(double x)
     {
         // Geodesy needs sub-micrometre Earth-radius round trips. Reduce to
         // [-pi/4, pi/4] before the fixed-order sine and cosine series.
@@ -249,7 +249,7 @@ internal static class GlobeGeodesy
         return (s, c);
     }
 
-    private static double Atan2(double y, double x)
+    internal static double Atan2(double y, double x)
     {
         if (x == 0 && y == 0) return 0;
         double ax = Math.Abs(x), ay = Math.Abs(y);

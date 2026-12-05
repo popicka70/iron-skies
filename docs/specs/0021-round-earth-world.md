@@ -68,6 +68,7 @@ Europe bundle remain out of scope.
 | --- | --- |
 | Phase 1 — exact continuous render meshes, far speed, horizon and uncapped baseline | Baseline and visual review done; 2× far target and live vector topology proof remain open. |
 | Phase 2 — datum, gravity, ground contact and deterministic geodesy | Implemented; Linux fixtures, goldens and repeated replay verified. Windows replay parity remains a gate before promotion. |
+| Phase 4 — geodetic navigation, missions, AI and instruments | In progress. |
 
 ## Acceptance and verification
 
