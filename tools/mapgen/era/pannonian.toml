@@ -58,6 +58,14 @@ military = ["bunker"]
 # is filled only from the pinned PBF after the diagnosis and must be re-checked
 # on a repin.
 osm_ids = [
+  # R24: the 23 large unnamed halls of the Dubnica arms works (ZŤS / Zbrojovka
+  # site, 48.967,18.201) that `modern_halls` would otherwise drop. Measured in
+  # the 2026-12-05 `diagnose_rules.py --baseline-strip all` run; re-check on a
+  # repin. Absent/empty = off, so earlier regions are unaffected.
+  117015236, 117015396, 117015026, 178625420, 384589066, 117015144,
+  639491948, 117015432, 178625474, 117015130, 117015076, 639491974,
+  639491750, 639491748, 117015250, 117015268, 2098749608, 639491944,
+  117014928, 2098752194, 117015168, 639491754, 117015368,
 ]
 max_start_date = 1944        # start_date / building:start_date ≤ this year
 

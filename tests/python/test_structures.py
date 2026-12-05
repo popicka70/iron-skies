@@ -1776,7 +1776,10 @@ class EraDefaultsTests(unittest.TestCase):
         self.assertIn("tram", era["railways"]["keep"])
         for structure in ("cable-stayed", "extradosed"):
             self.assertIn(structure, era["bridges"]["drop_structures"])
-        self.assertEqual(era["keep"]["osm_ids"], [])
+        # The Dubnica arms-works halls are pinned because OSM has no date or
+        # name on them; `keep.osm_ids` is the only handle (the R19 lesson).
+        self.assertIn(117015236, era["keep"]["osm_ids"])
+        self.assertIn(117015368, era["keep"]["osm_ids"])
         # R24 bridges: the post-war Árpád and Most Apollo decks drop by id
         # (no OSM date), the same-site Budapest/Esztergom/Komárom decks stay.
         for way_id in (27834269, 46689592, 354070587, 114432157):
@@ -1829,6 +1832,12 @@ class EraDefaultsTests(unittest.TestCase):
         unnamed = footprint(rect(0, 0, 60, 50), {"building": "industrial"},
                             ghsl=1.0, landuse_kinds=("industrial",))
         self.assertEqual(bs.drop_reason(unnamed, era), "halls")
+        # R24: the 23 unnamed Dubnica arms-works halls are pinned by OSM area
+        # id, so the hall rule cannot drop the 1944 works fabric.
+        pinned = footprint(rect(0, 0, 320, 188), {"building": "yes"},
+                           ghsl=1.0, landuse_kinds=("industrial",))
+        pinned.id = 117015236 << 3
+        self.assertIsNone(bs.drop_reason(pinned, era))
 
     def test_sueddeutsch_era_and_palette_cover_the_r10_region(self):
         # R10's one era/palette covers the Franconian/Swabian, Old Bavarian,
