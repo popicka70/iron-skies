@@ -124,6 +124,7 @@ python3 tools/check_licenses.py
 # Gameplay smoke tests (Godot 4.7.2 .NET on PATH)
 godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 612 m, hash CA807B7A96EA1777 (Spitfire)
 godot --headless --path game scenes/Main.tscn -- --mission-test   # landed=1
+python3 tools/check_takeoffs.py                                   # all-aircraft take-off goldens (tests/data/takeoff_goldens.json)
 ./tools/net_smoke_test.sh 7801                                    # server + 2 clients
 ```
 

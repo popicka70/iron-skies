@@ -141,6 +141,7 @@ The orchestrator never merges on the report alone. Per branch:
    tree** — `--takeoff-test`, `--mission-test`, `--formation-test`, `--strike-test`, `--gunner-test` (once merged),
    `net_smoke_test.sh` — not only the lane's own gate (the spec 0012 data pass silently broke the strike test to 1/3
    because only take-offs were re-run).
+   Merges touching aircraft data or the flight model run `tools/check_takeoffs.py` (the all-aircraft take-off goldens).
    Compare with `main` where behaviour must not change (golden takeoffs; run the same test
    twice if a result looks flaky — the Ju 88 takeoff is).
 3. **Look** at the evidence: masks-on-source and overlays **regenerated from the branch's final
