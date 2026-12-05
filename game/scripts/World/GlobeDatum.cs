@@ -15,10 +15,6 @@ internal sealed class GlobeDatum
     private const int Width = 2403, Height = 1131;
     private readonly short[] _cm = new short[Width * Height];
 
-    internal static GlobeDatum Europe => EuropeGrid.Value;
-    private static readonly Lazy<GlobeDatum> EuropeGrid = new(() =>
-        new GlobeDatum(Godot.FileAccess.GetFileAsBytes("res://assets/geodesy/egm2008-europe.gz")));
-
     internal GlobeDatum(byte[] compressed)
     {
         using var stream = new GZipStream(new MemoryStream(compressed, writable: false), CompressionMode.Decompress);
@@ -72,9 +68,9 @@ internal sealed class GlobeDatum
     internal static Vec3 Coriolis(Vec3 earthVelocity) =>
         Vec3.Cross(new Vec3(0, 0, -2 * 7.292115e-5), earthVelocity);
 
-    internal static double GeopotentialAltitude(double latitude, double heightMsl)
+    internal static double GeopotentialAltitude(double latitude, double heightMsl, double undulation)
     {
         // Integrate the first-order normal-gravity profile from MSL and divide by standard g.
-        return heightMsl * NormalGravity(latitude, heightMsl * 0.5) / Isa.Gravity;
+        return heightMsl * NormalGravity(latitude, undulation + heightMsl * 0.5) / Isa.Gravity;
     }
 }

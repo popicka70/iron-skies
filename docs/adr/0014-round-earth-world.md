@@ -20,12 +20,24 @@ The renderer keeps a camera-local tangent frame and a floating-origin cell.
 DEM orthometric height `H` is not ellipsoidal height `h`. For EGM2008
 GLO-30 data use `h = H + N`, with a pinned EGM2008 geoid undulation grid
 and consistent interpolation across tiles. Normalize other DEM vertical
-datums before composing them. Gravity must use the same local vertical
-convention as terrain/altimetry; ellipsoid-normal effective gravity (later
-optionally corrected for geoid deflection) is preferable to literal geocentric
-gravity on WGS84. Radial gravity and the ellipsoid normal differ away from the
-equator and poles; a radial gravity vector silently combined with normal up
-would introduce a horizontal acceleration on a level runway.
+datums before composing them; ETOPO1 is approximate nominal MSL and is not a
+runway reference. The pinned crop is documented in
+[assets and data licences](../assets-and-licensing.md). Legacy scenery outside
+the crop extends its edge values; authoritative globe flight requires valid
+grid coverage. Use Somigliana effective gravity along the ellipsoid normal,
+including the first-order reduction at ellipsoidal height; this already
+includes centrifugal acceleration. Add `−2 Ω × v` once, in Earth-fixed axes
+with Earth-relative velocity. Radial down remains a diagnostic and would
+otherwise introduce a horizontal acceleration on an ellipsoid-level runway.
+ISA uses geopotential altitude integrated from orthometric MSL.
+
+Re-anchor at the start of every integer physics tick, independent of scenery
+and camera updates. Until phase 3, UTM is the source adapter for a separate
+authoritative DEM read path: synchronously resolve installed collision tiles
+and fixed layers, then evaluate the wheel's point and outward normal on a
+cached bilinear ECEF patch. Spawn and tunnelling use that same surface. This
+keeps runway grade and crossfall separate from the gravity vertical. Neither
+render LOD nor ready-to-commit render tiles select the collision samples.
 
 Keep existing region coordinates as source coordinates. Inverse-project
 anchors and evaluate tangent similarities for small, disconnected objects;

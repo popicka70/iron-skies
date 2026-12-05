@@ -39,6 +39,25 @@ public sealed partial class Airfield : Node3D
         BuildStructures(map);
     }
 
+    internal void ProjectRunway(GlobeRender globe)
+    {
+        var anchor = globe.UnitAt(East, North).Basis;
+        foreach (string name in new[] { "Runway", "Markings" })
+        {
+            var instance = GetNode<MeshInstance3D>(name);
+            var arrays = instance.Mesh.SurfaceGetArrays(0);
+            var positions = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+            globe.ProjectMesh(0, 0, anchor, positions, normals);
+            arrays[(int)Mesh.ArrayType.Vertex] = positions;
+            arrays[(int)Mesh.ArrayType.Normal] = normals;
+            var mesh = new ArrayMesh();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            instance.Mesh = mesh;
+            globe.Place(instance, East, North, exactMesh: true);
+        }
+    }
+
     private void BuildStrip(ITerrainSource map)
     {
         var tool = new SurfaceTool();

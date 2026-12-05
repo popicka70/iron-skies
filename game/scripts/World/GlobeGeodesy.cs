@@ -78,7 +78,7 @@ internal static class GlobeGeodesy
         double latitude = Atan2(p.Z, horizontal * (1 - E2));
         for (int i = 0; i < 6; i++)
         {
-            double sin = DeterministicMath.Sin(latitude);
+            double sin = SinCos(latitude).Sin;
             double radius = A / Math.Sqrt(1 - E2 * sin * sin);
             latitude = Atan2(p.Z + E2 * radius * sin, horizontal);
         }
@@ -140,7 +140,7 @@ internal static class GlobeGeodesy
     // The inverse series derivative gives grid convergence without a forward
     // projection. Return its sine/cosine directly for mesh tangent frames.
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    internal static Frame GridSurface(double east, double north, GlobeDatum datum)
+    internal static Frame GridSurface(double east, double north, GlobeDatum? datum = null)
     {
         var (tau, sh, cx, sg, cg) = Inverse(east, north, true);
         double c = 1 / Math.Sqrt(1 + tau * tau), s = tau * c;
@@ -150,7 +150,7 @@ internal static class GlobeGeodesy
         double r = A / Math.Sqrt(1 - E2 * s * s);
         Vec3 up = new(c * cl, c * sl, s);
         Vec3 trueEast = new(-sl, cl, 0), trueNorth = new(-s * cl, -s * sl, c);
-        double h = datum.Undulation(Math.Atan(tau), Meridian + Math.Atan2(sh, cx), renderEdge: true);
+        double h = datum?.Undulation(Math.Atan(tau), Meridian + Math.Atan2(sh, cx), renderEdge: true) ?? 0;
         return new(new((r + h) * c * cl, (r + h) * c * sl, (r * (1 - E2) + h) * s),
             trueEast * cg - trueNorth * sg, trueEast * sg + trueNorth * cg, up);
     }
@@ -212,8 +212,29 @@ internal static class GlobeGeodesy
         return (tau, sh, cx, (y * real + x * imag) * invLength, (x * real - y * imag) * invLength);
     }
 
-    private static (double Sin, double Cos) SinCos(double x) =>
-        (DeterministicMath.Sin(x), DeterministicMath.Cos(x));
+    private static (double Sin, double Cos) SinCos(double x)
+    {
+        // Geodesy needs sub-micrometre Earth-radius round trips. Reduce to
+        // [-pi/4, pi/4] before the fixed-order sine and cosine series.
+        const double halfPi = Math.PI / 2;
+        int quadrant = (int)DeterministicMath.Floor(x / halfPi + 0.5);
+        double r = x - quadrant * halfPi, r2 = -r * r;
+        double s = r, c = 1, st = r, ct = 1;
+        for (int i = 2; i <= 18; i += 2)
+        {
+            ct *= r2 / (i * (i - 1));
+            st *= r2 / (i * (i + 1));
+            c += ct;
+            s += st;
+        }
+        return (quadrant & 3) switch
+        {
+            0 => (s, c),
+            1 => (c, -s),
+            2 => (-s, -c),
+            _ => (-c, s),
+        };
+    }
 
     private static (double Sinh, double Cosh) SinhCosh(double x)
     {
