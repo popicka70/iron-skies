@@ -69,15 +69,14 @@ through `flock /tmp/iron-skies-gpu.lock` after `pgrep -fa "godot.*europe-1944"`;
 
 ## Launching a worker
 
-Worktree (once per lane):
+Worktree (once per lane — the script does the terrain symlinks, the tracked regions'
+git-ignored content, `game/.godot`, `reference-photos` and the scratch dir; see
+[§Machine setup](#machine-setup-what-a-restart-needs)):
 
 ```bash
-M=/home/pavel/GitHub/iron-skies; W=/home/pavel/GitHub/iron-skies-wt/<lane>
-git -C $M worktree add -q -b feature/<spec>-<topic> $W main
-(cd $W/game/assets/terrain && for d in $M/game/assets/terrain/*/; do n=$(basename $d); [ -e "$n" ] || ln -s "$d" "$n"; done)
-ln -s $M/reference-photos $W/reference-photos     # aircraft lanes
-cp -a $M/game/.godot $W/game/                     # anything that runs Godot
-mkdir -p ~/.cache/iron-skies/<lane>
+tools/new_worktree.sh <lane> feature/<spec>-<topic>
+# structures lanes rebuilding an existing region: add --local-region <region-id>
+# lanes that never look at reference photos: add --no-photos
 ```
 
 Worker command (background, log to the orchestrator's scratch dir):
@@ -214,17 +213,23 @@ repo.
 | GPU lock | `flock /tmp/iron-skies-gpu.lock <cmd>` (file is recreated on demand) | — |
 | Godot / Blender / .NET | `godot` 4.7.2 .NET, `blender` 4.5, `dotnet` 10 on `PATH` | `godot --version; blender --version \| head -1; dotnet --version` |
 
-New worktree for a lane (terrain sets are symlinks into the main checkout; a lane that rebuilds an
-existing region's structures gets a **local copy** of that one region's `structures/` instead):
+New worktree for a lane — `tools/new_worktree.sh`, run from any checkout of this repo
+(terrain sets are symlinks into the main checkout; a lane that rebuilds an existing region's
+structures passes `--local-region` to get a **local copy** of that one region's `structures/`
+instead of the symlink):
 
 ```bash
-M=/home/pavel/GitHub/iron-skies; W=/home/pavel/GitHub/iron-skies-wt/<lane>
-git -C $M worktree add -q -b <branch> $W main
-(cd $W/game/assets/terrain && for d in $M/game/assets/terrain/*/; do n=$(basename $d); [ -e "$n" ] || ln -s "$d" "$n"; done)
-# tracked region dirs (e.g. europe-1944) exist in the worktree, so link their git-ignored content too
-for g in forests structures water osm; do for d in $M/game/assets/terrain/*/$g; do r=$(basename $(dirname $d)); t=$W/game/assets/terrain/$r; [ -d "$t" ] && [ ! -L "$t" ] && [ ! -e "$t/$g" ] && ln -s "$d" "$t/$g"; done; done
-cp -a $M/game/.godot $W/game/; ln -s $M/reference-photos $W/reference-photos; mkdir -p ~/.cache/iron-skies/<lane>
+tools/new_worktree.sh <lane> <branch> [--local-region <region-id>]... [--no-photos]
 ```
+
+It creates `<wt-root>/<lane>` on `<branch>` from `main` (main checkout and worktree root are
+derived from the repo; override with `IRON_SKIES_MAIN` / `IRON_SKIES_WT_ROOT`), symlinks every
+`game/assets/terrain/*` set, links the git-ignored `forests/structures/water/osm` content of the
+tracked region dirs (europe-1944, normandy-1944 — a fresh worktree has the tracked files but not
+those directories), copies `game/.godot`, links `reference-photos` (skip with `--no-photos`) and
+creates `~/.cache/iron-skies/<lane>/`. Idempotent: re-running completes what is missing, keeps
+what exists, relinks dangling symlinks, never overwrites a local `structures/` copy, and never
+switches branches (an existing worktree on another branch is an error, exit 1).
 
 ## Resume after a restart
 
