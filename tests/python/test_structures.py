@@ -4378,6 +4378,194 @@ class GreeceEraTests(unittest.TestCase):
         self.assertIn("Κάρλα", keep)
 
 
+class SwitzerlandEraTests(unittest.TestCase):
+    """R27 switzerland-1944: helvetisch era/palette, works escapes and sites."""
+
+    def theatre(self):
+        return sc.Theatre("switzerland-1944", sc.CRS, sc.ORIGIN_EASTING,
+                          sc.ORIGIN_NORTHING,
+                          (472000.0, -352000.0, 872000.0, -56000.0), "A", {},
+                          Path("/tmp/does-not-exist.lock"))
+
+    def test_helvetisch_era_and_palette_cover_the_r27_region(self):
+        era = sc.load_era("helvetisch")
+        bs.prepare_era_sites(era, self.theatre())
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "helvetisch")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        for table in ("modern_slabs", "modern_halls", "new_towns",
+                      "post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        # Steep Mittelland burgher roofs vs the shallow alpine chalet roofs:
+        # the Swiss range must be visible in the archetype pitches.
+        self.assertGreaterEqual(defaults["house"][2][0], 40)
+        self.assertLessEqual(defaults["farmhouse"][2][1], 28)
+        # The lake cruise ships/botels are not 1944 buildings.
+        large = {rule["building"] for rule in era["drop"]["large_modern"]}
+        self.assertTrue({"ship", "boat", "houseboat"} <= large)
+        # Lucerne's old town is mapped `landuse=retail` ("Altstadt"), so the
+        # era drops no landuse zone; modern shops still fall to large_modern.
+        self.assertEqual(era["drop"]["landuse"], [])
+        old_town = footprint(rect(0, 0, 14, 10), {"building": "house"},
+                             ghsl=1.0, landuse_kinds=("retail",))
+        self.assertIsNone(bs.drop_reason(old_town, era))
+        supermarket = footprint(rect(0, 0, 50, 30),
+                                {"building": "supermarket"},
+                                ghsl=1.0, landuse_kinds=("retail",))
+        self.assertEqual(bs.drop_reason(supermarket, era), "modern:supermarket")
+        for name in ("Zürich", "Genève", "Basel", "Bern"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 3500)
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/helvetisch.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertEqual(len(palette["walls"]), 16)
+        self.assertEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+        # The Ticino granite-slab roof and the Bernese sandstone wall exist.
+        self.assertIn("granite slab", " ".join(palette["roofNames"]))
+        self.assertIn("sandstone", " ".join(palette["wallNames"]))
+
+    def test_helvetisch_named_works_escape_modern_halls_and_slabs(self):
+        # The Sulzer/Oerlikon/BBC works, the SBB main workshops and the Basel
+        # Rhine-port halls are the 1944 must-stay fabric. A named works hall in
+        # an industrial/commercial zone survives the modern-hall rule; an
+        # unnamed one drops. A long `railway`/`aeroway` building is not a
+        # post-war slab. Absent name lists = off (data-only escapes).
+        era = sc.load_era("helvetisch")
+        bs.prepare_era_sites(era, self.theatre())
+        work = footprint(rect(0, 0, 55, 50),
+                         {"building": "yes", "name": "Sulzer Winterthur"},
+                         ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertIsNone(bs.drop_reason(work, era))
+        yard = footprint(rect(0, 0, 55, 50),
+                         {"building": "industrial",
+                          "name": "SBB Hauptwerkstätte"},
+                         ghsl=1.0, landuse_kinds=("commercial",))
+        self.assertIsNone(bs.drop_reason(yard, era))
+        anonymous = footprint(rect(0, 0, 55, 50), {"building": "yes"},
+                              ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertEqual(bs.drop_reason(anonymous, era), "halls")
+        without = copy.deepcopy(era)
+        without["drop"]["modern_halls"].pop("keep_name_contains", None)
+        self.assertEqual(bs.drop_reason(work, without), "halls")
+        # 95 m `building=yes` with a railway tag: a goods shed/yard building,
+        # not a slab; without the tag escape it is a post-war slab.
+        shed = footprint(rect(0, 0, 95, 30),
+                         {"building": "yes", "railway": "goods_shed"},
+                         ghsl=1.0, core_kind="city", core_distance=6000.0)
+        self.assertIsNone(bs.drop_reason(shed, era))
+        stripped = copy.deepcopy(era)
+        stripped["drop"]["modern_slabs"].pop("keep_tags", None)
+        self.assertEqual(bs.drop_reason(shed, stripped), "slab")
+        # The 1944 airbase hangars: a `building=hangar` in an industrial zone
+        # escapes by tag (Emmen H1/H7), and the unnamed long `building=yes`
+        # halls are pinned by OSM area id (Emmen H2/H6, Dübendorf WG 1).
+        hangar = footprint(rect(0, 0, 110, 83),
+                           {"building": "hangar", "name": "H1"},
+                           ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertIsNone(bs.drop_reason(hangar, era))
+        without_building = copy.deepcopy(era)
+        without_building["drop"]["modern_halls"].pop("keep_building", None)
+        self.assertEqual(bs.drop_reason(hangar, without_building), "halls")
+        pinned = footprint(rect(0, 0, 94, 71),
+                           {"building": "yes", "name": "H2 / H6"},
+                           ghsl=1.0, landuse_kinds=("industrial",))
+        pinned.id = 176673378 << 3
+        self.assertIn(176673378, era["keep"]["osm_ids"])
+        self.assertIsNone(bs.drop_reason(pinned, era))
+        without_ids = copy.deepcopy(era)
+        without_ids["keep"].pop("osm_ids", None)
+        self.assertEqual(bs.drop_reason(pinned, without_ids), "halls")
+        # The keys are opt-in: R10's era has no keep_building and drops both.
+        sueddeutsch = sc.load_era("sueddeutsch")
+        self.assertNotIn("keep_building", sueddeutsch["drop"]["modern_halls"])
+        self.assertEqual(bs.drop_reason(hangar, sueddeutsch), "halls")
+        # The same opt-in escape is read by the slab rule; exercise it with a
+        # synthetic era that adds hangar to the slab building classes.
+        slab_era = copy.deepcopy(era)
+        slab_era["drop"]["modern_slabs"]["building"].append("hangar")
+        hangar_bar = footprint(rect(0, 0, 110, 30),
+                               {"building": "hangar"}, ghsl=1.0,
+                               core_kind="city", core_distance=6000.0)
+        self.assertIsNone(bs.drop_reason(hangar_bar, slab_era))
+        slab_era["drop"]["modern_slabs"].pop("keep_building", None)
+        self.assertEqual(bs.drop_reason(hangar_bar, slab_era), "slab")
+
+    def test_helvetisch_must_stay_sites_and_post_war_airports(self):
+        era = sc.load_era("helvetisch")
+        estates = {site["name"]
+                   for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Zürich Hardau", "Geneva Lignon", "Bern Tscharnergut",
+                     "CERN Meyrin", "Verbier", "Crans-Montana",
+                     "Basel Rhine port tank farms", "Zürich Kloten airport"):
+            self.assertIn(site, estates)
+        airports = {site["name"]
+                    for site in era["drop"]["post_war_airports"]["site"]}
+        self.assertIn("Geneva Cointrin terminals", airports)
+        # The 1944 Swiss Air Force bases are never circled.
+        for site in airports:
+            for base in ("Dübendorf", "Payerne", "Thun", "Meiringen", "Emmen"):
+                self.assertNotIn(base, site)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+
+    def test_helvetisch_period_bridges_are_kept(self):
+        # The Lucerne covered bridges are pedestrian decks (not in ROAD_KIND):
+        # the keep list draws them as minor crossings. The Basel decks are
+        # same-site pre-war crossings; the Felsenau motorway viaduct drops with
+        # the motorway class.
+        era = sc.load_era("helvetisch")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "footway", "name": "Kapellbrücke"},
+            era, 265741898)
+        self.assertEqual((kind, reason), ("minor", "bridge_keep"))
+        dropped, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "footway"}, era, 1)
+        self.assertEqual((dropped, reason), (None, "highway:footway"))
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "motorway", "name": "Felsenauviadukt"},
+            era, 5204883)
+        self.assertEqual((kind, reason), (None, "drop:motorway"))
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "viaduct", "railway": "narrow_gauge",
+             "start_date": "1903"}, era, 22986000)
+        self.assertEqual((kind, reason), ("narrow_gauge", "rail"))
+        self.assertTrue({265741898, 13251973, 183597236} <= set(era["bridges"]["keep"]))
+
+    def test_switzerland_config_and_water_pack_inputs(self):
+        config = sc.load_theatre("switzerland-1944").config
+        self.assertEqual(config["region"]["bounds_m"],
+                         [472000, -352000, 872000, -56000])
+        self.assertEqual(config["region"]["ownership"], "extracts")
+        self.assertEqual(config["osm"]["extracts"],
+                         ["europe/switzerland", "europe/liechtenstein"])
+        self.assertEqual(config["era"], "helvetisch")
+        self.assertEqual(config["region"]["palette"], "helvetisch")
+        water = config["water"]
+        self.assertTrue(water["drop_reservoirs"])
+        keep = " ".join(water["keep_reservoir_names"])
+        for lake in ("Sihl", "Wägital", "Grimsel"):
+            self.assertIn(lake, keep)
+
+
 if __name__ == "__main__":
     unittest.main()
 
