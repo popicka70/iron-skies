@@ -134,7 +134,7 @@ internal sealed class WaterwayData
                 foreach (JsonElement tile in manifest.GetProperty("tiles").EnumerateArray())
                 {
                     Vector2I key = new(tile[0].GetInt32(), tile[1].GetInt32());
-                    double limit = Math.Ceiling(meta.HalfExtentMeters / TileSize);
+                    double limit = Math.Ceiling(terrain.HalfExtent / TileSize);
                     if (key.X < -limit || key.X >= limit || key.Y < -limit || key.Y >= limit)
                         throw new FormatException($"tile {key} is outside the theatre");
                     tiles.Add(key);

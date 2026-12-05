@@ -323,6 +323,7 @@ public sealed partial class StructureStreamer : Node3D
 
     private sealed class Decoded
     {
+        public double LoadMilliseconds;
         public required Request Request { get; init; }
         public StructureCell.Data? Data { get; init; }
         public int[] RoofStart { get; init; } = Array.Empty<int>();   // per roof, into Data.Records
@@ -340,6 +341,7 @@ public sealed partial class StructureStreamer : Node3D
     /// <summary>Main-thread finishing state for one decoded cell.</summary>
     private sealed class Job
     {
+        public double MainMilliseconds;
         public required Decoded Decoded { get; init; }
         public required long Key { get; init; }
         public float[][] Buffers = Array.Empty<float[]>();
@@ -453,6 +455,10 @@ public sealed partial class StructureStreamer : Node3D
     /// budget (spec 0009 step 16c).
     /// </summary>
     public double WorstCommitMilliseconds { get; private set; }
+    internal GlobeRender? Globe { get; set; }
+    internal bool MeasureCells { get; set; }
+    internal List<double> CellLoadSamples { get; } = new();
+    internal List<double> CellCommitSamples { get; } = new();
 
     /// <summary>Frames that ran structure work (jobs or commits).</summary>
     public int WorkFrames { get; private set; }
@@ -1409,6 +1415,7 @@ public sealed partial class StructureStreamer : Node3D
             Position = new Vector3(landmark.Centre.X, baseY, -landmark.Centre.Y),
         };
         AddChild(node);
+        Globe?.Place(node, centre.X, centre.Y, baseY);
         landmark.Node = node;
         bool shadows = DistanceToFocus(landmark.Centre) <= LandmarkShadowRadius;
         landmark.Near = MakeLandmarkMesh(node, "Near", near, landmark.Palette.BakedMaterial,
@@ -1496,6 +1503,11 @@ public sealed partial class StructureStreamer : Node3D
         ConfigureModelLod(far, LandmarkNearFadeEnd, LandmarkFarFadeEnd);
         far.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         AddChild(root);
+        if (Globe is { } globe)
+        {
+            Transform3D source = root.Transform;
+            globe.Place(root, source.Origin.X, -source.Origin.Z, source.Origin.Y, modelBasis: source.Basis);
+        }
         if (_landmarkData is not null && _landmarkData.Silhouettes.TryGetValue(model.Id, out var profile))
         {
             if (profile.IsFinite() && profile.X > 0 && profile.Y >= 1)
@@ -1805,8 +1817,9 @@ public sealed partial class StructureStreamer : Node3D
         }
     }
 
-    private static Decoded Decode(Request request)
+    private Decoded Decode(Request request)
     {
+        long started = MeasureCells ? Stopwatch.GetTimestamp() : 0;
         try
         {
             StructureCell.Data data = StructureCell.Decode(ReadFileBytes(request.Path));
@@ -1859,6 +1872,7 @@ public sealed partial class StructureStreamer : Node3D
                 Colors = new List<Color>(baked),
                 Roads = new NetMesh(roadVerts),
                 Bridges = new NetMesh(bridgeVerts),
+                LoadMilliseconds = started == 0 ? 0 : Elapsed(started),
             };
         }
         catch (Exception error)
@@ -1970,6 +1984,21 @@ public sealed partial class StructureStreamer : Node3D
 
     /// <summary>Advances a job within the budget; returns true once committed.</summary>
     private bool StepJob(Job job, double budgetMilliseconds)
+    {
+        if (!MeasureCells || job.Decoded.Request.Kind != Kind.Cell)
+            return AdvanceJob(job, budgetMilliseconds);
+        long started = Stopwatch.GetTimestamp();
+        bool finished = AdvanceJob(job, budgetMilliseconds);
+        job.MainMilliseconds += Elapsed(started);
+        if (finished)
+        {
+            CellLoadSamples.Add(job.Decoded.LoadMilliseconds);
+            CellCommitSamples.Add(job.MainMilliseconds);
+        }
+        return finished;
+    }
+
+    private bool AdvanceJob(Job job, double budgetMilliseconds)
     {
         long start = Stopwatch.GetTimestamp();
         StructureCell.Data data = job.Decoded.Data!;
@@ -2221,6 +2250,7 @@ public sealed partial class StructureStreamer : Node3D
             };
             _buildNodes.Add(job.Key, node);
             AddChild(node);
+            Globe?.Place(node, centreEast, centreNorth);
         }
 
         job.Node = node;
@@ -2276,12 +2306,15 @@ public sealed partial class StructureStreamer : Node3D
 
         QueueMeshUploads(job, job.Vertices, job.Uv, job.Uv2, job.Colors,
             block ? "Blocks" : "Extruded", palette.BakedMaterial, fade, false,
-            block ? Math.Max(NearFadeStart - size * 0.75f, 0.0f) : 0.0f, rangeEnd, false);
+            block ? Math.Max(NearFadeStart - size * 0.75f, 0.0f) : 0.0f, rangeEnd, false,
+            block ? Globe?.UnitAt(centreEast, centreNorth) : null, centreEast, centreNorth);
+        var networkAnchor = Globe?.UnitAt(centreEast, centreNorth);
         QueueMeshUploads(job, job.Roads.Vertices, job.Roads.Uv, job.Roads.Uv2, job.Roads.Colors,
-            "Network", _networkMaterial, networkFade, false, 0.0f, rangeEnd, true);
+            "Network", _networkMaterial, networkFade, false, 0.0f, rangeEnd, true,
+            networkAnchor, centreEast, centreNorth);
         QueueMeshUploads(job, job.Bridges.Vertices, job.Bridges.Uv, job.Bridges.Uv2,
             job.Bridges.Colors, "Bridges", _networkMaterial, networkFade, true, 0.0f, rangeEnd,
-            true);
+            true, networkAnchor, centreEast, centreNorth);
     }
 
     /// <summary>
@@ -2295,7 +2328,8 @@ public sealed partial class StructureStreamer : Node3D
     /// </summary>
     private void QueueMeshUploads(Job job, List<Vector3> vertices, List<Vector2> uv,
         List<Vector2> uv2, List<Color> colors, string name, Material material, Vector4 fade,
-        bool shadows, float rangeBegin, float rangeEnd, bool network)
+        bool shadows, float rangeBegin, float rangeEnd, bool network,
+        GlobeGeodesy.Unit? anchor, double east, double north)
     {
         int surfaceIndex = 0;
         for (int surfaceStart = 0; surfaceStart < vertices.Count;
@@ -2320,6 +2354,18 @@ public sealed partial class StructureStreamer : Node3D
             MeshInstance3D? instance = null;
             Aabb aabb = default;
             List<Action> steps = job.CommitSteps!;
+
+            if (Globe is { } globe && anchor is { } unit)
+            {
+                const int projectionSlice = 1024;
+                for (int i = from; i < from + count; i += projectionSlice)
+                {
+                    int first = i, length = Math.Min(projectionSlice, from + count - i);
+                    steps.Add(() => globe.ProjectMesh(east, north, unit.Basis,
+                        System.Runtime.InteropServices.CollectionsMarshal.AsSpan(vertices).Slice(first, length),
+                        scale: unit.MetresPerGridMetre));
+                }
+            }
 
             // The bounds scan is its own step: it is the second most expensive
             // part of the old allocation step, and the budget check after it

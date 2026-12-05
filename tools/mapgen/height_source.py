@@ -33,13 +33,14 @@ from __future__ import annotations
 
 import json
 import math
+import tomllib
 import zlib
 from collections import OrderedDict
 from pathlib import Path
 
 import numpy as np
 
-from structures_common import ROOT, TERRAIN_ROOT
+from structures_common import CRS, ORIGIN_EASTING, ORIGIN_NORTHING, ROOT, TERRAIN_ROOT, THEATRES
 import water_mask
 
 TILE_SETS = ("europe-30m-tiles-1944", "europe-90m-tiles-1944")
@@ -211,17 +212,67 @@ class _TileSet:
         return height
 
 
+class _GeodeticSet:
+    allow_negative = False
+    density = 1200
+
+    def __init__(self, directory: Path):
+        from rasterio.warp import transform
+
+        self.directory = directory
+        meta = json.loads((directory / "catalog.json").read_text())
+        if meta["version"] != 1 or meta["dem"] != "copernicus-glo90":
+            raise ValueError(f"{directory}: unsupported geodetic height catalog")
+        self.bounds = meta["bounds"]
+        self.transform = transform
+        self._tiles = OrderedDict()
+
+    def sample(self, x, y):
+        lons, lats = self.transform(CRS, "EPSG:4326", [x + ORIGIN_EASTING], [y + ORIGIN_NORTHING])
+        lon, lat = lons[0], lats[0]
+        w, s, e, n = self.bounds
+        if not (w <= lon <= e and s <= lat <= n):
+            raise ValueError(f"region height query outside geodetic coverage: {lon:.6f},{lat:.6f}")
+        key = tx, ty = min(math.floor(lon), e - 1), min(math.floor(lat), n - 1)
+        d = self.density
+        tile = self._tiles.get(key)
+        if tile is None:
+            path = self.directory / f"h{d}" / f"{tx}_{ty}.bin"
+            tile = np.frombuffer(zlib.decompress(path.read_bytes()), dtype="<i2").reshape(d + 1, d + 1)
+            self._tiles[key] = tile
+            if len(self._tiles) > MAX_TILES:
+                self._tiles.popitem(last=False)
+        else:
+            self._tiles.move_to_end(key)
+        u, v = (lon - tx) * d, (ty + 1 - lat) * d
+        i, j = min(int(u), d - 1), min(int(v), d - 1)
+        a = float(tile[j, i]) * (i + 1 - u) + float(tile[j, i + 1]) * (u - i)
+        b = float(tile[j + 1, i]) * (i + 1 - u) + float(tile[j + 1, i + 1]) * (u - i)
+        return a + (b - a) * (v - j)
+
+
 class HeightSource:
     """Callable ``(east, north) -> metres`` over every installed height set."""
 
     def __init__(self, region_id: str, root: Path = TERRAIN_ROOT,
                  water_mask_path: Path | str | None = None, *, include_region: bool = True):
-        self.sources: list[_RegionLayer | _Layer | _TileSet] = []
+        self.sources: list[_RegionLayer | _Layer | _TileSet | _GeodeticSet] = []
         self.found: list[str] = []
         if water_mask_path is None:
             candidate = ROOT / "game" / "assets" / "water" / "polder-mask.json"
             water_mask_path = candidate if candidate.exists() else None
         self.mask = water_mask.load(water_mask_path)
+
+        config = THEATRES / region_id / "structures.toml"
+        if config.is_file():
+            height_source = tomllib.loads(config.read_text()).get("region", {}).get("height_source")
+            if height_source == "geodetic":
+                directory = Path(root) / "europe-geodetic-1944"
+                self.sources.append(_GeodeticSet(directory))
+                self.found.append("europe-geodetic-1944 GLO-90")
+                return
+            if height_source is not None:
+                raise ValueError(f"{config}: unsupported region height_source {height_source!r}")
 
         region_dir = Path(root) / region_id
         region_meta = region_dir / "meta.json"

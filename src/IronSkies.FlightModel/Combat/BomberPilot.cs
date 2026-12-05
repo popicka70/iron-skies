@@ -9,7 +9,7 @@ namespace IronSkies.FlightModel.Combat;
 /// </summary>
 public sealed class BomberPilot
 {
-    public Controls Compute(AircraftState self, Vec3 waypoint, double dt)
+    public Controls Compute(AircraftState self, Vec3 waypoint, double dt, Vec3? localDisplacement = null)
     {
         Vec3 forward = self.Orientation.Rotate(Vec3.UnitX);
         Vec3 right = self.Orientation.Rotate(Vec3.UnitY);
@@ -20,10 +20,10 @@ public sealed class BomberPilot
             forward.X * forward.X + forward.Y * forward.Y));
         double bank = DeterministicMath.Atan2(-right.Z, up.Z);
 
-        Vec3 toWaypoint = waypoint - self.Position;
+        Vec3 toWaypoint = localDisplacement ?? (waypoint - self.Position);
         double desiredHeading = DeterministicMath.Atan2(toWaypoint.X, toWaypoint.Y);
         double headingError = NormalizeAngle(desiredHeading - heading);
-        double altitudeError = waypoint.Z - self.Position.Z;
+        double altitudeError = toWaypoint.Z;
         double desiredPitch = DeterministicMath.Clamp(altitudeError * 0.008, -0.11, 0.11);
 
         if (self.Position.Z < 300.0)

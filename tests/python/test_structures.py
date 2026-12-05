@@ -827,6 +827,139 @@ class EraSiteRuleTests(unittest.TestCase):
         self.assertEqual(bs.drop_reason(inside, era), "new_town")
 
 
+class DenmarkNorwayEraTests(unittest.TestCase):
+    """R15 `nordisk` era/palette and the named 1944-works escapes."""
+
+    def drop_era(self):
+        # The site circles need WGS84 projection by prepare_era_sites(); these
+        # drop-rule tests are not about the circles, so leave them out.
+        era = copy.deepcopy(sc.load_era("nordisk"))
+        for table in ("post_war_estates", "post_war_airports"):
+            era["drop"].pop(table, None)
+        return era
+
+    def era_without(self, table, key):
+        era = self.drop_era()
+        if table is None:
+            era["drop"].pop(key, None)
+        elif table in era:
+            era[table].pop(key, None)
+        else:
+            era["drop"][table].pop(key, None)
+        return era
+
+    def test_nordisk_era_and_palette_cover_the_r15_region(self):
+        era = sc.load_era("nordisk")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "nordisk")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        for table in ("modern_slabs", "modern_halls", "post_war_estates",
+                      "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        self.assertIn("Burmeister",
+                      era["drop"]["modern_halls"]["keep_name_contains"])
+        self.assertIn("Vemork",
+                      era["drop"]["landuse_keep_name_contains"])
+        self.assertEqual(era["keep"]["osm_ids"], [115727591, 25607883])
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Copenhagen Ørestad", "Høje Gladsaxe",
+                     "Oslo Bjørvika/Barcode", "Oslo Groruddalen",
+                     "Stavanger Forus", "Esbjerg Business Park (Seaport)"):
+            self.assertIn(site, estates)
+        airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
+        for site in ("Oslo Gardermoen 1998 terminal",
+                     "Copenhagen Kastrup post-war terminal"):
+            self.assertIn(site, airports)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        for name in ("København", "Aarhus", "Odense", "Oslo", "Bergen",
+                     "Stavanger"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 2500)
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/nordisk.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertGreaterEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_named_1944_work_survives_the_modern_hall_rule(self):
+        # A shipyard/works hall mapped as a plain industrial building in a
+        # commercial zone is kept by the name escape; an unnamed post-war hall
+        # in the same zone is dropped. Absent key = the hall still drops.
+        era = self.drop_era()
+        work = footprint(rect(0, 0, 80, 40),
+                         {"building": "industrial",
+                          "name": "Burmeister & Wain Skibsværft"},
+                         ghsl=1.0, landuse_kinds=("commercial",))
+        self.assertIsNone(bs.drop_reason(work, era))
+        anonymous = footprint(rect(0, 0, 80, 40),
+                              {"building": "industrial"},
+                              ghsl=1.0, landuse_kinds=("commercial",))
+        self.assertEqual(bs.drop_reason(anonymous, era), "halls")
+        without = self.era_without("modern_halls", "keep_name_contains")
+        self.assertEqual(bs.drop_reason(work, without), "halls")
+
+    def test_named_period_work_survives_a_retail_landuse(self):
+        # The R13 landuse_keep_name_contains escape: Shellhus/Vemork/Herøya
+        # mapped inside a retail polygon survive; an unnamed block drops.
+        era = self.drop_era()
+        shellhus = footprint(rect(0, 0, 20, 10),
+                             {"building": "yes", "name": "Shellhuset"},
+                             ghsl=1.0, landuse_kinds=("retail",))
+        self.assertIsNone(bs.drop_reason(shellhus, era))
+        unnamed = footprint(rect(0, 0, 20, 10), {"building": "yes"},
+                            ghsl=1.0, landuse_kinds=("retail",))
+        self.assertEqual(bs.drop_reason(unnamed, era), "landuse")
+        without = self.era_without(None, "landuse_keep_name_contains")
+        self.assertEqual(bs.drop_reason(shellhus, without), "landuse")
+
+    def test_pinned_shellhuset_and_bw_hallerne_survive(self):
+        # The two pinned 1944 targets are `building=apartments`/industrial, so
+        # the apartment/hall area thresholds would remove them; `keep.osm_ids`
+        # runs before those rules. Absent list = they drop.
+        era = self.drop_era()
+        shellhus = footprint(
+            rect(0, 0, 50, 40),
+            {"building": "apartments", "name": "Shellhuset"},
+            id=115727591 * 8, ghsl=1.0, core_kind="city", core_distance=5000.0)
+        self.assertIsNone(bs.drop_reason(shellhus, era))
+        without = self.drop_era()
+        without["keep"].pop("osm_ids", None)
+        self.assertIsNotNone(bs.drop_reason(shellhus, without))
+
+    def test_named_works_bar_is_not_a_modern_slab(self):
+        # A long works/farm bar named Burmeister/Vemork is not a post-war slab;
+        # the same bar without the name is. Absent key = it drops as a slab.
+        era = self.drop_era()
+        bar = footprint(rect(0, 0, 100, 12),
+                        {"building": "yes", "name": "Vemork Kraftverk"},
+                        ghsl=1.0, core_kind="city", core_distance=5000.0)
+        self.assertIsNone(bs.drop_reason(bar, era))
+        anonymous = footprint(rect(0, 0, 100, 12), {"building": "yes"},
+                              ghsl=1.0, core_kind="city", core_distance=5000.0)
+        self.assertEqual(bs.drop_reason(anonymous, era), "slab")
+        without = self.era_without("modern_slabs", "keep_name_contains")
+        self.assertEqual(bs.drop_reason(bar, without), "slab")
+
+
 class EraDefaultsTests(unittest.TestCase):
     def test_era_file_covers_every_archetype(self):
         defaults, roof_tags = bs.archetype_defaults(ERA)
@@ -1079,6 +1212,96 @@ class EraDefaultsTests(unittest.TestCase):
             net.classify_way({"bridge": "yes", "highway": "motorway"},
                              era, 145174269)[2], "drop:motorway")
 
+    def test_insulare_era_and_palette_cover_the_r18_islands(self):
+        # R18's one era/palette covers Sicily, Sardinia, Corsica and Malta.
+        # The pipeline has no per-island palette switch, so the four wall
+        # families are blended in one palette; the works/shipyard escapes are
+        # data. The `[water]` table is opt-in and only R18 defines it.
+        era = sc.load_era("insulare")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "insulare")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertIn("aeroway", era["drop"]["modern_halls"]["keep_tags"])
+        self.assertIn("aeroway", era["drop"]["modern_slabs"]["keep_tags"])
+        for name in ("Cantiere", "Arsenale", "Salina", "Miniera"):
+            self.assertIn(name,
+                          era["drop"]["modern_halls"]["keep_name_contains"])
+            self.assertIn(name,
+                          era["drop"]["modern_slabs"]["keep_name_contains"])
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Priolo Augusta Melilli petrochemical belt",
+                     "Gela petrochemical belt", "Milazzo refinery",
+                     "Sarroch refinery", "Porto Torres petrochemical belt",
+                     "Palermo ZEN", "Catania Librino",
+                     "Costa Smeralda resorts"):
+            self.assertIn(site, estates)
+        airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
+        for site in ("Palermo Punta Raisi", "Olbia Costa Smeralda",
+                     "Catania Fontanarossa terminal", "Cagliari Elmas terminal",
+                     "Trapani Birgi terminal", "Comiso terminal",
+                     "Alghero Fertilia terminal", "Bastia Poretta terminal",
+                     "Ajaccio terminal", "Luqa terminal"):
+            self.assertIn(site, airports)
+        # The 1944 airfields are never whole-airport circles: their names do
+        # not appear, only tight terminal sites.
+        self.assertNotIn("Catania Fontanarossa", airports)
+        self.assertNotIn("Luqa", airports)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        self.assertTrue(era["drop"]["reclaimed_land"]["site"])
+        for name in ("Palermo", "Catania", "Cagliari", "Valletta", "Bastia",
+                     "Ajaccio"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 2000)
+        # R18 bridges: the A18/A19/A20 decks drop with the motorway class, the
+        # SS131 dual carriageways with the one-way-trunk rule, and the one
+        # undated Nuorese trunk-link ramp that OSM tags `oneway=no` is listed.
+        self.assertIn(27277867, era["bridges"]["drop"])
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "highway": "trunk_link", "oneway": "no"},
+            era, 27277867)[2], "bridge_drop")
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "highway": "trunk", "oneway": "yes"},
+            era, 1)[2], "dual_carriageway")
+        self.assertEqual(net.classify_way(
+            {"bridge": "viaduct", "highway": "motorway"}, era, 2)[2],
+            "drop:motorway")
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "railway": "narrow_gauge", "start_date": "C19"},
+            era, 3)[:1], ("narrow_gauge",))
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/insulare.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertGreaterEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+        theatre = sc.load_theatre("med-islands-1944")
+        water = theatre.config["water"]
+        self.assertTrue(water["include_salt_ponds"])
+        self.assertTrue(water["drop_reservoirs"])
+        self.assertIn("Lago Omodeo", water["keep_reservoir_names"])
+        self.assertIn("Pozzillo", " ".join(water["exclude_names"]))
+        # Absent `[water]` is the previous behaviour; only R18 defines it.
+        self.assertNotIn("water", sc.load_theatre("italy-north-1944").config)
+
     def test_provencal_era_and_palette_cover_the_r14_region(self):
         # R14's one era/palette covers Provence and the Lower Rhone. The
         # opt-in tables are the Marseille grands ensembles, the Fos/Sophia/
@@ -1220,6 +1443,175 @@ class EraDefaultsTests(unittest.TestCase):
                 self.assertTrue(all(0 <= i < len(palette["roofs"])
                                     for i in entry["roofs"]))
                 self.assertIn(entry["style"], range(8))
+
+    def test_romano_era_and_palette_cover_the_r12_region(self):
+        # R12's one era/palette covers Lazio, the Abruzzo/Campania Apennines and
+        # northern Apulia. The opt-in tables are the Rome/Naples post-war ZUP
+        # circles and the Fiumicino airport; the 1944 works and airfield
+        # hangars escape the slab/hall rules by tag and name.
+        era = sc.load_era("romano")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "romano")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 7)
+        self.assertIn("bunker", era["keep"]["military"])
+        for name in ("train_station", "church", "farm", "barn"):
+            self.assertIn(name, era["keep"]["building"])
+        for name in ("works", "chimney", "water_tower", "crane"):
+            self.assertIn(name, era["keep"]["man_made"])
+        for name in ("Alfa Romeo", "Ilva", "Bagnoli", "Castellammare",
+                     "Stabilimento", "Officine", "Cantiere"):
+            self.assertIn(name, era["drop"]["modern_halls"]["keep_name_contains"])
+            self.assertIn(name, era["drop"]["modern_slabs"]["keep_name_contains"])
+        # The post-war Pomigliano FIAT plant must not be protected by name.
+        self.assertNotIn("Fiat", " ".join(
+            era["drop"]["modern_halls"]["keep_name_contains"]))
+        for key in ("aeroway", "railway"):
+            self.assertIn(key, era["drop"]["modern_halls"]["keep_tags"])
+            self.assertIn(key, era["drop"]["modern_slabs"]["keep_tags"])
+        self.assertIn("retail", era["drop"]["modern_halls"]["building"])
+        for hull in ("ship", "boat", "houseboat"):
+            rule = next(r for r in era["drop"]["large_modern"]
+                        if r["building"] == hull)
+            self.assertEqual(rule["area_m2"], 0)
+        for table in ("post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        estates = {site["name"]: site
+                   for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Roma Corviale", "Roma Tor Bella Monaca",
+                     "Roma Laurentino 38", "Roma Spinaceto",
+                     "Napoli Scampia Vele", "Napoli Centro Direzionale",
+                     "Fiumicino airport"):
+            self.assertIn(site, estates)
+        # Corrected centres from the pinned OSM: Scampia's neighbourhood node,
+        # the Centro Direzionale station and the Spinaceto village node.
+        self.assertAlmostEqual(estates["Napoli Scampia Vele"]["lon"], 14.241)
+        self.assertAlmostEqual(estates["Napoli Centro Direzionale"]["lat"], 40.858)
+        self.assertAlmostEqual(estates["Roma Spinaceto"]["lat"], 41.7877)
+        airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
+        self.assertEqual(airports, {"Fiumicino"})
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        self.assertIn("aeroway", era["ghsl"]["keep_tags"])
+        self.assertIn("hangar", era["ghsl"]["keep_building"])
+        self.assertIn("Alfa Romeo",
+                      era["drop"]["landuse_keep_name_contains"])
+        self.assertNotIn("osm_ids", era["keep"])
+        for name in ("Roma", "Napoli", "Salerno", "Foggia", "Pescara", "Bari",
+                     "Latina", "L'Aquila", "Viterbo", "Caserta", "Anzio",
+                     "Gaeta", "Sulmona", "Lucera"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 1500)
+        self.assertIn("tram", era["railways"]["keep"])
+        for structure in ("cable-stayed", "extradosed"):
+            self.assertIn(structure, era["bridges"]["drop_structures"])
+        self.assertEqual(era["bridges"]["keep"], [])
+        self.assertIn(10669888, era["bridges"]["drop"])
+        self.assertIn(846894172, era["bridges"]["drop"])
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/romano.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertEqual(len(palette["walls"]), 16)
+        self.assertEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_romano_estate_circles_project_and_are_opt_in(self):
+        era = copy.deepcopy(sc.load_era("romano"))
+        theatre = sc.Theatre("t", sc.CRS, sc.ORIGIN_EASTING,
+                             sc.ORIGIN_NORTHING,
+                             (1000000.0, -872000.0, 1424000.0, -568000.0),
+                             "A", {}, Path("/tmp/does-not-exist.lock"))
+        bs.prepare_era_sites(era, theatre)
+        sites = {site["name"]: site
+                 for site in era["drop"]["post_war_estates"]["site"]}
+        corviale = sites["Roma Corviale"]
+        house = footprint(rect(corviale["east_m"], corviale["north_m"], 12, 9),
+                         {"building": "house"}, ghsl=1.0)
+        self.assertEqual(bs.drop_reason(house, era), "estate")
+        # Casetta Mattei's old core is 1.1 km north of the estate centre and
+        # outside the 1,000 m circle.
+        old_core = footprint(rect(corviale["east_m"],
+                                  corviale["north_m"] + 1100.0, 12, 9),
+                             {"building": "house"}, ghsl=1.0)
+        self.assertIsNone(bs.drop_reason(old_core, era))
+        # Absent table = off, so the same footprint is an ordinary house.
+        without = copy.deepcopy(era)
+        without["drop"].pop("post_war_estates")
+        self.assertIsNone(bs.drop_reason(house, without))
+
+    def test_romano_fiumicino_terminal_drops_and_ciampino_hangar_stays(self):
+        from rasterio.warp import transform
+
+        era = copy.deepcopy(sc.load_era("romano"))
+        theatre = sc.Theatre("t", sc.CRS, sc.ORIGIN_EASTING,
+                             sc.ORIGIN_NORTHING,
+                             (1000000.0, -872000.0, 1424000.0, -568000.0),
+                             "A", {}, Path("/tmp/does-not-exist.lock"))
+        bs.prepare_era_sites(era, theatre)
+        fiumicino = next(site for site in era["drop"]["post_war_airports"]["site"]
+                         if site["name"] == "Fiumicino")
+        terminal = footprint(rect(fiumicino["east_m"], fiumicino["north_m"],
+                                  40, 30),
+                             {"building": "yes", "aeroway": "terminal"},
+                             ghsl=1.0)
+        # The whole Fiumicino site is inside the estate circle, so the estate
+        # rule fires first; with that table stripped the airport rule is the
+        # one that drops the terminal.
+        self.assertIn(bs.drop_reason(terminal, era), ("estate", "airport"))
+        only_airport = copy.deepcopy(era)
+        only_airport["drop"].pop("post_war_estates")
+        self.assertEqual(bs.drop_reason(terminal, only_airport), "airport")
+        # Ciampino is a 1944 field and is deliberately not in the airport
+        # table; its hangar survives the GHSL mask by building tag.
+        xs, ys = transform("EPSG:4326", sc.CRS, [12.5910], [41.7989])
+        hangar = footprint(rect(xs[0] - sc.ORIGIN_EASTING,
+                                ys[0] - sc.ORIGIN_NORTHING, 30, 20),
+                           {"building": "hangar", "aeroway": "hangar"},
+                           ghsl=0.0)
+        self.assertIsNone(bs.drop_reason(hangar, era))
+        # Absent airport table = off: with the estate circle stripped too the
+        # terminal is an ordinary building.
+        without = copy.deepcopy(only_airport)
+        without["drop"].pop("post_war_airports")
+        self.assertIsNone(bs.drop_reason(terminal, without))
+
+    def test_romano_bridge_tables_absent_are_off(self):
+        era = sc.load_era("romano")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "bridge:structure": "cable-stayed",
+             "highway": "primary"}, era, 1)
+        self.assertEqual(reason, "bridge:cable-stayed")
+        # The undated Pescara coastal viaduct is listed by id; absent the table
+        # it is an ordinary secondary deck.
+        self.assertEqual(net.classify_way(
+            {"bridge": "viaduct", "highway": "secondary"}, era, 10669888)[2],
+            "bridge_drop")
+        without = copy.deepcopy(era)
+        without["bridges"].pop("drop_structures")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "bridge:structure": "cable-stayed",
+             "highway": "primary"}, without, 1)
+        self.assertEqual((kind, reason), ("primary", "road"))
+        without["bridges"].pop("drop")
+        self.assertEqual(net.classify_way(
+            {"bridge": "viaduct", "highway": "secondary"}, without, 10669888)[2],
+            "road")
 
     def test_padano_works_escape_the_modern_slab_and_hall_rules(self):
         # R13: the 1944 works are escaped by name/tag. The Ex Fiat Lingotto
@@ -3385,6 +3777,175 @@ class CodeHashTests(unittest.TestCase):
         for name in ("build_structures.py", "network.py", "structures_common.py",
                      "landmarks.py", "height_source.py", "water_mask.py"):
             self.assertIn(name, bs.CODE_FILES)
+
+
+class PolisheastR23Tests(unittest.TestCase):
+    """Spec 0010 R23: eastern Poland era, palette and the COP works escapes."""
+
+    def test_polisheast_era_and_palette_cover_the_r23_region(self):
+        era = sc.load_era("polisheast")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "polisheast")
+        self.assertEqual(era["drop"]["max_levels"], 6)
+
+        estate_names = {site["name"]
+                        for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Warsaw Muranów", "Warsaw Ursynów", "Warsaw Bródno",
+                     "Nowa Huta", "Nowa Huta steelworks",
+                     "Lublin LSM", "Lublin Czechów"):
+            self.assertIn(site, estate_names)
+        heritage_names = {site["name"]
+                          for site in era["drop"]["post_war_heritage"]["site"]}
+        self.assertIn("Warsaw MDM", heritage_names)
+        self.assertIn("Palace of Culture and Science", heritage_names)
+        airport_names = {site["name"]
+                         for site in era["drop"]["post_war_airports"]["site"]}
+        self.assertIn("Warsaw Okęcie", airport_names)
+        # Rakowice is the 1944 airfield: its hangars must not be circled.
+        self.assertNotIn("Kraków Rakowice", airport_names)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        self.assertIn("aeroway", era["drop"]["modern_halls"]["keep_tags"])
+        self.assertIn("PZL", era["drop"]["modern_halls"]["keep_name_contains"])
+        self.assertIn("PZL", era["drop"]["modern_slabs"]["keep_name_contains"])
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/polisheast.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertEqual(len(palette["walls"]), 16)
+        self.assertEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+        theatre = sc.load_theatre("poland-east-1944")
+        self.assertEqual(theatre.config["region"]["ownership"], "extracts")
+        self.assertEqual(theatre.config["osm"]["extracts"], ["europe/poland"])
+        water = theatre.config["water"]
+        self.assertTrue(water["drop_reservoirs"])
+        self.assertIn("Rożnów", water["keep_reservoir_names"])
+        excluded = " ".join(water["exclude_names"])
+        for name in ("Zegrze", "Solina", "Dobczyce", "Siemianówka"):
+            self.assertIn(name, excluded)
+        # Absent `[water]` is the previous behaviour; only R18 and R23 use it.
+        self.assertNotIn("water", sc.load_theatre("poland-west-1944").config)
+
+    def test_cop_works_escape_the_modern_slab_and_hall_rules(self):
+        # R23: the 1937-39 COP plants (PZL Mielec/Rzeszów, Huta Stalowa Wola)
+        # and Okęcie are long `building=yes` halls in industrial landuse with no
+        # date. They are kept by the tag/name escapes; a generic hall of the
+        # same shape drops. Stripping the name list proves the escapes are the
+        # data path (absent key = off, earlier regions byte-identical).
+        era = copy.deepcopy(sc.load_era("polisheast"))
+        for key in ("post_war_airports", "post_war_estates", "new_towns"):
+            era["drop"].pop(key, None)
+        for name in ("PZL Mielec", "Zakłady Lotnicze Rzeszów",
+                     "Huta Stalowa Wola", "Okęcie works"):
+            with self.subTest(name=name):
+                hall = footprint(rect(0, 0, 120, 60),
+                                 {"building": "yes", "name": name},
+                                 ghsl=1.0, landuse_kinds=("industrial",))
+                self.assertIsNone(bs.drop_reason(hall, era))
+                slab = footprint(rect(0, 0, 120, 14),
+                                 {"building": "yes", "name": name},
+                                 ghsl=1.0, core_kind="city", core_distance=5000.0)
+                self.assertIsNone(bs.drop_reason(slab, era))
+        generic = footprint(rect(0, 0, 120, 60),
+                            {"building": "yes"},
+                            ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertEqual(bs.drop_reason(generic, era), "halls")
+        without = copy.deepcopy(era)
+        without["drop"]["modern_halls"]["keep_name_contains"] = []
+        without["drop"]["modern_slabs"]["keep_name_contains"] = []
+        hall = footprint(rect(0, 0, 120, 60),
+                         {"building": "yes", "name": "PZL Mielec"},
+                         ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertEqual(bs.drop_reason(hall, without), "halls")
+        without["drop"].pop("modern_halls")
+        without["drop"].pop("modern_slabs")
+        self.assertIsNone(bs.drop_reason(hall, without))
+        # The unnamed COP halls have no name to escape with; the pinned area
+        # ids in keep.osm_ids are the R19/R16b data path (absent = off).
+        pinned = footprint(rect(0, 0, 120, 60),
+                           {"building": "yes"},
+                           ghsl=1.0, landuse_kinds=("industrial",))
+        pinned.id = 718634036 << 3
+        self.assertIsNone(bs.drop_reason(pinned, era))
+        no_ids = copy.deepcopy(era)
+        no_ids["keep"]["osm_ids"] = []
+        self.assertEqual(bs.drop_reason(pinned, no_ids), "halls")
+
+    def test_polisheast_drops_the_palace_of_culture_and_mdm(self):
+        # The Palace of Culture carries `historic` + `start_date=1955`, so
+        # `[keep]` would protect it; `[drop.post_war_heritage]` runs first and
+        # removes it. A church in the same circle stays. MDM's historic blocks
+        # are removed by the estate circle. Absent tables = off.
+        import numpy as np
+        theatre = sc.load_theatre("poland-east-1944")
+        era = copy.deepcopy(sc.load_era("polisheast"))
+        bs.prepare_era_sites(era, theatre)
+        palace_e, palace_n = bs.project(
+            theatre, np.asarray([21.0058]), np.asarray([52.2317]))
+        palace = footprint(
+            rect(palace_e[0], palace_n[0], 180, 120),
+            {"building": "public", "historic": "yes", "heritage": "1",
+             "building:levels": "4", "start_date": "1955"})
+        self.assertEqual(bs.drop_reason(palace, era), "post_war_heritage")
+        church = footprint(
+            rect(palace_e[0] + 80.0, palace_n[0], 20, 12),
+            {"building": "church", "historic": "yes"})
+        self.assertIsNone(bs.drop_reason(church, era))
+        mdm_e, mdm_n = bs.project(
+            theatre, np.asarray([21.016]), np.asarray([52.223]))
+        mdm = footprint(
+            rect(mdm_e[0], mdm_n[0], 45, 30),
+            {"building": "apartments", "historic": "yes",
+             "building:levels": "6"})
+        self.assertEqual(bs.drop_reason(mdm, era), "post_war_heritage")
+        without = copy.deepcopy(era)
+        without["drop"].pop("post_war_heritage", None)
+        without["drop"].pop("post_war_estates", None)
+        self.assertIsNone(bs.drop_reason(palace, without))
+        self.assertIsNone(bs.drop_reason(mdm, without))
+
+    def test_polisheast_bridge_keep_and_drop_lists(self):
+        # Undated post-war Warsaw/Sandomierz decks are dropped by id; the
+        # same-site Kierbedź/Śląsko-Dąbrowski deck is kept, and the period
+        # Poniatowski/Średnicowy/Gdański-rail crossings are not listed. Absent
+        # lists = off (polishwest keeps the same deck as an ordinary road).
+        era = sc.load_era("polisheast")
+        for way_id in (354780453, 4925779, 242607702, 1498061492, 198517310,
+                       62255193):
+            self.assertIn(way_id, era["bridges"]["drop"])
+        self.assertIn(1028356267, era["bridges"]["keep"])
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, era, 354780453)
+        self.assertEqual((kind, reason), (None, "bridge_drop"))
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "secondary"}, era, 1028356267)
+        self.assertIsNotNone(kind)
+        self.assertNotEqual(reason, "bridge_drop")
+        # Poniatowski is undated and not listed: the generic rule keeps it.
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "secondary"}, era, 303805844)
+        self.assertEqual((kind, reason), ("secondary", "road"))
+        old = sc.load_era("polishwest")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, old, 354780453)
+        self.assertEqual((kind, reason), ("primary", "road"))
 
 
 if __name__ == "__main__":

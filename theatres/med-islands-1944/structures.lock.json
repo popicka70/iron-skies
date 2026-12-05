@@ -1,0 +1,58 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289",
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2",
+      "R5_C19": "ecb50f923a0e9e2e846c299618e99021f51a19fc41e65c787187a081efa45597",
+      "R5_C20": "e1ce29d8754263e9d5ceb3c4c9c69a5b34f70eeeeebc2de94042b1c8b79ac1c8"
+    },
+    "tiles": [
+      "R4_C19",
+      "R4_C20",
+      "R5_C19",
+      "R5_C20"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 216788455,
+      "file": "isole-261204.osm.pbf",
+      "region": "europe/italy/isole",
+      "sha256": "4892d8ef0a601bbb7bf095e54ba8017c062cd31105d928d62b75544c8528379c"
+    },
+    {
+      "bytes": 34553081,
+      "file": "corse-261204.osm.pbf",
+      "region": "europe/france/corse",
+      "sha256": "8933e9ce9f7f24e313cb25772618d48ea46d903e4776d7c545ce8cdc62776c65"
+    },
+    {
+      "bytes": 9022808,
+      "file": "malta-261204.osm.pbf",
+      "region": "europe/malta",
+      "sha256": "1899e0794ced43d22db4e4173c13bb33d8be1b458b6e2017767d6aaa87fc7638"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 790,
+      "file": "isole.poly",
+      "region": "europe/italy/isole",
+      "sha256": "9ea3885681d0de15f7ccee03cae126612bb595fdb8c3708c3f6f6ff67833706e"
+    },
+    {
+      "bytes": 294,
+      "file": "corse.poly",
+      "region": "europe/france/corse",
+      "sha256": "2288b4a29bb119ed981191f2d13e50a4ca99fded8d34c1292e235eb27e338efc"
+    },
+    {
+      "bytes": 263,
+      "file": "malta.poly",
+      "region": "europe/malta",
+      "sha256": "8f8435941862120b21516313cd5e50492e755970902182c544db5772e8f60998"
+    }
+  ]
+}

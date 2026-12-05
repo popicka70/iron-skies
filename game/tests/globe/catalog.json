@@ -1,0 +1,15 @@
+{
+  "id": "globe-runway-fixture",
+  "crs": "EPSG:32630",
+  "origin": {"easting": 691506.364, "northing": 5455241.9},
+  "spacing": 200,
+  "halfExtent": 8000,
+  "tileSize": 13,
+  "tileStride": 12,
+  "tilesPerAxis": 7,
+  "tileExtentMeters": 2400,
+  "tiles": [
+    {"x": 3, "y": 0, "file": "north.r16"},
+    {"x": 3, "y": 1, "file": "south.r16"}
+  ]
+}

@@ -1,3 +1,5 @@
+using IronSkies.FlightModel.Math;
+
 namespace IronSkies.FlightModel.Aircraft;
 
 /// <summary>
@@ -8,6 +10,18 @@ public interface IGroundSurface
 {
     /// <summary>Height above the theatre datum at an east/north position, in metres.</summary>
     double HeightAt(double eastMeters, double northMeters);
+}
+
+/// <summary>A point and outward unit normal in the physics integration frame.</summary>
+public readonly record struct GroundContact(Vec3 Point, Vec3 Normal)
+{
+    public double DepthAt(Vec3 point) => (Point - point).Dot(Normal);
+}
+
+/// <summary>Authoritative curved surface in the current physics frame.</summary>
+public interface ICurvedGroundSurface : IGroundSurface
+{
+    GroundContact ContactAt(Vec3 point);
 }
 
 /// <summary>Sea-level flat ground; used by tests and the training scenario.</summary>

@@ -85,7 +85,7 @@ public sealed class WeaponSystem
 
     public void Step(
         bool fire, Quat orientation, Vec3 position, Vec3 velocity,
-        IGroundSurface ground, double dt)
+        IGroundSurface ground, double dt, ICombatFrame? frame = null)
     {
         _recoil = default;
         foreach (Slot slot in _slots)
@@ -96,7 +96,7 @@ public sealed class WeaponSystem
                 continue;
             }
 
-            Spawn(slot, orientation, position, velocity);
+            Spawn(slot, orientation, position, velocity, frame);
             slot.Ammo--;
             slot.Cooldown += 60.0 / slot.Definition.RoundsPerMinute;
         }
@@ -112,13 +112,16 @@ public sealed class WeaponSystem
             }
 
             Vec3 previous = projectile.Position;
-            projectile.Velocity = new Vec3(
+            projectile.Velocity = frame is null ? new Vec3(
                 projectile.Velocity.X,
                 projectile.Velocity.Y,
-                projectile.Velocity.Z - Isa.Gravity * dt);
+                projectile.Velocity.Z - Isa.Gravity * dt)
+                : projectile.Velocity + frame.Acceleration(previous, projectile.Velocity, out _) * dt;
             projectile.Position += projectile.Velocity * dt;
 
-            if (projectile.Position.Z <= ground.HeightAt(projectile.Position.X, projectile.Position.Y))
+            if (frame is null
+                ? projectile.Position.Z <= ground.HeightAt(projectile.Position.X, projectile.Position.Y)
+                : frame.TryGroundContact(projectile.Position, out _))
             {
                 _projectiles.RemoveAt(i);
                 continue;
@@ -158,7 +161,7 @@ public sealed class WeaponSystem
         }
     }
 
-    private void Spawn(Slot slot, Quat orientation, Vec3 position, Vec3 velocity)
+    private void Spawn(Slot slot, Quat orientation, Vec3 position, Vec3 velocity, ICombatFrame? frame)
     {
         WeaponDefinition weapon = slot.Definition;
         Vec3 muzzle = position + orientation.Rotate(weapon.MuzzleOffsetBody);
@@ -170,10 +173,11 @@ public sealed class WeaponSystem
         Vec3 bodyDirection = direction.NormalizedOrZero();
         Vec3 worldDirection = orientation.Rotate(bodyDirection);
 
+        Vec3 launchVelocity = velocity + worldDirection * weapon.MuzzleVelocityMs;
         _projectiles.Add(new Projectile
         {
-            Position = muzzle,
-            Velocity = velocity + worldDirection * weapon.MuzzleVelocityMs,
+            Position = frame?.ToWorldPoint(muzzle) ?? muzzle,
+            Velocity = frame?.ToWorldVector(launchVelocity) ?? launchVelocity,
             Damage = weapon.Damage,
         });
 

@@ -21,6 +21,8 @@ uniform bool inland_enabled = false;
 // Match the far terrain's earth curvature (spec 0015); the plane is subdivided so
 // the sea sinks with the horizon instead of covering curved lowland.
 uniform float curvature = 0.0;
+uniform float globe_outer_m = 100000.0;
+instance uniform vec3 globe_grid = vec3(0.0);
 const float EARTH_RADIUS = 6371000.0;
 
 uniform sampler2D normal_a : hint_normal, repeat_enable, filter_linear_mipmap;
@@ -47,6 +49,7 @@ uniform float surface_alpha = 0.93;
 uniform float shore_fade_depth = 1.4;
 
 varying vec3 world_pos;
+varying vec2 source_pos;
 
 vec3 sky_reflection(vec3 reflected) {
     float h = clamp(reflected.y, 0.0, 1.0);
@@ -67,6 +70,7 @@ void vertex() {
         world.y -= drop;
     }
     world_pos = world;
+    source_pos = globe_grid.z > 0.5 ? UV + globe_grid.xy : world.xz;
 }
 
 uniform bool lod_debug = false;
@@ -74,7 +78,7 @@ uniform bool lod_debug = false;
 void fragment() {
     bool era_water = false;
     if (mask_enabled > 0.5) {
-        vec2 mask_uv = (world_pos.xz - mask_rect.xy) / mask_rect.zw;
+        vec2 mask_uv = (source_pos - mask_rect.xy) / mask_rect.zw;
         float mask_inside = step(0.0, mask_uv.x) * step(mask_uv.x, 1.0)
             * step(0.0, mask_uv.y) * step(mask_uv.y, 1.0);
         vec3 mask = texture(mask_tex, clamp(mask_uv, vec2(0.0), vec2(1.0))).rgb;
@@ -83,7 +87,7 @@ void fragment() {
             discard;
         }
         if (inland_enabled && !era_water) {
-            vec2 uv_inland = (world_pos.xz - inland_rect.xy) / inland_rect.zw;
+            vec2 uv_inland = (source_pos - inland_rect.xy) / inland_rect.zw;
             if (all(greaterThanEqual(uv_inland, vec2(0.0))) && all(lessThan(uv_inland, vec2(1.0)))
                 && texture(inland_tex, uv_inland).r > 0.5) {
                 discard;
@@ -145,7 +149,7 @@ void fragment() {
     if (ortho_enabled > 0.5) {
         fade = smoothstep(ortho_fade_start, ortho_fade_end, camera_distance);
         if (fade > 0.001) {
-            vec2 uv = clamp((world_pos.xz - ortho_rect.xy) / ortho_rect.zw,
+            vec2 uv = clamp((source_pos - ortho_rect.xy) / ortho_rect.zw,
                 vec2(0.0), vec2(1.0));
             vec3 photo = texture(ortho_tex, uv).rgb;
             body = mix(body, photo * vec3(0.82, 0.96, 1.04), fade);
@@ -161,6 +165,15 @@ void fragment() {
     METALLIC = 0.0;
     SPECULAR = 0.0;
     EMISSION = reflection + glint_colour;
+    if (globe_grid.z > 0.5) {
+        // The sea can end at either its tangent or the weather-limited mesh edge.
+        float height = max(CAMERA_POSITION_WORLD.y - 0.3, 1.0);
+        float tangent = sqrt(height * (2.0 * EARTH_RADIUS + height));
+        float horizon = min(tangent, globe_outer_m);
+        float haze = smoothstep(0.72 * horizon, 0.99 * horizon, camera_distance);
+        ALBEDO *= 1.0 - haze;
+        EMISSION = mix(EMISSION, sky_horizon, haze);
+    }
 
     float shore = smoothstep(0.02, shore_fade_depth, water_depth);
     ALPHA = clamp(surface_alpha * mix(0.08, 1.0, shore), 0.0, 1.0);

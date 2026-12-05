@@ -1,0 +1,61 @@
+# World structures inputs for denmark-norway-1944 (spec 0010 region R15).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R15 is Denmark and southern Norway: the Danish straits and Jutland (Copenhagen,
+# Aarhus, Odense, Aalborg, Esbjerg), and Norway south of the target 60.5 N line
+# (Oslo, Bergen, Stavanger, Kristiansand, the south-coast fjords, Hardanger and
+# the Telemark/Numedal valleys). The 1944 targets are here: the Copenhagen
+# Shellhuset and the Burmeister & Wain yard on Refshaleøen, the Kastrup, Aalborg
+# West, Karup and Esbjerg airfields, Oslo Akershus and Victoria Terrasse, the
+# Fornebu and Kjeller airfields, Stavanger Sola, Lista, Kristiansand harbour,
+# Bergen harbour and the Bruno U-boat bunker, the Vemork heavy-water plant,
+# Norsk Hydro Herøya and the Knaben molybdenum mine.
+#
+# Extracts: Geofabrik's Denmark and Norway country extracts. Norway is large
+# (1.3 GiB); the builder clips every read to the region rectangle, so only the
+# southern part is bucketed. Sweden lies inside the UTM rectangle but is not in
+# either extract; `ownership = "extracts"` leaves it unowned, exactly like the
+# other neutral/foreign areas (spec 0010 P7 follow-up).
+#
+# Architectural region: the Nordic tradition of the playbook §6 Scandinavia row.
+# Danish yellow and red brick, whitewashed half-timbered farms (firlængede gårde)
+# with red tile or thatch, and Copenhagen 4-6 storey brick/stucco blocks with
+# copper accents; Norwegian painted timber houses (white, ochre, Falu red) with
+# dark tile or turf roofs, and Oslo/Bergen stone and brick city blocks. Era and
+# palette keys are year-less: `nordisk`, derived from `norddeutsch` (R09).
+
+era = "nordisk"                       # tools/mapgen/era/nordisk.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Target extent lat 54.5-60.5 N, lon 5.0-12.8 E, sampled along the whole
+# rectangle edge with rasterio.warp.transform (grid convergence): the projected
+# extent before snapping is east 247,226...827,363 m, north 613,408...1,356,306 m.
+# The 8 km outward snap reaches 61.23 N at the north-west corner (5.05 E) and
+# 15.61 E at the north-east corner (60.16 N); the Danish south-west corner is
+# 54.53 N / 3.67 E and the south-east 53.70 N / 12.56 E. structures.toml is the
+# only authority for a region's structure bounds (spec 0010 P2).
+bounds_m = [240000, 608000, 832000, 1360000]   # west, south, east, north
+tier = "A"
+palette = "nordisk"                   # game/assets/structures/palettes/nordisk.json
+# Ownership follows the Geofabrik outlines of the two extracts inside bounds_m
+# (spec 0010 P7 follow-up). Sweden, the North Sea and the Baltic stay unowned.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# Denmark first, then Norway; the order only settles a border object that
+# appears in both extracts (the first occurrence wins).
+extracts = ["europe/denmark", "europe/norway"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

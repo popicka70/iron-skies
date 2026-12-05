@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,6 +27,20 @@ ORIGIN_NORTHING = 5455241.9
 read_margin_m = 3000.0        # OSM/GHSL are read this far beyond the region bounds
 TIERS = ("A", "B")
 BOUNDS_STEP_M = 8000.0        # region bounds snap to the block grid
+
+
+def projected_region_bounds(west: float, south: float, east: float, north: float):
+    """Snap a geographic region to the shared extended zone-30 block grid."""
+    from rasterio.warp import transform_bounds
+
+    if not (-12 <= west < east <= 40 and 34 <= south < north <= 62):
+        raise ValueError("geographic region must fit the supported European theatre")
+    w, s, e, n = transform_bounds("EPSG:4326", CRS, west, south, east, north, densify_pts=255)
+    step = BOUNDS_STEP_M
+    return (math.floor((w - ORIGIN_EASTING) / step) * step,
+            math.floor((s - ORIGIN_NORTHING) / step) * step,
+            math.ceil((e - ORIGIN_EASTING) / step) * step,
+            math.ceil((n - ORIGIN_NORTHING) / step) * step)
 
 
 @dataclass(frozen=True)
