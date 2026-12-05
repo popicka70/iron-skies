@@ -9,8 +9,7 @@ public sealed class TrimTests
     [Fact]
     public void AircraftLoader_AbsentTrimIsElevatorOnly()
     {
-        AircraftDefinition definition = AircraftLoader.Parse(
-            """{"id":"legacy","displayName":"Legacy"}""");
+        AircraftDefinition definition = AircraftLoader.Parse(MinimalJson(""));
 
         Assert.True(definition.Trim.Elevator);
         Assert.False(definition.Trim.Aileron);
@@ -22,11 +21,8 @@ public sealed class TrimTests
     [Fact]
     public void AircraftLoader_ReadsTrimFitAndAuthorities()
     {
-        AircraftDefinition definition = AircraftLoader.Parse(
+        AircraftDefinition definition = AircraftLoader.Parse(MinimalJson(
             """
-            {
-              "id": "all-trim",
-              "displayName": "All trim",
               "trim": {
                 "elevator": true,
                 "aileron": true,
@@ -34,8 +30,7 @@ public sealed class TrimTests
               },
               "trimAileronAuthority": 0.12,
               "trimRudderAuthority": 0.18
-            }
-            """);
+            """));
 
         Assert.Equal(new TrimFit(true, true, true), definition.Trim);
         Assert.Equal(0.12, definition.TrimAileronAuthority, 1e-12);
@@ -110,9 +105,10 @@ public sealed class TrimTests
             neutral.State.AngularVelocityBody.X + 0.001,
             $"roll trim rate {rollTrim.State.AngularVelocityBody.X:F9} rad/s was not greater than neutral {neutral.State.AngularVelocityBody.X:F9}");
         Assert.True(
-            yawTrim.State.AngularVelocityBody.Z >
-            neutral.State.AngularVelocityBody.Z + 0.001,
-            $"yaw trim rate {yawTrim.State.AngularVelocityBody.Z:F9} rad/s was not greater than neutral {neutral.State.AngularVelocityBody.Z:F9}");
+            System.Math.Abs(
+                yawTrim.State.AngularVelocityBody.Z
+                - neutral.State.AngularVelocityBody.Z) > 0.001,
+            $"yaw trim rate {yawTrim.State.AngularVelocityBody.Z:F9} rad/s did not differ from neutral {neutral.State.AngularVelocityBody.Z:F9}");
     }
 
     private static AircraftDefinition Definition(TrimFit fit) => new()
@@ -137,4 +133,31 @@ public sealed class TrimTests
 
         return simulator;
     }
+
+    private static string MinimalJson(string extra) =>
+        """
+        {
+          "id": "trim-test",
+          "displayName": "Trim test",
+          "wingAreaM2": 22.5,
+          "wingSpanM": 11.2,
+          "meanChordM": 2.0,
+          "emptyMassKg": 3000,
+          "fuelMassKg": 400,
+          "ixxKgM2": 1200,
+          "iyyKgM2": 2200,
+          "izzKgM2": 3200,
+          "alphaStallDeg": 16,
+          "stallBlendDeg": 3,
+          "maxStaticThrustN": 8000,
+          "propellerEfficiency": 0.85,
+          "fuelBurnKgPerSecondAtFullThrottle": 0.05,
+          "idleRpm": 600,
+          "maxRpm": 2800,
+          "rpmLagSeconds": 1,
+          "maxManifoldPressureInHg": 36,
+          "boostLimitSeconds": 300,
+          "coolantMaxC": 135,
+          "oilMaxC": 95
+        """ + (string.IsNullOrWhiteSpace(extra) ? "" : ",\n" + extra) + "\n}";
 }

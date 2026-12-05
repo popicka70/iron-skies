@@ -27,6 +27,13 @@ parts of the root screen rather than separate dialogs.
 - Scene transitions unpause the single-player tree before changing scenes.
 - The launcher stores actual history, so Settings opened from single-player setup
   returns there instead of always returning to the main menu.
+- Key bindings can persist modifier chords. All default trim chords use the same
+  comma/period pair: elevator with no modifier, aileron with Shift, rudder with Ctrl;
+  Z resets all three. The binding screen shows the complete chord and rejects only an
+  exact duplicate chord.
+- The HOTAS screen enumerates separate pitch/roll/yaw trim axes, directional trim
+  buttons and Reset all trim; bindings remain per enum name and are saved to isolated
+  `hotas_axis_*` / `hotas_button_*` sections.
 
 ## Visual review
 
@@ -40,8 +47,9 @@ Review copies were downscaled before inspection; the committed PNGs retain the
 | `single-player.png` | Aircraft/start/weather summary, current start marker, scrollable starts, configuration action and Back are visible. |
 | `missions.png` | All three mission choices and Back remain visible above the dimmed root screen. |
 | `settings.png` | Controls and selectors fit within the panel; Joystick/HOTAS, Key bindings and Back are visible at 720 px height. |
-| `key-bindings.png` | Scrollable bindings plus Reset defaults and Back fit without clipping. |
-| `hotas.png` | Device refresh, axis/button binding list, Reset HOTAS and Back remain visible. |
+| `key-bindings.png` | Scrollable bindings include `Shift+,/.` aileron trim, `Ctrl+,/.` rudder trim and `Z` all-trim reset; Reset defaults and Back remain visible. |
+| `hotas.png` | Pitch/roll/yaw trim axes appear in the enum-driven continuous-axis list; device refresh, Reset HOTAS and Back remain visible. |
+| `hotas-trim-buttons.png` | Scrolled HOTAS proof shows directional elevator/aileron/rudder trim buttons plus Reset all trim and a visible Back control. |
 | `gallery.png` | Aircraft controls, view snapshots, zoom strip and Back to Menu remain legible over the gallery scene. |
 | `pause-menu.png` | Centred pause panel clearly lists Continue, Restart, Change mission/aircraft, Main menu and Exit game over a dimmed frozen cockpit. |
 | `pause-confirmation.png` | The restart confirmation has a clear Yes/No choice over the dimmed pause screen. |

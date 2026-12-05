@@ -381,7 +381,7 @@ public readonly record struct TrimFit(
     bool Aileron = false,
     bool Rudder = false)
 {
-    public static readonly TrimFit ElevatorOnly = new();
+    public static readonly TrimFit ElevatorOnly = new(true, false, false);
 }
 
 /// <summary>Data-driven take-off technique shared by scripts and engine-free tests.</summary>

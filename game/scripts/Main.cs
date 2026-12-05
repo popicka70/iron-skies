@@ -297,6 +297,8 @@ public partial class Main : Node3D
     private double _flapTarget;
     private double _gearTarget = 1.0;
     private double _trimElevator;
+    private double _trimAileron;
+    private double _trimRudder;
     private bool _fire;
     private bool _release;
     private bool _jettison;
@@ -1112,10 +1114,61 @@ public partial class Main : Node3D
 
         GD.Print($"Iron Skies — {_definition.DisplayName} over {_heightmap.Meta.Name}");
         GD.Print("WASD throttle/rudder, arrows pitch/roll, R to reset.");
+        if (HasUserFlag("--trim-test"))
+        {
+            RunTrimProbe();
+            return;
+        }
+
         if (ReadUserOption("--menu-shot") is { } menuShot)
         {
             CaptureInGameMenu(menuShot, HasUserFlag("--menu-confirm"));
         }
+    }
+
+    private void RunTrimProbe()
+    {
+        static AircraftSimulator Run(
+            AircraftDefinition definition, Controls controls)
+        {
+            var sim = new AircraftSimulator(
+                definition,
+                AircraftState.CreateAirborne(definition, 2000.0, 120.0));
+            for (int step = 0; step < 480; step++)
+            {
+                sim.Step(controls, 1.0 / 240.0);
+            }
+
+            return sim;
+        }
+
+        AircraftSimulator neutral = Run(
+            _definition, new Controls(Throttle: 0.7, GearDown: 0.0));
+        AircraftSimulator roll = Run(
+            _definition,
+            new Controls(Throttle: 0.7, GearDown: 0.0, TrimAileron: 1.0));
+        AircraftSimulator yaw = Run(
+            _definition,
+            new Controls(Throttle: 0.7, GearDown: 0.0, TrimRudder: 1.0));
+        double rollDelta =
+            roll.State.AngularVelocityBody.X
+            - neutral.State.AngularVelocityBody.X;
+        double yawDelta =
+            yaw.State.AngularVelocityBody.Z
+            - neutral.State.AngularVelocityBody.Z;
+        bool pass =
+            System.Math.Abs(rollDelta) > 0.001
+            && System.Math.Abs(yawDelta) > 0.001;
+        GD.Print(
+            $"TRIM_PROBE aircraft={_definition.Id} " +
+            $"roll_neutral={neutral.State.AngularVelocityBody.X:F9} " +
+            $"roll_trim={roll.State.AngularVelocityBody.X:F9} " +
+            $"roll_delta={rollDelta:F9} " +
+            $"yaw_neutral={neutral.State.AngularVelocityBody.Z:F9} " +
+            $"yaw_trim={yaw.State.AngularVelocityBody.Z:F9} " +
+            $"yaw_delta={yawDelta:F9} {(pass ? "PASS" : "FAIL")}");
+        _quitAfterInit = true;
+        GetTree().Quit(pass ? 0 : 1);
     }
 
     public override void _PhysicsProcess(double delta)
@@ -1168,6 +1221,8 @@ public partial class Main : Node3D
             Flaps: _flapTarget,
             GearDown: _gearTarget,
             TrimElevator: _trimElevator,
+            TrimAileron: _trimAileron,
+            TrimRudder: _trimRudder,
             Fire: _fire,
             Extinguish: FlightInput.Pressed(FlightAction.Extinguish)
                 || HotasInput.Pressed(HotasButton.Extinguish),
@@ -2289,8 +2344,12 @@ public partial class Main : Node3D
         _hudText.Append("°C   Fuel ");
         AppendNumber(_hudText, _sim.State.FuelKg, "F0");
         _hudText.Append(" kg\n");
-        _hudText.Append("Trim      ");
-        AppendNumber(_hudText, _trimElevator, "+0.00;-0.00;0.00");
+        _hudText.Append("Trim      E ");
+        AppendTrimAxis(_hudText, _definition.Trim.Elevator, _trimElevator);
+        _hudText.Append("  A ");
+        AppendTrimAxis(_hudText, _definition.Trim.Aileron, _trimAileron);
+        _hudText.Append("  R ");
+        AppendTrimAxis(_hudText, _definition.Trim.Rudder, _trimRudder);
         _hudText.Append("   Flaps ");
         AppendNumber(_hudText, _sim.FlapPosition * 100.0, "F0");
         _hudText.Append("%   Gear ")
@@ -2403,8 +2462,21 @@ public partial class Main : Node3D
         _hudText.Append("Chunks    ").Append(_terrain.ResidentChunks).Append("   FPS ")
             .Append(Engine.GetFramesPerSecond()).Append('\n');
         _hudText.Append("Tick      ").Append(_tick).Append("\n\n");
-        _hudText.Append("W/S throttle  B brakes  SPACE fire  C view  RMB look  PgUp/PgDn seat  F flaps  G gear  K/L radiator  , . trim  X extinguish  T release  Y jettison  ↑/↓ pitch  ←/→ roll  A/D rudder");
+        _hudText.Append("W/S throttle  B brakes  SPACE fire  C view  RMB look  PgUp/PgDn seat  F flaps  G gear  K/L radiator  E trim ,/.  A trim Shift+,/.  R trim Ctrl+,/.  Z reset  X extinguish  T release  Y jettison  ↑/↓ pitch  ←/→ roll  A/D rudder");
         _hud.Text = _hudText.ToString();
+    }
+
+    private static void AppendTrimAxis(
+        StringBuilder text, bool fitted, double value)
+    {
+        if (fitted)
+        {
+            AppendNumber(text, value, "+0.00;-0.00;0.00");
+        }
+        else
+        {
+            text.Append('—');
+        }
     }
 
     /// <summary>
@@ -3470,13 +3542,37 @@ public partial class Main : Node3D
 
         _prevFeatherKey = featherKey;
 
-        double trimDelta = (FlightInput.Pressed(FlightAction.TrimUp) ? 1.0 : 0.0)
+        bool trimReset = FlightInput.Pressed(FlightAction.TrimReset)
+            || HotasInput.JustPressed(HotasButton.TrimReset);
+        double trimElevatorDelta = (FlightInput.Pressed(FlightAction.TrimUp) ? 1.0 : 0.0)
             - (FlightInput.Pressed(FlightAction.TrimDown) ? 1.0 : 0.0)
             + (HotasInput.Pressed(HotasButton.TrimUp) ? 1.0 : 0.0)
             - (HotasInput.Pressed(HotasButton.TrimDown) ? 1.0 : 0.0);
-        _trimElevator = HotasInput.IsAxisAvailable(HotasAxis.TrimElevator)
+        double trimAileronDelta =
+            (FlightInput.Pressed(FlightAction.TrimAileronRight) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.TrimAileronLeft) ? 1.0 : 0.0)
+            + (HotasInput.Pressed(HotasButton.TrimAileronRight) ? 1.0 : 0.0)
+            - (HotasInput.Pressed(HotasButton.TrimAileronLeft) ? 1.0 : 0.0);
+        double trimRudderDelta =
+            (FlightInput.Pressed(FlightAction.TrimRudderRight) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.TrimRudderLeft) ? 1.0 : 0.0)
+            + (HotasInput.Pressed(HotasButton.TrimRudderRight) ? 1.0 : 0.0)
+            - (HotasInput.Pressed(HotasButton.TrimRudderLeft) ? 1.0 : 0.0);
+        _trimElevator = trimReset ? 0.0
+            : HotasInput.IsAxisAvailable(HotasAxis.TrimElevator)
             ? HotasInput.GetAxis(HotasAxis.TrimElevator)
-            : Mathf.Clamp(_trimElevator + trimDelta * 0.6 * PhysicsDt, -1.0, 1.0);
+            : Mathf.Clamp(
+                _trimElevator + trimElevatorDelta * 0.6 * PhysicsDt, -1.0, 1.0);
+        _trimAileron = trimReset ? 0.0
+            : HotasInput.IsAxisAvailable(HotasAxis.TrimAileron)
+            ? HotasInput.GetAxis(HotasAxis.TrimAileron)
+            : Mathf.Clamp(
+                _trimAileron + trimAileronDelta * 0.6 * PhysicsDt, -1.0, 1.0);
+        _trimRudder = trimReset ? 0.0
+            : HotasInput.IsAxisAvailable(HotasAxis.TrimRudder)
+            ? HotasInput.GetAxis(HotasAxis.TrimRudder)
+            : Mathf.Clamp(
+                _trimRudder + trimRudderDelta * 0.6 * PhysicsDt, -1.0, 1.0);
 
         // Simple first-order response stands in for stick forces until M1 input mapping.
         double k = 4.0 * PhysicsDt;
@@ -3969,6 +4065,8 @@ public partial class Main : Node3D
         _flapTarget = 0.0;
         _gearTarget = airborne ? 0.0 : 1.0;
         _trimElevator = 0.0;
+        _trimAileron = 0.0;
+        _trimRudder = 0.0;
         _elevator = 0.0;
         _aileron = 0.0;
         _rudder = 0.0;

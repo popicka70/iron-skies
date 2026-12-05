@@ -41,7 +41,7 @@ that do not opt in to another trim axis.
    tests.
 3. [x] Version replay/network trim-axis carriage, preserve old decoders and update the
    networking ADR.
-4. [ ] Add keyboard/HOTAS bindings, reset, HUD values/help and settings-screen evidence.
+4. [x] Add keyboard/HOTAS bindings, reset, HUD values/help and settings-screen evidence.
 5. [ ] Run all requested gates and record measured outputs.
 
 ## Acceptance and verification
@@ -86,3 +86,6 @@ test reports `landed=1`; old and new replay/network fixtures round-trip.
   table and deterministic roll/yaw tests; 26 aircraft definitions validated.
 - 2026-12-05 — working tree — added replay v3/v4 and input type 14 with legacy fallback;
   23 replay/network protocol tests and the game build pass.
+- 2026-12-05 — working tree — added persisted Shift/Ctrl trim chords, HOTAS axes/buttons,
+  all-trim reset and E/A/R HUD with absent-axis markers; reviewed three 1280×720
+  captures and measured roll/yaw trim response in the P-51D headless probe.
