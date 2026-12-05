@@ -16,6 +16,7 @@ GRADE = (-250, 0)
 def build(m, lod):
     a = CzechMasonry(m, lod, base=-35, stone=(.330, .284, .223),
                      trim=(.490, .421, .316), roof=(.070, .078, .072))
+    tile = material("Weathered palace clay tiles", (.194, .061, .029), .95)
     plaster = [material("Palace limewash "+name, color, .95) for name, color in (
         ("cream", (.565, .476, .336)), ("warm white", (.640, .572, .441)),
         ("ochre", (.471, .359, .233)), ("rose", (.451, .274, .193)))]
@@ -30,8 +31,9 @@ def build(m, lod):
         # Third court and the Old Royal Palace / Vladislav Hall.
         (-134,-8,21,20,-2,0,16,23,2), (-104,-35,39,18,-4,-1,15,22,0),
         (-97,-62,45,18,-12,-2,17,24,1), (-65,-47,33,20,-6,-2,17.5,24,0),
-        (-54,-25,42,15,80,-2,15.5,24,2), (-27,-40,46,40,-3,-4,17.5,30,2),
-        (8,-32,49,29,88,-4,18,29,2), (9,-7,29,19,0,-3,16,24,2),
+        (-54,-25,42,15,80,-2,15.5,24,2), (-24,-37,40,29,-3,-4,16.5,26,2),
+        (16,-26,37,17,88,-4,16,25,2),
+        (7,-7,32,16,0,-3,16,24,2),
         (41,-28,31,20,0,-5,15,24,2), (68,-29,24,14,8,-8,13.5,20,0),
         (-125,73,45,16,-2,-1,14,21,2), (-72,66,19,15,-3,-4,13,19,2),
         (-37,65,43,13,-1,-2,15,21,1), (-2,66,30,19,-2,-2,13,20,0),
@@ -49,12 +51,12 @@ def build(m, lod):
     for x, y, length, width, yaw, floor, eave, ridge, finish in wings:
         start = len(m.verts)
         a.range(0, 0, length, width, floor, eave, ridge, plaster[finish],
-                basement=12, bay_pitch=6.5)
+                roof=tile, basement=12, bay_pitch=6.5)
         rotated(m, start, x, y, yaw)
     for j, (x, y) in enumerate(((154,66),(164,67),(173,67),(184,68),(195,68),
                                  (204,68),(213,69),(225,68),(234,68),(244,68))):
         a.range(x,y,9.4,7.4,-10,-4.4+(.65 if j%3 else 0),1.5+(j%3)*.4,
-                plaster[j%4], basement=8)
+                plaster[j%4], roof=tile, basement=8)
 
     for x,y,floor,radius,eave,roof in (
             (-73,84,-12,8.8,20.5,30), (149,73,-8,5.2,11.7,18),
@@ -67,9 +69,14 @@ def build(m, lod):
             a.arch(face(x,y+sign*radius*.95,0,0,sign),0,eave-4.8,1.45,3.2,pane=a.dark)
     a.onion(-192, -33, 23.4, 31.4, 2.4)
     a.onion(-104, -46, 23.4, 30.1, 2.0)
-    for j in range(6):
-        x = -22+j*6.4
-        a.gable(-45,-35,x,2.8,19.4,24.5,cross=True,mat=a.tile)
+    start = len(m.verts)
+    a.range(0, 0, 56, 17, -4, 19.2, 30, plaster[2],
+            roof=tile, basement=12, bay_pitch=None)
+    for x in (-21,-14,-7,0,7,14,21):
+        for side in (-1, 1):
+            a.window(face(x,side*8.5,0,0,side),0,7.2,2.6,7.4,lights=2)
+        a.gable(-8.7,-1.8,x,2.8,19.15,24.5,cross=True,mat=tile)
+    rotated(m, start, -6, -45, 3)
     for x, y, z in ((-259,-26,22),(-224,52,24),(-172,-48,24),
                     (19,-34,29),(154,-18,18),(265,31,15)):
         pinnacle(m,x,y,z-.8,1.0,2.4,a.trim,lod)
@@ -83,6 +90,17 @@ def build(m, lod):
     a.precinct_wall([(58,68,-4),(97,69,-6),(138,70,-8),(165,72,-9),
                      (211,71,-11),(249,71,-13),(275,77,-17)],
                     bottom=-33,width=1.65)
+    # The garden walls step down towards Mala Strana rather than levelling the ridge.
+    a.wall = material("Garden retaining stone", (.240, .192, .137), .96)
+    for path in (
+            [(-196,-82,-2.0),(-164,-89,-3.7),(-136,-97,-5.9),
+             (-110,-89,-5.3),(-77,-78,-4.6),(-44,-66,-5.5),
+             (-13,-62,-7.8),(15,-57,-8.7),(47,-52,-10.8),
+             (82,-48,-16.1),(114,-41,-17.0),(143,-36,-17.8)],
+            [(-127,-107,-8.8),(-100,-99,-10.3),(-72,-90,-10.9),
+             (-43,-82,-12.0),(-16,-75,-12.9),(12,-71,-14.7),
+             (44,-67,-17.9),(77,-62,-22.7),(106,-53,-24.0)]):
+        a.precinct_wall(path,bottom=-36,width=1.6)
 
 
 if __name__ == "__main__":

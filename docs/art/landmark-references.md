@@ -580,11 +580,11 @@ not an authored reconstruction of the 16 historic arches.
 `tools/blender/landmarks/check_fit.py` measures the full LOD0 plan against each
 placement ring. Δ is the east/north centroid difference in metres; footing is
 the deepest authored point below the grade, including retaining walls. The 14
-GLBs total 41,009,392 bytes, with zero textures and no importer-generated LODs.
+GLBs total 41,299,752 bytes, with zero textures and no importer-generated LODs.
 
 | Asset | LOD0 / LOD1 / LOD2 tris | GLB bytes | IoU / Δ (m) | Footing (m) |
 | --- | ---: | ---: | --- | ---: |
-| Prague Castle | 121,538 / 10,178 / 4,258 | 7,972,676 | .4080 / +14.423, +3.471 | 38 |
+| Prague Castle | 122,764 / 12,608 / 6,020 | 8,263,036 | .3966 / +15.313, +1.996 | 38 |
 | St Vitus | 66,838 / 27,880 / 10,723 | 5,901,080 | .9126 / −.819, −1.039 | 11 |
 | St George | 8,359 / 5,763 / 3,533 | 957,124 | .8962 / −.594, −.422 | 6 |
 | Old Town Bridge Tower | 4,306 / 2,550 / 1,692 | 465,240 | .8808 / −.016, +.151 | 9 |
@@ -601,7 +601,9 @@ GLBs total 41,009,392 bytes, with zero textures and no importer-generated LODs.
 
 The Czech castle rings for Prague and Špilberk enclose open land, earthworks
 and courts rather than just masonry. St Vitus and St George are independently
-measured and do not count toward the palace-range area. Karlštejn uses the
+measured and do not count toward the palace-range area. The palace ranges use
+weathered clay roofs, a separate Vladislav Hall roofline and stepped garden
+walls; these do not reconstruct individual garden beds. Karlštejn uses the
 Great Tower as its placement frame, but includes the downhill range, Marian
 Tower and well tower. The Lesser Town ring excludes Judith's Tower and the
 linking gate; the present-day hall ring excludes the 1945 loss. Vyšehrad and

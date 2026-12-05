@@ -45,7 +45,7 @@ class CzechMasonry(Church):
         self.gable(long-length/2-.2, long+length/2+.2, across, width+.6, eave, ridge,
                    cross=cross, hips=min(width*.42, length*.35), mat=roof or self.tile,
                    rolls=length < 40)
-        if self.lod == 2:
+        if self.lod == 2 or bay_pitch is None:
             return
         floors = max(1, round((eave-z)/4.7))
         for sign in (-1, 1):
