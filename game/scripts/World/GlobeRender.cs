@@ -9,7 +9,7 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
 {
     internal bool ShowHorizon { get; } = showHorizon;
     private readonly record struct Placement(Unit Unit, double East, double North, double Lift,
-        bool GridUv, bool AbsoluteVertices);
+        bool GridUv, bool AbsoluteVertices, Basis? ModelBasis);
 
     private readonly Dictionary<Node3D, Placement> _nodes = new();
     private double _east, _north;
@@ -20,6 +20,33 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
 
     internal Geodetic GeodeticAt(double east, double north, double height) =>
         Unproject(sourceOrigin.Easting + east, sourceOrigin.Northing + north, height);
+
+    internal Frame SurfaceAt(double east, double north) =>
+        GridSurface(sourceOrigin.Easting + east, sourceOrigin.Northing + north);
+
+    internal static Vector3 MeshPosition(Frame anchor, Frame surface, double height) =>
+        SimBridge.ToGodot(anchor.ToLocalVector(surface.Origin - anchor.Origin + surface.Up * height));
+
+    internal static Vector3 MeshNormal(Frame anchor, Frame surface, Vector3 gridNormal) =>
+        SimBridge.ToGodot(anchor.ToLocalVector(surface.ToEcefVector(SimBridge.ToSim(gridNormal))));
+
+    internal Transform3D MeshTransform(Frame anchor, double scale = 1) =>
+        new(ChangeBasis(anchor, scale), SimBridge.ToGodot(_frame.ToLocal(anchor.Origin)));
+
+    internal void ProjectMesh(double east, double north, Frame anchor,
+        System.Span<Vector3> vertices, System.Span<Vector3> normals = default, double scale = 1)
+    {
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            Vector3 p = vertices[i];
+            Frame surface = SurfaceAt(east + p.X, north - p.Z);
+            Vector3 projected = MeshPosition(anchor, surface, p.Y);
+            vertices[i] = scale == 1 ? projected :
+                new Vector3((float)(projected.X / scale), projected.Y, (float)(projected.Z / scale));
+            if (!normals.IsEmpty)
+                normals[i] = MeshNormal(anchor, surface, normals[i]);
+        }
+    }
 
     internal Vec3 GridAt(Geodetic p)
     {
@@ -49,11 +76,11 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
     }
 
     internal void Place(Node3D node, double east, double north, double lift = 0, bool gridUv = false,
-        bool exactMesh = false, bool absoluteVertices = false)
+        bool exactMesh = false, bool absoluteVertices = false, Basis? modelBasis = null)
     {
         Unit unit = UnitAt(east, north);
         if (exactMesh) unit = new(unit.Basis, 1);
-        var placement = new Placement(unit, east, north, lift, gridUv, absoluteVertices);
+        var placement = new Placement(unit, east, north, lift, gridUv, absoluteVertices, modelBasis);
         if (!_nodes.ContainsKey(node))
         {
             node.TopLevel = true;
@@ -70,7 +97,7 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
         Vector3 position = SimBridge.ToGodot(_frame.ToLocal(local.Origin + local.Up * p.Lift));
         if (p.AbsoluteVertices)
             position -= basis * new Vector3((float)p.East, 0, (float)-p.North);
-        node.GlobalTransform = new Transform3D(basis, position);
+        node.GlobalTransform = new Transform3D(p.ModelBasis is { } model ? basis * model : basis, position);
         if (p.GridUv && node is MeshInstance3D mesh)
             mesh.SetInstanceShaderParameter("globe_grid",
                 new Vector3((float)(p.East - _east), (float)(_north - p.North), 1));

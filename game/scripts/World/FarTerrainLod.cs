@@ -394,6 +394,7 @@ public sealed partial class FarTerrainLod : Node3D
             GlobeSea.Mesh = result.Sea;
             Globe?.Place(GlobeSea, result.East, result.North, gridUv: true, exactMesh: true);
         }
+
         _builtEast = result.East;
         _builtNorth = result.North;
         _builtOuter = result.Outer;
@@ -411,6 +412,40 @@ public sealed partial class FarTerrainLod : Node3D
                      + $"mesh {result.BuildMilliseconds:0.0} ms, "
                      + $"{ResidentMegabytes:0.00} MB, rebuild {_rebuildCount}");
         }
+    }
+
+    internal void ReportGlobeOverlap(Func<double, double, float?> nearHeight)
+    {
+        if (Globe is null || _node.Mesh is not ArrayMesh mesh || GlobeSea?.Mesh is not ArrayMesh sea)
+            throw new InvalidOperationException("Globe overlap requires prewarmed land and sea meshes.");
+
+        using var landArrays = mesh.SurfaceGetArrays(0);
+        using var seaArrays = sea.SurfaceGetArrays(0);
+        var grid = landArrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+        var land = landArrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var seaGrid = seaArrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+        int ringOffset = seaGrid.Length - grid.Length;
+        int matched = 0;
+        for (int i = AngularSegments; i < grid.Length; i++)
+            if (grid[i] == seaGrid[ringOffset + i])
+                matched++;
+
+        double max = 0, sum = 0, highest = double.NegativeInfinity;
+        int count = 0;
+        for (int i = AngularSegments; i < grid.Length; i += 16)
+        {
+            if (grid[i].LengthSquared() > 9_000f * 9_000f)
+                break;
+            if (nearHeight(_builtEast + grid[i].X, _builtNorth - grid[i].Y) is not float y)
+                continue;
+            float separation = (_node.GlobalTransform * land[i]).Y - y;
+            max = Math.Max(max, Math.Abs(separation));
+            sum += Math.Abs(separation);
+            highest = Math.Max(highest, separation);
+            count++;
+        }
+        GD.Print(FormattableString.Invariant(
+            $"[globe-terrain-check] far land/sea shared grid samples={matched}/{grid.Length - AngularSegments}; near/far overlap absolute max/mean={max * 1000:F3}/{sum / count * 1000:F3}mm maxSigned={highest * 1000:F3}mm (n={count})"));
     }
 
     private void WorkerLoop()
@@ -562,23 +597,8 @@ public sealed partial class FarTerrainLod : Node3D
         {
             var frame = globe.UnitAt(job.East, job.North).Basis;
             var gridUv = new Vector2[vertexCount];
-            for (int row = 0; row < vertexRows; row++)
-            {
-                double radius = job.Radii[Math.Max(0, row - 1)];
-                for (int col = 0; col < columns; col++)
-                {
-                    int i = row * columns + col;
-                    double e = radius * _cos[col], n = radius * _sin[col];
-                    var p = globe.GeodeticAt(job.East + e, job.North + n, vertices[i].Y);
-                    var tangent = GlobeGeodesy.Tangent(p, GlobeGeodesy.Project(p).Convergence);
-                    gridUv[i] = new Vector2((float)e, (float)-n);
-                    vertices[i] = SimBridge.ToGodot(frame.ToLocal(tangent.Origin));
-                    normals[i] = SimBridge.ToGodot(frame.ToLocalVector(
-                        tangent.ToEcefVector(SimBridge.ToSim(normals[i]))));
-                }
-            }
+            sea = ProjectGlobeMeshes(globe, frame, job, vertices, normals, gridUv, out int seaBytes);
             arrays[(int)Mesh.ArrayType.TexUV] = gridUv;
-            sea = BuildGlobeSea(globe, frame, job, out int seaBytes);
             globeBytes = seaBytes + gridUv.Length * 2 * sizeof(float);
         }
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
@@ -602,7 +622,8 @@ public sealed partial class FarTerrainLod : Node3D
         };
     }
 
-    private ArrayMesh BuildGlobeSea(GlobeRender globe, GlobeGeodesy.Frame frame, Job job, out int bytes)
+    private ArrayMesh ProjectGlobeMeshes(GlobeRender globe, GlobeGeodesy.Frame frame, Job job,
+        Vector3[] land, Vector3[] normals, Vector2[] landUv, out int bytes)
     {
         const int innerRows = 8;
         const int columns = AngularSegments;
@@ -614,13 +635,29 @@ public sealed partial class FarTerrainLod : Node3D
         for (int row = 0; row < rows; row++)
         {
             double radius = row < innerRows ? job.Radii[0] * row / innerRows : job.Radii[row - innerRows];
+            var centre = row == 0 ? globe.SurfaceAt(job.East, job.North) : default;
             for (int col = 0; col < columns; col++)
             {
                 int i = row * columns + col;
                 double e = radius * _cos[col], n = radius * _sin[col];
                 uv[i] = new Vector2((float)e, (float)-n);
-                vertices[i] = SimBridge.ToGodot(frame.ToLocal(
-                    GlobeGeodesy.ToEcef(globe.GeodeticAt(job.East + e, job.North + n, 0.3))));
+                var surface = row == 0 ? centre : globe.SurfaceAt(job.East + e, job.North + n);
+                var localBase = frame.ToLocal(surface.Origin);
+                var up = frame.ToLocalVector(surface.Up);
+                vertices[i] = SimBridge.ToGodot(localBase + up * 0.3);
+                if (row >= innerRows)
+                {
+                    int landIndex = (row - innerRows + 1) * columns + col;
+                    landUv[landIndex] = uv[i];
+                    land[landIndex] = SimBridge.ToGodot(localBase + up * land[landIndex].Y);
+                    normals[landIndex] = GlobeRender.MeshNormal(frame, surface, normals[landIndex]);
+                    if (row == innerRows)
+                    {
+                        landUv[col] = uv[i];
+                        land[col] = SimBridge.ToGodot(localBase + up * land[col].Y);
+                        normals[col] = normals[landIndex];
+                    }
+                }
                 if (row == rows - 1) continue;
                 int next = row * columns + (col + 1) % columns;
                 int j = i * 6;

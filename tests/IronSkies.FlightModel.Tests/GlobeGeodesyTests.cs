@@ -47,4 +47,20 @@ public class GlobeGeodesyTests
         var exact = ToEcef(Unproject(u.East + 10, u.North + 20, 5));
         Assert.InRange((exact - unit.Place(10, 20, 5)).Length, 0, 0.0001);
     }
+
+    [Theory]
+    [InlineData(49.2, -0.5, -10)]
+    [InlineData(45.46, 9.19, 8000)]
+    [InlineData(52.4, 16.0, 500)]
+    [InlineData(-35, -32, 1200)]
+    public void GridSurfaceMatchesDirectProjectionAndConvergence(double latitude, double longitude, double height)
+    {
+        var point = Geodetic.FromDegrees(latitude, longitude, height);
+        var grid = Project(point);
+        var surface = GridSurface(grid.East, grid.North);
+        var reference = Tangent(point, grid.Convergence);
+        Assert.InRange((surface.Origin + surface.Up * height - reference.Origin).Length, 0, 1e-5);
+        Assert.InRange((surface.East - reference.East).Length, 0, 1e-12);
+        Assert.InRange((surface.North - reference.North).Length, 0, 1e-12);
+    }
 }
