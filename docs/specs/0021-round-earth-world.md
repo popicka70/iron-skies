@@ -18,13 +18,14 @@ for the height stack and [0010](0010-europe-structures.md) for the existing
 2 km cells and 8 km blocks. Render rebasing uses a 4 km cell. The far terrain
 and water use visual curvature but simulation and map queries are planar.
 
-The opt-in Europe solo path now uses `GlobeGeodesy` (pure C#, sixth-order
+The opt-in Europe solo path uses `GlobeGeodesy` (pure C#, sixth-order
 [Krüger series](https://doi.org/10.1007/s00190-011-0445-3)), `GlobeRender`
 (WGS84 camera-cell basis), and `GlobeFlight` (ECEF position, velocity and
-attitude, integrating in a per-tick local frame). Structure cells/blocks, the
-runway and 1 km terrain chunks use tangent similarities. Exact far terrain and
-sea vertices carry separate source-grid UVs so the source rasters and imagery
-stay unchanged. Scale `1/k` applies horizontally; DEM and object heights are
+attitude, integrating in a per-tick local frame). Continuous render meshes
+reproject through WGS84; terrain edges share a 25 m lattice at every LOD.
+Source-grid UVs keep raster sampling and imagery unchanged. The runway,
+landmarks and discrete structure cells retain tangent similarities. Their
+scale `1/k` applies horizontally; DEM and object heights are
 already physical metres and are not scaled. The prototype assumes zero geoid
 offset and uses the unchanged simulator's fixed gravity magnitude toward the
 centre; `--globe-normal-gravity`
@@ -33,10 +34,9 @@ is an A/B control, not a new default. No package data changed.
 The flight model gained only `AircraftSimulator.ReframePose`: pose/velocity and
 the previous-pose cache are expressed in the new frame before `Step`, so the
 tunnel check does not mistake a coordinate change for a teleport. With `--globe`
-off this method is never called. The solo mode excludes world-space combat,
-structure collision, detailed waterway meshes, forest objects and legacy OSM
-geometry. Standalone landmark placement, gust axes and cloud placement have
-not been migrated. No support is claimed for network play, combat missions,
+off this method is never called. The solo mode excludes world-space combat and
+structure collision. Gust axes and cloud placement have not been migrated.
+No support is claimed for network play, combat missions,
 recording, replay or starts outside the existing Europe bundle.
 
 ## Requirements and constraints
@@ -62,6 +62,10 @@ recording, replay or starts outside the existing Europe bundle.
 | 5 | Geodesic AI/navigation, waypoints, missions/spawns, map/HUD/compass | Geodesic distance and bearings on WGS84, local true north for instruments; end-to-end Normandy–Milan route and scenario conversions. |
 | 6 | Version multiplayer snapshots, telemetry, replays and metadata/tooling | ECEF references/quantisation and frame tags; reject mixed protocols, play legacy recordings, deterministic replay/hash per mode, isolated two-client headless run. |
 | 7 | Release gates and default decision | Validate all aircraft, terrains, seasons, starts and platforms; compare memory/frame budgets, contact and origin shifts; no default flip without review. |
+
+| Production sub-task | Status |
+| --- | --- |
+| Phase 1 — exact continuous render meshes, far speed, horizon and uncapped baseline | In progress; see measurements and open gates below. |
 
 ## Acceptance and verification
 
@@ -130,6 +134,98 @@ Pose and velocity must be transformed together; subtracting an origin
 without rotating the basis is not a re-anchor.
 
 ## Findings
+
+### Phase 1 render probes
+
+Run with an isolated `XDG_DATA_HOME` from this worktree. These are the headless
+probe arguments, with the east/north pairs `700 5420`, `761379 -351500`, and
+`1094752 522009`, respectively:
+
+```bash
+godot --headless --path game scenes/Main.tscn -- --theatre europe-1944 \
+    --aircraft spitfire-mk9 --start-location airfield --air-start --autopilot \
+    --bandits 0 --wingmen 0 --no-hud --no-forests --globe --globe-terrain-check \
+    --spawn-east "$east" --spawn-north "$north"
+godot --headless --path game scenes/Main.tscn -- --globe-check
+```
+
+The first command reads actual indexed chunk triangles across east and north
+borders. Unlike the prototype, these are float-space positions after the two
+individual mesh transforms. All sampled 25/50, 50/100, 100/200 and 200/200 m
+cross-sections at each site give the same result (82 samples per LOD pair).
+The water row uses matching installed WS01 input vertices; the other vector
+layers still use synthetic matching inputs through the production projector.
+They do not verify pack topology, OSM tessellation, or bank shoulders.
+
+| Site | Indexed near edge max/mean (mm) | Mapped-water edge max/mean (mm) | Near/far overlap abs. max/mean; largest far minus near (mm) | Far mesh prewarm (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Normandy | 0.137/0.056 | 1.381/0.413 (116) | 17747.311/15276.339; −9770.677 | 22.1 |
+| Milan | 0.173/0.079 | 2.013/0.399 (136) | 17701.660/15484.206; −7549.797 | 23.1 |
+| Poland west | 0.173/0.047 | 1.381/0.642 (92) | 24286.892/15619.171; −7646.454 | 21.1 |
+
+All 80 sampled near/far cross-sections per site contain near geometry over
+the far surface; the negative values are deliberate overlap, not a gap.
+All 21,760 corresponding far-land/sea samples use identical grid coordinates.
+The prewarm log excludes sampling; other worktree gates and the Denmark/Norway
+generator were active. This is not the clean baseline or a 2× pass.
+
+`--globe-check` measures installed 2 km cell corners at **zero** height:
+Normandy 156.798 mm at cell `(-12,-12)`, northern Italy 155.864 mm at
+`(284,-212)`, and Poland west 154.432 mm at `(466,328)`. These meet 200 mm
+for the sampled datum-height envelope, not a bound on roofs, elevated
+footings, landmark extremities, or airfield model vertices.
+
+The paired profile uses the same locations, aircraft, spawn altitude and
+heading in each arm; only add `--globe` for the globe arm. Run three pairs
+per site, alternating the order. Before each pair poll `pgrep -fa` for
+other Godot, `build_structures.py`, `run_gates.sh`, and `dotnet test` jobs
+every five minutes for up to 90 minutes. Save the processes and load
+average before and after each arm; mark any overlapping workload.
+
+```bash
+export XDG_DATA_HOME="$HOME/.cache/iron-skies/globe-p1/xdg"
+pgrep -fa 'godot.*europe-1944'
+flock /tmp/iron-skies-gpu.lock timeout 150s godot --path game --resolution 1100x620 \
+    --disable-vsync --max-fps 0 scenes/Main.tscn -- --theatre europe-1944 \
+    --aircraft spitfire-mk9 --start-location airfield --air-start --autopilot \
+    --bandits 0 --wingmen 0 --no-forests --no-hud --globe-profile --quit-after 62 \
+    --spawn-east "$east" --spawn-north "$north" --altitude 1050 --heading 0
+```
+
+The profiler uses monotonic `_Process` intervals, skips the first second
+of frame samples, sets window VSync disabled and `Engine.MaxFps = 0` in
+profile mode, prints the reported cap and VSync state, and reports
+nearest-rank p50/p95/p99 in ms. Cell load covers read/decode/staging;
+commit is total main-thread work per completed 2 km cell, not a per-frame
+stall. The arms use the same flags but some rendered layers differ:
+the legacy flat solo OSM node is not attached to the scene, and flat
+mapped water uses its far bank mask.
+
+The phase 1 captures used the windowed command above without
+`--disable-vsync --max-fps 0 --globe-profile --quit-after 62 --no-forests`;
+add `--globe --screenshot-delay 9 --screenshot "$scratch/$site-500m.png"`.
+Use MSL altitudes `554.000` (Normandy), `614.536` (Milan) and `592.453`
+(Poland west), computed by adding 500 m to the headless ground sample.
+The spawn view logs reported 499/500/500 m AGL (Normandy's simulation
+ground surface differs slightly from the render sample).
+For `horizon-after.png`, use Normandy, `--no-forests --globe-horizon
+--altitude 8000 --heading 310 --chase-pitch 4` as in the prototype.
+Downscale with `magick "$input" -resize '1000x1000>' -quality 85 "$output"`.
+
+Reviewed the 1000×562 JPEGs in `~/.cache/iron-skies/globe-p1/`:
+Normandy shows field boundaries, towns and the Channel with a distinct
+blue water edge; Milan shows dense roofs, the urban waterways and distant
+ridges; western Poland shows a low forest canopy and a noticeably angular
+water/terrain patch. `horizon-after.jpg` replaces the prototype
+`../globe/geometric-horizon.jpg` grey strip with a continuous sky gradient
+above the sea and distant coast. The captures are visual checks, not
+measurements of seam widths or horizon depression.
+
+The phase 1 worktree's `tools/run_gates.sh --jobs 2` pass reported 10/10,
+777 .NET tests, 479 Python tests and unchanged 27 take-off rows, including
+Spitfire IX 612 m at tick 5136, `CA807B7A96EA1777`. Logs:
+`build/gates/20261205-111044/summary.tsv`. The gate started before the last
+globe-only rendering and profiler edits; those edits were built separately.
 
 ### Placement and route
 
@@ -239,9 +335,9 @@ build, with approximately 2.36 MiB of land/sea geometry streams.
 roll out unit similarities for continuous surfaces or literal central gravity
 as production contact. Indicative developer-days, not measured duration:
 
-1. **In progress:** exact shared positions, shared terrain height/LOD samples and
-   seam cross-sections; cache/vectorize the far projection, and repeat paired
-   performance runs uncapped with no concurrent gates.
+1. **In progress:** exact render projection and shared near LOD edges are in place.
+   Still required: verify live vector topology beyond mapped-water vertices, hit
+   the 2× far-build target, and finish the quiet uncapped paired baseline.
 2. **3–5 days:** pin and validate the shared EGM2008 grid, convert datum
    differences in the height stack, and align gear/ground normals, atmosphere
    and effective normal gravity before rebaselining globe take-offs.
@@ -260,3 +356,9 @@ as production contact. Indicative developer-days, not measured duration:
 - 2026-12-05 — `1354cf1` — Record the owner decision and prototype gates.
 - 2026-12-05 — `0eba82d` — Add WGS84 geodesy, PROJ checks and the headless probe.
 - 2026-12-05 — `5290a62` — Add opt-in ECEF rendering and solo flight bridge.
+- 2026-12-05 — `eb74508`, `db7820d` — Share polar projection and stitch near-LOD
+  edges; reproject mapped water, forest instances, OSM and structures.
+- 2026-12-05 — `5e85db8` — Measure wall-clock frame and cell percentiles.
+- 2026-12-05 — `0d71875` — Match sky and sea at the globe horizon; review
+  the high-altitude pair and three low-altitude scenes.
+- 2026-12-05 — `0ebaa42` — Explicitly disable VSync and the FPS cap in profiles.

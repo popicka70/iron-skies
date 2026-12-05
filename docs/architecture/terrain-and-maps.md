@@ -2,9 +2,28 @@
 
 > **Status:** [specs/0001-continental-terrain.md](../specs/0001-continental-terrain.md) is complete — full continental 120 m/30 m imagery, async tile I/O, floating origin, streamed OSM vector detail, packaging and telemetry. This page describes the implemented system.
 
-The default path below remains planar. The [spec 0021](../specs/0021-round-earth-world.md)
-`--globe` experiment uses ECEF placements for the same terrain and structure sources
-and reprojects far terrain and sea vertices rather than applying shader curvature.
+The default path below remains planar. The opt-in
+[spec 0021](../specs/0021-round-earth-world.md) globe path uses the same source
+rasters and bundles, but projects continuous geometry from source-grid metres
+and height through WGS84 to ECEF. Meshes store float offsets from double-precision
+anchors. Rebases rotate and translate the anchors without rebuilding geometry.
+Source-grid texture coordinates remain separate from positions.
+
+Every globe near-chunk edge uses the same 25 m height and normal samples.
+Coarse edge quads connect those samples to their own interior, independently
+of the neighbour's current LOD. Polar land and sea share one inverse projection
+per horizontal sample and reuse the same grid coordinates across rings. The
+near/far boundary is still an overlap with a lowered far inner edge and skirt,
+not a welded seam. The sea shader fades toward the sky at the nearer of the
+geometric sea tangent and the weather-limited mesh edge.
+
+Water tiles, fallback river ribbons, OSM meshes and structure network/block
+meshes project at build time. Forest instances use the local tangent at each
+tree origin; canopy shading samples the reprojected terrain. Individual
+landmarks, airfield props and 2 km building cells can still use similarities.
+Exact reprojection preserves matching input samples; it does not repair a
+missing or mismatched edge already in source geometry. The datum, ground
+contact and global raster paging are unchanged.
 
 ## 1. Principles
 
