@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from concave_cap import prism_ring
 from czech_masonry import CzechMasonry
 from gothic import face
 from landmark_mesh import export, material
@@ -59,10 +60,6 @@ STAIR = [
 STAIR_OUT_L = range(9, 22)
 STAIR_OUT_R = range(46, 60)
 STAIR_TOP = 4.2      # first-floor portal level the fan stair lands on
-
-
-def prism_ring(m, ring, z0, z1, mat):
-    m.prism([(x, y, z0) for x, y in ring], [(x, y, z1) for x, y in ring], mat)
 
 
 def band_ring(m, ring, z0, z1, mat):
