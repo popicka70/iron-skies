@@ -255,6 +255,8 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | --- | --- | --- | --- | --- |
 | R23 Poland east | `iron-skies-wt/r23` / `feature/0010-r23-poland-east` | **C Ollama DeepSeek V4.1 Flash** | `r23.md` | new row: Warsaw (June 1944, Ghetto site empty), Kraków, Lublin, COP plants, Masuria as East Prussia; `water-poland-east-1944` |
 | R24 Hungary & Slovakia | `iron-skies-wt/r24` / `feature/0010-r24-hungary-slovakia` | **C Ollama DeepSeek V4.1 Flash** | `r24.md` | new row: Budapest (June 1944 bridges), Csepel, Danube oil targets, Slovak uprising; pre-Gabčíkovo Danube |
+| Globe phase 2 | `iron-skies-wt/globe-p2` / `feature/0021-globe-p2` | **P+ Sol** (cap 600) | `globe-p2.md` | datum (EGM2008 2.5′ crop), WGS84 normal gravity + Coriolis, shared surface point+normal contact, deterministic geodesy + `--globe-replay-hash`, globe goldens after fixtures — per Astra review `astra-globe-p2-answer.md` |
+| Globe render perf | `iron-skies-wt/globe-perf` / `feature/0021-globe-perf` | **P+ Sol** (cap 400) | `globe-perf.md` | phase 1 carry-over: far prewarm ≤ 2× flat, frame p95 within 5 % (Milan +3.5 ms now); render-only |
 | Czech castles batch | `iron-skies-wt/qwen-castles` / `feature/0010-landmarks-czech-castles` | **L2 Qwen4#high** | `qwen-castles.md` | Kokořín, Pernštejn, Bouzov, Český Krumlov with the Hluboká checklist + real-scale render self-review; czechia local copy |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
