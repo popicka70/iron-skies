@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://if235xiqpjwu8"
-path="res://.godot/imported/hluboka-castle.glb-3fdf354dce23f79c8ffceb679f49b7b9.scn"
+uid="uid://padytn8k46dp"
+path="res://.godot/imported/hluboka-castle.glb-453c20d7944834f431bbfeb458b4ff89.scn"
 
 [deps]
 
 source_file="res://assets/landmarks/hluboka-castle.glb"
-dest_files=["res://.godot/imported/hluboka-castle.glb-3fdf354dce23f79c8ffceb679f49b7b9.scn"]
+dest_files=["res://.godot/imported/hluboka-castle.glb-453c20d7944834f431bbfeb458b4ff89.scn"]
 
 [params]
 
