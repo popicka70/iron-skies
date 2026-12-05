@@ -119,8 +119,7 @@ def discover_aircraft(assets_dir: Path) -> tuple[list[str], list[tuple[str, str]
         return ids, skipped
     for entry in sorted(assets_dir.iterdir()):
         if not entry.is_dir():
-            skipped.append((entry.name, "not a directory"))
-            continue
+            continue  # stray files (LICENSE, …) are not aircraft candidates
         if (entry / "aircraft.json").is_file():
             ids.append(entry.name)
         else:
@@ -287,14 +286,18 @@ def main(argv: list[str] | None = None) -> int:
         print(format_row(label, result, status, note))
 
     if args.update:
+        # Merge into the existing golden so --only does not drop the other
+        # aircraft's entries.
         updated = {
             "_comment": ("Golden take-off results, one entry per flyable aircraft "
                          "id plus the default run without --aircraft. Regenerate "
                          "with: python3 tools/check_takeoffs.py --update"),
             "command": ("godot --headless --path game scenes/Main.tscn -- "
                         "--takeoff-test --aircraft <id> --start-location airfield"),
-            "aircraft": {},
+            "aircraft": dict(aircraft_goldens),
         }
+        if "default" in golden:
+            updated["default"] = golden["default"]
         missing_runs = []
         for label, aircraft_id in runs:
             result, note = results[label]

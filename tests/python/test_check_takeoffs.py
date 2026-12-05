@@ -136,10 +136,10 @@ class DiscoveryTests(unittest.TestCase):
             (root / "LICENSE").write_text("CC0")  # not a directory
             ids, skipped = check_takeoffs.discover_aircraft(root)
             self.assertEqual(ids, ["ju88-a4", "spitfire-mk9"])
+            # stray files are not candidates and are not listed as skipped
             self.assertEqual(
                 skipped,
-                [("LICENSE", "not a directory"),
-                 ("damage", "no aircraft.json (not a flyable aircraft)")])
+                [("damage", "no aircraft.json (not a flyable aircraft)")])
 
     def test_missing_directory(self):
         ids, skipped = check_takeoffs.discover_aircraft(Path("/nonexistent"))
