@@ -83,8 +83,8 @@ public sealed partial class FarTerrainLod : Node3D
     }
 
     private sealed record GlobeProjection(
-        GlobeGeodesy.Frame[] Land, Vector3[] Sea, Vector2[] Uv, int[] Indices,
-        double Milliseconds) : IDisposable
+        GlobeGeodesy.Frame[] Land, ArrayMesh Sea, Vector2[] Uv, int Bytes,
+        double Milliseconds, double SeaSubmitMilliseconds) : IDisposable
     {
         public void Dispose() => ArrayPool<GlobeGeodesy.Frame>.Shared.Return(Land);
     }
@@ -630,10 +630,13 @@ public sealed partial class FarTerrainLod : Node3D
             projectionWaitMs = ElapsedMilliseconds(waitStart);
             projectionMs = projection.Milliseconds;
             var gridUv = new Vector2[vertexCount];
-            sea = BuildGlobeSea(projection, vertices, normals, gridUv,
-                out int seaBytes, out globeGeometryMs, out seaSubmitMs);
+            long geometryStart = Stopwatch.GetTimestamp();
+            ProjectGlobeLand(projection, vertices, normals, gridUv);
+            globeGeometryMs = ElapsedMilliseconds(geometryStart);
+            sea = projection.Sea;
+            seaSubmitMs = projection.SeaSubmitMilliseconds;
             arrays[(int)Mesh.ArrayType.TexUV] = gridUv;
-            globeBytes = seaBytes + gridUv.Length * 2 * sizeof(float);
+            globeBytes = projection.Bytes + gridUv.Length * 2 * sizeof(float);
         }
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
@@ -644,7 +647,7 @@ public sealed partial class FarTerrainLod : Node3D
         double buildMs = ElapsedMilliseconds(start);
         if (PerfTrace.GlobeStages)
             GD.Print(FormattableString.Invariant(
-                $"[globe-stages] far geometry={geometryMs + globeGeometryMs:F3} projection={projectionMs:F3} projection wait={projectionWaitMs:F3} submit={buildMs - geometryMs - globeGeometryMs - projectionWaitMs:F3} (sea={seaSubmitMs:F3}) ms"));
+                $"[globe-stages] far geometry={geometryMs + globeGeometryMs:F3} projection={projectionMs:F3} projection wait={projectionWaitMs:F3} land submit={buildMs - geometryMs - globeGeometryMs - projectionWaitMs:F3} sea submit={seaSubmitMs:F3} ms"));
         return new Result
         {
             Mesh = mesh,
@@ -703,7 +706,18 @@ public sealed partial class FarTerrainLod : Node3D
                     indices[j + 5] = i + columns;
                 }
             });
-            var projection = new GlobeProjection(land, sea, uv, indices, ElapsedMilliseconds(start));
+            double projectionMs = ElapsedMilliseconds(start);
+            long submitStart = Stopwatch.GetTimestamp();
+            using var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = sea;
+            arrays[(int)Mesh.ArrayType.TexUV] = uv;
+            arrays[(int)Mesh.ArrayType.Index] = indices;
+            var mesh = new ArrayMesh();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            int bytes = sea.Length * 5 * sizeof(float) + indices.Length * sizeof(int);
+            var projection = new GlobeProjection(land, mesh, uv, bytes,
+                projectionMs, ElapsedMilliseconds(submitStart));
             complete = true;
             return projection;
         }
@@ -718,13 +732,10 @@ public sealed partial class FarTerrainLod : Node3D
         ? job.Radii[0] * row / SeaInnerRows : job.Radii[row - SeaInnerRows];
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static ArrayMesh BuildGlobeSea(GlobeProjection projection,
-        Vector3[] land, Vector3[] normals, Vector2[] landUv, out int bytes,
-        out double geometryMs, out double submitMs)
+    private static void ProjectGlobeLand(GlobeProjection projection,
+        Vector3[] land, Vector3[] normals, Vector2[] landUv)
     {
-        long start = Stopwatch.GetTimestamp();
         const int columns = AngularSegments;
-        bytes = projection.Sea.Length * 5 * sizeof(float) + projection.Indices.Length * sizeof(int);
         for (int i = columns; i < land.Length; i++)
         {
             ref readonly var surface = ref projection.Land[i - columns];
@@ -741,17 +752,6 @@ public sealed partial class FarTerrainLod : Node3D
                 normals[skirt] = normals[i];
             }
         }
-        geometryMs = ElapsedMilliseconds(start);
-        long submitStart = Stopwatch.GetTimestamp();
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = projection.Sea;
-        arrays[(int)Mesh.ArrayType.TexUV] = projection.Uv;
-        arrays[(int)Mesh.ArrayType.Index] = projection.Indices;
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        submitMs = ElapsedMilliseconds(submitStart);
-        return mesh;
     }
 
     private static double ElapsedMilliseconds(long startTimestamp) =>
