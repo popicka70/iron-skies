@@ -11,11 +11,28 @@ from shapely import LineString, Polygon, Point, box
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "mapgen"))
 
 from build_waterways import (build_profiles, chain_names, connectivity,
-                             engineered_edge, inland_tiles, round_dock, triangulate,
+                             engineered_edge, height_source_region, inland_tiles,
+                             round_dock, triangulate,
                              water_excluded, water_kind, write_tiles)
 from check_water_seams import edges, read_tile, seam, spans
 from review_water import parse_point
 from river_geometry import channel_width, merge_ways, smooth_line, smooth_profile
+import structures_common as sc
+
+
+class HeightSourceSelectionTests(unittest.TestCase):
+    def test_geodetic_region_selects_its_catalog(self):
+        def theatre(rid, config):
+            return sc.Theatre(rid, sc.CRS, sc.ORIGIN_EASTING,
+                              sc.ORIGIN_NORTHING, (0.0, 0.0, 8000.0, 8000.0),
+                              "A", config, Path("/tmp/x.lock"))
+
+        plain = theatre("normandy-1944", {})
+        baltic = theatre("baltics-1944",
+                         {"region": {"height_source": "geodetic"}})
+        self.assertEqual(height_source_region([plain]), "europe-1944")
+        self.assertEqual(height_source_region([baltic]), "baltics-1944")
+        self.assertEqual(height_source_region([plain, baltic]), "baltics-1944")
 
 
 class HydrographyTests(unittest.TestCase):
