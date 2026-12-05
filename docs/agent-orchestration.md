@@ -232,6 +232,8 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
+| Aileron + rudder trim | `iron-skies-wt/trim` / `feature/trim-all-axes` | P `mai-code-2` (cap 450) | `trim.md` | owner request: per-type cited trim fit, controls/replay/net (version bump)/input/HUD; absent key = elevator only |
+| Czech landmarks | `iron-skies-wt/landmarks-cz` / `feature/0010-landmarks-czechia` | P+ Sol (cap 1200) | `landmarks-cz.md` | owner request: czechia-1944 had no landmarks — Prague Castle/St Vitus first, Charles Bridge, Týn, Vyšehrad, Brno, Plzeň, Karlštejn…; local bundle copy |
 | R13 Italy north | `iron-skies-wt/r13` / `feature/0010-r13-italy-north` | **L local DeepSeek V4.1 Flash** | `r13.md` | Po valley (15th AF targets): structures + `water-italy-north-1944`; split R13a/b if > 4 h |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
