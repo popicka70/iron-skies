@@ -57,6 +57,9 @@ public sealed partial class TerrainWorld : Node3D
     private MeshInstance3D? _baseNode;
     private FarTerrainLod? _farTerrain;
     internal GlobeRender? Globe { get; set; }
+    internal GeodeticTerrain? GeographicTerrain { get; init; }
+    internal GeodeticTerrain? GeographicCollision { get; init; }
+    private GeodeticImagery? _geodeticImagery;
     private bool _legacyFar;
     private int _lodDebug;
     private double _outerViewMeters = DefaultViewRangeMeters;
@@ -134,6 +137,8 @@ public sealed partial class TerrainWorld : Node3D
         _baseStepMeters = Math.Max(
             MinBaseStepMeters, (_mapSizeMeters + MaxBaseQuads - 1) / MaxBaseQuads);
         _material = CreateMaterial(map, _textureDirectory);
+        if (GeographicTerrain is { } geographic && DisplayServer.GetName() != "headless")
+            _geodeticImagery = new GeodeticImagery(geographic, _material);
         if (_waterways is not null && _waterwayData is not null)
         {
             _riverMaterial = CreateWaterMaterial();
@@ -177,7 +182,11 @@ public sealed partial class TerrainWorld : Node3D
         }
         else
         {
-            _farTerrain = new FarTerrainLod { Name = "FarTerrainLod", Globe = Globe };
+            _farTerrain = new FarTerrainLod
+            {
+                Name = "FarTerrainLod", Globe = Globe,
+                GeographicHeight = GeographicTerrain is null ? null : GeographicFarHeightAt,
+            };
             AddChild(_farTerrain);
             _farTerrain.Build(_material, _mapHalfMeters, FarMeshHeightAt);
             if (_lodDebug == 1)
@@ -201,6 +210,11 @@ public sealed partial class TerrainWorld : Node3D
     {
         _farTerrain?.Shutdown();
         _farTerrain = null;
+        if (GeographicTerrain is { } geographic)
+            GD.Print($"[geodetic] final: {geographic.Residency}; {_geodeticImagery?.Residency}");
+        if (GeographicCollision is { } collision)
+            GD.Print($"[geodetic] collision: {collision.Residency}");
+        _geodeticImagery?.Dispose();
         _patchManager?.Detail?.Dispose();
         _patchManager = null;
     }
@@ -235,6 +249,7 @@ public sealed partial class TerrainWorld : Node3D
     public void SetFocus(Vector3 focus, bool immediatePatches = false)
     {
         _focus = focus;
+        _geodeticImagery?.SetFocus(focus.X, -focus.Z, immediatePatches);
         _waterways?.SetFocus(focus.X, -focus.Z);
         _farWater?.SetFocus(focus.X, -focus.Z, _outerViewMeters);
 
@@ -457,6 +472,29 @@ public sealed partial class TerrainWorld : Node3D
         return water ? -10.0 : height;
     }
 
+    private double GeographicFarHeightAt(double east, double north, double radius)
+    {
+        if (radius <= 16_000)
+            return FarMeshHeightAt(east, north);
+        if (radius < 40_000)
+            return Blend(FarMeshHeightAt(east, north), At(GeodeticTerrain.Mid),
+                (radius - 16_000) / 24_000);
+        if (radius <= 80_000)
+            return At(GeodeticTerrain.Mid);
+        if (radius < 130_000)
+            return Blend(At(GeodeticTerrain.Mid), At(GeodeticTerrain.Coarse),
+                (radius - 80_000) / 50_000);
+        return At(GeodeticTerrain.Coarse);
+
+        double At(int level)
+        {
+            double h = GeographicTerrain!.HeightAt(east, north, level);
+            return MeshWaterHeight(east, north, h, h);
+        }
+
+        static double Blend(double a, double b, double t) => a + (b - a) * (t * t * (3 - 2 * t));
+    }
+
     public override void _Process(double delta)
     {
         if (!_ready)
@@ -477,6 +515,7 @@ public sealed partial class TerrainWorld : Node3D
             }
         }
 
+        _geodeticImagery?.Update();
         _updateTimer += delta;
         if (_updateTimer >= 0.75)
         {
@@ -728,6 +767,7 @@ public sealed partial class TerrainWorld : Node3D
         var vertices = new List<Vector3>(side * side + 4 * size / GlobeEdgeStep);
         var normals = new List<Vector3>(vertices.Capacity);
         var uv = new List<Vector2>(vertices.Capacity);
+        var geographicUv = GeographicTerrain is null ? null : new List<Vector2>(vertices.Capacity);
         var indices = new List<int>(quads * quads * 6);
 
         // The centre and the four normal probes reuse the padded regular lattice.
@@ -757,7 +797,8 @@ public sealed partial class TerrainWorld : Node3D
         int Add(int x, int z, int sampleStep)
         {
             double e = east + x, n = north + z;
-            var surface = globe.SurfaceAt(e, n);
+            Vector2 lonLat = default;
+            var surface = geographicUv is null ? globe.SurfaceAt(e, n) : globe.SurfaceAt(e, n, out lonLat);
             double profiled = Sample(x, z, sampleStep, out double raw);
             double height = MeshWaterHeight(e, n, profiled, raw) + ChunkLiftMeters;
             double dx = Sample(x - sampleStep, z, sampleStep, out _) -
@@ -769,6 +810,7 @@ public sealed partial class TerrainWorld : Node3D
             vertices.Add(GlobeRender.MeshPosition(anchor, surface, height));
             normals.Add(GlobeRender.MeshNormal(anchor, surface, normal));
             uv.Add(new Vector2((float)(x - half), (float)(half - z)));
+            geographicUv?.Add(lonLat);
             return index;
         }
 
@@ -822,6 +864,8 @@ public sealed partial class TerrainWorld : Node3D
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
         arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
         arrays[(int)Mesh.ArrayType.TexUV] = uv.ToArray();
+        if (geographicUv is not null)
+            arrays[(int)Mesh.ArrayType.TexUV2] = geographicUv.ToArray();
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
@@ -836,6 +880,8 @@ public sealed partial class TerrainWorld : Node3D
         int size = ChunkSizeMeters, half = size / 2;
         double east = key.X * size - _mapHalfMeters, north = key.Y * size - _mapHalfMeters;
         bool pass = true;
+        double maxUvGap = 0;
+        int uvPairs = 0;
         for (int lod = 0; lod < 4; lod++)
         {
             int a = GlobeEdgeStep << lod, b = GlobeEdgeStep << Math.Min(3, lod + 1);
@@ -848,15 +894,28 @@ public sealed partial class TerrainWorld : Node3D
                     north + (eastEdge ? 0 : size), b, eastEdge, -half);
                 for (int t = -half; t <= half; t += GlobeEdgeStep)
                 {
-                    float gap = left[t].DistanceTo(right[t]);
+                    var l = left[t];
+                    var r = right[t];
+                    float gap = l.Position.DistanceTo(r.Position);
                     max = Math.Max(max, gap);
                     total += gap;
                     count++;
+                    if (GeographicTerrain is not null)
+                    {
+                        maxUvGap = Math.Max(maxUvGap, l.GeographicUv.DistanceTo(r.GeographicUv));
+                        uvPairs++;
+                    }
                 }
             }
             GD.Print(FormattableString.Invariant(
                 $"[globe-terrain-check] {a}/{b}m indexed chunk edges max/mean={max * 1000:F3}/{total / count * 1000:F3}mm (n={count})"));
             pass &= max <= 0.002;
+        }
+        if (GeographicTerrain is not null)
+        {
+            GD.Print(FormattableString.Invariant(
+                $"[globe-terrain-check] geodetic imagery UV max gap={maxUvGap:G}deg (n={uvPairs})"));
+            pass &= maxUvGap == 0;
         }
         double focusEast = _focus.X, focusNorth = -_focus.Z;
         double ground = _map.HeightAt(focusEast, focusNorth);
@@ -889,15 +948,17 @@ public sealed partial class TerrainWorld : Node3D
             return null;
         }
 
-        Dictionary<int, Vector3> Edge(double e, double n, int step, bool eastEdge, int side)
+        Dictionary<int, (Vector3 Position, Vector2 GeographicUv)> Edge(
+            double e, double n, int step, bool eastEdge, int side)
         {
             using var mesh = BuildGlobeGrid(globe, e, n, size, step);
             using var surface = mesh.SurfaceGetArrays(0);
             var positions = surface[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             var offsets = surface[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            var geographic = GeographicTerrain is null ? null : surface[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
             var indices = surface[(int)Mesh.ArrayType.Index].AsInt32Array();
             Transform3D transform = globe.MeshTransform(globe.UnitAt(e + half, n + half).Basis);
-            var points = new Dictionary<int, Vector3>();
+            var points = new Dictionary<int, (Vector3, Vector2)>();
             for (int i = 0; i < indices.Length; i++)
             {
                 int j = indices[i], k = indices[i % 3 == 2 ? i - 2 : i + 1];
@@ -909,8 +970,8 @@ public sealed partial class TerrainWorld : Node3D
                 int u = (int)(eastEdge ? offsets[k].Y : offsets[k].X);
                 if (Math.Abs(t - u) != GlobeEdgeStep)
                     throw new InvalidOperationException("Unexpected globe boundary segment length.");
-                points[t] = transform * positions[j];
-                points[u] = transform * positions[k];
+                points[t] = (transform * positions[j], geographic?[j] ?? default);
+                points[u] = (transform * positions[k], geographic?[k] ?? default);
             }
             return points;
         }
@@ -956,8 +1017,9 @@ public sealed partial class TerrainWorld : Node3D
         var material = new ShaderMaterial { Shader = shader };
         material.SetShaderParameter("lod_debug", _lodDebug);
 
-        Texture2D? ortho = LoadTexture($"{directory}/{map.Meta.OrthoFile}");
-        Texture2D? landcover = LoadTexture($"{directory}/{map.Meta.LandcoverFile}");
+        Texture2D? ortho = GeographicTerrain is null ? LoadTexture($"{directory}/{map.Meta.OrthoFile}") : null;
+        Texture2D? landcover = GeographicTerrain is null ? LoadTexture($"{directory}/{map.Meta.LandcoverFile}") : null;
+        material.SetShaderParameter("geo_photo", GeographicTerrain is not null);
         _orthoTexture = ortho;
         if (ortho is not null)
         {
@@ -1141,7 +1203,7 @@ public sealed partial class TerrainWorld : Node3D
 
     private Vector4 MapRect()
     {
-        float half = (float)_mapHalfMeters;
+        float half = (float)(GeographicTerrain is null ? _mapHalfMeters : _map.Meta.HalfExtentMeters);
         float ox = (float)(_renderOrigin?.East ?? 0.0);
         float oz = (float)(_renderOrigin?.North ?? 0.0);
         return new Vector4(-half - ox, -half + oz, 2.0f * half, 2.0f * half);

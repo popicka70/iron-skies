@@ -13,7 +13,7 @@ it does not add new coverage or replace the default world.
 
 ## Current state
 
-Theatre assets use EPSG:32630 offsets; see [0001](0001-continental-terrain.md)
+Vector assets use extended EPSG:32630 offsets; see [0001](0001-continental-terrain.md)
 for the height stack and [0010](0010-europe-structures.md) for the existing
 2 km cells and 8 km blocks. Render rebasing uses a 4 km cell. The default
 terrain, simulation and map queries remain planar.
@@ -23,7 +23,7 @@ The opt-in Europe solo path uses `GlobeGeodesy` (pure C#, sixth-order
 (WGS84 camera-cell basis), and `GlobeFlight` (ECEF position, velocity and
 attitude, integrating in a per-tick local frame). Continuous render meshes
 reproject through WGS84; terrain edges share a 25 m lattice at every LOD.
-Source-grid UVs keep raster sampling and imagery unchanged. The runway and markings
+Source-grid UVs keep vector-layer sampling separate from geographic imagery. The runway and markings
 reproject from orthometric heights; landmarks and discrete structure cells retain
 tangent similarities with horizontal scale `1/k`. The shared EGM2008 crop converts
 source `H` to ellipsoid `h` for ground, sea and spawn. Globe flight defaults to
@@ -35,6 +35,15 @@ geopotential height from MSL, not the integration position or ellipsoid height.
 cache before `Step`. Contact, spawn and tunnel recovery share cached ECEF
 surface patches sampled from the synchronous authoritative height stack; render
 LOD, camera motion and asynchronous tile arrival cannot select collision heights.
+With the local globe catalog installed, the opt-in path reads shared-edge
+GLO-90 orthometric tiers and Sentinel-2 `2024/Q3` atlas pages rather than the
+legacy continental and mountain layers. See
+[terrain and maps](../architecture/terrain-and-maps.md#globe-raster-pages).
+The flat path has no reframe or external environment. Globe solo still excludes
+world-space combat and structure collision. Gust axes, cloud placement, network
+play, combat missions, general replay/recording and campaign start selection
+remain out of scope.
+
 The flat path has no reframe or external environment. Globe solo supports
 geodetic starts, true-north displays, formations, and solo combat. The Milan
 transit remains unarmed. Structure collision is not frame-aware.
@@ -72,6 +81,8 @@ and starts outside the existing Europe bundle remain out of scope.
 | Phase 1 carry-over — render parity | Render optimizations in place; quiet parity verification remains open. |
 | Phase 2 — datum, gravity, ground contact and deterministic geodesy | Implemented; Linux fixtures, goldens and repeated replay verified. Windows replay parity remains a gate before promotion. |
 | Phase 4 — geodetic navigation, missions, AI and instruments | Geodetic navigation and ECEF solo combat implemented. Short-pass parity, long strike and Linux replay verified; full-encounter gunner damage still diverges. |
+| Phase 3 — paged geodetic terrain and imagery | Implemented on Linux for the eastern European catalog; quiet performance and eastern vector build-out remain open. |
+| Phase 4 — geodetic navigation, missions, AI and instruments | Geodetic spawn/waypoint boundary, deterministic geodesics, unarmed formation and true-north instruments implemented. Globe hunt/intercept, strike and gunner parity remain open. |
 
 ## Acceptance and verification
 
@@ -141,6 +152,168 @@ Pose and velocity must be transformed together; subtracting an origin
 without rotating the basis is not a re-anchor.
 
 ## Findings
+
+### Phase 3: geodetic pages and eastern terrain
+
+The local catalog spans `-14 32 42 64` (west, south, east, north), including
+the requested theatre and a halo that reaches parts of the North African
+coast. It is not a worldwide DEM. See
+[globe raster pages](../architecture/terrain-and-maps.md#globe-raster-pages)
+for the offline format, cache, source adapter, and region authoring contract.
+
+The geographic data and provenance checks use:
+
+```bash
+scratch="$HOME/.cache/iron-skies/globe-p3"
+bundle="$scratch/europe-geodetic-1944"
+python3 tools/build_globe_terrain.py --scratch "$scratch" --output "$bundle" \
+    --bounds -14 32 42 64 --workers 24
+python3 tools/check_globe_terrain.py "$bundle"
+```
+
+The build emitted **1,792 pages per level**. Byte counts are the generator's
+payload totals (excluding source caches); the catalog and attribution are
+separate. The first run completed the height stage in **70.6 s**. It was
+restarted at higher imagery concurrency using its partial source cache; the
+resumed invocation took **619.1 s**. From the first `build.log` creation to
+the final `build-resume.log` write was **895 s**, including the restart interval
+(`stat -c '%W %Y %n' "$scratch"/{build,build-resume}.log`). This was not a
+fresh-cache benchmark: installed DEMs and regional proof imagery were reused.
+
+| Layer | Angular intervals or pixels per degree | Bytes |
+| --- | ---: | ---: |
+| Orthometric height, coarse | 75 | 7,521,389 |
+| Orthometric height, mid | 300 | 98,541,352 |
+| Orthometric height, fine | 1,200 | 1,202,401,248 |
+| Sentinel RGB + availability, wide | 225 | 157,782,015 |
+| Sentinel RGB + availability, near | 900 | 2,130,340,452 |
+
+The checker verified **3,496 byte-identical shared edges per DEM level**
+and nested height posts. Near imagery covered **837,692,128 of 838,087,492
+pixels (99.95283%)** over terrain above +1 m. This measures valid imagery,
+not uniform acquisition colour or the absence of residual cloud.
+
+The extended EPSG:32630 index needs no domain expansion for the requested
+eastern points. The five 30–40° E references below pass a **20 µm per-axis**
+forward bound, **40 µm** independent inverse ECEF bound, and **10 µm** internal
+round-trip bound in `GlobeGeodesyTests`. PROJ's grid scale at 34° N, 40° E is
+**1.21265833**. This is projection accuracy, not a metre-to-ground-distance
+identity; continuous geometry must still be mapped pointwise.
+New structures regions can opt into the geographic DEM and reuse the exact
+projected offsets for their vectors. The forest canopy overview and default
+waterway generation still use the legacy continental footprint or DEM;
+neither an eastern vector bundle nor its ancillary masks were built here.
+
+```bash
+printf '30 44\n35 44\n40 34\n40 44\n40 62\n' | proj -f %.9f +proj=utm +zone=30 +ellps=WGS84
+printf '40 34\n' | proj -V +proj=utm +zone=30 +ellps=WGS84
+dotnet test tests/IronSkies.FlightModel.Tests --filter FullyQualifiedName~GlobeGeodesyTests
+python3 -m unittest discover -s tests/python -p test_height_source.py
+```
+
+Phase 4's spawn interface was not on this branch. `--globe-probe-spawn
+latitude,longitude` is the internal diagnostic bridge to the projected start
+path. It does not change scenario starts or navigation. To reproduce the old
+east edge latitude/longitude from the reference origin and `5400000` m north:
+
+```bash
+printf '2691506.364 5400000\n' | cs2cs -f %.9f \
+    +proj=utm +zone=30 +ellps=WGS84 +to +proj=longlat +datum=WGS84
+```
+
+Proof starts (altitude is MSL, heading is the start's grid heading):
+
+| Site | `--globe-probe-spawn` | `--altitude` | `--heading` |
+| --- | --- | ---: | ---: |
+| Ploiești | `44.94,26.02` | 3000 | 180 |
+| Bucharest | `44.43,26.10` | 3000 | 45 |
+| Heraklion | `35.34,25.18` | 2000 | 245 |
+| Kursk | `51.73,36.19` | 3000 | 120 |
+| Old east edge | `45.198741457,24.950566289` | 3000 | 90 |
+
+With the full bundle installed, repeat for each row and save `uptime` and
+the matching Godot/structure-generator/.NET/gate processes before and after:
+
+```bash
+out="$scratch/full-proof"
+pgrep -fa 'godot.*europe-1944'
+XDG_DATA_HOME="$scratch/xdg" flock /tmp/iron-skies-gpu.lock timeout 150s \
+    godot --path game --resolution 1100x620 --disable-vsync --max-fps 0 \
+    scenes/Main.tscn -- --theatre europe-1944 --aircraft spitfire-mk9 \
+    --start-location airfield --air-start --autopilot --bandits 0 --wingmen 0 \
+    --no-hud --globe --globe-profile --globe-probe-spawn "$coords" \
+    --altitude "$altitude" --heading "$heading" --screenshot-delay 62 \
+    --quit-after 85 --screenshot "$out/$site.png"
+magick "$out/$site.png" -resize '1000x1000>' -quality 83 "$out/$site.jpg"
+```
+
+These are **contended** runs: the before/after logs show other region builds
+or gate processes. The table uses the frame percentiles and shutdown
+residency in `full-proof/<site>.log`; image review used the downscaled JPEGs.
+Counts are resident pages, not cumulative requests. DEM decoded MiB excludes
+the optional UTM inset and the shared runway inlay.
+
+| Site | Frame p50/p95/p99 (ms) | Ortho near/wide (mip MiB) | Render DEM fine/mid/coarse (MiB) | Render UTM30 pages (MiB) | Contact fine/UTM30 pages (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ploiești | 1.264/2.287/5.128 | 9/153 (76.46) | 16/35/209 (52.37) | 12 (104.53) | 2/0 (5.50) |
+| Bucharest | 1.307/2.225/4.722 | 9/153 (76.46) | 16/12/12 (46.22) | 12 (104.53) | 1/0 (2.75) |
+| Heraklion | 1.209/2.458/6.680 | 9/136 (76.46) | 16/11/11 (46.04) | 12 (104.53) | 1/0 (2.75) |
+| Kursk | 0.944/1.562/2.991 | 9/126 (76.46) | 16/12/14 (46.25) | 12 (104.53) | 1/0 (2.75) |
+| Old east edge | 1.028/1.814/3.684 | 9/153 (76.46) | 16/35/209 (52.37) | 12 (104.53) | 2/0 (5.50) |
+
+Ploiești shows continuous fields and woods; Bucharest shows continuous
+lowlands and broad woodland blocks, with soft bright details in the near
+imagery. Heraklion's ridges run continuously to the sea, but the coastline
+is visibly stair-stepped at this mesh resolution. Kursk shows a continuous
+green/brown field mosaic across the rolling terrain. The old-edge flight
+shows wooded hills and valleys continuing into the new coverage. No terrain
+holes, cracks or obvious imagery page lines were visible in these views.
+
+The old-edge headless probe reported a maximum indexed geometry gap of
+**0.183 mm**, an imagery UV gap of **0°** across **328** pairs, and full
+**80/80** near/far overlap. The largest signed far-minus-near displacement
+was **−5.738 m**; the far mesh stayed below the near mesh, as required by
+phase 1's intentional overlap. All **23,552** far land/sea grid samples
+matched. No mapped-water edges were present at this site.
+
+```bash
+XDG_DATA_HOME="$scratch/xdg" godot --headless --path game scenes/Main.tscn -- \
+    --theatre europe-1944 --aircraft spitfire-mk9 --start-location airfield \
+    --air-start --autopilot --bandits 0 --wingmen 0 --no-hud --globe \
+    --globe-terrain-check --globe-probe-spawn 45.198741457,24.950566289 \
+    --altitude 3000 --heading 90
+```
+
+The datum/contact fixtures and all three existing globe take-off goldens
+passed, with no golden edits:
+
+```bash
+XDG_DATA_HOME="$scratch/xdg" godot --headless --path game scenes/Main.tscn -- --globe-phase2-check
+XDG_DATA_HOME="$scratch/xdg" python3 tools/check_takeoffs.py --globe --jobs 1
+```
+
+| Aircraft | Distance (m) | Tick | Hash |
+| --- | ---: | ---: | --- |
+| Spitfire LF Mk IX | 611.307 | 5123 | `1554D8A47E2E8B69` |
+| C-47 | 695.151 | 6928 | `1B1F073C9ACF3BF9` |
+| P-38J | 1156.321 | 7284 | `445E962876036EE4` |
+
+The installed-bundle gameplay smoke also returned the same globe Spitfire
+distance, tick and hash (`full-proof/installed-takeoff.log`):
+
+```bash
+XDG_DATA_HOME="$scratch/xdg" godot --headless --path game scenes/Main.tscn -- \
+    --theatre europe-1944 --aircraft spitfire-mk9 --start-location airfield \
+    --takeoff-test --globe
+```
+
+`tools/run_gates.sh --jobs 2` passed all **10** flat checks, including **805**
+.NET tests, **487** Python tests and all **27** take-offs without golden
+edits. The logs are in `build/gates/20261205-145110/`; the gate's isolated
+`build/gates/xdg` is linked to `$scratch/xdg`. The actual coverage and proof
+logs are local to the lane (`full-check.log`, `full-proof/`, `phase2.log` and
+`globe-takeoffs.log`). The uncapped runs are evidence of operation, not a
+quiet-machine regression benchmark.
 
 ### Phase 4 navigation and unarmed missions
 
@@ -837,6 +1010,14 @@ as production contact. Indicative developer-days, not measured duration:
 2. **Implemented on Linux; Windows parity pending:** pin and validate EGM2008,
    align contact, ISA and gravity, verify runway fixtures and rebaseline globe
    takeoffs separately. Compare the per-tick replay stream on Windows.
+3. **Raster paging and contact implemented:** keep the geodetic package local
+   and reproduce it from the pinned sources. Still open: quiet-machine frame
+   budget sign-off, eastern vector bundle generation (including water and
+   canopy inputs), and extending data coverage beyond this European catalog.
+4. **4–8 days:** use geodetic waypoint IDs at mission/spawn boundaries and an
+   ellipsoidal inverse/direct solver for AI; expose true bearings and geodesic
+   map distances in HUD/compass, with explicit magnetic declination if needed.
+
 3. **5–10 days:** prototype paged geodetic DEM and imagery with shared edge
    truth, then port tile routing, rivers, forests, OSM, static structures and
    collision. Reuse licensed inputs and preserve repro provenance.
@@ -868,6 +1049,10 @@ as production contact. Indicative developer-days, not measured duration:
 - 2026-12-05 — `343d167` — Integrate normal gravity, curved contact and Linux
   tile-crossing replay.
 - 2026-12-05 — `31927dc` — Pin the separate globe takeoffs and document Windows parity.
+- 2026-12-05 — `d4f3e1b`, `c67ea4f`, `bb86f42` — Build and verify nested
+  geographic raster pages, retain the shared projected region index, and page
+  globe imagery and render/contact heights across the old east edge.
+
 - 2026-12-05 — `ab3df46` — Add diagnostic-only take-off gap controls and a cumulative factor probe.
 - 2026-12-05 — `5e877b6`, `7d3599c` — Add bracketed WGS84 inverse/direct
   geodesics and PROJ tests, including near-antipodal and polar inputs.

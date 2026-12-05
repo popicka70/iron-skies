@@ -5,6 +5,11 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D ortho_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D landcover_tex : filter_linear_mipmap, repeat_disable;
+uniform bool geo_photo = false;
+uniform sampler2D geo_wide_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D geo_near_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 geo_wide_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec4 geo_near_rect = vec4(0.0, 0.0, 1.0, 1.0);
 // Forest canopy (spec 0017), additive: R = coverage, G = canopy height,
 // B = conifer share. Sampled through the same map_rect as the landcover, so the
 // far-field/LOD ring code is untouched. Height fades in past 4 km.
@@ -66,6 +71,7 @@ uniform int lod_debug = 0;
 const float EARTH_RADIUS = 6371000.0;
 varying vec3 world_pos;
 varying vec2 source_pos;
+varying vec2 geographic_pos;
 varying vec3 world_normal;
 
 float hash12(vec2 p) {
@@ -155,6 +161,7 @@ void vertex() {
     }
     world_pos = world;
     source_pos = globe_grid.z > 0.5 ? UV + globe_grid.xy : world.xz;
+    geographic_pos = UV2;
     world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
     if (canopy_enabled > 0.5) {
         // The height offset stays outside the near/detail ring at every altitude.
@@ -204,8 +211,18 @@ void fragment() {
     vec2 dx = dFdx(source_pos);
     vec2 dy = dFdy(source_pos);
     vec3 albedo = vec3(0.0);
-    if (max(max(mid_weight, detail_weight), local_weight) < 1.0)
+    if (geo_photo) {
+        vec2 gdx = dFdx(geographic_pos);
+        vec2 gdy = dFdy(geographic_pos);
+        vec2 wide_uv = (geographic_pos - geo_wide_rect.xy) / geo_wide_rect.zw;
+        vec2 near_uv = (geographic_pos - geo_near_rect.xy) / geo_near_rect.zw;
+        vec4 wide = textureGrad(geo_wide_tex, wide_uv, gdx / geo_wide_rect.zw, gdy / geo_wide_rect.zw);
+        vec4 near_photo = textureGrad(geo_near_tex, near_uv, gdx / geo_near_rect.zw, gdy / geo_near_rect.zw);
+        albedo = mix(vec3(0.12, 0.14, 0.08), wide.rgb, wide.a * inset_weight(wide_uv, 0.025));
+        albedo = mix(albedo, near_photo.rgb, near_photo.a * inset_weight(near_uv, 0.15));
+    } else if (max(max(mid_weight, detail_weight), local_weight) < 1.0) {
         albedo = textureGrad(ortho_tex, uv, dx / map_rect.zw, dy / map_rect.zw).rgb;
+    }
     if (local_weight < 1.0 && detail_weight < 1.0 && mid_weight > 0.0) {
         vec3 mid = textureGrad(mid_tex, mid_uv, dx / mid_rect.zw, dy / mid_rect.zw).rgb;
         albedo = mix(albedo, mid, mid_weight);
@@ -233,7 +250,7 @@ void fragment() {
     }
     vec3 photo = albedo;
 
-    vec4 landcover = texture(landcover_tex, uv);
+    vec4 landcover = geo_photo ? vec4(0.0) : texture(landcover_tex, uv);
 
     // Forest canopy (spec 0017): darken the ground under woodland and give the
     // edge a soft falloff. The height offset is applied in vertex().

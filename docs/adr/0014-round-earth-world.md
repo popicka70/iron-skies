@@ -32,9 +32,9 @@ otherwise introduce a horizontal acceleration on an ellipsoid-level runway.
 ISA uses geopotential altitude integrated from orthometric MSL.
 
 Re-anchor at the start of every integer physics tick, independent of scenery
-and camera updates. Until phase 3, UTM is the source adapter for a separate
-authoritative DEM read path: synchronously resolve installed collision tiles
-and fixed layers, then evaluate the wheel's point and outward normal on a
+and camera updates. The geodetic page catalog is the source for a separate
+authoritative DEM read path: synchronously resolve the fixed fine level and
+any installed GLO-30 inset, then evaluate the wheel's point and outward normal on a
 cached bilinear ECEF patch. Spawn and tunnelling use that same surface. This
 keeps runway grade and crossfall separate from the gravity vertical. Neither
 render LOD nor ready-to-commit render tiles select the collision samples.
@@ -45,6 +45,17 @@ use exact reprojection at shared boundaries. Large raster layers stay useful
 as source samplers but not as single tangent-plane meshes; use paged layers
 with an explicit geodetic tile index and common edge sampling. Do not bake
 camera-relative curvature into globe terrain.
+
+Phase 3 uses integer-degree geographic pages with nested sample lattices,
+rather than a quadtree with latitude bands or cube faces. The bounded European
+domain needs no polar topology; one consistent angular lattice makes height
+ownership, nested levels, atlas stitching and cache keys straightforward.
+Data extent does not limit the exact-projected render grid to the old square.
+Extended zone 30 remains the authoring frame for new eastern region bundles:
+the existing exact projection is accurate across the target area, but it does
+not make grid distance equal to physical distance. Migrating existing asset
+formats to per-region CRSs would introduce ownership and shared-edge conversion
+for no placement gain in this phase.
 
 At navigation boundaries, use WGS84 latitude/longitude and orthometric MSL
 altitude. Convert existing EPSG:32630 ad-hoc starts and authored source points
