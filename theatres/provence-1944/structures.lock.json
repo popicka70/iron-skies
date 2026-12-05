@@ -1,0 +1,40 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289"
+    },
+    "tiles": [
+      "R4_C19"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 392782161,
+      "file": "provence-alpes-cote-d-azur-261203.osm.pbf",
+      "region": "europe/france/provence-alpes-cote-d-azur",
+      "sha256": "53555398ecab99bc7f8d29573950ee77495e5e8d8efaf2aed0fab47f9657fc7f"
+    },
+    {
+      "bytes": 271652697,
+      "file": "languedoc-roussillon-261203.osm.pbf",
+      "region": "europe/france/languedoc-roussillon",
+      "sha256": "5fa5a04e6bd8f31ebaea92189fc234b09ab21e5f81f2660c6d18fc90a5c64852"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 14430,
+      "file": "provence-alpes-cote-d-azur.poly",
+      "region": "europe/france/provence-alpes-cote-d-azur",
+      "sha256": "1abf1a2149aa4710bbdb07dfbfb6f9a989254b9ed07c79b6ca6f1e231ad53abb"
+    },
+    {
+      "bytes": 23265,
+      "file": "languedoc-roussillon.poly",
+      "region": "europe/france/languedoc-roussillon",
+      "sha256": "0daa6b9b3288837844a33e60932846fd33e7da206aba4363e4b3734dda35898e"
+    }
+  ]
+}

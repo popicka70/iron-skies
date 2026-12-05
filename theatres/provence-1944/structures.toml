@@ -1,0 +1,55 @@
+# World structures inputs for provence-1944 (spec 0010 region R14).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R14 is Provence and the Lower Rhône: Marseille, Toulon, Nice, Cannes, Avignon,
+# Arles, Aix-en-Provence, the Camargue and the Operation Dragoon landing coast
+# (Cavalaire, Saint-Tropez, Sainte-Maxime, Saint-Raphaël/Fréjus, Le Muy). Its
+# nearest earlier region is R08b Loire, whose south edge is 120 km north of this
+# rectangle; there is no shared structure boundary.
+#
+# Extracts: the PACA Geofabrik extract covers Bouches-du-Rhône, Var, Vaucluse,
+# Alpes-de-Haute-Provence, Alpes-Maritimes and Hautes-Alpes. The bounds also
+# include the Gard bank of the Rhône (Villeneuve-lès-Avignon, Beaucaire, Aramon,
+# Fourques) and the Petite Camargue west of the Petit Rhône, which belong to
+# Languedoc-Roussillon; that extract is included so ownership = "extracts" covers
+# the whole rectangle instead of leaving a strip unowned.
+#
+# Architectural region: the Provençal tradition — stone mas farmhouses with low
+# pitched Roman tile (tuiles canal) roofs, ochre/cream lime render, perched hill
+# villages (villages perchés), the 4-6 storey port quarters of Marseille and
+# Toulon, Nice/Cannes belle-époque villas and the medieval cores of Arles and
+# Avignon. Era and palette keys are year-less: `provencal`.
+
+era = "provencal"                     # tools/mapgen/era/provencal.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Covers lat 43.0-44.5 N, lon 4.5-7.6 E: the projected extent before
+# snapping is east 404,755...672,811 m, north -667,053...-472,875 m, sampled
+# along the whole rectangle edge (grid convergence). structures.toml is the only
+# authority for a region's structure bounds (spec 0010 P2).
+bounds_m = [400000, -672000, 680000, -472000]   # west, south, east, north
+tier = "A"
+palette = "provencal"                 # game/assets/structures/palettes/provencal.json
+# Ownership follows the Geofabrik outlines of the extracts inside bounds_m (spec
+# 0010 P7 follow-up). The rectangle reaches into the Mediterranean; sea and the
+# Italian/Alpine margins beyond the extracts stay unowned.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# PACA first, then the Languedoc-Roussillon strip on the west bank of the Rhône.
+extracts = ["europe/france/provence-alpes-cote-d-azur",
+            "europe/france/languedoc-roussillon"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
