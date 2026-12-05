@@ -360,6 +360,7 @@ public partial class Main : Node3D
     private double _gunnerPlayerHealthStart;
     private int[] _gunnerMountHits = System.Array.Empty<int>();
     private bool _gunnerTest;
+    private bool _gunnerParityTrace;
     private string? _gunnerShotsDir;
     private readonly List<GunnerShot> _gunnerShots = new();
     private bool _gunnerReported;
@@ -747,6 +748,7 @@ public partial class Main : Node3D
         }
 
         _gunnerTest = HasUserFlag("--gunner-test") || _gunnerShotsDir is not null;
+        _gunnerParityTrace = _gunnerTest && HasUserFlag("--gunner-parity-trace");
 
         _formationTest = HasUserFlag("--formation-test");
         _formationTrace = _formationTest && HasUserFlag("--formation-trace");
@@ -1735,13 +1737,13 @@ public partial class Main : Node3D
             _sim.Health = _playerTarget.Health;
 
             // Defensive gunners (spec 0011 S2b): step every mount after all aircraft have
-            // moved, then sync the health the rounds changed back to the sims. The gunner
-            // only reads pose/velocity and writes the targets' health, so it is deterministic
-            // and allocation-free; an aircraft with no gunners is skipped (byte-identical).
-            _globeFlight?.PublishTarget(_playerTarget);
+            // moved, using the same target-snapshot timing in both worlds. The player's
+            // target pose stays at the start of the tick even though its aircraft has moved.
             StepGunners(PhysicsDt);
 
             _tick++;
+            if (_gunnerParityTrace && _tick % 240 == 0)
+                TraceGunnerEncounter();
             if (_formationTest)
             {
                 UpdateFormationTestMetrics();
@@ -3255,6 +3257,25 @@ public partial class Main : Node3D
             + $"playerHealth={health:F1} deterministic");
         GD.Print(sb.ToString());
         GetTree().Quit(_globe && _gunnerTotalHits == 0 ? 1 : 0);
+    }
+
+    private void TraceGunnerEncounter()
+    {
+        if (_bombers.Count == 0)
+            return;
+
+        Bomber lead = _bombers[0];
+        int rounds = 0;
+        foreach (Bomber bomber in _bombers)
+        {
+            if (bomber.Gunner is not { } gunner)
+                continue;
+            for (int mount = 0; mount < gunner.MountCount; mount++)
+                rounds += (gunner.MountInitialAmmo(mount) - gunner.MountAmmo(mount)) * gunner.MountGunCount(mount);
+        }
+        Vec3 separation = lead.Sim.State.Position - _sim.State.Position;
+        GD.Print(FormattableString.Invariant(
+            $"[gunner-parity] tick={_tick} separation={separation} rounds={rounds} hits={_gunnerTotalHits} playerHealth={_playerTarget.Health:F1}"));
     }
 
     private void ScheduleGunnerShot(GunnerShotKind kind, int tick)
