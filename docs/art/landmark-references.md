@@ -584,7 +584,8 @@ pre-landmark bundle. Four bridge segments near the gate-to-gate axis are
 `tools/blender/landmarks/check_fit.py` measures the full LOD0 plan against each
 placement ring. Δ is the east/north centroid difference in metres; footing is
 the deepest authored point below the grade, including retaining walls. The 14
-GLBs total 41,299,752 bytes, with zero textures and no importer-generated LODs.
+batch GLBs total 41,299,752 bytes, with zero textures and no importer-generated
+LODs; the Hluboká capability trial adds 1,188,320 bytes (42,488,072 in total).
 
 | Asset | LOD0 / LOD1 / LOD2 tris | GLB bytes | IoU / Δ (m) | Footing (m) |
 | --- | ---: | ---: | --- | ---: |
@@ -602,6 +603,7 @@ GLBs total 41,299,752 bytes, with zero textures and no importer-generated LODs.
 | Karlštejn | 18,363 / 3,607 / 1,539 | 1,272,240 | .1653 / +7.204, −57.108 | 55 |
 | St Barbara | 49,412 / 19,908 / 5,336 | 4,198,396 | .9572 / −.441, −.188 | 10 |
 | St Wenceslas | 53,521 / 22,769 / 9,023 | 4,810,032 | .9074 / −.373, +.482 | 10 |
+| Hluboká (trial) | 13,807 / 7,955 / 2,333 | 1,188,320 | .8913 / −1.198, −1.587 | 12 |
 
 The Czech castle rings for Prague and Špilberk enclose open land, earthworks
 and courts rather than just masonry. St Vitus and St George are independently
@@ -612,7 +614,10 @@ Great Tower as its placement frame, but includes the downhill range, Marian
 Tower and well tower. The Lesser Town ring excludes Judith's Tower and the
 linking gate; the present-day hall ring excludes the 1945 loss. Vyšehrad and
 Petrov include wall runs outside their church outlines; Petrov additionally
-simplifies the choir's stepped chapels. The seven sub-.85 scores are not passes.
+simplifies the choir's stepped chapels. Hluboká extrudes its whole OSM ring
+solid because the checked references show roofed inner courts; the ring is a
+solid footprint at runtime, so the 0.8913 plan score is close to its ceiling.
+The seven sub-.85 scores are not passes.
 
 The precincts follow the modeled closes, gates, terraces and ramparts. They
 keep lawns, gardens and ordinary city roofs outside the authored sites where
