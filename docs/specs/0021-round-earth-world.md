@@ -80,9 +80,8 @@ and starts outside the existing Europe bundle remain out of scope.
 | Phase 1 — exact continuous render meshes, far speed, horizon and uncapped baseline | Baseline and visual review done; 2× far target and live vector topology proof remain open. |
 | Phase 1 carry-over — render parity | Render optimizations in place; quiet parity verification remains open. |
 | Phase 2 — datum, gravity, ground contact and deterministic geodesy | Implemented; Linux fixtures, goldens and repeated replay verified. Windows replay parity remains a gate before promotion. |
-| Phase 4 — geodetic navigation, missions, AI and instruments | Geodetic navigation and ECEF solo combat implemented. Short-pass parity, long strike and Linux replay verified; full-encounter gunner damage still diverges. |
 | Phase 3 — paged geodetic terrain and imagery | Implemented on Linux for the eastern European catalog; quiet performance and eastern vector build-out remain open. |
-| Phase 4 — geodetic navigation, missions, AI and instruments | Geodetic spawn/waypoint boundary, deterministic geodesics, unarmed formation and true-north instruments implemented. Globe hunt/intercept, strike and gunner parity remain open. |
+| Phase 4 — geodetic navigation, missions, AI and instruments | Geodetic navigation and ECEF solo combat implemented. Short-pass parity, long strike and Linux replay verified; full-encounter gunner damage still diverges. |
 
 ## Acceptance and verification
 
