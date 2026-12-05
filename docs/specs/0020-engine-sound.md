@@ -1,7 +1,7 @@
 # 0020 — Engine sound
 
-**Status:** active  
-**Updated:** 2026-12-05  
+**Status:** done\
+**Updated:** 2026-12-05\
 **Area:** audio, aircraft data, tools
 
 ## Goal
@@ -30,6 +30,8 @@ without audio data and for A/B comparisons. No recordings in the game package.
 Run `dotnet test --filter FullyQualifiedName~EngineSoundTests` and
 `tools/run_gates.sh --jobs 2`. The [research and listening guide](../audio/engine-sound.md)
 records the offline renderer, 52 sweeps, six reference comparisons and CPU measurements.
+All 10 gates passed at `5aed362`: 758 .NET tests, 469 Python tests and all take-off
+goldens. The Spitfire IX remained at 612 m with hash `CA807B7A96EA1777`.
 
 ## Risks / decisions
 
@@ -48,3 +50,4 @@ A licensed authentic Jumo 004 recording would be needed to validate its rotor or
 - 2026-12-05 — added the player synth, JSON reader and legacy toggle.
 - 2026-12-05 (`995910c`, `ac7d643`) — authored all 26 profiles and added offline verification.
 - 2026-12-05 (`44f18a7`) — calibrated to six open references and batched playback.
+- 2026-12-05 (`5aed362`) — added the in-repo comparison and passed all local gates.
