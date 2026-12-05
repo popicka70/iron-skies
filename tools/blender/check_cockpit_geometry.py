@@ -31,6 +31,7 @@ from cockpit_geometry.report import print_table, ranked_defects, write_json  # n
 AIRCRAFT = (
     "spitfire-mk9", "spitfire-mk14", "tempest-v", "bf109-g6", "bf109-k4",
     "fw190-a8", "fw190-d9", "p51d-25", "p47d-25", "typhoon-1b",
+    "me262-a1a",
 )
 
 

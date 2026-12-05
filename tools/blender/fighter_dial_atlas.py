@@ -164,6 +164,33 @@ FITS["bf109-k4"] = {
     "MW50": ("MW 50", "kg/cm²", (0, 0.4, 0.7, 1.0), (-135, -45, 45, 135)),
 }
 
+FITS["me262-a1a"] = {
+    "Airspeed": ("FAHRT", "km/h", tuple(range(0, 1001, 100)), tuple(range(-150, 151, 30))),
+    **{key: BF109[key] for key in ("Horizon", "Altitude", "AltitudeThousands", "Climb",
+                                  "Direction", "Compass", "Clock", "Oxygen")},
+    "Homing": ("AFN 2", "INOP", (), ()),
+    "RpmLeft": ("DREHZAHL LI.", "x1000 U/min", (0, 2, 4, 6, 8, 10, 12), tuple(range(-135, 136, 45))),
+    "RpmRight": ("DREHZAHL RE.", "x1000 U/min", (0, 2, 4, 6, 8, 10, 12), tuple(range(-135, 136, 45))),
+    "GasTempLeft": ("GASTEMP. LI.", "°C", (0, 200, 400, 600, 800, 1000), tuple(range(-135, 136, 54))),
+    "GasTempRight": ("GASTEMP. RE.", "°C", (0, 200, 400, 600, 800, 1000), tuple(range(-135, 136, 54))),
+    "OilPressure": ("SCHMIERSTOFF", "INOP", (0, 5, 10, 15), (-135, -45, 45, 135)),
+    "FuelPressure": ("KRAFTSTOFF", "INOP", (0, 1, 2, 3), (-135, -45, 45, 135)),
+    "FuelFront": ("VORN", "l / GES. *", (0, 235, 470, 705, 940), (-135, -67.5, 0, 67.5, 135)),
+    "FuelRear": ("HINTEN", "l / GES. *", (0, 235, 470, 705, 940), (-135, -67.5, 0, 67.5, 135)),
+    "Stabiliser": ("FLOSSE", "KOPF / SCHWANZ", ("−", "0", "+"), (-65, 0, 65)),
+    "RudderTrim": ("SEITENRUDER", "L / R", ("L", "0", "R"), (-65, 0, 65)),
+    "Trim": ("FLOSSE", "KOPF / SCHWANZ"),
+    "Sight": ("REVI 16 B", "Fl. 52955"),
+    "Starter": ("ANLASSER", "LI. / RE.   INOP"),
+    "Power": ("SCHUB", "LI.   /   RE."),
+    "FuelLegend": ("* GESAMTVORRAT", "ANTEIL JE TANK"),
+    "Charging": ("SZKK 2", "INOP"),
+    "Rocket": ("SWA 10 B", "INOP"),
+    "Electrical": ("BORDNETZ", "INOP"),
+    "PressureLegend": ("DRUCK", "OEL / KRAFTSTOFF"),
+    "Lock": ("HAUBE", "VERRIEGELT"),
+}
+
 def slots(aircraft):
     return {name: index for index, name in enumerate(FITS[aircraft])}
 

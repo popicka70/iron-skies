@@ -348,7 +348,7 @@ public sealed partial class MultiplayerMain : Node3D
         _playerVisual.GlobalTransform = SimBridge.ToGodot(
             _localSim.State.Orientation, _localSim.State.Position,
             _renderOrigin);
-        _playerVisual.UpdateFrom(_localSim, delta);
+        _playerVisual.UpdateFrom(_localSim, delta, controls);
         _storeVisual?.Update(
             _localSim, _playerVisual.GlobalTransform, _renderOrigin, delta,
             _storeHud.StationRemaining);
@@ -1422,8 +1422,10 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_cameraMode == CameraMode.Cockpit)
         {
-            Vector3 eye = position + up * (heroCockpit ? 0.72f : 0.66f)
-                + basis.Z * (heroCockpit ? 0.05f : -0.05f);
+            (float aft, float height) = heroCockpit && _localSim.Definition.Id == "me262-a1a"
+                ? (FighterCockpit.Me262EyeAft, FighterCockpit.Me262EyeHeight)
+                : heroCockpit ? (0.05f, 0.72f) : (-0.05f, 0.66f);
+            Vector3 eye = position + up * height + basis.Z * aft;
             Basis look = basis.Rotated(Vector3.Up, _lookYaw);
             look = look.Rotated(look.X, _lookPitch);
             _camera.GlobalTransform = new Transform3D(look, eye);

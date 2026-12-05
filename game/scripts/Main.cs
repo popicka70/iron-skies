@@ -1344,6 +1344,7 @@ public partial class Main : Node3D
                 _throttle = frame.Throttle;
                 _brake = frame.Brake;
                 _fire = frame.Fire;
+                playerControls = frame;
                 _sim.Step(frame, PhysicsDt);
                 _tick++;
                 steps++;
@@ -1550,7 +1551,7 @@ public partial class Main : Node3D
         UpdateRenderOrigin();
         _aircraft.GlobalTransform = SimBridge.ToGodot(
             _sim.State.Orientation, _sim.State.Position, _renderOrigin);
-        _aircraft.UpdateFrom(_sim, delta);
+        _aircraft.UpdateFrom(_sim, delta, playerControls);
         UpdateStrikeTrucks();
         _storeVisual.Update(
             _sim, _aircraft.GlobalTransform, _renderOrigin, delta,
@@ -6236,7 +6237,8 @@ public partial class Main : Node3D
                 "mosquito-fb6" => (-1.17f, 0.87f),
                 // Ar 234 B-2: the glazed nose cockpit sits ~3.55 m ahead of the CoG.
                 "ar234-b2" => (-3.55f, 0.55f),
-                // Me 262 A-1a: tier-A airframe with column 7 deferred; the fallback
+                "me262-a1a" when heroCockpit => (FighterCockpit.Me262EyeAft, FighterCockpit.Me262EyeHeight),
+                // Me 262 A-1a fallback eye for --legacy-cockpit: the fallback
                 // tub sits under the low canopy ~0.55 m aft of the CoG. The canopy
                 // top there is z +0.845 m and the sill +0.62 m, so the eye sits
                 // +0.76 m (0.09 m under the glass, above the panel top +0.655 m).

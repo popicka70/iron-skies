@@ -753,7 +753,7 @@ public sealed partial class AircraftVisual : Node3D
     public Node3D GetSmokeAnchor() =>
         FindChild("DamageSmokeAnchor", true, false) as Node3D ?? this;
 
-    public void UpdateFrom(AircraftSimulator sim, double delta)
+    public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls = default)
     {
         double rpm0 = sim.EngineRpmAt(0);
         double rpm1 = sim.EngineCount > 1 ? sim.EngineRpmAt(1) : rpm0;
@@ -766,7 +766,7 @@ public sealed partial class AircraftVisual : Node3D
         }
         else if (_fighterCockpit is { Root.Visible: true } fighterCockpit)
         {
-            fighterCockpit.UpdateFrom(sim, delta);
+            fighterCockpit.UpdateFrom(sim, delta, controls);
         }
         else if (_cockpitView)
         {
@@ -1014,7 +1014,8 @@ public sealed partial class AircraftVisual : Node3D
                 _heroCockpit = SpitfireMk14Cockpit.Load(
                     this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb");
             }
-            else if (_aircraftId is "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "p51d-25" or "p47d-25" or "typhoon-1b")
+            else if (_aircraftId is "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9"
+                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a")
             {
                 _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
             }
