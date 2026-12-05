@@ -1,0 +1,262 @@
+# 0021 — Round-Earth world
+
+**Status:** active
+**Updated:** 2026-12-05
+**Area:** world, rendering, simulation boundary, tools
+
+## Goal
+
+Extend Europe through Romania, Crete and the eastern front without flat-map
+scale stretch or theatre transitions. Preserve landing/contact precision and
+regional assets. The two-region experiment tests Normandy and northern Italy;
+it does not add new coverage or replace the default world.
+
+## Current state
+
+Theatre assets use EPSG:32630 offsets; see [0001](0001-continental-terrain.md)
+for the height stack and [0010](0010-europe-structures.md) for the existing
+2 km cells and 8 km blocks. Render rebasing uses a 4 km cell. The far terrain
+and water use visual curvature but simulation and map queries are planar.
+
+The opt-in Europe solo path now uses `GlobeGeodesy` (pure C#, sixth-order
+[Krüger series](https://doi.org/10.1007/s00190-011-0445-3)), `GlobeRender`
+(WGS84 camera-cell basis), and `GlobeFlight` (ECEF position, velocity and
+attitude, integrating in a per-tick local frame). Structure cells/blocks, the
+runway and 1 km terrain chunks use tangent similarities. Exact far terrain and
+sea vertices carry separate source-grid UVs so the source rasters and imagery
+stay unchanged. Scale `1/k` applies horizontally; DEM and object heights are
+already physical metres and are not scaled. The prototype assumes zero geoid
+offset and uses the unchanged simulator's fixed gravity magnitude toward the
+centre; `--globe-normal-gravity`
+is an A/B control, not a new default. No package data changed.
+
+The flight model gained only `AircraftSimulator.ReframePose`: pose/velocity and
+the previous-pose cache are expressed in the new frame before `Step`, so the
+tunnel check does not mistake a coordinate change for a teleport. With `--globe`
+off this method is never called. The solo mode excludes world-space combat,
+structure collision, detailed waterway meshes, forest objects and legacy OSM
+geometry. Standalone landmark placement, gust axes and cloud placement have
+not been migrated. No support is claimed for network play, combat missions,
+recording, replay or starts outside the existing Europe bundle.
+
+## Requirements and constraints
+
+- `--globe` is opt-in until flat **and** globe gates pass. Do not alter flight-model
+  physics, existing region data, its installed bundles, or take-off goldens.
+- Adopt [ADR-0014](../adr/0014-round-earth-world.md): WGS84 ECEF doubles for state,
+  local-level doubles at the flight-model boundary, camera-cell tangent floats
+  for rendering. Convert orthometric GLO-30 EGM2008 heights with `h = H + N`
+  before authoritative placement. An experiment using `N = 0` is not valid
+  datum evidence and must not ship as a replacement.
+- No full world rebuild, new networking protocol, campaign, or replay conversion
+  in the experiment. Do not conflate grid north, true north and magnetic north.
+
+## Plan
+
+| Step | Work | Acceptance |
+| --- | --- | --- |
+| 1 — done | Pure geodesy and two-region placement/route probe | Compare with PROJ; report similarity residuals and adjacent-edge gaps in mm for actual unit sizes and bounds. |
+| 2 — prototype | Opt-in terrain and structure placement; preserve source imagery coordinates; replace visual curvature on migrated geometry | Compare matched Normandy/Milan autopilot routes, cell commit and frame p50/p95, matched captures plus 8 km horizon; check precision at cell shifts. |
+| 3 — prototype | ECEF state bridge, local-level flight/ground queries and runway | Preserve body-frame model; transform pose, velocity, wind and contact; measure re-anchor error; report Normandy take-off distance/tick vs flat. |
+| 4 | Tiled geodetic height/imagery, water, forests, OSM, structures and obstruction queries | Common edges, bounded caches, full eastern coverage; use exact edges for continuous roads/water; check offsets and datum per source; retain current mapgen inputs. |
+| 5 | Geodesic AI/navigation, waypoints, missions/spawns, map/HUD/compass | Geodesic distance and bearings on WGS84, local true north for instruments; end-to-end Normandy–Milan route and scenario conversions. |
+| 6 | Version multiplayer snapshots, telemetry, replays and metadata/tooling | ECEF references/quantisation and frame tags; reject mixed protocols, play legacy recordings, deterministic replay/hash per mode, isolated two-client headless run. |
+| 7 | Release gates and default decision | Validate all aircraft, terrains, seasons, starts and platforms; compare memory/frame budgets, contact and origin shifts; no default flip without review. |
+
+## Acceptance and verification
+
+From the worktree root, with Normandy and Italy north installed:
+
+```bash
+scratch="$HOME/.cache/iron-skies/globe"
+export XDG_DATA_HOME="$scratch/xdg"
+dotnet test tests/IronSkies.FlightModel.Tests --filter FullyQualifiedName~GlobeGeodesyTests
+dotnet build game/IronSkies.Game.csproj
+godot --headless --path game scenes/Main.tscn -- --globe-check
+geod +ellps=WGS84 -I -f %.6f -F %.3f <<'EOF'
+49.223 -0.370 45.46 9.19
+EOF
+```
+
+The UTM test references use `proj -V +proj=utm +zone=30 +ellps=WGS84`
+with lon/lat pairs −3/0, −0.5/49.2, 9.19/45.46, 26.1/44.43 and 35/45;
+allow 6 mm, `1e-8` scale and `2e-8` degrees convergence for the printed
+references, and 10 µm inverse round-trip. ECEF test references use
+`cs2cs +proj=longlat +datum=WGS84 +to +proj=geocent +datum=WGS84 -f %.6f`,
+with 10 µm position and 1 µm ECEF round-trip tolerances.
+
+```bash
+godot --headless --path game scenes/Main.tscn -- --theatre europe-1944 \
+    --aircraft spitfire-mk9 --globe --globe-terrain-check --air-start \
+    --spawn-east 700 --spawn-north 5420
+# For Milan substitute --spawn-east 761379 --spawn-north -351500.
+godot --headless --path game scenes/Main.tscn -- --theatre europe-1944 \
+    --aircraft spitfire-mk9 --start-location airfield --takeoff-test --globe
+# Repeat with --globe --globe-normal-gravity, then with neither flag.
+tools/run_gates.sh --jobs 2
+```
+
+Matched windowed command (one GPU lock per run):
+
+```bash
+pgrep -fa 'godot.*europe-1944'
+flock /tmp/iron-skies-gpu.lock timeout 100s godot --path game --resolution 1100x620 \
+    scenes/Main.tscn -- --theatre europe-1944 --aircraft spitfire-mk9 \
+    --start-location airfield --air-start --autopilot --bandits 0 --wingmen 0 \
+    --no-forests --no-hud --globe-profile --screenshot-delay 9 --quit-after 25 \
+    --spawn-east 700 --spawn-north 5420 --altitude 1050 --heading 0 \
+    --screenshot "$scratch/normandy-flat.png"
+magick "$scratch/normandy-flat.png" -resize '1000x1000>' -quality 85 "$scratch/normandy-flat.jpg"
+```
+
+For Milan substitute `761379,-351500` for east,north. For each globe arm add
+`--globe` and change the filename to `*-globe.png`. For the horizon use Normandy,
+`--globe --globe-horizon --altitude 8000 --heading 310 --chase-pitch 4`,
+`timeout 110s`, `geometric-horizon.png`, and omit `--globe-profile`. This override
+disables fog for inspection and extends the source radius to 380 km; the ordinary
+view cap is below the geometric sea horizon at that altitude.
+For the full gate run, the worktree's `build/gates/xdg` was a symlink to the
+scratch profile; all Godot invocations used isolated user data.
+
+## Risks and decisions
+
+A similarity is a first-order approximation: variation in grid scale and
+convergence and Earth sagitta produce second-order errors. Small horizontal
+relative error is not a seam guarantee, particularly for roads or water.
+Distinguish data tiles from render meshes: a large UTM raster can continue to
+supply height samples after its geometry is split. Independently agree on
+vertical reference and surface normals before measuring ground handling.
+Pose and velocity must be transformed together; subtracting an origin
+without rotating the basis is not a re-anchor.
+
+## Findings
+
+### Placement and route
+
+The headless probe compares ECEF metres before any float conversion. Values
+below are max/mean in **mm**. Installed cells are actual manifest neighbours,
+sampled at five points per shared edge and each cell's four corners at zero
+height. The live terrain probes use the near mesh's real loaded heights, all
+15,129 vertices and 492 shared-edge samples per site (nine 1 km chunks at the
+same 25 m LOD). These do not measure mixed-LOD stitching or rendered pixel gaps.
+
+| Sample | Normandy exact residual | Normandy gap | Northern Italy exact residual | Northern Italy gap |
+| --- | ---: | ---: | ---: | ---: |
+| Live near chunks | 39.820 / 14.064 | 11.242 / 7.779 | 42.116 / 15.327 | 29.600 / 18.145 |
+| Installed structure cells | 156.798 / 156.765 | 10.555 / 5.624 | 155.864 / 154.829 | 62.581 / 29.890 |
+| Sampled bounding edges, 2 km | 156.798 / 78.382 | 10.637 / 5.666 | 155.885 / 77.366 | 63.103 / 30.104 |
+| Sampled 8 km blocks | 2508.780 / 1254.109 | 172.557 / 91.601 | 2494.200 / 1238.218 | 1011.764 / 482.552 |
+| Sampled 16 km water/forest/OSM scale | 10035.150 / 5016.432 | 702.930 / 371.526 | 9977.023 / 4952.871 | 4058.367 / 1934.975 |
+| Sampled 64 km DEM tile scale | 160564.792 / 80262.378 | 12494.020 / 6455.002 | 159653.204 / 79234.426 | 66021.723 / 31501.504 |
+
+The bounding-edge row uses the boundary subset for the residual and the
+full regular lattice for the gap, including synthetic neighbours outside
+the bounds. The 400 km sample misses exact ECEF by up to **6.272 km**
+(Normandy) and **6.241 km** (Northern Italy). A unit spanning the entire 4,000 km
+Europe square misses by up to **616.149 km**. The key distinction is error
+relative to *unit size* versus error at adjacent edges: even the 2 km unit has
+about 0.156 m of corner sagitta error, and its Italian edge gap is centimetres.
+Reuse the bundle, not the similarity, at shared edges. Large patches and
+continental layers should remain source rasters initially: sample/reproject
+each render vertex, then page geodetic tiles only where it buys coverage,
+bounded residency or shared sampling. Individually anchored discrete objects
+can retain local similarity transforms.
+
+The scripted 4,096-segment great circle follows geodetic lat/lon on WGS84 at
+zero ellipsoidal height: **833,937.561 m** vs PROJ inverse geodesic
+**833,937.557 m** (+4 mm). True heading **116.50251° → 123.52264°**;
+PROJ's ellipsoidal bearings are **116.491573° → 123.533361°**
+(arrival from the reported back azimuth plus 180°).
+Across **273** render shifts, reconstructing the *same* ECEF point from the
+old/new float frames differs by **0.185/0.060 mm** max/mean, below the 10 mm
+budget. This validates position conversion, not a full AI flight or streamed
+camera replay. A 120 m/s, 240 Hz one-tick tangent step is at most 22.4 nm above
+the sampled ellipsoid due to curvature.
+
+### Flight and performance
+
+The flat `tools/run_gates.sh --jobs 2` run passed **10/10** checks: build/import,
+773 .NET tests, 473 Python tests, licensing, all aircraft take-off goldens,
+mission, formation, strike, gunner and two-client networking. Log:
+`build/gates/20261205-101656/summary.tsv`.
+
+| Normandy Spitfire IX | Reported grid progress | Finish tick | Hash | Surface chord |
+| --- | ---: | ---: | --- | ---: |
+| Flat | 612 m | 5136 | `CA807B7A96EA1777` | — |
+| Globe, radial | 593 m | 5026 | `A887872939739B67` | 593.553 m |
+| Globe, normal control | 611 m | 5134 | `746B782AB2348978` | 611.928 m |
+
+The radial case finishes 19 m and 110 ticks sooner by the rounded legacy
+criterion; changing only the local vertical restores 18 m and 108 ticks. The
+geocentric vertical is about 0.19045° from the WGS84 normal at the airfield
+latitude, giving about 0.03260 m/s² horizontal gravity relative to an
+ellipsoid-level runway. The gear model also uses the local up direction for
+contact forces. A frame change therefore changes both gravity and contact,
+whereas `k = 1.00000743` accounts for only about 5 mm per 612 m. Calculation:
+`python3 -c 'import math; p=math.radians(49.2); f=1/298.257223563; t=p-math.atan((1-f*(2-f))*math.tan(p)); print(math.degrees(t),9.80665*math.sin(t),612/1.00000743)'`.
+The radial test re-anchors at every 240 Hz step (5,026 times); the reported
+ECEF position reconstruction error rounded to `0.000000 mm`. This is not a
+datum or acceleration-error bound. The remaining two-tick normal-control
+difference is not isolated further; curved contact and changed ground
+coordinate sampling still differ from flat.
+
+| Autopilot route | Frame p50/p95 (ms) | Frame samples | Cell load/commit mean (ms) | Far prewarm mesh (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Normandy flat | 6.250 / 6.439 | 1288 | 0.627 / 9.526 | 5.4 |
+| Normandy globe | 6.250 / 6.392 | 1289 | 1.390 / 8.825 | 65.3 |
+| Milan flat | 6.250 / 16.667 | 1031 | 1.122 / 17.024 | 5.4 |
+| Milan globe | 6.250 / 20.833 | 894 | 1.309 / 20.466 | 80.1 |
+
+One run per arm, frame deltas after the first second through the screenshot,
+45 completed cell jobs per run. Load includes file read, decode and staging
+allocation. Commit is summed main-thread work per job across frame slices,
+not a single-frame stall. Far prewarm mesh excludes height sampling but includes
+the globe sea mesh; its roughly order-of-magnitude increase is the clear hotspot.
+The capped p50, concurrent headless gates and differing unmigrated layers mean
+these are smoke measurements, not throughput or release-budget evidence.
+
+### Visual review
+
+Reviewed the downscaled JPEGs in `~/.cache/iron-skies/globe/` at 1000×562.
+`normandy-{flat,globe}.jpg` keep the same field grid, towns and coastline in
+both views. `milan-{flat,globe}.jpg` keep the dense blocks and distant green
+ridges; the lower-left canal is darker/more distinct in flat, consistent with
+the unmigrated detailed waterway. Neither pair shows a wholesale imagery
+offset or empty structure ring. Pixel inspection cannot rule out millimetre
+seams. `normandy-horizon.jpg` is the ordinary capped-range comparison: it
+shows the Channel and the projected coast, but a gray distance band remains
+above the sea and this is not evidence of a physical sea tangent.
+`geometric-horizon.jpg` is the extended 380 km run at spawn 7,945 m AGL
+(8,000 m MSL): across the Channel, more of the opposing shore and a wider
+ocean surface are visible. The gray sky/backdrop band is still visible, so
+the shot is useful for coverage, not a quantitative horizon angle or art
+sign-off. The mesher reported 24,064 far-land vertices and a 72.7 ms prewarm
+build, with approximately 2.36 MiB of land/sea geometry streams.
+
+## Remaining work
+
+**Change approach, then go:** retain WGS84 and reuse existing inputs. Do not
+roll out unit similarities for continuous surfaces or literal central gravity
+as production contact. Indicative developer-days, not measured duration:
+
+1. **2–4 days:** exact shared positions, shared terrain height/LOD samples and
+   seam cross-sections; cache/vectorize the far projection, and repeat paired
+   performance runs uncapped with no concurrent gates.
+2. **3–5 days:** pin and validate the shared EGM2008 grid, convert datum
+   differences in the height stack, and align gear/ground normals, atmosphere
+   and effective normal gravity before rebaselining globe take-offs.
+3. **5–10 days:** prototype paged geodetic DEM and imagery with shared edge
+   truth, then port tile routing, rivers, forests, OSM, static structures and
+   collision. Reuse licensed inputs and preserve repro provenance.
+4. **4–8 days:** use geodetic waypoint IDs at mission/spawn boundaries and an
+   ellipsoidal inverse/direct solver for AI; expose true bearings and geodesic
+   map distances in HUD/compass, with explicit magnetic declination if needed.
+5. **5–10 days:** version ECEF anchored snapshots, replay metadata and telemetry,
+   run globe determinism and multiplayer gates and cross-platform performance
+   checks. Keep the flat goldens and default until release review.
+
+## Changelog
+
+- 2026-12-05 — `1354cf1` — Record the owner decision and prototype gates.
+- 2026-12-05 — `0eba82d` — Add WGS84 geodesy, PROJ checks and the headless probe.
+- 2026-12-05 — `5290a62` — Add opt-in ECEF rendering and solo flight bridge.

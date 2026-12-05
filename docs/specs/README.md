@@ -105,4 +105,6 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0019 — Aileron and rudder trim](0019-all-axis-trim.md) | **done** | flight-model, input, net, UI | Historically fitted aileron/rudder trim with data-gated simulation, versioned replay/net carriage and bindings. |
 | [0020 — Engine sound](0020-engine-sound.md) | **done** | audio, aircraft data, tools | Physics-driven player engine audio, offline rendering and reference comparison. |
 
-Next number: `0021`.
+| [0021 — Round-Earth world](0021-round-earth-world.md) | **active** | world, terrain, simulation boundary | WGS84 migration and opt-in Normandy/northern Italy prototype. |
+
+Next number: `0022`.

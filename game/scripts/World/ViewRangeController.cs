@@ -182,6 +182,13 @@ public sealed class ViewRangeController
             outer = ViewRangeForAltitude(agl);
         }
 
+        if (_terrain.Globe?.ShowHorizon == true)
+        {
+            // At 8 km the sea tangent is beyond the normal weather/LOD cap.
+            outer = FarTerrainLod.HorizonProbeRadiusMeters;
+            _environment.FogEnabled = false;
+        }
+
         if (!force && Math.Abs(outer - _outerMeters) < ChangeThresholdMeters)
         {
             return;
