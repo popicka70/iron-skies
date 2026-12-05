@@ -652,6 +652,7 @@ visibility and a wings-level air start. Distances are horizontal camera offsets.
 | Karlštejn | [Downhill](../media/structures/cz-karlstejn-castle-front.jpg): the Great Tower and stepped ranges appear between trees. | [Across the valley](../media/structures/cz-karlstejn-castle-reverse.jpg): the two upper masses read separately; woodland still screens much of the lower approach. |
 | Kutná Hora St Barbara | [Valley side](../media/structures/cz-kutna-hora-st-barbara-front.jpg): the tent roofs and buttressed choir read over the foreground canopy. | [Town side](../media/structures/cz-kutna-hora-st-barbara-reverse.jpg): the three crests separate from the woodland; the adjacent generic range is blocky. |
 | Olomouc St Wenceslas | [West oblique](../media/structures/cz-olomouc-st-wenceslas-front.jpg): the twin front and the taller south spire stand above the city. | [South oblique](../media/structures/cz-olomouc-st-wenceslas-reverse.jpg): the tall spire and tracery are distinct, with nearby roofs covering part of the base. |
+| Hluboká (trial) | [Front, from the SW](../media/structures/hluboka-front.jpg): the white ringed range, crenellated tower and verdigris roofs read above the town roofs; the gate bay faces the camera and trees screen the lowest wall run. | [SE oblique](../media/structures/hluboka-side.jpg): the round end pavilions and the tower crown separate from the range; the mass reads low from this side and the Vltava bend lies to the right. |
 
 On the [whole bridge from downstream](../media/structures/cz-charles-bridge-front.jpg),
 the pale network deck crosses between the tower sites; the
@@ -669,3 +670,11 @@ behind hills and canopy; enlarging a JPEG crop did not make the result a pass
 at normal framing. Poses (bearing toward the ridge, camera MSL): 310°/272 m,
 275°/570 m and 350°/480 m; aim at east 1,049,625.955 m, north 240,126.820 m,
 altitude 305 m.
+
+The Hluboká [2 km pass](../media/structures/hluboka-2km.jpg) (bearing 20°,
+camera 650 m MSL, aim 430 m) shows the white range and tower as a small light
+mass above the town roofline beside the Vltava; the silhouette is present but
+not distinctive at that distance, consistent with the Prague recognition limit
+above. The close poses are bearing 35.6°/480 m and 305.6°/480 m at 300 m,
+aimed at east 1,079,885.7 m, north 126,171.3 m, altitude 440 m; the game
+placed the model base at 446.7 m MSL.
