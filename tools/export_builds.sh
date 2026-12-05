@@ -8,6 +8,15 @@
 #   * .NET SDK 10
 #
 # Usage: ./tools/export_builds.sh
+#
+# Deliberately NOT isolated with tools/lib/godot_profile.sh, unlike every
+# other Godot-launching tool here:
+#   * Godot finds the export templates under
+#     $XDG_DATA_HOME/godot/export_templates/4.7.2.stable.mono/ — an isolated
+#     user-data root would hide them and every export would fail.
+#   * An export never runs the project's game (no Main.tscn), so it never
+#     reads or writes user://settings.cfg (written by the running game's
+#     GameSettings.Save) — there is no developer profile to protect here.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
