@@ -294,6 +294,7 @@ keep_core_m = 0
 # period buildings carry `historic`/`heritage` and survive the circle.
 [[drop.post_war_estates.site]]
 name = "Narva post-war rebuild"
+fill = false
 lat = 59.37700
 lon = 28.19900
 radius_m = 1300
