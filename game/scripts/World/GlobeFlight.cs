@@ -67,6 +67,19 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
         : -_ground.AtEcef(_position).DepthAt(_position);
     internal Geodetic PositionMsl { get; private set; }
     internal Vec3 PositionEcef => _position;
+    internal Vec3 VelocityEcef => _velocity;
+    internal Quat OrientationEcef => AttitudeIn(new Frame(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ));
+
+    internal void SetNetworkPose(AircraftState state, Vec3 position, Vec3 velocity, Quat orientation)
+    {
+        _position = position;
+        _velocity = velocity;
+        StoreAttitude(new Frame(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ), orientation);
+        _geodetic = FromEcef(position);
+        _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        Publish(state);
+    }
+
     internal Vec3 GridDirectionTo(Vec3 ecef) => _gridFrame.ToLocalVector(ecef - _position);
     internal Vec3 GridNavigationTo(Geodetic point) =>
         GlobeNavigation.RotateHeading(GlobeNavigation.Displacement(PositionMsl, point), -_convergence);

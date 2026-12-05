@@ -158,6 +158,23 @@ public sealed partial class MultiplayerMain : Node3D
     private int _screenshotTicks = 480;
     private bool _screenshotStarted;
     private long _tick;
+    private bool _globe;
+    private bool _globeNetTest;
+    private bool _globeCombatTest;
+    private bool _scriptedNetInput;
+    private bool _telemetry;
+    private double _globeTelemetryTimer;
+    private GlobeFlight? _localGlobe;
+    private GeodeticTerrain? _geographic, _geographicCollision;
+    private double _initialOriginNorth;
+    private long _combatSnapshots, _storeSnapshots;
+    private long _interpolatedFrames;
+    private bool _serverDamage;
+    private double[] _netEngineDamage = [];
+
+    private Transform3D LocalTransform() => _localGlobe is { } flight
+        ? _renderOrigin.Globe!.EcefTransform(flight.OrientationEcef, flight.PositionEcef)
+        : SimBridge.ToGodot(_localSim!.State.Orientation, _localSim.State.Position, _renderOrigin);
 
     public override void _Ready()
     {
@@ -172,6 +189,11 @@ public sealed partial class MultiplayerMain : Node3D
         _serverAddress = ReadOption("--connect") ?? LaunchConfig.Address;
         _serverMode = HasFlag("--server");
         _headlessClient = HasFlag("--headless-client");
+        _globe = HasFlag("--globe");
+        _globeNetTest = _globe && HasFlag("--globe-net-test");
+        _globeCombatTest = _globeNetTest && HasFlag("--globe-net-combat");
+        _scriptedNetInput = _globeNetTest || HasFlag("--net-test-controls");
+        _telemetry = _globe && HasFlag("--telemetry");
         string serverName = ReadOption("--name") ?? "Iron Skies Server";
         if (string.IsNullOrWhiteSpace(serverName))
         {
@@ -197,12 +219,27 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         string theatreId = TheatreCatalog.Resolve(
-            ReadOption("--theatre") ?? LaunchConfig.CurrentTheatre);
-        _map = _serverMode
-            ? TheatreCatalog.LoadTerrainFull(
-                theatreId, out _terrainDirectory, out _terrainOsmPath)
-            : TheatreCatalog.LoadTerrain(
-                theatreId, out _terrainDirectory, out _terrainOsmPath);
+            ReadOption("--theatre") ?? (_globe ? TheatreCatalog.EuropeId : LaunchConfig.CurrentTheatre));
+        GeodeticTerrain.Catalog? catalog = null;
+        if (_globe)
+        {
+            catalog = GeodeticTerrain.Catalog.Load();
+            if (theatreId != TheatreCatalog.EuropeId || catalog is null)
+            {
+                GD.PushError("Multiplayer --globe requires the Europe theatre and its geodetic terrain catalog.");
+                GetTree().Quit(2);
+                return;
+            }
+            _map = _geographic = TheatreCatalog.LoadGlobeTerrain(catalog, out _geographicCollision,
+                out _terrainDirectory, out _terrainOsmPath);
+            _renderOrigin.Globe = new GlobeRender(_map.Meta.Origin, showHorizon: false);
+        }
+        else
+        {
+            _map = _serverMode
+                ? TheatreCatalog.LoadTerrainFull(theatreId, out _terrainDirectory, out _terrainOsmPath)
+                : TheatreCatalog.LoadTerrain(theatreId, out _terrainDirectory, out _terrainOsmPath);
+        }
         _patchManager = _map as MountainPatchManager;
         _riverData = RiverData.Load(
             "res://assets/water/europe-rivers.json", _terrainOsmPath, _map);
@@ -213,11 +250,21 @@ public sealed partial class MultiplayerMain : Node3D
 
         GD.Print($"Theatre: {theatreId}");
         _waterMask = WaterMaskLoader.Load(_map.Meta.WaterMaskFile);
-        _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask));
-        _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"));
-        _definitions = new[] { LoadAircraft("spitfire-mk9"), LoadAircraft("bf109-g6") };
+        RiverData? collisionRivers = _geographicCollision is { } collision
+            ? RiverData.Load("res://assets/water/europe-rivers.json", _terrainOsmPath, collision) : null;
+        _ground = _geographicCollision is { } pages
+            ? GlobeNetworkGround.Create(pages, collisionRivers!, _waterMask).Surface
+            : new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask));
+        if (!_globe)
+            _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"));
+        _definitions = _globe
+            ? [LoadAircraft("spitfire-mk9"), LoadAircraft("bf109-g6"), LoadAircraft("spitfire-mk14"),
+                LoadAircraft("b17g")]
+            : [LoadAircraft("spitfire-mk9"), LoadAircraft("bf109-g6")];
         string requestedAircraft = ReadOption("--aircraft") ?? GameSettings.PlayerAircraft;
-        _localType = requestedAircraft is "bf109" or "bf109-g6" ? (byte)1 : (byte)0;
+        _localType = requestedAircraft is "bf109" or "bf109-g6" ? (byte)1
+            : _globe && requestedAircraft == "spitfire-mk14" ? (byte)2
+            : _globe && requestedAircraft == "b17g" ? (byte)3 : (byte)0;
         _definition = _definitions[_localType];
         // The server owns the loadout (spec 0011 S5b goal 1): it is a per-aircraft
         // data file both sides have, so the client reads the same --loadout for
@@ -226,7 +273,23 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_serverMode)
         {
-            _server = new NetworkServer();
+            Func<GlobeNetworkGround>? groundFactory = null;
+            if (catalog is { } globeCatalog)
+            {
+                Heightmap normandy = Heightmap.Load(TheatreCatalog.Directory(TheatreCatalog.DefaultId));
+                groundFactory = () => GlobeNetworkGround.Create(
+                    new GeodeticTerrain(_map.Meta, globeCatalog, normandy, authoritative: true),
+                    collisionRivers!, _waterMask);
+            }
+            _server = new NetworkServer
+            {
+                GlobeGroundFactory = groundFactory,
+                GlobeOrigin = _map.Meta.Origin,
+                GlobeTest = _globeNetTest,
+                GlobeCombatTest = _globeCombatTest,
+                GlobeTelemetry = _telemetry,
+                MeasureSnapshots = HasFlag("--net-measure"),
+            };
             AddChild(_server);
             WeatherPreset weather = LoadWeatherPreset();
             _server.Start(
@@ -241,7 +304,7 @@ public sealed partial class MultiplayerMain : Node3D
             _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
         }
 
-        _client = new NetworkClient();
+        _client = new NetworkClient { Globe = _globe };
         AddChild(_client);
         _client.WelcomeReceived += OnWelcome;
         _client.SnapshotPacketReceived += OnSnapshotPacket;
@@ -303,12 +366,16 @@ public sealed partial class MultiplayerMain : Node3D
             while (_accumulator >= PhysicsDt && headlessSteps < 8)
             {
                 ApplyLocalWeather();
-                _localSim.Step(aiControls, PhysicsDt);
+                StepLocal(TestControls(aiControls));
                 _accumulator -= PhysicsDt;
                 headlessSteps++;
+                if (_globe)
+                    _tick++;
             }
 
-            _client?.SendControls(aiControls, delta, _lastSnapshotTick);
+            _client?.SendControls(TestControls(aiControls), delta, _lastSnapshotTick);
+            if (_globe)
+                UpdateRenderOrigin();
             return;
         }
 
@@ -322,6 +389,7 @@ public sealed partial class MultiplayerMain : Node3D
             controls = ReadControls();
             _lastControls = controls;
         }
+        controls = TestControls(controls);
         _accumulator += delta;
         int steps = 0;
         while (_accumulator >= PhysicsDt && steps < 8)
@@ -336,7 +404,7 @@ public sealed partial class MultiplayerMain : Node3D
             }
 
             ApplyLocalWeather();
-            _localSim.Step(controls, PhysicsDt);
+            StepLocal(controls);
             _accumulator -= PhysicsDt;
             _tick++;
             steps++;
@@ -345,9 +413,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client?.SendControls(controls, delta, _lastSnapshotTick);
 
         UpdateRenderOrigin();
-        _playerVisual.GlobalTransform = SimBridge.ToGodot(
-            _localSim.State.Orientation, _localSim.State.Position,
-            _renderOrigin);
+        _playerVisual.GlobalTransform = LocalTransform();
         _playerVisual.UpdateFrom(_localSim, delta, controls);
         _storeVisual?.Update(
             _localSim, _playerVisual.GlobalTransform, _renderOrigin, delta,
@@ -367,6 +433,19 @@ public sealed partial class MultiplayerMain : Node3D
         UpdateCamera(delta);
     }
 
+    private Controls TestControls(Controls controls) => !_scriptedNetInput ? controls
+        : new Controls(Throttle: 0.6, GearDown: 0.0, Mixture: 0.9,
+            Fire: _globeCombatTest && _tick < 240 * 2,
+            Release: _globeCombatTest && _tick is >= 480 and < 500);
+
+    private void StepLocal(Controls controls)
+    {
+        if (_localGlobe is { } flight)
+            flight.Step(_localSim!, controls, PhysicsDt);
+        else
+            _localSim!.Step(controls, PhysicsDt);
+    }
+
     public override void _Process(double delta)
     {
         if (_serverMode)
@@ -382,6 +461,11 @@ public sealed partial class MultiplayerMain : Node3D
         // there: terrain chunks (UpdateChunks stops below 0.5 ms remaining),
         // structures, forests, OSM and water streaming starve for the whole session.
         StreamBudget.BeginFrame();
+        if (_telemetry && _localGlobe is { } flight && (_globeTelemetryTimer += delta) >= 1)
+        {
+            _globeTelemetryTimer -= 1;
+            GD.Print("[telemetry] " + GlobeTelemetrySample.Json(flight, _tick, _localId, _renderOrigin.Epoch));
+        }
 
         if (_headlessClient)
         {
@@ -475,12 +559,19 @@ public sealed partial class MultiplayerMain : Node3D
         _hasWelcome = true;
         byte type = (byte)System.Math.Clamp((int)state.AircraftType, 0, _definitions.Length - 1);
         _definition = _definitions[type];
-        _loadout = StoreCatalog.Find(_definition.Id, _loadoutName);
+        string loadoutName = _globe ? _client!.GlobeLoadout : _loadoutName;
+        _loadout = StoreCatalog.Find(_definition.Id, loadoutName);
+        if (_globe && loadoutName.Length > 0 && _loadout is null)
+        {
+            GD.PushError($"Server loadout '{loadoutName}' is not installed for {_definition.Id}.");
+            GetTree().Quit(2);
+            return;
+        }
         _storeHud.Build(_loadout);
 
         var localState = new AircraftState
         {
-            Position = state.Position,
+            Position = _renderOrigin.Globe?.GridAt(GlobeGeodesy.FromEcef(state.Position)) ?? state.Position,
             VelocityEnu = state.Velocity,
             Orientation = state.Orientation,
             AngularVelocityBody = state.AngularVelocity,
@@ -488,11 +579,18 @@ public sealed partial class MultiplayerMain : Node3D
             FuelKg = _definition.FuelMassKg,
         };
 
-        _localSim = new AircraftSimulator(_definition, localState, _ground,
+        if (_globe)
+        {
+            _localGlobe = new GlobeFlight(_map.Meta.Origin, _ground, localState, _definition, airborne: true);
+            _localGlobe.SetNetworkPose(localState, state.Position, state.Velocity, state.Orientation);
+        }
+        _localSim = new AircraftSimulator(_definition, localState, _localGlobe ?? _ground,
             _weatherReceived
                 ? WeatherSeed.DeriveAircraftSeed(_weatherSessionSeed, playerId)
                 : 0xC0FFEE1234UL,
             _obstacles, loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
+        if (_globe)
+            _netEngineDamage = new double[_localSim.EngineCount];
         _localSim.Health = state.Health;
         _localSim.Damage.SetComponents(
             state.EngineDamage / 255.0,
@@ -513,16 +611,21 @@ public sealed partial class MultiplayerMain : Node3D
             _storeVisual.Build(_loadout, StoreCatalog.Catalogue, _definition.Id);
             AddChild(_storeVisual);
             UpdateRenderOrigin(force: true);
-            _playerVisual.GlobalTransform = SimBridge.ToGodot(
-                state.Orientation, state.Position, _renderOrigin);
-            _combat.Bind(_localSim);
-            _terrain.Prewarm(SimBridge.ToGodot(state.Position));
+            _playerVisual.GlobalTransform = LocalTransform();
+            if (!_globe)
+                _combat.Bind(_localSim);
+            _terrain.Prewarm(SimBridge.ToGodot(localState.Position));
             _osm.SetFocus(
-                state.Position.X, state.Position.Y, immediate: true);
-            _camera.GlobalPosition = SimBridge.ToGodot(state.Position, _renderOrigin)
+                localState.Position.X, localState.Position.Y, immediate: true);
+            _camera.GlobalPosition = _playerVisual.GlobalPosition
                 + new Vector3(0, 12, 40);
             _snapCamera = true;
         }
+        if (_headlessClient && _globe)
+            UpdateRenderOrigin(force: true);
+        if (_globe)
+            _renderOrigin.Epoch = 0;
+        _initialOriginNorth = _renderOrigin.North;
 
         GD.Print($"[mp] welcome: player {playerId} at {state.Position}");
 
@@ -535,6 +638,7 @@ public sealed partial class MultiplayerMain : Node3D
             _pendingSnapshotPacket = null;
             OnSnapshotPacket(pending);
         }
+
     }
 
     private void OnSnapshotPacket(byte[] packet)
@@ -550,18 +654,42 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        if (packet[0] == NetProtocol.TypeSnapshot)
+        byte[] wire = packet;
+        if (_globe && !GlobeNetProtocol.TryUnwrap(wire, out packet))
+        {
+            _droppedSnapshotCount++;
+            return;
+        }
+
+        void Accept(NetSnapshot snapshot, bool delta)
+        {
+            if (_globe)
+            {
+                if (snapshot.SelfId != _localId || _snapshotCount > 0 && snapshot.Tick <= _lastSnapshotTick)
+                    return;
+                NetGlobeEntity[] entities = GlobeNetProtocol.ReadEntities(wire, packet.Length, snapshot.Anchor);
+                if (Array.Exists(entities, e => e.Owner != _localId && e.Kind == NetGlobeEntityKind.Round))
+                    _combatSnapshots++;
+                if (Array.Exists(entities, e => e.Kind == NetGlobeEntityKind.Store))
+                    _storeSnapshots++;
+                _combat?.SetNetEntities(entities, _localId);
+            }
+            if (delta)
+                _deltaSnapshotCount++;
+            else
+                _fullSnapshotCount++;
+            ApplySnapshot(snapshot);
+        }
+
+        if (packet[0] is NetProtocol.TypeSnapshot or NetProtocol.TypeSnapshotMulti)
         {
             if (NetProtocol.TryDecodeSnapshot(packet, out NetSnapshot full))
-            {
-                _fullSnapshotCount++;
-                ApplySnapshot(full);
-            }
+                Accept(full, delta: false);
 
             return;
         }
 
-        if (packet[0] != NetProtocol.TypeSnapshotDelta
+        if (packet[0] is not (NetProtocol.TypeSnapshotDelta or NetProtocol.TypeSnapshotDeltaMulti)
             || !NetProtocol.TryReadDeltaBaseline(packet, out uint baselineTick)
             || !_snapshotHistory.TryGetValue(baselineTick, out NetSnapshot? baseline))
         {
@@ -571,10 +699,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         if (NetProtocol.TryDecodeSnapshotDelta(packet, baseline, out NetSnapshot delta))
-        {
-            _deltaSnapshotCount++;
-            ApplySnapshot(delta);
-        }
+            Accept(delta, delta: true);
         else
         {
             _droppedSnapshotCount++;
@@ -618,7 +743,7 @@ public sealed partial class MultiplayerMain : Node3D
             {
                 ReconcileLocal(state);
             }
-            else if (!_headlessClient)
+            else if (!_headlessClient || _globe)
             {
                 UpdateRemote(state);
             }
@@ -638,8 +763,16 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         AircraftState state = _localSim.State;
-        double error = (server.Position - state.Position).Length;
-        if (error > 30.0)
+        if (_localGlobe is { } globe)
+        {
+            double blend = (server.Position - globe.PositionEcef).Length > 30.0 ? 1 : 0.25;
+            globe.SetNetworkPose(state, Lerp(globe.PositionEcef, server.Position, blend),
+                Lerp(globe.VelocityEcef, server.Velocity, blend),
+                Quat.Nlerp(globe.OrientationEcef, server.Orientation, blend));
+            state.AngularVelocityBody = Lerp(state.AngularVelocityBody, server.AngularVelocity, blend);
+            _serverDamage |= server.Health < _definition.StructuralHealth - 1;
+        }
+        else if ((server.Position - state.Position).Length > 30.0)
         {
             state.Position = server.Position;
             state.VelocityEnu = server.Velocity;
@@ -662,6 +795,12 @@ public sealed partial class MultiplayerMain : Node3D
             server.ControlDamage / 255.0,
             server.FuelDamage / 255.0);
         _localSim.Damage.SetFire(server.Fire / 255.0);
+        if (_globe && server.EngineDamagePerEngine.Length == _netEngineDamage.Length)
+        {
+            for (int i = 0; i < _netEngineDamage.Length; i++)
+                _netEngineDamage[i] = server.EngineDamagePerEngine[i] / 255.0;
+            _localSim.Damage.SetEngineComponents(_netEngineDamage);
+        }
     }
 
     private void UpdateRemote(NetPlayerState state)
@@ -759,8 +898,8 @@ public sealed partial class MultiplayerMain : Node3D
         remote.Smoke = smoke;
     }
 
-    private static string RemoteTypeName(byte aircraftType) =>
-        aircraftType == 1 ? "bf109-g6" : "spitfire-mk9";
+    private string RemoteTypeName(byte aircraftType) =>
+        _definitions[Math.Clamp((int)aircraftType, 0, _definitions.Length - 1)].Id;
 
     private void RemoveStaleRemotes()
     {
@@ -810,12 +949,14 @@ public sealed partial class MultiplayerMain : Node3D
 
             Vec3 position = Lerp(remote.Previous.Position, remote.Current.Position, alpha);
             Quat orientation = Quat.Nlerp(remote.Previous.Orientation, remote.Current.Orientation, alpha);
+            if (_globeNetTest && alpha is > 0 and < 1)
+                _interpolatedFrames++;
             double rpm = remote.Previous.Rpm + (remote.Current.Rpm - remote.Previous.Rpm) * alpha;
             double flap = remote.Previous.Flap + (remote.Current.Flap - remote.Previous.Flap) * alpha;
             double gear = remote.Previous.Gear + (remote.Current.Gear - remote.Previous.Gear) * alpha;
 
-            visual.GlobalTransform = SimBridge.ToGodot(
-                orientation, position, _renderOrigin);
+            visual.GlobalTransform = _renderOrigin.Globe?.EcefTransform(orientation, position)
+                ?? SimBridge.ToGodot(orientation, position, _renderOrigin);
             visual.UpdateExternal(rpm, flap, gear, delta);
 
             double healthFraction = remote.MaxHealth > 0.0
@@ -882,7 +1023,11 @@ public sealed partial class MultiplayerMain : Node3D
 
         _worldRoot = new Node3D { Name = "WorldRoot" };
         AddChild(_worldRoot);
-        _terrain = new TerrainWorld();
+        _terrain = new TerrainWorld
+        {
+            Globe = _renderOrigin.Globe, GeographicTerrain = _geographic,
+            GeographicCollision = _geographicCollision,
+        };
         _terrain.Build(_map, _terrainDirectory, _patchManager, _waterMask);
         _terrain.SetRenderOrigin(_renderOrigin);
         if (_sun is not null)
@@ -893,23 +1038,26 @@ public sealed partial class MultiplayerMain : Node3D
                 new Color(0.15f, 0.32f, 0.62f), new Color(0.68f, 0.76f, 0.84f));
         }
         _worldRoot.AddChild(_terrain);
-        _osm = new OsmDetail();
+        _osm = new OsmDetail { Globe = _renderOrigin.Globe };
         _osm.Build(_map, _terrainOsmPath);
         _worldRoot.AddChild(_osm);
         var airfield = new Airfield();
-        airfield.Build(_map);
+        airfield.Build(_geographicCollision ?? _map);
         _worldRoot.AddChild(airfield);
+        if (_renderOrigin.Globe is { } globe)
+            airfield.ProjectRunway(globe);
         var clouds = new Cloudscape();
         clouds.Build();
         _worldRoot.AddChild(clouds);
 
-        var rivers = new RiverNetwork();
+        var rivers = new RiverNetwork { Globe = _renderOrigin.Globe };
         _worldRoot.AddChild(rivers);
         rivers.Build(_map, _riverData, _terrain.WaterMaterial);
-        _terrain.Prewarm(new Vector3(0.0f, (float)_map.HeightAt(0, 6000) + 1500.0f, -6000.0f));
+        if (!_globe)
+            _terrain.Prewarm(new Vector3(0.0f, (float)_map.HeightAt(0, 6000) + 1500.0f, -6000.0f));
 
         _playerVisual = new AircraftVisual();
-        _playerVisual.Build(_localType == 1 ? "bf109-g6" : "spitfire-mk9",
+        _playerVisual.Build(_definition.Id,
             _localType == 1
             ? new Color(0.42f, 0.44f, 0.42f)
             : new Color(0.20f, 0.27f, 0.17f));
@@ -923,9 +1071,14 @@ public sealed partial class MultiplayerMain : Node3D
         AddChild(_audio);
         _audio.Build(HasFlag("--profile-engine-audio"));
 
-        _combat = new CombatVisual();
+        _combat = new CombatVisual { Globe = _renderOrigin.Globe };
         _combat.Build();
         _worldRoot.AddChild(_combat);
+        if (_globe)
+        {
+            _combat.TopLevel = true;
+            _combat.GlobalTransform = Transform3D.Identity;
+        }
 
         _camera = new Camera3D
         {
@@ -1384,9 +1537,14 @@ public sealed partial class MultiplayerMain : Node3D
             _worldRoot.Position = _renderOrigin.WorldNodePosition;
         }
 
+        if (_renderOrigin.Globe is { } globe)
+        {
+            globe.Rebase(_renderOrigin.East, _renderOrigin.North);
+            _snapCamera = true;
+        }
         _terrain?.SetRenderOrigin(_renderOrigin);
 
-        if (changed && _camera is not null)
+        if (!_globe && changed && _camera is not null)
         {
             _camera.GlobalPosition += new Vector3(
                 (float)(oldEast - _renderOrigin.East),
@@ -1611,6 +1769,10 @@ public sealed partial class MultiplayerMain : Node3D
         // clients build the world and report real counts.
         GD.Print($"[stream-count] terrainChunks={_terrain?.ResidentChunks ?? 0} " +
                  $"osmTiles={_osm?.ResidentTiles ?? 0} osmBuilt={_osm?.BuiltTiles ?? 0}");
+        if (_globeNetTest)
+            GD.Print($"[globe-net-test] originEpoch={_renderOrigin.Epoch} roundSnapshots={_combatSnapshots} " +
+                     $"storeSnapshots={_storeSnapshots} serverDamage={_serverDamage} " +
+                     $"cellShiftN={_renderOrigin.North - _initialOriginNorth:F0} interpolated={_interpolatedFrames}");
 
         ServerProcessManager.Instance?.Stop();
         GetTree().Quit();
@@ -1765,7 +1927,7 @@ public sealed partial class MultiplayerMain : Node3D
         _localSim.WindVelocityEnu = _weatherPreset.WindAt(agl);
         _localSim.TurbulenceIntensity = _weatherPreset.TurbulenceAt(agl);
         // Water ripples follow the same surface wind (visual only).
-        _terrain.SetWind(
+        _terrain?.SetWind(
             _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
     }
 
