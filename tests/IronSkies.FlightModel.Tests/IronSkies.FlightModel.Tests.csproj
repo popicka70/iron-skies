@@ -42,6 +42,8 @@
          the release/jettison mirror can be unit-tested against the real StoreSystem. -->
     <Compile Include="..\..\game\scripts\StoreHudState.cs" Link="StoreHudState.cs" />
     <Compile Include="..\..\game\scripts\FixedStepClock.cs" Link="FixedStepClock.cs" />
+    <Compile Include="..\..\game\scripts\EngineSoundData.cs" Link="EngineSoundData.cs" />
+    <Compile Include="..\..\game\scripts\EngineSynth.cs" Link="EngineSynth.cs" />
     <Compile Include="..\..\game\scripts\LauncherCommandLine.cs" Link="LauncherCommandLine.cs" />
     <Compile Include="..\..\game\scripts\LauncherNavigation.cs" Link="LauncherNavigation.cs" />
     <Compile Include="..\..\game\scripts\StartLocationResolver.cs" Link="StartLocationResolver.cs" />

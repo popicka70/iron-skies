@@ -1,0 +1,184 @@
+using System.Diagnostics;
+using System.Globalization;
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.Game;
+
+const int rate = EngineSynth.Rate;
+const int block = rate / 60;
+const double dt = block / (double)rate;
+var roster = "game/assets/aircraft";
+
+switch (args)
+{
+    case ["render", var output]:
+        Directory.CreateDirectory(output);
+        foreach (string dir in Directory.GetDirectories(roster).Order())
+        {
+            if (!File.Exists(Path.Combine(dir, "aircraft.json")))
+                continue;
+            string id = Path.GetFileName(dir);
+            var (data, aircraft) = Read(id);
+            for (int view = 0; view < 2; view++)
+            {
+                bool cockpit = view == 1;
+                using var wav = new WaveFile(Path.Combine(output, $"{id}-{(cockpit ? "cockpit" : "chase")}.wav"), rate * 16);
+                var synth = Create(data, aircraft);
+                for (int offset = 0; offset < rate * 16; offset += block)
+                {
+                    double t = offset / (double)rate;
+                    double spool = data[0]!.IsJet
+                        ? Ease(t, 0, 4) * (1 - 0.58 * Ease(t, 12, 16))
+                        : 0.63 * Ease(t, 2, 6) + 0.37 * Ease(t, 8, 12) - 0.8 * Ease(t, 12.5, 16);
+                    double load = 0.12 + 0.37 * Ease(t, 2, 6) + 0.48 * Ease(t, 6, 11) - 0.85 * Ease(t, 12.4, 12.6);
+                    double speed = 140 * Ease(t, 3, 12);
+                    synth.SetEnvironment(speed, cockpit, dt);
+                    for (int j = 0; j < data.Length; j++)
+                    {
+                        var engine = aircraft.EngineUnits[j];
+                        double idle = data[j]!.IsJet ? 0 : engine.IdleRpm;
+                        double rpm = idle + (Math.Max(engine.MaxRpm, engine.TakeoffRpm) - idle) * spool;
+                        synth.SetEngine(j, new(rpm, load), speed, 5200 * Ease(t, 7, 12), dt);
+                    }
+                    for (int i = 0; i < block; i++)
+                    {
+                        synth.Next(out float left, out float right);
+                        wav.Frame(left, right);
+                    }
+                }
+            }
+            Console.WriteLine(id);
+        }
+        return 0;
+    case ["tone", var id, var prefix, var rpmText, var loadText, var speedText, var altitudeText]:
+    {
+        var (data, aircraft) = Read(id);
+        double rpm = Number(rpmText), load = Number(loadText), speed = Number(speedText), altitude = Number(altitudeText);
+        var synth = Create(data, aircraft);
+        using var physical = new WaveFile(prefix + "-physical.wav", rate * 4);
+        using var legacy = new WaveFile(prefix + "-legacy.wav", rate * 4);
+        double prop = 0, fire = 0, filtered = 0;
+        uint noise = 0x9E3779B9u;
+        for (int offset = 0; offset < rate * 4; offset += block)
+        {
+            Set(synth, data.Length, rpm, load, speed, altitude);
+            for (int i = 0; i < block; i++)
+            {
+                synth.Next(out float left, out float right);
+                physical.Frame(left, right);
+
+                // The original EngineAudio signal at steady input: equal-RPM voices are phase-locked.
+                prop = Wrap(prop + Math.Max(10, rpm / 60 * 3) / rate);
+                fire = Wrap(fire + Math.Max(15, rpm / 60 * 6) / rate);
+                noise ^= noise << 13;
+                noise ^= noise >> 17;
+                noise ^= noise << 5;
+                filtered += (noise / (double)uint.MaxValue * 2 - 1 - filtered) * 0.06;
+                double tone = (0.55 * Sin(prop) + 0.22 * Sin(2 * prop) + 0.20 * Sin(fire) + 0.08 * Sin(2 * fire))
+                    * (0.04 + 0.24 * load) + filtered * (0.015 + 0.11 * Math.Min(1, speed / 160));
+                legacy.Frame((float)tone, (float)tone);
+            }
+        }
+        return 0;
+    }
+    case ["bench"]:
+        foreach (string id in new[] { "spitfire-mk9", "me262-a1a", "lancaster-b1" })
+        {
+            var (data, aircraft) = Read(id);
+            var synth = Create(data, aircraft);
+            double sum = 0;
+            double[] ms = new double[1200];
+            double[] refill = new double[300];
+            WarmOrMeasure(300, block, null);
+            WarmOrMeasure(ms.Length, block, ms);
+            WarmOrMeasure(refill.Length, 4096, refill);
+            Array.Sort(ms);
+            Array.Sort(refill);
+            Console.WriteLine($"{id}: 735 samples p50={ms[ms.Length / 2]:F3} ms p95={ms[ms.Length * 95 / 100]:F3} ms; "
+                + $"4096 samples p95={refill[refill.Length * 95 / 100]:F3} ms; checksum={sum:F3}");
+
+            void WarmOrMeasure(int batches, int frames, double[]? timings)
+            {
+                long allocated = GC.GetAllocatedBytesForCurrentThread();
+                for (int n = 0; n < batches; n++)
+                {
+                    long then = Stopwatch.GetTimestamp();
+                    Set(synth, data.Length, aircraft.MaxRpm * (0.75 + 0.2 * n / batches), 0.86, 95, 4000);
+                    for (int i = 0; i < frames; i++)
+                    {
+                        synth.Next(out float left, out float right);
+                        sum += left + right;
+                    }
+                    if (timings is not null)
+                        timings[n] = Stopwatch.GetElapsedTime(then).TotalMilliseconds;
+                }
+                if (timings is not null && GC.GetAllocatedBytesForCurrentThread() != allocated)
+                    throw new InvalidOperationException("The synthesis loop allocated memory.");
+            }
+        }
+        return 0;
+    default:
+        Console.Error.WriteLine("From the repo root: dotnet run -c Release --project tools/audio -- "
+            + "render OUT | tone ID PREFIX RPM LOAD SPEED_M_S ALT_M | bench");
+        return 2;
+}
+
+(EngineSoundData?[], AircraftDefinition) Read(string id)
+{
+    string dir = Path.Combine(roster, id);
+    string json = File.ReadAllText(Path.Combine(dir, "aircraft.json"));
+    var aircraft = AircraftLoader.Parse(json, File.ReadAllText(Path.Combine(dir, "aero.csv")));
+    var data = EngineSoundData.Parse(json, aircraft.EngineCount);
+    if (data.Any(item => item is null))
+        throw new InvalidDataException($"{id}: no engineSound authored for at least one engine.");
+    return (data, aircraft);
+}
+
+static EngineSynth Create(EngineSoundData?[] data, AircraftDefinition aircraft) =>
+    new(data, aircraft.EngineUnits.Select(e => e.PropellerDiameterM).ToArray(),
+        aircraft.EngineUnits.Select(e => Math.Clamp(e.PositionBody.Y / 13, -0.55, 0.55)).ToArray());
+
+static void Set(EngineSynth synth, int count, double rpm, double load, double speed, double altitude)
+{
+    synth.SetEnvironment(speed, false, dt);
+    for (int j = 0; j < count; j++)
+        synth.SetEngine(j, new(rpm, load), speed, altitude, dt);
+}
+
+static double Number(string text) => double.Parse(text, CultureInfo.InvariantCulture);
+static double Wrap(double phase) => phase - Math.Floor(phase);
+static double Sin(double phase) => Math.Sin(Math.Tau * phase);
+static double Ease(double t, double a, double b)
+{
+    double x = Math.Clamp((t - a) / (b - a), 0, 1);
+    return x * x * (3 - 2 * x);
+}
+
+sealed class WaveFile : IDisposable
+{
+    private readonly BinaryWriter _file;
+
+    public WaveFile(string path, int frames)
+    {
+        _file = new BinaryWriter(File.Create(path));
+        _file.Write("RIFF"u8);
+        _file.Write(36 + frames * 4);
+        _file.Write("WAVEfmt "u8);
+        _file.Write(16);
+        _file.Write((short)1);
+        _file.Write((short)2);
+        _file.Write(EngineSynth.Rate);
+        _file.Write(EngineSynth.Rate * 4);
+        _file.Write((short)4);
+        _file.Write((short)16);
+        _file.Write("data"u8);
+        _file.Write(frames * 4);
+    }
+
+    public void Frame(float left, float right)
+    {
+        _file.Write((short)Math.Round(Math.Clamp(left, -1, 1) * short.MaxValue));
+        _file.Write((short)Math.Round(Math.Clamp(right, -1, 1) * short.MaxValue));
+    }
+
+    public void Dispose() => _file.Dispose();
+}
