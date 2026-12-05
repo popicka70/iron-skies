@@ -1,0 +1,14 @@
+# R24 (spec 0010). Geometry anchors are from the pinned Hungary/Slovakia
+# extracts. See docs/art/landmark-references.md for period and dimensional
+# references and for the Fishermen's Bastion fit explanation.
+
+[[landmark]]
+id = "matthias-bastion"
+name = "Matthias Church and Fishermen's Bastion"
+kind = "church"
+source = "osm"
+osm = "way/37135081"
+height_m = 27 # Nave ridge of the 1874-96 Schulek rebuild.
+west_towers_m = 76.6 # Spired tower apex; OSM way/1547492585 height 76.57 m.
+model = "matthias-bastion"
+model_heading_deg = 52 # +X towards the apse (ring long edge bears 51.9 deg).
