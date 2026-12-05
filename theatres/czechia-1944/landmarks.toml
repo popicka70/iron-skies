@@ -205,6 +205,18 @@ model = "pernstejn-castle"
 model_heading_deg = 68.4 # +X along the envelope's long edge.
 
 [[landmark]]
+id = "krumlov-castle"
+name = "Cesky Krumlov Castle"
+kind = "castle"
+source = "osm"
+osm = "way/797155316" # The whole castle-hill ring; the model extrudes it as
+# a podium and carries the tower and the courtyard ranges on it.
+height_m = 13.6 # Dolni hrad eaves above the hill terrace.
+keep_m = 54.5 # Tower apex (OSM height tag on way/39231600).
+model = "krumlov-castle"
+model_heading_deg = 239.8 # +X along the ring's long edge (bearing 239.8 deg).
+
+[[landmark]]
 id = "hluboka-castle"
 name = "Hluboká Castle"
 kind = "castle"
