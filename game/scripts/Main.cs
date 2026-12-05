@@ -5615,7 +5615,7 @@ public partial class Main : Node3D
 
         _audio = new EngineAudio();
         AddChild(_audio);
-        _audio.Configure(_definition, HasUserFlag("--legacy-engine-audio"));
+        _audio.Configure(_definition, HasUserFlag("--legacy-engine-audio"), HasUserFlag("--engine-roar-off"));
         _audio.Build(HasUserFlag("--profile-engine-audio"));
     }
 

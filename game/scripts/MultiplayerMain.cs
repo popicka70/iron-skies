@@ -507,7 +507,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
         if (!_headlessClient)
         {
-            _audio.Configure(_definition, HasFlag("--legacy-engine-audio"));
+            _audio.Configure(_definition, HasFlag("--legacy-engine-audio"), HasFlag("--engine-roar-off"));
             _playerVisual.Visible = true;
             _storeVisual = new StoreVisual();
             _storeVisual.Build(_loadout, StoreCatalog.Catalogue, _definition.Id);

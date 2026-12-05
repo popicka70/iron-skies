@@ -46,7 +46,7 @@
   "propwashTailFactor": 0.0,
   "idleRpm": 600,
   "maxRpm": 2700,
-  "engineSound": { "layout": "radial18", "cylinders": 18, "displacementL": 46.0, "exhaust": "turbo", "propRatio": 0.5, "blades": 4, "boostDrive": "gear", "boostStages": 1, "boostRatios": [7.6], "boostVanes": 15, "turboMaxRpm": 22000 },
+  "engineSound": { "layout": "radial18", "cylinders": 18, "displacementL": 46.0, "exhaust": "turbo", "outletCount": 1, "outletDiameterM": 0.105, "outletNote": "Single effective turbo outlet, including bypass flow; estimated equivalent diameter.", "propRatio": 0.5, "blades": 4, "boostDrive": "gear", "boostStages": 1, "boostRatios": [7.6], "boostVanes": 15, "turboMaxRpm": 22000 },
   "rpmLagSeconds": 1.5,
   "maxManifoldPressureInHg": 56.0,
   "boostLimitSeconds": 300,

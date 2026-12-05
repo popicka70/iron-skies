@@ -67,8 +67,36 @@ starter sequence. See [Smithsonian 004B data](https://collections.si.edu/search/
 [Meher-Homji, ASME 96-GT-457](https://asmedigitalcollection.asme.org/GT/proceedings/GT1996/78736/V002T02A012/243813),
 and [Lighthill, 1952](https://doi.org/10.1098/rspa.1952.0060).
 
+**Piston exhaust roar (0020 follow-up).** For a four-stroke engine, the mean exhaust
+mass flow is approximated by `displacement × RPM/120 × VE × charge density`.
+We use VE = 0.85 and ideal-gas charge density from the live absolute manifold
+pressure (MAP) at an assumed 330 K. Divide the mass flow by the total outlet area
+`N × πD²/4` and ideal-gas exhaust density at local standard-atmosphere pressure
+and 900 K. The result is an effective exit velocity `U`, not valve blowdown CFD:
+fuel mass, hot-gas temperature changes, backpressure, choking and wastegate split
+are not solved. Offline renders estimate MAP from the existing 12 inHg-to-rated
+load scale and use the same synthesis.
+
+Each equivalent outlet contributes to a shared per-engine mixing-noise hump at
+`f_peak = 0.2 × U/D`; independent equal-area outlet powers sum, so a single noise
+filter per voice uses gain proportional to `√(N × πD²/4)`. The Strouhal value comes
+from [NASA's subsonic round-jet measurements](https://ntrs.nasa.gov/citations/19790050524).
+A broad band-pass and upper roll-off approximate the rising and falling sides of
+[jet mixing-noise spectra](https://ntrs.nasa.gov/citations/20130012213) (`f²` and
+`f⁻⁴` power asymptotes in this approximation, not universal exponents).
+[Lighthill's low-Mach jet scaling](https://doi.org/10.1098/rspa.1952.0060) motivates
+`U⁸` power (`U⁴` amplitude) below a soft ceiling; a separate load factor and
+combustion state reduce idle and extinguish the roar on fuel cut. The existing
+per-cylinder hard-pulse table gates the noise at the authored firing intervals,
+including coincident Sabre pulses. Radial stubs have less pronounced modulation
+than exposed V12s; collector rings and flame dampers smooth and attenuate it
+further. A turbo transmits 24% of the stub amplitude at equal velocity, load and
+area. No new propeller noise was needed to improve the five piston references;
+the existing propeller layer and both Jumo 004 jet voices are unchanged.
+
 **Listener.** Chase keeps the open mix. Cockpit fades to a low-pass airframe/canopy
-path (680 Hz pole plus direct leakage). Engines are panned separately by station and
+path (680 Hz pole plus direct leakage) and passes only 38% of the open exhaust roar
+into that path. Engines are panned separately by station and
 mixed with independent phases and a ±0.3% presentation-only offset, so the Mosquito
 and Lancaster beat even when the underlying engine RPMs are identical. Remote
 aircraft, propagation distance, observer directivity, canopy position and Doppler are
@@ -85,6 +113,17 @@ exact collector plumbing. `≈` identifies transferred/provisional acoustic valu
 measurements of the specific installation. Vane counts (12–16), most shift heights,
 the jet's representative 32-blade compressor order, transfer functions and gains are
 authored assumptions unless noted.
+
+Piston profiles also give `outletCount`, equal-area `outletDiameterM` and an
+`outletNote` per installation. The late Merlin IX has [six fishtail stubs per bank](https://www.liquisearch.com/supermarine_spitfire_late_merlin_powered_variants/variants/features_of_late_merlin_powered_spitfires);
+its 36 mm equivalent diameter is an estimate. For scale,
+[NACA's different Merlin XLV test installation](https://digital.library.unt.edu/ark:/67531/metadc62472/)
+used one nozzle per port, each 1.8 in² (38.5 mm equivalent diameter); that is not
+a dimension for the Mk IX. All authored diameters are acoustic estimates rather than
+measurements. Grouped installations model effective exits rather than reconstruct
+all their ports or ducts. At standard sea-level pressure, the two math test cases
+are **203.37 m/s and 1,129.84 Hz** (Mk IX at 2,850 RPM, 50 inHg) and
+**155.32 m/s and 796.52 Hz** (Bf 109 G-6 at 2,760 RPM, 35 inHg).
 
 | Aircraft (count) | Examined engine; installation | Mechanical sources |
 | --- | --- | --- |
@@ -111,28 +150,36 @@ authored assumptions unless noted.
 From the repo root (`.NET 10`; comparison additionally needs FFmpeg, NumPy and Matplotlib):
 
 ```sh
-cache="$HOME/.cache/iron-skies/engine-sound"
+cache="$HOME/.cache/iron-skies/engine-roar"
+refs="$HOME/.cache/iron-skies/engine-sound/refs"
 dotnet test --filter FullyQualifiedName~EngineSoundTests
 dotnet run -c Release --project tools/audio -- render "$cache/wavs"
 dotnet run -c Release --project tools/audio -- bench
-python3 tools/audio/compare.py "$cache" --fetch
+python3 tools/audio/compare.py "$cache" --refs "$refs"
 ```
 
-The 52 stereo sweeps are `<aircraft-id>-chase.wav` and `<aircraft-id>-cockpit.wav`
-for the 26 flyable types, 16 seconds each. Start with `spitfire-mk9-chase.wav` versus
-`fw190-a8-chase.wav` (smooth V12 vs. radial), then `tempest-v-chase.wav`,
-`p47d-25-chase.wav`, `b25j-chase.wav`, and `me262-a1a-chase.wav`. Compare the cockpit
-variant of each; headphones make the twins' stereo spread easier to hear. The piston
-examples accelerate, raise load separately, reach the boost changeover where fitted, and
-close throttle. The jet sweeps up from zero shaft speed. Source recordings and comparison
-WAVs remain under `$cache/refs` and `$cache/comparison`.
+For a fresh reference cache, omit `--refs "$refs"` and add `--fetch`.
 
-In game, run the same aircraft twice with and without `--legacy-engine-audio`. For example:
+The 52 stereo sweeps are `<aircraft-id>-chase.wav` and `<aircraft-id>-cockpit.wav`
+for the 26 flyable types, 16 seconds each. Start with `spitfire-mk9-chase.wav` and
+`spitfire-mk9-cockpit.wav` for rasp and muffling. Compare `bf109-g6-chase.wav`,
+`fw190-a8-chase.wav` and `b25j-chase.wav` for V12 vs. radial, then
+`p47d-25-chase.wav` and `lancaster-b1-chase.wav` for turbo and damper attenuation.
+Headphones make the twins' stereo spread easier to hear. The piston
+examples accelerate, raise load separately, reach the boost changeover where fitted, and
+close throttle. The jet sweeps up from zero shaft speed. The comparison WAVs
+(`-legacy`, `-0020`, `-physical`) are under `$cache/comparison`. Append
+`--engine-roar-off` to the offline `render` command for roar-free sweeps in a separate
+output directory.
+
+In game, `--engine-roar-off` selects the merged 0020 sound without the new layer.
+`--legacy-engine-audio` still selects the older generic oscillator and takes precedence
+if both are present. Run the same aircraft under the same conditions:
 
 ```sh
 XDG_DATA_HOME="$cache/xdg" godot --path game scenes/Main.tscn -- \
   --aircraft spitfire-mk9 --start-location airfield
-# Add --legacy-engine-audio after the separator for the baseline.
+# Add --engine-roar-off or --legacy-engine-audio after the separator for the two baselines.
 ```
 
 Toggle cockpit/chase with the bound view-cycle control. Leave aircraft and conditions the
@@ -164,7 +211,7 @@ with confirmed synchronised engine sound and usable licensing was identified.
 
 ### Harmonic peak positions
 
-Values are Hz as **predicted → recording / legacy / calibrated**. Four peaks use the
+Values are Hz as **predicted → recording / legacy / 0020 / with roar**. Four peaks use the
 mechanics above: blade pass, second blade pass, firing, and mechanical blower. A dash
 means no peak above the script's local-background and relative-energy thresholds
 within ±3.5% or 5 Hz (whichever is larger). Peaks can overlap unrelated orders; a small
@@ -173,50 +220,51 @@ and 75% overlap (2.69 Hz bins). The GE rotor speeds and blade counts are not inf
 
 | Reference | Prop | 2× prop | Firing | Mechanical blower |
 | --- | --- | --- | --- | --- |
-| Merlin | 90.6 → 92 / — / 92 | 181.2 → 180 / — / 180 | 285 → — / 285 / 285 | 4,400 → — / — / 4,401 |
-| DB 605 | 81.8 → — / — / 81 | 163.6 → 164 / — / 164 | 276 → — / 277 / 277 | 3,907 → — / — / 3,908 |
-| BMW 801 | 58.7 → — / — / 59 | 117.4 → 118 / — / 118 | 253.8 → — / — / 253 | 2,573 → — / — / 2,573 |
-| R-2800 | 83.3 → 83 / — / 83 | 166.6 → 167 / — / 167 | 375 → 369 / — / 374 | 4,750 → — / — / 4,751 |
-| R-2600 | 74.5 → 75 / — / 75 | 149 → 151 / — / 148 | 309.2 → 301 / — / 299 | 4,365 → — / — / 4,352 |
+| Merlin | 90.6 → 92 / — / 92 / 92 | 181.2 → 180 / — / 180 / 180 | 285 → — / 285 / 285 / 285 | 4,400 → — / — / 4,401 / 4,401 |
+| DB 605 | 81.8 → — / — / 81 / 81 | 163.6 → 164 / — / 164 / 164 | 276 → — / 277 / 277 / 277 | 3,907 → — / — / 3,908 / 3,906 |
+| BMW 801 | 58.7 → — / — / 59 / 59 | 117.4 → 118 / — / 118 / 118 | 253.8 → — / — / 253 / 253 | 2,573 → — / — / 2,573 / 2,573 |
+| R-2800 | 83.3 → 83 / — / 83 / 83 | 166.6 → 167 / — / 167 / 167 | 375 → 369 / — / 374 / 374 | 4,750 → — / — / 4,751 / 4,751 |
+| R-2600 | 74.5 → 75 / — / 75 / 75 | 149 → 151 / — / 148 / 148 | 309.2 → 301 / — / 299 / 299 | 4,365 → — / — / 4,352 / 4,352 |
 | Jet proxy | — | — | — | Jumo estimates: compressor 4,267 and turbine 8,133; not validated by the GE recording |
 
 ### Spectral distance and envelope
 
 Hellinger distance on normalised one-sixth-octave power, 0 = identical spectrum
-and 1 = disjoint power distributions. Compare **legacy → initial physical →
-calibrated**; the initial values used the synth at `ac7d643` on the same windows.
-The power centroid (35–12,000 Hz) is **recording / legacy / calibrated**, in Hz.
-The last column gives the coefficient of variation of 5 ms RMS and the strongest
-2–45 Hz envelope feature, for **recording / calibrated**. For a flyby that includes
-changing distance or direction, those envelope statistics are not an isolated lope test.
+and 1 = disjoint power distributions. Each synthesis column lists **35–1,600 Hz
+distance / 35–12,000 Hz distance · power centroid (Hz) · envelope CV @ Hz**.
+The centroid uses the wide band. The envelope reports the coefficient of
+variation of 5 ms RMS and its strongest feature from 2–45 Hz; flyby dynamics
+confound it as a measure of engine lope.
 
-| Reference | 35–1,600 Hz distance | 35–12,000 Hz distance | Centroid (Hz) | Envelope CV @ Hz |
+| Reference | Recording centroid · envelope | Legacy | 0020 | With roar |
 | --- | --- | --- | --- | --- |
-| Merlin | .868 → .795 → .744 | .879 → .814 → .759 | 966 / 204 / 245 | .38 @ 15.0 / .30 @ 19.3 |
-| DB 605 | .878 → .764 → .641 | .878 → .763 → .639 | 515 / 197 / 257 | .26 @ 31.0 / .34 @ 36.8 |
-| BMW 801 | .885 → .770 → .579 | .887 → .771 → .582 | 387 / 153 / 154 | .10 @ 39.0 / .39 @ 18.8 |
-| R-2800 | .799 → .495 → .466 | .828 → .581 → .535 | 1,130 / 177 / 224 | .21 @ 4.5 / .27 @ 33.8 |
-| R-2600 | .912 → .663 → .601 | .941 → .773 → .726 | 2,833 / 188 / 238 | .07 @ 14.3 / .39 @ 11.0 |
-| GE jet proxy | .828 → .285 → .316 | .844 → .436 → .430 | 1,478 / 563 / 2,788 | .18 @ 2.5 / .14 @ 25.5 |
+| Merlin | 966 · .38 @ 15.0 | .868 / .879 · 204 · .13 @ 26.5 | .744 / .759 · 245 · .30 @ 19.3 | .498 / .466 · 1,103 · .18 @ 19.3 |
+| DB 605 | 515 · .26 @ 31.0 | .878 / .878 · 197 · .14 @ 13.0 | .641 / .639 · 257 · .34 @ 36.8 | .563 / .558 · 373 · .30 @ 36.8 |
+| BMW 801 | 387 · .10 @ 39.0 | .885 / .887 · 153 · .22 @ 34.0 | .579 / .582 · 154 · .39 @ 18.8 | .551 / .547 · 194 · .37 @ 34.5 |
+| R-2800 | 1,130 · .21 @ 4.5 | .799 / .828 · 177 · .17 @ 26.0 | .466 / .535 · 224 · .27 @ 33.8 | .396 / .449 · 316 · .25 @ 33.8 |
+| R-2600 | 2,833 · .07 @ 14.3 | .912 / .941 · 188 · .15 @ 23.8 | .601 / .726 · 238 · .39 @ 11.0 | .479 / .540 · 655 · .30 @ 11.0 |
+| GE jet proxy | 1,478 · .18 @ 2.5 | .828 / .844 · 563 · .02 @ 17.0 | .316 / .430 · 2,788 · .14 @ 25.5 | .316 / .430 · 2,788 · .14 @ 25.5 |
 
-Takeaways from the inspected sheets: the recordings' bright, often curved second
-blade-order lines were underrepresented in the initial synthesiser. The calibrated
-mix strengthens the second and fourth orders (especially exposed twin-row installs)
-and adds load-scaled broadband exhaust edge. The B-25 shows two drifting ridges; the
-digital twins produce a narrower split and overstate envelope depth, as does the BMW.
-The GE clip has a broad roar where legacy draws false piston lines, but the synthetic
-jet is still brighter; softening the upper noise band improved wideband distance
-while worsening low-band distance. Recorded piston centroids are markedly higher
-even after the changes; microphone clipping, wind, crowd and compressed media all
-contribute. Do not tune away those residuals by treating the clips as clean dyno data.
+Both distances improve for all five piston references, and all five centroids move
+closer. The Merlin overshoots by 137 Hz; the radial recordings, especially the B-25,
+remain brighter. Detected blade-pass and firing bins are unchanged; the DB 605
+blower estimate moves one FFT bin. The new layer does not reproduce flyby envelope
+peaks or the B-25's drifting split. Stop at a physically plausible noise level
+rather than trying to reproduce broadband energy from microphone clipping, wind,
+crowd or compressed source audio. The GE-powered replica is not a basis for
+retuning the Jumo 004; the two synthetic jet renders are byte-identical.
 
-Each panel is independently normalised, with cyan lines at the predicted orders.
-The plots are magnitude analyses, not recordings; source credits and licences above
-also apply to derived panels.
+Each 1085 × 800 sheet has four rows with independently normalised panels and cyan
+lines at the predicted orders. On the fighters sheet, the new Merlin and DB 605 rows
+fill in between the bright ridges from a few hundred Hz into the kHz band. The BMW
+fill is weaker and the low propeller ridges still dominate. On the radials sheet,
+the P-47 has a subdued, lower-frequency fill while the B-25 fills more of the midband,
+but the recording remains much brighter above it. The two synthetic jet rows look
+the same. Source credits and licences above also apply to these derived panels.
 
-![Recording, legacy and calibrated spectrograms: Merlin, DB 605, BMW 801](piston-fighters.png)
+![Recording, legacy, 0020 and roar spectrograms: Merlin, DB 605, BMW 801](piston-fighters.png)
 
-![Recording, legacy and calibrated spectrograms: R-2800, B-25 and GE jet proxy](radials-and-jet.png)
+![Recording, legacy, 0020 and roar spectrograms: R-2800, B-25 and GE jet proxy](radials-and-jet.png)
 
 ## Implementation and budget
 
@@ -226,7 +274,10 @@ and rotor components use phase-continuous sine tables, with near-Nyquist rotor f
 Per-engine inputs are smoothed at buffer cadence; flame-out, fuel starvation, seizure
 and feathering reduce the corresponding components without resetting phase. The audio
 loop allocates nothing in managed code. Startup table generation and loading are not
-part of the measured steady-state budget.
+part of the measured steady-state budget. Only the roar-enabled piston mix softens
+summed peaks above 80% of full scale; the earlier synthesis paths retain their original
+mix. On the six comparison tones, both the roar-disabled 0020 and legacy WAVs match their previous
+renders byte-for-byte.
 
 The `bench` command measures batches on this branch and asserts zero managed thread
 allocation. `--profile-engine-audio` additionally times `SetEngine`, sample generation
@@ -234,15 +285,17 @@ and `AudioStreamGeneratorPlayback.PushBuffer` in a live game; it logs only when 
 are nonempty fills and does not instrument the legacy path.
 
 On a Ryzen 7 5800X3D, Release `bench` p95 for 735 samples (one 60 Hz frame at 44.1 kHz)
-was **0.071 ms** for the Spitfire IX, **0.072 ms** for the Me 262, and **0.232 ms** for
-the four-engine Lancaster, with zero managed allocations. At 4,096 samples the same
-figures were 0.435, 0.402 and 1.172 ms. All 52 final WAV sweeps were 44.1 kHz stereo
-PCM16 with no full-scale samples; the peak was 29,243 of 32,767 (B-25J chase).
+was **0.044 ms** for the Spitfire IX (≤0.10 ms), **0.041 ms** for the Me 262, and
+**0.138 ms** for the four-engine Lancaster (≤0.30 ms), with zero managed allocations.
+At 4,096 samples the same figures were 0.245, 0.228 and 0.766 ms. All 52 WAV sweeps were
+44.1 kHz stereo PCM16 with no full-scale samples; the peak was 31,493 of 32,767
+(Tempest chase).
 
-The Debug game with Godot's headless Dummy backend requested much larger batches:
+In the original 0020 run, the Debug game with Godot's headless Dummy backend
+requested much larger batches:
 120 Lancaster fills averaging 4,096 samples, p50 **5.721 ms** and p95 **7.365 ms**
-including submission. The offline DSP clears the 0.5 ms goal at 735 samples; this
-headless result does not establish the budget for an end-to-end desktop audio frame.
+including submission. Neither the offline DSP benchmark nor this historical headless
+result measures end-to-end desktop playback.
 
 ```sh
 XDG_DATA_HOME="$cache/xdg" godot --headless --path game --max-fps 60 scenes/Main.tscn -- \
