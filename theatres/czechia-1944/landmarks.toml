@@ -177,6 +177,18 @@ model = "kokorin-castle"
 model_heading_deg = 255.1 # +X along the ring's long edge (bearing 255.1 deg).
 
 [[landmark]]
+id = "bouzov-castle"
+name = "Bouzov Castle"
+kind = "castle"
+source = "osm"
+osm = "way/331183877" # The castle ring; the model extrudes its outline.
+height_m = 12 # Palace-range eaves above the courtyard.
+keep_m = 44 # Keep spire apex (model; en.wikipedia cites the tower at 58 m
+            # above the castle base, ~14 m of which is the ridge).
+model = "bouzov-castle"
+model_heading_deg = 72.8 # +X along the ring's long edge (bearing 72.8 deg).
+
+[[landmark]]
 id = "pernstejn-castle"
 name = "Pernštejn Castle"
 kind = "castle"
