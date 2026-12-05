@@ -1,0 +1,86 @@
+# World structures inputs for switzerland-1944 (spec 0010 region R27).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R27 is Switzerland and Liechtenstein in June 1944. Switzerland was neutral and
+# its 1944 fabric largely survives; the era problem is post-war growth — the
+# agglomeration suburbs, the 1960s-70s high-rise estates, the motorways, the
+# airports (Kloten 1948, Cointrin's post-war terminals) and the Alpine ski
+# resorts' hotel/apartment sprawl. The 1944 structures that must stay are the
+# old towns (Bern, Basel, Zürich, Geneva, Lucerne, Schaffhausen, St. Gallen),
+# the Swiss Air Force bases (Dübendorf, Payerne, Thun, Meiringen, Emmen), the
+# Basel Rhine port and the SBB yards, the Gotthard/Simplon portals and the
+# Alpine pass hospices.
+#
+# Extracts: Geofabrik's Switzerland and Liechtenstein extracts. The Swiss
+# extract already contains the whole country; Liechtenstein is a separate
+# country extract inside the same rectangle and is owned by R27 as well (no
+# other region claims it). France (R21b/R21d), Germany (R10/R21b), Austria
+# (R10) and Italy (R13) are outside the two extracts, so
+# `ownership = "extracts"` leaves their border objects to those earlier
+# regions by design.
+#
+# Architectural region: the Helvetic tradition. Grey-green Bernese sandstone
+# arcade rows, Basel/Zürich gabled burgher houses with steep tile roofs and
+# painted façades in the north-east (Appenzell, St. Gallen), Ticino stone
+# houses with granite slab roofs, dark-larch Alpine chalets with shallow wide
+# roofs weighted by stones, Jura farmhouses, and the interwar city blocks of
+# the 1920s-30s. Era and palette keys are year-less: `helvetisch`.
+
+era = "helvetisch"                    # tools/mapgen/era/helvetisch.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Covers lat 45.8-47.9 N, lon 5.9-10.6 E: the projected extent before
+# snapping is east 473,399...865,012 m, north -344,756...-60,831 m, sampled
+# along the whole rectangle edge (grid convergence). The rectangle is 400 x
+# 296 km = 118,400 km2; the extract ownership area is Switzerland plus
+# Liechtenstein (about 41,500 km2). structures.toml is the only authority for a
+# region's structure bounds (spec 0010 P2).
+bounds_m = [472000, -352000, 872000, -56000]   # west, south, east, north
+tier = "A"
+palette = "helvetisch"                # game/assets/structures/palettes/helvetisch.json
+# Ownership follows the Geofabrik outlines of the extracts inside bounds_m (spec
+# 0010 P7 follow-up). France, Germany, Austria, Italy and the empty rectangle
+# stay unowned.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# Switzerland first (all cantons), then Liechtenstein (the Rhine valley between
+# the Swiss cantons of St. Gallen and Graubünden).
+extracts = ["europe/switzerland",
+            "europe/liechtenstein"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
+
+[water]
+# Opt-in water-pack era filter (spec 0014, tools/mapgen/build_waterways.py).
+# Switzerland's Alpine reservoirs are mostly post-war: Grande Dixence (1961),
+# Mauvoisin (1957), Lac d'Émosson (1975), Lago di Luzzone (1963), Oberaarsee
+# (1953), Räterichsbodensee (1950), Lac de la Gruyère (1948), Lac de Salanfe
+# (1952), Lac de Hongrin (1969), Gigerwaldsee (1976), Lai da Sontga Maria
+# (1960s), Lago di Lei (1961), Lac de Moiry (1958), Lac de Cleuson (1950), Lac
+# de Tseuzier (1945), Lac de Schiffenen (1964), Sanetschsee (1965), Limmernsee
+# (1963). Drop every `water=reservoir` unless the name is a pre-war lake:
+# Sihlsee (1937), Wägitalersee (1924), Grimselsee (1932), Lago Bianco (1911),
+# Lago Ritom (1920), Klöntalersee (1908), Wohlensee (1920), Gübsensee (1908),
+# Pfaffensprung (1922), Gelmersee (1929), Illsee (1925), Lac de Montsalvens
+# (1920), Lac du Vernex (1913), Lac du Vieux Émosson (1925), Bortelsee (1925),
+# Lac de Bret (1875) and Lac de Moron (natural). The natural lakes (Geneva,
+# Constance, Neuchâtel, Lucerne, Zürich, Lugano, Maggiore, Thun, Brienz, Biel,
+# Murten, Zug) are `natural=water` and are not touched.
+drop_reservoirs = true
+keep_reservoir_names = ["Sihl", "Wägital", "Grimsel", "Bianco", "Ritom",
+                        "Klöntal", "Wohlensee", "Gübsensee", "Pfaffensprung",
+                        "Gelmersee", "Illsee", "Montsalvens", "Vernex",
+                        "Vieux Emosson", "Bortelsee", "Bret", "Moron"]

@@ -218,6 +218,7 @@ keep_name_contains = [
 # (52.248-52.262 N, 20.985-21.005 E) without reaching the Old Town centre.
 [[drop.post_war_estates.site]]
 name = "Warsaw Muranów"
+fill = false
 lat = 52.2550
 lon = 20.9950
 radius_m = 750
