@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using IronSkies.Game.World;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
@@ -13,6 +14,11 @@ namespace IronSkies.Game;
 /// </summary>
 public sealed partial class CombatVisual : Node3D
 {
+    internal GlobeRender? Globe { get; set; }
+
+    private Vector3 CombatPosition(Vec3 position) =>
+        Globe?.EcefPosition(position) ?? SimBridge.ToGodot(position);
+
     private sealed class TargetVisual
     {
         public required DamageTarget Target { get; init; }
@@ -100,6 +106,11 @@ public sealed partial class CombatVisual : Node3D
 
     public void Bind(AircraftSimulator sim, AircraftSimulator[]? others = null)
     {
+        if (Globe is not null)
+        {
+            TopLevel = true;
+            GlobalTransform = Transform3D.Identity;
+        }
         _sims.Clear();
         _sims.Add(sim);
         if (others is not null)
@@ -133,7 +144,7 @@ public sealed partial class CombatVisual : Node3D
                 Name = "Target",
                 Mesh = mesh,
                 MaterialOverride = material,
-                Position = SimBridge.ToGodot(target.Position),
+                Position = CombatPosition(target.Position),
             };
             AddChild(node);
             _targets.Add(new TargetVisual { Target = target, Node = node, Material = material });
@@ -193,8 +204,8 @@ public sealed partial class CombatVisual : Node3D
             for (int p = 0; p < sim.Weapons.Projectiles.Count; p++)
             {
                 Projectile projectile = sim.Weapons.Projectiles[p];
-                Vector3 head = SimBridge.ToGodot(projectile.Position);
-                Vector3 tail = SimBridge.ToGodot(
+                Vector3 head = CombatPosition(projectile.Position);
+                Vector3 tail = CombatPosition(
                     projectile.Position - projectile.Velocity * 0.02);
                 AddTracer(head, tail, ref count);
             }
@@ -220,8 +231,8 @@ public sealed partial class CombatVisual : Node3D
                     continue;
                 }
 
-                Vector3 head = SimBridge.ToGodot(position);
-                Vector3 tail = SimBridge.ToGodot(position - velocity * 0.02);
+                Vector3 head = CombatPosition(position);
+                Vector3 tail = CombatPosition(position - velocity * 0.02);
                 AddTracer(head, tail, ref count);
             }
         }
@@ -270,6 +281,8 @@ public sealed partial class CombatVisual : Node3D
     {
         foreach (TargetVisual visual in _targets)
         {
+            if (Globe is not null)
+                visual.Node.Position = Globe.EcefPosition(visual.Target.Position);
             double fraction = visual.Target.MaxHealth > 0.0
                 ? visual.Target.Health / visual.Target.MaxHealth
                 : 0.0;

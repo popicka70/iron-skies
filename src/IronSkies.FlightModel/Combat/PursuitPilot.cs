@@ -26,7 +26,7 @@ public sealed class PursuitPilot
     public double DistanceMeters { get; private set; }
     public bool Extending => _mode == Mode.Extend;
 
-    public Controls Compute(AircraftState self, AircraftState target, double dt)
+    public Controls Compute(AircraftState self, AircraftState target, double dt, Vec3? localDisplacement = null)
     {
         Vec3 forward = self.Orientation.Rotate(Vec3.UnitX);
         Vec3 right = self.Orientation.Rotate(Vec3.UnitY);
@@ -37,7 +37,7 @@ public sealed class PursuitPilot
             forward.X * forward.X + forward.Y * forward.Y));
         double bank = DeterministicMath.Atan2(-right.Z, up.Z);
 
-        Vec3 toTarget = target.Position - self.Position;
+        Vec3 toTarget = localDisplacement ?? (target.Position - self.Position);
         DistanceMeters = toTarget.Length;
         double horizontal = DeterministicMath.Sqrt(
             toTarget.X * toTarget.X + toTarget.Y * toTarget.Y);

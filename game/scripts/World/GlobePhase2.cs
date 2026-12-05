@@ -125,7 +125,7 @@ internal static class GlobePhase2
         }
         GD.Print(FormattableString.Invariant(
             $"[globe-replay] takeoff={run.Tick} flightTicks={60 * Hz} ticks={tick} reanchors={flight.Reanchors} tileCrossing={crossed} final={flight.StateHash(sim.State):X16} rolling={rolling:X16}"));
-        return flight.Reanchors == tick;
+        return flight.Reanchors == tick && GlobeCombatCheck.Dive(globe: true, replay: true);
     }
 
     private static TiledDetailTerrain OpenRunwayTiles() => new(

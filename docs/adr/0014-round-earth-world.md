@@ -63,6 +63,17 @@ at the boundary. En route, use WGS84 geodesic distance, azimuth and tangent
 transport, not map-grid deltas. Globe heading instruments use true north;
 the existing cards do not model magnetic declination.
 
+For solo combat, aircraft keep their individual local integration frames.
+Launches convert position, velocity and rocket thrust direction once to ECEF.
+Free-flight updates use local-level forces expressed in that fixed Cartesian
+basis, and ground contact and hit segments use the same persistent endpoints.
+Targets publish ECEF pose at the fixed-step boundary, while turret
+aim and dispersion stay in the shooter's level/body axes. This avoids
+reframing the active projectile pools for every aircraft tick and keeps the
+collision and render origins independent. A rotating shared engagement origin
+would require rewriting every active point and vector and synchronizing all
+shooters and collision targets to that origin on each re-anchor.
+
 This supersedes [ADR-0006](0006-floating-origin.md)'s absolute planar simulation
 frame and the assumption that changing origin only translates one static root,
 on the globe path only. It preserves the render cell, double-to-float conversion

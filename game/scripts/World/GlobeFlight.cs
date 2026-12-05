@@ -1,6 +1,7 @@
 using System;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using static IronSkies.Game.World.GlobeGeodesy;
 
@@ -24,6 +25,7 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
     private readonly IGroundSurface _sourceGround;
     private readonly GlobeFlightDiagnostics _diagnostics;
     private readonly bool _radialGravity;
+    private readonly GlobeCombatFrame _combatFrame;
     private Vec3 _position, _velocity;
     private Vec3 _trackPoint;
     private Vec3 _forward, _right, _down;
@@ -40,6 +42,7 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
         _origin = origin;
         _sourceGround = ground;
         _ground = new GlobeContactSurface(origin.Easting, origin.Northing, ground, _datum);
+        _combatFrame = new GlobeCombatFrame(_ground, radialGravity);
         _diagnostics = diagnostics;
         _radialGravity = radialGravity;
         Geodetic p = _datum.ToEllipsoidal(Unproject(origin.Easting + state.Position.X,
@@ -63,6 +66,40 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
         ? -ContactAt(Vec3.Zero).DepthAt(Vec3.Zero)
         : -_ground.AtEcef(_position).DepthAt(_position);
     internal Geodetic PositionMsl { get; private set; }
+    internal Vec3 PositionEcef => _position;
+    internal Vec3 GridDirectionTo(Vec3 ecef) => _gridFrame.ToLocalVector(ecef - _position);
+    internal Vec3 GridNavigationTo(Geodetic point) =>
+        GlobeNavigation.RotateHeading(GlobeNavigation.Displacement(PositionMsl, point), -_convergence);
+
+    internal void PublishTarget(DamageTarget target)
+    {
+        target.Position = _position;
+        target.Orientation = AttitudeIn(new Frame(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ));
+        // Keep the solo gunner's legacy target observation; do not introduce
+        // predictive target velocity as part of the coordinate migration.
+    }
+
+    internal void StepGunner(GunnerSystem gunner, AircraftState state, double dt)
+    {
+        _combatFrame.Axes = _gridFrame with { Origin = _position };
+        gunner.Step(state.Orientation, Vec3.Zero, state.VelocityEnu, this, dt, _combatFrame);
+    }
+
+    // Scripted test setup only: the grid mirror is never authoritative during a tick.
+    internal void ResetPoseFromGrid(AircraftState state, AircraftDefinition? groundDefinition = null)
+    {
+        Geodetic point = _datum.ToEllipsoidal(Unproject(_origin.Easting + state.Position.X,
+            _origin.Northing + state.Position.Y, state.Position.Z));
+        Frame frame = Tangent(point, Project(point).Convergence);
+        _position = frame.Origin;
+        _velocity = frame.ToEcefVector(state.VelocityEnu);
+        StoreAttitude(frame, state.Orientation);
+        if (groundDefinition is not null)
+            PlaceOnGround(state, groundDefinition);
+        _geodetic = FromEcef(_position);
+        _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        Publish(state);
+    }
     internal double TrueHeading => GlobeGeodesic.Wrap(
         PreciseAtan2(_forward.Dot(_gridFrame.East), _forward.Dot(_gridFrame.North)) + _convergence);
     internal void CopyNavigationState(AircraftState source, AircraftState destination)
@@ -97,8 +134,8 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
             ? flatAtmosphereAltitude
             : GlobeDatum.GeopotentialAltitude(_geodetic.Latitude,
                 _geodetic.Height - undulation, undulation);
-        sim.Step(controls with { Fire = false, Release = false, Jettison = false }, dt,
-            new LocalFlightEnvironment(altitude, gravity, coriolis, g));
+        _combatFrame.Axes = _integrationFrame;
+        sim.Step(controls, dt, new LocalFlightEnvironment(altitude, gravity, coriolis, g), _combatFrame);
 
         _position = _integrationFrame.ToEcef(sim.State.Position);
         _velocity = _integrationFrame.ToEcefVector(sim.State.VelocityEnu);

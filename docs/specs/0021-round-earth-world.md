@@ -45,9 +45,9 @@ play, combat missions, general replay/recording and campaign start selection
 remain out of scope.
 
 The flat path has no reframe or external environment. Globe solo supports
-geodetic starts, true-north displays and unarmed formations, including a Milan
-transit mission. World-space combat and structure collision are not yet
-frame-aware. Gust axes, cloud placement, network play, general replay/recording
+geodetic starts, true-north displays, formations, and solo combat. The Milan
+transit remains unarmed. Structure collision is not frame-aware.
+Gust axes, cloud placement, network play, general replay/recording
 and starts outside the existing Europe bundle remain out of scope.
 
 ## Requirements and constraints
@@ -81,7 +81,7 @@ and starts outside the existing Europe bundle remain out of scope.
 | Phase 1 carry-over — render parity | Render optimizations in place; quiet parity verification remains open. |
 | Phase 2 — datum, gravity, ground contact and deterministic geodesy | Implemented; Linux fixtures, goldens and repeated replay verified. Windows replay parity remains a gate before promotion. |
 | Phase 3 — paged geodetic terrain and imagery | Implemented on Linux for the eastern European catalog; quiet performance and eastern vector build-out remain open. |
-| Phase 4 — geodetic navigation, missions, AI and instruments | Geodetic spawn/waypoint boundary, deterministic geodesics, unarmed formation and true-north instruments implemented. Globe hunt/intercept, strike and gunner parity remain open. |
+| Phase 4 — geodetic navigation, missions, AI and instruments | Geodetic navigation and ECEF solo combat implemented. Short-pass parity, long strike and Linux replay verified; full-encounter gunner damage still diverges. |
 
 ## Acceptance and verification
 
@@ -417,10 +417,120 @@ JPEG shows an east-pointing aircraft pointer, the cyan home fix northwest
 across the plot, and the nearby Milan fix at ownship scale. The HUD prints
 home bearing and distance alongside true heading and the mission objective.
 
-Strike and hunt remain rejected on the globe path. Projectiles, released
-stores and damage targets still carry persistent planar world positions:
-allowing them in the per-tick flight frame would move them with the aircraft.
-No globe strike or gunner parity is claimed.
+### Phase 4 carry-over: solo combat
+
+Hunt, duel, bomber intercept, strike and defensive gunners are enabled on
+`--globe`. Aircraft each keep their Phase 2 flight frame, while launches,
+active rounds, released stores, ground targets and impacts stay in ECEF.
+The fixed tick order and projectile traversal are unchanged. Shooter-frame
+aim uses local level and body axes; hit segments and damage poses share
+ECEF, so a change of aircraft frame cannot create a hit sweep. Tracers,
+stores and flashes convert to the camera frame only for presentation.
+Local normal gravity and Coriolis apply to free-flight objects; stores
+also use geopotential ISA density for their existing drag model. The game
+rounds retain their original no-drag model (Phase 2 supplies no round drag
+coefficient). Combat uses the authoritative ground surface, not terrain
+meshes or scenery. See [ADR-0014](../adr/0014-round-earth-world.md).
+
+Run the short-range A/B checks in the combat worktree with its isolated
+profile. The mission tests force objective progress and a landing; they
+test scenario wiring, not a full sortie flown by an autopilot.
+
+```bash
+scratch="$HOME/.cache/iron-skies/globe-combat"
+export XDG_DATA_HOME="$scratch/xdg"
+for test in mission hunt bomber strike; do
+  for mode in flat globe; do
+    args=()
+    if [ "$mode" = globe ]; then args+=(--globe); fi
+    timeout 240s godot --headless --path game scenes/Main.tscn -- \
+      "${args[@]}" --"$test"-test --theatre europe-1944 --no-forests --no-structures --no-warmup
+  done
+done
+timeout 90s godot --headless --path game scenes/Main.tscn -- --dive-strike-test
+timeout 90s godot --headless --path game scenes/Main.tscn -- --globe --dive-strike-test
+```
+
+| Short scenario | Flat | Globe | Acceptance |
+| --- | --- | --- | --- |
+| Mission | 3/3, landed=1 | 3/3, landed=1 | Identical objective counts and completed landing |
+| Hunt | 2/2, landed=1 | 2/2, landed=1 | Identical objective counts and completed landing |
+| Bomber intercept | 3/3, landed=1 | 3/3, landed=1 | Identical objective counts and completed landing |
+| Level strike | 3/3 on tick 1315 release, 2 detonations | 3/3 on tick 1315 release, 2 detonations | All objectives hit, exactly 2 detonations |
+| Dive range fixture | 1/1, 2 detonations, closest 8.283 m | 1/1, 2 detonations, closest 8.228 m | All objectives hit, exactly 2 detonations |
+
+The level-strike impact points moved about 1 m east at report precision;
+both left only the drop tank attached.
+The dive fixture uses the same fixed-step flight and combat code in both
+modes, with synthetic markers and a portable ground surface. Both fired
+8 rounds, hit the airborne marker on tick 15, and ended after 1,010 ticks.
+A render-cell crossing occurred with a round and the stores still live;
+the tracked projectile advanced 4.104400 m across that tick in both modes,
+not the size of the origin shift.
+
+For the defensive-gunner comparison, take the first closing pass through
+tick 2640 separately from the entire free-running encounter. The scenario
+holds the control law fixed, not the aircraft trajectories. The globe
+retains the legacy solo target observation and the same start-of-tick
+player damage pose; enabling velocity prediction would be a separate
+gameplay change.
+
+```bash
+for run in flat globe-1 globe-2; do
+  args=()
+  if [ "$run" != flat ]; then args+=(--globe); fi
+  timeout 420s godot --headless --disable-render-loop --fixed-fps 240 --path game \
+    scenes/Main.tscn -- "${args[@]}" --gunner-test --gunner-parity-trace \
+    --theatre europe-1944 --no-forests --no-structures --no-warmup --gunner-no-visuals \
+    > "$scratch/$run-gunner.log" 2>&1
+  grep -E '^\[gunner-parity\]|^  [a-z_]+ +rounds=|^\[gunner-test\] rounds=' \
+    "$scratch/$run-gunner.log" > "$scratch/$run-gunner.metrics"
+done
+cmp "$scratch/globe-1-gunner.metrics" "$scratch/globe-2-gunner.metrics"
+```
+
+Through tick 2640, flat/globe had **3,256/3,264 rounds**, **15/15 hits**
+and **940.0/940.0** player health. First-pass tolerance: within 1% in
+rounds, identical hit count, and within 2 m in separation at that checkpoint.
+Over the full encounter, flat/globe had **11,548/12,965 rounds**,
+**224/91 hits**, and **85.8/636.0** player health. At tick 12,720,
+the north separation was **−305.319/−207.741 m**: the aircraft are no
+longer flying the same encounter geometry. The first-pass result does
+not establish whole-encounter hit-count parity. The two globe runs
+matched every sampled trace and every mount's final round and hit counts.
+
+```bash
+timeout 900s godot --headless --path game scenes/Main.tscn -- --globe --globe-strike-route-test
+for n in 1 2; do
+  timeout 90s godot --headless --path game scenes/Main.tscn -- --globe-replay-hash > "$scratch/replay-$n.log" 2>&1
+  grep -E '^\[globe-(combat-tick|combat-replay|tick|replay)\]' "$scratch/replay-$n.log" > "$scratch/replay-$n.hashes"
+done
+cmp "$scratch/replay-1.hashes" "$scratch/replay-2.hashes"
+sha256sum "$scratch/replay-1.hashes"
+python3 tools/check_takeoffs.py --globe --jobs 1
+```
+
+The range check flew a loaded B-17G leader and its wingman to a fixed
+synthetic target **410,713.837 m** from spawn, on a portable elevated
+surface fixture. The geodesic route completed in **942,025 ticks**; leader
+and wing arrival errors were **299.101 m** and **430.024 m**. Maximum
+sampled route and station errors were **397.479 m** and **50.127 m**,
+with **116.459 m** minimum separation. The leader released on tick
+**938,137**; all **12** stores detonated, the closest impact was **1.736 m**
+from the marker's raised center, and the objective registered **1/1**.
+This tests long transit and arrival damage in one uninterrupted run,
+not DEM coverage at a live target site.
+
+The replay appends the armed dive fixture to the unchanged take-off and
+climb stream. All 20,761 lines matched, SHA-256
+`8652cf912d79d1dd20952e3e3e5f1792d75402c13ce54b85a748185cff3c6909`;
+the combat rolling hash was `CDE046DDC8341CEE`. All three separate
+globe take-off goldens remained unchanged.
+
+`tools/run_gates.sh --jobs 2` passed **10/10** flat checks, including all
+**27** unchanged flat take-off rows, formation, strike, gunner and the
+two-client net smoke. The gate profile was linked to the lane's scratch
+profile. Logs: `build/gates/20261205-151859/summary.tsv`.
 
 ### Phase 1 carry-over: pre-change Milan stage attribution
 
@@ -643,11 +753,11 @@ if ($LASTEXITCODE) { throw 'Fixture checks failed' }
 foreach ($i in 1..2) {
     $log = & $env:GODOT_CONSOLE --headless --path game scenes/Main.tscn -- --globe-replay-hash
     if ($LASTEXITCODE) { throw 'Globe replay failed' }
-    $lines = $log -cmatch '^\[globe-(tick|replay)\]'
-    if ($lines.Count -ne 19750) { throw "Replay line count: $($lines.Count)" }
+    $lines = $log -cmatch '^\[globe-(combat-tick|combat-replay|tick|replay)\]'
+    if ($lines.Count -ne 20761) { throw "Replay line count: $($lines.Count)" }
     $path = Join-Path $env:RUNNER_TEMP "globe-replay-$i.hashes"
     [IO.File]::WriteAllText($path, ($lines -join "`n") + "`n", [Text.Encoding]::ASCII)
-    $expected = '82e6d57dbcb1bf02ac80980a6f3ef8ac7190d00311693972b096f813f0687b44'
+    $expected = '8652cf912d79d1dd20952e3e3e5f1792d75402c13ce54b85a748185cff3c6909'
     if ((Get-FileHash $path -Algorithm SHA256).Hash -ne $expected) {
         throw "Replay $i differs from Linux per-tick ECEF stream"
     }
@@ -910,10 +1020,9 @@ as production contact. Indicative developer-days, not measured duration:
 3. **5–10 days:** prototype paged geodetic DEM and imagery with shared edge
    truth, then port tile routing, rivers, forests, OSM, static structures and
    collision. Reuse licensed inputs and preserve repro provenance.
-4. **Partial:** navigation, geodetic starts, unarmed formation transit and
-   true-north instruments are implemented. Move persistent target/projectile
-   and released-store state onto a frame-aware contract before enabling globe
-   hunt, fighter intercept, strike or gunner gates.
+4. **Implemented on Linux:** geodetic navigation, hunt, intercept, strike
+   and gunners are enabled on the globe. Assess late-encounter gunner
+   divergence and the cost of large live engagements before promotion.
 5. **5–10 days:** version ECEF anchored snapshots, replay metadata and telemetry,
    run globe determinism and multiplayer gates and cross-platform performance
    checks. Keep the flat goldens and default until release review.
@@ -950,3 +1059,5 @@ as production contact. Indicative developer-days, not measured duration:
   instruments and flight-model formation guidance to the opt-in globe.
 - 2026-12-05 — `6e5e5f0` — Verify B-17G Normandy–Milan transit and retain
   separate B-26B formation replay evidence.
+- 2026-12-05 — `d6ef721`, `6bc744f` — Enable ECEF solo combat and verify
+  short strike and fighter encounters, the long training strike and combat replay.
