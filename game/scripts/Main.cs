@@ -590,6 +590,24 @@ public partial class Main : Node3D
             return;
         }
 
+        if (HasUserFlag("--globe-phase2-check") || HasUserFlag("--globe-replay-hash")
+            || HasUserFlag("--globe-takeoff-golden"))
+        {
+            _quitAfterInit = true;
+            bool pass = false;
+            try
+            {
+                pass = HasUserFlag("--globe-phase2-check") ? GlobePhase2.Check()
+                    : HasUserFlag("--globe-replay-hash") ? GlobePhase2.Replay()
+                    : GlobePhase2.Golden(ReadUserOption("--aircraft") ?? "spitfire-mk9");
+            }
+            finally
+            {
+                GetTree().Quit(pass ? 0 : 1);
+            }
+            return;
+        }
+
         _screenshotPath = ReadUserOption("--screenshot");
         if (_screenshotPath is not null && ReadUserOption("--screenshot-target") is { } framing)
         {
@@ -1693,8 +1711,8 @@ public partial class Main : Node3D
 
         if (_takeoffTest)
         {
-            double agl = _sim.State.Position.Z
-                - _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y);
+            double agl = _globeFlight?.HeightAboveGround ?? (_sim.State.Position.Z
+                - _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y));
             int seconds = _tick / 240;
             if (!_takeoffLiftOffReported && _takeoffPilot is { } pilot)
             {
@@ -1721,7 +1739,7 @@ public partial class Main : Node3D
                 GD.Print($"[takeoff] finish tick={_tick} hash={_sim.State.StateHash():X16}");
                 if (_globeFlight is { } flight)
                     GD.Print(FormattableString.Invariant(
-                        $"[globe-takeoff] surfaceChord={flight.SurfaceDisplacement:F3}m reanchors={flight.Reanchors} maxRoundTrip={flight.MaxRebaseError * 1000:F6}mm"));
+                        $"[globe-takeoff] runway={GlobePhase2.NormandyRunway} datum={GlobeDatum.PayloadHash} distance={flight.GroundTrackMetres:F3}m tick={_tick} hash={flight.StateHash(_sim.State):X16} reanchors={flight.Reanchors} maxRoundTrip={flight.MaxRebaseError * 1000:F6}mm"));
                 GetTree().Quit();
             }
             else if (_sim.Telemetry.OnGround
@@ -4083,8 +4101,9 @@ public partial class Main : Node3D
             playerObstacles = _takeoffObstacles;
         }
 
-        _globeFlight = _renderOrigin.Globe is { } globe
-            ? new GlobeFlight(globe, _ground, state, HasUserFlag("--globe-normal-gravity")) : null;
+        _globeFlight = _globe
+            ? new GlobeFlight(_heightmap.Meta.Origin, _ground, state, _definition, airborne,
+                HasUserFlag("--globe-radial-gravity")) : null;
         _sim = new AircraftSimulator(
             _definition, state, _globeFlight ?? _ground,
             obstacles: _globeFlight is null ? playerObstacles : null,
@@ -5448,10 +5467,18 @@ public partial class Main : Node3D
         var timer = Stopwatch.StartNew();
         WaterMask? waterMask = WaterMaskLoader.Load(_heightmap.Meta.WaterMaskFile);
         _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(_heightmap, waterMask));
+        ITerrainSource airfieldTerrain = _heightmap;
         if (_globe)
         {
+            ITerrainSource collision = TheatreCatalog.LoadTerrainFull(theatreId, out _, out _);
+            RiverData collisionRivers = RiverData.Load(
+                "res://assets/water/europe-rivers.json", osmPath, collision);
+            if (collisionRivers.Lines.Count > 0 || collisionRivers.Waterways is not null)
+                collision = new CarvedTerrain(collision, new RiverCarver(collisionRivers));
+            _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(collision, waterMask));
+            airfieldTerrain = collision;
             _renderOrigin.Globe = new GlobeRender(_heightmap.Meta.Origin, HasUserFlag("--globe-horizon"));
-            GD.Print("[globe] EPSG:32630 source, WGS84 ellipsoid; prototype assumes zero geoid undulation");
+            GD.Print($"[globe] EPSG:32630 source, WGS84 ellipsoid; EGM2008 payload {GlobeDatum.PayloadHash}");
         }
         // All static world geometry shares one parent. A floating-origin rebase
         // moves this node instead of touching every mesh or instance.
@@ -5524,9 +5551,13 @@ public partial class Main : Node3D
         AddChild(frameTimer);
 
         var airfield = new Airfield();
-        airfield.Build(_heightmap);
+        airfield.Build(airfieldTerrain);
         _worldRoot.AddChild(airfield);
-        _renderOrigin.Globe?.Place(airfield, Airfield.East, Airfield.North, absoluteVertices: true);
+        if (_renderOrigin.Globe is { } globe)
+        {
+            globe.Place(airfield, Airfield.East, Airfield.North, absoluteVertices: true);
+            airfield.ProjectRunway(globe);
+        }
         if (!HasUserFlag("--no-clouds"))
         {
             var clouds = new Cloudscape();

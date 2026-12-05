@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -213,6 +214,23 @@ class GoldenRoundTripTests(unittest.TestCase):
         fail_entry = check_takeoffs.golden_entry(
             check_takeoffs.parse_takeoff_log(OVERRUN_LOG))
         self.assertEqual(fail_entry, {"fail": "overran the runway"})
+
+    def test_globe_requires_matching_runway_and_datum(self):
+        log = ("[globe-golden] aircraft=p38j runway=normandy-airfield-north "
+               f"terrain={'a' * 64} datum={'b' * 64} distance=1156.320m "
+               "tick=7284 hash=445E962876036EE4")
+        with patch.object(check_takeoffs.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout, run.return_value.stderr = log, ""
+            result, note = check_takeoffs.run_one("godot", "p38j", 10, globe=True)
+        self.assertEqual(note, "")
+        self.assertIsNotNone(result)
+        self.assertIn("--globe-takeoff-golden", run.call_args.args[0])
+        self.assertNotIn("--takeoff-test", run.call_args.args[0])
+        entry = check_takeoffs.golden_entry(result)
+        self.assertEqual(check_takeoffs.compare(result, entry), "OK")
+        for key in ("runway", "datum_sha256", "terrain_sha256"):
+            self.assertEqual(check_takeoffs.compare(result, {**entry, key: "different"}), "CHANGED")
 
 
 if __name__ == "__main__":

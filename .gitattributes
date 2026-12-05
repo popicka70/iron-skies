@@ -10,6 +10,7 @@
 *.json    text
 *.yml     text
 *.yaml    text
+*.gz      binary
 
 # Binary assets through Git LFS (source art only; shipped assets come from releases)
 *.blend   filter=lfs diff=lfs merge=lfs -text

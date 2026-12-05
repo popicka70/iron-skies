@@ -15,29 +15,30 @@ it does not add new coverage or replace the default world.
 
 Theatre assets use EPSG:32630 offsets; see [0001](0001-continental-terrain.md)
 for the height stack and [0010](0010-europe-structures.md) for the existing
-2 km cells and 8 km blocks. Render rebasing uses a 4 km cell. The far terrain
-and water use visual curvature but simulation and map queries are planar.
+2 km cells and 8 km blocks. Render rebasing uses a 4 km cell. The default
+terrain, simulation and map queries remain planar.
 
 The opt-in Europe solo path uses `GlobeGeodesy` (pure C#, sixth-order
 [Krüger series](https://doi.org/10.1007/s00190-011-0445-3)), `GlobeRender`
 (WGS84 camera-cell basis), and `GlobeFlight` (ECEF position, velocity and
 attitude, integrating in a per-tick local frame). Continuous render meshes
 reproject through WGS84; terrain edges share a 25 m lattice at every LOD.
-Source-grid UVs keep raster sampling and imagery unchanged. The runway,
-landmarks and discrete structure cells retain tangent similarities. Their
-scale `1/k` applies horizontally; DEM and object heights are
-already physical metres and are not scaled. The prototype assumes zero geoid
-offset and uses the unchanged simulator's fixed gravity magnitude toward the
-centre; `--globe-normal-gravity`
-is an A/B control, not a new default. No package data changed.
+Source-grid UVs keep raster sampling and imagery unchanged. The runway and markings
+reproject from orthometric heights; landmarks and discrete structure cells retain
+tangent similarities with horizontal scale `1/k`. The shared EGM2008 crop converts
+source `H` to ellipsoid `h` for ground, sea and spawn. Globe flight defaults to
+ellipsoid-normal effective gravity and Coriolis; `--globe-radial-gravity` only
+changes the gravity direction for diagnostics. The simulator receives a separate
+geopotential height from MSL, not the integration position or ellipsoid height.
 
-The flight model gained only `AircraftSimulator.ReframePose`: pose/velocity and
-the previous-pose cache are expressed in the new frame before `Step`, so the
-tunnel check does not mistake a coordinate change for a teleport. With `--globe`
-off this method is never called. The solo mode excludes world-space combat and
-structure collision. Gust axes and cloud placement have not been migrated.
-No support is claimed for network play, combat missions,
-recording, replay or starts outside the existing Europe bundle.
+`AircraftSimulator.ReframePose` transforms pose/velocity and the previous-pose
+cache before `Step`. Contact, spawn and tunnel recovery share cached ECEF
+surface patches sampled from the synchronous authoritative height stack; render
+LOD, camera motion and asynchronous tile arrival cannot select collision heights.
+The flat path has no reframe or external environment. Globe solo still excludes
+world-space combat and structure collision. Gust axes, cloud placement, network
+play, combat missions, general replay/recording and starts outside the existing
+Europe bundle remain out of scope.
 
 ## Requirements and constraints
 
@@ -66,6 +67,7 @@ recording, replay or starts outside the existing Europe bundle.
 | Production sub-task | Status |
 | --- | --- |
 | Phase 1 — exact continuous render meshes, far speed, horizon and uncapped baseline | Baseline and visual review done; 2× far target and live vector topology proof remain open. |
+| Phase 2 — datum, gravity, ground contact and deterministic geodesy | Implemented; Linux fixtures, goldens and repeated replay verified. Windows replay parity remains a gate before promotion. |
 
 ## Acceptance and verification
 
@@ -96,7 +98,7 @@ godot --headless --path game scenes/Main.tscn -- --theatre europe-1944 \
 # For Milan substitute --spawn-east 761379 --spawn-north -351500.
 godot --headless --path game scenes/Main.tscn -- --theatre europe-1944 \
     --aircraft spitfire-mk9 --start-location airfield --takeoff-test --globe
-# Repeat with --globe --globe-normal-gravity, then with neither flag.
+# Optional A/B: append --globe-radial-gravity, then run again without either globe flag.
 tools/run_gates.sh --jobs 2
 ```
 
@@ -134,6 +136,97 @@ Pose and velocity must be transformed together; subtracting an origin
 without rotating the basis is not a re-anchor.
 
 ## Findings
+
+### Phase 2 datum, contact and determinism
+
+From the repository root, use `XDG_DATA_HOME="$HOME/.cache/iron-skies/globe-p2/xdg"`
+for the following headless commands. The `--globe-phase2-check` probe compares
+the shipped data with nine independent `cct +proj=vgridshift +grids=us_nga_egm08_25.tif
++multiplier=1` samples, including theatre and halo edges. The maximum difference
+is **3.969 mm**. Somigliana's reference values at 0°, 45° and 90° agree within
+**4.098e-11 m/s²**; at 49° the first kilometre reduces gravity by **0.00308525 m/s²**.
+The **1,199,683-byte** gzip and both hashes are recorded in
+[assets and data licences](../assets-and-licensing.md).
+
+```bash
+godot --headless --path game scenes/Main.tscn -- --globe-phase2-check
+python3 tools/check_takeoffs.py --globe --jobs 1
+```
+
+The four fixture takeoffs are level **609.918 m / 4976**, 1% grade
+**628.257 m / 5141**, 2% crossfall **611.062 m / 4982**, and the tile edge
+**675.913 m / 5349**. The last uses two actual height tiles loaded by
+`TiledDetailTerrain` in full mode; the grade changes from 1% to 1.5%.
+Samples 1 μm to either side of the seam are separated by **2.00 μm**;
+the largest fixture normal error before that seam is **0.00002731**
+in unit-vector length (the surface includes changing geoid height).
+
+Only after those fixtures passed, `python3 tools/check_takeoffs.py --globe
+--jobs 1 --update` pinned the portable Normandy northbound runway. It uses
+the checked-in GLO-30 relief plus the runway offset, starting at grid
+**(700, 5420) m**, calm air, with no optional packs. Distance sums the short
+ECEF ground-track chord increments on the WGS84 ellipsoid through the finish
+tick (including initial climb), not UTM displacement.
+
+| Aircraft | Ground track | Tick | ECEF state hash |
+| --- | ---: | ---: | --- |
+| Spitfire IX | 611.307 m | 5123 | `1554D8A47E2E8B69` |
+| C-47 (heavy tail-dragger) | 695.151 m | 6928 | `1B1F073C9ACF3BF9` |
+| P-38J (tricycle) | 1156.321 m | 7284 | `445E962876036EE4` |
+
+The normal gameplay smoke below also matched the pinned Spitfire's physical
+distance, finish tick and ECEF hash with the installed Europe terrain.
+`tools/run_gates.sh --jobs 4` passed all ten flat gates, including all 27
+takeoff runs; default Spitfire was unchanged at **615 m / 5141 /
+`ADDD460CA5345386`**. Logs: `build/gates/20261205-132339/`.
+
+```bash
+godot --headless --path game scenes/Main.tscn -- --theatre europe-1944 \
+  --aircraft spitfire-mk9 --start-location airfield --takeoff-test --globe
+```
+
+`--globe-replay-hash` uses the tile-edge fixture, crosses its seam with gear
+in contact, finishes takeoff at tick **5349**, then climbs for **14,400** ticks
+(60 s). Two Linux runs agreed at all **19,749** ticks and re-anchors:
+final **`A098780C7E7A8250`**, rolling **`1F8DFF35959EF21F`**.
+
+```bash
+scratch="$HOME/.cache/iron-skies/globe-p2"
+export XDG_DATA_HOME="$scratch/xdg"
+for n in 1 2; do
+  godot --headless --path game scenes/Main.tscn -- --globe-replay-hash > "$scratch/replay-$n.log"
+  grep -E '^\[globe-(tick|replay)\]' "$scratch/replay-$n.log" > "$scratch/replay-$n.hashes"
+done
+cmp "$scratch/replay-1.hashes" "$scratch/replay-2.hashes"
+sha256sum "$scratch/replay-1.hashes"
+```
+
+**Windows CI parity (not run here):** use the same checkout, x64 .NET 10 SDK
+and Godot 4.7.2 .NET x64 console executable as the corresponding Linux job;
+build `game/IronSkies.Game.csproj -c Debug` on each job. Run the fixture probe
+once, then run the replay twice. With PowerShell 7, set `GODOT_CONSOLE` to the
+path of the extracted `*_console.exe` and fail on any nonzero engine exit:
+
+```powershell
+$env:APPDATA = Join-Path $env:RUNNER_TEMP 'iron-skies-globe-profile'
+New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
+dotnet build game/IronSkies.Game.csproj -c Debug --nologo
+if ($LASTEXITCODE) { throw 'Build failed' }
+& $env:GODOT_CONSOLE --headless --path game scenes/Main.tscn -- --globe-phase2-check
+if ($LASTEXITCODE) { throw 'Fixture checks failed' }
+foreach ($i in 1..2) {
+    $log = & $env:GODOT_CONSOLE --headless --path game scenes/Main.tscn -- --globe-replay-hash
+    if ($LASTEXITCODE) { throw 'Globe replay failed' }
+    $lines = $log -cmatch '^\[globe-(tick|replay)\]'
+    if ($lines.Count -ne 19750) { throw "Replay line count: $($lines.Count)" }
+    $path = Join-Path $env:RUNNER_TEMP "globe-replay-$i.hashes"
+    [IO.File]::WriteAllText($path, ($lines -join "`n") + "`n", [Text.Encoding]::ASCII)
+    $expected = '82e6d57dbcb1bf02ac80980a6f3ef8ac7190d00311693972b096f813f0687b44'
+    if ((Get-FileHash $path -Algorithm SHA256).Hash -ne $expected) {
+        throw "Replay $i differs from Linux per-tick ECEF stream"
+    }
+}
+```
 
 ### Phase 1 render probes
 
@@ -377,9 +470,9 @@ as production contact. Indicative developer-days, not measured duration:
    and the uncapped paired baseline are in place. Still required: verify live
    vector topology beyond mapped-water vertices, bound real discrete-object
    extremities, and hit the 2× far-build target.
-2. **3–5 days:** pin and validate the shared EGM2008 grid, convert datum
-   differences in the height stack, and align gear/ground normals, atmosphere
-   and effective normal gravity before rebaselining globe take-offs.
+2. **Implemented on Linux; Windows parity pending:** pin and validate EGM2008,
+   align contact, ISA and gravity, verify runway fixtures and rebaseline globe
+   takeoffs separately. Compare the per-tick replay stream on Windows.
 3. **5–10 days:** prototype paged geodetic DEM and imagery with shared edge
    truth, then port tile routing, rivers, forests, OSM, static structures and
    collision. Reuse licensed inputs and preserve repro provenance.
@@ -403,3 +496,7 @@ as production contact. Indicative developer-days, not measured duration:
 - 2026-12-05 — `0ebaa42` — Explicitly disable VSync and the FPS cap in profiles.
 - 2026-12-05 — `5891297`, `9f909d7` — Record the phase 1 seams, captures,
   flat gates and quiet paired baseline; retain open performance and topology gates.
+- 2026-12-05 — `e5f2722` — Pin the theatre EGM2008 grid and deterministic geodesy.
+- 2026-12-05 — `343d167` — Integrate normal gravity, curved contact and Linux
+  tile-crossing replay.
+- 2026-12-05 — `31927dc` — Pin the separate globe takeoffs and document Windows parity.
