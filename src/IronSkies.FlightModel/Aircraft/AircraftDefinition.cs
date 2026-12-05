@@ -201,6 +201,7 @@ public sealed class AircraftDefinition
     public GearLeg[] GearLegs { get; init; } = DefaultGear();
 
     // Trim authority as a fraction of full control deflection.
+    public TrimFit Trim { get; init; } = TrimFit.ElevatorOnly;
     public double TrimElevatorAuthority { get; init; } = 0.30;
     public double TrimAileronAuthority { get; init; } = 0.10;
     public double TrimRudderAuthority { get; init; } = 0.20;
@@ -312,6 +313,13 @@ public sealed class AircraftDefinition
             throw new InvalidOperationException($"{Id}: travel times must not be negative.");
         }
 
+        if (!IsValidTrimAuthority(TrimElevatorAuthority)
+            || !IsValidTrimAuthority(TrimAileronAuthority)
+            || !IsValidTrimAuthority(TrimRudderAuthority))
+        {
+            throw new InvalidOperationException($"{Id}: trim authorities must be finite and in 0..1.");
+        }
+
         for (int i = 0; i < Weapons.Length; i++)
         {
             Weapons[i].Validate(Id, i);
@@ -322,6 +330,9 @@ public sealed class AircraftDefinition
             EngineUnits[i].Validate(Id, i);
         }
     }
+
+    private static bool IsValidTrimAuthority(double value) =>
+        double.IsFinite(value) && value >= 0.0 && value <= 1.0;
 
     /// <summary>
     /// Spitfire-like taildragger geometry. Main wheels just ahead of the CoG, tail wheel
@@ -362,6 +373,15 @@ public sealed class AircraftDefinition
         Id = "training-01",
         DisplayName = "Training Aircraft (placeholder)",
     };
+}
+
+/// <summary>Control surfaces with cockpit-adjustable trim on this aircraft.</summary>
+public readonly record struct TrimFit(
+    bool Elevator = true,
+    bool Aileron = false,
+    bool Rudder = false)
+{
+    public static readonly TrimFit ElevatorOnly = new();
 }
 
 /// <summary>Data-driven take-off technique shared by scripts and engine-free tests.</summary>

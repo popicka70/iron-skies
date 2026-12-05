@@ -89,6 +89,11 @@
       "oilMaxC": 95
     }
   ],
+  "trim": {
+    "elevator": true,
+    "aileron": true,
+    "rudder": true
+  },
   "trimElevatorAuthority": 0.3,
   "trimAileronAuthority": 0.1,
   "trimRudderAuthority": 0.2,

@@ -65,6 +65,11 @@
     { "contact": [-7.73, 0, 1.03], "spring": 98000, "damping": 10500, "maxCompression": 0.24,
       "rollingFriction": 0.035, "lateralFriction": 0.65, "braked": false, "steerable": true }
   ],
+  "trim": {
+    "elevator": true,
+    "aileron": true,
+    "rudder": true
+  },
   "trimElevatorAuthority": 0.30,
   "trimAileronAuthority": 0.12,
   "trimRudderAuthority": 0.24,

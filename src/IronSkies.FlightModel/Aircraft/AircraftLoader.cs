@@ -166,6 +166,9 @@ public static class AircraftLoader
             SuperchargerGears = superchargerGears,
             PropellerEfficiencySchedule = propellerSchedule,
             GearLegs = gear,
+            Trim = dto.Trim is null
+                ? TrimFit.ElevatorOnly
+                : new TrimFit(dto.Trim.Elevator, dto.Trim.Aileron, dto.Trim.Rudder),
             TrimElevatorAuthority = dto.TrimElevatorAuthority,
             TrimAileronAuthority = dto.TrimAileronAuthority,
             TrimRudderAuthority = dto.TrimRudderAuthority,
@@ -486,6 +489,7 @@ internal sealed class AircraftDto
     public SuperchargerGearDto[]? SuperchargerGears { get; init; }
     public double[][]? PropellerEfficiencySchedule { get; init; }
     public GearDto[]? Gear { get; init; }
+    public TrimDto? Trim { get; init; }
     public double TrimElevatorAuthority { get; init; } = 0.30;
     public double TrimAileronAuthority { get; init; } = 0.10;
     public double TrimRudderAuthority { get; init; } = 0.20;
@@ -516,6 +520,13 @@ internal sealed class TakeoffDto
     public double? TakeoffFlaps { get; init; }
     public double? ThrottleRampSeconds { get; init; }
     public bool DirectRotation { get; init; }
+}
+
+internal sealed class TrimDto
+{
+    public bool Elevator { get; init; } = true;
+    public bool Aileron { get; init; }
+    public bool Rudder { get; init; }
 }
 
 /// <summary>

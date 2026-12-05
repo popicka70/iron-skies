@@ -37,7 +37,7 @@ that do not opt in to another trim axis.
 ## Plan
 
 1. [x] Record the workstream, evidence convention and compatibility gates.
-2. [ ] Add per-aircraft trim fit/authority data and deterministic simulator gating with
+2. [x] Add per-aircraft trim fit/authority data and deterministic simulator gating with
    tests.
 3. [ ] Version replay/network trim-axis carriage, preserve old decoders and update the
    networking ADR.
@@ -74,11 +74,13 @@ test reports `landed=1`; old and new replay/network fixtures round-trip.
 
 ## Remaining work
 
-1. Fit/authority data and simulation proof.
-2. Replay/network compatibility and ADR addendum.
-3. Input/UI and captured binding screens.
-4. Full gates, per-aircraft hash table and final report.
+1. Replay/network compatibility and ADR addendum.
+2. Input/UI and captured binding screens.
+3. Full gates, per-aircraft hash table and final report.
 
 ## Changelog
 
 - 2026-12-05 — working tree — added active all-axis trim workstream.
+- 2026-12-05 — 3174492 — added active all-axis trim workstream.
+- 2026-12-05 — working tree — added per-aircraft fit gating, authoritative trim source
+  table and deterministic roll/yaw tests; 26 aircraft definitions validated.
