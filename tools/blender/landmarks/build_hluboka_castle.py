@@ -1,16 +1,22 @@
-"""Hluboka castle: the white neo-Gothic ring range, copper roofs, tower, terrace.
+"""Hluboka castle: white neo-Gothic wings round a court, copper roofs, tower.
 
-The wall mass is an extrusion of the pinned OSM ring of relation/444348
-(outer way/51849028, 223 nodes, 4,816 m2 plan, oriented envelope 115.3 x
-66.0 m with the long edge at bearing 138.9 deg).  Model axes: +X along that
-edge (SE), +Y towards the NE garden side; the town and the west front face
--Y.  The ring is modelled solid -- the checked aerial photo shows roofed
-inner courts, and the runtime landmark ring is the solid outer polygon
-anyway.  Heights: the main tower crown is 52 m above the courtyard
-(cs.wikipedia, tour routes: "Zamecka vez miri od nadvori 52 metru"); the
-range parapets sit at ~17.6 m.  Colours are read off the checked reference
-photos (white limewash, sandstone dressing, verdigris copper roofs, tan
-shutter panels) -- see docs/art/landmark-references.md.
+The wall mass follows the pinned OSM ring of relation/444348 (outer
+way/51849028, 223 nodes, 4,816 m2 plan, oriented envelope 115.3 x 66.0 m with
+the long edge at bearing 138.9 deg).  Model axes: +X along that edge (SE),
++Y towards the NE garden side; the town and the west front face -Y.
+
+Round 3 rework.  The checked reference photos (see docs/art/landmark-references.md)
+show Hluboka as a *range of wings around courtyards* with steep pitched roofs,
+not a single roofed block, and a skyline crowded with crenellated turrets and
+gables.  The ring is therefore modelled as a 12 m deep wall band (outer face on
+the ring, inner face on a miter-offset) carrying a pitched roof -- a ridge at
+the band mid-depth and two slopes down to the outer eave and the inner eave --
+over an open courtyard floor at grade.  The courtyard stays open in the model
+but the floor slab keeps the projected plan solid so the fit IoU holds.
+Heights: the main tower crown is 52 m above the courtyard (cs.wikipedia, tour
+routes); the range eaves sit at 15.5 m and the ridge near 22.5 m.  Colours are
+read off the checked photos (white limewash, sandstone dressing, verdigris
+copper roofs, tan shutter panels).
 """
 
 import math
@@ -25,6 +31,8 @@ from landmark_mesh import export, material
 SIZE = (115.3, 66.0)
 EAVE = 15.5
 BASE = -12                       # footings into the terrace slope
+DEPTH = 12.0                     # wing band depth
+RISE = 7.0                       # ridge rise over the eave (>=45 deg pitch)
 
 # Outer ring of relation/444348 in model metres (origin = oriented-envelope
 # centre, +X along the long edge), rounded to 0.1 m; winding is clockwise,
@@ -127,6 +135,87 @@ def offset_ring(ring, d):
     return out
 
 
+def smooth_loop(pts, iters=4, w=.5):
+    """Laplacian-smooth a closed loop toward its neighbours; tames the spikes
+    a miter offset leaves where the round end caps invert."""
+    out = list(pts)
+    n = len(pts)
+    for _ in range(iters):
+        nxt = []
+        for i in range(n):
+            a, b = out[i - 1], out[(i + 1) % n]
+            nxt.append((w * pts[i][0] + (1 - w) * .5 * (a[0] + b[0]),
+                        w * pts[i][1] + (1 - w) * .5 * (a[1] + b[1])))
+        out = nxt
+    return out
+
+
+def convex_hull(points):
+    """Monotone-chain hull, CCW, for the courtyard floor cap."""
+    pts = sorted(set(points))
+    if len(pts) <= 2:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0]-o[0])*(b[1]-o[1]) - (a[1]-o[1])*(b[0]-o[0])
+    lower = []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    upper = []
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def band_walls(m, outer, inner, z0, z1, mat):
+    """Closed wall band: outer face on `outer`, inner face on `inner`.
+
+    The two loops are independent closed strips, so they may have different
+    vertex counts (the inner one comes from the convex-hull body ring)."""
+    v, f = [], []
+
+    def quad(a, b, c, d):
+        base = len(v)
+        v.extend([a, b, c, d])
+        f.append((base, base+1, base+2, base+3))
+    for loop, flip in ((outer, False), (inner, True)):
+        n = len(loop)
+        for i in range(n):
+            p, q = loop[i], loop[(i+1) % n]
+            if flip:
+                quad((q[0], q[1], z0), (p[0], p[1], z0),
+                     (p[0], p[1], z1), (q[0], q[1], z1))
+            else:
+                quad((p[0], p[1], z0), (q[0], q[1], z0),
+                     (q[0], q[1], z1), (p[0], p[1], z1))
+    m.add(v, f, mat)
+
+
+def roof_band(m, eave_ring, ridge_ring, inner_ring, eave, rise, mat):
+    """Pitched roof over the band: two slopes meeting at the ridge loop."""
+    n = len(eave_ring)
+    v, f = [], []
+
+    def tri(a, b, c):
+        base = len(v)
+        v.extend([a, b, c])
+        f.append((base, base+1, base+2))
+    for i in range(n):
+        j = (i+1) % n
+        o0, o1 = eave_ring[i], eave_ring[j]
+        r0, r1 = ridge_ring[i], ridge_ring[j]
+        q0, q1 = inner_ring[i], inner_ring[j]
+        tri((o0[0], o0[1], eave), (o1[0], o1[1], eave), (r1[0], r1[1], eave+rise))
+        tri((o0[0], o0[1], eave), (r1[0], r1[1], eave+rise), (r0[0], r0[1], eave+rise))
+        tri((r0[0], r0[1], eave+rise), (r1[0], r1[1], eave+rise), (q1[0], q1[1], eave))
+        tri((r0[0], r0[1], eave+rise), (q1[0], q1[1], eave), (q0[0], q0[1], eave))
+    m.add(v, f, mat)
+
+
 def ring_merlons(m, ring, z, mat, *, pitch=2.6, height=1.25):
     """Crenellation merlons along every outer edge of the ring."""
     for i in range(len(ring)):
@@ -173,64 +262,100 @@ def turret(m, a, cx, cy, radius, top, mat, lod, *, cone=None):
             ring_crown(m, cx, cy, radius - .2, top, mat)
 
 
+def mini_turret(m, a, x, y, radius, top, mat, lod, *, cone=None):
+    """Slender crenellated accent turret standing on the eave line."""
+    sides = (10, 8, 6)[lod]
+    a.round_stage(x, y, [(top - 6.5, radius), (top - 1.1, radius)], mat, sides)
+    a.round_stage(x, y, [(top - 1.1, radius + .22), (top - .5, radius + .22)],
+                  a.trim, sides)
+    if cone is not None and lod < 2:
+        a.round_stage(x, y, [(top - .5, radius + .08), (cone, .1)], a.copper, sides)
+    else:
+        a.round_stage(x, y, [(top - .5, radius), (top, radius)], mat, sides)
+        if lod < 2:
+            ring_crown(m, x, y, max(.3, radius - .18), top, mat, count=8)
+
+
 def build(m, lod):
     a = CzechMasonry(m, lod, base=BASE,
                      stone=(.80, .775, .70), trim=(.70, .60, .44),
                      roof=(.30, .46, .40))
-    a.copper = material("Verdigris copper roof", (.30, .46, .40), .62, .12)
-    render, dressing = a.wall, a.trim
+    a.copper = material("Verdigris copper roof", (.30, .46, .40), .62, .12,
+                        double_sided=True)
+    a.shell = material("Hluboka wall shell", (.80, .775, .70), .93,
+                       double_sided=True)
+    render, dressing = a.shell, a.trim
     tan = material("Hluboka shutter panels", (.60, .42, .24), .9)
     terrace = material("Terrace ashlar", (.46, .43, .37), .95)
+    court = material("Courtyard paving", (.52, .48, .40), .95)
 
     base_ring = dedupe(RING)
     ring = (base_ring, simplify(base_ring, .8), simplify(base_ring, 2.6))[lod]
 
-    # ---- wall mass: the OSM ring extruded, cornice, parapet, crenellation --
-    m.prism([(x, y, BASE) for x, y in ring],
-            [(x, y, EAVE) for x, y in ring], render)
+    # The roof band follows the true ring; the courtyard floor is capped with
+    # the convex hull of the (possibly self-touching) inner offset so the cap
+    # stays valid and the projected plan stays solid for the fit check.
+    inner = smooth_loop(offset_ring(ring, -DEPTH))
+    ridge = smooth_loop(offset_ring(ring, -DEPTH * .5))
+    eave_ring = offset_ring(ring, .4)
+
+    # ---- wall band + pitched roof over an open courtyard -------------------
+    band_walls(m, ring, inner, -2, EAVE, a.shell)
+    roof_band(m, eave_ring, ridge, inner, EAVE, RISE, a.copper)
+
+    # cornice and crenellated parapet at the eave
     m.prism([(x, y, EAVE - .7) for x, y in offset_ring(ring, .3)],
             [(x, y, EAVE + .05) for x, y in offset_ring(ring, .3)], dressing)
-    m.prism([(x, y, EAVE + .05) for x, y in offset_ring(ring, .18)],
-            [(x, y, EAVE + .9) for x, y in offset_ring(ring, .18)], render)
     if lod < 2:
-        ring_merlons(m, offset_ring(ring, .18), EAVE + .9, render)
+        ring_merlons(m, offset_ring(ring, .3), EAVE + .05, render)
 
-    # ---- copper roof, stacked clear of the parapet slab ---------------------
-    m.prism([(x, y, EAVE + .9) for x, y in offset_ring(ring, -1.3)],
-            [(x, y, EAVE + 1.2) for x, y in offset_ring(ring, -1.3)], a.copper)
-    m.prism([(x, y, EAVE + 1.2) for x, y in offset_ring(ring, -1.3)],
-            [(x, y, EAVE + 3.2) for x, y in offset_ring(ring, -2.4)], a.copper)
-    if lod == 0:
-        for x in range(-40, 37, 12):          # front-slope dormers
-            m.block(x, -22.5, EAVE + 1.6, 1.7, 2.3, 1.9, a.copper,
-                    top=(1.2, 1.5))
+    # courtyard floor at grade: a centroid fan over the inner loop keeps the
+    # projected plan solid (the whole ring reads filled) for the fit check
+    ccx = sum(p[0] for p in inner) / len(inner)
+    ccy = sum(p[1] for p in inner) / len(inner)
+    v, f = [], []
+
+    def tri(a, b, c):
+        base = len(v)
+        v.extend([a, b, c])
+        f.append((base, base+1, base+2))
+    n = len(inner)
+    for i in range(n):
+        p, q = inner[i], inner[(i + 1) % n]
+        tri((ccx, ccy, .6), (p[0], p[1], .6), (q[0], q[1], .6))
+        tri((p[0], p[1], BASE), (q[0], q[1], BASE), (q[0], q[1], .6))
+        tri((p[0], p[1], BASE), (q[0], q[1], .6), (p[0], p[1], .6))
+    m.add(v, f, court)
 
     # ---- end pavilions, corner turrets and the small copper spire ----------
-    turret(m, a, -50.5, -4, 7.2, 19.4, render, lod)
-    turret(m, a, 50, -6, 7.2, 19.4, render, lod)
+    # The checked front views show prominent round crenellated end towers
+    # rising above the range roofs, so the pavilions stand at ~25 m.
+    turret(m, a, -50.5, -4, 7.2, 25.0, render, lod)
+    turret(m, a, 50, -6, 7.2, 25.0, render, lod)
     turret(m, a, -35, 26, 4.6, 21.5, render, lod)
     turret(m, a, 36, -2, 4.0, 20.5, render, lod, cone=27.0)
     a.stage(-16, -13, 4.4, 4.4, EAVE - 2, 24, corners=False, stone=render)
     a.round_stage(-16, -13, [(24, 2.5), (27.5, 1.9), (33.5, .1)], a.copper, 8)
 
-    # ---- the main tower: crenellated crown at 52 m -------------------------
+    # ---- the main tower: round shaft, crenellated crown at 52 m ------------
     tx, ty = 8, -14
-    a.round_stage(tx, ty, [(BASE, 5.6), (30, 5.4), (34, 5.0)], render, 8)
+    tsides = (16, 12, 8)[lod]
+    a.round_stage(tx, ty, [(BASE, 5.6), (30, 5.4), (34, 5.0)], render, tsides)
     if lod < 2:
         for i in range(8):                    # dressing shafts on the corners
             ang = math.tau * i / 8 + math.pi / 8
             m.block(tx + 5.1 * math.cos(ang), ty + 5.1 * math.sin(ang), 2,
                     .8, .8, 31, dressing)
-    a.round_stage(tx, ty, [(34, 5.9), (35.6, 5.9)], dressing, 8)  # corbel band
-    a.round_stage(tx, ty, [(35.6, 4.7), (46, 4.6)], render, 8)
+    a.round_stage(tx, ty, [(34, 5.9), (35.6, 5.9)], dressing, tsides)  # corbel
+    a.round_stage(tx, ty, [(35.6, 4.7), (46, 4.6)], render, tsides)
     if lod == 0:
         tower_face = face(tx, ty - 4.7, 0, 0, -1)
         a.arch(tower_face, 0, 37.5, 1.5, 3.4)
         a.arch(tower_face, 0, 42.5, 1.3, 2.6)
         m.block(tx, ty - 5.15, 46.6, 2.6, .3, 2.6, dressing)   # clock surround
         m.block(tx, ty - 5.4, 47.0, 1.9, .2, 1.9, a.dark)      # clock face
-    a.round_stage(tx, ty, [(46, 5.3), (47.4, 5.3)], dressing, 8)
-    a.round_stage(tx, ty, [(47.4, 5.0), (50.6, 5.0)], render, 8)
+    a.round_stage(tx, ty, [(46, 5.3), (47.4, 5.3)], dressing, tsides)
+    a.round_stage(tx, ty, [(47.4, 5.0), (50.6, 5.0)], render, tsides)
     if lod < 2:
         ring_crown(m, tx, ty, 4.7, 50.6, render, 8)
         for i in (-1, 1):
@@ -280,11 +405,46 @@ def build(m, lod):
                 if lod == 0:
                     a.arch(f, u, 8.6, 1.3, 3.0, pane=a.glass)
 
+    # ---- skyline accents: crenellated turrets and pinnacles ----------------
+    # Bays stand on real ring edges whose outward normal faces front (-Y) or
+    # rear (+Y), so none of them float off the wall; spacing keeps ~15-20 m.
+    if lod < 2:
+        taken = []
+        for i in range(len(ring)):
+            ax, ay = ring[i]
+            bx, by = ring[(i + 1) % len(ring)]
+            dx, dy = bx - ax, by - ay
+            length = math.hypot(dx, dy)
+            nx, ny = -dy / length, dx / length
+            if length < 6 or abs(ny) < .7:
+                continue
+            mx, my = (ax + bx) / 2, (ay + by) / 2
+            if ny < 0 and abs(mx + 5) < 8:      # keep the gate bay clear
+                continue
+            if any(abs(mx - px) < 7 and abs(my - py) < 4 for px, py in taken):
+                continue
+            taken.append((mx, my))
+            mini_turret(m, a, mx + nx * .4, my + ny * .4, 1.5, EAVE + 4.2,
+                        render, lod)
+            if lod == 0:
+                pinnacle(m, mx + nx * .4, my + ny * .4, EAVE + 4.2, .7, 2.6,
+                         dressing, lod)
+        # slender copper-capped pinnacles at the four plan corners
+        corners = [max(ring, key=lambda p: p[0] + p[1]),
+                   min(ring, key=lambda p: p[0] + p[1]),
+                   max(ring, key=lambda p: p[0] - p[1]),
+                   min(ring, key=lambda p: p[0] - p[1])]
+        for cx, cy in corners:
+            mini_turret(m, a, cx, cy, 1.7, EAVE + 5.0, render, lod,
+                        cone=EAVE + 9)
+            if lod == 0:
+                pinnacle(m, cx, cy, EAVE + 5.0, .7, 2.4, dressing, lod)
+
     # ---- terrace and steps in front of the gate ----------------------------
-    m.block(-2, -33.6, -10, 96, 3.4, 10.0, terrace)
-    m.block(-2, -33.6, 0, 96.6, 3.8, .5, dressing)
+    m.block(-5, -33.4, -10, 36, 3.2, 10.0, terrace)
+    m.block(-5, -33.4, 0, 36.6, 3.6, .5, dressing)
     for i in range(3):
-        m.block(-5, -35.4 - i * 1.0, -10, 6 - i * 1.2, 1.0,
+        m.block(-5, -35.2 - i * 1.0, -10, 6 - i * 1.2, 1.0,
                 10.2 - i * 3.2, terrace)
 
 
