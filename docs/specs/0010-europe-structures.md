@@ -1,7 +1,7 @@
 # 0010 — World structures across Europe
 
 **Status:** proposed (starts when spec 0009 steps 13–15 are done; P1–P8 may start now)
-**Updated:** 2026-12-03
+**Updated:** 2026-12-05
 **Area:** tools, terrain, rendering, packaging
 
 ## Goal
@@ -389,6 +389,14 @@ every later region excludes cells owned by earlier rows. Columns:
 Order is gameplay priority; R02–R07 first. A region may be split further when its
 build exceeds 4 h or its bundle exceeds 600 MiB — split along the 8 km grid and add rows.
 
+#### R16a column 4 — authored Czech landmarks
+
+The baseline R16 row predates the Czech landmark pass; R16a now has 14
+authored placements and R16b remains unchanged. The
+[Czech review](../art/landmark-references.md#czechia-r16a-1944) records the
+footprint exceptions and both sides of every model. Prague's ridge reads at
+1.1 km; recognition at 10–20 km remains open.
+
 #### R04 column 4 — authored London landmarks
 
 The first pass authored seven placements for the priority London set while retaining
@@ -583,6 +591,14 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Remaining work
 
+- [x] R16a Czechia column 4: 14 authored placements headed by Prague Castle,
+  St Vitus and the Charles Bridge gates, with a precinct and skyline profile per
+  model. See [Czech references, fit and review](../art/landmark-references.md#czechia-r16a-1944).
+  R16b western Poland's column 4 is unchanged.
+- [ ] Make Prague Castle and St Vitus reliably identifiable at normal framing
+  from 10–20 km. The far models stream, but the native-size crowns compete
+  with foreground relief, forest and urban roofs.
+
 1. Pipeline P1–P8 and P12 done; R01 + R02 stream together. Next: R02 columns 4–8
    (landmarks running), era tuning (modern industrial halls near Bayeux pass the
    filter), then R03 Paris.
@@ -592,6 +608,16 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Changelog
 
+- 2026-12-05 — `3965d53`, `826f94d` — R16a landmarks: 14 placements and three
+  authored LODs apiece, 41,299,752 GLB bytes, no textures. The guarded refresh
+  refused the first run because suppression changed; the full Czech-only
+  rebuild took 36m 37s (54 tiles rebuilt, 0 reused, 3 workers within the
+  memory cap), then a 14.4s catalogue-only refresh updated labels and
+  Karlštejn's keep height. Checker: 0 issues, 20,759 cells, 1,396 blocks,
+  166,004,590 cell/block bytes, digest
+  `3b7edd1fafd55eac0d6e50922ca11ca94749a9eecdcbe3ac779820785fb8a56e`
+  (22,157 files). Charles Bridge's network and collision data are retained;
+  Škoda works remains generic.
 - 2026-12-05 — R14 Provence (Operation Dragoon) columns 1–3 and 5: built on the local cluster DeepSeek V4.1 Flash; `provencal` era/palette, 7,355 cells / 555 blocks, 120 MiB bundle, checker 0 issues; Dragoon beaches, Toulon arsenal, Marseille Vieux-Port kept; Marseille grands ensembles, Fos, Sophia-Antipolis, Port-Grimaud dropped; water pack `water-provence-1944` (23 MiB, 0 seam mismatches; Durance 694 m gap). Follow-ups: 30 m terrain gap 18.5 % (incl. Marseille/Aix/Arles/Avignon), unowned Drôme strip, landmarks.
 - 2026-12-04 — visual precincts — eight opt-in model polygons filter structure
   and forest instances without rebuilding bundles or changing obstacle data.
