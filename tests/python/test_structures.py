@@ -4117,5 +4117,136 @@ class PolisheastR23Tests(unittest.TestCase):
         self.assertEqual((kind, reason), ("primary", "road"))
 
 
+class BalticEraTests(unittest.TestCase):
+    """R20a baltics-1944: one era/palette, Soviet estates, ports and bridges."""
+
+    def theatre(self):
+        return sc.Theatre("baltics-1944", sc.CRS, sc.ORIGIN_EASTING,
+                          sc.ORIGIN_NORTHING,
+                          (1128000.0, 784000.0, 1832000.0, 1584000.0), "A", {},
+                          Path("/tmp/does-not-exist.lock"))
+
+    def test_baltic_era_and_palette_cover_the_r20a_region(self):
+        era = sc.load_era("baltic")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "baltic")
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        for name in ("Rūpnīca", "Fabrika", "Osta", "Lidosta", "Paviljons"):
+            self.assertIn(name,
+                          era["drop"]["modern_halls"]["keep_name_contains"])
+            self.assertIn(name,
+                          era["drop"]["modern_slabs"]["keep_name_contains"])
+        for table in ("new_towns", "post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        estates = {site["name"]
+                   for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Riga Imanta", "Riga Purvciems", "Riga Plavnieki",
+                     "Riga Ziepniekkalns", "Tallinn Lasnamaee",
+                     "Tallinn Mustamaee", "Tallinn Vaike-Oismaee",
+                     "Vilnius Lazdynai", "Vilnius Karoliniskes",
+                     "Vilnius Justiniskes", "Vilnius Fabijoniskes",
+                     "Kaunas Silainiai", "Kaunas Dainava", "Visaginas",
+                     "Ignalina plant", "Kohtla-Jarve centre", "Narva post-war rebuild"):
+            self.assertIn(site, estates)
+        airports = {site["name"]
+                    for site in era["drop"]["post_war_airports"]["site"]}
+        for site in ("Riga International", "Vilnius International",
+                     "Kaunas International", "Pajuostis airbase",
+                     "Amari airbase"):
+            self.assertIn(site, airports)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/baltic.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertGreaterEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_baltic_keeps_central_market_pavilions_out_of_large_modern(self):
+        # The five 1930 Riga Central Market pavilions are mapped
+        # building=retail inside a landuse=retail zone and are larger than both
+        # thresholds. The name escapes on modern_halls and
+        # landuse_keep_name_contains are the stable handle. Absent keys = off.
+        era = sc.load_era("baltic")
+        bs.prepare_era_sites(era, self.theatre())
+        pavilion = footprint(rect(0, 0, 80, 50),
+                             {"building": "retail", "name": "Zivju paviljons"},
+                             ghsl=1.0, landuse_kinds=("retail",))
+        self.assertIsNone(bs.drop_reason(pavilion, era))
+        without_landuse = copy.deepcopy(era)
+        without_landuse["drop"].pop("landuse_keep_name_contains", None)
+        self.assertEqual(bs.drop_reason(pavilion, without_landuse), "landuse")
+        stripped = copy.deepcopy(without_landuse)
+        for table in (stripped["drop"]["modern_halls"],
+                      stripped["drop"]["modern_slabs"]):
+            table.pop("keep_name_contains", None)
+        self.assertEqual(bs.drop_reason(pavilion, stripped), "modern:retail")
+
+    def test_baltic_named_works_escape_modern_halls(self):
+        # A named period works hall in an industrial zone > 2,500 m2 is not a
+        # modern business-park hall; an unnamed one of the same size is.
+        era = sc.load_era("baltic")
+        bs.prepare_era_sites(era, self.theatre())
+        named = footprint(rect(0, 0, 55, 50),
+                          {"building": "yes", "name": "Rīgas Rūpnīca"},
+                          ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertIsNone(bs.drop_reason(named, era))
+        unnamed = footprint(rect(0, 0, 55, 50), {"building": "yes"},
+                            ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertEqual(bs.drop_reason(unnamed, era), "halls")
+        without = copy.deepcopy(era)
+        without["drop"]["modern_halls"].pop("keep_name_contains", None)
+        self.assertEqual(bs.drop_reason(named, without), "halls")
+
+    def test_baltic_estate_sites_project_and_absent_table_is_off(self):
+        era = copy.deepcopy(sc.load_era("baltic"))
+        bs.prepare_era_sites(era, self.theatre())
+        imanta = next(site for site in era["drop"]["post_war_estates"]["site"]
+                      if site["name"] == "Riga Imanta")
+        house = footprint(rect(0, 0, 12, 9), {"building": "house"},
+                          ghsl=1.0, core_kind="city", core_distance=6000.0)
+        house.polygon = rect(imanta["east_m"] + 50.0,
+                             imanta["north_m"] - 50.0, 12, 9)
+        self.assertEqual(bs.drop_reason(house, era), "estate")
+        without = copy.deepcopy(era)
+        without["drop"].pop("post_war_estates", None)
+        self.assertIsNone(bs.drop_reason(house, without))
+
+    def test_baltic_bridge_drop_list(self):
+        # Riga Akmens/Vansu/Salu/Dienvidu, Kaunas Ciurlionis and Vilnius
+        # Mindaugo are post-war and undated in OSM; the period 1893/1901/1882
+        # Vilnius crossings and the undated Daugava rail site stay.
+        era = sc.load_era("baltic")
+        for way_id in (23443792, 23692402, 37732348, 27187248, 386060652):
+            self.assertIn(way_id, era["bridges"]["drop"])
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "secondary"}, era, 23443792)
+        self.assertEqual((kind, reason), (None, "bridge_drop"))
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "secondary"}, era, 5070057)
+        self.assertEqual((kind, reason), ("secondary", "road"))
+        old = sc.load_era("polisheast")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "secondary"}, old, 23443792)
+        self.assertEqual((kind, reason), ("secondary", "road"))
+
+
 if __name__ == "__main__":
     unittest.main()
