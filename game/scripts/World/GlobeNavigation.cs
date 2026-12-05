@@ -17,6 +17,8 @@ internal sealed class GlobeNavigation(TerrainOrigin origin) : IFlightNavigation
     internal Geodetic FromGrid(Vec3 position) =>
         Unproject(origin.Easting + position.X, origin.Northing + position.Y, position.Z);
 
+    internal Vec3 GridToEcef(Vec3 position) => ToEcef(GlobeRender.Datum.ToEllipsoidal(FromGrid(position)));
+
     internal Vec3 ToGrid(Geodetic point)
     {
         Utm grid = Project(point);

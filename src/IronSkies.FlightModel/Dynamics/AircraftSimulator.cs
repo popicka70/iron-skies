@@ -284,8 +284,8 @@ public sealed class AircraftSimulator
     }
 
     /// <summary>Expresses the current pose in a new integration frame without a teleport sweep.
-    /// Use only at a tick boundary, before Step, and only when no world-space projectiles or
-    /// released stores are active. Ground, wind and obstacles must use the new frame as well.</summary>
+    /// Use only at a tick boundary, before Step. Ground, wind and obstacles must use the new
+    /// frame; active projectiles and released stores require a persistent combat frame.</summary>
     public void ReframePose(Vec3 position, Vec3 velocity, Quat orientation)
     {
         State.Position = _lastStepPosition = position;
@@ -295,7 +295,8 @@ public sealed class AircraftSimulator
 
     public void Step(Controls rawControls, double dt) => Step(rawControls, dt, null);
 
-    public void Step(Controls rawControls, double dt, LocalFlightEnvironment? environment)
+    public void Step(Controls rawControls, double dt, LocalFlightEnvironment? environment,
+        ICombatFrame? combatFrame = null)
     {
         if (dt <= 0.0)
         {
@@ -628,9 +629,9 @@ public sealed class AircraftSimulator
         }
         _lastStepPosition = State.Position;
         _lastStepOrientation = State.Orientation;
-        _weapons.Step(c.Fire, State.Orientation, State.Position, State.VelocityEnu, _ground, dt);
+        _weapons.Step(c.Fire, State.Orientation, State.Position, State.VelocityEnu, _ground, dt, combatFrame);
         _stores.Step(c.Release, c.Jettison, State.Orientation, State.Position,
-            State.VelocityEnu, _ground, dt);
+            State.VelocityEnu, _ground, dt, combatFrame);
 
         // Weapon recoil: the fired projectiles carry momentum forward, so the airframe is
         // pushed back and, for an off-centre gun, yawed/rolled (spec 0012 step 4).

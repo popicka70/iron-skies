@@ -46,6 +46,7 @@ public partial class Main : Node3D
         public required DamageTarget Target { get; init; }
         public required AircraftVisual Visual { get; init; }
         public required DamageSmoke Smoke { get; init; }
+        public GlobeFlight? Globe { get; init; }
         public PursuitPilot Pilot { get; } = new();
         public bool Down;
     }
@@ -114,6 +115,7 @@ public partial class Main : Node3D
         public required AircraftSimulator Sim { get; init; }
         public required AircraftVisual Visual { get; init; }
         public required DamageSmoke Smoke { get; init; }
+        public GlobeFlight? Globe { get; init; }
         public PursuitPilot Pilot { get; } = new();
         public int Side;
     }
@@ -620,13 +622,29 @@ public partial class Main : Node3D
         }
 
         bool formationReplay = HasUserFlag("--globe-formation-replay-hash");
-        if (formationReplay || HasUserFlag("--globe-formation-route-test"))
+        bool strikeRoute = HasUserFlag("--globe-strike-route-test");
+        if (formationReplay || strikeRoute || HasUserFlag("--globe-formation-route-test"))
         {
             _quitAfterInit = true;
             bool pass = false;
             try
             {
-                pass = GlobeFormationCheck.Run(formationReplay);
+                pass = GlobeFormationCheck.Run(formationReplay, strikeRoute);
+            }
+            finally
+            {
+                GetTree().Quit(pass ? 0 : 1);
+            }
+            return;
+        }
+
+        if (HasUserFlag("--dive-strike-test"))
+        {
+            _quitAfterInit = true;
+            bool pass = false;
+            try
+            {
+                pass = GlobeCombatCheck.Dive(HasUserFlag("--globe"));
             }
             finally
             {
@@ -1146,20 +1164,19 @@ public partial class Main : Node3D
         _theatreRequest = theatreSelection.Theatre;
         if (_globe && (_legacyFar || _theatreRequest != TheatreCatalog.EuropeId
             || !TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)
-            || _replayPath is not null || _recordPath is not null
-            || (_missionKind != MissionKind.None
-                && !(_missionKind == MissionKind.Bomber && _formationId is not null && !_gunnerTest && !_missionTest))
-            || _duel || _structuresTest))
+            || _replayPath is not null || _recordPath is not null || _structuresTest))
         {
-            GD.PushError("--globe requires a European solo or unarmed formation sortie, without legacy terrain or replay.");
+            GD.PushError("--globe requires a European solo sortie without legacy terrain, structure tests or replay.");
             _quitAfterInit = true;
             GetTree().Quit(2);
             return;
         }
-        if (_globe)
+        if (_globe && (_milanRoute || (_missionKind == MissionKind.None && !_duel)))
         {
-            _banditCount = 0;
-            _wingmanCount = 0;
+            if (_milanRoute || ReadUserOption("--bandits") is null)
+                _banditCount = 0;
+            if (_milanRoute || ReadUserOption("--wingmen") is null)
+                _wingmanCount = 0;
         }
         if (theatreSelection.Note is { } theatreNote)
         {
@@ -1554,12 +1571,10 @@ public partial class Main : Node3D
                 }
             }
 
-            _playerTarget.Position = _sim.State.Position;
-            _playerTarget.Orientation = _sim.State.Orientation;
+            PublishCombatTarget(_playerTarget, _sim.State, _globeFlight);
             foreach (Enemy enemy in _enemies)
             {
-                enemy.Target.Position = enemy.Sim.State.Position;
-                enemy.Target.Orientation = enemy.Sim.State.Orientation;
+                PublishCombatTarget(enemy.Target, enemy.Sim.State, enemy.Globe);
             }
 
             if (_bomberFormation is not null && (!_globe || _tick % GlobeNavigation.FormationControlTicks == 0))
@@ -1589,8 +1604,7 @@ public partial class Main : Node3D
             int bomberIndex = 0;
             foreach (Bomber bomber in _bombers)
             {
-                bomber.Target.Position = bomber.Sim.State.Position;
-                bomber.Target.Orientation = bomber.Sim.State.Orientation;
+                PublishCombatTarget(bomber.Target, bomber.Sim.State, bomber.Globe);
             }
 
             foreach (Enemy enemy in _enemies)
@@ -1602,14 +1616,21 @@ public partial class Main : Node3D
                 enemy.Sim.Damage.SetEngineComponents(enemy.Target.EngineDamageByEngine);
                 Controls aiControls = enemy.Sim.Destroyed
                     ? new Controls(GearDown: 0.0, Mixture: 0.9)
-                    : enemy.Pilot.Compute(enemy.Sim.State, _sim.State, PhysicsDt);
-                enemy.Sim.Step(aiControls, PhysicsDt);
+                    : enemy.Pilot.Compute(enemy.Sim.State, _sim.State, PhysicsDt,
+                        enemy.Globe?.GridDirectionTo(_playerTarget.Position));
+                if (enemy.Globe is { } enemyFlight)
+                    enemyFlight.Step(enemy.Sim, aiControls, PhysicsDt);
+                else
+                    enemy.Sim.Step(aiControls, PhysicsDt);
                 enemy.Target.Health = DeterministicMath.Clamp(
                     enemy.Target.Health
                     - enemy.Sim.Damage.StructuralBurnPerSecond * PhysicsDt,
                     0.0, enemy.Target.MaxHealth);
                 enemy.Sim.Health = enemy.Target.Health;
-                enemy.Target.Position = enemy.Sim.State.Position;
+                if (enemy.Globe is { } movedEnemy)
+                    movedEnemy.PublishTarget(enemy.Target);
+                else
+                    enemy.Target.Position = enemy.Sim.State.Position;
             }
 
             foreach (Bomber bomber in _bombers)
@@ -1624,7 +1645,8 @@ public partial class Main : Node3D
                     : _bomberFormation is not null
                         ? _bomberControls[bomberIndex]
                         : bomber.Pilot.Compute(
-                            bomber.Sim.State, bomber.Waypoint, PhysicsDt);
+                            bomber.Sim.State, bomber.Waypoint, PhysicsDt,
+                            bomber.Globe?.GridNavigationTo(GlobeNavigation.Decode(bomber.Waypoint)));
                 if (bomber.Globe is { } bomberFlight)
                     bomberFlight.Step(bomber.Sim, bomberControls, PhysicsDt);
                 else
@@ -1634,18 +1656,21 @@ public partial class Main : Node3D
                     - bomber.Sim.Damage.StructuralBurnPerSecond * PhysicsDt,
                     0.0, bomber.Target.MaxHealth);
                 bomber.Sim.Health = bomber.Target.Health;
-                bomber.Target.Position = bomber.Sim.State.Position;
-                bomber.Target.Orientation = bomber.Sim.State.Orientation;
+                PublishCombatTarget(bomber.Target, bomber.Sim.State, bomber.Globe);
                 bomberIndex++;
             }
 
             foreach (Wingman wingman in _wingmen)
             {
-                AircraftState target = NearestEnemyState(wingman);
+                var (target, targetEcef) = NearestEnemyState(wingman);
                 Controls wingControls = wingman.Sim.Destroyed
                     ? new Controls(GearDown: 0.0, Mixture: 0.9)
-                    : wingman.Pilot.Compute(wingman.Sim.State, target, PhysicsDt);
-                wingman.Sim.Step(wingControls, PhysicsDt);
+                    : wingman.Pilot.Compute(wingman.Sim.State, target, PhysicsDt,
+                        wingman.Globe?.GridDirectionTo(targetEcef));
+                if (wingman.Globe is { } wingmanFlight)
+                    wingmanFlight.Step(wingman.Sim, wingControls, PhysicsDt);
+                else
+                    wingman.Sim.Step(wingControls, PhysicsDt);
             }
 
             _sim.Damage.SetComponents(
@@ -1680,7 +1705,7 @@ public partial class Main : Node3D
                 int detonations = _sim.Stores.DetonationCount;
                 for (int i = 0; i < detonations; i++)
                 {
-                    _strikeDetonations.Add(_sim.Stores.DetonationAt(i).Position);
+                    _strikeDetonations.Add(CombatGridPosition(_sim.Stores.DetonationAt(i).Position));
                 }
 
                 // Schedule the detonation/aftermath shots off the first detonation tick.
@@ -1702,6 +1727,8 @@ public partial class Main : Node3D
                     }
                 }
             }
+            if (_globe)
+                _storeVisual.CaptureGlobeDetonations(_sim, _renderOrigin);
             _playerTarget.Health = DeterministicMath.Clamp(
                 _playerTarget.Health - _sim.Damage.StructuralBurnPerSecond * PhysicsDt,
                 0.0, _playerTarget.MaxHealth);
@@ -1711,6 +1738,7 @@ public partial class Main : Node3D
             // moved, then sync the health the rounds changed back to the sims. The gunner
             // only reads pose/velocity and writes the targets' health, so it is deterministic
             // and allocation-free; an aircraft with no gunners is skipped (byte-identical).
+            _globeFlight?.PublishTarget(_playerTarget);
             StepGunners(PhysicsDt);
 
             _tick++;
@@ -2818,6 +2846,7 @@ public partial class Main : Node3D
             _sim.State.VelocityEnu = Vec3.Zero;
             _sim.State.AngularVelocityBody = Vec3.Zero;
             _sim.State.Orientation = Quat.FromHeading(0.0);
+            _globeFlight?.ResetPoseFromGrid(_sim.State, _definition);
             _throttle = 0.0;
             _brake = 1.0;
             _gearTarget = 1.0;
@@ -2834,7 +2863,7 @@ public partial class Main : Node3D
                      $"landed={_mission?.Objectives[1].Progress} " +
                      $"bombers={_bombers.Count} " +
                      $"elapsed={_mission?.ElapsedText()}");
-            GetTree().Quit();
+            GetTree().Quit(_globe && _mission?.Complete != true ? 1 : 0);
         }
     }
 
@@ -2950,7 +2979,7 @@ public partial class Main : Node3D
             }
 
             GD.Print(text.ToString());
-            GetTree().Quit();
+            GetTree().Quit(_globe && (hits != _missionTargets.Count || _strikeDetonations.Count != 2) ? 1 : 0);
         }
     }
 
@@ -3052,9 +3081,7 @@ public partial class Main : Node3D
             Vec3 b0 = _sim.Stores.FallingPositionAt(0);
             Vec3 b1 = _sim.Stores.FallingCount > 1
                 ? _sim.Stores.FallingPositionAt(1) : b0;
-            bombMid = SimBridge.ToGodot(
-                new Vec3((b0.X + b1.X) * 0.5, (b0.Y + b1.Y) * 0.5,
-                    (b0.Z + b1.Z) * 0.5), _renderOrigin);
+            bombMid = CombatRenderPosition((b0 + b1) * 0.5);
         }
 
         _camPosOverride = planePos + basis.Z * 13.0f + basis.X * 8.0f
@@ -3069,7 +3096,7 @@ public partial class Main : Node3D
         Vec3 b1 = _sim.Stores.FallingCount > 1 ? _sim.Stores.FallingPositionAt(1) : b0;
         Vec3 bombMid = new Vec3(
             (b0.X + b1.X) * 0.5, (b0.Y + b1.Y) * 0.5, (b0.Z + b1.Z) * 0.5);
-        Vector3 bombG = SimBridge.ToGodot(bombMid, _renderOrigin);
+        Vector3 bombG = CombatRenderPosition(bombMid);
         Vector3 clusterG = SimBridge.ToGodot(ClusterCenter(), _renderOrigin);
         // 17 m from the bomb pair (10 m abeam, 13 m astern, 5 m above), seen ~37 deg
         // off the tail so the AN-M64s are side-on (~23 px) with the ground cluster still
@@ -3102,7 +3129,7 @@ public partial class Main : Node3D
         double z = 0.0;
         for (int i = 0; i < _missionTargets.Count; i++)
         {
-            Vec3 p = _missionTargets[i].Position;
+            Vec3 p = CombatGridPosition(_missionTargets[i].Position);
             x += p.X;
             y += p.Y;
             z += p.Z;
@@ -3227,7 +3254,7 @@ public partial class Main : Node3D
         sb.Append($"\n[gunner-test] rounds={totalRounds} hits={_gunnerTotalHits} "
             + $"playerHealth={health:F1} deterministic");
         GD.Print(sb.ToString());
-        GetTree().Quit();
+        GetTree().Quit(_globe && _gunnerTotalHits == 0 ? 1 : 0);
     }
 
     private void ScheduleGunnerShot(GunnerShotKind kind, int tick)
@@ -3427,7 +3454,7 @@ public partial class Main : Node3D
 
     private void UpdateMission(double delta)
     {
-        if (_mission is null)
+        if (_mission is null || (_globe && !_mission.Active))
         {
             return;
         }
@@ -4341,12 +4368,12 @@ public partial class Main : Node3D
 
         _cockpitPanel.Bind(_sim);
         _missionTargets.Clear();
-        _mission = _globe ? _milanRoute ? new MissionState
+        _mission = _milanRoute ? new MissionState
         {
             Name = "Normandy–Milan",
             Brief = "Follow the formation on its geodesic transit to Milan.",
             Objectives = [new MissionObjective { Label = "Formation reaches Milan" }],
-        } : null : _missionKind switch
+        } : _missionKind switch
         {
             MissionKind.Strike => CreateStrikeMission(),
             MissionKind.Hunt => CreateHuntMission(),
@@ -4406,6 +4433,7 @@ public partial class Main : Node3D
             fighters[fighterIndex++] = wingman.Sim;
         }
 
+        _combat.Globe = _renderOrigin.Globe;
         _combat.Bind(_sim, fighters);
         BindGunners();
         if (_gunnerTest)
@@ -4533,9 +4561,10 @@ public partial class Main : Node3D
             AircraftState state = AircraftState.CreateAirborne(
                 _bomberDefinition, playerAltitude + 120.0, 95.0,
                 System.Math.PI, east, north);
+            GlobeFlight? flight = CreateCombatFlight(state, _bomberDefinition);
             var sim = new AircraftSimulator(
-                _bomberDefinition, state, _ground,
-                0xB0B0C0DE12345678UL + (ulong)i * 0x9E3779B9UL, _obstacles);
+                _bomberDefinition, state, flight ?? _ground,
+                0xB0B0C0DE12345678UL + (ulong)i * 0x9E3779B9UL, flight is null ? _obstacles : null);
             var target = new DamageTarget
             {
                 Position = state.Position,
@@ -4546,7 +4575,8 @@ public partial class Main : Node3D
                 Static = false,
             };
             target.ConfigureEngines(_bomberDefinition.EngineUnits);
-            sim.AddTarget(target);
+            if (flight is null)
+                sim.AddTarget(target);
             _sim.AddTarget(target);
 
             var visual = new AircraftVisual();
@@ -4565,7 +4595,9 @@ public partial class Main : Node3D
                 Visual = visual,
                 Smoke = smoke,
                 Pilot = new BomberPilot(),
-                Waypoint = waypoint,
+                Waypoint = _globeNavigation is { } navigation
+                    ? GlobeNavigation.Encode(navigation.FromGrid(waypoint)) : waypoint,
+                Globe = flight,
             });
             ArmBomber(_bombers[_bombers.Count - 1], 0xB0B0C0DE12345678UL + (ulong)i * 0x9E3779B9UL);
         }
@@ -4691,8 +4723,7 @@ public partial class Main : Node3D
                     memberHeading,
                     position.X,
                     position.Y);
-                GlobeFlight? flight = navigation is null ? null
-                    : new GlobeFlight(_heightmap.Meta.Origin, _ground, state, _bomberDefinition, airborne: true);
+                GlobeFlight? flight = CreateCombatFlight(state, _bomberDefinition);
                 var sim = new AircraftSimulator(
                     _bomberDefinition,
                     state,
@@ -4710,10 +4741,9 @@ public partial class Main : Node3D
                 };
                 target.ConfigureEngines(_bomberDefinition.EngineUnits);
                 if (flight is null)
-                {
                     sim.AddTarget(target);
+                if (!_milanRoute)
                     _sim.AddTarget(target);
-                }
 
                 var visual = new AircraftVisual();
                 visual.Build(_formationTypeId, new Color(0.32f, 0.34f, 0.31f));
@@ -4734,7 +4764,7 @@ public partial class Main : Node3D
                     Globe = flight,
                     Waypoint = route[0].Position,
                 });
-                if (flight is null)
+                if (!_milanRoute && (!_globe || !_formationTest))
                     ArmBomber(_bombers[_bombers.Count - 1], 0xF02A7A110001UL + (ulong)i * 0x9E3779B9UL);
             }
 
@@ -5166,9 +5196,10 @@ public partial class Main : Node3D
                 heading,
                 position.X, position.Y);
 
+            GlobeFlight? flight = CreateCombatFlight(state, _definition);
             var sim = new AircraftSimulator(
-                _definition, state, _ground,
-                0x7E11C0DE12345678UL + (ulong)i * 0x9E3779B9UL, _obstacles);
+                _definition, state, flight ?? _ground,
+                0x7E11C0DE12345678UL + (ulong)i * 0x9E3779B9UL, flight is null ? _obstacles : null);
             foreach (Enemy enemy in _enemies)
             {
                 sim.AddTarget(enemy.Target);
@@ -5195,15 +5226,17 @@ public partial class Main : Node3D
                 Sim = sim,
                 Visual = visual,
                 Smoke = smoke,
+                Globe = flight,
                 Side = side,
             });
         }
     }
 
-    private AircraftState NearestEnemyState(Wingman wingman)
+    private (AircraftState State, Vec3 Ecef) NearestEnemyState(Wingman wingman)
     {
         Enemy? best = null;
         AircraftState? bestState = null;
+        Vec3 bestEcef = default;
         double bestDistance = double.MaxValue;
         foreach (Enemy enemy in _enemies)
         {
@@ -5212,7 +5245,9 @@ public partial class Main : Node3D
                 continue;
             }
 
-            double distance = (enemy.Sim.State.Position - wingman.Sim.State.Position).Length;
+            double distance = wingman.Globe is { } ownship
+                ? (enemy.Target.Position - ownship.PositionEcef).Length
+                : (enemy.Sim.State.Position - wingman.Sim.State.Position).Length;
             if (distance < bestDistance)
             {
                 bestDistance = distance;
@@ -5227,37 +5262,61 @@ public partial class Main : Node3D
                 continue;
             }
 
-            double distance = (bomber.Sim.State.Position - wingman.Sim.State.Position).Length;
+            double distance = wingman.Globe is { } ownship
+                ? (bomber.Target.Position - ownship.PositionEcef).Length
+                : (bomber.Sim.State.Position - wingman.Sim.State.Position).Length;
             if (distance < bestDistance)
             {
                 bestDistance = distance;
                 bestState = bomber.Sim.State;
+                bestEcef = bomber.Target.Position;
             }
         }
 
         if (bestState is not null)
         {
-            return bestState;
+            return (bestState, bestEcef);
         }
 
         if (best is not null)
         {
-            return best.Sim.State;
+            return (best.Sim.State, best.Target.Position);
         }
 
         Vec3 forward = _sim.State.Orientation.Rotate(Vec3.UnitX);
         Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
         Vec3 point = _sim.State.Position + forward * 100.0
             + right * (wingman.Side * 120.0);
-        return new AircraftState
+        return (new AircraftState
         {
             Position = point,
             VelocityEnu = _sim.State.VelocityEnu,
             Orientation = _sim.State.Orientation,
             MassKg = _definition.MassKg,
             FuelKg = _definition.FuelMassKg,
-        };
+        }, _globeNavigation?.GridToEcef(point) ?? default);
     }
+
+    private GlobeFlight? CreateCombatFlight(AircraftState state, AircraftDefinition definition) =>
+        _globe ? new GlobeFlight(_heightmap.Meta.Origin, _ground, state, definition, airborne: true,
+            radialGravity: HasUserFlag("--globe-radial-gravity")) : null;
+
+    private static void PublishCombatTarget(DamageTarget target, AircraftState state, GlobeFlight? flight)
+    {
+        if (flight is not null)
+            flight.PublishTarget(target);
+        else
+        {
+            target.Position = state.Position;
+            target.Orientation = state.Orientation;
+        }
+    }
+
+    private Vec3 CombatGridPosition(Vec3 position) => _renderOrigin.Globe is { } globe
+        ? globe.GridAt(GlobeGeodesy.FromEcef(position)) : position;
+
+    private Vector3 CombatRenderPosition(Vec3 position) =>
+        _renderOrigin.Globe?.EcefPosition(position) ?? SimBridge.ToGodot(position, _renderOrigin);
 
     private void CreateEnemies(double playerEast, double playerNorth, double playerAltitude)
     {
@@ -5299,9 +5358,10 @@ public partial class Main : Node3D
 
             AircraftState state = AircraftState.CreateAirborne(
                 _aiDefinition, altitude, 130.0, System.Math.PI, east, north);
+            GlobeFlight? flight = CreateCombatFlight(state, _aiDefinition);
             var sim = new AircraftSimulator(
-                _aiDefinition, state, _ground,
-                0x51A7C0DE12345678UL + (ulong)i * 0x9E3779B9UL, _obstacles);
+                _aiDefinition, state, flight ?? _ground,
+                0x51A7C0DE12345678UL + (ulong)i * 0x9E3779B9UL, flight is null ? _obstacles : null);
             var target = new DamageTarget
             {
                 Position = state.Position,
@@ -5335,6 +5395,7 @@ public partial class Main : Node3D
                 Target = target,
                 Visual = visual,
                 Smoke = smoke,
+                Globe = flight,
             });
         }
 
@@ -5382,10 +5443,11 @@ public partial class Main : Node3D
             double e = 700.0 + east;
             double n = 6750.0 + north;
             (e, n) = ClearSpot(e, n);
-            double ground = _heightmap.HeightAt(e, n);
+            double ground = _globe ? _ground.HeightAt(e, n) : _heightmap.HeightAt(e, n);
+            Vec3 position = new(e, n, ground + 1.5);
             var target = new DamageTarget
             {
-                Position = new Vec3(e, n, ground + 1.5),
+                Position = _globeNavigation?.GridToEcef(position) ?? position,
                 Radius = 4.5,
                 MaxHealth = 100.0,
                 Health = 100.0,
@@ -6169,8 +6231,8 @@ public partial class Main : Node3D
             DeterministicMath.Sin(heading), DeterministicMath.Cos(heading), 0.0) * 150.0;
         _sim.State.Orientation = Quat.FromHeading(heading);
         _sim.State.AngularVelocityBody = Vec3.Zero;
-        _playerTarget.Position = start;
-        _playerTarget.Orientation = _sim.State.Orientation;
+        _globeFlight?.ResetPoseFromGrid(_sim.State);
+        PublishCombatTarget(_playerTarget, _sim.State, _globeFlight);
         _gunnerPlayerHealthStart = _playerTarget.Health;
         GD.Print($"[gunner-test] start east={start.X:F0} north={start.Y:F0} alt={start.Z:F0} "
             + $"lead=({lead.X:F0},{lead.Y:F0},{lead.Z:F0}) skill={_gunnerSkill}");
@@ -6194,9 +6256,11 @@ public partial class Main : Node3D
                 continue;
             }
 
-            gunner.Step(
-                bomber.Sim.State.Orientation, bomber.Sim.State.Position,
-                bomber.Sim.State.VelocityEnu, _ground, dt);
+            if (bomber.Globe is { } flight)
+                flight.StepGunner(gunner, bomber.Sim.State, dt);
+            else
+                gunner.Step(bomber.Sim.State.Orientation, bomber.Sim.State.Position,
+                    bomber.Sim.State.VelocityEnu, _ground, dt);
             for (int h = 0; h < gunner.HitCount; h++)
             {
                 int mount = gunner.HitMount(h);
@@ -6211,9 +6275,11 @@ public partial class Main : Node3D
 
         if (_playerGunner is { } playerGunner && !_sim.Destroyed)
         {
-            playerGunner.Step(
-                _sim.State.Orientation, _sim.State.Position,
-                _sim.State.VelocityEnu, _ground, dt);
+            if (_globeFlight is { } flight)
+                flight.StepGunner(playerGunner, _sim.State, dt);
+            else
+                playerGunner.Step(_sim.State.Orientation, _sim.State.Position,
+                    _sim.State.VelocityEnu, _ground, dt);
         }
 
         // The rounds changed the targets' health; push it back to the sims.

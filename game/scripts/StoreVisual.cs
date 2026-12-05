@@ -433,9 +433,9 @@ public sealed partial class StoreVisual : Node3D
             double age = sim.Stores.FallingAgeAt(i);
             StoreKind kind = i < _releasedKinds.Count ? _releasedKinds[i] : StoreKind.Bomb;
             node.Visible = true;
-            Vector3 gpos = SimBridge.ToGodot(pos, origin);
+            Vector3 gpos = origin.Globe?.EcefPosition(pos) ?? SimBridge.ToGodot(pos, origin);
             Vector3 dir = vel.Length > 0.5
-                ? SimBridge.ToGodot(vel).Normalized()
+                ? (origin.Globe?.EcefVector(vel) ?? SimBridge.ToGodot(vel)).Normalized()
                 : Vector3.Down;
             node.GlobalTransform = new Transform3D(BasisLooking(dir), gpos);
 
@@ -459,21 +459,25 @@ public sealed partial class StoreVisual : Node3D
     private const float SmokeEmitSeconds = 5.0f;
     private const float EffectLifeSeconds = 18.0f;
 
+    internal void CaptureGlobeDetonations(AircraftSimulator sim, RenderOrigin origin)
+    {
+        for (int i = 0; i < sim.Stores.DetonationCount; i++)
+            SpawnEffect(sim.Stores.DetonationAt(i), origin);
+    }
+
     private void UpdateEffects(AircraftSimulator sim, RenderOrigin origin, double delta)
     {
-        int detonations = sim.Stores.DetonationCount;
-        if (detonations < _seenDetonations)
+        if (origin.Globe is null)
         {
-            // A new simulator (ResetFlight) restarted the ring.
-            _seenDetonations = 0;
+            int detonations = sim.Stores.DetonationCount;
+            if (detonations < _seenDetonations)
+                _seenDetonations = 0;
+
+            for (int i = _seenDetonations; i < detonations; i++)
+                SpawnEffect(sim.Stores.DetonationAt(i), origin);
+            _seenDetonations = detonations;
         }
 
-        for (int i = _seenDetonations; i < detonations; i++)
-        {
-            SpawnEffect(sim.Stores.DetonationAt(i), origin);
-        }
-
-        _seenDetonations = detonations;
         for (int i = 0; i < _effects.Count; i++)
         {
             Effect e = _effects[i];
@@ -549,8 +553,16 @@ public sealed partial class StoreVisual : Node3D
         }
 
         Node3D root = slot.Root!;
-        Vector3 pos = SimBridge.ToGodot(evt.Position, origin);
-        root.GlobalPosition = pos;
+        Vector3 pos = origin.Globe?.EcefPosition(evt.Position) ?? SimBridge.ToGodot(evt.Position, origin);
+        Vec3 grid = default;
+        if (origin.Globe is { } globe)
+        {
+            grid = globe.GridAt(GlobeGeodesy.FromEcef(evt.Position));
+            globe.Place(root, grid.X, grid.Y, grid.Z, exactMesh: true);
+            slot.Dust.LocalCoords = slot.Smoke.LocalCoords = slot.Embers.LocalCoords = true;
+        }
+        else
+            root.GlobalPosition = pos;
         root.Visible = true;
         slot.Age = 0.0;
         slot.Alive = true;
@@ -568,7 +580,7 @@ public sealed partial class StoreVisual : Node3D
         slot.Embers.Emitting = true;
         slot.Embers.Restart();
 
-        SpawnScorch(pos, evt.Radius);
+        SpawnScorch(pos, evt.Radius, origin.Globe, grid);
     }
 
     private void BuildEffectNode(Effect slot)
@@ -772,7 +784,7 @@ public sealed partial class StoreVisual : Node3D
         };
     }
 
-    private void SpawnScorch(Vector3 ground, double blastRadius)
+    private void SpawnScorch(Vector3 ground, double blastRadius, GlobeRender? globe, Vec3 grid)
     {
         if (_scorchMesh is null)
         {
@@ -796,6 +808,7 @@ public sealed partial class StoreVisual : Node3D
         };
         node.Position = new Vector3(ground.X, ground.Y + 0.12f, ground.Z);
         AddChild(node);
+        globe?.Place(node, grid.X, grid.Y, grid.Z + 0.12, exactMesh: true, modelBasis: node.Transform.Basis);
         _scorches.Add(node);
     }
 
