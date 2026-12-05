@@ -827,6 +827,122 @@ class EraSiteRuleTests(unittest.TestCase):
         self.assertEqual(bs.drop_reason(inside, era), "new_town")
 
 
+class DenmarkNorwayEraTests(unittest.TestCase):
+    """R15 `nordisk` era/palette and the named 1944-works escapes."""
+
+    def drop_era(self):
+        # The site circles need WGS84 projection by prepare_era_sites(); these
+        # drop-rule tests are not about the circles, so leave them out.
+        era = copy.deepcopy(sc.load_era("nordisk"))
+        for table in ("post_war_estates", "post_war_airports"):
+            era["drop"].pop(table, None)
+        return era
+
+    def era_without(self, table, key):
+        era = self.drop_era()
+        if table is None:
+            era["drop"].pop(key, None)
+        else:
+            era["drop"][table].pop(key, None)
+        return era
+
+    def test_nordisk_era_and_palette_cover_the_r15_region(self):
+        era = sc.load_era("nordisk")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "nordisk")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        for table in ("modern_slabs", "modern_halls", "post_war_estates",
+                      "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        self.assertIn("Burmeister",
+                      era["drop"]["modern_halls"]["keep_name_contains"])
+        self.assertIn("Vemork",
+                      era["drop"]["landuse_keep_name_contains"])
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Copenhagen Ørestad", "Høje Gladsaxe",
+                     "Oslo Bjørvika/Barcode", "Oslo Groruddalen",
+                     "Stavanger Forus", "Esbjerg north harbour"):
+            self.assertIn(site, estates)
+        airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
+        for site in ("Oslo Gardermoen 1998 terminal",
+                     "Copenhagen Kastrup post-war terminal"):
+            self.assertIn(site, airports)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        for name in ("København", "Aarhus", "Odense", "Oslo", "Bergen",
+                     "Stavanger"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 2500)
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/nordisk.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertGreaterEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_named_1944_work_survives_the_modern_hall_rule(self):
+        # A shipyard/works hall mapped as a plain industrial building in a
+        # commercial zone is kept by the name escape; an unnamed post-war hall
+        # in the same zone is dropped. Absent key = the hall still drops.
+        era = self.drop_era()
+        work = footprint(rect(0, 0, 80, 40),
+                         {"building": "industrial",
+                          "name": "Burmeister & Wain Skibsværft"},
+                         ghsl=1.0, landuse_kinds=("commercial",))
+        self.assertIsNone(bs.drop_reason(work, era))
+        anonymous = footprint(rect(0, 0, 80, 40),
+                              {"building": "industrial"},
+                              ghsl=1.0, landuse_kinds=("commercial",))
+        self.assertEqual(bs.drop_reason(anonymous, era), "halls")
+        without = self.era_without("modern_halls", "keep_name_contains")
+        self.assertEqual(bs.drop_reason(work, without), "halls")
+
+    def test_named_period_work_survives_a_retail_landuse(self):
+        # The R13 landuse_keep_name_contains escape: Shellhus/Vemork/Herøya
+        # mapped inside a retail polygon survive; an unnamed block drops.
+        era = self.drop_era()
+        shellhus = footprint(rect(0, 0, 20, 10),
+                             {"building": "yes", "name": "Shellhuset"},
+                             ghsl=1.0, landuse_kinds=("retail",))
+        self.assertIsNone(bs.drop_reason(shellhus, era))
+        unnamed = footprint(rect(0, 0, 20, 10), {"building": "yes"},
+                            ghsl=1.0, landuse_kinds=("retail",))
+        self.assertEqual(bs.drop_reason(unnamed, era), "landuse")
+        without = self.era_without(None, "landuse_keep_name_contains")
+        self.assertEqual(bs.drop_reason(shellhus, without), "landuse")
+
+    def test_named_works_bar_is_not_a_modern_slab(self):
+        # A long works/farm bar named Burmeister/Vemork is not a post-war slab;
+        # the same bar without the name is. Absent key = it drops as a slab.
+        era = self.drop_era()
+        bar = footprint(rect(0, 0, 100, 12),
+                        {"building": "yes", "name": "Vemork Kraftverk"},
+                        ghsl=1.0, core_kind="city", core_distance=5000.0)
+        self.assertIsNone(bs.drop_reason(bar, era))
+        anonymous = footprint(rect(0, 0, 100, 12), {"building": "yes"},
+                              ghsl=1.0, core_kind="city", core_distance=5000.0)
+        self.assertEqual(bs.drop_reason(anonymous, era), "slab")
+        without = self.era_without("modern_slabs", "keep_name_contains")
+        self.assertEqual(bs.drop_reason(bar, without), "slab")
+
+
 class EraDefaultsTests(unittest.TestCase):
     def test_era_file_covers_every_archetype(self):
         defaults, roof_tags = bs.archetype_defaults(ERA)

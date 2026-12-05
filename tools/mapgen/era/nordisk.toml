@@ -1,0 +1,441 @@
+# Era rules for Denmark and southern Norway, June 1944 (spec 0010 region R15).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Derived from era/norddeutsch.toml (R09); the key structure is identical (TOML
+# 1.0: inline tables stay on one line) and every deviation is commented below.
+#
+# Playbook §6 (Scandinavia and North Germany rows) and the R15 brief. Denmark is
+# the North German brick tradition continued: red and yellow brick, whitewashed
+# half-timbered farms (firlængede gårde) with red tile or thatch, and Copenhagen
+# 4-6 storey brick/stucco blocks with copper accents. Norway is the painted
+# timber tradition: white, ochre and Falu-red boards with dark tile or turf
+# roofs in the valleys and fjords, and stone/brick city blocks in Oslo and
+# Bergen. The `house` and `farmhouse` archetypes carry both the Danish
+# farmhouse range and the Norwegian painted timber house; the palette decides
+# the colour.
+#
+# The 1944 targets are here: Copenhagen's Shellhuset and the Burmeister & Wain
+# yard on Refshaleøen, the Kastrup, Aalborg West, Karup and Esbjerg airfields,
+# Oslo's Akershus and Victoria Terrasse, the Fornebu and Kjeller airfields,
+# Stavanger Sola, Lista, Kristiansand harbour, Bergen harbour and the Bruno
+# U-boat bunker, the Vemork heavy-water plant, Norsk Hydro Herøya and the
+# Knaben molybdenum mine. Their works are protected by tag/name escapes, not by
+# a whole-industrial-landuse keep (which would keep every post-war business
+# park).
+
+region = "nordisk"            # era key (year-less), spec 0010 region id is denmark-norway-1944
+year = 1944
+palette = "nordisk"           # game/assets/structures/palettes/nordisk.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The
+# churches, castles, farms, shipyards and the 1944 works are targets. The Bruno
+# U-boat bunker is `military=bunker`/`building=bunker`; the shipyards carry
+# `man_made=works`; the airfield hangars carry `aeroway` and escape the hall
+# rule instead (see below).
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker", "flak_tower", "hall",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "mineshaft", "headframe", "blast_furnace", "gasometer", "crane",
+]
+military = ["bunker", "flak_tower"]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2. The thresholds are
+# R09's; river cruise ships/botels are not expected on the Danish straits or the
+# Norwegian fjords in 1944, but the classes are harmless and catch modern hulls.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 20             # sheds and kiosks below this are noise from the air
+# Playbook §5.2: Denmark is dense European fabric (6 storeys keeps Copenhagen's
+# 4-6 storey blocks); Norway's city blocks are 4-5 storeys. Post-war towers go.
+max_levels = 6
+# Only retail zones drop outright. The rebuilt Copenhagen/Oslo/Bergen cores are
+# mapped `landuse=commercial`; dropping commercial would erase the stand-in
+# cores (the R04 City of London lesson). Period offices are kept and modern ones
+# fall to the area, levels, slab and hall rules.
+landuse = ["retail"]
+# Named period works inside a modern retail/commercial landuse polygon survive
+# the landuse drop (the R13 mechanism). These are the R15 1944 targets and the
+# shipyard/port names; an unnamed post-war shop/commercial block in the same
+# zone still drops.
+landuse_keep_name_contains = [
+  "Shellhus", "Burmeister", "B&W", "Refshale", "Vemork", "Herøya",
+  "Norsk Hydro", "Hydro", "Knaben", "Aker", "Akershus", "Kastrup",
+  "Fornebu", "Kjeller", "Sola", "Lista", "Gardermoen", "Victoria Terrasse",
+  "Havn", "Hafen", "Værft", "Verft", "Skibsværft", "Dok", "Kai",
+  "Jernbane", "Banegård", "Stasjon", "Fabrik", "Verk", "Bruk", "Gruve",
+  "Kraftverk", "Smelteverk", "Mølle", "Silo",
+]
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R15 2 km boxes: Høje Gladsaxe, Groruddalen and the Ørestad /
+# Bjørvika business districts are long `building=apartments|office|yes` bars with
+# few `building:levels`; the old cores are short rows tagged `house` or sit
+# inside the city radius. The named period works and the shipyards are escaped
+# by name and by `aeroway`/`railway`.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+core_radius_m = { city = 2500, town = 600 }
+# Works protection (R13/R19 mechanism). `aeroway` and `railway` keep airfield
+# and rail buildings mapped as long `building=yes` bars; the names keep the
+# 1944 shipyards, works and mines.
+keep_tags = ["aeroway", "railway"]
+keep_name_contains = [
+  "Shellhus", "Burmeister", "B&W", "Refshale", "Vemork", "Herøya",
+  "Norsk Hydro", "Knaben", "Aker", "Akershus", "Kastrup", "Fornebu",
+  "Kjeller", "Sola", "Lista", "Victoria Terrasse", "Værft", "Verft",
+  "Skibsværft", "Dok", "Kai", "Fabrik", "Verk", "Bruk", "Gruve",
+  "Kraftverk", "Smelteverk", "Stasjon", "Banegård", "Jernbane",
+]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the post-war logistics parks, the Ørestad/Bjørvika office
+# slabs and the Forus/Esbjerg oil-era industry are 3,000-30,000 m²
+# `building=industrial`/`warehouse`. The 1944 works, shipyards, harbour
+# warehouses and railway goods sheds carry `man_made=works`, a railway tag, a
+# port/harbour landuse or a period name and are protected. Absent keys = off.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["aeroway", "railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Shellhus", "Burmeister", "B&W", "Refshale", "Vemork", "Herøya",
+  "Norsk Hydro", "Knaben", "Aker", "Akershus", "Kastrup", "Fornebu",
+  "Kjeller", "Sola", "Lista", "Victoria Terrasse", "Havn", "Hafen",
+  "Værft", "Verft", "Skibsværft", "Dok", "Kai", "Jernbane", "Banegård",
+  "Stasjon", "Fabrik", "Verk", "Bruk", "Gruve", "Kraftverk", "Smelteverk",
+  "Mølle", "Silo",
+]
+
+[drop.post_war_estates]
+# Post-war development with no old settlement inside it (R04's circle rule,
+# absent table = off). Diagnosed 2 km boxes; the circles are re-centred on the
+# post-war fabric, not the brief's approximate town-centre points.
+# * Copenhagen Ørestad (Amager Fælled): open common and farmland in 1944.
+# * Høje Gladsaxe: the 1960s concrete slabs north-west of Copenhagen.
+# * Oslo Bjørvika/Barcode: the 2000s dockside redevelopment east of the station;
+#   the 1944 harbour and Akershus stay outside the tight circle.
+# * Groruddalen: the 1960s-70s Oslo drabantbyer on Grorud valley farmland.
+# * Stavanger Forus: the 1970s oil-era industry and business park, farmland in
+#   1944.
+# * Esbjerg north harbour: the post-war oil-era port expansion. Kept tight so
+#   the 1944 harbour, the fish quay and the old town survive.
+[[drop.post_war_estates.site]]
+name = "Copenhagen Ørestad"
+lat = 55.6300
+lon = 12.5780
+radius_m = 1600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Høje Gladsaxe"
+lat = 55.7350
+lon = 12.4650
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Oslo Bjørvika/Barcode"
+lat = 59.9070
+lon = 10.7600
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Oslo Groruddalen"
+lat = 59.9450
+lon = 10.8800
+radius_m = 3000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Stavanger Forus"
+lat = 58.8900
+lon = 5.7200
+radius_m = 2500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Esbjerg north harbour"
+lat = 55.4820
+lon = 8.4300
+radius_m = 1200
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose terminal/hangar fabric is post-war (R04's mechanism). The
+# fields existed in 1944: Kastrup (1939), Fornebu (1939), Kjeller (1912),
+# Sola (1937), Lista (1941), Aalborg West (1940), Karup (1940) and Esbjerg
+# (1937). Only the modern terminals are dropped; the wartime fields, hangars
+# and villages survive.
+aeroway = ["terminal"]
+keep_name_contains = ["Kastrup", "Fornebu", "Kjeller", "Sola", "Lista"]
+# Gardermoen: the 1940s military field is west of the 1998 terminal; the circle
+# is tight around the terminal so the period runway/hangars stay.
+[[drop.post_war_airports.site]]
+name = "Oslo Gardermoen 1998 terminal"
+lat = 60.1940
+lon = 11.1000
+radius_m = 1200
+
+# Kastrup: the modern terminal complex (Terminal 2 1960 / Terminal 3 1998) is on
+# the west side; the 1939 period terminal and the wartime hangars stay outside
+# the tight circle. Only `aeroway=terminal` is dropped.
+[[drop.post_war_airports.site]]
+name = "Copenhagen Kastrup post-war terminal"
+lat = 55.6180
+lon = 12.6500
+radius_m = 700
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Copenhagen, Aarhus,
+# Odense, Oslo, Bergen and the larger Norwegian towns still ran trams in 1944
+# (playbook §5.3); the modern metro/tram networks are a stand-in over the old
+# streets. Modern metros are `subway` and stay out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The period Danish crossings are kept: the 1935 Little Belt Bridge, the 1937
+# Storstrøm Bridge, the 1938 Oddesund Bridge and the 1942 Aggersund Bridge.
+# The post-war Great Belt (1998), Øresund (2000), Farø (1985) and New Little
+# Belt (1970) decks are motorway/dual-carriageway or dated post-war and drop by
+# the road class and `start_date`. Norwegian fjord suspension bridges are mostly
+# post-war; a dated pre-1945 crossing stays, an undated post-war deck with no
+# predecessor is listed in `drop` (the inverse of `keep`; absent = off). The
+# way ids are from the pinned extracts and must be re-checked on a repin.
+drop_structures = ["cable-stayed", "extradosed"]
+keep = []
+drop = []
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2. The rank radii are the North German/Scandinavian middle; the
+# Danish and Norwegian capitals and regional cities get their 19th-century belts
+# by name. The minimum for a named city is 1,500 m so a small historic centre
+# keeps its belt. Norway's rural settlement is sparse, so the rank village/town
+# radii are not widened.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { "København" = 6500, Copenhagen = 6500, Frederiksberg = 3000, Aarhus = 3000, "Århus" = 3000, Odense = 3000, Aalborg = 2500, Esbjerg = 2500, Randers = 2000, Kolding = 2000, Horsens = 2000, Vejle = 2000, Roskilde = 2000, "Helsingør" = 2000, "Næstved" = 2000, Oslo = 5000, Bergen = 3500, Stavanger = 3000, Kristiansand = 2500, Drammen = 2500, Fredrikstad = 2500, Sandnes = 2000, Sarpsborg = 2000, Skien = 2000, Porsgrunn = 2000, "Tønsberg" = 2000, Moss = 2000, Haugesund = 2000, Arendal = 2000, Hamar = 2000, Lillehammer = 2000, "Gjøvik" = 2000, Kongsberg = 1500, Horten = 1500, Larvik = 1500, Halden = 2000 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes for the 1944 airfields outside the 1975 built-up
+# mask: the hangars and bunkers in fields would otherwise drop as `ghsl`.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). Without this the outer suburbs of Copenhagen, Oslo and
+# Bergen classify as rural and render as farmhouse/barn even though the 1975
+# mask keeps them. Thresholds are R04's clean separation (0.30 town / 0.50
+# city); only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2: city/town/village/rural caps per hectare. Denmark is dense
+# European fabric; Norway's valleys are sparse but the cap only limits, it does
+# not invent, so the North German values are kept.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# Danish brick village house and the Norwegian painted timber house: two
+# storeys, 4.8 m eave, 40-50° gable with red tile, dark tile or turf.
+eave_m = 4.8
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [40, 50]
+
+[archetypes.townhouse]
+# The 3-5 storey brick/stucco block of Copenhagen, Aarhus, Oslo and Bergen; 10 m
+# to the eaves, gable/hip or flat roof with copper accents.
+eave_m = 10.0
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [35, 45]
+
+[archetypes.apartment]
+# The 4-6 storey Copenhagen/Oslo block and the 1930s functionalist block: 13 m,
+# flat or shallow hip/gable roof.
+eave_m = 13.0
+roofs = ["hip", "gable", "flat", "mansard"]
+pitch = [25, 40]
+
+[archetypes.farmhouse]
+# The Danish firlænget gård and the Norwegian fjord/valley farm: one long low
+# range, 4.5 m eave, gable/half-hip with red tile, thatch or turf.
+eave_m = 4.5
+roofs = ["gable", "half_hip", "gable", "half_hip"]
+pitch = [40, 50]
+
+[archetypes.barn]
+# The separate barn/lade of a Danish or Norwegian farm; red tile, thatch or turf.
+eave_m = 5.0
+roofs = ["gable", "gable", "half_hip"]
+pitch = [40, 50]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# Danish brick Gothic and whitewashed parish churches; Norwegian timber/stone
+# churches with steep dark roofs.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.church_tower]
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [65, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [40, 50]
+
+[archetypes.castle]
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [35, 50]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [40, 55]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [40, 50]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# Shipyards, works, mills and the 1944 power/hydro plants: long brick or
+# concrete sheds, sawtooth, gable or flat.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+# The Danish and Norwegian coastal windmills.
+eave_m = 11.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+# Works and shipyard chimneys.
+eave_m = 35.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"
