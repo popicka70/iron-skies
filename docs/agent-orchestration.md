@@ -256,6 +256,8 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | R23 Poland east | `iron-skies-wt/r23` / `feature/0010-r23-poland-east` | **C Ollama DeepSeek V4.1 Flash** | `r23.md` | new row: Warsaw (June 1944, Ghetto site empty), Kraków, Lublin, COP plants, Masuria as East Prussia; `water-poland-east-1944` |
 | R24 Hungary & Slovakia | `iron-skies-wt/r24` / `feature/0010-r24-hungary-slovakia` | **C Ollama DeepSeek V4.1 Flash** | `r24.md` | new row: Budapest (June 1944 bridges), Csepel, Danube oil targets, Slovak uprising; pre-Gabčíkovo Danube |
 | Globe render perf | `iron-skies-wt/globe-perf` / `feature/0021-globe-perf` | **P+ Sol** (cap 400) | `globe-perf.md` | phase 1 carry-over: far prewarm ≤ 2× flat, frame p95 within 5 % (Milan +3.5 ms now); render-only |
+| Globe phase 4 | `iron-skies-wt/globe-p4` / `feature/0021-globe-p4` | **P+ Sol** (cap 500) | `globe-p4.md` | geodetic waypoints/spawns, Karney/Vincenty solver, AI in local-level frame, true-north HUD, Normandy→Milan formation test |
+| Globe take-off gap | `iron-skies-wt/globe-gap` / `feature/0021-takeoff-gap` | **P MAI** (cap 200) | `globe-takeoff-gap.md` | isolate globe 611.3 m vs flat 615 m by experiment; fix or document |
 | Czech castles batch | `iron-skies-wt/qwen-castles` / `feature/0010-landmarks-czech-castles` | **L2 Qwen4#high** | `qwen-castles.md` | Kokořín, Pernštejn, Bouzov, Český Krumlov with the Hluboká checklist + real-scale render self-review; czechia local copy |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
