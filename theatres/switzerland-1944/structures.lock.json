@@ -1,0 +1,40 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289"
+    },
+    "tiles": [
+      "R4_C19"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 552893736,
+      "file": "switzerland-261204.osm.pbf",
+      "region": "europe/switzerland",
+      "sha256": "27dea6e494511e91e97504df009011ac87ad0988988449f20bb5d3e14eeb39c2"
+    },
+    {
+      "bytes": 3529200,
+      "file": "liechtenstein-261204.osm.pbf",
+      "region": "europe/liechtenstein",
+      "sha256": "30046fb5235dd0b96e6fa5e807c1f1918dd89c9867a5671d9285ccb5fa55ad25"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 26551,
+      "file": "switzerland.poly",
+      "region": "europe/switzerland",
+      "sha256": "4f254d87aaa51f0903df76052c114685672ccf2de043a334c246d7a3fb8db179"
+    },
+    {
+      "bytes": 3425,
+      "file": "liechtenstein.poly",
+      "region": "europe/liechtenstein",
+      "sha256": "0e3b94b2bf27d91dbcc412760d0c81c3ce047a42c5df4470d94f79c8b0ce7c3c"
+    }
+  ]
+}

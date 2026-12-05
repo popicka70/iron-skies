@@ -931,6 +931,8 @@ def is_modern_slab(fp: Footprint, era: dict) -> bool:
     if any(key in tags and tags[key] != "no"
            for key in slabs.get("keep_tags", [])):
         return False
+    if building in slabs.get("keep_building", []):
+        return False
     name = tags.get("name", "").lower()
     if any(word.lower() in name for word in slabs.get("keep_name_contains", [])):
         return False
@@ -974,6 +976,8 @@ def _hall_kept(fp: Footprint, era: dict, halls: dict) -> bool:
     for key in halls.get("keep_tags", []):
         if key in tags and tags[key] != "no":
             return True
+    if tags.get("building") in halls.get("keep_building", []):
+        return True
     if set(halls.get("keep_landuse", [])) & set(fp.landuse_kinds):
         return True
     if tags.get("man_made") in halls.get("keep_man_made", []):
