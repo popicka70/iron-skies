@@ -1,0 +1,468 @@
+# Era rules for central and southern Italy, 1944 (spec 0010 region R12).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Derived from era/padano.toml (R13); the key structure is identical (TOML
+# 1.0: inline tables stay on one line) and every deviation is commented below.
+#
+# Playbook §6, the structures playbook and the R12 brief. Central/southern Italy
+# is the Romano tradition: ochre/sienna stucco palazzi and 4-6 storey Lazio town
+# blocks with low Roman-tile roofs, 1930s rationalist new towns (Latina,
+# Sabaudia, Aprilia, Pomezia) and EUR in pale travertine with flat roofs, tall
+# Neapolitan tufa tenements (5-7 storeys, flat terraces), grey-limestone
+# Apennine hill towns with low-pitch tile roofs, and whitewashed Apulian
+# masonry around Foggia. Roof pitches stay 15-25 degrees on the plain and coast
+# (Italy/Provence row of §6), 20-30 on the Apennine stone towns.
+#
+# The 1944 targets of the Mediterranean theatre are here: Rome's San Lorenzo and
+# Littorio rail yards, Ciampino and Centocelle airfields, EUR/E42 and the Città
+# Universitaria, the Anzio/Nettuno harbours, Cassino and the Garigliano/Liri/
+# Rapido crossings, the Naples port and Capodichino, the Pomigliano d'Arco Alfa
+# Romeo aero-engine works, the Bagnoli Ilva steelworks, the Castellammare di
+# Stabia shipyard, and the 15th Air Force's Foggia airfield complex and rail
+# yard. Their works are protected by tag/name escapes, not by a whole-industrial
+# landuse keep (which would keep every post-war business park).
+
+region = "romano"            # era key (year-less), spec 0010 region id is italy-central-south-1944
+year = 1944
+palette = "romano"           # game/assets/structures/palettes/romano.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The
+# churches, campanili, castles, masserie and the 1944 works are targets. The
+# Ilva/Bagnoli, Pomigliano Alfa Romeo, Castellammare and port works carry
+# `man_made=works`; the airfield hangars carry `aeroway` and escape the hall
+# rule instead (see below).
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "crane", "mineshaft", "headframe", "blast_furnace", "gasometer",
+]
+military = ["bunker"]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2. The thresholds are
+# R14's, with river cruise ships/botels added (playbook §5.3): none of the
+# Tyrrhenian or Adriatic coast carried a 1944 building-sized hull.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (Italy): 6 storeys. Central/southern Italy keeps
+# 7: the brief's Neapolitan tufa tenements are 5-7 storeys and the 1930s Lazio
+# blocks reach 6-7; post-war estates and office towers are above 7 or fall to the
+# estate/slab/height rules.
+max_levels = 7
+landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+# Named period works inside a modern retail/commercial landuse polygon survive
+# the landuse drop (a 1944 works hall can sit in a redeveloped retail zone); an
+# unnamed post-war shop/commercial block in the same zone still drops. The
+# names are the same works escapes as `modern_halls`/`modern_slabs`.
+landuse_keep_name_contains = [
+  "Alfa Romeo", "Alfa", "Ilva", "Bagnoli", "Castellammare", "Stabilimento",
+  "Officine", "Acciaierie", "Fonderie", "Arsenale", "Cantiere", "Dock",
+  "Darsena", "Stazione", "Hangar", "Magazzino", "Silo", "Molino",
+  "Cotonificio", "Filatura", "Tintoria", "Cementificio", "Verreria",
+  "Cartiera", "Zuccherificio", "Dogana",
+]
+# Industrial landuse is deliberately *not* in this list: the 1944 works, port,
+# railway and river works sit in it. Modern halls there are handled by
+# `modern_halls`.
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# The R12 2 km diagnosis found the Rome and Naples grands ensembles (Corviale,
+# Tor Bella Monaca, Laurentino 38, Spinaceto, Scampia Vele, Centro Direzionale)
+# are long `building=apartments|residential|yes` bars with few `building:levels`
+# tags, while the period cores are short rows tagged `house` or sit inside the
+# city radius. The rule is length + modern-use tag + distance from the core.
+# The named period works (Alfa Romeo, Ilva/Bagnoli, Castellammare) are escaped
+# by name and by `aeroway`/`railway`.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+core_radius_m = { city = 2500, town = 300 }
+# Absent keys = off; these escapes are R12's works protection. `aeroway` and
+# `railway` keep airfield/rail buildings that are mapped as long
+# `building=yes` bars.
+keep_tags = ["aeroway", "railway"]
+keep_name_contains = [
+  "Alfa Romeo", "Alfa", "Ilva", "Bagnoli", "Castellammare", "Stabilimento",
+  "Officine", "Acciaierie", "Fonderie", "Arsenale", "Cantiere", "Dock",
+  "Darsena", "Stazione", "Hangar", "Magazzino", "Silo", "Molino",
+  "Cotonificio", "Filatura", "Tintoria", "Cementificio", "Verreria",
+  "Cartiera", "Zuccherificio", "Dogana",
+]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the post-war Rome/Naples business parks and industrial
+# expansions, the Fiumicino terminals and the Termoli/Pescara post-war zones are
+# 3,000-30,000 m² `building=industrial`/`warehouse`. The 1944 works carry
+# `man_made=works`, `railway`, a port landuse or a period name and are
+# protected. `building=retail` is in the list so a period works hall mapped as
+# retail is tested and then escaped by name. Absent keys = off.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["aeroway", "railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Alfa Romeo", "Alfa", "Ilva", "Bagnoli", "Castellammare", "Stabilimento",
+  "Officine", "Acciaierie", "Fonderie", "Arsenale", "Cantiere", "Dock",
+  "Darsena", "Stazione", "Hangar", "Magazzino", "Silo", "Molino",
+  "Cotonificio", "Filatura", "Tintoria", "Cementificio", "Verreria",
+  "Cartiera", "Zuccherificio", "Dogana",
+]
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). The R12 diagnosis boxes centre on:
+# * Roma Corviale (41.850 N, 12.413 E): the 1970s 1 km serpentine block west of
+#   the city; the old Casetta Mattei quarter (41.859, 12.421) is outside the
+#   1,000 m circle.
+# * Roma Tor Bella Monaca (41.869, 12.641): the 1980s eastern ZUP, on the OSM
+#   `place=suburb` node (the brief's 41.866/12.618 is 2 km west at the estate's
+#   western edge).
+# * Roma Laurentino 38 (41.815, 12.477): the 1970s southwestern ZUP.
+# * Roma Spinaceto (41.788, 12.447): the 1970s EUR-adjacent ZUP, on the OSM
+#   `place=village` node (the brief's 41.802/12.440 is Mostacciano, 1.6 km north).
+# * Napoli Scampia Vele (40.900, 14.241): the 1960s-80s northern ZUP; the old
+#   Scampia/Secondigliano cores are outside the circle.
+# * Napoli Centro Direzionale (40.858, 14.282): the 1980s-90s office towers in
+#   the eastern railway wedge.
+# * Fiumicino airport (41.800, 12.239): opened 1961; the whole modern airport
+#   core is post-war (the old Fiumicino fishing village is at 41.77 N and stays
+#   outside the circle). Every footprint and street inside drops.
+# Termoli/Pescara post-war industrial zones are tested by the diagnosis; add a
+# circle only where it is separable from the 1944 port/rail core.
+[[drop.post_war_estates.site]]
+name = "Roma Corviale"
+lat = 41.8500
+lon = 12.4130
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Roma Tor Bella Monaca"
+lat = 41.8685
+lon = 12.6412
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Roma Laurentino 38"
+lat = 41.8150
+lon = 12.4770
+radius_m = 1100
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Roma Spinaceto"
+lat = 41.7877
+lon = 12.4466
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Napoli Scampia Vele"
+lat = 40.9000
+lon = 14.2410
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The towers are centered at 40.858 N, 14.282 E (the brief's 40.856/14.284 is
+# the eastern rail wedge 250 m away); 800 m keeps the surrounding 1944
+# rail/industrial fabric.
+name = "Napoli Centro Direzionale"
+lat = 40.8580
+lon = 14.2820
+radius_m = 800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Fiumicino airport"
+lat = 41.8000
+lon = 12.2390
+radius_m = 2500
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose post-war terminal/hangar tags are modern (R04's mechanism).
+# Fiumicino opened in 1961; the 1944 fields (Ciampino, Centocelle, Capodichino,
+# Foggia Gino Lisa, Amendola) are deliberately not listed so their wartime
+# hangars survive. The circle drops only `aeroway=terminal|hangar` and
+# `building=hangar`; the rest of the site is handled by the estate circle above.
+aeroway = ["terminal", "hangar"]
+keep_name_contains = ["Hangar 1938"]
+[[drop.post_war_airports.site]]
+name = "Fiumicino"
+lat = 41.8000
+lon = 12.2390
+radius_m = 2500
+keep_core_m = 0
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+# No motorway existed in central/southern Italy in 1944 (the A1 Milan-Naples
+# opened from 1956; the Rome GRA is 1960s), so the motorway class and its
+# one-way trunk carriageways drop. The 1930s Pontina/Aurelia/Cristoforo Colombo
+# dual carriageways are thin and their modern OSM dual ways drop; the old
+# single-carriageway alignments (Via Ostiense, Via Appia, Via Casilina) remain.
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Rome, Naples, Bari and
+# the southern provincial capitals still ran trams in 1944 (playbook §5.3); the
+# modern networks are a stand-in over the old streets. Modern metros are
+# `subway` and stay out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The period Tiber decks (Ponte Milvio, Sant'Angelo, Vittorio Emanuele II,
+# Umberto I, Cavour, Regina Margherita, Sublicio, Matteotti, Duca d'Aosta) and
+# the Garigliano/Liri/Volturno/Tiber rail and road crossings are undated or
+# period-dated primary/secondary/rail decks and stay without an id list. The
+# post-war decks (Ponte della Musica 2011, Ponte della Scienza 2014, Ponte
+# Morandi Naples 2012, Ponte del Mare Pescara 2009) drop by start_date or
+# `bridge:structure`; an undated modern deck with no structure tag is listed by
+# id below (the inverse of `[bridges] keep`; absent = off). Way ids are from the
+# pinned extracts and must be re-checked on a repin.
+drop_structures = ["cable-stayed", "extradosed"]
+# Same-site pre-war crossings whose current OSM deck is a modern road class.
+# Empty for R12: the diagnosed period crossings are ordinary primary/secondary
+# or rail decks and need no keep list.
+keep = []
+# Pescara's Ponte della Libertà (42.4585,14.1974; old_name Ponte dell'Ospedale,
+# loc_name Ponte Capacchietti) carries the 1970s SS16dirC Asse Attrezzato and
+# its hospital slip roads over the river; its decks carry no `start_date` and
+# two are named on the bridge. The 1944 crossings are separate ways and stay:
+# the Ponte Risorgimento/Viale Marconi deck 1374530089 at 42.4629,14.2148 and
+# the Ferrovia Adriatica bridge 886797246/886797248 at 42.4655,14.2073. The 2009
+# Ponte del Mare and the Ponte Flaiano drop by `start_date`/cable-stayed.
+drop = [10669888, 356374987, 846880157, 846880159, 846894172]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. Rome and Naples are the metropolises;
+# the southern regional capitals get their 19th-century belts; the rank radius
+# stays 2,500 m so the Apennine and Apulian villages do not swallow their
+# farmland. The minimum for a named city is 1,500 m so a small historic centre
+# (Lucera, Sulmona, Gaeta) keeps its belt.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Roma = 5000, Napoli = 4500, Salerno = 2500, Foggia = 2500, Pescara = 2500, Bari = 3000, Latina = 2000, "L'Aquila" = 2000, Viterbo = 2000, Caserta = 2000, Benevento = 1500, Avellino = 1500, "Campobasso" = 1500, Isernia = 1500, Teramo = 1500, Chieti = 1500, Sulmona = 1500, "Ortona" = 1500, Lanciano = 1500, Vasto = 1500, Anzio = 1500, Nettuno = 1500, Gaeta = 1500, Formia = 1500, Terracina = 1500, Velletri = 1500, Tivoli = 1500, Frascati = 1500, Potenza = 2000, Matera = 1500, Barletta = 2000, Andria = 1500, Trani = 1500, Molfetta = 1500, Lucera = 1500, Manfredonia = 1500, "San Severo" = 1500, Cerignola = 1500 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes, reused for the 1944 airfields outside the 1975
+# built-up mask: Ciampino, Centocelle, Capodichino and the Foggia fields' hangars
+# sit in fields and would otherwise drop as `ghsl`. Absent keys = off, so
+# earlier regions are unchanged.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). Without this the outer suburbs of Rome, Naples and Foggia
+# classify as rural and render as farmhouse/barn even though the 1975 mask
+# keeps them. Thresholds are R04's clean separation (0.30 town / 0.50 city);
+# only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# The Romano village/town house: ochre or sienna stucco, or Apulian whitewash,
+# low terracotta Roman tile, 2 storeys, 18-25 degrees (playbook §6 Italy row).
+eave_m = 4.8
+roofs = ["hip", "gable", "gable", "flat"]
+pitch = [18, 25]
+
+[archetypes.townhouse]
+# The 4-6 storey Lazio stucco palazzo and the southern provincial town block:
+# 12-13 m to the eaves, Roman tile or flat roof, tall town windows.
+eave_m = 12.5
+roofs = ["gable", "hip", "flat"]
+pitch = [15, 22]
+
+[archetypes.apartment]
+# The Neapolitan tufa tenement (5-7 storeys, flat terraces) and the 1930s
+# Roman/Neapolitan urban block: 17-18 m to the eaves, flat or low tile roof.
+eave_m = 17.0
+roofs = ["flat", "flat", "hip"]
+pitch = [10, 18]
+
+[archetypes.farmhouse]
+# The Pontine/Apulian farmstead: long, low, rendered or whitewashed, few small
+# openings, low tile roof.
+eave_m = 4.2
+roofs = ["gable", "hip", "half_hip"]
+pitch = [15, 22]
+
+[archetypes.barn]
+eave_m = 4.8
+roofs = ["gable", "half_hip", "hip"]
+pitch = [18, 26]
+
+[archetypes.shed]
+eave_m = 2.8
+roofs = ["shed", "flat", "gable"]
+pitch = [10, 20]
+
+[archetypes.church]
+# Romano/Lazio and Apennine churches: travertine or stucco nave, low tile roof,
+# campanile tower.
+eave_m = 12.0
+roofs = ["gable", "hip"]
+pitch = [20, 30]
+
+[archetypes.chapel]
+eave_m = 6.5
+roofs = ["gable", "hip"]
+pitch = [20, 30]
+
+[archetypes.church_tower]
+# The campanile: a square brick/stone tower with a pyramidal tile cap or spire.
+eave_m = 24.0
+roofs = ["pyramid", "flat", "spire"]
+pitch = [30, 45]
+
+[archetypes.cathedral]
+eave_m = 22.0
+roofs = ["gable", "hip"]
+pitch = [25, 35]
+
+[archetypes.abbey]
+eave_m = 14.0
+roofs = ["gable", "hip"]
+pitch = [25, 35]
+
+[archetypes.castle]
+eave_m = 10.0
+roofs = ["flat", "hip"]
+pitch = [15, 25]
+
+[archetypes.chateau]
+# The Lazio villa / southern palazzo: rendered stone, low hip or mansard tile.
+eave_m = 10.0
+roofs = ["hip", "mansard"]
+pitch = [20, 30]
+
+[archetypes.manor]
+eave_m = 7.5
+roofs = ["hip", "gable"]
+pitch = [18, 26]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The Bagnoli Ilva, Pomigliano Alfa Romeo and Castellammare shipyard sheds, the
+# Foggia mills and the 1944 cement and sugar works: long brick/stone sheds,
+# sawtooth, gable or flat.
+eave_m = 8.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [15, 25]
+
+[archetypes.hangar]
+eave_m = 9.0
+roofs = ["barrel", "gable"]
+pitch = [15, 25]
+
+[archetypes.station]
+# The southern station: stone or rendered train shed and offices, low hip/tile
+# roof.
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [20, 30]
+
+[archetypes.lighthouse]
+eave_m = 28.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.water_tower]
+eave_m = 16.0
+roofs = ["flat", "pyramid"]
+pitch = [20, 30]
+
+[archetypes.windmill]
+eave_m = 9.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.chimney]
+eave_m = 30.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"
