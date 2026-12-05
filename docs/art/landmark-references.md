@@ -567,7 +567,7 @@ are material-based estimates, not sampled colours or wartime paint surveys.
 | Brno | [Brno Architecture Manual](https://www.bam.brno.cz/en/object/b009-renovation-of-the-cathedral-of-sts-peter-and-paul) places Kirstein's Petrov spires at the sides of the presbytery, not on the west façade ([84 m](https://www.wikiwand.com/en/Cathedral_of_St._Peter_and_Paul,_Brno)). [Brno City Museum](https://poznejte.spilberk.cz/cs/point/a4) identifies Špilberk's 1939–41 alterations; massing is the barracks and ramparts, without the demolished courtyard well house or Walldorf chapel. |
 | Plzeň | [Visit Plzeň](https://www.visitplzen.eu/en/visit-pilsen/pilsen-old-town/st-bartholomews-cathedral/): the 102.26 m north tower and uncompleted south tower. The Škoda works retain the generic ensemble; the checked industrial-core window (13.346–13.364° E, 49.736–49.748° N) already contains 67 industrial boxes, an industrial extruded mesh and six chimney records, with flat, sawtooth and barrel roof massing. This is not a hall-by-hall historical reconstruction. |
 | Karlštejn, Kutná Hora, Olomouc | [National Heritage Institute, Karlštejn](https://update.hrad-karlstejn.cz/cs/o-hradu/historie): Mocker's late nineteenth-century appearance, stepped courts and 60 m Great Tower. Andreas Groll's [1856 view](https://sammlung.wienmuseum.at/en/object/977985/) (Wien Museum, CC0) is a pre-completion shape reference for the St Barbara site, **not** a reference for the three roofs in the [1905-completed state](https://culturalheritageonline.com/places/st-barbaras-church-kutna-hora/). [Olomouc Tourism](https://tourism.olomouc.eu/en/mista/katedrala-sv-vaclava/) records St Wenceslas's twin west front and 100.65 m south tower. |
-| Hluboká (capability trial) | Plan is the pinned OSM ring `relation/444348` (outer `way/51849028`, 4,816 m², oriented envelope 115.3 × 66.0 m at bearing 138.9°). [Wikipedia](https://en.wikipedia.org/wiki/Hlubok%C3%A1_Castle) dates the neo-Gothic conversion to Franz Beer and F. Deworetzky, 1841–1871; the [castle's own history](https://zamek-hluboka.cz/en/about/history) records the Schwarzenbergs leaving at the end of 1939 and the 1940 seizure, so the 1944 exterior is the completed 1871 appearance. Czech Wikipedia's tour routes give the main tower at 52 m above the courtyard, which is the modelled crown height. Shape and colour checks use four checked photographs, none embedded: [Hluboká 2010](https://commons.wikimedia.org/wiki/File:Hluboka_2010_1.jpg) (Perituss, CC0), [Hluboká at sunset](https://commons.wikimedia.org/wiki/File:Hluboka_Castle_during_sunset.jpg) (Michal Klajban, CC BY 4.0), [Chateau of Hluboká, c.1920](https://commons.wikimedia.org/wiki/File:Chateau_of_Hlubok%C3%A1,_c1920.jpg) (unknown author, public domain) and [tower detail 2006](https://commons.wikimedia.org/wiki/File:Hluboka_castle_tower_2006-08.JPG) (July Morning, public domain). An aerial view (`File:Hluboká nad Vltavou - Letecký snímek 01.JPG`) was consulted but is CC BY-SA 3.0 and is therefore **excluded**; its confirmation of the solid roofed massing and copper roofs is taken from the public-domain c.1920 view instead. |
+| Hluboká (capability trial) | Plan is the pinned OSM ring `relation/444348` (outer `way/51849028`, 4,816 m², oriented envelope 115.3 × 66.0 m at bearing 138.9°). [Wikipedia](https://en.wikipedia.org/wiki/Hlubok%C3%A1_Castle) dates the neo-Gothic conversion to Franz Beer and F. Deworetzky, 1841–1871; the [castle's own history](https://zamek-hluboka.cz/en/about/history) records the Schwarzenbergs leaving at the end of 1939 and the 1940 seizure, so the 1944 exterior is the completed 1871 appearance. Czech Wikipedia's tour routes give the main tower at 52 m above the courtyard, which is the modelled crown height. Shape and colour checks use four checked photographs, none embedded: [Hluboká 2010](https://commons.wikimedia.org/wiki/File:Hluboka_2010_1.jpg) (Perituss, CC0), [Hluboká at sunset](https://commons.wikimedia.org/wiki/File:Hluboka_Castle_during_sunset.jpg) (Michal Klajban, CC BY 4.0), [Chateau of Hluboká, c.1920](https://commons.wikimedia.org/wiki/File:Chateau_of_Hlubok%C3%A1,_c1920.jpg) (unknown author, public domain) and [tower detail 2006](https://commons.wikimedia.org/wiki/File:Hluboka_castle_tower_2006-08.JPG) (July Morning, public domain). An aerial view (`File:Hluboká nad Vltavou - Letecký snímek 01.JPG`) was consulted but is CC BY-SA 3.0 and is therefore **excluded**; its confirmation of the solid roofed massing and copper roofs is taken from the public-domain c.1920 view instead. Round 3 read the four photos for massing: all are exterior elevations, so none shows the court interior, but the 2010 and sunset views show a range of wings with steep roofs and a crowd of crenellated turrets and the main tower is plainly **round** (tower-detail 2006), and the sunset spire is verdigris copper, so the round-2 verdigris roof colour is retained. |
 
 **Bridge ownership.** Charles Bridge's OSM walks (`way/132415117`, `way/4053134`)
 and `man_made=bridge` area (`way/119016167`) are not registered as a
@@ -585,7 +585,7 @@ pre-landmark bundle. Four bridge segments near the gate-to-gate axis are
 placement ring. Δ is the east/north centroid difference in metres; footing is
 the deepest authored point below the grade, including retaining walls. The 14
 batch GLBs total 41,299,752 bytes, with zero textures and no importer-generated
-LODs; the Hluboká capability trial adds 1,188,320 bytes (42,488,072 in total).
+LODs; the Hluboká capability trial adds 1,507,520 bytes (42,807,272 in total).
 
 | Asset | LOD0 / LOD1 / LOD2 tris | GLB bytes | IoU / Δ (m) | Footing (m) |
 | --- | ---: | ---: | --- | ---: |
@@ -603,7 +603,7 @@ LODs; the Hluboká capability trial adds 1,188,320 bytes (42,488,072 in total).
 | Karlštejn | 18,363 / 3,607 / 1,539 | 1,272,240 | .1653 / +7.204, −57.108 | 55 |
 | St Barbara | 49,412 / 19,908 / 5,336 | 4,198,396 | .9572 / −.441, −.188 | 10 |
 | St Wenceslas | 53,521 / 22,769 / 9,023 | 4,810,032 | .9074 / −.373, +.482 | 10 |
-| Hluboká (trial) | 13,807 / 7,955 / 2,333 | 1,188,320 | .8913 / −1.198, −1.587 | 12 |
+| Hluboká (trial) | 16,929 / 8,646 / 1,933 | 1,507,520 | .9073 / −0.125, +1.370 | 12 |
 
 The Czech castle rings for Prague and Špilberk enclose open land, earthworks
 and courts rather than just masonry. St Vitus and St George are independently
@@ -614,10 +614,12 @@ Great Tower as its placement frame, but includes the downhill range, Marian
 Tower and well tower. The Lesser Town ring excludes Judith's Tower and the
 linking gate; the present-day hall ring excludes the 1945 loss. Vyšehrad and
 Petrov include wall runs outside their church outlines; Petrov additionally
-simplifies the choir's stepped chapels. Hluboká extrudes its whole OSM ring
-solid because the checked references show roofed inner courts; the ring is a
-solid footprint at runtime, so the 0.8913 plan score is close to its ceiling.
-The seven sub-.85 scores are not passes.
+simplifies the choir's stepped chapels. Hluboká round 3 re-models the ring as a
+12 m wall band with a pitched roof around an open courtyard floor at grade
+(the checked exterior photos show a range of wings, not a single roofed block,
+and never show the court interior); the floor slab keeps the projected plan
+solid, so the .9073 plan score is near its ceiling. The seven sub-.85 scores
+are not passes.
 
 The precincts follow the modeled closes, gates, terraces and ramparts. They
 keep lawns, gardens and ordinary city roofs outside the authored sites where
@@ -652,7 +654,7 @@ visibility and a wings-level air start. Distances are horizontal camera offsets.
 | Karlštejn | [Downhill](../media/structures/cz-karlstejn-castle-front.jpg): the Great Tower and stepped ranges appear between trees. | [Across the valley](../media/structures/cz-karlstejn-castle-reverse.jpg): the two upper masses read separately; woodland still screens much of the lower approach. |
 | Kutná Hora St Barbara | [Valley side](../media/structures/cz-kutna-hora-st-barbara-front.jpg): the tent roofs and buttressed choir read over the foreground canopy. | [Town side](../media/structures/cz-kutna-hora-st-barbara-reverse.jpg): the three crests separate from the woodland; the adjacent generic range is blocky. |
 | Olomouc St Wenceslas | [West oblique](../media/structures/cz-olomouc-st-wenceslas-front.jpg): the twin front and the taller south spire stand above the city. | [South oblique](../media/structures/cz-olomouc-st-wenceslas-reverse.jpg): the tall spire and tracery are distinct, with nearby roofs covering part of the base. |
-| Hluboká (trial) | [Front, from the SW](../media/structures/hluboka-front.jpg): the white ringed range, crenellated tower and verdigris roofs read above the town roofs; the gate bay faces the camera and trees screen the lowest wall run. | [SE oblique](../media/structures/hluboka-side.jpg): the round end pavilions and the tower crown separate from the range; the mass reads low from this side and the Vltava bend lies to the right. |
+| Hluboká (trial) | [Front, from the SW](../media/structures/hluboka-front.jpg): the white winged range with pitched verdigris roofs, crenellated bay turrets and the round tower read above the town roofs; the gate bay faces the camera. | [SE oblique](../media/structures/hluboka-side.jpg): the round crenellated end pavilions and the tower crown separate from the wing roofs; the open court shows between the wings. |
 
 On the [whole bridge from downstream](../media/structures/cz-charles-bridge-front.jpg),
 the pale network deck crosses between the tower sites; the
@@ -677,4 +679,6 @@ mass above the town roofline beside the Vltava; the silhouette is present but
 not distinctive at that distance, consistent with the Prague recognition limit
 above. The close poses are bearing 35.6°/480 m and 305.6°/480 m at 300 m,
 aimed at east 1,079,885.7 m, north 126,171.3 m, altitude 440 m; the game
-placed the model base at 446.7 m MSL.
+placed the model base at 446.7 m MSL. A real-scale Blender render of the
+round-3 massing (wings, open court, crowding skyline) is at
+[hluboka-model.jpg](../media/structures/hluboka-model.jpg).

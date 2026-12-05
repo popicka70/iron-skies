@@ -608,6 +608,16 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Changelog
 
+- 2026-12-05 — `07e02a3` — Hluboká round 3: the flat ring slab is re-modelled
+  as a 12 m wall band with a pitched roof (ridge at band mid-depth, ≥45°)
+  around an open courtyard floor at grade, plus a crowded crenellated skyline
+  (bay turrets, corner pinnacles, taller round end pavilions) and a round main
+  tower; terrace shortened to the gate. 16,929 / 8,646 / 1,933 triangles,
+  1,507,520 bytes, no textures; `check_fit` IoU .9073 (centroid Δ −0.125/
+  +1.370 m). One czechia rebuild reproduced digest
+  `ae747d0451052df67b91606fc01962b66ebddfb75f8e1d52ad9ade7cca283e5d`
+  (22,157 files, 0 issues) — a geometry-only change leaves the bundle data
+  unchanged. Three 1280×720 q82 review JPEGs re-taken at the round-2 poses.
 - 2026-12-05 — `023ed03` — Hluboká capability trial (smaller authored
   landmarks): a 15th Czech placement extruded from its pinned OSM ring
   (`relation/444348`, 4,816 m² solid plan), 1,188,320 GLB bytes with
