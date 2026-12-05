@@ -104,8 +104,15 @@ public sealed class TakeoffRatingTests
     [Fact]
     public void AbsentKeys_KeepTheSpitfireGoldenTrajectory()
     {
-        AircraftDefinition definition = AircraftLoader.LoadFromDirectory(
-            Path.Combine(AppContext.BaseDirectory, "aircraft", "spitfire-mk9"));
+        string dir = Path.Combine(AppContext.BaseDirectory, "aircraft", "spitfire-mk9");
+        var legacy = System.Text.Json.Nodes.JsonNode.Parse(
+            File.ReadAllText(Path.Combine(dir, "aircraft.json")))!.AsObject();
+        foreach (string key in new[] { "fuelTanks", "fixedPayloadKg", "propwashTailFactor",
+            "criticalMach", "machTuckFactor", "buffetStrength", "wingDropStrength" })
+            legacy.Remove(key);
+        legacy["fuelMassKg"] = 812.0;
+        AircraftDefinition definition = AircraftLoader.Parse(legacy.ToJsonString(),
+            File.ReadAllText(Path.Combine(dir, "aero.csv")));
         var sim = new AircraftSimulator(
             definition, AircraftState.CreateAirborne(definition, 2_000.0, 130.0, 0.3));
 
@@ -122,8 +129,7 @@ public sealed class TakeoffRatingTests
                 Mixture: 0.85), Dt);
         }
 
-        // Same value as the spitfire-mk9 golden in MultiEngineTests (updated by the spec 0012
-        // data pass); absent take-off keys must leave the shipped trajectory unchanged.
+        // Pin the pre-opt-in trajectory independently of the current shipped hash.
         Assert.Equal(0xBD4D90F7D30AAA90UL, sim.State.StateHash());
     }
 

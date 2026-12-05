@@ -454,6 +454,16 @@ max speed by altitude, climb by altitude, ceiling, stall, turn. Then a
 (and turn noted), every estimated coefficient marked as an estimate. Add the
 takeoff-test distance and the published figure. Add sources and known gaps.
 
+For optional fuel tanks, cite the loading diagram and selector schedule, state the
+loaded reference CoG, and mark estimated stations and feed simplifications. Keep
+calibrated non-fuel load in `fixedPayloadKg`. For high-speed and stall gains, distinguish
+measured onset from fitted derivatives; for ground effect and tail propwash, use
+[NACA 265](https://ntrs.nasa.gov/citations/19930091333) and the
+[NACA slipstream experiments](https://ntrs.nasa.gov/citations/19930091767) as
+qualitative checks, not sources of per-type gains. The
+[spec 0012 data tables](specs/0012-flight-model-realism.md#data-pass-evidence)
+record the historical sources and the values fitted to this simulator.
+
 Add a `tests/IronSkies.FlightModel.Tests/<Type>DataTests.cs` with the same
 equilibrium-speed / excess-power-climb / stall / turn helpers as
 `Fw190DataTests.cs`, so the numbers are regression-checked. Add the aircraft to
@@ -463,6 +473,11 @@ it is single-engine (this locks the byte-compatible single-engine path).
 ---
 
 ## 6. Weapons (column 6)
+
+For simulated recoil, cite ammunition tables such as
+[TM 9-1990](https://archive.org/details/tm-9-1990-small-arms-ammunition-1942)
+and [TM 9-1901](https://archive.org/details/Tm9-1901) for the representative
+projectile mass. Label gas multipliers as estimates unless measured for the mount.
 
 Use the existing `weapons` format: `name`, `muzzleVelocity`, `rpm`, `ammo`,
 `damage`, `dispersion`, `muzzle` (sim body coordinates). Take muzzle positions

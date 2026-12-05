@@ -1,0 +1,42 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C19": "927bbf40ce1535b21fed7617fbf65213ec120ff57326d7321104c66b1897d70c",
+      "R3_C20": "0589bb265cc11eb93eadcaa70c52d27c48ed408228622c8bfb6dd318d9e381a7"
+    },
+    "tiles": [
+      "R3_C19",
+      "R3_C20"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 498993425,
+      "file": "denmark-261204.osm.pbf",
+      "region": "europe/denmark",
+      "sha256": "2b89a7b10f1f4bd4e77d953c4b59259c2bd212ac4a0b927b07ad8e420809bbde"
+    },
+    {
+      "bytes": 1380077013,
+      "file": "norway-261204.osm.pbf",
+      "region": "europe/norway",
+      "sha256": "1540d80e31ef1e5397c565112dd820d3a66c2660ba1b168a3cf059874a9f7b97"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 2495,
+      "file": "denmark.poly",
+      "region": "europe/denmark",
+      "sha256": "facd4a5671411234ccdb7efc2822cbb5e816d8cb867bc9a52de904c85a99beec"
+    },
+    {
+      "bytes": 8014,
+      "file": "norway.poly",
+      "region": "europe/norway",
+      "sha256": "bf08b7f9f070e62d1b64b8950c05dbefaa77bba7c0637394acecb4a959d493b4"
+    }
+  ]
+}
