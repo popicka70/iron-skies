@@ -75,11 +75,25 @@ for log in "$client1_log" "$client2_log"; do
   # only refilled by StreamBudget.BeginFrame in MultiplayerMain._Process; without it
   # the budget drains to 0 after the first frames and osmBuilt stays 0 (measured:
   # 0 before the fix, 6-11 after). A starved budget fails the smoke test.
-  osm_built="$(grep -Eo "osmBuilt=[0-9]+" "$log" | tail -1 | cut -d= -f2)"
-  if [ "${osm_built:-0}" -lt 4 ]; then
-    echo "client OSM streaming starved (osmBuilt=${osm_built:-0} < 4) -- StreamBudget.BeginFrame missing in MultiplayerMain._Process?" >&2
+  # Terrain chunks draw from the same budget and ship with the repository, so
+  # this part of the proof runs everywhere (CI included).
+  terrain_chunks="$(grep -Eo "terrainChunks=[0-9]+" "$log" | tail -1 | cut -d= -f2)"
+  if [ "${terrain_chunks:-0}" -lt 50 ]; then
+    echo "client terrain streaming starved (terrainChunks=${terrain_chunks:-0} < 50) -- StreamBudget.BeginFrame missing in MultiplayerMain._Process?" >&2
     cat "$log" >&2
     fail=1
+  fi
+  # The OSM detail tiles are an optional local content pack (ADR-0013, git-ignored);
+  # CI has none, so only check them when the pack is installed.
+  if [ -f "game/assets/terrain/normandy-1944/osm/manifest.json" ]; then
+    osm_built="$(grep -Eo "osmBuilt=[0-9]+" "$log" | tail -1 | cut -d= -f2)"
+    if [ "${osm_built:-0}" -lt 4 ]; then
+      echo "client OSM streaming starved (osmBuilt=${osm_built:-0} < 4) -- StreamBudget.BeginFrame missing in MultiplayerMain._Process?" >&2
+      cat "$log" >&2
+      fail=1
+    fi
+  else
+    echo "note: no normandy-1944 OSM pack installed; skipping the OSM streaming check (terrain check still applies)"
   fi
 done
 
