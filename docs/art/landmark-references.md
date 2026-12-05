@@ -550,3 +550,66 @@ only; the precinct filter also removes the hidden generic building obstacles.
 | Strasbourg, 10 km | ![Before](../media/structures/vis-strasbourg-cathedral-10km-before.jpg) | ![After](../media/structures/vis-strasbourg-cathedral-10km-after.jpg) |
 | Strasbourg, 20 km | ![Before](../media/structures/vis-strasbourg-cathedral-20km-before.jpg) | ![After](../media/structures/vis-strasbourg-cathedral-20km-after.jpg) |
 | Dover precinct, 750 m | ![Before](../media/structures/vis-dover-castle-0.75km-before.jpg) | ![After](../media/structures/vis-dover-castle-0.75km-after.jpg) |
+### Czechia: R16a (1944)
+
+The Czech placements use the 2026-12-01 pinned Geofabrik extract (OpenStreetMap,
+ODbL 1.0). The Blender builders produce original, colour-only PBR meshes under
+CC BY 4.0. No photograph, scan, or texture is embedded. Modern heritage and
+tourism pages below are references for facts, not sources of artwork. Pigments
+are material-based estimates, not sampled colours or wartime paint surveys.
+
+| Ensemble | Period, dimensions and design references |
+| --- | --- |
+| Prague Castle, St Vitus and St George | Antonín Podlaha and Kamil Hilbert, [*Metropolitní chrám sv. Víta*](https://archive.org/details/metropolitnchrm00hilbgoog) (1906, public domain), for the earlier fabric, supplemented by the [Castle Administration's history](https://www.hrad.cz/cs/prazsky-hrad-pro-navstevniky/navstevnicke-objekty/katedrala-sv.-vita-10262) for the 1929 completion and the Baroque south cap. [Structurae](https://structurae.net/en/structures/saint-vitus-cathedral) lists the 124 × 60 m plan and 82 m west spires; this model uses the brief's 96.6 m south cap. The [Castle's courtyard chronology](https://prague.eu/en/objevujte/prague-castle-prazsky-hrad/) and [Jüttner-era plans in the Prague geoportal](https://geoportalpraha.cz/en/data-and-services/articles-and-projects/archivni-plany) distinguish the palace ranges from gardens. [Praha stověžatá](https://virtualni.praha.eu/towers/basilica-of-st-george-at-the-prague-castle) documents St George's unequal, approximately 41 m Romanesque towers and Baroque front. |
+| Charles Bridge gates | Photoglob, [Old Town tower](https://www.loc.gov/item/2017659156/) and [Lesser Town towers](https://www.loc.gov/item/2017659159/), c.1890–1906 (public-domain shape references). Prague City Tourism: [16-vault sandstone bridge, 515.76 × 9.5 m](https://prague.eu/en/objevujte/charles-bridge-karluv-most/), [47 m Old Town tower](https://prague.eu/en/objevujte/old-town-bridge-tower-staromestska-mostecka-vez/), and [43.5 m Lesser Town tower before finials](https://prague.eu/en/objevujte/lesser-town-bridge-towers-malostranske-mostecke-veze/). The Gothic tower, Judith's lower Renaissance-roofed tower and the opening between them are original meshwork. |
+| Old Town Square | Nelly Erichsen, [Old Town Square](https://commons.wikimedia.org/wiki/File:Story_of_Prague_(1920),_Old_Town_Square.jpg), in Francis Lützow, *The Story of Prague* (1920 edition, public domain), for the tower clocks, roof and paired Týn crowns. Prague City Tourism documents [Týn's roughly 80 m uneven pair](https://prague.eu/en/objevujte/church-of-our-lady-before-tyn-chram-matky-bozi-pred-tynem/) and [the hall wing lost in May 1945](https://prague.eu/en/objevujte/old-town-hall-with-astronomical-clock-staromestska-radnice-s-orlojem/). The Gothic Revival wing is massed as intact in 1944; its plan and façade detail are approximate. |
+| Vyšehrad | [National Cultural Monument Vyšehrad](https://praha-vysehrad.cz/en/buildings-and-places/basilica/): Mocker's Gothic Revival rebuild and 58 m early twentieth-century spires. The ridge geometry comes from the height tiles; an authored brick wall follows the river-facing section of `way/8888301`, not the entire citadel. |
+| Brno | [Brno Architecture Manual](https://www.bam.brno.cz/en/object/b009-renovation-of-the-cathedral-of-sts-peter-and-paul) places Kirstein's Petrov spires at the sides of the presbytery, not on the west façade ([84 m](https://www.wikiwand.com/en/Cathedral_of_St._Peter_and_Paul,_Brno)). [Brno City Museum](https://poznejte.spilberk.cz/cs/point/a4) identifies Špilberk's 1939–41 alterations; massing is the barracks and ramparts, without the demolished courtyard well house or Walldorf chapel. |
+| Plzeň | [Visit Plzeň](https://www.visitplzen.eu/en/visit-pilsen/pilsen-old-town/st-bartholomews-cathedral/): the 102.26 m north tower and uncompleted south tower. The Škoda works retain the generic ensemble; the checked industrial-core window (13.346–13.364° E, 49.736–49.748° N) already contains 67 industrial boxes, an industrial extruded mesh and six chimney records, with flat, sawtooth and barrel roof massing. This is not a hall-by-hall historical reconstruction. |
+| Karlštejn, Kutná Hora, Olomouc | [National Heritage Institute, Karlštejn](https://update.hrad-karlstejn.cz/cs/o-hradu/historie): Mocker's late nineteenth-century appearance, stepped courts and 60 m Great Tower. Andreas Groll's [1856 view](https://sammlung.wienmuseum.at/en/object/977985/) (Wien Museum, CC0) is a pre-completion shape reference for the St Barbara site, **not** a reference for the three roofs in the [1905-completed state](https://culturalheritageonline.com/places/st-barbaras-church-kutna-hora/). [Olomouc Tourism](https://tourism.olomouc.eu/en/mista/katedrala-sv-vaclava/) records St Wenceslas's twin west front and 100.65 m south tower. |
+
+**Bridge ownership.** Charles Bridge's OSM walks (`way/132415117`, `way/4053134`)
+and `man_made=bridge` area (`way/119016167`) are not registered as a
+bridge-replacing landmark. The catalogue adds two `belfry` assets at the
+gates only; their precincts mask the duplicate generic tower stock, not the
+network. Deck, piers and collision remain the existing network geometry,
+not an authored reconstruction of the 16 historic arches.
+
+#### Meshes and placement
+
+`tools/blender/landmarks/check_fit.py` measures the full LOD0 plan against each
+placement ring. Δ is the east/north centroid difference in metres; footing is
+the deepest authored point below the grade, including retaining walls. The 14
+GLBs total 41,009,392 bytes, with zero textures and no importer-generated LODs.
+
+| Asset | LOD0 / LOD1 / LOD2 tris | GLB bytes | IoU / Δ (m) | Footing (m) |
+| --- | ---: | ---: | --- | ---: |
+| Prague Castle | 121,538 / 10,178 / 4,258 | 7,972,676 | .4080 / +14.423, +3.471 | 38 |
+| St Vitus | 66,838 / 27,880 / 10,723 | 5,901,080 | .9126 / −.819, −1.039 | 11 |
+| St George | 8,359 / 5,763 / 3,533 | 957,124 | .8962 / −.594, −.422 | 6 |
+| Old Town Bridge Tower | 4,306 / 2,550 / 1,692 | 465,240 | .8808 / −.016, +.151 | 9 |
+| Lesser Town Bridge Towers | 4,707 / 2,803 / 1,835 | 510,048 | .4006 / +1.867, −9.251 | 9 |
+| Týn | 36,687 / 15,405 / 6,294 | 3,111,764 | .9086 / +.915, +.495 | 8 |
+| Old Town Hall | 19,036 / 6,848 / 4,286 | 1,642,148 | .6011 / +5.728, +15.584 | 6 |
+| Vyšehrad | 34,272 / 14,590 / 5,769 | 2,895,784 | .7365 / −16.684, −.277 | 27 |
+| Špilberk | 28,322 / 3,078 / 1,858 | 1,803,936 | .2549 / −6.130, −.848 | 36 |
+| Petrov | 40,548 / 17,238 / 6,805 | 3,651,892 | .8184 / +.536, −1.555 | 15 |
+| St Bartholomew | 21,504 / 8,114 / 4,383 | 1,817,032 | .9007 / −.260, +.070 | 5 |
+| Karlštejn | 18,363 / 3,607 / 1,539 | 1,272,240 | .1653 / +7.204, −57.108 | 55 |
+| St Barbara | 49,412 / 19,908 / 5,336 | 4,198,396 | .9572 / −.441, −.188 | 10 |
+| St Wenceslas | 53,521 / 22,769 / 9,023 | 4,810,032 | .9074 / −.373, +.482 | 10 |
+
+The Czech castle rings for Prague and Špilberk enclose open land, earthworks
+and courts rather than just masonry. St Vitus and St George are independently
+measured and do not count toward the palace-range area. Karlštejn uses the
+Great Tower as its placement frame, but includes the downhill range, Marian
+Tower and well tower. The Lesser Town ring excludes Judith's Tower and the
+linking gate; the present-day hall ring excludes the 1945 loss. Vyšehrad and
+Petrov include wall runs outside their church outlines; Petrov additionally
+simplifies the choir's stepped chapels. The seven sub-.85 scores are not passes.
+
+The precincts follow the modeled closes, gates, terraces and ramparts. They
+keep lawns, gardens and ordinary city roofs outside the authored sites where
+possible. The client and dedicated server use the same precinct polygons to
+remove the corresponding generic obstacles; existing landmark hulls remain
+procedural and do not become per-triangle collision meshes.

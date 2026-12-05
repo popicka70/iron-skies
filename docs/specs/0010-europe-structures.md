@@ -583,6 +583,10 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Remaining work
 
+- [ ] R16a Czechia column 4: author Prague's ridge and river landmarks first,
+  then regional skylines. Verify pinned footprints, precinct/obstacle parity,
+  bundle digest and in-engine close and distant views.
+
 1. Pipeline P1–P8 and P12 done; R01 + R02 stream together. Next: R02 columns 4–8
    (landmarks running), era tuning (modern industrial halls near Bayeux pass the
    filter), then R03 Paris.
