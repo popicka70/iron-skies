@@ -1,0 +1,88 @@
+# World structures inputs for baltics-1944 (spec 0010 row R20a).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R20a is the Baltic states in June 1944: Estonia, Latvia and Lithuania. It is a
+# sub-row of R20 (eastern front); R20 itself remains for Belarus/Ukraine. The
+# extract-owned region takes only Lithuanian, Latvian and Estonian objects, so
+# Poland (R16b/R23), the Kaliningrad oblast and Pskov oblast (Russia), Belarus
+# and Finland stay unowned even though the rectangle reaches into them.
+#
+# Beyond the old +/-2,000 km square: Tallinn and Narva lie at or past the old
+# terrain circle and the north-east corner is ~2,420 km from the origin. The
+# region therefore keeps the shared extended zone-30 grid and origin but reads
+# elevations from the geodetic GLO-90 catalog (`height_source = "geodetic"`);
+# it is authored for the globe (`--globe`) only. See the R20a Notes.
+#
+# Architectural region (era/palette `baltic`, derived from `polisheast` (R23),
+# which is not edited):
+#   * Hanseatic old towns (Riga, Tallinn): tall gabled brick and rendered
+#     houses, steep red tile roofs; Riga's Art Nouveau/eclectic 5-6 storey
+#     blocks around the old town.
+#   * Interwar national-modern buildings (Kaunas, the 1919-39 capital).
+#   * Vilnius Baroque: pale plaster, pilasters, steep tile.
+#   * Wooden town and village houses (log/board, painted ochre/green/red,
+#     shingle or tile roofs) and Baltic manor houses.
+#   * Post-war Soviet panel housing and industry are the 1944 problem; they are
+#     removed by the opt-in estate/slab/levels tables where the diagnosis
+#     supports it (see era/baltic.toml).
+
+era = "baltic"                        # tools/mapgen/era/baltic.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Target lat 53.9-59.7 N, lon 20.9-28.3 E sampled along the whole
+# rectangle edge with rasterio.warp.transform (grid convergence): before
+# snapping the projected extent is east 1,133,637...1,829,141 m, north
+# 785,850...1,582,992 m. The outward 8 km snap gives
+# [1,128,000, 784,000, 1,832,000, 1,584,000] (704 x 800 km). structures.toml
+# is the only authority for a region's structure bounds (spec 0010 P2).
+bounds_m = [1128000, 784000, 1832000, 1584000]   # west, south, east, north
+tier = "A"
+palette = "baltic"                    # game/assets/structures/palettes/baltic.json
+# Ownership follows the Geofabrik outlines of the three extracts inside
+# bounds_m (spec 0010 P7 follow-up).
+ownership = "extracts"
+# Read building/bridge elevations from the geodetic GLO-90 catalog instead of a
+# flat theatre layer (spec 0021; this region is globe-only). Absent key = the
+# previous chain, so earlier regions are byte-identical.
+height_source = "geodetic"
+
+[osm]
+provider = "geofabrik"
+# Lithuania, Latvia, Estonia, in the order the brief names them. All three are
+# owned by this region; Poland and the non-Baltic neighbours stay unowned.
+extracts = ["europe/lithuania", "europe/latvia", "europe/estonia"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[water]
+# Opt-in water-pack inputs for this region (tools/mapgen/build_waterways.py;
+# absent table = the previous behaviour, so every earlier pack is
+# byte-identical). Every post-war hydro-electric reservoir and the Narva
+# reservoir is dropped; the 1939 Kegums reservoir on the Daugava is a 1944
+# lake and stays. Natural lakes (Peipus, Vortsjarv, the Lithuanian and Latgale
+# lake districts) are `natural=water` and stay either way.
+drop_reservoirs = true
+keep_reservoir_names = ["Ķegums", "Kegums", "Ķeguma", "Keguma"]
+exclude_names = [
+  # Daugava cascade: Plavinas (1965) and Riga HPP (1974).
+  "Pļaviņas", "Plavinas", "Pļaviņu", "Plavinu",
+  "Rīgas", "Rigas", "Rīga", "Riga",
+  # Nemunas: Kaunas Reservoir / Kauno marios (1959).
+  "Kauno", "Kaunas",
+  # Narva Reservoir (1955).
+  "Narva", "Narvos", "Narvskoe", "Нарвское",
+  # Lithuanian pumped-storage and thermal-plant lakes (post-war).
+  "Elektrėnų", "Elektrenu", "Elektrėnai", "Elektrenai",
+  "Kruonio", "Kruonis",
+]
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
