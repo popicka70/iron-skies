@@ -203,6 +203,10 @@ repo.
 | Piece | Where / how | Check after a reboot |
 | --- | --- | --- |
 | Main checkout | `/home/pavel/GitHub/iron-skies` (branch `main`) | `git status` clean |
+| R20a Baltic states | `iron-skies-wt/r20a` / `feature/0010-r20a-baltics` | **C Ollama DeepSeek V4.1 Flash** | `r20a.md` | globe only; Riga, Tallinn, Vilnius, Kaunas, Courland; Soviet estates dropped |
+| R25 Yugoslavia NW | `iron-skies-wt/r25` / `feature/0010-r25-yugoslavia-nw` | **C Ollama DeepSeek V4.1 Flash** | `r25.md` | Slovenia, Croatia, Bosnia: Zagreb, Maribor works, Brod/Sisak refineries, Pula, Mostar bridge; Istria/Fiume Italian in 1944 |
+| R24 rebuild | `iron-skies-wt/r24` | orchestrator | — | ownership rebuild with R23 + R17 in the registry (50 border duplicates with R23) |
+| Polish landmarks | `iron-skies-wt/qwen-poland` / `feature/0010-landmarks-poland-east` | **L2 Qwen4#high** | `qwen-poland.md` | Zamość town hall, Lublin Castle, Warsaw Royal Castle (1944 state), Wilanów |
 | Worker worktrees | `/home/pavel/GitHub/iron-skies-wt/<lane>` (one per lane, see below) | `git worktree list` |
 | Generated content | `game/assets/terrain/<region>/…` in the main checkout (not in git; ADR-0013) | `python3 tools/check_structures.py --digest game/assets/terrain/<region>/structures/manifest.json` |
 | Durable orchestration files | `~/.cache/iron-skies/orchestration/briefs/` (every brief) and `…/logs/` (worker logs, Copilot usage/session exports). The orchestrator's live scratchpad under `/tmp` is lost on reboot — briefs are copied here | `ls ~/.cache/iron-skies/orchestration/briefs` |
@@ -253,7 +257,6 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
-| R24 Hungary & Slovakia | `iron-skies-wt/r24` / `feature/0010-r24-hungary-slovakia` | **C Ollama DeepSeek V4.1 Flash** | `r24.md` | new row: Budapest (June 1944 bridges), Csepel, Danube oil targets, Slovak uprising; pre-Gabčíkovo Danube |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
