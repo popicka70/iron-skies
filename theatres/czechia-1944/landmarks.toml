@@ -177,6 +177,22 @@ model = "kokorin-castle"
 model_heading_deg = 255.1 # +X along the ring's long edge (bearing 255.1 deg).
 
 [[landmark]]
+id = "pernstejn-castle"
+name = "Pernštejn Castle"
+kind = "castle"
+source = "osm"
+osm = "node/280082051" # Upper-castle anchor; a node is a point, so the
+# footprint is the explicit rectangle below: the oriented envelope of the
+# modelled cluster (long edge bearing 68.4 deg).
+heading_deg = 68.4
+length_m = 99.4
+width_m = 90.2
+height_m = 13 # Palace-range eaves above the rock plateau.
+keep_m = 26 # Square tower cap with its corner turrets (model).
+model = "pernstejn-castle"
+model_heading_deg = 68.4 # +X along the envelope's long edge.
+
+[[landmark]]
 id = "hluboka-castle"
 name = "Hluboká Castle"
 kind = "castle"
