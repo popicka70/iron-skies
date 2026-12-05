@@ -44,8 +44,8 @@ and overlays.
 | Typhoon Mk Ib | Late sliding bubble hood, RAF Mk II reflector; 40,971 triangles, 41 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Tempest V | Sliding bubble hood, flat windscreen, Hawker panel and Gyro Gunsight Mk II; 244,726 triangles, 41 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Me 262 A-1a | W.Nr. 500071 / R7 fit: faceted fixed windscreen, right-hinged centre hood, Revi 16 B and paired Jumo instruments; 62,362 triangles, 40 GLB surfaces, one 2K atlas | Geometry gate: 0 defects; frame time 1.04 → 1.04 ms; [pilot-eye and gallery proof](../media/cockpits/me262/README.md); owner review pending |
-| P-38J-25 | Central nacelle, open control wheel, N-3B reflector, paired Allison instruments, main switch box and three trim controls; 52,255 triangles, 41 surfaces, one 2K atlas | Geometry gate: 0 defects; owner review pending |
-| Mosquito FB VI | Side-by-side crew, Mk II reflector and flat armoured screen, paired Merlin instruments; 55,167 triangles, 42 surfaces, one 2K atlas | Geometry gate: 0 defects; owner review pending |
+| P-38J-25 | Central nacelle, open control wheel, N-3B reflector, paired Allison instruments, main switch box and three trim controls; 52,255 triangles, 41 surfaces, one 2K atlas | Geometry gate: 0 defects; frame time 1.04 → 1.08 ms; [pilot-eye and gallery proof](../media/cockpits/p38j/README.md); owner review pending |
+| Mosquito FB VI | Side-by-side crew, Mk II reflector and flat armoured screen, paired Merlin instruments; 55,167 triangles, 42 surfaces, one 2K atlas | Geometry gate: 0 defects; frame time 1.14 → 1.12 ms; [pilot-eye and gallery proof](../media/cockpits/mosquito-fb6/README.md); owner review pending |
 
 ## Requirements and constraints
 
@@ -93,7 +93,7 @@ and overlays.
    bow, then re-run the owner-eye and performance review.
 12. [x] Fit and verify the Me 262 A-1a hero cockpit (spec 0011 W2-07);
     roster column 7 stays open pending owner review.
-13. [ ] Fit and verify the P-38J-25 and Mosquito FB VI hero cockpits
+13. [x] Fit and verify the P-38J-25 and Mosquito FB VI hero cockpits
     (spec 0011 W2-04 and W2-03); leave roster column 7 for owner review.
 
 ## Me 262 A-1a — 2026-12-05
@@ -168,6 +168,8 @@ inside the liner and swaps the canopy and frames. Chase, gallery and
 `--legacy-cockpit` still use the original skin; there are no exterior asset
 or flight-data changes.
 
+The take-off golden remains **1,153 m**, tick **7271**, hash `8DB3F3D61461D2C6`.
+
 ## Mosquito FB VI — 2026-12-05
 
 Air Ministry [A.P. 2019E-P.N., *Pilot's Notes for Mosquito FB.6*](https://stephentaylorhistorian.com/wp-content/uploads/2020/04/mosqito-fb-6.pdf),
@@ -188,6 +190,23 @@ without simulation telemetry are INOP; the spade-grip buttons are inert
 visual details. Trim indicators follow all three rendered control axes.
 The hero opens the exterior roof only inside the cockpit view. It does not
 change the exterior assets, the fallback, or flight data.
+
+The take-off golden remains **738 m**, tick **5025**, hash `375A4B1DF94FBA46`.
+
+To regenerate either twin fit, build its original dial atlas and then its
+player and gate-only meshes before running the geometry gate below:
+
+```bash
+id=p38j # or mosquito-fb6
+scratch="$HOME/.cache/iron-skies/cockpit-twins"
+mkdir -p "$scratch"
+python3 tools/blender/fighter_dial_atlas.py "$id" "$scratch/$id-dials.png"
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
+  --python-exit-code 1 --python "tools/blender/build_${id//-/_}_cockpit.py" -- \
+  --atlas "$scratch/$id-dials.png"
+python3 tools/check_cockpit_parts.py "build/cockpit_parts/${id}_cockpit.glb" \
+  "game/assets/aircraft/$id/model/${id}_cockpit.glb"
+```
 
 ## Geometry gate
 
@@ -851,7 +870,8 @@ come from the sun, and the dials do not emit light.
   add the W.Nr. 500071 hero cockpit and its live Jumo instruments and trim
   indicators, preserve the fallback footwell, and verify zero geometry
   defects and no measured frame-time regression.
-- 2026-12-05 — fit the P-38J-25 cockpit and per-engine panel to the existing
-  Lightning exterior; close the authored-part geometry gate at zero defects.
-- 2026-12-05 — fit the two-seat Mosquito FB VI cockpit and paired Merlin
+- 2026-12-05 — `3a090b2`, `e2765c6`, `eb64b17` — fit the P-38J-25 cockpit
+  and per-engine panel to the existing Lightning exterior; clear the main
+  panel from the pilot eye and close the geometry gate at zero defects.
+- 2026-12-05 — `14941d7` — fit the two-seat Mosquito FB VI cockpit and paired Merlin
   instruments to its unchanged exterior; geometry gate reports zero defects.
