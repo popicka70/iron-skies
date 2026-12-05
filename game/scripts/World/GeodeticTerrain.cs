@@ -1,0 +1,181 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Text.Json;
+using System.Threading;
+using Godot;
+using static IronSkies.Game.World.GlobeGeodesy;
+using FileAccess = Godot.FileAccess;
+
+namespace IronSkies.Game.World;
+
+internal sealed class GeodeticTerrain : ITerrainSource
+{
+    private const string ResourceDirectory = "res://assets/terrain/europe-geodetic-1944";
+    private const string UserDirectory = "user://terrain/europe-geodetic-1944";
+    internal const int Fine = 1200, Mid = 300, Coarse = 75;
+    internal readonly record struct Key(int West, int South);
+    internal readonly record struct Bounds(int West, int South, int East, int North)
+    {
+        internal bool Contains(Key key) => key.West >= West && key.West < East &&
+            key.South >= South && key.South < North;
+    }
+
+    internal sealed record Catalog(int Version, int[] Bounds, string Quarter, string Dem)
+    {
+        internal string Directory { get; private init; } = "";
+
+        internal static Catalog? Load()
+        {
+            string directory = FileAccess.FileExists($"{UserDirectory}/catalog.json") ? UserDirectory : ResourceDirectory;
+            string path = $"{directory}/catalog.json";
+            if (!FileAccess.FileExists(path))
+                return null;
+            var manifest = JsonSerializer.Deserialize<Catalog>(FileAccess.GetFileAsString(path),
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            if (manifest is not { Version: 1, Bounds: [>= -50, >= 26, <= 50, <= 71],
+                    Quarter: "2024/Q3", Dem: "copernicus-glo90" } ||
+                manifest.Bounds[0] >= manifest.Bounds[2] || manifest.Bounds[1] >= manifest.Bounds[3])
+                throw new InvalidDataException($"Invalid geodetic terrain catalog: {path}");
+            return manifest with { Directory = directory };
+        }
+
+        internal Bounds Extent => new(Bounds[0], Bounds[1], Bounds[2], Bounds[3]);
+    }
+
+    private sealed class Cache(string directory, int capacity)
+    {
+        private readonly Dictionary<Key, LinkedListNode<(Key Key, short[] Data)>> _entries = new();
+        private readonly LinkedList<(Key Key, short[] Data)> _lru = new();
+
+        internal int Count { get { lock (_entries) return _entries.Count; } }
+
+        internal short[] Get(Key key, int density)
+        {
+            lock (_entries)
+            {
+                if (_entries.TryGetValue(key, out var cached))
+                {
+                    _lru.Remove(cached);
+                    _lru.AddFirst(cached);
+                    return cached.Value.Data;
+                }
+            }
+
+            var data = new short[(density + 1) * (density + 1)];
+            string path = $"{directory}/h{density}/{key.West}_{key.South}.bin";
+            byte[] compressed = FileAccess.GetFileAsBytes(path);
+            if (compressed.Length == 0)
+                throw new InvalidDataException($"Missing geodetic height page: {path}");
+            using var stream = new ZLibStream(new MemoryStream(compressed), CompressionMode.Decompress);
+            stream.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.AsBytes(data.AsSpan()));
+            if (stream.ReadByte() != -1)
+                throw new InvalidDataException($"Oversized geodetic height page: {path}");
+
+            lock (_entries)
+            {
+                if (_entries.TryGetValue(key, out var duplicate))
+                    return duplicate.Value.Data;
+                if (_lru.Count == capacity && _lru.Last is { } last)
+                {
+                    _entries.Remove(last.Value.Key);
+                    _lru.RemoveLast();
+                }
+                _entries.Add(key, _lru.AddFirst((key, data)));
+                return data;
+            }
+        }
+    }
+
+    private readonly Cache _fine, _mid, _coarse;
+    private readonly Heightmap _normandy;
+    private readonly Bounds _extent;
+    internal string Directory { get; }
+    private readonly TiledDetailTerrain? _inset30;
+
+    internal GeodeticTerrain(TerrainMeta meta, Catalog catalog, Heightmap normandy, bool authoritative)
+    {
+        if (!BitConverter.IsLittleEndian)
+            throw new PlatformNotSupportedException("Geodetic terrain requires a little-endian host.");
+        Meta = meta;
+        _extent = catalog.Extent;
+        _normandy = normandy;
+        Directory = catalog.Directory;
+        _fine = new(Directory, authoritative ? 4 : 16);
+        _mid = new(Directory, 64);
+        _coarse = new(Directory, 240);
+        string tiles = TheatreCatalog.Directory(TheatreCatalog.Tiles30Id);
+        if (FileAccess.FileExists($"{tiles}/catalog.json"))
+            _inset30 = new TiledDetailTerrain(this, tiles, full: true, capacity: authoritative ? 4 : 12);
+    }
+
+    public TerrainMeta Meta { get; }
+    // The projected mesh lattice is independent of the catalog footprint.
+    public double HalfExtent => 5_000_000;
+    public int Width => (_extent.East - _extent.West) * Fine + 1;
+    public int Height => (_extent.North - _extent.South) * Fine + 1;
+    public double Spacing => 90;
+    public IReadOnlyList<TerrainLayer> Layers => Array.Empty<TerrainLayer>();
+    internal Bounds Extent => _extent;
+    internal string Residency => FormattableString.Invariant(
+        $"height pages fine/mid/coarse={_fine.Count}/{_mid.Count}/{_coarse.Count} decodedMiB={(
+            Bytes(_fine, Fine) + Bytes(_mid, Mid) + Bytes(_coarse, Coarse)) / 1048576d:F2} UTM30={_inset30?.ResidentTileCount ?? 0}/{_inset30?.ResidentMegabytes ?? 0:F2}MiB");
+
+    private static long Bytes(Cache cache, int density) => cache.Count * (density + 1L) * (density + 1) * 2;
+    private Cache Level(int density) => density == Fine ? _fine : density == Mid ? _mid : _coarse;
+    internal Geodetic AtGrid(double east, double north) =>
+        Unproject(Meta.Origin.Easting + east, Meta.Origin.Northing + north);
+
+    internal static Key PageAt(Geodetic p) =>
+        new((int)Math.Floor(p.Longitude / Degrees), (int)Math.Floor(p.Latitude / Degrees));
+
+    public double HeightAt(double east, double north) => HeightAt(east, north, Fine);
+
+    internal double HeightAt(double east, double north, int density)
+    {
+        double inset = _normandy.HalfExtent - Math.Max(Math.Abs(east), Math.Abs(north));
+        const double feather = 2_000;
+        if (inset >= feather)
+            return _normandy.HeightAt(east, north);
+        var p = AtGrid(east, north);
+        double lon = p.Longitude / Degrees, lat = p.Latitude / Degrees;
+        if (lon < _extent.West || lon > _extent.East || lat < _extent.South || lat > _extent.North)
+            return -10;
+        var (detail, weight) = density == Fine && _inset30 is not null
+            ? _inset30.SampleGlobeInset(east, north) : default;
+        if (weight == 1 && inset <= 0)
+            return detail;
+        var key = new Key(Math.Min((int)Math.Floor(lon), _extent.East - 1),
+            Math.Min((int)Math.Floor(lat), _extent.North - 1));
+        short[] page = Level(density).Get(key, density);
+        double x = (lon - key.West) * density, y = (key.South + 1 - lat) * density;
+        int i = Math.Min((int)x, density - 1), j = Math.Min((int)y, density - 1);
+        int k = j * (density + 1) + i;
+        double top = page[k] + (page[k + 1] - page[k]) * (x - i);
+        k += density + 1;
+        double bottom = page[k] + (page[k + 1] - page[k]) * (x - i);
+        double height = top + (bottom - top) * (y - j);
+        height += (detail - height) * weight;
+        if (inset <= 0)
+            return height;
+        double t = inset / feather;
+        return height + (_normandy.HeightAt(east, north) - height) * (t * t * (3 - 2 * t));
+    }
+
+    internal void Prefetch(Key center, CancellationToken stop)
+    {
+        foreach (var (density, halfX, halfY) in new[] { (Fine, 1, 1), (Mid, 3, 2), (Coarse, 9, 5) })
+        {
+            for (int dy = -halfY; dy <= halfY; dy++)
+            for (int dx = -halfX; dx <= halfX; dx++)
+            {
+                if (stop.IsCancellationRequested)
+                    return;
+                var key = new Key(center.West + dx, center.South + dy);
+                if (_extent.Contains(key))
+                    Level(density).Get(key, density);
+            }
+        }
+    }
+}

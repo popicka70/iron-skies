@@ -3,8 +3,8 @@
 > **Status:** [specs/0001-continental-terrain.md](../specs/0001-continental-terrain.md) is complete — full continental 120 m/30 m imagery, async tile I/O, floating origin, streamed OSM vector detail, packaging and telemetry. This page describes the implemented system.
 
 The default path below remains planar. The opt-in
-[spec 0021](../specs/0021-round-earth-world.md) globe path uses the same source
-rasters and bundles, but projects continuous geometry from source-grid metres
+[spec 0021](../specs/0021-round-earth-world.md) globe path keeps the region
+bundles and projects continuous geometry from source-grid metres
 and height through WGS84 to ECEF. Meshes store float offsets from double-precision
 anchors. Rebases rotate and translate the anchors without rebuilding geometry.
 Source-grid texture coordinates remain separate from positions.
@@ -22,8 +22,69 @@ meshes project at build time. Forest instances use the local tangent at each
 tree origin; canopy shading samples the reprojected terrain. Individual
 landmarks, airfield props and 2 km building cells can still use similarities.
 Exact reprojection preserves matching input samples; it does not repair a
-missing or mismatched edge already in source geometry. The datum, ground
-contact and global raster paging are unchanged.
+missing or mismatched edge already in source geometry.
+
+### Globe raster pages
+
+With the optional `europe-geodetic-1944` catalog installed, `--globe` loads no
+planar continental height sheets, mountain patches or planar base orthophoto.
+The default catalog spans **32–64° N, 14° W–42° E**: the target European
+rectangle plus a halo including part of coastal North Africa. It does not
+provide worldwide DEM coverage. Outside its footprint unmapped terrain is
+sea-level fallback (a submerged render floor); the pinned EGM2008 crop and
+extended zone-30 projection have finite domains. Without the pack the globe
+logs and uses the legacy prototype path; flat always keeps the legacy stack.
+
+Pages are indexed by their integer WGS84 southwest corner. Each GLO-90
+degree has 1,200 intervals at the finest level, with 300- and 75-interval
+subsets for the far rings. The longitude pitch shrinks with latitude; that
+oversamples some high-latitude input horizontally, but makes tile lookup and
+seam ownership uniform across the theatre without any polar transitions.
+East and south border posts are copied from their owning neighbour before
+decimation, so every level shares exact edges and every coarse post is also
+a fine post. Heights are EGM2008 orthometric metres; only the datum adapter
+adds undulation. The checked-in Normandy GLO-30 runway inlay remains exact
+at the airfield. An installed 30 m UTM catalog is a fine-only adapter and
+feathers into GLO-90 at the old square and where its catalog has no neighbour.
+This keeps the existing fine area without a second 30 m build.
+
+The existing exact-projected near/far geometry is retained. The far mesh
+smoothly blends to the coarser levels outside the overlap with the near mesh.
+An independent synchronous, bounded DEM cache backs phase 2 ECEF contact;
+render LOD, background prefetch and ortho uploads cannot change that surface.
+The globe multiplayer protocol is not part of this phase.
+
+Sentinel-2 `S2MSI_L3__MCQ` `2024/Q3` RGB uses the same one-degree
+partition at 900 and 225 pixels/degree. The builder reads MGRS assets with
+a fixed source sampling phase, warps them onto a common pixel-centre grid
+and uses alpha for absent observations. The runtime stitches adjacent pixels
+before generating mipmaps, rather than filtering across independently
+clamped textures. Near and wide atlases blend at their outside edges; a
+neutral material remains where no imagery was observed. Geographic UVs are
+separate from the projected coordinates still used by vector layers and
+canopy. One background worker prepares a replacement atlas and prefetches DEM;
+the main thread updates the two fixed-size textures and synchronous misses
+still resolve the exact requested page.
+
+Build and verify in local scratch (bundle name is also recognized under
+`user://terrain/`, so the data need not be added to export PCKs):
+
+```bash
+scratch="$HOME/.cache/iron-skies/globe-p3"
+bundle="$scratch/europe-geodetic-1944"
+python3 tools/build_globe_terrain.py --scratch "$scratch" --output "$bundle"
+python3 tools/check_globe_terrain.py "$bundle"
+ln -s "$bundle" game/assets/terrain/europe-geodetic-1944
+```
+
+New eastern regions can retain the exact extended zone-30 CRS and existing
+origin. Use `tools/mapgen/structures_common.py`'s `projected_region_bounds`
+to convert a geographic rectangle to outward-snapped `bounds_m`, and set
+`[region] height_source = "geodetic"` in the new `structures.toml` to use the
+same GLO-90 catalog for offline building/bridge elevations. No existing region
+needs new coordinates. Treat projected metres as grid coordinates, not true
+distances. Continuous networks and water edges use pointwise reprojection;
+local ratios and convergence are needed for disconnected scenery.
 
 ### Globe navigation
 

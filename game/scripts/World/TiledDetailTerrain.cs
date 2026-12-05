@@ -173,10 +173,16 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
 
     public TiledDetailTerrain(
         ITerrainSource baseTerrain, string directory, bool full = false)
+        : this(baseTerrain, directory, full, MaxResidentTilesFull)
+    {
+    }
+
+    internal TiledDetailTerrain(ITerrainSource baseTerrain, string directory, bool full, int capacity)
     {
         _base = baseTerrain;
         _directory = directory.TrimEnd('/');
         _full = full;
+        _fullCapacity = capacity;
 
         string catalogPath = $"{_directory}/catalog.json";
         string catalogText = FileAccess.GetFileAsString(catalogPath);
@@ -237,7 +243,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                  + $"{_catalogByKey.Count} land tiles, "
                  + $"{_catalog.TileSize}² @ {_catalog.Spacing:0} m, "
                  + (_full
-                     ? $"full mode (max {MaxResidentTilesFull} cached tiles)"
+                     ? $"full mode (max {_fullCapacity} cached tiles)"
                      : $"max {MaxResidentTiles} resident, streamed 3×3, "
                        + "async decode"));
     }
@@ -274,6 +280,46 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
     public double Spacing => _base.Spacing;
     public double HalfExtent => _base.HalfExtent;
     public IReadOnlyList<TerrainLayer> Layers => _base.Layers;
+    private readonly int _fullCapacity;
+
+    // Unlike the render ring, this feather depends only on catalog coverage.
+    internal (double Height, double Weight) SampleGlobeInset(double east, double north)
+    {
+        double border = _catalog.HalfExtent - Math.Max(Math.Abs(east), Math.Abs(north));
+        if (border <= 0)
+            return default;
+        int x = TileIndexEast(east), y = TileIndexNorth(north);
+        int key = Key(x, y);
+        if (!_catalogByKey.TryGetValue(key, out var entry))
+            return default;
+        const double feather = 3_000;
+        double localX = east + _catalog.HalfExtent - x * _strideMeters;
+        double localY = _catalog.HalfExtent - north - y * _strideMeters;
+        int minX = localX < feather ? -1 : 0, maxX = _strideMeters - localX < feather ? 1 : 0;
+        int minY = localY < feather ? -1 : 0, maxY = _strideMeters - localY < feather ? 1 : 0;
+        double distance = border;
+        for (int dy = minY; dy <= maxY; dy++)
+        for (int dx = minX; dx <= maxX; dx++)
+        {
+            if (x + dx >= 0 && x + dx < _catalog.TilesPerAxis &&
+                _catalogByKey.ContainsKey(Key(x + dx, y + dy)))
+                continue;
+            double a = dx < 0 ? localX : dx > 0 ? _strideMeters - localX : 0;
+            double b = dy < 0 ? localY : dy > 0 ? _strideMeters - localY : 0;
+            distance = Math.Min(distance, Math.Sqrt(a * a + b * b));
+        }
+        double t = Math.Clamp(distance / feather, 0, 1);
+        if (t <= 0)
+            return default;
+        if (!_tiles.TryGetValue(key, out Tile? tile))
+        {
+            tile = new Tile { Samples = ReadTileSamples(entry), Entry = entry, LastUsed = ++_clock };
+            _tiles.Add(key, tile);
+            EvictFull();
+        }
+        tile.LastUsed = ++_clock;
+        return (SampleTile(tile, x, y, east, north), t * t * (3 - 2 * t));
+    }
 
     public double HeightAt(double eastMeters, double northMeters)
     {
@@ -936,7 +982,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
     /// </summary>
     private void EvictFull()
     {
-        while (_tiles.Count > MaxResidentTilesFull)
+        while (_tiles.Count > _fullCapacity)
         {
             int victim = -1;
             long oldest = long.MaxValue;
