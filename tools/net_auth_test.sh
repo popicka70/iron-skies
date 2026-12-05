@@ -8,6 +8,12 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
+# Isolated Godot user-data (build/tool-profiles/...): the auth-test processes
+# must not read or rewrite the developer's settings.cfg. Nothing here depends
+# on saved settings (passwords and ports are command-line arguments).
+source "$root/tools/lib/godot_profile.sh"
+isolate_godot_profile net_auth_test
+
 port="${1:-7801}"
 server_log="$(mktemp)"
 ok_log="$(mktemp)"
