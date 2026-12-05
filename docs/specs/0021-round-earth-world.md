@@ -262,8 +262,8 @@ measurements of seam widths or horizon depression.
 The phase 1 worktree's `tools/run_gates.sh --jobs 2` pass reported 10/10,
 777 .NET tests, 479 Python tests and unchanged 27 take-off rows, including
 Spitfire IX 612 m at tick 5136, `CA807B7A96EA1777`. Logs:
-`build/gates/20261205-111044/summary.tsv`. The gate started before the last
-globe-only rendering and profiler edits; those edits were built separately.
+`build/gates/20261205-124842/summary.tsv` (final code), and
+`build/gates/20261205-111044/summary.tsv` (earlier pass).
 
 ### Placement and route
 
@@ -401,5 +401,5 @@ as production contact. Indicative developer-days, not measured duration:
 - 2026-12-05 — `0d71875` — Match sky and sea at the globe horizon; review
   the high-altitude pair and three low-altitude scenes.
 - 2026-12-05 — `0ebaa42` — Explicitly disable VSync and the FPS cap in profiles.
-- 2026-12-05 — `5891297` and follow-up — Record the phase 1 seams, captures,
+- 2026-12-05 — `5891297`, `9f909d7` — Record the phase 1 seams, captures,
   flat gates and quiet paired baseline; retain open performance and topology gates.
