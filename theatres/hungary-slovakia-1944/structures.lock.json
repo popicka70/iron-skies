@@ -1,0 +1,40 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2"
+    },
+    "tiles": [
+      "R4_C20"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 332166026,
+      "file": "hungary-261204.osm.pbf",
+      "region": "europe/hungary",
+      "sha256": "74cb7ddf5ccb8a2a438c0ea9d24cd65cc8bf62d7268a525d61db80317b109308"
+    },
+    {
+      "bytes": 349816645,
+      "file": "slovakia-261204.osm.pbf",
+      "region": "europe/slovakia",
+      "sha256": "978a5889107ae9617e6e881856c3e5ff36d99f2abbc9977dee7f60bf4d0365d3"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 11547,
+      "file": "hungary.poly",
+      "region": "europe/hungary",
+      "sha256": "3fd8d98b47628081d72e1f55c297c14a498347af70be73a4a52fc4fdb2e4572c"
+    },
+    {
+      "bytes": 11578,
+      "file": "slovakia.poly",
+      "region": "europe/slovakia",
+      "sha256": "527054d374076434ac0dba8da500bd06ebb34b740e7fafcf59e5fc5993b3a7c7"
+    }
+  ]
+}
