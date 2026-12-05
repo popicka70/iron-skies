@@ -1,0 +1,72 @@
+# World structures inputs for italy-central-south-1944 (spec 0010 region R12).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R12 is central and southern Italy: Lazio (Rome, the Tiber and Aniene), the
+# Abruzzo and Molise Apennines, Campania (Naples, the Volturno, Vesuvius and the
+# Sorrento/Amalfi coast) and northern Apulia around Foggia. The 1944 targets of
+# the Mediterranean theatre are here: Rome's San Lorenzo and Littorio rail yards
+# and the Ciampino/Centocelle airfields, the Anzio/Nettuno bridgehead harbours,
+# Cassino and the Garigliano/Liri/Rapido crossings, the Naples port, Capodichino
+# and the Pomigliano d'Arco Alfa Romeo aero-engine works, the Bagnoli Ilva
+# steelworks, the Castellammare di Stabia shipyard, and the 15th Air Force's
+# Foggia airfield complex (Foggia Main/Gino Lisa, Amendola) and rail yard.
+# The 1930s Pontine new towns (Latina, Sabaudia, Aprilia, Pomezia), EUR/E42 and
+# the Città Universitaria/Foro Italico in Rome are also period fabric.
+#
+# Extracts: Geofabrik's Italy macro-regions. `centro` covers Toscana, Umbria,
+# Marche and Lazio (Rome); `sud` covers Abruzzo, Molise, Campania, Puglia,
+# Basilicata and Calabria (Naples, Foggia, Pescara, Ortona). There is no
+# province-level extract, so the two macro-regions are the finest split that
+# carries Rome and the south. Tuscany/Umbria north of 42.5 N fall inside the
+# snapped UTM rectangle (the shared zone-30 grid convergence lifts its NW
+# corner); see the [region] comment and the spec 0010 R12 Notes. Calabria and
+# Basilicata south of 40.5 N and the islands (Sicily/Sardinia, R18) are outside
+# the rectangle.
+#
+# Architectural region: the Romano tradition — ochre/sienna stucco palazzi and
+# 4-6 storey Lazio town blocks with Roman-tile roofs, 1930s rationalist new
+# towns and EUR in pale travertine with flat roofs, tall Neapolitan tufa
+# tenements with flat terraces, grey-limestone Apennine hill towns with low
+# tile roofs, whitewashed Apulian masonry, and the travertine/limestone churches
+# and campanili. Era and palette keys are year-less: `romano`.
+
+era = "romano"                        # tools/mapgen/era/romano.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Covers lat 40.5-42.5 N, lon 11.5-16.0 E: the projected extent before
+# snapping is east 1,000,919...1,422,685 m, north -869,670...-571,399 m, sampled
+# along the whole rectangle edge (grid convergence). The 8 km outward snap
+# reaches 43.19 N at the north-west corner (southern Tuscany/Umbria) and
+# includes Pescara (42.464 N) and Foggia (41.466 N); Rome, Naples and the
+# Pontine plain are well inside. structures.toml is the only authority for a
+# region's structure bounds (spec 0010 P2).
+bounds_m = [1000000, -872000, 1424000, -568000]   # west, south, east, north
+tier = "A"
+palette = "romano"                    # game/assets/structures/palettes/romano.json
+# Ownership follows the Geofabrik outlines of the extracts inside bounds_m (spec
+# 0010 P7 follow-up). Sea and the parts of Calabria/Basilicata/Puglia south of
+# the rectangle stay unowned. The Vatican is inside the centro outline (verified
+# 2026-12-05: 41.9029,12.4534 is owned and the extract carries its ways), so it
+# is owned and built; Tuscany/Umbria inside the snapped NW corner are owned by
+# centro too.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# Lazio (and Tuscany/Umbria/Marche) in centro first, then Abruzzo, Molise,
+# Campania, Puglia, Basilicata and Calabria in sud.
+extracts = ["europe/italy/centro",
+            "europe/italy/sud"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
