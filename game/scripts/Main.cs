@@ -563,6 +563,12 @@ public partial class Main : Node3D
     private ReplayData? _replayData;
     private readonly List<Controls> _recordFrames = new();
     private readonly List<EngineControlFrame[]> _recordEngineFrames = new();
+    private readonly List<GlobeReplayInput> _recordGlobeInputs = new();
+    private GlobeReplayFrame? _recordGlobe;
+    private int _globeReplayCheckTicks;
+    private bool _verifyGlobeReplay;
+    private ulong _globeReplayRolling;
+    private string _replayTerrainIdentity = "";
     private AircraftState? _recordInitial;
     private double _recordInitialHealth;
     private bool _replaying;
@@ -679,6 +685,8 @@ public partial class Main : Node3D
         }
         _recordPath = ReadUserOption("--record");
         _replayPath = ReadUserOption("--replay");
+        _verifyGlobeReplay = HasUserFlag("--globe-replay-verify");
+        int.TryParse(ReadUserOption("--globe-replay-check-ticks"), out _globeReplayCheckTicks);
         if (_replayPath is not null)
         {
             try
@@ -889,7 +897,16 @@ public partial class Main : Node3D
         // Diagnostic baseline for spec 0015 captures: the pre-0015 base mesh and
         // exponential fog, without the far LOD. Off by default.
         _legacyFar = HasUserFlag("--legacy-far");
-        _globe = HasUserFlag("--globe");
+        _globe = HasUserFlag("--globe") || _replayData?.Globe is not null;
+        if ((_globe && _replayPath is not null && _replayData?.Globe is null)
+            || (_replayData?.Globe is { } replayFrame
+                && (replayFrame.GeoidSha256 != GlobeDatum.PayloadHash || _replayData.Dt != PhysicsDt)))
+        {
+            GD.PushError("Replay world frame, EGM2008 grid or simulation timestep does not match.");
+            _quitAfterInit = true;
+            GetTree().Quit(2);
+            return;
+        }
         if (HasUserFlag("--globe-route"))
         {
             if (!_globe || ReadUserOption("--globe-route") != "milan" || _formationId is null || _formationTest)
@@ -1190,9 +1207,9 @@ public partial class Main : Node3D
         _theatreRequest = theatreSelection.Theatre;
         if (_globe && (_legacyFar || _theatreRequest != TheatreCatalog.EuropeId
             || !TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)
-            || _replayPath is not null || _recordPath is not null || _structuresTest))
+            || _structuresTest))
         {
-            GD.PushError("--globe requires a European solo sortie without legacy terrain, structure tests or replay.");
+            GD.PushError("--globe requires a European solo sortie without legacy terrain or structure tests.");
             _quitAfterInit = true;
             GetTree().Quit(2);
             return;
@@ -1203,6 +1220,14 @@ public partial class Main : Node3D
                 _banditCount = 0;
             if (_milanRoute || ReadUserOption("--wingmen") is null)
                 _wingmanCount = 0;
+        }
+        if (_globe && _recordPath is not null && (_missionKind != MissionKind.None || _duel
+            || _banditCount > 0 || _wingmanCount > 0))
+        {
+            GD.PushError("Globe recording supports a solo aircraft without AI, wingmen or a mission.");
+            _quitAfterInit = true;
+            GetTree().Quit(2);
+            return;
         }
         if (theatreSelection.Note is { } theatreNote)
         {
@@ -1230,6 +1255,13 @@ public partial class Main : Node3D
 
         BuildEnvironment();
         BuildTerrain();
+        if (_replayData?.Globe is { } recordedFrame && recordedFrame.TerrainIdentity != _replayTerrainIdentity)
+        {
+            GD.PushError("The installed terrain catalogs do not match this globe replay.");
+            _quitAfterInit = true;
+            GetTree().Quit(2);
+            return;
+        }
         var navigation = new GlobeNavigation(_heightmap.Meta.Origin);
         if (_globe)
         {
@@ -1289,12 +1321,19 @@ public partial class Main : Node3D
         // Any data bundle under game/assets/aircraft/<id>/ is loadable; the
         // mission only needs to know which id to spawn.
         _definition = LoadAircraft(playerAircraft);
-        _loadoutName = _strikeTest
+        _loadoutName = _replayData?.Globe?.Loadout ?? (_strikeTest
             ? "2x500lb+108gal"
-            : ReadUserOption("--loadout") ?? LaunchConfig.CurrentLoadout;
+            : ReadUserOption("--loadout") ?? LaunchConfig.CurrentLoadout);
         LaunchConfig.Aircraft = playerAircraft;
         LaunchConfig.Loadout = _loadoutName;
         _loadout = StoreCatalog.Find(playerAircraft, _loadoutName);
+        if (_replayData?.Globe is { Loadout.Length: > 0 } && _loadout is null)
+        {
+            GD.PushError($"Replay loadout '{_loadoutName}' is not installed for {playerAircraft}.");
+            _quitAfterInit = true;
+            GetTree().Quit(2);
+            return;
+        }
         if (_loadout is not null)
         {
             GD.Print($"Loadout: {_loadout.Name} ({_loadout.Stations.Length} stations)");
@@ -1585,7 +1624,19 @@ public partial class Main : Node3D
                 _brake = frame.Brake;
                 _fire = frame.Fire;
                 playerControls = frame;
-                _sim.Step(frame, PhysicsDt);
+                if (_globeFlight is { } replayFlight && _replayData.GlobeInputs is { } inputs)
+                {
+                    if (frameIndex >= inputs.Length)
+                        break;
+                    _sim.WindVelocityEnu = inputs[frameIndex].Wind;
+                    _sim.TurbulenceIntensity = inputs[frameIndex].Turbulence;
+                    replayFlight.Step(_sim, frame, PhysicsDt);
+                    _storeVisual.CaptureGlobeDetonations(_sim, _renderOrigin);
+                    if (_verifyGlobeReplay)
+                        AccumulateReplayHash(replayFlight, frameIndex + 1, inputs.Length);
+                }
+                else
+                    _sim.Step(frame, PhysicsDt);
                 _tick++;
                 steps++;
                 continue;
@@ -1600,7 +1651,9 @@ public partial class Main : Node3D
             if (_recordPath is not null && _recordInitial is not null)
             {
                 _recordFrames.Add(playerControls);
-                if (_sim.EngineCount > 1)
+                if (_recordGlobe is not null)
+                    _recordGlobeInputs.Add(new(_sim.WindVelocityEnu, _sim.TurbulenceIntensity));
+                else if (_sim.EngineCount > 1)
                 {
                     var engineFrame = new EngineControlFrame[_sim.EngineCount];
                     for (int e = 0; e < engineFrame.Length; e++)
@@ -1745,7 +1798,11 @@ public partial class Main : Node3D
             _prevReleaseKey = _release;
             _prevJettisonKey = _jettison;
             if (_globeFlight is { } globeFlight)
+            {
                 globeFlight.Step(_sim, playerControls, PhysicsDt);
+                if (_recordGlobe is not null && _globeReplayCheckTicks > 0)
+                    AccumulateReplayHash(globeFlight, _recordFrames.Count, _globeReplayCheckTicks);
+            }
             else
                 _sim.Step(playerControls, PhysicsDt);
             if (_strikeTest)
@@ -1805,6 +1862,9 @@ public partial class Main : Node3D
                 TraceTakeoffTick(playerControls, delta, steps);
             }
             steps++;
+            if (_recordGlobe is not null && _globeReplayCheckTicks > 0
+                && _recordFrames.Count >= _globeReplayCheckTicks)
+                return;
         }
 
         if (_perfBox)
@@ -2139,6 +2199,8 @@ public partial class Main : Node3D
             ["farRebuilds"] = _terrain.FarTerrain?.RebuildCount ?? 0,
             ["speedMs"] = Math.Round(_sim.Telemetry.SpeedMs, 1),
         };
+        if (_globeFlight is { } flight)
+            GlobeTelemetrySample.AddTo(sample, flight, _renderOrigin.Epoch);
         GD.Print("[telemetry] " + JsonSerializer.Serialize(sample));
     }
 
@@ -4024,10 +4086,27 @@ public partial class Main : Node3D
 
     private void BeginRecording()
     {
+        _recordGlobe = _globeFlight?.CaptureReplay(_renderOrigin.Epoch, _replayTerrainIdentity,
+            _sim.GearPosition, _sim.FlapPosition, _loadout?.Name ?? "");
+        _recordGlobeInputs.Clear();
+        _globeReplayRolling = 1469598103934665603UL;
         _recordInitial = _sim.State.Clone();
         _recordInitialHealth = _sim.Health;
         _recordFrames.Clear();
         _recordEngineFrames.Clear();
+    }
+
+    private void AccumulateReplayHash(GlobeFlight flight, int tick, int end)
+    {
+        ulong hash = flight.StateHash(_sim.State);
+        _globeReplayRolling = unchecked((_globeReplayRolling ^ hash) * 1099511628211UL);
+        if (tick != end)
+            return;
+        GD.Print($"[globe-replay-file] ticks={tick} final={hash:X16} rolling={_globeReplayRolling:X16}");
+        if (!_replaying)
+            WriteRecording();
+        _quitAfterInit = true;
+        GetTree().Quit();
     }
 
     private void WriteRecording()
@@ -4046,6 +4125,8 @@ public partial class Main : Node3D
                 InitialHealth = _recordInitialHealth,
                 Dt = PhysicsDt,
                 Frames = _recordFrames.ToArray(),
+                Globe = _recordGlobe,
+                GlobeInputs = _recordGlobe is null ? null : _recordGlobeInputs.ToArray(),
                 EngineFrames = _recordEngineFrames.Count == _recordFrames.Count
                     ? _recordEngineFrames.ToArray()
                     : null,
@@ -4059,6 +4140,7 @@ public partial class Main : Node3D
 
             System.IO.File.WriteAllBytes(path, ReplayCodec.Encode(replay));
             GD.Print($"[replay] wrote {_recordFrames.Count} frames to {path}");
+            _recordPath = null;
         }
         catch (Exception error)
         {
@@ -4269,9 +4351,26 @@ public partial class Main : Node3D
         _structureCrashLogged = false;
         if (_replaying && _replayData is not null)
         {
+            AircraftState initial = _replayData.InitialState.Clone();
+            if (_replayData.Globe is { } frame)
+            {
+                _globeFlight = new GlobeFlight(_heightmap.Meta.Origin, _ground, initial, _definition,
+                    airborne: true, radialGravity: frame.RadialGravity);
+                _globeFlight.RestoreReplayPose(initial, frame);
+            }
             _sim = new AircraftSimulator(
-                _definition, _replayData.InitialState.Clone(), _ground,
-                obstacles: _obstacles);
+                _definition, initial, _globeFlight ?? _ground,
+                obstacles: _globeFlight is null ? _obstacles : null,
+                loadout: _globeFlight is null ? null : _loadout, storeCatalogue: StoreCatalog.Catalogue);
+            if (_replayData.Globe is { } globeFrame)
+            {
+                _sim.State.MassKg = _replayData.InitialState.MassKg;
+                _sim.SetGearAndFlaps(globeFrame.Gear, globeFrame.Flap);
+                _globeReplayRolling = 1469598103934665603UL;
+                UpdateRenderOrigin(force: true);
+                _renderOrigin.Epoch = globeFrame.OriginEpoch;
+                BuildStoreHud();
+            }
             _sim.Health = _replayData.InitialHealth;
             _cockpitPanel.Bind(_sim);
             _mission = null;
@@ -4290,6 +4389,7 @@ public partial class Main : Node3D
                 _sim.State.Position.Z);
             _structures.SetFocus(
                 _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+            _combat.Globe = _renderOrigin.Globe;
             _combat.Bind(_sim);
             GD.Print($"[replay] {_replayData.AircraftId}, " +
                      $"{_replayData.Frames.Length} frames");
@@ -5883,6 +5983,14 @@ public partial class Main : Node3D
         ITerrainSource airfieldTerrain = _heightmap;
         if (_globe)
         {
+            if (_recordPath is not null || _replayData?.Globe is not null)
+            {
+                string tiles = TheatreCatalog.Directory(TheatreCatalog.Tiles30Id);
+                string fine = FileAccess.FileExists($"{tiles}/catalog.json")
+                    ? FileAccess.GetSha256($"{tiles}/catalog.json") : "no-inset";
+                _replayTerrainIdentity = geographic is null ? $"legacy:{fine}"
+                    : $"{FileAccess.GetSha256($"{geographic.Directory}/catalog.json")}:{fine}";
+            }
             ITerrainSource collision = geographicCollision ??
                 TheatreCatalog.LoadTerrainFull(theatreId, out _, out _);
             RiverData collisionRivers = RiverData.Load(

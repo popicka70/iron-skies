@@ -77,6 +77,9 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
 
     internal Vector3 EcefPosition(Vec3 position) => SimBridge.ToGodot(_frame.ToLocal(position));
     internal Vector3 EcefVector(Vec3 vector) => SimBridge.ToGodot(_frame.ToLocalVector(vector));
+    internal Transform3D EcefTransform(Quat orientation, Vec3 position) => new(
+        new Basis(EcefVector(orientation.Rotate(Vec3.UnitY)), EcefVector(-orientation.Rotate(Vec3.UnitZ)),
+            EcefVector(-orientation.Rotate(Vec3.UnitX))), EcefPosition(position));
 
     internal Vec3 GridPosition(Vector3 render) =>
         GridAt(FromEcef(_frame.ToEcef(SimBridge.ToSim(render))));

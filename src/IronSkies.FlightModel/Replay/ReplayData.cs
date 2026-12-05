@@ -8,13 +8,25 @@ namespace IronSkies.FlightModel.Replay;
 
 /// <summary>
 /// Per-engine control state for one replay frame. Absent engine frames mean the
-/// legacy single-engine format (version 1); present frames use version 2.
+/// single-control layout; present frames add one block per aircraft engine.
 /// </summary>
 public readonly record struct EngineControlFrame(
     double Throttle,
     double Mixture,
     bool Feathered,
     bool Failed);
+
+public readonly record struct GlobeReplayInput(Vec3 Wind, double Turbulence);
+
+/// <summary>Exact initial Cartesian state, including the unrounded body axes.</summary>
+public sealed record GlobeReplayFrame(
+    string Frame, string VerticalDatum, string GeoidSha256, string TerrainIdentity, long OriginEpoch,
+    Vec3 Position, Vec3 Velocity, Vec3 Forward, Vec3 Right, Vec3 Down,
+    bool RadialGravity, double Gear, double Flap, string Loadout)
+{
+    public const string Ecef = "WGS84/ECEF";
+    public const string Egm2008 = "EGM2008";
+}
 
 /// <summary>
 /// A recorded solo flight: initial aircraft state, fixed timestep and one controls
@@ -30,10 +42,13 @@ public sealed class ReplayData
     public required Controls[] Frames { get; init; }
 
     /// <summary>
-    /// Optional per-engine frames, parallel to <see cref="Frames"/>. Null/empty keeps
-    /// the version-1 byte stream; otherwise the codec writes version 2.
+    /// Optional per-engine frames, parallel to <see cref="Frames"/>. Legacy flat
+    /// recordings without them are v3; flat recordings with them are v4.
     /// </summary>
     public EngineControlFrame[][]? EngineFrames { get; init; }
+
+    public GlobeReplayFrame? Globe { get; init; }
+    public GlobeReplayInput[]? GlobeInputs { get; init; }
 }
 
 /// <summary>Binary replay codec. Little-endian, one versioned stream.</summary>
@@ -44,6 +59,8 @@ public static class ReplayCodec
     private const byte Version2 = 2;
     private const byte Version3 = 3;
     private const byte Version4 = 4;
+    private const byte Version5 = 5;
+    private const int GlobeControlsSize = 12 * sizeof(double) + 4 + 4 * sizeof(double);
 
     public static byte[] Encode(ReplayData replay)
     {
@@ -52,15 +69,25 @@ public static class ReplayCodec
         {
             throw new ArgumentException("EngineFrames must be parallel to Frames.");
         }
+        if (replay.Globe is { } globe && (!ValidGlobe(globe)
+            || replay.GlobeInputs?.Length != replay.Frames.Length))
+            throw new ArgumentException("Globe replays require valid metadata and parallel globe inputs.");
+        if (replay.Globe is null && replay.GlobeInputs is not null)
+            throw new ArgumentException("Globe inputs require globe metadata.");
 
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         writer.Write(Magic);
-        writer.Write(hasEngines ? Version4 : Version3);
+        writer.Write(replay.Globe is not null ? Version5 : hasEngines ? Version4 : Version3);
         writer.Write(replay.AircraftId);
         writer.Write(replay.Dt);
         writer.Write(replay.InitialHealth);
         WriteState(writer, replay.InitialState);
+        if (replay.Globe is { } globeFrame)
+        {
+            WriteGlobe(writer, globeFrame);
+            writer.Write(hasEngines);
+        }
         writer.Write(replay.Frames.Length);
         for (int frame = 0; frame < replay.Frames.Length; frame++)
         {
@@ -79,6 +106,13 @@ public static class ReplayCodec
             writer.Write(c.Mixture);
             writer.Write(c.Fire);
             writer.Write(c.Extinguish);
+            if (replay.GlobeInputs is { } inputs)
+            {
+                writer.Write(c.Release);
+                writer.Write(c.Jettison);
+                WriteVector(writer, inputs[frame].Wind);
+                writer.Write(inputs[frame].Turbulence);
+            }
 
             if (!hasEngines)
             {
@@ -120,7 +154,7 @@ public static class ReplayCodec
 
             byte version = reader.ReadByte();
             if (version != Version1 && version != Version2
-                && version != Version3 && version != Version4)
+                && version != Version3 && version != Version4 && version != Version5)
             {
                 return false;
             }
@@ -129,6 +163,9 @@ public static class ReplayCodec
             double dt = reader.ReadDouble();
             double health = reader.ReadDouble();
             AircraftState state = ReadState(reader);
+            GlobeReplayFrame? globe = version == Version5 ? ReadGlobe(reader) : null;
+            bool engineData = globe is not null ? reader.ReadBoolean()
+                : version == Version2 || version == Version4;
             int count = reader.ReadInt32();
             if (string.IsNullOrWhiteSpace(aircraftId) || dt <= 0.0
                 || !double.IsFinite(dt) || !double.IsFinite(health)
@@ -136,9 +173,13 @@ public static class ReplayCodec
             {
                 return false;
             }
+            if (globe is not null && (!ValidGlobe(globe) || !state.IsFinite
+                || count > (stream.Length - stream.Position) / GlobeControlsSize))
+                return false;
 
             var frames = new Controls[count];
-            EngineControlFrame[][]? engineFrames = version == Version2 || version == Version4
+            GlobeReplayInput[]? globeInputs = globe is null ? null : new GlobeReplayInput[count];
+            EngineControlFrame[][]? engineFrames = engineData
                 ? new EngineControlFrame[count][]
                 : null;
             for (int i = 0; i < count; i++)
@@ -158,6 +199,16 @@ public static class ReplayCodec
                     Mixture: reader.ReadDouble(),
                     Fire: reader.ReadBoolean(),
                     Extinguish: reader.ReadBoolean());
+
+                if (globeInputs is not null)
+                {
+                    frames[i] = frames[i] with { Release = reader.ReadBoolean(), Jettison = reader.ReadBoolean() };
+                    Vec3 wind = ReadVector(reader);
+                    double turbulence = reader.ReadDouble();
+                    if (!Finite(wind) || !double.IsFinite(turbulence) || turbulence < 0)
+                        return false;
+                    globeInputs[i] = new(wind, turbulence);
+                }
 
                 if (engineFrames is null)
                 {
@@ -189,14 +240,69 @@ public static class ReplayCodec
                 InitialState = state,
                 Frames = frames,
                 EngineFrames = engineFrames,
+                Globe = globe,
+                GlobeInputs = globeInputs,
             };
+            if (globe is not null && stream.Position != stream.Length)
+            {
+                replay = null;
+                return false;
+            }
             return true;
         }
-        catch (Exception)
+        catch (Exception error) when (error is IOException or ArgumentException or FormatException)
         {
             return false;
         }
     }
+
+    private static Vec3 ReadVector(BinaryReader reader) =>
+        new(reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble());
+
+    private static void WriteVector(BinaryWriter writer, Vec3 v)
+    {
+        writer.Write(v.X);
+        writer.Write(v.Y);
+        writer.Write(v.Z);
+    }
+
+    private static GlobeReplayFrame ReadGlobe(BinaryReader reader) => new(
+        reader.ReadString(), reader.ReadString(), reader.ReadString(), reader.ReadString(),
+        reader.ReadInt64(), ReadVector(reader), ReadVector(reader), ReadVector(reader),
+        ReadVector(reader), ReadVector(reader), reader.ReadBoolean(),
+        reader.ReadDouble(), reader.ReadDouble(), reader.ReadString());
+
+    private static void WriteGlobe(BinaryWriter writer, GlobeReplayFrame globe)
+    {
+        writer.Write(globe.Frame);
+        writer.Write(globe.VerticalDatum);
+        writer.Write(globe.GeoidSha256);
+        writer.Write(globe.TerrainIdentity);
+        writer.Write(globe.OriginEpoch);
+        WriteVector(writer, globe.Position);
+        WriteVector(writer, globe.Velocity);
+        WriteVector(writer, globe.Forward);
+        WriteVector(writer, globe.Right);
+        WriteVector(writer, globe.Down);
+        writer.Write(globe.RadialGravity);
+        writer.Write(globe.Gear);
+        writer.Write(globe.Flap);
+        writer.Write(globe.Loadout);
+    }
+
+    private static bool Finite(Vec3 v) =>
+        double.IsFinite(v.X) && double.IsFinite(v.Y) && double.IsFinite(v.Z);
+
+    private static bool ValidGlobe(GlobeReplayFrame globe) =>
+        globe.Frame == GlobeReplayFrame.Ecef && globe.VerticalDatum == GlobeReplayFrame.Egm2008
+        && globe.GeoidSha256.Length == 64 && System.Linq.Enumerable.All(globe.GeoidSha256, Uri.IsHexDigit)
+        && globe.TerrainIdentity.Length > 0 && globe.OriginEpoch >= 0
+        && Finite(globe.Position) && globe.Position.Length is > 6_000_000 and < 7_000_000
+        && Finite(globe.Velocity) && Unit(globe.Forward) && Unit(globe.Right) && Unit(globe.Down)
+        && Vec3.Cross(globe.Forward, globe.Right).Dot(globe.Down) > 0.999
+        && globe.Gear is >= 0 and <= 1 && globe.Flap is >= 0 and <= 1;
+
+    private static bool Unit(Vec3 v) => Finite(v) && v.LengthSquared is > 0.999 and < 1.001;
 
     private static void WriteState(BinaryWriter writer, AircraftState state)
     {

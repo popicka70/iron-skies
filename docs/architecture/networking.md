@@ -4,8 +4,9 @@
 > exist in `game/scenes/Multiplayer.tscn`; see [../multiplayer.md](../multiplayer.md).
 > Snapshots are compact (quantised pose, smallest-three quaternion, ~20 B/aircraft);
 > interest management is a 15 km radius (self always included). Measured: 64 clients,
-> 2.45 MB/s outbound, 10.9 ms/tick on a shared 16-core box. Delta compression and
-> lag-compensated rewind are the next steps. The design below remains the target.
+> 2.45 MB/s outbound, 10.9 ms/tick on a shared 16-core box. Sections 1–9 describe
+> the target design; [section 10](#10-implemented-globe-transport-spec-0021)
+> describes the implemented globe protocol, including acknowledged deltas and rewind.
 
 ## 1. Model
 
@@ -129,3 +130,61 @@ score = distance_weight + visibility_weight + mission_weight + squad_weight
   produce identical state hashes.
 - **Fuzz:** snapshot decoder and input validator fuzzed with AFL++/libFuzzer harnesses
   (M3+).
+
+## 10. Implemented globe transport (spec 0021)
+
+The globe path is opt-in. Start the server with `--server --globe` and connect
+with `--connect <address> --globe` on the same Europe geodetic data installation.
+`--host --globe` gives its child server the same flag. The implementation uses
+explicit byte messages over Godot `SceneMultiplayer`: reliable join, authentication,
+weather and welcome on channel 0, unreliable inputs and snapshots on channel 1.
+The flat path keeps its existing join, payloads and stepping. A globe join, welcome
+and snapshot carry a distinct message type and an explicit version byte (currently
+1). The server rejects a flat/globe mismatch or an unknown version before allocating
+a simulation slot; the client displays the rejection reason. The globe welcome
+includes the server-selected loadout and follows the reliable weather seed.
+
+- **Simulation:** the server runs the solo `GlobeFlight` integrator for each aircraft
+  at 240 Hz. Position, Earth-relative velocity, body attitude, fixed-gun rounds,
+  defensive rounds and stores live in persistent WGS84 ECEF. Aircraft hit proxies
+  use ECEF positions (including the existing lag rewind) and body-to-ECEF attitude.
+  Structure obstacles are not yet globe-aware and are not enabled in globe MP.
+- **Residency:** each peer owns an authoritative phase-3 DEM reader, with synchronous
+  LRU eviction after four 1° fine pages and four optional UTM30 inset pages. The
+  readers share the immutable Normandy raster, but no peer can evict another peer's
+  pages. Only the fine tier is used for collision; no imagery, mesh, or render
+  prefetch runs on the server. With the installed data, the maximum decoded
+  page payload per peer is four `1201 × 1201` int16 pages plus four UTM30 pages
+  (45.846 MiB with both caches full for the installed catalog), excluding shared
+  terrain, indices, contact patches and transient decode buffers. Dropping the
+  peer releases its caches.
+- **Snapshots:** 30 per simulation second, with aircraft and combat relevance within
+  15 km of the recipient. Each recipient's ECEF anchor and aircraft positions snap
+  to the 0.5 m lattice before the baseline is saved. The anchor's three binary32
+  components represent that lattice exactly across the Earth; aircraft offsets
+  use signed 16-bit half-metres. Attitude is a smallest-three body-to-ECEF
+  quaternion, self velocity is ECEF at 0.05 m/s and angular rates remain body
+  axes. Unchanged fields inherit from the acknowledged *absolute* baseline
+  regardless of how the current anchor moved. Keyframes do not depend on history.
+- **Combat presentation:** the aircraft entries carry target damage. A four-byte
+  globe envelope wraps the compact aircraft payload and up to 48 cosmetic
+  records (14 bytes each), stores first then representative tracer rounds.
+  Each record carries kind, shooter/owner, anchored ECEF position (0.5 m)
+  and ECEF velocity (0.1 m/s). These records are fresh at each snapshot, not
+  lag-compensation or hit inputs. Local released stores are predicted; remote
+  released stores are shown as generic projectiles. Detonation effects are
+  not replicated separately.
+- **Client:** predicts using local tangent integration and reconciles pose in ECEF
+  (blend for small errors, snap beyond 30 m). It interpolates remote aircraft across
+  accepted snapshots in ECEF and converts pose to the current camera-cell basis
+  before casting to Godot floats. Neither a lost delta nor a render re-anchor
+  changes the authoritative origin or the cached network baselines.
+
+Globe `--telemetry` adds WGS84 latitude/longitude, EGM2008 MSL altitude, true
+heading, origin epoch and the geoid grid SHA-256. The server reports the
+epoch of its fixed ECEF frame (zero); render clients count origin changes.
+Solo globe ISRP v5 recordings carry those datum identifiers, the terrain
+catalog identities and the initial origin epoch. They retain the exact
+ECEF pose axes, initial configuration and sampled wind/turbulence per step.
+Legacy v1–v4 recordings remain flat. Globe file replay is a single-aircraft
+controls recording, not a recording of an entire multiplayer session.
