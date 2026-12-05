@@ -128,6 +128,17 @@ python3 tools/check_takeoffs.py                                   # all-aircraft
 ./tools/net_smoke_test.sh 7801                                    # server + 2 clients
 ```
 
+**`tools/run_gates.sh` runs all of these** in one command, plus `--formation-test`
+(`pass=True`), `--strike-test` (`hits=3/3`) and `--gunner-test` (`rounds=6178 hits=97`,
+deterministic). It refuses to start on a conflicted tree (unmerged paths or conflict
+markers — exit 2), builds and reimports first, runs the checks in parallel under at most
+`--jobs` Godot processes (default 4, never takes the GPU lock), keeps every log under
+`build/gates/<timestamp>/` and prints a summary table. Options: `--quick` (build + dotnet
+test + python tests + takeoffs), `--only`/`--skip <names>`, `--jobs N`. Every Godot run
+uses an isolated user-data dir (`XDG_DATA_HOME=build/gates/xdg`), so the take-off
+goldens never depend on — and never touch — the user's `settings.cfg`. See
+[`docs/agent-orchestration.md`](docs/agent-orchestration.md) §Evaluation.
+
 Visual/art changes need the in-engine check, **after** forcing a reimport (a plain game
 run serves cached GLBs from `game/.godot/imported/` and will show stale geometry):
 
