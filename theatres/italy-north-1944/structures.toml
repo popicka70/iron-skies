@@ -1,0 +1,64 @@
+# World structures inputs for italy-north-1944 (spec 0010 region R13).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R13 is the Po valley and the northern Italian plain: Piedmont, Lombardy,
+# Veneto, Emilia-Romagna, Trentino-Alto Adige (the Adige valley up to Bolzano),
+# Liguria east of Savona, Friuli-Venezia Giulia and Trieste. The 1944 targets of
+# the 15th Air Force and Operation Strangle are here: Fiat Mirafiori and
+# Lingotto in Turin, the Milan Lambrate/Centrale and Breda works, the Brenner
+# line yards at Verona Porta Nuova and Bolzano, Padua and Bologna stations, the
+# Aviano, Villafranca and Ghedi airfields, the Po crossings, Venice and the
+# Monfalcone shipyards.
+#
+# Extracts: Geofabrik's Italy subregions. There is no separate
+# `emilia-romagna` extract (the URL returns 404, 2026-12-05); Emilia-Romagna is
+# inside `nord-est` together with Veneto, Trentino-Alto Adige and
+# Friuli-Venezia Giulia. `nord-ovest` covers Piedmont, Aosta, Lombardy and
+# Liguria. Switzerland (Ticino/Lugano, the Engadin), Austria (Tyrol north of the
+# 46.5 N line), France (the Alpine border) and Slovenia are outside the two
+# extracts, so `ownership = "extracts"` leaves them unowned by design.
+#
+# Architectural region: the Padano tradition — Po-valley brick cascine and corti
+# farmsteads with low Roman-tile roofs, porticoed brick towns (Bologna, Padua),
+# Lombard/Piedmontese stucco city blocks of 4-6 storeys (Milan, Turin), Venetian
+# houses and campanili, and Alpine-foothill stone villages with slate/stone roofs
+# in the north. Era and palette keys are year-less: `padano`.
+
+era = "padano"                        # tools/mapgen/era/padano.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Covers lat 44.0-46.5 N, lon 7.0-13.5 E: the projected extent before
+# snapping is east 575,596...1,131,808 m, north -534,505...-171,707 m, sampled
+# along the whole rectangle edge (grid convergence). The 8 km outward snap
+# reaches 46.59 N at 7.0 E and includes Bolzano (46.498 N) on the north edge;
+# Trieste (45.650 N, 13.777 E, E 1,115,093) is inside the north-east corner.
+# structures.toml is the only authority for a region's structure bounds
+# (spec 0010 P2).
+bounds_m = [568000, -536000, 1136000, -168000]   # west, south, east, north
+tier = "A"
+palette = "padano"                    # game/assets/structures/palettes/padano.json
+# Ownership follows the Geofabrik outlines of the extracts inside bounds_m (spec
+# 0010 P7 follow-up). Sea, Switzerland, Austria, France and Slovenia stay
+# unowned.
+ownership = "extracts"
+
+[osm]
+provider = "geofabrik"
+# North-west (Piedmont/Lombardy/Liguria) first, then north-east (Emilia-Romagna,
+# Veneto, Trentino-Alto Adige, Friuli-Venezia Giulia); there is no separate
+# Emilia-Romagna extract.
+extracts = ["europe/italy/nord-ovest",
+            "europe/italy/nord-est"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

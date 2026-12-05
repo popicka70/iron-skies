@@ -1142,6 +1142,114 @@ class EraDefaultsTests(unittest.TestCase):
                                     for i in entry["roofs"]))
                 self.assertIn(entry["style"], range(8))
 
+    def test_padano_era_and_palette_cover_the_r13_region(self):
+        # R13's one era/palette covers the Po valley and northern Italy. The
+        # opt-in tables are the Gratosoglio/Le Vallette/Fiera Rho post-war
+        # sites and the Malpensa/Linate airport circles; the 1944 works and
+        # hangars escape the slab/hall rules by tag and name.
+        era = sc.load_era("padano")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "padano")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertIn("bunker", era["keep"]["military"])
+        for name in ("train_station", "church", "farm", "barn"):
+            self.assertIn(name, era["keep"]["building"])
+        for name in ("works", "chimney", "water_tower", "crane"):
+            self.assertIn(name, era["keep"]["man_made"])
+        for name in ("Mirafiori", "Lingotto", "Breda", "Falck", "Innocenti",
+                     "Corpo"):
+            self.assertIn(name, era["drop"]["modern_halls"]["keep_name_contains"])
+            self.assertIn(name, era["drop"]["modern_slabs"]["keep_name_contains"])
+        for key in ("aeroway", "railway"):
+            self.assertIn(key, era["drop"]["modern_halls"]["keep_tags"])
+            self.assertIn(key, era["drop"]["modern_slabs"]["keep_tags"])
+        self.assertIn("retail", era["drop"]["modern_halls"]["building"])
+        for hull in ("ship", "boat", "houseboat"):
+            rule = next(r for r in era["drop"]["large_modern"]
+                        if r["building"] == hull)
+            self.assertEqual(rule["area_m2"], 0)
+        for table in ("post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Milano Gratosoglio", "Torino Le Vallette",
+                     "Fiera Milano Rho"):
+            self.assertIn(site, estates)
+        airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
+        for site in ("Milano Malpensa", "Milano Linate"):
+            self.assertIn(site, airports)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        for name in ("Milano", "Torino", "Genova", "Bologna", "Venezia",
+                     "Verona", "Padova", "Brescia", "Bergamo", "Trieste",
+                     "Bolzano", "Parma", "Ferrara", "Mantova", "Vicenza",
+                     "Aosta", "Belluno", "Sondrio"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 1500)
+        self.assertIn("tram", era["railways"]["keep"])
+        for structure in ("cable-stayed", "extradosed"):
+            self.assertIn(structure, era["bridges"]["drop_structures"])
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/padano.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertGreaterEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_padano_works_escape_the_modern_slab_and_hall_rules(self):
+        # R13: the 1944 works are escaped by name/tag. The Ex Fiat Lingotto
+        # hall (51,558 m² building=retail) is above both the large_modern retail
+        # threshold and the hall threshold; the Fiat Mirafiori `Corpo` halls are
+        # large industrial buildings in an industrial landuse. With the escape
+        # they stay; without it the same footprints drop, so the table is data
+        # only and earlier eras are unchanged.
+        era = copy.deepcopy(sc.load_era("padano"))
+        for key in ("post_war_airports", "post_war_estates"):
+            era["drop"].pop(key, None)
+        lingotto = footprint(rect(0, 0, 200.0, 120.0),
+                             {"building": "retail", "name": "Ex Fiat Lingotto",
+                              "building:levels": "5"},
+                             ghsl=1.0, landuse_kinds=())
+        self.assertIsNone(bs.drop_reason(lingotto, era))
+        self.assertEqual(bs.drop_reason(
+            footprint(rect(0, 0, 200.0, 120.0),
+                      {"building": "retail", "building:levels": "5"},
+                      ghsl=1.0, landuse_kinds=()), era),
+            "modern:retail")
+        corpo = footprint(rect(0, 0, 200.0, 120.0),
+                          {"building": "industrial", "name": "Corpo 1"},
+                          ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertIsNone(bs.drop_reason(corpo, era))
+        self.assertEqual(bs.drop_reason(
+            footprint(rect(0, 0, 200.0, 120.0),
+                      {"building": "industrial"},
+                      ghsl=1.0, landuse_kinds=("industrial",)), era),
+            "modern:industrial")
+        slab = footprint(rect(0, 0, 90.0, 20.0),
+                         {"building": "yes", "name": "Breda works"},
+                         ghsl=1.0, core_kind="city", core_distance=5000.0)
+        self.assertIsNone(bs.drop_reason(slab, era))
+        self.assertEqual(bs.drop_reason(
+            footprint(rect(0, 0, 90.0, 20.0), {"building": "yes"},
+                      ghsl=1.0, core_kind="city", core_distance=5000.0),
+            era), "slab")
+
     def test_provencal_bridge_drop_list(self):
         # R14: the Pont de l'Europe at Avignon is a second crossing built
         # 1973-75 with no 1944 predecessor and no OSM start_date on its deck.
