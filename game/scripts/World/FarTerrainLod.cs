@@ -1,8 +1,11 @@
 using System;
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Threading;
+using System.Threading.Tasks;
 using Godot;
 
 namespace IronSkies.Game.World;
@@ -53,6 +56,7 @@ public sealed partial class FarTerrainLod : Node3D
     private const int FirstSpanStepMeters = 500;
     private const int MidSpanStepMeters = 1_500;
     private const int OuterSpanRows = 32;
+    private const int SeaInnerRows = 8;
 
     private sealed class Job
     {
@@ -76,6 +80,13 @@ public sealed partial class FarTerrainLod : Node3D
         public required int Triangles { get; init; }
         public required double SampleMilliseconds { get; init; }
         public required double BuildMilliseconds { get; init; }
+    }
+
+    private sealed record GlobeProjection(
+        GlobeGeodesy.Frame[] Land, Vector3[] Sea, Vector2[] Uv, int[] Indices,
+        double Milliseconds) : IDisposable
+    {
+        public void Dispose() => ArrayPool<GlobeGeodesy.Frame>.Shared.Return(Land);
     }
 
     private readonly double[] _cos = new double[AngularSegments];
@@ -211,7 +222,13 @@ public sealed partial class FarTerrainLod : Node3D
         _focusNorth = northMeters;
         _outer = ClampOuter(outerMeters, Globe);
 
+        long prewarmStart = Stopwatch.GetTimestamp();
         Job job = CreateJob();
+        // The projection only reads the immutable source origin and polar grid.
+        // Overlap it with main-thread DEM sampling, which cannot move off-thread.
+        Task<GlobeProjection>? projection = Globe is { } globe
+            ? Task.Run(() => ProjectGlobeSurfaces(globe, job))
+            : null;
         for (int row = 0; row < job.Radii.Length; row++)
         {
             SampleRow(job, row);
@@ -219,13 +236,14 @@ public sealed partial class FarTerrainLod : Node3D
 
         _lastSampleMilliseconds = ElapsedMilliseconds(_sampleStarted);
         job.SampleMilliseconds = _lastSampleMilliseconds;
-        Result result = BuildMesh(job);
+        Result result = BuildMesh(job, projection);
         Apply(result);
+        double totalMs = ElapsedMilliseconds(prewarmStart);
         GD.Print($"[far] prewarm {result.Vertices} vertices, "
                  + $"{result.Triangles} triangles, outer {result.Outer / 1000.0:0} km, "
                  + $"sample {result.SampleMilliseconds:0.0} ms, "
                  + $"mesh {result.BuildMilliseconds:0.0} ms, "
-                 + $"{ResidentMegabytes:0.00} MB");
+                 + $"{ResidentMegabytes:0.00} MB, total {totalMs:0.0} ms");
     }
 
     public override void _Process(double delta)
@@ -482,7 +500,7 @@ public sealed partial class FarTerrainLod : Node3D
         }
     }
 
-    private Result BuildMesh(Job job)
+    private Result BuildMesh(Job job, Task<GlobeProjection>? prewarmProjection = null)
     {
         long start = Stopwatch.GetTimestamp();
         int rows = job.Radii.Length;
@@ -499,36 +517,37 @@ public sealed partial class FarTerrainLod : Node3D
         // Height of a grid row after the inner bias (the skirt gets its own lift).
         // Exact globe chunks lack the flat path's shallow curvature ramp in the overlap.
         double innerBias = Globe is null ? InnerBiasMeters : GlobeInnerBiasMeters;
-        double BiasedHeight(int row, int column)
+        double BiasAt(double radius)
         {
-            double radius = job.Radii[row];
             double t = Math.Clamp(
                 (radius - InnerRadiusMeters) / (InnerBiasEndMeters - InnerRadiusMeters),
                 0.0, 1.0);
             t = t * t * (3.0 - 2.0 * t);
-            return job.Heights[row * columns + column] - innerBias * (1.0 - t);
+            return innerBias * (1.0 - t);
         }
 
+        double innerRadius = job.Radii[0];
+        double skirtBias = BiasAt(innerRadius);
         for (int column = 0; column < columns; column++)
         {
             // Skirt row: the first real row dropped below the near-chunk overlap.
-            double radius = job.Radii[0];
-            double height = BiasedHeight(0, column) - InnerSkirtMeters;
+            double height = job.Heights[column] - skirtBias - InnerSkirtMeters;
             vertices[column] = new Vector3(
-                (float)(job.East + radius * _cos[column]), (float)height,
-                (float)-(job.North + radius * _sin[column]));
+                (float)(job.East + innerRadius * _cos[column]), (float)height,
+                (float)-(job.North + innerRadius * _sin[column]));
         }
 
         for (int row = 0; row < rows; row++)
         {
             double radius = job.Radii[row];
+            double bias = BiasAt(radius);
             int vertexRow = row + 1;
             for (int column = 0; column < columns; column++)
             {
                 int vertexIndex = vertexRow * columns + column;
                 vertices[vertexIndex] = new Vector3(
                     (float)(job.East + radius * _cos[column]),
-                    (float)BiasedHeight(row, column),
+                    (float)(job.Heights[row * columns + column] - bias),
                     (float)-(job.North + radius * _sin[column]));
             }
         }
@@ -544,6 +563,7 @@ public sealed partial class FarTerrainLod : Node3D
             double dr = row == 0 ? radialStepFirst
                 : row == rows - 1 ? radialStepLast
                 : job.Radii[row + 1] - job.Radii[row - 1];
+            double arc = 2.0 * radius * 2.0 * Math.PI / columns;
             int vertexRow = row + 1;
             for (int column = 0; column < columns; column++)
             {
@@ -557,8 +577,7 @@ public sealed partial class FarTerrainLod : Node3D
                 int next = (column + 1) % columns;
                 int previous = (column + columns - 1) % columns;
                 double dhdt = (job.Heights[row * columns + next]
-                               - job.Heights[row * columns + previous])
-                              / (2.0 * radius * 2.0 * Math.PI / columns);
+                               - job.Heights[row * columns + previous]) / arc;
                 double gradientEast = dhdr * _cos[column] - dhdt * _sin[column];
                 double gradientNorth = dhdr * _sin[column] + dhdt * _cos[column];
                 normals[vertexRow * columns + column] =
@@ -597,17 +616,22 @@ public sealed partial class FarTerrainLod : Node3D
         }
 
         double geometryMs = ElapsedMilliseconds(start);
-        double projectionMs = 0, seaSubmitMs = 0;
+        double projectionMs = 0, projectionWaitMs = 0, seaSubmitMs = 0, globeGeometryMs = 0;
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         ArrayMesh? sea = null;
         int globeBytes = 0;
         if (Globe is { } globe)
         {
-            var frame = globe.UnitAt(job.East, job.North).Basis;
+            long waitStart = Stopwatch.GetTimestamp();
+            using GlobeProjection projection = prewarmProjection is null
+                ? ProjectGlobeSurfaces(globe, job)
+                : prewarmProjection.GetAwaiter().GetResult();
+            projectionWaitMs = ElapsedMilliseconds(waitStart);
+            projectionMs = projection.Milliseconds;
             var gridUv = new Vector2[vertexCount];
-            sea = ProjectGlobeMeshes(globe, frame, job, vertices, normals, gridUv,
-                out int seaBytes, out projectionMs, out seaSubmitMs);
+            sea = BuildGlobeSea(projection, vertices, normals, gridUv,
+                out int seaBytes, out globeGeometryMs, out seaSubmitMs);
             arrays[(int)Mesh.ArrayType.TexUV] = gridUv;
             globeBytes = seaBytes + gridUv.Length * 2 * sizeof(float);
         }
@@ -620,7 +644,7 @@ public sealed partial class FarTerrainLod : Node3D
         double buildMs = ElapsedMilliseconds(start);
         if (PerfTrace.GlobeStages)
             GD.Print(FormattableString.Invariant(
-                $"[globe-stages] far geometry={geometryMs:F3} projection={projectionMs:F3} submit={buildMs - geometryMs - projectionMs:F3} (sea={seaSubmitMs:F3}) ms"));
+                $"[globe-stages] far geometry={geometryMs + globeGeometryMs:F3} projection={projectionMs:F3} projection wait={projectionWaitMs:F3} submit={buildMs - geometryMs - globeGeometryMs - projectionWaitMs:F3} (sea={seaSubmitMs:F3}) ms"));
         return new Result
         {
             Mesh = mesh,
@@ -636,65 +660,94 @@ public sealed partial class FarTerrainLod : Node3D
         };
     }
 
-    private ArrayMesh ProjectGlobeMeshes(GlobeRender globe, GlobeGeodesy.Frame frame, Job job,
-        Vector3[] land, Vector3[] normals, Vector2[] landUv, out int bytes,
-        out double projectionMs, out double submitMs)
+    private GlobeProjection ProjectGlobeSurfaces(GlobeRender globe, Job job)
     {
         long start = Stopwatch.GetTimestamp();
-        const int innerRows = 8;
         const int columns = AngularSegments;
-        int rows = innerRows + job.Radii.Length;
-        var vertices = new Vector3[rows * columns];
-        var uv = new Vector2[vertices.Length];
+        int rows = SeaInnerRows + job.Radii.Length;
+        var frame = globe.UnitAt(job.East, job.North).Basis;
+        var centre = globe.SurfaceAt(job.East, job.North);
+        var sea = new Vector3[rows * columns];
+        var uv = new Vector2[sea.Length];
         var indices = new int[(rows - 1) * columns * 6];
-        bytes = vertices.Length * 5 * sizeof(float) + indices.Length * sizeof(int);
-        // Each row owns its land/sea streams. Bound concurrency to leave room
-        // for the other rendering and tile workers.
-        System.Threading.Tasks.Parallel.For(0, rows,
-            new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, row =>
+        var land = ArrayPool<GlobeGeodesy.Frame>.Shared.Rent(job.Radii.Length * columns);
+        bool complete = false;
+        try
         {
-            double radius = row < innerRows ? job.Radii[0] * row / innerRows : job.Radii[row - innerRows];
-            var centre = row == 0 ? globe.SurfaceAt(job.East, job.North) : default;
-            for (int col = 0; col < columns; col++)
+            Parallel.For(0, rows, new ParallelOptions { MaxDegreeOfParallelism = 4 }, row =>
             {
-                int i = row * columns + col;
-                double e = radius * _cos[col], n = radius * _sin[col];
-                uv[i] = new Vector2((float)e, (float)-n);
-                var surface = row == 0 ? centre : globe.SurfaceAt(job.East + e, job.North + n);
-                var localBase = frame.ToLocal(surface.Origin);
-                var up = frame.ToLocalVector(surface.Up);
-                vertices[i] = SimBridge.ToGodot(localBase + up * 0.3);
-                if (row >= innerRows)
+                double radius = SeaRadius(job, row);
+                int offset = row * columns;
+                for (int col = 0; col < columns; col++)
                 {
-                    int landIndex = (row - innerRows + 1) * columns + col;
-                    landUv[landIndex] = uv[i];
-                    land[landIndex] = SimBridge.ToGodot(localBase + up * land[landIndex].Y);
-                    normals[landIndex] = GlobeRender.MeshNormal(frame, surface, normals[landIndex]);
-                    if (row == innerRows)
+                    int i = offset + col;
+                    double east = radius * _cos[col], north = radius * _sin[col];
+                    var surface = row == 0 ? centre : globe.SurfaceAt(job.East + east, job.North + north);
+                    var origin = frame.ToLocal(surface.Origin);
+                    var up = frame.ToLocalVector(surface.Up);
+                    sea[i] = SimBridge.ToGodot(origin + up * 0.3);
+                    uv[i] = new Vector2((float)east, (float)-north);
+                    if (row >= SeaInnerRows)
                     {
-                        landUv[col] = uv[i];
-                        land[col] = SimBridge.ToGodot(localBase + up * land[col].Y);
-                        normals[col] = normals[landIndex];
+                        land[i - SeaInnerRows * columns] = new GlobeGeodesy.Frame(
+                            origin, frame.ToLocalVector(surface.East), frame.ToLocalVector(surface.North), up);
                     }
+                    if (row == rows - 1) continue;
+                    int next = offset + (col + 1) % columns;
+                    int j = i * 6;
+                    indices[j] = i;
+                    indices[j + 1] = next;
+                    indices[j + 2] = i + columns;
+                    indices[j + 3] = next;
+                    indices[j + 4] = next + columns;
+                    indices[j + 5] = i + columns;
                 }
-                if (row == rows - 1) continue;
-                int next = row * columns + (col + 1) % columns;
-                int j = i * 6;
-                indices[j] = i;
-                indices[j + 1] = next;
-                indices[j + 2] = i + columns;
-                indices[j + 3] = next;
-                indices[j + 4] = next + columns;
-                indices[j + 5] = i + columns;
+            });
+            var projection = new GlobeProjection(land, sea, uv, indices, ElapsedMilliseconds(start));
+            complete = true;
+            return projection;
+        }
+        finally
+        {
+            if (!complete)
+                ArrayPool<GlobeGeodesy.Frame>.Shared.Return(land);
+        }
+    }
+
+    private static double SeaRadius(Job job, int row) => row < SeaInnerRows
+        ? job.Radii[0] * row / SeaInnerRows : job.Radii[row - SeaInnerRows];
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static ArrayMesh BuildGlobeSea(GlobeProjection projection,
+        Vector3[] land, Vector3[] normals, Vector2[] landUv, out int bytes,
+        out double geometryMs, out double submitMs)
+    {
+        long start = Stopwatch.GetTimestamp();
+        const int columns = AngularSegments;
+        bytes = projection.Sea.Length * 5 * sizeof(float) + projection.Indices.Length * sizeof(int);
+        for (int i = columns; i < land.Length; i++)
+        {
+            ref readonly var surface = ref projection.Land[i - columns];
+            land[i] = SimBridge.ToGodot(surface.Origin + surface.Up * land[i].Y);
+            Vector3 normal = normals[i];
+            normals[i] = SimBridge.ToGodot(
+                surface.East * normal.X + surface.North * -normal.Z + surface.Up * normal.Y);
+            landUv[i] = projection.Uv[i + (SeaInnerRows - 1) * columns];
+            if (i < 2 * columns)
+            {
+                int skirt = i - columns;
+                landUv[skirt] = landUv[i];
+                land[skirt] = SimBridge.ToGodot(surface.Origin + surface.Up * land[skirt].Y);
+                normals[skirt] = normals[i];
             }
-        });
-        projectionMs = ElapsedMilliseconds(start);
+        }
+        geometryMs = ElapsedMilliseconds(start);
         long submitStart = Stopwatch.GetTimestamp();
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
-        arrays[(int)Mesh.ArrayType.TexUV] = uv;
-        arrays[(int)Mesh.ArrayType.Index] = indices;
+        arrays[(int)Mesh.ArrayType.Vertex] = projection.Sea;
+        arrays[(int)Mesh.ArrayType.TexUV] = projection.Uv;
+        arrays[(int)Mesh.ArrayType.Index] = projection.Indices;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         submitMs = ElapsedMilliseconds(submitStart);
