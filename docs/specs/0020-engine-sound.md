@@ -11,7 +11,9 @@ sound as RPM, load, and camera view change.
 
 ## Current state
 
-`game/scripts/EngineAudio.cs` is a shared V12/three-blade oscillator with wind.
+All 26 flyable types define `engineSound` in `aircraft.json`. `EngineAudio.cs`
+feeds the same managed `EngineSynth.cs` used by the offline renderer, with one
+voice per installed engine and cockpit/chase filtering.
 
 ## Requirements and constraints
 
@@ -21,12 +23,13 @@ without audio data and for A/B comparisons. No recordings in the game package.
 ## Plan
 
 1. [x] Wire a parameterised synthesiser into both player modes.
-2. [ ] In progress: populate the roster and validate it with an offline renderer and real references.
+2. [x] Populate the roster and validate it with an offline renderer and real references.
 
 ## Acceptance and verification
 
-Run the offline frequency/behaviour checks and render the full roster; compare
-with licensed recordings and run `tools/run_gates.sh`.
+Run `dotnet test --filter FullyQualifiedName~EngineSoundTests` and
+`tools/run_gates.sh --jobs 2`. The [research and listening guide](../audio/engine-sound.md)
+records the offline renderer, 52 sweeps, six reference comparisons and CPU measurements.
 
 ## Risks / decisions
 
@@ -35,9 +38,13 @@ have unknown microphone response, true RPM, load, and Doppler shift.
 
 ## Remaining work
 
-Implement and measure the audio path, then obtain an owner listening review.
+Obtain an owner listening review. Measure end-to-end Release playback on a
+desktop audio backend; the headless Dummy backend measures large-batch Debug fills.
+A licensed authentic Jumo 004 recording would be needed to validate its rotor orders.
 
 ## Changelog
 
 - 2026-12-05 — opened the engine-sound workstream.
 - 2026-12-05 — added the player synth, JSON reader and legacy toggle.
+- 2026-12-05 (`995910c`, `ac7d643`) — authored all 26 profiles and added offline verification.
+- 2026-12-05 (`44f18a7`) — calibrated to six open references and batched playback.

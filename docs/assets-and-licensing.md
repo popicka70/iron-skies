@@ -49,6 +49,7 @@ ODbL 1.0 and carries the OSM attribution.
 | Textures (ground, metal, fabric, wood) | Poly Haven, ambientCG | CC0 | preferred default |
 | HDRI skies | Poly Haven | CC0 | reference/lighting only |
 | Sound effects (guns, engines, wind) | freesound CC0 filter, in-house recordings | CC0 | keep the original licence file |
+| Engine reference spectrograms (`docs/audio/*.png`) | [Five piston and one jet source, with credits](audio/engine-sound.md#measurement-against-recordings) | Source panels CC0 or CC BY 3.0; synthetic panels generated in-house | Time-windowed and normalised FFT magnitudes; figures do not ship, no recordings are checked in |
 | Aircraft models | in-house Blender | CC BY 4.0 (Bf 109: CC BY-SA 4.0) | lofted from traced 3-view drawings (ADR-0010) |
 | Camouflage textures | in-house procedural generators | CC BY 4.0 | deterministic scripts in `tools/textures/` |
 | Forest trees: species data, near meshes and leaf/impostor atlases (`game/assets/forest/`) | in-house procedural (C# mesh generator + `tools/textures/gen_forest_textures.py`) | CC BY 4.0 | six species, alpha-tested leaf cards, no third-party image; `game/assets/forest/LICENSE` |

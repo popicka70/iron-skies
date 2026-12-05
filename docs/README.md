@@ -34,6 +34,7 @@ current.
 | [`architecture/rendering.md`](architecture/rendering.md) | Rendering, LOD, lighting, post, in-engine visual review. |
 | [`architecture/networking.md`](architecture/networking.md) | Authoritative server, prediction, snapshots. |
 | [`architecture/combat.md`](architecture/combat.md) | Weapons, damage, hit zones. |
+| [`audio/engine-sound.md`](audio/engine-sound.md) | Propulsion acoustics, player synthesis, waveform comparisons and listening guide. |
 | [`adr/`](adr/) | Irreversible decisions with alternatives and consequences; see [`adr/0009-aircraft-visual-review-loop.md`](adr/0009-aircraft-visual-review-loop.md) for the art review loop. |
 
 ## Operating and contributing

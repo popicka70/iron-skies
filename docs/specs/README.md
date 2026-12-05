@@ -105,4 +105,4 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0019 — Aileron and rudder trim](0019-all-axis-trim.md) | **done** | flight-model, input, net, UI | Historically fitted aileron/rudder trim with data-gated simulation, versioned replay/net carriage and bindings. |
 | [0020 — Engine sound](0020-engine-sound.md) | **active** | audio, aircraft data, tools | Physics-driven player engine audio, offline rendering and reference comparison. |
 
-Next number: `0020`.
+Next number: `0021`.
