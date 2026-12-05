@@ -96,6 +96,17 @@ hero cockpit (`452cedb`, `b98726e`). See [spec 0016](0016-photoreal-cockpits.md#
 and the [pilot-eye review](../media/cockpits/me262/README.md). Column 7
 stays open for the orchestrator after the owner's look.
 
+**W2-04 column 7 review (2026-12-05):** The P-38J-25 now has an
+[AN 01-75FF-1-based hero cockpit](0016-photoreal-cockpits.md#p-38j-25--2026-12-05)
+with a twin-Allison panel, an open wheel and N-3B reflector. The geometry gate
+reports zero defects. Column 7 stays open for the owner's look.
+
+**W2-03 column 7 review (2026-12-05):** The Mosquito FB VI now has an
+[A.P. 2019E-based hero cockpit](0016-photoreal-cockpits.md#mosquito-fb-vi--2026-12-05)
+with a left pilot station, separate right navigator station, flat fighter
+windscreen and twin-Merlin instruments. The geometry gate reports zero defects.
+Column 7 stays open for the owner's look.
+
 ### Wave 3 — Eastern Front and Mediterranean
 
 | # | Id | Aircraft | Side | Role | Tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Notes |

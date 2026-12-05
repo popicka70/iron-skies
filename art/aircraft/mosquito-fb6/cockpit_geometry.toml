@@ -1,0 +1,29 @@
+aircraft = "mosquito-fb6"
+
+[exterior]
+canopy_objects = ["CanopyGlazing*", "FlatWindscreen"]
+hull_objects = ["ExteriorSkin", "CanopyGlazing*", "FlatWindscreen"]
+
+[glazing]
+objects = ["HoodPane", "ArmourPane"]
+mount_pairs = [["HoodPane", "ArmourPane"]]
+
+[frames]
+objects = ["Inner *"]
+
+[floating]
+detail_objects = ["Screw head*", "Recessed slot*", "Needle*", "*glass*", "Sight", "Electrical*", "Power", "Selector", "Navigator", "Intercom", "Radio", "Chart grid line*"]
+whitelist = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part." }
+
+[skin]
+intrusion_objects = ["ExteriorSkin"]
+# The player view cuts away the closed original roof below this glazed volume.
+intrusion_box = { min_m = [-0.38, 0.59, 0.698], max_m = [0.38, 1.67, 0.94] }
+penetration_exceptions = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part." }
+
+[pilot]
+eye_m = [-0.238, 0.905, 0.850]
+windscreen_bow_z_m = 0.975
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*GreenFrame*"]
+panel_materials = ["*Crackle*"]

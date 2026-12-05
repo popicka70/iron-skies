@@ -191,6 +191,47 @@ FITS["me262-a1a"] = {
     "Lock": ("HAUBE", "VERRIEGELT"),
 }
 
+TWIN_FLIGHT = {
+    **{key: US_FLIGHT[key] for key in ("Altitude", "AltitudeThousands", "Horizon",
+                                     "Direction", "Compass", "Climb", "Clock", "OilPressure")},
+    **{axis + "Trim": (axis.upper() + " TRIM", "− / NEUTRAL / +", ("−", "0", "+"), (-65, 0, 65))
+       for axis in ("Pitch", "Roll", "Yaw")},
+    "Electrical": ("ELECTRICAL", "INOP"),
+    "Radio": ("RADIO", "INOP"),
+}
+
+
+def paired_engine_faces(rpm, pressure, coolant):
+    return {
+        key + side: (face[0] + " " + side[0].upper(), *face[1:])
+        for side in ("Left", "Right") for key, face in (
+            ("Rpm", rpm), ("Boost", pressure), ("Coolant", coolant), ("OilTemp", US_FLIGHT["OilTemp"]),
+        )
+    }
+
+
+FITS["p38j"] = {
+    **TWIN_FLIGHT,
+    "Airspeed": US_FLIGHT["Airspeed"],
+    **paired_engine_faces(US_FLIGHT["Rpm"], US_FLIGHT["Boost"], P51["Coolant"]),
+    "Power": ("ENGINE CONTROLS", "THROTTLE / PROP / MIX"),
+    "Sight": ("N-3B", "REFLECTOR"),
+    "Dive": ("DIVE FLAPS", "INOP"),
+    "Window": ("WINDOW", "CRANK"),
+}
+
+FITS["mosquito-fb6"] = {
+    **TWIN_FLIGHT,
+    "Airspeed": (TYPHOON["Airspeed"][0], "KNOTS", *TYPHOON["Airspeed"][2:]),
+    **paired_engine_faces(TYPHOON["Rpm"], TYPHOON["Boost"], TYPHOON["Coolant"]),
+    "Power": TYPHOON["Power"],
+    "Sight": TYPHOON["Sight"],
+    "Navigator": ("NAVIGATOR", "CHART TABLE"),
+    "Intercom": ("INTERCOMM", "INOP"),
+    "Selector": ("SERVICES", "INOP"),
+}
+
+
 def slots(aircraft):
     return {name: index for index, name in enumerate(FITS[aircraft])}
 

@@ -6234,6 +6234,7 @@ public partial class Main : Node3D
                 // Tier B has no interior. Place the fallback eye just ahead of the opaque glazing.
                 "b24j" => (-4.35f, 1.39f),
                 "halifax-b3" => (-5.14f, 1.37f),
+                "mosquito-fb6" when heroCockpit => (FighterCockpit.MosquitoEye.Z, FighterCockpit.MosquitoEye.Y),
                 "mosquito-fb6" => (-1.17f, 0.87f),
                 // Ar 234 B-2: the glazed nose cockpit sits ~3.55 m ahead of the CoG.
                 "ar234-b2" => (-3.55f, 0.55f),
@@ -6243,12 +6244,8 @@ public partial class Main : Node3D
                 // top there is z +0.845 m and the sill +0.62 m, so the eye sits
                 // +0.76 m (0.09 m under the glass, above the panel top +0.655 m).
                 "me262-a1a" => (0.55f, 0.76f),
-                // P-38J-25: tier-A airframe with column 7 deferred. The origin is
-                // the CoG at s 3.70 m; the re-lofted P-38L canopy is tallest at
-                // s 3.4-3.8, so the fallback eye sits at s 3.45 m (0.25 m ahead)
-                // and z +0.70 (0.185 m under the glass, above the side rails).
-                // The earlier s 2.90 / z +0.55 eye sat under the sloping
-                // windscreen and looked through the windscreen bow.
+                "p38j" when heroCockpit => (FighterCockpit.LightningEye.Z, FighterCockpit.LightningEye.Y),
+                // Retain the original eye for fallback and A/B runs.
                 "p38j" => (-0.25f, 0.70f),
                 "p51d-25" when heroCockpit => (0.10f, 0.748f),
                 "p47d-25" when heroCockpit => (0.16f, 0.485f),
@@ -6260,7 +6257,7 @@ public partial class Main : Node3D
                 + cockpitBasis.Z * aft;
             if (_definition.Id == "mosquito-fb6")
             {
-                eye -= cockpitBasis.X * 0.24f;
+                eye += cockpitBasis.X * (heroCockpit ? FighterCockpit.MosquitoEye.X : -0.24f);
             }
             Basis look = cockpitBasis.Rotated(Vector3.Up, _lookYaw);
             look = look.Rotated(look.X, _lookPitch);

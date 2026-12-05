@@ -1,0 +1,29 @@
+aircraft = "p38j"
+
+[exterior]
+canopy_objects = ["Canopy"]
+hull_objects = ["ExteriorSkin", "Canopy"]
+
+[glazing]
+objects = ["HoodPane", "ArmourPane"]
+mount_pairs = [["HoodPane", "ArmourPane"]]
+
+[frames]
+objects = ["Inner *"]
+
+[floating]
+detail_objects = ["Screw head*", "Recessed slot*", "Needle*", "*glass*", "Sight", "Electrical*", "Power", "Dive"]
+whitelist = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part." }
+
+[skin]
+intrusion_objects = ["ExteriorSkin"]
+# The unchanged exterior is closed below the sill; test the glazed occupied volume.
+intrusion_box = { min_m = [-0.36, -0.56, 0.62], max_m = [0.36, 0.64, 0.86] }
+penetration_exceptions = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part." }
+
+[pilot]
+eye_m = [0.0, -0.27, 0.74]
+windscreen_bow_z_m = 0.85
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*GreenFrame*"]
+panel_materials = ["*Crackle*"]

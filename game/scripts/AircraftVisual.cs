@@ -41,6 +41,10 @@ public sealed partial class AircraftVisual : Node3D
     private Node3D? _legacyCanopyFrame;
     private Node3D? _fuselageCentre;
     private Node3D? _cockpitInterior;
+    private MeshInstance3D? _twinSkin;
+    private Mesh? _twinExteriorSkin;
+    private Mesh? _twinCockpitSkin;
+    private readonly List<Node3D> _lightningCanopyFittings = new();
     private IHeroCockpit? _heroCockpit;
     private FighterCockpit? _fighterCockpit;
     private bool _heroCockpitTried;
@@ -241,7 +245,7 @@ public sealed partial class AircraftVisual : Node3D
             }
 
             // Keep the animated contract nodes and the runtime prop discs separate.
-            if (ContractNodes.Contains(mesh.Name)
+            if (ContractNodes.Contains(mesh.Name) || mesh == _twinSkin || _lightningCanopyFittings.Contains(mesh)
                 || mesh.Name.ToString().StartsWith("PropDisc_", StringComparison.Ordinal))
             {
                 continue;
@@ -446,6 +450,22 @@ public sealed partial class AircraftVisual : Node3D
         _legacyCanopyFrame = FindChild("CanopyFrameLegacy", true, false) as Node3D;
         _fuselageCentre = FindChild("FuselageCenter", true, false) as Node3D;
         _cockpitInterior = FindChild("CockpitInterior", true, false) as Node3D;
+        if (_aircraftId is "p38j" or "mosquito-fb6")
+        {
+            _twinSkin = _model?.FindChild("ExteriorSkin", true, false) as MeshInstance3D;
+        }
+        if (_aircraftId == "p38j")
+        {
+            foreach (Node child in _canopy?.GetParent().GetChildren() ?? [])
+            {
+                string name = child.Name;
+                if (child is Node3D fitting && (name.StartsWith("CanopyFrame", StringComparison.Ordinal)
+                    || name is "CanopyRailL" or "CanopyRailR" or "ExteriorGlass"))
+                {
+                    _lightningCanopyFittings.Add(fitting);
+                }
+            }
+        }
 
         _needles.Clear();
         foreach (string name in new[]
@@ -1015,7 +1035,7 @@ public sealed partial class AircraftVisual : Node3D
                     this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb");
             }
             else if (_aircraftId is "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9"
-                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a")
+                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6")
             {
                 _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
             }
@@ -1027,6 +1047,22 @@ public sealed partial class AircraftVisual : Node3D
         if (_fighterCockpit is not null)
         {
             _fighterCockpit.Root.Visible = active && useHeroCockpit;
+        }
+        if (_aircraftId == "p38j")
+        {
+            foreach (Node3D fitting in _lightningCanopyFittings)
+            {
+                fitting.Visible = !HasActiveHeroCockpit;
+            }
+        }
+        if (_aircraftId is "p38j" or "mosquito-fb6")
+        {
+            bool hero = HasActiveHeroCockpit;
+            if (_aircraftId == "mosquito-fb6" && _canopy is not null)
+            {
+                _canopy.Visible = !hero;
+            }
+            SetTwinCockpitSkin(hero);
         }
         if (_legacyCanopyFrame is not null)
         {
@@ -1047,6 +1083,62 @@ public sealed partial class AircraftVisual : Node3D
         if (_imposter is not null)
         {
             _imposter.Visible = !active;
+        }
+    }
+
+    private void SetTwinCockpitSkin(bool active)
+    {
+        if (_twinSkin is null || _twinSkin.Mesh is not Mesh source)
+        {
+            if (active)
+            {
+                GD.PushError($"[cockpit] {_aircraftId} exterior is missing the cutaway skin mesh.");
+            }
+            return;
+        }
+        if (active && _twinCockpitSkin is null)
+        {
+            _twinExteriorSkin = source;
+            var cutaway = new ArrayMesh();
+            // Only open the roof inside the hero liner. Chase, other players,
+            // and legacy views use the original mesh.
+            Aabb roof = _aircraftId == "p38j"
+                ? new(new(-0.39f, 0.14f, -0.66f), new(0.78f, 0.61f, 1.21f))
+                : new(new(-0.46f, -0.27f, -1.69f), new(0.92f, 1.13f, 1.38f));
+            for (int surface = 0; surface < source.GetSurfaceCount(); surface++)
+            {
+                var arrays = source.SurfaceGetArrays(surface);
+                var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+                var retained = new List<int>(indices.Length);
+                for (int i = 0; i < indices.Length; i += 3)
+                {
+                    Vector3 a = vertices[indices[i]];
+                    Vector3 b = vertices[indices[i + 1]];
+                    Vector3 c = vertices[indices[i + 2]];
+                    // Do not drop long wing-root polygons that only cross the aperture.
+                    float span = Mathf.Max(Mathf.Abs(a.X), Mathf.Max(Mathf.Abs(b.X), Mathf.Abs(c.X)));
+                    // The sliced exterior has coplanar closing faces down its centre.
+                    bool centreCap = _aircraftId == "mosquito-fb6" && span < 0.001f
+                        && Mathf.Max(a.Z, Mathf.Max(b.Z, c.Z)) > -1.69f
+                        && Mathf.Min(a.Z, Mathf.Min(b.Z, c.Z)) < -0.31f;
+                    if (centreCap || (roof.HasPoint((a + b + c) / 3) && span < 0.62f))
+                    {
+                        continue;
+                    }
+                    retained.Add(indices[i]);
+                    retained.Add(indices[i + 1]);
+                    retained.Add(indices[i + 2]);
+                }
+                arrays[(int)Mesh.ArrayType.Index] = retained.ToArray();
+                cutaway.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                cutaway.SurfaceSetMaterial(surface, source.SurfaceGetMaterial(surface));
+            }
+            _twinCockpitSkin = cutaway;
+        }
+        if (_twinExteriorSkin is not null)
+        {
+            _twinSkin.Mesh = active ? _twinCockpitSkin : _twinExteriorSkin;
         }
     }
 }
