@@ -33,6 +33,7 @@ AIRCRAFT = (
     "fw190-a8", "fw190-d9", "p51d-25", "p47d-25", "typhoon-1b",
     "me262-a1a",
     "p38j",
+    "mosquito-fb6",
 )
 
 

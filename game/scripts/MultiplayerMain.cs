@@ -1427,6 +1427,8 @@ public sealed partial class MultiplayerMain : Node3D
                 (true, "me262-a1a") => new(0, FighterCockpit.Me262EyeHeight, FighterCockpit.Me262EyeAft),
                 (true, "p38j") => FighterCockpit.LightningEye,
                 (false, "p38j") => new(0, 0.70f, -0.25f),
+                (true, "mosquito-fb6") => FighterCockpit.MosquitoEye,
+                (false, "mosquito-fb6") => new(-0.24f, 0.87f, -1.17f),
                 (true, _) => new(0, 0.72f, 0.05f),
                 _ => new(0, 0.66f, -0.05f),
             };

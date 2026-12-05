@@ -101,6 +101,12 @@ stays open for the orchestrator after the owner's look.
 with a twin-Allison panel, an open wheel and N-3B reflector. The geometry gate
 reports zero defects. Column 7 stays open for the owner's look.
 
+**W2-03 column 7 review (2026-12-05):** The Mosquito FB VI now has an
+[A.P. 2019E-based hero cockpit](0016-photoreal-cockpits.md#mosquito-fb-vi--2026-12-05)
+with a left pilot station, separate right navigator station, flat fighter
+windscreen and twin-Merlin instruments. The geometry gate reports zero defects.
+Column 7 stays open for the owner's look.
+
 ### Wave 3 — Eastern Front and Mediterranean
 
 | # | Id | Aircraft | Side | Role | Tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Notes |

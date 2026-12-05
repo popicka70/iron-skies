@@ -44,7 +44,8 @@ and overlays.
 | Typhoon Mk Ib | Late sliding bubble hood, RAF Mk II reflector; 40,971 triangles, 41 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Tempest V | Sliding bubble hood, flat windscreen, Hawker panel and Gyro Gunsight Mk II; 244,726 triangles, 41 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Me 262 A-1a | W.Nr. 500071 / R7 fit: faceted fixed windscreen, right-hinged centre hood, Revi 16 B and paired Jumo instruments; 62,362 triangles, 40 GLB surfaces, one 2K atlas | Geometry gate: 0 defects; frame time 1.04 → 1.04 ms; [pilot-eye and gallery proof](../media/cockpits/me262/README.md); owner review pending |
-| P-38J-25 | Central nacelle, open control wheel, N-3B reflector, paired Allison instruments, main switch box and three trim controls; 52,303 triangles, 41 surfaces, one 2K atlas | Geometry gate: 0 defects; renderer and owner review pending |
+| P-38J-25 | Central nacelle, open control wheel, N-3B reflector, paired Allison instruments, main switch box and three trim controls; 52,255 triangles, 41 surfaces, one 2K atlas | Geometry gate: 0 defects; owner review pending |
+| Mosquito FB VI | Side-by-side crew, Mk II reflector and flat armoured screen, paired Merlin instruments; 55,167 triangles, 42 surfaces, one 2K atlas | Geometry gate: 0 defects; owner review pending |
 
 ## Requirements and constraints
 
@@ -167,6 +168,27 @@ inside the liner and swaps the canopy and frames. Chase, gallery and
 `--legacy-cockpit` still use the original skin; there are no exterior asset
 or flight-data changes.
 
+## Mosquito FB VI — 2026-12-05
+
+Air Ministry [A.P. 2019E-P.N., *Pilot's Notes for Mosquito FB.6*](https://stephentaylorhistorian.com/wp-content/uploads/2020/04/mosqito-fb-6.pdf),
+Part I §18 and Part V figs. 1–3, govern the centre, port, and starboard
+layout: engine instruments at the left of the blind-flight group; elevating
+and directional trim controls at the port seat, front coaming and lower
+panel. The pilot sits at left behind a Mk II reflector and spade grip. The
+navigator has a separate seat, harness, chart board, intercom and wireless
+shelf at right. The glass follows the unchanged FB VI roster loft, checked
+against the November 1944 MAP 336 fighter-bomber sheet and the
+[MM417 side photograph](https://www.iwm.org.uk/collections/item/object/205126988).
+The central armoured windscreen is flat; the side lights retain the
+exterior's low-poly bulge rather than changing the exterior.
+
+The two engine stacks separately display RPM, boost (gauge psi), radiator
+and oil temperature. Oil pressure, cockpit switches and station equipment
+without simulation telemetry are INOP; the spade-grip buttons are inert
+visual details. Trim indicators follow all three rendered control axes.
+The hero opens the exterior roof only inside the cockpit view. It does not
+change the exterior assets, the fallback, or flight data.
+
 ## Geometry gate
 
 `tools/blender/check_cockpit_geometry.py` imports `<id>_lod0.glb` and
@@ -204,7 +226,7 @@ flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
   --aircraft <id>
 ```
 
-Run all eleven with `tools/check_all_cockpits.sh`; it continues after failures so
+Run all fits with `tools/check_all_cockpits.sh`; it continues after failures so
 every JSON, three diagnostic views and at-most-20 ranked 560×420 crops are
 produced, then exits 1. Defect crops use the projected authored-part bounds,
 from the forward or aft pilot eye, with the part red and the rest dimmed. The
@@ -831,3 +853,5 @@ come from the sun, and the dials do not emit light.
   defects and no measured frame-time regression.
 - 2026-12-05 — fit the P-38J-25 cockpit and per-engine panel to the existing
   Lightning exterior; close the authored-part geometry gate at zero defects.
+- 2026-12-05 — fit the two-seat Mosquito FB VI cockpit and paired Merlin
+  instruments to its unchanged exterior; geometry gate reports zero defects.

@@ -220,6 +220,17 @@ FITS["p38j"] = {
     "Window": ("WINDOW", "CRANK"),
 }
 
+FITS["mosquito-fb6"] = {
+    **TWIN_FLIGHT,
+    "Airspeed": (TYPHOON["Airspeed"][0], "KNOTS", *TYPHOON["Airspeed"][2:]),
+    **paired_engine_faces(TYPHOON["Rpm"], TYPHOON["Boost"], TYPHOON["Coolant"]),
+    "Power": TYPHOON["Power"],
+    "Sight": TYPHOON["Sight"],
+    "Navigator": ("NAVIGATOR", "CHART TABLE"),
+    "Intercom": ("INTERCOMM", "INOP"),
+    "Selector": ("SERVICES", "INOP"),
+}
+
 
 def slots(aircraft):
     return {name: index for index, name in enumerate(FITS[aircraft])}
