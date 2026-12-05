@@ -131,14 +131,22 @@ internal sealed class WaterwayData
                     continue;
                 }
                 var tiles = new List<Vector2I>();
+                int outside = 0;
+                double limit = Math.Ceiling(terrain.HalfExtent / TileSize);
                 foreach (JsonElement tile in manifest.GetProperty("tiles").EnumerateArray())
                 {
                     Vector2I key = new(tile[0].GetInt32(), tile[1].GetInt32());
-                    double limit = Math.Ceiling(terrain.HalfExtent / TileSize);
+                    // Packs for regions beyond the flat square (spec 0021: R17, R20a, R26)
+                    // are globe-only; the flat theatre skips their outside tiles quietly.
                     if (key.X < -limit || key.X >= limit || key.Y < -limit || key.Y >= limit)
-                        throw new FormatException($"tile {key} is outside the theatre");
+                    {
+                        outside++;
+                        continue;
+                    }
                     tiles.Add(key);
                 }
+                if (outside > 0)
+                    GD.Print($"Water: {id} has {outside} tile(s) beyond this theatre's extent (globe only); skipped");
                 var inland = new HashSet<Vector2I>();
                 if (manifest.TryGetProperty("inlandTiles", out JsonElement noSea))
                     foreach (JsonElement tile in noSea.EnumerateArray())

@@ -1854,6 +1854,124 @@ class EraDefaultsTests(unittest.TestCase):
             {"bridge": "yes", "highway": "primary"}, old, 155866686)
         self.assertEqual((kind, reason), ("primary", "road"))
 
+    def test_pannonian_era_and_palette_cover_the_r24_region(self):
+        # R24's one era/palette covers Hungary and Slovakia. The opt-in tables
+        # are the Budapest panel estates, Dunaújváros/Paks, Petržalka and the
+        # Košice VSŽ site plus the 1950 Ferihegy airport circle; the 1944
+        # works escape the slab/hall rules by tag and name.
+        era = sc.load_era("pannonian")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "pannonian")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertIn("bunker", era["keep"]["military"])
+        for name in ("train_station", "church", "farm", "barn"):
+            self.assertIn(name, era["keep"]["building"])
+        for name in ("works", "chimney", "water_tower", "crane"):
+            self.assertIn(name, era["keep"]["man_made"])
+        for name in ("Weiss", "Csepel", "Rába", "MÁVAG", "Apollo",
+                     "Dubnica", "Zbrojovka"):
+            self.assertIn(name, era["drop"]["modern_halls"]["keep_name_contains"])
+            self.assertIn(name, era["drop"]["modern_slabs"]["keep_name_contains"])
+        for key in ("aeroway", "railway"):
+            self.assertIn(key, era["drop"]["modern_halls"]["keep_tags"])
+            self.assertIn(key, era["drop"]["modern_slabs"]["keep_tags"])
+        for hull in ("ship", "boat", "houseboat"):
+            rule = next(r for r in era["drop"]["large_modern"]
+                        if r["building"] == hull)
+            self.assertEqual(rule["area_m2"], 0)
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Budapest Újpalota", "Budapest Békásmegyer",
+                     "Budapest Havanna", "Budapest Óbuda panel",
+                     "Budapest Óbuda lakótelep",
+                     "Dunaújváros", "Paks", "Bratislava Petržalka",
+                     "Bratislava Slovnaft", "Budapest Ferihegy (all)",
+                     "Košice VSŽ"):
+            self.assertIn(site, estates)
+        for name in ("ZŤS", "Závody ťažkého strojárstva"):
+            self.assertIn(name, era["drop"]["modern_halls"]["keep_name_contains"])
+        airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
+        self.assertIn("Budapest Ferihegy", airports)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        for name in ("Budapest", "Debrecen", "Szeged", "Miskolc", "Pécs",
+                     "Győr", "Eger", "Bratislava", "Košice", "Banská Bystrica",
+                     "Banská Štiavnica", "Levoča", "Bardejov"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 1400)
+        self.assertIn("tram", era["railways"]["keep"])
+        for structure in ("cable-stayed", "extradosed"):
+            self.assertIn(structure, era["bridges"]["drop_structures"])
+        # The Dubnica arms-works halls are pinned because OSM has no date or
+        # name on them; `keep.osm_ids` is the only handle (the R19 lesson).
+        self.assertIn(117015236, era["keep"]["osm_ids"])
+        self.assertIn(117015368, era["keep"]["osm_ids"])
+        # R24 bridges: the post-war Árpád and Most Apollo decks drop by id
+        # (no OSM date), the same-site Budapest/Esztergom/Komárom decks stay.
+        for way_id in (27834269, 46689592, 354070587, 114432157):
+            self.assertIn(way_id, era["bridges"]["drop"])
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, era, 27834269)[2],
+            "bridge_drop")
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, era, 26490814)[2],
+            "road")
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "railway": "rail"}, era, 251645252)[2], "rail")
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/pannonian.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertGreaterEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_pannonian_works_escape_the_modern_hall_and_slab_rules(self):
+        # R24 diagnosis: the 1944 oil/arms works (Manfréd Weiss, Rába,
+        # Dubnica) are large industrial halls. The name escapes keep them out
+        # of `modern_halls`/`large_modern` and the `man_made=works` + period
+        # date does the same without a name. An unnamed modern hall still
+        # drops.
+        era = copy.deepcopy(sc.load_era("pannonian"))
+        era["drop"].pop("post_war_estates", None)
+        era["drop"].pop("post_war_airports", None)
+        for name in ("Manfréd Weiss Acélművek", "Rába Vagongyár",
+                     "Dubnická zbrojovka"):
+            fp = footprint(rect(0, 0, 60, 50),
+                           {"building": "industrial", "name": name},
+                           ghsl=1.0, landuse_kinds=("industrial",))
+            with self.subTest(name=name):
+                self.assertIsNone(bs.drop_reason(fp, era))
+        works = footprint(rect(0, 0, 60, 50),
+                          {"building": "warehouse", "man_made": "works",
+                           "start_date": "1900"},
+                          ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertIsNone(bs.drop_reason(works, era))
+        unnamed = footprint(rect(0, 0, 60, 50), {"building": "industrial"},
+                            ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertEqual(bs.drop_reason(unnamed, era), "halls")
+        # R24: the 23 unnamed Dubnica arms-works halls are pinned by OSM area
+        # id, so the hall rule cannot drop the 1944 works fabric.
+        pinned = footprint(rect(0, 0, 320, 188), {"building": "yes"},
+                           ghsl=1.0, landuse_kinds=("industrial",))
+        pinned.id = 117015236 << 3
+        self.assertIsNone(bs.drop_reason(pinned, era))
+
     def test_sueddeutsch_era_and_palette_cover_the_r10_region(self):
         # R10's one era/palette covers the Franconian/Swabian, Old Bavarian,
         # alpine, Vierkanthof and Gründerzeit range; the diagnosis-driven
