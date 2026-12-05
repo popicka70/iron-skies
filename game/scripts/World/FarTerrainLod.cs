@@ -596,6 +596,8 @@ public sealed partial class FarTerrainLod : Node3D
             }
         }
 
+        double geometryMs = ElapsedMilliseconds(start);
+        double projectionMs = 0, seaSubmitMs = 0;
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         ArrayMesh? sea = null;
@@ -604,7 +606,8 @@ public sealed partial class FarTerrainLod : Node3D
         {
             var frame = globe.UnitAt(job.East, job.North).Basis;
             var gridUv = new Vector2[vertexCount];
-            sea = ProjectGlobeMeshes(globe, frame, job, vertices, normals, gridUv, out int seaBytes);
+            sea = ProjectGlobeMeshes(globe, frame, job, vertices, normals, gridUv,
+                out int seaBytes, out projectionMs, out seaSubmitMs);
             arrays[(int)Mesh.ArrayType.TexUV] = gridUv;
             globeBytes = seaBytes + gridUv.Length * 2 * sizeof(float);
         }
@@ -614,6 +617,10 @@ public sealed partial class FarTerrainLod : Node3D
 
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        double buildMs = ElapsedMilliseconds(start);
+        if (PerfTrace.GlobeStages)
+            GD.Print(FormattableString.Invariant(
+                $"[globe-stages] far geometry={geometryMs:F3} projection={projectionMs:F3} submit={buildMs - geometryMs - projectionMs:F3} (sea={seaSubmitMs:F3}) ms"));
         return new Result
         {
             Mesh = mesh,
@@ -625,13 +632,15 @@ public sealed partial class FarTerrainLod : Node3D
             Vertices = vertexCount,
             Triangles = indexCount / 3,
             SampleMilliseconds = job.SampleMilliseconds,
-            BuildMilliseconds = ElapsedMilliseconds(start),
+            BuildMilliseconds = buildMs,
         };
     }
 
     private ArrayMesh ProjectGlobeMeshes(GlobeRender globe, GlobeGeodesy.Frame frame, Job job,
-        Vector3[] land, Vector3[] normals, Vector2[] landUv, out int bytes)
+        Vector3[] land, Vector3[] normals, Vector2[] landUv, out int bytes,
+        out double projectionMs, out double submitMs)
     {
+        long start = Stopwatch.GetTimestamp();
         const int innerRows = 8;
         const int columns = AngularSegments;
         int rows = innerRows + job.Radii.Length;
@@ -679,6 +688,8 @@ public sealed partial class FarTerrainLod : Node3D
                 indices[j + 5] = i + columns;
             }
         });
+        projectionMs = ElapsedMilliseconds(start);
+        long submitStart = Stopwatch.GetTimestamp();
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
@@ -686,6 +697,7 @@ public sealed partial class FarTerrainLod : Node3D
         arrays[(int)Mesh.ArrayType.Index] = indices;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        submitMs = ElapsedMilliseconds(submitStart);
         return mesh;
     }
 

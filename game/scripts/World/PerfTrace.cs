@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace IronSkies.Game.World;
@@ -32,7 +33,8 @@ public static class PerfTrace
         Forest = 4,
         Water = 5,
         Aircraft = 6,
-        Count = 7,
+        Pose = 7,
+        Count = 8,
     }
 
     private static readonly double[] _accum = new double[(int)Subsystem.Count];
@@ -40,6 +42,36 @@ public static class PerfTrace
     private static long _frameStart;
     private static bool _hasFrameStart;
     private static double _totalSeconds;
+    internal static bool GlobeStages { get; set; }
+    private static readonly List<double[]> StageFrames = new();
+
+    internal static void SampleGlobeStages(Rid viewport)
+    {
+        var frame = new double[(int)Subsystem.Count + 3];
+        _accum.CopyTo(frame, 0);
+        frame[^3] = Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000;
+        frame[^2] = RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport);
+        frame[^1] = RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport);
+        StageFrames.Add(frame);
+    }
+
+    internal static void PrintGlobeStages()
+    {
+        if (StageFrames.Count == 0)
+            return;
+        string[] names = ["terrain", "far", "structures", "osm", "forest", "water",
+            "aircraft-merge", "pose", "process", "render-cpu", "render-gpu"];
+        for (int j = 0; j < names.Length; j++)
+        {
+            var values = new double[StageFrames.Count];
+            for (int i = 0; i < values.Length; i++)
+                values[i] = StageFrames[i][j];
+            Array.Sort(values);
+            double P(double p) => values[(int)Math.Ceiling(values.Length * p) - 1];
+            GD.Print(FormattableString.Invariant(
+                $"[globe-stages] {names[j]} p50/p95/p99/max={P(.5):F3}/{P(.95):F3}/{P(.99):F3}/{values[^1]:F3} ms"));
+        }
+    }
 
     /// <summary>Total elapsed seconds since the first frame (for correlating the
     /// per-frame [frame] and per-second [pipe] lines). Only advances with --perf-trace.</summary>
@@ -73,7 +105,7 @@ public static class PerfTrace
     /// <summary>Reports the main-thread milliseconds a subsystem spent this frame.</summary>
     private static void Add(Subsystem subsystem, double milliseconds)
     {
-        if (!_enabled || milliseconds <= 0.0)
+        if (!(_enabled || GlobeStages) || milliseconds <= 0.0)
         {
             return;
         }
@@ -87,6 +119,7 @@ public static class PerfTrace
     public static void AddOsm(double ms) => Add(Subsystem.Osm, ms);
     public static void AddForest(double ms) => Add(Subsystem.Forest, ms);
     public static void AddWater(double ms) => Add(Subsystem.Water, ms);
+    internal static void AddPose(double ms) => Add(Subsystem.Pose, ms);
 
     /// <summary>
     /// Reports the main-thread milliseconds the aircraft static-surface merge spent
@@ -133,7 +166,7 @@ public static class PerfTrace
     /// <summary>Clears the per-subsystem accumulation for the new frame.</summary>
     public static void BeginFrame()
     {
-        if (!_enabled)
+        if (!(_enabled || GlobeStages))
         {
             return;
         }

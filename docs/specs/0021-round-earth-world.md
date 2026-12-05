@@ -66,6 +66,7 @@ recording, replay or starts outside the existing Europe bundle.
 | Production sub-task | Status |
 | --- | --- |
 | Phase 1 — exact continuous render meshes, far speed, horizon and uncapped baseline | Baseline and visual review done; 2× far target and live vector topology proof remain open. |
+| Phase 1 carry-over — render parity | In progress: measure the CPU/GPU split, then optimize the measured render hotspots without moving shared edges. |
 
 ## Acceptance and verification
 
@@ -134,6 +135,28 @@ Pose and velocity must be transformed together; subtracting an origin
 without rotating the basis is not a re-anchor.
 
 ## Findings
+
+### Phase 1 carry-over: pre-change Milan stage attribution
+
+Run the 62 s paired command below at Milan (`761379 -351500`) with
+`--globe-profile-stages` in both arms and the `globe-perf/xdg` profile.
+Both arms were **contended** by active regional structure builds.
+Logs: `~/.cache/iron-skies/globe-perf/stages-{flat,globe}.log`.
+
+| Measurement (ms) | Flat | Globe |
+| --- | ---: | ---: |
+| Frame p95 / p99 | 33.361 / 46.596 | 34.867 / 47.777 |
+| Main-thread terrain p95 | 27.892 | 29.538 |
+| Main-thread structure work p95 | 0.002 | 0.303 |
+| Aircraft/camera transforms and rebase p95 | 0.117 | 0.237 |
+| Viewport render CPU / GPU p95 | 1.550 / 4.453 | 1.486 / 4.558 |
+| Far prewarm geometry / projection / mesh submission | 3.575 / 0 / 2.031 | 3.496 / 25.933 / 4.444 |
+
+Terrain dominates the sampled CPU work; the viewport GPU increase is small,
+so the result does not support a shader rewrite. Viewport timing is for the
+whole scene, not individual shaders. Mesh submission measures CPU marshaling
+and the Godot call, not completion of GPU upload. Independent percentiles
+cannot be added to explain the earlier quiet-run 3.5 ms gap exactly.
 
 ### Phase 1 render probes
 
