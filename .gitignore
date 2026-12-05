@@ -110,8 +110,11 @@ game/assets/terrain/europe-30m-tiles-1944/
 # Blender backup files
 *.blend1
 
-# Downloaded reference photos (reference-only, never committed)
-reference-photos/
+# Downloaded reference photos (reference-only, never committed).
+# Bare name (no trailing slash) so the worktree symlink created by
+# tools/new_worktree.sh is ignored too — a directory-only pattern does not
+# match a symlink and would leave every lane's git status dirty.
+reference-photos
 
 # Generated world-structures bundles (ODbL derivative, built locally, spec 0009)
 game/assets/terrain/*/structures/

@@ -166,9 +166,15 @@ public static class AircraftLoader
             SuperchargerGears = superchargerGears,
             PropellerEfficiencySchedule = propellerSchedule,
             GearLegs = gear,
-            TrimElevatorAuthority = dto.TrimElevatorAuthority,
-            TrimAileronAuthority = dto.TrimAileronAuthority,
-            TrimRudderAuthority = dto.TrimRudderAuthority,
+            Trim = dto.Trim is null
+                ? TrimFit.ElevatorOnly
+                : new TrimFit(
+                    dto.Trim.Elevator ?? true,
+                    dto.Trim.Aileron ?? false,
+                    dto.Trim.Rudder ?? false),
+            TrimElevatorAuthority = dto.TrimElevatorAuthority ?? 0.30,
+            TrimAileronAuthority = dto.TrimAileronAuthority ?? 0.10,
+            TrimRudderAuthority = dto.TrimRudderAuthority ?? 0.20,
             FlapTravelSeconds = dto.FlapTravelSeconds,
             GearTravelSeconds = dto.GearTravelSeconds,
             IdleRpm = dto.IdleRpm,
@@ -486,9 +492,10 @@ internal sealed class AircraftDto
     public SuperchargerGearDto[]? SuperchargerGears { get; init; }
     public double[][]? PropellerEfficiencySchedule { get; init; }
     public GearDto[]? Gear { get; init; }
-    public double TrimElevatorAuthority { get; init; } = 0.30;
-    public double TrimAileronAuthority { get; init; } = 0.10;
-    public double TrimRudderAuthority { get; init; } = 0.20;
+    public TrimDto? Trim { get; init; }
+    public double? TrimElevatorAuthority { get; init; }
+    public double? TrimAileronAuthority { get; init; }
+    public double? TrimRudderAuthority { get; init; }
     public double FlapTravelSeconds { get; init; } = 8.0;
     public double GearTravelSeconds { get; init; } = 12.0;
     public double IdleRpm { get; init; } = 700.0;
@@ -516,6 +523,13 @@ internal sealed class TakeoffDto
     public double? TakeoffFlaps { get; init; }
     public double? ThrottleRampSeconds { get; init; }
     public bool DirectRotation { get; init; }
+}
+
+internal sealed class TrimDto
+{
+    public bool? Elevator { get; init; }
+    public bool? Aileron { get; init; }
+    public bool? Rudder { get; init; }
 }
 
 /// <summary>

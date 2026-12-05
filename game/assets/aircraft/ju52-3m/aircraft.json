@@ -46,6 +46,7 @@
   "propwashLiftFactor": 0.24,
   "idleRpm": 500,
   "maxRpm": 2050,
+  "engineSound": { "layout": "radial9", "cylinders": 9, "displacementL": 27.7, "exhaust": "collector", "propRatio": 1.0, "blades": 2, "boostDrive": "gear", "boostStages": 1, "boostRatios": [6.0], "boostVanes": 12 },
   "rpmLagSeconds": 1.8,
   "maxManifoldPressureInHg": 39.8,
   "boostLimitSeconds": 300,
@@ -245,6 +246,11 @@
       "oilMaxC": 95
     }
   ],
+  "trim": {
+    "elevator": true,
+    "aileron": false,
+    "rudder": false
+  },
   "trimElevatorAuthority": 0.3,
   "trimAileronAuthority": 0.1,
   "trimRudderAuthority": 0.2,

@@ -5,6 +5,12 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
+# Isolated Godot user-data (build/tool-profiles/...): record and replay must
+# not read or rewrite the developer's settings.cfg. Both runs are driven by
+# command-line flags (--air-start/--record/--replay), never saved settings.
+source "$root/tools/lib/godot_profile.sh"
+isolate_godot_profile replay_smoke_test
+
 replay_file="$(mktemp --suffix=.isrp)"
 record_log="$(mktemp)"
 play_log="$(mktemp)"

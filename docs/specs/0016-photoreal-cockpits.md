@@ -2,7 +2,7 @@
 
 **Status:** active
 
-**Updated:** 2026-12-04
+**Updated:** 2026-12-05
 
 **Area:** aircraft art, rendering, tools
 
@@ -43,6 +43,9 @@ and overlays.
 | P-47D-25 | Early bubble hood, N-9 fixed reflector; 65,658 triangles, 38 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Typhoon Mk Ib | Late sliding bubble hood, RAF Mk II reflector; 40,971 triangles, 41 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Tempest V | Sliding bubble hood, flat windscreen, Hawker panel and Gyro Gunsight Mk II; 244,726 triangles, 41 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
+| Me 262 A-1a | W.Nr. 500071 / R7 fit: faceted fixed windscreen, right-hinged centre hood, Revi 16 B and paired Jumo instruments; 62,362 triangles, 40 GLB surfaces, one 2K atlas | Geometry gate: 0 defects; frame time 1.04 → 1.04 ms; [pilot-eye and gallery proof](../media/cockpits/me262/README.md); owner review pending |
+| P-38J-25 | Central nacelle, open control wheel, N-3B reflector, paired Allison instruments, main switch box and three trim controls; 52,255 triangles, 41 surfaces, one 2K atlas | Geometry gate: 0 defects; frame time 1.04 → 1.08 ms; [pilot-eye and gallery proof](../media/cockpits/p38j/README.md); owner review pending |
+| Mosquito FB VI | Side-by-side crew, Mk II reflector and flat armoured screen, paired Merlin instruments; 55,167 triangles, 42 surfaces, one 2K atlas | Geometry gate: 0 defects; frame time 1.14 → 1.12 ms; [pilot-eye and gallery proof](../media/cockpits/mosquito-fb6/README.md); owner review pending |
 
 ## Requirements and constraints
 
@@ -88,6 +91,122 @@ and overlays.
    remaining pane/frame/mount within its existing proportions, replace the
    XIVe hard-coded flat windscreen members with a continuous ring-following
    bow, then re-run the owner-eye and performance review.
+12. [x] Fit and verify the Me 262 A-1a hero cockpit (spec 0011 W2-07);
+    roster column 7 stays open pending owner review.
+13. [x] Fit and verify the P-38J-25 and Mosquito FB VI hero cockpits
+    (spec 0011 W2-04 and W2-03); leave roster column 7 for owner review.
+
+## Me 262 A-1a — 2026-12-05
+
+F. D. Van Wart's [Me-262 A-1 Pilot's Handbook, F-SU-1111-ND](https://zenoswarbirdvideos.com/Images/Me262/262PilotHandbook.pdf),
+sections 1–2 and references to figures 2–4, documents the electric stabiliser,
+fuel system, right-hand canopy hinge and left-hand controls. The German
+[Me 262 A-1 Bedienungsanleitung](https://www.manualslib.de/manual/1459114/Messerschmitt-Me-262-A-1-Serie.html),
+sections I.B and II.E–III.E, verifies the cockpit equipment and engine/fuel
+instruments. Gauge placement and finish follow Peter W. Cohausz's
+[drawing and apparatus list from period W.Nr. 500071 photographs](https://www.deutscheluftwaffe.de/cockpitprofil-me-262-a-1a):
+262.904-001 RLM 66 plywood main board, raised Fl 22000 blind-flight row,
+paired engine instruments at right, Revi 16 B above, SZKK controls and
+the fitted R4M control tray below. The type's period glazing arrangement
+was cross-checked against the [museum airframe view](https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_262.jpg)
+and the roster three-view before fitting: the original smooth bubble was
+replaced with the flat centre screen, side quarters, separate hood and aft
+glazing. The source scene keeps its paint atlas and non-cabin geometry.
+
+The hero model uses the same canopy station datum; the armour face is offset
+90 mm from the outer face, with a continuous rebate on the inner perimeter.
+The geometry gate measured 0 defects: 0.00 mm hood fit, 9.51 mm maximum
+inner armour-to-rebate vertex distance, 2.58 mm worst nearest frame-to-glass
+gap, 107.08 mm clearance, 24.06° panel angle and sight offset of 0.00 mm
+lateral / 2.50 mm vertical. The flat pane's floating-test exception is for
+its centre sample; its edges are checked against the actual rebate.
+
+The panel displays IAS, altitude, climb, attitude, heading, slip, RPM and
+exhaust temperature per engine, gear, elevator/stabiliser trim and rudder
+trim. Both fuel needles display the same **estimated fraction** from total
+fuel mass; the paired labels disclose this rather than implying separate
+tank telemetry. Pressure, oxygen, clock, starter, charging and R4M cockpit
+controls are not simulated here. The hero hides the generic instrument
+overlay; `--legacy-cockpit` still selects the fallback for A/B review.
+
+```bash
+scratch="$HOME/.cache/iron-skies/cockpit-me262"
+python3 tools/blender/fighter_dial_atlas.py me262-a1a "$scratch/dials.png"
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
+  --python-exit-code 1 --python tools/blender/build_me262_cockpit.py -- --atlas "$scratch/dials.png"
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
+  --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- --aircraft me262-a1a
+python3 tools/check_cockpit_parts.py build/cockpit_parts/me262-a1a_cockpit.glb \
+  game/assets/aircraft/me262-a1a/model/me262-a1a_cockpit.glb
+```
+
+The separate player GLB adds 4,520,948 bytes. The renderer smoke passed,
+the uncapped 1280×720 fallback/hero comparison measured **1.04 → 1.04 ms**
+(**0.00%**), and the Me 262 takeoff golden stayed at **983 m**, tick
+**9208**, hash `0C67CA521E2FE7AB`. All materials and the A/B recipe are
+listed in the [review notes](../media/cockpits/me262/README.md).
+
+## P-38J-25 — 2026-12-05
+
+The U.S. Army Air Forces [AN 01-75FF-1 flight operating instructions](https://www.theshermantank.com/wp-content/uploads/2015/12/PilotsFlightOperatingInstruction-for-Army-Models-P-38H-J-L-1-L-5-and-F-5b.pdf)
+provide the layout: fig. 4 (port cockpit and paired engine levers), fig. 5
+(main switch box), fig. 7 (starboard cockpit), fig. 8 (J-25 panel), and fig. 9
+(open wheel with the J-25 dive-flap switch). The switch is fitted as an inert
+cockpit detail. The fit uses an N-3B reflector and the two side-window cranks
+with a rear-hinged hood, modelled closed. The shape follows the unchanged roster
+[AN 01-75FF-2 loft](../art/aircraft-references.md#lockheed-p-38j-25-lo-lightning-p38j-w2-04),
+checked against the manual and the [Planes of Fame J-20](https://planesoffame.org/aircraft/plane-P-38J).
+It retains the roster loft's rounded screen approximation; the more faceted
+historic windscreen would require an exterior refit.
+
+The two engine stacks separately display RPM, manifold pressure, coolant and
+oil temperatures; pressure faces are INOP, not fed with substitute values.
+The window wells and low, aft controls leave the main board in view from the
+pilot station. All three trim indicators follow the rendered controls.
+For the player-only hero view, the renderer opens the original closed skin
+inside the liner and swaps the canopy and frames. Chase, gallery and
+`--legacy-cockpit` still use the original skin; there are no exterior asset
+or flight-data changes.
+
+The take-off golden remains **1,153 m**, tick **7271**, hash `8DB3F3D61461D2C6`.
+
+## Mosquito FB VI — 2026-12-05
+
+Air Ministry [A.P. 2019E-P.N., *Pilot's Notes for Mosquito FB.6*](https://stephentaylorhistorian.com/wp-content/uploads/2020/04/mosqito-fb-6.pdf),
+Part I §18 and Part V figs. 1–3, govern the centre, port, and starboard
+layout: engine instruments at the left of the blind-flight group; elevating
+and directional trim controls at the port seat, front coaming and lower
+panel. The pilot sits at left behind a Mk II reflector and spade grip. The
+navigator has a separate seat, harness, chart board, intercom and wireless
+shelf at right. The glass follows the unchanged FB VI roster loft, checked
+against the November 1944 MAP 336 fighter-bomber sheet and the
+[MM417 side photograph](https://www.iwm.org.uk/collections/item/object/205126988).
+The central armoured windscreen is flat; the side lights retain the
+exterior's low-poly bulge rather than changing the exterior.
+
+The two engine stacks separately display RPM, boost (gauge psi), radiator
+and oil temperature. Oil pressure, cockpit switches and station equipment
+without simulation telemetry are INOP; the spade-grip buttons are inert
+visual details. Trim indicators follow all three rendered control axes.
+The hero opens the exterior roof only inside the cockpit view. It does not
+change the exterior assets, the fallback, or flight data.
+
+The take-off golden remains **738 m**, tick **5025**, hash `375A4B1DF94FBA46`.
+
+To regenerate either twin fit, build its original dial atlas and then its
+player and gate-only meshes before running the geometry gate below:
+
+```bash
+id=p38j # or mosquito-fb6
+scratch="$HOME/.cache/iron-skies/cockpit-twins"
+mkdir -p "$scratch"
+python3 tools/blender/fighter_dial_atlas.py "$id" "$scratch/$id-dials.png"
+flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
+  --python-exit-code 1 --python "tools/blender/build_${id//-/_}_cockpit.py" -- \
+  --atlas "$scratch/$id-dials.png"
+python3 tools/check_cockpit_parts.py "build/cockpit_parts/${id}_cockpit.glb" \
+  "game/assets/aircraft/$id/model/${id}_cockpit.glb"
+```
 
 ## Geometry gate
 
@@ -107,9 +226,13 @@ Each fit's explicit names, materials, eye, measured bow and reasoned exceptions
 live in `art/aircraft/<id>/cockpit_geometry.toml`. The wrapper prints a human
 table, writes `build/cockpit_geometry/<id>.json`, and renders 1280×720
 pilot/top/side diagnostics plus forward/aft inside-cockpit crop views. Cockpit
-joins preserve a pre-join `_PART_ID` glTF
+joins record a pre-join `_PART_ID` glTF
 vertex attribute plus `<id>_cockpit_parts.json`; every check and every red
 overlay is therefore per authored part, not per tiny connected island.
+Provenance is gate-only: the shipped player GLB strips `_PART_ID` (the game
+never reads it and it costs ~7 % of the file), and the geometry gate reads a
+gate-only copy under `build/cockpit_parts/` that is cross-checked to describe
+exactly the same POSITION/index geometry as the shipped GLB.
 Rivets, screws, labels and needles stay detail of their authored fit and are
 not counted as independent floating components. Skin penetration uses 24
 exterior viewpoint rays, excluding glancing through the canopy; it does not
@@ -122,7 +245,7 @@ flock /tmp/iron-skies-blender.lock blender --background --threads 6 \
   --aircraft <id>
 ```
 
-Run all ten with `tools/check_all_cockpits.sh`; it continues after failures so
+Run all fits with `tools/check_all_cockpits.sh`; it continues after failures so
 every JSON, three diagnostic views and at-most-20 ranked 560×420 crops are
 produced, then exits 1. Defect crops use the projected authored-part bounds,
 from the forward or aft pilot eye, with the part red and the rest dimmed. The
@@ -743,3 +866,12 @@ come from the sun, and the dials do not emit light.
 - 2026-12-04 — `622f791`, `6e6f4f9`, `4eed547` — plan and close the
   Spitfire IX/XIVe geometry round at zero defects, sweep the XIVe bow,
   preserve the IX owner-eye look and retain the tracked Mk XIVe dial atlas.
+- 2026-12-05 — `452cedb`, `b98726e`, `2a42ad6` — refit the faceted Me 262 canopy,
+  add the W.Nr. 500071 hero cockpit and its live Jumo instruments and trim
+  indicators, preserve the fallback footwell, and verify zero geometry
+  defects and no measured frame-time regression.
+- 2026-12-05 — `3a090b2`, `e2765c6`, `eb64b17` — fit the P-38J-25 cockpit
+  and per-engine panel to the existing Lightning exterior; clear the main
+  panel from the pilot eye and close the geometry gate at zero defects.
+- 2026-12-05 — `14941d7` — fit the two-seat Mosquito FB VI cockpit and paired Merlin
+  instruments to its unchanged exterior; geometry gate reports zero defects.

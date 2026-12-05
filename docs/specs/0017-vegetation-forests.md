@@ -111,7 +111,7 @@ dotnet test
 dotnet build game/IronSkies.Game.csproj
 python3 tools/check_licenses.py
 python3 -m unittest discover -s tests/python
-godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 686 m, no trees on the runway
+godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 612 m, no trees on the runway
 godot --headless --path game scenes/Main.tscn -- --mission-test   # landed=1
 python3 tools/mapgen/build_forests.py --theatre wallonia-ardennes-1944   # data, local
 python3 tools/check_forests.py game/assets/terrain/wallonia-ardennes-1944/forests/manifest.json

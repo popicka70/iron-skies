@@ -23,7 +23,7 @@ project (2026-12); re-rate when a model surprises in either direction.
 | Tier | CLI and model id | Cost | Strengths seen | Weaknesses seen | Use for |
 | --- | --- | --- | --- | --- | --- |
 | **L — local** | `opencode run -m atomik/ernie-5.5-flash-exl3` **or `atomik/deepseek-v4.1-flash-exl3-sudosing` (same DeepSeek V4.1 Flash as tier C, 2.8 bpw, vision, 262k — no Ollama limit; the cluster is single-tenant: switch explicitly with `curl -X POST http://atomik:9000/status/select -d '{"model":"<id>"}'`, cold load ~15 min)** (served by the LAN host `atomik:9000`; other local models there: `glm-5.3-flash-exl3`, `qwen3.8-27b`, `minimax-m3.1-flash-exl3`) | free | clean, well-scoped C# changes with tests (spec 0012 flight-model realism: five steps, defaults-off discipline, docs in step) | **no image input** (cannot look at renders, masks or screenshots — it checks them by statistics); the host serves two sessions | engine-free code (`src/IronSkies.FlightModel`), tests, docs, tooling with a crisp spec — **first choice for code** |
-| **L2 — local small** | `opencode run -m unsloth-studio/unsloth/Qwen4-35B-A3B-GGUF` (another machine, runs in parallel with the cluster; text only, 217k ctx) | free | — (first lane 2026-12-04) | small model, no image input | small, crisp code/doc fixes with a log-verifiable test |
+| **L2 — local small** | `opencode run -m unsloth-studio/unsloth/Qwen4-35B-A3B-GGUF` (another machine, runs in parallel with the cluster; text only, 217k ctx) | free | three clean lanes 2026-12-04/05: CLI precedence fix with tests, docs refresh + cockpit GLB slimming with hash proofs, honest source research (quote verified) | small model, no image input | small, crisp code/doc fixes with a log-verifiable test |
 | **C — cloud flash** (weekly usage limit on the Ollama account — hit 2026-12-04; plan for it) | `opencode run -m ollama-cloud/deepseek-v4.1-flash` (alternatives: `ollama-cloud/glm-5.3-flash`, `ollama-cloud/kimi-k2.7-code`; harder: `ollama-cloud/deepseek-v4-pro`) | low | long autonomous pipelines (structures regions R01–R10, aircraft P-47…B-26B), follows playbooks, runs builds for hours | over-claims in reports; misses visual defects (masks, paint, glazing) until shown; dismissed a good drawing; **session dies on images > ~1,700 px** | world-structures regions, aircraft art/FDM pipelines, packaging tooling — **first choice for long pipelines** |
 | **P — Copilot, code** | `copilot -p … --model mai-code-2` (lighter: `mai-code-2-flash`; alternatives `gpt-5.3-codex`, `gpt-6.2-sol`) | Copilot credits | well-specified code and data at ~¼ of Sol's cost (takeoff determinism, formation gates, B-17G CoG fix) | failed a hard physics bug twice with threshold hacks; landmark art is massing-level (London: LOD0 4.5k–23k tris, far review shots) | a task a tier-L/C worker failed **twice** in review, or one that needs careful reasoning from the start (net protocol, determinism, numerical methods) |
 | **P+ — Copilot, Sol** | `copilot -p … --model gpt-6.2-sol` | ~3–4× MAI Code 2 per task | **showpiece art and hard reasoning**: Paris authored landmarks (7, LOD0 38k–107k, accepted first pass twice), the gear-physics root cause in 21 min after two failed MAI rounds | cost (Paris 963 credits, gear 398); ran a structures build next to another (enforce the one-build rule in the brief) |
@@ -69,15 +69,14 @@ through `flock /tmp/iron-skies-gpu.lock` after `pgrep -fa "godot.*europe-1944"`;
 
 ## Launching a worker
 
-Worktree (once per lane):
+Worktree (once per lane — the script does the terrain symlinks, the tracked regions'
+git-ignored content, `game/.godot`, `reference-photos` and the scratch dir; see
+[§Machine setup](#machine-setup-what-a-restart-needs)):
 
 ```bash
-M=/home/pavel/GitHub/iron-skies; W=/home/pavel/GitHub/iron-skies-wt/<lane>
-git -C $M worktree add -q -b feature/<spec>-<topic> $W main
-(cd $W/game/assets/terrain && for d in $M/game/assets/terrain/*/; do n=$(basename $d); [ -e "$n" ] || ln -s "$d" "$n"; done)
-ln -s $M/reference-photos $W/reference-photos     # aircraft lanes
-cp -a $M/game/.godot $W/game/                     # anything that runs Godot
-mkdir -p ~/.cache/iron-skies/<lane>
+tools/new_worktree.sh <lane> feature/<spec>-<topic>
+# structures lanes rebuilding an existing region: add --local-region <region-id>
+# lanes that never look at reference photos: add --no-photos
 ```
 
 Worker command (background, log to the orchestrator's scratch dir):
@@ -141,8 +140,24 @@ The orchestrator never merges on the report alone. Per branch:
    tree** — `--takeoff-test`, `--mission-test`, `--formation-test`, `--strike-test`, `--gunner-test` (once merged),
    `net_smoke_test.sh` — not only the lane's own gate (the spec 0012 data pass silently broke the strike test to 1/3
    because only take-offs were re-run).
+   Merges touching aircraft data or the flight model run `tools/check_takeoffs.py` (the all-aircraft take-off goldens).
    Compare with `main` where behaviour must not change (golden takeoffs; run the same test
    twice if a result looks flaky — the Ju 88 takeoff is).
+
+   The whole gate set is one command: **`tools/run_gates.sh`**. It automates item 1's conflict
+   guard (refuses to start — exit 2 — on unmerged paths or `^<<<<<<< `/`^>>>>>>> ` markers in
+   tracked text files), then `dotnet build` + `godot --headless --import` (+ restoring the
+   terrain `.import` files), then the checks above in parallel — `dotnet test`, the python
+   tests, `check_licenses.py`, `check_takeoffs.py`, `--mission-test`/`--formation-test`/
+   `--strike-test`/`--gunner-test`, `net_smoke_test.sh` on an auto-picked free port — each
+   under a `timeout`, at most `--jobs` Godot processes at once (default 4), never taking
+   `/tmp/iron-skies-gpu.lock`. Every log lands under `build/gates/<timestamp>/` and a summary
+   table (check, result, key number, seconds) ends the run; exit is non-zero on any failure.
+   Options: `--quick` (build + dotnet test + python tests + takeoffs), `--only`/`--skip
+   <names>`, `--jobs N`. All Godot invocations use an isolated user-data dir
+   (`XDG_DATA_HOME=build/gates/xdg`), so the goldens never depend on — and never touch —
+   the evaluator's `settings.cfg` (the `default` take-off row resolves with no saved
+   settings: built-in spitfire-mk9 + theatre resolution).
 3. **Look** at the evidence: masks-on-source and overlays **regenerated from the branch's final
    blueprint on every review round, not only the first** (a dimension or extension line touching
    the outline seals a region into the mask — the B-17G dorsal-fillet wedge and squared fin cap, the
@@ -198,17 +213,23 @@ repo.
 | GPU lock | `flock /tmp/iron-skies-gpu.lock <cmd>` (file is recreated on demand) | — |
 | Godot / Blender / .NET | `godot` 4.7.2 .NET, `blender` 4.5, `dotnet` 10 on `PATH` | `godot --version; blender --version \| head -1; dotnet --version` |
 
-New worktree for a lane (terrain sets are symlinks into the main checkout; a lane that rebuilds an
-existing region's structures gets a **local copy** of that one region's `structures/` instead):
+New worktree for a lane — `tools/new_worktree.sh`, run from any checkout of this repo
+(terrain sets are symlinks into the main checkout; a lane that rebuilds an existing region's
+structures passes `--local-region` to get a **local copy** of that one region's `structures/`
+instead of the symlink):
 
 ```bash
-M=/home/pavel/GitHub/iron-skies; W=/home/pavel/GitHub/iron-skies-wt/<lane>
-git -C $M worktree add -q -b <branch> $W main
-(cd $W/game/assets/terrain && for d in $M/game/assets/terrain/*/; do n=$(basename $d); [ -e "$n" ] || ln -s "$d" "$n"; done)
-# tracked region dirs (e.g. europe-1944) exist in the worktree, so link their git-ignored content too
-for g in forests structures water osm; do for d in $M/game/assets/terrain/*/$g; do r=$(basename $(dirname $d)); t=$W/game/assets/terrain/$r; [ -d "$t" ] && [ ! -L "$t" ] && [ ! -e "$t/$g" ] && ln -s "$d" "$t/$g"; done; done
-cp -a $M/game/.godot $W/game/; ln -s $M/reference-photos $W/reference-photos; mkdir -p ~/.cache/iron-skies/<lane>
+tools/new_worktree.sh <lane> <branch> [--local-region <region-id>]... [--no-photos]
 ```
+
+It creates `<wt-root>/<lane>` on `<branch>` from `main` (main checkout and worktree root are
+derived from the repo; override with `IRON_SKIES_MAIN` / `IRON_SKIES_WT_ROOT`), symlinks every
+`game/assets/terrain/*` set, links the git-ignored `forests/structures/water/osm` content of the
+tracked region dirs (europe-1944, normandy-1944 — a fresh worktree has the tracked files but not
+those directories), copies `game/.godot`, links `reference-photos` (skip with `--no-photos`) and
+creates `~/.cache/iron-skies/<lane>/`. Idempotent: re-running completes what is missing, keeps
+what exists, relinks dangling symlinks, never overwrites a local `structures/` copy, and never
+switches branches (an existing worktree on another branch is an error, exit 1).
 
 ## Resume after a restart
 
@@ -232,7 +253,8 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
-| Stale docs + lighter cockpit GLBs | `iron-skies-wt/qwen-chores` / `chore/stale-docs-and-part-ids` | **L2 Qwen4 35B-A3B** | `qwen-chores.md` | refresh quoted take-off goldens; drop `_PART_ID` from shipped cockpit GLBs (gate from sidecar) |
+| Hluboká Castle (capability trial) | `iron-skies-wt/qwen-castle` / `feature/0010-landmark-hluboka` | **L2 Qwen4 35B-A3B#high (now with vision)** | `qwen-castle.md` | owner: can the small model author smaller landmarks? One castle, full pipeline, self-assessment |
+| R13 Italy north | `iron-skies-wt/r13` / `feature/0010-r13-italy-north` | **L local DeepSeek V4.1 Flash** | `r13.md` | Po valley (15th AF targets): structures + `water-italy-north-1944`; split R13a/b if > 4 h |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
@@ -240,7 +262,7 @@ Queued after these: the original queue is done (London/Paris optional landmarks 
 not started: W2-03 Mosquito FB VI, W2-04 P-38J, W2-07 Me 262 A-1a (tier A — cockpits wait for the owner's cockpit decision), W2-13 Ar 234
 B-2 (tier B). Open follow-ups: Spitfire XIV prop clearance 0.06 m; B-24J column 5 sources; A-20G/He 111/B-26B/Tempest take-off sources;
 S5b smoke puffs; forest canopy soft at 3,000 m; regions outside the 20 structures regions (Iberia, Italy, Scandinavia, Balkans,
-eastern Poland) for water/structures. Owner added Ollama and Copilot credits (2026-12-04): DeepSeek back in use. Spitfire IX Astra probe merged `3421ae2` (2 rounds). MP streaming-budget regression fixed + visual warm-up merged (ERNIE, 2 rounds; net smoke now asserts OSM streaming). R14 Provence merged `a83b22e` (local DeepSeek, ~2 h; bundle + water pack installed locally; follow-ups: 30 m terrain gap 18.5 %, Drôme strip, landmarks). Grey-ground fix merged `cf0838b` (Sol; cause: missing near chunks during re-LOD, not water; five 30 m London tiles reinstalled locally, runtime-capped at 60 m). CLI start-location fix merged `071f72c` (Qwen4, first lane — clean, tested, honest). LOD transitions merged `ba63e23` (Sol, 4 rounds; frame time +6.6 % worst vs +5 % budget accepted; five 30 m London ortho tiles installed locally, backups kept). P-38J merged `d9ab612` (round 3 on the **local** DeepSeek V4.1 Flash: PD P-38L GA cleaned, IoU 0.972/0.935 — first art lane on the cluster model, worked). Pause menu + Back-everywhere merged `cf1f3f0` (MAI, 2 rounds; round 1 hung headless tests and held the GPU lock — lock rule tightened). `--autopilot` for captures merged `d996052`. **All ten 3D cockpits pass the geometry gate** (Spitfire IX/XIV `e367cd5`, MAI 109 credits; column 7 ticks wait for the owner's look). Rivers round 3 merged `5c0851d` (Sol, 372 credits; packs england-southeast, loire, normandy reinstalled locally, backups kept). Typhoon/Tempest cockpits fixed `edef562` (MAI, 160 credits). Roster follow-ups merged `cbe1a19` (Me 262 track + lift-off, XIV Griffon ratings; XIV and Mosquito column 5 still need matched take-off sources). P-51D/P-47D cockpits fixed `ea70c9a` (MAI 2 rounds + orchestrator material fix). Mosquito merged `337e231` (Sol, 485 credits; columns 1–4, 6, 8). Forests from altitude merged `79daceb` (Sol, 365 credits; crisp OSM edges + crown relief, no bundle rebuild). Fw 190 A-8/D-9 cockpits fixed `a3c09a9` (MAI, 133 credits; D-9 gauges were translated twice). Rivers round 2 merged `8e68404` (Sol, 690 credits; `water-low-countries-1944` reinstalled locally; open: Loire haze at 40 km, sharp engineered banks, blocky docks). Me 262 merged `019a754` (DeepSeek, 2 rounds; gear-track gap follow-up). Rivers round 1 merged `fac85ad` (Sol, 289 credits; rebuilt Meuse pack `water-champagne-lorraine-1944` installed locally, backup kept). Render-stall monitors merged `9686e19` (pipeline compilation ruled out; residual 33 ms frames GPU-bound during initial streaming — needs GPU timestamp profiling, open). Bf 109 G-6/K-4 cockpits fixed `8962968` (MAI, 2 rounds, 289 credits). Formation performance merged `6715041` (ERNIE, 2 rounds). Landmarks batch 5 merged `8ba2331` (Sol, 302 credits; installed). Landmark visibility merged `d26dfc1` (Sol, 2 rounds, 692 credits; far silhouettes, precincts incl. obstacle field). Cockpit geometry gate merged `a8b4a04` (MAI, 2 rounds, 391 credits; 2–20 ranked defects per cockpit). Landmarks batch 4 merged `8fbe7e1` (Sol, one pass, 342 credits; bundles installed). Stream-stall merged `f48fefb` (budget + trace + off-thread water; >30 ms frames 16 → 7; 2 orchestrator fixes). Ar 234 merged `53699a1` (DeepSeek, one pass, full gate). Landmarks batch 3 merged `15a3ca6` (Sol, 2 rounds, 625 credits; bundles of 5 regions installed locally, backups in `~/.cache/iron-skies/backup/`); follow-up: generic buildings/trees partly obscure landmarks (needs normal region rebuilds).
+eastern Poland) for water/structures. Owner added Ollama and Copilot credits (2026-12-04): DeepSeek back in use. Spitfire IX Astra probe merged `3421ae2` (2 rounds). MP streaming-budget regression fixed + visual warm-up merged (ERNIE, 2 rounds; net smoke now asserts OSM streaming). Engine sound synthesis merged `cafe7b2` (Sol, 304 credits; 26 types; tones match recordings, broadband roar under-represented — owner listening pending). P-38J + Mosquito hero cockpits merged (Sol, 724 credits, gate 0 defects) — **all 13 tier-A types now have hero cockpits; column 7 waits for the owner's look**. Me 262 hero cockpit merged `652d17b` (Sol, 20 min, gate 0 defects; column 7 waits for the owner). Isolated tool profiles + `tools/new_worktree.sh` merged `4e73877` (Qwen4; note: `--local-region` refuses symlinked generated sets — convert by hand as before). All-axis trim merged `a5d41e2` (MAI, spec 0019, 26 cited fits; run_gates 10/10). `tools/run_gates.sh` merged `8b9e302` (Qwen4) — **use it for every merge** (first run on main: 10/10 PASS). Czech landmarks merged (Sol, 14 landmarks, Czech bundle rebuilt and installed). All-aircraft take-off goldens merged `0cdd838` (Qwen4; `tools/check_takeoffs.py`, 27/27 OK). Take-off source research merged (Qwen4; no matched primary runs for XIV/Mosquito/A-20G/P-38J — Mosquito card quote verified). Qwen4 chores merged `3522a67` (current goldens in docs; cockpit GLBs −7.2 %, geometry hashes identical). R14 Provence merged `a83b22e` (local DeepSeek, ~2 h; bundle + water pack installed locally; follow-ups: 30 m terrain gap 18.5 %, Drôme strip, landmarks). Grey-ground fix merged `cf0838b` (Sol; cause: missing near chunks during re-LOD, not water; five 30 m London tiles reinstalled locally, runtime-capped at 60 m). CLI start-location fix merged `071f72c` (Qwen4, first lane — clean, tested, honest). LOD transitions merged `ba63e23` (Sol, 4 rounds; frame time +6.6 % worst vs +5 % budget accepted; five 30 m London ortho tiles installed locally, backups kept). P-38J merged `d9ab612` (round 3 on the **local** DeepSeek V4.1 Flash: PD P-38L GA cleaned, IoU 0.972/0.935 — first art lane on the cluster model, worked). **CI was red from 2026-12-04 ~14:00 to 2026-12-05 04:50** (net smoke required the git-ignored OSM pack; fixed `ca6f7f0`) — after every push run `gh run watch` on the new run; `run_gates.sh` passes locally with content packs CI does not have. Pause menu + Back-everywhere merged `cf1f3f0` (MAI, 2 rounds; round 1 hung headless tests and held the GPU lock — lock rule tightened). `--autopilot` for captures merged `d996052`. **All ten 3D cockpits pass the geometry gate** (Spitfire IX/XIV `e367cd5`, MAI 109 credits; column 7 ticks wait for the owner's look). Rivers round 3 merged `5c0851d` (Sol, 372 credits; packs england-southeast, loire, normandy reinstalled locally, backups kept). Typhoon/Tempest cockpits fixed `edef562` (MAI, 160 credits). Roster follow-ups merged `cbe1a19` (Me 262 track + lift-off, XIV Griffon ratings; XIV and Mosquito column 5 still need matched take-off sources). P-51D/P-47D cockpits fixed `ea70c9a` (MAI 2 rounds + orchestrator material fix). Mosquito merged `337e231` (Sol, 485 credits; columns 1–4, 6, 8). Forests from altitude merged `79daceb` (Sol, 365 credits; crisp OSM edges + crown relief, no bundle rebuild). Fw 190 A-8/D-9 cockpits fixed `a3c09a9` (MAI, 133 credits; D-9 gauges were translated twice). Rivers round 2 merged `8e68404` (Sol, 690 credits; `water-low-countries-1944` reinstalled locally; open: Loire haze at 40 km, sharp engineered banks, blocky docks). Me 262 merged `019a754` (DeepSeek, 2 rounds; gear-track gap follow-up). Rivers round 1 merged `fac85ad` (Sol, 289 credits; rebuilt Meuse pack `water-champagne-lorraine-1944` installed locally, backup kept). Render-stall monitors merged `9686e19` (pipeline compilation ruled out; residual 33 ms frames GPU-bound during initial streaming — needs GPU timestamp profiling, open). Bf 109 G-6/K-4 cockpits fixed `8962968` (MAI, 2 rounds, 289 credits). Formation performance merged `6715041` (ERNIE, 2 rounds). Landmarks batch 5 merged `8ba2331` (Sol, 302 credits; installed). Landmark visibility merged `d26dfc1` (Sol, 2 rounds, 692 credits; far silhouettes, precincts incl. obstacle field). Cockpit geometry gate merged `a8b4a04` (MAI, 2 rounds, 391 credits; 2–20 ranked defects per cockpit). Landmarks batch 4 merged `8fbe7e1` (Sol, one pass, 342 credits; bundles installed). Stream-stall merged `f48fefb` (budget + trace + off-thread water; >30 ms frames 16 → 7; 2 orchestrator fixes). Ar 234 merged `53699a1` (DeepSeek, one pass, full gate). Landmarks batch 3 merged `15a3ca6` (Sol, 2 rounds, 625 credits; bundles of 5 regions installed locally, backups in `~/.cache/iron-skies/backup/`); follow-up: generic buildings/trees partly obscure landmarks (needs normal region rebuilds).
 
 **Owner requests, 2026-12-03 (on the list; order of the queue above unchanged):**
 - **Vegetation / forests** — spec 0017 merged `70eb3c3` (low level strong; 3,000 m canopy soft; packs/upload need the owner); real forests over the whole theatre (OSM `landuse=forest`/`natural=wood` plus a

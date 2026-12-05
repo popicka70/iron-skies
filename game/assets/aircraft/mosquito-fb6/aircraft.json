@@ -40,6 +40,7 @@
   "propellerEfficiency": 0.81,
   "idleRpm": 650,
   "maxRpm": 3000,
+  "engineSound": { "layout": "v12", "cylinders": 12, "displacementL": 27.0, "firingOrder": [1, 12, 4, 9, 2, 11, 6, 7, 3, 10, 5, 8], "exhaust": "stubs", "propRatio": 0.477, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [6.39, 8.35], "boostVanes": 16, "shiftM": 3250 },
   "rpmLagSeconds": 1.65,
   "maxManifoldPressureInHg": 66.57,
   "boostLimitSeconds": 300,
@@ -65,6 +66,11 @@
     { "contact": [-7.73, 0, 1.03], "spring": 98000, "damping": 10500, "maxCompression": 0.24,
       "rollingFriction": 0.035, "lateralFriction": 0.65, "braked": false, "steerable": true }
   ],
+  "trim": {
+    "elevator": true,
+    "aileron": true,
+    "rudder": true
+  },
   "trimElevatorAuthority": 0.30,
   "trimAileronAuthority": 0.12,
   "trimRudderAuthority": 0.24,

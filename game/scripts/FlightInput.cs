@@ -23,12 +23,27 @@ public enum FlightAction
     RadiatorDown,
     TrimUp,
     TrimDown,
+    TrimAileronLeft,
+    TrimAileronRight,
+    TrimRudderLeft,
+    TrimRudderRight,
+    TrimReset,
     Camera,
     Extinguish,
     Feather,
     Release,
     Jettison,
     Reset,
+}
+
+[Flags]
+public enum FlightModifiers
+{
+    None = 0,
+    Shift = 1,
+    Ctrl = 2,
+    Alt = 4,
+    Meta = 8,
 }
 
 public static class FlightInput
@@ -51,6 +66,11 @@ public static class FlightInput
         [FlightAction.RadiatorDown] = Key.K,
         [FlightAction.TrimUp] = Key.Period,
         [FlightAction.TrimDown] = Key.Comma,
+        [FlightAction.TrimAileronRight] = Key.Period,
+        [FlightAction.TrimAileronLeft] = Key.Comma,
+        [FlightAction.TrimRudderRight] = Key.Period,
+        [FlightAction.TrimRudderLeft] = Key.Comma,
+        [FlightAction.TrimReset] = Key.Z,
         [FlightAction.Camera] = Key.C,
         [FlightAction.Extinguish] = Key.X,
         [FlightAction.Feather] = Key.J,
@@ -62,6 +82,15 @@ public static class FlightInput
     };
 
     private static readonly Dictionary<FlightAction, Key> Keys = new();
+    private static readonly Dictionary<FlightAction, FlightModifiers> Modifiers = new();
+
+    private static readonly Dictionary<FlightAction, FlightModifiers> DefaultModifiers = new()
+    {
+        [FlightAction.TrimAileronLeft] = FlightModifiers.Shift,
+        [FlightAction.TrimAileronRight] = FlightModifiers.Shift,
+        [FlightAction.TrimRudderLeft] = FlightModifiers.Ctrl,
+        [FlightAction.TrimRudderRight] = FlightModifiers.Ctrl,
+    };
 
     static FlightInput()
     {
@@ -73,19 +102,28 @@ public static class FlightInput
     public static Key Get(FlightAction action) =>
         Keys.TryGetValue(action, out Key key) ? key : Key.None;
 
-    public static void Set(FlightAction action, Key key)
+    public static FlightModifiers GetModifiers(FlightAction action) =>
+        Modifiers.TryGetValue(action, out FlightModifiers modifiers)
+            ? modifiers
+            : FlightModifiers.None;
+
+    public static void Set(FlightAction action, Key key,
+        FlightModifiers modifiers = FlightModifiers.None)
     {
         if (key != Key.None)
         {
             Keys[action] = key;
+            Modifiers[action] = modifiers;
         }
     }
 
-    public static FlightAction? Find(FlightAction except, Key key)
+    public static FlightAction? Find(
+        FlightAction except, Key key, FlightModifiers modifiers)
     {
         foreach ((FlightAction action, Key bound) in Keys)
         {
-            if (action != except && bound == key)
+            if (action != except && bound == key
+                && GetModifiers(action) == modifiers)
             {
                 return action;
             }
@@ -97,9 +135,14 @@ public static class FlightInput
     public static void ResetDefaults()
     {
         Keys.Clear();
+        Modifiers.Clear();
         foreach ((FlightAction action, Key key) in Defaults)
         {
             Keys[action] = key;
+            Modifiers[action] = DefaultModifiers.TryGetValue(
+                action, out FlightModifiers modifiers)
+                ? modifiers
+                : FlightModifiers.None;
         }
     }
 
@@ -113,6 +156,11 @@ public static class FlightInput
             if (Enum.IsDefined(typeof(Key), (long)code))
             {
                 Keys[action] = (Key)code;
+                int modifierCode = (int)config.GetValue(
+                    "keys", $"{action}_modifiers", (int)Modifiers[action]);
+                const int knownModifiers = (int)(FlightModifiers.Shift
+                    | FlightModifiers.Ctrl | FlightModifiers.Alt | FlightModifiers.Meta);
+                Modifiers[action] = (FlightModifiers)(modifierCode & knownModifiers);
             }
         }
     }
@@ -122,17 +170,51 @@ public static class FlightInput
         foreach ((FlightAction action, Key key) in Keys)
         {
             config.SetValue("keys", action.ToString(), (int)key);
+            config.SetValue(
+                "keys", $"{action}_modifiers", (int)GetModifiers(action));
         }
     }
 
     public static bool Pressed(FlightAction action) =>
-        Input.IsPhysicalKeyPressed(Get(action));
+        Input.IsPhysicalKeyPressed(Get(action))
+        && CurrentModifiers() == GetModifiers(action);
 
     public static string KeyName(FlightAction action)
     {
         Key key = Get(action);
         string text = OS.GetKeycodeString(key);
-        return string.IsNullOrEmpty(text) ? key.ToString() : text;
+        if (string.IsNullOrEmpty(text))
+        {
+            text = key.ToString();
+        }
+
+        FlightModifiers modifiers = GetModifiers(action);
+        string prefix = "";
+        if (modifiers.HasFlag(FlightModifiers.Ctrl)) prefix += "Ctrl+";
+        if (modifiers.HasFlag(FlightModifiers.Shift)) prefix += "Shift+";
+        if (modifiers.HasFlag(FlightModifiers.Alt)) prefix += "Alt+";
+        if (modifiers.HasFlag(FlightModifiers.Meta)) prefix += "Meta+";
+        return prefix + text;
+    }
+
+    public static FlightModifiers ModifiersFor(InputEventKey key)
+    {
+        FlightModifiers modifiers = FlightModifiers.None;
+        if (key.ShiftPressed) modifiers |= FlightModifiers.Shift;
+        if (key.CtrlPressed) modifiers |= FlightModifiers.Ctrl;
+        if (key.AltPressed) modifiers |= FlightModifiers.Alt;
+        if (key.MetaPressed) modifiers |= FlightModifiers.Meta;
+        return modifiers;
+    }
+
+    private static FlightModifiers CurrentModifiers()
+    {
+        FlightModifiers modifiers = FlightModifiers.None;
+        if (Input.IsPhysicalKeyPressed(Key.Shift)) modifiers |= FlightModifiers.Shift;
+        if (Input.IsPhysicalKeyPressed(Key.Ctrl)) modifiers |= FlightModifiers.Ctrl;
+        if (Input.IsPhysicalKeyPressed(Key.Alt)) modifiers |= FlightModifiers.Alt;
+        if (Input.IsPhysicalKeyPressed(Key.Meta)) modifiers |= FlightModifiers.Meta;
+        return modifiers;
     }
 
     public static string Label(FlightAction action) => action switch
@@ -153,6 +235,11 @@ public static class FlightInput
         FlightAction.RadiatorDown => "Radiator close",
         FlightAction.TrimUp => "Trim nose up",
         FlightAction.TrimDown => "Trim nose down",
+        FlightAction.TrimAileronLeft => "Trim roll left",
+        FlightAction.TrimAileronRight => "Trim roll right",
+        FlightAction.TrimRudderLeft => "Trim yaw left",
+        FlightAction.TrimRudderRight => "Trim yaw right",
+        FlightAction.TrimReset => "Reset all trim",
         FlightAction.Camera => "Camera",
         FlightAction.Extinguish => "Extinguish fire",
         FlightAction.Feather => "Feather damaged engine",

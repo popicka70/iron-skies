@@ -10,10 +10,17 @@
 #
 # Needs a renderer. Uses xvfb-run when present, otherwise $DISPLAY; exits 0
 # with a "skipped" message when neither is available (e.g. a minimal CI box).
+# Windowed runs: take /tmp/iron-skies-gpu.lock around the invocation.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
+
+# Isolated Godot user-data (build/tool-profiles/...): the run must not read or
+# rewrite the developer's settings.cfg. The aircraft is passed explicitly
+# below; everything else uses the built-in defaults, never saved settings.
+source "$root/tools/lib/godot_profile.sh"
+isolate_godot_profile cockpit_smoke_test
 
 aircraft="${1:-spitfire-mk9}"
 log="$(mktemp)"
@@ -64,6 +71,9 @@ case "$aircraft" in
   p47d-25) hero="P-47D-25" ;;
   typhoon-1b) hero="Typhoon Mk Ib" ;;
   tempest-v) hero="Tempest V" ;;
+  me262-a1a) hero="Me 262 A-1a" ;;
+  p38j) hero="P-38J-25" ;;
+  mosquito-fb6) hero="Mosquito FB VI" ;;
 esac
 if [ -n "$hero" ]; then
   if ! grep -Fq "[cockpit] $hero 3D panel active" "$log" \

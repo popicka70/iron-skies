@@ -42,6 +42,8 @@ public static class ReplayCodec
     private static ReadOnlySpan<byte> Magic => "ISRP"u8;
     private const byte Version1 = 1;
     private const byte Version2 = 2;
+    private const byte Version3 = 3;
+    private const byte Version4 = 4;
 
     public static byte[] Encode(ReplayData replay)
     {
@@ -54,7 +56,7 @@ public static class ReplayCodec
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         writer.Write(Magic);
-        writer.Write(hasEngines ? Version2 : Version1);
+        writer.Write(hasEngines ? Version4 : Version3);
         writer.Write(replay.AircraftId);
         writer.Write(replay.Dt);
         writer.Write(replay.InitialHealth);
@@ -117,7 +119,8 @@ public static class ReplayCodec
             }
 
             byte version = reader.ReadByte();
-            if (version != Version1 && version != Version2)
+            if (version != Version1 && version != Version2
+                && version != Version3 && version != Version4)
             {
                 return false;
             }
@@ -135,7 +138,7 @@ public static class ReplayCodec
             }
 
             var frames = new Controls[count];
-            EngineControlFrame[][]? engineFrames = version == Version2
+            EngineControlFrame[][]? engineFrames = version == Version2 || version == Version4
                 ? new EngineControlFrame[count][]
                 : null;
             for (int i = 0; i < count; i++)

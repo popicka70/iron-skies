@@ -122,6 +122,8 @@ public sealed partial class MultiplayerMain : Node3D
     private double _flapTarget;
     private double _gearTarget = 1.0;
     private double _trimElevator;
+    private double _trimAileron;
+    private double _trimRudder;
     private double _radiator = 0.5;
     private bool _fire;
     private bool _release;
@@ -306,7 +308,7 @@ public sealed partial class MultiplayerMain : Node3D
                 headlessSteps++;
             }
 
-            _client?.SendControls(aiControls, delta, _lastSnapshotTick, hasStores: false);
+            _client?.SendControls(aiControls, delta, _lastSnapshotTick);
             return;
         }
 
@@ -340,20 +342,18 @@ public sealed partial class MultiplayerMain : Node3D
             steps++;
         }
 
-        _client?.SendControls(
-            controls, delta, _lastSnapshotTick,
-            hasStores: _localSim.Stores.RemainingStores > 0);
+        _client?.SendControls(controls, delta, _lastSnapshotTick);
 
         UpdateRenderOrigin();
         _playerVisual.GlobalTransform = SimBridge.ToGodot(
             _localSim.State.Orientation, _localSim.State.Position,
             _renderOrigin);
-        _playerVisual.UpdateFrom(_localSim, delta);
+        _playerVisual.UpdateFrom(_localSim, delta, controls);
         _storeVisual?.Update(
             _localSim, _playerVisual.GlobalTransform, _renderOrigin, delta,
             _storeHud.StationRemaining);
         _playerSmoke.Update(_localSim.Damage.Smoke, _localSim.Damage.Fire);
-        _audio.UpdateFrom(_localSim, _throttle);
+        _audio.UpdateFrom(_localSim, _throttle, _cameraMode == CameraMode.Cockpit);
         _terrain.SetFocus(SimBridge.ToGodot(_localSim.State.Position));
         ulong osmStart = Time.GetTicksUsec();
         _osm.SetFocus(
@@ -507,6 +507,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
         if (!_headlessClient)
         {
+            _audio.Configure(_definition, HasFlag("--legacy-engine-audio"));
             _playerVisual.Visible = true;
             _storeVisual = new StoreVisual();
             _storeVisual.Build(_loadout, StoreCatalog.Catalogue, _definition.Id);
@@ -920,7 +921,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         _audio = new EngineAudio();
         AddChild(_audio);
-        _audio.Build();
+        _audio.Build(HasFlag("--profile-engine-audio"));
 
         _combat = new CombatVisual();
         _combat.Build();
@@ -1136,13 +1137,37 @@ public sealed partial class MultiplayerMain : Node3D
 
         _prevGear = gearKey;
 
-        double trimDelta = (FlightInput.Pressed(FlightAction.TrimUp) ? 1.0 : 0.0)
+        bool trimReset = FlightInput.Pressed(FlightAction.TrimReset)
+            || HotasInput.JustPressed(HotasButton.TrimReset);
+        double trimElevatorDelta = (FlightInput.Pressed(FlightAction.TrimUp) ? 1.0 : 0.0)
             - (FlightInput.Pressed(FlightAction.TrimDown) ? 1.0 : 0.0)
             + (HotasInput.Pressed(HotasButton.TrimUp) ? 1.0 : 0.0)
             - (HotasInput.Pressed(HotasButton.TrimDown) ? 1.0 : 0.0);
-        _trimElevator = HotasInput.IsAxisAvailable(HotasAxis.TrimElevator)
+        double trimAileronDelta =
+            (FlightInput.Pressed(FlightAction.TrimAileronRight) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.TrimAileronLeft) ? 1.0 : 0.0)
+            + (HotasInput.Pressed(HotasButton.TrimAileronRight) ? 1.0 : 0.0)
+            - (HotasInput.Pressed(HotasButton.TrimAileronLeft) ? 1.0 : 0.0);
+        double trimRudderDelta =
+            (FlightInput.Pressed(FlightAction.TrimRudderRight) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.TrimRudderLeft) ? 1.0 : 0.0)
+            + (HotasInput.Pressed(HotasButton.TrimRudderRight) ? 1.0 : 0.0)
+            - (HotasInput.Pressed(HotasButton.TrimRudderLeft) ? 1.0 : 0.0);
+        _trimElevator = trimReset ? 0.0
+            : HotasInput.IsAxisAvailable(HotasAxis.TrimElevator)
             ? HotasInput.GetAxis(HotasAxis.TrimElevator)
-            : Mathf.Clamp(_trimElevator + trimDelta * 0.6 * PhysicsDt, -1.0, 1.0);
+            : Mathf.Clamp(
+                _trimElevator + trimElevatorDelta * 0.6 * PhysicsDt, -1.0, 1.0);
+        _trimAileron = trimReset ? 0.0
+            : HotasInput.IsAxisAvailable(HotasAxis.TrimAileron)
+            ? HotasInput.GetAxis(HotasAxis.TrimAileron)
+            : Mathf.Clamp(
+                _trimAileron + trimAileronDelta * 0.6 * PhysicsDt, -1.0, 1.0);
+        _trimRudder = trimReset ? 0.0
+            : HotasInput.IsAxisAvailable(HotasAxis.TrimRudder)
+            ? HotasInput.GetAxis(HotasAxis.TrimRudder)
+            : Mathf.Clamp(
+                _trimRudder + trimRudderDelta * 0.6 * PhysicsDt, -1.0, 1.0);
 
         bool cameraKey = FlightInput.Pressed(FlightAction.Camera)
             || HotasInput.Pressed(HotasButton.Camera);
@@ -1205,6 +1230,8 @@ public sealed partial class MultiplayerMain : Node3D
             Brake: _brake,
             Radiator: _radiator,
             TrimElevator: _trimElevator,
+            TrimAileron: _trimAileron,
+            TrimRudder: _trimRudder,
             Mixture: HotasInput.IsAxisAvailable(HotasAxis.Mixture)
                 ? HotasInput.GetAxis(HotasAxis.Mixture) : 0.85,
             Fire: _fire,
@@ -1396,8 +1423,17 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_cameraMode == CameraMode.Cockpit)
         {
-            Vector3 eye = position + up * (heroCockpit ? 0.72f : 0.66f)
-                + basis.Z * (heroCockpit ? 0.05f : -0.05f);
+            Vector3 eyeOffset = (heroCockpit, _localSim.Definition.Id) switch
+            {
+                (true, "me262-a1a") => new(0, FighterCockpit.Me262EyeHeight, FighterCockpit.Me262EyeAft),
+                (true, "p38j") => FighterCockpit.LightningEye,
+                (false, "p38j") => new(0, 0.70f, -0.25f),
+                (true, "mosquito-fb6") => FighterCockpit.MosquitoEye,
+                (false, "mosquito-fb6") => new(-0.24f, 0.87f, -1.17f),
+                (true, _) => new(0, 0.72f, 0.05f),
+                _ => new(0, 0.66f, -0.05f),
+            };
+            Vector3 eye = position + basis * eyeOffset;
             Basis look = basis.Rotated(Vector3.Up, _lookYaw);
             look = look.Rotated(look.X, _lookPitch);
             _camera.GlobalTransform = new Transform3D(look, eye);
@@ -1457,6 +1493,13 @@ public sealed partial class MultiplayerMain : Node3D
             .Append(" ft\n");
         _hudText.Append("Health    ").Append(_localSim.Health.ToString("F0")).Append("   ")
             .Append(_localSim.Telemetry.OnGround ? "ON GROUND" : "AIRBORNE").Append('\n');
+        _hudText.Append("Trim      E ")
+            .Append(FormatTrim(_localSim.Definition.Trim.Elevator, _trimElevator))
+            .Append("  A ")
+            .Append(FormatTrim(_localSim.Definition.Trim.Aileron, _trimAileron))
+            .Append("  R ")
+            .Append(FormatTrim(_localSim.Definition.Trim.Rudder, _trimRudder))
+            .Append('\n');
         _storeHud.AppendTo(_hudText);
 
         DamageModel damage = _localSim.Damage;
@@ -1503,7 +1546,7 @@ public sealed partial class MultiplayerMain : Node3D
                 .Append(": ").Append(remote.Current.Health.ToString("F0")).Append("   ");
         }
 
-        _hudText.Append("\n\nW/S throttle  Space fire  C view  F flaps  G gear  B brakes  T release  Y jettison");
+        _hudText.Append("\n\nW/S throttle  Space fire  C view  F flaps  G gear  B brakes  E trim ,/.  A trim Shift+,/.  R trim Ctrl+,/.  Z reset  T release  Y jettison");
         _hud.Text = _hudText.ToString();
 
         bool dead = _localSim.Health <= 0.0;
@@ -1513,6 +1556,9 @@ public sealed partial class MultiplayerMain : Node3D
             _message.Text = "SHOT DOWN — respawning";
         }
     }
+
+    private static string FormatTrim(bool fitted, double value) =>
+        fitted ? value.ToString("+0.00;-0.00;0.00") : "—";
 
     private async void CaptureScreenshot(string path)
     {

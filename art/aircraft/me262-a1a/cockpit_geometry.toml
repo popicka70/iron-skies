@@ -1,0 +1,31 @@
+aircraft = "me262-a1a"
+
+[exterior]
+canopy_objects = ["Canopy"]
+hull_objects = ["ExteriorSkin", "Canopy", "CanopySkirt*"]
+
+[glazing]
+objects = ["HoodPane", "ArmourPane"]
+internal_objects = ["ArmourPane"]
+mount_objects = ["Armour rebate"]
+
+[frames]
+objects = ["Inner *", "Armour rebate"]
+internal_mounts = { "Armour rebate" = "ArmourPane" }
+
+[floating]
+detail_objects = ["Screw head*", "Recessed slot*", "Needle*", "*glass*", "Lock", "Power", "Starter", "Trim", "Sight", "Charging", "Rocket", "Electrical", "FuelLegend", "PressureLegend"]
+whitelist = { "ArmourPane" = "planar 90 mm windscreen inner face carried along all edges by the measured Armour rebate; centre cannot touch the rebate", "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting" }
+
+[skin]
+intrusion_objects = ["ExteriorSkin"]
+# Pilot's occupied space, excluding the tapered sill beyond the liner.
+intrusion_box = { min_m = [-0.264, -0.86, -0.16], max_m = [0.264, 0.166, 0.603] }
+penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting" }
+
+[pilot]
+eye_m = [0.0, -0.56, 0.747]
+windscreen_bow_z_m = 0.805
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*Crackle*", "*Blind*"]

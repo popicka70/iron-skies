@@ -21,6 +21,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
+from check_cockpit_parts import geometry_hash  # noqa: E402
 from cockpit_geometry.checks import check_geometry  # noqa: E402
 from cockpit_geometry.config import load_config  # noqa: E402
 from cockpit_geometry.mesh import Mesh, authored_parts  # noqa: E402
@@ -30,6 +31,9 @@ from cockpit_geometry.report import print_table, ranked_defects, write_json  # n
 AIRCRAFT = (
     "spitfire-mk9", "spitfire-mk14", "tempest-v", "bf109-g6", "bf109-k4",
     "fw190-a8", "fw190-d9", "p51d-25", "p47d-25", "typhoon-1b",
+    "me262-a1a",
+    "p38j",
+    "mosquito-fb6",
 )
 
 
@@ -303,11 +307,23 @@ def main() -> None:
     aircraft = options.aircraft
     model = ROOT / "game/assets/aircraft" / aircraft / "model"
     exterior_path = options.exterior or model / f"{aircraft}_lod0.glb"
-    cockpit_path = options.cockpit or model / f"{aircraft}_cockpit.glb"
+    # The shipped cockpit GLB carries no _PART_ID. The gate reads the gate-only
+    # copy under build/cockpit_parts/ (which keeps the attribute) and cross-checks
+    # that it describes exactly the same POSITION/index geometry as the shipped
+    # player GLB, so every measurement below applies to what players load.
+    cockpit_path = options.cockpit or ROOT / "build/cockpit_parts" / f"{aircraft}_cockpit.glb"
+    shipped_path = model / f"{aircraft}_cockpit.glb"
     config_path = options.config or ROOT / "art/aircraft" / aircraft / "cockpit_geometry.toml"
-    for path in (exterior_path, cockpit_path, config_path):
+    for path in (exterior_path, cockpit_path, shipped_path, config_path):
         if not path.is_file():
             raise SystemExit(f"missing {path}")
+    gate_hash, _ = geometry_hash(cockpit_path)
+    shipped_hash, _ = geometry_hash(shipped_path)
+    if gate_hash != shipped_hash:
+        raise SystemExit(
+            f"{aircraft}: gate copy geometry != shipped GLB "
+            f"({gate_hash} != {shipped_hash}); rebuild the cockpit first"
+        )
     config = load_config(config_path)
     if options.max_mm is not None:
         config.setdefault("thresholds", {})["glazing_mm"] = options.max_mm
@@ -321,8 +337,8 @@ def main() -> None:
     exterior = extract(exterior_names)
     cockpit_names = import_glb(cockpit_path)
     cockpit = extract(cockpit_names)
-    parts_path = cockpit_path.with_name(
-        cockpit_path.name.replace(".glb", "_parts.json"))
+    parts_path = shipped_path.with_name(
+        shipped_path.name.replace(".glb", "_parts.json"))
     registry = {}
     if parts_path.is_file():
         with parts_path.open("r", encoding="utf-8") as stream:

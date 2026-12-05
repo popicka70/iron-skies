@@ -90,6 +90,23 @@ IoU ≥ 0.93 · **3** paint scheme(s) as data · **4** LODs + damage · **5** FD
 | W2-14 | `a20g` | Douglas A-20G Havoc / Boston | Allied | attack bomber | B | x | x | x | x |  | x | n/a | x | Built on `feature/0011-a20g` (all eight columns prepared; orchestrator ticks). Drawing: both masks are the public-domain USAAF **AN 01-40AL-2 (1943)** general arrangement, side p4 Figure 9 and plan p5 Figure 10 (131/100 px/m), committed with `.LICENSE` files; the earlier pass's FM 30-30 A-20A card is retired as a mask source. The flood fill is sealed by erasing the page frame, the dimension/extension lines that closed pockets above the wing and rear fuselage, the gear, labels and halftone bands, and by re-inking four real scan breaks; no typed polygon. The target **A-20G-20-DO** deltas (six fixed .50 nose guns, Martin 250CE turret, 6 in wider upper fuselage, taller fin) are built from the published arrangement; the longer nose is the documented horizontal stretch. **IoU: side 0.934 (outline mean 7.1 cm), top 0.936 (0.924 raw, mean 24.0 cm)**. Both pass 0.93. The top uses two `exclude_regions_m` bands over the propeller/spinner discs only (1.0 x 3.65 m at each nacelle, applied to both silhouettes); the earlier 0.924 was the raw figure. The plan's port tailplane still carries a sealed elevator pocket in the mask that the model fills, so the mask understates the score. The turret is counted (raw = banded to 0.001). Origin at a stated **25 % MAC** (M.A.C. 2.546 m, AN wing LE s 4.70, s_CoG 5.36); the tier-B visual origin is now the sim CoG in the vertical axis too: `engines[].positionM.z = -0.835` puts the thrust line 0.835 m above the CoG, the visual prop-hub axis is +0.6246 m, and the mesh is shifted +0.2104 m so origin = CoG (engine z unchanged). Gear contacts re-seated from z 2.24 to 2.03 (wheel bottoms at -2.03 m in Blender); mains s 5.70 (-0.34 m), nose s 1.74 (+3.62 m), nose spring 120 kN/m, level tricycle stance, `A20g_SettlesLevelOnItsTricycleGear` and `GearSupportTests` pass. Fuselage 1.40 m wide, fin 0.28 m x 2.60 m (0.08-0.11 m airfoil), 17,448 tris, GLB 7.14 MB, packed textures 6.3 MB. Paint unchanged and accepted: **A-20G-35-DO 43-9701, 5H-H, 668th BS/416th BG, 9th AF, summer 1944** - OD 41 over NG 43, white 5H ahead / H aft of the star, fin serial 39701, star-and-bar, full-wrap June 1944 invasion stripes and the 416th white fin stripe (416th.com/Roger Freeman photograph). Two R-2600-23: 539.7 km/h at 3,780 m (-1.1 % vs 339 mph), climb 6.79 m/s (+2.9 % vs 1,300 ft/min), stall 160.8 km/h (+2.0 % vs 98 mph), one-engine-out bounded. The separate -23 take-off rating is 1,600 bhp / 2,400 rpm (the 1,700 hp figure belongs to later/other R-2600 subtypes); the 10,944 kg flaps-up harness now rotates at 49.2 m/s to an 8° target; sustained lift-off is **859 m / 59.6 m/s** and the 15 m gate is **1,181 m / 33 s / 67.7 m/s**. **Column 5 remains open:** no public weight/flap-matched A-20G run is available, and sustained lift-off is +21.1 % above the published ~110 mph (49.2 m/s) pilot account after the nose-leg blocker was removed (lesson 38). Column 6: six pilot-fired nose .50s, 350 rpg; turret/tunnel guns wait for S2; `loadouts.json` adds the cited 4 x 500 lb internal bay only. Column 7 n/a (tier B). The AN drawing's fin-to-ground height is 5.74 m; the sheet prints the 82 in fuselage height and 82 1/2 in ref-line-to-ground but no overall height, and the published 17 ft 7 in (5.36 m) is 0.38 m shorter. The variant-matched GA side view governs the shape: cutting the fin 0.38 m to reach 5.36 m drops the side IoU from 0.934 to 0.916 (0.930 at a 0.10 m cut), so the published figure cannot govern without failing the silhouette gate; the CoG shift is a pure translation and does not change height. Remaining: the plan's port elevator mask pocket, a primary matching-weight/flap take-off table, and the take-off harness. |
 | W2-15 | `b25j` | North American B-25J Mitchell | Allied | medium bomber | B | x | x | x | x | x | x | n/a | x | **Built on `feature/0011-b25j` (columns 1–6 and 8; 7 n/a tier B).** Drawing: Wikimedia Commons **CC0 1.0** B-25J three-view (MLWatts, 2012), committed with `.LICENSE` and a 300 dpi raster; the public-domain USAAF **AN 01-60GE-1** (revised 25 December 1944) is the variant/fit cross-check (glazed nose, forward Bendix turret, waist windows, Bell tail turret; 44.3 in Hg take-off setting). Masks are flood fills of the drawing's own lines (no typed polygon; a separate plan clean source erases the side view and the front view's truncated port wing, lesson 20). Side measured level (no `rotate_deg`) but vertically compressed: `span_m 4.06` restores the published 4.98 m height (lesson 29), confirmed by the front view and the detached wheel circles. **IoU side 0.944, top 0.946**, front 0.291 reported only (the front draws the prop discs as closed circles and the gear down). Fuselage 1.94 m, gull wing (4.5° inboard to the ±2.85 m nacelle axes, flat outboard), twin thin fins on the 3.40 m half-span tailplane tips (0.10 m), nacelles 1.35 m, dorsal turret 1.20 m, tail turret 1.00 m. Origin at a stated **25 % MAC** (MAC 2.79 m, LE s 5.01, s_CoG 5.71) — tier B, no cockpit camera; mains s 6.22 under the nacelles, nose s 1.48, level tricycle stance, published height 4.99 m. LOD0 23,356 tris, GLB 6.6 MB, packed textures 5.9 MB, bundle 18 MB (including extracted copies and masters); LOD1/2 and impostor built. The glazed-nose bottom curve is anchored through the whole nose (the detached nose-gear door run at s 1.70 is windowed) so the sill has no 0.17 m pchip step. Paint: **RAF Mitchell III HD358 NO-J, No. 320 (Netherlands) Sqn RAF, 2nd TAF, B.58 Melsbroek, February 1945** — Ocean Grey/Dark Green over Medium Sea Grey, Type C1/C roundels, Type A fin flash, **serial HD358 on the rear fuselage aft of the roundel and ahead of the tailplane leading edge, both sides (IWM CH 20598, 320 Sqn Mitchell II FR209)**, 320 Sqn orange triangle, no invasion stripes; a same-colour code outline closes the Black Ops One stencil slot in O so NO reads NO, not NQ. FDM: two R-2600-92 on the drawn axes, 15,200 kg (33,510 lb); **435.3 km/h at 3,960 m (438 published, −0.6 %), climb 5.52 m/s (5.64, −2.1 %), clean stall 199.2 km/h (200.5, −0.6 %)**, one-engine-out bounded. Column 6: four pilot-fired package guns + one fixed nose gun (300 rpg); flexible nose gun, turrets and bombs wait for S2/S5. **Column 5 remains passed:** the closed-loop harness now uses the B-25J Characteristics Summary's 97 kt / flaps-down configuration: sustained lift-off is 782 m / 56.5 m/s and the 15 m gate is 1,179 m / 32 s / 62.5 m/s at 15,200 kg. The run is 7.9 % below the 4,200 ft (1,280 m) at 35,000 lb reference; the speed itself remains 13.2 % high and is reported rather than hidden. Follow-ups: stance/CoG citation (T.O. 01-1B-40 unavailable), AI bomber mission (S5/S6). Orchestrator review: two rounds (serial clipped at the fin edge and moved to the rear fuselage per IWM CH 20598, closed stencil O, smoothed nose sill). |
 
+**W2-07 column 7 review (2026-12-05):** The fallback-only state recorded
+above has been superseded on the worker branch by the W.Nr. 500071 / R7
+hero cockpit (`452cedb`, `b98726e`). See [spec 0016](0016-photoreal-cockpits.md#me-262-a-1a--2026-12-05)
+and the [pilot-eye review](../media/cockpits/me262/README.md). Column 7
+stays open for the orchestrator after the owner's look.
+
+**W2-04 column 7 review (2026-12-05):** The P-38J-25 now has an
+[AN 01-75FF-1-based hero cockpit](0016-photoreal-cockpits.md#p-38j-25--2026-12-05)
+with a twin-Allison panel, an open wheel and N-3B reflector. The geometry gate
+reports zero defects. Column 7 stays open for the owner's look.
+
+**W2-03 column 7 review (2026-12-05):** The Mosquito FB VI now has an
+[A.P. 2019E-based hero cockpit](0016-photoreal-cockpits.md#mosquito-fb-vi--2026-12-05)
+with a left pilot station, separate right navigator station, flat fighter
+windscreen and twin-Merlin instruments. The geometry gate reports zero defects.
+Column 7 stays open for the owner's look.
+
 ### Wave 3 — Eastern Front and Mediterranean
 
 | # | Id | Aircraft | Side | Role | Tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Notes |
@@ -213,31 +230,32 @@ Rejected round-2 ground-roll experiment (historical comparison):
 | B-26B | 1,210 m / 35 s | 1,210 m / 35 s |
 | C-47 | 720 m / 28 s | 720 m / 28 s |
 
-Shared contact and pilot, measured to 15 m AGL while climbing at rotation speed or above.
-Completion ticks and physical state hashes matched in all 41 runs (10 each for
-the Bf 109 and Ju 88, three each for the other types). The traced run for every
-type recorded zero tunnel corrections:
+Shared contact and pilot, measured to 15 m AGL while climbing at rotation speed or above,
+with `--takeoff-test --aircraft <id> --start-location airfield`. An earlier 41-run
+campaign (10 each for the Bf 109 and Ju 88, three each for the other types)
+established the takeoff test as deterministic, with zero tunnel corrections in
+every traced run. Re-measured on this branch (2026-12-05):
 
 | Aircraft | Distance | Completion tick | Physical state hash |
 | --- | ---: | ---: | --- |
-| Spitfire Mk IX | 686 m | 5428 | `A0E1D7AC00984729` |
-| P-51D | 707 m | 5011 | `532FBD92BACA240D` |
-| Bf 109 G-6 | 805 m | 5931 | `81CA34F8A568D670` |
-| Fw 190 A-8 | 1,154 m | 6700 | `E9F2358BF5616AB9` |
-| P-47D | 1,170 m | 7894 | `D2CDB1D33B56EFF0` |
-| Typhoon Mk Ib | 880 m | 5656 | `55D01D05B9655A49` |
-| Ju 88 A-4 | 1,170 m | 7686 | `CE49AC1CCCA52746` |
-| B-26B | 1,179 m | 8487 | `2E56221098CA3E4B` |
-| C-47 | 760 m | 7283 | `3718AA3790584DA7` |
+| Spitfire Mk IX | 612 m | 5136 | `CA807B7A96EA1777` |
+| P-51D | 600 m | 4623 | `AE27AF53C150EA0C` |
+| Bf 109 G-6 | 728 m | 5713 | `B470DA1E689D109F` |
+| Fw 190 A-8 | 812 m | 5658 | `6BA142A66946809B` |
+| P-47D | 1,169 m | 8068 | `70A87CAE539A105F` |
+| Typhoon Mk Ib | 647 m | 4948 | `785DDC72173EC74A` |
+| Ju 88 A-4 | 929 m | 6867 | `9ADFD74070286FC4` |
+| B-26B | 1,177 m | 8560 | `541A8F1CC69A85A7` |
+| C-47 | 695 m | 6927 | `8B52DE5F6476BD44` |
 
-The old P-47 result was a below-rotation-speed hop (40.8 m/s with a 45 m/s
-rotation gate, 29° bank). The Fw 190 and Typhoon crossed the threshold at 65°
-and 44° bank, respectively, and are not comparable wings-level takeoffs.
-The Spitfire briefly reached 47° but recovered to 6° at the gate; the P-51,
-B-26B and C-47 also reached it while climbing above rotation speed. Their
-distance differences against the latest legacy references are not waived:
-Spitfire −17.5 %, P-51 −12.5 %, B-26B −2.6 % (though within 0.4 % of its
-older 1,175 m result), and C-47 +5.6 %.
+The original campaign's P-47 result was a below-rotation-speed hop (40.8 m/s
+with a 45 m/s rotation gate, 29° bank). The Fw 190 and Typhoon crossed the
+threshold at 65° and 44° bank, respectively, and are not comparable
+wings-level takeoffs. The Spitfire briefly reached 47° but recovered to 6° at
+the gate; the P-51, B-26B and C-47 also reached it while climbing above
+rotation speed. The campaign's distance differences against the then-latest
+legacy references were not waived: Spitfire −17.5 %, P-51 −12.5 %, B-26B
+−2.6 % (though within 0.4 % of its older 1,175 m result), and C-47 +5.6 %.
 
 ## Risks and decisions
 

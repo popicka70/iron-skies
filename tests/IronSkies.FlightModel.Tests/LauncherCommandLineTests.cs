@@ -10,6 +10,7 @@ public sealed class LauncherCommandLineTests
     [InlineData("--perf-box")]
     [InlineData("--structures-test")]
     [InlineData("--forests-test")]
+    [InlineData("--trim-test")]
     [InlineData("--warmup-test")]
     [InlineData("--record")]
     [InlineData("--replay")]

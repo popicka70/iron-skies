@@ -47,6 +47,7 @@
   "propwashLiftFactor": 0.0,
   "idleRpm": 3000,
   "maxRpm": 8700,
+  "engineSound": { "layout": "jet", "compressorStages": 8, "turbineStages": 1, "compressorBlades": 32, "turbineBlades": 61 },
   "rpmLagSeconds": 2.0,
   "maxManifoldPressureInHg": 36,
   "boostLimitSeconds": 300,
@@ -98,6 +99,11 @@
       "jetFlameoutThrottleRatePerSec": 0.5
     }
   ],
+  "trim": {
+    "elevator": true,
+    "aileron": false,
+    "rudder": true
+  },
   "trimElevatorAuthority": 0.3,
   "trimAileronAuthority": 0.1,
   "trimRudderAuthority": 0.22,

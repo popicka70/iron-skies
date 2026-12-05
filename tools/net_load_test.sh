@@ -8,6 +8,12 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
+# Isolated Godot user-data (build/tool-profiles/...): the load-test processes
+# must not read or rewrite the developer's settings.cfg. Clients that need a
+# specific aircraft get it on the command line (--aircraft bf109).
+source "$root/tools/lib/godot_profile.sh"
+isolate_godot_profile net_load_test
+
 clients="${1:-16}"
 port="${2:-7805}"
 workdir="$(mktemp -d)"

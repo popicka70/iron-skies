@@ -16,6 +16,13 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
+# Isolated Godot user-data (build/tool-profiles/...): the frame-time numbers
+# must not depend on — and must not touch — the developer's settings.cfg.
+# The sortie is driven by --air-start/--bandits/--wingmen/--telemetry; the
+# aircraft is the built-in default, never the saved "last aircraft".
+source "$root/tools/lib/godot_profile.sh"
+isolate_godot_profile aircraft_perf_test
+
 runner=()
 if command -v xvfb-run >/dev/null 2>&1; then
   runner=(xvfb-run -a)
