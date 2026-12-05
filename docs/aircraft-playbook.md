@@ -19,7 +19,7 @@ The Fw 190 A-8 (`fw190-a8`) is the reference for a new single-engine fighter:
   6 weapons, 7 cockpit, 8 integration + snapshots.
 - **Do not weaken determinism or physics.** No `System.Math` transcendentals,
   `float`, FMA or parallelism in the sim step. The takeoff test of existing
-  aircraft stays unchanged (Spitfire **686 m** since the 2026-12-03 gear model; was 832 m).
+  aircraft stays unchanged (Spitfire **612 m**; was 832 m before the 2026-12-03 gear model).
 - **CC0/public-domain drawings only** for traced profiles. CC BY-SA is a visual
   reference and needs an owner decision (Bf 109 precedent); unknown licence = stop.
 - **A line drawing is not a recognition silhouette.** The `solid_mask` flood fill
@@ -613,7 +613,7 @@ dotnet test
 python3 -m unittest discover -s tests/python
 python3 tools/check_licenses.py
 godot --headless --path game --import
-godot --headless --path game scenes/Main.tscn -- --takeoff-test          # 686 m
+godot --headless --path game scenes/Main.tscn -- --takeoff-test          # 612 m
 godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft <id>
 ```
 

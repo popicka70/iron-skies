@@ -150,7 +150,7 @@ worker. One draw call replaces the base mesh (low-level draw calls 1,462 → 1,4
 dotnet test
 dotnet build game/IronSkies.Game.csproj
 python3 tools/check_licenses.py
-godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 686 m
+godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 612 m
 godot --headless --path game scenes/Main.tscn -- --mission-test   # landed=1
 ./tools/net_smoke_test.sh 7871
 ```
