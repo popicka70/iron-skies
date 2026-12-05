@@ -1,7 +1,7 @@
 # 0012 — Flight-model realism pass
 
 **Status:** active
-**Updated:** 2026-12-03
+**Updated:** 2026-12-05
 **Area:** flight-model
 
 ## Goal
@@ -130,9 +130,9 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
   the new field is opt-in, so the 832 m takeoff and level-flight tolerances are not
   perturbed by the model change itself. Turning an effect on for a type is a data change
   with its own validation number.
-- **Gust model.** A first-order Gauss–Markov (Ornstein–Uhlenbeck) process is used rather
-  than a full Dryden 2-D spectrum: deterministic, allocation-free, and enough for feel.
-  A full Dryden filter can replace it later without touching the integrator.
+- **Gust model.** Three translational Dryden filters replace the equal-axis
+  Gauss–Markov gust. They model a time series along the flight path, not a shared
+  spatial field or the separate MIL-F-8785C angular gust gradients.
 - **CoG travel is deferred.** Moving the CoG as fuel burns changes gear and aero geometry
   and is out of this pass; only the inertia magnitude is scaled here.
 
@@ -182,7 +182,19 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
    `factor · Σ(T_i / discArea_i)` to the dynamic pressure of the elevator and rudder
    control moments only, summed over the engines whose slipstream reaches the tail (on the
    centreline, |y| ≤ one propeller radius).
-5. Full Dryden 2-D turbulence to replace the Gauss–Markov gust.
+5. **Done:** deterministic three-component Dryden turbulence. The
+   [MIL-F-8785C](https://mil-spec.tpub.com/MIL-F/MIL-F-8785C/index.htm) and
+   [NASA NTRS 20190000875](https://ntrs.nasa.gov/citations/20190000875) spectra
+   give one longitudinal pole and a double pole plus zero on each transverse axis.
+   Bilinear discretization uses `dt = 1/240 s` in game with seeded unit Gaussian
+   white noise. Below 1,000 ft AGL, use the specification's anisotropic scale
+   lengths and horizontal-to-vertical RMS ratio; above 2,000 ft use 1,750 ft
+   and approximate figure 7 RMS curves. Interpolate parameters between the endpoints
+   to retain filter history in the gap. Intensity 1/3, 2/3 and 1 correspond to
+   15/30/45 kt reference winds at 20 ft and the 10^-2/10^-3/10^-5 free-air
+   exceedance curves; weather can vary continuously between levels. Zero skips the
+   filter. The fixed-seed PSD test uses 256 Hann windows and fits all three axes
+   at five frequencies to within 23% at 240 Hz.
 6. A data pass: per-gun `ProjectileMassKg` (+ a propellant-gas recoil factor) and the
    propwash/ground-effect coefficients, each checked against published figures.
 
@@ -299,6 +311,7 @@ which a 2-D table is needed for the steeper rise.
 
 ## Changelog
 
+- 2026-12-05 — remaining work 5: deterministic 240 Hz translational Dryden gust; calm path unchanged.
 - 2026-12-02 — spec created; steps 1–5 planned, step 6 deferred.
 - 2026-12-02 — step 1: wind + Gauss–Markov turbulence; air-relative α/β/q̄/Mach/thrust.
 - 2026-12-02 — step 2: adverse yaw (CnAileron), roll due to rudder (ClRudder), propeller gyroscopic precession (PropellerInertiaKgM2).

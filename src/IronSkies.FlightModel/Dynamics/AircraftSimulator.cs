@@ -33,10 +33,6 @@ public sealed class AircraftSimulator
     private const double WindmillDragCoefficient = 0.12;
     private const double FeatherDragCoefficient = 0.015;
 
-    // Turbulence (spec 0012 step 1): first-order Gauss–Markov gust.
-    private const double GustCorrelationSeconds = 2.0;
-    private const double GustStdAtFullIntensity = 5.0;
-
     private readonly IGroundSurface _ground;
     private Vec3 _lastStepPosition;
     private Quat _lastStepOrientation;
@@ -51,9 +47,7 @@ public sealed class AircraftSimulator
     private double _flapPosition;
     private double _gearPosition = 1.0;
 
-    // Gust state for the first-order Gauss–Markov turbulence model (step 1, spec 0012).
-    private DeterministicRandom _turbulenceRandom;
-    private Vec3 _gustEnu;
+    private DrydenTurbulence _turbulence;
 
     // Total propeller thrust from the previous step, used for the propwash dynamic
     // pressure (step 5, spec 0012). One step of lag at 240 Hz is negligible.
@@ -82,7 +76,7 @@ public sealed class AircraftSimulator
 
     /// <summary>
     /// Turbulence intensity, 0 (smooth) … 1 (severe). Default 0 leaves the simulation
-    /// byte-identical to the pre-spec behaviour. A first-order Gauss–Markov gust is
+    /// byte-identical to the pre-spec behaviour. A three-axis Dryden gust is
     /// added to <see cref="WindVelocityEnu"/>; the noise is seeded, so it is deterministic.
     /// </summary>
     public double TurbulenceIntensity { get; set; }
@@ -93,7 +87,7 @@ public sealed class AircraftSimulator
     /// created, so its gust stream matches the server's copy from the next step on.
     /// </summary>
     public void SetTurbulenceSeed(ulong seed) =>
-        _turbulenceRandom = new DeterministicRandom(seed ^ 0x5DEECE66D5EEDUL);
+        _turbulence = new DrydenTurbulence(seed);
 
     /// <summary>Seeds the gear/flap positions for airborne starts or replay setup.</summary>
     public void SetGearAndFlaps(double gearDown, double flapDown)
@@ -274,7 +268,7 @@ public sealed class AircraftSimulator
 
         _weapons = new WeaponSystem(definition, randomSeed);
         _stores = new StoreSystem(loadout, storeCatalogue);
-        _turbulenceRandom = new DeterministicRandom(randomSeed ^ 0x5DEECE66D5EEDUL);
+        _turbulence = new DrydenTurbulence(randomSeed);
         Health = definition.StructuralHealth;
 
         // Carried stores add mass from the first tick (0 when no loadout, so the
@@ -351,12 +345,8 @@ public sealed class AircraftSimulator
         // aerodynamic angles, dynamic pressure and Mach use the wind-corrected
         // velocity, not the ground velocity. In calm air (the default) this is
         // identical to vBody, so existing behaviour is unchanged.
-        if (TurbulenceIntensity > 0.0)
-        {
-            UpdateGust(dt);
-        }
-
-        Vec3 airVelocityBody = vBody - q.InverseRotate(WindVelocityEnu + _gustEnu);
+        Vec3 gustEnu = TurbulenceIntensity > 0.0 ? SampleGust(dt) : Vec3.Zero;
+        Vec3 airVelocityBody = vBody - q.InverseRotate(WindVelocityEnu + gustEnu);
         double airspeed = airVelocityBody.Length;
         AtmosphereSample atm = Isa.Sample(State.AltitudeMeters);
         for (int i = 0; i < _engineModels.Length; i++)
@@ -711,32 +701,18 @@ public sealed class AircraftSimulator
         State.MassKg = Definition.EmptyMassKg + State.FuelKg + _stores.AttachedMassKg;
     }
 
-    /// <summary>
-    /// Advances the first-order Gauss–Markov gust (Ornstein–Uhlenbeck) used for
-    /// turbulence. Each ENU component relaxes toward zero with correlation time
-    /// <see cref="GustCorrelationSeconds"/> and is perturbed by seeded, zero-mean
-    /// noise scaled so the stationary standard deviation is
-    /// <see cref="TurbulenceIntensity"/> · <see cref="GustStdAtFullIntensity"/>.
-    /// Deterministic and allocation-free (spec 0012 step 1).
-    /// </summary>
-    private void UpdateGust(double dt)
+    private Vec3 SampleGust(double dt)
     {
-        double intensity = DeterministicMath.Clamp(TurbulenceIntensity, 0.0, 1.0);
-        double sigma = intensity * GustStdAtFullIntensity
-            * DeterministicMath.Sqrt(2.0 / GustCorrelationSeconds);
-        double relax = 1.0 - dt / GustCorrelationSeconds;
-        double noise = sigma * DeterministicMath.Sqrt(dt);
-        _gustEnu = new Vec3(
-            _gustEnu.X * relax + noise * GustSample(),
-            _gustEnu.Y * relax + noise * GustSample(),
-            _gustEnu.Z * relax + noise * GustSample());
+        double agl = State.Position.Z - _ground.HeightAt(State.Position.X, State.Position.Y);
+        Vec3 relative = State.VelocityEnu - WindVelocityEnu;
+        Vec3 axis = new Vec3(WindVelocityEnu.X, WindVelocityEnu.Y, 0.0).NormalizedOrZero();
+        if (axis == Vec3.Zero)
+            axis = new Vec3(relative.X, relative.Y, 0.0).NormalizedOrZero();
+        if (axis == Vec3.Zero)
+            axis = Vec3.UnitX;
+        Vec3 gust = _turbulence.Step(relative.Length, agl, TurbulenceIntensity, dt);
+        return axis * gust.X + Vec3.Cross(Vec3.UnitZ, axis) * gust.Y + Vec3.UnitZ * gust.Z;
     }
-
-    /// <summary>Zero-mean, ~unit-variance sample from the seeded PRNG (sum of 3 uniforms).</summary>
-    private double GustSample() =>
-        (_turbulenceRandom.NextDouble()
-            + _turbulenceRandom.NextDouble()
-            + _turbulenceRandom.NextDouble() - 1.5) * 2.0;
 
     private const double BumpStopTravelFraction = 0.25;
 
