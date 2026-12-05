@@ -819,6 +819,9 @@ public partial class Main : Node3D
                 DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
             Engine.MaxFps = 0;
             _globeProfileFrames = new List<double>(2048);
+            PerfTrace.GlobeStages = HasUserFlag("--globe-profile-stages");
+            if (PerfTrace.GlobeStages)
+                RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         }
 
         if (HasUserFlag("--strike") || LaunchConfig.Mission == "strike")
@@ -1627,9 +1630,12 @@ public partial class Main : Node3D
             _perfBoxSimSteps += steps;
         }
 
+        long poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
         UpdateRenderOrigin();
         _aircraft.GlobalTransform = SimBridge.ToGodot(
             _sim.State.Orientation, _sim.State.Position, _renderOrigin);
+        if (PerfTrace.GlobeStages)
+            PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
         _aircraft.UpdateFrom(_sim, delta, playerControls);
         UpdateStrikeTrucks();
         _storeVisual.Update(
@@ -1707,7 +1713,10 @@ public partial class Main : Node3D
             GD.Print($"[stream] OSM focus update {osmMilliseconds:0.0} ms");
         }
 
+        poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
         UpdateCamera();
+        if (PerfTrace.GlobeStages)
+            PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
 
         if (_takeoffTest)
         {
@@ -1966,7 +1975,11 @@ public partial class Main : Node3D
             }
             _quitAfterElapsed += elapsed;
             if (_quitAfterElapsed >= 1.0)
+            {
                 _globeProfileFrames?.Add(elapsed * 1000);
+                if (PerfTrace.GlobeStages)
+                    PerfTrace.SampleGlobeStages(GetViewport().GetViewportRid());
+            }
             if (_quitAfterSeconds > 0 && _quitAfterElapsed >= _quitAfterSeconds)
             {
                 PrintGlobeProfile();
@@ -2352,6 +2365,7 @@ public partial class Main : Node3D
 
     private void PrintGlobeProfile()
     {
+        PerfTrace.PrintGlobeStages();
         if (_globeProfileFrames is not { Count: > 0 } frames)
             return;
         int cells = _structures.CellLoadSamples.Count;

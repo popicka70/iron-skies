@@ -67,6 +67,7 @@ Europe bundle remain out of scope.
 | Production sub-task | Status |
 | --- | --- |
 | Phase 1 — exact continuous render meshes, far speed, horizon and uncapped baseline | Baseline and visual review done; 2× far target and live vector topology proof remain open. |
+| Phase 1 carry-over — render parity | Render optimizations in place; quiet parity verification remains open. |
 | Phase 2 — datum, gravity, ground contact and deterministic geodesy | Implemented; Linux fixtures, goldens and repeated replay verified. Windows replay parity remains a gate before promotion. |
 
 ## Acceptance and verification
@@ -137,6 +138,104 @@ without rotating the basis is not a re-anchor.
 
 ## Findings
 
+### Phase 1 carry-over: pre-change Milan stage attribution
+
+Run the 62 s paired command below at Milan (`761379 -351500`) with
+`--globe-profile-stages` in both arms and the `globe-perf/xdg` profile.
+Both arms were **contended** by active regional structure builds.
+Logs: `~/.cache/iron-skies/globe-perf/stages-{flat,globe}.log`.
+
+| Measurement (ms) | Flat | Globe |
+| --- | ---: | ---: |
+| Frame p95 / p99 | 33.361 / 46.596 | 34.867 / 47.777 |
+| Main-thread terrain p95 | 27.892 | 29.538 |
+| Main-thread structure work p95 | 0.002 | 0.303 |
+| Aircraft/camera transforms and rebase p95 | 0.117 | 0.237 |
+| Viewport render CPU / GPU p95 | 1.550 / 4.453 | 1.486 / 4.558 |
+| Far prewarm geometry / projection / mesh submission | 3.575 / 0 / 2.031 | 3.496 / 25.933 / 4.444 |
+
+Terrain dominates the sampled CPU work; the viewport GPU increase is small,
+so the result does not support a shader rewrite. Viewport timing is for the
+whole scene, not individual shaders. Mesh submission measures CPU marshaling
+and the Godot call, not completion of GPU upload. Independent percentiles
+cannot be added to explain the earlier quiet-run 3.5 ms gap exactly.
+
+Globe terrain meshing now reuses the current chunk's regular height lattice
+for its normal probes. In Milan the pre-change `stages-globe.log` also logged
+400 detail-set change notifications and 453 preloads; a preload outside the
+current 3×3 has zero height weight. Globe render invalidation now ignores
+those evictions without changing tile residency or the simulation sampler.
+Each post-change Milan globe run logged only the initial detail-set
+notification, despite 415–441 preloads.
+
+The retained far path overlaps exact WGS84 projection of the immutable polar
+grid and sea mesh submission with main-thread DEM sampling at prewarm. Land
+and sea use the same exact surface frames, coordinates, UVs and topology as
+phase 1; land normals evaluate the same basis change in local coordinates
+before float conversion. No shader or rebase changes. `--globe-profile-stages`
+distinguishes projection wall time from time blocked on projection, and
+`[far] prewarm` reports total time through mesh application. A radial
+interpolation experiment was discarded: its contended 3 s headless Milan
+run still took 25.9 ms for the mesh (20.460 ms in projection). The command
+is the paired command below with `--headless`, no window/lock options,
+`--globe-profile-stages`, and `--quit-after 3` (`startup-globe.log`).
+
+| `--globe-terrain-check` site | Indexed near edge max (mm) | Mapped-water edge max (mm) |
+| --- | ---: | ---: |
+| Normandy | 0.137 | 1.381 |
+| Milan | 0.173 | 2.013 |
+| Poland west | 0.173 | 1.381 |
+| Normandy, 380 km horizon | 0.137 | 1.381 |
+
+Repeat the headless commands below with the `globe-perf/xdg` profile;
+for the horizon add `--globe-horizon --altitude 8000 --heading 310` to
+the Normandy command. The rounded near edge, mapped-water edge, and
+near/far overlap values below were reproduced at all three ordinary sites.
+Logs and exact invocations: `~/.cache/iron-skies/globe-perf/seams-*.{log,cmd}`.
+
+The matched globe captures use the 500 m AGL and 8 km horizon commands
+below (`before-*` and `exact-*` in the same scratch directory, with each
+exact command stored alongside; the last sea submission change moved work
+between threads without changing the streams). Reviewing the downscaled JPEG pairs,
+Normandy retains the field grid, towns, and Channel shoreline; Milan
+retains rooftops, the dark canal, and distant ridges; western Poland retains
+the dense canopy and pre-existing angular water patch. The high-altitude
+pair retains the same opposing shore and sea/sky gradient. This is a
+visual comparison, not pixel identity.
+
+The full `tools/run_gates.sh --jobs 2` passed all ten checks on the
+render changes before moving globe sea mesh submission to the background.
+The flat golden comparison passed for all aircraft; there were 787 .NET
+and 484 Python tests. Log: `build/gates/20261205-133042/summary.tsv`.
+
+For the carry-over pair table below, use the phase 1 paired command with
+`XDG_DATA_HOME="$HOME/.cache/iron-skies/globe-perf/xdg"`. The quiet poll
+started at 13:30 local and still found a region build on the 13:40 poll;
+the fallback ran three alternating 62 s pairs per site without continuing
+the full quiet wait. All fallback arms had a competing structure build
+and must **not** be used as quiet acceptance evidence. Exact commands,
+loads, process snapshots and raw metrics: `release-*.{cmd,before,after,log}`
+in the lane scratch directory.
+
+| Site / pair (all contended) | Flat p95 / p99 (ms) | Globe p95 / p99 (ms) | Far mesh flat / globe (ms) | Total prewarm flat / globe (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Milan 1 | 21.583 / 29.546 | 4.383 / 10.281 | 4.9 / 10.0 | 45.9 / 53.0 |
+| Milan 2 | 25.234 / 34.102 | 4.922 / 11.173 | 5.1 / 9.4 | 47.2 / 54.0 |
+| Milan 3 | 25.696 / 37.998 | 3.759 / 10.461 | 5.2 / 9.7 | 46.6 / 55.6 |
+| Normandy 1 | 2.984 / 9.020 | 2.642 / 8.957 | 4.9 / 10.6 | 45.4 / 62.1 |
+| Normandy 2 | 2.441 / 4.184 | 3.856 / 12.005 | 6.7 / 9.6 | 69.0 / 51.5 |
+| Normandy 3 | 2.012 / 3.125 | 2.547 / 9.161 | 5.0 / 9.2 | 45.6 / 52.7 |
+| Poland west 1 | 2.248 / 5.139 | 2.986 / 10.634 | 6.2 / 10.5 | 43.4 / 49.8 |
+| Poland west 2 | 2.598 / 5.138 | 3.100 / 11.084 | 5.3 / 9.2 | 44.1 / 49.5 |
+| Poland west 3 | 1.971 / 3.262 | 1.937 / 3.772 | 5.1 / 9.5 | 41.5 / 47.8 |
+
+The mesh-stage ratio was 1.43–2.16×; total prewarm, including sampling and
+application, was 0.75–1.37×. The mesh-stage timer now reports what remains
+on the prewarm critical path after sampling, not the total CPU work. Milan
+improved substantially with the redundant rebuilds removed. Normandy and
+western Poland still show excess tail latency in these contended results.
+Neither the quiet 2× mesh target nor the three-site 5% frame-tail target
+is signed off.
 ### Phase 2 datum, contact and determinism
 
 From the repository root, use `XDG_DATA_HOME="$HOME/.cache/iron-skies/globe-p2/xdg"`
@@ -496,6 +595,10 @@ as production contact. Indicative developer-days, not measured duration:
 - 2026-12-05 — `0ebaa42` — Explicitly disable VSync and the FPS cap in profiles.
 - 2026-12-05 — `5891297`, `9f909d7` — Record the phase 1 seams, captures,
   flat gates and quiet paired baseline; retain open performance and topology gates.
+- 2026-12-05 — `8902f34`, `4349a8e`, `fefe309`, `d662af5` — Attribute Milan
+  CPU/GPU time, skip off-ring remeshes, and overlap exact far projection and
+  sea submission with height sampling. Record contended pairs and leave quiet
+  parity open.
 - 2026-12-05 — `e5f2722` — Pin the theatre EGM2008 grid and deterministic geodesy.
 - 2026-12-05 — `343d167` — Integrate normal gravity, curved contact and Linux
   tile-crossing replay.
