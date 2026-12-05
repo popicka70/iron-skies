@@ -35,10 +35,11 @@ geopotential height from MSL, not the integration position or ellipsoid height.
 cache before `Step`. Contact, spawn and tunnel recovery share cached ECEF
 surface patches sampled from the synchronous authoritative height stack; render
 LOD, camera motion and asynchronous tile arrival cannot select collision heights.
-The flat path has no reframe or external environment. Globe solo still excludes
-world-space combat and structure collision. Gust axes, cloud placement, network
-play, combat missions, general replay/recording and starts outside the existing
-Europe bundle remain out of scope.
+The flat path has no reframe or external environment. Globe solo supports
+geodetic starts, true-north displays and unarmed formations, including a Milan
+transit mission. World-space combat and structure collision are not yet
+frame-aware. Gust axes, cloud placement, network play, general replay/recording
+and starts outside the existing Europe bundle remain out of scope.
 
 ## Requirements and constraints
 
@@ -68,7 +69,9 @@ Europe bundle remain out of scope.
 | Production sub-task | Status |
 | --- | --- |
 | Phase 1 — exact continuous render meshes, far speed, horizon and uncapped baseline | Baseline and visual review done; 2× far target and live vector topology proof remain open. |
+| Phase 1 carry-over — render parity | Render optimizations in place; quiet parity verification remains open. |
 | Phase 2 — datum, gravity, ground contact and deterministic geodesy | Implemented; Linux fixtures, goldens and repeated replay verified. Windows replay parity remains a gate before promotion. |
+| Phase 4 — geodetic navigation, missions, AI and instruments | Geodetic spawn/waypoint boundary, deterministic geodesics, unarmed formation and true-north instruments implemented. Globe hunt/intercept, strike and gunner parity remain open. |
 
 ## Acceptance and verification
 
@@ -139,6 +142,212 @@ without rotating the basis is not a re-anchor.
 
 ## Findings
 
+### Phase 4 navigation and unarmed missions
+
+`GlobeGeodesic` uses Karney's auxiliary sphere and fixed Gauss–Legendre
+quadrature of the distance and longitude corrections, with a bracketed
+inverse on the canonical shortest branch rather than Vincenty's divergent
+antipodal fixed point. `dotnet test tests/IronSkies.FlightModel.Tests --filter
+FullyQualifiedName~GlobeGeodesicTests` passes **16** cases. The references use
+`geod +ellps=WGS84 -I -f %.13f -F %.9f` with the inputs in the test file:
+allow **1 mm** in distance, **1e-9 rad** in azimuth and **1e-10 rad** in
+direct destination coordinates. The fixtures include a 2,086 km Europe leg,
+a 19,960 km near-antipodal leg, polar, dateline, coincident and sub-metre cases.
+
+Geodetic spawns use `--spawn-lat`/`--spawn-lon` with optional `--altitude`
+(MSL metres) and true `--heading`. Old offset-based spawns retain grid
+headings. `M` toggles the globe navigation plot; HUD bearings, the plot and
+the cockpit cards use true north, not a magnetic declination model.
+`--globe --formation combat-box --globe-route milan` selects the unarmed
+B-17G transit mission. The formation follows geodesic route and station
+geometry in true local level, at 60 Hz guidance on the 240 Hz integration clock.
+The transit leader controls the flight-path angle, not absolute pitch:
+holding the latter neglected the lift angle and let its altitude fall.
+
+The headless probes fly a B-17G long leg and B-26B replay leg with the actual
+flight model and formation controllers against a portable sea-level surface
+fixture, not a kinematic track. They do not verify the installed Alps packs.
+The long route
+gates leader/wingman horizontal arrival within **300/500 m**, **1 km**
+maximum sampled deviation from the reference geodesic, and **100 m**
+maximum station error with minimum separation above the formation setting.
+
+```bash
+scratch="$HOME/.cache/iron-skies/globe-p4"
+export XDG_DATA_HOME="$scratch/xdg"
+timeout 900s godot --headless --path game scenes/Main.tscn -- --globe --globe-formation-route-test
+for n in 1 2; do
+  timeout 180s godot --headless --path game scenes/Main.tscn -- --globe --globe-formation-replay-hash > "$scratch/formation-replay-$n.log"
+  grep '^\[globe-formation-' "$scratch/formation-replay-$n.log" > "$scratch/formation-replay-$n.hashes"
+done
+cmp "$scratch/formation-replay-1.hashes" "$scratch/formation-replay-2.hashes"
+sha256sum "$scratch/formation-replay-1.hashes"
+python3 tools/check_takeoffs.py --globe --jobs 1
+```
+
+The two replay streams agree across all **14,400 ticks**; rolling hash
+`309E0F83D4B4CDD3`, stream SHA-256
+`6654962c601c26d6c495b5afc13b1a7d9515114e75445b85df9abdd333eda206`.
+All **three** phase 2 globe take-off goldens stayed unchanged.
+
+The B-17G formation passed the **833,937.557 m** route in **1,907,157 ticks**.
+At arrival, the leader and wing were **298.505 m** and **419.880 m** from
+Milan. Maximum sampled route deviation was **776.750 m**, maximum station
+error **50.228 m**, and minimum separation **118.293 m**. The initial B-26B
+trial did not arrive; the B-17G transit requires sufficient fuel and
+flight-path angle feedback to hold cruise altitude without changing the
+short or flat pilot settings.
+
+The live short comparison uses the flat `tools/run_gates.sh --jobs 2`
+formation subtest and this globe arm, with the isolated profile above:
+
+```bash
+timeout 540s godot --headless --path game scenes/Main.tscn -- \
+  --globe --formation-test --theatre europe-1944 --no-forests
+```
+
+Both passed the unchanged combat-box gate, including succession and reform.
+The flat/globe comparison is in metres:
+
+| Metric | Flat | Globe | Gate |
+| --- | ---: | ---: | ---: |
+| Level station mean | 13.21 | 13.21 | ≤15 |
+| Level station p95 | 15.62 | 15.66 | ≤35 |
+| Turn station p95 | 45.15 | 45.33 | ≤60 |
+| Reform station mean | 20.36 | 20.25 | ≤25 |
+| Minimum separation | 47.60 | 47.95 | Formation minimum |
+
+The station/separation differences are within **0.5 m** in this case; both
+reformed in **53.0 s** and selected the successor in **0.004 s**.
+`dotnet test --nologo` on the final code passed **822** tests.
+`tools/run_gates.sh --jobs 2` passed **10/10** flat checks, including **27**
+unchanged take-off rows, mission `landed=1`, strike `hits=3/3`, gunner
+`rounds=11548 hits=224` (deterministic), and the two-client net smoke.
+Logs: `build/gates/20261205-135943/summary.tsv`. The gate's unit run preceded
+the route-only flight-path test; the separate final .NET run includes it.
+
+For the instrument capture (one windowed run, after reimport):
+
+```bash
+pgrep -fa 'godot.*europe-1944'
+flock -w 240 /tmp/iron-skies-gpu.lock timeout 110s godot --path game \
+  --resolution 1100x620 scenes/Main.tscn -- --globe --theatre europe-1944 \
+  --aircraft spitfire-mk9 --air-start --autopilot --spawn-lat 45.46 --spawn-lon 9.19 \
+  --altitude 5500 --heading 90 --globe-nav-map --formation combat-box --formation-size 2 \
+  --globe-route milan --no-forests --no-structures --no-warmup \
+  --screenshot-delay 4 --quit-after 8 --screenshot "$scratch/nav-map.png"
+magick "$scratch/nav-map.png" -resize '1000x1000>' -quality 86 "$scratch/nav-map.jpg"
+```
+
+The spawn log reports **45.46000000°, 9.19000000°, 5,500.00 m MSL,
+90.000000°T** (legacy offsets **761,379, −348,392 m** rounded). The inspected
+JPEG shows an east-pointing aircraft pointer, the cyan home fix northwest
+across the plot, and the nearby Milan fix at ownship scale. The HUD prints
+home bearing and distance alongside true heading and the mission objective.
+
+Strike and hunt remain rejected on the globe path. Projectiles, released
+stores and damage targets still carry persistent planar world positions:
+allowing them in the per-tick flight frame would move them with the aircraft.
+No globe strike or gunner parity is claimed.
+
+### Phase 1 carry-over: pre-change Milan stage attribution
+
+Run the 62 s paired command below at Milan (`761379 -351500`) with
+`--globe-profile-stages` in both arms and the `globe-perf/xdg` profile.
+Both arms were **contended** by active regional structure builds.
+Logs: `~/.cache/iron-skies/globe-perf/stages-{flat,globe}.log`.
+
+| Measurement (ms) | Flat | Globe |
+| --- | ---: | ---: |
+| Frame p95 / p99 | 33.361 / 46.596 | 34.867 / 47.777 |
+| Main-thread terrain p95 | 27.892 | 29.538 |
+| Main-thread structure work p95 | 0.002 | 0.303 |
+| Aircraft/camera transforms and rebase p95 | 0.117 | 0.237 |
+| Viewport render CPU / GPU p95 | 1.550 / 4.453 | 1.486 / 4.558 |
+| Far prewarm geometry / projection / mesh submission | 3.575 / 0 / 2.031 | 3.496 / 25.933 / 4.444 |
+
+Terrain dominates the sampled CPU work; the viewport GPU increase is small,
+so the result does not support a shader rewrite. Viewport timing is for the
+whole scene, not individual shaders. Mesh submission measures CPU marshaling
+and the Godot call, not completion of GPU upload. Independent percentiles
+cannot be added to explain the earlier quiet-run 3.5 ms gap exactly.
+
+Globe terrain meshing now reuses the current chunk's regular height lattice
+for its normal probes. In Milan the pre-change `stages-globe.log` also logged
+400 detail-set change notifications and 453 preloads; a preload outside the
+current 3×3 has zero height weight. Globe render invalidation now ignores
+those evictions without changing tile residency or the simulation sampler.
+Each post-change Milan globe run logged only the initial detail-set
+notification, despite 415–441 preloads.
+
+The retained far path overlaps exact WGS84 projection of the immutable polar
+grid and sea mesh submission with main-thread DEM sampling at prewarm. Land
+and sea use the same exact surface frames, coordinates, UVs and topology as
+phase 1; land normals evaluate the same basis change in local coordinates
+before float conversion. No shader or rebase changes. `--globe-profile-stages`
+distinguishes projection wall time from time blocked on projection, and
+`[far] prewarm` reports total time through mesh application. A radial
+interpolation experiment was discarded: its contended 3 s headless Milan
+run still took 25.9 ms for the mesh (20.460 ms in projection). The command
+is the paired command below with `--headless`, no window/lock options,
+`--globe-profile-stages`, and `--quit-after 3` (`startup-globe.log`).
+
+| `--globe-terrain-check` site | Indexed near edge max (mm) | Mapped-water edge max (mm) |
+| --- | ---: | ---: |
+| Normandy | 0.137 | 1.381 |
+| Milan | 0.173 | 2.013 |
+| Poland west | 0.173 | 1.381 |
+| Normandy, 380 km horizon | 0.137 | 1.381 |
+
+Repeat the headless commands below with the `globe-perf/xdg` profile;
+for the horizon add `--globe-horizon --altitude 8000 --heading 310` to
+the Normandy command. The rounded near edge, mapped-water edge, and
+near/far overlap values below were reproduced at all three ordinary sites.
+Logs and exact invocations: `~/.cache/iron-skies/globe-perf/seams-*.{log,cmd}`.
+
+The matched globe captures use the 500 m AGL and 8 km horizon commands
+below (`before-*` and `exact-*` in the same scratch directory, with each
+exact command stored alongside; the last sea submission change moved work
+between threads without changing the streams). Reviewing the downscaled JPEG pairs,
+Normandy retains the field grid, towns, and Channel shoreline; Milan
+retains rooftops, the dark canal, and distant ridges; western Poland retains
+the dense canopy and pre-existing angular water patch. The high-altitude
+pair retains the same opposing shore and sea/sky gradient. This is a
+visual comparison, not pixel identity.
+
+The full `tools/run_gates.sh --jobs 2` passed all ten checks on the
+render changes before moving globe sea mesh submission to the background.
+The flat golden comparison passed for all aircraft; there were 787 .NET
+and 484 Python tests. Log: `build/gates/20261205-133042/summary.tsv`.
+
+For the carry-over pair table below, use the phase 1 paired command with
+`XDG_DATA_HOME="$HOME/.cache/iron-skies/globe-perf/xdg"`. The quiet poll
+started at 13:30 local and still found a region build on the 13:40 poll;
+the fallback ran three alternating 62 s pairs per site without continuing
+the full quiet wait. All fallback arms had a competing structure build
+and must **not** be used as quiet acceptance evidence. Exact commands,
+loads, process snapshots and raw metrics: `release-*.{cmd,before,after,log}`
+in the lane scratch directory.
+
+| Site / pair (all contended) | Flat p95 / p99 (ms) | Globe p95 / p99 (ms) | Far mesh flat / globe (ms) | Total prewarm flat / globe (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Milan 1 | 21.583 / 29.546 | 4.383 / 10.281 | 4.9 / 10.0 | 45.9 / 53.0 |
+| Milan 2 | 25.234 / 34.102 | 4.922 / 11.173 | 5.1 / 9.4 | 47.2 / 54.0 |
+| Milan 3 | 25.696 / 37.998 | 3.759 / 10.461 | 5.2 / 9.7 | 46.6 / 55.6 |
+| Normandy 1 | 2.984 / 9.020 | 2.642 / 8.957 | 4.9 / 10.6 | 45.4 / 62.1 |
+| Normandy 2 | 2.441 / 4.184 | 3.856 / 12.005 | 6.7 / 9.6 | 69.0 / 51.5 |
+| Normandy 3 | 2.012 / 3.125 | 2.547 / 9.161 | 5.0 / 9.2 | 45.6 / 52.7 |
+| Poland west 1 | 2.248 / 5.139 | 2.986 / 10.634 | 6.2 / 10.5 | 43.4 / 49.8 |
+| Poland west 2 | 2.598 / 5.138 | 3.100 / 11.084 | 5.3 / 9.2 | 44.1 / 49.5 |
+| Poland west 3 | 1.971 / 3.262 | 1.937 / 3.772 | 5.1 / 9.5 | 41.5 / 47.8 |
+
+The mesh-stage ratio was 1.43–2.16×; total prewarm, including sampling and
+application, was 0.75–1.37×. The mesh-stage timer now reports what remains
+on the prewarm critical path after sampling, not the total CPU work. Milan
+improved substantially with the redundant rebuilds removed. Normandy and
+western Poland still show excess tail latency in these contended results.
+Neither the quiet 2× mesh target nor the three-site 5% frame-tail target
+is signed off.
 ### Phase 2 datum, contact and determinism
 
 From the repository root, use `XDG_DATA_HOME="$HOME/.cache/iron-skies/globe-p2/xdg"`
@@ -521,9 +730,10 @@ as production contact. Indicative developer-days, not measured duration:
 3. **5–10 days:** prototype paged geodetic DEM and imagery with shared edge
    truth, then port tile routing, rivers, forests, OSM, static structures and
    collision. Reuse licensed inputs and preserve repro provenance.
-4. **4–8 days:** use geodetic waypoint IDs at mission/spawn boundaries and an
-   ellipsoidal inverse/direct solver for AI; expose true bearings and geodesic
-   map distances in HUD/compass, with explicit magnetic declination if needed.
+4. **Partial:** navigation, geodetic starts, unarmed formation transit and
+   true-north instruments are implemented. Move persistent target/projectile
+   and released-store state onto a frame-aware contract before enabling globe
+   hunt, fighter intercept, strike or gunner gates.
 5. **5–10 days:** version ECEF anchored snapshots, replay metadata and telemetry,
    run globe determinism and multiplayer gates and cross-platform performance
    checks. Keep the flat goldens and default until release review.
@@ -541,8 +751,18 @@ as production contact. Indicative developer-days, not measured duration:
 - 2026-12-05 — `0ebaa42` — Explicitly disable VSync and the FPS cap in profiles.
 - 2026-12-05 — `5891297`, `9f909d7` — Record the phase 1 seams, captures,
   flat gates and quiet paired baseline; retain open performance and topology gates.
+- 2026-12-05 — `8902f34`, `4349a8e`, `fefe309`, `d662af5` — Attribute Milan
+  CPU/GPU time, skip off-ring remeshes, and overlap exact far projection and
+  sea submission with height sampling. Record contended pairs and leave quiet
+  parity open.
 - 2026-12-05 — `e5f2722` — Pin the theatre EGM2008 grid and deterministic geodesy.
 - 2026-12-05 — `343d167` — Integrate normal gravity, curved contact and Linux
   tile-crossing replay.
 - 2026-12-05 — `31927dc` — Pin the separate globe takeoffs and document Windows parity.
 - 2026-12-05 — `ab3df46` — Add diagnostic-only take-off gap controls and a cumulative factor probe.
+- 2026-12-05 — `5e877b6`, `7d3599c` — Add bracketed WGS84 inverse/direct
+  geodesics and PROJ tests, including near-antipodal and polar inputs.
+- 2026-12-05 — `433a8fc`, `0e64cb6` — Wire geodetic spawns, true-north
+  instruments and flight-model formation guidance to the opt-in globe.
+- 2026-12-05 — `6e5e5f0` — Verify B-17G Normandy–Milan transit and retain
+  separate B-26B formation replay evidence.

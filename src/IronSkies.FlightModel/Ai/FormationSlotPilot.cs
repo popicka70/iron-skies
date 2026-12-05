@@ -13,11 +13,13 @@ public sealed class FormationSlotPilot
 
     private readonly double _bankLimitRad;
     private readonly double _aileronGain;
+    private readonly IFlightNavigation? _navigation;
     private double _throttleIntegral;
 
     public FormationSlotPilot(
         double bankLimitRad = 30.0 * DeterministicMath.DegToRad,
-        double aileronGain = 3.5)
+        double aileronGain = 3.5,
+        IFlightNavigation? navigation = null)
     {
         if (!double.IsFinite(bankLimitRad)
             || bankLimitRad <= 0.0
@@ -37,6 +39,7 @@ public sealed class FormationSlotPilot
 
         _bankLimitRad = bankLimitRad;
         _aileronGain = aileronGain;
+        _navigation = navigation;
     }
 
     public Vec3 DesiredPosition { get; private set; }
@@ -72,10 +75,11 @@ public sealed class FormationSlotPilot
         Vec3 leaderForward = leader.Orientation.Rotate(Vec3.UnitX);
         Vec3 leaderRight = leader.Orientation.Rotate(Vec3.UnitY);
         Vec3 leaderDown = leader.Orientation.Rotate(Vec3.UnitZ);
-        DesiredPosition = leader.Position
-            + leaderRight * slot.RightMeters
-            - leaderForward * slot.BackMeters
-            + leaderDown * slot.DownMeters;
+        DesiredPosition = _navigation is null
+            ? leader.Position + leaderRight * slot.RightMeters
+                - leaderForward * slot.BackMeters + leaderDown * slot.DownMeters
+            : _navigation.Offset(leader.Position, leaderRight * slot.RightMeters
+                - leaderForward * slot.BackMeters + leaderDown * slot.DownMeters);
 
         double leaderSpeed = leader.VelocityEnu.Length;
         double cosLeaderBank = DeterministicMath.Cos(leaderBankRad);
@@ -86,6 +90,8 @@ public sealed class FormationSlotPilot
         Vec3 slotVelocity = leaderForward
                 * (leaderSpeed - turnRate * slot.RightMeters)
             - leaderRight * (turnRate * slot.BackMeters);
+        if (_navigation is not null)
+            slotVelocity = _navigation.Transport(leader.Position, self.Position, slotVelocity);
         return ComputeTarget(
             self,
             DesiredPosition,
@@ -123,7 +129,7 @@ public sealed class FormationSlotPilot
         return ComputeTarget(
             self,
             desiredPosition,
-            desiredVelocity,
+            _navigation?.Transport(desiredPosition, self.Position, desiredVelocity) ?? desiredVelocity,
             trackSpeed,
             leaderThrottle,
             0.0,
@@ -143,7 +149,7 @@ public sealed class FormationSlotPilot
     {
         stationCorrectionScale = DeterministicMath.Clamp(
             stationCorrectionScale, 1.0, 2.0);
-        Vec3 error = desiredPosition - self.Position;
+        Vec3 error = _navigation?.Displacement(self.Position, desiredPosition) ?? (desiredPosition - self.Position);
         StationErrorMeters = error.Length;
         Vec3 forward = self.Orientation.Rotate(Vec3.UnitX);
         Vec3 right = self.Orientation.Rotate(Vec3.UnitY);

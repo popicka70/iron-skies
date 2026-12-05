@@ -8,6 +8,6 @@ internal interface IHeroCockpit
 {
     Node3D Root { get; }
 
-    void UpdateFrom(AircraftSimulator sim);
+    void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees);
 }
 

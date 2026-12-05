@@ -14,8 +14,8 @@ internal readonly record struct GlobeFlightDiagnostics(
     bool FlatSpawn = false,
     bool TrackGrid = false);
 
-// Solo prototype: only the aircraft and terrain contact are frame-aware. The legacy
-// UI and streaming callers see a mirrored UTM position and local grid orientation.
+// Flight and contact own ECEF state. Terrain/visual callers see the mirrored
+// UTM state; navigation takes a separate WGS84/MSL position and true-local pose.
 internal sealed class GlobeFlight : ICurvedGroundSurface
 {
     private readonly TerrainOrigin _origin;
@@ -31,6 +31,7 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
     private Geodetic _geodetic;
     private double _lastGridEast, _lastGridNorth;
     private bool _gridTrackInitialized;
+    private double _convergence;
 
     internal GlobeFlight(TerrainOrigin origin, IGroundSurface ground, AircraftState state,
         AircraftDefinition definition, bool airborne, bool radialGravity = false,
@@ -61,6 +62,17 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
     internal double HeightAboveGround => _diagnostics.FlatContact
         ? -ContactAt(Vec3.Zero).DepthAt(Vec3.Zero)
         : -_ground.AtEcef(_position).DepthAt(_position);
+    internal Geodetic PositionMsl { get; private set; }
+    internal double TrueHeading => GlobeGeodesic.Wrap(
+        PreciseAtan2(_forward.Dot(_gridFrame.East), _forward.Dot(_gridFrame.North)) + _convergence);
+    internal void CopyNavigationState(AircraftState source, AircraftState destination)
+    {
+        destination.Position = GlobeNavigation.Encode(PositionMsl);
+        destination.VelocityEnu = GlobeNavigation.RotateHeading(source.VelocityEnu, _convergence);
+        var (sin, cos) = SinCos(-_convergence / 2);
+        destination.Orientation = new Quat(0, 0, sin, cos) * source.Orientation;
+        destination.AngularVelocityBody = source.AngularVelocityBody;
+    }
 
     internal void Step(AircraftSimulator sim, Controls controls, double dt)
     {
@@ -101,9 +113,11 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
     private void Publish(AircraftState state)
     {
         Utm grid = Project(_geodetic);
+        _convergence = grid.Convergence;
         _gridFrame = Tangent(_geodetic, grid.Convergence);
+        PositionMsl = _geodetic with { Height = _datum.OrthometricHeight(_geodetic) };
         state.Position = new Vec3(grid.East - _origin.Easting, grid.North - _origin.Northing,
-            _datum.OrthometricHeight(_geodetic));
+            PositionMsl.Height);
         state.VelocityEnu = _gridFrame.ToLocalVector(_velocity);
         state.Orientation = AttitudeIn(_gridFrame);
         if (_diagnostics.TrackGrid)

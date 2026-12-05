@@ -314,6 +314,23 @@ public sealed partial class TerrainWorld : Node3D
         bool patchesChanged = _patchManager.Changes.Count > 0;
         bool detailChanged = _patchManager.DetailChanged;
         bool detailFocusChanged = _patchManager.DetailFocusChanged;
+        if (detailChanged && Globe is not null && _patchManager.Detail is { IsFullMode: false } detail)
+        {
+            // Prefetch evictions can oscillate with heading jitter. Outside the
+            // focus 3x3, the detail height has zero weight in both mesh builders.
+            // A focus-tile change still invalidates the meshes.
+            detailChanged = false;
+            for (int i = 0; i < detail.Changes.Count; i++)
+            {
+                DetailTileChange change = detail.Changes[i];
+                if (Math.Abs(change.X - detail.FocusTileX) <= 1
+                    && Math.Abs(change.Y - detail.FocusTileY) <= 1)
+                {
+                    detailChanged = true;
+                    break;
+                }
+            }
+        }
 
         if (patchesChanged)
         {
@@ -700,6 +717,8 @@ public sealed partial class TerrainWorld : Node3D
     }
 
     private const int GlobeEdgeStep = 25;
+    private const int GlobeSampleSide = ChunkSizeMeters / GlobeEdgeStep + 3;
+    private (double Height, double Raw, bool Valid)[]? _globeHeightSamples;
 
     private ArrayMesh BuildGlobeGrid(GlobeRender globe, double east, double north, int size, int step)
     {
@@ -711,15 +730,40 @@ public sealed partial class TerrainWorld : Node3D
         var uv = new List<Vector2>(vertices.Capacity);
         var indices = new List<int>(quads * quads * 6);
 
+        // The centre and the four normal probes reuse the padded regular lattice.
+        // Mixed-LOD edge/fan samples keep their own coordinates and shoulder mode.
+        int sampleSide = side + 2;
+        var samples = size == ChunkSizeMeters
+            ? _globeHeightSamples ??= new (double, double, bool)[GlobeSampleSide * GlobeSampleSide]
+            : null;
+        if (samples is not null)
+            Array.Clear(samples, 0, sampleSide * sampleSide);
+
+        double Sample(int x, int z, int sampleStep, out double raw)
+        {
+            if (samples is null || sampleStep != step || x % step != 0 || z % step != 0)
+                return ProfileHeight(east + x, north + z, sampleStep, out raw);
+
+            ref var sample = ref samples[(z / step + 1) * sampleSide + x / step + 1];
+            if (!sample.Valid)
+            {
+                sample.Height = ProfileHeight(east + x, north + z, sampleStep, out sample.Raw);
+                sample.Valid = true;
+            }
+            raw = sample.Raw;
+            return sample.Height;
+        }
+
         int Add(int x, int z, int sampleStep)
         {
             double e = east + x, n = north + z;
             var surface = globe.SurfaceAt(e, n);
-            double height = GridVertexHeight(e, n, sampleStep) + ChunkLiftMeters;
-            double dx = ProfileHeight(e - sampleStep, n, sampleStep, out _) -
-                ProfileHeight(e + sampleStep, n, sampleStep, out _);
-            double dz = ProfileHeight(e, n + sampleStep, sampleStep, out _) -
-                ProfileHeight(e, n - sampleStep, sampleStep, out _);
+            double profiled = Sample(x, z, sampleStep, out double raw);
+            double height = MeshWaterHeight(e, n, profiled, raw) + ChunkLiftMeters;
+            double dx = Sample(x - sampleStep, z, sampleStep, out _) -
+                Sample(x + sampleStep, z, sampleStep, out _);
+            double dz = Sample(x, z + sampleStep, sampleStep, out _) -
+                Sample(x, z - sampleStep, sampleStep, out _);
             var normal = new Vector3((float)dx, 2 * sampleStep, (float)dz).Normalized();
             int index = vertices.Count;
             vertices.Add(GlobeRender.MeshPosition(anchor, surface, height));
@@ -875,6 +919,11 @@ public sealed partial class TerrainWorld : Node3D
     private double GridVertexHeight(double east, double north, int step)
     {
         double height = ProfileHeight(east, north, step, out double raw);
+        return MeshWaterHeight(east, north, height, raw);
+    }
+
+    private double MeshWaterHeight(double east, double north, double height, double raw)
+    {
         // Sink the sea floor below the plane to avoid z-fighting. Deepening a
         // river bed must not turn it or adjacent land into a sea-level depression.
         double seaHeight = _profiledTerrain?.Waterways?.Covers(east, north) == true ? raw : height;
