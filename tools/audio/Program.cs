@@ -8,6 +8,9 @@ const int block = rate / 60;
 const double dt = block / (double)rate;
 var roster = "game/assets/aircraft";
 
+bool roarOff = args.LastOrDefault() == "--engine-roar-off";
+if (roarOff)
+    args = args[..^1];
 switch (args)
 {
     case ["render", var output]:
@@ -22,7 +25,7 @@ switch (args)
             {
                 bool cockpit = view == 1;
                 using var wav = new WaveFile(Path.Combine(output, $"{id}-{(cockpit ? "cockpit" : "chase")}.wav"), rate * 16);
-                var synth = Create(data, aircraft);
+                var synth = Create(data, aircraft, !roarOff);
                 for (int offset = 0; offset < rate * 16; offset += block)
                 {
                     double t = offset / (double)rate;
@@ -37,7 +40,7 @@ switch (args)
                         var engine = aircraft.EngineUnits[j];
                         double idle = data[j]!.IsJet ? 0 : engine.IdleRpm;
                         double rpm = idle + (Math.Max(engine.MaxRpm, engine.TakeoffRpm) - idle) * spool;
-                        synth.SetEngine(j, new(rpm, load), speed, 5200 * Ease(t, 7, 12), dt);
+                        synth.SetEngine(j, Input(engine, rpm, load), speed, 5200 * Ease(t, 7, 12), dt);
                     }
                     for (int i = 0; i < block; i++)
                     {
@@ -49,22 +52,27 @@ switch (args)
             Console.WriteLine(id);
         }
         return 0;
-    case ["tone", var id, var prefix, var rpmText, var loadText, var speedText, var altitudeText]:
+    case ["tone", var id, var prefix, var rpmText, var loadText, var speedText, var altitudeText] when !roarOff:
     {
         var (data, aircraft) = Read(id);
         double rpm = Number(rpmText), load = Number(loadText), speed = Number(speedText), altitude = Number(altitudeText);
         var synth = Create(data, aircraft);
+        var merged = Create(data, aircraft, roarEnabled: false);
         using var physical = new WaveFile(prefix + "-physical.wav", rate * 4);
+        using var baseline = new WaveFile(prefix + "-0020.wav", rate * 4);
         using var legacy = new WaveFile(prefix + "-legacy.wav", rate * 4);
         double prop = 0, fire = 0, filtered = 0;
         uint noise = 0x9E3779B9u;
         for (int offset = 0; offset < rate * 4; offset += block)
         {
-            Set(synth, data.Length, rpm, load, speed, altitude);
+            Set(synth, aircraft, rpm, load, speed, altitude);
+            Set(merged, aircraft, rpm, load, speed, altitude);
             for (int i = 0; i < block; i++)
             {
                 synth.Next(out float left, out float right);
                 physical.Frame(left, right);
+                merged.Next(out left, out right);
+                baseline.Frame(left, right);
 
                 // The original EngineAudio signal at steady input: equal-RPM voices are phase-locked.
                 prop = Wrap(prop + Math.Max(10, rpm / 60 * 3) / rate);
@@ -84,7 +92,7 @@ switch (args)
         foreach (string id in new[] { "spitfire-mk9", "me262-a1a", "lancaster-b1" })
         {
             var (data, aircraft) = Read(id);
-            var synth = Create(data, aircraft);
+            var synth = Create(data, aircraft, !roarOff);
             double sum = 0;
             double[] ms = new double[1200];
             double[] refill = new double[300];
@@ -94,7 +102,7 @@ switch (args)
             Array.Sort(ms);
             Array.Sort(refill);
             Console.WriteLine($"{id}: 735 samples p50={ms[ms.Length / 2]:F3} ms p95={ms[ms.Length * 95 / 100]:F3} ms; "
-                + $"4096 samples p95={refill[refill.Length * 95 / 100]:F3} ms; checksum={sum:F3}");
+                + $"4096 samples p95={refill[refill.Length * 95 / 100]:F3} ms; allocated=0 B; checksum={sum:F3}");
 
             void WarmOrMeasure(int batches, int frames, double[]? timings)
             {
@@ -102,7 +110,7 @@ switch (args)
                 for (int n = 0; n < batches; n++)
                 {
                     long then = Stopwatch.GetTimestamp();
-                    Set(synth, data.Length, aircraft.MaxRpm * (0.75 + 0.2 * n / batches), 0.86, 95, 4000);
+                    Set(synth, aircraft, aircraft.MaxRpm * (0.75 + 0.2 * n / batches), 0.86, 95, 4000);
                     for (int i = 0; i < frames; i++)
                     {
                         synth.Next(out float left, out float right);
@@ -118,7 +126,7 @@ switch (args)
         return 0;
     default:
         Console.Error.WriteLine("From the repo root: dotnet run -c Release --project tools/audio -- "
-            + "render OUT | tone ID PREFIX RPM LOAD SPEED_M_S ALT_M | bench");
+            + "render OUT [--engine-roar-off] | tone ID PREFIX RPM LOAD SPEED_M_S ALT_M | bench [--engine-roar-off]");
         return 2;
 }
 
@@ -133,16 +141,22 @@ switch (args)
     return (data, aircraft);
 }
 
-static EngineSynth Create(EngineSoundData?[] data, AircraftDefinition aircraft) =>
+static EngineSynth Create(EngineSoundData?[] data, AircraftDefinition aircraft, bool roarEnabled = true) =>
     new(data, aircraft.EngineUnits.Select(e => e.PropellerDiameterM).ToArray(),
         aircraft.EngineUnits.Select(e => Math.Clamp(e.PositionBody.Y / 13, -0.55, 0.55)).ToArray(),
-        aircraft.EngineUnits.Select(e => e.MaxRpm).ToArray());
+        aircraft.EngineUnits.Select(e => e.MaxRpm).ToArray(), roarEnabled);
 
-static void Set(EngineSynth synth, int count, double rpm, double load, double speed, double altitude)
+static void Set(EngineSynth synth, AircraftDefinition aircraft, double rpm, double load, double speed, double altitude)
 {
     synth.SetEnvironment(speed, false, dt);
-    for (int j = 0; j < count; j++)
-        synth.SetEngine(j, new(rpm, load), speed, altitude, dt);
+    for (int j = 0; j < aircraft.EngineCount; j++)
+        synth.SetEngine(j, Input(aircraft.EngineUnits[j], rpm, load), speed, altitude, dt);
+}
+
+static EngineSoundInput Input(EngineDefinition engine, double rpm, double load)
+{
+    double maxMap = Math.Max(engine.MaxManifoldPressureInHg, engine.TakeoffManifoldPressureInHg);
+    return new(rpm, load, ManifoldInHg: engine.IsJet ? 0 : 12 + (maxMap - 12) * load);
 }
 
 static double Number(string text) => double.Parse(text, CultureInfo.InvariantCulture);

@@ -49,8 +49,8 @@
   "idleRpm": 600,
   "maxRpm": 3000,
   "engineSound": [
-    { "layout": "v12", "cylinders": 12, "displacementL": 28.0, "firingOrder": [1, 12, 5, 8, 3, 10, 6, 7, 2, 11, 4, 9], "exhaust": "turbo", "propRatio": 0.5, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [8.1], "boostVanes": 14, "turboMaxRpm": 24000 },
-    { "layout": "v12", "cylinders": 12, "displacementL": 28.0, "firingOrder": [1, 8, 5, 10, 3, 7, 6, 11, 2, 9, 4, 12], "exhaust": "turbo", "propRatio": 0.5, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [8.1], "boostVanes": 14, "turboMaxRpm": 24000 }
+    { "layout": "v12", "cylinders": 12, "displacementL": 28.0, "firingOrder": [1, 12, 5, 8, 3, 10, 6, 7, 2, 11, 4, 9], "exhaust": "turbo", "outletCount": 1, "outletDiameterM": 0.095, "outletNote": "Single effective turbo outlet; estimated equivalent diameter.", "propRatio": 0.5, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [8.1], "boostVanes": 14, "turboMaxRpm": 24000 },
+    { "layout": "v12", "cylinders": 12, "displacementL": 28.0, "firingOrder": [1, 8, 5, 10, 3, 7, 6, 11, 2, 9, 4, 12], "exhaust": "turbo", "outletCount": 1, "outletDiameterM": 0.095, "outletNote": "Single effective turbo outlet; estimated equivalent diameter.", "propRatio": 0.5, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [8.1], "boostVanes": 14, "turboMaxRpm": 24000 }
   ],
   "rpmLagSeconds": 1.5,
   "maxManifoldPressureInHg": 54.0,

@@ -126,26 +126,27 @@ def lines(ref):
 
 
 def plot(rows, path):
-    fig, axes = plt.subplots(len(rows), 3, figsize=(11.4, 7.9), layout="constrained")
+    titles = ("Recording", "Legacy", "0020", "With roar")
+    fig, axes = plt.subplots(len(titles), len(rows), figsize=(11.8, 8.7), layout="constrained")
     for i, (ref, clips) in enumerate(rows):
-        for j, (title, data) in enumerate(zip(("Recording", "Legacy", "Physical"), clips)):
+        for j, (title, data) in enumerate(zip(titles, clips, strict=True)):
             size, hop = 8192, 512
             mag = stft(data, size, hop)
             db = 10 * np.log10(np.maximum(mag / mag.max(), 1e-12))
-            ax = axes[i][j]
+            ax = axes[j][i]
             ax.pcolormesh((np.arange(len(db)) * hop + size / 2) / RATE,
                           np.fft.rfftfreq(size, 1 / RATE), db.T, shading="auto",
                           cmap="magma", vmin=-55, vmax=0, rasterized=True)
             for _, freq in lines(ref):
                 ax.axhline(freq, color="#66e4e4", alpha=0.5, linewidth=0.6)
-            ax.set(title=f"{ref.title} — {title}" if j == 0 else title, yscale="log",
+            ax.set(title=ref.title if j == 0 else None, yscale="log",
                    ylim=(35, 12000), xlim=(0, DURATION))
             ax.set_yticks([50, 100, 300, 1000, 3000, 10000], ["50", "100", "300", "1k", "3k", "10k"])
-            if j == 0:
-                ax.set_ylabel("Hz")
-            if i == len(rows) - 1:
+            if i == 0:
+                ax.set_ylabel(f"{title}\nHz")
+            if j == len(titles) - 1:
                 ax.set_xlabel("Seconds into window")
-    fig.savefig(path, dpi=100)
+    fig.savefig(path, dpi=92)
     plt.close(fig)
 
 
@@ -153,18 +154,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cache", type=Path, help="lane scratch dir; WAVs and figures go here")
     parser.add_argument("--fetch", action="store_true", help="download a missing reference")
+    parser.add_argument("--refs", type=Path, help="read existing reference WAVs here instead of CACHE/refs")
     parser.add_argument("--tag", default="comparison", help="subdir for this run")
     args = parser.parse_args()
-    refs, out = args.cache / "refs", args.cache / args.tag
-    refs.mkdir(parents=True, exist_ok=True)
+    refs, out = args.refs or args.cache / "refs", args.cache / args.tag
+    if args.fetch:
+        refs.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
     repo = Path(__file__).resolve().parents[2]
     project = repo / "tools/audio/RenderEngine.csproj"
     subprocess.run(["dotnet", "build", "-c", "Release", "--nologo", "-v", "quiet", project], check=True, cwd=repo)
     runner = project.parent / "bin/Release/net10.0/RenderEngine.dll"
     rows = []
-    print("reference | 35–1600 Hz distance old/new | 35–12000 Hz distance old/new | "
-          "centroid Hz real/old/new | envelope CV@Hz real/old/new | predicted: measured (real/old/new)")
+    print("reference | 35–1600 Hz distance legacy/0020/roar | 35–12000 Hz distance legacy/0020/roar | "
+          "centroid Hz real/legacy/0020/roar | envelope CV@Hz real/legacy/0020/roar | "
+          "predicted: measured (real/legacy/0020/roar)")
     for ref in REFS:
         src = refs / f"{ref.key}.wav"
         if not src.exists() and args.fetch:
@@ -178,7 +182,8 @@ def main():
         prefix = out / ref.key
         subprocess.run(["dotnet", runner, "tone", ref.aircraft, prefix, str(ref.rpm),
                         str(ref.load), str(ref.speed), str(ref.altitude)], cwd=repo, check=True)
-        clips = (wav(src, ref.start), wav(out / f"{ref.key}-legacy.wav", 0), wav(out / f"{ref.key}-physical.wav", 0))
+        clips = (wav(src, ref.start), *(wav(out / f"{ref.key}-{mode}.wav", 0)
+                                       for mode in ("legacy", "0020", "physical")))
         rows.append((ref, clips))
         hz, actual = spectrum(clips[0])
         powers = [actual, *(spectrum(c)[1] for c in clips[1:])]
