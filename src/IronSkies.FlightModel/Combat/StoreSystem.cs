@@ -279,7 +279,7 @@ public sealed class StoreSystem
     /// is not shifted (spec 0012 defers CoG travel); this applies the pitch/roll moment of
     /// the offset mass so the aircraft noses toward a heavy forward or asymmetric load.
     /// </summary>
-    public Vec3 AttachedGravityMomentBody()
+    public Vec3 AttachedGravityMomentBody(double gravity = Isa.Gravity)
     {
         Vec3 moment = Vec3.Zero;
         for (int i = 0; i < _stations.Count; i++)
@@ -298,8 +298,8 @@ public sealed class StoreSystem
 
             // r × (0, 0, m·g) = (y·m·g, −x·m·g, 0).
             moment = new Vec3(
-                moment.X + s.PositionBody.Y * mass * Isa.Gravity,
-                moment.Y - s.PositionBody.X * mass * Isa.Gravity,
+                moment.X + s.PositionBody.Y * mass * gravity,
+                moment.Y - s.PositionBody.X * mass * gravity,
                 moment.Z);
         }
 

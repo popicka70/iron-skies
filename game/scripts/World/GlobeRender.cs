@@ -7,22 +7,31 @@ namespace IronSkies.Game.World;
 
 internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
 {
+    private static readonly System.Lazy<GlobeDatum> EuropeGrid = new(() =>
+        new GlobeDatum(FileAccess.GetFileAsBytes("res://assets/geodesy/egm2008-europe.gz")));
+    internal static GlobeDatum Datum => EuropeGrid.Value;
+
     internal bool ShowHorizon { get; } = showHorizon;
     private readonly record struct Placement(Unit Unit, double East, double North, double Lift,
         bool GridUv, bool AbsoluteVertices, Basis? ModelBasis);
 
     private readonly Dictionary<Node3D, Placement> _nodes = new();
     private double _east, _north;
-    private Frame _frame = Anchor(sourceOrigin.Easting, sourceOrigin.Northing).Basis;
+    private Frame _frame = AnchorAt(sourceOrigin.Easting, sourceOrigin.Northing).Basis;
 
     internal Unit UnitAt(double east, double north) =>
-        Anchor(sourceOrigin.Easting + east, sourceOrigin.Northing + north);
+        AnchorAt(sourceOrigin.Easting + east, sourceOrigin.Northing + north);
 
-    internal Geodetic GeodeticAt(double east, double north, double height) =>
-        Unproject(sourceOrigin.Easting + east, sourceOrigin.Northing + north, height);
+    private static Unit AnchorAt(double east, double north)
+    {
+        Unit unit = Anchor(east, north);
+        Geodetic p = Unproject(east, north);
+        double h = Datum.Undulation(p.Latitude, p.Longitude, renderEdge: true);
+        return unit with { Basis = unit.Basis with { Origin = unit.Basis.Origin + unit.Basis.Up * h } };
+    }
 
     internal Frame SurfaceAt(double east, double north) =>
-        GridSurface(sourceOrigin.Easting + east, sourceOrigin.Northing + north);
+        GridSurface(sourceOrigin.Easting + east, sourceOrigin.Northing + north, Datum);
 
     internal static Vector3 MeshPosition(Frame anchor, Frame surface, double height) =>
         SimBridge.ToGodot(anchor.ToLocalVector(surface.Origin - anchor.Origin + surface.Up * height));
@@ -51,11 +60,12 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
     internal Vec3 GridAt(Geodetic p)
     {
         Utm u = Project(p);
-        return new(u.East - sourceOrigin.Easting, u.North - sourceOrigin.Northing, p.Height);
+        return new(u.East - sourceOrigin.Easting, u.North - sourceOrigin.Northing,
+            p.Height - Datum.Undulation(p.Latitude, p.Longitude, renderEdge: true));
     }
 
     internal Vector3 Position(Vec3 grid) =>
-        SimBridge.ToGodot(_frame.ToLocal(ToEcef(GeodeticAt(grid.X, grid.Y, grid.Z))));
+        SimBridge.ToGodot(_frame.ToLocal(SurfaceAt(grid.X, grid.Y).ToEcef(new Vec3(0, 0, grid.Z))));
 
     internal Vec3 GridPosition(Vector3 render) =>
         GridAt(FromEcef(_frame.ToEcef(SimBridge.ToSim(render))));

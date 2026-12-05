@@ -1,9 +1,13 @@
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.Game.World;
 using static IronSkies.Game.World.GlobeGeodesy;
 
 public class GlobeGeodesyTests
 {
+    private static readonly GlobeDatum Datum = new(File.ReadAllBytes(
+        Path.Combine(AppContext.BaseDirectory, "geodesy", "egm2008-europe.gz")));
+
     // PROJ: proj -V +proj=utm +zone=30 +ellps=WGS84 (display precision 0.01 m).
     [Theory]
     [InlineData(0, -3, 500000, 0, 0.99960000, 0)]
@@ -62,5 +66,71 @@ public class GlobeGeodesyTests
         Assert.InRange((surface.Origin + surface.Up * height - reference.Origin).Length, 0, 1e-5);
         Assert.InRange((surface.East - reference.East).Length, 0, 1e-12);
         Assert.InRange((surface.North - reference.North).Length, 0, 1e-12);
+    }
+
+    // PROJ cct +proj=vgridshift +grids=us_nga_egm08_25.tif +multiplier=1
+    [Theory]
+    [InlineData(49.22, -0.37, 47.003313)]
+    [InlineData(55.7558, 37.6189, 14.538620)]
+    [InlineData(25, -50, -26.218637)]
+    [InlineData(72, 50, 2.466031)]
+    [InlineData(25 - 1.0 / 24, -50 - 1.0 / 24, -26.473202)]
+    [InlineData(72 + 1.0 / 24, 50 + 1.0 / 24, 2.443122)]
+    public void GeoidMatchesProjAndUsesPositiveUndulationForEllipsoidalHeight(double lat, double lon, double expected)
+    {
+        var p = Geodetic.FromDegrees(lat, lon, 123);
+        Assert.InRange(Math.Abs(Datum.ToEllipsoidal(p).Height - 123 - expected), 0, 0.0051);
+        Assert.InRange(Math.Abs(Datum.OrthometricHeight(FromEcef(ToEcef(Datum.ToEllipsoidal(p)))) - 123), 0, 1e-5);
+    }
+
+    [Theory]
+    [InlineData(0, 9.7803253359)]
+    [InlineData(45, 9.8061977694)]
+    [InlineData(90, 9.8321849379)]
+    public void GravityMatchesWgs84Reference(double lat, double gravity)
+    {
+        Assert.Equal(gravity, GlobeDatum.NormalGravity(lat * Degrees, 0), 9);
+        double drop = gravity - GlobeDatum.NormalGravity(lat * Degrees, 1000);
+        Assert.InRange(drop, 0.00307, 0.00310);
+        Assert.Equal(0, GlobeDatum.GeopotentialAltitude(lat * Degrees, 0, 47));
+    }
+
+    [Fact]
+    public void CoriolisOpposesEarthRotationCrossEarthRelativeVelocity()
+    {
+        Assert.Equal(new Vec3(0, 0, 0), GlobeDatum.Coriolis(new Vec3(0, 0, 150)));
+        Assert.Equal(-0.021876345, GlobeDatum.Coriolis(new Vec3(150, 0, 0)).Y, 13);
+    }
+
+    [Fact]
+    public void ContactUsesCachedPatchAndKeepsGradeAndCrossfallAtTileEdge()
+    {
+        double east = 691506.364, north = 5455241.9;
+        var source = new GradedSurface();
+        var surface = new GlobeContactSurface(east, north, source, Datum);
+        GroundContact before = surface.AtGrid(0.5, -0.000001);
+        GroundContact again = surface.AtGrid(0.5, -0.000001);
+        Assert.Equal(before, again);
+        Assert.Equal(4, source.Queries);
+        GroundContact after = surface.AtGrid(0.5, 0.000001);
+        Assert.InRange((before.Point - after.Point).Length, 0.0000019, 0.0000021);
+        var p = Unproject(east, north);
+        Frame f = Tangent(p, Project(p).Convergence);
+        Assert.InRange(f.ToLocalVector(before.Normal).X, -0.0201, -0.0199);
+        Assert.InRange(f.ToLocalVector(before.Normal).Y, -0.0101, -0.0099);
+        Assert.InRange(f.ToLocalVector(after.Normal).Y, -0.0151, -0.0149);
+        Vec3 wheel = before.Point - before.Normal * 0.1;
+        Assert.Equal(0.1, before.DepthAt(wheel), 8);
+    }
+
+    private sealed class GradedSurface : IGroundSurface
+    {
+        internal int Queries { get; private set; }
+
+        public double HeightAt(double eastMeters, double northMeters)
+        {
+            Queries++;
+            return 42 + 0.02 * eastMeters + (northMeters < 0 ? 0.01 : 0.015) * northMeters;
+        }
     }
 }
