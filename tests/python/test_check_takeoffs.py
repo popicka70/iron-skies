@@ -7,6 +7,7 @@ Synthetic log text and temporary folders only; no Godot run needed.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -159,6 +160,49 @@ class CommandTests(unittest.TestCase):
     def test_command_default_has_no_aircraft_flag(self):
         cmd = check_takeoffs.build_command("godot", None)
         self.assertNotIn("--aircraft", cmd)
+
+
+class EnvIsolationTests(unittest.TestCase):
+    """Every Godot run must use an isolated user-data dir (settings.cfg)."""
+
+    def test_build_env_sets_xdg_data_home(self):
+        env = check_takeoffs.build_env(Path("/tmp/xdg-unit-test"))
+        self.assertEqual(env["XDG_DATA_HOME"], "/tmp/xdg-unit-test")
+        # the rest of the environment is inherited unchanged
+        for key in ("PATH", "HOME"):
+            if key in os.environ:
+                self.assertEqual(env[key], os.environ[key])
+
+    def test_default_user_data_home_is_under_build_gates(self):
+        home = str(check_takeoffs.USER_DATA_HOME)
+        self.assertTrue(home.endswith("build/gates/xdg"), home)
+        self.assertTrue(home.startswith(str(check_takeoffs.ROOT)), home)
+
+    def test_run_one_passes_isolated_env_to_godot(self):
+        captured = {}
+
+        class FakeCompleted:
+            returncode = 0
+            stdout = SUCCESS_LOG
+            stderr = ""
+
+        def fake_run(cmd, **kwargs):
+            captured["cmd"] = cmd
+            captured["kwargs"] = kwargs
+            return FakeCompleted()
+
+        original = check_takeoffs.subprocess.run
+        check_takeoffs.subprocess.run = fake_run
+        try:
+            result, note = check_takeoffs.run_one("godot", "spitfire-mk9", 10)
+        finally:
+            check_takeoffs.subprocess.run = original
+        self.assertEqual(note, "")
+        self.assertIsNotNone(result)
+        self.assertTrue(result.ran)
+        self.assertEqual(
+            captured["kwargs"].get("env", {}).get("XDG_DATA_HOME"),
+            str(check_takeoffs.USER_DATA_HOME))
 
 
 class GoldenRoundTripTests(unittest.TestCase):

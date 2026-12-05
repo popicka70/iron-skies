@@ -24,10 +24,13 @@ Parsed lines (see ``Main.cs`` ``_takeoffTest`` block)::
     [takeoff] finish tick=<t> hash=<h>
     [takeoff] fail: <reason>
 
-The golden file pins distance (m), tick and hash for each success, or the
-failure reason for a pinned non-success. The ``default`` entry pins the run
-without ``--aircraft``; in a standard environment that resolves to the
-configured default aircraft (spitfire-mk9).
+Every run uses an isolated user-data dir (``XDG_DATA_HOME`` pointed at
+``build/gates/xdg/``), so no saved ``settings.cfg`` is read or written and the
+results never depend on — and never touch — the developer's settings. The
+golden file pins distance (m), tick and hash for each success, or the failure
+reason for a pinned non-success. The ``default`` entry pins the run without
+``--aircraft``; with no saved settings that resolves to the built-in default
+aircraft (spitfire-mk9) and the built-in theatre resolution.
 
 Usage::
 
@@ -44,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -56,6 +60,10 @@ ROOT = Path(__file__).resolve().parents[1]
 AIRCRAFT_DIR = ROOT / "game" / "assets" / "aircraft"
 GOLDEN_PATH = ROOT / "tests" / "data" / "takeoff_goldens.json"
 GAME_PATH = ROOT / "game"
+# Isolated Godot user-data root (same style as tools/mapgen/review_*.py):
+# Godot resolves user:// under $XDG_DATA_HOME/godot/app_userdata/<project>,
+# so settings.cfg (and every other saved value) stays out of the picture.
+USER_DATA_HOME = ROOT / "build" / "gates" / "xdg"
 
 SUCCESS_RE = re.compile(
     r"\[takeoff\] success at (\d+(?:\.\d+)?) m \((\d+)s, (\d+(?:\.\d+)?) m/s\)")
@@ -136,13 +144,26 @@ def build_command(godot: str, aircraft_id: str | None) -> list[str]:
     return cmd
 
 
+def build_env(data_home: Path) -> dict:
+    """Environment for one headless run: isolated user data, rest inherited.
+
+    ``XDG_DATA_HOME`` is the repo's established isolation style (see
+    ``tools/mapgen/review_water.py``); Godot then keeps ``settings.cfg``,
+    logs and caches under ``data_home/godot/app_userdata/<project>`` instead
+    of the developer's ``~/.local/share``.
+    """
+    env = dict(os.environ)
+    env["XDG_DATA_HOME"] = str(data_home)
+    return env
+
+
 def run_one(godot: str, aircraft_id: str | None, timeout: float) -> tuple[TakeoffResult | None, str]:
     """Run one take-off test; return (parsed result or None, note)."""
     cmd = build_command(godot, aircraft_id)
     try:
         proc = subprocess.run(
             cmd, capture_output=True, text=True, timeout=timeout,
-            cwd=str(ROOT))
+            cwd=str(ROOT), env=build_env(USER_DATA_HOME))
     except subprocess.TimeoutExpired:
         return None, f"timeout after {timeout:g}s"
     except OSError as exc:
@@ -241,6 +262,7 @@ def main(argv: list[str] | None = None) -> int:
     for name, reason in skipped:
         print(f"skip {name}: {reason}")
 
+    USER_DATA_HOME.mkdir(parents=True, exist_ok=True)
     golden = load_golden(args.goldens)
     aircraft_goldens = golden.get("aircraft", {})
 
@@ -290,8 +312,10 @@ def main(argv: list[str] | None = None) -> int:
         # aircraft's entries.
         updated = {
             "_comment": ("Golden take-off results, one entry per flyable aircraft "
-                         "id plus the default run without --aircraft. Regenerate "
-                         "with: python3 tools/check_takeoffs.py --update"),
+                         "id plus the default run without --aircraft. Every run uses "
+                         "an isolated user-data dir (XDG_DATA_HOME=build/gates/xdg), "
+                         "so results never depend on the developer's settings.cfg. "
+                         "Regenerate with: python3 tools/check_takeoffs.py --update"),
             "command": ("godot --headless --path game scenes/Main.tscn -- "
                         "--takeoff-test --aircraft <id> --start-location airfield"),
             "aircraft": dict(aircraft_goldens),
