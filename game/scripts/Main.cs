@@ -796,7 +796,12 @@ public partial class Main : Node3D
             return;
         }
         if (HasUserFlag("--globe-profile"))
+        {
+            if (DisplayServer.GetName() != "headless")
+                DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+            Engine.MaxFps = 0;
             _globeProfileFrames = new List<double>(2048);
+        }
 
         if (HasUserFlag("--strike") || LaunchConfig.Mission == "strike")
         {
