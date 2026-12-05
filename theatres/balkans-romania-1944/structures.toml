@@ -1,0 +1,88 @@
+# World structures inputs for balkans-romania-1944 (spec 0010 region R17).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R17 is Romania and the lower Danube: Wallachia (Bucharest, Ploiești, Craiova),
+# the Transylvanian Saxon towns (Brașov, Sibiu, Sighișoara), the Banat
+# (Timișoara) and the Serbian/Bulgarian Danube towns (Belgrade, Zemun, Pančevo,
+# Vidin, Ruse). The 1944 targets of Operation Tidal Wave (1 August 1943) and the
+# 15th Air Force oil campaign (April-August 1944) are here: the Ploiești
+# refineries (Astra Română, Româno-Americană, Columbia Aquila, Concordia Vega,
+# Steaua Română at Câmpina, Creditul Minier at Brazi), the Ploiești rail yards,
+# the Bucharest Gara de Nord and Chitila/Grivița yards, Băneasa and Pipera
+# airfields, the IAR works at Brașov-Ghimbav and the Giurgiu and Turnu Severin
+# Danube ports.
+#
+# This is the first region beyond the old ±2,000 km square (Bucharest is about
+# 2,100 km east of the origin). The region is only visible with `--globe`; the
+# flat world ends at the old square. The terrain height source is the
+# `europe-geodetic-1944` GLO-90 catalog (`height_source = "geodetic"`), not the
+# flat ±2,000 km tile sets.
+#
+# Extracts: Geofabrik's Romania, Serbia and Bulgaria PBFs. `ownership =
+# "extracts"` keeps every object whose representative point lies inside the
+# intersection of these outlines with the region. Serbia is clipped to Belgrade,
+# the Banat and the Danube corridor; Bulgaria to the Danube plain north of
+# 43.5 N. The projected rectangle is much taller than the 43.5-46.5 N target
+# because UTM zone 30N converges strongly at 27 E (the envelope reaches 41.95 N
+# at the south-east corner and 48.11 N at the north-west corner), so
+# `ownership_clip_deg` intersects the ownership area with the intended
+# geographic rectangle. That keeps Cluj/Oradea (north of 46.5 N), Sofia,
+# Plovdiv and the rest of Bulgaria, and Serbia south of the Danube corridor out.
+# Hungary, Moldova, Ukraine and North Macedonia are in neither extract and stay
+# unowned.
+#
+# Architectural region (`valah`): Bucharest Belle-Époque and interwar modernist
+# stucco blocks (cream, ochre, grey; tile and tin roofs), Wallachian village
+# houses with porches (whitewashed, low hip tile roofs), Transylvanian Saxon
+# towns (Brașov, Sibiu, Sighișoara - tall steep-roofed burgher houses),
+# Serbian/Bulgarian Danube towns, and the Ploiești refinery archetype (tanks,
+# distillation columns, low halls). Era and palette keys are year-less: `valah`.
+
+era = "valah"                         # tools/mapgen/era/valah.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid with structures_common.projected_region_bounds(20.0, 43.5, 27.0, 46.5).
+# The geographic target is lat 43.5-46.5 N, lon 20.0-27.0 E; the projected
+# envelope is 18.83-28.57 E and 41.95-48.11 N (grid convergence), which is why
+# `ownership_clip_deg` is set. structures.toml is the only authority for a
+# region's structure bounds (spec 0010 P2).
+bounds_m = [1568000, -376000, 2240000, 152000]   # west, south, east, north
+tier = "A"
+palette = "valah"                     # game/assets/structures/palettes/valah.json
+# Ownership follows the Geofabrik outlines of the extracts inside bounds_m (spec
+# 0010 P7 follow-up), further clipped to the geographic region so the UTM
+# envelope cannot pull in Sofia/Plovdiv or Cluj/Oradea.
+ownership = "extracts"
+ownership_clip_deg = [20.0, 43.5, 27.0, 46.5]
+# The only region beyond the ±2,000 km flat square: sample the GLO-90 geodetic
+# catalog instead of the flat height sets (spec 0021 phase 3).
+height_source = "geodetic"
+
+[osm]
+provider = "geofabrik"
+# Romania first (the largest share), then Serbia (Belgrade/Banat) and Bulgaria
+# (the Danube plain north of 43.5 N); the ownership clip removes the rest.
+extracts = ["europe/romania",
+            "europe/serbia",
+            "europe/bulgaria"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
+
+# Water pack (spec 0014): the Danube before the Iron Gates dams, the Olt, Mureș,
+# Jiu, Argeș, Ialomița and Siret, plus lakes Snagov and Herăstrău. The Iron Gate
+# I (1972) and II (1984) and the post-war reservoirs are modern water; their
+# reservoir polygons are dropped. This is an opt-in table; absent = no change.
+[water]
+drop_reservoirs = true
+keep_reservoir_names = []

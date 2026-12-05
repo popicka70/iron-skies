@@ -1,0 +1,450 @@
+# Era rules for Romania and the lower Danube, June 1944 (spec 0010 region R17).
+# Read by tools/mapgen/build_structures.py. See
+# docs/architecture/structures.md ("Era model"). Rules are applied in order:
+# keep → drop → GHSL mask → density. Values are heuristics for a *plausible*
+# period look, not an archival record. Derived from era/czech.toml (the closest
+# worked example; the R24 `pannonian` palette is not merged in this worktree);
+# the key structure is identical (TOML 1.0: inline tables stay on one line) and
+# every deviation is commented below.
+#
+# Playbook §6 (Balkans row) and the R17 brief: one era and one palette cover the
+# bundle; the palette's variants carry the regional range:
+# * Bucharest: Belle-Époque and interwar modernist stucco blocks (cream, ochre,
+#   grey; tile and tin roofs), 4-6 storeys, plus the Wallachian village houses
+#   with porches and low hip tile roofs around the city.
+# * Transylvanian Saxon towns (Brașov, Sibiu, Sighișoara): tall steep-roofed
+#   burgher houses, red tile or slate, brick/plaster walls.
+# * Serbian/Bulgarian Danube towns (Belgrade, Zemun, Pančevo, Vidin, Ruse):
+#   ochre plaster 2-4 storey houses, tile roofs.
+# * Ploiești/Câmpina/Brazi refineries: low halls and sheds in concrete and soot
+#   brick, zinc/tarred-felt roofs, chimneys and water towers. The archetype set
+#   has no tank/distillation-column geometry; `industrial`, `shed`, `chimney`,
+#   `water_tower` and `hangar` are the closest fits (see the R17 Notes).
+#
+# Romanian cities were bombed (Ploiești 1943-44, Bucharest 1944) and rebuilt;
+# Bucharest's old fabric is largely intact, so no ruin rule is needed. Only the
+# clear post-war panel estates (Titan, Drumul Taberei, Berceni, Militari, New
+# Belgrade), the Palace of the Parliament/Centrul Civic, Otopeni airport and the
+# post-war refinery expansions are dropped. Nothing is invented: only OSM
+# fabric is drawn.
+
+region = "valah"                # era key (year-less), spec 0010 region id is balkans-romania-1944
+year = 1944
+palette = "valah"               # game/assets/structures/palettes/valah.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The 1944
+# Ploiești refineries, the IAR aircraft works, the rail yards and the Orthodox
+# and Saxon churches are targets, not modern clutter.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker", "hall",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "mineshaft", "headframe", "blast_furnace", "gasometer", "crane",
+]
+# Opt-in (absent = off); filled from the pinned PBF after the diagnosis. The
+# 1944 refinery/works halls that carry neither a class nor a period name are
+# the only candidates; do not pin post-war Petrobrazi/Petromidia successors.
+osm_ids = [
+  # The old Belgrade main station building (`Стара железничка станица
+  # Београд`, 44.80866,20.45569, start_date 1884) is mapped as
+  # `building=construction` (under reconstruction), which the modern-hall rule
+  # would drop. It is the 1944 station. Re-check on a repin.
+  23653372,
+  # The 35,192 m² unnamed hall on the IAR Ghimbav works site
+  # (45.6936,25.5329, area 1806395062) is mapped as `building=industrial`
+  # without a name, so `modern_halls` would drop it; it is the largest hall on
+  # the 1944 IAR aircraft-works site (the adjacent Airbus/Premium halls are the
+  # post-war successors and stay out). Re-check on a repin.
+  1806395062,
+]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  # Modern river cruise ships, botels and houseboats are mapped as building
+  # footprints on the Danube (playbook §5.3, R16 Prague/Wrocław lesson). Drop
+  # every area whatever its size.
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 Eastern Europe/Balkans: 5 storeys in cities, 2 rural. Bucharest's
+# Belle-Époque/interwar stock reaches 6, so the global cap is 6; the 8-11
+# storey Ceaușescu-era blocks and New Belgrade towers go.
+max_levels = 6
+# Only retail zones drop outright. Bucharest's rebuilt/unified cores are mapped
+# `landuse=commercial` in places; industrial landuse stays (the refineries, rail
+# yards and river ports sit in it) and modern halls there are handled below.
+landuse = ["retail"]
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (playbook §5.3). The Romanian panel estates are
+# long `building=apartments|residential|yes` bars with few levels; the
+# Belle-Époque/interwar blocks are 4-6 storeys and tagged `house`/`apartments`
+# with levels, so the level-implied branch must not catch them. The named works
+# are long `building=yes` halls inside the 1944 plants and must not read as slabs.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+core_radius_m = { city = 2500, town = 600 }
+keep_tags = ["railway", "aeroway"]
+keep_name_contains = [
+  "Rafinărie", "Rafinaria", "Rafinaria", "Petrol", "Uzină", "Uzina",
+  "Fabrica", "Întreprinderea", "Intreprinderea", "Atelier", "Depou", "Gara",
+  "Hangar", "Port", "Siloz", "Moara", "Ciment", "Tractorul", "Malaxa", "IAR",
+  "Astra", "Româno-Americană", "Româno-Americana", "Columbia", "Aquila",
+  "Concordia", "Steaua", "Creditul", "Xenia", "Unirea", "Speranța",
+  "Speranta", "Standard", "Brazi", "Ploiești", "Ploiesti", "Câmpina",
+  "Campina", "Electro", "Metalurgică", "Metalurgica", "Siderurgică",
+  "Siderurgica", "Turnătoria", "Turnatoria",
+]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# The 1944 refineries carry `man_made=works`, a railway tag, a port landuse or a
+# period name and are protected by the escapes below. The post-war Petrobrazi /
+# Petromidia / Galați successor halls carry no period name and drop.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway", "aeroway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Rafinărie", "Rafinaria", "Petrol", "Uzină", "Uzina", "Fabrica",
+  "Întreprinderea", "Intreprinderea", "Atelier", "Depou", "Gara", "Hangar",
+  "Port", "Siloz", "Moara", "Ciment", "Tractorul", "Malaxa", "IAR",
+  "Astra", "Româno-Americană", "Româno-Americana", "Columbia", "Aquila",
+  "Concordia", "Steaua", "Creditul", "Xenia", "Unirea", "Speranța",
+  "Speranta", "Standard", "Brazi", "Ploiești", "Ploiesti", "Câmpina",
+  "Campina", "Electro", "Metalurgică", "Metalurgica", "Siderurgică",
+  "Siderurgica", "Turnătoria", "Turnatoria",
+]
+
+[drop.new_towns]
+# Post-war new towns and growth centres (R04's mechanism; absent table = off).
+# Romania has no Mark I/II new town; the panel estates are in
+# `post_war_estates`. Present and empty keeps the behaviour explicit.
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Diagnosed 2 km boxes (2026-12-05). The Romanian panel estates and
+# New Belgrade are the clean case: built on open farmland or cleared suburbs
+# after 1945, long bars/towers with levels or `apartments`, outside the old
+# core. The old village cores survive through core-only entries where a circle
+# reaches them.
+[[drop.post_war_estates.site]]
+name = "Bucharest Titan"
+lat = 44.4200
+lon = 26.1700
+radius_m = 2000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Bucharest Drumul Taberei"
+lat = 44.4200
+lon = 26.0300
+radius_m = 2000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Bucharest Berceni"
+lat = 44.3800
+lon = 26.1200
+radius_m = 2000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Bucharest Militari"
+lat = 44.4350
+lon = 26.0100
+radius_m = 2000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The 1984-97 Centrul Civic and the Unirii boulevard blocks, on the cleared
+# Uranus/Văcărești quarter south-west of the old centre. A tight circle leaves
+# the old centre (44.432,26.101) alone.
+name = "Bucharest Centrul Civic"
+lat = 44.4270
+lon = 26.0870
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# New Belgrade (Novi Beograd), 1948 onwards, on the left bank of the Sava.
+# Almost the whole municipality is post-war; the pre-war Zemun core is north.
+name = "Belgrade New Belgrade"
+lat = 44.8050
+lon = 20.4000
+radius_m = 2500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Stari Zemun"
+lat = 44.8450
+lon = 20.4100             # pre-war Zemun old town, north of New Belgrade
+radius_m = 900
+keep_core_m = 900
+
+[drop.post_war_airports]
+# Airports whose terminal/hangar fabric is post-war (R04's mechanism). Băneasa
+# (44.503,26.079) and Pipera (the IAR/Băneasa field) are 1944 airfields and are
+# not listed; Otopeni opened in 1965 and its terminal/hangars go.
+aeroway = ["terminal", "hangar"]
+keep_name_contains = []
+[[drop.post_war_airports.site]]
+name = "Bucharest Otopeni"
+lat = 44.5710
+lon = 26.0850
+radius_m = 2000
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true
+track_types = ["grade1", "grade2"]
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Bucharest, Belgrade,
+# Brașov, Timișoara, Ploiești and the Danube towns still ran trams in 1944
+# (playbook §5.3); the modern metro is `subway` and stays out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The Olt/Siret/Argeș/Mureș period road and rail crossings are undated and stay;
+# the post-war motorway viaducts drop with the motorway road class. The
+# Giurgiu-Ruse Friendship Bridge (1954), the Pančevo bridge (1946) and the
+# post-war Belgrade/Sava decks are listed by id after the diagnosis.
+drop_structures = ["cable-stayed", "extradosed"]
+keep = []
+drop = [
+  # Giurgiu-Rousse Friendship Bridge (1954), the Danube road/rail crossing
+  # between Giurgiu and Ruse: the OSM trunk deck (way 23491767) carries no
+  # start_date, so it is listed by id (the R21 lesson). The 1890s Cernavodă
+  # bridge is east of the bound.
+  23491767,
+  # Pančevo bridge (1946) over the Danube at Belgrade: the road and rail decks
+  # are dated, but list them so a repin without a date cannot keep them.
+  41169825, 208544235, 23428571, 23428586,
+  # The 1884 Belgrade railway bridge (`Стари железнички мост`, way 10505926,
+  # 44.80159,20.43890) was destroyed in 1941 and was not standing in June 1944;
+  # OSM keeps an abandoned/construction deck with the 1884 date, which the
+  # abandoned-rail keep would otherwise draw. King Alexander's 1934 road bridge
+  # was also destroyed in 1941 and is not mapped.
+  10505926,
+]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15
+# Playbook §5.2 Eastern Europe/Balkans radii. Bucharest is the metropolis; the
+# regional capitals get their radii by name, while the Carpathian villages keep
+# the rank radii so they do not swallow the valleys.
+settlement_radius_m = { hamlet = 300, village = 600, town = 1000, city = 2500 }
+settlement_radius_names = { "București" = 6000, Bucuresti = 6000, Bucharest = 6000, "Brașov" = 3500, Brasov = 3500, "Timișoara" = 3500, Timisoara = 3500, "Sibiu" = 2500, "Craiova" = 3000, "Ploiești" = 3000, Ploiesti = 3000, "Galați" = 2500, Galati = 2500, "Brăila" = 2000, Braila = 2000, "Pitești" = 2000, Pitesti = 2000, "Bacău" = 2000, Bacau = 2000, "Buzău" = 2000, Buzau = 2000, "Târgoviște" = 1500, Targoviste = 1500, "Râmnicu Vâlcea" = 1500, "Alba Iulia" = 1500, "Deva" = 1500, "Hunedoara" = 1500, "Focșani" = 1800, Focsani = 1800, "Arad" = 2500, "Oradea" = 2500, "Sighișoara" = 1200, Sighisoara = 1200, "Mediaș" = 1200, Medias = 1200, "Giurgiu" = 1200, "Ruse" = 2000, "Vidin" = 1500, "Beograd" = 4000, Belgrade = 4000, "Zemun" = 1500, "Pančevo" = 1500, Pancevo = 1500, "Smederevo" = 1200, "Kragujevac" = 2500, "Jagodina" = 1500, "Požarevac" = 1500, Pozarevac = 1500 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes, reused for the 1944 refinery/airfield fabric
+# outside the 1975 built-up mask (the Ploiești/Câmpina/Brazi works and the
+# Băneasa/Pipera hangars whose successors are rural in 1975). Absent keys = off.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+keep_name_contains = [
+  "Rafinărie", "Rafinaria", "Petrol", "Uzină", "Uzina", "Fabrica",
+  "Aerodrom", "Airfield", "Hangar", "IAR", "Astra", "Româno-Americană",
+  "Româno-Americana", "Columbia", "Aquila", "Concordia", "Steaua",
+  "Creditul", "Xenia", "Unirea", "Speranța", "Speranta", "Standard",
+  "Brazi", "Ploiești", "Ploiesti", "Câmpina", "Campina",
+]
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). Thresholds are R04's clean separation (0.30 town / 0.50
+# city); only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 Eastern Europe/Balkans caps: 50/30/20/6 per hectare.
+max_per_ha = { city = 50, town = 30, village = 20, rural = 6 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+
+[archetypes.house]
+# The Wallachian village house: whitewashed, one/two storeys with a porch, low
+# hip or gable tile roof (25-38 degrees); the Saxon town variant is in
+# `townhouse`.
+eave_m = 4.8
+roofs = ["hip", "gable", "hip", "gable"]
+pitch = [25, 38]
+
+[archetypes.townhouse]
+# The Saxon burgher house of Brașov/Sibiu/Sighișoara and the Bucharest
+# Belle-Époque row: 3-4 storeys, tall steep gable/hip, red tile or slate.
+eave_m = 10.5
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [38, 50]
+
+[archetypes.apartment]
+# The Bucharest interwar modernist block and the 1930s urban block: 5-6
+# storeys, flat or shallow hip/tin roof.
+eave_m = 14.0
+roofs = ["flat", "hip", "gable", "mansard"]
+pitch = [25, 40]
+
+[archetypes.farmhouse]
+# The Wallachian/Danube farm range: low, whitewashed or ochre, low hip tile.
+eave_m = 4.2
+roofs = ["hip", "gable", "half_hip"]
+pitch = [22, 32]
+
+[archetypes.barn]
+eave_m = 4.5
+roofs = ["gable", "half_hip", "hip"]
+pitch = [25, 38]
+
+[archetypes.shed]
+eave_m = 2.8
+roofs = ["shed", "gable", "flat"]
+pitch = [10, 25]
+
+[archetypes.church]
+# Orthodox and Saxon parish churches: plastered nave, low hip/gable tile roof.
+eave_m = 12.0
+roofs = ["gable", "hip"]
+pitch = [35, 50]
+
+[archetypes.chapel]
+eave_m = 6.5
+roofs = ["gable", "hip"]
+pitch = [35, 50]
+
+[archetypes.church_tower]
+# The Orthodox bell tower and the Saxon tower crown; `spire`/`pyramid` give the
+# pointed crown.
+eave_m = 24.0
+roofs = ["spire", "pyramid", "flat"]
+pitch = [55, 70]
+
+[archetypes.cathedral]
+eave_m = 22.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.abbey]
+eave_m = 14.0
+roofs = ["gable", "hip"]
+pitch = [40, 50]
+
+[archetypes.castle]
+eave_m = 10.0
+roofs = ["flat", "hip"]
+pitch = [20, 35]
+
+[archetypes.chateau]
+# The Bran/Peleș style romantic castle: rendered stone, hip/mansard tile.
+eave_m = 10.0
+roofs = ["hip", "mansard"]
+pitch = [25, 40]
+
+[archetypes.manor]
+eave_m = 7.5
+roofs = ["hip", "gable"]
+pitch = [25, 38]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The Ploiești/Câmpina/Brazi refinery halls, the IAR works, the rail yards and
+# the mills: low concrete/brick sheds, sawtooth, gable or flat, zinc/felt.
+eave_m = 8.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [12, 25]
+
+[archetypes.hangar]
+eave_m = 9.0
+roofs = ["barrel", "gable"]
+pitch = [15, 25]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable", "flat"]
+pitch = [25, 40]
+
+[archetypes.lighthouse]
+eave_m = 28.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.water_tower]
+eave_m = 16.0
+roofs = ["flat", "pyramid"]
+pitch = [20, 30]
+
+[archetypes.windmill]
+eave_m = 9.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.chimney]
+# The refinery stacks (Ploiești/Câmpina) and the town chimneys.
+eave_m = 30.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1).
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"
