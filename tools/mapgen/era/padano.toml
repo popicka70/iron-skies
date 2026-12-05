@@ -44,6 +44,14 @@ man_made = [
   "crane", "mineshaft", "headframe", "blast_furnace", "gasometer",
 ]
 military = ["bunker"]
+# Opt-in (absent = off). The 3° Stormo north-base halls at Villafranca are
+# mapped as unnamed `building=yes` bars with no date, `aeroway` tag or military
+# landuse polygon, so the pinned area ids are the only handle (the R19 lesson).
+# Measured in the 2026-12-05 4 km Villafranca check: the buildings north of the
+# runway between 45.413 and 45.421 N. Re-check on a repin.
+osm_ids = [
+  2744560110, 283855790, 283853674, 283853490, 283853246, 2308560290,
+]
 max_start_date = 1944        # start_date / building:start_date ≤ this year
 
 [drop]
@@ -81,6 +89,18 @@ min_area_m2 = 25             # sheds and kiosks below this are noise from the ai
 # towers go.
 max_levels = 6
 landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+# Named period works inside a modern retail/commercial landuse polygon survive
+# the landuse drop (Turin Lingotto is `building=retail` in `landuse=commercial`);
+# an unnamed post-war shop/commercial block in the same zone still drops. The
+# names are the same works escapes as `modern_halls`/`modern_slabs`.
+landuse_keep_name_contains = [
+  "Ex Fiat Lingotto", "Mirafiori", "Fiat", "Breda", "Falck", "Innocenti",
+  "Pirelli",
+  "Corpo", "Stabilimento", "Officine", "Acciaierie", "Fonderie", "Arsenale",
+  "Cantiere", "Dock", "Stazione", "Hangar", "Magazzino", "Silo", "Molino",
+  "Cotonificio", "Filatura", "Tintoria", "Cementificio", "Verreria",
+  "Cartiera", "Zuccherificio",
+]
 # Industrial landuse is deliberately *not* in this list: the 1944 works, port,
 # railway and river works sit in it. Modern halls there are handled by
 # `modern_halls`.
@@ -165,10 +185,14 @@ radius_m = 1200
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
+# Centred on the exhibition halls themselves (45.519 N, 9.075 E) rather than the
+# brief's 45.520/9.083 point, and 1,000 m: the 1,200 m circle reached Pero's old
+# core and the pre-war railway workshops `Officina 1`/`Officina 3` east of the
+# halls. The 1,000 m circle still holds every post-war hall/parking/station.
 name = "Fiera Milano Rho"
-lat = 45.5200
-lon = 9.0830
-radius_m = 1200
+lat = 45.5190
+lon = 9.0750
+radius_m = 1000
 keep_core_m = 0
 
 [drop.post_war_airports]
@@ -217,6 +241,15 @@ drop_tags = { highspeed = "yes" }
 # inverse of `[bridges] keep`; absent = off). Way ids are from the pinned
 # extracts and must be re-checked on a repin.
 drop_structures = ["cable-stayed", "extradosed"]
+# Same-site pre-war crossings whose current OSM deck is a modern road class.
+# Ponte della Libertà, Venice (1933): the trunk carriageway ways are one-way
+# and would otherwise drop as a post-war dual carriageway (the two primary
+# ways are kept by class). Ponte Pietra, Verona: a pedestrian deck on the
+# Roman/medieval piers, rebuilt on the same site after 1945. The Po crossings
+# at Piacenza, Cremona, Borgoforte, Ostiglia and Pontelagoscuro are undated
+# primary/secondary/rail decks and stay without an id list.
+keep = [21637465, 52132731, 52132734, 201102236,
+        23164367, 1525501040]
 drop = []
 
 [ghsl]
@@ -232,6 +265,11 @@ built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
 settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
 settlement_radius_names = { Milano = 5000, Torino = 4500, Genova = 4000, Bologna = 3000, Venezia = 2500, Verona = 2500, Padova = 2500, Brescia = 2500, Bergamo = 2500, Trieste = 3000, Parma = 2000, Modena = 2000, "Reggio Emilia" = 2000, Ferrara = 2000, Ravenna = 2000, Bolzano = 2000, Trento = 2000, Udine = 2000, Piacenza = 2000, Cremona = 2000, Mantova = 1500, Vicenza = 2000, Novara = 2000, Alessandria = 2000, Asti = 1500, Monfalcone = 1500, Pavia = 2000, Como = 1500, Varese = 1500, Lecco = 1500, Treviso = 2000, Rovigo = 1500, Sondrio = 1500, Belluno = 1500, Aosta = 1500, Savona = 2000, "La Spezia" = 2500, Massa = 1500, Carrara = 1500, Pordenone = 2000, Gorizia = 1500, Chioggia = 1500 }
 farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes, reused for the 1944 airfields outside the 1975
+# built-up mask: Aviano's and Villafranca's hangars sit in fields and would
+# otherwise drop as `ghsl`. Absent keys = off, so earlier regions are unchanged.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
 # Opt-in settlement class from the 1975 built-up density around a footprint
 # (R04's mechanism). Without this the outer suburbs of Milan, Turin and Bologna
 # classify as rural and render as farmhouse/barn even though the 1975 mask

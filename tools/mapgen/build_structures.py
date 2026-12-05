@@ -1049,7 +1049,15 @@ def drop_reason(fp: Footprint, era: dict) -> str | None:
         return "halls"
     landuse = set(drop.get("landuse", ["retail", "commercial"]))
     if landuse & set(fp.landuse_kinds):
-        return "landuse"
+        # A named period work can sit inside a modern retail/commercial landuse
+        # polygon (Turin's Ex Fiat Lingotto is in `landuse=commercial`). The
+        # escape is data-driven and absent by default, so earlier regions are
+        # byte-identical; it only skips this one drop and the GHSL/settlement
+        # rules below still apply.
+        name = tags.get("name", "").lower()
+        if not any(word.lower() in name
+                   for word in drop.get("landuse_keep_name_contains", [])):
+            return "landuse"
     site_reason = post_war_site_reason(fp, era)
     if site_reason:
         return site_reason

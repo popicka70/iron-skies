@@ -1187,6 +1187,15 @@ class EraDefaultsTests(unittest.TestCase):
                     self.assertGreater(site["radius_m"], 0)
                     self.assertGreaterEqual(site["radius_m"],
                                             site.get("keep_core_m", 0))
+        fiera = next(site for site in era["drop"]["post_war_estates"]["site"]
+                     if site["name"] == "Fiera Milano Rho")
+        self.assertEqual(fiera["radius_m"], 1000)
+        self.assertLess(fiera["lon"], 9.08)   # halls, not Pero's old core
+        self.assertIn("aeroway", era["ghsl"]["keep_tags"])
+        self.assertIn("hangar", era["ghsl"]["keep_building"])
+        self.assertIn("Ex Fiat Lingotto",
+                      era["drop"]["landuse_keep_name_contains"])
+        self.assertIn(2744560110, era["keep"]["osm_ids"])
         for name in ("Milano", "Torino", "Genova", "Bologna", "Venezia",
                      "Verona", "Padova", "Brescia", "Bergamo", "Trieste",
                      "Bolzano", "Parma", "Ferrara", "Mantova", "Vicenza",
@@ -1249,6 +1258,28 @@ class EraDefaultsTests(unittest.TestCase):
             footprint(rect(0, 0, 90.0, 20.0), {"building": "yes"},
                       ghsl=1.0, core_kind="city", core_distance=5000.0),
             era), "slab")
+
+    def test_padano_landuse_work_escape_and_airfield_ghsl_keep(self):
+        # R13 diagnosis: `Ex Fiat Lingotto` is building=retail inside a
+        # commercial landuse, so the landuse drop removed the 1923 factory
+        # before the hall name escape could run. The named-work escape skips
+        # only that drop. Airfield hangars stand outside the 1975 built-up mask
+        # (Aviano, Villafranca) and need the R19 ghsl tag/building escapes.
+        era = copy.deepcopy(sc.load_era("padano"))
+        era["drop"].pop("post_war_airports", None)
+        era["drop"].pop("post_war_estates", None)
+        lingotto = footprint(rect(0, 0, 200.0, 120.0),
+                             {"building": "retail", "name": "Ex Fiat Lingotto"},
+                             ghsl=1.0, landuse_kinds=("commercial",))
+        self.assertIsNone(bs.drop_reason(lingotto, era))
+        shop = footprint(rect(0, 0, 15.0, 10.0), {"building": "house"},
+                         ghsl=1.0, landuse_kinds=("commercial",))
+        self.assertEqual(bs.drop_reason(shop, era), "landuse")
+        hangar = footprint(rect(0, 0, 30.0, 20.0),
+                           {"building": "hangar", "aeroway": "hangar"}, ghsl=0.0)
+        self.assertIsNone(bs.drop_reason(hangar, era))
+        unnamed = footprint(rect(0, 0, 30.0, 20.0), {"building": "yes"}, ghsl=0.0)
+        self.assertEqual(bs.drop_reason(unnamed, era), "ghsl")
 
     def test_provencal_bridge_drop_list(self):
         # R14: the Pont de l'Europe at Avignon is a second crossing built
@@ -1896,6 +1927,12 @@ class NetworkTests(unittest.TestCase):
                     "start_date": "1298"}
         self.assertEqual(net.classify_way(motorway, era, 4243)[0], "primary")
         self.assertEqual(net.classify_way(cycleway, era, 4244)[0], "minor")
+        # Venice's Ponte della Libertà (1933) is a one-way trunk today: the
+        # dual-carriageway rule would drop it, so a kept id maps it to primary.
+        trunk = {"highway": "trunk", "bridge": "yes", "oneway": "yes",
+                 "start_date": "1933"}
+        self.assertEqual(net.classify_way(trunk, era, 4242)[0], "primary")
+        self.assertIsNone(net.classify_way(trunk, ERA, 4242)[0])
         # The list is still a *bridge* list: a motorway with a kept id but no
         # bridge tag stays dropped.
         no_bridge = {"highway": "motorway"}
