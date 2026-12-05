@@ -81,7 +81,7 @@ and starts outside the existing Europe bundle remain out of scope.
 | Phase 1 carry-over — render parity | Render optimizations in place; quiet parity verification remains open. |
 | Phase 2 — datum, gravity, ground contact and deterministic geodesy | Implemented; Linux fixtures, goldens and repeated replay verified. Windows replay parity remains a gate before promotion. |
 | Phase 3 — paged geodetic terrain and imagery | Implemented on Linux for the eastern European catalog; quiet performance and eastern vector build-out remain open. |
-| Phase 4 — geodetic navigation, missions, AI and instruments | Geodetic navigation and ECEF solo combat implemented. Short-pass parity, long strike and Linux replay verified; full-encounter gunner damage still diverges. |
+| Phase 4 — geodetic navigation, missions, AI and instruments | Geodetic navigation and ECEF solo combat implemented. Short-pass parity, long strike and Linux replay verified; whole-encounter gunner damage is chaotic and is not an acceptance metric. |
 
 ## Acceptance and verification
 
@@ -112,6 +112,9 @@ godot --headless --path game scenes/Main.tscn -- --theatre europe-1944 \
 # For Milan substitute --spawn-east 761379 --spawn-north -351500.
 godot --headless --path game scenes/Main.tscn -- --theatre europe-1944 \
     --aircraft spitfire-mk9 --start-location airfield --takeoff-test --globe
+godot --headless --disable-render-loop --fixed-fps 240 --path game scenes/Main.tscn \
+    -- --globe --gunner-globe-gate --theatre europe-1944 \
+    --no-forests --no-structures --no-warmup --gunner-no-visuals
 # Optional A/B: append --globe-radial-gravity, then run again without either globe flag.
 godot --headless --path game scenes/Main.tscn -- --globe-takeoff-gap
 tools/run_gates.sh --jobs 2
@@ -498,6 +501,43 @@ the north separation was **−305.319/−207.741 m**: the aircraft are no
 longer flying the same encounter geometry. The first-pass result does
 not establish whole-encounter hit-count parity. The two globe runs
 matched every sampled trace and every mount's final round and hit counts.
+
+The divergence is **chaotic sensitivity from physically legitimate globe
+state changes**, not a late combat-frame or re-anchor error. The opt-in
+per-tick trace (`--gunner-fine-trace`) first exceeds float-scale noise at
+tick 0: bomber 1's globe north offset is **+7.865007633 mm** and its east
+offset is **−0.050041796 mm** relative to the flat combat-box slot. Bomber
+2 differs by **+13.473381 mm north**. The player and bomber 0 agree within
+4 nm at that checkpoint. These offsets come from geodetic formation-slot
+placement, before the first integration, aim, target snapshot or projectile.
+The first sampled combat outcome difference is at tick 4560 (flat 17 hits,
+globe 15); before that both first passes retain 15 hits.
+
+The diagnostic A/B (`--globe-gunner-flat-physics`) disables Coriolis,
+uses fixed flat gravity/atmosphere/contact, and runs the globe formation
+with flat slot geometry and 240 Hz cadence. It produced **8,619 rounds /
+250 hits** versus the ordinary globe **12,965 / 91**. The flat sensitivity
+check moved one fighter's initial east position by 1 mm and 1 cm:
+0 mm, 1 mm and 1 cm produced **11,548/224**, **11,548/224** and
+**11,540/216** rounds/hits. Thus a centimetre-sized state change already
+changes late hits by 3.6%, while physical-mode changes bracket and can
+reverse the outcome. Default flat and globe traces stayed byte-identical
+before/after the diagnostics. No target-order, hit-test or damage defect was
+found; a full-encounter hit total is not stable enough to be a globe gate.
+
+Use the first closing pass as the robust globe combat acceptance metric:
+
+```bash
+timeout 180s godot --headless --disable-render-loop --fixed-fps 240 --path game \
+  scenes/Main.tscn -- --globe --gunner-globe-gate \
+  --theatre europe-1944 --no-forests --no-structures --no-warmup --gunner-no-visuals
+```
+
+The gate stops at tick 2640 and requires 15 hits, rounds within 1% of the
+flat 3,256 reference, and combat-box separation within 2 m of the flat
+checkpoint. On this worktree it reported **3,264/3,256 rounds, 15/15 hits,
+1.409 m separation error — PASS**. Full-encounter totals remain useful
+diagnostics only.
 
 ```bash
 timeout 900s godot --headless --path game scenes/Main.tscn -- --globe --globe-strike-route-test
@@ -1021,8 +1061,9 @@ as production contact. Indicative developer-days, not measured duration:
    truth, then port tile routing, rivers, forests, OSM, static structures and
    collision. Reuse licensed inputs and preserve repro provenance.
 4. **Implemented on Linux:** geodetic navigation, hunt, intercept, strike
-   and gunners are enabled on the globe. Assess late-encounter gunner
-   divergence and the cost of large live engagements before promotion.
+   and gunners are enabled on the globe. The robust gunner acceptance check
+   uses the first closing pass; assess the cost of large live engagements
+   before promotion.
 5. **5–10 days:** version ECEF anchored snapshots, replay metadata and telemetry,
    run globe determinism and multiplayer gates and cross-platform performance
    checks. Keep the flat goldens and default until release review.
@@ -1061,3 +1102,5 @@ as production contact. Indicative developer-days, not measured duration:
   separate B-26B formation replay evidence.
 - 2026-12-05 — `d6ef721`, `6bc744f` — Enable ECEF solo combat and verify
   short strike and fighter encounters, the long training strike and combat replay.
+- 2026-12-05 — `c76cb99`, `347b6ff` — Attribute whole-encounter gunner
+  divergence to physical chaotic sensitivity and add a first-pass globe gate.
