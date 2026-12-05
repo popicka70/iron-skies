@@ -4373,5 +4373,148 @@ class GreeceEraTests(unittest.TestCase):
         self.assertIn("Κάρλα", keep)
 
 
+class BalkansEraTests(unittest.TestCase):
+    """R28 balkans-south-1944: balkanski era/palette, estates and works escapes."""
+
+    def theatre(self):
+        return sc.Theatre("balkans-south-1944", sc.CRS, sc.ORIGIN_EASTING,
+                          sc.ORIGIN_NORTHING,
+                          (1512000.0, -848000.0, 2552000.0, -32000.0), "A", {},
+                          Path("/tmp/does-not-exist.lock"))
+
+    def test_balkanski_era_and_palette_cover_the_r28_region(self):
+        era = sc.load_era("balkanski")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "balkanski")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertEqual(era["ghsl"]["built_fraction"], 0.10)
+        for table in ("modern_slabs", "modern_halls", "post_war_estates",
+                      "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Sofia Mladost", "Sofia Lyulin", "Sofia Druzhba",
+                     "Plovdiv Trakia", "Varna Mladost", "Burgas Meden Rudnik",
+                     "Burgas Neftochim refinery", "Nis Duvaniste",
+                     "Skopje post-1963 centre", "Podgorica post-war centre",
+                     "Golden Sands resort", "Sunny Beach resort",
+                     "Durres beach strip"):
+            self.assertIn(site, estates)
+        airports = {site["name"]
+                    for site in era["drop"]["post_war_airports"]["site"]}
+        for site in ("Burgas airport", "Varna airport",
+                     "Plovdiv Krumovo airport", "Tirana Rinas airport",
+                     "Podgorica airport"):
+            self.assertIn(site, airports)
+        # The wartime fields are never listed as post-war airports.
+        for site in airports:
+            for keep in ("Vrazhdebna", "Bozhurishte", "Nis", "Lesnovo"):
+                self.assertNotIn(keep, site)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        for name in ("София", "Пловдив", "Варна", "Бургас", "Скопје",
+                     "Тирана", "Ниш"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 2000)
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/balkanski.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_balkanski_estate_circles_land_on_the_estates_and_keep_cores(self):
+        # The WGS84 circles project once; Sofia Mladost must drop a plain house
+        # and the Skopje Čaršija core-only entry must keep one inside the
+        # post-1963 centre circle.
+        era = copy.deepcopy(sc.load_era("balkanski"))
+        bs.prepare_era_sites(era, self.theatre())
+        sites = {site["name"]: site
+                 for site in era["drop"]["post_war_estates"]["site"]}
+        mladost = sites["Sofia Mladost"]
+        self.assertEqual(
+            self.house_at(mladost["east_m"] + 300.0,
+                          mladost["north_m"], era),
+            "estate")
+        carsija = sites["Skopje Carsija old bazaar (core only)"]
+        self.assertIsNone(self.house_at(carsija["east_m"],
+                                        carsija["north_m"], era))
+        # An old/historic building survives before the circle rule.
+        self.assertIsNone(self.house_at(mladost["east_m"],
+                                        mladost["north_m"], era,
+                                        tags={"building": "church"}))
+        # Absent table = off (the earlier regions are byte-identical).
+        without = copy.deepcopy(era)
+        without["drop"].pop("post_war_estates", None)
+        self.assertIsNone(self.house_at(mladost["east_m"] + 300.0,
+                                        mladost["north_m"], without))
+
+    @staticmethod
+    def house_at(x, y, era, tags=None):
+        return bs.drop_reason(
+            footprint(rect(x, y, 12.0, 9.0), tags or {"building": "house"},
+                      ghsl=1.0), era)
+
+    def test_balkanski_named_works_escape_modern_halls_and_slabs(self):
+        # The 1944 ports, rail yards, mines and works are the must-stay fabric.
+        # A named works hall in an industrial zone > 2,500 m2 survives; an
+        # unnamed one is a modern hall; a long period named works bar is not a
+        # slab. Absent keys = off.
+        era = sc.load_era("balkanski")
+        bs.prepare_era_sites(era, self.theatre())
+        named = footprint(rect(0, 0, 60, 50),
+                          {"building": "yes", "name": "Завод за захар"},
+                          ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertIsNone(bs.drop_reason(named, era))
+        unnamed = footprint(rect(0, 0, 60, 50), {"building": "yes"},
+                            ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertEqual(bs.drop_reason(unnamed, era), "halls")
+        without = copy.deepcopy(era)
+        without["drop"]["modern_halls"].pop("keep_name_contains", None)
+        self.assertEqual(bs.drop_reason(named, without), "halls")
+        bar = footprint(rect(0, 0, 100, 12),
+                        {"building": "yes", "name": "Depo"},
+                        ghsl=1.0, core_kind="city", core_distance=6000.0)
+        self.assertIsNone(bs.drop_reason(bar, era))
+        anonymous_bar = footprint(rect(0, 0, 100, 12), {"building": "yes"},
+                                  ghsl=1.0, core_kind="city",
+                                  core_distance=6000.0)
+        self.assertEqual(bs.drop_reason(anonymous_bar, era), "slab")
+        stripped = copy.deepcopy(era)
+        stripped["drop"]["modern_slabs"].pop("keep_name_contains", None)
+        self.assertEqual(bs.drop_reason(bar, stripped), "slab")
+
+    def test_balkanski_water_table_drops_post_war_reservoirs(self):
+        config = sc.load_theatre("balkans-south-1944").config
+        self.assertEqual(config["region"]["height_source"], "geodetic")
+        self.assertEqual(config["region"]["ownership_clip_deg"],
+                         [18.4, 39.6, 28.7, 43.5])
+        water = config["water"]
+        self.assertTrue(water["drop_reservoirs"])
+        names = " ".join(water["exclude_names"])
+        for reservoir in ("Искър", "Доспат", "Маврово", "Fierza", "Koman",
+                          "Vau i Dejës", "Gazivode"):
+            self.assertIn(reservoir, names)
+        # Lake Ohrid/Prespa/Skadar are natural and must not be excluded.
+        for lake in ("Охрид", "Ohrid", "Преспа", "Prespa", "Скадар", "Skadar"):
+            self.assertNotIn(lake, names)
+
+
 if __name__ == "__main__":
     unittest.main()
