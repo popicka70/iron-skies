@@ -253,7 +253,8 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
-| Hluboká Castle (capability trial) | `iron-skies-wt/qwen-castle` / `feature/0010-landmark-hluboka` | **L2 Qwen4 35B-A3B#high (now with vision)** | `qwen-castle.md` | owner: can the small model author smaller landmarks? One castle, full pipeline, self-assessment |
+| Hluboká Castle (capability trial) | `iron-skies-wt/qwen-castle` / `feature/0010-landmark-hluboka` | **L2 Qwen4 35B-A3B#high (now with vision)** | `qwen-castle-r3.md` | round 3 (feedback): round 2 `e7a8c26` fit IoU .891 but flat fan roof, empty skyline, terrace crate — testing whether it improves on specific feedback |
+| R12 Italy central & south | `iron-skies-wt/r12` / `feature/0010-r12-italy-central-south` | **L local DeepSeek V4.1 Flash** | `r12.md` | Rome, Cassino, Anzio, Naples, Foggia: structures + `water-italy-central-south-1944` (Fucino/Pontine marshes dry); R13 is the pattern |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
