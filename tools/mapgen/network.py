@@ -246,11 +246,14 @@ def classify_way(tags: dict, era: dict, way_id: int | None = None) -> tuple[str 
     highway = tags.get("highway")
     if highway and keep_bridge:
         # A pre-war bridge that OSM maps with a modern road class: the Moerdijk
-        # road bridge is now the A16 motorway and the Sint Servaasbrug is a
-        # cycleway. Draw the period crossing as a road (primary for a former
-        # motorway/trunk, minor for a pedestrianised town bridge) rather than
-        # dropping it with the modern-class rule.
-        if highway in roads.get("drop", []) or highway not in ROAD_KIND:
+        # road bridge is now the A16 motorway, the Sint Servaasbrug is a
+        # cycleway and Venice's Ponte della Libertà is a one-way trunk. Draw
+        # the period crossing as a road (primary for a former motorway/trunk,
+        # minor for a pedestrianised town bridge) rather than dropping it with
+        # the modern-class/dual-carriageway rules.
+        if (highway in roads.get("drop", []) or highway not in ROAD_KIND
+                or (highway.startswith("trunk")
+                    and tags.get("oneway") == "yes")):
             kind = "primary" if highway.startswith(("motorway", "trunk")) \
                 else "minor"
             return kind, 0, "bridge_keep"

@@ -15,6 +15,7 @@ import osmium
 from rasterio.warp import transform, transform_bounds
 from shapely import (LineString, Point, Polygon, STRtree, box,
                      constrained_delaunay_triangles, make_valid, prepare, union_all)
+from shapely.errors import GEOSException
 
 from height_source import HeightSource
 from network import parse_year
@@ -294,6 +295,30 @@ def exposed_bars(banks, bars):
             yield from polygons(bar.intersection(union_all([banks[i] for i in overlaps])))
 
 
+def triangulate(geometry):
+    """Triangulate a clipped water polygon, dropping GEOS-degenerate slivers.
+
+    Clipping at a tile border can leave a zero-area spike or a nearly collinear
+    polygon; GEOS raises ``Unable to find a convex corner`` for the whole tile.
+    Repair the polygon and retry the parts; a part that still fails has no
+    visible area and contributes no triangles.
+    """
+    if geometry.is_empty:
+        return []
+    if not geometry.is_valid:
+        geometry = make_valid(geometry)
+    parts = [geometry] if geometry.geom_type == "Polygon" else list(polygons(geometry))
+    triangles = []
+    for part in parts:
+        if part.is_empty or part.area <= 1e-6:
+            continue
+        try:
+            triangles.extend(constrained_delaunay_triangles(part).geoms)
+        except GEOSException:
+            continue
+    return triangles
+
+
 def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sample,
                 *, docks=(), engineered=(), cities=(), bars=()):
     bank_index = STRtree(banks)
@@ -349,26 +374,27 @@ def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sam
                 # sliver on only one side of the border. Keep exact crossings.
                 geometry = (polygon if polygon.intersects(boundary)
                             else polygon.simplify(1.0, preserve_topology=True)).segmentize(40.0)
-                for triangle in constrained_delaunay_triangles(geometry).geoms:
+                for triangle in triangulate(geometry):
                     coords = list(triangle.exterior.coords)[:3]
                     if not triangle.exterior.is_ccw:
                         coords.reverse()
                     indices.extend(vertices.setdefault(p, len(vertices)) for p in coords)
                 if not context.is_empty:
                     # CCW exterior / CW holes puts land on the right of each edge.
-                    rings = [geometry.exterior, *geometry.interiors]
-                    for j, ring in enumerate(rings):
-                        coords = list(ring.coords)
-                        if ring.is_ccw != (j == 0):
-                            coords.reverse()
-                        for a, b in zip(coords, coords[1:]):
-                            if a not in vertices or b not in vertices or a == b:
-                                continue
-                            edge = LineString((a, b))
-                            if (not boundary.covers(edge) and context.intersects(edge)
-                                    and (context.covers(edge)
-                                         or context.intersection(edge).length >= edge.length * 0.6)):
-                                quay_edges.extend((vertices[a], vertices[b]))
+                    for part in polygons(geometry):
+                        rings = [part.exterior, *part.interiors]
+                        for j, ring in enumerate(rings):
+                            coords = list(ring.coords)
+                            if ring.is_ccw != (j == 0):
+                                coords.reverse()
+                            for a, b in zip(coords, coords[1:]):
+                                if a not in vertices or b not in vertices or a == b:
+                                    continue
+                                edge = LineString((a, b))
+                                if (not boundary.covers(edge) and context.intersects(edge)
+                                        and (context.covers(edge)
+                                             or context.intersection(edge).length >= edge.length * 0.6)):
+                                    quay_edges.extend((vertices[a], vertices[b]))
             if not indices:
                 continue
             points = [Point(p) for p in vertices]

@@ -38,6 +38,7 @@
   "propellerEfficiency": 0.8,
   "idleRpm": 600,
   "maxRpm": 2500,
+  "engineSound": { "layout": "radial9", "cylinders": 9, "displacementL": 29.9, "exhaust": "turbo", "outletCount": 1, "outletDiameterM": 0.102, "outletNote": "Single effective turbo outlet; estimated equivalent diameter.", "propRatio": 0.5625, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [7.0], "boostVanes": 14, "turboMaxRpm": 22000 },
   "rpmLagSeconds": 2.0,
   "maxManifoldPressureInHg": 46,
   "boostLimitSeconds": 300,

@@ -46,6 +46,7 @@
   "propwashTailFactor": 0.0,
   "idleRpm": 650,
   "maxRpm": 3000,
+  "engineSound": { "layout": "v12", "cylinders": 12, "displacementL": 27.0, "firingOrder": [1, 12, 4, 9, 2, 11, 6, 7, 3, 10, 5, 8], "exhaust": "stubs", "outletCount": 12, "outletDiameterM": 0.036, "outletNote": "Six stubs per bank; estimated equivalent diameter.", "propRatio": 0.479, "blades": 4, "boostDrive": "gear", "boostStages": 2, "boostRatios": [5.8, 7.35], "boostVanes": 16, "shiftM": 4400 },
   "rpmLagSeconds": 1.0,
   "maxManifoldPressureInHg": 67,
   "boostLimitSeconds": 300,

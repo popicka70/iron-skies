@@ -348,12 +348,12 @@ public sealed partial class MultiplayerMain : Node3D
         _playerVisual.GlobalTransform = SimBridge.ToGodot(
             _localSim.State.Orientation, _localSim.State.Position,
             _renderOrigin);
-        _playerVisual.UpdateFrom(_localSim, delta);
+        _playerVisual.UpdateFrom(_localSim, delta, controls);
         _storeVisual?.Update(
             _localSim, _playerVisual.GlobalTransform, _renderOrigin, delta,
             _storeHud.StationRemaining);
         _playerSmoke.Update(_localSim.Damage.Smoke, _localSim.Damage.Fire);
-        _audio.UpdateFrom(_localSim, _throttle);
+        _audio.UpdateFrom(_localSim, _throttle, _cameraMode == CameraMode.Cockpit);
         _terrain.SetFocus(SimBridge.ToGodot(_localSim.State.Position));
         ulong osmStart = Time.GetTicksUsec();
         _osm.SetFocus(
@@ -507,6 +507,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
         if (!_headlessClient)
         {
+            _audio.Configure(_definition, HasFlag("--legacy-engine-audio"), HasFlag("--engine-roar-off"));
             _playerVisual.Visible = true;
             _storeVisual = new StoreVisual();
             _storeVisual.Build(_loadout, StoreCatalog.Catalogue, _definition.Id);
@@ -920,7 +921,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         _audio = new EngineAudio();
         AddChild(_audio);
-        _audio.Build();
+        _audio.Build(HasFlag("--profile-engine-audio"));
 
         _combat = new CombatVisual();
         _combat.Build();
@@ -1422,8 +1423,17 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_cameraMode == CameraMode.Cockpit)
         {
-            Vector3 eye = position + up * (heroCockpit ? 0.72f : 0.66f)
-                + basis.Z * (heroCockpit ? 0.05f : -0.05f);
+            Vector3 eyeOffset = (heroCockpit, _localSim.Definition.Id) switch
+            {
+                (true, "me262-a1a") => new(0, FighterCockpit.Me262EyeHeight, FighterCockpit.Me262EyeAft),
+                (true, "p38j") => FighterCockpit.LightningEye,
+                (false, "p38j") => new(0, 0.70f, -0.25f),
+                (true, "mosquito-fb6") => FighterCockpit.MosquitoEye,
+                (false, "mosquito-fb6") => new(-0.24f, 0.87f, -1.17f),
+                (true, _) => new(0, 0.72f, 0.05f),
+                _ => new(0, 0.66f, -0.05f),
+            };
+            Vector3 eye = position + basis * eyeOffset;
             Basis look = basis.Rotated(Vector3.Up, _lookYaw);
             look = look.Rotated(look.X, _lookPitch);
             _camera.GlobalTransform = new Transform3D(look, eye);

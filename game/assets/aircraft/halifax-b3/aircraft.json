@@ -40,6 +40,7 @@
   "propellerEfficiency": 0.80,
   "idleRpm": 550,
   "maxRpm": 2800,
+  "engineSound": { "layout": "radial14", "cylinders": 14, "displacementL": 38.7, "exhaust": "collector", "outletCount": 1, "outletDiameterM": 0.122, "outletNote": "Estimated equivalent diameter of collector exit pipe.", "propRatio": 0.4444, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [6.7, 8.7], "boostVanes": 14, "shiftM": 2650 },
   "rpmLagSeconds": 1.6,
   "maxManifoldPressureInHg": 46.7,
   "coolantMaxC": 250,

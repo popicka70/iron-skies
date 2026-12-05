@@ -38,6 +38,7 @@
   "propellerEfficiency": 0.82,
   "idleRpm": 500,
   "maxRpm": 3000,
+  "engineSound": { "layout": "v12", "cylinders": 12, "displacementL": 27.0, "firingOrder": [1, 12, 4, 9, 2, 11, 6, 7, 3, 10, 5, 8], "exhaust": "dampers", "outletCount": 2, "outletDiameterM": 0.083, "outletNote": "Estimated equivalent flame-damper exit per bank.", "propRatio": 0.477, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [6.39, 8.35], "boostVanes": 16, "shiftM": 3500 },
   "rpmLagSeconds": 1.5,
   "maxManifoldPressureInHg": 48,
   "boostLimitSeconds": 300,

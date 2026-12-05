@@ -40,6 +40,7 @@
   "propellerEfficiency": 0.81,
   "idleRpm": 650,
   "maxRpm": 3000,
+  "engineSound": { "layout": "v12", "cylinders": 12, "displacementL": 27.0, "firingOrder": [1, 12, 4, 9, 2, 11, 6, 7, 3, 10, 5, 8], "exhaust": "stubs", "outletCount": 12, "outletDiameterM": 0.036, "outletNote": "Six stubs per bank; estimated equivalent diameter.", "propRatio": 0.477, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [6.39, 8.35], "boostVanes": 16, "shiftM": 3250 },
   "rpmLagSeconds": 1.65,
   "maxManifoldPressureInHg": 66.57,
   "boostLimitSeconds": 300,

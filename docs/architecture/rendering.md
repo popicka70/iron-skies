@@ -31,6 +31,11 @@ Godot 4.7 Vulkan Forward+ with:
   6,000 km far plane (1.2×10⁸ with a 0.05 m near) degenerated it
   (`create_frustum_points`) and blanked cockpit view. `tools/cockpit_smoke_test.sh`
   is the guard; it passes at the 165 km / 0.05 m worst case.
+- The Lightning and Mosquito hero cockpits keep the existing closed exterior
+  meshes. On entering the hero cockpit, `AircraftVisual` builds a local roof
+  cutaway from the LOD0 skin's triangle indices and hides the legacy canopy
+  where the hero model supplies glass and frames. The original mesh is
+  restored outside the hero view; it is never edited or shared in cutaway form.
 
 ## 3. Atmosphere and weather
 
