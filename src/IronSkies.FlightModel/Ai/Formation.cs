@@ -28,6 +28,8 @@ public sealed class Formation
     private readonly Vec3[] _trackVelocities;
     private readonly double _stationRecoveryGain;
     private readonly double _recoveryClearanceMeters;
+    private readonly IFlightNavigation? _navigation;
+    private readonly Vec3[] _avoidancePositions;
     private int _trackHead;
     private double _trackSampleAccumulator;
     private double _trackLeaderGapMeters;
@@ -45,15 +47,19 @@ public sealed class Formation
         double leaderBankLimitRad = 20.0 * DeterministicMath.DegToRad,
         double slotAileronGain = 3.5,
         double stationRecoveryGain = 1.0,
-        double recoveryClearanceMeters = 0.0)
+        double recoveryClearanceMeters = 0.0,
+        IFlightNavigation? navigation = null)
     {
         ArgumentNullException.ThrowIfNull(geometry);
         _geometry = geometry;
+        _navigation = navigation;
+        _avoidancePositions = navigation is null ? Array.Empty<Vec3>() : new Vec3[geometry.Slots.Length];
         _leaderPilot = new FormationLeaderPilot(
             route,
             bankLimitRad: leaderBankLimitRad,
             waypointPassRadiusMeters: waypointPassRadiusMeters,
-            turnLookAheadScale: turnLookAheadScale);
+            turnLookAheadScale: turnLookAheadScale,
+            navigation: navigation);
         _slotPilots = new FormationSlotPilot[geometry.Slots.Length];
         _slotIndices = new int[geometry.Slots.Length];
         _active = new bool[geometry.Slots.Length];
@@ -83,7 +89,7 @@ public sealed class Formation
         for (int i = 0; i < geometry.Slots.Length; i++)
         {
             _slotPilots[i] = new FormationSlotPilot(
-                aileronGain: slotAileronGain);
+                aileronGain: slotAileronGain, navigation: navigation);
             _slotIndices[i] = i;
             _active[i] = true;
         }
@@ -222,16 +228,26 @@ public sealed class Formation
                     Vec3 leaderDown = states[LeaderIndex]
                         .Orientation.Rotate(Vec3.UnitZ);
                     FormationSlot slot = _adjustedSlots[i];
-                    Vec3 framePosition = states[LeaderIndex].Position
-                        + leaderRight * slot.RightMeters
-                        - leaderForward * slot.BackMeters
-                        + leaderDown * slot.DownMeters;
+                    Vec3 leaderPosition = states[LeaderIndex].Position;
+                    Vec3 framePosition = _navigation is null
+                        ? leaderPosition + leaderRight * slot.RightMeters
+                            - leaderForward * slot.BackMeters + leaderDown * slot.DownMeters
+                        : _navigation.Offset(leaderPosition, leaderRight * slot.RightMeters
+                            - leaderForward * slot.BackMeters + leaderDown * slot.DownMeters);
                     double blend = SmoothStep(_successionProgress);
-                    targetPosition = framePosition * (1.0 - blend)
-                        + targetPosition * blend;
-                    targetVelocity = states[LeaderIndex].VelocityEnu
-                        * (1.0 - blend)
-                        + targetVelocity * blend;
+                    Vec3 leaderVelocity = states[LeaderIndex].VelocityEnu;
+                    if (_navigation is null)
+                    {
+                        targetPosition = framePosition * (1.0 - blend) + targetPosition * blend;
+                        targetVelocity = leaderVelocity * (1.0 - blend) + targetVelocity * blend;
+                    }
+                    else
+                    {
+                        Vec3 blended = _navigation.Offset(framePosition, Difference(framePosition, targetPosition) * blend);
+                        targetVelocity = _navigation.Transport(leaderPosition, blended, leaderVelocity) * (1.0 - blend)
+                            + _navigation.Transport(targetPosition, blended, targetVelocity) * blend;
+                        targetPosition = blended;
+                    }
                 }
 
                 controls[i] = _slotPilots[i].ComputeTrack(
@@ -375,8 +391,9 @@ public sealed class Formation
             for (int i = 0; i < TrackCapacity; i++)
             {
                 double age = (TrackCapacity - 1 - i) * TrackSampleSeconds;
-                _trackPositions[i] = leader.Position - speed * age;
-                _trackVelocities[i] = speed;
+                _trackPositions[i] = _navigation?.Offset(leader.Position, -speed * age)
+                    ?? (leader.Position - speed * age);
+                _trackVelocities[i] = _navigation?.Transport(leader.Position, _trackPositions[i], speed) ?? speed;
             }
 
             _trackHead = TrackCapacity - 1;
@@ -424,7 +441,7 @@ public sealed class Formation
         double fraction = 0.0;
         for (int sample = 0; sample < TrackCapacity - 1; sample++)
         {
-            Vec3 segment = _trackPositions[newer] - _trackPositions[older];
+            Vec3 segment = Difference(_trackPositions[older], _trackPositions[newer]);
             double length = segment.Length;
             if (length >= remaining && length > 1e-6)
             {
@@ -437,19 +454,29 @@ public sealed class Formation
             older = TrackIndex(older - 1);
         }
 
-        Vec3 trackPosition = _trackPositions[newer] * (1.0 - fraction)
-            + _trackPositions[older] * fraction;
-        velocity = _trackVelocities[newer] * (1.0 - fraction)
-            + _trackVelocities[older] * fraction;
+        Vec3 trackPosition;
+        if (_navigation is null)
+        {
+            trackPosition = _trackPositions[newer] * (1.0 - fraction) + _trackPositions[older] * fraction;
+            velocity = _trackVelocities[newer] * (1.0 - fraction) + _trackVelocities[older] * fraction;
+        }
+        else
+        {
+            Vec3 first = _trackPositions[newer], second = _trackPositions[older];
+            trackPosition = _navigation.Offset(first, Difference(first, second) * fraction);
+            velocity = _navigation.Transport(first, trackPosition, _trackVelocities[newer]) * (1.0 - fraction)
+                + _navigation.Transport(second, trackPosition, _trackVelocities[older]) * fraction;
+        }
         double horizontalSpeed = DeterministicMath.Sqrt(
             velocity.X * velocity.X + velocity.Y * velocity.Y);
         Vec3 forward = horizontalSpeed > 1e-6
             ? new Vec3(velocity.X / horizontalSpeed, velocity.Y / horizontalSpeed, 0.0)
             : Vec3.UnitY;
         Vec3 right = new Vec3(forward.Y, -forward.X, 0.0);
-        position = trackPosition
-            + right * slot.RightMeters
-            + new Vec3(0.0, 0.0, slot.DownMeters);
+        position = _navigation?.Offset(trackPosition, right * slot.RightMeters + new Vec3(0, 0, slot.DownMeters))
+            ?? (trackPosition + right * slot.RightMeters + new Vec3(0.0, 0.0, slot.DownMeters));
+        if (_navigation is not null)
+            velocity = _navigation.Transport(trackPosition, position, velocity);
     }
 
     private static int TrackIndex(int index)
@@ -483,7 +510,7 @@ public sealed class Formation
                 continue;
             }
 
-            Vec3 offset = states[i].Position - states[LeaderIndex].Position;
+            Vec3 offset = Difference(states[LeaderIndex].Position, states[i].Position);
             _successionStartSlots[i] = new FormationSlot(
                 offset.Dot(leaderRight),
                 -offset.Dot(leaderForward),
@@ -501,6 +528,13 @@ public sealed class Formation
         Vec3 leaderForward = states[LeaderIndex].Orientation.Rotate(Vec3.UnitX);
         Vec3 leaderDown = states[LeaderIndex].Orientation.Rotate(Vec3.UnitZ);
 
+        if (_navigation is not null)
+        {
+            Vec3 leaderPosition = states[LeaderIndex].Position;
+            for (int i = 0; i < MemberCount; i++)
+                if (_active[i])
+                    _avoidancePositions[i] = Difference(leaderPosition, states[i].Position);
+        }
         for (int i = 0; i < MemberCount; i++)
         {
             if (!_active[i])
@@ -515,7 +549,9 @@ public sealed class Formation
                     continue;
                 }
 
-                Vec3 away = states[i].Position - states[j].Position;
+                Vec3 away = _navigation is null
+                    ? states[i].Position - states[j].Position
+                    : _avoidancePositions[i] - _avoidancePositions[j];
                 double distanceSquared = away.LengthSquared;
                 double minimum = _geometry.MinimumSeparationMeters;
                 double guardedMinimum = minimum * 2.0;
@@ -598,6 +634,8 @@ public sealed class Formation
         }
 
     }
+
+    private Vec3 Difference(Vec3 from, Vec3 to) => _navigation?.Displacement(from, to) ?? (to - from);
 
     private static double SmoothStep(double value)
     {
