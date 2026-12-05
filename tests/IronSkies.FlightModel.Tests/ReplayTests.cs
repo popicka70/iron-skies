@@ -1,4 +1,5 @@
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Replay;
 
 namespace IronSkies.FlightModel.Tests;
@@ -65,6 +66,29 @@ public sealed class ReplayTests
     {
         Assert.False(ReplayCodec.TryDecode(Array.Empty<byte>(), out _));
         Assert.False(ReplayCodec.TryDecode(new byte[] { 1, 2, 3, 4, 5 }, out _));
+    }
+
+    [Fact]
+    public void GlobeReplayPreservesExactAxesAndInputsAndRejectsTruncation()
+    {
+        var definition = AircraftDefinition.TrainingAircraft;
+        var replay = new ReplayData
+        {
+            AircraftId = definition.Id,
+            InitialState = AircraftState.CreateAirborne(definition, 1000, 100),
+            Frames = [new Controls(Fire: true, Release: true, Jettison: true)],
+            Globe = new GlobeReplayFrame(GlobeReplayFrame.Ecef, GlobeReplayFrame.Egm2008,
+                new string('a', 64), "test catalog", 5, new Vec3(6_378_420.000123, 123, 456),
+                new Vec3(1, 2, 3), Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ, false, 0, 0.2, "test"),
+            GlobeInputs = [new(new Vec3(0.0123456789, 0.2, -0.3), 0.02)],
+        };
+        byte[] encoded = ReplayCodec.Encode(replay);
+        Assert.True(ReplayCodec.TryDecode(encoded, out ReplayData? decoded));
+        Assert.NotNull(decoded);
+        Assert.Equal(replay.Globe, decoded.Globe);
+        Assert.Equal(replay.GlobeInputs, decoded.GlobeInputs);
+        Assert.Equal(replay.Frames, decoded.Frames);
+        Assert.False(ReplayCodec.TryDecode(encoded[..^1], out _));
     }
 
     [Theory]

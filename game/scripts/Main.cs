@@ -39,6 +39,7 @@ public partial class Main : Node3D
     private const double StrikeAltitudeAgl = 250.0;
     private const double StrikeSpeed = 90.0;
     private const int StrikeReportDelayTicks = 2200;
+    private const int GunnerFirstPassTick = 2640;
 
     private sealed class Enemy
     {
@@ -360,7 +361,12 @@ public partial class Main : Node3D
     private double _gunnerPlayerHealthStart;
     private int[] _gunnerMountHits = System.Array.Empty<int>();
     private bool _gunnerTest;
+    private bool _gunnerGlobeGate;
     private bool _gunnerParityTrace;
+    private bool _gunnerFineTrace;
+    private bool _gunnerGlobeFlatPhysics;
+    private double _gunnerStartPerturbEast;
+    private GlobeFlightDiagnostics _globeCombatDiagnostics;
     private string? _gunnerShotsDir;
     private readonly List<GunnerShot> _gunnerShots = new();
     private bool _gunnerReported;
@@ -557,6 +563,12 @@ public partial class Main : Node3D
     private ReplayData? _replayData;
     private readonly List<Controls> _recordFrames = new();
     private readonly List<EngineControlFrame[]> _recordEngineFrames = new();
+    private readonly List<GlobeReplayInput> _recordGlobeInputs = new();
+    private GlobeReplayFrame? _recordGlobe;
+    private int _globeReplayCheckTicks;
+    private bool _verifyGlobeReplay;
+    private ulong _globeReplayRolling;
+    private string _replayTerrainIdentity = "";
     private AircraftState? _recordInitial;
     private double _recordInitialHealth;
     private bool _replaying;
@@ -673,6 +685,8 @@ public partial class Main : Node3D
         }
         _recordPath = ReadUserOption("--record");
         _replayPath = ReadUserOption("--replay");
+        _verifyGlobeReplay = HasUserFlag("--globe-replay-verify");
+        int.TryParse(ReadUserOption("--globe-replay-check-ticks"), out _globeReplayCheckTicks);
         if (_replayPath is not null)
         {
             try
@@ -747,8 +761,26 @@ public partial class Main : Node3D
             _perfRespawnAt = perfRespawn;
         }
 
-        _gunnerTest = HasUserFlag("--gunner-test") || _gunnerShotsDir is not null;
+        _gunnerGlobeGate = HasUserFlag("--gunner-globe-gate");
+        _gunnerTest = HasUserFlag("--gunner-test")
+            || _gunnerGlobeGate
+            || _gunnerShotsDir is not null;
         _gunnerParityTrace = _gunnerTest && HasUserFlag("--gunner-parity-trace");
+        _gunnerFineTrace = _gunnerTest && HasUserFlag("--gunner-fine-trace");
+        _gunnerGlobeFlatPhysics = _gunnerTest
+            && HasUserFlag("--globe-gunner-flat-physics");
+        if (double.TryParse(ReadUserOption("--gunner-start-perturb-east"),
+                NumberStyles.Float, CultureInfo.InvariantCulture, out double perturb))
+        {
+            _gunnerStartPerturbEast = perturb;
+        }
+        _globeCombatDiagnostics = _gunnerGlobeFlatPhysics
+            ? new GlobeFlightDiagnostics(
+                FlatGravity: true,
+                NoCoriolis: true,
+                FlatAtmosphere: true,
+                FlatContact: true)
+            : default;
 
         _formationTest = HasUserFlag("--formation-test");
         _formationTrace = _formationTest && HasUserFlag("--formation-trace");
@@ -865,7 +897,16 @@ public partial class Main : Node3D
         // Diagnostic baseline for spec 0015 captures: the pre-0015 base mesh and
         // exponential fog, without the far LOD. Off by default.
         _legacyFar = HasUserFlag("--legacy-far");
-        _globe = HasUserFlag("--globe");
+        _globe = HasUserFlag("--globe") || _replayData?.Globe is not null;
+        if ((_globe && _replayPath is not null && _replayData?.Globe is null)
+            || (_replayData?.Globe is { } replayFrame
+                && (replayFrame.GeoidSha256 != GlobeDatum.PayloadHash || _replayData.Dt != PhysicsDt)))
+        {
+            GD.PushError("Replay world frame, EGM2008 grid or simulation timestep does not match.");
+            _quitAfterInit = true;
+            GetTree().Quit(2);
+            return;
+        }
         if (HasUserFlag("--globe-route"))
         {
             if (!_globe || ReadUserOption("--globe-route") != "milan" || _formationId is null || _formationTest)
@@ -1166,9 +1207,9 @@ public partial class Main : Node3D
         _theatreRequest = theatreSelection.Theatre;
         if (_globe && (_legacyFar || _theatreRequest != TheatreCatalog.EuropeId
             || !TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)
-            || _replayPath is not null || _recordPath is not null || _structuresTest))
+            || _structuresTest))
         {
-            GD.PushError("--globe requires a European solo sortie without legacy terrain, structure tests or replay.");
+            GD.PushError("--globe requires a European solo sortie without legacy terrain or structure tests.");
             _quitAfterInit = true;
             GetTree().Quit(2);
             return;
@@ -1179,6 +1220,14 @@ public partial class Main : Node3D
                 _banditCount = 0;
             if (_milanRoute || ReadUserOption("--wingmen") is null)
                 _wingmanCount = 0;
+        }
+        if (_globe && _recordPath is not null && (_missionKind != MissionKind.None || _duel
+            || _banditCount > 0 || _wingmanCount > 0))
+        {
+            GD.PushError("Globe recording supports a solo aircraft without AI, wingmen or a mission.");
+            _quitAfterInit = true;
+            GetTree().Quit(2);
+            return;
         }
         if (theatreSelection.Note is { } theatreNote)
         {
@@ -1206,6 +1255,13 @@ public partial class Main : Node3D
 
         BuildEnvironment();
         BuildTerrain();
+        if (_replayData?.Globe is { } recordedFrame && recordedFrame.TerrainIdentity != _replayTerrainIdentity)
+        {
+            GD.PushError("The installed terrain catalogs do not match this globe replay.");
+            _quitAfterInit = true;
+            GetTree().Quit(2);
+            return;
+        }
         var navigation = new GlobeNavigation(_heightmap.Meta.Origin);
         if (_globe)
         {
@@ -1265,12 +1321,19 @@ public partial class Main : Node3D
         // Any data bundle under game/assets/aircraft/<id>/ is loadable; the
         // mission only needs to know which id to spawn.
         _definition = LoadAircraft(playerAircraft);
-        _loadoutName = _strikeTest
+        _loadoutName = _replayData?.Globe?.Loadout ?? (_strikeTest
             ? "2x500lb+108gal"
-            : ReadUserOption("--loadout") ?? LaunchConfig.CurrentLoadout;
+            : ReadUserOption("--loadout") ?? LaunchConfig.CurrentLoadout);
         LaunchConfig.Aircraft = playerAircraft;
         LaunchConfig.Loadout = _loadoutName;
         _loadout = StoreCatalog.Find(playerAircraft, _loadoutName);
+        if (_replayData?.Globe is { Loadout.Length: > 0 } && _loadout is null)
+        {
+            GD.PushError($"Replay loadout '{_loadoutName}' is not installed for {playerAircraft}.");
+            _quitAfterInit = true;
+            GetTree().Quit(2);
+            return;
+        }
         if (_loadout is not null)
         {
             GD.Print($"Loadout: {_loadout.Name} ({_loadout.Stations.Length} stations)");
@@ -1561,7 +1624,19 @@ public partial class Main : Node3D
                 _brake = frame.Brake;
                 _fire = frame.Fire;
                 playerControls = frame;
-                _sim.Step(frame, PhysicsDt);
+                if (_globeFlight is { } replayFlight && _replayData.GlobeInputs is { } inputs)
+                {
+                    if (frameIndex >= inputs.Length)
+                        break;
+                    _sim.WindVelocityEnu = inputs[frameIndex].Wind;
+                    _sim.TurbulenceIntensity = inputs[frameIndex].Turbulence;
+                    replayFlight.Step(_sim, frame, PhysicsDt);
+                    _storeVisual.CaptureGlobeDetonations(_sim, _renderOrigin);
+                    if (_verifyGlobeReplay)
+                        AccumulateReplayHash(replayFlight, frameIndex + 1, inputs.Length);
+                }
+                else
+                    _sim.Step(frame, PhysicsDt);
                 _tick++;
                 steps++;
                 continue;
@@ -1576,7 +1651,9 @@ public partial class Main : Node3D
             if (_recordPath is not null && _recordInitial is not null)
             {
                 _recordFrames.Add(playerControls);
-                if (_sim.EngineCount > 1)
+                if (_recordGlobe is not null)
+                    _recordGlobeInputs.Add(new(_sim.WindVelocityEnu, _sim.TurbulenceIntensity));
+                else if (_sim.EngineCount > 1)
                 {
                     var engineFrame = new EngineControlFrame[_sim.EngineCount];
                     for (int e = 0; e < engineFrame.Length; e++)
@@ -1598,7 +1675,9 @@ public partial class Main : Node3D
                 PublishCombatTarget(enemy.Target, enemy.Sim.State, enemy.Globe);
             }
 
-            if (_bomberFormation is not null && (!_globe || _tick % GlobeNavigation.FormationControlTicks == 0))
+            bool flatFormationTick = !_globe || _gunnerGlobeFlatPhysics;
+            if (_bomberFormation is not null
+                && (flatFormationTick || _tick % GlobeNavigation.FormationControlTicks == 0))
             {
                 if (_formationTest && _tick == 120 * 240)
                 {
@@ -1608,7 +1687,7 @@ public partial class Main : Node3D
                 for (int i = 0; i < _bombers.Count; i++)
                 {
                     Bomber bomber = _bombers[i];
-                    if (bomber.Globe is { } bomberFlight)
+                    if (bomber.Globe is { } bomberFlight && !_gunnerGlobeFlatPhysics)
                         bomberFlight.CopyNavigationState(bomber.Sim.State, _bomberStates[i]);
                     else
                         _bomberStates[i] = bomber.Sim.State;
@@ -1619,7 +1698,9 @@ public partial class Main : Node3D
                     _bomberStates,
                     _bomberDestroyed,
                     _bomberControls,
-                    _globe ? PhysicsDt * GlobeNavigation.FormationControlTicks : PhysicsDt);
+                    flatFormationTick
+                        ? PhysicsDt
+                        : PhysicsDt * GlobeNavigation.FormationControlTicks);
             }
 
             int bomberIndex = 0;
@@ -1717,7 +1798,11 @@ public partial class Main : Node3D
             _prevReleaseKey = _release;
             _prevJettisonKey = _jettison;
             if (_globeFlight is { } globeFlight)
+            {
                 globeFlight.Step(_sim, playerControls, PhysicsDt);
+                if (_recordGlobe is not null && _globeReplayCheckTicks > 0)
+                    AccumulateReplayHash(globeFlight, _recordFrames.Count, _globeReplayCheckTicks);
+            }
             else
                 _sim.Step(playerControls, PhysicsDt);
             if (_strikeTest)
@@ -1763,6 +1848,10 @@ public partial class Main : Node3D
             _tick++;
             if (_gunnerParityTrace && _tick % 240 == 0)
                 TraceGunnerEncounter();
+            if (_gunnerGlobeGate && _tick == GunnerFirstPassTick)
+                ReportGunnerGlobeGate();
+            if (_gunnerFineTrace)
+                TraceGunnerFine(_tick);
             if (_formationTest)
             {
                 UpdateFormationTestMetrics();
@@ -1773,6 +1862,9 @@ public partial class Main : Node3D
                 TraceTakeoffTick(playerControls, delta, steps);
             }
             steps++;
+            if (_recordGlobe is not null && _globeReplayCheckTicks > 0
+                && _recordFrames.Count >= _globeReplayCheckTicks)
+                return;
         }
 
         if (_perfBox)
@@ -2107,6 +2199,8 @@ public partial class Main : Node3D
             ["farRebuilds"] = _terrain.FarTerrain?.RebuildCount ?? 0,
             ["speedMs"] = Math.Round(_sim.Telemetry.SpeedMs, 1),
         };
+        if (_globeFlight is { } flight)
+            GlobeTelemetrySample.AddTo(sample, flight, _renderOrigin.Epoch);
         GD.Print("[telemetry] " + JsonSerializer.Serialize(sample));
     }
 
@@ -3284,17 +3378,61 @@ public partial class Main : Node3D
             return;
 
         Bomber lead = _bombers[0];
+        int rounds = GunnerRoundsFired();
+        Vec3 separation = lead.Sim.State.Position - _sim.State.Position;
+        GD.Print(FormattableString.Invariant(
+            $"[gunner-parity] tick={_tick} separation={separation} rounds={rounds} hits={_gunnerTotalHits} playerHealth={_playerTarget.Health:F1}"));
+    }
+
+    private void ReportGunnerGlobeGate()
+    {
+        Vec3 expectedSeparation = new(-32.857, -509.465, -34.386);
+        const int expectedRounds = 3256;
+        const int expectedHits = 15;
+        int rounds = GunnerRoundsFired();
+        Vec3 separation = _bombers[0].Sim.State.Position - _sim.State.Position;
+        double separationError = (separation - expectedSeparation).Length;
+        int roundDelta = System.Math.Abs(rounds - expectedRounds);
+        bool pass = _globe
+            && _gunnerTotalHits == expectedHits
+            && roundDelta <= expectedRounds / 100
+            && separationError <= 2.0;
+        GD.Print(FormattableString.Invariant(
+            $"[gunner-globe-gate] tick={_tick} rounds={rounds}/{expectedRounds} roundDelta={roundDelta} hits={_gunnerTotalHits}/{expectedHits} separationError={separationError:F3}m {(pass ? "PASS" : "FAIL")}"));
+        GetTree().Quit(pass ? 0 : 1);
+    }
+
+    private int GunnerRoundsFired()
+    {
         int rounds = 0;
         foreach (Bomber bomber in _bombers)
         {
             if (bomber.Gunner is not { } gunner)
                 continue;
             for (int mount = 0; mount < gunner.MountCount; mount++)
-                rounds += (gunner.MountInitialAmmo(mount) - gunner.MountAmmo(mount)) * gunner.MountGunCount(mount);
+                rounds += (gunner.MountInitialAmmo(mount) - gunner.MountAmmo(mount))
+                    * gunner.MountGunCount(mount);
         }
-        Vec3 separation = lead.Sim.State.Position - _sim.State.Position;
+        return rounds;
+    }
+
+    private void TraceGunnerFine(int tick)
+    {
+        TraceGunnerFineState(tick, "player", _sim.State,
+            new Vec3(_elevator, _aileron, _rudder));
+        for (int i = 0; i < _bombers.Count; i++)
+            TraceGunnerFineState(tick, $"bomber-{i}", _bombers[i].Sim.State, Vec3.Zero);
+    }
+
+    private static void TraceGunnerFineState(
+        int tick, string entity, AircraftState state, Vec3 controls)
+    {
+        Vec3 p = state.Position;
+        Vec3 v = state.VelocityEnu;
+        Vec3 w = state.AngularVelocityBody;
+        Quat q = state.Orientation;
         GD.Print(FormattableString.Invariant(
-            $"[gunner-parity] tick={_tick} separation={separation} rounds={rounds} hits={_gunnerTotalHits} playerHealth={_playerTarget.Health:F1}"));
+            $"[gunner-fine] tick={tick} entity={entity} p=({p.X:F15},{p.Y:F15},{p.Z:F15}) v=({v.X:F15},{v.Y:F15},{v.Z:F15}) q=({q.X:F15},{q.Y:F15},{q.Z:F15},{q.W:F15}) w=({w.X:F15},{w.Y:F15},{w.Z:F15}) control=({controls.X:F15},{controls.Y:F15},{controls.Z:F15})"));
     }
 
     private void ScheduleGunnerShot(GunnerShotKind kind, int tick)
@@ -3948,10 +4086,27 @@ public partial class Main : Node3D
 
     private void BeginRecording()
     {
+        _recordGlobe = _globeFlight?.CaptureReplay(_renderOrigin.Epoch, _replayTerrainIdentity,
+            _sim.GearPosition, _sim.FlapPosition, _loadout?.Name ?? "");
+        _recordGlobeInputs.Clear();
+        _globeReplayRolling = 1469598103934665603UL;
         _recordInitial = _sim.State.Clone();
         _recordInitialHealth = _sim.Health;
         _recordFrames.Clear();
         _recordEngineFrames.Clear();
+    }
+
+    private void AccumulateReplayHash(GlobeFlight flight, int tick, int end)
+    {
+        ulong hash = flight.StateHash(_sim.State);
+        _globeReplayRolling = unchecked((_globeReplayRolling ^ hash) * 1099511628211UL);
+        if (tick != end)
+            return;
+        GD.Print($"[globe-replay-file] ticks={tick} final={hash:X16} rolling={_globeReplayRolling:X16}");
+        if (!_replaying)
+            WriteRecording();
+        _quitAfterInit = true;
+        GetTree().Quit();
     }
 
     private void WriteRecording()
@@ -3970,6 +4125,8 @@ public partial class Main : Node3D
                 InitialHealth = _recordInitialHealth,
                 Dt = PhysicsDt,
                 Frames = _recordFrames.ToArray(),
+                Globe = _recordGlobe,
+                GlobeInputs = _recordGlobe is null ? null : _recordGlobeInputs.ToArray(),
                 EngineFrames = _recordEngineFrames.Count == _recordFrames.Count
                     ? _recordEngineFrames.ToArray()
                     : null,
@@ -3983,6 +4140,7 @@ public partial class Main : Node3D
 
             System.IO.File.WriteAllBytes(path, ReplayCodec.Encode(replay));
             GD.Print($"[replay] wrote {_recordFrames.Count} frames to {path}");
+            _recordPath = null;
         }
         catch (Exception error)
         {
@@ -4193,9 +4351,26 @@ public partial class Main : Node3D
         _structureCrashLogged = false;
         if (_replaying && _replayData is not null)
         {
+            AircraftState initial = _replayData.InitialState.Clone();
+            if (_replayData.Globe is { } frame)
+            {
+                _globeFlight = new GlobeFlight(_heightmap.Meta.Origin, _ground, initial, _definition,
+                    airborne: true, radialGravity: frame.RadialGravity);
+                _globeFlight.RestoreReplayPose(initial, frame);
+            }
             _sim = new AircraftSimulator(
-                _definition, _replayData.InitialState.Clone(), _ground,
-                obstacles: _obstacles);
+                _definition, initial, _globeFlight ?? _ground,
+                obstacles: _globeFlight is null ? _obstacles : null,
+                loadout: _globeFlight is null ? null : _loadout, storeCatalogue: StoreCatalog.Catalogue);
+            if (_replayData.Globe is { } globeFrame)
+            {
+                _sim.State.MassKg = _replayData.InitialState.MassKg;
+                _sim.SetGearAndFlaps(globeFrame.Gear, globeFrame.Flap);
+                _globeReplayRolling = 1469598103934665603UL;
+                UpdateRenderOrigin(force: true);
+                _renderOrigin.Epoch = globeFrame.OriginEpoch;
+                BuildStoreHud();
+            }
             _sim.Health = _replayData.InitialHealth;
             _cockpitPanel.Bind(_sim);
             _mission = null;
@@ -4214,6 +4389,7 @@ public partial class Main : Node3D
                 _sim.State.Position.Z);
             _structures.SetFocus(
                 _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+            _combat.Globe = _renderOrigin.Globe;
             _combat.Bind(_sim);
             GD.Print($"[replay] {_replayData.AircraftId}, " +
                      $"{_replayData.Frames.Length} frames");
@@ -4347,7 +4523,7 @@ public partial class Main : Node3D
 
         _globeFlight = _globe
             ? new GlobeFlight(_heightmap.Meta.Origin, _ground, state, _definition, airborne,
-                HasUserFlag("--globe-radial-gravity")) : null;
+                HasUserFlag("--globe-radial-gravity"), _globeCombatDiagnostics) : null;
         _autopilotTrueHeading = _globeFlight?.TrueHeading ?? 0;
         _sim = new AircraftSimulator(
             _definition, state, _globeFlight ?? _ground,
@@ -4686,7 +4862,7 @@ public partial class Main : Node3D
 
             double altitude = _milanRoute ? GlobeNavigation.Milan.Height : playerAltitude + 500.0;
             double cruiseSpeed = _milanRoute ? GlobeNavigation.MilanCruiseMs : speed;
-            GlobeNavigation? navigation = _globeNavigation;
+            GlobeNavigation? navigation = _gunnerGlobeFlatPhysics ? null : _globeNavigation;
             double heading = Math.PI;
             var geodeticLeader = navigation?.FromGrid(new(playerEast, playerNorth + 4200.0, altitude));
             if (_milanRoute && geodeticLeader is { } routeStart)
@@ -5339,7 +5515,8 @@ public partial class Main : Node3D
 
     private GlobeFlight? CreateCombatFlight(AircraftState state, AircraftDefinition definition) =>
         _globe ? new GlobeFlight(_heightmap.Meta.Origin, _ground, state, definition, airborne: true,
-            radialGravity: HasUserFlag("--globe-radial-gravity")) : null;
+            radialGravity: HasUserFlag("--globe-radial-gravity"),
+            diagnostics: _globeCombatDiagnostics) : null;
 
     private static void PublishCombatTarget(DamageTarget target, AircraftState state, GlobeFlight? flight)
     {
@@ -5806,6 +5983,14 @@ public partial class Main : Node3D
         ITerrainSource airfieldTerrain = _heightmap;
         if (_globe)
         {
+            if (_recordPath is not null || _replayData?.Globe is not null)
+            {
+                string tiles = TheatreCatalog.Directory(TheatreCatalog.Tiles30Id);
+                string fine = FileAccess.FileExists($"{tiles}/catalog.json")
+                    ? FileAccess.GetSha256($"{tiles}/catalog.json") : "no-inset";
+                _replayTerrainIdentity = geographic is null ? $"legacy:{fine}"
+                    : $"{FileAccess.GetSha256($"{geographic.Directory}/catalog.json")}:{fine}";
+            }
             ITerrainSource collision = geographicCollision ??
                 TheatreCatalog.LoadTerrainFull(theatreId, out _, out _);
             RiverData collisionRivers = RiverData.Load(
@@ -6271,7 +6456,7 @@ public partial class Main : Node3D
         }
 
         Vec3 lead = _bombers[0].Sim.State.Position;
-        Vec3 start = lead + new Vec3(0.0, -2000.0, 500.0);
+        Vec3 start = lead + new Vec3(_gunnerStartPerturbEast, -2000.0, 500.0);
         Vec3 toLead = lead - start;
         double heading = DeterministicMath.Atan2(toLead.X, toLead.Y);
         _sim.State.Position = start;
@@ -6284,6 +6469,8 @@ public partial class Main : Node3D
         _gunnerPlayerHealthStart = _playerTarget.Health;
         GD.Print($"[gunner-test] start east={start.X:F0} north={start.Y:F0} alt={start.Z:F0} "
             + $"lead=({lead.X:F0},{lead.Y:F0},{lead.Z:F0}) skill={_gunnerSkill}");
+        if (_gunnerFineTrace)
+            TraceGunnerFine(0);
     }
 
     /// <summary>

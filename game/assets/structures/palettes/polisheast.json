@@ -1,0 +1,175 @@
+{
+  "_comment": "Eastern Poland June 1944 building palette (spec 0010 R23, derived from polishwest; polishwest is not edited). Colours are sRGB 0..1. walls/roofs: up to 16 entries each. Per archetype: candidate wall and roof indices (picked by the record's variant) and a facade window style: 0 none, 1 house with shutters, 2 town (tall windows), 3 church (tall narrow), 4 industrial (large panes), 5 half-timber (Fachwerk), 6 small openings (farm), 7 industrial pilasters. Playbook §6 and the R23 brief: Warsaw/Kraków 4-6 storey stucco/brick kamienice with tin and tile, Lublin/Zamość Renaissance pale plaster, wooden Masovian/Podlasie houses (log, painted boards, shingle/thatch), small-town brick, and Masuria/former East Prussia red brick with steep tile. Eight variants per archetype.",
+  "walls": [
+    [0.56, 0.30, 0.23],
+    [0.40, 0.27, 0.22],
+    [0.50, 0.26, 0.20],
+    [0.86, 0.82, 0.70],
+    [0.80, 0.66, 0.42],
+    [0.72, 0.70, 0.66],
+    [0.90, 0.88, 0.83],
+    [0.40, 0.31, 0.22],
+    [0.55, 0.64, 0.66],
+    [0.46, 0.53, 0.42],
+    [0.80, 0.76, 0.66],
+    [0.46, 0.28, 0.22],
+    [0.62, 0.40, 0.32],
+    [0.66, 0.65, 0.62],
+    [0.89, 0.88, 0.84],
+    [0.34, 0.26, 0.20]
+  ],
+  "wallNames": [
+    "red brick",
+    "dark brick",
+    "brick Gothic",
+    "cream stucco",
+    "ochre stucco",
+    "pale grey stucco",
+    "whitewash",
+    "log timber",
+    "painted board blue",
+    "painted board green",
+    "pale limestone",
+    "industrial brick",
+    "red sandstone",
+    "concrete",
+    "whitewash church",
+    "dark timber"
+  ],
+  "roofs": [
+    [0.58, 0.28, 0.18],
+    [0.50, 0.26, 0.18],
+    [0.42, 0.25, 0.19],
+    [0.24, 0.26, 0.30],
+    [0.34, 0.36, 0.39],
+    [0.55, 0.56, 0.55],
+    [0.18, 0.18, 0.18],
+    [0.60, 0.52, 0.36]
+  ],
+  "roofNames": [
+    "red pantile",
+    "red-brown tile",
+    "old dark tile",
+    "dark slate",
+    "lighter slate",
+    "galvanised tin",
+    "tarred felt",
+    "thatch/shingle"
+  ],
+  "archetypes": {
+    "house": {
+      "walls": [0, 7, 8, 6, 3, 9, 10, 2],
+      "roofs": [0, 7, 1, 5, 0, 7, 6, 2],
+      "style": 1
+    },
+    "townhouse": {
+      "walls": [3, 4, 0, 5, 6, 2, 12, 1],
+      "roofs": [5, 0, 1, 3, 5, 2, 0, 4],
+      "style": 2
+    },
+    "apartment": {
+      "walls": [3, 5, 0, 4, 6, 1, 2, 10],
+      "roofs": [3, 4, 5, 0, 1, 3, 0, 4],
+      "style": 2
+    },
+    "farmhouse": {
+      "walls": [7, 15, 6, 0, 8, 10, 1, 9],
+      "roofs": [7, 0, 7, 1, 2, 7, 0, 5],
+      "style": 5
+    },
+    "barn": {
+      "walls": [7, 15, 8, 1, 11, 0, 6, 9],
+      "roofs": [7, 0, 7, 2, 1, 7, 1, 0],
+      "style": 6
+    },
+    "shed": {
+      "walls": [1, 13, 0, 11, 7, 2, 10, 5],
+      "roofs": [6, 5, 3, 0, 6, 3, 5, 6],
+      "style": 0
+    },
+    "church": {
+      "walls": [2, 0, 1, 14, 10, 12, 6, 13],
+      "roofs": [3, 4, 0, 1, 2, 3, 5, 0],
+      "style": 3
+    },
+    "chapel": {
+      "walls": [0, 14, 2, 1, 10, 12, 6, 13],
+      "roofs": [3, 4, 0, 1, 2, 3, 2, 0],
+      "style": 3
+    },
+    "church_tower": {
+      "walls": [0, 2, 1, 14, 12, 10, 6, 13],
+      "roofs": [3, 4, 2, 0, 4, 3, 0, 2],
+      "style": 3
+    },
+    "cathedral": {
+      "walls": [2, 0, 1, 12, 10, 14, 2, 1],
+      "roofs": [3, 4, 0, 2, 1, 3, 0, 4],
+      "style": 3
+    },
+    "abbey": {
+      "walls": [2, 0, 3, 10, 14, 1, 6, 13],
+      "roofs": [3, 4, 0, 1, 2, 3, 0, 2],
+      "style": 2
+    },
+    "castle": {
+      "walls": [10, 12, 0, 2, 1, 10, 15, 13],
+      "roofs": [3, 4, 3, 0, 1, 3, 4, 3],
+      "style": 6
+    },
+    "chateau": {
+      "walls": [10, 3, 5, 6, 4, 10, 0, 1],
+      "roofs": [3, 4, 1, 3, 0, 4, 3, 1],
+      "style": 2
+    },
+    "manor": {
+      "walls": [3, 10, 5, 6, 0, 2, 12, 14],
+      "roofs": [0, 1, 3, 4, 0, 1, 3, 4],
+      "style": 1
+    },
+    "fort": {
+      "walls": [13, 12, 11, 13, 12, 11, 13, 12],
+      "roofs": [6, 6, 6, 6, 6, 6, 6, 6],
+      "style": 0
+    },
+    "industrial": {
+      "walls": [11, 2, 1, 13, 0, 10, 2, 11],
+      "roofs": [6, 5, 3, 6, 0, 5, 3, 6],
+      "style": 4
+    },
+    "hangar": {
+      "walls": [13, 1, 13, 11, 13, 1, 11, 13],
+      "roofs": [5, 6, 5, 5, 6, 5, 6, 5],
+      "style": 0
+    },
+    "station": {
+      "walls": [0, 3, 2, 10, 1, 5, 6, 13],
+      "roofs": [3, 4, 0, 1, 3, 4, 5, 3],
+      "style": 2
+    },
+    "lighthouse": {
+      "walls": [14, 14, 10, 14, 14, 10, 14, 14],
+      "roofs": [3, 3, 3, 3, 3, 3, 3, 3],
+      "style": 6
+    },
+    "water_tower": {
+      "walls": [13, 11, 2, 13, 11, 2, 13, 11],
+      "roofs": [5, 3, 5, 5, 3, 5, 5, 3],
+      "style": 0
+    },
+    "windmill": {
+      "walls": [6, 7, 15, 6, 7, 15, 6, 7],
+      "roofs": [3, 0, 3, 0, 3, 0, 3, 0],
+      "style": 6
+    },
+    "chimney": {
+      "walls": [1, 11, 2, 1, 11, 2, 1, 11],
+      "roofs": [6, 6, 6, 6, 6, 6, 6, 6],
+      "style": 0
+    }
+  },
+  "blocks": {
+    "wall": 0,
+    "roof": 0
+  }
+}

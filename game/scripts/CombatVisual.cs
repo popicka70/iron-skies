@@ -4,6 +4,7 @@ using IronSkies.Game.World;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
 
 namespace IronSkies.Game;
 
@@ -15,6 +16,17 @@ namespace IronSkies.Game;
 public sealed partial class CombatVisual : Node3D
 {
     internal GlobeRender? Globe { get; set; }
+    private NetGlobeEntity[] _netEntities = [];
+    private double _netAge;
+    private MultiMesh? _netStores;
+    private byte _netLocalPlayer;
+
+    internal void SetNetEntities(NetGlobeEntity[] entities, byte localPlayer)
+    {
+        _netEntities = entities;
+        _netLocalPlayer = localPlayer;
+        _netAge = 0;
+    }
 
     private Vector3 CombatPosition(Vec3 position) =>
         Globe?.EcefPosition(position) ?? SimBridge.ToGodot(position);
@@ -102,6 +114,18 @@ public sealed partial class CombatVisual : Node3D
             MaterialOverride = _tracerMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
+        if (Globe is not null)
+        {
+            _netStores = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                Mesh = new CapsuleMesh { Radius = 0.2f, Height = 1.5f },
+                InstanceCount = GlobeNetProtocol.MaxEntities,
+                VisibleInstanceCount = 0,
+            };
+            AddChild(new MultiMeshInstance3D { Name = "NetworkStores", Multimesh = _netStores,
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.23f, 0.26f, 0.19f) } });
+        }
     }
 
     public void Bind(AircraftSimulator sim, AircraftSimulator[]? others = null)
@@ -244,6 +268,30 @@ public sealed partial class CombatVisual : Node3D
             AddTracer(_transients[t].Head, _transients[t].Tail, ref count);
         }
 
+        if (Globe is { } globe && _netStores is { } stores)
+        {
+            _netAge += delta;
+            int activeStores = 0;
+            if (_netAge < 0.25)
+            {
+                foreach (NetGlobeEntity entity in _netEntities)
+                {
+                    Vec3 position = entity.Position + entity.Velocity * System.Math.Min(_netAge, 1 / 30.0);
+                    Vector3 head = globe.EcefPosition(position);
+                    if (entity.Kind == NetGlobeEntityKind.Round)
+                        AddTracer(head, globe.EcefPosition(position - entity.Velocity * 0.02), ref count);
+                    else if (entity.Kind == NetGlobeEntityKind.Store && entity.Owner != _netLocalPlayer)
+                    {
+                        Vector3 y = globe.EcefVector(entity.Velocity).Normalized();
+                        if (y == Vector3.Zero) y = Vector3.Down;
+                        Vector3 x = y.Cross(Mathf.Abs(y.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized();
+                        stores.SetInstanceTransform(activeStores++,
+                            new Transform3D(new Basis(x, y, x.Cross(y)), head));
+                    }
+                }
+            }
+            stores.VisibleInstanceCount = activeStores;
+        }
         _tracers.VisibleInstanceCount = count;
         _tracerCount = count;
     }
