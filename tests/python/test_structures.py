@@ -4488,6 +4488,16 @@ class SwitzerlandEraTests(unittest.TestCase):
         sueddeutsch = sc.load_era("sueddeutsch")
         self.assertNotIn("keep_building", sueddeutsch["drop"]["modern_halls"])
         self.assertEqual(bs.drop_reason(hangar, sueddeutsch), "halls")
+        # The same opt-in escape is read by the slab rule; exercise it with a
+        # synthetic era that adds hangar to the slab building classes.
+        slab_era = copy.deepcopy(era)
+        slab_era["drop"]["modern_slabs"]["building"].append("hangar")
+        hangar_bar = footprint(rect(0, 0, 110, 30),
+                               {"building": "hangar"}, ghsl=1.0,
+                               core_kind="city", core_distance=6000.0)
+        self.assertIsNone(bs.drop_reason(hangar_bar, slab_era))
+        slab_era["drop"]["modern_slabs"].pop("keep_building", None)
+        self.assertEqual(bs.drop_reason(hangar_bar, slab_era), "slab")
 
     def test_helvetisch_must_stay_sites_and_post_war_airports(self):
         era = sc.load_era("helvetisch")
