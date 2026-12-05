@@ -234,7 +234,7 @@ are used in the aircraft data; no manual, chart, scan, or photograph is included
 2. Keep the original licence text next to the asset (`<asset>.LICENSE`).
 3. Run `python tools/check_licenses.py` (CI) — fails on unregistered files.
 4. For data, pin the source URL and retrieval date in `theatre.toml`.
-# WGS84 / EGM2008 globe datum
+## WGS84 / EGM2008 globe datum
 
 `game/assets/geodesy/egm2008-europe.gz` is derived from the NGA EGM2008 2.5′
 grid via [PROJ-data](https://cdn.proj.org/us_nga_egm08_25.tif) (public domain,
