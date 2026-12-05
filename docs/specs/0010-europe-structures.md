@@ -623,6 +623,109 @@ budget: both climbed out of the AGL band and ended with work pending.
 and 509 Python tests (`build/gates/20261205-205858`). This suite does not
 include the blocked Athens fixed-AGL comparison.
 
+#### Round 2: historic Athens blocks and a stronger sparse control
+
+`python3 "$P9/probe_athens.py"` cross-referenced the overhead shot with the
+pinned OSM roads and footprint decisions. The pale street grid in historic
+Athens was not part of an estate circle. For example, the 170 m sample at
+`37.980,23.725` had 52 eligible road chunks and 292 buildings rejected as
+`landuse`; it was not a street-class or cell-cap problem. The modern
+commercial/retail mask in Psyrri and Monastiraki erased the mixed-use fabric.
+Two named historic fill-only circles restore ordinary housing there without
+reinstating the modern mapped buildings or lifting the other exclusions.
+
+In the opted-in estate districts, the default estate rule had also discarded
+many undated residential streets. The Greek opt-in keeps that surveyed grid;
+the builder closes the retained roads into blocks, starts each edge near its
+corner with 8–12 m frontage plots and 1–3 m gaps, and adds interior plots toward the
+coverage target. Non-enabled estate streets, parks, rail and rubble sites
+remain excluded.
+
+For sparse fill, overlapping OSM footprints are counted once. The 20%
+default is retained; the scratch comparison tests a 50% ratio (GHSL still
+above 20%) in a box of measured shortage. The probe ranks 32 km boxes by
+roadside 100 m patches within settlement reach, using pinned 1975 GHSL and
+the unioned area of the mapped footprints.
+
+`python3 "$P9/probe_sparse.py"` identified Biała Podlaska as the largest
+deficit among the inspected boxes: 258 qualifying patches at the 50% ratio
+(13 at 20%), about **0.312 km² mapped vs. 0.813 km² GHSL-implied** across
+those patches. `python3 "$P9/review_fill.py" poland-east-1944 --centre
+52.05 23.12 --ratio .5 --label=-r2` added **373** houses in **41** cells
+(**52,903 → 53,276** in box); the same command at `--ratio .2
+--label=-r2-tight` added **11** in **4**. Running `check_structures.py` with `--digest`
+on `$P9/poland-1560000-624000-r2/structures/manifest.json` found zero issues
+and returned `7b3f2b475f1da43205bc4c22b94686a5c28aaf154a86f96026a00146db3242d4`.
+The [matched footprint plan](../media/structures/p9-biala-sparse.jpg),
+drawn by `python3 "$P9/plot_sparse_review.py" <manifest> <jpg>`, shows 33
+additions among 624 mapped boxes in its 820 × 600 m window: the fill closes
+some roadside gaps, not whole neighbourhoods.
+
+The Greece review used the original R26 near cells and retained the installed
+far blocks. The following replays the incremental overlay in the worker copy,
+using the local R26 baseline with digest `741cc336…`:
+
+```bash
+python3 "$P9/review_fill.py" greece-1944 --baseline "$P9/greece-r2-base" --label=-r2
+python3 tools/check_structures.py game/assets/terrain/greece-1944/structures/manifest.json --digest
+python3 "$P9/compare_r2_greece.py"
+python3 "$P9/measure_r2_blocks.py" game/assets/terrain/greece-1944/structures/manifest.json
+bash "$P9/capture_r2.sh"   # isolated profile; each windowed run locks the GPU independently
+```
+
+The overlay added **64,829 houses** and restored **3,038 street chunks** in
+**28 cells**. Previously mapped instances, meshes and far blocks are unchanged.
+The largest modified cell counts equal the original maxima (11,882 records,
+158,746 estimated building triangles); the bundle has **zero checker issues**,
+digest `0a9fb2fb0a8a5028d061531fac7cb064447af8a2cdd46001473e9ed6dc5c4930`.
+The size reported by the checker rose from 72.0 to 73.7 MiB. In the
+Psyrri/Monastiraki circle, the count rose from 377 to 1,709.
+
+Coverage below is the median footprint area divided by block area from the
+**encoded** instances and meshes, not a target setting. Controls are occupied
+era-kept blocks outside the site but inside its 350 m buffer. The final
+column counts restored blocks within ±25% of the median of their five
+nearest size-comparable controls.
+
+| Area | Kept median | Restored median | Within band |
+| --- | ---: | ---: | ---: |
+| Psyrri / Monastiraki | 58.9% | 40.4% | 10/33 |
+| Historic market / lower Ermou | 55.1% | 38.8% | 2/3 |
+| Nea Smyrni | 48.2% | 33.9% | 71/155 |
+| Kallithea | 55.1% | 42.4% | 223/277 |
+| Kypseli | 62.0% | 43.1% | 117/264 |
+| Peristeri | 57.8% | 34.0% | 173/552 |
+| Marousi | 35.8% | 45.1% | 134/267 |
+| Thessaloniki | 45.4% | 41.5% | 612/780 |
+
+Block density is not yet within the requested band consistently.
+
+[Athens](../media/structures/r26-athens-fill-r2.jpg) now reads as a connected
+city across the previously bare right-centre foreground. The matched overhead
+view ([before](../media/structures/r26-athens-grid-before.jpg) /
+[after](../media/structures/r26-athens-grid-after.jpg)) shows the restored
+blocks on the north edge and the open historic hill still clear.
+[Nea Smyrni](../media/structures/r26-nea-smyrni-fill-r2.jpg) has buildings
+around more complete blocks and much smaller courtyard gaps than Round 1,
+though the new plots still read as more regular than the kept fabric.
+The matched [Piraeus frame](../media/structures/r26-piraeus-fill-r2.jpg) has
+only small inland changes; the harbour foreground still does not read as
+continuous city fabric.
+
+The matched `--globe-profile` sortie in `capture_r2.sh` measured frame p95
+**3.768 → 3.538 ms** (original R26 → Round 2). `tools/check_telemetry.py
+"$P9/r2-athens-profile.log" --budget structures --agl 150` measured worst
+streamer commit **2.6 ms** (original **4.3 ms**) and peak **5,308,764**
+triangles under the 6,000,000 diagnostic cap. It still failed pending work
+and AGL compliance; it does not close the globe P12 gate.
+
+`tools/run_gates.sh` passed all ten checks (`build/gates/20261205-211828`).
+The final courtyard refinement passed `tools/run_gates.sh --only python,licenses`
+at `620a3f8d` (511 Python tests, `build/gates/20261205-212359`). The urban
+fixture checks single-pass versus one- and two-worker digests, coverage on
+all four edges and open courtyard space. The pre-P9 no-fill fixture digest
+and four mapped-ID control cells apiece in Caen and Aix still match.
+
 **Valid today** (before P2): the playbook §4.1 recipe —
 
 ```bash
@@ -695,10 +798,10 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - [ ] Make Prague Castle and St Vitus reliably identifiable at normal framing
   from 10–20 km. The far models stream, but the native-size crowns compete
   with foreground relief, forest and urban roofs.
-- [ ] P9/R26: support fixed-AGL P12 paths in globe mode, then verify the same
-  Athens path with and without fill. Recheck whether filled blocks read in
-  the wide R26 views; the incremental overlay and overhead view confirm only
-  the near-cell result.
+- [ ] P9/R26: bring more restored blocks within ±25% of their nearest
+  comparable kept blocks without raising cell ceilings. Review the remaining
+  empty urban blocks in Piraeus separately from the port. Support fixed-AGL
+  P12 paths in globe mode, then verify the same Athens path with and without fill.
 
 1. Pipeline P1–P8 and P12 done; R01 + R02 stream together. Next: R02 columns 4–8
    (landmarks running), era tuning (modern industrial halls near Bayeux pass the
@@ -709,6 +812,10 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Changelog
 
+- 2026-12-05 — `620a3f8d` — P9 Round 2: retained estate streets and perimeter
+  blocks, restore historically occupied Athens commercial sites, compare
+  sparse fill in Biała Podlaska. The wide Athens grid now reads as built;
+  coverage and globe fixed-AGL verification remain open.
 - 2026-12-05 — `fc52732`, `c41391c`, `287436f` — P9 opt-in dropped and sparse
   housing, mapped-footprint verification and roof-kit triangle budgets.
 - 2026-12-05 — `f715856` — R26 residential roll-in below the existing urban
