@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "mapgen")
 
 from build_waterways import (build_profiles, chain_names, connectivity,
                              engineered_edge, inland_tiles, round_dock, triangulate,
-                             water_kind, write_tiles)
+                             water_excluded, water_kind, write_tiles)
 from check_water_seams import edges, read_tile, seam, spans
 from review_water import parse_point
 from river_geometry import channel_width, merge_ways, smooth_line, smooth_profile
@@ -127,6 +127,24 @@ class HydrographyTests(unittest.TestCase):
         self.assertEqual(water_kind({"waterway": "dock"}), "dock")
         self.assertTrue(engineered_edge({"barrier": "wall", "wall": "seawall"}))
         self.assertFalse(engineered_edge({"man_made": "pier"}))
+
+    def test_salt_pan_and_reservoir_era_are_opt_in(self):
+        # R18: a salt pan is water only when the region asks for it, so every
+        # earlier pack without `[water] include_salt_ponds` is unchanged.
+        pan = {"landuse": "salt_pond"}
+        self.assertIsNone(water_kind(pan))
+        self.assertEqual(water_kind(pan, salt_ponds=True), "lake")
+        self.assertEqual(water_kind({"natural": "water", "water": "lake"}, True), "lake")
+        # The reservoir class drops unless a pre-war dam is named; the plain
+        # lake list is a separate, case-insensitive name test.
+        config = {"drop_reservoirs": True,
+                  "keep_reservoir_names": ["Lago Omodeo", "Lago Coghinas"],
+                  "exclude_names": ["Pozzillo"]}
+        self.assertTrue(water_excluded({"water": "reservoir", "name": "Lago del Cedrino"}, config))
+        self.assertFalse(water_excluded({"water": "reservoir", "name": "Lago Omodeo"}, config))
+        self.assertTrue(water_excluded({"water": "lake", "name": "Lago Pozzillo"}, config))
+        self.assertFalse(water_excluded({"water": "lake", "name": "Lago di Pergusa"}, config))
+        self.assertFalse(water_excluded({"water": "lake", "name": "Lago Pozzillo"}, {}))
 
     def test_rounding_keeps_berths_and_does_not_close_a_narrow_dock_entrance(self):
         dock = box(0, 0, 100, 50)

@@ -1079,6 +1079,96 @@ class EraDefaultsTests(unittest.TestCase):
             net.classify_way({"bridge": "yes", "highway": "motorway"},
                              era, 145174269)[2], "drop:motorway")
 
+    def test_insulare_era_and_palette_cover_the_r18_islands(self):
+        # R18's one era/palette covers Sicily, Sardinia, Corsica and Malta.
+        # The pipeline has no per-island palette switch, so the four wall
+        # families are blended in one palette; the works/shipyard escapes are
+        # data. The `[water]` table is opt-in and only R18 defines it.
+        era = sc.load_era("insulare")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "insulare")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertIn("aeroway", era["drop"]["modern_halls"]["keep_tags"])
+        self.assertIn("aeroway", era["drop"]["modern_slabs"]["keep_tags"])
+        for name in ("Cantiere", "Arsenale", "Salina", "Miniera"):
+            self.assertIn(name,
+                          era["drop"]["modern_halls"]["keep_name_contains"])
+            self.assertIn(name,
+                          era["drop"]["modern_slabs"]["keep_name_contains"])
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Priolo Augusta Melilli petrochemical belt",
+                     "Gela petrochemical belt", "Milazzo refinery",
+                     "Sarroch refinery", "Porto Torres petrochemical belt",
+                     "Palermo ZEN", "Catania Librino",
+                     "Costa Smeralda resorts"):
+            self.assertIn(site, estates)
+        airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
+        for site in ("Palermo Punta Raisi", "Olbia Costa Smeralda",
+                     "Catania Fontanarossa terminal", "Cagliari Elmas terminal",
+                     "Trapani Birgi terminal", "Comiso terminal",
+                     "Alghero Fertilia terminal", "Bastia Poretta terminal",
+                     "Ajaccio terminal", "Luqa terminal"):
+            self.assertIn(site, airports)
+        # The 1944 airfields are never whole-airport circles: their names do
+        # not appear, only tight terminal sites.
+        self.assertNotIn("Catania Fontanarossa", airports)
+        self.assertNotIn("Luqa", airports)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        self.assertTrue(era["drop"]["reclaimed_land"]["site"])
+        for name in ("Palermo", "Catania", "Cagliari", "Valletta", "Bastia",
+                     "Ajaccio"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 2000)
+        # R18 bridges: the A18/A19/A20 decks drop with the motorway class, the
+        # SS131 dual carriageways with the one-way-trunk rule, and the one
+        # undated Nuorese trunk-link ramp that OSM tags `oneway=no` is listed.
+        self.assertIn(27277867, era["bridges"]["drop"])
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "highway": "trunk_link", "oneway": "no"},
+            era, 27277867)[2], "bridge_drop")
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "highway": "trunk", "oneway": "yes"},
+            era, 1)[2], "dual_carriageway")
+        self.assertEqual(net.classify_way(
+            {"bridge": "viaduct", "highway": "motorway"}, era, 2)[2],
+            "drop:motorway")
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "railway": "narrow_gauge", "start_date": "C19"},
+            era, 3)[:1], ("narrow_gauge",))
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/insulare.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertGreaterEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+        theatre = sc.load_theatre("med-islands-1944")
+        water = theatre.config["water"]
+        self.assertTrue(water["include_salt_ponds"])
+        self.assertTrue(water["drop_reservoirs"])
+        self.assertIn("Lago Omodeo", water["keep_reservoir_names"])
+        self.assertIn("Pozzillo", " ".join(water["exclude_names"]))
+        # Absent `[water]` is the previous behaviour; only R18 defines it.
+        self.assertNotIn("water", sc.load_theatre("italy-north-1944").config)
+
     def test_provencal_era_and_palette_cover_the_r14_region(self):
         # R14's one era/palette covers Provence and the Lower Rhone. The
         # opt-in tables are the Marseille grands ensembles, the Fos/Sophia/
