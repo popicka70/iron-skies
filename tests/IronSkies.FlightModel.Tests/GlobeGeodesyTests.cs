@@ -10,21 +10,29 @@ public class GlobeGeodesyTests
 
     // PROJ: proj -V +proj=utm +zone=30 +ellps=WGS84 (display precision 0.01 m).
     [Theory]
-    [InlineData(0, -3, 500000, 0, 0.99960000, 0)]
-    [InlineData(49.2, -0.5, 682114.66, 5452697.74, 1.00000743, 1.89300491)]
-    [InlineData(45.46, 9.19, 1452885.67, 5106850.15, 1.01078272, 8.75396901)]
-    [InlineData(44.43, 26.1, 2814207.80, 5349810.51, 1.06613371, 21.29681986)]
-    [InlineData(45, 35, 3479143.85, 5736953.88, 1.11056922, 28.93768471)]
-    public void UtmMatchesProj(double lat, double lon, double east, double north, double k, double gamma)
+    [InlineData(0, -3, 500000, 0, 0.99960000, 0, 0.006)]
+    [InlineData(49.2, -0.5, 682114.66, 5452697.74, 1.00000743, 1.89300491, 0.006)]
+    [InlineData(45.46, 9.19, 1452885.67, 5106850.15, 1.01078272, 8.75396901, 0.006)]
+    [InlineData(44.43, 26.1, 2814207.80, 5349810.51, 1.06613371, 21.29681986, 0.006)]
+    [InlineData(45, 35, 3479143.85, 5736953.88, 1.11056922, 28.93768471, 0.006)]
+    // At the eastern end use PROJ's full coordinate precision (-f %.9f).
+    [InlineData(44, 30, 3143300.815067666, 5432351.085580526, 1.08667913, 24.29451745, 0.00002)]
+    [InlineData(44, 35, 3538576.395214580, 5628509.409483380, 1.11515324, 28.51031957, 0.00002)]
+    [InlineData(34, 40, 4590063.208911613, 4730808.311881287, 1.21265833, 27.59130693, 0.00002)]
+    [InlineData(44, 40, 3928362.223395874, 5860187.626017145, 1.14738824, 32.96324349, 0.00002)]
+    [InlineData(62, 40, 2621259.582076925, 7627378.137525902, 1.05516299, 39.47150969, 0.00002)]
+    public void UtmMatchesProj(double lat, double lon, double east, double north, double k, double gamma,
+        double coordinateTolerance)
     {
         var p = Geodetic.FromDegrees(lat, lon);
         var u = GlobeGeodesy.Project(p);
-        Assert.InRange(Math.Abs(u.East - east), 0, 0.006);
-        Assert.InRange(Math.Abs(u.North - north), 0, 0.006);
+        Assert.InRange(Math.Abs(u.East - east), 0, coordinateTolerance);
+        Assert.InRange(Math.Abs(u.North - north), 0, coordinateTolerance);
         Assert.InRange(Math.Abs(u.Scale - k), 0, 1e-8);
         Assert.InRange(Math.Abs(u.Convergence / Degrees - gamma), 0, 2e-8);
         var recovered = Unproject(u.East, u.North);
         Assert.InRange((ToEcef(p) - ToEcef(recovered)).Length, 0, 1e-5);
+        Assert.InRange((ToEcef(p) - ToEcef(Unproject(east, north))).Length, 0, 2 * coordinateTolerance);
     }
 
     [Theory]
@@ -56,6 +64,8 @@ public class GlobeGeodesyTests
     [InlineData(49.2, -0.5, -10)]
     [InlineData(45.46, 9.19, 8000)]
     [InlineData(52.4, 16.0, 500)]
+    [InlineData(34, 40, 2000)]
+    [InlineData(62, 40, 3000)]
     [InlineData(-35, -32, 1200)]
     public void GridSurfaceMatchesDirectProjectionAndConvergence(double latitude, double longitude, double height)
     {
