@@ -27,6 +27,19 @@ drag and gear contact.
 
 ## 2. Equations of motion
 
+The opt-in globe adapter publishes grid coordinates for scenery, exposes a
+separate WGS84/MSL position and true local-level attitude for navigation, and
+keeps the authoritative state in ECEF. The optional `IFlightNavigation` contract
+lets formation pilots use ellipsoidal displacements, direct-geodesic offsets,
+and transport headings and velocities between tangent frames. The leader,
+stations, succession and stream history use the same contract. Globe guidance
+is sampled at 60 Hz on integer ticks; every aircraft still integrates at 240 Hz.
+Flat formation controllers continue to use Cartesian ENU at 240 Hz.
+
+This does not make combat frame-aware: weapon tracks, released stores and target
+collisions still assume one persistent Cartesian frame. They cannot be stepped
+in a changing local-level frame until their world-state contract is migrated.
+
 Translation, in the body frame:
 
 ```
