@@ -117,6 +117,11 @@
       "jetFlameoutThrottleRatePerSec": 0.5
     }
   ],
+  "trim": {
+    "elevator": true,
+    "aileron": false,
+    "rudder": true
+  },
   "trimElevatorAuthority": 0.3,
   "trimAileronAuthority": 0.1,
   "trimRudderAuthority": 0.22,

@@ -33,6 +33,7 @@ public sealed partial class Launcher : Control
     private CheckButton _invertPitchCheck = null!;
     private Control _keysOverlay = null!;
     private Label _keysStatus = null!;
+    private ScrollContainer _keysScroll = null!;
     private readonly Dictionary<FlightAction, Button> _keyButtons = new();
     private FlightAction? _rebindAction;
     private Button? _rebindButton;
@@ -41,6 +42,7 @@ public sealed partial class Launcher : Control
     private Label _hotasDevices = null!;
     private Label _hotasStatus = null!;
     private HSlider _hotasDeadzone = null!;
+    private ScrollContainer _hotasScroll = null!;
     private readonly Dictionary<HotasAxis, Button> _hotasAxisButtons = new();
     private readonly Dictionary<HotasAxis, CheckButton> _hotasInvertChecks = new();
     private readonly Dictionary<HotasAxis, Button> _hotasCalibrateButtons = new();
@@ -510,6 +512,7 @@ public sealed partial class Launcher : Control
             CustomMinimumSize = new Vector2(0.0f, 300.0f),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
+        _hotasScroll = scroll;
         content.AddChild(scroll);
         var rows = new VBoxContainer();
         rows.AddThemeConstantOverride("separation", 4);
@@ -786,6 +789,7 @@ public sealed partial class Launcher : Control
             CustomMinimumSize = new Vector2(0.0f, 380.0f),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
+        _keysScroll = scroll;
         content.AddChild(scroll);
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation", 20);
@@ -939,7 +943,8 @@ public sealed partial class Launcher : Control
             return;
         }
 
-        FlightAction? conflict = FlightInput.Find(_rebindAction.Value, code);
+        FlightModifiers modifiers = FlightInput.ModifiersFor(key);
+        FlightAction? conflict = FlightInput.Find(_rebindAction.Value, code, modifiers);
         if (conflict is not null)
         {
             _keysStatus!.Text =
@@ -950,7 +955,7 @@ public sealed partial class Launcher : Control
             return;
         }
 
-        FlightInput.Set(_rebindAction.Value, code);
+        FlightInput.Set(_rebindAction.Value, code, modifiers);
         GameSettings.Save();
         _keyButtons[_rebindAction.Value].Text = FlightInput.KeyName(_rebindAction.Value);
         _keysStatus!.Text = "Saved";
@@ -1706,6 +1711,20 @@ public sealed partial class Launcher : Control
 
     private async void CaptureScreenshot(string path)
     {
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        if (HasFlag("--launcher-trim-review"))
+        {
+            if (_keysOverlay.Visible)
+            {
+                _keysScroll.ScrollVertical = 440;
+            }
+
+            if (_hotasOverlay.Visible)
+            {
+                _hotasScroll.ScrollVertical = 1000;
+            }
+        }
+
         await ToSignal(GetTree().CreateTimer(1.7), SceneTreeTimer.SignalName.Timeout);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         Image image = GetViewport().GetTexture().GetImage();

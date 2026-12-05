@@ -488,7 +488,7 @@ public sealed partial class NetworkServer : Node
             return;
         }
 
-        if (!NetProtocol.TryDecodeInputStores(packet, out NetControlFrame frame))
+        if (!NetProtocol.TryDecodeInputTrim(packet, out NetControlFrame frame))
         {
             return;
         }
