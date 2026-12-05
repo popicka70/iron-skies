@@ -608,6 +608,34 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Changelog
 
+- 2026-12-05 — `9fb4f82` — Pernštejn round 2: the round-1 talus frustum read as
+  one flat table; the cluster is now fifteen separate steep-roofed wing blocks
+  on a rock-coloured ground-following spur — six palace blocks on the notched
+  `way/379382680` band (eaves 14–20 m, five to seven storeys) and nine
+  ward/range rings (eaves 10.5–15 m), each with a steep 45–55° hip roof (dark
+  slate over the palace and the west/south wards, red tile over the east
+  annexes and the keep cap) and a dark window band — plus the gate tower
+  `way/532932223` with pointed corner turrets, machicolation and gate arches,
+  a taller keep, the round Barborka tower, an oriel and the wooden gallery
+  bridge. 3,240 / 2,042 / 580 triangles, 323,848 bytes; `check_fit` IoU .8593
+  (centroid Δ −2.891 / −1.225 m, footing 20 m). Re-captured in-game at 300 m.
+- 2026-12-05 — `9fb4f82` — Český Krumlov round 2: the flat 16 m podium is
+  dropped (its skirt stood above the ground on the low side); the hill is a
+  ground-following rock terrace whose cap sits 1 m below the sampled DEM so
+  the game terrain hides it and the hill keeps its grass, with only the cliff
+  skirt down the ring edge showing, and every range and the tower seats on the
+  DEM under its own footprint (10 m footings). The ring is filled with roofed
+  ranges — eaves raised to 12–19 m (the round-1 OSM storey tags under-read the
+  castle), fold-free red-tile hip roofs, a mid-spine and an east-approach
+  range added — the tower seats on its spur with a pastel-rendered shaft,
+  white renaissance loggia and green copper dome, and the Cloak Bridge becomes
+  three pier-and-deck tiers under a roofed gallery in the gorge notch north of
+  the ridge (the 30 m DEM cannot resolve the real gorge; simplified as the
+  brief allows). Courtyards stay open at grade. 9,406 / 3,222 / 1,654
+  triangles, 753,652 bytes; IoU .9275 (centroid Δ +3.141 / +1.631 m, footing
+  19 m). Full czechia-1944 rebuild (19 landmarks): digest `c9353ed2…`
+  (22,157 files, 0 issues); the round-1 rebuild digest `130838fd…` was
+  reproduced byte-identical before the rebuild. Re-captured in-game at 300 m.
 - 2026-12-05 — `e5f2741` — Krumlov podium lift: the game pins model z=0 to the
   terrain at the ring centroid and the 250 m DEM rises 13.2 m across the
   castle hill, so the first in-game capture showed the ranges buried to their
