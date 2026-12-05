@@ -175,6 +175,11 @@ the sampled ellipsoid due to curvature.
 
 ### Flight and performance
 
+The flat `tools/run_gates.sh --jobs 2` run passed **10/10** checks: build/import,
+773 .NET tests, 473 Python tests, licensing, all aircraft take-off goldens,
+mission, formation, strike, gunner and two-client networking. Log:
+`build/gates/20261205-101656/summary.tsv`.
+
 | Normandy Spitfire IX | Reported grid progress | Finish tick | Hash | Surface chord |
 | --- | ---: | ---: | --- | ---: |
 | Flat | 612 m | 5136 | `CA807B7A96EA1777` | — |
