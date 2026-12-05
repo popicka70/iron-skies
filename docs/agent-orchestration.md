@@ -254,6 +254,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
 | Hluboká Castle (capability trial) | `iron-skies-wt/qwen-castle` / `feature/0010-landmark-hluboka` | **L2 Qwen4 35B-A3B#high (now with vision)** | `qwen-castle.md` | owner: can the small model author smaller landmarks? One castle, full pipeline, self-assessment |
+| Engine sound synthesis | `iron-skies-wt/engine-sound` / `feature/engine-sound-synthesis` | P+ Sol (cap 1500) | `engine-sound.md` | owner request: per-engine parameters (cylinders, firing order, gear, blades, superchargers, jets) → synthesis; research doc; spectrogram comparison with open recordings |
 | R13 Italy north | `iron-skies-wt/r13` / `feature/0010-r13-italy-north` | **L local DeepSeek V4.1 Flash** | `r13.md` | Po valley (15th AF targets): structures + `water-italy-north-1944`; split R13a/b if > 4 h |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
