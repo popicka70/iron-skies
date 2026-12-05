@@ -773,7 +773,8 @@ public sealed partial class AircraftVisual : Node3D
     public Node3D GetSmokeAnchor() =>
         FindChild("DamageSmokeAnchor", true, false) as Node3D ?? this;
 
-    public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls = default)
+    public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls = default,
+        double? trueHeadingDegrees = null)
     {
         double rpm0 = sim.EngineRpmAt(0);
         double rpm1 = sim.EngineCount > 1 ? sim.EngineRpmAt(1) : rpm0;
@@ -782,11 +783,11 @@ public sealed partial class AircraftVisual : Node3D
         UpdateEngines(rpm0, rpm1, rpm2, rpm3, sim.FlapPosition, sim.GearPosition, delta);
         if (_heroCockpit is { Root.Visible: true } heroCockpit)
         {
-            heroCockpit.UpdateFrom(sim);
+            heroCockpit.UpdateFrom(sim, trueHeadingDegrees);
         }
         else if (_fighterCockpit is { Root.Visible: true } fighterCockpit)
         {
-            fighterCockpit.UpdateFrom(sim, delta, controls);
+            fighterCockpit.UpdateFrom(sim, delta, controls, trueHeadingDegrees);
         }
         else if (_cockpitView)
         {

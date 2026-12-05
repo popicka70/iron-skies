@@ -57,6 +57,12 @@ not make grid distance equal to physical distance. Migrating existing asset
 formats to per-region CRSs would introduce ownership and shared-edge conversion
 for no placement gain in this phase.
 
+At navigation boundaries, use WGS84 latitude/longitude and orthometric MSL
+altitude. Convert existing EPSG:32630 ad-hoc starts and authored source points
+at the boundary. En route, use WGS84 geodesic distance, azimuth and tangent
+transport, not map-grid deltas. Globe heading instruments use true north;
+the existing cards do not model magnetic declination.
+
 This supersedes [ADR-0006](0006-floating-origin.md)'s absolute planar simulation
 frame and the assumption that changing origin only translates one static root,
 on the globe path only. It preserves the render cell, double-to-float conversion

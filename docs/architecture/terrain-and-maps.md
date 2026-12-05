@@ -86,6 +86,30 @@ needs new coordinates. Treat projected metres as grid coordinates, not true
 distances. Continuous networks and water edges use pointwise reprojection;
 local ratios and convergence are needed for disconnected scenery.
 
+### Globe navigation
+
+`GlobeNavigation` resolves legacy EPSG:32630 theatre offsets to WGS84 latitude,
+longitude and orthometric MSL height. Terrain and rendering still consume the
+offsets; navigation does not subtract grid coordinates. `--spawn-lat` and
+`--spawn-lon` accept paired decimal degrees within the loaded EPSG:32630
+theatre. They are mutually exclusive with `--spawn-east`/`--spawn-north`.
+`--altitude` is the air-start altitude in metres MSL. With a geodetic spawn,
+`--heading` is true; with legacy coordinates, it retains its grid meaning.
+
+`GlobeGeodesic` solves WGS84 inverse/direct navigation with
+[Karney's auxiliary sphere](https://doi.org/10.1007/s00190-012-0578-z) and
+deterministic quadrature. It returns distance and clockwise true
+azimuths (both forward bearings, not a reciprocal). The inverse brackets the
+canonical shortest branch; unlike an unguarded Vincenty iteration, it resolves
+near-antipodal legs. No new dataset or native library is needed.
+
+The globe HUD and cockpit direction/compass cards display **true north**.
+The cards derive their heading from orientation and do not simulate a magnetic
+instrument, so no declination is applied. Press `M` for the globe navigation
+plot. The plot is centred on the player, with geodesic bearing and distance to
+the home airfield and, in the Milan transit, to the destination. It is a route
+plot, not a terrain raster. The default flat UI is unchanged.
+
 ## 1. Principles
 
 1. **The map is data, not a scene.** Nothing about a theatre lives in a Godot `.tscn`.

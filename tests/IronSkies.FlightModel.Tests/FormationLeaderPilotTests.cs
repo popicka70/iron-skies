@@ -82,6 +82,24 @@ public class FormationLeaderPilotTests
     private static AircraftDefinition Load(string id) =>
         AircraftLoader.LoadFromDirectory(Path.Combine(AppContext.BaseDirectory, "aircraft", id));
 
+    [Fact]
+    public void FlightPathHoldCorrectsASinkBeforeAltitudeDrops()
+    {
+        var state = new AircraftState
+        {
+            Position = new Vec3(0, 0, 6000),
+            Orientation = Quat.FromHeading(0),
+            VelocityEnu = new Vec3(0, 105, -3),
+        };
+        var pilot = new FormationLeaderPilot(
+            [new(new Vec3(0, 2000, 6000), 105, 4)],
+            controlFlightPathAngle: true);
+
+        Assert.True(pilot.Compute(state, Dt).Elevator > 0);
+        state.VelocityEnu = new Vec3(0, 105, 3);
+        Assert.True(pilot.Compute(state, Dt).Elevator < 0);
+    }
+
     private static double Bank(AircraftState state)
     {
         Vec3 right = state.Orientation.Rotate(Vec3.UnitY);
