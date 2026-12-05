@@ -796,6 +796,12 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
   St Vitus and the Charles Bridge gates, with a precinct and skyline profile per
   model. See [Czech references, fit and review](../art/landmark-references.md#czechia-r16a-1944).
   R16b western Poland's column 4 is unchanged.
+- [x] R23 `poland-east-1944` column 4: four authored placements — Zamość Town
+  Hall (`way/684368527`), Lublin Castle (`way/48500136`), Warsaw Royal Castle
+  as the documented 1940–44 burned-out shell (untagged castle block
+  `way/29702133`, the castle itself unmapped in the pinned extract) and
+  Wilanów Palace (`way/8106732`) — each with a precinct polygon and skyline
+  profile. See [Poland references](../art/landmark-references.md).
 - [ ] Make Prague Castle and St Vitus reliably identifiable at normal framing
   from 10–20 km. The far models stream, but the native-size crowns compete
   with foreground relief, forest and urban roofs.
@@ -803,6 +809,9 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
   comparable kept blocks without raising cell ceilings. Review the remaining
   empty urban blocks in Piraeus separately from the port. Support fixed-AGL
   P12 paths in globe mode, then verify the same Athens path with and without fill.
+- [ ] R23 column 4 follow-ups from the region notes: St John's Archcathedral
+  and the Warsaw Old Town fabric (R16b rebuild territory), Kraków Wawel under
+  the R16b rebuild, and the Giżycko Boyen fortress.
 
 1. Pipeline P1–P8 and P12 done; R01 + R02 stream together. Next: R02 columns 4–8
    (landmarks running), era tuning (modern industrial halls near Bayeux pass the
@@ -824,6 +833,27 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 - 2026-12-05 — P9 review — Chełm sparse demo adds 20 records; matched Athens
   globe profile recorded. Globe P12 verification remains open.
 - 2026-12-05 — R26 Greece (Athens/Piraeus, Salonika, the occupation airfields, the islands and Crete): columns 1–3 and 5. `greece-1944` from `europe/greece` (327.8 MiB, `ownership = "extracts"`), globe-only geodetic (`height_source = "geodetic"`; Gavdos 34.82 N confirmed). New `elliniko` era/palette from `insulare`: regional cap 5, Athens cap 4 within 9 km, five polykatoikia districts + OAKA/Faliro/Ellinikon/Aspropyrgos/Thessaloniki belt/resort strips, Spata/Heraklion/Chania terminals. 1.50 M footprints, 85.4 % kept (above band; investigated — sparse rural OSM and tiny/GHSL/estate drops), 1.46 M records, 31,306 cells, 3,003 blocks, 13,467 bridges, 72.0 MiB; tile pass 948 s at 2 workers, peak 1.7 GiB; digest `741cc336…`, 0 issues, 29 regions/0 duplicate ids; 8/8 controls 0.0 %. Water pack `water-greece-1944` (2,069 tiles, 36.8 MiB; 0 seam mismatches). Review `r26-{athens,piraeus,eleusis,salonika,maleme,heraklion,souda,island}.jpg`. Follow-ups: the wider Athens basin outside the five circles remains; Acropolis/Hellinikon/Souda period cores unmapped; terrain ortho washed out; no landmarks.
+- 2026-12-05 — `1776a6d`..`8868296` — R23 `poland-east-1944` column 4: four
+  authored landmarks. Zamość Town Hall on `way/684368527` (Mannerist block,
+  fan-stair terraces, 52 m tower with verdigris lantern), Lublin Castle on
+  `way/48500136` (U-ward, 1341 donjon with corbelled cornice and lantern,
+  cream gatehouse, 1824–26 wings), Warsaw Royal Castle as the documented
+  1940–44 burned-out roofless shell on the untagged castle block
+  `way/29702133` (the castle is unmapped in the pinned extract; the ring is
+  positionally verified against the courtyard, Plac Zamkowy, Arkady
+  Kubickiego and Ogrody Zamkowe) with the roofless Sigismund's Tower, and
+  Wilanów Palace on `way/8106732` (horseshoe ring, risalit, corner towers
+  with copper caps). LOD0 11,144 / 4,605 / 2,088 / 4,301 triangles,
+  0.91 / 0.50 / 0.19 / 0.49 MB, no textures; `check_fit` plan IoU
+  .8777 / .8569 / .8852 / .8593 against the pinned rings. One full
+  `build_structures.py` rebuild wrote the four-entry `landmarks.json`;
+  precinct polygons and skyline profiles added to `precincts.tres`.
+  In-game captures (1280×720 q82, `europe-1944` terrain, cameras above the
+  placed bases 222.5 / 191.8 / 105.2 / 92.4 m MSL) and model renders in
+  `docs/media/structures/`; references and licences in
+  [landmark references](../art/landmark-references.md) and
+  [assets and licensing](../assets-and-licensing.md); one CC BY-SA 3.0
+  Warsaw destruction view consulted and excluded.
 - 2026-12-05 — `9fb4f82` — Pernštejn round 2: the round-1 talus frustum read as
   one flat table; the cluster is now fifteen separate steep-roofed wing blocks
   on a rock-coloured ground-following spur — six palace blocks on the notched

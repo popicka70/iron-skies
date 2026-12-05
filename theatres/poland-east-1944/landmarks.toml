@@ -1,0 +1,57 @@
+# R24 (spec 0010): authored landmarks for the poland-east-1944 theatre.
+# Geometry anchors are from the pinned extract (poland-261204.osm.pbf); period
+# and dimensional references in docs/art/landmark-references.md.
+# model_heading_deg is the grid compass bearing of the model frame's +X axis
+# (scratch/ring_to_model.py, oriented envelope of the pinned ring).
+
+[[landmark]]
+id = "zamosc-town-hall"
+name = "Zamosc Town Hall"
+kind = "belfry" # civic town hall; the authored model carries block + tower.
+source = "osm"
+osm = "way/684368527" # "Ratusz", wikidata Q9304627.
+height_m = 52 # Tower apex, OSM height=52 on way/684388620.
+shaft_m = 43 # Top of the octagonal belfry stage below the dome.
+top = "lantern" # Slender lantern dome of 1770.
+model = "zamosc-town-hall"
+model_heading_deg = 82.3 # +X along the market front, stair towards -Y.
+replace_generic = true # The ring is the town-hall building itself.
+
+[[landmark]]
+id = "lublin-castle"
+name = "Lublin Castle"
+kind = "castle"
+source = "osm"
+osm = "way/48500136" # "Zamek w Lublinie", the whole U-shaped ward.
+height_m = 16 # Eaves of the 1824-26 prison wings.
+keep_m = 28 # Donjon (keep) apex above the ward.
+model = "lublin-castle"
+model_heading_deg = 344.0 # +X towards the escarpment (south-west) side.
+replace_generic = true # The ward holds no other mapped fabric.
+
+[[landmark]]
+id = "warsaw-royal-castle"
+name = "Royal Castle in Warsaw (1944 shell)"
+kind = "castle"
+source = "osm"
+osm = "way/29702133" # Untagged castle block; positionally verified between
+                       # Plac Zamkowy way/133637274 and Ogrody Zamkowe
+                       # way/25865137, enclosing the mapped castle courtyard
+                       # way/25865132. The castle itself is unmapped in the
+                       # pinned extract (destroyed 1939-45).
+height_m = 16 # Standing shell walls of the main range.
+keep_m = 60 # Sigismund's Tower at the square-side corner.
+model = "warsaw-royal-castle"
+model_heading_deg = 345.9 # +X along the square front.
+replace_generic = true # The block is the castle precinct only.
+
+[[landmark]]
+id = "wilanow-palace"
+name = "Wilanow Palace"
+kind = "chateau"
+source = "osm"
+osm = "way/8106732" # "Palac w Wilanowie", the horseshoe range.
+height_m = 18 # Roof ridge over the main range.
+model = "wilanow-palace"
+model_heading_deg = 337.6 # +X towards the garden front.
+replace_generic = true # The ring is the palace range; the park is separate.
