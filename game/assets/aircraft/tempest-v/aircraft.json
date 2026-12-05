@@ -38,6 +38,7 @@
   "propellerEfficiency": 0.85,
   "idleRpm": 600,
   "maxRpm": 3700,
+  "engineSound": { "layout": "h24", "cylinders": 24, "displacementL": 36.7, "exhaust": "stubs", "propRatio": 0.274, "blades": 4, "diameterM": 4.27, "boostDrive": "gear", "boostStages": 1, "boostRatios": [6.2, 8.4], "boostVanes": 16, "shiftM": 3100 },
   "rpmLagSeconds": 1.5,
   "maxManifoldPressureInHg": 49.0,
   "boostLimitSeconds": 300,

@@ -48,6 +48,7 @@
   "propwashTailFactor": 0.0,
   "idleRpm": 600,
   "maxRpm": 3000,
+  "engineSound": { "layout": "v12", "cylinders": 12, "displacementL": 28.0, "exhaust": "turbo", "propRatio": 0.5, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [8.1], "boostVanes": 14, "turboMaxRpm": 24000 },
   "rpmLagSeconds": 1.5,
   "maxManifoldPressureInHg": 54.0,
   "boostLimitSeconds": 300,
