@@ -456,18 +456,18 @@ def inland_tiles(tiles, coastlines, margin):
         predicate="intersects").size]
 
 
-def height_source_region(regions) -> str:
-    """Region id whose DEM chain the water pack reads.
+def dem_source(regions):
+    """The height source for a pack.
 
-    A beyond-square region (spec 0021) sets ``[region] height_source =
-    "geodetic"``; the pack then reads the geodetic GLO-90 catalog through
-    ``HeightSource``. An absent key keeps the previous Europe-overview chain, so
-    every earlier pack is byte-identical.
+    A region whose ``[region] height_source = "geodetic"`` sits beyond the flat
+    ±2,000 km height sets (R17), so the pack samples that region's geodetic
+    catalog. Absent key = the legacy Europe stack, so every earlier pack is
+    byte-identical.
     """
     for region in regions:
         if region.config.get("region", {}).get("height_source") == "geodetic":
-            return region.id
-    return "europe-1944"
+            return HeightSource(region.id)
+    return HeightSource("europe-1944", include_region=False)
 
 
 def main():
@@ -520,11 +520,9 @@ def main():
         args.scratch.mkdir(parents=True, exist_ok=True)
     nodes, ways, areas, coastlines, engineered, cities = read_extracts(
         paths, extent.buffer(3000), args.scratch or args.output, water_config)
-    # Unlike a local region DEM, Europe's 2 km overview must be the last fallback.
-    # A beyond-square region opts into the geodetic GLO-90 catalog (spec 0021);
-    # the absent key keeps the previous chain, so earlier packs are
-    # byte-identical.
-    dem = HeightSource(height_source_region(regions), include_region=False)
+    # A geodetic region samples its own catalog; every other region keeps the
+    # legacy Europe stack, where the 2 km overview must be the last fallback.
+    dem = dem_source(regions)
     if not dem.sources:
         parser.error("no installed Europe DEM")
     print(f"Height sources: {dem.describe()}", flush=True)

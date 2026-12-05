@@ -3,6 +3,7 @@ using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Replay;
 using static IronSkies.Game.World.GlobeGeodesy;
 
 namespace IronSkies.Game.World;
@@ -26,6 +27,7 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
     private readonly GlobeFlightDiagnostics _diagnostics;
     private readonly bool _radialGravity;
     private readonly GlobeCombatFrame _combatFrame;
+    private readonly Vec3 _flatUpEcef;
     private Vec3 _position, _velocity;
     private Vec3 _trackPoint;
     private Vec3 _forward, _right, _down;
@@ -42,7 +44,15 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
         _origin = origin;
         _sourceGround = ground;
         _ground = new GlobeContactSurface(origin.Easting, origin.Northing, ground, _datum);
-        _combatFrame = new GlobeCombatFrame(_ground, radialGravity);
+        Geodetic flatOrigin = _datum.ToEllipsoidal(
+            Unproject(origin.Easting, origin.Northing, 0.0));
+        _flatUpEcef = Tangent(flatOrigin, Project(flatOrigin).Convergence).Up;
+        _combatFrame = new GlobeCombatFrame(
+            _ground,
+            radialGravity,
+            diagnostics,
+            _flatUpEcef,
+            diagnostics.FlatContact ? FlatContactAtEcef : null);
         _diagnostics = diagnostics;
         _radialGravity = radialGravity;
         Geodetic p = _datum.ToEllipsoidal(Unproject(origin.Easting + state.Position.X,
@@ -67,6 +77,32 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
         : -_ground.AtEcef(_position).DepthAt(_position);
     internal Geodetic PositionMsl { get; private set; }
     internal Vec3 PositionEcef => _position;
+    internal Vec3 VelocityEcef => _velocity;
+    internal Quat OrientationEcef => AttitudeIn(new Frame(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ));
+
+    internal void SetNetworkPose(AircraftState state, Vec3 position, Vec3 velocity, Quat orientation)
+    {
+        _position = position;
+        _velocity = velocity;
+        StoreAttitude(new Frame(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ), orientation);
+        _geodetic = FromEcef(position);
+        _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        Publish(state);
+    }
+
+    internal GlobeReplayFrame CaptureReplay(long originEpoch, string terrainIdentity,
+        double gear, double flap, string loadout) => new(
+        GlobeReplayFrame.Ecef, GlobeReplayFrame.Egm2008, GlobeDatum.PayloadHash, terrainIdentity,
+        originEpoch, _position, _velocity, _forward, _right, _down, _radialGravity, gear, flap, loadout);
+
+    internal void RestoreReplayPose(AircraftState state, GlobeReplayFrame frame)
+    {
+        (_position, _velocity, _forward, _right, _down) =
+            (frame.Position, frame.Velocity, frame.Forward, frame.Right, frame.Down);
+        _geodetic = FromEcef(_position);
+        _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        Publish(state);
+    }
     internal Vec3 GridDirectionTo(Vec3 ecef) => _gridFrame.ToLocalVector(ecef - _position);
     internal Vec3 GridNavigationTo(Geodetic point) =>
         GlobeNavigation.RotateHeading(GlobeNavigation.Displacement(PositionMsl, point), -_convergence);
@@ -125,7 +161,9 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
             g = Isa.Gravity;
         Vec3 gravity = _radialGravity
             ? _integrationFrame.ToLocalVector(-_position.NormalizedOrZero() * g)
-            : new Vec3(0, 0, -g);
+            : _diagnostics.FlatGravity
+                ? _integrationFrame.ToLocalVector(-_flatUpEcef * g)
+                : new Vec3(0, 0, -g);
         Vec3 coriolis = _diagnostics.NoCoriolis
             ? Vec3.Zero
             : _integrationFrame.ToLocalVector(GlobeDatum.Coriolis(_velocity));
@@ -200,6 +238,12 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
     private GroundContact FlatContactAt(Vec3 point)
     {
         Vec3 ecef = _integrationFrame.ToEcef(point);
+        GroundContact contact = FlatContactAtEcef(ecef);
+        return new(_integrationFrame.ToLocal(contact.Point), _integrationFrame.ToLocalVector(contact.Normal));
+    }
+
+    private GroundContact FlatContactAtEcef(Vec3 ecef)
+    {
         Utm grid = Project(FromEcef(ecef));
         double east = grid.East - _origin.Easting, north = grid.North - _origin.Northing;
         double height = _sourceGround.HeightAt(east, north);
@@ -212,7 +256,7 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
             - _sourceGround.HeightAt(east, north - 0.5);
         Vec3 normal = local.ToEcefVector(
             new Vec3(-eastRise, -northRise, 1.0).NormalizedOrZero());
-        return new(ToEcef(ellipsoid), normal);
+        return new GroundContact(ToEcef(ellipsoid), normal);
     }
 
     internal ulong StateHash(AircraftState state)

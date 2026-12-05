@@ -1,0 +1,54 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2",
+      "R4_C21": "3140ac92193baf0909c9ea290db64a201f4c0ff7fecf09b31654a7d4ed32c6c1"
+    },
+    "tiles": [
+      "R4_C20",
+      "R4_C21"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 334762491,
+      "file": "romania-261204.osm.pbf",
+      "region": "europe/romania",
+      "sha256": "15c90675c699b20f4b640326857e56bce9f8eba068d0ae9ca70a26773b2ba0f3"
+    },
+    {
+      "bytes": 243649268,
+      "file": "serbia-261204.osm.pbf",
+      "region": "europe/serbia",
+      "sha256": "28f0fa5fb998113d6e2daf4285ecf410d5e14c6ed4341a6d34a41d981d9dbb9f"
+    },
+    {
+      "bytes": 179276020,
+      "file": "bulgaria-261204.osm.pbf",
+      "region": "europe/bulgaria",
+      "sha256": "84ab19ae88e4502cb7a9e8f8e1921a694a90a8bb25e881b2419323effe96eb7f"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 9253,
+      "file": "romania.poly",
+      "region": "europe/romania",
+      "sha256": "6cea4b19e32bf0a7ea4dc69b755a136b4e85db24ebc631ea4f296477d6d12610"
+    },
+    {
+      "bytes": 14802,
+      "file": "serbia.poly",
+      "region": "europe/serbia",
+      "sha256": "ede8bc9e71f1e69c6b2f728f1614f0434cfcb1dd4d14832910d67f09718672be"
+    },
+    {
+      "bytes": 8633,
+      "file": "bulgaria.poly",
+      "region": "europe/bulgaria",
+      "sha256": "3b57c5073e24878406a2572135f845c1f89ac4c5a82d84ee01bdbfd467a4ea90"
+    }
+  ]
+}
