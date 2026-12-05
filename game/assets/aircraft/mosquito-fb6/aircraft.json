@@ -82,20 +82,28 @@
   "takeoff": { "rotateSpeedMs": 51, "takeoffPitchDeg": 10, "takeoffFlaps": 0 },
   "weapons": [
     { "name": "Hispano II (port outer)", "muzzleVelocity": 860, "rpm": 600, "ammo": 150,
+      "projectileMassKg": 0.130, "recoilGasFactor": 1.37,
       "damage": 8, "dispersion": 0.0025, "muzzle": [2.38, -0.26, 0.56] },
     { "name": "Hispano II (port inner)", "muzzleVelocity": 860, "rpm": 600, "ammo": 150,
+      "projectileMassKg": 0.130, "recoilGasFactor": 1.37,
       "damage": 8, "dispersion": 0.0025, "muzzle": [2.38, -0.12, 0.615] },
     { "name": "Hispano II (starboard inner)", "muzzleVelocity": 860, "rpm": 600, "ammo": 150,
+      "projectileMassKg": 0.130, "recoilGasFactor": 1.37,
       "damage": 8, "dispersion": 0.0025, "muzzle": [2.38, 0.12, 0.615] },
     { "name": "Hispano II (starboard outer)", "muzzleVelocity": 860, "rpm": 600, "ammo": 150,
+      "projectileMassKg": 0.130, "recoilGasFactor": 1.37,
       "damage": 8, "dispersion": 0.0025, "muzzle": [2.38, 0.26, 0.56] },
     { "name": ".303 Browning (port outer)", "muzzleVelocity": 745, "rpm": 1150, "ammo": 750,
+      "projectileMassKg": 0.0113, "recoilGasFactor": 1.28,
       "damage": 1.4, "dispersion": 0.0035, "muzzle": [3.275, -0.21, -0.035] },
     { "name": ".303 Browning (port inner)", "muzzleVelocity": 745, "rpm": 1150, "ammo": 750,
+      "projectileMassKg": 0.0113, "recoilGasFactor": 1.28,
       "damage": 1.4, "dispersion": 0.0035, "muzzle": [3.36, -0.09, -0.085] },
     { "name": ".303 Browning (starboard inner)", "muzzleVelocity": 745, "rpm": 1150, "ammo": 750,
+      "projectileMassKg": 0.0113, "recoilGasFactor": 1.28,
       "damage": 1.4, "dispersion": 0.0035, "muzzle": [3.36, 0.09, -0.085] },
     { "name": ".303 Browning (starboard outer)", "muzzleVelocity": 745, "rpm": 1150, "ammo": 750,
+      "projectileMassKg": 0.0113, "recoilGasFactor": 1.28,
       "damage": 1.4, "dispersion": 0.0035, "muzzle": [3.275, 0.21, -0.035] }
   ]
 }

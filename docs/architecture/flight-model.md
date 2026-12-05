@@ -286,17 +286,37 @@ source; estimates marked):
 Per-engine state (RPM, flamed-out) is carried by the existing multi-engine snapshot block
 (ADR-0012 addendum: the feathered byte's bit 1 is the flamed-out flag, byte-compatible).
 
+### Internal fuel mass properties
+
+Optional `fuelTanks` declare `name`, `capacityKg`, `arm: [x, y, z]` (metres,
+forward/right/down), `initialKg` (defaults to capacity) and `drainGroup` (ascending,
+equal groups drain proportionally). Initial loads sum to `fuelMassKg`. Optional
+`fixedPayloadKg` is non-burning reference load, separate from empty mass. The existing
+drop-tank-first policy runs before internal drain groups. Tank loading is reconstructed
+from total internal fuel so it needs no extra per-tank replay state.
+
+The initial-load CoG coincides with the airframe datum and its tensor is the declared
+diagonal inertia. Subtract burned fuel point masses from that reference tensor, then
+use the parallel-axis theorem to move the complete tensor to the current CoG.
+Forces and recoil use current moment arms; translation is integrated at the
+CoG but the published pose remains at the fixed datum. External stores retain their
+separate gravity-moment approximation and do not enter this internal inertia tensor.
+Aircraft without tanks keep the legacy dynamics.
+
 ## 5. Atmosphere and turbulence
 
 ISA up to 20 km: temperature lapse, pressure, density, speed of sound. The
 simulator computes the airflow **relative to the air mass**: a mean wind vector
 (`AircraftSimulator.WindVelocityEnu`, set from the weather) plus an optional
-first-order Gauss–Markov gust (`TurbulenceIntensity`, 0…1) are subtracted from the
-ground velocity before α, β, `q̄`, Mach and thrust are evaluated. The gust is an
-Ornstein–Uhlenbeck process with a 2 s correlation time and a seeded, allocation-free
-noise source, so it is deterministic and identical on every client; multiplayer sends
-the weather seed and parameters, not per-frame wind. A full 2-D Dryden spectrum can
-replace the gust later without touching the integrator (spec 0012 remaining work).
+three-component Dryden gust (`TurbulenceIntensity`, 0…1) are subtracted from the
+ground velocity before α, β, `q̄`, Mach and thrust are evaluated. The seeded,
+allocation-free filters use `τ = L/V`, where `V` excludes the gust itself, and the
+bilinear transform at each 240 Hz step. The longitudinal filter has one pole;
+the lateral and vertical filters have a repeated pole and a zero. The low-altitude
+horizontal axes follow the mean wind (or relative track in still air); AGL selects
+boundary-layer or free-air scale lengths and RMS intensities. See
+[spec 0012](../specs/0012-flight-model-realism.md) for the severity mapping and
+transition. Multiplayer sends weather parameters and seed, not gust samples.
 
 **Weather presets (spec 0012 step 7)** drive that wind/turbulence field from data
 (`game/assets/weather/presets.json`, loaded and validated by the engine-free

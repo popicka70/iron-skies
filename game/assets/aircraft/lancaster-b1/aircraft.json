@@ -15,6 +15,7 @@
   "alphaStallDeg": 15.0,
   "stallBlendDeg": 3.0,
   "cd0": 0.018,
+  "groundEffectStrength": 0.25,
   "oswaldEfficiency": 0.7,
   "cdGear": 0.026,
   "cdFlapsPerUnit": 0.05,

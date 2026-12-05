@@ -20,6 +20,7 @@
   "alphaStallDeg": 14.5,
   "stallBlendDeg": 3.0,
   "cd0": 0.0324,
+  "groundEffectStrength": 0.25,
   "oswaldEfficiency": 0.82,
   "cdGear": 0.024,
   "cdFlapsPerUnit": 0.05,
@@ -216,6 +217,8 @@
   "weapons": [
     {
       "name": ".50 M2 package gun (left, upper)",
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzleVelocity": 870,
       "rpm": 750,
       "ammo": 300,
@@ -229,6 +232,8 @@
     },
     {
       "name": ".50 M2 package gun (left, lower)",
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzleVelocity": 870,
       "rpm": 750,
       "ammo": 300,
@@ -242,6 +247,8 @@
     },
     {
       "name": ".50 M2 package gun (right, upper)",
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzleVelocity": 870,
       "rpm": 750,
       "ammo": 300,
@@ -255,6 +262,8 @@
     },
     {
       "name": ".50 M2 package gun (right, lower)",
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzleVelocity": 870,
       "rpm": 750,
       "ammo": 300,
@@ -268,6 +277,8 @@
     },
     {
       "name": ".50 M2 fixed nose gun",
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzleVelocity": 870,
       "rpm": 750,
       "ammo": 300,

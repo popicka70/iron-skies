@@ -4,8 +4,8 @@
   "aircraft": {
     "a20g": {
       "distance_m": 1181.0,
-      "tick": 8092,
-      "hash": "57D17D5E0895DC2B"
+      "tick": 8089,
+      "hash": "D1505E73A845A565"
     },
     "ar234-b2": {
       "distance_m": 1302.0,
@@ -13,9 +13,9 @@
       "hash": "311F34BFFDD72841"
     },
     "b17g": {
-      "distance_m": 1174.0,
-      "tick": 9026,
-      "hash": "5F7F06436565B2C8"
+      "distance_m": 1173.0,
+      "tick": 9017,
+      "hash": "E2AB92865A06D878"
     },
     "b24j": {
       "distance_m": 1147.0,
@@ -24,8 +24,8 @@
     },
     "b25j": {
       "distance_m": 1179.0,
-      "tick": 7786,
-      "hash": "D16E29FEA49A895F"
+      "tick": 7779,
+      "hash": "8581FC890063D95F"
     },
     "b26b": {
       "distance_m": 1177.0,
@@ -33,9 +33,9 @@
       "hash": "541A8F1CC69A85A7"
     },
     "bf109-g6": {
-      "distance_m": 728.0,
-      "tick": 5713,
-      "hash": "B470DA1E689D109F"
+      "distance_m": 712.0,
+      "tick": 5646,
+      "hash": "2AA844E26AF54052"
     },
     "bf109-k4": {
       "distance_m": 753.0,
@@ -53,9 +53,9 @@
       "hash": "8B52DE5F6476BD44"
     },
     "fw190-a8": {
-      "distance_m": 812.0,
-      "tick": 5658,
-      "hash": "6BA142A66946809B"
+      "distance_m": 809.0,
+      "tick": 5649,
+      "hash": "567149359B1982A5"
     },
     "fw190-d9": {
       "distance_m": 724.0,
@@ -68,9 +68,9 @@
       "hash": "67444952666A9255"
     },
     "he111-h16": {
-      "distance_m": 823.0,
-      "tick": 5981,
-      "hash": "6C3BDCFD23D2565E"
+      "distance_m": 813.0,
+      "tick": 5931,
+      "hash": "4F6314A6F11C3865"
     },
     "ju52-3m": {
       "distance_m": 438.0,
@@ -83,9 +83,9 @@
       "hash": "9ADFD74070286FC4"
     },
     "lancaster-b1": {
-      "distance_m": 1183.0,
-      "tick": 7584,
-      "hash": "BF06DEDCCC628BAB"
+      "distance_m": 1182.0,
+      "tick": 7577,
+      "hash": "F7B7308E795FD936"
     },
     "me262-a1a": {
       "distance_m": 983.0,
@@ -103,14 +103,14 @@
       "hash": "8DB3F3D61461D2C6"
     },
     "p47d-25": {
-      "distance_m": 1169.0,
-      "tick": 8068,
-      "hash": "70A87CAE539A105F"
+      "distance_m": 1163.0,
+      "tick": 8043,
+      "hash": "534B4B381A0396C6"
     },
     "p51d-25": {
-      "distance_m": 600.0,
-      "tick": 4623,
-      "hash": "AE27AF53C150EA0C"
+      "distance_m": 606.0,
+      "tick": 4642,
+      "hash": "0881CD7DC56B73AC"
     },
     "spitfire-mk14": {
       "distance_m": 626.0,
@@ -118,9 +118,9 @@
       "hash": "F11290E35B735CA0"
     },
     "spitfire-mk9": {
-      "distance_m": 612.0,
-      "tick": 5136,
-      "hash": "CA807B7A96EA1777"
+      "distance_m": 615.0,
+      "tick": 5141,
+      "hash": "ADDD460CA5345386"
     },
     "tempest-v": {
       "distance_m": 667.0,
@@ -134,8 +134,8 @@
     }
   },
   "default": {
-    "distance_m": 612.0,
-    "tick": 5136,
-    "hash": "CA807B7A96EA1777"
+    "distance_m": 615.0,
+    "tick": 5141,
+    "hash": "ADDD460CA5345386"
   }
 }
