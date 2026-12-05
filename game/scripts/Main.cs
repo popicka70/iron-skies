@@ -1156,9 +1156,9 @@ public partial class Main : Node3D
         ResetFlight();
         if (globeTerrainCheck)
         {
-            _terrain.ReportGlobeChunkPlacement();
+            bool pass = _terrain.ReportGlobeChunkPlacement();
             _quitAfterInit = true;
-            GetTree().Quit();
+            GetTree().Quit(pass ? 0 : 1);
             return;
         }
         WarmUp(_definition);
@@ -5478,16 +5478,19 @@ public partial class Main : Node3D
         {
             SkipBuildings = _structures.IsEnabled,
             SkipRoads = _structures.HasNetwork,
+            SkipWoods = _globe,
+            Globe = _renderOrigin.Globe,
         };
+        if (_globe)
+            _worldRoot.AddChild(_osm);
         _osm.Build(_heightmap, osmPath);
-        _osm.Visible = !_globe;
 
         // Forests (spec 0017) own the trees when a bundle is installed; the legacy
         // OSM cone scatter stays for theatres without one.
-        _forests = new ForestStreamer { Name = "Forests" };
+        _forests = new ForestStreamer { Name = "Forests", Globe = _renderOrigin.Globe };
         if (!HasUserFlag("--no-forest-detail"))
             _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial);
-        _forests.Build(_heightmap, directory, !_globe && !HasUserFlag("--no-forests"));
+        _forests.Build(_heightmap, directory, !HasUserFlag("--no-forests"));
         _worldRoot.AddChild(_forests);
         if (_forests.Enabled)
         {
@@ -5511,10 +5514,9 @@ public partial class Main : Node3D
             _worldRoot.AddChild(clouds);
         }
 
-        var rivers = new RiverNetwork();
+        var rivers = new RiverNetwork { Globe = _renderOrigin.Globe };
         _worldRoot.AddChild(rivers);
-        if (!_globe)
-            rivers.Build(_heightmap, riverData, _terrain.WaterMaterial);
+        rivers.Build(_heightmap, riverData, _terrain.WaterMaterial);
 
         timer.Stop();
         GD.Print($"Terrain: {_heightmap.Width}×{_heightmap.Height} @ {_heightmap.Spacing:0} m, " +

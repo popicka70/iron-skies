@@ -239,7 +239,7 @@ build, with approximately 2.36 MiB of land/sea geometry streams.
 roll out unit similarities for continuous surfaces or literal central gravity
 as production contact. Indicative developer-days, not measured duration:
 
-1. **2–4 days:** exact shared positions, shared terrain height/LOD samples and
+1. **In progress:** exact shared positions, shared terrain height/LOD samples and
    seam cross-sections; cache/vectorize the far projection, and repeat paired
    performance runs uncapped with no concurrent gates.
 2. **3–5 days:** pin and validate the shared EGM2008 grid, convert datum

@@ -44,6 +44,7 @@ public sealed partial class FarTerrainLod : Node3D
     internal const double HorizonProbeRadiusMeters = 380_000.0;
 
     private const double InnerBiasMeters = 8.0;
+    private const double GlobeInnerBiasMeters = 16.0;
     private const double InnerBiasEndMeters = 16_000.0;
     private const double InnerSkirtMeters = 40.0;
     private const double MoveThresholdMeters = 1_000.0;
@@ -414,7 +415,7 @@ public sealed partial class FarTerrainLod : Node3D
         }
     }
 
-    internal void ReportGlobeOverlap(Func<double, double, float?> nearHeight)
+    internal bool ReportGlobeOverlap(Func<double, double, float?> nearHeight)
     {
         if (Globe is null || _node.Mesh is not ArrayMesh mesh || GlobeSea?.Mesh is not ArrayMesh sea)
             throw new InvalidOperationException("Globe overlap requires prewarmed land and sea meshes.");
@@ -431,11 +432,12 @@ public sealed partial class FarTerrainLod : Node3D
                 matched++;
 
         double max = 0, sum = 0, highest = double.NegativeInfinity;
-        int count = 0;
+        int count = 0, expected = 0;
         for (int i = AngularSegments; i < grid.Length; i += 16)
         {
-            if (grid[i].LengthSquared() > 9_000f * 9_000f)
+            if (grid[i].LengthSquared() > 9_001f * 9_001f)
                 break;
+            expected++;
             if (nearHeight(_builtEast + grid[i].X, _builtNorth - grid[i].Y) is not float y)
                 continue;
             float separation = (_node.GlobalTransform * land[i]).Y - y;
@@ -445,7 +447,8 @@ public sealed partial class FarTerrainLod : Node3D
             count++;
         }
         GD.Print(FormattableString.Invariant(
-            $"[globe-terrain-check] far land/sea shared grid samples={matched}/{grid.Length - AngularSegments}; near/far overlap absolute max/mean={max * 1000:F3}/{sum / count * 1000:F3}mm maxSigned={highest * 1000:F3}mm (n={count})"));
+            $"[globe-terrain-check] far land/sea shared grid samples={matched}/{grid.Length - AngularSegments}; near/far overlap absolute max/mean={max * 1000:F3}/{sum / count * 1000:F3}mm maxSigned={highest * 1000:F3}mm (n={count}/{expected})"));
+        return matched == grid.Length - AngularSegments && count == expected && count > 0;
     }
 
     private void WorkerLoop()
@@ -492,6 +495,8 @@ public sealed partial class FarTerrainLod : Node3D
         var indices = new int[indexCount];
 
         // Height of a grid row after the inner bias (the skirt gets its own lift).
+        // Exact globe chunks lack the flat path's shallow curvature ramp in the overlap.
+        double innerBias = Globe is null ? InnerBiasMeters : GlobeInnerBiasMeters;
         double BiasedHeight(int row, int column)
         {
             double radius = job.Radii[row];
@@ -499,7 +504,7 @@ public sealed partial class FarTerrainLod : Node3D
                 (radius - InnerRadiusMeters) / (InnerBiasEndMeters - InnerRadiusMeters),
                 0.0, 1.0);
             t = t * t * (3.0 - 2.0 * t);
-            return job.Heights[row * columns + column] - InnerBiasMeters * (1.0 - t);
+            return job.Heights[row * columns + column] - innerBias * (1.0 - t);
         }
 
         for (int column = 0; column < columns; column++)
@@ -632,7 +637,10 @@ public sealed partial class FarTerrainLod : Node3D
         var uv = new Vector2[vertices.Length];
         var indices = new int[(rows - 1) * columns * 6];
         bytes = vertices.Length * 5 * sizeof(float) + indices.Length * sizeof(int);
-        for (int row = 0; row < rows; row++)
+        // Each row owns its land/sea streams. Bound concurrency to leave room
+        // for the other rendering and tile workers.
+        System.Threading.Tasks.Parallel.For(0, rows,
+            new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, row =>
         {
             double radius = row < innerRows ? job.Radii[0] * row / innerRows : job.Radii[row - innerRows];
             var centre = row == 0 ? globe.SurfaceAt(job.East, job.North) : default;
@@ -668,7 +676,7 @@ public sealed partial class FarTerrainLod : Node3D
                 indices[j + 4] = next + columns;
                 indices[j + 5] = i + columns;
             }
-        }
+        });
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;

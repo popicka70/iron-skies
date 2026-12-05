@@ -26,7 +26,8 @@ internal static class GlobeCheck
         }
 
         internal readonly string Millimetres =>
-            FormattableString.Invariant($"{Max * 1000:F3}/{_sum / _count * 1000:F3} (n={_count})");
+            _count == 0 ? "n/a (n=0)" :
+                FormattableString.Invariant($"{Max * 1000:F3}/{_sum / _count * 1000:F3} (n={_count})");
     }
 
     internal static bool Run()
@@ -37,6 +38,7 @@ internal static class GlobeCheck
         {
             ("Normandy", "normandy-1944", -24000, -24000, 24000, 24000),
             ("Italy north", "italy-north-1944", 568000, -536000, 1136000, -168000),
+            ("Poland west", "poland-west-1944", 1016000, 440000, 1160000, 584000),
         })
         {
             foreach (int size in new[] { 1000, 2000, 8000, 16000, 64000, 400000, 4000000 })
@@ -69,6 +71,7 @@ internal static class GlobeCheck
 
         var edge = new Stats();
         var vertex = new Stats();
+        (int X, int Y) worstCell = default;
         foreach (var (key, unit) in units)
         {
             bool side = units.TryGetValue((key.X + 1, key.Y), out Unit east);
@@ -84,43 +87,100 @@ internal static class GlobeCheck
             {
                 Vec3 exact = ToEcef(Unproject(East0 + key.X * size + half + e * half,
                     North0 + key.Y * size + half + n * half));
-                vertex.Add((exact - unit.Place(e * half, n * half, 0)).Length);
+                double error = (exact - unit.Place(e * half, n * half, 0)).Length;
+                if (error > vertex.Max)
+                    worstCell = key;
+                vertex.Add(error);
             }
         }
         GD.Print($"[globe-check] {id} {units.Count} installed cells at height=0"
-            + $" corner={vertex.Millimetres} shared-edge={edge.Millimetres}");
-        return units.Count > 0;
+            + $" corner={vertex.Millimetres} worst={worstCell} shared-edge={edge.Millimetres}");
+        return units.Count > 0 && vertex.Max <= 0.2;
     }
 
-    internal static void MeasureTerrain(GlobeRender globe, double west, double south, int size,
-        Func<double, double, double> meshHeight)
+    internal static bool MeasureMeshProjection(GlobeRender globe, double east, double north, double height)
     {
-        const int dimension = 3;
-        const int step = 25;
-        double half = size / 2.0;
-        var vertices = new Stats();
-        var seams = new Stats();
-        for (int z = 0; z < dimension; z++)
-        for (int x = 0; x < dimension; x++)
+        bool pass = true;
+        foreach (var (layer, size) in new[]
         {
-            double east = west + x * size + half, north = south + z * size + half;
-            Unit here = globe.UnitAt(east, north);
-            Unit right = x + 1 < dimension ? globe.UnitAt(east + size, north) : default;
-            Unit above = z + 1 < dimension ? globe.UnitAt(east, north + size) : default;
-            for (double n = -half; n <= half; n += step)
-            for (double e = -half; e <= half; e += step)
+            ("structure block/network", 8000), ("detailed water", WaterwayData.TileSize),
+            ("OSM/canopy/forest origins", 16000), ("DEM sample tile", 64000),
+        })
+        {
+            var seams = new Stats();
+            var a = new Vector3[17];
+            var b = new Vector3[a.Length];
+            foreach (bool eastEdge in new[] { true, false })
             {
-                double h = meshHeight(east + e, north + n);
-                Vec3 placed = here.Place(e, n, h);
-                vertices.Add((placed - ToEcef(globe.GeodeticAt(east + e, north + n, h))).Length);
-                if (e == half && x + 1 < dimension)
-                    seams.Add((placed - right.Place(-half, n, h)).Length);
-                if (n == half && z + 1 < dimension)
-                    seams.Add((placed - above.Place(e, -half, h)).Length);
+                double ax = east - (eastEdge ? size / 2.0 : 0);
+                double ay = north - (eastEdge ? 0 : size / 2.0);
+                double bx = 2 * east - ax, by = 2 * north - ay;
+                float half = size / 2.0f;
+                for (int i = 0; i < a.Length; i++)
+                {
+                    float t = -half + i * size / (a.Length - 1f);
+                    a[i] = eastEdge ? new(half, (float)height, -t) : new(t, (float)height, -half);
+                    b[i] = eastEdge ? new(-half, (float)height, -t) : new(t, (float)height, half);
+                }
+                Unit ua = globe.UnitAt(ax, ay), ub = globe.UnitAt(bx, by);
+                double sa = layer == "structure block/network" ? ua.MetresPerGridMetre : 1;
+                double sb = layer == "structure block/network" ? ub.MetresPerGridMetre : 1;
+                globe.ProjectMesh(ax, ay, ua.Basis, a, scale: sa);
+                globe.ProjectMesh(bx, by, ub.Basis, b, scale: sb);
+                Transform3D ta = globe.MeshTransform(ua.Basis, sa), tb = globe.MeshTransform(ub.Basis, sb);
+                for (int i = 0; i < a.Length; i++)
+                    seams.Add((ta * a[i]).DistanceTo(tb * b[i]));
+            }
+            GD.Print($"[globe-terrain-check] {layer} synthetic {size}m edge max/mean={seams.Millimetres}");
+            pass &= seams.Max <= 0.02;
+        }
+        return pass;
+    }
+
+    internal static void MeasureWaterTileEdges(GlobeRender globe, WaterwayData water, double east, double north)
+    {
+        const int size = WaterwayData.TileSize;
+        Vector2I focus = WaterwayData.Key(east, north);
+        var seams = new Stats();
+        int pairs = 0, unmatched = 0;
+        for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++)
+        {
+            Vector2I key = focus + new Vector2I(x, y);
+            if (water.Get(key) is not { } a)
+                continue;
+            foreach (bool eastEdge in new[] { true, false })
+            {
+                Vector2I other = key + (eastEdge ? Vector2I.Right : Vector2I.Down);
+                if (water.Get(other) is not { } b)
+                    continue;
+                pairs++;
+                var edge = new Dictionary<float, Vector3>();
+                foreach (Vector3 p in a.Vertices)
+                    if ((eastEdge ? p.X : -p.Z) == size)
+                        edge[eastEdge ? -p.Z : p.X] = p;
+                foreach (Vector3 p in b.Vertices)
+                {
+                    if ((eastEdge ? p.X : p.Z) != 0)
+                        continue;
+                    if (!edge.Remove(eastEdge ? -p.Z : p.X, out Vector3 previous))
+                    {
+                        unmatched++;
+                        continue;
+                    }
+                    seams.Add(Project(key, previous).DistanceTo(Project(other, p)));
+                }
+                unmatched += edge.Count;
             }
         }
-        GD.Print($"[globe-terrain-check] {dimension}x{dimension} at {size}m, {step}m vertices, "
-            + $"source heights: max/mean mm vertex={vertices.Millimetres} seam={seams.Millimetres}");
+        GD.Print($"[globe-terrain-check] mapped water input pairs={pairs} unmatched boundary vertices={unmatched} matching max/mean={seams.Millimetres}mm");
+
+        Vector3 Project(Vector2I key, Vector3 p)
+        {
+            double e = key.X * size, n = key.Y * size;
+            Frame anchor = globe.UnitAt(e, n).Basis;
+            return globe.MeshTransform(anchor) * GlobeRender.MeshPosition(anchor, globe.SurfaceAt(e + p.X, n - p.Z), p.Y);
+        }
     }
 
     private static void MeasureGrid(string name, double west, double south, double east, double north, int size)

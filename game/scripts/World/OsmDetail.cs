@@ -150,6 +150,7 @@ public sealed partial class OsmDetail : Node3D
 
     /// <summary>Set when the forest bundle (spec 0017) owns the trees.</summary>
     public bool SkipWoods { get; set; }
+    internal GlobeRender? Globe { get; init; }
 
     public void Build(ITerrainSource map, string path)
     {
@@ -408,6 +409,9 @@ public sealed partial class OsmDetail : Node3D
         }
 
         var node = new Node3D { Name = $"OsmTile_{entry.X}_{entry.Y}" };
+        if (Globe is not null)
+            node.Position = new Vector3((float)((entry.X + 0.5) * _tileSize), 0,
+                (float)(-(entry.Y + 0.5) * _tileSize));
         AddChild(node);
         int key = Key(entry.X, entry.Y);
         _tiles[key] = new LoadedTile
@@ -1193,23 +1197,45 @@ public sealed partial class OsmDetail : Node3D
         return inside;
     }
 
-    private static void AddMesh(
+    private void AddMesh(
         Node3D parent, SurfaceTool tool, Material material, string name)
     {
         tool.GenerateNormals();
-        ArrayMesh mesh = tool.Commit();
+        ArrayMesh mesh;
+        double east = parent.Position.X, north = -parent.Position.Z;
+        if (Globe is { } globe)
+        {
+            using var arrays = tool.CommitToArrays();
+            if (arrays.Count == 0 || arrays[(int)Mesh.ArrayType.Vertex].VariantType == Variant.Type.Nil)
+                return;
+            var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            if (vertices.Length == 0)
+                return;
+            var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+            for (int i = 0; i < vertices.Length; i++)
+                vertices[i] -= parent.Position;
+            globe.ProjectMesh(east, north, globe.UnitAt(east, north).Basis, vertices, normals);
+            arrays[(int)Mesh.ArrayType.Vertex] = vertices;
+            arrays[(int)Mesh.ArrayType.Normal] = normals;
+            mesh = new ArrayMesh();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        }
+        else
+            mesh = tool.Commit();
         if (mesh.GetSurfaceCount() == 0)
         {
             return;
         }
 
-        parent.AddChild(new MeshInstance3D
+        var node = new MeshInstance3D
         {
             Name = name,
             Mesh = mesh,
             MaterialOverride = material,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
+        };
+        parent.AddChild(node);
+        Globe?.Place(node, east, north, exactMesh: true);
     }
 
     private static void AddRibbon(

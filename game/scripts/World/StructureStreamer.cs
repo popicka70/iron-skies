@@ -1416,6 +1416,7 @@ public sealed partial class StructureStreamer : Node3D
             Position = new Vector3(landmark.Centre.X, baseY, -landmark.Centre.Y),
         };
         AddChild(node);
+        Globe?.Place(node, centre.X, centre.Y, baseY);
         landmark.Node = node;
         bool shadows = DistanceToFocus(landmark.Centre) <= LandmarkShadowRadius;
         landmark.Near = MakeLandmarkMesh(node, "Near", near, landmark.Palette.BakedMaterial,
@@ -1503,6 +1504,11 @@ public sealed partial class StructureStreamer : Node3D
         ConfigureModelLod(far, LandmarkNearFadeEnd, LandmarkFarFadeEnd);
         far.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         AddChild(root);
+        if (Globe is { } globe)
+        {
+            Transform3D source = root.Transform;
+            globe.Place(root, source.Origin.X, -source.Origin.Z, source.Origin.Y, modelBasis: source.Basis);
+        }
         if (_landmarkData is not null && _landmarkData.Silhouettes.TryGetValue(model.Id, out var profile))
         {
             if (profile.IsFinite() && profile.X > 0 && profile.Y >= 1)
@@ -2302,12 +2308,15 @@ public sealed partial class StructureStreamer : Node3D
 
         QueueMeshUploads(job, job.Vertices, job.Uv, job.Uv2, job.Colors,
             block ? "Blocks" : "Extruded", palette.BakedMaterial, fade, false,
-            block ? Math.Max(NearFadeStart - size * 0.75f, 0.0f) : 0.0f, rangeEnd, false);
+            block ? Math.Max(NearFadeStart - size * 0.75f, 0.0f) : 0.0f, rangeEnd, false,
+            block ? Globe?.UnitAt(centreEast, centreNorth) : null, centreEast, centreNorth);
+        var networkAnchor = Globe?.UnitAt(centreEast, centreNorth);
         QueueMeshUploads(job, job.Roads.Vertices, job.Roads.Uv, job.Roads.Uv2, job.Roads.Colors,
-            "Network", _networkMaterial, networkFade, false, 0.0f, rangeEnd, true);
+            "Network", _networkMaterial, networkFade, false, 0.0f, rangeEnd, true,
+            networkAnchor, centreEast, centreNorth);
         QueueMeshUploads(job, job.Bridges.Vertices, job.Bridges.Uv, job.Bridges.Uv2,
             job.Bridges.Colors, "Bridges", _networkMaterial, networkFade, true, 0.0f, rangeEnd,
-            true);
+            true, networkAnchor, centreEast, centreNorth);
     }
 
     /// <summary>
@@ -2321,7 +2330,8 @@ public sealed partial class StructureStreamer : Node3D
     /// </summary>
     private void QueueMeshUploads(Job job, List<Vector3> vertices, List<Vector2> uv,
         List<Vector2> uv2, List<Color> colors, string name, Material material, Vector4 fade,
-        bool shadows, float rangeBegin, float rangeEnd, bool network)
+        bool shadows, float rangeBegin, float rangeEnd, bool network,
+        GlobeGeodesy.Unit? anchor, double east, double north)
     {
         int surfaceIndex = 0;
         for (int surfaceStart = 0; surfaceStart < vertices.Count;
@@ -2346,6 +2356,18 @@ public sealed partial class StructureStreamer : Node3D
             MeshInstance3D? instance = null;
             Aabb aabb = default;
             List<Action> steps = job.CommitSteps!;
+
+            if (Globe is { } globe && anchor is { } unit)
+            {
+                const int projectionSlice = 1024;
+                for (int i = from; i < from + count; i += projectionSlice)
+                {
+                    int first = i, length = Math.Min(projectionSlice, from + count - i);
+                    steps.Add(() => globe.ProjectMesh(east, north, unit.Basis,
+                        System.Runtime.InteropServices.CollectionsMarshal.AsSpan(vertices).Slice(first, length),
+                        scale: unit.MetresPerGridMetre));
+                }
+            }
 
             // The bounds scan is its own step: it is the second most expensive
             // part of the old allocation step, and the budget check after it
