@@ -497,9 +497,7 @@ def build_cockpit(exterior, mats):
         quad("CockpitBulkhead",
              (-width, y(s1), bottom), (width, y(s1), bottom),
              (width, y(s1), sill), (-width, y(s1), sill)),
-        # The fallback panel sits on the coaming, above the metal fuselage
-        # top, so the cockpit camera sees it over the nose (the canopy is the
-        # only glazing; the fuselage top under it is closed).
+        # The fallback panel sits on the coaming so the eye sees it over the nose.
         quad("CockpitPanel",
              (-0.23, y(3.80), 0.565), (0.23, y(3.80), 0.565),
              (0.23, y(3.80), 0.655), (-0.23, y(3.80), 0.655)),
@@ -517,6 +515,24 @@ def build_cockpit(exterior, mats):
     cockpit.location = (0.0, 0.0, 0.0)
     for obj in tub:
         _parent(obj, cockpit)
+    close_fallback_footwell(exterior, cockpit)
+
+
+def close_fallback_footwell(exterior, cockpit):
+    if "CockpitFootwell" in bpy.data.objects:
+        return
+    floor = bpy.data.objects["CockpitFloor"]
+    front = max(v.co.y for v in floor.data.vertices)
+    width = max(v.co.x for v in floor.data.vertices)
+    bottom = min(v.co.z for v in floor.data.vertices)
+    # The hero cutaway removes the skin that used to close the legacy tub.
+    # Keep this bulkhead out of the exterior and hero views.
+    collection = exterior.children.get("COCKPIT") or new_collection("COCKPIT", exterior)
+    bulkhead = mesh_object("CockpitFootwell", [
+        (-width, front, bottom), (width, front, bottom),
+        (width, front, .580), (-width, front, .580),
+    ], [(0, 1, 2, 3)], collection, floor.data.materials[0], smooth=False)
+    _parent(bulkhead, cockpit)
 
 
 # ---------------------------------------------------------------------------
@@ -755,6 +771,7 @@ def main():
                 bpy.data.objects.remove(obj, do_unlink=True)
         open_cabin(bpy.data.objects["ExteriorSkin"])
         build_canopy(exterior, {"glass": glass, "frame": frame})
+        close_fallback_footwell(exterior, bpy.data.objects["CockpitInterior"])
         bpy.context.preferences.filepaths.save_version = 0
         bpy.ops.wm.save_as_mainfile(filepath=str(source))
         export_glb(str(model / f"{ID}_lod0.glb"), collection_objects(exterior))
