@@ -128,5 +128,5 @@ None.
   deterministic simulation by data.
 - 2026-12-05 — `85cbd3f` — added replay v3/v4 and input type 14 with legacy fallback.
 - 2026-12-05 — `cb90e66` — added keyboard/HOTAS trim controls, HUD, probe and UI proof.
-- 2026-12-05 — working tree — verified all gates and 26 byte-identical take-off
+- 2026-12-05 — `96e6704` — verified all gates and 26 byte-identical take-off
   trajectories and marked the workstream done.
