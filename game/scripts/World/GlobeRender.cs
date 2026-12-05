@@ -1,0 +1,83 @@
+using System.Collections.Generic;
+using Godot;
+using IronSkies.FlightModel.Math;
+using static IronSkies.Game.World.GlobeGeodesy;
+
+namespace IronSkies.Game.World;
+
+internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
+{
+    internal bool ShowHorizon { get; } = showHorizon;
+    private readonly record struct Placement(Unit Unit, double East, double North, double Lift,
+        bool GridUv, bool AbsoluteVertices);
+
+    private readonly Dictionary<Node3D, Placement> _nodes = new();
+    private double _east, _north;
+    private Frame _frame = Anchor(sourceOrigin.Easting, sourceOrigin.Northing).Basis;
+
+    internal Unit UnitAt(double east, double north) =>
+        Anchor(sourceOrigin.Easting + east, sourceOrigin.Northing + north);
+
+    internal Geodetic GeodeticAt(double east, double north, double height) =>
+        Unproject(sourceOrigin.Easting + east, sourceOrigin.Northing + north, height);
+
+    internal Vec3 GridAt(Geodetic p)
+    {
+        Utm u = Project(p);
+        return new(u.East - sourceOrigin.Easting, u.North - sourceOrigin.Northing, p.Height);
+    }
+
+    internal Vector3 Position(Vec3 grid) =>
+        SimBridge.ToGodot(_frame.ToLocal(ToEcef(GeodeticAt(grid.X, grid.Y, grid.Z))));
+
+    internal Vec3 GridPosition(Vector3 render) =>
+        GridAt(FromEcef(_frame.ToEcef(SimBridge.ToSim(render))));
+
+    internal Basis Orientation(Vec3 grid, Basis orientation)
+    {
+        Frame local = UnitAt(grid.X, grid.Y).Basis;
+        return ChangeBasis(local, 1) * orientation;
+    }
+
+    internal void Rebase(double east, double north)
+    {
+        _east = east;
+        _north = north;
+        _frame = UnitAt(east, north).Basis;
+        foreach ((Node3D node, Placement placement) in _nodes)
+            Apply(node, placement);
+    }
+
+    internal void Place(Node3D node, double east, double north, double lift = 0, bool gridUv = false,
+        bool exactMesh = false, bool absoluteVertices = false)
+    {
+        Unit unit = UnitAt(east, north);
+        if (exactMesh) unit = new(unit.Basis, 1);
+        var placement = new Placement(unit, east, north, lift, gridUv, absoluteVertices);
+        if (!_nodes.ContainsKey(node))
+        {
+            node.TopLevel = true;
+            node.TreeExiting += () => _nodes.Remove(node);
+        }
+        _nodes[node] = placement;
+        Apply(node, placement);
+    }
+
+    private void Apply(Node3D node, Placement p)
+    {
+        Frame local = p.Unit.Basis;
+        Basis basis = ChangeBasis(local, p.Unit.MetresPerGridMetre);
+        Vector3 position = SimBridge.ToGodot(_frame.ToLocal(local.Origin + local.Up * p.Lift));
+        if (p.AbsoluteVertices)
+            position -= basis * new Vector3((float)p.East, 0, (float)-p.North);
+        node.GlobalTransform = new Transform3D(basis, position);
+        if (p.GridUv && node is MeshInstance3D mesh)
+            mesh.SetInstanceShaderParameter("globe_grid",
+                new Vector3((float)(p.East - _east), (float)(_north - p.North), 1));
+    }
+
+    private Basis ChangeBasis(Frame local, double scale) => new(
+        SimBridge.ToGodot(_frame.ToLocalVector(local.East * scale)),
+        SimBridge.ToGodot(_frame.ToLocalVector(local.Up)),
+        SimBridge.ToGodot(_frame.ToLocalVector(-local.North * scale)));
+}

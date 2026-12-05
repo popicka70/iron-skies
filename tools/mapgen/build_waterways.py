@@ -45,9 +45,15 @@ def polygons(geometry):
             yield from polygons(part)
 
 
-def water_kind(tags):
+def water_kind(tags, salt_ponds=False):
     if tags.get("waterway") == "dock" or tags.get("water") == "dock":
         return "dock"
+    # Opt-in (absent = off): Mediterranean salt pans are mapped as
+    # `landuse=salt_pond`, not `natural=water`, but they are shallow water in
+    # the 1944 landscape (Trapani's Salina Salinella). The R18 water config
+    # enables this; every earlier pack is byte-identical without the flag.
+    if salt_ponds and tags.get("landuse") == "salt_pond":
+        return "lake"
     if tags.get("natural") != "water" and tags.get("waterway") != "riverbank":
         return None
     kind = tags.get("water")
@@ -56,6 +62,25 @@ def water_kind(tags):
     if kind in LAKES or not kind:
         return "lake"
     return None
+
+
+def water_excluded(tags, config):
+    """Is this mapped lake a post-war reservoir or a listed modern lake?
+
+    Opt-in through the region's ``[water]`` table (R18). ``drop_reservoirs``
+    removes every ``water=reservoir`` area unless its name contains one of
+    ``keep_reservoir_names`` (the 1923-27 Sicilian/Sardinian dams); the
+    ``exclude_names`` list handles artificial lakes mapped without
+    ``water=reservoir``. Absent table = nothing excluded, so earlier packs are
+    byte-identical. Names are case-insensitive substrings, like the era name
+    escapes.
+    """
+    name = tags.get("name", "").lower()
+    if config.get("drop_reservoirs") and tags.get("water") == "reservoir":
+        keep = [word.lower() for word in config.get("keep_reservoir_names", [])]
+        if not any(word in name for word in keep):
+            return True
+    return any(word.lower() in name for word in config.get("exclude_names", []))
 
 
 def engineered_edge(tags):
@@ -79,7 +104,8 @@ def round_dock(dock):
     return rounded
 
 
-def read_extracts(entries, extent, work):
+def read_extracts(entries, extent, work, water_config=None):
+    water_config = water_config or {}
     coast_extent = extent.buffer(TILE)
     w, s, e, n = coast_extent.bounds
     geographic = box(*transform_bounds(
@@ -151,7 +177,7 @@ def read_extracts(entries, extent, work):
                             len(run[0]) for run in ways.get(obj.id, ())):
                         ways[obj.id] = kept
                 elif obj.is_area() and obj.id not in areas:
-                    kind = water_kind(tags)
+                    kind = water_kind(tags, water_config.get("include_salt_ponds", False))
                     if kind is None and (tags.get("landuse") in ("port", "harbour")
                                          or tags.get("industrial") == "port"
                                          or tags.get("man_made") == "quay"):
@@ -159,6 +185,8 @@ def read_extracts(entries, extent, work):
                     if kind is None and tags.get("natural") in ("sand", "shingle"):
                         kind = "bar"
                     if kind is None:
+                        continue
+                    if kind == "lake" and water_excluded(tags, water_config):
                         continue
                     parts = []
                     for outer in obj.outer_rings():
@@ -446,6 +474,11 @@ def main():
     if not 0 <= args.coast_buffer_m <= TILE:
         parser.error("--coast-buffer-m must be in [0, 8000]")
     regions = [load_theatre(name) for name in args.region]
+    water_config = {}
+    for region in regions:
+        if region.config.get("water"):
+            water_config = region.config["water"]
+            break
     entries = {}
     for region in regions:
         pins = region.read_lock().get("osm")
@@ -472,7 +505,7 @@ def main():
     if args.scratch is not None:
         args.scratch.mkdir(parents=True, exist_ok=True)
     nodes, ways, areas, coastlines, engineered, cities = read_extracts(
-        paths, extent.buffer(3000), args.scratch or args.output)
+        paths, extent.buffer(3000), args.scratch or args.output, water_config)
     # Unlike a local region DEM, Europe's 2 km overview must be the last fallback.
     dem = HeightSource("europe-1944", include_region=False)
     if not dem.sources:

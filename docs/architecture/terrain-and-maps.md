@@ -2,6 +2,10 @@
 
 > **Status:** [specs/0001-continental-terrain.md](../specs/0001-continental-terrain.md) is complete — full continental 120 m/30 m imagery, async tile I/O, floating origin, streamed OSM vector detail, packaging and telemetry. This page describes the implemented system.
 
+The default path below remains planar. The [spec 0021](../specs/0021-round-earth-world.md)
+`--globe` experiment uses ECEF placements for the same terrain and structure sources
+and reprojects far terrain and sea vertices rather than applying shader curvature.
+
 ## 1. Principles
 
 1. **The map is data, not a scene.** Nothing about a theatre lives in a Godot `.tscn`.

@@ -33,10 +33,6 @@ public sealed class AircraftSimulator
     private const double WindmillDragCoefficient = 0.12;
     private const double FeatherDragCoefficient = 0.015;
 
-    // Turbulence (spec 0012 step 1): first-order Gauss–Markov gust.
-    private const double GustCorrelationSeconds = 2.0;
-    private const double GustStdAtFullIntensity = 5.0;
-
     private readonly IGroundSurface _ground;
     private Vec3 _lastStepPosition;
     private Quat _lastStepOrientation;
@@ -48,12 +44,11 @@ public sealed class AircraftSimulator
     private readonly bool[] _engineFailed;
     private readonly WeaponSystem _weapons;
     private readonly StoreSystem _stores;
+    private readonly FuelMassModel? _fuelMassModel;
     private double _flapPosition;
     private double _gearPosition = 1.0;
 
-    // Gust state for the first-order Gauss–Markov turbulence model (step 1, spec 0012).
-    private DeterministicRandom _turbulenceRandom;
-    private Vec3 _gustEnu;
+    private DrydenTurbulence _turbulence;
 
     // Total propeller thrust from the previous step, used for the propwash dynamic
     // pressure (step 5, spec 0012). One step of lag at 240 Hz is negligible.
@@ -66,6 +61,7 @@ public sealed class AircraftSimulator
     public AircraftDefinition Definition { get; }
     public AircraftState State { get; }
     public FlightTelemetry Telemetry { get; private set; }
+    public Vec3 CenterOfGravityBody => _fuelMassModel?.At(State.FuelKg).CenterBody ?? Vec3.Zero;
 
     /// <summary>Actual flap position, 0 (up) … 1 (full down).</summary>
     public double FlapPosition => _flapPosition;
@@ -82,7 +78,7 @@ public sealed class AircraftSimulator
 
     /// <summary>
     /// Turbulence intensity, 0 (smooth) … 1 (severe). Default 0 leaves the simulation
-    /// byte-identical to the pre-spec behaviour. A first-order Gauss–Markov gust is
+    /// byte-identical to the pre-spec behaviour. A three-axis Dryden gust is
     /// added to <see cref="WindVelocityEnu"/>; the noise is seeded, so it is deterministic.
     /// </summary>
     public double TurbulenceIntensity { get; set; }
@@ -93,7 +89,7 @@ public sealed class AircraftSimulator
     /// created, so its gust stream matches the server's copy from the next step on.
     /// </summary>
     public void SetTurbulenceSeed(ulong seed) =>
-        _turbulenceRandom = new DeterministicRandom(seed ^ 0x5DEECE66D5EEDUL);
+        _turbulence = new DrydenTurbulence(seed);
 
     /// <summary>Seeds the gear/flap positions for airborne starts or replay setup.</summary>
     public void SetGearAndFlaps(double gearDown, double flapDown)
@@ -274,12 +270,23 @@ public sealed class AircraftSimulator
 
         _weapons = new WeaponSystem(definition, randomSeed);
         _stores = new StoreSystem(loadout, storeCatalogue);
-        _turbulenceRandom = new DeterministicRandom(randomSeed ^ 0x5DEECE66D5EEDUL);
+        _fuelMassModel = definition.FuelTanks is null ? null : new FuelMassModel(definition);
+        _turbulence = new DrydenTurbulence(randomSeed);
         Health = definition.StructuralHealth;
 
         // Carried stores add mass from the first tick (0 when no loadout, so the
         // pre-S5 trajectory is byte-identical).
         State.MassKg += _stores.AttachedMassKg;
+    }
+
+    /// <summary>Expresses the current pose in a new integration frame without a teleport sweep.
+    /// Use only at a tick boundary, before Step, and only when no world-space projectiles or
+    /// released stores are active. Ground, wind and obstacles must use the new frame as well.</summary>
+    public void ReframePose(Vec3 position, Vec3 velocity, Quat orientation)
+    {
+        State.Position = _lastStepPosition = position;
+        State.VelocityEnu = velocity;
+        State.Orientation = _lastStepOrientation = orientation;
     }
 
     public void Step(Controls rawControls, double dt)
@@ -297,6 +304,8 @@ public sealed class AircraftSimulator
         }
 
         AircraftDefinition d = Definition;
+        FuelMassProperties massProperties = _fuelMassModel?.At(State.FuelKg) ?? default;
+        Vec3 center = massProperties.CenterBody;
         Damage.Update(Health, d.StructuralHealth);
         Damage.Tick(dt, c.Extinguish);
         for (int i = 0; i < _engineModels.Length; i++)
@@ -341,12 +350,8 @@ public sealed class AircraftSimulator
         // aerodynamic angles, dynamic pressure and Mach use the wind-corrected
         // velocity, not the ground velocity. In calm air (the default) this is
         // identical to vBody, so existing behaviour is unchanged.
-        if (TurbulenceIntensity > 0.0)
-        {
-            UpdateGust(dt);
-        }
-
-        Vec3 airVelocityBody = vBody - q.InverseRotate(WindVelocityEnu + _gustEnu);
+        Vec3 gustEnu = TurbulenceIntensity > 0.0 ? SampleGust(dt) : Vec3.Zero;
+        Vec3 airVelocityBody = vBody - q.InverseRotate(WindVelocityEnu + gustEnu);
         double airspeed = airVelocityBody.Length;
         AtmosphereSample atm = Isa.Sample(State.AltitudeMeters);
         for (int i = 0; i < _engineModels.Length; i++)
@@ -423,6 +428,7 @@ public sealed class AircraftSimulator
         Vec3 forceBody = liftDirection * lift
             - vhat * drag
             + new Vec3(0.0, side, 0.0);
+        Vec3 aeroForce = forceBody;
         Vec3 engineMomentBody = Vec3.Zero;
         Vec3 propAngularMomentum = Vec3.Zero;
         double thrust = 0.0;
@@ -438,7 +444,8 @@ public sealed class AircraftSimulator
             Vec3 engineForce = config.ThrustAxisBody * engineThrust;
             forceBody += engineForce;
             thrust += engineThrust;
-            engineMomentBody += Vec3.Cross(config.PositionBody, engineForce);
+            Vec3 engineArm = _fuelMassModel is null ? config.PositionBody : config.PositionBody - center;
+            engineMomentBody += Vec3.Cross(engineArm, engineForce);
 
             // Propwash on the tail (spec 0012 remaining work 4): the slipstream raises the
             // dynamic pressure the elevator and rudder see. Momentum theory gives the
@@ -489,7 +496,7 @@ public sealed class AircraftSimulator
                     Vec3 propForce = config.ThrustAxisBody
                         * (-DeterministicMath.Sign(axialSpeed) * propDrag);
                     forceBody += propForce;
-                    engineMomentBody += Vec3.Cross(config.PositionBody, propForce);
+                    engineMomentBody += Vec3.Cross(engineArm, propForce);
                 }
             }
         }
@@ -559,43 +566,51 @@ public sealed class AircraftSimulator
             qbar * d.WingAreaM2 * d.WingSpanM * rollCoef,
             pitchMoment,
             yawMoment);
+        if (_fuelMassModel is not null)
+            momentBody -= Vec3.Cross(center, aeroForce);
         LastAeroRollMoment = momentBody.X;
         LastEngineRollMoment = engineMomentBody.X;
         momentBody += engineMomentBody;
 
-        // Carried stores act at their station offset from the CoG, so their weight adds a
-        // pitch/roll moment (the CoG reference point itself is not shifted — spec 0012
-        // defers CoG travel). 0 when no loadout.
+        // Keep the stores' existing separate gravity-moment approximation.
         momentBody += _stores.AttachedGravityMomentBody();
+        if (_fuelMassModel is not null && _stores.AttachedMassKg > 0.0)
+            momentBody -= Vec3.Cross(center, new Vec3(0.0, 0.0, _stores.AttachedMassKg * Isa.Gravity));
 
         double momentBeforeGear = momentBody.X;
-        bool onGround = ApplyGearForces(ref forceBody, ref momentBody, c.Brake, rudder, q, omega);
+        bool onGround = ApplyGearForces(ref forceBody, ref momentBody, c.Brake, rudder, q, omega, center);
         LastGearRollMoment = momentBody.X - momentBeforeGear;
 
-        // Translational acceleration in the body frame (including ω × v).
+        // Integrate the mass centre, but publish the fixed datum pose used by gear,
+        // muzzle/station placement, sweeps, rendering and snapshots.
+        if (_fuelMassModel is not null)
+            vBody += Vec3.Cross(omega, center);
         Vec3 accelBody = forceBody / State.MassKg - Vec3.Cross(omega, vBody);
         vBody += accelBody * dt;
 
         State.VelocityEnu = q.Rotate(vBody);
         State.Position += State.VelocityEnu * dt;
 
-        // Rotational acceleration: I·ω̇ = M − ω × (I·ω + L_prop), diagonal inertia.
-        // L_prop is the propeller spin angular momentum; ω × L_prop is the gyroscopic
-        // precession the airframe feels when it pitches or yaws (spec 0012 step 2).
-        // The inertia is constant: fuel sits near the CoG, so burning it barely changes
-        // the airframe's resistance to rotation. A per-tank mass/CoG model belongs with
-        // the centre-of-gravity work (spec 0012 remaining work), not a mass-ratio scale.
-        Vec3 angularMomentum = new(
-            d.IxxKgM2 * omega.X, d.IyyKgM2 * omega.Y, d.IzzKgM2 * omega.Z);
+        // I·ω̇ = M − ω × (I·ω + L_prop).
+        Vec3 angularMomentum = _fuelMassModel is null
+            ? new Vec3(d.IxxKgM2 * omega.X, d.IyyKgM2 * omega.Y, d.IzzKgM2 * omega.Z)
+            : massProperties.Inertia.Multiply(omega);
         angularMomentum += propAngularMomentum;
         Vec3 gyroscopic = Vec3.Cross(omega, angularMomentum);
         LastGyroRollMoment = -gyroscopic.X;
-        omega += new Vec3(
-            (momentBody.X - gyroscopic.X) / d.IxxKgM2 * dt,
-            (momentBody.Y - gyroscopic.Y) / d.IyyKgM2 * dt,
-            (momentBody.Z - gyroscopic.Z) / d.IzzKgM2 * dt);
+        omega += _fuelMassModel is null
+            ? new Vec3(
+                (momentBody.X - gyroscopic.X) / d.IxxKgM2 * dt,
+                (momentBody.Y - gyroscopic.Y) / d.IyyKgM2 * dt,
+                (momentBody.Z - gyroscopic.Z) / d.IzzKgM2 * dt)
+            : massProperties.Inertia.Solve(momentBody - gyroscopic) * dt;
         State.AngularVelocityBody = omega;
         State.Orientation = Quat.Integrate(q, omega, dt);
+        if (_fuelMassModel is not null)
+        {
+            State.Position += q.Rotate(center) - State.Orientation.Rotate(center);
+            State.VelocityEnu -= State.Orientation.Rotate(Vec3.Cross(omega, center));
+        }
         CheckObstacles(previousPosition, q, State.Orientation);
 
         BurnFuel(dt);
@@ -614,11 +629,24 @@ public sealed class AircraftSimulator
         RecoilImpulse recoil = _weapons.Recoil;
         if (recoil.LinearBody.LengthSquared > 0.0 || recoil.AngularBody.LengthSquared > 0.0)
         {
-            State.VelocityEnu += q.Rotate(recoil.LinearBody) / State.MassKg;
-            State.AngularVelocityBody += new Vec3(
-                recoil.AngularBody.X / d.IxxKgM2,
-                recoil.AngularBody.Y / d.IyyKgM2,
-                recoil.AngularBody.Z / d.IzzKgM2);
+            if (_fuelMassModel is null)
+            {
+                State.VelocityEnu += q.Rotate(recoil.LinearBody) / State.MassKg;
+                State.AngularVelocityBody += new Vec3(
+                    recoil.AngularBody.X / d.IxxKgM2,
+                    recoil.AngularBody.Y / d.IyyKgM2,
+                    recoil.AngularBody.Z / d.IzzKgM2);
+            }
+            else
+            {
+                massProperties = _fuelMassModel.At(State.FuelKg);
+                center = massProperties.CenterBody;
+                Vec3 deltaOmega = massProperties.Inertia.Solve(
+                    recoil.AngularBody - Vec3.Cross(center, recoil.LinearBody));
+                State.AngularVelocityBody += deltaOmega;
+                State.VelocityEnu += State.Orientation.Rotate(recoil.LinearBody / State.MassKg
+                    - Vec3.Cross(deltaOmega, center));
+            }
         }
 
         double loadFactor = State.MassKg > 0.0 ? lift / (State.MassKg * Isa.Gravity) : 0.0;
@@ -698,35 +726,21 @@ public sealed class AircraftSimulator
         double fromStores = _stores.ConsumeFuel(burn);
         double fromMain = burn - fromStores;
         State.FuelKg = DeterministicMath.Clamp(State.FuelKg - fromMain, 0.0, Definition.FuelMassKg);
-        State.MassKg = Definition.EmptyMassKg + State.FuelKg + _stores.AttachedMassKg;
+        State.MassKg = Definition.ZeroFuelMassKg + State.FuelKg + _stores.AttachedMassKg;
     }
 
-    /// <summary>
-    /// Advances the first-order Gauss–Markov gust (Ornstein–Uhlenbeck) used for
-    /// turbulence. Each ENU component relaxes toward zero with correlation time
-    /// <see cref="GustCorrelationSeconds"/> and is perturbed by seeded, zero-mean
-    /// noise scaled so the stationary standard deviation is
-    /// <see cref="TurbulenceIntensity"/> · <see cref="GustStdAtFullIntensity"/>.
-    /// Deterministic and allocation-free (spec 0012 step 1).
-    /// </summary>
-    private void UpdateGust(double dt)
+    private Vec3 SampleGust(double dt)
     {
-        double intensity = DeterministicMath.Clamp(TurbulenceIntensity, 0.0, 1.0);
-        double sigma = intensity * GustStdAtFullIntensity
-            * DeterministicMath.Sqrt(2.0 / GustCorrelationSeconds);
-        double relax = 1.0 - dt / GustCorrelationSeconds;
-        double noise = sigma * DeterministicMath.Sqrt(dt);
-        _gustEnu = new Vec3(
-            _gustEnu.X * relax + noise * GustSample(),
-            _gustEnu.Y * relax + noise * GustSample(),
-            _gustEnu.Z * relax + noise * GustSample());
+        double agl = State.Position.Z - _ground.HeightAt(State.Position.X, State.Position.Y);
+        Vec3 relative = State.VelocityEnu - WindVelocityEnu;
+        Vec3 axis = new Vec3(WindVelocityEnu.X, WindVelocityEnu.Y, 0.0).NormalizedOrZero();
+        if (axis == Vec3.Zero)
+            axis = new Vec3(relative.X, relative.Y, 0.0).NormalizedOrZero();
+        if (axis == Vec3.Zero)
+            axis = Vec3.UnitX;
+        Vec3 gust = _turbulence.Step(relative.Length, agl, TurbulenceIntensity, dt);
+        return axis * gust.X + Vec3.Cross(Vec3.UnitZ, axis) * gust.Y + Vec3.UnitZ * gust.Z;
     }
-
-    /// <summary>Zero-mean, ~unit-variance sample from the seeded PRNG (sum of 3 uniforms).</summary>
-    private double GustSample() =>
-        (_turbulenceRandom.NextDouble()
-            + _turbulenceRandom.NextDouble()
-            + _turbulenceRandom.NextDouble() - 1.5) * 2.0;
 
     private const double BumpStopTravelFraction = 0.25;
 
@@ -735,7 +749,8 @@ public sealed class AircraftSimulator
     /// normal force and a moment, plus rolling/lateral friction and tail-wheel steering.
     /// </summary>
     private bool ApplyGearForces(
-        ref Vec3 forceBody, ref Vec3 momentBody, double brake, double rudder, Quat q, Vec3 omega)
+        ref Vec3 forceBody, ref Vec3 momentBody, double brake, double rudder, Quat q, Vec3 omega,
+        Vec3 center)
     {
         LastGearVerticalRollMoment = 0.0;
         LastGearLateralRollMoment = 0.0;
@@ -746,6 +761,7 @@ public sealed class AircraftSimulator
         }
 
         Vec3 omegaWorld = q.Rotate(omega);
+        Vec3 centerWorld = _fuelMassModel is null ? Vec3.Zero : q.Rotate(center);
         Vec3 bodyForward = q.Rotate(Vec3.UnitX);
         bool anyContact = false;
 
@@ -781,10 +797,11 @@ public sealed class AircraftSimulator
 
             // Friction acts at the compressed contact, not at the buried reference point.
             rWorld += up * penetration;
+            Vec3 momentArm = _fuelMassModel is null ? rWorld : rWorld - centerWorld;
             Vec3 velocityPoint = State.VelocityEnu + Vec3.Cross(omegaWorld, rWorld);
             Vec3 normal = up * normalLoad;
             LastGearVerticalRollMoment += q.InverseRotate(
-                Vec3.Cross(rWorld, normal)).X;
+                Vec3.Cross(momentArm, normal)).X;
 
             Vec3 forward = (bodyForward - up * bodyForward.Dot(up)).NormalizedOrZero();
             if (forward.LengthSquared < 0.5)
@@ -819,16 +836,16 @@ public sealed class AircraftSimulator
             Vec3 tyre = wheelForward * dragForce + wheelRight * sideForce;
             Vec3 lateral = right * sideForce;
             LastGearLateralRollMoment += q.InverseRotate(
-                Vec3.Cross(rWorld, lateral)).X;
+                Vec3.Cross(momentArm, lateral)).X;
             if (steer != 0.0)
             {
                 LastGearSteeringRollMoment += q.InverseRotate(
-                    Vec3.Cross(rWorld, tyre - forward * dragForce - lateral)).X;
+                    Vec3.Cross(momentArm, tyre - forward * dragForce - lateral)).X;
             }
 
             Vec3 force = normal + tyre;
             forceBody += q.InverseRotate(force);
-            momentBody += q.InverseRotate(Vec3.Cross(rWorld, force));
+            momentBody += q.InverseRotate(Vec3.Cross(momentArm, force));
             anyContact = true;
         }
 

@@ -146,6 +146,7 @@
       "damage": 4,
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzle": [3.45, -0.16, 0.10]
     },
     {
@@ -156,6 +157,7 @@
       "damage": 4,
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzle": [3.45, 0.16, 0.10]
     },
     {
@@ -166,6 +168,7 @@
       "damage": 4,
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzle": [3.45, -0.30, 0.04]
     },
     {
@@ -176,6 +179,7 @@
       "damage": 4,
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzle": [3.45, 0.30, 0.04]
     },
     {
@@ -186,6 +190,7 @@
       "damage": 10,
       "dispersion": 0.004,
       "projectileMassKg": 0.130,
+      "recoilGasFactor": 1.37,
       "muzzle": [3.47, 0.0, 0.18]
     }
   ],

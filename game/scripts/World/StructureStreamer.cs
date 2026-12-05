@@ -323,6 +323,7 @@ public sealed partial class StructureStreamer : Node3D
 
     private sealed class Decoded
     {
+        public double LoadMilliseconds;
         public required Request Request { get; init; }
         public StructureCell.Data? Data { get; init; }
         public int[] RoofStart { get; init; } = Array.Empty<int>();   // per roof, into Data.Records
@@ -340,6 +341,7 @@ public sealed partial class StructureStreamer : Node3D
     /// <summary>Main-thread finishing state for one decoded cell.</summary>
     private sealed class Job
     {
+        public double MainMilliseconds;
         public required Decoded Decoded { get; init; }
         public required long Key { get; init; }
         public float[][] Buffers = Array.Empty<float[]>();
@@ -453,6 +455,11 @@ public sealed partial class StructureStreamer : Node3D
     /// budget (spec 0009 step 16c).
     /// </summary>
     public double WorstCommitMilliseconds { get; private set; }
+    internal GlobeRender? Globe { get; set; }
+    internal bool MeasureCells { get; set; }
+    internal int MeasuredCells { get; private set; }
+    internal double CellLoadMilliseconds { get; private set; }
+    internal double CellCommitMilliseconds { get; private set; }
 
     /// <summary>Frames that ran structure work (jobs or commits).</summary>
     public int WorkFrames { get; private set; }
@@ -1805,8 +1812,9 @@ public sealed partial class StructureStreamer : Node3D
         }
     }
 
-    private static Decoded Decode(Request request)
+    private Decoded Decode(Request request)
     {
+        long started = MeasureCells ? Stopwatch.GetTimestamp() : 0;
         try
         {
             StructureCell.Data data = StructureCell.Decode(ReadFileBytes(request.Path));
@@ -1859,6 +1867,7 @@ public sealed partial class StructureStreamer : Node3D
                 Colors = new List<Color>(baked),
                 Roads = new NetMesh(roadVerts),
                 Bridges = new NetMesh(bridgeVerts),
+                LoadMilliseconds = started == 0 ? 0 : Elapsed(started),
             };
         }
         catch (Exception error)
@@ -1970,6 +1979,22 @@ public sealed partial class StructureStreamer : Node3D
 
     /// <summary>Advances a job within the budget; returns true once committed.</summary>
     private bool StepJob(Job job, double budgetMilliseconds)
+    {
+        if (!MeasureCells || job.Decoded.Request.Kind != Kind.Cell)
+            return AdvanceJob(job, budgetMilliseconds);
+        long started = Stopwatch.GetTimestamp();
+        bool finished = AdvanceJob(job, budgetMilliseconds);
+        job.MainMilliseconds += Elapsed(started);
+        if (finished)
+        {
+            MeasuredCells++;
+            CellLoadMilliseconds += job.Decoded.LoadMilliseconds;
+            CellCommitMilliseconds += job.MainMilliseconds;
+        }
+        return finished;
+    }
+
+    private bool AdvanceJob(Job job, double budgetMilliseconds)
     {
         long start = Stopwatch.GetTimestamp();
         StructureCell.Data data = job.Decoded.Data!;
@@ -2221,6 +2246,7 @@ public sealed partial class StructureStreamer : Node3D
             };
             _buildNodes.Add(job.Key, node);
             AddChild(node);
+            Globe?.Place(node, centreEast, centreNorth);
         }
 
         job.Node = node;

@@ -21,6 +21,7 @@ public sealed class RenderOrigin
     /// <summary>Origin cell in absolute ENU metres (east, north).</summary>
     public double East { get; private set; }
     public double North { get; private set; }
+    internal GlobeRender? Globe { get; set; }
 
     /// <summary>
     /// Snaps the origin to the 4 km cell containing the given absolute position.

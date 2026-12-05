@@ -1,0 +1,531 @@
+# Era rules for the Mediterranean islands, 1944 (spec 0010 region R18).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Derived from era/padano.toml (R13); the key structure is identical (TOML 1.0:
+# inline tables stay on one line) and every deviation is commented below.
+#
+# The four islands are one architectural family at the scale of the renderer:
+# Sicilian baroque towns in honey limestone and ochre stucco with Roman-tile
+# roofs and flat-roofed cubic rural houses; Sardinian grey-stone villages;
+# Corsican tall grey granite village houses with slate/lauze roofs; Maltese
+# globigerina-limestone flat-roofed houses with enclosed wooden balconies. The
+# pipeline selects palette variants per record from one region palette, so the
+# four wall/roof families are blended rather than assigned by island (see the
+# R18 Notes); the roof mix leans flat/tile, with Corsican slate as the minority.
+#
+# 1944 targets: the Operation Husky beaches and ports (Gela, Licata, Syracuse,
+# Augusta, Catania, Palermo, Messina), the Sicilian and Sardinian airfields,
+# Cagliari and La Maddalena, Bastia/Ajaccio, and Malta's Grand Harbour and
+# airfields. The post-war petrochemical belts, the Sicilian ZEN/Librino
+# estates, the Costa Smeralda resorts, the Malta Freeport and the post-war
+# airport terminals are the named problem sites.
+
+region = "insulare"          # era key (year-less), spec 0010 region id is med-islands-1944
+year = 1944
+palette = "insulare"         # game/assets/structures/palettes/insulare.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. Churches,
+# campanili, castles, masserie and the 1944 works are targets. The island
+# shipyards and port works carry `man_made=works`; the airfield hangars carry
+# `aeroway` and escape the hall rule instead (see below).
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "crane", "mineshaft", "headframe", "blast_furnace", "gasometer",
+  "salt_evaporation_pan",
+]
+military = ["bunker"]
+# Opt-in (absent = off). Unnamed period works bars with no date, `aeroway` tag
+# or military landuse are pinned here by OSM area id. Kept empty until the
+# island diagnosis finds a target that needs it (the R13/R19 lesson).
+osm_ids = []
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2. The thresholds are
+# R13's, with river/sea cruise ships, botels and houseboats added (playbook
+# §5.3): Mediterranean marinas map modern hulls as buildings.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (Italy): 6 storeys. The 3-5 storey island
+# townhouses and the 4-6 storey Palermo/Catania/Cagliari blocks are below it;
+# post-war towers go.
+max_levels = 6
+landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+# Named period works inside a modern retail/commercial landuse polygon survive
+# the landuse drop. The island shipyards, salt works, mines and mills are the
+# names; unnamed post-war shops in the same zone still drop.
+landuse_keep_name_contains = [
+  "Arsenale", "Cantiere", "Dock", "Stabilimento", "Officine", "Fonderie",
+  "Acciaierie", "Cementificio", "Zuccherificio", "Salina", "Saline",
+  "Miniera", "Tonneria", "Cotonificio", "Pastificio", "Conserva",
+  "Stazione", "Hangar", "Magazzino", "Silo", "Molino", "Forneria",
+]
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R18 2 km boxes: the Palermo ZEN and Catania Librino bars,
+# the Sliema/St Julian's high-rise waterfront and the Cagliari/Palermo
+# periphery. The historic cores are short rows tagged `house` or sit inside
+# the city radius. The rule is length + modern-use tag + distance from the
+# core. The named period works are escaped by name and by `aeroway`/`railway`.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+core_radius_m = { city = 2500, town = 300 }
+# Absent keys = off; these escapes are the island works protection. `aeroway`
+# and `railway` keep airfield/rail buildings that are mapped as long
+# `building=yes` bars.
+keep_tags = ["aeroway", "railway"]
+keep_name_contains = [
+  "Arsenale", "Cantiere", "Dock", "Stabilimento", "Officine", "Fonderie",
+  "Acciaierie", "Cementificio", "Zuccherificio", "Salina", "Saline",
+  "Miniera", "Tonneria", "Cotonificio", "Pastificio", "Conserva",
+  "Stazione", "Hangar", "Magazzino", "Silo", "Molino", "Forneria",
+]
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the post-war petrochemical/industrial halls at Priolo,
+# Gela, Milazzo, Sarroch and Porto Torres, the airport terminals and the
+# business parks. The 1944 works carry `man_made=works`, `railway`, a port
+# landuse or a period name and are protected. `building=retail` is in the list
+# so a period hall tagged retail is tested and escaped by name. Absent keys =
+# off.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["aeroway", "railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Arsenale", "Cantiere", "Dock", "Stabilimento", "Officine", "Fonderie",
+  "Acciaierie", "Cementificio", "Zuccherificio", "Salina", "Saline",
+  "Miniera", "Tonneria", "Cotonificio", "Pastificio", "Conserva",
+  "Stazione", "Hangar", "Magazzino", "Silo", "Molino", "Forneria",
+]
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Each entry is the post-war site, not the old town. The
+# coordinates are the first-pass brief values and are corrected against the
+# pinned OSM in the R18 Notes after the 2 km diagnosis; the diagnosis is what
+# decides whether a site is separable from period fabric.
+[[drop.post_war_estates.site]]
+# Corrected to the coastal Priolo-Melilli refinery/industrial belt east of
+# Priolo Gargallo (37.1579,15.1860) and south of Augusta's historic core
+# (37.2369,15.2197); the brief's 37.15,15.20 is the same belt but its 2 km box
+# reached Priolo's old town. The 1.2 km circle stays on the plants.
+name = "Priolo Augusta Melilli petrochemical belt"
+lat = 37.150
+lon = 15.210
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Gela petrochemical belt"
+lat = 37.060
+lon = 14.290
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The Raffineria di Milazzo plants are north of the old town (38.2208,15.2415);
+# the brief's 38.22,15.26 is in the sea east of the harbour.
+name = "Milazzo refinery"
+lat = 38.250
+lon = 15.225
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The SARAS refinery is on the coast east of Sarroch village (39.0656,9.0108);
+# the brief's 39.07,9.02 is the village itself.
+name = "Sarroch refinery"
+lat = 39.070
+lon = 9.040
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The Porto Torres petrochemical plants are north of the town (40.8370,8.4013);
+# the brief's 40.83,8.38 is in the sea west of the harbour.
+name = "Porto Torres petrochemical belt"
+lat = 40.850
+lon = 8.400
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# OSM place=suburb `Zen` at 38.18056,13.31706; the brief's 38.17,13.30 is 2 km
+# south-west of it.
+name = "Palermo ZEN"
+lat = 38.18056
+lon = 13.31706
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# OSM place=suburb `Librino` at 37.48371,15.04874; the brief's 37.47,15.07 is
+# 2.3 km south-east on the plain.
+name = "Catania Librino"
+lat = 37.48371
+lon = 15.04874
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Costa Smeralda resorts"
+lat = 41.100
+lon = 9.530
+radius_m = 3000
+keep_core_m = 0
+
+[drop.reclaimed_land]
+# Post-war reclaimed land (R06's rule; absent table = off). The Malta Freeport
+# terminal at Marsaxlokk was built on reclaimed land from 1983-88; no 1944
+# structure stood on it. The 800 m circle is centred on the container terminal
+# (35.8165,14.5430) and stays clear of Birżebbuġa's old town (35.8270,14.5274,
+# 1.9 km north-west). The brief's 35.82,14.54 is the same terminal.
+[[drop.reclaimed_land.site]]
+name = "Malta Freeport"
+lat = 35.8165
+lon = 14.5430
+radius_m = 800
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose post-war terminal/hangar tags are modern (R04's mechanism).
+# Only wholly post-war airports or tight terminal-only circles are listed; the
+# 1944 airfields are the game's bases and are never circled as a whole, so
+# their period hangars survive (the R13 lesson). The circles are corrected to
+# the OSM terminal centroids from the pinned extracts; each radius is smaller
+# than the distance to the period hangars recorded in the R18 Notes.
+aeroway = ["terminal"]
+[[drop.post_war_airports.site]]
+# Palermo Falcone e Borsellino opened 1960 (`start_date=1960`); the 1944 city
+# airport was Boccadifalco (1931). The whole post-war airport is circled.
+name = "Palermo Punta Raisi"
+lat = 38.1810
+lon = 13.1003
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+# Olbia Costa Smeralda opened 1974; the 1944 field was Olbia-Venafiorita.
+name = "Olbia Costa Smeralda"
+lat = 40.9022
+lon = 9.5155
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+# Catania Fontanarossa Terminal A/C (37.4701,15.0672); the period hangars are
+# 700-900 m west at 37.4702-37.4732,15.0566-15.0599, outside the 400 m circle.
+name = "Catania Fontanarossa terminal"
+lat = 37.4701
+lon = 15.0672
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+# Cagliari Elmas terminal (39.2536,9.0597); the period hangars are 1 km south
+# at 39.2429-39.2466,9.0522-9.0539, outside the 400 m circle.
+name = "Cagliari Elmas terminal"
+lat = 39.2536
+lon = 9.0597
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+# Trapani-Birgi terminal (37.90175,12.49603); the airfield polygon is
+# 37.9136,12.4921 and no hangar is mapped within 2 km.
+name = "Trapani Birgi terminal"
+lat = 37.90175
+lon = 12.49603
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+# Comiso terminal (36.9983,14.6072); the 1943 airfield is the same site and
+# keeps its runways.
+name = "Comiso terminal"
+lat = 36.9983
+lon = 14.6072
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+# Alghero-Fertilia terminal (40.6313,8.2957); the period hangar is 1.2 km west
+# at 40.6328,8.2826, outside the 400 m circle.
+name = "Alghero Fertilia terminal"
+lat = 40.6313
+lon = 8.2957
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+# Bastia-Poretta terminal (42.5477,9.4808); the 1944 USAAF field is the same
+# site. The 400 m circle is the terminal only.
+name = "Bastia Poretta terminal"
+lat = 42.5477
+lon = 9.4808
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+# Ajaccio Napoléon Bonaparte terminal (41.9196,8.7945); the 1944 Campo dell'Oro
+# field is the same site.
+name = "Ajaccio terminal"
+lat = 41.9196
+lon = 8.7945
+radius_m = 400
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+# Malta International Airport (Luqa) terminal (35.8492,14.4952); the 1944 Luqa
+# field is the same site and its hangars lie north at 35.85-35.86,14.47-14.49,
+# outside the 500 m circle.
+name = "Luqa terminal"
+lat = 35.8492
+lon = 14.4952
+radius_m = 500
+keep_core_m = 0
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the post-war A18/A19/A20 and SS131 dual carriageways
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944; the island networks are
+# period (Sicily, Sardinia, Corsica). The modern Palermo/Sassari trams are
+# post-war and are not kept (unlike R13's 1944 Milan/Turin/Bologna/Veneto
+# tramways).
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# There is no Messina bridge; the 1955 Strait pylons are not mapped as
+# structures (0 bridge ways in the 38.22,15.60 box). The A18/A19/A20 motorway
+# viaducts (Bordonaro, Camaro, Calorende, Saponara, Divieto, Racinazzi, ...)
+# drop with the motorway class, and the SS131 dual-carriageway viaducts drop
+# with the one-way-trunk rule. The period railway viaducts and the old stone
+# road bridges stay (Corsica's Pont du Vecchio, Pont Eiffel C19, Ponte Leccia
+# C17, the Sicilian rail viaducts and Ponte Camaro). One undated SS131
+# Diramazione Centrale Nuorese trunk-link deck at 40.72,9.67 is tagged
+# `oneway=no`, so the dual-carriageway rule misses it; it is an interchange
+# ramp with no 1944 predecessor and is listed by id.
+drop_structures = ["cable-stayed", "extradosed"]
+drop = [27277867]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. Palermo, Catania, Messina, Cagliari and
+# Valletta are the metropolises; the provincial capitals get their 19th-century
+# belts; the rank radius stays 2,500 m so the island villages do not swallow
+# their farmland. The minimum for a named city is 1,500 m.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Palermo = 4000, Catania = 3500, Messina = 3000, Siracusa = 2500, Cagliari = 3500, Sassari = 2500, "Reggio di Calabria" = 2000, Valletta = 4000, Birkirkara = 3000, "St. Julian's" = 2500, Sliema = 2500, Bastia = 2000, Ajaccio = 2000, Trapani = 2000, Agrigento = 2000, Caltanissetta = 2000, Ragusa = 2000, "Vittoria" = 1500, Marsala = 1800, Olbia = 1800, Oristano = 1500, Nuoro = 1500, "Porto Torres" = 1500, Alghero = 1500, "Quartu Sant'Elena" = 1800, "Selargius" = 1500 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes for the 1944 airfields outside the 1975 built-up
+# mask: the island hangars sit in fields and would otherwise drop as `ghsl`.
+# Absent keys = off, so earlier regions are unchanged.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). Without this the outer suburbs of Palermo/Catania/Cagliari
+# classify as rural and render as farmhouse/barn even though the 1975 mask
+# keeps them. Thresholds are R04's clean separation (0.30 town / 0.50 city).
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1). Every archetype in
+# structures_common.ARCHETYPES needs a table here.
+[archetypes.house]
+# The island house: honey limestone or ochre stucco in Sicily, grey stone in
+# Sardinia, granite in Corsica, globigerina limestone in Malta; flat roofs are
+# common (Maltese and Sicilian cubic houses), low tile/hip roofs elsewhere.
+eave_m = 4.6
+roofs = ["hip", "flat", "gable", "flat", "hip", "gable", "hip", "flat"]
+pitch = [15, 25]
+
+[archetypes.townhouse]
+# The 3-5 storey island town block: 9-11 m to the eaves, flat or low tile roof,
+# tall town windows.
+eave_m = 9.8
+roofs = ["flat", "hip", "gable", "flat", "hip", "flat", "gable", "hip"]
+pitch = [15, 24]
+
+[archetypes.apartment]
+# The 1930s urban block and the post-war island apartment block: 4-6 storeys,
+# flat or low tile roof.
+eave_m = 13.5
+roofs = ["flat", "hip", "gable", "flat", "hip", "flat", "gable", "hip"]
+pitch = [12, 22]
+
+[archetypes.farmhouse]
+# The masseria: long, low, stone or rendered, few small openings, low tile roof.
+eave_m = 4.2
+roofs = ["gable", "hip", "flat", "gable", "hip", "flat", "gable", "hip"]
+pitch = [15, 24]
+
+[archetypes.barn]
+eave_m = 4.6
+roofs = ["gable", "hip", "flat", "gable", "hip", "flat", "gable", "hip"]
+pitch = [15, 26]
+
+[archetypes.shed]
+eave_m = 2.8
+roofs = ["shed", "flat", "gable", "flat", "shed", "gable", "flat", "shed"]
+pitch = [8, 18]
+
+[archetypes.church]
+# Island churches: stone nave, low tile roof, campanile tower.
+eave_m = 12.0
+roofs = ["gable", "hip", "gable", "hip", "gable", "hip", "gable", "hip"]
+pitch = [18, 28]
+
+[archetypes.chapel]
+eave_m = 6.5
+roofs = ["gable", "hip", "gable", "hip", "gable", "hip", "gable", "hip"]
+pitch = [18, 28]
+
+[archetypes.church_tower]
+# The campanile: a square stone tower with a pyramidal tile cap or spire.
+eave_m = 24.0
+roofs = ["pyramid", "flat", "spire", "pyramid", "flat", "spire", "pyramid", "flat"]
+pitch = [30, 45]
+
+[archetypes.cathedral]
+eave_m = 22.0
+roofs = ["gable", "hip", "gable", "hip", "gable", "hip", "gable", "hip"]
+pitch = [22, 32]
+
+[archetypes.abbey]
+eave_m = 14.0
+roofs = ["gable", "hip", "gable", "hip", "gable", "hip", "gable", "hip"]
+pitch = [22, 32]
+
+[archetypes.castle]
+eave_m = 10.0
+roofs = ["flat", "hip", "flat", "hip", "flat", "hip", "flat", "hip"]
+pitch = [12, 22]
+
+[archetypes.chateau]
+# The Sicilian baroque palace / island villa: rendered stone, low hip or
+# mansard tile.
+eave_m = 10.0
+roofs = ["hip", "mansard", "hip", "mansard", "hip", "mansard", "hip", "mansard"]
+pitch = [18, 28]
+
+[archetypes.manor]
+eave_m = 7.5
+roofs = ["hip", "gable", "hip", "gable", "hip", "gable", "hip", "gable"]
+pitch = [16, 24]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat", "flat", "flat", "flat", "flat", "flat", "flat", "flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The island shipyards, salt works, mines and mills: long stone/brick sheds,
+# sawtooth, gable or flat.
+eave_m = 8.0
+roofs = ["sawtooth", "gable", "flat", "sawtooth", "gable", "flat", "sawtooth", "gable"]
+pitch = [12, 22]
+
+[archetypes.hangar]
+eave_m = 9.0
+roofs = ["barrel", "gable", "barrel", "gable", "barrel", "gable", "barrel", "gable"]
+pitch = [12, 22]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable", "hip", "gable", "hip", "gable", "hip", "gable"]
+pitch = [18, 28]
+
+[archetypes.lighthouse]
+eave_m = 28.0
+roofs = ["pyramid", "flat", "pyramid", "flat", "pyramid", "flat", "pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.water_tower]
+eave_m = 16.0
+roofs = ["flat", "pyramid", "flat", "pyramid", "flat", "pyramid", "flat", "pyramid"]
+pitch = [20, 30]
+
+[archetypes.windmill]
+eave_m = 9.0
+roofs = ["pyramid", "flat", "pyramid", "flat", "pyramid", "flat", "pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.chimney]
+eave_m = 30.0
+roofs = ["flat", "flat", "flat", "flat", "flat", "flat", "flat", "flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

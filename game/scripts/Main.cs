@@ -491,6 +491,9 @@ public partial class Main : Node3D
     private double _spawnAltitude = -1.0;
     private double _spawnHeadingRad;
     private bool _legacyFar;
+    private bool _globe;
+    private GlobeFlight? _globeFlight;
+    private List<double>? _globeProfileFrames;
     private Godot.Environment _environment = null!;
     private DirectionalLight3D? _sun;
     private Color _skyTop = new(0.15f, 0.32f, 0.62f);
@@ -568,6 +571,21 @@ public partial class Main : Node3D
             GD.Print(RenderOrigin.PrecisionReport());
             _quitAfterInit = true;
             GetTree().Quit();
+            return;
+        }
+
+        if (HasUserFlag("--globe-check"))
+        {
+            _quitAfterInit = true;
+            bool pass = false;
+            try
+            {
+                pass = GlobeCheck.Run();
+            }
+            finally
+            {
+                GetTree().Quit(pass ? 0 : 1);
+            }
             return;
         }
 
@@ -767,6 +785,17 @@ public partial class Main : Node3D
         // Diagnostic baseline for spec 0015 captures: the pre-0015 base mesh and
         // exponential fog, without the far LOD. Off by default.
         _legacyFar = HasUserFlag("--legacy-far");
+        _globe = HasUserFlag("--globe");
+        bool globeTerrainCheck = HasUserFlag("--globe-terrain-check");
+        if ((globeTerrainCheck || HasUserFlag("--globe-horizon")) && !_globe)
+        {
+            GD.PushError("--globe-terrain-check and --globe-horizon require --globe.");
+            _quitAfterInit = true;
+            GetTree().Quit(2);
+            return;
+        }
+        if (HasUserFlag("--globe-profile"))
+            _globeProfileFrames = new List<double>(2048);
 
         if (HasUserFlag("--strike") || LaunchConfig.Mission == "strike")
         {
@@ -1025,14 +1054,30 @@ public partial class Main : Node3D
                 + "spawning at the airfield");
         }
 
+        string? requestedTheatre = ReadUserOption("--theatre");
         StartLocationResolver.TheatreSelection theatreSelection =
             StartLocationResolver.SelectTheatre(
-                ReadUserOption("--theatre"),
-                LaunchConfig.CurrentTheatre,
+                requestedTheatre,
+                _globe ? TheatreCatalog.EuropeId : LaunchConfig.CurrentTheatre,
                 TheatreCatalog.FindStartLocation(_startLocationId)
                     is { LayerId.Length: > 0 },
                 TheatreCatalog.EuropeId);
         _theatreRequest = theatreSelection.Theatre;
+        if (_globe && (_legacyFar || _theatreRequest != TheatreCatalog.EuropeId
+            || !TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)
+            || _replayPath is not null || _recordPath is not null || _missionKind != MissionKind.None
+            || _duel || _structuresTest))
+        {
+            GD.PushError("--globe requires a solo Europe sortie without legacy terrain, replay or mission flags.");
+            _quitAfterInit = true;
+            GetTree().Quit(2);
+            return;
+        }
+        if (_globe)
+        {
+            _banditCount = 0;
+            _wingmanCount = 0;
+        }
         if (theatreSelection.Note is { } theatreNote)
         {
             GD.Print($"[start] {_startLocationId}: {theatreNote}");
@@ -1109,6 +1154,13 @@ public partial class Main : Node3D
         // player's own type is already built by BuildAircraft. --no-warmup skips it.
         WarmAircraftVisuals();
         ResetFlight();
+        if (globeTerrainCheck)
+        {
+            _terrain.ReportGlobeChunkPlacement();
+            _quitAfterInit = true;
+            GetTree().Quit();
+            return;
+        }
         WarmUp(_definition);
         ResetTelemetryCounters();
 
@@ -1485,7 +1537,10 @@ public partial class Main : Node3D
 
             _prevReleaseKey = _release;
             _prevJettisonKey = _jettison;
-            _sim.Step(playerControls, PhysicsDt);
+            if (_globeFlight is { } globeFlight)
+                globeFlight.Step(_sim, playerControls, PhysicsDt);
+            else
+                _sim.Step(playerControls, PhysicsDt);
             if (_strikeTest)
             {
                 // Detonation events are per-step; accumulate them for the report.
@@ -1658,6 +1713,9 @@ public partial class Main : Node3D
                 GD.Print($"[takeoff] control max-bank={_takeoffPilot.MaximumBankRad / DeterministicMath.DegToRad:F2} deg "
                     + $"max-heading-error={_takeoffPilot.MaximumHeadingErrorRad / DeterministicMath.DegToRad:F2} deg");
                 GD.Print($"[takeoff] finish tick={_tick} hash={_sim.State.StateHash():X16}");
+                if (_globeFlight is { } flight)
+                    GD.Print(FormattableString.Invariant(
+                        $"[globe-takeoff] surfaceChord={flight.SurfaceDisplacement:F3}m reanchors={flight.Reanchors} maxRoundTrip={flight.MaxRebaseError * 1000:F6}mm"));
                 GetTree().Quit();
             }
             else if (_sim.Telemetry.OnGround
@@ -1872,16 +1930,20 @@ public partial class Main : Node3D
 
         // --quit-after <s>: wall-clock quit so a headless probe of a normal sortie
         // ends cleanly (the test flags quit on their own verdict). Default off.
-        if (_quitAfterSeconds > 0.0)
+        if (_quitAfterSeconds > 0.0 || _globeProfileFrames is not null)
         {
             _quitAfterElapsed += delta;
-            if (_quitAfterElapsed >= _quitAfterSeconds)
+            if (_quitAfterSeconds > 0 && _quitAfterElapsed >= _quitAfterSeconds)
             {
+                PrintGlobeProfile();
                 GD.Print($"[quit-after] {_quitAfterElapsed:F1} s elapsed; quitting");
                 _quitAfterInit = true;
                 GetTree().Quit();
                 return;
             }
+
+            if (_quitAfterElapsed >= 1.0)
+                _globeProfileFrames?.Add(delta * 1000);
         }
 
         // Stream-stall: reset the shared per-frame streaming budget and log the
@@ -2252,8 +2314,23 @@ public partial class Main : Node3D
 
         if (quit)
         {
+            PrintGlobeProfile();
             GetTree().Quit();
         }
+    }
+
+    private void PrintGlobeProfile()
+    {
+        if (_globeProfileFrames is not { Count: > 0 } frames)
+            return;
+        frames.Sort();
+        double Percentile(double p) => frames[(int)Math.Ceiling(p * frames.Count) - 1];
+        int cells = _structures.MeasuredCells;
+        string cellTimes = cells > 0 ? FormattableString.Invariant(
+            $"loadMean={_structures.CellLoadMilliseconds / cells:F3}ms commitMean={_structures.CellCommitMilliseconds / cells:F3}ms")
+            : "no completed cell jobs";
+        GD.Print(FormattableString.Invariant(
+            $"[globe-profile] frame samples={frames.Count} p50={Percentile(0.5):F3}ms p95={Percentile(0.95):F3}ms cell jobs={cells} {cellTimes}"));
     }
 
     private void UpdateHud()
@@ -3988,8 +4065,11 @@ public partial class Main : Node3D
             playerObstacles = _takeoffObstacles;
         }
 
+        _globeFlight = _renderOrigin.Globe is { } globe
+            ? new GlobeFlight(globe, _ground, state, HasUserFlag("--globe-normal-gravity")) : null;
         _sim = new AircraftSimulator(
-            _definition, state, _ground, obstacles: playerObstacles,
+            _definition, state, _globeFlight ?? _ground,
+            obstacles: _globeFlight is null ? playerObstacles : null,
             loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
         _takeoffPilot = _takeoffTest ? new TakeoffPilot(_definition) : null;
         if (airborne)
@@ -5348,12 +5428,18 @@ public partial class Main : Node3D
         var timer = Stopwatch.StartNew();
         WaterMask? waterMask = WaterMaskLoader.Load(_heightmap.Meta.WaterMaskFile);
         _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(_heightmap, waterMask));
+        if (_globe)
+        {
+            _renderOrigin.Globe = new GlobeRender(_heightmap.Meta.Origin, HasUserFlag("--globe-horizon"));
+            GD.Print("[globe] EPSG:32630 source, WGS84 ellipsoid; prototype assumes zero geoid undulation");
+        }
         // All static world geometry shares one parent. A floating-origin rebase
         // moves this node instead of touching every mesh or instance.
         _worldRoot = new Node3D { Name = "WorldRoot" };
         AddChild(_worldRoot);
         _terrain = new TerrainWorld
         {
+            Globe = _renderOrigin.Globe,
             EnableForestCanopy = !HasUserFlag("--no-forests")
                 && !HasUserFlag("--no-canopy"),
         };
@@ -5373,7 +5459,12 @@ public partial class Main : Node3D
         // World structures (spec 0009) are discovered from every installed region
         // bundle (spec 0010 P7); when present they replace OsmDetail's flat-roofed
         // building extrusions.
-        _structures = new StructureStreamer { Name = "Structures" };
+        _structures = new StructureStreamer
+        {
+            Name = "Structures",
+            Globe = _renderOrigin.Globe,
+            MeasureCells = _globeProfileFrames is not null,
+        };
         bool structuresEnabled = !HasUserFlag("--no-structures");
         if (structuresEnabled)
         {
@@ -5389,13 +5480,14 @@ public partial class Main : Node3D
             SkipRoads = _structures.HasNetwork,
         };
         _osm.Build(_heightmap, osmPath);
+        _osm.Visible = !_globe;
 
         // Forests (spec 0017) own the trees when a bundle is installed; the legacy
         // OSM cone scatter stays for theatres without one.
         _forests = new ForestStreamer { Name = "Forests" };
         if (!HasUserFlag("--no-forest-detail"))
             _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial);
-        _forests.Build(_heightmap, directory, !HasUserFlag("--no-forests"));
+        _forests.Build(_heightmap, directory, !_globe && !HasUserFlag("--no-forests"));
         _worldRoot.AddChild(_forests);
         if (_forests.Enabled)
         {
@@ -5411,6 +5503,7 @@ public partial class Main : Node3D
         var airfield = new Airfield();
         airfield.Build(_heightmap);
         _worldRoot.AddChild(airfield);
+        _renderOrigin.Globe?.Place(airfield, Airfield.East, Airfield.North, absoluteVertices: true);
         if (!HasUserFlag("--no-clouds"))
         {
             var clouds = new Cloudscape();
@@ -5420,7 +5513,8 @@ public partial class Main : Node3D
 
         var rivers = new RiverNetwork();
         _worldRoot.AddChild(rivers);
-        rivers.Build(_heightmap, riverData, _terrain.WaterMaterial);
+        if (!_globe)
+            rivers.Build(_heightmap, riverData, _terrain.WaterMaterial);
 
         timer.Stop();
         GD.Print($"Terrain: {_heightmap.Width}×{_heightmap.Height} @ {_heightmap.Spacing:0} m, " +
@@ -6152,6 +6246,7 @@ public partial class Main : Node3D
             _worldRoot.Position = _renderOrigin.WorldNodePosition;
         }
 
+        _renderOrigin.Globe?.Rebase(_renderOrigin.East, _renderOrigin.North);
         _terrain?.SetRenderOrigin(_renderOrigin);
     }
 
@@ -6268,6 +6363,8 @@ public partial class Main : Node3D
 
         Vector3 position = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
         var basis = SimBridge.ToGodot(_sim.State.Orientation);
+        if (_renderOrigin.Globe is { } globe)
+            basis = globe.Orientation(_sim.State.Position, basis);
         Vector3 up = basis.Y;
 
         float pitchRad = Mathf.DegToRad(_chasePitch);
@@ -6288,10 +6385,19 @@ public partial class Main : Node3D
             + Vector3.Up * (_chaseDistance * Mathf.Sin(pitchRad));
         // Terrain safety only. This is the one case that may lift the camera off the
         // wheel-set radius; do not clamp or smooth the orbit in any other way.
-        double ground = _heightmap.HeightAt(
-            _renderOrigin.AbsoluteEast(desired.X),
-            _renderOrigin.AbsoluteNorth(desired.Z));
-        desired.Y = Mathf.Max(desired.Y, (float)ground + 3.0f);
+        if (_renderOrigin.Globe is { } globeTerrain)
+        {
+            Vec3 grid = globeTerrain.GridPosition(desired);
+            double height = _heightmap.HeightAt(grid.X, grid.Y);
+            desired.Y = Mathf.Max(desired.Y, globeTerrain.Position(new Vec3(grid.X, grid.Y, height)).Y + 3.0f);
+        }
+        else
+        {
+            double ground = _heightmap.HeightAt(
+                _renderOrigin.AbsoluteEast(desired.X),
+                _renderOrigin.AbsoluteNorth(desired.Z));
+            desired.Y = Mathf.Max(desired.Y, (float)ground + 3.0f);
+        }
 
         _camera.GlobalPosition = desired;
         Vector3 viewDir = position - desired;

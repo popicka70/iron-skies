@@ -1,0 +1,93 @@
+# World structures inputs for med-islands-1944 (spec 0010 region R18).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R18 is the Mediterranean islands of the 1944 theatre: Sicily (Operation
+# Husky, July 1943), Sardinia, Corsica (Operation Vésuve, September 1943) and
+# Malta. The extract ownership keeps the Italian mainland, Tunisia, the sea and
+# Crete out. R12 `italy-central-south-1944` is built from the `centro`/`sud`
+# extracts, which contain no Sicilian or Sardinian object, so the two regions
+# share cells around the Strait of Messina but no object ids (the registry
+# cross-check reports the shared keys).
+#
+# Extracts (Geofabrik, 2026-12-03 snapshots; the exact file names and hashes
+# are in structures.lock.json):
+#   europe/italy/isole   - Sicily and Sardinia (the Italian islands)
+#   europe/france/corse  - Corsica
+#   europe/malta         - the Maltese islands
+#
+# Architectural region: `insulare` - Sicilian baroque towns in honey limestone
+# and ochre stucco with Roman-tile roofs, flat-roofed cubic rural houses;
+# Sardinian grey-stone villages; Corsican tall grey granite village houses with
+# slate/lauze roofs; Maltese globigerina-limestone flat-roofed houses with
+# enclosed wooden balconies.
+
+era = "insulare"                     # tools/mapgen/era/insulare.toml
+cell_size_m = 2000                   # L0/L1 instance cells
+block_size_m = 8000                  # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. One rectangle covers all four islands: lat 35.8-43.1 N, lon 8.1-15.7 E,
+# sampled along the whole edge (grid convergence) with rasterio.warp.transform.
+# The unsnapped projected extent is east 712,122...1,507,376 m and north
+# -1,436,116...-510,293 m; the snapped rectangle is 800 x 936 km and reaches
+# 35.86 N at 6.99 E, 44.15 N at 8.30 E, 34.83 N at 15.52 E and 42.78 N at
+# 17.80 E. Everything outside the three extract outlines (the Italian mainland,
+# Tunisia, the open sea) stays unowned; the ownership area is what the builder
+# filters.
+bounds_m = [712000, -1440000, 1512000, -504000]   # west, south, east, north
+tier = "A"
+palette = "insulare"                 # game/assets/structures/palettes/insulare.json
+# Per object inside the Geofabrik outlines of the extracts: Sicily and Sardinia
+# from `isole`, Corsica from `corse`, Malta from `malta`. Mainland Italy belongs
+# to R12/R13's extracts, not this outline.
+ownership = "extracts"
+
+[water]
+# Opt-in water-pack inputs for this region (tools/mapgen/build_waterways.py;
+# absent table = the previous behaviour, so every earlier pack is
+# byte-identical).
+#
+# Trapani's salt pans are mapped `landuse=salt_pond`, not `natural=water`; they
+# are shallow water in the 1944 landscape (Salina Salinella, 37.96,12.50).
+include_salt_ponds = true
+#
+# 1944 water only. The Sardinian reservoirs are all post-war except the Tirso
+# dam at Omodeo (1918-24) and the Coghinas dam (1927); the oldest Sicilian
+# reservoir is Piana degli Albanesi (1920-23). Every other `water=reservoir`
+# in the two islands was built after 1944 (Flumendosa 1949-56, Maccheronis,
+# Bidighinzu, Alto Temo, Cedrino 1980s, ...), so `drop_reservoirs` removes the
+# class and `keep_reservoir_names` restores the three period dams. The listed
+# `exclude_names` are the post-war Sicilian reservoirs mapped as plain lakes:
+# Pozzillo (dam completed 1959), Ancipa (1953), Ogliastro/Don Sturzo (early
+# 1960s, raised 1972), Trinità (1954-59), and the other twentieth-century
+# irrigation/hydro lakes. Natural lakes (Pergusa, Lentini, Biviere di Gela,
+# Baratz, Ganzirri, Faro, Soprano, Gurrida, Maulazzo, Trearie) and the 1923
+# Piana degli Albanesi lake are not listed.
+drop_reservoirs = true
+keep_reservoir_names = ["Lago Omodeo", "Tirso", "Lago Coghinas"]
+exclude_names = [
+  "Pozzillo", "Ancipa", "Ogliastro", "Don Sturzo", "Don Luigi Sturzo",
+  "Trinità", "Rubino", "Olivo", "Garcia", "Comunelli", "Poma", "Arancio",
+  "Santa Rosalia", "Dirillo", "Nicoletti", "Villarosa", "Sciaguana",
+  "Furore", "Cimia", "Disueri", "Gornalunga", "Magazzolo", "Prizzi",
+  "Fanaco", "Caccamo", "San Giovanni", "Pian del Leone", "Ragoleto",
+  "Rosamarina", "Scanzano", "Gammauta", "Ponte Barca", "Morello",
+  "Pietrarossa", "Sos Canales", "Coiluna", "Torrei", "Cartolari",
+]
+
+[osm]
+provider = "geofabrik"
+extracts = ["europe/italy/isole",
+            "europe/france/corse",
+            "europe/malta"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

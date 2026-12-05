@@ -20,6 +20,7 @@
   "alphaStallDeg": 15.5,
   "stallBlendDeg": 3.0,
   "cd0": 0.023,
+  "groundEffectStrength": 0.25,
   "oswaldEfficiency": 0.82,
   "cdGear": 0.024,
   "cdFlapsPerUnit": 0.045,
@@ -228,6 +229,8 @@
   "weapons": [
     {
       "name": ".50 M2 nose gun (left, 1)",
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzleVelocity": 870,
       "rpm": 750,
       "ammo": 350,
@@ -241,6 +244,8 @@
     },
     {
       "name": ".50 M2 nose gun (left, 2)",
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzleVelocity": 870,
       "rpm": 750,
       "ammo": 350,
@@ -254,6 +259,8 @@
     },
     {
       "name": ".50 M2 nose gun (left, 3)",
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzleVelocity": 870,
       "rpm": 750,
       "ammo": 350,
@@ -267,6 +274,8 @@
     },
     {
       "name": ".50 M2 nose gun (right, 1)",
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzleVelocity": 870,
       "rpm": 750,
       "ammo": 350,
@@ -280,6 +289,8 @@
     },
     {
       "name": ".50 M2 nose gun (right, 2)",
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzleVelocity": 870,
       "rpm": 750,
       "ammo": 350,
@@ -293,6 +304,8 @@
     },
     {
       "name": ".50 M2 nose gun (right, 3)",
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
       "muzzleVelocity": 870,
       "rpm": 750,
       "ammo": 350,

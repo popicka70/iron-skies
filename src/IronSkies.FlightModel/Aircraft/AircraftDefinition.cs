@@ -17,6 +17,8 @@ public sealed class AircraftDefinition
     // Mass and geometry
     public double EmptyMassKg { get; init; } = 3000.0;
     public double FuelMassKg { get; init; } = 400.0;
+    public double FixedPayloadKg { get; init; }
+    public FuelTank[]? FuelTanks { get; init; }
     public double WingAreaM2 { get; init; } = 22.5;
     public double WingSpanM { get; init; } = 11.2;
     public double MeanChordM { get; init; } = 2.0;
@@ -278,7 +280,8 @@ public sealed class AircraftDefinition
         };
     }
 
-    public double MassKg => EmptyMassKg + FuelMassKg;
+    public double ZeroFuelMassKg => FixedPayloadKg == 0.0 ? EmptyMassKg : EmptyMassKg + FixedPayloadKg;
+    public double MassKg => ZeroFuelMassKg + FuelMassKg;
     public double AspectRatio => WingSpanM * WingSpanM / WingAreaM2;
 
     public void Validate()
@@ -292,6 +295,9 @@ public sealed class AircraftDefinition
         {
             throw new InvalidOperationException($"{Id}: mass and inertia must be positive.");
         }
+
+        if (!double.IsFinite(FixedPayloadKg) || FixedPayloadKg < 0.0)
+            throw new InvalidOperationException($"{Id}: fixed payload must be finite and non-negative.");
 
         if (AlphaStallRad <= 0.0 || StallBlendRad <= 0.0)
         {
