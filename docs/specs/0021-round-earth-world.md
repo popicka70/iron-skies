@@ -59,6 +59,7 @@ Europe bundle remain out of scope.
 | 1 — done | Pure geodesy and two-region placement/route probe | Compare with PROJ; report similarity residuals and adjacent-edge gaps in mm for actual unit sizes and bounds. |
 | 2 — prototype | Opt-in terrain and structure placement; preserve source imagery coordinates; replace visual curvature on migrated geometry | Compare matched Normandy/Milan autopilot routes, cell commit and frame p50/p95, matched captures plus 8 km horizon; check precision at cell shifts. |
 | 3 — prototype | ECEF state bridge, local-level flight/ground queries and runway | Preserve body-frame model; transform pose, velocity, wind and contact; measure re-anchor error; report Normandy take-off distance/tick vs flat. |
+| 2 carry-over — done | Explain the phase 2 globe/flat take-off gap with diagnostic-only factor switches | Reconstruct the flat trajectory on the same runway, account for definition and finish semantics, and retain both default goldens byte-identically. |
 | 4 | Tiled geodetic height/imagery, water, forests, OSM, structures and obstruction queries | Common edges, bounded caches, full eastern coverage; use exact edges for continuous roads/water; check offsets and datum per source; retain current mapgen inputs. |
 | 5 | Geodesic AI/navigation, waypoints, missions/spawns, map/HUD/compass | Geodesic distance and bearings on WGS84, local true north for instruments; end-to-end Normandy–Milan route and scenario conversions. |
 | 6 | Version multiplayer snapshots, telemetry, replays and metadata/tooling | ECEF references/quantisation and frame tags; reject mixed protocols, play legacy recordings, deterministic replay/hash per mode, isolated two-client headless run. |
@@ -99,6 +100,7 @@ godot --headless --path game scenes/Main.tscn -- --theatre europe-1944 \
 godot --headless --path game scenes/Main.tscn -- --theatre europe-1944 \
     --aircraft spitfire-mk9 --start-location airfield --takeoff-test --globe
 # Optional A/B: append --globe-radial-gravity, then run again without either globe flag.
+godot --headless --path game scenes/Main.tscn -- --globe-takeoff-gap
 tools/run_gates.sh --jobs 2
 ```
 
@@ -184,6 +186,49 @@ takeoff runs; default Spitfire was unchanged at **615 m / 5141 /
 godot --headless --path game scenes/Main.tscn -- --theatre europe-1944 \
   --aircraft spitfire-mk9 --start-location airfield --takeoff-test --globe
 ```
+
+#### Take-off gap: globe 611.307 m / tick 5123 versus flat 615 m / tick 5141
+
+The difference is expected; it is not a gravity bug and does not require a
+golden update. The opt-in diagnostic command below used the checked-in Normandy
+heightmap and the same aircraft seed, runway, pilot and 15 m AGL finish predicate
+for every row. Default construction does not use the switches:
+
+```bash
+export XDG_DATA_HOME="$HOME/.cache/iron-skies/globe-gap/xdg"
+dotnet build game/IronSkies.Game.csproj --nologo --no-restore
+godot --headless --path game scenes/Main.tscn -- --globe-takeoff-gap
+```
+
+The direct flat path on that pinned input was **615.952744 m at tick 5141**,
+whose northing progress was 614.726029 m; the command prints 615 after the
+existing `F0` rounding. The globe path was **611.306582 m at tick 5123**,
+with 610.118110 m northing progress. Thus the displayed **615 - 611.307 =
+3.693 m** includes a non-physical definition change as well as the physical
+trajectory difference. Both finish criteria use `!OnGround`, speed at least
+rotation speed, positive vertical velocity and more than 15 m AGL; globe ended
+at 15.007604 m AGL and flat at 15.003625 m AGL, so the criterion itself adds
+no ticks.
+
+| Globe minus flat contribution | Metres | Ticks | Measurement | Physical assessment |
+| --- | ---: | ---: | --- | --- |
+| Ellipsoid ground track instead of rounded grid progress | +0.952744 | 0 | Same direct-flat run: accumulated horizontal path 615.952744 m versus reported `round(614.726029)` = 615 m. | Both conventions are defined; the globe path is the correct distance travelled, flat progress is a runway-axis convenience. Globe's UTM path was 611.339469 m versus 611.306582 m ECEF chord, a −0.032887 m scale conversion. |
+| WGS84 normal gravity at 49.268483° N | +1.608760 | +7 | Sequential `globe` → `flat-gravity`; 9.809733847 versus 9.806650000 m/s². | Correct. Stronger gravity lengthens the run, as expected. |
+| Coriolis | +0.464742 | +2 | Sequential `flat-gravity` → same run with Coriolis removed. | Correct rotating-Earth acceleration. |
+| MSL/geopotential ISA altitude | −0.000051 | 0 | Sequential addition of flat altitude. The runway starts at 55.0 m MSL; globe geopotential altitude is 55.017771 m. Density is 1.218560006291 versus 1.218562089077 kg/m³ and temperature differs by 0.000115514 K. | Correct. The 101.897445 m ellipsoid height is not fed to ISA; EGM2008 MSL/geopotential altitude is. |
+| Curved authoritative runway contact | −7.134954 | −29 | Sequential addition of the flat ±0.5 m finite-difference contact. The sampled 1 m patches contain grade from −4% to +4% and crossfall from −2% to +2%; point error was 0 and normal-vector difference reached 0.015977 at a sampled grid vertex. | Correct basis for globe: penetration and normals come from the shared ECEF bilinear 1 m patches. Flat uses a centred heightfield normal, an approximation at raster vertices/small-scale relief. |
+| Globe ground-aligned spawn | +0.176858 | +1 | Replace the curved placement with the level flat `CreateOnGround` pose. | Correct: globe seats every gear point on the runway patch; the flat start pose is an approximation that the spring contacts subsequently settle. |
+| Reframed ECEF/local integration residual | +0.238482 | +1 | Globe frame with all flat environment/contact/spawn overrides versus the direct flat simulator. At the same tick 5141 the path residual was only 0.008530 m; the AGL threshold differed by 0.025 m and crossed on the next tick. | Expected millimetre-level frame/projection residual plus a threshold-step quantisation; not a flight-model change. |
+| Wind/turbulence seed | 0 | 0 | The calm default and simulator random seed `0` produced the same path, tick and `1554D8A47E2E8B69` ECEF hash. | Correct: the seed is inert when wind and turbulence intensity are zero. |
+
+The physical rows sum to **−4.646162 m / −18 ticks** (globe minus flat path).
+The distance convention adds **+0.952744 m / 0 ticks**, giving the observed
+**−3.693418 m / −18 ticks** between 615 m displayed flat and 611.306582 m
+globe. Gravity and Coriolis actually make the globe run longer; the shorter
+result comes from the more faithful runway contact. Therefore the globe golden
+remains 611.307 m / 5123 / `1554D8A47E2E8B69`, and the flat golden remains
+615 m / 5141 / `ADDD460CA5345386`. The integrated `--takeoff-test --globe`
+smoke also reported 611.307 m, tick 5123 and the same ECEF hash.
 
 `--globe-replay-hash` uses the tile-edge fixture, crosses its seam with gear
 in contact, finishes takeoff at tick **5349**, then climbs for **14,400** ticks
@@ -500,3 +545,4 @@ as production contact. Indicative developer-days, not measured duration:
 - 2026-12-05 — `343d167` — Integrate normal gravity, curved contact and Linux
   tile-crossing replay.
 - 2026-12-05 — `31927dc` — Pin the separate globe takeoffs and document Windows parity.
+- 2026-12-05 — `ab3df46` — Add diagnostic-only take-off gap controls and a cumulative factor probe.
