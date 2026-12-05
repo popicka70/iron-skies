@@ -322,10 +322,14 @@ P8 [x] **Packaging.** `package_terrain.py --structures <id>` produces
    `structures-normandy-1944.tar.xz`: **8.7 MiB** (99.8 % of 8.8 MiB uncompressed,
    434 cells, 30 blocks), bundle digest
    `c8f0a21e95686ea6f3acae2dd4597031d6ec2dd4eae9ea3bff47f9a126a3c115`.
-P9 [ ] **Procedural fill** for sparse OSM: where GHSL 1975 built-up > 0.2 and OSM
-   building density < 20 % of what GHSL implies, generate village layouts along roads
-   from `place=*` nodes (archetype mix from the era file, `FLAG_PROCEDURAL`,
-   deterministic seed from the cell key). Unit tests on a synthetic village.
+P9 [ ] **Procedural fill** (in progress). Opt in to `dropped` fill around named
+   estate/levels removals, or `sparse` fill where GHSL 1975 built-up > 0.2 and
+   mapped footprint area is < 20% of what GHSL implies. Place period houses
+   beside kept roads, using `place=*` for sparse settlements; preserve rubble
+   sites, water, rail, non-residential land and kept footprints. Use the era
+   palette, `FLAG_PROCEDURAL` and a deterministic cell budget. Gate on synthetic
+   districts, unchanged opt-out bundles, an R26 Greece review and an eastern
+   Poland sample.
 P10 [ ] **Tier B product.** Continental pass writing only blocks: primary/secondary
    roads, main railways (no sidings), merged prisms for settlements ≥ village with
    12 m simplification, church/cathedral towers and landmarks. Runtime: Tier B blocks

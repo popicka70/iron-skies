@@ -315,6 +315,107 @@ def decode_records(manifest: dict, root: Path, product: str):
     return records
 
 
+class ProceduralFillTests(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory(prefix="iron-skies-fill-")
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.theatre = fixture_theatre(self.root)
+        self.era = sc.load_era("normandy")
+        self.osm = self.root / "district.osm"
+        self.landmarks = self.root / "absent.toml"
+        self.fixture = mini.Fixture()
+
+    def build(self, label, **kwargs):
+        self.osm.write_text(self.fixture.xml())
+        path, _ = run_build(self.theatre, self.root / label, self.osm,
+                            era_override=self.era, landmarks_file=self.landmarks,
+                            cache_dir=self.root / f"{label}-cache", **kwargs)
+        manifest = json.loads(path.read_text())
+        records = decode_records(manifest, path.parent, "cells")
+        fill = [(r, x, y) for r, x, y in records if r.flags & sc.FLAG_PROCEDURAL]
+        self.assertEqual(cs.check(path), [])
+        self.assertEqual(manifest["counts"].get("procedural", 0), len(fill))
+        return path, fill
+
+    def test_dropped_district_preserves_exclusions_and_is_reproducible(self):
+        from shapely.geometry import box
+
+        self.era["fill"] = {"mode": "dropped", "fill_after": ["estates", "levels"]}
+        sites = []
+        for x, enabled in [(-265, True), (265, False)]:
+            lon, lat = mini.project([(x, 100)])[0]
+            sites.append({"name": str(x), "lat": lat, "lon": lon,
+                          "radius_m": 250, "fill": enabled})
+        self.era["drop"]["post_war_estates"] = {"site": sites}
+        self.fixture.way([(-520, 100), (520, 100)], {"highway": "residential"})
+        for x in range(-500, 500, 20):
+            self.fixture.ring(mini.rect(x, 118, 10, 10),
+                              {"building": "apartments", "building:levels": "8"})
+        blockers = [
+            (-440, {"natural": "water"}),
+            (-365, {"leisure": "park"}),
+            (-215, {"landuse": "industrial"}),
+            (-140, {"building": "house", "start_date": "1910"}),
+        ]
+        for x, tags in blockers:
+            self.fixture.ring(mini.rect(x, 100, 27, 70), tags)
+        self.fixture.way([(-285, 55), (-285, 145)], {"railway": "tram"})
+        self.fixture.way([(-65, 55), (-65, 145)], {"waterway": "stream"})
+        one, fill = self.build("one", tiled=True, workers=1)
+        two, _ = self.build("two", tiled=True, workers=2)
+        single, _ = self.build("single")
+        self.assertEqual(cs.digest(one), cs.digest(two))
+        self.assertEqual(cs.digest(one), cs.digest(single))
+        self.assertGreater(len(fill), 10)
+        self.assertTrue(any(y < 100 for _, _, y in fill))
+        self.assertTrue(any(y > 100 for _, _, y in fill))
+        excluded = [box(x - 12, 68, x + 12, 132) for x, _ in blockers]
+        excluded += [box(x - 4.9, 56, x + 4.9, 144) for x in (-285, -65)]
+        plots = []
+        for record, x, y in fill:
+            self.assertLess(x, -15)  # no fill in the rubble district
+            self.assertGreater(abs(y - 100), 8)
+            self.assertLess(abs(y - 100), 16)
+            self.assertIn(record.eave, (3.5, 6.5))
+            plot = bs.box_polygon(bs.Box(x, y, record.length, record.width, record.yaw))
+            self.assertFalse(any(plot.intersects(area) for area in excluded + plots))
+            plots.append(plot)
+
+        self.era["fill"]["max_cell_triangles"] = 80  # includes the retained house
+        _, limited = self.build("limited", tiled=True)
+        self.assertEqual(len(limited), 1)
+
+    def test_sparse_requires_a_place_and_a_footprint_deficit(self):
+        import numpy as np
+        import rasterio
+        from rasterio.transform import from_origin
+        from rasterio.warp import transform
+
+        self.era["fill"] = {"mode": "sparse"}
+        self.fixture.node(*mini.project([(200, 100)])[0], {"place": "village"})
+        self.fixture.way([(5, 100), (1100, 100)], {"highway": "residential"})
+        # >20% of the GHSL 50% built area, even though the kept building
+        # does not itself obstruct either frontage row.
+        self.fixture.ring(mini.rect(250, 155, 70, 40), {"building": "house"})
+        self.fixture.ring(mini.rect(250, 45, 70, 40), {"building": "house"})
+        mx, my = transform(sc.CRS, bs.GHSL_CRS, [ORIGIN_E], [ORIGIN_N])
+        raster = self.root / "ghsl.tif"
+        profile = dict(driver="GTiff", width=30, height=30, count=1, dtype="uint16",
+                       crs=bs.GHSL_CRS, transform=from_origin(mx[0] - 1500,
+                                                             my[0] + 1500, 100, 100))
+        with rasterio.open(raster, "w", **profile) as dst:
+            dst.write(np.full((30, 30), 5000, dtype=np.uint16), 1)
+        _, fill = self.build("sparse", tiled=True, ghsl_files=[raster])
+        self.assertTrue(any(300 < x < 650 for _, x, _ in fill))
+        self.assertTrue(all(x < 700 and not 200 <= x < 300 for _, x, _ in fill))
+
+        with rasterio.open(raster, "r+") as dst:
+            dst.write(np.full((30, 30), 2000, dtype=np.uint16), 1)
+        _, low = self.build("low", tiled=True, ghsl_files=[raster])
+        self.assertFalse(low)
+
+
 class FixtureBuildTests(unittest.TestCase):
     """Build mini.osm once and assert the golden numbers."""
 
@@ -354,6 +455,10 @@ class FixtureBuildTests(unittest.TestCase):
         self.assertEqual(
             digest,
             "ce85061c47edb2f6281c157055bf2c57d2f2f62814b8994e137cb6d777d9b21d")
+
+    def test_bundle_bytes_are_identical_without_fill(self):
+        self.assertEqual(cs.digest(self.manifest_path)[0],
+                         "0995c28e51bbca2a821ac468404ef402adf32874257ebc3b127295f6759b9747")
 
     def test_counts(self):
         counts = self.manifest["counts"]

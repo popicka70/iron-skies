@@ -409,7 +409,8 @@ def split_line(points, max_length: float = MAX_CHUNK_M) -> list[list]:
 
 
 def read_ways(theatre: Theatre, pbfs: Path | list[Path],
-              cache_dir: Path | None = None, era: dict | None = None) -> list[Way]:
+              cache_dir: Path | None = None, era: dict | None = None,
+              *, fill: bool = False) -> list[Way]:
     """Read highway/railway ways from one extract or an ordered list of them.
 
     A way present in several overlapping extracts is kept once, from the first
@@ -426,6 +427,7 @@ def read_ways(theatre: Theatre, pbfs: Path | list[Path],
     import osmium
 
     from build_structures import CACHE, location_storage, project
+    from structure_fill import WATERWAYS
 
     west, south, east, north = theatre.wgs84_bounds()
     raw = []
@@ -438,12 +440,14 @@ def read_ways(theatre: Theatre, pbfs: Path | list[Path],
         # Fresh disk index per extract (R06 multi-PBF fix); see read_osm().
         storage, index_path = location_storage(cache, [pbf])
         try:
+            keys = ("highway", "railway", "man_made", "type")
+            if fill:
+                keys += ("waterway",)
             processor = (osmium.FileProcessor(str(pbf))
                          .with_locations(storage=storage)
                          .with_filter(osmium.filter.EntityFilter(
                              osmium.osm.WAY | osmium.osm.RELATION))
-                         .with_filter(osmium.filter.KeyFilter(
-                             "highway", "railway", "man_made", "type")))
+                         .with_filter(osmium.filter.KeyFilter(*keys)))
             for obj in processor:
                 if obj.is_relation():
                     if obj.tags.get("type") == "bridge" \
@@ -458,8 +462,9 @@ def read_ways(theatre: Theatre, pbfs: Path | list[Path],
                 if obj.id in seen:
                     continue
                 is_bridge_area = tags.get("man_made") == "bridge"
+                is_waterway = fill and tags.get("waterway") in WATERWAYS
                 if "highway" not in tags and "railway" not in tags \
-                        and not is_bridge_area:
+                        and not is_bridge_area and not is_waterway:
                     continue
                 try:
                     coords = [(node.lon, node.lat) for node in obj.nodes]
@@ -473,7 +478,7 @@ def read_ways(theatre: Theatre, pbfs: Path | list[Path],
                 seen.add(obj.id)
                 if is_bridge_area and len(coords) >= 4 and coords[0] == coords[-1]:
                     bridge_area_raw.append((tags, coords))
-                if "highway" in tags or "railway" in tags:
+                if "highway" in tags or "railway" in tags or is_waterway:
                     raw.append((obj.id, tags, coords))
         finally:
             if index_path is not None:
