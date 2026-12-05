@@ -1,19 +1,29 @@
 using System;
+using System.IO;
+using System.Text.Json;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
+using FileAccess = Godot.FileAccess;
 
 namespace IronSkies.Game;
 
 /// <summary>
-/// Procedural engine, propeller and wind sound. A V12 firing frequency and propeller
-/// blade-pass tone are synthesised from RPM, with broadband wind noise from airspeed.
-/// No sample libraries and no paid audio middleware.
+/// Player audio generator. Uses authored engine voices when available and retains the old
+/// generic firing/propeller oscillator for aircraft without audio data.
 /// </summary>
 public sealed partial class EngineAudio : AudioStreamPlayer
 {
-    private const double MixRate = 44_100.0;
+    private const double MixRate = EngineSynth.Rate;
 
     private AudioStreamGeneratorPlayback? _playback;
+    private EngineSynth? _synth;
+    private EngineSoundInput[]? _inputs;
+    private EngineSoundData?[]? _soundData;
+    private EngineDefinition[]? _engines;
+    private double[]? _shiftAltitudes;
+    private bool _cockpit;
+    private bool _haveInputs;
+    private double _altitude;
     private double _phaseProp;
     private double _phaseFiring;
     private double _noiseFiltered;
@@ -33,6 +43,45 @@ public sealed partial class EngineAudio : AudioStreamPlayer
 
     private uint _noiseState = 0x9E3779B9u;
 
+    public void Configure(AircraftDefinition aircraft, bool legacy)
+    {
+        _synth = null;
+        _haveInputs = false;
+        string path = $"res://assets/aircraft/{aircraft.Id}/aircraft.json";
+        if (legacy || !FileAccess.FileExists(path))
+            return;
+
+        try
+        {
+            var engines = aircraft.EngineUnits;
+            var data = EngineSoundData.Parse(FileAccess.GetFileAsString(path), engines.Length);
+            if (Array.TrueForAll(data, item => item is null))
+                return;
+
+            var diameters = new double[engines.Length];
+            var pans = new double[engines.Length];
+            var shifts = new double[engines.Length];
+            for (int i = 0; i < engines.Length; i++)
+            {
+                if (data[i] is { } sound && sound.IsJet != engines[i].IsJet)
+                    throw new InvalidDataException($"engineSound layout does not match engine {engines[i].Id}.");
+                diameters[i] = engines[i].PropellerDiameterM;
+                pans[i] = Math.Clamp(engines[i].PositionBody.Y / 13, -0.55, 0.55);
+                shifts[i] = engines[i].Gearbox is { GearCount: > 1 } gearbox
+                    ? gearbox.ChangeoverAltitudeM(0) : 0;
+            }
+            _inputs = new EngineSoundInput[engines.Length];
+            _engines = engines;
+            _soundData = data;
+            _shiftAltitudes = shifts;
+            _synth = new EngineSynth(data, diameters, pans);
+        }
+        catch (Exception error) when (error is JsonException or InvalidDataException or InvalidOperationException)
+        {
+            GD.PushError($"Could not configure {aircraft.Id} engine sound: {error.Message}; using legacy audio.");
+        }
+    }
+
     public void Build()
     {
         Stream = new AudioStreamGenerator
@@ -49,11 +98,31 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         }
     }
 
-    public void UpdateFrom(AircraftSimulator sim, double throttle)
+    public void UpdateFrom(AircraftSimulator sim, double throttle, bool cockpit)
     {
+        _speedTarget = sim.Telemetry.SpeedMs;
+        if (_inputs is { } inputs && _synth is not null)
+        {
+            _cockpit = cockpit;
+            _altitude = sim.State.Position.Z;
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                var engine = _engines![i];
+                double maxMap = Math.Max(engine.MaxManifoldPressureInHg, engine.TakeoffManifoldPressureInHg);
+                double load = maxMap > 12 && _soundData![i] is { IsJet: false }
+                    ? Math.Clamp((sim.EngineManifoldPressureAt(i) - 12) / (maxMap - 12), 0, 1)
+                    : throttle;
+                bool burning = !sim.EngineFailedAt(i) && !sim.EngineFlamedOutAt(i)
+                    && !sim.EngineWindmillingAt(i) && sim.State.FuelKg > 0;
+                inputs[i] = new EngineSoundInput(sim.EngineRpmAt(i), load, sim.Damage.EngineDamageAt(i),
+                    burning, sim.EngineFeatheredAt(i), _shiftAltitudes![i]);
+            }
+            _haveInputs = true;
+            return;
+        }
+
         _rpmTarget = sim.EngineRpm;
         _throttleTarget = throttle;
-        _speedTarget = sim.Telemetry.SpeedMs;
 
         // A flamed-out turbojet (spec 0011 S3) has no combustion: drop the firing tone so
         // only the windmill/wind remains. Always false for a piston engine.
@@ -78,6 +147,23 @@ public sealed partial class EngineAudio : AudioStreamPlayer
     {
         if (_playback is null)
         {
+            return;
+        }
+
+        if (_synth is { } synth)
+        {
+            if (_haveInputs && _inputs is { } inputs)
+            {
+                synth.SetEnvironment(_speedTarget, _cockpit, delta);
+                for (int i = 0; i < inputs.Length; i++)
+                    synth.SetEngine(i, inputs[i], _speedTarget, _altitude, delta);
+            }
+            int available = Math.Min(_playback.GetFramesAvailable(), 4096);
+            for (int i = 0; i < available; i++)
+            {
+                synth.Next(out float left, out float right);
+                _playback.PushFrame(new Vector2(left, right));
+            }
             return;
         }
 

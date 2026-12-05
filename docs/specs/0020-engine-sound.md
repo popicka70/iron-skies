@@ -20,8 +20,8 @@ without audio data and for A/B comparisons. No recordings in the game package.
 
 ## Plan
 
-1. [ ] In progress: wire a parameterised synthesiser into both player modes.
-2. [ ] Populate the roster and validate it with an offline renderer and real references.
+1. [x] Wire a parameterised synthesiser into both player modes.
+2. [ ] In progress: populate the roster and validate it with an offline renderer and real references.
 
 ## Acceptance and verification
 
@@ -40,3 +40,4 @@ Implement and measure the audio path, then obtain an owner listening review.
 ## Changelog
 
 - 2026-12-05 — opened the engine-sound workstream.
+- 2026-12-05 — added the player synth, JSON reader and legacy toggle.
