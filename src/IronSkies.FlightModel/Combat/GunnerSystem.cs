@@ -360,19 +360,20 @@ public sealed class GunnerSystem
 
     public void Step(
         Quat orientation, Vec3 position, Vec3 velocity,
-        IGroundSurface ground, double dt)
+        IGroundSurface ground, double dt, ICombatFrame? frame = null)
     {
         _hitCount = 0;
         for (int i = 0; i < _mounts.Length; i++)
         {
-            StepMount(i, _mounts[i], orientation, position, velocity, dt);
+            StepMount(i, _mounts[i], orientation, position, velocity, dt, frame);
         }
 
-        StepProjectiles(ground, dt);
+        StepProjectiles(ground, dt, frame);
     }
 
     private void StepMount(
-        int mountIndex, MountState m, Quat orientation, Vec3 position, Vec3 velocity, double dt)
+        int mountIndex, MountState m, Quat orientation, Vec3 position, Vec3 velocity, double dt,
+        ICombatFrame? frame)
     {
         if (m.Crew == GunnerState.Killed)
         {
@@ -399,7 +400,7 @@ public sealed class GunnerSystem
         m.WobbleAz = wobbleAmp * Wobble(m.Time, m.PhaseAz1, m.PhaseAz2, m.PhaseAz3);
         m.WobbleEl = wobbleAmp * Wobble(m.Time, m.PhaseEl1, m.PhaseEl2, m.PhaseEl3);
 
-        SelectTarget(m, position, velocity);
+        SelectTarget(m, frame?.ToWorldPoint(position) ?? position, frame?.ToWorldVector(velocity) ?? velocity);
         if (m.TargetIndex < 0)
         {
             return;
@@ -415,7 +416,8 @@ public sealed class GunnerSystem
         // Muzzle (pivot) world position; the small lateral gun offset is applied per shot.
         Vec3 pivotWorld = position + orientation.Rotate(m.Def.PivotBody);
         Vec3 leadWorld = ComputeLead(
-            pivotWorld, velocity, target.Position, target.Velocity,
+            pivotWorld, velocity, frame?.ToLocalPoint(target.Position) ?? target.Position,
+            frame?.ToLocalVector(target.Velocity) ?? target.Velocity,
             m.Def.Gun.MuzzleVelocityMs, out _);
         Vec3 bodyDir = orientation.InverseRotate(leadWorld);
         double desiredAz = RadiansToDeg(DeterministicMath.Atan2(bodyDir.Y, bodyDir.X));
@@ -444,13 +446,14 @@ public sealed class GunnerSystem
             && aimErrorRad <= tol
             && IsWithinArc(m, curDir)
             && !IsOccluded(m, curDir)
-            && !FriendInLine(pivotWorld, orientation.Rotate(curDir), m);
+            && !FriendInLine(frame?.ToWorldPoint(pivotWorld) ?? pivotWorld,
+                frame?.ToWorldVector(orientation.Rotate(curDir)) ?? orientation.Rotate(curDir), m);
         if (!canFire)
         {
             return;
         }
 
-        Fire(mountIndex, m, orientation, position, velocity, curDir);
+        Fire(mountIndex, m, orientation, position, velocity, curDir, frame);
     }
 
     private void SelectTarget(MountState m, Vec3 shooterPos, Vec3 shooterVel)
@@ -584,7 +587,7 @@ public sealed class GunnerSystem
     /// </summary>
     private void Fire(
         int mountIndex, MountState m, Quat orientation, Vec3 position, Vec3 velocity,
-        Vec3 curDirBody)
+        Vec3 curDirBody, ICombatFrame? frame)
     {
         Vec3 worldDir = orientation.Rotate(curDirBody);
         double dispersion = m.Def.Gun.DispersionRad;
@@ -599,7 +602,8 @@ public sealed class GunnerSystem
             Vec3 dir = OffsetDir(worldDir, offAz, offEl);
             dir = ApplyNoise(dir, dispersion, ref m.Random);
             Vec3 vel = velocity + dir * m.Def.Gun.MuzzleVelocityMs;
-            SpawnProjectile(mountIndex, muzzle, vel, m.Def.Gun.Damage, m.BurstId);
+            SpawnProjectile(mountIndex, frame?.ToWorldPoint(muzzle) ?? muzzle,
+                frame?.ToWorldVector(vel) ?? vel, m.Def.Gun.Damage, m.BurstId);
         }
 
         m.Ammo--;
@@ -629,7 +633,7 @@ public sealed class GunnerSystem
         }
     }
 
-    private void StepProjectiles(IGroundSurface ground, double dt)
+    private void StepProjectiles(IGroundSurface ground, double dt, ICombatFrame? frame)
     {
         for (int i = 0; i < MaxProjectiles; i++)
         {
@@ -648,10 +652,13 @@ public sealed class GunnerSystem
             }
 
             Vec3 previous = p.Position;
-            p.Velocity = new Vec3(p.Velocity.X, p.Velocity.Y, p.Velocity.Z - Isa.Gravity * dt);
+            p.Velocity = frame is null
+                ? new Vec3(p.Velocity.X, p.Velocity.Y, p.Velocity.Z - Isa.Gravity * dt)
+                : p.Velocity + frame.Acceleration(previous, p.Velocity, out _) * dt;
             p.Position += p.Velocity * dt;
 
-            if (p.Position.Z <= ground.HeightAt(p.Position.X, p.Position.Y))
+            if (frame is null ? p.Position.Z <= ground.HeightAt(p.Position.X, p.Position.Y)
+                : frame.TryGroundContact(p.Position, out _))
             {
                 p.Active = false;
                 _activeCount--;

@@ -195,6 +195,18 @@ public static class TheatreCatalog
     /// On the Europe theatre the 17 mountain patches are streamed by
     /// <see cref="MountainPatchManager"/> instead of being loaded up front.
     /// </summary>
+    internal static GeodeticTerrain LoadGlobeTerrain(GeodeticTerrain.Catalog catalog,
+        out GeodeticTerrain collision, out string directory, out string osmPath)
+    {
+        directory = Directory(EuropeId);
+        osmPath = ResolveOsmPath(directory, EuropeId);
+        var meta = Heightmap.ReadMeta(directory);
+        var normandy = Heightmap.Load(Directory(DefaultId));
+        collision = new GeodeticTerrain(meta, catalog, normandy, authoritative: true);
+        GD.Print($"[geodetic] WGS84 bounds: {catalog.Extent}; EGM2008; Sentinel-2 {catalog.Quarter}");
+        return new GeodeticTerrain(meta, catalog, normandy, authoritative: false);
+    }
+
     public static ITerrainSource LoadTerrain(string id, out string directory, out string osmPath)
     {
         directory = Directory(id);

@@ -2,9 +2,113 @@
 
 > **Status:** [specs/0001-continental-terrain.md](../specs/0001-continental-terrain.md) is complete — full continental 120 m/30 m imagery, async tile I/O, floating origin, streamed OSM vector detail, packaging and telemetry. This page describes the implemented system.
 
-The default path below remains planar. The [spec 0021](../specs/0021-round-earth-world.md)
-`--globe` experiment uses ECEF placements for the same terrain and structure sources
-and reprojects far terrain and sea vertices rather than applying shader curvature.
+The default path below remains planar. The opt-in
+[spec 0021](../specs/0021-round-earth-world.md) globe path keeps the region
+bundles and projects continuous geometry from source-grid metres
+and height through WGS84 to ECEF. Meshes store float offsets from double-precision
+anchors. Rebases rotate and translate the anchors without rebuilding geometry.
+Source-grid texture coordinates remain separate from positions.
+
+Every globe near-chunk edge uses the same 25 m height and normal samples.
+Coarse edge quads connect those samples to their own interior, independently
+of the neighbour's current LOD. Polar land and sea share one inverse projection
+per horizontal sample and reuse the same grid coordinates across rings. The
+near/far boundary is still an overlap with a lowered far inner edge and skirt,
+not a welded seam. The sea shader fades toward the sky at the nearer of the
+geometric sea tangent and the weather-limited mesh edge.
+
+Water tiles, fallback river ribbons, OSM meshes and structure network/block
+meshes project at build time. Forest instances use the local tangent at each
+tree origin; canopy shading samples the reprojected terrain. Individual
+landmarks, airfield props and 2 km building cells can still use similarities.
+Exact reprojection preserves matching input samples; it does not repair a
+missing or mismatched edge already in source geometry.
+
+### Globe raster pages
+
+With the optional `europe-geodetic-1944` catalog installed, `--globe` loads no
+planar continental height sheets, mountain patches or planar base orthophoto.
+The default catalog spans **32–64° N, 14° W–42° E**: the target European
+rectangle plus a halo including part of coastal North Africa. It does not
+provide worldwide DEM coverage. Outside its footprint unmapped terrain is
+sea-level fallback (a submerged render floor); the pinned EGM2008 crop and
+extended zone-30 projection have finite domains. Without the pack the globe
+logs and uses the legacy prototype path; flat always keeps the legacy stack.
+
+Pages are indexed by their integer WGS84 southwest corner. Each GLO-90
+degree has 1,200 intervals at the finest level, with 300- and 75-interval
+subsets for the far rings. The longitude pitch shrinks with latitude; that
+oversamples some high-latitude input horizontally, but makes tile lookup and
+seam ownership uniform across the theatre without any polar transitions.
+East and south border posts are copied from their owning neighbour before
+decimation, so every level shares exact edges and every coarse post is also
+a fine post. Heights are EGM2008 orthometric metres; only the datum adapter
+adds undulation. The checked-in Normandy GLO-30 runway inlay remains exact
+at the airfield. An installed 30 m UTM catalog is a fine-only adapter and
+feathers into GLO-90 at the old square and where its catalog has no neighbour.
+This keeps the existing fine area without a second 30 m build.
+
+The existing exact-projected near/far geometry is retained. The far mesh
+smoothly blends to the coarser levels outside the overlap with the near mesh.
+An independent synchronous, bounded DEM cache backs phase 2 ECEF contact;
+render LOD, background prefetch and ortho uploads cannot change that surface.
+The globe multiplayer protocol is not part of this phase.
+
+Sentinel-2 `S2MSI_L3__MCQ` `2024/Q3` RGB uses the same one-degree
+partition at 900 and 225 pixels/degree. The builder reads MGRS assets with
+a fixed source sampling phase, warps them onto a common pixel-centre grid
+and uses alpha for absent observations. The runtime stitches adjacent pixels
+before generating mipmaps, rather than filtering across independently
+clamped textures. Near and wide atlases blend at their outside edges; a
+neutral material remains where no imagery was observed. Geographic UVs are
+separate from the projected coordinates still used by vector layers and
+canopy. One background worker prepares a replacement atlas and prefetches DEM;
+the main thread updates the two fixed-size textures and synchronous misses
+still resolve the exact requested page.
+
+Build and verify in local scratch (bundle name is also recognized under
+`user://terrain/`, so the data need not be added to export PCKs):
+
+```bash
+scratch="$HOME/.cache/iron-skies/globe-p3"
+bundle="$scratch/europe-geodetic-1944"
+python3 tools/build_globe_terrain.py --scratch "$scratch" --output "$bundle"
+python3 tools/check_globe_terrain.py "$bundle"
+ln -s "$bundle" game/assets/terrain/europe-geodetic-1944
+```
+
+New eastern regions can retain the exact extended zone-30 CRS and existing
+origin. Use `tools/mapgen/structures_common.py`'s `projected_region_bounds`
+to convert a geographic rectangle to outward-snapped `bounds_m`, and set
+`[region] height_source = "geodetic"` in the new `structures.toml` to use the
+same GLO-90 catalog for offline building/bridge elevations. No existing region
+needs new coordinates. Treat projected metres as grid coordinates, not true
+distances. Continuous networks and water edges use pointwise reprojection;
+local ratios and convergence are needed for disconnected scenery.
+
+### Globe navigation
+
+`GlobeNavigation` resolves legacy EPSG:32630 theatre offsets to WGS84 latitude,
+longitude and orthometric MSL height. Terrain and rendering still consume the
+offsets; navigation does not subtract grid coordinates. `--spawn-lat` and
+`--spawn-lon` accept paired decimal degrees within the loaded EPSG:32630
+theatre. They are mutually exclusive with `--spawn-east`/`--spawn-north`.
+`--altitude` is the air-start altitude in metres MSL. With a geodetic spawn,
+`--heading` is true; with legacy coordinates, it retains its grid meaning.
+
+`GlobeGeodesic` solves WGS84 inverse/direct navigation with
+[Karney's auxiliary sphere](https://doi.org/10.1007/s00190-012-0578-z) and
+deterministic quadrature. It returns distance and clockwise true
+azimuths (both forward bearings, not a reciprocal). The inverse brackets the
+canonical shortest branch; unlike an unguarded Vincenty iteration, it resolves
+near-antipodal legs. No new dataset or native library is needed.
+
+The globe HUD and cockpit direction/compass cards display **true north**.
+The cards derive their heading from orientation and do not simulate a magnetic
+instrument, so no declination is applied. Press `M` for the globe navigation
+plot. The plot is centred on the player, with geodesic bearing and distance to
+the home airfield and, in the Milan transit, to the destination. It is a route
+plot, not a terrain raster. The default flat UI is unchanged.
 
 ## 1. Principles
 

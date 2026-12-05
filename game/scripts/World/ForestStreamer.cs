@@ -154,6 +154,8 @@ public sealed partial class ForestStreamer : Node3D
 
     private sealed class NearJob
     {
+        public GlobeGeodesy.Frame? Anchor;
+        public double East, North;
         public List<int> TileKeys = null!;
         public List<Instance>[] Lists = null!;
         public int TileIndex;
@@ -174,6 +176,8 @@ public sealed partial class ForestStreamer : Node3D
 
     private sealed class MidJob
     {
+        public GlobeGeodesy.Frame? Anchor;
+        public double East, North;
         public List<int> TileKeys = null!;
         public List<Instance>[] Lists = null!;
         public int TileIndex;
@@ -185,6 +189,7 @@ public sealed partial class ForestStreamer : Node3D
     }
 
     private readonly Dictionary<int, ForestTileEntry> _catalog = new();
+    internal GlobeRender? Globe { get; init; }
     private readonly Dictionary<int, ForestTile> _tiles = new();
     private readonly Dictionary<int, byte[]> _loadingBytes = new();
     private readonly Dictionary<int, Task<ForestTile?>> _loadingTasks = new();
@@ -874,7 +879,11 @@ public sealed partial class ForestStreamer : Node3D
             return;
         }
 
-        var job = new NearJob { TileKeys = _nearTiles, Lists = _nearLists };
+        var job = new NearJob
+        {
+            TileKeys = _nearTiles, Lists = _nearLists, East = _focusEast, North = _focusNorth,
+            Anchor = Globe?.UnitAt(_focusEast, _focusNorth).Basis,
+        };
         job.TileKeys.Clear();
         // Above 2 km the ground is more than 2 km away: the near meshes would be
         // sub-pixel, so the canopy layer carries the forest and the near set is
@@ -909,7 +918,11 @@ public sealed partial class ForestStreamer : Node3D
             return;
         }
 
-        var job = new MidJob { TileKeys = _midTiles, Lists = _midLists };
+        var job = new MidJob
+        {
+            TileKeys = _midTiles, Lists = _midLists, East = _focusEast, North = _focusNorth,
+            Anchor = Globe?.UnitAt(_focusEast, _focusNorth).Basis,
+        };
         job.TileKeys.Clear();
         if (_agl <= 2000.0)
         {
@@ -1091,8 +1104,7 @@ public sealed partial class ForestStreamer : Node3D
                     .Scaled(new Vector3(scale, scale, scale));
                 list.Add(new Instance
                 {
-                    Transform = new Transform3D(basis,
-                        new Vector3((float)east, ground, -(float)north)),
+                    Transform = TreeTransform(job.Anchor, east, north, ground, basis),
                     Custom = new Color(HashRange(tile.X, tile.Y, job.PolygonIndex,
                         gridX, gridY, 6), 0.0f, 0.0f, 0.0f),
                 });
@@ -1139,8 +1151,7 @@ public sealed partial class ForestStreamer : Node3D
             int buffer = layer.Inactive;
             if (job.UploadIndex == 0)
             {
-                layer.Begin(buffer, new Vector3((float)_focusEast, 0,
-                    -(float)_focusNorth));
+                BeginUpload(layer, buffer, job.East, job.North);
             }
 
             while (job.UploadIndex < list.Count)
@@ -1278,8 +1289,7 @@ public sealed partial class ForestStreamer : Node3D
                 .Scaled(new Vector3(scale, scale, scale));
             list.Add(new Instance
             {
-                Transform = new Transform3D(basis,
-                    new Vector3((float)east, ground, -(float)north)),
+                Transform = TreeTransform(job.Anchor, east, north, ground, basis),
                 Custom = new Color(HashRange(tile.X, tile.Y, cell, 0, 0, 16),
                     0.0f, 0.0f, 0.0f),
             });
@@ -1309,8 +1319,7 @@ public sealed partial class ForestStreamer : Node3D
             int buffer = layer.Inactive;
             if (job.UploadIndex == 0)
             {
-                layer.Begin(buffer, new Vector3((float)_focusEast, 0,
-                    -(float)_focusNorth));
+                BeginUpload(layer, buffer, job.East, job.North);
             }
 
             while (job.UploadIndex < list.Count)
@@ -1334,6 +1343,30 @@ public sealed partial class ForestStreamer : Node3D
 
         MidInstances = SumMidInstances();
         _midJob = null;
+    }
+
+    private Transform3D TreeTransform(GlobeGeodesy.Frame? anchor, double east, double north,
+        float height, Basis basis)
+    {
+        if (Globe is not { } globe || anchor is not { } frame)
+            return new Transform3D(basis, new Vector3((float)east, height, -(float)north));
+        var surface = globe.SurfaceAt(east, north);
+        var localAxes = new Basis(
+            SimBridge.ToGodot(frame.ToLocalVector(surface.East)),
+            SimBridge.ToGodot(frame.ToLocalVector(surface.Up)),
+            SimBridge.ToGodot(frame.ToLocalVector(-surface.North)));
+        return new Transform3D(localAxes * basis, GlobeRender.MeshPosition(frame, surface, height));
+    }
+
+    private void BeginUpload(ForestLayer layer, int buffer, double east, double north)
+    {
+        if (Globe is { } globe)
+        {
+            globe.Place(layer.Nodes[buffer], east, north, exactMesh: true);
+            layer.Begin(buffer, Vector3.Zero);
+        }
+        else
+            layer.Begin(buffer, new Vector3((float)_focusEast, 0, -(float)_focusNorth));
     }
 
     private int SumNearInstances()

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace IronSkies.Game;
 
@@ -16,10 +17,15 @@ public static class LauncherCommandLine
         "--forests-test",
         "--gunner-no-visuals",
         "--gunner-test",
+        "--globe",
+        "--globe-formation-replay-hash",
+        "--globe-formation-route-test",
         "--hunt",
         "--hunt-test",
         "--mission-test",
         "--perf-box",
+        "--spawn-lat",
+        "--spawn-lon",
         "--strike",
         "--strike-test",
         "--takeoff-test",
@@ -46,6 +52,16 @@ public static class LauncherCommandLine
         "--structures-test",
         "--theatre",
     };
+
+    internal static bool TryGeodeticCoordinates(string? lat, string? lon,
+        out double latitude, out double longitude)
+    {
+        longitude = 0;
+        return double.TryParse(lat, NumberStyles.Float, CultureInfo.InvariantCulture, out latitude)
+            && latitude is >= -90 and <= 90
+            && double.TryParse(lon, NumberStyles.Float, CultureInfo.InvariantCulture, out longitude)
+            && longitude is >= -180 and <= 180;
+    }
 
     public static bool StartsMainScene(IReadOnlyList<string> arguments)
     {

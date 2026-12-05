@@ -1,87 +1,230 @@
 using System;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using static IronSkies.Game.World.GlobeGeodesy;
 
 namespace IronSkies.Game.World;
 
-// Solo prototype: only the aircraft and terrain contact are frame-aware. The legacy
-// UI and streaming callers see a mirrored UTM position and local grid orientation.
-internal sealed class GlobeFlight : IGroundSurface
+internal readonly record struct GlobeFlightDiagnostics(
+    bool FlatGravity = false,
+    bool NoCoriolis = false,
+    bool FlatAtmosphere = false,
+    bool FlatContact = false,
+    bool FlatSpawn = false,
+    bool TrackGrid = false);
+
+// Flight and contact own ECEF state. Terrain/visual callers see the mirrored
+// UTM state; navigation takes a separate WGS84/MSL position and true-local pose.
+internal sealed class GlobeFlight : ICurvedGroundSurface
 {
-    private readonly GlobeRender _world;
-    private readonly IGroundSurface _ground;
-    private readonly bool _normalGravity;
-    private readonly Vec3 _startSurface;
+    private readonly TerrainOrigin _origin;
+    private readonly GlobeDatum _datum = GlobeRender.Datum;
+    private readonly GlobeContactSurface _ground;
+    private readonly IGroundSurface _sourceGround;
+    private readonly GlobeFlightDiagnostics _diagnostics;
+    private readonly bool _radialGravity;
+    private readonly GlobeCombatFrame _combatFrame;
     private Vec3 _position, _velocity;
+    private Vec3 _trackPoint;
     private Vec3 _forward, _right, _down;
     private Frame _integrationFrame, _gridFrame;
-    private double _height;
+    private Geodetic _geodetic;
+    private double _lastGridEast, _lastGridNorth;
+    private bool _gridTrackInitialized;
+    private double _convergence;
 
-    internal GlobeFlight(GlobeRender world, IGroundSurface ground, AircraftState state, bool normalGravity)
+    internal GlobeFlight(TerrainOrigin origin, IGroundSurface ground, AircraftState state,
+        AircraftDefinition definition, bool airborne, bool radialGravity = false,
+        GlobeFlightDiagnostics diagnostics = default)
     {
-        _world = world;
-        _ground = ground;
-        _normalGravity = normalGravity;
-        var p = world.GeodeticAt(state.Position.X, state.Position.Y, state.Position.Z);
-        _height = p.Height;
-        _position = ToEcef(p);
-        _startSurface = ToEcef(p with { Height = 0 });
+        _origin = origin;
+        _sourceGround = ground;
+        _ground = new GlobeContactSurface(origin.Easting, origin.Northing, ground, _datum);
+        _combatFrame = new GlobeCombatFrame(_ground, radialGravity);
+        _diagnostics = diagnostics;
+        _radialGravity = radialGravity;
+        Geodetic p = _datum.ToEllipsoidal(Unproject(origin.Easting + state.Position.X,
+            origin.Northing + state.Position.Y, state.Position.Z));
         _gridFrame = Tangent(p, Project(p).Convergence);
+        _position = _gridFrame.Origin;
         _velocity = _gridFrame.ToEcefVector(state.VelocityEnu);
         StoreAttitude(_gridFrame, state.Orientation);
+        if (!airborne && !_diagnostics.FlatSpawn)
+            PlaceOnGround(state, definition);
+        _geodetic = FromEcef(_position);
+        _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        Publish(state);
     }
 
     internal int Reanchors { get; private set; }
     internal double MaxRebaseError { get; private set; }
-    internal double SurfaceDisplacement => (_startSurface - ToEcef(FromEcef(_position) with { Height = 0 })).Length;
+    internal double GroundTrackMetres { get; private set; }
+    internal double GridTrackMetres { get; private set; }
+    internal double HeightAboveGround => _diagnostics.FlatContact
+        ? -ContactAt(Vec3.Zero).DepthAt(Vec3.Zero)
+        : -_ground.AtEcef(_position).DepthAt(_position);
+    internal Geodetic PositionMsl { get; private set; }
+    internal Vec3 PositionEcef => _position;
+    internal Vec3 GridDirectionTo(Vec3 ecef) => _gridFrame.ToLocalVector(ecef - _position);
+    internal Vec3 GridNavigationTo(Geodetic point) =>
+        GlobeNavigation.RotateHeading(GlobeNavigation.Displacement(PositionMsl, point), -_convergence);
+
+    internal void PublishTarget(DamageTarget target)
+    {
+        target.Position = _position;
+        target.Orientation = AttitudeIn(new Frame(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ));
+        // Keep the solo gunner's legacy target observation; do not introduce
+        // predictive target velocity as part of the coordinate migration.
+    }
+
+    internal void StepGunner(GunnerSystem gunner, AircraftState state, double dt)
+    {
+        _combatFrame.Axes = _gridFrame with { Origin = _position };
+        gunner.Step(state.Orientation, Vec3.Zero, state.VelocityEnu, this, dt, _combatFrame);
+    }
+
+    // Scripted test setup only: the grid mirror is never authoritative during a tick.
+    internal void ResetPoseFromGrid(AircraftState state, AircraftDefinition? groundDefinition = null)
+    {
+        Geodetic point = _datum.ToEllipsoidal(Unproject(_origin.Easting + state.Position.X,
+            _origin.Northing + state.Position.Y, state.Position.Z));
+        Frame frame = Tangent(point, Project(point).Convergence);
+        _position = frame.Origin;
+        _velocity = frame.ToEcefVector(state.VelocityEnu);
+        StoreAttitude(frame, state.Orientation);
+        if (groundDefinition is not null)
+            PlaceOnGround(state, groundDefinition);
+        _geodetic = FromEcef(_position);
+        _trackPoint = ToEcef(_geodetic with { Height = 0 });
+        Publish(state);
+    }
+    internal double TrueHeading => GlobeGeodesic.Wrap(
+        PreciseAtan2(_forward.Dot(_gridFrame.East), _forward.Dot(_gridFrame.North)) + _convergence);
+    internal void CopyNavigationState(AircraftState source, AircraftState destination)
+    {
+        destination.Position = GlobeNavigation.Encode(PositionMsl);
+        destination.VelocityEnu = GlobeNavigation.RotateHeading(source.VelocityEnu, _convergence);
+        var (sin, cos) = SinCos(-_convergence / 2);
+        destination.Orientation = new Quat(0, 0, sin, cos) * source.Orientation;
+        destination.AngularVelocityBody = source.AngularVelocityBody;
+    }
 
     internal void Step(AircraftSimulator sim, Controls controls, double dt)
     {
-        // Put down on the geocentric radius for the requested central-gravity
-        // experiment, but retain H for the simulator's atmosphere lookup. The
-        // plane's origin is not the geodetic foot of the aircraft.
-        Frame axes = _gridFrame;
-        if (!_normalGravity)
-        {
-            var geodetic = FromEcef(_position);
-            double latitude = Math.Atan2(_position.Z, Math.Sqrt(_position.X * _position.X + _position.Y * _position.Y));
-            axes = Tangent(geodetic with { Latitude = latitude }, Project(geodetic).Convergence);
-        }
-        _integrationFrame = axes with { Origin = _position - axes.Up * _height };
-        Vec3 local = _integrationFrame.ToLocal(_position);
-        MaxRebaseError = Math.Max(MaxRebaseError, (_integrationFrame.ToEcef(local) - _position).Length);
+        double flatAtmosphereAltitude = sim.State.Position.Z;
+        _integrationFrame = _gridFrame with { Origin = _position };
         Reanchors++;
-        sim.ReframePose(local, _integrationFrame.ToLocalVector(_velocity), AttitudeIn(_integrationFrame));
-        Vec3 gridWind = sim.WindVelocityEnu;
-        sim.WindVelocityEnu = _integrationFrame.ToLocalVector(_gridFrame.ToEcefVector(gridWind));
-        sim.Step(controls with { Fire = false, Release = false, Jettison = false }, dt);
-        sim.WindVelocityEnu = gridWind;
+        Vec3 localVelocity = _integrationFrame.ToLocalVector(_velocity);
+        MaxRebaseError = Math.Max(MaxRebaseError,
+            (_integrationFrame.ToEcefVector(localVelocity * dt) - _velocity * dt).Length);
+        sim.ReframePose(Vec3.Zero, localVelocity, AttitudeIn(_integrationFrame));
+        double g = GlobeDatum.NormalGravity(_geodetic.Latitude, _geodetic.Height);
+        if (_diagnostics.FlatGravity)
+            g = Isa.Gravity;
+        Vec3 gravity = _radialGravity
+            ? _integrationFrame.ToLocalVector(-_position.NormalizedOrZero() * g)
+            : new Vec3(0, 0, -g);
+        Vec3 coriolis = _diagnostics.NoCoriolis
+            ? Vec3.Zero
+            : _integrationFrame.ToLocalVector(GlobeDatum.Coriolis(_velocity));
+        double undulation = _datum.Undulation(_geodetic.Latitude, _geodetic.Longitude);
+        double altitude = _diagnostics.FlatAtmosphere
+            ? flatAtmosphereAltitude
+            : GlobeDatum.GeopotentialAltitude(_geodetic.Latitude,
+                _geodetic.Height - undulation, undulation);
+        _combatFrame.Axes = _integrationFrame;
+        sim.Step(controls, dt, new LocalFlightEnvironment(altitude, gravity, coriolis, g), _combatFrame);
 
         _position = _integrationFrame.ToEcef(sim.State.Position);
         _velocity = _integrationFrame.ToEcefVector(sim.State.VelocityEnu);
         StoreAttitude(_integrationFrame, sim.State.Orientation);
-        var p = FromEcef(_position);
-        _height = p.Height;
-        _gridFrame = Tangent(p, Project(p).Convergence);
-        sim.State.Position = _world.GridAt(p);
-        sim.State.VelocityEnu = _gridFrame.ToLocalVector(_velocity);
-        sim.State.Orientation = AttitudeIn(_gridFrame);
+        _geodetic = FromEcef(_position);
+        Vec3 trackPoint = ToEcef(_geodetic with { Height = 0 });
+        GroundTrackMetres += (trackPoint - _trackPoint).Length;
+        _trackPoint = trackPoint;
+        Publish(sim.State);
     }
 
-    public double HeightAt(double east, double north)
+    private void Publish(AircraftState state)
     {
-        double up = 0;
-        // Intersect the local up ray with the source surface. The second query
-        // corrects the small horizontal offset caused by radial vs geodetic up.
-        for (int i = 0; i < 2; i++)
+        Utm grid = Project(_geodetic);
+        _convergence = grid.Convergence;
+        _gridFrame = Tangent(_geodetic, grid.Convergence);
+        PositionMsl = _geodetic with { Height = _datum.OrthometricHeight(_geodetic) };
+        state.Position = new Vec3(grid.East - _origin.Easting, grid.North - _origin.Northing,
+            PositionMsl.Height);
+        state.VelocityEnu = _gridFrame.ToLocalVector(_velocity);
+        state.Orientation = AttitudeIn(_gridFrame);
+        if (_diagnostics.TrackGrid)
         {
-            Geodetic p = FromEcef(_integrationFrame.ToEcef(new Vec3(east, north, up)));
-            Vec3 grid = _world.GridAt(p);
-            double height = _ground.HeightAt(grid.X, grid.Y);
-            up = _integrationFrame.ToLocal(ToEcef(p with { Height = height })).Z;
+            if (_gridTrackInitialized)
+                GridTrackMetres += DeterministicMath.Sqrt(
+                    (grid.East - _lastGridEast) * (grid.East - _lastGridEast)
+                    + (grid.North - _lastGridNorth) * (grid.North - _lastGridNorth));
+            _lastGridEast = grid.East;
+            _lastGridNorth = grid.North;
+            _gridTrackInitialized = true;
         }
-        return up;
+    }
+
+    private void PlaceOnGround(AircraftState state, AircraftDefinition definition)
+    {
+        GroundContact surface = _ground.AtGrid(state.Position.X, state.Position.Y);
+        _down = -surface.Normal;
+        _forward = (_forward - _down * _forward.Dot(_down)).NormalizedOrZero();
+        _right = Vec3.Cross(_down, _forward);
+        _position = surface.Point;
+        double lift = 0.05;
+        foreach (GearLeg leg in definition.GearLegs)
+        {
+            Vec3 r = leg.ContactBody;
+            Vec3 wheel = _position + _forward * r.X + _right * r.Y + _down * r.Z;
+            GroundContact contact = _ground.AtEcef(wheel);
+            lift = Math.Max(lift, (contact.DepthAt(wheel) + 0.05) / contact.Normal.Dot(surface.Normal));
+        }
+        _position += surface.Normal * lift;
+    }
+
+    public GroundContact ContactAt(Vec3 point)
+    {
+        GroundContact contact = _diagnostics.FlatContact
+            ? FlatContactAt(point)
+            : _ground.AtEcef(_integrationFrame.ToEcef(point));
+        return new(_integrationFrame.ToLocal(contact.Point), _integrationFrame.ToLocalVector(contact.Normal));
+    }
+
+    double IGroundSurface.HeightAt(double east, double north) => ContactAt(new Vec3(east, north, 0)).Point.Z;
+
+    private GroundContact FlatContactAt(Vec3 point)
+    {
+        Vec3 ecef = _integrationFrame.ToEcef(point);
+        Utm grid = Project(FromEcef(ecef));
+        double east = grid.East - _origin.Easting, north = grid.North - _origin.Northing;
+        double height = _sourceGround.HeightAt(east, north);
+        Geodetic ground = Unproject(grid.East, grid.North, height);
+        Geodetic ellipsoid = _datum.ToEllipsoidal(ground);
+        Frame local = Tangent(ellipsoid, grid.Convergence);
+        double eastRise = _sourceGround.HeightAt(east + 0.5, north)
+            - _sourceGround.HeightAt(east - 0.5, north);
+        double northRise = _sourceGround.HeightAt(east, north + 0.5)
+            - _sourceGround.HeightAt(east, north - 0.5);
+        Vec3 normal = local.ToEcefVector(
+            new Vec3(-eastRise, -northRise, 1.0).NormalizedOrZero());
+        return new(ToEcef(ellipsoid), normal);
+    }
+
+    internal ulong StateHash(AircraftState state)
+    {
+        ulong hash = 1469598103934665603UL;
+        void Mix(double x) => hash = unchecked((hash ^ (ulong)BitConverter.DoubleToInt64Bits(x)) * 1099511628211UL);
+        void Vector(Vec3 p) { Mix(p.X); Mix(p.Y); Mix(p.Z); }
+        Vector(_position); Vector(_velocity);
+        Vector(_forward); Vector(_right); Vector(_down);
+        Vector(state.AngularVelocityBody);
+        Mix(state.MassKg); Mix(state.FuelKg);
+        return hash;
     }
 
     private void StoreAttitude(Frame frame, Quat q)

@@ -21,6 +21,7 @@ uniform bool inland_enabled = false;
 // Match the far terrain's earth curvature (spec 0015); the plane is subdivided so
 // the sea sinks with the horizon instead of covering curved lowland.
 uniform float curvature = 0.0;
+uniform float globe_outer_m = 100000.0;
 instance uniform vec3 globe_grid = vec3(0.0);
 const float EARTH_RADIUS = 6371000.0;
 
@@ -164,6 +165,15 @@ void fragment() {
     METALLIC = 0.0;
     SPECULAR = 0.0;
     EMISSION = reflection + glint_colour;
+    if (globe_grid.z > 0.5) {
+        // The sea can end at either its tangent or the weather-limited mesh edge.
+        float height = max(CAMERA_POSITION_WORLD.y - 0.3, 1.0);
+        float tangent = sqrt(height * (2.0 * EARTH_RADIUS + height));
+        float horizon = min(tangent, globe_outer_m);
+        float haze = smoothstep(0.72 * horizon, 0.99 * horizon, camera_distance);
+        ALBEDO *= 1.0 - haze;
+        EMISSION = mix(EMISSION, sky_horizon, haze);
+    }
 
     float shore = smoothstep(0.02, shore_fade_depth, water_depth);
     ALPHA = clamp(surface_alpha * mix(0.08, 1.0, shore), 0.0, 1.0);

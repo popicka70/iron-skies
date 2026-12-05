@@ -1,0 +1,30 @@
+{
+  "_comment": "ECEF state and ellipsoid ground-track distance at takeoff finish on the pinned Normandy runway. Rerun runway fixtures before updating.",
+  "command": "godot --headless --path game scenes/Main.tscn -- --globe-takeoff-golden --aircraft <id>",
+  "aircraft": {
+    "spitfire-mk9": {
+      "distance_m": 611.307,
+      "tick": 5123,
+      "hash": "1554D8A47E2E8B69",
+      "runway": "normandy-airfield-north",
+      "terrain_sha256": "6f39cc8bdff978e8aad1f1a7d0bbf71c100a20afe1dc2f7da2c166a76c75e62b",
+      "datum_sha256": "8f9e8d8ffefaf67e6d7f9a18bb9ffb0e4f509c0c150a7cc09881021cc4e7f674"
+    },
+    "c47": {
+      "distance_m": 695.151,
+      "tick": 6928,
+      "hash": "1B1F073C9ACF3BF9",
+      "runway": "normandy-airfield-north",
+      "terrain_sha256": "6f39cc8bdff978e8aad1f1a7d0bbf71c100a20afe1dc2f7da2c166a76c75e62b",
+      "datum_sha256": "8f9e8d8ffefaf67e6d7f9a18bb9ffb0e4f509c0c150a7cc09881021cc4e7f674"
+    },
+    "p38j": {
+      "distance_m": 1156.321,
+      "tick": 7284,
+      "hash": "445E962876036EE4",
+      "runway": "normandy-airfield-north",
+      "terrain_sha256": "6f39cc8bdff978e8aad1f1a7d0bbf71c100a20afe1dc2f7da2c166a76c75e62b",
+      "datum_sha256": "8f9e8d8ffefaf67e6d7f9a18bb9ffb0e4f509c0c150a7cc09881021cc4e7f674"
+    }
+  }
+}

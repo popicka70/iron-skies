@@ -23,6 +23,7 @@ it ships.
 | Dataset | Licence | Attribution | Ships in bundle |
 | --- | --- | --- | --- |
 | Copernicus DEM GLO-30 | free, Copernicus terms | "© DLR e.V. 2010-2014 and © Airbus DS GmbH 2017-2021" (per product) | yes |
+| Copernicus DEM GLO-90 | free, Copernicus terms | "© DLR e.V. 2010-2014 and © Airbus DS GmbH 2017-2021" (per product) | optional geodetic terrain and legacy generated height layers |
 | Copernicus DEM Water Body Mask (GLO-30/GLO-90) | free, Copernicus terms | "© DLR e.V. 2010-2014 and © Airbus DS GmbH 2017-2021" | yes (`game/assets/water/polder-mask.json`) |
 | Sentinel-2 L2A (Earth Search COGs) | free, Copernicus terms | "Contains modified Copernicus Sentinel data 2025" | yes |
 | Sentinel-2 Global Mosaic `S2MSI_L3__MCQ` (Source Cooperative mirror) | free, Copernicus terms | "Contains modified Copernicus Sentinel data 2017-2025" | yes |
@@ -234,3 +235,23 @@ are used in the aircraft data; no manual, chart, scan, or photograph is included
 2. Keep the original licence text next to the asset (`<asset>.LICENSE`).
 3. Run `python tools/check_licenses.py` (CI) — fails on unregistered files.
 4. For data, pin the source URL and retrieval date in `theatre.toml`.
+## WGS84 / EGM2008 globe datum
+
+`game/assets/geodesy/egm2008-europe.gz` is derived from the NGA EGM2008 2.5′
+grid via [PROJ-data](https://cdn.proj.org/us_nga_egm08_25.tif) (public domain,
+U.S. National Geospatial-Intelligence Agency). Source TIFF SHA-256:
+`4191d471eefebf24091b56dbc604353cb3b8cf8cc70e448bb9ae56a272bef17a`.
+The crop is 1,199,683 bytes gzip-compressed, SHA-256
+`75f183d5a63557b0264b6230b177a398961a0b549c323d1c92fd9690178e99f0`
+(uncompressed encoded payload:
+`8f9e8d8ffefaf67e6d7f9a18bb9ffb0e4f509c0c150a7cc09881021cc4e7f674`).
+Rebuild with `python3 tools/build_globe_geoid.py /path/to/us_nga_egm08_25.tif`.
+
+Point-registered (TIFF pixel centres), 2,403 columns west to east and 1,131 rows
+north to south at 1/24°; first sample at 72°02′30″ N, 50°02′30″ W. This covers
+the Europe theatre bounds plus one node on every side. Each row starts with
+a signed int16 centimetre value followed by signed int16 centimetre
+differences, all little-endian. Positive undulation raises the ellipsoidal
+height (`h = H + N`); the grid is interpolated bilinearly. Copernicus GLO-30/90
+use EGM2008; the ETOPO1 base is approximate nominal MSL, not metre-accurate
+EGM2008 ground and not a runway validation source.

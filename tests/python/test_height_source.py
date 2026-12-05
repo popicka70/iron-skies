@@ -13,6 +13,7 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -20,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "mapgen"))
 
 import height_source as hs  # noqa: E402
+from structures_common import projected_region_bounds  # noqa: E402
 
 # 2×2 tiles, 3×3 samples, stride 2 × 100 m = 200 m; half extent 200 m.
 # Tile (0,0) spans east −200…0 and north 0…200; row 0 is the north edge.
@@ -29,6 +31,40 @@ TILES = {
     (0, 1): [[70, 80, 90], [110, 120, 130], [140, 150, 160]],
     (1, 1): [[90, 95, 100], [130, 135, 140], [170, 175, 180]],
 }
+
+
+class GeodeticHeightSourceTests(unittest.TestCase):
+    def test_eastern_region_uses_geodetic_heights_in_the_shared_projected_grid(self):
+        from rasterio.warp import transform
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            region = root / "future-east"
+            region.mkdir()
+            (region / "structures.toml").write_text('[region]\nheight_source = "geodetic"\n')
+            bundle = root / "europe-geodetic-1944"
+            (bundle / "h2").mkdir(parents=True)
+            (bundle / "catalog.json").write_text(json.dumps({
+                "version": 1, "dem": "copernicus-glo90", "bounds": [35, 44, 37, 45],
+            }))
+            for x, a in [(35, 0), (36, 20)]:
+                grid = np.array([[10, 20, 30], [40, 50, 60], [70, 80, 90]], dtype="<i2") + a
+                (bundle / "h2" / f"{x}_44.bin").write_bytes(zlib.compress(grid.tobytes()))
+
+            def at(lon, lat):
+                east, north = transform("EPSG:4326", hs.CRS, [lon], [lat])
+                return height(east[0] - hs.ORIGIN_EASTING, north[0] - hs.ORIGIN_NORTHING)
+
+            with patch.object(hs, "THEATRES", root), patch.object(hs._GeodeticSet, "density", 2):
+                height = hs.HeightSource("future-east", root)
+                self.assertAlmostEqual(at(35.25, 44.75), 30)
+                self.assertAlmostEqual(at(36 - 1e-8, 44.75), at(36 + 1e-8, 44.75), places=5)
+                with self.assertRaisesRegex(ValueError, "outside geodetic coverage"):
+                    at(37.25, 44.75)
+
+    def test_region_rectangle_snaps_outward_beyond_the_old_square(self):
+        self.assertEqual(projected_region_bounds(35, 44, 36, 45),
+                         (2784000, 168000, 2928000, 328000))
 
 
 def shifted(tiles, offset):
