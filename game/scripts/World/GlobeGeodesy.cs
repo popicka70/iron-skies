@@ -137,10 +137,13 @@ internal static class GlobeGeodesy
         return new(Atan2(tau, 1), Meridian + Atan2(sh, cx), height);
     }
 
-    // The inverse series derivative gives grid convergence without a forward
-    // projection. Return its sine/cosine directly for mesh tangent frames.
+    internal static Frame GridSurface(double east, double north, GlobeDatum? datum = null) =>
+        GridSurface(east, north, datum, out _, out _);
+
+    // The inverse series derivative gives grid convergence without a forward projection.
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    internal static Frame GridSurface(double east, double north, GlobeDatum? datum = null)
+    internal static Frame GridSurface(double east, double north, GlobeDatum? datum,
+        out double latitude, out double longitude)
     {
         var (tau, sh, cx, sg, cg) = Inverse(east, north, true);
         double c = 1 / Math.Sqrt(1 + tau * tau), s = tau * c;
@@ -150,7 +153,9 @@ internal static class GlobeGeodesy
         double r = A / Math.Sqrt(1 - E2 * s * s);
         Vec3 up = new(c * cl, c * sl, s);
         Vec3 trueEast = new(-sl, cl, 0), trueNorth = new(-s * cl, -s * sl, c);
-        double h = datum?.Undulation(Math.Atan(tau), Meridian + Math.Atan2(sh, cx), renderEdge: true) ?? 0;
+        latitude = Math.Atan(tau);
+        longitude = Meridian + Math.Atan2(sh, cx);
+        double h = datum?.Undulation(latitude, longitude, renderEdge: true) ?? 0;
         return new(new((r + h) * c * cl, (r + h) * c * sl, (r * (1 - E2) + h) * s),
             trueEast * cg - trueNorth * sg, trueEast * sg + trueNorth * cg, up);
     }
@@ -161,7 +166,7 @@ internal static class GlobeGeodesy
     {
         double xi = north / GridRadius, eta = (east - FalseEast) / GridRadius;
         if (!double.IsFinite(xi) || !double.IsFinite(eta) || Math.Abs(xi) > Math.PI / 2 || Math.Abs(eta) > 1)
-            throw new ArgumentOutOfRangeException(nameof(east), "Outside extended EPSG:32630 prototype domain.");
+            throw new ArgumentOutOfRangeException(nameof(east), "Outside supported extended zone-30 grid.");
         double xi0 = xi, eta0 = eta;
         var (sin2Xi, cos2Xi) = tangent ? Math.SinCos(2 * xi) : SinCos(2 * xi);
         double sinh2Eta, cosh2Eta;
@@ -204,7 +209,7 @@ internal static class GlobeGeodesy
                 break;
         }
         if (!(Math.Abs(tau) <= MaxLatitudeTangent && cx > 0 && Math.Abs(sh) <= cx * MaxLongitudeTangent))
-            throw new ArgumentOutOfRangeException(nameof(east), "Outside extended EPSG:32630 prototype domain.");
+            throw new ArgumentOutOfRangeException(nameof(east), "Outside supported extended zone-30 grid.");
         if (!tangent)
             return (tau, sh, cx, 0, 1);
         double x = cx * Math.Sqrt(1 + sh * sh), y = sx * sh;
@@ -285,7 +290,7 @@ internal static class GlobeGeodesy
     private static void CheckGridLatitudeLongitude(double latitude, double deltaLongitude)
     {
         if (!(Math.Abs(latitude) <= 85 * Degrees && Math.Abs(deltaLongitude) <= 55 * Degrees))
-            throw new ArgumentOutOfRangeException(nameof(deltaLongitude), "Outside extended EPSG:32630 prototype domain.");
+            throw new ArgumentOutOfRangeException(nameof(deltaLongitude), "Outside supported extended zone-30 grid.");
     }
 
     internal readonly record struct Unit(Frame Basis, double MetresPerGridMetre)

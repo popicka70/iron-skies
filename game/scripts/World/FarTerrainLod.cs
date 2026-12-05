@@ -83,7 +83,7 @@ public sealed partial class FarTerrainLod : Node3D
     }
 
     private sealed record GlobeProjection(
-        GlobeGeodesy.Frame[] Land, ArrayMesh Sea, Vector2[] Uv, int Bytes,
+        GlobeGeodesy.Frame[] Land, ArrayMesh Sea, Vector2[] Uv, Vector2[]? GeographicUv, int Bytes,
         double Milliseconds, double SeaSubmitMilliseconds) : IDisposable
     {
         public void Dispose() => ArrayPool<GlobeGeodesy.Frame>.Shared.Return(Land);
@@ -97,6 +97,7 @@ public sealed partial class FarTerrainLod : Node3D
 
     private Func<double, double, double> _heightAt = null!;
     internal GlobeRender? Globe { get; init; }
+    internal Func<double, double, double, double>? GeographicHeight { get; init; }
     internal MeshInstance3D? GlobeSea { get; set; }
     private MeshInstance3D _node = null!;
     private Thread? _worker;
@@ -388,8 +389,9 @@ public sealed partial class FarTerrainLod : Node3D
         {
             double east = job.East + radius * _cos[j];
             double north = job.North + radius * _sin[j];
-            job.Heights[offset + j] =
-                Math.Abs(east) > _mapHalfExtent || Math.Abs(north) > _mapHalfExtent
+            job.Heights[offset + j] = GeographicHeight is { } geographic
+                ? (float)geographic(east, north, radius)
+                : Math.Abs(east) > _mapHalfExtent || Math.Abs(north) > _mapHalfExtent
                     ? -10.0f
                     : (float)_heightAt(east, north);
         }
@@ -637,6 +639,11 @@ public sealed partial class FarTerrainLod : Node3D
             seaSubmitMs = projection.SeaSubmitMilliseconds;
             arrays[(int)Mesh.ArrayType.TexUV] = gridUv;
             globeBytes = projection.Bytes + gridUv.Length * 2 * sizeof(float);
+            if (projection.GeographicUv is { } geographic)
+            {
+                arrays[(int)Mesh.ArrayType.TexUV2] = geographic;
+                globeBytes += geographic.Length * 2 * sizeof(float);
+            }
         }
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
@@ -672,6 +679,7 @@ public sealed partial class FarTerrainLod : Node3D
         var centre = globe.SurfaceAt(job.East, job.North);
         var sea = new Vector3[rows * columns];
         var uv = new Vector2[sea.Length];
+        var geographic = GeographicHeight is null ? null : new Vector2[(job.Radii.Length + 1) * columns];
         var indices = new int[(rows - 1) * columns * 6];
         var land = ArrayPool<GlobeGeodesy.Frame>.Shared.Rent(job.Radii.Length * columns);
         bool complete = false;
@@ -685,7 +693,10 @@ public sealed partial class FarTerrainLod : Node3D
                 {
                     int i = offset + col;
                     double east = radius * _cos[col], north = radius * _sin[col];
-                    var surface = row == 0 ? centre : globe.SurfaceAt(job.East + east, job.North + north);
+                    Vector2 lonLat = default;
+                    var surface = row == 0 ? centre : geographic is null
+                        ? globe.SurfaceAt(job.East + east, job.North + north)
+                        : globe.SurfaceAt(job.East + east, job.North + north, out lonLat);
                     var origin = frame.ToLocal(surface.Origin);
                     var up = frame.ToLocalVector(surface.Up);
                     sea[i] = SimBridge.ToGodot(origin + up * 0.3);
@@ -694,6 +705,12 @@ public sealed partial class FarTerrainLod : Node3D
                     {
                         land[i - SeaInnerRows * columns] = new GlobeGeodesy.Frame(
                             origin, frame.ToLocalVector(surface.East), frame.ToLocalVector(surface.North), up);
+                        if (geographic is not null)
+                        {
+                            geographic[i - (SeaInnerRows - 1) * columns] = lonLat;
+                            if (row == SeaInnerRows)
+                                geographic[col] = lonLat;
+                        }
                     }
                     if (row == rows - 1) continue;
                     int next = offset + (col + 1) % columns;
@@ -716,7 +733,7 @@ public sealed partial class FarTerrainLod : Node3D
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
             int bytes = sea.Length * 5 * sizeof(float) + indices.Length * sizeof(int);
-            var projection = new GlobeProjection(land, mesh, uv, bytes,
+            var projection = new GlobeProjection(land, mesh, uv, geographic, bytes,
                 projectionMs, ElapsedMilliseconds(submitStart));
             complete = true;
             return projection;

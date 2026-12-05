@@ -1109,6 +1109,25 @@ public partial class Main : Node3D
         {
             GD.Print($"[start] {_startLocationId}: {theatreNote}");
         }
+        if (_globe && ReadUserOption("--globe-probe-spawn") is { } probeCoordinates)
+        {
+            if (probeCoordinates.Split(',') is not [var lat, var lon] ||
+                !double.TryParse(lat, NumberStyles.Float, CultureInfo.InvariantCulture, out double latitude) ||
+                !double.TryParse(lon, NumberStyles.Float, CultureInfo.InvariantCulture, out double longitude) ||
+                latitude is < 26 or > 71 || longitude is < -50 or > 50 ||
+                !double.IsFinite(latitude) || !double.IsFinite(longitude))
+            {
+                GD.PushError("--globe-probe-spawn requires a latitude,longitude pair in the Europe datum crop.");
+                _quitAfterInit = true;
+                GetTree().Quit(2);
+                return;
+            }
+            var origin = Heightmap.ReadMeta(TheatreCatalog.Directory(TheatreCatalog.EuropeId)).Origin;
+            var p = GlobeGeodesy.Project(GlobeGeodesy.Geodetic.FromDegrees(latitude, longitude));
+            _spawnSet = true;
+            _spawnEast = p.East - origin.Easting;
+            _spawnNorth = p.North - origin.Northing;
+        }
 
         BuildEnvironment();
         BuildTerrain();
@@ -5465,9 +5484,13 @@ public partial class Main : Node3D
         // _theatreRequest was resolved in _Ready (--theatre > launcher/saved default,
         // raised to Europe for a capital/mountain start unless --theatre is explicit).
         string theatreId = TheatreCatalog.Resolve(_theatreRequest);
-        string osmPath;
-        _heightmap = TheatreCatalog.LoadTerrain(
-            theatreId, out string directory, out osmPath);
+        string directory, osmPath;
+        GeodeticTerrain? geographic = null, geographicCollision = null;
+        if (_globe && GeodeticTerrain.Catalog.Load() is { } catalog)
+            _heightmap = geographic = TheatreCatalog.LoadGlobeTerrain(catalog, out geographicCollision,
+                out directory, out osmPath);
+        else
+            _heightmap = TheatreCatalog.LoadTerrain(theatreId, out directory, out osmPath);
         _patchManager = _heightmap as MountainPatchManager;
         RiverData riverData = RiverData.Load(
             "res://assets/water/europe-rivers.json", osmPath, _heightmap);
@@ -5484,7 +5507,8 @@ public partial class Main : Node3D
         ITerrainSource airfieldTerrain = _heightmap;
         if (_globe)
         {
-            ITerrainSource collision = TheatreCatalog.LoadTerrainFull(theatreId, out _, out _);
+            ITerrainSource collision = geographicCollision ??
+                TheatreCatalog.LoadTerrainFull(theatreId, out _, out _);
             RiverData collisionRivers = RiverData.Load(
                 "res://assets/water/europe-rivers.json", osmPath, collision);
             if (collisionRivers.Lines.Count > 0 || collisionRivers.Waterways is not null)
@@ -5492,7 +5516,7 @@ public partial class Main : Node3D
             _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(collision, waterMask));
             airfieldTerrain = collision;
             _renderOrigin.Globe = new GlobeRender(_heightmap.Meta.Origin, HasUserFlag("--globe-horizon"));
-            GD.Print($"[globe] EPSG:32630 source, WGS84 ellipsoid; EGM2008 payload {GlobeDatum.PayloadHash}");
+            GD.Print($"[globe] {(geographic is null ? "no geodetic catalog, using legacy rasters" : "paged geographic rasters")}; EGM2008 payload {GlobeDatum.PayloadHash}");
         }
         // All static world geometry shares one parent. A floating-origin rebase
         // moves this node instead of touching every mesh or instance.
@@ -5501,6 +5525,8 @@ public partial class Main : Node3D
         _terrain = new TerrainWorld
         {
             Globe = _renderOrigin.Globe,
+            GeographicTerrain = geographic,
+            GeographicCollision = geographicCollision,
             EnableForestCanopy = !HasUserFlag("--no-forests")
                 && !HasUserFlag("--no-canopy"),
         };
@@ -5585,7 +5611,8 @@ public partial class Main : Node3D
 
         timer.Stop();
         GD.Print($"Terrain: {_heightmap.Width}×{_heightmap.Height} @ {_heightmap.Spacing:0} m, " +
-                 $"ortho {_heightmap.Meta.OrthoSize}px, base built in {timer.ElapsedMilliseconds} ms");
+                 (geographic is null ? $"ortho {_heightmap.Meta.OrthoSize}px" : "paged geographic ortho") +
+                 $", base built in {timer.ElapsedMilliseconds} ms");
     }
 
     /// <summary>

@@ -33,6 +33,14 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
     internal Frame SurfaceAt(double east, double north) =>
         GridSurface(sourceOrigin.Easting + east, sourceOrigin.Northing + north, Datum);
 
+    internal Frame SurfaceAt(double east, double north, out Vector2 geographicUv)
+    {
+        var frame = GridSurface(sourceOrigin.Easting + east, sourceOrigin.Northing + north, Datum,
+            out double latitude, out double longitude);
+        geographicUv = new((float)(longitude / Degrees), (float)(-latitude / Degrees));
+        return frame;
+    }
+
     internal static Vector3 MeshPosition(Frame anchor, Frame surface, double height) =>
         SimBridge.ToGodot(anchor.ToLocalVector(surface.Origin - anchor.Origin + surface.Up * height));
 
