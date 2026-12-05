@@ -166,16 +166,31 @@ keep_name_contains = [
   "Σταθμός", "Αποθήκη", "Αποθήκες", "Silo", "Μύλος", "Μηχανουργείο",
   "Arsenal", "Dock", "Shipyard", "Works", "Station", "Harbour",
 ]
+[fill]
+# Replace 1950s–70s polykatoikia blocks only where the 1944 city already had
+# housing. The surviving street grid anchors one- and two-storey town houses.
+mode = "dropped"
+fill_after = ["estates", "levels"]
+frontage_m = [8, 14]
+depth_m = [10, 16]
+setback_m = [2, 4]
+storeys = [1, 2]
+archetypes = ["house", "house", "townhouse"]
+max_cell_records = 10_000
+max_cell_triangles = 145_000
+
 [drop.post_war_estates]
 # Post-war development with no old core inside it (R04's circle rule, absent
 # table = off). Each entry is the post-war site, not the old town. Coordinates
 # are corrected to the pinned OSM place nodes / site centroids; the R26 Notes
 # carry the before→after counts. The Athens district circles drop the
 # 1950s-70s polykatoikia replacement fabric (OSM has the modern buildings, not
-# the 1944 low-rise, so empty ground is closer than 5-storey blocks); the
-# historic centre is outside every circle.
+# the 1944 low-rise; P9 fills selected residential circles only). The historic
+# centre is outside every circle. Resort strips and cleared works stay empty.
+fill = false
 [[drop.post_war_estates.site]]
 name = "Kypseli polykatoikia belt"
+fill = true
 lat = 38.00279
 lon = 23.74142
 radius_m = 900
@@ -183,6 +198,7 @@ keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Peristeri polykatoikia belt"
+fill = true
 lat = 38.01281
 lon = 23.69551
 radius_m = 1200
@@ -190,6 +206,7 @@ keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Nea Smyrni polykatoikia belt"
+fill = true
 lat = 37.94674
 lon = 23.71384
 radius_m = 900
@@ -197,6 +214,7 @@ keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Kallithea polykatoikia belt"
+fill = true
 lat = 37.95601
 lon = 23.70338
 radius_m = 1000
@@ -204,6 +222,7 @@ keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Marousi polykatoikia belt"
+fill = true
 lat = 38.05467
 lon = 23.80815
 radius_m = 1300
@@ -252,6 +271,7 @@ keep_core_m = 0
 # old town). The circle is centred on the belt, not the city node: the old
 # town/Ano Poli/port at 40.635,22.940 is ~4 km west and stays.
 name = "Thessaloniki post-war belt"
+fill = true
 lat = 40.6000
 lon = 22.9600
 radius_m = 1800

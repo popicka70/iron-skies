@@ -329,7 +329,8 @@ P9 [ ] **Procedural fill** (in progress). Opt in to `dropped` fill around named
    sites, water, rail, non-residential land and kept footprints. Use the era
    palette, `FLAG_PROCEDURAL` and a deterministic cell budget. Gate on synthetic
    districts, unchanged opt-out bundles, an R26 Greece review and an eastern
-   Poland sample.
+   Poland sample. The globe runtime currently rejects the P12 fixed-AGL test
+   required for the R26 performance sign-off (see P9 review below).
 P10 [ ] **Tier B product.** Continental pass writing only blocks: primary/secondary
    roads, main railways (no sidings), merged prisms for settlements ≥ village with
    12 m simplification, church/cathedral towers and landmarks. Runtime: Tier B blocks
@@ -534,6 +535,60 @@ E1 [ ] Update `architecture/structures.md`, `terrain-and-maps.md`, `building.md`
 
 ## Acceptance and verification
 
+### P9 review (2026-12-05)
+
+The Greece opt-in covers six residential circles only; the airport, Olympic
+sites, refinery and resort strips remain excluded, as do Warsaw Muranów and
+Narva in their eras. The incremental rebuild reused the pinned R26 geometry
+in the affected windows and added only near-cell records to a local copy
+of the R26 bundle. With `P9=~/.cache/iron-skies/p9-fill`, the commands were:
+
+```bash
+python3 "$P9/review_fill.py" greece-1944       # start from the local R26 copy
+python3 tools/check_structures.py game/assets/terrain/greece-1944/structures/manifest.json --digest
+python3 "$P9/compare_greece.py"
+python3 "$P9/verify_cached.py" --theatre normandy-1944 --box 49.182,-0.371,caen --baseline none --verify-bundle
+python3 "$P9/verify_cached.py" --theatre provence-1944 --box 43.529,5.448,aix --baseline none --verify-bundle
+```
+
+| R26 circle | Mapped records before | All records after |
+| --- | ---: | ---: |
+| Kypseli | 26 | 1,085 |
+| Peristeri | 20 | 1,713 |
+| Nea Smyrni | 31 | 1,531 |
+| Kallithea | 23 | 1,271 |
+| Marousi | 20 | 1,660 |
+| Thessaloniki | 56 | 4,235 |
+
+The circles overlap; the unduplicated increase is **10,991 records in 23
+cells**, with all original records, lines, meshes and block files unchanged.
+The largest affected cells reach 9,673 records and an estimated 127,786
+triangles, below the original regional maxima of 11,882 and 158,746. Greece
+passes the checker with zero issues; digest `6692b493d88e769e5c6b94530f77059ed4653982f06cca605aa96c35ad32f10f`.
+Both opt-out control boxes match their installed bundles in all four cells;
+the pre-P9 golden fixture digest also matches in the automated test.
+
+Matched globe views: [Athens](../media/structures/r26-athens-fill.jpg) and
+[Piraeus](../media/structures/r26-piraeus-fill.jpg). Compared with the R26
+originals, the conspicuous pale Athens grids remain visible and the Piraeus
+harbor and open foreground are essentially unchanged. These wide views
+are not evidence that the new near-cell houses read at distance.
+
+```bash
+# One windowed run at a time; LAT LON ALT HDG:
+# Athens 37.962 23.721 420 0; Piraeus 37.922 23.628 650 38.
+XDG_DATA_HOME="$P9/xdg" flock /tmp/iron-skies-gpu.lock godot --path game \
+  --resolution 1280x720 scenes/Main.tscn -- --globe --theatre europe-1944 \
+  --air-start --autopilot --bandits 0 --no-hud --spawn-lat "$LAT" \
+  --spawn-lon "$LON" --altitude "$ALT" --heading "$HDG" --screenshot-delay 10 --screenshot "$PNG"
+```
+
+`tools/structures_flight_paths.py --theatre greece-1944 --count 1 --manifest "$P9/athens-filled-cells.json"`
+selected `cell_1084_-448`. The headless `--globe --theatre europe-1944
+--structures-test "$P9/athens-paths.json"` run loaded the path then exited 2:
+the runtime does not allow `--structures-test` in globe mode. A matched
+windowed globe profile is diagnostic only, not a substitute for P12.
+
 **Valid today** (before P2): the playbook §4.1 recipe —
 
 ```bash
@@ -616,6 +671,10 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Changelog
 
+- 2026-12-05 — `fc52732`, `c41391c`, `287436f` — P9 opt-in dropped and sparse
+  housing, mapped-footprint verification and roof-kit triangle budgets.
+  R26 residential roll-in and review below the existing urban maxima;
+  globe P12 verification remains open.
 - 2026-12-05 — R26 Greece (Athens/Piraeus, Salonika, the occupation airfields, the islands and Crete): columns 1–3 and 5. `greece-1944` from `europe/greece` (327.8 MiB, `ownership = "extracts"`), globe-only geodetic (`height_source = "geodetic"`; Gavdos 34.82 N confirmed). New `elliniko` era/palette from `insulare`: regional cap 5, Athens cap 4 within 9 km, five polykatoikia districts + OAKA/Faliro/Ellinikon/Aspropyrgos/Thessaloniki belt/resort strips, Spata/Heraklion/Chania terminals. 1.50 M footprints, 85.4 % kept (above band; investigated — sparse rural OSM and tiny/GHSL/estate drops), 1.46 M records, 31,306 cells, 3,003 blocks, 13,467 bridges, 72.0 MiB; tile pass 948 s at 2 workers, peak 1.7 GiB; digest `741cc336…`, 0 issues, 29 regions/0 duplicate ids; 8/8 controls 0.0 %. Water pack `water-greece-1944` (2,069 tiles, 36.8 MiB; 0 seam mismatches). Review `r26-{athens,piraeus,eleusis,salonika,maleme,heraklion,souda,island}.jpg`. Follow-ups: the wider Athens basin outside the five circles remains; Acropolis/Hellinikon/Souda period cores unmapped; terrain ortho washed out; no landmarks.
 - 2026-12-05 — `9fb4f82` — Pernštejn round 2: the round-1 talus frustum read as
   one flat table; the cluster is now fifteen separate steep-roofed wing blocks
