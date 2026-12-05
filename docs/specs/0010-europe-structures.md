@@ -608,6 +608,36 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Changelog
 
+- 2026-12-05 — `e5f2741` — Krumlov podium lift: the game pins model z=0 to the
+  terrain at the ring centroid and the 250 m DEM rises 13.2 m across the
+  castle hill, so the first in-game capture showed the ranges buried to their
+  roofs; the podium now extrudes from BASE to +16 m and the ranges, cornices,
+  roofs and tower stand on the podium top. Plan IoU and triangle counts
+  unchanged; re-captured in-game after forcing a GLB reimport.
+- 2026-12-05 — `f88f23e` — Český Krumlov: the castle-hill ring `way/797155316`
+  (420.5 × 171.0 m, bearing 239.8°) is extruded as a rock podium carrying the
+  tower `way/39231600` (height 54.5, onion dome, OSM roof colour #6EBE9F) and
+  the pinned cuzk:kn courtyard ranges; far-west ranges, garden sheds and moat
+  bridges simplified to bare terraces as the brief allows. 3,810 / 3,506 /
+  2,478 triangles, 438,744 bytes, no textures; `check_fit` IoU .8871
+  (centroid Δ −5.421 / −4.418 m, the ring area centroid vs the envelope
+  centroid). Full czechia-1944 rebuild (19 landmarks);
+  `check_structures --digest`
+  `130838fd83d923c56dfe381f951ce0d008aab8cc1a3ec179977172adeb9cd04b`
+  (22,157 files, 0 issues).
+- 2026-12-05 — `7fc3fe6` — Bouzov: ring `way/331183877` (59.8 × 59.4 m,
+  bearing 72.8°) extruded as a smoothed ridge mass with crenellated curtain,
+  corbel table, four red-coned corner turrets and photo-placed interior
+  ranges; keep spire apex 44 m over the courtyard. 3,638 / 3,134 / 1,478
+  triangles, 416,896 bytes; IoU .8544 (Δ +0.363 / −0.063 m).
+- 2026-12-05 — `ff1535f` — Pernštejn: node `node/280082051` cluster with its
+  oriented envelope 99.4 × 90.2 m (bearing 68.4°) as a talus frustum with
+  corner aprons; crenellated square tower with corner turrets. 2,927 / 2,300 /
+  742 triangles, 320,724 bytes; IoU .8616 (Δ −3.146 / −1.673 m).
+- 2026-12-05 — `8d4e74b` — Kokořín: ridge-top ring `way/27389477` (78.2 ×
+  24.8 m, bearing 255.1°) with the curtain-wall band, sandstone outcrop,
+  red-tile palace range and 38 m round keep. 13,051 / 7,672 / 2,429 triangles,
+  1,241,264 bytes; IoU .9363 (Δ +0.142 / +0.008 m).
 - 2026-12-05 — `07e02a3` — Hluboká round 3: the flat ring slab is re-modelled
   as a 12 m wall band with a pitched roof (ridge at band mid-depth, ≥45°)
   around an open courtyard floor at grade, plus a crowded crenellated skyline
