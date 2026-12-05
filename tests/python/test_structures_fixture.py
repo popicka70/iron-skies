@@ -340,6 +340,7 @@ class ProceduralFillTests(unittest.TestCase):
 
     def test_dropped_district_preserves_exclusions_and_is_reproducible(self):
         from shapely.geometry import box
+        from diagnose_rules import bundle_cell_ids, load_bundle_cells
 
         self.era["fill"] = {"mode": "dropped", "fill_after": ["estates", "levels"]}
         sites = []
@@ -367,6 +368,8 @@ class ProceduralFillTests(unittest.TestCase):
         single, _ = self.build("single")
         self.assertEqual(cs.digest(one), cs.digest(two))
         self.assertEqual(cs.digest(one), cs.digest(single))
+        self.assertEqual(len(bundle_cell_ids(one.parent, load_bundle_cells(one.parent),
+                                            (-1, 0))), 1)
         self.assertGreater(len(fill), 10)
         self.assertTrue(any(y < 100 for _, _, y in fill))
         self.assertTrue(any(y > 100 for _, _, y in fill))
