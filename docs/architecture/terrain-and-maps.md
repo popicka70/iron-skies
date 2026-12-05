@@ -120,8 +120,11 @@ fetch → clip/reproject → heightmap LOD pyramid → derivatives (normals, slo
   Europe base; the Single Player dialog lists each installed range as an airborne start.
   All patches together are ~2.1 GB of heightmaps. `MountainPatchManager` streams them:
   at most three are resident, loading within half extent + 75 km and unloading beyond
-  +125 km; `TerrainWorld` refreshes ortho insets and invalidates only chunks that overlap
-  a changed patch. The multiplayer server uses the full composite for determinism.
+  +125 km; `TerrainWorld` refreshes ortho insets and marks only chunks that overlap
+  a changed patch as stale. Stale meshes stay visible until replaced. The near
+  ring refreshes its work list every 0.75 s but spends the shared budget each
+  frame, filling missing ground before re-LOD or height rebuilds. The multiplayer
+  server uses the full composite for determinism.
 - **Continental 500 m layer:** a generated 4,000 km GLO-90 heightmap (8,001², 128 MB)
   and 8,192² Blue Marble ortho sit between the 2 km base and the 50 m ranges; the
   lowlands and medium hills now have 500 m relief. An optional 250 m layer (16,001²,
@@ -145,20 +148,23 @@ fetch → clip/reproject → heightmap LOD pyramid → derivatives (normals, slo
   winning at the bottom. Tiles come from the ESA `S2MSI_L3__MCQ` quarterly cloudless
   mosaic (10 m, 2024 Q3) through its anonymous Source Cooperative mirror; the source
   evaluation and batch procedure are in [`ortho-sources.md`](ortho-sources.md) and
-  [ADR-0008](../adr/0008-ortho-imagery-source.md). Mixed 30 m and 120 m tiles are
-  stitched at the finest resolution present and filtered anisotropically. A 9-bit
+  [ADR-0008](../adr/0008-ortho-imagery-source.md). The atlas uses the finest
+  available spacing down to 60 m, so a 30 m input no longer expands the entire
+  192 km resident ring to 30 m. All-120 m rings retain their native size. A 9-bit
   mask records which cells decoded. Each edge bordering a gap feathers to the
   next coarser imagery, rather than dropping the whole inset. At a mixed-resolution
   edge, only the fine side feathers its mip footprint toward the 120 m imagery
-  over the last 9% of the tile; the interior keeps its native detail.
+  over the last 9% of the tile; the interior keeps the atlas detail. The same
+  mipmapped anisotropic atlas serves both the near and polar terrain meshes.
   On the client, one background thread reads and decompresses height tiles and
   stitches the ortho inset; finished work is applied on the main thread. The next
   ring's tiles are prefetched within 8 km of a tile boundary, in the direction of
   travel, so crossing a 64 km boundary does not start a cold read. The last ortho
   texture stays bound until its replacement is ready, including when a request
   has no usable tiles; the texture's world rect still bounds its coverage.
-  The 117 MB texture is created
-  on the loader thread and the main thread only rebinds it.
+  The texture is created on the loader thread and the main thread only rebinds
+  it. The 60 m ceiling limits the RGB image to 29.4 MiB (39.2 MiB including
+  mips, before driver layout); imagery source files are unchanged.
 - **OSM detail:** `tools/mapgen/fetch_osm_tiles.py` fetches 16 km tiles plus a manifest
   from Overpass. `OsmDetail` streams a 3×3 ring and applies near/mid/far LOD: near
   adds roads, hedges, buildings, trees and streams; mid keeps roads/streams; far keeps

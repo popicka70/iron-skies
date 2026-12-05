@@ -1,0 +1,441 @@
+# Era rules for Provence and the Lower Rhône, June 1944 (spec 0010 region R14).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Copied from era/loire.toml and era/lorraine.toml; the key structure is
+# identical (TOML 1.0: inline tables stay on one line) and every deviation is
+# commented below.
+#
+# Playbook §6 and the R14 brief. Provence is a Mediterranean tradition, not a
+# northern-French one: rendered ochre/sienna and cream houses with low-pitch
+# terracotta Roman tile (tuiles canal), stone mas farmhouses with few small
+# openings, perched hill villages (villages perchés), the 4-6 storey port
+# quarters of Marseille and Toulon, and the belle-époque villas and palm-lined
+# boulevards of Nice and Cannes. Roof pitches are 18-25 degrees, not the 40-55
+# of the Loire or Lorraine.
+#
+# Operation Dragoon (15 August 1944) landed at Cavalaire, Saint-Tropez,
+# Sainte-Maxime and Saint-Raphaël/Fréjus and pushed inland through Le Muy; those
+# towns and the Toulon arsenal, Marseille Vieux-Port/Joliette, Marignane and
+# Istres are 1944 fabric and targets. Marseille, Toulon and the landing towns
+# were bombed and rebuilt; their cores stay as stand-ins, like Caen — there is
+# no ruin rule.
+
+region = "provencal"         # era key (year-less), spec 0010 region id is provence-1944
+year = 1944
+palette = "provencal"        # game/assets/structures/palettes/provencal.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The
+# Provençal churches, chapels, castles, mas and the 1944 works are targets.
+# The Toulon arsenal and the naval/port buildings are tagged as `man_made=works`
+# or `military=naval_base`; the huge concrete and stone basins/sheds are kept.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "crane", "mineshaft", "headframe", "blast_furnace", "gasometer",
+]
+military = ["bunker", "naval_base"]   # Toulon arsenal is building=yes + military=naval_base
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (France): 6 storeys. The 3-4 storey Provençal
+# townhouses and the port quarters of Marseille/Toulon are below it; post-war
+# towers go.
+max_levels = 6
+landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+# Industrial landuse is deliberately *not* in this list: the 1944 arsenal, port,
+# railway and river works sit in it. Modern halls there are handled by
+# `modern_halls`.
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R14 2 km boxes: La Castellane, Frais-Vallon, the Marseille
+# Plan d'Aou/La Savine estates and the Nice/Cannes seafront blocks are long
+# `building=apartments|residential|yes` bars with few `building:levels` tags;
+# the old port rows of Marseille, Toulon and Nice are short and tagged `house`
+# or sit inside the city core. The rule is length + modern-use tag + distance
+# from the core.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# City 2,500 m = the playbook radius and covers the 1950s-70s rebuild rings of
+# Marseille, Toulon and Nice; town 300 m keeps the old high street of a
+# Provençal village while the post-war estates around it go (the Normandy
+# figure: a post-war commune's place=town node sits in the new estate).
+core_radius_m = { city = 2500, town = 300 }
+# R19 escape hatch: a long period hangar/works mapped `building=yes` is not a
+# 1960s slab. `aeroway` and the named works are the same escapes as
+# `modern_halls`; absent keys = off.
+keep_tags = ["aeroway", "railway"]
+keep_name_contains = ["Hangar", "Arsenal", "Chantier", "Dock", "Gare", "Entrepôt"]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the Fos-sur-Mer steel/port complex (Haut fourneau 1/2,
+# Usine à chaux, Magasin expédition mer), the Marignane and Nice cargo
+# terminals and the Marseille logistics parks are 3,000-30,000 m²
+# `building=industrial`/`warehouse`. The 1944 arsenal, port and railway works
+# carry `man_made=works`, `railway`, a port landuse or a period name and are
+# protected. The Fos steelworks is *modern*: its halls are named `Haut
+# fourneau` but are not tagged `man_made=blast_furnace`, so the name list below
+# deliberately omits `Usine`/`Haut-fourneau`; they drop by the port circle and
+# by this rule. Absent keys = off.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = ["Arsenal", "Chantier", "Dock", "Gare", "Moulin", "Entrepôt", "Silo", "Tuilerie", "Savonnerie", "Huilerie", "Cimenterie", "Fonderie", "Verrerie"]
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Diagnosed 2 km boxes:
+# * La Castellane / Plan d'Aou (43.367 N, 5.360 E): the 1960s-70s ZUP on the
+#   north-west edge of Marseille; the old Saint-Antoine bastides are kept by
+#   `[keep]` (historic=manor), the post-war bars drop.
+# * Frais-Vallon / La Rose (43.330 N, 5.420 E): the 1960s ZUP in the 13th
+#   arrondissement; the pre-war La Rose core is 1.5 km west and outside.
+# * Fos-sur-Mer steel/port (43.430 N, 4.890 E): the 1970s ArcelorMittal complex
+#   on the Golfe du Lion; the old Fos village is 4 km east and outside.
+# * Sophia-Antipolis (43.620 N, 7.050 E): the 1970s technology park in the
+#   Valbonne/Biot hills; the old villages are 4-5 km away and outside.
+# * Port-Grimaud (43.273 N, 6.582 E): the 1966 canal town on the Golfe de
+#   Saint-Tropez; there is no pre-war core on the site.
+[[drop.post_war_estates.site]]
+name = "Marseille La Castellane / Plan d'Aou"
+lat = 43.3670
+lon = 5.3600
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Marseille Frais-Vallon / La Rose"
+lat = 43.3300
+lon = 5.4200
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Fos-sur-Mer steel and port"
+lat = 43.4300
+lon = 4.8900
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Sophia-Antipolis"
+lat = 43.6200
+lon = 7.0500
+radius_m = 1800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Port-Grimaud"
+lat = 43.2730
+lon = 6.5820
+radius_m = 700
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose post-war terminal/hangar tags are modern (R04's mechanism).
+# The fields existed in 1944: Marignane was the Marseille field, Istres-Le Tubé
+# was a 1930s military airfield (the 1919 Hall Mercure survives by start_date),
+# Hyères-Le Palyvestre was a naval air station, and Nice/Cannes/Avignon were
+# pre-war fields. The circles drop only `aeroway=terminal|hangar` and
+# `building=hangar`; the field, the wartime buildings and the villages inside
+# survive.
+aeroway = ["terminal", "hangar"]
+keep_name_contains = ["Hall Mercure"]
+[[drop.post_war_airports.site]]
+name = "Marseille Provence (Marignane)"
+lat = 43.4360
+lon = 5.2150
+radius_m = 2500
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Istres-Le Tubé"
+lat = 43.5240
+lon = 4.9240
+radius_m = 2000
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Hyères-Le Palyvestre"
+lat = 43.0930
+lon = 6.1450
+radius_m = 2000
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Nice Côte d'Azur"
+lat = 43.6580
+lon = 7.2150
+radius_m = 1800
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Cannes-Mandelieu"
+lat = 43.5420
+lon = 6.9530
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Avignon-Caumont"
+lat = 43.9070
+lon = 4.9020
+radius_m = 1500
+keep_core_m = 0
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Marseille, Toulon and
+# Nice still ran trams in 1944 (playbook §5.3); the modern networks are a
+# stand-in over the old streets. Modern metros are `subway` and stay out of
+# `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The Rhône crossings at Avignon are period or same-site replacements and stay:
+# Pont Saint-Bénézet (medieval, footway), Pont Édouard Daladier (1972 concrete
+# replacement of Arnodin's 1888 cable-stayed bridge on the same piers, the 1944
+# crossing), the 1854/1868/1880/1905/1915 PLM and Villeneuve rail bridges, and
+# the Pont du Royaume (1973 replacement of the Villeneuve-channel crossing).
+# Arles (Pont de Trinquetaille beam and the 1847 rail viaduct), Tarascon/
+# Beaucaire (Pont de Beaucaire and the 1839/1852 rail arches) and the Pont du
+# Gard aqueduct are also period or same-site and stay. The A7/A8 motorway
+# viaducts drop with the motorway road class, and Tarascon's cable-stayed deck
+# drops by structure.
+#
+# The Pont de l'Europe (Avignon) is the one genuinely new crossing: a second
+# line of bridges built 1973-1975 downstream of the historic crossing, with no
+# 1944 predecessor. OSM carries no start_date, so its undated deck ways are
+# listed by id (the inverse of [bridges] keep; absent = off). Way ids are from
+# the pinned PACA extract and must be re-checked on a repin.
+drop_structures = ["cable-stayed", "extradosed"]
+drop = [
+  28210148, 28210151, 28210153, 28210155,   # deck, both river arms
+  807386040, 807386043, 1533951367, 1533951369,
+  1409527356, 1409527357, 1264469559, 1264469560,   # footways
+  799117835, 799117836, 799117837, 799117838,       # approach spans
+]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. Marseille is the metropolis (4,000 m by
+# name); Toulon, Nice, Aix, Avignon, Arles and Cannes get their 19th-century
+# belts; the rank radius stays 2,500 m so the Provençal villages do not swallow
+# their farmland and garigue.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Marseille = 4000, Toulon = 3000, Nice = 3500, "Aix-en-Provence" = 2500, Avignon = 2500, Arles = 2000, Cannes = 2500, Antibes = 2000, Grasse = 2000, "Hyères" = 2000, "Fréjus" = 2000, "Saint-Raphaël" = 2000, Martigues = 2000, "Salon-de-Provence" = 2000, "La Seyne-sur-Mer" = 2000, Menton = 2000, "Saint-Tropez" = 1500, "Sainte-Maxime" = 1500, "Cavalaire-sur-Mer" = 1500 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). Without this the outer suburbs of Marseille, Toulon and
+# Nice classify as rural and render as farmhouse/barn even though the 1975 mask
+# keeps them. Thresholds are R04's clean separation (0.30 town / 0.50 city);
+# only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# The Provençal village house: rendered ochre/cream, low terracotta Roman tile,
+# 2 storeys, 18-25 degrees (playbook §6 Italy/Provence).
+eave_m = 4.8
+roofs = ["hip", "gable", "gable", "flat"]
+pitch = [18, 25]
+
+[archetypes.townhouse]
+# The 3-4 storey port/town block of Marseille, Toulon and Nice: 8-9 m to the
+# eaves, tile or flat roof, tall town windows (palette style 2).
+eave_m = 8.5
+roofs = ["gable", "hip", "flat"]
+pitch = [20, 30]
+
+[archetypes.apartment]
+# Belle-époque and 1930s urban block, and the 1950s reconstruction block: 4-6
+# storeys, flat or low tile roof.
+eave_m = 12.5
+roofs = ["flat", "hip", "gable"]
+pitch = [15, 25]
+
+[archetypes.farmhouse]
+# The mas: long, low, stone or rendered, few small openings, low canal-tile roof.
+eave_m = 4.2
+roofs = ["gable", "hip", "half_hip"]
+pitch = [18, 24]
+
+[archetypes.barn]
+eave_m = 4.8
+roofs = ["gable", "half_hip", "hip"]
+pitch = [18, 26]
+
+[archetypes.shed]
+eave_m = 2.8
+roofs = ["shed", "flat", "gable"]
+pitch = [10, 20]
+
+[archetypes.church]
+# Provençal village churches: stone nave, low tile roof, campanile tower.
+eave_m = 11.0
+roofs = ["gable", "hip"]
+pitch = [25, 35]
+
+[archetypes.chapel]
+eave_m = 6.5
+roofs = ["gable", "hip"]
+pitch = [25, 35]
+
+[archetypes.church_tower]
+# The campanile: a square stone tower with a pyramidal tile cap or flat top.
+eave_m = 22.0
+roofs = ["pyramid", "flat", "spire"]
+pitch = [30, 45]
+
+[archetypes.cathedral]
+eave_m = 22.0
+roofs = ["gable", "hip"]
+pitch = [25, 35]
+
+[archetypes.abbey]
+eave_m = 14.0
+roofs = ["gable", "hip"]
+pitch = [25, 35]
+
+[archetypes.castle]
+eave_m = 10.0
+roofs = ["flat", "hip"]
+pitch = [15, 25]
+
+[archetypes.chateau]
+# The Provençal château/bastide: rendered stone, low hip or mansard tile roof.
+eave_m = 10.0
+roofs = ["hip", "mansard"]
+pitch = [20, 30]
+
+[archetypes.manor]
+# The bastide: a country manor with a low hip roof and deep eaves.
+eave_m = 7.5
+roofs = ["hip", "gable"]
+pitch = [18, 26]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The Toulon arsenal, Marseille port works, the mills and the 1944 cement and
+# soap works: long stone/brick sheds, sawtooth, gable or flat.
+eave_m = 8.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [15, 25]
+
+[archetypes.hangar]
+eave_m = 9.0
+roofs = ["barrel", "gable"]
+pitch = [15, 25]
+
+[archetypes.station]
+eave_m = 7.5
+roofs = ["hip", "gable"]
+pitch = [20, 30]
+
+[archetypes.lighthouse]
+eave_m = 28.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.water_tower]
+eave_m = 16.0
+roofs = ["flat", "pyramid"]
+pitch = [20, 30]
+
+[archetypes.windmill]
+# The Provençal moulin: stone tower with a conical/pyramidal cap.
+eave_m = 9.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.chimney]
+eave_m = 30.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

@@ -1079,6 +1079,98 @@ class EraDefaultsTests(unittest.TestCase):
             net.classify_way({"bridge": "yes", "highway": "motorway"},
                              era, 145174269)[2], "drop:motorway")
 
+    def test_provencal_era_and_palette_cover_the_r14_region(self):
+        # R14's one era/palette covers Provence and the Lower Rhone. The
+        # opt-in tables are the Marseille grands ensembles, the Fos/Sophia/
+        # Port-Grimaud post-war sites and the six airport circles; the tower
+        # and port works escape the slab/hall rules by tag and name.
+        era = sc.load_era("provencal")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "provencal")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertIn("naval_base", era["keep"]["military"])
+        for name in ("Arsenal", "Chantier", "Dock", "Gare"):
+            self.assertIn(name, era["drop"]["modern_halls"]["keep_name_contains"])
+        for name in ("Hangar", "Arsenal", "Chantier", "Dock"):
+            self.assertIn(name, era["drop"]["modern_slabs"]["keep_name_contains"])
+        self.assertIn("aeroway", era["drop"]["modern_slabs"]["keep_tags"])
+        # The Fos steelworks is deliberately *not* protected: `Usine` and
+        # `Haut-fourneau` would keep the post-1965 plant.
+        joined = " ".join(era["drop"]["modern_halls"]["keep_name_contains"])
+        self.assertNotIn("Usine", joined)
+        self.assertNotIn("Haut-fourneau", joined)
+        for table in ("post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Marseille La Castellane / Plan d'Aou",
+                     "Marseille Frais-Vallon / La Rose",
+                     "Fos-sur-Mer steel and port", "Sophia-Antipolis",
+                     "Port-Grimaud"):
+            self.assertIn(site, estates)
+        airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
+        for site in ("Marseille Provence (Marignane)", "Istres-Le Tubé",
+                     "Hyères-Le Palyvestre", "Nice Côte d'Azur",
+                     "Cannes-Mandelieu", "Avignon-Caumont"):
+            self.assertIn(site, airports)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        for name in ("Marseille", "Toulon", "Nice", "Avignon", "Arles",
+                     "Aix-en-Provence", "Cannes", "Grasse", "Hyères"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 1500)
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/provencal.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertGreaterEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_provencal_bridge_drop_list(self):
+        # R14: the Pont de l'Europe at Avignon is a second crossing built
+        # 1973-75 with no 1944 predecessor and no OSM start_date on its deck.
+        # Its ways are listed by id; the period crossings (Daladier's 1972
+        # same-site rebuild, the 1854/1915 rail bridges, Pont du Royaume) stay.
+        era = sc.load_era("provencal")
+        for way_id in (28210153, 28210155, 28210148, 28210151,
+                       807386040, 807386043, 1533951367, 1533951369):
+            self.assertIn(way_id, era["bridges"]["drop"])
+        self.assertEqual(
+            net.classify_way({"bridge": "yes", "highway": "primary"},
+                             era, 28210153)[2], "bridge_drop")
+        # Absent key = off: the same deck is an ordinary primary road.
+        without = copy.deepcopy(era)
+        without["bridges"].pop("drop")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, without, 28210153)
+        self.assertEqual((kind, reason), ("primary", "road"))
+        # A period crossing with no id in the list still keeps itself.
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "secondary",
+             "start_date": "1854"}, era, 1)
+        self.assertEqual((kind, reason), ("secondary", "road"))
+        # Tarascon's cable-stayed deck drops by structure, not by id.
+        self.assertEqual(
+            net.classify_way({"bridge": "yes", "bridge:structure":
+                              "cable-stayed", "highway": "primary"},
+                             era, 16704991)[2], "bridge:cable-stayed")
+
     def test_r16_modern_river_ships_are_dropped(self):
         # Prague/Wrocław/Szczecin map modern cruise ships and botels as
         # `building=ship|boat|houseboat` polygons on the river; the review
