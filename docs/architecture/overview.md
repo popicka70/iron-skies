@@ -57,6 +57,9 @@ decoupled and interpolated.
 
 ## Coordinate systems
 
+The defaults below describe flat mode. [ADR-0014](../adr/0014-round-earth-world.md)
+defines the opt-in round-Earth migration without changing the flat contracts.
+
 - **Simulation:** absolute east-north-up (ENU) double precision, anchored to the
   theatre origin. At 2,000 km the double frame is still sub-millimetre.
 - **Rendering:** Godot world space (float32), relative to a 4 km `RenderOrigin` cell.
