@@ -3657,6 +3657,57 @@ class ExtractOwnershipTests(unittest.TestCase):
         self.assertFalse(notch.contains(notch.centroid))
         self.assertTrue(notch.contains(notch.representative_point()))
 
+    def test_geographic_clip_follows_a_parallel_on_the_ground(self):
+        # R17: a UTM rectangle cannot follow a latitude. The clip is a projected
+        # WGS84 rectangle, so a point on the target parallel is inside even when
+        # its northing differs from the rectangle's south edge by >100 km.
+        from rasterio.warp import transform
+
+        clip = sc.geographic_clip_geometry([24.0, 44.5, 26.0, 45.5])
+        lons, lats = transform("EPSG:4326", sc.CRS, [25.0, 25.0, 25.0],
+                               [44.5, 45.0, 45.8])
+        points = [(x - sc.ORIGIN_EASTING, y - sc.ORIGIN_NORTHING)
+                  for x, y in zip(lons, lats)]
+        self.assertTrue(clip.covers(Polygon([(points[1][0] - 1, points[1][1] - 1),
+                                             (points[1][0] + 1, points[1][1] - 1),
+                                             (points[1][0] + 1, points[1][1] + 1),
+                                             (points[1][0] - 1, points[1][1] + 1)])))
+        self.assertFalse(clip.covers(Polygon([(points[2][0] - 1, points[2][1] - 1),
+                                              (points[2][0] + 1, points[2][1] - 1),
+                                              (points[2][0] + 1, points[2][1] + 1),
+                                              (points[2][0] - 1, points[2][1] + 1)])))
+
+    def test_ownership_clip_is_opt_in_and_intersects_the_outline(self):
+        from rasterio.warp import transform
+
+        centre = transform("EPSG:4326", sc.CRS, [25.0], [45.0])
+        cx, cy = centre[0][0] - sc.ORIGIN_EASTING, centre[1][0] - sc.ORIGIN_NORTHING
+        outline = self.root / "big.poly"
+        write_local_poly(outline, [(cx - 100_000, cy - 100_000),
+                                   (cx + 100_000, cy - 100_000),
+                                   (cx + 100_000, cy + 100_000),
+                                   (cx - 100_000, cy + 100_000)])
+
+        def theatre(config):
+            return sc.Theatre(
+                id="fixture", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+                origin_n=sc.ORIGIN_NORTHING,
+                bounds_m=(cx - 100_000, cy - 100_000,
+                          cx + 100_000, cy + 100_000),
+                tier="A", config=config, lock_path=outline)
+
+        base = {"region": {"ownership": "extracts"}}
+        clipped = {"region": {"ownership": "extracts",
+                              "ownership_clip_deg": [24.0, 44.5, 26.0, 45.5]}}
+        with mock.patch.object(sc, "poly_paths", return_value=[outline]):
+            unclipped = sc.ownership_geometry(theatre(base))
+            area = sc.ownership_geometry(theatre(clipped))
+        self.assertGreater(unclipped.area, area.area)
+        # The clip keeps the centre and removes the northern strip.
+        from shapely.geometry import Point
+        self.assertTrue(area.covers(Point(cx, cy)))
+        self.assertFalse(area.covers(Point(cx, cy + 80_000)))
+
     def test_earlier_bounds_region_reserves_a_cell_but_extracts_region_shares(self):
         bounds = sc.RegionBounds("old", (-8000.0, -8000.0, 8000.0, 8000.0))
         extracts = sc.RegionBounds("new", (-8000.0, -8000.0, 8000.0, 8000.0),
