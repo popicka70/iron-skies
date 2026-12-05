@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.Game.World;
@@ -17,6 +18,9 @@ internal static class GlobeGeodesy
     private const double FalseEast = 500000;
     private const double GridRadius = K0 * A / (1 + N) * (1 + N2 / 4 + N4 / 64 + N6 / 256);
     private static readonly double E = Math.Sqrt(E2);
+    private static readonly double SinMeridian = Math.Sin(Meridian), CosMeridian = Math.Cos(Meridian);
+    private static readonly double MaxLatitudeTangent = Math.Tan(85 * Degrees);
+    private static readonly double MaxLongitudeTangent = Math.Tan(55 * Degrees);
 
     // Sixth-order Krüger series (Karney, Transverse Mercator with an accuracy of a few nanometers).
     private static readonly double[] Alpha =
@@ -123,36 +127,92 @@ internal static class GlobeGeodesy
 
     internal static Geodetic Unproject(double east, double north, double height = 0)
     {
+        var (tau, sh, cx, _, _) = Inverse(east, north, false);
+        return new(Math.Atan(tau), Meridian + Math.Atan2(sh, cx), height);
+    }
+
+    // The inverse series derivative gives grid convergence without a forward
+    // projection. Return its sine/cosine directly for mesh tangent frames.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    internal static Frame GridSurface(double east, double north)
+    {
+        var (tau, sh, cx, sg, cg) = Inverse(east, north, true);
+        double c = 1 / Math.Sqrt(1 + tau * tau), s = tau * c;
+        double invLon = 1 / Math.Sqrt(sh * sh + cx * cx);
+        double sl = (sh * CosMeridian + cx * SinMeridian) * invLon;
+        double cl = (cx * CosMeridian - sh * SinMeridian) * invLon;
+        double r = A / Math.Sqrt(1 - E2 * s * s);
+        Vec3 up = new(c * cl, c * sl, s);
+        Vec3 trueEast = new(-sl, cl, 0), trueNorth = new(-s * cl, -s * sl, c);
+        return new(new(r * c * cl, r * c * sl, r * (1 - E2) * s),
+            trueEast * cg - trueNorth * sg, trueEast * sg + trueNorth * cg, up);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static (double Tau, double Sh, double Cx, double SinGamma, double CosGamma)
+        Inverse(double east, double north, bool tangent)
+    {
         double xi = north / GridRadius, eta = (east - FalseEast) / GridRadius;
         if (!double.IsFinite(xi) || !double.IsFinite(eta) || Math.Abs(xi) > Math.PI / 2 || Math.Abs(eta) > 1)
             throw new ArgumentOutOfRangeException(nameof(east), "Outside extended EPSG:32630 prototype domain.");
         double xi0 = xi, eta0 = eta;
+        var (sin2Xi, cos2Xi) = Math.SinCos(2 * xi);
+        double sinh2Eta = Math.Sinh(2 * eta), cosh2Eta = Math.Sqrt(1 + sinh2Eta * sinh2Eta);
+        double s = sin2Xi, c = cos2Xi, sh = sinh2Eta, ch = cosh2Eta;
+        double real = 1, imag = 0;
         for (int i = 0; i < Beta.Length; i++)
         {
-            int j = 2 * (i + 1);
-            var (s, c) = Math.SinCos(j * xi);
-            xi0 -= Beta[i] * s * Math.Cosh(j * eta);
-            eta0 -= Beta[i] * c * Math.Sinh(j * eta);
+            double b = Beta[i];
+            xi0 -= b * s * ch;
+            eta0 -= b * c * sh;
+            if (tangent)
+            {
+                double derivative = 2 * (i + 1) * b;
+                real -= derivative * c * ch;
+                imag += derivative * s * sh;
+            }
+            (s, c) = (s * cos2Xi + c * sin2Xi, c * cos2Xi - s * sin2Xi);
+            (sh, ch) = (sh * cosh2Eta + ch * sinh2Eta, ch * cosh2Eta + sh * sinh2Eta);
         }
         var (sx, cx) = Math.SinCos(xi0);
-        double sh = Math.Sinh(eta0);
+        sh = Math.Sinh(eta0);
         double taup = sx / Math.Sqrt(sh * sh + cx * cx);
         double tau = taup / (1 - E2);
         for (int i = 0; i < 4; i++)
         {
-            double estimate = ConformalTangent(tau);
-            tau += (taup - estimate) * (1 + (1 - E2) * tau * tau)
+            double estimate = InverseConformalTangent(tau);
+            double correction = (taup - estimate) * (1 + (1 - E2) * tau * tau)
                 / ((1 - E2) * Math.Sqrt(1 + tau * tau) * Math.Sqrt(1 + estimate * estimate));
+            tau += correction;
+            if (Math.Abs(correction) <= 2e-15 * Math.Max(1, Math.Abs(tau)))
+                break;
         }
-        double latitude = Math.Atan(tau), lam = Math.Atan2(sh, cx);
-        CheckGridLatitudeLongitude(latitude, lam);
-        return new(latitude, Meridian + lam, height);
+        if (!(Math.Abs(tau) <= MaxLatitudeTangent && cx > 0 && Math.Abs(sh) <= cx * MaxLongitudeTangent))
+            throw new ArgumentOutOfRangeException(nameof(east), "Outside extended EPSG:32630 prototype domain.");
+        if (!tangent)
+            return (tau, sh, cx, 0, 1);
+        double x = cx * Math.Sqrt(1 + sh * sh), y = sx * sh;
+        double invLength = 1 / Math.Sqrt((x * x + y * y) * (real * real + imag * imag));
+        return (tau, sh, cx, (y * real + x * imag) * invLength, (x * real - y * imag) * invLength);
     }
 
     private static double ConformalTangent(double tau)
     {
         double hypot = Math.Sqrt(1 + tau * tau);
         double sigma = Math.Sinh(E * Math.Atanh(E * tau / hypot));
+        return tau * Math.Sqrt(1 + sigma * sigma) - sigma * hypot;
+    }
+
+    private static double InverseConformalTangent(double tau)
+    {
+        double hypot = Math.Sqrt(1 + tau * tau);
+        double x = E * tau / hypot, x2 = x * x;
+        // For WGS84 |x| <= 0.082 and |y| <= 0.007. The omitted terms
+        // of atanh(x) and sinh(y) are below double precision for sigma.
+        double y = E * x * (1 + x2 * (1.0 / 3 + x2 * (1.0 / 5 + x2 * (1.0 / 7
+            + x2 * (1.0 / 9 + x2 * (1.0 / 11 + x2 / 13))))));
+        double y2 = y * y;
+        double sigma = y * (1 + y2 * (1.0 / 6 + y2 * (1.0 / 120 + y2 / 5040)));
         return tau * Math.Sqrt(1 + sigma * sigma) - sigma * hypot;
     }
 

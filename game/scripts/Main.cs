@@ -494,6 +494,7 @@ public partial class Main : Node3D
     private bool _globe;
     private GlobeFlight? _globeFlight;
     private List<double>? _globeProfileFrames;
+    private long _globeProfileTimestamp;
     private Godot.Environment _environment = null!;
     private DirectionalLight3D? _sun;
     private Color _skyTop = new(0.15f, 0.32f, 0.62f);
@@ -795,7 +796,12 @@ public partial class Main : Node3D
             return;
         }
         if (HasUserFlag("--globe-profile"))
+        {
+            if (DisplayServer.GetName() != "headless")
+                DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+            Engine.MaxFps = 0;
             _globeProfileFrames = new List<double>(2048);
+        }
 
         if (HasUserFlag("--strike") || LaunchConfig.Mission == "strike")
         {
@@ -1156,9 +1162,9 @@ public partial class Main : Node3D
         ResetFlight();
         if (globeTerrainCheck)
         {
-            _terrain.ReportGlobeChunkPlacement();
+            bool pass = _terrain.ReportGlobeChunkPlacement();
             _quitAfterInit = true;
-            GetTree().Quit();
+            GetTree().Quit(pass ? 0 : 1);
             return;
         }
         WarmUp(_definition);
@@ -1932,7 +1938,17 @@ public partial class Main : Node3D
         // ends cleanly (the test flags quit on their own verdict). Default off.
         if (_quitAfterSeconds > 0.0 || _globeProfileFrames is not null)
         {
-            _quitAfterElapsed += delta;
+            double elapsed = delta;
+            if (_globeProfileFrames is not null)
+            {
+                long now = Stopwatch.GetTimestamp();
+                elapsed = _globeProfileTimestamp == 0 ? 0 :
+                    Stopwatch.GetElapsedTime(_globeProfileTimestamp, now).TotalSeconds;
+                _globeProfileTimestamp = now;
+            }
+            _quitAfterElapsed += elapsed;
+            if (_quitAfterElapsed >= 1.0)
+                _globeProfileFrames?.Add(elapsed * 1000);
             if (_quitAfterSeconds > 0 && _quitAfterElapsed >= _quitAfterSeconds)
             {
                 PrintGlobeProfile();
@@ -1941,9 +1957,6 @@ public partial class Main : Node3D
                 GetTree().Quit();
                 return;
             }
-
-            if (_quitAfterElapsed >= 1.0)
-                _globeProfileFrames?.Add(delta * 1000);
         }
 
         // Stream-stall: reset the shared per-frame streaming budget and log the
@@ -2323,14 +2336,19 @@ public partial class Main : Node3D
     {
         if (_globeProfileFrames is not { Count: > 0 } frames)
             return;
-        frames.Sort();
-        double Percentile(double p) => frames[(int)Math.Ceiling(p * frames.Count) - 1];
-        int cells = _structures.MeasuredCells;
-        string cellTimes = cells > 0 ? FormattableString.Invariant(
-            $"loadMean={_structures.CellLoadMilliseconds / cells:F3}ms commitMean={_structures.CellCommitMilliseconds / cells:F3}ms")
+        int cells = _structures.CellLoadSamples.Count;
+        string cellTimes = cells > 0 ?
+            $"load={Percentiles(_structures.CellLoadSamples)} commit={Percentiles(_structures.CellCommitSamples)}"
             : "no completed cell jobs";
         GD.Print(FormattableString.Invariant(
-            $"[globe-profile] frame samples={frames.Count} p50={Percentile(0.5):F3}ms p95={Percentile(0.95):F3}ms cell jobs={cells} {cellTimes}"));
+            $"[globe-profile] elapsed={_quitAfterElapsed:F3}s vsync={DisplayServer.WindowGetVsyncMode()} maxFps={Engine.MaxFps} frame samples={frames.Count} frame={Percentiles(frames)} cell jobs={cells} {cellTimes}"));
+
+        static string Percentiles(List<double> samples)
+        {
+            samples.Sort();
+            double At(double p) => samples[(int)Math.Ceiling(p * samples.Count) - 1];
+            return FormattableString.Invariant($"{At(0.50):F3}/{At(0.95):F3}/{At(0.99):F3}ms");
+        }
     }
 
     private void UpdateHud()
@@ -5340,8 +5358,10 @@ public partial class Main : Node3D
             // Terrain bounce, consistent with the gallery apron. The old
             // near-black ground hemisphere left every underside in shadow and
             // a wing seen edge-on from a low chase angle rendered black.
-            GroundBottomColor = new Color(0.34f, 0.34f, 0.33f),
-            GroundHorizonColor = new Color(0.50f, 0.53f, 0.56f),
+            // The sea tangent is below the camera-local horizontal on a globe;
+            // the procedural sky's ground hemisphere is visible above that tangent.
+            GroundBottomColor = _globe ? _skyHorizon : new Color(0.34f, 0.34f, 0.33f),
+            GroundHorizonColor = _globe ? _skyHorizon : new Color(0.50f, 0.53f, 0.56f),
             SunAngleMax = 30.0f,
             SunCurve = 0.12f,
         };
@@ -5478,16 +5498,19 @@ public partial class Main : Node3D
         {
             SkipBuildings = _structures.IsEnabled,
             SkipRoads = _structures.HasNetwork,
+            SkipWoods = _globe,
+            Globe = _renderOrigin.Globe,
         };
+        if (_globe)
+            _worldRoot.AddChild(_osm);
         _osm.Build(_heightmap, osmPath);
-        _osm.Visible = !_globe;
 
         // Forests (spec 0017) own the trees when a bundle is installed; the legacy
         // OSM cone scatter stays for theatres without one.
-        _forests = new ForestStreamer { Name = "Forests" };
+        _forests = new ForestStreamer { Name = "Forests", Globe = _renderOrigin.Globe };
         if (!HasUserFlag("--no-forest-detail"))
             _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial);
-        _forests.Build(_heightmap, directory, !_globe && !HasUserFlag("--no-forests"));
+        _forests.Build(_heightmap, directory, !HasUserFlag("--no-forests"));
         _worldRoot.AddChild(_forests);
         if (_forests.Enabled)
         {
@@ -5511,10 +5534,9 @@ public partial class Main : Node3D
             _worldRoot.AddChild(clouds);
         }
 
-        var rivers = new RiverNetwork();
+        var rivers = new RiverNetwork { Globe = _renderOrigin.Globe };
         _worldRoot.AddChild(rivers);
-        if (!_globe)
-            rivers.Build(_heightmap, riverData, _terrain.WaterMaterial);
+        rivers.Build(_heightmap, riverData, _terrain.WaterMaterial);
 
         timer.Stop();
         GD.Print($"Terrain: {_heightmap.Width}×{_heightmap.Height} @ {_heightmap.Spacing:0} m, " +

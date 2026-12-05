@@ -123,11 +123,8 @@ public sealed partial class TerrainWorld : Node3D
             _profiledTerrain = carved;
             _inlandMask = waterways.CreateInlandMask();
             _waterwayData = waterways;
-            if (Globe is null)
-            {
-                _waterways = new WaterwayStreamer { Name = "Waterways" };
-                AddChild(_waterways);
-            }
+            _waterways = new WaterwayStreamer { Name = "Waterways", Globe = Globe };
+            AddChild(_waterways);
         }
         _mapSizeMeters = (int)Math.Round(2.0 * map.HalfExtent);
         _mapHalfMeters = map.HalfExtent;
@@ -140,7 +137,7 @@ public sealed partial class TerrainWorld : Node3D
         if (_waterways is not null && _waterwayData is not null)
         {
             _riverMaterial = CreateWaterMaterial();
-            bool useMask = !_legacyFar && DisplayServer.GetName() != "headless";
+            bool useMask = Globe is null && !_legacyFar && DisplayServer.GetName() != "headless";
             if (useMask)
             {
                 _farWater = new FarWaterMask { Name = "FarWaterMask" };
@@ -575,7 +572,7 @@ public sealed partial class TerrainWorld : Node3D
         };
         AddChild(node);
         Globe?.Place(node, east + ChunkSizeMeters / 2.0, north + ChunkSizeMeters / 2.0,
-            ChunkLiftMeters, gridUv: true);
+            gridUv: true, exactMesh: true);
         if (_lodDebug == 1)
             SetChunkLodTint(node, lod);
         _chunks[key] = new Chunk { Node = node, Lod = lod };
@@ -640,12 +637,14 @@ public sealed partial class TerrainWorld : Node3D
     private ArrayMesh BuildGridMesh(
         double originEast, double originNorth, int sizeMeters, int stepMeters)
     {
+        if (Globe is { } globe)
+            return BuildGlobeGrid(globe, originEast, originNorth, sizeMeters, stepMeters);
+
         int quads = sizeMeters / stepMeters;
         int side = quads + 1;
         int vertexCount = side * side;
         var vertices = new Vector3[vertexCount];
         var normals = new Vector3[vertexCount];
-        Vector2[]? gridUv = Globe is null ? null : new Vector2[vertexCount];
         var indices = new int[quads * quads * 6];
 
         for (int j = 0; j < side; j++)
@@ -656,15 +655,7 @@ public sealed partial class TerrainWorld : Node3D
             {
                 double east = originEast + i * (double)stepMeters;
                 double meshHeight = GridVertexHeight(east, north, stepMeters);
-                if (gridUv is not null)
-                {
-                    Vector2 offset = new(i * stepMeters - sizeMeters / 2.0f,
-                        sizeMeters / 2.0f - j * stepMeters);
-                    gridUv[row + i] = offset;
-                    vertices[row + i] = new Vector3(offset.X, (float)meshHeight, offset.Y);
-                }
-                else
-                    vertices[row + i] = new Vector3((float)east, (float)meshHeight, (float)-north);
+                vertices[row + i] = new Vector3((float)east, (float)meshHeight, (float)-north);
 
                 double west = ProfileHeight(east - stepMeters, north, stepMeters, out _);
                 double eastH = ProfileHeight(east + stepMeters, north, stepMeters, out _);
@@ -701,7 +692,6 @@ public sealed partial class TerrainWorld : Node3D
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
-        if (gridUv is not null) arrays[(int)Mesh.ArrayType.TexUV] = gridUv;
         arrays[(int)Mesh.ArrayType.Index] = indices;
 
         var mesh = new ArrayMesh();
@@ -709,15 +699,177 @@ public sealed partial class TerrainWorld : Node3D
         return mesh;
     }
 
-    internal void ReportGlobeChunkPlacement()
+    private const int GlobeEdgeStep = 25;
+
+    private ArrayMesh BuildGlobeGrid(GlobeRender globe, double east, double north, int size, int step)
+    {
+        int quads = size / step, side = quads + 1;
+        double half = size / 2.0;
+        var anchor = globe.UnitAt(east + half, north + half).Basis;
+        var vertices = new List<Vector3>(side * side + 4 * size / GlobeEdgeStep);
+        var normals = new List<Vector3>(vertices.Capacity);
+        var uv = new List<Vector2>(vertices.Capacity);
+        var indices = new List<int>(quads * quads * 6);
+
+        int Add(int x, int z, int sampleStep)
+        {
+            double e = east + x, n = north + z;
+            var surface = globe.SurfaceAt(e, n);
+            double height = GridVertexHeight(e, n, sampleStep) + ChunkLiftMeters;
+            double dx = ProfileHeight(e - sampleStep, n, sampleStep, out _) -
+                ProfileHeight(e + sampleStep, n, sampleStep, out _);
+            double dz = ProfileHeight(e, n + sampleStep, sampleStep, out _) -
+                ProfileHeight(e, n - sampleStep, sampleStep, out _);
+            var normal = new Vector3((float)dx, 2 * sampleStep, (float)dz).Normalized();
+            int index = vertices.Count;
+            vertices.Add(GlobeRender.MeshPosition(anchor, surface, height));
+            normals.Add(GlobeRender.MeshNormal(anchor, surface, normal));
+            uv.Add(new Vector2((float)(x - half), (float)(half - z)));
+            return index;
+        }
+
+        for (int z = 0; z <= quads; z++)
+        for (int x = 0; x <= quads; x++)
+            Add(x * step, z * step, x == 0 || z == 0 || x == quads || z == quads ? GlobeEdgeStep : step);
+
+        void Triangle(int a, int b, int c)
+        {
+            indices.Add(a);
+            indices.Add(b);
+            indices.Add(c);
+        }
+
+        // Only boundary quads fan out. Their perimeter always uses the same
+        // positions, heights and normals, even while the adjacent chunk re-LODs.
+        void Edge(int centre, int a, int b, int x, int z, int dx, int dz, bool split)
+        {
+            if (split)
+            {
+                for (int t = GlobeEdgeStep; t < step; t += GlobeEdgeStep)
+                {
+                    int extra = Add(x + t * dx, z + t * dz, GlobeEdgeStep);
+                    Triangle(centre, a, extra);
+                    a = extra;
+                }
+            }
+            Triangle(centre, a, b);
+        }
+
+        for (int z = 0; z < quads; z++)
+        for (int x = 0; x < quads; x++)
+        {
+            int a = z * side + x, b = a + 1, c = a + side, d = c + 1;
+            if (step == GlobeEdgeStep || (x > 0 && z > 0 && x < quads - 1 && z < quads - 1))
+            {
+                Triangle(a, c, b);
+                Triangle(b, c, d);
+                continue;
+            }
+            int e = x * step, n = z * step;
+            int centre = Add(e + step / 2, n + step / 2, step);
+            Edge(centre, a, c, e, n, 0, 1, x == 0);
+            Edge(centre, c, d, e, n + step, 1, 0, z == quads - 1);
+            Edge(centre, d, b, e + step, n + step, 0, -1, x == quads - 1);
+            Edge(centre, b, a, e + step, n, -1, 0, z == 0);
+        }
+
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = uv.ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+
+    internal bool ReportGlobeChunkPlacement()
     {
         if (Globe is not { } globe)
             throw new InvalidOperationException("Globe chunk report requires --globe.");
         Vector2I key = ChunkCenter(_focus);
-        GlobeCheck.MeasureTerrain(globe,
-            -_mapHalfMeters + Math.Clamp(key.X - 1, 0, _chunksPerAxis - 3) * ChunkSizeMeters,
-            -_mapHalfMeters + Math.Clamp(key.Y - 1, 0, _chunksPerAxis - 3) * ChunkSizeMeters,
-            ChunkSizeMeters, (e, n) => GridVertexHeight(e, n, 25) + ChunkLiftMeters);
+        int size = ChunkSizeMeters, half = size / 2;
+        double east = key.X * size - _mapHalfMeters, north = key.Y * size - _mapHalfMeters;
+        bool pass = true;
+        for (int lod = 0; lod < 4; lod++)
+        {
+            int a = GlobeEdgeStep << lod, b = GlobeEdgeStep << Math.Min(3, lod + 1);
+            double max = 0, total = 0;
+            int count = 0;
+            foreach (bool eastEdge in new[] { true, false })
+            {
+                var left = Edge(east, north, a, eastEdge, half);
+                var right = Edge(east + (eastEdge ? size : 0),
+                    north + (eastEdge ? 0 : size), b, eastEdge, -half);
+                for (int t = -half; t <= half; t += GlobeEdgeStep)
+                {
+                    float gap = left[t].DistanceTo(right[t]);
+                    max = Math.Max(max, gap);
+                    total += gap;
+                    count++;
+                }
+            }
+            GD.Print(FormattableString.Invariant(
+                $"[globe-terrain-check] {a}/{b}m indexed chunk edges max/mean={max * 1000:F3}/{total / count * 1000:F3}mm (n={count})"));
+            pass &= max <= 0.002;
+        }
+        double focusEast = _focus.X, focusNorth = -_focus.Z;
+        double ground = _map.HeightAt(focusEast, focusNorth);
+        GD.Print(FormattableString.Invariant($"[globe-terrain-check] ground={ground:F3}m MSL"));
+        pass &= _farTerrain?.ReportGlobeOverlap(ChunkHeight) == true;
+        if (_waterwayData is { } water)
+            GlobeCheck.MeasureWaterTileEdges(globe, water, focusEast, focusNorth);
+        return GlobeCheck.MeasureMeshProjection(globe, focusEast, focusNorth, ground) && pass;
+
+        float? ChunkHeight(double e, double n)
+        {
+            Vector2I cell = ChunkCenter(new Vector3((float)e, 0, (float)-n));
+            if (!_chunks.TryGetValue(cell, out Chunk? chunk) || chunk.Node.Mesh is not ArrayMesh mesh)
+                return null;
+            var p = new Vector2((float)(e - (cell.X * size - _mapHalfMeters + half)),
+                (float)((cell.Y * size - _mapHalfMeters + half) - n));
+            using var arrays = mesh.SurfaceGetArrays(0);
+            var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            for (int i = 0; i < indices.Length; i += 3)
+            {
+                int a = indices[i], b = indices[i + 1], c = indices[i + 2];
+                Vector2 ab = uv[b] - uv[a], ac = uv[c] - uv[a], ap = p - uv[a];
+                float wB = ap.Cross(ac) / ab.Cross(ac), wC = ab.Cross(ap) / ab.Cross(ac);
+                if (wB >= -1e-5f && wC >= -1e-5f && wB + wC <= 1.00001f)
+                    return (chunk.Node.GlobalTransform * (vertices[a] +
+                        (vertices[b] - vertices[a]) * wB + (vertices[c] - vertices[a]) * wC)).Y;
+            }
+            return null;
+        }
+
+        Dictionary<int, Vector3> Edge(double e, double n, int step, bool eastEdge, int side)
+        {
+            using var mesh = BuildGlobeGrid(globe, e, n, size, step);
+            using var surface = mesh.SurfaceGetArrays(0);
+            var positions = surface[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var offsets = surface[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            var indices = surface[(int)Mesh.ArrayType.Index].AsInt32Array();
+            Transform3D transform = globe.MeshTransform(globe.UnitAt(e + half, n + half).Basis);
+            var points = new Dictionary<int, Vector3>();
+            for (int i = 0; i < indices.Length; i++)
+            {
+                int j = indices[i], k = indices[i % 3 == 2 ? i - 2 : i + 1];
+                float a = eastEdge ? offsets[j].X : -offsets[j].Y;
+                float b = eastEdge ? offsets[k].X : -offsets[k].Y;
+                if (a != side || b != side)
+                    continue;
+                int t = (int)(eastEdge ? offsets[j].Y : offsets[j].X);
+                int u = (int)(eastEdge ? offsets[k].Y : offsets[k].X);
+                if (Math.Abs(t - u) != GlobeEdgeStep)
+                    throw new InvalidOperationException("Unexpected globe boundary segment length.");
+                points[t] = transform * positions[j];
+                points[u] = transform * positions[k];
+            }
+            return points;
+        }
     }
 
     private double GridVertexHeight(double east, double north, int step)
