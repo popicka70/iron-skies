@@ -13,6 +13,7 @@ internal static class GlobeGeodesic
     private const double R = 1 - F;
     private const double B = A * R;
     private const double Ep2 = E2 / (R * R);
+    private static double Atan2(double y, double x) => PreciseAtan2(y, x);
     private static readonly (double Node, double Weight)[] Quadrature =
     {
         (0.1252334085114689, 0.2491470458134028),
@@ -44,8 +45,8 @@ internal static class GlobeGeodesic
         double p2 = swap ? from.Latitude : to.Latitude;
         int latSign = p1 > 0 ? -1 : 1;
         int lonSign = (delta < 0) != swap ? -1 : 1;
-        var (s1, c1) = ReducedLatitude(latSign * p1);
-        var (s2, c2) = ReducedLatitude(latSign * p2);
+        var (s1, c1, n1) = ReducedLatitude(latSign * p1);
+        var (s2, c2, n2) = ReducedLatitude(latSign * p2);
 
         if (lon == 0)
         {
@@ -75,28 +76,48 @@ internal static class GlobeGeodesic
         // shortest branch (sigma2 is northbound). Keep a bracket even in
         // the antipodal region, where Vincenty's fixed point can oscillate.
         double lower = 0, upper = Pi;
-        double cosineDifference = (s1 - s2) * (s1 + s2);
-        double az = 0, final = 0, start = 0, arc = 0, cosSq = 0;
-        for (int i = 0; i < 55; i++)
+        double normalizer = R / (n1 * n2);
+        double sinDifference = normalizer * SinCos(latSign * (p2 - p1)).Sin;
+        double sinSum = normalizer * SinCos(latSign * (p1 + p2)).Sin;
+        double cosineDifference = -sinDifference * sinSum;
+        var (sinLon, cosLon) = SinCos(lon);
+        double az = Atan2(c2 * sinLon, sinDifference + s1 * c2 * (1 - cosLon));
+        if (az <= lower || az >= upper) az = HalfPi;
+        double final = 0, start = 0, arc = 0, cosSq = 0;
+        double previousAz = az, previousResidual = 0;
+        for (int i = 0; i < 64; i++)
         {
-            az = (lower + upper) / 2;
             var (sa, ca) = SinCos(az);
             double sinAlpha0 = c1 * sa;
             double x1 = c1 * ca;
             double x2 = Math.Sqrt(Math.Max(0, x1 * x1 + cosineDifference));
             cosSq = s1 * s1 + x1 * x1;
             start = Atan2(s1, x1);
-            arc = Atan2(Math.Max(0, s2 * x1 - s1 * x2), x1 * x2 + s1 * s2);
+            // Rationalize the sine of a short arc to avoid cancellation
+            // when both reduced latitudes are nearly identical.
+            double denominator = s2 * x1 + s1 * x2;
+            double cross = x1 >= 0 && s2 <= 0 && denominator != 0
+                ? -cosineDifference * cosSq / denominator
+                : s2 * x1 - s1 * x2;
+            cross = Math.Max(0, cross);
+            arc = Atan2(cross, x1 * x2 + s1 * s2);
             final = Atan2(sinAlpha0, x2);
 
             // Cancel the common factor sin(alpha0) in the cross term.
             // This also avoids subtracting two near-equal atan2 results.
-            double omega = Atan2(sinAlpha0 * Math.Max(0, s2 * x1 - s1 * x2),
+            double omega = Atan2(sinAlpha0 * cross,
                 x1 * x2 + sinAlpha0 * sinAlpha0 * s1 * s2);
             double residual = (omega - lon) - LongitudeCorrection(start, arc, sinAlpha0, cosSq);
-            if (residual == 0 || az == lower || az == upper) break;
+            if (residual == 0 || upper - lower < 2e-14 || i == 63) break;
             if (residual < 0) lower = az;
             else upper = az;
+            double next = az - residual * (az - previousAz) / (residual - previousResidual);
+            if (i > 0 && double.IsFinite(next) && Math.Abs(next - az) < 1e-14) break;
+            previousAz = az;
+            previousResidual = residual;
+            // Periodic bisection guarantees shrinking brackets if secant
+            // steps stagnate on one side of a nearly antipodal root.
+            az = i < 12 && next > lower && next < upper ? next : (lower + upper) / 2;
         }
         return Restore(Distance(start, arc, cosSq), az, final);
 
@@ -120,24 +141,33 @@ internal static class GlobeGeodesic
         if (metres == 0)
             return new(from, azimuth);
 
-        var (sb, cb) = ReducedLatitude(from.Latitude);
+        var (sb, cb, _) = ReducedLatitude(from.Latitude);
         var (sa, ca) = SinCos(azimuth);
         double sinAlpha0 = cb * sa, x1 = cb * ca;
         double cosSq = sb * sb + x1 * x1;
         double cosAlpha0 = Math.Sqrt(cosSq);
         double start = Atan2(sb, x1);
-        double whole = Distance(0, Pi, cosSq);
-        double revolutions = Math.Floor(metres / whole);
-        double scaled = (metres % whole) / B, arc = scaled;
+        double revolutions = 0, scaled = metres / B;
+        if (metres >= B * Pi)
+        {
+            double whole = Distance(0, Pi, cosSq);
+            revolutions = Math.Floor(metres / whole);
+            scaled = (metres % whole) / B;
+        }
+        double arc = scaled;
         for (int i = 0; i < 7; i++)
-            arc += scaled - Distance(start, arc, cosSq) / B;
+        {
+            double change = scaled - Distance(start, arc, cosSq) / B;
+            arc += change;
+            if (Math.Abs(change) < 1e-16) break;
+        }
 
         var (s2, c2) = SinCos(start + arc + (revolutions % 2) * Pi);
         double x2 = cosAlpha0 * c2;
         double latitude = Atan2(cosAlpha0 * s2, R * Math.Sqrt(sinAlpha0 * sinAlpha0 + x2 * x2));
         double omega = Atan2(sinAlpha0 * s2, c2) - Atan2(sinAlpha0 * sb, x1);
-        double correction = LongitudeCorrection(start, arc, sinAlpha0, cosSq)
-            + revolutions * LongitudeCorrection(0, Pi, sinAlpha0, cosSq);
+        double correction = LongitudeCorrection(start, arc, sinAlpha0, cosSq);
+        if (revolutions != 0) correction += revolutions * LongitudeCorrection(0, Pi, sinAlpha0, cosSq);
         return new(new Geodetic(latitude, Wrap(from.Longitude + omega - correction), from.Height),
             Atan2(sinAlpha0, x2));
     }
@@ -148,13 +178,13 @@ internal static class GlobeGeodesic
         return angle > Pi ? angle - 2 * Pi : angle < -Pi ? angle + 2 * Pi : angle;
     }
 
-    private static (double Sin, double Cos) ReducedLatitude(double latitude)
+    private static (double Sin, double Cos, double Norm) ReducedLatitude(double latitude)
     {
         var (s, c) = SinCos(latitude);
         c = Math.Max(1e-30, c); // Preserve the limiting meridian at either pole.
         s *= R;
         double length = Math.Sqrt(s * s + c * c);
-        return (s / length, c / length);
+        return (s / length, c / length, length);
     }
 
     private static double Distance(double start, double arc, double cosSq) =>
@@ -166,6 +196,11 @@ internal static class GlobeGeodesic
     private static double Integrate(double start, double arc, double cosSq, bool longitude)
     {
         double half = arc / 2, middle = start + half, sum = 0;
+        if (Math.Abs(arc) < 0.01)
+        {
+            double d = half * 0.5773502691896258;
+            return half * (Sample(middle - d) + Sample(middle + d));
+        }
         foreach (var (node, weight) in Quadrature)
         {
             double d = node * half;

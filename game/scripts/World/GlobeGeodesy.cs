@@ -249,7 +249,9 @@ internal static class GlobeGeodesy
         return (s, c);
     }
 
-    internal static double Atan2(double y, double x)
+    internal static double PreciseAtan2(double y, double x) => Atan2(y, x);
+
+    private static double Atan2(double y, double x)
     {
         if (x == 0 && y == 0) return 0;
         double ax = Math.Abs(x), ay = Math.Abs(y);
