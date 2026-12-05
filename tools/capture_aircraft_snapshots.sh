@@ -14,6 +14,13 @@ OUT="$ROOT/docs/media/aircraft/snapshots"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
+# Isolated Godot user-data (build/tool-profiles/...): the import and the
+# windowed gallery runs must not read or rewrite the developer's settings.cfg.
+# The batch capture is driven entirely by --gallery/--gallery-shot-all, so it
+# never needs saved settings (last aircraft, bindings).
+source "$ROOT/tools/lib/godot_profile.sh"
+isolate_godot_profile capture_aircraft_snapshots
+
 # Godot caches imported GLBs under game/.godot/imported and a plain
 # `godot --path game` run does not notice rebuilt sources. The hero passes
 # rebuilt every GLB without refreshing that cache, so the game rendered the

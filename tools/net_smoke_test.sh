@@ -8,6 +8,14 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
+# Isolated Godot user-data (build/tool-profiles/...): server and clients must
+# not read or rewrite the developer's settings.cfg. The clients' aircraft is
+# passed on the command line (client 2: --aircraft bf109); client 1 asserts
+# the built-in default (spitfire-mk9), which isolation now makes
+# deterministic instead of depending on the owner's saved "last aircraft".
+source "$root/tools/lib/godot_profile.sh"
+isolate_godot_profile net_smoke_test
+
 port="${1:-7799}"
 server_log="$(mktemp)"
 client1_log="$(mktemp)"
