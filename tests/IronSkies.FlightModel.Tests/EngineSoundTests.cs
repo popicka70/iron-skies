@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.Game;
 
@@ -32,8 +33,76 @@ public sealed class EngineSoundTests
                 Assert.NotNull(data[i]);
                 Assert.Equal(plane.EngineUnits[i].IsJet, data[i]!.IsJet);
                 Assert.True(data[i]!.IsJet || data[i]!.DiameterM > 0 || plane.EngineUnits[i].PropellerDiameterM > 0, file);
+                if (!data[i]!.IsJet)
+                {
+                    Assert.True(data[i]!.OutletCount > 0 && data[i]!.OutletDiameterM > 0, file);
+                    Assert.False(string.IsNullOrWhiteSpace(data[i]!.OutletNote), file);
+                }
             }
         }
+    }
+
+    [Theory]
+    [InlineData("spitfire-mk9", 2850, 50, 203.370980, 1129.838777)]
+    [InlineData("bf109-g6", 2760, 35, 155.321467, 796.520341)]
+    public void FlowSetsOutletVelocityAndStrouhalPeak(string id, double rpm, double map,
+        double expectedVelocity, double expectedPeak)
+    {
+        var data = ReadProfile(id)[0]!;
+        double velocity = EngineSynth.OutletVelocity(data, rpm, map, 101325);
+        Assert.Equal(expectedVelocity, velocity, 5);
+        Assert.Equal(expectedPeak, EngineSynth.ExhaustPeakHz(velocity, data.OutletDiameterM), 5);
+    }
+
+    [Fact]
+    public void ExhaustRoarRisesWithLoadAndCabinMufflesIt()
+    {
+        var data = ReadProfile("spitfire-mk9");
+        var low = new EngineSoundInput(2850, 0.2, ManifoldInHg: 23);
+        var high = new EngineSoundInput(2850, 0.7, ManifoldInHg: 50);
+        double highEnergy = RoarEnergy(high);
+        Assert.True(highEnergy > 50 * RoarEnergy(low));
+        Assert.True(highEnergy > 10 * RoarEnergy(high, cockpit: true));
+        Assert.Equal(0, RoarEnergy(high with { Burning = false }));
+
+        double RoarEnergy(EngineSoundInput input, bool cockpit = false)
+        {
+            var with = Render(data, input, cockpit: cockpit);
+            var without = Render(data, input, cockpit: cockpit, roarEnabled: false);
+            return with.Zip(without, (a, b) => (double)(a - b) * (a - b)).Sum();
+        }
+    }
+
+    [Fact]
+    public void TurboMufflesRoarAtEqualFlow()
+    {
+        double stub = EngineSynth.ExhaustGain("stubs", 180, 0.8);
+        double turbo = EngineSynth.ExhaustGain("turbo", 180, 0.8);
+        Assert.InRange(turbo, 0.001, 0.3 * stub);
+    }
+
+    [Fact]
+    public void RoarOffMatchesMerged0020FixedSeed()
+    {
+        var synth = new EngineSynth(ReadProfile("spitfire-mk9"), [3.27], [0], [3000], roarEnabled: false);
+        const int block = EngineSynth.Rate / 60;
+        const double dt = block / (double)EngineSynth.Rate;
+        using var pcm = new MemoryStream();
+        using var writer = new BinaryWriter(pcm);
+        for (int n = 0; n < 4 * 60; n++)
+        {
+            synth.SetEnvironment(85, false, dt);
+            synth.SetEngine(0, new(2850, 0.69, ManifoldInHg: 50), 85, 250, dt);
+            for (int i = 0; i < block; i++)
+            {
+                synth.Next(out float left, out float right);
+                writer.Write((short)System.Math.Round(left * short.MaxValue));
+                writer.Write((short)System.Math.Round(right * short.MaxValue));
+            }
+        }
+        // PCM payload from the unmodified merged 0020 renderer, before adding outlets.
+        Assert.Equal("4BA3BA774A08D639AB9CF0EDB979B0767CF45AFD76AE70B558DB280AE2AEEC11",
+            Convert.ToHexString(SHA256.HashData(pcm.ToArray())));
     }
 
     [Fact]
@@ -99,9 +168,13 @@ public sealed class EngineSoundTests
         Assert.True(Tone(sound, 300) > 10 * Tone(sound, 310));
     }
 
-    private static float[] Render(EngineSoundData?[] data, EngineSoundInput input, double altitude = 0, bool cockpit = false)
+    private static EngineSoundData?[] ReadProfile(string id) => EngineSoundData.Parse(
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "aircraft", id, "aircraft.json")), 1);
+
+    private static float[] Render(EngineSoundData?[] data, EngineSoundInput input, double altitude = 0,
+        bool cockpit = false, bool roarEnabled = true)
     {
-        var synth = new EngineSynth(data, [3.6], [0], [8700]);
+        var synth = new EngineSynth(data, [3.6], [0], [8700], roarEnabled);
         synth.SetEnvironment(0, cockpit, 1);
         synth.SetEngine(0, input, 0, altitude, 1);
         var result = new float[EngineSynth.Rate];

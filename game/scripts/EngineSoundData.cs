@@ -19,6 +19,9 @@ internal sealed class EngineSoundData
     public int[]? FiringOrder { get; init; }
     public double[]? FiringIntervalsDeg { get; init; }
     public string Exhaust { get; init; } = "";
+    public int OutletCount { get; init; }
+    public double OutletDiameterM { get; init; }
+    public string? OutletNote { get; init; }
     public double PropRatio { get; init; }
     public int Blades { get; init; }
     public double DiameterM { get; init; }
@@ -85,6 +88,11 @@ internal sealed class EngineSoundData
             || Blades is < 2 or > 8 || !(DiameterM is >= 0 and <= 8)
             || Exhaust is not ("stubs" or "collector" or "dampers" or "turbo"))
             throw new InvalidDataException("Invalid piston layout, displacement, exhaust or propeller.");
+
+        // Older profiles have no outlet geometry and retain the original piston voice.
+        if ((OutletCount != 0 || OutletDiameterM != 0)
+            && (OutletCount is < 1 or > 24 || !(OutletDiameterM is >= 0.015 and <= 0.30)))
+            throw new InvalidDataException("Invalid exhaust outlet count or equivalent diameter.");
 
         if (FiringOrder is { } order)
         {

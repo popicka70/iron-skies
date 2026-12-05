@@ -4,7 +4,7 @@ namespace IronSkies.Game;
 
 internal readonly record struct EngineSoundInput(
     double Rpm, double Load, double Damage = 0, bool Burning = true,
-    bool Feathered = false, double ShiftM = 0);
+    bool Feathered = false, double ShiftM = 0, double ManifoldInHg = 0);
 
 // Presentation only. The offline renderer links this exact source, without Godot or the flight model.
 internal sealed class EngineSynth
@@ -15,20 +15,53 @@ internal sealed class EngineSynth
     private static readonly double CockpitFilter = LowPass(680);
     private readonly Voice[] _voices;
     private readonly double _level;
+    private readonly bool _limitRoarMix;
     private uint _random = 0x9E3779B9u;
     private double _wind, _windGain, _cabinL, _cabinR, _inside;
 
-    public EngineSynth(EngineSoundData?[] data, double[] diameters, double[] pans, double[] ratedRpms)
+    public EngineSynth(EngineSoundData?[] data, double[] diameters, double[] pans, double[] ratedRpms,
+        bool roarEnabled = true)
     {
         _voices = new Voice[data.Length];
         _level = 0.64 / Math.Sqrt(data.Length);
         for (int i = 0; i < data.Length; i++)
-            _voices[i] = new Voice(data[i], diameters[i], pans[i], ratedRpms[i], i, data.Length);
+        {
+            _voices[i] = new Voice(data[i], diameters[i], pans[i], ratedRpms[i], i, data.Length, roarEnabled);
+            _limitRoarMix |= roarEnabled && data[i] is { IsJet: false, OutletCount: > 0 };
+        }
     }
 
     public static double FiringHz(double rpm, int cylinders) => rpm * cylinders / 120;
     public static double PropHz(double rpm, double ratio, int blades) => RotorHz(rpm * ratio, blades);
     public static double RotorHz(double rpm, int blades) => rpm * blades / 60;
+
+    public static double OutletVelocity(EngineSoundData data, double rpm, double manifoldInHg, double ambientPa)
+    {
+        const double gasConstant = 287.05;
+        double chargeDensity = manifoldInHg * 3386.389 / (gasConstant * 330);
+        double exhaustDensity = ambientPa / (gasConstant * 900);
+        double massFlow = data.DisplacementL * 0.001 * rpm / 120 * 0.85 * chargeDensity;
+        return massFlow / (exhaustDensity * OutletArea(data));
+    }
+
+    public static double ExhaustPeakHz(double velocity, double diameterM) => 0.2 * velocity / diameterM;
+
+    private static double OutletArea(EngineSoundData data) =>
+        Math.PI / 4 * data.OutletCount * data.OutletDiameterM * data.OutletDiameterM;
+
+    public static double ExhaustGain(string exhaust, double velocity, double load)
+    {
+        double u = velocity / 215;
+        double u2 = u * u;
+        double u4 = u2 * u2;
+        double transmission = exhaust switch
+        {
+            "stubs" => 1, "collector" => 0.62, "dampers" => 0.38, "turbo" => 0.24,
+            _ => throw new ArgumentOutOfRangeException(nameof(exhaust), exhaust, "Unknown exhaust kind."),
+        };
+        // Lighthill U^8 power (U^4 pressure), with a soft ceiling outside the subsonic fit.
+        return 0.43 * transmission * (0.36 + 0.64 * load) * u4 / Math.Sqrt(1 + u4 * u4);
+    }
 
     public static double TipMach(double rpm, double ratio, double diameter, double speed, double soundSpeed)
     {
@@ -53,14 +86,24 @@ internal sealed class EngineSynth
         double r = l;
         foreach (var voice in _voices)
         {
-            double sample = voice.Next() * _level;
+            double sample = voice.Next(_inside) * _level;
             l += sample * voice.Left;
             r += sample * voice.Right;
         }
         _cabinL += CockpitFilter * (l - _cabinL);
         _cabinR += CockpitFilter * (r - _cabinR);
-        left = (float)Math.Clamp(l + _inside * (0.7 * _cabinL - 0.87 * l), -1, 1);
-        right = (float)Math.Clamp(r + _inside * (0.7 * _cabinR - 0.87 * r), -1, 1);
+        l += _inside * (0.7 * _cabinL - 0.87 * l);
+        r += _inside * (0.7 * _cabinR - 0.87 * r);
+        left = (float)(_limitRoarMix ? LimitPeak(l) : Math.Clamp(l, -1, 1));
+        right = (float)(_limitRoarMix ? LimitPeak(r) : Math.Clamp(r, -1, 1));
+    }
+
+    // Preserve ordinary levels; soften rare summed blowdown peaks instead of hard-clipping them.
+    private static double LimitPeak(double sample)
+    {
+        const double knee = 0.8;
+        double over = Math.Abs(sample) - knee;
+        return over <= 0 ? sample : Math.CopySign(knee + (1 - knee) * over / (1 - knee + over), sample);
     }
 
     private sealed class Voice
@@ -69,7 +112,12 @@ internal sealed class EngineSynth
         private readonly float[]? _soft, _hard;
         private readonly double _diameter, _ratedRpm, _detune, _size, _exhaust, _resonance, _radius2, _feed;
         private readonly bool _exposedTwinRow, _isJet;
+        private readonly bool _hasRoar;
+        private readonly double _blowdown, _roarAreaScale;
         private uint _random;
+        private uint _roarRandom;
+        private double _map, _roarB, _roarA1, _roarA2, _roarZ1, _roarZ2, _roarGain;
+        private double _roarTail, _roarTailStep;
         private double _cycle, _prop, _rotor, _rotor2, _shaft;
         private double _cycleStep, _propStep, _rotorStep, _rotorStep2, _shaftStep;
         private double _rpm, _load, _burn, _rotorGain, _rotorGain2, _pistonGain, _propGain, _rasp;
@@ -81,7 +129,8 @@ internal sealed class EngineSynth
         public double Left { get; }
         public double Right { get; }
 
-        public Voice(EngineSoundData? data, double diameter, double pan, double ratedRpm, int index, int count)
+        public Voice(EngineSoundData? data, double diameter, double pan, double ratedRpm, int index, int count,
+            bool roarEnabled)
         {
             _data = data;
             _isJet = data is { IsJet: true };
@@ -97,6 +146,17 @@ internal sealed class EngineSynth
                 return;
 
             (_soft, _hard) = BuildPulses(data);
+            _hasRoar = roarEnabled && data.OutletCount > 0;
+            if (_hasRoar)
+            {
+                _roarRandom = unchecked(0xC2B2AE35u + 0x85EBCA77u * (uint)index);
+                _roarAreaScale = Math.Sqrt(OutletArea(data) / 0.012);
+                _blowdown = data.Exhaust switch
+                {
+                    "stubs" => data.Layout.StartsWith("radial", StringComparison.Ordinal) ? 1.05 : 1.85,
+                    "collector" => 0.55, "dampers" => 0.38, _ => 0.18,
+                };
+            }
             _size = Math.Clamp(Math.Sqrt(data.DisplacementL / 27), 0.65, 1.55);
             _exposedTwinRow = data.Layout is "radial14" or "radial18" && data.Exhaust == "stubs";
             var (formant, decay, exhaust) = data.Exhaust switch
@@ -147,6 +207,25 @@ internal sealed class EngineSynth
             _cycleStep = revs / (2 * Rate);
             _propStep = PropHz(_rpm, d.PropRatio, d.Blades) / Rate;
             double soundSpeed = Math.Sqrt(401.9 * Math.Max(216.65, 288.15 - 0.0065 * altitude));
+            if (_hasRoar)
+            {
+                _map += (Math.Max(0, input.ManifoldInHg) - _map) * mix;
+                double ambientPa = 101325 * Math.Pow((soundSpeed * soundSpeed / 401.9) / 288.15, 5.256);
+                double velocity = OutletVelocity(d, _rpm, _map, ambientPa);
+                double hz = Math.Clamp(ExhaustPeakHz(velocity, d.OutletDiameterM), 30, 0.18 * Rate);
+                double warped = Math.Tan(Math.PI * hz / Rate);
+                // Q = 0.5, then one pole above the hump to roll off fine scales.
+                // Pre-compensate the band centre so the cascade peaks at the Strouhal frequency.
+                const double tailRatio = 1.65;
+                double centre = warped * Math.Sqrt(1 + 2 / (tailRatio * tailRatio));
+                double pole = (1 - centre) / (1 + centre);
+                _roarA1 = -2 * pole;
+                _roarA2 = pole * pole;
+                _roarB = (1 - _roarA2) / 2;
+                _roarTailStep = tailRatio * warped / (1 + tailRatio * warped);
+                _roarGain = _burn * _roarAreaScale * ExhaustGain(d.Exhaust, velocity, _load)
+                    * Math.Sqrt(3 / _roarB); // Normalise the bandpass before the upper roll-off.
+            }
             double mach = TipMach(_rpm, d.PropRatio, _diameter, speed, soundSpeed);
             _rasp = Math.Clamp((mach - 0.73) / 0.23, 0, 1);
             _propGain = running * (input.Feathered ? 0.115 : 1)
@@ -193,7 +272,7 @@ internal sealed class EngineSynth
             _initialised = true;
         }
 
-        public double Next()
+        public double Next(double inside)
         {
             if (!_initialised)
                 return 0;
@@ -222,7 +301,8 @@ internal sealed class EngineSynth
             _cycle = Wrap(_cycle + _cycleStep);
             _prop = Wrap(_prop + _propStep);
             double soft = Lookup(_soft!, _cycle);
-            double pulse = soft + _color * (Lookup(_hard!, _cycle) - soft);
+            double hard = Lookup(_hard!, _cycle);
+            double pulse = soft + _color * (hard - soft);
             pulse *= _pistonGain * (1 + _load * 0.04 * white);
             _afterfire *= 0.99990;
             if (_afterfire > 0.035 && white > 0.9985)
@@ -242,9 +322,21 @@ internal sealed class EngineSynth
             double p5 = twoCos * p4 - p3;
             double prop = p1 + _second * p2 + (0.16 + 0.30 * _rasp) * p3
                 + (0.25 * _second + 0.16 * _rasp) * p4 + 0.13 * _rasp * p5;
-            return _propGain * prop + (1 - _exhaust) * pulse + 0.24 * _exhaust * resonated
+            double tone = _propGain * prop + (1 - _exhaust) * pulse + 0.24 * _exhaust * resonated
                 + _band * noiseBand * (0.88 + 0.12 * p1)
                 + _edge * (0.75 * noiseBand + 0.21 * white) * (0.65 + Math.Abs(pulse)) + whine;
+            if (!_hasRoar)
+                return tone;
+
+            double drive = _roarB * Noise(ref _roarRandom);
+            double band = drive + _roarZ1;
+            _roarZ1 = _roarZ2 - _roarA1 * band;
+            _roarZ2 = -drive - _roarA2 * band;
+            double coloured = _roarTail + _roarTailStep * (band - _roarTail);
+            _roarTail = 2 * coloured - _roarTail;
+            // The same per-cylinder blowdown timing as the tonal pulse; the cabin path
+            // then low-passes this mix, with less direct exhaust reaching it in the first place.
+            return tone + coloured * _roarGain * (1 + _blowdown * hard) * (1 - 0.62 * inside);
         }
 
         private static (float[], float[]) BuildPulses(EngineSoundData d)

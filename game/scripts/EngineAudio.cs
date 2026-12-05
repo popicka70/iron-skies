@@ -48,7 +48,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
 
     private uint _noiseState = 0x9E3779B9u;
 
-    public void Configure(AircraftDefinition aircraft, bool legacy)
+    public void Configure(AircraftDefinition aircraft, bool legacy, bool roarOff)
     {
         _synth = null;
         _haveInputs = false;
@@ -82,7 +82,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             _soundData = data;
             _shiftAltitudes = shifts;
             _buffer = new Vector2[4096];
-            _synth = new EngineSynth(data, diameters, pans, ratedRpms);
+            _synth = new EngineSynth(data, diameters, pans, ratedRpms, roarEnabled: !roarOff);
         }
         catch (Exception error) when (error is JsonException or InvalidDataException or InvalidOperationException)
         {
@@ -119,13 +119,14 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             {
                 var engine = _engines![i];
                 double maxMap = Math.Max(engine.MaxManifoldPressureInHg, engine.TakeoffManifoldPressureInHg);
+                double manifold = sim.EngineManifoldPressureAt(i);
                 double load = maxMap > 12 && _soundData![i] is { IsJet: false }
-                    ? Math.Clamp((sim.EngineManifoldPressureAt(i) - 12) / (maxMap - 12), 0, 1)
+                    ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
                     : throttle;
                 bool burning = !sim.EngineFailedAt(i) && !sim.EngineFlamedOutAt(i)
                     && !sim.EngineWindmillingAt(i) && sim.State.FuelKg > 0;
                 inputs[i] = new EngineSoundInput(sim.EngineRpmAt(i), load, sim.Damage.EngineDamageAt(i),
-                    burning, sim.EngineFeatheredAt(i), _shiftAltitudes![i]);
+                    burning, sim.EngineFeatheredAt(i), _shiftAltitudes![i], manifold);
             }
             _haveInputs = true;
             return;

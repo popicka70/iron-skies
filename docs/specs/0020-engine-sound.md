@@ -13,7 +13,9 @@ sound as RPM, load, and camera view change.
 
 All 26 flyable types define `engineSound` in `aircraft.json`. `EngineAudio.cs`
 feeds the same managed `EngineSynth.cs` used by the offline renderer, with one
-voice per installed engine and cockpit/chase filtering.
+voice per installed engine and cockpit/chase filtering. Piston profiles include
+outlet geometry for the flow-driven exhaust roar; `--engine-roar-off` bypasses
+that layer while `--legacy-engine-audio` selects the original generic generator.
 
 ## Requirements and constraints
 
@@ -24,6 +26,7 @@ without audio data and for A/B comparisons. No recordings in the game package.
 
 1. [x] Wire a parameterised synthesiser into both player modes.
 2. [x] Populate the roster and validate it with an offline renderer and real references.
+3. [x] Add pulse-modulated, flow-driven piston exhaust roar and validate it against the same references.
 
 ## Acceptance and verification
 
@@ -32,6 +35,8 @@ Run `dotnet test --filter FullyQualifiedName~EngineSoundTests` and
 records the offline renderer, 52 sweeps, six reference comparisons and CPU measurements.
 All 10 gates passed at `5aed362`: 758 .NET tests, 469 Python tests and all take-off
 goldens. The Spitfire IX remained at 612 m with hash `CA807B7A96EA1777`.
+All 10 gates also passed at `6d91fb1`: 763 .NET tests, 473 Python tests and all
+take-off goldens, including the same Spitfire IX distance and hash.
 
 ## Risks / decisions
 
@@ -51,3 +56,4 @@ A licensed authentic Jumo 004 recording would be needed to validate its rotor or
 - 2026-12-05 (`995910c`, `ac7d643`) — authored all 26 profiles and added offline verification.
 - 2026-12-05 (`44f18a7`) — calibrated to six open references and batched playback.
 - 2026-12-05 (`5aed362`) — added the in-repo comparison and passed all local gates.
+- 2026-12-05 (`6d91fb1`) — added piston exhaust roar and 0020 A/B; both spectral bands improved on all five piston references.
