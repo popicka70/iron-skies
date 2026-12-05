@@ -80,7 +80,10 @@ attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2
 # change, so earlier packs are byte-identical.
 [water]
 drop_reservoirs = true
-keep_reservoir_names = []
+# The Fala hydroelectric reservoir on the Drava (Maribor) was impounded in 1918
+# and is 1944 water; the modern Drava chain downstream (Mariborski otok 1948,
+# Zlatoličje 1969, Formin 1978, Vrhovo 1994) is post-war and drops.
+keep_reservoir_names = ["Fala", "Falski"]
 exclude_names = [
   "Jablaničko", "Jablaničko jezero", "Jablanicko",
   "Buško", "Buško Blato", "Busko",
