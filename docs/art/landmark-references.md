@@ -550,3 +550,116 @@ only; the precinct filter also removes the hidden generic building obstacles.
 | Strasbourg, 10 km | ![Before](../media/structures/vis-strasbourg-cathedral-10km-before.jpg) | ![After](../media/structures/vis-strasbourg-cathedral-10km-after.jpg) |
 | Strasbourg, 20 km | ![Before](../media/structures/vis-strasbourg-cathedral-20km-before.jpg) | ![After](../media/structures/vis-strasbourg-cathedral-20km-after.jpg) |
 | Dover precinct, 750 m | ![Before](../media/structures/vis-dover-castle-0.75km-before.jpg) | ![After](../media/structures/vis-dover-castle-0.75km-after.jpg) |
+### Czechia: R16a (1944)
+
+The Czech placements use the 2026-12-01 pinned Geofabrik extract (OpenStreetMap,
+ODbL 1.0). The Blender builders produce original, colour-only PBR meshes under
+CC BY 4.0. No photograph, scan, or texture is embedded. Modern heritage and
+tourism pages below are references for facts, not sources of artwork. Pigments
+are material-based estimates, not sampled colours or wartime paint surveys.
+
+| Ensemble | Period, dimensions and design references |
+| --- | --- |
+| Prague Castle, St Vitus and St George | Antonín Podlaha and Kamil Hilbert, [*Metropolitní chrám sv. Víta*](https://archive.org/details/metropolitnchrm00hilbgoog) (1906, public domain), for the earlier fabric, supplemented by the [Castle Administration's history](https://www.hrad.cz/cs/prazsky-hrad-pro-navstevniky/navstevnicke-objekty/katedrala-sv.-vita-10262) for the 1929 completion and the Baroque south cap. [Structurae](https://structurae.net/en/structures/saint-vitus-cathedral) lists the 124 × 60 m plan and 82 m west spires; this model uses the brief's 96.6 m south cap. The [Castle's courtyard chronology](https://prague.eu/en/objevujte/prague-castle-prazsky-hrad/) and [Jüttner-era plans in the Prague geoportal](https://geoportalpraha.cz/en/data-and-services/articles-and-projects/archivni-plany) distinguish the palace ranges from gardens. [Praha stověžatá](https://virtualni.praha.eu/towers/basilica-of-st-george-at-the-prague-castle) documents St George's unequal, approximately 41 m Romanesque towers and Baroque front. |
+| Charles Bridge gates | Photoglob, [Old Town tower](https://www.loc.gov/item/2017659156/) and [Lesser Town towers](https://www.loc.gov/item/2017659159/), c.1890–1906 (public-domain shape references). Prague City Tourism: [16-vault sandstone bridge, 515.76 × 9.5 m](https://prague.eu/en/objevujte/charles-bridge-karluv-most/), [47 m Old Town tower](https://prague.eu/en/objevujte/old-town-bridge-tower-staromestska-mostecka-vez/), and [43.5 m Lesser Town tower before finials](https://prague.eu/en/objevujte/lesser-town-bridge-towers-malostranske-mostecke-veze/). The Gothic tower, Judith's lower Renaissance-roofed tower and the opening between them are original meshwork. |
+| Old Town Square | Nelly Erichsen, [Old Town Square](https://commons.wikimedia.org/wiki/File:Story_of_Prague_(1920),_Old_Town_Square.jpg), in Francis Lützow, *The Story of Prague* (1920 edition, public domain), for the tower clocks, roof and paired Týn crowns. Prague City Tourism documents [Týn's roughly 80 m uneven pair](https://prague.eu/en/objevujte/church-of-our-lady-before-tyn-chram-matky-bozi-pred-tynem/) and [the hall wing lost in May 1945](https://prague.eu/en/objevujte/old-town-hall-with-astronomical-clock-staromestska-radnice-s-orlojem/). The Gothic Revival wing is massed as intact in 1944; its plan and façade detail are approximate. |
+| Vyšehrad | [National Cultural Monument Vyšehrad](https://praha-vysehrad.cz/en/buildings-and-places/basilica/): Mocker's Gothic Revival rebuild and 58 m early twentieth-century spires. The ridge geometry comes from the height tiles; an authored brick wall follows the river-facing section of `way/8888301`, not the entire citadel. |
+| Brno | [Brno Architecture Manual](https://www.bam.brno.cz/en/object/b009-renovation-of-the-cathedral-of-sts-peter-and-paul) places Kirstein's Petrov spires at the sides of the presbytery, not on the west façade ([84 m](https://www.wikiwand.com/en/Cathedral_of_St._Peter_and_Paul,_Brno)). [Brno City Museum](https://poznejte.spilberk.cz/cs/point/a4) identifies Špilberk's 1939–41 alterations; massing is the barracks and ramparts, without the demolished courtyard well house or Walldorf chapel. |
+| Plzeň | [Visit Plzeň](https://www.visitplzen.eu/en/visit-pilsen/pilsen-old-town/st-bartholomews-cathedral/): the 102.26 m north tower and uncompleted south tower. The Škoda works retain the generic ensemble; the checked industrial-core window (13.346–13.364° E, 49.736–49.748° N) already contains 67 industrial boxes, an industrial extruded mesh and six chimney records, with flat, sawtooth and barrel roof massing. This is not a hall-by-hall historical reconstruction. |
+| Karlštejn, Kutná Hora, Olomouc | [National Heritage Institute, Karlštejn](https://update.hrad-karlstejn.cz/cs/o-hradu/historie): Mocker's late nineteenth-century appearance, stepped courts and 60 m Great Tower. Andreas Groll's [1856 view](https://sammlung.wienmuseum.at/en/object/977985/) (Wien Museum, CC0) is a pre-completion shape reference for the St Barbara site, **not** a reference for the three roofs in the [1905-completed state](https://culturalheritageonline.com/places/st-barbaras-church-kutna-hora/). [Olomouc Tourism](https://tourism.olomouc.eu/en/mista/katedrala-sv-vaclava/) records St Wenceslas's twin west front and 100.65 m south tower. |
+
+**Bridge ownership.** Charles Bridge's OSM walks (`way/132415117`, `way/4053134`)
+and `man_made=bridge` area (`way/119016167`) are not registered as a
+bridge-replacing landmark. The catalogue adds two `belfry` assets at the
+gates only; their precincts mask the duplicate generic tower stock, not the
+network. Deck, piers and collision remain the existing network geometry,
+not an authored reconstruction of the 16 historic arches.
+In cell `(525, 119)` all 597 decoded line records are identical to the
+pre-landmark bundle. Four bridge segments near the gate-to-gate axis are
+4.5 m wide (two stone-arch, two viaduct); neither gate claims a bridge way.
+
+#### Meshes and placement
+
+`tools/blender/landmarks/check_fit.py` measures the full LOD0 plan against each
+placement ring. Δ is the east/north centroid difference in metres; footing is
+the deepest authored point below the grade, including retaining walls. The 14
+GLBs total 41,299,752 bytes, with zero textures and no importer-generated LODs.
+
+| Asset | LOD0 / LOD1 / LOD2 tris | GLB bytes | IoU / Δ (m) | Footing (m) |
+| --- | ---: | ---: | --- | ---: |
+| Prague Castle | 122,764 / 12,608 / 6,020 | 8,263,036 | .3966 / +15.313, +1.996 | 38 |
+| St Vitus | 66,838 / 27,880 / 10,723 | 5,901,080 | .9126 / −.819, −1.039 | 11 |
+| St George | 8,359 / 5,763 / 3,533 | 957,124 | .8962 / −.594, −.422 | 6 |
+| Old Town Bridge Tower | 4,306 / 2,550 / 1,692 | 465,240 | .8808 / −.016, +.151 | 9 |
+| Lesser Town Bridge Towers | 4,707 / 2,803 / 1,835 | 510,048 | .4006 / +1.867, −9.251 | 9 |
+| Týn | 36,687 / 15,405 / 6,294 | 3,111,764 | .9086 / +.915, +.495 | 8 |
+| Old Town Hall | 19,036 / 6,848 / 4,286 | 1,642,148 | .6011 / +5.728, +15.584 | 6 |
+| Vyšehrad | 34,272 / 14,590 / 5,769 | 2,895,784 | .7365 / −16.684, −.277 | 27 |
+| Špilberk | 28,322 / 3,078 / 1,858 | 1,803,936 | .2549 / −6.130, −.848 | 36 |
+| Petrov | 40,548 / 17,238 / 6,805 | 3,651,892 | .8184 / +.536, −1.555 | 15 |
+| St Bartholomew | 21,504 / 8,114 / 4,383 | 1,817,032 | .9007 / −.260, +.070 | 5 |
+| Karlštejn | 18,363 / 3,607 / 1,539 | 1,272,240 | .1653 / +7.204, −57.108 | 55 |
+| St Barbara | 49,412 / 19,908 / 5,336 | 4,198,396 | .9572 / −.441, −.188 | 10 |
+| St Wenceslas | 53,521 / 22,769 / 9,023 | 4,810,032 | .9074 / −.373, +.482 | 10 |
+
+The Czech castle rings for Prague and Špilberk enclose open land, earthworks
+and courts rather than just masonry. St Vitus and St George are independently
+measured and do not count toward the palace-range area. The palace ranges use
+weathered clay roofs, a separate Vladislav Hall roofline and stepped garden
+walls; these do not reconstruct individual garden beds. Karlštejn uses the
+Great Tower as its placement frame, but includes the downhill range, Marian
+Tower and well tower. The Lesser Town ring excludes Judith's Tower and the
+linking gate; the present-day hall ring excludes the 1945 loss. Vyšehrad and
+Petrov include wall runs outside their church outlines; Petrov additionally
+simplifies the choir's stepped chapels. The seven sub-.85 scores are not passes.
+
+The precincts follow the modeled closes, gates, terraces and ramparts. They
+keep lawns, gardens and ordinary city roofs outside the authored sites where
+possible. The client and dedicated server use the same precinct polygons to
+remove the corresponding generic obstacles; existing landmark hulls remain
+procedural and do not become per-triangle collision meshes.
+
+In a cold-start Prague probe, changing only the St Vitus model ID to a
+nonexistent GLB reduced both visual and obstacle precinct counts from 34 to 33.
+Godot reported the missing model and built the cathedral recipe (952 near
+and 193 coarse triangles). The Python absent-model fixture also verifies
+that the generator's procedural output is byte-identical.
+
+#### In-engine review
+
+The 1280×720 JPEGs (quality 82) use a fixed 70° camera, calm weather, 100 km
+visibility and a wings-level air start. Distances are horizontal camera offsets.
+
+| Site | Front (~300 m) | Reverse (~300 m) |
+| --- | --- | --- |
+| Prague Castle | [River side](../media/structures/cz-prague-castle-front.jpg): palace ranges, tall Vladislav Hall windows and stepped retaining walls. The open ground between the walls is still too bare. | [North](../media/structures/cz-prague-castle-reverse.jpg): long ridge, Powder Tower and river beyond; the cathedral is shadowed and the rear palace ranges are simplified. |
+| St Vitus | [West](../media/structures/cz-prague-st-vitus-front.jpg): rose window and paired spires are clear above the palace roofs. | [South](../media/structures/cz-prague-st-vitus-reverse.jpg): the capped south tower and dark choir separate from the clay roofs; the foreground ranges screen the base. |
+| St George | [West oblique](../media/structures/cz-prague-st-george-front.jpg): the red Baroque front and pale towers read past St Vitus from above. | [East oblique](../media/structures/cz-prague-st-george-reverse.jpg): the twin tower tops sit behind the palace ranges; lower masonry is screened by nearby roofs. |
+| Old Town Bridge Tower | [From the deck](../media/structures/cz-charles-bridge-old-town-tower-front.jpg): the network deck leads toward the open gate; it is markedly narrower than the historic deck. | [From Old Town](../media/structures/cz-charles-bridge-old-town-tower-reverse.jpg): the tower meets a dense roofscape that partly hides its landward face. |
+| Lesser Town Bridge Towers | [From the deck](../media/structures/cz-charles-bridge-lesser-town-tower-front.jpg): two unequal roofs at the west approach; the bridge does not run into the tall tower. | [From Lesser Town](../media/structures/cz-charles-bridge-lesser-town-tower-reverse.jpg): the tower pair is set into the street, with adjacent roofs obscuring lower details. |
+| Týn Church | [Square side](../media/structures/cz-prague-tyn-front.jpg): paired pinnacled spires and the west gable over the houses along the square. | [Choir side](../media/structures/cz-prague-tyn-reverse.jpg): the long dark nave and spires read above a crowded foreground. |
+| Old Town Hall | [South](../media/structures/cz-prague-old-town-hall-front.jpg): the clock tower stands beside the square, with Týn across it. | [North](../media/structures/cz-prague-old-town-hall-reverse.jpg): the intact east wing projects into the square beside the tower; neighboring roofs hide the lowest floor. |
+| Vyšehrad | [River approach](../media/structures/cz-vysehrad-basilica-front.jpg): the twin spires and rampart identify the site above the Vltava bend; the slope is smooth rather than rocky. | [Inland](../media/structures/cz-vysehrad-basilica-reverse.jpg): the apse and tower pair sit against the river; the open grounds are simplified. |
+| Brno Petrov | [West](../media/structures/cz-brno-petrov-front.jpg): pale twin spires over the hill and surrounding roofs. | [South oblique](../media/structures/cz-brno-petrov-reverse.jpg): choir and spires separate; the foreground street fronts mask some of the retaining wall. |
+| Špilberk | [South](../media/structures/cz-spilberk-castle-front.jpg): low palace mass and angular bastions on the broad hill. | [North](../media/structures/cz-spilberk-castle-reverse.jpg): the return of the bastion and enclosing walls read, but the hill has sparse vegetation. |
+| Plzeň St Bartholomew | [West](../media/structures/cz-plzen-st-bartholomew-front.jpg): a single narrow spire rises well above the square. | [East](../media/structures/cz-plzen-st-bartholomew-reverse.jpg): the choir and roof read against the open square; the shaft is shaded. |
+| Karlštejn | [Downhill](../media/structures/cz-karlstejn-castle-front.jpg): the Great Tower and stepped ranges appear between trees. | [Across the valley](../media/structures/cz-karlstejn-castle-reverse.jpg): the two upper masses read separately; woodland still screens much of the lower approach. |
+| Kutná Hora St Barbara | [Valley side](../media/structures/cz-kutna-hora-st-barbara-front.jpg): the tent roofs and buttressed choir read over the foreground canopy. | [Town side](../media/structures/cz-kutna-hora-st-barbara-reverse.jpg): the three crests separate from the woodland; the adjacent generic range is blocky. |
+| Olomouc St Wenceslas | [West oblique](../media/structures/cz-olomouc-st-wenceslas-front.jpg): the twin front and the taller south spire stand above the city. | [South oblique](../media/structures/cz-olomouc-st-wenceslas-reverse.jpg): the tall spire and tracery are distinct, with nearby roofs covering part of the base. |
+
+On the [whole bridge from downstream](../media/structures/cz-charles-bridge-front.jpg),
+the pale network deck crosses between the tower sites; the
+[upstream reverse](../media/structures/cz-charles-bridge-reverse.jpg) shows the
+narrow deck against dark water and the two built-up banks.
+
+The [1.1 km pass](../media/structures/cz-prague-castle-1km.jpg) shows the
+palace ridge above the river and the cathedral's unequal crowns against the
+sky. At [10 km](../media/structures/cz-prague-castle-10km.jpg) the central
+roof mass blends with Prague; the crowns are not reliably distinct. At
+[20 km](../media/structures/cz-prague-castle-20km.jpg) the Vltava valley reads
+but the castle is not a reliable visual fix. Both authored models were built
+on cold starts at those distances. Alternative approaches screened them
+behind hills and canopy; enlarging a JPEG crop did not make the result a pass
+at normal framing. Poses (bearing toward the ridge, camera MSL): 310°/272 m,
+275°/570 m and 350°/480 m; aim at east 1,049,625.955 m, north 240,126.820 m,
+altitude 305 m.

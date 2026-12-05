@@ -1,0 +1,166 @@
+# R16a (spec 0010). Geometry anchors are from the pinned Czech extract.
+# See docs/art/landmark-references.md for period and dimensional references.
+
+[[landmark]]
+id = "prague-castle"
+name = "Prague Castle"
+kind = "castle"
+source = "osm"
+osm = "way/1568419131"
+height_m = 17 # Main palace-range eaves, estimated.
+keep_m = 30 # Ridge tower apex, estimated.
+replace_generic = false # The castle boundary includes gardens and other fabric.
+model = "prague-castle"
+model_heading_deg = 95 # +X towards the east end of the ridge.
+
+[[landmark]]
+id = "prague-st-vitus"
+name = "St Vitus Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/1568419039"
+height_m = 46
+west_towers_m = 82
+crossing_m = 96.6
+crossing_dome = true
+model = "prague-st-vitus"
+model_heading_deg = 95 # +X from west front to choir.
+
+[[landmark]]
+id = "prague-st-george"
+name = "St George's Basilica"
+kind = "abbey"
+source = "osm"
+osm = "way/1568419057"
+height_m = 16 # Nave and its roof.
+west_towers_m = 0
+crossing_m = 41 # Fallback: the 1944 Romanesque pair is towards the choir.
+model = "prague-st-george"
+model_heading_deg = 95 # +X from Baroque front to apse.
+
+[[landmark]]
+id = "charles-bridge-old-town-tower"
+name = "Old Town Bridge Tower"
+kind = "belfry"
+source = "osm"
+osm = "way/839278890"
+height_m = 47
+shaft_m = 33
+top = "pyramid"
+model = "charles-bridge-old-town-tower"
+model_heading_deg = 95 # +X to Old Town.
+
+[[landmark]]
+id = "charles-bridge-lesser-town-tower"
+name = "Lesser Town Bridge Tower"
+kind = "belfry"
+source = "osm"
+osm = "way/839278891"
+height_m = 45
+shaft_m = 31
+top = "pyramid"
+model = "charles-bridge-lesser-town-tower"
+model_heading_deg = 95
+
+[[landmark]]
+id = "prague-tyn"
+name = "Church of Our Lady before Týn"
+kind = "cathedral"
+source = "osm"
+osm = "way/379512802"
+height_m = 44
+west_towers_m = 80
+model = "prague-tyn"
+model_heading_deg = 90
+
+[[landmark]]
+id = "prague-old-town-hall"
+name = "Old Town Hall"
+kind = "belfry"
+source = "osm"
+osm = "way/255771323"
+height_m = 69.5
+shaft_m = 42
+top = "pyramid"
+model = "prague-old-town-hall"
+model_heading_deg = 95
+
+[[landmark]]
+id = "vysehrad-basilica"
+name = "Vyšehrad, Basilica of Saints Peter and Paul"
+kind = "cathedral"
+source = "osm"
+osm = "way/24376643"
+height_m = 32
+west_towers_m = 58
+model = "vysehrad-basilica"
+model_heading_deg = 80
+
+[[landmark]]
+id = "spilberk-castle"
+name = "Špilberk Castle"
+kind = "castle"
+source = "osm"
+osm = "way/613544870"
+height_m = 13 # Casemate and military-range massing estimate.
+keep_m = 25
+replace_generic = false # The castle ring is the outer earthwork.
+model = "spilberk-castle"
+model_heading_deg = 95
+
+[[landmark]]
+id = "brno-petrov"
+name = "Brno, Cathedral of Saints Peter and Paul"
+kind = "cathedral"
+source = "osm"
+osm = "way/32877797"
+height_m = 39
+west_towers_m = 84
+model = "brno-petrov"
+model_heading_deg = 82
+
+[[landmark]]
+id = "plzen-st-bartholomew"
+name = "Plzeň, St Bartholomew's Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/25129860"
+height_m = 40
+west_towers_m = 102.26
+west_tower_side = "north"
+model = "plzen-st-bartholomew"
+model_heading_deg = 93
+
+[[landmark]]
+id = "karlstejn-castle"
+name = "Karlštejn Castle"
+kind = "castle"
+source = "osm"
+osm = "way/443238530" # Great Tower; the other ranges are downhill from this anchor.
+height_m = 27
+keep_m = 60
+model = "karlstejn-castle"
+model_heading_deg = 164 # +X down the ridge.
+
+[[landmark]]
+id = "kutna-hora-st-barbara"
+name = "Kutná Hora, St Barbara's Church"
+kind = "cathedral"
+source = "osm"
+osm = "way/103176953"
+height_m = 42 # Estimated tent roof apex above the entrance.
+west_towers_m = 0
+model = "kutna-hora-st-barbara"
+model_heading_deg = 80
+
+[[landmark]]
+id = "olomouc-st-wenceslas"
+name = "Olomouc, St Wenceslas Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/397092392"
+height_m = 33
+west_towers_m = 68
+crossing_m = 100.65
+model = "olomouc-st-wenceslas"
+model_heading_deg = 95
