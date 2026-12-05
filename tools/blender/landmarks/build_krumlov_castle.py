@@ -5,7 +5,9 @@ czech-republic-261201): a 420.5 x 171.0 m meander whose long edge bears
 239.8 deg; coordinates are the game/check_fit frame (the model_rings.json
 dump is left-handed, so y is flipped and the ring re-wound clockwise).  The
 ring is the whole castle hill - lower castle, upper castle, theatre and the
-baroque gardens - so the model extrudes it as a rock podium at grade and
+baroque gardens - so the model extrudes it as a rock podium raised 16 m
+above the pinned grade (the game pins model z=0 to the terrain at the ring
+centroid and the 250 m DEM rises ~13 m across the hill) and
 carries on it only what the brief asks to model faithfully: the castle
 tower (way/39231600, Zamecka ver, building=tower, renaissance, cylinder,
 height=54.5, roof:colour #6EBE9F, roof:shape=onion) and the lower-castle
@@ -42,6 +44,11 @@ from landmark_mesh import export, material
 
 SIZE = ([420.6, 171.0])
 BASE = -22
+# The game pins model z=0 to the terrain at the ring centroid, and the 250 m
+# DEM rises ~13 m across the castle hill (490.8-505.3 m over the footprint),
+# so the courtyard sits on a podium raised LIFT above the pinned grade and the
+# ranges and tower stand on the podium, not in the slope.
+LIFT = 16
 
 # Pinned OSM castle-hill ring way/797155316, game-frame metres (0.1 m), CW.
 RING = [[174.8, -1.3], [173.4, 4.7], [171.7, 4.3], [170.7, 8.9], [175.2, 9.9], [175.5, 8.8], [184.4, 10.9], [184.0, 14.1], [192.7, 15.8], [193.6, 12.8], [198.6, 13.8], [200.8, 8.2], [201.2, 7.2], [195.8, 3.0], [196.6, -0.5], [197.7, -5.0], [204.0, -32.1], [204.4, -33.7], [204.8, -35.3], [206.5, -43.0], [207.7, -48.7], [208.6, -48.5], [210.3, -56.0], [201.6, -57.9], [200.3, -58.2], [197.4, -59.0], [195.7, -52.7], [189.8, -54.2], [187.4, -54.8], [187.0, -50.4], [186.2, -50.0], [185.5, -46.8], [182.3, -47.4], [175.9, -48.9], [164.0, -50.5], [163.9, -51.7], [156.5, -52.5], [153.0, -52.3], [149.7, -51.6], [147.0, -50.7], [139.3, -47.8], [139.8, -43.7], [136.8, -41.0], [131.9, -40.6], [128.9, -40.2], [127.5, -40.1], [127.5, -41.9], [125.0, -41.9], [124.8, -41.1], [122.8, -41.0], [122.8, -39.5], [121.0, -39.3], [117.4, -38.9], [115.5, -38.7], [107.0, -37.9], [96.5, -36.5], [97.5, -44.5], [80.9, -50.7], [60.3, -55.6], [59.8, -53.0], [59.0, -53.2], [57.2, -48.1], [55.7, -48.4], [55.4, -50.1], [53.6, -49.6], [14.8, -53.4], [13.5, -53.5], [13.4, -52.3], [13.2, -50.5], [11.2, -50.4], [11.2, -48.9], [-7.0, -50.9], [-7.1, -52.8], [-11.4, -52.7], [-11.3, -50.6], [-13.0, -50.5], [-14.4, -50.4], [-15.7, -53.4], [-17.4, -58.0], [-26.6, -71.7], [-29.4, -76.0], [-35.5, -85.5], [-51.7, -82.4], [-52.9, -82.2], [-53.9, -82.0], [-55.0, -81.8], [-60.3, -80.8], [-66.7, -79.6], [-76.1, -77.8], [-96.2, -74.1], [-108.5, -71.8], [-124.7, -68.4], [-126.8, -79.4], [-145.7, -75.5], [-151.1, -74.4], [-151.6, -77.1], [-172.9, -72.3], [-172.2, -70.2], [-173.6, -69.7], [-174.3, -71.9], [-174.9, -73.4], [-178.5, -83.6], [-179.2, -85.5], [-191.9, -81.0], [-186.2, -65.1], [-187.4, -64.6], [-188.6, -64.1], [-189.5, -63.1], [-188.1, -61.8], [-186.3, -60.2], [-184.9, -59.1], [-188.2, -54.6], [-186.2, -53.5], [-187.0, -52.0], [-187.9, -50.3], [-190.9, -44.4], [-193.8, -38.4], [-195.8, -34.3], [-199.1, -25.6], [-200.2, -22.3], [-201.6, -18.5], [-202.5, -15.0], [-203.2, -12.4], [-205.1, -4.3], [-206.5, 1.3], [-206.8, 5.8], [-207.4, 14.1], [-207.2, 17.7], [-207.4, 21.5], [-207.3, 24.3], [-209.9, 23.8], [-210.0, 24.6], [-210.1, 25.2], [-210.2, 25.8], [-210.3, 26.9], [-208.7, 27.1], [-207.2, 27.3], [-206.8, 35.8], [-207.6, 35.9], [-206.5, 42.8], [-201.7, 48.4], [-201.2, 50.6], [-200.9, 52.7], [-200.6, 54.8], [-200.4, 57.5], [-195.7, 66.2], [-191.5, 68.2], [-194.0, 72.2], [-192.9, 73.7], [-189.5, 77.5], [-189.7, 77.8], [-187.8, 78.9], [-184.5, 80.4], [-184.4, 80.6], [-178.4, 81.3], [-170.1, 82.2], [-158.8, 83.4], [-148.9, 84.5], [-146.7, 84.8], [-143.2, 85.1], [-138.7, 85.5], [-138.2, 80.3], [-138.1, 77.7], [-137.2, 77.8], [-137.1, 74.8], [-136.6, 73.7], [-136.3, 73.4], [-134.7, 73.2], [-133.8, 73.4], [-133.4, 76.0], [-130.6, 81.7], [-130.0, 81.4], [-126.7, 81.3], [-122.7, 80.7], [-118.9, 80.2], [-120.1, 75.3], [-113.0, 73.3], [-110.5, 73.8], [-109.6, 73.6], [-109.4, 74.2], [-108.3, 74.0], [-108.5, 73.3], [-107.9, 73.1], [-108.5, 71.8], [-96.2, 65.6], [-93.8, 64.4], [-93.6, 65.3], [-92.1, 67.9], [-89.9, 70.6], [-84.1, 71.7], [-70.1, 71.6], [-64.2, 70.9], [-64.6, 59.7], [-65.0, 50.6], [-65.4, 38.8], [-60.5, 33.8], [-59.3, 35.3], [-57.4, 33.5], [-52.4, 39.2], [-12.5, 3.9], [-20.5, -5.2], [-20.3, -5.5], [-22.2, -9.2], [-26.8, -17.3], [-22.5, -18.6], [-21.3, -15.9], [-17.8, -17.4], [-18.5, -19.9], [-12.2, -22.6], [-10.5, -17.9], [2.9, -23.0], [4.4, -23.6], [4.8, -22.0], [17.4, -22.7], [18.0, -20.4], [20.4, -19.7], [21.9, -20.1], [39.8, -17.0], [54.1, -16.2], [54.2, -14.5], [57.6, -14.0], [58.0, -15.2], [70.1, -12.6], [91.6, -10.6], [95.9, -31.3], [107.7, -32.6], [111.6, -33.0], [113.7, -33.3], [118.0, -33.7], [120.5, -34.0], [122.9, -34.3], [122.7, -32.8], [127.9, -31.9], [128.1, -27.5], [169.9, -3.4]]
@@ -65,16 +72,18 @@ RANGES = [
 ]
 
 
-def tower(m, a, lod, ring, h):
-    """The castle tower: polygonal shaft, renaissance loggia, copper dome."""
+def tower(m, a, lod, ring, h, z0=0.0):
+    """The castle tower: polygonal shaft, renaissance loggia, copper dome.
+
+    z0 lifts the whole tower onto the podium top (courtyard grade)."""
     sides = (12, 8, 6)[lod]
     cx = sum(p[0] for p in ring) / len(ring)
     cy = sum(p[1] for p in ring) / len(ring)
     r = max(math.hypot(x - cx, y - cy) for x, y in ring)
-    shaft_top = .40 * h
+    shaft_top = z0 + .40 * h
     loggia_top = shaft_top + .10 * h
-    dome_top = .90 * h
-    a.round_stage(cx, cy, [(0.0, r * 1.06), (shaft_top, r)], a.rose, sides)
+    dome_top = z0 + .90 * h
+    a.round_stage(cx, cy, [(z0, r * 1.06), (shaft_top, r)], a.rose, sides)
     # renaissance loggia: white colonnade band with a balustrade
     a.round_stage(cx, cy, [(shaft_top, r * 1.12), (shaft_top + .8, r * 1.12)],
                   a.trim, sides)
@@ -97,7 +106,7 @@ def tower(m, a, lod, ring, h):
     a.round_stage(cx, cy, [(loggia_top + .8 + .16 * h, r * .55),
                            (dome_top, r * .30)], a.copper, sides)
     if lod < 2:
-        a.round_stage(cx, cy, [(dome_top, r * .26), (h, .06)],
+        a.round_stage(cx, cy, [(dome_top, r * .26), (z0 + h, .06)],
                       a.copper, sides)
 
 
@@ -123,13 +132,13 @@ def build(m, lod):
     base_ring = dedupe(RING)
     ring = (base_ring, simplify(base_ring, 1.5), simplify(base_ring, 4.0))[lod]
 
-    # ---- castle-hill podium: the whole ring at grade, sloped rock sides ----
+    # ---- castle-hill podium: the ring extruded LIFT above the pinned grade ----
     foot = offset_ring(smooth_loop(base_ring, iters=6), 1.0)
     m.prism([(x, y, BASE) for x, y in reversed(foot)],
-            [(x, y, 0.0) for x, y in reversed(foot)], rock)
+            [(x, y, LIFT) for x, y in reversed(foot)], rock)
     inner = smooth_loop(offset_ring(ring, -2.5))
-    m.prism([(x, y, -0.5) for x, y in inner],
-            [(x, y, 0.15) for x, y in inner], court)
+    m.prism([(x, y, LIFT - .5) for x, y in inner],
+            [(x, y, LIFT + .15) for x, y in inner], court)
 
     # ---- courtyard ranges from their pinned footprints --------------------
     facades = (ochre, grey, stone, a.trim)
@@ -139,17 +148,17 @@ def build(m, lod):
                  in zip(poly, poly[1:] + poly[:1])) / 2
         if ar > 0:
             poly = list(reversed(poly))     # helpers expect CW
-        m.prism([(x, y, -1.0) for x, y in poly],
-                [(x, y, eaves) for x, y in poly], facades[i % 4])
+        m.prism([(x, y, LIFT - 1.0) for x, y in poly],
+                [(x, y, LIFT + eaves) for x, y in poly], facades[i % 4])
         for roof, rise in roofs:
-            ridge_roof(m, roof, eaves, rise, tile)
+            ridge_roof(m, roof, LIFT + eaves, rise, tile)
         if lod < 2:
-            m.prism([(x, y, eaves - .5) for x, y in offset_ring(poly, .2)],
-                    [(x, y, eaves + .05) for x, y in offset_ring(poly, .2)],
+            m.prism([(x, y, LIFT + eaves - .5) for x, y in offset_ring(poly, .2)],
+                    [(x, y, LIFT + eaves + .05) for x, y in offset_ring(poly, .2)],
                     a.trim)
 
     # ---- the castle tower on its spur above the Vltava --------------------
-    tower(m, a, lod, TOWER_RING, 54.5)
+    tower(m, a, lod, TOWER_RING, 54.5, LIFT)
 
 
 if __name__ == "__main__":
