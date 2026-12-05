@@ -197,6 +197,13 @@ general arrangement, the FM 30-30 C-47 card and the AN 01-35E-2 B-26B
 general arrangement, kept as provenance records in `docs/art/reference/`
 with their `.LICENSE` files; they are not included in exports.
 
+### Flight-model references
+
+The [spec 0012 data pass](specs/0012-flight-model-realism.md#data-pass-evidence)
+credits the original NACA, US military, Air Ministry, and German airframe
+documentation. Only factual specifications and original engineering estimates
+are used in the aircraft data; no manual, chart, scan, or photograph is included.
+
 ### Explicitly avoided
 
 - Quixel Megascans / Fab assets (Unreal-only licence).

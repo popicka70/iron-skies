@@ -45,6 +45,21 @@ public class FuelMassTests
             .Length, 0, 1e-12);
     }
 
+    [Fact]
+    public void MustangDrainingTheFuselageToLandingReserveMovesTheCenterForward()
+    {
+        var definition = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "p51d-25"));
+        var model = new FuelMassModel(definition);
+
+        var atReserve = model.At(367.2);
+        Assert.Equal(40.8 * 1.50 / (definition.MassKg - 40.8), atReserve.CenterBody.X, 10);
+        Assert.Equal(0, atReserve.CenterBody.Y);
+        Assert.True(atReserve.Inertia.Diagonal.Y < model.At(definition.FuelMassKg).Inertia.Diagonal.Y);
+        Assert.True(model.At(68).CenterBody.X > atReserve.CenterBody.X);
+        Assert.True(model.At(0).CenterBody.X > model.At(68).CenterBody.X);
+    }
+
     [Theory]
     [InlineData("""{"name":"bad arm","arm":[1,2],"capacityKg":100}""")]
     [InlineData("""{"name":"overfilled","arm":[0,0,0],"capacityKg":99,"initialKg":100}""")]

@@ -23,19 +23,18 @@ integrates the body-frame equations at a fixed step with the `ω×Iω` inertia c
 `Aero/AeroModel.cs` builds the coefficients, `Atmosphere/Isa.cs` is a full ISA
 0–20 km, and `Propulsion/EngineModel.cs` is stateful (RPM lag, manifold, boost, heat).
 
-Measured against the requested effects, the following are **documented but not
-implemented** (verified by reading the code, 2026-12-02):
+The requested effects and their current opt-in paths:
 
 | Effect | State in code |
 | --- | --- |
-| Wind + turbulence | **Absent.** `Isa.Sample(altitude)` takes altitude only; no wind field, no gusts. |
-| Adverse yaw | **Absent.** `yawCoef` has `CnBeta/CnRudder/CnR`; no `CnAileron`. |
-| Roll from rudder | **Absent.** `rollCoef` has no `ClRudder`. |
-| Propeller gyroscopics | **Absent.** Only steady torque reaction (`AircraftSimulator` line ~319). |
-| Fuel-dependent inertia | **Absent.** `Ixx/Iyy/Izz` are constants from the definition. |
+| Wind + turbulence | Mean wind and an optional seeded Dryden velocity field drive air-relative velocity. |
+| Adverse yaw | Opt-in `CnAileron` yaw moment. |
+| Roll from rudder | Opt-in `ClRudder` roll moment. |
+| Propeller gyroscopics | Opt-in propeller angular momentum and steady reaction torque. |
+| Fuel-dependent inertia | Optional `fuelTanks` move CoG and update the full tensor; the legacy path keeps constant inertia. |
 | Propwash / slipstream | **Implemented (opt-in).** Lift/drag use `q̄ + PropwashLiftFactor·T/S` over the wing (step 5); the slipstream also raises the elevator/rudder dynamic pressure via `PropwashTailFactor` (remaining work 4). |
 | Ground effect | **Implemented (opt-in).** `AeroModel` scales the induced drag by McCormick's φ and scales the lift-curve slope by the φ-reduced induced-angle ratio (proportional to the wing's own C_L, so zero at the zero-lift alpha and sign-correct at negative alpha); default `GroundEffectStrength` 0 leaves it off (remaining work 2). |
-| Weapon reaction force | **Absent.** `WeaponSystem` steps projectiles but applies no recoil to the shooter. |
+| Weapon reaction force | Opt-in projectile and gas recoil impulse at each simulated muzzle. |
 | Buffet / wing-drop | **Implemented (opt-in).** Above the stall a deterministic buffet (a pitch/roll moment oscillation, a sum of incommensurate sinusoids of the simulation time) and an asymmetric wing drop (a steady roll moment, sign from the sideslip β) are added, bounded and vanishing below the stall (step 6 goal 3); default `BuffetStrength`/`WingDropStrength` 0 leaves it off. |
 | Mach / compressibility | **Implemented (opt-in).** `AeroTable` has an optional 2-D (alpha × Mach) dimension with bilinear lookup (step 6, goal 1); the opt-in compressibility model — wave drag (Korn/Lock fourth-power `ΔC_D = K·(M − M_cr)⁴`), lift-slope loss and Mach tuck above the critical Mach `M_cr` — is implemented (goal 2). The fourth-power law is an onset model; the drag-divergence Mach `M_dd = M_cr + 0.108` is derived, not an input. |
 
@@ -53,9 +52,10 @@ implemented** (verified by reading the code, 2026-12-02):
 
 ## Plan
 
-1. [x] **Wind + turbulence field.** Added a mean wind vector and an optional
-   first-order Gauss–Markov gust to `AircraftSimulator`; α, β, `q̄`, Mach and thrust
-   now use the air-relative velocity. Default intensity 0 leaves behaviour identical.
+1. [x] **Wind + turbulence field.** Added mean wind and seeded gusts to
+   `AircraftSimulator`; α, β, `q̄`, Mach and thrust use air-relative velocity.
+   Remaining work 5 replaced the initial Gauss–Markov model with Dryden.
+   Default intensity 0 leaves behaviour identical.
 2. [x] **Adverse yaw + roll-from-rudder + propeller gyroscopics.** Added `CnAileronPerRad`
    and `ClRudderPerRad` (default 0) and a per-engine `PropellerInertiaKgM2` (default 0)
    whose `ω×L` precession moment is summed into the body moment.
@@ -112,7 +112,7 @@ implemented** (verified by reading the code, 2026-12-02):
 dotnet test                 # all green, new tests included, count only grows
 dotnet build game/IronSkies.Game.csproj
 # determinism + allocation are covered by the existing suite; the new terms default off
-godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 612 m Spitfire
+godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 615 m Spitfire
 godot --headless --path game scenes/Main.tscn -- --mission-test   # landed=1
 ```
 
@@ -145,8 +145,8 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
    model (wave drag / lift-slope loss / Mach tuck) and the deterministic buffet + wing drop
    are implemented and tested. The remaining work is the **data pass**: set the per-aircraft
    `CriticalMach`/`MachTuckFactor`/`BuffetStrength`/`WingDropStrength` (and, where
-   wind-tunnel data exists, a 2-D `aero.csv`) against published figures — see the suggested
-   values in the step-6 notes below (not applied here).
+   wind-tunnel data exists, a 2-D `aero.csv`) against published figures. The fighter
+   estimates below are the first pass; the rest of the roster and measured grids remain open.
 2. ~~Ground effect (Prandtl/Hoerner induced-drag and `C_L` modifier)~~ — **done**
    (remaining work 2): `AeroModel` scales the induced drag by McCormick's
    φ = (16 h/b)² / (1 + (16 h/b)²) and scales the **lift-curve slope** by the
@@ -178,7 +178,7 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 3. **Centre of gravity + fuel/inertia:** per-tank mass and arm, moving CoG and the
    resulting inertia change. This is where the reverted step 3 belongs — a mass-ratio
    inertia scale is wrong; the real effect needs the tank geometry. Engine support
-   is in; tank data and per-type verification are tracked below.
+   is in; the tier-A fighter tank layouts and their evidence are tracked below.
 4. ~~**Propwash on the tail:** the slipstream must also raise elevator and rudder
    authority (it matters most at low speed on the takeoff roll), not just wing lift.~~
    **Done** (remaining work 4): `PropwashTailFactor` (default 0) adds
@@ -198,13 +198,14 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
    exceedance curves; weather can vary continuously between levels. Zero skips the
    filter. The fixed-seed PSD test uses 256 Hann windows and fits all three axes
    at five frequencies to within 23% at 240 Hz.
-6. A data pass: per-gun `ProjectileMassKg` (+ a propellant-gas recoil factor) and the
-   propwash/ground-effect coefficients, each checked against published figures.
+6. Fixed-gun recoil fills the missing mass/gas inputs on the documented types. The
+   low-speed pass uses the initial estimates below; measured per-mount and per-type
+   calibration is still open.
 
-## Step 6 data pass — suggested values (NOT applied)
+## Step 6 data pass — original suggested values
 
 The model is in; turning it on per type is a data change with its own validation number.
-Suggested starting points (sources in brackets); none are applied in this brief. The wave
+Original starting points (see the calibration evidence below). The wave
 drag, lift-slope loss and Mach tuck all onset at the **critical Mach** `M_cr` (the
 fourth-power law is an onset model; the drag-divergence Mach `M_dd = M_cr + 0.108` is
 derived, not an input). The `CriticalMach` column is the onset for all three compressibility
@@ -232,6 +233,115 @@ M = 0.75, 0.00082 at M = 0.78, 0.0020 at M = 0.80, 0.0041 at M = 0.82 and 0.0101
 M = 0.85. The drag-divergence Mach (where `dC_D/dM = 0.1`) is `M_dd ≈ 0.81`; the
 fourth-power law is an onset model valid to about `M_dd + 0.05–0.1` (≈ 0.86–0.91), beyond
 which a 2-D table is needed for the steeper rise.
+
+### Data-pass evidence
+
+Tank stations are relative to the loaded CoG, in FRD metres. Capacities come from
+manual volumes; stations are engineering estimates unless noted. Fixed payload
+preserves spawn weight without treating gross-minus-empty as burnable fuel.
+
+| Aircraft | Fuel / fixed payload (kg) | Capacity, station and feed evidence |
+| --- | --- | --- |
+| Spitfire LF IX | 277.6 / 534.4 | [AP 1565J §4](https://stephentaylorhistorian.com/wp-content/uploads/2020/04/spitfire-ix-xi-xvi.pdf): upper 48 feeds lower 37 imp gal. [A&AEE AB197 §§2–5](https://www.wwiiaircraftperformance.com/org/spitcom/mk9/spitmkIX_Weights_and_Loading.html): 612 lb at 13 in aft of datum, loaded CoG 4.4 in aft, combined X = −0.2184 m (Mk IX proxy). Split Z estimated. |
+| Bf 109 G-6 | 296 / 104 | [Operating instructions, June 1943](https://www.wwiiaircraftperformance.org/me109/BF109_G-2-4-6_Bedienungsvorschrift_June43.pdf): single 400 L tank below/behind the seat; use 0.74 kg/L. |
+| Fw 190 A-8 | 478 / 432 | [A-5/A-6 handbook, p. 9](https://archive.org/download/flugzeuchhandbucher/Fw%20190%20A-5%2C%20A-6%20%283%29_djvu.txt) and [A-8 Baubeschreibung 284](https://www.wwiiaircraftperformance.org/fw190/td284.pdf): 232 L forward, 292 L aft, optional 115 L aft auxiliary. Auxiliary/upper aft/front/remaining aft is a provisional transfer approximation; primary selector schedule not verified. |
+| P-51D-25 | 408 / 0 | [AN 01-60JE-1, fig. 12 and fuel management](https://archive.org/details/01-60-jf-1-foi-p-51-h): 92 US gal per wing, 85 US gal aft; launch on left main, use aft down to 25 US gal, alternate mains, then use aft reserve. Spawn approximates 40 gal aft (the separate aerobatics limit) and 55 gal per wing; symmetric main draw omits the brief left-main launch segment. Draining 15 gal aft moves modeled CoG forward about 16 mm, not a certified CoG limit. |
+| P-47D-25 | 1007 / 580 | [AAF 51-127-3, fuel system and management](https://raw.githubusercontent.com/RavenSystem/il2_specs/refs/heads/main/real_manuals/p47d28.Pilot_Training_Manual.eng.pdf): 270 US gal main from D-25 and 100 US gal aux; use main first to allow vapor return, then aux. The model uses a 25-gal allowance, omitting recurrent selection. [NACA D-30 tests](https://ntrs.nasa.gov/citations/20090022749) support the aft influence of auxiliary fill. |
+
+Tuck, stall buffet and wing-drop entries are simulator gains, not measured derivatives.
+Stall buffet is distinct from vibration observed in a high-speed dive.
+
+| Aircraft | Critical Mach / tuck / buffet / wing drop | Basis |
+| --- | --- | --- |
+| Spitfire LF IX | 0.70 / 0.15 / 0.05 / 0.15 | [ARC R&M 2535](https://wwiiaircraftperformance.org/2535.pdf): drag rise near 0.70, no significant trim/stability change through 0.775; AP 1565J for stall. |
+| Bf 109 G-6 | 0.70 / 0.35 / 0.04 / 0.12 | [Flugbericht M44/33](https://www.wwiiaircraftperformance.org/me109/Flugbericht_M_44_33.pdf) and operating instructions are qualitative; onset is an estimate. |
+| Fw 190 A-8 | 0.72 / 0.40 / 0.06 / 0.18 | [Dive report](https://www.wwiiaircraftperformance.org/fw190/fw190-0022-dive.html) records nose heaviness; [stability tests](https://www.wwiiaircraftperformance.org/fw190/fw190a8-733705-2-german.html) document handling. Dive limit is not onset. |
+| P-51D-25 | 0.74 / 0.25 / 0.04 / 0.12 | [Wright Field dives](https://www.wwiiaircraftperformance.com/org/p-51/mustangIV-divetest.html): compressibility vibration at 0.76 distinct from earlier porpoising; [NACA P-51B](https://ntrs.nasa.gov/citations/19930092458) is a drag proxy; AN 01-60JE-1 for stall. |
+| P-47D-25 | 0.68 / 0.35 / 0.05 / 0.12 | [NACA ACR L6B21](https://ntrs.nasa.gov/citations/19930092751): first local shock at M0.68 in a low-lift condition; D-30 tests for stall warning. |
+
+Fixed-gun ammunition references: [TM 9-1990, Small Arms Ammunition](https://archive.org/details/tm-9-1990-small-arms-ammunition-1942),
+[TM 9-1901](https://archive.org/details/Tm9-1901) and the [War Office small-arms textbook](https://archive.org/details/textbooksmallarms1929).
+Model mass/multiplier pairs are .50 M2 0.046 kg / 1.16 (A-20G, B-25J, P-38J),
+Hispano 0.130 kg / 1.37 (P-38J, Mosquito, Tempest), and .303 Browning 0.0113 kg /
+1.28 (Mosquito). Gas multipliers are simulation estimates, not measured mount forces.
+
+[NACA Report 265](https://ntrs.nasa.gov/citations/19930091333) supports the direction
+of ground effect but does not fit particular gains. A-20G, B-17G, B-25J, He 111 H-16
+and Lancaster use an estimated `GroundEffectStrength=0.25`.
+[NACA powered slipstream tests](https://ntrs.nasa.gov/citations/19930091767) support
+the direction of tail authority changes, not the numerical disc couplings.
+`PropwashTailFactor` estimates for the centreline fighters are 0.12 (Bf 109 G-6),
+0.14 (Spitfire LF IX), and 0.16 (Fw 190 A-8, P-51D-25 and P-47D-25). The Bf 109
+uses the smallest gain consistent with the limited elevator authority in M44/33.
+
+Other types, Mach/alpha grids and exact fuel selector schedules remain follow-ups.
+
+### Measured free-air envelope deltas
+
+An engine-free sweep compared the `848d226` and working aircraft definitions
+at their unchanged spawn weights. Each altitude uses a 12 s full-power engine
+settle, ISA, clean configuration, a 1 km altitude grid from 0–10 km and a 0.25 m/s
+speed grid. Climb and sustained turn are sea-level excess-power estimates; stall
+uses the clean maximum-lift coefficient. This is a regression comparison, **not**
+a claim of matched historical tolerances under the various test weights and ratings.
+Each cell is both before and after at the displayed precision.
+
+| Type | Max TAS (km/h) | Climb (m/s) | Turn (s) | Stall (km/h) | Takeoff to 15 m (m) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| a20g | 539.1 | 13.13 | 20.6 | 160.8 | 1181 |
+| ar234-b2 | 688.5 | 11.88 | 26.7 | 194.3 | 1302 |
+| b17g | 458.1 | 7.61 | 22.6 | 152.5 | 1174 → 1173 |
+| b24j | 489.6 | 8.25 | 24.0 | 172.8 | 1147 |
+| b25j | 442.8 | 7.89 | 31.2 | 199.1 | 1179 |
+| b26b | 477.9 | 9.83 | 22.7 | 164.6 | 1177 |
+| bf109-g6 | 672.3 | 23.09 | 13.8 | 165.4 | 728 → 712 |
+| bf109-k4 | 711.9 | 22.42 | 22.1 | 170.1 | 753 |
+| bf110-g4 | 541.8 | 14.88 | 23.9 | 175.2 | 669 |
+| c47 | 364.5 | 9.28 | 14.4 | 112.5 | 695 |
+| fw190-a8 | 641.7 | 17.65 | 25.4 | 184.9 | 812 → 809 |
+| fw190-d9 | 677.7 | 18.16 | 24.5 | 182.1 | 724 |
+| halifax-b3 | 456.3 | 12.30 | 20.0 | 159.8 | 652 |
+| he111-h16 | 443.7 | 7.41 | 25.0 | 155.4 | 823 → 813 |
+| ju52-3m | 289.8 | 8.98 | 12.7 | 104.7 | 438 |
+| ju88-a4 | 478.8 | 12.98 | 17.1 | 162.0 | 929 |
+| lancaster-b1 | 457.2 | 5.48 | 31.8 | 170.9 | 1183 → 1182 |
+| me262-a1a | 800.1 | 15.31 | 27.3 | 205.9 | 983 |
+| mosquito-fb6 | 649.8 | 19.96 | 20.7 | 194.2 | 738 |
+| p38j | 674.1 | 16.62 | 22.2 | 187.1 | 1153 |
+| p47d-25 | 696.6 | 15.91 | 27.9 | 174.4 | 1169 → 1163 |
+| p51d-25 | 729.9 | 22.93 | 13.3 | 159.9 | 600 → 606 |
+| spitfire-mk14 | 739.8 | 23.64 | 17.2 | 152.9 | 626 |
+| spitfire-mk9 | 630.9 | 24.01 | 11.0 | 145.7 | 612 → 615 |
+| tempest-v | 673.2 | 19.86 | 19.0 | 141.9 | 667 |
+| typhoon-1b | 681.3 | 21.66 | 20.3 | 147.7 | 647 |
+
+### Changed takeoff goldens
+
+Measured with `python3 tools/check_takeoffs.py` (15 m AGL, isolated profile); the
+explicit and default Spitfire runs agree. Ground effect changes wing lift/drag
+near the surface. On the fighters, tail propwash changes the rotation and climb-out;
+burned fuel changes moment arms and inertia as well. These are physical changes,
+not tweaks to the pilot or liftoff criterion. Historical ground runs cannot be
+compared directly with an obstacle-clearance distance; see the
+[takeoff source audit](../research/takeoff-sources-2026-12.md) and type validation notes.
+
+| Type | Distance m / tick / hash, old → new | Driver | Closer to cited data? |
+| --- | --- | --- | --- |
+| A-20G | 1181 / 8092 / `57D17D5E0895DC2B` → 1181 / 8089 / `D1505E73A845A565` | ground lift/drag | same rounded distance; audit found no primary distance |
+| B-17G | 1174 / 9026 / `5F7F06436565B2C8` → 1173 / 9017 / `E2AB92865A06D878` | ground lift/drag | unknown; SAC 1,152 m is ground run at a heavier weight |
+| B-25J | 1179 / 7786 / `D16E29FEA49A895F` → 1179 / 7779 / `8581FC890063D95F` | ground lift/drag | unchanged relative to 1,280 m Characteristics Summary anchor |
+| Bf 109 G-6 | 728 / 5713 / `B470DA1E689D109F` → 712 / 5646 / `2AA844E26AF54052` | rotation authority and fuel mass properties | unknown; no matched primary obstacle run |
+| Fw 190 A-8 | 812 / 5658 / `6BA142A66946809B` → 809 / 5649 / `567149359B1982A5` | rotation authority and fuel mass properties | unknown; no matched primary obstacle run |
+| He 111 H-16 | 823 / 5981 / `6C3BDCFD23D2565E` → 813 / 5931 / `4F6314A6F11C3865` | ground lift/drag | toward secondary 500–800 m range; no matched primary run |
+| Lancaster B.I | 1183 / 7584 / `BF06DEDCCC628BAB` → 1182 / 7577 / `F7B7308E795FD936` | ground lift/drag | 1 m farther from unmatched 1,420 m at 50 ft / mean weight |
+| P-47D-25 | 1169 / 8068 / `70A87CAE539A105F` → 1163 / 8043 / `534B4B381A0396C6` | rotation authority and fuel mass properties | 6 m closer to tentative 410 m note; not a matched anchor |
+| P-51D-25 | 600 / 4623 / `AE27AF53C150EA0C` → 606 / 4642 / `0881CD7DC56B73AC` | rotation authority and fuel mass properties | 6 m farther from [NA-46-130](https://www.wwiiaircraftperformance.org/mustang/p-51d-na-46-130.html), 524 m at 50 ft at a heavier test weight |
+| Spitfire LF IX and default | 612 / 5136 / `CA807B7A96EA1777` → 615 / 5141 / `ADDD460CA5345386` | rotation authority and fuel mass properties | unknown; the audited Spitfire XIV is a different variant |
+
+The gunner regression keeps an exact check. Restoring the legacy Bf 109 and B-17
+data reproduced `6178/97` with player health `387.6`; two independent runs with
+the new flight data returned `11548/224`, health `85.8`. The changed fighter
+trajectory changes time in the defensive arcs; gunner definitions are unchanged.
 
 ## Notes
 
@@ -313,6 +423,11 @@ which a 2-D table is needed for the steeper rise.
   ground-roll note above).
 
 ## Changelog
+
+- 2026-12-05 — fighter data pass: five tank layouts and high-speed/stall/tail
+  estimates, five ground-effect opt-ins, and recoil coverage for every shipped
+  fixed gun. The 26 clean envelope comparisons are unchanged at displayed
+  precision; 11 takeoff entries and the exact gunner expectation are documented above.
 
 - 2026-12-05 — remaining work 5: deterministic 240 Hz translational Dryden gust; calm path unchanged.
 - 2026-12-05 — remaining work 3: optional fuel loading, grouped drain order and parallel-axis inertia with products of inertia; types without tank data keep the legacy path.

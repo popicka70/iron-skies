@@ -18,12 +18,12 @@ public sealed class MultiEngineTests
     // --- absent engines = today -------------------------------------------------
 
     [Theory]
-    [InlineData("spitfire-mk9", 0xBD4D90F7D30AAA90UL)]
-    [InlineData("bf109-g6", 0x52BE228123B69758UL)]
+    [InlineData("spitfire-mk9", 0x1AEBD346BBB13844UL)]
+    [InlineData("bf109-g6", 0x1CB2D78AA88E0DA0UL)]
     [InlineData("bf109-k4", 0x7D32084B2731BB61UL)]
-    [InlineData("p51d-25", 0xF38930D1D5535952UL)]
-    [InlineData("fw190-a8", 0xE9FA4B19091110EFUL)]
-    [InlineData("p47d-25", 0x0A80BAA8975B6AE7UL)]
+    [InlineData("p51d-25", 0x40CAC2CDF4D8DC79UL)]
+    [InlineData("fw190-a8", 0x653C6EF0D252A9C6UL)]
+    [InlineData("p47d-25", 0x1E7BAD2E4DD6C13AUL)]
     [InlineData("typhoon-1b", 0x539A184EECD02DECUL)]
     [InlineData("tempest-v", 0x8D6CE48D7FA519F8UL)]
     [InlineData("spitfire-mk14", 0x00A461FEE8286451UL)]

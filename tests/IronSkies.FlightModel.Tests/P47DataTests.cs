@@ -30,7 +30,7 @@ public sealed class P47DataTests
         Assert.Equal(1, d.EngineCount);
         Assert.Equal(12.42, d.WingSpanM, 0.01);
         Assert.Equal(27.87, d.WingAreaM2, 0.01);
-        Assert.Equal(6123.0, d.EmptyMassKg + d.FuelMassKg, 0.1);
+        Assert.Equal(6123.0, d.MassKg, 0.1);
         Assert.Equal(8, d.Weapons.Length);
         Assert.Equal(3, d.GearLegs.Length);
         Assert.Equal(0.58, d.OswaldEfficiency, 0.001);
