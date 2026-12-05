@@ -257,6 +257,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | R15 Denmark & S Norway | `iron-skies-wt/r15` / `feature/0010-r15-denmark-norway` | **C Ollama DeepSeek V4.1 Flash** | `r15.md` | Copenhagen, Oslo, Bergen, Vemork; Sweden excluded; `water-denmark-norway-1944` |
 | R18 Mediterranean islands | `iron-skies-wt/r18` / `feature/0010-r18-med-islands` | **C Ollama DeepSeek V4.1 Flash** | `r18.md` | Sicily, Sardinia, Corsica, Malta (Crete beyond the ±2,000 km terrain extent); overlaps R12 rectangle, extract ownership |
 | Czech castles batch | `iron-skies-wt/qwen-castles` / `feature/0010-landmarks-czech-castles` | **L2 Qwen4#high** | `qwen-castles.md` | Kokořín, Pernštejn, Bouzov, Český Krumlov with the Hluboká checklist + real-scale render self-review; czechia local copy |
+| Round-Earth world | `iron-skies-wt/globe` / `feature/0021-globe` | **P+ Sol** (cap 600) | `globe.md` | owner: globe instead of flat UTM plane — spec 0021, ADR-0014, `--globe` prototype placing Normandy + Italy north via per-cell UTM similarity (anchor, 1/k, γ); flight model untouched (0012 agent) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
