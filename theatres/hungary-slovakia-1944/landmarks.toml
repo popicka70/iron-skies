@@ -24,3 +24,14 @@ crossing_m = 100 # Dome cross above the outside (Wikipedia infobox).
 crossing_dome = true # The 33.5 m dome sits on the tall crossing drum.
 model = "esztergom-basilica"
 model_heading_deg = 45 # +X towards the ENE facade (ring long edge 45.1 deg).
+
+[[landmark]]
+id = "bratislava-ruin"
+name = "Bratislava Castle royal palace (1944 ruin)"
+kind = "castle"
+source = "osm"
+osm = "way/8160490"
+height_m = 15 # Surviving wall band eave after the 28 May 1811 fire.
+keep_m = 23 # South-west Crown Tower stump top, read off the c. 1870 photochrome.
+model = "bratislava-ruin"
+model_heading_deg = 80 # +X along the long edge (ring bearing 79.6 deg).
