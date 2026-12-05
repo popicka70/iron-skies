@@ -174,6 +174,17 @@ tick (including initial climb), not UTM displacement.
 | C-47 (heavy tail-dragger) | 695.151 m | 6928 | `1B1F073C9ACF3BF9` |
 | P-38J (tricycle) | 1156.321 m | 7284 | `445E962876036EE4` |
 
+The normal gameplay smoke below also matched the pinned Spitfire's physical
+distance, finish tick and ECEF hash with the installed Europe terrain.
+`tools/run_gates.sh --jobs 4` passed all ten flat gates, including all 27
+takeoff runs; default Spitfire was unchanged at **615 m / 5141 /
+`ADDD460CA5345386`**. Logs: `build/gates/20261205-132339/`.
+
+```bash
+godot --headless --path game scenes/Main.tscn -- --theatre europe-1944 \
+  --aircraft spitfire-mk9 --start-location airfield --takeoff-test --globe
+```
+
 `--globe-replay-hash` uses the tile-edge fixture, crosses its seam with gear
 in contact, finishes takeoff at tick **5349**, then climbs for **14,400** ticks
 (60 s). Two Linux runs agreed at all **19,749** ticks and re-anchors:
@@ -487,4 +498,5 @@ as production contact. Indicative developer-days, not measured duration:
   flat gates and quiet paired baseline; retain open performance and topology gates.
 - 2026-12-05 — `e5f2722` — Pin the theatre EGM2008 grid and deterministic geodesy.
 - 2026-12-05 — `343d167` — Integrate normal gravity, curved contact and Linux
-  tile-crossing replay; pin the separate globe take-offs in the following change.
+  tile-crossing replay.
+- 2026-12-05 — `31927dc` — Pin the separate globe takeoffs and document Windows parity.
