@@ -895,10 +895,11 @@ def post_war_heritage_reason(fp: Footprint, era: dict) -> str | None:
 def levels_cap(fp: Footprint, drop: dict) -> float:
     """Storey cap: ``max_levels``, or ``levels_core.max_levels`` in the core.
 
-    ``[drop.levels_core]`` is opt-in. It raises the cap only for footprints
-    whose nearest city/town node is named in ``names`` and lies within
-    ``radius_m``, so inner London's period 6-8 storey blocks survive without
-    letting 1970s town-centre blocks through in Canterbury or Oxford.
+    ``[drop.levels_core]`` is opt-in. It sets the cap for footprints whose
+    nearest city/town node is named in ``names`` and lies within ``radius_m``,
+    so inner London's period 6-8 storey blocks survive without letting 1970s
+    town-centre blocks through in Canterbury or Oxford (R04 raises); R26 lowers
+    it for the Athens basin, whose 1944 stock is 2-4 storeys.
     """
     cap = float(drop.get("max_levels", 6))
     core = drop.get("levels_core")

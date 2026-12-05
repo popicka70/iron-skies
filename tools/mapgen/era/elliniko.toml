@@ -1,0 +1,568 @@
+# Era rules for Greece, 1944 (spec 0010 region R26).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Derived from era/insulare.toml (R18); the key structure is identical (TOML
+# 1.0: inline tables stay on one line) and every deviation is commented below.
+#
+# Architectural families at the scale of the renderer: neoclassical Athens
+# 2-4 storey stucco houses in ochre, cream and white with tile roofs; Aegean
+# island cubic whitewashed houses with flat roofs; Macedonian/Thessalian brick
+# and timber towns (Salonika, Larissa, Volos); Cretan stone villages with
+# flat/stone-slab roofs; Byzantine churches, monastery compounds and campaniles.
+# One palette (elliniko) blends the wall/roof families per record.
+#
+# The dominant 1944 problem is post-war Athens. The basin grew from ~1.1 M to
+# ~3.5 M people; the 1950s-70s `polykatoikia` (5-8 storey apartment blocks)
+# replaced the 1-2 storey houses almost everywhere, and GHSL-1975 already
+# contains much of that. The GHSL archive's earliest built-up epoch is 1975
+# (GHS-BUILT-S E1975 is the first), so there is no stricter year to fall back
+# to; the rules that bring the basin back are the storey cap, the slab/tower
+# rules and the named post-war district circles, all diagnosed in the R26
+# Notes. The historic centre (Plaka/Syntagma/Omonia and the Acropolis ground)
+# is outside every circle and is 2-4 storeys, so it survives the cap.
+#
+# 1944 targets and must-stay fabric: Athens centre, Piraeus port, Eleusis,
+# Tatoi/Dekelia and the Kalamaki/Hellinikon period core; Salonika old town and
+# port and Sedes; Maleme, Heraklion, Souda Bay, Chania and Rethymno on Crete;
+# Patras, Volos and Kalamata. The problems are the polykatoikia belt, the 2004
+# Olympic venues, the Spata airport (2001), coastal resort hotels, the
+# Thessaloniki post-war apartment belt, the Aspropyrgos refineries (1958+) and
+# the motorway interchanges.
+
+region = "elliniko"          # era key (year-less); spec 0010 region id is greece-1944
+year = 1944
+palette = "elliniko"         # game/assets/structures/palettes/elliniko.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. Churches,
+# monasteries, castles, the 1944 works and the occupation airfield hangars are
+# targets. The port works and naval base carry `man_made=works`; airfield
+# hangars carry `aeroway` and escape the hall/slab rules below.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "crane", "mineshaft", "headframe", "blast_furnace", "gasometer",
+  "salt_evaporation_pan",
+]
+military = ["bunker"]
+# Opt-in (absent = off). Unnamed period works bars with no date, `aeroway` tag
+# or military landuse are pinned here by OSM area id. Kept empty until the R26
+# diagnosis finds a target that needs it (the R13/R18/R19 lesson).
+osm_ids = []
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2. The thresholds are
+# R18's, with river/sea cruise ships, botels and houseboats kept (playbook
+# §5.3): Greek marinas and ports map modern hulls as buildings. A large
+# `building=hotel` is added for the post-war resort hotels (the named resort
+# belts also use the estate circles below); the period city hotels are small.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "hotel", area_m2 = 3000 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Regional storey cap. Playbook §5.2 Greece/Balkans: 5 storeys in cities, 2
+# rural (the engine has one cap). 5 keeps the 5-storey period blocks of Corfu,
+# Salonika and Patras; the Athens basin is capped lower by `levels_core` and
+# the named post-war district circles remove the 1950s-70s fabric the cap
+# cannot see.
+max_levels = 5
+landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+# Named period works inside a modern retail/commercial landuse polygon survive
+# the landuse drop. The Greek works, shipyards, ports and airfields are the
+# names; unnamed post-war shops in the same zone still drop.
+landuse_keep_name_contains = [
+  "Εργοστάσιο", "Εργοστάσια", "Βιομηχανία", "Βιομηχανική", "Ναυπηγείο",
+  "Ναυπηγεία", "Λιμάνι", "Λιμένας", "Οργανισμός Λιμένος", "Αεροδρόμιο",
+  "Αερολιμένας", "Στρατιωτικό", "Διυλιστήριο", "Διυλιστήρια", "Hangar",
+  "Σταθμός", "Αποθήκη", "Αποθήκες", "Silo", "Μύλος", "Μηχανουργείο",
+  "Arsenal", "Dock", "Shipyard", "Works", "Station", "Harbour",
+]
+[drop.levels_core]
+# Opt-in (R04's table, absent = off): the cap inside one named city is the
+# table's `max_levels` instead of the regional cap. R04 raised it for inner
+# London; R26 *lowers* it for the Athens basin, whose 1944 stock is 2-4 storeys
+# and whose 1950s-70s polykatoikia are 5-7. `Αθήνα` is the OSM place=city node
+# name in the pinned extract; `Athens` is kept as an alias so a future
+# English-named pin still works. The 9 km radius covers the centre and the
+# inner basin. Piraeus is deliberately *not* listed: its own place=city node
+# breaks the name test, so the 5-storey neoclassical waterfront blocks keep the
+# regional cap (the port itself is low works and is kept either way).
+# Plaka/Syntagma/Omonia are 1-4 storeys and stay.
+max_levels = 4
+names = ["Αθήνα", "Athens"]
+radius_m = 9000
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R26 2 km boxes: the long polykatoikia bars and the towers
+# that carry a mapped height but no levels, the Athens ring, the Thessaloniki
+# belt and the Cretan north-coast hotels. The historic cores are short rows
+# tagged `house` or sit inside the city radius; the period works are escaped by
+# name and by `aeroway`/`railway`.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+core_radius_m = { city = 2500, town = 300 }
+# Absent keys = off; these escapes are the works/airfield protection.
+keep_tags = ["aeroway", "railway"]
+keep_name_contains = [
+  "Εργοστάσιο", "Εργοστάσια", "Βιομηχανία", "Βιομηχανική", "Ναυπηγείο",
+  "Ναυπηγεία", "Λιμάνι", "Λιμένας", "Οργανισμός Λιμένος", "Αεροδρόμιο",
+  "Αερολιμένας", "Στρατιωτικό", "Διυλιστήριο", "Διυλιστήρια", "Hangar",
+  "Σταθμός", "Αποθήκη", "Αποθήκες", "Silo", "Μύλος", "Μηχανουργείο",
+  "Arsenal", "Dock", "Shipyard", "Works", "Station", "Harbour",
+]
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the Aspropyrgos refineries, the Spata airport halls, the
+# post-war port/industrial expansion. The 1944 works carry `man_made=works`,
+# `railway`, a port landuse or a period name and are protected. Absent keys =
+# off.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["aeroway", "railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Εργοστάσιο", "Εργοστάσια", "Βιομηχανία", "Βιομηχανική", "Ναυπηγείο",
+  "Ναυπηγεία", "Λιμάνι", "Λιμένας", "Οργανισμός Λιμένος", "Αεροδρόμιο",
+  "Αερολιμένας", "Στρατιωτικό", "Διυλιστήριο", "Διυλιστήρια", "Hangar",
+  "Σταθμός", "Αποθήκη", "Αποθήκες", "Silo", "Μύλος", "Μηχανουργείο",
+  "Arsenal", "Dock", "Shipyard", "Works", "Station", "Harbour",
+]
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Each entry is the post-war site, not the old town. Coordinates
+# are corrected to the pinned OSM place nodes / site centroids; the R26 Notes
+# carry the before→after counts. The Athens district circles drop the
+# 1950s-70s polykatoikia replacement fabric (OSM has the modern buildings, not
+# the 1944 low-rise, so empty ground is closer than 5-storey blocks); the
+# historic centre is outside every circle.
+[[drop.post_war_estates.site]]
+name = "Kypseli polykatoikia belt"
+lat = 38.00279
+lon = 23.74142
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Peristeri polykatoikia belt"
+lat = 38.01281
+lon = 23.69551
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Nea Smyrni polykatoikia belt"
+lat = 37.94674
+lon = 23.71384
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Kallithea polykatoikia belt"
+lat = 37.95601
+lon = 23.70338
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Marousi polykatoikia belt"
+lat = 38.05467
+lon = 23.80815
+radius_m = 1300
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# OAKA (Athens Olympic Sports Complex), built for 2004 on the old
+# Heysel-like site; the 1982 stadium rebuild and the 2004 roof are post-war.
+name = "OAKA Olympic complex"
+lat = 38.0360
+lon = 23.7860
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# Faliro Coastal Zone Olympic Complex (2004): beach volleyball, taekwondo,
+# thePeace and Friendship Stadium area. The old Faliron waterfront is gone.
+name = "Faliro Olympic complex"
+lat = 37.9370
+lon = 23.6830
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# The Ellinikon: the 2001-closed airport site is now a construction/brownfield
+# development (Riviera Tower etc.) and the 2004 Hellinikon Olympic venues.
+# OSM has no period hangars mapped there; the East Terminal (1969) drops with
+# this circle. The brief's 37.890,23.730 is the old terminal apron.
+name = "Ellinikon development and venues"
+lat = 37.8920
+lon = 23.7350
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# Aspropyrgos refineries (Motor Oil 1970s, Hellenic Petroleum 1958+). The 1944
+# site was farmland/works sheds; the tanks are landuse, the halls are modern.
+name = "Aspropyrgos refineries"
+lat = 38.0520
+lon = 23.5880
+radius_m = 1800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+# Thessaloniki post-war apartment belt (Kalamaria/Toumba, east and south of the
+# old town). The circle is centred on the belt, not the city node: the old
+# town/Ano Poli/port at 40.635,22.940 is ~4 km west and stays.
+name = "Thessaloniki post-war belt"
+lat = 40.6000
+lon = 22.9600
+radius_m = 1800
+keep_core_m = 0
+
+# Coastal resort belts (Rhodes, Crete north coast, Halkidiki). Each circle is
+# the resort strip; the old villages (Lindos, Agios Nikolaos, Kallithea old
+# village) sit outside or have a small keep core. The hotels are the 1960s-90s
+# concrete blocks the brief calls out.
+[[drop.post_war_estates.site]]
+name = "Rhodes Faliraki resort strip"
+lat = 36.3400
+lon = 28.2100
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Rhodes Kallithea resort strip"
+lat = 36.3600
+lon = 28.2400
+radius_m = 800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Rhodes Ixia resort strip"
+lat = 36.4200
+lon = 28.1900
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Crete Hersonissos resort strip"
+lat = 35.3180
+lon = 25.3920
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Crete Malia resort strip"
+lat = 35.2900
+lon = 25.4650
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Crete Elounda resort strip"
+lat = 35.2580
+lon = 25.7350
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Halkidiki Kallithea resort strip"
+lat = 40.0770
+lon = 23.4470
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Halkidiki Pefkohori resort strip"
+lat = 39.9870
+lon = 23.6150
+radius_m = 800
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose post-war terminal/hangar tags are modern (R04's mechanism).
+# Only wholly post-war airports or tight terminal-only circles are listed; the
+# 1944 airfields (Eleusis, Tatoi/Dekelia, Kalamaki/Hellinikon core, Sedes,
+# Maleme, Heraklion, Souda) are the game's bases and are never circled as a
+# whole, so their period hangars survive (the R13 lesson).
+aeroway = ["terminal", "hangar"]
+building = ["hangar", "transportation"]
+[[drop.post_war_airports.site]]
+# Athens Eleftherios Venizelos (Spata) opened 2001; the whole airport is
+# post-war. Corrected to the aerodrome area at 37.93932,23.94913; the brief's
+# 37.936,23.947 is the main terminal. The terminal/hangar circles cover it;
+# the runways are not buildings. Drop entirely per the brief.
+name = "Athens Spata airport"
+lat = 37.93932
+lon = 23.94913
+radius_m = 1600
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+# Heraklion Nikos Kazantzakis new terminal (2019-24). The 1944 airfield is the
+# same site and its hangars lie west/south, outside this 300 m terminal circle.
+name = "Heraklion new terminal"
+lat = 35.33717
+lon = 25.17435
+radius_m = 300
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+# Chania Ioannis Daskalogiannis (Souda) opened 1959. The terminal is the only
+# post-war building tagged; the Souda naval base is not an airport.
+name = "Chania Souda terminal"
+lat = 35.53950
+lon = 24.14017
+radius_m = 400
+keep_core_m = 0
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the post-war A1/A2/A5/A7/A8 dual carriageways
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# The 1944 Greek network was standard gauge in the north and metre gauge in
+# the Peloponnese; disused/abandoned lines were mostly open then. Modern
+# high-speed lines (ETCS, 200 km/h) are the post-war rebuild and drop.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The Rio-Antirrio bridge (2004) carries a cable-stayed structure and a 2004
+# start_date on its decks/areas, so it drops by both rules; the beam approach
+# viaducts are motorway/motorway_link and drop with the class. The 1993
+# Chalkida high (suspension/cable-stayed) bridge drops: its area 1118773065 is
+# tagged cable-stayed and the deck ways are also listed below because OSM does
+# not repeat the structure on every carriageway. The 1962 Old Evripos swing
+# bridge replaced the 1896 bridge on the same site, so it is kept by id. The
+# Corinth Canal road decks (ΕΟ8) are undated and kept by default; the canal's
+# disused SPAP narrow-gauge rail bridge is kept by `railways.keep`; the modern
+# 200 km/h rail crossing and the A8 motorway crossings drop by highspeed and
+# motorway class. The canal's submersible bridges are period road bridges and
+# are kept. Motorway viaducts drop unless dated pre-1945 (none are).
+drop_structures = ["cable-stayed", "extradosed"]
+keep = [544763666]   # Παλαιά Γέφυρα Ευρίπου (1896/1962 site)
+drop = [720340996, 916659573, 916659572, 916659582]   # Υψηλή Γέφυρα Ευρίπου (1993)
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster. 1975 is
+# the earliest GHS-BUILT-S epoch, so the Athens post-war expansion is already in
+# the mask; the era rules above, not a stricter year, do the 1944 work.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 Balkans radii. Athens, Thessaloniki, Patras, Heraklion, Chania
+# and Volos are the metropolises; the island towns get their 19th-century
+# belts; the rank radius stays 2,500 m so villages do not swallow farmland.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { "Αθήνα" = 4500, Athens = 4500, "Πειραιάς" = 2500, Piraeus = 2500, "Θεσσαλονίκη" = 3500, Thessaloniki = 3500, "Πάτρα" = 2500, Patras = 2500, "Ηράκλειο" = 2500, Heraklion = 2500, "Χανιά" = 2000, Chania = 2000, "Ρέθυμνο" = 1500, Rethymno = 1500, "Βόλος" = 2000, Volos = 2000, "Λάρισα" = 2000, Larissa = 2000, "Ιωάννινα" = 2000, Ioannina = 2000, "Καβάλα" = 2000, Kavala = 2000, "Σέρρες" = 1500, Serres = 1500, "Καλαμάτα" = 1800, Kalamata = 1800, "Ρόδος" = 2000, Rhodes = 2000, "Κέρκυρα" = 2000, Corfu = 2000, "Χαλκίδα" = 1800, Chalkida = 1800, "Καστοριά" = 1500, Kastoria = 1500 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes for the 1944 airfields outside the 1975 built-up
+# mask: the occupation hangars sit in fields and would otherwise drop as
+# `ghsl`. Absent keys = off, so earlier regions are unchanged.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). Without this the outer suburbs of Athens/Piraeus/
+# Thessaloniki classify as rural and render as farmhouse/barn even though the
+# 1975 mask keeps them. Thresholds are R04's clean separation (0.30 town /
+# 0.50 city).
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1). Every archetype in
+# structures_common.ARCHETYPES needs a table here.
+[archetypes.house]
+# The Greek house: whitewashed Aegean cubic with a flat roof, ochre/cream
+# neoclassical stucco with a low tile roof in Athens, brick/timber in
+# Macedonia, stone with a stone-slab roof on Crete. Flat is the common Aegean
+# roof, tile is the mainland one.
+eave_m = 4.6
+roofs = ["flat", "hip", "gable", "flat", "hip", "gable", "flat", "hip"]
+pitch = [14, 24]
+
+[archetypes.townhouse]
+# The 2-4 storey neoclassical/Macedonian town block: 8-11 m to the eaves,
+# tile or flat roof, tall town windows.
+eave_m = 9.2
+roofs = ["hip", "gable", "flat", "hip", "gable", "flat", "hip", "gable"]
+pitch = [14, 24]
+
+[archetypes.apartment]
+# The 1930s interwar urban block: 4-6 storeys, flat or low tile roof.
+eave_m = 13.5
+roofs = ["flat", "hip", "gable", "flat", "hip", "flat", "gable", "hip"]
+pitch = [12, 22]
+
+[archetypes.farmhouse]
+# The Greek rural house/farmstead: long, low, stone or rendered, few small
+# openings, low tile roof.
+eave_m = 4.2
+roofs = ["gable", "hip", "flat", "gable", "hip", "flat", "gable", "hip"]
+pitch = [14, 24]
+
+[archetypes.barn]
+eave_m = 4.6
+roofs = ["gable", "hip", "flat", "gable", "hip", "flat", "gable", "hip"]
+pitch = [14, 26]
+
+[archetypes.shed]
+eave_m = 2.8
+roofs = ["shed", "flat", "gable", "flat", "shed", "gable", "flat", "shed"]
+pitch = [8, 18]
+
+[archetypes.church]
+# Byzantine/Orthodox churches: stone or whitewashed nave, low tile or stone
+# roof, a campanile or a dome (the kit has no dome recipe; the roof mix leans
+# tile/hip).
+eave_m = 11.0
+roofs = ["gable", "hip", "gable", "hip", "gable", "hip", "gable", "hip"]
+pitch = [16, 28]
+
+[archetypes.chapel]
+eave_m = 6.0
+roofs = ["gable", "hip", "gable", "hip", "gable", "hip", "gable", "hip"]
+pitch = [16, 28]
+
+[archetypes.church_tower]
+# The campanile/bell tower: a square stone or whitewashed tower with a
+# pyramidal tile cap or a flat top.
+eave_m = 22.0
+roofs = ["pyramid", "flat", "spire", "pyramid", "flat", "spire", "pyramid", "flat"]
+pitch = [30, 45]
+
+[archetypes.cathedral]
+eave_m = 20.0
+roofs = ["gable", "hip", "gable", "hip", "gable", "hip", "gable", "hip"]
+pitch = [20, 30]
+
+[archetypes.abbey]
+# Orthodox monastery compound: stone/whitewashed ranges, tile roofs.
+eave_m = 13.0
+roofs = ["gable", "hip", "gable", "hip", "gable", "hip", "gable", "hip"]
+pitch = [20, 30]
+
+[archetypes.castle]
+eave_m = 10.0
+roofs = ["flat", "hip", "flat", "hip", "flat", "hip", "flat", "hip"]
+pitch = [12, 22]
+
+[archetypes.chateau]
+# The neoclassical/baroque town palace or island villa: rendered stone, low
+# hip or mansard tile.
+eave_m = 10.0
+roofs = ["hip", "mansard", "hip", "mansard", "hip", "mansard", "hip", "mansard"]
+pitch = [18, 28]
+
+[archetypes.manor]
+eave_m = 7.5
+roofs = ["hip", "gable", "hip", "gable", "hip", "gable", "hip", "gable"]
+pitch = [16, 24]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat", "flat", "flat", "flat", "flat", "flat", "flat", "flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The Greek works, shipyards, mines and mills: long stone/brick/concrete
+# sheds, sawtooth, gable or flat.
+eave_m = 8.0
+roofs = ["sawtooth", "gable", "flat", "sawtooth", "gable", "flat", "sawtooth", "gable"]
+pitch = [12, 22]
+
+[archetypes.hangar]
+eave_m = 9.0
+roofs = ["barrel", "gable", "barrel", "gable", "barrel", "gable", "barrel", "gable"]
+pitch = [12, 22]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable", "hip", "gable", "hip", "gable", "hip", "gable"]
+pitch = [18, 28]
+
+[archetypes.lighthouse]
+eave_m = 28.0
+roofs = ["pyramid", "flat", "pyramid", "flat", "pyramid", "flat", "pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.water_tower]
+eave_m = 16.0
+roofs = ["flat", "pyramid", "flat", "pyramid", "flat", "pyramid", "flat", "pyramid"]
+pitch = [20, 30]
+
+[archetypes.windmill]
+eave_m = 9.0
+roofs = ["pyramid", "flat", "pyramid", "flat", "pyramid", "flat", "pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.chimney]
+eave_m = 30.0
+roofs = ["flat", "flat", "flat", "flat", "flat", "flat", "flat", "flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"
