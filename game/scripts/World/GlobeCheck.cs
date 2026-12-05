@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Text.Json;
 using Godot;
 using IronSkies.FlightModel.Math;
 using static IronSkies.Game.World.GlobeGeodesy;
@@ -29,17 +31,96 @@ internal static class GlobeCheck
 
     internal static bool Run()
     {
+        bool installed = true;
         GD.Print("[globe-check] max/mean mm, height=0, regular grid over source bounds");
-        foreach (var (name, west, south, east, north) in new[]
+        foreach (var (name, id, west, south, east, north) in new[]
         {
-            ("Normandy", -24000, -24000, 24000, 24000),
-            ("Italy north", 568000, -536000, 1136000, -168000),
+            ("Normandy", "normandy-1944", -24000, -24000, 24000, 24000),
+            ("Italy north", "italy-north-1944", 568000, -536000, 1136000, -168000),
         })
         {
             foreach (int size in new[] { 1000, 2000, 8000, 16000, 64000, 400000, 4000000 })
                 MeasureGrid(name, west, south, east, north, size);
+            installed &= MeasureInstalledCells(id);
         }
-        return Route();
+        bool pass = Route() && installed;
+        GD.Print($"[globe-check] {(pass ? "PASS" : "FAIL")}");
+        return pass;
+    }
+
+    private static bool MeasureInstalledCells(string id)
+    {
+        string path = $"res://assets/terrain/{id}/structures/manifest.json";
+        string json = FileAccess.GetFileAsString(path);
+        if (string.IsNullOrEmpty(json))
+        {
+            GD.PushError($"[globe-check] Missing structures manifest: {path}");
+            return false;
+        }
+        using JsonDocument manifest = JsonDocument.Parse(json);
+        double size = manifest.RootElement.GetProperty("cellSizeMeters").GetDouble();
+        double half = size / 2;
+        var units = new Dictionary<(int X, int Y), Unit>();
+        foreach (JsonElement cell in manifest.RootElement.GetProperty("cells").EnumerateArray())
+        {
+            int x = cell.GetProperty("x").GetInt32(), y = cell.GetProperty("y").GetInt32();
+            units.Add((x, y), Anchor(East0 + x * size + half, North0 + y * size + half));
+        }
+
+        var edge = new Stats();
+        var vertex = new Stats();
+        foreach (var (key, unit) in units)
+        {
+            bool side = units.TryGetValue((key.X + 1, key.Y), out Unit east);
+            bool top = units.TryGetValue((key.X, key.Y + 1), out Unit north);
+            for (int i = -2; i <= 2; i++)
+            {
+                double t = i * half / 2;
+                if (side) edge.Add((unit.Place(half, t, 0) - east.Place(-half, t, 0)).Length);
+                if (top) edge.Add((unit.Place(t, half, 0) - north.Place(t, -half, 0)).Length);
+            }
+            for (int e = -1; e <= 1; e += 2)
+            for (int n = -1; n <= 1; n += 2)
+            {
+                Vec3 exact = ToEcef(Unproject(East0 + key.X * size + half + e * half,
+                    North0 + key.Y * size + half + n * half));
+                vertex.Add((exact - unit.Place(e * half, n * half, 0)).Length);
+            }
+        }
+        GD.Print($"[globe-check] {id} {units.Count} installed cells at height=0"
+            + $" corner={vertex.Millimetres} shared-edge={edge.Millimetres}");
+        return units.Count > 0;
+    }
+
+    internal static void MeasureTerrain(GlobeRender globe, double west, double south, int size,
+        Func<double, double, double> meshHeight)
+    {
+        const int dimension = 3;
+        const int step = 25;
+        double half = size / 2.0;
+        var vertices = new Stats();
+        var seams = new Stats();
+        for (int z = 0; z < dimension; z++)
+        for (int x = 0; x < dimension; x++)
+        {
+            double east = west + x * size + half, north = south + z * size + half;
+            Unit here = globe.UnitAt(east, north);
+            Unit right = x + 1 < dimension ? globe.UnitAt(east + size, north) : default;
+            Unit above = z + 1 < dimension ? globe.UnitAt(east, north + size) : default;
+            for (double n = -half; n <= half; n += step)
+            for (double e = -half; e <= half; e += step)
+            {
+                double h = meshHeight(east + e, north + n);
+                Vec3 placed = here.Place(e, n, h);
+                vertices.Add((placed - ToEcef(globe.GeodeticAt(east + e, north + n, h))).Length);
+                if (e == half && x + 1 < dimension)
+                    seams.Add((placed - right.Place(-half, n, h)).Length);
+                if (n == half && z + 1 < dimension)
+                    seams.Add((placed - above.Place(e, -half, h)).Length);
+            }
+        }
+        GD.Print($"[globe-terrain-check] {dimension}x{dimension} at {size}m, {step}m vertices, "
+            + $"source heights: max/mean mm vertex={vertices.Millimetres} seam={seams.Millimetres}");
     }
 
     private static void MeasureGrid(string name, double west, double south, double east, double north, int size)
@@ -115,7 +196,11 @@ internal static class GlobeCheck
                 distance += (point - last).Length;
                 Vec3 heading = Tangent(p).ToLocalVector(point - last);
                 final = Math.Atan2(heading.X, heading.Y) / Degrees;
-                if (i == 1) initial = final;
+                if (i == 1)
+                {
+                    Vec3 departure = Tangent(from).ToLocalVector(point - last);
+                    initial = Math.Atan2(departure.X, departure.Y) / Degrees;
+                }
             }
             bool changed = origin.Update(grid.East - East0, grid.North - North0);
             if (changed || i == 0)
@@ -135,11 +220,11 @@ internal static class GlobeCheck
             stepDrop = Math.Max(stepDrop, Math.Abs(FromEcef(oneTick).Height));
             last = point;
         }
+        // Independent PROJ geod +ellps=WGS84 -I (see spec 0021).
+        const double geodesic = 833937.557;
         GD.Print(string.Create(CultureInfo.InvariantCulture,
-            $"[globe-check] route surface={distance:F3}m initial={initial:F5}deg final={final:F5}deg cellShifts={shiftCount} jump={shifts.Millimetres}mm tangentAt120ms240Hz={stepDrop * 1e9:F1}nm"));
-        bool pass = shifts.Max < RenderOrigin.PrecisionBudgetMeters && shiftCount > 0
-            && (last - ToEcef(to)).Length < 1e-5;
-        GD.Print($"[globe-check] {(pass ? "PASS" : "FAIL")}");
-        return pass;
+            $"[globe-check] route surface={distance:F3}m vs geod={distance - geodesic:+0.000;-0.000;0.000}m initial={initial:F5}deg final={final:F5}deg cellShifts={shiftCount} jump={shifts.Millimetres}mm oneTickTangentOffsetAt120mps={stepDrop * 1e9:F1}nm"));
+        return shifts.Max < RenderOrigin.PrecisionBudgetMeters && shiftCount > 0
+            && Math.Abs(distance - geodesic) < 0.1 && (last - ToEcef(to)).Length < 1e-5;
     }
 }

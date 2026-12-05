@@ -56,6 +56,7 @@ public sealed partial class TerrainWorld : Node3D
     private ShaderMaterial _material = null!;
     private MeshInstance3D? _baseNode;
     private FarTerrainLod? _farTerrain;
+    internal GlobeRender? Globe { get; set; }
     private bool _legacyFar;
     private int _lodDebug;
     private double _outerViewMeters = DefaultViewRangeMeters;
@@ -122,8 +123,11 @@ public sealed partial class TerrainWorld : Node3D
             _profiledTerrain = carved;
             _inlandMask = waterways.CreateInlandMask();
             _waterwayData = waterways;
-            _waterways = new WaterwayStreamer { Name = "Waterways" };
-            AddChild(_waterways);
+            if (Globe is null)
+            {
+                _waterways = new WaterwayStreamer { Name = "Waterways" };
+                AddChild(_waterways);
+            }
         }
         _mapSizeMeters = (int)Math.Round(2.0 * map.HalfExtent);
         _mapHalfMeters = map.HalfExtent;
@@ -176,7 +180,7 @@ public sealed partial class TerrainWorld : Node3D
         }
         else
         {
-            _farTerrain = new FarTerrainLod { Name = "FarTerrainLod" };
+            _farTerrain = new FarTerrainLod { Name = "FarTerrainLod", Globe = Globe };
             AddChild(_farTerrain);
             _farTerrain.Build(_material, _mapHalfMeters, FarMeshHeightAt);
             if (_lodDebug == 1)
@@ -185,6 +189,8 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         AddWaterPlane();
+        if (Globe is not null && _farTerrain is not null)
+            _farTerrain.GlobeSea = _seaNode;
         _startedTimestamp = Stopwatch.GetTimestamp();
         _ready = true;
     }
@@ -265,7 +271,7 @@ public sealed partial class TerrainWorld : Node3D
 
         UpdateInsets();
         _farTerrain?.SetFocus(focus.X, -focus.Z);
-        if (_seaNode is not null)
+        if (_seaNode is not null && Globe is null)
         {
             // Keep the curved sea centred on the player. A fixed continental-size
             // plane would have 100 km cells at 16,000 km and linear-interpolate the
@@ -280,11 +286,11 @@ public sealed partial class TerrainWorld : Node3D
     /// </summary>
     public void SetViewRange(double outerMeters)
     {
-        double clamped = FarTerrainLod.ClampOuter(outerMeters);
+        double clamped = FarTerrainLod.ClampOuter(outerMeters, Globe);
         bool changed = Math.Abs(clamped - _outerViewMeters) > 1.0;
         _outerViewMeters = clamped;
         _farTerrain?.SetOuterRadius(_outerViewMeters);
-        if (changed && _seaNode is not null)
+        if (changed && _seaNode is not null && Globe is null)
         {
             _seaNode.Mesh = BuildSeaMesh();
         }
@@ -538,9 +544,10 @@ public sealed partial class TerrainWorld : Node3D
 
     private void ApplyChunk(Vector2I key, int lod)
     {
+        double east = -_mapHalfMeters + key.X * ChunkSizeMeters;
+        double north = -_mapHalfMeters + key.Y * ChunkSizeMeters;
         ArrayMesh mesh = BuildGridMesh(
-            -_mapHalfMeters + key.X * ChunkSizeMeters,
-            -_mapHalfMeters + key.Y * ChunkSizeMeters,
+            east, north,
             ChunkSizeMeters,
             25 << lod);
 
@@ -567,6 +574,8 @@ public sealed partial class TerrainWorld : Node3D
             Position = new Vector3(0.0f, ChunkLiftMeters, 0.0f),
         };
         AddChild(node);
+        Globe?.Place(node, east + ChunkSizeMeters / 2.0, north + ChunkSizeMeters / 2.0,
+            ChunkLiftMeters, gridUv: true);
         if (_lodDebug == 1)
             SetChunkLodTint(node, lod);
         _chunks[key] = new Chunk { Node = node, Lod = lod };
@@ -636,6 +645,7 @@ public sealed partial class TerrainWorld : Node3D
         int vertexCount = side * side;
         var vertices = new Vector3[vertexCount];
         var normals = new Vector3[vertexCount];
+        Vector2[]? gridUv = Globe is null ? null : new Vector2[vertexCount];
         var indices = new int[quads * quads * 6];
 
         for (int j = 0; j < side; j++)
@@ -645,19 +655,16 @@ public sealed partial class TerrainWorld : Node3D
             for (int i = 0; i < side; i++)
             {
                 double east = originEast + i * (double)stepMeters;
-                double height = ProfileHeight(east, north, stepMeters, out double raw);
-                // Sink the sea floor well below the water plane: a 0.3 m offset
-                // z-fights at grazing angles and produces streaks to the horizon.
-                // A polder is land even when its height is negative; the shared
-                // mask, not the height, decides which low cells are water.
-                // Deepening a river bed must not turn it (or the adjacent land)
-                // into a sea-level depression. Keep explicit historical overrides.
-                double seaHeight = _profiledTerrain?.Waterways?.Covers(east, north) == true ? raw : height;
-                bool water = _profiledTerrain?.Waterways?.IsInland(east, north) == true
-                    ? _waterMask?.ClassAt(east, north) == WaterClass.Water
-                    : _waterMask?.IsWater(east, north, seaHeight) ?? seaHeight <= 0.5;
-                double meshHeight = water ? -10.0 : height;
-                vertices[row + i] = new Vector3((float)east, (float)meshHeight, (float)-north);
+                double meshHeight = GridVertexHeight(east, north, stepMeters);
+                if (gridUv is not null)
+                {
+                    Vector2 offset = new(i * stepMeters - sizeMeters / 2.0f,
+                        sizeMeters / 2.0f - j * stepMeters);
+                    gridUv[row + i] = offset;
+                    vertices[row + i] = new Vector3(offset.X, (float)meshHeight, offset.Y);
+                }
+                else
+                    vertices[row + i] = new Vector3((float)east, (float)meshHeight, (float)-north);
 
                 double west = ProfileHeight(east - stepMeters, north, stepMeters, out _);
                 double eastH = ProfileHeight(east + stepMeters, north, stepMeters, out _);
@@ -694,11 +701,35 @@ public sealed partial class TerrainWorld : Node3D
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
+        if (gridUv is not null) arrays[(int)Mesh.ArrayType.TexUV] = gridUv;
         arrays[(int)Mesh.ArrayType.Index] = indices;
 
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
+    }
+
+    internal void ReportGlobeChunkPlacement()
+    {
+        if (Globe is not { } globe)
+            throw new InvalidOperationException("Globe chunk report requires --globe.");
+        Vector2I key = ChunkCenter(_focus);
+        GlobeCheck.MeasureTerrain(globe,
+            -_mapHalfMeters + Math.Clamp(key.X - 1, 0, _chunksPerAxis - 3) * ChunkSizeMeters,
+            -_mapHalfMeters + Math.Clamp(key.Y - 1, 0, _chunksPerAxis - 3) * ChunkSizeMeters,
+            ChunkSizeMeters, (e, n) => GridVertexHeight(e, n, 25) + ChunkLiftMeters);
+    }
+
+    private double GridVertexHeight(double east, double north, int step)
+    {
+        double height = ProfileHeight(east, north, step, out double raw);
+        // Sink the sea floor below the plane to avoid z-fighting. Deepening a
+        // river bed must not turn it or adjacent land into a sea-level depression.
+        double seaHeight = _profiledTerrain?.Waterways?.Covers(east, north) == true ? raw : height;
+        bool water = _profiledTerrain?.Waterways?.IsInland(east, north) == true
+            ? _waterMask?.ClassAt(east, north) == WaterClass.Water
+            : _waterMask?.IsWater(east, north, seaHeight) ?? seaHeight <= 0.5;
+        return water ? -10.0 : height;
     }
 
     /// <summary>
@@ -1151,13 +1182,13 @@ public sealed partial class TerrainWorld : Node3D
         // Curvature matches the far terrain in the default mode. The legacy
         // diagnostic keeps the old flat sea so before/after captures differ
         // only by this workstream.
-        shaderMaterial.SetShaderParameter("curvature", _legacyFar ? 0.0f : 1.0f);
+        shaderMaterial.SetShaderParameter("curvature", _legacyFar || Globe is not null ? 0.0f : 1.0f);
         _seaMaterial = shaderMaterial;
 
         _seaNode = new MeshInstance3D
         {
             Name = "Sea",
-            Mesh = BuildSeaMesh(),
+            Mesh = Globe is null ? BuildSeaMesh() : null,
             MaterialOverride = shaderMaterial,
             Position = new Vector3(0.0f, 0.3f, 0.0f),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
