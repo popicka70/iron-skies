@@ -571,6 +571,13 @@ public partial class Main : Node3D
             return;
         }
 
+        if (HasUserFlag("--globe-check"))
+        {
+            _quitAfterInit = true;
+            GetTree().Quit(GlobeCheck.Run() ? 0 : 1);
+            return;
+        }
+
         _screenshotPath = ReadUserOption("--screenshot");
         if (_screenshotPath is not null && ReadUserOption("--screenshot-target") is { } framing)
         {
