@@ -1,0 +1,32 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C20": "0589bb265cc11eb93eadcaa70c52d27c48ed408228622c8bfb6dd318d9e381a7",
+      "R3_C21": "ecd0deca6aebb288d7d97898c38a5229e762bbd32a569b030cc92b966685a18e",
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2"
+    },
+    "tiles": [
+      "R3_C20",
+      "R3_C21",
+      "R4_C20"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 2126500654,
+      "file": "poland-261204.osm.pbf",
+      "region": "europe/poland",
+      "sha256": "1ed09e7df9ffc1e2e1cdb98c50971bf21fac0c0adc9c32f43c8c7216acb103a8"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 8943,
+      "file": "poland.poly",
+      "region": "europe/poland",
+      "sha256": "2c35d81817b6aceb6de3346e30984e1fb9c87e14c4ea71146719fe30dc10eae5"
+    }
+  ]
+}
