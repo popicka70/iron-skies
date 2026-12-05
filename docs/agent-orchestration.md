@@ -255,6 +255,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | --- | --- | --- | --- | --- |
 | Hluboká Castle (capability trial) | `iron-skies-wt/qwen-castle` / `feature/0010-landmark-hluboka` | **L2 Qwen4 35B-A3B#high (now with vision)** | `qwen-castle-r3.md` | round 3 (feedback): round 2 `e7a8c26` fit IoU .891 but flat fan roof, empty skyline, terrace crate — testing whether it improves on specific feedback |
 | R12 Italy central & south | `iron-skies-wt/r12` / `feature/0010-r12-italy-central-south` | **L local DeepSeek V4.1 Flash** | `r12.md` | Rome, Cassino, Anzio, Naples, Foggia: structures + `water-italy-central-south-1944` (Fucino/Pontine marshes dry); R13 is the pattern |
+| Engine exhaust roar | `iron-skies-wt/engine-roar` / `feature/0020-engine-roar` | **P+ Sol** (cap 300) | `engine-roar.md` | owner: add the broadband 0.3–3 kHz roar (Strouhal-peaked exhaust jet noise, pulse-modulated, per outlet type; `--engine-roar-off` A/B); centroid/distance comparison vs 6 refs |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
