@@ -41,6 +41,7 @@ public sealed partial class FarTerrainLod : Node3D
     /// stays ≈1.1 MB at any outer radius (the 150 km mesh was 1.10 MB).
     /// </summary>
     public const double MaxOuterRadiusMeters = 200_000.0;
+    internal const double HorizonProbeRadiusMeters = 380_000.0;
 
     private const double InnerBiasMeters = 8.0;
     private const double InnerBiasEndMeters = 16_000.0;
@@ -65,6 +66,8 @@ public sealed partial class FarTerrainLod : Node3D
     private sealed class Result
     {
         public required ArrayMesh Mesh { get; init; }
+        public ArrayMesh? Sea { get; init; }
+        public int GlobeBytes { get; init; }
         public required double East { get; init; }
         public required double North { get; init; }
         public required double Outer { get; init; }
@@ -81,6 +84,8 @@ public sealed partial class FarTerrainLod : Node3D
     private readonly List<double> _radiusScratch = new(128);
 
     private Func<double, double, double> _heightAt = null!;
+    internal GlobeRender? Globe { get; init; }
+    internal MeshInstance3D? GlobeSea { get; set; }
     private MeshInstance3D _node = null!;
     private Thread? _worker;
     private volatile bool _stopping;
@@ -101,12 +106,18 @@ public sealed partial class FarTerrainLod : Node3D
 
     private int _vertexCount;
     private int _triangleCount;
+    private int _globeBytes;
     private int _rebuildCount;
     private double _lastSampleMilliseconds;
     private double _lastBuildMilliseconds;
 
     public static double ClampOuter(double meters) => Math.Clamp(
         meters, MinOuterRadiusMeters, MaxOuterRadiusMeters);
+
+    internal static double ClampOuter(double meters, GlobeRender? globe) =>
+        globe?.ShowHorizon == true
+            ? Math.Clamp(meters, MinOuterRadiusMeters, HorizonProbeRadiusMeters)
+            : ClampOuter(meters);
 
     public void Build(
         ShaderMaterial material, double mapHalfExtent,
@@ -131,7 +142,8 @@ public sealed partial class FarTerrainLod : Node3D
         };
         // Curvature is a per-instance uniform so the near chunks and the legacy
         // base mesh keep the flat-earth projection.
-        _node.SetInstanceShaderParameter("curvature", 1.0f);
+        if (Globe is null)
+            _node.SetInstanceShaderParameter("curvature", 1.0f);
         _node.SetInstanceShaderParameter("near_cutout", 0.0f);
         AddChild(_node);
 
@@ -160,12 +172,12 @@ public sealed partial class FarTerrainLod : Node3D
         _node?.SetInstanceShaderParameter("lod_tint", new Vector3(0.35f, 0.1f, 0.8f));
     public bool IsPending => _activeJob is not null || _workerBusy;
     public double ResidentMegabytes =>
-        (_vertexCount * (sizeof(float) * 6) + _triangleCount * 3 * sizeof(int))
+        (_vertexCount * (sizeof(float) * 6) + _triangleCount * 3 * sizeof(int) + _globeBytes)
         / (1024.0 * 1024.0);
 
     public void SetOuterRadius(double meters)
     {
-        _outer = ClampOuter(meters);
+        _outer = ClampOuter(meters, Globe);
     }
 
     public void SetFocus(double eastMeters, double northMeters)
@@ -196,7 +208,7 @@ public sealed partial class FarTerrainLod : Node3D
         _nextRow = 0;
         _focusEast = eastMeters;
         _focusNorth = northMeters;
-        _outer = ClampOuter(outerMeters);
+        _outer = ClampOuter(outerMeters, Globe);
 
         Job job = CreateJob();
         for (int row = 0; row < job.Radii.Length; row++)
@@ -301,7 +313,7 @@ public sealed partial class FarTerrainLod : Node3D
     private Job CreateJob()
     {
         _radiusScratch.Clear();
-        double outer = ClampOuter(_outer);
+        double outer = ClampOuter(_outer, Globe);
         AddSpan(InnerRadiusMeters, Math.Min(25_000.0, outer), FirstSpanStepMeters);
         if (outer > 25_000.0)
         {
@@ -376,12 +388,19 @@ public sealed partial class FarTerrainLod : Node3D
     private void Apply(Result result)
     {
         _node.Mesh = result.Mesh;
+        Globe?.Place(_node, result.East, result.North, gridUv: true, exactMesh: true);
+        if (GlobeSea is not null)
+        {
+            GlobeSea.Mesh = result.Sea;
+            Globe?.Place(GlobeSea, result.East, result.North, gridUv: true, exactMesh: true);
+        }
         _builtEast = result.East;
         _builtNorth = result.North;
         _builtOuter = result.Outer;
         _hasMesh = true;
         _vertexCount = result.Vertices;
         _triangleCount = result.Triangles;
+        _globeBytes = result.GlobeBytes;
         _lastBuildMilliseconds = result.BuildMilliseconds;
         _rebuildCount++;
         if (_rebuildCount <= 2 || _rebuildCount % 10 == 0)
@@ -537,6 +556,31 @@ public sealed partial class FarTerrainLod : Node3D
 
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
+        ArrayMesh? sea = null;
+        int globeBytes = 0;
+        if (Globe is { } globe)
+        {
+            var frame = globe.UnitAt(job.East, job.North).Basis;
+            var gridUv = new Vector2[vertexCount];
+            for (int row = 0; row < vertexRows; row++)
+            {
+                double radius = job.Radii[Math.Max(0, row - 1)];
+                for (int col = 0; col < columns; col++)
+                {
+                    int i = row * columns + col;
+                    double e = radius * _cos[col], n = radius * _sin[col];
+                    var p = globe.GeodeticAt(job.East + e, job.North + n, vertices[i].Y);
+                    var tangent = GlobeGeodesy.Tangent(p, GlobeGeodesy.Project(p).Convergence);
+                    gridUv[i] = new Vector2((float)e, (float)-n);
+                    vertices[i] = SimBridge.ToGodot(frame.ToLocal(tangent.Origin));
+                    normals[i] = SimBridge.ToGodot(frame.ToLocalVector(
+                        tangent.ToEcefVector(SimBridge.ToSim(normals[i]))));
+                }
+            }
+            arrays[(int)Mesh.ArrayType.TexUV] = gridUv;
+            sea = BuildGlobeSea(globe, frame, job, out int seaBytes);
+            globeBytes = seaBytes + gridUv.Length * 2 * sizeof(float);
+        }
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         arrays[(int)Mesh.ArrayType.Index] = indices;
@@ -546,6 +590,8 @@ public sealed partial class FarTerrainLod : Node3D
         return new Result
         {
             Mesh = mesh,
+            Sea = sea,
+            GlobeBytes = globeBytes,
             East = job.East,
             North = job.North,
             Outer = job.Outer,
@@ -554,6 +600,46 @@ public sealed partial class FarTerrainLod : Node3D
             SampleMilliseconds = job.SampleMilliseconds,
             BuildMilliseconds = ElapsedMilliseconds(start),
         };
+    }
+
+    private ArrayMesh BuildGlobeSea(GlobeRender globe, GlobeGeodesy.Frame frame, Job job, out int bytes)
+    {
+        const int innerRows = 8;
+        const int columns = AngularSegments;
+        int rows = innerRows + job.Radii.Length;
+        var vertices = new Vector3[rows * columns];
+        var uv = new Vector2[vertices.Length];
+        var indices = new int[(rows - 1) * columns * 6];
+        bytes = vertices.Length * 5 * sizeof(float) + indices.Length * sizeof(int);
+        for (int row = 0; row < rows; row++)
+        {
+            double radius = row < innerRows ? job.Radii[0] * row / innerRows : job.Radii[row - innerRows];
+            for (int col = 0; col < columns; col++)
+            {
+                int i = row * columns + col;
+                double e = radius * _cos[col], n = radius * _sin[col];
+                uv[i] = new Vector2((float)e, (float)-n);
+                vertices[i] = SimBridge.ToGodot(frame.ToLocal(
+                    GlobeGeodesy.ToEcef(globe.GeodeticAt(job.East + e, job.North + n, 0.3))));
+                if (row == rows - 1) continue;
+                int next = row * columns + (col + 1) % columns;
+                int j = i * 6;
+                indices[j] = i;
+                indices[j + 1] = next;
+                indices[j + 2] = i + columns;
+                indices[j + 3] = next;
+                indices[j + 4] = next + columns;
+                indices[j + 5] = i + columns;
+            }
+        }
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
+        arrays[(int)Mesh.ArrayType.TexUV] = uv;
+        arrays[(int)Mesh.ArrayType.Index] = indices;
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
     }
 
     private static double ElapsedMilliseconds(long startTimestamp) =>

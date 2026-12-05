@@ -282,6 +282,16 @@ public sealed class AircraftSimulator
         State.MassKg += _stores.AttachedMassKg;
     }
 
+    /// <summary>Expresses the current pose in a new integration frame without a teleport sweep.
+    /// Use only at a tick boundary, before Step, and only when no world-space projectiles or
+    /// released stores are active. Ground, wind and obstacles must use the new frame as well.</summary>
+    public void ReframePose(Vec3 position, Vec3 velocity, Quat orientation)
+    {
+        State.Position = _lastStepPosition = position;
+        State.VelocityEnu = velocity;
+        State.Orientation = _lastStepOrientation = orientation;
+    }
+
     public void Step(Controls rawControls, double dt)
     {
         if (dt <= 0.0)

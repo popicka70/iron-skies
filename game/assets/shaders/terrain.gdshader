@@ -59,10 +59,13 @@ instance uniform float near_cutout = 0.0;
 // chunks flat; 1 applies drop = d^2 / 2R relative to the camera. The ramp keeps the
 // un-curved 10 km near field from sinking below the far mesh.
 instance uniform float curvature = 0.0;
+// xy: source grid origin relative to the render cell; z: use source grid UV.
+instance uniform vec3 globe_grid = vec3(0.0);
 instance uniform vec3 lod_tint = vec3(1.0, 0.0, 1.0);
 uniform int lod_debug = 0;
 const float EARTH_RADIUS = 6371000.0;
 varying vec3 world_pos;
+varying vec2 source_pos;
 varying vec3 world_normal;
 
 float hash12(vec2 p) {
@@ -151,6 +154,7 @@ void vertex() {
         world.y -= drop;
     }
     world_pos = world;
+    source_pos = globe_grid.z > 0.5 ? UV + globe_grid.xy : world.xz;
     world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
     if (canopy_enabled > 0.5) {
         // The height offset stays outside the near/detail ring at every altitude.
@@ -164,7 +168,7 @@ void vertex() {
         float camera_agl = max(0.0, CAMERA_POSITION_WORLD.y - world_pos.y);
         float high = smoothstep(400.0, 1500.0, camera_agl);
         if (horizontal > 4000.0) {
-            vec2 canopy_uv = clamp((world_pos.xz - map_rect.xy) / map_rect.zw,
+            vec2 canopy_uv = clamp((source_pos - map_rect.xy) / map_rect.zw,
                 vec2(0.0), vec2(1.0));
             vec4 canopy = textureLod(canopy_tex, canopy_uv, 0.0);
             float distance_to_camera = distance(world_pos, CAMERA_POSITION_WORLD);
@@ -184,21 +188,21 @@ void fragment() {
     if (near_cutout > 0.0 && length(world_pos.xz - CAMERA_POSITION_WORLD.xz) < near_cutout) {
         discard;
     }
-    vec2 uv = clamp((world_pos.xz - map_rect.xy) / map_rect.zw, vec2(0.0), vec2(1.0));
+    vec2 uv = clamp((source_pos - map_rect.xy) / map_rect.zw, vec2(0.0), vec2(1.0));
 
     // Blend the regional (400 km) and local (40 km) insets over the base, with
     // feathered edges so the transitions are invisible in flight.
-    vec2 mid_uv = (world_pos.xz - mid_rect.xy) / mid_rect.zw;
-    vec2 detail_uv = (world_pos.xz - detail_rect.xy) / detail_rect.zw;
-    vec2 local_uv = (world_pos.xz - local_rect.xy) / local_rect.zw;
+    vec2 mid_uv = (source_pos - mid_rect.xy) / mid_rect.zw;
+    vec2 detail_uv = (source_pos - detail_rect.xy) / detail_rect.zw;
+    vec2 local_uv = (source_pos - local_rect.xy) / local_rect.zw;
     float mid_weight = mid_enabled * inset_weight(mid_uv, 0.06);
     float detail_weight = detail_enabled * inset_weight(detail_uv, 0.03);
     float local_weight = local_enabled * inset_weight(local_uv, 0.06);
     if (ortho_tile_coverage != 511 && detail_weight > 0.0)
         detail_weight *= detail_tile_weight(detail_uv);
 
-    vec2 dx = dFdx(world_pos.xz);
-    vec2 dy = dFdy(world_pos.xz);
+    vec2 dx = dFdx(source_pos);
+    vec2 dy = dFdy(source_pos);
     vec3 albedo = vec3(0.0);
     if (max(max(mid_weight, detail_weight), local_weight) < 1.0)
         albedo = textureGrad(ortho_tex, uv, dx / map_rect.zw, dy / map_rect.zw).rgb;
@@ -329,7 +333,7 @@ void fragment() {
     float mask_land = 0.0;
     float mask_water = 0.0;
     if (mask_enabled > 0.5) {
-        vec2 mask_uv = (world_pos.xz - mask_rect.xy) / mask_rect.zw;
+        vec2 mask_uv = (source_pos - mask_rect.xy) / mask_rect.zw;
         float mask_inside = step(0.0, mask_uv.x) * step(mask_uv.x, 1.0)
             * step(0.0, mask_uv.y) * step(mask_uv.y, 1.0);
         vec3 mask = texture(mask_tex, clamp(mask_uv, vec2(0.0), vec2(1.0))).rgb
@@ -341,7 +345,7 @@ void fragment() {
     // Inland water and sea: cool tint, animated normal, low roughness.
     float water = smoothstep(0.20, 0.75, landcover.r);
     if (inland_enabled) {
-        vec2 uv_inland = (world_pos.xz - inland_rect.xy) / inland_rect.zw;
+        vec2 uv_inland = (source_pos - inland_rect.xy) / inland_rect.zw;
         if (all(greaterThanEqual(uv_inland, vec2(0.0))) && all(lessThan(uv_inland, vec2(1.0)))) {
             mask_land = max(mask_land, texture(inland_tex, uv_inland).r);
         }

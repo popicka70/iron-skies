@@ -1,0 +1,46 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C19": "2b64e8dd711f62b17c67b11a8f1c92b43c18f53bc18659e1320d753d77cce289",
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2",
+      "R5_C19": "ecb50f923a0e9e2e846c299618e99021f51a19fc41e65c787187a081efa45597",
+      "R5_C20": "e1ce29d8754263e9d5ceb3c4c9c69a5b34f70eeeeebc2de94042b1c8b79ac1c8"
+    },
+    "tiles": [
+      "R4_C19",
+      "R4_C20",
+      "R5_C19",
+      "R5_C20"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 388380674,
+      "file": "centro-261204.osm.pbf",
+      "region": "europe/italy/centro",
+      "sha256": "54b314afae877f6dcd8edf08d9436fe419832d899a8ce3c5a86f0f1ac8cd7b7b"
+    },
+    {
+      "bytes": 425251993,
+      "file": "sud-261204.osm.pbf",
+      "region": "europe/italy/sud",
+      "sha256": "f8c4153e02ed17fa4dec78689ee44c295098fb605db002132232ac5b9f566694"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 7610,
+      "file": "centro.poly",
+      "region": "europe/italy/centro",
+      "sha256": "1a7fdd247eb80a432d47bffde411c179a8da357ac7ea47e74e3677afa403e4cd"
+    },
+    {
+      "bytes": 1410,
+      "file": "sud.poly",
+      "region": "europe/italy/sud",
+      "sha256": "0aa952089c59dd862774fa53c8576c4e081fd196f8efe0e4c97ab87267850711"
+    }
+  ]
+}
