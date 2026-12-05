@@ -394,6 +394,8 @@ public sealed partial class FarTerrainLod : Node3D
         {
             GlobeSea.Mesh = result.Sea;
             Globe?.Place(GlobeSea, result.East, result.North, gridUv: true, exactMesh: true);
+            if (GlobeSea.MaterialOverride is ShaderMaterial seaMaterial)
+                seaMaterial.SetShaderParameter("globe_outer_m", (float)result.Outer);
         }
 
         _builtEast = result.East;
