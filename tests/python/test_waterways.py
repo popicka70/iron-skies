@@ -113,6 +113,11 @@ class HydrographyTests(unittest.TestCase):
         self.assertEqual(triangulate(collinear), [])
         thin = Polygon([(0, 0), (100, 0), (100, 1), (0, 1)])
         self.assertEqual(len(triangulate(thin)), 2)
+        # make_valid splits a self-touching bow-tie into two polygons; the
+        # triangulator and the quay pass must both handle the MultiPolygon.
+        bow_tie = Polygon([(0, 0), (100, 100), (100, 0), (0, 100), (0, 0)])
+        self.assertFalse(bow_tie.is_valid)
+        self.assertGreater(len(triangulate(bow_tie)), 0)
 
     def test_width_units_and_bank_tags(self):
         self.assertAlmostEqual(channel_width({"waterway": "river", "width": "100 ft"}), 30.48)

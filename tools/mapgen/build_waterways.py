@@ -381,19 +381,20 @@ def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sam
                     indices.extend(vertices.setdefault(p, len(vertices)) for p in coords)
                 if not context.is_empty:
                     # CCW exterior / CW holes puts land on the right of each edge.
-                    rings = [geometry.exterior, *geometry.interiors]
-                    for j, ring in enumerate(rings):
-                        coords = list(ring.coords)
-                        if ring.is_ccw != (j == 0):
-                            coords.reverse()
-                        for a, b in zip(coords, coords[1:]):
-                            if a not in vertices or b not in vertices or a == b:
-                                continue
-                            edge = LineString((a, b))
-                            if (not boundary.covers(edge) and context.intersects(edge)
-                                    and (context.covers(edge)
-                                         or context.intersection(edge).length >= edge.length * 0.6)):
-                                quay_edges.extend((vertices[a], vertices[b]))
+                    for part in polygons(geometry):
+                        rings = [part.exterior, *part.interiors]
+                        for j, ring in enumerate(rings):
+                            coords = list(ring.coords)
+                            if ring.is_ccw != (j == 0):
+                                coords.reverse()
+                            for a, b in zip(coords, coords[1:]):
+                                if a not in vertices or b not in vertices or a == b:
+                                    continue
+                                edge = LineString((a, b))
+                                if (not boundary.covers(edge) and context.intersects(edge)
+                                        and (context.covers(edge)
+                                             or context.intersection(edge).length >= edge.length * 0.6)):
+                                    quay_edges.extend((vertices[a], vertices[b]))
             if not indices:
                 continue
             points = [Point(p) for p in vertices]
