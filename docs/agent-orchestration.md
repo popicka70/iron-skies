@@ -249,6 +249,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
 | Isolated tool profiles + worktree script | `iron-skies-wt/qwen-isolate` / `tools/isolated-profiles` | **L2 Qwen4 35B-A3B** | `qwen-isolate.md` | every tool launching Godot uses an isolated XDG profile (owner settings mtime touched 04:15); `tools/new_worktree.sh` |
+| Me 262 hero cockpit | `iron-skies-wt/cockpit-me262` / `feature/0016-cockpit-me262` | P+ Sol (cap 900) | `cockpit-me262.md` | W2-07 column 7, gate-clean from the start (all fix-round lessons in the brief) |
 | R13 Italy north | `iron-skies-wt/r13` / `feature/0010-r13-italy-north` | **L local DeepSeek V4.1 Flash** | `r13.md` | Po valley (15th AF targets): structures + `water-italy-north-1944`; split R13a/b if > 4 h |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
