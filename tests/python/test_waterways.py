@@ -10,9 +10,12 @@ from shapely import LineString, Polygon, Point, box
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "mapgen"))
 
-from build_waterways import (build_profiles, chain_names, connectivity,
+from unittest import mock
+
+from build_waterways import (build_profiles, chain_names, connectivity, dem_source,
                              engineered_edge, inland_tiles, round_dock, triangulate,
-                             water_excluded, water_kind, write_tiles)
+                             water_excluded, water_kind, waterway_excluded,
+                             write_tiles)
 from check_water_seams import edges, read_tile, seam, spans
 from review_water import parse_point
 from river_geometry import channel_width, merge_ways, smooth_line, smooth_profile
@@ -146,6 +149,22 @@ class HydrographyTests(unittest.TestCase):
         self.assertFalse(water_excluded({"water": "lake", "name": "Lago di Pergusa"}, config))
         self.assertFalse(water_excluded({"water": "lake", "name": "Lago Pozzillo"}, {}))
 
+    def test_named_post_war_canal_is_opt_in(self):
+        # R24: the Gabčíkovo headrace/tailrace are `waterway=canal` with no
+        # start_date, so the date filter cannot see them. The opt-in
+        # `exclude_way_names` drops the named ways; absent key = off, so every
+        # earlier pack is byte-identical.
+        config = {"exclude_way_names": ["Derivačný kanál", "Odpadový kanál"]}
+        self.assertTrue(waterway_excluded(
+            {"waterway": "canal",
+             "name": "Derivačný kanál Vodného diela Gabčíkovo"}, config))
+        self.assertTrue(waterway_excluded(
+            {"waterway": "canal", "name": "Odpadový kanál Gabčíkovo"}, config))
+        self.assertFalse(waterway_excluded(
+            {"waterway": "river", "name": "Dunaj"}, config))
+        self.assertFalse(waterway_excluded(
+            {"waterway": "canal", "name": "Derivačný kanál"}, {}))
+
     def test_rounding_keeps_berths_and_does_not_close_a_narrow_dock_entrance(self):
         dock = box(0, 0, 100, 50)
         curved = round_dock(dock)
@@ -186,6 +205,25 @@ class HydrographyTests(unittest.TestCase):
                 if x == 0:
                     self.assertFalse(any(p.covers(Point(7965, 130)) for p in polygons))
                     self.assertTrue(any(p.covers(Point(7930, 250)) for p in polygons))
+
+    def test_geodetic_region_pack_uses_its_own_height_source(self):
+        # R17 lies beyond the flat ±2,000 km height sets. The pack must sample
+        # the geodetic catalog, and an absent key must keep the legacy stack so
+        # every earlier pack is byte-identical.
+        class Region:
+            id = "balkans-romania-1944"
+            config = {"region": {"height_source": "geodetic"}}
+
+        class FlatRegion:
+            id = "normandy-1944"
+            config = {"region": {"bounds_m": [0, 0, 1, 1]}}
+
+        with mock.patch("build_waterways.HeightSource") as source:
+            dem_source([FlatRegion(), Region()])
+            source.assert_called_once_with("balkans-romania-1944")
+        with mock.patch("build_waterways.HeightSource") as source:
+            dem_source([FlatRegion()])
+            source.assert_called_once_with("europe-1944", include_region=False)
 
     def test_chain_names_aggregate_mapped_length_and_ignore_unnamed(self):
         chains = [

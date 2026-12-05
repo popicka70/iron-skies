@@ -83,6 +83,20 @@ def water_excluded(tags, config):
     return any(word.lower() in name for word in config.get("exclude_names", []))
 
 
+def waterway_excluded(tags, config):
+    """Is this mapped river/canal a post-war engineered waterway?
+
+    Opt-in through the same region ``[water]`` table (R24). The Gabčíkovo
+    headrace and its tailrace are mapped as ``waterway=canal`` with no
+    ``start_date``, so the date filter cannot see them and R18's lake-only
+    ``exclude_names`` never runs. ``exclude_way_names`` removes a named
+    river/canal way; absent key = nothing excluded, so earlier packs are
+    byte-identical. Names are case-insensitive substrings.
+    """
+    name = tags.get("name", "").lower()
+    return any(word.lower() in name for word in config.get("exclude_way_names", []))
+
+
 def engineered_edge(tags):
     return (tags.get("man_made") == "quay" or tags.get("barrier") == "retaining_wall"
             or tags.get("embankment") in ("yes", "dyke")
@@ -151,7 +165,8 @@ def read_extracts(entries, extent, work, water_config=None):
                             edges.setdefault(obj.id, line.buffer(margin, cap_style="flat"))
                 if (obj.is_way()
                         and tags.get("waterway") in ("river", "canal")
-                        and tags.get("tunnel", "no") == "no" and tags.get("covered") != "yes"):
+                        and tags.get("tunnel", "no") == "no" and tags.get("covered") != "yes"
+                        and not waterway_excluded(tags, water_config)):
                     runs = [[]]
                     for node in obj.nodes:
                         if node.location.valid():
@@ -456,6 +471,20 @@ def inland_tiles(tiles, coastlines, margin):
         predicate="intersects").size]
 
 
+def dem_source(regions):
+    """The height source for a pack.
+
+    A region whose ``[region] height_source = "geodetic"`` sits beyond the flat
+    ±2,000 km height sets (R17), so the pack samples that region's geodetic
+    catalog. Absent key = the legacy Europe stack, so every earlier pack is
+    byte-identical.
+    """
+    for region in regions:
+        if region.config.get("region", {}).get("height_source") == "geodetic":
+            return HeightSource(region.id)
+    return HeightSource("europe-1944", include_region=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--region", action="append", required=True, help="structures lock to read")
@@ -506,8 +535,9 @@ def main():
         args.scratch.mkdir(parents=True, exist_ok=True)
     nodes, ways, areas, coastlines, engineered, cities = read_extracts(
         paths, extent.buffer(3000), args.scratch or args.output, water_config)
-    # Unlike a local region DEM, Europe's 2 km overview must be the last fallback.
-    dem = HeightSource("europe-1944", include_region=False)
+    # A geodetic region samples its own catalog; every other region keeps the
+    # legacy Europe stack, where the 2 km overview must be the last fallback.
+    dem = dem_source(regions)
     if not dem.sources:
         parser.error("no installed Europe DEM")
     print(f"Height sources: {dem.describe()}", flush=True)

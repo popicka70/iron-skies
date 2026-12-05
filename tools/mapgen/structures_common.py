@@ -377,8 +377,52 @@ def poly_digest(theatre: "Theatre") -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def geographic_clip_geometry(clip_deg):
+    """Project a WGS84 ``[west, south, east, north]`` rectangle to local metres.
+
+    The rectangle's edges are densified before the UTM projection, so the
+    returned polygon follows the parallels and meridians on the ground instead
+    of the straight lines of the projected axis box (the R17 lesson: a UTM
+    rectangle cannot follow a latitude).
+    """
+    from rasterio.warp import transform
+    from shapely.geometry import Polygon
+
+    west, south, east, north = (float(value) for value in clip_deg)
+    if not (west < east and south < north):
+        raise ValueError(f"ownership_clip_deg must be [west, south, east, north], "
+                         f"got {clip_deg!r}")
+    steps = 32
+    lons: list[float] = []
+    lats: list[float] = []
+    for index in range(steps):                 # south edge, west to east
+        t = index / steps
+        lons.append(west + (east - west) * t)
+        lats.append(south)
+    for index in range(steps):                 # east edge, south to north
+        t = index / steps
+        lons.append(east)
+        lats.append(south + (north - south) * t)
+    for index in range(steps):                 # north edge, east to west
+        t = index / steps
+        lons.append(east - (east - west) * t)
+        lats.append(north)
+    for index in range(steps):                 # west edge, north to south
+        t = index / steps
+        lons.append(west)
+        lats.append(north - (north - south) * t)
+    xs, ys = transform("EPSG:4326", CRS, lons, lats)
+    ring = [(x - ORIGIN_EASTING, y - ORIGIN_NORTHING) for x, y in zip(xs, ys)]
+    return Polygon(ring)
+
+
 def ownership_geometry(theatre: "Theatre"):
-    """``bounds_m`` ∩ the union of the region's extract outlines (local metres)."""
+    """``bounds_m`` ∩ the union of the region's extract outlines (local metres).
+
+    An optional ``[region] ownership_clip_deg`` further intersects the area with
+    a WGS84 rectangle (``geographic_clip_geometry``). Absent key = the old
+    ``bounds_m ∩ outlines`` area, byte-identical for earlier regions.
+    """
     from shapely.geometry import box
     from shapely.ops import unary_union
 
@@ -395,7 +439,11 @@ def ownership_geometry(theatre: "Theatre"):
                          "fetch_structure_sources.py")
     area = unary_union([poly_geometry(path, theatre.origin_e, theatre.origin_n)
                         for path in paths])
-    return area.intersection(box(*theatre.bounds_m))
+    area = area.intersection(box(*theatre.bounds_m))
+    clip = theatre.config.get("region", {}).get("ownership_clip_deg")
+    if clip:
+        area = area.intersection(geographic_clip_geometry(clip))
+    return area
 
 
 

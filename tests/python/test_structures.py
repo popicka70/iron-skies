@@ -1854,6 +1854,124 @@ class EraDefaultsTests(unittest.TestCase):
             {"bridge": "yes", "highway": "primary"}, old, 155866686)
         self.assertEqual((kind, reason), ("primary", "road"))
 
+    def test_pannonian_era_and_palette_cover_the_r24_region(self):
+        # R24's one era/palette covers Hungary and Slovakia. The opt-in tables
+        # are the Budapest panel estates, Dunaújváros/Paks, Petržalka and the
+        # Košice VSŽ site plus the 1950 Ferihegy airport circle; the 1944
+        # works escape the slab/hall rules by tag and name.
+        era = sc.load_era("pannonian")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "pannonian")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertIn("bunker", era["keep"]["military"])
+        for name in ("train_station", "church", "farm", "barn"):
+            self.assertIn(name, era["keep"]["building"])
+        for name in ("works", "chimney", "water_tower", "crane"):
+            self.assertIn(name, era["keep"]["man_made"])
+        for name in ("Weiss", "Csepel", "Rába", "MÁVAG", "Apollo",
+                     "Dubnica", "Zbrojovka"):
+            self.assertIn(name, era["drop"]["modern_halls"]["keep_name_contains"])
+            self.assertIn(name, era["drop"]["modern_slabs"]["keep_name_contains"])
+        for key in ("aeroway", "railway"):
+            self.assertIn(key, era["drop"]["modern_halls"]["keep_tags"])
+            self.assertIn(key, era["drop"]["modern_slabs"]["keep_tags"])
+        for hull in ("ship", "boat", "houseboat"):
+            rule = next(r for r in era["drop"]["large_modern"]
+                        if r["building"] == hull)
+            self.assertEqual(rule["area_m2"], 0)
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Budapest Újpalota", "Budapest Békásmegyer",
+                     "Budapest Havanna", "Budapest Óbuda panel",
+                     "Budapest Óbuda lakótelep",
+                     "Dunaújváros", "Paks", "Bratislava Petržalka",
+                     "Bratislava Slovnaft", "Budapest Ferihegy (all)",
+                     "Košice VSŽ"):
+            self.assertIn(site, estates)
+        for name in ("ZŤS", "Závody ťažkého strojárstva"):
+            self.assertIn(name, era["drop"]["modern_halls"]["keep_name_contains"])
+        airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
+        self.assertIn("Budapest Ferihegy", airports)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        for name in ("Budapest", "Debrecen", "Szeged", "Miskolc", "Pécs",
+                     "Győr", "Eger", "Bratislava", "Košice", "Banská Bystrica",
+                     "Banská Štiavnica", "Levoča", "Bardejov"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 1400)
+        self.assertIn("tram", era["railways"]["keep"])
+        for structure in ("cable-stayed", "extradosed"):
+            self.assertIn(structure, era["bridges"]["drop_structures"])
+        # The Dubnica arms-works halls are pinned because OSM has no date or
+        # name on them; `keep.osm_ids` is the only handle (the R19 lesson).
+        self.assertIn(117015236, era["keep"]["osm_ids"])
+        self.assertIn(117015368, era["keep"]["osm_ids"])
+        # R24 bridges: the post-war Árpád and Most Apollo decks drop by id
+        # (no OSM date), the same-site Budapest/Esztergom/Komárom decks stay.
+        for way_id in (27834269, 46689592, 354070587, 114432157):
+            self.assertIn(way_id, era["bridges"]["drop"])
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, era, 27834269)[2],
+            "bridge_drop")
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, era, 26490814)[2],
+            "road")
+        self.assertEqual(net.classify_way(
+            {"bridge": "yes", "railway": "rail"}, era, 251645252)[2], "rail")
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/pannonian.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertGreaterEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_pannonian_works_escape_the_modern_hall_and_slab_rules(self):
+        # R24 diagnosis: the 1944 oil/arms works (Manfréd Weiss, Rába,
+        # Dubnica) are large industrial halls. The name escapes keep them out
+        # of `modern_halls`/`large_modern` and the `man_made=works` + period
+        # date does the same without a name. An unnamed modern hall still
+        # drops.
+        era = copy.deepcopy(sc.load_era("pannonian"))
+        era["drop"].pop("post_war_estates", None)
+        era["drop"].pop("post_war_airports", None)
+        for name in ("Manfréd Weiss Acélművek", "Rába Vagongyár",
+                     "Dubnická zbrojovka"):
+            fp = footprint(rect(0, 0, 60, 50),
+                           {"building": "industrial", "name": name},
+                           ghsl=1.0, landuse_kinds=("industrial",))
+            with self.subTest(name=name):
+                self.assertIsNone(bs.drop_reason(fp, era))
+        works = footprint(rect(0, 0, 60, 50),
+                          {"building": "warehouse", "man_made": "works",
+                           "start_date": "1900"},
+                          ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertIsNone(bs.drop_reason(works, era))
+        unnamed = footprint(rect(0, 0, 60, 50), {"building": "industrial"},
+                            ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertEqual(bs.drop_reason(unnamed, era), "halls")
+        # R24: the 23 unnamed Dubnica arms-works halls are pinned by OSM area
+        # id, so the hall rule cannot drop the 1944 works fabric.
+        pinned = footprint(rect(0, 0, 320, 188), {"building": "yes"},
+                           ghsl=1.0, landuse_kinds=("industrial",))
+        pinned.id = 117015236 << 3
+        self.assertIsNone(bs.drop_reason(pinned, era))
+
     def test_sueddeutsch_era_and_palette_cover_the_r10_region(self):
         # R10's one era/palette covers the Franconian/Swabian, Old Bavarian,
         # alpine, Vierkanthof and Gründerzeit range; the diagnosis-driven
@@ -3657,6 +3775,57 @@ class ExtractOwnershipTests(unittest.TestCase):
         self.assertFalse(notch.contains(notch.centroid))
         self.assertTrue(notch.contains(notch.representative_point()))
 
+    def test_geographic_clip_follows_a_parallel_on_the_ground(self):
+        # R17: a UTM rectangle cannot follow a latitude. The clip is a projected
+        # WGS84 rectangle, so a point on the target parallel is inside even when
+        # its northing differs from the rectangle's south edge by >100 km.
+        from rasterio.warp import transform
+
+        clip = sc.geographic_clip_geometry([24.0, 44.5, 26.0, 45.5])
+        lons, lats = transform("EPSG:4326", sc.CRS, [25.0, 25.0, 25.0],
+                               [44.5, 45.0, 45.8])
+        points = [(x - sc.ORIGIN_EASTING, y - sc.ORIGIN_NORTHING)
+                  for x, y in zip(lons, lats)]
+        self.assertTrue(clip.covers(Polygon([(points[1][0] - 1, points[1][1] - 1),
+                                             (points[1][0] + 1, points[1][1] - 1),
+                                             (points[1][0] + 1, points[1][1] + 1),
+                                             (points[1][0] - 1, points[1][1] + 1)])))
+        self.assertFalse(clip.covers(Polygon([(points[2][0] - 1, points[2][1] - 1),
+                                              (points[2][0] + 1, points[2][1] - 1),
+                                              (points[2][0] + 1, points[2][1] + 1),
+                                              (points[2][0] - 1, points[2][1] + 1)])))
+
+    def test_ownership_clip_is_opt_in_and_intersects_the_outline(self):
+        from rasterio.warp import transform
+
+        centre = transform("EPSG:4326", sc.CRS, [25.0], [45.0])
+        cx, cy = centre[0][0] - sc.ORIGIN_EASTING, centre[1][0] - sc.ORIGIN_NORTHING
+        outline = self.root / "big.poly"
+        write_local_poly(outline, [(cx - 100_000, cy - 100_000),
+                                   (cx + 100_000, cy - 100_000),
+                                   (cx + 100_000, cy + 100_000),
+                                   (cx - 100_000, cy + 100_000)])
+
+        def theatre(config):
+            return sc.Theatre(
+                id="fixture", crs=sc.CRS, origin_e=sc.ORIGIN_EASTING,
+                origin_n=sc.ORIGIN_NORTHING,
+                bounds_m=(cx - 100_000, cy - 100_000,
+                          cx + 100_000, cy + 100_000),
+                tier="A", config=config, lock_path=outline)
+
+        base = {"region": {"ownership": "extracts"}}
+        clipped = {"region": {"ownership": "extracts",
+                              "ownership_clip_deg": [24.0, 44.5, 26.0, 45.5]}}
+        with mock.patch.object(sc, "poly_paths", return_value=[outline]):
+            unclipped = sc.ownership_geometry(theatre(base))
+            area = sc.ownership_geometry(theatre(clipped))
+        self.assertGreater(unclipped.area, area.area)
+        # The clip keeps the centre and removes the northern strip.
+        from shapely.geometry import Point
+        self.assertTrue(area.covers(Point(cx, cy)))
+        self.assertFalse(area.covers(Point(cx, cy + 80_000)))
+
     def test_earlier_bounds_region_reserves_a_cell_but_extracts_region_shares(self):
         bounds = sc.RegionBounds("old", (-8000.0, -8000.0, 8000.0, 8000.0))
         extracts = sc.RegionBounds("new", (-8000.0, -8000.0, 8000.0, 8000.0),
@@ -3867,6 +4036,11 @@ class PolisheastR23Tests(unittest.TestCase):
                             {"building": "yes"},
                             ghsl=1.0, landuse_kinds=("industrial",))
         self.assertEqual(bs.drop_reason(generic, era), "halls")
+        # The post-war Dalmacijacement works are not a 1944 name; they drop.
+        post_war = footprint(rect(0, 0, 120, 60),
+                             {"building": "yes", "name": "Dalmacijacement"},
+                             ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertEqual(bs.drop_reason(post_war, era), "halls")
         without = copy.deepcopy(era)
         without["drop"]["modern_halls"]["keep_name_contains"] = []
         without["drop"]["modern_slabs"]["keep_name_contains"] = []
@@ -3945,6 +4119,398 @@ class PolisheastR23Tests(unittest.TestCase):
         old = sc.load_era("polishwest")
         kind, _flags, reason = net.classify_way(
             {"bridge": "yes", "highway": "primary"}, old, 354780453)
+        self.assertEqual((kind, reason), ("primary", "road"))
+
+
+class BalticEraTests(unittest.TestCase):
+    """R20a baltics-1944: one era/palette, Soviet estates, ports and bridges."""
+
+    def theatre(self):
+        return sc.Theatre("baltics-1944", sc.CRS, sc.ORIGIN_EASTING,
+                          sc.ORIGIN_NORTHING,
+                          (1128000.0, 784000.0, 1832000.0, 1584000.0), "A", {},
+                          Path("/tmp/does-not-exist.lock"))
+
+    def test_baltic_era_and_palette_cover_the_r20a_region(self):
+        era = sc.load_era("baltic")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "baltic")
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        for name in ("Rūpnīca", "Fabrika", "Osta", "Lidosta", "Paviljons"):
+            self.assertIn(name,
+                          era["drop"]["modern_halls"]["keep_name_contains"])
+            self.assertIn(name,
+                          era["drop"]["modern_slabs"]["keep_name_contains"])
+        for table in ("new_towns", "post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        estates = {site["name"]
+                   for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Riga Imanta", "Riga Purvciems", "Riga Plavnieki",
+                     "Riga Ziepniekkalns", "Tallinn Lasnamaee",
+                     "Tallinn Mustamaee", "Tallinn Vaike-Oismaee",
+                     "Vilnius Lazdynai", "Vilnius Karoliniskes",
+                     "Vilnius Justiniskes", "Vilnius Fabijoniskes",
+                     "Kaunas Silainiai", "Kaunas Dainava", "Visaginas",
+                     "Ignalina plant", "Kohtla-Jarve centre", "Narva post-war rebuild"):
+            self.assertIn(site, estates)
+        airports = {site["name"]
+                    for site in era["drop"]["post_war_airports"]["site"]}
+        for site in ("Riga International", "Vilnius International",
+                     "Kaunas International", "Pajuostis airbase",
+                     "Amari airbase"):
+            self.assertIn(site, airports)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/baltic.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertGreaterEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_baltic_keeps_central_market_pavilions_out_of_large_modern(self):
+        # The five 1930 Riga Central Market pavilions are mapped
+        # building=retail inside a landuse=retail zone and are larger than both
+        # thresholds. The name escapes on modern_halls and
+        # landuse_keep_name_contains are the stable handle. Absent keys = off.
+        era = sc.load_era("baltic")
+        bs.prepare_era_sites(era, self.theatre())
+        pavilion = footprint(rect(0, 0, 80, 50),
+                             {"building": "retail", "name": "Zivju paviljons"},
+                             ghsl=1.0, landuse_kinds=("retail",))
+        self.assertIsNone(bs.drop_reason(pavilion, era))
+        without_landuse = copy.deepcopy(era)
+        without_landuse["drop"].pop("landuse_keep_name_contains", None)
+        self.assertEqual(bs.drop_reason(pavilion, without_landuse), "landuse")
+        stripped = copy.deepcopy(without_landuse)
+        for table in (stripped["drop"]["modern_halls"],
+                      stripped["drop"]["modern_slabs"]):
+            table.pop("keep_name_contains", None)
+        self.assertEqual(bs.drop_reason(pavilion, stripped), "modern:retail")
+
+    def test_baltic_named_works_escape_modern_halls(self):
+        # A named period works hall in an industrial zone > 2,500 m2 is not a
+        # modern business-park hall; an unnamed one of the same size is.
+        era = sc.load_era("baltic")
+        bs.prepare_era_sites(era, self.theatre())
+        named = footprint(rect(0, 0, 55, 50),
+                          {"building": "yes", "name": "Rīgas Rūpnīca"},
+                          ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertIsNone(bs.drop_reason(named, era))
+        unnamed = footprint(rect(0, 0, 55, 50), {"building": "yes"},
+                            ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertEqual(bs.drop_reason(unnamed, era), "halls")
+        without = copy.deepcopy(era)
+        without["drop"]["modern_halls"].pop("keep_name_contains", None)
+        self.assertEqual(bs.drop_reason(named, without), "halls")
+
+    def test_baltic_estate_sites_project_and_absent_table_is_off(self):
+        era = copy.deepcopy(sc.load_era("baltic"))
+        bs.prepare_era_sites(era, self.theatre())
+        imanta = next(site for site in era["drop"]["post_war_estates"]["site"]
+                      if site["name"] == "Riga Imanta")
+        house = footprint(rect(0, 0, 12, 9), {"building": "house"},
+                          ghsl=1.0, core_kind="city", core_distance=6000.0)
+        house.polygon = rect(imanta["east_m"] + 50.0,
+                             imanta["north_m"] - 50.0, 12, 9)
+        self.assertEqual(bs.drop_reason(house, era), "estate")
+        without = copy.deepcopy(era)
+        without["drop"].pop("post_war_estates", None)
+        self.assertIsNone(bs.drop_reason(house, without))
+
+    def test_baltic_bridge_drop_list(self):
+        # Riga Akmens/Vansu/Salu/Dienvidu, Kaunas Ciurlionis and Vilnius
+        # Mindaugo are post-war and undated in OSM; the period 1893/1901/1882
+        # Vilnius crossings and the undated Daugava rail site stay.
+        era = sc.load_era("baltic")
+        for way_id in (23443792, 23692402, 37732348, 27187248, 386060652):
+            self.assertIn(way_id, era["bridges"]["drop"])
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "secondary"}, era, 23443792)
+        self.assertEqual((kind, reason), (None, "bridge_drop"))
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "secondary"}, era, 5070057)
+        self.assertEqual((kind, reason), ("secondary", "road"))
+        old = sc.load_era("polisheast")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "secondary"}, old, 23443792)
+        self.assertEqual((kind, reason), ("secondary", "road"))
+
+
+class GreeceEraTests(unittest.TestCase):
+    """R26 greece-1944: elliniko era/palette, the Athens cap and works escapes."""
+
+    def theatre(self):
+        return sc.Theatre("greece-1944", sc.CRS, sc.ORIGIN_EASTING,
+                          sc.ORIGIN_NORTHING,
+                          (1664000.0, -1376000.0, 2720000.0, -320000.0), "A", {},
+                          Path("/tmp/does-not-exist.lock"))
+
+    def test_elliniko_era_and_palette_cover_the_r26_region(self):
+        era = sc.load_era("elliniko")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "elliniko")
+        self.assertEqual(era["drop"]["max_levels"], 5)
+        core = era["drop"]["levels_core"]
+        self.assertEqual(core["max_levels"], 4)
+        for name in ("Αθήνα", "Athens"):
+            self.assertIn(name, core["names"])
+        # Piraeus keeps the regional cap on purpose (its own city node).
+        self.assertNotIn("Πειραιάς", core["names"])
+        for table in ("modern_slabs", "modern_halls", "levels_core",
+                      "post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/elliniko.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_elliniko_athens_core_lowers_the_storey_cap(self):
+        # The region cap is 5; inside the Athens/Piraeus core it is 4, so a
+        # 5-storey polykatoikia drops while the same block in Corfu (5-storey
+        # period stock) stays. Absent `levels_core` = the regional cap only.
+        era = sc.load_era("elliniko")
+        bs.prepare_era_sites(era, self.theatre())
+        athens = footprint(rect(0, 0, 18, 14),
+                           {"building": "yes", "building:levels": "5"},
+                           ghsl=1.0, core_kind="city", core_name="Αθήνα",
+                           core_distance=2500.0)
+        self.assertEqual(bs.drop_reason(athens, era), "levels")
+        corfu = footprint(rect(0, 0, 18, 14),
+                          {"building": "yes", "building:levels": "5"},
+                          ghsl=1.0, core_kind="city", core_name="Κέρκυρα",
+                          core_distance=500.0)
+        self.assertIsNone(bs.drop_reason(corfu, era))
+        outside = footprint(rect(0, 0, 18, 14),
+                            {"building": "yes", "building:levels": "5"},
+                            ghsl=1.0, core_kind="city", core_name="Αθήνα",
+                            core_distance=12000.0)
+        self.assertIsNone(bs.drop_reason(outside, era))
+        without = copy.deepcopy(era)
+        without["drop"].pop("levels_core", None)
+        self.assertIsNone(bs.drop_reason(athens, without))
+
+    def test_elliniko_named_works_escape_modern_halls_and_slabs(self):
+        # The Piraeus/Eleusis works, the shipyards and the airfield hangars are
+        # the 1944 must-stay fabric. A named works hall in an industrial zone
+        # > 2,500 m2 survives; an unnamed one is a modern hall. A long
+        # `aeroway` hangar is not a post-war slab. Absent keys = off.
+        era = sc.load_era("elliniko")
+        bs.prepare_era_sites(era, self.theatre())
+        named = footprint(rect(0, 0, 55, 50),
+                          {"building": "yes", "name": "Ναυπηγεία Σκαραμαγκά"},
+                          ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertIsNone(bs.drop_reason(named, era))
+        unnamed = footprint(rect(0, 0, 55, 50), {"building": "yes"},
+                            ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertEqual(bs.drop_reason(unnamed, era), "halls")
+        without = copy.deepcopy(era)
+        without["drop"]["modern_halls"].pop("keep_name_contains", None)
+        self.assertEqual(bs.drop_reason(named, without), "halls")
+        hangar = footprint(rect(0, 0, 95, 30),
+                           {"building": "yes", "aeroway": "hangar"},
+                           ghsl=1.0, core_kind="city", core_distance=6000.0)
+        self.assertIsNone(bs.drop_reason(hangar, era))
+        stripped = copy.deepcopy(era)
+        stripped["drop"]["modern_slabs"].pop("keep_tags", None)
+        self.assertEqual(bs.drop_reason(hangar, stripped), "slab")
+
+    def test_elliniko_must_stay_sites_and_reservoirs(self):
+        era = sc.load_era("elliniko")
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Kypseli polykatoikia belt", "Peristeri polykatoikia belt",
+                     "Nea Smyrni polykatoikia belt", "Kallithea polykatoikia belt",
+                     "Marousi polykatoikia belt", "OAKA Olympic complex",
+                     "Faliro Olympic complex", "Aspropyrgos refineries",
+                     "Thessaloniki post-war belt"):
+            self.assertIn(site, estates)
+        airports = {site["name"]
+                    for site in era["drop"]["post_war_airports"]["site"]}
+        self.assertIn("Athens Spata airport", airports)
+        # The 1944 airfields are never circled as a whole.
+        for site in airports:
+            self.assertNotIn("Eleusis", site)
+            self.assertNotIn("Tatoi", site)
+            self.assertNotIn("Maleme", site)
+        config = sc.load_theatre("greece-1944").config
+        self.assertEqual(config["region"]["height_source"], "geodetic")
+        water = config["water"]
+        self.assertTrue(water["drop_reservoirs"])
+        # Lake Marathon (1929) and Lake Karla (drained 1962, reflooded, mapped
+        # as a reservoir today) were water in 1944 and must stay.
+        keep = " ".join(water["keep_reservoir_names"])
+        self.assertIn("Μαραθ", keep)
+        self.assertIn("Κάρλα", keep)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+class IlirskiR25Tests(unittest.TestCase):
+    """Spec 0010 R25: Yugoslavian north-west era, palette and works escapes."""
+
+    def test_ilirski_era_and_palette_cover_the_r25_region(self):
+        era = sc.load_era("ilirski")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "ilirski")
+        # Playbook §5.2 Balkans: 5 storeys in the cities, 20 m2 minimum.
+        self.assertEqual(era["drop"]["max_levels"], 5)
+        self.assertEqual(era["drop"]["min_area_m2"], 20)
+
+        estate_names = {site["name"]
+                        for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Zagreb Novi Zagreb", "Zagreb Dubrava",
+                     "Ljubljana BTC/Fužine", "Split 3",
+                     "Sarajevo Novi Grad/Alipašino Polje"):
+            self.assertIn(site, estate_names)
+        airport_names = {site["name"]
+                         for site in era["drop"]["post_war_airports"]["site"]}
+        self.assertIn("Zagreb Pleso (1962)", airport_names)
+        self.assertIn("Ljubljana Brnik (1963)", airport_names)
+        self.assertIn("Split Kaštela (1966)", airport_names)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/ilirski.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertEqual(len(palette["walls"]), 16)
+        self.assertEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+        theatre = sc.load_theatre("yugoslavia-nw-1944")
+        self.assertEqual(theatre.config["region"]["bounds_m"],
+                         [1048000, -632000, 1688000, 0])
+        self.assertEqual(theatre.config["region"]["ownership"], "extracts")
+        self.assertEqual(theatre.config["osm"]["extracts"],
+                         ["europe/slovenia", "europe/croatia",
+                          "europe/bosnia-herzegovina"])
+        water = theatre.config["water"]
+        self.assertTrue(water["drop_reservoirs"])
+        excluded = " ".join(water["exclude_names"])
+        for name in ("Jablaničko", "Buško", "Peruća", "Dubrava"):
+            self.assertIn(name, excluded)
+        # Absent `[water]` is the previous behaviour; only R17/R18/R23/R25 use it.
+        self.assertNotIn("water", sc.load_theatre("italy-north-1944").config)
+
+    def test_ilirski_works_escape_the_modern_slab_and_hall_rules(self):
+        # R25: the 1944 refineries, harbours, shipyards and works are long
+        # `building=yes` halls in industrial landuse with no date. They are kept
+        # by the name escapes; a generic hall of the same shape drops. Stripping
+        # the name list proves the escapes are the data path (absent key = off,
+        # earlier regions byte-identical).
+        era = copy.deepcopy(sc.load_era("ilirski"))
+        for key in ("post_war_airports", "post_war_estates", "new_towns"):
+            era["drop"].pop(key, None)
+        for name in ("Rafinerija Sisak", "Rafinerija Brod",
+                     "Tvornica Maribor", "Brodogradilište Uljanik",
+                     "Tvornica Jugoturbina", "Željezara Sisak",
+                     "Tvornica cementa", "Aerodrom Borongaj"):
+            with self.subTest(name=name):
+                hall = footprint(rect(0, 0, 120, 60),
+                                 {"building": "yes", "name": name},
+                                 ghsl=1.0, landuse_kinds=("industrial",))
+                self.assertIsNone(bs.drop_reason(hall, era))
+                slab = footprint(rect(0, 0, 120, 14),
+                                 {"building": "yes", "name": name},
+                                 ghsl=1.0, core_kind="city",
+                                 core_distance=5000.0)
+                self.assertIsNone(bs.drop_reason(slab, era))
+        generic = footprint(rect(0, 0, 120, 60),
+                            {"building": "yes"},
+                            ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertEqual(bs.drop_reason(generic, era), "halls")
+        # The post-war Dalmacijacement works are not a 1944 name; they drop.
+        post_war = footprint(rect(0, 0, 120, 60),
+                             {"building": "yes", "name": "Dalmacijacement"},
+                             ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertEqual(bs.drop_reason(post_war, era), "halls")
+        without = copy.deepcopy(era)
+        without["drop"]["modern_halls"]["keep_name_contains"] = []
+        without["drop"]["modern_slabs"]["keep_name_contains"] = []
+        hall = footprint(rect(0, 0, 120, 60),
+                         {"building": "yes", "name": "Rafinerija Sisak"},
+                         ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertEqual(bs.drop_reason(hall, without), "halls")
+        # A 1944 works hall carrying `man_made=works` is kept by [keep].
+        works = footprint(rect(0, 0, 120, 60),
+                          {"building": "industrial", "man_made": "works"})
+        self.assertIsNone(bs.drop_reason(works, era))
+        # R01's normandy era has the same hall rule without the R25 names.
+        self.assertEqual(bs.drop_reason(hall, sc.load_era("normandy")), "halls")
+
+    def test_ilirski_bridge_keep_and_drop_lists(self):
+        # Mostar's Stari Most (1566) is a pedestrian deck today, so the generic
+        # rule would drop it as `highway:pedestrian`; `[bridges] keep` draws the
+        # 1944 crossing as a minor bridge. The undated Krk (1980) main spans and
+        # the Pelješac approach viaduct are listed in `[bridges] drop`; the
+        # dated Pelješac main decks and the 2005 Maslenica deck drop by
+        # `start_date` without an id. Absent lists = off (normandy keeps the
+        # same Krk deck as an ordinary primary road).
+        era = sc.load_era("ilirski")
+        self.assertIn(33924615, era["bridges"]["keep"])
+        for way_id in (93567081, 24025835, 901227238):
+            self.assertIn(way_id, era["bridges"]["drop"])
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "pedestrian", "name": "Stari most"},
+            era, 33924615)
+        self.assertEqual((kind, reason), ("minor", "bridge_keep"))
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, era, 93567081)
+        self.assertEqual((kind, reason), (None, "bridge_drop"))
+        old = sc.load_era("normandy")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, old, 93567081)
         self.assertEqual((kind, reason), ("primary", "road"))
 
 

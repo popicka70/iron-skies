@@ -553,6 +553,19 @@ the absent key must stay byte-identical. Prove a refactor with the fixture diges
 theatres/structures-regions.toml` cross-checks all installed bundles: shared keys are
 legal, but one object id emitted by two regions is an issue.
 
+**An ownership clip for far-eastern regions (R17).** A UTM rectangle cannot follow
+a latitude. At 27 E the zone-30 convergence makes the envelope of a 43.5–46.5 N /
+20–27 E target reach 41.95 N at the south-east corner and 48.11 N at the
+north-west corner, so `bounds_m` alone would own all of southern Bulgaria
+(Sofia, Plovdiv) and northern Transylvania (Cluj, Oradea) through their country
+outlines. `[region] ownership_clip_deg = [west, south, east, north]` intersects
+the extract-outline ownership area with that geographic rectangle, projected
+with densified edges (`structures_common.geographic_clip_geometry`). Ownership is
+still per object and the first registry region still wins; only the region whose
+config sets the key changes. Absent key = the old `bounds_m ∩ outlines` area, so
+every earlier region stays byte-identical. The R17 build reports its clipped
+ownership area in the spec row.
+
 ### 4.11 Diagnose era rules without a build (`diagnose_rules.py`)
 
 Tuning a rule used to mean writing a throwaway script that re-read the PBF and
@@ -877,6 +890,71 @@ read 0.40–0.50 at all six outer-London sites and 0.02–0.09 at the rural cont
 single cell, is what makes it generic: one dense GHS cell in a village square must not
 turn the village urban. Absent table = off (other regions byte-identical).
 
+
+#### Opt-in period housing (`[fill]`, spec 0010 P9)
+
+Add a top-level `[fill]` to the era file or to one region's `structures.toml`
+(the region table replaces the era table). Without it, the builder does not
+read fill-only OSM features or emit procedural records.
+
+```toml
+[fill]
+mode = "dropped"
+fill_after = ["estates", "levels"]
+frontage_m = [8, 14]
+depth_m = [10, 16]
+setback_m = [2, 5]
+storeys = [1, 2]
+archetypes = ["house", "house", "townhouse"]
+max_cell_records = 1500
+max_cell_triangles = 24000
+```
+
+`dropped` normally uses `estates` (`drop.post_war_estates`) and/or `new_towns`
+(`drop.new_towns`) to define where it is allowed. It needs an actual discard
+with a listed reason within `drop_distance_m` (default 35 m); `levels` and
+`start_date` are evidence inside the chosen circles, never global fill
+triggers. A site inherits `fill` from its table (default `true` for a selected
+table) and can override it. Set the table to `fill = false` and mark only
+reviewed sites `fill = true` when other sites represent airports, greenfields
+or rubble. Warsaw Muranów and Narva explicitly opt out. A protected old core
+or an excluded circle wins over any overlapping fill circle.
+Set `keep_estate_streets = true` only where the street layout predates the
+replacement buildings. It bypasses the estate street drop for enabled
+sites; dated modern roads and streets in overlapping excluded sites still
+follow the normal network rules.
+
+Use `[[fill.landuse_sites]]` (`name`, `lat`, `lon`, `radius_m`) only for
+reviewed historic mixed-use neighbourhoods mistakenly blanked by current
+retail/commercial zoning. The whole plot must lie in the circle near an
+actual commercial/retail land-use discard. This does not override parks,
+protected sites, industry or water. Do not add these sites to the estate drop
+rules: restoring houses must not remove the old streets or kept buildings.
+
+For urban districts, `block_coverage` enables perimeter plots on closed
+retained street blocks. Fit frontages with 1–3 m gaps on all usable edges,
+then continue into the interior only toward the specified total footprint
+fraction (including retained houses), leaving courtyards. Measure comparable
+nearby era-kept blocks to choose the target. Where the street graph does not
+close a block, use roadside plots instead.
+
+For `mode = "sparse"`, omit `fill_after`. A plot must lie within the era's
+settlement radius of a `city`, `town`, `village` or `hamlet` node. The 100 m
+local patch containing the plot must have a GHSL 1975 source pixel above
+`ghsl_fraction` (default 0.20) and unioned mapped OSM footprint area below
+`osm_ratio` (default 0.20) times that pixel's implied built area. Modern
+estate, new-town and other protected drop circles are not sparse candidates.
+
+Both modes use the sides of retained residential-scale streets; `setback_m`
+is measured from the road edge. Whole plots must miss mapped water, rail,
+parks, incompatible land use, landmarks and retained buildings. Heights and
+the water correction mask protect the shore. Repeat an archetype name in
+`archetypes` to increase its weight. Era roof defaults and the bundle palette
+still apply. The cell ceilings account for the real records already present;
+added houses are ordinary near-LOD instances (`FLAG_PROCEDURAL`), not far
+block massing. `counts.procedural` reports the number added. Check disabled
+and enabled bundles and fly matched paths over the fill cells before changing
+regional defaults.
 
 ### 5.4 Sanity ranges after a build (investigate outside these)
 
