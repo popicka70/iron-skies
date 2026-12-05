@@ -4248,5 +4248,130 @@ class BalticEraTests(unittest.TestCase):
         self.assertEqual((kind, reason), ("secondary", "road"))
 
 
+class GreeceEraTests(unittest.TestCase):
+    """R26 greece-1944: elliniko era/palette, the Athens cap and works escapes."""
+
+    def theatre(self):
+        return sc.Theatre("greece-1944", sc.CRS, sc.ORIGIN_EASTING,
+                          sc.ORIGIN_NORTHING,
+                          (1664000.0, -1376000.0, 2720000.0, -320000.0), "A", {},
+                          Path("/tmp/does-not-exist.lock"))
+
+    def test_elliniko_era_and_palette_cover_the_r26_region(self):
+        era = sc.load_era("elliniko")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "elliniko")
+        self.assertEqual(era["drop"]["max_levels"], 5)
+        core = era["drop"]["levels_core"]
+        self.assertEqual(core["max_levels"], 4)
+        for name in ("Αθήνα", "Athens"):
+            self.assertIn(name, core["names"])
+        # Piraeus keeps the regional cap on purpose (its own city node).
+        self.assertNotIn("Πειραιάς", core["names"])
+        for table in ("modern_slabs", "modern_halls", "levels_core",
+                      "post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/elliniko.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_elliniko_athens_core_lowers_the_storey_cap(self):
+        # The region cap is 5; inside the Athens/Piraeus core it is 4, so a
+        # 5-storey polykatoikia drops while the same block in Corfu (5-storey
+        # period stock) stays. Absent `levels_core` = the regional cap only.
+        era = sc.load_era("elliniko")
+        bs.prepare_era_sites(era, self.theatre())
+        athens = footprint(rect(0, 0, 18, 14),
+                           {"building": "yes", "building:levels": "5"},
+                           ghsl=1.0, core_kind="city", core_name="Αθήνα",
+                           core_distance=2500.0)
+        self.assertEqual(bs.drop_reason(athens, era), "levels")
+        corfu = footprint(rect(0, 0, 18, 14),
+                          {"building": "yes", "building:levels": "5"},
+                          ghsl=1.0, core_kind="city", core_name="Κέρκυρα",
+                          core_distance=500.0)
+        self.assertIsNone(bs.drop_reason(corfu, era))
+        outside = footprint(rect(0, 0, 18, 14),
+                            {"building": "yes", "building:levels": "5"},
+                            ghsl=1.0, core_kind="city", core_name="Αθήνα",
+                            core_distance=12000.0)
+        self.assertIsNone(bs.drop_reason(outside, era))
+        without = copy.deepcopy(era)
+        without["drop"].pop("levels_core", None)
+        self.assertIsNone(bs.drop_reason(athens, without))
+
+    def test_elliniko_named_works_escape_modern_halls_and_slabs(self):
+        # The Piraeus/Eleusis works, the shipyards and the airfield hangars are
+        # the 1944 must-stay fabric. A named works hall in an industrial zone
+        # > 2,500 m2 survives; an unnamed one is a modern hall. A long
+        # `aeroway` hangar is not a post-war slab. Absent keys = off.
+        era = sc.load_era("elliniko")
+        bs.prepare_era_sites(era, self.theatre())
+        named = footprint(rect(0, 0, 55, 50),
+                          {"building": "yes", "name": "Ναυπηγεία Σκαραμαγκά"},
+                          ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertIsNone(bs.drop_reason(named, era))
+        unnamed = footprint(rect(0, 0, 55, 50), {"building": "yes"},
+                            ghsl=1.0, landuse_kinds=("industrial",))
+        self.assertEqual(bs.drop_reason(unnamed, era), "halls")
+        without = copy.deepcopy(era)
+        without["drop"]["modern_halls"].pop("keep_name_contains", None)
+        self.assertEqual(bs.drop_reason(named, without), "halls")
+        hangar = footprint(rect(0, 0, 95, 30),
+                           {"building": "yes", "aeroway": "hangar"},
+                           ghsl=1.0, core_kind="city", core_distance=6000.0)
+        self.assertIsNone(bs.drop_reason(hangar, era))
+        stripped = copy.deepcopy(era)
+        stripped["drop"]["modern_slabs"].pop("keep_tags", None)
+        self.assertEqual(bs.drop_reason(hangar, stripped), "slab")
+
+    def test_elliniko_must_stay_sites_and_reservoirs(self):
+        era = sc.load_era("elliniko")
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Kypseli polykatoikia belt", "Peristeri polykatoikia belt",
+                     "Nea Smyrni polykatoikia belt", "Kallithea polykatoikia belt",
+                     "Marousi polykatoikia belt", "OAKA Olympic complex",
+                     "Faliro Olympic complex", "Aspropyrgos refineries",
+                     "Thessaloniki post-war belt"):
+            self.assertIn(site, estates)
+        airports = {site["name"]
+                    for site in era["drop"]["post_war_airports"]["site"]}
+        self.assertIn("Athens Spata airport", airports)
+        # The 1944 airfields are never circled as a whole.
+        for site in airports:
+            self.assertNotIn("Eleusis", site)
+            self.assertNotIn("Tatoi", site)
+            self.assertNotIn("Maleme", site)
+        config = sc.load_theatre("greece-1944").config
+        self.assertEqual(config["region"]["height_source"], "geodetic")
+        water = config["water"]
+        self.assertTrue(water["drop_reservoirs"])
+        # Lake Marathon (1929) and Lake Karla (drained 1962, reflooded, mapped
+        # as a reservoir today) were water in 1944 and must stay.
+        keep = " ".join(water["keep_reservoir_names"])
+        self.assertIn("Μαραθ", keep)
+        self.assertIn("Κάρλα", keep)
+
+
 if __name__ == "__main__":
     unittest.main()

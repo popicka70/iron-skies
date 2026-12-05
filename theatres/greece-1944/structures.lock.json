@@ -1,0 +1,36 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2",
+      "R4_C21": "3140ac92193baf0909c9ea290db64a201f4c0ff7fecf09b31654a7d4ed32c6c1",
+      "R5_C20": "e1ce29d8754263e9d5ceb3c4c9c69a5b34f70eeeeebc2de94042b1c8b79ac1c8",
+      "R5_C21": "3aec9edd08d6c7dc7facbbdab1e41f9a9f9b90607b52464f0e6a9dd7c9f42e27",
+      "R6_C21": "b8252746f4dffe6f48a08dd6430fb5f7ea1746ff7869a9bdf33757ff3bb63eca"
+    },
+    "tiles": [
+      "R4_C20",
+      "R4_C21",
+      "R5_C20",
+      "R5_C21",
+      "R6_C21"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 343711678,
+      "file": "greece-261204.osm.pbf",
+      "region": "europe/greece",
+      "sha256": "52d3885a867c21e7d9505839b43bd2b9ee593e8ceeb93758e9df71b9e08f7ab4"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 12694,
+      "file": "greece.poly",
+      "region": "europe/greece",
+      "sha256": "037f2c4c8babbe9d34998ab9022f68d751151a8bb079709cd97cf5cbaaadde0f"
+    }
+  ]
+}
