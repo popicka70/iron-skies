@@ -10,6 +10,11 @@ uniform sampler2D geo_wide_tex : source_color, filter_linear_mipmap_anisotropic,
 uniform sampler2D geo_near_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 geo_wide_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec4 geo_near_rect = vec4(0.0, 0.0, 1.0, 1.0);
+// Optional 0.5° geodetic detail ortho tier (3,600 px/deg, ~31 m N-S, absent = off).
+uniform bool geo_detail_enabled = false;
+uniform sampler2D geo_detail_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 geo_detail_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform int geo_detail_mask = 0;
 // Forest canopy (spec 0017), additive: R = coverage, G = canopy height,
 // B = conifer share. Sampled through the same map_rect as the landcover, so the
 // far-field/LOD ring code is untouched. Height fades in past 4 km.
@@ -113,6 +118,29 @@ float inset_weight(vec2 uv, float feather) {
     vec2 edge = min(uv, 1.0 - uv);
     vec2 weight = smoothstep(vec2(0.0), vec2(feather), edge);
     return weight.x * weight.y;
+}
+
+bool geo_detail_in_mask(ivec2 cell, int mask) {
+    if (any(lessThan(cell, ivec2(0))) || any(greaterThan(cell, ivec2(1))))
+        return false;
+    return (mask & (1 << (cell.y * 2 + cell.x))) != 0;
+}
+
+float geo_detail_tile_weight(vec2 uv) {
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0))))
+        return 0.0;
+    vec2 grid = uv * 2.0;
+    ivec2 cell = ivec2(floor(grid));
+    if (!geo_detail_in_mask(cell, geo_detail_mask))
+        return 0.0;
+    vec2 inner = fract(grid);
+    ivec2 side = ivec2(inner.x < 0.5 ? -1 : 1, inner.y < 0.5 ? -1 : 1);
+    vec2 edge = min(inner, 1.0 - inner);
+    vec2 feather = smoothstep(vec2(0.0), vec2(0.09), edge);
+    float x = geo_detail_in_mask(cell + ivec2(side.x, 0), geo_detail_mask) ? 1.0 : feather.x;
+    float y = geo_detail_in_mask(cell + ivec2(0, side.y), geo_detail_mask) ? 1.0 : feather.y;
+    float corner = geo_detail_in_mask(cell + side, geo_detail_mask) ? 1.0 : max(feather.x, feather.y);
+    return min(min(x, y), corner);
 }
 
 bool detail_in_mask(ivec2 cell, int mask) {
@@ -249,6 +277,15 @@ void fragment() {
         vec4 near_photo = textureGrad(geo_near_tex, near_uv, gdx / geo_near_rect.zw, gdy / geo_near_rect.zw);
         albedo = mix(vec3(0.12, 0.14, 0.08), wide.rgb, wide.a * inset_weight(wide_uv, 0.025));
         albedo = mix(albedo, near_photo.rgb, near_photo.a * inset_weight(near_uv, 0.15));
+        if (geo_detail_enabled && geo_detail_mask != 0) {
+            vec2 gdetail_uv = (geographic_pos - geo_detail_rect.xy) / geo_detail_rect.zw;
+            float gdetail_w = geo_detail_tile_weight(gdetail_uv);
+            if (gdetail_w > 0.0) {
+                vec3 gdetail = textureGrad(geo_detail_tex, gdetail_uv,
+                    gdx / geo_detail_rect.zw, gdy / geo_detail_rect.zw).rgb;
+                albedo = mix(albedo, gdetail, gdetail_w);
+            }
+        }
     } else if (max(max(mid_weight, detail_weight), local_weight) < 1.0) {
         albedo = textureGrad(ortho_tex, uv, dx / map_rect.zw, dy / map_rect.zw).rgb;
     }

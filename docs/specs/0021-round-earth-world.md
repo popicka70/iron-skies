@@ -1,7 +1,7 @@
 # 0021 — Round-Earth world
 
 **Status:** active
-**Updated:** 2026-12-05
+**Updated:** 2026-12-06
 **Area:** world, rendering, simulation boundary, tools
 
 ## Goal
@@ -1173,6 +1173,20 @@ as production contact. Indicative developer-days, not measured duration:
 
 ## Changelog
 
+- 2026-12-06 — geodetic detail ortho (`rgb3600`) — added optional 0.5° half-degree
+  Sentinel-2 Global Mosaic (`2024/Q3`, `1800²` JPEG per 0.5° = 3,600 px/deg ≈ 30.9 m
+  N–S × 21 m E–W at Odessa) via `tools/build_globe_detail_ortho.py`,
+  `GeodeticDetailGrid.cs`, `GeodeticImagery.cs` (2×2 window = 1°×1° = 3600² RGB8,
+  51.8 MiB VRAM when resident, absent = off) and `terrain.gdshader` (`geo_detail_tex`
+  with 4-bit presence feathering back to `rgb900`). Under `--globe`, `Main.cs` does not
+  load `europe-30m-tiles-1944/ortho` (`_patchManager` is null), so this tier brings
+  30 m detail directly to geodetic imagery. Prototype built for the Odessa area
+  (`29.5–31.5° E, 45.5–47.5° N`, R30 `ukraine-south-1944`): **13 land/coastal cells**
+  (of 16), **100.0 % coverage**, **6.73 MiB** (~530 KiB/cell), **65.3 s** at 4 workers
+  (5.0 s/cell). Measured rollout plan from the same `S2MSI_L3__MCQ 2024/Q3` source:
+  full R30 `ukraine-south-1944` (`28–35° E, 44–47.5° N`) = **74 cells, ~38 MiB, ~6 min**;
+  eastern Europe (`24–42° E, 34–64° N`) = **1,941 cells, ~1.00 GiB, ~2.7 h @ 4 workers**;
+  entire Europe catalog (`−14–42° E, 32–64° N`) = **4,927 cells, ~2.55 GiB, ~6.8 h @ 4 workers**.
 - 2026-12-05 — `1354cf1` — Record the owner decision and prototype gates.
 - 2026-12-05 — `0eba82d` — Add WGS84 geodesy, PROJ checks and the headless probe.
 - 2026-12-05 — `5290a62` — Add opt-in ECEF rendering and solo flight bridge.
