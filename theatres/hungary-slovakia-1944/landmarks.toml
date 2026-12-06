@@ -26,6 +26,17 @@ model = "esztergom-basilica"
 model_heading_deg = 45 # +X towards the ENE facade (ring long edge 45.1 deg).
 
 [[landmark]]
+id = "bojnice-castle"
+name = "Bojnice Castle"
+kind = "castle"
+source = "osm"
+osm = "way/117683843"
+height_m = 16 # Main block eave of the 1888-1910 Palfy romantic rebuild.
+keep_m = 46 # Central tower cone apex, estimated off the photographs.
+model = "bojnice-castle"
+model_heading_deg = 179 # +X along the long edge (ring bearing 179.3 deg).
+
+[[landmark]]
 id = "bratislava-ruin"
 name = "Bratislava Castle royal palace (1944 ruin)"
 kind = "castle"
