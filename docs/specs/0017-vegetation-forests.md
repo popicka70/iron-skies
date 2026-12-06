@@ -240,6 +240,14 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
    gates passed; the final Ardennes frame-time delta was +2.88%. See the
    [matched captures](../media/forests/from-altitude/) for the short-run outliers,
    longer retests and limits of the camera/sun matrix.
+7. **Owner review 2026-12-06 — near trees read as crossed planes.** At close range the near
+   tree meshes look like strange objects with an X cross-section (two crossed quads), not trees.
+   Replace them with volumetric low-poly crowns (or impostor cards with depth/normal maps that hold
+   up from all angles) inside the existing near-tier budget.
+8. **Owner review 2026-12-06 — near and mid tiers do not match.** Trees look very different in the
+   near and mid (billboard) LODs, so the handover ring reads as a visual nuisance. Match silhouette,
+   colour, density and lighting across the handover and measure it like the structure handover
+   (`tools/check_lod_continuity.py`-style ΔE across the band, spec 0010 LOD work).
 
 ## Changelog
 
