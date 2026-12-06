@@ -203,8 +203,6 @@ repo.
 | Piece | Where / how | Check after a reboot |
 | --- | --- | --- |
 | Main checkout | `/home/pavel/GitHub/iron-skies` (branch `main`) | `git status` clean |
-| Belarus landmarks | `iron-skies-wt/qwen-belarus` / `feature/0010-landmarks-belarus` | **L2 Qwen4#high** | `qwen-belarus.md` | Mir Castle, Nesvizh Castle, Brest Fortress Kholm Gate (1941 ruin), Fara Vitovta Hrodna (demolished 1961, authored placement); local copy of belarus-1944; globe captures |
-| R32 W Russia | `iron-skies-wt/r32` / `feature/0010-r32-russia-west` | **local DeepSeek V4.1 Flash** | `r32.md` | globe only; Smolensk–Bryansk–Oryol–Kursk–Voronezh–Tula, clip [30.7, 49.9, 39.4, 55.4] (Moscow out); parallel with R30 — check the Ukraine border for duplicates |
 | Worker worktrees | `/home/pavel/GitHub/iron-skies-wt/<lane>` (one per lane, see below) | `git worktree list` |
 | Generated content | `game/assets/terrain/<region>/…` in the main checkout (not in git; ADR-0013) | `python3 tools/check_structures.py --digest game/assets/terrain/<region>/structures/manifest.json` |
 | Durable orchestration files | `~/.cache/iron-skies/orchestration/briefs/` (every brief) and `…/logs/` (worker logs, Copilot usage/session exports). The orchestrator's live scratchpad under `/tmp` is lost on reboot — briefs are copied here | `ls ~/.cache/iron-skies/orchestration/briefs` |
@@ -255,6 +253,11 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
+| Belarus landmarks | `iron-skies-wt/qwen-belarus` / `feature/0010-landmarks-belarus` | **L2 Qwen4#high** | `qwen-belarus.md`, `qwen-belarus-r2.md` | **round 2** (2026-12-06): round 1 not accepted — Mir white instead of red brick and no palace wings, Nesvizh reads as a pale slab, Fara generic and undersized, Brest in no bundle (poland-east owns its centre → entry moves to `theatres/poland-east-1944/landmarks.toml`) |
+| R32 W Russia | `iron-skies-wt/r32` / `feature/0010-r32-russia-west` | local DeepSeek (done) | `r32.md` | worker finished; orchestrator merged main, rebuilding `russia-west-1944` with the new L2 palette code, then gates, registry check, merge |
+| R33 SW France | `iron-skies-wt/r33` / `feature/0010-r33-france-southwest` | **local DeepSeek V4.1 Flash** | `r33.md` | `france-southwest-1944`, europe/france clip [-1.9, 42.3, 3.0, 46.1]: Bordeaux (U-boat base), Toulouse, Limoges, Oradour ruin, Pau, Perpignan; era `aquitain`; flat + globe |
+| R34 SE France | `iron-skies-wt/r34` / `feature/0010-r34-france-southeast` | **local DeepSeek V4.1 Flash** | `r34.md` | `france-southeast-1944`, europe/france clip [3.0, 42.3, 7.2, 48.0] minus PACA/Alsace/Swiss owners: Lyon, Vichy, Le Creusot, Clermont, Grenoble, Dijon, Montpellier; era `rhodanien`; parallel with R33 (disjoint at 3.0 E) |
+| L2 palette rebuild | main checkout (detached at `898891b`) | orchestrator script | `~/.cache/iron-skies/orchestration/l2-rebuild/rebuild_all.sh` | every installed bundle rebuilt `--force` for the merged-block palette (LOD merge `898891b`); resumable via `done.txt`, per-region backups in `~/.cache/iron-skies/backup/20261206-122246-l2-palette`; progress in `progress.txt` |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
