@@ -731,3 +731,83 @@ renders at the real-scale plan sizes are at
 [pernstejn-castle-model.jpg](../media/structures/pernstejn-castle-model.jpg),
 [bouzov-castle-model.jpg](../media/structures/bouzov-castle-model.jpg) and
 [krumlov-castle-model.jpg](../media/structures/krumlov-castle-model.jpg).
+
+### Hungary & Slovakia: R24 (1944)
+
+Four authored landmarks for `hungary-slovakia-1944` (R24), built on the same
+pipeline as the Czech batch: the pinned OSM ring gives the placement, the model
+is lofted in the ring's oriented-envelope frame (`model_placement` in
+`tools/mapgen/landmarks.py` reproduces it), `check_fit.py` measures the plan
+IoU against the ring, and `precincts.tres` carries the exclusion polygon and
+the far-distance silhouette. All photographs consulted for shape and colour
+are CC0, CC BY or public domain (per-file list at the end of this section);
+none is embedded. No CC BY-SA or CC BY-NC source was consulted for this
+batch — the checked sets were selected from Commons search results by licence.
+
+| Site | Plan, period and evidence |
+| --- | --- |
+| Matthias Church and Fishermen's Bastion | Plan is the pinned OSM church ring `way/37135081` (oriented envelope 63.2 × 41.8 m, long edge bearing 51.9°); the model adds the Fishermen's Bastion terrace west of the church as authored geometry (it is unmapped in the extract), so the toml ring covers the church way only. [Wikipedia](https://en.wikipedia.org/wiki/Matthias_Church) dates the neo-Gothic rebuild by Frigyes Schulek to 1874–96 and the Zsolnay diamond-pattern tile roof; the spired tower is cited by the OSM `height` tag of `way/1547492585` at 76.57 m (the toml `west_towers_m = 76.6`), and the Bastion's neo-Romanesque terrace with seven conical turrets is dated 1895–1902 (the brief and [Wikipedia](https://en.wikipedia.org/wiki/Fishermen%27s_Bastion)). The checked photographs show pale stone, the green glazed diamond roof and the white terrace with its turrets, so the roof uses a green-glaze material and the Bastion whitewash. Shape and colour checks: the Perituss "Matthias Church 2014" pair and "Fisherman's Bastion 2014" (CC0), the Christo "Budai Vár, Mátyás-templom" series (CC0), "The Matthias Church" (CC BY 2.0), the Nemethy 1876 floor plan (PD), the Klösz fortepan 82649 and fortepan 12315 (PD), "Halászbástya 2017" (CC BY 2.0), "Matthias Church and Fishermens Bastion" (CC BY 2.0) and "Fisherman's bastion 2024 01" (CC BY 4.0). |
+| Esztergom Basilica | Plan is the pinned OSM ring `way/77102132` (oriented envelope 120.1 × 97.3 m, long edge bearing 45.1°); the façade sits at the +X (ENE) end and the castle-hill walls follow the sampled west slope. The [Wikipedia infobox](https://en.wikipedia.org/wiki/Esztergom_Basilica) dates the classicist build to 1822–1869, gives the 118 × 49 m plan, the 100 m crossing and the 33.5 m dome diameter, and records the WWII colonnade/cupola damage restored post-war; the toml sets `crossing_m = 100` with `crossing_dome = true` and 17 m roof ridges. The checked photographs show the white classicist drum, the grey dome and the twin side towers, so the model keeps the dome pale-grey and the walls near-white. Shape and colour checks: "20231223. Basilica in Esztergom.-010" (CC BY 4.0), the Dguendel "Esztergom, the Basilica" trio (CC BY 4.0), "Esztergom, Bazilika, 85" (CC0) and "Esztergom, a bazilika harangjai…" (CC0). |
+| Bratislava Castle (1944 ruin) | Plan is the pinned OSM ring `way/8160490` (oriented envelope 95.4 × 79.3 m, long edge bearing 79.6°). The 1944 state is the **roofless ruin**: [Wikipedia](https://en.wikipedia.org/wiki/Bratislava_Castle) dates the great fire to 28 May 1811 and the rebuilding to 1953–68, so between the two the palace stood roofless for over a century. The model is the surviving shell: the 15 m wall band with window voids, lintels and pilaster ribs projected onto the true ring boundary, broken parapet chunks, four two-stage corner tower stumps with jagged tops and grade-floored courts; the south-west Crown Tower stump is read at 23 m from the c. 1870 photochrome *Pressburg* (PD), which shows exactly that roofless shell with the four corner stubs. Modern photographs (the CC BY 2.0/3.0 sets and the CC0 "Slovakia Side") were used only to read the wall band and stump proportions, never the post-1968 roofs. Shape and colour checks: "Bratislava Castle (27407519261)" (CC BY 2.0), "Bratislava Castle - 52120377288" (CC BY 2.0), "Bratislava Castle R01" (CC BY 3.0), "Bratislava Castle (232235003)" (CC BY 3.0), "Bratislava Castle Slovakia Side" (CC0) and the *Pressburg* photochrome (PD). |
+| Bojnice Castle | Plan is the pinned OSM compound ring `way/117683843` (oriented envelope 107.2 × 86.2 m, long edge bearing 179.3°). [Wikipedia](https://en.wikipedia.org/wiki/Bojnice_Castle) dates Count Ján Ferenc Pálffy's romantic rebuild, which turned the medieval fortress into an imitation of the Loire châteaux, to 1888–1910 (the brief's 1889–1910 is the same campaign); the fire that destroyed the middle castle's towers broke out on 9 May 1950 and the towers were rebuilt to the same design by autumn 1951, so the intact romantic form is the 1944 form. The model is a crenellated curtain wall on the compound ring, four wing blocks with separate steep roofs, the tall central round tower with gallery, corbelled bartizan and conical copper roof (apex ~46 m, estimated off the photographs — no published tower height was found), four slender corner turrets, crenellated gate towers and the courtyard arcade loggia. The checked photographs show pale cream masonry, crenellations, steep conical copper roofs and the arcade loggia, and the toml keeps `height_m = 16` (main-block eave) with `keep_m = 46`. Shape and colour checks: the Pilifo "Bojnice – Bojnický zámok" series (CC0), the Qasinka "2020 08 Bojnice castle" pair (CC0), "Castle Bojnice tower2 SK" (PD) and "Bojnice Castle in 1939" (PD). |
+
+Measured assets (LOD0/1/2 triangles, GLB bytes, plan IoU against the ring):
+
+| Landmark | Triangles | Bytes | Fit IoU |
+| --- | --- | --- | --- |
+| `matthias-bastion` | 21510 / 10614 / 1696 | 1803004 | 0.3167, explained |
+| `esztergom-basilica` | 30748 / 11276 / 1250 | 2307432 | 0.9082 |
+| `bratislava-ruin` | 3938 / 2208 / 559 | 365932 | 0.9757 |
+| `bojnice-castle` | 30227 / 11887 / 1553 | 2338228 | 0.9541 |
+
+The Matthias fit is low by construction and is the brief's escape clause in
+action: the toml ring is the church way only, while the model also carries the
+Fishermen's Bastion terrace and its turrets west of the church (the Bastion is
+not mapped as a building in the pinned extract), so the model hull is far
+larger than the ring and the IoU measures the mismatch between the two, not a
+misfit. The other three rings are the model's own footprints and sit above the
+0.85 band.
+
+Per-file list of the consulted photographs (Wikimedia Commons; none embedded,
+all checked downscaled before review):
+
+| File | Licence |
+| --- | --- |
+| `Matthias Church 2014 01.jpg`, `Matthias Church 2014 02.jpg`, `Fisherman's Bastion 2014.jpg` (Perituss) | CC0 |
+| `Budapest, Budai Vár, Mátyás-templom, 2/5/8.jpg` (Christo) | CC0 |
+| `The Matthias Church (6001573321).jpg` (Alex Proimos) | CC BY 2.0 |
+| `NEMETHY(1876) p253 Mátyás templom Alaprajz.jpg` | PD |
+| `Budapest I., Halászbástya. - fortepan 82649.jpg` (Klösz) | PD |
+| `Hungary, Budapest I., Halászbástya Fortepan 12315.jpg` | PD |
+| `Halászbástya 2017.jpg` (Brian Adamson) | CC BY 2.0 |
+| `Budapest, Matthias Church and Fishermens Bastion (6785010010).jpg` (Arian Zwegers) | CC BY 2.0 |
+| `Fisherman's bastion 2024 01.jpg` (HartOve) | CC BY 4.0 |
+| `20231223.Basilica in Esztergom.-010.jpg` (Bybbisch94) | CC BY 4.0 |
+| `Esztergom, the Basilica, dome.jpg`, `photo 1.jpg`, `photo 3.jpg` (Dguendel) | CC BY 4.0 |
+| `Esztergom, Bazilika, 85.jpg` (Random photos 1989) | CC0 |
+| `Esztergom, a bazilika harangjai beemelésük előtt.jpg` (Villy) | CC0 |
+| `Bratislava Castle (27407519261).jpg` (Erik Cleves Kristensen) | CC BY 2.0 |
+| `Bratislava Castle - 52120377288.jpg` (Jorge Franganillo) | CC BY 2.0 |
+| `Bratislava Castle R01.jpg` (Marc Ryckaert) | CC BY 3.0 |
+| `Bratislava Castle (232235003).jpeg` (Francisco Anzola) | CC BY 3.0 |
+| `Bratislava Castle Slovakia Side.JPG` (Kosice25) | CC0 |
+| `Pressburg.png` (c. 1870 photochrome) | PD |
+| `Bojnice – Bojnický zámok 1/5/8.jpg` (Pilifo) | CC0 |
+| `2020 08 Bojnice castle 1/2.jpg` (Qasinka) | CC0 |
+| `Castle Bojnice tower2 SK.JPG` (Pufacz) | PD |
+| `Bojnice Castle in 1939.png` | PD |
+
+#### In-engine review
+
+One 1280×720 JPEG per landmark (quality 82), a fixed camera 350 m out on the
+bearing below at the MSL altitude given in the pose list, aimed with
+`--screenshot-target` at the ring centroid; calm weather, wings-level air
+start. The model-only renders are the real-scale v0 views at
+`<id>-model.jpg`.
+
+| Site | View (~350 m) |
+| --- | --- |
+| Matthias Church and Fishermen's Bastion | [From the SW](../media/structures/matthias-bastion.jpg): the white church with its green Zsolnay roof and spire stands on the Castle Hill ridge with the Fishermen's Bastion's white terrace and turrets just west of the nave; the Danube and the Pest plain run behind. The spire reads thin and the Bastion turrets small at this range, but the white mass with the green roof identifies the site inside the generic city fabric. |
+| Esztergom Basilica | [From the NE](../media/structures/esztergom-basilica.jpg): the pale drum and grey dome rise above the white nave and the small side towers, with the Danube bending behind and the town on the far bank. Honest flaws: the castle hill reads as flat bare ground rather than a rocky spur (the 250 m DEM carries no hill there), and the classicist portico is screened at this angle, so the dome is the only readable accent. |
+| Bratislava Castle (1944 ruin) | [From the S](../media/structures/bratislava-ruin.jpg): the roofless white shell with its four corner stumps and pilaster ribs stands in open ground above the town; the ruin reads as an unroofed rectangle, which is the 1944 state. Honest flaws: the hill renders as flat open ground rather than a promontory (DEM), and the Danube is behind the camera in this pose. |
+| Bojnice Castle | [From the SSW](../media/structures/bojnice-castle.jpg): the white ring castle with its pale copper cones, corner turrets and central tower stands on open ground west of the town; the cone-and-turret skyline separates from the town roofs. Honest flaws: the travertine rock reads as smooth grass rather than rock, and the copper cones are very pale in this light. |
