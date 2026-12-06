@@ -1,0 +1,646 @@
+# Era rules for north-west Russia, June 1944 (spec 0010 region R31: the
+# russia-northwest-1944 main bundle and the russia-svir-1944 companion).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Derived from era/baltic.toml (R20a) and era/ruthenian.toml (R20b); the key
+# structure is identical (TOML 1.0: inline tables stay on one line) and every
+# deviation is commented below. baltic and ruthenian are not edited.
+#
+# Playbook §6 (Poland/Baltic/Belarus/Ukraine row) and the R31 brief. The
+# `ingrian` palette carries the range:
+# * imperial St Petersburg: stucco palaces and tenement blocks in ochre,
+#   yellow, green, pink and white under iron or tin roofs, 4-6 storeys;
+# * 1930s Leningrad constructivism (Kirovsky district, Narvskaya): pale grey
+#   render/concrete, horizontal window bands, flat or shallow roofs;
+# * Novgorod and Pskov white-stone churches, kremlins and monastery walls;
+# * Russian log izbas with carved window frames, painted board in ochre, green
+#   and red, shingle/thatch roofs; wooden towns and small-town brick/plaster.
+#
+# The 1944 targets are here: the Leningrad historic centre (Palace Square,
+# Nevsky Prospekt, Peter and Paul Fortress, the Admiralty, the Baltic Shipyard),
+# the Kirov plant, Kronstadt, the Pulkovo heights and observatory, Oranienbaum,
+# Shlisselburg and the Oreshek fortress, the Novgorod and Pskov kremlins,
+# Staraya Russa, the 1926 Volkhov HPP, the Ivangorod fortress and the Levashovo
+# and Gorelovo airfields, plus the Svir front and east Ladoga shore in the
+# companion bundle. They are kept by `[keep]`, the named escapes below and the
+# circles' protected cores.
+#
+# The 1944 context (brief): the blockade was lifted in January 1944; the city
+# stood, heavily shelled, so its historic centre stays whole. The southern
+# suburbs and the palace towns (Pushkin/Tsarskoye Selo, Peterhof, Gatchina,
+# Pavlovsk) were wrecked: the palace footprints stay (historic/heritage) and
+# the post-war town fabric is thinned by the circles below. Novgorod and Pskov
+# were largely destroyed; their post-war rebuilds drop and the sites are left
+# sparse (P9 `sparse` fill, only where the 1975 GHSL and mapped footprint
+# evidence supports a village). Velikiye Luki was almost erased in 1942-43 and
+# its post-war rebuild drops. The dominant modern problems are the Leningrad
+# post-war mikroraions (Kupchino, Grazhdanka, Rzhevka), the Vasilievsky west-end
+# reclaimed land, the 1973 Pulkovo terminal, the 2019 Lakhta Center, the KAD
+# ring road and flood dam (motorway class), the Sosnovy Bor nuclear plant
+# (1973), the Ust-Luga port (2000s) and the Kirishi refinery (1966).
+#
+# `[fill]` is `sparse` (the R20b mechanism): destroyed centres and depopulated
+# countryside are the larger effect here, and `dropped` fill cannot be combined
+# with it. No fill circle covers a destroyed centre (they are `fill = false`).
+
+region = "ingrian"              # era key (year-less); ids are russia-northwest-1944 / russia-svir-1944
+year = 1944
+palette = "ingrian"             # game/assets/structures/palettes/ingrian.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The 1944
+# old towns, kremlins, fortresses, churches, monasteries, palaces and works are
+# targets, not clutter.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "fortress", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker", "hall", "synagogue",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "mineshaft", "headframe", "blast_furnace", "gasometer", "crane",
+]
+# WWII bunkers and flak towers (Kronstadt, the Pulkovo line) are period fabric.
+military = ["bunker", "flak_tower"]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+# Pinned OSM area ids for a 1944 building whose modern tags do not keep it.
+# Opt-in (absent = off) and re-checked on a repin. Empty until the diagnosis
+# finds one; the period works carry names and use the name escapes.
+osm_ids = []
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  # Modern river cruise ships, houseboats and botels mapped as building
+  # footprints on the Neva/Volkhov (the R16 lesson). Not 1944 structures.
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 20             # eastern-European case (playbook §5.2); sheds < 20 m² are noise
+# Playbook §5.2 dense old towns (eastern European case): the imperial centre
+# and the 1930s constructivist blocks are 5-6 storeys; post-war panel blocks > 6
+# go. The diagnosis tested a `levels_core` raise to 7 for Leningrad; see the
+# R31 Notes (it restored the period seven-storey stock but also post-war
+# infill, so the flat cap is kept unless the diagnosis supports otherwise).
+max_levels = 6
+# Only retail zones drop outright: the rebuilt cores and the period commercial
+# quarters are mapped `landuse=commercial` in places and the period offices are
+# targets. A named period building inside a retail/commercial polygon is exempt
+# (the R13 escape); the R31 works carry Russian names.
+landuse = ["retail"]
+landuse_keep_name_contains = [
+  "Завод", "Фабрика", "Верфь", "Порт", "Станция", "Депо", "Мельница",
+  "ГЭС", "Электростанция", "Комбинат", "Лесозавод", "Бумажный",
+  "Целлюлозный", "Кирпичный", "Судостроительный", "Механический",
+  "Металлический", "Текстильная", "Прядильная", "Ткацкая", "Пивоваренный",
+  "Кожевенный", "Кировский", "Рынок", "Манеж", "Вокзал", "Пристань",
+  "Werk", "Fabrik", "Werft", "Hafen", "Bahnhof", "Station",
+]
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (playbook §5.3). The Leningrad/Soviet panel
+# estates are long `building=apartments|residential|yes` bars; the imperial
+# centre and the constructivist blocks are shorter and older, so the
+# level-implied branch must not catch them. `core_radius_m` keeps the historic
+# centre (Palace Square to the Neva bends, Vasilievsky and the Petrograd side)
+# while the mikroraions (Kupchino 8 km, Grazhdanka 10 km, Rzhevka 9 km) are
+# outside; the circles below catch their low-rise edges too.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war panel block
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+core_radius_m = { city = 3500, town = 600 }
+keep_tags = ["railway", "aeroway"]
+keep_building = ["hangar", "bunker"]
+keep_name_contains = [
+  "Завод", "Фабрика", "Верфь", "Порт", "Станция", "Депо", "Мельница",
+  "ГЭС", "Электростанция", "Комбинат", "Лесозавод", "Бумажный",
+  "Целлюлозный", "Кирпичный", "Судостроительный", "Механический",
+  "Металлический", "Текстильная", "Прядильная", "Ткацкая", "Пивоваренный",
+  "Кожевенный", "Кировский", "Рынок", "Манеж", "Вокзал", "Пристань",
+  "Werk", "Fabrik", "Werft", "Hafen", "Bahnhof", "Station",
+]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# The 1944 ports, rail yards, airfields, power stations, shipyards and named
+# works carry a railway/aeroway tag, a port/harbour landuse, `man_made=works`
+# or a period name and are protected by the escapes below. The post-war
+# container/port halls at Ust-Luga are inside the estate circle, not a blanket
+# port-landuse drop (which would erase the 1944 harbour sheds).
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway", "aeroway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Завод", "Фабрика", "Верфь", "Порт", "Станция", "Депо", "Мельница",
+  "ГЭС", "Электростанция", "Комбинат", "Лесозавод", "Бумажный",
+  "Целлюлозный", "Кирпичный", "Судостроительный", "Механический",
+  "Металлический", "Текстильная", "Прядильная", "Ткацкая", "Пивоваренный",
+  "Кожевенный", "Кировский", "Рынок", "Манеж", "Вокзал", "Пристань",
+  "Werk", "Fabrik", "Werft", "Hafen", "Bahnhof", "Station",
+]
+
+[drop.new_towns]
+# Post-war new towns (R04's mechanism; absent table = off). R31's post-war
+# expansion is in the estate table below; this empty table states that no
+# separate new town is listed.
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Centres are checked against the pinned PBF with a place-node/
+# building scan; the diagnosis keeps the old towns and drops the panel estates.
+# `fill = false` on the destroyed/rebuild sites: the 1975 GHSL around them is
+# post-war settlement, not 1944 evidence.
+#
+# Leningrad post-war mikroraions (the brief's coordinates, verified below).
+[[drop.post_war_estates.site]]
+name = "Leningrad Kupchino"
+fill = false
+lat = 59.84700
+lon = 30.39000
+radius_m = 2300
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Leningrad Grazhdanka"
+fill = false
+lat = 60.02000
+lon = 30.40000
+radius_m = 2600
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Leningrad Rzhevka"
+fill = false
+lat = 59.97000
+lon = 30.50000
+radius_m = 2200
+keep_core_m = 0
+# The 2019 Lakhta Center and its plaza: open shore in 1944.
+[[drop.post_war_estates.site]]
+name = "Leningrad Lakhta Center"
+fill = false
+lat = 59.98700
+lon = 30.17700
+radius_m = 800
+keep_core_m = 0
+# Sosnovy Bor (1973, Leningrad nuclear plant) and the plant site: open coast in
+# 1944, nothing to preserve.
+[[drop.post_war_estates.site]]
+name = "Sosnovy Bor nuclear plant"
+fill = false
+lat = 59.89690
+lon = 29.07660
+radius_m = 2600
+keep_core_m = 0
+# Ust-Luga port (2000s) and the Kirishi refinery (1966): 1944 farmland/village.
+[[drop.post_war_estates.site]]
+name = "Ust-Luga port"
+fill = false
+lat = 59.68000
+lon = 28.40000
+radius_m = 3000
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Kirishi town"
+fill = false
+lat = 59.45030
+lon = 32.01060
+radius_m = 2500
+[[drop.post_war_estates.site]]
+name = "Kirishi refinery"
+fill = false
+lat = 59.48482
+lon = 32.05366
+radius_m = 3500
+keep_core_m = 0
+# Novgorod: the city was largely destroyed and rebuilt after 1945. The kremlin
+# and the white-stone churches carry `historic`/`heritage` and survive; the
+# post-war blocks around them drop and the site is left sparse. Two circles
+# cover the west-bank and east-bank rebuilds (verified against the PBF).
+[[drop.post_war_estates.site]]
+name = "Novgorod post-war west bank"
+fill = false
+lat = 58.53500
+lon = 31.23500
+radius_m = 1800
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Novgorod post-war east bank"
+fill = false
+lat = 58.53500
+lon = 31.30500
+radius_m = 1800
+keep_core_m = 0
+# Pskov: the old town around the kremlin was largely destroyed; the post-war
+# estates east and south of it drop, the kremlin/churches stay.
+[[drop.post_war_estates.site]]
+name = "Pskov post-war east bank"
+fill = false
+lat = 57.82200
+lon = 28.39000
+radius_m = 2000
+[[drop.post_war_estates.site]]
+name = "Pskov post-war south"
+fill = false
+lat = 57.79000
+lon = 28.34000
+radius_m = 1800
+keep_core_m = 0
+# Velikiye Luki: almost erased in 1942-43; the post-war rebuild is dropped and
+# the site is left sparse. The surviving old fragments carry `historic`.
+[[drop.post_war_estates.site]]
+name = "Velikiye Luki post-war rebuild"
+fill = false
+lat = 56.34000
+lon = 30.52000
+radius_m = 2200
+keep_core_m = 0
+# The wrecked palace towns: the palace and park buildings are historic and
+# stay; the post-war town fabric around them is thinned by these circles.
+[[drop.post_war_estates.site]]
+name = "Pushkin/Tsarskoye Selo post-war town"
+fill = false
+lat = 59.72000
+lon = 30.42000
+radius_m = 1800
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Peterhof post-war town"
+fill = false
+lat = 59.88500
+lon = 29.91000
+radius_m = 1600
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Gatchina post-war town"
+fill = false
+lat = 59.56000
+lon = 30.13000
+radius_m = 1800
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Pavlovsk post-war town"
+fill = false
+lat = 59.68000
+lon = 30.43000
+radius_m = 1300
+keep_core_m = 0
+# Svir front: the 5-storey panel estates around Lodeynoye Pole and Olonets are
+# post-war (the 1944 town cores were wrecked on the Svir line). Small circles
+# over the densest blocks, verified against the pinned-PBF scan: the
+# riverside/old low-rise fabric and the period works stay outside them.
+[[drop.post_war_estates.site]]
+name = "Lodeynoye Pole west estates"
+fill = false
+lat = 60.73680
+lon = 33.53800
+radius_m = 400
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Lodeynoye Pole east estates"
+fill = false
+lat = 60.73300
+lon = 33.55400
+radius_m = 400
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Lodeynoye Pole south estate"
+fill = false
+lat = 60.72100
+lon = 33.54850
+radius_m = 250
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Olonets post-war estates"
+fill = false
+lat = 60.97860
+lon = 32.97840
+radius_m = 300
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Olonets west estate"
+fill = false
+lat = 60.97620
+lon = 32.95500
+radius_m = 120
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Olonets north estate"
+fill = false
+lat = 60.97260
+lon = 32.98340
+radius_m = 100
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose terminal/hangar fabric is post-war (R04's mechanism). The
+# 1944 fields (Levashovo, Gorelovo, the wartime satellite fields) are not
+# listed, so their period hangars stay; `keep_name_contains` is a second line
+# of defence for a named period shed. Pulkovo opened in 1932 as Shosseynaya;
+# the current terminal is 1973, so only the terminal/hangar masses drop.
+aeroway = ["terminal", "hangar"]
+building = ["hangar"]
+keep_name_contains = ["Levashovo", "Gorelovo"]
+[[drop.post_war_airports.site]]
+name = "Pulkovo airport terminal"
+lat = 59.80000
+lon = 30.26200
+radius_m = 2500
+
+[drop.reclaimed_land]
+# Post-war reclaimed land (R06 mechanism, absent table = off). The Vasilievsky
+# island west end was open water/shallow in 1944 and is now the Morskaya
+# embankment/reclaimed port ground; the 1970s-80s fill and its buildings drop.
+# Ust-Luga is handled by the estate circle (it is also a post-war port).
+[[drop.reclaimed_land.site]]
+name = "Vasilievsky island west end"
+lat = 59.95000
+lon = 30.21000
+radius_m = 1000
+
+[fill]
+# Opt-in P9 procedural fill (spec 0010 P9; absent table = no fill, so every
+# earlier region is byte-identical). `sparse` mode adds period houses beside
+# retained residential streets where the 100 m patch's 1975 GHSL built-up
+# fraction is above `ghsl_fraction` and the mapped footprint area is below
+# `osm_ratio` x the GHSL-implied built area, within the era settlement radius of
+# a city/town/village/hamlet. The destroyed centres (Novgorod, Pskov, Velikiye
+# Luki, the palace towns) are `fill = false` circles; the open countryside and
+# the surviving villages get the period houses that OSM omits.
+mode = "sparse"
+frontage_m = [8, 14]
+depth_m = [10, 16]
+setback_m = [2, 5]
+storeys = [1, 2]
+archetypes = ["house", "house", "farmhouse", "townhouse"]
+max_cell_records = 1600
+max_cell_triangles = 26000
+ghsl_fraction = 0.20
+osm_ratio = 0.40
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Leningrad still ran
+# trams in 1944 (playbook §5.3); the modern metro is `subway` and stays out of
+# `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The Neva drawbridges (Palace/Dvortsovy 1916 w362796524/525, Trinity/Troitsky
+# 1903 w309915522/142545020/142545019, Liteyny 1879 w775822956/325785114/
+# 305097475/775822957/221309602/173298370), the 1911 Bolsheokhtinsky
+# (w242442740/396198511/242442742/396198518), the 1912 Finland Railway
+# (w23647370) and the 1932 Volodarsky (w23084534/361733103) crossings are kept
+# by omission. The period Volkhov crossings (Ilyinsky bridge in Volkhov town,
+# w309641819/w241717522) are kept too. The undated post-war Neva decks below
+# are listed by id (checked in the pinned PBF, dates from the bridge history);
+# the 1987 Finland Railway replacement w44837916 and the post-war KAD/flood-dam
+# decks (motorway class) drop by `start_date`/road class. `drop_structures`
+# catches an unnamed cable-stayed/extradosed deck by structure.
+drop_structures = ["cable-stayed", "extradosed"]
+keep = []
+drop = [
+  # Alexander Nevsky Bridge, 1965.
+  317391534, 143868613, 143874150, 117802273,
+  # Ushakovsky Bridge, 1980.
+  156494646, 156494647,
+  # Kantemirovsky Bridge, 1982.
+  157365375, 157365373, 305095448,
+  # Sampsonievsky Bridge, 1984 rebuild of the 1786/1908 crossing.
+  333119579, 333119586, 117802281,
+  # Grenadersky Bridge, 1984.
+  374827148, 36921682,
+]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.10        # playbook §5.2 eastern Europe
+# Playbook §5.2 eastern-European radii; the capitals and regional cities get
+# their 19th-century belts by name, the small towns and villages keep the rank
+# radii. The Russian and Latin names are both listed because OSM uses both.
+settlement_radius_m = { hamlet = 300, village = 600, town = 1000, city = 2500 }
+settlement_radius_names = { "Санкт-Петербург" = 8000, "Saint Petersburg" = 8000, "St Petersburg" = 8000, "Ленинград" = 8000, Leningrad = 8000, "Пушкин" = 1600, Pushkin = 1600, "Петродворец" = 1600, Peterhof = 1600, "Гатчина" = 1600, Gatchina = 1600, "Павловск" = 1300, Pavlovsk = 1300, "Кронштадт" = 1600, Kronstadt = 1600, "Колпино" = 1600, Kolpino = 1600, "Сестрорецк" = 1300, Sestroretsk = 1300, "Зеленогорск" = 1000, Zelenogorsk = 1000, "Ломоносов" = 1300, Lomonosov = 1300, "Новгород" = 2500, Novgorod = 2500, "Великий Новгород" = 2500, "Псков" = 2000, Pskov = 2000, "Великие Луки" = 1800, "Velikiye Luki" = 1800, "Старая Русса" = 1200, "Staraya Russa" = 1200, "Кингисепп" = 1200, Kingisepp = 1200, "Луга" = 1200, Luga = 1200, "Тосно" = 1000, Tosno = 1000, "Шлиссельбург" = 1000, Shlisselburg = 1000, "Волхов" = 1200, Volkhov = 1200, "Кириши" = 1200, Kirishi = 1200, "Ивангород" = 900, Ivangorod = 900, "Порхов" = 900, Porkhov = 900, "Остров" = 900, Ostrov = 900, "Гдов" = 900, Gdov = 900, "Печоры" = 900, Pechory = 900, "Изборск" = 900, Izborsk = 900, "Старая Ладога" = 900, "Staraya Ladoga" = 900, "Ораниенбаум" = 1300, Oranienbaum = 1300 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes for the 1944 airfields, sawmills and works outside
+# the 1975 built-up mask. Absent keys = off.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+keep_name_contains = [
+  "Завод", "Фабрика", "Верфь", "Порт", "Станция", "Депо", "Мельница",
+  "ГЭС", "Электростанция", "Комбинат", "Лесозавод", "Бумажный",
+  "Целлюлозный", "Кирпичный", "Судостроительный", "Механический",
+  "Металлический", "Текстильная", "Прядильная", "Ткацкая", "Пивоваренный",
+  "Кожевенный", "Кировский", "Рынок", "Манеж", "Вокзал", "Пристань",
+  "Hangar", "Airfield", "Aerodrome", "Werk", "Fabrik", "Werft", "Hafen",
+  "Bahnhof", "Station",
+]
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). The Leningrad conurbation is continuous fabric beyond
+# every `place=city` radius; thresholds are R04's clean separation
+# (0.30 town / 0.50 city); only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 eastern-European caps: 50/30/20/6 per hectare.
+max_per_ha = { city = 50, town = 30, village = 20, rural = 6 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A
+# footprint without a usable roof:shape tag draws its roof from `roofs` with the
+# same seeded pick, so the list is ordered and repeating an entry changes the
+# frequencies. `pitch` is the inclusive range in degrees, picked with a second
+# seeded draw.
+
+[archetypes.house]
+# The Russian log izba/town house: one to two storeys under a 35-50° shingle,
+# thatch, tile or tin roof; log or painted board in ochre/green/red.
+eave_m = 4.8
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [35, 50]
+
+[archetypes.townhouse]
+# The imperial/Leningrad 4-6 storey town house: stucco or brick, iron/tin or
+# tile roof, gabled or hipped street front.
+eave_m = 13.0
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [35, 50]
+
+[archetypes.apartment]
+# The imperial tenement and the 1930s constructivist block: 5-6 storeys,
+# stucco/render/concrete, flat or shallow hip/gable roof.
+eave_m = 15.0
+roofs = ["hip", "gable", "flat", "mansard"]
+pitch = [25, 40]
+
+[archetypes.farmhouse]
+# The Russian farm: a long low log range, 4.6 m eave, gable/half-hip with
+# shingle, thatch or tin.
+eave_m = 4.6
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [35, 50]
+
+[archetypes.barn]
+# The separate log barn/амбар of a Russian farm; low board or shingle roof.
+eave_m = 4.2
+roofs = ["gable", "gable", "half_hip"]
+pitch = [35, 50]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# The Novgorod/Pskov white-stone church and the wooden parish church: a steep
+# 45-55° dark tile or shingle nave roof; the white-stone walls carry little
+# ornament in the generic kit.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.church_tower]
+# The white-stone/wooden bell tower and the onion-crowned tower: `spire` /
+# `pyramid` give the octagonal crown.
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [65, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.abbey]
+# The monastery range and the kremlin wall buildings: stone, gable or hip.
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [40, 50]
+
+[archetypes.castle]
+# The kremlin/fortress walls and towers: stone, flat or low hip roof.
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [35, 50]
+
+[archetypes.chateau]
+# The imperial palace (Catherine Palace, Peterhof): 2-3 storeys, stucco, iron
+# or mansard roof.
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [35, 50]
+
+[archetypes.manor]
+# The Russian manor house (усадьба): 2 storeys, hip or mansard roof.
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [35, 50]
+
+[archetypes.fort]
+# Kronstadt, Oreshek and the Pulkovo line fortifications: low stone walls.
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The ports, rail yards, power stations, sawmills and works: long brick,
+# concrete or board sheds, sawtooth, gable or flat. The 1926 Volkhov HPP and
+# the Svir sawmills are this archetype.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+# The imperial railway stations (Moskovsky, Vitebsky, the Baltic stations) and
+# the small-town stations: stucco/brick, iron or tile roof.
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+eave_m = 11.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+eave_m = 38.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1).
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

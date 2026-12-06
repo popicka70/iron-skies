@@ -4980,5 +4980,197 @@ class SuomiEraTests(unittest.TestCase):
         self.assertIsNone(bs.drop_reason(hangar, without))
 
 
+class IngrianEraTests(unittest.TestCase):
+    """R31 russia-northwest-1944 / russia-svir-1944: ingrian era, clips, circles."""
+
+    def test_ingrian_era_and_palette_cover_the_r31_region(self):
+        era = sc.load_era("ingrian")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "ingrian")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertEqual(era["ghsl"]["built_fraction"], 0.10)
+        self.assertEqual(era["density"]["max_per_ha"],
+                         {"city": 50, "town": 30, "village": 20, "rural": 6})
+        self.assertEqual(era["fill"]["mode"], "sparse")
+        for table in ("modern_slabs", "modern_halls", "post_war_estates",
+                      "post_war_airports", "reclaimed_land"):
+            self.assertIn(table, era["drop"])
+        estates = {site["name"]
+                   for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Leningrad Kupchino", "Leningrad Grazhdanka",
+                     "Leningrad Rzhevka", "Leningrad Lakhta Center",
+                     "Sosnovy Bor nuclear plant", "Ust-Luga port",
+                     "Kirishi town", "Kirishi refinery",
+                     "Novgorod post-war west bank",
+                     "Novgorod post-war east bank",
+                     "Pskov post-war east bank", "Pskov post-war south",
+                     "Velikiye Luki post-war rebuild",
+                     "Pushkin/Tsarskoye Selo post-war town",
+                     "Peterhof post-war town", "Gatchina post-war town",
+                     "Pavlovsk post-war town",
+                     "Lodeynoye Pole west estates",
+                     "Lodeynoye Pole east estates",
+                     "Lodeynoye Pole south estate",
+                     "Olonets post-war estates", "Olonets west estate",
+                     "Olonets north estate"):
+            self.assertIn(site, estates)
+        airports = {site["name"]
+                    for site in era["drop"]["post_war_airports"]["site"]}
+        self.assertIn("Pulkovo airport terminal", airports)
+        for site in airports:
+            for keep in ("Levashovo", "Gorelovo"):
+                self.assertNotIn(keep, site)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        # The Neva drawbridges and period Volkhov crossings are kept by
+        # omission; the undated post-war Neva decks are listed by id.
+        self.assertEqual(era["bridges"]["keep"], [])
+        drop = set(era["bridges"]["drop"])
+        for way in (317391534, 143868613, 143874150, 117802273,
+                    156494646, 156494647,
+                    157365375, 157365373, 305095448,
+                    333119579, 333119586, 117802281,
+                    374827148, 36921682):
+            self.assertIn(way, drop)
+        for way in (362796524, 309915522, 775822956, 242442740,
+                    23084534, 23647370, 309641819):
+            self.assertNotIn(way, drop)
+        self.assertIn("cable-stayed", era["bridges"]["drop_structures"])
+        self.assertIn("motorway", era["roads"]["drop"])
+        water = sc.load_theatre("russia-northwest-1944").config["water"]
+        self.assertTrue(water["drop_reservoirs"])
+        keep = " ".join(water["keep_reservoir_names"])
+        for reservoir in ("Volkhov", "Волхов"):
+            self.assertIn(reservoir, keep)
+        exclude = " ".join(water["exclude_names"])
+        for reservoir in ("Nizhne-Svir", "Verkhne-Svir", "Нижнесвир"):
+            self.assertIn(reservoir, exclude)
+        for lake in ("Ладож", "Ilmen", "Peipus", "Pskov"):
+            self.assertNotIn(lake, exclude)
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/ingrian.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertEqual(len(palette["walls"]), 16)
+        self.assertEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_ingrian_configs_split_the_svir_without_overlapping_karelia(self):
+        # One ownership clip is intersected with the extract outline, so the
+        # Svir front/east Ladoga shore is a companion bundle: the main clip
+        # stops at 60.15 N (R29's Karelia clip) and the companion starts there
+        # and at 30.6 E. Both are globe-only geodetic regions.
+        main = sc.load_theatre("russia-northwest-1944")
+        self.assertEqual(main.bounds_m,
+                         sc.projected_region_bounds(27.3, 55.6, 36.0, 60.15))
+        self.assertEqual(main.config["region"]["ownership_clip_deg"],
+                         [27.3, 55.6, 36.0, 60.15])
+        self.assertEqual(main.config["region"]["height_source"], "geodetic")
+        self.assertEqual(main.config["osm"]["extracts"],
+                         ["russia/northwestern-fed-district"])
+        self.assertGreater(main.bounds_m[2], 2_000_000.0)   # beyond the old square
+        svir = sc.load_theatre("russia-svir-1944")
+        self.assertEqual(svir.bounds_m,
+                         sc.projected_region_bounds(30.6, 60.15, 36.0, 61.3))
+        self.assertEqual(svir.config["region"]["ownership_clip_deg"],
+                         [30.6, 60.15, 36.0, 61.3])
+        self.assertEqual(svir.config["region"]["height_source"], "geodetic")
+        karelia = sc.load_theatre("karelia-isthmus-1944")
+        karelia_clip = karelia.config["region"]["ownership_clip_deg"]
+        self.assertLessEqual(main.config["region"]["ownership_clip_deg"][3],
+                             karelia_clip[1])
+        self.assertGreaterEqual(svir.config["region"]["ownership_clip_deg"][0],
+                                karelia_clip[2])
+        self.assertLessEqual(svir.config["region"]["ownership_clip_deg"][1],
+                             karelia_clip[1])
+        regions = sc.load_registry()
+        self.assertIn("russia-northwest-1944", regions)
+        self.assertIn("russia-svir-1944", regions)
+        self.assertEqual(len(regions), len(set(regions)))
+
+    def test_ingrian_post_war_circles_are_opt_in(self):
+        era = sc.load_era("ingrian")
+        bs.prepare_era_sites(era, sc.load_theatre("russia-northwest-1944"))
+        sites = {site["name"]: site
+                 for site in era["drop"]["post_war_estates"]["site"]}
+        kupchino = sites["Leningrad Kupchino"]
+        house = footprint(rect(kupchino["east_m"] + 300.0,
+                               kupchino["north_m"], 12.0, 9.0),
+                          {"building": "house"}, ghsl=1.0)
+        self.assertEqual(bs.drop_reason(house, era), "estate")
+        # A period block inside the 3.5 km Leningrad core keeps its levels; the
+        # flat 6-storey cap drops a post-war 7-storey tower.
+        period = footprint(rect(0, 0, 20, 15),
+                           {"building": "apartment", "building:levels": "6"},
+                           ghsl=1.0, core_name="Санкт-Петербург",
+                           core_distance=1000.0, core_kind="city")
+        self.assertIsNone(bs.drop_reason(period, era))
+        tower = footprint(rect(0, 0, 20, 15),
+                          {"building": "apartment", "building:levels": "7"},
+                          ghsl=1.0, core_name="Санкт-Петербург",
+                          core_distance=1000.0, core_kind="city")
+        self.assertEqual(bs.drop_reason(tower, era), "levels")
+        # Absent tables = off: the same house survives without the estate table
+        # and a Vasilievsky west-end point survives without reclaimed_land.
+        without = copy.deepcopy(era)
+        without["drop"].pop("post_war_estates", None)
+        self.assertIsNone(bs.drop_reason(house, without))
+        vas = era["drop"]["reclaimed_land"]["site"][0]
+        self.assertEqual(bs.point_reclaimed_reason(
+            vas["east_m"], vas["north_m"], era), "reclaimed_land")
+        without["drop"].pop("reclaimed_land", None)
+        self.assertIsNone(bs.point_reclaimed_reason(
+            vas["east_m"], vas["north_m"], without))
+
+    def test_ingrian_coordinates_keep_the_1944_targets(self):
+        # Spot-check the road/rail class rules and the named work escapes: the
+        # 1944 KAD ring and flood dam are motorway class and drop, while a named
+        # shipyard/plant inside a retail/commercial polygon is exempt.
+        era = sc.load_era("ingrian")
+        bs.prepare_era_sites(era, sc.load_theatre("russia-northwest-1944"))
+        kind, _flags, reason = net.classify_way(
+            {"highway": "motorway"}, era, 1)
+        self.assertIsNone(kind)
+        self.assertEqual(reason, "drop:motorway")
+        kind, _flags, reason = net.classify_way(
+            {"highway": "primary"}, era, 1)
+        self.assertIsNotNone(kind)
+        self.assertEqual(reason, "road")
+        works = footprint(rect(0, 0, 40, 20),
+                          {"building": "yes", "name": "Балтийский завод"},
+                          landuse="retail", ghsl=1.0)
+        self.assertIsNone(bs.drop_reason(works, era))
+        # The 1965 Alexander Nevsky deck drops by id; the 1916 Palace Bridge
+        # (movable, primary) and the 1911 Bolsheokhtinsky stay.
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "primary"}, era, 317391534)
+        self.assertIsNone(kind)
+        self.assertEqual(reason, "bridge_drop")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "movable", "highway": "primary"}, era, 362796524)
+        self.assertIsNotNone(kind)
+        self.assertEqual(reason, "road")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "secondary"}, era, 242442740)
+        self.assertIsNotNone(kind)
+        self.assertEqual(reason, "road")
+
+
 if __name__ == "__main__":
     unittest.main()

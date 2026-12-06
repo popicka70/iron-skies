@@ -1,0 +1,97 @@
+# World structures inputs for russia-northwest-1944 (spec 0010 region R31,
+# main bundle: Leningrad/St Petersburg, Novgorod, Pskov, Velikiye Luki and the
+# Volkhov front).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R31 is north-west Russia in mid-1944. The Leningrad blockade was lifted in
+# January 1944; the city stood, heavily shelled, and its historic centre is kept
+# whole. The southern suburbs and the palace towns (Pushkin/Tsarskoye Selo,
+# Peterhof, Gatchina, Pavlovsk) were wrecked; the palace footprints stay and the
+# post-war town fabric is thinned. Novgorod and Pskov were largely destroyed and
+# are left sparse (P9 `sparse` fill with evidence); Velikiye Luki was almost
+# erased in 1942-43 and its post-war rebuild drops. The 1944 front ran through
+# the Pulkovo heights and along the Neva/Volkhov; the Karelian Isthmus north of
+# 60.15 N is R29's karelia-isthmus-1944 companion bundle, and the Svir front and
+# east shore of Lake Ladoga are the companion russia-svir-1944 bundle.
+#
+# The region is beyond the old +/-2,000 km square at its eastern end (Leningrad
+# is ~1,450 km east of the origin), so it keeps the shared extended zone-30 grid
+# and origin but reads elevations from the geodetic GLO-90 catalog
+# (`height_source = "geodetic"`) and is authored for the globe (`--globe`) only.
+# The geodetic catalog covers 32-64 N, -14-42 E, so the whole region is inside.
+#
+# Ownership follows the Geofabrik outline of the Russian north-western federal
+# district inside bounds_m, clipped to the R31 target. The clip [27.3, 55.6,
+# 36.0, 60.15] keeps Leningrad, Kronstadt, the south shore of Lake Ladoga,
+# Novgorod, Pskov and Velikiye Luki (56.34 N) and excludes the Baltic states,
+# Belarus (separate extracts) and Karelia north of 60.15 N (R29's clip). The
+# east bound 36.0 E leaves Smolensk/Tver (Central district, a different extract)
+# unowned; the south bound 55.6 N leaves the Pskov oblast's southern tip and
+# Belarus unowned, as the brief requires.
+#
+# The projected rectangle snaps outward to the 8 km block grid with
+# structures_common.projected_region_bounds(27.3, 55.6, 36.0, 60.15): the UTM
+# envelope's grid convergence makes the outward rectangle [1,448,000,
+# 1,128,000, 2,192,000, 1,864,000] (744 x 736 km); ownership_clip_deg cuts the
+# built area back to the geographic target. structures.toml is the only
+# authority for a region's structure bounds (spec 0010 P2).
+#
+# Architectural region (`ingrian`, derived from R20a `baltic` and R20b
+# `ruthenian`; neither is edited):
+#   * imperial St Petersburg: stucco palaces and tenement blocks in ochre,
+#     yellow, green, pink and white, iron/tin roofs, 4-6 storeys, tall windows;
+#   * 1930s Leningrad constructivism (Kirovsky district, Narvskaya): pale grey
+#     render/concrete, horizontal window bands, flat or shallow roofs;
+#   * Novgorod and Pskov white-stone churches, kremlins and monastery walls;
+#   * Russian log izbas with carved window frames, painted board and shingle/
+#     thatch roofs in the villages; wooden towns and small-town brick/plaster.
+# The palette is one set of variants for the whole region; the seeded variant
+# gives each street a mix of stucco, brick, white stone and timber.
+
+era = "ingrian"                       # tools/mapgen/era/ingrian.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+bounds_m = [1448000, 1128000, 2192000, 1864000]   # west, south, east, north
+tier = "A"
+palette = "ingrian"                   # game/assets/structures/palettes/ingrian.json
+# Ownership follows the Geofabrik outline of the Russian extract inside
+# bounds_m, clipped to the R31 target (see the header).
+ownership = "extracts"
+ownership_clip_deg = [27.3, 55.6, 36.0, 60.15]
+# Sample the GLO-90 geodetic catalog instead of a flat theatre layer
+# (globe-only, beyond the old +/-2,000 km square). Absent key = the previous
+# chain, so earlier regions are byte-identical.
+height_source = "geodetic"
+
+[osm]
+provider = "geofabrik"
+# The whole north-western federal district is the only Geofabrik extract that
+# contains Leningrad, Novgorod and Pskov; the clip above limits ownership to the
+# Russian target. Karelia north of 60.15 N is the R29 companion bundle from the
+# same pinned file; the Svir front east of 30.6 E is russia-svir-1944.
+extracts = ["russia/northwestern-fed-district"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[water]
+# Opt-in water-pack inputs (tools/mapgen/build_waterways.py; absent table = the
+# previous behaviour, so every earlier pack is byte-identical). The Volkhov
+# hydro-electric reservoir was created by the 1926 Volkhov HPP and is kept; the
+# post-war Svir cascade (Nizhne-Svirskaya 1952, Verkhne-Svirskaya 1952) is
+# dropped. Natural Ladoga, Ilmen, Peipus/Pskov and the Neva delta stay.
+drop_reservoirs = true
+keep_reservoir_names = ["Volkhov", "Volkhovsk", "Волхов"]
+exclude_names = [
+  "Nizhne-Svir", "Nizhnesvir", "Verkhne-Svir", "Verkhnesvir",
+  "Нижнесвир", "Верхнесвир",
+]
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
