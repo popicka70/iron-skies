@@ -274,7 +274,10 @@ def tower(m, name, lod, mats):
 
 
 def build(mesh, lod):
-    brick = material("Mir brick", (.36, .15, .11), .95)
+    # Round 3: the round-2 linear (.36,.15,.11) read salmon-pink in game
+    # (sRGB ~.63/.42/.37 under the sun); a weathered 1944 brick is a dark
+    # brown-red, so the albedo drops to sRGB ~.38/.24/.21 before lighting.
+    brick = material("Mir brick", (.12, .05, .035), .95)
     plaster = material("Mir plaster", (.84, .82, .76), .9, double_sided=True)
     cap = material("Mir caps", (.20, .18, .15), .85)
     void = material("Window void", (.06, .05, .045), .98, double_sided=True)
