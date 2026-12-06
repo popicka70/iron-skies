@@ -203,6 +203,7 @@ repo.
 | Piece | Where / how | Check after a reboot |
 | --- | --- | --- |
 | Main checkout | `/home/pavel/GitHub/iron-skies` (branch `main`) | `git status` clean |
+| Belarus landmarks | `iron-skies-wt/qwen-belarus` / `feature/0010-landmarks-belarus` | **L2 Qwen4#high** | `qwen-belarus.md` | Mir Castle, Nesvizh Castle, Brest Fortress Kholm Gate (1941 ruin), Fara Vitovta Hrodna (demolished 1961, authored placement); local copy of belarus-1944; globe captures |
 | R30 S & E Ukraine, Crimea, Moldova | `iron-skies-wt/r30` / `feature/0010-r30-ukraine-south-east` | **local DeepSeek V4.1 Flash** | `r30.md` | globe only; 3 bundles (ukraine-south / ukraine-east clips, moldova); closes the R20b Dniester gap; Kakhovka cascade dropped |
 | R31 NW Russia | `iron-skies-wt/r31` / `feature/0010-r31-russia-northwest` | **local DeepSeek V4.1 Flash** | `r31.md` | globe only; Leningrad/Novgorod/Pskov, clip south of the Karelia bundle; optional Svir bundle |
 | Worker worktrees | `/home/pavel/GitHub/iron-skies-wt/<lane>` (one per lane, see below) | `git worktree list` |
