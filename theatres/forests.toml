@@ -56,6 +56,7 @@ russia-northwest-1944 = "boreal"
 ukraine-south-1944 = "continental_lowland"
 ukraine-east-1944 = "continental_lowland"
 moldova-1944 = "continental_lowland"
+russia-west-1944 = "continental_lowland"
 
 [climate.atlantic_lowland]
 broadleaved = [["oak", 0.40], ["beech", 0.40], ["birch", 0.20]]
