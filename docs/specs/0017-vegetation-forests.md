@@ -59,6 +59,15 @@ spruce/pine/fir uplands and the north, poplar rows in France, birch/pine in Pola
     `65a011722c33ef41f815b5c96ae5d4a463d090d9c087b44457acd08f4e40fb90` (streaming merge
     914 s, peak RSS 273 MiB; per-region cache builds peaked at 10.3 GiB on
     `denmark-norway-1944`).
+  - Step 3 full 42-region globe-extended rebuild (2026-12-06, all 42 regions in
+    `structures-regions.toml`, staged in `~/.cache/iron-skies/agy-forests/forests-all42`,
+    not overwriting main checkout): **18,900 tiles (`x = −27…184`, `y = −85…123`;
+    3,964 tiles beyond `x = 125`), 8,300,798 polygons, 5,404.98M forest cells,
+    2,051,397,029 B tiles (1,956.4 MiB) + 7.74 MiB `canopy.png.bin` + 1.95 MiB
+    `canopy_east.png.bin` (1,967.9 MiB total)**, `check_forests.py` 0 issues, digest
+    `ca4f8f019ccf163607954c016a96088d1beb6825034b324ced3dc4ba0267035d` (streaming merge
+    658 s, peak RSS 335 MiB; beyond-square region builds peaked at 7.1 GiB on
+    `ukraine-west-1944`).
   - `normandy-1944/forests` 12 tiles, 4,038 polygons, digest
     `d5716c0c69e999bd295880cc1a42a65d761bfa697879cca126ff1f78b9090e71`.
 - `tools/forest_flight_paths.py` emits fixed-AGL review passes; `--forests-test` flies
@@ -297,6 +306,24 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
 - **Canopy texture** is per theatre and sampled through the existing landcover UV rect:
   no new world-space rect and no change to the LOD rings. Height offset fades in from
   4 km so the walkable surface is unchanged near the player.
+- **Beyond-square forests and east canopy page (2026-12-06, globe only):** forest tiles
+  are addressed by unbounded integer `(x, y)` (`Key = y * 100_000 + x`), so extended
+  zone-30 tiles past `x = 125` (+2,000 km east, currently up to `x = 184` in eastern
+  Ukraine and supporting future R32 Russia West) stream without changing the tile format.
+  For the coarse far canopy, enlarging a single 4096² texture to 6,000 × 4,000 km would
+  degrade resolution from **976.6 m/px** to **1,465 m/px** across the west too (and
+  enlarging to 8192² would quadruple VRAM to 256 MiB and change the flat canopy bytes).
+  Instead, `build_forests.py` emits an optional second page `canopy_east.png.bin`
+  (`2048 × 4096`, `canopyEastRect = [2_000_000, -2_000_000, 2_000_000, 4_000_000]`) only
+  when tiles extend beyond `+2,000 km`, keeping exact **976.6 m/px** square texels across
+  both pages, +32 MiB VRAM only under `--globe`, zero change to in-square bundles or
+  flat mode (absent = off), and explicit `textureGrad` sampling in `terrain.gdshader` so
+  the `+2,000 km` seam has no mipmap artifact and points outside both pages return 0
+  instead of clamping. `terrain.gdshader` also now indexes the 16 m altitude `forest_pages`
+  via `source_pos` instead of `world_pos.xz` (bit-identical in flat mode where
+  `globe_grid.z == 0`; fixes UTM30 convergence/scale drift under `--globe`).
+  `HeightGrid` in `build_forests.py` falls back to `europe-geodetic-1944/h75` outside
+  ±2,000 km so beyond-square elevation species shifts stay accurate.
 
 ## Remaining work
 
@@ -352,3 +379,10 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
   merge dedupe to `build_forests.py`. Merged 33 in-square regions into local scratch:
   11,459 tiles (`x = −27…117`, `y = −85…123`), 6,885,230 polygons, 1,529.0 MiB,
   `check_forests.py` 0 issues, digest `65a01172…`.
+- 2026-12-06 — beyond-square globe forests — added the 9 beyond-square regions to
+  `theatres/forests.toml`, geodetic `h75` height fallback outside ±2,000 km, optional
+  `canopy_east.png.bin` (`2048×4096` @ 976.6 m/px, absent = off, globe-only in
+  `TerrainWorld.cs`/`terrain.gdshader`), `source_pos` fix for globe `forest_pages`, and
+  C#/Python unit tests (`ForestCanopyTests` 6/6, `test_forests.py` 7/7). Merged all 42
+  regions into local scratch: 18,900 tiles (`x = −27…184`, `y = −85…123`, 3,964 east),
+  8,300,798 polygons, 1,967.9 MiB, `check_forests.py` 0 issues, digest `ca4f8f01…`.

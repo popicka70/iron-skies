@@ -66,6 +66,12 @@ MIN_POLYGON_M2 = 250.0
 CANOPY_EUROPE_PX = 4096
 EUROPE_HALF_M = 2_000_000.0
 EUROPE_CANOPY_M = 2.0 * EUROPE_HALF_M / CANOPY_EUROPE_PX
+# Optional east canopy page for regions beyond +2,000 km east (spec 0017 step 3,
+# globe only). 2048 x 4096 over [+2M..+4M] x [-2M..+2M] keeps exact 976.6 m/px
+# square texels matching the main 4096² page. Absent when no tiles exceed +2M.
+CANOPY_EAST_WIDTH_PX = 2048
+CANOPY_EAST_HEIGHT_PX = 4096
+CANOPY_EAST_RECT = (EUROPE_HALF_M, -EUROPE_HALF_M, EUROPE_HALF_M, 2.0 * EUROPE_HALF_M)
 
 FORESTS_TOML = ROOT / "theatres" / "forests.toml"
 REGION_CACHE = CACHE / "forests" / "regions"
@@ -212,7 +218,7 @@ def region_spec(theatre_id: str, config: dict) -> RegionSpec:
 
 
 class HeightGrid:
-    """The continental 2 km height grid, for climate/elevation decisions."""
+    """The continental 2 km height grid, with geodetic h75 fallback beyond ±2,000 km."""
 
     def __init__(self) -> None:
         meta = json.loads((TERRAIN_ROOT / "europe-1944" / "meta.json").read_text())
@@ -223,8 +229,52 @@ class HeightGrid:
         path = TERRAIN_ROOT / "europe-1944" / meta["heightmapFile"]
         self.data = np.frombuffer(path.read_bytes(), dtype="<i2").reshape(
             self.height, self.width)
+        self._geo_dir: Path | None = None
+        self._geo_bounds: tuple[int, int, int, int] | None = None
+        self._geo_pages: dict[tuple[int, int], np.ndarray] = {}
+        geo_dir = TERRAIN_ROOT / "europe-geodetic-1944"
+        geo_cat = geo_dir / "catalog.json"
+        if geo_cat.is_file():
+            cat = json.loads(geo_cat.read_text(encoding="utf-8"))
+            if cat.get("version") == 1 and (geo_dir / "h75").is_dir():
+                self._geo_dir = geo_dir
+                self._geo_bounds = tuple(int(v) for v in cat["bounds"])
+
+    def _geodetic_height(self, east: float, north: float) -> float | None:
+        if self._geo_dir is None or self._geo_bounds is None:
+            return None
+        import zlib
+        from rasterio.warp import transform
+
+        lons, lats = transform("EPSG:32630", "EPSG:4326",
+                               [east + ORIGIN_EASTING], [north + ORIGIN_NORTHING])
+        lon, lat = float(lons[0]), float(lats[0])
+        w, s, e, n = self._geo_bounds
+        if not (w <= lon <= e and s <= lat <= n):
+            return None
+        tx = min(math.floor(lon), e - 1)
+        ty = min(math.floor(lat), n - 1)
+        page = self._geo_pages.get((tx, ty))
+        if page is None:
+            p = self._geo_dir / "h75" / f"{tx}_{ty}.bin"
+            if not p.is_file():
+                return None
+            page = np.frombuffer(zlib.decompress(p.read_bytes()), dtype="<i2").reshape(76, 76)
+            self._geo_pages[(tx, ty)] = page
+        u = (lon - tx) * 75.0
+        v = (ty + 1.0 - lat) * 75.0
+        i = min(max(int(u), 0), 74)
+        j = min(max(int(v), 0), 74)
+        fx, fy = u - i, v - j
+        top = float(page[j, i]) * (1.0 - fx) + float(page[j, i + 1]) * fx
+        bot = float(page[j + 1, i]) * (1.0 - fx) + float(page[j + 1, i + 1]) * fx
+        return top * (1.0 - fy) + bot * fy
 
     def height_at(self, east: float, north: float) -> float:
+        if abs(east) > self.half or abs(north) > self.half:
+            geo = self._geodetic_height(east, north)
+            if geo is not None:
+                return geo
         x = (east + self.half) / self.spacing
         y = (north + self.half) / self.spacing
         x = min(max(x, 0.0), self.width - 1.001)
@@ -862,17 +912,31 @@ def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
             index.setdefault((entry["x"], entry["y"]), []).append(
                 (order[region], region, entry["file"]))
 
+    has_east = any((tx + 1) * TILE_M > EUROPE_HALF_M for tx, _ in index)
     canopy = Image.new("RGB", (CANOPY_EUROPE_PX, CANOPY_EUROPE_PX), (0, 0, 0))
     draw = ImageDraw.Draw(canopy)
+    east_w = CANOPY_EAST_WIDTH_PX if CANOPY_EUROPE_PX == 4096 else max(1, CANOPY_EUROPE_PX // 2)
+    east_h = CANOPY_EUROPE_PX
+    canopy_east = Image.new("RGB", (east_w, east_h), (0, 0, 0)) if has_east else None
+    draw_east = ImageDraw.Draw(canopy_east) if canopy_east is not None else None
+    east_west, east_south, east_span_w, east_span_h = CANOPY_EAST_RECT
+    east_north = east_south + east_span_h
     entries = []
     species_colour = ((185, 60), (170, 40), (230, 230),
                       (190, 210), (220, 240), (120, 0))
     total_polygons = 0
     for (tx, ty) in sorted(index):
+        sources = sorted(index[(tx, ty)])
         pieces = []
         seen: set[tuple] = set()
-        for _, region, file in sorted(index[(tx, ty)]):
-            data = decode_tile((staging_dir(region) / "tiles" / file).read_bytes())
+        raw_single_blob: bytes | None = None
+        raw_single_count = 0
+        for _, region, file in sources:
+            raw_bytes = (staging_dir(region) / "tiles" / file).read_bytes()
+            data = decode_tile(raw_bytes)
+            if len(sources) == 1:
+                raw_single_blob = raw_bytes
+                raw_single_count = len(data["pieces"])
             for piece in data["pieces"]:
                 key = (piece["osm_id"], hash(piece["rings"][0].tobytes()))
                 if key in seen:
@@ -885,27 +949,42 @@ def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
                                     height_for(tuple(piece["weights"]))))
         pieces.sort(key=lambda piece: (piece.osm_id, piece.rings[0][0][0]))
         name = f"t_{tx}_{ty}.bin.gz"
-        blob = encode_tile(pieces)
+        if raw_single_blob is not None and len(pieces) == raw_single_count:
+            blob = raw_single_blob
+        else:
+            blob = encode_tile(pieces)
         (tiles_dir / name).write_bytes(blob)
         entries.append({"x": tx, "y": ty, "file": name, "bytes": len(blob),
                         "polygons": len(pieces)})
         total_polygons += len(pieces)
+        in_main = tx * TILE_M < EUROPE_HALF_M
+        in_east = (draw_east is not None) and ((tx + 1) * TILE_M > east_west)
         for piece in pieces:
             height_value, conifer = species_colour[piece.leaf]
             colour = (255, height_value, conifer)
             for ring_index, ring in enumerate(piece.rings):
                 if len(ring) < 3:
                     continue
-                points = [
-                    ((float(x) + tx * TILE_M + EUROPE_HALF_M)
-                     / (2 * EUROPE_HALF_M) * (CANOPY_EUROPE_PX - 1),
-                     (EUROPE_HALF_M - (float(y) + ty * TILE_M))
-                     / (2 * EUROPE_HALF_M) * (CANOPY_EUROPE_PX - 1))
-                    for x, y in ring]
-                draw.polygon(points, fill=colour if ring_index == 0 else (0, 0, 0))
+                fill = colour if ring_index == 0 else (0, 0, 0)
+                if in_main:
+                    points = [
+                        ((float(x) + tx * TILE_M + EUROPE_HALF_M)
+                         / (2 * EUROPE_HALF_M) * (CANOPY_EUROPE_PX - 1),
+                         (EUROPE_HALF_M - (float(y) + ty * TILE_M))
+                         / (2 * EUROPE_HALF_M) * (CANOPY_EUROPE_PX - 1))
+                        for x, y in ring]
+                    draw.polygon(points, fill=fill)
+                if in_east:
+                    points_e = [
+                        ((float(x) + tx * TILE_M - east_west)
+                         / east_span_w * (east_w - 1),
+                         (east_north - (float(y) + ty * TILE_M))
+                         / east_span_h * (east_h - 1))
+                        for x, y in ring]
+                    draw_east.polygon(points_e, fill=fill)
 
-    canopy = canopy.filter(ImageFilter.GaussianBlur(radius=1.0))
-    (output / "canopy.png.bin").write_bytes(encode_canopy(canopy))
+    canopy_blurred = canopy.filter(ImageFilter.GaussianBlur(radius=1.0))
+    (output / "canopy.png.bin").write_bytes(encode_canopy(canopy_blurred))
     manifest = {
         "format": 1,
         "tool": TOOL_VERSION,
@@ -921,6 +1000,19 @@ def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
         "counts": {"tiles": len(entries), "polygons": total_polygons},
         "attribution": "© OpenStreetMap contributors (ODbL 1.0)",
     }
+    if canopy_east is not None:
+        # Pad 4 px from the right edge of the unblurred main canopy before blurring
+        # so the seam at east = +2,000 km matches without modifying canopy.png.bin.
+        pad = 4
+        padded = Image.new("RGB", (east_w + pad, east_h), (0, 0, 0))
+        padded.paste(canopy.crop((CANOPY_EUROPE_PX - pad, 0, CANOPY_EUROPE_PX, east_h)), (0, 0))
+        padded.paste(canopy_east, (pad, 0))
+        padded = padded.filter(ImageFilter.GaussianBlur(radius=1.0))
+        canopy_east_blurred = padded.crop((pad, 0, pad + east_w, east_h))
+        (output / "canopy_east.png.bin").write_bytes(encode_canopy(canopy_east_blurred))
+        manifest["canopyEastFile"] = "canopy_east.png.bin"
+        manifest["canopyEastResolution"] = [east_w, east_h]
+        manifest["canopyEastRect"] = list(CANOPY_EAST_RECT)
     (output / "manifest.json").write_text(
         json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     return manifest

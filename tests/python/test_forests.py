@@ -153,6 +153,71 @@ class ForestTileTests(unittest.TestCase):
             self.assertEqual(merged["counts"]["tiles"], 2)
             self.assertEqual(merged["counts"]["polygons"], 2)
             self.assertEqual([t["polygons"] for t in merged["tiles"]], [1, 1])
+            # In-square only merge must not emit an east canopy page (absent = off).
+            self.assertNotIn("canopyEastFile", merged)
+            self.assertFalse((out / "canopy_east.png.bin").exists())
+
+    def test_beyond_square_merge_writes_east_canopy_and_passes_checker(self) -> None:
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cache = root / "cache"
+            reg_dir = cache / "east_reg"
+            (reg_dir / "tiles").mkdir(parents=True)
+            # Tile (134, 43) is Kyiv (~2,155 km E, 691 km N), beyond x = 125.
+            west_piece = bf.Piece(osm_id=1, leaf=0, weights=(255, 0, 0, 0, 0, 0),
+                                  rings=[square(1000, 1000, 12000)], height=180)
+            east_piece = bf.Piece(osm_id=2, leaf=1, weights=(0, 0, 255, 0, 0, 0),
+                                  rings=[square(0, 0, 16000)], height=220)
+            b_west = bf.encode_tile([west_piece])
+            b_east = bf.encode_tile([east_piece])
+            (reg_dir / "tiles" / "t_0_0.bin.gz").write_bytes(b_west)
+            (reg_dir / "tiles" / "t_134_43.bin.gz").write_bytes(b_east)
+            manifest = {
+                "format": 1, "tool": bf.TOOL_VERSION, "theatre": "east_reg",
+                "tileSizeMeters": bf.TILE_M, "maskCellMeters": bf.MASK_CELL_M,
+                "species": list(bf.SPECIES),
+                "tiles": [
+                    {"x": 0, "y": 0, "file": "t_0_0.bin.gz", "bytes": len(b_west), "polygons": 1},
+                    {"x": 134, "y": 43, "file": "t_134_43.bin.gz", "bytes": len(b_east), "polygons": 1},
+                ],
+                "counts": {"tiles": 2, "polygons": 2},
+            }
+            (reg_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            old_cache = bf.REGION_CACHE
+            old_px = bf.CANOPY_EUROPE_PX
+            try:
+                bf.REGION_CACHE = cache
+                bf.CANOPY_EUROPE_PX = 128
+                out = root / "merged_east"
+                merged = bf.merge_europe_streaming(["east_reg"], None, out, force=True)
+            finally:
+                bf.REGION_CACHE = old_cache
+                bf.CANOPY_EUROPE_PX = old_px
+
+            self.assertEqual(merged["canopyEastFile"], "canopy_east.png.bin")
+            self.assertEqual(merged["canopyEastResolution"], [64, 128])
+            self.assertEqual(merged["canopyEastRect"], list(bf.CANOPY_EAST_RECT))
+            east_path = out / "canopy_east.png.bin"
+            self.assertTrue(east_path.exists())
+            with Image.open(east_path) as im:
+                self.assertEqual(im.size, (64, 128))
+                arr = np.asarray(im)
+                # Tile (134, 43) should paint non-zero red coverage into the east page.
+                self.assertGreater(int(arr[..., 0].max()), 0)
+
+            out_buf = io.StringIO()
+            with contextlib.redirect_stdout(out_buf):
+                self.assertEqual(cf.check(out / "manifest.json", digest=True), 0)
+            self.assertIn("digest", out_buf.getvalue())
+
+            # Deleting canopy_east.png.bin when referenced must fail the checker.
+            east_path.unlink()
+            err_buf = io.StringIO()
+            with contextlib.redirect_stdout(err_buf):
+                self.assertEqual(cf.check(out / "manifest.json", digest=False), 1)
+            self.assertIn("east canopy image missing", err_buf.getvalue())
 
 
 if __name__ == "__main__":

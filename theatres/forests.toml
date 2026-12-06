@@ -46,6 +46,16 @@ switzerland-1944 = "central_upland"
 finland-south-1944 = "boreal"
 karelia-isthmus-1944 = "boreal"
 russia-svir-1944 = "boreal"
+# Beyond-square eastern/southern regions (spec 0017 step 3, globe extended zone-30)
+balkans-romania-1944 = "central_upland"
+greece-1944 = "mediterranean"
+balkans-south-1944 = "central_upland"
+belarus-1944 = "continental_lowland"
+ukraine-west-1944 = "continental_lowland"
+russia-northwest-1944 = "boreal"
+ukraine-south-1944 = "continental_lowland"
+ukraine-east-1944 = "continental_lowland"
+moldova-1944 = "continental_lowland"
 
 [climate.atlantic_lowland]
 broadleaved = [["oak", 0.40], ["beech", 0.40], ["birch", 0.20]]
