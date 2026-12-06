@@ -95,10 +95,12 @@ large_modern = [
   { building = "houseboat", area_m2 = 0 },
 ]
 min_area_m2 = 20             # sheds and kiosks below this are noise from the air
-# Helsinki's functionalist Olympic-era blocks reach 7 storeys; the ordinary
-# Finnish town stock is 3-5. The [drop.levels_core] below raises only the
-# Helsinki core to 7; everywhere else the 6-storey cap of the Scandinavian
-# dense fabric applies and post-war towers go.
+# The Finnish town stock is 3-5 storeys; Helsinki's functionalist Olympic-era
+# blocks are 5-6, and the period neoclassical/Jugend quarters are 3-5. The
+# diagnosis (R29 Notes) tested a `levels_core` raise to 7 in the Helsinki core:
+# it restored 37 seven-storey footprints but also kept the 2010s Kluuvi
+# shopping centre and Kaisa-talo library, which are not 1944 fabric. The flat
+# 6-storey cap is therefore kept; post-war towers go.
 max_levels = 6
 # Only retail zones drop outright. The rebuilt cores and the period commercial
 # quarters are often `landuse=commercial`; dropping commercial would erase the
@@ -117,15 +119,6 @@ landuse_keep_name_contains = [
   "Fabrik", "Varv", "Hamn", "Station", "Kvarn", "Såg", "Kraftverk",
   "Gruva", "Flygfält", "Flygplats",
 ]
-
-[drop.levels_core]
-# The Helsinki peninsula's 1930s functionalist stock is 5-7 storeys; the
-# surrounding 1960s-70s suburbs are caught by the slab/estate rules and the
-# 1975 GHSL mask. Raised only for the named city node within 4 km, so a
-# 7-storey block in Turku or Tampere still falls to the flat cap. Absent = off.
-names = ["Helsinki", "Helsingfors", "Helsingin"]
-radius_m = 4000
-max_levels = 7
 
 [drop.modern_slabs]
 # Post-war slab and tower blocks (spec 0009 remaining item 5, playbook §5.3).
@@ -208,9 +201,9 @@ keep_core_m = 0
 [[drop.post_war_estates.site]]
 name = "Helsinki Pasila"
 fill = false
-lat = 60.19900
+lat = 60.20100
 lon = 24.93300
-radius_m = 900
+radius_m = 600
 keep_core_m = 0
 
 # Espoo Tapiola (1950s garden city) and the surrounding post-war Espoo belt.
@@ -267,24 +260,28 @@ radius_m = 1500
 keep_core_m = 0
 
 # Kotka Mussalo and Hamina container terminals: post-war deep-water container
-# yards on 1944 harbour/reclaimed ground. The old Kotka and Hamina town ports
-# are outside these tight circles and keep their period sheds. Coordinates are
-# checked against the pinned PBF in the R29 Notes; the container cranes and
-# boxes carry no building footprint, so the rule mainly removes the modern
-# terminal halls.
+# yards on 1944 harbour/reclaimed ground. The old Kotka (Kantasatama) and
+# Hamina town ports are outside these tight circles and keep their period
+# sheds. Coordinates are the OSM port areas in the pinned extract:
+# `Mussalon konttiterminaali` (way 1003509897, 60.4222,26.9087), `Mussalon
+# satama` (way 182602666, 60.4335,26.9039) and the Container Depot (way
+# 424106957) cluster at ~60.425,26.906; `Hamina-Kotka Haminan satama` (way
+# 336727330, 60.5338,27.1613) is the deep-water terminal 4 km south of Hamina
+# old town. The Kotka circle is deliberately west of the period Haavisto
+# engineering works (kept by [keep] `man_made=works`/name).
 [[drop.post_war_estates.site]]
 name = "Kotka Mussalo container terminal"
 fill = false
-lat = 60.44600
-lon = 26.90200
-radius_m = 1000
+lat = 60.42500
+lon = 26.90600
+radius_m = 1200
 keep_core_m = 0
 [[drop.post_war_estates.site]]
 name = "Hamina container terminal"
 fill = false
-lat = 60.56300
-lon = 27.18500
-radius_m = 1000
+lat = 60.53380
+lon = 27.16130
+radius_m = 1200
 keep_core_m = 0
 
 [drop.post_war_airports]

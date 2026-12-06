@@ -4848,7 +4848,7 @@ class SuomiEraTests(unittest.TestCase):
         self.assertEqual(era["ghsl"]["built_fraction"], 0.10)
         self.assertEqual(era["density"]["max_per_ha"],
                          {"city": 40, "town": 25, "village": 15, "rural": 4})
-        for table in ("levels_core", "modern_slabs", "modern_halls",
+        for table in ("modern_slabs", "modern_halls",
                       "post_war_estates", "post_war_airports"):
             self.assertIn(table, era["drop"])
         estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
@@ -4915,22 +4915,24 @@ class SuomiEraTests(unittest.TestCase):
         self.assertIn("karelia-isthmus-1944", regions)
         self.assertEqual(len(regions), len(set(regions)))
 
-    def test_suomi_levels_core_raises_only_the_helsinki_cap(self):
+    def test_suomi_flat_six_storey_cap_keeps_period_blocks_and_drops_towers(self):
+        # The diagnosis rejected the Helsinki `levels_core` raise to 7: it
+        # restored the 2010s Kluuvi/Kaisa-talo blocks along with the period
+        # seven-storey stock. The flat cap keeps a 6-storey functionalist block
+        # and drops a 7-storey post-war tower.
         era = sc.load_era("suomi")
-        self.assertEqual(era["drop"]["levels_core"]["max_levels"], 7)
-        self.assertIn("Helsinki", era["drop"]["levels_core"]["names"])
-        era = copy.deepcopy(era)
+        self.assertNotIn("levels_core", era["drop"])
         bs.prepare_era_sites(era, self.theatre())
-        helsinki = footprint(rect(0, 0, 20, 15),
-                             {"building": "apartment", "building:levels": "7"},
-                             ghsl=1.0, core_name="Helsinki",
-                             core_distance=1000.0, core_kind="city")
-        self.assertIsNone(bs.drop_reason(helsinki, era))
-        turku = footprint(rect(0, 0, 20, 15),
+        period = footprint(rect(0, 0, 20, 15),
+                           {"building": "apartment", "building:levels": "6"},
+                           ghsl=1.0, core_name="Helsinki",
+                           core_distance=1000.0, core_kind="city")
+        self.assertIsNone(bs.drop_reason(period, era))
+        tower = footprint(rect(0, 0, 20, 15),
                           {"building": "apartment", "building:levels": "7"},
-                          ghsl=1.0, core_name="Turku",
+                          ghsl=1.0, core_name="Helsinki",
                           core_distance=1000.0, core_kind="city")
-        self.assertEqual(bs.drop_reason(turku, era), "levels")
+        self.assertEqual(bs.drop_reason(tower, era), "levels")
 
     def test_suomi_estate_and_airport_circles_are_opt_in(self):
         era = sc.load_era("suomi")
