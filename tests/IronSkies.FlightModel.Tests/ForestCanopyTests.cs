@@ -143,4 +143,110 @@ public sealed class ForestCanopyTests
             }
         }
     }
+
+    [Fact]
+    public void MidThinningKeepsExpectedDensityAndHasNoDiagonalPeriod()
+    {
+        const int side = 256;
+        const int total = side * side;
+        const int tileX = 114;
+        const int tileY = 112; // Karelian Isthmus
+
+        // Band 0: <= 2.5 km low level keeps 100 %.
+        int keptNear = 0;
+        // Band 1: 2.5-3.0 km keeps 25 % (within +-2 % relative).
+        int keptMid = 0;
+        // Band 2: > 3.0 km keeps 12.5 % (within +-2 % relative).
+        int keptFar = 0;
+        // High AGL (> 1.5 km): keeps 12.5 % even at <= 2.5 km.
+        int keptHighAgl = 0;
+
+        int[] diagSumBuckets = new int[8];
+        int[] diagDiffBuckets = new int[8];
+        bool[,] keptGrid = new bool[side, side];
+
+        for (int cy = 0; cy < side; cy++)
+        {
+            for (int cx = 0; cx < side; cx++)
+            {
+                bool skipNear = ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 2200.0, 500.0);
+                bool skipMid = ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 2800.0, 500.0);
+                bool skipFar = ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 4500.0, 500.0);
+                bool skipHigh = ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 2200.0, 1600.0);
+
+                // Determinism check on every cell.
+                Assert.Equal(skipFar, ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 4500.0, 500.0));
+                // Monotonic nesting: anything kept in far (1/8) is also kept in mid (1/4).
+                if (!skipFar)
+                {
+                    Assert.False(skipMid);
+                }
+
+                if (!skipNear) keptNear++;
+                if (!skipMid) keptMid++;
+                if (!skipHigh) keptHighAgl++;
+                if (!skipFar)
+                {
+                    keptFar++;
+                    keptGrid[cy, cx] = true;
+                    diagSumBuckets[(cx + cy) & 7]++;
+                    diagDiffBuckets[(cx - cy) & 7]++;
+                }
+            }
+        }
+
+        Assert.Equal(total, keptNear);
+        double midDensity = (double)keptMid / total;
+        double farDensity = (double)keptFar / total;
+        double highDensity = (double)keptHighAgl / total;
+        Assert.InRange(midDensity, 0.25 * 0.98, 0.25 * 1.02);
+        Assert.InRange(farDensity, 0.125 * 0.98, 0.125 * 1.02);
+        Assert.InRange(highDensity, 0.125 * 0.98, 0.125 * 1.02);
+
+        // No diagonal striping: all 8 residue classes of (cx + cy) mod 8 and (cx - cy) mod 8
+        // must receive ~1/8 of kept cells (the old stride test put 100 % in bucket 0).
+        double expectedPerBucket = keptFar / 8.0;
+        for (int b = 0; b < 8; b++)
+        {
+            Assert.InRange(diagSumBuckets[b], expectedPerBucket * 0.88, expectedPerBucket * 1.12);
+            Assert.InRange(diagDiffBuckets[b], expectedPerBucket * 0.88, expectedPerBucket * 1.12);
+        }
+
+        // Check diagonal autocorrelation along both (dx=+k, dy=-k) and (dx=+k, dy=+k) for k=1..8.
+        double p = farDensity;
+        double variance = p * (1.0 - p);
+        for (int k = 1; k <= 8; k++)
+        {
+            double covAnti = 0.0;
+            double covMain = 0.0;
+            int nAnti = 0;
+            int nMain = 0;
+            for (int y = k; y < side; y++)
+            {
+                for (int x = 0; x < side - k; x++)
+                {
+                    double a = (keptGrid[y, x] ? 1.0 : 0.0) - p;
+                    double b = (keptGrid[y - k, x + k] ? 1.0 : 0.0) - p;
+                    covAnti += a * b;
+                    nAnti++;
+                }
+            }
+
+            for (int y = 0; y < side - k; y++)
+            {
+                for (int x = 0; x < side - k; x++)
+                {
+                    double a = (keptGrid[y, x] ? 1.0 : 0.0) - p;
+                    double b = (keptGrid[y + k, x + k] ? 1.0 : 0.0) - p;
+                    covMain += a * b;
+                    nMain++;
+                }
+            }
+
+            double rAnti = (covAnti / nAnti) / variance;
+            double rMain = (covMain / nMain) / variance;
+            Assert.InRange(rAnti, -0.03, 0.03);
+            Assert.InRange(rMain, -0.03, 0.03);
+        }
+    }
 }

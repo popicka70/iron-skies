@@ -175,3 +175,57 @@ public static class ForestTileAddressing
         return remainder < 0 ? remainder + modulus : remainder;
     }
 }
+
+/// <summary>
+/// Deterministic per-cell mid-billboard thinning (spec 0017). Replaces the old
+/// diagonal-striped <c>((cx + cy) &amp; mask)</c> stride test with an avalanched
+/// per-cell hash at the same average densities: 100 % &le; 2.5 km, 25 % for
+/// 2.5–3 km, and 12.5 % beyond 3 km or above 1.5 km AGL.
+/// </summary>
+public static class ForestMidThinning
+{
+    public const int Salt = 17;
+
+    public static uint KeepMask(double distance, double agl)
+    {
+        if (agl > 1500.0 || distance > 3000.0)
+        {
+            return 7u;
+        }
+
+        return distance <= 2500.0 ? 0u : 3u;
+    }
+
+    public static bool ShouldSkip(int tileX, int tileY, int cx, int cy, double distance, double agl)
+    {
+        uint mask = KeepMask(distance, agl);
+        if (mask == 0u)
+        {
+            return false;
+        }
+
+        return (CellHash(tileX, tileY, cx, cy, Salt) & mask) != 0u;
+    }
+
+    public static uint CellHash(int tileX, int tileY, int cx, int cy, int salt)
+    {
+        uint hash = 2166136261u;
+        hash = Mix(hash, (uint)tileX);
+        hash = Mix(hash, (uint)tileY);
+        hash = Mix(hash, (uint)cx);
+        hash = Mix(hash, (uint)cy);
+        hash = Mix(hash, (uint)salt);
+        hash ^= hash >> 16;
+        hash *= 0x85EBCA6Bu;
+        hash ^= hash >> 13;
+        return hash;
+    }
+
+    private static uint Mix(uint hash, uint value)
+    {
+        hash ^= value;
+        hash *= 16777619u;
+        hash ^= hash >> 13;
+        return hash;
+    }
+}
