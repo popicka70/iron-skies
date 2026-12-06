@@ -788,3 +788,18 @@ all checked downscaled before review):
 | `2020 08 Bojnice castle 1/2.jpg` (Qasinka) | CC0 |
 | `Castle Bojnice tower2 SK.JPG` (Pufacz) | PD |
 | `Bojnice Castle in 1939.png` | PD |
+
+#### In-engine review
+
+One 1280×720 JPEG per landmark (quality 82), a fixed camera 350 m out on the
+bearing below at the MSL altitude given in the pose list, aimed with
+`--screenshot-target` at the ring centroid; calm weather, wings-level air
+start. The model-only renders are the real-scale v0 views at
+`<id>-model.jpg`.
+
+| Site | View (~350 m) |
+| --- | --- |
+| Matthias Church and Fishermen's Bastion | [From the SW](../media/structures/matthias-bastion.jpg): the white church with its green Zsolnay roof and spire stands on the Castle Hill ridge with the Fishermen's Bastion's white terrace and turrets just west of the nave; the Danube and the Pest plain run behind. The spire reads thin and the Bastion turrets small at this range, but the white mass with the green roof identifies the site inside the generic city fabric. |
+| Esztergom Basilica | [From the NE](../media/structures/esztergom-basilica.jpg): the pale drum and grey dome rise above the white nave and the small side towers, with the Danube bending behind and the town on the far bank. Honest flaws: the castle hill reads as flat bare ground rather than a rocky spur (the 250 m DEM carries no hill there), and the classicist portico is screened at this angle, so the dome is the only readable accent. |
+| Bratislava Castle (1944 ruin) | [From the S](../media/structures/bratislava-ruin.jpg): the roofless white shell with its four corner stumps and pilaster ribs stands in open ground above the town; the ruin reads as an unroofed rectangle, which is the 1944 state. Honest flaws: the hill renders as flat open ground rather than a promontory (DEM), and the Danube is behind the camera in this pose. |
+| Bojnice Castle | [From the SSW](../media/structures/bojnice-castle.jpg): the white ring castle with its pale copper cones, corner turrets and central tower stands on open ground west of the town; the cone-and-turret skyline separates from the town roofs. Honest flaws: the travertine rock reads as smooth grass rather than rock, and the copper cones are very pale in this light. |
