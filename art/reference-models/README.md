@@ -12,12 +12,12 @@ did not cover (third-party textures, unattributed blueprints) is removed before 
 
 | Folder | Model | Author | Licence | Source | Removed before commit |
 | --- | --- | --- | --- | --- | --- |
-| `bf109-g2-nemec/` | Messerschmitt Bf 109 G-2 (school project, 2015; 84 objects, ~27k triangles) | František Němec | CC BY 3.0 | Blend Swap #82379, `blendswap.com/blends/view/82379` | War Thunder fan skins (`.dds`, prop strips), unattributed blueprint JPEGs, environment HDRI, the author's system-info text block |
-| `spitfire-kirkjames/` | Vickers-Armstrongs Spitfire (2015; 20 objects, ~22k triangles; gear on layer 3, texture by the author, packed) | KirkJames | CC BY 3.0 | Blend Swap #77454, `blendswap.com/blends/view/77454` | five packed blueprint images of unknown source |
+| `bf109-g2-nemec/` | Messerschmitt Bf 109 G-2 (school project, 2015; 84 objects, ~27k triangles) | František Němec | CC BY 3.0 | Blend Swap blend 16630, `blendswap.com/blend/16630` (archive id 82379) | War Thunder fan skins (`.dds`, prop strips), unattributed blueprint JPEGs, environment HDRI, the author's system-info text block |
+| `spitfire-kirkjames/` | Vickers-Armstrongs Spitfire (2015; 20 objects, ~22k triangles; gear on layer 3, texture by the author, packed) | KirkJames | CC BY 3.0 | Blend Swap blend 14373, `blendswap.com/blend/14373` (archive id 77454) | five packed blueprint images of unknown source |
 
-**Excluded:** Blend Swap #84424 "Spitfire 1.0" — CC BY-SA 3.0 (share-alike is outside the
+**Excluded:** Blend Swap blend 17571 "Spitfire 1.0" (archive id 84424) — CC BY-SA 3.0 (share-alike is outside the
 project's licence rules); the author also asks to be contacted before game use.
 
 Attribution, if any of these is used in a shipped asset: "Bf 109 G-2 model by František
-Němec (Blend Swap #82379), CC BY 3.0" and "Spitfire model by KirkJames (Blend Swap #77454),
+Němec (Blend Swap blend 16630), CC BY 3.0" and "Spitfire model by KirkJames (Blend Swap blend 14373),
 CC BY 3.0", plus a note of the changes made.
