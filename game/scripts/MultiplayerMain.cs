@@ -221,6 +221,7 @@ public sealed partial class MultiplayerMain : Node3D
         string theatreId = TheatreCatalog.Resolve(
             ReadOption("--theatre") ?? (_globe ? TheatreCatalog.EuropeId : LaunchConfig.CurrentTheatre));
         GeodeticTerrain.Catalog? catalog = null;
+        LoadingScreen.Step("Loading terrain");
         if (_globe)
         {
             catalog = GeodeticTerrain.Catalog.Load();
@@ -255,6 +256,7 @@ public sealed partial class MultiplayerMain : Node3D
         _ground = _geographicCollision is { } pages
             ? GlobeNetworkGround.Create(pages, collisionRivers!, _waterMask).Surface
             : new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask));
+        LoadingScreen.Step("Indexing towns and structures");
         if (!_globe)
             _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"));
         _definitions = _globe
@@ -519,7 +521,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         await ToSignal(GetTree().CreateTimer(2.5), SceneTreeTimer.SignalName.Timeout);
-        GetTree().ChangeSceneToFile("res://scenes/Launcher.tscn");
+        LoadingScreen.Go("res://scenes/Launcher.tscn", "Returning to the menu");
     }
 
     private void OnWeather(NetWeather weather)
@@ -1028,6 +1030,7 @@ public sealed partial class MultiplayerMain : Node3D
             Globe = _renderOrigin.Globe, GeographicTerrain = _geographic,
             GeographicCollision = _geographicCollision,
         };
+        LoadingScreen.Step("Building the landscape");
         _terrain.Build(_map, _terrainDirectory, _patchManager, _waterMask);
         _terrain.SetRenderOrigin(_renderOrigin);
         if (_sun is not null)
@@ -1039,6 +1042,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
         _worldRoot.AddChild(_terrain);
         _osm = new OsmDetail { Globe = _renderOrigin.Globe };
+        LoadingScreen.Step("Laying roads and railways");
         _osm.Build(_map, _terrainOsmPath);
         _worldRoot.AddChild(_osm);
         var airfield = new Airfield();
@@ -1052,6 +1056,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         var rivers = new RiverNetwork { Globe = _renderOrigin.Globe };
         _worldRoot.AddChild(rivers);
+        LoadingScreen.Step("Filling rivers and lakes");
         rivers.Build(_map, _riverData, _terrain.WaterMaterial);
         if (!_globe)
             _terrain.Prewarm(new Vector3(0.0f, (float)_map.HeightAt(0, 6000) + 1500.0f, -6000.0f));
@@ -1176,13 +1181,13 @@ public sealed partial class MultiplayerMain : Node3D
     private void LeaveServer()
     {
         _client?.Disconnect();
-        GetTree().ChangeSceneToFile("res://scenes/Launcher.tscn");
+        LoadingScreen.Go("res://scenes/Launcher.tscn", "Leaving the server");
     }
 
     private void BackToMainMenu()
     {
         _client?.Disconnect();
-        GetTree().ChangeSceneToFile("res://scenes/Launcher.tscn");
+        LoadingScreen.Go("res://scenes/Launcher.tscn", "Leaving the server");
     }
 
     private void ExitGame()

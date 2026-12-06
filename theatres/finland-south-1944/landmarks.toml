@@ -1,0 +1,47 @@
+# R29 (spec 0010). Geometry anchors are from the pinned Finland extract
+# (finland-261204.osm.pbf). See docs/art/landmark-references.md for period
+# and dimensional references and for the terrace/precinct notes.
+
+[[landmark]]
+id = "helsinki-cathedral"
+name = "Helsinki Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/1542850662"
+height_m = 16.4 # Arm roof ridges of Engel's 1830-52 Greek cross.
+crossing_m = 43.5 # Gilded cross above the dome, terrace grade (OSM height 59 m is from the square).
+crossing_dome = true # The verdigris dome sits on the pilastered drum.
+model = "helsinki-cathedral"
+model_heading_deg = 63 # +X towards the east arm (ring long edge bears 62.8 deg).
+
+[[landmark]]
+id = "uspenski-cathedral"
+name = "Uspenski Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/15242921"
+height_m = 10.5 # Main square cornice of the 1862-68 Gornostayev brick build.
+crossing_m = 33.5 # Gilded cupola cross (hos.fi: central cupola 33 m high).
+crossing_dome = true # The gilded onion sits on the octagonal drum's tent.
+model = "uspenski-cathedral"
+model_heading_deg = 151 # +X along the long edge (ring long edge bears 151.4 deg).
+
+[[landmark]]
+id = "turku-castle"
+name = "Turku Castle"
+kind = "castle"
+source = "osm"
+osm = "way/466736288"
+height_m = 16.0 # Main block wall head; roofless ruin since the 3 July 1941 fire.
+model = "turku-castle"
+model_heading_deg = 66 # +X along the long edge (ring long edge bears 65.9 deg).
+
+[[landmark]]
+id = "olavinlinna"
+name = "Olavinlinna"
+kind = "castle"
+source = "osm"
+osm = "relation/11335890"
+height_m = 9.5 # Curtain-wall walk; the three lake-face tower shafts reach 20.5 m.
+model = "olavinlinna"
+model_heading_deg = 44 # +X along the long edge (ring long edge bears 43.7 deg).

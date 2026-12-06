@@ -1,0 +1,71 @@
+# World structures inputs for russia-svir-1944 (spec 0010 region R31,
+# companion bundle: the Svir front and the east shore of Lake Ladoga).
+#
+# Why a separate bundle: `ownership = "extracts"` intersects ONE
+# `ownership_clip_deg` with the union of every extract outline. A single clip
+# for russia-northwest-1944 [27.3, 55.6, 36.0, 60.15] stops at 60.15 N, which is
+# the south shore of Lake Ladoga; the Svir front (Lodeynoye Pole, the Svir
+# river, Olonets) and the east Ladoga shore lie north of it. Extending the main
+# clip north would overlap R29's karelia-isthmus-1944 clip [27.8, 60.15, 30.6,
+# 61.3], which the brief forbids. This companion therefore takes the adjacent
+# rectangle [30.6, 60.15, 36.0, 61.3] only: the east bank of Lake Ladoga, the
+# Svir, Olonets, Lodeynoye Pole and the Volkhov front's northern continuation.
+# It never overlaps the Karelia clip (which ends at 30.6 E); the shared boundary
+# 30.6 E / 60.15 N is the only contact and the registry order gives R29 the
+# objects on it.
+#
+# The two bundles share the `ingrian` era/palette, the UTM 30N origin, the tile
+# cache mechanism and the pinned Russian extract; the orchestrator installs both
+# and one water pack covers both.
+#
+# Beyond the old +/-2,000 km square at the eastern end, so the region reads
+# elevations from the geodetic GLO-90 catalog (`height_source = "geodetic"`)
+# and is authored for the globe (`--globe`) only. The geodetic catalog covers
+# 32-64 N, -14-42 E.
+#
+# Architectural region: the same `ingrian` era/palette as the main bundle:
+# east-Ladoga and Svir villages are Russian log izbas and painted board, with
+# the small-town white-stone churches of Olonets and the 1926 Volkhov HPP and
+# Svir sawmills/ports as industrial fabric. Post-war Svir reservoirs and the
+# Soviet estates around Lodeynoye Pole/Olonets are dropped by the shared era
+# tables.
+
+era = "ingrian"                       # tools/mapgen/era/ingrian.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid with structures_common.projected_region_bounds(30.6, 60.15, 36.0, 61.3):
+# the UTM envelope is [1,544,000, 1,688,000, 1,888,000, 1,976,000]
+# (344 x 288 km); ownership_clip_deg cuts the built area back to the target.
+bounds_m = [1544000, 1688000, 1888000, 1976000]   # west, south, east, north
+tier = "A"
+palette = "ingrian"                   # game/assets/structures/palettes/ingrian.json
+ownership = "extracts"
+ownership_clip_deg = [30.6, 60.15, 36.0, 61.3]
+height_source = "geodetic"
+
+[osm]
+provider = "geofabrik"
+# Same pinned extract as russia-northwest-1944; the clip is what makes this
+# bundle disjoint from the main clip and from R29's Karelia clip.
+extracts = ["russia/northwestern-fed-district"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[water]
+# Same 1944 policy as the main bundle (the water pack is built from both
+# region locks): the 1926 Volkhov reservoir stays, the 1952 Svir cascade drops.
+drop_reservoirs = true
+keep_reservoir_names = ["Volkhov", "Volkhovsk", "Волхов"]
+exclude_names = [
+  "Nizhne-Svir", "Nizhnesvir", "Verkhne-Svir", "Verkhnesvir",
+  "Нижнесвир", "Верхнесвир",
+]
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

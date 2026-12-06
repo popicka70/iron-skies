@@ -731,3 +731,171 @@ renders at the real-scale plan sizes are at
 [pernstejn-castle-model.jpg](../media/structures/pernstejn-castle-model.jpg),
 [bouzov-castle-model.jpg](../media/structures/bouzov-castle-model.jpg) and
 [krumlov-castle-model.jpg](../media/structures/krumlov-castle-model.jpg).
+
+### Hungary & Slovakia: R24 (1944)
+
+Four authored landmarks for `hungary-slovakia-1944` (R24), built on the same
+pipeline as the Czech batch: the pinned OSM ring gives the placement, the model
+is lofted in the ring's oriented-envelope frame (`model_placement` in
+`tools/mapgen/landmarks.py` reproduces it), `check_fit.py` measures the plan
+IoU against the ring, and `precincts.tres` carries the exclusion polygon and
+the far-distance silhouette. All photographs consulted for shape and colour
+are CC0, CC BY or public domain (per-file list at the end of this section);
+none is embedded. No CC BY-SA or CC BY-NC source was consulted for this
+batch — the checked sets were selected from Commons search results by licence.
+
+| Site | Plan, period and evidence |
+| --- | --- |
+| Matthias Church and Fishermen's Bastion | Plan is the pinned OSM church ring `way/37135081` (oriented envelope 63.2 × 41.8 m, long edge bearing 51.9°); the model adds the Fishermen's Bastion terrace west of the church as authored geometry (it is unmapped in the extract), so the toml ring covers the church way only. [Wikipedia](https://en.wikipedia.org/wiki/Matthias_Church) dates the neo-Gothic rebuild by Frigyes Schulek to 1874–96 and the Zsolnay diamond-pattern tile roof; the spired tower is cited by the OSM `height` tag of `way/1547492585` at 76.57 m (the toml `west_towers_m = 76.6`), and the Bastion's neo-Romanesque terrace with seven conical turrets is dated 1895–1902 (the brief and [Wikipedia](https://en.wikipedia.org/wiki/Fishermen%27s_Bastion)). The checked photographs show pale stone, the green glazed diamond roof and the white terrace with its turrets, so the roof uses a green-glaze material and the Bastion whitewash. Shape and colour checks: the Perituss "Matthias Church 2014" pair and "Fisherman's Bastion 2014" (CC0), the Christo "Budai Vár, Mátyás-templom" series (CC0), "The Matthias Church" (CC BY 2.0), the Nemethy 1876 floor plan (PD), the Klösz fortepan 82649 and fortepan 12315 (PD), "Halászbástya 2017" (CC BY 2.0), "Matthias Church and Fishermens Bastion" (CC BY 2.0) and "Fisherman's bastion 2024 01" (CC BY 4.0). |
+| Esztergom Basilica | Plan is the pinned OSM ring `way/77102132` (oriented envelope 120.1 × 97.3 m, long edge bearing 45.1°); the façade sits at the +X (ENE) end and the castle-hill walls follow the sampled west slope. The [Wikipedia infobox](https://en.wikipedia.org/wiki/Esztergom_Basilica) dates the classicist build to 1822–1869, gives the 118 × 49 m plan, the 100 m crossing and the 33.5 m dome diameter, and records the WWII colonnade/cupola damage restored post-war; the toml sets `crossing_m = 100` with `crossing_dome = true` and 17 m roof ridges. The checked photographs show the white classicist drum, the grey dome and the twin side towers, so the model keeps the dome pale-grey and the walls near-white. Shape and colour checks: "20231223. Basilica in Esztergom.-010" (CC BY 4.0), the Dguendel "Esztergom, the Basilica" trio (CC BY 4.0), "Esztergom, Bazilika, 85" (CC0) and "Esztergom, a bazilika harangjai…" (CC0). |
+| Bratislava Castle (1944 ruin) | Plan is the pinned OSM ring `way/8160490` (oriented envelope 95.4 × 79.3 m, long edge bearing 79.6°). The 1944 state is the **roofless ruin**: [Wikipedia](https://en.wikipedia.org/wiki/Bratislava_Castle) dates the great fire to 28 May 1811 and the rebuilding to 1953–68, so between the two the palace stood roofless for over a century. The model is the surviving shell: the 15 m wall band with window voids, lintels and pilaster ribs projected onto the true ring boundary, broken parapet chunks, four two-stage corner tower stumps with jagged tops and grade-floored courts; the south-west Crown Tower stump is read at 23 m from the c. 1870 photochrome *Pressburg* (PD), which shows exactly that roofless shell with the four corner stubs. Modern photographs (the CC BY 2.0/3.0 sets and the CC0 "Slovakia Side") were used only to read the wall band and stump proportions, never the post-1968 roofs. Shape and colour checks: "Bratislava Castle (27407519261)" (CC BY 2.0), "Bratislava Castle - 52120377288" (CC BY 2.0), "Bratislava Castle R01" (CC BY 3.0), "Bratislava Castle (232235003)" (CC BY 3.0), "Bratislava Castle Slovakia Side" (CC0) and the *Pressburg* photochrome (PD). |
+| Bojnice Castle | Plan is the pinned OSM compound ring `way/117683843` (oriented envelope 107.2 × 86.2 m, long edge bearing 179.3°). [Wikipedia](https://en.wikipedia.org/wiki/Bojnice_Castle) dates Count Ján Ferenc Pálffy's romantic rebuild, which turned the medieval fortress into an imitation of the Loire châteaux, to 1888–1910 (the brief's 1889–1910 is the same campaign); the fire that destroyed the middle castle's towers broke out on 9 May 1950 and the towers were rebuilt to the same design by autumn 1951, so the intact romantic form is the 1944 form. The model is a crenellated curtain wall on the compound ring, four wing blocks with separate steep roofs, the tall central round tower with gallery, corbelled bartizan and conical copper roof (apex ~46 m, estimated off the photographs — no published tower height was found), four slender corner turrets, crenellated gate towers and the courtyard arcade loggia. The checked photographs show pale cream masonry, crenellations, steep conical copper roofs and the arcade loggia, and the toml keeps `height_m = 16` (main-block eave) with `keep_m = 46`. Shape and colour checks: the Pilifo "Bojnice – Bojnický zámok" series (CC0), the Qasinka "2020 08 Bojnice castle" pair (CC0), "Castle Bojnice tower2 SK" (PD) and "Bojnice Castle in 1939" (PD). |
+
+Measured assets (LOD0/1/2 triangles, GLB bytes, plan IoU against the ring):
+
+| Landmark | Triangles | Bytes | Fit IoU |
+| --- | --- | --- | --- |
+| `matthias-bastion` | 21510 / 10614 / 1696 | 1803004 | 0.3167, explained |
+| `esztergom-basilica` | 30748 / 11276 / 1250 | 2307432 | 0.9082 |
+| `bratislava-ruin` | 3938 / 2208 / 559 | 365932 | 0.9757 |
+| `bojnice-castle` | 30227 / 11887 / 1553 | 2338228 | 0.9541 |
+
+The Matthias fit is low by construction and is the brief's escape clause in
+action: the toml ring is the church way only, while the model also carries the
+Fishermen's Bastion terrace and its turrets west of the church (the Bastion is
+not mapped as a building in the pinned extract), so the model hull is far
+larger than the ring and the IoU measures the mismatch between the two, not a
+misfit. The other three rings are the model's own footprints and sit above the
+0.85 band.
+
+Per-file list of the consulted photographs (Wikimedia Commons; none embedded,
+all checked downscaled before review):
+
+| File | Licence |
+| --- | --- |
+| `Matthias Church 2014 01.jpg`, `Matthias Church 2014 02.jpg`, `Fisherman's Bastion 2014.jpg` (Perituss) | CC0 |
+| `Budapest, Budai Vár, Mátyás-templom, 2/5/8.jpg` (Christo) | CC0 |
+| `The Matthias Church (6001573321).jpg` (Alex Proimos) | CC BY 2.0 |
+| `NEMETHY(1876) p253 Mátyás templom Alaprajz.jpg` | PD |
+| `Budapest I., Halászbástya. - fortepan 82649.jpg` (Klösz) | PD |
+| `Hungary, Budapest I., Halászbástya Fortepan 12315.jpg` | PD |
+| `Halászbástya 2017.jpg` (Brian Adamson) | CC BY 2.0 |
+| `Budapest, Matthias Church and Fishermens Bastion (6785010010).jpg` (Arian Zwegers) | CC BY 2.0 |
+| `Fisherman's bastion 2024 01.jpg` (HartOve) | CC BY 4.0 |
+| `20231223.Basilica in Esztergom.-010.jpg` (Bybbisch94) | CC BY 4.0 |
+| `Esztergom, the Basilica, dome.jpg`, `photo 1.jpg`, `photo 3.jpg` (Dguendel) | CC BY 4.0 |
+| `Esztergom, Bazilika, 85.jpg` (Random photos 1989) | CC0 |
+| `Esztergom, a bazilika harangjai beemelésük előtt.jpg` (Villy) | CC0 |
+| `Bratislava Castle (27407519261).jpg` (Erik Cleves Kristensen) | CC BY 2.0 |
+| `Bratislava Castle - 52120377288.jpg` (Jorge Franganillo) | CC BY 2.0 |
+| `Bratislava Castle R01.jpg` (Marc Ryckaert) | CC BY 3.0 |
+| `Bratislava Castle (232235003).jpeg` (Francisco Anzola) | CC BY 3.0 |
+| `Bratislava Castle Slovakia Side.JPG` (Kosice25) | CC0 |
+| `Pressburg.png` (c. 1870 photochrome) | PD |
+| `Bojnice – Bojnický zámok 1/5/8.jpg` (Pilifo) | CC0 |
+| `2020 08 Bojnice castle 1/2.jpg` (Qasinka) | CC0 |
+| `Castle Bojnice tower2 SK.JPG` (Pufacz) | PD |
+| `Bojnice Castle in 1939.png` | PD |
+
+#### In-engine review
+
+One 1280×720 JPEG per landmark (quality 82), a fixed camera 350 m out on the
+bearing below at the MSL altitude given in the pose list, aimed with
+`--screenshot-target` at the ring centroid; calm weather, wings-level air
+start. The model-only renders are the real-scale v0 views at
+`<id>-model.jpg`.
+
+| Site | View (~350 m) |
+| --- | --- |
+| Matthias Church and Fishermen's Bastion | [From the SW](../media/structures/matthias-bastion.jpg): the white church with its green Zsolnay roof and spire stands on the Castle Hill ridge with the Fishermen's Bastion's white terrace and turrets just west of the nave; the Danube and the Pest plain run behind. The spire reads thin and the Bastion turrets small at this range, but the white mass with the green roof identifies the site inside the generic city fabric. |
+| Esztergom Basilica | [From the NE](../media/structures/esztergom-basilica.jpg): the pale drum and grey dome rise above the white nave and the small side towers, with the Danube bending behind and the town on the far bank. Honest flaws: the castle hill reads as flat bare ground rather than a rocky spur (the 250 m DEM carries no hill there), and the classicist portico is screened at this angle, so the dome is the only readable accent. |
+| Bratislava Castle (1944 ruin) | [From the S](../media/structures/bratislava-ruin.jpg): the roofless white shell with its four corner stumps and pilaster ribs stands in open ground above the town; the ruin reads as an unroofed rectangle, which is the 1944 state. Honest flaws: the hill renders as flat open ground rather than a promontory (DEM), and the Danube is behind the camera in this pose. |
+| Bojnice Castle | [From the SSW](../media/structures/bojnice-castle.jpg): the white ring castle with its pale copper cones, corner turrets and central tower stands on open ground west of the town; the cone-and-turret skyline separates from the town roofs. Honest flaws: the travertine rock reads as smooth grass rather than rock, and the copper cones are very pale in this light. |
+
+### Finland south: R29 (1944)
+
+Four authored landmarks for `finland-south-1944` (R29), built on the same
+pipeline as the Czech and Hungary/Slovakia batches: the pinned OSM
+ring/relation gives the placement in the `model_placement` oriented-envelope
+frame (origin = envelope centroid, +X at the long-edge bearing), the builder
+lofts the model in that frame, `check_fit.py` measures the plan IoU against
+the ring and `precincts.tres` carries the exclusion polygon and the
+far-distance silhouette. Two frame details cost rework and are recorded here:
+`model_placement` unpacks the envelope axes into scalars, so the model's +Y
+axis is the bearing minus 90 deg, and `band_walls`/`offset_ring` assume a
+clockwise ring (negative offset = inward); the dumped Olavinlinna ring came
+out counter-clockwise and its builder reverses it. All photographs consulted
+for shape and colour are CC0, CC BY or public domain (per-file list at the
+end of this section); none is embedded. Consulted-and-excluded by licence:
+the CC BY-SA 4.0 "Turku Castle July 2024" and "Turku Castle in September
+2024" sets and a CC BY-SA 4.0 Uspenski photograph.
+
+| Site | Plan, period and evidence |
+| --- | --- |
+| Helsinki Cathedral | Plan is the pinned OSM ring `way/1542850662` (oriented envelope 63.2 × 62.7 m, a 2,712 m² Greek-cross footprint with 26.5 m arms). The OSM `height = 59` tag is measured from Senate Square, while the model seats the cathedral on its granite terrace at grade, so the toml sets `crossing_m = 43.5` for the gilded cross above the verdigris dome. Engel's Greek-cross design dates 1830–52 (completed 1852); the checked photographs show the white plastered arms, the pilastered drum and the green dome over the grey terrace, which is what the model carries. Shape and colour checks: the eight Helsinki files in the table below (CC0, CC BY 2.0 and CC BY 4.0), including the 2021 November Senate Square view and the CC0 Daderot pair. |
+| Uspenski Cathedral | Plan is the pinned OSM ring `way/15242921` (an irregular 890 m² footprint, oriented envelope 44.8 × 34.7 m, long edge bearing 151.4°). The parish (hos.fi) dates the consecration to 25 October 1868 and gives the central cupola at 33 m with thirteen gilded domes; OSM tags the walls brick and the roof copper. The model is the square nave with its trefoil apse lobes on +Y, a two-stage extrusion (annex eave 7 m, nave eave 12.5 m), a nave-only cornice and corbels, the porch pediment with three granite columns, and a skyline of the 33.5 m central cupola, four corner turrets and two side-apsee cupolas. The Uspenski bell tower is a separate OSM object and is not modelled. Shape and colour checks: the six Uspenski files in the table below (CC0, CC BY 2.0/3.0 and CC BY 4.0), including the CC0 Leonhard Lenz 2026 view and the CC BY 2.0 Láscar pair. |
+| Turku Castle (1944 ruin) | Plan is the pinned OSM ring `way/466736288` (oriented envelope 144.0 × 67.4 m, long edge bearing 65.9°); the two `historic = castle_section` ways (985107110 Päälinna, 985107111 Esilinna) are internal divisions of the same complex and are not separate models. The 1944 state is the **roofless ruin**: Soviet incendiary bombs set the castle alight on 3 July 1941 and the roofs burned away; the walls stood roofless until the 1946–61 restoration. The PD Commons series "Turku castle after Soviet bombing 1941" (01/03/05) and "Turku Castle 1941 burning" (PD), and the CC BY 4.0 "Turku Castle Eastern Facade (1946)" (Nils Cleve) show exactly that: standing pale-stone walls with empty window voids, intact gable ends, no roofs and restoration scaffolding. The model is therefore the ruin: wall bands with open courts, window voids instead of floors, broken parapets, the standing west gable and the open round tower shell at the east lobe. The pre-fire form (white walls, dark conical tower roofs) was read from the CC BY 2.0 Sergei Gussev 2019 set and the PD Johan Knutson plate (*Finland framställdt i teckningar*) and is **not** modelled; the cone roofs were timber and burned with the rest. |
+| Olavinlinna | Plan is the pinned OSM relation `relation/11335890` (the whole island footprint, oriented envelope 168.9 × 91.4 m, long edge bearing 43.7°, with six inner courtyard holes; the bundle places the model on the outer ring, so the courts are floored and the plan round-trips). Founded 1475; the present form dates from the 1890s restoration and nothing in the photograph record shows it damaged in 1918 or 1939–44, so the 1944 state is the standing form. The museum plan "Olavinlinna pohjapiirros EN" (CC BY 2.5) maps the ring onto the curtain, the keep yard and the church yard; the CC BY 4.0 2025 aerials (Teemu Mökkönen) give the pale granite curtain, the dark verdigris cones and the wall/walk heights (walk ~9.5 m). The three round lake-face towers (Church, Bell and Kijl's tower) have their centres and radii as circle fits of the north-face ring arcs; Saint Erik's tower, which collapsed, is modelled as a stump in the inner court. Note: spec 0010 R29's remark that Olavinlinna lies outside the region bounds is wrong — the relation centroid projects inside `[1016000, 1392000, 1664000, 1896000]`; the spec is corrected in the same commit. |
+
+Measured assets (LOD0/1/2 triangles, GLB bytes, plan IoU against the ring):
+
+| Landmark | Triangles | Bytes | Fit IoU |
+| --- | --- | --- | --- |
+| `helsinki-cathedral` | 23797 / 10401 / 4243 | 2015492 | 0.8523 |
+| `uspenski-cathedral` | 16918 / 7894 / 4542 | 1522664 | 0.9235 |
+| `turku-castle` | 4792 / 2780 / 919 | 466576 | 0.9841 |
+| `olavinlinna` | 3493 / 2481 / 1356 | 397556 | 0.8921, explained |
+
+The Olavinlinna fit is low by construction: the mapped relation ring carries
+~8 m stitching jags on the south face that neither the museum plan nor the
+2025 aerial shows, so the wall band runs on a smoothed copy of the ring and
+a 2.5 m rock shelf extends outside it, while the IoU is measured against the
+jagged mapped ring. The Helsinki fit sits in the 0.85 band because the model
+seats on the granite terrace grade while the mapped ring is the church only.
+
+Per-file list of the consulted photographs (Wikimedia Commons; none embedded,
+all checked downscaled before review):
+
+| File | Licence |
+| --- | --- |
+| `Dome - Helsinki Lutheran Cathedral - DSC05570.JPG` (Daderot) | CC0 |
+| `Helsinki Lutheran Cathedral - DSC05248.JPG` (Daderot) | CC0 |
+| `Helsinki Cathedral (54591452530).jpg` (Francisco Anzola) | CC BY 2.0 |
+| `Helsinki Cathedral, 1852 (14) (36643361076).jpg` (Richard Mortel) | CC BY 2.0 |
+| `Senate Square - Senaatintori - Senatstorget, Helsinki, Finland.jpg` (Matti Mattila) | CC BY 2.0 |
+| `Senate Square in Kruununhaka, Helsinki, Finland, 2021 November.jpg` (Anna Palmehag) | CC BY 2.0 |
+| `Lascar Suurkirkko (Helsinki Cathedral) (4548657637).jpg` (Jorge Láscar) | CC BY 2.0 |
+| `Ilmakuva, Senaatintori ja Tuomiokirkko ympäristöineen - N14746 - hkm.HKMS000005-km0000nflw.jpg` | CC BY 4.0 |
+| `Uspenskin katedraali Helsinki 2026-01-04 01.jpg` (Leonhard Lenz) | CC0 |
+| `Uspenski Russian Orthodox Cathedral, Helsinki, 1868 (2) (36519714772).jpg` (Richard Mortel) | CC BY 2.0 |
+| `Uspenski Cathedral in Katajanokka, Helsinki, Finland, 2024 June.jpg` (Scott Edmunds) | CC BY 2.0 |
+| `Lascar Uspenskin katedraali (4548621883).jpg` (Jorge Láscar) | CC BY 2.0 |
+| `Uspenskin katedraali - panoramio.jpg` (Harri Hedman) | CC BY 3.0 |
+| `Uspenski-Orthodox-Cathedral-Helsinki.jpg` (Acediscovery) | CC BY 4.0 |
+| `Turku castle after Soviet bombing 1941 01/03/05.jpg` (unknown author) | PD |
+| `Turku Castle 1941 burning.jpg` (unknown author) | PD |
+| `Åbo Slott - Johan Knutson - Finland framställdt i teckningar - 1.jpg` (Johan Knutson) | PD |
+| `Turku Castle 2019 (49521277952).jpg` (Sergei Gussev) | CC BY 2.0 |
+| `Turku Castle Eastern Facade (1946).jpg` (Nils Cleve) | CC BY 4.0 |
+| `260925 SA-kuva Turun linna palaa 25.6.1941.png` | CC BY 4.0 |
+| `Olavinlinna Savonlinna Finland.jpg` (HENKKA5) | CC0 |
+| `Olavinlinna pohjapiirros EN.png` (Ohto Kokko) | CC BY 2.5 |
+| `Väinö Blomstedt - Olavinlinna.jpg` (Väinö Blomstedt) | PD |
+| `Olavinlinna 1875.jpg` (scan by Finnis) | CC BY 4.0 |
+| `Olavinlinna on sunset.jpg` (Olga1969) | CC BY 4.0 |
+| `Savonlinna Olavinlinna Olavinlinna ja Kyrönsalmi kuvattuna kohti koillista 2025 (AKDG7576-8).jpg` (Teemu Mökkönen) | CC BY 4.0 |
+| `Savonlinna Olavinlinna Olavinlinna ylhäältä 2025 (AKDG7576-11).jpg` (Teemu Mökkönen) | CC BY 4.0 |
+
+#### In-engine review (Finland)
+
+Four 1280×720 JPEG captures (quality 82) at ~260 m with the fixed camera from
+the spawn aimed at the ring centroid (`--globe`, `--spawn-lat/--spawn-lon`,
+`--screenshot-target`, calm weather, GPU lock per run); the model-only renders
+are the real-scale v0 self-review views at `<id>-model.jpg`.
+
+| Site | View (~260 m) |
+| --- | --- |
+| Helsinki Cathedral | [From the north over the harbour](../media/structures/helsinki-cathedral.jpg): the white Greek-cross mass with the pilastered drum, verdigris dome and gilded cross stands in its square block with the harbour and the island fringes behind; the grey terrace and the surrounding white/red city fabric read at this range. Honest flaws: at 260 m the cross is a few pixels and the arm roofs flatten together, so the silhouette carries the site rather than the modelling. |
+| Uspenski Cathedral | [From the SW over the harbour](../media/structures/uspenski-cathedral.jpg): the brick nave with its green tent roofs, central cupola and gilded domes stands on the Katajanokka headland with the market square empty in front; the portico columns and corner turrets read. Honest flaws: the sun washes the brick to a pale salmon against the photographs' red brick, and the bell tower (a separate OSM object, not modelled) leaves the skyline one accent short. |
+| Turku Castle (1944 ruin) | [From the SW over the Aura](../media/structures/turku-castle.jpg): the roofless pale-stone shell with its open courts, window voids and standing gables sits on the harbour headland with the river on the right and the town behind; the ruin reads as an unroofed ring of walls, which is the 1944 state. Honest flaws: the foreground is bare 1944 ground (the town fabric stops short of the shore) and the round-tower shell reads as a plain cylinder at this range. |
+| Olavinlinna | [Across Kyrönsalmi from the north](../media/structures/olavinlinna.jpg): the pale granite curtain with the three verdigris-coned round towers, the church spire and the yard ranges stand on the rock island with the town on the right shore; the wall walk and the tower cones carry the skyline. Honest flaws: the island rock shelf reads as a flat pale ring at this light, and the smoothed curtain loses the mapped ring's south-face jags (deliberate — see the fit note above). |

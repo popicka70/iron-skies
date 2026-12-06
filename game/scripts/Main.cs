@@ -1320,6 +1320,7 @@ public partial class Main : Node3D
 
         // Any data bundle under game/assets/aircraft/<id>/ is loadable; the
         // mission only needs to know which id to spawn.
+        LoadingScreen.Step("Fuelling and arming aircraft");
         _definition = LoadAircraft(playerAircraft);
         _loadoutName = _replayData?.Globe?.Loadout ?? (_strikeTest
             ? "2x500lb+108gal"
@@ -5960,6 +5961,7 @@ public partial class Main : Node3D
         // _theatreRequest was resolved in _Ready (--theatre > launcher/saved default,
         // raised to Europe for a capital/mountain start unless --theatre is explicit).
         string theatreId = TheatreCatalog.Resolve(_theatreRequest);
+        LoadingScreen.Step("Loading terrain");
         string directory, osmPath;
         GeodeticTerrain? geographic = null, geographicCollision = null;
         if (_globe && GeodeticTerrain.Catalog.Load() is { } catalog)
@@ -6014,6 +6016,7 @@ public partial class Main : Node3D
             EnableForestCanopy = !HasUserFlag("--no-forests")
                 && !HasUserFlag("--no-canopy"),
         };
+        LoadingScreen.Step("Building the landscape");
         _terrain.Build(
             _heightmap, directory, _patchManager, waterMask, legacyFar: _legacyFar);
         _terrain.SetRenderOrigin(_renderOrigin);
@@ -6037,6 +6040,7 @@ public partial class Main : Node3D
             MeasureCells = _globeProfileFrames is not null,
         };
         bool structuresEnabled = !HasUserFlag("--no-structures");
+        LoadingScreen.Step("Placing towns and structures");
         if (structuresEnabled)
         {
             _structures.Build(_heightmap);
@@ -6054,6 +6058,7 @@ public partial class Main : Node3D
         };
         if (_globe)
             _worldRoot.AddChild(_osm);
+        LoadingScreen.Step("Laying roads and railways");
         _osm.Build(_heightmap, osmPath);
 
         // Forests (spec 0017) own the trees when a bundle is installed; the legacy
@@ -6061,6 +6066,7 @@ public partial class Main : Node3D
         _forests = new ForestStreamer { Name = "Forests", Globe = _renderOrigin.Globe };
         if (!HasUserFlag("--no-forest-detail"))
             _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial);
+        LoadingScreen.Step("Planting forests");
         _forests.Build(_heightmap, directory, !HasUserFlag("--no-forests"));
         _worldRoot.AddChild(_forests);
         if (_forests.Enabled)
@@ -6074,6 +6080,7 @@ public partial class Main : Node3D
         frameTimer.ProcessPriority = 1000;
         AddChild(frameTimer);
 
+        LoadingScreen.Step("Preparing airfields and skies");
         var airfield = new Airfield();
         airfield.Build(airfieldTerrain);
         _worldRoot.AddChild(airfield);
@@ -6089,6 +6096,7 @@ public partial class Main : Node3D
             _worldRoot.AddChild(clouds);
         }
 
+        LoadingScreen.Step("Filling rivers and lakes");
         var rivers = new RiverNetwork { Globe = _renderOrigin.Globe };
         _worldRoot.AddChild(rivers);
         rivers.Build(_heightmap, riverData, _terrain.WaterMaterial);
@@ -6649,20 +6657,21 @@ public partial class Main : Node3D
     private void RestartMission()
     {
         ResumeBeforeTransition();
-        GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
+        LoadingScreen.Go("res://scenes/Main.tscn", "Restarting mission",
+            "Building terrain, structures and aircraft");
     }
 
     private void ChangeMissionOrAircraft()
     {
         ResumeBeforeTransition();
         LaunchConfig.OpenSinglePlayerSetup = true;
-        GetTree().ChangeSceneToFile("res://scenes/Launcher.tscn");
+        LoadingScreen.Go("res://scenes/Launcher.tscn", "Returning to the menu");
     }
 
     private void BackToMainMenu()
     {
         ResumeBeforeTransition();
-        GetTree().ChangeSceneToFile("res://scenes/Launcher.tscn");
+        LoadingScreen.Go("res://scenes/Launcher.tscn", "Returning to the menu");
     }
 
     private static bool IsMenuOpenEvent(InputEvent @event)
