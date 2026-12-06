@@ -764,7 +764,7 @@ public sealed partial class Gallery : Node3D
 
     private void BackToMenu()
     {
-        GetTree().ChangeSceneToFile("res://scenes/Launcher.tscn");
+        LoadingScreen.Go("res://scenes/Launcher.tscn", "Returning to the menu");
     }
 
     private static string? ReadOption(string name)
