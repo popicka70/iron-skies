@@ -584,16 +584,16 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     albedo = albedo * (1.0 - fa_bg[:, :, None]) + COL_RAF_WHITE * fa_bg[:, :, None]
     albedo = albedo * (1.0 - fa_cross[:, :, None]) + COL_RAF_RED * fa_cross[:, :, None]
 
-    # (d) Underwing wheel-well bays (painted Interior Grey-Green with shaded rim)
-    lower_inboard = (tag == 1) & (Nz < -0.55) & (absX > 0.55) & (absX < 2.10) & (Y > 0.90) & (Y < 1.95)
-    ww_circ = 1.0 - smoothstep(0.32, 0.35, np.hypot(absX - 1.58, Y - 1.44))
+    # (d) Underwing wheel-well bay grime rim (physical recessed bay sits at |X|=1.54, Y=1.62)
+    lower_inboard = (tag == 1) & (Nz < -0.55) & (absX > 0.55) & (absX < 2.10) & (Y > 1.15) & (Y < 2.05)
+    ww_circ = 1.0 - smoothstep(0.285, 0.320, np.hypot(absX - 1.54, Y - 1.62))
     ww_trough = (
         smoothstep(0.62, 0.66, absX)
-        * (1.0 - smoothstep(1.45, 1.50, absX))
-        * (1.0 - smoothstep(0.10, 0.13, np.abs(Y - (1.60 - 0.18 * (absX - 0.65)))))
+        * (1.0 - smoothstep(1.38, 1.44, absX))
+        * (1.0 - smoothstep(0.09, 0.125, np.abs(Y - (1.51 + 0.14 * (absX - 0.64)))))
     )
     wheel_well = np.where(lower_inboard, np.clip(np.maximum(ww_circ, ww_trough), 0.0, 1.0), 0.0)
-    albedo = albedo * (1.0 - 0.85 * wheel_well[:, :, None]) + COL_WHEEL_WELL * (0.85 * wheel_well[:, :, None])
+    albedo = albedo * (1.0 - 0.65 * wheel_well[:, :, None]) + COL_WHEEL_WELL * (0.65 * wheel_well[:, :, None])
 
     # =========================================================================
     # 3. OPERATIONAL PAINT PATINA: SUN-CHALKING, PANEL SHEET TONING & MOTTLING

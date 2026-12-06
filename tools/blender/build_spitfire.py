@@ -48,14 +48,18 @@ from aircraft_common import (  # noqa: E402
     attach_occlusion,
     box,
     collection_objects,
+    cylinder,
+    cylinder_between,
     descendants,
     export_glb,
     gauge_needle,
     image_material,
     join_meshes,
     material,
+    mesh_object,
     new_collection,
     reset_scene,
+    tube_from_points,
     uv_unwrap_all,
 )
 from aircraft_paint import (  # noqa: E402
@@ -691,7 +695,11 @@ def create_materials(texture_dir: str) -> dict[str, bpy.types.Material]:
         "metal_strut": material("metal_strut", (0.42, 0.44, 0.45), roughness=0.34, metallic=0.78),
         "metal_hub": material("metal_hub", (0.34, 0.36, 0.37), roughness=0.40, metallic=0.74),
         "chrome": material("chrome", (0.76, 0.78, 0.80), roughness=0.14, metallic=0.95),
-        "tyre": material("tyre", (0.036, 0.035, 0.033), roughness=0.86, metallic=0.0),
+        "tyre": material("tyre", (0.032, 0.031, 0.030), roughness=0.84, metallic=0.0),
+        "tyre_tread": material("tyre_tread", (0.060, 0.056, 0.049), roughness=0.93, metallic=0.0),
+        "wheel_well": material("wheel_well", (0.105, 0.138, 0.090), roughness=0.68, metallic=0.14, double_sided=True),
+        "wheel_well_rib": material("wheel_well_rib", (0.145, 0.175, 0.125), roughness=0.56, metallic=0.30, double_sided=True),
+        "hydraulic_brass": material("hydraulic_brass", (0.36, 0.21, 0.075), roughness=0.38, metallic=0.78),
         "dark": material("dark", (0.032, 0.034, 0.036), roughness=0.68, metallic=0.20),
         "rad_core": material("rad_core", (0.042, 0.040, 0.036), roughness=0.72, metallic=0.45),
         "glass": material(
@@ -722,6 +730,471 @@ def create_materials(texture_dir: str) -> dict[str, bpy.types.Material]:
 # ---------------------------------------------------------------------------
 # Main build pipeline
 # ---------------------------------------------------------------------------
+
+
+# ---------------------------------------------------------------------------
+# Detailed wheel-well interiors & main undercarriage hardware (r2 step 3)
+# ---------------------------------------------------------------------------
+
+
+def _wing_surface_z(bvh, x: float, y: float) -> tuple[float, float]:
+    """Return (lower_z, upper_z) of the wing at (x, y) via BVH raycast."""
+    h_lo, _, _, _ = bvh.ray_cast(Vector((x, y, -2.0)), Vector((0.0, 0.0, 1.0)), 4.0)
+    h_hi, _, _, _ = bvh.ray_cast(Vector((x, y, 2.0)), Vector((0.0, 0.0, -1.0)), 4.0)
+    z_lo = h_lo.z if h_lo is not None else -0.30
+    z_hi = h_hi.z if h_hi is not None else -0.02
+    return z_lo, z_hi
+
+
+def carve_and_build_wheel_wells(
+    wing_obj: bpy.types.Object, mats: dict[str, bpy.types.Material], exterior: bpy.types.Collection
+) -> list[bpy.types.Object]:
+    """Carve recessed Spitfire Mk IX circular wheel bays + leg troughs cleanly into
+    the lower wing skin via bmesh face removal + recessed bay liner, and construct
+    internal ribs, main-spar web, retract jack, and hydraulic lines strictly inside
+    the wing envelope [z_lo + 0.02, z_hi - 0.07]."""
+    from mathutils.bvhtree import BVHTree
+
+    wing_obj.data.calc_loop_triangles()
+    w_verts = [wing_obj.matrix_world @ v.co for v in wing_obj.data.vertices]
+    w_tris = [tuple(t.vertices) for t in wing_obj.data.loop_triangles]
+    bvh = BVHTree.FromPolygons(w_verts, w_tris, all_triangles=True)
+
+    well_parts: list[bpy.types.Object] = []
+
+    # 1. Subdivide lower-wing faces in the wheel-well footprint once, then remove
+    #    the lower-skin triangles inside the circular bay + leg trough so the
+    #    recessed well interior is genuinely open and visible from underneath!
+    bm = bmesh.new()
+    bm.from_mesh(wing_obj.data)
+    bm.faces.ensure_lookup_table()
+
+    def _in_well_footprint(x: float, y: float, pad: float = 0.0) -> bool:
+        ax = abs(x)
+        if math.hypot(ax - 1.54, y - 1.62) < (0.285 + pad):
+            return True
+        # Inboard leg retract trough from pivot (|x|=0.64, y=1.50) to circular bay (|x|=1.32, y=1.60)
+        if (0.64 - pad) < ax < (1.36 + pad):
+            y_mid = 1.50 + 0.147 * (ax - 0.64)
+            if abs(y - y_mid) < (0.095 + pad):
+                return True
+        return False
+
+    # Subdivide lower-wing edges near the bay perimeter for a crisp opening
+    sub_edges = set()
+    for f in bm.faces:
+        if f.normal.z >= -0.35:
+            continue
+        ctr = f.calc_center_median()
+        if _in_well_footprint(ctr.x, ctr.y, pad=0.14):
+            for e in f.edges:
+                sub_edges.add(e)
+    if sub_edges:
+        bmesh.ops.subdivide_edges(bm, edges=list(sub_edges), cuts=1, use_grid_fill=True)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.faces.ensure_lookup_table()
+
+    del_faces = []
+    for f in bm.faces:
+        if f.normal.z >= -0.35:
+            continue
+        ctr = f.calc_center_median()
+        if _in_well_footprint(ctr.x, ctr.y, pad=-0.005):
+            del_faces.append(f)
+    if del_faces:
+        bmesh.ops.delete(bm, geom=del_faces, context="FACES")
+    bm.to_mesh(wing_obj.data)
+    bm.free()
+    wing_obj.data.update()
+
+    for sign, sfx in ((-1.0, "L"), (1.0, "R")):
+        cx, cy, rad = sign * 1.54, 1.62, 0.295
+        z_lo_c, z_hi_c = _wing_surface_z(bvh, cx, cy)
+        # Keep bay ceiling safely 7.5 cm below the upper wing skin (zero poke-through!)
+        bay_roof_z = min(z_hi_c - 0.075, z_lo_c + 0.155)
+
+        # 2. Recessed circular wheel-bay cylindrical wall + domed roof + lip flange
+        n_seg = 24
+        liner_verts = []
+        liner_faces = []
+        roof_verts = []
+        lip_verts = []
+        lip_faces = []
+        for i in range(n_seg):
+            ang = math.tau * i / n_seg
+            px = cx + rad * math.cos(ang)
+            py = cy + rad * math.sin(ang)
+            zlo, zhi = _wing_surface_z(bvh, px, py)
+            z_bot = zlo - 0.002  # sits flush on lower wing opening rim
+            z_top = min(zhi - 0.075, zlo + 0.155)
+            liner_verts.append((px, py, z_bot))
+            liner_verts.append((px, py, z_top))
+            roof_verts.append((px, py, z_top))
+            # Outer lip collar (3.5 cm wide) neatly hides any jagged wing-cut triangles
+            px_o = cx + (rad + 0.036) * math.cos(ang)
+            py_o = cy + (rad + 0.036) * math.sin(ang)
+            zlo_o, _ = _wing_surface_z(bvh, px_o, py_o)
+            lip_verts.append((px, py, z_bot - 0.003))
+            lip_verts.append((px_o, py_o, zlo_o - 0.003))
+
+        for i in range(n_seg):
+            ni = (i + 1) % n_seg
+            ang_mid = math.tau * (i + 0.5) / n_seg
+            px_m = cx + rad * math.cos(ang_mid)
+            py_m = cy + rad * math.sin(ang_mid)
+            # Leave opening on inboard side where leg retract trough joins circular bay
+            in_trough_gap = (
+                (sign > 0 and px_m < cx - 0.16 and 1.47 < py_m < 1.72)
+                or (sign < 0 and px_m > cx + 0.16 and 1.47 < py_m < 1.72)
+            )
+            a0, a1 = 2 * i, 2 * i + 1
+            b0, b1 = 2 * ni, 2 * ni + 1
+            if not in_trough_gap:
+                # Normals facing INWARD into the wheel bay
+                liner_faces.append((a0, a1, b1, b0))
+                lip_faces.append((a0, b0, b1, a1))
+
+        # Roof fan (facing downward -Z into the open bay)
+        roof_idx_start = len(liner_verts)
+        liner_verts.append((cx, cy, bay_roof_z + 0.012))  # gentle dome center
+        for v in roof_verts:
+            liner_verts.append(v)
+        for i in range(n_seg):
+            ni = (i + 1) % n_seg
+            liner_faces.append((roof_idx_start, roof_idx_start + 1 + ni, roof_idx_start + 1 + i))
+
+        well_parts.append(mesh_object(f"WheelWellLiner_{sfx}", liner_verts, liner_faces, exterior, mats["wheel_well"], smooth=True))
+        well_parts.append(mesh_object(f"WheelWellRim_{sfx}", lip_verts, lip_faces, exterior, mats["wheel_well_rib"], smooth=False))
+
+        # 3. Recessed inboard leg retract trough box (roof + front wall + rear spar wall)
+        #    Strictly recessed UPWARD from zlo into the wing!
+        t_x0, t_x1 = sign * 0.64, sign * 1.36
+        t_y0_a, t_y0_b = 1.40, 1.60
+        t_y1_a, t_y1_b = 1.50, 1.70
+        corners_2d = [(t_x0, t_y0_a), (t_x1, t_y1_a), (t_x1, t_y1_b), (t_x0, t_y0_b)]
+        if sign < 0:
+            corners_2d = list(reversed(corners_2d))
+        tb_v, tt_v = [], []
+        for px, py in corners_2d:
+            zlo, zhi = _wing_surface_z(bvh, px, py)
+            tb_v.append((px, py, zlo - 0.002))
+            tt_v.append((px, py, min(zhi - 0.080, zlo + 0.135)))
+        t_verts = tb_v + tt_v
+        # Roof + front + rear + inboard end wall (skip outboard opening into circular bay!)
+        t_faces = [
+            (7, 6, 5, 4),  # roof facing -Z
+            (0, 4, 5, 1),  # side 0-1
+            (2, 6, 7, 3),  # side 2-3
+        ]
+        # Close inboard end wall only (at |x|=0.64)
+        if sign > 0:
+            t_faces.append((3, 7, 4, 0))
+        else:
+            t_faces.append((1, 5, 6, 2))
+        well_parts.append(mesh_object(f"WheelWellTrough_{sfx}", t_verts, t_faces, exterior, mats["wheel_well"], smooth=False))
+
+        # Flanged rim collar along front, rear & inboard edges of the leg trough (hides cut sawtooth cleanly!)
+        tl_v = []
+        tl_f = []
+        pad_y = 0.042
+        pad_x = 0.032
+        t_inner = [(t_x0, t_y0_a), (t_x1, t_y1_a), (t_x1, t_y1_b), (t_x0, t_y0_b)]
+        t_outer = [
+            (t_x0 - sign * pad_x, t_y0_a - pad_y),
+            (t_x1, t_y1_a - pad_y),
+            (t_x1, t_y1_b + pad_y),
+            (t_x0 - sign * pad_x, t_y0_b + pad_y),
+        ]
+        for (ix, iy), (ox, oy) in zip(t_inner, t_outer):
+            zi, _ = _wing_surface_z(bvh, ix, iy)
+            zo, _ = _wing_surface_z(bvh, ox, oy)
+            tl_v.append((ix, iy, zi - 0.004))
+            tl_v.append((ox, oy, zo - 0.004))
+        # Front lip (0-1), rear lip (2-3), inboard lip (3-0)
+        for ea, eb in ((0, 1), (2, 3), (3, 0)):
+            tl_f.append((2 * ea, 2 * eb, 2 * eb + 1, 2 * ea + 1))
+        well_parts.append(mesh_object(f"WheelWellTroughRim_{sfx}", tl_v, tl_f, exterior, mats["wheel_well_rib"], smooth=False))
+
+        # 4. Structural chordwise wing ribs inside circular bay roof (3 pressed alloy ribs + flanges)
+        for rx_off in (-0.13, 0.0, 0.13):
+            rx = cx + sign * rx_off
+            half_chord_rib = math.sqrt(max(0.01, (rad - 0.030) ** 2 - rx_off * rx_off))
+            zlo_r, zhi_r = _wing_surface_z(bvh, rx, cy)
+            z_roof = min(zhi_r - 0.080, zlo_r + 0.150)
+            # Rib sits strictly in the upper half of the bay, well ABOVE zlo_r!
+            well_parts.append(
+                box(
+                    f"WellRib_{sfx}_{rx_off:+.2f}",
+                    (rx, cy, z_roof - 0.018),
+                    (0.012, half_chord_rib * 1.84, 0.032),
+                    exterior,
+                    mats["wheel_well_rib"],
+                )
+            )
+            well_parts.append(
+                box(
+                    f"WellRibCap_{sfx}_{rx_off:+.2f}",
+                    (rx, cy, z_roof - 0.034),
+                    (0.024, half_chord_rib * 1.78, 0.005),
+                    exterior,
+                    mats["wheel_well_rib"],
+                )
+            )
+
+        # 5. Hydraulic retract jack (cylinder barrel + chrome piston rod tucked inside trough roof!)
+        j_a = (sign * 1.24, 1.61, _wing_surface_z(bvh, sign * 1.24, 1.61)[0] + 0.098)
+        j_mid = (sign * 0.94, 1.56, _wing_surface_z(bvh, sign * 0.94, 1.56)[0] + 0.088)
+        j_b = (sign * 0.68, 1.52, _wing_surface_z(bvh, sign * 0.68, 1.52)[0] + 0.072)
+        well_parts.append(cylinder_between(f"RetractJackBody_{sfx}", j_a, j_mid, 0.019, exterior, mats["wheel_well_rib"], vertices=10))
+        well_parts.append(cylinder_between(f"RetractJackRod_{sfx}", j_mid, j_b, 0.010, exterior, mats["chrome"], vertices=10))
+
+        # 6. Twin copper/brass hydraulic lines snaking along aft wall of trough into wheel bay
+        for l_idx, (y_off, z_off) in enumerate(((0.0, 0.085), (0.018, 0.105))):
+            pts = [
+                (sign * 0.68, 1.44 + y_off, _wing_surface_z(bvh, sign * 0.68, 1.44)[0] + z_off),
+                (sign * 1.00, 1.49 + y_off, _wing_surface_z(bvh, sign * 1.00, 1.49)[0] + z_off),
+                (sign * 1.32, 1.52 + y_off, _wing_surface_z(bvh, sign * 1.32, 1.52)[0] + z_off),
+                (sign * 1.54, 1.41 + y_off, _wing_surface_z(bvh, sign * 1.54, 1.41)[0] + z_off + 0.012),
+                (sign * 1.72, 1.56 + y_off, _wing_surface_z(bvh, sign * 1.72, 1.56)[0] + z_off + 0.012),
+            ]
+            well_parts.append(tube_from_points(f"WellHydLine{l_idx}_{sfx}", pts, 0.005, exterior, mats["hydraulic_brass"], resolution=1))
+
+        # 7. Up-lock latch housing inside outer circular bay roof
+        well_parts.append(
+            box(
+                f"WellUplock_{sfx}",
+                (cx + sign * 0.16, cy + 0.03, bay_roof_z - 0.020),
+                (0.050, 0.060, 0.028),
+                exterior,
+                mats["dark"],
+            )
+        )
+
+    return well_parts
+
+
+def build_detailed_tyre_and_hub(
+    suffix: str,
+    sign: float,
+    pivot: Vector,
+    tyre_isls: list[dict],
+    squat: float,
+    mats: dict[str, bpy.types.Material],
+    exterior: bpy.types.Collection,
+) -> list[bpy.types.Object]:
+    """Build a crisp Dunlop 5-groove treaded Spitfire main tyre + 5-spoke magnesium
+    wheel hub, axle cap & inner brake drum in WORLD space matched to MH434's exact
+    wheel bounds (so join_meshes transforms cleanly into GearMain pivot space and
+    preserves exact Z_min = -1.480 m ground contact)."""
+    pts = [p for isl in tyre_isls for p in isl["coords"]]
+    cx = 0.5 * (min(p.x for p in pts) + max(p.x for p in pts))
+    cy = 0.5 * (min(p.y for p in pts) + max(p.y for p in pts))
+    cz = 0.5 * (min(p.z for p in pts) + max(p.z for p in pts)) + squat
+    r_outer = 0.5 * (max(p.z for p in pts) - min(p.z for p in pts))  # ~0.3135 m
+    half_w = 0.5 * (max(p.x for p in pts) - min(p.x for p in pts))   # ~0.095 m
+    r_rim = r_outer * 0.545
+
+    # Build directly in WORLD space (join_meshes converts into GearDoor's pivot local space!)
+    center = Vector((cx, cy, cz))
+    tread_g = 0.0065
+    prof = [
+        (-half_w * 0.72, r_rim, False),
+        (-half_w * 0.88, r_rim + 0.014, False),
+        (-half_w * 0.99, r_rim + 0.058, False),
+        (-half_w * 0.96, r_outer - 0.042, False),
+        (-half_w * 0.78, r_outer - 0.012, True),
+        (-half_w * 0.62, r_outer - 0.003, True),
+        (-half_w * 0.56, r_outer - tread_g, True),
+        (-half_w * 0.50, r_outer - 0.002, True),
+        (-half_w * 0.34, r_outer - 0.001, True),
+        (-half_w * 0.28, r_outer - tread_g, True),
+        (-half_w * 0.22, r_outer, True),
+        (-half_w * 0.06, r_outer, True),
+        (0.0, r_outer - tread_g, True),
+        (half_w * 0.06, r_outer, True),
+        (half_w * 0.22, r_outer, True),
+        (half_w * 0.28, r_outer - tread_g, True),
+        (half_w * 0.34, r_outer - 0.001, True),
+        (half_w * 0.50, r_outer - 0.002, True),
+        (half_w * 0.56, r_outer - tread_g, True),
+        (half_w * 0.62, r_outer - 0.003, True),
+        (half_w * 0.78, r_outer - 0.012, True),
+        (half_w * 0.96, r_outer - 0.042, False),
+        (half_w * 0.99, r_rim + 0.058, False),
+        (half_w * 0.88, r_rim + 0.014, False),
+        (half_w * 0.72, r_rim, False),
+    ]
+    n_rad = 32
+    n_p = len(prof)
+    verts = []
+    for i in range(n_rad):
+        ang = math.tau * i / n_rad
+        ca, sa = math.cos(ang), math.sin(ang)
+        for xo, r, _ in prof:
+            verts.append((center.x + xo, center.y + r * ca, center.z + r * sa))
+    faces = []
+    tread_flags = []
+    for i in range(n_rad):
+        ni = (i + 1) % n_rad
+        for j in range(n_p - 1):
+            a = i * n_p + j
+            b = i * n_p + j + 1
+            c = ni * n_p + j + 1
+            d = ni * n_p + j
+            faces.append((a, b, c, d))
+            tread_flags.append(prof[j][2] and prof[j + 1][2])
+    tyre_obj = mesh_object(f"GearTyreDetailed_{suffix}", verts, faces, exterior, mats["tyre"], smooth=True)
+    tyre_obj.data.materials.append(mats["tyre_tread"])
+    for poly, is_tr in zip(tyre_obj.data.polygons, tread_flags):
+        if is_tr:
+            poly.material_index = 1
+
+    parts: list[bpy.types.Object] = [tyre_obj]
+
+    # Spitfire Mk IX 5-spoke magnesium wheel hub:
+    # Inner barrel + recessed dark backplate + proud 5 cast spokes + central axle cap nut!
+    out_x = center.x + sign * (half_w * 0.62)
+    parts.append(
+        cylinder(
+            f"GearRim_{suffix}",
+            (center.x - sign * (half_w * 0.08), center.y, center.z),
+            r_rim + 0.005,
+            half_w * 1.24,
+            exterior,
+            mats["metal_hub"],
+            axis=(1.0, 0.0, 0.0),
+            vertices=24,
+        )
+    )
+    # Dark recessed hub dish facing OUTBOARD so the 5 cast spokes stand out in relief
+    parts.append(
+        cylinder(
+            f"GearHubRecess_{suffix}",
+            (out_x - sign * 0.018, center.y, center.z),
+            r_rim * 0.84,
+            0.016,
+            exterior,
+            mats["dark"],
+            axis=(1.0, 0.0, 0.0),
+            vertices=20,
+        )
+    )
+    # Outer rim bead ring (keeps hub crisp around spokes)
+    rim_ring_pts = [
+        (out_x - sign * 0.004, center.y + (r_rim * 0.90) * math.cos(math.tau * k / 20), center.z + (r_rim * 0.90) * math.sin(math.tau * k / 20))
+        for k in range(21)
+    ]
+    parts.append(tube_from_points(f"GearRimBead_{suffix}", rim_ring_pts, 0.014, exterior, mats["metal_hub"], resolution=1))
+    # Central axle boss & hex cap nut standing proud of the dish
+    parts.append(
+        cylinder(
+            f"GearAxleCap_{suffix}",
+            (out_x + sign * 0.004, center.y, center.z),
+            0.044,
+            0.036,
+            exterior,
+            mats["metal_strut"],
+            axis=(1.0, 0.0, 0.0),
+            vertices=12,
+        )
+    )
+    # 5 radial cast-magnesium wheel spokes proud of the dark recessed dish
+    for k in range(5):
+        ang = math.tau * k / 5.0
+        sa_v = Vector((out_x + sign * 0.002, center.y + 0.036 * math.cos(ang), center.z + 0.036 * math.sin(ang)))
+        sb_v = Vector((out_x - sign * 0.004, center.y + (r_rim * 0.88) * math.cos(ang), center.z + (r_rim * 0.88) * math.sin(ang)))
+        parts.append(cylinder_between(f"GearSpoke{k}_{suffix}", sa_v, sb_v, 0.016, exterior, mats["metal_hub"], vertices=8))
+    # Inner hydraulic brake drum housing (faces inboard toward oleo fork)
+    in_x = center.x - sign * (half_w * 0.68)
+    parts.append(
+        cylinder(
+            f"GearBrakeDrum_{suffix}",
+            (in_x, center.y, center.z),
+            r_rim * 0.72,
+            0.044,
+            exterior,
+            mats["dark"],
+            axis=(1.0, 0.0, 0.0),
+            vertices=18,
+        )
+    )
+    return parts
+
+
+def build_oleo_hardware(
+    suffix: str,
+    sign: float,
+    pivot: Vector,
+    mats: dict[str, bpy.types.Material],
+    exterior: bpy.types.Collection,
+) -> list[bpy.types.Object]:
+    """Build gleaming chrome oleo lower piston sleeve, rubber dust-wiper seal,
+    articulated torque links (scissor), flexible brake hose with P-clamps, and
+    gear-door standoff brackets directly in WORLD space."""
+    parts: list[bpy.types.Object] = []
+
+    p_top = Vector((sign * 0.612, 1.485, -0.360))
+    p_bot = Vector((sign * 0.732, 1.800, -1.160))
+    axis = (p_bot - p_top).normalized()
+    length = (p_bot - p_top).length
+
+    def along(t: float) -> Vector:
+        return p_top + axis * (t * length)
+
+    aft = Vector((0.0, -1.0, 0.0))
+    aft = (aft - axis * aft.dot(axis)).normalized()
+    out_dir = Vector((sign, 0.0, 0.0))
+    out_dir = (out_dir - axis * out_dir.dot(axis)).normalized()
+
+    # 1. Chrome oleo lower sliding piston (t = 0.68..0.95) + rubber dust-wiper gland collar
+    parts.append(cylinder_between(f"OleoChromePiston_{suffix}", along(0.67), along(0.95), 0.032, exterior, mats["chrome"], vertices=16))
+    parts.append(cylinder_between(f"OleoGlandSeal_{suffix}", along(0.63), along(0.68), 0.043, exterior, mats["dark"], vertices=16))
+
+    # 2. Articulated torque links / scissor assembly on aft face of oleo!
+    lug_hi = along(0.60) + aft * 0.036
+    knuckle = along(0.76) + aft * 0.125
+    lug_lo = along(0.91) + aft * 0.034
+    for side_off in (-0.016, 0.016):
+        off_v = out_dir * side_off
+        parts.append(cylinder_between(f"ScissorUpper_{suffix}_{side_off:+.2f}", lug_hi + off_v, knuckle + off_v, 0.009, exterior, mats["metal_strut"], vertices=8))
+        parts.append(cylinder_between(f"ScissorLower_{suffix}_{side_off:+.2f}", knuckle + off_v, lug_lo + off_v, 0.009, exterior, mats["metal_strut"], vertices=8))
+    for name_k, pt_k in (("ScissorLugHi", lug_hi), ("ScissorKnuckle", knuckle), ("ScissorLugLo", lug_lo)):
+        parts.append(
+            cylinder_between(
+                f"{name_k}_{suffix}",
+                pt_k - out_dir * 0.025,
+                pt_k + out_dir * 0.025,
+                0.0115,
+                exterior,
+                mats["dark"],
+                vertices=10,
+            )
+        )
+
+    # 3. Flexible hydraulic brake hose looping down aft-inboard leg around scissor into inner brake drum
+    in_dir = -out_dir
+    brake_pts = [
+        along(0.06) + aft * 0.040 + in_dir * 0.018,
+        along(0.32) + aft * 0.044 + in_dir * 0.022,
+        along(0.58) + aft * 0.048 + in_dir * 0.024,
+        along(0.73) + aft * 0.098 + in_dir * 0.030,
+        along(0.86) + aft * 0.082 + in_dir * 0.022,
+        along(0.95) + aft * 0.035 + out_dir * 0.035,
+        Vector((sign * 0.805, 1.795, -1.165)),
+    ]
+    parts.append(tube_from_points(f"BrakeHose_{suffix}", brake_pts, 0.0068, exterior, mats["dark"], resolution=1))
+    for tc in (0.32, 0.58):
+        pc = along(tc) + aft * 0.044 + in_dir * 0.014
+        parts.append(cylinder_between(f"BrakeClamp_{suffix}_{tc:.2f}", pc - out_dir * 0.014, pc + out_dir * 0.014, 0.012, exterior, mats["metal_strut"], vertices=8))
+    parts.append(cylinder_between(f"BrakeUnion_{suffix}", brake_pts[-2], brake_pts[-1], 0.0095, exterior, mats["hydraulic_brass"], vertices=8))
+
+    # 4. Two crisp aluminum standoff brackets tying the gear fairing door to the upper leg
+    for td in (0.24, 0.56):
+        pa = along(td)
+        pb = pa + out_dir * 0.055 + Vector((0.0, -0.015, 0.0))
+        parts.append(cylinder_between(f"DoorBracket_{suffix}_{td:.2f}", pa, pb, 0.009, exterior, mats["metal_strut"], vertices=8))
+
+    return parts
 
 
 def main() -> None:
@@ -838,9 +1311,11 @@ def main() -> None:
     build_hinged_surface("Rudder", am_grp["rudder"], 0.20, "rudder")
 
     # --- Static painted airframe (joined into ExteriorStatic, slot 0 = airframe) ---
+    wing_obj = make_mesh_from_islands("Wing", am_grp["wings"], exterior, mats["airframe"], decimate_ratio=0.175, split_angle_deg=28.0)
+    well_hw_parts = carve_and_build_wheel_wells(wing_obj, mats, exterior)
     static_painted = [
-        make_mesh_from_islands("Wing", am_grp["wings"], exterior, mats["airframe"], decimate_ratio=0.20, split_angle_deg=28.0),
-        make_mesh_from_islands("Tailplane", am_grp["tailplane"], exterior, mats["airframe"], decimate_ratio=0.13, split_angle_deg=28.0),
+        wing_obj,
+        make_mesh_from_islands("Tailplane", am_grp["tailplane"], exterior, mats["airframe"], decimate_ratio=0.11, split_angle_deg=28.0),
         make_mesh_from_islands("Fin", am_grp["fin"], exterior, mats["airframe"], decimate_ratio=0.22, split_angle_deg=32.0),
         make_mesh_from_islands("WingFillets", am_grp["fillets"], exterior, mats["airframe"], decimate_ratio=0.40, split_angle_deg=45.0),
         make_mesh_from_islands("PaintedDetails", am_grp["details_painted"], exterior, mats["airframe"], decimate_ratio=0.65, split_angle_deg=38.0),
@@ -849,7 +1324,7 @@ def main() -> None:
     exterior_static = join_meshes("ExteriorStatic", static_painted, exterior)
 
     # --- Static unpainted exterior hardware (separate mesh so LOD1/2 keeps clean materials) ---
-    hardware_parts = []
+    hardware_parts = list(well_hw_parts)
     if bfp_grp["spinner_back"]:
         hardware_parts.append(make_mesh_from_islands("SpinnerBack", bfp_grp["spinner_back"], exterior, mats["dark"], split_angle_deg=42.0))
     if bfp_grp["exhaust_pipes"]:
@@ -912,7 +1387,7 @@ def main() -> None:
     if inner_sight_glass:
         legacy_frame_parts.append(make_mesh_from_islands("ExtSightGlass", inner_sight_glass, exterior, mats["glass"], split_angle_deg=45.0))
     if bfp_grp["cockpit_interior_ext"]:
-        legacy_frame_parts.append(make_mesh_from_islands("ExtCockpitTub", bfp_grp["cockpit_interior_ext"], exterior, mats["interior"], decimate_ratio=0.70, split_angle_deg=45.0))
+        legacy_frame_parts.append(make_mesh_from_islands("ExtCockpitTub", bfp_grp["cockpit_interior_ext"], exterior, mats["interior"], decimate_ratio=0.55, split_angle_deg=45.0))
     if bfp_grp["cockpit_leather"]:
         legacy_frame_parts.append(make_mesh_from_islands("ExtCockpitSeat", bfp_grp["cockpit_leather"], exterior, mats["leather"], split_angle_deg=45.0))
     if bfp_grp["cockpit_dark"]:
@@ -944,16 +1419,10 @@ def main() -> None:
             parts.append(make_mesh_from_islands(
                 f"GearDoor{suffix}", am_grp[f"gear_door_{side}"], exterior, mats["airframe"], pivot=pivot, split_angle_deg=42.0
             ))
-        # Tyre
-        parts.append(make_mesh_from_islands(
-            f"GearTyre{suffix}", bfp_grp[f"gear_main_{side}_tyre"], exterior, mats["tyre"],
-            pivot=pivot, decimate_ratio=0.28, split_angle_deg=45.0, z_shift=squat,
-        ))
-        # Hub & spokes
-        parts.append(make_mesh_from_islands(
-            f"GearHub{suffix}", bfp_grp[f"gear_main_{side}_hub"], exterior, mats["metal_hub"],
-            pivot=pivot, decimate_ratio=0.65, split_angle_deg=42.0, z_shift=squat,
-        ))
+        # High-detail Dunlop 5-groove treaded tyre + 5-spoke magnesium wheel hub & brake drum
+        parts.extend(
+            build_detailed_tyre_and_hub(suffix, sign, pivot, bfp_grp[f"gear_main_{side}_tyre"], squat, mats, exterior)
+        )
         # Struts (compress lower end smoothly into oleo)
         strut_obj = make_mesh_from_islands(
             f"GearStrut{suffix}", strut_isls, exterior, mats["metal_strut"],
@@ -965,17 +1434,8 @@ def main() -> None:
                 v.co.z += squat * min(1.0, (-0.55 - v.co.z) / 0.35)
         strut_obj.data.update()
         parts.append(strut_obj)
-        # Dark brake line / torsion link
-        if bfp_grp[f"gear_main_{side}_dark"]:
-            dark_obj = make_mesh_from_islands(
-                f"GearBrakeLine{suffix}", bfp_grp[f"gear_main_{side}_dark"], exterior, mats["dark"],
-                pivot=pivot, split_angle_deg=42.0,
-            )
-            for v in dark_obj.data.vertices:
-                if v.co.z < -0.55:
-                    v.co.z += squat * min(1.0, (-0.55 - v.co.z) / 0.35)
-            dark_obj.data.update()
-            parts.append(dark_obj)
+        # Chrome oleo piston, torque links (scissor), flexible brake hose, clamps & door brackets
+        parts.extend(build_oleo_hardware(suffix, sign, pivot, mats, exterior))
 
         assembly = join_meshes(f"GearAssembly{suffix}", parts, exterior)
         parent_keep(assembly, gear_empty)
