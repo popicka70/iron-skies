@@ -45,6 +45,10 @@ width_m = 257.500
 height_m = 34.2 # gate-tower lantern apex above the sampled grade (round 2).
 model = "nesvizh-castle"
 model_heading_deg = 90 # +X east: the ensemble axis runs west (gate) to east (palace).
+# Round 3: the circuit ring straddles ~15 m of relief (the pond shore sits
+# low at the south-west corner), so the single-contact placement floated the
+# apron slab. Seat the grade at the highest ring sample and skirt the gap.
+ground_fit = "max_skirt"
 
 [[landmark]]
 id = "grodno-fara-vitauta"

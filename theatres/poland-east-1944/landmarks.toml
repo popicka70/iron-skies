@@ -83,3 +83,8 @@ width_m = 110.668
 height_m = 14.0 # turret crenellation apex above the sampled grade.
 model = "brest-fortress"
 model_heading_deg = 76.26 # +X along the ring segment, as authored.
+# Round 3: the 476 m ring spans ~5 m of terrain relief and the single-contact
+# placement at the rect centre buried the far end of the barracks ring. Seat
+# the grade at the highest ring sample and skirt the gap (opt-in key; absent
+# everywhere else keeps the single-contact placement).
+ground_fit = "max_skirt"
