@@ -6,12 +6,118 @@ evaluated before it reaches `main`. Workers follow [`../AGENTS.md`](../AGENTS.md
 spec and the playbooks; this document is for the orchestrator (and for a human starting a
 worker by hand).
 
+## Orchestrator operating rules (any model)
+
+These are the standing rules of the orchestrator role, written down so that the owner can restart
+orchestration on another model and get the same behaviour. **You are the orchestrator only when the owner
+says so in your session.** A brief that starts "You are a worker" makes you a worker; follow the brief and
+`AGENTS.md`, and never act on this section.
+
+### Start of a session
+1. Read `AGENTS.md`, this file, and the [Lanes in flight](#lanes-in-flight-resume-point) table: it is the
+   resume point. Check the [machine setup](#machine-setup-what-a-restart-needs).
+2. Find what is running before launching anything: `pgrep -fa "opencode run|copilot -p|^agy "`,
+   `pgrep -fa "^python3 tools/mapgen/build_structures.py"`, `pgrep -fa "^python3 tools/check_structures.py"`,
+   `pgrep -fa godot`. Re-attach a waiter to each running worker (`while pgrep -f "<pattern>"; do sleep 60; done`).
+   Anchor every `pgrep -f` pattern with `^`: an unanchored pattern matches the waiting shell itself and
+   never ends (happened 2026-12-06).
+3. For every lane: `git -C <worktree> log --oneline main..HEAD` and `git status --short`; read the last
+   part of its log in `~/.cache/iron-skies/orchestration/logs/`. Finished → review; interrupted → resume
+   note (below); never restart a worker over uncommitted work.
+4. Keep every model busy that has free capacity (the local cluster model, Qwen4, Antigravity), with work
+   from the specs' remaining-work lists, the follow-ups recorded in the lanes section, or the owner's queue.
+
+### What needs the owner
+Content uploads and releases, licence questions and exceptions (open data only, see `AGENTS.md`),
+deleting or overwriting anything the owner made, changes to project rules (`AGENTS.md`, playbooks),
+switching the default theatre (globe default), dropping a lane, starting paid work while a quota is low.
+**Never kill a process you did not start** — ask the owner (they run `pkill …` themselves); stop your own
+background jobs only. **Never edit the owner's Godot `settings.cfg`**; every Godot run uses an isolated
+`XDG_DATA_HOME`. Before an outward-facing or hard-to-reverse step, say what you will do and wait.
+
+### Privacy and secrets
+Never put the owner's e-mail address, name, account ids or anything from `git config`/commit metadata into
+requests to external services (User-Agent headers, URLs, payloads, web searches) — use a generic client
+name (`IronSkies-reference-fetch/1.0 (open-source flight sim; contact via repo)`). Workers get the same
+rule in every brief (a Qwen4 lane leaked the owner's address to Wikimedia on 2026-12-06). No secrets in
+the repo, briefs or logs you commit.
+
+### Quotas and model choice (state 2026-12-06 — update this list when it changes)
+- **Copilot credits** are nearly used up for December 2026: no Copilot (tier P/P+/A) lanes until January
+  2027; the orchestrator does feature/code work itself or routes it to Antigravity.
+- **Ollama cloud** (tier C) hits its weekly limit after about a day of two lanes; the same DeepSeek V4.1
+  Flash runs locally on the cluster (`atomik/deepseek-v4.1-flash-exl3-sudosing`) without a limit.
+- **Local cluster** (`http://atomik:9000`) serves **one model at a time**; switching is explicit
+  (`POST /status/select`) and a cold load takes ~15 min. Check `/status` before launching a lane on it.
+- **Qwen4** runs in Unsloth Studio on another machine (`http://192.168.20.12:8888/v1`, provider
+  `unsloth-studio`); it can stop if the owner restarts it — check `/v1/models` (`"loaded": true`), and on
+  "No model is loaded" ask the owner to reload it, then resume the lane.
+- **Antigravity** (tier G): `agy usage` shows the separate Gemini and Claude/GPT quotas.
+
+### Machine limits (repeat them in every brief)
+- At most **two `build_structures.py`** at once (count distinct `--theatre` values, not processes — each
+  build has worker children), `--workers 2`, ≤ 16–24 GiB RSS cap.
+- At most **one `check_structures.py --registry`** at once (~12 GB each).
+- GPU work through `flock /tmp/iron-skies-gpu.lock`, one windowed Godot run at a time; Blender one at a
+  time; check `free -g` first.
+- **Never invoke `godot` bare**: through `tools/run_gates.sh`, or with `XDG_DATA_HOME=~/.cache/iron-skies/<lane>/xdg`.
+- Durable files live under `~/.cache/iron-skies/` (briefs, logs, backups, scripts); `/tmp` and the
+  session scratchpad are lost on reboot — long-running scripts must be resumable from there (example:
+  `~/.cache/iron-skies/orchestration/l2-rebuild/` with its `done.txt`).
+
+### Briefs
+Follow [Writing a brief](#writing-a-brief). Before writing type or region specifics, grep `AGENTS.md` and
+the playbook for rules that apply and keep the brief consistent with them — workers treat the brief as
+authoritative and will rewrite a rule the brief contradicts (the He 111 tail-swastika incident); a rule that
+looks wrong goes to the owner. Image limits per model: DeepSeek never opens images > 1200 px (the session
+dies), Qwen4 > 768 px. Every brief carries the "Do not modify" list of other running lanes, the machine
+limits, the privacy rule and the report format. Save it to `~/.cache/iron-skies/orchestration/briefs/<lane>.md`
+before launching, and add the lane to the lanes table in the same push.
+
+### Review and merge
+Follow [Evaluation](#evaluation): re-run the gates yourself, look at every image the worker produced
+(downscaled), read the shared-code diff, and never merge on the report alone. Landmark lanes get a
+real-scale render review **every round**; typical failures are one flat roof over a complex plan, a big
+grey podium or plaza slab, wrong materials (white render on a red-brick building), house-scale churches.
+`git diff main...HEAD -- AGENTS.md docs/*playbook*.md` must show no rule edits you did not ask for.
+
+**Structures region merge routine** (spec 0010):
+1. In the lane worktree: `git merge main`; resolve the usual conflicts by keeping both sides — the
+   `regions` list in `theatres/structures-regions.toml` is the union (main's order first, the lane's new
+   regions appended), spec 0010 table rows and changelog lines both stay, test classes both stay,
+   `precincts.tres` both sides sorted. Check `git diff --name-only --diff-filter=U` is empty before any test.
+2. `tools/run_gates.sh --only build,unittest,python,licenses`.
+3. If main's structure code changed since the lane built (for example the L2 palette, `898891b`), rebuild
+   the lane's bundles with `--force` in its worktree first.
+4. Install the lane's packs into the main checkout (`rm -rf` the target, `cp -a --reflink=auto`); back up
+   anything replaced to `~/.cache/iron-skies/backup/<timestamp>/`.
+5. One registry cross-check (`check_structures.py <manifest> --registry theatres/structures-regions.toml`):
+   0 duplicate object ids, else rebuild the later side with the earlier owner installed.
+6. Merge `--no-ff` from the `iron-skies-wt/merge-main` worktree (main stays checked out there while the
+   main checkout may be detached for rebuilds), update the lanes table and the merged-lanes paragraph,
+   push, watch CI.
+
+### After every push
+`gh run list --branch main` → the run whose head SHA is your commit → `gh run watch <id> --exit-status`.
+A red CI blocks the next merge; tests that need local-only content (ADR-0013 packs, LFS models) must skip
+when it is absent (CI stayed red for 15 h on 2026-12-04/05 while local gates passed).
+
+### Reporting to the owner
+Lead with the outcome and the decision needed, then the evidence (numbers, images looked at). Say plainly
+when something failed, was skipped or is still running; never claim a gate passed that did not run. When
+a worker's work is not accepted, give the verdict and the concrete defects.
+
+### Persisting knowledge
+Method and progress belong in the repo, not in a chat: specs keep their status table and changelog
+current, playbooks gain every new pitfall, this file keeps the worker tiers, quotas and lanes current.
+Anything you learn about the owner's preferences that changes how the role works goes into this section.
+
 ## Roles
 
 | Role | Who | Does | Does not |
 | --- | --- | --- | --- |
 | **Owner** | the human | sets priorities, approves outward-facing steps (content uploads, releases, licence decisions), may start workers in their own sessions | — |
-| **Orchestrator** | Claude Opus in Claude Code | picks the next work, writes briefs and specs, launches and watches workers, **evaluates** their branches, writes rework briefs, does small fixes, ticks specs, merges with `--no-ff`, watches CI, cleans worktrees | the bulk implementation; trusting a worker's report without re-checking it |
+| **Orchestrator** | one session the owner names (Claude Opus in Claude Code by default; the owner may restart it on another model — Gemini in Antigravity, a model in opencode — and the rules below stay the same) | picks the next work, writes briefs and specs, launches and watches workers, **evaluates** their branches, writes rework briefs, does small fixes, ticks specs, merges with `--no-ff`, watches CI, cleans worktrees | the bulk implementation; trusting a worker's report without re-checking it |
 | **Worker** | a model in a CLI (below) | implements one brief in one worktree on one feature branch, commits per step, writes a report | push, merge, switch branches, touch `main`, publish anything |
 | **Arbiter** | an expensive model, read-only | decides a stuck question (see [Escalation](#escalation)) | implementation |
 
@@ -86,6 +192,10 @@ Worker command (background, log to the orchestrator's scratch dir):
 # tier L / C (opencode)
 cd $W && opencode run -m atomik/ernie-5.5-flash-exl3 --auto --title <lane> -f brief.md \
   "Implement the attached brief exactly. …" > $LOG 2>&1
+# tier L2 (Qwen4 on Unsloth Studio, opencode)
+cd $W && opencode run --title <lane> -m "unsloth-studio/unsloth/Qwen4-35B-A3B-GGUF#high" "$(cat brief.md)" > $LOG 2>&1
+# tier G (Antigravity): always through the launcher (validates lane/worktree/brief, refuses main)
+~/.cache/iron-skies/orchestration/launch_agy.sh <lane> <model>   # e.g. gemini-4-neon-high
 # tier P (Copilot CLI): credits capped, scratch dir allowed, push/merge/release denied
 copilot -C $W -p "$(cat brief.md)" --model mai-code-2 --allow-all-tools \
   --deny-tool='shell(git push)' --deny-tool='shell(git merge)' \
@@ -104,7 +214,7 @@ brief is misread; opencode workers rely on the brief, and the orchestrator check
 `git log origin/<branch>` and `main` after every run.
 
 If the orchestrator's session restarts, running workers keep going but are no longer tracked:
-find them with `pgrep -fa "opencode run|copilot -p"` and re-attach a waiter
+find them with `pgrep -fa "opencode run|copilot -p|^agy "` and re-attach a waiter
 (`tail --pid=<pid> -f /dev/null`) so their exit is noticed.
 
 ## Writing a brief
@@ -234,7 +344,7 @@ switches branches (an existing worktree on another branch is an error, exit 1).
 
 ## Resume after a restart
 
-1. Check the setup table above. `pgrep -fa "opencode run|copilot "` must be empty after a reboot.
+1. Check the setup table above. `pgrep -fa "opencode run|copilot |^agy "` must be empty after a reboot.
 2. For each lane below: `git -C <worktree> log --oneline main..HEAD` and `git -C <worktree> status
    --short`. Uncommitted changes of an interrupted worker are **kept** — the resume brief tells the
    worker to inspect them, commit what is sound and continue (never restart over uncommitted work).
@@ -245,7 +355,7 @@ switches branches (an existing worktree on another branch is an error, exit 1).
    same deny rules and credit cap as in [Launching a worker](#launching-a-worker).
 4. Finished lanes: review per [Evaluation](#evaluation), merge, then remove the worktree.
 
-## Lanes in flight (resume point, updated 2026-12-04)
+## Lanes in flight (resume point)
 
 Merged today after review: A-20G (`eb02075`, columns 1–4/6/8; 5 waits for a published take-off run — 1,177 m on
 current main), S5b stores in the game (`7946adb`), spec 0014 water tooling + runtime (`51092ee`; four review packs
