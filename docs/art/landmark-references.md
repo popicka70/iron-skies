@@ -1078,7 +1078,12 @@ the war and the church stood until 1961, so the 1937 photograph shows the
 windows between pilaster buttresses, polygonal apse, single tall west
 tower with a pointed spire and finial cross. The 1891 postcard shows the
 earlier Baroque form (domed tower, curved façade) and is used only to
-confirm what the rebuild changed; the 1795 engraving likewise.
+confirm what the rebuild changed; the 1795 engraving is a ruin view
+(ivied bell-tower, "Vüe de l'Eglise Cté de Grodno") and is context only.
+The batch brief described the church as "Baroque form with twin front
+towers"; no open-licence source consulted shows twin front towers (the
+1891 postcard has a single domed tower, the 1937 photograph a single
+spired one), so the photographs govern the 1944 state.
 
 Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
 347 / 195 / 115 triangles, 45,324 bytes, no textures, plan IoU 0.996 (the
