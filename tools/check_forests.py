@@ -35,6 +35,11 @@ def digest_bundle(directory: Path, manifest: dict) -> str:
     canopy = directory / manifest.get("canopyFile", "canopy.png.bin")
     if canopy.exists():
         digest.update(canopy.read_bytes())
+    east_file = manifest.get("canopyEastFile")
+    if east_file:
+        east_path = directory / east_file
+        if east_path.exists():
+            digest.update(east_path.read_bytes())
     return digest.hexdigest()
 
 
@@ -105,12 +110,35 @@ def check(manifest_path: Path, digest: bool) -> int:
     else:
         from PIL import Image
 
-        image = Image.open(canopy)
-        resolution = int(manifest.get("canopyResolution", 0))
-        if resolution and image.size != (resolution, resolution):
-            problems.append(f"canopy {image.size} != {resolution}x{resolution}")
-        if image.mode != "RGB":
-            problems.append(f"canopy mode {image.mode}, expected RGB")
+        with Image.open(canopy) as image:
+            resolution = int(manifest.get("canopyResolution", 0))
+            if resolution and image.size != (resolution, resolution):
+                problems.append(f"canopy {image.size} != {resolution}x{resolution}")
+            if image.mode != "RGB":
+                problems.append(f"canopy mode {image.mode}, expected RGB")
+
+    east_file = manifest.get("canopyEastFile")
+    if east_file:
+        east_path = directory / east_file
+        if not east_path.exists():
+            problems.append(f"east canopy image missing: {east_file}")
+        else:
+            from PIL import Image
+
+            with Image.open(east_path) as east_image:
+                east_res = manifest.get("canopyEastResolution")
+                if isinstance(east_res, list) and len(east_res) == 2:
+                    expected_size = (int(east_res[0]), int(east_res[1]))
+                    if east_image.size != expected_size:
+                        problems.append(
+                            f"east canopy {east_image.size} != {expected_size}")
+                if east_image.mode != "RGB":
+                    problems.append(
+                        f"east canopy mode {east_image.mode}, expected RGB")
+        east_rect = manifest.get("canopyEastRect")
+        if not (isinstance(east_rect, list) and len(east_rect) == 4
+                and float(east_rect[2]) > 0 and float(east_rect[3]) > 0):
+            problems.append(f"invalid canopyEastRect: {east_rect!r}")
 
     if problems:
         print(f"FAIL {manifest_path}: {len(problems)} problem(s)")
