@@ -1104,10 +1104,16 @@ that point finds the Textile Workers' Palace (`way/29125028`) to the
 south-west and the Trades Unions House (`way/29125004`) to the north-east,
 the two buildings harodnia.com's postwar-Grodno article says the church
 stood between; heading 21° follows that block axis, tower at the
-south-west market-square end. Plan and heights are reasoned estimates
-stated in the toml comment (36 × 18 m, apex 34 m): an 8 m square west tower
-with octagonal spire, a ~22 m nave with steep gable and crossing gable, a
-five-facet east apse.
+south-west market-square end. Plan and heights are cited (round 2): the
+1803 plan reproduced on harodnia.com and the radzima.org/Patlis description
+give the length as 58.6-59.6 m and Asnareuski c. 1800 ~58 × 24 m, so the
+rectangle is 58.6 × 23 m; Asnareuski also records the tower above 40 m
+(before its later dome) in the early 19th century, and the 1937 photograph's
+tower-to-ridge proportions match a 40 m apex against the 20 m nave ridge —
+round 1's reasoned 36 × 18 m / 34 m estimate was too small and is replaced.
+The massing: a 9 m square west tower with a tall octagonal spire, the
+~42 m hall range with steep gable and crossing gable, a five-facet east
+apse.
 
 1944 state: standing and roofed. The 1923-35 Neo-Gothic rebuild (Oskar
 Sonnowski's project, after the 1892-era form) was the last change before
@@ -1121,12 +1127,16 @@ confirm what the rebuild changed; the 1795 engraving is a ruin view
 The batch brief described the church as "Baroque form with twin front
 towers"; no open-licence source consulted shows twin front towers (the
 1891 postcard has a single domed tower, the 1937 photograph a single
-spired one), so the photographs govern the 1944 state.
+spired one), so the photographs govern the 1944 state and the discrepancy
+is flagged in the round-2 report. Round 2 also corrects the scale (58.6 ×
+23 m, apex 40 m, above) and sinks the paved-square apron below the sampled
+grade so the plot fills the plan but never reads as a slab.
 
 Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
-347 / 195 / 115 triangles, 45,324 bytes, no textures, plan IoU 0.996 (the
-paved-square apron fills the rectangle), mesh centroid delta
-(−0.026, −0.067) m; base-to-apex −3.0 → 34.0 m (finial cross).
+635 / 275 / 115 triangles, 65,292 bytes, no textures, plan IoU 0.9662 (the
+sunk paved-square apron fills the rectangle; the church plan itself stops
+short of the rectangle's east edge), mesh centroid delta
+(−0.011, −0.028) m; base-to-apex −3.0 → 40.0 m (finial cross).
 
 Shape/colour photographs consulted (per-file list below):
 

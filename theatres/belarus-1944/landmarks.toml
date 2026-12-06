@@ -56,17 +56,21 @@ source = "manual"
 # trace. Position: the wiki coordinates 53 deg 40 min 43 s N, 23 deg 49 min
 # 43 s E. The 1944 state is the post-1923-35 Neo-Gothic rebuild (Oskar
 # Sonnowski's project), as the public-domain 1937 H. Poddebki photograph
-# shows; plan and heights are reasoned estimates from that photograph:
-# ~36 m overall (8 m square west tower, ~22 m nave, five-facet apse),
-# 18 m wide, spire-and-cross apex ~34 m (no cited measurement source).
+# shows. Dimensions cited (round 2): length 58.6 m — the 1803 plan on
+# harodnia.com and the radzima.org/Patlis description give 58.6-59.6 m,
+# Asnareuski c. 1800 ~58 x 24 m; width ~23 m; tower apex ~40 m — Asnareuski
+# records the tower above 40 m (before its later dome) in the early 19th
+# century and the 1937 photograph's tower-to-ridge proportions match. One
+# west tower with a pointed spire (the brief's "twin front towers" is
+# unsupported by any open-licence source; see the references doc).
 # Heading 21 deg: the church axis along the Textile Workers' Palace -
 # Trades Unions House block it stood between (harodnia.com postwar Grodno),
 # tower at the south-west market-square end.
 lat = 53.678610
 lon = 23.828610
 heading_deg = 21.0
-length_m = 36.0
-width_m = 18.0
-height_m = 34.0 # spire-and-cross apex; reasoned estimate, see comment.
+length_m = 58.6
+width_m = 23.0
+height_m = 40.0 # spire-and-cross apex, per the cited sources above.
 model = "grodno-fara-vitauta"
 model_heading_deg = 21.0 # +X along the church axis, tower at -X.
