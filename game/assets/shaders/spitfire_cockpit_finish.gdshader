@@ -1,8 +1,10 @@
 shader_type spatial;
 
 // Dedicated showcase cockpit finish shader for Spitfire LF Mk IX.
-// Smooth continuous multi-octave wrinkle enamel, contact-AO grime, and subtle
-// worn-edge metallic patina without blocky hash speckle.
+// Smooth continuous multi-octave wrinkle enamel, per-zone operational grime
+// (footwell/pedal mud & boot-scuffing, side-console oily patina, hand-rubbed
+// controls), brushed bare metal variation, and realistic contact-AO crevices
+// without uniform satin CG metal or blocky hash speckle.
 
 uniform vec3 paint : source_color;
 uniform vec3 wear : source_color;
@@ -11,7 +13,9 @@ uniform float metalness = 0.12;
 uniform float wrinkle = 0.25;
 uniform float grain_scale = 520.0;
 uniform float wear_amount = 0.35;
+uniform float grime_strength = 0.45;
 uniform float weave = 0.0;
+uniform float brushed = 0.0;
 
 varying vec3 local_pos;
 
@@ -45,15 +49,31 @@ void vertex() {
 }
 
 void fragment() {
-	float ao = clamp(UV2.x, 0.25, 1.0);
-	float grime = 1.0 - smoothstep(0.42, 0.88, ao);
+	float ao = clamp(UV2.x, 0.22, 1.0);
+	float grime = 1.0 - smoothstep(0.40, 0.90, ao);
 	AO = ao;
 
-	// Macro tonal variation across painted panels & hand-rubbed regions
-	float macro = vnoise(local_pos * 18.0) * 0.65 + vnoise(local_pos * 52.0) * 0.35;
-	float tonal = (macro - 0.5) * 0.14;
+	// Godot cockpit local frame: X = starboard (+right), Y = up, Z = aft (-Z forward).
+	// Spatially authentic operational wear zones:
+	// - Footwell / pedals / stirrups / heel treads (Y < 0.14): boot scuffing & airfield mud/dust!
+	// - Side consoles (|X| > 0.20, Y < 0.48): oily hand grime in corners & rubbed brackets!
+	float footwell_zone = 1.0 - smoothstep(-0.02, 0.18, local_pos.y);
+	float console_zone = smoothstep(0.18, 0.30, abs(local_pos.x)) * (1.0 - smoothstep(0.42, 0.54, local_pos.y));
 
-	// Smooth 2-octave fine pebble / crackle enamel micro-texture
+	// Multi-scale organic patina & oily blotch noise
+	float macro = vnoise(local_pos * 14.0) * 0.60 + vnoise(local_pos * 44.0) * 0.40;
+	float oil_mottle = vnoise(local_pos * 28.0 + vec3(7.1, 3.4, 11.2));
+	float tonal = (macro - 0.5) * 0.20;
+
+	// Optional fine directional machined/brushed grain on bare steel, brass & fasteners
+	float brush_g = 0.0;
+	if (brushed > 0.01) {
+		float b1 = vnoise(vec3(local_pos.x * 240.0, local_pos.y * 42.0, local_pos.z * 240.0));
+		float b2 = vnoise(vec3(local_pos.x * 48.0, local_pos.y * 260.0, local_pos.z * 48.0));
+		brush_g = ((b1 * 0.55 + b2 * 0.45) - 0.5) * brushed;
+	}
+
+	// Smooth 2-octave fine pebble / crackle enamel / rubber micro-texture
 	vec3 p = local_pos * grain_scale;
 	float pix = max(length(dFdx(p)), length(dFdy(p)));
 	float cov = 1.0 - smoothstep(0.55, 1.65, pix);
@@ -68,24 +88,51 @@ void fragment() {
 		cloth = wx * weave * cov;
 	}
 
-	// Physically plausible edge wear: only on exposed high-AO areas + continuous FBM mask
-	float exposed = smoothstep(0.84, 0.99, ao);
-	float scuff_noise = vnoise(local_pos * 64.0) * 0.6 + vnoise(local_pos * 180.0) * 0.4;
-	float edge_rub = smoothstep(0.74, 0.92, scuff_noise) * exposed * wear_amount;
-
-	vec3 base_col = paint * (1.0 + tonal - 0.30 * grime + (wrinkle * pebble * 0.42 + cloth * 0.16) * cov);
-	// Warm oily dark tint inside deep corners
-	base_col = mix(base_col, base_col * vec3(0.76, 0.74, 0.68), grime * 0.45);
-	ALBEDO = mix(base_col, wear, edge_rub * 0.68);
-	ROUGHNESS = clamp(
-		roughness + 0.14 * wrinkle * pebble * cov + 0.08 * (macro - 0.5) - 0.22 * edge_rub - 0.06 * grime,
-		0.18, 0.96
+	// Physically plausible edge & boot-scuff wear: crisp fine micro-scratches only on
+	// truly exposed corners/edges and footboard heel tracks (no blotchy cow-spots on flat panels!)
+	float exposed = smoothstep(0.87, 0.995, ao);
+	float heel_track = footwell_zone * smoothstep(0.08, 0.13, abs(local_pos.x)) * (1.0 - smoothstep(0.22, 0.27, abs(local_pos.x)));
+	float scuff_fine = vnoise(local_pos * 105.0) * 0.52 + vnoise(local_pos * 270.0) * 0.48;
+	float scuff_patch = smoothstep(0.46, 0.78, vnoise(local_pos * 22.0 + vec3(3.1, 1.7, 5.4)));
+	float edge_thresh = mix(0.75, 0.64, max(heel_track, brushed * 0.65));
+	float edge_rub = clamp(
+		smoothstep(edge_thresh, edge_thresh + 0.15, scuff_fine) * (0.35 + 0.65 * scuff_patch) * exposed * wear_amount
+		* (1.0 + 0.55 * heel_track + 0.20 * console_zone),
+		0.0, 1.0
 	);
-	METALLIC = clamp(mix(metalness, 0.72, edge_rub * 0.75), 0.0, 0.85);
-	SPECULAR = 0.48;
 
-	// Subtle view-space bump from smooth pebble/weave relief
-	float relief = (0.00018 * wrinkle * pebble + 0.00014 * cloth) * cov;
+	// Per-part dirt & oily grease accumulation (heaviest in footwell grooves & side-console crevices!)
+	float dirt_mask = clamp(
+		(grime * (0.68 + 0.50 * oil_mottle) + footwell_zone * 0.28 * smoothstep(0.48, 0.84, oil_mottle)
+		+ console_zone * 0.26 * grime) * grime_strength,
+		0.0, 0.82
+	);
+	vec3 dust_col = vec3(0.22, 0.19, 0.14);    // dried grass/mud airfield boot dust
+	vec3 grease_col = vec3(0.05, 0.045, 0.038); // dark hydraulic oil & grease in console crevices
+
+	vec3 base_col = paint * (1.0 + tonal * 0.75 + brush_g * 0.26 - 0.34 * grime + (wrinkle * pebble * 0.40 + cloth * 0.16) * cov);
+	vec3 grime_tint = mix(grease_col, dust_col, footwell_zone * 0.70);
+	base_col = mix(base_col, grime_tint, dirt_mask * 0.60);
+
+	ALBEDO = mix(base_col, wear, edge_rub * 0.68);
+
+	// Rich roughness breakup: matte dusty grime vs satin paint vs polished boot/hand-rubbed metal!
+	float rough_var = roughness
+		+ 0.14 * wrinkle * pebble * cov
+		+ 0.13 * (macro - 0.5)
+		+ 0.16 * brush_g
+		+ 0.24 * dirt_mask * footwell_zone
+		- 0.10 * dirt_mask * console_zone  // oily console grime slightly glossier
+		- 0.28 * edge_rub;
+	ROUGHNESS = clamp(rough_var, 0.16, 0.96);
+
+	// Bare metal stays metallic on scuffed high points, drops metallic where covered by mud/dust!
+	float met_base = metalness * (1.0 - dirt_mask * 0.72);
+	METALLIC = clamp(mix(met_base, max(metalness, 0.82), edge_rub * 0.80), 0.0, 0.92);
+	SPECULAR = 0.50;
+
+	// Subtle view-space micro-bump from pebble enamel, cloth weave & brushed machining
+	float relief = (0.00018 * wrinkle * pebble + 0.00014 * cloth + 0.00009 * brush_g) * cov;
 	vec3 a = dFdx(VERTEX);
 	vec3 b = dFdy(VERTEX);
 	vec3 n = normalize(NORMAL);
