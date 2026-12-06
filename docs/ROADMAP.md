@@ -177,8 +177,13 @@ continuous streaming.
       Spitfire, B-24, Bf 109 G — still cartoonish). Re-audit every type against its blueprints (spec 0006/0011
       geometry gates), fix the shapes, then a texture-led photoreal pass (PBR materials, panel lines, rivets,
       weathering, period markings) with the Spitfire as the first hero, judged against reference photos like
-      the cockpit lanes (spec 0016). Data completeness register and open-licensed source audit (all 26 types):
-      [`docs/research/aircraft-photoreal/README.md`](research/aircraft-photoreal/README.md).
+      the cockpit lanes (spec 0016).
+      **Research first, no rebuild without the owner's go-ahead** (owner, 2026-12-06): collect and verify the data
+      before any modelling — open-licence 3D models (public domain/CC0/CC BY; reuse is preferred over modelling),
+      drawings, manuals, photos, colour standards, surface-detail maps — per type, with a completeness score. No
+      aircraft is rebuilt or re-textured until the owner approves that type's data. Research lane:
+      `docs/research/aircraft-photoreal/` (2026-12-06, Antigravity) — data completeness register
+      and open-licence source audit for all 26 types: [`README.md`](research/aircraft-photoreal/README.md).
 - Localisation framework (English first)
 - Installer/archives, auto-update check (optional), crash reporting (opt-in)
 - Store pages (itch.io; Steam only if the project chooses to pay the fee)

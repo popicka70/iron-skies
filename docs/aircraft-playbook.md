@@ -86,7 +86,7 @@ In `docs/art/aircraft-references.md` add:
   A-8: +0.15 m forward fuselage, ETC 501 rack, MW 50, canopy).
 
 In `docs/assets-and-licensing.md` add the model bundle row (in-house geometry,
-CC BY 4.0 unless a CC BY-SA drawing was accepted).
+protected per ADR-0015 — `Protected (ADR-0015)` — unless a CC BY-SA drawing was accepted, which makes it CC BY-SA 4.0).
 
 ---
 

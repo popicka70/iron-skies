@@ -1,0 +1,77 @@
+# World structures inputs for france-southwest-1944 (spec 0010 region R33).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R33 is south-west France: Aquitaine (Bordeaux, the Gironde estuary, the
+# Landes, Périgord, the Basque coast), Gascony (Toulouse, Montauban, Agen,
+# Auch, Pau), Limousin (Limoges, Brive), the Lot and Tarn valleys and
+# Roussillon (Perpignan, Carcassonne, the Aude). It is the last French region
+# inside the old +/-2,000 km square, so it uses the normal flat-theatre height
+# stack and works on the flat and the globe.
+#
+# The `europe/france` extract is already pinned by R02/R03/R05/R08b/R21d (same
+# file and SHA-256, never repinned here). The whole country is read once and
+# `bounds_m` plus `ownership_clip_deg` cut this region out of it. R08b Loire
+# is north of 46.1 N (La Rochelle and Poitiers stay its own), R14 Provence is
+# east of this rectangle and R34 south-east France takes 3.0 E and east; this
+# region owns only French objects inside its clip, so the Spanish and Andorran
+# border stays unowned even where the extract outline's buffer reaches it.
+#
+# Architectural region (`aquitain`): pale Bordeaux limestone échoppes with grey
+# slate or Roman tile, Toulouse red brick ("ville rose") under Roman tile,
+# Périgord/Quercy golden stone with steep brown tile or lauze, Basque
+# whitewashed half-timbered houses with red or green timbers, Landes pine-forest
+# farmsteads, Limousin granite and slate, and Roussillon ochre/pink stucco with
+# Roman tile. Era and palette keys are year-less: `aquitain`.
+
+era = "aquitain"                      # tools/mapgen/era/<era>.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid. Target lat 42.3-46.1 N, lon -1.9-3.0 E: the projected extent before
+# snapping is east -106,484.6...311,391.1 m, north -771,570.3...-331,966.5 m,
+# sampled along the whole rectangle edge (grid convergence). structures.toml
+# is the only authority for a region's structure bounds (spec 0010 P2).
+bounds_m = [-112000, -776000, 312000, -328000]   # west, south, east, north
+tier = "A"
+palette = "aquitain"                  # game/assets/structures/palettes/aquitain.json
+# Ownership follows the France Geofabrik outline inside bounds_m (spec 0010 P7
+# follow-up). The rectangle reaches into the Atlantic west of the Landes and
+# Gironde and into Spain south of the Pyrenees; the clip keeps the region on
+# French soil and off the neighbouring R08b/R34 clips.
+ownership = "extracts"
+ownership_clip_deg = [-1.9, 42.3, 3.0, 46.1]
+
+[osm]
+provider = "geofabrik"
+# R02/R03/R05/R08b/R21d's pinned France snapshot. One country file for every
+# French region keeps the tile pipeline on the same country-scale pass and
+# every French region reads exactly the same objects.
+extracts = ["europe/france"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
+
+[water]
+# Opt-in water-pack inputs for this region (tools/mapgen/build_waterways.py;
+# absent table = the previous behaviour, so every earlier pack is
+# byte-identical). South-west France's large mapped `water=reservoir` areas are
+# almost all post-war: Lac de Vassivière (1950, Limousin), the Dordogne and Lot
+# hydro chains, the Garonne/Aveyron irrigation reservoirs and the Lacq
+# industrial ponds. `drop_reservoirs` removes every `water=reservoir` area;
+# `exclude_names` catches the ones mapped as `water=lake`. Natural lakes and
+# the Arcachon basin stay; the Garonne, Gironde, Dordogne, Lot, Tarn, Adour and
+# Charente channels stay.
+drop_reservoirs = true
+keep_reservoir_names = []
+exclude_names = [
+  "Vassivière", "Vassiviere",
+]
