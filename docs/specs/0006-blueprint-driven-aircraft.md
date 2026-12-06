@@ -155,6 +155,12 @@ coverage 77 % (was 9 % with overlapping islands).
 
 ## Changelog
 
+- 2026-12-06 — `3131f56b` — Spitfire LF Mk IXc showcase exterior rebuild from CC0 MH434
+  (`build_spitfire.py`, `build_spitfire_skin.py`): 15 contract nodes, 56,683 tris LOD0
+  (14 MB), LOD1 (941 KB), LOD2 (386 KB), 951 px impostor (20 KB), 4K world-space projected
+  PBR albedo/normal + 2K ORM/AO for MK392 `JE-J` (late May 1944, pre-D-Day, no invasion
+  stripes). `validate_aircraft.py` OK (span 11.2296 m, length 9.4656 m); flight model and
+  take-off goldens unchanged (`check_takeoffs.py` 27/27 OK).
 - 2026-12-01 — Code review fixes: Ju 88 → I./KG 54 `B3+AH` (black codes, unit code
   ahead of the cross, white individual letter; KG 54 flew against the Normandy
   beachhead); Spitfire `ZX` moved off the cockpit to between canopy and roundel at

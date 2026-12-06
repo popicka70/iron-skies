@@ -3,45 +3,49 @@
   "source": "spitfire-mk9_lod0.glb",
   "bounds": {
     "min": [
-      -5.615,
-      -5.0892,
-      -1.5
+      -5.6148,
+      -5.1856,
+      -1.48
     ],
     "max": [
-      5.615,
-      4.366,
-      1.91
+      5.6148,
+      4.28,
+      1.8696
     ],
     "size": [
-      11.23,
-      9.4552,
-      3.41
+      11.2296,
+      9.4656,
+      3.3495
     ]
   },
   "expected_span_m": 11.23,
   "expected_length_m": 9.47,
-  "triangles": 36437,
-  "objects": 36,
-  "meshes": 30,
+  "triangles": 56683,
+  "objects": 32,
+  "meshes": 26,
   "materials": [
+    "aft_glass",
     "airframe",
+    "chrome",
+    "cockpit_dark",
     "dark",
-    "dark_ds",
-    "fin_metal",
+    "exhaust_bore",
     "gauge_face",
     "glass",
-    "harness",
+    "gun_metal",
     "hot_steel",
     "interior",
     "leather",
-    "metal",
+    "metal_hub",
+    "metal_strut",
     "needle",
     "port_lens",
-    "spinner",
+    "prop_blade",
+    "rad_core",
     "starboard_lens",
+    "tail_lens",
     "tip_yellow",
-    "tyre",
-    "underside"
+    "tyre"
   ],
   "images": [
     "spitfire_camo_ao-spitfire_camo_orm",
@@ -58,6 +62,7 @@
     "DamageSmokeAnchor",
     "ElevatorL",
     "ElevatorR",
+    "ExteriorHardware",
     "ExteriorStatic",
     "FlapL",
     "FlapR",
@@ -66,14 +71,10 @@
     "FuselageRear",
     "GearAssemblyL",
     "GearAssemblyR",
+    "GearAssemblyTail",
     "GearMainL",
     "GearMainR",
     "GearTail",
-    "GearTailAxle",
-    "GearTailFork+1",
-    "GearTailFork-1",
-    "GearTailLeg",
-    "GearTailWheel",
     "NeedleAirspeed",
     "NeedleAltimeter",
     "NeedleCoolant",
@@ -83,7 +84,6 @@
     "NeedleRpm",
     "Propeller",
     "PropellerBlades",
-    "PropellerRoot",
     "Rudder"
   ],
   "missing_contract_nodes": [],
