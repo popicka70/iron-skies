@@ -231,6 +231,11 @@ packed unattributed blueprints removed). Also: Spitfires by panko10 (CC BY 4.0) 
 
 ## Project output licences
 
+> **Changing (ADR-0015, 2026-12-06): open code, protected assets.** New and existing project-original
+> assets become *all rights reserved* (`LICENSE-ASSETS.md`, pending); code stays MIT; ODbL bundles and
+> documentation text stay open. Until the implementation lands, treat the CC BY 4.0 rows below for
+> original art as superseded — do not publish project art under CC BY.
+
 | Artifact | Licence |
 | --- | --- |
 | Source code | MIT |
