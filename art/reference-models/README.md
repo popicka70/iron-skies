@@ -10,6 +10,8 @@ Rules: only public domain, CC0, CC BY or MIT-style licences. Each folder keeps t
 licence and attribution, and anything inside the original download that the licence
 did not cover (third-party textures, unattributed blueprints) is removed before commit.
 
+Sketchfab "CC Attribution" is CC BY 4.0; Sketchfab ids are the model uids (`sketchfab.com/3d-models/<uid>`).
+
 | Folder | Model | Author | Licence | Source | Removed before commit |
 | --- | --- | --- | --- | --- | --- |
 | `bf109-g2-nemec/` | Messerschmitt Bf 109 G-2 (school project, 2015; 84 objects, ~27k triangles) | František Němec | CC BY 3.0 | Blend Swap blend 16630, `blendswap.com/blend/16630` (archive id 82379) | War Thunder fan skins (`.dds`, prop strips), unattributed blueprint JPEGs, environment HDRI, the author's system-info text block |
@@ -21,7 +23,23 @@ did not cover (third-party textures, unattributed blueprints) is removed before 
 | `p51b-cypherbeta/` | North American P-51B base mesh (19 objects, ~15k triangles) | CypherBeta | CC0 1.0 (licence file) | Blend Swap blend 7433, `blendswap.com/blend/7433` (archive id 61871) | references to the author's local blueprint files (not included in the download) |
 | `p51d-lp41/` | North American P-51 Mustang, rigged flight controls and gear (105 objects, ~46k triangles; the author's own colour/bump maps kept) | lp41 (Pat Leroux) | CC BY 3.0 (licence file) | Blend Swap blend 19450, `blendswap.com/blend/19450` (archive id 87846) | packed blueprints, sky photos, an sIBL Grand Canyon HDRI (sIBL archive: non-commercial), a Wildtextures leather image, stock grunge/rust/denim textures |
 
+| `spitfire-mk9-mh434-mgg8/` | Supermarine Spitfire LF Mk IXc MH434 (ZD-B) — the exact variant; glTF + 4 colour/normal maps + palette PBR (~239k faces) | mgg8 ("airmuseums") | CC0 1.0 | Sketchfab `c6ff47dfb3b245c69edf68850a95133d` | nothing (download clean) |
+| `fw190-a8r6-mgg8/` | Focke-Wulf Fw 190 A-8/R6 — the exact variant; glTF (~218k faces) | mgg8 ("airmuseums") | CC0 1.0 | Sketchfab `b4ea39ed150e47398f95e45f7511c1d4` | nothing |
+| `spitfire-cockpit-alexios/` | "The Spitfire Cockpit experience" — detailed Spitfire cockpit, glTF + 80 texture maps (~428k faces) | Alexios_Apokaukos | CC BY 4.0 | Sketchfab `fff15c46761b43049520cca82b5b4334` | nothing |
+| `spitfire-mk2a-barkingdogo/` | Supermarine Spitfire Mk IIa, PBR (plane, cabin, glass; 133 objects, ~42k triangles) | barking_dogo | CC BY 4.0 | Sketchfab `a49be5ab6d624e75b55231948a31b1b3` | nothing (its blueprint references were external files, not included) |
+| `bf109-f2-grip420/` | Messerschmitt Bf 109 F-2, grounded, FBX + PBR maps (~69k faces) | GRIP420 | CC BY 4.0 | Sketchfab `e48914913f2140158bee87495916d64e` (the same author's other Bf 109, `7d1527e1…`, is NC and was not used) | nothing |
+| `mosquito-jpo1703/` | RAF Mosquito, COLLADA + textures (~19k faces) | jpo1703 | CC BY 4.0 | Sketchfab `05e8d41fbeda48159a78d19ac13ccf52` | nothing |
+| `tempest-manilov/` | Hawker Tempest, mid-poly with textures (~25k faces) | manilov.ap | CC BY 4.0 | Sketchfab `534490e7624d41f791cad16fd6a1a7b8` | nothing |
+
 **Excluded:**
+- Sketchfab uploads by KojfDiscord titled "(War Thunder)" — Typhoon Mk Ib, Ju 88 A-4, Fw 190 A-8, Fw 190 D-9 (and any
+  other): ripped game assets; the CC BY label was set by an uploader without the rights.
+- Sketchfab "Helijah's Me 262" by sabrezor — a re-upload of Helijah's FlightGear (GPL) model; same conflict as below.
+- Sketchfab "Spitfire Texturing Challenge" downloads (`spitfire-texturing-challenge.zip`, `spitfire.zip`, the 2017
+  challenge base mesh) — several uploads with different licences (some CC BY-SA); which upload the files came from
+  is unclear → not used until the source page is confirmed.
+- Licence fine but too low-poly to help (not added): Bf 109 E-3 and Bf 109 G-6 by arthur80cristian (2–3k faces),
+  P51 by manilov.ap (5k), Bf 109 K-4 low poly by vonBerlichingen (1.9k) — all CC BY 4.0.
 - Blend Swap blend 17571 "Spitfire 1.0" (archive id 84424) — CC BY-SA 3.0 (share-alike is outside the
 project's licence rules); the author also asks to be contacted before game use.
 - Blend Swap blends 8084 (Arado Ar 234), 8374 (Me 262) and 8235 (P-38), by Emmanuel Baranger (Helijah): CC0 on Blend Swap, but the Read-Me inside each archive says "This files are GPL" (FlightGear models). Conflicting licence → excluded unless the author confirms CC0.
