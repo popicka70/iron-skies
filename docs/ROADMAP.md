@@ -182,7 +182,8 @@ continuous streaming.
       before any modelling — open-licence 3D models (public domain/CC0/CC BY; reuse is preferred over modelling),
       drawings, manuals, photos, colour standards, surface-detail maps — per type, with a completeness score. No
       aircraft is rebuilt or re-textured until the owner approves that type's data. Research lane:
-      `docs/research/aircraft-photoreal/` (2026-12-06, Antigravity).
+      `docs/research/aircraft-photoreal/` (2026-12-06, Antigravity) — data completeness register
+      and open-licence source audit for all 26 types: [`README.md`](research/aircraft-photoreal/README.md).
 - Localisation framework (English first)
 - Installer/archives, auto-update check (optional), crash reporting (opt-in)
 - Store pages (itch.io; Steam only if the project chooses to pay the fee)
