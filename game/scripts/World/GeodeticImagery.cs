@@ -15,34 +15,74 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
         public void Dispose() => Image.Dispose();
     }
 
-    private sealed record Atlas(Key Center, Layer Wide, Layer Near) : IDisposable
+    private sealed record DetailAtlas(
+        GeodeticDetailGrid.Corner Corner, Image? Image, Vector4 Rect, int Mask, int PageCount) : IDisposable
+    {
+        public void Dispose() => Image?.Dispose();
+    }
+
+    private sealed record Atlas(Key Center, Layer Wide, Layer Near, DetailAtlas? Detail) : IDisposable
     {
         public void Dispose()
         {
             Wide.Dispose();
             Near.Dispose();
+            Detail?.Dispose();
         }
     }
 
     private readonly CancellationTokenSource _stop = new();
+    private readonly string? _detailDirectory = ResolveDetailDirectory(terrain.Directory);
     private Key? _focus, _applied;
     private Key? _requested;
+    private GeodeticDetailGrid.Corner? _detailFocus, _detailApplied, _detailRequested;
     private Task<Atlas?>? _pending;
-    private ImageTexture? _wideTexture, _nearTexture;
-    private int _widePages, _nearPages;
-    private long _textureBytes;
+    private Task<DetailAtlas?>? _detailPending;
+    private ImageTexture? _wideTexture, _nearTexture, _detailTexture;
+    private int _widePages, _nearPages, _detailPages;
+    private long _textureBytes, _detailTextureBytes;
 
     internal string Residency => FormattableString.Invariant(
-        $"ortho pages near/wide={_nearPages}/{_widePages} mipMiB={_textureBytes / 1048576d:F2}");
+        $"ortho pages near/wide/detail={_nearPages}/{_widePages}/{_detailPages} mipMiB={(_textureBytes + _detailTextureBytes) / 1048576d:F2}");
+
+    private static string? ResolveDetailDirectory(string terrainDirectory)
+    {
+        string[] candidates =
+        {
+            "user://terrain/europe-geodetic-detail-1944/rgb3600",
+            "res://assets/terrain/europe-geodetic-detail-1944/rgb3600",
+            $"{terrainDirectory}/rgb3600",
+        };
+        foreach (string dir in candidates)
+        {
+            if (DirAccess.DirExistsAbsolute(dir))
+                return dir;
+        }
+        return null;
+    }
 
     internal void SetFocus(double east, double north, bool immediate)
     {
-        _focus = PageAt(terrain.AtGrid(east, north));
-        if (immediate && _focus != _applied)
+        var p = terrain.AtGrid(east, north);
+        _focus = PageAt(p);
+        _detailFocus = _detailDirectory is null
+            ? null
+            : GeodeticDetailGrid.NearestCorner(
+                p.Longitude / GlobeGeodesy.Degrees, p.Latitude / GlobeGeodesy.Degrees);
+        if (immediate && (_focus != _applied || _detailFocus != _detailApplied))
         {
-            using var atlas = Load(_focus.Value, prefetch: false);
-            if (atlas is not null)
-                Apply(atlas);
+            if (_focus != _applied)
+            {
+                using var atlas = Load(_focus.Value, _detailFocus, prefetch: false);
+                if (atlas is not null)
+                    Apply(atlas);
+            }
+            else if (_detailFocus is { } detailCorner)
+            {
+                using var detail = LoadDetail(detailCorner);
+                if (detail is not null)
+                    ApplyDetail(detail);
+            }
         }
     }
 
@@ -63,32 +103,116 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
                 GD.PushError($"[geodetic] page update failed at {_requested}: {error.Message}");
             }
         }
+        if (_detailPending?.IsCompleted == true)
+        {
+            var completed = _detailPending;
+            _detailPending = null;
+            try
+            {
+                using var detail = completed.GetAwaiter().GetResult();
+                if (detail is not null && (detail.Corner == _detailFocus || _detailApplied is null))
+                    ApplyDetail(detail);
+            }
+            catch (Exception error) when (error is System.IO.IOException or System.IO.InvalidDataException)
+            {
+                GD.PushError($"[geodetic] detail update failed at {_detailRequested}: {error.Message}");
+            }
+        }
         if (_pending is null && _focus is { } focus && focus != _applied && focus != _requested)
         {
             _requested = focus;
-            _pending = Task.Run(() => Load(focus, prefetch: true));
+            GeodeticDetailGrid.Corner? detail = _detailFocus;
+            _detailRequested = detail;
+            _pending = Task.Run(() => Load(focus, detail, prefetch: true));
+        }
+        else if (_pending is null && _detailPending is null
+                 && _detailFocus is { } detailCorner
+                 && detailCorner != _detailApplied && detailCorner != _detailRequested)
+        {
+            _detailRequested = detailCorner;
+            _detailPending = Task.Run(() => LoadDetail(detailCorner));
         }
     }
 
-    private Atlas? Load(Key center, bool prefetch)
+    private Atlas? Load(Key center, GeodeticDetailGrid.Corner? detailCorner, bool prefetch)
     {
         if (prefetch)
             terrain.Prefetch(center, _stop.Token);
         Layer? wide = LoadLayer(center, 225, 8, 4);
         if (wide is null)
             return null;
+        Layer? near = null;
+        DetailAtlas? detail = null;
         try
         {
-            Layer? near = LoadLayer(center, 900, 1, 1);
+            near = LoadLayer(center, 900, 1, 1);
             if (near is null)
                 return null;
-            var result = new Atlas(center, wide, near);
+            if (detailCorner is { } corner)
+                detail = LoadDetail(corner);
+            var result = new Atlas(center, wide, near, detail);
             wide = null;
+            near = null;
+            detail = null;
             return result;
         }
         finally
         {
             wide?.Dispose();
+            near?.Dispose();
+            detail?.Dispose();
+        }
+    }
+
+    private DetailAtlas? LoadDetail(GeodeticDetailGrid.Corner corner)
+    {
+        if (_detailDirectory is null)
+            return null;
+        (float west, float negNorth, float width, float height) =
+            GeodeticDetailGrid.WindowShaderRect(corner);
+        var rect = new Vector4(west, negNorth, width, height);
+        int mask = 0;
+        int count = 0;
+        Image? atlas = null;
+        try
+        {
+            var srcRect = new Rect2I(0, 0, GeodeticDetailGrid.PagePixels, GeodeticDetailGrid.PagePixels);
+            for (int row = 0; row < GeodeticDetailGrid.WindowSide; row++)
+            for (int col = 0; col < GeodeticDetailGrid.WindowSide; col++)
+            {
+                if (_stop.IsCancellationRequested)
+                    return null;
+                GeodeticDetailGrid.Cell cell = GeodeticDetailGrid.WindowCell(corner, col, row);
+                string path = $"{_detailDirectory}/{cell.FileName}";
+                if (!FileAccess.FileExists(path))
+                    continue;
+                byte[] bytes = FileAccess.GetFileAsBytes(path);
+                using var page = new Image();
+                if (bytes.Length == 0 || page.LoadJpgFromBuffer(bytes) != Error.Ok ||
+                    page.GetWidth() != GeodeticDetailGrid.PagePixels ||
+                    page.GetHeight() != GeodeticDetailGrid.PagePixels)
+                {
+                    GD.PushWarning($"[geodetic] ignoring invalid detail ortho page: {path}");
+                    continue;
+                }
+                atlas ??= Image.CreateEmpty(
+                    GeodeticDetailGrid.AtlasPixels, GeodeticDetailGrid.AtlasPixels,
+                    false, Image.Format.Rgb8);
+                atlas.BlitRect(page, srcRect, new Vector2I(
+                    col * GeodeticDetailGrid.PagePixels, row * GeodeticDetailGrid.PagePixels));
+                mask |= GeodeticDetailGrid.CellBit(col, row);
+                count++;
+            }
+            if (atlas is null)
+                return new DetailAtlas(corner, null, rect, 0, 0);
+            atlas.GenerateMipmaps();
+            var result = new DetailAtlas(corner, atlas, rect, mask, count);
+            atlas = null;
+            return result;
+        }
+        finally
+        {
+            atlas?.Dispose();
         }
     }
 
@@ -141,7 +265,33 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
         material.SetShaderParameter("geo_near_tex", _nearTexture);
         material.SetShaderParameter("geo_wide_rect", atlas.Wide.Rect);
         material.SetShaderParameter("geo_near_rect", atlas.Near.Rect);
+        if (atlas.Detail is { } detail)
+            ApplyDetail(detail, log: false);
         GD.Print($"[geodetic] {atlas.Center.West},{atlas.Center.South} {Residency}; {terrain.Residency}");
+    }
+
+    private void ApplyDetail(DetailAtlas detail, bool log = true)
+    {
+        _detailApplied = detail.Corner;
+        _detailPages = detail.PageCount;
+        if (detail.Image is null || detail.Mask == 0)
+        {
+            _detailTextureBytes = 0;
+            material.SetShaderParameter("geo_detail_enabled", false);
+            material.SetShaderParameter("geo_detail_mask", 0);
+            if (log)
+                GD.Print($"[geodetic] detail off at {detail.Corner.EastHalfDeg * 0.5:0.0},{detail.Corner.NorthHalfDeg * 0.5:0.0}");
+            return;
+        }
+
+        _detailTexture = Upload(_detailTexture, detail.Image);
+        _detailTextureBytes = detail.Image.GetDataSize();
+        material.SetShaderParameter("geo_detail_tex", _detailTexture);
+        material.SetShaderParameter("geo_detail_rect", detail.Rect);
+        material.SetShaderParameter("geo_detail_mask", detail.Mask);
+        material.SetShaderParameter("geo_detail_enabled", true);
+        if (log)
+            GD.Print($"[geodetic] detail {detail.Corner.EastHalfDeg * 0.5:0.0},{detail.Corner.NorthHalfDeg * 0.5:0.0} {Residency}");
     }
 
     private static ImageTexture Upload(ImageTexture? texture, Image image)
@@ -158,6 +308,7 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
         try
         {
             using var abandoned = _pending?.GetAwaiter().GetResult();
+            using var abandonedDetail = _detailPending?.GetAwaiter().GetResult();
         }
         catch (Exception error) when (error is System.IO.IOException or System.IO.InvalidDataException)
         {
@@ -168,6 +319,7 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
             _stop.Dispose();
             _wideTexture?.Dispose();
             _nearTexture?.Dispose();
+            _detailTexture?.Dispose();
         }
     }
 }

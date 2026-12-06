@@ -1,7 +1,7 @@
 # 0017 — Vegetation: real forests over the theatre
 
 **Status:** active
-**Updated:** 2026-12-04
+**Updated:** 2026-12-06
 **Area:** terrain, rendering, tools, packaging
 
 ## Goal
@@ -47,14 +47,107 @@ spruce/pine/fir uplands and the north, poplar rows in France, birch/pine in Pola
   runways, clips to 16 km tiles and writes gzip tiles plus the canopy; region builds are
   cached under `~/.cache/iron-skies/forests/regions/` and merged by a streaming pass.
   `tools/check_forests.py` validates a bundle and prints its digest.
-- Built locally (not committed): `europe-1944/forests` **5,333 tiles, 4,175,682
-  polygons, 752,233,221 B** (tiles; + canopy), digest
-  `424faf90ad702e87aba78f864ac6fbb264ba21be339a1b76c053b54399917efd`;
-  `normandy-1944/forests` 12 tiles, 4,038 polygons, digest
-  `d5716c0c69e999bd295880cc1a42a65d761bfa697879cca126ff1f78b9090e71`.
+- Built locally (not committed):
+  - Installed `europe-1944/forests` (2026-12-03, 20 western regions): **5,333 tiles,
+    4,175,682 polygons, 752,233,221 B** (tiles; + canopy), digest
+    `424faf90ad702e87aba78f864ac6fbb264ba21be339a1b76c053b54399917efd`.
+  - Step 2 in-square rebuild (2026-12-06, 33 in-square regions, staged in
+    `~/.cache/iron-skies/agy-forests/forests-in-square`, not overwriting main checkout):
+    **11,459 tiles (`x = −27…117`, `y = −85…123`), 6,885,230 polygons, 3,428.69M
+    forest cells, 1,595,921,054 B tiles + 6,200,602 B canopy (1,529.0 MiB total)**,
+    `check_forests.py` 0 issues, digest
+    `65a011722c33ef41f815b5c96ae5d4a463d090d9c087b44457acd08f4e40fb90` (streaming merge
+    914 s, peak RSS 273 MiB; per-region cache builds peaked at 10.3 GiB on
+    `denmark-norway-1944`).
+  - Step 3 full 42-region globe-extended rebuild (2026-12-06, all 42 regions in
+    `structures-regions.toml`, staged in `~/.cache/iron-skies/agy-forests/forests-all42`,
+    not overwriting main checkout): **18,900 tiles (`x = −27…184`, `y = −85…123`;
+    3,964 tiles beyond `x = 125`), 8,300,798 polygons, 5,404.98M forest cells,
+    2,051,397,029 B tiles (1,956.4 MiB) + 7.74 MiB `canopy.png.bin` + 1.95 MiB
+    `canopy_east.png.bin` (1,967.9 MiB total)**, `check_forests.py` 0 issues, digest
+    `ca4f8f019ccf163607954c016a96088d1beb6825034b324ced3dc4ba0267035d` (streaming merge
+    658 s, peak RSS 335 MiB; beyond-square region builds peaked at 7.1 GiB on
+    `ukraine-west-1944`).
+  - Round 2 full 43-region rebuild with R32 `russia-west-1944` and true area-averaged
+    coarse canopy (2026-12-06, staged in `~/.cache/iron-skies/agy-forests/forests-all43`,
+    not overwriting main checkout): **20,687 tiles (`x = −27…184`, `y = −85…123`;
+    5,631 tiles at `x ≥ 125`), 8,722,011 polygons, 5,925.58M forest cells,
+    2,177,714,560 B tiles (2,076.8 MiB) + 6.39 MiB `canopy.png.bin` + 1.87 MiB
+    `canopy_east.png.bin` (2,085.1 MiB total)**, `check_forests.py` 0 issues, digest
+    `d94ddce0da7a7af97ccae65256312cceab8e89fe9fd1ef40e8dd310fc8359b45` (R32 cache: 2,008
+    tiles, 433,141 pieces in 584 s, peak RSS 8,161 MiB; 43-region merge 1,166 s, peak
+    RSS 526 MiB).
+  - `normandy-1944/forests` 12 tiles, 4,038 polygons, digest
+    `d5716c0c69e999bd295880cc1a42a65d761bfa697879cca126ff1f78b9090e71`.
 - `tools/forest_flight_paths.py` emits fixed-AGL review passes; `--forests-test` flies
   them with telemetry and `check_telemetry.py --budget forests` gates near/mid counts,
   build steps, memory and AGL.
+
+### Per-region forest and ortho coverage gap (measured 2026-12-06)
+
+Measured across all 42 regions in `theatres/structures-regions.toml` against the
+2026-12-03 `europe-1944/forests` bundle (`5,333` tiles, `x = −27…90`, `y = −22…66`),
+the 35 pinned OSM extracts for the 22 unbuilt regions, the 63×63 flat ortho grid
+(`europe-30m-tiles-1944/ortho`, `164` tiles at 30 m / `2137²` and `1,879` at 120 m /
+`535²`), and the geodetic `europe-geodetic-1944` catalog (`−14…42° E`, `32…64° N`,
+`rgb900` ≈ 123 m N–S × 79–85 m E–W). For the 20 cached regions, OSM wood area is the
+exact 16 m mask area; for the 22 unbuilt regions, expected tiles and wood km² come from
+scanning `natural=wood` / `landuse=forest` outer minus inner rings intersecting each
+region's `bounds_m` (pre-dedupe across shared PBFs). R32 (`russia-west-1944`) is not yet
+in `structures-regions.toml` on this branch.
+
+Summary: **20/42** regions have complete forest coverage; **13/42** lie fully inside the
+±2,000 km square (`Sq = Y`) and are missing from `theatres/forests.toml` (only 379 border-
+overlap tiles present); **9/42** extend past +2,000 km east (`Sq = N`, up to `E = 3,264 km`,
+tile `x = 203`) with **0** forest tiles present and **0** flat ortho tiles east of `x = 62`.
+Under `--globe`, `europe-geodetic-1944` covers 100% of all 42 regions at `rgb900`, and
+`Main.cs` does not bind `europe-30m-tiles-1944/ortho` (`_patchManager` is null), so the
+globe has no 30 m detail imagery tier anywhere east or west.
+
+| Region | Sq | MaxE km | Forest tiles has/exp | OSM wood km² | Flat ortho 30m/120m/out | Geo `rgb900` |
+| --- | --- | ---: | ---: | ---: | --- | ---: |
+| `normandy-1944` | Y | 24 | 12/12 | 119.8 | 2/0/0 | 2/2 |
+| `seine-cotentin-1944` | Y | 168 | 173/173 | 5,828.2 | 2/15/0 | 13/13 |
+| `paris-1944` | Y | 304 | 86/86 | 4,480.8 | 1/11/0 | 7/7 |
+| `england-southeast-1944` | Y | 128 | 124/124 | 4,306.0 | 2/12/0 | 10/10 |
+| `pas-de-calais-1944` | Y | 264 | 88/88 | 1,864.2 | 0/11/0 | 7/7 |
+| `low-countries-1944` | Y | 536 | 285/285 | 8,996.9 | 3/21/0 | 18/18 |
+| `rhine-ruhr-1944` | Y | 672 | 214/214 | 16,816.6 | 9/9/0 | 15/15 |
+| `wallonia-ardennes-1944` | Y | 512 | 61/61 | 4,681.4 | 1/9/0 | 7/7 |
+| `upper-rhine-1944` | Y | 664 | 105/105 | 9,993.6 | 0/12/0 | 9/9 |
+| `saar-pfalz-1944` | Y | 640 | 68/68 | 5,344.9 | 3/8/0 | 7/7 |
+| `champagne-lorraine-1944` | Y | 576 | 250/250 | 16,612.4 | 0/27/0 | 18/18 |
+| `brittany-1944` | Y | -40 | 153/153 | 4,290.4 | 0/15/0 | 9/9 |
+| `loire-1944` | Y | 280 | 379/379 | 17,473.7 | 2/33/0 | 22/22 |
+| `germany-north-1944` | Y | 1008 | 597/597 | 34,729.1 | 0/48/0 | 33/33 |
+| `germany-south-austria-1944` | Y | 1288 | 812/812 | 80,522.7 | 2/60/0 | 37/37 |
+| `england-wales-1944` | Y | 160 | 493/493 | 11,051.8 | 9/40/0 | 27/27 |
+| `scotland-north-england-1944` | Y | 0 | 476/476 | 14,931.1 | 9/38/0 | 28/28 |
+| `germany-central-1944` | Y | 1120 | 221/221 | 12,223.0 | 1/26/0 | 18/18 |
+| `czechia-1944` | Y | 1408 | 392/392 | 33,659.0 | 3/30/0 | 22/22 |
+| `poland-west-1944` | Y | 1448 | 720/720 | 56,326.3 | 4/54/0 | 34/34 |
+| `provence-1944` | Y | 680 | 0/157 | 11,626.6 | 0/17/0 | 8/8 |
+| `italy-north-1944` | Y | 1136 | 11/568 | 37,389.4 | 10/39/0 | 27/27 |
+| `italy-central-south-1944` | Y | 1424 | 0/317 | 16,338.7 | 9/20/0 | 19/19 |
+| `med-islands-1944` | Y | 1512 | 0/325 | 6,139.2 | 0/49/0 | 26/26 |
+| `denmark-norway-1944` | Y | 832 | 8/724 | 56,193.1 | 3/61/0 | 49/49 |
+| `poland-east-1944` | Y | 1792 | 229/965 | 65,508.1 | 4/60/0 | 35/35 |
+| `balkans-romania-1944` | N | 2240 | 0/1332 | 97,844.7 | 8/40/21 | 36/36 |
+| `baltics-1944` | Y | 1832 | 0/887 | 80,523.0 | 0/73/0 | 45/45 |
+| `hungary-slovakia-1944` | Y | 1824 | 71/697 | 43,524.8 | 8/44/0 | 28/28 |
+| `greece-1944` | N | 2720 | 0/911 | 28,947.7 | 9/20/83 | 52/52 |
+| `yugoslavia-nw-1944` | Y | 1688 | 31/679 | 67,020.8 | 8/45/0 | 28/28 |
+| `switzerland-1944` | Y | 872 | 29/226 | 12,672.2 | 9/15/0 | 14/14 |
+| `balkans-south-1944` | N | 2552 | 0/1400 | 91,551.5 | 5/44/29 | 37/37 |
+| `finland-south-1944` | Y | 1664 | 0/719 | 71,336.4 | 0/40/0 | 34/34 |
+| `karelia-isthmus-1944` | Y | 1616 | 0/120 | 10,723.8 | 0/9/0 | 7/7 |
+| `belarus-1944` | N | 2296 | 0/1115 | 89,825.6 | 0/67/13 | 44/44 |
+| `ukraine-west-1944` | N | 2640 | 0/2381 | 95,174.6 | 0/50/85 | 67/67 |
+| `russia-northwest-1944` | N | 2192 | 0/1145 | 133,839.7 | 0/67/0 | 45/45 |
+| `russia-svir-1944` | Y | 1888 | 0/369 | 46,806.2 | 0/17/0 | 12/12 |
+| `ukraine-south-1944` | N | 2848 | 0/861 | 11,978.7 | 0/0/48 | 25/25 |
+| `ukraine-east-1944` | N | 3264 | 0/1503 | 24,306.6 | 0/0/65 | 37/37 |
+| `moldova-1944` | N | 2424 | 0/214 | 4,125.0 | 0/2/18 | 11/11 |
 
 ## Requirements and constraints
 
@@ -222,6 +315,24 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
 - **Canopy texture** is per theatre and sampled through the existing landcover UV rect:
   no new world-space rect and no change to the LOD rings. Height offset fades in from
   4 km so the walkable surface is unchanged near the player.
+- **Beyond-square forests and east canopy page (2026-12-06, globe only):** forest tiles
+  are addressed by unbounded integer `(x, y)` (`Key = y * 100_000 + x`), so extended
+  zone-30 tiles past `x = 125` (+2,000 km east, currently up to `x = 184` in eastern
+  Ukraine and supporting future R32 Russia West) stream without changing the tile format.
+  For the coarse far canopy, enlarging a single 4096² texture to 6,000 × 4,000 km would
+  degrade resolution from **976.6 m/px** to **1,465 m/px** across the west too (and
+  enlarging to 8192² would quadruple VRAM to 256 MiB and change the flat canopy bytes).
+  Instead, `build_forests.py` emits an optional second page `canopy_east.png.bin`
+  (`2048 × 4096`, `canopyEastRect = [2_000_000, -2_000_000, 2_000_000, 4_000_000]`) only
+  when tiles extend beyond `+2,000 km`, keeping exact **976.6 m/px** square texels across
+  both pages, +32 MiB VRAM only under `--globe`, zero change to in-square bundles or
+  flat mode (absent = off), and explicit `textureGrad` sampling in `terrain.gdshader` so
+  the `+2,000 km` seam has no mipmap artifact and points outside both pages return 0
+  instead of clamping. `terrain.gdshader` also now indexes the 16 m altitude `forest_pages`
+  via `source_pos` instead of `world_pos.xz` (bit-identical in flat mode where
+  `globe_grid.z == 0`; fixes UTM30 convergence/scale drift under `--globe`).
+  `HeightGrid` in `build_forests.py` falls back to `europe-geodetic-1944/h75` outside
+  ±2,000 km so beyond-square elevation species shifts stay accurate.
 
 ## Remaining work
 
@@ -240,6 +351,14 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
    gates passed; the final Ardennes frame-time delta was +2.88%. See the
    [matched captures](../media/forests/from-altitude/) for the short-run outliers,
    longer retests and limits of the camera/sun matrix.
+7. **Owner review 2026-12-06 — near trees read as crossed planes.** At close range the near
+   tree meshes look like strange objects with an X cross-section (two crossed quads), not trees.
+   Replace them with volumetric low-poly crowns (or impostor cards with depth/normal maps that hold
+   up from all angles) inside the existing near-tier budget.
+8. **Owner review 2026-12-06 — near and mid tiers do not match.** Trees look very different in the
+   near and mid (billboard) LODs, so the handover ring reads as a visual nuisance. Match silhouette,
+   colour, density and lighting across the handover and measure it like the structure handover
+   (`tools/check_lod_continuity.py`-style ΔE across the band, spec 0010 LOD work).
 
 ## Changelog
 
@@ -268,3 +387,42 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
 - 2026-12-04 — `5b4b273` — skip the redundant coarse canopy fetch under full-weight
   pages and substitute crown grain for the two fine ground-noise octaves. The
   35-second 4,000 m Fontainebleau comparison measured 1.19 → 1.19 ms after tuning.
+- 2026-12-06 — gap audit — measured forest tile/area and ortho coverage across all 42
+  regions in `structures-regions.toml`: 20 covered, 13 missing inside ±2,000 km, 9
+  missing extending to E = 3,264 km (tile x = 203).
+- 2026-12-06 — in-square rebuild — added the 13 missing in-square regions and a
+  `mediterranean` preset to `theatres/forests.toml`, added `--out`/`--cache-only`/
+  `--merge-only`, batched road/water projection, per-region cache digest and per-tile
+  merge dedupe to `build_forests.py`. Merged 33 in-square regions into local scratch:
+  11,459 tiles (`x = −27…117`, `y = −85…123`), 6,885,230 polygons, 1,529.0 MiB,
+  `check_forests.py` 0 issues, digest `65a01172…`.
+- 2026-12-06 — beyond-square globe forests — added the 9 beyond-square regions to
+  `theatres/forests.toml`, geodetic `h75` height fallback outside ±2,000 km, optional
+  `canopy_east.png.bin` (`2048×4096` @ 976.6 m/px, absent = off, globe-only in
+  `TerrainWorld.cs`/`terrain.gdshader`), `source_pos` fix for globe `forest_pages`, and
+  C#/Python unit tests (`ForestCanopyTests` 6/6, `test_forests.py` 7/7). Merged all 42
+  regions into local scratch: 18,900 tiles (`x = −27…184`, `y = −85…123`, 3,964 east),
+  8,300,798 polygons, 1,967.9 MiB, `check_forests.py` 0 issues, digest `ca4f8f01…`.
+- 2026-12-06 — eastern GPU review — matched before/after JPEGs (`≤1280×720`) under
+  `docs/media/forests/east/` for Kyiv (500 m and 2,500 m AGL), Pripyat marshes, Odessa
+  (with `rgb3600` detail ortho prototype), Bryansk (0 tiles until R32 merges), Karelian
+  Isthmus (notes pre-existing mid-billboard diagonal striping over continuous boreal woods)
+  and Transylvania. `tools/run_gates.sh --only build,unittest,python,licenses`: 4/4 PASS
+  (840 .NET, 547 Python, all assets registered).
+- 2026-12-06 — forests east round 2 — diagnosed Kyiv missing Dnieper water and distant
+  buildings (streaming identical at 10 s and 40 s: `structCells=43→49`, `structBlocks=39→41`,
+  `structPending=0`, `forestPending=0`, 159–160 fps; root cause was `terrain.gdshader`
+  lifting `VERTEX.y` by up to +19–22 m past 4 km over 5.5×–16.6× inflated binary coarse
+  canopy pixels, burying CPU-grounded `WaterwayStreamer` and L1/L2 structures). Gated
+  canopy vertex lift to `horizontal > 24000.0` (ramped `24–29 km`) and replaced binary
+  canopy rasterization in `build_forests.py` with exact 16 m area-averaging (Kyiv ratio
+  5.50×→1.06×, Caen 10.31×→1.01×, Paris 10.86×→1.03×, Odessa 16.61×→1.00×). Added R32
+  `russia-west-1944` to `theatres/forests.toml` and rebuilt 43-region scratch bundle
+  `forests-all43` (20,687 tiles, 8,722,011 polygons, 5,925.58M cells, 2,085.1 MiB,
+  `check_forests.py` 0 issues, digest `d94ddce0…`). Replaced diagonal `((cx + cy) & mask)`
+  mid-billboard thinning in `ForestStreamer.cs` with avalanched per-cell hash
+  `ForestMidThinning` (exact 100/25/12.5 % densities, verified within ±2 % with no
+  diagonal period). Retook Kyiv (500 m & 2,500 m AGL, delay 10 s), Bryansk before/after
+  (delay 10 s, R32 forests present) and Karelia after (delay 10 s, striping gone).
+  `tools/run_gates.sh --only build,unittest,python,licenses`: 4/4 PASS (841 .NET, 554
+  Python, all assets registered).
