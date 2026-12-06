@@ -961,3 +961,46 @@ on Wikimedia Commons (multiple CC BY-SA 4.0 sets and a CC BY-SA 3.0 PL
 set) — consulted for orientation checks only, no shape or colour copied
 from them; the modern restoration photographs are also post-2010 roofs and
 would not represent the 1944 state.
+
+#### Nesvizh Castle (intact, 1944)
+
+Footprint source: the pinned extract stores the 16th-century rampart
+circuit as the *open* way `way/1093132949` (a 787 m line of 47 nodes, not
+an area) and the palace ensemble is not mapped as a building at all — a
+200 m tag scan found only untagged ring, inner-yard and embankment ways
+(`way/864300133/134/135/139/140/148`). The toml therefore carries a manual
+rectangle: the axis-aligned bbox of the circuit buffered by the rampart
+width (290.075 × 281.488 m), centred on the buffered polygon's centroid
+(53.222774, 26.691843; heading 90°, gate west / palace east). The model's
+grass rampart band traces the OSM circuit inside that rectangle.
+
+1944 state: intact and roofed. Evidence chain: (a) ru.wikipedia records a
+German military hospital inside the castle 1941–44, which a roofless shell
+cannot house; (b) the post-war "Несвиж" sanatorium was refitted in the
+1950s inside the standing roofs; (c) the famous castle fire was 25 Dec
+2002 (>700 m² of roofing during the 2004–12 restoration), i.e. post-period
+and not the source of any 1944 ruin; what the war took was the interiors
+(collections shipped to Germany), invisible at shell scale. Chosen state:
+the complete ensemble — west gate range with its octagonal helm-roofed
+tower tunnelled through the rampart, two-storey gallery wings with arcaded
+court faces, three-storey palace block with four octagonal corner turrets
+and the dome-crowned chapel tower — inside the rampart circuit. Colour:
+pale ochre walls, white-grey dressings, red hipped roofs, dark helms,
+grass ramparts with brick revetments (photographs below).
+
+Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
+4,008 / 3,412 / 680 triangles, 430,516 bytes, no textures, plan IoU
+0.9994 (the model's island apron fills the rectangle), mesh centroid delta
+(−0.088, −0.016) m; base-to-apex −3.0 → 26.3 m (gate-tower finial).
+
+Shape/colour photographs consulted (all CC BY 4.0, Wikimedia Commons;
+per-file list below):
+
+| File | Licence |
+| --- | --- |
+| `20260916 Niasviž Castle Complex 02/05/07/09/10.jpg` | CC BY 4.0 |
+| `042-305 Нясвіж, снято 29 студзеня 2005.jpg` (IS PAN) | CC BY 4.0 |
+
+Consulted and excluded by licence: the `2024.06.02 Niasvizh Castle Complex
+of Radzivill …` Commons set (CC BY-SA 4.0) — consulted for orientation
+checks only, no shape or colour copied from it.
