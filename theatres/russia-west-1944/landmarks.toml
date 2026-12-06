@@ -1,0 +1,13 @@
+# R32 russia-west-1944 (spec 0010, globe only). Geometry anchors are from
+# the pinned Central Federal District extract (central-fed-district-261205.osm.pbf).
+# See docs/art/landmark-references.md for period state, dimensions and licences.
+
+[[landmark]]
+id = "smolensk-kremlin"
+name = "Smolensk Kremlin Wall and Towers"
+kind = "castle"
+source = "osm"
+osm = "way/98345083" # Gromovaya (Thunder) Tower anchor; model spans all 31 verified surviving OSM wall stretches (2.7 km) and 18 standing towers (incl. Eagle Tower) at local GLO-90 ridge heights.
+height_m = 17.0 # Fyodor Kon's 1595-1602 brick fortress walls (~13-16 m) and Thunder Tower (~17 m roofless 1944 masonry shell).
+model = "smolensk-kremlin"
+model_heading_deg = 36 # Gromovaya Tower anchor ring long edge bears 36.23 deg.
