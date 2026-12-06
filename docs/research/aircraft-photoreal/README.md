@@ -1,6 +1,6 @@
 # Photorealistic Exterior Aircraft — Research & Data Completeness Register
 
-**Status:** in progress (Batch 2 of 5 complete: 8 / 26 types catalogued)
+**Status:** in progress (Batch 3 of 5 complete: 14 / 26 types catalogued)
 **Updated:** 2026-12-06
 **Branch:** `research/aircraft-photoreal-data`
 **Related:** [ROADMAP.md M5](../../ROADMAP.md), [aircraft-references.md](../../art/aircraft-references.md), [spec 0006](../../specs/0006-blueprint-driven-aircraft.md), [spec 0011](../../specs/0011-aircraft-roster.md), [spec 0016](../../specs/0016-photoreal-cockpits.md), [assets-and-licensing.md](../../assets-and-licensing.md).
@@ -53,6 +53,12 @@ Following the owner decision (2026-12-06), **no aircraft geometry, textures, GLB
 | [`p38j`](p38j.md) | Lockheed P-38J-25-LO Lightning | **2** (CC BY 4.0 188k, early block check) | **3** | **3** | **3** | **2** | **3** | **16** | 94 PD/CC BY photos (up to 6K px) + exact-geometry PD AN 01-75FF-2 GA; verify `mixmamo.studio` nacelles |
 | [`spitfire-mk14`](spitfire-mk14.md) | Supermarine Spitfire F Mk XIVe | **0** (ripped / unclear kitbash) | **1** | **2** | **3** | **1** | **3** | **10** | Low readiness: only 24 px/m FM 30-30 card, zero clean 3D meshes, needs low-back XIVe CC BY walkaround |
 | [`typhoon-1b`](typhoon-1b.md) | Hawker Typhoon Mk Ib | **0** (none) | **1** | **3** | **3** | **2** | **1** | **10** | Great Normandy PD photos + Sabre IIA shot, but zero 3D models, early car-door card only, 1 sole survivor (MN235) |
+| [`tempest-v`](tempest-v.md) | Hawker Tempest V | **1** (CC0 Mk II radial) | **1** | **3** | **3** | **2** | **2** | **12** | Strong wartime PD + Hendon NV778 CC BY photos; blocked by 23 px/m card and no Tempest V 3D base |
+| [`mosquito-fb6`](mosquito-fb6.md) | de Havilland Mosquito FB Mk VI | **2** (CC0 B.35 nose) | **2** | **3** | **3** | **2** | **3** | **15** | Smooth doped-wood skin simplifies surface detail; 93 PD/CC BY photos + CC0 B.35 base + multiple FB VI survivors |
+| [`bf109-k4`](bf109-k4.md) | Messerschmitt Bf 109 K-4 | **0** (1.8k low-poly) | **1** | **1** | **2** | **1** | **0** | **5** | **Lowest readiness**: zero surviving airframes, zero PD/CC0 3-views (legacy CC BY-SA), almost no PD/CC BY K-4 photos |
+| [`fw190-a8`](fw190-a8.md) | Focke-Wulf Fw 190 A-8 | **2** (CC0 exact A-8/R6) | **2** | **3** | **3** | **2** | **3** | **15** | **Top Axis fighter**: exact CC0 A-8/R6 base, 45 PD/CC0/CC BY photos (to 7.9K px), 1944 MG 131 manual, strong survivors |
+| [`fw190-d9`](fw190-d9.md) | Focke-Wulf Fw 190 D-9 | **0** (War Thunder rips) | **1** | **2** | **3** | **2** | **2** | **10** | Good NMUSAF W.Nr. 601088 PD/CC BY photos, but zero open 3D models & zero PD/CC0 D-9 3-views (legacy CC BY-SA) |
+| [`me262-a1a`](me262-a1a.md) | Messerschmitt Me 262 A-1a | **2** (CC BY 4.0 A-1a + CC0 A-2a) | **2** | **3** | **3** | **2** | **3** | **15** | Strong Axis jet: exact `W.Nr. 500071` survives, 42 PD/CC0/CC BY photos (incl. bare Jumo 004s); needs PD/CC0 3-view |
 
 ## Global Excluded Sources (Applies Across All Types)
 
