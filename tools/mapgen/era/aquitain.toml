@@ -121,147 +121,198 @@ keep_name_contains = ["Arsenal", "Chantier", "Dock", "Gare", "Moulin", "Entrepô
 
 [drop.post_war_estates]
 # Post-war development with no old core inside it (R04's circle rule, absent
-# table = off). Coordinates are WGS84 and are checked against the pinned OSM
-# extract in the region notes; the diagnosis prints the 2 km box result.
-# * Bordeaux Mériadeck (44.8395 N, -0.5815 E): the 1960s-70s administrative
-#   quarter immediately west of the old town, inside the 2.5 km city core.
-# * Bordeaux Le Lac (44.883 N, -0.633 E): the 1960s-70s lake quarter north.
-# * Toulouse Le Mirail (43.573 N, 1.400 E): the 1960s ZUP west of the centre.
-# * Toulouse Empalot (43.580 N, 1.430 E): the 1950s-60s estate on the left bank.
-# * Lacq gas complex and Mourenx (43.390 N, -0.620 E): the 1957-60 new town and
-#   the industrial plant; there was no pre-war core on the site.
-# * Golfech (44.110, 0.850) and Blayais (45.260, -0.690): the 1990 and 1981
-#   nuclear plants; their reactor and turbine halls.
-# * Seignosse Les Pénons (43.750, -1.430) and Moliets (43.850, -1.400): the
-#   post-war Landes coastal resorts on the pine forest and dunes.
-# * Oradour-sur-Glane new village (45.933, 1.036): the 1947-53 reconstruction
-#   beside the preserved ruin at 45.929, 1.035. The ruin is protected by
-#   `[keep]` before this rule, so only the new village's undated houses drop.
+# table = off). Coordinates are WGS84, verified against the OSM objects in the
+# pinned `europe/france` extract (the node/way centre and the mapped extent were
+# read from OSM, not guessed from the brief); the diagnosis prints the 2 km box
+# result for each.
+# * Bordeaux Mériadeck (44.83625 N, -0.58687 E, OSM node 267245087): the
+#   1960s-70s administrative quarter immediately west of the old town, inside
+#   the 2.5 km city core. Saint-Seurin and the adjoining period streets are
+#   protected by `[keep]` (heritage/church), so only the concrete quarter drops.
+# * Bordeaux Le Lac (44.8863 N, -0.5770 E, the lake at OSM way 22780238; the
+#   district node 267245592 is 44.89065, -0.55723): the 1960s-70s lake quarter
+#   north of the city, built on the former marsh. Bruges and Blanquefort old
+#   villages are outside the 1.3 km circle.
+# * Toulouse Le Mirail (43.57615 N, 1.39941 E, OSM node 247302092): the 1960s
+#   ZUP west of the centre; the old Saint-Simon core is west and outside.
+# * Toulouse Empalot (43.57986 N, 1.43972 E, OSM node 9413584928): the 1950s-60s
+#   estate on the left bank, south of the Garonne and west of the old
+#   Saint-Michel quarter.
+# * Lacq gas complex (43.4110 N, -0.6400 E): the 1957-60 industrial plant
+#   (ARKEMA, SOBEGI, Induslacq at 43.405-43.419, -0.635); the old Lacq village
+#   at 43.4127, -0.6200 stays 1.4 km east.
+# * Mourenx new town (43.37089 N, -0.62943 E, OSM node 1826542396): the 1957-60
+#   ZUP; the old Mourenx bourg at 43.3774, -0.6099 is 1.7 km north-east and
+#   outside the 1.6 km circle.
+# * Golfech nuclear plant (44.10754 N, 0.84696 E, OSM way 42013419, start_date
+#   1990) and Blayais nuclear plant (45.25532 N, -0.68842 E, OSM way 235360042,
+#   start_date 1981): the reactor and turbine halls.
+# * Seignosse Le Penon (43.7010 N, -1.4310 E): the post-war Landes coastal
+#   resort between the Le Penon village node (43.69349, -1.43293) and
+#   Seignosse-Océan (43.70806, -1.42962); the old Seignosse bourg is inland at
+#   1.377 E, 4.4 km east and outside the circle.
+# * Moliets-Plage (43.8530 N, -1.3934 E): the post-war beach resort; the old
+#   Moliets-et-Maa village is inland at 1.359 E, 3.2 km east.
+# * Oradour-sur-Glane new village (45.9320 N, 1.0320 E): the 1947-53
+#   reconstruction beside the preserved ruin at 45.9295 N, 1.0386 E (the
+#   "Le Village Martyr" battlefield, OSM way 41826131, `historic=battlefield`
+#   + `ruins=yes`; the individual ruined houses carry `historic=ruins` and
+#   `ruins=building`). The ruin lies just inside the circle and is protected by
+#   `[keep]` before this rule, so only the new village's undated houses and the
+#   post-war street grid drop; the post-war Mairie/Salle are ordinary civic
+#   buildings and drop with them, while the C20 Église Saint-Martin is in
+#   `[keep] building=church` and survives as a stand-in (the same choice as the
+#   bombed city cores; there is no ruin rule except the preserved village).
 [[drop.post_war_estates.site]]
 name = "Bordeaux Mériadeck"
-lat = 44.8395
-lon = -0.5815
-radius_m = 700
+lat = 44.83625
+lon = -0.58687
+radius_m = 800
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Bordeaux Le Lac"
-lat = 44.8830
-lon = -0.6330
-radius_m = 1500
+lat = 44.8863
+lon = -0.5770
+radius_m = 1300
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Toulouse Le Mirail"
-lat = 43.5730
-lon = 1.4000
+lat = 43.57615
+lon = 1.39941
 radius_m = 1600
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Toulouse Empalot"
-lat = 43.5800
-lon = 1.4300
-radius_m = 800
+lat = 43.57986
+lon = 1.43972
+radius_m = 600
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
-name = "Lacq gas complex and Mourenx"
-lat = 43.3900
-lon = -0.6200
-radius_m = 2000
+name = "Lacq gas complex"
+lat = 43.4110
+lon = -0.6400
+radius_m = 1400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Mourenx new town"
+lat = 43.37089
+lon = -0.62943
+radius_m = 1600
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Golfech nuclear plant"
-lat = 44.1100
-lon = 0.8500
-radius_m = 800
+lat = 44.10754
+lon = 0.84696
+radius_m = 900
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Blayais nuclear plant"
-lat = 45.2600
-lon = -0.6900
-radius_m = 800
-keep_core_m = 0
-
-[[drop.post_war_estates.site]]
-name = "Seignosse Les Pénons"
-lat = 43.7500
-lon = -1.4300
-radius_m = 1200
-keep_core_m = 0
-
-[[drop.post_war_estates.site]]
-name = "Moliets"
-lat = 43.8500
-lon = -1.4000
+lat = 45.25532
+lon = -0.68842
 radius_m = 1000
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
+name = "Seignosse Le Penon"
+lat = 43.7010
+lon = -1.4310
+radius_m = 1800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Moliets-Plage"
+lat = 43.8530
+lon = -1.3934
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
 name = "Oradour-sur-Glane new village"
-lat = 45.9330
-lon = 1.0360
-radius_m = 450
+lat = 45.9320
+lon = 1.0320
+radius_m = 600
 keep_core_m = 0
 
 [drop.post_war_airports]
 # Airports whose post-war terminal/hangar tags are modern (R04's mechanism).
 # The fields existed in 1944: Bordeaux-Mérignac was a 1930s airfield, Toulouse-
-# Blagnac and Francazal were pre-war fields, Pau, Biarritz and Perpignan were
-# pre-war. The circles drop only `aeroway=terminal|hangar` and
-# `building=hangar`; the field, the wartime buildings and the villages inside
-# survive.
+# Blagnac opened in 1937, Toulouse-Francazal was a 1920s military field, and
+# Pau, Biarritz and Perpignan were pre-war fields. The circles drop only
+# `aeroway=terminal|hangar` and `building=hangar`; the field, the wartime
+# buildings and the villages inside survive. Coordinates are the OSM aerodrome
+# way centres, read from the pinned extract (Mérignac 44.8293, -0.7126;
+# Blagnac 43.6300, 1.3636; Francazal 43.5450, 1.3666; Pau 43.3791, -0.4164;
+# Biarritz 43.4692, -1.5231; Perpignan 42.7428, 2.8695; Carcassonne 43.2160,
+# 2.3064).
 aeroway = ["terminal", "hangar"]
 keep_name_contains = []
 [[drop.post_war_airports.site]]
 name = "Bordeaux-Mérignac"
-lat = 44.8280
-lon = -0.7150
+lat = 44.8293
+lon = -0.7126
 radius_m = 2000
 keep_core_m = 0
 
 [[drop.post_war_airports.site]]
 name = "Toulouse-Blagnac"
-lat = 43.6290
-lon = 1.3670
+lat = 43.6300
+lon = 1.3636
 radius_m = 1500
+keep_core_m = 0
+
+# The Airbus final-assembly halls south of the 1937 field (A300/A320/A380
+# buildings, 1969 onward) are mapped `aeroway=hangar` + `building=hangar` at
+# 43.615-43.620 N, 1.359-1.364 E, below the Blagnac circle's southern edge. A
+# second circle drops them; the 1930s field, runways and the terminal area are
+# north of it and stay. The Saint-Martin works (43.607 N, 1.359 E) are mapped
+# as `man_made=works` land, not hangar footprints, and survive as the period
+# stand-in.
+[[drop.post_war_airports.site]]
+name = "Toulouse-Blagnac Airbus assembly halls"
+lat = 43.6175
+lon = 1.3620
+radius_m = 700
 keep_core_m = 0
 
 [[drop.post_war_airports.site]]
 name = "Toulouse-Francazal"
-lat = 43.5460
-lon = 1.3670
-radius_m = 1200
+lat = 43.5450
+lon = 1.3666
+radius_m = 1500
 keep_core_m = 0
 
 [[drop.post_war_airports.site]]
 name = "Pau-Pyrénées"
-lat = 43.3800
-lon = -0.4200
+lat = 43.3791
+lon = -0.4164
 radius_m = 1500
 keep_core_m = 0
 
 [[drop.post_war_airports.site]]
 name = "Biarritz"
-lat = 43.4690
-lon = -1.5230
+lat = 43.4692
+lon = -1.5231
 radius_m = 1200
 keep_core_m = 0
 
 [[drop.post_war_airports.site]]
 name = "Perpignan-Rivesaltes"
-lat = 42.7400
-lon = 2.8700
+lat = 42.7428
+lon = 2.8695
 radius_m = 1200
 keep_core_m = 0
 
 [[drop.post_war_airports.site]]
 name = "Carcassonne"
 lat = 43.2160
-lon = 2.3060
+lon = 2.3064
 radius_m = 1000
 keep_core_m = 0
 
