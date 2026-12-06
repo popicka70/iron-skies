@@ -386,3 +386,9 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
   C#/Python unit tests (`ForestCanopyTests` 6/6, `test_forests.py` 7/7). Merged all 42
   regions into local scratch: 18,900 tiles (`x = −27…184`, `y = −85…123`, 3,964 east),
   8,300,798 polygons, 1,967.9 MiB, `check_forests.py` 0 issues, digest `ca4f8f01…`.
+- 2026-12-06 — eastern GPU review — matched before/after JPEGs (`≤1280×720`) under
+  `docs/media/forests/east/` for Kyiv (500 m and 2,500 m AGL), Pripyat marshes, Odessa
+  (with `rgb3600` detail ortho prototype), Bryansk (0 tiles until R32 merges), Karelian
+  Isthmus (notes pre-existing mid-billboard diagonal striping over continuous boreal woods)
+  and Transylvania. `tools/run_gates.sh --only build,unittest,python,licenses`: 4/4 PASS
+  (840 .NET, 547 Python, all assets registered).
