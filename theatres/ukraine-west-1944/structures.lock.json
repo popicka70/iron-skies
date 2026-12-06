@@ -1,0 +1,36 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C20": "0589bb265cc11eb93eadcaa70c52d27c48ed408228622c8bfb6dd318d9e381a7",
+      "R3_C21": "ecd0deca6aebb288d7d97898c38a5229e762bbd32a569b030cc92b966685a18e",
+      "R3_C22": "75085dc996fa59c4b829bb4a6d2ef735227bdcc29b749c22b9d2713e0665d966",
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2",
+      "R4_C21": "3140ac92193baf0909c9ea290db64a201f4c0ff7fecf09b31654a7d4ed32c6c1"
+    },
+    "tiles": [
+      "R3_C20",
+      "R3_C21",
+      "R3_C22",
+      "R4_C20",
+      "R4_C21"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 886585718,
+      "file": "ukraine-261204.osm.pbf",
+      "region": "europe/ukraine",
+      "sha256": "31dfd4ae79b0a55f5b1ac230f14bbb4a6fed0c47cb45d21f4b89ae64f931a4ba"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 19762,
+      "file": "ukraine.poly",
+      "region": "europe/ukraine",
+      "sha256": "ca0a49607b7cdf9df12c80d254ecd0b699bb0b230421af4373db4db3f9f63471"
+    }
+  ]
+}

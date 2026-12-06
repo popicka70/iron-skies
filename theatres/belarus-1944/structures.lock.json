@@ -1,0 +1,34 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C20": "0589bb265cc11eb93eadcaa70c52d27c48ed408228622c8bfb6dd318d9e381a7",
+      "R3_C21": "ecd0deca6aebb288d7d97898c38a5229e762bbd32a569b030cc92b966685a18e",
+      "R4_C20": "d60d1981ef28143acb86c7cf3725b92410fbf0fe1a04c5be31f180ba2ef030c2",
+      "R4_C21": "3140ac92193baf0909c9ea290db64a201f4c0ff7fecf09b31654a7d4ed32c6c1"
+    },
+    "tiles": [
+      "R3_C20",
+      "R3_C21",
+      "R4_C20",
+      "R4_C21"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 353115169,
+      "file": "belarus-261204.osm.pbf",
+      "region": "europe/belarus",
+      "sha256": "04a4cb6f37107b8c6bca949c1e44292a81dce3342d9631a438a6c81633cc48bb"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 11454,
+      "file": "belarus.poly",
+      "region": "europe/belarus",
+      "sha256": "426f5d237d2ac7fe48b28b3ad34b7a0949c429fd90801b3b91cf7de31df596d2"
+    }
+  ]
+}

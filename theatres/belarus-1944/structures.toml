@@ -1,0 +1,100 @@
+# World structures inputs for belarus-1944 (spec 0010 row R20b, split north).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R20b is the Bagration ground in June 1944: Belarus and western/central
+# Ukraine. It is a sub-row of R20 (eastern front) and is split into two
+# extract-owned bundles because the region is very large (the R16 lesson:
+# split by extract and coherent palette rather than ship one >600 MiB bundle):
+#   R20b-north belarus-1944       -- the Belarus extract (era/palette `ruthenian`)
+#   R20b-south ukraine-west-1944  -- the Ukraine extract, clipped to the brief
+#                                    bounds (same era/palette `ruthenian`)
+# The two bundles share the era and palette; the split exists only to keep each
+# build under the 4 h / 600 MiB limit. The water pack is built once over both
+# (water-belarus-ukraine-west-1944).
+#
+# Beyond the old +/-2,000 km square: Minsk, Vitebsk and Gomel lie past the old
+# terrain circle. The region keeps the shared extended zone-30 grid and origin
+# but reads elevations from the geodetic GLO-90 catalog
+# (`height_source = "geodetic"`); it is authored for the globe (`--globe`) only.
+# See the R20b Notes.
+#
+# Architectural region (era/palette `ruthenian`, derived from `polisheast`
+# (R23) and `baltic` (R20a), neither edited):
+#   * Wooden Belarusian/Polesie villages: log houses, thatch/shingle/galvanised
+#     tin roofs, painted shutters; the barns and sheds of the collective farm.
+#   * Small-town brick and plaster (Mogilev, Bobruisk, Pinsk, Brest).
+#   * Galician Austro-Hungarian towns (Lviv, Ternopil, Ivano-Frankivsk):
+#     stucco blocks, Baroque churches, tile roofs.
+#   * Orthodox churches with onion domes, wooden synagogues and the onion-
+#     crowned church towers (via the `onion` -> `spire` roof tag mapping).
+#   * The 1944 problem is the near-total destruction of Minsk (~80% by July
+#     1944), Vitebsk and the Khreshchatyk in Kyiv, rebuilt after 1945 in Soviet
+#     style. Mid-1944 date: the post-war socialist-realist centres and the
+#     mikrorayony are dropped with estate/levels circles and GHSL; Lviv's old
+#     town survived almost intact and is kept whole.
+
+era = "ruthenian"                     # tools/mapgen/era/ruthenian.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared extended UTM 30N origin, snapped outward to the
+# 8 km block grid. Target lat 51.2-56.2 N, lon 23.1-32.9 E sampled along the
+# whole rectangle edge with rasterio.warp.transform; the outward 8 km snap gives
+# [1,384,000, 520,000, 2,296,000, 1,408,000] (912 x 888 km). structures.toml is
+# the only authority for a region's structure bounds (spec 0010 P2).
+bounds_m = [1384000, 520000, 2296000, 1408000]   # west, south, east, north
+tier = "A"
+palette = "ruthenian"                 # game/assets/structures/palettes/ruthenian.json
+# Ownership follows the Geofabrik outline of the Belarus extract inside
+# bounds_m (spec 0010 P7 follow-up). The outline is exactly Belarus, so no
+# ownership_clip_deg is needed: Russia, Ukraine, Poland, Lithuania and Latvia
+# are outside the extract and stay unowned.
+ownership = "extracts"
+# Read building/bridge elevations from the geodetic GLO-90 catalog instead of a
+# flat theatre layer (spec 0021; this region is globe-only). Absent key = the
+# previous chain, so earlier regions are byte-identical.
+height_source = "geodetic"
+
+[osm]
+provider = "geofabrik"
+# Belarus only; the southern half is ukraine-west-1944.
+extracts = ["europe/belarus"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[water]
+# Opt-in water-pack inputs for this region (tools/mapgen/build_waterways.py;
+# absent table = the previous behaviour, so every earlier pack is
+# byte-identical). The brief: the Dnieper before the Soviet reservoir cascade.
+# In mid-1944 the Kyiv (1964-66), Kaniv (1972-76), Kremenchuk (1959-61),
+# Kakhovka (1955) and Dniprodzerzhynsk (1963-65) reservoirs did not exist, and
+# the 1932 Dnipro/Lenin reservoir was emptied when the DniproHES dam was blown
+# up in August 1941, so dropping every post-1941 `water=reservoir` is the
+# correct mid-1944 state. The Minsk Sea / Zaslawskaye Reservoir (1956) and the
+# 1960s Kyiv-Sea canal lakes drop too. Natural lakes (Narach, the Polesian
+# lakes, Svityaz) are `natural=water` and stay. The 1944 Dnieper river bed
+# under the modern reservoirs is not modelled (follow-up).
+drop_reservoirs = true
+keep_reservoir_names = []
+exclude_names = [
+  # Dnieper cascade (all post-1941).
+  "Київське", "Київське водосховище", "Kyivske", "Kyiv Reservoir",
+  "Киевское", "Kievskoe",
+  "Канівське", "Kanivske", "Kaniv Reservoir",
+  "Кременчуцьке", "Kremenchutske", "Kremenchuk Reservoir",
+  "Кам'янське", "Кам'янське водосховище", "Kamianske", "Dniprodzerzhynsk",
+  "Дніпродзержинське", "Dniprodzerzhynsk Reservoir",
+  "Каховське", "Kakhovske", "Kakhovka Reservoir", "Каховское",
+  # The Minsk Sea / Zaslawskaye Reservoir (1956) and the Minsk water ring.
+  "Заслаўскае", "Заславское", "Zaslawskaye", "Zaslavskoe", "Minsk Sea",
+  "Мінскае мора", "Минское море",
+]
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

@@ -1,0 +1,567 @@
+# Era rules for Switzerland and Liechtenstein, June 1944 (spec 0010 region R27).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Derived from era/sueddeutsch.toml (R10); the key structure is identical (TOML
+# 1.0: inline tables stay on one line) and every deviation is commented below.
+#
+# Playbook §6 central/south Germany and the Alps, plus the R27 brief. One era and
+# one palette cover the bundle; the palette's variants carry the regional range:
+# * Bern and the Mittelland: grey-green Bernese sandstone arcade rows, steep
+#   45-55° red/brown tile roofs, whitewashed or cream stucco.
+# * Basel and Zürich: gabled burgher houses with steep tile roofs, 4-5 storey
+#   interwar/19th-century blocks in grey stucco and dark tile.
+# * North-east (St. Gallen, Appenzell, Schaffhausen): painted façades in cream,
+#   sage and pale pink under steep gables; the Appenzell rows are dense.
+# * Ticino: stone houses with grey granite slab roofs, lower 25-35° pitches,
+#   whitewashed churches and campanili.
+# * Alps (Bernese Oberland, Valais, Graubünden): dark-larch timber chalets with
+#   shallow wide 18-28° roofs weighted by stones, a stone or plaster ground
+#   floor and a timber upper storey; Jura farmhouses are long, low and tiled.
+#
+# Switzerland was neutral. Its 1944 fabric largely survives, so the era problem
+# is post-war growth, not war damage: the agglomeration suburbs, the 1960s-70s
+# high-rise estates (Hardau, Lignon, Tscharnergut), the airports (Kloten 1948,
+# Cointrin's post-war terminals), CERN (1954+), the Rhine-port tank farms, the
+# ski resorts' hotel/apartment sprawl and the motorway interchanges. There is
+# no ruin rule. The 1944 old towns, airbases, SBB yards, ports, tunnel portals
+# and pass hospices are protected by tag/name escapes below.
+
+region = "helvetisch"        # era key (year-less), spec 0010 region id is switzerland-1944
+year = 1944
+palette = "helvetisch"       # game/assets/structures/palettes/helvetisch.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The 1944
+# Swiss armament works (Sulzer, Brown Boveri, Oerlikon, Escher-Wyss, Von Roll,
+# Georg Fischer, SIG, Pilatus, Dornier Altenrhein, Farner Grenchen), the SBB
+# workshops and the airbase hangars are targets, not modern clutter.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker", "hall",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "mineshaft", "headframe", "blast_furnace", "gasometer", "crane",
+]
+# A 1944 bunker or fortress (the Gotthard/Simplon works, the Alpine forts) is a
+# huge concrete mass that the modern-hall and slab rules would remove. Opt-in:
+# the code reads the list; absent = off, so earlier regions are unaffected.
+military = ["bunker", "fort", "fortification"]
+# Opt-in (absent = off). The 1944 airbase hangars/halls that OSM maps as
+# unnamed long `building=yes` masses with no aeroway tag: Emmen H2/H6
+# (area 176673378) and the 197 m hall (191452928); Dübendorf's WG 1
+# (64238260), the 85 m shed (78928536) and the 145 m hall (476994326). The
+# `building=hangar` classes (Emmen H1/H7) are escaped by tag in the modern-hall
+# table instead. Re-check these ids on a repin.
+osm_ids = [176673378, 191452928, 64238260, 78928536, 476994326]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2. Lake Geneva and
+# Lake Zürich cruise ships, botels and houseboats are mapped as building
+# footprints on the water; they are not 1944 structures (playbook §5.3).
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (CH): 6 storeys. The Bern/Basel/Zürich 4-5
+# storey burgher and interwar blocks are below it; post-war towers go.
+max_levels = 6
+# Only retail zones drop outright. Diagnostic finding (2026-12-05): Lucerne's
+# old town is mapped `landuse=retail` with the name "Altstadt" (relation
+# 3353493), so the R10 retail-zone drop erased 474 old-town footprints in a
+# 2 km box. Helvetisch therefore drops no landuse zone; modern shops and
+# supermarkets still fall to `large_modern`, `modern_halls` and the slab rules.
+landuse = []
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R27 2 km boxes: Zürich Hardau, Geneva Lignon, Bern
+# Tscharnergut and the Verbier/Crans-Montana hotel bars are long
+# `building=apartments|residential|yes` bars with few `building:levels`; the
+# period blocks are short rows tagged `house` or sit inside the city radius.
+# The Swiss works (Sulzer, BBC, Oerlikon, SBB yards, Basel port) are escaped by
+# tag and name below.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+core_radius_m = { city = 2500, town = 600 }
+# Absent keys = off; these escapes are the Swiss works/yard protection.
+keep_tags = ["aeroway", "railway"]
+# The Swiss Air Force hangars (Emmen H1/H2/H6/H7, Thun, Dübendorf) are
+# `building=hangar` or long `building=yes` halls without an `aeroway` tag, so
+# the tag class is the only handle. Modern airport hangars inside a
+# `[drop.post_war_airports]` circle still drop: that rule runs after this
+# escape and is not blocked by it. Opt-in: absent key = off.
+keep_building = ["hangar", "bunker"]
+keep_name_contains = [
+  "Werk", "Werke", "Fabrik", "Hütte", "Schacht", "Kraftwerk", "Hafen",
+  "Speicher", "Mühle", "Bahnhof", "Depot", "Rangier", "Gasometer", "Werft",
+  "Zeche", "Halle", "Lager", "Silo", "Tanklager", "Sägerei", "Ziegelei",
+  # The named 1944 Swiss works and the SBB/rail sites:
+  "Sulzer", "Brown Boveri", "BBC", "Oerlikon", "Escher-Wyss", "Escher Wyss",
+  "Von Roll", "Georg Fischer", "GF", "SIG", "Pilatus", "Dornier", "Farner",
+  "Altenrhein", "Hispano", "Martini", "Bühler", "Rieter", "Zellweger",
+  "Bally", "Nestlé", "Lindt", "Tobler", "Maggi", "Hero", "Rivella",
+  "Hauptwerkstätte", "Hauptwerkstaette", "SBB", "CFF", "FFS", "RhB",
+  # The protected ports, tunnel portals and pass hospices:
+  "Rheinhafen", "Hafen", "Gotthard", "Simplon", "Lötschberg", "Loetschberg",
+  "Hospiz", "Kloster", "Stift",
+]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the post-war business parks and logistics halls around
+# Zürich, Basel, Bern and Geneva are 3,000-30,000 m² `building=industrial`/
+# `warehouse`. The 1944 works, SBB yards, port warehouses and railway goods
+# sheds carry `man_made=works`, a railway tag, a port/harbour landuse or a
+# period name and are protected by the escapes below.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["aeroway", "railway"]
+# The 1944 airbase hangars (Emmen/Thun/Dübendorf) are `building=hangar` or
+# `building=yes` halls with no aeroway tag; the airport circles still remove
+# post-war terminals because they run after this escape. Opt-in, absent = off.
+keep_building = ["hangar", "bunker"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Werk", "Werke", "Fabrik", "Hütte", "Schacht", "Kraftwerk", "Hafen",
+  "Speicher", "Mühle", "Bahnhof", "Depot", "Rangier", "Gasometer", "Werft",
+  "Zeche", "Halle", "Lager", "Silo", "Tanklager", "Sägerei", "Ziegelei",
+  "Sulzer", "Brown Boveri", "BBC", "Oerlikon", "Escher-Wyss", "Escher Wyss",
+  "Von Roll", "Georg Fischer", "GF", "SIG", "Pilatus", "Dornier", "Farner",
+  "Altenrhein", "Hispano", "Martini", "Bühler", "Rieter", "Zellweger",
+  "Bally", "Nestlé", "Lindt", "Tobler", "Maggi", "Hero", "Rivella",
+  "Hauptwerkstätte", "Hauptwerkstaette", "SBB", "CFF", "FFS", "RhB",
+  "Rheinhafen", "Hafen", "Gotthard", "Simplon", "Lötschberg", "Loetschberg",
+  "Hospiz", "Kloster", "Stift",
+]
+
+[drop.new_towns]
+# Switzerland has no Mark I/II new town; the table is present and empty so the
+# key structure matches R10. Absent/empty = the rule is off.
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Diagnosed 2 km boxes (2026-12-05); coordinates are the estate
+# centres in the pinned OSM, not the brief's approximate points.
+# * Zürich Hardau (47.379 N, 8.511 E): the 1950s-70s high-rise estate in
+#   Aussersihl; the 1944 blocks around it are outside the circle.
+# * Geneva Lignon (46.202 N, 6.098 E): the 1963-71 Cité satellite estate.
+# * Bern Tscharnergut (46.940 N, 7.390 E): the 1958-65 high-rise estate in
+#   Bümpliz; the old Bümpliz village core is a core-only entry below.
+# * CERN (46.234 N, 6.055 E): the 1954+ laboratory campus on the Meyrin plain;
+#   the pre-war Meyrin village is a core-only entry.
+# * Basel Rhine-port tank farms (47.550 N, 7.647 E): the 1960s mineral-oil
+#   tank farms at Birsfelden/Muttenz (TAU/VARO), east of the 1944 Rhine port.
+#   The tanks themselves are `man_made=storage_tank` areas, not building
+#   footprints; this circle removes the tank-farm buildings. The 1944 port at
+#   Kleinhüningen is 3 km north and outside the circle.
+# * Verbier (46.097 N, 7.228 E) and Crans-Montana (46.311 N, 7.481 E): the
+#   post-war ski-resort hotel/apartment sprawl on open alp; the old hamlets are
+#   core-only entries.
+# * Davos (46.802 N, 9.840 E): the post-war hotel/apartment blocks east of the
+#   old village; the 1944 Kurplatz/Dorf core is a core-only entry.
+# * Zürich Kloten (47.458 N, 8.555 E): the whole 1948 airport on 1944 farmland;
+#   the old Kloten/Opfikon/Rümlang villages are outside the 1,800 m circle.
+[[drop.post_war_estates.site]]
+name = "Zürich Hardau"
+lat = 47.3790
+lon = 8.5110
+radius_m = 600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Geneva Lignon"
+lat = 46.2020
+lon = 6.0980
+radius_m = 800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Bern Tscharnergut"
+lat = 46.9400
+lon = 7.3900
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Bümpliz old village"
+lat = 46.9440
+lon = 7.3900
+radius_m = 350
+keep_core_m = 350
+
+[[drop.post_war_estates.site]]
+name = "CERN Meyrin"
+lat = 46.2340
+lon = 6.0550
+radius_m = 1400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Meyrin old village"
+lat = 46.2320
+lon = 6.0790
+radius_m = 350
+keep_core_m = 350
+
+[[drop.post_war_estates.site]]
+name = "Basel Rhine port tank farms"
+lat = 47.5495
+lon = 7.6470
+radius_m = 500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Verbier"
+lat = 46.0970
+lon = 7.2280
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Verbier old hamlet"
+lat = 46.0960
+lon = 7.2140
+radius_m = 250
+keep_core_m = 250
+
+[[drop.post_war_estates.site]]
+name = "Crans-Montana"
+lat = 46.3110
+lon = 7.4810
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Crans old village"
+lat = 46.3070
+lon = 7.4790
+radius_m = 300
+keep_core_m = 300
+
+[[drop.post_war_estates.site]]
+name = "Davos post-war blocks"
+lat = 46.8020
+lon = 9.8400
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Davos Dorf core"
+lat = 46.8090
+lon = 9.8490
+radius_m = 400
+keep_core_m = 400
+
+[[drop.post_war_estates.site]]
+name = "Zürich Kloten airport"
+lat = 47.4580
+lon = 8.5550
+radius_m = 1800
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose terminal/hangar fabric did not exist in 1944 (R04's
+# mechanism). The rule drops only `aeroway=terminal|hangar` footprints (or
+# `building=hangar`) inside the site; the field and the villages stay.
+# * Zürich Kloten: opened 1948; the estate circle above already removes the
+#   whole field, this is the narrower terminal/hangar line of defence.
+# * Geneva Cointrin: the 1920 field existed; only the post-war terminals and
+#   hangars go, the wartime field and the old village stay.
+# The Swiss Air Force bases (Dübendorf, Payerne, Thun, Meiringen, Emmen) are
+# never listed and their hangars escape through [ghsl] keep_building.
+aeroway = ["terminal", "hangar"]
+building = ["hangar", "transportation"]
+keep_name_contains = []
+[[drop.post_war_airports.site]]
+name = "Zürich Kloten"
+lat = 47.4580
+lon = 8.5550
+radius_m = 2200
+
+[[drop.post_war_airports.site]]
+name = "Geneva Cointrin terminals"
+lat = 46.2380
+lon = 6.1090
+radius_m = 1500
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Zürich, Basel, Bern,
+# Geneva, Lucerne, Winterthur and St. Gallen still ran trams in 1944 (playbook
+# §5.3); the modern networks are a stand-in over the old streets. Modern metros
+# are `subway` and stay out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# Dated post-war decks drop by `classify_way`'s inherited start_date and the
+# motorway viaducts (Felsenau 1975, the Chandoline/N9/N2 viaducts) disappear
+# with the motorway road class. The period and same-site crossings stay:
+# * Lucerne Kapellbrücke (14th c.) and the Spreuerbrücke stay;
+# * Basel Mittlere Brücke (1905), Wettsteinbrücke (1879 site/1935) and the
+#   Dreirosenbrücke (1930s site, 2004 rebuild) stay;
+# * the Landwasser Viaduct (1902, RhB) and the other RhB/BLS masonry viaducts
+#   stay as railway lines.
+# Same-site pre-war crossings whose current OSM deck is a modern road class or
+# carries a post-war date are listed by way id (the R06 mechanism); the ids are
+# taken from the pinned extracts and re-checked on a repin.
+drop_structures = ["cable-stayed", "extradosed"]
+keep = [
+  # Lucerne Kapellbrücke (14th c.) and Spreuerbrücke: the pedestrian decks are
+  # not in ROAD_KIND, so the keep list draws them as minor crossings instead of
+  # dropping them with the footway class (the R16 Charles Bridge pattern). The
+  # covered `man_made=bridge` areas also survive as low building records.
+  265741898, 108570986,
+  # Basel Mittlere Rheinbrücke (1225 site, 1905 deck), Johanniterbrücke (1877
+  # site, 1967 rebuild) and Wettsteinbrücke (1878 site, 1935/1995 rebuilds):
+  # the modern decks stand on the pre-war piers.
+  137472353, 13251973, 137063241, 137063242,
+  # Basel Dreirosenbrücke: the 2004 deck is the 1930s crossing rebuilt on the
+  # same site; the OSM deck ways are undated, the ids document the decision.
+  183597236, 183597256,
+]
+drop = []
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. Zürich, Geneva, Basel and Bern are the
+# metropolises; the Mittelland and lake-shore towns get their 19th-century
+# belts by name, while the Alpine valleys keep the rank radii so they do not
+# swallow their meadows. The 1944 old towns are stand-ins where they were
+# rebuilt (there was no war damage, so the fabric is largely the real one).
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { "Zürich" = 5000, "Zurich" = 5000, "Genève" = 4000, "Geneva" = 4000, "Basel" = 4000, "Bern" = 3500, "Lausanne" = 3000, "Winterthur" = 2500, "Luzern" = 2500, "Lucerne" = 2500, "St. Gallen" = 2000, "Sankt Gallen" = 2000, "Lugano" = 2000, "Biel/Bienne" = 2000, "Biel" = 2000, "Neuchâtel" = 2000, "Fribourg" = 1500, "Freiburg" = 1500, "Schaffhausen" = 1500, "Chur" = 1500, "Sion" = 1500, "Thun" = 1500, "Montreux" = 1500, "Vevey" = 1500, "La Chaux-de-Fonds" = 1500, "Locarno" = 1500, "Bellinzona" = 1500, "Aarau" = 1500, "Solothurn" = 1500, "Olten" = 1500, "Zug" = 1500, "Brig" = 1200, "Interlaken" = 1200, "Davos" = 1200, "Martigny" = 1200, "Monthey" = 1200, "Yverdon-les-Bains" = 1200, "Nyon" = 1500, "Renens" = 1500, "Bulle" = 1200, "Delémont" = 1200, "Herisau" = 1200, "Glarus" = 1000, "Stans" = 1000, "Altdorf" = 1000, "Schwyz" = 1000, "Einsiedeln" = 1000, "Appenzell" = 800, "Sarnen" = 800 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes, reused for the 1944 airfields outside the 1975
+# built-up mask: the Dübendorf/Payerne/Thun/Meiringen/Emmen hangars sit in
+# fields and would otherwise drop as `ghsl`. Absent keys = off, so earlier
+# regions are unchanged.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). Without this the outer Mittelland suburbs and the lake
+# shores classify as rural and render as farmhouse/barn even though the 1975
+# mask keeps them. Thresholds are R04's clean separation (0.30 town / 0.50
+# city); only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare. The Swiss plateau
+# is dense around the cities; the Alps are thinned by the settlement rule and
+# the mask, so the Alps column (40/25/15/4) is not needed and would
+# under-populate the Mittelland the region exists to draw.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# The Swiss burgher/village house: steep 40-52° gabled tile roof over a 2-3
+# storey stucco or stone front (Bern, Basel, Zürich, the north-east). The
+# Ticino stone house and the alpine chalet are carried by their own variants
+# and by `farmhouse`.
+eave_m = 5.2
+roofs = ["gable", "gable", "hip", "half_hip"]
+pitch = [40, 52]
+
+[archetypes.townhouse]
+# The 3-4 storey 19th-century block of Zürich, Basel, Bern, Geneva and
+# Lausanne: stucco or sandstone, 10 m to the eaves, gable/hip with dark tile.
+eave_m = 10.0
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [38, 48]
+
+[archetypes.apartment]
+# The 4-5 storey interwar/19th-century block and the 1950s reconstruction
+# block; grey-ochre stucco, shallow hip/gable or flat roof.
+eave_m = 13.0
+roofs = ["hip", "gable", "flat", "mansard"]
+pitch = [28, 40]
+
+[archetypes.farmhouse]
+# One representative Jura/alpine mix: a long low range with a wide, shallow
+# 18-28° roof, a stone or plaster ground floor and a dark-larch upper storey
+# under broad eaves (the alpine chalet), or a tiled Jura farmhouse. The era
+# format has no latitude-dependent defaults, so this one table covers both.
+eave_m = 4.6
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [18, 28]
+
+[archetypes.barn]
+# The separate hay barn of a Jura or alpine farm; wide low roof, grey shingle
+# or granite slab.
+eave_m = 4.4
+roofs = ["gable", "gable", "half_hip"]
+pitch = [18, 28]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [18, 30]
+
+[archetypes.church]
+# Swiss romanesque/gothic/baroque parish churches: steep tile or slate nave
+# roof, whitewashed or sandstone nave.
+eave_m = 12.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.church_tower]
+# The slender Swiss church spire (Bern Münster, Zürich Fraumünster, the
+# Ticino campanili) and the squat pyramid caps of the alpine churches.
+eave_m = 26.0
+roofs = ["spire", "pyramid", "spire"]
+pitch = [60, 75]
+
+[archetypes.cathedral]
+eave_m = 22.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.abbey]
+# The monastery ranges (Einsiedeln, St. Gallen, Muri, Disentis): long gabled
+# or hipped ranges in pale stucco.
+eave_m = 15.0
+roofs = ["gable", "hip"]
+pitch = [40, 50]
+
+[archetypes.castle]
+# The Jura/Alpine castle and the fortified town gate (Chillon, Gruyères,
+# Bellinzona): stone walls, shallow hip or flat roof.
+eave_m = 13.0
+roofs = ["flat", "hip"]
+pitch = [35, 50]
+
+[archetypes.chateau]
+# The Bernese patrician seat and the Vaudois château: pale stucco, mansard or
+# hip roof.
+eave_m = 11.5
+roofs = ["mansard", "hip"]
+pitch = [40, 55]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [38, 50]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The 1944 works, SBB workshops, machine factories, mills and port warehouses:
+# long brick or concrete sheds, sawtooth or gable. The works' `man_made`
+# identity is kept by `[keep]`; this table draws the works buildings.
+eave_m = 8.5
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [15, 28]
+
+[archetypes.hangar]
+# The Swiss Air Force hangars (Dübendorf, Payerne, Thun, Meiringen, Emmen):
+# concrete barrel or gable sheds.
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [15, 25]
+
+[archetypes.station]
+eave_m = 8.5
+roofs = ["hip", "gable"]
+pitch = [28, 38]
+
+[archetypes.lighthouse]
+# The lake-shore navigation marks (a handful on Lake Geneva/Zürich).
+eave_m = 26.0
+roofs = ["pyramid"]
+pitch = [35, 45]
+
+[archetypes.water_tower]
+eave_m = 16.0
+roofs = ["pyramid", "flat"]
+pitch = [25, 35]
+
+[archetypes.windmill]
+eave_m = 10.0
+roofs = ["pyramid"]
+pitch = [45, 55]
+
+[archetypes.chimney]
+# Works and district-heating chimneys.
+eave_m = 34.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

@@ -543,6 +543,7 @@ site is judged from 1,500 m.
 | england-wales-1944 | Mersey at Liverpool; Avon at Bristol | Mersey estuary/docks; Avon through Bristol |
 | germany-south-austria-1944 | Danube at Vienna; Isar at Landshut | Danube band and New Danube; Isar through Landshut at 1,500 m (the 300 m close view is blank at this site; a Munich 300 m start hung twice) |
 | poland-west-1944 | Oder at Wrocław; Vistula at Toruń | Oder channels around the islands; Vistula bend under the bridge |
+| belarus-ukraine-west-1944 | Dnieper at Kyiv; Berezina at Babruisk | Dnieper and its wooded islands under Kyiv; Berezina curve through Babruisk (both seen in the R20b structure review shots); the Brest Bug and the Polesian braids are in the same pack, not separately flown |
 
 ## In-flight review, round 2
 
@@ -876,3 +877,4 @@ OSM streaming.
 - 2026-12-04 — `6579d54`, `6d630e9`, `80a36c0`, `33dec1f` — preserve tile-edge crossings, retain grazing reflections and add matched exterior review.
 - 2026-12-04 — `ffb5642`, `8bfc9f7`, `7c4053f`, `a7eba7b`, `15cd5c3` — classify and render quays, keep mapped Loire sediment dry, remove Caen sea leakage, and add local flight and seam probes.
 - 2026-12-04 — round 3 evidence closeout — record matched flights, pack replacements, frame-time repeats and gameplay gates.
+- 2026-12-06 — R20b water pack — `water-belarus-ukraine-west-1944` (12,426 tiles, 419,903,584 B, 40,674 chains / 5,461 banks / 193,078 lakes), drop the Dnieper cascade and the Minsk Sea, Dnieper 1 component with 288 wet seams / 0 width-height mismatch / 0 open; Dniester 323.6 km gap is the Moldova reach outside the extract. Spec 0010 R20b-north/south.

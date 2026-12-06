@@ -1,0 +1,34 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R2_C20": "8948cc2d43732e52f325e955e89ff3ddff4cb224abb0d47f36994da657589053",
+      "R2_C21": "10e610859eac0b1bb66b80c89a36a2e3d1582746ed2c94011643cac7d12eaaa1",
+      "R3_C20": "0589bb265cc11eb93eadcaa70c52d27c48ed408228622c8bfb6dd318d9e381a7",
+      "R3_C21": "ecd0deca6aebb288d7d97898c38a5229e762bbd32a569b030cc92b966685a18e"
+    },
+    "tiles": [
+      "R2_C20",
+      "R2_C21",
+      "R3_C20",
+      "R3_C21"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 779498607,
+      "file": "finland-261204.osm.pbf",
+      "region": "europe/finland",
+      "sha256": "79e0a92a6015efaa8fdddba4ffc44a8eaf2e57e86182d083426740e7a96c65e3"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 5254,
+      "file": "finland.poly",
+      "region": "europe/finland",
+      "sha256": "c7d7dce360d2ef3d9b78658b76647410ca59219d6eaa85fa111c638655d8c4e8"
+    }
+  ]
+}

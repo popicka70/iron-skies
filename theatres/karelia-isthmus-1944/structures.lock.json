@@ -1,0 +1,32 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R2_C20": "8948cc2d43732e52f325e955e89ff3ddff4cb224abb0d47f36994da657589053",
+      "R3_C20": "0589bb265cc11eb93eadcaa70c52d27c48ed408228622c8bfb6dd318d9e381a7",
+      "R3_C21": "ecd0deca6aebb288d7d97898c38a5229e762bbd32a569b030cc92b966685a18e"
+    },
+    "tiles": [
+      "R2_C20",
+      "R3_C20",
+      "R3_C21"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 660157733,
+      "file": "northwestern-fed-district-261204.osm.pbf",
+      "region": "russia/northwestern-fed-district",
+      "sha256": "a6eb69092741818649800e11c617252cc16e201b927007ca6cbaaa6dd1bfc997"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 20729,
+      "file": "northwestern-fed-district.poly",
+      "region": "russia/northwestern-fed-district",
+      "sha256": "f0bfe24419b815027130c93ea39aad42bc51351ba2ef867cac6f7743ec969cf7"
+    }
+  ]
+}
