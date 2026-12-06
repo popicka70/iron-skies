@@ -32,6 +32,20 @@ czechia-1944 = "central_upland"
 poland-west-1944 = "continental_lowland"
 germany-north-1944 = "north_lowland"
 scotland-north-england-1944 = "boreal"
+# Additional in-square regions (spec 0017 step 2, 2026-12-06)
+provence-1944 = "mediterranean"
+italy-north-1944 = "central_upland"
+italy-central-south-1944 = "mediterranean"
+med-islands-1944 = "mediterranean"
+denmark-norway-1944 = "boreal"
+poland-east-1944 = "continental_lowland"
+baltics-1944 = "boreal"
+hungary-slovakia-1944 = "central_lowland"
+yugoslavia-nw-1944 = "central_upland"
+switzerland-1944 = "central_upland"
+finland-south-1944 = "boreal"
+karelia-isthmus-1944 = "boreal"
+russia-svir-1944 = "boreal"
 
 [climate.atlantic_lowland]
 broadleaved = [["oak", 0.40], ["beech", 0.40], ["birch", 0.20]]
@@ -62,6 +76,11 @@ mixed = [["oak", 0.22], ["beech", 0.12], ["birch", 0.22], ["pine", 0.32], ["spru
 broadleaved = [["birch", 0.70], ["oak", 0.20], ["beech", 0.10]]
 needleleaved = [["spruce", 0.50], ["pine", 0.40], ["fir", 0.10]]
 mixed = [["birch", 0.40], ["pine", 0.30], ["spruce", 0.25], ["fir", 0.05]]
+
+[climate.mediterranean]
+broadleaved = [["oak", 0.65], ["beech", 0.25], ["birch", 0.10]]
+needleleaved = [["pine", 0.70], ["fir", 0.20], ["spruce", 0.10]]
+mixed = [["oak", 0.40], ["pine", 0.35], ["beech", 0.15], ["fir", 0.10]]
 
 # Explicit species names in OSM (English, German, French, Latin stems) map to a
 # dominant species; the leaf class still comes from the tag or the preset.

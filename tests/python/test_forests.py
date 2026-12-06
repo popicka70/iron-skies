@@ -110,6 +110,50 @@ class ForestTileTests(unittest.TestCase):
                 self.assertEqual(cf.check(path, digest=False), 1)
             self.assertIn("outside the tile", out.getvalue())
 
+    def test_bbox_overlaps_catches_ring_crossing_bounds(self) -> None:
+        bounds = (10.0, 50.0, 12.0, 52.0)
+        # First vertex is outside bounds, but the polygon spans into bounds.
+        crossing = [(9.5, 49.5), (10.5, 49.5), (10.5, 50.5), (9.5, 50.5)]
+        outside = [(8.0, 48.0), (9.0, 48.0), (9.0, 49.0), (8.0, 49.0)]
+        self.assertTrue(bf._bbox_overlaps(bounds, crossing))
+        self.assertFalse(bf._bbox_overlaps(bounds, outside))
+
+    def test_per_tile_dedupe_keeps_identical_full_tile_squares_in_adjacent_tiles(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cache = root / "cache"
+            reg_dir = cache / "r1"
+            (reg_dir / "tiles").mkdir(parents=True)
+            full_sq = bf.Piece(osm_id=999, leaf=1, weights=(0, 0, 255, 0, 0, 0),
+                               rings=[square(0, 0, bf.TILE_M)], height=220)
+            blob = bf.encode_tile([full_sq])
+            (reg_dir / "tiles" / "t_0_0.bin.gz").write_bytes(blob)
+            (reg_dir / "tiles" / "t_1_0.bin.gz").write_bytes(blob)
+            manifest = {
+                "format": 1, "tool": bf.TOOL_VERSION, "theatre": "r1",
+                "tileSizeMeters": bf.TILE_M, "maskCellMeters": bf.MASK_CELL_M,
+                "species": list(bf.SPECIES),
+                "tiles": [
+                    {"x": 0, "y": 0, "file": "t_0_0.bin.gz", "bytes": len(blob), "polygons": 1},
+                    {"x": 1, "y": 0, "file": "t_1_0.bin.gz", "bytes": len(blob), "polygons": 1},
+                ],
+                "counts": {"tiles": 2, "polygons": 2},
+            }
+            (reg_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            old_cache = bf.REGION_CACHE
+            old_px = bf.CANOPY_EUROPE_PX
+            try:
+                bf.REGION_CACHE = cache
+                bf.CANOPY_EUROPE_PX = 64
+                out = root / "merged"
+                merged = bf.merge_europe_streaming(["r1"], None, out, force=True)
+            finally:
+                bf.REGION_CACHE = old_cache
+                bf.CANOPY_EUROPE_PX = old_px
+            self.assertEqual(merged["counts"]["tiles"], 2)
+            self.assertEqual(merged["counts"]["polygons"], 2)
+            self.assertEqual([t["polygons"] for t in merged["tiles"]], [1, 1])
+
 
 if __name__ == "__main__":
     unittest.main()

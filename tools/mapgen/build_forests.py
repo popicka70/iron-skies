@@ -33,6 +33,8 @@ import gzip
 import hashlib
 import json
 import math
+import os
+import resource
 import struct
 import sys
 import time
@@ -68,7 +70,7 @@ EUROPE_CANOPY_M = 2.0 * EUROPE_HALF_M / CANOPY_EUROPE_PX
 FORESTS_TOML = ROOT / "theatres" / "forests.toml"
 REGION_CACHE = CACHE / "forests" / "regions"
 LOCATION_CACHE = CACHE / "forests" / "locations"
-LOCATION_INDEX_THRESHOLD_BYTES = 1 << 30   # disk index for country extracts
+LOCATION_INDEX_THRESHOLD_BYTES = 512 << 20   # disk index for large extracts
 
 
 # --------------------------------------------------------------------------
@@ -333,21 +335,31 @@ def _inside(bounds, lon: float, lat: float) -> bool:
     return west <= lon <= east and south <= lat <= north
 
 
+def _bbox_overlaps(bounds, points) -> bool:
+    west, south, east, north = bounds
+    min_lon = min(p[0] for p in points)
+    max_lon = max(p[0] for p in points)
+    if max_lon < west or min_lon > east:
+        return False
+    min_lat = min(p[1] for p in points)
+    max_lat = max(p[1] for p in points)
+    return not (max_lat < south or min_lat > north)
+
+
 def read_pbfs(region_ids: list[str], config: dict, workers: int = 1) -> dict[str, RawRegion]:
-    """Read every unique PBF once and assign each feature to the first region."""
+    """Read every unique PBF once and assign each feature to every matching region."""
     import osmium
 
     specs = [region_spec(region_id, config) for region_id in region_ids]
     raw = {spec.theatre.id: RawRegion(spec) for spec in specs}
-    wgs = [(spec, spec.theatre.wgs84_bounds()) for spec in specs]
     # pbf path -> ordered regions that list it
     by_pbf: dict[Path, list[RegionSpec]] = {}
     for spec in specs:
         for pbf in osm_paths(spec.theatre):
             by_pbf.setdefault(Path(pbf), []).append(spec)
 
-    seen_areas: set[int] = set()
-    seen_ways: set[int] = set()
+    seen_areas: dict[str, set[int]] = {spec.theatre.id: set() for spec in specs}
+    seen_ways: dict[str, set[int]] = {spec.theatre.id: set() for spec in specs}
     for pbf, pbf_specs in sorted(by_pbf.items()):
         if not pbf.exists():
             raise SystemExit(f"missing PBF {pbf}; run fetch_structure_sources.py")
@@ -355,91 +367,93 @@ def read_pbfs(region_ids: list[str], config: dict, workers: int = 1) -> dict[str
         local_wgs = [(spec, spec.theatre.wgs84_bounds()) for spec in pbf_specs]
         # Country extracts have hundreds of millions of nodes; a memory-backed
         # location index for France alone is tens of gigabytes. Use pyosmium's
-        # disk-backed sparse array above 1 GiB, like the structures pipeline.
+        # disk-backed sparse array above the threshold, like structures.
         index_path = None
         storage = "flex_mem"
         if pbf.stat().st_size >= LOCATION_INDEX_THRESHOLD_BYTES:
             LOCATION_CACHE.mkdir(parents=True, exist_ok=True)
-            index_path = LOCATION_CACHE / f"locations-{pbf.stem}.sparse"
+            index_path = LOCATION_CACHE / f"locations-{pbf.stem}-{os.getpid()}.sparse"
             index_path.unlink(missing_ok=True)
             storage = f"sparse_file_array,{index_path}"
-        processor = (
-            osmium.FileProcessor(str(pbf))
-            .with_locations(storage=storage)
-            .with_areas(osmium.filter.KeyFilter(
-                "landuse", "natural", "aeroway"))
-            .with_filter(osmium.filter.KeyFilter(
-                "landuse", "natural", "aeroway", "highway", "waterway"))
-        )
         areas = ways = 0
-        for obj in processor:
-            if obj.is_area():
-                tags = dict(obj.tags)
-                is_wood = (tags.get("natural") == "wood"
-                           or tags.get("landuse") == "forest")
-                is_runway = tags.get("aeroway") in RUNWAY_KINDS
-                if not is_wood and not is_runway:
+        try:
+            processor = (
+                osmium.FileProcessor(str(pbf))
+                .with_locations(storage=storage)
+                .with_areas(osmium.filter.KeyFilter(
+                    "landuse", "natural", "aeroway"))
+                .with_filter(osmium.filter.KeyFilter(
+                    "landuse", "natural", "aeroway", "highway", "waterway"))
+            )
+            for obj in processor:
+                if obj.is_area():
+                    tags = dict(obj.tags)
+                    is_wood = (tags.get("natural") == "wood"
+                               or tags.get("landuse") == "forest")
+                    is_runway = tags.get("aeroway") in RUNWAY_KINDS
+                    if not is_wood and not is_runway:
+                        continue
+                    try:
+                        outer = obj.outer_rings()
+                    except osmium.InvalidLocationError:
+                        continue
+                    for ring in outer:
+                        if len(ring) < 3:
+                            continue
+                        points = [(p.lon, p.lat) for p in ring]
+                        targets = [
+                            spec for spec, bounds in local_wgs
+                            if obj.id not in seen_areas[spec.theatre.id]
+                            and _bbox_overlaps(bounds, points)
+                        ]
+                        if not targets:
+                            continue
+                        if is_runway:
+                            for target in targets:
+                                raw[target.theatre.id].runways.append(points)
+                        else:
+                            inner_points = [
+                                [(p.lon, p.lat) for p in inner]
+                                for inner in obj.inner_rings(ring)]
+                            for target in targets:
+                                rid = target.theatre.id
+                                raw[rid].areas.append(
+                                    (obj.id, tags, points, inner_points))
+                                seen_areas[rid].add(obj.id)
+                            areas += 1
                     continue
-                if obj.id in seen_areas:
+
+                if not obj.is_way():
+                    continue
+                tags = dict(obj.tags)
+                road = tags.get("highway") in MAJOR_ROADS
+                water = tags.get("waterway") in WATER_KINDS
+                if not road and not water:
                     continue
                 try:
-                    outer = obj.outer_rings()
+                    nodes = [(node.location.lon, node.location.lat) for node in obj.nodes]
                 except osmium.InvalidLocationError:
                     continue
-                for ring_index, ring in enumerate(outer):
-                    if len(ring) < 3:
-                        continue
-                    first = ring[0]
-                    target = None
-                    for spec, bounds in local_wgs:
-                        if _inside(bounds, first.lon, first.lat):
-                            target = spec
-                            break
-                    if target is None:
-                        continue
-                    points = [(p.lon, p.lat) for p in ring]
-                    if is_runway:
-                        raw[target.theatre.id].runways.append(points)
+                if len(nodes) < 2:
+                    continue
+                targets = [
+                    spec for spec, bounds in local_wgs
+                    if obj.id not in seen_ways[spec.theatre.id]
+                    and _bbox_overlaps(bounds, nodes)
+                ]
+                if not targets:
+                    continue
+                for target in targets:
+                    rid = target.theatre.id
+                    seen_ways[rid].add(obj.id)
+                    if road:
+                        raw[rid].roads.append((tags.get("highway"), nodes))
                     else:
-                        inner_points = [
-                            [(p.lon, p.lat) for p in inner]
-                            for inner in obj.inner_rings(ring)]
-                        raw[target.theatre.id].areas.append(
-                            (obj.id, tags, points, inner_points))
-                        seen_areas.add(obj.id)
-                        areas += 1
-                continue
-
-            if not obj.is_way():
-                continue
-            tags = dict(obj.tags)
-            road = tags.get("highway") in MAJOR_ROADS
-            water = tags.get("waterway") in WATER_KINDS
-            if not road and not water:
-                continue
-            if obj.id in seen_ways:
-                continue
-            try:
-                nodes = [(node.location.lon, node.location.lat) for node in obj.nodes]
-            except osmium.InvalidLocationError:
-                continue
-            if len(nodes) < 2:
-                continue
-            target = None
-            for spec, bounds in local_wgs:
-                if any(_inside(bounds, lon, lat) for lon, lat in nodes[:4]):
-                    target = spec
-                    break
-            if target is None:
-                continue
-            seen_ways.add(obj.id)
-            if road:
-                raw[target.theatre.id].roads.append((tags.get("highway"), nodes))
-            else:
-                raw[target.theatre.id].waters.append((tags.get("waterway"), nodes))
-            ways += 1
-        if index_path is not None:
-            index_path.unlink(missing_ok=True)
+                        raw[rid].waters.append((tags.get("waterway"), nodes))
+                ways += 1
+        finally:
+            if index_path is not None:
+                index_path.unlink(missing_ok=True)
         print(f"  {pbf.name}: {areas} wood areas, {ways} road/water ways, "
               f"{time.time() - started:.0f} s", flush=True)
     return raw
@@ -487,23 +501,32 @@ def build_region(raw: RawRegion, height: HeightGrid, out: Path,
     for starts in spans:
         projected.append([area_coords[start:end] for start, end in starts])
 
+    def _project_batch(sequences: list[list[tuple[float, float]]]) -> list[np.ndarray]:
+        flat: list[tuple[float, float]] = []
+        slices: list[tuple[int, int]] = []
+        for seq in sequences:
+            start = len(flat)
+            flat.extend(seq)
+            slices.append((start, len(flat)))
+        if not flat:
+            return [np.empty((0, 2)) for _ in sequences]
+        coords = project(spec, flat)
+        return [coords[start:end] for start, end in slices]
+
     exclusion_lines = []
-    for kind, nodes in raw.roads:
-        if not nodes:
-            continue
-        coords = project(spec, nodes)
+    road_coords = _project_batch([nodes for _, nodes in raw.roads if nodes])
+    for coords in road_coords:
         if len(coords) >= 2:
             exclusion_lines.append(LineString(coords).buffer(ROAD_BUFFER_M))
-    for kind, nodes in raw.waters:
-        coords = project(spec, nodes)
+    water_coords = _project_batch([nodes for _, nodes in raw.waters if nodes])
+    for coords in water_coords:
         if len(coords) >= 2:
             exclusion_lines.append(LineString(coords).buffer(WATER_BUFFER_M))
     runway_coords = []
-    for ring in raw.runways:
-        if len(ring) >= 4:
-            coords = project(spec, ring)
-            if len(coords) >= 4:
-                runway_coords.append(Polygon(coords).buffer(RUNWAY_BUFFER_M))
+    runway_projected = _project_batch([ring for ring in raw.runways if len(ring) >= 4])
+    for coords in runway_projected:
+        if len(coords) >= 4:
+            runway_coords.append(Polygon(coords).buffer(RUNWAY_BUFFER_M))
     exclusion = exclusion_lines + runway_coords
     tree = STRtree(exclusion) if exclusion else None
 
@@ -685,14 +708,33 @@ def staging_dir(region_id: str) -> Path:
 
 
 def staging_digest(spec: RegionSpec, height: HeightGrid) -> str:
+    """Hash only this region's inputs so adding other regions never invalidates it."""
     digest = hashlib.sha256()
     digest.update(f"{TOOL_VERSION}|{spec.theatre.id}|{spec.theatre.bounds_m}|".encode())
-    digest.update(FORESTS_TOML.read_bytes())
+    digest.update(json.dumps(
+        {"climate": spec.climate, "species_names": spec.species_names},
+        sort_keys=True).encode())
     for pbf in osm_paths(spec.theatre):
         path = Path(pbf)
         digest.update(f"{path.name}|{path.stat().st_size}|".encode())
     digest.update(str(height.width).encode())
     return digest.hexdigest()
+
+
+def is_region_cached(region_id: str, spec: RegionSpec, height: HeightGrid,
+                     reuse_legacy: bool = False) -> bool:
+    out = staging_dir(region_id)
+    manifest_path = out / "manifest.json"
+    if not manifest_path.exists():
+        return False
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    digest = staging_digest(spec, height)
+    if manifest.get("regionDigest") == digest or manifest.get("digest") == digest:
+        return True
+    if reuse_legacy and manifest.get("format") == 1 and manifest.get("tool") == TOOL_VERSION:
+        tiles = manifest.get("tiles", [])
+        return all((out / "tiles" / t["file"]).exists() for t in tiles)
+    return False
 
 
 def ensure_region(region_id: str, raw: RawRegion, height: HeightGrid,
@@ -703,16 +745,19 @@ def ensure_region(region_id: str, raw: RawRegion, height: HeightGrid,
     manifest_path = out / "manifest.json"
     if manifest_path.exists() and not force:
         manifest = json.loads(manifest_path.read_text())
-        if manifest.get("digest") == digest:
+        if manifest.get("regionDigest") == digest or manifest.get("digest") == digest:
             return manifest
     started = time.time()
     manifest = build_region(
         raw, height, out, canopy_rect=None, canopy_px=0, force=force)
     manifest["digest"] = digest
+    manifest["regionDigest"] = digest
     (out / "manifest.json").write_text(
         json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    peak_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
     print(f"  built {region_id}: {manifest['counts']['tiles']} tiles, "
-          f"{manifest['counts']['polygons']} pieces in {time.time() - started:.0f} s")
+          f"{manifest['counts']['polygons']} pieces in {time.time() - started:.0f} s "
+          f"(peak RSS {peak_mb:.0f} MiB)", flush=True)
     return manifest
 
 
@@ -820,12 +865,12 @@ def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
     canopy = Image.new("RGB", (CANOPY_EUROPE_PX, CANOPY_EUROPE_PX), (0, 0, 0))
     draw = ImageDraw.Draw(canopy)
     entries = []
-    seen: set[tuple] = set()
     species_colour = ((185, 60), (170, 40), (230, 230),
                       (190, 210), (220, 240), (120, 0))
     total_polygons = 0
     for (tx, ty) in sorted(index):
         pieces = []
+        seen: set[tuple] = set()
         for _, region, file in sorted(index[(tx, ty)]):
             data = decode_tile((staging_dir(region) / "tiles" / file).read_bytes())
             for piece in data["pieces"]:
@@ -889,6 +934,14 @@ def main(argv: list[str]) -> int:
                         help="'all' to build every structures region into the theatre")
     parser.add_argument("--region", action="append", default=None,
                         help="limit --regions to these region ids (repeatable)")
+    parser.add_argument("--out", type=Path, default=None,
+                        help="override output directory (default game/assets/terrain/<theatre>/forests)")
+    parser.add_argument("--cache-only", action="store_true",
+                        help="only build region caches under ~/.cache/iron-skies/forests/regions/")
+    parser.add_argument("--merge-only", action="store_true",
+                        help="only run the streaming merge from existing region caches")
+    parser.add_argument("--reuse-cached", action="store_true",
+                        help="reuse valid existing region caches even if legacy digest format differs")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--no-canopy", action="store_true")
     args = parser.parse_args(argv)
@@ -900,32 +953,55 @@ def main(argv: list[str]) -> int:
     if theatre == "europe-1944" or args.regions == "all":
         regions = args.region or [r for r in registry if r in config["regions"]]
         started = time.time()
-        print(f"Forests: {len(regions)} regions -> europe-1944")
-        raw = read_pbfs(regions, config)
-        for region_id in regions:
-            ensure_region(region_id, raw[region_id], height, args.force)
-        output = TERRAIN_ROOT / "europe-1944" / "forests"
+        print(f"Forests: {len(regions)} regions -> europe-1944", flush=True)
+        if not args.merge_only:
+            todo = [
+                r for r in regions
+                if args.force or not is_region_cached(
+                    r, region_spec(r, config), height, reuse_legacy=args.reuse_cached)
+            ]
+            print(f"Forests: {len(todo)} region(s) to build, "
+                  f"{len(regions) - len(todo)} cached", flush=True)
+            for region_id in todo:
+                raw = read_pbfs([region_id], config)
+                ensure_region(region_id, raw[region_id], height, args.force)
+                del raw
+        if args.cache_only:
+            return 0
+        output = args.out or (TERRAIN_ROOT / "europe-1944" / "forests")
         manifest = merge_europe_streaming(regions, height, output, args.force)
+        peak_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
         print(f"Europe forests: {manifest['counts']['tiles']} tiles, "
               f"{manifest['counts']['polygons']} polygons in "
-              f"{time.time() - started:.0f} s")
+              f"{time.time() - started:.0f} s (peak RSS {peak_mb:.0f} MiB)",
+              flush=True)
         return 0
 
     if theatre not in registry:
         raise SystemExit(f"{theatre} is not a structures region; use --regions all")
+    spec = region_spec(theatre, config)
+    if args.cache_only:
+        if not args.force and is_region_cached(theatre, spec, height, reuse_legacy=args.reuse_cached):
+            print(f"{theatre} forests: cached, skipping", flush=True)
+            return 0
+        raw = read_pbfs([theatre], config)
+        ensure_region(theatre, raw[theatre], height, args.force)
+        return 0
     raw = read_pbfs([theatre], config)
-    output = TERRAIN_ROOT / theatre / "forests"
-    meta = json.loads((TERRAIN_ROOT / theatre / "meta.json").read_text())
-    half = float(meta["halfExtentMeters"])
-    canopy_rect = (-half, -half, 2 * half, 2 * half)
-    canopy_px = 2048 if half < 100_000 else CANOPY_EUROPE_PX
-    if args.no_canopy:
+    output = args.out or (TERRAIN_ROOT / theatre / "forests")
+    meta_path = TERRAIN_ROOT / theatre / "meta.json"
+    if meta_path.exists() and not args.no_canopy:
+        meta = json.loads(meta_path.read_text())
+        half = float(meta["halfExtentMeters"])
+        canopy_rect = (-half, -half, 2 * half, 2 * half)
+        canopy_px = 2048 if half < 100_000 else CANOPY_EUROPE_PX
+    else:
         canopy_rect = None
         canopy_px = 0
     manifest = build_region(raw[theatre], height, output, canopy_rect,
                             canopy_px, args.force)
     print(f"{theatre} forests: {manifest['counts']['tiles']} tiles, "
-          f"{manifest['counts']['polygons']} polygons")
+          f"{manifest['counts']['polygons']} polygons", flush=True)
     return 0
 
 

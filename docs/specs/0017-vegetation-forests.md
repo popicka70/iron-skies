@@ -47,11 +47,20 @@ spruce/pine/fir uplands and the north, poplar rows in France, birch/pine in Pola
   runways, clips to 16 km tiles and writes gzip tiles plus the canopy; region builds are
   cached under `~/.cache/iron-skies/forests/regions/` and merged by a streaming pass.
   `tools/check_forests.py` validates a bundle and prints its digest.
-- Built locally (not committed): `europe-1944/forests` **5,333 tiles, 4,175,682
-  polygons, 752,233,221 B** (tiles; + canopy), digest
-  `424faf90ad702e87aba78f864ac6fbb264ba21be339a1b76c053b54399917efd`;
-  `normandy-1944/forests` 12 tiles, 4,038 polygons, digest
-  `d5716c0c69e999bd295880cc1a42a65d761bfa697879cca126ff1f78b9090e71`.
+- Built locally (not committed):
+  - Installed `europe-1944/forests` (2026-12-03, 20 western regions): **5,333 tiles,
+    4,175,682 polygons, 752,233,221 B** (tiles; + canopy), digest
+    `424faf90ad702e87aba78f864ac6fbb264ba21be339a1b76c053b54399917efd`.
+  - Step 2 in-square rebuild (2026-12-06, 33 in-square regions, staged in
+    `~/.cache/iron-skies/agy-forests/forests-in-square`, not overwriting main checkout):
+    **11,459 tiles (`x = −27…117`, `y = −85…123`), 6,885,230 polygons, 3,428.69M
+    forest cells, 1,595,921,054 B tiles + 6,200,602 B canopy (1,529.0 MiB total)**,
+    `check_forests.py` 0 issues, digest
+    `65a011722c33ef41f815b5c96ae5d4a463d090d9c087b44457acd08f4e40fb90` (streaming merge
+    914 s, peak RSS 273 MiB; per-region cache builds peaked at 10.3 GiB on
+    `denmark-norway-1944`).
+  - `normandy-1944/forests` 12 tiles, 4,038 polygons, digest
+    `d5716c0c69e999bd295880cc1a42a65d761bfa697879cca126ff1f78b9090e71`.
 - `tools/forest_flight_paths.py` emits fixed-AGL review passes; `--forests-test` flies
   them with telemetry and `check_telemetry.py --budget forests` gates near/mid counts,
   build steps, memory and AGL.
@@ -337,3 +346,9 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
 - 2026-12-06 — gap audit — measured forest tile/area and ortho coverage across all 42
   regions in `structures-regions.toml`: 20 covered, 13 missing inside ±2,000 km, 9
   missing extending to E = 3,264 km (tile x = 203).
+- 2026-12-06 — in-square rebuild — added the 13 missing in-square regions and a
+  `mediterranean` preset to `theatres/forests.toml`, added `--out`/`--cache-only`/
+  `--merge-only`, batched road/water projection, per-region cache digest and per-tile
+  merge dedupe to `build_forests.py`. Merged 33 in-square regions into local scratch:
+  11,459 tiles (`x = −27…117`, `y = −85…123`), 6,885,230 polygons, 1,529.0 MiB,
+  `check_forests.py` 0 issues, digest `65a01172…`.
