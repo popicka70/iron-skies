@@ -22,12 +22,18 @@ uniform bool lod_debug = false;
 // shadowed sides, pitched roofs and gaps read darker than a flat sunlit prism. Shades
 // fitted with `tools/check_lod_continuity.py capture --reference` (band_dE ~2 against
 // instanced buildings at the same pixels; docs/architecture/structures.md).
-uniform float merged_roof_shade = 0.70;
-uniform float merged_wall_shade = 0.81;
+uniform float merged_roof_shade = 0.86;
+uniform float merged_wall_shade = 0.77;
 uniform float merged_normal_up = 0.0;
 // Seen from a low angle the instanced buildings show their pitched roofs side-on, so a
 // merged wall carries part of the roof colour to keep the block's overall hue.
 uniform float merged_wall_roof_mix = 0.35;
+// Seen from altitude at an oblique angle (30-60 deg down), a real city block exposes both
+// pitched roofs and sunlit/shaded internal walls facing the camera. A small wall-colour
+// contribution and a view-directed normal tilt reproduce that urban-canopy response smoothly
+// across viewing angle and sun azimuth (zero at nadir).
+uniform float merged_roof_wall_mix = 0.08;
+uniform float merged_roof_view_tilt = 0.55;
 // x,y: fade-in band (start, end); z,w: fade-out band (start, end), metres.
 instance uniform vec4 fade = vec4(-2.0, -1.0, 1.0e9, 2.0e9);
 instance uniform bool merged_block = false;
@@ -75,9 +81,14 @@ void vertex() {
 }
 
 void fragment() {
-	float d = length(world_pos - CAMERA_POSITION_WORLD);
-	float fade_in = smoothstep(fade.x, fade.y, d);
-	float fade_out = 1.0 - smoothstep(fade.z, fade.w, d);
+	vec3 to_cam = CAMERA_POSITION_WORLD - world_pos;
+	float d = length(to_cam);
+	// Compress vertical distance in the LOD fade so altitude does not pull the 4-6 km
+	// handover ring directly underneath the aircraft, while very high flight still
+	// transitions smoothly to L2.
+	float d_lod = length(vec3(to_cam.x, to_cam.y * 0.35, to_cam.z));
+	float fade_in = smoothstep(fade.x, fade.y, d_lod);
+	float fade_out = 1.0 - smoothstep(fade.z, fade.w, d_lod);
 	// Interleaved gradient noise: stable, screen-space dither.
 	// Opposite sides of the threshold prevent correlated holes in overlapping LODs.
 	float dither = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
@@ -105,16 +116,30 @@ void fragment() {
 		// True wall and roof colours of the dominant member building (the builder
 		// stores its archetype/variant), shaded like the instanced buildings they replace.
 		bool flat_top = n_world.y > 0.7;
-		colour = flat_top
-			? srgb_to_linear(roof_colors[roof_index]) * merged_roof_shade
-			: mix(srgb_to_linear(wall_colors[wall_index]) * merged_wall_shade,
-				srgb_to_linear(roof_colors[roof_index]) * merged_roof_shade,
+		vec3 roof_lin = srgb_to_linear(roof_colors[roof_index]);
+		vec3 wall_lin = srgb_to_linear(wall_colors[wall_index]);
+		if (flat_top) {
+			float view_up = clamp(to_cam.y / max(d, 1.0), 0.0, 1.0);
+			float wall_peek = merged_roof_wall_mix * (1.0 - view_up * 0.5);
+			colour = mix(roof_lin * merged_roof_shade,
+				wall_lin * merged_wall_shade, wall_peek);
+			vec3 to_cam_xz = vec3(to_cam.x, 0.0, to_cam.z);
+			float horiz = length(to_cam_xz);
+			if (merged_roof_view_tilt > 0.0 && horiz > 1.0) {
+				float tilt = merged_roof_view_tilt * (1.0 - view_up);
+				vec3 tilted = normalize(n_world + (to_cam_xz / horiz) * tilt);
+				NORMAL = normalize((VIEW_MATRIX * vec4(tilted, 0.0)).xyz);
+			}
+		} else {
+			colour = mix(wall_lin * merged_wall_shade,
+				roof_lin * merged_roof_shade,
 				merged_wall_roof_mix);
+		}
 		colour *= 0.94 + 0.12 * seed;
 		roughness = flat_top ? 0.88 : 0.92;
 		if (merged_normal_up > 0.0) {
 			vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
-			NORMAL = normalize(mix(n, up, merged_normal_up));
+			NORMAL = normalize(mix(NORMAL, up, merged_normal_up));
 		}
 	} else if (is_roof) {
 		colour = srgb_to_linear(roof_colors[roof_index]);

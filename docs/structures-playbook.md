@@ -274,11 +274,19 @@ station top-down at 250 m. The sun comes from the south; shade-side walls look b
 from sky ambient — judge colours on the sun side.
 
 Distant blocks (4–21 km) are merged L2 prisms coloured from their dominant buildings'
-palette entries. After changing a palette, the block merge in `build_structures.py` or
-`structure.gdshader`, rebuild with `--force` and run
-`python3 tools/check_lod_continuity.py capture --out DIR --analyse --reference`
-(about 6 windowed runs). Keep the mean `band_dE` near 2 (see
-`docs/architecture/structures.md` "Measuring the handover").
+palette entries. After changing a palette, the block merge in `build_structures.py`,
+`StructureStreamer.cs` fade parameters or `structure.gdshader`, rebuild with `--force`
+(if offline outputs changed) and run both the low-level and high-altitude handover checks:
+
+```bash
+python3 tools/check_lod_continuity.py capture --out DIR/low --set low --analyse --reference
+python3 tools/check_lod_continuity.py capture --out DIR/high --set high --analyse --reference
+```
+
+Keep the low-level mean `band_dE` near 2 (≤ 2.2) and the high-altitude radial ring metric
+`ring_dE` ≤ 2 over dense city rings (use `--bins` to inspect the 500 m nadir-centred
+radial profile and edge-density ratio; see `docs/architecture/structures.md` "Measuring
+the handover").
 
 ### 4.7 Performance review
 
