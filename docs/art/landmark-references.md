@@ -982,10 +982,13 @@ circuit as the *open* way `way/1093132949` (a 787 m line of 47 nodes, not
 an area) and the palace ensemble is not mapped as a building at all — a
 200 m tag scan found only untagged ring, inner-yard and embankment ways
 (`way/864300133/134/135/139/140/148`). The toml therefore carries a manual
-rectangle: the axis-aligned bbox of the circuit buffered by the rampart
-width (290.075 × 281.488 m), centred on the buffered polygon's centroid
-(53.222774, 26.691843; heading 90°, gate west / palace east). The model's
-grass rampart band traces the OSM circuit inside that rectangle.
+rectangle: the axis-aligned bbox of the circuit itself (266.080 × 257.500
+m), centred on the circuit bbox centre (53.222798, 26.691765; heading 90°,
+gate west / palace east). Round 1 buffered the circuit by the rampart width
+before taking the bbox, which double-counted the rampart and made the
+footprint read oversized; round 2 treats the circuit line as the rampart's
+outer edge. The model's grass rampart band traces the OSM circuit inside
+that rectangle.
 
 1944 state: intact and roofed. Evidence chain: (a) ru.wikipedia records a
 German military hospital inside the castle 1941–44, which a roofless shell
@@ -998,13 +1001,22 @@ the complete ensemble — west gate range with its octagonal helm-roofed
 tower tunnelled through the rampart, two-storey gallery wings with arcaded
 court faces, three-storey palace block with four octagonal corner turrets
 and the dome-crowned chapel tower — inside the rampart circuit. Colour:
-pale ochre walls, white-grey dressings, red hipped roofs, dark helms,
-grass ramparts with brick revetments (photographs below).
+pale ochre walls, white-grey dressings, deep brick-red tile roofs (the CC
+BY photographs of 2026-07/10 show red-orange tiles; round 1's salmon read
+too bright, round 2 deepens the value), dark helms, and low grass ramparts
+at grade — the brick revetments of the photographs sit below the sampled
+grade so the terrain hides them (round 2, Krumlov earthwork rule). Round 2
+also raises the gate tower to a ~34 m apex (tall drum, dark helm, lantern)
+and lifts the corner turrets a storey; the island apron and the court
+paving are sunk below the sampled grade so they fill the plan but never
+read as a slab from the air.
 
 Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
-4,008 / 3,412 / 680 triangles, 430,516 bytes, no textures, plan IoU
-0.9994 (the model's island apron fills the rectangle), mesh centroid delta
-(−0.088, −0.016) m; base-to-apex −3.0 → 26.3 m (gate-tower finial).
+3,993 / 3,397 / 633 triangles, 426,996 bytes, no textures, plan IoU
+0.9911 (the model's sunk island apron fills the rectangle; the rampart
+berm's outer skirt falls just outside it), mesh centroid delta
+(+0.254, −0.254) m; base-to-apex −3.0 → 34.2 m (gate-tower lantern apex,
+round 2).
 
 Shape/colour photographs consulted (all CC BY 4.0, Wikimedia Commons;
 per-file list below):

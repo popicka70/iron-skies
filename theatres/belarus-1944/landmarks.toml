@@ -31,17 +31,18 @@ source = "manual"
 # way/1093132949 (a 787 m line, not an area), and the palace ensemble is not
 # mapped as a building at all, so there is no area ring to place on. The
 # footprint is a manual rectangle: the axis-aligned bbox of the circuit
-# buffered by the rampart width (290.075 x 281.488 m), centred on the
-# buffered polygon's centroid. The model's rampart band traces the OSM
-# circuit inside this rectangle; the ensemble (gate range + tower, gallery
-# wings, palace block) is authored west-to-east on the ensemble axis.
-# See docs/art/landmark-references.md R30.
-lat = 53.222774
-lon = 26.691843
+# itself (266.080 x 257.500 m), centred on the circuit bbox centre. Round 1
+# buffered the circuit by the rampart width first, which double-counted the
+# rampart and made the footprint read oversized; round 2 traces the circuit
+# as the rampart's outer edge inside the rectangle. The ensemble (gate range
+# + tower, gallery wings, palace block) is authored west-to-east on the
+# ensemble axis. See docs/art/landmark-references.md R30.
+lat = 53.222798
+lon = 26.691765
 heading_deg = 90 # length axis east-west: gate west, palace east.
-length_m = 290.075
-width_m = 281.488
-height_m = 26.3 # gate-tower finial apex above the sampled grade.
+length_m = 266.080
+width_m = 257.500
+height_m = 34.2 # gate-tower lantern apex above the sampled grade (round 2).
 model = "nesvizh-castle"
 model_heading_deg = 90 # +X east: the ensemble axis runs west (gate) to east (palace).
 

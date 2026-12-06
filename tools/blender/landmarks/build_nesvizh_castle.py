@@ -16,17 +16,25 @@ restoration are post-period and are not modelled.
 
 Shape and colour from the open-licence photographs (CC BY 4.0 2026-09-16
 set; CC BY 4.0 IS PAN 2005-01-29 set): pale ochre walls with white-grey
-pilasters and dressings, red hipped roofs, dark helm roofs on the gate tower
-and the corner turrets, grass ramparts with brick revetments.
+pilasters and dressings, deep brick-red tile roofs (the photographs show
+red-orange tiles; round 1's salmon read too bright and too pink, so round 2
+deepens the value until it reads dark from the air), dark helm roofs on the
+gate tower and the corner turrets, and low grass ramparts — the brick
+revetments of the photos sit below the sampled grade in the model so the
+terrain hides them.
 
 Frame: the model is authored in the placement frame of the manual toml
-rectangle (heading 90 deg, 290.075 x 281.488 m, the bbox of the OSM rampart
-circuit way/1093132949 buffered by the rampart width); +X east along the
-ensemble axis, origin at the rectangle centre. The rampart band traces the
-OSM circuit (dump metres about 53.222814, 26.692020, shifted by the bbox
-centroid); the ensemble sits on the west-east axis per the photograph reads.
-Ground: the castle island is taken by the terrain; the rampart and the
-island apron sit at grade so the terrain hides them.
+rectangle (heading 90 deg, 266.08 x 257.5 m, the axis-aligned bbox of the
+OSM rampart circuit way/1093132949 — round 2 removed the rampart-width
+buffer round 1 added outward, which double-counted the rampart and made the
+footprint read oversized); +X east along the ensemble axis, origin at the
+rectangle centre. The rampart band traces the OSM circuit inside that
+rectangle (the circuit line is the rampart's outer edge); the ensemble sits
+on the west-east axis per the photograph reads. Ground: the castle island
+is taken by the terrain; round 2 sinks the island apron and the court
+paving below the sampled grade (they fill the plan but never read as a
+slab) and keeps the rampart/bastions as low grass-coloured shapes at grade,
+per the Krumlov round-2 earthwork rule.
 """
 
 import math
@@ -36,9 +44,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from landmark_mesh import export, material
 
-SIZE = (290.075, 281.488)   # the manual ring's extents (east-west, north-south)
+SIZE = (266.08, 257.5)     # bbox of the OSM rampart circuit way/1093132949
 BASE = -3.0                 # footings below the sampled grade
-CIRCUIT_SHIFT = (11.781, 4.447)   # dump origin -> rectangle centre
+CIRCUIT_SHIFT = (16.990, 1.820)   # dump origin -> rectangle centre
 
 # OSM rampart circuit way/1093132949, dump metres about (53.222814, 26.692020).
 CIRCUIT = [
@@ -170,47 +178,37 @@ def build(mesh, lod):
     wall = material("Nesvizh walls", (.83, .74, .50), .9)
     trim = material("Nesvizh dressings", (.85, .83, .77), .88,
                     double_sided=True)
-    roof = material("Nesvizh roofs", (.58, .24, .15), .8, double_sided=True)
-    dark = material("Nesvizh helm roofs", (.13, .14, .16), .7)
+    roof = material("Nesvizh roofs", (.33, .14, .10), .8, double_sided=True)
+    dark = material("Nesvizh helm roofs", (.10, .11, .12), .7)
     void = material("Window void", (.05, .05, .05), .98, double_sided=True)
     grass = material("Rampart grass", (.36, .43, .24), .97)
-    court = material("Court paving", (.52, .49, .43), .96)
-    brick = material("Rampart revetment", (.52, .28, .22), .95)
+    court = material("Court paving", (.42, .40, .36), .96)
     m = mesh
 
     line = [(x + CIRCUIT_SHIFT[0], y + CIRCUIT_SHIFT[1])
             for x, y in CIRCUIT]
 
-    # island apron: the ground of the castle island up to the footprint edge
+    # island apron: sunk below the sampled grade — it fills the plan for the
+    # fit check but never reads as a slab from the air
     hx, hy = SIZE[0] / 2, SIZE[1] / 2
-    m.add([(-hx, -hy, .22), (hx, -hy, .22), (hx, hy, .22), (-hx, hy, .22)],
+    m.add([(-hx, -hy, -.6), (hx, -hy, -.6), (hx, hy, -.6), (-hx, hy, -.6)],
           [(0, 1, 2, 3)], grass)
 
-    # rampart: grass berm following the OSM circuit, brick revetment outside
-    out, inn = ribbon(line, 12.0, 2.0)
+    # rampart: low grass berm tracing the OSM circuit (the circuit line is
+    # the rampart outer edge), top a hand's breadth above the sampled grade
+    out, inn = ribbon(line, 8.0, 0.0)
     v, f = [], []
     for i in range(len(out) - 1):
         a, b = out[i], out[i + 1]
         c, d = inn[i + 1], inn[i]
         base = len(v)
-        v.extend([(a[0], a[1], 2.6), (b[0], b[1], 2.6),
-                  (c[0], c[1], 2.6), (d[0], d[1], 2.6)])
+        v.extend([(a[0], a[1], .15), (b[0], b[1], .15),
+                  (c[0], c[1], .15), (d[0], d[1], .15)])
         f.append((base, base + 1, base + 2, base + 3))
-    m.add(v, f, grass)
-    v, f = [], []
-    for i in range(len(out) - 1):
-        a, b = out[i], out[i + 1]
         base = len(v)
         v.extend([(a[0], a[1], BASE), (b[0], b[1], BASE),
-                  (b[0], b[1], 2.6), (a[0], a[1], 2.6)])
+                  (b[0], b[1], .15), (a[0], a[1], .15)])
         f.append((base, base + 1, base + 2, base + 3))
-    m.add(v, f, brick)
-
-    # inner yard ground inside the circuit (above the island apron)
-    _, inn2 = ribbon(line, 0.0, 7.0)
-    v = [(0.0, 0.0, .24)] + [(x, y, .24) for x, y in inn2]
-    f = [(0, i, i + 1) for i in range(1, len(v) - 1)]
-    f.append((0, len(v) - 1, 1))
     m.add(v, f, grass)
 
     # gate range across the west end, passage left open under a lintel block
@@ -224,21 +222,28 @@ def build(mesh, lod):
              (GATE_X1 + .6, s * (WING_Y1 + .6), WING_TOP),
              (GATE_X1 + .6, 0.0, WING_TOP + 2.6),
              (GATE_X0 - .6, 0.0, WING_TOP + 2.6), roof)
-    # gate tower: octagonal shaft, drum, dark helm, finial
+    # gate tower: octagonal shaft, tall drum, dark helm, lantern, finial —
+    # round 2 raises the apex to ~34 m (the round-1 tower read stubby next
+    # to the palace; the 2026-07/10 CC BY views show the tower well above
+    # every range)
     cyl(m, GATE_T[0], GATE_T[1], GATE_R, BASE, 14.5, wall, 8, math.pi / 8)
     cyl(m, GATE_T[0], GATE_T[1], GATE_R + .3, 14.5, 15.2, trim, 8,
         math.pi / 8)
-    cyl(m, GATE_T[0], GATE_T[1], 4.6, 15.2, 19.4, wall, 8, math.pi / 8)
-    cyl(m, GATE_T[0], GATE_T[1], 4.9, 19.4, 19.9, trim, 8, math.pi / 8)
-    cone(m, GATE_T[0], GATE_T[1], 19.9, 5.2, 4.2, dark, 8, math.pi / 8)
-    cyl(m, GATE_T[0], GATE_T[1], 1.1, 24.1, 24.9, trim, 6)
-    cone(m, GATE_T[0], GATE_T[1], 24.9, .8, 1.4, dark, 6)
+    cyl(m, GATE_T[0], GATE_T[1], 4.6, 15.2, 25.5, wall, 8, math.pi / 8)
+    cyl(m, GATE_T[0], GATE_T[1], 4.9, 25.5, 26.0, trim, 8, math.pi / 8)
+    cone(m, GATE_T[0], GATE_T[1], 26.0, 5.2, 6.8, dark, 8, math.pi / 8)
+    cyl(m, GATE_T[0], GATE_T[1], 1.1, 32.8, 33.4, trim, 6)
+    cone(m, GATE_T[0], GATE_T[1], 33.4, .8, .8, dark, 6)
     if lod < 2:
         for ang in (0, math.pi / 2, math.pi, 3 * math.pi / 2):
             px = GATE_T[0] + math.cos(ang) * GATE_R
             py = GATE_T[1] + math.sin(ang) * GATE_R
             dark_panel(m, px, py, -math.sin(ang), math.cos(ang),
                        math.cos(ang), math.sin(ang), 9.5, 1.4, 2.6, void)
+            dark_panel(m, GATE_T[0] + math.cos(ang) * 4.6,
+                       GATE_T[1] + math.sin(ang) * 4.6,
+                       -math.sin(ang), math.cos(ang),
+                       math.cos(ang), math.sin(ang), 20.0, 1.0, 2.2, void)
         for s in (-1, 1):
             for i in range(1, 10):
                 x = GATE_X0 + (GATE_X1 - GATE_X0) * i / 10
@@ -248,11 +253,11 @@ def build(mesh, lod):
                 dark_panel(m, x, s * WING_Y0, 1, 0, 0, -s, 1.6, 1.6, 3.0,
                            void, .1)
 
-    # gate-range corner turrets with dark cones
+    # gate-range corner turrets with dark cones (round 2: raised a storey)
     for s in (-1, 1):
-        cyl(m, GATE_X0 + 1.5, s * (WING_Y1 - 1.5), 1.9, BASE, 12.0, wall, 8,
+        cyl(m, GATE_X0 + 1.5, s * (WING_Y1 - 1.5), 1.9, BASE, 13.5, wall, 8,
             math.pi / 8)
-        cone(m, GATE_X0 + 1.5, s * (WING_Y1 - 1.5), 12.0, 2.4, 3.4, dark, 8,
+        cone(m, GATE_X0 + 1.5, s * (WING_Y1 - 1.5), 13.5, 2.4, 3.8, dark, 8,
              math.pi / 8)
 
     # gallery wings north and south
@@ -302,12 +307,12 @@ def build(mesh, lod):
     m.add([(PAL_X0 - 4.0, -16.0, PAL_TOP + 1.6),
            (PAL_X0 - 4.0, 16.0, PAL_TOP + 1.6),
            (PAL_X0 - 4.0, 0, PAL_TOP + 4.6)], [(0, 1, 2)], trim)
-    # corner turrets
+    # corner turrets (round 2: raised a storey above the palace roof line)
     for tx in (PAL_X0 + 1.5, PAL_X1 - 1.5):
         for s in (-1, 1):
-            cyl(m, tx, s * (PAL_Y - 1.5), 2.4, BASE, 15.4, wall, 8,
+            cyl(m, tx, s * (PAL_Y - 1.5), 2.4, BASE, 18.0, wall, 8,
                 math.pi / 8)
-            cone(m, tx, s * (PAL_Y - 1.5), 15.4, 2.9, 3.2, dark, 8,
+            cone(m, tx, s * (PAL_Y - 1.5), 18.0, 2.9, 3.8, dark, 8,
                  math.pi / 8)
     # chapel tower at the south-east corner with its dark dome
     cyl(m, PAL_X1 - 2.0, -(PAL_Y - 2.0), 3.2, BASE, 17.0, wall, 8,
@@ -337,9 +342,9 @@ def build(mesh, lod):
                      (PAL_X1, fy + fn * .06, zs + .3),
                      (PAL_X0, fy + fn * .06, zs + .3), trim)
 
-    # courtyard paving between the ranges
-    m.add([(WING_X0, -WING_Y0, .28), (PAL_X0 - 4.0, -WING_Y0, .28),
-           (PAL_X0 - 4.0, WING_Y0, .28), (WING_X0, WING_Y0, .28)],
+    # courtyard paving between the ranges, sunk with the apron
+    m.add([(WING_X0, -WING_Y0, -.2), (PAL_X0 - 4.0, -WING_Y0, -.2),
+           (PAL_X0 - 4.0, WING_Y0, -.2), (WING_X0, WING_Y0, -.2)],
           [(0, 1, 2, 3)], court)
 
 
