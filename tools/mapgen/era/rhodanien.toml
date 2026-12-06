@@ -353,17 +353,128 @@ drop_tags = { highspeed = "yes" }
 
 [bridges]
 # See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
-# The mid-1944 theatre is *before* the 2 September 1944 destruction of the Lyon
-# bridges, so the period Rhône/Saône crossings stand: the medieval/19th-century
-# Pont de la Guillotière site, Pont Morand, Pont Lafayette, Pont Wilson, Pont
-# de la Feuillée, Pont Saint-Vincent/Pont de Fourvière, the Vaise and Perrache
-# rail crossings, the Valence Pont Frédéric Mistral site and the Grenoble Isère
-# crossings. Their current OSM decks are post-war same-site rebuilds and are
-# listed in `keep` by way id (the R14 Avignon same-site rule). Genuinely new
-# post-war crossings and the motorway/viaduct decks drop with
-# `drop_structures` and the motorway road class. Way ids are from the pinned
-# France extract and must be re-checked on a repin.
+#
+# The bridge state is **June 1944**, i.e. *before* the retreating German army
+# blew most Lyon crossings on 2 September 1944 and before the Allied bombing of
+# Valence on 15 August 1944. The period Rhône/Saône crossings therefore stand,
+# and so do their post-war same-site rebuilds (playbook §5.3 `keep`, the R14
+# Avignon rule): the medieval/19th-century Pont de la Guillotière site, Pont
+# Wilson, Pont Lafayette, Pont Morand, Pont de la Feuillée, Pont Bonaparte,
+# Passerelle Saint-Vincent/Saint-Georges/Homme de la Roche/Palais de Justice/
+# Quatre-Vents, Pont Gallieni, Pont de l'Université, Pont Pasteur, Pont de
+# l'Île Barbe, Pont de la Mulatière (1830 rail/road, 1936 road deck), Pont
+# Kitchener-Marchand (the 1944 Saône deck, current bridge 1950s and its bridge
+# area dated 1947), Pont Clemenceau (replaces the 1844 Pont Mouton on the same
+# alignment) and Pont Maréchal Kœnig (site of the 1811-15 bridge). The same-site
+# Valence crossing is the 1905 stone bridge, rebuilt in 1967 as Pont Frédéric
+# Mistral; the Grenoble list is the Isère set (Pont Marius Gontard, Pont de la
+# Porte de France - the 1893 Eiffel bridge's site, Pont de la Citadelle, Pont
+# de Chartreuse, Pont Durand-Savoyat, Passerelle Saint-Laurent, Pont du jardin
+# des plantes, Pont des alpins, Pont de la Porte de Savoie, Pont Crépu, Pont du
+# Drac (1938), Pont des Martyrs, Pont du Rondeau and the Viscose works bridges)
+# plus the Vienne crossings. `keep` ids are the deck ways from the pinned France
+# extract and must be re-checked on a repin.
+#
+# `drop` is the inverse list for undated post-war crossings at sites that had no
+# 1944 bridge (playbook §5.3): Lyon's 1956 Pont de Lattre de Tassigny and 1973
+# Pont Maréchal Juin (both moved ~200 m from the Pont Vaïsse / Pont du Change
+# sites), the 1982 Pont Winston Churchill, the 2014 Pont Robert Schuman, the
+# 2010s Passerelle Florence Arthaud, Passerelle Masaryk, Passerelle de la Paix
+# and Pont Raymond Barre, Pont Paul Bocuse (2015), Pont de Cusset, Pont
+# d'Oullins (the current deck post-dates the 1944 crossing, which the 1977
+# widening replaced) and the 1937-44 Pont Raymond Poincaré (still unopened when
+# the Germans destroyed it, current 1989 deck); Valence's Pont de la Cécile and
+# 2004 Pont des Lônes; Grenoble's 1991 Pont d'Oxford, 1950s/1994 Pont du
+# Vercors, Pont Esclangon, the 2027 passerelle Pique-Pierre and the Rocade Sud
+# ring-road decks. Motorway and périphérique viaducts (Autoroute du Soleil,
+# Boulevard Périphérique Nord, Viaduc de la Feyssine, Pont de Croix-Luizet)
+# drop with the motorway/trunk road class; the explicit ids below catch the
+# ones OSM maps as an undivided trunk.
 drop_structures = ["cable-stayed", "extradosed"]
+keep = [
+  # Lyon, Rhône - period crossings, same-site post-war rebuilds.
+  4193308, 133405621, 741654036, 741654038, 779141048,   # Guillotière
+  4266600, 242291664, 739013821, 739013822,             # Wilson (relation 1982)
+  64308444, 122524147, 122524148,                       # Lafayette
+  242737760, 140357176,                                 # Morand
+  242802317,                                            # Feuillée
+  82263767, 82263769, 777713711,                        # Bonaparte
+  242802640,                                            # Passerelle Saint-Vincent
+  239931413,                                            # Passerelle Saint-Georges
+  91242053, 930805201,                                  # Homme de la Roche
+  158868025,                                            # Palais de Justice
+  90572925,                                             # Quatre-Vents
+  948988875, 97235564, 323813406, 323810294,             # Gallieni (deck/foot/cycle)
+  97235563, 187031162,                                  # Gallieni tram
+  69170615, 305533349, 305533350,                       # Université
+  4268703,                                              # Pasteur
+  374837364, 374837365, 374837366, 941961075,            # Île Barbe
+  # Lyon, Saône - period crossings.
+  4231272, 928987916, 397147678,                        # Kitchener (area 1947)
+  235873572, 283404610, 283404613, 283410280, 467777647,
+  1427667966, 1427698766, 1427698767,                   # Clemenceau (1952 same alignment)
+  205871066, 205871073, 725974996, 725974997, 1458293891,  # Kœnig (1972 same site)
+  # Lyon, La Mulatière - the 1944 river crossing survives the motorway class.
+  16633903, 16633904,                                   # 1936 road deck (trunk_link)
+  # Lyon, upstream Rhône is *not* kept: the 1937-44 Pont Raymond Poincaré was
+  # still unopened in June 1944 and the current 1989 deck is in `drop`.
+  # Valence, Rhône - 1905 stone bridge site, current Pont Frédéric Mistral.
+  4278359, 7988211, 7988212, 236013839,
+  # Grenoble, Isère - period crossings and same-site rebuilds.
+  85497266, 490570621, 490570630, 500142685, 500142688,   # Marius Gontard
+  26748354, 236815264, 260110462, 385236471, 385236473,
+  463337859, 463337864, 1550993326, 1551000994, 1551000995,  # Porte de France
+  82535510, 490570785, 490570788,                       # Citadelle
+  96935689, 490570885, 490570886,                       # Chartreuse
+  258632277, 489402103, 489402113,                      # Durand-Savoyat
+  85497259,                                             # Passerelle Saint-Laurent
+  1126696222,                                           # jardin des plantes
+  97855873,                                             # Pont des alpins
+  168291364, 170184204, 755234060,                      # Porte de Savoie
+  26746600,                                             # Crépu
+  137382157, 309482993, 309482995, 309482997,           # Drac (1938)
+  8015660,                                              # Martyrs
+  102535545,                                            # Rondeau
+  95641838, 95704824,                                   # Viscose works
+  196217683, 678861939,                                 # Bergonzoli
+  # Vienne, Rhône - period crossings.
+  22958575, 328932733, 95119363,
+]
+drop = [
+  # Lyon, undated post-war crossings.
+  4255604, 4255605, 47373683, 70765869, 70765871, 133433557,
+  779141041, 779676429, 250280849,                      # Lattre de Tassigny 1956
+  4302243, 1104645744, 1390004937, 1390004940, 1390004943,
+  1574726109,                                           # Alphonse Juin 1973
+  5237770, 51244130, 228071664, 364634854, 779380010,
+  779380011,                                            # Winston Churchill 1982
+  172895786, 401394442, 457631081,                      # Robert Schuman 2014
+  440270642, 621941828, 621941829, 621941831, 621941832,
+  621941833, 621941834, 621941837, 621941838,           # Florence Arthaud
+  221658738, 457631098, 928957768, 928957769,           # Masaryk
+  267019179,                                            # Passerelle de la Paix
+  269834679, 912878209, 912878210,                      # Raymond Barre 2013
+  145036892,                                            # Paul Bocuse 2015
+  441672926,                                            # Pont de Cusset (canal, modern)
+  23097326,                                             # Pont d'Oullins (post-1944 deck)
+  286854460, 382764738, 779346068, 779346069, 931933090,
+  1568227996, 1568422319,                               # Raymond Poincaré 1937/1989
+  34895593, 34895595,                                   # Boulevard Périphérique Nord
+  51149774, 22725354,                                   # Viaduc de la Feyssine
+  713156497, 16564569, 34245633, 34245976,               # Pont de Croix-Luizet
+  # Valence, undated post-war crossings.
+  203623542,                                            # Pont de la Cécile
+  4275903, 236013841, 236013842, 507939438, 507939442,
+  507939449,                                            # Pont des Lônes 2004
+  # Grenoble, undated post-war crossings.
+  4265158, 82690217,                                    # Pont d'Oxford 1991
+  4248717, 186139136, 491893864, 491893865, 491893902,
+  755914288, 1029497874, 1084410983, 1238520237,
+  1559996124, 1559996125, 1559996126, 1559996127, 1559996128,  # Pont du Vercors
+  4248722, 491893855, 491893856, 1029497873,            # Pont Esclangon
+  45128280,                                             # passerelle Pique-Pierre 2027
+  25612323, 25899195,                                   # Rocade Sud decks
+]
 
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
