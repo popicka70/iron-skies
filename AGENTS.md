@@ -46,6 +46,12 @@ Parallel work (which model works on what, briefs, isolation, review before merge
 described in [`docs/agent-orchestration.md`](docs/agent-orchestration.md); a worker
 follows its brief and never pushes, merges or publishes.
 
+**Orchestrator sessions (any model).** If the owner tells you that you are the
+orchestrator, read [`docs/agent-orchestration.md`](docs/agent-orchestration.md) next —
+its "Orchestrator operating rules" section is binding whichever model you are (Claude,
+Gemini, a local model), and its "Lanes in flight" table is the resume point. If your
+prompt is a brief that says "You are a worker", you are a worker: follow the brief.
+
 ## Specification convention
 
 One active spec per workstream. Specs are short living documents, not essays.
