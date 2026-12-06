@@ -1,0 +1,544 @@
+# Era rules for south-east and central-east France, June 1944 (spec 0010
+# region R34, france-southeast-1944). Read by tools/mapgen/build_structures.py.
+# See docs/architecture/structures.md ("Era model"). Rules are applied in
+# order: keep → drop → GHSL mask → density. Values are heuristics for a
+# *plausible* period look, not an archival record.
+#
+# Derived from era/provencal.toml (R14, the Mediterranean low tile) and
+# era/lorraine.toml (R21d, limestone/brown tile and the Alpine/Jura slopes);
+# neither file is edited. The key structure is identical (TOML 1.0: inline
+# tables stay on one line) and every deviation is commented below.
+#
+# Playbook §6 and the R34 brief. The region is an architectural crossroads:
+# * Burgundy (Dijon, Beaune, Mâcon, Chalon-sur-Saône): pale limestone and
+#   rendered farms under brown/terracotta tile, with the polychrome glazed
+#   roofs of the great houses (Beaune's Hospices, Dijon's hôtels);
+# * Lyon and the Rhône: 4-6 storey ochre and pink stucco blocks under Roman
+#   tile, the dense Presqu'île and Croix-Rousse tenements, the industrial
+#   faubourgs;
+# * Franche-Comté and the Jura: pale stone farmhouses with huge steep roofs,
+#   timber and rendered village rows;
+# * the Dauphiné and French Alps (Grenoble, Chambéry, Annecy): stone/timber
+#   chalets, slate and steel-grey roofs, steep pitches; Annecy's canal quarter;
+# * the northern Massif Central and Auvergne (Clermont-Ferrand, Vichy, Le Puy):
+#   dark basalt walls with lauze stone-slab roofs, plus the industrial brick of
+#   the Michelin works and the mineral spas;
+# * Languedoc (Nîmes, Montpellier, Sète, Béziers): stucco and Roman tile, low
+#   pitches, the port and canal quarters;
+# * the Saint-Étienne/Le Creusot industrial belt: brick, steel and long works
+#   sheds.
+#
+# The 1944 targets are the historic centres (Lyon Presqu'île/Vieux Lyon and
+# Croix-Rousse, Saint-Étienne's Manufacture d'armes, Le Creusot, Michelin
+# Cataroux, Vichy, Dijon, the Besançon citadel, Grenoble, Chambéry, Annecy,
+# Valence, Nîmes, Montpellier Écusson, Sète, Béziers, Mâcon, Chalon-sur-Saône
+# and the Ambérieu airfield). They stay whole; there is no ruin rule, and the
+# bombed/rebuilt cores (Lyon's Part-Dieu side, Grenoble's Villeneuve,
+# Montpellier's Antigone, Dijon Grésilles, Besançon Planoise) are stand-ins
+# thinned by the opt-in circles below.
+#
+# The dominant post-war problems diagnosed in the 2 km boxes: the Lyon
+# Part-Dieu business district, La Duchère and Vénissieux Les Minguettes; the
+# Grenoble Villeneuve/Olympic quarter; Montpellier La Paillade and Antigone;
+# Dijon Grésilles; Besançon Planoise; La Grande-Motte; the Rhône nuclear plants
+# (Bugey, Saint-Alban, Creys-Malville, Cruas); the post-war Alpine ski resorts
+# (Courchevel, Les Arcs, Avoriaz, Chamrousse); and the post-war dam lakes
+# (Génissiat, Vouglans) and CNR canals/locks, which are water/network features
+# rather than building fabric. Post-war motorway viaducts drop with the
+# motorway road class.
+
+region = "rhodanien"         # era key (year-less); id is france-southeast-1944
+year = 1944
+palette = "rhodanien"        # game/assets/structures/palettes/rhodanien.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The
+# Burgundian hôtels, the Lyon traboules, the Auvergne churches and the 1944
+# works are targets, not clutter.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "fortress", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker", "water_tower",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "crane", "mineshaft", "headframe", "blast_furnace", "gasometer",
+]
+military = ["bunker", "naval_base"]   # the Rhône works and any period bunker
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (France): 6 storeys. The 3-4 storey Burgundian
+# and Languedoc townhouses are below it; post-war towers go.
+max_levels = 6
+landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+# Industrial landuse is deliberately *not* in this list: the 1944 works
+# (Le Creusot, Saint-Étienne, Michelin), the port and the railway yards sit in
+# it. Modern halls there are handled by `modern_halls`.
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# Diagnosed in the R34 2 km boxes: Part-Dieu, La Duchère, Les Minguettes,
+# Grenoble Villeneuve, La Paillade, Antigone and the Grésilles/Planoise estates
+# are long `building=apartments|residential|yes` bars with few
+# `building:levels`; the old Presqu'île and village rows are short and tagged
+# `house` or sit inside the city core. The rule is length + modern-use tag +
+# distance from the core.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# City 2,500 m = the playbook radius and covers the 1950s-70s rebuild rings of
+# Lyon, Grenoble, Saint-Étienne and Montpellier; town 300 m keeps the old high
+# street of a Burgundian or Languedoc village while the post-war estates around
+# it go (the Normandy figure: a post-war commune's place=town node sits in the
+# new estate).
+core_radius_m = { city = 2500, town = 300 }
+# R19 escape hatch: a long period hangar/works mapped `building=yes` is not a
+# 1960s slab. `aeroway` and the named works are the same escapes as
+# `modern_halls`; absent keys = off.
+keep_tags = ["aeroway", "railway"]
+keep_name_contains = ["Hangar", "Arsenal", "Chantier", "Dock", "Gare", "Entrepôt", "Manufacture"]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# Diagnosed boxes: the Part-Dieu and Gerland halls, the Lyon/Grenoble logistics
+# parks, the Montpellier and Nîmes retail parks and the Alpine supermarket
+# sheds are 3,000-30,000 m² `building=industrial`/`warehouse`. The 1944 works
+# (Le Creusot, Saint-Étienne arms, Michelin Cataroux, the Rhône mills) carry
+# `man_made=works`, `railway`, a port landuse or a period name and are
+# protected. Absent keys = off.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = ["Usine", "Forges", "Aciérie", "Haut-fourneau", "Mine", "Gare", "Moulin", "Brasserie", "Entrepôt", "Silo", "Filature", "Tuilerie", "Manufacture", "Arsenal", "Chantier", "Dock", "Papeterie", "Cimenterie", "Fonderie", "Verrerie", "Soierie", "Tissage", "Scierie", "Cartonnerie"]
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Diagnosed 2 km boxes; each centre is checked against the pinned
+# PBF with a place-node/building scan.
+#
+# Lyon: Part-Dieu (the 1970s business district east of the Presqu'île), La
+# Duchère (the 1960s plateau estate north-west) and Vénissieux Les Minguettes
+# (the 1960s-70s ZUP south-east). The old cores (Presqu'île, Croix-Rousse,
+# Fourvière, Vieux Lyon, Bron village) lie outside these circles.
+[[drop.post_war_estates.site]]
+name = "Lyon Part-Dieu"
+lat = 45.7610
+lon = 4.8570
+radius_m = 1100
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Lyon La Duchère"
+lat = 45.7860
+lon = 4.7970
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Vénissieux Les Minguettes"
+lat = 45.7100
+lon = 4.8800
+radius_m = 1200
+keep_core_m = 0
+
+# Grenoble: Villeneuve (the 1960s-70s south-west expansion) and the 1968
+# Olympic village/buildings in the south-east. The old centre and the
+# Bastille are outside.
+[[drop.post_war_estates.site]]
+name = "Grenoble Villeneuve"
+lat = 45.1600
+lon = 5.7300
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Grenoble Olympic quarter"
+lat = 45.1870
+lon = 5.7360
+radius_m = 700
+keep_core_m = 0
+
+# Montpellier: La Paillade (the 1960s-70s ZUP west) and Antigone (the 1970s-80s
+# neoclassical quarter east of the Écusson). The Écusson and the 19th-century
+# belt are outside.
+[[drop.post_war_estates.site]]
+name = "Montpellier La Paillade"
+lat = 43.6300
+lon = 3.8200
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Montpellier Antigone"
+lat = 43.6080
+lon = 3.8880
+radius_m = 700
+keep_core_m = 0
+
+# Dijon Grésilles (the 1950s-60s estate north-east of the centre) and Besançon
+# Planoise (the 1960s-70s plateau west of the city). Both old cores are outside
+# and keep their fabric.
+[[drop.post_war_estates.site]]
+name = "Dijon Grésilles"
+lat = 47.3230
+lon = 5.0620
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Besançon Planoise"
+lat = 47.2330
+lon = 6.0000
+radius_m = 1200
+keep_core_m = 0
+
+# La Grande-Motte: the 1960s-70s seaside resort built on the Languedoc dunes;
+# there was no pre-war village on the site.
+[[drop.post_war_estates.site]]
+name = "La Grande-Motte"
+lat = 43.5600
+lon = 4.0800
+radius_m = 1200
+keep_core_m = 0
+
+# The Rhône nuclear plants (all post-war): Bugey (1960s-70s), Saint-Alban
+# (1970s-80s), Creys-Malville (Superphénix, 1970s-80s) and Cruas (1970s-80s).
+# The river villages around them are outside the circles.
+[[drop.post_war_estates.site]]
+name = "Bugey nuclear plant"
+lat = 45.8000
+lon = 5.2700
+radius_m = 1800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Saint-Alban nuclear plant"
+lat = 45.4000
+lon = 4.7500
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Creys-Malville (Superphénix)"
+lat = 45.7600
+lon = 5.4700
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Cruas nuclear plant"
+lat = 44.6300
+lon = 4.7600
+radius_m = 1500
+keep_core_m = 0
+
+# The post-war Alpine ski resorts: Courchevel (1946 onward), Les Arcs (1968),
+# Avoriaz (1960s) and Chamrousse (the 1968 Olympic downhill). Their old
+# hamlets (Courchevel 1550/Le Praz, Bourg-Saint-Maurice, Morzine, Chamrousse's
+# pre-war hamlet) are outside the circles or protected by them.
+[[drop.post_war_estates.site]]
+name = "Courchevel 1850"
+lat = 45.4150
+lon = 6.6340
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Les Arcs 1800"
+lat = 45.5730
+lon = 6.7950
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Avoriaz"
+lat = 46.1900
+lon = 6.7700
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Chamrousse 1750"
+lat = 45.1200
+lon = 5.8800
+radius_m = 800
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose terminal/hangar fabric is post-war (R04's mechanism). The 1944
+# fields (Ambérieu, Bron, Dijon-Longvic, Valence-Chabeuil, Nîmes-Garons) are
+# not listed, so their period hangars stay; the named escape protects a period
+# shed on a modern field. Lyon Satolas opened in 1975, Grenoble-Alpes in 1967,
+# Montpellier-Méditerranée after the war and Clermont-Ferrand Auvergne in the
+# 1960s.
+aeroway = ["terminal", "hangar"]
+building = ["hangar"]
+keep_name_contains = ["Ambérieu", "Bron", "Longvic"]
+[[drop.post_war_airports.site]]
+name = "Lyon Satolas"
+lat = 45.7260
+lon = 5.0810
+radius_m = 2500
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Grenoble-Alpes (Saint-Geoirs)"
+lat = 45.3630
+lon = 5.3290
+radius_m = 2200
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Montpellier-Méditerranée"
+lat = 43.5760
+lon = 3.7770
+radius_m = 2200
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Clermont-Ferrand Auvergne"
+lat = 45.7870
+lon = 3.1690
+radius_m = 2200
+keep_core_m = 0
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Lyon, Grenoble,
+# Saint-Étienne, Montpellier and Nîmes still ran trams in 1944 (playbook §5.3);
+# the modern networks and the Lyon metro are a stand-in over the old streets
+# (the metro is `subway` and stays out of `keep`).
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The mid-1944 theatre is *before* the 2 September 1944 destruction of the Lyon
+# bridges, so the period Rhône/Saône crossings stand: the medieval/19th-century
+# Pont de la Guillotière site, Pont Morand, Pont Lafayette, Pont Wilson, Pont
+# de la Feuillée, Pont Saint-Vincent/Pont de Fourvière, the Vaise and Perrache
+# rail crossings, the Valence Pont Frédéric Mistral site and the Grenoble Isère
+# crossings. Their current OSM decks are post-war same-site rebuilds and are
+# listed in `keep` by way id (the R14 Avignon same-site rule). Genuinely new
+# post-war crossings and the motorway/viaduct decks drop with
+# `drop_structures` and the motorway road class. Way ids are from the pinned
+# France extract and must be re-checked on a repin.
+drop_structures = ["cable-stayed", "extradosed"]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. Lyon is the metropolis (5,000 m by
+# name); the regional capitals get their 19th-century belts and the rank
+# radius stays 2,500 m so the Burgundian, Auvergne and Alpine villages do not
+# swallow their farmland and slopes.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Lyon = 5000, Grenoble = 3000, "Saint-Étienne" = 3000, "Clermont-Ferrand" = 3000, Montpellier = 3000, Dijon = 3000, "Besançon" = 2500, "Nîmes" = 2500, "Chambéry" = 2200, Annecy = 2200, Belfort = 2200, Valence = 2000, "Sète" = 2000, "Béziers" = 2000, Auxerre = 2000, "Le Puy-en-Velay" = 1800, "Mâcon" = 1800, "Chalon-sur-Saône" = 1800, Vichy = 1800, "Bourg-en-Bresse" = 1800, "Montbéliard" = 2000, Roanne = 1800, Vienne = 1800, Nevers = 1800, "Aix-les-Bains" = 1500, Albertville = 1500, Voiron = 1500, "Romans-sur-Isère" = 1500, "Montélimar" = 1500, "Thonon-les-Bains" = 1500, "Lons-le-Saunier" = 1500, Dole = 1500, Vesoul = 1500, Beaune = 1500, "Bourg-Saint-Maurice" = 1200, "Saint-Flour" = 1200, Issoire = 1200, Riom = 1200, Gap = 1500, "Briançon" = 1200 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). Without this the outer suburbs of Lyon, Grenoble,
+# Saint-Étienne and Montpellier classify as rural and render as farmhouse/barn
+# even though the 1975 mask keeps them. Thresholds are R04's clean separation
+# (0.30 town / 0.50 city); only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# The Burgundian/Languedoc village house: rendered or limestone, 2 storeys,
+# terracotta tile, 24-34 degrees (between the Provençal 18-25 and the
+# Lorraine 35-45).
+eave_m = 4.9
+roofs = ["gable", "hip", "gable", "flat"]
+pitch = [24, 34]
+
+[archetypes.townhouse]
+# The Lyon Presqu'île/Croix-Rousse block: 3-4 storeys of ochre/pink stucco,
+# 8-9 m to the eaves, tile or flat roof.
+eave_m = 8.6
+roofs = ["gable", "hip", "flat"]
+pitch = [24, 34]
+
+[archetypes.apartment]
+# Belle-époque and 1930s urban block, and the 1950s reconstruction block: 4-6
+# storeys, flat or low tile roof.
+eave_m = 12.8
+roofs = ["flat", "mansard", "hip"]
+pitch = [28, 40]
+
+[archetypes.farmhouse]
+# The Burgundian ferme, the Jura long farmhouse and the Auvergne mas: long,
+# low, stone or rendered, with a low-to-mid pitch roof.
+eave_m = 4.6
+roofs = ["gable", "half_hip", "hip"]
+pitch = [22, 32]
+
+[archetypes.barn]
+eave_m = 5.0
+roofs = ["gable", "half_hip", "hip"]
+pitch = [25, 38]
+
+[archetypes.shed]
+eave_m = 2.9
+roofs = ["shed", "flat", "gable"]
+pitch = [10, 22]
+
+[archetypes.church]
+# Burgundian limestone, Auvergne basalt and Alpine churches: steep tile or
+# slate nave roofs.
+eave_m = 11.5
+roofs = ["gable", "hip"]
+pitch = [40, 52]
+
+[archetypes.chapel]
+eave_m = 6.8
+roofs = ["gable", "hip"]
+pitch = [40, 52]
+
+[archetypes.church_tower]
+# The campanile/belfry: square stone tower with a pyramidal tile cap, spire or
+# flat top.
+eave_m = 23.0
+roofs = ["spire", "pyramid", "flat"]
+pitch = [60, 75]
+
+[archetypes.cathedral]
+eave_m = 23.0
+roofs = ["gable", "hip"]
+pitch = [40, 52]
+
+[archetypes.abbey]
+eave_m = 14.5
+roofs = ["gable", "hip"]
+pitch = [38, 50]
+
+[archetypes.castle]
+eave_m = 11.0
+roofs = ["flat", "hip"]
+pitch = [25, 40]
+
+[archetypes.chateau]
+# The Burgundian hôtel and the Rhône château: rendered/stone walls and a low
+# hip or mansard tile roof.
+eave_m = 10.5
+roofs = ["hip", "mansard"]
+pitch = [30, 45]
+
+[archetypes.manor]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [25, 38]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# Le Creusot, Saint-Étienne's Manufacture d'armes, Michelin Cataroux and the
+# Rhône mills: long brick/stone sheds, sawtooth, gable or flat.
+eave_m = 8.5
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [15, 28]
+
+[archetypes.hangar]
+eave_m = 9.5
+roofs = ["barrel", "gable"]
+pitch = [15, 28]
+
+[archetypes.station]
+eave_m = 7.8
+roofs = ["hip", "gable"]
+pitch = [25, 38]
+
+[archetypes.lighthouse]
+eave_m = 28.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.water_tower]
+eave_m = 17.0
+roofs = ["flat", "pyramid"]
+pitch = [20, 30]
+
+[archetypes.windmill]
+eave_m = 9.5
+roofs = ["pyramid", "flat"]
+pitch = [30, 45]
+
+[archetypes.chimney]
+eave_m = 32.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through
+# to the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

@@ -1365,6 +1365,165 @@ class EraDefaultsTests(unittest.TestCase):
                                     for i in entry["roofs"]))
                 self.assertIn(entry["style"], range(8))
 
+    def test_rhodanien_era_and_palette_cover_the_r34_region(self):
+        # R34's one era/palette covers south-east and central-east France.
+        # The opt-in tables are the diagnosed post-war estates (Lyon
+        # Part-Dieu/La Duchère/Les Minguettes, Grenoble Villeneuve/Olympic,
+        # Montpellier La Paillade/Antigone, Dijon Grésilles, Besançon
+        # Planoise, La Grande-Motte, the four Rhône nuclear plants, the four
+        # ski resorts) and the post-war airport terminals.
+        era = sc.load_era("rhodanien")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["region"], "rhodanien")
+        self.assertEqual(era["palette"], "rhodanien")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertIn("bunker", era["keep"]["military"])
+        for name in ("Hangar", "Manufacture", "Gare"):
+            self.assertIn(name, era["drop"]["modern_slabs"]["keep_name_contains"])
+        for name in ("Usine", "Gare", "Manufacture", "Soierie"):
+            self.assertIn(name, era["drop"]["modern_halls"]["keep_name_contains"])
+        self.assertIn("aeroway", era["drop"]["modern_slabs"]["keep_tags"])
+        self.assertEqual(era["bridges"]["drop_structures"],
+                         ["cable-stayed", "extradosed"])
+        for table in ("post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Lyon Part-Dieu", "Lyon La Duchère",
+                     "Vénissieux Les Minguettes", "Grenoble Villeneuve",
+                     "Grenoble Olympic quarter", "Montpellier La Paillade",
+                     "Montpellier Antigone", "Dijon Grésilles",
+                     "Besançon Planoise", "La Grande-Motte",
+                     "Bugey nuclear plant", "Saint-Alban nuclear plant",
+                     "Creys-Malville (Superphénix)", "Cruas nuclear plant",
+                     "Courchevel 1850", "Les Arcs 1800", "Avoriaz",
+                     "Chamrousse 1750"):
+            self.assertIn(site, estates)
+        airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
+        for site in ("Lyon Satolas", "Grenoble-Alpes (Saint-Geoirs)",
+                     "Montpellier-Méditerranée", "Clermont-Ferrand Auvergne"):
+            self.assertIn(site, airports)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        for name in ("Lyon", "Grenoble", "Montpellier", "Dijon", "Besançon",
+                     "Annecy", "Chambéry", "Valence", "Nîmes", "Sète",
+                     "Mâcon", "Chalon-sur-Saône", "Vichy"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 1500)
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/rhodanien.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertEqual(len(palette["walls"]), 16)
+        self.assertEqual(len(palette["roofs"]), 8)
+        self.assertEqual(len(palette["wallNames"]), 16)
+        self.assertEqual(len(palette["roofNames"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_rhodanien_era_and_palette_cover_the_r34_region(self):
+        # R34 (france-southeast-1944) is the architectural crossroads: Burgundy,
+        # Lyon/Rhône, Franche-Comté/Jura, the Alps, Auvergne and Languedoc. The
+        # era is derived from `provencal` and `lorraine`; neither is edited.
+        # Opt-in tables are the diagnosed post-war Lyon/Grenoble/Montpellier/
+        # Dijon/Besançon estates, the Rhône nuclear plants and the Alpine ski
+        # resorts, plus the four post-war airports.
+        era = sc.load_era("rhodanien")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "rhodanien")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertIn("bunker", era["keep"]["military"])
+        self.assertTrue(era["keep"]["max_start_date"] >= 1944)
+        # The 1944 works (Le Creusot, Saint-Étienne's Manufacture d'armes,
+        # Michelin Cataroux) escape the slab and hall rules by name/tag.
+        for name in ("Manufacture", "Arsenal", "Hangar"):
+            self.assertIn(name, era["drop"]["modern_slabs"]["keep_name_contains"])
+        for name in ("Usine", "Forges", "Manufacture", "Gare"):
+            self.assertIn(name, era["drop"]["modern_halls"]["keep_name_contains"])
+        self.assertIn("aeroway", era["drop"]["modern_slabs"]["keep_tags"])
+        self.assertIn("railway", era["drop"]["modern_halls"]["keep_tags"])
+        # The motorway class and the 1944-less cable-stayed decks drop.
+        self.assertIn("motorway", era["roads"]["drop"])
+        self.assertEqual(sorted(era["bridges"]["drop_structures"]),
+                         ["cable-stayed", "extradosed"])
+        for table in ("post_war_estates", "post_war_airports"):
+            self.assertIn(table, era["drop"])
+        estates = {site["name"] for site in era["drop"]["post_war_estates"]["site"]}
+        for site in ("Lyon Part-Dieu", "Lyon La Duchère",
+                     "Vénissieux Les Minguettes", "Grenoble Villeneuve",
+                     "Grenoble Olympic quarter", "Montpellier La Paillade",
+                     "Montpellier Antigone", "Dijon Grésilles",
+                     "Besançon Planoise", "La Grande-Motte",
+                     "Bugey nuclear plant", "Saint-Alban nuclear plant",
+                     "Creys-Malville (Superphénix)", "Cruas nuclear plant",
+                     "Courchevel 1850", "Les Arcs 1800", "Avoriaz",
+                     "Chamrousse 1750"):
+            self.assertIn(site, estates)
+        airports = {site["name"] for site in era["drop"]["post_war_airports"]["site"]}
+        for site in ("Lyon Satolas", "Grenoble-Alpes (Saint-Geoirs)",
+                     "Montpellier-Méditerranée", "Clermont-Ferrand Auvergne"):
+            self.assertIn(site, airports)
+        for table in (era["drop"]["post_war_estates"],
+                      era["drop"]["post_war_airports"]):
+            for site in table["site"]:
+                with self.subTest(site=site["name"]):
+                    self.assertGreater(site["radius_m"], 0)
+                    self.assertGreaterEqual(site["radius_m"],
+                                            site.get("keep_core_m", 0))
+        # Metropolis radii: Lyon 5 km; the regional capitals keep their
+        # 19th-century belts.
+        self.assertGreaterEqual(
+            era["ghsl"]["settlement_radius_names"]["Lyon"], 5000)
+        for name in ("Grenoble", "Saint-Étienne", "Clermont-Ferrand",
+                     "Montpellier", "Dijon"):
+            self.assertGreaterEqual(
+                era["ghsl"]["settlement_radius_names"][name], 2500)
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/rhodanien.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertGreaterEqual(len(palette["walls"]), 12)
+        self.assertGreaterEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_rhodanien_water_table_keeps_only_pre_war_reservoirs(self):
+        # R34's `[water]` table is opt-in; absent = off, so earlier bundles and
+        # packs are unchanged. The four kept reservoirs all predate 1944.
+        region = sc.load_theatre("france-southeast-1944").config
+        water = region["water"]
+        self.assertTrue(water["drop_reservoirs"])
+        self.assertEqual(sorted(water["keep_reservoir_names"]),
+                         ["Chaumeçon", "Crescent", "Girotte", "Settons"])
+        for name in ("Génissiat", "Vouglans", "Serre-Ponçon", "Sainte-Croix"):
+            self.assertIn(name, water["exclude_names"])
+        for name in ("Donzère", "Caderousse", "Sauveterre"):
+            self.assertIn(name, water["exclude_way_names"])
+
     def test_padano_era_and_palette_cover_the_r13_region(self):
         # R13's one era/palette covers the Po valley and northern Italy. The
         # opt-in tables are the Gratosoglio/Le Vallette/Fiera Rho post-war
