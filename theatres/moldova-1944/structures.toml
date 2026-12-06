@@ -1,0 +1,75 @@
+# World structures inputs for moldova-1944 (spec 0010 row R30, Moldova and the
+# Dniester corridor). tools/mapgen/fetch_structure_sources.py downloads and
+# verifies these sources; tools/mapgen/build_structures.py reads them. Exact
+# files and SHA-256 sums are pinned in structures.lock.json next to this file
+# (`--repin` rewrites it).
+#
+# Moldova is a separate Geofabrik extract (not part of `europe/ukraine`), so it
+# is its own bundle. It closes R20b's 323.6 km Dniester gap: the Ukraine-only
+# extract stopped at the Moldovan border and the water pack could not draw the
+# river through the country.
+#   R30a ukraine-south-1944 -- clip [28.0, 44.0, 35.0, 47.5]
+#   R30b ukraine-east-1944  -- clip [35.0, 44.0, 40.3, 52.5]
+#   R30c this region         -- Chișinău, Bălți, Tiraspol/Bender, the Dniester
+#                              and Prut. The extract outline is Moldova, so no
+#                              `ownership_clip_deg` is needed: Romania and
+#                              Ukraine are outside the extract and stay
+#                              unowned.
+#
+# Beyond the old +/-2,000 km square (Chișinău, Bălți, Tiraspol), so the region
+# keeps the shared extended zone-30 grid and origin with
+# `[region] height_source = "geodetic"` and is **globe only** (`--globe`). The
+# geodetic catalogue covers 32-64 N, -14-42 E.
+#
+# Architectural region (era/palette `pontic`, derived from `ruthenian` (R20b),
+# which is not edited):
+#   * Bessarabian whitewashed clay/stone villages under reed, thatch or tin,
+#     with the deep Moldovan cellars and walled courtyards.
+#   * Chișinău's late-19th/early-20th-century centre: neoclassical and
+#     eclectic stucco around the Cathedral and the main square.
+#   * Bălți, Orhei, Soroca and the smaller market towns: 1-2 storey brick and
+#     plaster rows, tile roofs.
+#   * Tiraspol and Bender: Russian-imperial grid towns; the Bender fortress
+#     (16th century, with Swedish/ Ottoman layers) and the 1877 railway bridge.
+#   * The Gagauz and Bulgarian villages of the south (whitewash, low tile).
+# The 1944 problem is the Soviet rebuild and industry: Chișinău's Botanica and
+# Rîșcani mikrorayony, the post-war industrial halls, the Dubăsari reservoir
+# (1954) and the modern border/road works. They are dropped by the `pontic`
+# opt-in tables.
+
+era = "pontic"                        # tools/mapgen/era/pontic.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared extended UTM 30N origin, snapped outward to the
+# 8 km block grid: target lat 45.3-48.6 N, lon 26.5-30.4 E sampled along the
+# whole rectangle edge with rasterio.warp.transform; before snapping east
+# 2,658,774...3,109,037 m (local 1,967,268...2,417,531) and north
+# 5,458,034...5,945,735 m (local 2,792...490,493); the outward snap gives
+# [1,960,000, 0, 2,424,000, 496,000] (464 x 496 km). structures.toml is the only
+# authority for a region's structure bounds (spec 0010 P2).
+bounds_m = [1960000, 0, 2424000, 496000]         # west, south, east, north
+tier = "A"
+palette = "pontic"                    # game/assets/structures/palettes/pontic.json
+# The extract outline is exactly Moldova, so the boundary rectangle rule with
+# extract ownership needs no geographic clip (spec 0010 P7 follow-up).
+ownership = "extracts"
+# Read building/bridge elevations from the geodetic GLO-90 catalog instead of a
+# flat theatre layer (spec 0021; this region is globe-only). Absent key = the
+# previous chain, so earlier regions are byte-identical.
+height_source = "geodetic"
+
+[osm]
+provider = "geofabrik"
+# Moldova is not inside `europe/ukraine`; the outline also excludes Romania and
+# Ukraine, so the country border is the ownership line.
+extracts = ["europe/moldova"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

@@ -510,15 +510,18 @@ class FixtureBuildTests(unittest.TestCase):
         # The fixture uses the Normandy era, which has no `new_towns`,
         # `post_war_estates` or `ghsl.built_density`. The R04 rules are opt-in,
         # so this digest locks the region-without-the-tables output: a rebuild
-        # after the R04 follow-up must not move a byte of it.
+        # after the R04 follow-up must not move a byte of it. Re-pinned for the
+        # L2 palette fix (merged prisms take their members' dominant archetype and
+        # variant instead of house/0): only block files and their manifest sizes moved.
         digest = hashlib.sha256(self.manifest_path.read_bytes()).hexdigest()
         self.assertEqual(
             digest,
-            "ce85061c47edb2f6281c157055bf2c57d2f2f62814b8994e137cb6d777d9b21d")
+            "77b278c8d7155b3c8b432731475bcd887401b8f56b6bfdcdcf845de9af753515")
 
     def test_bundle_bytes_are_identical_without_fill(self):
+        # Re-pinned for the L2 palette fix (block files only; cells unchanged).
         self.assertEqual(cs.digest(self.manifest_path)[0],
-                         "0995c28e51bbca2a821ac468404ef402adf32874257ebc3b127295f6759b9747")
+                         "611907fb85238cb2c641f6413d336087d279c86874a1e8dd9496e4a5655f7d2e")
 
     def test_counts(self):
         counts = self.manifest["counts"]

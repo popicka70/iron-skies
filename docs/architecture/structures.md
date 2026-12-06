@@ -129,11 +129,24 @@ Distances are 3D camera distances, so altitude naturally pushes everything outwa
   one `MultiMeshInstance3D` per cell × roof type (≈ 7 per cell) plus one baked mesh.
 - **Transitions:** per-pixel dithered fade by camera distance in `structure.gdshader`
   (instance uniform `fade`). At 4–6 km, the outgoing and incoming buildings use opposite
-  sides of the same dither threshold, avoiding a shared set of holes. Merged prisms
-  use roof-led colours and softer wall contrast, then fade into the photo at 14–21 km.
+  sides of the same dither threshold, avoiding a shared set of holes. Each merged
+  prism carries the archetype and variant of its dominant member buildings (area-weighted,
+  `build_structures.py`), so blocks keep the real wall and roof palette. The shader
+  darkens them (`merged_roof_shade`, `merged_wall_shade`) and mixes roof colour into the
+  walls (`merged_wall_roof_mix`): seen from a low angle, a block of real houses shows
+  pitched roofs, shadowed sides and gaps, not a flat sunlit wall. They fade into the photo
+  at 14–21 km.
   Node `visibility_range_end` only culls whole cells beyond the band. No transparent
   pass. `--lod-debug-structures` tints cells cyan, merged blocks magenta and other
   fading-in structure geometry amber.
+- **Measuring the handover:** `tools/check_lod_continuity.py capture --reference`
+  renders fixed poses (Caen, Rouen, Paris, Bayeux) three ways: normal, LOD-tinted
+  (`--lod-pair`), and `--lod-reference`, where instanced buildings reach ~10 km.
+  `band_dE` is the CIELAB difference between the merged band and the real buildings it
+  stands in for, over the same pixels. December 2026: mean 6.6 → 1.95 (merged blocks
+  had been up to +8 L too bright). Re-run it after changing the structure shader,
+  palettes or block merging. The per-row `dE` is kept for information only: near and
+  merged pixels in one screen row are often different neighbourhoods.
 - **Landmarks** use near/coarse procedural meshes or three authored mesh LODs.
   The far mesh survives to 40 km; atmosphere and projection still govern readability.
 
