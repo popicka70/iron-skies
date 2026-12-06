@@ -1253,12 +1253,10 @@ public sealed partial class ForestStreamer : Node3D
             }
 
             double distance = Math.Sqrt(distanceSquared);
-            // Beyond 5 km use every second 16 m cell; the canopy layer carries
-            // the mass and the halved billboard count is invisible at that range.
-            int strideMask = distance <= 2500.0 ? 0
-                : distance <= 3000.0 ? 3 : 7;
-            if ((strideMask != 0 && ((cx + cy) & strideMask) != 0)
-                || (_agl > 1500.0 && ((cx + cy) & 7) != 0))
+            // Thin distant mid-tier billboards with a deterministic per-cell hash
+            // (100 % <= 2.5 km, 25 % 2.5-3 km, 12.5 % > 3 km or > 1.5 km AGL) so
+            // continuous forests stay uniform without diagonal stride bands.
+            if (ForestMidThinning.ShouldSkip(tile.X, tile.Y, cx, cy, distance, _agl))
             {
                 if ((++budgetCounter & 4095) == 0 && Exceeded(start))
                 {

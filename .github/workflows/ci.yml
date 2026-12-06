@@ -1,9 +1,9 @@
 name: CI
 
+# Manual only (owner, 2026-12-06: GitHub Actions minutes are nearly used up for December 2026).
+# Restore the push/pull_request triggers when the budget allows.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -1,0 +1,680 @@
+# Era rules for western/central Russia, June 1944 (spec 0010 region R32:
+# russia-west-1944: Smolensk, Bryansk, Oryol, Kursk, Belgorod, Voronezh and the
+# Kursk salient).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Derived from era/ingrian.toml (R31) and era/ruthenian.toml (R20b); the key
+# structure is identical (TOML 1.0: inline tables stay on one line) and every
+# deviation is commented below. ingrian and ruthenian are not edited.
+#
+# Playbook §6 (Poland/Baltic/Belarus/Ukraine row) and the R32 brief. The
+# `centralrussian` palette carries the range:
+# * Russian provincial towns: two-storey merchant houses with a brick ground
+#   floor and a timber upper floor; stucco in ochre and white;
+# * log izbas with carved window frames and plank roofs;
+# * onion-domed churches, white-stone monastery and kremlin walls (Smolensk,
+#   Tula, Kaluga, Optina);
+# * 1930s Soviet industrial plants and workers' barracks (grey render,
+#   horizontal window bands, flat or shallow roofs);
+# * black-earth (chernozem) villages of the south: whitewashed walls and thatch.
+#
+# The 1944 context (brief): the front passed through twice. Smolensk was
+# liberated in September 1943, Bryansk and Oryol in August 1943, Kursk in
+# February 1943, Belgorod in August 1943 and Voronezh in January 1943 (about
+# 90 % destroyed); villages across the salient were burned. Historic cores
+# stay, destroyed cores are left sparse (P9 `sparse` fill only where the 1975
+# GHSL/mapped-footprint evidence supports a village) and the post-war Soviet
+# fabric drops.
+#
+# Must-stay targets (brief, coordinates verified against the pinned PBF and
+# corrected below): the Smolensk kremlin walls and Dormition Cathedral
+# (54.783,32.054), the Bryansk, Oryol (52.967,36.069), Kursk (51.730,36.193)
+# and Belgorod old-town centres, Prokhorovka (51.035,36.735, the battlefield is
+# fields and the village), the Voronezh historic centre (51.672,39.211,
+# sparse), Kaluga (54.513,36.261), the Tula kremlin (54.196,37.617) and the Tula
+# arms works, and the wartime airfields Seshcha (53.73,33.33) and Shatalovo
+# (54.33,32.47). The Optina monastery (54.050,35.833) and Kozelsk are the
+# monastery controls.
+#
+# The dominant modern problems are the post-war mikroraions in every city
+# (Voronezh left bank, Kursk and Oryol Severny, Smolensk/Bryansk/Belgorod/
+# Kaluga/Tula districts), the Kursk NPP (1976), the Novovoronezh NPP (1964),
+# the Smolensk NPP at Desnogorsk (1982), the Kursk Magnetic Anomaly open pits
+# and the Zheleznogorsk/Gubkin mining towns (1950s), the Voronezh reservoir
+# (1972, water) and the motorway interchanges (road class).
+#
+# `[fill]` is `sparse` (the R20b mechanism): the burned/depopulated countryside
+# is the larger effect here, and `dropped` fill cannot be combined with it. No
+# fill circle covers a destroyed centre (they are `fill = false`).
+
+region = "centralrussian"       # era key (year-less); id is russia-west-1944
+year = 1944
+palette = "centralrussian"      # game/assets/structures/palettes/centralrussian.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The 1944
+# old towns, kremlins, fortresses, churches, monasteries, merchant houses and
+# works are targets, not clutter.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "fortress", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker", "hall", "synagogue",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "mineshaft", "headframe", "blast_furnace", "gasometer", "crane",
+]
+# WWII bunkers and flak positions on the 1941-43 lines are period fabric.
+military = ["bunker", "flak_tower"]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+# Pinned OSM area ids for a 1944 building whose modern tags do not keep it.
+# Opt-in (absent = off) and re-checked on a repin. Empty until the diagnosis
+# finds one; the period works carry names and use the name escapes.
+osm_ids = []
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  # Modern river cruise ships, houseboats and botels mapped as building
+  # footprints on the Dnieper/Don (the R16 lesson). Not 1944 structures.
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 20             # eastern-European case (playbook §5.2); sheds < 20 m² are noise
+# Playbook §5.2 dense old towns (eastern European case): the provincial
+# merchant/tenement stock is 2-4 storeys and the 1930s workers' barracks 3-4;
+# post-war panel blocks > 6 go.
+max_levels = 6
+# Only retail zones drop outright: the rebuilt cores and the period commercial
+# quarters are mapped `landuse=commercial` in places and the period offices are
+# targets. A named period building inside a retail/commercial polygon is exempt
+# (the R13 escape); the central-Russian works carry Russian names.
+landuse = ["retail"]
+landuse_keep_name_contains = [
+  "Завод", "Фабрика", "Верфь", "Порт", "Станция", "Депо", "Мельница",
+  "ГЭС", "Электростанция", "Комбинат", "Лесозавод", "Бумажный",
+  "Целлюлозный", "Кирпичный", "Судостроительный", "Механический",
+  "Металлический", "Текстильная", "Прядильная", "Ткацкая", "Пивоваренный",
+  "Кожевенный", "Рынок", "Манеж", "Вокзал", "Пристань", "Арсенал",
+  "Werk", "Fabrik", "Werft", "Hafen", "Bahnhof", "Station",
+]
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (playbook §5.3). The Soviet panel estates are
+# long `building=apartments|residential|yes` bars; the provincial old-town
+# fabric is 2-3 storeys and shorter, so the level-implied branch must not catch
+# it. `core_radius_m` keeps the historic centre; the mikroraions (Kursk and
+# Oryol Severny, Voronezh left bank, the city districts below) are outside and
+# the circles below catch their low-rise edges too.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war panel block
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+core_radius_m = { city = 3000, town = 500 }
+keep_tags = ["railway", "aeroway"]
+keep_building = ["hangar", "bunker"]
+keep_name_contains = [
+  "Завод", "Фабрика", "Верфь", "Порт", "Станция", "Депо", "Мельница",
+  "ГЭС", "Электростанция", "Комбинат", "Лесозавод", "Бумажный",
+  "Целлюлозный", "Кирпичный", "Судостроительный", "Механический",
+  "Металлический", "Текстильная", "Прядильная", "Ткацкая", "Пивоваренный",
+  "Кожевенный", "Рынок", "Манеж", "Вокзал", "Пристань", "Арсенал",
+  "Werk", "Fabrik", "Werft", "Hafen", "Bahnhof", "Station",
+]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# The 1944 rail yards, airfields, power stations, mines and named works carry a
+# railway/aeroway tag, `man_made=works` or a period name and are protected by
+# the escapes below. The post-war mining/industrial halls are inside the
+# Zheleznogorsk/Gubkin/NPP circles, not a blanket landuse drop (which would
+# erase the 1944 works).
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway", "aeroway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Завод", "Фабрика", "Верфь", "Порт", "Станция", "Депо", "Мельница",
+  "ГЭС", "Электростанция", "Комбинат", "Лесозавод", "Бумажный",
+  "Целлюлозный", "Кирпичный", "Судостроительный", "Механический",
+  "Металлический", "Текстильная", "Прядильная", "Ткацкая", "Пивоваренный",
+  "Кожевенный", "Рынок", "Манеж", "Вокзал", "Пристань", "Арсенал",
+  "Werk", "Fabrik", "Werft", "Hafen", "Bahnhof", "Station",
+]
+
+[drop.new_towns]
+# Post-war new towns (R04's mechanism; absent table = off). R32's post-war
+# expansion is in the estate table below; this empty table states that no
+# separate new town is listed.
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Centres are checked against the pinned PBF with a place-node/
+# building scan; the diagnosis keeps the old towns and drops the panel estates.
+# `fill = false` on the destroyed/rebuild sites: the 1975 GHSL around them is
+# post-war settlement, not 1944 evidence.
+#
+# Voronezh: the left bank and the northern/south-western mikroraions are
+# post-war; the 1944 city was the right-bank historic centre (kept sparse by
+# the core-only entry below). The reservoir (1972) flooded the old left-bank
+# floodplain.
+[[drop.post_war_estates.site]]
+name = "Voronezh left bank"
+fill = false
+lat = 51.66500
+lon = 39.27500
+radius_m = 2200
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Voronezh north"
+fill = false
+lat = 51.74000
+lon = 39.23000
+radius_m = 1800
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Voronezh south-west"
+fill = false
+lat = 51.62000
+lon = 39.17000
+radius_m = 1800
+keep_core_m = 0
+# Voronezh historic centre: about 90 % destroyed in 1943 and rebuilt in the
+# 1950s; the surviving fragments stay by `[keep]`/date and the site is left
+# sparse (core-only: drops nothing of its own, blocks fill).
+[[drop.post_war_estates.site]]
+name = "Voronezh historic centre (sparse)"
+fill = false
+lat = 51.67200
+lon = 39.21100
+radius_m = 800
+keep_core_m = 800
+# Kursk: the northern mikroraion and the post-war west/south districts; the
+# old centre and the Znamensky monastery area stay.
+[[drop.post_war_estates.site]]
+name = "Kursk Severny"
+fill = false
+lat = 51.77000
+lon = 36.15000
+radius_m = 2000
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Kursk south-west"
+fill = false
+lat = 51.70000
+lon = 36.14000
+radius_m = 1500
+keep_core_m = 0
+# Oryol: the northern mikroraion and the post-war south-west estates.
+[[drop.post_war_estates.site]]
+name = "Oryol Severny"
+fill = false
+lat = 53.00000
+lon = 36.06000
+radius_m = 1800
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Oryol south-west"
+fill = false
+lat = 52.94000
+lon = 36.03000
+radius_m = 1500
+keep_core_m = 0
+# Smolensk: the post-war southern/Zadneprovye districts and the northern
+# districts; the kremlin walls, the Dormition Cathedral and the old core inside
+# the walls stay (the 54.783,32.054 kremlin box must not be covered by a site
+# circle, so the post-war centre circle sits 3 km south at Zadneprovye).
+[[drop.post_war_estates.site]]
+name = "Smolensk south (Zadneprovye)"
+fill = false
+lat = 54.76000
+lon = 32.03000
+radius_m = 1200
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Smolensk north"
+fill = false
+lat = 54.80600
+lon = 32.03000
+radius_m = 1400
+keep_core_m = 0
+# Bryansk: the post-war districts north and south of the Desna; the old centre
+# stays.
+[[drop.post_war_estates.site]]
+name = "Bryansk north"
+fill = false
+lat = 53.27000
+lon = 34.37000
+radius_m = 1400
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Bryansk south"
+fill = false
+lat = 53.22000
+lon = 34.34000
+radius_m = 1400
+keep_core_m = 0
+# Belgorod: the post-war estates east and south-east of the old fortress hill
+# (the old town around Sobornaya square, 50.596,36.586, stays outside the
+# circle).
+[[drop.post_war_estates.site]]
+name = "Belgorod post-war east"
+fill = false
+lat = 50.59000
+lon = 36.62000
+radius_m = 1200
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Belgorod south-west"
+fill = false
+lat = 50.56000
+lon = 36.55000
+radius_m = 1500
+keep_core_m = 0
+# Kaluga: the post-war northern/western estates; the old centre stays.
+[[drop.post_war_estates.site]]
+name = "Kaluga north"
+fill = false
+lat = 54.55000
+lon = 36.28000
+radius_m = 1400
+keep_core_m = 0
+# Tula: the post-war southern estates; the kremlin and arms works stay.
+[[drop.post_war_estates.site]]
+name = "Tula south"
+fill = false
+lat = 54.17000
+lon = 37.60000
+radius_m = 1500
+keep_core_m = 0
+# Nuclear plants and their company towns: open farmland/village in 1944.
+[[drop.post_war_estates.site]]
+name = "Kursk NPP (1976)"
+fill = false
+lat = 51.66500
+lon = 35.63500
+radius_m = 3500
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Novovoronezh NPP (1964)"
+fill = false
+lat = 51.29000
+lon = 39.21300
+radius_m = 3500
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Smolensk NPP Desnogorsk (1982)"
+fill = false
+lat = 54.15500
+lon = 33.27000
+radius_m = 3000
+keep_core_m = 0
+# Kursk Magnetic Anomaly: the Zheleznogorsk and Gubkin mining towns (1950s) and
+# the open pits. 1944: villages and the railway, not industrial towns.
+[[drop.post_war_estates.site]]
+name = "Zheleznogorsk mining town (1950s)"
+fill = false
+lat = 52.33900
+lon = 35.35100
+radius_m = 3000
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Gubkin mining town (1950s)"
+fill = false
+lat = 51.28400
+lon = 37.53500
+radius_m = 2500
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Lebedinsky GOK open pit"
+fill = false
+lat = 51.30000
+lon = 37.55000
+radius_m = 3000
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose terminal/hangar fabric is post-war (R04's mechanism). The
+# 1944 fields (Seshcha 53.73,33.33 and Shatalovo 54.33,32.47) are not listed, so
+# their period hangars stay; `keep_name_contains` is a second line of defence.
+aeroway = ["terminal", "hangar"]
+building = ["hangar"]
+keep_name_contains = ["Seshcha", "Сеща", "Shatalovo", "Шаталово"]
+[[drop.post_war_airports.site]]
+name = "Voronezh Chertovitskoye terminal"
+lat = 51.81500
+lon = 39.23000
+radius_m = 2000
+[[drop.post_war_airports.site]]
+name = "Kursk Vostochny terminal"
+lat = 51.75000
+lon = 36.30000
+radius_m = 2000
+[[drop.post_war_airports.site]]
+name = "Belgorod airport terminal"
+lat = 50.64000
+lon = 36.59000
+radius_m = 2000
+[[drop.post_war_airports.site]]
+name = "Smolensk airport terminal"
+lat = 54.74500
+lon = 32.06500
+radius_m = 2000
+[[drop.post_war_airports.site]]
+name = "Kaluga Grabtsevo terminal"
+lat = 54.55000
+lon = 36.37000
+radius_m = 2000
+[[drop.post_war_airports.site]]
+name = "Tula Klokovo terminal"
+lat = 54.21000
+lon = 37.56000
+radius_m = 2000
+
+[drop.reclaimed_land]
+# Post-war reclaimed land (R06 mechanism, absent table = off). The Voronezh
+# reservoir (1972) inundated the Don floodplain and the old left-bank meadows;
+# the modern embankment/port ground there is post-war fill. The reservoir
+# surface itself is dropped from the water pack by the [water] table, not here.
+[[drop.reclaimed_land.site]]
+name = "Voronezh reservoir north shore"
+lat = 51.76000
+lon = 39.25000
+radius_m = 2000
+
+[fill]
+# Opt-in P9 procedural fill (spec 0010 P9; absent table = no fill, so every
+# earlier region is byte-identical). `sparse` mode adds period houses beside
+# retained residential streets where the 100 m patch's 1975 GHSL built-up
+# fraction is above `ghsl_fraction` and the mapped footprint area is below
+# `osm_ratio` x the GHSL-implied built area, within the era settlement radius of
+# a city/town/village/hamlet. The destroyed centres (Voronezh, the mikroraion
+# circles) are `fill = false`; the surviving villages get the period houses
+# that OSM omits.
+mode = "sparse"
+frontage_m = [8, 14]
+depth_m = [10, 16]
+setback_m = [2, 5]
+storeys = [1, 2]
+archetypes = ["house", "house", "farmhouse", "townhouse"]
+max_cell_records = 1600
+max_cell_triangles = 26000
+ghsl_fraction = 0.20
+osm_ratio = 0.40
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. The provincial cities
+# kept trams in 1944 (playbook §5.3); the modern metro is `subway` and stays out
+# of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The period Dnieper/Desna/Oka/Don crossings are kept by omission; the post-war
+# decks are listed in `drop`. `drop_structures` catches an unnamed
+# cable-stayed/extradosed deck by structure.
+#
+# Every permanent city deck on these rivers is post-war: the 1941 retreat and
+# the 1943-44 fighting destroyed the crossings at Smolensk, Bryansk, Oryol,
+# Kaluga, Kursk and Voronezh, and the decks now mapped were rebuilt in the
+# 1950s-70s. They carry no start_date in the pinned PBF, so the inherited date
+# rule cannot see them. Following the Kyiv precedent (era/ruthenian.toml), the
+# permanent decks are dropped by id; the 1944 temporary/pontoon crossings are a
+# follow-up (the brief). The old stone bridges (Voronezh 1826 Kamenny most,
+# Kursk Barnyshevsky) are not listed and stay.
+drop_structures = ["cable-stayed", "extradosed"]
+keep = []
+drop = [
+  # Smolensk, Dnieper: the primary decks on ulitsa Dzerzhinskogo, Vitebskoye
+  # shosse and the station approach (the roads north and south of the river
+  # stay as ordinary roads).
+  78353505, 78353538, 78353594, 78353441, 114541571, 315598498,
+  315598900, 474284218, 280454091,
+  # Bryansk, Desna: Slavyansky most (1009869684/1107072246, the two
+  # carriageways) and Oktyabrsky most (38239121/1175974329).
+  1009869684, 1107072246, 38239121, 1175974329,
+  # Oryol, Oka: Krasny most (four carriageway/ramp ways), Turgenevsky most,
+  # most Druzhby and Hertsenovsky most.
+  27495701, 375348446, 375348584, 56892173, 33903244, 89061180, 30735711,
+  # Kaluga, Oka: Gagarinsky most (four decks), Stary most (the same crossing)
+  # and Puchkovsky most (trunk decks, also caught by the road class).
+  30733065, 30733168, 95096487, 95096491, 163209823, 24674102, 24674103,
+  # Voronezh, Voronezh river: Chernavsky most (9929269/28916939), Severny most
+  # (27556863/38981572/988398809) and Vogresovsky most (38966211/28291962;
+  # trunk, also caught by the road class). The small Pridachensky footbridge
+  # and the 1826 Kamenny most stay.
+  9929269, 28916939, 27556863, 38981572, 988398809, 38966211, 28291962,
+  # Kursk, Seym: Sumskoy most (two carriageways); Barnyshevsky most stays.
+  97233907, 97233908,
+]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.10        # playbook §5.2 eastern Europe
+# Playbook §5.2 eastern-European radii; the regional cities get their
+# 19th-century belts by name, the small towns and villages keep the rank radii.
+# The Russian and Latin names are both listed because OSM uses both.
+settlement_radius_m = { hamlet = 300, village = 600, town = 1000, city = 2500 }
+settlement_radius_names = { "Смоленск" = 3000, Smolensk = 3000, "Брянск" = 2500, Bryansk = 2500, "Орёл" = 2500, "Орел" = 2500, Oryol = 2500, Orel = 2500, "Курск" = 2500, Kursk = 2500, "Белгород" = 2200, Belgorod = 2200, "Воронеж" = 3500, Voronezh = 3500, "Калуга" = 2000, Kaluga = 2000, "Тула" = 2500, Tula = 2500, "Козельск" = 1000, Kozelsk = 1000, "Прохоровка" = 900, Prokhorovka = 900, "Клинцы" = 1200, Klintsy = 1200, "Новозыбков" = 1000, Novozybkov = 1000, "Ливны" = 1000, Livny = 1000, "Елец" = 1200, Yelets = 1200, "Старый Оскол" = 1800, "Stary Oskol" = 1800, "Новый Оскол" = 900, "Novy Oskol" = 900, "Валуйки" = 900, Valuiki = 900, "Ржев" = 1500, Rzhev = 1500, "Вязьма" = 1200, Vyazma = 1200, "Гжатск" = 900, Gagarin = 900, "Юхнов" = 900, Yukhnov = 900, "Мещовск" = 900, Meshchovsk = 900, "Сухиничи" = 900, Sukhinichi = 900, "Малоярославец" = 900, Maloyaroslavets = 900, "Боровск" = 900, Borovsk = 900, "Медынь" = 900, Medyn = 900, "Таруса" = 900, Tarusa = 900, "Алексин" = 1000, Aleksin = 1000, "Щёкино" = 1000, Shchekino = 1000, "Богородицк" = 900, Bogoroditsk = 900, "Венёв" = 900, Venyov = 900, "Ефремов" = 1000, Yefremov = 1000, "Новомосковск" = 1500, Novomoskovsk = 1500, "Донской" = 1200, Donskoy = 1200, "Кимовск" = 900, Kimovsk = 900, "Узловая" = 900, Uzlovaya = 900, "Серпухов" = 1400, Serpukhov = 1400, "Коломна" = 1400, Kolomna = 1400, "Кашира" = 1000, Kashira = 1000, "Зарайск" = 900, Zaraysk = 900, "Озёры" = 900, Ozyory = 900, "Богородск" = 900 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes for the 1944 airfields, sawmills and works outside
+# the 1975 built-up mask. Absent keys = off.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+keep_name_contains = [
+  "Завод", "Фабрика", "Верфь", "Порт", "Станция", "Депо", "Мельница",
+  "ГЭС", "Электростанция", "Комбинат", "Лесозавод", "Бумажный",
+  "Целлюлозный", "Кирпичный", "Судостроительный", "Механический",
+  "Металлический", "Текстильная", "Прядильная", "Ткацкая", "Пивоваренный",
+  "Кожевенный", "Рынок", "Манеж", "Вокзал", "Пристань", "Арсенал",
+  "Hangar", "Airfield", "Aerodrome", "Werk", "Fabrik", "Werft", "Hafen",
+  "Bahnhof", "Station", "Seshcha", "Сеща", "Shatalovo", "Шаталово",
+]
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). The Voronezh and Tula conurbations are continuous fabric
+# beyond every `place=city` radius; thresholds are R04's clean separation
+# (0.30 town / 0.50 city); only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 eastern-European caps: 50/30/20/6 per hectare.
+max_per_ha = { city = 50, town = 30, village = 20, rural = 6 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A
+# footprint without a usable roof:shape tag draws its roof from `roofs` with the
+# same seeded pick, so the list is ordered and repeating an entry changes the
+# frequencies. `pitch` is the inclusive range in degrees, picked with a second
+# seeded draw.
+
+[archetypes.house]
+# The provincial merchant house and the log izba: one to two storeys under a
+# 35-50° plank, thatch, tile or tin roof; brick, log or painted board.
+eave_m = 4.8
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [35, 50]
+
+[archetypes.townhouse]
+# The two-storey merchant house with a brick ground floor and timber upper
+# floor, and the 3-4 storey provincial town house: stucco or brick, iron/tin or
+# tile roof, gabled or hipped street front.
+eave_m = 9.0
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [35, 50]
+
+[archetypes.apartment]
+# The 1930s workers' barracks/constructivist block: 3-4 storeys, grey render or
+# concrete, flat or shallow hip/gable roof.
+eave_m = 12.0
+roofs = ["hip", "gable", "flat", "mansard"]
+pitch = [25, 40]
+
+[archetypes.farmhouse]
+# The Russian farm: a long low log range, 4.6 m eave, gable/half-hip with
+# shingle, thatch or tin.
+eave_m = 4.6
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [35, 50]
+
+[archetypes.barn]
+# The separate log barn/амбар of a Russian farm; low board or shingle roof.
+eave_m = 4.2
+roofs = ["gable", "gable", "half_hip"]
+pitch = [35, 50]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# The whitewashed central-Russian parish church and the wooden church: a steep
+# 45-55° dark tile, shingle or tin nave roof.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.church_tower]
+# The white-stone/wooden bell tower and the onion-crowned tower: `spire` /
+# `pyramid` give the octagonal crown.
+eave_m = 24.0
+roofs = ["spire", "pyramid"]
+pitch = [65, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.abbey]
+# The monastery range and the kremlin wall buildings: stone, gable or hip.
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [40, 50]
+
+[archetypes.castle]
+# The kremlin/fortress walls and towers (Smolensk, Tula): stone, flat or low
+# hip roof.
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [35, 50]
+
+[archetypes.chateau]
+# The provincial palace/estate house: 2-3 storeys, stucco, iron or mansard roof.
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [35, 50]
+
+[archetypes.manor]
+# The Russian manor house (усадьба): 2 storeys, hip or mansard roof.
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [35, 50]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The rail yards, power stations, mines and works: long brick, concrete or
+# board sheds, sawtooth, gable or flat. The 1930s plants and the Tula arms
+# works are this archetype.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+# The provincial railway stations: stucco/brick, iron or tile roof.
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+eave_m = 11.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+eave_m = 38.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1).
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

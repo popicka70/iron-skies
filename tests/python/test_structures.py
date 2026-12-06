@@ -5315,3 +5315,133 @@ class MergedBlockPaletteTests(unittest.TestCase):
         fp = self._fp(8, 10.0, "")
         archetype, _ = bs.dominant_palette_key([fp], [0])
         self.assertEqual(archetype, sc.ARCHETYPE_ID["house"])
+
+
+class CentralRussianR32Tests(unittest.TestCase):
+    """R32 russia-west-1944: centralrussian era/palette, circles and bridges."""
+
+    def theatre(self):
+        return sc.Theatre("russia-west-1944", sc.CRS, sc.ORIGIN_EASTING,
+                          sc.ORIGIN_NORTHING,
+                          (1888000.0, 632000.0, 2784000.0, 1536000.0), "A", {},
+                          Path("/tmp/does-not-exist.lock"))
+
+    def test_centralrussian_era_and_palette_cover_the_r32_region(self):
+        era = sc.load_era("centralrussian")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "centralrussian")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertEqual(era["drop"]["min_area_m2"], 20)
+        # Sparse central-Russian fill: outside the dense city cores the OSM
+        # fabric is villages, not continuous blocks.
+        self.assertEqual(era["fill"]["ghsl_fraction"], 0.20)
+        self.assertEqual(era["fill"]["osm_ratio"], 0.40)
+        self.assertEqual(era["fill"]["max_cell_records"], 1600)
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/centralrussian.json")
+            .read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertEqual(len(palette["walls"]), 16)
+        self.assertEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_centralrussian_config_is_globe_only_with_a_geodetic_source(self):
+        theatre = sc.load_theatre("russia-west-1944")
+        self.assertEqual(theatre.bounds_m,
+                         (1888000.0, 632000.0, 2784000.0, 1536000.0))
+        config = theatre.config
+        self.assertEqual(config["era"], "centralrussian")
+        self.assertEqual(config["region"]["palette"], "centralrussian")
+        self.assertEqual(config["region"]["ownership"], "extracts")
+        self.assertEqual(config["osm"]["extracts"],
+                         ["russia/central-fed-district"])
+        # The clipped target 30.7-39.4 E / 49.9-55.4 N is inside the snapped
+        # rectangle; the clip removes the UTM convergence overreach.
+        self.assertEqual(config["region"]["ownership_clip_deg"],
+                         [30.7, 49.9, 39.4, 55.4])
+        self.assertEqual(config["region"]["height_source"], "geodetic")
+        self.assertIn("russia-west-1944", sc.load_registry())
+
+    def test_r32_circles_are_opt_in_and_protect_the_historic_cores(self):
+        era = sc.load_era("centralrussian")
+        bs.prepare_era_sites(era, self.theatre())
+        sites = {site["name"]: site
+                 for site in era["drop"]["post_war_estates"]["site"]}
+        left_bank = sites["Voronezh left bank"]
+        self.assertEqual(bs.drop_reason(
+            footprint(rect(left_bank["east_m"], left_bank["north_m"],
+                           12.0, 9.0), {"building": "house"}, ghsl=1.0), era),
+            "estate")
+        # The Voronezh historic-centre entry is a protected core of its full
+        # radius: its pre-war grid survives the post-war circle.
+        historic = sites["Voronezh historic centre (sparse)"]
+        self.assertIsNone(bs.drop_reason(
+            footprint(rect(historic["east_m"], historic["north_m"],
+                           12.0, 9.0), {"building": "house"}, ghsl=1.0), era))
+        airport = {site["name"]: site
+                   for site in era["drop"]["post_war_airports"]["site"]}
+        kursk = airport["Kursk Vostochny terminal"]
+        self.assertEqual(bs.drop_reason(
+            footprint(rect(kursk["east_m"], kursk["north_m"], 30.0, 20.0),
+                      {"building": "hangar", "aeroway": "hangar"}, ghsl=1.0),
+            era), "airport")
+        # Absent opt-in tables are off, so earlier regions are unchanged.
+        without = copy.deepcopy(era)
+        without["drop"].pop("post_war_estates", None)
+        without["drop"].pop("post_war_airports", None)
+        self.assertIsNone(bs.drop_reason(
+            footprint(rect(left_bank["east_m"], left_bank["north_m"],
+                           12.0, 9.0), {"building": "house"}, ghsl=1.0),
+            without))
+        self.assertIsNone(bs.drop_reason(
+            footprint(rect(kursk["east_m"], kursk["north_m"], 30.0, 20.0),
+                      {"building": "hangar", "aeroway": "hangar"}, ghsl=1.0),
+            without))
+
+    def test_r32_undated_post_war_decks_drop_and_the_stone_decks_stay(self):
+        era = sc.load_era("centralrussian")
+        drop = set(era["bridges"]["drop"])
+        self.assertEqual(len(drop), 36)
+        for way in (78353441, 1009869684, 27495701, 24674102, 9929269,
+                    97233907):
+            self.assertIn(way, drop)
+        # The old masonry decks are kept by omission, not pinned.
+        for way in (27402947, 36977721):
+            self.assertNotIn(way, drop)
+            kind, _flags, reason = net.classify_way(
+                {"bridge": "yes", "highway": "secondary"}, era, way)
+            self.assertIsNotNone(kind)
+            self.assertEqual(reason, "road")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "secondary"}, era, 78353441)
+        self.assertIsNone(kind)
+        self.assertEqual(reason, "bridge_drop")
+
+    def test_r32_water_pack_drops_the_post_war_reservoirs(self):
+        import build_waterways as bw
+        water = sc.load_theatre("russia-west-1944").config["water"]
+        self.assertTrue(water["drop_reservoirs"])
+        names = " ".join(water["exclude_names"])
+        for name in ("Voronezh", "Воронеж", "Tsimlyansk", "Novovoronezh"):
+            self.assertIn(name, names)
+        self.assertTrue(bw.water_excluded(
+            {"water": "reservoir", "name": "Воронежское водохранилище"}, water))
+        self.assertTrue(bw.water_excluded(
+            {"water": "reservoir"}, water))
+        self.assertTrue(bw.water_excluded(
+            {"water": "lake", "name": "Voronezh reservoir"}, water))
+        # Absent key = off: the same reservoir stays in an earlier pack.
+        self.assertFalse(bw.water_excluded(
+            {"water": "reservoir", "name": "Воронежское водохранилище"}, {}))

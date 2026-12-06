@@ -210,12 +210,22 @@ credits the original NACA, US military, Air Ministry, and German airframe
 documentation. Only factual specifications and original engineering estimates
 are used in the aircraft data; no manual, chart, scan, or photograph is included.
 
+### Third-party reference models
+
+`art/reference-models/` holds open-licence 3D models collected for the photoreal aircraft
+research (not shipped; register and attribution in its `README.md`): Bf 109 G-2 by František
+Němec (CC BY 3.0, Blend Swap blend 16630, mesh only — the original's War Thunder fan skins and
+unattributed blueprints removed) and a Spitfire by KirkJames (CC BY 3.0, Blend Swap blend 14373,
+packed unattributed blueprints removed). Excluded: Blend Swap blend 17571 "Spitfire 1.0" (CC BY-SA 3.0).
+
 ### Explicitly avoided
 
 - Quixel Megascans / Fab assets (Unreal-only licence).
 - Any "free for non-commercial use" asset — incompatible with MIT/CC distribution.
 - Trademarked airline/airforce insignia beyond historical national markings that are
   public domain or generically rendered.
+- CC BY-SA models (e.g. Blend Swap blend 17571 "Spitfire 1.0") and game-derived skins (War Thunder
+  fan skins shipped inside some Blend Swap downloads).
 - GPL models/textures from FlightGear or similar (would force the asset, and arguably the
   derivative work, under GPL).
 
