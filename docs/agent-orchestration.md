@@ -63,6 +63,9 @@ the repo, briefs or logs you commit.
   Its own limit: two `build_structures.py` there. Builds are driven from here by
   `~/.cache/iron-skies/orchestration/l2-rebuild/pop9_driver.sh` (claims regions, builds remotely, copies back, installs and
   checks here); install and registry checks always run on this machine. pop9 also serves Qwen4 from its GPU: cap builds at 16 GiB.
+  pop9 builds are ~1.8× faster (pas-de-calais 2,129 s vs 3,819 s) and not byte-identical to this machine's: the same cells,
+  footprints, archetypes and object ids, but floating-point fit choices differ for ~1 in 300,000 buildings (Python 3.13 vs 3.15;
+  not numpy AVX-512 — disabling it changed nothing). The checker and registry checks are unaffected; digests are per machine.
 - GPU work through `flock /tmp/iron-skies-gpu.lock`, one windowed Godot run at a time; Blender one at a
   time; check `free -g` first.
 - **Never invoke `godot` bare**: through `tools/run_gates.sh`, or with `XDG_DATA_HOME=~/.cache/iron-skies/<lane>/xdg`.
