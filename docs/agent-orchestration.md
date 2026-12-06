@@ -21,6 +21,10 @@ says so in your session.** A brief that starts "You are a worker" makes you a wo
    `pgrep -fa godot`. Re-attach a waiter to each running worker (`while pgrep -f "<pattern>"; do sleep 60; done`).
    Anchor every `pgrep -f` pattern with `^`: an unanchored pattern matches the waiting shell itself and
    never ends (happened 2026-12-06).
+   Match a lane by something only **its own** command line carries — briefs are passed on the command
+   line and name the other lanes, so `^agy .*agy-forests` also matched the landmarks lane whose brief says
+   "don't touch `agy-forests`" (two finished lanes went unnoticed, 2026-12-06). Use the worktree path right
+   before the prompt: `^agy .*--add-dir <worktree> -p` (as `launch_agy.sh` does), `^opencode run --title <lane> `.
 3. For every lane: `git -C <worktree> log --oneline main..HEAD` and `git status --short`; read the last
    part of its log in `~/.cache/iron-skies/orchestration/logs/`. Finished → review; interrupted → resume
    note (below); never restart a worker over uncommitted work.
