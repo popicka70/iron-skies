@@ -203,7 +203,7 @@ repo.
 | Piece | Where / how | Check after a reboot |
 | --- | --- | --- |
 | Main checkout | `/home/pavel/GitHub/iron-skies` (branch `main`) | `git status` clean |
-| R20b Belarus & W Ukraine | `iron-skies-wt/r20b` / `feature/0010-r20b-belarus-ukraine` | **C Ollama DeepSeek V4.1 Flash** | `r20b.md` | globe only; destroyed cities sparse, Lviv whole, P9 sparse fill for villages, pre-reservoir Dnieper; split Belarus/Ukraine |
+| R20b Belarus & W Ukraine | `iron-skies-wt/r20b` / `feature/0010-r20b-belarus-ukraine` | **local DeepSeek V4.1 Flash** (Ollama limit 2026-12-06) | `r20b.md` + `r20b-resume.md` | globe only; destroyed cities sparse, Lviv whole, P9 sparse fill for villages, pre-reservoir Dnieper; split Belarus/Ukraine |
 | Hungary/Slovakia landmarks | `iron-skies-wt/qwen-hungary` / `feature/0010-landmarks-hungary-slovakia` | **L2 Qwen4#high** | `qwen-hungary.md` | Matthias Church + Fishermen's Bastion, Esztergom Basilica, Bratislava Castle (1944 ruin), Bojnice |
 | Worker worktrees | `/home/pavel/GitHub/iron-skies-wt/<lane>` (one per lane, see below) | `git worktree list` |
 | Generated content | `game/assets/terrain/<region>/…` in the main checkout (not in git; ADR-0013) | `python3 tools/check_structures.py --digest game/assets/terrain/<region>/structures/manifest.json` |
