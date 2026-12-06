@@ -1,0 +1,106 @@
+# World structures inputs for finland-south-1944 (spec 0010 region R29).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R29 is southern Finland in mid-June 1944: Helsinki (Senate Square, Esplanadi,
+# the 1930s Olympic Stadium district), the South Harbour and Suomenlinna,
+# Malmi airfield, Porvoo, Turku and its castle, Naantali, Rauma, Hanko, the
+# Åland/Turku archipelago, Kotka, Hamina, Lappeenranta, the Kymi river towns,
+# Utti and Immola airfields (the Luftwaffe Detachment Kuhlmey base in June
+# 1944), Lake Saimaa and the Saimaa canal, and the Karelian Isthmus with
+# Viipuri (Vyborg), Tali-Ihantala, the Vuoksi and the Ladoga west shore.
+#
+# The Karelian Isthmus is taken from the Russian north-western federal district
+# extract, on the Finnish-held side of the June 1944 front. It is a companion
+# bundle, `karelia-isthmus-1944`, rather than a second extract of this file:
+# a single `ownership_clip_deg` is intersected with the union of every extract
+# outline, so one clip cannot both keep Finnish Hanko (59.82 N) and exclude
+# Leningrad (59.94 N) for the Russian outline. Splitting keeps one clip per
+# outline and is the smallest change that preserves the ownership rule. The
+# two bundles share the `suomi` era/palette, the UTM 30N origin and the tile
+# cache mechanism; the orchestrator installs both.
+#
+# Beyond the old +/-2,000 km square at its eastern end (Viipuri is ~1,500 km
+# east of the origin, the isthmus ~1,550 km), so the region keeps the shared
+# extended zone-30 grid and origin but reads elevations from the geodetic
+# GLO-90 catalog (`height_source = "geodetic"`); it is authored for the globe
+# (`--globe`) only. The geodetic catalog's stated bound is 64 N, but the R29
+# target stops at 62 N as the brief requires; the ownership clip enforces that
+# cut even though the snapped UTM rectangle reaches ~64 N in the west (grid
+# convergence). See the R29 Notes.
+#
+# Architectural region (`suomi`, derived from R15 `nordisk` and R20a `baltic`;
+# neither is edited):
+#   * Finnish wooden towns and villages: painted horizontal board in ochre,
+#     Falu red, white and pale grey under red tile, dark tile or tin roofs;
+#   * rural red log farmsteads: a low log house and a separate barn, red or
+#     tarred timber, low-pitch board/tile roof;
+#   * Helsinki neoclassical (Engel's centre around Senate Square): pale
+#     yellow/cream/white stucco, 3-5 storeys, shallow tile or tin roofs;
+#   * National-Romantic granite (Jugend) blocks: grey granite and red
+#     sandstone, steep tile or slate roofs, 4-6 storeys;
+#   * 1930s functionalist Helsinki (Olympic era): white/cream/grey render,
+#     5-7 storeys, flat or very shallow roofs;
+#   * Viipuri's medieval/Art Nouveau stone town: grey stone, red brick and
+#     stucco under tile;
+#   * ports, sawmills, rail yards and the 1944 airfields use the industrial,
+#     hangar and station archetypes.
+# The palette is one set of variants for the whole region; the seeded variant
+# gives each street a mix of board, stucco and granite, as in a Finnish town.
+
+era = "suomi"                         # tools/mapgen/era/suomi.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid with structures_common.projected_region_bounds(20.5, 59.7, 31.0, 62.0).
+# The geographic target of the row is lat 59.7-62.0 N, lon 20.5-31.0 E; before
+# snapping the projected envelope is east 1,019,426...1,662,017 m and north
+# 1,398,566...1,888,861 m (grid convergence along the whole edge). The outward
+# snap gives [1,016,000, 1,392,000, 1,664,000, 1,896,000] (648 x 504 km).
+# structures.toml is the only authority for a region's structure bounds
+# (spec 0010 P2).
+bounds_m = [1016000, 1392000, 1664000, 1896000]   # west, south, east, north
+tier = "A"
+palette = "suomi"                     # game/assets/structures/palettes/suomi.json
+# Ownership follows the Geofabrik outline of the Finland extract inside bounds_m
+# (spec 0010 P7 follow-up). The clip is the R29 geographic target: it keeps
+# every Finnish object from Hanko (59.824 N) to the 62 N line and excludes the
+# UTM rectangle's convergence overreach into central Finland (~64 N at the
+# western edge) and the Swedish Åland approaches west of 20.5 E. Åland's eastern
+# parishes (Kökar, Brändö) are inside 20.5 E and stay.
+ownership = "extracts"
+ownership_clip_deg = [20.5, 59.7, 31.0, 62.0]
+# Sample the GLO-90 geodetic catalog instead of a flat theatre layer (this
+# region is globe-only, beyond the old +/-2,000 km square). Absent key = the
+# previous chain, so earlier regions are byte-identical.
+height_source = "geodetic"
+
+[osm]
+provider = "geofabrik"
+# The Finland extract includes Åland. The Karelian Isthmus is the companion
+# `karelia-isthmus-1944` bundle; it is not listed here because its clip must
+# differ (see the header).
+extracts = ["europe/finland"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[water]
+# Opt-in water-pack inputs for this region (tools/mapgen/build_waterways.py;
+# absent table = the previous behaviour, so every earlier pack is
+# byte-identical). Finland's mapped `water=reservoir` areas are almost all
+# post-war hydro-electric regulation (the Oulujoki, Kemijoki and Kokemäenjoki
+# chains) and the few 1940s regulating basins are named in
+# `keep_reservoir_names`. The natural lake district (Saimaa, Päijänne, Pielinen,
+# the Åland and Turku archipelago) is `natural=water` and stays either way.
+drop_reservoirs = true
+keep_reservoir_names = []
+exclude_names = []
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
