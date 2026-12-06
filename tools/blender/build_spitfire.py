@@ -1008,11 +1008,13 @@ def main() -> None:
 
     # 4. Bake 2K world-space AO + 4K geometry buffers, then synthesize 4K photoreal PBR maps!
     if not fast:
-        ao_path = os.path.join(texture_dir, "spitfire_camo_ao.png")
-        bake_atlas_ao(painted, ao_path, size=2048)
-
         cache_dir = os.path.expanduser("~/.cache/iron-skies/agy-spitfire/skin_bake")
         os.makedirs(cache_dir, exist_ok=True)
+        ao_path = os.path.join(texture_dir, "spitfire_camo_ao.png")
+        bake_atlas_ao(painted, ao_path, size=2048)
+        import shutil
+        shutil.copyfile(ao_path, os.path.join(cache_dir, "ao_raw.png"))
+
         bake_geometry_buffers(painted, cache_dir, size=4096)
 
         subprocess.run(
