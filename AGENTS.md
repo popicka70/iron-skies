@@ -190,6 +190,11 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
 - **Open/free data only.** CC0, CC BY, MIT/BSD/Apache, public domain, or Copernicus/
   Sentinel. No proprietary or non-commercial-only sources. Add attribution in the same
   change and update `docs/assets-and-licensing.md`; run `check_licenses.py`.
+- **Outbound: open code, protected assets** (ADR-0015). Code is MIT; project-original art (models,
+  textures, cockpits, landmarks, sounds, UI art) and the scripts that generate one specific asset
+  (`tools/blender/**/build_*.py`, `tools/textures/gen_*.py`) are all rights reserved
+  (`LICENSE-ASSETS.md`). Never label new project art CC BY; never feed share-alike, GPL, NC or ND
+  material into it (the five recorded CC BY-SA aircraft stay as they are).
 - **Generated terrain is local.** Bundles under `game/assets/terrain/*-1944/` are
   git-ignored. Never commit heightmaps, tile sets, orthos, or generated `osm.json`.
   Use symlinks/worktrees for parallel work; keep export presets updated instead.

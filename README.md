@@ -534,5 +534,5 @@ Good first issues are labelled `good first issue`.
 
 ## Licence
 
-Code: [MIT](LICENSE). Original assets: CC BY 4.0 unless a file says otherwise.
+Code: [MIT](LICENSE). Original assets: all rights reserved — see [LICENSE-ASSETS.md](LICENSE-ASSETS.md) and [ADR-0015](docs/adr/0015-open-code-protected-assets.md); map bundles ODbL (OpenStreetMap).
 Third-party asset and data licences are tracked in [docs/assets-and-licensing.md](docs/assets-and-licensing.md).

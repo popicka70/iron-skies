@@ -101,7 +101,7 @@ servers; official servers run the same container image.
 | D11 | Audio | Godot audio + **procedural `AudioStreamGenerator`** for engines/props | FMOD/Wwise (paid at scale) | Zero fees; continuous RPM/load-driven sound. |
 | D12 | Build/CI | **GitHub Actions**, GitHub Releases, GHCR container | Paid CI, custom build farm | Free for public repos. |
 | D13 | Distribution | GitHub Releases + itch.io; Steam optional later | Paid storefront as primary | No fees to ship; Steam only if the project wants reach. |
-| D14 | Licence | **MIT** (code), **CC BY 4.0 / CC0** (original assets) | GPL, AGPL, proprietary | Maximum reuse; keeps asset and code licensing clean. |
+| D14 | Licence | **MIT** (code), **protected / all rights reserved** (original assets, ADR-0015, 2026-12-06; was CC BY 4.0) | CC BY / CC BY-SA / CC BY-NC assets, GPL/AGPL code | Open engine; the art stays the project's; any asset can be opened later. |
 
 ### Why Godot and not Unreal
 
@@ -336,7 +336,7 @@ re-evaluation of engine choice — decided by ADR, not by drift.
 
 ## 13. Licensing and cost model
 
-**Code:** MIT. **Original assets:** CC BY 4.0. **Data-derived map bundles:** inherit
+**Code:** MIT. **Original assets:** protected, all rights reserved (`LICENSE-ASSETS.md`, ADR-0015). **Data-derived map bundles:** inherit
 source obligations (ODbL for OSM-derived data).
 
 | Dependency | Licence | Fee |

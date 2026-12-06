@@ -1,6 +1,6 @@
 # ADR-0015: open code, protected assets
 
-- **Status:** Accepted (owner decision, 2026-12-06); implementation pending (see "Implementation")
+- **Status:** Accepted and implemented (owner decision, 2026-12-06)
 - **Date:** 2026-12-06
 - **Supersedes:** the "Original models, textures, sounds — CC BY 4.0" and "Documentation — CC BY 4.0" rows of
   `docs/assets-and-licensing.md` → "Project output licences".
@@ -116,11 +116,10 @@ Facts that shape the decision:
   assets under `LICENSE-ASSETS.md` — visible, not licensed for reuse. If that exposure is unwanted,
   protected sources move to a private submodule or the content packs before the repo goes public.
 
-## Implementation (follow-up; small, mostly docs)
+## Implementation (done 2026-12-06 unless marked open)
 
 1. Add `LICENSE-ASSETS.md` (all rights reserved; the player permissions in decision 2; the media-sharing
-   permission in decision 5; contact via the repository). Holder: the project owner (GitHub
-   `popicka70`); the owner fills in the legal name if wanted.
+   permission in decision 5; contact via the repository). Holder: Pavel Opička (GitHub `popicka70`).
 2. `LICENSE` (MIT): state its scope ("code; see LICENSE-ASSETS.md for assets and docs/assets-and-licensing.md
    for the per-path table").
 3. `docs/assets-and-licensing.md` → "Project output licences": replace the CC BY rows with the per-path
@@ -130,5 +129,11 @@ Facts that shape the decision:
    asset are protected; inbound rule unchanged.
 6. `tools/check_licenses.py`: path classes and the inbound-licence guard; build `THIRD_PARTY_NOTICES.txt`
    and ship `LICENSE-ASSETS.md` with exports.
-7. Check whether any build, pack or media was shared outside the project before this ADR; list them here.
-8. Trademark availability check for the name (decision 8) before any public page or store listing.
+7. **Open:** the owner checks whether any build, pack or media was shared outside the project before this
+   ADR; list them here (those copies keep CC BY 4.0).
+8. **Open:** trademark availability check for the name (decision 8) before any public page or store listing.
+9. **Open:** `THIRD_PARTY_NOTICES.txt` is referenced by the build docs but does not exist yet; generate it from
+   `docs/assets-and-licensing.md` (`tools/export_builds.sh` ships it once present).
+
+Found while implementing: the Fw 190 D-9 exterior was traced from a CC BY-SA 3.0 drawing but had no folder
+`LICENSE`, so the parent CC BY notice covered it by mistake; `fw190-d9/LICENSE` (CC BY-SA 4.0) now records it.

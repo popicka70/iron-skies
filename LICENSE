@@ -1,3 +1,8 @@
+Scope: this MIT licence covers the Iron Skies source code. Project-original assets
+(models, textures, sounds, UI art and the scripts that generate a specific asset) are
+covered by LICENSE-ASSETS.md; see docs/assets-and-licensing.md for the per-path table
+(ADR-0015).
+
 MIT License
 
 Copyright (c) 2026 Iron Skies contributors

@@ -1,6 +1,8 @@
 Lockheed P-38J-25-LO Lightning model bundle.
 
-Geometry, paint atlas and LODs: original work for Iron Skies, CC BY 4.0.
+Geometry, paint atlas and LODs: original work for Iron Skies.
+Copyright (c) 2026 Pavel Opička (GitHub: popicka70). All rights reserved;
+licence: LICENSE-ASSETS.md (ADR-0015).
 The side and plan silhouettes are traced from the public-domain AN 01-75FF-2
 P-38L general arrangement (docs/art/reference/p38j/P-38L_AN01-75FF-2_p2.png and
 .LICENSE); the CC0 1.0 MLWatts P-38F three-view is retained as the variant
