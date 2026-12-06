@@ -1,6 +1,6 @@
 # Photorealistic Exterior Aircraft — Research & Data Completeness Register
 
-**Status:** in progress (Batch 1 of 5 complete: `spitfire-mk9`, `b24j`, `bf109-g6`)
+**Status:** in progress (Batch 2 of 5 complete: 8 / 26 types catalogued)
 **Updated:** 2026-12-06
 **Branch:** `research/aircraft-photoreal-data`
 **Related:** [ROADMAP.md M5](../../ROADMAP.md), [aircraft-references.md](../../art/aircraft-references.md), [spec 0006](../../specs/0006-blueprint-driven-aircraft.md), [spec 0011](../../specs/0011-aircraft-roster.md), [spec 0016](../../specs/0016-photoreal-cockpits.md), [assets-and-licensing.md](../../assets-and-licensing.md).
@@ -41,13 +41,18 @@ Following the owner decision (2026-12-06), **no aircraft geometry, textures, GLB
 
 ## Completeness Matrix (26 Aircraft Types)
 
-*(Populated batch-by-batch; Batch 1 complete below.)*
+*(Populated batch-by-batch; Batches 1–2 complete below.)*
 
 | ID | Aircraft | 3D Model (best licence) | Drawings | Photos (PD/CC0/BY) | Colours & Markings | Surface Detail | Surviving Airframes | Total (/18) | Key Summary / Biggest Gap |
 | --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | --- |
 | [`spitfire-mk9`](spitfire-mk9.md) | Spitfire LF Mk IX | **1** (CC BY 4.0 Mk Vb) | **1** | **2** | **3** | **2** | **3** | **12** | Needs true PD/CC0 Mk IX 3-view + CC BY close-ups of gear bays & Merlin 66 cowl |
-| [`b24j`](b24j.md) | Consolidated B-24J Liberator | **2** (CC0 B-24L) | **3** | **3** | **3** | **2** | **3** | **16** | Strongest Batch 1 dossier; only missing free raw PD scan of AN 01-5E-2 & CC BY gear-bay close-ups |
+| [`b24j`](b24j.md) | Consolidated B-24J Liberator | **2** (CC0 B-24L) | **3** | **3** | **3** | **2** | **3** | **16** | Strongest heavy bomber so far; only missing free raw PD scan of AN 01-5E-2 & CC BY gear-bay close-ups |
 | [`bf109-g6`](bf109-g6.md) | Messerschmitt Bf 109 G-6 | **0** (wreck/hub only) | **2** | **3** | **3** | **2** | **3** | **13** | 18+ CC0 NASM W.Nr. 160756 photos; needs clean PD/CC0 3-view (replace CC BY-SA) & Erla hood close-ups |
+| [`p51d-25`](p51d-25.md) | North American P-51D-25 Mustang | **3** (CC BY 4.0 774k + CC0 243k) | **3** | **3** | **3** | **2** | **3** | **17** | **Highest-scoring fighter**: verified CC BY 4.0 highpoly + CC0 mesh, PD NAA/NASA 3-views, 72 PD/CC BY photos |
+| [`p47d-25`](p47d-25.md) | Republic P-47D-25-RE Thunderbolt | **2** (CC0 D-40) | **2** | **2** | **3** | **2** | **3** | **14** | Good CC0 D-40 base (drop dorsal fillet); needs free raw PD scan of late-1944 bubble AN 01-65BC-2 & CC BY close-ups |
+| [`p38j`](p38j.md) | Lockheed P-38J-25-LO Lightning | **2** (CC BY 4.0 188k, early block check) | **3** | **3** | **3** | **2** | **3** | **16** | 94 PD/CC BY photos (up to 6K px) + exact-geometry PD AN 01-75FF-2 GA; verify `mixmamo.studio` nacelles |
+| [`spitfire-mk14`](spitfire-mk14.md) | Supermarine Spitfire F Mk XIVe | **0** (ripped / unclear kitbash) | **1** | **2** | **3** | **1** | **3** | **10** | Low readiness: only 24 px/m FM 30-30 card, zero clean 3D meshes, needs low-back XIVe CC BY walkaround |
+| [`typhoon-1b`](typhoon-1b.md) | Hawker Typhoon Mk Ib | **0** (none) | **1** | **3** | **3** | **2** | **1** | **10** | Great Normandy PD photos + Sabre IIA shot, but zero 3D models, early car-door card only, 1 sole survivor (MN235) |
 
 ## Global Excluded Sources (Applies Across All Types)
 
