@@ -2,7 +2,7 @@
 
 **Status:** active — round 3 reviewed; remaining pack seams and cockpit range continuity are open
 
-**Updated:** 2026-12-04\
+**Updated:** 2026-12-06\
 **Area:** terrain, rendering, tools, packaging
 
 ## Goal
@@ -878,3 +878,4 @@ OSM streaming.
 - 2026-12-04 — `ffb5642`, `8bfc9f7`, `7c4053f`, `a7eba7b`, `15cd5c3` — classify and render quays, keep mapped Loire sediment dry, remove Caen sea leakage, and add local flight and seam probes.
 - 2026-12-04 — round 3 evidence closeout — record matched flights, pack replacements, frame-time repeats and gameplay gates.
 - 2026-12-06 — R20b water pack — `water-belarus-ukraine-west-1944` (12,426 tiles, 419,903,584 B, 40,674 chains / 5,461 banks / 193,078 lakes), drop the Dnieper cascade and the Minsk Sea, Dnieper 1 component with 288 wet seams / 0 width-height mismatch / 0 open; Dniester 323.6 km gap is the Moldova reach outside the extract. Spec 0010 R20b-north/south.
+- 2026-12-06 — R30 water pack — `water-ukraine-south-east-1944` (7,308 tiles, 172,684,059 B, 16,040 chains / 3,526 banks / 71,094 lakes), drop the post-1941 lower-Dnieper cascade (Kakhovka, Dniprodzerzhynsk, Kaniv, Kremenchuk, Kyiv) plus Sasyk and the Crimean/Moldovan supply reservoirs; free-flowing lower Dnieper (1 component), Southern Bug, Siverskyi Donets, Dniester (two extract/reservoir gaps), Prut and the Crimean rivers; own-pack seam audit 0 width/height mismatch / 0 open; installed beside `water-belarus-ukraine-west-1944` it shares 4,367 tiles (that pack sorts first) and the 47.5 N provider seam has 14 Dniester (max 90.4 m) and 3 Prut (max 319.5 m) width mismatches. Spec 0010 R30.

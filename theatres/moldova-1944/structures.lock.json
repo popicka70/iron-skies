@@ -1,0 +1,28 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R4_C21": "3140ac92193baf0909c9ea290db64a201f4c0ff7fecf09b31654a7d4ed32c6c1"
+    },
+    "tiles": [
+      "R4_C21"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 101668099,
+      "file": "moldova-261205.osm.pbf",
+      "region": "europe/moldova",
+      "sha256": "711b18eab1ece474360226a1594b6c4ff1f3c34a531393a949db481df7533db9"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 9563,
+      "file": "moldova.poly",
+      "region": "europe/moldova",
+      "sha256": "07aa3c2c5a1aa1b7515d51a6052088ad4fe848d65d232793528c99fdc8c74664"
+    }
+  ]
+}

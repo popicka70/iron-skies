@@ -4980,6 +4980,115 @@ class SuomiEraTests(unittest.TestCase):
         self.assertIsNone(bs.drop_reason(hangar, without))
 
 
+class PonticR30Tests(unittest.TestCase):
+    """R30 `pontic` era/palette and the three southern/eastern bundles."""
+
+    REGIONS = ("ukraine-south-1944", "ukraine-east-1944", "moldova-1944")
+
+    def test_era_and_palette_cover_the_r30_regions(self):
+        era = sc.load_era("pontic")
+        self.assertEqual(era["region"], "pontic")
+        self.assertEqual(era["palette"], "pontic")
+        self.assertEqual(era["year"], 1944)
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/pontic.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertEqual(len(palette["walls"]), 16)
+        self.assertEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            self.assertEqual(len(entry["walls"]), 8, archetype)
+            self.assertEqual(len(entry["roofs"]), 8, archetype)
+            self.assertTrue(all(0 <= i < len(palette["walls"])
+                                for i in entry["walls"]))
+            self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                for i in entry["roofs"]))
+        self.assertTrue(era["drop"]["new_towns"]["site"])
+        self.assertTrue(era["drop"]["post_war_estates"]["site"])
+
+    def test_bundles_are_geodetic_globe_regions(self):
+        registry = sc.load_registry()
+        for region in self.REGIONS:
+            self.assertIn(region, registry)
+            theatre = sc.load_theatre(region)
+            self.assertEqual(theatre.config["era"], "pontic")
+            self.assertEqual(theatre.config["region"]["palette"], "pontic")
+            self.assertEqual(theatre.config["region"]["height_source"], "geodetic")
+            self.assertEqual(theatre.config["region"]["ownership"], "extracts")
+            clip = theatre.config["region"].get("ownership_clip_deg")
+            if region == "moldova-1944":
+                self.assertIsNone(clip)      # the Moldova extract is the clip
+            else:
+                self.assertEqual(len(clip), 4)
+        south = sc.load_theatre("ukraine-south-1944")
+        east = sc.load_theatre("ukraine-east-1944")
+        self.assertEqual(south.config["region"]["ownership_clip_deg"][2], 35.0)
+        self.assertEqual(east.config["region"]["ownership_clip_deg"][0], 35.0)
+        self.assertEqual(south.config["region"]["ownership_clip_deg"][3], 47.5)
+
+    def test_water_table_is_present_only_in_the_first_bundle(self):
+        south = sc.load_theatre("ukraine-south-1944").config
+        east = sc.load_theatre("ukraine-east-1944").config
+        moldova = sc.load_theatre("moldova-1944").config
+        self.assertIn("water", south)
+        self.assertTrue(south["water"]["drop_reservoirs"])
+        self.assertNotIn("water", east)
+        self.assertNotIn("water", moldova)
+
+    def test_absent_opt_in_tables_are_off(self):
+        era = copy.deepcopy(sc.load_era("pontic"))
+        theatre = sc.load_theatre("ukraine-south-1944")
+        bs.prepare_era_sites(era, theatre)
+        town = {site["name"]: site for site in era["drop"]["new_towns"]["site"]}
+        enerhodar = town["Enerhodar (Zaporizhzhia NPP, 1970)"]
+        house = footprint(rect(enerhodar["east_m"], enerhodar["north_m"],
+                               12.0, 9.0), {"building": "house"}, ghsl=1.0)
+        self.assertEqual(bs.drop_reason(house, era), "new_town")
+        without = copy.deepcopy(era)
+        without["drop"].pop("new_towns", None)
+        self.assertIsNone(bs.drop_reason(house, without))
+        estate = {site["name"]: site
+                  for site in era["drop"]["post_war_estates"]["site"]}
+        cheryomushky = estate["Odessa Cheryomushky"]
+        post_war = footprint(rect(cheryomushky["east_m"], cheryomushky["north_m"],
+                                  12.0, 9.0), {"building": "house"}, ghsl=1.0)
+        self.assertEqual(bs.drop_reason(post_war, era), "estate")
+        without["drop"].pop("post_war_estates", None)
+        self.assertIsNone(bs.drop_reason(post_war, without))
+
+    def test_kerch_bridge_drops_by_id_and_period_crossings_stay(self):
+        era = sc.load_era("pontic")
+        for way_id in (768607169, 585581810, 724661649, 1101872552):
+            self.assertIn(way_id, era["bridges"]["drop"])
+        # The Kakhovka HPP dam road and rail deck (1950-56) had no 1944 deck.
+        for way_id in (239203195, 239203199):
+            self.assertIn(way_id, era["bridges"]["drop"])
+            kind, _flags, reason = net.classify_way(
+                {"bridge": "yes", "highway": "primary"}, era, way_id)
+            self.assertIsNone(kind)
+            self.assertEqual(reason, "bridge_drop")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "secondary"}, era, 768607169)
+        self.assertIsNone(kind)
+        self.assertEqual(reason, "bridge_drop")
+        # Bender's 1877 Dniester railway bridge is a period crossing.
+        self.assertIn(28584681, era["bridges"]["keep"])
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "railway": "rail"}, era, 28584681)
+        self.assertIsNotNone(kind)
+        # The 1932 DniproHES dam road and the Zaporizhzhia crossings stay too.
+        for way_id in (810577360, 57016216, 29499427):
+            self.assertIn(way_id, era["bridges"]["keep"])
+
+    def test_earlier_bundles_still_use_ruthenian(self):
+        for region in ("belarus-1944", "ukraine-west-1944"):
+            theatre = sc.load_theatre(region)
+            self.assertEqual(theatre.config["era"], "ruthenian")
+            self.assertEqual(theatre.config["region"]["palette"], "ruthenian")
+        era = sc.load_era("ruthenian")
+        self.assertEqual(era["region"], "ruthenian")
+        self.assertEqual(era["palette"], "ruthenian")
+
+
 class IngrianEraTests(unittest.TestCase):
     """R31 russia-northwest-1944 / russia-svir-1944: ingrian era, clips, circles."""
 
@@ -5174,3 +5283,4 @@ class IngrianEraTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
