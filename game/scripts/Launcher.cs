@@ -77,20 +77,21 @@ public sealed partial class Launcher : Control
         // Command-line dispatch (exported builds use the same executable).
         if (HasFlag("--server") || ReadOption("--connect") is not null)
         {
-            GetTree().CallDeferred("change_scene_to_file", "res://scenes/Multiplayer.tscn");
+            LoadingScreen.Go("res://scenes/Multiplayer.tscn",
+                HasFlag("--server") ? "Starting server" : "Joining server", ReadOption("--connect") ?? "");
             return;
         }
 
         if (HasFlag("--gallery"))
         {
-            GetTree().CallDeferred("change_scene_to_file", "res://scenes/Gallery.tscn");
+            LoadingScreen.Go("res://scenes/Gallery.tscn", "Aircraft Gallery");
             return;
         }
 
         if (!HasFlag("--host")
             && LauncherCommandLine.StartsMainScene(OS.GetCmdlineUserArgs()))
         {
-            GetTree().CallDeferred("change_scene_to_file", "res://scenes/Main.tscn");
+            LoadingScreen.Go("res://scenes/Main.tscn", "Iron Skies", SinglePlayerDetail);
             return;
         }
 
@@ -130,6 +131,15 @@ public sealed partial class Launcher : Control
         else if (HasFlag("--open-singleplayer"))
         {
             ShowSinglePlayer();
+        }
+
+        // --loading-shot <png>: capture the loading screen as a region load shows it (review).
+        string? loadingShot = ReadOption("--loading-shot");
+        if (loadingShot is not null)
+        {
+            LoadingScreen.Hold("Normandy — Carpiquet", SinglePlayerDetail);
+            CaptureScreenshot(loadingShot);
+            return;
         }
 
         string? launcherShot = ReadOption("--launcher-shot");
@@ -206,11 +216,11 @@ public sealed partial class Launcher : Control
         {
             LaunchConfig.Reset();
             LaunchConfig.Mission = "duel";
-            GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
+            LoadingScreen.Go("res://scenes/Main.tscn", "Duel", SinglePlayerDetail);
         };
 
         MakeButton("Aircraft Gallery").Pressed +=
-            () => GetTree().ChangeSceneToFile("res://scenes/Gallery.tscn");
+            () => LoadingScreen.Go("res://scenes/Gallery.tscn", "Aircraft Gallery");
 
         MakeButton("Host & Play").Pressed += OnHostPressed;
 
@@ -417,7 +427,7 @@ public sealed partial class Launcher : Control
         LaunchConfig.Reset();
         LaunchConfig.StartLocation = location.Id;
         HideSinglePlayer();
-        GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
+        LoadingScreen.Go("res://scenes/Main.tscn", location.Label, SinglePlayerDetail);
     }
 
     private void ShowSinglePlayer()
@@ -1049,8 +1059,19 @@ public sealed partial class Launcher : Control
     {
         LaunchConfig.Reset();
         LaunchConfig.Mission = mission;
-        GetTree().ChangeSceneToFile("res://scenes/Main.tscn");
+        LoadingScreen.Go("res://scenes/Main.tscn", MissionTitle(mission), SinglePlayerDetail);
     }
+
+    private const string SinglePlayerDetail = "Building terrain, structures and aircraft";
+
+    private static string MissionTitle(string mission) => mission switch
+    {
+        "bombers" => "Bomber Intercept",
+        "hunt" => "Free Hunt",
+        "strike" => "Strike",
+        "duel" => "Duel",
+        _ => char.ToUpperInvariant(mission[0]) + mission[1..],
+    };
 
     private void ShowMissions()
     {
@@ -1661,8 +1682,10 @@ public sealed partial class Launcher : Control
         GetTree().Root.AddChild(_serverProcess);
         ServerProcessManager.Instance = _serverProcess;
 
+        LoadingScreen.Hold("Hosting a game", $"Starting the server on port {port}");
         if (!_serverProcess.Start(port, HasFlag("--globe")))
         {
+            LoadingScreen.Dismiss();
             if (_status is not null)
             {
                 _status.Text = "Could not start the host server.";
@@ -1680,7 +1703,8 @@ public sealed partial class Launcher : Control
 
         LaunchConfig.Address = "127.0.0.1";
         LaunchConfig.Port = port;
-        GetTree().ChangeSceneToFile("res://scenes/Multiplayer.tscn");
+        LoadingScreen.Go("res://scenes/Multiplayer.tscn", "Hosting a game",
+            $"Joining your server on port {port}");
     }
 
     private void OnJoinPressed()
@@ -1691,7 +1715,8 @@ public sealed partial class Launcher : Control
             : _address.Text.Trim();
         LaunchConfig.Port = ParsePort();
         LaunchConfig.Password = _password?.Text ?? "";
-        GetTree().ChangeSceneToFile("res://scenes/Multiplayer.tscn");
+        LoadingScreen.Go("res://scenes/Multiplayer.tscn", "Joining server",
+            $"{LaunchConfig.Address}:{LaunchConfig.Port}");
     }
 
     private int HostPort()
