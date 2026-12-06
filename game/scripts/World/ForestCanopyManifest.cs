@@ -177,34 +177,31 @@ public static class ForestTileAddressing
 }
 
 /// <summary>
-/// Deterministic per-cell mid-billboard thinning (spec 0017). Replaces the old
-/// diagonal-striped <c>((cx + cy) &amp; mask)</c> stride test with an avalanched
-/// per-cell hash at the same average densities: 100 % &le; 2.5 km, 25 % for
-/// 2.5–3 km, and 12.5 % beyond 3 km or above 1.5 km AGL.
+/// Deterministic per-cell mid-billboard thinning (spec 0017). Uses an avalanched
+/// per-cell hash (mod 8 buckets {0}, {0,1}, {0,1,2} for monotonic nesting and
+/// zero diagonal period) matched to the near tier's ~1,500 trees/km² density at
+/// the 2 km handover: 37.5 % &le; 2.7 km (~1,465/km²), 25 % for 2.7–3.8 km
+/// (~977/km²), and 12.5 % beyond 3.8 km or above 1.5 km AGL (~488/km²).
 /// </summary>
 public static class ForestMidThinning
 {
     public const int Salt = 17;
 
-    public static uint KeepMask(double distance, double agl)
+    /// <summary>Number of buckets out of 8 kept for this distance and AGL.</summary>
+    public static uint KeepBuckets(double distance, double agl)
     {
-        if (agl > 1500.0 || distance > 3000.0)
+        if (agl > 1500.0 || distance > 3800.0)
         {
-            return 7u;
+            return 1u; // 12.5 %
         }
 
-        return distance <= 2500.0 ? 0u : 3u;
+        return distance <= 2700.0 ? 3u : 2u; // 37.5 % near handover, 25 % mid-far
     }
 
     public static bool ShouldSkip(int tileX, int tileY, int cx, int cy, double distance, double agl)
     {
-        uint mask = KeepMask(distance, agl);
-        if (mask == 0u)
-        {
-            return false;
-        }
-
-        return (CellHash(tileX, tileY, cx, cy, Salt) & mask) != 0u;
+        uint keep = KeepBuckets(distance, agl);
+        return (CellHash(tileX, tileY, cx, cy, Salt) & 7u) >= keep;
     }
 
     public static uint CellHash(int tileX, int tileY, int cx, int cy, int salt)

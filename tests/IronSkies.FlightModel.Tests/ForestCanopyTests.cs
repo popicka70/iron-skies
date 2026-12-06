@@ -152,13 +152,13 @@ public sealed class ForestCanopyTests
         const int tileX = 114;
         const int tileY = 112; // Karelian Isthmus
 
-        // Band 0: <= 2.5 km low level keeps 100 %.
+        // Band 0: <= 2.7 km low level keeps 37.5 % (~1,465/km², matching near at 2 km).
         int keptNear = 0;
-        // Band 1: 2.5-3.0 km keeps 25 % (within +-2 % relative).
+        // Band 1: 2.7-3.8 km keeps 25 % (within +-2 % relative).
         int keptMid = 0;
-        // Band 2: > 3.0 km keeps 12.5 % (within +-2 % relative).
+        // Band 2: > 3.8 km keeps 12.5 % (within +-2 % relative).
         int keptFar = 0;
-        // High AGL (> 1.5 km): keeps 12.5 % even at <= 2.5 km.
+        // High AGL (> 1.5 km): keeps 12.5 % even at <= 2.7 km.
         int keptHighAgl = 0;
 
         int[] diagSumBuckets = new int[8];
@@ -170,16 +170,21 @@ public sealed class ForestCanopyTests
             for (int cx = 0; cx < side; cx++)
             {
                 bool skipNear = ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 2200.0, 500.0);
-                bool skipMid = ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 2800.0, 500.0);
+                bool skipMid = ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 3200.0, 500.0);
                 bool skipFar = ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 4500.0, 500.0);
                 bool skipHigh = ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 2200.0, 1600.0);
 
                 // Determinism check on every cell.
                 Assert.Equal(skipFar, ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 4500.0, 500.0));
-                // Monotonic nesting: anything kept in far (1/8) is also kept in mid (1/4).
+                // Monotonic nesting: far (1/8) subset of mid (2/8) subset of near (3/8).
                 if (!skipFar)
                 {
                     Assert.False(skipMid);
+                }
+
+                if (!skipMid)
+                {
+                    Assert.False(skipNear);
                 }
 
                 if (!skipNear) keptNear++;
@@ -195,10 +200,11 @@ public sealed class ForestCanopyTests
             }
         }
 
-        Assert.Equal(total, keptNear);
+        double nearDensity = (double)keptNear / total;
         double midDensity = (double)keptMid / total;
         double farDensity = (double)keptFar / total;
         double highDensity = (double)keptHighAgl / total;
+        Assert.InRange(nearDensity, 0.375 * 0.98, 0.375 * 1.02);
         Assert.InRange(midDensity, 0.25 * 0.98, 0.25 * 1.02);
         Assert.InRange(farDensity, 0.125 * 0.98, 0.125 * 1.02);
         Assert.InRange(highDensity, 0.125 * 0.98, 0.125 * 1.02);

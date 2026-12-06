@@ -22,15 +22,18 @@ namespace IronSkies.Game.World;
 public sealed partial class ForestStreamer : Node3D
 {
     private const int TileMeters = 16000;
-    private const double NearRadius = 2000.0;
+    private const double NearRadius = 2400.0;
+    private const double MidMinRadius = 1150.0;
     private const double MidRadius = 8000.0;
-    private const double NearRefocus = 1000.0;
+    private const double NearRefocus = 400.0;
+    private const double MidRefocus = 650.0;
     private const double NearSpacing = 18.0;
     private const double MidCell = 16.0;
-    private const int MaxNearPerTile = 9000;
-    private const int MaxNearTotal = 60000;
+    private const int MaxNearPerTile = 14000;
+    private const int MaxNearTotal = 50000;
     private const int MaxMidTotal = 420000;
-    private const int NearLodSplit = 350;
+    private const double NearLod0Radius = 920.0;
+    private const double NearImpostorMinRadius = 0.0;
     private const double WorkBudgetMs = 3.0;
     // Stream-stall: the per-frame budget actually used, clamped to the shared
     // StreamBudget at the start of each _Process (was the fixed WorkBudgetMs, which
@@ -76,6 +79,8 @@ public sealed partial class ForestStreamer : Node3D
         public byte[] Coverage = Array.Empty<byte>();
         public byte[] LeafCells = Array.Empty<byte>();
         public byte[] SwampCells = Array.Empty<byte>();
+        public long[,] LeafWeights = new long[3, SpeciesCount];
+        public long[] LeafWeightTotals = new long[3];
         public bool CanopyPageFailed;
 
         public bool Covered(int cell) =>
@@ -187,7 +192,9 @@ public sealed partial class ForestStreamer : Node3D
         public List<int> TileKeys = null!;
         public List<Instance>[] Lists = null!;
         public int TileIndex;
-        public int CellIndex;
+        public bool GridReady;
+        public int MinCx, MaxCx, MaxCy;
+        public int Cx, Cy;
         public int Placed;
         public bool Uploading;
         public int UploadLayer;
@@ -223,6 +230,8 @@ public sealed partial class ForestStreamer : Node3D
     private double _lastAgl;
     private double _nearEast;
     private double _nearNorth;
+    private double _midEast;
+    private double _midNorth;
     private int _tileX = int.MinValue;
     private int _tileY;
     private int _nearTotal;
@@ -243,6 +252,9 @@ public sealed partial class ForestStreamer : Node3D
     private int _canopyVisible;
 
     internal void SetCanopyMaterial(ShaderMaterial? material) => _canopyMaterial = material;
+
+    /// <summary>Toggles LOD debug tinting (cyan = near 3D, magenta = near impostor, amber = mid) for --forest-lod-pair.</summary>
+    public void SetLodDebug(bool enabled) => _assets?.SetLodDebug(enabled);
 
     public override void _ExitTree()
     {
@@ -322,12 +334,12 @@ public sealed partial class ForestStreamer : Node3D
             for (int species = 0; species < SpeciesCount; species++)
             {
                 _nearLayers[species, 0] = new ForestLayer(this,
-                    $"ForestNear0_{species}", _assets.NearLod0(species)!, 6000);
-                // The 0.9-2 km band uses the impostor billboard: the near mesh
-                // there is sub-pixel detail at ten times the triangle cost. The
-                // ≤0.9 km band keeps the proper low-poly mesh.
+                    $"ForestNear0_{species}", _assets.NearLod0(species)!, 8000);
+                // Near impostor ring (580-2150 m) uses the 3-plane + top-cap
+                // billboard with complementary Bayer dither fade from NearLod0
+                // and into Mid.
                 _nearLayers[species, 1] = new ForestLayer(this,
-                    $"ForestNear1_{species}", _assets.Mid(species)!, 20000);
+                    $"ForestNear1_{species}", _assets.NearImpostor(species)!, 24000);
                 _midLayers[species] = new ForestLayer(this,
                     $"ForestMid_{species}", _assets.Mid(species)!, 70000);
             }
@@ -439,10 +451,19 @@ public sealed partial class ForestStreamer : Node3D
             _midDirty = true;
             _nearDirty = true;
         }
-        else if (DistanceSquared(east, north, _nearEast, _nearNorth)
-                 > NearRefocus * NearRefocus)
+        else
         {
-            _nearDirty = true;
+            if (DistanceSquared(east, north, _nearEast, _nearNorth)
+                > NearRefocus * NearRefocus)
+            {
+                _nearDirty = true;
+            }
+
+            if (DistanceSquared(east, north, _midEast, _midNorth)
+                > MidRefocus * MidRefocus)
+            {
+                _midDirty = true;
+            }
         }
 
         if (_nearJob is null && _midJob is null && _loadQueue.Count == 0
@@ -962,7 +983,10 @@ public sealed partial class ForestStreamer : Node3D
 
         _midJob = job;
         _midDirty = false;
+        _midEast = _focusEast;
+        _midNorth = _focusNorth;
         _midTotal = 0;
+        _assets?.SetMidFarFade(_agl < 450.0 ? 6000.0f : (float)MidRadius);
     }
 
     private void StepNear(long start)
@@ -1051,10 +1075,11 @@ public sealed partial class ForestStreamer : Node3D
                 int gridX = job.GridX;
                 int gridY = job.GridY;
                 job.GridX++;
-                double jitterE = HashRange(tile.X, tile.Y, job.PolygonIndex,
-                    gridX, gridY, 1) * 4.0;
-                double jitterN = HashRange(tile.X, tile.Y, job.PolygonIndex,
-                    gridX, gridY, 2) * 4.0;
+                // Organic jitter (+/- 6.75 m inside the 18 m grid) removes plantation rows.
+                double jitterE = (HashRange(tile.X, tile.Y, job.PolygonIndex,
+                    gridX, gridY, 1) - 0.5) * 13.5;
+                double jitterN = (HashRange(tile.X, tile.Y, job.PolygonIndex,
+                    gridX, gridY, 2) - 0.5) * 13.5;
                 double localE = gridX * NearSpacing + jitterE;
                 double localN = gridY * NearSpacing + jitterN;
                 if (!PointInPolygon(polygon, localE, localN))
@@ -1085,13 +1110,12 @@ public sealed partial class ForestStreamer : Node3D
                 }
 
                 double distance = Math.Sqrt(distanceSquared);
-                // Thin with distance inside the near ring: the foreground keeps
-                // the 9 m grid, 0.5-1.2 km keeps two thirds and 1.2-2 km half.
-                // The mid billboards take over at 2 km, so the canopy stays full
-                // while the near instance count stays bounded.
+                // Thin gently with distance inside the near ring so density at
+                // the 2 km handover (~1,543/km²) matches the mid tier (~1,465/km²):
+                // 100 % <= 800 m, 67 % 800-1500 m, 50 % > 1500 m.
                 uint thin = Hash(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 7);
-                if ((distance > 1200.0 && (thin & 1u) != 0)
-                    || (distance > 500.0 && thin % 3u == 0))
+                if ((distance > 1500.0 && (thin & 1u) != 0)
+                    || (distance > 800.0 && distance <= 1500.0 && thin % 3u == 0))
                 {
                     if ((++budgetCounter & 3) == 0 && Exceeded(start))
                     {
@@ -1114,21 +1138,17 @@ public sealed partial class ForestStreamer : Node3D
                     continue;
                 }
 
-                int lod = distance <= NearLodSplit ? 0 : 1;
                 int species = PickSpecies(polygon,
                     Hash(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 3));
-                List<Instance> list = job.Lists[species * 2 + lod];
-                if (list.Count >= _nearLayers[species, lod].Capacity)
+                bool wantLod0 = distance <= NearLod0Radius;
+                bool wantImpostor = distance >= NearImpostorMinRadius;
+                if (!wantLod0 && !wantImpostor)
                 {
-                    if ((++budgetCounter & 63) == 0 && Exceeded(start))
-                    {
-                        return;
-                    }
-
                     continue;
                 }
 
-                float scale = 0.92f + 0.52f
+                // Shared height distribution with Mid (0.88..1.24, mean 1.06).
+                float scale = 0.88f + 0.36f
                     * HashRange(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 4);
                 if (polygon.IsSwamp)
                 {
@@ -1139,12 +1159,44 @@ public sealed partial class ForestStreamer : Node3D
                 float ground = (float)_map.HeightAt(east, north);
                 var basis = Basis.Identity.Rotated(Vector3.Up, yaw)
                     .Scaled(new Vector3(scale, scale, scale));
-                list.Add(new Instance
+                var instance = new Instance
                 {
                     Transform = TreeTransform(job.Anchor, east, north, ground, basis),
                     Custom = new Color(HashRange(tile.X, tile.Y, job.PolygonIndex,
                         gridX, gridY, 6), 0.0f, 0.0f, 0.0f),
-                });
+                };
+
+                bool placedAny = false;
+                if (wantLod0)
+                {
+                    List<Instance> list0 = job.Lists[species * 2];
+                    if (list0.Count < _nearLayers[species, 0].Capacity)
+                    {
+                        list0.Add(instance);
+                        placedAny = true;
+                    }
+                }
+
+                if (wantImpostor)
+                {
+                    List<Instance> list1 = job.Lists[species * 2 + 1];
+                    if (list1.Count < _nearLayers[species, 1].Capacity)
+                    {
+                        list1.Add(instance);
+                        placedAny = true;
+                    }
+                }
+
+                if (!placedAny)
+                {
+                    if ((++budgetCounter & 63) == 0 && Exceeded(start))
+                    {
+                        return;
+                    }
+
+                    continue;
+                }
+
                 job.Placed++;
                 job.TilePlaced++;
                 _nearTotal++;
@@ -1228,6 +1280,8 @@ public sealed partial class ForestStreamer : Node3D
         }
 
         int budgetCounter = 0;
+        double midRadius = _agl < 450.0 ? 6000.0 : MidRadius;
+        double midBuildRadius = midRadius + 200.0;
         while (true)
         {
             if (job.Placed >= MaxMidTotal || job.TileIndex >= job.TileKeys.Count)
@@ -1242,22 +1296,51 @@ public sealed partial class ForestStreamer : Node3D
             if (!_tiles.TryGetValue(key, out ForestTile? tile))
             {
                 job.TileIndex++;
-                job.CellIndex = 0;
+                job.GridReady = false;
                 continue;
             }
 
-            int cells = tile.MaskWidth * tile.MaskHeight;
-            if (job.CellIndex >= cells)
+            if (!job.GridReady)
+            {
+                double tileEast = tile.X * (double)TileMeters;
+                double tileNorth = tile.Y * (double)TileMeters;
+                double localE = job.East - tileEast;
+                double localN = job.North - tileNorth;
+                job.MinCx = Math.Clamp((int)Math.Floor((localE - midBuildRadius) / MidCell), 0, tile.MaskWidth - 1);
+                job.MaxCx = Math.Clamp((int)Math.Ceiling((localE + midBuildRadius) / MidCell), 0, tile.MaskWidth - 1);
+                int minCy = Math.Clamp((int)Math.Floor((localN - midBuildRadius) / MidCell), 0, tile.MaskHeight - 1);
+                job.MaxCy = Math.Clamp((int)Math.Ceiling((localN + midBuildRadius) / MidCell), 0, tile.MaskHeight - 1);
+                if (localE + midBuildRadius < 0 || localE - midBuildRadius > TileMeters
+                    || localN + midBuildRadius < 0 || localN - midBuildRadius > TileMeters)
+                {
+                    job.TileIndex++;
+                    continue;
+                }
+
+                job.Cx = job.MinCx;
+                job.Cy = minCy;
+                job.GridReady = true;
+            }
+
+            if (job.Cy > job.MaxCy)
             {
                 job.TileIndex++;
-                job.CellIndex = 0;
+                job.GridReady = false;
                 continue;
             }
 
-            int cell = job.CellIndex++;
+            int cx = job.Cx++;
+            int cy = job.Cy;
+            if (job.Cx > job.MaxCx)
+            {
+                job.Cx = job.MinCx;
+                job.Cy++;
+            }
+
+            int cell = cy * tile.MaskWidth + cx;
             if (!tile.Covered(cell))
             {
-                if ((++budgetCounter & 8191) == 0 && Exceeded(start))
+                if ((++budgetCounter & 4095) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -1265,19 +1348,13 @@ public sealed partial class ForestStreamer : Node3D
                 continue;
             }
 
-            int cx = cell % tile.MaskWidth;
-            int cy = cell / tile.MaskWidth;
             double east = tile.X * (double)TileMeters
-                + (cx + 0.5 + HashRange(tile.X, tile.Y, cell, 0, 0, 11) * 0.45) * MidCell;
+                + (cx + 0.5 + (HashRange(tile.X, tile.Y, cell, 0, 0, 11) - 0.5) * 0.75) * MidCell;
             double north = tile.Y * (double)TileMeters
-                + (cy + 0.5 + HashRange(tile.X, tile.Y, cell, 0, 0, 12) * 0.45) * MidCell;
-            double distanceSquared = DistanceSquared(east, north, _focusEast, _focusNorth);
-            // Low level: the far 6-8 km band is a thin horizon strip and the
-            // ortho still carries it; at altitude the full ring and the canopy
-            // take over.
-            double midRadius = _agl < 450.0 ? 6000.0 : MidRadius;
-            if (distanceSquared < NearRadius * NearRadius
-                || distanceSquared > midRadius * midRadius
+                + (cy + 0.5 + (HashRange(tile.X, tile.Y, cell, 0, 0, 12) - 0.5) * 0.75) * MidCell;
+            double distanceSquared = DistanceSquared(east, north, job.East, job.North);
+            if (distanceSquared < MidMinRadius * MidMinRadius
+                || distanceSquared > midBuildRadius * midBuildRadius
                 || Airfield.IsInClearZone(east, north)
                 || _precincts?.Contains(east, north) == true)
             {
@@ -1290,9 +1367,8 @@ public sealed partial class ForestStreamer : Node3D
             }
 
             double distance = Math.Sqrt(distanceSquared);
-            // Thin distant mid-tier billboards with a deterministic per-cell hash
-            // (100 % <= 2.5 km, 25 % 2.5-3 km, 12.5 % > 3 km or > 1.5 km AGL) so
-            // continuous forests stay uniform without diagonal stride bands.
+            // Thin mid-tier billboards with a deterministic per-cell hash matched
+            // to near density at 2 km (37.5 % <= 2.7 km, 25 % 2.7-3.8 km, 12.5 % > 3.8 km).
             if (ForestMidThinning.ShouldSkip(tile.X, tile.Y, cx, cy, distance, _agl))
             {
                 if ((++budgetCounter & 4095) == 0 && Exceeded(start))
@@ -1319,7 +1395,7 @@ public sealed partial class ForestStreamer : Node3D
             uint speciesHash = Hash(tile.X, tile.Y, cell, 0, 0, 13);
             int species = isSwampCell
                 ? ForestSwampRules.MidSwampSpecies(tile.LeafAt(cell), speciesHash)
-                : MidSpecies(tile.LeafAt(cell), speciesHash);
+                : MidSpecies(tile, tile.LeafAt(cell), speciesHash);
             List<Instance> list = job.Lists[species];
             if (list.Count >= _midLayers[species].Capacity)
             {
@@ -1331,16 +1407,19 @@ public sealed partial class ForestStreamer : Node3D
                 continue;
             }
 
-            float scale = 0.85f + 0.30f
+            // Same base height distribution as Near (0.88..1.24, mean 1.06), with a
+            // mild breadth lift in the thinned far rings so canopy cover holds steady.
+            float scale = 0.88f + 0.36f
                 * HashRange(tile.X, tile.Y, cell, 0, 0, 14);
             if (isSwampCell)
             {
                 scale *= ForestSwampRules.ScaleFactor;
             }
+            float farFill = distance > 3800.0 ? 1.16f : (distance > 2700.0 ? 1.07f : 1.0f);
             float yaw = Mathf.Tau * HashRange(tile.X, tile.Y, cell, 0, 0, 15);
             float ground = (float)_map.HeightAt(east, north);
             var basis = Basis.Identity.Rotated(Vector3.Up, yaw)
-                .Scaled(new Vector3(scale, scale, scale));
+                .Scaled(new Vector3(scale * farFill, scale, scale * farFill));
             list.Add(new Instance
             {
                 Transform = TreeTransform(job.Anchor, east, north, ground, basis),
@@ -1554,6 +1633,29 @@ public sealed partial class ForestStreamer : Node3D
 
                 tile.SwampCells = swampCells;
             }
+
+            // Aggregate area-weighted per-leaf species weights across upland polygons
+            // so mid-tier billboards match the region's exact species distribution.
+            foreach (ForestPolygon poly in tile.Polygons)
+            {
+                if (poly.IsSwamp || poly.Leaf > 2)
+                {
+                    continue;
+                }
+
+                long areaWeight = Math.Max(1L,
+                    (long)((poly.MaxX - poly.MinX) * (poly.MaxY - poly.MinY) / 1000.0f));
+                long sum = 0;
+                for (int s = 0; s < SpeciesCount; s++)
+                {
+                    long weighted = poly.Weights[s] * areaWeight;
+                    tile.LeafWeights[poly.Leaf, s] += weighted;
+                    sum += weighted;
+                }
+
+                tile.LeafWeightTotals[poly.Leaf] += sum;
+            }
+
             return tile;
         }
         catch
@@ -1609,10 +1711,22 @@ public sealed partial class ForestStreamer : Node3D
         return 0;
     }
 
-    private static int MidSpecies(int leaf, uint hash)
+    private static int MidSpecies(ForestTile tile, int leaf, uint hash)
     {
-        // Mid tiles only carry the 2-bit leaf class; use the regional species
-        // proportions for that class instead of shipping per-cell weights.
+        if ((uint)leaf < 3u && tile.LeafWeightTotals[leaf] > 0)
+        {
+            long target = (long)(hash % (ulong)tile.LeafWeightTotals[leaf]);
+            for (int s = 0; s < SpeciesCount; s++)
+            {
+                target -= tile.LeafWeights[leaf, s];
+                if (target < 0)
+                {
+                    return s;
+                }
+            }
+        }
+
+        // Fallback when a leaf class has no upland polygons in the tile.
         int roll = (int)(hash % 100u);
         return leaf switch
         {
