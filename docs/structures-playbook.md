@@ -273,6 +273,13 @@ village at 200 m, each landmark at 300 m, one bridge side-on at 30 m, and the ma
 station top-down at 250 m. The sun comes from the south; shade-side walls look blue
 from sky ambient — judge colours on the sun side.
 
+Distant blocks (4–21 km) are merged L2 prisms coloured from their dominant buildings'
+palette entries. After changing a palette, the block merge in `build_structures.py` or
+`structure.gdshader`, rebuild with `--force` and run
+`python3 tools/check_lod_continuity.py capture --out DIR --analyse --reference`
+(about 6 windowed runs). Keep the mean `band_dE` near 2 (see
+`docs/architecture/structures.md` "Measuring the handover").
+
 ### 4.7 Performance review
 
 Fly the densest parts of the region at a fixed height above ground, not "somewhere

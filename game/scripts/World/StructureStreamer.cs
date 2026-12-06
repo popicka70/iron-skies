@@ -25,14 +25,22 @@ public sealed partial class StructureStreamer : Node3D
 {
     // Distance bands (metres, 3D camera distance in the shader; 2D focus distance
     // for loading). See docs/architecture/structures.md "Level of detail".
-    private const float NearFadeStart = 4000.0f;
-    private const float NearFadeEnd = 6000.0f;
+    private static float NearFadeStart => LodReference ? 9500.0f : 4000.0f;
+    private static float NearFadeEnd => LodReference ? 10500.0f : 6000.0f;
     private const float FarFadeStart = 14000.0f;
     private const float FarFadeEnd = 21000.0f;
     private const float NetworkNearFadeStart = 4500.0f;
     private const float NetworkNearFadeEnd = 5000.0f;
     private const float NetworkFarFadeStart = 19000.0f;
-    private const double CellLoadRadius = 6200.0;
+    private static double CellLoadRadius => LodReference ? 10700.0 : 6200.0;
+
+    /// <summary>
+    /// Review only (--lod-reference): instanced buildings out to ~10 km, so the 4-9.5 km
+    /// stretch of the merged L2 band draws as the real buildings it stands in for;
+    /// tools/check_lod_continuity.py compares a pose against it. (Much further and the
+    /// cell nodes overflow Godot's shader instance-uniform buffer and stop drawing.)
+    /// </summary>
+    public static bool LodReference { get; set; }
     private const double BlockLoadRadius = 22500.0;
     private const double UnloadHysteresis = 1500.0;
     private const double ShadowRadius = 1700.0;
@@ -122,6 +130,19 @@ public sealed partial class StructureStreamer : Node3D
     }
 
     /// <summary>One palette's data, lookup tables and shared materials.</summary>
+    /// <summary>
+    /// Switches the LOD debug tint on every structure material at runtime (the
+    /// <c>--lod-pair</c> review capture; spec 0009 "Level of detail").
+    /// </summary>
+    public void SetLodDebug(bool enabled)
+    {
+        foreach (PaletteSet palette in _palettes.Values)
+        {
+            palette.InstancedMaterial?.SetShaderParameter("lod_debug", enabled);
+            palette.BakedMaterial?.SetShaderParameter("lod_debug", enabled);
+        }
+    }
+
     private sealed class PaletteSet
     {
         public required string Name { get; init; }

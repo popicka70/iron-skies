@@ -555,6 +555,9 @@ public partial class Main : Node3D
 
     private string? _screenshotPath;
     private Vec3? _screenshotTarget;
+    // --screenshot-look heading_deg,distance_m: fixed camera at the spawn point aimed at the
+    // ground that far ahead (tools/check_lod_continuity.py frames the LOD handover band).
+    private (double Heading, double Distance)? _screenshotLook;
     private bool _screenshotStarted;
     private int _screenshotTicks = 480;
 
@@ -682,6 +685,17 @@ public partial class Main : Node3D
                 return;
             }
             _screenshotTarget = new Vec3(e, n, h);
+        }
+        if (_screenshotPath is not null && ReadUserOption("--screenshot-look") is { } look)
+        {
+            string[] parts = look.Split(',');
+            if (parts.Length == 2
+                && double.TryParse(parts[0], System.Globalization.CultureInfo.InvariantCulture, out double lookHeading)
+                && double.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, out double lookDistance)
+                && double.IsFinite(lookHeading) && lookDistance > 0.0)
+                _screenshotLook = (lookHeading, lookDistance);
+            else
+                GD.PushError("--screenshot-look requires heading_deg,distance_m");
         }
         _recordPath = ReadUserOption("--record");
         _replayPath = ReadUserOption("--replay");
@@ -2456,7 +2470,10 @@ public partial class Main : Node3D
         if (_screenshotPath is not null && !_screenshotStarted && _tick >= _screenshotTicks)
         {
             _screenshotStarted = true;
-            CaptureScreenshot(_screenshotPath);
+            if (HasUserFlag("--lod-pair"))
+                CaptureLodPair(_screenshotPath);
+            else
+                CaptureScreenshot(_screenshotPath);
         }
     }
 
@@ -2612,6 +2629,30 @@ public partial class Main : Node3D
             PrintGlobeProfile();
             GetTree().Quit();
         }
+    }
+
+    /// <summary>
+    /// --lod-pair: the normal frame, then the same frozen frame with the structure LOD
+    /// debug tint (<c>&lt;name&gt;-lod.png</c>), for tools/check_lod_continuity.py. The tree is
+    /// paused between the two so camera and dither are pixel-identical.
+    /// </summary>
+    private async void CaptureLodPair(string path)
+    {
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        Image normal = GetViewport().GetTexture().GetImage();
+        GetTree().Paused = true;
+        _structures.SetLodDebug(true);
+        for (int i = 0; i < 3; i++)
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        Image tinted = GetViewport().GetTexture().GetImage();
+        string debugPath = System.IO.Path.ChangeExtension(path, null) + "-lod.png";
+        Error a = normal.SavePng(path);
+        Error b = tinted.SavePng(debugPath);
+        if (a != Error.Ok || b != Error.Ok)
+            GD.PushError($"LOD pair screenshot failed: {a} / {b}");
+        else
+            GD.Print($"LOD pair written to {path} and {debugPath}");
+        GetTree().Quit();
     }
 
     private void PrintGlobeProfile()
@@ -6033,6 +6074,7 @@ public partial class Main : Node3D
         // World structures (spec 0009) are discovered from every installed region
         // bundle (spec 0010 P7); when present they replace OsmDetail's flat-roofed
         // building extrusions.
+        StructureStreamer.LodReference = HasUserFlag("--lod-reference");
         _structures = new StructureStreamer
         {
             Name = "Structures",
@@ -6872,6 +6914,13 @@ public partial class Main : Node3D
         UpdateStrikeShotCamera();
         // A scripted gunner-test shot overrides it the same way (spec 0011 S2b goal 4).
         UpdateGunnerShotCamera();
+        if (_screenshotTarget is null && _screenshotLook is { } lookAt && _spawnSet && _spawnAltitude > 0)
+        {
+            double radians = lookAt.Heading * Math.PI / 180.0;
+            double te = _spawnEast + Math.Sin(radians) * lookAt.Distance;
+            double tn = _spawnNorth + Math.Cos(radians) * lookAt.Distance;
+            _screenshotTarget = new Vec3(te, tn, _ground.HeightAt(te, tn));
+        }
         if (_screenshotTarget is { } fixedTarget && _spawnSet && _spawnAltitude > 0)
         {
             _camera.Fov = 70.0f;
