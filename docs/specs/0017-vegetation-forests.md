@@ -68,6 +68,15 @@ spruce/pine/fir uplands and the north, poplar rows in France, birch/pine in Pola
     `ca4f8f019ccf163607954c016a96088d1beb6825034b324ced3dc4ba0267035d` (streaming merge
     658 s, peak RSS 335 MiB; beyond-square region builds peaked at 7.1 GiB on
     `ukraine-west-1944`).
+  - Round 2 full 43-region rebuild with R32 `russia-west-1944` and true area-averaged
+    coarse canopy (2026-12-06, staged in `~/.cache/iron-skies/agy-forests/forests-all43`,
+    not overwriting main checkout): **20,687 tiles (`x = −27…184`, `y = −85…123`;
+    5,631 tiles at `x ≥ 125`), 8,722,011 polygons, 5,925.58M forest cells,
+    2,177,714,560 B tiles (2,076.8 MiB) + 6.39 MiB `canopy.png.bin` + 1.87 MiB
+    `canopy_east.png.bin` (2,085.1 MiB total)**, `check_forests.py` 0 issues, digest
+    `d94ddce0da7a7af97ccae65256312cceab8e89fe9fd1ef40e8dd310fc8359b45` (R32 cache: 2,008
+    tiles, 433,141 pieces in 584 s, peak RSS 8,161 MiB; 43-region merge 1,166 s, peak
+    RSS 526 MiB).
   - `normandy-1944/forests` 12 tiles, 4,038 polygons, digest
     `d5716c0c69e999bd295880cc1a42a65d761bfa697879cca126ff1f78b9090e71`.
 - `tools/forest_flight_paths.py` emits fixed-AGL review passes; `--forests-test` flies
@@ -392,3 +401,20 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
   Isthmus (notes pre-existing mid-billboard diagonal striping over continuous boreal woods)
   and Transylvania. `tools/run_gates.sh --only build,unittest,python,licenses`: 4/4 PASS
   (840 .NET, 547 Python, all assets registered).
+- 2026-12-06 — forests east round 2 — diagnosed Kyiv missing Dnieper water and distant
+  buildings (streaming identical at 10 s and 40 s: `structCells=43→49`, `structBlocks=39→41`,
+  `structPending=0`, `forestPending=0`, 159–160 fps; root cause was `terrain.gdshader`
+  lifting `VERTEX.y` by up to +19–22 m past 4 km over 5.5×–16.6× inflated binary coarse
+  canopy pixels, burying CPU-grounded `WaterwayStreamer` and L1/L2 structures). Gated
+  canopy vertex lift to `horizontal > 24000.0` (ramped `24–29 km`) and replaced binary
+  canopy rasterization in `build_forests.py` with exact 16 m area-averaging (Kyiv ratio
+  5.50×→1.06×, Caen 10.31×→1.01×, Paris 10.86×→1.03×, Odessa 16.61×→1.00×). Added R32
+  `russia-west-1944` to `theatres/forests.toml` and rebuilt 43-region scratch bundle
+  `forests-all43` (20,687 tiles, 8,722,011 polygons, 5,925.58M cells, 2,085.1 MiB,
+  `check_forests.py` 0 issues, digest `d94ddce0…`). Replaced diagonal `((cx + cy) & mask)`
+  mid-billboard thinning in `ForestStreamer.cs` with avalanched per-cell hash
+  `ForestMidThinning` (exact 100/25/12.5 % densities, verified within ±2 % with no
+  diagonal period). Retook Kyiv (500 m & 2,500 m AGL, delay 10 s), Bryansk before/after
+  (delay 10 s, R32 forests present) and Karelia after (delay 10 s, striping gone).
+  `tools/run_gates.sh --only build,unittest,python,licenses`: 4/4 PASS (841 .NET, 554
+  Python, all assets registered).
