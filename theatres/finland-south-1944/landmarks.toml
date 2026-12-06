@@ -35,3 +35,13 @@ osm = "way/466736288"
 height_m = 16.0 # Main block wall head; roofless ruin since the 3 July 1941 fire.
 model = "turku-castle"
 model_heading_deg = 66 # +X along the long edge (ring long edge bears 65.9 deg).
+
+[[landmark]]
+id = "olavinlinna"
+name = "Olavinlinna"
+kind = "castle"
+source = "osm"
+osm = "relation/11335890"
+height_m = 9.5 # Curtain-wall walk; the three lake-face tower shafts reach 20.5 m.
+model = "olavinlinna"
+model_heading_deg = 44 # +X along the long edge (ring long edge bears 43.7 deg).
