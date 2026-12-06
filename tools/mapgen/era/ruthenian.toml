@@ -1,0 +1,653 @@
+# Era rules for Belarus and western/central Ukraine, June 1944 (spec 0010 row
+# R20b: belarus-1944 and ukraine-west-1944). Read by
+# tools/mapgen/build_structures.py. See docs/architecture/structures.md ("Era
+# model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Copied from era/polisheast.toml (R23) with the wooden/Orthodox notes from
+# era/baltic.toml (R20a); polisheast and baltic are not edited. The key
+# structure is identical (TOML 1.0: inline tables stay on one line) and every
+# deviation is commented below.
+#
+# Playbook §6 and the R20b brief: one era and one palette cover both bundles.
+# The palette's variants carry the architectural range:
+# * Wooden Belarusian/Polesie and Ukrainian villages: log houses under
+#   thatch/shingle/galvanised-tin roofs, painted shutters; the whitewashed
+#   Podolian cottage and the Poltava clay-walled khata.
+# * Small-town brick and plaster (Mogilev, Bobruisk, Pinsk, Brest, Zhytomyr,
+#   Vinnytsia, Kamianets-Podilskyi).
+# * Galician Austro-Hungarian towns (Lviv, Ternopil, Ivano-Frankivsk): 3-4
+#   storey stucco blocks, Baroque churches, tile roofs.
+# * Orthodox churches with onion domes, wooden synagogues and the onion-crowned
+#   towers (`onion` maps to `spire` in `[roof_tags]`).
+#
+# The two 1944-specific problems (the brief "two hard problems"):
+# 1. The 1944 cities were largely destroyed (Minsk ~80% by July 1944,
+#    Vitebsk, the Kyiv Khreshchatyk blown up in September 1941) and rebuilt
+#    after 1945 in Soviet style. Mid-1944 date: the socialist-realist centres
+#    and the mikrorayony are dropped by `[drop.post_war_estates]`,
+#    `[drop.modern_slabs]`, `[drop.levels_core]` and the named heritage circles;
+#    the destroyed centres are left sparse (fill = false) rather than rebuilt.
+#    Lviv's old town survived almost intact and is kept whole; Hrodna and
+#    Brest's old towns partly survived and are kept (their post-war extensions
+#    fall to the slab/GHSL rules). Reported per city in the R20b Notes.
+# 2. OSM is sparse in the countryside. The `[fill]` table below opts into P9
+#    `sparse` fill (period houses beside retained streets where the 1975 GHSL
+#    built-up fraction exceeds `ghsl_fraction` and the mapped footprint area is
+#    below `osm_ratio` x the GHSL-implied area). Destroyed centres, ghetto and
+#    massacre sites (Babi Yar, the Minsk ghetto), estates, airports, water,
+#    rail and non-residential land are never fill candidates. `dropped` fill is
+#    not enabled in this era because the same region can opt into only one
+#    mode; the countryside shortage is the larger effect here and `sparse` also
+#    cannot leak into a destroyed centre (all of them carry a fill = false
+#    circle).
+#
+# Works that must stay in 1944: Lviv's old town, the Brest Fortress, Hrodna's
+# old town, the Nesvizh and Mir castles, Pinsk, the Vitebsk old-town remnants,
+# the Kyiv-Pechersk Lavra and Podil, St Sophia, Chernihiv's old town,
+# Kamianets-Podilskyi, the Minsk-Brest and Minsk-Moscow railway yards, and the
+# period airfields (Bobruisk, Baranovichi, Lida). They are kept by `[keep]`,
+# the named escapes below or a pinned `keep.osm_ids` entry added after the
+# diagnosis.
+
+region = "ruthenian"            # era key (year-less); ids are belarus-1944 / ukraine-west-1944
+year = 1944
+palette = "ruthenian"           # game/assets/structures/palettes/ruthenian.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The 1944
+# old towns, fortresses, churches, monasteries, synagogues and works are
+# targets, not clutter.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker", "hall", "synagogue",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "mineshaft", "headframe", "blast_furnace", "gasometer", "crane",
+]
+# Opt-in (absent = off). Pinned ids are only for a genuine 1944 building with no
+# `building` class, name, date or heritage tag; the R20b period works all carry
+# a name, so they use the `keep_name_contains` escapes on
+# `[drop.modern_halls]`/`[drop.modern_slabs]` below instead of fragile
+# pyosmium area ids (the area id is not the OSM way id and changes on a repin).
+# The `[keep] osm_ids` list is filled from the pinned PBF after the diagnosis.
+osm_ids = []
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  # Modern river cruise ships, houseboats and botels mapped as building
+  # footprints on the Dnieper/Dniester (the R16 lesson). Not 1944 structures.
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 20             # eastern-European case (playbook §5.2); sheds < 20 m² are noise
+# Playbook §5.2 dense old towns (eastern European case): the Lviv/Zhytomyr
+# tenements are 4-6 storeys; Soviet panel blocks > 6 go.
+max_levels = 6
+# Only retail zones drop outright: the rebuilt cores are mapped
+# `landuse=commercial` in places and the period offices are targets. A named
+# period building inside a retail/commercial polygon is exempt (the R13
+# escape); the R20b works carry Ukrainian/Belarusian names.
+landuse = ["retail"]
+landuse_keep_name_contains = [
+  "Завод", "Фабрика", "Комбінат", "Комбинат", "Шахта", "ТЕЦ", "ГЕС", "ДЕС",
+  "Млин", "Мельница", "Вокзал", "Станція", "Станция", "Депо", "Порт",
+  "Верф", "Ринок", "Рынок", "Палац", "Двір", "Двор", "Монастир", "Монастырь",
+  "Собор", "Церква", "Церковь", "Кірха", "Кирха", "Синагога", "Zavod",
+  "Fabryka", "Kombinat", "Dworzec", "Stacja", "Port", "Rafineria",
+]
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (playbook §5.3). The Soviet panel estates are
+# long `building=apartments|residential|yes` bars with few levels; the period
+# old towns are 3-5 storeys and the Galician kamienice are 4 storeys, so the
+# level-implied branch must not catch them. `core_radius_m` keeps the old town
+# and the inner ring; the estates and mikrorayony below have their own circles.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war panel block
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# Lviv's old town and the Galician inner ring reach ~2 km; Minsk and Kyiv are
+# wider but their post-war centre is dropped by circles, so the city core here
+# protects the surviving pre-war ring only. The town radius keeps the old high
+# street.
+core_radius_m = { city = 2500, town = 500 }
+keep_tags = ["railway", "aeroway"]
+keep_name_contains = [
+  "Werk", "Hütte", "Schacht", "Kokerei", "Kraftwerk", "Hafen", "Speicher",
+  "Mühle", "Bahnhof", "Gasometer", "Werft", "Zeche", "Halle", "Hangar",
+  "Завод", "Фабрика", "Комбінат", "Комбинат", "Шахта", "ТЕЦ", "ГЕС", "ДЕС",
+  "Млин", "Мельница", "Вокзал", "Станція", "Станция", "Депо", "Порт",
+  "Верф", "Rafineria", "Kopalnia", "Huta", "Stalownia", "Zakłady", "Zaklady",
+]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# The 1944 works, rail yards, ports and airfields carry a railway/aeroway tag,
+# a port/harbour landuse, `man_made=works` or a period name and are protected
+# by the escapes below.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway", "aeroway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Werk", "Hütte", "Schacht", "Kokerei", "Kraftwerk", "Hafen", "Speicher",
+  "Mühle", "Bahnhof", "Gasometer", "Werft", "Zeche", "Halle", "Hangar",
+  "Завод", "Фабрика", "Комбінат", "Комбинат", "Шахта", "ТЕЦ", "ГЕС", "ДЕС",
+  "Млин", "Мельница", "Вокзал", "Станція", "Станция", "Депо", "Порт",
+  "Верф", "Rafineria", "Kopalnia", "Huta", "Stalownia", "Zakłady", "Zaklady",
+]
+
+[drop.new_towns]
+# Post-war new towns (R04's mechanism; absent table = off). No separate new
+# town is listed for R20b: the Soviet mikrorayony are estate circles below.
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Every centre was verified against the pinned PBF with a place
+# node / building scan; the brief's coordinates were approximate and are
+# corrected in the R20b Notes. Destroyed centres carry fill = false so the P9
+# sparse fill never rebuilds them.
+#
+# Minsk: the socialist-realist centre along Independence Avenue (Praspiekt
+# Niezaliežnasci) and the post-war mikrorayony. Minsk was ~80% destroyed by
+# July 1944; the mid-1944 city left the rebuilt fabric out and the ground
+# sparse. The surviving pre-war fabric (the station, the Red Church, the
+# Trinity Hill / Trajeckaje suburb) is protected by `keep_core_m` and `[keep]`.
+[[drop.post_war_estates.site]]
+name = "Minsk socialist-realist centre"
+fill = false
+lat = 53.90500
+lon = 27.56000
+radius_m = 1700
+keep_core_m = 0
+# The 1944 Minsk station and yards survived the war and must stay; the brief's
+# 1,700 m centre circle reaches them, so a core-only site protects the station
+# and the immediate Brest-Minsk yards (verified 53.8906,27.5510).
+[[drop.post_war_estates.site]]
+name = "Minsk station"
+fill = false
+lat = 53.89060
+lon = 27.55100
+radius_m = 650
+keep_core_m = 650
+# Trajeckaje (Trinity Hill), the pre-war suburb that partly survived, is just
+# north of the old town and inside the centre circle; protect it.
+[[drop.post_war_estates.site]]
+name = "Minsk Trajeckaje"
+fill = false
+lat = 53.91100
+lon = 27.55600
+radius_m = 420
+keep_core_m = 420
+[[drop.post_war_estates.site]]
+name = "Minsk Uruchye"
+lat = 53.94500
+lon = 27.69000
+radius_m = 1700
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Minsk Serebryanka"
+lat = 53.86500
+lon = 27.61500
+radius_m = 1500
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Minsk Zeleny Lug"
+lat = 53.84000
+lon = 27.63000
+radius_m = 1400
+keep_core_m = 0
+
+# Vitebsk: ~90% destroyed in 1944; the post-war centre/estates are dropped and
+# the old-town remnants (the Town Hall, the Annunciation and Assumption
+# churches) survive on `[keep]` and the core-only site. fill = false keeps the
+# site sparse.
+[[drop.post_war_estates.site]]
+name = "Vitebsk post-war centre"
+fill = false
+lat = 55.19300
+lon = 30.20500
+radius_m = 900
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Vitebsk old town"
+fill = false
+lat = 55.19500
+lon = 30.20500
+radius_m = 600
+keep_core_m = 600
+
+# Kyiv: the Khreshchatyk was blown up in September 1941 and rebuilt in
+# Stalinist style after 1945; the left-bank panel estates are post-war. The
+# Lavra, Podil, St Sophia and the surviving right-bank fabric are outside the
+# circles (or kept by `[keep]`).
+[[drop.post_war_estates.site]]
+name = "Kyiv Khreshchatyk rebuild"
+fill = false
+lat = 50.44550
+lon = 30.52150
+radius_m = 700
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Kyiv Troieshchyna"
+lat = 50.51000
+lon = 30.61000
+radius_m = 2600
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Kyiv Obolon"
+lat = 50.50500
+lon = 30.50000
+radius_m = 2000
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Kyiv Darnytsia estate"
+lat = 50.45000
+lon = 30.64000
+radius_m = 2200
+keep_core_m = 0
+
+# Lviv: the old town survived almost intact and is kept whole (no circle). The
+# post-war Sykhiv panel estate south-east of the centre drops.
+[[drop.post_war_estates.site]]
+name = "Lviv Sykhiv"
+lat = 49.79000
+lon = 24.07000
+radius_m = 2200
+keep_core_m = 0
+
+# Chornobyl: the plant and Prypiat (1970s) did not exist in 1944. fill = false.
+[[drop.post_war_estates.site]]
+name = "Chornobyl plant"
+fill = false
+lat = 51.38900
+lon = 30.09900
+radius_m = 3000
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Prypiat"
+fill = false
+lat = 51.40500
+lon = 30.05500
+radius_m = 1600
+keep_core_m = 0
+
+# Post-war company towns founded for Soviet industry and power (1948-86). None
+# existed in 1944; the whole settlement drops and the ground stays sparse.
+# Verified against the pinned PBF place nodes (R20b Notes).
+[[drop.post_war_estates.site]]
+name = "Salihorsk (potash, 1958)"
+fill = false
+lat = 52.78406
+lon = 27.54203
+radius_m = 2000
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Navapolatsk (oil refinery, 1958)"
+fill = false
+lat = 55.53489
+lon = 28.64519
+radius_m = 1500
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Belaazorsk (peat/power, 1958)"
+fill = false
+lat = 52.46851
+lon = 25.17804
+radius_m = 1200
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Novalukoml (Lukoml GRES, 1964)"
+fill = false
+lat = 54.65650
+lon = 29.14168
+radius_m = 1200
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Svetlahorsk (1961)"
+fill = false
+lat = 52.63305
+lon = 29.74844
+radius_m = 1500
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Varash/Kuznetsovsk (Rivne NPP, 1973)"
+fill = false
+lat = 51.34817
+lon = 25.85006
+radius_m = 1500
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Netishyn (Khmelnytskyi NPP, 1977)"
+fill = false
+lat = 50.33383
+lon = 26.64966
+radius_m = 1500
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Slavutych (Chornobyl, 1986)"
+fill = false
+lat = 51.52014
+lon = 30.75623
+radius_m = 1200
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose terminal/hangar fabric is post-war (R04's mechanism). The
+# period airfields (Bobruisk, Baranovichi, Lida, Minsk-1, Kyiv Zhuliany, Lviv
+# Sknyliv) are not listed, so their period hangars stay. Only the post-war
+# civil airports are listed.
+aeroway = ["terminal", "hangar"]
+keep_name_contains = []
+
+[[drop.post_war_airports.site]]
+name = "Minsk National (Minsk-2)"
+lat = 53.88200
+lon = 28.03100
+radius_m = 3000
+[[drop.post_war_airports.site]]
+name = "Kyiv Boryspil"
+lat = 50.34500
+lon = 30.89500
+radius_m = 3000
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true
+track_types = ["grade1", "grade2"]
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Minsk, Kyiv, Lviv,
+# Hrodna, Vitebsk and Gomel still ran trams in 1944 (playbook §5.3); modern
+# metro/tram tunnels are `subway` and stay out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# Dated post-war decks drop by `classify_way`'s start_date and the post-war
+# motorway/one-way-trunk viaducts by the road class. The Kyiv Dnieper decks are
+# all post-war (Paton 1953, Metro 1965, Moskovsky 1976, Pivnichny 1977,
+# Pivdenny 1990, Podilsky 2010s); in mid-1944 the crossings were temporary, so
+# the permanent decks are dropped by id below and the 1944 crossings are a
+# follow-up (the brief). Period rail bridges on the Dnieper, Berezina, Pripyat,
+# Neman, Western Dvina and Bug are undated or pre-1944 and kept: Hrodna Neman
+# 1862/1908, Baranovichi 1871, Brest Bug, Babruisk/Barysau Berezina, Vitsebsk/
+# Polatsk Western Dvina, Orsha Dnieper, Kyiv Darnytsia rail (1949 deck on the
+# 1870 piers).
+drop_structures = ["cable-stayed", "extradosed"]
+# Same-site pre-war crossings rebuilt on the 1944 piers (R06's mechanism). The
+# Kyiv Darnytsia railway crossing is the 1870 Struve alignment (the 1949 deck
+# sits on the 1870 piers); the ways are undated, so listing them is a safety net
+# against a future OSM date edit.
+keep = [
+  372515361, 372515375, 37836984, 7701370, 436219061, 436219062,
+  86686149, 86686159, 130231492, 202595600, 42284028, 372528151,
+  372528161,
+]
+# Undated post-war crossings (the pinned PBF gives them no start_date and no
+# structure the generic rules reject). Ids are the deck ways with `bridge=yes`
+# and a road `highway` (the approaches stay as ordinary roads); every undated
+# road deck at least 200 m long in the Kyiv river corridor, plus the short
+# Pivnichny span segments and the Rybalsky harbour deck. Railway ways are
+# excluded (the Darnytsia crossing above is kept). The Podilsky and Pivdenny
+# cable-stayed ways drop by `drop_structures`; the 2023-25 Podilsky approaches
+# drop by `start_date`.
+drop = [
+  # Paton Bridge (1953): both carriageways and its post-war foot/cycle decks.
+  9451696, 45985363, 134670453, 155797671, 827746280, 827746281,
+  1187822041, 5155391,
+  # Metro Bridge (1965): the two arch road decks (the subway way drops with the
+  # railway class).
+  37558185, 23260778,
+  # Moskovsky Bridge (1976) and Pivnichny Bridge (1977).
+  26560528, 26560530, 23573923, 37711698, 37974410, 37974412,
+  # Pivdenny Bridge (1990): the beam carriageways and the long approach ramps.
+  23180724, 4335942, 23389561, 23400731, 23350803, 23350820, 42284013,
+  42284015, 45143450, 45143453, 45143454, 1589525084, 5155293,
+  8385841, 23278430, 93526726, 106747831, 107095473, 107288485,
+  133956813, 143893767, 143893771, 155777368, 163254636, 167176979,
+  187841927, 261101453, 261101459, 372264410, 372368237, 418131087,
+  418131781, 445254650, 835240850, 974976180, 974976181, 1169160141,
+  1227749044, 1227749045, 1227749048, 1358085740, 1554605798, 1578268005,
+  43202195, 22648531,
+]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.10
+# Playbook §5.2 eastern-European radii; the metropolises get named radii so
+# their inner suburbs classify as city (tenements/blocks and the city density
+# cap) while the rural villages keep the rank radii. Names are the exact OSM
+# `place` node `name` tags (Cyrillic in these extracts); Latin aliases are
+# added where a node carries them. Refined from the pinned PBF in the R20b
+# diagnosis.
+settlement_radius_m = { hamlet = 300, village = 600, town = 1000, city = 2500 }
+settlement_radius_names = { "Мінск" = 5000, "Минск" = 5000, Minsk = 5000, "Київ" = 5500, "Киев" = 5500, Kyiv = 5500, "Львів" = 3000, "Львов" = 3000, Lviv = 3000, "Гомель" = 2000, Gomel = 2000, "Віцебск" = 2000, "Витебск" = 2000, Vitebsk = 2000, "Могилёв" = 2000, "Магілёў" = 2000, Mogilev = 2000, "Бабруйск" = 1500, "Бобруйск" = 1500, Bobruisk = 1500, "Гродна" = 1500, "Гродно" = 1500, Hrodna = 1500, "Брэст" = 1500, "Брест" = 1500, Brest = 1500, "Пінск" = 1200, "Пинск" = 1200, Pinsk = 1200, "Чарнігаў" = 1500, "Чернигов" = 1500, Chernihiv = 1500, "Житомир" = 1800, Zhytomyr = 1800, "Рівне" = 1500, "Ровно" = 1500, Rivne = 1500, "Тернопіль" = 1500, "Тернополь" = 1500, Ternopil = 1500, "Івано-Франківськ" = 1500, "Ивано-Франковск" = 1500, "Вінниця" = 1800, "Винница" = 1800, Vinnytsia = 1800, "Хмельницький" = 1500, "Хмельницкий" = 1500, "Луцьк" = 1200, "Луцк" = 1200, Lutsk = 1200, "Черкаси" = 1500, "Черкассы" = 1500, "Полтава" = 1800, Poltava = 1800, "Суми" = 1500, "Сумы" = 1500, Sumy = 1500, "Кам'янець-Подільський" = 1000, "Каменец-Подольский" = 1000, "Біла Церква" = 1200, "Белая Церковь" = 1200, "Кропивницький" = 1200, "Кировоград" = 1200, "Чернівці" = 1200, "Черновцы" = 1200 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes for the 1944 airfields and works outside the 1975
+# built-up mask. Absent keys = off.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+keep_name_contains = [
+  "Hangar", "Airfield", "Aerodrome", "Аеродром", "Аэродром",
+  "Werk", "Works", "Завод", "Фабрика", "Комбінат", "Комбинат", "Шахта",
+  "ТЕЦ", "ГЕС", "ДЕС", "Млин", "Мельница", "Вокзал", "Станція", "Станция",
+  "Депо", "Порт", "Верф", "Rafineria", "Kopalnia", "Huta", "Stalownia",
+]
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). The Minsk/Kyiv/Lviv conurbations are continuous fabric
+# beyond every `place=city` radius; thresholds are R04's clean separation
+# (0.30 town / 0.50 city); only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 eastern-European caps: 50/30/20/6 per hectare.
+max_per_ha = { city = 50, town = 30, village = 20, rural = 6 }
+
+[fill]
+# Opt-in P9 procedural fill (spec 0010 P9; absent table = no fill, so every
+# earlier region is byte-identical). `sparse` mode adds period houses beside
+# retained residential streets where the 100 m patch's 1975 GHSL built-up
+# fraction is above `ghsl_fraction` and the mapped footprint area is below
+# `osm_ratio` x the GHSL-implied built area, within the era settlement radius of
+# a city/town/village/hamlet. The thresholds are tuned from the three measured
+# village boxes in the R20b Notes. Destroyed centres, estates, airports, ghetto
+# and massacre sites, water, rail and non-residential land are never filled.
+mode = "sparse"
+frontage_m = [8, 14]
+depth_m = [10, 16]
+setback_m = [2, 5]
+storeys = [1, 2]
+archetypes = ["house", "house", "farmhouse", "townhouse"]
+max_cell_records = 1600
+max_cell_triangles = 26000
+ghsl_fraction = 0.20
+osm_ratio = 0.40
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here.
+
+[archetypes.house]
+# The Belarusian/Ukrainian village house: one to two storeys under a steep
+# 40-55° thatch, shingle or tin roof; log or painted board, the whitewashed
+# Podolian/Poltava clay cottage.
+eave_m = 5.0
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [40, 55]
+
+[archetypes.townhouse]
+# The small-town and Galician 3-4 storey house: brick or stucco, 12-14 m to the
+# eaves, gabled/hip street front, red tile or tin.
+eave_m = 13.0
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [38, 50]
+
+[archetypes.apartment]
+# The Lviv/Zhytomyr 4-5 storey kamienica and the 1930s block: brick or pale
+# stucco, shallow hip/gable or flat.
+eave_m = 15.0
+roofs = ["hip", "gable", "flat", "mansard"]
+pitch = [30, 45]
+
+[archetypes.farmhouse]
+# The collective-farm house/barn range under a 40-52° thatch or tin roof; the
+# western-Belarusian/Polesie variant is log/painted timber.
+eave_m = 4.5
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [40, 52]
+
+[archetypes.barn]
+eave_m = 4.2
+roofs = ["gable", "gable", "half_hip"]
+pitch = [40, 52]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# Orthodox (onion dome via the tower), Greek-Catholic Baroque (Lviv) and
+# wooden village churches; steep tile, tin or shingle nave roof.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.church_tower]
+# The Orthodox bell tower with the onion crown and the Baroque/Galician tower;
+# `onion` maps to `spire`, so the crown reads as the octagonal spire.
+eave_m = 24.0
+roofs = ["spire", "pyramid"]
+pitch = [70, 80]
+
+[archetypes.cathedral]
+eave_m = 22.0
+roofs = ["gable"]
+pitch = [50, 58]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [45, 55]
+
+[archetypes.castle]
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [40, 55]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [45, 60]
+
+[archetypes.manor]
+# The Polish/Galician dwór and the Belarusian manor (Nesvizh, Mir): 2 storeys,
+# hip or mansard roof.
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [45, 58]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The rail yards, river ports, power stations and works: long brick or concrete
+# sheds, sawtooth or gable.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+eave_m = 11.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+eave_m = 38.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1).
+# `onion` maps to `spire` so the Orthodox onion crowns read on the towers.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"
