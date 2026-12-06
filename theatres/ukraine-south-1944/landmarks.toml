@@ -27,3 +27,13 @@ width_m = 21.8
 height_m = 24.6 # Published ~24-27 m bluff rise across 10 flights / 192 steps (1837-41, Boffo).
 model = "potemkin-stairs"
 model_heading_deg = 26.41 # +X downhill toward the port.
+
+[[landmark]]
+id = "vorontsov-palace"
+name = "Vorontsov Palace, Alupka"
+kind = "chateau"
+source = "osm"
+osm = "way/270068138" # Central Main Building (Glavnyy korpus); attached wings/terraces suppressed via precincts.tres.
+height_m = 14.0 # OSM height=14 m for Blore's 1828-48 diabase Main Building (minarets/onion-dome tower reach ~24 m).
+model = "vorontsov-palace"
+model_heading_deg = 33 # +X ENE toward Library wing (ring long edge bears 32.8 deg; -Y faces Black Sea).
