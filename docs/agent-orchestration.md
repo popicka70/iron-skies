@@ -114,7 +114,11 @@ grey podium or plaza slab, wrong materials (white render on a red-brick building
    push, watch CI.
 
 ### After every push
-`gh run list --branch main` → the run whose head SHA is your commit → `gh run watch <id> --exit-status`.
+**CI is manual-only since 2026-12-06** (owner: GitHub Actions minutes nearly used up this month; `ci.yml` has only
+`workflow_dispatch`). Pushes start no run: the local `tools/run_gates.sh --only build,unittest,python,licenses` on the merged
+tree is the merge gate. Trigger CI by hand only when the owner asks or before a release: `gh workflow run ci.yml --ref main`,
+then watch it. When the push trigger is back: `gh run list --branch main` → the run whose head SHA is your commit →
+`gh run watch <id> --exit-status`.
 A red CI blocks the next merge; tests that need local-only content (ADR-0013 packs, LFS models) must skip
 when it is absent (CI stayed red for 15 h on 2026-12-04/05 while local gates passed).
 

@@ -116,7 +116,9 @@ are **not** the current source of truth; their headers link to the relevant spec
    ```
 
 8. **Merge when green.** Use a merge commit (`git merge --no-ff`), push `main`, and
-   watch CI. Report: branch, commit(s), tests, files changed, next step.
+   watch CI if it runs (GitHub CI is manual-only while Actions minutes are short — then
+   `tools/run_gates.sh` on the merged tree is the gate). Report: branch, commit(s), tests,
+   files changed, next step.
 
 ## Required checks
 
