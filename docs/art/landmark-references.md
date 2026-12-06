@@ -1053,3 +1053,45 @@ used): the Commons Kholm Gate / citadel ruin sets `BF Kholm in/out`
 `Brest Brest Fortress Kholm Gate … 2150` (CC BY-SA 3.0/4.0), the
 `2026.08.08 …` memorial series (CC BY-SA 4.0), `BrestFortress5.JPG` and
 `Br fom.jpg` (CC BY-SA 3.0).
+
+#### Grodno Fara Vitauta — Church of the Blessed Virgin Mary (1944 standing)
+
+Footprint source: none — the church was blown up on the night of 28-29
+November 1961 (ru.wikipedia «Фара Витовта»; en.wikipedia «St. Mary's
+Church, Grodno») and the pinned Belarus extract carries no trace of it, so
+the toml entry is manual per structures-playbook §4.9 rule 4. Position: the
+Wikipedia coordinates 53°40′43″N 23°49′43″E (53.678610, 23.828610). The
+surrounding block confirms the spot: the scan of the pinned extract around
+that point finds the Textile Workers' Palace (`way/29125028`) to the
+south-west and the Trades Unions House (`way/29125004`) to the north-east,
+the two buildings harodnia.com's postwar-Grodno article says the church
+stood between; heading 21° follows that block axis, tower at the
+south-west market-square end. Plan and heights are reasoned estimates
+stated in the toml comment (36 × 18 m, apex 34 m): an 8 m square west tower
+with octagonal spire, a ~22 m nave with steep gable and crossing gable, a
+five-facet east apse.
+
+1944 state: standing and roofed. The 1923-35 Neo-Gothic rebuild (Oskar
+Sonnowski's project, after the 1892-era form) was the last change before
+the war and the church stood until 1961, so the 1937 photograph shows the
+1944 state: whitewashed walls, steep multi-gabled slate roofs, lancet
+windows between pilaster buttresses, polygonal apse, single tall west
+tower with a pointed spire and finial cross. The 1891 postcard shows the
+earlier Baroque form (domed tower, curved façade) and is used only to
+confirm what the rebuild changed; the 1795 engraving likewise.
+
+Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
+347 / 195 / 115 triangles, 45,324 bytes, no textures, plan IoU 0.996 (the
+paved-square apron fills the rectangle), mesh centroid delta
+(−0.026, −0.067) m; base-to-apex −3.0 → 34.0 m (finial cross).
+
+Shape/colour photographs consulted (per-file list below):
+
+| File | Licence |
+| --- | --- |
+| `Horadnia, Stary Rynak, Fara Vitaŭta … (H. Poddębski, 1937).jpg` | Public domain |
+| `Horadnia, Stary Rynak, Fara Vitaŭta … (1891).jpg` | Public domain |
+| `Horadnia, Fara Vitaŭta … (H. Tyškevič, 1795).jpg` | Public domain |
+
+Excluded by licence (licence checked in Commons metadata, not downloaded or
+used): the Commons file `Fara vitauta.jpg` (CC BY-SA 4.0).

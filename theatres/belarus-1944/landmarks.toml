@@ -68,3 +68,28 @@ width_m = 110.668
 height_m = 14.0 # turret crenellation apex above the sampled grade.
 model = "brest-fortress"
 model_heading_deg = 76.26 # +X along the ring segment, as authored.
+
+[[landmark]]
+id = "grodno-fara-vitauta"
+name = "Grodno Fara Vitauta (Church of the Blessed Virgin Mary)"
+kind = "church"
+source = "manual"
+# Blown up on the night of 28-29 November 1961 (ru.wikipedia "Фара Витовта";
+# en.wikipedia "St. Mary's Church, Grodno"), so the pinned extract has no
+# trace. Position: the wiki coordinates 53 deg 40 min 43 s N, 23 deg 49 min
+# 43 s E. The 1944 state is the post-1923-35 Neo-Gothic rebuild (Oskar
+# Sonnowski's project), as the public-domain 1937 H. Poddebki photograph
+# shows; plan and heights are reasoned estimates from that photograph:
+# ~36 m overall (8 m square west tower, ~22 m nave, five-facet apse),
+# 18 m wide, spire-and-cross apex ~34 m (no cited measurement source).
+# Heading 21 deg: the church axis along the Textile Workers' Palace -
+# Trades Unions House block it stood between (harodnia.com postwar Grodno),
+# tower at the south-west market-square end.
+lat = 53.678610
+lon = 23.828610
+heading_deg = 21.0
+length_m = 36.0
+width_m = 18.0
+height_m = 34.0 # spire-and-cross apex; reasoned estimate, see comment.
+model = "grodno-fara-vitauta"
+model_heading_deg = 21.0 # +X along the church axis, tower at -X.
