@@ -889,6 +889,66 @@ def merge_europe(regions: list[str], height: HeightGrid, output: Path,
     return manifest
 
 
+# Leaf-class (height, conifer) values for the coarse far canopy texture:
+# 0 = broadleaved, 1 = needleleaved, 2 = mixed, 3 = empty.
+CANOPY_LEAF_HEIGHT = np.array([180.0, 225.0, 200.0, 0.0], dtype=np.float32)
+CANOPY_LEAF_CONIFER = np.array([30.0, 230.0, 130.0, 0.0], dtype=np.float32)
+
+
+def _accumulate_canopy_tile(
+    cov_acc: np.ndarray, h_acc: np.ndarray, c_acc: np.ndarray,
+    tx: int, ty: int, coverage: np.ndarray, leaf_cells: np.ndarray,
+    west: float, north: float, span_w: float, span_h: float,
+) -> None:
+    """Area-average a tile's 16 m coverage/leaf mask into a coarse canopy grid."""
+    h_px, w_px = cov_acc.shape
+    mh, mw = coverage.shape
+    cell_m = TILE_M / mw
+    world_e = tx * TILE_M + (np.arange(mw, dtype=np.float64) + 0.5) * cell_m
+    world_n = ty * TILE_M + (np.arange(mh, dtype=np.float64) + 0.5) * cell_m
+    ux = np.floor((world_e - west) / span_w * w_px).astype(np.int64)
+    vy = np.floor((north - world_n) / span_h * h_px).astype(np.int64)
+    c_valid = (ux >= 0) & (ux < w_px)
+    r_valid = (vy >= 0) & (vy < h_px)
+    if not (c_valid.any() and r_valid.any()):
+        return
+    ux_v = ux[c_valid]
+    vy_v = vy[r_valid]
+    u0, u1 = int(ux_v.min()), int(ux_v.max()) + 1
+    v0, v1 = int(vy_v.min()), int(vy_v.max()) + 1
+    cov_sub = coverage[np.ix_(r_valid, c_valid)].astype(np.float32)
+    leaf_sub = leaf_cells[np.ix_(r_valid, c_valid)] & 3
+    h_sub = CANOPY_LEAF_HEIGHT[leaf_sub] * cov_sub
+    c_sub = CANOPY_LEAF_CONIFER[leaf_sub] * cov_sub
+    nv, nu = v1 - v0, u1 - u0
+    vr = vy_v - v0
+    uc = ux_v - u0
+    for acc, grid in ((cov_acc, cov_sub), (h_acc, h_sub), (c_acc, c_sub)):
+        row_sum = np.zeros((nv, grid.shape[1]), dtype=np.float32)
+        np.add.at(row_sum, vr, grid)
+        block = np.zeros((nv, nu), dtype=np.float32)
+        np.add.at(block.T, uc, row_sum.T)
+        acc[v0:v1, u0:u1] += block
+
+
+def _finalize_canopy_image(
+    cov_acc: np.ndarray, h_acc: np.ndarray, c_acc: np.ndarray,
+    span_w: float, span_h: float,
+):
+    from PIL import Image
+
+    h_px, w_px = cov_acc.shape
+    cells_per_px = (span_w / w_px / MASK_CELL_M) * (span_h / h_px / MASK_CELL_M)
+    frac = np.clip(cov_acc / cells_per_px, 0.0, 1.0)
+    rgb = np.zeros((h_px, w_px, 3), dtype=np.uint8)
+    rgb[..., 0] = np.rint(frac * 255.0).astype(np.uint8)
+    nz = cov_acc > 0.0
+    if nz.any():
+        rgb[..., 1][nz] = np.clip(np.rint(h_acc[nz] / cov_acc[nz]), 0, 255).astype(np.uint8)
+        rgb[..., 2][nz] = np.clip(np.rint(c_acc[nz] / cov_acc[nz]), 0, 255).astype(np.uint8)
+    return Image.fromarray(rgb, mode="RGB")
+
+
 def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
                            force: bool) -> dict:
     """Merge the cached region tiles one 16 km tile at a time.
@@ -897,10 +957,8 @@ def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
     polygons on the full theatre) and the canopy draw added int16 tile origins
     to decoded rings. This streaming pass bounds memory to one tile, dedupes
     identical geometry across overlapping regions (first registry region wins)
-    and draws the canopy in the same loop.
+    and area-averages each tile's 16 m mask into the coarse canopy pages.
     """
-    from PIL import Image, ImageDraw, ImageFilter
-
     output.mkdir(parents=True, exist_ok=True)
     tiles_dir = output / "tiles"
     tiles_dir.mkdir(parents=True, exist_ok=True)
@@ -913,17 +971,18 @@ def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
                 (order[region], region, entry["file"]))
 
     has_east = any((tx + 1) * TILE_M > EUROPE_HALF_M for tx, _ in index)
-    canopy = Image.new("RGB", (CANOPY_EUROPE_PX, CANOPY_EUROPE_PX), (0, 0, 0))
-    draw = ImageDraw.Draw(canopy)
-    east_w = CANOPY_EAST_WIDTH_PX if CANOPY_EUROPE_PX == 4096 else max(1, CANOPY_EUROPE_PX // 2)
-    east_h = CANOPY_EUROPE_PX
-    canopy_east = Image.new("RGB", (east_w, east_h), (0, 0, 0)) if has_east else None
-    draw_east = ImageDraw.Draw(canopy_east) if canopy_east is not None else None
+    main_px = CANOPY_EUROPE_PX
+    cov_main = np.zeros((main_px, main_px), dtype=np.float32)
+    h_main = np.zeros((main_px, main_px), dtype=np.float32)
+    c_main = np.zeros((main_px, main_px), dtype=np.float32)
+    east_w = CANOPY_EAST_WIDTH_PX if main_px == 4096 else max(1, main_px // 2)
+    east_h = main_px
+    cov_east = np.zeros((east_h, east_w), dtype=np.float32) if has_east else None
+    h_east = np.zeros((east_h, east_w), dtype=np.float32) if has_east else None
+    c_east = np.zeros((east_h, east_w), dtype=np.float32) if has_east else None
     east_west, east_south, east_span_w, east_span_h = CANOPY_EAST_RECT
     east_north = east_south + east_span_h
     entries = []
-    species_colour = ((185, 60), (170, 40), (230, 230),
-                      (190, 210), (220, 240), (120, 0))
     total_polygons = 0
     for (tx, ty) in sorted(index):
         sources = sorted(index[(tx, ty)])
@@ -931,12 +990,14 @@ def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
         seen: set[tuple] = set()
         raw_single_blob: bytes | None = None
         raw_single_count = 0
+        raw_single_data: dict | None = None
         for _, region, file in sources:
             raw_bytes = (staging_dir(region) / "tiles" / file).read_bytes()
             data = decode_tile(raw_bytes)
             if len(sources) == 1:
                 raw_single_blob = raw_bytes
                 raw_single_count = len(data["pieces"])
+                raw_single_data = data
             for piece in data["pieces"]:
                 key = (piece["osm_id"], hash(piece["rings"][0].tobytes()))
                 if key in seen:
@@ -951,40 +1012,33 @@ def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
         name = f"t_{tx}_{ty}.bin.gz"
         if raw_single_blob is not None and len(pieces) == raw_single_count:
             blob = raw_single_blob
+            tile_data = raw_single_data
         else:
             blob = encode_tile(pieces)
+            tile_data = decode_tile(blob)
         (tiles_dir / name).write_bytes(blob)
         entries.append({"x": tx, "y": ty, "file": name, "bytes": len(blob),
                         "polygons": len(pieces)})
         total_polygons += len(pieces)
         in_main = tx * TILE_M < EUROPE_HALF_M
-        in_east = (draw_east is not None) and ((tx + 1) * TILE_M > east_west)
-        for piece in pieces:
-            height_value, conifer = species_colour[piece.leaf]
-            colour = (255, height_value, conifer)
-            for ring_index, ring in enumerate(piece.rings):
-                if len(ring) < 3:
-                    continue
-                fill = colour if ring_index == 0 else (0, 0, 0)
-                if in_main:
-                    points = [
-                        ((float(x) + tx * TILE_M + EUROPE_HALF_M)
-                         / (2 * EUROPE_HALF_M) * (CANOPY_EUROPE_PX - 1),
-                         (EUROPE_HALF_M - (float(y) + ty * TILE_M))
-                         / (2 * EUROPE_HALF_M) * (CANOPY_EUROPE_PX - 1))
-                        for x, y in ring]
-                    draw.polygon(points, fill=fill)
-                if in_east:
-                    points_e = [
-                        ((float(x) + tx * TILE_M - east_west)
-                         / east_span_w * (east_w - 1),
-                         (east_north - (float(y) + ty * TILE_M))
-                         / east_span_h * (east_h - 1))
-                        for x, y in ring]
-                    draw_east.polygon(points_e, fill=fill)
+        in_east = (cov_east is not None) and ((tx + 1) * TILE_M > east_west)
+        assert tile_data is not None
+        cov = tile_data["coverage"]
+        leaf = tile_data["leaf_cells"]
+        if in_main:
+            _accumulate_canopy_tile(
+                cov_main, h_main, c_main, tx, ty, cov, leaf,
+                -EUROPE_HALF_M, EUROPE_HALF_M,
+                2.0 * EUROPE_HALF_M, 2.0 * EUROPE_HALF_M)
+        if in_east:
+            assert cov_east is not None and h_east is not None and c_east is not None
+            _accumulate_canopy_tile(
+                cov_east, h_east, c_east, tx, ty, cov, leaf,
+                east_west, east_north, east_span_w, east_span_h)
 
-    canopy_blurred = canopy.filter(ImageFilter.GaussianBlur(radius=1.0))
-    (output / "canopy.png.bin").write_bytes(encode_canopy(canopy_blurred))
+    canopy_img = _finalize_canopy_image(
+        cov_main, h_main, c_main, 2.0 * EUROPE_HALF_M, 2.0 * EUROPE_HALF_M)
+    (output / "canopy.png.bin").write_bytes(encode_canopy(canopy_img))
     manifest = {
         "format": 1,
         "tool": TOOL_VERSION,
@@ -1000,16 +1054,11 @@ def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
         "counts": {"tiles": len(entries), "polygons": total_polygons},
         "attribution": "© OpenStreetMap contributors (ODbL 1.0)",
     }
-    if canopy_east is not None:
-        # Pad 4 px from the right edge of the unblurred main canopy before blurring
-        # so the seam at east = +2,000 km matches without modifying canopy.png.bin.
-        pad = 4
-        padded = Image.new("RGB", (east_w + pad, east_h), (0, 0, 0))
-        padded.paste(canopy.crop((CANOPY_EUROPE_PX - pad, 0, CANOPY_EUROPE_PX, east_h)), (0, 0))
-        padded.paste(canopy_east, (pad, 0))
-        padded = padded.filter(ImageFilter.GaussianBlur(radius=1.0))
-        canopy_east_blurred = padded.crop((pad, 0, pad + east_w, east_h))
-        (output / "canopy_east.png.bin").write_bytes(encode_canopy(canopy_east_blurred))
+    if cov_east is not None:
+        assert h_east is not None and c_east is not None
+        canopy_east_img = _finalize_canopy_image(
+            cov_east, h_east, c_east, east_span_w, east_span_h)
+        (output / "canopy_east.png.bin").write_bytes(encode_canopy(canopy_east_img))
         manifest["canopyEastFile"] = "canopy_east.png.bin"
         manifest["canopyEastResolution"] = [east_w, east_h]
         manifest["canopyEastRect"] = list(CANOPY_EAST_RECT)

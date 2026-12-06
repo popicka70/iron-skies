@@ -223,25 +223,18 @@ void vertex() {
     geographic_pos = UV2;
     world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
     if (canopy_enabled > 0.5) {
-        // The height offset stays outside the near/detail ring at every altitude.
-        // Inside it the ortho, the OSM-draped roads/streams/hedges and the
-        // structure bases all sit on the CPU terrain surface (`_map.HeightAt`),
-        // so a shader-only lift of up to 22 m would bury them under the canopy.
-        // Above ~2 km AGL the tree tiers are empty, but the canopy *tint* alone
-        // removes the pale disc (see fragment()); only the far canopy volume
-        // beyond 4 km needs the height cue.
+        // Keep the shader-only vertex lift outside the range of CPU-grounded
+        // 3D geometry: L1/L2 structures draw to 21 km (StructureStreamer
+        // FarFadeEnd) and WaterwayStreamer water tiles cover ±16-24 km under
+        // --globe (where FarWaterMask is off). Lifting vertices inside that
+        // radius raises the coarse 976 m canopy above river surfaces and
+        // merged city blocks and buries them. Inside 24 km, canopy tint and
+        // the 16 m forest_pages crown relief carry the forest without moving
+        // terrain heights.
         float horizontal = length(world_pos.xz - CAMERA_POSITION_WORLD.xz);
-        float camera_agl = max(0.0, CAMERA_POSITION_WORLD.y - world_pos.y);
-        float high = smoothstep(400.0, 1500.0, camera_agl);
-        if (horizontal > 4000.0) {
+        if (horizontal > 24000.0) {
             vec4 canopy = sample_canopy_lod(source_pos);
-            float distance_to_camera = distance(world_pos, CAMERA_POSITION_WORLD);
-            // At low level the height offset only fades in past 3.5 km so the
-            // surface under the aircraft stays flat; from altitude the canopy also
-            // applies below the camera (that is where its volume reads).
-            float fade_start = mix(3500.0, 0.0, high);
-            float fade_end = mix(8500.0, 2200.0, high);
-            float canopy_fade = smoothstep(fade_start, fade_end, distance_to_camera);
+            float canopy_fade = smoothstep(24000.0, 29000.0, horizontal);
             VERTEX.y += canopy.r * (0.55 + 0.45 * canopy.g)
                 * canopy_height_m * canopy_fade;
         }

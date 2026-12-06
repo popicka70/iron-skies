@@ -219,6 +219,43 @@ class ForestTileTests(unittest.TestCase):
                 self.assertEqual(cf.check(out / "manifest.json", digest=False), 1)
             self.assertIn("east canopy image missing", err_buf.getvalue())
 
+    def test_canopy_area_averaging_does_not_inflate_small_parks(self) -> None:
+        # A 200 m x 200 m urban park inside one 976.6 m canopy pixel covers
+        # ~4.2 % of the pixel; area-averaging must keep R near ~11 rather than
+        # saturating the whole pixel to 255 as binary polygon rasterizing did.
+        cov_acc = np.zeros((4096, 2048), dtype=np.float32)
+        h_acc = np.zeros_like(cov_acc)
+        c_acc = np.zeros_like(cov_acc)
+        park = bf.Piece(osm_id=101, leaf=0, weights=(128, 127, 0, 0, 0, 0),
+                        rings=[square(2000, 2000, 200)], height=180)
+        decoded = bf.decode_tile(bf.encode_tile([park]))
+        east_west, east_south, east_span_w, east_span_h = bf.CANOPY_EAST_RECT
+        bf._accumulate_canopy_tile(
+            cov_acc, h_acc, c_acc, 134, 43,
+            decoded["coverage"], decoded["leaf_cells"],
+            east_west, east_south + east_span_h, east_span_w, east_span_h)
+        im = bf._finalize_canopy_image(cov_acc, h_acc, c_acc, east_span_w, east_span_h)
+        arr = np.asarray(im)
+        max_r = int(arr[..., 0].max())
+        self.assertGreater(max_r, 0)
+        self.assertLessEqual(max_r, 20)
+        # Adjacent river/open pixels inside the same tile must remain 0.
+        self.assertEqual(int(arr[1340, 159, 0]), 0)
+
+    def test_terrain_shader_canopy_vertex_lift_clears_structure_and_water_range(self) -> None:
+        import re
+
+        shader = (ROOT / "game" / "assets" / "shaders" / "terrain.gdshader").read_text(
+            encoding="utf-8")
+        m = re.search(
+            r"if\s*\(\s*canopy_enabled\s*>\s*0\.5\s*\)\s*\{.*?if\s*\(\s*horizontal\s*>\s*([0-9.]+)\s*\)",
+            shader, re.S)
+        self.assertIsNotNone(m, "expected horizontal distance gate on canopy vertex lift")
+        gate_m = float(m.group(1))
+        # Must stay outside StructureStreamer.FarFadeEnd (21 km) and globe WaterwayStreamer
+        # tiles (~20-24 km) so coarse canopy height cannot bury buildings or rivers.
+        self.assertGreaterEqual(gate_m, 21000.0)
+
 
 if __name__ == "__main__":
     unittest.main()
