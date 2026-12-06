@@ -958,7 +958,7 @@ def diagnose(theatre: sc.Theatre, boxes: list[Box], *,
         "era": {"label": era_label, "path": str(era_path), "digest": era_digest},
         "baseline": None if baseline is None else {
             "label": baseline_label or "current minus opt-in tables",
-            "path": baseline_path or None,
+            "path": str(baseline_path) if baseline_path else None,
             "digest": baseline_digest,
             "stripped": list(baseline_keys),
         },

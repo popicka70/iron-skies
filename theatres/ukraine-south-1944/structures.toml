@@ -1,0 +1,117 @@
+# World structures inputs for ukraine-south-1944 (spec 0010 row R30, southern
+# Ukraine and the western Crimea). tools/mapgen/fetch_structure_sources.py
+# downloads and verifies these sources; tools/mapgen/build_structures.py reads
+# them. Exact files and SHA-256 sums are pinned in structures.lock.json next to
+# this file (`--repin` rewrites it).
+#
+# R30 continues the R20b work (spec 0010 R20b-north/south) south and east of the
+# old square. Ukraine is an L-shape, so R30 is split the R29 way: one clip
+# rectangle per bundle over the same `europe/ukraine` pin.
+#   R30a ukraine-south-1944 -- Odessa, Mykolaiv, Kherson, the Budjak (Izmail),
+#                              western Crimea (Sevastopol, Simferopol,
+#                              Yevpatoria) and the Dnieper west bank south of
+#                              47.5 N. Clip [28.0, 44.0, 35.0, 47.5].
+#   R30b ukraine-east-1944  -- Kharkiv, Zaporizhzhia/Dnipro east of 35 E, the
+#                              Donbas (Stalino/Donetsk, Luhansk, Mariupol), the
+#                              Kerch peninsula and Sumy/Poltava east of 35 E.
+#                              Clip [35.0, 44.0, 40.3, 52.5].
+#   R30c moldova-1944       -- Chișinău, Bălți, Tiraspol/Bender and the Dniester
+#                              and Prut through Moldova (a separate Geofabrik
+#                              extract, so it closes R20b's 323.6 km Dniester
+#                              water gap).
+# The two Ukraine bundles share the `europe/ukraine` pin. The clips share the
+# edges at 35.0 E and 47.5 N; ownership is per object and the first registry
+# region wins, so a footprint exactly on an edge is emitted once. Together with
+# `ukraine-west-1944` (clip [23.2, 47.5, 35.0, 56.2]) they cover all of Ukraine
+# except Transcarpathia west of 23.2 E, which is out of scope (follow-up).
+#
+# Beyond the old +/-2,000 km square (Odessa, Sevastopol, Kharkiv, the Donbas),
+# so the region keeps the shared extended zone-30 grid and origin with
+# `[region] height_source = "geodetic"` and is **globe only** (`--globe`). The
+# geodetic catalogue covers 32-64 N, -14-42 E.
+#
+# Architectural region (era/palette `pontic`, derived from `ruthenian`
+# (R20b), which is not edited):
+#   * Odessa's Italianate/Palladian limestone centre (Deribasivska, the port),
+#     Mykolaiv's Admiralty shipyards, Kherson's old town.
+#   * Bessarabian/Budjak whitewashed clay and stone villages under reed/thatch;
+#     Moldovan and Gagauz villages across the Dniester.
+#   * Crimean Tatar villages (low whitewashed stone with tile/flat roofs),
+#     Yevpatoria's Ottoman core, the Khan's palace at Bakhchysarai.
+#   * Sevastopol's white Inkerman-stone naval city: almost totally destroyed by
+#     the 1941-42 siege and retaken in May 1944, so the mid-1944 site is sparse
+#     (fill = false over the rebuilt centre) and the surviving naval/period
+#     structures stay.
+#   * The steppe/industrial south: Mykolaiv and Kherson yards, the Budjak
+#     ports and the pre-war Black Sea coast.
+# The 1944 problem is the post-war Soviet rebuild: Odessa's Cheryomushky and
+# Kotovsky mikrorayony, the Kakhovka HPP town, the Zaporizhzhia NPP, the
+# transformed lower Dnieper (no Kakhovka reservoir before 1956) and the modern
+# Crimean south-coast resorts. They are dropped by the `pontic` opt-in tables.
+
+era = "pontic"                        # tools/mapgen/era/pontic.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared extended UTM 30N origin, snapped outward to the
+# 8 km block grid: target lat 44.0-47.5 N, lon 28.0-35.0 E sampled along the
+# whole rectangle edge with rasterio.warp.transform; before snapping east
+# 2,819,391...3,538,576 m (local 2,127,885...2,847,070) and north
+# 5,363,235...6,004,318 m (local -92,007...549,076); the outward snap gives
+# [2,120,000, -96,000, 2,848,000, 552,000] (728 x 648 km). structures.toml is
+# the only authority for a region's structure bounds (spec 0010 P2).
+bounds_m = [2120000, -96000, 2848000, 552000]    # west, south, east, north
+tier = "A"
+palette = "pontic"                    # game/assets/structures/palettes/pontic.json
+# Ownership follows the Geofabrik outline of the Ukraine extract inside
+# bounds_m, clipped to the region so the UTM rectangle does not own Moldova,
+# Romania or the eastern Crimea (spec 0010 P7 follow-up).
+ownership = "extracts"
+ownership_clip_deg = [28.0, 44.0, 35.0, 47.5]
+# Read building/bridge elevations from the geodetic GLO-90 catalog instead of a
+# flat theatre layer (spec 0021; this region is globe-only). Absent key = the
+# previous chain, so earlier regions are byte-identical.
+height_source = "geodetic"
+
+[osm]
+provider = "geofabrik"
+# The whole-Ukraine extract, the same file and SHA-256 as R20b-south
+# (`ukraine-west-1944`); the clip above is what limits ownership to the south.
+extracts = ["europe/ukraine"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[water]
+# Opt-in water-pack inputs (tools/mapgen/build_waterways.py; absent table = the
+# previous behaviour). Kakhovka (1955-56), Dniprodzerzhynsk (1963-65), Kaniv,
+# Kremenchuk and Kyiv did not exist in mid-1944, and the DniproHES reservoir
+# was emptied when the dam was blown in 1941. `drop_reservoirs` removes every
+# post-1941 `water=reservoir`; the named list catches artificial lakes mapped
+# without that tag, plus the Crimean/Moldovan post-war water supply reservoirs
+# (Simferopol 1961, Pionerske, Dubăsari 1954, Costești-Stânca 1980s).
+# The Black Sea/Azov limans, the Sivash, the lower Dnieper, Southern Bug,
+# Dniester and Prut stay.
+drop_reservoirs = true
+keep_reservoir_names = []
+exclude_names = [
+  # Lower Dnieper cascade (all post-1941).
+  "Каховське", "Kakhovske", "Kakhovka Reservoir", "Каховское",
+  "Кам'янське", "Кам'янське водосховище", "Kamianske", "Dniprodzerzhynsk",
+  "Дніпродзержинське", "Dniprodzerzhynsk Reservoir",
+  # The Kakhovka canal head reservoir and the Krasnoznamianka/Sasyk scheme
+  # (Sasyk was a liman in 1944; it became a reservoir in 1978).
+  "Сасuк", "Сасик", "Sasyk", "Сасuцьке", "Sasyk Reservoir",
+  # Crimean post-war water supply (Simferopol 1961, Pionerske 1963).
+  "Сімферопольське", "Simferopolske", "Simferopol Reservoir",
+  "Піонерське", "Pionerske", "Pionerskoye Reservoir",
+  # Moldovan Dniester/Prut reservoirs (Dubăsari 1954, Costești-Stânca 1980s).
+  "Дубоссарское", "Дубоссарське", "Dubasari", "Dubăsari",
+  "Костешть-Стынка", "Costesti-Stinca", "Costești-Stânca",
+]
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
