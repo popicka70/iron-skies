@@ -18,6 +18,16 @@ uniform vec3 wall_colors[16];
 uniform vec3 roof_colors[16];
 uniform float window_fade_distance = 1600.0;
 uniform bool lod_debug = false;
+// Merged L2 block prisms (flat-topped) stand in for a block of real buildings, whose
+// shadowed sides, pitched roofs and gaps read darker than a flat sunlit prism. Shades
+// fitted with `tools/check_lod_continuity.py capture --reference` (band_dE ~2 against
+// instanced buildings at the same pixels; docs/architecture/structures.md).
+uniform float merged_roof_shade = 0.70;
+uniform float merged_wall_shade = 0.81;
+uniform float merged_normal_up = 0.0;
+// Seen from a low angle the instanced buildings show their pitched roofs side-on, so a
+// merged wall carries part of the roof colour to keep the block's overall hue.
+uniform float merged_wall_roof_mix = 0.35;
 // x,y: fade-in band (start, end); z,w: fade-out band (start, end), metres.
 instance uniform vec4 fade = vec4(-2.0, -1.0, 1.0e9, 2.0e9);
 instance uniform bool merged_block = false;
@@ -92,11 +102,20 @@ void fragment() {
 	float roughness = 0.92;
 
 	if (merged_block) {
-		vec3 roof = srgb_to_linear(roof_colors[roof_index]);
-		vec3 wall = srgb_to_linear(wall_colors[wall_index]);
-		colour = mix(roof, wall, is_roof ? 0.16 : 0.42) * mix(0.91, 1.09, seed);
-		vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
-		NORMAL = normalize(mix(n, up, 0.38));
+		// True wall and roof colours of the dominant member building (the builder
+		// stores its archetype/variant), shaded like the instanced buildings they replace.
+		bool flat_top = n_world.y > 0.7;
+		colour = flat_top
+			? srgb_to_linear(roof_colors[roof_index]) * merged_roof_shade
+			: mix(srgb_to_linear(wall_colors[wall_index]) * merged_wall_shade,
+				srgb_to_linear(roof_colors[roof_index]) * merged_roof_shade,
+				merged_wall_roof_mix);
+		colour *= 0.94 + 0.12 * seed;
+		roughness = flat_top ? 0.88 : 0.92;
+		if (merged_normal_up > 0.0) {
+			vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+			NORMAL = normalize(mix(n, up, merged_normal_up));
+		}
 	} else if (is_roof) {
 		colour = srgb_to_linear(roof_colors[roof_index]);
 		// Courses of tile/slate and a little per-building weathering.

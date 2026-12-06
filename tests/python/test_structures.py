@@ -5284,3 +5284,34 @@ class IngrianEraTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+class MergedBlockPaletteTests(unittest.TestCase):
+    """L2 prisms take the palette entry covering most of their floor area."""
+
+    @staticmethod
+    def _fp(fp_id: int, size: float, archetype: str) -> "bs.Footprint":
+        fp = bs.Footprint(fp_id, {"building": "yes"},
+                          Polygon([(0, 0), (size, 0), (size, size), (0, size)]))
+        fp.archetype = archetype
+        return fp
+
+    def test_largest_floor_area_wins(self):
+        members = [self._fp(8, 10.0, "house"), self._fp(16, 10.0, "house"),
+                   self._fp(24, 40.0, "industrial")]
+        archetype, variant = bs.dominant_palette_key(members, [0, 1, 2])
+        self.assertEqual(archetype, sc.ARCHETYPE_ID["industrial"])
+        self.assertEqual(variant, bs.footprint_variant(members[2]))
+
+    def test_same_key_areas_add_up(self):
+        a, b = self._fp(8, 10.0, "house"), self._fp(8, 10.0, "house")   # same id → same variant
+        big = self._fp(24, 12.0, "industrial")
+        archetype, _ = bs.dominant_palette_key([a, b, big], [0, 1, 2])
+        self.assertEqual(archetype, sc.ARCHETYPE_ID["house"])            # 200 m² > 144 m²
+
+    def test_no_members_falls_back_to_house(self):
+        self.assertEqual(bs.dominant_palette_key([], []), (sc.ARCHETYPE_ID["house"], 0))
+
+    def test_unknown_archetype_counts_as_house(self):
+        fp = self._fp(8, 10.0, "")
+        archetype, _ = bs.dominant_palette_key([fp], [0])
+        self.assertEqual(archetype, sc.ARCHETYPE_ID["house"])
