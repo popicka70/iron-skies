@@ -1,0 +1,13 @@
+# R30a ukraine-south-1944 (spec 0010, globe only). Geometry anchors are from
+# the pinned Ukraine extract (ukraine-261204.osm.pbf). See
+# docs/art/landmark-references.md for period state, dimensions and licences.
+
+[[landmark]]
+id = "odessa-opera"
+name = "Odessa Opera and Ballet Theatre"
+kind = "chateau"
+source = "osm"
+osm = "way/28850133"
+height_m = 17.5 # Main cornice of Fellner & Helmer's 1884-87 Viennese Baroque theatre; flytower reaches 37 m (ventilator 40.5 m).
+model = "odessa-opera"
+model_heading_deg = 161 # +X SSE out the main front portico (ring long edge bears 161.5 deg).
