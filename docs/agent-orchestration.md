@@ -203,6 +203,8 @@ repo.
 | Piece | Where / how | Check after a reboot |
 | --- | --- | --- |
 | Main checkout | `/home/pavel/GitHub/iron-skies` (branch `main`) | `git status` clean |
+| R30 S & E Ukraine, Crimea, Moldova | `iron-skies-wt/r30` / `feature/0010-r30-ukraine-south-east` | **local DeepSeek V4.1 Flash** | `r30.md` | globe only; 3 bundles (ukraine-south / ukraine-east clips, moldova); closes the R20b Dniester gap; Kakhovka cascade dropped |
+| R31 NW Russia | `iron-skies-wt/r31` / `feature/0010-r31-russia-northwest` | **local DeepSeek V4.1 Flash** | `r31.md` | globe only; Leningrad/Novgorod/Pskov, clip south of the Karelia bundle; optional Svir bundle |
 | Hungary/Slovakia landmarks | `iron-skies-wt/qwen-hungary` / `feature/0010-landmarks-hungary-slovakia` | **L2 Qwen4#high** | `qwen-hungary.md` | Matthias Church + Fishermen's Bastion, Esztergom Basilica, Bratislava Castle (1944 ruin), Bojnice |
 | Worker worktrees | `/home/pavel/GitHub/iron-skies-wt/<lane>` (one per lane, see below) | `git worktree list` |
 | Generated content | `game/assets/terrain/<region>/…` in the main checkout (not in git; ADR-0013) | `python3 tools/check_structures.py --digest game/assets/terrain/<region>/structures/manifest.json` |
