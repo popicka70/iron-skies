@@ -1,0 +1,15 @@
+# R29 (spec 0010). Geometry anchors are from the pinned Finland extract
+# (finland-261204.osm.pbf). See docs/art/landmark-references.md for period
+# and dimensional references and for the terrace/precinct notes.
+
+[[landmark]]
+id = "helsinki-cathedral"
+name = "Helsinki Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/1542850662"
+height_m = 16.4 # Arm roof ridges of Engel's 1830-52 Greek cross.
+crossing_m = 43.5 # Gilded cross above the dome, terrace grade (OSM height 59 m is from the square).
+crossing_dome = true # The verdigris dome sits on the pilastered drum.
+model = "helsinki-cathedral"
+model_heading_deg = 63 # +X towards the east arm (ring long edge bears 62.8 deg).
