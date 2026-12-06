@@ -13,3 +13,15 @@ crossing_m = 43.5 # Gilded cross above the dome, terrace grade (OSM height 59 m 
 crossing_dome = true # The verdigris dome sits on the pilastered drum.
 model = "helsinki-cathedral"
 model_heading_deg = 63 # +X towards the east arm (ring long edge bears 62.8 deg).
+
+[[landmark]]
+id = "uspenski-cathedral"
+name = "Uspenski Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/15242921"
+height_m = 10.5 # Main square cornice of the 1862-68 Gornostayev brick build.
+crossing_m = 33.5 # Gilded cupola cross (hos.fi: central cupola 33 m high).
+crossing_dome = true # The gilded onion sits on the octagonal drum's tent.
+model = "uspenski-cathedral"
+model_heading_deg = 151 # +X along the long edge (ring long edge bears 151.4 deg).
