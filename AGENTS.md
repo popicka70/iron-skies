@@ -185,6 +185,12 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
 - **Generated terrain is local.** Bundles under `game/assets/terrain/*-1944/` are
   git-ignored. Never commit heightmaps, tile sets, orthos, or generated `osm.json`.
   Use symlinks/worktrees for parallel work; keep export presets updated instead.
+- **No personal data in network requests.** Scripts that call external services
+  (Wikimedia, Overpass, Geofabrik, search APIs) send a generic User-Agent such as
+  `IronSkies-reference-fetch/1.0 (open-source flight sim; contact via repo)`. Never put
+  an e-mail address, name or account taken from `git config`, commit metadata or the
+  environment into a header, URL or payload. If a service insists on a contact, stop
+  and ask the orchestrator.
 - **Linux first.** Windows exports must build; the dedicated server is headless Linux.
 - **Preserve user settings.** Do not edit the Godot user-data `settings.cfg` as part of
   a commit; restore test changes (`start_location="airfield"`, `theatre="europe-1944"`).
