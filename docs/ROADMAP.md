@@ -177,7 +177,8 @@ continuous streaming.
       Spitfire, B-24, Bf 109 G — still cartoonish). Re-audit every type against its blueprints (spec 0006/0011
       geometry gates), fix the shapes, then a texture-led photoreal pass (PBR materials, panel lines, rivets,
       weathering, period markings) with the Spitfire as the first hero, judged against reference photos like
-      the cockpit lanes (spec 0016).
+      the cockpit lanes (spec 0016). Data completeness register and open-licensed source audit (all 26 types):
+      [`docs/research/aircraft-photoreal/README.md`](research/aircraft-photoreal/README.md).
 - Localisation framework (English first)
 - Installer/archives, auto-update check (optional), crash reporting (opt-in)
 - Store pages (itch.io; Steam only if the project chooses to pay the fee)
