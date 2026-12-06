@@ -250,14 +250,16 @@ lat = 52.94000
 lon = 36.03000
 radius_m = 1500
 keep_core_m = 0
-# Smolensk: the post-war centre and the northern districts around the kremlin
-# (the kremlin walls and Dormition Cathedral are historic and stay).
+# Smolensk: the post-war southern/Zadneprovye districts and the northern
+# districts; the kremlin walls, the Dormition Cathedral and the old core inside
+# the walls stay (the 54.783,32.054 kremlin box must not be covered by a site
+# circle, so the post-war centre circle sits 3 km south at Zadneprovye).
 [[drop.post_war_estates.site]]
-name = "Smolensk post-war centre"
+name = "Smolensk south (Zadneprovye)"
 fill = false
-lat = 54.78300
-lon = 32.04000
-radius_m = 1600
+lat = 54.76000
+lon = 32.03000
+radius_m = 1200
 keep_core_m = 0
 [[drop.post_war_estates.site]]
 name = "Smolensk north"
@@ -282,14 +284,15 @@ lat = 53.22000
 lon = 34.34000
 radius_m = 1400
 keep_core_m = 0
-# Belgorod: the post-war centre/estates south and east of the old fortress hill
-# (the old town stays).
+# Belgorod: the post-war estates east and south-east of the old fortress hill
+# (the old town around Sobornaya square, 50.596,36.586, stays outside the
+# circle).
 [[drop.post_war_estates.site]]
-name = "Belgorod post-war centre"
+name = "Belgorod post-war east"
 fill = false
-lat = 50.59500
-lon = 36.60000
-radius_m = 1500
+lat = 50.59000
+lon = 36.62000
+radius_m = 1200
 keep_core_m = 0
 [[drop.post_war_estates.site]]
 name = "Belgorod south-west"
@@ -318,22 +321,22 @@ keep_core_m = 0
 [[drop.post_war_estates.site]]
 name = "Kursk NPP (1976)"
 fill = false
-lat = 51.67000
-lon = 35.61000
-radius_m = 3000
+lat = 51.66500
+lon = 35.63500
+radius_m = 3500
 keep_core_m = 0
 [[drop.post_war_estates.site]]
 name = "Novovoronezh NPP (1964)"
 fill = false
-lat = 51.27000
-lon = 39.21000
-radius_m = 3000
+lat = 51.29000
+lon = 39.21300
+radius_m = 3500
 keep_core_m = 0
 [[drop.post_war_estates.site]]
 name = "Smolensk NPP Desnogorsk (1982)"
 fill = false
-lat = 54.17000
-lon = 33.18000
+lat = 54.15500
+lon = 33.27000
 radius_m = 3000
 keep_core_m = 0
 # Kursk Magnetic Anomaly: the Zheleznogorsk and Gubkin mining towns (1950s) and
@@ -341,15 +344,15 @@ keep_core_m = 0
 [[drop.post_war_estates.site]]
 name = "Zheleznogorsk mining town (1950s)"
 fill = false
-lat = 52.33000
-lon = 35.35000
+lat = 52.33900
+lon = 35.35100
 radius_m = 3000
 keep_core_m = 0
 [[drop.post_war_estates.site]]
 name = "Gubkin mining town (1950s)"
 fill = false
-lat = 51.22000
-lon = 37.44000
+lat = 51.28400
+lon = 37.53500
 radius_m = 2500
 keep_core_m = 0
 [[drop.post_war_estates.site]]
@@ -444,12 +447,43 @@ drop_tags = { highspeed = "yes" }
 
 [bridges]
 # See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
-# The period Dnieper/Desna/Oka/Don crossings are kept by omission (or pinned in
-# `keep` after the PBF diagnosis); the post-war decks are listed in `drop`.
-# `drop_structures` catches an unnamed cable-stayed/extradosed deck by structure.
+# The period Dnieper/Desna/Oka/Don crossings are kept by omission; the post-war
+# decks are listed in `drop`. `drop_structures` catches an unnamed
+# cable-stayed/extradosed deck by structure.
+#
+# Every permanent city deck on these rivers is post-war: the 1941 retreat and
+# the 1943-44 fighting destroyed the crossings at Smolensk, Bryansk, Oryol,
+# Kaluga, Kursk and Voronezh, and the decks now mapped were rebuilt in the
+# 1950s-70s. They carry no start_date in the pinned PBF, so the inherited date
+# rule cannot see them. Following the Kyiv precedent (era/ruthenian.toml), the
+# permanent decks are dropped by id; the 1944 temporary/pontoon crossings are a
+# follow-up (the brief). The old stone bridges (Voronezh 1826 Kamenny most,
+# Kursk Barnyshevsky) are not listed and stay.
 drop_structures = ["cable-stayed", "extradosed"]
 keep = []
-drop = []
+drop = [
+  # Smolensk, Dnieper: the primary decks on ulitsa Dzerzhinskogo, Vitebskoye
+  # shosse and the station approach (the roads north and south of the river
+  # stay as ordinary roads).
+  78353505, 78353538, 78353594, 78353441, 114541571, 315598498,
+  315598900, 474284218, 280454091,
+  # Bryansk, Desna: Slavyansky most (1009869684/1107072246, the two
+  # carriageways) and Oktyabrsky most (38239121/1175974329).
+  1009869684, 1107072246, 38239121, 1175974329,
+  # Oryol, Oka: Krasny most (four carriageway/ramp ways), Turgenevsky most,
+  # most Druzhby and Hertsenovsky most.
+  27495701, 375348446, 375348584, 56892173, 33903244, 89061180, 30735711,
+  # Kaluga, Oka: Gagarinsky most (four decks), Stary most (the same crossing)
+  # and Puchkovsky most (trunk decks, also caught by the road class).
+  30733065, 30733168, 95096487, 95096491, 163209823, 24674102, 24674103,
+  # Voronezh, Voronezh river: Chernavsky most (9929269/28916939), Severny most
+  # (27556863/38981572/988398809) and Vogresovsky most (38966211/28291962;
+  # trunk, also caught by the road class). The small Pridachensky footbridge
+  # and the 1826 Kamenny most stay.
+  9929269, 28916939, 27556863, 38981572, 988398809, 38966211, 28291962,
+  # Kursk, Seym: Sumskoy most (two carriageways); Barnyshevsky most stays.
+  97233907, 97233908,
+]
 
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
