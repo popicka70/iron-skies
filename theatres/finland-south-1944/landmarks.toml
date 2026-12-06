@@ -25,3 +25,13 @@ crossing_m = 33.5 # Gilded cupola cross (hos.fi: central cupola 33 m high).
 crossing_dome = true # The gilded onion sits on the octagonal drum's tent.
 model = "uspenski-cathedral"
 model_heading_deg = 151 # +X along the long edge (ring long edge bears 151.4 deg).
+
+[[landmark]]
+id = "turku-castle"
+name = "Turku Castle"
+kind = "castle"
+source = "osm"
+osm = "way/466736288"
+height_m = 16.0 # Main block wall head; roofless ruin since the 3 July 1941 fire.
+model = "turku-castle"
+model_heading_deg = 66 # +X along the long edge (ring long edge bears 65.9 deg).
