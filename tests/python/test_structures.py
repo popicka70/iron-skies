@@ -4934,6 +4934,24 @@ class SuomiEraTests(unittest.TestCase):
                           core_distance=1000.0, core_kind="city")
         self.assertEqual(bs.drop_reason(tower, era), "levels")
 
+    def test_suomi_undated_post_war_waterfront_bridges_drop_by_id(self):
+        # The 2010s Sompasaari/Kalasamaa decks and the 1990s Ruoholahden silta
+        # have no start_date, so they are listed by way id; Pitkäsilta stays.
+        era = sc.load_era("suomi")
+        drop = set(era["bridges"]["drop"])
+        for way in (324488711, 324488712, 725918180, 956664102,
+                    986936382, 637973475, 637973481, 205152108):
+            self.assertIn(way, drop)
+        self.assertNotIn(23952344, drop)
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "residential"}, era, 324488711)
+        self.assertIsNone(kind)
+        self.assertEqual(reason, "bridge_drop")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "secondary"}, era, 23952344)
+        self.assertIsNotNone(kind)
+        self.assertEqual(reason, "road")
+
     def test_suomi_estate_and_airport_circles_are_opt_in(self):
         era = sc.load_era("suomi")
         bs.prepare_era_sites(era, self.theatre())

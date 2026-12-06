@@ -324,14 +324,21 @@ drop_tags = { highspeed = "yes" }
 
 [bridges]
 # See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
-# The period Finnish crossings are kept: Helsinki's Pitkäsilta (1912) and the
-# older Kymijoki, Kokemäenjoki and Vuoksi decks. Post-war motorway/dual-
+# The period Finnish crossings are kept: Helsinki's Pitkäsilta (1910-1912) and
+# the older Kymijoki, Kokemäenjoki and Vuoksi decks. Post-war motorway/dual-
 # carriageway viaducts drop with the road class and dated post-war decks by
-# `start_date`. Undated post-war decks are listed by id below after the
-# pinned-PBF bridge diagnosis (the list is empty until that run).
+# `start_date`. The undated post-war decks found by the pinned-PBF diagnosis
+# are the 2010s Sompasaari/Kalasamaa waterfront bridges (Aallonhalkoja,
+# Sompasaarenlaituri, Hiekkasilta, Sompasilta, Merihaansilta, Arielinkadun
+# silta, Junonkadun silta) and the 1990s Ruoholahden silta; they carry no
+# start_date and are listed by way id. The man_made=bridge areas with the same
+# names are not drawn as lines and need no id.
 drop_structures = ["cable-stayed", "extradosed"]
 keep = []
-drop = []
+drop = [
+  324488711, 324488712, 725918180, 1152268084, 956664102, 986936382,
+  1004402638, 637973475, 637973481, 205152108, 1103242089, 1103242090,
+]
 
 [ghsl]
 # GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
