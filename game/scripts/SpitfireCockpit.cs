@@ -72,16 +72,16 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         var horizon = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/cockpit_horizon.gdshader") };
         horizonMesh.MaterialOverride = horizon;
         horizonMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        SetGlass(hood, 0.016f, false, 0);
-        SetGlass(armour, 0.045f, false, 1);
-        SetGlass(reflector, 0.06f, true, 2);
+        SetSpitfireShowcaseGlass(hood, baseOpacity: 0.010f, fresnelGain: 0.32f, envRefl: 0.42f, roughness: 0.036f, edgeStrength: 0.0f, grimeStrength: 0.014f, reflector: false, priority: 0);
+        SetSpitfireShowcaseGlass(armour, baseOpacity: 0.014f, fresnelGain: 0.34f, envRefl: 0.36f, roughness: 0.028f, edgeStrength: 0.32f, grimeStrength: 0.010f, reflector: false, priority: 1);
+        SetSpitfireShowcaseGlass(reflector, baseOpacity: 0.004f, fresnelGain: 0.055f, envRefl: 0.14f, roughness: 0.020f, edgeStrength: 0.36f, grimeStrength: 0.0f, reflector: true, priority: 2);
         if (root.FindChild("QuarterPanes", true, false) is MeshInstance3D quarter)
         {
-            SetGlass(quarter, 0.019f, false, 0);
+            SetSpitfireShowcaseGlass(quarter, baseOpacity: 0.012f, fresnelGain: 0.34f, envRefl: 0.44f, roughness: 0.040f, edgeStrength: 0.0f, grimeStrength: 0.018f, reflector: false, priority: 0);
         }
         if (root.FindChild("GaugeGlazing", true, false) is MeshInstance3D gauges)
         {
-            SetGlass(gauges, 0.016f, false, 1);
+            SetSpitfireShowcaseGlass(gauges, baseOpacity: 0.012f, fresnelGain: 0.24f, envRefl: 0.32f, roughness: 0.025f, edgeStrength: 0.0f, grimeStrength: 0.005f, reflector: false, priority: 1);
         }
         SetSpitfireShowcaseFinishes(structure);
         AddSkyBounce(root, hood, armour, reflector);
@@ -112,6 +112,37 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             LightCullMask = CockpitBounceLayer,
             OmniRange = 1.55f,
         });
+    }
+
+    /// <summary>Showcase-only optical Perspex &amp; Mk II combiner glass for Spitfire LF Mk IX.
+    /// Leaves shared <see cref="SetGlass"/> untouched for all other aircraft.</summary>
+    private static void SetSpitfireShowcaseGlass(
+        MeshInstance3D mesh,
+        float baseOpacity,
+        float fresnelGain,
+        float envRefl,
+        float roughness,
+        float edgeStrength,
+        float grimeStrength,
+        bool reflector,
+        int priority)
+    {
+        var material = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/spitfire_canopy_glass.gdshader"),
+            RenderPriority = priority,
+            ResourceName = reflector ? "spitfire_reflector_glass" : "spitfire_interior_glass",
+        };
+        material.SetShaderParameter("base_opacity", baseOpacity);
+        material.SetShaderParameter("fresnel_gain", fresnelGain);
+        material.SetShaderParameter("env_refl_strength", envRefl);
+        material.SetShaderParameter("glass_roughness", roughness);
+        material.SetShaderParameter("edge_strength", edgeStrength);
+        material.SetShaderParameter("grime_strength", grimeStrength);
+        material.SetShaderParameter("reflector", reflector);
+        material.SetShaderParameter("exterior_mode", false);
+        mesh.MaterialOverride = material;
+        mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
     internal static void SetGlass(MeshInstance3D mesh, float opacity, bool reflector, int priority,

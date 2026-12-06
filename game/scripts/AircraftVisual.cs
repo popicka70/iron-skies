@@ -515,6 +515,27 @@ public sealed partial class AircraftVisual : Node3D
                     // misalign those UV-space maps (it was a blockout shortcut).
                     material.CullMode = BaseMaterial3D.CullModeEnum.Back;
                 }
+                else if (_aircraftId == "spitfire-mk9"
+                    && string.Equals(material.ResourceName, "glass", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Showcase-only exterior Fresnel Perspex shader for Spitfire LF Mk IX
+                    // (leaves every other aircraft's canopy material untouched).
+                    var extGlass = new ShaderMaterial
+                    {
+                        Shader = GD.Load<Shader>("res://assets/shaders/spitfire_canopy_glass.gdshader"),
+                        ResourceName = "spitfire_exterior_glass",
+                    };
+                    extGlass.SetShaderParameter("base_opacity", 0.055f);
+                    extGlass.SetShaderParameter("fresnel_gain", 0.64f);
+                    extGlass.SetShaderParameter("env_refl_strength", 0.72f);
+                    extGlass.SetShaderParameter("glass_roughness", 0.024f);
+                    extGlass.SetShaderParameter("edge_strength", 0.0f);
+                    extGlass.SetShaderParameter("grime_strength", 0.012f);
+                    extGlass.SetShaderParameter("reflector", false);
+                    extGlass.SetShaderParameter("exterior_mode", true);
+                    meshInstance.SetSurfaceOverrideMaterial(surface, extGlass);
+                    meshInstance.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                }
             }
         }
     }
