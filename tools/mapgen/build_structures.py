@@ -1570,6 +1570,29 @@ def encode_block_within_caps(x: int, y: int, records, meshes, mesh_areas,
     return blob, thinned, len(meshes)
 
 
+def footprint_variant(fp: Footprint) -> int:
+    """Palette variant of a building (stable per OSM id)."""
+    return int(unit(fp.id, 7) * VARIANTS) % VARIANTS
+
+
+def dominant_palette_key(members: list[Footprint], indices: list[int]) -> tuple[int, int]:
+    """Area-weighted most common (archetype id, variant) among merged members.
+
+    The L2 prism takes the wall/roof palette entry that covers most of its floor
+    area, so the merged blocks carry the same colour mix as the L0/L1 buildings
+    they replace (before this every prism was house variant 0: one colour for the
+    whole mid distance). Ties break on the smaller key, so builds stay byte-stable.
+    """
+    area: dict[tuple[int, int], float] = defaultdict(float)
+    for i in indices:
+        fp = members[i]
+        archetype = ARCHETYPE_ID.get(fp.archetype or "house", ARCHETYPE_ID["house"])
+        area[(archetype, footprint_variant(fp))] += fp.polygon.area
+    if not area:
+        return ARCHETYPE_ID["house"], 0
+    return min(area, key=lambda k: (-area[k], k))
+
+
 def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
                  out: Path, lines: dict | None = None,
                  regions: list[RegionBounds] | None = None,
@@ -1640,12 +1663,14 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
             tree = STRtree(pieces) if pieces else None
             weight = np.zeros(len(pieces))
             height = np.zeros(len(pieces))
+            piece_members: list[list[int]] = [[] for _ in pieces]
             if tree is not None:
                 hits = tree.query(points, predicate="within")
                 for fp_index, piece_index in zip(hits[0].tolist(), hits[1].tolist()):
                     area = members[fp_index].polygon.area
                     weight[piece_index] += area
                     height[piece_index] += area * members[fp_index].eave
+                    piece_members[piece_index].append(fp_index)
             for index, piece in enumerate(pieces):
                 if piece.area < BLOCK_MIN_AREA_M2 or weight[index] <= 0:
                     continue
@@ -1657,7 +1682,8 @@ def build_blocks(theatre: Theatre, kept: list[Footprint], towers: list[Record],
                     continue
                 local = [[(x - ox, y - oy) for x, y in ring] for ring in rings]
                 piece_id = (key[0] & 0xFFFF) << 48 | (key[1] & 0xFFFF) << 32 | index
-                meshes.append(Mesh(piece_id, ARCHETYPE_ID["house"], 0, FLAG_EXTRUDED,
+                archetype_id, variant = dominant_palette_key(members, piece_members[index])
+                meshes.append(Mesh(piece_id, archetype_id, variant, FLAG_EXTRUDED,
                                    ROOF_ID["flat"], float(height[index] / weight[index]),
                                    0.0, local, triangles))
                 mesh_areas.append(piece.area)
@@ -2098,7 +2124,7 @@ def generate_records(theatre: Theatre, kept: list[Footprint], defaults: dict,
         key = cell_of_polygon(polygon, size)
         ox, oy = key[0] * size, key[1] * size
         flags = landmark_flags(fp, archetype)
-        variant = int(unit(fp.id, 7) * VARIANTS) % VARIANTS
+        variant = footprint_variant(fp)
         elevation = sample_height(c.x, c.y)
         main_box = max(boxes, key=lambda b: b.length * b.width)
         eave, roof, pitch = heights_and_roof(fp, archetype, main_box, defaults, roof_tags)
