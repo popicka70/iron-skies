@@ -27,8 +27,10 @@ void vertex() {
 }
 
 void fragment() {
-	float d = length(world_pos - CAMERA_POSITION_WORLD);
-	float visible = smoothstep(fade.x, fade.y, d) * (1.0 - smoothstep(fade.z, fade.w, d));
+	vec3 to_cam = CAMERA_POSITION_WORLD - world_pos;
+	float d = length(to_cam);
+	float d_lod = length(vec3(to_cam.x, to_cam.y * 0.35, to_cam.z));
+	float visible = smoothstep(fade.x, fade.y, d_lod) * (1.0 - smoothstep(fade.z, fade.w, d_lod));
 	float dither = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	if (dither >= visible) {
 		discard;

@@ -116,7 +116,12 @@ fits poorly (IoU < 0.80) the footprint becomes a pre-built extruded mesh in the 
 
 ## Level of detail
 
-Distances are 3D camera distances, so altitude naturally pushes everything outward.
+Window and road surface detail fade by 3D camera distance; the LOD band cross-fade
+compresses the vertical component (`length(dx, 0.35·dy, dz)` in `structure.gdshader` and
+`network.gdshader`) so 1.5–5 km altitude flight does not pull the 4–6 km handover ring
+directly underneath the aircraft while very high flight still hands off smoothly to L2.
+Cell `visibility_range_end` carries +4.5 km of 3D headroom so Godot never culls a cell
+before the shader finishes fading it out.
 
 | Band | Range (initial) | Product | Draw cost | Shadows |
 | --- | --- | --- | --- | --- |
@@ -127,26 +132,41 @@ Distances are 3D camera distances, so altitude naturally pushes everything outwa
 
 - **Cells:** 2 km instance cells (L0/L1) and 8 km block cells (L2) on the theatre grid;
   one `MultiMeshInstance3D` per cell × roof type (≈ 7 per cell) plus one baked mesh.
-- **Transitions:** per-pixel dithered fade by camera distance in `structure.gdshader`
-  (instance uniform `fade`). At 4–6 km, the outgoing and incoming buildings use opposite
-  sides of the same dither threshold, avoiding a shared set of holes. Each merged
-  prism carries the archetype and variant of its dominant member buildings (area-weighted,
-  `build_structures.py`), so blocks keep the real wall and roof palette. The shader
-  darkens them (`merged_roof_shade`, `merged_wall_shade`) and mixes roof colour into the
-  walls (`merged_wall_roof_mix`): seen from a low angle, a block of real houses shows
-  pitched roofs, shadowed sides and gaps, not a flat sunlit wall. They fade into the photo
-  at 14–21 km.
+- **Transitions:** per-pixel dithered fade in `structure.gdshader` (instance uniform
+  `fade`). At 4–6 km, the outgoing and incoming buildings use opposite sides of the same
+  dither threshold, avoiding a shared set of holes; minor roads fade across 4–5.5 km.
+  Each merged prism carries the archetype and variant of its dominant member buildings
+  (area-weighted, `build_structures.py`), looked up through `PaletteColour` in
+  `StructureStreamer.AddBakedMesh` so blocks keep the real wall and roof palette rather
+  than one flat region row. The shader tunes flat tops and walls separately
+  (`merged_roof_shade`, `merged_wall_shade`, `merged_wall_roof_mix`), and from elevated
+  views blends a small view-angle internal-wall peek (`merged_roof_wall_mix`) with a
+  camera-directed normal tilt (`merged_roof_view_tilt`, zero at nadir) so urban blocks
+  match the sun-side, cross-lit and shade-side response of pitched roofs and courtyard
+  facades. Blocks fade into the photo at 14–21 km.
   Node `visibility_range_end` only culls whole cells beyond the band. No transparent
   pass. `--lod-debug-structures` tints cells cyan, merged blocks magenta and other
   fading-in structure geometry amber.
 - **Measuring the handover:** `tools/check_lod_continuity.py capture --reference`
-  renders fixed poses (Caen, Rouen, Paris, Bayeux) three ways: normal, LOD-tinted
-  (`--lod-pair`), and `--lod-reference`, where instanced buildings reach ~10 km.
-  `band_dE` is the CIELAB difference between the merged band and the real buildings it
-  stands in for, over the same pixels. December 2026: mean 6.6 → 1.95 (merged blocks
-  had been up to +8 L too bright). Re-run it after changing the structure shader,
-  palettes or block merging. The per-row `dE` is kept for information only: near and
-  merged pixels in one screen row are often different neighbourhoods.
+  renders fixed poses three ways: normal, LOD-tinted (`--lod-pair`), and
+  `--lod-reference`, where instanced buildings reach ~10 km.
+  - **Low-level set (`--set low`, default):** Caen, Rouen, Paris, Bayeux at 450–1,500 m
+    looking into the 4–6 km band. `band_dE` is the CIELAB difference between the merged
+    band and the real buildings it stands in for, over the same pixels (December 2026:
+    6.6 → 1.95; non-Paris subset after the high-altitude pass: 2.27 → 1.90). The per-row
+    `dE` is kept for information only: near and merged pixels in one screen row are often
+    different neighbourhoods.
+  - **High-altitude set (`--set high`):** 11 poses at 1,500, 3,000 and 5,000 m AGL
+    pitched down 35–48° over dense cities with rebuilt dominant-member palettes (London,
+    Caen, Rouen, Amsterdam, Lille, Brussels). Pixels are binned in 500 m horizontal radial
+    annuli around camera nadir (using the fixed 70° vertical FOV geometry), recording
+    mean CIELAB L/a/b and Sobel luminance edge density per bin plus the reference-grounded
+    ring metrics `ring_dE`, `ring_dL`, `ring_max_dE`, `ring_edge_ratio` and the
+    difference-in-differences `ring_did_dE`. December 2026: mean `ring_dE` 5.30 → 1.89
+    (London 3.42–4.81 → 0.72–0.96, Lille 4.54 → 1.38, Brussels 5 km 12.42 → 3.01 with
+    `ring_dL` +0.01; before/after captures in `docs/media/structures/lod-high/`).
+  Re-run both sets after changing the structure shader, palettes, streamer fade or block
+  merging.
 - **Landmarks** use near/coarse procedural meshes or three authored mesh LODs.
   The far mesh survives to 40 km; atmosphere and projection still govern readability.
 
