@@ -210,6 +210,12 @@ lat = 47.49006
 lon = 34.66027
 radius_m = 2200
 [[drop.new_towns.site]]
+name = "Kakhovka HPP (1950-56)"
+fill = false
+lat = 46.77950
+lon = 33.36920
+radius_m = 900
+[[drop.new_towns.site]]
 name = "Nova Kakhovka (Kakhovka HPP, 1952)"
 fill = false
 lat = 46.75834
@@ -843,6 +849,9 @@ drop = [
   585588043, 585588044, 1101872551, 768609304, 646231502, 585577449,
   1101872553, 758094908, 1101866475, 581134339, 794660636, 794660637,
   1102740354, 1101872554, 768609303, 646231506, 1102740355, 1101872552,
+  # Kakhovka HPP dam (1950-56): the dam road and the disused rail deck cross
+  # the free-flowing 1944 Dnieper at a place that had no permanent crossing.
+  239203195, 239203199,
   # Kherson Antonivka (1985) and its disused truss span.
   1113291931, 1113291938, 4424601, 118181459, 1113291934, 1113291935,
   1112767206,

@@ -5059,6 +5059,13 @@ class PonticR30Tests(unittest.TestCase):
         era = sc.load_era("pontic")
         for way_id in (768607169, 585581810, 724661649, 1101872552):
             self.assertIn(way_id, era["bridges"]["drop"])
+        # The Kakhovka HPP dam road and rail deck (1950-56) had no 1944 deck.
+        for way_id in (239203195, 239203199):
+            self.assertIn(way_id, era["bridges"]["drop"])
+            kind, _flags, reason = net.classify_way(
+                {"bridge": "yes", "highway": "primary"}, era, way_id)
+            self.assertIsNone(kind)
+            self.assertEqual(reason, "bridge_drop")
         kind, _flags, reason = net.classify_way(
             {"bridge": "yes", "highway": "secondary"}, era, 768607169)
         self.assertIsNone(kind)
