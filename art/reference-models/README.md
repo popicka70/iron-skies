@@ -31,9 +31,15 @@ Sketchfab "CC Attribution" is CC BY 4.0; Sketchfab ids are the model uids (`sket
 | `mosquito-jpo1703/` | RAF Mosquito, COLLADA + textures (~19k faces) | jpo1703 | CC BY 4.0 | Sketchfab `05e8d41fbeda48159a78d19ac13ccf52` | nothing |
 | `tempest-manilov/` | Hawker Tempest, mid-poly with textures (~25k faces) | manilov.ap | CC BY 4.0 | Sketchfab `534490e7624d41f791cad16fd6a1a7b8` | nothing |
 
+| `me262-a2a-mgg8/` | Messerschmitt Me 262 A-2a (fighter-bomber; close to our A-1a), glTF with paint materials (~213k triangles) | mgg8 ("airmuseums") | CC0 1.0 | Sketchfab `360aa8edc6a345fc84a55b08ddfc11b4` | nothing |
+| `yak9-starpovich/` | Yakovlev Yak-9 (not in the roster yet; eastern-front reference), glTF (~12k triangles, large textures) | Starpovich | CC BY 4.0 | Sketchfab `08ea8d09a2b943bead5814e1aa712684` | nothing |
+| `la5-manilov/` | Lavochkin La-5 (not in the roster yet; eastern-front reference), glTF from a 3ds Max scene (~34k triangles) | manilov.ap | CC BY 4.0 | Sketchfab `c57d2bcc90bc4184aaebf8d009122a87` | nothing |
+
 **Excluded:**
 - Sketchfab uploads by KojfDiscord titled "(War Thunder)" — Typhoon Mk Ib, Ju 88 A-4, Fw 190 A-8, Fw 190 D-9 (and any
   other): ripped game assets; the CC BY label was set by an uploader without the rights.
+- Sketchfab "Messerschmitt Me-262" by mudroljub (`322eed5ab2b54c39bab5f37e951488f0`): SketchUp-export material names
+  (`edge_color…`, `escanear…`) point to a 3D Warehouse origin (its own licence, not CC) — provenance unclear, excluded.
 - Sketchfab "Helijah's Me 262" by sabrezor — a re-upload of Helijah's FlightGear (GPL) model; same conflict as below.
 - Sketchfab "Spitfire Texturing Challenge" downloads (`spitfire-texturing-challenge.zip`, `spitfire.zip`, the 2017
   challenge base mesh) — several uploads with different licences (some CC BY-SA); which upload the files came from
