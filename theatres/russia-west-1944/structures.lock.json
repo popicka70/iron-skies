@@ -1,0 +1,34 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R3_C21": "ecd0deca6aebb288d7d97898c38a5229e762bbd32a569b030cc92b966685a18e",
+      "R3_C22": "75085dc996fa59c4b829bb4a6d2ef735227bdcc29b749c22b9d2713e0665d966",
+      "R4_C21": "3140ac92193baf0909c9ea290db64a201f4c0ff7fecf09b31654a7d4ed32c6c1",
+      "R4_C22": "2d59abad8344053b9a0723a178ef4bbb6019ed3cb4485125c5add058ffd58e67"
+    },
+    "tiles": [
+      "R3_C21",
+      "R3_C22",
+      "R4_C21",
+      "R4_C22"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 889568348,
+      "file": "central-fed-district-261205.osm.pbf",
+      "region": "russia/central-fed-district",
+      "sha256": "fc47f9d4a3dd1cffcf452fe854fa402354ab71dd34fec1c972201f412717130d"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 10400,
+      "file": "central-fed-district.poly",
+      "region": "russia/central-fed-district",
+      "sha256": "2757e10f1c016c4343469309460ebeae248ff713b28908a142174eb377f01bd1"
+    }
+  ]
+}

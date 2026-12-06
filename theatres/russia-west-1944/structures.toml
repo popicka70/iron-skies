@@ -1,0 +1,97 @@
+# World structures inputs for russia-west-1944 (spec 0010 region R32,
+# western Russia: Smolensk, Bryansk, Oryol, Kursk, Belgorod, Voronezh and the
+# Kursk salient).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R32 is the western half of the Central federal district in mid-1944: the
+# Soviet-German front passed through it twice (the 1941 retreat and the
+# 1943-44 advance), so the city cores are heavily damaged and the villages
+# across the salient were burned. Smolensk was liberated in September 1943,
+# Bryansk and Oryol in August 1943, Kursk in February 1943, Belgorod in August
+# 1943 and Voronezh in January 1943 (about 90 % destroyed). Historic cores
+# stay, destroyed cores are left sparse (P9 `sparse` fill only with evidence)
+# and the post-war Soviet fabric drops.
+#
+# The region is beyond the old +/-2,000 km square at its eastern end
+# (Voronezh is ~2,050 km east of the origin), so it keeps the shared extended
+# zone-30 grid and origin but reads elevations from the geodetic GLO-90
+# catalog (`height_source = "geodetic"`) and is authored for the globe
+# (`--globe`) only. The geodetic catalog covers 32-64 N, -14-42 E, so the
+# whole region is inside.
+#
+# Ownership follows the Geofabrik outline of the Russian central federal
+# district inside bounds_m, clipped to the R32 target. The clip [30.7, 49.9,
+# 39.4, 55.4] keeps Smolensk (54.78 N), Bryansk, Kaluga, Tula and the Tula arms
+# works, Oryol, Kursk, Belgorod, Prokhorovka, Voronezh and the western half of
+# the Voronezh oblast, and the southern Moscow oblast (Serpukhov, Kolomna).
+# Moscow (55.76 N) and Rzhev (56.26 N) are north of 55.4 N and stay out, as do
+# the eastern Voronezh oblast beyond 39.4 E, Tambov/Lipetsk/Ryazan to the east,
+# and Belarus/Ukraine to the west and south (separate extracts: belarus-1944,
+# ukraine-west-1944 and the parallel R30 ukraine-east-1944).
+#
+# The projected rectangle snaps outward to the 8 km block grid with
+# structures_common.projected_region_bounds(30.7, 49.9, 39.4, 55.4): the UTM
+# envelope's grid convergence makes the outward rectangle [1,888,000,
+# 632,000, 2,784,000, 1,536,000] (896 x 904 km); ownership_clip_deg cuts the
+# built area back to the geographic target. structures.toml is the only
+# authority for a region's structure bounds (spec 0010 P2).
+#
+# Architectural region (`centralrussian`, derived from R31 `ingrian` and R20b
+# `ruthenian`; neither is edited):
+#   * Russian provincial towns: two-storey merchant houses with a brick ground
+#     floor and a timber upper floor, stucco in ochre/white;
+#   * log izbas with carved window frames and plank roofs;
+#   * onion-domed churches and white-stone monastery/kremlin walls (Smolensk,
+#     Tula, Kaluga, Optina);
+#   * 1930s Soviet industrial plants and workers' barracks (grey render,
+#     horizontal window bands, flat or shallow roofs);
+#   * black-earth (chernozem) villages of the south: whitewashed walls and
+#     thatch roofs.
+
+era = "centralrussian"                # tools/mapgen/era/centralrussian.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+bounds_m = [1888000, 632000, 2784000, 1536000]   # west, south, east, north
+tier = "A"
+palette = "centralrussian"            # game/assets/structures/palettes/centralrussian.json
+# Ownership follows the Geofabrik outline of the Russian extract inside
+# bounds_m, clipped to the R32 target (see the header).
+ownership = "extracts"
+ownership_clip_deg = [30.7, 49.9, 39.4, 55.4]
+# Sample the GLO-90 geodetic catalog instead of a flat theatre layer
+# (globe-only, beyond the old +/-2,000 km square). Absent key = the previous
+# chain, so earlier regions are byte-identical.
+height_source = "geodetic"
+
+[osm]
+provider = "geofabrik"
+# The whole central federal district is the only Geofabrik extract that
+# contains Smolensk, Bryansk, Oryol, Kursk, Belgorod, Kaluga, Tula and
+# Voronezh; the clip above limits ownership to the Russian target. Belarus and
+# Ukraine are separate extracts and stay unowned.
+extracts = ["russia/central-fed-district"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[water]
+# Opt-in water-pack inputs (tools/mapgen/build_waterways.py; absent table = the
+# previous behaviour, so every earlier pack is byte-identical). Natural
+# Dnieper, Desna, Oka, Seym, Don and Voronezh stay. The 1972 Voronezh
+# reservoir and the post-war hydro-electric pools on the Don (Tsimlyansk 1952,
+# Novovoronezh cooling pond) are dropped so the waterways read as the 1944
+# river.
+drop_reservoirs = true
+exclude_names = [
+  "Voronezh", "Воронеж", "Voronezhskoye", "Воронежское",
+  "Tsimlyansk", "Цимлянск", "Novovoronezh", "Нововоронеж",
+]
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
