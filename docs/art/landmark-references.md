@@ -1004,3 +1004,52 @@ per-file list below):
 Consulted and excluded by licence: the `2024.06.02 Niasvizh Castle Complex
 of Radzivill …` Commons set (CC BY-SA 4.0) — consulted for orientation
 checks only, no shape or colour copied from it.
+
+#### Brest Fortress — Kholm Gate and barracks ring (1944 ruin)
+
+Footprint source: the pinned extract maps the citadel fabric as individual
+ways, not one area: the Kholm Gate house (`way/363159726`,
+`building=gatehouse`, height 12, material brick), the ring-barracks sectors
+(`way/321923924/321923925/321924214`, two storeys, brick) and the ruined
+sectors (`way/540236004`, `112995907`, `102027451`, `102027480`,
+`barrier=wall` + `building=ruins`). The brief scopes the model to the gate
+plus the ring segment around it, so the toml rectangle is the min-area rect
+of the union of the gate ring, the east arm of the south sector, the ruined
+south sector and the south-east sector buffered by the 12 m barracks depth:
+475.831 × 110.668 m, heading 76.26°, centred (52.081709, 23.657377). The
+model traces those OSM polylines as roofless shells; the ground-coloured
+apron is the citadel-island ground (parade ground inside the segment, earth
+escarpment slopes outside), at grade.
+
+1944 state: a ruin. Evidence chain: (a) the June 1941 siege burned and
+gutted the garrison quarters and damaged the Kholm Gate (the fortress was
+never rebuilt; the shells were preserved as the memorial they are today,
+which is what the site photographs below show); (b) the OSM ruin ways
+(`building=ruins`) are the same sectors, still roofless; (c) the CC0 2011
+barracks photograph shows the gutted two-storey brick wing with open window
+rows and a broken parapet, and the CC BY 3.0 2015 photograph the bare red
+brick ruin walls with grey stone plinths and jagged tops; (d) the PD 2023
+Belarusian stamp shows the Kholm Gate massing — red brick, arched passage
+with a pale surround, crenellated parapet and two round crenellated corner
+turrets — which the model keeps with the north-east turret and part of the
+parapet shot away, per the brief's 1944 damage state.
+
+Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
+1,962 / 738 / 658 triangles, 188,820 bytes, no textures, plan IoU 1.0 (the
+citadel-ground apron fills the rectangle), mesh centroid delta
+(0.000, −0.001) m; base-to-apex −3.0 → 14.0 m (turret crenellation).
+
+Shape/colour photographs consulted (per-file list below):
+
+| File | Licence |
+| --- | --- |
+| `Barracks.jpg` (2011-04-24, gutted barracks wing) | CC0 |
+| `Brest Fortress, Brest, Belarus - ... - panoramio.jpg` (2015-05-28, ruin walls) | CC BY 3.0 |
+| `Belarus 2023 Stamp Brest Fortress Kholm Gate BY 1514.jpg` | Public domain |
+
+Excluded by licence (licence checked in Commons metadata, not downloaded or
+used): the Commons Kholm Gate / citadel ruin sets `BF Kholm in/out`
+(CC BY-SA 3.0), `Brest Fortress Chełm Gate 2023-02-18 …` and
+`Brest Brest Fortress Kholm Gate … 2150` (CC BY-SA 3.0/4.0), the
+`2026.08.08 …` memorial series (CC BY-SA 4.0), `BrestFortress5.JPG` and
+`Br fom.jpg` (CC BY-SA 3.0).

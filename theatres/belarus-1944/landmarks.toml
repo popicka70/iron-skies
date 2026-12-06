@@ -44,3 +44,27 @@ width_m = 281.488
 height_m = 26.3 # gate-tower finial apex above the sampled grade.
 model = "nesvizh-castle"
 model_heading_deg = 90 # +X east: the ensemble axis runs west (gate) to east (palace).
+
+[[landmark]]
+id = "brest-fortress"
+name = "Brest Fortress — Kholm Gate and barracks ring"
+kind = "castle"
+source = "manual"
+# 1944 ruin: the June 1941 siege gutted the two-storey red-brick ring
+# barracks and damaged the Kholm Gate; the shells stood as ruins and were
+# kept so (open-licence site photographs in docs/art/landmark-references.md
+# R30). The brief scopes the model to the gate plus the ring segment around
+# it: the east arm of the south sector (way/321923925), the ruined south
+# sector (way/540236004), the south-east sector (way/321924214) and the gate
+# house (way/363159726), all from the pinned extract. The rectangle is the
+# min-area rect of the union of those polylines buffered by the 12 m
+# barracks depth, centred on the rect centre; the model's ground apron is
+# the citadel-island ground (parade ground + escarpment slopes) at grade.
+lat = 52.081709
+lon = 23.657377
+heading_deg = 76.26 # +X east-north-east along the ring segment.
+length_m = 475.831
+width_m = 110.668
+height_m = 14.0 # turret crenellation apex above the sampled grade.
+model = "brest-fortress"
+model_heading_deg = 76.26 # +X along the ring segment, as authored.
