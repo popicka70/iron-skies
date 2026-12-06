@@ -1,6 +1,6 @@
 # Photorealistic Exterior Aircraft — Research & Data Completeness Register
 
-**Status:** in progress (Batch 3 of 5 complete: 14 / 26 types catalogued)
+**Status:** in progress (Batch 4 of 5 complete: 20 / 26 types catalogued)
 **Updated:** 2026-12-06
 **Branch:** `research/aircraft-photoreal-data`
 **Related:** [ROADMAP.md M5](../../ROADMAP.md), [aircraft-references.md](../../art/aircraft-references.md), [spec 0006](../../specs/0006-blueprint-driven-aircraft.md), [spec 0011](../../specs/0011-aircraft-roster.md), [spec 0016](../../specs/0016-photoreal-cockpits.md), [assets-and-licensing.md](../../assets-and-licensing.md).
@@ -59,6 +59,12 @@ Following the owner decision (2026-12-06), **no aircraft geometry, textures, GLB
 | [`fw190-a8`](fw190-a8.md) | Focke-Wulf Fw 190 A-8 | **2** (CC0 exact A-8/R6) | **2** | **3** | **3** | **2** | **3** | **15** | **Top Axis fighter**: exact CC0 A-8/R6 base, 45 PD/CC0/CC BY photos (to 7.9K px), 1944 MG 131 manual, strong survivors |
 | [`fw190-d9`](fw190-d9.md) | Focke-Wulf Fw 190 D-9 | **0** (War Thunder rips) | **1** | **2** | **3** | **2** | **2** | **10** | Good NMUSAF W.Nr. 601088 PD/CC BY photos, but zero open 3D models & zero PD/CC0 D-9 3-views (legacy CC BY-SA) |
 | [`me262-a1a`](me262-a1a.md) | Messerschmitt Me 262 A-1a | **2** (CC BY 4.0 A-1a + CC0 A-2a) | **2** | **3** | **3** | **2** | **3** | **15** | Strong Axis jet: exact `W.Nr. 500071` survives, 42 PD/CC0/CC BY photos (incl. bare Jumo 004s); needs PD/CC0 3-view |
+| [`bf110-g4`](bf110-g4.md) | Messerschmitt Bf 110 G-4/R6 | **2** (CC0 exact G-4) | **2** | **2** | **3** | **2** | **2** | **13** | Exact CC0 G-4 base + 3 Archive.org manuals + sole survivor `730301` at Hendon; needs PD G-4 3-view & CC BY Hendon walkaround |
+| [`b17g`](b17g.md) | Boeing B-17G Flying Fortress | **2** (CC0 exact B-17G) | **3** | **3** | **3** | **2** | **3** | **16** | Exact CC0 B-17G base + PD T.O. GA + Archive.org AN 01-20EF-1 + abundant PD USAAF photos & ~45 survivors |
+| [`b25j`](b25j.md) | North American B-25J Mitchell | **2** (CC0 exact B-25J + CC BY 689k) | **3** | **2** | **3** | **2** | **3** | **15** | Higher-res 1995×4716 PD 3-view on Commons + Archive.org AN 01-60GE-1 + 100+ survivors; needs CC BY cheek-gun/gear close-ups |
+| [`b26b`](b26b.md) | Martin B-26B Marauder | **1** (cartoon CC BY) | **3** | **3** | **3** | **3** | **3** | **16** | **5K CC0 NASM walkaround of exact airframe *"Flak-Bait"* `41-31773`** + 88 PD/CC0 photos + PD AN 01-35E-2 GA; no usable 3D mesh |
+| [`a20g`](a20g.md) | Douglas A-20G-20-DO Havoc | **2** (CC0 exact A-20G) | **3** | **3** | **3** | **3** | **2** | **16** | **Complete free PD AN 01-40AL-2 E&M PDF** + exact CC0 A-20G base + 69 PD photos (to 7.3K px) + NMUSAF survivor |
+| [`lancaster-b1`](lancaster-b1.md) | Avro Lancaster B.I | **3** (CC BY 4.0 1.34M + CC0 exact R5868) | **2** | **3** | **3** | **2** | **3** | **16** | 1.34M CC BY highpoly clay mesh + exact `R5868` CC0 mesh + 5.9K PD NARA cutaway + 3.6K factory photos + surviving `R5868` |
 
 ## Global Excluded Sources (Applies Across All Types)
 
