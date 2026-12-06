@@ -885,3 +885,17 @@ all checked downscaled before review):
 | `Olavinlinna on sunset.jpg` (Olga1969) | CC BY 4.0 |
 | `Savonlinna Olavinlinna Olavinlinna ja Kyrönsalmi kuvattuna kohti koillista 2025 (AKDG7576-8).jpg` (Teemu Mökkönen) | CC BY 4.0 |
 | `Savonlinna Olavinlinna Olavinlinna ylhäältä 2025 (AKDG7576-11).jpg` (Teemu Mökkönen) | CC BY 4.0 |
+
+#### In-engine review (Finland)
+
+Four 1280×720 JPEG captures (quality 82) at ~260 m with the fixed camera from
+the spawn aimed at the ring centroid (`--globe`, `--spawn-lat/--spawn-lon`,
+`--screenshot-target`, calm weather, GPU lock per run); the model-only renders
+are the real-scale v0 self-review views at `<id>-model.jpg`.
+
+| Site | View (~260 m) |
+| --- | --- |
+| Helsinki Cathedral | [From the north over the harbour](../media/structures/helsinki-cathedral.jpg): the white Greek-cross mass with the pilastered drum, verdigris dome and gilded cross stands in its square block with the harbour and the island fringes behind; the grey terrace and the surrounding white/red city fabric read at this range. Honest flaws: at 260 m the cross is a few pixels and the arm roofs flatten together, so the silhouette carries the site rather than the modelling. |
+| Uspenski Cathedral | [From the SW over the harbour](../media/structures/uspenski-cathedral.jpg): the brick nave with its green tent roofs, central cupola and gilded domes stands on the Katajanokka headland with the market square empty in front; the portico columns and corner turrets read. Honest flaws: the sun washes the brick to a pale salmon against the photographs' red brick, and the bell tower (a separate OSM object, not modelled) leaves the skyline one accent short. |
+| Turku Castle (1944 ruin) | [From the SW over the Aura](../media/structures/turku-castle.jpg): the roofless pale-stone shell with its open courts, window voids and standing gables sits on the harbour headland with the river on the right and the town behind; the ruin reads as an unroofed ring of walls, which is the 1944 state. Honest flaws: the foreground is bare 1944 ground (the town fabric stops short of the shore) and the round-tower shell reads as a plain cylinder at this range. |
+| Olavinlinna | [Across Kyrönsalmi from the north](../media/structures/olavinlinna.jpg): the pale granite curtain with the three verdigris-coned round towers, the church spire and the yard ranges stand on the rock island with the town on the right shore; the wall walk and the tower cones carry the skyline. Honest flaws: the island rock shelf reads as a flat pale ring at this light, and the smoothed curtain loses the mapped ring's south-face jags (deliberate — see the fit note above). |
