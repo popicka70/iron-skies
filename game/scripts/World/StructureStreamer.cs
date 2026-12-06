@@ -495,6 +495,9 @@ public sealed partial class StructureStreamer : Node3D
     {
         _map = map;
         List<Bundle> bundles = OrderBundles(DiscoverBundles());
+        // Hand the ordered directories to the obstacle bootstrap that runs next, so it does
+        // not parse every region manifest a second time (~0.1-0.5 s per region).
+        _orderedDirectoriesHandoff = bundles.ConvertAll(bundle => bundle.Directory);
         if (bundles.Count == 0)
         {
             GD.Print("Structures: no bundle for this theatre");
@@ -594,6 +597,7 @@ public sealed partial class StructureStreamer : Node3D
             WarnConflictingSharedKey(pair.Value, "block");
         }
 
+        LoadingScreen.Step("Placing towns and structures: landmarks");
         _landmarkData = LandmarkPrecinctData.Load();
         foreach (Region region in regions)
         {
@@ -603,6 +607,7 @@ public sealed partial class StructureStreamer : Node3D
         if (Precincts.Count > 0)
             GD.Print($"Structures: {Precincts.Count} authored visual precinct(s)");
 
+        LoadingScreen.Step("Placing towns and structures: building kit");
         _kit = StructureKit.BuildAll();
         _kitTriangles = new int[_kit.Length];
         for (int i = 0; i < _kit.Length; i++)
@@ -613,6 +618,7 @@ public sealed partial class StructureStreamer : Node3D
 
         InitSurfaceLayout();
         VerifyBufferLayout();
+        LoadingScreen.Step("Placing towns and structures: warm-up");
         WarmUp();
 
         _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "structures-io" };
@@ -666,6 +672,7 @@ public sealed partial class StructureStreamer : Node3D
                 continue;
             }
 
+            LoadingScreen.Step($"Placing towns and structures: {id}");
             Manifest? manifest;
             try
             {
@@ -1300,10 +1307,16 @@ public sealed partial class StructureStreamer : Node3D
             return precincts;
 
         var keys = new HashSet<ulong>();
-        foreach (Bundle bundle in OrderBundles(DiscoverBundles()))
-            LoadLandmarks(bundle.Directory, data, keys, precincts);
+        List<string> directories = _orderedDirectoriesHandoff
+            ?? OrderBundles(DiscoverBundles()).ConvertAll(bundle => bundle.Directory);
+        _orderedDirectoriesHandoff = null;
+        foreach (string directory in directories)
+            LoadLandmarks(directory, data, keys, precincts);
         return precincts;
     }
+
+    // One-shot: set by Build, consumed by the next LoadObstaclePrecincts (same load).
+    private static List<string>? _orderedDirectoriesHandoff;
 
     /// <summary>
     /// Queues landmarks within build range (or builds them now for a synchronous
