@@ -229,3 +229,95 @@ public static class ForestMidThinning
         return hash;
     }
 }
+
+/// <summary>
+/// Pure-C# wooded-swamp (<c>wetland=swamp</c>) parameters and optional <c>SWP1</c>
+/// tile-extension decoder (spec 0017). Old tiles without <c>SWP1</c> decode with
+/// <c>HasSwamp = false</c> (absent = off).
+/// </summary>
+public static class ForestSwampRules
+{
+    /// <summary>Tree stem density multiplier relative to upland high forest (~50 %).</summary>
+    public const float DensityFactor = 0.5f;
+
+    /// <summary>Height/scale multiplier relative to upland high forest (~11-18 m alder/birch/willow).</summary>
+    public const float ScaleFactor = 0.65f;
+
+    /// <summary>Hash salt used to thin swamp stands deterministically to 50 % density.</summary>
+    public const int DensitySalt = 19;
+
+    public static bool ShouldSkipForSwampDensity(uint hash) => (hash & 1u) != 0u;
+
+    public static int MidSwampSpecies(int leaf, uint hash)
+    {
+        int roll = (int)(hash % 100u);
+        return leaf switch
+        {
+            1 => roll < 65 ? 3 : 2,                                    // pine 65 %, spruce 35 %
+            2 => roll < 50 ? 5 : roll < 65 ? 1 : roll < 90 ? 3 : 2,    // birch, oak, pine, spruce
+            _ => roll < 70 ? 5 : 1,                                    // birch 70 %, oak 30 % (no beech)
+        };
+    }
+
+    /// <summary>
+    /// Parses an optional trailing <c>SWP1</c> block starting at <paramref name="offset"/>
+    /// in an uncompressed <c>ISF1</c> forest tile buffer. Returns false (absent = off)
+    /// when no valid <c>SWP1</c> block is present.
+    /// </summary>
+    public static bool TryReadSwampExtension(
+        ReadOnlySpan<byte> data,
+        int offset,
+        int polygonCount,
+        int expectedCellBytes,
+        out bool[] polygonIsSwamp,
+        out byte[] swampCells)
+    {
+        polygonIsSwamp = Array.Empty<bool>();
+        swampCells = Array.Empty<byte>();
+        if (offset + 4 > data.Length
+            || data[offset] != (byte)'S'
+            || data[offset + 1] != (byte)'W'
+            || data[offset + 2] != (byte)'P'
+            || data[offset + 3] != (byte)'1')
+        {
+            return false;
+        }
+
+        offset += 4;
+        if (offset + 4 > data.Length)
+        {
+            return false;
+        }
+
+        int polyFlagsLen = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset, 4));
+        offset += 4;
+        if (polyFlagsLen < 0 || offset + polyFlagsLen + 4 > data.Length)
+        {
+            return false;
+        }
+
+        var flags = new bool[Math.Max(0, polygonCount)];
+        for (int i = 0; i < flags.Length; i++)
+        {
+            int byteIndex = i >> 3;
+            if (byteIndex < polyFlagsLen)
+            {
+                flags[i] = (data[offset + byteIndex] & (1 << (7 - (i & 7)))) != 0;
+            }
+        }
+
+        offset += polyFlagsLen;
+        int cellLen = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset, 4));
+        offset += 4;
+        if (cellLen < 0 || offset + cellLen > data.Length || (expectedCellBytes > 0 && cellLen != expectedCellBytes))
+        {
+            return false;
+        }
+
+        var cells = new byte[cellLen];
+        data.Slice(offset, cellLen).CopyTo(cells);
+        polygonIsSwamp = flags;
+        swampCells = cells;
+        return true;
+    }
+}

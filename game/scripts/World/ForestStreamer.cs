@@ -59,6 +59,7 @@ public sealed partial class ForestStreamer : Node3D
     private sealed class ForestPolygon
     {
         public byte Leaf;
+        public bool IsSwamp;
         public byte[] Weights = new byte[SpeciesCount];
         public Vector2[][] Rings = Array.Empty<Vector2[]>();
         public float MinX, MinY, MaxX, MaxY;
@@ -74,6 +75,7 @@ public sealed partial class ForestStreamer : Node3D
         public int MaskHeight;
         public byte[] Coverage = Array.Empty<byte>();
         public byte[] LeafCells = Array.Empty<byte>();
+        public byte[] SwampCells = Array.Empty<byte>();
         public bool CanopyPageFailed;
 
         public bool Covered(int cell) =>
@@ -81,6 +83,10 @@ public sealed partial class ForestStreamer : Node3D
 
         public int LeafAt(int cell) =>
             (LeafCells[cell >> 2] >> (6 - 2 * (cell & 3))) & 3;
+
+        public bool IsSwampCell(int cell) =>
+            SwampCells.Length > (cell >> 3)
+            && (SwampCells[cell >> 3] & (1 << (7 - (cell & 7)))) != 0;
     }
 
     private struct Instance
@@ -698,51 +704,62 @@ public sealed partial class ForestStreamer : Node3D
     private static byte[] RasterizeCanopy(ForestTile tile)
     {
         // Four centre samples per texel preserve thin polygon gaps without the
-        // inclusive edge fill of ISF1's binary placement grid.
+        // inclusive edge fill of ISF1's binary placement grid. Upland forest
+        // writes sample weight 2 (full coverage); wooded swamps write weight 1
+        // (half coverage) and are rasterized first so upland takes precedence.
         var samples = new byte[CanopySamples * CanopySamples];
+        var weights = new byte[CanopySamples * CanopySamples];
         var crossings = new List<double>?[CanopySamples];
-        foreach (ForestPolygon polygon in tile.Polygons)
+        for (int pass = 0; pass < 2; pass++)
         {
-            int first = Math.Clamp(CanopySampleIndex(polygon.MinY), 0, CanopySamples);
-            int end = Math.Clamp(CanopySampleIndex(polygon.MaxY), 0, CanopySamples);
-            foreach (Vector2[] ring in polygon.Rings)
+            bool swampPass = pass == 0;
+            foreach (ForestPolygon polygon in tile.Polygons)
             {
-                for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
+                if (polygon.IsSwamp != swampPass)
+                    continue;
+                int first = Math.Clamp(CanopySampleIndex(polygon.MinY), 0, CanopySamples);
+                int end = Math.Clamp(CanopySampleIndex(polygon.MaxY), 0, CanopySamples);
+                foreach (Vector2[] ring in polygon.Rings)
                 {
-                    Vector2 a = ring[j], b = ring[i];
-                    if (a.Y > b.Y)
-                        (a, b) = (b, a);
-                    int lo = Math.Max(first, CanopySampleIndex(a.Y));
-                    int hi = Math.Min(end, CanopySampleIndex(b.Y));
-                    if (lo >= hi)
-                        continue;
-                    double slope = (double)(b.X - a.X) / (b.Y - a.Y);
-                    for (int row = lo; row < hi; row++)
+                    for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
                     {
-                        double y = (row + 0.5) * CanopySampleMeters;
-                        (crossings[row] ??= new List<double>())
-                            .Add(a.X + (y - a.Y) * slope);
+                        Vector2 a = ring[j], b = ring[i];
+                        if (a.Y > b.Y)
+                            (a, b) = (b, a);
+                        int lo = Math.Max(first, CanopySampleIndex(a.Y));
+                        int hi = Math.Min(end, CanopySampleIndex(b.Y));
+                        if (lo >= hi)
+                            continue;
+                        double slope = (double)(b.X - a.X) / (b.Y - a.Y);
+                        for (int row = lo; row < hi; row++)
+                        {
+                            double y = (row + 0.5) * CanopySampleMeters;
+                            (crossings[row] ??= new List<double>())
+                                .Add(a.X + (y - a.Y) * slope);
+                        }
                     }
                 }
-            }
 
-            // Species order: beech, oak, spruce, pine, fir, birch. 0 is uncovered.
-            byte[] w = polygon.Weights;
-            int needles = w[2] + w[3] + w[4];
-            int total = needles + w[0] + w[1] + w[5];
-            byte sample = (byte)(1 + (total > 0 ? (needles * 254 + total / 2) / total : 127));
-            for (int row = first; row < end; row++)
-            {
-                if (crossings[row] is not { Count: > 0 } xs)
-                    continue;
-                xs.Sort();
-                for (int i = 1; i < xs.Count; i += 2)
+                // Species order: beech, oak, spruce, pine, fir, birch. 0 is uncovered.
+                byte[] w = polygon.Weights;
+                int needles = w[2] + w[3] + w[4];
+                int total = needles + w[0] + w[1] + w[5];
+                byte sample = (byte)(1 + (total > 0 ? (needles * 254 + total / 2) / total : 127));
+                byte sampleWeight = swampPass ? (byte)1 : (byte)2;
+                for (int row = first; row < end; row++)
                 {
-                    int left = Math.Clamp(CanopySampleIndex(xs[i - 1]), 0, CanopySamples);
-                    int right = Math.Clamp(CanopySampleIndex(xs[i]), 0, CanopySamples);
-                    samples.AsSpan(row * CanopySamples + left, right - left).Fill(sample);
+                    if (crossings[row] is not { Count: > 0 } xs)
+                        continue;
+                    xs.Sort();
+                    for (int i = 1; i < xs.Count; i += 2)
+                    {
+                        int left = Math.Clamp(CanopySampleIndex(xs[i - 1]), 0, CanopySamples);
+                        int right = Math.Clamp(CanopySampleIndex(xs[i]), 0, CanopySamples);
+                        samples.AsSpan(row * CanopySamples + left, right - left).Fill(sample);
+                        weights.AsSpan(row * CanopySamples + left, right - left).Fill(sampleWeight);
+                    }
+                    xs.Clear();
                 }
-                xs.Clear();
             }
         }
 
@@ -752,13 +769,16 @@ public sealed partial class ForestStreamer : Node3D
             for (int x = 0; x < CanopyPixels; x++)
             {
                 int src = y * 2 * CanopySamples + x * 2;
-                int a = samples[src], b = samples[src + 1];
-                int c = samples[src + CanopySamples], d = samples[src + CanopySamples + 1];
-                int count = (a != 0 ? 1 : 0) + (b != 0 ? 1 : 0)
-                    + (c != 0 ? 1 : 0) + (d != 0 ? 1 : 0);
+                int wa = weights[src], wb = weights[src + 1];
+                int wc = weights[src + CanopySamples], wd = weights[src + CanopySamples + 1];
+                int wSum = wa + wb + wc + wd;
                 int dst = (y * CanopyPixels + x) * 2;
-                data[dst] = (byte)((count * 255 + 2) / 4);
-                data[dst + 1] = (byte)((a + b + c + d - count + 2) / 4);
+                data[dst] = (byte)((wSum * 255 + 4) / 8);
+                int nSum = (wa > 0 ? (samples[src] - 1) * wa : 0)
+                    + (wb > 0 ? (samples[src + 1] - 1) * wb : 0)
+                    + (wc > 0 ? (samples[src + CanopySamples] - 1) * wc : 0)
+                    + (wd > 0 ? (samples[src + CanopySamples + 1] - 1) * wd : 0);
+                data[dst + 1] = (byte)((nSum + 4) / 8);
             }
         }
         return data;
@@ -1081,6 +1101,19 @@ public sealed partial class ForestStreamer : Node3D
                     continue;
                 }
 
+                if (polygon.IsSwamp
+                    && ForestSwampRules.ShouldSkipForSwampDensity(
+                        Hash(tile.X, tile.Y, job.PolygonIndex, gridX, gridY,
+                            ForestSwampRules.DensitySalt)))
+                {
+                    if ((++budgetCounter & 3) == 0 && Exceeded(start))
+                    {
+                        return;
+                    }
+
+                    continue;
+                }
+
                 int lod = distance <= NearLodSplit ? 0 : 1;
                 int species = PickSpecies(polygon,
                     Hash(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 3));
@@ -1097,6 +1130,10 @@ public sealed partial class ForestStreamer : Node3D
 
                 float scale = 0.92f + 0.52f
                     * HashRange(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 4);
+                if (polygon.IsSwamp)
+                {
+                    scale *= ForestSwampRules.ScaleFactor;
+                }
                 float yaw = Mathf.Tau
                     * HashRange(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 5);
                 float ground = (float)_map.HeightAt(east, north);
@@ -1266,8 +1303,23 @@ public sealed partial class ForestStreamer : Node3D
                 continue;
             }
 
-            int species = MidSpecies(tile.LeafAt(cell),
-                Hash(tile.X, tile.Y, cell, 0, 0, 13));
+            bool isSwampCell = tile.IsSwampCell(cell);
+            if (isSwampCell
+                && ForestSwampRules.ShouldSkipForSwampDensity(
+                    Hash(tile.X, tile.Y, cell, 0, 0, ForestSwampRules.DensitySalt)))
+            {
+                if ((++budgetCounter & 4095) == 0 && Exceeded(start))
+                {
+                    return;
+                }
+
+                continue;
+            }
+
+            uint speciesHash = Hash(tile.X, tile.Y, cell, 0, 0, 13);
+            int species = isSwampCell
+                ? ForestSwampRules.MidSwampSpecies(tile.LeafAt(cell), speciesHash)
+                : MidSpecies(tile.LeafAt(cell), speciesHash);
             List<Instance> list = job.Lists[species];
             if (list.Count >= _midLayers[species].Capacity)
             {
@@ -1281,6 +1333,10 @@ public sealed partial class ForestStreamer : Node3D
 
             float scale = 0.85f + 0.30f
                 * HashRange(tile.X, tile.Y, cell, 0, 0, 14);
+            if (isSwampCell)
+            {
+                scale *= ForestSwampRules.ScaleFactor;
+            }
             float yaw = Mathf.Tau * HashRange(tile.X, tile.Y, cell, 0, 0, 15);
             float ground = (float)_map.HeightAt(east, north);
             var basis = Basis.Identity.Rotated(Vector3.Up, yaw)
@@ -1486,6 +1542,18 @@ public sealed partial class ForestStreamer : Node3D
             offset += 4;
             tile.LeafCells = new byte[leafLength];
             Array.Copy(data, offset, tile.LeafCells, 0, leafLength);
+            offset += leafLength;
+            if (ForestSwampRules.TryReadSwampExtension(
+                    data, offset, count, coverageLength,
+                    out bool[] polySwamp, out byte[] swampCells))
+            {
+                for (int i = 0; i < tile.Polygons.Length && i < polySwamp.Length; i++)
+                {
+                    tile.Polygons[i].IsSwamp = polySwamp[i];
+                }
+
+                tile.SwampCells = swampCells;
+            }
             return tile;
         }
         catch

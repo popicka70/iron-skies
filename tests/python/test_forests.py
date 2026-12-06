@@ -256,6 +256,117 @@ class ForestTileTests(unittest.TestCase):
         # tiles (~20-24 km) so coarse canopy height cannot bury buildings or rivers.
         self.assertGreaterEqual(gate_m, 21000.0)
 
+    def test_swamp_tag_filter_includes_swamp_and_excludes_treeless_wetlands(self) -> None:
+        # Included: upland woodland and wooded swamps.
+        self.assertEqual(bf.classify_forest_tags({"natural": "wood"}), (True, False))
+        self.assertEqual(bf.classify_forest_tags({"landuse": "forest"}), (True, False))
+        self.assertEqual(
+            bf.classify_forest_tags({"natural": "wetland", "wetland": "swamp"}),
+            (True, True))
+        # Same-object overlap (wood/forest + wetland=swamp): counted once as upland.
+        self.assertEqual(
+            bf.classify_forest_tags({"natural": "wood", "wetland": "swamp"}),
+            (True, False))
+        self.assertEqual(
+            bf.classify_forest_tags({"landuse": "forest", "natural": "wetland", "wetland": "swamp"}),
+            (True, False))
+        # Excluded: treeless wetland classes, untagged wetland, and mangrove.
+        for excluded in (
+            {"natural": "wetland"},
+            {"natural": "wetland", "wetland": "bog"},
+            {"natural": "wetland", "wetland": "marsh"},
+            {"natural": "wetland", "wetland": "reedbed"},
+            {"natural": "wetland", "wetland": "wet_meadow"},
+            {"natural": "wetland", "wetland": "fen"},
+            {"natural": "wetland", "wetland": "saltmarsh"},
+            {"natural": "wetland", "wetland": "mangrove"},
+            {"natural": "wetland", "wetland": "tidalflat"},
+        ):
+            self.assertEqual(bf.classify_forest_tags(excluded), (False, False), msg=str(excluded))
+
+    def test_swamp_leaf_and_species_rules(self) -> None:
+        cfg = bf.load_config()
+        cont = bf.RegionSpec(None, cfg["climate"]["continental_lowland"],
+                             cfg["species_names"], climate_name="continental_lowland",
+                             swamp_mix=cfg["swamp"])
+        boreal = bf.RegionSpec(None, cfg["climate"]["boreal"],
+                               cfg["species_names"], climate_name="boreal",
+                               swamp_mix=cfg["swamp"])
+        # Untagged lowland swamp -> broadleaved (birch/oak, no beech/fir), never conifer even high.
+        self.assertEqual(bf.leaf_from({"natural": "wetland", "wetland": "swamp"}, cont, 140.0, is_swamp=True), 0)
+        self.assertEqual(bf.leaf_from({"natural": "wetland", "wetland": "swamp"}, cont, 850.0, is_swamp=True), 2)
+        self.assertEqual(bf.leaf_from({"natural": "wetland", "wetland": "swamp"}, boreal, 100.0, is_swamp=True), 2)
+        # Conifer swamp only when leaf_type explicitly says needleleaved/coniferous.
+        self.assertEqual(
+            bf.leaf_from({"natural": "wetland", "wetland": "swamp", "leaf_type": "needleleaved"},
+                         cont, 140.0, is_swamp=True), 1)
+        w_broad = bf.species_weights({"natural": "wetland", "wetland": "swamp"}, cont, 140.0, is_swamp=True)
+        self.assertEqual(w_broad[bf.SPECIES_INDEX["beech"]], 0)
+        self.assertEqual(w_broad[bf.SPECIES_INDEX["fir"]], 0)
+        self.assertGreater(w_broad[bf.SPECIES_INDEX["birch"]], w_broad[bf.SPECIES_INDEX["oak"]])
+        # Swamp canopy height is lower than upland forest of the same species.
+        self.assertLess(bf.height_for(w_broad, is_swamp=True), bf.height_for(w_broad, is_swamp=False))
+
+    def test_swamp_spatial_overlap_with_wood_is_subtracted(self) -> None:
+        from shapely import STRtree
+        from shapely.geometry import box
+
+        wood = box(0, 0, 1000, 1000)       # 1.0 km2 upland wood
+        swamp = box(500, 0, 1500, 1000)    # 1.0 km2 swamp, half overlapping wood
+        upland = [wood]
+        net = bf.subtract_wood_overlap(swamp, upland, STRtree(upland))
+        # Only the non-overlapping 0.5 km2 remains as swamp (zero double density).
+        self.assertAlmostEqual(net.area, 500_000.0, delta=1.0)
+        self.assertTrue(net.intersection(wood).area < 1.0)
+
+        # Fully contained swamp inside wood disappears completely.
+        inner_swamp = box(100, 100, 400, 400)
+        net_inner = bf.subtract_wood_overlap(inner_swamp, upland, STRtree(upland))
+        self.assertTrue(net_inner.is_empty)
+
+    def test_swamp_tile_extension_roundtrip_and_absent_off(self) -> None:
+        upland = bf.Piece(osm_id=10, leaf=0, weights=(0, 255, 0, 0, 0, 0),
+                          rings=[square(1000, 1000, 1600)], height=190, swamp=False)
+        swamp = bf.Piece(osm_id=20, leaf=0, weights=(0, 77, 0, 0, 0, 178),
+                         rings=[square(4000, 4000, 1600)], height=105, swamp=True)
+        # Upland-only tile emits no SWP1 extension (backward compatible, absent=off).
+        upland_blob = bf.encode_tile([upland])
+        upland_dec = bf.decode_tile(upland_blob)
+        self.assertIsNone(upland_dec["swamp_cells"])
+        self.assertFalse(upland_dec["pieces"][0]["swamp"])
+
+        # Mixed upland + swamp tile roundtrips SWP1 flags and swamp cell mask.
+        mixed_blob = bf.encode_tile([upland, swamp])
+        mixed_dec = bf.decode_tile(mixed_blob)
+        self.assertFalse(mixed_dec["pieces"][0]["swamp"])
+        self.assertTrue(mixed_dec["pieces"][1]["swamp"])
+        self.assertIsNotNone(mixed_dec["swamp_cells"])
+        # Cell inside upland is covered & not swamp; cell inside swamp is covered & swamp.
+        self.assertEqual(int(mixed_dec["coverage"][100, 100]), 1)
+        self.assertEqual(int(mixed_dec["swamp_cells"][100, 100]), 0)
+        self.assertEqual(int(mixed_dec["coverage"][300, 300]), 1)
+        self.assertEqual(int(mixed_dec["swamp_cells"][300, 300]), 1)
+
+        # Coarse canopy accumulation weights swamp cells at half density & lower height.
+        cov_u = np.zeros((4096, 4096), dtype=np.float32)
+        h_u = np.zeros_like(cov_u)
+        c_u = np.zeros_like(cov_u)
+        cov_s = np.zeros((4096, 4096), dtype=np.float32)
+        h_s = np.zeros_like(cov_s)
+        c_s = np.zeros_like(cov_s)
+        swamp_only_dec = bf.decode_tile(bf.encode_tile([swamp]))
+        bf._accumulate_canopy_tile(
+            cov_u, h_u, c_u, 0, 0, swamp_only_dec["coverage"], swamp_only_dec["leaf_cells"],
+            -bf.EUROPE_HALF_M, bf.EUROPE_HALF_M, 2 * bf.EUROPE_HALF_M, 2 * bf.EUROPE_HALF_M,
+            swamp_cells=None)
+        bf._accumulate_canopy_tile(
+            cov_s, h_s, c_s, 0, 0, swamp_only_dec["coverage"], swamp_only_dec["leaf_cells"],
+            -bf.EUROPE_HALF_M, bf.EUROPE_HALF_M, 2 * bf.EUROPE_HALF_M, 2 * bf.EUROPE_HALF_M,
+            swamp_cells=swamp_only_dec["swamp_cells"])
+        self.assertAlmostEqual(float(cov_s.sum()), 0.5 * float(cov_u.sum()), places=2)
+        nz = cov_s > 0
+        self.assertLess(float((h_s[nz] / cov_s[nz]).mean()), float((h_u[nz] / cov_u[nz]).mean()))
+
 
 if __name__ == "__main__":
     unittest.main()

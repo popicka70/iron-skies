@@ -249,4 +249,49 @@ public sealed class ForestCanopyTests
             Assert.InRange(rMain, -0.03, 0.03);
         }
     }
+
+    [Fact]
+    public void SwampExtensionAbsentStaysOffAndPresentDecodesFlagsAndCells()
+    {
+        // Legacy tile buffer with no trailing SWP1 bytes: absent = off.
+        byte[] legacy = new byte[] { 1, 2, 3, 4 };
+        Assert.False(ForestSwampRules.TryReadSwampExtension(
+            legacy, offset: 4, polygonCount: 3, expectedCellBytes: 2,
+            out bool[] legacyFlags, out byte[] legacyCells));
+        Assert.Empty(legacyFlags);
+        Assert.Empty(legacyCells);
+
+        // Buffer with valid trailing SWP1 block: 3 polygons (false, true, true) and 2 cell bytes.
+        using var ms = new System.IO.MemoryStream();
+        ms.Write(new byte[] { 0xAA, 0xBB }); // prefix simulating end of LeafCells
+        int extOffset = (int)ms.Length;
+        ms.Write("SWP1"u8);
+        ms.Write(BitConverter.GetBytes(1));          // polyFlagsLen = 1
+        ms.WriteByte(0b0110_0000);                   // poly 0=false, 1=true, 2=true
+        ms.Write(BitConverter.GetBytes(2));          // cellLen = 2
+        ms.Write(new byte[] { 0b1000_0001, 0b0010_0000 });
+        byte[] buf = ms.ToArray();
+
+        Assert.True(ForestSwampRules.TryReadSwampExtension(
+            buf, extOffset, polygonCount: 3, expectedCellBytes: 2,
+            out bool[] flags, out byte[] cells));
+        Assert.Equal(new[] { false, true, true }, flags);
+        Assert.Equal(new byte[] { 0b1000_0001, 0b0010_0000 }, cells);
+
+        // Density thinning keeps ~50 % and mid swamp broadleaf omits beech/fir.
+        int kept = 0;
+        for (int i = 0; i < 4096; i++)
+        {
+            uint h = ForestMidThinning.CellHash(130, 50, i & 63, i >> 6, ForestSwampRules.DensitySalt);
+            if (!ForestSwampRules.ShouldSkipForSwampDensity(h))
+            {
+                kept++;
+            }
+
+            int sp = ForestSwampRules.MidSwampSpecies(0, h);
+            Assert.True(sp == 5 || sp == 1, $"broadleaf swamp should be birch(5) or oak(1), got {sp}");
+        }
+
+        Assert.InRange(kept / 4096.0, 0.46, 0.54);
+    }
 }
