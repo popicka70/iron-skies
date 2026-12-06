@@ -153,14 +153,15 @@ keep_name_contains = ["Arsenal", "Chantier", "Dock", "Gare", "Moulin", "Entrepô
 #   1.377 E, 4.4 km east and outside the circle.
 # * Moliets-Plage (43.8530 N, -1.3934 E): the post-war beach resort; the old
 #   Moliets-et-Maa village is inland at 1.359 E, 3.2 km east.
-# * Oradour-sur-Glane new village (45.9320 N, 1.0320 E): the 1947-53
-#   reconstruction beside the preserved ruin at 45.9295 N, 1.0386 E (the
+# * Oradour-sur-Glane new village (45.93124 N, 1.03241 E, the 1947-53 Mairie):
+#   the reconstruction beside the preserved ruin at 45.9295 N, 1.0386 E (the
 #   "Le Village Martyr" battlefield, OSM way 41826131, `historic=battlefield`
 #   + `ruins=yes`; the individual ruined houses carry `historic=ruins` and
-#   `ruins=building`). The ruin lies just inside the circle and is protected by
-#   `[keep]` before this rule, so only the new village's undated houses and the
-#   post-war street grid drop; the post-war Mairie/Salle are ordinary civic
-#   buildings and drop with them, while the C20 Église Saint-Martin is in
+#   `ruins=building`). The circle is 450 m, not 600 m: at 600 m it reached the
+#   ruin centre 583 m away and dropped its untagged outbuildings and the
+#   eastern new-village edge. 450 m covers the Mairie, the church, the school
+#   and the Salle Lapuelle while leaving the ruin clear; the tagged ruins are
+#   kept by `[keep]` anyway. The C20 Église Saint-Martin is in
 #   `[keep] building=church` and survives as a stand-in (the same choice as the
 #   bombed city cores; there is no ruin rule except the preserved village).
 [[drop.post_war_estates.site]]
@@ -235,10 +236,25 @@ keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Oradour-sur-Glane new village"
-lat = 45.9320
-lon = 1.0320
-radius_m = 600
+lat = 45.93124
+lon = 1.03241
+radius_m = 450
 keep_core_m = 0
+
+# The preserved ruined village is a keep-only site. The new-village circle's
+# eastern edge overlaps the ruin, and several ruined outbuildings and garden
+# walls carry only `building=yes` with no `historic`/`ruins` tag, so `[keep]`
+# cannot protect them. With radius = keep_core_m every footprint and street in
+# the old village survives; `fill = false` keeps the fill pass out of it. The
+# distance to the new-village circle is 583 m, so the two cores do not
+# contradict each other.
+[[drop.post_war_estates.site]]
+name = "Oradour-sur-Glane ruined village (keep)"
+lat = 45.9294963
+lon = 1.0385935
+radius_m = 300
+keep_core_m = 300
+fill = false
 
 [drop.post_war_airports]
 # Airports whose post-war terminal/hangar tags are modern (R04's mechanism).
