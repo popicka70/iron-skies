@@ -902,8 +902,11 @@ are the real-scale v0 self-review views at `<id>-model.jpg`.
 
 ### Belarus: R30 (1944)
 
-Four authored landmarks for `belarus-1944` (R30), on the same pipeline as
-the Czech, Hungary/Slovakia and Finland batches. The batch has no single
+Four authored landmarks of the Belarus batch (R30), on the same pipeline as
+the Czech, Hungary/Slovakia and Finland batches. Three are placed by
+`belarus-1944` (Mir, Nesvizh, Grodno); Brest Fortress moves to
+`poland-east-1944` in round 2 because its centre falls in the Polish
+ownership area (see its subsection). The batch has no single
 OSM object per landmark, so the placement rectangles are authored in the
 toml (`source = "manual"`): the pinned Belarus extract
 (`belarus-261204.osm.pbf`) supplies tower ways and building rings where
@@ -1043,8 +1046,14 @@ of the union of the gate ring, the east arm of the south sector, the ruined
 south sector and the south-east sector buffered by the 12 m barracks depth:
 475.831 × 110.668 m, heading 76.26°, centred (52.081709, 23.657377). The
 model traces those OSM polylines as roofless shells; the ground-coloured
-apron is the citadel-island ground (parade ground inside the segment, earth
-escarpment slopes outside), at grade.
+apron and the courtyard slab are the citadel-island ground (parade ground
+inside the segment, earth escarpment slopes outside), sunk below the
+sampled grade in round 2 so they fill the plan but never read as slabs from
+the air. Ownership: the centre falls inside the poland-east-1944 Geofabrik
+outline and outside the belarus-1944 one, so under the extracts rule
+`write_landmarks` emits the entry from `theatres/poland-east-1944/
+landmarks.toml` (verified with `region_entries`/`owns_point`; round 2 moved
+it out of the belarus toml, where it was silently skipped).
 
 1944 state: a ruin. Evidence chain: (a) the June 1941 siege burned and
 gutted the garrison quarters and damaged the Kholm Gate (the fortress was
@@ -1057,11 +1066,15 @@ brick ruin walls with grey stone plinths and jagged tops; (d) the PD 2023
 Belarusian stamp shows the Kholm Gate massing — red brick, arched passage
 with a pale surround, crenellated parapet and two round crenellated corner
 turrets — which the model keeps with the north-east turret and part of the
-parapet shot away, per the brief's 1944 damage state.
+parapet shot away, per the brief's 1944 damage state. Round 2 darkens the
+shell brick from the pale round-1 value to the Uspenski-fix dark
+brownish-red (.36, .15, .11) — the CC BY 3.0 2015 photograph's bare red
+brick — keeps the two-storey window voids and strengthens the gate-turret
+crenellations to 1.2 m merlons.
 
 Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
-1,962 / 738 / 658 triangles, 188,820 bytes, no textures, plan IoU 1.0 (the
-citadel-ground apron fills the rectangle), mesh centroid delta
+1,962 / 738 / 658 triangles, 188,768 bytes, no textures, plan IoU 1.0 (the
+sunk citadel-ground apron fills the rectangle), mesh centroid delta
 (0.000, −0.001) m; base-to-apex −3.0 → 14.0 m (turret crenellation).
 
 Shape/colour photographs consulted (per-file list below):

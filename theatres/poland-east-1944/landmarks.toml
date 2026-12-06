@@ -55,3 +55,31 @@ height_m = 18 # Roof ridge over the main range.
 model = "wilanow-palace"
 model_heading_deg = 337.6 # +X towards the garden front.
 replace_generic = true # The ring is the palace range; the park is separate.
+
+[[landmark]]
+id = "brest-fortress"
+name = "Brest Fortress — Kholm Gate and barracks ring"
+kind = "castle"
+source = "manual"
+# 1944 ruin: the June 1941 siege gutted the two-storey red-brick ring
+# barracks and damaged the Kholm Gate; the shells stood as ruins and were
+# kept so (open-licence site photographs in docs/art/landmark-references.md
+# R30). The brief scopes the model to the gate plus the ring segment around
+# it: the east arm of the south sector (way/321923925), the ruined south
+# sector (way/540236004), the south-east sector (way/321924214) and the gate
+# house (way/363159726), all from the pinned Belarus extract. The rectangle
+# is the min-area rect of the union of those polylines buffered by the 12 m
+# barracks depth, centred on the rect centre; the model's ground apron and
+# courtyard are sunk below the sampled grade (round 2).
+# Ownership: the centre (52.081709, 23.657377) falls inside the
+# poland-east-1944 Geofabrik Poland outline and outside the belarus-1944
+# one, so under the extracts rule write_landmarks emits it here, not in
+# belarus-1944 (verified with region_entries/owns_point, round 2).
+lat = 52.081709
+lon = 23.657377
+heading_deg = 76.26 # +X east-north-east along the ring segment.
+length_m = 475.831
+width_m = 110.668
+height_m = 14.0 # turret crenellation apex above the sampled grade.
+model = "brest-fortress"
+model_heading_deg = 76.26 # +X along the ring segment, as authored.

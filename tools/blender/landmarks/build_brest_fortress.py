@@ -9,6 +9,16 @@ roofless brick shells with jagged broken parapets, window voids and stone
 plinths, and the Kholm Gate with its crenellated round turrets, the north-east
 turret and part of the parapet shot away.
 
+Round 2 (orchestrator review of round 1): the round-1 brick read pale
+salmon-grey; the shells are now the dark brownish-red of the Uspenski fix
+(.36, .15, .11) with the two-storey window voids kept, the grey apron and
+courtyard slabs are sunk below the sampled grade so they fill the plan but
+never read as slabs from the air, and the Kholm Gate turrets keep their
+crenellations at a stronger 1.2 m merlon. Ownership: the fortress centre
+cell falls in the poland-east-1944 ownership area (verified with
+region_entries/owns_point), so the toml entry lives in
+theatres/poland-east-1944/landmarks.toml and the bundle emits it there.
+
 Footprint: the brief scopes the model to the gate plus the ring segment
 around it — the east arm of the south sector (way/321923925), the ruined
 south sector (way/540236004), the south-east sector (way/321924214) and the
@@ -169,7 +179,7 @@ def merlons(m, ring_pts, z, h, mat, skip=()):
 
 
 def build(mesh, lod):
-    brick = material("Brest brick", (.56, .27, .21), .95)
+    brick = material("Brest brick", (.36, .15, .11), .95)
     stone = material("Brest plinth", (.55, .53, .50), .95)
     void = material("Window void", (.05, .05, .05), .98, double_sided=True)
     ground = material("Citadel ground", (.38, .43, .25), .97)
@@ -177,9 +187,11 @@ def build(mesh, lod):
                     double_sided=True)
     m = mesh
 
-    # citadel-island apron at grade (parade ground + escarpment slopes)
+    # citadel-island apron sunk below the sampled grade (parade ground +
+    # escarpment slopes): it fills the plan for the fit check but the terrain
+    # hides it, so it never reads as a slab from the air (round 2)
     hx, hy = SIZE[0] / 2, SIZE[1] / 2
-    m.add([(-hx, -hy, .30), (hx, -hy, .30), (hx, hy, .30), (-hx, hy, .30)],
+    m.add([(-hx, -hy, -.5), (hx, -hy, -.5), (hx, hy, -.5), (-hx, hy, -.5)],
           [(0, 1, 2, 3)], ground)
 
     shell(m, ARM, ARM_TOP, brick, stone, void, lod)
@@ -270,7 +282,7 @@ def build(mesh, lod):
             m.add([(p[0], p[1], hgt) for p in ring[::-1]],
                   [tuple(range(8))], brick)
             if lod < 2:
-                merlons(m, ring, hgt, 1.0, brick)
+                merlons(m, ring, hgt, 1.2, brick)
         else:
             # shot-away turret: jagged stump
             jag = [hgt, hgt - 1.8, hgt - 0.6, hgt - 2.6, hgt - 1.2,
@@ -287,11 +299,12 @@ def build(mesh, lod):
         for rx, ry, rw in ((-150.0, 8.0, 5.0), (-10.0, -20.0, 6.0),
                            (30.0, -26.0, 4.0), (205.0, 30.0, 5.0)):
             box(m, rx - rw / 2, ry - rw / 3, rx + rw / 2, ry + rw / 3,
-                .3, 1.6, brick)
+                -.4, 1.6, brick)
 
-    # courtyard paving inside the ring segment (parade ground edge)
-    m.add([(-60.0, -18.0, .34), (70.0, -18.0, .34),
-           (70.0, 30.0, .34), (-60.0, 30.0, .34)],
+    # courtyard paving inside the ring segment (parade ground edge), sunk
+    # with the apron
+    m.add([(-60.0, -18.0, -.3), (70.0, -18.0, -.3),
+           (70.0, 30.0, -.3), (-60.0, 30.0, -.3)],
           [(0, 1, 2, 3)], stone)
 
 
