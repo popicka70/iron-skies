@@ -1,0 +1,1 @@
+See ../README.md: CC0 1.0 (public domain dedication) by CypherBeta; blueprint references were external to the file and not included.

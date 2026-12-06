@@ -216,7 +216,7 @@ are used in the aircraft data; no manual, chart, scan, or photograph is included
 research (not shipped; register and attribution in its `README.md`): Bf 109 G-2 by František
 Němec (CC BY 3.0, Blend Swap blend 16630, mesh only — the original's War Thunder fan skins and
 unattributed blueprints removed) and a Spitfire by KirkJames (CC BY 3.0, Blend Swap blend 14373,
-packed unattributed blueprints removed). Excluded: Blend Swap blend 17571 "Spitfire 1.0" (CC BY-SA 3.0).
+packed unattributed blueprints removed). Also: Spitfires by panko10 (CC BY 4.0) and jimbo45uk (CC BY 3.0), a Mosquito by panko10 (CC BY 4.0), a P-51B base mesh by CypherBeta (CC0) and a rigged P-51 by lp41 (CC BY 3.0) — third-party images stripped. Excluded: Blend Swap blend 17571 "Spitfire 1.0" (CC BY-SA 3.0); Helijah's Ar 234/Me 262/P-38 and the Halifax (CC0/CC BY on the site but GPL FlightGear origin).
 
 ### Explicitly avoided
 
