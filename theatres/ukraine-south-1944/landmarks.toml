@@ -11,3 +11,19 @@ osm = "way/28850133"
 height_m = 17.5 # Main cornice of Fellner & Helmer's 1884-87 Viennese Baroque theatre; flytower reaches 37 m (ventilator 40.5 m).
 model = "odessa-opera"
 model_heading_deg = 161 # +X SSE out the main front portico (ring long edge bears 161.5 deg).
+
+[[landmark]]
+id = "potemkin-stairs"
+name = "Potemkin Stairs and Duc de Richelieu Monument"
+kind = "castle"
+source = "manual"
+# Derived from the 10 pinned OSM flight ways (way/715780224..way/715780242, 139.2 m,
+# grid bearing 26.41 deg) plus the Richelieu statue (way/837004076, 19.3 m up-axis).
+lat = 46.4885181
+lon = 30.7418989
+heading_deg = 26.41
+length_m = 166.0
+width_m = 21.8
+height_m = 24.6 # Published ~24-27 m bluff rise across 10 flights / 192 steps (1837-41, Boffo).
+model = "potemkin-stairs"
+model_heading_deg = 26.41 # +X downhill toward the port.
