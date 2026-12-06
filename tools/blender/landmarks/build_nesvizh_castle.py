@@ -178,11 +178,19 @@ def build(mesh, lod):
     wall = material("Nesvizh walls", (.83, .74, .50), .9)
     trim = material("Nesvizh dressings", (.85, .83, .77), .88,
                     double_sided=True)
-    roof = material("Nesvizh roofs", (.33, .14, .10), .8, double_sided=True)
+    # Round 3: (.33,.14,.10) read salmon-pink in game (the same linear-albedo
+    # lift that made the Mir brick salmon); a weathered red-tile roof is a
+    # dark brick red before lighting.
+    roof = material("Nesvizh roofs", (.15, .06, .045), .8, double_sided=True)
     dark = material("Nesvizh helm roofs", (.10, .11, .12), .7)
     void = material("Window void", (.05, .05, .05), .98, double_sided=True)
-    grass = material("Rampart grass", (.36, .43, .24), .97)
-    court = material("Court paving", (.42, .40, .36), .96)
+    # Round 3: (.36,.43,.24) read as a bright pale slab under the game sun;
+    # the apron and ramparts are now a dark grass-earth tone (sRGB
+    # ~.31/.33/.24 before lighting) so they sink into the terrain read.
+    grass = material("Rampart grass", (.08, .085, .05), .97)
+    # Round 3: same lighting lift as the apron; the court paving darkens to a
+    # worn earth-stone instead of a pale slab.
+    court = material("Court paving", (.14, .13, .11), .96)
     m = mesh
 
     line = [(x + CIRCUIT_SHIFT[0], y + CIRCUIT_SHIFT[1])
