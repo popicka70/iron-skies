@@ -1,0 +1,23 @@
+# R30 (spec 0010). Belarus batch: four authored 1944-state landmarks.
+# Period and dimensional references, licences and the footprint-source notes
+# are in docs/art/landmark-references.md; the measured-asset table there lists
+# tris/bytes/fit per model.
+
+[[landmark]]
+id = "mir-castle"
+name = "Mir Castle"
+kind = "castle"
+source = "manual"
+# No OSM object covers the whole castle: the grounds are fragmented
+# landuse=grass patches and way/229530954 traces only inner court lines, so
+# the footprint is a manual rectangle fitted to the model plan (the five OSM
+# tower ways 229530949-52/55 give the centres and radii the model is built
+# from; mir_frame.py fits them).
+lat = 53.451202
+lon = 26.472922
+heading_deg = 100.86 # length axis along the north wall (NW->NE bears 100.6).
+length_m = 83.213
+width_m = 75.818
+height_m = 30.0 # gate-tower tent apex; corner tents reach 27.5 m.
+model = "mir-castle"
+model_heading_deg = 100.86 # +X along the north wall, as the plan is authored.

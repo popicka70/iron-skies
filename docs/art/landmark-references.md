@@ -899,3 +899,65 @@ are the real-scale v0 self-review views at `<id>-model.jpg`.
 | Uspenski Cathedral | [From the SW over the harbour](../media/structures/uspenski-cathedral.jpg): the brick nave with its green tent roofs, central cupola and gilded domes stands on the Katajanokka headland with the market square empty in front; the portico columns and corner turrets read. Honest flaws: the sun washes the brick to a pale salmon against the photographs' red brick, and the bell tower (a separate OSM object, not modelled) leaves the skyline one accent short. |
 | Turku Castle (1944 ruin) | [From the SW over the Aura](../media/structures/turku-castle.jpg): the roofless pale-stone shell with its open courts, window voids and standing gables sits on the harbour headland with the river on the right and the town behind; the ruin reads as an unroofed ring of walls, which is the 1944 state. Honest flaws: the foreground is bare 1944 ground (the town fabric stops short of the shore) and the round-tower shell reads as a plain cylinder at this range. |
 | Olavinlinna | [Across Kyrönsalmi from the north](../media/structures/olavinlinna.jpg): the pale granite curtain with the three verdigris-coned round towers, the church spire and the yard ranges stand on the rock island with the town on the right shore; the wall walk and the tower cones carry the skyline. Honest flaws: the island rock shelf reads as a flat pale ring at this light, and the smoothed curtain loses the mapped ring's south-face jags (deliberate — see the fit note above). |
+
+### Belarus: R30 (1944)
+
+Four authored landmarks for `belarus-1944` (R30), on the same pipeline as
+the Czech, Hungary/Slovakia and Finland batches. The batch has no single
+OSM object per landmark, so the placement rectangles are authored in the
+toml (`source = "manual"`): the pinned Belarus extract
+(`belarus-261204.osm.pbf`) supplies tower ways and building rings where
+they exist, and the builders author the 1944 fabric around them. 1944
+state per landmark is documented below with its evidence chain; all shape
+and colour checks use CC0, CC BY or public-domain photographs (per-file
+lists at the end of each subsection), none embedded.
+
+#### Mir Castle (partially roofless, 1944)
+
+Footprint source: no OSM object covers the whole castle. A 200 m tag scan
+of the pinned PBF found only fragmented `landuse=grass` park patches, the
+five tower ways (`way/229530949`–`229530952`, `229530955`) and
+`way/229530954`, which traces the *inner court wall lines*, not the palace
+building (verified against the tower ring positions — it joins their inner
+faces). The toml therefore carries a manual rectangle fitted to the model
+plan (53.451202, 26.472922; heading 100.86°; 83.213 × 75.818 m, the
+oriented bbox of the tower-centre pentagon with the NW→NE north wall at
+100.6° and SW→SE south wall at 101.1°). The five OSM tower ways give the
+centres and radii the model is built from (shapely circle fits about the
+way centroids: r 5.75–6.46 m).
+
+1944 state: the masonry stands complete but the castle was long neglected.
+Evidence chain: (a) the PD IS PAN photographs of 1901–39 (table below)
+show the five tower tents standing and the palace wing roofed before the
+war; (b) Michał Świętopełk-Mirski's 1922–38 restoration repaired the east
+palace wing and two towers (mirzamak.by); (c) after July 1944 the few
+returned residents occupied only the rooms fit for habitation, until the
+last family left in 1962; (d) the 1971 conservation covered the walls only
+and the 1978 restoration decision implies the palace roofs had to be
+reconstructed from archival images — i.e. they were gone. Chosen state:
+curtain walls and five towers intact with their dark tent roofs, palace
+wings as roofless masonry shells with open window rows, at the castle's
+earth rampart grade. Colour: white/warm plaster and dark red-brown tents,
+compromise between the PD photograph greys and the OSM `roof:colour=#c04100`
+tag; window voids dark.
+
+Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
+2,783 / 2,313 / 423 triangles, 303,412 bytes, no textures, plan IoU
+0.9109 (the low corner quadrants of the rectangle are filled by the
+ground-coloured rampart berm at grade, historically the 16th-century
+earthworks with corner bastions), mesh centroid delta (+0.326, −0.365) m.
+
+Shape/colour photographs consulted (all Public domain, IS PAN, Wikimedia
+Commons; per-file list below):
+
+| File | Licence |
+| --- | --- |
+| `Mirski zamak, Brama (1939).jpg` (IS PAN) | Public domain |
+| `Mirski zamak (1919-39).jpg` (IS PAN) | Public domain |
+| `Mir, Miranka (1901-39).jpg` (IS PAN) | Public domain |
+
+Consulted and excluded by licence: the majority of recent Mir photographs
+on Wikimedia Commons (multiple CC BY-SA 4.0 sets and a CC BY-SA 3.0 PL
+set) — consulted for orientation checks only, no shape or colour copied
+from them; the modern restoration photographs are also post-2010 roofs and
+would not represent the 1944 state.
