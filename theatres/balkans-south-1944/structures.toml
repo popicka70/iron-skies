@@ -1,0 +1,124 @@
+# World structures inputs for balkans-south-1944 (spec 0010 region R28).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# R28 is the southern Balkans in June 1944: Bulgaria (Sofia, Plovdiv, Varna,
+# Burgas, the Danube plain south of 43.5 N), Serbia south of 43.5 N (Niš and
+# the Morava valley), North Macedonia (Skopje, Ohrid, Bitola), Kosovo
+# (Priština, Prizren, Peć), Albania (Tirana, Durrës, Shkodër, Elbasan, Korçë,
+# Gjirokastër, Berat, Vlorë) and Montenegro (Podgorica, Cetinje, Kotor, Nikšić,
+# the Adriatic coast). The 1944 targets and bases are here: the Sofia marshalling
+# yards and Vrazhdebna airfield, Plovdiv, the Varna and Burgas ports, the Ploiești
+# oil-campaign diversion fields of Bulgaria, Niš and its rail yards, Skopje's
+# Čaršija and fortress, the Italian-built Tirana boulevards and Durrës port, and
+# the Adriatic ports of Kotor and Shkodër.
+#
+# Beyond the old +/-2,000 km square: Sofia is local east ~2,010 km and the
+# eastern Bulgarian coast reaches ~2,320 km, so the region keeps the shared
+# extended zone-30 grid and origin but reads elevations from the geodetic GLO-90
+# catalog (`height_source = "geodetic"`); it is authored for the globe
+# (`--globe`) only. The geodetic catalog covers lon -14..42 / lat 32..64 with no
+# gap over the region (see the R28 Notes).
+#
+# Extracts: six Geofabrik country extracts, in this order. `ownership =
+# "extracts"` keeps only objects inside bounds_m and inside one of the six
+# outlines. R17 `balkans-romania-1944` already owns Serbia and Bulgaria north of
+# 43.5 N (its `ownership_clip_deg` is 20.0-27.0 E / 43.5-46.5 N and its extract
+# list includes both countries) and R25 `yugoslavia-nw-1944` owns Bosnia and
+# Croatia. The UTM envelope of this region reaches far north (grid convergence
+# at 28.7 E), so `ownership_clip_deg` clips the whole ownership area to the
+# geographic target and, explicitly, to south of 43.5 N: Serbia and Bulgaria are
+# taken only south of R17's clip, so no object can be emitted twice. Greece is
+# R26's extract, Romania R17's, and Turkey, Bosnia, Croatia, Hungary and Moldova
+# are in no extract of ours; all stay unowned. Montenegro's northernmost tip
+# (43.56 N) is clipped by the same 43.5 N line; Pljevlja (43.36 N) is inside.
+#
+# Architectural region (`balkanski`, derived from R17's `valah`, which is not
+# edited):
+#   * Bulgarian and Macedonian National Revival houses: a stone or whitewashed
+#     ground floor with a timber-framed, whitewashed oriel (chardak) above and a
+#     low-pitch tile roof;
+#   * Ottoman bazaar quarters (Skopje Čaršija, Sarajevo is R25) with mosques,
+#     minarets and low tile or lead domes;
+#   * interwar Sofia stucco blocks in cream/ochre/grey, 4-6 storeys, tile roofs;
+#   * Albanian stone tower-houses (kulla) and the grey stone-slab roofs of
+#     Gjirokastër and Berat, whitewashed Adriatic houses in Durrës/Vlorë;
+#   * Montenegrin stone villages and the Venetian/Kotor old town;
+#   * socialist-era panel estates are the dominant modern mass and are diagnosed
+#     and dropped by circles in era/balkanski.toml; Skopje (1963 earthquake) and
+#     Podgorica (bombed 1943-44, rebuilt as Titograd) are handled there too.
+
+era = "balkanski"                     # tools/mapgen/era/balkanski.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared UTM 30N origin, snapped outward to the 8 km block
+# grid with structures_common.projected_region_bounds(18.4, 39.6, 28.7, 44.3).
+# The geographic target of the row is lat 39.6-44.3 N, lon 18.4-28.7 E; the
+# projected envelope before snapping is east 1,515,735...2,550,621 m and north
+# -846,511...-35,353 m (grid convergence), and the outward snap gives
+# [1512000, -848000, 2552000, -32000] (1,040 x 816 km = 848,640 km2, again sea
+# and foreign land included). structures.toml is the only authority for a
+# region's structure bounds (spec 0010 P2).
+bounds_m = [1512000, -848000, 2552000, -32000]   # west, south, east, north
+tier = "A"
+palette = "balkanski"                 # game/assets/structures/palettes/balkanski.json
+# Ownership follows the Geofabrik outlines of the six extracts inside bounds_m
+# (spec 0010 P7 follow-up), clipped to the geographic target and to south of
+# R17's 43.5 N line so Serbia and Bulgaria cannot be emitted twice.
+ownership = "extracts"
+ownership_clip_deg = [18.4, 39.6, 28.7, 43.5]
+# Sample the GLO-90 geodetic catalog instead of a flat theatre layer (this
+# region is globe-only, beyond the old +/-2,000 km square).
+height_source = "geodetic"
+
+[osm]
+provider = "geofabrik"
+# Bulgaria first (the largest share), then Serbia south of 43.5 N, North
+# Macedonia, Albania, Montenegro and Kosovo. The outlines are disjoint; the
+# order only settles an object that appears in two border extracts (the first
+# occurrence wins), matching the builder's dedupe.
+extracts = ["europe/bulgaria",
+            "europe/serbia",
+            "europe/macedonia",
+            "europe/albania",
+            "europe/montenegro",
+            "europe/kosovo"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[water]
+# Opt-in water-pack inputs for this region (tools/mapgen/build_waterways.py;
+# absent table = the previous behaviour, so every earlier pack is
+# byte-identical). The southern Balkans' large hydro schemes are post-war and
+# their reservoirs are modern water: Iskar (1954), Batak (1959), Dospat (1969),
+# Koprinka (1956), Mavrovo (1957), Fierza (1978), Koman (1986), Vau i Dejës
+# (1971) and Gazivode (1977). `drop_reservoirs` removes every `water=reservoir`
+# area; `exclude_names` catches the ones mapped as `water=lake` (and the
+# generic Bulgarian "Язовир"/"язовир", Macedonian "акумулација" and Serbian
+# "вештачко језеро" names). Lake Ohrid, Lake Prespa and Lake Skadar are natural
+# lakes and are not reservoirs, so they stay either way; they are named in the
+# water report.
+drop_reservoirs = true
+keep_reservoir_names = []
+exclude_names = [
+  # Iskar (1954), Batak (1959), Dospat (1969), Koprinka (1956).
+  "Искър", "Iskar", "Искърско", "Батак", "Batak", "Доспат", "Dospat",
+  "Копринка", "Koprinka",
+  # Mavrovo (1957), Fierza (1978), Koman (1986), Vau i Dejës (1971) and
+  # Gazivode (1977).
+  "Маврово", "Mavrovo", "Фиерза", "Fierza", "Fierzë", "Коман", "Koman",
+  "Вау и Деја", "Vau i Dejës", "Vau i Dejes", "Vau-Dejës", "Газиводе",
+  "Gazivode", "Gazivoda",
+  # Generic reservoir words so an untagged artificial lake is still dropped.
+  "Язовир", "язовир", "акумулација", "Акумулација", "вештачко", "Вештачко",
+  "вештачка", "Вештачка",
+]
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"

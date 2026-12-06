@@ -1,0 +1,529 @@
+# Era rules for southern Finland and the Karelian Isthmus, June 1944
+# (spec 0010 region R29, bundles finland-south-1944 and karelia-isthmus-1944).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Derived from era/nordisk.toml (R15) and era/baltic.toml (R20a); the key
+# structure is identical (TOML 1.0: inline tables stay on one line) and every
+# deviation is commented below. nordisk and baltic are not edited.
+#
+# Playbook §6 (Scandinavia row) and the R29 brief. Finland is the painted
+# timber tradition: board houses in ochre, Falu red, white and pale grey under
+# red tile, dark tile or tin roofs, with the rural red log farmsteads (a low
+# log house and a separate barn) as the countryside's base. Helsinki carries
+# three layers: Engel's neoclassical centre (pale yellow/cream/white stucco,
+# shallow tile/tin), the National-Romantic granite (Jugend) blocks (grey
+# granite and red sandstone, steep tile/slate) and the 1930s functionalist
+# Olympic-era quarter (white/cream/grey render, 5-7 storeys, flat or very
+# shallow roofs). Viipuri mixes the medieval castle and the Art Nouveau stone
+# quarter with Finnish wooden suburbs. One palette carries the range; the
+# seeded variant chooses per record.
+#
+# The 1944 targets are here: Helsinki's Senate Square and South Harbour,
+# Suomenlinna, Malmi airfield, the Olympic Stadium district, Porvoo, Turku
+# castle, Rauma, Hanko, the Kotka/Hamina ports, Lappeenranta fortress, Utti and
+# Immola airfields (Detachment Kuhlmey, June 1944), Viipuri old town, castle and
+# harbour, Tali-Ihantala and the Vuoksi line. Period works, ports, rail yards
+# and airfields use the tag/name escapes below, not a whole-landuse keep.
+#
+# The dominant 1944 problem is post-war Finnish and Soviet fabric: the
+# Helsinki-Vantaa airport (1952), the 1960s-70s Helsinki/Espoo/Turku panel
+# estates (Itäkeskus, Kontula, Tapiola, Pasila, Varissuo), the Vyborg Soviet
+# estates, the Loviisa (1977) and Olkiluoto (1970s) nuclear sites, the
+# Kotka/Hamina container terminals and the post-war motorway interchanges.
+# They are removed by the circles and the generic modern-slab/hall/level rules;
+# the diagnosis in the R29 Notes records before → after per 2 km box and the
+# controls that did not move. The Isthmus villages destroyed in 1944 and rebuilt
+# as Russian settlements are left sparse: no P9 fill is enabled, because the
+# 1975 GHSL mask around them is the post-war settlement, not 1944 evidence.
+
+region = "suomi"               # era key (year-less), spec 0010 region id is finland-south-1944
+year = 1944
+palette = "suomi"              # game/assets/structures/palettes/suomi.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The
+# churches, castles, farms, manors, ports, sawmills and the 1944 works are
+# targets, not clutter.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker", "flak_tower", "hall",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "mineshaft", "headframe", "blast_furnace", "gasometer", "crane",
+]
+military = ["bunker", "flak_tower"]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+# Pinned OSM area ids for a 1944 building whose modern tags do not keep it.
+# Opt-in (absent = off) and must be re-checked on a repin. Empty until the R29
+# diagnosis finds one; the period works carry names and use the name escapes.
+osm_ids = []
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2. The thresholds are
+# R09/R15's; the ship/boat/houseboat classes catch the archipelago marinas and
+# the modern Helsinki harbour hulls that OSM maps as building footprints.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 20             # sheds and kiosks below this are noise from the air
+# The Finnish town stock is 3-5 storeys; Helsinki's functionalist Olympic-era
+# blocks are 5-6, and the period neoclassical/Jugend quarters are 3-5. The
+# diagnosis (R29 Notes) tested a `levels_core` raise to 7 in the Helsinki core:
+# it restored 37 seven-storey footprints but also kept the 2010s Kluuvi
+# shopping centre and Kaisa-talo library, which are not 1944 fabric. The flat
+# 6-storey cap is therefore kept; post-war towers go.
+max_levels = 6
+# Only retail zones drop outright. The rebuilt cores and the period commercial
+# quarters are often `landuse=commercial`; dropping commercial would erase the
+# stand-in cores (the R04 City of London lesson). Period offices are kept and
+# modern ones fall to the area, levels, slab and hall rules.
+landuse = ["retail"]
+# Named period works inside a modern retail/commercial landuse polygon survive
+# the landuse drop (the R13 mechanism). These are the 1944 sawmills, docks,
+# rail yards, power stations, airfields and shipyards; an unnamed post-war shop
+# or office block in the same zone still drops.
+landuse_keep_name_contains = [
+  "Tehdas", "Telakka", "Satama", "Asema", "Mylly", "Saha", "Voimala",
+  "Konepaja", "Ruukki", "Kaivos", "Lentokenttä", "Lentoasema", "Halli",
+  "Makasiini", "Panimo", "Kehräämö", "Verkatehdas", "Paja", "Selluloosa",
+  "Paperitehdas", "Kartonkitehdas", "Tiilitehdas", "Lasitehdas",
+  "Fabrik", "Varv", "Hamn", "Station", "Kvarn", "Såg", "Kraftverk",
+  "Gruva", "Flygfält", "Flygplats",
+]
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining item 5, playbook §5.3).
+# The Finnish 1960s-70s panel estates are long `building=apartments|residential|
+# yes` bars; the period wooden towns and the granite/stucco centre are shorter,
+# so the level-implied branch must not catch them. `core_radius_m` keeps the
+# old town and the inner ring; the estates listed below have their own circles.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war panel block
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+core_radius_m = { city = 2500, town = 500 }
+# Works protection (R13/R19 mechanism). `aeroway` and `railway` keep airfield
+# and rail buildings mapped as long `building=yes` bars; the names keep the
+# 1944 sawmills, docks, works and airfields.
+keep_tags = ["aeroway", "railway"]
+keep_building = ["hangar", "bunker"]
+keep_name_contains = [
+  "Tehdas", "Telakka", "Satama", "Asema", "Mylly", "Saha", "Voimala",
+  "Konepaja", "Ruukki", "Kaivos", "Lentokenttä", "Lentoasema", "Halli",
+  "Makasiini", "Panimo", "Kehräämö", "Verkatehdas", "Paja", "Selluloosa",
+  "Paperitehdas", "Kartonkitehdas", "Tiilitehdas", "Lasitehdas",
+  "Fabrik", "Varv", "Hamn", "Station", "Kvarn", "Såg", "Kraftverk",
+  "Gruva", "Flygfält", "Flygplats",
+]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# The 1944 ports, rail yards, airfields, sawmills, power stations and named
+# works carry a railway/aeroway tag, a port/harbour landuse, `man_made=works`
+# or a period name and are protected by the escapes below. The Kotka/Hamina
+# container terminals are post-war: their container-yard halls are dropped by
+# the estate circles below, not by a blanket port-landuse drop (which would
+# erase the 1944 harbour sheds).
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["aeroway", "railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Tehdas", "Telakka", "Satama", "Asema", "Mylly", "Saha", "Voimala",
+  "Konepaja", "Ruukki", "Kaivos", "Lentokenttä", "Lentoasema", "Halli",
+  "Makasiini", "Panimo", "Kehräämö", "Verkatehdas", "Paja", "Selluloosa",
+  "Paperitehdas", "Kartonkitehdas", "Tiilitehdas", "Lasitehdas",
+  "Fabrik", "Varv", "Hamn", "Station", "Kvarn", "Såg", "Kraftverk",
+  "Gruva", "Flygfält", "Flygplats",
+]
+
+[drop.new_towns]
+# Post-war new towns (R04's mechanism; absent table = off). Finland's post-war
+# expansion is in the estate table below; this table is present and empty to
+# state that no separate new town is listed.
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). The centres are verified against the pinned PBF with a place
+# node / building scan (the brief's coordinates were approximate). The
+# diagnosis keeps the old towns and drops the panel estates. `fill = false`
+# everywhere: the destroyed Isthmus villages are left sparse by design.
+#
+# Helsinki: Itäkeskus, Kontula and the Pasila office district. The 1940s
+# Olympic-era inner city and the old wooden town are outside the circles.
+[[drop.post_war_estates.site]]
+name = "Helsinki Itakeskus"
+fill = false
+lat = 60.21100
+lon = 25.08100
+radius_m = 1300
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Helsinki Kontula"
+fill = false
+lat = 60.23600
+lon = 25.08300
+radius_m = 1200
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Helsinki Pasila"
+fill = false
+lat = 60.20100
+lon = 24.93300
+radius_m = 600
+keep_core_m = 0
+
+# Espoo Tapiola (1950s garden city) and the surrounding post-war Espoo belt.
+[[drop.post_war_estates.site]]
+name = "Espoo Tapiola"
+fill = false
+lat = 60.17600
+lon = 24.80500
+radius_m = 1400
+keep_core_m = 0
+
+# Turku Varissuo (1960s-70s) and the post-war eastern estates.
+[[drop.post_war_estates.site]]
+name = "Turku Varissuo"
+fill = false
+lat = 60.44800
+lon = 22.35800
+radius_m = 1400
+keep_core_m = 0
+
+# Vyborg: the post-1944 Soviet panel estates north-east of the old town. The
+# old town and castle are protected by the core-only entry below, so the circle
+# can cover the estates without erasing Viipuri.
+[[drop.post_war_estates.site]]
+name = "Vyborg Soviet estates"
+fill = false
+lat = 60.70000
+lon = 28.76000
+radius_m = 1200
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Vyborg old town (core only)"
+fill = false
+lat = 60.71200
+lon = 28.72900
+radius_m = 900
+keep_core_m = 900
+
+# Loviisa (1977) and Olkiluoto (1970s) nuclear sites: open islands/fields in
+# 1944. The circles cover the plant buildings and the post-war access roads.
+[[drop.post_war_estates.site]]
+name = "Loviisa nuclear plant"
+fill = false
+lat = 60.37100
+lon = 26.34700
+radius_m = 1500
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Olkiluoto nuclear site"
+fill = false
+lat = 61.23600
+lon = 21.44000
+radius_m = 1500
+keep_core_m = 0
+
+# Kotka Mussalo and Hamina container terminals: post-war deep-water container
+# yards on 1944 harbour/reclaimed ground. The old Kotka (Kantasatama) and
+# Hamina town ports are outside these tight circles and keep their period
+# sheds. Coordinates are the OSM port areas in the pinned extract:
+# `Mussalon konttiterminaali` (way 1003509897, 60.4222,26.9087), `Mussalon
+# satama` (way 182602666, 60.4335,26.9039) and the Container Depot (way
+# 424106957) cluster at ~60.425,26.906; `Hamina-Kotka Haminan satama` (way
+# 336727330, 60.5338,27.1613) is the deep-water terminal 4 km south of Hamina
+# old town. The Kotka circle is deliberately west of the period Haavisto
+# engineering works (kept by [keep] `man_made=works`/name).
+[[drop.post_war_estates.site]]
+name = "Kotka Mussalo container terminal"
+fill = false
+lat = 60.42500
+lon = 26.90600
+radius_m = 1200
+keep_core_m = 0
+[[drop.post_war_estates.site]]
+name = "Hamina container terminal"
+fill = false
+lat = 60.53380
+lon = 27.16130
+radius_m = 1200
+keep_core_m = 0
+
+[drop.post_war_airports]
+# Airports whose terminal/hangar fabric is post-war (R04's mechanism). The 1944
+# fields (Malmi 1936, Utti, Immola, the wartime satellite fields) are not
+# listed, so their period hangars stay. Helsinki-Vantaa opened in 1952; the
+# circle covers the modern terminal and hangars, while the 1944 Malmi field is
+# 11 km away and outside. `keep_name_contains` protects a named pre-war shed.
+aeroway = ["terminal", "hangar"]
+building = ["hangar"]
+keep_name_contains = ["Malmi", "Utti", "Immola", "Härmälä", "Artukainen"]
+[[drop.post_war_airports.site]]
+name = "Helsinki-Vantaa airport"
+lat = 60.31700
+lon = 24.96300
+radius_m = 3000
+[[drop.post_war_airports.site]]
+name = "Turku airport terminal"
+lat = 60.51400
+lon = 22.26200
+radius_m = 1500
+[[drop.post_war_airports.site]]
+name = "Tampere-Pirkkala airport"
+lat = 61.41400
+lon = 23.60400
+radius_m = 1800
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Helsinki, Turku and
+# Tampere still ran trams in 1944 (playbook §5.3); the modern metro is `subway`
+# and stays out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The period Finnish crossings are kept: Helsinki's Pitkäsilta (1910-1912) and
+# the older Kymijoki, Kokemäenjoki and Vuoksi decks. Post-war motorway/dual-
+# carriageway viaducts drop with the road class and dated post-war decks by
+# `start_date`. The undated post-war decks found by the pinned-PBF diagnosis
+# are the 2010s Sompasaari/Kalasamaa waterfront bridges (Aallonhalkoja,
+# Sompasaarenlaituri, Hiekkasilta, Sompasilta, Merihaansilta, Arielinkadun
+# silta, Junonkadun silta) and the 1990s Ruoholahden silta; they carry no
+# start_date and are listed by way id. The man_made=bridge areas with the same
+# names are not drawn as lines and need no id.
+drop_structures = ["cable-stayed", "extradosed"]
+keep = []
+drop = [
+  324488711, 324488712, 725918180, 1152268084, 956664102, 986936382,
+  1004402638, 637973475, 637973481, 205152108, 1103242089, 1103242090,
+]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.10        # playbook §5.2 Scandinavia
+# Playbook §5.2 Scandinavian radii: the rural settlement is sparse, so the rank
+# village/town radii are not widened. The capitals and regional cities get
+# their 19th-century belts by name; the minimum for a named city is 1,500 m so
+# a small historic centre keeps its belt.
+settlement_radius_m = { hamlet = 200, village = 400, town = 800, city = 2000 }
+settlement_radius_names = { "Helsinki" = 5000, Helsingfors = 5000, "Espoo" = 3500, Esbo = 3500, "Vantaa" = 3000, Vanda = 3000, "Turku" = 3000, "Åbo" = 3000, Abo = 3000, "Tampere" = 3000, Tammerfors = 3000, "Lahti" = 2000, "Pori" = 2000, "Björneborg" = 2000, "Kotka" = 1800, "Hamina" = 1200, "Fredrikshamn" = 1200, "Lappeenranta" = 1800, "Villmanstrand" = 1800, "Hämeenlinna" = 1800, Tavastehus = 1800, "Mikkeli" = 1500, "S:t Michel" = 1500, "Porvoo" = 1200, "Borgå" = 1200, "Rauma" = 1200, Raumo = 1200, "Naantali" = 1000, "Nådendal" = 1000, "Hanko" = 1000, "Hangö" = 1000, "Loviisa" = 1000, Lovisa = 1000, "Viipuri" = 2500, Vyborg = 2500, "Sortavala" = 1000, "Priozersk" = 1000, "Käkisalmi" = 800 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# R19's data-driven escapes for the 1944 airfields, sawmills and works outside
+# the 1975 built-up mask. Absent keys = off.
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+keep_name_contains = [
+  "Hangar", "Airfield", "Aerodrome", "Lentokenttä", "Lentoasema",
+  "Flygfält", "Flygplats", "Tehdas", "Saha", "Mylly", "Satama",
+  "Telakka", "Voimala", "Konepaja", "Ruukki", "Kaivos", "Asema",
+  "Fabrik", "Kvarn", "Såg", "Hamn", "Varv", "Kraftverk", "Gruva",
+]
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). The Helsinki/Espoo/Turku conurbations are continuous
+# fabric beyond every `place=city` radius; thresholds are R04's clean
+# separation (0.30 town / 0.50 city); only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 Scandinavian caps: 40/25/15/4 per hectare.
+max_per_ha = { city = 40, town = 25, village = 15, rural = 4 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A
+# footprint without a usable roof:shape tag draws its roof from `roofs` with the
+# same seeded pick, so the list is ordered and repeating an entry changes the
+# frequencies. `pitch` is the inclusive range in degrees, picked with a second
+# seeded draw.
+
+[archetypes.house]
+# The Finnish painted-board town/village house: one to two storeys under a
+# 30-42° red tile, dark tile or tin roof; the rural variant is red log.
+eave_m = 4.8
+roofs = ["gable", "gable", "half_hip", "hip"]
+pitch = [30, 42]
+
+[archetypes.townhouse]
+# The neoclassical/Jugend town house: 3-5 storeys, stucco or granite/brick,
+# steep tile or slate roof, gabled or hipped street front.
+eave_m = 11.0
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [35, 45]
+
+[archetypes.apartment]
+# Helsinki's functionalist Olympic-era block and the 1930s-40s town block:
+# 5-7 storeys, render, flat or very shallow hip/gable roof.
+eave_m = 14.0
+roofs = ["hip", "gable", "flat", "mansard"]
+pitch = [20, 35]
+
+[archetypes.farmhouse]
+# The rural red log farmstead: one long low range, 4.4 m eave, gable/half-hip
+# with red tile, board or turf.
+eave_m = 4.4
+roofs = ["gable", "half_hip", "gable", "half_hip"]
+pitch = [30, 42]
+
+[archetypes.barn]
+# The separate red log barn/lato of a Finnish farm; low board or tile roof.
+eave_m = 4.8
+roofs = ["gable", "gable", "half_hip"]
+pitch = [30, 42]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable"]
+pitch = [20, 35]
+
+[archetypes.church]
+# The Finnish Lutheran parish church: a steep 45-55° nave roof, usually tile
+# or dark shingle; the medieval stone churches are the same silhouette.
+eave_m = 12.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.chapel]
+eave_m = 7.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.church_tower]
+eave_m = 26.0
+roofs = ["spire", "pyramid"]
+pitch = [65, 80]
+
+[archetypes.cathedral]
+eave_m = 24.0
+roofs = ["gable"]
+pitch = [45, 55]
+
+[archetypes.abbey]
+eave_m = 16.0
+roofs = ["gable", "hip"]
+pitch = [40, 50]
+
+[archetypes.castle]
+# Viipuri castle, Turku castle, the Suomenlinna and Lappeenranta fortifications:
+# low stone walls under a flat or low hip roof.
+eave_m = 14.0
+roofs = ["flat", "hip"]
+pitch = [35, 50]
+
+[archetypes.chateau]
+eave_m = 12.0
+roofs = ["mansard", "hip"]
+pitch = [40, 55]
+
+[archetypes.manor]
+# The Finnish manor house (kartano): 2 storeys, hip or mansard roof.
+eave_m = 8.0
+roofs = ["hip", "mansard"]
+pitch = [40, 55]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# Sawmills, pulp/paper mills, engineering works, power stations and the ports:
+# long brick, board or concrete sheds, sawtooth, gable or flat.
+eave_m = 9.0
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.hangar]
+eave_m = 10.0
+roofs = ["barrel", "gable"]
+pitch = [20, 30]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [30, 40]
+
+[archetypes.lighthouse]
+# The archipelago lighthouses and the Suomenlinna/Utö marks.
+eave_m = 30.0
+roofs = ["pyramid"]
+pitch = [40, 50]
+
+[archetypes.water_tower]
+eave_m = 18.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.windmill]
+# The Åland and Ostrobothnian coastal windmills.
+eave_m = 11.0
+roofs = ["pyramid"]
+pitch = [50, 60]
+
+[archetypes.chimney]
+# Works, sawmill and power-station chimneys.
+eave_m = 35.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1).
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"
