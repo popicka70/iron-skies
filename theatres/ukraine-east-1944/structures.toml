@@ -1,0 +1,83 @@
+# World structures inputs for ukraine-east-1944 (spec 0010 row R30, eastern
+# Ukraine and the Kerch peninsula). tools/mapgen/fetch_structure_sources.py
+# downloads and verifies these sources; tools/mapgen/build_structures.py reads
+# them. Exact files and SHA-256 sums are pinned in structures.lock.json next to
+# this file (`--repin` rewrites it).
+#
+# R30 is split the R29 way: one clip rectangle per bundle over the shared
+# `europe/ukraine` pin (the same pin as R20b-south).
+#   R30a ukraine-south-1944 -- clip [28.0, 44.0, 35.0, 47.5]
+#   R30b this region         -- Kharkiv, the Dnieper east bank and Zaporizhzhia
+#                               east of 35 E, the Donbas (Stalino/Donetsk,
+#                               Luhansk, Mariupol), the Kerch peninsula and
+#                               Sumy/Poltava east of 35 E.
+#                               Clip [35.0, 44.0, 40.3, 52.5].
+#   R30c moldova-1944       -- the Moldova extract and the Dniester through it.
+# Together with `ukraine-west-1944` (clip [23.2, 47.5, 35.0, 56.2]) the three
+# R30 clips plus R20b cover all of Ukraine except Transcarpathia west of 23.2 E
+# (out of scope, follow-up). The clips share the edges at 35.0 E and 47.5 N;
+# ownership is per object, so an edge object is emitted by the first registry
+# region only.
+#
+# Beyond the old +/-2,000 km square (Kharkiv, Donetsk, Luhansk, Kerch), so the
+# region keeps the shared extended zone-30 grid and origin with
+# `[region] height_source = "geodetic"` and is **globe only** (`--globe`). The
+# geodetic catalogue covers 32-64 N, -14-42 E; 40.3 E is inside it.
+#
+# Architectural region (era/palette `pontic`, derived from `ruthenian` (R20b),
+# which is not edited):
+#   * Kharkiv's pre-war centre (Derzhprom 1928, the constructivist and
+#     neoclassical blocks), the tractor and locomotive works, the station.
+#   * The Donbas worker settlements: long brick rows and Zechenkolonien around
+#     the mines, head-frames and spoil tips (the tips are terrain, not
+#     structures), the Yuzovka/Stalino grid, Mariupol's Azovstal and Illich
+#     steel works (the pre-war parts).
+#   * Zaporizhzhia: the 1932 DniproHES dam and its road, Zaporizhstal, the
+#     pre-war socialist city on the left bank.
+#   * The steppe villages (whitewashed clay and stone under thatch/tin) and the
+#     Kerch peninsula's stone villages and port.
+# The 1944 problem is the post-war rebuild and industry: Kharkiv Saltivka and
+# the other mikrorayony, the Zaporizhzhia NPP (1984), the post-war mine
+# settlements, and the modern Donbas/port halls. They are dropped by the
+# `pontic` opt-in tables; the 1944 works survive on the works/rail/port
+# escapes.
+
+era = "pontic"                        # tools/mapgen/era/pontic.toml
+cell_size_m = 2000                    # L0/L1 instance cells
+block_size_m = 8000                   # L2 block cells
+
+[region]
+# Local metres from the shared extended UTM 30N origin, snapped outward to the
+# 8 km block grid: target lat 44.0-52.5 N, lon 35.0-40.3 E sampled along the
+# whole rectangle edge with rasterio.warp.transform; before snapping east
+# 3,017,253...3,951,511 m (local 2,325,747...3,260,004) and north
+# 5,628,509...6,744,589 m (local 173,268...1,289,348); the outward snap gives
+# [2,320,000, 168,000, 3,264,000, 1,296,000] (944 x 1128 km). structures.toml
+# is the only authority for a region's structure bounds (spec 0010 P2).
+bounds_m = [2320000, 168000, 3264000, 1296000]   # west, south, east, north
+tier = "A"
+palette = "pontic"                    # game/assets/structures/palettes/pontic.json
+# Ownership follows the Geofabrik outline of the Ukraine extract inside
+# bounds_m, clipped to the region so the UTM rectangle does not own Russia
+# (Rostov, Belgorod, Kursk), Moldova or the western Crimea (spec 0010 P7
+# follow-up). 40.3 E covers the easternmost Luhansk villages (Milove 40.16 E).
+ownership = "extracts"
+ownership_clip_deg = [35.0, 44.0, 40.3, 52.5]
+# Read building/bridge elevations from the geodetic GLO-90 catalog instead of a
+# flat theatre layer (spec 0021; this region is globe-only). Absent key = the
+# previous chain, so earlier regions are byte-identical.
+height_source = "geodetic"
+
+[osm]
+provider = "geofabrik"
+# The whole-Ukraine extract, the same file and SHA-256 as R20b-south
+# (`ukraine-west-1944`); the clip above is what limits ownership to the east.
+extracts = ["europe/ukraine"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
