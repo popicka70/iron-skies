@@ -2,7 +2,7 @@
 
 1944 state: standing, roofed. The church (founded by Vytautas before 1389,
 rebuilt in stone 1494/1587, last rebuilt 1923-35 in Neo-Gothic form after
-Oskar Sonnowski's project) stood until it was blown up on the night of
+Oskar Sosnowski's project) stood until it was blown up on the night of
 28-29 November 1961, so the 1944 state is the 1937 photograph's state: a
 whitewashed Neo-Gothic hall church — ONE tall west tower with a pointed
 spire, steep slate-roofed nave with a crossing gable and ridge cross, lancet

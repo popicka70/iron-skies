@@ -1115,9 +1115,11 @@ The massing: a 9 m square west tower with a tall octagonal spire, the
 ~42 m hall range with steep gable and crossing gable, a five-facet east
 apse.
 
-1944 state: standing and roofed. The 1923-35 Neo-Gothic rebuild (Oskar
-Sonnowski's project, after the 1892-era form) was the last change before
-the war and the church stood until 1961, so the 1937 photograph shows the
+1944 state: standing and roofed. The 1923-35 Neo-Gothic rebuild (1923 by
+W. Genabergh; the Gothic-revival project of the later phase by Oskar
+Sosnowski — en.wikipedia, be.wikipedia, hrodna.life; the form after the
+1892 fire) was the last change before the war, and the church stood until
+1961, so the 1937 photograph shows the
 1944 state: whitewashed walls, steep multi-gabled slate roofs, lancet
 windows between pilaster buttresses, polygonal apse, single tall west
 tower with a pointed spire and finial cross. The 1891 postcard shows the
