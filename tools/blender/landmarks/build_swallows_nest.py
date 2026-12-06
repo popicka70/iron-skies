@@ -41,8 +41,8 @@ from landmark_mesh import export, material
 from masonry import section
 
 SIZE = (22.461, 8.017)
-CLIFF_BASE = -12.0   # plunged deep into the smoothed DEM / sea below
-CLIFF_TOP = 25.0     # top of Aurora Cliff (~32 m MSL over 6.9 m GLO-90 cell)
+CLIFF_BASE = -10.0   # plunged deep into the smoothed DEM / sea below
+CLIFF_TOP = 16.0     # top of Aurora Cliff (~23 m MSL over 6.9 m GLO-90 cell; natural cliff:castle ratio)
 
 
 def _h(i):
@@ -253,9 +253,9 @@ def build(mesh, lod):
     roof = material("Weathered castle deck", (0.28, 0.30, 0.27), 0.90)
     iron = material("Weathered balcony iron", (0.16, 0.17, 0.16), 0.62, 0.45)
     dark = material("Unlit lancet openings", (0.04, 0.045, 0.05), 0.96, double_sided=True)
-    rock = material("Aurora Cliff limestone", (0.37, 0.34, 0.28), 0.96)
-    rock_dark = material("Aurora Cliff weathered rock", (0.27, 0.26, 0.21), 0.97)
-    fissure_mat = material("1927 earthquake cleft", (0.12, 0.11, 0.09), 0.98)
+    rock = material("Aurora Cliff limestone", (0.29, 0.27, 0.22), 0.96)
+    rock_dark = material("Aurora Cliff weathered rock", (0.20, 0.19, 0.15), 0.97)
+    fissure_mat = material("1927 earthquake cleft", (0.09, 0.085, 0.075), 0.98)
 
     build_aurora_cliff(mesh, lod, rock, rock_dark, fissure_mat)
     build_castle(mesh, lod, stone, trim, roof, iron, dark)

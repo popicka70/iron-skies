@@ -355,12 +355,14 @@ def add_dneprovskie_gate(m, x, y, z0, w, l, yaw_deg, lod,
 
 def build(mesh, lod):
     # Deep earthy weathered red-brown brick (tuned darker/browner so clear sunlight
-    # in-game reads as 16th-c. brick, NEVER pink/salmon!) + white limestone plinth.
-    brick = material("Smolensk weathered brick", (0.24, 0.095, 0.055), 0.94)
-    brick_dark = material("Smolensk dark charred brick", (0.15, 0.06, 0.038), 0.96)
-    plinth_mat = material("White limestone ashlar plinth", (0.49, 0.47, 0.42), 0.93)
-    earth_foot = material("Below-grade ravine footings", (0.24, 0.23, 0.19), 0.98)
-    trim = material("Limestone belt trim", (0.55, 0.53, 0.47), 0.90)
+    # Deep weathered brown-red brick (calibrated against in-game noon sunlight so
+    # sunlit curtains read as rich 16th-c. red-brown brick, never salmon/pink) +
+    # toned weathered limestone plinth.
+    brick = material("Smolensk weathered brick", (0.17, 0.055, 0.032), 0.94)
+    brick_dark = material("Smolensk dark charred brick", (0.10, 0.035, 0.022), 0.96)
+    plinth_mat = material("White limestone ashlar plinth", (0.38, 0.36, 0.32), 0.93)
+    earth_foot = material("Below-grade ravine footings", (0.20, 0.19, 0.16), 0.98)
+    trim = material("Limestone belt trim", (0.44, 0.42, 0.37), 0.90)
     roof_iron = material("Weathered sheet iron roof", (0.16, 0.16, 0.15), 0.74, 0.18)
     ochre = material("Dneprovskie baroque ochre", (0.60, 0.48, 0.22), 0.88)
     green_roof = material("Dneprovskie green dome", (0.15, 0.26, 0.17), 0.68, 0.14)
