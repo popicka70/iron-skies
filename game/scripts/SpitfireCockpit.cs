@@ -83,7 +83,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         {
             SetGlass(gauges, 0.016f, false, 1);
         }
-        SetFinishes(structure);
+        SetSpitfireShowcaseFinishes(structure);
         AddSkyBounce(root, hood, armour, reflector);
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
@@ -127,6 +127,43 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         material.SetShaderParameter("gyro_pattern", gyroPattern);
         mesh.MaterialOverride = material;
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+    }
+
+    /// <summary>Showcase-only physically-based cockpit finishes for Spitfire LF Mk IX.
+    /// Leaves shared <see cref="SetFinishes"/> intact for all other aircraft.</summary>
+    private static void SetSpitfireShowcaseFinishes(MeshInstance3D structure)
+    {
+        Shader shader = GD.Load<Shader>("res://assets/shaders/spitfire_cockpit_finish.gdshader");
+        for (int i = 0; i < structure.Mesh.GetSurfaceCount(); i++)
+        {
+            var finish = structure.Mesh.SurfaceGetMaterial(i)?.ResourceName.ToString() switch
+            {
+                // (paint, wear, roughness, metalness, wrinkle, grainScale, wearAmount, weave)
+                "CockpitCrackle" => (new Color("#1d1f1e"), new Color("#8c8e84"), 0.68f, 0.06f, 0.48f, 640.0f, 0.28f, 0.0f),
+                "CockpitBlind" => (new Color("#141615"), new Color("#7c7e74"), 0.72f, 0.04f, 0.52f, 680.0f, 0.22f, 0.0f),
+                "CockpitPaint" => (new Color("#5e6b54"), new Color("#b8b9ae"), 0.52f, 0.14f, 0.18f, 420.0f, 0.36f, 0.0f),
+                "CockpitFrame" => (new Color("#4f5b46"), new Color("#b2b4a8"), 0.44f, 0.22f, 0.18f, 440.0f, 0.44f, 0.0f),
+                "CockpitBakelite" => (new Color("#241e1a"), new Color("#5a4a3c"), 0.38f, 0.02f, 0.16f, 520.0f, 0.20f, 0.0f),
+                "CockpitResin" => (new Color("#572c1c"), new Color("#8d664e"), 0.46f, 0.03f, 0.24f, 380.0f, 0.25f, 0.0f),
+                "CockpitLeather" => (new Color("#271c15"), new Color("#4f3b2c"), 0.64f, 0.00f, 0.34f, 560.0f, 0.22f, 0.0f),
+                "CockpitWebbing" => (new Color("#8c7b56"), new Color("#beab80"), 0.86f, 0.00f, 0.22f, 480.0f, 0.12f, 0.65f),
+                _ => default,
+            };
+            if (finish.Item3 == 0.0f)
+            {
+                continue;
+            }
+            var material = new ShaderMaterial { Shader = shader };
+            material.SetShaderParameter("paint", finish.Item1);
+            material.SetShaderParameter("wear", finish.Item2);
+            material.SetShaderParameter("roughness", finish.Item3);
+            material.SetShaderParameter("metalness", finish.Item4);
+            material.SetShaderParameter("wrinkle", finish.Item5);
+            material.SetShaderParameter("grain_scale", finish.Item6);
+            material.SetShaderParameter("wear_amount", finish.Item7);
+            material.SetShaderParameter("weave", finish.Item8);
+            structure.SetSurfaceOverrideMaterial(i, material);
+        }
     }
 
     internal static void SetFinishes(MeshInstance3D structure, bool microNormal = true)

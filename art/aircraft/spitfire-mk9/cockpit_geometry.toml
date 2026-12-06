@@ -24,7 +24,7 @@ penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy", "Cockpit
 
 [pilot]
 eye_m = [0.0, -0.05, 0.72]
-windscreen_bow_z_m = 0.873
+windscreen_bow_z_m = 0.927
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*", "CockpitArmourEdge"]
 panel_materials = ["*Crackle*", "*Blind*"]
