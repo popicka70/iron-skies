@@ -52,7 +52,11 @@ the repo, briefs or logs you commit.
 - **Qwen4** runs in Unsloth Studio on another machine (`http://192.168.20.12:8888/v1`, provider
   `unsloth-studio`); it can stop if the owner restarts it — check `/v1/models` (`"loaded": true`), and on
   "No model is loaded" ask the owner to reload it, then resume the lane.
-- **Antigravity** (tier G): `agy usage` shows the separate Gemini and Claude/GPT quotas.
+  **Use Qwen4 only with a reason** (owner, 2026-12-06): it is a small model and heats the owner's room. Prefer Gemini
+  (tier G) or the local DeepSeek for new lanes, especially anything judged visually (landmarks: Qwen4 kept a pink brick and missed
+  bright apron slabs in Belarus round 2); keep Qwen4 for small text/code chores or when the other pools are busy.
+- **Antigravity** (tier G): `agy usage` shows the separate Gemini and Claude/GPT quotas. Gemini 4 Neon (High) has image input and
+  plenty of quota (round 1 of a 2.6 h lane used ~2 % of the five-hour limit): first choice for visual and feature lanes.
 
 ### Machine limits (repeat them in every brief)
 - At most **two `build_structures.py`** at once (count distinct `--theatre` values, not processes — each
@@ -372,11 +376,12 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 
 | Lane | Worktree / branch | Model | Brief | Round in flight |
 | --- | --- | --- | --- | --- |
-| Belarus landmarks | `iron-skies-wt/qwen-belarus` / `feature/0010-landmarks-belarus` | **L2 Qwen4#high** | `qwen-belarus.md`, `qwen-belarus-r2.md` | **round 2** (2026-12-06): round 1 not accepted — Mir white instead of red brick and no palace wings, Nesvizh reads as a pale slab, Fara generic and undersized, Brest in no bundle (poland-east owns its centre → entry moves to `theatres/poland-east-1944/landmarks.toml`) |
+| Belarus landmarks | `iron-skies-wt/qwen-belarus` / `feature/0010-landmarks-belarus` | **L2 Qwen4#high** | `qwen-belarus-r3.md` | round 2 reviewed: Fara accepted, Mir accepted pending a browner brick; **round 3 running**: Nesvizh/Brest pale apron slabs, Brest ring buried by terrain (multi-point placement opt-in), Mir colour; main merged into the branch (`78b188f`, gates 4/4); after it: rebuild belarus + poland-east with landmarks, registry check, merge |
 | R33 SW France | `iron-skies-wt/r33` / `feature/0010-r33-france-southwest` | **local DeepSeek V4.1 Flash** | `r33.md` | `france-southwest-1944`, europe/france clip [-1.9, 42.3, 3.0, 46.1]: Bordeaux (U-boat base), Toulouse, Limoges, Oradour ruin, Pau, Perpignan; era `aquitain`; flat + globe |
 | R34 SE France | `iron-skies-wt/r34` / `feature/0010-r34-france-southeast` | **local DeepSeek V4.1 Flash** | `r34.md` | `france-southeast-1944`, europe/france clip [3.0, 42.3, 7.2, 48.0] minus PACA/Alsace/Swiss owners: Lyon, Vichy, Le Creusot, Clermont, Grenoble, Dijon, Montpellier; era `rhodanien`; parallel with R33 (disjoint at 3.0 E) |
 | Forests east | `iron-skies-wt/agy-forests` / `feature/0017-forests-east` | **G Gemini 4 Neon (High)** | `agy-forests.md` (round 1: `agy-forests-r1.md`) | round 1 reviewed (42-region forests 18,900 tiles, east canopy page, Odessa 30 m globe ortho tier; west tiles polygon-identical); **round 2 running**: Kyiv water/buildings buried by an inflated coarse canopy + vertex lift, add R32, hashed mid-billboard thinning; round 3 queued: OSM `wetland=swamp` as forest (owner 2026-12-06). After merge: install `forests-all43` into main and build the owner's local copy |
 | LOD from altitude | `iron-skies-wt/agy-lod-high` / `feature/lod-high-altitude` | **G Gemini 4 Neon (High)** | `agy-lod-high.md` | owner sees an L1/L2 handover annulus flying high over cities: ring metric in `check_lod_continuity.py`, cause, fix with low-level `band_dE` ≤ 2.2 kept; uses only regions rebuilt with the final palette |
+| Eastern landmarks | `iron-skies-wt/agy-landmarks-east` / `feature/0010-landmarks-east` | **G Gemini 4 Neon (High)** | `agy-landmarks-east.md` | Odessa Opera, Potemkin Stairs, Vorontsov Palace, Swallow's Nest (1944 cracked-cliff state), Smolensk kremlin wall, Kursk Znamensky; local copies of ukraine-south + russia-west bundles |
 | L2 palette rebuild | main checkout (detached at `898891b`) | orchestrator script | `~/.cache/iron-skies/orchestration/l2-rebuild/rebuild_all.sh` | every installed bundle rebuilt `--force` for the merged-block palette (LOD merge `898891b`); resumable via `done.txt`, per-region backups in `~/.cache/iron-skies/backup/20261206-122246-l2-palette`; progress in `progress.txt` |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
