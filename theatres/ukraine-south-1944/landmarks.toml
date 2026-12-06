@@ -37,3 +37,13 @@ osm = "way/270068138" # Central Main Building (Glavnyy korpus); attached wings/t
 height_m = 14.0 # OSM height=14 m for Blore's 1828-48 diabase Main Building (minarets/onion-dome tower reach ~24 m).
 model = "vorontsov-palace"
 model_heading_deg = 33 # +X ENE toward Library wing (ring long edge bears 32.8 deg; -Y faces Black Sea).
+
+[[landmark]]
+id = "swallows-nest"
+name = "Swallow's Nest, Gaspra"
+kind = "castle"
+source = "osm"
+osm = "way/103635688"
+height_m = 12.0 # Sherwood's 1912 neo-Gothic folly (20 x 10 x 12 m) perched atop the sculpted 25 m Aurora Cliff crag (unrestored 1944 post-1927 earthquake state, no 1968-71 concrete plate).
+model = "swallows-nest"
+model_heading_deg = 42 # +X ENE seaward to the round tower tip (ring long edge bears 42.2 deg).
