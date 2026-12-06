@@ -927,25 +927,38 @@ centres and radii the model is built from (shapely circle fits about the
 way centroids: r 5.75–6.46 m).
 
 1944 state: the masonry stands complete but the castle was long neglected.
-Evidence chain: (a) the PD IS PAN photographs of 1901–39 (table below)
-show the five tower tents standing and the palace wing roofed before the
-war; (b) Michał Świętopełk-Mirski's 1922–38 restoration repaired the east
-palace wing and two towers (mirzamak.by); (c) after July 1944 the few
-returned residents occupied only the rooms fit for habitation, until the
-last family left in 1962; (d) the 1971 conservation covered the walls only
-and the 1978 restoration decision implies the palace roofs had to be
-reconstructed from archival images — i.e. they were gone. Chosen state:
-curtain walls and five towers intact with their dark tent roofs, palace
-wings as roofless masonry shells with open window rows, at the castle's
-earth rampart grade. Colour: white/warm plaster and dark red-brown tents,
-compromise between the PD photograph greys and the OSM `roof:colour=#c04100`
-tag; window voids dark.
+Evidence chain: (a) the PD IS PAN photographs of 1901–39 (table below) show
+the towers as **stepped** masses — a square lower storey carrying blind
+arcade bands, an octagonal upper tier with blind arches and slit openings,
+crowned by a **low** polygonal cap (the tall 19th-century-style helmets were
+gone by the pre-war years while the low caps stood: `Mirski zamak
+(1919-39).jpg` left tower, `Mir, Miranka (1901-39).jpg` left tower); (b) the
+same photographs show the palace ranges as empty window grids with jagged
+wall tops — the north range roofless (`Mirski zamak (1919-39).jpg` centre) —
+while one range still carries a standing roof (`Mir, Miranka (1901-39).jpg`
+right wing), matching Michał Świętopełk-Mirski's 1922–38 restoration of the
+east palace wing (mirzamak.by); (c) after July 1944 the few returned
+residents occupied only the rooms fit for habitation, until the last family
+left in 1962; (d) the 1971 conservation covered the walls only and the 1978
+restoration decision implies the palace roofs had to be reconstructed from
+archival images — i.e. they were gone. Chosen state (round 2, after the
+orchestrator review of the round-1 white-rectangle model): brick curtain
+walls and five stepped towers with low caps; the palace wings **inside** the
+north and east curtain walls, three storeys with their tops above the 11.5 m
+wall walk, the north range fully roofless (narrow brick wall tops over a
+dark interior, not a flat lid) and the east range half-roofed per the
+Miranka view. Colour: dark brownish-red brick (the Uspenski-fix value
+(.36, .15, .11)) with white plaster window surrounds, the frieze under the
+wall walk and the tower transition bands — the brick-and-plaster reading of
+the PD photographs; window voids dark. Crenellation or machicolation: none
+of the consulted photographs shows crenellated or machicolated wall tops, so
+none is modelled.
 
 Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
-2,783 / 2,313 / 423 triangles, 303,412 bytes, no textures, plan IoU
-0.9109 (the low corner quadrants of the rectangle are filled by the
+3,036 / 2,556 / 475 triangles, 325,964 bytes, no textures, plan IoU
+0.9052 (the low corner quadrants of the rectangle are filled by the
 ground-coloured rampart berm at grade, historically the 16th-century
-earthworks with corner bastions), mesh centroid delta (+0.326, −0.365) m.
+earthworks with corner bastions), mesh centroid delta (+0.294, −0.376) m.
 
 Shape/colour photographs consulted (all Public domain, IS PAN, Wikimedia
 Commons; per-file list below):
