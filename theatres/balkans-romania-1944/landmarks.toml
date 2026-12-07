@@ -33,16 +33,23 @@ source = "osm"
 # (American Air Museum / IWM mission archive); the 5 Aug 1943 damage report
 # counted nine storage tanks and at least nine process tanks destroyed, and the
 # plant was repaired within weeks (American Air Museum; Enemy Oil Committee).
-# June 1944 state: operational with two burnt tank shells in the south farm -
+# June 1944 state: operational with six burnt tank shells in the south farms -
 # no source gives a June 1944 damage map, the 5 April/May 1944 raids damaged the
 # Astra group and the plant was repeatedly repaired (Oil campaign chronology of
 # World War II; 17 Aug 1944 lists Astra again).
-# The authored model is a dispersed ensemble: the landuse ring is a site
-# boundary, so a terrain-coloured plan slab buried 5 m below grade makes the
-# check_fit plan comparison honest (it never renders). The GLO-90 height source
-# samples 149.0-150.4 m over the site (149.4 m at the centre); no visible
-# podium. The fallback `works` recipe supplies the collision plot grid plus the
-# eight 41 m stacks.
+# Round 2 modelled ensemble: six closed earth-bunded tank farms (2.8 m banks)
+# with 71 large tanks of 26-40 m diameter over dark oil-soaked yards (about
+# 22 % of the mapped site), a dark soot works ground over the whole landuse
+# ring, three distillation batteries, cracking/cat-cracker vessels, ten brick
+# stacks, dense pipe racks, boiler/pump houses, a spray-cooling pond, rail
+# loading racks with tank cars and warehouses; all tanks are near-black
+# oil-stained steel. The landuse ring is a site boundary, so a terrain-
+# coloured plan slab buried 20 m below grade makes the check_fit plan
+# comparison honest (it never renders). The game samples 143.8-154.0 m over
+# the ring (150.0 m at the model centre, `europe-geodetic-1944/h1200`); the
+# model carries a baked bilinear height grid of that field and follows it, so
+# no tank is buried at the high end or floating at the low end. The fallback
+# `works` recipe supplies the collision plot grid plus the eight 41 m stacks.
 osm = "way/222683251"
 height_m = 14.0
 chimneys = 8
@@ -64,15 +71,20 @@ source = "osm"
 # Refinery"; financialintelligence.ro). Target White II of Tidal Wave (1 Aug
 # 1943), the second most important target, attacked by the 93rd Bomb Group
 # (American Air Museum / IWM); Rompetrol's own history says the raid affected
-# 40-60 % of the plant. June 1944 state: operational with two burnt tank shells
+# 40-60 % of the plant. June 1944 state: operational with five burnt tank shells
 # and one roofless shed as the visible residue of 1943 and the April-May 1944
-# oil-campaign raids; no source gives a June 1944 damage map. The model is a
-# smaller ensemble than Astra (three dyked farms, two distillation batteries,
-# one cracking unit, a boiler house with five stacks, rail racks, warehouses).
-# The modern works' 335 generic building records inside the ring are removed by
-# replace_generic; the landuse ring is a site boundary, so a terrain-coloured
-# plan slab buried 5 m below grade makes the fit comparison honest. GLO-90
-# samples 170.3-171.3 m over the site (170.9 m at the centre); no visible podium.
+# oil-campaign raids; no source gives a June 1944 damage map. Round 2 modelled
+# ensemble: seven closed earth-bunded tank farms with 67 large tanks of 26-40 m
+# diameter over dark oil-soaked yards, a dark soot works ground over the whole
+# ring, two distillation batteries, a cracking unit and cat cracker, five brick
+# stacks, dense pipe racks, boiler houses, a spray-cooling pond, rail racks and
+# warehouses; tanks are near-black oil-stained steel. The modern works' 335
+# generic building records inside the ring are removed by replace_generic; the
+# landuse ring is a site boundary, so a terrain-coloured plan slab buried 20 m
+# below grade makes the fit comparison honest. The game samples 166.8-170.8 m
+# over the ring (`europe-geodetic-1944/h1200`, 170.3 m at the model centre);
+# the model carries a baked bilinear height grid of that field and follows it,
+# so nothing is buried or floating.
 osm = "way/560990911"
 height_m = 12.0
 chimneys = 5
