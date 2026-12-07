@@ -77,16 +77,16 @@ CURTAIN_PTS = [
 
 
 def make_materials():
-    # Weathered dark Scottish sandstone/whinstone & blue-grey slate (calibrated for midday sun).
+    # Weathered dark Scottish whinstone/ashlar & blue-grey slate (calibrated in-game for noon sun).
     return {
-        "stone": material("ScottishAshlarStone", (0.20, 0.185, 0.165), 0.92),
-        "stone_dark": material("WeatheredWhinstone", (0.135, 0.125, 0.115), 0.94),
-        "stone_warm": material("PalaceSandstone", (0.25, 0.205, 0.16), 0.90),
-        "trim": material("DressedStoneTrim", (0.27, 0.25, 0.22), 0.88),
-        "basalt": material("CastleRockBasalt", (0.095, 0.092, 0.088), 0.96),
-        "slate": material("ScottishSlateRoof", (0.09, 0.10, 0.12), 0.78),
-        "cobble": material("CastleCobbleCourt", (0.145, 0.14, 0.132), 0.95),
-        "win": material("DarkCastleWindow", (0.04, 0.045, 0.055), 0.45),
+        "stone": material("ScottishAshlarStone", (0.145, 0.132, 0.115), 0.93),
+        "stone_dark": material("WeatheredWhinstone", (0.095, 0.088, 0.078), 0.95),
+        "stone_warm": material("PalaceSandstone", (0.19, 0.16, 0.125), 0.91),
+        "trim": material("DressedStoneTrim", (0.195, 0.18, 0.158), 0.89),
+        "basalt": material("CastleRockBasalt", (0.072, 0.070, 0.062), 0.97),
+        "slate": material("ScottishSlateRoof", (0.078, 0.086, 0.104), 0.80),
+        "cobble": material("CastleCobbleCourt", (0.115, 0.11, 0.102), 0.96),
+        "win": material("DarkCastleWindow", (0.036, 0.040, 0.048), 0.45),
     }
 
 
@@ -118,9 +118,19 @@ def add_pitched_building(m, cx, cy, z_foot, z_floor, length, width, eave_h, roof
     slate = mats["slate"]
     win = mats["win"]
 
-    # Deep stone footing / battered basement plunging into Castle Rock
-    add_rot_block(m, cx, cy, z_foot, length + 0.8, width + 0.8,
-                  z_floor - z_foot + 0.3, rot_deg, dark_st, top=(length + 0.2, width + 0.2))
+    # Deep stone footing / battered volcanic basalt foundation plunging into Castle Rock
+    drop = max(0.0, z_floor - z_foot)
+    batter = min(4.2, drop * 0.22)
+    z_split = z_floor - min(4.5, drop * 0.45)
+    if z_split > z_foot + 0.5:
+        add_rot_block(m, cx, cy, z_foot, length + 0.8 + batter, width + 0.8 + batter,
+                      z_split - z_foot, rot_deg, mats["basalt"],
+                      top=(length + 0.6 + batter * 0.35, width + 0.6 + batter * 0.35))
+        add_rot_block(m, cx, cy, z_split, length + 0.6 + batter * 0.35, width + 0.6 + batter * 0.35,
+                      z_floor - z_split + 0.3, rot_deg, dark_st, top=(length + 0.2, width + 0.2))
+    else:
+        add_rot_block(m, cx, cy, z_foot, length + 0.8, width + 0.8,
+                      z_floor - z_foot + 0.3, rot_deg, dark_st, top=(length + 0.2, width + 0.2))
     # Main wall body
     add_rot_block(m, cx, cy, z_floor, length, width, eave_h, rot_deg, wmat)
     # Eave cornice stringcourse

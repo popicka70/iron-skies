@@ -45,9 +45,9 @@ def make_materials():
     # Weathered Coventry red-brown Warwickshire sandstone, darkened for midday sun
     # so it reads authentic red-brown/grey-brown stone rather than pink or bright tan.
     return {
-        "stone": material("WarwickshireSandstone", (0.27, 0.165, 0.12), 0.92),
-        "stone_dark": material("SootWeatheredStone", (0.175, 0.115, 0.09), 0.94),
-        "trim": material("SandstoneDressings", (0.33, 0.215, 0.155), 0.89),
+        "stone": material("WarwickshireSandstone", (0.20, 0.12, 0.068), 0.93),
+        "stone_dark": material("SootWeatheredStone", (0.13, 0.08, 0.048), 0.95),
+        "trim": material("SandstoneDressings", (0.255, 0.16, 0.092), 0.90),
         "soot": material("FireScorchedStone", (0.095, 0.082, 0.075), 0.96),
         "floor": material("RuinFlagstoneFloor", (0.135, 0.125, 0.115), 0.95),
         "rubble": material("BurntRubble", (0.115, 0.10, 0.092), 0.97),

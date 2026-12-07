@@ -45,11 +45,11 @@ def uv_to_xy(u, v):
 
 
 def make_materials():
-    # Warm pale-grey Yorkshire Magnesian limestone, calibrated to avoid midday glare.
+    # Warm cream-buff Yorkshire Magnesian limestone (calibrated in-game to avoid midday glare).
     return {
-        "stone": material("MagnesianLimestone", (0.33, 0.305, 0.262), 0.89),
-        "stone_dark": material("WeatheredYorkStone", (0.23, 0.21, 0.182), 0.93),
-        "trim": material("CarvedYorkLimestone", (0.385, 0.358, 0.308), 0.86),
+        "stone": material("MagnesianLimestone", (0.235, 0.212, 0.172), 0.91),
+        "stone_dark": material("WeatheredYorkStone", (0.165, 0.148, 0.120), 0.94),
+        "trim": material("CarvedYorkLimestone", (0.275, 0.250, 0.205), 0.88),
         "lead": material("MinsterLeadRoof", (0.14, 0.152, 0.165), 0.72, 0.24),
         "glass": material("DarkGothicGlass", (0.04, 0.046, 0.056), 0.40),
     }

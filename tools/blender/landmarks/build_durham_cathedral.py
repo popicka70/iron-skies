@@ -48,9 +48,9 @@ def uv_to_xy(u, v):
 def make_materials():
     # Weathered honey-grey-buff Durham Coal Measures sandstone (darkened for midday sun).
     return {
-        "stone": material("DurhamSandstone", (0.265, 0.225, 0.172), 0.91),
-        "stone_dark": material("WeatheredDurhamStone", (0.175, 0.15, 0.118), 0.94),
-        "trim": material("DressedDurhamAshlar", (0.32, 0.275, 0.21), 0.88),
+        "stone": material("DurhamSandstone", (0.215, 0.178, 0.128), 0.92),
+        "stone_dark": material("WeatheredDurhamStone", (0.145, 0.120, 0.088), 0.95),
+        "trim": material("DressedDurhamAshlar", (0.26, 0.218, 0.158), 0.89),
         "lead": material("CathedralLeadRoof", (0.13, 0.142, 0.155), 0.72, 0.24),
         "slate": material("CloisterSlateRoof", (0.10, 0.108, 0.12), 0.80),
         "glass": material("DarkNormanWindow", (0.04, 0.045, 0.055), 0.42),

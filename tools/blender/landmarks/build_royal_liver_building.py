@@ -46,12 +46,12 @@ def add_cupola(m, x, y, z, r, h, mat, lod, *, ogive=0.86):
 def make_materials():
     # Weathered grey-buff Cornish granite, darkened for midday Godot sun.
     return {
-        "granite": material("CornishGranite", (0.22, 0.212, 0.20), 0.88),
-        "granite_dark": material("RusticatedBaseGranite", (0.15, 0.145, 0.14), 0.92),
-        "trim": material("DressedGraniteTrim", (0.28, 0.27, 0.255), 0.84),
-        "roof": material("SlateLeadRoof", (0.11, 0.12, 0.135), 0.78, 0.18),
-        "win": material("DarkOfficeWindow", (0.045, 0.052, 0.062), 0.42),
-        "dial": material("BlackoutClockDial", (0.44, 0.41, 0.35), 0.82),
+        "granite": material("CornishGranite", (0.175, 0.166, 0.154), 0.90),
+        "granite_dark": material("RusticatedBaseGranite", (0.12, 0.114, 0.106), 0.93),
+        "trim": material("DressedGraniteTrim", (0.22, 0.21, 0.195), 0.86),
+        "roof": material("SlateLeadRoof", (0.095, 0.105, 0.12), 0.78, 0.18),
+        "win": material("DarkOfficeWindow", (0.04, 0.046, 0.056), 0.42),
+        "dial": material("BlackoutClockDial", (0.36, 0.335, 0.285), 0.84),
         "iron": material("DarkClockIronwork", (0.04, 0.042, 0.045), 0.55, 0.55),
         "copper": material("LiverBirdVerdigris", (0.13, 0.30, 0.23), 0.52, 0.45),
     }

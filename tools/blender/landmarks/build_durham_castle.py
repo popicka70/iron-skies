@@ -36,9 +36,9 @@ BASE = -14.0
 def make_materials():
     # Matching Durham sandstone palette (slightly weathered darker castle fabric).
     return {
-        "stone": material("DurhamCastleSandstone", (0.25, 0.212, 0.162), 0.92),
-        "stone_dark": material("WeatheredCastleStone", (0.165, 0.142, 0.112), 0.94),
-        "trim": material("CastleDressedAshlar", (0.305, 0.26, 0.20), 0.88),
+        "stone": material("DurhamCastleSandstone", (0.205, 0.170, 0.122), 0.93),
+        "stone_dark": material("WeatheredCastleStone", (0.140, 0.115, 0.084), 0.95),
+        "trim": material("CastleDressedAshlar", (0.25, 0.210, 0.152), 0.89),
         "slate": material("DurhamSlateRoof", (0.10, 0.108, 0.12), 0.78),
         "motte": material("KeepMotteTurfStone", (0.14, 0.16, 0.115), 0.96),
         "win": material("DarkCastleWindow", (0.04, 0.045, 0.055), 0.42),

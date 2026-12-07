@@ -83,6 +83,6 @@ crossing_spire = false
 style = "gothic"
 replace_generic = true
 model = "york-minster"
-model_heading_deg = 0.0 # Oriented envelope +X bears 74.8079 deg (-12.61 deg tilt to liturgical axis).
+model_heading_deg = 90.0 # Oriented envelope +X bears 74.8079 deg (-12.61 deg tilt to liturgical axis).
 
 

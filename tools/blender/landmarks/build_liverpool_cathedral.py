@@ -40,11 +40,11 @@ YC = -5.55  # Cathedral main nave/choir/tower longitudinal axis in OSM frame
 def make_materials():
     # Deep Woolton red-brown sandstone (Liverpool's signature stone), darkened for noon sun.
     return {
-        "stone": material("WooltonRedSandstone", (0.21, 0.118, 0.095), 0.92),
-        "stone_dark": material("WeatheredRedSandstone", (0.135, 0.080, 0.068), 0.94),
-        "trim": material("DressedRedSandstone", (0.26, 0.152, 0.12), 0.89),
-        "copper": material("PatinaCopperRoof", (0.14, 0.235, 0.195), 0.62, 0.32),
-        "brick": material("WartimeTemporaryBrick", (0.175, 0.092, 0.075), 0.95),
+        "stone": material("WooltonRedSandstone", (0.195, 0.102, 0.062), 0.93),
+        "stone_dark": material("WeatheredRedSandstone", (0.125, 0.068, 0.044), 0.95),
+        "trim": material("DressedRedSandstone", (0.24, 0.135, 0.082), 0.90),
+        "copper": material("PatinaCopperRoof", (0.12, 0.21, 0.172), 0.64, 0.32),
+        "brick": material("WartimeTemporaryBrick", (0.165, 0.075, 0.045), 0.95),
         "earth": material("ConstructionSiteFloor", (0.125, 0.11, 0.095), 0.96),
         "glass": material("DarkCathedralGlass", (0.038, 0.044, 0.052), 0.38),
     }
