@@ -1,0 +1,18 @@
+# R31 companion (spec 0010, russia-svir-1944). Geometry anchors are from the
+# pinned north-western federal district extract
+# (northwestern-fed-district-261204.osm.pbf). Region is globe-only (--globe);
+# game height source is europe-geodetic-1944 (GLO-90). Period state is
+# mid-June 1944 (just before the 21 June 1944 Svir-Petrozavodsk offensive).
+# Plain architectural exteriors only (no flags, banners, or regime insignia).
+
+[[landmark]]
+id = "alexander-svirsky-monastery"
+name = "Alexander-Svirsky Monastery"
+kind = "abbey"
+source = "osm"
+osm = "relation/19278225"
+height_m = 15.0 # Two-storey whitewashed monastic cell quadrangles (~9-11 m eaves) and cathedral walls (~15 m eaves).
+keep_m = 34.5 # Transfiguration & Trinity Cathedrals (~30 m domes), 1646 Three-Tented Belfry, and 1903-04 Bell Tower (~34.5 m apex).
+replace_generic = false
+model = "alexander-svirsky-monastery"
+model_heading_deg = 316.9424 # +X NW along the oriented envelope (316.9424 deg), +Y SW.
