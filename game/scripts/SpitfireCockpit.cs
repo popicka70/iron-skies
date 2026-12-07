@@ -72,18 +72,18 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         var horizon = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/cockpit_horizon.gdshader") };
         horizonMesh.MaterialOverride = horizon;
         horizonMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        SetGlass(hood, 0.016f, false, 0);
-        SetGlass(armour, 0.045f, false, 1);
-        SetGlass(reflector, 0.06f, true, 2);
+        SetSpitfireShowcaseGlass(hood, baseOpacity: 0.010f, fresnelGain: 0.32f, envRefl: 0.42f, roughness: 0.036f, edgeStrength: 0.0f, grimeStrength: 0.014f, reflector: false, priority: 0);
+        SetSpitfireShowcaseGlass(armour, baseOpacity: 0.014f, fresnelGain: 0.34f, envRefl: 0.36f, roughness: 0.028f, edgeStrength: 0.32f, grimeStrength: 0.010f, reflector: false, priority: 1);
+        SetSpitfireShowcaseGlass(reflector, baseOpacity: 0.004f, fresnelGain: 0.055f, envRefl: 0.14f, roughness: 0.020f, edgeStrength: 0.36f, grimeStrength: 0.0f, reflector: true, priority: 2);
         if (root.FindChild("QuarterPanes", true, false) is MeshInstance3D quarter)
         {
-            SetGlass(quarter, 0.019f, false, 0);
+            SetSpitfireShowcaseGlass(quarter, baseOpacity: 0.012f, fresnelGain: 0.34f, envRefl: 0.44f, roughness: 0.040f, edgeStrength: 0.0f, grimeStrength: 0.018f, reflector: false, priority: 0);
         }
         if (root.FindChild("GaugeGlazing", true, false) is MeshInstance3D gauges)
         {
-            SetGlass(gauges, 0.016f, false, 1);
+            SetSpitfireShowcaseGlass(gauges, baseOpacity: 0.012f, fresnelGain: 0.24f, envRefl: 0.32f, roughness: 0.025f, edgeStrength: 0.0f, grimeStrength: 0.005f, reflector: false, priority: 1);
         }
-        SetFinishes(structure);
+        SetSpitfireShowcaseFinishes(structure);
         AddSkyBounce(root, hood, armour, reflector);
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
@@ -114,6 +114,37 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         });
     }
 
+    /// <summary>Showcase-only optical Perspex &amp; Mk II combiner glass for Spitfire LF Mk IX.
+    /// Leaves shared <see cref="SetGlass"/> untouched for all other aircraft.</summary>
+    private static void SetSpitfireShowcaseGlass(
+        MeshInstance3D mesh,
+        float baseOpacity,
+        float fresnelGain,
+        float envRefl,
+        float roughness,
+        float edgeStrength,
+        float grimeStrength,
+        bool reflector,
+        int priority)
+    {
+        var material = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/spitfire_canopy_glass.gdshader"),
+            RenderPriority = priority,
+            ResourceName = reflector ? "spitfire_reflector_glass" : "spitfire_interior_glass",
+        };
+        material.SetShaderParameter("base_opacity", baseOpacity);
+        material.SetShaderParameter("fresnel_gain", fresnelGain);
+        material.SetShaderParameter("env_refl_strength", envRefl);
+        material.SetShaderParameter("glass_roughness", roughness);
+        material.SetShaderParameter("edge_strength", edgeStrength);
+        material.SetShaderParameter("grime_strength", grimeStrength);
+        material.SetShaderParameter("reflector", reflector);
+        material.SetShaderParameter("exterior_mode", false);
+        mesh.MaterialOverride = material;
+        mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+    }
+
     internal static void SetGlass(MeshInstance3D mesh, float opacity, bool reflector, int priority,
         bool gyroPattern = false)
     {
@@ -127,6 +158,51 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         material.SetShaderParameter("gyro_pattern", gyroPattern);
         mesh.MaterialOverride = material;
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+    }
+
+    /// <summary>Showcase-only physically-based cockpit finishes for Spitfire LF Mk IX.
+    /// Leaves shared <see cref="SetFinishes"/> intact for all other aircraft.</summary>
+    private static void SetSpitfireShowcaseFinishes(MeshInstance3D structure)
+    {
+        Shader shader = GD.Load<Shader>("res://assets/shaders/spitfire_cockpit_finish.gdshader");
+        for (int i = 0; i < structure.Mesh.GetSurfaceCount(); i++)
+        {
+            var finish = structure.Mesh.SurfaceGetMaterial(i)?.ResourceName.ToString() switch
+            {
+                // (paint, wear, roughness, metalness, wrinkle, grainScale, wearAmount, grimeStrength, weave, brushed)
+                "CockpitCrackle" => (new Color("#1d1f1e"), new Color("#7c7e76"), 0.70f, 0.05f, 0.48f, 640.0f, 0.16f, 0.38f, 0.0f, 0.0f),
+                "CockpitBlind" => (new Color("#141615"), new Color("#6e7068"), 0.74f, 0.04f, 0.52f, 680.0f, 0.14f, 0.34f, 0.0f, 0.0f),
+                "CockpitPaint" => (new Color("#5e6b54"), new Color("#a8aaa0"), 0.56f, 0.12f, 0.18f, 420.0f, 0.28f, 0.64f, 0.0f, 0.0f),
+                "CockpitFrame" => (new Color("#4e5a45"), new Color("#a6a89e"), 0.49f, 0.18f, 0.18f, 440.0f, 0.34f, 0.68f, 0.0f, 0.0f),
+                "CockpitBakelite" => (new Color("#221c18"), new Color("#4c4034"), 0.36f, 0.02f, 0.14f, 520.0f, 0.20f, 0.48f, 0.0f, 0.0f),
+                "CockpitResin" => (new Color("#572c1c"), new Color("#856048"), 0.46f, 0.03f, 0.24f, 380.0f, 0.24f, 0.46f, 0.0f, 0.0f),
+                "CockpitLeather" => (new Color("#271c15"), new Color("#4c392a"), 0.64f, 0.00f, 0.34f, 560.0f, 0.22f, 0.42f, 0.0f, 0.0f),
+                "CockpitWebbing" => (new Color("#8c7b56"), new Color("#beab80"), 0.86f, 0.00f, 0.22f, 480.0f, 0.10f, 0.38f, 0.65f, 0.0f),
+                // Previously unwired hardware materials: eliminate uniform satin CG metal/rubber!
+                "CockpitSteel" => (new Color("#666a65"), new Color("#b8bcb6"), 0.46f, 0.72f, 0.10f, 460.0f, 0.62f, 0.84f, 0.0f, 0.80f),
+                "CockpitFasteners" => (new Color("#6c7068"), new Color("#c0c4bc"), 0.48f, 0.64f, 0.12f, 480.0f, 0.68f, 0.88f, 0.0f, 0.85f),
+                "CockpitBrass" => (new Color("#866032"), new Color("#c89e5a"), 0.42f, 0.76f, 0.08f, 420.0f, 0.40f, 0.64f, 0.0f, 0.55f),
+                "CockpitRubber" => (new Color("#242422"), new Color("#48453d"), 0.84f, 0.00f, 0.32f, 620.0f, 0.18f, 0.76f, 0.0f, 0.0f),
+                "CockpitRed" => (new Color("#8c2216"), new Color("#ba7258"), 0.38f, 0.04f, 0.14f, 480.0f, 0.24f, 0.44f, 0.0f, 0.0f),
+                _ => default,
+            };
+            if (finish.Item3 == 0.0f)
+            {
+                continue;
+            }
+            var material = new ShaderMaterial { Shader = shader };
+            material.SetShaderParameter("paint", finish.Item1);
+            material.SetShaderParameter("wear", finish.Item2);
+            material.SetShaderParameter("roughness", finish.Item3);
+            material.SetShaderParameter("metalness", finish.Item4);
+            material.SetShaderParameter("wrinkle", finish.Item5);
+            material.SetShaderParameter("grain_scale", finish.Item6);
+            material.SetShaderParameter("wear_amount", finish.Item7);
+            material.SetShaderParameter("grime_strength", finish.Item8);
+            material.SetShaderParameter("weave", finish.Item9);
+            material.SetShaderParameter("brushed", finish.Item10);
+            structure.SetSurfaceOverrideMaterial(i, material);
+        }
     }
 
     internal static void SetFinishes(MeshInstance3D structure, bool microNormal = true)

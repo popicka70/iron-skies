@@ -34,6 +34,13 @@ LANDMARK_KINDS = ("castle", "chateau", "abbey", "cathedral", "church",
 # Arch bridge silhouettes (spec 0010 R07 follow-up): the deck hangs from the
 # arch ("through") or the arch carries the deck from below ("deck").
 _BRIDGE_ARCH_STYLES = ("", "through", "deck")
+# Authored-model ground fitting (spec 0010 Belarus round 3). "max_skirt"
+# samples the terrain under the footprint and seats the model's grade plane at
+# the highest sample, then hangs an earth-coloured skirt from the footprint
+# ring down to the terrain, so terrain relief cannot bury the rings of a long
+# fortress footprint (Brest). Absent means the single-contact placement every
+# other landmark uses, byte-identically.
+_GROUND_FITS = ("max_skirt",)
 # Belfry roof tops (spec 0010 R05 follow-up). A free-standing civic tower is a
 # shaft with a belfry stage; the top is a spire (default), a pyramid, a flat
 # parapet or a small baroque lantern.
@@ -48,7 +55,8 @@ _FIELDS = {"id", "name", "kind", "source", "osm", "lat", "lon", "heading_deg",
            "crossing_spire", "west_spire", "west_tower_side", "crossing_dome",
            "keep_m", "chimney_m", "shaft_m", "top", "spans", "towers",
            "towers_m", "style", "replace_generic", "chimneys", "upstream_deg",
-           "roof_m", "bays", "water_deg", "model", "model_heading_deg"}
+           "roof_m", "bays", "water_deg", "model", "model_heading_deg",
+           "ground_fit"}
 # Optional tower fields only describe the assembly recipes that have towers.
 _TOWER_KINDS = ("abbey", "cathedral", "church")
 # Only the twin-front recipes have two west-façade towers to choose between.
@@ -95,6 +103,7 @@ class LandmarkSpec:
     water_deg: float | None = None
     model: str | None = None
     model_heading_deg: float | None = None
+    ground_fit: str | None = None
 
 
 @dataclass(frozen=True)
@@ -199,6 +208,17 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
     model_heading = _number(entry, "model_heading_deg", where, required=model is not None)
     if model_heading is not None and not 0 <= model_heading < 360:
         raise SystemExit(f"{where}: 'model_heading_deg' must be in [0, 360)")
+
+    # Authored-model ground fitting (spec 0010 Belarus round 3). `ground_fit`
+    # only describes authored models; absent keeps the single-contact placement.
+    ground_fit = entry.get("ground_fit")
+    if ground_fit is not None:
+        if model is None:
+            raise SystemExit(f"{where}: 'ground_fit' requires 'model'")
+        if not isinstance(ground_fit, str) or ground_fit not in _GROUND_FITS:
+            raise SystemExit(f"{where}: 'ground_fit' must be one of "
+                             f"{', '.join(repr(value) for value in _GROUND_FITS)}, "
+                             f"got {ground_fit!r}")
 
     style = entry.get("style", "")
     if not isinstance(style, str):
@@ -451,7 +471,7 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
         crossing_dome=crossing_dome, keep_m=keep, chimney_m=chimney,
         shaft_m=shaft, top=top, spans=spans, towers=towers, towers_m=towers_m,
         roof_m=roof, bays=bays, water_deg=water, model=model,
-        model_heading_deg=model_heading)
+        model_heading_deg=model_heading, ground_fit=ground_fit)
 
 
 def load_landmarks(path: Path) -> list[LandmarkSpec]:
@@ -809,6 +829,10 @@ def landmark_entry(region_id: str, landmark: Landmark, cell: tuple[int, int]) ->
     }
     if spec.model is not None:
         entry["model"] = model_placement(landmark)
+    # Authored-model ground fitting (spec 0010 Belarus round 3): only emitted
+    # when the toml opts in, so every other landmark keeps its old bytes.
+    if spec.ground_fit is not None:
+        entry["ground_fit"] = spec.ground_fit
     # Optional per-landmark tower heights (spec 0009 step 13e). Only present
     # keys are emitted, so landmarks without them keep their old bytes.
     if spec.west_towers_m is not None:

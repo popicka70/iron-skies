@@ -3031,6 +3031,53 @@ class LandmarkSchemaTests(unittest.TestCase):
         self.assertEqual(spec.model, "a-bridge")
         self.assertEqual(spec.kind, "bridge_bascule")
 
+    def test_ground_fit_opt_in_parsed_and_emitted(self):
+        # Spec 0010 Belarus round 3: `ground_fit = "max_skirt"` is an opt-in
+        # key on an authored model; absent keeps the single-contact placement
+        # and the old bundle bytes.
+        ring = ((0., 0.), (20., 0.), (20., 10.), (0., 10.))
+        centre = (9., 4.)
+        base = self.OSM_ENTRY + 'model = "model-castle"\nmodel_heading_deg = 358\n'
+        plain = lm.load_landmarks(self.write_toml(base))[0]
+        skirt = lm.load_landmarks(self.write_toml(
+            base + 'ground_fit = "max_skirt"\n'))[0]
+        self.assertEqual(skirt.ground_fit, "max_skirt")
+        self.assertIsNone(plain.ground_fit)
+        with mock.patch.object(lm, "landmark_key", return_value=0xF000000000000001):
+            entry = lm.landmark_entry("fixture", lm.Landmark(plain, ring, centre), (0, 0))
+            fitted = lm.landmark_entry("fixture", lm.Landmark(skirt, ring, centre), (0, 0))
+        self.assertNotIn("ground_fit", entry)
+        self.assertEqual(fitted.pop("ground_fit"), "max_skirt")
+        self.assertEqual(json.dumps(fitted), json.dumps(entry))
+
+    def test_ground_fit_rejects_invalid_values(self):
+        base = self.OSM_ENTRY + 'model = "model-castle"\nmodel_heading_deg = 358\n'
+        for extra, reason in (('ground_fit = "flat"\n', "ground_fit"),
+                              ('ground_fit = 1\n', "ground_fit")):
+            with self.subTest(extra=extra), self.assertRaisesRegex(SystemExit, reason):
+                lm.load_landmarks(self.write_toml(base + extra))
+        with self.assertRaisesRegex(SystemExit, "ground_fit"):
+            lm.load_landmarks(self.write_toml(
+                self.OSM_ENTRY + 'ground_fit = "max_skirt"\n'))
+
+    def test_ground_fit_absent_in_every_shipped_landmarks_toml_except_opt_ins(self):
+        # Regression guard for bundle bytes: no shipped toml opts in except
+        # the round-3 Belarus/Poland-east fixes, and every entry without the
+        # key emits no "ground_fit" field.
+        opt_ins = {("belarus-1944", "nesvizh-castle"),
+                   ("poland-east-1944", "brest-fortress")}
+        ring = ((0., 0.), (20., 0.), (20., 10.), (0., 10.))
+        for path in sorted(lm.THEATRES.glob("*/landmarks.toml")):
+            theatre = path.parent.name
+            for spec in lm.load_landmarks(path):
+                entry = lm.landmark_entry(
+                    theatre, lm.Landmark(spec, ring, (0., 0.)), (0, 0))
+                if (theatre, spec.id) in opt_ins:
+                    self.assertEqual(entry.get("ground_fit"), "max_skirt")
+                else:
+                    self.assertNotIn("ground_fit", entry,
+                                     f"{theatre}/{spec.id} must not opt in")
+
     def test_tower_fields_parsed(self):
         text = (
             self.MANUAL_ENTRY +

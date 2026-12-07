@@ -21,6 +21,7 @@ public sealed partial class AircraftVisual : Node3D
     private BomberVisual? _fallbackBomber;
     private string _aircraftId = "";
     private bool _isJet;
+    private bool _useShowcasePropBlur;
 
     // Turbojet types: their PropellerL/R contract nodes are static compressor
     // faces, not propellers, so no translucent propeller disc is built.
@@ -30,8 +31,23 @@ public sealed partial class AircraftVisual : Node3D
         "me262-a1a",
     };
 
+    // Per-aircraft opt-in for the layered motion-blur propeller disc shader.
+    // All other aircraft keep the original CylinderMesh + StandardMaterial3D path unchanged.
+    private static readonly HashSet<string> ShowcasePropBlurAircraft = new(StringComparer.Ordinal)
+    {
+        "spitfire-mk9",
+    };
+
+    public static bool UsesShowcasePropBlur(string aircraftId) =>
+        ShowcasePropBlurAircraft.Contains(aircraftId);
+
     private readonly List<Node3D> _propellers = new();
     private readonly List<MeshInstance3D> _propDiscs = new();
+    private static readonly StringName PropBlurRpmNorm = "rpm_norm";
+    private static readonly StringName PropBlurSpinPhase = "spin_phase";
+    private static readonly StringName PropBlurCockpitView = "cockpit_view";
+    private readonly List<ShaderMaterial> _propBlurMaterials = new();
+    private readonly List<float> _propBlurPhases = new();
     private Node3D? _flapLeft;
     private Node3D? _flapRight;
     private Node3D? _gearMainLeft;
@@ -72,6 +88,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         _aircraftId = aircraftId;
         _isJet = JetAircraft.Contains(aircraftId);
+        _useShowcasePropBlur = UsesShowcasePropBlur(aircraftId);
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb";
         if (ResourceLoader.Exists(path))
         {
@@ -515,6 +532,27 @@ public sealed partial class AircraftVisual : Node3D
                     // misalign those UV-space maps (it was a blockout shortcut).
                     material.CullMode = BaseMaterial3D.CullModeEnum.Back;
                 }
+                else if (_aircraftId == "spitfire-mk9"
+                    && string.Equals(material.ResourceName, "glass", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Showcase-only exterior Fresnel Perspex shader for Spitfire LF Mk IX
+                    // (leaves every other aircraft's canopy material untouched).
+                    var extGlass = new ShaderMaterial
+                    {
+                        Shader = GD.Load<Shader>("res://assets/shaders/spitfire_canopy_glass.gdshader"),
+                        ResourceName = "spitfire_exterior_glass",
+                    };
+                    extGlass.SetShaderParameter("base_opacity", 0.055f);
+                    extGlass.SetShaderParameter("fresnel_gain", 0.64f);
+                    extGlass.SetShaderParameter("env_refl_strength", 0.72f);
+                    extGlass.SetShaderParameter("glass_roughness", 0.024f);
+                    extGlass.SetShaderParameter("edge_strength", 0.0f);
+                    extGlass.SetShaderParameter("grime_strength", 0.012f);
+                    extGlass.SetShaderParameter("reflector", false);
+                    extGlass.SetShaderParameter("exterior_mode", true);
+                    meshInstance.SetSurfaceOverrideMaterial(surface, extGlass);
+                    meshInstance.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                }
             }
         }
     }
@@ -742,6 +780,12 @@ public sealed partial class AircraftVisual : Node3D
             _ => 1.65f,
         };
 
+        if (_useShowcasePropBlur)
+        {
+            BuildShowcasePropDisc(1.642f);
+            return;
+        }
+
         foreach (Node3D propeller in _propellers)
         {
             var disc = new MeshInstance3D
@@ -768,6 +812,88 @@ public sealed partial class AircraftVisual : Node3D
             _model?.AddChild(disc);
             _propDiscs.Add(disc);
         }
+    }
+
+    private void BuildShowcasePropDisc(float radius)
+    {
+        Shader? shader = ResourceLoader.Load<Shader>("res://assets/shaders/spitfire_prop_blur.gdshader");
+        if (shader is null)
+        {
+            GD.PushWarning("[art] spitfire_prop_blur.gdshader missing; falling back to default prop disc");
+            _useShowcasePropBlur = false;
+            BuildPropDisc();
+            return;
+        }
+
+        ArrayMesh discMesh = BuildShowcasePropBlurMesh(radius);
+        foreach (Node3D propeller in _propellers)
+        {
+            var material = new ShaderMaterial
+            {
+                Shader = shader,
+                RenderPriority = 2,
+            };
+            material.SetShaderParameter(PropBlurRpmNorm, 0.0f);
+            material.SetShaderParameter(PropBlurSpinPhase, 0.0f);
+            material.SetShaderParameter(PropBlurCockpitView, _cockpitView ? 1.0f : 0.0f);
+
+            var disc = new MeshInstance3D
+            {
+                Name = $"PropDisc_{propeller.Name}",
+                Mesh = discMesh,
+                Position = propeller.Position,
+                RotationDegrees = Vector3.Zero,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Visible = false,
+                MaterialOverride = material,
+            };
+            _model?.AddChild(disc);
+            _propDiscs.Add(disc);
+            _propBlurMaterials.Add(material);
+            _propBlurPhases.Add(0.0f);
+        }
+    }
+
+    private static ArrayMesh BuildShowcasePropBlurMesh(float radius)
+    {
+        // Three parallel XY quads spanning the Rotol blade's swept axial thickness
+        // so the prop blur has depth at oblique/profile angles without extra draw calls.
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        float[] zOffsets = { -0.042f, 0.0f, 0.042f };
+        float[] sliceIds = { 0.0f, 0.5f, 1.0f };
+        for (int s = 0; s < zOffsets.Length; s++)
+        {
+            float z = zOffsets[s];
+            var col = new Color(sliceIds[s], 0.0f, 0.0f, 1.0f);
+            var n = new Vector3(0.0f, 0.0f, -1.0f);
+
+            Vector3 v0 = new(-radius, -radius, z);
+            Vector3 v1 = new(radius, -radius, z);
+            Vector3 v2 = new(radius, radius, z);
+            Vector3 v3 = new(-radius, radius, z);
+
+            Vector2 uv0 = new(0.0f, 0.0f);
+            Vector2 uv1 = new(1.0f, 0.0f);
+            Vector2 uv2 = new(1.0f, 1.0f);
+            Vector2 uv3 = new(0.0f, 1.0f);
+
+            void Emit(Vector3 v, Vector2 uv)
+            {
+                st.SetNormal(n);
+                st.SetColor(col);
+                st.SetUV(uv);
+                st.AddVertex(v);
+            }
+
+            Emit(v0, uv0);
+            Emit(v1, uv1);
+            Emit(v2, uv2);
+            Emit(v0, uv0);
+            Emit(v2, uv2);
+            Emit(v3, uv3);
+        }
+        return st.Commit();
     }
 
     public Node3D GetSmokeAnchor() =>
@@ -863,8 +989,27 @@ public sealed partial class AircraftVisual : Node3D
             _propellers[i].RotateZ(rpmFraction * 90.0f * (float)delta);
             if (i < _propDiscs.Count)
             {
-                _propDiscs[i].Visible = rpm > 350.0;
-                _propellers[i].Visible = !HasActiveHeroCockpit || !_propDiscs[i].Visible;
+                if (_useShowcasePropBlur && i < _propBlurMaterials.Count)
+                {
+                    bool spinning = rpm > 320.0;
+                    _propDiscs[i].Visible = spinning;
+                    _propellers[i].Visible = rpm <= 550.0;
+                    if (spinning)
+                    {
+                        float rpmNorm = Mathf.Clamp((float)((rpm - 320.0) / 2380.0), 0.0f, 1.0f);
+                        float phase = (_propBlurPhases[i] + (float)(rpm / 60.0) * 0.477f * 0.65f * (float)delta) % Mathf.Tau;
+                        _propBlurPhases[i] = phase;
+                        ShaderMaterial mat = _propBlurMaterials[i];
+                        mat.SetShaderParameter(PropBlurRpmNorm, rpmNorm);
+                        mat.SetShaderParameter(PropBlurSpinPhase, phase);
+                        mat.SetShaderParameter(PropBlurCockpitView, _cockpitView ? 1.0f : 0.0f);
+                    }
+                }
+                else
+                {
+                    _propDiscs[i].Visible = rpm > 350.0;
+                    _propellers[i].Visible = !HasActiveHeroCockpit || !_propDiscs[i].Visible;
+                }
             }
         }
 
@@ -999,6 +1144,13 @@ public sealed partial class AircraftVisual : Node3D
         }
 
         _cockpitView = active;
+        if (_useShowcasePropBlur)
+        {
+            foreach (ShaderMaterial mat in _propBlurMaterials)
+            {
+                mat.SetShaderParameter(PropBlurCockpitView, active ? 1.0f : 0.0f);
+            }
+        }
         if (_fallbackPlane is not null)
         {
             _fallbackPlane.SetCockpitView(active);
