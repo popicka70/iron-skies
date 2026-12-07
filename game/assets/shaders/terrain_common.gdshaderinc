@@ -723,14 +723,15 @@ void fragment() {
             float sat_cap = mix(0.32, 0.44, smoothstep(950.0, 2100.0, elev_m));
             float ortho_bare = (1.0 - rock_veg_green)
                 * (1.0 - smoothstep(sat_cap - 0.14, sat_cap, p_sat))
-                * (1.0 - snow_photo * 0.85);
+                * (1.0 - snow_photo * 0.95);
             float alt_alpine = smoothstep(850.0, 2100.0, elev_m);
 
             // Screen-space geometric mean curvature: +convex ridge, -concave gully/footslope.
+            // Fade out across 4.5..13 km so triangle-scale normal morphing does not jitter masks.
             float curv_raw = dot(dndx, rpx) / max(dot(rpx, rpx), 1e-3)
                 + dot(dndy, rpy) / max(dot(rpy, rpy), 1e-3);
             float curv = clamp(curv_raw * 80.0, -1.0, 1.0)
-                * (1.0 - smoothstep(7000.0, 22000.0, cam_dist));
+                * (1.0 - smoothstep(4500.0, 13000.0, cam_dist));
 
             // Bedrock / cliff mask:
             float steep_rock = smoothstep(0.52, 0.72, sin_slope) * (0.08 + 0.92 * ortho_bare);
@@ -740,12 +741,11 @@ void fragment() {
             float high_ridge_rock = smoothstep(2100.0, 2900.0, elev_m) * ortho_bare
                 * smoothstep(0.24, 0.44, sin_slope + max(curv, 0.0) * 0.10);
 
-            float raw_rock = max(max(steep_rock, bare_rock), max(high_ridge_rock, snow_shed_rock));
-            raw_rock = max(raw_rock, sheer_cliff);
-
             float water_suppress = 1.0 - smoothstep(0.05, 0.35, water);
             float forest_keep = mix(1.0 - rock_forest_mask * 0.94, 1.0, sheer_cliff);
-            rock_mask = clamp(raw_rock * forest_keep * (1.0 - snow_mask) * water_suppress, 0.0, 1.0);
+            float non_snow_rock = max(max(steep_rock, bare_rock), max(high_ridge_rock, sheer_cliff));
+            float raw_rock = max(non_snow_rock * (1.0 - snow_mask), snow_shed_rock);
+            rock_mask = clamp(raw_rock * forest_keep * water_suppress, 0.0, 1.0);
 
             // Scree / talus & alpine boulder-field mask: slope feet below cliffs (13..33 deg),
             // extending onto gentler bare non-green summit boulder fields above 1,050 m.
@@ -814,22 +814,28 @@ void fragment() {
 
                 // Refine snow-rock boundary using fractured crag height + couloir pockets + subtle dipping
                 // ledges so snow catches in gullies & irregular shelves rather than horizontal rings.
+                // Keep gentle snowfields (< 28 deg) intact and temper snow-rock edge contrast across
+                // the 0.8..12 km LOD morph bands so geomorphing normals do not pop snowline boundaries.
+                float snow_morph_soft = smoothstep(600.0, 9500.0, cam_dist);
                 if (snow_photo > 0.01) {
                     float couloir = value_noise(rock_xz * 0.0042 + vec2(3.7, 11.2)) - 0.5;
-                    float ledge_bonus = (det.g - 0.48) * 0.34 + couloir * 0.24
-                        + (strata_shelf - 0.5) * 0.07 + clamp(-curv, -0.25, 0.35) * 0.08;
-                    float snow_ledge = 1.0 - smoothstep(0.40, 0.74, sin_slope - ledge_bonus * macro_fade);
+                    float ledge_detail = 0.55 + 0.45 * near_fade;
+                    float ledge_raw = (det.g - 0.48) * 0.30 * ledge_detail + couloir * 0.22
+                        + (strata_shelf - 0.5) * 0.06 + clamp(-curv, -0.20, 0.30) * 0.06;
+                    float ledge_bonus = clamp(ledge_raw, -0.10, 0.28) * smoothstep(0.36, 0.54, sin_slope);
+                    float snow_lo = mix(0.45, 0.53, snow_morph_soft);
+                    float snow_hi = mix(0.80, 0.89, snow_morph_soft);
+                    float snow_ledge = 1.0 - smoothstep(snow_lo, snow_hi, sin_slope - ledge_bonus * macro_fade);
                     snow_mask = snow_photo * snow_ledge;
                     snow_shed_rock = snow_photo * (1.0 - snow_ledge);
-                    float raw_r2 = max(max(steep_rock, bare_rock), max(high_ridge_rock, snow_shed_rock));
-                    raw_r2 = max(raw_r2, sheer_cliff);
-                    rock_mask = clamp(raw_r2 * forest_keep * (1.0 - snow_mask) * water_suppress, 0.0, 1.0);
+                    float raw_r2 = max(non_snow_rock * (1.0 - snow_mask), snow_shed_rock);
+                    rock_mask = clamp(raw_r2 * forest_keep * water_suppress, 0.0, 1.0);
                     scree_mask = clamp(scree_mask * (1.0 - snow_mask) * (1.0 - rock_mask), 0.0, 1.0);
                 }
 
                 // Organic rock-edge breakup along heightfield so rock/meadow/scree borders look jagged.
                 float edge_jitter = (det.g - 0.5) * 0.24 * macro_fade;
-                float rock_w = smoothstep(0.06, 0.92, rock_mask + edge_jitter * smoothstep(0.0, 0.35, rock_mask));
+                float rock_w = smoothstep(0.02, 0.96, rock_mask + edge_jitter * smoothstep(0.0, 0.35, rock_mask));
                 float scree_w = smoothstep(0.06, 0.88, scree_mask - edge_jitter * 0.7 * smoothstep(0.0, 0.35, scree_mask));
                 scree_w *= (1.0 - rock_w);
 
@@ -839,16 +845,21 @@ void fragment() {
                 if (rock_w > 0.005) {
                     float p_lin_luma = dot(photo, vec3(0.299, 0.587, 0.114));
                     vec3 rock_base = mix(photo, vec3(p_lin_luma), steep_rock * rock_veg_green * 0.55);
-                    vec3 alpine_cliff_tint = mix(vec3(0.058, 0.062, 0.070), vec3(0.098, 0.096, 0.092), fold_b);
+                    vec3 alpine_cliff_tint = mix(vec3(0.090, 0.095, 0.105), vec3(0.145, 0.142, 0.136), fold_b);
                     // Wherever exposed bedrock punches through a bright upscaled snow texel,
                     // replace the white snow albedo consistently (using snow_photo, not partial shed).
+                    // Keep strong dark bedrock on close sheer cliffs while tempering transition edges
+                    // across LOD morph bands.
                     float snow_bleed = snow_photo * smoothstep(0.18, 0.42, p_lin_luma);
-                    rock_base = mix(rock_base, alpine_cliff_tint, snow_bleed * 0.96);
+                    float cliff_bleed = mix(0.55, 0.92, max(sheer_cliff, smoothstep(0.45, 0.95, rock_w)));
+                    float bleed_strength = mix(cliff_bleed, 0.40, snow_morph_soft);
+                    rock_base = mix(rock_base, alpine_cliff_tint, snow_bleed * bleed_strength);
 
                     float dist_soft = 1.0 - smoothstep(10000.0, 32000.0, cam_dist);
                     float detail_str = macro_fade * (0.45 + 0.25 * dist_soft + 0.30 * near_fade);
-                    float alb_mod = mix(1.0, clamp(det.r * 1.92 * macro_patch, 0.22, 1.72), detail_str);
-                    float gully_ao = mix(1.0, 0.34 + 0.66 * det.b, detail_str)
+                    float ao_floor = mix(0.34, 0.52, snow_morph_soft * snow_photo);
+                    float alb_mod = mix(1.0, clamp(det.r * 1.92 * macro_patch, mix(0.22, 0.38, snow_morph_soft * snow_photo), 1.72), detail_str);
+                    float gully_ao = mix(1.0, ao_floor + (1.0 - ao_floor) * det.b, detail_str)
                         * (1.0 - 0.22 * smoothstep(0.10, -0.55, curv) * macro_fade);
                     vec3 gully_tint = mix(vec3(0.80, 0.88, 1.04), vec3(1.0), mix(1.0, det.b, detail_str));
                     float weather = smoothstep(0.54, 0.90, det.g)
