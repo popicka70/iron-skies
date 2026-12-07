@@ -1541,8 +1541,26 @@ public sealed partial class TerrainWorld : Node3D
 
         material.SetShaderParameter("map_rect", MapRect());
         ApplyRockOriginWrap(material);
+        ApplyRockTextures(material);
         ApplyWaterMask(material);
         return material;
+    }
+
+    private static void ApplyRockTextures(ShaderMaterial material)
+    {
+        if (DisplayServer.GetName() == "headless")
+            return;
+        var cliffDetail = GD.Load<Texture2D>("res://assets/terrain/rock/rock_cliff_detail.png");
+        var cliffNormal = GD.Load<Texture2D>("res://assets/terrain/rock/rock_cliff_normal.png");
+        var screeDetail = GD.Load<Texture2D>("res://assets/terrain/rock/rock_scree_detail.png");
+        var screeNormal = GD.Load<Texture2D>("res://assets/terrain/rock/rock_scree_normal.png");
+        if (cliffDetail is null || cliffNormal is null || screeDetail is null || screeNormal is null)
+            return;
+        material.SetShaderParameter("rock_cliff_detail_tex", cliffDetail);
+        material.SetShaderParameter("rock_cliff_normal_tex", cliffNormal);
+        material.SetShaderParameter("rock_scree_detail_tex", screeDetail);
+        material.SetShaderParameter("rock_scree_normal_tex", screeNormal);
+        material.SetShaderParameter("rock_textures_enabled", 1.0f);
     }
 
     private void ApplyRockOriginWrap(ShaderMaterial material)
