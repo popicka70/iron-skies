@@ -81,6 +81,7 @@ public sealed partial class Launcher : Control
 
     public override void _Ready()
     {
+        UiInputSanitizer.SanitizeInputMap();
         SetAnchorsPreset(LayoutPreset.FullRect);
         GameSettings.Load();
         GameSettings.ApplyAudio();
@@ -1381,6 +1382,18 @@ public sealed partial class Launcher : Control
                 return;
             }
 
+            if (@event is InputEventJoypadMotion)
+            {
+                GetViewport().SetInputAsHandled();
+            }
+
+            return;
+        }
+
+        if (UiInputSanitizer.ShouldConsumeUiEvent(
+                @event, uiActive: true, awaitingHotasAxisBind: false))
+        {
+            GetViewport().SetInputAsHandled();
             return;
         }
 

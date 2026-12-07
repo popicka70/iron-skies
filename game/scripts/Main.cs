@@ -69,6 +69,7 @@ public partial class Main : Node3D
     private OsmDetail _osm = null!;
     private ForestStreamer _forests = null!;
     private StructureStreamer _structures = null!;
+    private AirfieldStreamer _airfields = null!;
     private Node3D _worldRoot = null!;
     private readonly RenderOrigin _renderOrigin = new();
     private MountainPatchManager? _patchManager;
@@ -1412,7 +1413,14 @@ public partial class Main : Node3D
         if (_globe)
         {
             _globeNavigation = navigation;
-            _globeHome = navigation.ResolveHome(_ground.HeightAt(Airfield.East, Airfield.North));
+            Vec3 homePos = new(Airfield.East, Airfield.North, 0.0);
+            if (startLocationEligible && resolvedStart is { Kind: StartLocationKind.Airfield, RequiresEurope: true })
+            {
+                homePos = navigation.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(
+                    resolvedStart.Latitude, resolvedStart.Longitude));
+            }
+            _globeHome = navigation.ResolveHome(
+                _ground.HeightAt(homePos.X, homePos.Y), homePos.X, homePos.Y);
         }
         if (_geodeticSpawn is { } geodetic)
         {
@@ -2173,6 +2181,7 @@ public partial class Main : Node3D
         _forests.SetFocus(_sim.State.Position.X, _sim.State.Position.Y,
             _sim.State.Position.Z);
         _structures.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        _airfields.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
         double osmMilliseconds =
             (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;
         if (osmMilliseconds > 16.0)
@@ -4650,6 +4659,8 @@ public partial class Main : Node3D
                 _sim.State.Position.Z);
             _structures.SetFocus(
                 _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+            _airfields.SetFocus(
+                _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
             _combat.Globe = _renderOrigin.Globe;
             _combat.Bind(_sim);
             GD.Print($"[replay] {_replayData.AircraftId}, " +
@@ -4754,6 +4765,15 @@ public partial class Main : Node3D
         // Prewarm builds the nearby chunk meshes.
         _terrain.SetFocus(
             new Vector3((float)east, 0.0f, (float)-north), immediatePatches: true);
+        if (dataStartApplied && startLocation?.Kind == StartLocationKind.Airfield)
+        {
+            double fwdE = Math.Sin(startHeadingRad);
+            double fwdN = Math.Cos(startHeadingRad);
+            for (double d = -100.0; d <= 1600.0; d += 200.0)
+            {
+                _ = _ground.HeightAt(east + fwdE * d, north + fwdN * d);
+            }
+        }
         if (_takeoffTest)
         {
             if (_obstacles is StructureObstacleField obstacleField)
@@ -4932,6 +4952,8 @@ public partial class Main : Node3D
         _forests.Prewarm(_sim.State.Position.X, _sim.State.Position.Y,
             _sim.State.Position.Z);
         _structures.SetFocus(
+            _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+        _airfields.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
         var fighters = new AircraftSimulator[
             _enemies.Count + _bombers.Count + _wingmen.Count];
@@ -6288,6 +6310,12 @@ public partial class Main : Node3D
         else
             _heightmap = TheatreCatalog.LoadTerrain(theatreId, out directory, out osmPath);
         _patchManager = _heightmap as MountainPatchManager;
+        AirfieldCatalog airfieldCatalog = Airfield.LoadCatalog();
+        AirfieldPlacementSpec[] resolvedAirfields = FilterAirfieldsForTerrain(
+            airfieldCatalog.ResolveAll(_heightmap.Meta.Origin.Easting, _heightmap.Meta.Origin.Northing),
+            _heightmap.HalfExtent,
+            _globe);
+        Airfield.RegisterCatalog(resolvedAirfields);
         RiverData riverData = RiverData.Load(
             "res://assets/water/europe-rivers.json", osmPath, _heightmap);
         if (riverData.Lines.Count > 0 || riverData.Waterways is not null)
@@ -6299,7 +6327,7 @@ public partial class Main : Node3D
         GD.Print($"Theatre: {theatreId}");
         var timer = Stopwatch.StartNew();
         WaterMask? waterMask = WaterMaskLoader.Load(_heightmap.Meta.WaterMaskFile);
-        _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(_heightmap, waterMask));
+        _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(_heightmap, waterMask), resolvedAirfields);
         ITerrainSource airfieldTerrain = _heightmap;
         if (_globe)
         {
@@ -6317,7 +6345,7 @@ public partial class Main : Node3D
                 "res://assets/water/europe-rivers.json", osmPath, collision);
             if (collisionRivers.Lines.Count > 0 || collisionRivers.Waterways is not null)
                 collision = new CarvedTerrain(collision, new RiverCarver(collisionRivers));
-            _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(collision, waterMask));
+            _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(collision, waterMask), resolvedAirfields);
             airfieldTerrain = collision;
             _renderOrigin.Globe = new GlobeRender(_heightmap.Meta.Origin, HasUserFlag("--globe-horizon"));
             GD.Print($"[globe] {(geographic is null ? "no geodetic catalog, using legacy rasters" : "paged geographic rasters")}; EGM2008 payload {GlobeDatum.PayloadHash}");
@@ -6407,19 +6435,24 @@ public partial class Main : Node3D
         AddChild(frameTimer);
 
         LoadingScreen.Step("Preparing airfields and skies");
-        AirfieldSurfaceProfile airfieldProfile = Airfield.LoadProfileLibrary().Resolve(
+        AirfieldProfileLibrary airfieldProfileLibrary = Airfield.LoadProfileLibrary();
+        AirfieldSurfaceProfile defaultAirfieldProfile = airfieldProfileLibrary.Resolve(
             theatreId,
             ReadUserOption("--airfield-profile"),
             ReadUserOption("--airfield-surface"));
-        GD.Print($"Airfield: {airfieldProfile.Id} ({airfieldProfile.Surface})");
-        var airfield = new Airfield();
-        airfield.Build(airfieldTerrain, airfieldProfile, _terrain.GetAirfieldOrtho(), () => _weatherPreset);
-        _worldRoot.AddChild(airfield);
-        if (_renderOrigin.Globe is { } globe)
-        {
-            globe.Place(airfield, Airfield.East, Airfield.North, absoluteVertices: true);
-            airfield.ProjectRunway(globe);
-        }
+        GD.Print($"Airfield: {defaultAirfieldProfile.Id} ({defaultAirfieldProfile.Surface}), roster={resolvedAirfields.Length}");
+        _airfields = new AirfieldStreamer(
+            airfieldTerrain,
+            _heightmap.Meta.Origin,
+            resolvedAirfields,
+            airfieldProfileLibrary,
+            theatreId,
+            ReadUserOption("--airfield-profile"),
+            ReadUserOption("--airfield-surface"),
+            _terrain.GetAirfieldOrtho(),
+            () => _weatherPreset,
+            _renderOrigin.Globe);
+        _worldRoot.AddChild(_airfields);
         if (!HasUserFlag("--no-clouds"))
         {
             var clouds = new Cloudscape();
@@ -6439,6 +6472,31 @@ public partial class Main : Node3D
         GD.Print($"Terrain: {_heightmap.Width}×{_heightmap.Height} @ {_heightmap.Spacing:0} m, " +
                  (geographic is null ? $"ortho {_heightmap.Meta.OrthoSize}px" : "paged geographic ortho") +
                  $", base built in {timer.ElapsedMilliseconds} ms");
+    }
+
+    private static AirfieldPlacementSpec[] FilterAirfieldsForTerrain(
+        AirfieldPlacementSpec[] all,
+        double halfExtent,
+        bool globe)
+    {
+        if (globe || halfExtent >= 1_900_000.0)
+        {
+            return all;
+        }
+
+        double limit = Math.Max(0.0, halfExtent - 1500.0);
+        var filtered = new List<AirfieldPlacementSpec>(all.Length);
+        for (int i = 0; i < all.Length; i++)
+        {
+            AirfieldPlacementSpec a = all[i];
+            if (a.IsDefault
+                || (Math.Abs(a.CenterEast) <= limit && Math.Abs(a.CenterNorth) <= limit))
+            {
+                filtered.Add(a);
+            }
+        }
+
+        return filtered.Count > 0 ? filtered.ToArray() : new[] { AirfieldCatalog.DefaultNormandyPlacement };
     }
 
     /// <summary>

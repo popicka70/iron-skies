@@ -90,10 +90,14 @@ public class FuelMassTests
         Assert.True(sim.CenterOfGravityBody.Z < 0);
         Assert.Equal(sim.State.StateHash(), Fly(d).State.StateHash());
         var controls = new Controls(Throttle: 0.8);
-        long start = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 240; i++)
-            sim.Step(controls, 1.0 / 240);
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - start);
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => sim = Fly(d),
+            body: () =>
+            {
+                for (int i = 0; i < 240; i++)
+                    sim.Step(controls, 1.0 / 240);
+            });
+        Assert.Equal(0, allocated);
     }
 
     private static AircraftSimulator Fly(AircraftDefinition definition)

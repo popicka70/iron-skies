@@ -1,16 +1,7 @@
 [remap]
 
-importer="csv_translation"
-type="Translation"
-uid="uid://dp2co6j0t5bkd"
+importer="keep"
 
 [deps]
 
 source_file="res://assets/aircraft/p47d-25/aero.csv"
-
-[params]
-
-compress=1
-delimiter=0
-unescape_keys=false
-unescape_translations=true

@@ -1,16 +1,7 @@
 [remap]
 
-importer="csv_translation"
-type="Translation"
-uid="uid://i85ff8epg7g4"
+importer="keep"
 
 [deps]
 
 source_file="res://assets/aircraft/fw190-d9/aero.csv"
-
-[params]
-
-compress=1
-delimiter=0
-unescape_keys=false
-unescape_translations=true
