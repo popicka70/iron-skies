@@ -61,3 +61,15 @@ osm = "relation/1849830"
 height_m = 81.0 # Sacconi white Botticino marble monument (1885-1935): 135 m wide, 60.4 m curved 16-column Sommoportico, 66.5 m twin Propilei attics, 81.0 m bronze Quadrigas; plain mid-1944 state without flags or the 2007 glass elevator.
 model = "altare-della-patria"
 model_heading_deg = 68 # +X ENE across facade width, +Y NNW toward Piazza Venezia front steps (MRR edge bears 67.67 deg; monument symmetry +5.5 deg inside MRR).
+
+[[landmark]]
+id = "castel-sant-angelo"
+name = "Castel Sant'Angelo & Ponte Sant'Angelo"
+kind = "castle"
+source = "osm"
+osm = "way/8035487"
+height_m = 15.8 # Crenellated papal fortress curtain and four circular corner bastions (San Matteo, San Marco, San Luca, San Giovanni); includes Hadrian's 5-arch travertine Ponte Sant'Angelo (way/134399943, pedestrian so omitted by generic bridges) with Bernini's 10 angel statues.
+keep_m = 48.2 # 64 m Hadrianic drum (32.8 m) with open Giretto gallery, Papal Apartment Palace with Loggia of Julius II (44.2 m), and Verschaffelt's bronze Archangel Michael (48.2 m).
+model = "castel-sant-angelo"
+model_heading_deg = 75 # +X ENE along Lungotevere embankment, -Y SSE straight along Ponte Sant'Angelo across the Tiber (MRR edge bears 75.06 deg).
+ground_fit = "max_skirt" # 13.24 m Tiber bank drop on apennines-north-1944 (8.0..21.25 m MSL); seats fortress and bridge deck at 21.25 m Lungotevere level with -16 m riverbed piers.
