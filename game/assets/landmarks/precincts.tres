@@ -173,7 +173,8 @@ Polygons = Dictionary[String, PackedVector2Array]({
 "stari-most-mostar": PackedVector2Array(-0.85, -0.92, -0.35, -0.60, 0.20, -0.62, 0.35, -2.35, 0.94, -2.25, 0.94, -0.10, 0.52, 0.42, -0.35, 0.65, -0.65, 1.85, -0.85, 1.45),
 "split-st-domnius-cathedral": PackedVector2Array(-0.51, -0.24, -0.27, -0.24, -0.09, -0.51, 0.14, -0.51, 0.31, -0.20, 0.51, -0.19, 0.51, 0.18, 0.31, 0.18, 0.15, 0.51, -0.10, 0.51, -0.27, 0.24, -0.51, 0.24),
 "diocletians-palace-split": PackedVector2Array(0.20, -0.07, 0.29, -0.07, 0.29, 0.03, 0.20, 0.03),
-"dubrovnik-walls": PackedVector2Array(-0.56, -0.56, 0.56, -0.56, 0.56, 0.56, -0.56, 0.56)
+"dubrovnik-walls": PackedVector2Array(-0.56, -0.56, 0.56, -0.56, 0.56, 0.56, -0.56, 0.56),
+"bled-castle": PackedVector2Array(-0.54, -0.54, 0.54, -0.54, 0.54, 0.54, -0.54, 0.54)
 })
 Silhouettes = Dictionary[String, Vector2]({
 "amiens-cathedral": Vector2(12, 3.2),
@@ -345,5 +346,6 @@ Silhouettes = Dictionary[String, Vector2]({
 "stari-most-mostar": Vector2(40, 1.8),
 "split-st-domnius-cathedral": Vector2(14, 2.6),
 "diocletians-palace-split": Vector2(180, 1.4),
-"dubrovnik-walls": Vector2(36, 2.2)
+"dubrovnik-walls": Vector2(36, 2.2),
+"bled-castle": Vector2(84, 1.8)
 })

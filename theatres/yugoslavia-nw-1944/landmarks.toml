@@ -89,3 +89,14 @@ height_m = 27.0 # Minčeta Tower upper machicolated crown and bartizan above H0 
 replace_generic = false # Preserves Dubrovnik's terracotta-roofed old-town interior inside the walls.
 model = "dubrovnik-walls"
 model_heading_deg = 87 # +X E along Minčeta Tower OBB axis (long edge bears 87.22 deg).
+
+[[landmark]]
+id = "bled-castle"
+name = "Bled Castle (Blejski grad)"
+kind = "castle"
+source = "osm"
+osm = "relation/18012745" # Blejski grad (83.395 x 56.141 m, H0 = 557.53 m on europe-30m-tiles-1944); two-level Alpine medieval cliff fortress (11th-17th c., intact in mid-1944; post-war 1988 outbuilding omitted).
+height_m = 20.6 # Upper Courtyard Residential Palas ridge above H0; flanked by cliff-edge Chapel pavilion (17.8 m), Entrance Gatehouse (17.2 m), and NE round watchtower (17.2 m).
+ground_fit = "max_skirt" # Steep lakefront cliff crest above Lake Bled; flared -26 m karst rock pedestal encloses the runtime earth skirt.
+model = "bled-castle"
+model_heading_deg = 290 # +X WNW along the Upper-to-Lower Courtyard axis (long edge bears 289.94 deg).
