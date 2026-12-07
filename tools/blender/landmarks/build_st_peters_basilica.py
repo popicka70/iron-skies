@@ -383,11 +383,11 @@ def build(m, lod):
     # Warm honey-cream Roman travertine + pale silver-grey lead dome + weathered
     # Roman terracotta roofs + gilded bronze orb/cross (calibrated from dome_cc0.jpg
     # & piazza_cc0.jpg, toned for noon-sun game lighting).
-    trav = material("Roman Vatican travertine", (0.60, 0.54, 0.44), 0.85)
-    trav_warm = material("Weathered travertine attic", (0.52, 0.46, 0.37), 0.88)
-    trim = material("Travertine cornice and columns", (0.67, 0.61, 0.51), 0.80)
-    lead = material("St Peters lead dome", (0.37, 0.38, 0.39), 0.62, 0.24)
-    lead_rib = material("Dome travertine-lead ribs", (0.50, 0.48, 0.44), 0.66, 0.14)
+    trav = material("Roman Vatican travertine", (0.42, 0.37, 0.28), 0.86)
+    trav_warm = material("Weathered travertine attic", (0.35, 0.30, 0.23), 0.88)
+    trim = material("Travertine cornice and columns", (0.48, 0.43, 0.34), 0.82)
+    lead = material("St Peters lead dome", (0.27, 0.28, 0.30), 0.62, 0.24)
+    lead_rib = material("Dome travertine-lead ribs", (0.37, 0.35, 0.31), 0.66, 0.14)
     roof = material("Roman terracotta basilica roof", (0.31, 0.135, 0.070), 0.90)
     gold = material("Papal bronze-gold orb and cross", (0.82, 0.63, 0.18), 0.32, 0.76)
     void = material("Window and loggia shadow", (0.042, 0.040, 0.038), 0.97, double_sided=True)

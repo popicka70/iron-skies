@@ -168,17 +168,19 @@ def build(m, lod):
     brick = material("Castel SantAngelo Roman brick", (0.42, 0.27, 0.17), 0.90)
     brick_warm = material("Weathered bastion brick", (0.36, 0.23, 0.15), 0.92)
     tufa = material("Hadrianic Roman peperino tufa", (0.35, 0.31, 0.25), 0.95)
-    trav = material("Roman travertine embankment and bridge", (0.58, 0.54, 0.46), 0.85)
-    trav_shade = material("Weathered bridge pier travertine", (0.45, 0.42, 0.36), 0.90)
-    trim = material("Loggia and angel travertine", (0.68, 0.64, 0.56), 0.80)
+    trav = material("Roman travertine embankment and bridge", (0.42, 0.38, 0.31), 0.86)
+    trav_shade = material("Weathered bridge pier travertine", (0.33, 0.30, 0.25), 0.90)
+    trim = material("Loggia and angel travertine", (0.50, 0.46, 0.39), 0.82)
     roof = material("Roman terracotta palace roof", (0.31, 0.14, 0.075), 0.90)
     bronze = material("Archangel Michael patinated bronze", (0.11, 0.17, 0.14), 0.45, 0.58)
     void = material("Gallery and arch shadow", (0.042, 0.040, 0.038), 0.97, double_sided=True)
     footing = material("Tiber retaining footings", (0.28, 0.26, 0.22), 0.96)
 
     # 1. MASSIVE BASTIONED FORTRESS SQUARE BASE & 4 CORNER BASTIONS (exact way/8035487!)
-    #    Deep below-grade Tiber embankment footings (BASE = -16 m to z = 0)
-    m.prism([(x, y, BASE) for x, y in OUTER_RING], [(x, y, 0.0) for x, y in OUTER_RING], footing)
+    #    Flared battered travertine embankment footing slightly outside OUTER_RING below z = 0
+    #    so it cleanly encloses max_skirt's vertical earth curtain with zero Z-fighting.
+    m.prism([(x * 1.028, y * 1.028, BASE) for x, y in OUTER_RING],
+            [(x * 1.010, y * 1.010, 0.2) for x, y in OUTER_RING], trav_shade)
     #    Lower pale weathered travertine/tufa fortress curtain (z = 0..8.8 m, csa_front_ccby4.jpg!)
     m.prism([(x, y, 0.0) for x, y in OUTER_RING], [(x, y, 8.8) for x, y in OUTER_RING], trav_shade)
     #    Upper warm brick machicolated parapet band (z = 8.8..14.6 m)

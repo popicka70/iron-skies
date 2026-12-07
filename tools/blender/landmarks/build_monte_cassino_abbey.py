@@ -234,23 +234,27 @@ def build(m, lod):
     # Calibrated from IWM TR1799 (May 1944 Kodachrome) & NA15141/C4363 tonal contrast,
     # toned for noon-sun in-game lighting: warm-grey weathered Apennine limestone,
     # darker battered scarp masonry, paler crushed-limestone rubble heaps, dark earth base.
-    stone = material("Monte Cassino weathered limestone", (0.45, 0.41, 0.35), 0.92)
-    stone_warm = material("Weathered bastion ashlar", (0.40, 0.36, 0.30), 0.93)
-    scarp = material("Battered cliff retaining stone", (0.29, 0.27, 0.23), 0.96)
-    trim = material("Limestone window surround", (0.55, 0.51, 0.44), 0.88)
-    rubble_pale = material("Crushed limestone rubble", (0.50, 0.47, 0.41), 0.97)
-    rubble_mid = material("Shattered masonry debris", (0.35, 0.32, 0.27), 0.97)
+    stone = material("Monte Cassino weathered limestone", (0.34, 0.30, 0.23), 0.92)
+    stone_warm = material("Weathered bastion ashlar", (0.29, 0.25, 0.19), 0.93)
+    scarp = material("Battered cliff retaining stone", (0.27, 0.24, 0.19), 0.96)
+    trim = material("Limestone window surround", (0.40, 0.36, 0.29), 0.88)
+    rubble_pale = material("Crushed limestone rubble", (0.37, 0.33, 0.26), 0.97)
+    rubble_mid = material("Shattered masonry debris", (0.26, 0.23, 0.18), 0.97)
     earth = material("Scorched summit earth and footings", (0.21, 0.19, 0.16), 0.98)
     void = material("Blown-out window and vault shadow", (0.038, 0.036, 0.034), 0.98, double_sided=True)
     timber = material("Charred broken roof timbers", (0.14, 0.10, 0.07), 0.96)
 
     # ------------------------------------------------------------------
-    # 1. MASSIVE BATTERED CLIFF RETAINING BASE & FOOTINGS (exact OSM ring)
+    # 1. MASSIVE BATTERED CLIFF RETAINING BASE & FOOTINGS
+    #    Flared slightly outside OUTER_RING below z = 0 (true battered limestone
+    #    cliff retaining scarp) so it cleanly encloses max_skirt's vertical
+    #    earth curtain with zero Z-fighting and warm rock-cut masonry walls.
     # ------------------------------------------------------------------
-    _poly_prism(m, OUTER_RING, BASE, -4.0, earth)
-    _poly_prism(m, OUTER_RING, -16.0, 0.8, scarp)
-    # Dark interior rubble floor so courtyard gaps between mounds read shadowed debris, not bright slabs
-    _poly_prism(m, OUTER_RING, 0.5, 1.0, earth)
+    scarp_bot = [(x * 1.032, y * 1.032, BASE) for x, y in OUTER_RING]
+    scarp_top = [(x * 1.010, y * 1.010, 0.2) for x, y in OUTER_RING]
+    m.prism(scarp_bot, scarp_top, scarp)
+    # Dark interior rubble floor on exact OUTER_RING above z = 0
+    _poly_prism(m, OUTER_RING, 0.1, 1.0, earth)
 
     # ------------------------------------------------------------------
     # 2. STANDING 4-STOREY SW CORNER BASTION BLOCK (Torre di San Benedetto /

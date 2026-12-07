@@ -213,9 +213,9 @@ def _obelisk_and_fountains(m, cx, cy, lod, trav, trim, granite, bronze, gold):
 
 def build(m, lod):
     # Matched to st-peters-basilica travertine palette (piazza_cc0.jpg & colonnade_ccby2.jpg)
-    trav = material("Bernini colonnade travertine", (0.60, 0.54, 0.44), 0.85)
-    trav_warm = material("Weathered colonnade plinth", (0.50, 0.45, 0.36), 0.90)
-    trim = material("Travertine columns and statues", (0.67, 0.61, 0.51), 0.80)
+    trav = material("Bernini colonnade travertine", (0.42, 0.37, 0.28), 0.86)
+    trav_warm = material("Weathered colonnade plinth", (0.35, 0.30, 0.23), 0.90)
+    trim = material("Travertine columns and statues", (0.48, 0.43, 0.34), 0.82)
     roof = material("Colonnade terracotta roof", (0.32, 0.14, 0.072), 0.90)
     granite = material("Vatican obelisk red granite", (0.44, 0.34, 0.28), 0.82)
     bronze = material("Weathered Roman bronze", (0.14, 0.17, 0.14), 0.58, 0.48)

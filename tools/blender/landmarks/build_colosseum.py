@@ -231,9 +231,9 @@ def build(m, lod):
     # Weathered Roman honey-grey travertine + warm brown-ochre Roman brick/tufa inner vaults
     # + brick-red Stern/Valadier buttresses (calibrated from col_ext_cc0.jpg, col_forum_cc0.jpg,
     # col_hypogeum_cc0.jpg; toned for noon sun so stone never blows out and brick never reads pink!).
-    trav = material("Colosseum weathered travertine", (0.54, 0.49, 0.41), 0.88)
-    trav_warm = material("Colosseum shaded travertine", (0.46, 0.41, 0.34), 0.90)
-    trim = material("Colosseum travertine cornice", (0.60, 0.55, 0.46), 0.84)
+    trav = material("Colosseum weathered travertine", (0.40, 0.34, 0.25), 0.88)
+    trav_warm = material("Colosseum shaded travertine", (0.33, 0.28, 0.20), 0.90)
+    trim = material("Colosseum travertine cornice", (0.45, 0.39, 0.29), 0.84)
     brick_roman = material("Roman brick and tufa vaults", (0.28, 0.16, 0.10), 0.94)
     brick_but = material("Stern and Valadier brick buttress", (0.31, 0.17, 0.10), 0.92)
     brick_dark = material("Hypogeum weathered brick", (0.26, 0.16, 0.11), 0.96)

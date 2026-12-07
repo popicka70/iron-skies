@@ -217,13 +217,13 @@ def _sommoportico(m, lod, marble, shade, trim, void):
 def build(m, lod):
     # White Botticino marble calibrated to read bright white in Rome at noon
     # WITHOUT clipping into flat glare (distinctly brighter than Roman travertine).
-    marble = material("Botticino white marble", (0.74, 0.72, 0.67), 0.80)
-    shade = material("Shaded Botticino marble", (0.61, 0.59, 0.55), 0.86)
-    trim = material("Botticino cornice and columns", (0.80, 0.78, 0.73), 0.76)
+    marble = material("Botticino white marble", (0.58, 0.56, 0.51), 0.82)
+    shade = material("Shaded Botticino marble", (0.45, 0.43, 0.39), 0.86)
+    trim = material("Botticino cornice and columns", (0.64, 0.62, 0.57), 0.78)
     bronze = material("Vittoriano patinated bronze", (0.11, 0.14, 0.11), 0.48, 0.56)
     gold = material("Altare della Patria gilded bronze", (0.78, 0.60, 0.18), 0.36, 0.72)
     void = material("Sommoportico shadow recess", (0.052, 0.050, 0.048), 0.96, double_sided=True)
-    footing = material("Capitoline marble retaining plinth", (0.48, 0.46, 0.42), 0.92)
+    footing = material("Capitoline marble retaining plinth", (0.36, 0.34, 0.30), 0.92)
 
     # 1. EXACT OSM PERIMETER FOOTING & LOWER RETAINING BASE (meets Piazza Venezia at z=0!)
     m.prism([(x, y, BASE) for x, y in OUTER_RING], [(x, y, 0.8) for x, y in OUTER_RING], footing)
