@@ -84,3 +84,15 @@ top = "flat"
 model = "oslo-city-hall"
 model_heading_deg = 13 # +X NNE North Courtyard (Borggaarden), -X SSW Pipervika harbourfront (long edge bears 13.00 deg).
 ground_fit = "max_skirt" # scandes-south-1944 spans 6.32..19.73 m MSL (13.4 m slope to Pipervika); -20 m flared granite foundation hides skirt cleanly.
+
+[[landmark]]
+id = "bergen-hakonshallen"
+name = "Haakon's Hall (Bergenhus)"
+kind = "castle"
+source = "osm"
+osm = "way/26249100"
+height_m = 23.2 # King Haakon IV's 1247-61 medieval stone royal hall at Bergenhus Fortress. Mid-1944 state: stark roofless, fire-darkened stone shell with standing triangular stone end gables after the 20 April 1944 ST Voorbode explosion in Vaagen harbour.
+keep_m = 23.2 # Standing NW/SE medieval stone gables above open gutted walls.
+model = "bergen-hakonshallen"
+model_heading_deg = 313 # +X NW along main hall axis, +Y SW facing Vaagen harbour (long edge bears 313.20 deg).
+ground_fit = "max_skirt" # scandes-south-1944 spans 5.50..7.65 m MSL (centre 7.28 m); -10 m flared stone plinth hides skirt cleanly.
