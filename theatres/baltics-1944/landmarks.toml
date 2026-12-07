@@ -71,3 +71,16 @@ height_m = 22.0 # Four-storey cream-ochre Classical/Livonian Order convent and f
 keep_m = 59.2 # Three Star Tower (1938-39, verdigris-copper spire, ~59 m), Holy Spirit Tower (yellow ochre, flat crenellated top), Lead Tower (32 m, low cone), Pipera & North square towers. Plain, no flags.
 model = "riga-castle"
 model_heading_deg = 39 # +X NE toward Pils laukums (-X SW Daugava embankment; bearing 39.19 deg).
+
+[[landmark]]
+id = "vilnius-gediminas-tower"
+name = "Gediminas Tower (Vilnius Upper Castle)"
+kind = "belfry"
+source = "osm"
+osm = "way/24569542"
+height_m = 20.25 # Three-storey octagonal Gothic red-brick western tower of Vilnius Upper Castle (restored 1933 by J. Borowski, standing intact in mid-1944 atop Castle Hill). Plain parapet, no flag.
+shaft_m = 20.25
+top = "flat"
+model = "vilnius-gediminas-tower"
+model_heading_deg = 125 # Octagon axis bearing 124.56 deg.
+ground_fit = "max_skirt" # 4.9 m hilltop slope across Castle Hill crown (124.78..129.70 m MSL).
