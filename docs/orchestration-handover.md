@@ -7,7 +7,7 @@ Update or delete it once everything below is resumed.
 ## 1. Before the reboot (checklist)
 
 1. **Launch nothing new** (no lanes, no builds, no registry checks).
-2. **Wait for the pop9 build to finish:** `denmark-norway-1944` runs in pop9's `~/github/iron-skies-b` **through an SSH session from this
+2. **(done 19:31)** ~~Wait for the pop9 build to finish:~~ `denmark-norway-1944` runs in pop9's `~/github/iron-skies-b` **through an SSH session from this
    PC** — a reboot drops the session and kills the build. Check: `ssh pavel@pop9 "ps -eo etime,args | grep 'python.*build_structures' | grep -v grep"`
    (empty = done). Log: `~/.cache/iron-skies/orchestration/l2-rebuild/build-denmark-norway-landmarks.log` (last line `Wrote … cells` = done).
    Then copy back and install (section 4, "Scandinavia").
@@ -20,7 +20,7 @@ Update or delete it once everything below is resumed.
 |---|---|---|---|---|
 | `agy-aircraft-research` | Antigravity Gemini | `feature/0022-destruction-phase3` | 3 commits + 3 dirty files; running net tests (headless Godot server/clients) | `briefs/agy-aircraft-research.md` |
 | `r34` | Antigravity Gemini | `feature/0010-r34-france-southeast` | handover from a stalled DeepSeek lane; 4 commits + 3 dirty | `briefs/r34.md` (+ original `briefs/r34-deepseek-launched.md`) |
-| `agy-landmarks-east` | Antigravity Gemini | `feature/terrain-rock-surface` | mountain step 2 (rock material); 4 commits + 10 dirty | `briefs/agy-landmarks-east.md` |
+| `agy-landmarks-east` | — | `feature/terrain-rock-surface` | **done**: merged 2026-12-07 19:27 | — |
 | `agy-forests` | Antigravity Gemini | `feature/0010-landmarks-germany-south` | 9 commits, clean | `briefs/agy-forests.md` |
 | `agy-icon` | Antigravity Gemini | `feature/0010-landmarks-yugoslavia` | 7 commits, clean | `briefs/agy-icon.md` |
 | `landmarks-france-sw` | Ollama DeepSeek (opencode) | `feature/0010-landmarks-balkans-south` | just started | `briefs/landmarks-balkans-south.md` |
@@ -33,7 +33,7 @@ Update or delete it once everything below is resumed.
 
 | Branch | Worktree | Bundle | Status |
 |---|---|---|---|
-| `feature/0010-landmarks-scandinavia` | `agy-lod-high` | `denmark-norway-1944` | reviewed + accepted; main already merged into the branch; bundle building on pop9 (see 1.2) → install, regenerate landmark starts, gate, merge |
+| `feature/0010-landmarks-scandinavia` | `agy-lod-high` | `denmark-norway-1944` | **done**: installed and merged 2026-12-07 19:45 |
 
 Everything else reviewed today is merged and installed (see the merged-lane paragraph in `agent-orchestration.md`).
 
