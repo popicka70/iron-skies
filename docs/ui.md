@@ -7,7 +7,7 @@ parts of the root screen rather than separate dialogs.
 | Screen / dialog | Opened from | Back target | Back control / Escape behavior |
 | --- | --- | --- | --- |
 | Main menu | Application start or returning from a game | None (graph root) | Escape does not quit; **Quit** is the explicit exit action. |
-| Single-player setup | Main menu; single-player in-game menu | Main menu | **Back** or Escape. |
+| Single-player setup | Main menu; single-player in-game menu | Main menu | **Back** or Escape. When the search field is non-empty, Escape clears the search first; the next Escape returns to the main menu. |
 | Mission selection | Main menu | Main menu | **Back** or Escape. |
 | Multiplayer browser / join / host | Inline on main menu | Main menu (already on it) | No child state to leave. A failed join/authentication returns here automatically. |
 | Settings | Main menu or single-player setup | The opener: main menu or single-player setup | **Back** or Escape. |
@@ -48,6 +48,37 @@ parts of the root screen rather than separate dialogs.
   buttons and Reset all trim; bindings remain per enum name and are saved to isolated
   `hotas_axis_*` / `hotas_button_*` sections.
 
+## Single-player dialog and start locations
+
+- **Aircraft and loadout selection:** the single-player dialog exposes an aircraft picker
+  and per-aircraft loadout picker at the top of the panel. Both the single-player dialog
+  and the Settings screen read the same flyable aircraft list discovered from
+  `game/assets/aircraft/*/aircraft.json` (`AircraftCatalog` / `AircraftRegistry`) and
+  share a single persistence path into `GameSettings`.
+- **Two-level start picker:**
+  - **Level 1 — Country:** present-day country names are used for findability (matching
+    the region list rather than 1944 borders), with per-country start counts.
+  - **Level 2 — Locations:** starts inside the chosen country are grouped in order:
+    **Airfield**, **Cities**, **Landmarks**, **Mountains**.
+  - **Cross-country search:** typing in the search box filters across all countries by
+    name, country, kind, id, or `globe`. Pressing Escape clears an active search before
+    a second Escape returns to the main menu.
+  - Entries whose required terrain layer, geodetic catalog, or structure region is not
+    installed appear disabled with an explicit reason.
+  - Beyond-square locations (`globe_only: true`, outside the flat ±2,000 km Europe square)
+    carry a `[Globe]` indicator and enable round-Earth (`--globe`) mode automatically.
+- **Data files and regeneration:**
+  - Hand-authored airfield, city, and mountain starts live in
+    `game/assets/starts/start_locations.json` (WGS84 `lat`/`lon`, `altitude_m` in AGL
+    metres, true `heading_deg`, required `layer_id`/`region_id`, and `globe_only`).
+  - Landmark starts live in the generated companion file
+    `game/assets/starts/start_locations_landmarks.json` (2.5 km southern airborne approach
+    at 450 m AGL heading 0° true North towards each landmark).
+  - Regenerate after adding or editing any `theatres/*/landmarks.toml` with:
+    `python3 tools/generate_landmark_starts.py` (or `--check` to verify freshness).
+    Both C# (`StartLocationCatalogTests`) and Python (`test_generate_landmark_starts.py`)
+    tests fail if any landmark in `theatres/*/landmarks.toml` is missing.
+
 ## Visual review
 
 The 1280×720 captures under `docs/media/ui/` use isolated user-data directories.
@@ -57,7 +88,10 @@ Review copies were downscaled before inspection; the committed PNGs retain the
 | Capture | Review |
 | --- | --- |
 | `main-menu.png` | Root actions, LAN browser, join fields, Settings and explicit Quit fit in a consistent dark panel over the launcher background. |
-| `single-player.png` | Aircraft/start/weather summary, current start marker, scrollable starts, configuration action and Back are visible. |
+| `single-player.png` | Legacy single-player setup capture (superseded by `single-mission-*.png`). |
+| `single-mission-countries.png` | Two-pane single-player dialog at 1280×720: Aircraft/Loadout pickers, search bar, scrollable Countries list (`France (131)` selected), grouped Airfield/Cities list (showing disabled `Bordeaux` with missing-region reason), detail strip, Back, Settings and Fly. |
+| `single-mission-locations.png` | Country detail view (`Ukraine (22 starts)`): grouped Cities and Landmarks with `[Globe]` indicators on beyond-square starts, sky-blue detail strip noting automatic `--globe` mode, and `Fly from Kharkiv (Globe)` action. |
+| `single-mission-search.png` | Cross-country search for `cathedral` (53 matches across Belgium, Czechia, Finland, France, etc.), `Clear` button, dimmed unavailable entries with reasons, and visible Back/Fly controls. |
 | `missions.png` | All three mission choices and Back remain visible above the dimmed root screen. |
 | `settings.png` | Controls and selectors fit within the panel; Joystick/HOTAS, Key bindings and Back are visible at 720 px height. |
 | `key-bindings.png` | Scrollable bindings include `Shift+,/.` aileron trim, `Ctrl+,/.` rudder trim and `Z` all-trim reset; Reset defaults and Back remain visible. |
