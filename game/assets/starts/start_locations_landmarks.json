@@ -5,6 +5,20 @@
   "approach_distance_m": 2500.0,
   "locations": [
     {
+      "id": "landmark-gjirokaster-castle",
+      "label": "Gjirokaster Castle",
+      "country": "Albania",
+      "kind": "landmark",
+      "lat": 40.050922,
+      "lon": 20.140306,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "balkans-south-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-grodno-fara-vitauta",
       "label": "Grodno Fara Vitauta (Church of the Blessed Virgin Mary)",
       "country": "Belarus",
@@ -282,6 +296,62 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "low-countries-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-alexander-nevsky-sofia",
+      "label": "Alexander Nevsky Cathedral, Sofia",
+      "country": "Bulgaria",
+      "kind": "landmark",
+      "lat": 42.673312,
+      "lon": 23.332795,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "balkans-south-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-sofia-royal-palace",
+      "label": "Former Royal Palace, Sofia",
+      "country": "Bulgaria",
+      "kind": "landmark",
+      "lat": 42.673832,
+      "lon": 23.327192,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "balkans-south-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-rila-monastery",
+      "label": "Rila Monastery",
+      "country": "Bulgaria",
+      "kind": "landmark",
+      "lat": 42.110763,
+      "lon": 23.339997,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "balkans-south-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-st-nedelya-sofia",
+      "label": "St Nedelya Church, Sofia",
+      "country": "Bulgaria",
+      "kind": "landmark",
+      "lat": 42.674208,
+      "lon": 23.32137,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "balkans-south-1944",
       "globe_only": false
     },
     {
@@ -3852,6 +3922,34 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "low-countries-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-ohrid-st-john-kaneo",
+      "label": "Church of St John at Kaneo, Ohrid",
+      "country": "North Macedonia",
+      "kind": "landmark",
+      "lat": 41.088613,
+      "lon": 20.788765,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "balkans-south-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-ohrid-samuel-fortress",
+      "label": "Samuel's Fortress, Ohrid",
+      "country": "North Macedonia",
+      "kind": "landmark",
+      "lat": 41.092689,
+      "lon": 20.791105,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "balkans-south-1944",
       "globe_only": false
     },
     {
