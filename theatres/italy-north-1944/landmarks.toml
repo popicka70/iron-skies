@@ -95,3 +95,14 @@ osm = "way/138803915"
 height_m = 30.0 # Venetian Gothic Molo and Piazzetta wings (24 m Verona marble wall, 30 m lead roof) and Renaissance canal wing.
 model = "doges-palace"
 model_heading_deg = 335 # -X SSE Molo waterfront, +Y WSW Piazzetta (long edge bears 335.35 deg).
+
+[[landmark]]
+id = "arena-di-verona"
+name = "Arena di Verona"
+kind = "castle"
+source = "osm"
+osm = "relation/311873"
+height_m = 18.5 # 1st-c. AD Roman amphitheatre inner arched ring (139.6 x 110.4 m); bare 1944 gravel floor (opera festival paused 1940-45).
+keep_m = 30.6 # Surviving four-bay, three-storey 'Ala' fragment of the original 152 x 123 m outer ring.
+model = "arena-di-verona"
+model_heading_deg = 134 # +X along the NW-SE major axis (long edge bears 133.95 deg).
