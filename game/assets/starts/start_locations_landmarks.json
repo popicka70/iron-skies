@@ -19,6 +19,48 @@
       "globe_only": false
     },
     {
+      "id": "landmark-salzburg-hohensalzburg",
+      "label": "Hohensalzburg Fortress, Salzburg",
+      "country": "Austria",
+      "kind": "landmark",
+      "lat": 47.772632,
+      "lon": 13.047913,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "germany-south-austria-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-vienna-schoenbrunn",
+      "label": "Schönbrunn Palace, Vienna",
+      "country": "Austria",
+      "kind": "landmark",
+      "lat": 48.162461,
+      "lon": 16.312291,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "germany-south-austria-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-vienna-stephansdom",
+      "label": "St. Stephen's Cathedral (Stephansdom), Vienna",
+      "country": "Austria",
+      "kind": "landmark",
+      "lat": 48.185998,
+      "lon": 16.373166,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "germany-south-austria-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-grodno-fara-vitauta",
       "label": "Grodno Fara Vitauta (Church of the Blessed Virgin Mary)",
       "country": "Belarus",
@@ -2763,6 +2805,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-munich-frauenkirche",
+      "label": "Frauenkirche, Munich",
+      "country": "Germany",
+      "kind": "landmark",
+      "lat": 48.116102,
+      "lon": 11.573596,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "germany-south-austria-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-freiburg-minster",
       "label": "Freiburger Münster",
       "country": "Germany",
@@ -2844,6 +2900,20 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "rhine-ruhr-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-nuremberg-kaiserburg",
+      "label": "Imperial Castle (Kaiserburg), Nuremberg",
+      "country": "Germany",
+      "kind": "landmark",
+      "lat": 49.435431,
+      "lon": 11.076648,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "germany-south-austria-1944",
       "globe_only": false
     },
     {
@@ -2931,6 +3001,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-regensburg-messerschmitt",
+      "label": "Messerschmitt Aircraft Works, Regensburg",
+      "country": "Germany",
+      "kind": "landmark",
+      "lat": 48.999182,
+      "lon": 12.05138,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "germany-south-austria-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-mohne-dam",
       "label": "Möhnetalsperre",
       "country": "Germany",
@@ -2956,6 +3040,34 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "rhine-ruhr-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-munich-neues-rathaus",
+      "label": "Neues Rathaus, Munich",
+      "country": "Germany",
+      "kind": "landmark",
+      "lat": 48.115311,
+      "lon": 11.575928,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "germany-south-austria-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-neuschwanstein",
+      "label": "Neuschwanstein Castle",
+      "country": "Germany",
+      "kind": "landmark",
+      "lat": 47.535082,
+      "lon": 10.749618,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "germany-south-austria-1944",
       "globe_only": false
     },
     {
@@ -3099,6 +3211,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-schweinfurt-kugelfischer",
+      "label": "Schweinfurt Ball-Bearing Works (Kugelfischer)",
+      "country": "Germany",
+      "kind": "landmark",
+      "lat": 50.019567,
+      "lon": 10.210338,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "germany-south-austria-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-semperoper-dresden",
       "label": "Semperoper Dresden",
       "country": "Germany",
@@ -3152,6 +3278,20 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "rhine-ruhr-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-nuremberg-st-lorenz",
+      "label": "St. Lorenz, Nuremberg",
+      "country": "Germany",
+      "kind": "landmark",
+      "lat": 49.428518,
+      "lon": 11.078657,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "germany-south-austria-1944",
       "globe_only": false
     },
     {
