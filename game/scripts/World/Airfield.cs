@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Math;
 
 namespace IronSkies.Game.World;
 
@@ -29,8 +31,42 @@ public sealed partial class Airfield : Node3D
 
     // Shared procedural rounded-rect ground contact shadow textures for airfield structures.
     private const int ShadowTexSize = 64;
+    private const int DispersalTexSize = 512;
     private static ImageTexture? _shadowAlbedo;
     private static ImageTexture? _shadowOrm;
+    private static ImageTexture? _dispersalAlbedo;
+    private static ImageTexture? _dispersalNormal;
+    private static ImageTexture? _dispersalOrm;
+    private static ShaderMaterial? _camoNetMaterial;
+    private static ShaderMaterial? _sandbagMaterial;
+    private static ShaderMaterial? _sodMaterial;
+    private static ShaderMaterial? _earthMaterial;
+    private static ArrayMesh? _windsockConeMesh;
+
+    // Pre-cached StringName uniform keys so live windsock updates allocate 0 bytes per frame.
+    private static readonly StringName ParamWindFill = "wind_fill";
+    private static readonly StringName ParamWindSpeedMs = "wind_speed_ms";
+    private static readonly StringName ParamWindTurbulence = "wind_turbulence";
+    private static readonly StringName ParamWindTime = "wind_time";
+
+    private readonly struct WindsockSwivel
+    {
+        public readonly Node3D Pivot;
+        public readonly Vector3 Origin;
+        public readonly float DefaultYawRad;
+
+        public WindsockSwivel(Node3D pivot, Vector3 origin, float defaultYawRad)
+        {
+            Pivot = pivot;
+            Origin = origin;
+            DefaultYawRad = defaultYawRad;
+        }
+    }
+
+    private readonly List<WindsockSwivel> _windsockSwivels = new(2);
+    private ShaderMaterial? _windsockMaterial;
+    private Func<WeatherPreset?>? _weatherProvider;
+    private double _windsockTime;
 
     // West-side dispersal apron bays (exact multiples of the 10 m runway longitudinal grid
     // so the Runway and Apron meshes share a watertight, zero-overlap seam at x = -22 m).
@@ -109,14 +145,79 @@ public sealed partial class Airfield : Node3D
     public void Build(
         ITerrainSource map,
         AirfieldSurfaceProfile? profile = null,
-        (Texture2D? Texture, Vector4 Rect)? terrainOrtho = null)
+        (Texture2D? Texture, Vector4 Rect)? terrainOrtho = null,
+        Func<WeatherPreset?>? weatherProvider = null)
     {
+        _weatherProvider = weatherProvider;
         AirfieldSurfaceProfile active = profile ?? AirfieldSurfaceProfile.NormandyAlg;
         ApronBay[] bays = ApronBaysFor(active);
         BuildStrip(map, active, bays, terrainOrtho);
         BuildAprons(map, active, bays, terrainOrtho);
         BuildPerimeterTrack(map, active, bays, terrainOrtho);
         BuildStructures(map, active, bays);
+        SetProcess(_windsockSwivels.Count > 0);
+        UpdateWindsocks(0.0);
+    }
+
+    /// <summary>Binds or updates the live weather source driving the animated airfield windsock(s).</summary>
+    public void SetWeatherProvider(Func<WeatherPreset?>? weatherProvider)
+    {
+        _weatherProvider = weatherProvider;
+        UpdateWindsocks(0.0);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_windsockSwivels.Count == 0)
+        {
+            return;
+        }
+
+        UpdateWindsocks(delta);
+    }
+
+    private void UpdateWindsocks(double delta)
+    {
+        if (_windsockSwivels.Count == 0 || _windsockMaterial is null)
+        {
+            return;
+        }
+
+        _windsockTime += delta;
+        WeatherPreset? preset = _weatherProvider?.Invoke();
+        Vec3 wind = preset is not null
+            ? preset.WindAt(AirfieldWindsockModel.MastHeightMeters)
+            : Vec3.Zero;
+        double turbulence = preset is not null
+            ? preset.TurbulenceAt(AirfieldWindsockModel.MastHeightMeters)
+            : 0.0;
+
+        float lastFill = 0.0f;
+        float lastSpeed = 0.0f;
+        float lastTurb = 0.0f;
+        for (int i = 0; i < _windsockSwivels.Count; i++)
+        {
+            WindsockSwivel swivel = _windsockSwivels[i];
+            AirfieldWindsockState state = AirfieldWindsockModel.Evaluate(
+                wind.X, wind.Y, turbulence, _windsockTime, swivel.DefaultYawRad);
+            float yaw = (float)state.YawRad;
+            float c = MathF.Cos(yaw);
+            float s = MathF.Sin(yaw);
+            // Local +X rotated by +yaw around +Y maps to (cos, 0, -sin) = downwind direction.
+            var basis = new Basis(
+                new Vector3(c, 0.0f, -s),
+                Vector3.Up,
+                new Vector3(s, 0.0f, c));
+            swivel.Pivot.Transform = new Transform3D(basis, swivel.Origin);
+            lastFill = (float)state.Fill;
+            lastSpeed = (float)state.SpeedMs;
+            lastTurb = (float)state.Turbulence;
+        }
+
+        _windsockMaterial.SetShaderParameter(ParamWindFill, lastFill);
+        _windsockMaterial.SetShaderParameter(ParamWindSpeedMs, lastSpeed);
+        _windsockMaterial.SetShaderParameter(ParamWindTurbulence, lastTurb);
+        _windsockMaterial.SetShaderParameter(ParamWindTime, (float)_windsockTime);
     }
 
     internal void ProjectRunway(GlobeRender globe)
@@ -572,6 +673,7 @@ public sealed partial class Airfield : Node3D
     private void BuildStructures(ITerrainSource map, AirfieldSurfaceProfile profile, ApronBay[] bays)
     {
         EnsureShadowTextures();
+        EnsureDispersalPadTextures();
         IReadOnlyList<AirfieldPlacement> placements = AirfieldStructureLayout.PlacementsFor(profile);
         var grouped = new Dictionary<string, List<(AirfieldPlacement Placement, Transform3D Transform)>>(
             StringComparer.OrdinalIgnoreCase);
@@ -603,6 +705,11 @@ public sealed partial class Airfield : Node3D
             if (spec.ContactShadowOpacity > 0.0f)
             {
                 shadowDecals += AddContactShadows(p, spec, xform);
+            }
+
+            if (string.Equals(p.ModelId, "raf-windsock", StringComparison.OrdinalIgnoreCase))
+            {
+                AddAnimatedWindsock(p, xform, spec.VisibilityRangeEndMeters);
             }
         }
 
@@ -701,9 +808,98 @@ public sealed partial class Airfield : Node3D
         if (found is null)
         {
             GD.PushWarning($"Airfield: no MeshInstance3D inside {path}");
+            return null;
         }
 
-        return found;
+        return ApplyAuthoredSurfaceShaders(found);
+    }
+
+    private static Mesh ApplyAuthoredSurfaceShaders(Mesh source)
+    {
+        int surfaceCount = source.GetSurfaceCount();
+        bool needsOverride = false;
+        for (int s = 0; s < surfaceCount; s++)
+        {
+            string? matName = source.SurfaceGetMaterial(s)?.ResourceName;
+            if (IsCustomShaderSurface(matName))
+            {
+                needsOverride = true;
+                break;
+            }
+        }
+
+        if (!needsOverride)
+        {
+            return source;
+        }
+
+        var copy = (Mesh)source.Duplicate();
+        for (int s = 0; s < surfaceCount; s++)
+        {
+            string? matName = copy.SurfaceGetMaterial(s)?.ResourceName;
+            if (matName is null)
+            {
+                continue;
+            }
+
+            if (matName.StartsWith("CamoNetting", StringComparison.OrdinalIgnoreCase))
+            {
+                _camoNetMaterial ??= new ShaderMaterial
+                {
+                    Shader = GD.Load<Shader>("res://assets/shaders/airfield_camo_net.gdshader"),
+                };
+                copy.SurfaceSetMaterial(s, _camoNetMaterial);
+            }
+            else if (matName.StartsWith("PenSandbag", StringComparison.OrdinalIgnoreCase))
+            {
+                _sandbagMaterial ??= new ShaderMaterial
+                {
+                    Shader = GD.Load<Shader>("res://assets/shaders/airfield_sandbag.gdshader"),
+                };
+                copy.SurfaceSetMaterial(s, _sandbagMaterial);
+            }
+            else if (matName.StartsWith("PenSod", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_sodMaterial is null)
+                {
+                    _sodMaterial = new ShaderMaterial
+                    {
+                        Shader = GD.Load<Shader>("res://assets/shaders/airfield_earth.gdshader"),
+                    };
+                    _sodMaterial.SetShaderParameter("sod_coverage", 0.92f);
+                }
+
+                copy.SurfaceSetMaterial(s, _sodMaterial);
+            }
+            else if (matName.StartsWith("PenEarth", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_earthMaterial is null)
+                {
+                    _earthMaterial = new ShaderMaterial
+                    {
+                        Shader = GD.Load<Shader>("res://assets/shaders/airfield_earth.gdshader"),
+                    };
+                    _earthMaterial.SetShaderParameter("sod_coverage", 0.42f);
+                }
+
+                copy.SurfaceSetMaterial(s, _earthMaterial);
+            }
+        }
+
+        return copy;
+    }
+
+    private static bool IsCustomShaderSurface(string? matName)
+    {
+        if (string.IsNullOrEmpty(matName))
+        {
+            return false;
+        }
+
+        return matName.StartsWith("CamoNetting", StringComparison.OrdinalIgnoreCase)
+            || matName.StartsWith("PenSandbag", StringComparison.OrdinalIgnoreCase)
+            || matName.StartsWith("PenSod", StringComparison.OrdinalIgnoreCase)
+            || matName.StartsWith("PenEarth", StringComparison.OrdinalIgnoreCase);
     }
 
     private static Mesh? FindFirstMesh(Node node)
@@ -729,21 +925,26 @@ public sealed partial class Airfield : Node3D
     {
         if (spec.WallOnlyContactShadow)
         {
+            // Project a compacted Normandy gravel/earth dispersal hardstanding decal onto the
+            // terrain layer beneath the pen interior and entrance taxi-out fan (masks 25 m
+            // terrain facet shading without ever projecting onto aircraft tyres or sandbags).
+            AddDispersalPadDecal($"Dispersal_{placement.Tag}", xform);
+
             // For U-shaped blast pens, project soft contact AO under the three earthen embankments
             // while leaving the interior aircraft parking bay clean for real wheel contact shadows.
             AddShadowDecal(
                 $"Shadow_{placement.Tag}_Back",
                 xform * new Transform3D(Basis.Identity, new Vector3(0.0f, 0.0f, 7.6f)),
-                22.4f, 4.4f, spec.ContactShadowOpacity);
+                22.4f, 4.4f, spec.ContactShadowOpacity, TerrainWorld.TerrainDecalLayer);
             AddShadowDecal(
                 $"Shadow_{placement.Tag}_Left",
                 xform * new Transform3D(Basis.Identity, new Vector3(-9.15f, 0.0f, -0.45f)),
-                4.2f, 17.6f, spec.ContactShadowOpacity);
+                4.2f, 17.6f, spec.ContactShadowOpacity, TerrainWorld.TerrainDecalLayer);
             AddShadowDecal(
                 $"Shadow_{placement.Tag}_Right",
                 xform * new Transform3D(Basis.Identity, new Vector3(9.15f, 0.0f, -0.45f)),
-                4.2f, 17.6f, spec.ContactShadowOpacity);
-            return 3;
+                4.2f, 17.6f, spec.ContactShadowOpacity, TerrainWorld.TerrainDecalLayer);
+            return 4;
         }
 
         float w = (float)(spec.HalfWidthMeters * 2.28);
@@ -752,7 +953,31 @@ public sealed partial class Airfield : Node3D
         return 1;
     }
 
-    private void AddShadowDecal(string name, Transform3D transform, float widthM, float lengthM, float opacity)
+    private void AddDispersalPadDecal(string name, Transform3D penTransform)
+    {
+        // Local pen coords: +Z is back wall (+9.4 m), -Z is open mouth (-7.75 m) and entrance fan (-17.5 m).
+        // Centre pad at z = -3.2 m, covering 25.5 m wide x 28.5 m long with feathered organic edges.
+        AddChild(new Decal
+        {
+            Name = name,
+            Transform = penTransform * new Transform3D(Basis.Identity, new Vector3(0.0f, -0.10f, -3.2f)),
+            Size = new Vector3(25.5f, 1.80f, 28.5f),
+            TextureAlbedo = _dispersalAlbedo,
+            TextureNormal = _dispersalNormal,
+            TextureOrm = _dispersalOrm,
+            AlbedoMix = 1.0f,
+            NormalFade = 0.78f,
+            UpperFade = 0.20f,
+            LowerFade = 0.20f,
+            CullMask = TerrainWorld.TerrainDecalLayer,
+            DistanceFadeEnabled = true,
+            DistanceFadeBegin = 420.0f,
+            DistanceFadeLength = 140.0f,
+        });
+    }
+
+    private void AddShadowDecal(
+        string name, Transform3D transform, float widthM, float lengthM, float opacity, uint cullMask = 0xFFFFFu)
     {
         AddChild(new Decal
         {
@@ -765,6 +990,7 @@ public sealed partial class Airfield : Node3D
             NormalFade = 0.88f,
             UpperFade = 0.35f,
             LowerFade = 0.25f,
+            CullMask = cullMask,
             DistanceFadeEnabled = true,
             DistanceFadeBegin = 280.0f,
             DistanceFadeLength = 90.0f,
@@ -804,6 +1030,324 @@ public sealed partial class Airfield : Node3D
         ormImg.GenerateMipmaps();
         _shadowAlbedo = ImageTexture.CreateFromImage(albedoImg);
         _shadowOrm = ImageTexture.CreateFromImage(ormImg);
+    }
+
+    private static void EnsureDispersalPadTextures()
+    {
+        if (_dispersalAlbedo is not null && _dispersalNormal is not null && _dispersalOrm is not null)
+        {
+            return;
+        }
+
+        const int n = DispersalTexSize;
+        const float padW = 25.5f;
+        const float padL = 28.5f;
+        const float zCenter = -3.2f;
+
+        Image albedoImg = Image.CreateEmpty(n, n, false, Image.Format.Rgba8);
+        Image normalImg = Image.CreateEmpty(n, n, false, Image.Format.Rgb8);
+        Image ormImg = Image.CreateEmpty(n, n, false, Image.Format.Rgba8);
+        var heightField = new float[n * n];
+
+        static float Hash(int ix, int iy, int seed)
+        {
+            uint h = (uint)(ix * 374761393 + iy * 668265263 + seed * 1442695041);
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return ((h ^ (h >> 16)) & 0x00FFFFFFu) / 16777216.0f;
+        }
+
+        static float ValueNoise(float x, float y, int seed)
+        {
+            int ix = (int)MathF.Floor(x);
+            int iy = (int)MathF.Floor(y);
+            float fx = x - ix;
+            float fy = y - iy;
+            float ux = fx * fx * (3.0f - 2.0f * fx);
+            float uy = fy * fy * (3.0f - 2.0f * fy);
+            float a = Hash(ix, iy, seed);
+            float b = Hash(ix + 1, iy, seed);
+            float c = Hash(ix, iy + 1, seed);
+            float d = Hash(ix + 1, iy + 1, seed);
+            return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+        }
+
+        static float Fbm(float x, float y, int seed)
+        {
+            return 0.54f * ValueNoise(x, y, seed)
+                + 0.30f * ValueNoise(x * 2.07f + 7.3f, y * 2.07f + 3.1f, seed + 19)
+                + 0.16f * ValueNoise(x * 4.19f + 13.7f, y * 4.19f + 11.9f, seed + 47);
+        }
+
+        static float SmoothStep(float e0, float e1, float v)
+        {
+            float t = Math.Clamp((v - e0) / (e1 - e0), 0.0f, 1.0f);
+            return t * t * (3.0f - 2.0f * t);
+        }
+
+        for (int py = 0; py < n; py++)
+        {
+            float v = (py + 0.5f) / n;
+            float z = zCenter + (v - 0.5f) * padL; // +Z = rear wall, -Z = entrance fan
+            for (int px = 0; px < n; px++)
+            {
+                float u = (px + 0.5f) / n;
+                float x = (u - 0.5f) * padW;
+
+                float macro = Fbm(x * 0.22f + 10.0f, z * 0.22f + 10.0f, 1);
+                float mid = Fbm(x * 0.95f + 22.0f, z * 0.95f + 5.0f, 2);
+                float fine = ValueNoise(x * 5.2f, z * 5.2f, 3);
+                float pebble = Hash(px, py, 4);
+
+                // Organic mask covering the interior bay (x in [-8.2..8.2], z in [-8.2..+7.0]),
+                // extending cleanly under the wall toes, and flaring into a worn entrance apron.
+                float edgeJitter = (macro - 0.5f) * 2.4f + (mid - 0.5f) * 1.1f;
+                // Bay body + wall apron: [-10.2..+10.2] x [-8.4..+9.2]
+                float qxBay = MathF.Max(MathF.Abs(x) - 8.6f, 0.0f);
+                float qzBay = MathF.Max(MathF.Abs(z - 0.2f) - 7.6f, 0.0f);
+                float dBay = MathF.Sqrt(qxBay * qxBay + qzBay * qzBay) + edgeJitter * 0.55f;
+                float mBay = 1.0f - SmoothStep(0.3f, 3.4f, dBay);
+
+                // Entrance taxi-out fan in front of pen mouth (z in [-15.8..-7.0], narrower near mouth, flaring out)
+                float fanWidth = 5.4f + SmoothStep(-7.5f, -15.0f, z) * 2.8f;
+                float qxFan = MathF.Max(MathF.Abs(x) - fanWidth, 0.0f);
+                float qzFan = MathF.Max(MathF.Abs(z + 11.0f) - 3.6f, 0.0f);
+                float dFan = MathF.Sqrt(qxFan * qxFan + qzFan * qzFan) + edgeJitter * 0.65f;
+                float mFan = 1.0f - SmoothStep(0.2f, 3.3f, dFan);
+
+                float alpha = MathF.Max(mBay, mFan * 0.92f);
+                // Keep bay interior fully opaque (1.0) so 25 m terrain facet shading is 100% replaced.
+                if (MathF.Abs(x) < 7.8f && z > -8.2f && z < 6.6f)
+                {
+                    alpha = 1.0f;
+                }
+
+                // Twin Spitfire main-gear tracks (track ~1.73 m -> x = +-0.90 m) + centre tailwheel rut
+                // plus subtle service-vehicle loop entering the mouth.
+                float inTrackZ = SmoothStep(3.8f, 1.5f, z) * (1.0f - SmoothStep(-14.5f, -16.8f, z));
+                float drift = MathF.Sin((z + 2.0f) * 0.12f) * 0.25f;
+                float mainL = MathF.Exp(-MathF.Pow((x + 0.95f - drift) / 0.42f, 2.0f));
+                float mainR = MathF.Exp(-MathF.Pow((x - 0.95f - drift) / 0.42f, 2.0f));
+                float tailC = MathF.Exp(-MathF.Pow((x - drift * 0.7f) / 0.30f, 2.0f)) * 0.55f;
+                float tracks = Math.Clamp((mainL + mainR + tailC) * inTrackZ * (0.65f + 0.35f * mid), 0.0f, 1.0f);
+
+                // Subtle Merlin engine oil / exhaust / run-up dark stain near parked nose (x=0, z=-1.8).
+                float oilDist = MathF.Sqrt(MathF.Pow(x / 1.9f, 2.0f) + MathF.Pow((z + 1.8f) / 2.6f, 2.0f));
+                float oil = (1.0f - SmoothStep(0.25f, 1.15f, oilDist)) * SmoothStep(0.32f, 0.78f, mid);
+
+                // Compacted Normandy limestone gravel & dusty earth palette (sRGB -> Godot Color).
+                float gravelMix = SmoothStep(0.28f, 0.74f, macro * 0.55f + mid * 0.45f);
+                // Warm dusty earth base + pale crushed Normandy chalk-limestone gravel patches
+                float r = 0.34f + 0.11f * gravelMix;
+                float g = 0.30f + 0.10f * gravelMix;
+                float b = 0.23f + 0.08f * gravelMix;
+
+                // Subtle aggregate pebble speckle + broad weathering
+                float grain = (fine - 0.5f) * 0.055f + (pebble - 0.5f) * 0.075f + (macro - 0.5f) * 0.06f;
+                r += grain;
+                g += grain * 0.95f;
+                b += grain * 0.85f;
+
+                // Darken compacted damp earth inside tyre ruts
+                r = r * (1.0f - tracks * 0.24f) + 0.22f * tracks * 0.24f;
+                g = g * (1.0f - tracks * 0.26f) + 0.18f * tracks * 0.26f;
+                b = b * (1.0f - tracks * 0.28f) + 0.13f * tracks * 0.28f;
+
+                // Darken Merlin oil/run-up patch
+                r *= 1.0f - oil * 0.48f;
+                g *= 1.0f - oil * 0.50f;
+                b *= 1.0f - oil * 0.52f;
+
+                // Sparse grass/moss encroachment right along outer feathered fringe & wall corners
+                float wallProx = SmoothStep(5.8f, 7.7f, MathF.Max(MathF.Abs(x), z + 1.2f));
+                float vergeGrass = Math.Clamp((1.0f - alpha) * 0.7f + wallProx * SmoothStep(0.50f, 0.82f, mid) * 0.45f, 0.0f, 0.65f);
+                r = r * (1.0f - vergeGrass) + 0.22f * vergeGrass;
+                g = g * (1.0f - vergeGrass) + 0.27f * vergeGrass;
+                b = b * (1.0f - vergeGrass) + 0.15f * vergeGrass;
+
+                albedoImg.SetPixel(px, py, new Color(
+                    Math.Clamp(r, 0.04f, 0.85f),
+                    Math.Clamp(g, 0.04f, 0.85f),
+                    Math.Clamp(b, 0.04f, 0.85f),
+                    Math.Clamp(alpha, 0.0f, 1.0f)));
+
+                float rough = Math.Clamp(0.94f - oil * 0.24f - tracks * 0.05f + (pebble - 0.5f) * 0.05f, 0.62f, 0.98f);
+                float ao = Math.Clamp(1.0f - tracks * 0.16f - oil * 0.18f - (0.5f - pebble) * 0.06f, 0.55f, 1.0f);
+                ormImg.SetPixel(px, py, new Color(ao, rough, 0.0f, Math.Clamp(alpha, 0.0f, 1.0f)));
+
+                // Fine compacted gravel & gentle tyre-rut micro-height (rolled, not lumpy)
+                heightField[py * n + px] = (mid - 0.5f) * 0.09f + (fine - 0.5f) * 0.14f
+                    + (pebble - 0.5f) * 0.20f - tracks * 0.24f;
+            }
+        }
+
+        // Convert heightfield to tangent-space normal map (neutral up = (0.5, 0.5, 1.0)).
+        for (int py = 0; py < n; py++)
+        {
+            int ym = Math.Max(0, py - 1);
+            int yp = Math.Min(n - 1, py + 1);
+            for (int px = 0; px < n; px++)
+            {
+                int xm = Math.Max(0, px - 1);
+                int xp = Math.Min(n - 1, px + 1);
+                float dx = (heightField[py * n + xp] - heightField[py * n + xm]) * 0.55f;
+                float dy = (heightField[yp * n + px] - heightField[ym * n + px]) * 0.55f;
+                Vector3 nm = new Vector3(-dx, -dy, 1.0f).Normalized();
+                normalImg.SetPixel(px, py, new Color(
+                    nm.X * 0.5f + 0.5f,
+                    nm.Y * 0.5f + 0.5f,
+                    nm.Z * 0.5f + 0.5f));
+            }
+        }
+
+        albedoImg.GenerateMipmaps();
+        normalImg.GenerateMipmaps();
+        ormImg.GenerateMipmaps();
+        _dispersalAlbedo = ImageTexture.CreateFromImage(albedoImg);
+        _dispersalNormal = ImageTexture.CreateFromImage(normalImg);
+        _dispersalOrm = ImageTexture.CreateFromImage(ormImg);
+    }
+
+    private void AddAnimatedWindsock(AirfieldPlacement placement, Transform3D mastTransform, float visibilityRangeEnd)
+    {
+        EnsureWindsockConeMesh();
+        _windsockMaterial ??= new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/airfield_windsock.gdshader"),
+        };
+
+        Vector3 pivotOrigin = mastTransform.Origin + new Vector3(0.0f, (float)AirfieldWindsockModel.MastHeightMeters, 0.0f);
+        float defaultYawRad = Mathf.DegToRad((float)placement.YawDeg);
+        var pivot = new Node3D
+        {
+            Name = $"Airfield_{placement.Tag}_Swivel",
+            Transform = new Transform3D(Basis.Identity, pivotOrigin),
+        };
+        pivot.AddChild(new MeshInstance3D
+        {
+            Name = "SockCone",
+            Mesh = _windsockConeMesh,
+            MaterialOverride = _windsockMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            VisibilityRangeEnd = visibilityRangeEnd,
+        });
+        AddChild(pivot);
+        _windsockSwivels.Add(new WindsockSwivel(pivot, pivotOrigin, defaultYawRad));
+    }
+
+    private static void EnsureWindsockConeMesh()
+    {
+        if (_windsockConeMesh is not null)
+        {
+            return;
+        }
+
+        // Straight tapered cone along +X from mouth hoop (x = 0.36 m, r = 0.40 m) to open tail
+        // (x = 2.96 m, r = 0.14 m), plus rigid steel swivel arm & hoop (COLOR.r = 1.0).
+        const float mouthX = 0.36f;
+        const float sockLen = 2.60f;
+        const float rMouth = 0.40f;
+        const float rTail = 0.14f;
+        const int rings = 14;
+        const int sides = 12;
+
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+
+        // 1. Rigid steel swivel arm from mast (x = 0) to mouth hoop (x = 0.36) + mouth ring
+        var metalCol = new Color(1.0f, 0.0f, 0.0f, 1.0f);
+        AddTubeSegment(tool, Vector3.Zero, new Vector3(mouthX, 0.0f, 0.0f), 0.022f, 6, metalCol);
+        for (int i = 0; i < sides; i++)
+        {
+            float a0 = MathF.Tau * i / sides;
+            float a1 = MathF.Tau * (i + 1) / sides;
+            var p0 = new Vector3(mouthX, rMouth * MathF.Sin(a0), rMouth * MathF.Cos(a0));
+            var p1 = new Vector3(mouthX, rMouth * MathF.Sin(a1), rMouth * MathF.Cos(a1));
+            AddTubeSegment(tool, p0, p1, 0.014f, 4, metalCol);
+        }
+        // Two angled mouth-ring support struts from swivel collar (x = 0.06) to top/bottom of hoop
+        AddTubeSegment(tool, new Vector3(0.06f, 0.0f, 0.0f), new Vector3(mouthX, rMouth, 0.0f), 0.012f, 4, metalCol);
+        AddTubeSegment(tool, new Vector3(0.06f, 0.0f, 0.0f), new Vector3(mouthX, -rMouth, 0.0f), 0.012f, 4, metalCol);
+
+        // 2. Tapered fabric cone (14 longitudinal segments x 12 radial sides, smooth normals, UV.x = s)
+        var fabricCol = new Color(0.0f, 0.0f, 0.0f, 1.0f);
+        for (int r = 0; r < rings; r++)
+        {
+            float s0 = (float)r / rings;
+            float s1 = (float)(r + 1) / rings;
+            float x0 = mouthX + sockLen * s0;
+            float x1 = mouthX + sockLen * s1;
+            float rad0 = rMouth + (rTail - rMouth) * s0;
+            float rad1 = rMouth + (rTail - rMouth) * s1;
+
+            for (int i = 0; i < sides; i++)
+            {
+                float v0 = (float)i / sides;
+                float v1 = (float)(i + 1) / sides;
+                float a0 = MathF.Tau * v0;
+                float a1 = MathF.Tau * v1;
+                float c0 = MathF.Cos(a0), sn0 = MathF.Sin(a0);
+                float c1 = MathF.Cos(a1), sn1 = MathF.Sin(a1);
+
+                var n0 = new Vector3(0.10f, sn0, c0).Normalized();
+                var n1 = new Vector3(0.10f, sn1, c1).Normalized();
+                var p00 = new Vector3(x0, rad0 * sn0, rad0 * c0);
+                var p10 = new Vector3(x1, rad1 * sn0, rad1 * c0);
+                var p11 = new Vector3(x1, rad1 * sn1, rad1 * c1);
+                var p01 = new Vector3(x0, rad0 * sn1, rad0 * c1);
+
+                EmitSockVertex(tool, p00, n0, new Vector2(s0, v0), fabricCol);
+                EmitSockVertex(tool, p10, n0, new Vector2(s1, v0), fabricCol);
+                EmitSockVertex(tool, p11, n1, new Vector2(s1, v1), fabricCol);
+
+                EmitSockVertex(tool, p00, n0, new Vector2(s0, v0), fabricCol);
+                EmitSockVertex(tool, p11, n1, new Vector2(s1, v1), fabricCol);
+                EmitSockVertex(tool, p01, n1, new Vector2(s0, v1), fabricCol);
+            }
+        }
+
+        _windsockConeMesh = tool.Commit();
+    }
+
+    private static void EmitSockVertex(SurfaceTool tool, Vector3 pos, Vector3 normal, Vector2 uv, Color color)
+    {
+        tool.SetNormal(normal);
+        tool.SetUV(uv);
+        tool.SetColor(color);
+        tool.AddVertex(pos);
+    }
+
+    private static void AddTubeSegment(
+        SurfaceTool tool, Vector3 a, Vector3 b, float radius, int sides, Color color)
+    {
+        Vector3 diff = b - a;
+        if (diff.LengthSquared() < 1e-8f)
+        {
+            return;
+        }
+
+        Vector3 axis = diff.Normalized();
+        Vector3 u = MathF.Abs(axis.Y) < 0.9f
+            ? axis.Cross(Vector3.Up).Normalized()
+            : axis.Cross(Vector3.Right).Normalized();
+        Vector3 v = axis.Cross(u).Normalized();
+
+        for (int i = 0; i < sides; i++)
+        {
+            float a0 = MathF.Tau * i / sides;
+            float a1 = MathF.Tau * (i + 1) / sides;
+            Vector3 d0 = u * MathF.Cos(a0) + v * MathF.Sin(a0);
+            Vector3 d1 = u * MathF.Cos(a1) + v * MathF.Sin(a1);
+            Vector3 p00 = a + d0 * radius;
+            Vector3 p01 = a + d1 * radius;
+            Vector3 p10 = b + d0 * radius;
+            Vector3 p11 = b + d1 * radius;
+            EmitSockVertex(tool, p00, d0, Vector2.Zero, color);
+            EmitSockVertex(tool, p10, d0, Vector2.Zero, color);
+            EmitSockVertex(tool, p11, d1, Vector2.Zero, color);
+            EmitSockVertex(tool, p00, d0, Vector2.Zero, color);
+            EmitSockVertex(tool, p11, d1, Vector2.Zero, color);
+            EmitSockVertex(tool, p01, d1, Vector2.Zero, color);
+        }
     }
 
     private void AddMesh(SurfaceTool tool, string name, Material material)
