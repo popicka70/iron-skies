@@ -42,8 +42,13 @@ source = "osm"
 # up to 20 m thick (Big Russian Encyclopaedia; St Petersburg Museum of
 # History). The 1941-44 shelling damaged roofs and interior buildings; the
 # trace stood. 583.221 x 457.431 m oriented envelope, long edge bearing
-# 45.7295 deg. The cathedral is a separate authored entry; the mint,
-# commandant's house and prisons stay generic records.
+# 45.7295 deg. Round 2: the wall walk is the cited 12 m and the fit-check slab
+# is sunk to -25 m (it had been 7 m down, and the review read the island ortho
+# as its apron; a --no-structures capture proves the pink is the 120 m S2GM
+# terrain, while the slab is buried). The generic records inside the ring are
+# the real 1944 ranges or are suppressed by the precinct; the authored ranges
+# are the Mint, the commandant's house, the boathouse, the artillery store and
+# the barracks ranges.
 osm = "relation/227969"
 height_m = 12.0
 replace_generic = false
