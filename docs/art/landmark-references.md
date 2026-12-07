@@ -2448,3 +2448,115 @@ Measured against `game/assets/terrain/baltics-1944/structures/landmarks.json` wi
 | Trakai Forecourt Ruin (1944 ruin) | [From the SSW across Lake Galvė at 235 m](../media/structures/trakai-forecourt-ruin.jpg) ([model](../media/structures/trakai-forecourt-ruin-model.jpg)): roofless trapezoidal fieldstone-and-brick curtain walls, three hollow broken cylindrical corner bastion towers (SE tallest, SW, NW), ruined casemates and south gatehouse stump frame the natural Castle Island ground cleanly (sunken yard plate eliminates any bright apron). Honest flaw: thin shoreline transitions around the island lack reeds or cobble beaches. |
 | Narva Hermann Castle (mid-1944) | [From the SE across the Narva River at 250 m](../media/structures/narva-hermann-castle.jpg) ([model](../media/structures/narva-hermann-castle-model.jpg)): warm honey-buff Ordovician limestone Convent Quadrangle, roofless ~42.5 m off-white Tall Hermann shaft, SE corner turret, riverside Dansker tower and flared battered limestone cliff skirt (`max_skirt` 26.4 m MSL, cleanly hiding the engine dark skirt) command the Narva River bluff with zero floating. Honest flaw: Ivangorod Fortress on the opposite (Russian) east bank is outside `baltics-1944` (`russia-northwest-1944` — three generic houses stand on the east bank foreground), and Narva Old Town west of the castle is sparse post-1944-destruction terrain. |
 | Kaunas Castle (1944 ruin) | [From the SSE at 190 m](../media/structures/kaunas-castle.jpg) ([model](../media/structures/kaunas-castle-model.jpg)): model verified in Blender (`plan_iou 0.9150`, roofless 15.5 m SE brick-on-fieldstone cylindrical tower, 16th-c. brick bastion ring, south curtain wall and SW corner ruin; see model render). **Honest in-game flaw (pre-rebuild cell overlap):** because `--landmarks-only` refused cell rebuild on new `replace_generic` footprints, the pre-existing `baltics-1944` cells still contain a generic white multi-storey windowed building generated directly from `relation/7330354` wrapping our castle ruin (only the SE brick tower crest and SW stone base peek out); this will vanish cleanly when the orchestrator runs the full `baltics-1944` rebuild. |
+
+### Southern Balkans: R28 (`balkans-south-1944`, `--globe` only)
+
+Seven `balkans-south-1944` entries, seven authored GLBs. The OSM ids were found
+by name/tag with pyosmium in the pinned Geofabrik extracts
+(`bulgaria/serbia/macedonia/albania/montenegro/kosovo-261204.osm.pbf`); every
+site was checked against `theatres/structures-regions.toml` with the region's
+own ownership geometry (`ownership = "extracts"`, clip
+`[18.4, 39.6, 28.7, 43.5]`). The seven modelled sites are owned by R28. Belgrade
+Fortress (`44.8233, 20.4504`) and St Mark's Church (`44.8100, 20.4720`) are
+north of the 43.5 N clip and owned by R17 `balkans-romania-1944`; they are
+skipped and not duplicated here. The region is beyond the flat ±2,000 km
+square, so all captures use `--globe` and the heights come from the
+`europe-geodetic-1944` GLO-90 catalog that the game samples there (Sofia
+556.2 m, Rila 1,153.0 m, Ohrid 699.8/781.7 m, Gjirokastër 363.3 m at the model
+centres; the Ohrid citadel base is 785.1 m MSL in the capture, Kaneo 704.7 m).
+
+"Mid-1944" is the **summer of 1944**, before Bulgaria changed sides on
+8-9 September. Bulgaria was an Axis ally until then and Sofia was bombed by the
+Allies from November 1943 to March 1944 (the worst raids on 10 January and
+30 March 1944; the 30 March raid hit the royal palace and the cathedral
+quarter). Serbia was German-occupied, but Belgrade is R17's and is not modelled
+here. North Macedonia and Albania were under Italian, then German, occupation.
+All seven models are plain architectural exteriors with no flags, banners or
+regime insignia. Each row states the damage state modelled and why.
+
+| Site | Plan, period, dimensions and mid-1944 state |
+| --- | --- |
+| Alexander Nevsky Cathedral, Sofia | Pinned OSM `way/155447771` (building=church, amenity=place_of_worship, Q43282): 3,538.6 m2, oriented envelope 75.97 x 58.90 m at 81.5104 deg. Pomerantsev's Neo-Byzantine memorial cathedral, built 1904-1912 and consecrated 1924: 73.5 x 52.2 m, 3,170 m2, gold-plated main dome 45 m (46.3 m with the cross), west bell tower 53 m (Wikipedia; sofia.bg; cathedral.bg). The Anglo-American raids (worst 10 January, then 30 March 1944) pierced the copper roof and NW gallery, destroyed the mosaic tympana and tore the vault/dome coverings, but the cathedral stood (bg.wikipedia "Списък на бомбардирани сгради в София"; BTA). Model: the standing gilded cathedral, weathered copper-green roofs, cream limestone; the burnt-out square around it stays generic. The clustered side domes are simplified to the central dome, the belfry dome and two semi-domes. |
+| St Nedelya Church, Sofia | Pinned OSM `way/162789700` (building=cathedral, amenity=place_of_worship, Q520753): 1,198.2 m2, oriented envelope 48.16 x 27.42 m at 77.7673 deg, the whole church with its ambulatory and projecting east apse. Byzantine Revival cathedral rebuilt 1927-1933 by Vasilyov and Tsolov after the 16 April 1925 bomb: 30 m naos, 15.5 m wide, 31 m to the dome apex (Wikipedia; sofia.bg; Structurae). The January-April 1944 raids broke the roof and the outer entrance-vestibule roof; the rebuilt church stood (bg.wikipedia bombing list). Model: the standing church, pale grey banded travertine, green copper domes; the roof/vestibule shrapnel damage is not modelled (the post-1933 roofs are intact). |
+| Former Royal Palace, Sofia | Pinned OSM `way/157740218` (building=yes, historic=castle, castle_type=palace, Q6057793): 3,048.1 m2, oriented envelope 107.60 x 52.65 m at 109.44 deg, the whole palace compound with the courtyard notch. Rumpelmayer rebuilt the old konak in 1880-1882 and Grünanger added the three-storey north-east wing in 1894-1896; 5,742.3 m2, 80 rooms, Second Empire with mansard roofs (National Gallery; Wikipedia "Royal Palace (Sofia)"; Sofia History Museum). In mid-1944 it was still the royal residence; after 9 September 1944 it became the Council of Ministers. Model: the standing palace with its long south range, central projecting bay, rusticated base, two window storeys, cornice, parapet and the low mansard roofs; no royal monograms, flags or insignia. |
+| Rila Monastery | Pinned OSM `way/432365600` (amenity=monastery, historic=yes, Q207945): 14,573.1 m2, oriented envelope 167.53 x 131.42 m at 215.3028 deg. The walled complex at ~1,147 m: an irregular pentagon of 22-24 m stone walls enclosing 8,800 m2 with a 3,200 m2 courtyard, four-storey residential ranges (300 chambers), the five-domed Church of the Nativity (Pavel Ioanov, 1834-1837) and the 23 m Hrelyo tower (1334-35) with its 1844 belfry (UNESCO; bulgariamonasteries.com; visitbulgaria.com). The monastery stood intact and active through 1944. The mapped ring includes the hillside behind the close (GLO-90 1,147-1,214 m across it), so the rigid model keeps 50 m wall footings: the valley-side walls stand on the floor and the uphill walls meet the slope, with no floating and no above-grade apron. Model: red-and-white banded church, green copper domes, red-tile residential roofs, the Hrelyo tower and the walled ranges. |
+| Church of St John at Kaneo, Ohrid | Pinned OSM `way/233274330` (building=church, amenity=place_of_worship, Q164664): 96.0 m2, oriented envelope 11.36 x 8.45 m at 254.8289 deg. The 13th-century Byzantine church on the cliff above Lake Ohrid: about 11.4 m long and 7.7-8.5 m wide, a cross-in-square plan on a rectangular base, a single octagonal dome, a three-sided east apse and stepped red-tile roofs; walls banded stone and brick (Wikipedia; northmacedonia-timeless.com; the Ohrid UNESCO volume). The church stood intact in 1944; the surrounding cliff and town are generic. Model: the single-dome church with its apse, drum, red tile roof and stone/brick bands. |
+| Samuel's Fortress, Ohrid | Pinned OSM `way/34093752` (historic=castle, castle_type=fortress, Q1283801): 13,655.1 m2, oriented envelope 169.90 x 129.63 m at 353.8936 deg, the citadel on the Ohrid hill. The preserved walls were recorded at 10-18 m with 18 defence towers and four gates (Ohrid UNESCO volume; muzejohrid.mk). The 2000-2003 campaign "completely restored" the walls and added entirely new battlements where none had survived (muzejohrid.mk; Wikipedia). The mid-1944 state is therefore the pre-restoration ruin: broken, uneven wall heads, open tower stumps, two breaches and no reconstructed crenellations. Model: the full OSM wall circuit with 18 towers, jagged ruined heads, gate gaps and an empty interior; no flags. |
+| Gjirokastër Castle | Pinned OSM `way/468404999` (historic=castle, Q636638): 26,469.4 m2, oriented envelope 527.15 x 86.15 m at 27.933 deg, Ali Pasha's castle on the long ridge. About 500 m long and 75 m wide, walls up to 15-20 m with five large towers/bastions, the 1811-12 clock tower on the eastern prow, and King Zog's 1932 prison in the northern wing (used by the Italian and German occupiers in 1944) (Wikipedia "Gjirokaster Fortress"; iett.al; Komata 1988; castlesofalbania.com). The GLO-90 ridge drops 305-357 m across the ring, so the model opts into `max_skirt` to seat the wall line without floating. The 1971 National Arms Museum and the 1983 festival stage are deliberately not modelled. Model: the long battered wall circuit with five bastions, the open wall heads, the prison block and the clock tower; plain exterior, no flags. |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output against
+the resolved `balkans-south-1944` `landmarks.json`; LOD0/LOD1/LOD2 triangles,
+GLB bytes, zero embedded textures, plan IoU and centroid delta):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | `plan_iou` | Centroid delta (east, north) |
+| --- | ---: | ---: | ---: | ---: |
+| `alexander-nevsky-sofia` | 4,052 / 2,332 / 976 | 286,012 | 0.8777 | (+1.145, +0.191) m |
+| `st-nedelya-sofia` | 2,216 / 1,452 / 568 | 167,072 | 0.9536 | (+0.396, −0.021) m |
+| `sofia-royal-palace` | 2,748 / 1,284 / 276 | 243,168 | 0.9591 | (+0.166, +0.102) m |
+| `rila-monastery` | 6,987 / 1,791 / 1,695 | 449,348 | 0.9886 | (+0.011, +0.184) m |
+| `ohrid-st-john-kaneo` | 644 / 480 / 324 | 64,852 | 0.9468 | (−0.252, −0.069) m |
+| `ohrid-samuel-fortress` | 3,088 / 2,792 / 1,492 | 397,512 | 0.9850 | (−0.177, −0.334) m |
+| `gjirokaster-castle` | 3,357 / 3,165 / 1,701 | 451,816 | 0.9842 | (+0.107, +0.072) m |
+
+All seven pass `plan_iou ≥ 0.85`; all are well inside the 35k-triangle and
+2.5 MB budgets. Every sub-part (towers, bastions, domes, apses, wall runs) is
+generated in **one** OBB coordinate frame from the pinned OSM ring, so the
+top-view renders show the towers/bastions sitting on their walls (the round-1
+Carcassonne failure is not repeated). The Alexander Nevsky ring includes the
+perimeter buttresses and the two west towers, which is why its envelope is
+wider than the 73.5 m body and its IoU is the lowest of the batch (0.8777).
+
+Per-file list of consulted reference photographs (Wikimedia Commons / Library
+of Congress / BnF; strictly PD, CC0 or CC BY; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Saint Alexander Nevsky Cathedral, Façade from Northeast.jpg`, `Belltower of Saint Alexander Nevsky Cathedral.jpg` | Alexander Nevsky Cathedral | Public domain |
+| `Cathedral Church Sveta Nedelya (23997070048).jpg` | St Nedelya | CC BY 2.0 |
+| `Sofia Royal Palace Birdview 1920s.jpg`, `Sofia Royal Palace - Entrance.jpg` | Royal Palace | Public domain |
+| `Rila Monastry at Sunset in the Summer.jpg` | Rila Monastery | CC0 |
+| `Le monastere de Rila (Bulgarie) (Baumfeld) - btv1b53251509k.jpg` | Rila Monastery (valley setting) | Public domain (BnF) |
+| `BASA-1932K-1-440-8-Saint John at Kaneo.jpg`, `Jovan Kaneo 1920.jpg` | St John at Kaneo | Public domain |
+| `Ohrid, North Macedonia Church September 2022 - Saint John the Theologian.jpg` | St John at Kaneo (banding/colour) | CC BY 2.0 |
+| `Ohrid Fortress 1918 Foto.jpg` | Samuel's Fortress (pre-restoration wall line) | Public domain |
+| `Samuel's Fortress, Ohrid.jpg` and a second post-2002 CC BY view of the restored wall | Samuel's Fortress (wall line only) | CC BY 4.0 / CC BY |
+| `Girokaster (53103014396).jpg` | Gjirokastër Castle | CC BY 2.0 |
+| `Der Burgfelsen von Gjirokastra (Kalaja) ist seit der Antike bewohnt. - panoramio.jpg` | Gjirokastër Castle | CC BY 3.0 |
+| `Gjirokastra 2.jpg`, `Fortress of Ali Pasha at Argyro-Castro - Hughes Thomas Smart - 1820.jpg` | Gjirokastër Castle | Public domain |
+
+No CC BY-SA, CC BY-NC or CC BY-ND image was used for any model or precinct.
+
+#### In-engine review (`balkans-south-1944`)
+
+Seven 1280×720 JPEG captures (`quality 82`, `--globe --theatre europe-1944
+--air-start --autopilot --bandits 0 --no-hud`, fixed camera with
+`--spawn-lat/--spawn-lon --altitude --heading --screenshot-target`, GPU lock per
+run, isolated `XDG_DATA_HOME`), plus real-scale Blender v0/v3 model renders
+re-made against the final darkened GLBs. The worktree-local bundle copy was
+rewritten by the landmark-only pass (cells unchanged; only `landmarks.json` and
+`manifest.json` change): 36,549 cells, 2,357,870 records, 10,277 meshes, 7
+landmarks, `check_structures.py` **0 issues**, digest
+`3b2948aa7cd5a80230fddaffc480a1adf2f101ca77898c1e50c80f94a371f8ff`
+(39,964 files). The runtime logs `7 authored precinct(s)` and loads all seven
+models (e.g. Samuel 7,372 resident tris, Kaneo 1,448, Gjirokastër 8,825).
+
+Colour calibration: the first in-game pass read the pale limestone, travertine
+and stucco as near-white (the round-2 Amiens lesson). All stone/trim albedos
+were lowered by roughly 20-25 % and the copper/brick kept warm rather than
+pink: Alexander Nevsky stone 0.54→0.42 and copper (0.19,0.42,0.33)→
+(0.14,0.31,0.24); St Nedelya travertine 0.47→0.36; palace stucco 0.60→0.46;
+Rila whitewash 0.66→0.52 and tile 0.19→0.16; Kaneo stone 0.55→0.43 and brick
+(0.30,0.13,0.085)→(0.22,0.09,0.06); Samuel stone 0.34→0.27; Gjirokastër stone
+0.40→0.31. In the second captures the lit walls measure ~180-215 sRGB, the
+gilded Nevsky domes read gold (not yellow-white), the copper roofs read
+blue-green and the Kaneo/Rila brick reads red-brown with no pink cast.
+
+| Site | In-game review and honest flaws |
+| --- | --- |
+| Alexander Nevsky Cathedral | [From the SW at 175 m](../media/structures/alexander-nevsky-sofia.jpg) ([model](../media/structures/alexander-nevsky-sofia-model.jpg)): the 53 m belfry, the 45 m gilded main dome and two green-copper semi-domes, the Neo-Byzantine crossing mass, the apses and the cream limestone walls read clearly against the low Sofia skyline; the gilding is unmistakably gold. Flaws: the real cathedral's clustered side domes and tent roofs are simplified to one dome plus two semi-domes; the wall reads light warm grey rather than the photograph's cream; the belfry arcade is a dark recessed band, not open arches; the surrounding square is generic open ground (the 1944 burnt-out quarter is not reconstructed). |
+| St Nedelya | [From the SSW at 115 m](../media/structures/st-nedelya-sofia.jpg) ([model](../media/structures/st-nedelya-sofia-model.jpg)): the cross-in-square mass, the three green copper domes, the banded pale walls, the west entrance and the apse read as the rebuilt 1933 church. Flaws: the wall reads white rather than the reference's warm grey banded travertine; the roof and outer vestibule damage from the 1944 raids is not modelled; the drum/domes are slightly large relative to the naos; the plaza is a flat pale apron with generic blocks behind. |
+| Former Royal Palace | [From the south at 205 m](../media/structures/sofia-royal-palace.jpg) ([model](../media/structures/sofia-royal-palace-model.jpg)): the long south range with its rusticated base, two window storeys, cornice, parapet, central projecting bay and low mansard roofs reads as the Second Empire palace; the courtyard notch and north-east wing are present in plan. Flaws: from this angle the palace reads as a long pale institutional block and the courtyard is hidden; the mansards are shallow; the foreground is a broad empty pale square and generic blocks crowd the east side; the 1944 royal-residence state is plain (no flags or monograms, by design). |
+| Rila Monastery | [From the SW at 330 m over the valley](../media/structures/rila-monastery.jpg) ([model](../media/structures/rila-monastery-model.jpg)): the walled pentagon, the four-storey residential ranges, the red-and-white banded Church of the Nativity with its green copper domes and the Hrelyo tower read in the forested Rila valley; the 50 m wall footings meet the valley floor and the uphill side, with no floating and no bright apron. Flaws: the outer wall is a tall blank slab with sparse window dots, so the courtyard ranges read less richly than the photograph; the church is small relative to the 22-24 m walls; the dense generic forest hides the lower slopes and some of the wall base. |
+| St John at Kaneo | [From the SW at 42 m above the lake](../media/structures/ohrid-st-john-kaneo.jpg) ([model](../media/structures/ohrid-st-john-kaneo-model.jpg)): the small cross-in-square church with its octagonal dome, red tile roofs, three-sided apse and stone/brick banded walls sits on the ledge above Lake Ohrid, with the lake and the wooded far shore behind; the banding reads red-brown, not pink. Flaws: at 11 m the church is still small in the wide game FOV; the west facade is a flat block with a painted cross and door; a large generic block (the restaurant/hotel above the church) dominates the upper left; the terrace and cliff are smooth terrain. |
+| Samuel's Fortress | [From the SW at 280 m](../media/structures/ohrid-samuel-fortress.jpg) ([model](../media/structures/ohrid-samuel-fortress-model.jpg)): the polygonal citadel circuit with 18 towers, jagged broken wall heads, gate gaps and open tower stumps reads as the pre-2000-03 ruin; the walls trace the OSM ring and the town and lake lie beyond. Flaws: the walls read pale grey rather than the reference's weathered grey-brown; the ruined heads are simplified; the interior is empty (no 1944 buildings are known/modelled); the 2000-03 reconstructed battlements are correctly absent but the model is therefore less photogenic than modern photographs. |
+| Gjirokastër Castle | [From the SW at 450 m](../media/structures/gjirokaster-castle.jpg) ([model](../media/structures/gjirokaster-castle-model.jpg)): the 527 m long walled ridge with five bastions, the open wall heads, the 1932 prison block and the 1811-12 clock tower on the eastern prow read as Ali Pasha's castle; the long ridge and the town below are legible; the 1971 museum and 1983 stage are correctly absent. Flaws: the wall reads as a thin pale ribbon at this distance and the long ridge sits slightly right of centre over a large empty foreground slope; the battered wall faces are simplified; the interior is empty and the ridge terrain is smooth GLO-90. |
