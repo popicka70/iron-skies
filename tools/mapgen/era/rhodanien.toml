@@ -482,6 +482,7 @@ drop = [
   4248722, 491893855, 491893856, 1029497873,            # Pont Esclangon
   45128280,                                             # passerelle Pique-Pierre 2027
   25612323, 25899195,                                   # Rocade Sud decks
+  28425607, 516906856, 599625365,                       # Pont RN85 aval/amont (1999 Jarrie bypass viaduct)
 ]
 
 [ghsl]

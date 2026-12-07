@@ -1549,7 +1549,8 @@ class EraDefaultsTests(unittest.TestCase):
                        4302243,    # Pont Alphonse Juin (1973)
                        286854460,  # Pont Raymond Poincaré (1989 deck)
                        203623542,  # Pont de la Cécile
-                       4265158):   # Pont d'Oxford (1991)
+                       4265158,    # Pont d'Oxford (1991)
+                       28425607):  # Pont RN85 aval (1999 Jarrie bypass)
             self.assertIn(way_id, drop)
         # Poincaré's 1937-44 structure was never opened and the current deck is
         # post-war, so it is not a period crossing.
