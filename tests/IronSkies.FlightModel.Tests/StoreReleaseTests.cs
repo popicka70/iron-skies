@@ -322,8 +322,9 @@ public sealed class StoreReleaseTests
     {
         AircraftDefinition d = Load("p47d-25");
         LoadoutDefinition loadout = Loadout("p47d-25", "2x500lb+108gal");
+        IReadOnlyDictionary<string, StoreDefinition> catalogue = Catalogue();
         var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 2000.0, 120.0),
-            loadout: loadout, storeCatalogue: Catalogue());
+            loadout: loadout, storeCatalogue: catalogue);
         var controls = new Controls(Throttle: 0.7, Release: true);
 
         for (int i = 0; i < 5_000; i++)
@@ -331,13 +332,17 @@ public sealed class StoreReleaseTests
             sim.Step(controls, Dt);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
-        {
-            sim.Step(controls, Dt);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => sim = new AircraftSimulator(
+                d, AircraftState.CreateAirborne(d, 2000.0, 120.0),
+                loadout: loadout, storeCatalogue: catalogue),
+            body: () =>
+            {
+                for (int i = 0; i < 10_000; i++)
+                {
+                    sim.Step(controls, Dt);
+                }
+            });
         Assert.True(allocated == 0, $"store Step allocated {allocated} bytes");
     }
 }

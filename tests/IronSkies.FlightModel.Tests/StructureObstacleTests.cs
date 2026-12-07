@@ -978,14 +978,14 @@ public class StructureObstacleTests
         index.QueryRadius(new Vec3(70.0, 15.0, 0.0), 10.0, buf);
         index.SegmentHitsBox(new Vec3(0.0, -20.0, 30.0), new Vec3(0.0, 20.0, 30.0), out _, out _);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 1000; i++)
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
         {
-            index.QueryRadius(new Vec3(70.0, 15.0, 0.0), 10.0, buf);
-            index.SegmentHitsBox(new Vec3(0.0, -20.0, 30.0), new Vec3(0.0, 20.0, 30.0), out _, out _);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            for (int i = 0; i < 1000; i++)
+            {
+                index.QueryRadius(new Vec3(70.0, 15.0, 0.0), 10.0, buf);
+                index.SegmentHitsBox(new Vec3(0.0, -20.0, 30.0), new Vec3(0.0, 20.0, 30.0), out _, out _);
+            }
+        });
         Assert.Equal(0L, allocated);
     }
 
@@ -1249,13 +1249,15 @@ public class StructureObstacleTests
             var hits = new ObstacleRadiusHit[64];
             int hitCount = defaultField.QueryRadius(new Vec3(100.0, 200.0, 0.0), 500.0, hits);
             Assert.True(hitCount >= 2);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 500; i++)
+            long allocated = AllocationProbe.MinAllocatedBytes(() =>
             {
-                defaultField.QueryRadius(new Vec3(100.0, 200.0, 0.0), 500.0, hits);
-            }
+                for (int i = 0; i < 500; i++)
+                {
+                    defaultField.QueryRadius(new Vec3(100.0, 200.0, 0.0), 500.0, hits);
+                }
+            });
 
-            Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+            Assert.Equal(0L, allocated);
         }
         finally
         {

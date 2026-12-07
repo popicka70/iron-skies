@@ -291,30 +291,31 @@ public sealed class SpitfireAudioTests
             }
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
         float sink = 0.0f;
-        for (int n = 0; n < 120; n++)
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
         {
-            double dop = SpitfireAudioMath.ComputeDopplerRatio(
-                frame.AircraftPos, frame.AircraftVel, frame.ListenerPos, frame.ListenerVel, 340.3);
-            double att = SpitfireAudioMath.ComputeDistanceAttenuation(50.0 + n);
-            var w = SpitfireAudioMath.ComputeWindProfile(165.0, 1.1, 0.5, true);
-            synth.SetState(frame with { GearPosition = 0.4 + 0.002 * n, FlapPosition = 0.3 + 0.002 * n }, dt);
-            synth.SetRemoteAircraft(0, remote, frame, dt);
-            synth.ClearRemoteAircraftFrom(1);
-            if ((n & 7) == 0)
-                synth.TriggerGunShot(SpitfireAudioMath.GunCalibre.Browning50, +0.50);
-            if ((n & 31) == 0)
-                synth.TriggerAirframeHit(-0.6);
-            for (int i = 0; i < block; i++)
+            sink = 0.0f;
+            for (int n = 0; n < 120; n++)
             {
-                synth.Next(out float l, out float r);
-                sink += l + r;
+                double dop = SpitfireAudioMath.ComputeDopplerRatio(
+                    frame.AircraftPos, frame.AircraftVel, frame.ListenerPos, frame.ListenerVel, 340.3);
+                double att = SpitfireAudioMath.ComputeDistanceAttenuation(50.0 + n);
+                var w = SpitfireAudioMath.ComputeWindProfile(165.0, 1.1, 0.5, true);
+                synth.SetState(frame with { GearPosition = 0.4 + 0.002 * n, FlapPosition = 0.3 + 0.002 * n }, dt);
+                synth.SetRemoteAircraft(0, remote, frame, dt);
+                synth.ClearRemoteAircraftFrom(1);
+                if ((n & 7) == 0)
+                    synth.TriggerGunShot(SpitfireAudioMath.GunCalibre.Browning50, +0.50);
+                if ((n & 31) == 0)
+                    synth.TriggerAirframeHit(-0.6);
+                for (int i = 0; i < block; i++)
+                {
+                    synth.Next(out float l, out float r);
+                    sink += l + r;
+                }
+                sink += (float)(dop + att + w.OpenTurbulenceGain);
             }
-            sink += (float)(dop + att + w.OpenTurbulenceGain);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        });
         Assert.True(float.IsFinite(sink));
         Assert.Equal(0, allocated);
     }

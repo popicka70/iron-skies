@@ -69,6 +69,7 @@ public partial class Main : Node3D
     private OsmDetail _osm = null!;
     private ForestStreamer _forests = null!;
     private StructureStreamer _structures = null!;
+    private AirfieldStreamer _airfields = null!;
     private Node3D _worldRoot = null!;
     private readonly RenderOrigin _renderOrigin = new();
     private MountainPatchManager? _patchManager;
@@ -153,49 +154,6 @@ public partial class Main : Node3D
             bool hit = _inner.SegmentHits(from, to, out t);
             Hits += hit ? 1 : 0;
             return hit;
-        }
-    }
-
-    /// <summary>
-    /// One scripted structures-test path (spec 0010 P12): a polyline in local
-    /// east/north metres flown at a fixed height above ground.
-    /// </summary>
-    private sealed class StructuresPath
-    {
-        public const double AltitudeTauSeconds = 1.0;
-
-        public required string Name { get; init; }
-        public required List<(double East, double North)> Points { get; init; }
-        public required double[] Cumulative { get; init; }
-
-        public double Length => Cumulative[^1];
-
-        public (double East, double North, double Heading) Sample(double distance)
-        {
-            (double East, double North) first = Points[0];
-            if (Points.Count == 1)
-            {
-                return (first.East, first.North, 0.0);
-            }
-
-            double clamped = System.Math.Clamp(distance, 0.0, Length);
-            int segment = 0;
-            while (segment < Points.Count - 2
-                && clamped > Cumulative[segment + 1])
-            {
-                segment++;
-            }
-
-            (double East, double North) from = Points[segment];
-            (double East, double North) to = Points[segment + 1];
-            double segmentLength = Cumulative[segment + 1] - Cumulative[segment];
-            double t = segmentLength > 1e-9
-                ? (clamped - Cumulative[segment]) / segmentLength
-                : 0.0;
-            double dx = to.East - from.East;
-            double dy = to.North - from.North;
-            double heading = System.Math.Atan2(dx, dy);
-            return (from.East + dx * t, from.North + dy * t, heading);
         }
     }
 
@@ -342,6 +300,7 @@ public partial class Main : Node3D
     // Strike-test screenshot sequence (spec 0011 S5b rework goal 2): four framed captures
     // (release / falling / detonation / aftermath) at scripted ticks with scripted cameras.
     private string? _strikeShotsDir;
+    private bool _strikeSmokeShots;
     private readonly List<StrikeShot> _strikeShots = new();
     private int _strikeDetonationTick = -1;
     private int _strikeReportTick = -1;
@@ -446,7 +405,7 @@ public partial class Main : Node3D
         public bool Captured;
     }
 
-    private enum StrikeShotKind { Release, Falling, Detonation, Aftermath }
+    private enum StrikeShotKind { Release, Falling, Detonation, Aftermath, Closeup, Fading }
 
     private sealed class StrikeShot
     {
@@ -495,7 +454,7 @@ public partial class Main : Node3D
     private double _structuresAltitude;
     private bool _structuresFinished;
     private double _structuresDrainSeconds;
-    private readonly List<StructuresPath> _structuresPaths = new();
+    private readonly List<StructuresFlightPath> _structuresPaths = new();
     private bool _spawnSet;
     private double _spawnEast;
     private double _spawnNorth;
@@ -758,6 +717,7 @@ public partial class Main : Node3D
         _telemetryEnabled = HasUserFlag("--telemetry");
         _missionTest = HasUserFlag("--mission-test") || HasUserFlag("--hunt-test");
         _strikeShotsDir = ReadUserOption("--strike-shots");
+        _strikeSmokeShots = HasUserFlag("--strike-smoke-shots");
         if (_strikeShotsDir is not null)
         {
             string shotsDir = ProjectSettings.GlobalizePath(_strikeShotsDir);
@@ -1352,10 +1312,9 @@ public partial class Main : Node3D
             GD.Print($"[start] {_startLocationId}: {globeNote}");
         }
         if (_globe && (_legacyFar || _theatreRequest != TheatreCatalog.EuropeId
-            || !TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)
-            || _structuresTest))
+            || !TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)))
         {
-            GD.PushError("--globe requires a European solo sortie without legacy terrain or structure tests.");
+            GD.PushError("--globe requires a European solo sortie without legacy terrain.");
             _quitAfterInit = true;
             GetTree().Quit(2);
             return;
@@ -1412,7 +1371,14 @@ public partial class Main : Node3D
         if (_globe)
         {
             _globeNavigation = navigation;
-            _globeHome = navigation.ResolveHome(_ground.HeightAt(Airfield.East, Airfield.North));
+            Vec3 homePos = new(Airfield.East, Airfield.North, 0.0);
+            if (startLocationEligible && resolvedStart is { Kind: StartLocationKind.Airfield, RequiresEurope: true })
+            {
+                homePos = navigation.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(
+                    resolvedStart.Latitude, resolvedStart.Longitude));
+            }
+            _globeHome = navigation.ResolveHome(
+                _ground.HeightAt(homePos.X, homePos.Y), homePos.X, homePos.Y);
         }
         if (_geodeticSpawn is { } geodetic)
         {
@@ -2024,9 +1990,20 @@ public partial class Main : Node3D
                         ScheduleStrikeShot(StrikeShotKind.Detonation, _strikeDetonationTick + 24);
                         int aftermath = _strikeDetonationTick + 1200;
                         ScheduleStrikeShot(StrikeShotKind.Aftermath, aftermath);
-                        if (aftermath + 60 > _strikeReportTick)
+                        int lastShot = aftermath;
+                        if (_strikeSmokeShots)
                         {
-                            _strikeReportTick = aftermath + 60;
+                            // closeup.jpg 4.5 s after impact (~58 m from cluster); fading.jpg 11.5 s
+                            // after impact once emission has ended and the column is dissipating.
+                            int closeup = _strikeDetonationTick + 1080;
+                            int fading = _strikeDetonationTick + 2760;
+                            ScheduleStrikeShot(StrikeShotKind.Closeup, closeup);
+                            ScheduleStrikeShot(StrikeShotKind.Fading, fading);
+                            lastShot = fading;
+                        }
+                        if (lastShot + 60 > _strikeReportTick)
+                        {
+                            _strikeReportTick = lastShot + 60;
                         }
                     }
                 }
@@ -2173,6 +2150,7 @@ public partial class Main : Node3D
         _forests.SetFocus(_sim.State.Position.X, _sim.State.Position.Y,
             _sim.State.Position.Z);
         _structures.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        _airfields.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
         double osmMilliseconds =
             (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;
         if (osmMilliseconds > 16.0)
@@ -2759,7 +2737,7 @@ public partial class Main : Node3D
                 return false;
             }
 
-            var paths = new List<StructuresPath>();
+            var paths = new List<StructuresFlightPath>();
             foreach (JsonElement entry in root.GetProperty("paths").EnumerateArray())
             {
                 string name = entry.GetProperty("name").GetString() ?? "path";
@@ -2775,32 +2753,15 @@ public partial class Main : Node3D
                     points.Add((point[0].GetDouble(), point[1].GetDouble()));
                 }
 
-                if (points.Count < 2)
+                try
                 {
-                    error = $"{name}: needs at least two points";
+                    paths.Add(StructuresFlightPath.Create(name, points));
+                }
+                catch (ArgumentException argumentError)
+                {
+                    error = argumentError.Message;
                     return false;
                 }
-
-                var cumulative = new double[points.Count];
-                for (int i = 1; i < points.Count; i++)
-                {
-                    double dx = points[i].East - points[i - 1].East;
-                    double dy = points[i].North - points[i - 1].North;
-                    cumulative[i] = cumulative[i - 1] + System.Math.Sqrt(dx * dx + dy * dy);
-                }
-
-                if (cumulative[^1] < 100.0)
-                {
-                    error = $"{name}: path shorter than 100 m";
-                    return false;
-                }
-
-                paths.Add(new StructuresPath
-                {
-                    Name = name,
-                    Points = points,
-                    Cumulative = cumulative,
-                });
             }
 
             if (paths.Count == 0)
@@ -3389,6 +3350,8 @@ public partial class Main : Node3D
             StrikeShotKind.Release => "release.jpg",
             StrikeShotKind.Falling => "falling.jpg",
             StrikeShotKind.Detonation => "detonation.jpg",
+            StrikeShotKind.Closeup => "closeup.jpg",
+            StrikeShotKind.Fading => "fading.jpg",
             _ => "aftermath.jpg",
         };
         _strikeShots.Add(new StrikeShot { Kind = kind, File = file, Tick = tick });
@@ -3436,6 +3399,9 @@ public partial class Main : Node3D
                 break;
             case StrikeShotKind.Falling:
                 ComputeFallingCamera();
+                break;
+            case StrikeShotKind.Closeup:
+                ComputeCloseupCamera();
                 break;
             default:
                 ComputeGroundCamera();
@@ -3490,6 +3456,16 @@ public partial class Main : Node3D
         _camPosOverride = clusterG + new Vector3(70.0f, 40.0f, 140.0f);
         _camTargetOverride = clusterG + new Vector3(0.0f, 6.0f, 0.0f);
         _camFovOverride = 42.0f;
+    }
+
+    private void ComputeCloseupCamera()
+    {
+        Vector3 clusterG = SimBridge.ToGodot(ClusterCenter(), _renderOrigin);
+        // ~60 m from the cluster, 22 m up, aimed at the lower-mid smoke column so both the
+        // ground blast/dust base and the rising billowing plume fill the frame.
+        _camPosOverride = clusterG + new Vector3(26.0f, 22.0f, 52.0f);
+        _camTargetOverride = clusterG + new Vector3(0.0f, 18.0f, 0.0f);
+        _camFovOverride = 46.0f;
     }
 
     private Vec3 ClusterCenter()
@@ -3714,13 +3690,13 @@ public partial class Main : Node3D
     /// </summary>
     private void UpdateGunnerShotCamera()
     {
-        _camPosOverride = null;
-        _camTargetOverride = null;
-        _camFovOverride = null;
         if (_gunnerShotsDir is null || _gunnerShots.Count == 0)
         {
             return;
         }
+        _camPosOverride = null;
+        _camTargetOverride = null;
+        _camFovOverride = null;
 
         GunnerShot? next = null;
         for (int i = 0; i < _gunnerShots.Count; i++)
@@ -4434,7 +4410,9 @@ public partial class Main : Node3D
         if (_structuresFinished)
         {
             _structuresDrainSeconds += dt;
-            if ((_structures.PendingCount == 0 && _structuresDrainSeconds >= 1.25)
+            if ((_structures.PendingCount == 0
+                && (!_forestsTest || _forests.PendingCount == 0)
+                && _structuresDrainSeconds >= 1.25)
                 || _structuresDrainSeconds >= 5.0)
             {
                 GD.Print("[structures-test] complete");
@@ -4445,38 +4423,51 @@ public partial class Main : Node3D
             return;
         }
 
-        StructuresPath path = _structuresPaths[_structuresPathIndex];
-        _sim.Step(new Controls(
+        StructuresFlightPath path = _structuresPaths[_structuresPathIndex];
+        Controls levelControls = new Controls(
             Throttle: 1.0,
             GearDown: 0.0,
             Flaps: 0.0,
             Radiator: 0.5,
-            Mixture: 0.9), dt);
+            Mixture: 0.9);
+        if (_globeFlight is { } globeFlight)
+        {
+            globeFlight.Step(_sim, levelControls, dt);
+        }
+        else
+        {
+            _sim.Step(levelControls, dt);
+        }
 
-        _structuresPathDistance += _structuresSpeed * dt;
-        bool finished = _structuresPathDistance >= path.Length;
-        double distance = System.Math.Min(_structuresPathDistance, path.Length);
-        (double east, double north, double heading) = path.Sample(distance);
+        double gridScale = 1.0;
+        if (_globeFlight is not null)
+        {
+            StructuresFlightPath.SamplePoint current = path.Sample(_structuresPathDistance);
+            GlobeGeodesy.Geodetic geo = GlobeGeodesy.Unproject(
+                _heightmap.Meta.Origin.Easting + current.East,
+                _heightmap.Meta.Origin.Northing + current.North);
+            gridScale = GlobeGeodesy.Project(geo).Scale;
+        }
 
-        // Follow the ground with a short exponential lag: the aircraft stays at the
-        // requested AGL on gentle terrain and pitches smoothly instead of snapping
-        // to every height sample.
-        double target = _ground.HeightAt(east, north) + _structuresAgl;
-        double previous = _structuresAltitude;
-        double blend = 1.0 - System.Math.Exp(-dt / StructuresPath.AltitudeTauSeconds);
-        _structuresAltitude += (target - _structuresAltitude) * blend;
-        double climbRate = (_structuresAltitude - previous) / dt;
-        double pitch = System.Math.Clamp(
-            System.Math.Atan2(climbRate, _structuresSpeed), -0.14, 0.14);
-        Quat orientation = (Quat.FromHeading(heading)
-            * Quat.FromAxisAngle(Vec3.UnitY, pitch)).Normalized();
+        StructuresFlightPath.FixedAglStep step = StructuresFlightPath.StepFixedAgl(
+            path,
+            _structuresPathDistance,
+            _structuresAltitude,
+            _structuresSpeed,
+            _structuresAgl,
+            dt,
+            gridScale,
+            _ground.HeightAt);
 
-        _sim.State.Position = new Vec3(east, north, _structuresAltitude);
-        _sim.State.VelocityEnu = orientation.Rotate(new Vec3(_structuresSpeed, 0.0, 0.0));
-        _sim.State.Orientation = orientation;
+        _structuresPathDistance = step.Distance;
+        _structuresAltitude = step.Altitude;
+        _sim.State.Position = new Vec3(step.East, step.North, step.Altitude);
+        _sim.State.VelocityEnu = step.VelocityEnu;
+        _sim.State.Orientation = step.Orientation;
         _sim.State.AngularVelocityBody = Vec3.Zero;
+        _globeFlight?.ResetPoseFromGrid(_sim.State);
 
-        if (!finished)
+        if (!step.Finished)
         {
             return;
         }
@@ -4496,18 +4487,20 @@ public partial class Main : Node3D
     /// <summary>Teleports the scripted flight to the start of the next path.</summary>
     private void BeginStructuresPath(int index)
     {
-        StructuresPath path = _structuresPaths[index];
-        (double east, double north, double heading) = path.Sample(0.0);
+        StructuresFlightPath path = _structuresPaths[index];
         _structuresPathIndex = index;
         _structuresPathDistance = 0.0;
         _structuresFinished = false;
         _structuresDrainSeconds = 0.0;
-        _structuresAltitude = _ground.HeightAt(east, north) + _structuresAgl;
-        Quat orientation = Quat.FromHeading(heading);
-        _sim.State.Position = new Vec3(east, north, _structuresAltitude);
-        _sim.State.VelocityEnu = orientation.Rotate(new Vec3(_structuresSpeed, 0.0, 0.0));
-        _sim.State.Orientation = orientation;
+        double ground = _ground.HeightAt(path.Points[0].East, path.Points[0].North);
+        StructuresFlightPath.FixedAglPose start = StructuresFlightPath.StartFixedAgl(
+            path, _structuresSpeed, _structuresAgl, ground);
+        _structuresAltitude = start.Altitude;
+        _sim.State.Position = new Vec3(start.East, start.North, start.Altitude);
+        _sim.State.VelocityEnu = start.VelocityEnu;
+        _sim.State.Orientation = start.Orientation;
         _sim.State.AngularVelocityBody = Vec3.Zero;
+        _globeFlight?.ResetPoseFromGrid(_sim.State);
         GD.Print($"[structures-test] path {path.Name} start length={path.Length:F0} m");
     }
 
@@ -4650,6 +4643,8 @@ public partial class Main : Node3D
                 _sim.State.Position.Z);
             _structures.SetFocus(
                 _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+            _airfields.SetFocus(
+                _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
             _combat.Globe = _renderOrigin.Globe;
             _combat.Bind(_sim);
             GD.Print($"[replay] {_replayData.AircraftId}, " +
@@ -4754,6 +4749,15 @@ public partial class Main : Node3D
         // Prewarm builds the nearby chunk meshes.
         _terrain.SetFocus(
             new Vector3((float)east, 0.0f, (float)-north), immediatePatches: true);
+        if (dataStartApplied && startLocation?.Kind == StartLocationKind.Airfield)
+        {
+            double fwdE = Math.Sin(startHeadingRad);
+            double fwdN = Math.Cos(startHeadingRad);
+            for (double d = -100.0; d <= 1600.0; d += 200.0)
+            {
+                _ = _ground.HeightAt(east + fwdE * d, north + fwdN * d);
+            }
+        }
         if (_takeoffTest)
         {
             if (_obstacles is StructureObstacleField obstacleField)
@@ -4779,7 +4783,7 @@ public partial class Main : Node3D
         bool airborne = _airStart || (dataStartApplied && startAirborne) || structuresStart
             || _strikeStart || _huntStart || _bomberStart || _duel;
         double structuresHeading = structuresStart
-            ? _structuresPaths[0].Sample(0.0).Heading : 0.0;
+            ? _structuresPaths[0].Sample(0.0).HeadingRad : 0.0;
         AircraftState state = airborne
             ? AircraftState.CreateAirborne(
                 _definition,
@@ -4932,6 +4936,8 @@ public partial class Main : Node3D
         _forests.Prewarm(_sim.State.Position.X, _sim.State.Position.Y,
             _sim.State.Position.Z);
         _structures.SetFocus(
+            _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+        _airfields.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
         var fighters = new AircraftSimulator[
             _enemies.Count + _bombers.Count + _wingmen.Count];
@@ -6288,6 +6294,12 @@ public partial class Main : Node3D
         else
             _heightmap = TheatreCatalog.LoadTerrain(theatreId, out directory, out osmPath);
         _patchManager = _heightmap as MountainPatchManager;
+        AirfieldCatalog airfieldCatalog = Airfield.LoadCatalog();
+        AirfieldPlacementSpec[] resolvedAirfields = FilterAirfieldsForTerrain(
+            airfieldCatalog.ResolveAll(_heightmap.Meta.Origin.Easting, _heightmap.Meta.Origin.Northing),
+            _heightmap.HalfExtent,
+            _globe);
+        Airfield.RegisterCatalog(resolvedAirfields);
         RiverData riverData = RiverData.Load(
             "res://assets/water/europe-rivers.json", osmPath, _heightmap);
         if (riverData.Lines.Count > 0 || riverData.Waterways is not null)
@@ -6299,7 +6311,7 @@ public partial class Main : Node3D
         GD.Print($"Theatre: {theatreId}");
         var timer = Stopwatch.StartNew();
         WaterMask? waterMask = WaterMaskLoader.Load(_heightmap.Meta.WaterMaskFile);
-        _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(_heightmap, waterMask));
+        _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(_heightmap, waterMask), resolvedAirfields);
         ITerrainSource airfieldTerrain = _heightmap;
         if (_globe)
         {
@@ -6317,7 +6329,7 @@ public partial class Main : Node3D
                 "res://assets/water/europe-rivers.json", osmPath, collision);
             if (collisionRivers.Lines.Count > 0 || collisionRivers.Waterways is not null)
                 collision = new CarvedTerrain(collision, new RiverCarver(collisionRivers));
-            _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(collision, waterMask));
+            _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(collision, waterMask), resolvedAirfields);
             airfieldTerrain = collision;
             _renderOrigin.Globe = new GlobeRender(_heightmap.Meta.Origin, HasUserFlag("--globe-horizon"));
             GD.Print($"[globe] {(geographic is null ? "no geodetic catalog, using legacy rasters" : "paged geographic rasters")}; EGM2008 payload {GlobeDatum.PayloadHash}");
@@ -6407,19 +6419,24 @@ public partial class Main : Node3D
         AddChild(frameTimer);
 
         LoadingScreen.Step("Preparing airfields and skies");
-        AirfieldSurfaceProfile airfieldProfile = Airfield.LoadProfileLibrary().Resolve(
+        AirfieldProfileLibrary airfieldProfileLibrary = Airfield.LoadProfileLibrary();
+        AirfieldSurfaceProfile defaultAirfieldProfile = airfieldProfileLibrary.Resolve(
             theatreId,
             ReadUserOption("--airfield-profile"),
             ReadUserOption("--airfield-surface"));
-        GD.Print($"Airfield: {airfieldProfile.Id} ({airfieldProfile.Surface})");
-        var airfield = new Airfield();
-        airfield.Build(airfieldTerrain, airfieldProfile, _terrain.GetAirfieldOrtho(), () => _weatherPreset);
-        _worldRoot.AddChild(airfield);
-        if (_renderOrigin.Globe is { } globe)
-        {
-            globe.Place(airfield, Airfield.East, Airfield.North, absoluteVertices: true);
-            airfield.ProjectRunway(globe);
-        }
+        GD.Print($"Airfield: {defaultAirfieldProfile.Id} ({defaultAirfieldProfile.Surface}), roster={resolvedAirfields.Length}");
+        _airfields = new AirfieldStreamer(
+            airfieldTerrain,
+            _heightmap.Meta.Origin,
+            resolvedAirfields,
+            airfieldProfileLibrary,
+            theatreId,
+            ReadUserOption("--airfield-profile"),
+            ReadUserOption("--airfield-surface"),
+            _terrain.GetAirfieldOrtho(),
+            () => _weatherPreset,
+            _renderOrigin.Globe);
+        _worldRoot.AddChild(_airfields);
         if (!HasUserFlag("--no-clouds"))
         {
             var clouds = new Cloudscape();
@@ -6439,6 +6456,31 @@ public partial class Main : Node3D
         GD.Print($"Terrain: {_heightmap.Width}×{_heightmap.Height} @ {_heightmap.Spacing:0} m, " +
                  (geographic is null ? $"ortho {_heightmap.Meta.OrthoSize}px" : "paged geographic ortho") +
                  $", base built in {timer.ElapsedMilliseconds} ms");
+    }
+
+    private static AirfieldPlacementSpec[] FilterAirfieldsForTerrain(
+        AirfieldPlacementSpec[] all,
+        double halfExtent,
+        bool globe)
+    {
+        if (globe || halfExtent >= 1_900_000.0)
+        {
+            return all;
+        }
+
+        double limit = Math.Max(0.0, halfExtent - 1500.0);
+        var filtered = new List<AirfieldPlacementSpec>(all.Length);
+        for (int i = 0; i < all.Length; i++)
+        {
+            AirfieldPlacementSpec a = all[i];
+            if (a.IsDefault
+                || (Math.Abs(a.CenterEast) <= limit && Math.Abs(a.CenterNorth) <= limit))
+            {
+                filtered.Add(a);
+            }
+        }
+
+        return filtered.Count > 0 ? filtered.ToArray() : new[] { AirfieldCatalog.DefaultNormandyPlacement };
     }
 
     /// <summary>

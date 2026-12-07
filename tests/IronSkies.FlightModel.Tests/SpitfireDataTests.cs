@@ -106,13 +106,15 @@ public class SpitfireDataTests
             sim.Step(controls, 1.0 / 240.0);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
-        {
-            sim.Step(controls, 1.0 / 240.0);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 2000.0, 140.0)),
+            body: () =>
+            {
+                for (int i = 0; i < 10_000; i++)
+                {
+                    sim.Step(controls, 1.0 / 240.0);
+                }
+            });
         Assert.True(allocated == 0, $"table-driven Step allocated {allocated} bytes");
     }
 

@@ -17,8 +17,9 @@ namespace IronSkies.Game;
 /// <item>released bombs/rockets follow their sim projectile (position + velocity) with the
 /// render origin handled like <see cref="CombatVisual"/>;</item>
 /// <item>a rocket shows an exhaust flare during its motor burn;</item>
-/// <item>a detonation spawns a flash + smoke column reusing the <see cref="DamageSmoke"/>
-/// soft-circle approach.</item>
+/// <item>a detonation spawns a flash + volumetric-style billowing smoke column, dust/debris
+/// skirt, and cooling fireball core via <c>smoke_plume.gdshader</c> (pooled
+/// <see cref="MultiMeshInstance3D"/> with zero per-frame allocations).</item>
 /// </list>
 /// Bomb-bay (internal) stores are not drawn — there are no bay doors yet (stated). The
 /// attached stores are hidden at LOD1/LOD2 and the impostor (visibility range 0–160 m,
@@ -29,14 +30,45 @@ public sealed partial class StoreVisual : Node3D
     private const int MaxReleased = 96;
     private const float AttachedVisibleEnd = 160.0f;
 
+    private const int MaxPlumesPerEffect = 320;
+    private static readonly StringName SunDirParam = "sun_dir";
+    private static readonly StringName SunColorParam = "sun_color";
+    private static readonly StringName SunEnergyParam = "sun_energy";
+    private static readonly StringName SkyHorizonParam = "sky_horizon";
+    private static readonly StringName SkyTopParam = "sky_top";
+
+    private struct PlumeParticle
+    {
+        public bool Active;
+        public Vector3 Pos;
+        public Vector3 Vel;
+        public float Age;
+        public float Lifetime;
+        public float StartScale;
+        public float EndScale;
+        public float Drag;
+        public float Buoyancy;
+        public float CurlFreq;
+        public float CurlPhase;
+        public float CurlAmp;
+        public float Kind; // 0 = smoke column, 1 = dust/debris skirt, 2 = fireball->soot core
+        public float Seed;
+        public float Opacity;
+    }
+
     private sealed class Effect
     {
         public Node3D Root = null!;
         public MeshInstance3D Flash = null!;
         public MeshInstance3D FlashCore = null!;
         public OmniLight3D FlashLight = null!;
-        public CpuParticles3D Dust = null!;
-        public CpuParticles3D Smoke = null!;
+        public MultiMeshInstance3D PlumesNode = null!;
+        public MultiMesh PlumesMm = null!;
+        public PlumeParticle[] Plumes = null!;
+        public int PlumeCursor;
+        public float EmitAccum;
+        public float BlastScale;
+        public Vec3 SimPosition;
         public CpuParticles3D Embers = null!;
         public double Age;
         public bool Alive;
@@ -54,9 +86,12 @@ public sealed partial class StoreVisual : Node3D
     private StandardMaterial3D _bodyMaterial = null!;
     private StandardMaterial3D _bandMaterial = null!;
     private StandardMaterial3D _flareMaterial = null!;
+    private ShaderMaterial? _plumeMaterial;
+    private QuadMesh? _plumeQuad;
     private StandardMaterial3D? _scorchMaterial;
     private Mesh? _scorchMesh;
     private int _seenDetonations;
+    private uint _rng = 0x7A4D3E19u;
 
     public void Build(
         LoadoutDefinition? loadout,
@@ -450,14 +485,15 @@ public sealed partial class StoreVisual : Node3D
         }
     }
 
-    // Detonation effect (spec 0011 S5b rework 3): the 500 lb GP bomb effect is a short
-    // bright flash (~13 m, 0.15 s), a dark dust/debris fountain and a rising smoke column
-    // (rising tens of metres and fading over ~15 s), plus a ground scorch. It is entirely
-    // presentation: no sim state is touched, so determinism is unchanged.
-    private const float FlashSeconds = 0.15f;
+    // Detonation effect (spec 0011 S5b rework 3 + visual polish): the 500 lb GP bomb
+    // effect is a short bright flash (~13 m, 0.16 s), an immediate fireball-to-soot core,
+    // an outward-billowing earth dust/debris skirt, and a turbulent rising smoke column
+    // (6 s tapered emission, ~12 s puff lifetime, fading cleanly over ~18-20 s), plus
+    // embers and a ground scorch. Entirely presentation: no sim state is touched.
+    private const float FlashSeconds = 0.16f;
     private const float FlashDiameterM = 13.0f;
-    private const float SmokeEmitSeconds = 5.0f;
-    private const float EffectLifeSeconds = 18.0f;
+    private const float SmokeEmitSeconds = 6.0f;
+    private const float EffectLifeSeconds = 20.0f;
 
     internal void CaptureGlobeDetonations(AircraftSimulator sim, RenderOrigin origin)
     {
@@ -478,6 +514,22 @@ public sealed partial class StoreVisual : Node3D
             _seenDetonations = detonations;
         }
 
+        bool anyAlive = false;
+        for (int i = 0; i < _effects.Count; i++)
+        {
+            if (_effects[i].Alive)
+            {
+                anyAlive = true;
+                break;
+            }
+        }
+
+        if (anyAlive)
+        {
+            UpdatePlumeLighting();
+        }
+
+        float fdt = (float)delta;
         for (int i = 0; i < _effects.Count; i++)
         {
             Effect e = _effects[i];
@@ -486,18 +538,24 @@ public sealed partial class StoreVisual : Node3D
                 continue;
             }
 
+            if (origin.Globe is null)
+            {
+                e.Root.GlobalPosition = SimBridge.ToGodot(e.SimPosition, origin);
+            }
+
             e.Age += delta;
             double t = e.Age;
             if (t < FlashSeconds)
             {
                 float k = (float)(t / FlashSeconds);
+                float bs = e.BlastScale;
                 e.Flash.Visible = true;
-                e.Flash.Scale = Vector3.One * (0.65f + k * 0.55f);
+                e.Flash.Scale = Vector3.One * (0.65f + k * 0.60f) * bs;
                 e.Flash.Transparency = k * 0.62f;
                 e.FlashCore.Visible = true;
-                e.FlashCore.Scale = Vector3.One * (0.7f + k * 0.7f);
+                e.FlashCore.Scale = Vector3.One * (0.70f + k * 0.75f) * bs;
                 e.FlashCore.Transparency = k * k * 0.85f;
-                e.FlashLight.LightEnergy = 7.0f * (1.0f - k);
+                e.FlashLight.LightEnergy = 7.0f * (1.0f - k) * bs;
             }
             else if (e.Flash.Visible)
             {
@@ -506,16 +564,17 @@ public sealed partial class StoreVisual : Node3D
                 e.FlashLight.LightEnergy = 0.0f;
             }
 
-            if (t > SmokeEmitSeconds && e.Smoke.Emitting)
+            if (t < SmokeEmitSeconds)
             {
-                e.Smoke.Emitting = false;
+                EmitColumnSmoke(e, (float)t, fdt);
             }
 
-            if (t > EffectLifeSeconds)
+            int visiblePlumes = UpdatePlumes(e, fdt);
+
+            if (t > EffectLifeSeconds || (t > SmokeEmitSeconds && visiblePlumes == 0 && t > 2.0))
             {
-                e.Smoke.Emitting = false;
-                e.Dust.Emitting = false;
                 e.Embers.Emitting = false;
+                e.PlumesNode.Visible = false;
                 e.Root.Visible = false;
                 e.Alive = false;
             }
@@ -559,32 +618,77 @@ public sealed partial class StoreVisual : Node3D
         {
             grid = globe.GridAt(GlobeGeodesy.FromEcef(evt.Position));
             globe.Place(root, grid.X, grid.Y, grid.Z, exactMesh: true);
-            slot.Dust.LocalCoords = slot.Smoke.LocalCoords = slot.Embers.LocalCoords = true;
+            slot.Embers.LocalCoords = true;
         }
         else
+        {
             root.GlobalPosition = pos;
+        }
+
+        float blastScale = Mathf.Clamp((float)(evt.Radius / 15.0), 0.55f, 1.8f);
+        slot.BlastScale = blastScale;
+        slot.SimPosition = evt.Position;
+        Array.Clear(slot.Plumes);
+        slot.PlumeCursor = 0;
+        slot.EmitAccum = 0.0f;
+
         root.Visible = true;
         slot.Age = 0.0;
         slot.Alive = true;
         slot.Flash.Visible = true;
         slot.Flash.Transparency = 0.0f;
-        slot.Flash.Scale = Vector3.One * 0.65f;
+        slot.Flash.Scale = Vector3.One * (0.65f * blastScale);
         slot.FlashCore.Visible = true;
         slot.FlashCore.Transparency = 0.0f;
-        slot.FlashCore.Scale = Vector3.One * 0.7f;
-        slot.FlashLight.LightEnergy = 7.0f;
-        slot.Dust.Emitting = true;
-        slot.Dust.Restart();
-        slot.Smoke.Emitting = true;
-        slot.Smoke.Restart();
+        slot.FlashCore.Scale = Vector3.One * (0.70f * blastScale);
+        slot.FlashLight.LightEnergy = 7.0f * blastScale;
+
+        SpawnDetonationBurst(slot, blastScale);
+        slot.PlumesMm.VisibleInstanceCount = UpdatePlumes(slot, 0.0f);
         slot.Embers.Emitting = true;
         slot.Embers.Restart();
 
         SpawnScorch(pos, evt.Radius, origin.Globe, grid);
     }
 
+    private void EnsurePlumeResources()
+    {
+        if (_plumeMaterial is not null)
+        {
+            return;
+        }
+
+        _plumeMaterial = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/smoke_plume.gdshader"),
+        };
+        _plumeQuad = new QuadMesh
+        {
+            Size = Vector2.One,
+            Material = _plumeMaterial,
+        };
+        UpdatePlumeLighting();
+    }
+
+    private void UpdatePlumeLighting()
+    {
+        if (_plumeMaterial is null)
+        {
+            return;
+        }
+
+        SkyAtmosphereState state = SkyAtmosphereModel.Current;
+        (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
+        _plumeMaterial.SetShaderParameter(SunDirParam, new Vector3(sx, sy, sz));
+        _plumeMaterial.SetShaderParameter(SunColorParam, SkyAtmosphereApplier.ToColor(state.DirectionalLightColor));
+        _plumeMaterial.SetShaderParameter(SunEnergyParam, state.DirectionalLightEnergy);
+        _plumeMaterial.SetShaderParameter(SkyHorizonParam, SkyAtmosphereApplier.ToColor(state.SkyHorizonColor));
+        _plumeMaterial.SetShaderParameter(SkyTopParam, SkyAtmosphereApplier.ToColor(state.SkyTopColor));
+    }
+
     private void BuildEffectNode(Effect slot)
     {
+        EnsurePlumeResources();
         slot.Root = new Node3D();
         AddChild(slot.Root);
 
@@ -640,29 +744,26 @@ public sealed partial class StoreVisual : Node3D
         slot.FlashLight.Position = new Vector3(0.0f, 4.0f, 0.0f);
         slot.Root.AddChild(slot.FlashLight);
 
-        // Dust/debris fountain: 120 one-shot particles, thrown out and up at 10-26 m/s,
-        // falling back under gravity; brown, soft alpha billboards.
-        slot.Dust = MakeEmitter(
-            amount: 240, lifetime: 3.4f, oneShot: true, explosiveness: 1.0f,
-            velocityMin: 10.0f, velocityMax: 26.0f, spread: 64.0f,
-            gravity: new Vector3(0.0f, -7.0f, 0.0f), scaleMin: 1.5f, scaleMax: 3.8f,
-            scaleCurve: new[] { 0.3f, 0.85f, 1.05f, 1.2f },
-            color: new Color(0.30f, 0.25f, 0.20f),
-            ramp: new[] { (0.0f, 0.0f), (0.08f, 0.92f), (0.55f, 0.72f), (1.0f, 0.0f) },
-            additive: false);
-        slot.Dust.Position = new Vector3(0.0f, 0.8f, 0.0f);
-
-        // Smoke column: 600 particles over a 5 s emission, 10 s lifetime, rising at
-        // 2.5-5 m/s and growing to 8-13 m; this is the column visible in the aftermath.
-        slot.Smoke = MakeEmitter(
-            amount: 600, lifetime: 10.0f, oneShot: false, explosiveness: 0.0f,
-            velocityMin: 6.0f, velocityMax: 11.0f, spread: 7.0f,
-            gravity: new Vector3(0.3f, 0.20f, 0.0f), scaleMin: 4.0f, scaleMax: 7.0f,
-            scaleCurve: new[] { 0.30f, 0.80f, 1.40f, 1.90f },
-            color: new Color(0.17f, 0.16f, 0.15f),
-            ramp: new[] { (0.0f, 0.0f), (0.05f, 0.65f), (0.65f, 0.55f), (1.0f, 0.0f) },
-            additive: false, dampingMin: 0.05f, dampingMax: 0.10f);
-        slot.Smoke.Position = new Vector3(0.0f, 1.2f, 0.0f);
+        slot.Plumes = new PlumeParticle[MaxPlumesPerEffect];
+        slot.PlumesMm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true,
+            InstanceCount = MaxPlumesPerEffect,
+            VisibleInstanceCount = 0,
+            Mesh = _plumeQuad,
+        };
+        slot.PlumesNode = new MultiMeshInstance3D
+        {
+            Multimesh = slot.PlumesMm,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            CustomAabb = new Aabb(
+                new Vector3(-90.0f, -20.0f, -90.0f),
+                new Vector3(180.0f, 200.0f, 180.0f)),
+            Visible = false,
+        };
+        slot.Root.AddChild(slot.PlumesNode);
 
         // Embers: 12 short additive sparks thrown with the dust.
         slot.Embers = MakeEmitter(
@@ -674,10 +775,230 @@ public sealed partial class StoreVisual : Node3D
             ramp: new[] { (0.0f, 0.90f), (0.5f, 0.7f), (1.0f, 0.0f) },
             additive: true);
         slot.Embers.Position = new Vector3(0.0f, 1.0f, 0.0f);
-
-        slot.Root.AddChild(slot.Dust);
-        slot.Root.AddChild(slot.Smoke);
         slot.Root.AddChild(slot.Embers);
+    }
+
+    private void SpawnDetonationBurst(Effect slot, float blastScale)
+    {
+        // 1. Immediate fireball-to-soot core (kind = 2): 28 dense overlapping lobes.
+        for (int i = 0; i < 28; i++)
+        {
+            float theta = NextFloat() * Mathf.Tau;
+            float elev = 0.15f + NextFloat() * 1.15f;
+            float cosE = MathF.Cos(elev);
+            Vector3 dir = new(MathF.Cos(theta) * cosE, MathF.Sin(elev), MathF.Sin(theta) * cosE);
+            float r = (0.3f + NextFloat() * 2.1f) * blastScale;
+            Vector3 pos = new(MathF.Cos(theta) * r, (0.9f + NextFloat() * 2.4f) * blastScale, MathF.Sin(theta) * r);
+            float speed = (5.0f + NextFloat() * 8.5f) * blastScale;
+            SpawnPlumeParticle(
+                slot,
+                pos,
+                dir * speed + new Vector3(0.0f, 2.5f * blastScale, 0.0f),
+                lifetime: 0.75f + NextFloat() * 0.65f,
+                startScale: (3.6f + NextFloat() * 1.8f) * blastScale,
+                endScale: (8.5f + NextFloat() * 4.5f) * blastScale,
+                drag: 2.0f,
+                buoyancy: 1.8f,
+                curlFreq: 0.9f + NextFloat() * 0.7f,
+                curlAmp: (0.6f + NextFloat() * 0.8f) * blastScale,
+                kind: 2.0f,
+                opacity: 0.88f + NextFloat() * 0.10f);
+        }
+
+        // 2. Outward earth dust & debris skirt (kind = 1): 96 clouds decelerating near ground.
+        for (int i = 0; i < 96; i++)
+        {
+            float theta = NextFloat() * Mathf.Tau;
+            // Mix low outward ground skirt (0.10..0.52 rad) with steeper central ejecta (0.45..1.15 rad).
+            float elev = i < 56
+                ? 0.10f + NextFloat() * 0.42f
+                : 0.45f + NextFloat() * 0.70f;
+            float cosE = MathF.Cos(elev);
+            Vector3 dir = new(MathF.Cos(theta) * cosE, MathF.Sin(elev), MathF.Sin(theta) * cosE);
+            float r = (0.4f + NextFloat() * 3.0f) * blastScale;
+            Vector3 pos = new(MathF.Cos(theta) * r, (0.35f + NextFloat() * 0.95f) * blastScale, MathF.Sin(theta) * r);
+            float speed = (7.5f + NextFloat() * 13.0f) * blastScale;
+            SpawnPlumeParticle(
+                slot,
+                pos,
+                dir * speed,
+                lifetime: 2.8f + NextFloat() * 2.0f,
+                startScale: (2.8f + NextFloat() * 1.8f) * blastScale,
+                endScale: (8.5f + NextFloat() * 5.0f) * blastScale,
+                drag: 1.45f,
+                buoyancy: -4.0f,
+                curlFreq: 0.6f + NextFloat() * 0.6f,
+                curlAmp: (0.5f + NextFloat() * 0.9f) * blastScale,
+                kind: 1.0f,
+                opacity: 0.68f + NextFloat() * 0.20f);
+        }
+
+        // 3. Initial rising mushroom/cauliflower cap (kind = 0): 48 dense soot lobes.
+        for (int i = 0; i < 48; i++)
+        {
+            float theta = NextFloat() * Mathf.Tau;
+            float r = (0.3f + NextFloat() * 2.2f) * blastScale;
+            Vector3 pos = new(MathF.Cos(theta) * r, (1.4f + NextFloat() * 2.4f) * blastScale, MathF.Sin(theta) * r);
+            float lat = (1.3f + NextFloat() * 2.9f) * blastScale;
+            float up = (7.8f + NextFloat() * 4.4f) * blastScale;
+            SpawnPlumeParticle(
+                slot,
+                pos,
+                new Vector3(MathF.Cos(theta) * lat, up, MathF.Sin(theta) * lat),
+                lifetime: 9.5f + NextFloat() * 3.5f,
+                startScale: (3.8f + NextFloat() * 1.8f) * blastScale,
+                endScale: (12.0f + NextFloat() * 5.0f) * blastScale,
+                drag: 0.66f,
+                buoyancy: 1.35f,
+                curlFreq: 0.65f + NextFloat() * 0.65f,
+                curlAmp: (0.9f + NextFloat() * 1.2f) * blastScale,
+                kind: 0.0f,
+                opacity: 0.76f + NextFloat() * 0.16f);
+        }
+    }
+
+    private void EmitColumnSmoke(Effect slot, float elapsed, float dt)
+    {
+        float emitFrac = Mathf.Clamp(elapsed / SmokeEmitSeconds, 0.0f, 1.0f);
+        float rate = Mathf.Lerp(38.0f, 14.0f, emitFrac);
+        slot.EmitAccum += dt * rate;
+        float blastScale = slot.BlastScale;
+
+        while (slot.EmitAccum >= 1.0f)
+        {
+            slot.EmitAccum -= 1.0f;
+            float theta = NextFloat() * Mathf.Tau;
+            float r = (0.3f + NextFloat() * 2.0f) * blastScale;
+            Vector3 pos = new(
+                MathF.Cos(theta) * r,
+                (0.6f + NextFloat() * 1.3f) * blastScale,
+                MathF.Sin(theta) * r);
+            float up = Mathf.Lerp(8.8f, 4.6f, emitFrac) * (0.82f + NextFloat() * 0.36f) * blastScale;
+            float lat = (0.7f + NextFloat() * 1.6f) * blastScale;
+            float life = Mathf.Lerp(11.0f, 8.2f, emitFrac) * (0.88f + NextFloat() * 0.24f);
+            float s0 = (3.4f + NextFloat() * 1.8f) * blastScale;
+            float s1 = Mathf.Lerp(13.5f, 9.5f, emitFrac) * (0.85f + NextFloat() * 0.30f) * blastScale;
+            float op = Mathf.Lerp(0.86f, 0.45f, emitFrac * emitFrac) * (0.88f + NextFloat() * 0.12f);
+
+            SpawnPlumeParticle(
+                slot,
+                pos,
+                new Vector3(MathF.Cos(theta) * lat, up, MathF.Sin(theta) * lat),
+                lifetime: life,
+                startScale: s0,
+                endScale: s1,
+                drag: 0.58f,
+                buoyancy: 1.20f,
+                curlFreq: 0.70f + NextFloat() * 0.75f,
+                curlAmp: (0.80f + NextFloat() * 1.15f) * blastScale,
+                kind: 0.0f,
+                opacity: op);
+        }
+    }
+
+    private void SpawnPlumeParticle(
+        Effect slot,
+        Vector3 pos,
+        Vector3 vel,
+        float lifetime,
+        float startScale,
+        float endScale,
+        float drag,
+        float buoyancy,
+        float curlFreq,
+        float curlAmp,
+        float kind,
+        float opacity)
+    {
+        int idx = slot.PlumeCursor;
+        slot.PlumeCursor = (slot.PlumeCursor + 1) % MaxPlumesPerEffect;
+        slot.Plumes[idx] = new PlumeParticle
+        {
+            Active = true,
+            Pos = pos,
+            Vel = vel,
+            Age = 0.0f,
+            Lifetime = lifetime,
+            StartScale = startScale,
+            EndScale = endScale,
+            Drag = drag,
+            Buoyancy = buoyancy,
+            CurlFreq = curlFreq,
+            CurlPhase = NextFloat() * Mathf.Tau,
+            CurlAmp = curlAmp,
+            Kind = kind,
+            Seed = NextFloat(),
+            Opacity = opacity,
+        };
+    }
+
+    private static int UpdatePlumes(Effect slot, float dt)
+    {
+        int visible = 0;
+        PlumeParticle[] plumes = slot.Plumes;
+        for (int i = 0; i < plumes.Length; i++)
+        {
+            if (!plumes[i].Active)
+            {
+                continue;
+            }
+
+            plumes[i].Age += dt;
+            if (plumes[i].Age >= plumes[i].Lifetime)
+            {
+                plumes[i].Active = false;
+                continue;
+            }
+
+            if (dt > 0.0f)
+            {
+                float damp = MathF.Exp(-plumes[i].Drag * dt);
+                plumes[i].Vel *= damp;
+                plumes[i].Vel.Y += plumes[i].Buoyancy * dt;
+
+                float curlWeight = MathF.Min(1.0f, plumes[i].Age * 0.70f) * plumes[i].CurlAmp;
+                float swirlAngle = plumes[i].Age * plumes[i].CurlFreq + plumes[i].CurlPhase;
+                float wind = plumes[i].Kind < 0.5f ? 0.45f * MathF.Min(plumes[i].Age * 0.25f, 1.0f) : 0.12f;
+
+                plumes[i].Pos.X += (plumes[i].Vel.X + MathF.Cos(swirlAngle) * curlWeight + wind) * dt;
+                plumes[i].Pos.Y += plumes[i].Vel.Y * dt;
+                plumes[i].Pos.Z += (plumes[i].Vel.Z + MathF.Sin(swirlAngle) * curlWeight + wind * 0.4f) * dt;
+
+                // Keep dust skirt rolling outward above the ground plane rather than sinking under terrain.
+                if (plumes[i].Kind > 0.5f && plumes[i].Kind < 1.5f && plumes[i].Pos.Y < 0.35f)
+                {
+                    plumes[i].Pos.Y = 0.35f;
+                    if (plumes[i].Vel.Y < 0.0f)
+                    {
+                        plumes[i].Vel.Y = -plumes[i].Vel.Y * 0.15f;
+                    }
+                }
+            }
+
+            float normAge = plumes[i].Age / plumes[i].Lifetime;
+            float scale = Mathf.Lerp(plumes[i].StartScale, plumes[i].EndScale, MathF.Pow(normAge, 0.55f));
+            slot.PlumesMm.SetInstanceTransform(
+                visible,
+                new Transform3D(Basis.FromScale(Vector3.One * scale), plumes[i].Pos));
+            slot.PlumesMm.SetInstanceCustomData(
+                visible,
+                new Color(normAge, plumes[i].Kind, plumes[i].Seed, plumes[i].Opacity));
+            visible++;
+        }
+
+        slot.PlumesMm.VisibleInstanceCount = visible;
+        slot.PlumesNode.Visible = visible > 0;
+        return visible;
+    }
+
+    private float NextFloat()
+    {
+        uint x = _rng;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        _rng = x;
+        return (x & 0x00FFFFFFu) * (1.0f / 16777216.0f);
     }
 
     private CpuParticles3D MakeEmitter(

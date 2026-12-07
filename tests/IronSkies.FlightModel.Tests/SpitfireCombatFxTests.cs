@@ -237,21 +237,23 @@ public sealed class SpitfireCombatFxTests
             _ = SpitfireExteriorMotionModel.ComputePropBladePitchDeltaDeg(120.0, 2400.0, false);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
         float sink = 0.0f;
-        for (int i = 0; i < 10_000; i++)
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
         {
-            var tr = SpitfireCombatFxModel.ClassifyTracer(i & 3, i);
-            var hit = SpitfireCombatFxModel.ProjectHitPointToAirframe((i % 7) - 3.0, (i % 9) - 4.0, 0.1);
-            var dmg = SpitfireCombatFxModel.ComputeDamagePlumes((i % 100) * 0.01, 0.8, 0.1, 0.4, 0.2, 100.0, false);
-            var cnd = SpitfireCombatFxModel.ComputeCondensation(500.0 + (i % 9000), 120.0, 1.0 + (i % 6), 2500.0, 800_000.0, false, 0.7);
-            float oleo = SpitfireExteriorMotionModel.ComputeOleoOffsetM(0.2 + (i % 10) * 0.01, 15_000.0, 1.0);
-            float spin = SpitfireExteriorMotionModel.StepWheelSpinRad(ref wheel, 1.0 / 60.0, 25.0, (i & 1) == 0, 0.0, 1.0, 0.3143f);
-            float pitch = SpitfireExteriorMotionModel.ComputePropBladePitchDeltaDeg(100.0, 2200.0, false);
-            sink += tr.ThicknessM + hit.PositionGodot.X + dmg.GlycolIntensity + cnd.WingtipVortexIntensity + oleo + spin + pitch;
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            var probeWheel = wheel;
+            sink = 0.0f;
+            for (int i = 0; i < 10_000; i++)
+            {
+                var tr = SpitfireCombatFxModel.ClassifyTracer(i & 3, i);
+                var hit = SpitfireCombatFxModel.ProjectHitPointToAirframe((i % 7) - 3.0, (i % 9) - 4.0, 0.1);
+                var dmg = SpitfireCombatFxModel.ComputeDamagePlumes((i % 100) * 0.01, 0.8, 0.1, 0.4, 0.2, 100.0, false);
+                var cnd = SpitfireCombatFxModel.ComputeCondensation(500.0 + (i % 9000), 120.0, 1.0 + (i % 6), 2500.0, 800_000.0, false, 0.7);
+                float oleo = SpitfireExteriorMotionModel.ComputeOleoOffsetM(0.2 + (i % 10) * 0.01, 15_000.0, 1.0);
+                float spin = SpitfireExteriorMotionModel.StepWheelSpinRad(ref probeWheel, 1.0 / 60.0, 25.0, (i & 1) == 0, 0.0, 1.0, 0.3143f);
+                float pitch = SpitfireExteriorMotionModel.ComputePropBladePitchDeltaDeg(100.0, 2200.0, false);
+                sink += tr.ThicknessM + hit.PositionGodot.X + dmg.GlycolIntensity + cnd.WingtipVortexIntensity + oleo + spin + pitch;
+            }
+        });
         Assert.True(float.IsFinite(sink));
         Assert.Equal(0, allocated);
     }

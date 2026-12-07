@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
+
+namespace IronSkies.Game.World;
+
+/// <summary>
+/// Streams period 1944 airfields in and out around the player/camera using
+/// <see cref="AirfieldPlacementSelector"/> (28 km load / 34 km unload hysteresis).
+/// Supports both flat UTM Zone 30N and round-Earth (<c>--globe</c>) modes.
+/// </summary>
+public sealed partial class AirfieldStreamer : Node3D
+{
+    private readonly ITerrainSource _terrain;
+    private readonly TerrainOrigin _origin;
+    private readonly AirfieldPlacementSpec[] _airfields;
+    private readonly AirfieldProfileLibrary _profileLibrary;
+    private readonly AirfieldPlacementSelector _selector;
+    private readonly Dictionary<int, Airfield> _active = new();
+    private readonly List<int> _toActivate = new(4);
+    private readonly List<int> _toDeactivate = new(4);
+    private readonly string _theatreId;
+    private readonly string? _profileOverride;
+    private readonly string? _surfaceOverride;
+    private readonly (Texture2D? Texture, Vector4 Rect)? _terrainOrtho;
+    private readonly GlobeRender? _globe;
+    private Func<WeatherPreset?>? _weatherProvider;
+
+    internal AirfieldStreamer(
+        ITerrainSource terrain,
+        TerrainOrigin origin,
+        AirfieldPlacementSpec[] airfields,
+        AirfieldProfileLibrary profileLibrary,
+        string theatreId,
+        string? profileOverride,
+        string? surfaceOverride,
+        (Texture2D? Texture, Vector4 Rect)? terrainOrtho,
+        Func<WeatherPreset?>? weatherProvider,
+        GlobeRender? globe)
+    {
+        Name = "Airfields";
+        _terrain = terrain;
+        _origin = origin;
+        _airfields = airfields;
+        _profileLibrary = profileLibrary;
+        _theatreId = theatreId;
+        _profileOverride = profileOverride;
+        _surfaceOverride = surfaceOverride;
+        _terrainOrtho = terrainOrtho;
+        _weatherProvider = weatherProvider;
+        _globe = globe;
+        _selector = new AirfieldPlacementSelector(airfields);
+    }
+
+    public int ActiveCount => _active.Count;
+
+    public int TotalCount => _airfields.Length;
+
+    public void SetWeatherProvider(Func<WeatherPreset?>? weatherProvider)
+    {
+        _weatherProvider = weatherProvider;
+        foreach (Airfield airfield in _active.Values)
+        {
+            airfield.SetWeatherProvider(weatherProvider);
+        }
+    }
+
+    public void SetFocus(double focusEast, double focusNorth, bool immediate = false)
+    {
+        if (_globe is not null)
+        {
+            GlobeGeodesy.Geodetic p = GlobeGeodesy.Unproject(
+                _origin.Easting + focusEast, _origin.Northing + focusNorth, 0.0);
+            Vec3 ecef = GlobeGeodesy.ToEcef(p);
+            _selector.UpdateEcef(ecef.X, ecef.Y, ecef.Z, _toActivate, _toDeactivate, force: immediate);
+        }
+        else
+        {
+            _selector.Update(focusEast, focusNorth, _toActivate, _toDeactivate, force: immediate);
+        }
+
+        if (_toDeactivate.Count == 0 && _toActivate.Count == 0)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _toDeactivate.Count; i++)
+        {
+            int idx = _toDeactivate[i];
+            if (_active.Remove(idx, out Airfield? node))
+            {
+                node.QueueFree();
+            }
+        }
+
+        for (int i = 0; i < _toActivate.Count; i++)
+        {
+            int idx = _toActivate[i];
+            if (_active.ContainsKey(idx))
+            {
+                continue;
+            }
+
+            AirfieldPlacementSpec spec = _airfields[idx];
+            AirfieldSurfaceProfile profile = ResolveProfile(in spec);
+            var airfield = new Airfield
+            {
+                Name = $"Airfield_{spec.Id}",
+            };
+            airfield.Build(_terrain, spec, profile, OrthoFor(in spec), _weatherProvider);
+            AddChild(airfield);
+            if (_globe is not null)
+            {
+                airfield.ProjectRunway(_globe);
+            }
+
+            _active[idx] = airfield;
+        }
+    }
+
+    private AirfieldSurfaceProfile ResolveProfile(in AirfieldPlacementSpec spec)
+    {
+        if (spec.IsDefault)
+        {
+            return _profileLibrary.Resolve(_theatreId, _profileOverride, _surfaceOverride);
+        }
+
+        return _profileLibrary.Resolve(_theatreId, profileOverride: spec.ProfileId, surfaceOverride: null);
+    }
+
+    private (Texture2D? Texture, Vector4 Rect)? OrthoFor(in AirfieldPlacementSpec spec)
+    {
+        if (_terrainOrtho is not { Texture: not null, Rect: var r } ortho)
+        {
+            return null;
+        }
+
+        float east = (float)spec.CenterEast;
+        float z = (float)-spec.CenterNorth;
+        if (east >= r.X && east <= r.X + r.Z && z >= r.Y && z <= r.Y + r.W)
+        {
+            return ortho;
+        }
+
+        return null;
+    }
+}

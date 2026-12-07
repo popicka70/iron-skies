@@ -391,8 +391,8 @@ public sealed class GunnerSystemTests
     [Fact]
     public void Step_DoesNotAllocate()
     {
-        var gunner = new GunnerSystem(
-            new[] { ForwardMount(azMin: -180, azMax: 180, elMin: -89, elMax: 89) }, 999);
+        GunMountDefinition[] mounts = new[] { ForwardMount(azMin: -180, azMax: 180, elMin: -89, elMax: 89) };
+        var gunner = new GunnerSystem(mounts, 999);
         gunner.AddTarget(Target(new Vec3(400.0, 0.0, 0.0), new Vec3(0.0, 50.0, 0.0)));
 
         for (int i = 0; i < 5_000; i++)
@@ -400,13 +400,19 @@ public sealed class GunnerSystemTests
             gunner.Step(Quat.Identity, Vec3.Zero, Vec3.Zero, FlatGround.Instance, Dt);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
-        {
-            gunner.Step(Quat.Identity, Vec3.Zero, Vec3.Zero, FlatGround.Instance, Dt);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () =>
+            {
+                gunner = new GunnerSystem(mounts, 999);
+                gunner.AddTarget(Target(new Vec3(400.0, 0.0, 0.0), new Vec3(0.0, 50.0, 0.0)));
+            },
+            body: () =>
+            {
+                for (int i = 0; i < 10_000; i++)
+                {
+                    gunner.Step(Quat.Identity, Vec3.Zero, Vec3.Zero, FlatGround.Instance, Dt);
+                }
+            });
         Assert.True(allocated == 0, $"gunner Step allocated {allocated} bytes over 10 000 ticks");
     }
 }

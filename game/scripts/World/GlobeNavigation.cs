@@ -28,6 +28,9 @@ internal sealed class GlobeNavigation(TerrainOrigin origin) : IFlightNavigation
     internal Geodetic ResolveHome(double altitudeMsl) =>
         FromGrid(new(Airfield.East, Airfield.North, altitudeMsl));
 
+    internal Geodetic ResolveHome(double altitudeMsl, double east, double north) =>
+        FromGrid(new(east, north, altitudeMsl));
+
     internal static double TrueToGrid(double azimuth, Geodetic point) =>
         GlobeGeodesic.Wrap(azimuth - Project(point).Convergence);
 

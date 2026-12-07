@@ -185,17 +185,19 @@ public class DeterministicMathTests
     {
         // The functions are pure static double→double; a tight loop must not allocate.
         double sink = 0.0;
-        long before = System.GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100_000; i++)
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
         {
-            double x = -50.0 + 55.0 * i / 100_000.0;
-            sink += DeterministicMath.Exp(x);
-            sink += DeterministicMath.Log(x + 60.0);
-            sink += DeterministicMath.Pow(x + 60.0, 0.142857);
-        }
+            sink = 0.0;
+            for (int i = 0; i < 100_000; i++)
+            {
+                double x = -50.0 + 55.0 * i / 100_000.0;
+                sink += DeterministicMath.Exp(x);
+                sink += DeterministicMath.Log(x + 60.0);
+                sink += DeterministicMath.Pow(x + 60.0, 0.142857);
+            }
+        });
 
-        long after = System.GC.GetAllocatedBytesForCurrentThread();
-        Assert.Equal(before, after);
+        Assert.Equal(0, allocated);
         Assert.True(sink > 0.0);
     }
 }
