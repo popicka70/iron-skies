@@ -6,8 +6,9 @@ Update or delete it once everything below is resumed.
 
 ## 1. Before the reboot (checklist)
 
-**Status 2026-12-07 ~20:15:** safe to reboot now. Nothing that would break runs on this PC (no local builds or checks); the two pop9 builds are
-detached. Lanes that will be cut and need a resume relaunch afterwards: `r34` (agy) and `landmarks-france-sw` (Ollama DeepSeek, southern Balkans).
+**Status 2026-12-07 ~20:15:** the only local build is R34's own `build_structures.py --theatre france-southeast-1944` (started ~20:10 by the `r34` agy lane, ~1 h); a reboot
+kills it and the relaunched lane redoes it (tile cache `~/.cache/iron-skies/tiles/france-southeast-1944` may shorten the redo). The two pop9 builds are
+detached and survive. Lanes that will be cut and need a resume relaunch afterwards: `r34` (agy) and `landmarks-france-sw` (Ollama DeepSeek, southern Balkans).
 
 1. **Launch nothing new** (no lanes, no builds, no registry checks).
 2. **(done 19:31)** ~~Wait for the pop9 build to finish:~~ `denmark-norway-1944` runs in pop9's `~/github/iron-skies-b` **through an SSH session from this
